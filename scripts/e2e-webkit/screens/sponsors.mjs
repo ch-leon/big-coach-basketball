@@ -13,23 +13,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const DIALOG = '[data-sitdown-dialog]';
 const APPLIED = '[data-sitdown-applied]';
 const DAZZA = `${SCREEN} [data-sponsor="dazzasUtes"]`;
-
-/** Put a text size on the root the way Settings does (drills.mjs). */
-async function textSize(page, size) {
-  await page.evaluate((size) => {
-    window.__nrlState().settings.textSize = size;
-    const root = document.documentElement;
-    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
-    root.setAttribute('data-text-size', size);
-    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
-  }, size);
-  await page.waitForTimeout(200);
-}
 
 /** Every line on the screen sits whole inside its row and its column, at a readable size. */
 function readProblems(page) {

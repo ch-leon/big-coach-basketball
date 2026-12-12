@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { textSize } from '../text/textSize.mjs';
 import { withDrillDiagnostics } from './drillsDiagnostics.mjs';
 
 const SCREEN = '[data-drills-screen]';
@@ -68,18 +69,6 @@ async function tapSkip(page, scene, drill) {
   await scene.locator('[data-drill-skip]').tap();
   const clicks = await page.evaluate(() => window.__nrlDrillSkipClicks.splice(0));
   assert.deepEqual(clicks, [drill], 'Skip did not receive a trusted click');
-}
-
-/** Put a text size on the root the way Settings does, and in the save (largeTextTargets.mjs). */
-async function textSize(page, size) {
-  await page.evaluate((size) => {
-    window.__nrlState().settings.textSize = size;
-    const root = document.documentElement;
-    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
-    root.setAttribute('data-text-size', size);
-    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
-  }, size);
-  await page.waitForTimeout(200);
 }
 
 /** Every cost, name, reason and gain on the screen sits whole inside its row and its column, at a readable size. */

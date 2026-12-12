@@ -12,22 +12,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, reachProblems, recruitListView, setupStep } from '../common.mjs';
+import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-screen-key="recruit"]';
 const BUTTON = `${SCREEN} [data-recruit-scouts]`;
 const DIALOG = '[data-scouts-dialog]';
-
-/** Put a text size on the root the way Settings does, and in the save (drills.mjs). */
-async function textSize(page, size) {
-  await page.evaluate((size) => {
-    window.__nrlState().settings.textSize = size;
-    const root = document.documentElement;
-    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
-    root.setAttribute('data-text-size', size);
-    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
-  }, size);
-  await page.waitForTimeout(200);
-}
 
 /** Every line under `box` sits whole inside `box` and the screen, uncut, at a readable size. */
 function fitProblems(page, box, lines) {
