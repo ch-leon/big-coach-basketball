@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-03
+Last updated: 2026-12-13
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
@@ -8,6 +8,8 @@ live gameplay change; work still open below has not shipped.
 ## Now
 
 - **Club dock (ready to build).** The dock becomes SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder and under Staff & Board ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in order; Leon approved the prototype on 12 December).
+
+- **Chibi player art and animation (in the labs).** [Plan](../plans/2026-12-chibi-art-and-animation.md) and [tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393). Compare four players, bookmark one real passage and draw the reusable symbols in parallel. The [phone trial](https://github.com/ch-leon/nrl-sim/issues/1412) decides how much detail the wide view can carry. Career defaults remain unchanged during the trial.
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 
