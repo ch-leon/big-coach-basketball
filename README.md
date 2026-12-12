@@ -71,3 +71,29 @@ Balance experiments (many seeds, knobs overridden by name) run headless with
 `npm run balance` — see `balance/README.md`.
 Every tunable number, with its file and current value, is listed in
 `docs/specs/BAK-208-tuning.md`.
+
+### Replay one tackle and restart [#1406](https://github.com/ch-leon/nrl-sim/issues/1406)
+
+With `npm run dev`, open [Reapers v Wolves, seed 1, tick 470](http://localhost:5173/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470)
+in a fresh private window for the default 60 m field. This uses the normal Match Lab
+camera and generated teams. Leave the pickers alone, collapse **Lab tools** and press
+**▶** at 1×. For a clip, record from the paused start through Dane Addison's catch
+at tick 574, about five seconds later.
+
+| Tick on [`7b502fc`](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458) | What to watch |
+| --- | --- |
+| 470 → 474 | Taj Quartermaine holds at dummy half, then releases the pass. |
+| 480 → 484 | Deakin Stampton catches and carries. |
+| 495 → 523 | Dane Fonoti wraps Stampton, then brings him down. Only these two players share the tackle picture. Stampton keeps the ball. |
+| 541 → 552 | Both individual sprites return for the play-the-ball. Stampton rolls it back at 552. |
+| 556 → 562 → 574 | Quartermaine collects and passes. Addison catches. |
+
+Reload to repeat from 470 or [open the wrap at 510](http://localhost:5173/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=510)
+in a new tab. For an exact tick, pause and focus the scrub slider. **←** and **→**
+move one tick within the range already played. **⏭** can advance past that range.
+
+Run `npm run e2e:webkit -- --lab-replay-only` to compare all 105 ticks with their
+snapshots. The match shard saves `webkit/lab-replay/frames.json` under `e2e-output/`.
+It pairs field positions in metres with world pixels, facing, depth, sprite visibility,
+contact members, ownership and flight. The separate `views` list records who was in shot
+as the camera followed play.

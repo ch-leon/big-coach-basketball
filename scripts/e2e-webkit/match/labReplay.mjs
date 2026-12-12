@@ -1,0 +1,154 @@
+// #1406: the real seed-1 passage in README, through the same lab and camera as a reviewer.
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BASE, OUT_ROOT, log } from '../common.mjs';
+
+const bookmark = tick => `#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=${tick}`;
+
+// In the page. Read the just-painted scene and its own snapshot together, before stepping again.
+async function capture(count) {
+  const { ctrl, game } = window.__lab;
+  const scene = game.scene.getScene('Lab');
+  const sprite = ({ x, y, depth, flipX, visible }) => ({ x, y, depth, flipX, visible });
+  const paint = scene.contact.paint;
+  let group;
+  scene.contact.paint = function (state, layout, facing) {
+    paint.call(this, state, layout, facing);
+    group = layout && { tick: state.tick, facing, owner: layout.pose.owner,
+      members: [layout.pose.carrier, ...layout.pose.defenders].map(body => body.player) };
+  };
+  const frames = [], views = [];
+  try {
+    for (let i = 0; i < count; i++) {
+      if (i) ctrl.step();
+      await new Promise(resolve => game.events.once('poststep', resolve));
+      const { tick, phase, ball, contact, players } = ctrl.runner.cur;
+      const actors = players.map(({ side, slot, who, x, y, headX, headY, pose }) => {
+        const actor = scene.players[side][slot];
+        const { action, facing, possession, frame } = actor.shown;
+        // The bookmark uses the default 60 × 68 m pitch.
+        const at = scene.fieldToWorld(x / 60 * 100, y / 68 * 100);
+        return { side, slot, who, x, y, headX, headY, pose, feet: [Math.round(at.x), Math.round(at.y)],
+          drawn: { ...sprite(actor.sprite), who: actor.shown.who, action, facing, possession, frame } };
+      });
+      const tackle = sprite(scene.contact.sprite), loose = sprite(scene.ball.sprite);
+      frames.push({ tick, phase, actors, ball, contact, group, tackle, loose });
+      // Camera easing depends on frame rate. Record what is in shot separately from repeatable world positions.
+      const inView = s => s.visible && scene.cameras.main.worldView.contains(s.x, s.y);
+      const visible = actors.filter(p => inView(p.drawn));
+      const playersInShot = [...visible, ...(inView(tackle) ? group.members : [])].map(p => p.who);
+      views.push({ tick, playersInShot, ballInShot: inView(loose) || inView(tackle) || visible.some(p => p.drawn.possession) });
+    }
+  } finally { scene.contact.paint = paint; }
+  return { frames, views };
+}
+
+const ref = ({ side, slot, who }) => ({ side, slot, who });
+function checkFrame({ tick, actors, ball, contact, group, tackle, loose }) {
+  const held = ball.holder && actors.find(p => p.side === ball.holder.side && p.slot === ball.holder.slot);
+  // The contact record lasts into play-the-ball, when both individual sprites must already be back.
+  const shared = !!contact && held?.pose !== 'ptb';
+  const members = shared ? [contact.carrier, ...contact.defenders] : [];
+  assert.equal(tackle.visible, shared, `t${tick} tackle layer`);
+  assert.deepEqual(group?.members ?? [], members, `t${tick} painted participants`);
+  assert.deepEqual(actors.filter(p => !p.drawn.visible).map(ref), members, `t${tick} hidden actors`);
+  if (shared) {
+    assert.equal(group.tick, tick);
+    assert.deepEqual([tackle.x, tackle.y], held.feet, `t${tick} wrap follows the carrier`);
+  }
+  assert.equal(actors.length, 18);
+  for (const p of actors) {
+    const d = p.drawn;
+    assert.equal(d.who, p.who, `t${tick} ${p.side}/${p.slot}`);
+    if (d.visible) assert.deepEqual([d.x, d.y], p.feet, `t${tick} ${p.who} placement`);
+  }
+  const owners = actors.filter(p => p.drawn.visible && p.drawn.possession).map(ref);
+  if (tackle.visible) owners.push(group.owner);
+  if (loose.visible) owners.push(null);
+  assert.deepEqual(owners, [held ? ref(held) : null], `t${tick} one ball, in the right hands or in flight`);
+  assert.equal(loose.visible, !!ball.flight, `t${tick} flight`);
+  return held ? `${held.who} ${held.drawn.action}` : `${ball.flight.via} to ${ball.flight.receiver.who}`;
+}
+
+export async function runLabReplay(browser) {
+  const out = join(OUT_ROOT, 'webkit', 'lab-replay');
+  await mkdir(out, { recursive: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    window.saveAccess = [];
+    for (const op of ['getItem', 'setItem', 'removeItem', 'clear']) {
+      const original = Storage.prototype[op];
+      Storage.prototype[op] = function (...args) {
+        if (op === 'clear' || /nrl-sim-save-|nrl-live-match-/.test(args[0])) window.saveAccess.push([op, args[0]]);
+        return original.apply(this, args);
+      };
+    }
+  });
+  const open = async tick => {
+    const url = new URL(BASE);
+    url.search = '';
+    url.hash = bookmark(tick);
+    await page.goto(url.href);
+    await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
+    await page.getByRole('button', { name: 'Lab tools' }).click();
+    assert.equal(await page.evaluate(() => window.__lab.ctrl.hash(true)), url.hash);
+    await page.waitForFunction(() => {
+      const { ball, cameras } = window.__lab.game.scene.getScene('Lab');
+      return cameras.main.worldView.contains(ball.gx, ball.gy);
+    });
+  };
+  const current = async () => (await page.evaluate(capture, 1)).frames[0];
+  try {
+    await open(470);
+    const { frames, views } = await page.evaluate(capture, 574 - 470 + 1);
+    for (const view of views) assert.ok(view.ballInShot, `t${view.tick} ball or carrier out of shot`);
+    const byTick = new Map(frames.map(f => [f.tick, f]));
+    const cues = [];
+    for (const [i, frame] of frames.entries()) {
+      assert.equal(frame.tick, 470 + i, 'step exactly one tick');
+      const event = checkFrame(frame);
+      if (event !== cues.at(-1)?.[1]) cues.push([frame.tick, event]);
+    }
+    assert.deepEqual(cues, [
+      [470, 'Taj Quartermaine dummyHalf'], [474, 'pass to Deakin Stampton'], [480, 'Deakin Stampton catch'],
+      [484, 'Deakin Stampton carry'], [495, 'Deakin Stampton tackled'], [523, 'Deakin Stampton down'],
+      [541, 'Deakin Stampton ptb'], [552, 'roll to Taj Quartermaine'], [556, 'Taj Quartermaine dummyHalf'],
+      [562, 'pass to Dane Addison'], [574, 'Dane Addison catch'],
+    ], 'bookmark changed — recheck the passage in README');
+    assert.deepEqual(byTick.get(495).group.members.map(p => p.who), ['Deakin Stampton', 'Dane Fonoti']);
+    assert.deepEqual(await current(), byTick.get(574), 'pause holds the final catch');
+
+    const scrub = page.getByTitle('Scrub');
+    await scrub.fill('511');
+    await scrub.press('ArrowLeft');
+    assert.deepEqual(await current(), byTick.get(510), 'rewind into the wrap');
+    await page.getByRole('button', { name: '⏭', exact: true }).click();
+    assert.deepEqual(await current(), byTick.get(511), 'step forward inside contact');
+    await scrub.fill('470');
+    await page.getByRole('button', { name: '▶', exact: true }).click();
+    await page.waitForFunction(() => window.__lab.ctrl.tick >= 495);
+    await page.getByRole('button', { name: '❚❚', exact: true }).click();
+    // Pause can hold a fractional frame. Seek selects a whole snapshot even on a slow device.
+    const paused = await current();
+    assert.deepEqual(await current(), paused, 'pause freezes the frame reached at 1×');
+    await scrub.fill('510');
+    assert.deepEqual(await current(), byTick.get(510), 'same wrap after playing through');
+    assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
+
+    await page.goto('about:blank'); // A hash change alone would keep the previous scene.
+    await open(510);
+    assert.deepEqual(await current(), byTick.get(510), 'cold link into contact');
+    assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
+    assert.deepEqual(errors, []);
+    await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
+    log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');
+    return 0;
+  } catch (error) {
+    await page.screenshot({ path: join(out, 'failure.png') }).catch(() => {});
+    log(`FAIL lab replay — ${error.stack}`);
+    return 1;
+  } finally { await page.close(); }
+}
