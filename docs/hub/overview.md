@@ -1,6 +1,6 @@
 # Overview
 
-Last updated: 2026-11-25
+Last updated 12 December 2026
 
 ## The pitch
 
@@ -17,29 +17,46 @@ premium game with a free demo and a one-off unlock
 
 ## Play it
 
-- **Live build:** https://ch-leon.github.io/nrl-sim/ (deployed from `main` on every merge).
-  Before launch it moves to Firebase Hosting on our own domain, and the repo goes
-  private ([issue #448](https://github.com/ch-leon/nrl-sim/issues/448)).
-- **How Leon plays it:** installed as a Home Screen web app on iPhone. The menus work
-  held upright, with a 5-tab bar along the bottom; the match and the grounds turn
-  landscape ([PR](https://github.com/ch-leon/nrl-sim/pull/436)).
-- **Match lab:** https://ch-leon.github.io/nrl-sim/#lab. Pick two teams and a seed,
-  then watch, pause, step and scrub the match sim. This is where a match mechanic is
-  signed off.
-- **Developer settings:** in Settings on current builds once unlocked on the device:
-  tap the BIG COACH logo on the title's save slots five times within about 2 seconds
-  (Hide developer settings, on the page, hides it again). Everything there is off
-  until you turn it on. `?labs=1` still opens it. Before launch, set
-  `VITE_DEV_SETTINGS=0` or remove the page.
-- **Android:** CI builds a sideloadable test APK from `main`
-  ([PR](https://github.com/ch-leon/nrl-sim/pull/394)). Saves stay on the phone; no
-  login or payments.
+Open the [Cloudflare dev build](https://nrl-sim-dev.pages.dev/) or the
+[GitHub Pages playtest](https://ch-leon.github.io/nrl-sim/). Both build from
+`main`. Check the title-screen revision before comparing results. Saves are
+local to each site, so switching addresses can show different clubs. See
+[deployment](../deployment.md) for the separate production release process
+and [Android test builds](../android-test-build.md) for the sideloadable APK.
 
-## Where things stand (as of 25 Nov 2026)
+1. Turn the phone sideways. On a fresh device, **New club** opens straight
+   away. If you see the slot list, choose **New club** in a free slot. Complete
+   the club details and select **Next**, then **Start season**.
+2. Review the eligible League entry and choose **Confirm league**. The regular
+   new career starts in Local. Select **Carry on** at the expansion introduction
+   to reach the grounds. The dock has Club, Squad, League, Build and Office.
+3. Use **Continue** on the same site to reopen a career. With browser locking,
+   a second tab stays at the title for an occupied career. Close the owning
+   tab and retry, or open another slot. Retired Classic careers do not offer
+   Continue. See [save compatibility and recovery](../specs/save-validation.md).
 
-- **One mode.** League career is the only way to start a club. It begins in Local. A Classic save is no longer loadable: its slot shows as empty, with a one-time message, and it is overwritten when you start a League career in that slot. Nothing is deleted automatically. Classic-only code is a later removal ([#819](https://github.com/ch-leon/nrl-sim/issues/819)).
+On a touch phone the [rotation prompt](../../src/ui/orientation.ts) also covers
+the title and menus. In a Card Week career the [Cards shortcut](../../src/main.ts)
+can open a waiting pick or the hand while upright when play permits it.
+
+## Development checks
+
+- On a dev build, select **Back** from the first **New club** step to reach the
+  slots. Tap the BIG COACH logo five times quickly or visit the site with
+  `?labs=1`. Then choose **Settings → Developer settings**. The
+  [build flags](../../src/labs/flags.ts) disable these entry points for release.
+  The [setup screen](../../src/ui/title.ts) controls which test options appear.
+  With the Card Week experiment enabled, try a separate club with Card Week
+  selected to check the post-match card pick.
+- The [match lab](https://ch-leon.github.io/nrl-sim/#lab) lets you select the
+  teams and seed, then watch, pause, step and scrub the match.
+- Follow the [local commands](../../AGENTS.md#checks), [PR workflow](../../.github/workflows/ci.yml)
+  and [nightly or manual QA](../../.github/workflows/qa.yml). Compare both
+  required CI verdicts and the full QA jobs on the revision under review.
 
 ## Where things stood (7 Nov 2026)
+
+These are historical notes. Use the [roadmap](roadmap.md) for the current plan and the [deployment guide](../deployment.md) for hosting.
 
 - **UI cleanup:** done, in five chunks
   ([PR](https://github.com/ch-leon/nrl-sim/pull/353) to
@@ -49,7 +66,7 @@ premium game with a free demo and a one-off unlock
   ([issue](https://github.com/ch-leon/nrl-sim/issues/365)). The storage adapter,
   content packs and brand config are in use in today's game. Only the demo gate,
   paywall and login sit behind the commercial switch, which is off on the live build.
-- **Save format:** version 23 (`SAVE_VERSION` in `src/core/state.ts`).
+- The save format at that point was 23. Check [the current constant](../../src/core/state.ts) before using a fixture.
 - **Repo maintenance:** the live-sim and WebKit module split is merged
   ([PR #443](https://github.com/ch-leon/nrl-sim/pull/443)); the repo slim is also
   merged ([PR #447](https://github.com/ch-leon/nrl-sim/pull/447)).
@@ -81,14 +98,12 @@ premium game with a free demo and a one-off unlock
 - **Labs shorter matches** ([#513](https://github.com/ch-leon/nrl-sim/issues/513)):
   planned and awaiting Leon's go.
 - **Launch plumbing:** decided and documented
-  ([PR #457](https://github.com/ch-leon/nrl-sim/pull/457), merged), not live. Firebase
-  hosting/push, PostHog, EmailOctopus, tester distribution and privacy work are tracked
-  in [#456](https://github.com/ch-leon/nrl-sim/issues/456), including Leon's setup
-  checklist. GitHub Pages remains the current play link; the repo goes private at
-  launch. See [roadmap.md](roadmap.md).
+  ([PR #457](https://github.com/ch-leon/nrl-sim/pull/457)). The original proposal
+  in [#456](https://github.com/ch-leon/nrl-sim/issues/456) included Firebase hosting.
+  The [deployment guide](../deployment.md) now records the Cloudflare setup.
 
 ## How work moves
 
-Issues, build, check (by a different tool), prove (CI green), play-test, merge. The
-full process is in [AGENTS.md](../../AGENTS.md); how the game is built is in
-[CLAUDE.md](../../CLAUDE.md) and [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+The [development process](../../AGENTS.md) covers issues, building, independent
+review, CI, QA, playtesting and merging. For implementation conventions, see
+[CLAUDE.md](../../CLAUDE.md) and [the architecture guide](../ARCHITECTURE.md).

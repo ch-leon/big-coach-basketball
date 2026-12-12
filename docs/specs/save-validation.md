@@ -1,31 +1,66 @@
-# Nested career validation (#525)
+# Career validation and recovery (#525)
 
-The synchronous save boundary in `core/save.ts` uses the hand-written validators
-in `core/saveValidation.ts`. It checks save-version compatibility before
-validating the current nested shape.
-Load and import use the same boundary. Save format 24 is new careers only
-(Leon, 10 Nov 2026, 5:17pm AEST; #536). Versions 23 and earlier are refused
-before nested validation or migration, with a friendly “start a new career”
-message. No 23→24 migration exists. The existing rejected-save path retains
-source bytes and live-match records, offers original export/recovery, and blocks
-autosave replacement in both normal and developer namespaces. Future-version
-handling and storage keys are unchanged.
+## Which careers load
+
+Use [`SAVE_VERSION`](../../src/core/state.ts) and the [format constants](../../src/core/saveVersions.ts)
+for the current format. [`migrateChecked`](../../src/core/save.ts) requires a
+positive integer version. A future version returns `unsupported` before the
+nested data is checked. Pre-finance saves through v27 are kept and refused.
+From v28 a save can migrate if its data passes the checks for that format.
+
+The player-facing [title](../../src/ui/title.ts) applies a further rule.
+[Recognised Classic careers](../../src/core/classicSave.ts) are retired (#819).
+The game keeps the original and offers no Continue or conversion to League.
+An import cannot install a Classic career. A slot containing only Classic data
+can be offered for a new club. If it also contains League data, it stays
+occupied. The [fixture library](../../tests/fixtures/saves/README.md) includes
+readable Classic examples to test the underlying loader.
+
+## How to recover a copy
+
+On the [title](../../src/ui/title.ts), open the slot’s **⋯** menu. **Export
+original** downloads the occupied slot. **Export recovery copy** lists a
+numbered option for each preserved copy. From the first **New club** step,
+choose **Back** to reach the slots.
+
+Classic careers have a separate archive. Open [Settings](../../src/fx/audio.ts)
+and choose **Export** under **Retired Classic saves** when an archive is
+present. [Replacement](../../src/core/save.ts) archives the Classic original
+before overwriting the slot. Where iPhone archive confirmation is required,
+a failed confirmation leaves the original in place.
+
+## Migration paths
+
+Load and import use `migrateState`. First check the source for fields from a
+later format. Then follow the appropriate path in [save.ts](../../src/core/save.ts).
+
+- With `competitions.leagueCareer`, the loader handles the first League formats
+  separately, including the Open Cup offer for v32. It runs the applicable
+  later migrations from v36 onwards and checks the resulting
+  [League state](../../src/systems/leagueEntryValidation.ts).
+- The general path uses [`validateInput`](../../src/core/saveValidation.ts),
+  follows the explicit `from` and `to` in `MIGRATIONS` and calls `validateCurrent`.
+  The recorded step from v51 goes straight to v53. No v52 was released.
+
+A [parked match](../../src/systems/liveMatchRecord.ts) has its own replay and
+engine checks. A readable career alone cannot establish that a match will
+resume at the saved tick. See [held weeks and match recovery](../ARCHITECTURE.md#held-weeks-and-match-recovery).
 
 ## Outcomes
 
 | Outcome | Handling |
 | --- | --- |
-| `valid` | `migrateState`/`importSave` return current state with no repairs (with compatible ceiling defaults where absent). `loadSlot` approves exact source bytes for subsequent synchronous writes. |
-| `repaired` | The same boundary returns a new state and structured `SaveRepair[]`. `loadSlot` verifies retention of its original before returning trusted state; `writeSlot` retains it before replacement. `installImportedSave` retains the complete incoming file and any existing destination before installation. |
-| `unrecoverable` | Migration/validation returns a structured failure. Slot bytes and its live-match record remain in place; existing #522 recovery exports bypass validation. Invalid imported files remain untouched and cannot replace the destination. `load()` also uses #522's recovery-copy path. |
-| `unsupported` | Future versions are refused before inspecting nested fields. Original slot/import bytes remain untouched; the title offers original export and the update explanation. |
+| `valid` | The migration returned current state with no repairs. A compatible default can still have been applied. Inspection grants no permission to overwrite the slot. |
+| `repaired` | The migration returned state and structured `SaveRepair[]`. Preserve the original before installing the repair for play. |
+| `unrecoverable` | The source fails the checks or predates the supported range. Leave the slot and match in place. Recovery exports can read the original bytes. A failed import cannot replace an occupied slot. |
+| `unsupported` | Keep the original. For a future version the player sees an explanation that the game needs updating. League validation can also report an unsupported shape. |
 
-## Permitted repair table
+## Lineup repairs in general validation
 
-Every row returns its field, problem, repair, rationale and notification. These
-are the only current-shape repairs. A malformed value of a different type is
-refused; an absent property is distinct from `null` and from a deliberately empty
-selection. No number is clamped by validation.
+Each repair records the field, problem, action, rationale and notification.
+The [general validator](../../src/core/saveValidation.ts) distinguishes absent
+properties from `null` and deliberately empty selections. It rejects a value
+of the wrong type and does not clamp numbers.
 
 | Field/problem | Permitted repair | Rationale | Notification |
 | --- | --- | --- | --- |
@@ -35,14 +70,15 @@ selection. No number is clamped by validation.
 | `lineup.captain` absent | Clear to `null`. | Match sheets already use the default captain for an absent selection. | Same concise repair warning. |
 | Duplicate player selections across starters/bench | Use `resolveLineup`: retain the first selection and resolve remaining places. | One player cannot occupy two places; the existing rules provide deterministic replacements. | Same concise repair warning. |
 
-Title cards display the repair warning before Continue; title import shows it
-after installation, and `load()`/`importIntoSlot()` return/emit the same warning.
-Structured details remain available on the successful migration/load/import
-result. If retaining an original fails (including readback failure), a repaired
-state is not returned or installed. Repaired loads leave the source in place
-until an ordinary save succeeds. Recovery exports expose every retained original.
+Other repairs have specific conditions. Earlier v38 Card Week saves can
+repeat a recruit in `cardWeek.cardPlayers`. The League path keeps one marker
+per ID. A [closed-season trip](../../src/systems/leagueTripRepair.ts) can
+reconcile a one-point change to board patience only with the recorded
+incident and a successful League recheck. After either migration path,
+[grounds placement](../../src/core/groundsMigration.ts) can assign fixed plots
+and return the recorded investment in duplicate buildings.
 
-## Valid references and numeric meanings
+## References and numbers in general validation
 
 Players, stats and their optional flags/tallies are checked in the squad,
 free-agent pool and every present rival roster. IDs are unique across those
@@ -59,9 +95,11 @@ values are refused. No economy, RNG, tuning or match code changes.
 
 Finance rows require their positive whole season and every ledger line, including
 signed finite amounts. Every present value, including extra ledger keys, must
-also be finite because totals consume all lines. Only saves before v17 may omit `overhead`; the existing
-v16→v17 migration supplies zero. A missing current ledger value is refused rather
-than invented. Active modifiers require their id, card id, label, trigger,
+also be finite because totals consume all lines. A missing ledger value,
+including `overhead`, fails validation. The old v16→v17 rule that filled in zero
+is outside the supported range.
+
+Active modifiers require their id, card id, label, trigger,
 positive whole weeks left, effect array, and correctly typed optional frozen
 subject fields. Each persisted `ImmediateEffect` payload is checked by kind,
 including numeric amounts, wage fractions, trait catalogue membership, flag ids,
@@ -87,42 +125,57 @@ This is why validation does not reject or rewrite every missing reference.
 
 ## Historical rules and persistence
 
-Historical `MIGRATIONS` remain as records of earlier schema transitions through
-v23. They are not run for v24 loads or imports; all pre-v24 careers are refused
-without changing their data. Current malformed traits, money, contracts or
-missing rival rosters cannot use an old migration to manufacture replacements.
+### Inspection, ownership and replacement
 
-Validation runs when a career is loaded, listed or imported. Classifying a slot
-leaves its write permissions unchanged. Title summaries, slot capture, import
-preflight, and profile-reward retry cannot rebind a running career to bytes they
-inspect. The career loader grants authority to the exact source bytes when the
-game deliberately opens a career. Successful writes grant authority to the
-payload they stored. Import and new-career replacement may use only the destination
-bytes captured for that operation. A failed or cancelled replacement grants
-nothing. Preserve the exact original before exposing a repaired career or
-overwriting a migrated save.
+`loadSlot`, slot previews, captures and import preflight classify the source
+without authorising future writes. A preview can report a repair. Where
+writes are allowed, the loader also keeps the exact original in recovery.
+On a browser with Web Locks the title can preview a repair without owning
+the slot. Continue reads the bytes again with `loadCareer` under the
+[writer session](../../src/core/storage/writerSession.ts). A successful
+non-Classic load authorises those exact bytes. If a required recovery copy
+cannot be verified, the game cannot install the repair.
 
-Ordinary saves compare the active slot with its approved bytes. If an occupied slot
-changes or disappears, the old session cannot save over the new owner or recreate
-the slot. A successful local delete blocks stale saves until a deliberate create or
-replacement succeeds. A first save to an unused slot remains allowed. Authority is
-scoped to the namespaced store and exact slot bytes. The #519 keys, isolation,
-save locks, normal checkpoint saves and held-week protection stay intact.
+- New club and Continue request exclusive access to the chosen slot in the
+  current origin and save namespace. If another tab owns it, the second tab
+  stays on the title with a retry message. Other slots remain available.
+  Short operations such as deletion use `withSlotWriter` and hold ownership
+  through any native confirmation.
+- The exact-byte check also runs on browsers without Web Locks. Those
+  browsers have no exclusive cross-tab session. If an occupied slot changes
+  or disappears, an ordinary save cannot replace it or recreate it. Each
+  successful write approves its own bytes. After a local delete a new career
+  or deliberate replacement must succeed before ordinary saving can resume.
+- Replacement checks the destination captured for that operation. Before
+  replacing a migrated or repaired career, keep its original. When importing
+  a historical or repaired file, keep the full incoming file, including any
+  match envelope, and the occupied destination. Failed preflight grants no
+  write permission.
+- When hidden, the game asks the match to save progress before attempting
+  the career checkpoint. A held week stays protected. A trusted `pagehide`
+  flushes metadata and releases the writer. A page restored from the browser
+  cache after release reloads before it can continue.
 
-## Format-24 potential compatibility (#538)
+### Historical decisions
 
-Format stays 24. A player with no `ceilings` field is a supported pre-change
-format-24 player, in the squad, free-agent pool (including juniors) or a rival
-roster. Validation copies that player and fills only the four shown stat keys.
+The v24 decision (#536, 10 November 2026) required a new career. There was
+no v23→v24 migration. The later finance cutoff now governs the oldest
+supported format. Earlier migration code records the history of those
+formats.
+
+### Potential defaults introduced in v24 (#538)
+
+The v24 rule supported a player with no `ceilings` field in the squad,
+free-agent pool (including juniors) or a rival roster. Validation copies
+that player and fills only the four shown stat keys.
 It uses the saved age/current stats as the creation snapshot: ages <=21 get
 18–30 points of headroom, 22–27 get 10–20, 28–30 get 4–12, and 31+ get 0–4.
 Each gap is the band's minimum plus unsigned FNV-1a(`id:stat`) modulo the
 inclusive band width. Each ceiling is current stat + gap, capped at 100.
 Fractional saved stats are preserved. No career or match RNG is consumed.
 
-This is a compatible default, not a lineup repair: it has no repair warning,
-does not mutate the source, and leaves version, RNG seed, selections and current
-stats unchanged. Ordinary saving persists the defaults. Present ceilings must
+This compatible default carries no repair warning. Applying it alone leaves
+the source, version, RNG seed, selections and current stats unchanged. Ordinary saving persists the defaults. Present ceilings must
 contain all four shown keys, with finite numbers in 1–100; malformed present
 fields are rejected. Existing ceilings are never recalculated, including after
-ageing or if legacy training/rival growth exceeds them before #539/#542 land.
+ageing or if legacy training or rival growth exceeded them.

@@ -35,11 +35,11 @@
    RNG in `src/utils/rng.ts` (mulberry32). UI-only cosmetic randomness may use
    `Math.random`.
 6. **DOM overlay UI.** Menus, HUD, panels and screens are HTML/CSS in a `#ui-root`
-   overlay div. Phaser canvas renders the world; DOM renders UI. The look is
-   "Broadcast Quiet" (`docs/specs/ui-broadcast-quiet.md`): navy sheets over the
-   always-visible grounds or pitch, one dock at the bottom as the only navigation,
-   Barlow Condensed for labels, IBM Plex Sans for text, IBM Plex Mono for numbers
-   (self-hosted, `src/ui/fonts.ts`), one yellow primary action a screen. The
+   overlay div. Phaser draws the world behind the sheets and dock. The
+   [self-hosted fonts](../src/ui/fonts.css) are Oswald for labels, Inter for
+   text, JetBrains Mono for figures and Archivo Black for display type.
+   The [dock](../src/ui/nav.ts) holds Club, Squad, League, Build and Office.
+   [Touch phones](../src/ui/orientation.ts) use landscape throughout. The
    world's art stays pixel art (`image-rendering: pixelated`). Tokens and helpers
    in `src/ui/dom.ts`.
 
@@ -242,25 +242,27 @@ Store API: `getState()`, `setState(patch)` (publishes `state:changed`),
 League parity (N5, #140): a new game on Normal starts the player's best nine level
 with the rival mean (`LEAGUE.MEAN`, 55 in the AU pack), not above it.
 
-**Save versions.** `SAVE_VERSION` is **36** (v36 adds the optional card week, #846).
-Any change to `GameState`'s shape:
+**Career compatibility.** Start with [`SAVE_VERSION`](../src/core/state.ts)
+and [the format constants](../src/core/saveVersions.ts). [The loader](../src/core/save.ts)
+refuses pre-finance saves through v27 and future saves. Being in range does
+not guarantee the content is valid or that the title offers Continue.
+The regular player flow opens League careers. The [Classic classifier](../src/core/classicSave.ts)
+also recognises retired saves that the compatibility tests can still read.
 
-1. Bump `SAVE_VERSION` in `state.ts` and update `GameState` and `createNewGame`.
-2. Append one step to `MIGRATIONS` in `src/core/save.ts`, `{ from: N, to: N+1, run }`:
-   pure, returns a new object with the new fields defaulted, never deletes user data.
-   Saves load through every step from their version up; a save newer than
-   `SAVE_VERSION` is refused, not touched.
-3. Add a test that a vN save migrates with the defaults filled.
+When a persistent change needs a new format, update the relevant version
+constant, state type and initialisation. Preserve the original on migration.
+Follow the actual dispatch in `migrateChecked`. A League career follows its
+own compatibility branch and [League validation](../src/systems/leagueEntryValidation.ts).
+The general path validates the declared input and follows the explicit
+`from` and `to` values in `MIGRATIONS`. Version 51 advances directly to 53.
+Version 52 was never issued.
 
-The save corpus (`tests/fixtures/saves/`, rules in its `README.md`) holds real saves
-from the phone playthrough, `v<version>-<point>.json`, today v9–v19. Never edit one;
-when the version moves, add the new version's dumps. `tests/qa/corpus.test.ts` checks
-that every one migrates to `SAVE_VERSION`, passes the soak's invariants and plays on.
-
-Nested save validation and permitted repairs are documented in
-[save validation](specs/save-validation.md). Load/import validate before trusted
-installation; autosave uses exact-byte approvals and never runs nested validators
-in a tick. Repaired originals and replaced import destinations use #522 recovery.
+Add tests for the prior format, the current state and the next playable action
+after reload. [Historical fixtures](../tests/fixtures/saves/README.md) are
+immutable. Add new captures alongside them. Some prove refusal and byte
+preservation, others exercise supported loads, advancement, decisions or
+[parked matches](../src/systems/liveMatchRecord.ts). See the [validation
+and recovery rules](specs/save-validation.md) before editing any of these paths.
 
 ### 4.1 Mutation ownership and operation effects
 
@@ -388,6 +390,20 @@ isolation (`setCareerNamespace` in `storage/local.ts`, selected by the existing
 Labs career flow), stable keys in `src/core/storageKeys.ts`, and existing save
 bytes/schema. Keys are historical identifiers, not branding or folder names.
 
+The title can inspect slots without authorising a save. On browsers with
+Web Locks, [one writer](../src/core/storage/writerSession.ts) holds each
+open career by namespace and slot. Another tab stays on the title with a
+retry message and can still open a different slot. Continue re-reads the
+source with `loadCareer`. The exact-byte guard still applies whether Web
+Locks are available or not. See [the title flow](../src/ui/title.ts).
+
+On visibility loss the game checkpoints match progress before attempting
+the career save. A trusted `pagehide` also flushes metadata and releases
+ownership. Returning from the browser's page cache reloads the document
+after release. On iOS the [native mirror](../src/core/storage/nativeMirror.ts)
+keeps a second copy of selected keys. Operations needing durable confirmation
+use a [separate checkpoint](../src/core/storage/nativeCheckpoint.ts).
+
 `SaveStore` in `src/core/storage/types.ts` allows `MaybePromise` results for future
 adapters, but current save callers require `SyncSaveStore`. That interface does
 not automatically make `save`, `load`, title flows or week hooks async. Remote or
@@ -417,7 +433,7 @@ export interface Events {
   'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData }; // no result until full time
   'match:event': MatchEvent;          // re-emitted during playback pacing
   'match:finished': { fixture: Fixture; result: MatchResult };
-  'match:parked': { tick: number }; // Save & exit: the week stays held; Advance Week resumes the match
+  'match:parked': { tick: number }; // Save & exit: the week stays held; Resume match continues play
   'board:sacked': { season: number; reason: string };
   'bankruptcy:warning': { balance: number; forcedSales?: string[] }; // after the week's forced sales (N12.5)
   'ui:notify': { text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
@@ -432,7 +448,9 @@ is saved (never a held week; QA finding 21) → 1) training gains → 2) injurie
 hand off to MatchScene) → 5) ladder update → 6) free agent pool refresh (every 4 weeks) →
 7) autosave → 8) emit `week:advanced`.
 
-**Held weeks.** The player's match holds the week at step 4: matchday calls
+### Held weeks and match recovery
+
+The player's match holds the week at step 4: matchday calls
 `ctx.hold()`, the later hooks wait, and at `match:finished` matchday applies the live
 sim's result and calls `resumeWeek()`, so the ladder, finals and season end see the
 match the player watched. Every hold needs its own `resumeWeek()`. With *Rival matches
@@ -440,14 +458,14 @@ played out* on (`settings.liveRivals`), the rival round plays in a Web Worker
 (`systems/rivalRound.ts`, `systems/matchWorker.ts`) and holds the week too. A small
 record beside the save slot (`systems/liveMatchRecord.ts`: seed, calls, plan changes,
 tick) lets a match killed mid-way resume within 2 seconds of match time; Save & exit
-parks the match and Advance Week resumes it. A held week is never written to the save.
+parks the match. Tap [**Resume match**](../src/ui/hud.ts) to continue. A held week is never written to the save.
 Export during a hold writes this week's week-start save plus the live-match record,
 never the half-ticked week, and refuses when that save is missing or from another week
 (`downloadSave`). Deleting the slot, starting a new game in it, or importing over it
 drops the record (`deleteSlot`, `main.ts`, `installImportedSave`), so the next game
 never resumes the old match.
 
-Live-match compatibility (#524) is separate from career `SAVE_VERSION` (still 23)
+Live-match compatibility (#524) is separate from career `SAVE_VERSION`
 and the build SHA. `systems/matchEngineIdentity.ts` owns the explicit revision:
 bump it whenever simulation code, RNG consumption/order, default tuning, rule
 interpretation, relevant sheet/input derivation, AI or result recording can change
@@ -468,13 +486,17 @@ identities via that fallback, using the existing save preservation/validation pa
 All record reads/writes retain normal/developer namespace isolation. Invalid
 record inputs cannot cross the boundary; they are never replayed.
 
-**Multi-week advance** (`core/advance.ts`, the HUD's ×4 / to finals / to season end):
-one `advanceWeek()` per week under fast-forward, a frame between weeks so the page
-paints and **Stop** works; the stop rules (`core/advanceRules.ts`) run after each week.
+### Week advance
+
+Play Week advances one week. [Boot](../src/main.ts) also
+exposes the multi-week controls to test builds with `VITE_E2E_ADVANCE_PROBE=1`
+and the E2E hooks enabled. [Fast-forward](../src/core/advance.ts) calls
+`advanceWeek()` once per week, yields for painting and **Stop**, and checks
+[the stop rules](../src/core/advanceRules.ts) after each week.
 In a browser a fast-forwarded match plays headless in the Worker
 (`systems/matchJobs.ts`); Node, tests and the soak play in place with the same result.
 
-**Finals** (weeks 25–27): after the ladder step of week 24/25/26 the fixtures system
+**AU Classic finals** (weeks 25–27). After the ladder step of week 24/25/26 the fixtures system
 appends the next knockout round (QF 1v8/2v7/3v6/4v5, SF re-seeded, GF). A final level
 at full time goes to golden point (N9.4); still level, the higher seed goes through. A
 league round level at full time plays the same golden point; still level, it is a draw.
@@ -610,7 +632,7 @@ CI (`.github/workflows/`):
 | `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group>` for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
 | `apk` | PRs touching the Android side only (`android/**`, `capacitor.config.ts`, the two Android workflows), `main` | Android test APK (`android-apk.yml`), plus an unsigned Play bundle check on PRs; publishes the release only from `main` or a manual run |
 | `aab` | manual run or a `vX.Y.Z` tag only | signed Play Store bundle (`android-aab.yml`), the `nrl-sim-play-aab` artifact |
-| QA `qa`, `perf` | nightly and on demand (`qa.yml`) | soak and playthroughs; the phone perf budget (`scripts/perf-budget.json`) |
+| [QA](../.github/workflows/qa.yml) `qa`, `career-agency`, `perf` | nightly and on demand | simulations and browser playthroughs, paired career checks and the [phone budget](../scripts/perf-budget.json) |
 
 `balance.yml` re-runs the standard balance plan on match-code changes to `main`;
 `pages.yml` deploys `main` to GitHub Pages; `deploy-dev.yml` deploys `main` to the
