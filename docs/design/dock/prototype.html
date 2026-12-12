@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Club Dock Prototype</title>
+<meta name="claude:search" content="A clickable prototype of a rugby league club management game's menus, with a five-tab dock: Squad, Training, Matchday, Season and Club, plus an inbox and settings in the top bar. You tap through drills, kit bag gear, missions, sponsors, lineups and fixtures on a game screen in landscape or portrait, and a side list of tasks counts your taps and shows where each task lives in the current game. Dark navy game interface with yellow accents, like a mobile sports management sim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working game screen, quiet and matter-of-fact, like the shipped UI.
+   IDEA: the game's own Broadcast Quiet dock, as a phone you can tap.
+   PICTURE: the device itself, grounds behind, sheets over it; nothing pinned to the grounds.
+   COLOUR and TYPE: the game's navy, panels and #f4d03f accent; Barlow Condensed, Plex Sans, Plex Mono.
+   LAYOUT: device left and large, the task list beside it; stacked on narrow screens. */
+:root{color-scheme:light dark;--pg:light-dark(#e8ebf3,#080d1f);--pink:light-dark(#0e1630,#e6eaf6);--pmut:light-dark(#4a5578,#8d98bb);--pcard:light-dark(#fff,#111933);--pline:light-dark(#cfd5e6,#222c52);
+--navy:#0e1630;--panel:#141d3a;--raised:#1b264a;--btn:#1f2b55;--line:#26325c;--me:#24346b;--text:#fff;--t2:#c9d1ea;--mut:#9aa6c7;--acc:#f4d03f;--pos:#6fd896;--neg:#f0a39b;--alert:#e0574a;--fg:#3fbf6a;--fo:#e8a33a;--fb:#d9534f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pg);color:var(--pink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{padding:20px max(4vw,16px) 6px;max-width:1320px;margin:auto}
+.top h1{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0}
+.top p{margin:6px 0 0;color:var(--pmut);max-width:76ch}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;padding:12px max(4vw,16px) 32px;max-width:1320px;margin:auto;align-items:start}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.ctl button{padding:9px 14px;min-height:40px;border-radius:10px;border:1px solid var(--pline);background:var(--pcard);font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.04em}
+.ctl button.on{background:var(--acc);color:#0e1630;border-color:var(--acc)}
+.fit{width:100%;position:relative}
+#dev{position:absolute;top:0;left:0;transform-origin:0 0;background:var(--navy);color:var(--text);border-radius:26px;overflow:hidden;box-shadow:0 0 0 8px #05081a,0 20px 50px rgba(0,0,0,.35)}
+.tasks{background:var(--pcard);border:1px solid var(--pline);border-radius:14px;padding:16px}
+.tasks h2{font:700 20px "Barlow Condensed",sans-serif;margin:0 0 2px}
+.tasks .sub{color:var(--pmut);font-size:13px;margin:0 0 10px}
+.tasks ol{list-style:none;margin:0;padding:0}
+.tasks li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--pline)}
+.tasks li .tk{color:var(--pmut)}
+.tasks li.done .tk{color:#2a8346}
+.tasks li.done .tt{color:var(--pmut)}
+.tasks .today{grid-column:2/4;font-size:12px;color:var(--pmut)}
+.tasks .n{font:500 13px "IBM Plex Mono",monospace;white-space:nowrap;color:var(--pmut)}
+.tasks .live{margin-top:10px;font:500 13px "IBM Plex Mono",monospace;color:var(--pmut)}
+.tasks .reset{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--pline);font:600 14px "Barlow Condensed",sans-serif}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+
+/* ── inside the device ── */
+#scr{position:absolute;inset:0}
+.num{font-family:"IBM Plex Mono",monospace;font-weight:500}
+.grounds{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;top:0;left:0;right:0;height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;background:linear-gradient(rgba(14,22,48,.92),rgba(14,22,48,.6));z-index:3}
+.hud .club{font:700 18px "Barlow Condensed",sans-serif;letter-spacing:.05em;white-space:nowrap}
+.hud .wk{color:var(--mut);font-size:12px;white-space:nowrap}
+.res{display:flex;gap:6px;margin-left:auto}
+.res span{background:var(--raised);border-radius:12px;padding:4px 9px;font:600 13px "IBM Plex Mono",monospace;white-space:nowrap}
+.res i{font-style:normal;font:600 11px "Barlow Condensed",sans-serif;letter-spacing:.05em;color:var(--mut);margin-right:4px}
+.portrait .res .opt{display:none}
+.hb{position:relative;width:36px;height:36px;border-radius:10px;background:var(--raised);font-size:17px;line-height:36px;flex:none}
+.hb.on{box-shadow:inset 0 -3px 0 var(--acc)}
+.hb .cnt{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--alert);font:600 11px/18px "IBM Plex Mono",monospace;padding:0 4px}
+.dock{position:absolute;left:12px;right:12px;bottom:8px;display:flex;gap:8px;z-index:4}
+.tabs{flex:1;display:flex;background:var(--panel);border-radius:16px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.tab{flex:1;position:relative;min-height:44px;border-radius:12px;font:600 16px "Barlow Condensed",sans-serif;letter-spacing:.06em;color:var(--t2)}
+.tab.on{background:var(--btn);color:var(--text);box-shadow:inset 0 -3px 0 var(--acc)}
+.tab .dot{position:absolute;top:7px;right:calc(50% - 34px);width:8px;height:8px;border-radius:50%;background:var(--alert)}
+.play{background:var(--acc);color:#0e1630;border-radius:16px;padding:0 18px;min-height:52px;font:700 17px "Barlow Condensed",sans-serif;letter-spacing:.06em;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.play.ans{background:var(--alert);color:#fff}
+.hb.wait{width:auto;padding:0 10px;background:var(--alert);font:700 15px/36px "Barlow Condensed",sans-serif;letter-spacing:.04em}
+.goal{background:var(--panel);border-radius:10px;padding:2px 0;margin-bottom:10px}
+.play small{display:block;font:500 11px "IBM Plex Sans",sans-serif;letter-spacing:0;opacity:.75}
+.portrait .dock{flex-direction:column-reverse;left:8px;right:8px}
+.portrait .tab{font-size:14px;letter-spacing:.02em}
+.portrait .tab .dot{right:4px}
+.sheet{position:absolute;left:12px;right:12px;top:52px;bottom:68px;background:rgba(14,22,48,.97);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;z-index:3;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.portrait .sheet{left:8px;right:8px;bottom:130px}
+.sh{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px;border-bottom:1px solid var(--line)}
+.sh h2{margin:0;font:700 20px "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh .x{margin-left:auto;width:36px;height:36px;border-radius:10px;background:var(--raised);font-size:16px;flex:none}
+.back{padding:6px 10px;border-radius:8px;background:var(--raised);font:600 14px "Barlow Condensed",sans-serif;letter-spacing:.05em;white-space:nowrap;flex:none}
+.seg{display:flex;background:var(--panel);border-radius:10px;padding:3px;gap:2px;overflow-x:auto}
+.seg button{padding:6px 11px;border-radius:8px;font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);white-space:nowrap}
+.seg button.on{background:var(--btn);color:var(--text);box-shadow:inset 0 -2px 0 var(--acc)}
+.seg .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--alert);margin-left:4px;vertical-align:middle}
+.sb{flex:1;overflow-y:auto;padding:10px 12px 14px}
+.sf{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);font-size:13px}
+.sf .b{margin-left:auto}
+.sec{font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin:12px 0 6px}
+.sec:first-child{margin-top:2px}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 10px;border-radius:10px;background:var(--panel);margin-bottom:6px;font-size:13px}
+button.row:hover{background:var(--raised)}
+.row .k{font:600 14px "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);flex:none;width:92px}
+.row .go{margin-left:auto;color:var(--mut)}
+.row .r{margin-left:auto;white-space:nowrap}
+.row.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.ok{color:var(--pos)}.bad{color:var(--neg)}.warn{color:var(--fo)}.mut{color:var(--mut)}.acc{color:var(--acc)}
+.card{background:var(--raised);border-radius:12px;padding:12px;margin-bottom:8px}
+.card p{margin:0 0 10px;font-size:13px}
+.card .t{font:700 17px "Barlow Condensed",sans-serif;letter-spacing:.04em;margin-bottom:4px}
+.card .t small{font:500 12px "IBM Plex Sans",sans-serif;letter-spacing:0;color:var(--mut)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.b{padding:8px 12px;min-height:36px;border-radius:10px;background:var(--btn);font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.b.p{background:var(--acc);color:#0e1630}
+.b.d{color:var(--neg)}
+.b[disabled]{opacity:.45;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pick{text-align:left;padding:10px;border-radius:10px;background:var(--panel);border:2px solid transparent;font-size:12px;color:var(--mut)}
+.pick b{display:block;font:700 16px "Barlow Condensed",sans-serif;letter-spacing:.04em;color:var(--text)}
+.pick .c{display:block;margin-top:4px;font:600 12px "IBM Plex Mono",monospace;color:var(--t2)}
+.pick.on{border-color:var(--acc);background:var(--raised)}
+.pick.lock{opacity:.55}
+.chipsrow{display:flex;gap:6px;flex-wrap:wrap}
+.chipsrow button{padding:6px 10px;border-radius:14px;background:var(--panel);font:600 14px "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--t2)}
+.chipsrow button.on{background:var(--btn);color:var(--text);box-shadow:inset 0 0 0 1px var(--acc)}
+.note{font-size:12px;color:var(--mut);margin:8px 0 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.08em;color:var(--mut);text-align:left;padding:4px 6px;text-transform:uppercase}
+td{padding:7px 6px;border-top:1px solid #1f2b55}
+td.n,th.n{text-align:right;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+tr.me td{background:var(--me)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--raised)}
+.rdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--alert);margin-left:6px}
+.fbar{display:inline-block;width:46px;height:5px;background:var(--line);border-radius:3px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.fbar i{display:block;height:100%}
+.stat{display:grid;grid-template-columns:76px 1fr 34px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.stat .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.stat .bar i{display:block;height:100%;background:var(--t2)}
+.pp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px}
+.portrait .pp{grid-template-columns:minmax(0,1fr)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.portrait .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tile{background:var(--raised);border-radius:10px;padding:12px;text-align:left;min-height:72px;position:relative}
+.tile b{display:block;font:700 18px "Barlow Condensed",sans-serif;letter-spacing:.04em}
+.tile span{font-size:12px;color:var(--mut)}
+.tile span.attn{color:var(--acc)}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.slot{background:var(--raised);border-radius:6px;padding:6px 8px;font-size:12px;text-align:left}
+.slot b{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.06em;color:var(--mut);margin-right:4px}
+.slot.inj{background:#5a2430}.slot.away{background:#2a3a6a}
+.gear{position:absolute;top:48px;right:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;z-index:6;box-shadow:0 6px 20px rgba(0,0,0,.4);width:200px}
+.gear button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:8px;font:600 16px "Barlow Condensed",sans-serif;letter-spacing:.05em}
+.gear button:hover{background:var(--raised)}
+#toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%) translateY(10px);background:#f4d03f;color:#0e1630;padding:8px 14px;border-radius:12px;font-size:13px;font-weight:600;opacity:0;transition:opacity .2s,transform .2s;z-index:9;pointer-events:none;max-width:86%;text-align:center}
+.portrait #toast{bottom:138px}
+#toast.on{opacity:1;transform:translateX(-50%)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.mexp{font-size:12px;color:var(--t2);padding:2px 10px 10px;margin:-4px 0 6px;background:var(--panel);border-radius:0 0 10px 10px}
+.portrait .hide-p{display:none}
+.spons{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.pips{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}.pips i{width:10px;height:10px;border-radius:3px;background:var(--line)}.pips i.on{background:var(--acc)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Club dock prototype · v2</h1>
+  <p>Proposed menus: SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with settings ⚙ in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red and lights the ✉ in the top bar; the board’s goals sit on the ladder and under Club → Staff &amp; Board. Under each task, “Today” shows where it lives in the current game. The club, players and numbers are sample data.</p>
+</header>
+<main class="stage">
+  <div>
+    <div class="ctl" id="ctl">
+      <button data-o="landscape">Landscape</button>
+      <button data-o="portrait">Portrait</button>
+      <button id="rst">Start again</button>
+    </div>
+    <div class="fit" id="fit"><div id="dev"><div id="scr"></div><div id="toast" role="status"></div></div></div>
+  </div>
+  <aside class="tasks">
+    <h2>Try these</h2>
+    <p class="sub">Each task counts the taps since the last one you finished.</p>
+    <ol id="tl"></ol>
+    <div class="live" id="live"></div>
+    <button class="reset" id="rst2">Reset tasks</button>
+  </aside>
+</main>
+<script>
+{
+const DIM={landscape:[844,390],portrait:[390,800]};
+const POS={FB:'Fullback',WG:'Winger',CE:'Centre',FE:'Five-eighth',HB:'Halfback',HK:'Hooker',PR:'Prop','2R':'Second row',LK:'Lock'};
+const STATS=['Speed','Strength','Handling','Kicking','Footy IQ','Stamina'];
+const OFF={FB:[4,-3,1,2,0,2],WG:[6,-4,-2,-3,-1,2],CE:[2,2,0,-3,2,0],FE:[1,-2,4,3,-1,0],HB:[0,-3,5,5,-2,0],HK:[-1,1,3,-2,2,1],PR:[-5,6,-3,-5,3,-1],'2R':[-1,4,-1,-4,4,1],LK:[-2,3,1,-3,4,1]};
+const FOCI=[['balanced','Balanced'],['speed','Speed'],['strength','Strength'],['handling','Handling'],['kicking','Kicking'],['defence','Defence']];
+// Drill names, costs and buildings follow src/data/drills.ts on main.
+const DRILLS=[
+  {id:'ute',n:'Chase the Ute',stat:'Speed',cost:{protein:8},b:'Training Paddock'},
+  {id:'potato',n:'Hot Potato',stat:'Handling',cost:{protein:4,elec:4},b:'Training Paddock'},
+  {id:'gaz',n:'Pause It There, Gaz',stat:'Footy IQ',cost:{elec:8},b:'Video Room'},
+  {id:'crate',n:'Milk Crate Max-Out',stat:'Strength',cost:{protein:8},b:'Weights Room'},
+  {id:'stairs',n:'The Stairwell of Regret',stat:'Stamina',cost:{protein:8},b:'Team Gym'},
+  {id:'bins',n:'Punt It Past the Bins',stat:'Kicking',cost:{elec:8},b:'Coach’s Office'},
+  {id:'ice',n:'Ice baths',stat:'1 week off an injury',cost:{protein:8},b:'Physio Centre'}];
+// Gear from src/data/gear.ts on main.
+const GEAR=[
+  {id:'noggin',n:'The Noggin Bucket',k:'Headgear',e:'A match injury is one week shorter, never less than one.',src:'Won: Open Cup tie'},
+  {id:'scarf',n:'Nan’s Scarf',k:'Odd',e:'+2 Snags a week while he’s fit. Nan runs the raffle.',src:'Won: Show and Tell'},
+  {id:'mouth',n:'The Quiet Mouthguard',k:'Odd',e:'A ban is one week shorter.',src:'Win Big Mick’s Break the Line'},
+  {id:'white',n:'White Boots',k:'Boots',e:'+30 supporters for a home try, twice a season.',src:'Win Mick’s Invitational'},
+  {id:'moon',n:'The Moon Boot',k:'Boots',e:'Runs stat drills while injured.',src:'Have a player out 6+ weeks'},
+  {id:'tape',n:'Industrial Strapping Tape',k:'Odd',e:'An injured wearer heals an extra week each week.',src:'Sign Crackin’ Backs Physio'},
+  {id:'specials',n:'Sports Store Specials',k:'Boots',e:'A boot deal: pays for every match he starts.',src:'Sign Studs & Duds Sports'},
+  {id:'bluey',n:'Old Bluey’s Scrum Cap',k:'Headgear',e:'Won’t retire this off-season, until he’s 38.',src:'Win the league'}];
+const TASKS=[
+  ['drill','Run a drill on a player','Squad → ⋯ → Drills'],
+  ['focus','Change the weekly training focus','Squad → ⋯ → Training'],
+  ['gear','Give a player the Noggin Bucket','Squad → ⋯ → Kit bag'],
+  ['sponsor','Sign Dazza’s Discount Utes','Office → Sponsors'],
+  ['mission','Send someone to open the roundabout','Squad → ⋯ → Missions, or the Events card on the grounds'],
+  ['decide','Answer the decision that’s waiting','The decisions card on the grounds'],
+  ['renew','Renew a contract that’s ending','Squad → player, or Office → Contracts'],
+  ['plays','Take three set plays into the match','Squad → Lineup → Plays'],
+  ['missions','See how the “top 4” objective is going','The board chip on the grounds → Office → Staff & Board']];
+let S,T,toastT;
+function fresh(){
+  S={orient:S?.orient||(innerWidth<700?'portrait':'landscape'),sheet:null,sub:null,gear:false,
+    seg:{squad:'players',training:'drills',matchday:'lineup',season:'events'},
+    focus:'balanced',protein:24,elec:12,snags:62,money:142300,week:5,supporters:1120,
+    att:'balanced',def:'hold',rot:'normal',plays:['Block play'],decision:true,news:[],sound:true,filter:'all',mexp:null,
+    drillSel:null,drillPicks:[],gearOwned:['noggin','scarf'],gearOn:{},gearSel:null,away:{},sitDowns:{dazza:0},signed:[],built:[],offers:['roundabout','lunch'],missionSel:null,campIn:false,
+    squad:[['Sam Ruiz','FB',71,92,18,1400,24],['Kobe Lahi','WG',66,88,3,900,21],['Dane Fuller','CE',68,74,22,1100,27],['Ari Ngata','FE',70,90,30,1300,23],['Mitch Coyle','HB',73,85,40,1600,26],['Jono Teale','HK',69,81,12,1200,28],['Lou Faiva','PR',67,79,2,1000,30],['Reece Doyle','2R',65,94,26,950,22],['Tom Ashby','LK',64,88,15,900,25],['Haz Pita','PR',62,90,20,700,19],['Corey Lim','CE',61,86,33,650,20],['Will Brandt','2R',63,0,19,800,24],['Nate Oduya','WG',60,91,8,600,18],['Fin McRae','HB',58,93,28,500,18]]
+      .map(([n,pos,ovr,fit,wk,wage,age],i)=>({id:i+1,n,pos,ovr,fit,wk,wage,age,inj:fit===0?2:0,st:STATS.map((s,j)=>Math.max(30,Math.min(95,ovr+OFF[pos][j])))}))};
+}
+function freshTasks(){T={base:0,taps:0,done:{}}}
+fresh();freshTasks();
+const $=s=>document.querySelector(s),dev=$('#dev'),scr=$('#scr');
+const money=n=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-AU');
+const cost=c=>Object.entries(c).map(([k,v])=>v+' '+(k==='protein'?'Protein':k==='elec'?'Electrolytes':'Snags')).join(' + ');
+const afford=c=>Object.entries(c).every(([k,v])=>S[k]>=v);
+const pay=c=>Object.entries(c).forEach(([k,v])=>S[k]-=v);
+const ending=()=>S.squad.filter(p=>p.wk<=4);
+const P=id=>S.squad.find(p=>p.id===id);
+const surname=p=>p.n.split(' ').slice(-1)[0];
+const unlocked=d=>['Training Paddock','Video Room'].concat(S.built).includes(d.b);
+const decisions=()=>S.decision?1:0;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2400)}
+function done(id){if(T.done[id]!=null)return;T.done[id]=T.taps-T.base;T.base=T.taps;toast('Task done in '+T.done[id]+' tap'+(T.done[id]===1?'':'s'))}
+function seg(tab,items){return `<div class="seg" role="tablist">${items.map(([id,l,dot])=>`<button role="tab" aria-selected="${S.seg[tab]===id}" data-a="seg" data-v="${tab}:${id}" class="${S.seg[tab]===id?'on':''}">${l}${dot?'<span class="dot"></span>':''}</button>`).join('')}</div>`}
+function head(title,segs,back){return `<div class="sh">${back?`<button class="back" data-a="${back[0]}">◂ ${back[1]}</button>`:''}${segs||`<h2>${title}</h2>`}<button class="x" data-a="close" aria-label="Close">✕</button></div>`}
+const fitBar=f=>{const c=f>=85?'var(--fg)':f>=65?'var(--fo)':'var(--fb)';return `<span class="fbar"><i style="width:${f}%;background:${c}"></i></span><span class="num">${f}%</span>`};
+const status=p=>p.inj?'<span class="bad">out 2 wk</span>':S.away[p.id]?`<span class="warn">away · ${S.away[p.id]}</span>`:'';
+
+function grounds(){return `<svg class="grounds" viewBox="0 0 844 390" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6b3a"/><stop offset="1" stop-color="#245530"/></linearGradient></defs>
+<rect width="844" height="390" fill="url(#gr)"/>
+<polygon points="422,95 690,200 422,305 154,200" fill="#3d8a46" stroke="#e8f2e0" stroke-width="2" opacity=".95"/>
+${[0.25,0.5,0.75].map(t=>`<line x1="${422-268*t}" y1="${95+105*t}" x2="${690-268*t}" y2="${200+105*t}" stroke="#e8f2e0" stroke-width="1.2" opacity=".6"/>`).join('')}
+<g fill="#cfd8e6"><rect x="200" y="100" width="4" height="40"/><rect x="226" y="110" width="4" height="40"/><rect x="200" y="122" width="30" height="3"/><rect x="614" y="250" width="4" height="40"/><rect x="640" y="260" width="4" height="40"/><rect x="614" y="272" width="30" height="3"/></g>
+${[[90,250,'#8a5a3c','#6b4530','#7c5136','CLUBHOUSE'],[650,90,'#56627f','#3f4963','#4a5572','GRANDSTAND']].concat(S.built.includes('Weights Room')?[[560,300,'#c9a640','#9c7f2c','#b08f33','WEIGHTS ROOM']]:[]).map(([x,y,a,b,c,l])=>`<g><polygon points="${x},${y} ${x+60},${y-28} ${x+120},${y} ${x+60},${y+28}" fill="${a}"/><polygon points="${x},${y} ${x+60},${y+28} ${x+60},${y+68} ${x},${y+40}" fill="${b}"/><polygon points="${x+60},${y+28} ${x+120},${y} ${x+120},${y+40} ${x+60},${y+68}" fill="${c}"/><text x="${x+60}" y="${y+88}" fill="#e8f2e0" font-size="12" text-anchor="middle" font-family="Barlow Condensed">${l}</text></g>`).join('')}
+${[[330,170],[400,215],[470,185],[360,240],[500,230]].map(([x,y])=>`<g><ellipse cx="${x}" cy="${y+12}" rx="6" ry="2" fill="#0003"/><rect x="${x-3}" y="${y}" width="6" height="11" rx="2" fill="#f4d03f"/><circle cx="${x}" cy="${y-2}" r="3" fill="#e0b48a"/></g>`).join('')}
+</svg>`}
+
+function hud(){const n=decisions();return `<div class="hud"><div><div class="club">HARBOUR HAWKS</div><div class="wk">Week ${S.week} of 26</div></div>
+<div class="res"><span>${money(S.money)}</span><span class="opt"><i>PRO</i>${S.protein}</span><span class="opt"><i>ELEC</i>${S.elec}</span><span class="opt"><i>SNAGS</i>${S.snags}</span></div>
+<button class="hb ${n?'wait':''} ${S.sheet==='inbox'?'on':''}" data-a="inbox" aria-label="Inbox${n?', '+n+' waiting':''}">✉${n?' '+n+' TO ANSWER':''}</button><button class="hb" data-a="gear" aria-label="Game menu">⚙</button></div>`}
+
+function dock(){const c=S.sheet;
+  const tabs=[['squad','Squad',ending().length>0],['training','Training',false],['matchday','Matchday',S.plays.length<3],['season','Season',S.offers.length>0],['club','Club',S.sitDowns.dazza<2]];
+  return `<nav class="dock"><div class="tabs">${tabs.map(([id,l,dot])=>`<button class="tab ${c===id?'on':''}" data-a="tab" data-v="${id}" ${c===id?'aria-current="page"':''}>${l.toUpperCase()}${dot?'<span class="dot"></span>':''}</button>`).join('')}</div>${S.decision?'<button class="play ans" data-a="play">ANSWER 1 FIRST<small>Jono Teale is waiting</small></button>':'<button class="play" data-a="play">PLAY WEEK<small>v Coastal Gulls (A)</small></button>'}</nav>`}
+
+/* ── SQUAD: who you have ── */
+function squad(){
+  if(S.sub){const p=P(S.sub);const g=S.gearOn[p.id];const fee=p.wage*8;
+    return head('',`<h2>${p.n}</h2>`,['sub','Players'])+`<div class="sb"><div class="pp"><div>
+    <div class="mut" style="font-size:13px">${POS[p.pos]} · age ${p.age} ${status(p)}</div>
+    <div class="row" style="margin-top:8px"><span class="k">Overall</span><span class="r num acc" style="font-size:20px">${p.ovr}</span></div>
+    <div class="row"><span class="k">Fitness</span><span class="r">${p.inj?'<span class="bad">Out 2 wk (knee)</span>':fitBar(p.fit)}</span></div>
+    <div class="row"><span class="k">Contract</span><span class="r ${p.wk<=4?'bad':''}">${p.wk} wk left · ${money(p.wage)}/wk${p.wk<=4?'<span class="rdot"></span>':''}</span></div>
+    <button class="row" data-a="kitfor" data-v="${p.id}"><span class="k">Gear</span><span>${g?GEAR.find(x=>x.id===g).n:'<span class="mut">Nothing on</span>'}</span><span class="go">▸</span></button>
+    <div class="btns" style="margin-top:8px"><button class="b p" data-a="renew">Renew · ${money(fee)}</button><button class="b" data-a="toast" data-v="Captain set.">Captain</button><button class="b d" data-a="toast" data-v="In the game: asks to confirm, then lists him for sale.">Sell</button></div>
+    </div><div><div class="sec">Stats</div>${STATS.map((s,i)=>`<div class="stat"><span>${s}</span><span class="bar"><i style="width:${p.st[i]}%"></i></span><span class="num">${p.st[i].toFixed(p.st[i]%1?1:0)}</span></div>`).join('')}
+    <button class="row" style="margin-top:8px" data-a="seg" data-v="training:drills"><span>Train him: Drills</span><span class="go">▸</span></button></div></div></div>`}
+  const segs=seg('squad',[['players','Players',ending().length>0],['recruit','Recruit']]);
+  let b;
+  if(S.seg.squad==='players'){const list=S.filter==='ending'?ending():S.squad;
+    b=`<div class="chipsrow" style="margin-bottom:8px"><button class="${S.filter==='all'?'on':''}" data-a="filter" data-v="all">All ${S.squad.length}</button><button class="${S.filter==='ending'?'on':''}" data-a="filter" data-v="ending">Contract ending ${ending().length}</button></div>
+    <table><thead><tr><th>Player</th><th>Pos</th><th class="n">Ovr</th><th class="hide-p">Fitness</th><th class="n">To</th></tr></thead><tbody>${list.map(p=>`<tr class="click" data-a="player" data-v="${p.id}" tabindex="0"><td>${p.n} ${status(p)}${p.wk<=4?'<span class="rdot" title="Contract ending"></span>':''}</td><td>${p.pos}</td><td class="n">${p.ovr}</td><td class="hide-p">${p.inj?'<span class="bad">injured</span>':fitBar(p.fit)}</td><td class="n ${p.wk<=4?'bad':''}">${p.wk} wk</td></tr>`).join('')}</tbody></table>
+    ${list.length?'':'<div class="row mut">No contracts ending soon.</div>'}`}
+  else b=`<div class="mut" style="font-size:13px;margin-bottom:6px">Free agents · window open 3 more weeks</div><table><thead><tr><th>Player</th><th>Pos</th><th class="n">Ovr</th><th class="n">Wage</th><th></th></tr></thead><tbody>${[['Ty Mercer','HK',66,1300],['Leo Sanft','WG',64,900],['Ollie Grant','PR',63,700]].map(([n,pos,o,w])=>`<tr><td>${n}</td><td>${pos}</td><td class="n">${o}</td><td class="n">${money(w)}</td><td class="n"><button class="b p" data-a="toast" data-v="${n} signed.">Sign</button></td></tr>`).join('')}</tbody></table>`;
+  return head('',segs)+`<div class="sb">${b}</div>`}
+
+/* ── TRAINING: make them better ── */
+function training(){
+  const segs=seg('training',[['drills','Drills'],['kit','Kit bag']]);
+  if(S.seg.training==='drills'){
+    if(S.drillSel){const d=DRILLS.find(x=>x.id===S.drillSel);const ok=afford(d.cost);
+      return head('',`<h2>${d.n}</h2>`,['drillback','Drills'])+`<div class="sb"><div class="mut" style="font-size:13px;margin-bottom:8px">+0.5 ${d.stat} each · pick up to 3 players · ${cost(d.cost)}</div>
+      ${S.squad.slice(0,13).map(p=>{const on=S.drillPicks.includes(p.id),off=p.inj||S.away[p.id];const i=STATS.indexOf(d.stat);
+        return `<button class="row ${on?'sel':''}" data-a="drillpick" data-v="${p.id}" ${off?'disabled style="opacity:.5"':''} aria-pressed="${on}"><span style="flex:1">${p.n} <span class="mut">${p.pos}</span> ${status(p)}</span>${i>=0?`<span class="r num">${p.st[i].toFixed(1)}${on?' → <span class="ok">'+(p.st[i]+.5).toFixed(1)+'</span>':''}</span>`:''}</button>`}).join('')}</div>
+      <div class="sf"><span class="mut">${S.drillPicks.length} of 3 · costs ${cost(d.cost)} · you have ${S.protein} Protein, ${S.elec} Electrolytes</span><button class="b p" data-a="rundrill" ${S.drillPicks.length&&ok?'':'disabled'}>Run drill</button></div>`}
+    return head('',segs)+`<div class="sb">
+      <div class="sec">Weekly focus · free</div><div class="chipsrow">${FOCI.map(([id,l])=>`<button class="${S.focus===id?'on':''}" data-a="focus" data-v="${id}" aria-pressed="${S.focus===id}">${l}</button>`).join('')}</div>
+      <p class="note">${S.focus==='balanced'?'Every stat trains at its usual rate.':FOCI.find(f=>f[0]===S.focus)[1]+' trains ×2.5 for the whole squad, everything else ×0.4.'}</p>
+      <div class="sec">Drills · pick one, then up to three players</div><div class="grid">${DRILLS.map(d=>{const u=unlocked(d);return `<button class="pick ${u?'':'lock'}" data-a="drill" data-v="${d.id}"><b>${d.n}</b>${d.stat==='1 week off an injury'?d.stat:'+0.5 '+d.stat}<span class="c">${u?cost(d.cost):'Build: '+d.b}</span></button>`}).join('')}</div></div>`}
+  // Kit bag
+  if(S.gearSel){const g=GEAR.find(x=>x.id===S.gearSel);
+    return head('',`<h2>${g.n}</h2>`,['gearback','Kit bag'])+`<div class="sb"><p class="note" style="margin:0 0 8px">${g.e} One player wears it at a time.</p>${S.squad.slice(0,13).map(p=>{const on=S.gearOn[p.id]===g.id;return `<button class="row ${on?'sel':''}" data-a="wear" data-v="${p.id}"><span style="flex:1">${p.n} <span class="mut">${p.pos}</span></span><span class="r ${on?'ok':'mut'}">${on?'Wearing':S.gearOn[p.id]?'Has '+GEAR.find(x=>x.id===S.gearOn[p.id]).n:'Give'}</span></button>`}).join('')}</div>`}
+  const wearer=id=>{const k=Object.keys(S.gearOn).find(pid=>S.gearOn[pid]===id);return k?P(+k):null};
+  return head('',segs)+`<div class="sb"><div class="sec">Yours · ${S.gearOwned.length} of ${GEAR.length}</div>
+    ${GEAR.filter(g=>S.gearOwned.includes(g.id)).map(g=>{const w=wearer(g.id);return `<button class="row" data-a="gearsel" data-v="${g.id}"><span style="flex:1"><b style="font-weight:600">${g.n}</b> <span class="mut">${g.k}</span><br><span class="mut">${g.e}</span></span><span class="r ${w?'ok':'acc'}">${w?surname(w):'Give'}</span><span class="go">▸</span></button>`}).join('')}
+    <div class="sec">Still to win</div>${GEAR.filter(g=>!S.gearOwned.includes(g.id)).map(g=>`<div class="row"><span style="flex:1"><b style="font-weight:600">${g.n}</b><br><span class="mut">${g.e}</span></span><span class="r mut" style="white-space:normal;text-align:right;max-width:40%">${g.src}</span></div>`).join('')}</div>`}
+
+/* ── MATCHDAY: the next game ── */
+function matchday(){
+  const segs=seg('matchday',[['lineup','Lineup'],['plan','Game plan'],['plays','Plays',S.plays.length<3]]);let b='';
+  if(S.seg.matchday==='lineup'){const xi=S.squad.slice(0,9),bench=S.squad.slice(9,13);
+    b=`<div class="btns" style="justify-content:space-between"><span class="mut" style="font-size:13px">v Coastal Gulls (A) · 9/9 picked${Object.keys(S.away).length?' · '+Object.keys(S.away).length+' away':''}</span><button class="b" data-a="toast" data-v="Auto pick: best fit side picked.">Auto pick</button></div>
+    <div class="sec">Starting nine</div><div class="slots">${xi.map(p=>`<button class="slot ${S.away[p.id]?'away':''}" data-a="toast" data-v="In the game: tap a slot, then a player to swap."><b>${p.pos}</b>${surname(p)} <span class="num acc">${S.away[p.id]?'away':p.ovr}</span></button>`).join('')}</div>
+    <div class="sec">Bench</div><div class="slots">${bench.map(p=>`<button class="slot ${p.inj?'inj':''}" data-a="toast" data-v="In the game: tap a slot, then a player to swap."><b>${p.pos}</b>${surname(p)} <span class="num">${p.inj?'out':p.ovr}</span></button>`).join('')}</div>`}
+  if(S.seg.matchday==='plan'){const o=(k,v,l)=>`<button class="b ${S[k]===v?'p':''}" data-a="set" data-v="${k}:${v}" aria-pressed="${S[k]===v}">${l}</button>`;
+    b=`<div class="sec">Attack</div><div class="btns">${o('att','balanced','Balanced')}${o('att','expansive','Expansive')}${o('att','grind','Grind')}${o('att','kick','Kick chase')}</div>
+    <div class="sec">Defence</div><div class="btns">${o('def','hold','Hold')}${o('def','rush','Rush')}${o('def','slide','Slide')}</div>
+    <div class="sec">Bench rotation</div><div class="btns">${o('rot','light','Light')}${o('rot','normal','Normal')}${o('rot','heavy','Heavy')}</div><p class="note">The Gulls rush up hard. A kick chase plays over their line.</p>`}
+  if(S.seg.matchday==='plays'){const own=['Block play','Short-side raid','Bomb','Second-man play','Dummy switch'];
+    b=`<div class="sec">Take three into the match · ${S.plays.length} of 3</div><div class="grid">${own.map(p=>`<button class="pick ${S.plays.includes(p)?'on':''}" data-a="playtoggle" data-v="${p}" aria-pressed="${S.plays.includes(p)}"><b>${p}</b>${S.plays.includes(p)?'In the match':'Tap to take'}</button>`).join('')}</div>
+    <div class="sec">Learn more plays</div><div class="row"><span>Cut-out to the wing</span><span class="r"><button class="b" data-a="toast" data-v="Learned: Cut-out to the wing.">$6,000</button></span></div>
+    <div class="sec">Coach calls in the match</div><div class="row"><span>Kick early</span><span class="r ok">Ready</span></div><div class="row"><span>Go wide</span><span class="r mut">Coach’s Office level 2</span></div>`}
+  return head('',segs)+`<div class="sb">${b}</div>`}
+
+/* ── SEASON: everything with a date ── */
+const MISSIONS={roundabout:{n:'Open the New Roundabout',wk:1,reward:'$3,000',cost:{},who:'a first-grader'},lunch:{n:'The Long Lunch',wk:1,reward:'Two sit-downs’ progress with a sponsor',cost:{},who:'one of your best three'}};
+function season(){
+  if(S.missionSel){const m=MISSIONS[S.missionSel];
+    return head('',`<h2>${m.n}</h2>`,['missionback','Events'])+`<div class="sb"><p class="note" style="margin:0 0 8px">Away ${m.wk} week · misses Round 6 · reward ${m.reward}. Pick ${m.who}.</p>${S.squad.slice(0,13).map(p=>`<button class="row" data-a="send" data-v="${p.id}" ${p.inj||S.away[p.id]?'disabled style="opacity:.5"':''}><span style="flex:1">${p.n} <span class="mut">${p.pos}</span> ${status(p)}</span><span class="r acc">Send</span></button>`).join('')}</div>`}
+  const segs=seg('season',[['events','Events',S.offers.length>0],['fixtures','Fixtures'],['ladder','Ladder'],['history','History']]);let b='';
+  if(S.seg.season==='events'){
+    const away=Object.entries(S.away);
+    b=`${away.length?`<div class="sec">Away now</div>${away.map(([id,m])=>`<div class="row"><span>${P(+id).n}</span><span class="r warn">${m} · back week ${S.week+1}</span></div>`).join('')}`:''}
+    <div class="sec">Missions on offer · send a player away</div>
+    ${S.offers.length?S.offers.map(id=>{const m=MISSIONS[id];return `<div class="card"><div class="t">${m.n} <small>· ${m.wk} week away · offer ends week 7</small></div><p>Reward: ${m.reward}. Costs ${Object.keys(m.cost).length?cost(m.cost):'nothing'}, but he misses a match.</p><div class="btns"><button class="b p" data-a="mission" data-v="${id}">Pick a player</button></div></div>`}).join(''):'<div class="row mut">No missions on offer this week.</div>'}
+    <div class="sec">Contests and cups · enter by the date</div>
+    <div class="card"><div class="t">Big Mick’s Break the Line <small>· week 8 · entries close week 7</small></div><p>Head-to-head mini-game at the showground. Win: the Quiet Mouthguard.</p><div class="btns"><button class="b" data-a="toast" data-v="Entry details open here.">Entry details</button></div></div>
+    <div class="card"><div class="t">Skills camp <small>· weeks 10–11</small></div><p>Two players go for a fortnight and come back sharper.</p><div class="btns">${S.campIn?'<span class="ok">Booked</span>':'<button class="b" data-a="camp">Book · 12 Electrolytes</button>'}</div></div>
+    <div class="row"><span class="k">Week 9</span><span>Open Cup round 1 v Mill Town Miners</span><span class="r ok">Entered</span></div>`}
+  if(S.seg.season==='fixtures'){const r=[['Ridge Rams','H','W 18–10'],['Bay Sharks','A','L 6–22'],['Port Pirates','H','W 36–6'],['Valley Kings','A','L 12–16'],['Port Pirates','A','W 24–12'],['Coastal Gulls','A','Next · Sat'],['Lakes Lions','H','Week 7'],['Northside Bulls','A','Week 8']];
+    b=`<table><tbody>${r.map(([o,h,res],i)=>`<tr class="${i===5?'me':''}"><td class="n" style="text-align:left">Rd ${i+1}</td><td>v ${o} (${h})</td><td class="n ${res[0]==='W'?'ok':res[0]==='L'?'bad':'acc'}">${res}</td></tr>`).join('')}</tbody></table>`}
+  if(S.seg.season==='ladder'){const rows=[['Bay Sharks',12],['Valley Kings',12],['Northside Bulls',10],['Ridge Rams',10],['Coastal Gulls',8],['Harbour Hawks',8],['Lakes Lions',6],['Port Pirates',4],['Mill Town Miners',2],['Riverside Rovers',2]];
+    b=`<div class="sec">The board wants</div><div class="goal">${objRows()}</div><table><thead><tr><th class="n" style="text-align:left">#</th><th>Club</th><th class="n">Pts</th></tr></thead><tbody>${rows.map(([c,p],i)=>`<tr class="${c==='Harbour Hawks'?'me':''}"><td class="n" style="text-align:left">${i+1}</td><td>${c}${i===3?' <span class="mut" style="font-size:11px">— top 4 line</span>':''}</td><td class="n">${p}</td></tr>`).join('')}</tbody></table>`}
+  if(S.seg.season==='history')b=`<div class="row mut">No finished seasons yet.</div><div class="sec">Records so far</div><div class="row"><span class="k">Biggest win</span><span>36–6 v Port Pirates · round 3</span></div>`;
+  return head('',segs)+`<div class="sb">${b}</div>`}
+
+/* ── CLUB: the business ── */
+function club(){const back=['sub','Club'];
+  if(S.sub==='sponsors'){const sd=S.sitDowns.dazza,signed=sd>=2;
+    return head('','<h2>Sponsors</h2>',back)+`<div class="sb"><div class="mut" style="font-size:13px;margin-bottom:8px">Sign spaces ${S.signed.length} of 2 · ${S.snags} Snags · a sponsor signs after enough sit-downs</div><div class="spons">
+    <div class="card"><div class="t">Dazza’s Discount Utes <small>· car yard on the hill</small></div><p>Pays 2% of every match. Perk: Chase the Ute costs 6 Protein.</p><div class="btns">${signed?'<span class="ok">Signed</span>':`<button class="b p" data-a="sitdown" ${S.snags>=15?'':'disabled'}>Sit down · 15 Snags</button>`}<span class="pips">${[0,1].map(i=>`<i class="${i<sd?'on':''}"></i>`).join('')}</span></div></div>
+    <div class="card"><div class="t">The Wandering Dim Sim <small>· food truck</small></div><p>Opens at 1,350 supporters (you have ${S.supporters.toLocaleString('en-AU')}).</p><button class="b" data-a="sub" data-v="supporters">Supporters ▸</button></div>
+    <div class="card"><div class="t">Dummy-Half Pizza <small>· pizza shop</small></div><p>Opens when you win three league matches: 2 of 3.</p></div>
+    <div class="card"><div class="t">Crackin’ Backs Physio <small>· physio clinic</small></div><p>Opens when you build a Physio Centre. Brings the Strapping Tape.</p></div></div></div>`}
+  if(S.sub==='supporters'){return head('','<h2>Supporters</h2>',back)+`<div class="sb"><div class="row"><span class="k">Supporters</span><span class="num">${S.supporters.toLocaleString('en-AU')}</span><span class="r mut">next: Regulars at 1,350</span></div><div class="sec">Outreach days · cost Snags</div>${[['Under-9s Chaos Hour',36,30],['Sausage Sizzle Open Day',30,30,'Needs a Canteen'],['Autographs at the Servo',30,30,'Needs a Sponsor Board']].map(([n,c,s,lock])=>`<div class="row"><span style="flex:1">${n}<br><span class="mut">+${s} supporters</span></span>${lock?`<span class="r mut">${lock}</span>`:`<button class="b" data-a="outreach" data-v="${c}:${s}" ${S.snags>=c?'':'disabled'}>${c} Snags</button>`}</div>`).join('')}</div>`}
+  if(S.sub==='build'){const f=[['Weights Room',40000,'Unlocks Milk Crate Max-Out'],['Team Gym',55000,'Unlocks The Stairwell of Regret'],['Physio Centre',35000,'Unlocks Ice baths and a sponsor'],['Canteen',15000,'Unlocks the Sausage Sizzle']];
+    return head('','<h2>Build</h2>',back)+`<div class="sb">${f.map(([n,c,t])=>`<div class="row"><span style="flex:1"><b style="font-weight:600">${n}</b><br><span class="mut">${t}</span></span>${S.built.includes(n)?'<span class="r ok">Built</span>':`<button class="b" data-a="build" data-v="${n}:${c}" ${S.money>=c?'':'disabled'}>${money(c)}</button>`}</div>`).join('')}<p class="note">In the game you then place it on the grounds.</p></div>`}
+  if(S.sub==='finance'){const r=[['Gate takings',6200],['Sponsors',S.signed.length?900:0],['Wages',-S.squad.reduce((a,p)=>a+p.wage,0)],['Upkeep',-1400]];const net=r.reduce((a,x)=>a+x[1],0);
+    return head('','<h2>Finance</h2>',back)+`<div class="sb">${r.map(([k,v])=>`<div class="row"><span>${k}</span><span class="r num ${v<0?'bad':'ok'}">${v<0?'':'+'}${money(v)}</span></div>`).join('')}<div class="row"><b>Net</b><span class="r num ${net<0?'bad':'ok'}">${money(net)} / week</span></div></div>`}
+  if(S.sub==='staff')return head('','<h2>Staff &amp; Board</h2>',back)+`<div class="sb"><div class="row"><span class="k">Board</span><span>Patience 4 of 6</span><span class="r warn">Watching</span></div><div class="sec">Their objectives this season</div>${objRows()}<div class="sec">Staff</div><div class="row"><span>Attack coach</span><span class="r">Level 2</span></div><div class="row"><span>Physio</span><span class="r"><button class="b" data-a="toast" data-v="Physio hired.">Hire · $8,000</button></span></div></div>`;
+  const t=[['build','Build',S.built.length?S.built.length+' built':'4 to build'],['sponsors','Sponsors',S.signed.length?'1 of 2 signed':'Dazza’s ready to talk',!S.signed.length],['supporters','Supporters',S.supporters.toLocaleString('en-AU')+' · outreach'],['finance','Finance','+$2,100 / week'],['staff','Staff & Board','Top 4 · at risk',true],['kit','Kit & colours','Home / away']];
+  return head('Club')+`<div class="sb"><div class="tiles">${t.map(([id,n,s,a])=>`<button class="tile" data-a="sub" data-v="${id}"><b>${n}</b><span class="${a?'attn':''}">${s}</span></button>`).join('')}</div></div>`}
+
+/* ── Inbox (top bar ✉): decisions, the board, news ── */
+const OBJ=[['top4','Finish top 4','6th · 2 wins off',' warn','At risk','You are 6th on 8 points, two wins behind 4th with 21 rounds to play. Win on Saturday to climb to 5th.'],['crowd','Average crowd 3,000','3,240 so far',' ok','On track','Home crowds have averaged 3,240 over two home games.'],['money','Stay out of debt','$142k in the bank',' ok','On track','Your weekly net is positive.']];
+const objRows=()=>OBJ.map(([id,t,v,cls,w,x])=>`<button class="row" data-a="obj" data-v="${id}" aria-expanded="${S.mexp===id}"><span style="flex:1"><b style="font-weight:600">${t}</b><br><span class="mut">${v}</span></span><span class="r${cls}">${w}</span><span class="go">${S.mexp===id?'▾':'▸'}</span></button>${S.mexp===id?`<div class="mexp">${x}</div>`:''}`).join('');
+function inbox(){
+  return head('Inbox')+`<div class="sb">
+  <div class="sec">Needs you</div>
+  ${S.decision?`<div class="card"><div class="t">Jono Teale wants a week off</div><p>Your hooker asks to miss Round 6 for his sister’s wedding. Answer by week 6, or he goes anyway, unhappy.</p><div class="btns"><button class="b p" data-a="answer" data-v="yes">Let him go</button><button class="b" data-a="answer" data-v="no">Ask him to stay</button></div></div>`:'<div class="row mut">Nothing waiting.</div>'}
+  <div class="sec">News</div>${S.news.concat(['Round 5: Hawks 24 – 12 Port Pirates.','Will Brandt (knee) out for two weeks.','A new mission is on offer: the roundabout needs opening.']).map(n=>`<div class="row">${n}</div>`).join('')}</div>`}
+
+function settings(){return head('Settings')+`<div class="sb"><div class="row"><span>Sound</span><span class="r"><button class="b ${S.sound?'p':''}" data-a="sound">${S.sound?'On':'Off'}</button></span></div><div class="row"><span>Text size</span><span class="r"><button class="b">Normal</button></span></div></div>`}
+
+function render(){
+  const [W,H]=DIM[S.orient];dev.style.width=W+'px';dev.style.height=H+'px';dev.className=S.orient;
+  const old=scr.querySelector('.sb'),key=[S.sheet,S.seg[S.sheet],S.sub,S.drillSel,S.gearSel,S.missionSel].join('|'),st=old&&render.key===key?old.scrollTop:0;
+  const V={squad,training,matchday,season,club,inbox,settings};
+  const home=S.orient==='portrait'&&!S.sheet?`<section class="sheet" aria-label="Home">${homeP()}</section>`:'';
+  scr.innerHTML=(S.orient==='landscape'?grounds():'')+hud()+(S.sheet?`<section class="sheet" aria-label="${S.sheet}">${V[S.sheet]()}</section>`:home)+dock()+(S.gear?`<div class="gear" role="menu"><button data-a="gearpick" data-v="guide">Guide</button><button data-a="gearpick" data-v="settings">Settings</button><button data-a="gearpick" data-v="quit">Save &amp; quit</button></div>`:'');
+  const nb=scr.querySelector('.sb');if(nb)nb.scrollTop=st;render.key=key;
+  if((S.sheet==='season'&&S.seg.season==='ladder')||(S.sheet==='club'&&S.sub==='staff'))done('missions');
+  fit();tasks();document.querySelectorAll('#ctl [data-o]').forEach(b=>b.classList.toggle('on',b.dataset.o===S.orient));
+}
+// Upright there are no grounds to show, so home is a short summary that points into the tabs.
+function homeP(){return `<div class="sh"><h2>Harbour Hawks</h2></div><div class="sb">
+  <button class="row" data-a="inbox"><span class="k">Inbox</span><span>${S.decision?'1 decision waiting':'Nothing waiting'}</span><span class="go">▸</span></button>
+  <button class="row" data-a="tab" data-v="matchday"><span class="k">Next</span><span>v Coastal Gulls (A) · Sat</span><span class="go">▸</span></button>
+  <button class="row" data-a="seg" data-v="season:ladder"><span class="k">Goal</span><span>Top 4 · you’re 6th</span><span class="r warn">At risk</span><span class="go">▸</span></button>
+  <button class="row" data-a="tab" data-v="season"><span class="k">Events</span><span>${S.offers.length} mission${S.offers.length===1?'':'s'} on offer</span><span class="go">▸</span></button>
+  <button class="row" data-a="toast" data-v="Turn your phone sideways to see the grounds."><span>See the grounds</span><span class="go">▸</span></button></div>`}
+function fit(){const [W,H]=DIM[S.orient],f=$('#fit');const k=Math.min(1,f.clientWidth/W,S.orient==='portrait'?Math.max(.5,(innerHeight-120)/H):1);dev.style.transform=`scale(${k})`;f.style.height=H*k+'px'}
+function tasks(){$('#tl').innerHTML=TASKS.map(([id,t,today])=>{const d=T.done[id];return `<li class="${d!=null?'done':''}"><span class="tk">${d!=null?'✓':'○'}</span><span class="tt">${t}</span><span class="n">${d!=null?d+' tap'+(d===1?'':'s'):''}</span><span class="today">Today: ${today}</span></li>`}).join('');
+  const n=Object.keys(T.done).length;$('#live').textContent=n===TASKS.length?'All done. Total '+T.taps+' taps.':'Taps since the last task: '+(T.taps-T.base)}
+
+function open(sheet){S.sheet=sheet;S.sub=null;S.drillSel=null;S.gearSel=null;S.missionSel=null}
+function act(a,v){
+  if(a!=='gear')S.gear=false;
+  switch(a){
+  case 'tab':if(S.sheet===v&&!S.sub&&!S.drillSel&&!S.gearSel&&!S.missionSel)S.sheet=null;else open(v);break;
+  case 'inbox':if(S.sheet==='inbox')S.sheet=null;else open('inbox');break;
+  case 'close':S.sheet=null;break;
+  case 'seg':{const [t,s]=v.split(':');open(t);S.seg[t]=s;break}
+  case 'gear':S.gear=!S.gear;break;
+  case 'gearpick':if(v==='settings')open('settings');else toast(v==='guide'?'Opens the Guide.':'Saved. Back to the title screen.');break;
+  case 'sound':S.sound=!S.sound;break;
+  case 'focus':S.focus=v;done('focus');break;
+  case 'drill':{const d=DRILLS.find(x=>x.id===v);if(!unlocked(d)){toast('Build a '+d.b+' to unlock it: Club → Build.');break}S.drillSel=v;S.drillPicks=[];break}
+  case 'drillback':S.drillSel=null;break;
+  case 'drillpick':{const id=+v;if(S.drillPicks.includes(id))S.drillPicks=S.drillPicks.filter(x=>x!==id);else if(S.drillPicks.length<3)S.drillPicks.push(id);else toast('Three at a time.');break}
+  case 'rundrill':{const d=DRILLS.find(x=>x.id===S.drillSel),i=STATS.indexOf(d.stat);pay(d.cost);S.drillPicks.forEach(id=>{if(i>=0)P(id).st[i]+=.5});toast(d.n+': +0.5 '+d.stat+' for '+S.drillPicks.map(id=>surname(P(id))).join(', ')+'.');S.drillSel=null;done('drill');break}
+  case 'gearsel':S.gearSel=v;break;
+  case 'gearback':S.gearSel=null;break;
+  case 'kitfor':open('training');S.seg.training='kit';break;
+  case 'wear':{const id=+v;for(const k in S.gearOn)if(S.gearOn[k]===S.gearSel)delete S.gearOn[k];S.gearOn[id]=S.gearSel;const g=GEAR.find(x=>x.id===S.gearSel);toast(surname(P(id))+' wears '+g.n+'.');if(g.id==='noggin')done('gear');S.gearSel=null;break}
+  case 'set':{const [k,x]=v.split(':');S[k]=x;break}
+  case 'playtoggle':if(S.plays.includes(v))S.plays=S.plays.filter(p=>p!==v);else if(S.plays.length<3)S.plays=[...S.plays,v];else toast('Three already. Tap one to take it out first.');if(S.plays.length===3)done('plays');break;
+  case 'mission':S.missionSel=v;break;
+  case 'missionback':S.missionSel=null;break;
+  case 'send':{const m=MISSIONS[S.missionSel];S.away[+v]=m.n.replace('Open the New ','').replace('The ','');S.offers=S.offers.filter(x=>x!==S.missionSel);toast(surname(P(+v))+' is away for a week. Reward when he’s back.');if(S.missionSel==='roundabout')done('mission');S.missionSel=null;break}
+  case 'camp':if(S.elec<12){toast('Need 12 Electrolytes.');break}S.elec-=12;S.campIn=true;break;
+  case 'answer':S.decision=false;S.news=[v==='yes'?'Jono Teale off to the wedding; Haz Pita covers at hooker.':'Jono Teale stays for Round 6, not happy about it.'];toast(v==='yes'?'Jono’s grateful.':'Jono stays. Morale down.');done('decide');break;
+  case 'obj':S.mexp=S.mexp===v?null:v;break;
+  case 'player':S.sub=+v;break;
+  case 'sub':S.sub=v||null;if(v&&S.sheet!=='club')S.sheet='club';break;
+  case 'filter':S.filter=v;break;
+  case 'renew':{const p=P(S.sub),was=p.wk<=4;S.money-=p.wage*8;p.wk=52;toast(p.n+' renewed for 52 weeks.');if(was)done('renew');break}
+  case 'sitdown':S.snags-=15;S.sitDowns.dazza++;if(S.sitDowns.dazza>=2){S.signed.push('dazza');toast('Dazza’s Discount Utes signed. Their sign goes up on the grounds.');done('sponsor')}else toast('Good chat. One more sit-down and Dazza signs.');break;
+  case 'outreach':{const [c,s]=v.split(':').map(Number);S.snags-=c;S.supporters+=s;toast('+'+s+' supporters.');break}
+  case 'build':{const [n,c]=v.split(':');S.money-=+c;S.built.push(n);toast(n+' built. Its drills are unlocked.');break}
+  case 'play':if(S.decision){open('inbox')}else{S.week++;S.sheet=null;S.away={};S.protein+=8;S.elec+=6;S.snags+=12;toast('Week '+(S.week-1)+' played. Hawks 20 – 14 Gulls. +8 Protein, +6 Electrolytes, +12 Snags.')}break;
+  case 'toast':toast(v);break;
+  }
+  render();
+}
+dev.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;T.taps++;act(b.dataset.a,b.dataset.v)});
+dev.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[data-a]')){T.taps++;act(e.target.dataset.a,e.target.dataset.v)}if(e.key==='Escape'){S.sheet=null;S.gear=false;render()}});
+document.querySelectorAll('#ctl [data-o]').forEach(b=>b.addEventListener('click',()=>{S.orient=b.dataset.o;S.gear=false;render()}));
+$('#rst').addEventListener('click',()=>{fresh();freshTasks();clearTimeout(toastT);$('#toast').classList.remove('on');render()});
+$('#rst2').addEventListener('click',()=>{freshTasks();render()});
+const ro=new ResizeObserver(fit);ro.observe($('#fit'));addEventListener('resize',fit);
+render();
+}
+</script>
+</body>
+</html>
