@@ -405,13 +405,6 @@ export function initSeasonEndFeedback(opts: { onChooseLeague?: (invitationLeague
   return () => { offReview(); offCompletion(); };
 }
 
-/** Latest history entry from state, if any. */
-export function latestHistoryEntry(state: GameState): SeasonHistoryEntry | undefined {
-  return state.history.length > 0
-    ? state.history[state.history.length - 1]
-    : undefined;
-}
-
 // ── Styles (History, a season's books and the season review) ─────────────────
 
 const HISTORY_STYLE_ID = 'nrl-history-styles';

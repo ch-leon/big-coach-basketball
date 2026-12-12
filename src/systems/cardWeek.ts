@@ -60,11 +60,6 @@ import { specialRecruitDraw } from './specialRecruitment';
 import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
 export { recoveryCandidates } from './recoveryCards';
 
-/** Is this a card-week career? */
-export function isCardWeekCareer(state: Pick<GameState, 'cardWeek'>): boolean {
-  return state.cardWeek !== undefined;
-}
-
 // ── Eligibility ──────────────────────────────────────────────────────────────
 
 /**

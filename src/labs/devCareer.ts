@@ -18,7 +18,7 @@
 import { bus } from '../core/events';
 import { flushSaveMeta, getActiveSlot, lockSaves, saveIfChanged, SLOT_COUNT } from '../core/save';
 import { getState, hasCareer, setState } from '../core/state';
-import { careerNamespace, setCareerNamespace, browserStorage, type StorageLike } from '../core/storage/local';
+import { setCareerNamespace, browserStorage, type StorageLike } from '../core/storage/local';
 import {
   CORRUPT_SAVE_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY, LEGACY_SAVE_KEY,
   liveMatchKey, recoveryKey, saveMetaKey, slotKey,
@@ -240,11 +240,6 @@ export function bootCareerNamespace(): { fresh: boolean } | null {
   if (!marker) return null;
   setCareerNamespace(DEV_TEST_PREFIX);
   return { fresh: marker.fresh };
-}
-
-/** True while this page plays the playtest career. */
-export function inTestCareer(): boolean {
-  return careerNamespace() === DEV_TEST_PREFIX;
 }
 
 /** The playtest career's club, so it reads as a test everywhere it is named. */

@@ -241,8 +241,3 @@ export function isScrumPlayId(v: unknown): v is PlayId {
 export function playsOfFamily(family: PlayFamily): Play[] {
   return PLAY_LIST.filter((p) => p.family === family);
 }
-
-/** The plays of an attack style, in catalogue order (Balanced has none of its own). */
-export function playsOfStyle(style: AttackPreset): Play[] {
-  return PLAY_LIST.filter((p) => p.style === style);
-}

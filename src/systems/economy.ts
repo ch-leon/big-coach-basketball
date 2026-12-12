@@ -61,7 +61,6 @@ export function sponsorIncome(state: GameState): number {
 }
 
 /** Retired passive revenue: waiting never earns cash. */
-export function reputationGrant(_state: GameState): number { return 0; }
 export function weeklyIncome(_state: GameState): number { return 0; }
 
 /**

@@ -16,18 +16,6 @@ import { fatigueBookingNote } from '../weeklyFatigue';
 
 type Selection = Parameters<typeof confirmCampAction>[0];
 type CampProjection = ReturnType<typeof projectCampDeparture>;
-type CampState = Pick<GameState, 'competitions' | 'season' | 'clubId'>;
-
-/** The saved booking tells the club when to expect the player back. */
-export function campAvailability(state: CampState): CampRecord | undefined {
-  return state.competitions?.assignments?.find(r => r.season === state.season && r.clubId === state.clubId && (r.status === 'booked' || r.status === 'away'));
-}
-
-export function campAbsenceText(camp: CampRecord | undefined, playerId: string): string | null {
-  if (!camp || camp.booking?.participantId !== playerId) return null;
-  const when = camp.status === 'away' ? 'Away now' : `Away Week ${camp.rules.departureWeek}`;
-  return `${camp.rules.title} · ${when} · Back Week ${camp.rules.returnWeek}`;
-}
 
 function reports(state: GameState, current: CampRecord | null): CampRecord[] {
   return (state.competitions?.assignments ?? [])
