@@ -103,6 +103,7 @@ export class GroundsScene extends Phaser.Scene {
 
   // Character + pathing state (BAK-161).
   private walkGrid!: WalkGrid;
+  private walkGridFor: Map<string, Pick<PlacedFacility, 'defId' | 'x' | 'y'>> | undefined;
   private char!: Phaser.GameObjects.Sprite;
   private charCell: { gx: number; gy: number } = { gx: 0, gy: 0 };
   private path: PathNode[] = [];
@@ -338,6 +339,7 @@ export class GroundsScene extends Phaser.Scene {
   private setupCharacter(): void {
     // All cells walkable initially; facilities (WU-8) will call setBlocked.
     this.walkGrid = new WalkGrid(GRID_W, GRID_H);
+    this.walkGridFor = undefined;
 
     const startGx = Math.floor(GRID_W / 2);
     const startGy = GRID_H - 1;
@@ -597,6 +599,14 @@ export class GroundsScene extends Phaser.Scene {
    * crosses one. Grounds life re-plans on the same state change (#78).
    */
   private syncWalkGrid(facilities: readonly PlacedFacility[]): void {
+    const previous = this.walkGridFor;
+    if (previous?.size === facilities.length && facilities.every(({ id, defId, x, y }) => {
+      const spot = previous.get(id);
+      return spot?.defId === defId && spot.x === x && spot.y === y;
+    })) return;
+
+    // A partially written grid must retry even if state reverts to the previous layout.
+    this.walkGridFor = undefined;
     const blocked = new Set<string>();
     for (const f of facilities) {
       for (const t of footprintTiles(FACILITY_CATALOG[f.defId], f.x, f.y)) blocked.add(`${t.x},${t.y}`);
@@ -604,14 +614,19 @@ export class GroundsScene extends Phaser.Scene {
     for (let y = 0; y < GRID_H; y++) {
       for (let x = 0; x < GRID_W; x++) this.walkGrid.setBlocked(x, y, blocked.has(`${x},${y}`));
     }
+    this.reconcileManagerPath();
+    this.walkGridFor = new Map(facilities.map(({ id, defId, x, y }) => [id, { defId, x, y }]));
+  }
+
+  private reconcileManagerPath(): void {
     if (!this.char) return;
     const here = { x: this.charCell.gx, y: this.charCell.gy };
     if (!this.walkGrid.isWalkable(here.x, here.y)) {
       const out = nearestWalkable(this.walkGrid, here);
       if (out) {
-        this.charCell = { gx: out.x, gy: out.y };
         const w = this.cellToWorld(out.x, out.y);
         this.char.setPosition(w.x, w.y + CHAR_FOOT_DY).setDepth(depth(out.x, out.y, CHAR_LAYER));
+        this.charCell = { gx: out.x, gy: out.y };
       }
       this.path = [];
       return;
