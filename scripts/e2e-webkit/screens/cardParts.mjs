@@ -1,5 +1,6 @@
 // Render the shared parts in isolation until the screens pick them up.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,8 @@ const CASES = [
 export async function runCardParts(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-parts');
   mkdirSync(out, { recursive: true });
+  // #1426: keep the icon comparison with the isolated card art until #1427 puts it on screen.
+  execFileSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', 'scripts/skill-icon-sheet.ts', join(out, 'skill-icons.png')]);
   // Bundle only for the browser probe so the production game needs no fixture route.
   const { outputFiles } = await build({
     stdin: { contents: FIXTURE, resolveDir: fileURLToPath(new URL('.', import.meta.url)) },
