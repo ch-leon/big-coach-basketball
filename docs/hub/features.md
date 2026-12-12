@@ -94,6 +94,7 @@ What's in the game, with the PR that added each.
   name the partner and the incident. [Club decisions spec](../specs/club-decisions.md) · [PR #1221](https://github.com/ch-leon/nrl-sim/pull/1221)
 
 - **Save slot ownership.** If another tab replaces or deletes your career, the old tab stops saving to that slot. You can still start a new club there after deleting one. [Save validation](../specs/save-validation.md#historical-rules-and-persistence) · [#1233](https://github.com/ch-leon/nrl-sim/issues/1233)
+- **League save checks.** A current League save gets one input validation pass on admission, with the same checks for damage, required repairs and weeks in progress. [#1435](https://github.com/ch-leon/nrl-sim/issues/1435)
 - **Delete confirmation.** The two-tap Delete action is bound to the save shown on screen. If its career, metadata or parked match changes before confirmation finishes, deletion is cancelled and the slot is refreshed. [Save storage](../specs/commercial-saves.md#delete-confirmation) · [#1247](https://github.com/ch-leon/nrl-sim/issues/1247) · [PR #1254](https://github.com/ch-leon/nrl-sim/pull/1254)
 
 - **Opening a career in two tabs.** If a career is already open, the second tab stays on the title screen. Close the first tab and retry, or play another career. This works in browsers with Web Locks when both tabs have the update. [Save storage](../specs/commercial-saves.md#same-slot-browser-coordination-1256) · [#1256](https://github.com/ch-leon/nrl-sim/issues/1256)

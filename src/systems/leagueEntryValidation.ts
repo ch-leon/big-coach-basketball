@@ -2,7 +2,7 @@ import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { SAVE_VERSION, type GameState } from '../core/state';
 import { careerActionClock } from '../core/season';
-import { validateCurrent, validateInput } from '../core/saveValidation';
+import { validateCurrent } from '../core/saveValidation';
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { competitionFixtureId } from '../data/competition';
 import { isChampionsSeries } from '../data/championsSeries';
@@ -18,9 +18,7 @@ import { leagueAccessFromClose } from './leagueSelection';
 
 function strictStateProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): string | null {
   const data = state as unknown as Record<string, unknown>;
-  const problem = validateInput(data, state.version,runningCamp,runningChallenge);
-  if (problem) return problem;
-  const checked = validateCurrent(data,runningCamp,runningChallenge);
+  const checked = validateCurrent(data, runningCamp, runningChallenge);
   if (!checked.ok) return checked.message;
   if (checked.repairs.length || (checked.state !== state && canonicalLeagueJson(checked.state) !== canonicalLeagueJson(state)))
     return 'The League career requires a save repair.';

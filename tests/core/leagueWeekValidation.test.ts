@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getState, loadState, type GameState } from '../../src/core/state';
+import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { __setStorage, __unlockSaves } from '../../src/core/save';
 import { bus, type Events } from '../../src/core/events';
 import { selectPack } from '../../src/content';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, structuralAdvanceProblem, type RoundResult } from '../../src/systems/competitionCalendar';
 import { BENCH } from '../../src/match/league/bench';
 import { applyTuning } from '../../src/match/league/tuning';
@@ -65,18 +66,45 @@ describe('whole-save validation in a League week (#739)', () => {
     expect(walks).toHaveBeenCalledTimes(7);
   });
 
-  it('walks each state once from the league chooser to the first advance', async () => {
+  it('validates each chooser state once and checks the first advance', async () => {
     const opening = await leagueSlotState();
-    const walks = vi.spyOn(saveValidation, 'validateInput');
+    const admissions = vi.spyOn(saveValidation, 'validateCurrent');
+    const standaloneInputs = vi.spyOn(saveValidation, 'validateInput');
     const previews = opening.competitions!.world!.divisions.map(d => previewLeagueEntry(opening, d.id));
     expect(previews.length).toBeGreaterThan(1);
-    expect(walks).toHaveBeenCalledTimes(1);
+    expect(admissions).toHaveBeenCalledTimes(1);
+    // validateCurrent checks its input internally. The chooser needs no separate pass.
+    expect(standaloneInputs).not.toHaveBeenCalled();
     const chosen = previews.find(p => p.ok && p.preview.eligible); if (!chosen?.ok) throw new Error('no eligible league');
     const accepted = acceptLeagueEntry(opening, chosen.preview); if (!accepted.ok) throw new Error(accepted.message);
-    expect(walks).toHaveBeenCalledTimes(2);
+    expect(admissions).toHaveBeenCalledTimes(2);
+    expect(standaloneInputs).not.toHaveBeenCalled();
     loadState(accepted.state);
     expect(structuralAdvanceProblem(getState())).toBeNull();
-    expect(walks).toHaveBeenCalledTimes(3);
+    expect(admissions).toHaveBeenCalledTimes(2);
+    expect(standaloneInputs).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the first admission problem and refuses a League save that needs a lineup repair', async () => {
+    const repairable = await leagueSlotState();
+    Reflect.deleteProperty(repairable.lineup, 'captain');
+    const badPlans = { ...repairable, recentPlans: [{}] } as GameState;
+    const badInput = { ...badPlans, money: Number.NaN };
+    const unsupported = { ...badInput, version: SAVE_VERSION + 1 } as GameState;
+
+    expect(leagueCareerStateProblem(unsupported)).toEqual({
+      reason: 'unsupported', message: 'This League career format is unsupported.',
+    });
+    expect(leagueCareerStateProblem(badInput)).toEqual({
+      reason: 'invalid', message: 'Invalid save data: non-finite number.',
+    });
+    expect(leagueCareerStateProblem(badPlans)).toEqual({
+      reason: 'invalid', message: 'Invalid save data: recentPlans.',
+    });
+    expect(leagueCareerStateProblem(repairable)).toEqual({
+      reason: 'invalid', message: 'The League career requires a save repair.',
+    });
+    expect(repairable.lineup).not.toHaveProperty('captain');
   });
 
   it('walks one state once for the same running evidence', async () => {
