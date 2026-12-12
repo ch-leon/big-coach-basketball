@@ -412,7 +412,7 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
 /** One stat drill a week during a three-week match injury, with and without a worn-in boot. */
 function runMoonBootSetup(player: Player) {
   const drill = drillDef('milkCrateMaxOut')!;
-  const facilities = place([drill.building], 3);
+  const facilities = place([drill.building, 'trainingPaddock'], 3);
   const injuredWeeks = 3;
   const weekly = weeklyProduction(facilities);
   const recovery = injuryRecoveryPerWeek(facilities);
@@ -421,7 +421,7 @@ function runMoonBootSetup(player: Player) {
     let sessions = 0;
     let points = 0;
     for (let week = 0; week < injuredWeeks; week++) {
-      // The building pays for one session each week, in both arms.
+      // Both arms earn enough Protein for the same drill each week.
       const club = { ...drillClubOf(career, facilities), balance: weekly,
         ...(withBoot ? { moonBootWearerId: player.id } : {}) };
       const result = previewDrill(club, drill.id, [player.id]);
@@ -538,7 +538,7 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     '',
     '## Moon Boot (#1008)',
     '',
-    `The same 25-year-old prop attempts ${moonBoot.drill} once per week of a ${moonBoot.injuredWeeks}-week injury, paid for by a level-3 Weights Room. Both setups use the same prices, ceilings and ordinary recovery.`,
+    `The same 25-year-old prop attempts ${moonBoot.drill} once per week of a ${moonBoot.injuredWeeks}-week injury, paid for by a Weights Room and Training Paddock, both level 3. Both setups use the same prices, ceilings and ordinary recovery.`,
     '',
     '| Gear | Sessions while injured | Stat points |',
     '| --- | ---: | ---: |',

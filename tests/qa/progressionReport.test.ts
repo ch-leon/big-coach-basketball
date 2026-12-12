@@ -107,7 +107,7 @@ describe('three-season progression report (#541)', () => {
     expect(report.drills[1]!.buildings).toEqual([{ defId: 'trainingPaddock', level: 1 }]);
     expect(report.drills[2]!.buildings.map(b => b.defId).sort()).toEqual(producing);
     expect(report.drills[3]!.buildings.every(b => b.level === 3)).toBe(true);
-    expect(report.drills.map(d => [d.weekly.electrolytes, d.weekly.smarts, d.weekly.snags])).toEqual([[0, 0, 0], [4, 0, 0], [13, 16, 4 + 5 + 3], [25, 32, 8 + 9 + 7]]);
+    expect(report.drills.map(d => [d.weekly.electrolytes, d.weekly.smarts, d.weekly.snags])).toEqual([[0, 0, 0], [4, 0, 0], [13, 16, 4 + 5 + 3], [19, 24, 6 + 7 + 5]]);
     for (const d of report.drills) {
       expect(d.weekly).toEqual(weeklyProduction(d.buildings));
       for (const y of d.seasons) {
@@ -127,14 +127,14 @@ describe('three-season progression report (#541)', () => {
       expect(y.xpPoints).toBe(none!.xpPoints);
       expect(y.sessions).toBe(Math.floor((y.made.electrolytes + y.made.smarts) / 8));
     }
-    // The issue's arithmetic: about 18, 135 and 267 points a season.
+    // The issue's arithmetic: about 18, 135 and 201 points a season.
     expect(paddock!.drillPoints).toBeCloseTo(18, 6);
     expect(level1!.drillPoints).toBeCloseTo(135, 6);
-    expect(level3!.drillPoints).toBeGreaterThan(0.9 * 267);
-    expect(level3!.drillPoints).toBeLessThanOrEqual(267);
+    expect(level3!.drillPoints).toBeGreaterThan(0.9 * 201);
+    expect(level3!.drillPoints).toBeLessThanOrEqual(201);
     const markdown = progressionReportMarkdown(report);
     expect(markdown).toContain('## Drill setups (#964)');
-    expect(markdown).toContain('| level 3 | 25 / 32 | 1 | 178 |');
+    expect(markdown).toContain('| level 3 | 19 / 24 | 1 | 134 |');
   }, 60_000);
   it('measures the stat drills a worn-in Moon Boot restores during the same injury', () => {
     const report = report541();

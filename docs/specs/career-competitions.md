@@ -284,11 +284,14 @@ change when adapting legacy league finals.
 ## 6. Event eligibility, withdrawal and prizes
 
 The normal League career books a separate club-cash prize when an official
-player title closes. A first title pays $40,000 Local, $80,000 Championship or
-$150,000 Premier. A title the club won in an earlier season pays 25%; a title below
+player title closes. A first title pays $40,000 Local, $50,000 Championship or
+$75,000 Premier. A title the club won in an earlier season pays 25%. A title below
 one the club has already won pays 50% (a repeat counts as a repeat). A title can unlock the
 next league without costing its own prize. The award is dated to the closing
-season and frozen into its history and books before review. Save format 50 does
+season and frozen into its history and books before review. Receipts from before
+12 December 2026 keep their original $80,000 Championship or $150,000 Premier
+rates and the same shares. Validation checks the booked amount against the
+closing books and review under either schedule. Save format 50 does
 not award cash for earlier closes. Neither this prize nor standard match income
 increases the salary cap. This does not change the Open Cup rules below.
 

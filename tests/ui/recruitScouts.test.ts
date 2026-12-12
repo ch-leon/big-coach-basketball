@@ -293,7 +293,7 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
   it('the Build tile and the facility card say it sends the scouts, and how many by level', () => {
     install(1, 0);
     const def = FACILITY_CATALOG.scoutOffice;
-    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toMatch(/^Makes 5 Electrolytes a week\. Sends the scouts from Recruit: 6 new faces from 40 Electrolytes\./);
+    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toMatch(/^Makes 4 Electrolytes a week\. Sends the scouts from Recruit: 6 new faces from 40 Electrolytes\./);
     expect(facilityBlurb(def, { level: 1, reputation: 30 })).not.toMatch(/scouts/);
 
     openBuildScreen(null);
@@ -318,7 +318,7 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
     const loop = getState();
     const recruiting = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, loop).sections.find(s => s.heading === 'Recruiting')!;
     expect(recruiting.bullets![recruiting.bullets!.length - 1]).toMatch(/^Send the scouts \(Recruit, beside Sort\).*needs a Scout Office and costs 40 Electrolytes.*4 \/ 6 \/ 8 new faces/);
-    expect(words('grounds', loop)).toMatch(/Scout Office \(\$25,000\): 3 \/ 5 \/ 7 Electrolytes a week by level; sends the scouts \(4 \/ 6 \/ 8 new faces by level\)/);
+    expect(words('grounds', loop)).toMatch(/Scout Office \(\$25,000\): 3 \/ 4 \/ 5 Electrolytes a week by level; sends the scouts \(4 \/ 6 \/ 8 new faces by level\)/);
     const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
     expect(words('squad', cardWeek)).not.toMatch(/scouts/i);
   });

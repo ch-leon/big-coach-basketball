@@ -3,16 +3,16 @@ import { FACILITY_CATALOG, SNAGS_PAY, weeklyProduction, type ClubCurrency, type 
 
 // The issue's table (#963), written out so a change to the data has to change this too.
 const TABLE: [FacilityDefId, ClubCurrency, number, number, number][] = [
-  ['trainingPaddock', 'electrolytes', 4, 6, 8],
-  ['weightsRoom', 'electrolytes', 4, 6, 8],
-  ['teamGym', 'electrolytes', 5, 7, 9],
-  ['videoRoom', 'smarts', 4, 6, 8],
-  ['coachsOffice', 'smarts', 4, 6, 8],
-  ['academy', 'smarts', 5, 7, 9],
-  ['scoutOffice', 'smarts', 3, 5, 7],
-  ['canteen', 'snags', 4, 6, 8],
-  ['grandstand', 'snags', 5, 7, 9],
-  ['sponsorBoard', 'snags', 3, 5, 7],
+  ['trainingPaddock', 'electrolytes', 4, 5, 6],
+  ['weightsRoom', 'electrolytes', 4, 5, 6],
+  ['teamGym', 'electrolytes', 5, 6, 7],
+  ['videoRoom', 'smarts', 4, 5, 6],
+  ['coachsOffice', 'smarts', 4, 5, 6],
+  ['academy', 'smarts', 5, 6, 7],
+  ['scoutOffice', 'smarts', 3, 4, 5],
+  ['canteen', 'snags', 4, 5, 6],
+  ['grandstand', 'snags', 5, 6, 7],
+  ['sponsorBoard', 'snags', 3, 4, 5],
 ];
 const none = { electrolytes: 0, smarts: 0, snags: 0 };
 
@@ -39,9 +39,9 @@ describe('weekly club loop production (#963)', () => {
 
   it('counts each building type once, at its best placed level', () => {
     const paddocks = [{ defId: 'trainingPaddock', level: 1 }, { defId: 'trainingPaddock', level: 3 }, { defId: 'trainingPaddock', level: 2 }] as const;
-    expect(weeklyProduction(paddocks, true)).toEqual({ ...none, electrolytes: 8 });
+    expect(weeklyProduction(paddocks, true)).toEqual({ ...none, electrolytes: 6 });
     const canteens = [{ defId: 'canteen', level: 2 }, { defId: 'canteen', level: 2 }] as const;
-    expect(weeklyProduction(canteens, true)).toEqual({ ...none, snags: 6 });
+    expect(weeklyProduction(canteens, true)).toEqual({ ...none, snags: 5 });
   });
 
   it('adds different building types of one currency together', () => {
@@ -50,14 +50,14 @@ describe('weekly club loop production (#963)', () => {
       { defId: 'videoRoom', level: 3 }, { defId: 'scoutOffice', level: 1 }, { defId: 'physioCentre', level: 3 },
       { defId: 'canteen', level: 1 }, { defId: 'grandstand', level: 2 },
     ] as const;
-    expect(weeklyProduction(club, true)).toEqual({ electrolytes: 4 + 6 + 9, smarts: 8 + 3, snags: 4 + 7 });
+    expect(weeklyProduction(club, true)).toEqual({ electrolytes: 4 + 5 + 7, smarts: 6 + 3, snags: 4 + 6 });
   });
 
   it('pays Snags from Stage 2 (#986), and switching them off only drops Snags', () => {
     expect(SNAGS_PAY).toBe(true);
     const club = [{ defId: 'canteen', level: 3 }, { defId: 'sponsorBoard', level: 1 }, { defId: 'academy', level: 2 }, { defId: 'weightsRoom', level: 1 }] as const;
-    expect(weeklyProduction(club)).toEqual({ electrolytes: 4, smarts: 7, snags: 8 + 3 });
-    expect(weeklyProduction(club, false)).toEqual({ electrolytes: 4, smarts: 7, snags: 0 });
-    expect(weeklyProduction(club, true)).toEqual({ electrolytes: 4, smarts: 7, snags: 8 + 3 });
+    expect(weeklyProduction(club)).toEqual({ electrolytes: 4, smarts: 6, snags: 6 + 3 });
+    expect(weeklyProduction(club, false)).toEqual({ electrolytes: 4, smarts: 6, snags: 0 });
+    expect(weeklyProduction(club, true)).toEqual({ electrolytes: 4, smarts: 6, snags: 6 + 3 });
   });
 });

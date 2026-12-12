@@ -82,7 +82,7 @@ describe('the screen', () => {
     expect(text('[data-supporters-next]')).toBe('Next: The Hill Has Regulars at 1,350, 150 short. Brings 20 Snags from the supporters\' club, and The Wandering Dim Sim will take a sit-down.');
     expect(text('[data-supporters-reached]')).toBe('None reached yet.');
     expect(q('[data-supporters-snags]')!.querySelector('.nrl-num')!.textContent).toBe('30');
-    expect(text('[data-supporters-weekly]')).toBe('Each week: 4 from buildings and 4 from the supporters (1 for every 300), 8 in all.');
+    expect(text('[data-supporters-weekly]')).toBe('Each week: 4 from buildings and 3 from the supporters (1 for every 400), 7 in all.');
     expect(text('[data-supporters-does]')).toContain('The board: ');
   });
 
@@ -260,7 +260,7 @@ describe('Build and the Guide', () => {
     const words = JSON.stringify(section);
     expect(words).toContain('Outreach days');
     expect(words).toContain('The Hill Has Regulars');
-    expect(words).toContain('1 Snag for every 300');
+    expect(words).toContain('1 Snag for every 400');
     const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, getState()));
     for (const name of ['Canteen', 'Grandstand', 'Sponsor Board']) expect(grounds).toMatch(new RegExp(`${name}[^"]*Snags a week by level`));
   });
@@ -287,18 +287,18 @@ describe('sponsor perks', () => {
     install(30);
     install(30, ['canteen', 'sponsorBoard'], signed(['wanderingDimSim']));
     openSupportersScreen();
-    // Canteen 4 and Sponsor Board 3 from buildings, 4 from 1,200 supporters, 2 from the Dim Sim.
-    expect(text('[data-supporters-weekly]')).toBe('Each week: 7 from buildings, 4 from the supporters (1 for every 300) and 2 from the sponsors, 13 in all.');
+    // Canteen 4 and Sponsor Board 3 from buildings, 3 from 1,200 supporters, 2 from the Dim Sim.
+    expect(text('[data-supporters-weekly]')).toBe('Each week: 7 from buildings, 3 from the supporters (1 for every 400) and 2 from the sponsors, 12 in all.');
     const s = getState();
     const paid = payClubLoopSlot(s, { season: s.season, elapsedIntervals: s.clubLoop.lastPaidSlot.elapsedIntervals + 1 });
-    expect(paid.clubLoop.snags - s.clubLoop.snags).toBe(13);
+    expect(paid.clubLoop.snags - s.clubLoop.snags).toBe(12);
   });
 
   it('with the board gone the Dim Sim\'s 2 leave the line', () => {
     install(30);
     install(30, ['canteen'], signed(['wanderingDimSim']));
     openSupportersScreen();
-    expect(text('[data-supporters-weekly]')).toBe('Each week: 4 from buildings and 4 from the supporters (1 for every 300), 8 in all.');
+    expect(text('[data-supporters-weekly]')).toBe('Each week: 4 from buildings and 3 from the supporters (1 for every 400), 7 in all.');
   });
 
   it('with Sheds FM signed each day shows its old gain struck through beside the new, and the booking adds 60', () => {

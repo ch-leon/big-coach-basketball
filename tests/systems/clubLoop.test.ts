@@ -34,9 +34,9 @@ describe('who the club loop runs for', () => {
 describe('payClubLoopSlot', () => {
   it('pays one week of all three currencies for the next slot and marks it paid', () => {
     const s = league();
-    // Paddock L3 8 + Weights Room L1 4 Protein; Video Room L2 6 Electrolytes; Canteen L1 4 + 1,200 supporters 4 Snags (#986).
+    // Paddock L3 6 + Weights Room L1 4 Protein; Video Room L2 5 Electrolytes; Canteen L1 4 + 1,200 supporters 3 Snags (#986).
     expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 5 }).clubLoop)
-      .toEqual({ electrolytes: 15, smarts: 7, snags: 8, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a });
+      .toEqual({ electrolytes: 13, smarts: 6, snags: 7, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a });
   });
 
   it('pays the marked slot or an earlier one nothing', () => {
@@ -48,7 +48,7 @@ describe('payClubLoopSlot', () => {
   it('pays one week however far behind the marker is (no back-pay)', () => {
     const s = league({ clubLoop: { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 }, ...stage3a } });
     expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 9 }).clubLoop)
-      .toEqual({ electrolytes: 12, smarts: 6, snags: 8, lastPaidSlot: { season: 1, elapsedIntervals: 9 }, ...stage3a });
+      .toEqual({ electrolytes: 10, smarts: 5, snags: 7, lastPaidSlot: { season: 1, elapsedIntervals: 9 }, ...stage3a });
   });
 
   it('pays the first slot of a new season after the last slot of the old one', () => {
@@ -59,7 +59,7 @@ describe('payClubLoopSlot', () => {
 
   it('counts each building type once at its best level', () => {
     const s = league({ facilities: [placed('trainingPaddock', 1), placed('trainingPaddock', 2, 3), placed('trainingPaddock', 1, 6)] });
-    expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 5 }).clubLoop.electrolytes).toBe(3 + 6);
+    expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 5 }).clubLoop.electrolytes).toBe(3 + 5);
   });
 
   it('pays nothing and moves nothing in a Card Week or Classic career', () => {

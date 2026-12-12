@@ -54,7 +54,7 @@ async function builtCareer(): Promise<void> {
   expect(loop()).toEqual({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 }, ...stage3a });
 }
 
-/** A level-1 Canteen (4) and 1 Snag for every 300 supporters (#986); reputation only moves at the season close. */
+/** A level-1 Canteen (4) and 1 Snag for every 400 supporters (#986); reputation only moves at the season close. */
 const paidFor = (slots: number) => ({ electrolytes: 4 * slots, smarts: 4 * slots, snags: (4 + supporterSnags(getState().reputation)) * slots });
 
 describe('each settled League slot pays once', () => {
@@ -120,7 +120,7 @@ describe('each settled League slot pays once', () => {
     expect(addFacility('weightsRoom', 9, 0, 1)).not.toBeNull();
     expect(loop()).toMatchObject(paidFor(1));
     playSlot();
-    expect(loop()).toMatchObject({ electrolytes: 4 + 6 + 4, smarts: 8 });
+    expect(loop()).toMatchObject({ electrolytes: 4 + 5 + 4, smarts: 8 });
   });
 
   it('pays nothing earlier than the slot that settled (no back-pay)', async () => {
@@ -231,11 +231,11 @@ describe('the end of the season', () => {
     advanceWeek();
     const closed = getState();
     expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
-    // The slot pays at 1,200 supporters (4 Snags); the close lifts the count past 1,500,
+    // The slot pays at 1,200 supporters (3 Snags); the close lifts the count past 1,500,
     // so the check after the close marks Regulars and Standing Room Only (20 + 20, #986).
     expect(supporterCount(closed.reputation)).toBeGreaterThanOrEqual(1500);
     expect(supporterCount(closed.reputation)).toBeLessThan(1800);
-    expect(closed.clubLoop).toEqual({ electrolytes: 1 + 6, smarts: 0, snags: 4 + 20 + 20, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a,
+    expect(closed.clubLoop).toEqual({ electrolytes: 1 + 5, smarts: 0, snags: 3 + 20 + 20, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a,
       gear: { ...stage3a.gear, owned: [
         { gearId: 'goldLaces', source: 'minorPremiership', season: 1, elapsedIntervals: 4 },
         { gearId: 'scrumCap', source: 'leagueTitle', season: 1, elapsedIntervals: 4 },

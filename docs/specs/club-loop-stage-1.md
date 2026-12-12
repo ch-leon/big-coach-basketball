@@ -53,20 +53,21 @@ its migration step at the version before it.
 ## Production
 
 Each building makes one currency each week. The amounts sit on `FacilityDef.production`
-in `src/data/facility.ts`.
+in `src/data/facility.ts`. From 12 December 2026 each upgrade adds one unit a week.
+Protein uses the save key `electrolytes` and Electrolytes uses `smarts`.
 
 | Building | Makes | Level 1 | Level 2 | Level 3 |
 | --- | --- | ---: | ---: | ---: |
-| Training Paddock | Electrolytes | 4 | 6 | 8 |
-| Weights Room | Electrolytes | 4 | 6 | 8 |
-| Team Gym | Electrolytes | 5 | 7 | 9 |
-| Video Room | Smarts | 4 | 6 | 8 |
-| Coach's Office | Smarts | 4 | 6 | 8 |
-| Academy | Smarts | 5 | 7 | 9 |
-| Scout Office | Smarts | 3 | 5 | 7 |
-| Canteen | Snags | 4 | 6 | 8 |
-| Grandstand | Snags | 5 | 7 | 9 |
-| Sponsor Board | Snags | 3 | 5 | 7 |
+| Training Paddock | Protein | 4 | 5 | 6 |
+| Weights Room | Protein | 4 | 5 | 6 |
+| Team Gym | Protein | 5 | 6 | 7 |
+| Video Room | Electrolytes | 4 | 5 | 6 |
+| Coach's Office | Electrolytes | 4 | 5 | 6 |
+| Academy | Electrolytes | 5 | 6 | 7 |
+| Scout Office | Electrolytes | 3 | 4 | 5 |
+| Canteen | Snags | 4 | 5 | 6 |
+| Grandstand | Snags | 5 | 6 | 7 |
+| Sponsor Board | Snags | 3 | 4 | 5 |
 
 The Physio Centre and Medical Bay make nothing.
 
@@ -88,13 +89,13 @@ action that saves a session is `src/systems/drillCommit.ts`. The Drills screen
 
 | Unlocked by | Drill | Session cost | Each chosen player gets |
 | --- | --- | --- | --- |
-| Training Paddock | Chase the Ute | 8 Electrolytes | Speed +0.50 |
-| Training Paddock | Hot Potato | 4 Electrolytes and 4 Smarts | Handling +0.50 |
-| Weights Room | Milk Crate Max-Out | 8 Electrolytes | Strength +0.50 |
-| Team Gym | The Stairwell of Regret | 8 Electrolytes | Stamina +0.50 |
-| Video Room | Pause It There, Gaz | 8 Smarts | Footy IQ +0.50 |
-| Coach's Office | Punt It Past the Bins | 8 Smarts | Kicking +0.50 |
-| Physio Centre | Ice baths | 8 Electrolytes | Back from injury one week sooner |
+| Training Paddock | Chase the Ute | 8 Protein | Speed +0.50 |
+| Training Paddock | Hot Potato | 4 Protein and 4 Electrolytes | Handling +0.50 |
+| Weights Room | Milk Crate Max-Out | 8 Protein | Strength +0.50 |
+| Team Gym | The Stairwell of Regret | 8 Protein | Stamina +0.50 |
+| Video Room | Pause It There, Gaz | 8 Electrolytes | Footy IQ +0.50 |
+| Coach's Office | Punt It Past the Bins | 8 Electrolytes | Kicking +0.50 |
+| Physio Centre | Ice baths | 8 Protein | Back from injury one week sooner |
 
 - A drill unlocks while any copy of its building is placed, at any level, and locks
   again when the last copy goes. Price and effect are the same at every level. The
@@ -171,16 +172,16 @@ each time picking the drill whose three best-placed players gain most.
 
 Seed 541, season 1:
 
-| Setup | Weekly Electrolytes / Smarts | Sessions | Drill points (full rate) | XP points |
+| Setup | Weekly Protein / Electrolytes | Sessions | Drill points (full rate) | XP points |
 | --- | ---: | ---: | ---: | ---: |
-| No drills | 0 / 0 | 0 | 0 | 101 |
-| One level-1 Paddock | 4 / 0 | 12 | 18.00 (18) | 101 |
-| Every producing building, level 1 | 13 / 16 | 90 | 135.00 (135) | 101 |
-| Every producing building, level 3 | 25 / 32 | 178 | 258.41 (267) | 101 |
+| No drills | 0 / 0 | 0 | 0 | 104 |
+| One level-1 Paddock | 4 / 0 | 12 | 18.00 (18) | 104 |
+| Every producing building, level 1 | 13 / 16 | 90 | 135.00 (135) | 104 |
+| Every producing building, level 3 | 19 / 24 | 134 | 200.34 (201) | 104 |
 
-Full rate is sessions × three players × 0.50, the arithmetic behind the issue's
-figures of about 18, 135 and 267. By season 3 at level 3 the squad has used most of
-its room: drills add 40 points and XP 91.
+Full rate is sessions × three players × 0.50, giving 18, 135 and 201 points.
+By season 3 at level 3 the squad has used most of its room. Drills add 55 points
+and XP adds 109.
 
 ## Payout (#965)
 
@@ -214,13 +215,13 @@ and the same save, as the slot.
 ## On screen (#965)
 
 - **Squad ▸ ⋯ ▸ Drills.** The Squad header's ⋯ (pitch and list) lists Drills with
-  the two balances. Electrolytes and Smarts each show their label and a pixel icon,
+  the two balances. Protein and Electrolytes each show their label and a pixel icon,
   drawn in code (`src/ui/clubLoop.ts`): an energy drink can and a light bulb. Snags
   never show in Stage 1.
 - **The Drills screen** (`src/ui/screens/drills.ts`) has the bank in its header,
   the seven drills on the left, and the squad for the drill picked on the right.
   - A drill shows its effect and its price. A locked one says which building it
-    needs; one the bank can't pay says what it is short ("Need 4 more Smarts").
+    needs; one the bank can't pay says what it is short ("Need 4 more Electrolytes").
   - Each player who can train shows his stat before and after to one decimal and
     the gain (Ice baths: injury weeks). A player whose session takes him to his
     ceiling is marked "ceiling". A player who can't be picked says why
@@ -240,8 +241,8 @@ and the same save, as the slot.
     appear. Skip and reduced motion show the gains immediately.
 - **Build and the facility card.** In a club loop career a Build tile says what the
   building makes a week and the drills it unlocks, in brief so four tiles still show
-  whole on a phone on its side ("4 Electrolytes a week · Chase the Ute, Hot Potato").
-  The facility card has the long form ("Makes 4 Electrolytes a week. Unlocks Chase
+  whole on a phone on its side ("4 Protein a week · Chase the Ute, Hot Potato").
+  The facility card has the long form ("Makes 4 Protein a week. Unlocks Chase
   the Ute (Speed) and Hot Potato (Handling)"), with the week's production as the big
   figure, now and at the next level. No XP bonus is shown. Card Week careers read as
   before.

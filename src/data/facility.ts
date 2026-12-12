@@ -47,7 +47,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 80,
     footprint: { w: 2, h: 2 },
     training: true,
-    production: { currency: 'electrolytes', weekly: [4, 6, 8] },
+    production: { currency: 'electrolytes', weekly: [4, 5, 6] },
   },
   weightsRoom: {
     id: 'weightsRoom',
@@ -56,7 +56,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 150,
     footprint: { w: 2, h: 2 },
     training: true,
-    production: { currency: 'electrolytes', weekly: [4, 6, 8] },
+    production: { currency: 'electrolytes', weekly: [4, 5, 6] },
   },
   videoRoom: {
     id: 'videoRoom',
@@ -65,7 +65,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 180,
     footprint: { w: 2, h: 2 },
     training: true,
-    production: { currency: 'smarts', weekly: [4, 6, 8] },
+    production: { currency: 'smarts', weekly: [4, 5, 6] },
   },
   physioCentre: {
     id: 'physioCentre',
@@ -83,7 +83,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 120,
     footprint: { w: 2, h: 2 },
     special: 'morale',
-    production: { currency: 'snags', weekly: [4, 6, 8] },
+    production: { currency: 'snags', weekly: [4, 5, 6] },
   },
   sponsorBoard: {
     id: 'sponsorBoard',
@@ -93,7 +93,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 2, h: 1 },
     special: 'income',
     unique: true,
-    production: { currency: 'snags', weekly: [3, 5, 7] },
+    production: { currency: 'snags', weekly: [3, 4, 5] },
   },
   grandstand: {
     id: 'grandstand',
@@ -103,7 +103,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 3, h: 3 },
     special: 'gate',
     unique: true,
-    production: { currency: 'snags', weekly: [5, 7, 9] },
+    production: { currency: 'snags', weekly: [5, 6, 7] },
   },
   academy: {
     id: 'academy',
@@ -113,7 +113,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 3, h: 3 },
     training: true,
     special: 'recruitQuality',
-    production: { currency: 'smarts', weekly: [5, 7, 9] },
+    production: { currency: 'smarts', weekly: [5, 6, 7] },
   },
   coachsOffice: {
     id: 'coachsOffice',
@@ -123,7 +123,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     footprint: { w: 2, h: 2 },
     training: true,
     special: 'morale',
-    production: { currency: 'smarts', weekly: [4, 6, 8] },
+    production: { currency: 'smarts', weekly: [4, 5, 6] },
   },
   scoutOffice: {
     id: 'scoutOffice',
@@ -132,7 +132,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 250,
     footprint: { w: 2, h: 2 },
     special: 'recruitQuality',
-    production: { currency: 'smarts', weekly: [3, 5, 7] },
+    production: { currency: 'smarts', weekly: [3, 4, 5] },
   },
   medicalBay: {
     id: 'medicalBay',
@@ -149,7 +149,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
     upkeep: 400,
     footprint: { w: 3, h: 3 },
     training: true,
-    production: { currency: 'electrolytes', weekly: [5, 7, 9] },
+    production: { currency: 'electrolytes', weekly: [5, 6, 7] },
   },
 };
 

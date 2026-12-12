@@ -1,6 +1,21 @@
 # BAK-188 — Implement economy system (wages, sponsors, gate receipts)
 **Linear:** https://linear.app/bakinglions/issue/BAK-188/implement-economy-system-wages-sponsors-gate-receipts | **Priority:** High | **Work unit:** WU-10
 
+## League economy update, 12 December 2026
+
+Each upgrade adds one weekly unit of [facility output](club-loop-stage-1.md#production).
+[Supporters](club-loop-stage-2.md#snags) contribute one Snag per 400, rounded down.
+First [League titles](career-competitions.md#6-event-eligibility-withdrawal-and-prizes)
+pay $40,000, $50,000 and $75,000 from Local through Premier. Repeat titles pay
+25% and lower titles pay 50%. Match pay, match bases and the Grandstand and
+Sponsor Board multipliers are unchanged. Existing receipts and balances stay intact.
+
+For a five-season comparison, run `npx -y node@22 ./node_modules/.bin/vite-node scripts/econ-sim.ts -- --seed 7919 --drills none --out f.json`.
+Repeat with seeds 15838 and 23757 and separate output files. Replace the options
+after `--` with `--table f.json g.json h.json` to average them. Repeat for
+`--drills greedy`. The club wins every game, plays three Local seasons, then
+Championship and Premier. Gross income comes from each season review.
+
 ## Problem
 The club needs a weekly income/expense loop: deduct every contracted player's wage,
 add Sponsor Board passive income (if built) plus a reputation base grant, add

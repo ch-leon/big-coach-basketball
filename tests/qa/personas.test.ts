@@ -89,17 +89,17 @@ describe('AI personas (#534)', () => {
   }, 30_000);
 
   it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
-    const spec = { seed: 7919, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
+    const spec = { seed: 7919, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const };
     const loop = await runLeaguePersona(spec);
     expect(loop.problems).toEqual([]);
     const season = loop.seasons[0]!;
     expect(season.clubLoop).toBeDefined();
-    // Seed 7919, 12 weeks: 4 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
+    // Seed 7919, 13 weeks: 3 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
     // (36) is the one day it can afford, booked once, for +30. Keeping the jet-ski post
     // personal adds another 30 in the revised deck.
     // No Sponsor Board, so no sit-down (#1025) touches these.
-    expect(season.clubLoop).toEqual({ supporters: 1260, snags: 12, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
+    expect(season.clubLoop).toEqual({ supporters: 1260, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);
@@ -115,7 +115,7 @@ describe('AI personas (#534)', () => {
     // Chasing late (#651, engine revision 30) moved seed 7919's results (2 sit-downs, no Pizza);
     // seed 7817 is the nearest that still plays all four. The 60m default field (engine revision 31)
     // left 7817 with two sit-downs again; 7824 is the nearest after it that plays all four.
-    const spec = { seed: 7824, seasons: 1, weeks: 12, mode: 'persona' as const, persona: 'casual-weekly',
+    const spec = { seed: 7824, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const,
       buildings: [{ defId: 'sponsorBoard' as const, level: 1 as const }] };
     const loop = await runLeaguePersona(spec);
@@ -124,15 +124,15 @@ describe('AI personas (#534)', () => {
     // Dazza signs in week 6 after two 15-Snag sit-downs. The match results unlock
     // Dummy-Half Pizza next. Two 20-Snag sit-downs take priority over outreach.
     // Decisions add 60 supporters in this replay.
-    expect(season).toEqual({ supporters: 1260, snags: 14,
+    expect(season).toEqual({ supporters: 1260, snags: 8,
       outreachDays: 0, sitDowns: 4, sponsors: 1,
       signed: [{ sponsor: 'dazzasUtes', week: 6 }] });
     expect(getState().clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes'] });
     expect(getState().clubLoop.sponsors.steps).toEqual({ dummyHalfPizza: 2 });
-    expect(12 * 7 - 2 * 15 - 2 * 20).toBe(season.snags);
+    expect(13 * 6 - 2 * 15 - 2 * 20).toBe(season.snags);
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Outreach days | Sit-downs | Sponsors signed | Signed this season |');
-    expect(md).toContain(`| ${season.supporters} | 14 | 0 | 4 | 1 | dazzasUtes W6 |`);
+    expect(md).toContain(`| ${season.supporters} | 8 | 0 | 4 | 1 | dazzasUtes W6 |`);
     // Without a board there is nobody to sit down with, and Card Week has no sponsors.
     const { buildings: _buildings, ...bare } = spec;
     const none = await runLeaguePersona(bare);

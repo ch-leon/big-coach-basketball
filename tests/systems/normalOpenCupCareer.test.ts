@@ -6,6 +6,7 @@ import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
 import { getState, loadState, setState } from '../../src/core/state';
 import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
+import { validateInput } from '../../src/core/saveValidation';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek, failedIntervalProblem, weekHeld, registerTickHook, TICK_ORDER, withFastForward, unregisterTickHook } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
@@ -93,6 +94,30 @@ function until(week: number) {
   while (getState().week < week) play();
 }
 
+it('validates and loads a v62 Championship win booked at the original $80,000', async () => {
+  await start('au', firstTieSeed(), 'decline');
+  until(25);
+  play();
+  enterLeague(1);
+  until(25);
+  play();
+  // Reconstruct the pre-retune save with the original receipt, books and cash.
+  const saved = structuredClone(getState());
+  saved.version = 62;
+  const year = saved.history[1]!;
+  const receipt = year.league!.titlePrize!;
+  const difference = 80_000 - receipt.amount;
+  receipt.amount = 80_000;
+  saved.finance.find(b => b.season === 2)!.prize += difference;
+  year.review!.money!.in += difference;
+  saved.money += difference;
+  bytes.set(slotKey(1), JSON.stringify(saved));
+  expect(validateInput(JSON.parse(bytes.get(slotKey(1))!), 62)).toBeNull();
+  expect(loadSlot()).toMatchObject({ status: 'ok', state: { money: saved.money, history: saved.history, finance: saved.finance } });
+  receipt.amount = 50_000;
+  expect(migrateState(saved).ok).toBe(false);
+});
+
 it('wins two normal Australian cups across a league change and preserves both honours', async () => {
   await start('au', firstTieSeed(), 'enter');
   const gearNotices: string[] = [];
@@ -154,7 +179,7 @@ it('wins two normal Australian cups across a league change and preserves both ho
     expect(cupCash).toBeGreaterThanOrEqual(40_000);
     play();
     const closed = getState(), book = closed.finance.find(b => b.season === season)!;
-    const leagueCash = season === 1 ? 40_000 : 80_000;
+    const leagueCash = season === 1 ? 40_000 : 50_000;
     expect(closed.history[season - 1]!.league!.titlePrize).toEqual({
       version: 1, amount: leagueCash, reason: 'first-title', prizeBefore: cupCash
     });

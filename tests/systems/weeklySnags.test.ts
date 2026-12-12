@@ -21,27 +21,27 @@ function league(extra: Partial<GameState> = {}): GameState {
 const slot = (n: number) => ({ season: 1, elapsedIntervals: n });
 
 describe('the weekly read model', () => {
-  it('a level-1 Canteen and 1,200 supporters make 8 Snags a slot', () => {
+  it('a level-1 Canteen and 1,200 supporters make 7 Snags a slot', () => {
     const s = league({ reputation: repFor(1200) });
     // No sponsor signed and no Nan's Scarf: the Sponsors line (#1021) is zeros, and so is the scarf's (#1013).
-    expect(weeklyClubIncome(s)).toEqual({ buildings: { electrolytes: 0, smarts: 0, snags: 4 }, supporterSnags: 4,
+    expect(weeklyClubIncome(s)).toEqual({ buildings: { electrolytes: 0, smarts: 0, snags: 4 }, supporterSnags: 3,
       sponsors: { electrolytes: 0, smarts: 0, snags: 0 }, scarfSnags: 0,
-      total: { electrolytes: 0, smarts: 0, snags: 8 } });
-    expect(payClubLoopSlot(s, slot(5)).clubLoop.snags).toBe(8);
+      total: { electrolytes: 0, smarts: 0, snags: 7 } });
+    expect(payClubLoopSlot(s, slot(5)).clubLoop.snags).toBe(7);
   });
 
-  it('pays 1 Snag for every 300 supporters, rounded down, from 1 at 330 to 11 at 3,300', () => {
-    expect(supporterSnags(1)).toBe(1);
-    expect(supporterSnags(repFor(1170))).toBe(3);
-    expect(supporterSnags(repFor(1200))).toBe(4);
-    expect(supporterSnags(repFor(1470))).toBe(4);
-    expect(supporterSnags(repFor(1500))).toBe(5);
-    expect(supporterSnags(100)).toBe(11);
+  it('pays 1 Snag for every 400 supporters, rounded down, from 0 at 330 to 8 at 3,300', () => {
+    expect(supporterSnags(1)).toBe(0);
+    expect(supporterSnags(repFor(1170))).toBe(2);
+    expect(supporterSnags(repFor(1200))).toBe(3);
+    expect(supporterSnags(repFor(1590))).toBe(3);
+    expect(supporterSnags(repFor(1620))).toBe(4);
+    expect(supporterSnags(100)).toBe(8);
   });
 
   it('adds the Canteen, Grandstand and Sponsor Board at Stage 1 rates, each type once at its best level', () => {
     const s = league({ reputation: repFor(1200), facilities: [placed('canteen', 2), placed('canteen', 1, 3), placed('grandstand', 1, 6), placed('sponsorBoard', 3, 9)] });
-    expect(weeklyClubIncome(s).total.snags).toBe(6 + 5 + 7 + 4);
+    expect(weeklyClubIncome(s).total.snags).toBe(5 + 5 + 5 + 3);
   });
 });
 
@@ -52,17 +52,17 @@ describe('milestones in the payout', () => {
     expect(afterCup.clubLoop.supporters.reached).toEqual([]);
     const paid = payClubLoopSlot(afterCup, slot(6));
     expect(paid.clubLoop.supporters.reached).toEqual(['regulars']);
-    expect(paid.clubLoop.snags).toBe(8 + (4 + 4) + 20);
+    expect(paid.clubLoop.snags).toBe(7 + (4 + 3) + 20);
     const again = payClubLoopSlot(paid, slot(7));
     expect(again.clubLoop.supporters.reached).toEqual(['regulars']);
-    expect(again.clubLoop.snags).toBe(paid.clubLoop.snags + 8);
+    expect(again.clubLoop.snags).toBe(paid.clubLoop.snags + 7);
   });
 
   it('marks every milestone passed at once, in ladder order, with every gift', () => {
     const s = league({ reputation: repFor(2400) });
     const paid = payClubLoopSlot(s, slot(5));
     expect(paid.clubLoop.supporters.reached).toEqual(['regulars', 'standingRoom', 'gotASong', 'awayBus']);
-    expect(paid.clubLoop.snags).toBe(4 + 8 + 20 + 20 + 30 + 40);
+    expect(paid.clubLoop.snags).toBe(4 + 6 + 20 + 20 + 30 + 40);
   });
 
   it('keeps a milestone when the count falls, and pays its gift only the first time', () => {
@@ -70,7 +70,7 @@ describe('milestones in the payout', () => {
     expect(reached.clubLoop.supporters.reached).toContain('gotASong');
     const fallen = payClubLoopSlot({ ...reached, reputation: repFor(1740) }, slot(6));
     expect(fallen.clubLoop.supporters.reached).toEqual(reached.clubLoop.supporters.reached);
-    expect(fallen.clubLoop.snags).toBe(reached.clubLoop.snags + 4 + 5);
+    expect(fallen.clubLoop.snags).toBe(reached.clubLoop.snags + 4 + 4);
     expect(milestonesDue(fallen)).toEqual([]);
   });
 

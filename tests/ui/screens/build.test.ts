@@ -31,7 +31,7 @@ describe('Build cards', () => {
     expect(owned.face).toMatchObject({
       artTag: 'One only', level: { current: 2 }, promise: 'Built',
       availability: { reason: 'Built · L2 · tap it on the grounds' },
-      facts: [[{ kind: 'currency', amount: 5, currency: 'snags' }]],
+      facts: [[{ kind: 'currency', amount: 4, currency: 'snags' }]],
     });
     expect(owned.cash).toBeUndefined();
   });

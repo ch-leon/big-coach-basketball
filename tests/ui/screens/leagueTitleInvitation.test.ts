@@ -157,6 +157,6 @@ describe('League title invitation', () => {
     playSeason(true);
     expect(query(nextSeason)?.textContent).toContain('Season 3');
     query(nextSeason)!.click();
-    expect(query(invitation)?.words()).toMatch(/Premier League would like you to join us next season.*\$80,000 prize/);
+    expect(query(invitation)?.words()).toMatch(/Premier League would like you to join us next season.*\$50,000 prize/);
   }, 30000);
 });

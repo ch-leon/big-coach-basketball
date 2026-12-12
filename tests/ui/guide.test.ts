@@ -311,7 +311,7 @@ describe('League career guide pages (#836)', () => {
       expect(money).toContain(`A new one would pay ${fmtMoney(matchCashQuote({ ...quote, sponsorLevel: 1 }).sponsor)} per eligible match`);
       expect(weeklyIncome(state)).toBe(0);
       expect(money).toContain('Byes, unplayed fixtures and idle weeks earn nothing');
-      expect(money).toContain('First League titles pay $40,000 in Local, $80,000 in Championship and $150,000 in Premier League');
+      expect(money).toContain('First League titles pay $40,000 in Local, $50,000 in Championship and $75,000 in Premier League');
       expect(money).toContain('A title the club has already won pays 25%');
       expect(money).toContain('A title below one the club has already won pays 50%');
       expect(money).not.toContain('pays no cash');

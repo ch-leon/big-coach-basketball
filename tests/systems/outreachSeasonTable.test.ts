@@ -49,34 +49,34 @@ function playSeason(start: GameState) {
 
 // The figures here are the spec's table. Change one only with the spec.
 describe('the season table, 25 slots on outreach alone', () => {
-  it('no Snags buildings, 1,200 supporters: 4 a week, 2 days, +60, 28 left', () => {
+  it('no Snags buildings, 1,200 supporters: 3 a week, 2 days, +60, 3 left', () => {
     const r = playSeason(club(1200, [], []));
-    expect(new Set(r.snagsAWeek)).toEqual(new Set([4]));
+    expect(new Set(r.snagsAWeek)).toEqual(new Set([3]));
     expect(r.days).toEqual(['chaosHour', 'chaosHour']);
     expect(r.gained).toBe(60);
-    expect(r.snagsLeft).toBe(28);
+    expect(r.snagsLeft).toBe(3);
     expect(r.reached).toEqual([]);
   });
 
-  it('Canteen and Sponsor Board at level 1, 1,200 supporters: 11 a week, 8 days, +240, 55 left with the Regulars gift', () => {
+  it('Canteen and Sponsor Board at level 1, 1,200 supporters: 10 a week, 8 days, +240, 30 left with the Regulars gift', () => {
     const r = playSeason(club(1200, [placed('canteen', 1), placed('sponsorBoard', 1, 4)], []));
-    expect(new Set(r.snagsAWeek)).toEqual(new Set([11]));
+    expect(new Set(r.snagsAWeek)).toEqual(new Set([10]));
     expect(r.days).toEqual(Array.from({ length: 4 }, () => ['sausageSizzle', 'autographs']).flat());
     expect(r.gained).toBe(240);
-    expect(r.snagsLeft).toBe(25 * 11 - 8 * 30 + 20);
-    expect(r.snagsLeft).toBe(55);
+    expect(r.snagsLeft).toBe(25 * 10 - 8 * 30 + 20);
+    expect(r.snagsLeft).toBe(30);
     expect(r.reached).toEqual(['regulars']);
     expect(r.regularsAt).toBe(16);
   });
 
-  it('all three at level 3, 2,400 supporters, Karaoke open: 32 a week, 8 days, +240, 600 left', () => {
+  it('all three at level 3, 2,400 supporters, Karaoke open: 24 a week, 8 days, +240, 400 left', () => {
     const r = playSeason(club(2400, [placed('canteen', 3), placed('grandstand', 3, 4), placed('sponsorBoard', 3, 8)],
       ['regulars', 'standingRoom', 'gotASong', 'awayBus']));
-    expect(new Set(r.snagsAWeek)).toEqual(new Set([32]));
+    expect(new Set(r.snagsAWeek)).toEqual(new Set([24]));
     expect(r.days).toEqual(Array.from({ length: 4 }, () => ['karaoke', 'sausageSizzle']).flat());
     expect(r.gained).toBe(240);
-    expect(r.snagsLeft).toBe(25 * 32 - 4 * 20 - 4 * 30);
-    expect(r.snagsLeft).toBe(600);
+    expect(r.snagsLeft).toBe(25 * 24 - 4 * 20 - 4 * 30);
+    expect(r.snagsLeft).toBe(400);
   });
 
   it('a club that opens the season with Snags in the bank runs the ninth day in slot 1', () => {

@@ -36,8 +36,8 @@ export function clubLoopSlotDue(state: GameState, slot: PaidSlot): boolean {
   return clubLoopOn(state) && slotAfter(slot, state.clubLoop.lastPaidSlot);
 }
 
-/** Supporters per Snag a week: 1 for every 300, rounded down (4 at a new club's 1,200, 11 at the top). */
-export const SUPPORTERS_PER_SNAG = 300;
+/** Supporters per Snag a week: 1 for every 400, rounded down (3 at a new club's 1,200, 8 at the top). */
+export const SUPPORTERS_PER_SNAG = 400;
 
 /** The supporters' weekly Snags at a reputation, read from the head count. */
 export function supporterSnags(reputation: number): number {
@@ -58,7 +58,7 @@ export interface WeeklyClubIncome {
 
 /**
  * The one read model for a week's club loop income (#986): `weeklyProduction` for the
- * buildings placed now, plus 1 Snag for every 300 supporters at the count now, plus
+ * buildings placed now, plus 1 Snag for every 400 supporters at the count now, plus
  * the weekly perks of the sponsors signed and inside the sign spaces now (#1021),
  * plus Nan's Scarf while its wearer is fit and at the club now (#1013).
  * Payout and the screens share it.

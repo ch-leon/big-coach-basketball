@@ -176,7 +176,7 @@ describe('pure League season close', () => {
     const world = closingState().competitions!.world!, league = world.divisions[rank]!.id;
     const higher = world.divisions.filter(d => d.rank > rank).map(d => d.id);
     const lower = world.divisions.filter(d => d.rank < rank).map(d => d.id);
-    const full = [40_000, 80_000, 150_000][rank]!;
+    const full = [40_000, 50_000, 75_000][rank]!;
     expect(leagueTitlePrize(world, [], league)).toEqual({ version: 1, amount: full, reason: 'first-title' });
     expect(leagueTitlePrize(world, lower, league)).toEqual({ version: 1, amount: full, reason: 'first-title' });
     expect(leagueTitlePrize(world, [league], league)).toEqual({ version: 1, amount: full / 4, reason: 'repeat-title' });

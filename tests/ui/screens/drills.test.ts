@@ -320,7 +320,7 @@ describe('Build and the facility card in the club loop', () => {
   it('a training building shows its production and drills, not an XP bonus; Card Week keeps the bonus', () => {
     install({ electrolytes: 0, smarts: 0 });
     const def = FACILITY_CATALOG.trainingPaddock;
-    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 6 Protein a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
+    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 5 Protein a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
     expect(facilityBlurb(FACILITY_CATALOG.physioCentre, { level: 1, reputation: 30, loop: true })).toMatch(/^Unlocks Ice baths \(injuries\)\. Injured players recover/);
     // Snags since Stage 2 (#987): the Canteen says what it makes and the outreach day it opens.
     expect(facilityBlurb(FACILITY_CATALOG.canteen, { level: 1, reputation: 30, loop: true })).toMatch(/^Makes 4 Snags a week\. Opens Sausage Sizzle Open Day/);
@@ -337,7 +337,7 @@ describe('Build and the facility card in the club loop', () => {
     const card = body().querySelector('[data-facility-popup]')!;
     const [now, next] = card.querySelectorAll('[data-facility-loop]');
     expect(amount(now!, 'electrolytes')).toBe('4');
-    expect(amount(next!, 'electrolytes')).toBe('6');
+    expect(amount(next!, 'electrolytes')).toBe('5');
     expect(now!.words()).toMatch(/Unlocks Chase the Ute \(Speed\) and Hot Potato \(Handling\)/);
     expect(card.words()).not.toMatch(/XP/);
     closeModal();
@@ -356,9 +356,9 @@ describe('the Guide in the club loop', () => {
     const loop = getState();
     expect(words('squad', loop)).toContain('Buildings give no XP bonus.');
     expect(words('squad', loop)).toContain('Squad ▸ Training');
-    expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 6 \/ 8 Protein a week by level; unlocks Chase the Ute and Hot Potato/);
+    expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 5 \/ 6 Protein a week by level; unlocks Chase the Ute and Hot Potato/);
     expect(words('grounds', loop)).toMatch(/Physio Centre \(\$22,000\): unlocks Ice baths/);
-    expect(words('grounds', loop)).toMatch(/Canteen \(\$12,000\): 4 \/ 6 \/ 8 Snags a week by level; opens Sausage Sizzle Open Day/);
+    expect(words('grounds', loop)).toMatch(/Canteen \(\$12,000\): 4 \/ 5 \/ 6 Snags a week by level; opens Sausage Sizzle Open Day/);
     expect(words('grounds', loop)).not.toMatch(/trains 25% harder|speed and stamina/);
     const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
     expect(words('squad', cardWeek)).not.toContain('Buildings give no XP bonus.');

@@ -542,11 +542,11 @@ describe('missions in the League soak (#1000)', () => {
     expect(pooled.bushBus.taken).toBeGreaterThanOrEqual(0.9 * pooled.bushBus.offered);
     const [office, level1, level3] = rows;
     // The scouts, with the bus fare kept back: about once with a Scout Office alone
-    // (75 Electrolytes a season), and every season three times at level 1 and five at level 3.
+    // (75 Electrolytes a season), and every season three times at level 1 and four at level 3.
     expect(office!.scouts.sent).toBeGreaterThanOrEqual(0.75);
     expect(office!.scouts.sent).toBeLessThanOrEqual(1);
     expect(level1!.scouts.sent).toBe(3);
-    expect(level3!.scouts.sent).toBe(5);
+    expect(level3!.scouts.sent).toBe(4);
     for (const row of rows) expect(row.bushBus.taken).toBeGreaterThan(0.5);
   }, 900_000);
 

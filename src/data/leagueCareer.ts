@@ -36,7 +36,9 @@ export interface LeagueEntryReceipt {
   quote: EntryQuote; annualChanges: AnnualEntryChanges | null;
 }
 /** Fixed v1 cash terms (#821/#833). They do not use Classic's difficulty multiplier. */
-export const LEAGUE_TITLE_CASH = [40_000, 80_000, 150_000] as readonly number[];
+export const LEAGUE_TITLE_CASH = [40_000, 50_000, 75_000] as readonly number[];
+// Pre-retune v1 receipts have the same save format. Only history may use these rates.
+const ORIGINAL_TITLE_CASH = [40_000, 80_000, 150_000] as const;
 export interface LeagueTitlePrizeReceipt {
   version: 1;
   amount: number;
@@ -56,9 +58,14 @@ export const LEAGUE_TITLE_LOWER_SHARE = 0.5;
  */
 export function leagueTitlePrize(world: CompetitionWorldMetadata, priorTitleLeagueIds: Iterable<string>,
   leagueId: string): Omit<LeagueTitlePrizeReceipt, 'prizeBefore'> | undefined {
+  return titlePrizeAtRates(world, priorTitleLeagueIds, leagueId, LEAGUE_TITLE_CASH);
+}
+
+function titlePrizeAtRates(world: CompetitionWorldMetadata, priorTitleLeagueIds: Iterable<string>,
+  leagueId: string, rates: readonly number[]): Omit<LeagueTitlePrizeReceipt, 'prizeBefore'> | undefined {
   const rankOf = (id: string): number | undefined => world.divisions.find(d => d.id === id)?.rank;
   const rank = rankOf(leagueId);
-  const full = rank === undefined ? undefined : LEAGUE_TITLE_CASH[rank];
+  const full = rank === undefined ? undefined : rates[rank];
   if (rank === undefined || full === undefined) return undefined;
   const prior = [...priorTitleLeagueIds];
   if (prior.includes(leagueId)) return { version: 1, amount: Math.round(full * LEAGUE_TITLE_REPEAT_SHARE), reason: 'repeat-title' };
@@ -455,10 +462,11 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
       if (!record(titlePrize) || !keys(titlePrize, ['version', 'amount', 'reason', 'prizeBefore'])) return 'league career title prize';
       const { prizeBefore, ...award } = titlePrize;
       const expected = leagueTitlePrize(c.world, priorTitles, h.leagueId);
-      if (!expected || !equal(award, expected) || !integer(prizeBefore, 0)) return 'league career title prize';
+      if (!expected || !integer(prizeBefore, 0)) return 'league career title prize';
+      if (!equal(award, expected) && !equal(award, titlePrizeAtRates(c.world, priorTitles, h.leagueId, ORIGINAL_TITLE_CASH))) return 'league career title prize';
       prizeEvidence ??= prizeBookEvidence(state, start ?? 1);
       if (prizeBefore < (prizeEvidence.totals.get(row.season) ?? 0)) return 'league career title prize';
-      const prizeTotal = prizeBefore + expected.amount, booked = prizeEvidence.books.get(row.season);
+      const prizeTotal = prizeBefore + award.amount, booked = prizeEvidence.books.get(row.season);
       if (!Number.isSafeInteger(prizeTotal) || booked === null || (booked ?? 0) !== prizeTotal || (row.review!.money?.in ?? 0) < prizeTotal)
         return 'league career title prize books';
     }

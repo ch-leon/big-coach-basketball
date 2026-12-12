@@ -125,9 +125,9 @@ it('pays each settled League slot once, saved with its marker (#965)', async () 
   expect(addFacility('videoRoom', 3, 0, 2)).not.toBeNull();
   setState({ clubLoop: { ...getState().clubLoop, electrolytes: 9 } });
   let snags = 0;
-  // No Snags buildings: the supporters' 1 for every 300, at the count each slot settled at (#986).
+  // No Snags buildings: the supporters' 1 for every 400, at the count each slot settled at (#986).
   for (let i = 0; i < 4; i++) { playSlot(); snags += supporterSnags(getState().reputation); }
-  const paid = { ...openClubLoop(1), electrolytes: 9 + 4 * 8, smarts: 4 * 6, snags, lastPaidSlot: { season: 1, elapsedIntervals: 4 } };
+  const paid = { ...openClubLoop(1), electrolytes: 9 + 4 * 6, smarts: 4 * 5, snags, lastPaidSlot: { season: 1, elapsedIntervals: 4 } };
   expect(getState().clubLoop).toEqual(paid);
   // The settled slots were autosaved with the balances and the marker together.
   expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop).toEqual(paid);

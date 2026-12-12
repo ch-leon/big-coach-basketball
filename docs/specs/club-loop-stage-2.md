@@ -142,13 +142,13 @@ the same rules: no double pay, no back-pay, saved with the paid-slot marker.
 
 | Makes Snags | Each week |
 | --- | ---: |
-| Canteen | 4, 6 or 8 by level |
-| Grandstand | 5, 7 or 9 by level |
-| Sponsor Board | 3, 5 or 7 by level |
-| Supporters | 1 for every 300, rounded down |
+| Canteen | 4, 5 or 6 by level |
+| Grandstand | 5, 6 or 7 by level |
+| Sponsor Board | 3, 4 or 5 by level |
+| Supporters | 1 for every 400, rounded down |
 
-The building rates are Stage 1's. The supporters' share is 4 a week for a new club,
-5 at 1,500, 6 at 1,800, 8 at 2,400 and 11 at the top. It reads the count when the
+The building rates are Stage 1's. The supporters' share is 3 a week for a new club,
+3 at 1,500, 4 at 1,800, 6 at 2,400 and 8 at the top. It reads the count when the
 slot settles. `weeklyClubIncome(state)` is the read model payout and the screens
 share: `weeklyProduction` for the buildings plus the supporters' Snags. It returns
 the buildings, the supporters' share and the total, so a screen can show either part.
@@ -380,26 +380,25 @@ Supporters from results, cups and News are left out. A season is 25 slots.
 
 | Club | Snags a week | Days run | Supporters from outreach | Snags left over |
 | --- | ---: | ---: | ---: | ---: |
-| No Snags buildings, 1,200 supporters | 4 | 2 | +60 | 28 |
-| Canteen and Sponsor Board at level 1, 1,200 supporters | 11 | 8 | +240 | 55 |
-| All three at level 3, 2,400 supporters, Karaoke open | 32 | 8 | +240 | 600 |
+| No Snags buildings, 1,200 supporters | 3 | 2 | +60 | 3 |
+| Canteen and Sponsor Board at level 1, 1,200 supporters | 10 | 8 | +240 | 30 |
+| All three at level 3, 2,400 supporters, Karaoke open | 24 | 8 | +240 | 400 |
 
-The 55 includes The Hill Has Regulars' 20 Snags. The built-up club's milestones were
-reached before the season, so their gifts are not in its 600.
+The 30 includes The Hill Has Regulars' 20 Snags. The built-up club's milestones were
+reached before the season, so their gifts are not in its 400.
 
 For scale, a league title is +450 (+210 in a league below your highest).
 
 - With two level-1 buildings, The Hill Has Regulars arrives in slot 16 of the first
   season on outreach alone (the fifth day), sooner with a cup win.
-- A club with no Snags banked can't book in slot 1, so its first day comes once a
+- A built-up club with no Snags banked can't book in slot 1, so its first day comes once a
   week's Snags cover it, and it runs eight days. One that opens the season with enough
   Snags banked runs the ninth in slot 1 (the test checks +270). Past two level-1
   buildings, the wait between days is the limit, not Snags.
 - The cheapest day is never Bring Your Nan Day, so the built-up club's eight days
   are four Karaoke Nights and four Sausage Sizzles at +30 each. Booking Nan Day for
-  the four Sizzles instead, home games allowing, would make it +360 with 546 Snags
-  left (arithmetic, not tested: Nan Day needs a home game that slot; the count passes
-  2,700 on the seventh day, so supporters pay 9 Snags a week from then).
+  the four Sizzles instead, home games allowing, would make it +360 with 340 Snags
+  left. The count stays below 2,800 so supporters still pay 6 Snags a week.
 - **Known gap.** A built-up club banks far more Snags than Stage 2 can spend, and
   levels 2 and 3 of the Snags buildings add little until Stage 3's sponsor
   approaches arrive.
