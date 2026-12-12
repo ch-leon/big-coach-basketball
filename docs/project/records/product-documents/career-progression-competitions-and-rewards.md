@@ -16,6 +16,10 @@ Last entry weeks: <b>Skills Camp 4, Showground 5, Open Cup 6, qualified Invitati
 
 On short phones, the home cards scroll clear of the dock and install hint so Events, decisions and board warnings remain reachable. Building placement hides the cards. Independent Claude review, required CI (5,445 tests; 264 screens checks) and full QA (74 phone and 74 desktop steps, zero errors/layout failures) passed. All nine public journeys passed: six event-reminder journeys plus three genuine challenge journeys, with zero errors. Three fresh title checks confirmed build 8f487ee before and after testing. [Release approval and evidence](https://github.com/ch-leon/nrl-sim/pull/752#issuecomment-7022080481). Full mechanics: [Big Mick’s Break the Line — rules, coaching and rewards](big-micks-break-the-line-rules-coaching-and-rewards.md).
 
+## League Career path
+
+Follow the [career path](../../../specs/career-competitions.md#following-the-career-path) from Club to League for the current goal, permanent league access, the annual Series invitation and the first Series result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
+
 ## Individual challenges — delivered and verified
 
 2026-11-19: Leon approved <b>Big Mick’s Break the Line</b>, combining a three-opponent gauntlet with carrying and defending against each rival. The first event is Week 6, with a harder playable Week 14 Invitational unlocked by winning. Starting rewards are 60 + 60 winner base XP/\$8k and 80 + 80 winner base XP/\$16k, plus personal champion honours. Each edition is free, once per season, and replaces that week’s training while a reserve covers the club fixture.

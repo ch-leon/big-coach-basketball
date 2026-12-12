@@ -260,6 +260,7 @@ sponsors, bounded cap rewards and invitation chains provide goals. The proposed
 club loop above covers League career sponsors and gear in Stages 3 and 4.
 Design direction is agreed; named events and numerical balance are working designs.
 League title cash, invitations and the named title rewards are implemented. [League title prizes](https://github.com/ch-leon/nrl-sim/issues/821) · [Named rewards](https://github.com/ch-leon/nrl-sim/issues/954)
+The [career path](../specs/career-competitions.md#following-the-career-path) connects Club, League, the annual chooser and History. The rest of the [opportunity presentation](../specs/career-opportunities.md#9-finding-the-next-fun-thing) follows the features it describes.
 The older implementation and filing context below is retained for traceability:
 The [career design record](../project/records/product-documents/career-progression-competitions-and-rewards.md)
 records the original design at **In review**.

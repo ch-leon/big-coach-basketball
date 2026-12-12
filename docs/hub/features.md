@@ -75,6 +75,8 @@ What's in the game, with the PR that added each.
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
+- **Career path.** Club opens the route from Local through Championship and Premier to the Champions Series. League shows permanent access, the next step, title rewards and Series progress. Season Review points to the annual choice, and the finished path opens the first Series banner in History. [Rules](../specs/career-competitions.md#following-the-career-path) · [PR #1346](https://github.com/ch-leon/nrl-sim/pull/1346)
+
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
   Other queued matches can still finish ([#1232](https://github.com/ch-leon/nrl-sim/issues/1232)).

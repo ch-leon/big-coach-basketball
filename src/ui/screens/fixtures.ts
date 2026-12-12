@@ -41,6 +41,10 @@ import { buildIndividualChallengeCards } from './individualChallenges';
 import { buildSkillsCampCard } from './playerAssignments';
 import { awayPlayerIds } from '../../systems/playerAssignments';
 import { ordinal } from '../../utils/ordinal';
+import { fmtMoney } from '../../utils/money';
+import { careerPath } from '../../systems/careerPath';
+import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
+import { openHistoryScreen } from './history';
 
 // ── Pure view helpers (unit-tested) ───────────────────────────────────────────
 
@@ -203,6 +207,12 @@ export function myFixtureRows(state: Pick<GameState, 'league' | 'week'> & Partia
   return out;
 }
 
+function calendarStageLabel(f: LeagueFixtureView, view: LeagueSeasonView): string {
+  const provisional = f.instance === view.series && f.fixture.round === 3
+    && f.status === 'scheduled' && f.fixture.id !== view.next?.fixture.id;
+  return provisional ? `${f.stageLabel} if needed` : f.stageLabel;
+}
+
 /** Preserve actual scores and official deciders without turning a tied final into a draw. */
 function calendarFixtureRow(f: LeagueFixtureView, view: LeagueSeasonView, names: Record<string, string>, playerId: string): MyFixtureRow {
   const home = f.fixture.homeId === playerId;
@@ -217,7 +227,7 @@ function calendarFixtureRow(f: LeagueFixtureView, view: LeagueSeasonView, names:
   const res = result ? `${result} ${us}–${them}${decider}` : f.status === 'cancelled' ? 'Cancelled'
     : f.instance.status === 'withdrawn' ? 'Withdrawn' : tone === 'next' ? 'NEXT' : f.status === 'pending' ? 'Pending' : f.dateLabel;
   return { round: f.fixture.round, rd: f.slot === null ? '—' : `W${f.slot}`, ...(f.slot === null ? {} : { slot: f.slot }), fixtureId: f.fixture.id,
-    label: `${f.dateLabel} · ${f.stageLabel}`, opponentId, opponent: names[opponentId] ?? opponentId,
+    label: `${f.dateLabel} · ${calendarStageLabel(f, view)}`, opponentId, opponent: names[opponentId] ?? opponentId,
     home, neutral: f.fixture.neutral, tone, res };
 }
 
@@ -250,7 +260,7 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
       let dateGroup = '';
       let header: HTMLElement | undefined;
       for (const f of view.fixtures) {
-        const group = `${f.dateLabel} · ${f.stageLabel}`;
+        const group = `${f.dateLabel} · ${calendarStageLabel(f, view)}`;
         if (group !== dateGroup) {
           dateGroup = group;
           header = el('div', { class: 'nrl-label nrl-fixtures-round', text: group });
@@ -277,15 +287,6 @@ function buildCalendarFixtures(state: GameState, view: LeagueSeasonView): League
   render();
   const currentText = view.choiceRequired ? 'League selection required' : `Week ${state.week} · ${view.currentLabel}`;
   const next = view.choiceRequired ? null : nextOpponentCard(state);
-  const series = view.series;
-  if (series && series.status !== 'withdrawn') {
-    const rival = series.entrantIds.find(id => id !== view.clubId)!;
-    const wins = series.fixtures.filter(f => f.result?.winnerId === view.clubId).length;
-    const losses = series.fixtures.filter(f => f.result?.winnerId === rival).length;
-    const outcome = view.seriesResult ? (wins === 2 ? ' · Won' : ' · Lost') : '';
-    col.append(el('p', { class: 'nrl-league-foot', attrs: { 'data-champions-series-score': '' },
-      text: `Champions Series v ${names[rival] ?? rival} · ${wins}–${losses}${outcome}` }));
-  }
   col.append(...(next ? [next] : []), el('div', { class: 'nrl-fixtures-head' }, label, toggle),
     el('p', { class: 'nrl-league-foot', text: currentText }), list);
   return { el: col, ...scroll };
@@ -359,10 +360,11 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
     const view = leagueSeasonView(state);
     sheet.classList.toggle('nrl-league-calendar', !!view);
     if (view) {
+      const path = careerPath(state);
       const heading = el('div', { class: 'nrl-league-calendar-heading' },
         el('h2', { text: view.division.name }),
         el('p', { text: `Nines · ${view.fieldSize} clubs · ${view.regularRounds} regular rounds · ${view.finalsSize ? `Top ${view.finalsSize} finals` : 'No finals'} · ${view.calendar.slots.length} weeks` }));
-      if (!view.choiceRequired) heading.append(el('p', { text: view.goal }));
+      if (!view.choiceRequired && !path) heading.append(el('p', { text: view.goal }));
       if (view.choiceRequired) {
         heading.append(el('p', { text: view.phase === 'initial-choice' ? 'Choose and confirm your league before playing. This is the proposed opening schedule.' : 'Season complete. Choose your next league before playing.' }));
         if (opts.onChooseLeague && !state.sacked) {
@@ -376,7 +378,8 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
       }
       const cup = buildOpenCupCard(state, () => sheet.querySelector('[data-open-cup-details]'));
       const camp = buildSkillsCampCard(state, () => sheet.querySelector('[data-camp-details]'));
-      cols[0]!.el.prepend(heading, ...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
+      cols[0]!.el.prepend(heading, ...(path ? [buildCareerPath(state, view.division.rank, path)] : []),
+        ...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
     }
     sheet.replaceChildren(...cols.map((c) => c.el));
   };
@@ -409,6 +412,22 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(settle);
   else settle();
   return opened;
+}
+
+function buildCareerPath(state: GameState, rank: number, path: NonNullable<ReturnType<typeof careerPath>>): HTMLElement {
+  const titleReward = path.prize && leagueTitleRewardPreview(state, rank);
+  const winSeason = path.firstWinSeason;
+  return el('section', { class: 'nrl-league-path', attrs: { 'aria-label': 'Career path', 'data-league-career-path': '' } },
+    el('h3', { text: 'Career path' }),
+    el('ol', { attrs: { role: 'list' } }, ...path.steps.map(step => el('li', {
+      attrs: step.current ? { 'aria-current': 'step' } : {},
+    }, el('strong', { text: step.name }), el('span', { text: step.detail })))),
+    ...(!path.seriesInPlay || !path.seriesLine ? [el('p', { attrs: { 'data-career-path-next': '' }, text: path.next })] : []),
+    ...(path.seriesLine ? [el('p', { attrs: { 'data-champions-series-score': '' }, text: path.seriesLine })] : []),
+    ...(path.prize ? [el('p', { class: 'nrl-league-path-prize', text: `Title prize this season · ${fmtMoney(path.prize.amount)}` })] : []),
+    ...(titleReward ? [el('p', { class: 'nrl-league-path-prize', text: titleReward })] : []),
+    ...(winSeason === undefined ? [] : [button('View first Series win', () => openHistoryScreen(winSeason), { class: 'nrl-btn-outline' })]),
+  );
 }
 
 /** Scroll `row` into the middle of `box` without moving anything outside it. */
@@ -797,6 +816,14 @@ export const LEAGUE_CSS = `
 .nrl-league-calendar-heading h2 { margin: 0; font-size: 1rem; }
 .nrl-league-calendar-heading p { font-size: 0.75rem; margin: 4px 0; }
 .nrl-league-calendar-heading { margin-bottom: 8px; }
+.nrl-league-path { flex: 0 0 auto; margin: 0 0 10px; padding: 9px; border: 1px solid var(--nrl-line); border-radius: 10px; }
+.nrl-league-path h3 { margin: 0 0 5px; font-size: .875rem; }
+.nrl-league-path ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.nrl-league-path li { display: grid; align-content: start; gap: 2px; padding: 4px 6px; border-inline-start: 2px solid var(--nrl-line); overflow-wrap: anywhere; font-size: .75rem; }
+.nrl-league-path li[aria-current] { border-color: var(--nrl-accent); background: var(--nrl-me); }
+.nrl-league-path li span, .nrl-league-path-prize { color: var(--nrl-text-2); }
+.nrl-league-path p { margin: 5px 0 0; font-size: .75rem; overflow-wrap: anywhere; }
+.nrl-league-path .nrl-btn { min-height: 44px; margin-top: 4px; white-space: normal; }
 .nrl-league-calendar-fixtures .nrl-fixtures-toggle.nrl-btn { min-height: 44px; height: auto; white-space: normal; }
 .nrl-league-calendar-fixtures .nrl-fixtures-toggle.nrl-btn::after { inset: 0; }
 .nrl-league-calendar-fixtures .nrl-fixture-res { white-space: normal; overflow-wrap: anywhere; text-align: right; max-width: 45%; }

@@ -190,7 +190,13 @@ export async function runLeagueSelection(browser) {
         'Explicit Local confirmation failed');
       await resume(page); await skipIntro(page);
       assert(JSON.stringify(progress(await state(page))) === JSON.stringify(progress(accepted)), 'Accepted entry changed on reload');
-      await openNav(page, 'fixtures'); await shot('accepted-schedule'); await openNav(page, 'club');
+      const shortcut = page.locator('[data-home-career-path]');
+      assert((await shortcut.textContent()).includes('unlock Championship'), 'Club omits the Local title goal');
+      await shortcut.tap();
+      const path = page.locator('[data-league-career-path]');
+      assert(await path.getByRole('listitem').count() === 4, 'The career path is missing a step');
+      assert((await path.innerText()).includes('$40,000'), 'League omits the current title prize');
+      await shot('accepted-schedule'); await openNav(page, 'club');
       await page.locator('[data-hud="advance"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-ask-proceed]') || document.querySelector('.nrl-mo-controls'));
       const proceed = page.locator('[data-ask-proceed]'); if (await proceed.isVisible()) await proceed.tap();
@@ -237,9 +243,18 @@ export async function runLeagueSelection(browser) {
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       await skipIntro(page);
       if (!(await page.locator(CHOOSER).isVisible())) await openChoice(page);
+      await closeChoice(page);
+      await page.locator('[data-home-career-path]').tap();
+      const path = page.locator('[data-league-career-path]');
+      assert((await path.innerText()).includes('Invitation ready'), 'League omits the earned Series invitation');
+      await page.locator('[data-choose-league]').tap();
       const premier = source.competitions.world.divisions.find(d => d.rank === 2);
-      await page.locator(`[data-nrl-league-choice="${premier.id}"]`).tap();
+      const local = source.competitions.world.divisions.find(d => d.rank === 0);
+      await page.locator(`[data-nrl-league-choice="${local.id}"]`).tap();
       const invitation = page.locator('[data-nrl-league-champions-series]');
+      const decline = await invitation.innerText();
+      assert(decline.includes('passes up this year') && decline.includes('stays unlocked'), 'Moving down omits the invitation consequence');
+      await page.locator(`[data-nrl-league-choice="${premier.id}"]`).tap();
       const accepted = JSON.parse(readFileSync(join(rewardsOut, 'au-season-4-accepted.json'), 'utf8'));
       const rivalId = accepted.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series').entrantIds[1];
       const rivalName = source.league.clubs.find(c => c.id === rivalId).name;
@@ -251,6 +266,10 @@ export async function runLeagueSelection(browser) {
       const played = await state(page);
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
+      const scoreboard = await path.locator('[data-champions-series-score]').innerText();
+      assert(scoreboard.includes(rivalName) && scoreboard.includes('0–0 · Game 1, Week 1 home'), 'The path omits the live fixture');
+      assert(await page.getByText('Week 4 · Champions Series · Game 3 if needed', { exact: true }).count() === 1, 'Decider is not marked conditional');
+      await shot('active-career-path');
     });
     for (const [width, height] of [[667, 375], [844, 390]]) {
       await record(`au-career-score-${width}`, { width, height }, async (page, report, shot) => {
@@ -268,8 +287,8 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       await skipIntro(page);
-      await openNav(page, 'history');
-      await page.getByRole('button', { name: 'Trophies', exact: true }).tap();
+      await page.locator('[data-home-career-path]').tap();
+      await page.getByRole('button', { name: 'View first Series win' }).tap();
       const banner = page.locator('[data-champions-series-banner="4"]');
       await banner.waitFor();
       assert(await banner.count() === 1 && (await banner.innerText()).includes('Won 2–0'), 'The Series banner omitted the saved sweep');

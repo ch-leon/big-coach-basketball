@@ -10,6 +10,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 - **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
+- **12 December 2026 · Approved.** The [career path](../../../specs/career-competitions.md#following-the-career-path) lives in League and opens from Club. It shows the next action and earned access, with the invitation in the existing annual choice and the result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
+
 Status and edit dates below are the values returned at import.
 
 | Record | Source status | Source updated (UTC) |

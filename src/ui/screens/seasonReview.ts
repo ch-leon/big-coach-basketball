@@ -131,11 +131,20 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
       && progress?.phase === 'next-season-choice' && state.season === entry.season
       && progress.close?.season === entry.season && progress.close.id === entry.league.closeId;
   };
-  const done = canChoose() ? button(`Season ${entry.season + 1} ▸`, () => {
+  const choosing = canChoose();
+  const state = getState();
+  const invitation = entry.season === state.season ? championsSeriesInvitation(state) : undefined;
+  const divisions = state.competitions?.world?.divisions;
+  const move = divisions?.find(d => d.id === opts.invitationLeagueId);
+  const premier = divisions?.find(d => d.rank === 2);
+  const seriesDecision = invitation && premier ? `Confirm ${premier.name} to play ${invitation.rivalName} next preseason.` : undefined;
+  const decision = seriesDecision ?? (move ? `${move.name} unlocked permanently. Choose your league for next season.`
+    : 'Choose your league for next season.');
+  const done = choosing ? button(`Season ${entry.season + 1} ▸`, () => {
     if (!canChoose()) return;
     closeScreen(); opts.onChooseLeague!(opts.invitationLeagueId);
   }, { class: 'nrl-btn-primary nrl-review-done' }) : button(`Season ${entry.season + 1} ▸`, () => closeScreen(), { class: 'nrl-btn-primary nrl-review-done' });
-  if (canChoose()) done.setAttribute('data-review-choose-league', '');
+  if (choosing) done.setAttribute('data-review-choose-league', '');
 
   // The finish banner: the big finish, how the season ended, History and the one primary beside it.
   const pos = entry.ladderPosition > 0 ? ordinal(entry.ladderPosition) : 'unranked';
@@ -146,7 +155,8 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     el('span', { class: 'nrl-review-finish', text: ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : `Finished ${pos}`,
       attrs: entry.premiership ? { 'data-season-honour': 'premiership' } : {} }),
     el('span', { class: 'nrl-review-place', text: minor ? 'Minor premiers · 1st on the regular-season ladder' : `${pos} on the regular-season ladder`,
-      attrs: minor ? { 'data-season-honour': 'minor-premiership' } : {} }));
+      attrs: minor ? { 'data-season-honour': 'minor-premiership' } : {} }),
+    ...(choosing ? [el('span', { class: 'nrl-review-place', attrs: { 'data-review-career-next': '' }, text: decision })] : []));
   const head = el('div', { class: `nrl-review-head${entry.premiership ? ' nrl-review-premiers' : ''}` },
     what,
     el('div', { class: 'nrl-review-tools' }, history, ...(opts.back ? [] : [done])));
@@ -173,8 +183,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
       const rival = getState().league.clubs.find(c => c.id === series.rivalId)?.name ?? series.rivalId;
       season.append(line('Champions Series', `${series.wins === 2 ? 'Won' : 'Lost'} ${series.wins}–${series.losses} against ${rival}`));
     }
-    const invitation = entry.season === getState().season ? championsSeriesInvitation(getState()) : undefined;
-    if (invitation) season.append(line('Champions Series invitation', `Stay in Premier to take on ${invitation.rivalName} next preseason.`));
+    if (seriesDecision && !choosing) season.append(line('Champions Series invitation', seriesDecision));
     const prize = entry.league.titlePrize;
     if (prize) club.append(line('League title prize',
       `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));

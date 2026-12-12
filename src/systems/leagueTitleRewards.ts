@@ -15,6 +15,17 @@ export const LEAGUE_TITLE_REWARDS = [
 
 type TitleReward = typeof LEAGUE_TITLE_REWARDS[number];
 
+export function leagueTitleRewardPreview(state: GameState, rank: number): string | undefined {
+  const reward = clubLoopOn(state) ? LEAGUE_TITLE_REWARDS[rank] : undefined;
+  if (!reward) return;
+  const { pennantSeason, trophySeason } = leagueTitleRewards(state);
+  const owned = rank === 0 ? state.clubLoop.gear.owned.some(item => item.gearId === 'scrumCap')
+    : rank === 1 ? pennantSeason !== undefined : trophySeason !== undefined;
+  if (owned) return `Already earned · ${reward.name}`;
+  if (rank === 1 && trophySeason !== undefined) return `${reward.name} · Unavailable after a Premier League title.`;
+  return `First title reward · ${reward.name}. ${reward.preview}`;
+}
+
 export function leagueTitleRewards(state: GameState): { pennantSeason?: number; trophySeason?: number } {
   if (!clubLoopOn(state)) return {};
   const divisions = state.competitions?.world?.divisions ?? [];

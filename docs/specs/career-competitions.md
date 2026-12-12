@@ -390,6 +390,12 @@ and earned capacity, receipts, cash and lawful exact-term protection. Do not gra
 new protection for downward movement. New deals must fit ordinary cap room. The
 selected competition rank and the club's retained finance tier are distinct.
 
+### Following the career path
+
+Club shows the next career action and opens the existing League screen. League shows the current tier, permanent access and the finals title required for each locked tier. It reads the current title prize and named reward from the existing award rules. The Open Cup remains an optional event alongside the league calendar.
+
+In standard careers, the last step is the Champions Series. Season Review sends the coach to the existing annual chooser. Confirming Premier accepts the named invitation. Confirming a lower league passes up that preseason's Series and preserves Premier access. The live Series shows the opponent, series tally and next game. Game 3 needs a 1–1 split. A Series loss points to winning Premier again. The path links to the first Series banner in History, where #823 supplies the saved score. Recruitment, prizes, trial payments and fixture schedules use their existing rules. [#578](https://github.com/ch-leon/nrl-sim/issues/578)
+
 ## 7. Integrated rollover
 
 The audited legacy baseline order increments counters first, then review snapshot (1),

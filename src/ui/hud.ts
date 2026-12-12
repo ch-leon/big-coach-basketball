@@ -7,6 +7,7 @@ import { inTrials, seasonWeekLabel } from '../core/season';
 
 import { createResourceStrip, type ResourceStrip } from './resourceStrip';
 import { clubLoopOn } from '../systems/clubLoop';
+import { careerPath } from '../systems/careerPath';
 import { bus } from '../core/events';
 import { getState, stateInstallation, type GameState, type Objective } from '../core/state';
 import type { AdvanceTarget } from '../core/advanceRules';
@@ -446,7 +447,6 @@ export function createHud(opts: HudOpts = {}): Hud {
     missionDeadlines, eventsNames, eventsDetail);
   const academy = el('div', { class: 'nrl-home-events', attrs: { 'data-academy-progress': '', role: 'status' } });
   const finalsCard = button('', () => opts.onNextMatch?.(), { class: 'nrl-home-events' });
-  finalsCard.setAttribute('data-home-finals', '');
   const chips = el('div', { class: 'nrl-hub-chips', attrs: {tabindex:'0', role:'region', 'aria-label':'Club updates'} }, finalsCard, chip, academy, events, boardEl);
   if (opts.onDecisions || opts.onBoard || opts.onEvents || opts.onNextMatch) mount(chips);
 
@@ -520,10 +520,17 @@ export function createHud(opts: HudOpts = {}): Hud {
   /** The chips show on the bare grounds only: a sheet over them hides them (3a: one place to look). */
   function renderChip(s: GameState): void {
     const showEvents = opts.onEvents && !advanceInProgress() && !activeScreen();
-    const finals = opts.onNextMatch && !advanceInProgress() && !activeScreen() ? clubFinalsStatus(s) : undefined;
-    finalsCard.hidden = !finals;
-    if (finals) finalsCard.replaceChildren(el('span', { class: 'nrl-home-events-title', text: finals.title }),
-      el('span', { class: 'nrl-home-events-names', text: finals.detail }));
+    const showPath = opts.onNextMatch && !s.sacked && !advanceInProgress() && !activeScreen();
+    const path = showPath ? careerPath(s) : undefined;
+    const finals = showPath ? clubFinalsStatus(s) : undefined;
+    finalsCard.hidden = !path && !finals;
+    finalsCard.toggleAttribute('data-home-finals', !!finals);
+    finalsCard.toggleAttribute('data-home-career-path', !!path);
+    if (path || finals) finalsCard.replaceChildren(
+      el('span', { class: 'nrl-home-events-title', text: 'Career path ›' }),
+      ...(finals ? [el('span', { class: 'nrl-home-events-detail', text: `${finals.title} · ${finals.detail}` })] : []),
+      ...(path ? [el('span', { class: 'nrl-home-career-next', text: path.next })] : []),
+    );
     const opportunities = showEvents ? eventOpportunities(s) : [];
     const missions = showEvents ? openMissionOffers(s) : [];
     events.hidden = opportunities.length === 0 && missions.length === 0;
@@ -571,7 +578,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     const list = opts.decisions?.(s) ?? [];
     const on = !advanceInProgress() && list.length > 0 && !activeScreen();
     chip.hidden = !on;
-    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && !finals;
+    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && finalsCard.hidden;
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);

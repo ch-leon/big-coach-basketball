@@ -320,9 +320,10 @@ function buildTrophies(state: GameState): HTMLElement {
 }
 
 /** Open the History sheet (3l): past seasons from GameState.history, and the club's records. */
-export function openHistoryScreen(): HTMLElement {
+export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   ensureHistoryStyles();
   const state = getState();
+  if (seriesSeason !== undefined) historyView = 'trophies';
   const body = el('div', { class: 'nrl-history-body' });
   const views = { seasons: buildSeasonsTable, records: buildRecords, players: retiredPlayerRecords, trophies: buildTrophies };
   const render = (): void => { body.replaceChildren(views[historyView](state)); };
@@ -337,7 +338,12 @@ export function openHistoryScreen(): HTMLElement {
   const sheet = el('div', { class: 'nrl-screen nrl-history' },
     screenHead('History', { sub: el('span', { class: 'nrl-screen-sub', text: fmtHistorySummary(state.history) }), controls: [seg.el] }),
     body);
-  return openScreen(sheet, undefined, 'history');
+  const opened = openScreen(sheet, undefined, 'history');
+  if (seriesSeason !== undefined) {
+    sheet.querySelector<HTMLElement>(`[data-champions-series-banner="${seriesSeason}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }
+  return opened;
 }
 
 /** The line at the top of a season's books: "Season 2 — finished 4th · W12 L10 D2 · PF 480 PA 400". */

@@ -6,12 +6,11 @@ import type { ClubCommitmentQuote } from '../../data/leagueEntryReceipt';
 import { previewLeagueEntry, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
 import { confirmLeagueEntry } from '../../systems/leagueEntryCommit';
 import { expiringPlayers } from '../../systems/cap';
-import { clubLoopOn } from '../../systems/clubLoop';
 import { squadStrength } from '../../systems/rivals';
 import { fmtMoney } from '../../utils/money';
 import { reviewContractExpiry } from '../contractExpiry';
 import { button, closeModal, el, hintScroll, openModal } from '../dom';
-import { LEAGUE_TITLE_REWARDS, leagueTitleRewards, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
+import { leagueTitleRewardPreview, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 
 export interface LeagueSelectionOptions {
   onConfirmed?: (state: GameState) => void;
@@ -278,8 +277,13 @@ function renderPreview(detail: HTMLElement, preview: LeagueEntryPreview, state: 
   if (financials) grid.append(financePanel(financials, !preview.eligible));
   grid.append(rewardPanel(state, preview, unlock));
   if (preview.championsSeries) grid.prepend(panel('Champions Series invitation', 'champions-series',
-    el('p', { text: `Confirm Premier to play ${preview.championsSeries.rivalName} in a preseason best-of-three.` }),
+    el('p', { text: `Confirm ${preview.leagueName} to play ${preview.championsSeries.rivalName} in a preseason best-of-three.` }),
     el('p', { text: 'Week 1 at home, Week 3 away, and Week 4 at home if needed. Trial payments still arrive in Weeks 1 and 4.' })));
+  const invitedLeague = previews.find(p => p.championsSeries);
+  if (preview.eligible && invitedLeague && preview.leagueId !== invitedLeague.leagueId) {
+    grid.prepend(panel('Champions Series invitation', 'champions-series',
+      el('p', { text: `Confirming ${preview.leagueName} passes up this year's Series. ${invitedLeague.leagueName} stays unlocked for future seasons.` })));
+  }
   if (movements.length) grid.append(movementPanel(movements, clubName, leagueName));
   detail.append(grid);
 }
@@ -372,13 +376,7 @@ function rewardPanel(state: GameState, preview: LeagueEntryPreview, unlock: Leag
   const matchBase = FINANCE_TIERS[tierForRank(preview.rank)].matchBase;
   const finals = hasFinals(preview.definition);
   const titleCash = LEAGUE_TITLE_CASH[preview.rank];
-  const reward = finals && clubLoopOn(state) ? LEAGUE_TITLE_REWARDS[preview.rank] : undefined;
-  const { pennantSeason, trophySeason } = leagueTitleRewards(state);
-  const owned = [
-    state.clubLoop.gear.owned.some(item => item.gearId === 'scrumCap'),
-    pennantSeason !== undefined,
-    trophySeason !== undefined,
-  ][preview.rank];
+  const reward = finals ? leagueTitleRewardPreview(state, preview.rank) : undefined;
   const regular = preview.definition.stages.some(stage => stage.kind === 'league' && stage.rounds > 0);
   return panel('Match income and honours', 'rewards',
     el('p', { text: `Ordinary match payments use this league’s ${fmtMoney(matchBase)} match base. The payout depends on match type, venue, result and facilities.` }),
@@ -387,11 +385,7 @@ function rewardPanel(state: GameState, preview: LeagueEntryPreview, unlock: Leag
       ? titleCash === undefined ? 'The finals winner earns the league title.'
         : `A first finals title here pays ${fmtMoney(titleCash)}. Winning it again pays 25%.${preview.rank < LEAGUE_TITLE_CASH.length - 1 ? ' If you have already won a higher league, it pays 50%.' : ''}`
       : 'No finals are scheduled, so no league title can be earned.' }),
-    ...(reward ? [el('p', { attrs: { 'data-nrl-title-reward-preview': '' },
-      text: owned ? `Already earned · ${reward.name}`
-        : preview.rank === 1 && trophySeason !== undefined
-          ? `${reward.name} · Unavailable after a Premier League title.`
-          : `First title reward · ${reward.name}. ${reward.preview}` })] : []),
+    ...(reward ? [el('p', { attrs: { 'data-nrl-title-reward-preview': '' }, text: reward })] : []),
     ...(unlock ? [el('p', { text: unlock.evidence
       ? `${unlock.leagueName} is already unlocked permanently.`
       : finals ? `Winning this league’s finals title unlocks ${unlock.leagueName} permanently.`

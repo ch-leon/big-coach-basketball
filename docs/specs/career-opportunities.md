@@ -318,6 +318,8 @@ item before that feature exists; use an implemented reward or hold that offer ba
 
 ## 9. Finding the next fun thing
 
+The [career path](career-competitions.md#following-the-career-path) is the first delivery under #578. It connects the next step on Club to the league ladder, title rewards, annual invitations and the first Series result in History.
+
 Extend the existing club and competition screens with an opportunities catalogue,
 integrated calendar, assignment details and personal/club histories. Avoid a second
 unrelated navigation system. Follow the current supported phone orientation
