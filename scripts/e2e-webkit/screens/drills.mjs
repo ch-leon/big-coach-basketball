@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
+import { withDrillDiagnostics } from './drillsDiagnostics.mjs';
 
 const SCREEN = '[data-drills-screen]';
 const FACILITY_DRILLS = [
@@ -80,54 +81,61 @@ function readProblems(page) {
 }
 
 /** The drills, the players and the foot at one text size: what each says, and a tap target check. */
-async function checkScreen(page, rec, shot, tag) {
+async function checkScreen(page, problem, shot, step, tag) {
   const tile = (id) => page.locator(`${SCREEN} [data-drill="${id}"]`);
   const why = async (id) => (await tile(id).locator('[data-drill-why]').textContent())?.trim();
-  if (await why('milkCrateMaxOut') !== 'Needs a Weights Room') rec.problems.push(`${tag}: the locked drill reads "${await why('milkCrateMaxOut')}"`);
-  if (await why('hotPotato') !== 'Need 4 more Electrolytes') rec.problems.push(`${tag}: the unaffordable drill reads "${await why('hotPotato')}"`);
-  if (await tile('chaseTheUte').locator('[data-currency="electrolytes"] .nrl-num').textContent() !== '8') rec.problems.push(`${tag}: Chase the Ute's cost is not 8 Protein`);
+  step(`Milk Crate Max Out: check locked card at ${tag} text`);
+  if (await why('milkCrateMaxOut') !== 'Needs a Weights Room') problem(`${tag}: the locked drill reads "${await why('milkCrateMaxOut')}"`);
+  step(`Hot Potato: check unaffordable card at ${tag} text`);
+  if (await why('hotPotato') !== 'Need 4 more Electrolytes') problem(`${tag}: the unaffordable drill reads "${await why('hotPotato')}"`);
+  step(`Chase the Ute: check cost at ${tag} text`);
+  if (await tile('chaseTheUte').locator('[data-currency="electrolytes"] .nrl-num').textContent() !== '8') problem(`${tag}: Chase the Ute's cost is not 8 Protein`);
   // A locked drill explains itself when tapped, too.
+  step(`Milk Crate Max Out: check locked tap at ${tag} text`);
   await tile('milkCrateMaxOut').tap({ force: true }); // aria-disabled: Playwright won't tap it unforced
   const said = await page.locator(`${SCREEN} [data-drills-status]`).textContent();
-  if (!/build a Weights Room/.test(said)) rec.problems.push(`${tag}: tapping the locked drill said "${said}"`);
+  if (!/build a Weights Room/.test(said)) problem(`${tag}: tapping the locked drill said "${said}"`);
+  step(`Chase the Ute: check selection and layout at ${tag} text`);
   await tile('chaseTheUte').tap();
   const picked = await page.locator(`${SCREEN} [data-drill-player][aria-checked="true"]`).count();
   if (picked < 3) {
     for (let i = picked; i < 3; i++) await page.locator(`${SCREEN} [data-drill-player][aria-checked="false"]:not([data-drill-block])`).first().tap();
   }
   const changes = await page.locator(`${SCREEN} [data-drill-player][aria-checked="true"] [data-drill-change]`).allTextContents();
-  if (changes.length !== 3 || !changes.every((t) => /^\d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t.trim()))) rec.problems.push(`${tag}: the three picks read ${JSON.stringify(changes)}`);
+  if (changes.length !== 3 || !changes.every((t) => /^\d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t.trim()))) problem(`${tag}: the three picks read ${JSON.stringify(changes)}`);
   const left = await page.locator(`${SCREEN} [data-drills-left] [data-currency="electrolytes"] .nrl-num`).textContent();
-  if (left !== '0') rec.problems.push(`${tag}: the balance left reads ${left}`);
-  rec.problems.push(...(await readProblems(page)).map((p) => `${tag}: ${p}`));
-  rec.problems.push(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-drills-run]`, `${SCREEN} [data-drills-clear]`])).map((p) => `${tag}: ${p}`));
+  if (left !== '0') problem(`${tag}: the balance left reads ${left}`);
+  problem(...(await readProblems(page)).map((p) => `${tag}: ${p}`));
+  problem(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-drills-run]`, `${SCREEN} [data-drills-clear]`])).map((p) => `${tag}: ${p}`));
   // A blocked player says why: scroll the first one into view and read it.
   const blocked = page.locator(`${SCREEN} [data-drill-player][data-drill-block]`).first();
   if (await blocked.count()) {
     await blocked.scrollIntoViewIfNeeded();
-    if (!(await blocked.locator('.nrl-drills-why').textContent())?.trim()) rec.problems.push(`${tag}: a blocked player gives no reason`);
-    rec.problems.push(...(await readProblems(page)).map((p) => `${tag} (blocked rows): ${p}`));
+    if (!(await blocked.locator('.nrl-drills-why').textContent())?.trim()) problem(`${tag}: a blocked player gives no reason`);
+    problem(...(await readProblems(page)).map((p) => `${tag} (blocked rows): ${p}`));
     await shot(`${tag}-blocked`);
     await page.locator(`${SCREEN} .nrl-drills-players`).evaluate((n) => n.firstElementChild?.scrollIntoView({ block: 'start' }));
   }
   await shot(`${tag}-picked`);
-  if (await page.evaluate(() => window.__nrlState().clubLoop.electrolytes) !== 8) rec.problems.push(`${tag}: selecting players spent Protein`);
+  if (await page.evaluate(() => window.__nrlState().clubLoop.electrolytes) !== 8) problem(`${tag}: selecting players spent Protein`);
 }
 
 export async function runDrills(browser) {
   const out = join(OUT_ROOT, 'webkit', 'drills');
   mkdirSync(out, { recursive: true });
   const results = [];
+  const writeReport = () => writeFileSync(join(out, 'report.json'), JSON.stringify(results, null, 2));
   for (const [width, height] of [[667, 375], [844, 390]]) {
-    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
-    await ctx.addInitScript(closeWeekSummary);
-    await ctx.addInitScript(buildListView); // reads the List rows
-    const page = await ctx.newPage();
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };
-    page.on('pageerror', (e) => rec.problems.push(e.message));
-    const shot = (name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
-    try {
+    results.push(rec);
+    const screenshot = (page, name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
+    await withDrillDiagnostics(browser, { width, height }, rec, screenshot, async ({ ctx, openPage, step, problem, shot }) => {
+      step('install init scripts');
+      await ctx.addInitScript(closeWeekSummary);
+      await ctx.addInitScript(buildListView); // reads the List rows
+      const page = await openPage();
+      step('create League career');
       await page.goto(BASE);
       await setupStep(page, 1);
       await page.locator('[data-nrl-clubname]').fill('Drill Club');
@@ -137,57 +145,73 @@ export async function runDrills(browser) {
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
       // Build a Training Paddock: it makes 4 Protein a week and unlocks Chase the Ute.
+      step('build Training Paddock');
       await openNav(page, 'build');
       await page.locator('[data-build-layout="list"]').tap();
       const paddock = page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]');
-      if (!/4 Protein a week · Chase the Ute, Hot Potato/.test(await paddock.textContent())) rec.problems.push('the Paddock tile does not say what it makes and unlocks');
+      if (!/4 Protein a week · Chase the Ute, Hot Potato/.test(await paddock.textContent())) problem('the Paddock tile does not say what it makes and unlocks');
       await paddock.tap();
       await page.waitForSelector('.nrl-placebar:not([hidden])');
       await page.locator('.nrl-placebar [data-place-go]').tap();
       await page.waitForFunction(() => window.__nrlState().facilities.some((f) => f.defId === 'trainingPaddock'));
       // Two slots: the first trial and a rest week.
+      step('play first slot');
       await openNav(page, 'club');
       await playSkippedWeek(page);
+      step('play second slot');
       await openNav(page, 'club');
       await playSkippedWeek(page);
-      const bank = await page.evaluate(() => window.__nrlState().clubLoop);
-      if (bank.electrolytes !== 8 || bank.smarts !== 0) throw new Error(`after two slots the bank is ${JSON.stringify(bank)}`);
+      step('verify two-slot payout');
+      const { bank, seed } = await page.evaluate(() => {
+        const s = window.__nrlState();
+        return { bank: s.clubLoop, seed: s.competitions?.leagueCareer?.scheduleSeed };
+      });
+      rec.scheduleSeed = seed;
+      assert.ok(bank.electrolytes === 8 && bank.smarts === 0, `after two slots the bank is ${JSON.stringify(bank)}`);
       rec.notes.push('two slots paid 8 Protein');
       // Squad ▸ ⋯ ▸ Drills, the bank on the way.
+      step('check bank in Squad menu');
       await openNav(page, 'squad');
       await page.locator('.nrl-screen-region [data-squad-more]').tap();
       const entry = page.locator('.nrl-squad-more-tray [data-squad-drills]');
-      if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') rec.problems.push('Squad ⋯ does not show 8 Protein');
-      if (await entry.locator('[data-currency="snags"]').count()) rec.problems.push('Squad ⋯ shows Snags');
+      if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') problem('Squad ⋯ does not show 8 Protein');
+      if (await entry.locator('[data-currency="snags"]').count()) problem('Squad ⋯ shows Snags');
       await shot('squad-menu');
       await page.locator('.nrl-screen-region [data-squad-more]').tap();
       // Squad opens on the Pitch: Training is named there too, with Roles, and both stay reachable.
+      step('open Squad Pitch');
       if (!(await page.locator('.nrl-lineup-field').count())) await page.locator('.nrl-screen-region [data-squad-view="pitch"]').tap();
       for (const size of ['normal', 'large']) {
+        step(`check Squad Pitch Training at ${size} text`);
         await textSize(page, size);
-        rec.problems.push(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', ['[data-squad-training]', '[data-lineup-roles]', '[data-squad-more]'])).map(p => `${size} Pitch Training: ${p}`));
+        problem(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', ['[data-squad-training]', '[data-lineup-roles]', '[data-squad-more]'])).map(p => `${size} Pitch Training: ${p}`));
       }
+      step('open Squad List');
       await textSize(page, 'normal');
       await page.locator('.nrl-screen-region [data-squad-view="list"]').tap();
       for (const size of ['normal', 'large']) {
+        step(`check Squad List Training at ${size} text`);
         await textSize(page, size);
         const training = '.nrl-screen-region [data-squad-training]';
-        rec.problems.push(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', [training])).map(p => `${size} Training: ${p}`));
+        problem(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', [training])).map(p => `${size} Training: ${p}`));
         await page.locator(training).tap();
         const dialog = page.locator('[data-squad-training-dialog]');
         const words = await dialog.textContent();
         if (!/Weekly focus.*Free\./.test(words) || !/Drills: spend Protein or Electrolytes/.test(words))
-          rec.problems.push(`${size}: Training does not distinguish weekly focus and drills`);
+          problem(`${size}: Training does not distinguish weekly focus and drills`);
         if (size === 'normal') await dialog.getByRole('button', { name: 'Close' }).tap();
         else await dialog.locator('[data-training-drills]').tap();
       }
+      step('open Drills at normal text');
       await textSize(page, 'normal');
       await page.locator(SCREEN).waitFor();
       await shot('drills');
-      await checkScreen(page, rec, shot, 'normal');
+      await checkScreen(page, problem, shot, step, 'normal');
+      step('set Drills to large text');
       await textSize(page, 'large');
-      await checkScreen(page, rec, shot, 'large');
+      await checkScreen(page, problem, shot, step, 'large');
       // Run the session in one tap, read the gains, and find them saved after a reload.
+      step('Chase the Ute: prepare cast and notice');
       const before = await page.evaluate(() => window.__nrlState().squad.map((p) => [p.id, p.stats.speed]));
       const picked = await page.locator('[data-drill-player][aria-checked="true"]').evaluateAll(rows => rows.map(row => row.dataset.drillPlayer));
       // Exercise the animation while a wrapping notice is pending, without an older
@@ -197,31 +221,37 @@ export async function runDrills(browser) {
         window.__nrlNotify({ text: 'Training Paddock built. Your squad now earns 4 Protein every week and can run Chase the Ute or Hot Potato.', kind: 'info' });
       });
       assert.match(await page.locator('.nrl-toast-lane').innerText(), /Your squad now earns 4 Protein/);
+      step('Chase the Ute: start animation');
       await page.locator(`${SCREEN} [data-drills-run]`).tap();
       const chase = '[data-drill-animation="chaseTheUte"]';
       const chaseScene = page.locator(chase);
       await chaseScene.waitFor({ timeout: 3000 });
+      step('Chase the Ute: check animation cast');
       await checkAnimationCast(chaseScene, picked);
-      rec.problems.push(...(await reachProblems(page, chase, ['[data-drill-skip]'])).map(p => 'Chase the Ute: ' + p));
+      step('Chase the Ute: check Skip reach');
+      problem(...(await reachProblems(page, chase, ['[data-drill-skip]'])).map(p => 'Chase the Ute: ' + p));
       await shot('chase-the-ute');
+      step('Chase the Ute: check applied gains');
       const applied = page.locator('[data-drills-applied]');
       await applied.waitFor({ timeout: 3000 });
       const lines = await applied.locator('[data-drill-applied]').allTextContents();
-      if (lines.length !== 3 || !lines.every((t) => /Speed \d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t))) rec.problems.push(`the gains applied read ${JSON.stringify(lines)}`);
-      rec.problems.push(...(await reachProblems(page, '[data-drills-applied]', ['[data-drills-done]'])).map((p) => `applied: ${p}`));
+      if (lines.length !== 3 || !lines.every((t) => /Speed \d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t))) problem(`the gains applied read ${JSON.stringify(lines)}`);
+      problem(...(await reachProblems(page, '[data-drills-applied]', ['[data-drills-done]'])).map((p) => `applied: ${p}`));
       await shot('large-applied');
       await page.locator('[data-drills-done]').tap();
       const after = await page.evaluate(() => ({ bank: window.__nrlState().clubLoop, squad: window.__nrlState().squad.map((p) => [p.id, p.stats.speed]) }));
       const trained = after.squad.filter(([id, speed]) => speed !== before.find(([b]) => b === id)[1]);
-      if (after.bank.electrolytes !== 0 || trained.length !== 3) throw new Error(`after the drill: ${after.bank.electrolytes} Protein, ${trained.length} players changed`);
+      assert.ok(after.bank.electrolytes === 0 && trained.length === 3, `after the drill: ${after.bank.electrolytes} Protein, ${trained.length} players changed`);
+      step('Chase the Ute: reload and check saved result');
       await page.reload();
       await page.locator('[data-nrl-continue-1]').tap();
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       const reloaded = await page.evaluate(() => ({ bank: window.__nrlState().clubLoop, squad: window.__nrlState().squad.map((p) => [p.id, p.stats.speed]) }));
-      if (JSON.stringify(reloaded) !== JSON.stringify(after)) throw new Error('the drill did not survive the reload');
+      assert.ok(JSON.stringify(reloaded) === JSON.stringify(after), 'the drill did not survive the reload');
       rec.notes.push(`drill saved: ${trained.map(([id, s]) => `${id} ${s}`).join(', ')}`);
 
       // Fund and unlock every drill before the cards read the live state.
+      step('fund and unlock remaining drills');
       await page.evaluate((drills) => {
         const s = window.__nrlState();
         Object.assign(s.clubLoop, { electrolytes: 36, smarts: 28 });
@@ -230,6 +260,7 @@ export async function runDrills(browser) {
       await openNav(page, 'squad');
       await page.locator('[data-squad-training]').tap();
       await page.locator('[data-training-drills]').tap();
+      step('Hot Potato: select drill and run solo');
       await page.locator('[data-drill="hotPotato"]').tap();
       async function runPickedDrill(count) {
         const players = page.locator('[data-drill-player][aria-checked="false"]:not([data-drill-block])');
@@ -241,32 +272,39 @@ export async function runDrills(browser) {
       const solo = await runPickedDrill(1);
       const hotPotato = page.locator('[data-drill-animation="hotPotato"]');
       await hotPotato.waitFor();
+      step('Hot Potato solo: check animation cast');
       await checkAnimationCast(hotPotato, solo);
+      step('Hot Potato solo: check canvas motion');
       await checkCanvasMoves(page, hotPotato, '[data-drill-animation="hotPotato"]');
       await shot('solo-hot-potato');
+      step('Hot Potato solo: Skip and check gains');
       await hotPotato.locator('[data-drill-skip]').tap();
       await applied.waitFor();
-      if (await applied.locator('[data-drill-applied]').count() !== 1) throw new Error('Skip lost the solo Hot Potato gain');
+      assert.equal(await applied.locator('[data-drill-applied]').count(), 1, 'Skip lost the solo Hot Potato gain');
       await page.locator('[data-drills-done]').tap();
 
+      step('Hot Potato group: start animation');
       const group = await runPickedDrill(3);
       await hotPotato.waitFor();
+      step('Hot Potato group: check animation cast');
       await checkAnimationCast(hotPotato, group);
       await shot('group-hot-potato');
+      step('Hot Potato group: check applied gains');
       await applied.waitFor({ timeout: 3000 });
       assert.equal(await applied.locator('[data-drill-applied]').count(), 3);
       await page.locator('[data-drills-done]').tap();
 
+      step('Hot Potato: check reduced motion');
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await runPickedDrill(2);
       await applied.waitFor({ timeout: 1000 });
-      if (await hotPotato.count() || await applied.locator('[data-drill-applied]').count() !== 2) {
-        throw new Error('Reduced motion did not show the two Hot Potato gains immediately');
-      }
+      assert.ok(!(await hotPotato.count()) && await applied.locator('[data-drill-applied]').count() === 2,
+        'Reduced motion did not show the two Hot Potato gains immediately');
       await page.locator('[data-drills-done]').tap();
       await page.emulateMedia({ reducedMotion: 'no-preference' });
 
       for (const [drill, , shotName] of FACILITY_DRILLS) {
+        step(`${drill}: prepare and select drill`);
         if (drill === 'iceBaths') {
           await page.evaluate(() => window.__nrlState().squad.slice(0, 3).forEach(p => { p.injuredWeeks = 2; }));
         } else {
@@ -281,30 +319,34 @@ export async function runDrills(browser) {
           const blocks = await page.locator('[data-drill-player][data-drill-block]').evaluateAll(rows => rows.map(r => r.getAttribute('data-drill-block')));
           assert.fail('No eligible players for ' + drill + ' (blocked: ' + blocks.join(', ') + ')');
         }
+        step(`${drill}: pick players and start animation`);
         const picked = await runPickedDrill(Math.min(3, eligible));
         const selector = '[data-drill-animation="' + drill + '"]';
         const scene = page.locator(selector);
         await scene.waitFor({ timeout: 3000 });
+        step(`${drill}: check animation cast`);
         await checkAnimationCast(scene, picked);
+        step(`${drill}: check Skip reach`);
         assert.deepEqual(await reachProblems(page, selector, ['[data-drill-skip]']), []);
+        step(`${drill}: check canvas motion`);
         await checkCanvasMoves(page, scene, selector);
+        step(`${drill}: recheck animation cast`);
         await page.waitForTimeout(450);
         await checkAnimationCast(scene, picked);
         await shot(shotName);
+        step(`${drill}: tap Skip`);
         await scene.locator('[data-drill-skip]').tap();
+        step(`${drill}: check applied gains`);
         await applied.waitFor();
         const trained = await applied.locator('[data-drill-applied]').evaluateAll(rows => rows.map(row => row.dataset.drillApplied));
         assert.deepEqual(trained.sort(), picked.sort());
         await page.locator('[data-drills-done]').tap();
       }
       rec.notes.push('all seven animations shown, Skip and reduced motion verified');
-    } catch (e) {
-      rec.problems.push(e.stack ?? String(e));
-      await shot('failure').catch(() => {});
-    } finally { await ctx.close(); }
-    results.push(rec);
-    log(`${rec.problems.length ? 'FAIL' : 'ok '} drills ${tag}${rec.problems.length ? `: ${rec.problems.join('; ')}` : `: ${rec.notes.join('; ')}`}`);
+    }, writeReport);
+    if (rec.failure) log(`FAIL drills ${tag} [${rec.failure.outcome ?? rec.failure.kind} at ${rec.failure.step}]: ${rec.problems.join('; ')}`);
+    else log(`ok  drills ${tag}: ${rec.notes.join('; ')}`);
+    writeReport();
   }
-  writeFileSync(join(out, 'report.json'), JSON.stringify(results, null, 2));
   return results.reduce((n, r) => n + r.problems.length, 0);
 }
