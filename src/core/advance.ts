@@ -14,7 +14,7 @@
 
 import { bus } from './events';
 import { closingEventOpportunities, type ClosingOpportunity } from '../systems/eventOpportunities';
-import { pendingLeagueSaveProblem, retryPendingLeagueSave } from './save';
+import { pendingLeagueSaveProblem, retryPendingAdvanceSave } from './save';
 import { getState, stateInstallation, type GameState } from './state';
 import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward, type TickTaskScheduler } from './time';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
@@ -85,8 +85,10 @@ function newCards(before: GameState, after: GameState): string[] {
 export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<void> = nextFrame, acknowledgedEvents: ReadonlySet<string> = new Set(),
   scheduleTask?: TickTaskScheduler): Promise<AdvanceRun> {
   const state = getState();
-  const failed = failedIntervalProblem() ?? retryPendingLeagueSave();
+  const failed = failedIntervalProblem();
   if (failed) return { weeksPlayed: 0, stop: { kind: 'stopped', text: failed } };
+  const retry = retryPendingAdvanceSave();
+  if (retry) return { weeksPlayed: 0, stop: retry };
   if (state.sacked) return { weeksPlayed: 0, stop: { kind: 'target', text: 'The board has sacked you.' } };
   const blocked = structuralAdvanceProblem(state);
   if (blocked) return { weeksPlayed: 0, stop: { kind: choiceRequired(state) ? 'choice-required' : 'stopped', text: blocked } };
@@ -126,7 +128,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
   } else if (run.stop.kind === 'demo') {
     const { season, week } = getState();
     bus.emit('commercial:demoEnded', { season, week });
-  } else {
+  } else if (run.stop.kind !== 'career-complete') {
     const weeks = run.weeksPlayed === 1 ? '1 week' : `${run.weeksPlayed} weeks`;
     bus.emit('ui:notify', {
       text: `Stopped after ${weeks}: ${run.stop.text}`,
@@ -173,7 +175,10 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
       }
       const before = getState();
       if (installation !== stateInstallation()) return {weeksPlayed, stop: {kind: 'stopped', text: 'The career changed during advance.'}};
-      const unavailable = failedIntervalProblem() ?? retryPendingLeagueSave() ?? structuralAdvanceProblem(before);
+      const failed = failedIntervalProblem();
+      const retry = failed ? null : retryPendingAdvanceSave();
+      if (retry) return { weeksPlayed, stop: retry };
+      const unavailable = failed ?? structuralAdvanceProblem(before);
       if (unavailable) return { weeksPlayed, stop: { kind: choiceRequired(before) ? 'choice-required' : 'stopped', text: unavailable } };
       const decision = challengeAdvanceProblem(before);
       if (decision) return {weeksPlayed,stop:{kind:'challenge-decision',text:decision}};
@@ -219,6 +224,8 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
       if (pending) return {weeksPlayed, stop: {kind: 'stopped', text:pending}};
 
       const after = getState();
+      if (after.careerCompletion && !before.careerCompletion)
+        return {weeksPlayed, stop: {kind: 'career-complete', text: 'Champions Series won.'}};
       const nextDecision = challengeAdvanceProblem(after);
       if (nextDecision) return {weeksPlayed,stop:{kind:'challenge-decision',text:nextDecision}};
       if (after.sacked) return { weeksPlayed, stop: { kind: 'target', text: 'The board has sacked you.' } };

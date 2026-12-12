@@ -34,7 +34,8 @@ import { LEGACY_CHALLENGE_RULE_VERSION } from '../data/individualChallengeRules'
 import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { backfillCareerCompletion } from '../systems/careerScore';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { hasBootDealFields, hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
@@ -560,6 +561,8 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   // Move and credit existing facilities only after the source career has passed validation.
   { from: BOOT_DEAL_SAVE_VERSION, to: FIXED_GROUNDS_SAVE_VERSION, run: old => old },
   { from: FIXED_GROUNDS_SAVE_VERSION, to: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, run: old => old },
+  // Once the old League save passes validation, backfill its first saved Series win.
+  { from: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, to: CAREER_SCORE_SAVE_VERSION, run: old => old },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -617,6 +620,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   // Pre-finance careers are kept and are not converted. v28 and later migrate.
   if ('individualChallenges' in cur || (version < 35 && cur.competitions && typeof cur.competitions === 'object' && 'individualChallenges' in cur.competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid individual challenge data for this save format.'};
+  if (version < CAREER_SCORE_SAVE_VERSION && 'careerCompletion' in cur)
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a career score from a later format.'};
   if (version < MICK_DERBY_SAVE_VERSION && cur.roguelite && typeof cur.roguelite === 'object' && 'mick' in cur.roguelite)
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid derby camp data for this save format.'};
   if (version < ROGUELITE_OPENING_SAVE_VERSION && 'roguelite' in cur)
@@ -676,8 +681,10 @@ function migrateChecked(raw: unknown): MigrateResult {
     const problem = leagueCareerStateProblem(state);
     // #837: a trip answered at the league choice. Kept only if the repaired career passes every check.
     const trip = problem ? repairClosedSeasonTrip(state) : null;
-    const identifyOffers = (loaded: GameState): GameState => loaded.cardWeek
-      ? { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) } : loaded;
+    const finishLoading = (loaded: GameState): GameState => {
+      if (loaded.cardWeek) return { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) };
+      return version < CAREER_SCORE_SAVE_VERSION ? backfillCareerCompletion(loaded) : loaded;
+    };
     const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
     // Check the declared format before allowing the fields introduced by these migrations.
     // The trip repair can make a previous save valid in its original format.
@@ -692,10 +699,10 @@ function migrateChecked(raw: unknown): MigrateResult {
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
     }
-    if (repairedTrip) return { ok: true, outcome: 'repaired', state: identifyOffers(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
+    if (repairedTrip) return { ok: true, outcome: 'repaired', state: finishLoading(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
     return problem ? { ok: false, outcome: problem.reason === 'unsupported' ? 'unsupported' : 'unrecoverable',
       reason: 'corrupt', message: problem.message }
-      : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: identifyOffers(state), repairs };
+      : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: finishLoading(state), repairs };
   }
   const inputProblem = validateInput(cur, version);
   if (inputProblem) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: inputProblem };
@@ -753,6 +760,7 @@ export function setActiveSlot(slot: number): void {
 export type SlotStatus = 'empty' | 'ok' | 'future' | 'corrupt';
 
 export interface SlotSummary {
+  careerScore?: number;
   slot: number;
   status: SlotStatus;
   clubName?: string;
@@ -826,6 +834,7 @@ function summariesFromSources(sources: readonly InspectedSource[], place?: (stat
     out.push({
       slot, status: 'ok',
       clubName: String(result.state.clubName), season: result.state.season, week: result.state.week,
+      ...(result.state.careerCompletion ? { careerScore: result.state.careerCompletion.score } : {}),
       ...(classic ? {} : slotPlace(result.state, place)),
       ...(classic ? { classic: true, message: CLASSIC_RETIRED_TEXT }
         : result.repairs.length ? { message: result.repairs[0]!.notification } : {}),
@@ -1050,6 +1059,16 @@ export function retryPendingLeagueSave(): string | null {
   const pending = currentPendingSave();
   if (!pending) return null;
   return saveIfChanged(pending.state) && stateInstallation() === pending.installation ? null : PENDING_LEAGUE_SAVE;
+}
+
+/** An Advance tap that saves the first Series win must stop at the celebration. */
+export function retryPendingAdvanceSave(): { kind: 'stopped' | 'career-complete'; text: string } | null {
+  const pending = currentPendingSave();
+  if (!pending) return null;
+  const completesCareer = !pending.source.careerCompletion && !!pending.state.careerCompletion;
+  const problem = retryPendingLeagueSave();
+  if (problem) return { kind: 'stopped', text: problem };
+  return completesCareer ? { kind: 'career-complete', text: 'Champions Series won.' } : null;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { checkCareerScore } from './careerScore.mjs';
 // #574: production new-game/reload/match proof, then the complete phone text matrix.
 // All screenshots and saved evidence belong in CI artifacts, never source control.
 import { checkWriterBoundaries } from './writerBoundaries.mjs';
@@ -251,6 +252,13 @@ export async function runLeagueSelection(browser) {
       const series = played.competitions.instances.find(i => i.season === 4 && i.definition.format.kind === 'series');
       assert(series?.entrantIds[1] === rivalId, 'Confirmation changed the invited rival');
     });
+    for (const [width, height] of [[667, 375], [844, 390]]) {
+      await record(`au-career-score-${width}`, { width, height }, async (page, report, shot) => {
+        report.evidence = 'controlled-sporting-results';
+        const source = JSON.parse(readFileSync(join(rewardsOut, 'au-season-4-before-series-game-2.json'), 'utf8'));
+        await checkCareerScore(page, source, shot, width === 844);
+      });
+    }
     await record('au-champions-series-banner', { width: 844, height: 390 }, async (page, report, shot) => {
       report.evidence = 'controlled-sporting-results';
       const source = JSON.parse(readFileSync(join(rewardsOut, 'au-season-4-series-week-4.json'), 'utf8'));

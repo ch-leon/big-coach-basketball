@@ -24,12 +24,16 @@ async function startClub(page, cardWeek = false) {
   await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
 }
 
-async function checkCards(page, inset) {
-  assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
+async function waitForSquad(page) {
   await page.waitForFunction(selector => {
     const sheet = document.querySelector(selector);
     return sheet && !sheet.getAnimations().some(animation => animation.playState === 'running');
   }, squad);
+}
+
+async function checkCards(page, inset) {
+  assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
+  await waitForSquad(page);
   assert.deepEqual(await reachProblems(page, squad, controls), []);
   const geometry = await page.locator(squad).evaluate(sheet => {
     const browser = sheet.querySelector('.nrl-squad-card-browser');
@@ -236,7 +240,10 @@ export async function runSquadDialog(browser) {
   };
   const openPlayer = async (keyboard = false) => {
     if (!(await page.locator(squad).count())) await page.locator(dockSquad).tap();
-    await page.locator(view('cards')).tap();
+    // Reopening Squad retains Cards. Wait for the sheet before targeting a player.
+    await waitForSquad(page);
+    const cards = page.locator(view('cards'));
+    if (await cards.getAttribute('aria-pressed') !== 'true') await cards.tap();
     const first = page.locator(`${squad} [data-squad-card]`).first();
     await first.waitFor();
     const id = await first.getAttribute('data-squad-card');

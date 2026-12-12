@@ -5,6 +5,7 @@ import { validCatalogueId } from '../data/playerCareer';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { validMatchIncome } from '../systems/matchIncome';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
+import { validCareerCompletion } from '../systems/careerScore';
 import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
 import { POSITION_GROUPS, POSITIONS, shownStats } from '../data/player';
@@ -20,7 +21,7 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
@@ -834,10 +835,13 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     const admission = settledCupProblem(state);
     if (admission) return fail(admission);
   }
+  if (v.careerCompletion !== undefined && (version < CAREER_SCORE_SAVE_VERSION || !record(v.competitions) || !v.competitions.leagueCareer
+    || !record(v.careerCompletion))) return fail('career completion');
   if (record(v.competitions) && v.competitions.leagueCareer !== undefined) {
     if (v.roguelite !== undefined && version >= ACADEMY_CLUB_SAVE_VERSION && !validAcademyCareer(v as unknown as GameState)) return fail('academy starts');
     const problem = validateLeagueHistory(v as unknown as GameState, version);
     if (problem) return fail(problem);
+    if (!validCareerCompletion(v as unknown as GameState)) return fail('career completion');
     const progress = (v as unknown as GameState).competitions!.leagueCareer!;
     const cards = (v as unknown as GameState).cardWeek;
     if (cards?.sponsorDeal && (progress.phase !== 'active' || cards.sponsorDeal.season !== v.season)) return fail('sponsor deal season');

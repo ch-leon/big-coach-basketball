@@ -266,7 +266,7 @@ records the original design at **In review**.
 [Tracker #323](https://github.com/ch-leon/nrl-sim/issues/323) links 14 scoped issues;
 [#569](https://github.com/ch-leon/nrl-sim/issues/569) publishes the versioned
 [execution contract](../specs/career-competitions.md) and prototype inputs. First deliver the league climb, persistent
-players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [#823](https://github.com/ch-leon/nrl-sim/issues/823) owns the career completion screen and score. Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
+players and Open Cup. [#581](https://github.com/ch-leon/nrl-sim/issues/581) adds a preseason best-of-three after a Premier title. [Career completion](../specs/career-competitions.md#career-completion-and-score) records the first Series victory, scores the run and lets the coach keep playing. [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286). Sponsor Shield, Rising Stars and the wider event catalogue remain open. Counts, prizes and cap
 percentages are explicit working defaults. Reuse finance
 [#555](https://github.com/ch-leon/nrl-sim/issues/555) (annual salary cap, separate
 cash) and player progression [#535](https://github.com/ch-leon/nrl-sim/issues/535),

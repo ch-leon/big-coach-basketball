@@ -20,6 +20,7 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
+import { settleCareerCompletion } from '../systems/careerScore';
 import { settleMinorPremiership } from '../systems/minorPremiership';
 import { CLUB_CURRENCIES, weeklyProducers } from '../data/facility';
 import { clubLoopSlotDue, payClubLoopSlot, milestoneNotices, settleMilestones, weeklyClubIncome } from '../systems/clubLoop';
@@ -31,7 +32,7 @@ import { fmtMoney } from '../utils/money';
 import { sponsorUnlockNotices } from '../systems/sponsors';
 import { DEV_TEST_PREFIX } from './storageKeys';
 import { careerNamespace } from './storage/local';
-import { getActiveSlot, saveIfChanged, saveSettledLeagueMatch, retryPendingLeagueSave } from './save';
+import { getActiveSlot, saveIfChanged, saveSettledLeagueMatch, retryPendingAdvanceSave } from './save';
 
 // ── Public hook contracts ──────────────────────────────────────────────────
 
@@ -281,7 +282,7 @@ function runIntervalWork(interval: LeagueInterval | undefined, work: () => void)
  *    subscribers read fully-settled state.
  */
 export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
-  if (retryPendingLeagueSave()) return;
+  if (retryPendingAdvanceSave()) return;
   if (getState().sacked) return; // game over (#47): the save stays, time stops
   if (failedIntervalProblem()) return;
   if (weekHeld() || (leagueInterval && ownsInterval(leagueInterval))) return;
@@ -483,7 +484,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const white = payWhiteBoots(boot.state, gear?.whiteBoots);
   const income = due ? weeklyClubIncome(white.state) : undefined;
   const minor = settleMinorPremiership(interval.source, payClubLoopSlot(white.state, slot, income));
-  const paid = minor.state;
+  const paid = settleCareerCompletion(interval.source, minor.state);
   // A title's supporters and the off-season drift land in the close, so the club
   // loop checks milestones again on the count after both (#986).
   const closed = final ? closeLeagueSeason(paid) : paid;
@@ -518,14 +519,21 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   // Once published, a failed storage write leaves the old checkpoint and its match together.
   interval.published = true;
   const current = (): boolean => ownsInterval(interval);
+  const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
   const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: settled },
     () => stateInstallation() === interval.installation);
-  const verifiedMatch = !!interval.afterSaved || verifiedCupInterval(interval);
+  const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval);
   if (final || verifiedMatch) {
     try {
       if (verifiedMatch) saveSettledLeagueMatch(getState(), interval, () => {
-        interval.afterSaved?.();
-        publishFixtures();
+        try { interval.afterSaved?.(); }
+        finally {
+          publishFixtures();
+          if (completion) {
+            const stillCompleted = () => stateInstallation() === interval.installation && getState().careerCompletion === completion;
+            if (stillCompleted()) bus.emitSettled('career:completed', completion, stillCompleted);
+          }
+        }
       });
       else saveIfChanged(getState());
     } catch (error) {
@@ -692,12 +700,14 @@ function readSeasonOutcome(): { ladderPosition: number; premiership: boolean } {
  * The flag is restored in finally so a thrown hook never leaves it stuck.
  */
 export function advanceWeeks(n: number): void {
-  if (n <= 0 || retryPendingLeagueSave() || structuralAdvanceProblem(getState())) return;
+  if (n <= 0 || retryPendingAdvanceSave() || structuralAdvanceProblem(getState())) return;
   withFastForward(() => {
     for (let i = 0; i < n; i++) {
-      if (retryPendingLeagueSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
+      if (retryPendingAdvanceSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
       if (demoStops()) return; // once, not once per week left (#362)
+      const before = getState();
       advanceWeek();
+      if (!before.careerCompletion && getState().careerCompletion) return;
     }
   });
 }

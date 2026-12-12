@@ -5,6 +5,7 @@
 // Leaders beside it on a segmented control. Pure helpers are exported for node
 // tests; DOM open/init follow the fixtures.ts / hud.ts conventions (no Phaser).
 
+import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
 import { el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
@@ -295,6 +296,8 @@ function buildTrophies(state: GameState): HTMLElement {
       const rival = state.league.clubs.find(c => c.id === result.rivalId)?.name ?? result.rivalId;
       return el('article', { class: 'nrl-history-trophy', attrs: { 'data-champions-series-banner': String(season) } },
         el('h2', { text: `${CHAMPIONS_SERIES_NAME} winners` }),
+        ...(state.careerCompletion?.season === season
+          ? [el('strong', { text: `Career score ${state.careerCompletion.score.toLocaleString('en-AU')} · Week ${state.careerCompletion.week}` })] : []),
         el('p', { text: `Season ${season} · Won ${result.wins}–${result.losses} against ${rival}` }));
     }),
     ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },
@@ -391,7 +394,9 @@ export function openSeasonBooks(entry: SeasonHistoryEntry, opts: { back?: () => 
  * document (headless). Called once from main.ts. Returns unsubscribe.
  */
 export function initSeasonEndFeedback(opts: { onChooseLeague?: (invitationLeagueId?: string) => HTMLElement } = {}): () => void {
-  return initSeasonReview(opts);
+  const offReview = initSeasonReview(opts);
+  const offCompletion = initCareerCelebration();
+  return () => { offReview(); offCompletion(); };
 }
 
 /** Latest history entry from state, if any. */

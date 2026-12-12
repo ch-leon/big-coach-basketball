@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **12 December 2026 · Approved.** The first Champions Series win fixes the career score. Season 5 is the starting par, with one season worth more than all bonuses combined. Keep Playing resumes the same club under normal rules. [Career completion and score](../../../specs/career-competitions.md#career-completion-and-score) · [#823](https://github.com/ch-leon/nrl-sim/issues/823)
+
 - **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
 Status and edit dates below are the values returned at import.

@@ -64,6 +64,7 @@ export interface Events {
   'week:advanced': { week: number; season: number };
   'week:blocked': { week: number; season: number; reason: string };
   'season:ended': { season: number; ladderPosition: number; premiership: boolean; unlockedLeagueId?: string };
+  'career:completed': NonNullable<GameState['careerCompletion']>;
   'season:minorPremier': NonNullable<ReturnType<typeof import('../systems/minorPremiership').settleMinorPremiership>['celebration']>;
   'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; stamp?: { season: number; week: number } };
   'facility:placed': PlacedFacility;
@@ -186,7 +187,7 @@ export class EventEmitter {
   }
 
   /** A settled result or committed League interval must reach every observer, including a waiting advance or Skip overlay. */
-  emitSettled<K extends 'league:fixtures-settled' | 'match:event' | 'state:changed' | 'season:ended' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
+  emitSettled<K extends 'league:fixtures-settled' | 'match:event' | 'state:changed' | 'season:ended' | 'career:completed' | 'season:minorPremier' | 'board:sacked' | 'week:advanced' | 'clubLoop:paid' | 'week:blocked' | 'ui:notify'>(
     k: K, payload: Events[K], current: () => boolean,
   ): void {
     for (const fn of [...(this.listeners.get(k) ?? [])]) {

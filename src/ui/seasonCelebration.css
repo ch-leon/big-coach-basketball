@@ -71,3 +71,17 @@
   .nrl-minor-premiership { gap: 5px; padding: 10px 14px; }
   .nrl-minor-premiership .nrl-season-unlock { padding-block: 6px; }
 }
+
+.nrl-career-result { gap: 6px; font-size: .875rem; }
+.nrl-modal .nrl-career-result h2 { font-size: min(1.85rem, 30px); }
+.nrl-career-honours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--nrl-navy);
+}
+.nrl-career-result > strong { font: 700 1.35rem var(--nrl-f-num); }
+.nrl-career-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.nrl-career-actions > button { min-height: 44px; }

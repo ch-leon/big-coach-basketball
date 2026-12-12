@@ -2,11 +2,12 @@
 // This module is never imported by the game. No developer constructor or namespace.
 import { SQUAD_MIN } from '../config';
 import { bus, type Events } from '../core/events';
+import { advanceUntil } from '../core/advance';
 import { __setStorage, __unlockSaves, flushSaveMeta, importSave, loadSlot, saveIfChanged, setActiveSlot } from '../core/save';
 import { getState, loadState, type GameState, type Player } from '../core/state';
 import { careerNamespace, setCareerNamespace } from '../core/storage/local';
 import { slotKey } from '../core/storageKeys';
-import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, weekHeld } from '../core/time';
+import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld } from '../core/time';
 import { signingFeeQuote } from '../data/financeRules';
 import { isChampionsSeries } from '../data/championsSeries';
 import { canonicalLeagueJson } from '../data/leagueCareer';
@@ -14,7 +15,10 @@ import { prepareLeagueCareer, startLeagueCareer } from '../systems/leagueCareerS
 import { previewLeagueEntry } from '../systems/leagueEntry';
 import { confirmLeagueEntry } from '../systems/leagueEntryCommit';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
-import { reconcileMatchIncome } from '../systems/matchIncome';
+import { commitMatchState, reconcileMatchIncome } from '../systems/matchIncome';
+import { finaliseCalendarFixture } from '../systems/competitionCalendar';
+import { getCurrentFixture } from '../systems/fixtures';
+import { closingEventOpportunities } from '../systems/eventOpportunities';
 import { renewEarly } from '../systems/contracts';
 import { publishedCap, salaryDemand } from '../systems/cap';
 import { advanceWeekAsTapped, checkState, registerAllSystems, tallyNet } from './soak';
@@ -52,11 +56,11 @@ export async function runLeagueCareerQA(options: LeagueQAOptions): Promise<Leagu
 
 /** Valid normal saves for UI coverage, with explicitly controlled match scores.
  * These are not evidence of simulated sporting outcomes or game balance. */
-export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptions, 'seasons'> & { seasons?: number; titleRewards?: boolean }): Promise<LeagueQAResult> {
+export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptions, 'seasons'> & { seasons?: number; titleRewards?: boolean; firstSeriesDecider?: boolean }): Promise<LeagueQAResult> {
   const seasons = options.seasons ?? 4;
   const targetRanks = options.titleRewards ? [1, 2, 2] : [0, 1, 0, 1];
   return exerciseLeagueCareer({ ...options, seasons }, {
-    targetRanks, winSeasons: options.seasons ?? 3, ...(options.titleRewards ? { splitSeriesSeason: 5 } : {}),
+    targetRanks, winSeasons: options.seasons ?? 3, ...(options.titleRewards ? { splitSeriesSeason: options.firstSeriesDecider ? 4 : 5 } : {}),
   });
 }
 
@@ -72,6 +76,20 @@ function controlledSportingInterval(win: boolean): void {
     events: [], injuries: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
     weather: 'clear', momentumTimeline: [],
   } });
+}
+
+async function controlledCareerFinish(): Promise<void> {
+  const name = 'qa-career-finish';
+  registerTickHook(name, TICK_ORDER.match - 1, () => {
+    const state = getState();
+    const fixture = getCurrentFixture(state, state.clubId)!;
+    commitMatchState(finaliseCalendarFixture(state, fixture, { homeScore: 24, awayScore: 0 }));
+  }, { trials: true });
+  try {
+    const acknowledged = new Set(closingEventOpportunities(getState(), 2).map(opportunity => opportunity.key));
+    const run = await advanceUntil({ kind: 'weeks', weeks: 2 }, undefined, acknowledged);
+    assert(run.weeksPlayed === 1 && run.stop.kind === 'career-complete', `fast-forward stopped after ${run.weeksPlayed} weeks (${run.stop.kind}): ${run.stop.text}`);
+  } finally { unregisterTickHook(name); }
 }
 
 async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { targetRanks: number[]; winSeasons: number; splitSeriesSeason?: number }): Promise<LeagueQAResult> {
@@ -164,6 +182,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         const priorPeople = options.recruitment ? new Map(people(before).map(p => [p.player.id, p])) : initialPeople;
         assert(before.competitions!.leagueCareer!.phase === 'active', 'season closed before its saved final interval');
         const series = before.competitions!.instances.find(i => i.season === year && isChampionsSeries(i));
+        if (control && series && interval === 2) roundTrip(`season-${year}-before-series-game-2`);
         const testingSeriesWeek = control && series && (interval === 2 || interval === 3);
         const splitSeries = !!series && control?.splitSeriesSeason === year;
         const grants: Events['money:changed'][] = [];
@@ -171,7 +190,8 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
           if (movement.reason === 'grant') grants.push(movement);
         }) : undefined;
         try {
-          if (control) controlledSportingInterval(year <= control.winSeasons && !(splitSeries && interval === 2));
+          if (splitSeries && year === 4 && interval === 3) await controlledCareerFinish();
+          else if (control) controlledSportingInterval(year <= control.winSeasons && !(splitSeries && interval === 2));
           else advanceWeekAsTapped();
         } finally { offGrant?.(); }
         result.intervals++;

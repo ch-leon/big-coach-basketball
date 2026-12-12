@@ -6,7 +6,7 @@ import { CHAMPIONS_SERIES_NAME, championsSeriesResult, isChampionsSeries } from 
 import { divisionForClub } from '../data/competitionDivisions';
 import { competitionLadder, fixtureBridge } from './competitionCalendar';
 
-export type LeagueReadState = Pick<GameState, 'league'> & Partial<Pick<GameState, 'clubId' | 'week' | 'season' | 'competitions' | 'cardWeek'>>;
+export type LeagueReadState = Pick<GameState, 'league'> & Partial<Pick<GameState, 'clubId' | 'week' | 'season' | 'competitions' | 'cardWeek' | 'careerCompletion'>>;
 export type LeagueClockState = Partial<Pick<GameState, 'competitions'>>;
 
 export function leagueChoiceRequired(state: LeagueClockState): boolean {
@@ -108,7 +108,8 @@ export function leagueSeasonView(state: LeagueReadState) {
   const harder = competitions.world.divisions.find(d => d.rank === division.rank + 1);
   const goal = !finalsSize ? 'No finals this season: no finals title or new league unlock.'
     : !harder ? state.cardWeek ? `Win the ${division.name} finals title.`
-      : `Win the ${division.name} finals title to earn a ${CHAMPIONS_SERIES_NAME} invitation.`
+      : `Win the ${division.name} finals title to earn a ${CHAMPIONS_SERIES_NAME} invitation. `
+        + (state.careerCompletion ? 'Win again to add another banner to History.' : 'Win the Series to complete your career.')
     : competitions.leagueCareer.access.some(a => a.leagueId === harder.id)
       ? `Access to ${harder.name} is permanent. You can choose it next season.`
       : `Win the ${division.name} finals title to unlock ${harder.name} permanently. League choice follows the season.`;

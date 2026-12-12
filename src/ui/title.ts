@@ -603,7 +603,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         : 'Empty');
       club.setAttribute(`data-nrl-slot-label-${s.slot}`, '');
       card.appendChild(club);
-      if (s.status === 'ok') card.appendChild(mk('div', 'nrl-title-when', `Season ${s.season} · Week ${s.week}${s.ladder ? ` · ${ordinal(s.ladder)}` : ''}`));
+      if (s.status === 'ok') card.appendChild(mk('div', 'nrl-title-when', `Season ${s.season} · Week ${s.week}${s.ladder ? ` · ${ordinal(s.ladder)}` : ''}${s.careerScore === undefined ? '' : ` · Score ${s.careerScore.toLocaleString('en-AU')}`}`));
       if (s.message) card.appendChild(mk('div', 'nrl-title-warn', s.message));
 
       // The card's one button: Continue on a season, New club where there is none to continue
