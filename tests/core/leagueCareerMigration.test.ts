@@ -1,17 +1,100 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { createNewGame, getState, setState, SAVE_VERSION } from '../../src/core/state';
-import { migrateState, MIGRATIONS, LAST_PRE_FINANCE_VERSION, __setStorage, __unlockSaves, installImportedSave, loadSlot, exportOriginalSave } from '../../src/core/save';
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { preparePack } from '../../src/content';
+import { bus } from '../../src/core/events';
+import { createNewGame, getState, loadState, setState, SAVE_VERSION } from '../../src/core/state';
+import {
+  migrateState, MIGRATIONS, LAST_PRE_FINANCE_VERSION, __setStorage, __unlockSaves, installImportedSave,
+  loadCareer, loadSlot, exportOriginalSave, exportRecoverySaves, setActiveSlot,
+} from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
-import { advanceWeek, advanceWeeks, clearHeldWeek, clearTickHooks, registerTickHook, resumeWeek, weekHeld } from '../../src/core/time';
+import {
+  advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem,
+  registerTickHook, resumeWeek, weekHeld,
+} from '../../src/core/time';
+import { advanceWeekAsTapped, checkState, registerAllSystems } from '../../src/qa/soak';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import { structuralAdvanceProblem } from '../../src/systems/competitionCalendar';
+import { previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
+import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { competitions, progress } from '../data/leagueCareerFixtures';
 import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
+import { leagueCases } from '../qa/saveCases';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-afterEach(() => {__setStorage(null); setCareerNamespace(null); clearHeldWeek(); clearTickHooks();});
+afterEach(() => {
+  __setStorage(null); setCareerNamespace(null);
+  bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks();
+  vi.unstubAllGlobals();
+});
+
+describe('released v32 League rollovers', () => {
+  it.each(leagueCases)('$rollover reloads and reaches the next-season choice', async ({ pack, rollover }) => {
+    await preparePack(pack);
+    const original = readFileSync(new URL(`../fixtures/saves/league-career/${rollover}`, import.meta.url), 'utf8');
+    const bytes = new Map([[slotKey(1), original]]);
+    const storage = {
+      getItem: (key: string) => bytes.get(key) ?? null,
+      setItem: (key: string, value: string) => { bytes.set(key, value); },
+      removeItem: (key: string) => { bytes.delete(key); },
+    };
+    vi.stubGlobal('localStorage', storage);
+    __setStorage(storage);
+    __unlockSaves();
+    setActiveSlot(1);
+    expect(JSON.parse(original)).toMatchObject({ version: 32, pack, season: 1, week: 19 });
+    const loaded = loadCareer(1);
+    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
+    expect(loaded.repairs).toEqual([]);
+    expect(loaded.state.version).toBe(SAVE_VERSION);
+    expect(bytes.get(slotKey(1))).toBe(original);
+    loadState(loaded.state);
+    registerAllSystems();
+
+    const { calendar, leagueCareer } = loaded.state.competitions!;
+    const leagueId = leagueCareer!.accepted!.leagueId;
+    expect(leagueCareer!.phase).toBe('active');
+    expect(calendar!.elapsedIntervals).toBe(18);
+    const lastInterval = calendar!.slots.length;
+    expect(lastInterval).toBeGreaterThan(18);
+    const blocks: string[] = [];
+    bus.on('week:blocked', ({ reason }) => { blocks.push(reason); });
+    for (let interval = 19; interval <= lastInterval; interval++) {
+      advanceWeekAsTapped();
+      expect(blocks).toEqual([]);
+      expect(failedIntervalProblem()).toBeNull();
+      expect(weekHeld()).toBe(false);
+      expect(getState().competitions!.calendar!.elapsedIntervals).toBe(interval);
+      expect(checkState(getState())).toEqual([]);
+    }
+
+    const closed = getState();
+    expect(closed.season).toBe(1);
+    expect(closed.history.map(({ season }) => season)).toEqual([1]);
+    expect(closed.competitions!.leagueCareer).toMatchObject({ phase: 'next-season-choice', accepted: { leagueId } });
+    expect(leagueCareerStateProblem(closed)).toBeNull();
+    // The final interval must have saved the choice without help from the test.
+    expect(exportRecoverySaves(1)).toContain(original);
+    const reloaded = loadCareer(1);
+    if (reloaded.status !== 'ok') throw new Error(JSON.stringify(reloaded));
+    expect(reloaded.repairs).toEqual([]);
+    expect(reloaded.state).toEqual(closed);
+    loadState(reloaded.state);
+    advanceWeek();
+    expect(getState()).toBe(reloaded.state);
+
+    const entry = previewLeagueEntry(getState(), leagueId);
+    if (!entry.ok) throw new Error(entry.message);
+    expect(confirmLeagueEntry(entry.preview)).toMatchObject({ ok: true });
+    expect(getState()).toMatchObject({ pack, season: 2, week: 1, competitions: {
+      leagueCareer: { phase: 'active', accepted: { leagueId } },
+    } });
+    expect(loadSlot(1)).toMatchObject({ status: 'ok', repairs: [], state: getState() });
+  }, 120_000);
+});
 describe('v50 League title prize save boundary', () => {
   it('does not infer title prize fields or mutate a v49 original', () => {
     const old = { ...withoutClubLoop(clone(createNewGame('v49 club', 50))), version: 49 };

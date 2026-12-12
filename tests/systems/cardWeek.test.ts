@@ -60,6 +60,7 @@ import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 import { asCurrent, migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
+import { cardWeekPickFile } from '../qa/saveCases';
 
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); setCareerNamespace(null); __setStorage(null);
@@ -1824,16 +1825,18 @@ describe('weekly fatigue saves', () => {
 });
 
 describe('five-card pick saves', () => {
-  it('migrates the v40 half-used match pick with zero fatigue and honours its last keep once', () => {
-    const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v40-card-week-half-pick.json.gz', import.meta.url))).toString();
+  it(`${cardWeekPickFile} migrates with zero fatigue and reloads after its last keep`, () => {
+    const bytes = gunzipSync(readFileSync(new URL(`../fixtures/saves/${cardWeekPickFile}`, import.meta.url))).toString();
     const storage = new Map([[slotKey(1), bytes]]);
     __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
       removeItem: key => { storage.delete(key); } });
     __unlockSaves(); setActiveSlot(1);
     const raw = JSON.parse(bytes) as GameState;
+    expect(raw.version).toBe(40);
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     expect(loaded.state).toEqual({ ...asCurrent(raw), cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
+    expect(storage.get(slotKey(1))).toBe(bytes);
     const offer = raw.cardWeek!.offers.slice(-1)[0]!;
     expect(offer).toMatchObject({ kind: 'match', keptCardIds: ['assistantCoach'] });
     expect(offer.cards).toHaveLength(4);
@@ -1848,6 +1851,8 @@ describe('five-card pick saves', () => {
     expect(saved.state.cardWeek).toMatchObject({ grants: raw.cardWeek!.grants, starterLeft: 3, owed: 0 });
     expect(saved.state.cardWeek!.offers).toEqual(raw.cardWeek!.offers.slice(0, -1));
     expect(saved.state.cardWeek!.hand.map(h => h.cardId)).toEqual(['assistantCoach', first!.cardId]);
+    loadState(saved.state);
+    expect(chooseCard(0, offer.grant)).toEqual({ ok: false, reason: 'That pick is no longer waiting.' });
   });
 
   it('migrates v39 waiting picks, hand, levels, Decree and strikes without redrawing', () => {

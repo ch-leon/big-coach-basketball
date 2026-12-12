@@ -34,8 +34,10 @@ describe('a new career', () => {
 });
 
 describe('v53 migration', () => {
-  it('migrates a v50 save through v51 and leaves the original untouched', () => {
+  it('migrates v50 through the v51 to v53 jump and leaves the original untouched', () => {
+    expect([ROGUELITE_OPENING_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION]).toEqual([51, 53]);
     expect(MIGRATIONS.find(m => m.to === CLUB_LOOP_SAVE_VERSION)?.from).toBe(ROGUELITE_OPENING_SAVE_VERSION);
+    expect(MIGRATIONS.some(m => m.from === 52 || m.to === 52)).toBe(false);
     const old = { ...withoutClubLoop(clone(createNewGame('Old', 9))), version: 50, season: 3 };
     const original = JSON.stringify(old);
     const result = migrateState(old);

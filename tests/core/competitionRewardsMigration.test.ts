@@ -5,6 +5,7 @@ import {
   __unlockSaves,
   exportRecoverySaves,
   installImportedSave,
+  loadCareer,
   loadSlot,
   migrateState,
   setActiveSlot,
@@ -19,7 +20,9 @@ import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld,
 import { registerAllSystems } from '../../src/qa/soak';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { drawOpenCup } from '../../src/systems/openCup';
+import { readLiveMatch, type LiveMatchRecord } from '../../src/systems/liveMatchRecord';
 import { asCurrent, migratedClubLoop } from '../helpers/clubLoop';
+import { leagueCases } from '../qa/saveCases';
 
 function store() {
   const bytes = new Map<string, string>();
@@ -110,34 +113,59 @@ describe('released v32 cup entry migration', () => {
   });
 });
 
-it.each(['au', 'uk'] as const)('resumes the genuine %s week-six match and expires unanswered entry', async region => {
-  await preparePack(region);
-  const bytes = store(),
-    old = capture(region + '-week-6');
-  const live = JSON.parse(
-    readFileSync(new URL('../fixtures/saves/league-career/live-matches/v32-' + region + '-week-6.json', import.meta.url), 'utf8')
-  );
+it.each(leagueCases)('$parked restores parked match identity, resumes saved progress and expires unanswered entry', async ({ pack, parked }) => {
+  await preparePack(pack);
+  const bytes = store();
+  const old = JSON.parse(readFileSync(new URL(`../fixtures/saves/league-career/${parked}`, import.meta.url), 'utf8')) as GameState;
+  const sidecar = readFileSync(new URL(`../fixtures/saves/league-career/live-matches/${parked}`, import.meta.url), 'utf8');
+  const live = JSON.parse(sidecar) as LiveMatchRecord;
+  expect(old).toMatchObject({ version: 32, pack, season: 1, week: 6 });
+  expect(live).toMatchObject({ tick: 0, calls: [], plans: [] });
   const envelope = JSON.stringify({ ...old, nrlLiveMatch: live }, null, 2);
   expect(installImportedSave(envelope, 1).ok).toBe(true);
   expect(exportRecoverySaves(1)).toContain(envelope);
-  expect(bytes.get(liveMatchKey(1))).toBe(JSON.stringify(live));
-  const loaded = loadSlot(1);
-  if (loaded.status !== 'ok') throw Error('Could not load captured game');
+  const loaded = loadCareer(1);
+  if (loaded.status !== 'ok') throw Error(JSON.stringify(loaded));
+  expect(loaded.repairs).toEqual([]);
+  expect(bytes.get(liveMatchKey(1))).toBe(sidecar);
+  expect(readLiveMatch()).toEqual(live);
+  const { fixtureId, competitionId, slot, homeId, awayId, round, seed, calls, plans } = live;
+  const identity = { id: fixtureId, competitionId, slot, homeId, awayId, round };
+  const kickOff = () => {
+    const started: { match?: Events['match:started'] } = {};
+    const off = bus.on('match:started', match => { started.match = match; });
+    try { advanceWeek(); } finally { off(); }
+    if (!started.match) throw Error('Parked fixture did not start');
+    expect(weekHeld()).toBe(true);
+    expect(started.match.fixture).toMatchObject(identity);
+    expect(started.match.live.seed).toBe(seed);
+    return started.match;
+  };
   loadState(loaded.state);
   registerAllSystems();
   const selection = captureOpenCupEntryPreview();
   if (!selection.ok) throw Error(selection.message);
-  let match: Events['match:started'] | undefined;
-  bus.on('match:started', m => {
-    match = m;
-  });
-  advanceWeek();
-  expect(weekHeld()).toBe(true);
-  expect(match!.fixture.id).toBe(live.fixtureId);
-  expect(match!.live.seed).toBe(live.seed);
+  const opened = kickOff();
+  expect(opened.live).toMatchObject({ calls, plans });
+  expect(opened.live.resumeAt ?? 0).toBe(live.tick);
   expect(confirmOpenCupChoice({ ...selection.preview, choice: 'enter' })).toMatchObject({ ok: false, reason: 'held' });
+
+  // The historical engines parked at kick-off. Record progress under today's
+  // engine, then verify the same fixture resumes that progress after a reload.
+  const tick = 24;
+  expect(opened.live.onProgress?.([], tick, [])).toBe(true);
+  expect(readLiveMatch()).toMatchObject({ fixtureId, seed, tick });
+  clearHeldWeek();
+  bus.clear();
+  const reloaded = loadCareer(1);
+  if (reloaded.status !== 'ok') throw Error(JSON.stringify(reloaded));
+  expect(reloaded.state.week).toBe(6);
+  loadState(reloaded.state);
+  registerAllSystems();
+  const match = kickOff();
+  expect(match.live.resumeAt).toBe(tick);
   bus.emit('match:finished', {
-    fixture: match!.fixture,
+    fixture: match.fixture,
     result: {
       homeScore: 12,
       awayScore: 0,
@@ -151,6 +179,7 @@ it.each(['au', 'uk'] as const)('resumes the genuine %s week-six match and expire
   expect(getState().week).toBe(7);
   expect(getState().competitions!.openCupEntry!.current.resolution).toBe('expired');
   expect(loadSlot(1)).toMatchObject({ status: 'ok', state: { week: 7 } });
+  expect(readLiveMatch()).toBeNull();
 });
 it('loads a released Classic career and advances a full interval', async () => {
   await preparePack('au');
