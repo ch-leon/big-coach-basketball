@@ -115,7 +115,7 @@ describe('v59 migration', () => {
   });
 
   it('migrates a v50 save through every step', () => {
-    const { clubLoop: _loop, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4, reputation: 70 };
+    const { clubLoop: _loop, miniMissions: _track, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4, reputation: 70 };
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
     expect(result.state.clubLoop.supporters).toEqual({ reached: ['regulars', 'standingRoom', 'gotASong', 'awayBus'], seasonStart: 2400 });

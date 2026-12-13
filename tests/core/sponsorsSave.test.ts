@@ -79,7 +79,7 @@ describe('v58 migration', () => {
   });
 
   it('migrates a v50 save through every step to the same empty sponsors', () => {
-    const { clubLoop: _loop, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
+    const { clubLoop: _loop, miniMissions: _track, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
     expect(result.state.clubLoop).toEqual(openClubLoop(4, 0));

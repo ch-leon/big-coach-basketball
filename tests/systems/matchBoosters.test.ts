@@ -521,8 +521,8 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);
-  // The club loop (v53) is new state, outside what main played.
-  const { version: _version, clubLoop: _clubLoop, ...career } = getState();
+  // The club loop and decision track are outside the pinned version's gameplay.
+  const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   const legacyCareer = { ...career, settings: legacySettings };
   // Engine revision 33 changes rival short-kick outcomes in the career; these two player-match hashes stay unchanged.

@@ -37,7 +37,7 @@ import { registerCardWeekSystem, startCardWeek } from '../../src/systems/cardWee
 import { hireStaff } from '../../src/systems/staff';
 import { registerTrainingSystem, spendSquadPoint } from '../../src/systems/training';
 import { MATCH_ENGINE_REVISION, matchEngineIdentity } from '../../src/systems/matchEngineIdentity';
-import { asCurrent } from '../helpers/clubLoop';
+import { asCurrent, withoutMiniMissions } from '../helpers/clubLoop';
 
 /** The match-engine revision a captured sidecar was saved under ("nrl-live-6-…" → 6). */
 const recordedRevision = (engineId: string) => Number(/^nrl-live-(\d+)-/.exec(engineId)![1]);
@@ -706,6 +706,6 @@ it('upgrades a v35 contest mid-duel and finishes its original rules from the sav
   expect(result.engineVersion).toBe(LEGACY_CHALLENGE_RULE_VERSION);
   expect(result.clashes[0]).toEqual(currentIndividualChallenge(original, 'showground')!.contest!.clashes[0]);
   expect(legacy.replay(result.edition, result.actor, result.eventSeed, result.clashes)).toEqual(result.progress);
-  expect(migrateState({ ...coaching(), version: FIXED_GROUNDS_SAVE_VERSION }).ok).toBe(false);
+  expect(migrateState({ ...withoutMiniMissions(coaching()), version: FIXED_GROUNDS_SAVE_VERSION }).ok).toBe(false);
   expect(migrateState(finished).ok).toBe(true);
 });

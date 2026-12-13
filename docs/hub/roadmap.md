@@ -7,6 +7,7 @@ live gameplay change; work still open below has not shipped.
 
 ## Now
 
+- **[Club mini missions](../specs/club-mini-missions.md).** The save format is in place ([#1353](https://github.com/ch-leon/nrl-sim/issues/1353)). Recording settled team sheets and progress comes next ([#1355](https://github.com/ch-leon/nrl-sim/issues/1355)). The first planned story asks the coach to start a youngster three times in four games.
 - **Club dock (ready to build).** The dock becomes SQUAD · TRAINING · MATCHDAY · SEASON · CLUB, with an ✉ inbox and a ⚙ menu in the top bar and nothing pinned to the grounds. A waiting decision turns PLAY WEEK red, and the board's goals sit on the Ladder and under Staff & Board ([spec](../specs/club-dock.md); issues [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) to [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in order; Leon approved the prototype on 12 December).
 
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. Entry and recovery come first, then the Reapers week, a live final including [#329](https://github.com/ch-leon/nrl-sim/issues/329), the Local club and a phone playtest. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)

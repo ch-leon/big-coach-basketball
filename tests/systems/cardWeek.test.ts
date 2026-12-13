@@ -1617,7 +1617,7 @@ describe('actual v37 save bytes', () => {
     const migrated = migrateState(raw as unknown as Record<string, unknown>);
     expect(migrated).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     if (!migrated.ok) throw new Error(migrated.message);
-    const { version, cardWeek, staff, clubLoop, ...rest } = migrated.state;
+    const { version, cardWeek, staff, clubLoop, miniMissions: _track, ...rest } = migrated.state;
     const { version: _oldVersion, cardWeek: original, staff: oldStaff, ...originalRest } = raw;
     expect(clubLoop).toEqual(migratedClubLoop(raw));
     expect(version).toBe(SAVE_VERSION);

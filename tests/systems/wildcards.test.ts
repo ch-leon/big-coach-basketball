@@ -6,7 +6,7 @@ import {
 } from '../../src/systems/events';
 import { cardById, EVENT_CARDS } from '../../src/data/events';
 import { initLeague } from '../../src/systems/fixtures';
-import { createNewGame, getState, resetForNewSeason, setState, type GameState, type Player } from '../../src/core/state';
+import { createNewGame, getState, openMiniMissions, resetForNewSeason, setState, type GameState, type Player } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { makeRng, type Rng } from '../../src/utils/rng';
@@ -59,7 +59,7 @@ const withWelfare = (s: GameState): GameState => ({
   staff: [...s.staff, { role: 'welfare', name: 'Pat Doyle', wage: 700, hiredSeason: 1 }],
 });
 
-const week2 = (s: GameState): GameState => ({ ...s, season: 2, week: 1 });
+const week2 = (s: GameState): GameState => ({ ...s, season: 2, week: 1, miniMissions: openMiniMissions(2) });
 
 describe('wildcard odds', () => {
   it('shows the incident chance, and half of it once a Welfare Manager is hired', () => {

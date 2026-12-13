@@ -13,6 +13,7 @@ import { createNewGame, FINANCE_LINES, getState, loadState, setState, type Finan
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
 import { migrateState, MIGRATIONS } from '../core/save';
+import { CAREER_SCORE_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION } from '../core/saveVersions';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound, registerFixturesSystem } from '../systems/fixtures';
 import { registerUnlockSystem, isFacilityOpen } from '../systems/unlocks';
@@ -415,6 +416,8 @@ export function checkState(s: GameState): string[] {
 export function asOldSave(s: GameState, version: number): Record<string, unknown> {
   const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown> & GameState;
   const out: Record<string, unknown> = raw;
+  if (version < MINI_MISSIONS_SAVE_VERSION) delete out.miniMissions;
+  if (version < CAREER_SCORE_SAVE_VERSION) delete out.careerCompletion;
   if (version < 33) {
     delete out.competitionRewards;
     if (raw.competitions) delete raw.competitions.openCupEntry;

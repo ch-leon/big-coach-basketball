@@ -19,6 +19,7 @@ import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { bus } from '../../src/core/events';
 import { GRID_W, GRID_H } from '../../src/config';
 import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
+import { withoutMiniMissions } from '../helpers/clubLoop';
 
 const MID = Math.floor(GRID_W / 2); // the entrance column
 
@@ -157,7 +158,7 @@ describe('saved facility placements (#395)', () => {
       { id: 'canteen', defId: 'canteen', level: 1, x: 3, y: 3 },
       { id: 'stand', defId: 'grandstand', level: 2, x: 5, y: 7, constructionSpend: 90_000 },
     ];
-    const res = migrateState({ ...raw, version: BOOT_DEAL_SAVE_VERSION });
+    const res = migrateState({ ...withoutMiniMissions(raw), version: BOOT_DEAL_SAVE_VERSION });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.state.version).toBe(SAVE_VERSION);
@@ -176,7 +177,7 @@ describe('saved facility placements (#395)', () => {
       { id: 'kept', defId: 'weightsRoom', level: 2, x: 5, y: 8, constructionSpend: 45_000 },
       { id: 'duplicate', defId: 'weightsRoom', level: 1, x: 10, y: 7, constructionSpend: 13_500 },
     ];
-    const res = migrateState({ ...s, version: BOOT_DEAL_SAVE_VERSION });
+    const res = migrateState({ ...withoutMiniMissions(s), version: BOOT_DEAL_SAVE_VERSION });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.state.facilities).toEqual([{ ...s.facilities[0], ...FACILITY_PLOTS[1] }]);

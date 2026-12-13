@@ -9,6 +9,7 @@ import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSav
 import { validateInput } from '../../src/core/saveValidation';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek, failedIntervalProblem, weekHeld, registerTickHook, TICK_ORDER, withFastForward, unregisterTickHook } from '../../src/core/time';
+import { withoutMiniMissions } from '../helpers/clubLoop';
 import { registerAllSystems } from '../../src/qa/soak';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -102,7 +103,7 @@ it('validates and loads a v62 Championship win booked at the original $80,000', 
   until(25);
   play();
   // Reconstruct the pre-retune save with the original receipt, books and cash.
-  const saved = structuredClone({ ...getState(), version: 62 });
+  const saved = { ...withoutMiniMissions(structuredClone(getState())), version: 62 };
   const year = saved.history[1]!;
   const receipt = year.league!.titlePrize!;
   const difference = 80_000 - receipt.amount;

@@ -10,6 +10,7 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { clubReservations } from '../../src/systems/playerAvailability';
+import { withStage1ClubLoop } from '../helpers/clubLoop';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -22,8 +23,7 @@ type Loose = Record<string, unknown>;
 
 /** A career written as v55: the club loop as Stage 1 left it. */
 function asV55(s: GameState): Loose {
-  const { missions: _missions, recruitRefresh: _refresh, gear: _gear, sponsors: _sponsors, supporters: _supporters, outreach: _outreach, ...loop } = s.clubLoop;
-  return { ...clone(s), version: ACADEMY_CLUB_SAVE_VERSION, clubLoop: loop };
+  return { ...clone(withStage1ClubLoop(s)), version: ACADEMY_CLUB_SAVE_VERSION };
 }
 
 describe('a new career', () => {
@@ -62,7 +62,7 @@ describe('v56 migration', () => {
   });
 
   it('migrates a v50 save through every step to the same empty missions', () => {
-    const { clubLoop: _loop, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
+    const { clubLoop: _loop, miniMissions: _track, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
     expect(result.state.clubLoop).toEqual(openClubLoop(4, 0));

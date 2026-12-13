@@ -10,7 +10,8 @@ import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
-import { CAREER_SCORE_SAVE_VERSION } from './saveVersions';
+import { MINI_MISSIONS_SAVE_VERSION } from './saveVersions';
+import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
 import type { SupporterMilestoneId } from '../data/supporters';
@@ -211,6 +212,12 @@ export type ClubLoopState = Record<ClubCurrency, number> & {
   outreach: OutreachState;
 };
 
+/** No decision has been offered, no starts inferred from the current lineup. */
+export function openMiniMissions(season: number): MiniMissionsState {
+  return { season, offered: [], lastOfferedAt: null, eligibleDrawsPassed: 0, sheets: [],
+    invitation: null, active: null, results: [], choices: [] };
+}
+
 /** No offers, nothing out and an empty log. */
 export function openMissions(): MissionsState {
   return { offers: [], lastOffered: {}, out: null, log: [] };
@@ -276,8 +283,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, and v62 head-to-head challenge rules. Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = CAREER_SCORE_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = MINI_MISSIONS_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -608,6 +615,8 @@ export interface GameState {
   roguelite?: import('../data/roguelite').RogueliteCareer;
   /** The club loop's balances (#963). */
   clubLoop: ClubLoopState;
+  /** Decision mini missions (#1353), independent of the club loop's away job. */
+  miniMissions: MiniMissionsState;
   /** The player's kit design (#79). Absent = the look derived from the club colours. */
   kit?: import('../art/match/kit').KitDesign;
   /**
@@ -795,6 +804,7 @@ export function buildNewGameState(
     staff: [],
     playbook: { owned: [] },
     clubLoop: openClubLoop(1),
+    miniMissions: openMiniMissions(1),
     rngSeed: rng.state(),
   };
 
@@ -826,7 +836,9 @@ export function newCardWeek(seed: number): CardWeekState {
  */
 export function resetForNewSeason(): void {
   const current = getState();
-  setState({ season: current.season + 1, week: 1, ...(current.preseason === undefined ? {} : { preseason: 1 as const }) });
+  const season = current.season + 1;
+  setState({ season, miniMissions: openMiniMissions(season), week: 1,
+    ...(current.preseason === undefined ? {} : { preseason: 1 as const }) });
 }
 
 /** Match choices exposed by Settings; keep other preferences and the existing immediate-save caller. */

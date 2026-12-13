@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { GEAR_SAVE_VERSION, MISSIONS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, openGear, SAVE_VERSION, setState, type GameState, type GearState } from '../../src/core/state';
+import { createNewGame, getState, openClubLoop, openGear, openMiniMissions, SAVE_VERSION, setState, type GameState, type GearState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -57,7 +57,7 @@ describe('v57 migration', () => {
   });
 
   it('migrates a v50 save through every step to the same empty kit bag', () => {
-    const { clubLoop: _loop, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
+    const { clubLoop: _loop, miniMissions: _track, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
     expect(result.state.clubLoop).toEqual(openClubLoop(4, 0));
@@ -146,7 +146,7 @@ describe('save validation', () => {
 
   it('accepts last season\'s counts later than this season\'s calendar, and last season\'s White Boots count', () => {
     // A career on season 2 with no calendar: this season's count is 0.
-    const next = { ...clone(createNewGame('Next FC', 12)), season: 2 };
+    const next = { ...clone(createNewGame('Next FC', 12)), season: 2, miniMissions: openMiniMissions(2) };
     expect(validateInput(withGear(next, { owned: [item({ season: 2, elapsedIntervals: 1 })] }), SAVE_VERSION)).toBe('Invalid save data: gear owned date.');
     expect(validateInput(withGear(next, {
       owned: [item({ elapsedIntervals: 20 })],

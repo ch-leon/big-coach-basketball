@@ -85,7 +85,12 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
   expect(savedCompletions).toEqual(completions);
   expect(snapshots.get('season-4-series-week-3')?.careerCompletion).toMatchObject(completion);
   expect(accepted.careerCompletion).toMatchObject(completion);
-  const old = importSave(JSON.stringify({ ...accepted, version: 62, careerCompletion: undefined }));
+  const scored = importSave(JSON.stringify({ ...accepted, version: 63, miniMissions: undefined }));
+  expect(scored).toMatchObject({ ok: true, state: {
+    version: SAVE_VERSION, careerCompletion: completion, miniMissions: { season: 6, results: [], sheets: [], active: null },
+  } });
+  expect(scored.ok && scored.state.careerCompletion).toEqual(accepted.careerCompletion);
+  const old = importSave(JSON.stringify({ ...accepted, version: 62, careerCompletion: undefined, miniMissions: undefined }));
   expect(old).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
   expect(old.ok && old.state.careerCompletion).toEqual(accepted.careerCompletion);
   // A saved demo career can predate the permanent score. The title needs
@@ -103,7 +108,7 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
     expect(loadSlot(1)).toMatchObject({ status: 'ok', state: { prologue, careerCompletion: completion } });
   } finally { __setStorage(null); }
   const activeSweep = snapshots.get('season-4-series-week-3')!;
-  const migratedSweep = importSave(JSON.stringify({ ...activeSweep, version: 62, careerCompletion: undefined }));
+  const migratedSweep = importSave(JSON.stringify({ ...activeSweep, version: 62, careerCompletion: undefined, miniMissions: undefined }));
   expect(migratedSweep).toMatchObject({ ok: true, state: {
     week: 4, careerCompletion: completion, matchIncome: activeSweep.matchIncome,
   } });

@@ -1,5 +1,5 @@
 import { expireSeasonDecree } from './cardWeek';
-import { emptyFinance, type GameState } from '../core/state';
+import { emptyFinance, openMiniMissions, type GameState } from '../core/state';
 import { careerActionClock } from '../core/season';
 import type { LeagueEntryReceipt } from '../data/leagueCareer';
 import type { LeagueFields } from '../data/divisions';
@@ -30,6 +30,7 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
   const rolled = expireSeasonDecree(source);
   let next: GameState = {
     ...rolled, season, week: 1, preseason: 0, capAccount: leagueEntryAccount(source.capAccount, ranks.get(source.clubId)!),
+    miniMissions: { ...openMiniMissions(season), results: rolled.miniMissions.results },
     league: { ...source.league, clubs, fixtures: [], ladder: competitionLadder(instance) },
     ...(rolled.roguelite?.startingClub === 'local' ? { roguelite: { ...rolled.roguelite, academyStarts: [] } } : {}),
     ...(rolled.cardWeek ? { cardWeek: { ...rolled.cardWeek, strikes: { season, count: 0, lossRun: 0, log: [] } } } : {}),
