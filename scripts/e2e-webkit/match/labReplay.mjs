@@ -1,5 +1,6 @@
 // #1406: the real seed-1 passage in README, through the same lab and camera as a reviewer.
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, log } from '../common.mjs';
@@ -132,7 +133,16 @@ export async function runLabReplay(browser) {
     await page.waitForFunction(() => window.__lab.ctrl.tick >= 495);
     await page.getByRole('button', { name: '❚❚', exact: true }).click();
     // Pause can hold a fractional frame. Seek selects a whole snapshot even on a slow device.
-    const paused = await current();
+    // The click lands between frames, so the scene may paint once more. Wait for it to settle,
+    // then require that it stays put.
+    let paused = await current();
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(100);
+      const next = await current();
+      if (isDeepStrictEqual(next, paused)) break;
+      paused = next;
+    }
+    await page.waitForTimeout(400);
     assert.deepEqual(await current(), paused, 'pause freezes the frame reached at 1×');
     await scrub.fill('510');
     assert.deepEqual(await current(), byTick.get(510), 'same wrap after playing through');
