@@ -90,3 +90,6 @@ export function retiredSaveKey(slot: number): string {
 export function retiredNoticeKey(slot: number): string {
   return `${RETIRED_NOTICE_PREFIX}${slot}`;
 }
+
+/** Latest release seen on this device, shared across careers. */
+export const LAST_SEEN_VERSION_KEY = 'nrlsim.lastSeenVersion';

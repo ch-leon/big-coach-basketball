@@ -33,7 +33,7 @@ it('opens without a career and closes back to the title host', () => {
   expect(getState).not.toHaveBeenCalled();
   const modal = host.querySelector('.nrl-settings-modal')!;
   expect(modal.querySelector('.nrl-settings-head')?.textContent).toBe('Settings');
-  expect(modal.all().filter(node => node.tagName === 'BUTTON').map(node => node.textContent)).toEqual(['✕', 'Developer settings']);
+  expect(modal.all().filter(node => node.tagName === 'BUTTON').map(node => node.textContent)).toEqual(['✕', 'Developer settings', 'See all changes']);
   expect(modal.querySelector('.nrl-labs-open')).not.toBeNull();
   for (const row of ['.nrl-live-toggle', '.nrl-settings-textsize', '.nrl-settings-import', '.nrl-unlocks-row', '.nrl-audio-volume']) {
     expect(modal.querySelector(row)).toBeNull();

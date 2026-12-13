@@ -16,6 +16,7 @@
 // explained about Lineup, News, Finance and Contracts is a one-line hint the
 // first time each screen opens (HINTS, settings.hintsSeen). DECISION (Leon).
 
+import { afterGuidance } from './whatsNew';
 import { coachLine } from './coachVoice';
 import { coachAddress } from './coachName';
 import { bus, type Events } from '../core/events';
@@ -279,7 +280,7 @@ export function isTutorialActive(): boolean {
 export function startTutorial(force = false): void {
   if (isTutorialActive()) return;
   const s = getState();
-  if (!force && !shouldAutoStart(s.settings)) return;
+  if (!force && !shouldAutoStart(s.settings)) return afterGuidance();
   // #370: arm the first-visit hints (a replay brings them back). Before the DOM
   // guard so the node tests see it.
   // Arm the first-visit hints. Keep the expansion intro, which was marked as the card opened.
@@ -344,6 +345,7 @@ export function endTutorial(completed = false): void {
   active.overlay.remove();
   active = null;
   for (const fn of afterTutorial.splice(0)) fn();
+  afterGuidance();
   // Persist completion (replace the settings object wholesale — setState
   // shallow-merges top-level keys only, see state.ts).
   const s = getState();

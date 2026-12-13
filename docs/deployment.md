@@ -98,7 +98,7 @@ Each command prints paste-ready plain text and fails for an unknown version or t
 the relevant character limit (500 for Google Play, 4,000 for the App Store). Omit
 `--store` to preview both. The optional in-game details do not go in the store text.
 
-The What's New card (#1186) will use the same source. GitHub release notes are still
+The [What's new card](specs/whats-new.md) uses the same source. GitHub release notes are still
 generated from merged PRs; this change does not touch the release workflow.
 
 ## Checking a deploy worked

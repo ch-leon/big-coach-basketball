@@ -1,3 +1,4 @@
+import { runWhatsNew } from './e2e-webkit/screens/whatsNew.mjs';
 import { runRogueliteOpening } from './e2e-webkit/screens/rogueliteOpening.mjs';
 import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
@@ -152,6 +153,7 @@ const SECTIONS = [
   ['runTrials', (b) => runTrials(b)],
   ['runExpansionIntro', (b) => runExpansionIntro(b)],
   ['runPlayerSales', (b) => runPlayerSales(b)],
+  ['runWhatsNew', (b) => runWhatsNew(b)],
   ['runWeekStart', (b) => runWeekStart(b)],
   ['runDrills', (b) => runDrills(b)],
   ['runKitBag', (b) => runKitBag(b)],
@@ -217,6 +219,7 @@ const GROUPS = {
     'runUnlocks', 'runScreens', 'runLargeTextTargets', 'runLadderForm',
   ],
   screens: [
+    'runWhatsNew',
     'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
     'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
     'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runFlow',
@@ -328,7 +331,7 @@ const plan = ROGUELITE_ONLY
     : CONTROLS_ONLY
     ? SECTIONS.filter(([n]) => n === 'runLabsControls')
     : SCREENS_ONLY
-      ? SECTIONS.filter(([n]) => ['runTutorialWalk', 'runScreens', 'runDockTextSize', 'runLargeTextTargets', 'runLongNames'].includes(n))
+      ? SECTIONS.filter(([n]) => ['runWhatsNew', 'runTutorialWalk', 'runScreens', 'runDockTextSize', 'runLargeTextTargets', 'runLongNames'].includes(n))
       : GROUP
         ? SECTIONS.filter(([n]) => GROUPS[GROUP].includes(n))
         : SECTIONS;

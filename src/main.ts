@@ -82,6 +82,7 @@ import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
 import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone, STEPS as TUTORIAL_STEPS } from './ui/tutorial';
+import { afterGuidance } from './ui/whatsNew';
 import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
@@ -566,6 +567,10 @@ async function boot(): Promise<void> {
     && pending.week === getState().week && pending.round === fixture.round
     && pending.homeId === fixture.homeId && pending.awayId === fixture.awayId) {
     const recover = showAssignmentRecovery(() => location.reload());
+    // Resuming skips league guidance, so arm the release notes for after this match.
+    if (getState().competitions?.leagueCareer) {
+      const off = bus.on('match:finished', () => { off(); afterGuidance(); });
+    }
     const resume = (): void => void setTimeout(recover ?? advanceWeek, 0);
     if (g.isBooted) resume();
     else g.events.once(Phaser.Core.Events.READY, resume);

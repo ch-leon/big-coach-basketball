@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
+  LAST_SEEN_VERSION_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
   coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
 } from '../../src/core/storageKeys';
 import { CORRUPT_KEY, SAVE_KEY, slotKey as saveSlotKey } from '../../src/core/save';
@@ -12,6 +12,7 @@ import { liveMatchKey as recordKey } from '../../src/systems/liveMatchRecord';
 
 describe('frozen storage keys (#360)', () => {
   it('pins every key string', () => {
+    expect(LAST_SEEN_VERSION_KEY).toBe('nrlsim.lastSeenVersion');
     expect(LABS_KEY).toBe('nrl-sim-labs');
     expect(DEV_SETTINGS_UNLOCK_KEY).toBe('nrl-sim-dev-settings-unlocked');
     expect(ROGUELITE_CARD_PREFIX).toBe('nrl-sim-roguelite-card:');

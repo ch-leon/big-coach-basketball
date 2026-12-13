@@ -67,3 +67,13 @@ export function formatReleaseNotes(
   if (text.length > limit) throw new Error(`Release ${version} exceeds ${limit} characters for ${store}.`);
   return text;
 }
+
+/** Never move the marker backwards, even when a tester installs an older build. */
+export function releaseNotice(seen: string | null, current = APP_VERSION, notes = CHANGELOG) {
+  if (!seen || !PLAIN_VERSION.test(seen)) return { kind: 'baseline' } as const;
+  const entry = notes.find(item => item.version === current);
+  if (!entry || compareVersions(current, seen) <= 0) return { kind: 'skip' } as const;
+  const earlier = notes.filter(item =>
+    compareVersions(item.version, seen) > 0 && compareVersions(item.version, current) < 0).length;
+  return { kind: 'show', entry, earlier } as const;
+}

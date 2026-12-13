@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { APP_VERSION, CHANGELOG, formatReleaseNotes, validateChangelog } from '../../src/content/releases';
+import { APP_VERSION, CHANGELOG, formatReleaseNotes, releaseNotice, validateChangelog } from '../../src/content/releases';
 import type { ReleaseEntry } from '../../src/content/releases';
 
 const entry = (version: string, bullets = ['Pick your club.', 'Build your squad.', 'Chase a title.']): ReleaseEntry => ({
@@ -51,5 +51,17 @@ describe('release changelog', () => {
     expect(() => formatReleaseNotes(notes, '1.0.0', 'play')).toThrow(/500 characters/);
     expect(formatReleaseNotes(notes, '1.0.0', 'app-store')).toContain('Play.');
     expect(() => formatReleaseNotes([entry('1.0.0', ['a'.repeat(4000), 'Play.', 'Win.'])], '1.0.0', 'app-store')).toThrow(/4000 characters/);
+  });
+});
+
+describe('release notice', () => {
+  const notes = ['1.10.0', '1.9.0', '1.8.0', '1.7.0'].map(v => entry(v));
+  it.each([[null, 'baseline'], ['broken', 'baseline'], ['1.0', 'baseline'],
+    ['1.10.0', 'skip'], ['2.0.0', 'skip'], ['1.9.0', 'show']])('%s → %s', (seen, kind) => {
+    expect(releaseNotice(seen, '1.10.0', notes).kind).toBe(kind);
+  });
+  it('counts only missed entries and requires current notes', () => {
+    expect(releaseNotice('1.7.0', '1.10.0', notes)).toEqual({ kind: 'show', entry: notes[0], earlier: 2 });
+    expect(releaseNotice('1.7.0', '1.11.0', notes).kind).toBe('skip');
   });
 });

@@ -1,3 +1,4 @@
+import { changesRow } from '../ui/whatsNew';
 import { clubLoopOn } from '../systems/clubLoop';
 // src/fx/audio.ts — WebAudio-synthesised SFX and the match crowd. See BAK-200 (WU-13)
 // and ARCHITECTURE §4 (settings) / §5 (event bus). No binary assets: every sound
@@ -1113,7 +1114,7 @@ export function initAudioUi(): () => void {
         label('Your save', 'nrl-settings-save-label'),
         el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn),
         importRow,
-        installRow, openAllRow, privacyLink()),
+        installRow, openAllRow, changesRow(), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
     el('p', { class: 'nrl-settings-disclaimer', text: BRAND.disclaimer }),
@@ -1215,7 +1216,7 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   }
   const retiredSaves = el('section', { class: 'nrl-retired-saves' });
   renderRetiredSaves(retiredSaves, onArchiveDelete);
-  content.append(retiredSaves, privacyLink());
+  content.append(changesRow(), retiredSaves, privacyLink());
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 

@@ -12,6 +12,7 @@
 // (data-nrl-setup-step on the panel), so every field keeps its value going back
 // and forth, and Start reads them all.
 
+import { initReleaseNotes } from './whatsNew';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
   captureDeleteSlotTarget, capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots,
@@ -479,6 +480,7 @@ export function showPlaytestRetry(root: HTMLElement, busy: boolean): void {
  * then removes itself.
  */
 export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleChoice> {
+  initReleaseNotes();
   return new Promise<TitleChoice>((resolve) => {
     listenForPress();
     const overlay = mk('div', 'nrl-title');
