@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Matchday cover.** Your club and rivals compare bench players and reserves together for the highest combined positional rating across the open starting spots. Available picked starters stay where you put them. Bench players win only when the combined ratings tie; they get no rating bonus ([#1333](https://github.com/ch-leon/nrl-sim/issues/1333)).
+
 - Auto pick includes players who will recover by kickoff. Lineup marks them **Fit by kickoff** and counts them as fit.
 
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)

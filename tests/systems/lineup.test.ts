@@ -161,7 +161,7 @@ describe('resolving the lineup on the day', () => {
     expect(resolveLineup(picked, s).starters[0]!.id).toBe(picked.starters[0]);
   });
 
-  it('an injured starter is covered by the best bench man for the slot, with a note, and keeps his slot', () => {
+  it('an injured starter is covered by the best available man for the slot, with a note, and keeps his slot', () => {
     const s = squad();
     const l = autoPick(s);
     const hurt = s.map((p) => (p.id === 'prop-65' ? { ...p, injuredWeeks: 3 } : p));
@@ -171,9 +171,9 @@ describe('resolving the lineup on the day', () => {
     expect(r.fills).toHaveLength(1);
     const f = r.fills[0]!;
     expect(f).toMatchObject({ slot: 7, position: 'prop', why: 'injured', out: hurt.find((p) => p.id === 'prop-65')!.name });
-    // The best of the bench for prop (a second-rower or lock there is ×0.92).
-    const benchMen = l.bench.map((id) => hurt.find((p) => p.id === id)!);
-    const best = [...benchMen].sort((a, b) => effectiveRating(b, 'prop') - effectiveRating(a, 'prop'))[0]!;
+    // The bench lock rates 60 at prop, ahead of the reserve prop (55).
+    const best = hurt.find((p) => p.id === 'lock-65')!;
+    expect(l.bench).toContain(best.id);
     expect(f.player.id).toBe(best.id);
     expect(r.starters[7]!.id).toBe(best.id);
     expect(r.bench.map((p) => p.id)).not.toContain(best.id);
