@@ -101,6 +101,7 @@ export default defineConfig(({ command }) => ({
         if (source === './matchWorker.ts?worker&url' && importer?.endsWith('/src/systems/matchJobs.ts')) {
           return '\0nrl-match-worker-url';
         }
+        return null;
       },
       load(id) {
         if (id !== '\0nrl-match-worker-url') return;

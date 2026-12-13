@@ -13,9 +13,9 @@ Game text follows [docs/hub/tone.md](docs/hub/tone.md): cheeky footy-lifestyle h
 ## Checks (what CI runs on every PR)
 
 ```bash
-npx tsc --noEmit   # typecheck
-npx vitest run     # unit tests
-npm run build      # typecheck + production build
+npx tsc --noEmit -p tsconfig.tools.json  # Node scripts, Vite and Capacitor config
+npx vitest run                          # unit tests
+npm run build                           # check the game and tests, then bundle
 ```
 
 ## Screenshots

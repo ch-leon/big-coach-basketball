@@ -31,9 +31,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Typecheck
-        run: npx tsc --noEmit
-      - name: Production build
+      # Keep Node scripts and the Vite plugin's ESNext declarations out of
+      # the ES2020 game and test program checked by the production build.
+      - name: Typecheck scripts and build configuration
+        run: npx tsc --noEmit -p tsconfig.tools.json
+      - name: Typecheck and build for production
         run: npm run build
       # The gzipped bundle against its line in scripts/perf-budget.json (warn.bundleGzKb).
       # Over it is a warning annotation and a line in the job summary, never a failure.
