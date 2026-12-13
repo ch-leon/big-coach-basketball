@@ -480,6 +480,71 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.locator(SHEET_EXIT).tap();
     return out;
   });
+  // #1510: at normal text size, both deal explanations leave one switch's height at a time.
+  if (W === 844 && H === 390) await step('deal-behind-toast', async (rec) => {
+    await openNav(page, 'squad');
+    const fixture = await page.evaluate(() => {
+      const s = window.__nrlState();
+      const { kicker, captain } = s.lineup;
+      const id = s.lineup.starters.find((id) => id && id !== kicker && id !== captain
+        && s.squad.some((p) => p.id === id && p.deal?.endSeason > s.season));
+      const money = s.money;
+      s.money = 0; // The long deal blocks Renew and the budget blocks Release.
+      return { id, money, kicker, captain };
+    });
+    const notice = { kind: 'info', text: 'Mick put The Moon Boot in the kit bag. The wearer can run stat drills while he is injured.' };
+    const toast = page.locator('.nrl-toast', { hasText: notice.text });
+    const panel = page.locator('.nrl-player-modal .nrl-player-panel');
+    const goalKicker = page.locator('[data-player-role="kicker"]');
+    try {
+      if (!fixture.id) return ['no starter under a deal that runs past this season'];
+      await page.evaluate((n) => window.__nrlNotify(n), notice);
+      await page.locator('.nrl-squad-list.nrl-toast-reserve').waitFor();
+      await tap(`.nrl-squad-list [data-player-open="${fixture.id}"] .nrl-row-name`);
+      await tap('[data-player-tab="deal"]');
+      await page.evaluate(() => document.fonts.ready);
+      const problems = [];
+      if (await page.locator('.nrl-player-deal-foot .nrl-player-why .nrl-attn').count() !== 2) problems.push('expected two unavailable action explanations');
+      const { lines, covered } = await toast.evaluate((t) => {
+        const r = t.getBoundingClientRect();
+        const text = t.querySelector('.nrl-toast-text');
+        return { lines: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight)),
+          covered: !t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+      });
+      if (lines !== 2 || !covered) problems.push(`expected a covered two-line notice (lines: ${lines}, covered: ${covered})`);
+      const height = await panel.evaluate((p) => p.clientHeight);
+      rec.notes.push(`Deal scroller: ${height}px`);
+      if (height < await goalKicker.evaluate((b) => b.offsetHeight)) problems.push('the Deal scroller cannot hold a whole switch');
+      if (await page.locator('.nrl-toast-reserve').count()) problems.push('a list kept space while the notice was covered');
+      await goalKicker.tap();
+      await tap('[data-player-role="captain"]');
+      if (!(await page.evaluate((id) => {
+        const { kicker, captain } = window.__nrlState().lineup;
+        return kicker === id && captain === id;
+      }, fixture.id))) problems.push('the starter was not assigned both roles');
+      const contract = page.locator('.nrl-player-contract-ends');
+      await contract.scrollIntoViewIfNeeded();
+      if (!(await contract.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return /^Ends season \d+$/.test(e.textContent) && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }))) problems.push('the contract end is clipped');
+      await tap('.nrl-player-modal [data-back]');
+      await page.locator('.nrl-squad-list.nrl-toast-reserve').waitFor();
+      await toast.tap();
+      return problems;
+    } finally {
+      await page.evaluate(({ money, kicker, captain }) => {
+        const s = window.__nrlState();
+        s.money = money;
+        Object.assign(s.lineup, { kicker, captain });
+        // Role changes save immediately. Save the restored fixture at the page checkpoint.
+        window.dispatchEvent(new Event('pagehide'));
+      }, fixture);
+      if (await page.locator('.nrl-player-modal [data-back]').count()) await tap('.nrl-player-modal [data-back]');
+      if (await toast.count()) await toast.tap();
+      await page.locator(SHEET_EXIT).tap();
+    }
+  });
   // The Office sheet (was More): every tile whole, tappable, 44px tall, 12px labels, clear of the unsafe bands.
   await step('nav-more', async (rec) => {
     await tap('.nrl-nav [data-nav-more]');
