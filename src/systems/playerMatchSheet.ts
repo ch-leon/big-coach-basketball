@@ -1,3 +1,4 @@
+import { campApplies, withCampStats } from './campWeek';
 import { DEFAULT_PLAYER_COLORS, STAT_MAX } from '../config';
 import type { Fixture, GameState, Player } from '../core/state';
 import { CARD_BOOSTER, cardDefById } from '../data/cards';
@@ -15,8 +16,10 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
   const plays = validPlays(picked.lineup.plays, state.playbook?.owned);
   const bonus = state.cardWeek ? cardSheetBonuses(state, fixture, { ...picked, plays }) : undefined;
   const selection = plays.length > 0 ? { ...picked, plays: bonus?.plays ?? plays } : picked;
-  const adjustStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
+  const cardStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
     ? (p: Player) => withCardPlayerBonuses(p.stats, p.id, bonus) : undefined;
+  const adjustStats = campApplies(state, fixture)
+    ? (p: Player) => withCampStats(cardStats?.(p) ?? p.stats) : cardStats;
   const sheet = teamSheetFromSquad(
     state.squad,
     state.clubId,

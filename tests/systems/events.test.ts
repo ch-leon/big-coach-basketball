@@ -652,7 +652,7 @@ describe('League career (#820)', () => {
     loadState(s);
     setState({
       facilities: [...s.facilities, { id: 'board', defId: 'sponsorBoard', level: 1, x: 1, y: 1 }],
-      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } },
+      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: s.season } } },
       eventDeck: withPending(getState(), { cardId: 'baliHangover', id: 'hang', vars: { sponsorId: 'dazzasUtes', incident: 'the missed flight home' } }).eventDeck,
     });
     expect(chooseEvent('hang', 1)).toBe(true);

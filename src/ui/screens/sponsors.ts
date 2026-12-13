@@ -15,10 +15,10 @@ import { CURRENCY_LABEL } from '../../data/facility';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { offerLastWeek } from '../../systems/missionOffers';
 import {
-  captureSignDownPreview, captureSitDownPreview, confirmSignDown, confirmSitDown, signDownHeldProblem, sitDownHeldProblem,
+  captureRenewalPreview, confirmRenewal, captureSignDownPreview, captureSitDownPreview, confirmSignDown, confirmSitDown, signDownHeldProblem, sitDownHeldProblem,
 } from '../../systems/sponsorCommit';
 import {
-  signSpaces, sitDownUsed, sponsorBoardLevel, sponsorOptions, sponsorPayAmount, sponsorPerkOn, sponsorSeasonPaid, sponsorWeekly,
+  renewalPrice, renewalsDue, signSpaces, sitDownUsed, sponsorBoardLevel, sponsorOptions, sponsorPayAmount, sponsorPerkOn, sponsorSeasonPaid, sponsorWeekly,
   type SignDownPreview, type SitDownPreview, type SponsorMissing, type SponsorOption,
 } from '../../systems/sponsors';
 import { fmtSupporters } from '../../systems/supporters';
@@ -219,8 +219,10 @@ export function openSponsorsScreen(): HTMLElement | null {
   const drop = button('Take sign down', () => reviewDrop(), { class: 'nrl-btn-outline' });
   drop.setAttribute('data-sponsor-drop', '');
   drop.hidden = true;
+  const renew = button('', () => { if (selected) reviewRenewal(selected); }, { class: 'nrl-btn-primary' });
+  const renewAll = button('', () => reviewRenewal('all'), { class: 'nrl-btn-outline' });
   const bar = el('div', { class: 'nrl-spon-action' },
-    el('div', { class: 'nrl-spon-action-copy' }, summary, gag, status), sit, build, drop);
+    el('div', { class: 'nrl-spon-action-copy' }, summary, gag, status), sit, build, renew, drop);
 
   /** The bar as pips and words: "▮▯ 1 of 2 sit-downs". */
   function stepBar(steps: number, total: number): HTMLElement {
@@ -239,8 +241,9 @@ export function openSponsorsScreen(): HTMLElement | null {
     const pay = sponsorPayText(def, base);
     const hasSteps = o.unlocked && !noBoard && !o.signed;
     const signed = !o.signed ? undefined
-      : sponsorPerkOn(s, def.id) ? `Signed${paid ? ` · ${fmtMoney(paid)} this season` : ''}`
-        : 'Signed. No sign space: no cash and no perk until the board has room';
+      : s.clubLoop.sponsors.renewed[def.id] !== s.season ? `Lapsed · Renew: ${renewalPrice(def.id, matchIncomeTier(s))} Snags`
+      : sponsorPerkOn(s, def.id) ? `Renewed for season ${s.season}${paid ? ` · ${fmtMoney(paid)} this season` : ''}`
+        : `Renewed for season ${s.season}. No sign space: no cash and no perk until the board has room`;
     const lunchName = MISSIONS.longLunch.name;
     const lunch = lunchBy !== undefined ? `${lunchName} invitation · take it by Week ${lunchBy} · up to 2 steps`
       : !locked && !o.signed && LUNCH_SPONSOR_IDS.some(id => id === def.id) && !s.clubLoop.sponsors.lunched.includes(def.id)
@@ -266,7 +269,7 @@ export function openSponsorsScreen(): HTMLElement | null {
         selected = def.id;
         message = '';
         render(def.id);
-        if (o.signed && !drop.disabled) drop.focus();
+        if (o.signed && !drop.disabled) (renew.hidden ? drop : renew).focus();
       },
     });
     node.setAttribute('data-sponsor', def.id);
@@ -293,7 +296,14 @@ export function openSponsorsScreen(): HTMLElement | null {
     const season = sponsorSeasonPaid(s);
     const signed = s.clubLoop.sponsors.signed;
     const weekly = sponsorWeeklyText(s);
+    const due = renewalsDue(s);
+    if (due.length >= 2) {
+      const tier = matchIncomeTier(s);
+      renewAll.textContent = `Renew all (${due.reduce((sum, id) => sum + renewalPrice(id, tier), 0)} Snags)`;
+    }
     info.replaceChildren(
+      ...(due.length ? [el('p', { class: 'nrl-sup-line', text: 'Sponsor deals are up for renewal.' })] : []),
+      ...(due.length >= 2 ? [renewAll] : []),
       el('p', { class: 'nrl-sup-mick', text: SPONSORS_MICK }),
       el('h3', { class: 'nrl-sup-h', text: 'The board' }),
       ...signSpaceLines(s).map((t, i) => el('p', { class: 'nrl-sup-line', text: t, attrs: i === 0 ? { 'data-sponsors-spaces': '' } : { 'data-sponsors-board': '' } })),
@@ -308,7 +318,7 @@ export function openSponsorsScreen(): HTMLElement | null {
         ...season.paid.map(p => el('li', { text: `${SPONSORS[p.id].name}: ${fmtMoney(p.amount)}` })))] : []),
       // Big Reg's Electrolytes are paid with the week and show nowhere else.
       ...(weekly ? [el('p', { class: 'nrl-sup-line', text: `Each week the sponsors add ${weekly}.`, attrs: { 'data-sponsors-weekly': '' } })] : []),
-      el('p', { class: 'nrl-sup-line nrl-spon-note', text: 'A signed sponsor stays signed until you take its sign down. It pays from the next match that kicks off, and its perk starts at once.' }));
+      el('p', { class: 'nrl-sup-line nrl-spon-note', text: 'Renew each season to keep the cash and perk. Lapsed sponsors keep their space and you keep their gear.' }));
   }
 
   function render(focusSponsor?: SponsorId): void {
@@ -342,19 +352,42 @@ export function openSponsorsScreen(): HTMLElement | null {
     ] : [])] : ['One sit-down a week. Pick a sponsor.']));
     gag.textContent = picked ? SPONSOR_GAGS[picked.sponsor.id] : '';
     const dropHeld = picked?.signed ? signDownHeldProblem(s) : null;
-    const why = picked?.signed ? dropHeld?.message ?? SPONSOR_SIGNED_LINES[picked.sponsor.id]
+    const lapsed = !!picked?.signed && renewalsDue(s).includes(picked.sponsor.id);
+    const why = lapsed ? 'Lapsed. No cash or perk until renewed.' : picked?.signed ? dropHeld?.message ?? SPONSOR_SIGNED_LINES[picked.sponsor.id]
       : picked?.block?.reason === 'no-board' ? NO_BOARD_TEXT
         : (open ? held?.message : null) ?? (picked ? sponsorWhyText(s, picked) : null);
     sit.disabled = !open || !!held;
     // A signed sponsor picked: TAKE SIGN DOWN in SIT DOWN's place (#1062).
     sit.hidden = !spaces || !!picked?.signed;
-    build.hidden = !!spaces;
+    renew.hidden = !lapsed;
+    if (picked && !renew.hidden) renew.textContent = `Renew: ${renewalPrice(picked.sponsor.id, matchIncomeTier(s))} Snags`;
+    build.hidden = !!spaces || !!picked?.signed;
     drop.hidden = !picked?.signed;
     drop.disabled = !!dropHeld;
     status.textContent = message || (why ?? '');
     status.classList.toggle('nrl-drills-warn', !!message || !!dropHeld || (!!why && !picked?.signed));
     list.scrollTop = scrollTop;
     if (focused) list.querySelector<HTMLElement>(`[data-sponsor="${focused}"]`)?.focus({ preventScroll: true });
+  }
+
+  function reviewRenewal(target: SponsorId | 'all'): void {
+    const result = captureRenewalPreview(target);
+    if (!result.ok) { message = result.message; render(); return; }
+    const p = result.preview;
+    const title = target === 'all' ? `Renew all ${p.ids.length} deals?` : `Renew ${SPONSORS[target].name}?`;
+    const confirm = button('Confirm', () => {
+      const saved = confirmRenewal(p);
+      closeModal();
+      message = saved.ok ? '' : saved.message;
+      render();
+    }, { class: 'nrl-btn-primary' });
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-label': title } },
+      el('h2', { text: title }),
+      el('p', { text: `${p.price} Snags · ${p.snagsAfter} Snags left after renewal.` }),
+      el('p', { text: 'Signs on the board start earning again immediately. No back pay.' }),
+      el('div', { class: 'nrl-drills-actions' }, button('Cancel', () => closeModal()), confirm)),
+    { region: true, class: 'nrl-drills-modal' });
+    confirm.focus();
   }
 
   function review(): void {
@@ -547,6 +580,8 @@ export const SPONSORS_CSS = `
   padding-top: 6px;
   border-top: 1px solid var(--nrl-line);
 }
+.nrl-spon-action:has(> .nrl-btn-primary:not([hidden]) ~ [data-sponsor-drop]:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.nrl-spon-info > .nrl-btn { flex: none; min-height: 44px; height: auto; white-space: normal; padding: 4px; }
 .nrl-spon-action-copy { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
 .nrl-spon-action .nrl-drills-status { margin: 0; }
 .nrl-spon-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }

@@ -1,3 +1,4 @@
+import { CAMP_WEEK } from '../data/economySinks';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { careerActionClock } from './season';
 import { validatePlayerPopulation } from '../systems/playerCareer';
@@ -22,7 +23,7 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture, isOpeningCardId } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
@@ -459,6 +460,12 @@ export function hasSponsorFields(v: Record<string, unknown>): boolean {
   return record(v.clubLoop) && 'sponsors' in v.clubLoop;
 }
 
+/** Fields introduced together in v65, including empty or malformed values. */
+export function hasEconomySinkFields(v: Record<string, unknown>): boolean {
+  return record(v.clubLoop) && ('camp' in v.clubLoop
+    || record(v.clubLoop.sponsors) && 'renewed' in v.clubLoop.sponsors);
+}
+
 export function hasBootDealFields(v: Record<string, unknown>): boolean {
   return Array.isArray(v.matchIncome) && v.matchIncome.some(r => record(r) && record(r.receipt) && 'bootDeal' in r.receipt);
 }
@@ -476,7 +483,8 @@ const sameKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean 
 function validClubLoop(v: unknown, season: unknown, version: number): boolean {
   const keys = ['lastPaidSlot', ...CLUB_CURRENCIES, ...(version >= MISSIONS_SAVE_VERSION ? ['missions', 'recruitRefresh'] : []),
     ...(version >= GEAR_SAVE_VERSION ? ['gear'] : []), ...(version >= SPONSORS_SAVE_VERSION ? ['sponsors'] : []),
-    ...(version >= SUPPORTERS_SAVE_VERSION ? ['supporters', 'outreach'] : [])];
+    ...(version >= SUPPORTERS_SAVE_VERSION ? ['supporters', 'outreach'] : []),
+    ...(version >= ECONOMY_SINKS_SAVE_VERSION ? ['camp'] : [])];
   if (!record(v) || !sameKeys(v, keys) || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
   const paid = v.lastPaidSlot;
   return record(paid) && Object.keys(paid).length === 2 && integer(paid.season, 1) && integer(paid.elapsedIntervals)
@@ -586,19 +594,35 @@ function clubLoopGearProblem(state: GameState): string | null {
   return null;
 }
 
+function campWeekProblem(state: GameState): string | null {
+  const camp = state.clubLoop.camp;
+  if (!record(camp) || !sameKeys(camp, ['season', 'used', 'startedAt'])
+    || !integer(camp.season, 1, state.season) || !integer(camp.used, 0, CAMP_WEEK.PER_SEASON)) return 'camp week';
+  const at = camp.startedAt;
+  if (!camp.used) return at === null ? null : 'camp start';
+  const calendar = state.competitions?.calendar;
+  if (!calendar || !record(at) || !sameKeys(at, ['season', 'elapsedIntervals']) || at.season !== camp.season
+    || !integer(at.elapsedIntervals, 0, calendar.elapsedIntervals)) return 'camp start';
+  return null;
+}
+
 /**
  * Stage 3b's named sponsors (#1017, docs/specs/club-loop-stage-3b-sponsors.md, Version
  * and migration). More signed sponsors than sign spaces is fine: a board can be removed.
  * Like a mission's, a sit-down's slot belongs to its own season.
  */
-function clubLoopSponsorsProblem(state: GameState): string | null {
+function clubLoopSponsorsProblem(state: GameState, version: number): string | null {
   const loop = state.clubLoop as unknown as Record<string, unknown>;
   const p = loop.sponsors;
-  if (!record(p) || !Object.keys(p).every(k => oneOf(k, ['signed', 'steps', 'lastSitDown', 'quests', 'lunched']))
+  if (!record(p) || !Object.keys(p).every(k => oneOf(k, ['signed', 'steps', 'lastSitDown', 'quests', 'lunched', ...(version >= ECONOMY_SINKS_SAVE_VERSION ? ['renewed'] : [])]))
     || !['signed', 'steps', 'quests', 'lunched'].every(k => k in p)) return 'sponsors';
   const sponsor = (id: unknown): id is typeof SPONSOR_IDS[number] => oneOf(id, SPONSOR_IDS);
   const signed = p.signed;
   if (!Array.isArray(signed) || !signed.every(sponsor) || !unique(signed)) return 'sponsors signed';
+  if (version >= ECONOMY_SINKS_SAVE_VERSION) {
+    if (!record(p.renewed) || !Object.entries(p.renewed).every(([id, year]) =>
+      sponsor(id) && signed.includes(id) && integer(year, 1, state.season))) return 'sponsor renewals';
+  }
   const steps = p.steps;
   if (!record(steps) || !Object.entries(steps).every(([id, n]) => sponsor(id) && integer(n, 1, SPONSORS[id].sitDowns - 1)
     && !signed.includes(id))) return 'sponsor steps';
@@ -810,8 +834,12 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (gear) return fail(gear);
   }
   if (version >= SPONSORS_SAVE_VERSION) {
-    const sponsors = clubLoopSponsorsProblem(v as unknown as GameState);
+    const sponsors = clubLoopSponsorsProblem(v as unknown as GameState, version);
     if (sponsors) return fail(sponsors);
+  }
+  if (version >= ECONOMY_SINKS_SAVE_VERSION) {
+    const camp = campWeekProblem(v as unknown as GameState);
+    if (camp) return fail(camp);
   }
   if (version >= SUPPORTERS_SAVE_VERSION) {
     const supporters = clubLoopSupportersProblem(v as unknown as GameState);

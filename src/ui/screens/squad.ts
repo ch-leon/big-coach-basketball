@@ -8,6 +8,8 @@
 import { button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
 import { getState, type GameState, type Player, type PlayerStats, type Position, type TrainingFocus } from '../../core/state';
 import { bus } from '../../core/events';
+import { CAMP_WEEK } from '../../data/economySinks';
+import { campMatchesLeft, captureCampPreview, confirmCamp } from '../../systems/campWeek';
 import { save } from '../../core/save';
 import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
 import { layoutPref } from '../layoutPref';
@@ -86,7 +88,8 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
       el('span', { text: icons[id], attrs: { 'aria-hidden': 'true' } }),
     );
   }
-  return seg.el;
+  if (!getState().competitions?.leagueCareer) return seg.el;
+  return el('div', { class: 'nrl-camp-tools' }, campButton(), seg.el);
 }
 
 export function squadPointsButton(view: SquadView): HTMLButtonElement {
@@ -179,6 +182,37 @@ export function squadMoreControl(view: SquadView = 'pitch'): { button: HTMLButto
     lifetime.open(t);
   }
   return { button: btn, dispose: () => lifetime.dispose() };
+}
+
+function campButton(): HTMLButtonElement {
+  const left = campMatchesLeft(getState());
+  const label = left ? `Camp: ${left} ${left === 1 ? 'match' : 'matches'} left` : 'Camp week';
+  const entry = button(label, () => {
+    ensureDrillStyles();
+    const result = captureCampPreview();
+    const line = el('p', { class: 'nrl-drills-status', attrs: { role: 'status' } });
+    const cancel = button(result.ok ? 'Cancel' : 'Close', () => { closeModal(); entry.focus(); });
+    const actions = el('div', { class: 'nrl-drills-actions' }, cancel);
+    if (result.ok) {
+      const p = result.preview;
+      line.textContent = `${p.price} Protein · ${p.proteinAfter} Protein left after camp.`;
+      actions.append(button('Confirm', () => {
+        const saved = confirmCamp(p);
+        if (!saved.ok) { line.textContent = saved.message; return; }
+        closeModal();
+        const chip = campButton();
+        entry.replaceWith(chip);
+        chip.focus();
+      }, { class: 'nrl-btn-primary' }));
+    } else line.textContent = result.message;
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-label': 'Camp week' } },
+      el('h2', { text: 'Camp week' }),
+      el('p', { text: `Whole squad +${CAMP_WEEK.GAIN} speed, strength and stamina for your next ${CAMP_WEEK.MATCHES} matches (League or finals).` }),
+      line, actions), { region: true, class: 'nrl-drills-modal' });
+    cancel.focus();
+  }, { class: 'nrl-btn-outline nrl-camp' });
+  entry.setAttribute('aria-haspopup', 'dialog');
+  return entry;
 }
 
 /** Named route from Squad: choose the weekly emphasis or spend on a drill. */
@@ -486,6 +520,16 @@ function ensureSquadStyles(): void {
 }
 
 export const SQUAD_CSS = `
+.nrl-camp-tools { display: flex; align-items: center; gap: 4px; }
+.nrl-camp-tools .nrl-camp { min-height: 44px; max-width: 7rem; padding: 2px 6px; white-space: normal; line-height: 1.1; }
+@media (max-width: 1000px) {
+  .nrl-sq .nrl-camp-tools .nrl-camp { width: 80px; font-size: .75rem; }
+  .nrl-sq .nrl-camp-tools .nrl-squad-view-word { display: none; }
+  .nrl-sq .nrl-camp-tools .nrl-squad-view > .nrl-btn { padding-inline: 5px; min-width: 44px; }
+  .nrl-sq .nrl-screen-head:has(.nrl-camp) .nrl-sq-tabs > .nrl-btn { padding-inline: 6px; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools:has(.nrl-camp) > .nrl-btn { padding-inline: 4px; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-camp) .nrl-lineup-extras { margin-right: 2px; }
+}
 .nrl-btn.nrl-squad-more { width: 44px; min-width: 44px; padding: 0; font-size: 1.125rem; letter-spacing: 0; }
 /* The ⋯ tray: the plan, the plays, and the training focus's choices. */
 .nrl-squad-more-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; width: min(26rem, calc(100vw - 48px)); }

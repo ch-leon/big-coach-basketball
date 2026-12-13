@@ -137,7 +137,7 @@ describe('Squad opens Drills', () => {
     const paddock = s.facilities[0]!;
     const board = { id: 'drill-board', defId: 'sponsorBoard' as const, level: 1 as const, x: 4, y: 0 };
     install({ electrolytes: 6, smarts: 0 }, { facilities: [paddock, board],
-      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
+      clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: s.season } } } });
     openFacilityPopup(paddock);
     expect(body().querySelector('[data-paddock-training]')!.words()).toContain('Bank covers Chase the Ute: 6 Protein per session.');
     body().querySelector('[data-paddock-drills]')!.click();
@@ -203,7 +203,7 @@ describe('the Drills screen', () => {
     install({ electrolytes: 20, smarts: 0 });
     const s = getState();
     install({ electrolytes: 20, smarts: 0 }, { facilities: [paddock, board],
-      clubLoop: { ...s.clubLoop, electrolytes: 20, smarts: 0, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
+      clubLoop: { ...s.clubLoop, electrolytes: 20, smarts: 0, sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: s.season } } } });
     const screen = openDrills();
     const was = (n: StubNode): string | undefined => n.querySelector('.nrl-loop-was')?.textContent;
     const tile = (id: string) => screen.querySelector(`[data-drill="${id}"]`)!;

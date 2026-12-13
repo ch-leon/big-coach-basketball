@@ -283,3 +283,23 @@ at level 3" column before; drills now make up the difference (Progression report
 above). The matrix itself is unchanged: it passes its buildings to the XP code
 explicitly.
 
+
+## Camp week
+
+In Squad, choose Camp week to see the price and remaining Protein before
+confirming. Local costs 120 Protein, Championship 180 and Premier 240. The club
+can start two camps each season and only one can be active. The header shows
+how many matches remain.
+
+The whole squad, including interchange, gains 3 speed, strength and stamina
+for the club’s next two played League or finals matches. Trials, Cup ties,
+byes, forfeits and cancellations do not count. The gain applies to the match
+sheet after Card Week player bonuses and is capped at STAT_MAX. Saved player
+stats stay unchanged.
+
+Use the values in `src/data/economySinks.ts`. Protein uses `electrolytes`.
+Save v65 adds `clubLoop.camp` with the purchase season, number used and start
+slot. Older saves start unused. Count settled club receipts after that slot,
+including across a season boundary. A new season refreshes the allowance.
+Imports claiming an older format must not contain camp or sponsor renewal fields;
+reject them before migration without changing the current career or its save.

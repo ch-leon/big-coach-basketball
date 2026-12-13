@@ -15,6 +15,8 @@ import { addFacility } from '../../src/data/club';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 import { competitions, progress, profile, clubIds } from '../data/leagueCareerFixtures';
 import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
+import { campMatchesLeft } from '../../src/systems/campWeek';
+import { renewalsDue } from '../../src/systems/sponsors';
 import { freshCapAccount } from '../../src/systems/cap';
 import { competitionLadder } from '../../src/systems/competitionCalendar';
 import { registerAllSystems } from '../../src/qa/soak';
@@ -34,7 +36,7 @@ const saved = (): GameState => JSON.parse(bytes.get(slotKey(1))!) as GameState;
 const loop = (): ClubLoopState => getState().clubLoop;
 const elapsed = (): number => getState().competitions!.calendar!.elapsedIntervals;
 /** Stage 3a's parts (#992), Stage 4's kit bag (#1006) and Stage 3b's sponsors (#1017), untouched by the payout. */
-const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(),
+const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(), camp: { season: 1, used: 0, startedAt: null },
   supporters: openSupporters(), outreach: openOutreach() };
 /** What the player has in slot `id` this season: a trial, a rest, a bye, or a League match. */
 function slotKind(id: number): 'trial' | 'rest' | 'bye' | 'match' {
@@ -246,6 +248,31 @@ describe('the end of the season', () => {
     // Waiting for next season's choice: no slot settles, nothing pays.
     advanceWeek(); advanceWeeks(3);
     expect(getState()).toBe(closed);
+  });
+
+  it('announces outstanding renewals at entry and carries remaining camp games into the new league', () => {
+    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const installed = installImportedSave(fixture, 1);
+    if (!installed.ok) throw Error(installed.message);
+    const s = installed.state;
+    const season = s.season;
+    loadState({ ...s, clubLoop: { ...s.clubLoop,
+      sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: season } },
+      camp: { season, used: 2, startedAt: { season, elapsedIntervals: 22 } } } });
+    const left = campMatchesLeft(getState());
+    expect(left).toBe(1);
+    const notices: string[] = [];
+    bus.on('ui:notify', notice => notices.push(notice.text));
+    const quote = previewLeagueEntry(getState(), s.competitions!.leagueCareer!.access[0]!.leagueId);
+    if (!quote.ok) throw Error(quote.message);
+    const result = confirmLeagueEntry(quote.preview);
+    if (!result.ok) throw Error(result.message);
+    expect(renewalsDue(getState())).toEqual(['dazzasUtes']);
+    expect(notices.filter(n => n === 'Sponsor deals are up for renewal.')).toHaveLength(1);
+    expect(campMatchesLeft(getState())).toBe(left);
+    registerAllSystems();
+    for (let week = 1; week <= 5; week++) playSlot();
+    expect(campMatchesLeft(getState())).toBe(left - 1);
   });
 
   it('a slot of the new season pays after the rollover', async () => {

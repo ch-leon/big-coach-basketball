@@ -10,7 +10,7 @@ import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
-import { MINI_MISSIONS_SAVE_VERSION } from './saveVersions';
+import { ECONOMY_SINKS_SAVE_VERSION } from './saveVersions';
 import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
@@ -153,6 +153,8 @@ export interface GearState {
 export interface SponsorsState {
   /** Signed sponsors, in the order they signed. The order decides who holds a sign space. */
   signed: SponsorId[];
+  /** Last season covered by signing or renewal. A missing or older season means lapsed. */
+  renewed: Partial<Record<SponsorId, number>>;
   /** For each sponsor being courted: the steps of its bar filled, 1 to one short of its total. */
   steps: Partial<Record<SponsorId, number>>;
   /** The slot the last sit-down ran in. Absent until one has run. */
@@ -165,7 +167,7 @@ export interface SponsorsState {
 
 /** Nothing signed, no bar started, every quest at 0. */
 export function openSponsors(): SponsorsState {
-  return { signed: [], steps: {}, quests: Object.fromEntries(SPONSOR_QUEST_IDS.map(q => [q, 0])) as Record<SponsorQuestId, number>, lunched: [] };
+  return { signed: [], renewed: {}, steps: {}, quests: Object.fromEntries(SPONSOR_QUEST_IDS.map(q => [q, 0])) as Record<SponsorQuestId, number>, lunched: [] };
 }
 
 /** Stage 2's supporters (docs/specs/club-loop-stage-2.md, Save section). */
@@ -208,6 +210,7 @@ export type ClubLoopState = Record<ClubCurrency, number> & {
   recruitRefresh: { season: number; used: number };
   gear: GearState;
   sponsors: SponsorsState;
+  camp: { season: number; used: number; startedAt: CalendarSlot | null };
   supporters: SupportersState;
   outreach: OutreachState;
 };
@@ -233,7 +236,7 @@ export function openGear(season: number): GearState {
  *  no milestones reached with the season started at 1,200, and no outreach run. */
 export function openClubLoop(season: number, elapsedIntervals = 0): ClubLoopState {
   return { electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season, elapsedIntervals },
-    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season), sponsors: openSponsors(),
+    missions: openMissions(), recruitRefresh: { season, used: 0 }, gear: openGear(season), sponsors: openSponsors(), camp: { season, used: 0, startedAt: null },
     supporters: openSupporters(), outreach: openOutreach() };
 }
 
@@ -283,8 +286,8 @@ export interface LeagueState {
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
 /** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = MINI_MISSIONS_SAVE_VERSION;
+ * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), and v65 sponsor renewals and Protein camps (#1308). Finance state migrates from v28; v27 requires a new career. */
+export const SAVE_VERSION = ECONOMY_SINKS_SAVE_VERSION;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -683,10 +686,15 @@ export function setState(patch: Partial<GameState>): void {
 
 /** Replace the whole state (used by save.ts / tests). Emits 'state:changed'. */
 export function loadState(next: GameState): void {
+  const startingSeason = state?.competitions?.leagueCareer?.phase === 'next-season-choice'
+    && next.season === state.season + 1 && next.competitions?.leagueCareer?.phase === 'active'
+    && next.competitions.leagueCareer.close?.id === state.competitions.leagueCareer.close?.id;
   installation++;
   selectPack(next.pack);
   state = next;
   bus.emit('state:changed', state);
+  if (startingSeason && state === next && !next.cardWeek && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
+    bus.emit('ui:notify', { text: 'Sponsor deals are up for renewal.', kind: 'info' });
 }
 
 export interface NewGameOptions {

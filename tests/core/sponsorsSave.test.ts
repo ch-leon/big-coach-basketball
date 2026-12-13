@@ -12,6 +12,7 @@ import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { withStage3aClubLoop, withStage4ClubLoop } from '../helpers/clubLoop';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
+import { captureCampPreview, confirmCamp } from '../../src/systems/campWeek';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -25,7 +26,7 @@ const asV57 = (s: GameState): Loose => ({ ...clone(withStage4ClubLoop(s)), versi
 /** A career written as v56: the club loop as Stage 3a left it. */
 const asV56 = (s: GameState): Loose => ({ ...clone(withStage3aClubLoop(s)), version: MISSIONS_SAVE_VERSION });
 
-const empty = { signed: [], steps: {}, quests: { winDerby: 0, outreachDays: 0, physioCentre: 0 }, lunched: [] };
+const empty = { signed: [], renewed: {}, steps: {}, quests: { winDerby: 0, outreachDays: 0, physioCentre: 0 }, lunched: [] };
 
 describe('a new career', () => {
   it('starts with nothing signed, no bar started and every quest at 0', () => {
@@ -260,5 +261,79 @@ describe('the record survives the save boundary', () => {
     const loaded = loadSlot(1);
     if (loaded.status !== 'ok') throw Error(JSON.stringify(loaded));
     expect('lastSitDown' in loaded.state.clubLoop.sponsors).toBe(false);
+  });
+});
+
+it.each([62, 63])('upgrades v%i signed deals for free and rejects future and unsigned renewals', async (version) => {
+  const s = await career();
+  const { camp: _camp, ...loop } = s.clubLoop;
+  const { renewed: _renewed, ...sponsors } = loop.sponsors;
+  const { miniMissions: _track, ...before } = s;
+  const old = { ...before, version, clubLoop: { ...loop, sponsors: { ...sponsors, signed: ['dazzasUtes'] } } };
+  expect(migrateState(old)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, clubLoop: {
+    camp: { season: s.season, used: 0, startedAt: null }, sponsors: { renewed: { dazzasUtes: s.season } },
+  } } });
+  for (const renewed of [{ dazzasUtes: s.season + 1 }, { bigRegs: 1 }, { invalid: 1 }, null])
+    expect(migrateState(withSponsors(s, { signed: ['dazzasUtes'], renewed })).ok).toBe(false);
+});
+
+describe('v65 economy save boundary', () => {
+  async function purchasedCamp(): Promise<GameState> {
+    await career();
+    const s = getState();
+    setState({ clubLoop: { ...s.clubLoop, electrolytes: 360, snags: 100,
+      sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: {} } } });
+    const preview = captureCampPreview();
+    if (!preview.ok) throw Error(preview.message);
+    expect(confirmCamp(preview.preview)).toEqual({ ok: true });
+    return getState();
+  }
+
+  it('imports genuine v64 while preserving mini missions and balances', async () => {
+    const s = await purchasedCamp();
+    const { camp: _camp, ...loop } = s.clubLoop;
+    const { renewed: _renewed, ...sponsors } = loop.sponsors;
+    const imported = importSave(JSON.stringify({ ...s, version: 64, clubLoop: { ...loop, sponsors } }));
+    if (!imported.ok) throw Error(imported.message);
+    expect(imported.state).toEqual({ ...s, version: SAVE_VERSION, clubLoop: { ...s.clubLoop,
+      camp: { season: s.season, used: 0, startedAt: null },
+      sponsors: { ...sponsors, renewed: { dazzasUtes: s.season } } } });
+  });
+
+  it('round trips a v65 paid camp and lapsed sponsor without resetting or renewing either', async () => {
+    const s = await purchasedCamp();
+    const text = exportSave(s);
+    const imported = importSave(text);
+    if (!imported.ok) throw Error(imported.message);
+    expect(imported.state).toEqual(s);
+    const installed = installImportedSave(text, 2);
+    if (!installed.ok) throw Error(installed.message);
+    expect(installed.state).toEqual(s);
+    expect(loadSlot(2)).toMatchObject({ status: 'ok', state: s });
+  });
+
+  it('rejects future economy fields before migration without spending, resetting camp or renewing sponsors', async () => {
+    const s = await purchasedCamp();
+    const kept = new Map(bytes);
+    const { camp, ...loop } = s.clubLoop;
+    const { renewed, ...sponsors } = loop.sponsors;
+    for (const version of [63, 64]) {
+      const { miniMissions, ...before } = s;
+      const base = { ...before, version, ...(version >= 64 ? { miniMissions } : {}) };
+      for (const fields of [
+        { ...loop, sponsors, camp }, { ...loop, sponsors, camp: null },
+        { ...loop, sponsors: { ...sponsors, renewed } },
+        { ...loop, sponsors: { ...sponsors, renewed: null } }, s.clubLoop,
+      ]) {
+        const text = JSON.stringify({ ...base, clubLoop: fields });
+        expect(importSave(text)).toMatchObject({ ok: false, reason: 'corrupt',
+          message: expect.stringMatching(/sponsor renewals or camp data from a later format/) });
+        expect(installImportedSave(text, 1).ok).toBe(false);
+        expect(getState()).toBe(s);
+        expect(getState().clubLoop).toMatchObject({ electrolytes: 240, snags: 100,
+          camp: { used: 1, startedAt: camp.startedAt }, sponsors: { renewed: {} } });
+        expect(bytes).toEqual(kept);
+      }
+    }
   });
 });

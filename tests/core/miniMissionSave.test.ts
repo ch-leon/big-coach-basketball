@@ -13,6 +13,7 @@ import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { withoutMiniMissions } from '../helpers/clubLoop';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -150,26 +151,28 @@ describe('mini mission save boundary (#1353)', () => {
     resetForNewSeason();
     expect(getState().miniMissions).toEqual(empty(2));
     expect((await career()).miniMissions).toEqual(empty());
-    expect(SAVE_VERSION).toBe(64);
+    expect(SAVE_VERSION).toBe(65);
     expect(MIGRATIONS.find(m => m.from === 62)?.to).toBe(63);
     expect(MIGRATIONS.find(m => m.from === 63)?.to).toBe(64);
+    expect(MIGRATIONS.find(m => m.from === 64)?.to).toBe(65);
   });
 
   it.each([62, 63])('migrates a v%i League decision without inventing an invitation or reconstructing past starts', async version => {
-    const { miniMissions: _track, ...prior } = invite(await career());
-    const raw = JSON.stringify({ ...prior, version });
+    const current = invite(await career());
+    const { miniMissions: _track, ...prior } = current;
+    const raw = JSON.stringify({ ...withoutMiniMissions(current), version });
     const installed = installImportedSave(raw, 2);
     if (!installed.ok) throw Error(installed.message);
-    expect(installed.state).toEqual({ ...prior, version: 64, miniMissions: empty() });
+    expect(installed.state).toEqual({ ...prior, version: 65, miniMissions: empty() });
     expect(exportRecoverySaves(2)).toContain(raw);
     roundTrip(installed.state);
   });
 
   it.each([62, 63])('migrates a non-League v%i save through the general path', version => {
-    const { miniMissions: _track, ...prior } = createNewGame('Old', 10);
+    const prior = withoutMiniMissions(createNewGame('Old', 10));
     const old = { ...prior, season: 4, version };
     const bytes = JSON.stringify(old);
-    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: 64, miniMissions: empty(4) } });
+    expect(migrateState(old)).toMatchObject({ ok: true, state: { version: 65, miniMissions: empty(4) } });
     expect(JSON.stringify(old)).toBe(bytes);
   });
 
@@ -399,7 +402,7 @@ describe('mini mission save boundary (#1353)', () => {
     const kept = exportSave(s);
     bytes.set(slotKey(1), kept);
     for (const state of [s, createNewGame('Classic', 12)]) {
-      const forged = { ...state, version };
+      const forged = { ...state, version, clubLoop: { ...withoutMiniMissions({ clubLoop: state.clubLoop }).clubLoop } };
       const original = JSON.stringify(forged);
       expect(validateInput(forged, version)).toMatch(/mini missions/);
       expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt' });

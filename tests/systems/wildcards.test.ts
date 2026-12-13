@@ -459,7 +459,7 @@ describe('wildcard polish', () => {
     const sponsored: GameState = {
       ...base,
       facilities: [...base.facilities, { id: 'board', defId: 'sponsorBoard', x: 1, y: 1, level: 1 }],
-      clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed: ['dazzasUtes'] } },
+      clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: base.season } } },
     };
     const source = pending(sponsored, 'radioGaffe');
     const answered = resolveEvent(source, 'polish', 1, 1)!.state;

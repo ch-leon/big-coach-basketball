@@ -44,7 +44,7 @@ Leon's choices on 2 December 2026. A section that depends on one cites its numbe
 | 1 | How sponsors sit beside the Sponsor Board | The board is where the signs hang: 3, 5 or 8 sign spaces by level. Its own cash stays as it is |
 | 2 | How much a full list pays | About 15% on top of a season's match income |
 | 3 | How fast a sponsor can be courted | One sit-down a week, across all sponsors |
-| 4 | Do sponsors stay? | Yes, until the coach takes the sign down (changed by Leon on 4 December 2026, [#1062](https://github.com/ch-leon/nrl-sim/issues/1062); see Taking a sign down). Nothing renews or expires on its own |
+| 4 | Do sponsors stay? | Yes, until the coach takes the sign down (changed by Leon on 4 December 2026, [#1062](https://github.com/ch-leon/nrl-sim/issues/1062); see Taking a sign down). Cash and perks require annual renewal |
 | 5 | Which News cards become named sponsors | The car yard, the food truck and the pizza shorts. The jumper deal and the two "sponsor's upset" cards stay |
 | 6 | How a quest works | Always on, shown on the sponsor's row, no deadline and no way to fail |
 | 7 | The sports store before gear exists | Ship it now, paying cash, with its gear line marked as coming. Stage 4's #1014 has since landed: the line names the boots |
@@ -177,7 +177,7 @@ sit-down, built the way Stage 1's drill action and Stage 2's outreach action are
   can run once another League slot has settled.
 - The last step signs the sponsor. It takes a sign space and pays from the next
   match that kicks off. Its perk starts at once.
-- Signed sponsors stay signed (decision 4). Nothing renews and nothing expires.
+- Signed sponsors stay signed (decision 4). Signing covers the current season.
   The coach can take a sign down (#1062, Taking a sign down, below).
 - A part-filled bar is kept for as long as it takes.
 
@@ -251,7 +251,7 @@ sponsor money did not change.
   sit-down, and a sit-down the same week (before or after) is allowed: freeing a
   space for someone else is the point.
 - **What changes.** The id leaves `sponsors.signed`; the rest keep their order. Its
-  `sponsors.steps` entry is cleared, so its bar reads 0. Nothing else is written.
+  `sponsors.steps` entry is cleared, so its bar reads 0. Its renewal is cleared too.
 - **What follows, by the rules already here.** Its cash stops from the next
   kick-off and its perk at once (`payingSponsors`, `sponsorPerkOn`). If a signed
   sponsor was waiting past the last space, the first of them, in signing order,
@@ -279,6 +279,38 @@ sponsor money did not change.
   Week career is refused (`off`).
 - **No save change.** No new field and no new save version: a career with the
   sign down is a career that never signed it, apart from what stays above.
+
+## Season renewals
+
+Signing by sit-down or Long Lunch covers the current season. At the next
+season start the coach sees “Sponsor deals are up for renewal.” A lapsed
+sponsor keeps its place in signing order. The club keeps all gear. The sign
+pays nothing and gives no perk until the coach renews it and it has board space.
+
+Office ▸ Sponsors shows “Renewed for season N” or “Renew: X Snags”. With two
+or more due, “Renew all” shows the combined cost. Confirming spends Snags once
+and restores perks immediately. Kick-off fixes each match's payers. A renewal
+never changes an earlier receipt or pays for a missed week.
+
+Multiply the sit-down price by the number of sit-downs and the tier rate in
+`src/data/economySinks.ts`. Round each deal up to a multiple of five before adding.
+
+| Sponsor | Local | Championship | Premier |
+| --- | ---: | ---: | ---: |
+| Dazza's | 10 | 15 | 15 |
+| Dim Sim | 15 | 25 | 30 |
+| Dummy-Half | 15 | 25 | 30 |
+| Sheds FM | 20 | 30 | 40 |
+| Crackin' Backs | 25 | 35 | 50 |
+| Studs & Duds | 30 | 45 | 60 |
+| Bolts & All | 50 | 70 | 100 |
+| Big Reg's | 75 | 105 | 150 |
+| All eight | 240 | 350 | 475 |
+
+Save v65 records the last covered season by signed ID in `clubLoop.sponsors.renewed`.
+Older saves get the current season free for every signed sponsor. Taking a sign
+down clears its renewal. Card Week deals run independently.
+An older version label carrying renewal or camp fields is rejected before migration.
 
 ## The Long Lunch
 
@@ -403,7 +435,7 @@ here leans on one.
 
 ## Match cash
 
-- A signed sponsor with a sign space pays at each of the club's played matches:
+- A renewed sponsor with a sign space pays at each of the club's played matches:
   league rounds, finals and Open Cup ties. Trials, byes, forfeits and cancelled
   matches pay nothing, as for the Sponsor Board.
 - "Each match" pays home, away or neutral. "Each home game" pays at the club's own
@@ -427,7 +459,7 @@ Built in [#1020](https://github.com/ch-leon/nrl-sim/issues/1020), in
 `src/systems/sponsors.ts`):
 
 - **Kick-off.** `freezeMatchIncome` writes `sponsors` on the record: the ids from
-  `payingSponsors` (signed, inside the sign spaces, with a cash rule, in signing
+  `payingSponsors` (signed, renewed, inside the sign spaces, with a cash rule, in signing
   order). Only a played match of a club loop career that the player's club is in
   gets the field; a trial, a match between two other clubs, a Card Week career and
   a career without sponsors leave it off. Sheds FM has no cash rule, so it is
@@ -455,7 +487,7 @@ Built in [#1020](https://github.com/ch-leon/nrl-sim/issues/1020), in
 
 ## Perks
 
-One read model, `sponsorPerkOn(state, id)`: the sponsor is signed and has a sign
+One read model, `sponsorPerkOn(state, id)`: the sponsor is renewed for this season and has a sign
 space. Each perk is read where its rule already lives. `sponsorSigned(state, id)`
 is the plainer question, true from the moment a sponsor signs whatever happens to
 the board; it is the one gear asks.
@@ -596,8 +628,9 @@ Stage 3b adds one part to `GameState.clubLoop`.
 | Key | Holds |
 | --- | --- |
 | `sponsors.signed` | The ids of signed sponsors, in the order they signed. The order decides who holds a sign space |
+| `sponsors.renewed` | Last season covered by signing or renewal for each signed sponsor, from v65 |
 | `sponsors.steps` | For each sponsor being courted: the steps of its bar filled, from 1 to one short of its total |
-| `sponsors.lastSitDown` | The slot the last sit-down ran in, as `{ season, elapsedIntervals }` like `lastPaidSlot` (the calendar count starts again each season). The key is absent until one has run |
+| `sponsors.lastSitDown` | The slot the last sit-down ran in, as `{ season, elapsedIntervals }` like `lastPaidSlot` (the calendar count spans seasons). The key is absent until one has run |
 | `sponsors.quests` | For each quest (`winDerby`, `outreachDays`, `physioCentre`), always all three: its count so far, from 0 to its target (0 to 3 for `winDerby`, one per qualifying win; see Quests). A quest at the top of its count is done and stays done |
 | `sponsors.lunched` | The ids of sponsors whose Long Lunch has been taken, in the order taken. While a Long Lunch is out, the last id is the sponsor at lunch (#1002) |
 
@@ -687,8 +720,8 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
 - **A row** has the name, the gag, the pay in dollars at the match base of the
   league the club is in ("$160 a match", "$320 a home game", "$400 a win", "No
   cash"), the perk, and its state: how it unlocks, or its bar as pips with "1 of
-  2 sit-downs" and the next price, or "Signed" with what it has paid this season.
-  A signed sponsor past the last sign space reads "Signed. No sign space: no cash
+  2 sit-downs" and the next price, or its renewal status and what it has paid this season.
+  A signed sponsor past the last sign space reads "Renewed for season N. No sign space: no cash
   and no perk until the board has room". Studs & Duds' perk read "A pair of
   boots for the kit bag. They're on their way" (decision 7) until Stage 4's #1014.
   Its row now reads "Sports Store Specials for the kit bag." with the boots'
@@ -848,45 +881,71 @@ locked is counted for whatever opened the next one: supporters or a quest.
 | --- | --- | --- | --- |
 | A level-1 Sponsor Board only | Season 2, Week 19. 8 sit-downs; waited 20 weeks on Snags, 16 weeks on a quest | Never: the board holds 3 | Never: the board holds 3 |
 | Canteen and Sponsor Board at level 1 | Season 2, Week 2. 8 sit-downs; waited 10 weeks on a quest, 9 weeks on Snags | Never: the board holds 3 | Never: the board holds 3 |
-| Fully built | Season 1, Week 10. 9 sit-downs; waited 1 week on Snags | Season 1, Week 18. 7 sit-downs; waited 1 week on Snags | Season 3, Week 8. 14 sit-downs; waited 22 weeks on supporters, 4 weeks on Snags |
+| Fully built | Season 1, Week 10. 9 sit-downs; waited 1 week on Snags | Season 1, Week 18. 7 sit-downs; waited 1 week on Snags | Season 4, Week 7. 14 sit-downs; waited 46 weeks on supporters, 4 weeks on Snags |
 
 - **Three:** Snags and quests, about evenly. The quest weeks are the wait for the
   third league win (Week 11) and then for the radio's three outreach days, which a small club
   also pays for in Snags.
 - **Five and eight:** the board. A level-1 board never holds a fourth.
-- **Eight sponsors.** After the fifth signing the fully built club waits 22 weeks
-  for supporters and four for Snags. Big Reg signs in Week 8 of season three.
-  The club finishes that season with 683 Snags.
+- **Eight sponsors.** After the fifth signing the fully built club waits 46 weeks
+  for supporters and four for Snags. Big Reg signs in Week 7 of season four.
+  The club finishes that season with 912 Snags.
 
-Each club season by season, until its board is full and one whole season after.
+The scripted coaches spend on sit-downs and outreach only. They let deals lapse.
+These tables follow each club through the first full season after filling its board.
 A level-1 Sponsor Board only:
 
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
 | 1 | 150 | 90 | 30 | 30 | 1 | 1,230 | Dazza's Discount Utes (6), Dummy-Half Pizza (21) | 2 | $2,480 | 1.7% |
-| 2 | 170 (20) | 75 | 90 | 35 | 3 | 1,350 | Sheds FM (19) | 3 | $5,040 | 3.4% |
-| 3 | 177 (20) | 0 | 198 | 14 | 6 | 1,710 | None | 3 | $5,040 | 3.4% |
+| 2 | 170 (20) | 75 | 90 | 35 | 3 | 1,350 | Sheds FM (19) | 3 | $0 | 0.0% |
+| 3 | 170 (20) | 0 | 162 | 43 | 5 | 1,500 | None | 3 | $0 | 0.0% |
 
 Canteen and Sponsor Board at level 1:
 
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
 | 1 | 250 | 140 | 90 | 20 | 3 | 1,290 | Dazza's Discount Utes (4), Dummy-Half Pizza (16) | 2 | $3,440 | 2.3% |
-| 2 | 296 (40) | 25 | 210 | 81 | 7 | 1,710 | Sheds FM (2) | 3 | $5,040 | 3.4% |
-| 3 | 318 (30) | 0 | 230 | 169 | 9 | 2,250 | None | 3 | $5,040 | 3.4% |
+| 2 | 296 (40) | 25 | 210 | 81 | 7 | 1,710 | Sheds FM (2) | 3 | $0 | 0.0% |
+| 3 | 305 (30) | 0 | 240 | 146 | 9 | 1,980 | None | 3 | $0 | 0.0% |
 
 Fully built:
 
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
 | 1 | 640 | 525 | 60 | 55 | 3 | 2,490 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Crackin' Backs Physio (10), Dummy-Half Pizza (14), Studs & Duds Sports (18), Sheds FM (23) | 6 | $8,560 | 4.3% |
-| 2 | 658 | 120 | 200 | 393 | 8 | 2,970 | Bolts & All Hardware (5) | 7 | $16,240 | 8.1% |
-| 3 | 740 (50) | 300 | 150 | 683 | 6 | 3,300 | Big Reg's Worm Farm (8) | 8 | $22,000 | 11.0% |
-| 4 | 700 | 0 | 0 | 1,383 | 0 | 3,300 | None | 8 | $22,960 | 11.5% |
+| 2 | 600 | 120 | 200 | 335 | 8 | 2,730 | Bolts & All Hardware (5) | 7 | $3,360 | 1.7% |
+| 3 | 618 | 0 | 200 | 753 | 8 | 2,970 | None | 7 | $0 | 0.0% |
+| 4 | 679 (50) | 300 | 220 | 912 | 9 | 3,240 | Big Reg's Worm Farm (7) | 8 | $5,760 | 2.9% |
+| 5 | 650 | 0 | 50 | 1,512 | 2 | 3,300 | None | 8 | $0 | 0.0% |
 
 ### A whole season with the board full
 
-The first whole season after the last sign went up. With a level-1 board (both
+The scripted clubs leave every deal lapsed in this season. Their boards still earn cash.
+
+Level 1
+
+| A season pays | Local | Championship | Premier |
+| --- | ---: | ---: | ---: |
+| Match income (base, home games, wins, trials) | $149,600 | $224,400 | $336,600 |
+| Sponsor Board | $3,360 | $5,040 | $7,560 |
+| **All sponsors** | **$0** | **$0** | **$0** |
+| All sponsors, against match income | 0.0% | 0.0% | 0.0% |
+| Sponsor Board and all sponsors | $3,360 (2.2%) | $5,040 (2.2%) | $7,560 (2.2%) |
+
+Level 3
+
+| A season pays | Local | Championship | Premier |
+| --- | ---: | ---: | ---: |
+| Match income (base, home games, wins, trials) | $200,000 | $300,000 | $450,000 |
+| Sponsor Board | $20,160 | $30,240 | $45,360 |
+| **All sponsors** | **$0** | **$0** | **$0** |
+| All sponsors, against match income | 0.0% | 0.0% | 0.0% |
+| Sponsor Board and all sponsors | $20,160 (10.1%) | $30,240 (10.1%) | $45,360 (10.1%) |
+
+### If every sponsor renews
+
+The following reference figures assume all signs earn from the first kick-off. With a level-1 board (both
 level-1 clubs are the same; Sheds FM holds the third space and pays no cash):
 
 | A season pays | Local | Championship | Premier |
@@ -899,7 +958,7 @@ level-1 clubs are the same; Sheds FM holds the third space and pays no cash):
 | All sponsors, against match income | 3.4% | 3.4% | 3.4% |
 | Sponsor Board and all sponsors | $8,400 (5.6%) | $12,600 (5.6%) | $18,900 (5.6%) |
 
-Fully built, all eight signed (its fourth season):
+Fully built, all eight renewed
 
 | A season pays | Local | Championship | Premier |
 | --- | ---: | ---: | ---: |
@@ -925,14 +984,14 @@ at a ground with no Grandstand. Against it:
 | --- | --- | --- | --- |
 | Match income, no Grandstand | $149,600 / $224,400 / $336,600 | The same | |
 | Sponsor Board's own cash, level 1 and level 3 | $3,360 and $20,160 in Local | The same | |
-| Each sponsor over a whole season, and all eight | $22,960 / $34,440 / $51,660 | The same | Once all eight are signed |
+| Each sponsor over a whole season, and all eight | $22,960 / $34,440 / $51,660 | The same | Once all eight are renewed |
 | All eight, against match income | 15% | 11.5% | The club that holds eight has a level-3 Grandstand, so its match income is $200,000 in Local. Without one it is 15.3%. The arithmetic's note said as much |
 | Level-3 board and all eight | 29% | 21.6% | The same Grandstand |
 | The first three at a level-1 board, with the board | About $10,600 (7%): Dazza's, the Dim Sim, the pizza shop | $8,400 (5.6%): Dazza's, the pizza shop, Sheds FM | On outreach alone the club has fewer than 1,350 supporters when it books the last sit-down, and the cheapest open sponsor is the radio, which pays no cash. Real careers signed the arithmetic's three |
 | A new club's first season | "Only part of it" | $2,480 to $3,440 in Local, 1.7–2.3% of match income | Dazza's signs in Week 4 or 6. The pizza shop pays for one or three wins |
-| The fully built club's first season | Not estimated | $8,560 in Local, 4.3% | Six sign in season one, one in season two and one in season three |
+| The fully built club's first season | Not estimated | $8,560 in Local, 4.3% | Six sign in season one, one in season two and one in season four |
 | Snags at a new club with a Canteen and a board | 11 a week, outreach uses about 10 | 250 made, 140 on sit-downs, 90 on outreach, 20 left | Three outreach days add 90 supporters. Stage 2's eight add 240 |
-| Snags at a built-up club | 32 a week, outreach uses about 11 | 640 made, 525 on sit-downs, 60 on outreach, 55 left | Stage 2's club had 400 left. By season four the full board leaves 700 Snags a season unspent |
+| Snags at a built-up club | 32 a week, outreach uses about 11 | 640 made, 525 on sit-downs, 60 on outreach, 55 left | Stage 2's club had 400 left. In season five the club banks another 600 Snags |
 | Seasons for the whole list | About four | Season 3, Week 8 for a club already fully built on 2,400 supporters | Buying the boards and reaching 2,400 are not in this count. Real careers below |
 | The wait | Snags early, supporters late | Snags and quests early, supporters late | The third league win and the radio's three outreach days delay signing alongside the Snags needed |
 
@@ -1000,8 +1059,8 @@ The updated season tables highlight these decisions.
    $8,000 when they turned up.
 4. **Decision 2's "about 15%" is 11.5%** for a club with a level-3 Grandstand,
    which a club with the full list will likely have.
-5. **The spare Snags come back.** With all eight signed the fully built club makes
-   700 Snags in season four and spends none. Outreach has stopped at 3,300
+5. **The spare Snags come back.** With all eight lapsed the fully built club makes
+   650 Snags in season five and spends 50 on outreach before reaching 3,300
    supporters. Both level-1 clubs finish season two with Snags in the bank.
 6. **Sit-downs first cost a small club its outreach.** The QA coach has its
    sit-down before it books a day. At 10 Snags a week the club with a Canteen
@@ -1041,7 +1100,7 @@ Built in [#1025](https://github.com/ch-leon/nrl-sim/issues/1025):
   heal faster" off the physio so it would not stack with the Physio Centre and the
   Medical Bay. Whether Stage 4's strapping tape should is Stage 4's call. Stage 4's
   boot deal also pays cash outside the season table here.
-- Losing a sponsor, renewals, and sponsors that change with the league.
+- Losing a sponsor and sponsors that change with the league.
 - Any change to the Sponsor Board's own cash, or to `matchCashQuote`.
 - New art for signs on the board or the hill. [#824](https://github.com/ch-leon/nrl-sim/issues/824) owns the ground's look.
 - Card Week careers, and the Card Week sponsor deals.
