@@ -351,6 +351,8 @@ What's in the game, with the PR that added each.
 
 - **Spoken match commentary spike.** Developer settings can play short stock calls for big match moments or read commentary through the phone voice. Stock mode uses placeholder recordings. The switch starts off. [Voice commentary spike](../specs/voice-commentary-spike.md) · [PR #982](https://github.com/ch-leon/nrl-sim/pull/982).
 
+- **Starting and continuing without sound.** If the browser cannot set up Web Audio, you can start a club, choose a league, save and continue without sound effects. [#1467](https://github.com/ch-leon/nrl-sim/issues/1467)
+
 - **Academy Club.** Qualify for Local League finals in a roguelite career with two players aged 21 or under who each start six regular-season matches. Pin the goal on the new club screen and follow it on Club home. The unlocked club starts future careers with an Assistant Coach, two young starters and thin veteran cover. [PR](https://github.com/ch-leon/nrl-sim/pull/956).
 
 - **Club loop: Drills and weekly pay.** In a League career (Card Week off) every settled week, trials, rests and byes included, pays each building's Electrolytes or Smarts once. Squad ▸ ⋯ ▸ Drills spends them: pick a drill and up to three players, see each stat before and after, then tap **Run drill** to apply the gains. Build and the facility card show what each building makes and the drills it unlocks. Buildings no longer add an XP bonus in these careers; Card Week careers keep it. Spec: `docs/specs/club-loop-stage-1.md`. [#965](https://github.com/ch-leon/nrl-sim/issues/965)

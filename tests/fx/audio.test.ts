@@ -13,16 +13,16 @@ import {
   CROWD_OUT,
   SFX_PRESETS,
   AudioEngine,
+  initAudio,
+  _resetAudioForTest,
   installAudioUnlock,
   UNLOCK_EVENTS,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 
-// DOM entry points (initAudioUi, the gesture listener in initAudio) are not
-// covered here: vitest runs in the node environment with no window/document (see
-// vite.config.ts). The engine is exercised with an injected fake AudioContext,
-// and the pure preset and crowd math is tested directly.
+// Vitest runs in Node. Tests inject fake audio contexts and event targets where
+// needed, and the pure preset and crowd math is tested directly.
 
 describe('clampVolume', () => {
   it('clamps to [0,1] and maps NaN to 0', () => {
@@ -302,12 +302,16 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.oscillators).toBe(4);
   });
 
-  it('is silent when muted even if running', async () => {
+  it('mutes and restores SFX while the context is running', async () => {
     await engine.resume();
     engine.setMuted(true);
     engine.playSfx('click');
     expect(fake.oscillators).toBe(0);
     expect(getState().settings.muted).toBe(true);
+    engine.setMuted(false);
+    engine.playSfx('click');
+    expect(fake.oscillators).toBe(1);
+    expect(getState().settings.muted).toBe(false);
   });
 
   it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {
@@ -657,5 +661,88 @@ describe('AudioEngine (no context available)', () => {
     expect(() => engine.setVolume(0.5)).not.toThrow();
     expect(() => engine.setMuted(true)).not.toThrow();
     expect(() => engine.dispose()).not.toThrow();
+  });
+});
+
+describe('initAudio when Web Audio setup is unavailable', () => {
+  let win: FakeTarget;
+
+  beforeEach(() => {
+    createNewGame('Test FC', 7);
+    win = new FakeTarget();
+    vi.stubGlobal('document', new FakeTarget());
+  });
+
+  afterEach(() => {
+    _resetAudioForTest();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['refused', class {
+      constructor() {
+        throw new DOMException('Audio is unavailable', 'NotSupportedError');
+      }
+    }],
+  ])('keeps settings usable when the browser constructor is %s', (_, AudioContext) => {
+    vi.stubGlobal('window', Object.assign(win, { AudioContext }));
+
+    const engine = initAudio();
+
+    expect(engine.available).toBe(false);
+    expect(win.count('pointerdown')).toBe(0);
+    expect(win.count('click')).toBe(1); // phone commentary still gets the gesture
+    engine.setVolume(0.5);
+    engine.setMuted(true);
+    expect(getState().settings).toMatchObject({ volume: 0.5, muted: true });
+  });
+
+  it('closes a failed context again if WebKit finishes starting it after close resolved', async () => {
+    const ctx = new FakeAudioContext();
+    vi.spyOn(ctx, 'createGain').mockImplementation(() => { throw new Error('No output'); });
+    const close = vi.spyOn(ctx, 'close');
+    const engine = new AudioEngine(ctx as unknown as AudioContext);
+
+    await flush();
+    expect(ctx.state).toBe('closed');
+    ctx.setState('closed');
+    expect(close).toHaveBeenCalledOnce();
+    ctx.setState('running');
+    await flush();
+    expect(ctx.state).toBe('closed');
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(engine.available).toBe(false);
+
+    // The handler for a late start removes itself before closing.
+    ctx.setState('running');
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['resolves', async () => {}],
+    ['rejects', async () => { throw new DOMException('Cannot close audio', 'InvalidStateError'); }],
+    ['throws', () => { throw new DOMException('Cannot close audio', 'InvalidStateError'); }],
+  ])('falls back after a graph failure even if close %s', async (_, closeContext) => {
+    const close = vi.fn(closeContext);
+    class RefusesGraph extends FakeAudioContext {
+      override close = close;
+
+      override createDynamicsCompressor() {
+        const limiter = super.createDynamicsCompressor();
+        limiter.connect.mockImplementation(() => {
+          throw new DOMException('Cannot connect audio graph', 'InvalidStateError');
+        });
+        return limiter;
+      }
+    }
+    vi.stubGlobal('window', Object.assign(win, { AudioContext: RefusesGraph }));
+
+    const engine = initAudio();
+
+    expect(engine.available).toBe(false);
+    expect(engine.running).toBe(false);
+    expect(close).toHaveBeenCalledOnce();
+    await flush(); // let Vitest observe any unhandled rejection from close()
   });
 });

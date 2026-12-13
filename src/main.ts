@@ -109,6 +109,7 @@ declare const __NRL_PLATFORM__: string | undefined;
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-root',
+  audio: { noAudio: true }, // The game's audio engine owns sound, including in dev.
   backgroundColor: BRAND.colors.app, // the page's navy (#622)
   pixelArt: true,
   roundPixels: true,
