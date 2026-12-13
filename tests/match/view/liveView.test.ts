@@ -2,6 +2,8 @@
 // interpolation (BAK-207 view/). Fake actors, real field projection.
 // Screen positions and the pinned seed-1 passes were recorded on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, it, expect } from 'vitest';
 import { LIFT_PX_PER_M, LiveView, type ActorView, type BallView } from '../../../src/match/view/liveView';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
@@ -333,7 +335,8 @@ it('aligns current-pass sprite centres with painted moving/tired anchors and the
 });
 
 it('joins the pinned seed-1 short and long passes to the actual painted catch without an added ball hop', async () => {
-  // Current default structures (#649): pickup 169, short pass 175→181 (6 ticks).
+  replayBeforeRunningLines();
+  // Revision 33 structures (#649): pickup 169, short pass 175→181 (6 ticks).
   // The open-play dummy moves the long pass. It is 704→713 (9 ticks), at 7.4 m/s.
   // With the dummy off, the long pass is still 1001→1013 at 7.1 m/s.
   const { LiveSim } = await import('../../../src/match/league/live');

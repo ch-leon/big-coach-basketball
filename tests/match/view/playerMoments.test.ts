@@ -1,5 +1,7 @@
 // The pinned seed-8 aerial and try handoffs were recorded on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { playerPicture } from '../../../src/match/view/playerPicture';
@@ -99,6 +101,7 @@ it('turns the recovered tee kicker toward his current direction while leaving th
 
 
 it('uses the pinned seed8 aerial and try handoffs, with deterministic scorer entry and a single knee-slide drop', async () => {
+  replayBeforeRunningLines();
   // Current default structures (#649) move the first try to 570 (Dane Addison);
   // the opening aerial 120 and the actual try's 20-tick recovery remain.
   // The open-side shift keeps the aerial at 120. The scrum rules move seed 8's first try to tick 2147,

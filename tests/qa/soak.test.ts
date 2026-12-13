@@ -1,3 +1,4 @@
+import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // tests/qa/soak.test.ts — a small slice of the headless soak (npm run soak runs the full
 // 5 seasons × 20 seeds): whole seasons through every system with the invariant checks,
@@ -577,7 +578,7 @@ describe('missions in the League soak (#1000)', () => {
 describe('sponsors in the League soak (#1025)', () => {
   it('QA coaches court sponsors for three seasons: three at a level-1 board, more when fully built', async () => {
     // Ball-watching (engine revision 32) changes this seed's matches and one club is sacked in season three; the test is about sponsors, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
+    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     const held: Record<string, number[]> = {};
     const results = [];
     for (const club of TABLE_CLUBS) {

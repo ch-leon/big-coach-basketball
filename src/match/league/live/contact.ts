@@ -719,7 +719,7 @@ export abstract class LiveContact extends LivePenalties {
 
   // ── Who goes where ────────────────────────────────────────────────────────
   /** Markers stay square until the ball is clear of the ruck or the dummy-half darts. */
-  private markersHeld(carrier: Player, hold = this.defPlan().markerHold): boolean {
+  protected markersHeld(carrier: Player, hold = this.defPlan().markerHold): boolean {
     return this.tick < this.ruckPlayedAt + LIVE.markerReleaseTicks * hold && carrier !== this.dummyHalf(carrier.side);
   }
 

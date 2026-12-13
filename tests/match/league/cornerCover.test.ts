@@ -1,5 +1,7 @@
 // The corner-cover tackle and miss are found on seeds chosen on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { dist } from '../../../src/match/core/vec';
@@ -65,6 +67,7 @@ describe('corner cover in ordinary live matches', () => {
   };
 
   it('lets an on-field fullback make a low tackle on a winger short of the line', () => {
+    replayBeforeRunningLines();
     expectSave(38, 868, 878);
     const shiftOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try { expectSave(79, 3037, 3047); } finally { shiftOff(); }
@@ -77,6 +80,7 @@ describe('corner cover in ordinary live matches', () => {
   });
 
   it('leaves the winger free to ground it when the same fullback misses in another match', () => {
+    replayBeforeRunningLines();
     expectMiss(7, 1903, 1915);
     const beforeScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
     try {
@@ -87,6 +91,7 @@ describe('corner cover in ordinary live matches', () => {
   });
 
   it('turns the cover rule off in the same two reproductions', () => {
+    replayBeforeRunningLines();
     const restore = applyTuning({ 'cornerCover.on': 0 });
     try {
       const events = [...replay(38, 0, 878), ...replay(7, 0, 1915)].flatMap(s => s.events);

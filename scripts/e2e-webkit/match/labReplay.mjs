@@ -5,7 +5,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, log } from '../common.mjs';
 
-const bookmark = tick => `#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=${tick}`;
+// Keep the one-on-one art reference on its recorded running and cover rules.
+const bookmark = tick => `#lab?${new URLSearchParams({
+  seed: '1', home: 'rival-reapers', away: 'rival-wolves', tick: String(tick),
+  knobs: 'runningLines.on:0,live.fullbackEarlyPull:0.6',
+})}`;
 
 // In the page. Read the just-painted scene and its own snapshot together, before stepping again.
 async function capture(count) {

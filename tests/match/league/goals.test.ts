@@ -3,6 +3,7 @@
 // a conversion after every try, and field goals late with the scores close.
 // The bonus-try seeds (29, 38, 15) and drop-goal seeds were chosen on the 100m field.
 import '../../helpers/stagedReplay';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { GOALS, conversionSpot, goalChance, inBonusZone, postsAngleDeg, postsFor } from '../../../src/match/league/goals';
 import { LiveSim } from '../../../src/match/league/live';
@@ -188,12 +189,12 @@ describe('bonus-zone tries (Nines)', () => {
   });
 
   it.each([
-    { rules: 'physical scrums', seeds: [2, 13] },
+    { rules: 'physical scrums', seeds: [3, 5] },
     { rules: 'historical restarts', seeds: [15] },
   ])('scores four- and five-point tries at their actual grounding spots in ordinary matches ($rules)', ({ rules, seeds }) => {
     let bonus = 0;
     let plain = 0;
-    const restore = applyTuning(rules === 'historical restarts' ? { 'scrum.on': 0 } : {});
+    const restore = applyTuning(rules === 'historical restarts' ? { ...BEFORE_RUNNING_LINES, 'scrum.on': 0 } : {});
     try {
       const events = seeds.flatMap(seed => play(seed).events);
       for (const t of events.filter((x) => x.e.kind === 'try')) {

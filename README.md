@@ -74,9 +74,11 @@ Every tunable number, with its file and current value, is listed in
 
 ### Replay one tackle and restart [#1406](https://github.com/ch-leon/nrl-sim/issues/1406)
 
-With `npm run dev`, open [Reapers v Wolves, seed 1, tick 470](http://localhost:5173/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470)
+With `npm run dev`, open [Reapers v Wolves, seed 1, tick 470](http://localhost:5173/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6)
 in a fresh private window for the default 60 m field. This uses the normal Match Lab
-camera and generated teams. Leave the pickers alone, collapse **Lab tools** and press
+camera and generated teams. The links restore revision 33 running lines and early
+fullback positioning to reproduce the one-on-one tackle. Leave the pickers alone,
+collapse **Lab tools** and press
 **▶** at 1×. For a clip, record from the paused start through Dane Addison's catch
 at tick 574, about five seconds later.
 
@@ -88,7 +90,7 @@ at tick 574, about five seconds later.
 | 541 → 552 | Both individual sprites return for the play-the-ball. Stampton rolls it back at 552. |
 | 556 → 562 → 574 | Quartermaine collects and passes. Addison catches. |
 
-Reload to repeat from 470 or [open the wrap at 510](http://localhost:5173/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=510)
+Reload to repeat from 470 or [open the wrap at 510](http://localhost:5173/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=510&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6)
 in a new tab. For an exact tick, pause and focus the scrub slider. **←** and **→**
 move one tick within the range already played. **⏭** can advance past that range.
 

@@ -1,3 +1,4 @@
+import { replayBeforeRunningLines } from '../helpers/runningLines';
 import { afterEach, expect, it, vi } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
@@ -162,6 +163,8 @@ it('migrates a pre-Academy save without inventing starts for league games alread
 });
 
 it('counts accepted kickoff starters through fast-forward and watched match commits', async () => {
+
+  replayBeforeRunningLines();
   profile();
   const state = await active();
   const players = state.lineup.starters.slice(0, 3).map(id => state.squad.find(player => player.id === id)!);

@@ -4,6 +4,8 @@
 // binned man walks off and then sits in his side's bin.
 // The interchange (seed 3) and sin-bin seeds were chosen on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, it, expect, onTestFinished } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -74,6 +76,10 @@ describe('the referee (#642)', () => {
           const q = a.players.find((r) => r.side === p.side && r.slot === p.slot)!;
           return Math.hypot(p.x - q.x, p.y - q.y) > 4;
         }).length;
+        // bindScrum also places a lone late arrival when formation times out
+        // (seed 52, tick 746). Only the transition onto the marks is a cut.
+        if (placed > 0 && b.phase?.kind === 'scrum' && b.players.some(p => p.pose === 'scrumBind')
+          && !a.players.some(p => p.pose === 'scrumBind')) continue;
         if (placed < 6) worst = step;
       }
     }
@@ -180,7 +186,7 @@ describe('the bench and the sin bin (#642)', () => {
 
   it('seats the four reserves at kick-off, and an interchange swaps who is sitting', () => {
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the interchange this seed contains, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
+    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     // Keep enough play for the existing fatigue/substitution thresholds.
     const sim = new LiveSim(home, away, 3, { length: { halves: 2, halfMinutes: 7 } });
     const first = benchSeated(home, 'home', sim.snapshot());
@@ -249,9 +255,9 @@ describe('the bench and the sin bin (#642)', () => {
     current.whistle();
     cycle(current);
     const historical = (seed: number) => cycle(new LiveSim(home, away, seed, { length }));
-    const shiftOff = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try { historical(27); } finally { shiftOff(); }
-    const restore = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
       historical(6);
       const diveOff = applyTuning({ 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'penalty.advantageTicks': 0 });

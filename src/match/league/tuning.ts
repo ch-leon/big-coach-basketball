@@ -31,7 +31,7 @@ import { KICK_CONTEST } from './kickContest';
 import { KICK_RETURN } from './live/kickReturn';
 import { LAST_TACKLE, SECOND_KICKER } from './lastTackle';
 import { CHASE } from './chase';
-import { LONG_KICK, WING_BOMB } from './tactics';
+import { LONG_KICK, RUNNING_LINES, WING_BOMB } from './tactics';
 import { HELD_UP, WRESTLE } from './wrestle';
 import { GOAL_LINE_STAND } from './goalLineStand';
 import { CORNER_COVER } from './cornerCover';
@@ -79,6 +79,7 @@ export const KNOBS = {
   goalLineStand: GOAL_LINE_STAND,
   cornerCover: CORNER_COVER,
   lapse: LAPSE,
+  runningLines: RUNNING_LINES,
   traits: TRAIT_PTS,
   edge: EDGE_COST,
   presets: PRESET_TABLES,

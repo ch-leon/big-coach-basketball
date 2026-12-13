@@ -1,4 +1,5 @@
 import { gearDef, type GearId } from './data/gear';
+import { applyTuning } from './match/league/tuning';
 import { grantGear } from './systems/gear';
 import { handOverSignedSponsorGear } from './systems/sponsors';
 import Phaser from 'phaser';
@@ -339,10 +340,12 @@ async function boot(): Promise<void> {
     const w = window as unknown as {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
-      __nrlGrantGear?: (id: GearId) => void;
+      __nrlGrantGear?: (id: GearId) => void; __nrlTune?: (knobs: Record<string, number>) => void;
       __nrlShowCardWeek?: (cardId: string) => string | null;
     };
     w.__nrlGame = g;
+    // Replays a recorded run on the tuning it was recorded under (the webkit playtest's seeded scenes).
+    w.__nrlTune = knobs => { applyTuning(knobs); };
     w.__nrlState = () => getState();
     w.__nrlShowCard = plantPending;
     // Plant gear for the Kit bag journey until its rewards are wired (#1012).

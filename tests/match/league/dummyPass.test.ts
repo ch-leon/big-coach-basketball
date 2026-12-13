@@ -1,5 +1,7 @@
 // The dummy-and-go plays are found on seeds chosen on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import type { ContactPlayer, Snapshot } from '../../../src/match/core/snapshot';
 import { labSheet } from '../../../src/match/lab/sheets';
@@ -48,6 +50,7 @@ describe('dummy-and-go in ordinary play', () => {
   }
 
   it('keeps the ball in the reaching hands while drawing the defender across and breaking the line', () => {
+    replayBeforeRunningLines();
     // Chasing late (#651, engine revision 30) moved seed 27's late fake (7584, break at 7600); the first
     // bite that draws its defender across and breaks the line in seeds 1–80 is now seed 3 at 2842 (break at 2875).
     breaksLine(3, 2842, 2875);
@@ -56,6 +59,7 @@ describe('dummy-and-go in ordinary play', () => {
   });
 
   it('lets a defender who stayed square make a normal tackle and finish the fake at contact', () => {
+    replayBeforeRunningLines();
     // Seed 1's square at 4695 was the draft's witness. On the previous engine seed 6 stayed square at 4050.
     // Seeds 1–12, Reapers v Crocs: the first square dummy that is tackled by that defender is seed 5 at 1077
     // (contact at 1080, tackle at 1092). With only the shift off, seed 6 at 4050 is still that tackle
@@ -83,6 +87,7 @@ describe('dummy-and-go in ordinary play', () => {
   });
 
   it('restores the ordinary carry when the attempt knob is off', () => {
+    replayBeforeRunningLines();
     const restore = applyTuning({ 'live.dummyChance': 0 });
     try {
       for (const [seed, tick] of [[27, 7584], [2, 6366], [2, 2607], [5, 1077], [6, 4050]] as const) {

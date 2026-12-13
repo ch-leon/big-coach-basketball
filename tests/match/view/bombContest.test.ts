@@ -1,5 +1,7 @@
 // The contested bombs are found on seeds/ticks recorded on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { Side, Snapshot } from '../../../src/match/core/snapshot';
@@ -243,6 +245,7 @@ describe('contested open-play bombs', () => {
   });
 
   it('raises the hands as a lone fullback runs under a long punt', () => {
+    replayBeforeRunningLines();
     const sim = new LiveSim(labSheet(DEFAULT_HOME), labSheet(DEFAULT_AWAY), 4);
     const picturesBeforeCatch: Snapshot[] = [];
     let longPunt = false;
@@ -326,6 +329,7 @@ describe('contested open-play bombs', () => {
   });
 
   it('stages a contested catch in ordinary match play using the sim snapshots', () => {
+    replayBeforeRunningLines();
     // Diggers v Scorpions seed 27 stages a catch at 495. The lab's seed 1 stages one at 554.
     // The open-play dummy moves the earlier fixtures. With it off, Diggers seed 19 and the
     // lab's seed 26 still stage. Seed 20 was listed after those two, so the old test returned

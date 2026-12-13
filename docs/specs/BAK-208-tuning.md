@@ -44,6 +44,8 @@ result. Keep it in step with the code: when a constant changes, change the row.
 | `BODY_RADIUS` | `body.ts` | 0.9 m | Separation radius for on-field bodies. |
 | `live.separatePasses` / `live.decideEveryTicks` | `live/knobs.ts` | 2 / 1 | How many times a tick bodies are pushed apart, and how often players re-pick targets: speed knobs, §23. |
 | `live.carrySpeed` | `src/match/league/live/knobs.ts` | 0.95 | Carrier's top speed multiplier. 0.92 halved the tries; keep ≥ 0.94. |
+| `runningLines.on` | `src/match/league/tactics.ts` | 1 | Ordinary carriers can run straight or into a nearby seam based on projected defender movement. |
+| `runningLines.lookaheadS` / `runningLines.minGainM` | `tactics.ts` | 1.2 s / 0.5 m | Forecast window and minimum improvement in closest defender clearance over the existing route. |
 | `live.burstTicks` | `live/knobs.ts` | 16 | After a break, step or fend the carrier sprints (gas permitting) at least this long. The old ×1.15 burst is retired (F2, §10a); `gas.breakBurst` brings it back for experiments. |
 | `live.immuneTicks` | `live/knobs.ts` | 8 | Can't be tackled this long after beating a man. |
 | `live.beatenCooldown` | `live/knobs.ts` | 30 | A beaten tackler sits out before committing again. |
@@ -196,6 +198,7 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `kickReturn.readS` / `kickReturn.clearanceM` | `live/kickReturn.ts` | 0.35 s / 1.8 m | Read the chase this far along each defender's current movement and pick the run with the most clearance. It needs more than 1.8 m. |
 | `kickReturn.supportWideM` / `kickReturn.supportDepthM` | `live/kickReturn.ts`, `live/positioning.ts` | 4 / 2.5 m | The two nearest available players run to points this far on either flank and behind the catcher. If both start at least half the width to one side and have room, or the catcher is near touch, space them this far apart on the same side. |
 | `live.fullbackDeepM` / `live.fullbackLastM` | `live/knobs.ts` | 16 / 24 m | Fullback depth behind the line; he goes to the landing spot as the kicker shapes. |
+| `live.fullbackEarlyPull` | `live/knobs.ts`, `live/positioning.ts` | 0.25 | Share of the ball's lateral offset from centre that a fullback covers while holding his depth during ordinary open play (not inside a tackle or ruck) on every tackle except the last two (tackles 1–3 of a five-tackle set). Lower values hold him closer to the middle until he is committed. |
 | `live.chaseThroughM` | `live/knobs.ts` | 2 m | Chasers run flat out until this close. |
 | `live.grubberChaseFromM` | `live/knobs.ts` | 24 m | Inside this, the wingers start the grubber chase on the second-last tackle. The fullback joins once the kick is aimed. 28 m (25 Oct, first cut) put a try on too many of them. |
 | `live.grubberChaseDepthM` | `live/knobs.ts` | 10 m | The chase does not sit closer than this to the try line until the kick is aimed. |

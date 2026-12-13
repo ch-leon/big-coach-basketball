@@ -6,6 +6,8 @@
 // like a shift.
 // The lab's named seeds/ticks (seed 3 tick 688, seed 2 tick 2519) were recorded on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, it, expect, afterEach } from 'vitest';
 import { LIVE, LiveSim, type LiveOptions } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
@@ -187,6 +189,7 @@ describe('no plays: the match it always was', () => {
 
 describe('the launch and the script (plan §3.3)', () => {
   it('a block play launches at tackle 2 in the attacking half and the second-row takes the pass', () => {
+    replayBeforeRunningLines();
     // The first seed whose launch there completes. It was pinned (seed 7 after #625, then seed 3 after the
     // weighted receiver, #649, at tick 1791 before the last-tackle call, #650); held up at the line (#652)
     // on top left seed 3 without such a launch, so it is searched for, as on the attack-shapes branch.
@@ -266,6 +269,7 @@ describe('the launch and the script (plan §3.3)', () => {
   }, 60_000);
 
   it('an intercept flies to the lane defender', () => {
+    replayBeforeRunningLines();
     const reachesDefender = (seed: number) => {
       const sim = new PlaySim(flat(['block-play', 'second-man']), A, seed, { length: { halves: 1, halfMinutes: 7 } });
       sim.force = 0.0001;
@@ -441,6 +445,7 @@ describe('the lab and the harness', () => {
   // and advantage off, seed 22 is still tick 2579. Revision 26 had a home inside-ball breakdown at tick 2519 on seed 2.
   // Revision 28 moves the home block play breakdown to seed 1.
   it('the lab’s named seeds: a block play launched (seed 3, tick 688) and a home block play breakdown (seed 1, tick 14119)', () => {
+    replayBeforeRunningLines();
     const lab = (seed: number): PlaySim =>
       new PlaySim(withPlays({ ...labSheet(DEFAULT_HOME, 'gen', { attack: 'grind' }), rotation: 'standard' }, true), withPlays({ ...labSheet(DEFAULT_AWAY, 'gen', {}), rotation: 'standard' }, true), seed, { energy: LEGS_ENERGY.fresh, weather: 'clear', calls: [] });
     const one = lab(3);

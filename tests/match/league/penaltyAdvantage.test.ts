@@ -1,5 +1,7 @@
 // The advantage passages are found on seeds chosen on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { afterEach, describe, expect, it } from 'vitest';
 import { labSheet } from '../../../src/match/lab/sheets';
 import { LiveSim } from '../../../src/match/league/live';
@@ -21,7 +23,7 @@ class AdvantageMatch extends LiveSim {
 /** These measured clip endpoints belong to the rules in play when penalty advantage shipped. */
 function historicalPassage(seed: number, from: number, to: number) {
   // Chasing late (#651) came after it too.
-  const restoreScrums = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0 });
+  const restoreScrums = applyTuning({ 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0 });
   try {
     const sim = new AdvantageMatch(seed);
     const ticks = [];

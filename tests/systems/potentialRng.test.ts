@@ -1,5 +1,7 @@
 // The season RNG stream values were pinned with matches played on the 100m field.
 import '../helpers/stagedReplay';
+import '../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // Stored ceilings and weekly player-page reads preserve the season RNG stream.
 import { describe, it, expect } from 'vitest';
@@ -105,7 +107,7 @@ describe('the rng stream (#369)', () => {
       expect(viewed.seed).toBe(control.seed);
       if (ai === 0) {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
-        const dummyOff = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 });
+        const dummyOff = applyTuning({ 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 });
         try {
           expect(season(false).seed).toBe(SCRUM_OFF_AFTER_SEASON);
           const coverOff = applyTuning({ 'cornerCover.on': 0, 'penalty.advantageTicks': 0, 'shapes.openSide.on': 0 });

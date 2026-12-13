@@ -5,7 +5,7 @@
 import { ROLES } from '../league/roles';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../league/presets';
 import { STAND_OUTCOMES } from '../league/goalLineStand';
-import { SIDE_COUNTS, MATCH_MINUTES, stat, type CellResult, type CountKey, type Stat, type WatchStats } from './measure';
+import { SIDE_COUNTS, MATCH_MINUTES, stat, type CellResult, type CountKey, type MatchSample, type Stat, type WatchStats } from './measure';
 import { LAST_TACKLES, ORIGINS, TAP_ORIGINS } from './watch';
 
 /**
@@ -119,6 +119,7 @@ export function reportMarkdown(r: ReportInput): string {
       out.push('');
     }
     const columns: CountKey[] = [...COLUMNS];
+    if (base.counts.cleanBreaks) columns.splice(columns.indexOf('lineBreaks') + 1, 0, 'cleanBreaks');
     if (base.counts.stands) columns.push('stands', 'ankleTaps', 'savesOrHolds', 'bombLeft', 'bombRight', 'fiveEighthKicks', 'fullbackKicks', 'multiKickerSides', 'lastLong', 'lastBomb', 'lastCross', 'lastChip', 'lastGrubber');
     if (base.counts.bombDuels) columns.push('bombDuels', 'crossFieldDuels');
     if (base.counts.kickingPlayers) columns.push('kickingPlayers', 'sidesWithTwoKicks', 'bothSidesShared');
@@ -143,7 +144,7 @@ export function reportMarkdown(r: ReportInput): string {
       out.push(`| ${row.variant} | ${cells.join(' | ')} | ${pct(row.homeWin)}${row.draw > 0 ? ` (${pct(row.draw)} drawn)` : ''} |${side} ${row.wrestleSecs.toFixed(2)} | ${legsEnd(row)} |`);
     }
     out.push('');
-    out.push(...watchTable(rows, base), ...tapTable(rows), ...goalLineTable(rows));
+    out.push(...breakRunTable(rows), ...watchTable(rows, base), ...tapTable(rows), ...goalLineTable(rows));
     const prev = r.previous?.filter((x) => x.scenario === sc) ?? [];
     if (prev.length) {
       for (const row of rows) {
@@ -169,6 +170,29 @@ export function reportMarkdown(r: ReportInput): string {
   const secs = r.results.reduce((a, x) => a + x.ms, 0) / 1000;
   out.push(`_${r.results.length} cells in ${secs.toFixed(0)} s._`, '');
   return out.join('\n');
+}
+
+/** Raw per-match results, including the reverse fixture when a plan asks for it. */
+function breakRunTable(rows: readonly CellResult[]): string[] {
+  if (!rows.some((r) => r.matchSamples?.length)) return [];
+  const lines = [
+    '### Breaks and finishes across all recorded fixtures', '',
+    'Both teams combined, including the reverse match when played. Close means within six points with a minute left.', '',
+    '| Variant | Matches | Clean breaks | Another 10 m clear | Fullback first | Tries | Points | No tries | Close | Final margin | Offloads |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+  ];
+  for (const { variant, matchSamples: samples } of rows) {
+    if (!samples?.length) continue;
+    const mean = (value: (sample: MatchSample) => number) => stat(samples.map(value)).mean;
+    const values = [
+      variant, samples.length, mean(s => s.cleanBreaks).toFixed(2), mean(s => s.clearRun10).toFixed(2),
+      mean(s => s.fullbackFirst).toFixed(2), mean(s => s.tries).toFixed(2), mean(s => s.points).toFixed(2),
+      pct1(mean(s => Number(!s.tries))), pct1(mean(s => s.closeLate)),
+      mean(s => Math.abs(s.homeMargin)).toFixed(2), mean(s => s.offloads).toFixed(2),
+    ];
+    lines.push('| ' + values.join(' | ') + ' |');
+  }
+  return [...lines, ''];
 }
 
 function eventComparison(before: CellResult, after: CellResult): string[] {

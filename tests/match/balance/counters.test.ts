@@ -1,5 +1,7 @@
 // The two-seed cell's results were recorded on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { POSITIONS } from '../../../src/data/player';
 import { cellsOf, checkPlan, POSITION_GROUPS, type Plan, type SideSpec } from '../../../src/match/balance/plan';
@@ -112,7 +114,7 @@ describe('tracked counter measurements', () => {
     // loss/win pair is seeds 11 and 12. Seed 3 supplies a neutral one-minute draw
     // (seed 2 before #649). This two-sample fixture checks aggregation mechanics, not match balance.
     // Keep the known outcomes for the arithmetic check when the new dummy changes those matches.
-    const tiny = { ...cell, variant: { ...cell.variant, tuning: { 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 } } };
+    const tiny = { ...cell, variant: { ...cell.variant, tuning: { ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 } } };
     const first = measureCell(tiny, 1, 4, 11);
     const second = measureCell(tiny, 1, 4, 12);
     const both = measureCell(tiny, 2, 4, 11);
@@ -126,8 +128,8 @@ describe('tracked counter measurements', () => {
     expect(first.pointsShare!.se).toBe(0);
   });
   it('opts into matrix and per-side tables, leaving the legacy report unchanged', () => {
-    // Seed 3: a one-minute draw (seed 2 before the weighted receiver, #649).
-    const result = measureCell(cellsOf(plan({}))[0]!, 1, 1, 3);
+    // Seed 3 is a one-minute draw on revision 33. Keep that draw for the matrix formatting check.
+    const result = measureCell(cellsOf({ ...plan({}), base: BEFORE_RUNNING_LINES })[0]!, 1, 1, 3);
     const input = { plan: plan({}), meta: {}, results: [result] };
     const legacy = reportMarkdown(input);
     const { pointsShare: _share, trackedCounts: _tracked, opponentCounts: _opponent, ...old } = result;

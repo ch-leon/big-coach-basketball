@@ -3,7 +3,8 @@
 // kicks in flight, loose balls, rucks and dead time (holdTackle), and the overlay's
 // chip writes the page only when its words change (TackleChip). Every expected
 // label is built from SET_TACKLES: Nines and full sets read it from the league.
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { bus } from '../../../src/core/events';
 import { DEFAULT_HOME, DEFAULT_AWAY, labSheet } from '../../../src/match/lab/sheets';
 import type { ReplayCall } from '../../../src/match/view/highlights';
@@ -228,6 +229,7 @@ it('a seed-pinned match: the chip is up on ≥99% of ticks, right with the ball 
 }, 60000);
 
 describe('a highlight in the watched match', () => {
+  beforeEach(() => { replayBeforeRunningLines(); });
   function watch(seed: number, resumeAt: number, speed: 1 | 8 = 1) {
     const offerReplay = vi.fn<(_onTap: () => void, _call: ReplayCall) => void>();
     const lineHeld = vi.fn(), setReplaying = vi.fn(), caughtUp = vi.fn(), setTackle = vi.fn();

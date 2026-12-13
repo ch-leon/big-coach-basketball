@@ -46,7 +46,7 @@ The original seven-pass recording used `d70989b`. Its timestamps no longer descr
 
 ## The first playable passage
 
-Use the ordinary camera on `/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470`. Use clear conditions, fresh legs, default rotation and no extra coach calls. This window was checked on [7b502fc](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458). When main changes, verify the passage again and annotate any new cues with the tested SHA.
+Use the ordinary camera on `/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6`. The link restores revision 33 running lines and early fullback positioning for the one-on-one tackle. Use clear conditions, fresh legs, default rotation and no extra coach calls. This window was checked on [7b502fc](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458). When main changes, verify the passage again and annotate any new cues with the tested SHA.
 
 | Ticks | What happens | What to check |
 | --- | --- | --- |

@@ -69,9 +69,9 @@ describe('penalties and six-again in the live sim', () => {
         expect(call.kind).toBe('penalty-choice');
         calls.add(call.detail!);
         // What comes next follows the call.
-        const next = seen.slice(i + 2).find((x) => ['penalty-goal', 'tap', 'touch', 'half-time', 'full-time'].includes(x.e.kind))!;
+        const next = seen.slice(i + 2).find((x) => ['penalty-goal', 'tap', 'quick-tap', 'touch', 'half-time', 'full-time'].includes(x.e.kind))!;
         if (call.detail === 'goal') expect(next.e.kind).toBe('penalty-goal');
-        if (call.detail === 'tap') expect(next.e.kind).toBe('tap');
+        if (call.detail === 'tap') expect(['tap', 'quick-tap']).toContain(next.e.kind);
         if (call.detail === 'touch') {
           expect(next.e.kind).toBe('touch');
           expect(next.e.detail).toBe('penalty');

@@ -1,3 +1,4 @@
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../../src/core/events';
 import type { MatchRunReply } from '../../../src/match/league/match';
@@ -110,6 +111,8 @@ const beforeGoldenPoint = (pb: LivePlayback) => pb.half === 2 && (pb.controlPict
 const duringGoldenPoint = (pb: LivePlayback) => pb.half === 3 && (pb.controlPicture.clock?.seconds ?? 0) >= 10;
 
 it('keeps the full-time clock and period through local and worker Skip', async () => {
+
+  replayBeforeRunningLines();
   setupOverlayDom();
   const worker = await setupWorker();
   const fixture = { homeId: 'H', awayId: 'A', round: 1 };

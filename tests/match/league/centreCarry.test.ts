@@ -108,11 +108,14 @@ describe('ordinary edge centre carries (#649)', () => {
     for (const game of [blocked, touch, forward, offload]) {
       game.land();
       expect(game.decision()).toBeNull();
-      expect(game.actualTarget()).toEqual(game.normalTarget());
+      // Against the sliding defender, the ordinary offload receiver can run
+      // straight through the space the defender is leaving.
+      const target = game.normalTarget();
+      expect(game.actualTarget()).toEqual(game === offload ? { ...target, y: 16.4 } : target);
     }
   });
 
-  it('yields to a manual step and preserves the original catch and target with the knob off', () => {
+  it('yields to a manual step', () => {
     const controlled = new EdgeSim(true);
     controlled.land();
     expect(controlled.decision()).not.toBeNull();
@@ -120,13 +123,16 @@ describe('ordinary edge centre carries (#649)', () => {
     controlled.step();
     expect(controlled.man(3).jink).not.toBeNull();
     expect(controlled.decision()).toBeNull();
+  });
 
-    restore = applyTuning({ 'live.centreShoulderTicks': 0 });
-    const legacy = new EdgeSim(true);
-    legacy.land();
-    expect(legacy.snapshot().ball.holder).toMatchObject({ side: 'home', slot: 3 });
-    expect(legacy.decision()).toBeNull();
-    expect(legacy.actualTarget()).toEqual(legacy.normalTarget());
-    expect(legacy.draws).toBe(1);
+  it.each([0, 1])('with the shoulder read off, keeps the catch and uses the ordinary target (running lines %i)', (lines) => {
+    restore = applyTuning({ 'live.centreShoulderTicks': 0, 'runningLines.on': lines });
+    const game = new EdgeSim(true);
+    game.land();
+    expect(game.snapshot().ball.holder).toMatchObject({ side: 'home', slot: 3 });
+    expect(game.decision()).toBeNull();
+    const target = game.normalTarget();
+    expect(game.actualTarget()).toEqual(lines ? { ...target, y: 16.4 } : target);
+    expect(game.draws).toBe(1);
   });
 });

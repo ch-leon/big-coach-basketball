@@ -1,5 +1,7 @@
 // The natural corner bombs are found on seeds chosen on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
 import type { BallState } from '../../../src/match/core/ball';
@@ -201,14 +203,14 @@ describe('ordinary attacking bombs to the winger’s corner (#650)', () => {
 
   it('finds both corners in ordinary seeded play without a coach call or a Lab aim', () => {
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the corner bombs these seeds contain, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
+    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     // Current natural kicks: Reapers/Wolves at tick 1071 on seed 19 and at 989 on seed 22.
     // The earlier high-corner clips retain the rules and tuning they were recorded with.
     const chase = { attack: 'kick-chase' } as const;
     const reapers = labSheet('rival-reapers', 'gen', chase), wolves = labSheet('rival-wolves', 'gen', chase);
     const low = new BombSim(reapers, wolves, 19).firstCornerBomb(1_200, -1, 1);
     const high = new BombSim(reapers, wolves, 22).firstCornerBomb(1_050, 1, 1);
-    const restore = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 });
     let previous: ReturnType<BombSim['firstCornerBomb']>;
     try {
       previous = new BombSim(reapers, wolves, 32).firstCornerBomb(3_600, 1);
@@ -229,7 +231,7 @@ describe('ordinary attacking bombs to the winger’s corner (#650)', () => {
     if (!highBack) throw new Error('Expected a natural bomb to the high corner toward −x');
     expect(highBack.to.y).toBeGreaterThanOrEqual(FIELD_WIDTH - 12);
     expect(highBack.to.x - highBack.from.x).toBeLessThan(0);
-    const diveOff = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
+    const diveOff = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
     let seed42: ReturnType<BombSim['firstCornerBomb']>;
     try {
       seed42 = new BombSim(reapers, wolves, 42).firstCornerBomb(3_600, 1);

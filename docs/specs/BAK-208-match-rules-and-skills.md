@@ -209,6 +209,29 @@ read. The dummy takes a share of the existing carry roll after the pass decision
 Coach calls, manual controls and scripted plays use their usual paths.
 `live.dummyChance:0` restores the previous carry. See tuning §5.
 
+**Projected running lines** (revision 37, `runningLines.on:1`). On an ordinary
+carry, the runner weighs going straight or aiming for a nearby seam. He estimates
+his route with his current pace and turn rate and projects defenders along their
+current motion. He switches if the route gives him enough room to avoid contact
+and more clearance than his usual running line. Pass decisions and contact use
+the existing rules. See tuning §2.
+
+**Early fullback positioning** (revision 37). While the ball is in open play
+(not during a tackle or ruck) on every tackle except the last two, the
+uncommitted fullback holds closer to the middle; he returns to the old 0.6 pull
+inside tackles and rucks, so the balance figures below measure exactly this. At the new
+`live.fullbackEarlyPull` default of 0.25, a ball 20 m off centre draws him
+5 m across instead of 12 m. Depth, committed pursuit, kick cover and the
+16 m clean-break threshold stay the same.
+
+**Decision, 12 December 2026, accepted.** Enable both changes to give the
+viewer more breaks and tries. The [paired comparison](https://github.com/ch-leon/nrl-sim/pull/1262)
+on revision 33 used 100 Normal seeds both ways. Clean breaks rose from 0.28
+to 1.05 and points from 12.78 to 18.16 per match. The trade-off is fewer
+games finishing within six (63.5% to 43%) and fewer offloads (4.00 to 3.21).
+Keep tackle odds and ball-watching unchanged. To reproduce the previous
+movement in the Lab set `runningLines.on:0,live.fullbackEarlyPull:0.6`.
+
 ### 4.3 Catch (kicks) — *first slice implemented (lab feedback round 2)*
 A kick hangs for its flight time (2√(2·peak/g): a 12 m kick ≈ 3.1 s, a bomb ≈ 4 s), so
 chasers and catchers can get under it. **Whoever is nearest the landing point within

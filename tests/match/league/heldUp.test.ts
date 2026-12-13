@@ -3,6 +3,8 @@
 // little drive left under the first rule, heldUp.oneManFight 0.35). One roll, only then; off (heldUp.on 0) plays as before.
 // The 'off' fingerprint (pinned from main at 5b7d08c3) and staged seeds were recorded on the 100m field.
 import '../../helpers/stagedReplay';
+import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
 import { TICK_S } from '../../../src/match/core/engine';
@@ -106,7 +108,7 @@ describe('held up: in the sim', () => {
     // pins were a65edf9's, and with the last-tackle call off too the match is still a65edf9's (below).
     // Early DH commitment (#672), attacking structures (#649), the centre shoulder
     // read, later kicking mechanics, kick returns, quick taps, goal-line stands, the dummy and advantage are off for the historical fingerprints.
-    const historical = { 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'heldUp.on': 0, 'live.dhDecisionLeadTicks': 0, 'shapes.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'quickTap.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 };
+    const historical = { 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'heldUp.on': 0, 'live.dhDecisionLeadTicks': 0, 'shapes.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'quickTap.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 };
     withTuning(historical, () => {
       expect(play(31)).toEqual({ events: 122, home: 4, away: 10, draws: 813, heldUp: 0 });
       expect(play(13)).toEqual({ events: 147, home: 10, away: 10, draws: 725, heldUp: 0 });

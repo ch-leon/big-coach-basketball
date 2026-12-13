@@ -3,6 +3,7 @@
 // support runners hold their lines, where a kick is aimed. No state; the
 // live sim feeds positions in and gets targets out.
 import { FIELD_LENGTH, FIELD_WIDTH, MID_Y } from '../core/field';
+import { arrive, type Body } from '../core/body';
 import { clamp, dist, type Vec } from '../core/vec';
 
 /** The carrier aims this far ahead of himself. */
@@ -30,6 +31,71 @@ export function gapTarget(carrier: Vec, dir: 1 | -1, defenders: readonly Vec[]):
   else if (a) y = carrier.y + (carrier.y >= a.y ? 1 : -1) * 4;
   y = clamp(y, carrier.y - MAX_DRIFT_M, carrier.y + MAX_DRIFT_M);
   return { x: carrier.x + dir * LOOKAHEAD_M, y: clamp(y, 1.5, FIELD_WIDTH - 1.5) };
+}
+
+export const RUNNING_LINES = {
+  on: 1,
+  lookaheadS: 1.2,
+  minGainM: 0.5,
+};
+
+type MovingDefender = Pick<Body, 'pos' | 'vel'>;
+const RUN_SAMPLES = 4;
+
+/** The closest the runner comes to a tackle along this route. Project defenders
+ * along their current motion and allow for the runner's actual turn rate. */
+function routeClearance(carrier: Body, target: Vec, speed: number, defenders: readonly MovingDefender[]): number {
+  const step = RUNNING_LINES.lookaheadS / RUN_SAMPLES;
+  const runner = { ...carrier };
+  let clearance = Infinity;
+  for (let i = 1; i <= RUN_SAMPLES; i++) {
+    arrive(runner, target, step, { through: true, maxSpeed: speed });
+    runner.pos = {
+      x: runner.pos.x + runner.vel.x * step,
+      y: runner.pos.y + runner.vel.y * step,
+    };
+    const time = i * step;
+    for (const d of defenders) {
+      const dx = d.pos.x + d.vel.x * time - runner.pos.x;
+      const dy = d.pos.y + d.vel.y * time - runner.pos.y;
+      clearance = Math.min(clearance, dx * dx + dy * dy);
+    }
+  }
+  return Math.sqrt(clearance);
+}
+
+/** Try straight ahead and the seams between nearby defenders. Keep the usual
+ * line unless a candidate clears tackle reach and improves on it. */
+export function runningLineTarget(
+  carrier: Body, dir: 1 | -1, defenders: readonly MovingDefender[], usual: Vec, speed: number, reach: number,
+): Vec {
+  const { lookaheadS, minGainM } = RUNNING_LINES;
+  if (lookaheadS <= 0) return usual;
+  const ahead = defenders.filter(({ pos }) => {
+    const dx = (pos.x - carrier.pos.x) * dir;
+    return dx > 0 && dx < GAP_RANGE_M;
+  });
+  if (!ahead.length) return usual;
+
+  const lanes = ahead.map(({ pos, vel }) => pos.y + vel.y * lookaheadS / 2).sort((a, b) => a - b);
+  const candidates = [carrier.pos.y];
+  for (let i = 1; i < lanes.length; i++) {
+    const y = (lanes[i - 1]! + lanes[i]!) / 2;
+    if (Math.abs(y - carrier.pos.y) <= MAX_DRIFT_M) candidates.push(y);
+  }
+
+  let best = usual;
+  let bestClearance = Math.max(reach, routeClearance(carrier, usual, speed, ahead) + minGainM);
+  for (const y of candidates) {
+    const target = { x: usual.x, y: clamp(y, 1.5, FIELD_WIDTH - 1.5) };
+    if (target.y === usual.y) continue;
+    const clearance = routeClearance(carrier, target, speed, ahead);
+    if (clearance > bestClearance) {
+      best = target;
+      bestClearance = clearance;
+    }
+  }
+  return best;
 }
 
 export interface Candidate {

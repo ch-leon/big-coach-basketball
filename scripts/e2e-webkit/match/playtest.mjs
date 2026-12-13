@@ -50,7 +50,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     labSheets = await page.evaluate(() => {
@@ -63,7 +63,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 4, revision 34 on 60m: contested jumper at tick 4420 after a planted take.
+        // Seed 4, revision 34 on 60m, with the lines knobs of the Lab URL replaying that run: contested jumper at tick 4420 after a planted take.
         // A third fielder can collect on their feet, so require the winner to be a planted jumper.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
@@ -245,6 +245,8 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   // Play the Lab sides through the real Match scene without a career fixture.
   // Catch each call on the smallest phone, before a following play can replace it.
   if (labSheets) {
+    // The reload after the Lab dropped its knobs: replay these runs on the pre-lines tuning again.
+    await page.evaluate(() => window.__nrlTune({ 'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6 }));
     await page.setViewportSize({ width: 568, height: 320 });
     await page.evaluate(() => {
       document.documentElement.setAttribute('data-text-size', 'larger');
@@ -306,7 +308,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) await step('grubber-pickup', async () => {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {

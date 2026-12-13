@@ -1,5 +1,6 @@
 // The main snapshots and the Open Cup tie in this file were recorded on the 100m field.
 import '../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { afterEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
 import { STAT_MAX } from '../../src/config';
@@ -369,7 +370,7 @@ describe('one-match boosters', () => {
 
   it('names and uses a League final when it is the next match', async () => {
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the final this career reaches, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
+    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     const state = await beforeLeagueMatch(573);
     setState({ squad: state.squad.map(p => ({ ...p, injuryRisk: 1, stats: {
       speed: 80, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90,
@@ -525,8 +526,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   const legacyCareer = { ...career, settings: legacySettings };
-  // Revision 35 (#1460) changes sin-bin contact in the preseason trials. Both
-  // careers change, while the opening League matches and rival sheets stay identical.
+  // Revision 37 combines the on-field separation fix with projected runs and early fullback cover.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();
