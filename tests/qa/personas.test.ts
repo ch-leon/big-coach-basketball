@@ -1,3 +1,4 @@
+import { revision33Odds } from '../helpers/revision33';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
 import { readFileSync } from 'node:fs';
@@ -109,6 +110,7 @@ describe('AI personas (#534)', () => {
   }, 60_000);
 
   it('League persona coaches have a sit-down whenever one can run, cheapest sponsor first, beside their outreach (#1025)', async () => {
+    onTestFinished(revision33Odds());
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the sit-down order the match results lead to, so it plays without it.
     onTestFinished(applyTuning({ 'lapse.on': 0 }));
     // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.

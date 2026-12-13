@@ -1,5 +1,5 @@
 // Event fingerprints and staged seeds in this file were recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SHAPES, chooseShape, shapeEdge, shapeTarget, shapeWeights, packetSlots, type ShapeKind } from '../../../src/match/league/attackingShapes';
 import { LiveSim } from '../../../src/match/league/live';

@@ -1,5 +1,5 @@
 // The natural corner bombs are found on seeds chosen on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
 import type { BallState } from '../../../src/match/core/ball';

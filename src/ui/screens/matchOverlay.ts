@@ -22,6 +22,7 @@ import type { RosterEntry } from '../../sim/events';
 // card (matchReport.ts) takes over. Both are removed on destroy (the scene's
 // teardown when leaving), which hands the dock back.
 import { SET_TACKLES } from '../../config';
+import type { ReplayCall } from '../../match/view/highlights';
 import { newReplayOffer, stepReplayOffer, type ReplayOffer } from '../../match/view/replay';
 import { el, button, mount, ensureStyles, getRoot, segmented, type Segmented } from '../dom';
 import { bus } from '../../core/events';
@@ -255,7 +256,7 @@ export interface BannerText {
   who: string;
   /** "LIVE TEST FC · +4", "STORM · PENALTY GOAL · +2". */
   sub: string;
-  tone: 'score' | 'miss' | 'bin';
+  tone: 'score' | 'miss' | 'bin' | 'stand';
 }
 
 /** The banner for a scoring attempt: the headline as one big word, the kind and points on the team line. */
@@ -1135,10 +1136,12 @@ export interface BallWords {
   label: string;
   mine: boolean;
   scrum?: boolean;
+  shot?: 'Conversion' | 'Penalty goal';
 }
 
 /** The chip's words with whose ball: "YOUR BALL · TACKLE 2/5". */
 export function ballLabel(count: number, ball: BallWords | null | undefined): string {
+  if (ball?.shot) return `${ball.label} · ${ball.shot}`;
   if (ball?.scrum) return `${ball.label} · SCRUM`;
   return ball ? `${ball.label} · ${tackleLabel(count)}` : tackleLabel(count);
 }
@@ -1168,7 +1171,7 @@ export class TackleChip {
     const hidden = count === null || this.over;
     if (!hidden) {
       const text = ballLabel(count!, ball);
-      const last = !ball?.scrum && count === SET_TACKLES - 1;
+      const last = !ball?.scrum && !ball?.shot && count === SET_TACKLES - 1;
       if (text !== this.text) this.el.textContent = this.text = text;
       if (last !== this.last) this.el.classList.toggle('nrl-mo-tackle-last', (this.last = last));
       const theirs = ball ? !ball.mine : null;
@@ -1210,13 +1213,17 @@ export interface MatchOverlayHandle {
   /** Remove the overlay and unsubscribe all bus handlers. Idempotent. */
   destroy(): void;
   /** Completed tackles before this play, or null while there is no meaningful count; `side`, whose set it is. */
-  setTackle?(count: number | null, side?: 'home' | 'away', scrum?: boolean): void;
+  setTackle?(count: number | null, side?: 'home' | 'away', scrum?: boolean, stakes?: string, shot?: BallWords['shot']): void;
+  /** Discard historical announcements once the resumed match has caught up. */
+  caughtUp?(): void;
+  /** Repeat sets ended with the attack losing the ball. */
+  lineHeld?(defence: 'home' | 'away', sets: number): void;
   /** The live sim's running clock (match seconds and half), finer than the events' whole minutes. */
   setClock(matchSeconds: number, half: 1 | 2 | 'gp'): void;
   /** Coach calls made and paid off, home and away, for the stats panel. */
   setCalls?(made: Readonly<Record<'home' | 'away', number>>, paid: Readonly<Record<'home' | 'away', number>>): void;
-  /** Show Replay for eight seconds after a try (N15.5). Tapping hides it and calls `onTap`. */
-  offerReplay(onTap: () => void): void;
+  /** Show Replay for eight seconds after a highlight (N15.5). Tapping hides it and calls `onTap`. */
+  offerReplay(onTap: () => void, call?: ReplayCall): void;
   /** How long the re-sim blocked the main thread, in ms. The page's perf read. */
   noteReplayBlock(ms: number): void;
   /** The picture is the replay: a REPLAY tag, cleared when the live view returns. */
@@ -1257,7 +1264,7 @@ export function cssHex(n: number): string {
   return `#${(n & 0xffffff).toString(16).padStart(6, '0')}`;
 }
 
-/** The countdown on the Replay try chip: whole seconds left, never 0 while it shows. */
+/** The countdown on the Replay chip: whole seconds left, never 0 while it shows. */
 export function replayCountdown(leftMs: number): number {
   return Math.max(1, Math.ceil(leftMs / 1000));
 }
@@ -1311,9 +1318,12 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   // The ball chip (SuperCOOKED 40): under the score bar, whose ball and the tackle count.
   const tackleEl = el('div', { class: 'nrl-mo-tackle', attrs: { role: 'status' } });
   const tackle = new TackleChip(tackleEl);
-  const ballWords = (side: 'home' | 'away', scrum: boolean): BallWords => {
+  const stakesEl = el('div', { class: 'nrl-mo-stakes', attrs: { role: 'status' } });
+  const stakesText = new HeldText(stakesEl);
+  const ballWords = (side: 'home' | 'away', scrum: boolean, shot?: BallWords['shot']): BallWords => {
     const mine = side === (opts.mine ?? 'home');
     const who = opts.mine ? (mine ? 'Your' : 'Their') : codes[side === 'home' ? 0 : 1];
+    if (shot) return { label: `${who} kick`, mine, shot };
     return { label: `${who} ${scrum ? 'feed' : 'ball'}`, mine, scrum };
   };
   const halfEl = el('span', { class: 'nrl-mo-half', text: '1H' });
@@ -1419,8 +1429,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const bannerSub = el('span', { class: 'nrl-mo-banner-sub' });
   const banner = el('div', { class: 'nrl-mo-banner', attrs: { role: 'status', 'aria-live': 'polite' } }, bannerHead, el('span', { class: 'nrl-mo-banner-text' }, bannerWho, bannerSub));
   banner.hidden = true;
+  // Let the golden-point banner make the call first. Keep the small reminder after it clears.
+  let reminder = '';
+  const showReminder = (): void => stakesText.set(!banner.hidden && reminder === bannerWho.textContent ? '' : reminder);
 
-  root.append(board, tackleEl, statsSheet, banner, bar);
+  root.append(board, tackleEl, stakesEl, statsSheet, banner, bar);
   mount(root);
 
   // The score bug's foot, for what hangs under it: the banner, the replay chip, the stats, the toasts.
@@ -1428,6 +1441,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const placeBoard = (): void => {
     boardFrame = 0;
     const b = board.getBoundingClientRect();
+    root.style.setProperty('--nrl-mo-score-right', `${Math.ceil(b.right)}px`);
     // What hangs under the bar (the banner, the replay chip, the stats, the toasts) goes under the ball chip too.
     document.documentElement.style.setProperty(SCORE_FOOT_VAR, `${Math.ceil(b.bottom)}px`);
     const chip = tackleEl.getBoundingClientRect();
@@ -1505,12 +1519,14 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   const hideBanner = (): void => {
     banner.hidden = true;
+    showReminder();
     banner.classList.remove('nrl-mo-banner-in');
     bannerWasTry = false;
     bannerTimer = null;
   };
   const holdBanner = (ms: number): void => {
     banner.hidden = false;
+    showReminder();
     if (bannerTimer) clearTimeout(bannerTimer);
     bannerTimer = setTimeout(hideBanner, ms);
   };
@@ -1590,8 +1606,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   const offEvent = bus.on('match:event', onEvent);
   const offStand = bus.on('match:goal-line-stand', ({ side }) => {
-    if (bannerWasTry || queued) return;
-    showMoment({ head: 'THIRD SET ON THE LINE', who: side === 'home' ? home.name : away.name, sub: '', tone: 'score' });
+    if (finalClock !== null || !banner.hidden || queued) return;
+    showMoment({ head: 'GOAL-LINE STAND', who: side === 'home' ? away.name : home.name, sub: 'Repeat set in the 20', tone: 'stand' });
     holdBanner(BANNER_MS.kick);
   });
   let offFinished: () => void = () => {};
@@ -1619,9 +1635,23 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       calls = { made: { ...made }, paid: { ...paid } };
       if (statsOpen) renderStats();
     },
-    setTackle(count: number | null, side?: 'home' | 'away', scrum = false): void {
+    caughtUp(): void {
+      queued = null;
+      burst = 0;
+    },
+    lineHeld(defence, sets): void {
+      if (finalClock !== null || queued || (!banner.hidden && banner.dataset.tone !== 'stand')) return;
+      showMoment({ head: 'LINE HELD', who: defence === 'home' ? home.name : away.name, sub: `${sets} sets. No try.`, tone: 'stand' });
+      holdBanner(BANNER_MS.kick);
+    },
+    setTackle(count, side, scrum = false, stakes = '', shot): void {
       const wasHidden = tackleEl.hidden;
-      tackle.show(finalClock === null ? count : null, side ? ballWords(side, scrum) : null);
+      tackle.show(finalClock === null ? count : null, side ? ballWords(side, scrum, shot) : null);
+      const next = tackleEl.hidden ? '' : stakes;
+      if (next !== reminder) {
+        reminder = next;
+        showReminder();
+      }
       // The chip came or went: what hangs under it moves with it.
       if (tackleEl.hidden !== wasHidden) scheduleBoard();
     },
@@ -1650,18 +1680,21 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       clockText.set(formatClockSeconds(matchSeconds, half === 'gp' ? 60 : 2 * halfMinutes));
       halfText.set(half === 1 ? '1H' : half === 2 ? '2H' : 'GP');
     },
-    offerReplay(onTap: () => void): void {
+    offerReplay(onTap, call): void {
       clearReplayOffer();
       // Still offered after the siren: at ×8 the last try's eight seconds often include full time.
       // A small chip under the banner (#348 M5), not a big button over play.
-      replayBtn = button('Replay try', () => {
+      const label = call?.label ?? 'Replay try';
+      replayBtn = button('', () => {
         clearReplayOffer();
         onTap();
       }, { class: 'nrl-mo-replay' });
       const count = el('span', { class: 'nrl-mo-replay-count', attrs: { 'aria-hidden': 'true' } });
       replayCount = new HeldText(count);
-      replayBtn.append(count);
-      replayBtn.setAttribute('aria-label', 'Replay try');
+      const caption = el('span', { class: 'nrl-mo-replay-caption', text: label });
+      if (call?.line) caption.append(el('span', { class: 'nrl-mo-replay-line', text: call.line }));
+      replayBtn.append(caption, count);
+      replayBtn.setAttribute('aria-label', call?.line ? `${label}. ${call.line}` : label);
       root.append(replayBtn);
       replayOffer = newReplayOffer();
       replayAt = performance.now();
@@ -1677,7 +1710,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       replayTag = null;
       statsNote.hidden = !on;
       if (on) {
-        // The banner still shows the try. Hide it while the score bug is rewound, and bring it back if its time has not run out.
+        // The banner may still show a later event. Hide it while the score bug is rewound, and bring it back if its time has not run out.
         banner.hidden = true;
         replayTag = el('div', { class: 'nrl-mo-replay-tag', text: 'REPLAY', attrs: { role: 'status' } });
         root.append(replayTag);
@@ -1702,7 +1735,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     setTrayOpen(on: boolean): void {
       root.classList.toggle('nrl-mo-tray-open', on);
       scheduleBoard();
-      // The Replay try chip steps out from over the tray at once, and back when it shuts (#348).
+      // The Replay chip steps out from over the tray at once, and back when it shuts (#348).
       tickReplay();
     },
     possession(): [number, number] {
@@ -1835,17 +1868,24 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 12px; box-sizing: border-box; border-radius: 12px; pointer-events: none;
   background: rgba(5, 7, 13, 0.85); color: var(--nrl-text); font: 700 0.75rem var(--nrl-f-label); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
 }
+/* A separate sibling keeps the tackle count still as the stakes change. */
+.nrl-mo-stakes {
+  position: fixed; top: calc(var(--nrl-mo-score-foot, 66px) + 6px); left: calc(16px + var(--nrl-safe-l) + 18.5em); z-index: 15;
+  display: flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; pointer-events: none;
+  background: var(--nrl-ink); color: var(--nrl-accent); font: 700 0.75rem var(--nrl-f-label); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.nrl-mo-stakes:empty, .nrl-mo-tackle[hidden] + .nrl-mo-stakes, .nrl-mo-tray-open .nrl-mo-stakes, .nrl-mo-final .nrl-mo-stakes { display: none; }
 .nrl-mo-tackle::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-accent); }
 .nrl-mo-tackle-theirs::before { background: var(--nrl-pos); }
 .nrl-mo-tackle[hidden], .nrl-mo-tray-open .nrl-mo-tackle { display: none; }
-@media (orientation: portrait) { .nrl-mo-tackle { display: none; } }
+@media (orientation: portrait) { .nrl-mo-tackle, .nrl-mo-stakes { display: none; } }
 .nrl-mo-tackle-last { background: var(--nrl-accent); color: var(--nrl-on-accent); }
 .nrl-mo-tackle-last::before { background: var(--nrl-on-accent); }
 .nrl-mo-bug { display: flex; height: 48px; }
 /* A phone on its side (390 tall or less): the bar and the chip close up, so a full tray fits under them unscrolled (#396). */
 @media (max-height: 400px) {
   .nrl-mo-bug { height: 44px; }
-  .nrl-mo-tackle { top: calc(var(--nrl-mo-score-foot, 62px) + 4px); height: 22px; }
+  .nrl-mo-tackle, .nrl-mo-stakes { top: calc(var(--nrl-mo-score-foot, 62px) + 4px); height: 22px; }
 }
 .nrl-mo-team { display: flex; align-items: stretch; }
 .nrl-mo-stripe { flex: 0 0 6px; width: 6px; }
@@ -2130,9 +2170,20 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-banner[data-tone="miss"] .nrl-mo-banner-head { background: var(--nrl-raised); color: var(--nrl-muted); }
 .nrl-mo-banner[data-tone="bin"] .nrl-mo-banner-head { background: var(--nrl-neg); }
 .nrl-mo-banner-text { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; padding: 0 16px 0 12px; }
-.nrl-mo-banner-who { font-family: var(--nrl-f-label); font-size: 1.1875rem; font-weight: 700; line-height: 1.1; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nrl-mo-banner-who { font-family: var(--nrl-f-label); font-size: 1.1875rem; font-weight: 700; line-height: 1.2; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-mo-banner-sub { font-family: var(--nrl-f-num); font-size: 0.6875rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-mo-banner-extra { color: var(--nrl-accent); }
+/* A stand happens in open play. Leave the contest in the middle of the pitch visible. */
+@media (orientation: landscape) and (min-width: 540px) {
+  .nrl-mo-banner[data-tone="stand"] {
+    top: calc(12px + var(--nrl-safe-t)); left: auto; right: calc(12px + var(--nrl-safe-r)); height: auto; min-height: 56px; padding: 2px 0;
+    max-width: calc(100vw - var(--nrl-mo-score-right, 55vw) - var(--nrl-safe-r) - 20px);
+    flex-direction: column; justify-content: center; border-left: 5px solid var(--nrl-accent); box-sizing: border-box;
+  }
+  .nrl-mo-banner[data-tone="stand"] .nrl-mo-banner-head { padding: 0 10px; font-size: min(0.9375rem, 17px); line-height: 1; background: none; color: var(--nrl-accent); }
+  .nrl-mo-banner[data-tone="stand"] .nrl-mo-banner-text { padding: 0 10px; }
+  .nrl-mo-banner[data-tone="stand"] .nrl-mo-banner-who { font-size: min(1rem, 18px); line-height: 1.2; }
+}
 .nrl-mo-banner-in { animation: nrl-mo-in-left var(--nrl-dur-fast) var(--nrl-ease-out) both; }
 /* Points: the scoring side's box flashes. Colour only, nothing moves, so it plays under reduced motion too (#597). */
 .nrl-mo-scored { animation: nrl-mo-scored 1.2s ease-out; }
@@ -2145,7 +2196,16 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   position: fixed; left: calc(16px + var(--nrl-safe-l)); top: calc(var(--nrl-mo-board, 60px) + 72px);
   z-index: 26; pointer-events: auto; min-height: 44px;
 }
+/* Leave the kicker's name clear under the score on a landscape phone. */
+@media (orientation: landscape) and (max-height: 450px) {
+  .nrl-mo-replay { top: max(calc(var(--nrl-mo-board, 60px) + 72px), 50dvh); }
+}
 .nrl-btn.nrl-mo-replay { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; border-radius: 12px; background: var(--nrl-ink); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip); }
+.nrl-mo-replay-caption { display: flex; flex-direction: column; align-items: flex-start; padding: 5px 0; line-height: 1.05; }
+.nrl-mo-replay-line {
+  max-width: min(14rem, 36vw); margin-top: 3px; text-align: left; white-space: normal; overflow-wrap: anywhere;
+  font: 600 0.875rem/1.25 var(--nrl-f-label); text-transform: none; letter-spacing: normal; color: var(--nrl-text-2);
+}
 .nrl-mo-replay[hidden] { display: none; }
 /* Never over the open coach tray (#348): it waits, hidden, for the tray to shut. */
 .nrl-mo-tray-open .nrl-mo-replay { display: none; }

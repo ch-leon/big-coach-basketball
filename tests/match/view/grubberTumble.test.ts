@@ -1,5 +1,5 @@
 // The real grubber followed here was found on a seed recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { bounceFlight, kickFlight, passFlight, rollFlight, type BallState } from '../../../src/match/core/ball';
 import { replayRange } from '../../../src/match/core/engine';

@@ -170,20 +170,18 @@ describe('traits in the live sim', () => {
     const pm = events(sheet('H', (i) => (i === 5 || i === 4 ? T('playmaker', 3) : undefined)), sheet('A'), SEEDS * 3, SECS);
     expect(count(pm, 'cut-out', 'home')).toBeGreaterThan(0);
     expect(count(control, 'cut-out')).toBe(0);
-    // Eight seeds (four until held up at the line, #652, and the last-tackle call, #650, together left them without a long kick or bomb).
-    // The open-side shift lets seed 5's five-eighth kick a long ball, so that seed is not in the named set.
-    // Seeds 1–4 and 6–8 are still all the halfback's. With the shift off, seeds 1–8 are all named again.
+    // Only the halfback has Big Boot. Relief kickers must not inherit it.
     const bootHome = sheet('H', (i) => (i === 5 ? T('bigBoot', 2) : undefined));
-    const boot = events(bootHome, sheet('A'), [1, 2, 3, 4, 6, 7, 8], SECS);
+    const boot = events(bootHome, sheet('A'), 8, SECS);
     // Big Boot shapes the long kicks and bombs (distance and accuracy); grubbers and chips are placement, not power.
     const kicks = boot.filter((e) => e.kind === 'kick' && e.side === 'home' && (e.detail === 'long' || e.detail === 'bomb'));
-    expect(kicks.length).toBeGreaterThan(0);
-    expect(kicks.every((e) => e.trait === 'Big Boot II')).toBe(true);
+    expect(kicks.some(e => e.slot === 5)).toBe(true);
+    expect(kicks.every(e => (e.trait === 'Big Boot II') === (e.slot === 5))).toBe(true);
     const shiftOff = applyTuning({ 'shapes.openSide.on': 0 });
     try {
       const old = events(bootHome, sheet('A'), 8, SECS).filter((e) => e.kind === 'kick' && e.side === 'home' && (e.detail === 'long' || e.detail === 'bomb'));
-      expect(old.length).toBeGreaterThan(0);
-      expect(old.every((e) => e.trait === 'Big Boot II')).toBe(true);
+      expect(old.some(e => e.slot === 5)).toBe(true);
+      expect(old.every(e => (e.trait === 'Big Boot II') === (e.slot === 5))).toBe(true);
     } finally { shiftOff(); }
   });
   it('replays identically with traits, and an empty trait list is the same as none', () => {

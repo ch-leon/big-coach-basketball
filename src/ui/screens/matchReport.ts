@@ -632,7 +632,8 @@ export const REPORT_FIRST_STATS: readonly string[] = ['Possession', 'Line breaks
 
 function finalsReceipt(finals: NonNullable<MatchReport['finals']>): HTMLElement {
   return el('section', { class: 'nrl-season-moment', attrs: { 'data-finals-result': '', ...(finals.won ? { 'data-won': '' } : {}) } },
-    ...(finals.won ? [el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '', 'aria-hidden': 'true' } })] : []),
+    ...(finals.won ? [el('div', { class: 'nrl-ft-confetti', attrs: { 'aria-hidden': 'true' } },
+      el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '' } }))] : []),
     el('p', { class: 'nrl-season-moment-kicker', text: finals.round }), el('h2', { text: finals.outcome }));
 }
 
@@ -878,6 +879,8 @@ export const REPORT_CSS = `
   padding: 18px 22px; border-radius: 18px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 12px 40px rgba(0, 0, 0, 0.45);
   color: var(--nrl-text); font-family: var(--nrl-f-body); animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out);
 }
+/* Clip the moving confetti separately so the full-time result keeps its text bounds throughout the burst. */
+.nrl-ft-confetti { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
 .nrl-ft-head, .nrl-rp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .nrl-ft-title { font-family: var(--nrl-f-num); font-size: 0.6875rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--nrl-muted); }
 /* The result pill: green for a win; a loss or a draw plain (losing is not an error). Written "Win by 6". */

@@ -1,5 +1,5 @@
 // The two-seed cell's results were recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { POSITIONS } from '../../../src/data/player';
 import { cellsOf, checkPlan, POSITION_GROUPS, type Plan, type SideSpec } from '../../../src/match/balance/plan';

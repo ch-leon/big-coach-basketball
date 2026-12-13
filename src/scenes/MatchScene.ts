@@ -936,7 +936,11 @@ export class MatchScene extends Phaser.Scene {
     this.time.addEvent({ delay: CROWD_TICK_MS, loop: true, callback: () => this.animateCrowd() });
     const offEvent = bus.on('match:event', (ev) => this.crowdReact(ev));
     const offStand = bus.on('match:goal-line-stand', () => this.rise(0.45, 3000));
-    this.offCrowd = () => { offEvent(); offStand(); };
+    const offSave = bus.on('match:try-saved', ({ side }) => {
+      this.hype(side, 0.8, 2200);
+      this.groan(side === 'home' ? 'away' : 'home', 0.7, 1800);
+    });
+    this.offCrowd = () => { offEvent(); offStand(); offSave(); };
   }
 
   /** Raise a side's excitement for a while (decays on the crowd tick). */

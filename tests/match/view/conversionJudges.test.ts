@@ -1,5 +1,5 @@
 // The conversions (seed and tick, good or not) were recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Runner, replayRange } from '../../../src/match/core/engine';
 import { FIELD_LENGTH, IN_GOAL, MID_Y } from '../../../src/match/core/field';

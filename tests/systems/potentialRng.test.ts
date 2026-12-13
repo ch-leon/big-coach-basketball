@@ -1,5 +1,5 @@
 // The season RNG stream values were pinned with matches played on the 100m field.
-import '../helpers/onField100';
+import '../helpers/stagedReplay';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // Stored ceilings and weekly player-page reads preserve the season RNG stream.
 import { describe, it, expect } from 'vitest';

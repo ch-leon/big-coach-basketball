@@ -1,7 +1,7 @@
 // tests/match/view/walkOff.test.ts — the whistle's pictures (#675): the walk-off at half-time and
 // full time, the huddle before golden point, and nobody snapping when the next phase takes over.
 // The golden-point fixtures use the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { sideSheet } from '../../../src/match/balance/measure';

@@ -1,5 +1,5 @@
 // The step-then-bust repeat is found on a seed recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { expect, it } from 'vitest';
 import { Runner } from '../../../src/match/core/engine';
 import type { DuelPlayer, SimEvent } from '../../../src/match/core/snapshot';

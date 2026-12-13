@@ -1,5 +1,5 @@
 // The corner-cover tackle and miss are found on seeds chosen on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { FIELD_LENGTH } from '../../../src/match/core/field';
 import { dist } from '../../../src/match/core/vec';

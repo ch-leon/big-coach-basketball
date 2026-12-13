@@ -3,10 +3,14 @@
 // kicks in flight, loose balls, rucks and dead time (holdTackle), and the overlay's
 // chip writes the page only when its words change (TackleChip). Every expected
 // label is built from SET_TACKLES: Nines and full sets read it from the league.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { bus } from '../../../src/core/events';
+import { DEFAULT_HOME, DEFAULT_AWAY, labSheet } from '../../../src/match/lab/sheets';
+import type { ReplayCall } from '../../../src/match/view/highlights';
 import { SET_TACKLES } from '../../../src/config';
-import { Runner } from '../../../src/match/core/engine';
-import { LiveSim } from '../../../src/match/league/live';
+import { Runner, TICK_MS } from '../../../src/match/core/engine';
+import { LiveSim, LIVE } from '../../../src/match/league/live';
+import { REPLAY_TICKS } from '../../../src/match/view/replay';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { holdTackle, LivePlayback, type LivePlaybackScene, type ShownTackle } from '../../../src/match/view/livePlayback';
 import { TackleChip, tackleLabel, type MatchOverlayHandle, type TackleChipEl } from '../../../src/ui/screens/matchOverlay';
@@ -222,3 +226,101 @@ it('a seed-pinned match: the chip is up on ≥99% of ticks, right with the ball 
   expect(wrong).toBe(0);
   expect(changes).toBeLessThanOrEqual(2 * (tackles + handovers));
 }, 60000);
+
+describe('a highlight in the watched match', () => {
+  function watch(seed: number, resumeAt: number, speed: 1 | 8 = 1) {
+    const offerReplay = vi.fn<(_onTap: () => void, _call: ReplayCall) => void>();
+    const lineHeld = vi.fn(), setReplaying = vi.fn(), caughtUp = vi.fn(), setTackle = vi.fn();
+    const overlay = { offerReplay, lineHeld, setReplaying, caughtUp, setClock() {}, setTackle,
+      noteReplayBlock() {}, setScore() {}, showLiveScore() {} } as unknown as MatchOverlayHandle;
+    const pb = new LivePlayback(fakeScene(), {
+      home: labSheet(DEFAULT_HOME), away: labSheet(DEFAULT_AWAY), seed, resumeAt, speed,
+      weather: 'clear', calls: [], fixture: undefined, overlay, closeUpDone() {},
+    });
+    return { pb, offerReplay, lineHeld, setReplaying, caughtUp, setTackle };
+  }
+
+  it('offers the ankle tap after the fall and returns to exactly the same live tick, score and event log', () => {
+    const roar = vi.fn();
+    const off = bus.on('match:try-saved', roar);
+    const { pb, offerReplay, setReplaying, caughtUp } = watch(1, 2726);
+    try {
+      expect(caughtUp).toHaveBeenCalledOnce();
+      expect(offerReplay).not.toHaveBeenCalled();
+      pb.update(50);
+      expect(pb.controlPicture.events.some(e => e.detail === 'ankle-tap')).toBe(true);
+      expect(roar).toHaveBeenCalledWith({ side: 'home', teamId: DEFAULT_HOME });
+      expect(offerReplay).not.toHaveBeenCalled();
+      for (let i = 0; i < 80 && !offerReplay.mock.calls.length; i++) pb.update(50);
+      expect(offerReplay).toHaveBeenCalledOnce();
+      const [tap, call] = offerReplay.mock.calls[0]!;
+      expect(call.label).toBe('Replay ankle tap');
+      expect(pb.controlPhase).toBe('ruck');
+      const live = () => ({ tick: pb.tick, score: { ...pb.score }, events: [...pb.recordedEvents] });
+      const before = live();
+      tap();
+      expect(pb.replayFraming()).not.toBeNull();
+      for (let i = 0; i < 220 && pb.replayFraming(); i++) pb.update(50);
+      expect(setReplaying.mock.calls).toEqual([[true], [false]]);
+      expect(live()).toEqual(before);
+      expect(roar).toHaveBeenCalledOnce();
+      expect(offerReplay).toHaveBeenCalledOnce();
+      pb.update(200);
+      expect(pb.tick).toBeGreaterThan(before.tick);
+      pb.skip();
+      expect(offerReplay).toHaveBeenCalledOnce();
+      expect(roar).toHaveBeenCalledOnce();
+    } finally {
+      off();
+      pb.destroy();
+    }
+  }, 30000);
+
+  it('finishes the held-up wrap in the replay without using any of the new side’s set', () => {
+    const { pb, offerReplay, setReplaying } = watch(18, 4911);
+    try {
+      pb.update(TICK_MS);
+      const [tap, call] = offerReplay.mock.calls[0]!;
+      expect(call).toEqual({ label: 'Replay · Held up', line: 'On the last! Handover.' });
+      const hold = pb.controlPicture;
+      expect(hold.contact?.outcome).toBe('held-up');
+      expect(hold.ball.holder?.side).not.toBe(hold.contact?.carrier.side);
+      tap();
+      for (let i = 0; i < REPLAY_TICKS + LIVE.downTicks - 1; i++) pb.update(TICK_MS);
+      expect(pb.replayFraming()).not.toBeNull();
+      pb.update(TICK_MS);
+      expect(setReplaying.mock.calls).toEqual([[true], [false]]);
+      expect(pb.controlPicture).toBe(hold);
+      expect(offerReplay).toHaveBeenCalledOnce();
+    } finally { pb.destroy(); }
+  }, 30000);
+
+  it('rebuilds the earlier save silently and recognises the same defender at the siren', () => {
+    const { pb, offerReplay } = watch(1, 8725, 8);
+    try {
+      expect(offerReplay).not.toHaveBeenCalled();
+      for (let i = 0; i < 50 && !pb.finished; i++) pb.update(50);
+      expect(pb.finished).toBe(true);
+      expect(offerReplay.mock.calls.map(([, call]) => call)).toEqual([{ label: 'Replay try-saver', line: 'Goalby saves another!' }]);
+    } finally { pb.destroy(); }
+  }, 30000);
+
+  it('replaces a conversion with the new three-point chase and clears it at the other side’s feed', () => {
+    const { pb, setTackle } = watch(6, 6227, 8);
+    try {
+      for (let i = 0; i < 250 && pb.tick <= 6850; i++) pb.update(50);
+      expect(pb.score).toEqual({ home: 10, away: 13 });
+      expect(setTackle).toHaveBeenCalledWith(expect.any(Number), 'home', false, '', 'Conversion');
+      expect(setTackle).toHaveBeenCalledWith(0, 'home', false, 'Try for the lead', undefined);
+      expect(setTackle).toHaveBeenCalledWith(0, 'away', true, '', undefined);
+    } finally { pb.destroy(); }
+  }, 30000);
+
+  it('calls the defence once when the repeat sets end without a try, even at eight times speed', () => {
+    const { pb, lineHeld } = watch(2, 6664, 8);
+    try {
+      for (let i = 0; i < 200 && pb.tick <= 6900; i++) pb.update(50);
+      expect(lineHeld.mock.calls).toEqual([['away', 2]]);
+    } finally { pb.destroy(); }
+  }, 30000);
+});

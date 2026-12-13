@@ -5,7 +5,7 @@
 // words its verdict; the tray never shows more than five rows; and asking the
 // sim what it would refuse never moves the match.
 // The penalty and 40/20 seeds were chosen on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, it, expect, onTestFinished } from 'vitest';
 import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
 import { LiveSim } from '../../../src/match/league/live';

@@ -52,10 +52,20 @@ export function contactVariant(kind: ContactKind, approach: ContactApproach): Co
   return approach === 'behind' ? 'ankle' : approach === 'side' ? 'drag' : 'square';
 }
 
+/** A hold can end the match or award a handover. Keep the single visible ball with
+ * the stopped runner until the wrap clears, without delaying the actual restart. */
+export function heldUpCarrier(s: Snapshot, heldTicks = 0): PlayerSnap | undefined {
+  const c = s.contact;
+  if (c?.outcome !== 'held-up' || c.releaseTick === undefined || s.tick + heldTicks >= c.releaseTick || !c.defenders.length
+    || !c.defenders.every(p => flightPlayer(s, p))) return undefined;
+  return flightPlayer(s, c.carrier);
+}
+
 /** Modern snapshots are self-contained; older rehearsal data can be folded in tick order. */
 export function advanceContactAnimation(previous: ContactAnimation | null, snap: Snapshot): ContactAnimation | null {
   const event = snap.events.find(e => e.contact);
-  if (event && !['tackle', 'big-hit', 'break-tackle', 'strip', 'offload'].includes(event.kind)) return null;
+  if (event && !['tackle', 'big-hit', 'break-tackle', 'strip', 'offload', 'held-up'].includes(event.kind)) return null;
+  if (event?.kind === 'held-up' && !snap.contact) return null;
   // Old recordings without exact references intentionally keep the ordinary player art.
   if (previous && snap.tick < previous.tick) previous = null;
   const facts = snap.contact ?? event?.contact;
@@ -74,7 +84,7 @@ export function advanceContactAnimation(previous: ContactAnimation | null, snap:
   if (outcome) {
     resolvedTick = contact.resolvedTick ?? resolvedTick ?? event?.tick ?? snap.tick;
     kind = outcome === 'offload' ? 'offload' : outcome === 'strip' ? 'steal' : outcome === 'break-tackle' ? 'break' : outcome === 'big-hit' ? 'dominant'
-      : contact.defenders.length === 1 && resolvedTick - contact.startedTick <= 7 ? 'low' : 'wrap';
+      : outcome !== 'held-up' && contact.defenders.length === 1 && resolvedTick - contact.startedTick <= 7 ? 'low' : 'wrap';
   }
   const find = (p: ContactPlayer) => snap.players.find(q => q.side === p.side && q.slot === p.slot && q.who === p.who);
   const carrier = find(contact.carrier);
@@ -82,7 +92,7 @@ export function advanceContactAnimation(previous: ContactAnimation | null, snap:
   // A strip is only painted when the engine has actually awarded the defender the ball.
   const expected = kind === 'steal' ? contact.defenders[0]! : contact.carrier;
   if (kind === 'steal' && contact.defenders.length !== 1) return null;
-  const holder = snap.ball.holder;
+  const holder = outcome === 'held-up' ? heldUpCarrier(snap) : snap.ball.holder;
   if (kind === 'offload') {
     const defender = flightPlayer(snap, contact.defenders[0]);
     const offload = contact.offload;
@@ -110,5 +120,5 @@ export function advanceContactAnimation(previous: ContactAnimation | null, snap:
   const approach = contactApproach(carrier, find(contact.defenders[0]!));
   return { contact, joined, kind, approach, variant: contact.technique ?? contactVariant(kind, approach), resolvedTick, tick: snap.tick,
     phase, phaseTick: contact.phaseTick ?? (prior?.phase === phase ? prior.phaseTick : snap.tick),
-    holder: snap.ball.holder };
+    holder: outcome === 'held-up' ? contact.carrier : snap.ball.holder };
 }

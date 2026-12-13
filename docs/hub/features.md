@@ -84,6 +84,10 @@ What's in the game, with the PR that added each.
 - **Grounds startup.** Phaser skips creating the unused Pre FX render targets and shaders when the game starts in WebGL. [#1468](https://github.com/ch-leon/nrl-sim/issues/1468)
 
 - **Rival recruitment.** The Guide explains how League rivals recruit at the start of a new season. The browser season report counts recorded signings at that point, including seasons with none. [#1507](https://github.com/ch-leon/nrl-sim/issues/1507)
+
+- **Watch the last line of defence.** Tap Replay for a try-saver, a hold over the line, a 40/20 or a field goal. See who gets under the ball when a runner crosses the line. The defending fans roar, the same bloke can save another and every so often the hill chips in. In the last minute the scoreboard tells you what would draw level or take the lead, including the five-point bonus try. [PR #1284](https://github.com/ch-leon/nrl-sim/pull/1284)
+
+- **Goal-line defence and the last tackle.** Watch for a fullback clipping the runner’s heels, a pack holding the ball up, or the crowd rising when the defence faces another set inside 20 m. The five-eighth and fullback can take the last kick. A well-chased grubber can force a drop-out. Look for more 40/20s and sin bins too.
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)
@@ -475,7 +479,7 @@ What's in the game, with the PR that added each.
 
 - **Impact interchanges.** A tired player jogs toward his bench while his replacement gets a short burst on a carry or extra grip on a tackle. Watch for **FRESH LEGS** on the first two involvements. Ported from [draft PR #785](https://github.com/ch-leon/nrl-sim/pull/785).
 
-- **Goal-line stands.** Repeat sets starting inside the opposition 20 draw the defence in toward the ruck and cost it more legs. The attack looks for a short forward drive, a wide shift or a kick into the corner. The third straight set gets a banner, commentary and a crowd swell. Ported from [draft PR #784](https://github.com/ch-leon/nrl-sim/pull/784).
+- **Goal-line stands.** Repeat sets starting inside the opposition 20 draw the defence in toward the ruck and cost it more legs. The attack looks for a short forward drive, a wide shift or a kick into the corner. The second straight set gets a banner, commentary and a crowd swell. Ported from [draft PR #784](https://github.com/ch-leon/nrl-sim/pull/784).
 
 - At a penalty or 20 m restart, a captain can call a quick tap while defenders are still getting back. The taker nudges it with his boot and regathers, with **QUICK TAP!** on the pitch. Short defenders have to reach the 10 m line before tackling. Ported from [draft PR #783](https://github.com/ch-leon/nrl-sim/pull/783).
 

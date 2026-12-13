@@ -3,6 +3,7 @@
 // try with a jog to the sideline, at half-time in the sheds), and a rotating
 // side finishing on better legs than the same side without a bench.
 import { describe, it, expect, beforeAll } from 'vitest';
+import { revision33Odds } from '../../helpers/revision33';
 import { BENCH, benchRecover, pickSwaps } from '../../../src/match/league/bench';
 import { LiveSim } from '../../../src/match/league/live';
 import { teamSheetFromRival, teamSheetFromSquad } from '../../../src/match/league/sheets';
@@ -94,6 +95,8 @@ describe('interchanges in the live sim', () => {
   const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
   const on: Game[] = [];
   const off: Game[] = [];
+  // Hold the frequency of forced rests (bins) and stoppages fixed for this comparison.
+  beforeAll(revision33Odds);
   beforeAll(() => {
     const away = sideSheet('A', { rating: 60 });
     for (const s of seeds) {

@@ -4,6 +4,7 @@
 import { CALL_LABEL, isCoachCall } from '../league/calls';
 import { POSTS_CHARGE_PLAY, playOfDetail } from '../league/plays';
 import type { SimEvent } from '../core/snapshot';
+import { saveKind } from './impact';
 
 export type PopupTone = 'attack' | 'defence' | 'neutral' | 'bad';
 
@@ -22,6 +23,8 @@ export interface Popup {
   punch?: boolean;
   /** A play that broke down (#825): the same word, drawn quieter. */
   muted?: boolean;
+  /** Keep the ball and the tackle visible when the scoreboard forces the call down. */
+  save?: boolean;
 }
 
 /** Trait line colour: the one colour no tone uses, so a firing trait always reads. */
@@ -62,6 +65,7 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   'run-down': { word: 'RUN DOWN!', tone: 'defence', big: true },
   // Held up over the line (#652): over the first man in the tackle.
   'held-up': { word: 'HELD UP!', tone: 'defence', big: true },
+  'tackle:ankle-tap': { word: 'ANKLE TAP!', tone: 'defence', big: true },
   'tackle:try-saver': { word: 'TRY-SAVER!', tone: 'defence', big: true },
   'cover-miss': { word: 'MISSED!', tone: 'bad' },
   // Ball-watching (#1203): over the defender, once the runner is past him in his channel; the start shows nothing.
@@ -141,9 +145,12 @@ export function surnameOf(name: string | undefined): string {
  * A tackle that a trait shaped (a Wrecking Ball driving through it) does get
  * one, so every firing trait is seen.
  */
-export function popupFor(e: SimEvent): Popup | null {
+export function popupFor(e: SimEvent, sameTick?: readonly SimEvent[]): Popup | null {
+  // On the last the replay offer and commentary already give the handover.
+  if (e.kind === 'handover' && sameTick?.some(a => a.kind === 'held-up' && a.tick === e.tick)) return null;
   if (e.kind === 'line-break' && e.detail === 'half') return null;
-  if (e.kind === 'goal-line-stand') return { word: 'THIRD SET', sub: 'ON THE LINE', tone: 'attack', big: true, ms: 2400 };
+  if (e.kind === 'goal-line-stand') return { word: 'REPEAT SET', sub: 'ON THE LINE', tone: 'attack', big: true, ms: 2400 };
+  if (e.kind === 'dead-ball' && e.detail === 'drop-out') return { word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', tone: 'attack', big: true, ms: POPUP_BIG_MS };
   const w = WORDS[`${e.kind}:${e.detail}`] ?? WORDS[e.kind] ?? (e.trait && e.kind === 'tackle' ? { word: 'DRIVE!', tone: 'attack' as const } : undefined);
   if (!w) return null;
   // A kick at goal that misses reads as a miss, whichever kind it was.
@@ -179,6 +186,7 @@ export function popupFor(e: SimEvent): Popup | null {
     : e.kind === 'advantage' || e.kind === 'advantage-over' ? ''
     : (e.kind === 'signature-play' ? e.player ?? '' : surnameOf(e.player)).toUpperCase();
   const p: Popup = { word, sub, tone: w.tone, big, ms: big || e.kind === 'fresh-impact' ? POPUP_BIG_MS : POPUP_MS };
+  if (saveKind(e)) p.save = true;
   if (e.trait) p.trait = e.trait.toUpperCase();
   // The launch snaps; a breakdown stays the small neutral word, drawn quieter (#825).
   if (e.kind === 'set-play') p.punch = true;
@@ -221,6 +229,14 @@ export interface PopupView {
   top: number;
   width: number;
   height: number;
+}
+
+// Allow for the score bar plus the tackle and finish chips on short phones.
+// At Larger text they reach 98 CSS px. The usual edge margin keeps the gap.
+export function popupSafeView(view: PopupView, zoom: number): PopupView {
+  if (zoom <= 0 || view.height * zoom > 450) return view;
+  const inset = Math.min(100 / zoom, view.height / 3);
+  return { ...view, top: view.top + inset, height: view.height - inset };
 }
 
 /** World px a pop-up's text occupies at this zoom (it is drawn at 1/zoom so it stays screen-sized). */
@@ -281,6 +297,7 @@ export function placePopup(
   taken: readonly PopupBox[],
   view: PopupView,
   zoom: number,
+  feet?: { x: number; y: number },
 ): { x: number; y: number } {
   const z = Math.max(zoom, 1e-3);
   const half = POPUP_HALF_W / z;
@@ -297,6 +314,15 @@ export function placePopup(
         : stepped;
     }
     pos = next;
+  }
+  // On a short pitch view the top clamp can put the call straight over the tackle.
+  // Prefer the right of the contact. The replay offer lives on the left.
+  if (feet && pos.y > anchor.y && pos.y - textH < feet.y + gap && Math.abs(pos.x - feet.x) < 2 * half) {
+    const offset = 2 * half + gap;
+    const right = feet.x + offset;
+    const x = right + half <= view.left + view.width ? right : feet.x - offset;
+    const beside = clampPopupAnchor({ x, y: pos.y }, textH, view, z);
+    if (!taken.some(box => boxesOverlap({ ...beside, h: textH }, box, half))) return beside;
   }
   return pos;
 }

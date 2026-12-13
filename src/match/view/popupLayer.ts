@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import type { Side } from '../core/snapshot';
 import { reducedMotion } from './impact';
-import { POPUP_LINE_H, TONE_COLOR, TRAIT_COLOR, placePopup, popupPop, type Popup, type PopupBox, type PopupView } from './popups';
+import { POPUP_LINE_H, TONE_COLOR, TRAIT_COLOR, placePopup, popupPop, popupSafeView, type Popup, type PopupBox, type PopupView } from './popups';
 
 interface Live {
   text: Phaser.GameObjects.Text;
@@ -21,6 +21,7 @@ interface Live {
   punch: boolean;
   /** A breakdown (#825): the word stays, dimmer. */
   muted: boolean;
+  save?: boolean;
   /** A trait line moves with the pop-up it belongs to. */
   parent?: Live;
 }
@@ -75,7 +76,7 @@ export class PopupLayer {
     text.setAlpha(p.muted ? 0.72 : 1).setVisible(true);
     const main: Live = {
       text, side, slot, born: this.now, ms: p.ms, lift: BASE_LIFT + stacked * 18, clear: null, lines: lines.length,
-      punch: !!p.punch && !reducedMotion(), muted: !!p.muted,
+      punch: !!p.punch && !reducedMotion(), muted: !!p.muted, save: !!p.save,
     };
     this.live.push(main);
     // The trait line is a second text so it can carry its own colour.
@@ -112,6 +113,7 @@ export class PopupLayer {
       }
     }
     // Oldest first, so a shout already up keeps its place and a new one moves aside.
+    const safe = view && popupSafeView(view, zoom);
     const placed: PopupBox[] = [];
     for (const l of this.live) {
       const u = (this.now - l.born) / l.ms;
@@ -132,7 +134,7 @@ export class PopupLayer {
       // The text's own height, plus the stroke, so the top of the word stays inside the view.
       const localH = (l.text.height > 0 ? l.text.height : Math.max(1, l.lines) * LINE_H) + 4;
       const textH = localH / Math.max(zoom, 1e-3);
-      const pos = view ? placePopup(raw, textH, placed, view, zoom) : raw;
+      const pos = safe ? placePopup(raw, textH, placed, safe, zoom, l.save ? at : undefined) : raw;
       l.text.setPosition(pos.x, pos.y).setScale(pop / zoom).setAlpha(alpha);
       if (view) placed.push({ x: pos.x, y: pos.y, h: textH });
     }

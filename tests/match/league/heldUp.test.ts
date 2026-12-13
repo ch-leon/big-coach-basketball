@@ -2,7 +2,7 @@
 // reaches the line can be held up by any defender on him (a lone tackler only with
 // little drive left under the first rule, heldUp.oneManFight 0.35). One roll, only then; off (heldUp.on 0) plays as before.
 // The 'off' fingerprint (pinned from main at 5b7d08c3) and staged seeds were recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { SET_TACKLES } from '../../../src/config';
 import { TICK_S } from '../../../src/match/core/engine';

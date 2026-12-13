@@ -1,5 +1,5 @@
-// src/match/view/replay.ts — instant replay of a try (N15.5).
-// Eight seconds of the match, from the try's tick back, re-simulated from the
+// src/match/view/replay.ts — instant replay of a highlight (N15.5).
+// Eight seconds of the match, from the last tick of the move back, re-simulated from the
 // seed. Nothing is stored: the record already has the seed and the ticks. The
 // numbers here are the view's; the sim does not read them.
 import { TICK_MS } from '../core/engine';
@@ -18,26 +18,26 @@ export const REPLAY_BLOCK_MS = 300;
 /** A Worker that stays silent this long is given up; the re-sim runs here. */
 export const REPLAY_WORKER_MS = 8000;
 
-/** The tick a replay starts at: eight seconds before the try, never before kick-off. */
-export function replayFrom(tryTick: number): number {
-  return Math.max(0, Math.floor(tryTick) - REPLAY_TICKS);
+/** The tick a replay starts at: eight seconds before the finish, never before kick-off. */
+export function replayFrom(endTick: number): number {
+  return Math.max(0, Math.floor(endTick) - REPLAY_TICKS);
 }
 
-/** Whether the Replay button is still on offer `ageMs` after the try. */
+/** Whether the Replay button is still on offer `ageMs` after the highlight. */
 export function offerOpen(ageMs: number): boolean {
   return ageMs >= 0 && ageMs < REPLAY_OFFER_MS;
 }
 
-/** What covers the Replay try chip: a card over the field (#341), the coach tray (#348), or nothing. */
+/** What covers the Replay chip: a card over the field (#341), the coach tray (#348), or nothing. */
 export type ReplayCover = 'card' | 'tray' | null;
 
-/** The Replay try offer: its countdown, and how long the coach tray may still hide it. */
+/** The Replay offer: its countdown, and how long the coach tray may still hide it. */
 export interface ReplayOffer {
   leftMs: number;
   trayMs: number;
 }
 
-/** A fresh offer after a try: eight seconds on the chip, and eight more the coach tray may hold it for. */
+/** A fresh offer after a highlight: eight seconds on the chip, and eight more the coach tray may hold it for. */
 export function newReplayOffer(): ReplayOffer {
   return { leftMs: REPLAY_OFFER_MS, trayMs: REPLAY_OFFER_MS };
 }

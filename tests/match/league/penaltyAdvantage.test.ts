@@ -1,5 +1,5 @@
 // The advantage passages are found on seeds chosen on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { afterEach, describe, expect, it } from 'vitest';
 import { labSheet } from '../../../src/match/lab/sheets';
 import { LiveSim } from '../../../src/match/league/live';

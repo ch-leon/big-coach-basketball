@@ -117,8 +117,12 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
   }
   // The ball is already out. Hold the brace through the flick, then finish the contact without a ruck.
   if (offload) after = Math.max(0, offloadAge - 4) / Math.max(1, state.contact.releaseTick! - state.contact.startedTick - 5);
+  // On the line the defenders turn him onto his back and pin the ball at his chest.
+  // There is no roll onto the turf or play-the-ball in the in-goal.
+  const heldUp = state.contact.outcome === 'held-up';
+  if (heldUp) after = Math.min(.24, (state.tick - state.resolvedTick!) / 20);
   const completed = after >= 0 && !['break', 'steal'].includes(state.kind);
-  const variant = state.variant;
+  const variant = heldUp && state.variant === 'ankle' ? 'drag' : state.variant;
   const stop = variant === 'stop';
   const fallTime = state.kind === 'dominant' ? .24 : state.kind === 'low' ? .25 : .32;
   // The stop folds him over the shoulder before he goes down.
@@ -128,7 +132,7 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
   // Held from behind (or hung on from the side), his legs go and he pitches forward,
   // unless a man arriving in front drives him back over the top.
   const fromBehind = variant === 'ankle' || variant === 'drag';
-  const forward = low || (fromBehind && state.joined.length === 1);
+  const forward = !heldUp && (low || (fromBehind && state.joined.length === 1));
   const ptb = state.phase === 'ptb';
   const drive = state.resolvedTick === null ? Math.sin(age * 20 * Math.PI * 2 / CONTACT_BEATS.struggleTicks) * .65 : 0;
   const recoil = state.kind === 'dominant' && !stop ? -10 * ease(after / .14) : 0;
@@ -245,7 +249,7 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
       left: behind ? false : turned ? false : !stolen || !running, arms, grip, role, running };
   });
   const owner = stolen ? defenders[0]!.player : carrier.player;
-  const ball = stolen ? blend(add(c.shoulder, 5, 4), add(defenders[0]!.pose.shoulder, 4, 4), ease(after / .18)) : blend(add(c.shoulder, 3, 4), add(ready.ball, CONTACT_X - CENTRE, CONTACT_FOOT - PAINT_FOOT), recovery);
+  const ball = stolen ? blend(add(c.shoulder, 5, 4), add(defenders[0]!.pose.shoulder, 4, 4), ease(after / .18)) : blend(add(c.shoulder, 3, heldUp ? -1 : 4), add(ready.ball, CONTACT_X - CENTRE, CONTACT_FOOT - PAINT_FOOT), recovery);
   const offloadRelease = offload ? offloadArm(add(lead.shoulder, 1, 1), aim, 1, tuckSide).ball : undefined;
   return { carrier, defenders, ball, owner, ptb, impact: state.kind === 'dominant' && after < .15 ? 1 - after / .15 : 0, ...(offloadRelease && { offloadRelease }) };
 }

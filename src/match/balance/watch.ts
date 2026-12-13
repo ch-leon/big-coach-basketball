@@ -160,6 +160,7 @@ export class TapWatch {
 /** Try origins and last-tackle plays over one match. */
 export class PlayWatch {
   readonly origins = zero(ORIGINS);
+  readonly lastKicks = { lastLong: 0, lastBomb: 0, lastCross: 0, lastChip: 0, lastGrubber: 0 };
   readonly lastTackles = zero(LAST_TACKLES);
   private kick: { side: Side; tick: number } | null = null;
   private setPlay: { side: Side; tick: number } | null = null;
@@ -206,7 +207,16 @@ export class PlayWatch {
     const side = e.side;
     switch (e.kind) {
       case 'kick':
-        if (this.last && side === this.last.side) this.last.kicked = true;
+        if (this.last && side === this.last.side) {
+          this.last.kicked = true;
+          switch (e.detail) {
+            case 'long': this.lastKicks.lastLong++; break;
+            case 'bomb': this.lastKicks.lastBomb++; break;
+            case 'cross-field': this.lastKicks.lastCross++; break;
+            case 'chip': this.lastKicks.lastChip++; break;
+            case 'grubber': this.lastKicks.lastGrubber++; break;
+          }
+        }
         this.endPlay();
         this.kick = side && e.detail && ORIGIN_KICKS.has(e.detail) ? { side, tick: e.tick } : null;
         break;

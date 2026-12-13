@@ -439,7 +439,23 @@ describe('AudioEngine (fake context)', () => {
     expect(Math.max(...ramps.mock.calls.map((c) => c[0] as number))).toBeGreaterThan(half);
   });
 
-  it('holds the crowd lift through routine play after the third set, then returns to the bed', async () => {
+  it('roars louder for the coached side saving a try than the opposition', async () => {
+    await engine.resume();
+    engine.subscribeBus();
+    const home = { clubId: getState().clubId }, away = { clubId: 'rival' };
+    bus.emit('match:started', { home, away } as never);
+    const gain = engine.crowdGain! as unknown as FakeParam;
+    const peak = (side: 'home' | 'away', teamId: string) => {
+      gain.linearRampToValueAtTime.mockClear();
+      bus.emit('match:try-saved', { side, teamId });
+      return Math.max(...gain.linearRampToValueAtTime.mock.calls.map(c => c[0] as number));
+    };
+    const theirs = peak('away', away.clubId);
+    expect(theirs).toBeGreaterThan(engine.crowdTarget * CROWD_OUT);
+    expect(peak('home', home.clubId)).toBeGreaterThan(theirs);
+  });
+
+  it('holds the crowd lift through routine play after a repeat set, then returns to the bed', async () => {
     await engine.resume();
     engine.subscribeBus();
     const tackle = { t: 1, kind: 'tackle', teamId: 'r1', x: 8 } as const;

@@ -1,7 +1,7 @@
 // The weighted receiver (#649 step 1, BAK-208 §4.2): pick among the near-best
 // pass options by weight, with one roll per pass decision while it is on.
 // The 'off' fingerprint (pinned from f02f4fa) was recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { LIVE } from '../../../src/match/league/live/knobs';

@@ -43,7 +43,7 @@ export interface ContactSnap {
   joinedTicks?: number[];
   /** A committed low dive at the carrier's legs. */
   technique?: 'ankle';
-  outcome?: 'tackle' | 'big-hit' | 'break-tackle' | 'strip' | 'offload';
+  outcome?: 'tackle' | 'big-hit' | 'break-tackle' | 'strip' | 'offload' | 'held-up';
   resolvedTick?: number;
   phaseTick?: number;
   releaseTick?: number;

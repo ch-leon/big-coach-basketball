@@ -381,7 +381,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const holding = ((ph.kind === 'tackle' && ph.t0 === contact.startedTick) || (ph.kind === 'ruck' && ph.stage !== 'dh' && ph.contactStartedTick === contact.startedTick)) && this.players[ph.carrier] === c;
       const escaping = ph.kind === 'play' && (contact.outcome === 'strip' || contact.outcome === 'break-tackle') && this.tick - contact.resolvedTick! <= 20;
       const offloading = ph.kind === 'play' && contact.outcome === 'offload' && c?.side === this.attacking && this.tick < contact.releaseTick!;
-      if (holding || escaping || offloading) snap.contact = { ...contact,
+      const heldUp = contact.outcome === 'held-up' && this.tick < contact.releaseTick! && c
+        && (ph.kind === 'set-piece' || ph.kind === 'half-time' || ph.kind === 'full-time')
+        && contact.defenders.every(d => this.at(d.side, d.slot).key === d.who);
+      if (holding || escaping || offloading || heldUp) snap.contact = { ...contact,
         phaseTick: ph.kind === 'ruck' || ph.kind === 'tackle' ? ph.t0 : contact.resolvedTick ?? contact.startedTick,
         ...(ph.kind === 'ruck' && ph.stage !== 'dh' ? { releaseTick: ph.stage === 'down' ? ph.t0 + ph.down : ph.t0 } : {}),
       };

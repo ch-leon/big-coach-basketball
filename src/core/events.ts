@@ -102,7 +102,9 @@ export interface Events {
   'match:penalty': { tick: number };
   /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
   'match:clean-break': { tick: number };
-  /** The third consecutive set on the line, for the banner and crowd. */
+  /** The defending end celebrates a try-saving tackle or a hold over the line. */
+  'match:try-saved': { side: 'home' | 'away'; teamId: string };
+  /** Repeat sets on the line. The attacking side has kept the ball. */
   'match:goal-line-stand': { side: 'home' | 'away'; x: number };
   'board:sacked': { season: number; reason: string };
   // forcedSales (N12.5): who the week's forced sales let go, so a multi-week advance

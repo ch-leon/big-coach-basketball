@@ -2,7 +2,7 @@
 // conversion is taken from, the odds by angle, distance, Skill and Big Boot,
 // a conversion after every try, and field goals late with the scores close.
 // The bonus-try seeds (29, 38, 15) and drop-goal seeds were chosen on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { GOALS, conversionSpot, goalChance, inBonusZone, postsAngleDeg, postsFor } from '../../../src/match/league/goals';
 import { LiveSim } from '../../../src/match/league/live';

@@ -1,5 +1,5 @@
 // The dummy-pass pictures are found on seeds (1, 2, 6) recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { JOG_SPEED, REACT_HOLD_TICKS, STRIDE_METRES, pictureContext, playerPicture, reaction, tiredLevel } from '../../../src/match/view/playerPicture';
 import { FATIGUE } from '../../../src/match/league/fatigue';

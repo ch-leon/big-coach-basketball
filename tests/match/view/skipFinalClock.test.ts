@@ -114,9 +114,9 @@ it('keeps the full-time clock and period through local and worker Skip', async (
   const worker = await setupWorker();
   const fixture = { homeId: 'H', awayId: 'A', round: 1 };
   const cases = [
-    { seed: 0, lowScoring: false, clock: '05:00', period: 2, score: '0 – 1' },
-    { seed: 50, lowScoring: false, clock: '01:19', period: 'gp', score: '10 – 6' },
-    { seed: 2, lowScoring: true, clock: '04:00', period: 'gp', score: '0 – 0' },
+    { seed: 0, lowScoring: false, clock: '05:00', period: 2, score: '15 – 10' },
+    { seed: 61, lowScoring: false, clock: '01:00', period: 'gp', score: '11 – 10' },
+    { seed: 12, lowScoring: true, clock: '04:00', period: 'gp', score: '0 – 0' },
   ] as const;
 
   for (const match of cases) {
@@ -180,7 +180,7 @@ it('keeps the full-time clock and period through local and worker Skip', async (
       expect.soft(skipped.display, `seed ${match.seed} at ${at.name}`).toEqual(watched.display);
     }
 
-    if (match.seed === 50) {
+    if (match.seed === 61) {
       worker.omitNextClock();
       const legacy = await finish('worker Skip', beforeGoldenPoint);
       expect(legacy.display).toMatchObject({ clock: '03:35', label: 'FT', score: match.score });

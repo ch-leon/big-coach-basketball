@@ -1,5 +1,5 @@
 // The contested bombs are found on seeds/ticks recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { Side, Snapshot } from '../../../src/match/core/snapshot';

@@ -20,7 +20,7 @@ import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor, type PopupView } from '../view/popups';
-import { impactTier, playImpact } from '../view/impact';
+import { impactTier, playImpact, saveKind } from '../view/impact';
 import { WrestleBar } from '../view/wrestleBar';
 import { SprintLayer } from '../view/sprintLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from '../view/traitLayer';
@@ -157,7 +157,7 @@ export class LabScene extends MatchScene {
       const cue = this.traits?.note(e, r.cur);
       if (cue && !cue.ordinary && r.speed >= TRAIT_FAST_FROM) r.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
       if (cue?.tier && playImpact(cue.tier, { runner: r, camera: this.cameras.main })) this.closeupUntil = this.time.now + CLOSEUP_MS;
-      const p = popupFor(e);
+      const p = popupFor(e, events);
       if (p && e.side !== undefined && e.slot !== undefined) {
         this.popups?.show(p, e.side, e.slot);
         const tier = impactTier(e, p);
@@ -169,6 +169,7 @@ export class LabScene extends MatchScene {
       if (ev) bus.emit('match:event', ev);
       if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
       if (e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
+      if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.ids[e.side] });
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(r.cur.ball).fx });
     }
   }

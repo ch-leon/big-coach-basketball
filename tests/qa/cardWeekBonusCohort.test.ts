@@ -1,5 +1,5 @@
 // The persona seed's season (bench, results) was recorded on the 100m field.
-import '../helpers/onField100';
+import '../helpers/stagedReplay';
 import { expect, it } from 'vitest';
 import { CHALLENGE_EDITIONS } from '../../src/data/individualChallengeRules';
 import { runLeaguePersona } from '../../src/qa/personas/league';

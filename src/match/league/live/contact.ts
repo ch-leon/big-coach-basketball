@@ -5,7 +5,7 @@ import { PASS_SPEED, passFlight } from '../../core/ball';
 import type { BallFlightSnap, ContactSnap, Side } from '../../core/snapshot';
 import { add, clamp, dist, dot, norm, scale, sub, type Vec } from '../../core/vec';
 import { speedOf } from '../../core/body';
-import { BASE, RACE, compressedContact, edgeRace, interceptChance, resolveContest, type ContestMods } from '../contest';
+import { BASE, RACE, compressedContact, defence, footwork, edgeRace, interceptChance, resolveContest, type ContestMods } from '../contest';
 import { FULLBACK, PLAYERS, PROP, ROLES } from '../roles';
 import { CORNER_COVER, cornerCoverChance } from '../cornerCover';
 import { MAX_LAT_M, pickReceiver } from '../tactics';
@@ -52,8 +52,14 @@ export abstract class LiveContact extends LivePenalties {
   private tagContact(carrier: Player, defenders: readonly Player[], startedTick = this.tick): void {
     const event = this.events[this.events.length - 1]!;
     const info = this.contactInfo(carrier, defenders, startedTick);
-    const supported = ['tackle', 'big-hit', 'break-tackle', 'strip'].includes(event.kind);
-    this.visualContact = supported ? { ...info, outcome: event.kind as NonNullable<ContactSnap['outcome']>, resolvedTick: this.tick } : null;
+    const kind = event.kind;
+    if (kind === 'held-up') {
+      // The restart is awarded now. The bodies still have their normal down time on the line.
+      this.visualContact = { ...info, outcome: kind, resolvedTick: this.tick, releaseTick: this.tick + LIVE.downTicks };
+    } else {
+      this.visualContact = kind === 'tackle' || kind === 'big-hit' || kind === 'break-tackle' || kind === 'strip'
+        ? { ...info, outcome: kind, resolvedTick: this.tick } : null;
+    }
     event.contact = this.visualContact ?? info;
   }
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -211,7 +217,7 @@ export abstract class LiveContact extends LivePenalties {
       || c.body.vel.x * this.dir <= 0) return null;
     const markersHeld = this.markersHeld(c);
     const eligible = (d: Player) => !this.locked(d) && d.subFor === null
-      && this.tick >= d.cooldownUntil && this.retreatLine(d) === null && !(markersHeld && this.markers.includes(this.indexOf(d)));
+      && !this.lapsed(d) && this.tick >= d.cooldownUntil && this.retreatLine(d) === null && !(markersHeld && this.markers.includes(this.indexOf(d)));
     const fullback = this.at(other(c.side), FULLBACK);
     if (!this.onField(fullback) || !eligible(fullback)) return null;
     const otherCover = defenders.some((d) => d !== fullback && eligible(d)
@@ -226,9 +232,12 @@ export abstract class LiveContact extends LivePenalties {
     // A regular front-on tackle keeps its ordinary contest.
     if (this.toLine(c) > CORNER_COVER.fromM || distance > CORNER_COVER.reachM
       || dot(reach, c.body.heading) < -distance * CORNER_COVER.frontCos) return false;
-    const saves = this.rng.next() < cornerCoverChance(distance, speedOf(t.body), speedOf(c.body));
+    const chance = cornerCoverChance(distance, speedOf(t.body), speedOf(c.body), defence(t.stats) - footwork(c.stats));
+    const roll = this.rng.next();
+    // A glancing touch can still stop him if he has room to stumble before the line.
+    const tap = roll >= chance && roll < chance + CORNER_COVER.tapWindow && this.toLine(c) > CORNER_COVER.stumbleM;
     this.tire(t, FATIGUE.contactCost.tackler);
-    if (!saves) {
+    if (roll >= chance && !tap) {
       this.emit('cover-miss', `${t.name} dives at ${c.name}'s legs and misses`, t);
       const toward = norm(reach);
       t.body.heading = toward;
@@ -237,13 +246,14 @@ export abstract class LiveContact extends LivePenalties {
       return true;
     }
     this.tire(c, FATIGUE.contactCost.carrier);
-    this.emit('tackle', `Try-saver! ${t.name} dives low to stop ${c.name} short`, t);
+    this.emit('tackle', tap ? `Ankle tap! ${t.name} clips ${c.name}’s heels — down short` : `Try-saver! ${t.name} dives low to stop ${c.name} short`, t);
     this.visualContact = { ...this.contactInfo(c, [t]), technique: 'ankle', outcome: 'tackle', resolvedTick: this.tick };
     const event = this.events[this.events.length - 1]!;
-    event.detail = 'try-saver';
+    event.detail = tap ? 'ankle-tap' : 'try-saver';
     event.contact = this.visualContact;
-    this.lock(c, 'tackled', LIVE.contactTicks);
-    this.lock(t, 'tackle', LIVE.contactTicks);
+    const stumble = tap ? { x: c.body.pos.x + this.dir * CORNER_COVER.stumbleM, y: c.body.pos.y } : undefined;
+    this.lock(c, 'tackled', LIVE.contactTicks, stumble);
+    this.lock(t, tap ? 'dive' : 'tackle', LIVE.contactTicks);
     this.phase = { kind: 'tackle', t0: this.tick, carrier: this.indexOf(c), tackler: this.indexOf(t), big: false, wrestle: null, wreck: 0 };
     return true;
   }
@@ -611,8 +621,9 @@ export abstract class LiveContact extends LivePenalties {
    * speed over his top speed. False, with no roll, when nobody is.
    */
   protected heldUpAtLine(h: Player): boolean {
+    const held = this.markersHeld(h);
     const men = this.side(other(h.side))
-      .filter((d) => !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !this.lapsed(d) && dist(d.body.pos, h.body.pos) <= HELD_UP.reachM)
+      .filter((d) => !(held && this.markers.includes(this.indexOf(d))) && !this.locked(d) && this.retreatLine(d) === null && this.tick >= d.cooldownUntil && !this.lapsed(d) && dist(d.body.pos, h.body.pos) <= HELD_UP.reachM)
       .sort((a, b) => dist(a.body.pos, h.body.pos) - dist(b.body.pos, h.body.pos))
       .slice(0, WRESTLE.maxMen);
     if (men.length === 0) return false;

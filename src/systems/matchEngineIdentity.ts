@@ -11,7 +11,7 @@ import { cyrb53 } from '../utils/hash';
  * AI, or result recording. Visual-only changes do not bump this revision.
  * No historical engines: only an exact identity match may replay old inputs.
  */
-export const MATCH_ENGINE_REVISION = 35;
+export const MATCH_ENGINE_REVISION = 36;
 // Saved Card week sheets carry extra inputs and record interchange appearances.
 const WEEKLY_FATIGUE_REVISION = 1;
 

@@ -1,7 +1,7 @@
 // Spoken commentary keeps the tactic counter on a tagged clean bust
 // (#468, #662, #815). Step live playback to the identified clean busts.
 // The tagged clean busts are found on seeds recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';

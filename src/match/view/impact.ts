@@ -4,7 +4,7 @@
 // and nudge the camera. The live match and the lab both call `playImpact`, so
 // they feel the same. Off under prefers-reduced-motion.
 //
-//   1  A try, a clean line break, a 40/20: about ×0.35 for 900 ms, eased in and
+//   1  A try, a diving save, a clean line break, a 40/20: about ×0.35 for 900 ms, eased in and
 //      out, and the close-up.
 //   2  A big hit, a bust, a strip, an intercept, a held-up: a ~90 ms freeze on the contact
 //      tick, a shake the same size on screen at any zoom, a dust puff there (the
@@ -30,14 +30,21 @@ export const SHAKE_PX = 4;
 const TIER2_KINDS: ReadonlySet<string> = new Set(['big-hit', 'break-tackle', 'strip', 'intercept', 'held-up']);
 const TIER1_KINDS: ReadonlySet<string> = new Set(['try', 'line-break', '40-20']);
 
+/** The same stops earn a replay and a reaction from the defending end. */
+export function saveKind(e: Pick<SimEvent, 'kind' | 'detail'>) {
+  if (e.kind === 'held-up') return e.kind;
+  if (e.kind === 'tackle' && (e.detail === 'ankle-tap' || e.detail === 'try-saver')) return e.detail;
+  return undefined;
+}
+
 /**
  * The tier of a pop-up'd event, or null when it is not a big moment. `popup` is
  * what `popupFor` made of the event: a half line break, a missed kick and every
  * small shout have none, or are not big, and so have no tier.
  */
-export function impactTier(e: Pick<SimEvent, 'kind'>, popup: Pick<Popup, 'big'> | null): ImpactTier | null {
+export function impactTier(e: Pick<SimEvent, 'kind' | 'detail'>, popup: Pick<Popup, 'big'> | null): ImpactTier | null {
   if (!popup || !popup.big) return null;
-  if (TIER1_KINDS.has(e.kind)) return 1;
+  if (TIER1_KINDS.has(e.kind) || (e.kind === 'tackle' && saveKind(e))) return 1;
   if (TIER2_KINDS.has(e.kind)) return 2;
   return 3;
 }

@@ -2,7 +2,7 @@
 // wide, weighed by zone, style, score and clock and who is on the field; and
 // the early kick on the second-last, called at the play-the-ball.
 // The 'off' fingerprint (pinned from a65edf9) was recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, kickLean, lastTackleWeights, protectOnLast, runLean, type LastTackleRead } from '../../../src/match/league/lastTackle';

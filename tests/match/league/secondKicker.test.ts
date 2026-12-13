@@ -60,6 +60,15 @@ class HalvesSim extends LiveSim {
     return { dir, h, halfback, fiveEighth };
   }
 
+  offerFullback() {
+    const { h } = this.setup('home', 'clear');
+    const fb = this.at('home', 0);
+    fb.body.pos = { x: h.body.pos.x - 5, y: h.body.pos.y - 9 };
+    fb.stats.kicking = 95;
+    const rolls = [0.45, 0.99];
+    this.rng.next = () => rolls.shift() ?? 0.99;
+  }
+
   targetsBeforeHeel() {
     this.ruck.stage = 'ptb';
     this.assignTargets();
@@ -122,6 +131,20 @@ class HalvesSim extends LiveSim {
 }
 
 describe('second last-tackle kicker (#650)', () => {
+  it('can play through a better fullback in space and still respects the coach’s kick call', () => {
+    const sim = new HalvesSim();
+    sim.offerFullback();
+    expect(sim.commit()?.to.slot).toBe(0);
+    sim.release();
+    sim.takePass();
+    sim.makeLastPlay([0, 0, 0.99, 0.99, 0.5]);
+    expect(sim.launchKick()).toMatchObject({ kind: 'kick', slot: 0 });
+    const called = new HalvesSim();
+    called.offerFullback();
+    called.callLast('grubber');
+    expect(called.commit()?.to.slot).toBe(KICKER);
+  });
+
   it('shapes before the heel, commits across dummy-half and kicks with the actual recipient’s boot in either direction', () => {
     for (const side of ['home', 'away'] as const) {
       const setup = new HalvesSim();

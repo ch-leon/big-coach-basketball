@@ -1,5 +1,5 @@
 // The pinned seed-8 aerial and try handoffs were recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { playerPicture } from '../../../src/match/view/playerPicture';

@@ -1,5 +1,5 @@
 // The named plays reproduced here were found on seeds played on the 100m field.
-import '../helpers/onField100';
+import '../helpers/stagedReplay';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // tests/systems/liveMatch.test.ts — live matches (BAK-207; every match since the
 // Phase 4 switch-over) with the result at full time (coach calls #73,

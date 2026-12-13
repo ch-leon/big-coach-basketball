@@ -531,6 +531,7 @@ async function checkPlayerCombination(page) {
   const half = await face.locator('.nrl-cardpart-title').textContent();
   const preview = await face.textContent();
   assert.notEqual(half, benchHalfback);
+  assert.ok(!preview.includes('Projected with ' + half + ' at halfback'), preview);
   assert.ok(preview.includes('Left open edge · ' + half + ' (Playmaker) to ' + winger));
   // The floor may name the bench halfback; only the chosen pairing must exclude him.
   assert.ok(!preview.includes('· ' + benchHalfback + ' (Playmaker) to '));

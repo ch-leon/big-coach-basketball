@@ -46,19 +46,24 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await page.locator('.nrl-modal .nrl-screen-x').first().tap();
   };
 
+  let labSheets;
   if (W === 844) {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=2&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
+    labSheets = await page.evaluate(() => {
+      const { home, away } = window.__lab.game.scene.getScene('Lab');
+      return { home, away };
+    });
     await page.locator('.nrl-lab-collapse').click();
     for (const contested of [false, true]) {
       await step(contested ? 'contested-high-take' : 'planted-high-take', () => page.evaluate(contested => {
         const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
         ctrl.pause();
         game.loop.sleep();
-        // Seed 2, revision 33 on 60m: planted kickoff at tick 120; contested jumper at 6186.
+        // Seed 4, revision 34 on 60m: contested jumper at tick 4420 after a planted take.
         // A third fielder can collect on their feet, so require the winner to be a planted jumper.
         r.skipUntil(s => {
           const cue = s.highCatch ?? s.bombContest;
@@ -237,15 +242,76 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     });
   }
 
+  // Play the Lab sides through the real Match scene without a career fixture.
+  // Catch each call on the smallest phone, before a following play can replace it.
+  if (labSheets) {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-text-size', 'larger');
+      document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+    });
+    for (const [name, seed, resumeAt, selector, words] of [
+      ['ankle-tap', 1, 2707, '.nrl-mo-replay', 'Replay ankle tap'],
+      ['held-up', 18, 4892, '.nrl-mo-replay', 'On the last! Handover.'],
+      ['stand', 2, 6645, '.nrl-mo-banner', 'GOAL-LINE STAND'],
+      ['line-held', 2, 6852, '.nrl-mo-banner', 'LINE HELD'],
+      ['40-20', 6, 4899, '.nrl-mo-replay', 'Replay 40/20'],
+      ['chasing-three', 6, 6460, '.nrl-mo-stakes', 'Try for the lead'],
+    ]) {
+      await step(`568x320-${name}`, async () => {
+        await page.evaluate(({ sheets, seed, resumeAt }) => {
+          const { scene } = window.__nrlGame;
+          scene.stop('Grounds');
+          scene.stop('Match');
+          scene.start('Match', { ...sheets, live: { seed, resumeAt, weather: 'clear', calls: [], coachSide: 'home', playbackSpeed: 1 } });
+        }, { sheets: labSheets, seed, resumeAt });
+        await page.waitForFunction(({ selector, words }) => {
+          const label = document.querySelector(selector);
+          if (!label?.offsetWidth || !label.textContent.includes(words)) return false;
+          const playback = window.__nrlGame.scene.getScene('Match').playback;
+          // Catch the wrap after the two bodies have come together.
+          const contact = playback.controlPicture.contact;
+          if (contact?.outcome === 'held-up' && playback.tick - contact.resolvedTick < 4) return false;
+          playback.hold();
+          return true;
+        }, { selector, words }, { timeout: 30000 });
+        const problems = await page.locator(selector).evaluate(async el => {
+          await Promise.all(el.getAnimations().map(a => a.finished));
+          const notes = [];
+          const box = el.getBoundingClientRect(), score = document.querySelector('.nrl-mo-scoreboard').getBoundingClientRect();
+          if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight || box.top < score.bottom && box.left < score.right) notes.push('covered score or left viewport');
+          for (const node of [el, ...el.querySelectorAll('span')]) {
+            if (node.scrollWidth > node.clientWidth + 1) notes.push('cut short: ' + node.textContent);
+          }
+          return notes;
+        });
+        if (name === '40-20' && !await page.locator('.nrl-mo-replay-line').isVisible()) problems.push('missing replay caption');
+        if (name === 'ankle-tap' || name === 'held-up') {
+          await page.screenshot({ path: join(OUT, `568x320-${name}-offer.png`) });
+          const tick = () => page.evaluate(() => window.__nrlGame.scene.getScene('Match').playback.tick);
+          const held = await tick();
+          await page.locator(selector).tap();
+          const tag = page.locator('.nrl-mo-replay-tag');
+          await tag.waitFor({ timeout: 30000 });
+          await page.screenshot({ path: join(OUT, `568x320-${name}-replay.png`) });
+          await tag.waitFor({ state: 'detached', timeout: 60000 });
+          if (await tick() !== held) problems.push('live play advanced under the replay');
+        }
+        return problems;
+      });
+    }
+    await page.setViewportSize({ width: W, height: H });
+  }
+
   if (W === 844) await step('grubber-pickup', async () => {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=6&home=rival-reapers&away=rival-wolves';
+    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {
       const { ctrl, game } = window.__lab, scene = game.scene.getScene('Lab'), r = ctrl.runner;
-      ctrl.reseed(6); // Grubber gathered on the last bounce: tick 1721 on 80m, tick 5545 on the 60m default (seed 2 has none on either).
+      ctrl.reseed(3); // Final bounce gathered at tick 2738 on the 60m field (revision 34).
       r.skipUntil(s => r.prev.ball.flight?.grubber && s.groundPickup?.tick === s.tick, 8000);
       const pickup = r.cur.groundPickup;
       if (!pickup || pickup.tick !== r.tick) return ['no grubber gathered on its final bounce'];

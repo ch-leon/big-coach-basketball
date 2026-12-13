@@ -1,5 +1,5 @@
 // Event/RNG fingerprints in this file were recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dist } from '../../../src/match/core/vec';
 import { LiveSim } from '../../../src/match/league/live';

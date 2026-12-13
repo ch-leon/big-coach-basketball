@@ -258,7 +258,9 @@ export const WING_BOMB = {
   scatterM: 4,
   wingM: 18,
   turnS: 0.35,
-  closeWeight: 0.2,
+  closeWeight: 0.55,
+  // Spread the fallback bomb away from the middle when the sweep is out of position.
+  openM: 14,
 };
 
 /** Stock bomb: high and short, onto the fullback's patch, never into the in-goal. */

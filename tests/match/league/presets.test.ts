@@ -133,8 +133,8 @@ describe('tactics in the live sim', () => {
   it('a Kick-chase side kicks more often and bombs more; All-out offloads most of all', () => {
     // Kick-chase on both sides against Balanced on both, over 10-minute matches: one side's
     // extra kicks in a 2½-minute window are within the noise.
-    const bal = events(sheet('H'), away, SEEDS + 4, SECS * 4);
-    const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), SEEDS + 4, SECS * 4);
+    const bal = events(sheet('H'), away, SEEDS * 4, SECS * 4);
+    const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), SEEDS * 4, SECS * 4);
     expect(count(kc, 'kick')).toBeGreaterThan(count(bal, 'kick'));
     expect(count(kc, 'kick', undefined, 'bomb')).toBeGreaterThan(count(bal, 'kick', undefined, 'bomb'));
     // Six times the seeds: offloads in 2½ minutes are few, and All-out's doubling needs ~70 matches to clear the noise.

@@ -14,6 +14,7 @@ import {
   placePopup,
   popupFor,
   popupTextHeight,
+  popupSafeView,
   surnameOf,
 } from '../../../src/match/view/popups';
 import type { SimEvent } from '../../../src/match/core/snapshot';
@@ -44,6 +45,19 @@ describe('popupFor', () => {
     expect(popupFor(ev('scrum'))?.word).toBe('SCRUM');
     expect(popupFor({ ...ev('scrum-win'), detail: 'steal' })?.word).toBe('AGAINST THE FEED!');
   });
+  it('calls a forced drop-out at the grounding, separate from an ordinary dead ball and the restart', () => {
+    expect(popupFor({ ...ev('dead-ball'), detail: 'drop-out' })).toMatchObject({ word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', big: true });
+    expect(popupFor({ ...ev('dead-ball'), detail: '20m' })?.word).toBe('DEAD BALL');
+    expect(popupFor(ev('drop-out'))?.word).toBe('DROP-OUT');
+  });
+  it('leaves a held-up handover to the replay and commentary but shows other handovers', () => {
+    const handover = ev('handover'), hold = ev('held-up');
+    expect(popupFor(handover, [hold, handover])).toBeNull();
+    expect(popupFor(handover, [{ ...hold, tick: 9 }])?.word).toBe('HANDOVER');
+    expect(popupFor(hold, [hold, handover])).toMatchObject({ word: 'HELD UP!', sub: 'KAVANAGH', save: true });
+    for (const detail of ['try-saver', 'ankle-tap']) expect(popupFor({ ...ev('tackle'), detail })?.save).toBe(true);
+  });
+
   it('stays quiet for routine events', () => {
     for (const k of ['tackle', 'set-start', 'kickoff', 'pass', 'turnover']) expect(popupFor(ev(k))).toBeNull();
   });
@@ -126,4 +140,23 @@ describe('callPaidPopup (#639)', () => {
   it('says COACH\'S CALL! over the result, as long as a big moment and with no slow-motion beat', () => {
     expect(callPaidPopup('Shift left +18m')).toMatchObject({ word: "COACH'S CALL!", sub: 'SHIFT LEFT +18M', tone: 'attack', big: false, ms: POPUP_BIG_MS });
   });
+});
+
+it('keeps two-line corner saves below the phone score and tackle chips at every zoom', () => {
+  for (const zoom of [1, 2, 4, 8]) {
+    const camera = { left: 20, top: 30, width: 568 / zoom, height: 320 / zoom };
+    const view = popupSafeView(camera, zoom);
+    const h = popupTextHeight(2, zoom);
+    const p = placePopup({ x: 0, y: 0 }, h, [], view, zoom);
+    expect((p.y - h - camera.top) * zoom).toBeGreaterThanOrEqual(100);
+    expect(view.top + view.height).toBe(camera.top + camera.height);
+    for (const x of [254, 474]) {
+      const feet = { x: camera.left + x / zoom, y: camera.top + 148 / zoom };
+      const call = placePopup({ x: feet.x, y: feet.y - 40 }, h, [], view, zoom, feet);
+      expect(Math.abs(call.x - feet.x) * zoom).toBeGreaterThanOrEqual(2 * POPUP_HALF_W);
+      expect((call.x - camera.left) * zoom).toBeGreaterThanOrEqual(POPUP_HALF_W);
+      expect((call.x - camera.left) * zoom).toBeLessThanOrEqual(568 - POPUP_HALF_W);
+      expect((call.y - h - camera.top) * zoom).toBeGreaterThanOrEqual(100);
+    }
+  }
 });

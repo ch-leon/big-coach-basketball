@@ -27,7 +27,7 @@ import type { MatchInjury, WeatherKind } from '../../../sim/events';
 import { styleFit, type StyleFit } from '../fit';
 import { compressedCounter, fitEdge, rushCounter, slideCounter } from '../counters';
 import { NO_AUTO_USED, sheetPlays, type AutoUsed } from '../plays';
-import { GOAL_LINE_STAND, STAND_SETS, type StandOutcome } from '../goalLineStand';
+import { GOAL_LINE_STAND, type StandOutcome } from '../goalLineStand';
 import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
 import { CHASE, chaseLevel } from '../chase';
@@ -154,11 +154,11 @@ export abstract class LiveBase {
   protected goalLineSetPending = false;
   /** Fresh starts inside the opposition 20, whether or not a stand develops. */
   goalLineStarts = 0;
-  /** Resolved three-set passages, for the balance harness. */
+  /** Resolved repeat-set passages, for the balance harness. */
   readonly goalLineStands: { side: Side; sets: number; outcome: StandOutcome }[] = [];
 
   get goalLineStandInProgress(): boolean {
-    return (this.goalLineRun?.sets ?? 0) >= STAND_SETS;
+    return (this.goalLineRun?.sets ?? 0) >= GOAL_LINE_STAND.announceSet;
   }
 
   private nextGoalLineSets(side: Side, spot: Vec): number {
@@ -178,7 +178,7 @@ export abstract class LiveBase {
     }
     this.goalLineRun = { side, sets };
     this.goalLineStarts++;
-    if (sets === STAND_SETS) this.emit('goal-line-stand', `${this.names[side]} start their third straight set on the line`, player);
+    if (sets === GOAL_LINE_STAND.announceSet) this.emit('goal-line-stand', `${this.names[side]} get another set on the line — can the defence hold?`, player);
   }
 
   protected settleGoalLineBall(player: Player, spot: Vec): void {
@@ -192,7 +192,7 @@ export abstract class LiveBase {
   protected endGoalLineStand(outcome: StandOutcome): void {
     const run = this.goalLineRun;
     if (!run) return;
-    if (run.sets >= STAND_SETS) this.goalLineStands.push({ ...run, outcome });
+    if (run.sets >= GOAL_LINE_STAND.announceSet) this.goalLineStands.push({ ...run, outcome });
     this.goalLineRun = null;
   }
 
@@ -202,7 +202,7 @@ export abstract class LiveBase {
     const current = this.goalLineRun?.side === side ? this.goalLineRun.sets : 0;
     const sets = at && fresh ? this.nextGoalLineSets(side, at) : current;
     if (sets < 2 || this.toLineFor(side, at ?? this.ballPos()) > GOAL_LINE_STAND.zoneM) return 0;
-    return Math.min(1, (sets - 1) / (STAND_SETS - 1));
+    return Math.min(1, (sets - 1) / 2);
   }
   /** Plan changes the restart actually played (the match report's line). */
   readonly planChanges: PlanChange[] = [];

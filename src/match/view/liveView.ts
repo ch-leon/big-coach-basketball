@@ -13,7 +13,7 @@ import { pictureContext, playerPicture, strideFor, tiredLevel, type PlayerPictur
 import { tryScene, type TryScene } from './tryMob';
 import { breakMan, breakScene } from './walkOff';
 import { screenFacing } from './screenFacing';
-import { advanceContactAnimation, type ContactAnimation } from './contactAnimation';
+import { advanceContactAnimation, heldUpCarrier, type ContactAnimation } from './contactAnimation';
 import { flightPlayer, passSpriteOffset } from './handling';
 import { screenPlayerFacing } from './screenFacing';
 import { contactLayout, type ContactLayout, type ContactPoint } from './contactLayout';
@@ -119,6 +119,8 @@ export class LiveView {
     const a = Math.max(0, Math.min(1, alpha));
     const points: ContactPoint[] = [];
     let placed = 0;
+    const heldUp = this.s.contact && heldUpCarrier(cur, heldTicks);
+    if (heldUp) cur = { ...cur, ball: { x: heldUp.x, y: heldUp.y, lift: 0, holder: cur.contact!.carrier } };
     const ctx = pictureContext(cur, prev);
     const beforeCatch = prev === cur ? ctx.highCatch : highCatch(prev);
     const consecutive = prev.tick + 1 === cur.tick;
@@ -151,7 +153,7 @@ export class LiveView {
     const pickupSpot = pickup && world(pickup.at);
     let reachingForBall = false;
     const phaseAge = Math.max(0, drawn - (cur.phase?.since ?? drawn));
-    const brk = breakScene(cur, phaseAge + heldTicks, phaseAge);
+    const brk = heldUp ? null : breakScene(cur, phaseAge + heldTicks, phaseAge);
     if (brk) ctx.walkOff = new Map();
     for (let i = 0; i < cur.players.length; i++) {
       const c = cur.players[i]!;
@@ -263,6 +265,7 @@ export class LiveView {
       // them out for the break (and reconstruct it normally after a seek back).
       this.contactState = brk ? null : advanceContactAnimation(this.contactState, cur);
       if (this.contactState) {
+        if (heldUp) this.contactState.tick += Math.floor(heldTicks);
         const carrier = cur.players.find(p => p.side === this.contactState!.contact.carrier.side && p.slot === this.contactState!.contact.carrier.slot)!;
         const facing = screenFacing(carrier, this.before(prev, carrier), this.screenDir);
         contactFacing = facing.facing;

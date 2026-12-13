@@ -1,0 +1,11 @@
+{
+  "name": "realism",
+  "description": "Full games on the default field. Repeat with the same seed range on both revisions.",
+  "seedStart": 1,
+  "seeds": 150,
+  "scenarios": [
+    { "name": "even", "seeds": 500, "home": { "rating": 60 }, "away": { "rating": 60 } },
+    { "name": "strong home", "home": { "rating": 70 }, "away": { "rating": 50 } },
+    { "name": "strong away", "home": { "rating": 50 }, "away": { "rating": 70 } }
+  ]
+}

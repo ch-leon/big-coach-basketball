@@ -17,14 +17,14 @@ export const BIN = {
    */
   minutes: 4,
   /** Chance a penalty anywhere else on the field is a sin bin… */
-  base: 0.05,
+  base: 0.18,
   /** …one conceded inside the offender's own `redZoneM` (a professional foul)… */
-  redZone: 0.25,
+  redZone: 0.42,
   redZoneM: 20,
   /** …plus this much more for every earlier penalty his side conceded in its own 20 (repeated infringements). */
   repeat: 0.2,
   /** A high shot. */
-  highShot: 0.3,
+  highShot: 0.65,
   /** More per level of Hitman and of Hothead on the offender. */
   hitman: 0.05,
   hothead: 0.05,

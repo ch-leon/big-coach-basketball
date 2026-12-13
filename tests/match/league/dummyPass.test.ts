@@ -1,5 +1,5 @@
 // The dummy-and-go plays are found on seeds chosen on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, expect, it } from 'vitest';
 import type { ContactPlayer, Snapshot } from '../../../src/match/core/snapshot';
 import { labSheet } from '../../../src/match/lab/sheets';

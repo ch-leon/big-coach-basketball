@@ -3,7 +3,7 @@
 // (pure), and in the live sim a bomb won back, spilled into a scramble and
 // caught, a grubber scored and grounded in-goal, the scramble said and counted.
 // The in-goal grubber races are found on seeds chosen on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, it, expect, onTestFinished } from 'vitest';
 import { KICK_CONTEST, bombPeak, chaserWins, grubberRace, highBall } from '../../../src/match/league/kickContest';
 import { KICKOFF, regatherChance } from '../../../src/match/league/kickoff';
@@ -150,7 +150,7 @@ describe('kick contests in the live sim (#99)', () => {
 
   it('a grubber into the in-goal is a race: the attacker can score it and the defender can ground it', () => {
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the grubber race these seeds contain, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
+    onTestFinished(applyTuning({ 'lapse.on': 0, 'kickContest.grubber.forceDropOut': 1 }));
     /** After LOOSE BALL! in the in-goal: who got it (a regather is the attacker, a set-start the defender), then what came of it. */
     const races = (all: readonly SimEvent[]): { scored: number; grounded: number } => {
       let scored = 0;
@@ -164,7 +164,7 @@ describe('kick contests in the live sim (#99)', () => {
         const after = rest.find((x) => x.kind === 'try' || x.kind === 'dead-ball' || x.kind === 'kickoff' || x.kind === 'kick');
         if (after?.tick !== won.tick) continue;
         if (won.kind === 'regather' && won.side === e.side && after.kind === 'try' && after.side === e.side) scored++;
-        if (won.kind === 'set-start' && won.side !== e.side && after.kind === 'dead-ball' && after.detail === '20m') grounded++;
+        if (won.kind === 'set-start' && won.side !== e.side && after.kind === 'dead-ball' && after.detail === 'drop-out') grounded++;
       }
       return { scored, grounded };
     };

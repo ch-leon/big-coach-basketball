@@ -152,6 +152,18 @@ describe('try origins', () => {
 });
 
 describe('last tackles', () => {
+  it.each([
+    ['long', 'lastLong'], ['grubber', 'lastGrubber'], ['bomb', 'lastBomb'],
+    ['cross-field', 'lastCross'], ['chip', 'lastChip'],
+  ])('counts %s at launch only on the last play', (detail, key) => {
+    const w = new PlayWatch();
+    w.tick([ev(1, 'kick', 'home', detail)], view({ phase: 'play', lastPlay: false }));
+    w.tick([], view({ phase: 'ruck' }));
+    w.tick([], view({ phase: 'play', lastPlay: true, holder: 5 }));
+    w.tick([ev(4, 'kick', 'home', detail)], view({ phase: 'play', attacking: 'away', lastPlay: false }));
+    expect(w.lastKicks).toMatchObject({ [key]: 1 });
+    expect(w.lastTackles.kick).toBe(1);
+  });
   /** Run ticks as the sim would show them: the phase, the man holding the ball, and the events. */
   const play = (steps: { phase?: string; lastPlay?: boolean; holder?: number; es?: SimEvent[] }[]): Record<string, number> => {
     const w = new PlayWatch();
@@ -317,11 +329,20 @@ describe('the report', () => {
     expect(tableRow(md, 'Lead changes', '| legacy |')?.['Lead changes']).toBeDefined();
     expect(tableRow(md, 'Tap mark', '| legacy |')).toBeUndefined();
   });
+  it('compares the same fixture across two runs with separate last-tackle shares', () => {
+    const md = reportMarkdown({
+      plan: { name: 'realism', seeds: 2 }, meta: {}, results: [current], previous: [current],
+    });
+    expect(md).toContain('lastGrubber | lastChip | Kick % | Run % | Pass %');
+    expect(md).toContain('| Before | 2 |');
+    expect(md).toContain('| After | 2 |');
+    expect(md).toContain('bombDuels | crossFieldDuels');
+  });
   it('reports raw goal-line stands and leaves older results unmeasured', () => {
     const withStand = {
       ...current,
       goalLine: {
-        starts: 12, matches: 1, unfinished: 1,
+        minSets: 2, starts: 12, matches: 1, unfinished: 1,
         outcomes: { try: 1, strip: 0, error: 0, 'held-up': 1, turnover: 0, 'outside-20': 0, 'goal-attempt': 0, clock: 0 },
       },
     };
@@ -329,12 +350,12 @@ describe('the report', () => {
     expect(report(older)).not.toContain('Starts inside 20');
     const md = report(withStand, older);
     expect(tableRow(md, 'Starts inside 20', '| baseline |')).toMatchObject({
-      'Starts inside 20': '12', 'Stands of 3+': '3', 'Matches with a stand': '1/2 (50.0%)',
+      'Starts inside 20': '12', 'Min sets': '2', Stands: '3', 'Matches with a stand': '1/2 (50.0%)',
       try: '1', strip: '0', 'held-up': '1', Unfinished: '1',
     });
     const { Variant, ...legacyCells } = tableRow(md, 'Starts inside 20', '| legacy |')!;
     expect(Variant).toBe('legacy');
-    expect(Object.values(legacyCells)).toEqual(Array(12).fill('—'));
+    expect(Object.values(legacyCells)).toEqual(Array(13).fill('—'));
   });
 });
 

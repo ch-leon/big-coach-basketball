@@ -5,7 +5,7 @@
 // next play-the-ball as the coach's play, and its verdict comes back for the tag over
 // COACH. A side with no plays sees none of it.
 // Seed 2's scrums with a move on were found on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, it, expect, vi } from 'vitest';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { LiveSim } from '../../../src/match/league/live';

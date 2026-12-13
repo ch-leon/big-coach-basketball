@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from '../stubDom';
 import { bus } from '../../../src/core/events';
 import {
+  BANNER_MS,
   HeldText,
   initLiveState,
   mountMatchOverlay,
@@ -304,5 +305,86 @@ describe('the stats sheet, open through the match (#602)', () => {
     seen.push(emit('big-hit', A));
     expect(shown()).toEqual(expected(seen, ['1/2', '0/1']));
     all('.nrl-mo-statrow').forEach((r, i) => expect(r).toBe(withCalls[i]));
+  });
+});
+
+describe('calls around the score bug', () => {
+  it('hands the golden-point call from the opening banner to the smaller reminder', () => {
+    const o = mountLive();
+    const stakes = one('.nrl-mo-stakes');
+    o.setTackle!(0, 'home', false, 'Next score wins');
+    o.setClock(0, 'gp');
+    expect(one('.nrl-mo-banner-who').textContent).toBe('Next score wins');
+    expect(stakes.textContent).toBe('');
+    o.setTackle!(0, 'home', false, 'Next score wins');
+    expect(stakes.textContent).toBe('');
+    vi.advanceTimersByTime(BANNER_MS.try);
+    expect(one('.nrl-mo-banner').hidden).toBe(true);
+    expect(stakes.textContent).toBe('Next score wins');
+  });
+
+  it('keeps the count still while the stakes change and replaces it for a shot at goal', () => {
+    const o = mountLive();
+    const tackle = one('.nrl-mo-tackle'), stakes = one('.nrl-mo-stakes');
+    o.setTackle!(4, 'home', false, 'Try to level');
+    expect(tackle.classList.contains('nrl-mo-tackle-last')).toBe(true);
+    expect(stakes.textContent).toBe('Try to level');
+    expect(writes([tackle, stakes], () => {
+      for (let f = 0; f < 120; f++) o.setTackle!(4, 'home', false, 'Try to level');
+      o.setTackle!(4, 'home', false, 'Siren · play on');
+    })).toEqual([0, 1]);
+    o.setTackle!(4, 'home', false, 'Kick to win', 'Conversion');
+    expect(tackle.textContent).toBe('Your kick · Conversion');
+    expect(tackle.classList.contains('nrl-mo-tackle-last')).toBe(false);
+    o.setTackle!(2, 'away', false, 'Kick to level', 'Penalty goal');
+    expect(tackle.textContent).toBe('Their kick · Penalty goal');
+    o.setTackle!(null);
+    expect(stakes.textContent).toBe('');
+  });
+
+  it('keeps the resumed score but gives the defending side the stand and the result', () => {
+    const o = mountLive();
+    emit('try', H);
+    o.caughtUp!();
+    bus.emit('match:goal-line-stand', { side: 'home', x: 95 });
+    vi.advanceTimersByTime(0);
+    expect(one('.nrl-mo-score').textContent).toBe('4 – 0');
+    expect(one('.nrl-mo-banner-head').textContent).toBe('GOAL-LINE STAND');
+    expect(one('.nrl-mo-banner-who').textContent).toBe('Anvil Town');
+    o.lineHeld!('away', 2);
+    expect(one('.nrl-mo-banner-head').textContent).toBe('LINE HELD');
+    expect(one('.nrl-mo-banner-sub').textContent).toBe('2 sets. No try.');
+    vi.advanceTimersByTime(3000);
+    expect(one('.nrl-mo-banner').hidden).toBe(true);
+  });
+
+  it('never talks over a queued score or the sin bin', () => {
+    const o = mountLive();
+    emit('try', H);
+    bus.emit('match:goal-line-stand', { side: 'away', x: 4 });
+    expect(one('.nrl-mo-banner').hidden).toBe(true);
+    vi.advanceTimersByTime(0);
+    o.lineHeld!('home', 2);
+    expect(one('.nrl-mo-banner-head').textContent).toBe('TRY');
+    emit('sin-bin', H);
+    vi.advanceTimersByTime(0);
+    o.lineHeld!('home', 3);
+    expect(one('.nrl-mo-banner-head').textContent).toBe('SIN BIN');
+  });
+
+  it('offers just the newest highlight with a spoken label and a stable caption', () => {
+    const o = mountLive(), old = vi.fn(), save = vi.fn();
+    o.offerReplay(old);
+    o.offerReplay(save, { label: 'Replay ankle tap', line: 'Goalby saves another!' });
+    const btn = one('.nrl-mo-replay');
+    expect(all('.nrl-mo-replay')).toHaveLength(1);
+    expect(btn.getAttribute('aria-label')).toBe('Replay ankle tap. Goalby saves another!');
+    const line = one('.nrl-mo-replay-line');
+    expect(line.textContent).toBe('Goalby saves another!');
+    expect(writes([line], () => vi.advanceTimersByTime(2000))).toEqual([0]);
+    btn.click();
+    expect(old).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(all('.nrl-mo-replay')).toHaveLength(0);
   });
 });

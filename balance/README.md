@@ -416,3 +416,34 @@ The unsharded command is unchanged. Pool all seven JSON files and enforce the
 complete 140-case guard before reporting an acceptance result; individual shards
 are not a complete soak. `tests/qa/shard.test.ts` verifies exact partition coverage
 and preserves case objects and their order within each shard.
+
+### Match realism sample
+
+Run `npm run balance -- --plan balance/plans/realism.json --jobs 3`. Repeat on the
+changed engine with `--previous balance/runs/<first-run>` to print the before/after
+table. When comparing to a revision without this plan, copy the plan and the
+measurement files in `src/match/balance/{measure,report,watch}.ts` to that checkout
+first. The harness runs 500 even games and 150 each with the stronger team at home
+and away. It uses the default field and match clock.
+
+The kick, run and pass shares cover all final plays. Drop goals count as kicks.
+The five `last*` kick counts exclude drop goals and early kicks. A pass requires
+two different holders on the last play. Bomb left and right are flight targets
+in the outer thirds of the field. `kickingPlayers` counts distinct general-play
+kickers across both teams, using player keys so an interchange counts. Of the
+`sidesWithTwoKicks` that kick at least twice, `multiKickerSides` counts those
+using at least two players. `bothSidesShared` is the share of games where both
+sides did so. Ankle taps are a subset of try-savers. `savesOrHolds`
+is the fraction of games with at least one try-saver or held-up ball.
+
+`bombDuels` and `crossFieldDuels` each count two players going up together at
+take-off, including clean catches. Kick-offs are excluded. A spill or a win
+for the chasing side is an outcome of a contest and is counted separately.
+The goal-line table includes the number of consecutive sets needed for a stand.
+Revision 33 used three and revision 34 uses two.
+
+Run `npm run balance -- --plan balance/plans/realism-odds.json --jobs 3` to
+compare sin bins, the 40/20 and forced drop-outs one at a time on fresh seeds.
+Read the even sides alongside Kick-chase v Balanced and 70 v 50 with ends swapped.
+The rate and points columns cover the listed home side and visitors together.
+`binSwing` is the net points to the side with the extra player.
