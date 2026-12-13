@@ -60,7 +60,13 @@ if (Object.values(filters).every(value => value === undefined)) {
   const derbies = [];
   for (const preset of ['thin', 'ready'] as const) derbies.push(await runMickDerbyPair(preset));
   writeFileSync(join(values.out!, 'derby-presets.json'), JSON.stringify(derbies, null, 2) + '\n');
-  for (const { preset, sent } of derbies) console.log(`Mick’s ${preset} squad: ${sent.cover} covered the derby, Showground ${sent.attendance}`);
+  for (const { preset, sent } of derbies) {
+    const sheet = `${sent.derby.starters.length}/9 starters${sent.derby.shortHanded ? `, ${sent.derby.shortHanded} short` : ', full sheet'}`;
+    const cover = sent.cover
+      ? `${sent.cover} started as cover, ${sheet}`
+      : `no replacement projected, ${sheet}`;
+    console.log(`Mick’s ${preset} squad · ${cover} · Showground ${sent.attendance}`);
+  }
 }
 const failed = results.filter(result => result.problems.length).length;
 console.log(`${results.length - failed}/${results.length} pairs passed. Report in ${report}`);
