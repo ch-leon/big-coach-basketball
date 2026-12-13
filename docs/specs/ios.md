@@ -68,6 +68,8 @@ phone (sound, the notch, Live Activities on the lock screen) is Leon's check.
 
 ## 2. iOS concerns
 
+See [Optional app updates](native-updates.md) for the launch lookup and App Store link.
+
 "Today" is what the code does now.
 
 | Area | Today | On iPhone | What we do |

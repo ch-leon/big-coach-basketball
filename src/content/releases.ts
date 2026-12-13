@@ -24,6 +24,10 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+export function newerRelease(candidate: string, installed: string): boolean {
+  return PLAIN_VERSION.test(candidate) && PLAIN_VERSION.test(installed) && compareVersions(candidate, installed) > 0;
+}
+
 function isLine(value: unknown): value is string {
   return typeof value === 'string' && value.trim() === value && value.length > 0 && !/[\r\n]/.test(value);
 }

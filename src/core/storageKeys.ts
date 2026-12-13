@@ -23,6 +23,10 @@ export const LIVE_MATCH_PREFIX = 'nrl-live-match-';
 /** Set once the iOS "Add to Home Screen" hint has shown (BAK-204). */
 export const IOS_INSTALL_HINT_KEY = 'nrlsim.iosInstallHintShown';
 
+/** Store prompts are device preferences, independent of the current career. */
+export const IOS_LOOKUP_KEY = 'nrlsim.iosLookupAt';
+export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
+
 export function slotKey(slot: number): string {
   return `${SAVE_SLOT_PREFIX}${slot}`;
 }

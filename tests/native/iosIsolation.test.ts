@@ -1,7 +1,7 @@
 // tests/native/iosIsolation.test.ts — the website and Android bundles carry none of the
 // iPhone code (docs/specs/ios.md §2). The only way into src/native is main.ts's dynamic
 // import of ./native/ios behind `__NRL_PLATFORM__ === 'ios'`, which the build folds away;
-// @capacitor/core is imported only by the plugin files, and nothing in src/native is
+// @capacitor/core is imported by the plugin files and native store checks. Nothing in src/native is
 // imported from anywhere else. (The built chunks are compared in the PR.)
 //
 // The durable-saves work (#732) adds a second, separate route: src/core/storage/native.ts
@@ -33,6 +33,7 @@ function staticSpecifiers(src: string): string[] {
 }
 
 const SRC = files('src');
+const NATIVE_UPDATES = join('src', 'fx', 'nativeUpdates.ts');
 const NATIVE_DIR = join('src', 'native');
 const STORAGE_NATIVE = join('src', 'core', 'storage', 'native.ts');
 const CAPACITOR_FILES = join('src', 'core', 'storage', 'capacitorFiles.ts');
@@ -55,10 +56,21 @@ describe('iPhone code stays out of the website and Android', () => {
     expect(main).not.toMatch(/^import [^\n]*native\//m);
   });
 
-  it('@capacitor/* is imported only by the two plugin files (and #732\'s capacitorFiles.ts once it exists)', () => {
+  it('limits Capacitor imports to iOS plugins, storage and native updates', () => {
     const users = SRC.filter((f) => specifiers(readFileSync(f, 'utf8')).some((s) => s.startsWith('@capacitor/')));
-    const expected = [join('src', 'native', 'clubWidgetsPlugin.ts'), join('src', 'native', 'liveMatchPlugin.ts'), ...(existsSync(CAPACITOR_FILES) ? [CAPACITOR_FILES] : [])];
+    const expected = [NATIVE_UPDATES, join('src', 'native', 'clubWidgetsPlugin.ts'),
+      join('src', 'native', 'liveMatchPlugin.ts'), ...(existsSync(CAPACITOR_FILES) ? [CAPACITOR_FILES] : [])];
     expect(users.sort()).toEqual(expected.sort());
+  });
+
+  it('only loads store checks dynamically in a native build', () => {
+    const importers = SRC.filter(f => specifiers(readFileSync(f, 'utf8')).some(s => s.endsWith('/nativeUpdates')));
+    expect(importers).toEqual([join('src', 'fx', 'pwa.ts')]);
+    const pwa = readFileSync(importers[0], 'utf8');
+    expect(staticSpecifiers(pwa)).not.toContain('./nativeUpdates');
+    expect(pwa).toMatch(/&& __NRL_NATIVE__\) \{\s*void import\('\.\/nativeUpdates'\)/);
+    const play = SRC.filter(f => specifiers(readFileSync(f, 'utf8')).includes('@capawesome/capacitor-app-update'));
+    expect(play).toEqual([NATIVE_UPDATES]);
   });
 
   it('the save-file Capacitor code is reached only by a dynamic import behind IOS_CODE', () => {

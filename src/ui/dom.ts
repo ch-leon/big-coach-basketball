@@ -1737,6 +1737,8 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 @keyframes nrl-toast-in { from { opacity: 0; transform: translateY(calc(var(--nrl-rise) / -3)); } }
 
 /* ── Update bar (N7, #181): a new build is waiting; never during a match ── */
+.nrl-store-update .nrl-btn { min-width: 44px; min-height: 44px; }
+body:has(.nrl-release-notes) .nrl-store-update { display: none; }
 .nrl-update-toast {
   pointer-events: auto;
   position: fixed;

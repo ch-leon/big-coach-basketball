@@ -27,14 +27,9 @@ const config: CapacitorConfig = {
   // white (#622). A literal because the Capacitor CLI loads this file without the app's
   // TypeScript; tests/brand.test.ts pins it to the brand.
   backgroundColor: '#05070d',
-  // The Android app links no Capacitor plugins. @capacitor/filesystem and @capacitor/share
-  // are for the iOS app's save mirror and share-sheet export (docs/specs/ios.md Phase 2);
-  // without this allowlist `cap sync android` would link every plugin in package.json and
-  // change the Android project and APK (rule: Android stays as it is). The CLI reads
-  // `android.includePlugins` over the package.json scan (@capacitor/cli dist/plugin.js,
-  // getIncludedPluginPackages). An Android plugin later must be named here.
+  // Play updates are Android-only. The save mirror and share sheet stay iOS-only.
   android: {
-    includePlugins: [],
+    includePlugins: ['@capawesome/capacitor-app-update'],
   },
   plugins: {
     SystemBars: {
@@ -50,6 +45,7 @@ const config: CapacitorConfig = {
     },
   },
   ios: {
+    includePlugins: ['@capacitor/filesystem', '@capacitor/share'],
     // The game is one screen that never scrolls: no rubber-band bounce in the web view.
     scrollEnabled: false,
   },
