@@ -2,6 +2,7 @@ import { careerActionClock } from '../core/season';
 // Real club-to-club transfers: quote without writes, then revalidate and commit once.
 import { getState, setState, stateInstallation, type GameState, type Player } from '../core/state';
 import { bus, type Events } from '../core/events';
+import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
 import { getActiveSlot } from '../core/save';
 import { careerNamespace } from '../core/storage/local';
@@ -142,7 +143,7 @@ export function transferBetweenClubs(state: GameState, sellerId: string, buyerId
       captain: state.lineup.captain === playerId ? null : state.lineup.captain,
       kicker: state.lineup.kicker === playerId ? null : state.lineup.kicker } } : {}) };
   if (ownSeller || ownBuyer) next = bookPlayerMovement(next, ownSeller ? fee : -fee, 'transfers', clock);
-  const returned = returnDepartingGear(next, ownSeller ? [p] : []);
+  const returned = returnDepartingGear(reconcileMiniMissionRoster(next), ownSeller ? [p] : []);
   return { ok: true, ...returned, offer };
 }
 export function applyPlayerSale(state: GameState, offer: SaleOffer): SaleTransition {

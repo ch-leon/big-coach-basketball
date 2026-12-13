@@ -23,7 +23,7 @@ import { closeLeagueSeason } from '../systems/leagueCareer';
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
 import type { MiniMissionFact } from '../systems/miniMissions/progress';
 import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
-import { MINI_MISSIONS, miniMissionTickKey, type MiniMissionSheet } from '../data/miniMissions';
+import { MINI_MISSIONS, miniMissionTickKey, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
 import { settleCareerCompletion } from '../systems/careerScore';
 import { settleMinorPremiership } from '../systems/minorPremiership';
 import { CLUB_CURRENCIES, weeklyProducers } from '../data/facility';
@@ -203,6 +203,7 @@ interface LeagueInterval extends IntervalCheckpoint {
   runningChallenge?: import('../data/individualChallenges').IndividualChallengeRecord;
   miniMissionMatch?: MiniMissionMatch;
   miniMissionTick?: MiniMissionFact;
+  miniMissionDraw?: MiniMissionDraw;
   matchGear?: { fixture: Fixture; bootDeal?: string; whiteBoots?: string };
   afterSaved?: () => void;
 }
@@ -242,6 +243,15 @@ export function recordLeagueMiniMissionTick(s: GameState, fact: MiniMissionFact)
     || fact.key !== miniMissionTickKey(active.terms.runKey, s.season, fact.slot)) return false;
   interval.miniMissionTick = fact;
   return true;
+}
+
+/** The card can enter the deck now, but its offer date belongs to the settled calendar. */
+export function recordLeagueMiniMissionDraw(s: GameState, draw: MiniMissionDraw): void {
+  const interval = miniMissionOwner(s);
+  if (!interval || interval.miniMissionDraw) return;
+  if (draw.invitation && (draw.invitation.offeredAt !== interval.source.competitions!.calendar!.elapsedIntervals + 1
+    || !s.eventDeck.pending.some(e => e.id === draw.invitation!.terms.eventId))) return;
+  interval.miniMissionDraw = draw;
 }
 
 /** The decision draw runs after match acceptance but before the week can be published. */
@@ -515,6 +525,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const progressed = settleMiniMissions(settled, {
     ...(interval.miniMissionMatch ? {match: interval.miniMissionMatch} : {}),
     ...(interval.miniMissionTick ? {tick: interval.miniMissionTick} : {}),
+    ...(interval.miniMissionDraw ? {draw: interval.miniMissionDraw} : {}),
   });
   const due = clubLoopSlotDue(progressed, slot);
   const gear = due ? interval.matchGear : undefined;

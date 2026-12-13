@@ -33,6 +33,20 @@ A voluntary miss uses one opportunity. A forced absence pauses the count. Idle d
 
 The [proof checks](../../src/systems/miniMissions/facts.ts) cover all eleven stories. A booking or film session must belong to this run, player and date. A drill alone never advances a captain’s mission. Story-specific bookings, selection controls, rewards and presentation will arrive with their individual stories.
 
+## Invitations and commitments
+
+[Issue #1356](https://github.com/ch-leon/nrl-sim/issues/1356) adds the draw and save rules on 13 December 2026. The [story list](../../src/systems/miniMissions/variants.ts) is empty in the game. The [tests](../../tests/systems/miniMissionOffers.test.ts) supply temporary stories to check the rules on real decisions.
+
+A week must pass the usual 40% draw, two-week gap and two-pending-card limit. The card keeps its cooldown, calendar window and other requirements. Sponsor callbacks and the season trip keep their own paths. A running story or an unanswered invitation leaves the ordinary deck in control. Card Week can offer only the existing council clinic.
+
+When an eligible story is available, a separate seeded coin toss favours one of those cards. Pre-season camp gets first preference while its window is open. A missed toss can still produce an invitation if the ordinary draw picks an eligible source. Two eligible draws without an invitation guarantee preference on the next eligible draw. Ineligible weeks do not count. Each visible offer uses one of four places for the season, even when declined. Leave at least three settled intervals between offer dates and offer each story at most once. The decision hook stages the count and invitation until the calendar settles.
+
+The story samples from eligible players before it fills in the card. The ordinary replies and the invitation share the same subject. The discovery check uses one chance in ten per career and player, the last two played benches and the rating gap for the role. The transfer route checks the ordinary rival shortlist. The invitation keeps the original terms and, where applicable, an ordered list of alternatives for that same card. Version 64 saves with a single option remain valid. A departing pupil removes only the affected options. If none remain, the ordinary card stays open on its own.
+
+Previewing a choice leaves the card, players and books alone. A binding preview closes an unrelated Undo offer. Confirm rechecks the save slot, namespace, career installation, current state, people, lineup, gear, balances, cap and actual dates. Only scheduled regular fixtures in the club’s current division count, starting after the drawing match. The preview and the weekly check use the same date calculation. An away job can run alongside a story when the player and dates allow it. A clash blocks the booking in either direction.
+
+A successful start consumes the decision, applies its immediate effects and saves the accepted terms together. The existing transfer, stand-down and Workhorse replies retain their own effects and charges. A replacement offer pays only its quoted price. A failed write leaves the original decision and balance intact. An ordinary reply or timeout clears the invitation without starting anything. Ending a run records the outcome and releases its commitments without refunding the original price. A required player leaving does the same and names that player in the result. A previous starter, a volunteer who has already served or a prop teacher who has finished his lesson can leave without ending the run. A departing player loses any pending curfew choice while the completed result stays in history.
+
 ## Next steps
 
-[Invitation and opt-in](https://github.com/ch-leon/nrl-sim/issues/1356) will connect decisions to the saved terms. Opening a preview, taking an ordinary reply or letting the decision expire must leave the coach free of any commitment. Each story stays unavailable until its terms, progress, result and recovery work together.
+[Decision review and mission progress](https://github.com/ch-leon/nrl-sim/issues/1357) will connect these rules to the screens. Each story stays unavailable until its terms, progress, result and recovery work together.

@@ -1481,7 +1481,7 @@ function commit(t: CardTake): boolean {
   setState({
     squad: s.squad, freeAgents: s.freeAgents, playerPopulation: s.playerPopulation, lineup: s.lineup,
     league: s.league, capAccount: s.capAccount, money: s.money, finance: s.finance, staff: s.staff,
-    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks, clubLoop: s.clubLoop,
+    playbook: s.playbook, boardPatience: s.boardPatience, cardWeek: s.cardWeek!, unlocks: s.unlocks, clubLoop: s.clubLoop, miniMissions: s.miniMissions,
     ...(s.roguelite ? { roguelite: s.roguelite } : {}),
   });
   if (t.joined) bus.emit('player:signed', t.joined);

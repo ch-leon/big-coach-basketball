@@ -83,6 +83,8 @@ What's in the game, with the PR that added each.
 
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
 
+- **Mini mission invitations.** The [decision rules](../specs/club-mini-missions.md) now keep an optional offer with its original card and players. Ordinary answers and timeouts close the offer. A failed save leaves the decision and club funds intact. No stories are enabled yet. [#1356](https://github.com/ch-leon/nrl-sim/issues/1356)
+
 - **League team sheets.** The club keeps its last two regular-season starting nines, benches and captains. A trial, Cup game, final or walkover leaves those records alone. Card Week restarts a parked League match if its saved team sheet is incomplete. [Mini mission progress](../specs/club-mini-missions.md) uses the settled week and accounts for suspensions by games served. Offers remain switched off. [#1355](https://github.com/ch-leon/nrl-sim/issues/1355)
 
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. The game offers no mini missions yet. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)

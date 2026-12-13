@@ -33,9 +33,10 @@ export interface MiniMissionVote { reserveId: string; starterId: string; slot: n
 
 /** People are snapshots in story order, with the event subject first where applicable.
  *  Slots on a pairing or a vote are zero-based LINEUP_SLOTS indices. */
-export type MiniMissionTerms = {
-  ruleVersion: 1; season: number; clubId: string; eventId: string; runKey: string; cost: number;
-} & (
+export interface MiniMissionHeader {
+  ruleVersion: 1; season: number; clubId: string; eventId: string; runKey: string;
+}
+export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup }
   | { kind: 'veteranMentor'; people: Pair; skill: 'offloadKing' | 'bigBoot' | 'finisher' }
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string }
@@ -51,7 +52,12 @@ export type MiniMissionTerms = {
 
 /** Dates count settled calendar intervals across seasons. The log doubles as the
  *  set of processed fact keys, including pauses which spend no opportunity. */
-export interface MiniMissionInvitation { terms: MiniMissionTerms; offeredAt: number }
+export interface MiniMissionInvitation {
+  terms: MiniMissionTerms; offeredAt: number;
+  /** Other choices on this same decision, in the order offered. */
+  alternatives?: MiniMissionTerms[];
+}
+export type MiniMissionDraw = Pick<MiniMissionsState, 'offered' | 'lastOfferedAt' | 'eligibleDrawsPassed' | 'invitation'>;
 export interface MiniMissionLogEntry { slot: number; key: string; proof: MiniMissionProof; reason: string }
 interface MiniMissionProgress {
   terms: MiniMissionTerms; acceptedAt: number; won: number; used: number; log: MiniMissionLogEntry[];

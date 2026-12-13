@@ -6,6 +6,7 @@
 // RETIRE_HARD_AGE. Retired players leave squad and free-agent pool entirely.
 import { archiveRetirees, reconcileShortlist, installPlayerHistory } from './playerCareer';
 import { bus, type Events } from '../core/events';
+import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear, wornGear } from './gear';
 import { reconcileProtection } from './cap';
 import { getState, setState } from '../core/state';
@@ -105,7 +106,7 @@ export function agePlayerPopulation(state: GameState): { state: GameState; notic
     result.retired.map(p => installPlayerHistory(p, state.squad.some(x => x.id === p.id) ? state.clubId : 'unsigned', state)), state);
   const ownIds = new Set(state.squad.map(p => p.id));
   const ownRetirees = result.retired.filter(p => ownIds.has(p.id));
-  const returned = returnDepartingGear(next, ownRetirees);
+  const returned = returnDepartingGear(reconcileMiniMissionRoster(next), ownRetirees);
   for (const p of ownRetirees) notices.push({ text: `${p.name} retired at ${p.age}.`, kind: 'info', quiet: true });
   notices.push(...returned.notices);
   return { state: returned.state, notices };
@@ -114,7 +115,7 @@ export function agePlayerPopulation(state: GameState): { state: GameState; notic
 export function registerAgingSystem(): void {
   registerSeasonHook('aging', 5, () => {
     const { state: next, notices } = agePlayerPopulation(getState());
-    setState({ squad: next.squad, freeAgents: next.freeAgents, rngSeed: next.rngSeed, playerPopulation: next.playerPopulation, capAccount: next.capAccount, clubLoop: next.clubLoop });
+    setState({ squad: next.squad, freeAgents: next.freeAgents, rngSeed: next.rngSeed, playerPopulation: next.playerPopulation, capAccount: next.capAccount, clubLoop: next.clubLoop, miniMissions: next.miniMissions });
     for (const notice of notices) bus.emit('ui:notify', notice);
   });
 }

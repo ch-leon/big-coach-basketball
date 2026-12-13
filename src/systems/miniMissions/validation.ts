@@ -4,10 +4,12 @@ import { EVENTS } from '../../config';
 import type { CompetitionFixture } from '../../data/competition';
 import type { GameState } from '../../core/state';
 import { elapsedInterval } from '../../core/season';
+import { canonicalLeagueJson } from '../../data/leagueCareer';
 import { POSITION_GROUPS, POSITIONS } from '../../data/player';
 import { BENCH } from '../../match/league/bench';
 import { LINEUP_SLOTS } from '../lineup';
 import { regularMiniMissionGames } from './facts';
+import { miniMissionRoster, requiredMiniMissionPeople } from './participants';
 import {
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, MINI_MISSION_OFFER_LIMIT,
   miniMissionFixtureKey, miniMissionRunKey, miniMissionTickKey,
@@ -63,11 +65,15 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
   }
 }
 
-function livePeople(s: GameState, t: MiniMissionTerms, pending: boolean): boolean {
+function livePeople(s: GameState, t: MiniMissionTerms, run?: MiniMissionRun): boolean {
+  const required: MiniMissionPerson[] = run ? requiredMiniMissionPeople(t, run.won, run.used) : t.people;
   return t.people.every((p, i) => {
-    const roster = pending && i === 0 && t.kind === 'rivalUnsettled'
-      ? s.league.clubs.find(c => c.id === t.rivalId)?.squad : s.squad;
+    const roster = run ? s.squad : miniMissionRoster(s, t, i);
     const player = roster?.find(current => current.id === p.id);
+    if (!player && run && !required.includes(p)) {
+      const acceptedWeek = run.acceptedAt - s.competitions!.leagueCareer!.accepted!.startInterval + 1;
+      return playedHere(s, p.id, acceptedWeek, s.week);
+    }
     return !!player && (i !== 0 || t.kind !== 'unhappyTalk' || t.profile === POSITION_GROUPS[player.position]);
   });
 }
@@ -81,18 +87,22 @@ function offerSlot(t: MiniMissionTerms, start: number): number {
 }
 
 function validInvitation(s: GameState, invitation: MiniMissionInvitation): boolean {
-  if (!exact(invitation, 'terms', 'offeredAt')) return false;
+  if (!exact(invitation, 'terms', 'offeredAt') && !exact(invitation, 'terms', 'offeredAt', 'alternatives')) return false;
   const { terms: t, offeredAt } = invitation;
-  if (!validTerms(s, t) || t.season !== s.season || !livePeople(s, t, true) || offeredAt !== s.miniMissions.lastOfferedAt) return false;
+  if (!validTerms(s, t) || t.season !== s.season || offeredAt !== s.miniMissions.lastOfferedAt) return false;
   const events = s.eventDeck.pending.filter(e => e.id === t.eventId);
   const e = events[0];
   const start = s.competitions!.leagueCareer!.accepted!.startInterval;
   if (events.length !== 1 || !e || e.season !== s.season || e.cardId !== t.kind || !count(e.week, 1, s.week)
     || start + e.week !== offeredAt || offerSlot(t, start) !== offeredAt
     || e.expiresAt !== offeredAt + EVENTS.ANSWER_WEEKS || e.expiresAt < elapsedInterval(s)) return false;
-  if (t.kind === 'rivalUnsettled' && (t.rivalId !== e.rivalId || t.cost !== e.fee)) return false;
-  return ['tvFeature', 'preseasonCamp', 'stormDamage', 'councilClinics'].includes(t.kind)
-    ? e.subjectId === undefined : e.subjectId === t.people[0]?.id;
+  if ('alternatives' in invitation && (!Array.isArray(invitation.alternatives) || !invitation.alternatives.length)) return false;
+  const options = [t, ...(invitation.alternatives ?? [])];
+  return options.every(option => validTerms(s, option) && option.runKey === t.runKey && option.kind === t.kind
+    && livePeople(s, option) && (option.kind !== 'rivalUnsettled' || option.rivalId === e.rivalId && option.cost === e.fee)
+    && (['tvFeature', 'preseasonCamp', 'stormDamage', 'councilClinics'].includes(option.kind)
+      ? e.subjectId === undefined : e.subjectId === option.people[0]?.id))
+    && unique(options.map(canonicalLeagueJson));
 }
 
 /** Only settled regular games in the player's own division count. */
@@ -105,11 +115,11 @@ function regularGames(s: GameState): CompetitionFixture[] {
 
 // Club spells use season-local weeks. Include both endpoints because a player
 // can sign before kick-off or leave after the match in the same week.
-function playedHere(s: GameState, id: string, week: number): boolean {
+function playedHere(s: GameState, id: string, week: number, throughWeek = week): boolean {
   const player = s.squad.find(p => p.id === id) ?? s.freeAgents.find(p => p.id === id)
     ?? s.playerPopulation.retired.find(p => p.id === id) ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);
   return !!player?.clubHistory?.spells.some(({ clubId, start, end }) => clubId === s.clubId
-    && (start.season < s.season || start.season === s.season && start.week <= week)
+    && (start.season < s.season || start.season === s.season && start.week <= throughWeek)
     && (!end || end.season > s.season || end.season === s.season && end.week >= week));
 }
 
@@ -164,7 +174,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   }
   if (won !== r.won || used !== r.used) return false;
   if ((t.kind === 'councilClinics' || t.kind === 'stormDamage') && won > t.people.length) return false;
-  if (r.phase === 'active') return active && possible() && t.season === s.season && livePeople(s, t, false);
+  if (r.phase === 'active') return active && possible() && t.season === s.season && livePeople(s, t, r);
   return !active && count(r.closedAt, last, end) && text(r.reason) && typeof r.reviewed === 'boolean'
     && (r.phase === 'complete' ? won === goals.length && last === r.closedAt : r.phase === 'ended' && won < goals.length);
 }

@@ -305,8 +305,9 @@ describe('mini mission save boundary (#1353)', () => {
     const s = earned(await career());
     const departed = releasedState(s, s.miniMissions.results[0]!.terms.people[0]!.id);
     if (!('state' in departed)) throw Error('Release refused');
-    expect(validateInput({ ...departed.state }, SAVE_VERSION)).toMatch(/mini missions/);
-    departed.state.miniMissions.choices = [];
+    expect(departed.state.miniMissions.choices).toEqual([]);
+    const stale = { ...departed.state, miniMissions: { ...departed.state.miniMissions, choices: s.miniMissions.choices } };
+    expect(validateInput(stale, SAVE_VERSION)).toMatch(/mini missions/);
     roundTrip(departed.state);
   });
 

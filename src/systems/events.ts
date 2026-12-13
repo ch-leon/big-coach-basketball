@@ -9,8 +9,10 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // The store commits the outcome, cash and books together. News follows the commit.
 import { getState, setState, type ActiveModifier, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
 import { bus } from '../core/events';
-import { registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
+import { miniMissionSheetsForDraw, recordLeagueMiniMissionDraw, registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { overallRating } from '../data/player';
+import type { MiniMissionDraw } from '../data/miniMissions';
+import { chooseMiniMission, miniMissionCandidates } from './miniMissions/offers';
 import { SPONSORS } from '../data/sponsors';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import {
@@ -353,6 +355,10 @@ export function eventTextVars(state: GameState, event: PendingEvent): Record<str
  *  Pass `{ rollover: true }` from the season hook; the weekly draw leaves it off,
  *  so a trip card is never drawn mid-season. */
 export function isEligible(card: EventCardDef, state: GameState, now: number, opts?: { rollover?: boolean }): boolean {
+  return cardWindow(card, state, now, opts) && (!card.subject || subjectCandidates(state, card.subject).length > 0);
+}
+
+function cardWindow(card: EventCardDef, state: GameState, now: number, opts?: { rollover?: boolean }): boolean {
   const deck = state.eventDeck;
   // Booked as an outreach day in the club loop instead (#988): never drawn there.
   if (card.bookedAsOutreach && clubLoopOn(state)) return false;
@@ -374,7 +380,6 @@ export function isEligible(card: EventCardDef, state: GameState, now: number, op
     if (w.nextMatch === 'home' && next.homeId !== state.clubId) return false;
     if (w.nextMatch === 'away' && next.awayId !== state.clubId) return false;
   }
-  if (card.subject && subjectCandidates(state, card.subject).length === 0) return false;
   return true;
 }
 
@@ -405,12 +410,25 @@ function weeklyPending(pending: readonly PendingEvent[]): PendingEvent[] {
 }
 
 export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent | null {
+  return drawDecision(state, now, rng)?.drawn ?? null;
+}
+
+function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.miniMissions?.sheets):
+  { drawn: PendingEvent; miniMissionDraw?: MiniMissionDraw } | null {
   const deck = state.eventDeck;
   if (weeklyPending(deck.pending).length >= EVENTS.MAX_PENDING) return null;
   if (deck.lastDrawn > 0 && now - deck.lastDrawn < EVENTS.MIN_GAP_WEEKS) return null;
   if (rng.next() >= EVENTS.WEEKLY_CHANCE) return null;
-  const card = pickWeighted(EVENT_CARDS.filter((c) => isEligible(c, state, now)), rng, (c) => cardWeight(c, state));
-  if (!card) return null;
+  const cards = EVENT_CARDS.filter(c => cardWindow(c, state, now));
+  const options = miniMissionCandidates({ ...state, miniMissions: { ...state.miniMissions, sheets } }, now, cards);
+  const ordinary = pickWeighted(cards.filter(c => !c.subject || subjectCandidates(state, c.subject).length), rng, c => cardWeight(c, state));
+  if (!ordinary) return null;
+  // Spend exactly the original subject roll on the deck stream, even if the separate preference wins.
+  const rival = ordinary.subject === 'rivalStar' ? rng.pick(rivalStars(state)) : undefined;
+  const subject = ordinary.subject && !rival ? rng.pick(subjectCandidates(state, ordinary.subject)) : undefined;
+  const draw = chooseMiniMission(state, now, options, ordinary);
+  const terms = draw?.invitation?.terms;
+  const card = terms ? cardById(terms.kind)! : ordinary;
   const ev: PendingEvent = {
     id: `${card.id}-s${state.season}w${state.week}`,
     cardId: card.id,
@@ -419,7 +437,7 @@ export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent
     expiresAt: now + EVENTS.ANSWER_WEEKS,
   };
   if (card.subject === 'rivalStar') {
-    const pick = rng.pick(rivalStars(state));
+    const pick = terms ? rivalStars(state).find(r => r.player.id === terms.people[0]!.id)! : rival!;
     ev.subjectId = pick.player.id;
     ev.subjectName = pick.player.name;
     ev.rivalId = pick.club.id;
@@ -429,13 +447,13 @@ export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent
       fee: fmtMoney(pick.fee),
     };
   } else if (card.subject) {
-    const who = rng.pick(subjectCandidates(state, card.subject));
+    const who = terms ? terms.people[0]! : subject!;
     ev.subjectId = who.id;
     ev.subjectName = who.name;
   }
   const upcoming = card.when?.nextMatch ? nextMatchFixture(state) : undefined;
   if (upcoming) ev.vars = { ...ev.vars, matchSlot: String(upcoming.slot), ...(upcoming.id ? { fixtureId: upcoming.id } : {}) };
-  return ev;
+  return { drawn: ev, ...(draw ? { miniMissionDraw: draw } : {}) };
 }
 
 // ── Effects ──────────────────────────────────────────────────────────────────
@@ -658,6 +676,13 @@ export function signRivalPlayer(state: GameState, rivalId: string | undefined, p
   return result.message;
 }
 
+/** A consumed decision takes its invitation with it, whatever the reply. */
+export function consumeDecision(s: GameState, eventId: string): GameState {
+  const m = s.miniMissions;
+  return { ...s, eventDeck: { ...s.eventDeck, pending: s.eventDeck.pending.filter(p => p.id !== eventId) },
+    miniMissions: m.invitation?.terms.eventId === eventId ? { ...m, invitation: null } : m };
+}
+
 /**
  * Resolve a pending card with choice `index` (pure). The card leaves `pending`
  * before its effects apply, so a card can never pay out twice. `auto` marks the
@@ -667,9 +692,7 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
   const ev = state.eventDeck.pending.find((p) => p.id === eventId);
   if (!ev) return null;
   const card = cardById(ev.cardId);
-  const without: GameState = {
-    ...state, eventDeck: { ...state.eventDeck, pending: state.eventDeck.pending.filter((p) => p.id !== eventId) },
-  };
+  const without = consumeDecision(state, eventId);
   // A card dropped from the deck since the save was made just disappears.
   if (!card) return { state: without, money: [], news: [] };
   if (!eventAvailable(state, ev)) {
@@ -757,6 +780,7 @@ export function tickModifiers(state: GameState, now: number): Applied {
 /** Everything the weekly tick did, for the hook to commit. */
 export interface EventsTick extends Applied {
   drawn: PendingEvent | null;
+  miniMissionDraw?: MiniMissionDraw;
 }
 
 /**
@@ -777,7 +801,7 @@ function tickSuspensions(state: GameState): GameState {
   };
 }
 
-export function eventsTick(state: GameState): EventsTick {
+export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets): EventsTick {
   if (hasStructuralCalendar(state) && !state.competitions?.leagueCareer) {
     // Time still expires old cards/modifiers; prototype events never apply effects.
     const now = elapsedInterval(state);
@@ -804,7 +828,8 @@ export function eventsTick(state: GameState): EventsTick {
   }
 
   const rng = makeRng(s.eventDeck.rng);
-  const drawn = drawEvent(s, now, rng);
+  const decision = drawDecision(s, now, rng, sheets);
+  const drawn = decision?.drawn ?? null;
   let deck = { ...s.eventDeck, rng: rng.state() };
   if (drawn) {
     const card = cardById(drawn.cardId)!;
@@ -816,24 +841,36 @@ export function eventsTick(state: GameState): EventsTick {
     };
     news.push({ text: `Decision needed: ${card.title}. Open News to choose.`, kind: 'info' });
   }
-  return { state: { ...s, eventDeck: deck }, money, news, drawn };
+  return { state: { ...s, eventDeck: deck }, money, news, drawn,
+    ...(decision?.miniMissionDraw ? { miniMissionDraw: decision.miniMissionDraw } : {}) };
 }
 
 // ── Store glue ───────────────────────────────────────────────────────────────
 
-/** Commit the decision, cash and season books before notifying listeners. */
-function commit(a: Applied): void {
+/** Share the ordinary ledger and the already-booked transfer with binding replies. */
+export function bookDecision(a: Applied) {
   const movements = a.money.map(m => ({ ...m, stamp: stampMovement(a.state, m.reason) }));
   const state = movements.reduce((s, m) => m.booked ? s : bookPlayerMovement(s, m.amount, m.stamp.line, m.stamp), a.state);
-  setState({
-    squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
-    eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
-    capAccount: state.capAccount, lineup: state.lineup,
-  });
+  return { state, movements, news: a.news };
+}
+
+export function publishDecision({ state, movements, news }: ReturnType<typeof bookDecision>): void {
   for (const { amount, reason, stamp } of movements) bus.emit('money:changed', {
     delta: amount, reason, balance: state.money, booked: true, stamp: { season: stamp.season, week: stamp.week },
   });
-  for (const n of a.news) bus.emit('ui:notify', n);
+  for (const n of news) bus.emit('ui:notify', n);
+}
+
+/** Commit the decision, cash and season books before notifying listeners. */
+function commit(a: Applied): void {
+  const booked = bookDecision(a);
+  const { state } = booked;
+  setState({
+    squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
+    eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
+    capAccount: state.capAccount, lineup: state.lineup, miniMissions: state.miniMissions,
+  });
+  publishDecision(booked);
 }
 
 /** The player picked choice `index` on a pending card. Returns false if it no longer exists,
@@ -959,7 +996,9 @@ export function registerEventsSystem(): void {
     const s = getState();
     // Time cannot pass at the league choice; if it ever did, no card or modifier would touch the closed season.
     if (s.sacked || deckWaitsForLeagueChoice(s)) return;
-    commit(eventsTick(s));
+    const tick = eventsTick(s, [...miniMissionSheetsForDraw(s)]);
+    if (tick.miniMissionDraw) recordLeagueMiniMissionDraw(tick.state, tick.miniMissionDraw);
+    commit(tick);
   });
   registerSeasonHook('events-season', 25, () => {
     const s = getState();
