@@ -16,6 +16,23 @@ Every career has a separate `miniMissions` record. New games and older saves sta
 
 The [version-one definitions](../../src/data/miniMissions.ts) list all eleven sources and their ordered goals. Most use regular games. *Pass it on* uses training ticks and *Who spotted him?* uses Card Week recovery ticks. The [save checks](../../src/systems/miniMissions/validation.ts) verify identity, dates, limits and counters against the log. Reading a save never pays a reward.
 
+## How the week counts
+
+[Issue #1355](https://github.com/ch-leon/nrl-sim/issues/1355) adds settlement on 13 December 2026. Even with offers off, the club now records its last two played regular-season games. The calendar identifies the club’s division, season and stage. Trials, byes, finals, Cup games, walkovers and forfeits leave both sheets alone.
+
+The order matters. A player can miss training through injury and recover in time to play.
+
+1. **Recovery, order 1.** Card Week uses the same calculation for the preview and the tick. A confirmed new volunteer gives up at most 10 points of the recovery he would actually get. From 50 fatigue with ordinary recovery of 20 he finishes on 40. From 6 he gives up 6. An unavailable volunteer keeps his normal recovery and the clinic pauses, even if he recovers in time to play. The coach spends a chance if nobody is booked or the chosen player is fit and has no recovery to give up. After a pause or a miss, the coach must book again. Previously credited volunteers stay on the record.
+2. **Training, order 10.** When the mentor and pupil can both train, the pupil gives up that week’s normal XP. The log records the amount after modifiers. Ageing, banked points and match awards continue. An unavailable partner pauses the lesson. Injury recovery follows at order 20.
+3. **Match, order 40.** Freeze the starters in their actual slots after automatic replacements, plus the bench, captain and unavailable players. A bench place counts even if the player stays there. A substitute never gets a start. Watching, skipping, resuming and fast-forwarding all use the same result check. Only an accepted result supplies evidence. The decision draw at order 58 can read a detached copy of the new sheets before settlement.
+4. **Settlement.** After all match work finishes, the [reducer](../../src/systems/miniMissions/settle.ts) applies the qualifying week or game before checking deadlines, club payments and season close. Card Week runs the same check without club-loop income. The normal interval save carries the result and any earned choice together. A failed write keeps the previous checkpoint and live match for recovery. Retrying publishes the saved result once through `league:fixtures-settled`.
+
+On a Card Week reload, the saved kick-off sheet takes priority. If a regular League match has no usable captain, player IDs or formation in that record, it restarts from kick-off with a fresh sheet and the same seed. The restart clears the saved calls and plan changes for that fixture. A valid short side resumes with its gaps intact.
+
+A voluntary miss uses one opportunity. A forced absence pauses the count. Idle dates add no match log. The remaining dates come from the actual draw, including known bookings, recovery and suspensions. Injury recovery continues on byes. A ban counts down once after a club fixture, including a trial, Cup game or final. A pending draw cannot serve a ban. A ban counts as the agreed curfew omission only when it came from the same incident. A return from leave needs a home game after both absences. A run ends with a reason as soon as the required steps cannot fit. The last eligible date can still complete the run. Closing the season clears pending choices and invitations, keeps the outcomes and leaves the next year’s team sheets empty on entry.
+
+The [proof checks](../../src/systems/miniMissions/facts.ts) cover all eleven stories. A booking or film session must belong to this run, player and date. A drill alone never advances a captain’s mission. Story-specific bookings, selection controls, rewards and presentation will arrive with their individual stories.
+
 ## Next steps
 
-[Settled results and selections](https://github.com/ch-leon/nrl-sim/issues/1355) will provide the evidence for progress. [Invitation and opt-in](https://github.com/ch-leon/nrl-sim/issues/1356) will connect decisions to the saved terms. Opening a preview, taking an ordinary reply or letting the decision expire must leave the coach free of any commitment. Each story stays unavailable until its terms, progress, result and recovery work together.
+[Invitation and opt-in](https://github.com/ch-leon/nrl-sim/issues/1356) will connect decisions to the saved terms. Opening a preview, taking an ordinary reply or letting the decision expire must leave the coach free of any commitment. Each story stays unavailable until its terms, progress, result and recovery work together.

@@ -150,7 +150,9 @@ describe('mini mission save boundary (#1353)', () => {
     expect(createNewGame('New', 14).miniMissions).toEqual(empty());
     resetForNewSeason();
     expect(getState().miniMissions).toEqual(empty(2));
-    expect((await career()).miniMissions).toEqual(empty());
+    const played = await career();
+    expect(played.miniMissions.sheets.map(sheet => sheet.fixtureId)).toEqual(games(played).slice(-2).map(f => f.id));
+    expect({ ...played.miniMissions, sheets: [] }).toEqual(empty());
     expect(SAVE_VERSION).toBe(65);
     expect(MIGRATIONS.find(m => m.from === 62)?.to).toBe(63);
     expect(MIGRATIONS.find(m => m.from === 63)?.to).toBe(64);

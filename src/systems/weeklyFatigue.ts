@@ -1,23 +1,42 @@
 // Weekly fatigue carries between fixtures in a Labs career (#854).
 import type { GameState } from '../core/state';
 import { WEEKLY_FATIGUE } from '../data/cards';
+import { awayPlayerIds } from './playerAvailability';
+import { isSelectable } from './lineup';
 
 export function weeklyFatigueOf(state: Pick<GameState, 'cardWeek'>, playerId: string): number {
   const value = state.cardWeek?.weeklyFatigue[playerId];
   return typeof value === 'number' ? value : WEEKLY_FATIGUE.MIN;
 }
 
-export function recoverWeeklyFatigue(state: GameState): GameState {
+/** The confirmed volunteer follows any previously credited people in the run.
+ * A preview of later ticks cannot repeat this week's booking. */
+export function weeklyRecovery(state: GameState, includeClinic = true): {state: GameState; clinicLoss: number; clinicPaused: boolean} {
   const cw = state.cardWeek;
-  if (!cw || !Object.keys(cw.weeklyFatigue).length) return state;
+  const run = state.miniMissions.active;
+  const booked = includeClinic && run?.terms.kind === 'councilClinics' ? run.terms.people[run.won] : undefined;
+  const volunteer = booked && state.squad.find(p => p.id === booked.id);
+  const clinicPaused = !!volunteer && (!!volunteer.departed || !!volunteer.junior || !isSelectable(volunteer, awayPlayerIds(state)));
+  if (!cw || !Object.keys(cw.weeklyFatigue).length) return {state, clinicLoss: 0, clinicPaused};
   const facilities = Number(state.facilities.some(f => f.defId === 'physioCentre'))
     + Number(state.facilities.some(f => f.defId === 'medicalBay'));
   const recovery = WEEKLY_FATIGUE.RECOVERY + facilities * WEEKLY_FATIGUE.FACILITY_RECOVERY;
-  const weeklyFatigue = Object.fromEntries(state.squad.flatMap(({ id }) => {
-    const remaining = weeklyFatigueOf(state, id) - recovery;
+  let clinicLoss = 0;
+  const weeklyFatigue = Object.fromEntries(state.squad.flatMap(p => {
+    const { id } = p;
+    const fatigue = weeklyFatigueOf(state, id);
+    let remaining = Math.max(WEEKLY_FATIGUE.MIN, fatigue - recovery);
+    if (volunteer?.id === id && !clinicPaused) {
+      clinicLoss = Math.min(10, fatigue - remaining);
+      remaining += clinicLoss;
+    }
     return remaining > WEEKLY_FATIGUE.MIN ? [[id, remaining] as const] : [];
   }));
-  return { ...state, cardWeek: { ...cw, weeklyFatigue } };
+  return { state: { ...state, cardWeek: { ...cw, weeklyFatigue } }, clinicLoss, clinicPaused };
+}
+
+export function recoverWeeklyFatigue(state: GameState, includeClinic = true): GameState {
+  return weeklyRecovery(state, includeClinic).state;
 }
 
 function addWeeklyFatigue(state: GameState, loads: ReadonlyMap<string, number>): GameState {

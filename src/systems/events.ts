@@ -27,7 +27,7 @@ import { signingFee } from './freeagency';
 import { hasStaff, WELFARE_CARDS } from './staff';
 import { isFieldable, isSelectable } from './lineup';
 import { awayPlayerIds } from './playerAssignments';
-import { clubReservations } from './playerAvailability';
+import { clubReservations, scheduledClubFixtures } from './playerAvailability';
 import { reviewSuspension, withSuspension } from './suspension';
 import { makeRng, type Rng } from '../utils/rng';
 import { fmtMoney } from '../utils/money';
@@ -300,16 +300,7 @@ function scheduledClubMatches(state: GameState): EventMatch[] {
     return state.league.fixtures.filter(f => f.round >= state.week && !f.result && !f.unplayed && (f.homeId === club || f.awayId === club))
       .map(f => ({ homeId: f.homeId, awayId: f.awayId, slot: f.round }));
   }
-  const matches: EventMatch[] = [];
-  for (const instance of state.competitions!.instances) {
-    if (instance.season !== state.season || (instance.status !== 'scheduled' && instance.status !== 'active')) continue;
-    for (const fixture of instance.fixtures) {
-      if (fixture.status !== 'scheduled' || fixture.result || fixture.slot === undefined || fixture.slot < state.week) continue;
-      if (fixture.homeId !== club && fixture.awayId !== club) continue;
-      matches.push({ homeId: fixture.homeId, awayId: fixture.awayId, slot: fixture.slot, id: fixture.id });
-    }
-  }
-  return matches;
+  return scheduledClubFixtures(state, state.week).map(({ homeId, awayId, slot, id }) => ({ homeId, awayId, slot, id }));
 }
 
 /** The club's next real fixture after the drawing tick. */

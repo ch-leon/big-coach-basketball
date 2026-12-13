@@ -25,12 +25,14 @@ export function leagueTitleReputation(world: CompetitionWorldMetadata, access: r
 }
 
 /** Complete the settled final interval without beginning next season. */
-export function closeLeagueSeason(state: GameState): GameState {
+export function closeLeagueSeason(state: GameState, previousMissions = state.miniMissions): GameState {
   const c = state.competitions; const progress = c?.leagueCareer; const calendar = c?.calendar;
   if (!c?.world || !progress || progress.phase !== 'active' || !calendar || calendar.status !== 'active'
     || state.week !== calendar.slots.length || state.boardLoan.owed !== 0
     || state.history.some(h => h.season === state.season)) return state;
-  if (validateInput(state as unknown as Record<string, unknown>, state.version)) return state;
+  // The incoming calendar is still one tick behind the just-earned mission receipts.
+  // Check the old ledger here. The full closed state below checks the new one at +1.
+  if (validateInput({ ...state, miniMissions: previousMissions }, state.version)) return state;
   let close;
   try {close = leagueCloseFacts(c.world, c.instances, state.season, progress.accepted!.startInterval);} catch {return state;}
   if (!c.instances.filter(i => i.season === state.season).every(i => ['completed', 'withdrawn', 'declined'].includes(i.status))) return state;

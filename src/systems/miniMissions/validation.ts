@@ -7,6 +7,7 @@ import { elapsedInterval } from '../../core/season';
 import { POSITION_GROUPS, POSITIONS } from '../../data/player';
 import { BENCH } from '../../match/league/bench';
 import { LINEUP_SLOTS } from '../lineup';
+import { regularMiniMissionGames } from './facts';
 import {
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, MINI_MISSION_OFFER_LIMIT,
   miniMissionFixtureKey, miniMissionRunKey, miniMissionTickKey,
@@ -97,11 +98,9 @@ function validInvitation(s: GameState, invitation: MiniMissionInvitation): boole
 /** Only settled regular games in the player's own division count. */
 function regularGames(s: GameState): CompetitionFixture[] {
   const accepted = s.competitions!.leagueCareer!.accepted!;
-  const instance = s.competitions!.instances.find(i => i.id === accepted.quote.definitionInstanceId);
   const settled = s.competitions!.calendar!.elapsedIntervals - accepted.startInterval;
-  return instance?.fixtures.filter(f => f.slot !== undefined && f.slot <= settled && f.status === 'completed'
-    && f.result && f.result.decider !== 'forfeit' && (f.homeId === s.clubId || f.awayId === s.clubId)
-    && instance.definition.stages.some(stage => stage.id === f.stageId && stage.kind === 'league')) ?? [];
+  return regularMiniMissionGames(s).filter(f => f.slot! <= settled && f.status === 'completed'
+    && f.result && f.result.decider !== 'forfeit');
 }
 
 // Club spells use season-local weeks. Include both endpoints because a player

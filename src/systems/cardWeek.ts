@@ -1,4 +1,5 @@
-import { recoverWeeklyFatigue } from './weeklyFatigue';
+import { weeklyRecovery } from './weeklyFatigue';
+import { miniMissionTickFact } from './miniMissions/facts';
 import { AU_PACK } from '../content';
 import { UK_NAMES } from '../content/ukNames';
 import { awaitingCampReplay } from './parkedLeagueFixture';
@@ -17,7 +18,7 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // to Transfers; cash cards and rerolls book to Events.
 import { getState, setState, stateInstallation, type ActiveCard, type CardHistoryEntry, type CardOffer, type CardStrike, type CardWeekState, type StaffMember, type Fixture, type GameState, type LastMatchImpact, type OfferedCard, type Player, type Position } from '../core/state';
 import { bus } from '../core/events';
-import { registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
+import { recordLeagueMiniMissionTick, registerLeagueRolloverHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { careerNamespace } from '../core/storage/local';
 import { careerActionClock, elapsedInterval } from '../core/season';
@@ -1624,7 +1625,15 @@ export function pickBlocked(s: GameState): string | null {
 export function registerCardWeekSystem(): void {
   registerTickHook('card-week-recovery', TICK_ORDER.weekStart + 1, () => {
     const state = getState();
-    const recovered = recoverWeeklyFatigue(state);
+    const { state: recovered, clinicLoss, clinicPaused } = weeklyRecovery(state);
+    const run = state.miniMissions.active;
+    if (state.cardWeek && run?.terms.kind === 'councilClinics') {
+      const name = run.terms.people[run.won]?.name;
+      const fact = miniMissionTickFact(run, elapsedInterval(state), 'recovery', clinicPaused ? 'pause' : clinicLoss ? 'clinic' : 'miss',
+        clinicPaused ? `${name} was unavailable for the clinic.`
+          : clinicLoss ? `${name} gave up ${clinicLoss} recovery at the clinic.` : 'No new volunteer gave up recovery.');
+      if (!recordLeagueMiniMissionTick(state, fact)) return;
+    }
     if (recovered !== state) setState({ cardWeek: recovered.cardWeek! });
   }, { trials: true });
   // After results, ladder and morale, before the unlocks and autosave.

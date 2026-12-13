@@ -1,10 +1,21 @@
 // Project every known club commitment against the same fixture and cover pool.
 import type { GameState } from '../core/state';
+import type { CompetitionFixture } from '../data/competition';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { MISSIONS, missionReservationId } from '../data/missions';
 import { CAMP_RULES } from '../data/playerAssignments';
 
 export type ClubRoster = Pick<GameState, 'season' | 'clubId' | 'competitions'> & Partial<Pick<GameState, 'week' | 'clubLoop'>>;
+
+/** The club's known fixtures across all competitions, including trials and Cup games. */
+export function scheduledClubFixtures(state: ClubRoster, fromWeek: number) {
+  return (state.competitions?.instances ?? [])
+    .filter(i => i.season === state.season && (i.status === 'scheduled' || i.status === 'active'))
+    .flatMap(i => i.fixtures.filter((f): f is CompetitionFixture & {slot: number} =>
+      f.status === 'scheduled' && !f.result && f.slot !== undefined && f.slot >= fromWeek
+      && (f.homeId === state.clubId || f.awayId === state.clubId)));
+}
+
 /** One player's trip: the camp, a contest or a mission. It covers `week` to `lastWeek`, both counted. */
 export interface PlayerReservation {
   id: string;
