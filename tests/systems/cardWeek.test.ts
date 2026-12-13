@@ -1138,7 +1138,9 @@ describe('a League week with the card week on', () => {
     // Chasing late (#651, revision 30) moved both (577 was c29b97aa…, 911 was f9175d50…), and
     // ball-watching (#1203, revision 32) moved them again (577 was 1fdf7f97…, 911 was f10ec101…).
     // Revision 33's short-kick chase and revised club decisions change both careers' fingerprints.
-    [577, 'e1a760fdbffaba2b0d17240c6b34b7b6087e4df5864cdfa8511d04e37ac292b5'],
+    // Revision 35 (#1460): a binned player no longer pushes his teammate in match 16
+    // of seed 577 (match seed 1895445406, 8–12 to 8–15). Seed 911 is unchanged.
+    [577, '3e376554877adb01010eff298c7b217557192249cd8babeaa7779984c7ae066d'],
     [911, '85078dc77f857f8ae7748ecc4b7bb12c772cb52fb798b4230dcb2ca05d822887'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';

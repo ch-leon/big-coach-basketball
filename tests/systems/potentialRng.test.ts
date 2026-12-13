@@ -69,7 +69,10 @@ const MAIN_SEED_AFTER_SEASON = 3782523015;
 // Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons
 // (they were 3782523015 and 1950957202); the main stream is unchanged.
 const SCRUM_OFF_AFTER_SEASON = 1950957202;
-const BEFORE_CORNER_COVER = 3782523015;
+// #1460 removes a binned player's push in week 6 of this fallback season.
+// The club now qualifies eighth. Its quarter-final draws one live match seed
+// instead of the two rival score rolls. The other three season pins still hold.
+const BEFORE_CORNER_COVER = 1950957202;
 const BEFORE_PUNT_WIND = 3782523015;
 
 describe('the rng stream (#369)', () => {

@@ -525,7 +525,8 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   const legacyCareer = { ...career, settings: legacySettings };
-  // Engine revision 33 changes rival short-kick outcomes in the career; these two player-match hashes stay unchanged.
+  // Revision 35 (#1460) changes sin-bin contact in the preseason trials. Both
+  // careers change, while the opening League matches and rival sheets stay identical.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();

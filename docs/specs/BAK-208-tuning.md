@@ -41,13 +41,15 @@ result. Keep it in step with the code: when a constant changes, change the row.
 | `MIN_SPEED` / `MAX_SPEED` | `src/match/core/body.ts` | 6 / 9 m/s | Bounds on top speed from the Speed stat. |
 | `pace.extraPerStat` | `body.ts` | 0.03 m/s | Added per Speed point away from 60, then clamped to 6–9 m/s. The old slope was 0.03; the middle slope is now 0.06, with Speed 60 unchanged at 7.8 m/s. |
 | `ACCEL` | `body.ts` | 9 m/s² | Acceleration and braking cap. Drives the run-on lead (§5 below). |
-| `BODY_RADIUS` | `body.ts` | 0.9 m | Separation radius (nobody stands inside anyone). |
+| `BODY_RADIUS` | `body.ts` | 0.9 m | Separation radius for on-field bodies. |
 | `live.separatePasses` / `live.decideEveryTicks` | `live/knobs.ts` | 2 / 1 | How many times a tick bodies are pushed apart, and how often players re-pick targets: speed knobs, §23. |
 | `live.carrySpeed` | `src/match/league/live/knobs.ts` | 0.95 | Carrier's top speed multiplier. 0.92 halved the tries; keep ≥ 0.94. |
 | `live.burstTicks` | `live/knobs.ts` | 16 | After a break, step or fend the carrier sprints (gas permitting) at least this long. The old ×1.15 burst is retired (F2, §10a); `gas.breakBurst` brings it back for experiments. |
 | `live.immuneTicks` | `live/knobs.ts` | 8 | Can't be tackled this long after beating a man. |
 | `live.beatenCooldown` | `live/knobs.ts` | 30 | A beaten tackler sits out before committing again. |
 | `ROLES` (lane / atk / def / pull / defPull) | `src/match/league/roles.ts` | table | Where each of the nine stands in attack and defence; `pull` is how far the lane slides toward the ball. Hooker `defPull` 0.4 keeps him in the line. |
+
+Live separation uses on-field players in their existing order, with locked players held in place. Empty lineup slots and players walking to or serving time in the sin bin stay outside separation. A returning player takes part on his first movement tick back. The ground margins apply to every body. [#1460](https://github.com/ch-leon/nrl-sim/issues/1460)
 
 ## 3. The ruck and the set
 

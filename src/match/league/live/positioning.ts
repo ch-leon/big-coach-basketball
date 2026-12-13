@@ -810,6 +810,8 @@ export abstract class LivePositioning extends LiveScrums {
   protected move(): void {
     const dt = TICK_S;
     const held = new Set<Body>();
+    // Only on-field players separate. The ground limits still apply to every body.
+    const onFieldBodies: Body[] = [];
     // Moments that quicken a player with the trait for it: the kick chase
     // (Jets) and covering a broken line (Last Line).
     const kickChase = this.ball.kind === 'flight' && this.ball.via === 'kick';
@@ -818,6 +820,8 @@ export abstract class LivePositioning extends LiveScrums {
     const stopped = this.phase.kind !== 'play' && this.phase.kind !== 'tackle' && this.phase.kind !== 'ruck';
     const defensiveCost = stopped ? 1 : 1 + this.goalLinePressure(this.attacking) * GOAL_LINE_STAND.defenceLegs;
     for (const p of this.players) {
+      const onField = this.onField(p);
+      if (onField) onFieldBodies.push(p.body);
       if (this.locked(p)) {
         if (stopped) this.legs(p, 0, 'stop');
         // On the ground or in a tackle: no sprint, the gas comes back as if standing.
@@ -863,7 +867,7 @@ export abstract class LivePositioning extends LiveScrums {
         impact.runM += metres;
         if (impact.runM >= BENCH.impact.carryM) this.startImpactCarry(p);
       }
-      const pressureCost = defensiveCost !== 1 && p.side !== this.attacking && this.onField(p) ? defensiveCost : 1;
+      const pressureCost = defensiveCost !== 1 && p.side !== this.attacking && onField ? defensiveCost : 1;
       this.legs(p, metres * runCostMult(p.sprinting) * pressureCost, stopped ? 'stop' : standing ? 'walk' : 'no');
       if (p.jink) {
         // The sidestep: a sharp lateral shift spread over a few ticks.
@@ -871,10 +875,9 @@ export abstract class LivePositioning extends LiveScrums {
         if (--p.jink.ticks <= 0) p.jink = null;
       }
     }
-    const bodies = this.players.map((p) => p.body);
     for (let i = 0; i < LIVE.separatePasses; i++) {
-      separate(bodies, undefined, held);
-      for (const b of bodies) b.pos = clampToGround(b.pos, 0.5);
+      separate(onFieldBodies, undefined, held);
+      for (const p of this.players) p.body.pos = clampToGround(p.body.pos, 0.5);
     }
     this.observeRetreat();
     for (const p of this.players) {
