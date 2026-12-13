@@ -98,8 +98,8 @@ export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>
 }
 
 /** What the career being played owns: grandfathered, or what the service says. */
-export function slotEntitlements(state: Pick<GameState, 'clubName'>): Entitlements {
-  if (isGrandfathered(activeSlot, state)) return entitlementsFor('standard', 'grandfathered');
+export function slotEntitlements(state: Pick<GameState, 'clubName' | 'prologue'>): Entitlements {
+  if (!state.prologue && isGrandfathered(activeSlot, state)) return entitlementsFor('standard', 'grandfathered');
   return getEntitlementService().snapshot();
 }
 

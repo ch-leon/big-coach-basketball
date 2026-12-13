@@ -79,6 +79,8 @@ What's in the game, with the PR that added each.
 
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
+- **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)
+
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **App updates.** iPhone and Android players can update from a small banner or choose Later to skip that version. [#1187](https://github.com/ch-leon/nrl-sim/issues/1187)

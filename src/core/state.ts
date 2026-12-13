@@ -556,6 +556,8 @@ export interface CardWeekState {
 export interface SackedInfo { season: number; reason: string }
 
 export interface GameState {
+  /** The only things a new Local club inherits from Grand Final Week. */
+  prologue?: { runId: string; formerClubId: 'rival-reapers'; ending: 'sacked' | 'champion' };
   /** Content id; absent in old saves means AU, regardless of home or build default. */
   pack?: string;
   version: typeof SAVE_VERSION;

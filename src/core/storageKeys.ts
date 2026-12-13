@@ -71,6 +71,8 @@ export const DEV_TEST_DISPLACED_KEY = 'nrl-sim-devtest-displaced';
 export const ENTITLEMENTS_CACHE_KEY = 'nrl-sim-entitlements-cache';
 export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';
+/** Grand Final Week is playable even with three full career slots. */
+export const PROLOGUE_KEY = 'nrl-sim-grand-final-week';
 /** Recruit's Cards / List preference on this device. */
 export const RECRUIT_VIEW_KEY = 'nrlsim.recruitView';
 /** Build's Cards / List preference on this device. */

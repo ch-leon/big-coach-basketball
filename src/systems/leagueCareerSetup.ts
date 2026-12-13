@@ -3,7 +3,10 @@ import { dealOpeningPlayers, pinnedOpeningScenario, usePinnedOpening } from '../
 import { CAPTAIN_ID, OPENING_CATALOGUE_VERSION, OPENING_CLUB_NAMES } from '../content/career/playerCatalogue';
 import { makeRng } from '../utils/rng';
 import { activePack, preparePack, selectPack } from '../content';
-import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
+import { withSlotWriter } from '../core/storage/writerSession';
+import { PROLOGUE_KEY } from '../core/storageKeys';
+import { reserveClub, type Prologue } from '../prologue/session';
+import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, getSlotSummaries, prepareClassicReplacement, writeSlot } from '../core/save';
 import { buildNewGameState, getState, loadState, newCardWeek, stateInstallation, type GameState, type NewGameOptions } from '../core/state';
 import { academyClubUnlocked, openingLibrary } from '../core/rogueliteProfile';
 import { drawRogueliteOpening, startCardWeek } from './cardWeek';
@@ -28,6 +31,7 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
   pack?: 'au' | 'uk';
   /** The isolated Developer Settings Playtest starts from its published allocation. */
   pinnedPlaytest?: boolean;
+  prologue?: Prologue;
   clubName: string;
   seed: number;
   colors?: [string, string] | undefined;
@@ -164,9 +168,24 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
   const archive = pendingArchive ? await pendingArchive : undefined;
   if (archive === null) return { ok: false, message: CLASSIC_ARCHIVE_UNCONFIRMED };
   if (!ownsDestination()) return changed;
-  if (!writeSlot(slot, state, expectedOriginal, !!options.roguelite, archive)) return {ok: false, message: 'The new League career could not be saved. Check your storage and try again.'};
-  commitUndo();
-  clearLiveMatch(slot);
-  loadState(state);
-  return {ok: true, state};
+  const install = () => {
+    if (!ownsDestination()) return changed;
+    if (options.prologue) {
+      const receipt = reserveClub(options.prologue, slot, getSlotSummaries());
+      if (!receipt.ok) return receipt;
+      state.prologue = receipt.story;
+    }
+    if (!writeSlot(slot, state, expectedOriginal, !!options.roguelite || !!options.prologue, archive)) {
+      return {ok: false as const, message: 'The new League career could not be saved. Check your storage and try again.'};
+    }
+    commitUndo();
+    clearLiveMatch(slot);
+    loadState(state);
+    return {ok: true as const, state};
+  };
+  if (!options.prologue) return install();
+  // Different destination slots have different writers. Only one tab can
+  // claim the same licence across them, including on a retry after a crash.
+  const handover = await withSlotWriter(1, PROLOGUE_KEY, install);
+  return 'value' in handover ? handover.value : changed;
 }
