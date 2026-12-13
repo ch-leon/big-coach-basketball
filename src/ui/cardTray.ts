@@ -1,7 +1,8 @@
 import { advanceInProgress } from '../core/advance';
 import { bus } from '../core/events';
 import { getState, type GameState } from '../core/state';
-import { CARD_WEEK, cardDefById, type CardFamily } from '../data/cards';
+import { cardFor } from '../data/rogueliteDeck';
+import { CARD_WEEK, type CardFamily } from '../data/cards';
 import { cardHandView, pickBlocked } from '../systems/cardWeek';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { boosterMatch } from '../systems/matchBoosters';
@@ -70,9 +71,9 @@ export function createCardWeekTray(): { el: HTMLElement; refresh(): void; destro
       return el('span', { class: 'nrl-tray-slot', attrs: { 'data-tray-slot': String(index) } }, ...(face ? [miniCard(cardWeekFaceView(face, null))] : []));
     }));
 
-    const decree = cw.decree?.season === state.season ? cardDefById(cw.decree.id) : undefined;
+    const decree = cw.decree?.season === state.season ? cardFor(state, cw.decree.id) : undefined;
     const deal = cw.sponsorDeal;
-    const sponsor = deal && cardDefById(deal.cardId);
+    const sponsor = deal && cardFor(state, deal.cardId);
     const boosts = cw.matchBoosters?.length ?? 0;
     const match = boosterMatch(state);
     const opening = state.roguelite?.opening;

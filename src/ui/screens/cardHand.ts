@@ -1,7 +1,7 @@
 import { bus } from '../../core/events';
 import { getState } from '../../core/state';
 import { CARD_WEEK } from '../../data/cards';
-import { cardHandView, discardHeldCard, pickBlocked, playCard, playChosenCard } from '../../systems/cardWeek';
+import { captureCardSession, cardHandView, discardHeldCard, pickBlocked, playCard, playChosenCard } from '../../systems/cardWeek';
 import { cardAction, cardFacts, cardProblem, cardTargetRows, cardWeekFaceView, ensureCardStyles, handCountText } from '../cardWeek';
 import { miniCard, priceBadge } from '../cards';
 import { openCardPlayReview } from '../cardPlayReview';
@@ -9,6 +9,7 @@ import { iceBathsMotion } from '../weeklyFatigue';
 import { button, closeModal, el, openModal } from '../dom';
 
 export function openCardHand(): void {
+  const currentSession = captureCardSession();
   if (!getState().cardWeek) return;
   ensureCardStyles();
   const heading = el('h2', { text: 'Hand', attrs: { id: 'nrl-card-hand-title', tabindex: '-1' } });
@@ -27,6 +28,7 @@ export function openCardHand(): void {
   let outcome = '';
 
   const render = (): void => {
+    if (!currentSession()) return;
     const state = getState();
     const hand = cardHandView(state);
     const face = hand.find(card => card.index === selected) ?? hand[0];
@@ -44,6 +46,7 @@ export function openCardHand(): void {
     }
 
     const apply = (action: 'play' | 'discard', targetId?: string): boolean => {
+      if (!currentSession()) return false;
       const before = getState();
       const result = action === 'play' ? playChosenCard('hand', face.index, targetId, undefined, face.selectionKey) : discardHeldCard(face.index);
       problem = result.ok ? '' : result.reason;

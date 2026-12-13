@@ -18,7 +18,8 @@ import { buildDivisionTrials, scheduleDivisionLeagues } from './divisionCareer';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { autoPick, LINEUP_SLOTS, resolveLineup } from './lineup';
 import { newStaffMember } from './staff';
-import { ACADEMY_SQUAD } from '../data/roguelite';
+import { ACADEMY_SQUAD, type RogueliteCareer } from '../data/roguelite';
+import { LATEST_DECK_VERSION, validDeckVersion } from '../data/rogueliteDeck';
 import { randomName } from '../data/names';
 import { clearLiveMatch } from './liveMatchRecord';
 import { admitGeneratedPeople, initialPlayerPopulation, installPlayerHistory } from './playerCareer';
@@ -31,6 +32,8 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
   pack?: 'au' | 'uk';
   /** The isolated Developer Settings Playtest starts from its published allocation. */
   pinnedPlaytest?: boolean;
+  /** Replay a released catalogue for the balance harness. Zero is the unversioned control. */
+  deckVersionForQA?: number;
   prologue?: Prologue;
   clubName: string;
   seed: number;
@@ -131,13 +134,21 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
         : generateOpeningSquad(profile, seed, base.settings.difficulty);
       reference = { ...candidate, squad, lineup: autoPick(squad), staff: base.staff };
     }
-    const career = options.roguelite
-      ? { ...candidate, roguelite: { startingClub,
-          opening: drawRogueliteOpening(reference, seed, openingLibrary(), candidate, participantId),
-          ...(startingClub === 'local' ? { academyStartsFromSeason: 1, academyStarts: [] } : {}),
-          ...(preset && participantId ? { mick: { preset, participantId, decision: 'pending' as const } } : {}) },
-        cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } }
-      : options.cardWeek ? startCardWeek(candidate, cardWeek!) : candidate;
+    let career = candidate;
+    if (options.roguelite) {
+      const pin = !scenario && id === 'au' && options.deckVersionForQA !== 0;
+      const deck = pin ? options.deckVersionForQA ?? LATEST_DECK_VERSION : 0;
+      if (!validDeckVersion(deck)) throw new Error('Unknown Roguelite deck.');
+      // Pin the context before any candidates (including reservations) are resolved.
+      const roguelite: RogueliteCareer = {
+        startingClub, ...(pin ? { deckVersion: deck } : {}),
+        opening: { pack: [], library: [], remaining: [], picks: [], confirmed: false },
+        ...(startingClub === 'local' ? { academyStartsFromSeason: 1, academyStarts: [] } : {}),
+        ...(preset && participantId ? { mick: { preset, participantId, decision: 'pending' as const } } : {}),
+      };
+      career = { ...candidate, roguelite, cardWeek: { ...cardWeek!, starterLeft: 0, grants: 0 } };
+      roguelite.opening = drawRogueliteOpening({ ...reference, roguelite }, seed, openingLibrary(undefined, deck), career, participantId);
+    } else if (options.cardWeek) career = startCardWeek(candidate, cardWeek!);
     const problem = leagueCareerStateProblem(career);
     if (problem) throw new Error(problem.message);
     return career;
