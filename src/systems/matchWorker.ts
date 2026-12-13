@@ -1,7 +1,7 @@
 // src/systems/matchWorker.ts — a Web Worker that plays matches on the live sim
 // off the main thread, so the page keeps painting and taking taps: the rival
 // round (N9.2) and the player's fast-forwarded match (N10.3). Receives
-// MatchJob[], posts back MatchResult[] in the same order. A replay of a try
+// MatchJob[], posts back MatchRunReply[] in the same order. A replay of a try
 // (N15.5) is one object with kind 'replay', answered the same way: the array
 // protocol is unchanged. It imports the match sim only: no game state, no DOM.
 import { replayRange } from '../match/core/engine';

@@ -40,6 +40,15 @@ export interface RunMatchOptions {
   aiRival?: { side: 'home' | 'away'; difficulty: import('../../config').Difficulty };
   /** The difficulty's edge to the player's rival, after the spread (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
+  /** Live Skip asks for the final display clock alongside its recorded result. */
+  includeFinalClock?: true;
+}
+
+export type MatchClock = Pick<NonNullable<Snapshot['clock']>, 'half' | 'seconds'>;
+
+/** Optional clock data for the caller's display, carried outside the recorded match. */
+export interface MatchRunReply extends MatchResult {
+  finalClock?: MatchClock;
 }
 
 /** No real match comes near this many ticks (about 80 minutes of sim time); it only guards against a sim that never finishes. */
@@ -104,7 +113,7 @@ export class MatchRecorder {
 }
 
 /** Play a match to full time and report it. Same sheets and seed, same result. */
-export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchResult {
+export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchRunReply {
   const sim = new LiveSim(home, away, opts.seed, {
     ...(opts.length ? { length: opts.length } : {}),
     ...(opts.weather ? { weather: opts.weather } : {}),
@@ -126,7 +135,9 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     if (es.length) rec.add(es, sim.snapshot());
     rec.clock(sim.matchSeconds);
   }
-  return rec.result(sim);
+  const result = rec.result(sim);
+  const clock = opts.includeFinalClock ? sim.snapshot().clock : undefined;
+  return clock ? { ...result, finalClock: { half: clock.half, seconds: clock.seconds } } : result;
 }
 
 /**

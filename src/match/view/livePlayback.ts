@@ -15,13 +15,13 @@ import { type ControlInput, type ControlKind, roundedAim } from '../league/contr
 import type Phaser from 'phaser';
 import { bus } from '../../core/events';
 import type { Fixture } from '../../core/state';
-import type { MatchResult, TeamSheet, WeatherKind } from '../../sim/events';
+import type { TeamSheet, WeatherKind } from '../../sim/events';
 import type { PlayerAnim } from '../../art/match/players';
 import type { MatchOverlayHandle } from '../../ui/screens/matchOverlay';
 import { replayRange, Runner, TICK_MS, type SimFactory } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import { LiveSim, type LiveOptions, type PlanInput } from '../league/live';
-import { MatchRecorder, type RunMatchOptions } from '../league/match';
+import { MatchRecorder, type MatchClock, type MatchRunReply, type RunMatchOptions } from '../league/match';
 import { callIsBench, callIsPenalty, callResultText, type CallInput, type CallVerdict, type CoachCall } from '../league/calls';
 import type { PlayId } from '../../data/plays';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
@@ -301,7 +301,7 @@ export interface LivePlaybackOptions {
    * Somewhere else to play a skipped match from its record (the Worker, N10.4).
    * Absent (Node, the tests), Skip plays the rest here, as it always did.
    */
-  skipElsewhere?: (job: SkipJob) => Promise<MatchResult>;
+  skipElsewhere?: (job: SkipJob) => Promise<MatchRunReply>;
 }
 
 export class LivePlayback {
@@ -853,6 +853,7 @@ export class LivePlayback {
     return {
       seed: o.seed,
       weather: o.weather,
+      includeFinalClock: true,
       calls: [...o.calls],
       ...(this.controls.length ? { controls: [...this.controls] } : {}),
       ...(this.plans.length ? { plans: this.plans.map((p) => ({ ...p, tactics: { ...p.tactics } })) } : {}),
@@ -870,9 +871,8 @@ export class LivePlayback {
    * overlay (the score, the full-time whistle) in order, the call tallies are set,
    * and the result goes out with 'match:finished'.
    */
-  private finishFrom(result: MatchResult): void {
+  private finishFrom({ finalClock, ...result }: MatchRunReply): void {
     if (this.finishEmitted) return;
-    const golden = result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
     // The score is final. A failed display observer must not rewind to the
     // parked tick and deliver part of this event stream a second time.
     const current = () => this.awaitingSkip;
@@ -887,8 +887,11 @@ export class LivePlayback {
         const [ph, pa] = result.calls.paid;
         this.opts.overlay?.setCalls?.({ home: mh, away: ma }, { home: ph, away: pa });
       }
-      // A golden-point final keeps its existing clock. The result has no extra-time length.
-      if (!golden) this.opts.overlay?.setClock(2 * NINES.halfMinutes * 60, 2);
+      if (finalClock) this.showClockFrom(finalClock);
+      // Older replies kept the parked clock for a golden-point winner.
+      else if (!result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point')) {
+        this.opts.overlay?.setClock(2 * NINES.halfMinutes * 60, 2);
+      }
     } catch (error) {
       console.error('could not update the full-time overlay after Skip', error);
     }
@@ -935,7 +938,7 @@ export class LivePlayback {
   }
 
   /** The overlay's clock off a snapshot: match seconds and the half. */
-  private showClockFrom(c: Snapshot['clock']): void {
+  private showClockFrom(c: MatchClock | undefined): void {
     // Golden point (N9.4) counts its own clock.
     if (c) this.opts.overlay?.setClock(c.half > 2 ? c.seconds : (c.half - 1) * NINES.halfMinutes * 60 + c.seconds, c.half === 1 ? 1 : c.half === 2 ? 2 : 'gp');
   }
