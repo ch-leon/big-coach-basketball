@@ -113,6 +113,9 @@ const config: Phaser.Types.Core.GameConfig = {
   backgroundColor: BRAND.colors.app, // the page's navy (#622)
   pixelArt: true,
   roundPixels: true,
+  // Phaser allocates WebGL render targets and compiles shaders for Pre FX at boot.
+  // Re-enable this pipeline before adding a Phaser Pre FX effect.
+  disablePreFX: true,
   // #18: the canvas fills the viewport (no letterboxing); scenes re-clamp
   // their cameras on the 'resize' event. #627: at the screen's pixel density
   // (world/density.ts), so zooms are whole device px, not whole CSS px.

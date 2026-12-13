@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 What's in the game, with the PR that added each.
 
@@ -78,6 +78,8 @@ What's in the game, with the PR that added each.
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)
 
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. The game offers no mini missions yet. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
+
+- **Grounds startup.** Phaser skips creating the unused Pre FX render targets and shaders when the game starts in WebGL. [#1468](https://github.com/ch-leon/nrl-sim/issues/1468)
 - **Career completion.** The first Champions Series win celebrates your result and saves a permanent score to History and the save slot. Keep Playing continues the club from the next week. An earlier finish earns the most points, with smaller bonuses for a sweep, titles, individual honours and difficulty. [Rules](../specs/career-competitions.md#career-completion-and-score) · [PR #1286](https://github.com/ch-leon/nrl-sim/pull/1286) · [Scoring](../specs/career-competitions.md#champions-series)
 
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)

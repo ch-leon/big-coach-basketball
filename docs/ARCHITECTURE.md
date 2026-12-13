@@ -581,6 +581,8 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
 ## 7. Rendering conventions
 
 - Phaser config (`main.ts`): `pixelArt: true`, `roundPixels: true`, background `#0e1630` (`BRAND.colors.app`).
+  The game disables Phaser's unused Pre FX pipeline to avoid allocating its render targets
+  and compiling its shaders at startup. Enable the pipeline before using a Phaser Pre FX effect.
 - Pixel density (#627, `src/world/density.ts`): the canvas renders at the screen's
   `devicePixelRatio` (at most 2; a 3× screen at 1.5) in `Scale.NONE`, a backing store of CSS size × density shown
   at CSS size. Game units are canvas px: pointer x/y, camera width/height and camera zoom.
