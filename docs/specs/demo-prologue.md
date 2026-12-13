@@ -33,6 +33,26 @@ start a career normally. Developer Playtest uses its own namespace.
   setup again. A reservation without a receipt can be retried. Unreadable reserved
   slots need recovery first. Replays write a fresh checkpoint and cannot claim a club.
 
+## Preparing the Reapers (#1325)
+
+The opening uses the pinned AU Reapers and Southport Stingrays squads. The
+selection is rebuilt from the run ID and five ordered choices on every return.
+The club, radio roll and medical test never consume the career or match RNG.
+
+| Day | How it carries forward |
+| --- | --- |
+| Monday | The real `pressSpray` card supplies the answer, effects and board risk. Patience starts at two and cannot fall below one this week. The radio answer also supplies a match line. |
+| Tuesday | Resting Ken Kettledrum starts Deakin Penhallow with Nash Wingfield kicking. A recovery attempt clears Ken two times in three. If cleared he kicks and starts at 74% energy with the existing fatigue injury penalty. |
+| Wednesday | Academy centre Angus Rewiti or experienced Hunter Quartermaine wears the jersey. The other misses the bench. |
+| Thursday | Attack Bodhi Binnington’s edge with Levi Steplock or tighten up around Tama Gallagan. The chosen preset goes on the sheet. |
+| Friday | Rehearse the second-man play or cut-out for width, inside ball or block play for a tight plan. The left-edge rehearsal uses the actual nine and the catalogue’s role assignments. |
+
+The normal lineup positions, bench, kicker, play filters and Level 3 Office calls
+apply. The Saturday snapshot includes both sheets, the named matchup, the radio
+response and the chosen play. Southport's preparation uses existing single-match
+boosts for handling and strength (+5 each). Check the difficulty on a phone before
+sign-off. The optional club views are read-only and never advance a week.
+
 ## Delivery
 
 [Phase 1](https://github.com/ch-leon/nrl-sim/issues/1323) includes the first radio

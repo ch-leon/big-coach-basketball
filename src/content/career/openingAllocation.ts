@@ -212,6 +212,12 @@ function signPinnedPeople(ids: readonly string[], seed: number, owner: string): 
   return people.map(({ profile }, index) => ({ profile, player: signed[index]! }));
 }
 
+/** A detached team from the fixed AU world, without installing the rest of a career. */
+export function pinnedRivalSquad(club: keyof typeof pinnedOpeningV1.playtest.rivals): Player[] {
+  const { rivals, seed } = pinnedOpeningV1.playtest;
+  return signPinnedPeople(rivals[club], seed, club).map(person => person.player);
+}
+
 export function usePinnedOpening(key: keyof typeof pinnedOpeningV1, cover?: 'ready' | 'thin'): OpeningAllocation & { referenceSquad?: Player[] } {
   const pinned = pinnedOpeningV1[key];
   const squad = cover && key === 'silverCity' ? pinnedOpeningV1.silverCity[cover] : pinned.squad;

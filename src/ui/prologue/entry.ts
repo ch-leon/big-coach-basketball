@@ -1,15 +1,14 @@
 // A title page, before any career is opened or autosave is enabled.
 import { BRAND } from '../../brand';
 import { encodeCanvas } from '../../art/portrait';
-import { cardById } from '../../data/events';
-import { chooseDay, FINALS_DAYS, startPrologue, type Prologue } from '../../prologue/session';
+import { FINALS_DAYS, startPrologue, type Prologue } from '../../prologue/session';
 import { NAME_MAX } from '../../data/names';
 import { el } from '../dom';
 import { fillWordmark } from '../wordmark';
 import { openLoginDialog, openPaywall } from '../screens/paywall';
 import { COLOR_TOKENS as C } from '../tokens';
 
-const ENTRY_CSS = `
+export const ENTRY_CSS = `
 .nrl-title:has(.gf-entry) { padding: 0; }
 .nrl-title-main.gf-entry { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: 1100px;
   background: ${C.navy}; overflow: hidden; }
@@ -129,22 +128,10 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
 
 function showRun(page: ProloguePage, run: Prologue): void {
   if (run.accepted) return page.setup(run);
-  const panel = page.main.querySelector('.gf-copy')!;
-  const radio = cardById('pressSpray')!;
-  const decision = run.choices[0];
-  const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
-  panel.replaceChildren(
-    el('div', {class:'gf-kicker',text:'Redcliffe Reapers  /  Monday'}),
-    el('h2', {text:radio.title}),
-    el('p', {text:decision === undefined ? radio.text : radio.choices[decision]!.outcome}),
-  );
-  if (decision === undefined) {
-    for (const i of [0, 1] as const) panel.append(titleButton(radio.choices[i]!.label, 'data-nrl-radio-' + i, () => {
-      if (!page.current()) return;
-      const next = chooseDay(run, i);
-      if (next.ok) showRun(page, next.run);
-      else error.textContent = next.message;
-    }, true));
-  } else panel.append(el('p', {text:'Monday saved. You can return to this point from Careers.'}));
-  panel.append(error, titleButton('‹ Careers', 'data-nrl-back', page.leave));
+  const error = page.main.querySelector('.gf-error')!;
+  void import('./week').then(({showWeek}) => {
+    if (page.current() && page.main.querySelector('.gf-error') === error) showWeek(page, run);
+  }).catch(() => {
+    error.textContent = 'Couldn’t load the club. Return to Careers and try again.';
+  });
 }
