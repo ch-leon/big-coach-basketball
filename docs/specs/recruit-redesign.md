@@ -79,12 +79,13 @@ When a card is selected, the bar replaces the dock (as today's Cards view does):
 - **Buttons:** `Player page`, then `Sign ▸` (primary).
 
 **6. The signing motion** (`docs/design/cards/69-motion-recruit-sign.html`)
+- Sign ▸ rechecks and signs on the tap in every motion setting, with Undo available immediately. Leaving Recruit or reloading during the animation keeps the signing. [#1439](https://github.com/ch-leon/nrl-sim/issues/1439)
 - **Press:** Sign ▸ presses (120 ms) and the card stamps `SIGNED` (200 ms, overshoot, green).
 - **Cash:** the Cash slot in the resource strip counts down (450 ms) with the existing orange flash.
 - **Gauges:** cap room shrinks (300 ms) and turns amber if it's now tight. Squad goes from 24/30 to 25/30.
 - **The card:** it lifts (120 ms), then arcs and shrinks into the Squad dock tab (420 ms, `cubic-bezier(.2,.8,.2,1)`). The tab rings once (300 ms). **No number badge**: the Squad badge means level-up points to spend.
 - **The rest of the list:** the other cards close the gap (300 ms) and the switch counts drop (`Upgrades 5 → 4`).
-- **Undo:** today's Undo toast (`signWithUndo`, 5 s). Undo puts the card back.
+- **Undo:** today's Undo toast (`signWithUndo`, 5 s). Undo puts the card back and stops any signing animation still playing.
 - **Taps:** nothing blocks input.
 - **Reduced motion:** no travel; fades and number swaps only.
 - Reuse `src/ui/cardMotion.ts` (`takeCardMotion`, `animateCardUi`) and `CARD_MOTION`.

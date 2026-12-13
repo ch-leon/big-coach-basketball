@@ -19,7 +19,7 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 // for any player: yours, a free agent or a rival's. No Phaser.
 
 import { bus } from '../../core/events';
-import { getState, setState, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
+import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
@@ -613,6 +613,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
   const dealButtons = (p: Player, m: PlayerPageModel): HTMLElement | null => {
     atRest = null;
+    const renderedInstallation = stateInstallation();
     // Sell shows only once a club would buy him (SuperCOOKED 37: "No buyer" stays out of sight).
     const shown = m.actions.filter((a) => a.id !== 'sell' || a.enabled);
     if (!shown.length) return null;
@@ -622,6 +623,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       const primary = a.id === 'renew' || a.id === 'sign';
       const ask = armed === a.id ? a.confirm : undefined;
       const btn = button(ask ?? a.label, () => {
+        if (a.id === 'sign' && (btn.disabled || !btn.isConnected || renderedInstallation !== stateInstallation())) return;
         if (a.id === 'sell') {
           arm(null);
           saleReview = saleConfirmation(p.id, {
