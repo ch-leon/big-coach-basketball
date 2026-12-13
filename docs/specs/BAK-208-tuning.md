@@ -1055,7 +1055,9 @@ below his rating: every stat on his roster entry is scaled by his fit for the sl
 sim sees the lesser player he is there, and the screen shows that rating. Related positions
 (the small cost): fullback, winger and centre with each other; the two halves; five-eighth
 and fullback; halfback and hooker; prop, second-row and lock with each other; hooker and
-lock. Auto pick tries every fit man in every slot and takes the pairings best rating first,
+lock. Auto pick counts the next injury recovery step, including worn-in Strapping Tape.
+Bans still apply at kickoff and away players stay unavailable.
+Auto pick tries every fit man in every slot and takes the pairings best rating first,
 so a natural keeps his slot ahead of a better man moved there unless the gap is wide
 (a 65 lock, with no slot of his own in Nines, beats a 50 natural winger at 52). Rival
 coaches auto-pick the same way, so both sides pay for a man out of position. These are

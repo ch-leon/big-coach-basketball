@@ -1090,6 +1090,7 @@ export async function runLongNames(browser) {
         for (const [slot, id] of s.lineup.starters.entries()) {
           const player = s.squad.find((p) => p.id === id);
           player.position = positions[slot];
+          if (slot === 1) player.injuredWeeks = 1; // Fit by kickoff, including at Larger text.
           player.stats = { speed: 56, strength: 56, stamina: 56, handling: 56, kicking: 56, footyIQ: 56 };
         }
         for (const [slot, name] of ['Alexander Trescothick-Woolloomooloo', 'Benjamin Trescothick-Woolloomooloo'].entries()) {
@@ -1115,6 +1116,7 @@ export async function runLongNames(browser) {
           }, { l: 0, t: 0, r: 0, b: 0 });
           const labels = await page.evaluate(() => {
             const summary = document.querySelector('.nrl-lineup-summary');
+            const tag = document.querySelector('[data-spot="s1"] .nrl-pill');
             const range = document.createRange();
             if (!summary) return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length, fit: false, names: ['', ''] };
             range.selectNodeContents(summary);
@@ -1128,9 +1130,11 @@ export async function runLongNames(browser) {
                 ? name.textContent : '';
             });
             return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length,
+              tag: tag?.textContent === 'Fit by kickoff' && tag.scrollWidth <= tag.clientWidth + 1,
               fit: summary.textContent === '9/9 picked · rated 56 · 16/16 fit' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
           });
           return [...pitch.problems,
+            ...(labels.tag ? [] : ['the Fit by kickoff tag is clipped or missing']),
             ...(labels.count === 9 ? [] : [`expected nine pitch tiles, got ${labels.count}`]),
             ...(labels.fit ? [] : ['the fit count is clipped or missing']),
             ...(labels.names[0]?.startsWith('A. ') && labels.names[1]?.startsWith('B. ') ? [] : ['the shared surname is not distinguished by initials']),

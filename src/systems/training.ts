@@ -278,6 +278,11 @@ export function weeksUntilFit(injuredWeeks: number, facilities: readonly PlacedF
   return injuredWeeks <= 0 ? 0 : Math.ceil(injuredWeeks / injuryRecoveryPerWeek(facilities));
 }
 
+export function recoveryTape(state: GameState, playerId: string) {
+  const worn = wornGear(state, playerId);
+  return worn?.wornIn === true && worn.item.id === 'strappingTape' ? worn.item : null;
+}
+
 export function applyInjuries(state: GameState): GameState {
   const recovery = injuryRecoveryPerWeek(state.facilities);
 
@@ -286,11 +291,10 @@ export function applyInjuries(state: GameState): GameState {
   const squad = state.squad.map((p) => {
     if (p.injuredWeeks <= 0) return p;
     changed = true;
-    const worn = wornGear(state, p.id);
-    const tape = worn?.wornIn === true && worn.item.id === 'strappingTape';
-    const injuredWeeks = Math.max(0, p.injuredWeeks - recovery - Number(tape));
+    const tape = recoveryTape(state, p.id);
+    const injuredWeeks = Math.max(0, p.injuredWeeks - recovery - Number(!!tape));
     if (tape && p.injuredWeeks > recovery) {
-      gearNews.push(`${worn.item.name} got ${p.name} a week back.`);
+      gearNews.push(`${tape.name} got ${p.name} a week back.`);
     }
     return { ...p, injuredWeeks };
   });

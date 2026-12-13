@@ -1,3 +1,4 @@
+import { fitByKickoff, kickoffSquad } from '../../systems/kickoffFitness';
 import { cardPairingLines } from '../../systems/cardPairings';
 import { weekHeld } from '../../core/time';
 import { leagueSeasonView, nextSeasonFixture } from '../../systems/leagueSeasonView';
@@ -10,14 +11,14 @@ import { roundLabel } from '../../systems/matchday';
 // then tap a player to put him there (whoever was there takes his place); tap
 // two slots to swap them. Each tile shows the man's rating as he plays that
 // slot: a man out of position plays below his rating (systems/lineup.ts,
-// tuning reference §21), in amber. Auto pick rebuilds today's best side; PLAN
+// tuning reference §21), in amber. Auto pick rebuilds the best side at kickoff; PLAN
 // opens the attack, defence and bench presets in a bottom sheet over it, the
 // half-time sheet's look (3r, #342); PLAYS opens the set plays taken into the
 // match in a sheet of its own (#326). Saved at once, so a side picked and then
 // the app closed is not lost. DOM UI kit only; the rules are pure and tested
 // in systems/lineup.ts. No Phaser.
 import { el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
-import { getState, type Player, type Position } from '../../core/state';
+import { getState, type GameState, type Player, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars } from '../../data/player';
 import { BENCH, ROTATIONS, type Rotation } from '../../match/league/bench';
@@ -100,6 +101,8 @@ const LINEUP_CSS = `
 /* A swap under way (32): the picked card wears the accent ring, the rest dim. */
 .nrl-pcard[data-selected], .nrl-btn.nrl-pitch-empty[data-selected] { box-shadow: 0 0 0 2px var(--nrl-accent), 0 4px 12px rgba(0, 0, 0, 0.35); }
 .nrl-pcard[data-dim] { opacity: 0.5; }
+.nrl-lineup .nrl-pcard-body > .nrl-pill { align-self: start; min-height: 0; padding: 1px 3px; font: 600 .625rem/1.2 var(--nrl-f-label); }
+.nrl-lineup .nrl-pcard-body > .nrl-pill .nrl-pill-dot { display: none; }
 .nrl-pcard[data-out], .nrl-pcard[data-banned] { opacity: 0.7; }
 .nrl-lineup .nrl-pcard > .nrl-squad-banked { position: absolute; inset-block-end: 3px; inset-inline-start: 3px; padding-inline: 3px; font-size: .625rem; }
 /* The side: Bench n / Reserves n, then the cards; or the swap's candidates. */
@@ -206,6 +209,11 @@ const LINEUP_CSS = `
   .nrl-pitch-cards > .nrl-pcard, .nrl-btn.nrl-pitch-empty { min-height: 44px; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-block: 3px; }
   .nrl-side-cards > .nrl-pcard { min-height: 44px; }
+  /* Fit the recovery pill inside the same 44px pitch row at Larger text. */
+  .nrl-lineup .nrl-pitch-cards .nrl-pcard-body:has(> .nrl-pill) { padding-block: 0; gap: 0; }
+  .nrl-lineup .nrl-pcard-body:has(> .nrl-pill) .nrl-pcard-name { font-size: .75rem; line-height: 1; }
+  .nrl-lineup .nrl-pcard-body:has(> .nrl-pill) .nrl-pcard-pos { font-size: .5625rem; line-height: 1; }
+  .nrl-lineup .nrl-pcard-body > .nrl-pill { font-size: max(10px, .5625rem); line-height: 1.1; padding-block: 0; }
 }
 @media (min-width: 561px) and (max-width: 760px) and (max-height: 400px) {
   .nrl-lineup .nrl-screen-head { margin-bottom: 0; }
@@ -351,6 +359,11 @@ export function swapFrom(where: Spot | null): string {
   return where.kind === 'bench' ? 'Bench' : `Now ${POSITION_SHORT[LINEUP_SLOTS[where.slot]!]}`;
 }
 
+// A held match has already run this week's injury hook.
+function selectionSquad(state: GameState): Player[] {
+  return weekHeld() ? state.squad : kickoffSquad(state);
+}
+
 /**
  * Open the squad's pitch view as a sheet above the dock (SuperCOOKED 30–33; it is the
  * Lineup screen of old, under the Squad tab). The nine in four lanes, the bench and the
@@ -391,6 +404,8 @@ export function openLineupScreen(): void {
     render();
   };
 
+  const returnsForKickoff = (p: Player) => p.injuredWeeks > 0 && !weekHeld() && fitByKickoff(p, getState());
+
   /** A tap on a candidate in the swap panel: into the spot being swapped. */
   const tapPlayer = (p: Player): void => {
     const s = getState();
@@ -400,7 +415,7 @@ export function openLineupScreen(): void {
       toast(`${p.name} · ${absence ?? 'Away from the club'}`, 'danger');
       return;
     }
-    if (p.injuredWeeks > 0) {
+    if (p.injuredWeeks > 0 && !returnsForKickoff(p)) {
       toast(`${p.name} is injured — out ${p.injuredWeeks}w.`, 'danger');
       return;
     }
@@ -442,7 +457,8 @@ export function openLineupScreen(): void {
       if (swapping && spot && sameSpot(swapping, spot)) empty.setAttribute('data-selected', '');
       return empty;
     }
-    const injured = p.injuredWeeks > 0;
+    const returning = returnsForKickoff(p);
+    const injured = p.injuredWeeks > 0 && !returning;
     const banned = (p.suspendedWeeks ?? 0) > 0;
     const pct = fitnessPct(p);
     const away = clubReservations(getState()).find(t=>t.away && t.playerId===p.id);
@@ -452,10 +468,11 @@ export function openLineupScreen(): void {
       name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
-      fitness: { tone: away || injured || banned ? 'alert' : fitnessTone(pct), word },
+      fitness: { tone: away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by kickoff' : word },
       captain: spot?.kind === 'starter' && roles.captain === p.id,
       kicker: spot?.kind === 'starter' && roles.kicker === p.id,
     });
+    if (returning) c.querySelector('.nrl-pcard-body')?.append(statusPill('Fit by kickoff', 'pos'));
     const state = getState();
     const gear = wornGear(state, p.id);
     if (gear) {
@@ -516,7 +533,8 @@ export function openLineupScreen(): void {
     // A man who has left the club is replaced in the saved lineup as soon as the screen sees it.
     const away = awayPlayerIds(s);
     const trips = clubReservations(s);
-    const today = resolveLineup(s.lineup, s.squad, away);
+    const squad = selectionSquad(s);
+    const today = resolveLineup(s.lineup, squad, away);
     if (today.changed) {
       // Subscribe first (openLineupScreen): a short bench topped up from a reserve used to
       // commit and return here before any listener was attached, leaving the pitch blank.
@@ -572,7 +590,7 @@ export function openLineupScreen(): void {
     const pairingsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-pairings]')?.open ?? false;
     field.replaceChildren(...pitchLanes(coverCard));
     if (s.cardWeek) {
-      const lines = cardPairingLines(s);
+      const lines = cardPairingLines({ ...s, squad });
       if (lines.length) {
         const details = el('details', { class: 'nrl-lineup-pairings', attrs: { 'data-lineup-pairings': '' } },
           el('summary', { text: 'Player combinations' }), ...lines.map(text => el('p', { text })));
@@ -605,7 +623,8 @@ export function openLineupScreen(): void {
         const where = spotOf(lineup, p.id);
         const trip = nextReservation(trips,p.id);
         const isAway = away.has(p.id);
-        const injured = p.injuredWeeks > 0;
+        const returning = returnsForKickoff(p);
+        const injured = p.injuredWeeks > 0 && !returning;
         const banned = (p.suspendedWeeks ?? 0) > 0;
         const fit = slotPos ? swapFit(positionFit(p.position, slotPos)) : null;
         const gear = wornGear(s, p.id);
@@ -617,6 +636,7 @@ export function openLineupScreen(): void {
               : starsEl(playerStars(p), { size: 11 })),
           el('span', { class: 'nrl-swap-meta' },
             isAway && trip ? statusPill(tripShort(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
+              : returning ? statusPill('Fit by kickoff', 'pos')
               : fit ? statusPill(fit.tag === 'fits' ? `${POSITION_SHORT[slotPos!]} ✓` : fit.tag === 'plays it' ? `Plays ${POSITION_SHORT[slotPos!]}` : 'Out of pos', fit.tone)
                 : statusPill(POSITION_SHORT[p.position], 'muted'),
             el('span', { class: 'nrl-lineup-where', text: swapFrom(where), attrs: isAway ? { 'data-away': '' } : {} })));
@@ -662,7 +682,7 @@ export function openLineupScreen(): void {
       side.replaceChildren(tabs.el, list);
     }
 
-    const fitCount = s.squad.filter((p) => isSelectable(p, away)).length;
+    const fitCount = squad.filter((p) => isSelectable(p, away)).length;
     const starters = away.size ? today.starters.map((p) => p?.id ?? null) : lineup.starters;
     const pickedN = starters.filter((id) => id !== null).length;
     const notes = today.fills.length ? ` · on the day: ${describeFills(today.fills).replace(/^Lineup: /, '')}` : '';
@@ -686,12 +706,13 @@ export function openLineupScreen(): void {
   const autoBtn = button('Auto pick', () => {
     swapping = null;
     choosing = false;
-    const cur = getState().lineup;
-    const best = autoPickKeepingPlan(getState().squad, cur, awayPlayerIds(getState()));
+    const state = getState();
+    const cur = state.lineup;
+    const best = autoPickKeepingPlan(selectionSquad(state), cur, awayPlayerIds(state));
     commitLineup(best);
     toast(autoPickNote(lineupChanges(cur, best)));
   }, { class: 'nrl-btn-outline' });
-  autoBtn.title = 'Today’s best nine by slot and the next four';
+  autoBtn.title = 'Best nine at kickoff by slot and the next four';
   autoBtn.setAttribute('data-auto-pick', '');
   // A swap without a long press: Swap, then the card (SuperCOOKED §5).
   const swapBtn = button('Swap', () => {
@@ -737,7 +758,7 @@ function openRolesPicker(opener: HTMLButtonElement): void {
 
   const render = (): void => {
     const state = getState();
-    const starters = resolveLineup(state.lineup, state.squad, awayPlayerIds(state)).starters;
+    const starters = resolveLineup(state.lineup, selectionSquad(state), awayPlayerIds(state)).starters;
     for (const { role, select } of choices) {
       const picked = state.lineup[role];
       select.replaceChildren(
@@ -794,7 +815,7 @@ export function openPlanSheet(): void {
   );
   const render = (): void => {
     const s = getState();
-    const today = resolveLineup(s.lineup, s.squad, awayPlayerIds(s));
+    const today = resolveLineup(s.lineup, selectionSquad(s), awayPlayerIds(s));
     const lineup = s.lineup;
     const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!) }] : []));
     const tactics = validTactics(lineup.tactics);

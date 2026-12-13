@@ -1,8 +1,7 @@
 import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
 import { fatigueBonusMatchNote } from '../weeklyFatigue';
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
-import { teamSheetFromSquad } from '../../match/league/sheets';
-import { isSelectable, resolveLineup, validTactics } from '../../systems/lineup';
+import { validTactics } from '../../systems/lineup';
 // src/ui/screens/fixtures.ts — the League sheet: ladder + fixtures (BAK-184, WU-7;
 // Broadcast Quiet 3h). Built from the src/ui/dom.ts helper kit (no Phaser).
 // One sheet, two columns: the ladder on the left (the club's row starred, a
@@ -30,7 +29,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
-import { playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
+import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
 import { shortName } from './matchReport';
@@ -39,7 +38,6 @@ import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { buildIndividualChallengeCards } from './individualChallenges';
 import { buildSkillsCampCard } from './playerAssignments';
-import { awayPlayerIds } from '../../systems/playerAssignments';
 import { ordinal } from '../../utils/ordinal';
 import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
@@ -741,9 +739,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   };
   // How they play (N11): the style of the nine they would field today; the Guide's Tactics page explains the words.
   if (oppClub) {
-    const away = awayPlayerIds(state);
-    // With nobody fit there is no side to show (a club can have no fit players now): an empty read, not a throw.
-    const ours = state.squad.some((p) => isSelectable(p, away)) ? (teamSheetFromSquad(state.squad, state.clubId, state.clubName, ['#000000', '#ffffff'], resolveLineup(state.lineup, state.squad, away), away).roster ?? []) : [];
+    const ours = kickoffRoster(state);
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(oppClub, context);
     const theirs = rivalSheet(oppClub, context).roster ?? [];
