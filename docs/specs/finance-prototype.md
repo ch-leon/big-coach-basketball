@@ -19,7 +19,7 @@ deductions are retired, and saves from before that format are rejected rather
 than converted. #558 now charges the signing fee, queues a fee-free
 renewal and pays the release payout, and refuses a signing that does not fit
 the cash and the cap. Receipt-backed match income and upfront investments now implement #559;
-cap upgrades and the full finance presentation remain #560–#561. End-to-end balance is #562. A funded
+Finance now sells cap upgrades. The full presentation remains #561. End-to-end balance is #562. A funded
 sale between clubs subsequently shipped through [#716](https://github.com/ch-leon/nrl-sim/pull/716) for #572.
 
 ## League integration delivered — 18 November 2026
@@ -201,11 +201,16 @@ entitlement adds +5%; reserve a second +5% for a separately designed later
 achievement. That proposal would allow +20% initially and +25% at the future
 combined ceiling. League selection does not activate either earned prize.
 
-After one completed season, buy at most one level per season. Prices for the
-next levels are 5M, 10M and 20M of the division at purchase. Local prices are
-40,000/80,000/160,000; Championship 60,000/120,000/240,000; Premier
-90,000/180,000/360,000. Purchased capacity applies immediately and persists
-through future seasons, promotion and relegation. It never edits a signed salary.
+Finance sells one salary cap level per season once the club reaches the
+Championship. The retained cap tier sets the price for levels 1, 2 and 3.
+Championship charges $60,000, $120,000 and $240,000. Premier charges
+$90,000, $180,000 and $360,000. Local cap accounts cannot buy a level.
+Card Week boosts share the three levels. Each held boost reserves one.
+
+The confirmation shows the new cap and cash balance. It checks the offer
+again and saves the debit under Other with the level and purchase season.
+Each level adds 5% of the base immediately and survives promotion and
+relegation. Signed salaries stay unchanged.
 
 The planned Sponsor Shield rule is a permanent +5% from the next season after
 the first title, once per club career. Repeats would grant only their published

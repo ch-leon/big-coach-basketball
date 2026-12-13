@@ -16,6 +16,8 @@ import {
 } from '../../systems/economy';
 import { runwayWeeks } from '../../systems/runway';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
+import { captureCapUpgradePreview, confirmCapUpgrade } from '../../systems/capUpgrade';
+import { confirmDialog } from '../parts';
 import { capTotals, contractActionView } from '../../systems/cap';
 import { SEASON_ROUNDS, WEEKS_PER_SEASON } from '../../config';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
@@ -574,7 +576,25 @@ function buildLedger(ledgerRows: LedgerWeek[]): HTMLElement {
   return ledger;
 }
 
-/** The left column (3j): net weekly, the next home gate, and the way to Contracts. */
+function capUpgradeRow(): HTMLElement {
+  const quote = captureCapUpgradePreview();
+  if (!quote.ok) return el('span', { class: 'nrl-finance-note', text: quote.message });
+
+  const p = quote.preview;
+  const buy = button('Buy', () => confirmDialog({
+    title: `Raise the salary cap to ${fmtMoney(p.nextCap)}?`,
+    line: `Pay ${fmtMoney(p.price)} once. Club cash ${fmtMoney(p.cash)} → ${fmtMoney(p.cashAfter)}.`,
+    cancel: 'Cancel', confirm: 'Buy',
+    onConfirm: () => {
+      const result = confirmCapUpgrade(p);
+      if (!result.ok) bus.emit('ui:notify', { text: result.message, kind: 'info' });
+    },
+  }), { class: 'nrl-btn-primary' });
+  return el('div', { class: 'nrl-finance-upgrade' },
+    el('span', { class: 'nrl-finance-note' }, `${fmtMoney(p.cap)} → ${fmtMoney(p.nextCap)}`,
+      el('br'), `Price ${fmtMoney(p.price)}`), buy);
+}
+
 function buildKeyTiles(state: GameState, s: FinanceSummary): HTMLElement {
   const clock = careerActionClock(state);
   const nextLabel = clock.structural ? `Season ${clock.season + 1}` : 'Next season';
@@ -582,6 +602,7 @@ function buildKeyTiles(state: GameState, s: FinanceSummary): HTMLElement {
     ? `${nextLabel} ${fmtMoney(s.capNext)} · ${fmtMoney(s.protectedExcess)} protected`
     : `${nextLabel} ${fmtMoney(s.capNext)}`;
   const net = keyTile(clock.structural ? `Salary cap · season ${clock.season}` : 'Salary cap', `${fmtMoney(s.capCurrent)} / ${fmtMoney(s.cap)}`, capNote, s.capCurrent > s.cap ? 'nrl-finance-losing' : 'nrl-finance-making');
+  net.append(capUpgradeRow());
   const gate = s.nextHome
     ? keyTile(`Next home gate · ${s.nextHome.dateLabel ? `${s.nextHome.dateLabel} · ${s.nextHome.stageLabel}` : s.nextHome.round <= 0 ? `trial ${s.nextHome.round + 2}` : s.nextHome.round > SEASON_ROUNDS ? 'final' : `R${s.nextHome.round}`}`, fmtMoney(s.nextHome.projectedGate), fmtCrowd(s.nextHome))
     : keyTile('Next home gate', 'None left', `${groundCapacity(state).toLocaleString('en-US')} seats`);
@@ -657,6 +678,8 @@ export const FINANCE_CSS = `
 .nrl-finance-losing .nrl-finance-big { font-size: 1.375rem; color: var(--nrl-neg); }
 .nrl-finance-note { font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-finance-warn .nrl-finance-note { color: var(--nrl-neg); }
+.nrl-finance-upgrade { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.nrl-finance-upgrade .nrl-btn { min-height: 44px; padding: 0 10px; }
 .nrl-finance-stand { color: var(--nrl-accent); }
 button.nrl-finance-contracts {
   pointer-events: auto; cursor: pointer; border: 0; color: var(--nrl-text); text-align: left;
@@ -705,13 +728,14 @@ button.nrl-finance-contracts.nrl-finance-contracts-due { box-shadow: inset 0 0 0
 .nrl-btn.nrl-finance-past { margin-top: 8px; min-height: 36px; font-size: 0.875rem; }
 @media (pointer: coarse) { .nrl-btn.nrl-finance-past { min-height: 44px; } }
 /* A narrow phone (667px): a slimmer left column. */
-@media (max-width: 700px) { .nrl-screen.nrl-finance { grid-template-columns: 210px minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 700px) { .nrl-screen.nrl-finance { grid-template-columns: min(232px, 37vw) minmax(0, 1fr); gap: 12px; } }
 /* A short landscape phone: tighter tiles, so all three fit without scrolling. */
 @media (max-height: 400px) {
-  .nrl-finance-keys { gap: 5px; }
+  .nrl-finance-keys { gap: 4px; }
   .nrl-finance-keys > .nrl-screen-title { line-height: 26px; }
-  .nrl-finance-tile { padding: 6px 10px; }
-  .nrl-finance-big, .nrl-finance-making .nrl-finance-big, .nrl-finance-losing .nrl-finance-big { font-size: 1.1875rem; line-height: 1.2; }
+  .nrl-finance-tile { padding: 4px 8px; }
+  .nrl-finance-tile .nrl-label { letter-spacing: 0.06em; }
+  .nrl-finance-big, .nrl-finance-making .nrl-finance-big, .nrl-finance-losing .nrl-finance-big { font-size: 1.0625rem; line-height: 1.2; }
   .nrl-finance-note { line-height: 1.3; }
   /* THIS WEEK's seven lines in its 180px (844×390; 171px over an iPhone's home bar): at 28 the last,
      Home gates, showed 6px of itself (#610). */

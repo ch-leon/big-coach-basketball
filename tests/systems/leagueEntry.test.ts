@@ -3,7 +3,9 @@ import { reconcileMatchIncome } from '../../src/systems/matchIncome';
 import { annualLeagueEntry } from '../../src/systems/leagueAnnualEntry';
 import { allocateLeagueFields } from '../../src/systems/leagueSelection';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
-import { __setStorage } from '../../src/core/save';
+import { captureCapUpgradePreview, confirmCapUpgrade } from '../../src/systems/capUpgrade';
+import { drillClub } from '../../src/systems/drills';
+import { __setStorage, loadSlot } from '../../src/core/save';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, loadState, type GameState } from '../../src/core/state';
 import { validateCurrent } from '../../src/core/saveValidation';
@@ -97,6 +99,37 @@ function settleWithTitle(active: GameState, win: boolean, bottomClubId?: string)
 }
 afterEach(() => { __setStorage(null); bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); selectPack('au'); setCareerNamespace(null); });
 describe('League entry quotes and atomic candidates', () => {
+  it('saves a cash upgrade once and carries it into the retained Premier cap', async () => {
+    const bytes = new Map<string, string>();
+    __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } });
+    const opening = await initial();
+    const [local, championship, premier] = opening.competitions!.world!.divisions.map(d => d.id);
+    const second = accept(settleWithTitle(accept(opening), true), championship);
+    loadState({ ...second, money: 120_000 });
+    const quote = captureCapUpgradePreview();
+    if (!quote.ok) throw Error(quote.message);
+    expect(confirmCapUpgrade(quote.preview)).toEqual({ ok: true });
+    expect(confirmCapUpgrade(quote.preview)).toEqual({ ok: false, message: 'Bought this season' });
+    const loaded = loadSlot();
+    if (loaded.status !== 'ok') throw Error(loaded.status);
+    expect(loaded.state.money).toBe(60_000);
+    expect(loaded.state.finance.find(f => f.season === 2)?.other).toBe(-60_000);
+    expect(loaded.state.capAccount).toMatchObject({ purchasedLevel: 1, lastPurchaseSeason: 2 });
+    expect(validateCurrent(JSON.parse(JSON.stringify(loaded.state))).ok).toBe(true);
+    const closed = settleWithTitle(loaded.state, true);
+    expect(preview(closed, premier).quote.commitments[0]).toMatchObject({
+      capacityBasis: 'retained-tier-v1', tier: 'premier', purchasedLevel: 1, cap: 630_000,
+    });
+    const third = accept(closed, premier);
+    expect(third.capAccount).toMatchObject({ tier: 'premier', purchasedLevel: 1, lastPurchaseSeason: 2 });
+    expect(drillClub(third).tier).toBe('premier');
+    const down = accept(settleWithTitle(third, false), local);
+    expect(down.capAccount.tier).toBe('premier');
+    expect(drillClub(down).tier).toBe('local');
+    // Between seasons the club still plays Local, so drills keep the Local price while the retained Premier cap stays.
+    expect(drillClub(settleWithTitle(down, false)).tier).toBe('local');
+  });
+
   it('offers a Premier champion a frozen best-of-three and pays only the two trials on their original weeks', async () => {
     const opening = await initial();
     const [local, championship, premier] = opening.competitions!.world!.divisions.map(d => d.id) as [string, string, string];
