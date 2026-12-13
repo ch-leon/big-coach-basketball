@@ -86,10 +86,11 @@ export async function withDrillDiagnostics(browser, viewport, rec, screenshot, c
       page.on('pageerror', onPageError);
       return page;
     };
-    const shot = async name => {
+    const shot = async (...args) => {
+      const [name] = args;
       const previousStep = activeStep;
       step('screenshot ' + name);
-      await screenshot(page, name);
+      await screenshot(page, ...args);
       step(previousStep);
     };
     await check({ ctx, openPage, step, problem, shot });
