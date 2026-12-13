@@ -34,6 +34,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { pollCoachCall } from './e2e-coach-call.mjs';
 import { clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
+import { midseasonAdvanceNote, rivalEntrySigningsNote } from './e2e-rival-entry.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
 
@@ -1161,9 +1162,8 @@ async function play() {
     await facilitiesDrawn(rec);
   }, { quietToasts: true });
 
-  // Rivals and the free-agent pool: note who is in the pool, play on, see who rivals took.
+  // Play to midseason, capture the save, and check News. League rivals recruit at annual entry.
   const before = await save();
-  const poolIds = new Set((before?.freeAgents ?? []).map((p) => p.id));
   for (let block = 0; block < 3; block++) {
     await step(`advance-block-${block + 1}`, async (rec) => {
       await answerCards(rec);
@@ -1174,10 +1174,7 @@ async function play() {
   }
   await step('rival-signings', async (rec) => {
     await dumpSave('mid-season', rec);
-    const s = await save();
-    const taken = s.league.clubs.flatMap((c) => (c.squad ?? []).filter((p) => poolIds.has(p.id)).map((p) => `${c.name} took ${p.name}`));
-    rec.notes.push(taken.length ? taken.slice(0, 4).join('; ') : 'no rival signed from the pool yet');
-    if (!taken.length) report.findings.push('Rivals made no signings from the pool the player saw in 12 weeks.');
+    rec.notes.push(midseasonAdvanceNote(before, await save()));
     await navTo('news');
     await page.waitForSelector('.nrl-news-list');
   });
@@ -1268,11 +1265,19 @@ async function play() {
     if (!welfare) throw new Error('Hire tapped but no Welfare Manager in the state');
     rec.notes.push(`hired ${welfare.name}, $${welfare.wage}/wk`);
   });
-  // N7 (#189): ? opens the Guide; its How Nines works page; close.
+  // N7 (#189): ? opens the Guide. Check Rivals, then show How Nines works.
   await step('guide-nines', async (rec) => {
     await closeAny();
     await navTo('help');
     if (!(await page.waitForSelector('[data-guide]', { timeout: 5000 }).catch(() => null))) return 'no Guide on this build';
+    await tap('[data-guide-tab="ladder"]');
+    const rivals = page.locator('[data-guide-page="ladder"] h3:text-is("Rivals") + p');
+    await rivals.scrollIntoViewIfNeeded();
+    if (!(await rivals.textContent())?.includes('At the start of a new season')) throw new Error('Rivals Guide did not explain annual recruitment');
+    if (await rivals.evaluate(p => p.scrollWidth > p.clientWidth + 1)) throw new Error('Rivals Guide text overflows horizontally');
+    rec.notes.push('Rivals Guide explains annual recruitment and fits');
+    const topics = page.locator('.nrl-guide-back');
+    if (await topics.isVisible()) await press(topics);
     await tap('[data-guide-tab="nines"]');
     await page.waitForSelector('[data-guide-page="nines"]');
     const tabs = await page.locator('[data-guide-tab]').count();
@@ -1402,6 +1407,7 @@ async function play() {
     const s = await save();
     if (s.season !== 2) throw new Error(`still in season ${s.season} week ${s.week}`);
     rec.notes.push(`season 2 week ${s.week}, ${s.history.length} season(s) in history, board patience ${s.boardPatience}`);
+    rec.notes.push(rivalEntrySigningsNote(s));
     await dumpSave('after-rollover', rec);
   });
   // N7 (#193): the season review opens at the rollover; close it, then reopen it from History.
