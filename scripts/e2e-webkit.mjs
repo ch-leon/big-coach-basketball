@@ -3,6 +3,7 @@ import { runRogueliteOpening } from './e2e-webkit/screens/rogueliteOpening.mjs';
 import { runRoguelite } from './e2e-webkit/screens/roguelite.mjs';
 import { runManagementCards } from './e2e-webkit/screens/managementCards.mjs';
 import { runCardParts } from './e2e-webkit/screens/cardParts.mjs';
+import { runChibiLineup } from './e2e-webkit/portrait/chibiLineup.mjs';
 import { runCardPlayReview } from './e2e-webkit/screens/cardPlayReview.mjs';
 import { runCardWeek } from './e2e-webkit/screens/cardWeek.mjs';
 import { runCardTray } from './e2e-webkit/screens/cardTray.mjs';
@@ -137,6 +138,7 @@ import { runMatchPlays } from './e2e-webkit/match/plays.mjs';
 const SECTIONS = [
   ['runCardMotion', (b) => runCardMotion(b)],
   ['runCardParts', (b) => runCardParts(b)],
+  ['runChibiLineup', (b) => runChibiLineup(b)],
   ['runDecisionsTraits', (b) => runDecisionsTraits(b)],
   ['runCardWeek', (b) => runCardWeek(b)],
   ['runCardPlayReview', (b) => runCardPlayReview(b)],
@@ -226,7 +228,7 @@ const GROUPS = {
     'runDifficulty',
   ],
   portrait: [
-    'runCardParts', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
+    'runCardParts', 'runChibiLineup', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
     'runPortrait', 'runSquadCards', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
     'runCoachVoice', 'runDevSettings', 'runDevUnlock', 'runStaffPlaybookCards', 'runLongNames',
   ],

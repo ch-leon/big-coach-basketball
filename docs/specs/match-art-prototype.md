@@ -216,6 +216,47 @@ For a standalone HTML artifact, with fonts and artwork included:
 node scripts/export-art-preview.mjs /tmp/nrl-art-preview.html
 ```
 
+## Study 06 Chibi lineup
+
+**Art lab only** ([#1400](https://github.com/ch-leon/nrl-sim/issues/1400), 12 December 2026).
+Run `npm run dev` and choose **Chibi lineup** in `/#artlab`, or open
+[`/?chibi=88&facing=right&detail=4#artlab`](http://localhost:5173/?chibi=88&facing=right&detail=4#artlab).
+On the dev server, copy the address after changing the drawing, direction or
+magnification to repeat that view. For offline review, open the standalone HTML
+export above and select **Chibi lineup**. The top row stays at 1× while the
+pairs below show the same pixels at 4× or 8×. The four earlier studies remain available.
+
+The baseline is [main at 7b502fc](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458).
+**Released** calls `drawLivePlayer` with a planted carry (frame 0, stride −1,
+`front`, possession). Its face turns further sideways and both hands support
+the ball. **Chibi** uses the [Player study](https://github.com/ch-leon/nrl-sim/tree/e1dedca57dc449855e70d9da3d9446923b7e45fa/docs/design/chibi)
+three-quarter ready pose. The near arm holds the ball under the hand. Both views
+use `appearanceFor(id, position)` and mirror the whole drawing about the same foot.
+
+| Drawing | Right-facing ground point | Size at 1× |
+| --- | --- | --- |
+| Released and native 44 × 42 | (19, 37) | 44 × 42 |
+| 88 × 84 | (38, 74) | 44 × 42 |
+| 176 × 168 inspection source | (76, 148) | 44 × 42 |
+
+Both start from Harbour navy `#263f73`, red `#e43146` trim and a V. The released
+kit derives dark shorts. The study adds pale `#f6f5fd` shorts and piping inside
+the V, with a `#191629` contour. The 60 × 64 head takes about two fifths of the
+figure. Native uses a separate 15 × 16 face and a wrist-tape accent. The larger
+drawings group highlights around the brow, hair, shoulders and studs.
+
+The taped halfback (`demo-792`) has swept brown hair and a cheek patch. The
+prop (`demo-978`) has a broad stance, curls and a beard. The winger (`demo-132`)
+has longer legs and tied braids. The hooker (`demo-38`) drops his hips nine
+source pixels and leans forward under a padded cap. No career or match setting
+selects this art. **Open** · Which resolution reads best in a moving match?
+
+Run `npx vitest run tests/labs/artComparison.test.ts` for the cast and frame checks.
+With the dev server running, `node scripts/e2e-art.mjs` exercises both directions,
+all sizes, address reload, storage isolation through exit and the earlier studies.
+The WebKit portrait job also checks the lineup and saves its comparison images
+in the `chibi-lineup/` folder of the `e2e-webkit-portrait` artifact.
+
 ## Compatibility and scope
 
 - `appearanceFor(id)` preserves the existing 12-entry look mapping. Extra body,

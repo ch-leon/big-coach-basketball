@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { checkLineupDrawings, checkLineupLayout } from './e2e-webkit/portrait/chibiLineup.mjs';
 
 const out = process.env.E2E_OUT ?? 'e2e-output/art';
 await mkdir(out, { recursive: true });
@@ -11,12 +12,20 @@ const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   page.on('pageerror', e => errors.push(e.message));
-  // Catch any storage mutation from the art route, including imported modules.
+  // Catch career reads and all storage mutations, including imported modules.
+  // Snapshot again on exit before the game itself gets to read or write anything.
   await page.addInitScript(() => {
-    const original = Storage.prototype.setItem;
-    original.call(localStorage, 'art-test-career-sentinel', '{"player":"keep-me"}');
-    window.__artStorageBefore = JSON.stringify(Object.entries(localStorage).sort());
+    window.__artStorage = () => JSON.stringify([localStorage, sessionStorage].map(s => Object.entries(s).sort()));
+    if (location.hash === '#artlab') localStorage.setItem('art-test-career-sentinel', '{"player":"keep-me"}');
+    window.__artStorageBefore = window.__artStorage();
+    if (location.hash !== '#artlab') return;
     window.__artWrites = [];
+    window.__careerReads = [];
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (/nrl-sim-save|nrl-live-match/.test(key)) window.__careerReads.push(key);
+      return get.call(this, key);
+    };
     for (const method of ['setItem', 'removeItem', 'clear']) {
       const fn = Storage.prototype[method];
       Storage.prototype[method] = function (...args) {
@@ -28,6 +37,12 @@ try {
   await page.goto(`${process.env.E2E_URL ?? 'http://localhost:5173/'}#artlab`);
   await page.locator('#new-pitch').waitFor();
   await page.evaluate(() => document.fonts.ready);
+  const storage = await page.evaluate(() => window.__artStorageBefore);
+  const checkStorage = async () => {
+    assert.deepEqual(await page.evaluate(() => window.__careerReads), []);
+    assert.deepEqual(await page.evaluate(() => window.__artWrites), []);
+    assert.equal(await page.evaluate(() => window.__artStorage()), storage);
+  };
   assert.equal(await page.locator('#play').textContent(), 'Play', 'reduced motion starts paused');
   const pixels = selector => page.locator(selector).evaluate(c => c.toDataURL());
   const old = await pixels('#old-pitch');
@@ -114,13 +129,32 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'contact controls fit');
     await page.screenshot({ path: `${out}/contacts-${width}x${height}.png`, fullPage: true });
   }
-  assert.deepEqual(await page.evaluate(() => window.__artWrites), []);
-  assert.equal(await page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()) === window.__artStorageBefore), true);
+  await checkLineupDrawings(page, out);
+  const half = '.actual-size [data-version=chibi][data-player="0"] canvas';
+  await checkStorage();
+  const address = page.url();
+  const master = await pixels(half);
+  await page.reload();
+  await page.locator(half).waitFor();
+  assert.equal(page.url(), address);
+  assert.equal(await pixels(half), master);
+  assert.equal(await page.locator('[data-detail="8"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-facing=left]').getAttribute('aria-pressed'), 'true');
+  await checkLineupLayout(page, out);
+  await page.locator('#passage').click();
+  assert.equal(await page.locator('#new-pitch').isVisible(), true);
+  assert.equal(new URL(page.url()).searchParams.has('chibi'), false);
+  await page.locator('#play').click();
+  await page.waitForFunction(() => Number(document.querySelector('#scrub').value) > .1);
+  await page.locator('#chibi').click();
+  await checkStorage();
   await Promise.all([page.waitForEvent('load'), page.locator('header a').click()]);
   assert.equal(new URL(page.url()).hash, '');
+  assert.equal(new URL(page.url()).searchParams.has('chibi'), false);
+  assert.equal(await page.evaluate(() => window.__artStorageBefore), storage, 'unchanged through exit');
   assert.equal(await page.locator('.art-lab').count(), 0, 'return link leaves the rehearsal');
   assert.deepEqual(errors, []);
-  console.log('PASS: cosmetics, baseline, directions, passage beats, tackle replay, nine-player study, 3 viewports, reduced motion, and save isolation.');
+  console.log('PASS: cosmetics, directions, passage, contact, nine-player study, chibi comparisons, phone layouts, reduced motion and save isolation.');
 } finally {
   await browser.close();
 }

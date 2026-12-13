@@ -1,0 +1,173 @@
+import { PixelBuffer, tools, type P, type Ramp, type Colour, ink, chalk, cloth, mix } from './ink';
+import type { Appearance } from '../../../art/prototype/player';
+
+export function turn(p: P, degrees: number) {
+  const t = (degrees * Math.PI) / 180,
+    c = Math.cos(t),
+    s = Math.sin(t);
+  return (x: number, y: number): P => [p[0] + x * c - y * s, p[1] + x * s + y * c];
+}
+function bone(b: PixelBuffer, p: P, q: P, height: number, width = 1) {
+  const u = q[0] - p[0],
+    v = q[1] - p[1],
+    a = width / Math.max(0.01, Math.hypot(u, v));
+  return tools(b, 0, 0, (x, y) => [p[0] + x * v * a + (y * u) / height, p[1] - x * u * a + (y * v) / height]);
+}
+export function distant(c: Colour) {
+  const dim = (r: Ramp): Ramp => r.map(a => mix(a, 0x301329, 0.19)) as Ramp;
+  return {
+    skin: dim(c.skin),
+    hair: c.hair,
+    boot: dim(c.boot),
+    pants: dim(c.pants),
+    top: dim(c.top),
+    trim: dim(c.trim),
+    pipe: dim(c.pipe),
+  };
+}
+
+// Cleats are a separate rigid piece. Toe tips, instep, eyelets and a studded outsole.
+function boot(b: PixelBuffer, at: P, angle: number, col: Colour) {
+  const { f, g, l, r } = tools(b, 0, 0, turn(at, angle));
+  const [deep, shade, base, light, glint] = col.boot;
+  const stripe = col.boot[2] === 0x293449 ? chalk : col.top[1];
+  g(0x4f3a3c, ink, -7, -3, -3, -2, 3, -4, 7, -2, 9, 0, 16, 1, 18, 3, 18, 6, 16, 7, 15, 9, 13, 9, 13, 8, 10, 8, 9, 10,
+    7, 10, 7, 8, 0, 8, -1, 10, -3, 10, -3, 8, -6, 8, -7, 6);
+  f(shade, -6, -3, -1, -1, 3, -4, 10, 1, 16, 2, 17, 3, 17, 5, 13, 6, -4, 6, -6, 5);
+  f(base, -5, -2, -2, 0, 4, -3, 10, 1, 15, 1, 17, 3, 14, 5, 8, 4, 4, 4, -3, 3);
+  f(light, 2, -1, 5, -2, 9, 1, 15, 2, 17, 3, 12, 3, 7, 2);
+  f(stripe, -5, 2, 0, 2, 7, 0, 8, 1, 2, 4, -5, 4);
+  l(stripe, 0, 5, 3, 2, 6, 3);
+  l(deep, -6, 5, 0, 6, 9, 6, 17, 5);
+  l(0x915e42, -4, 7, 6, 7, 10, 6, 16, 6);
+  r(glint, 12, 2, 4);
+  r(glint, -5, 0, 2);
+  r(shade, -4, 6, 2);
+  for (const [x, y] of [
+    [4, -3],
+    [6, -2],
+    [8, -1],
+  ]) {
+    l(ink, x, y, x - 1, y + 2);
+    l(chalk, x + 1, y, x, y + 2);
+  }
+  r(0xc68b60, -3, 8);
+  r(0xc68b60, 7, 8);
+  r(0xc68b60, 14, 7);
+}
+
+export interface Leg {
+  hip: P;
+  knee: P;
+  ankle: P;
+  angle: number;
+}
+export function leg(b: PixelBuffer, l: Leg, col: Colour, a: Appearance, front: boolean) {
+  const { skin: s, top: j, trim: t, pipe: w, pants: p } = col;
+  const width = a.build === 'stocky' ? 1.16 : a.build === 'lean' ? 0.89 : 1;
+  const low = bone(b, l.knee, l.ankle, 22, width);
+  // Shin and turned-down sock. The edge bands follow the shin, not screen Y.
+  low.g(s[1], ink, -6, -2, -3, -6, 3, -6, 6, -2, 7, 3, 6, 8, 4, 20, 2, 23, -4, 21, -6, 10, -7, 6);
+  low.f(s[2], -5, -2, 2, -5, 5, -2, 6, 3, 4, 9, 0, 9, -4, 7);
+  low.f(s[3], -1, -3, 3, -3, 6, 1, 5, 5, 1, 6, -3, 4, -2, 2);
+  low.l(s[4], 2, -2, 4, -1, 5, 1);
+  low.g(j[1], j[0], -7, 5, -3, 6, 3, 6, 6, 5, 6, 12, 4, 19, 5, 22, -5, 22, -6, 15, -7, 12);
+  low.f(j[2], -4, 7, 1, 7, 5, 6, 5, 12, 3, 18, 3, 21, -3, 21, -3, 17);
+  low.f(t[2], -7, 6, -2, 7, 3, 7, 6, 6, 6, 8, 2, 9, -3, 9, -6, 8);
+  low.f(w[2], -6, 10, 0, 11, 6, 10, 5, 12, 1, 13, -6, 12);
+  low.f(t[2], -6, 12, 1, 13, 5, 12, 5, 14, 2, 15, -5, 14);
+  low.l(w[2], -5, 15, 1, 16, 5, 15);
+  low.l(j[3], 3, 17, 2, 19);
+  low.l(j[0], -6, 14, -5, 16, -5, 20);
+  low.l(t[1], -6, 7, -3, 8);
+  low.l(t[1], -5, 13, -3, 13);
+  low.l(t[3], 1, 7, 4, 7);
+  low.l(j[0], -5, 21, -1, 20, 4, 20);
+
+  // Quads, knee highlight and the hem. A big cuff helps the legs overlap cleanly.
+  const q = bone(b, l.hip, l.knee, 23, width);
+  q.g(s[1], s[0], -9, 1, -6, -5, 4, -6, 9, -2, 9, 9, 7, 19, 6, 24, 4, 27, -1, 28, -6, 25, -8, 19, -10, 11);
+  q.f(s[2], -8, 6, 7, 4, 8, 11, 6, 19, 6, 23, 4, 26, -2, 26, -6, 23, -7, 18);
+  q.f(s[3], -2, 9, 7, 6, 7, 15, 5, 20, 6, 23, 4, 25, 0, 25, -3, 22, -4, 16);
+  q.f(s[1], -7, 10, -4, 12, -3, 16, -7, 19);
+  q.l(s[2], -4, 23, 0, 21, 3, 21);
+  q.l(s[4], 4, 22, 5, 23);
+  q.l(s[4], 6, 12, 5, 15);
+  if (front && a.head === 'mullet') {
+    q.g(cloth[1], 0x965743, -8, 16, -3, 15, 3, 15, 7, 16, 7, 20, 4, 19, -2, 19, -7, 21);
+    q.f(cloth[2], -5, 16, 4, 16, 6, 17, 6, 19, 3, 18, -4, 19);
+    q.l(cloth[4], -2, 16, 4, 16);
+    q.l(cloth[3], -3, 19, 4, 17);
+    q.l(cloth[0], -6, 17, -5, 19);
+  }
+  q.g(p[1], p[0], -10, -4, -5, -8, 5, -8, 10, -2, 11, 9, 7, 12, 1, 13, -7, 13, -10, 11);
+  q.f(p[2], -6, -4, 4, -7, 9, -2, 10, 8, 6, 10, 0, 11, -6, 10);
+  q.f(p[3], -2, -2, 5, -5, 8, 0, 8, 5, 6, 8, -1, 8);
+  q.f(p[1], -10, 1, -5, 4, -3, 8, -7, 7, -7, 11, -9, 10);
+  q.l(p[0], -8, 11, -1, 12, 5, 11, 9, 9);
+  q.f(j[2], -8, -3, -5, -5, -5, 3, -3, 11, -6, 11, -8, 7);
+  q.l(t[2], -5, -4, -4, 3, -2, 11);
+  q.l(w[2], -6, -4, -6, 3, -4, 11);
+  q.l(p[1], 5, 4, 7, 7, 8, 7);
+  if (front) {
+    q.r(j[1], 2, 6, 3, 1);
+    q.r(t[2], 3, 7, 2);
+  }
+  boot(b, l.ankle, l.angle, col);
+}
+
+export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: Appearance) {
+  const width = a.build === 'stocky' ? 1.21 : a.build === 'lean' ? 0.91 : 1;
+  const { skin: s, top: j, trim, pipe } = c;
+  const { f, g, l, r } = bone(b, p, q, 21, width);
+  g(s[1], s[0], -6, -2, 1, -6, 7, -3, 8, 4, 8, 10, 6, 15, 6, 22, 3, 26, -3, 26, -6, 23, -8, 16, -9, 11);
+  f(s[2], -7, 5, 7, 5, 7, 12, 5, 16, 4, 21, 1, 24, -3, 24, -6, 18, -7, 14);
+  f(s[3], -6, 8, 5, 9, 6, 12, 4, 16, 2, 19, -4, 21, -6, 16);
+  f(s[4], -5, 10, -1, 10, -2, 13, -5, 16);
+  l(s[1], 6, 13, 4, 18, 1, 19);
+  l(s[2], 3, 12, 4, 14);
+  g(j[1], j[0], -9, 8, -10, 3, -9, -3, -5, -7, 2, -8, 8, -5, 10, 0, 9, 9, 4, 8, -3, 8);
+  f(j[2], -9, 4, -7, -3, -3, -6, 3, -7, 7, -3, 8, 5, 4, 6, -4, 6);
+  f(j[3], -8, 0, -5, -5, 1, -6, 6, -3, 1, -3, -4, -1);
+  l(j[4], -5, -4, -2, -5, 2, -5);
+  r(j[1], 5, 1, 2, 3);
+  f(trim[2], -9, 5, -4, 4, 4, 5, 9, 7, 9, 9, 4, 7, -4, 6, -9, 7);
+  l(pipe[2], -9, 4, -4, 3, 4, 4, 9, 6);
+  l(trim[1], 7, 7, 9, 8);
+  l(j[0], -9, 8, -5, 7, 3, 8, 8, 10);
+  l(pipe[2], -3, -2, 1, -3, 3, 0, -1, 1);
+  r(j[2], 0, -2, 1, 2);
+}
+
+export function forearm(b: PixelBuffer, p: P, q: P, c: Colour, a: Appearance) {
+  const width = a.build === 'stocky' ? 1.22 : a.build === 'lean' ? 0.9 : 1;
+  const { skin: s } = c;
+  const { f, g, l } = bone(b, p, q, 18, width);
+  g(s[1], s[0], -6, 0, -4, -4, 3, -5, 6, -2, 7, 5, 5, 12, 4, 19, -4, 19, -5, 12, -7, 5);
+  f(s[2], -5, -1, -1, -4, 3, -3, 5, 1, 6, 5, 4, 14, -3, 15, -5, 9);
+  f(s[3], -4, -2, 1, -3, 4, 0, 3, 8, 1, 14, -3, 14, -5, 6);
+  l(s[4], -3, -1, -4, 2, -4, 6);
+  l(s[1], 6, 4, 4, 8, 4, 12);
+  if (a.tape) {
+    g(cloth[2], cloth[0], -6, 10, 2, 11, 6, 10, 5, 16, -5, 16);
+    f(cloth[1], -6, 10, -3, 11, -2, 15, -5, 15);
+    l(cloth[0], -5, 13, 4, 14);
+    l(cloth[4], -3, 11, 2, 12, 5, 11);
+    l(cloth[3], -2, 14, 4, 15);
+  }
+}
+
+export function fist(b: PixelBuffer, at: P, angle: number, c: Colour) {
+  const { f, g, l, r } = tools(b, 0, 0, turn(at, angle));
+  const { skin: s } = c;
+  g(s[2], s[0], -5, 1, -7, -2, -7, -7, -5, -10, -3, -10, -3, -12, 1, -13, 6, -11, 7, -9, 7, -3, 5, 0, 2, 3, -2, 3);
+  f(s[3], -5, -8, -3, -9, -2, -11, 1, -12, 5, -10, 6, -7, 3, -4, 2, 0, -2, 0, -6, -4);
+  f(s[1], -5, 0, -3, -3, 1, 0, 6, -4, 5, 0, 2, 2, -2, 2);
+  l(s[0], -4, -10, -1, -7, -2, -4, -4, -6);
+  l(s[0], -1, -8, 1, -10, 3, -10);
+  l(s[0], 0, -5, 2, -7, 5, -7);
+  l(s[0], 0, -2, 3, -4, 5, -4);
+  l(s[4], -1, -11, 2, -11);
+  r(s[4], 4, -9, 2);
+  r(s[4], -6, -8, 2, 2);
+}
