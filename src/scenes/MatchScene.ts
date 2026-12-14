@@ -74,7 +74,8 @@ import {
 import { fixtureArtKey, fixtureArtPieces, paintFixtureArt, type FixtureArt } from '../art/match/fixtureArt';
 import { CROSSBAR_AX, CROSSBAR_AY, LIGHT_DX, LIGHT_DY, SHADOW_LENGTH, UPRIGHT_H, UPRIGHT_W } from '../art/match/props';
 import { lightingForFixture, type Lighting } from '../art/match/atmosphere';
-import type { BallMotion } from '../match/view/liveView';
+import type { BallMotion, LiveView } from '../match/view/liveView';
+import type { Runner } from '../match/core/engine';
 import {
   CROWD_BASE,
   CROWD_FW,
@@ -193,7 +194,14 @@ const WAVE_REST_MS = 40_000;
 /** Width (world px) of the team ring under every player (#340); the carrier's ring is 22. */
 const CARRIER_RING_W = 22;
 
+/** Optional drawing for this browser only. It observes the same clock as the match. */
+export interface MatchArt {
+  createView(scene: MatchScene, sheets: { home: TeamSheet; away: TeamSheet }): LiveView;
+  onStep(runner: Pick<Runner, 'prev' | 'cur'>): void;
+}
+
 export interface MatchSceneData {
+  playerArt?: MatchArt;
   home: TeamSheet;
   away: TeamSheet;
   fixture?: Fixture; // carried through so `match:finished` can echo it (BAK-194)
@@ -379,6 +387,7 @@ export class MatchScene extends Phaser.Scene {
   // ── WU-12 playback + overlay ──────────────────────────────────────────────
   private controlsLayer: ControlsLayer | null = null;
   private playback: LivePlayback | null = null;
+  private playerArt: MatchArt | undefined;
   private live: LiveMatchData | undefined;
   private overlay: MatchOverlayHandle | null = null;
   private controlsEl: HTMLDivElement | null = null;
@@ -390,6 +399,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   init(data: MatchSceneData): void {
+    this.playerArt = data.playerArt;
     this.home = data.home;
     this.away = data.away;
     this.fixture = data.fixture;
@@ -614,6 +624,10 @@ export class MatchScene extends Phaser.Scene {
       });
       const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
+        ...(this.playerArt ? { art: {
+          view: this.playerArt.createView(this, { home: this.home, away: this.away }),
+          onStep: this.playerArt.onStep,
+        } } : {}),
         ...(voiceMode === 'off' ? {} : { voice: new VoiceCommentary(voiceMode, initAudio()) }),
         home: this.home,
         away: this.away,

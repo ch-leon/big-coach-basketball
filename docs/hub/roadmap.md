@@ -12,7 +12,7 @@ live gameplay change; work still open below has not shipped.
 
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The first two phases cover recovery and the Reapers team sheet. Next come a live final including [#329](https://github.com/ch-leon/nrl-sim/issues/329), the Local club and a phone playtest. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
-- **Chibi player art and animation (in the labs).** [Plan](../plans/2026-12-chibi-art-and-animation.md) and [tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393). Compare four players, bookmark one real passage and draw the reusable symbols in parallel. The [phone trial](https://github.com/ch-leon/nrl-sim/issues/1412) decides how much detail the wide view can carry. Career defaults remain unchanged during the trial.
+- **Chibi player art and animation (opt-in test).** [Compare the two drawings](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) in the match lab or coach a scheduled [League fixture](https://github.com/ch-leon/nrl-sim/issues/1515). Next, check how well the ball, team colours and numbers read on a [physical phone](https://github.com/ch-leon/nrl-sim/issues/1412). The standard match keeps its current art. [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393)
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 

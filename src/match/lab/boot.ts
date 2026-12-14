@@ -3,6 +3,7 @@
 // teams, seed and (from a Flag code) the tick, so a lab link reproduces a
 // moment exactly.
 import Phaser from 'phaser';
+import type { PlayerArt } from '../../labs/playerArt';
 import { bus } from '../../core/events';
 import { initLandscapeGuard, sleepLoopIfPortrait } from '../../ui/orientation';
 import { densityScaleConfig, trackDensity } from '../../world/density';
@@ -20,7 +21,7 @@ import { LEGS_ENERGY } from '../league/fatigue';
 
 const SCENE_KEY = 'Lab';
 
-export function bootLab(): void {
+export function bootLab(art?: PlayerArt): void {
   ensureStyles();
   let game: Phaser.Game | null = null;
   let blocked = false;
@@ -60,11 +61,13 @@ export function bootLab(): void {
       (h, a, seed, traits, tactics, legs, bench, weather, calls) =>
         new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) }),
       params,
+      art?.onStep,
     );
     const data: LabSceneData = { home, away, controller: ctrl, weather: params.weather ?? 'clear' };
+    if (art) data.createView = art.createView;
     panel?.destroy();
     const styles = `${home.name}: ${tacticsLabel(home.tactics ?? DEFAULT_TACTICS)} · ${away.name}: ${tacticsLabel(away.tactics ?? DEFAULT_TACTICS)}${knobNote}`;
-    panel = new LabPanel(ctrl, LAB_CLUBS, { restart: start, notify }, styles);
+    panel = new LabPanel(ctrl, LAB_CLUBS, { restart: start, notify, ...(art?.controls ? { art: art.controls } : {}) }, styles);
     history.replaceState(null, '', labHash(params));
     if (!game) {
       game = new Phaser.Game({

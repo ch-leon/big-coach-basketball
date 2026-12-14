@@ -24,6 +24,7 @@ export interface LabPanelHooks {
   /** Rebuild the lab on new teams / seed / tick (new sprites need a new scene). */
   restart(params: LabParams): void;
   notify(text: string): void;
+  art?: HTMLElement;
 }
 
 const STYLE_ID = 'nrl-lab-styles';
@@ -215,6 +216,7 @@ export class LabPanel {
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'H' }), hAtk, hDef, el('span', { text: 'A' }), aAtk, aDef),
       ...(styles ? [el('div', { class: 'nrl-lab-hint nrl-lab-more', text: styles })] : []),
       el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
+      ...(hooks.art ? [hooks.art] : []),
       ...callsRow,
       this.scrub,
       this.label,

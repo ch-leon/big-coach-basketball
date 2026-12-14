@@ -95,6 +95,7 @@ import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlayte
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
+import { loadPlayerArt } from './labs/playerArt';
 import { startAnalytics, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
@@ -144,11 +145,13 @@ async function boot(): Promise<void> {
     bootArtLab();
     return;
   }
+  const requestedArt = loadPlayerArt(location.search, devTool === 'lab');
+  const playerArt = requestedArt && await requestedArt;
   // BAK-207: `/#lab` opens the live match sim lab instead of the club game.
   // Its own chunk (#400): a player's first load never fetches it.
   if (devTool === 'lab') {
     const { bootLab } = await import('./match/lab/boot');
-    bootLab();
+    bootLab(playerArt);
     return;
   }
   captureInstallPrompt();
@@ -416,7 +419,7 @@ async function boot(): Promise<void> {
     closeModal();
     g.scene.stop('IndividualChallenge');
     g.scene.stop('Grounds');
-    g.scene.start('Match', { home, away, fixture, live });
+    g.scene.start('Match', { home, away, fixture, live, ...(playerArt ? { playerArt } : {}) });
   });
 
   initPlacementBar(); // build/move instructions + Cancel (#78)

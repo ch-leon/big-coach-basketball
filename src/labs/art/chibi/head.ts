@@ -1,10 +1,25 @@
-// Three-quarter head at four pixels per match pixel.
-import { PixelBuffer, tools, ink, chalk, cloth, mix, type Colour } from './ink';
-import type { Appearance } from '../../../art/prototype/player';
+// Each view shares the same 60 × 64 mount and keeps the eye line near row 36.
+import type { Facing } from '../../../art/prototype/player';
+import type { ChibiLook } from './identity';
+import { jawTools, drawBrows, finishHead, facialHair, capColours } from './features';
+import { PixelBuffer, tools, ink, chalk, cloth, mix, studyBand, type Colour } from './ink';
+import { otherHair, profile, rear, rearCap } from './turns';
 
-export function head(a: Appearance, col: Colour): PixelBuffer {
+export function head(look: ChibiLook, col: Colour, facing: Facing = 'front', sway = 0, blink = false, brace = false): PixelBuffer {
   const b = new PixelBuffer(60, 64);
-  const { f, g, l, r } = tools(b);
+  const a: ChibiLook = look.headwear?.kind === 'cap' ? { ...look, head: 'headgear' } : look;
+  if (facing === 'front') front(b, a, col, blink, brace);
+  else if (facing === 'side') profile(b, a, col, blink);
+  else rear(b, a, col);
+  crown(b, a, col, sway, facing === 'back');
+  if (facing === 'back' && a.head === 'headgear') rearCap(b, a);
+  finishHead(b, a, col, facing);
+  b.outline(ink);
+  return b;
+}
+
+function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace: boolean) {
+  const { f, g, l, r } = jawTools(b, a, 'front');
   const { skin: s, hair: h } = col;
   const [sd, ss, sm, skin, shine] = s;
   const [d, brown, base, light] = h;
@@ -74,29 +89,42 @@ export function head(a: Appearance, col: Colour): PixelBuffer {
     gray = 0xb1b5cf,
     lash = 0x291b28;
   const eyes = tools(b, 0, a.beard ? 0 : -1);
-  eyes.f(eye, 21, 36, 23, 33, 29, 33, 32, 35, 32, 39, 30, 41, 25, 41, 22, 40, 21, 39);
-  eyes.f(gray, 21, 35, 23, 33, 28, 33, 32, 35, 32, 37, 27, 35, 24, 35, 21, 38);
-  eyes.l(lash, 20, 37, 21, 34, 23, 33, 29, 32, 32, 34, 33, 36);
-  eyes.l(lash, 20, 35, 23, 32, 28, 32, 32, 34);
-  eyes.l(bruise, 24, 42, 29, 42, 31, 41);
-  eyes.f(lash, 25, 34, 30, 33, 32, 35, 32, 39, 30, 41, 27, 41, 25, 39);
-  eyes.r(0x89452f, 27, 39, 4, 2);
-  eyes.r(0xd48b41, 28, 40, 2);
-  eyes.r(0x221929, 28, 36, 3, 4);
-  eyes.r(0xffffff, 27, 35, 2, 2);
-  eyes.r(0xffffff, 29, 35);
-  eyes.r(chalk, 31, 38);
-  eyes.f(eye, 42, 35, 46, 32, 49, 33, 51, 36, 50, 40, 48, 41, 44, 41, 42, 39);
-  eyes.f(gray, 42, 35, 46, 32, 49, 33, 50, 36, 47, 35, 44, 36, 42, 38);
-  eyes.l(lash, 41, 36, 44, 33, 47, 32, 49, 32, 51, 35);
-  eyes.l(lash, 41, 37, 44, 34, 48, 33, 50, 34);
-  eyes.l(bruise, 44, 42, 48, 42, 49, 41);
-  eyes.f(lash, 45, 34, 48, 33, 50, 35, 50, 39, 48, 41, 46, 41, 45, 39);
-  eyes.r(0x914a2c, 46, 39, 3, 2);
-  eyes.r(0xeca25d, 47, 40);
-  eyes.r(0x211526, 47, 36, 2, 4);
-  eyes.r(0xffffff, 46, 35, 2, 2);
-  if (!a.beard) {
+  if (blink) {
+    // Cover the open eye paint with a soft socket, then draw the relaxed lids.
+    eyes.f(sm, 21, 36, 23, 33, 29, 33, 32, 35, 32, 39, 30, 41, 25, 41, 22, 40, 21, 39);
+    eyes.l(mix(sm, lash, 0.58), 21, 37, 23, 38, 27, 38, 30, 37, 32, 35);
+    eyes.l(lash, 21, 37, 22, 36);
+    eyes.l(mix(sm, lash, 0.42), 24, 40, 28, 40, 30, 39);
+    eyes.f(sm, 42, 35, 46, 32, 49, 33, 51, 36, 50, 40, 48, 41, 44, 41, 42, 39);
+    eyes.l(mix(sm, lash, 0.58), 42, 36, 44, 37, 47, 37, 49, 36, 51, 35);
+    eyes.l(lash, 50, 35, 50, 34);
+    eyes.l(mix(sm, lash, 0.42), 44, 40, 47, 40, 49, 39);
+  } else {
+    eyes.f(eye, 21, 36, 23, 33, 29, 33, 32, 35, 32, 39, 30, 41, 25, 41, 22, 40, 21, 39);
+    eyes.f(gray, 21, 35, 23, 33, 28, 33, 32, 35, 32, 37, 27, 35, 24, 35, 21, 38);
+    eyes.l(lash, 20, 37, 21, 34, 23, 33, 29, 32, 32, 34, 33, 36);
+    eyes.l(lash, 20, 35, 23, 32, 28, 32, 32, 34);
+    eyes.l(bruise, 24, 42, 29, 42, 31, 41);
+    eyes.f(lash, 25, 34, 30, 33, 32, 35, 32, 39, 30, 41, 27, 41, 25, 39);
+    eyes.r(0x89452f, 27, 39, 4, 2);
+    eyes.r(0xd48b41, 28, 40, 2);
+    eyes.r(0x221929, 28, 36, 3, 4);
+    eyes.r(0xffffff, 27, 35, 2, 2);
+    eyes.r(0xffffff, 29, 35);
+    eyes.r(chalk, 31, 38);
+    eyes.f(eye, 42, 35, 46, 32, 49, 33, 51, 36, 50, 40, 48, 41, 44, 41, 42, 39);
+    eyes.f(gray, 42, 35, 46, 32, 49, 33, 50, 36, 47, 35, 44, 36, 42, 38);
+    eyes.l(lash, 41, 36, 44, 33, 47, 32, 49, 32, 51, 35);
+    eyes.l(lash, 41, 37, 44, 34, 48, 33, 50, 34);
+    eyes.l(bruise, 44, 42, 48, 42, 49, 41);
+    eyes.f(lash, 45, 34, 48, 33, 50, 35, 50, 39, 48, 41, 46, 41, 45, 39);
+    eyes.r(0x914a2c, 46, 39, 3, 2);
+    eyes.r(0xeca25d, 47, 40);
+    eyes.r(0x211526, 47, 36, 2, 4);
+    eyes.r(0xffffff, 46, 35, 2, 2);
+  }
+  if (!a.reference && a.features) drawBrows(b, a, col, false);
+  else if (!a.beard) {
     f(d, 18, 31, 21, 28, 26, 27, 30, 28, 33, 30, 27, 29, 23, 30);
     f(d, 42, 30, 45, 28, 49, 27, 52, 29, 51, 30, 46, 29);
   } else {
@@ -113,11 +141,13 @@ export function head(a: Appearance, col: Colour): PixelBuffer {
   f(sm, 38, 37, 40, 41, 43, 43, 42, 45, 39, 46, 36, 43);
   l(ss, 43, 43, 40, 45, 38, 45);
   r(shine, 39, 41, 2);
-  if (a.head === 'mullet') {
+  if (a.noseTape) {
     g(tape[2], tape[1], 33, 41, 37, 39, 40, 39, 42, 41, 41, 42, 38, 41, 35, 43, 33, 43);
     r(tape[4], 37, 40, 3);
     r(tape[3], 34, 42, 2);
     r(tape[0], 35, 41);
+  }
+  if (a.cheekTape) {
     g(tape[2], tape[0], 15, 46, 21, 42, 23, 42, 25, 45, 18, 50, 16, 49);
     l(tape[4], 17, 46, 21, 43, 23, 43);
     l(tape[3], 19, 47, 23, 44);
@@ -131,8 +161,12 @@ export function head(a: Appearance, col: Colour): PixelBuffer {
     l(bruise, 24, 44, 22, 45);
     r(sm, 47, 44, 2);
   }
-  // The prop holds a set jaw. The other three carry a grin.
-  if (!a.beard) {
+  if (brace && !a.beard) {
+    // Set the jaw and pull the corners down on impact.
+    g(lip, 0x421e2a, 28, 51, 31, 48, 41, 48, 45, 51, 44, 53, 40, 52, 34, 52, 29, 53);
+    f(chalk, 30, 51, 33, 49, 41, 49, 43, 51, 38, 50, 34, 51);
+    l(ss, 32, 54, 39, 54);
+  } else if (!a.beard) {
     g(lip, 0x421e2a, 26, 47, 31, 48, 39, 48, 45, 47, 44, 51, 41, 54, 33, 55, 29, 53, 27, 49);
     f(0xfffcf4, 28, 48, 34, 49, 40, 49, 44, 48, 42, 50, 34, 50, 30, 49);
     l(0xc7bdce, 29, 49, 31, 50, 34, 50);
@@ -148,19 +182,18 @@ export function head(a: Appearance, col: Colour): PixelBuffer {
     l(light, 29, 46, 32, 46);
   }
 
-  crown(b, a, col);
-  b.outline(ink);
-  return b;
+  facialHair(b, a, col, false);
 }
 
-function crown(b: PixelBuffer, a: Appearance, col: Colour) {
+function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, rearView: boolean) {
+  if (otherHair(b, a, col, sway, rearView)) return;
   const { f, g, l, r, oval } = tools(b);
-  const { hair: h, trim: t } = col;
+  const { hair: h } = col;
   const [d, brown, base, light, tip] = h;
   const cap = a.head === 'headgear',
     short = a.head === 'curls';
   if (cap) {
-    const c = [0x141527, 0x28283f, 0x414763, 0x697898, 0xabbad1];
+    const c = capColours(a) ?? [0x141527, 0x28283f, 0x414763, 0x697898, 0xabbad1];
     g(c[1], ink, 5, 35, 2, 29, 3, 19, 6, 12, 12, 7, 20, 4, 34, 4, 42, 6, 49, 11, 53, 19, 54, 27, 47, 24, 33, 23,
       20, 25, 16, 28, 15, 36, 13, 42, 7, 42);
     g(c[2], c[0], 6, 17, 10, 11, 16, 8, 20, 9, 16, 14, 15, 19, 7, 21);
@@ -174,7 +207,7 @@ function crown(b: PixelBuffer, a: Appearance, col: Colour) {
     l(c[3], 6, 25, 19, 20, 33, 18, 47, 18, 51, 20);
     l(c[4], 21, 20, 29, 19);
     l(0xf8f4dc, 6, 30, 19, 24, 33, 22, 47, 23, 53, 25);
-    l(t[2], 7, 28, 20, 23, 34, 21, 48, 22, 53, 24);
+    l(a.reference ? studyBand[2] : c[1], 7, 28, 20, 23, 34, 21, 48, 22, 53, 24);
     g(c[1], c[0], 5, 27, 11, 24, 16, 26, 16, 38, 13, 45, 7, 45, 3, 41, 2, 33);
     g(c[2], c[0], 7, 29, 11, 28, 14, 30, 14, 38, 11, 43, 7, 43, 5, 40, 5, 33);
     l(c[3], 6, 34, 8, 30, 11, 30);
@@ -246,7 +279,7 @@ function crown(b: PixelBuffer, a: Appearance, col: Colour) {
       [25, 17, 1],
       [14, 20, -1],
     ]) {
-      const z = y + v;
+      const z = y + v + sway;
       g(brown, d, x + 4, y + 4, x - 2, y, x - 7, z - 2, Math.max(2, x - 13), z - 6, Math.max(1, x - 12), z - 2,
         Math.max(2, x - 10), z + 2, x - 1, y + 6);
       l(base, Math.max(3, x - 11), z - 2, x - 5, z + 1, x + 1, y + 4);
@@ -263,26 +296,28 @@ function crown(b: PixelBuffer, a: Appearance, col: Colour) {
       f(base, x - 10, y - 9, x - 5, y - 5, x, y + 1, x - 5, y - 3);
       l(light, x - 8, y - 7, x - 6, y - 6);
     }
-    g(t[2], d, 6, 25, 17, 21, 31, 17, 41, 16, 49, 18, 51, 23, 40, 21, 31, 22, 18, 26, 9, 31, 5, 30);
+    if (!a.reference) return;
+    g(studyBand[2], d, 6, 25, 17, 21, 31, 17, 41, 16, 49, 18, 51, 23, 40, 21, 31, 22, 18, 26, 9, 31, 5, 30);
     l(chalk, 6, 26, 18, 22, 31, 18, 41, 17, 49, 19);
-    l(t[1], 10, 29, 19, 25, 31, 21, 41, 20, 49, 22);
-    r(t[4], 37, 18, 3, 2);
+    l(studyBand[1], 10, 29, 19, 25, 31, 21, 41, 20, 49, 22);
+    r(studyBand[4], 37, 18, 3, 2);
   } else {
     // Broken outline and stepped locks. The warm streaks point along the sweep.
-    g(brown, d, 5, 32, 4, 28, 1, 29, 2, 24, 7, 18, 2, 19, 5, 14, 14, 10, 10, 8, 23, 7, 19, 4,
-      32, 4, 40, 7, 38, 2, 45, 6, 49, 12, 51, 7, 54, 12, 54, 18, 57, 16, 56, 22, 53, 26, 50, 25,
+    const S = sway;
+    g(brown, d, 5, 32, 4, 28, 1, 29 + S, 2, 24, 7, 18, 2, 19 + S, 5, 14 + S, 14, 10, 10, 8 + S, 23, 7 + S, 19, 4 + S,
+      32, 4 + S, 40, 7, 38, 2 + S, 45, 6 + S, 49, 12, 51, 7 + S, 54, 12, 54, 18, 57, 16 + S, 56, 22, 53, 26, 50, 25,
       48, 22, 41, 22, 39, 20, 35, 19, 30, 21, 24, 27, 25, 23, 21, 25, 17, 25, 14, 31, 13, 36, 11, 35, 10, 32);
     f(d, 4, 29, 10, 24, 17, 21, 13, 25, 20, 21, 25, 21, 29, 19, 24, 24, 17, 26, 14, 32, 13, 35, 10, 31, 7, 31);
-    f(base, 4, 24, 9, 18, 17, 14, 9, 15, 15, 11, 25, 9, 22, 6, 31, 5, 40, 9, 46, 14, 43, 8, 48, 12,
+    f(base, 4, 24, 9, 18, 17, 14, 9, 15, 15, 11, 25, 9 + S, 22, 6 + S, 31, 5 + S, 40, 9, 46, 14, 43, 8, 48, 12,
       50, 17, 53, 13, 52, 19, 48, 21, 44, 18, 38, 16, 42, 20, 35, 17, 30, 18, 25, 22, 27, 18, 20, 19, 16, 20, 19, 17,
       12, 19);
-    f(light, 7, 15, 13, 11, 22, 10, 17, 12, 21, 12, 17, 14);
-    f(light, 19, 8, 25, 8, 23, 6, 32, 6, 38, 8, 28, 8, 22, 10);
+    f(light, 7, 15 + S, 13, 11, 22, 10, 17, 12, 21, 12, 17, 14);
+    f(light, 19, 8 + S, 25, 8 + S, 23, 6 + S, 32, 6 + S, 38, 8, 28, 8, 22, 10);
     f(light, 14, 18, 19, 15, 29, 12, 35, 12, 43, 15, 34, 14, 28, 16, 24, 16, 29, 14, 20, 16);
-    f(light, 41, 5, 45, 7, 48, 13, 46, 12);
-    l(light, 51, 16, 52, 12, 52, 10);
-    l(tip, 26, 6, 32, 6);
-    l(tip, 10, 14, 15, 12, 17, 12);
+    f(light, 41, 5 + S, 45, 7 + S, 48, 13, 46, 12);
+    l(light, 51, 16, 52, 12, 52, 10 + S);
+    l(tip, 26, 6 + S, 32, 6 + S);
+    l(tip, 10, 14 + S, 15, 12, 17, 12);
     r(tip, 26, 13, 3);
     r(tip, 32, 12, 3);
     r(tip, 45, 9, 1, 2);

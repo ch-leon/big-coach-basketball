@@ -3,13 +3,18 @@ import { ink, PixelBuffer } from './ink';
 /** Sample a block using the closest original colour. Keep edge clusters dark and opaque. */
 export function reduce(source: PixelBuffer, step: 2 | 4): PixelBuffer {
   const out = new PixelBuffer(source.w / step, source.h / step);
+  const stride = source.w * 4;
   const block = new Uint8ClampedArray(step * step * 3);
   for (let y = 0; y < out.h; y++) {
     for (let x = 0; x < out.w; x++) {
+      // The 2×2 path sees many fully transparent blocks outside the figure.
+      const first = (y * stride + 4 * x) * step;
+      if (step === 2 && !(source.data[first + 3] | source.data[first + 7] |
+          source.data[first + stride + 3] | source.data[first + stride + 7])) continue;
       let n = 0, red = 0, green = 0, blue = 0;
       for (let j = 0; j < step; j++) {
         for (let i = 0; i < step; i++) {
-          const k = ((y * step + j) * source.w + x * step + i) * 4;
+          const k = first + stride * j + 4 * i;
           if (!source.data[k + 3]) continue;
           red += block[n++] = source.data[k];
           green += block[n++] = source.data[k + 1];

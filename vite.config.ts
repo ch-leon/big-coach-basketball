@@ -157,7 +157,8 @@ export default defineConfig(({ command }) => ({
         // offline it simply stays off.
         // The iOS app's Capacitor chunks (named in build.rollupOptions above) load only
         // in the iOS app, which has no service worker, so the web precache stays as it was.
-        globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],
+        // Only a tester selecting ?artTrial needs the optional match renderer.
+        globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js', '**/playerArtTrial-*.js'],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },
       devOptions: { enabled: false },

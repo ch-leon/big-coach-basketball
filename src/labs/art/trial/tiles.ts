@@ -1,0 +1,170 @@
+import type Phaser from 'phaser';
+import { PixelBuffer } from '../../../art/pixel';
+import { CONTACT_H, CONTACT_W } from '../../../art/prototype/contact';
+import type { ContactLayout } from '../../../match/view/contactLayout';
+import { drawPair, type Wearer } from './duo';
+import { HEIGHT, WIDTH } from '../../../art/prototype/player';
+import type { PitchPicture } from './pose';
+import { MatchArtRegistry } from '../../../scenes/matchArt';
+import { readFrame, storeFrame, type StoredFrame } from './codec';
+import { drawFrame, frameKey, type Size, type Uniform } from './frame';
+import { Primer } from './prime';
+import { inFront, soften, type Sight, type Surface } from './sight';
+import { FrameStore } from './store';
+
+interface Tile {
+  key: string;
+  canvas: Phaser.Textures.CanvasTexture;
+  image: ImageData;
+  pixels: PixelBuffer;
+  last?: string;
+  mask?: string;
+}
+
+export interface TrialOptions {
+  direct: boolean;
+  warm: boolean;
+  items: number;
+  bytes: number;
+}
+
+export const DEFAULTS: TrialOptions = { direct: false, warm: false, items: 2048, bytes: 768 * WIDTH * HEIGHT * 4 };
+
+/** One canvas and its staging buffer for each used slot. Paused frames upload nothing. */
+export class Tiles {
+  private readonly registry: MatchArtRegistry;
+  private readonly slots = new Map<string, Tile>();
+  readonly frames: FrameStore<StoredFrame>;
+  private readonly primer?: Primer;
+  private uploaded = 0;
+  private painted = 0;
+  private paintMs = 0;
+  private uploadMs = 0;
+  private decoded = 0;
+  private indexed = 0;
+  private peakKey = 0;
+  private closed = false;
+  private scratch?: ImageData;
+  private masked = 0;
+  private restored = 0;
+
+  constructor(private readonly scene: Phaser.Scene, readonly size: Size, private readonly options: TrialOptions) {
+    this.registry = new MatchArtRegistry(scene);
+    this.frames = new FrameStore(options.items, options.bytes);
+    if (options.warm && !options.direct) this.primer = new Primer(this.frames);
+  }
+
+  private tile(slot: string, width: number, height: number) {
+    if (this.closed) throw new Error('The match art has been released');
+    let tile = this.slots.get(slot);
+    if (!tile) {
+      const key = this.registry.texture('lab-chibi-' + slot, new PixelBuffer(width, height));
+      if (!this.scene.textures.exists(key)) throw new Error('No canvas available for the trial');
+      const canvas = this.scene.textures.get(key) as Phaser.Textures.CanvasTexture;
+      const image = canvas.getContext().createImageData(width, height);
+      tile = { key, canvas, image, pixels: new PixelBuffer(width, height, image.data) };
+      this.slots.set(slot, tile);
+    }
+    return tile;
+  }
+
+  prepare(slot: string, person: Uniform, p: PitchPicture, half: number) {
+    const tile = this.tile(slot, this.size, HEIGHT * this.size / WIDTH);
+    const key = frameKey(person, p, half, this.size);
+    if (tile.last === key) return tile.key;
+    this.primer?.request({ person, picture: p, half, epoch: this.frames.epoch, size: this.size });
+    return this.submit(tile, key, () => drawFrame(person, p, half, this.size));
+  }
+
+  pair(layout: ContactLayout, wearer: Wearer, facing: 'front' | 'back') {
+    const k = this.size / WIDTH, pose = layout.pose;
+    const tile = this.tile('pair', CONTACT_W * k, CONTACT_H * k);
+    const key = JSON.stringify(['pair', this.size, facing, layout.left, pose,
+      wearer(pose.carrier.player).id, ...pose.defenders.map(d => wearer(d.player).id)]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => drawPair(pose, wearer, facing, layout.left, this.size));
+  }
+
+  private submit(tile: Tile, key: string, paint: () => PixelBuffer) {
+    this.peakKey = Math.max(this.peakKey, key.length);
+    const then = performance.now();
+    const hit = this.options.direct ? undefined : this.frames.get(key);
+    if (hit) {
+      readFrame(hit, tile.pixels);
+      this.decoded++;
+    } else {
+      const raw = paint();
+      this.painted++;
+      if (!this.options.direct) {
+        const packed = storeFrame(raw);
+        if (packed.format === 'indexed') this.indexed++;
+        this.frames.put(this.frames.epoch, key, packed);
+      }
+      tile.image.data.set(raw.data);
+    }
+    const drawn = performance.now();
+    this.paintMs += drawn - then;
+    // A failed upload must never let a partially replaced canvas count as a hit.
+    delete tile.last;
+    delete tile.mask;
+    tile.canvas.getContext().putImageData(tile.image, 0, 0);
+    tile.canvas.refresh();
+    this.uploadMs += performance.now() - drawn;
+    this.uploaded++;
+    tile.last = key;
+    return tile.key;
+  }
+
+  protect(slot: string, sprite: Surface, ball: Sight) {
+    const tile = this.slots.get(slot);
+    if (!tile) return;
+    const a = inFront(sprite, ball);
+    if (!a && !tile.mask) return;
+    const key = a && a.x + '/' + a.y;
+    if (key === tile.mask) return;
+    const ctx = tile.canvas.getContext(), original = tile.image;
+    const then = performance.now();
+    if (a && key) {
+      const scratch = this.scratch ??= ctx.createImageData(original.width, original.height);
+      if (soften(original.data, scratch.data, original.width, a)) {
+        ctx.putImageData(scratch, 0, 0);
+        tile.canvas.refresh();
+        tile.mask = key;
+        this.masked++;
+        this.uploaded++;
+        this.uploadMs += performance.now() - then;
+        return;
+      }
+    }
+    if (!tile.mask) return;
+    ctx.putImageData(original, 0, 0);
+    tile.canvas.refresh();
+    delete tile.mask;
+    this.restored++;
+    this.uploaded++;
+    this.uploadMs += performance.now() - then;
+  }
+
+  report() {
+    const textures = this.slots.size;
+    let textureBytes = 0;
+    for (const tile of this.slots.values()) textureBytes += tile.image.data.byteLength;
+    return {
+      masked: this.masked, restored: this.restored, scratchBytes: this.scratch?.data.byteLength ?? 0,
+      textures, textureBytes, stagingBytes: textureBytes, peakKey: this.peakKey,
+      worker: this.primer?.report(), cache: this.frames.stats(), uploaded: this.uploaded, painted: this.painted,
+      decoded: this.decoded, indexed: this.indexed, paintMs: this.paintMs, uploadMs: this.uploadMs,
+    };
+  }
+
+  close(shutdown: boolean) {
+    if (this.closed) return;
+    this.closed = true;
+    this.slots.clear();
+    this.primer?.close();
+    this.frames.close();
+    // Like MatchScene, wait for Phaser to finish destroying game objects on shutdown.
+    if (shutdown) setTimeout(() => this.registry.destroy(), 0);
+    else this.registry.destroy();
+  }
+}

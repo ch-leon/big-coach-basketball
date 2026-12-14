@@ -773,8 +773,8 @@ describe('the iOS plugin chunks stay out of the web precache', () => {
     expect(vite).toMatch(/node_modules\[[^\]]*\]@capacitor\[[^\]]*\]\/\.test\(id\)/);
   });
 
-  it('leaves exactly those chunks out of the PWA precache', () => {
-    expect(vite).toContain("globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],");
+  it('limits the PWA exclusions to optional chunks and the player trial', () => {
+    expect(vite).toContain("globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js', '**/playerArtTrial-*.js'],");
   });
 });
 

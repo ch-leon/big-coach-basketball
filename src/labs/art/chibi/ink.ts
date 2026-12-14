@@ -1,5 +1,6 @@
 // Pixel-centre sampled components. No subpixel transforms, filters, or file textures.
-import { PixelBuffer, mix, shade } from '../../../art/pixel';
+import { mix, shade } from '../../../art/pixel';
+import { PaintBuffer as PixelBuffer } from './paint';
 import { luminance, type Kit } from '../../../art/match/kit';
 import type { Appearance } from '../../../art/prototype/player';
 
@@ -10,7 +11,7 @@ export const ink = 0x191629,
   chalk = 0xfff6df;
 export const cloth: Ramp = [0x6b5261, 0xbd9078, 0xf0d39f, 0xffebc8, 0xfffaed];
 export const sum = (a: P, x: number, y: number): P => [a[0] + x, a[1] + y];
-function dye(c: number): Ramp {
+export function dye(c: number): Ramp {
   const dark = luminance(c) < 75;
   return [
     mix(shade(c, 0.47), 0x18132a, 0.48),
@@ -20,7 +21,12 @@ function dye(c: number): Ramp {
     mix(c, 0xfff7e3, 0.58),
   ];
 }
-export function palette(look: Appearance, kit: Kit, piping: number) {
+// The original band and boot detailing stay with the player when the jersey changes.
+export const studyBand = dye(0xe43146);
+export const studyPearl = 0xf6f5fd;
+const bootStripe = dye(0x263f73)[1];
+
+export function palette(look: Appearance, kit: Kit, piping?: number, shorts?: number) {
   const skins: Record<number, Ramp> = {
     0xf3c9a0: [0x74383a, 0xc66b56, 0xed946c, 0xffbc8f, 0xffdcaf],
     0xd59a68: [0x5d2a31, 0x9a4636, 0xc86c45, 0xec9863, 0xffbf89],
@@ -37,10 +43,28 @@ export function palette(look: Appearance, kit: Kit, piping: number) {
           ? chocolate
           : [0x1c1520, 0x311e23, 0x4a2a26, 0x71412f, 0xa55c3b]
         : dye(look.hair);
-  const top = dye(kit.jersey),
-    trim = dye(kit.trim),
-    pipe = dye(piping);
-  return { skin, hair, top, trim, pipe, pants: pipe, boot: dye(look.boots) };
+  const top = dye(kit.jersey);
+  const trim = dye(kit.trim);
+  const pants = dye(shorts ?? kit.shorts);
+  // The catalogue has authored accents. Club designs keep the match resolver’s
+  // existing shade, shorts and sock roles, with a highlight for the piping.
+  if (piping === undefined) {
+    top[1] = kit.jerseyShade;
+    top[3] = kit.jerseyLight;
+    trim[1] = kit.trimShade;
+  }
+  if (shorts === undefined) pants[1] = kit.shortsShade;
+  const pipe = dye(piping ?? trim[3]);
+  const sleeves = kit.pattern === 'sleeves';
+  return {
+    skin, hair, top, trim, pipe, pants,
+    sleeve: sleeves ? trim : top,
+    cuff: sleeves ? top : trim,
+    sock: dye(kit.sock),
+    hoop: dye(kit.sockHoop),
+    pattern: kit.pattern,
+    boot: dye(look.boots), bootStripe,
+  };
 }
 export type Colour = ReturnType<typeof palette>;
 type MapPoint = (x: number, y: number) => P;

@@ -1,0 +1,186 @@
+import { CENTRE, FOOT } from '../../../art/prototype/player';
+import { momentHandoff } from '../../../art/match/moments';
+import { expression, isMoment, momentPose } from './moments';
+import type { PlayerSnap } from '../../../match/core/snapshot';
+import { STRIDE_METRES, type PlayerPicture } from '../../../match/view/playerPicture';
+import { stance, type CarryPose } from '../chibi/carry';
+import type { ChibiLook } from '../chibi/identity';
+import { sum, type P } from '../chibi/ink';
+import { carryStride } from '../chibi/stride';
+import { groundLeg } from './plant';
+import { ruckPose } from './ruck';
+
+export interface PitchPicture extends PlayerPicture {
+  sole?: P;
+  blink?: true;
+  breathe?: true;
+  turn?: true;
+  release?: { x: number; y: number };
+}
+
+const actions = new Set<PlayerPicture['action']>([
+  'idle', 'run', 'carry', 'pass', 'catch', 'receive', 'call', 'guard', 'wrongFoot', 'fend', 'dummyPass', 'intercept',
+  'ready', 'ptb', 'dummyHalf', 'scrumBind', 'scrumHook', 'tackled', 'tackle', 'down', 'handsOnHead', 'handsOnHips', 'armsFolded',
+]);
+
+/** Unknown pictures use the ordinary scene, never a substitute drawing of the wrong action. */
+export function supported(p: PlayerPicture): boolean {
+  if (isMoment(p.action)) return true;
+  if (p.teeFlip || p.lift || (p.lookUp && p.action !== 'idle' && p.action !== 'run')) return false;
+  if (p.possession && ['pass', 'call', 'run', 'receive', 'ready', 'guard', 'wrongFoot'].includes(p.action)) return false;
+  return actions.has(p.action);
+}
+
+/** Split the game's six beats at half-distance. No wall clock, even when scrubbing. */
+export function substep(player: Pick<PlayerSnap, 'odometer' | 'slot'>, p: PlayerPicture): number {
+  if (player.odometer === undefined || (p.strideFrame ?? -1) < 0 || p.movement) return 0;
+  return Math.floor((player.odometer / STRIDE_METRES + player.slot * .37) * 12) % 2;
+}
+
+function blend(a: P, b: P, weight: number): P {
+  return [a[0] + (b[0] - a[0]) * weight, a[1] + (b[1] - a[1]) * weight];
+}
+
+function handAngle({ wrist, elbow }: CarryPose['carry']) {
+  return Math.round(90 + Math.atan2(wrist[1] - elbow[1], wrist[0] - elbow[0]) * 180 / Math.PI);
+}
+
+/** The nearer arm swings opposite the nearer leg. A short jog drops the wrist. */
+function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running: boolean, pace: number) {
+  const s = q.carry.shoulder;
+  if (running) {
+    const opposite = carryStride(a, p.facing, beat + 6).free;
+    const project = (end: P, dy: number): P => sum(s,
+      (end[0] - opposite.shoulder[0]) * pace - (p.facing === 'side' ? 0 : 3),
+      (end[1] - opposite.shoulder[1]) * pace + (1 - pace) * dy);
+    q.carry = { shoulder: s, elbow: project(opposite.elbow, 17), wrist: project(opposite.wrist, 29) };
+  } else {
+    const dx = p.facing === 'side' ? 1 : -7;
+    q.carry = { shoulder: s, elbow: sum(s, dx, 15), wrist: sum(s, dx + 2, 29) };
+  }
+  q.nearHand = 'fist';
+  q.nearAngle = handAngle(q.carry);
+}
+
+/** Hands stay tied to one centre from the incoming pass until the ball tucks under the arm. */
+function handle(q: CarryPose, p: PitchPicture) {
+  if (p.release) {
+    const ball: P = [4 * (CENTRE + p.release.x * (p.left !== !!p.turn ? -1 : 1)), 4 * (FOOT + p.release.y)];
+    for (const arm of [q.carry, q.free]) {
+      const near = arm === q.carry;
+      const target = sum(ball, near ? -12 : 10, 5);
+      const span = Math.hypot(arm.shoulder[0] - target[0], arm.shoulder[1] - target[1]);
+      arm.wrist = blend(arm.shoulder, target, Math.min(1, 41 / Math.max(1, span)));
+      arm.elbow = sum(blend(arm.shoulder, arm.wrist, .5), near ? -6 : 6, Math.max(3, 13 - span * .22));
+    }
+    q.nearHand = q.farHand = 'palm';
+    q.nearAngle = -10;
+    q.freeAngle = 172;
+    return;
+  }
+  const side = p.facing === 'side';
+  const receiving = p.action === 'receive';
+  const taking = p.action === 'catch';
+  const reaching = taking ? [1, .9, .75, .46, .18, 0][p.frame] ?? 0
+    : receiving ? (p.frame ? 1 : .72)
+    : [1, 1, .93, .76, .50, .28][p.frame] ?? .28;
+  if (!reaching) return;
+  const target = sum(q.neck, side ? 30 : 16, taking || receiving ? 17 : 11 + p.frame);
+  const aim = blend(q.centre, target, reaching);
+  if (taking) {
+    q.centre = aim;
+    q.ballAngle = -40 + 36 * reaching;
+  }
+  const hand = sum(aim, -10, 7);
+  const elbow = sum(blend(q.carry.shoulder, hand, .5), -3, 10);
+  q.carry.elbow = blend(q.carry.elbow, elbow, taking ? Math.min(1, reaching * 2) : 1);
+  q.carry.wrist = hand;
+  q.nearHand = 'palm';
+  q.nearAngle = taking ? -6 : -17;
+  const support = sum(target, 6, -2);
+  q.free.elbow = blend(q.free.elbow, sum(blend(q.free.shoulder, support, .5), 3, 10), reaching);
+  q.free.wrist = blend(q.free.wrist, support, reaching);
+  if (reaching > .44) {
+    q.farHand = 'palm';
+    q.freeAngle = taking || receiving ? -45 : -18;
+  } else q.freeAngle = handAngle(q.free);
+}
+
+/** Pure pose calculation is shared by the texture and the flight's synthetic hand samples. */
+export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPose {
+  if (isMoment(p.action)) {
+    const landing = p.action === 'airCatch' && p.frame === 4;
+    const end = landing ? (p.possession ? 'carry' : (p.strideFrame ?? -1) < 0 ? 'idle' : 'run')
+      : momentHandoff(p.action, p.frame, p.possession, p.strideFrame);
+    if (end) return matchPose(a, { ...p, action: end, frame: 0 }, half);
+  }
+  const moment = momentPose(a, p);
+  if (moment) return moment;
+  const ruck = ruckPose(a, p);
+  if (ruck) return ruck;
+  const stride = p.strideFrame ?? -1;
+  const running = stride >= 0;
+  const beat = Math.max(0, stride % 6) * 2 + half;
+  const q: CarryPose = running ? carryStride(a, p.facing, beat) : stance(a, p.action === 'guard', p.facing);
+  const move = p.movement;
+  const reverse = move === 'backpedal' || move === 'shuffleBack';
+  const short = reverse || move === 'shuffleForward' || move === 'brake';
+  const pace = short ? .52 : stride >= 6 ? .72 : 1;
+  const bend = move === 'drive' || move === 'shoulder' || move === 'cutForward' ? 5
+    : move === 'brake' || move === 'cutBack' || reverse ? -7 : 0;
+  if (running) {
+    for (const leg of [q.near, q.far]) {
+      const k = (reverse ? -1 : 1) * pace * (p.facing === 'side' ? 1 : .82);
+      leg.knee[0] = leg.hip[0] + (leg.knee[0] - leg.hip[0]) * k;
+      leg.ankle[0] = leg.hip[0] + (leg.ankle[0] - leg.hip[0]) * k;
+      leg.ankle[1] += (4 * FOOT - 11 - leg.ankle[1]) * (1 - pace);
+      leg.angle *= pace;
+    }
+  }
+  groundLeg(q, p, beat);
+  const breath = p.action === 'idle' ? p.frame : p.breathe ? 1 : 0;
+  const sag = (p.tired ?? 0) * 2 + breath * 2 + (p.action === 'guard' ? 3 : 0);
+  for (const joint of [q.neck, q.carry.shoulder, q.free.shoulder, q.free.elbow, q.free.wrist]) {
+    joint[0] += bend;
+    joint[1] += sag;
+  }
+  if (p.tired) q.headLift = (q.headLift ?? 0) + p.tired;
+  if (!p.possession) arm(q, a, p, beat, running, pace);
+  if (p.action === 'pass' || p.action === 'catch' || p.action === 'receive') handle(q, p);
+  if (p.action === 'dummyPass' || p.action === 'intercept') {
+    // The first three beats feint or gather. The next three use the other lane.
+    const beats = p.action === 'dummyPass' ? [4, 0, 3] : [0, 2, 4];
+    handle(q, { ...p, action: 'catch', frame: beats[p.frame % 3]! });
+  }
+  if (p.action === 'wrongFoot') {
+    // Reach at the old line, then recoil as the runner cuts away.
+    const reach = [13, 21, 27, 24, 18, 10][p.frame] ?? 10;
+    const s = q.free.shoulder;
+    q.free.elbow = sum(s, 12, 8);
+    q.free.wrist = sum(s, reach, 18 - reach * .6);
+    q.freeAngle = -68;
+    q.farHand = 'palm';
+    q.neck[0] += Math.round(reach / 4);
+  }
+  if (p.action === 'call' || p.action === 'guard') {
+    const calling = p.action === 'call';
+    const far = q.free.shoulder;
+    q.free.elbow = sum(far, 15, calling ? 0 : 8);
+    q.free.wrist = sum(far, calling ? 22 : 20 + p.frame * 5, calling ? -14 - p.frame * 6 : -5);
+    q.freeAngle = calling ? -78 : -20;
+    q.farHand = 'palm';
+    if (!calling) {
+      const near = q.carry.shoulder;
+      q.carry.elbow = sum(near, -4, 14);
+      q.carry.wrist = sum(near, 12 + p.frame * 5, 8);
+      q.nearAngle = -20;
+      q.nearHand = 'palm';
+    }
+  }
+  expression(q, p);
+  return q;
+}
+
+export function centreOffset(q: CarryPose, left: boolean) {
+  return { x: (q.centre[0] / 4 - CENTRE) * (left ? -1 : 1), y: q.centre[1] / 4 - FOOT };
+}

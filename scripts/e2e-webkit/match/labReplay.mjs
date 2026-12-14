@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, log } from '../common.mjs';
+import { checkPlayerArt } from './playerArt.mjs';
 
 // Keep the one-on-one art reference on its recorded running and cover rules.
 const bookmark = tick => `#lab?${new URLSearchParams({
@@ -92,13 +93,14 @@ export async function runLabReplay(browser) {
       };
     }
   });
-  const open = async tick => {
+  const open = async (tick, search = '') => {
     const url = new URL(BASE);
-    url.search = '';
+    url.search = search;
     url.hash = bookmark(tick);
     await page.goto(url.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
-    await page.getByRole('button', { name: 'Lab tools' }).click();
+    const tools = page.getByRole('button', { name: 'Lab tools' });
+    if ((await tools.getAttribute('aria-expanded') === 'true') !== !!search) await tools.click();
     assert.equal(await page.evaluate(() => window.__lab.ctrl.hash(true)), url.hash);
     await page.waitForFunction(() => {
       const { ball, cameras } = window.__lab.game.scene.getScene('Lab');
@@ -156,6 +158,7 @@ export async function runLabReplay(browser) {
     await open(510);
     assert.deepEqual(await current(), byTick.get(510), 'cold link into contact');
     assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
+    await checkPlayerArt(page, open, byTick, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');

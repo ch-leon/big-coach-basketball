@@ -252,6 +252,8 @@ export interface LivePlaybackScene extends ViewSurface {
 }
 
 export interface LivePlaybackOptions {
+  /** Optional art still uses the live runner, including the seek on resume. */
+  art?: { view: LiveView; onStep(runner: Pick<Runner, 'prev' | 'cur'>): void };
   home: TeamSheet;
   away: TeamSheet;
   /** The match: its seed, weather and injury rate from matchday, and the coach's calls so far (a resumed match brings its own). */
@@ -394,6 +396,7 @@ export class LivePlayback {
     this.runner = new Runner(this.factory, opts.seed);
     this.runner.onEvents = (events) => this.onSimEvents(events);
     this.runner.onStep = () => {
+      opts.art?.onStep(this.runner);
       this.recorder.clock(this.sim.matchSeconds);
       // Compatible recovery loses at most one interval (liveMatchRecord.ts).
       // An engine update may restart the whole fixture; matchday explains it.
@@ -428,7 +431,7 @@ export class LivePlayback {
     this.lastSavedTick = this.runner.tick;
     this.playWhenReady();
     this.checkScrum();
-    this.view = new LiveView(scene);
+    this.view = opts.art?.view ?? new LiveView(scene);
     this.popups = new PopupLayer(scene, DEPTH_POPUP);
     this.wrestleBar = new WrestleBar(scene, DEPTH_POPUP);
     this.sprintLayer = new SprintLayer(scene, DEPTH_POPUP - 1);
