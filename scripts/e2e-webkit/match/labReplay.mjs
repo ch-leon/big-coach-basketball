@@ -1,6 +1,5 @@
 // #1406: the real seed-1 passage in README, through the same lab and camera as a reviewer.
 import assert from 'node:assert/strict';
-import { isDeepStrictEqual } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, log } from '../common.mjs';
@@ -39,7 +38,8 @@ async function capture(count) {
           drawn: { ...sprite(actor.sprite), who: actor.shown.who, action, facing, possession, frame } };
       });
       const tackle = sprite(scene.contact.sprite), loose = sprite(scene.ball.sprite);
-      frames.push({ tick, phase, actors, ball, contact, group, tackle, loose });
+      frames.push({ tick, phase, actors, ball, contact, group, tackle, loose,
+        playback: { playing: ctrl.runner.playing, tick: ctrl.runner.tick, alpha: ctrl.runner.alpha } });
       // Camera easing depends on frame rate. Record what is in shot separately from repeatable world positions.
       const inView = s => s.visible && scene.cameras.main.worldView.contains(s.x, s.y);
       const visible = actors.filter(p => inView(p.drawn));
@@ -136,20 +136,18 @@ export async function runLabReplay(browser) {
     assert.deepEqual(await current(), byTick.get(511), 'step forward inside contact');
     await scrub.fill('470');
     await page.getByRole('button', { name: '▶', exact: true }).click();
-    await page.waitForFunction(() => window.__lab.ctrl.tick >= 495);
+    await page.waitForFunction(() => window.__lab.ctrl.runner.playing && window.__lab.ctrl.tick >= 495);
     await page.getByRole('button', { name: '❚❚', exact: true }).click();
-    // Pause can hold a fractional frame. Seek selects a whole snapshot even on a slow device.
-    // The click lands between frames, so the scene may paint once more. Wait for it to settle,
-    // then require that it stays put.
-    let paused = await current();
-    for (let i = 0; i < 20; i++) {
-      await page.waitForTimeout(100);
-      const next = await current();
-      if (isDeepStrictEqual(next, paused)) break;
-      paused = next;
-    }
+    // The click can land between frames: let the scene paint the stopped frame (two animation frames), then hold it.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const paused = await current();
+    assert.equal(paused.playback.playing, false, 'pause button stops the runner');
     await page.waitForTimeout(400);
-    assert.deepEqual(await current(), paused, 'pause freezes the frame reached at 1×');
+    const stillPaused = await current();
+    assert.equal(stillPaused.playback.playing, false, 'runner remains paused');
+    assert.equal(stillPaused.playback.tick, paused.playback.tick, 'pause preserves the stopped tick');
+    assert.equal(stillPaused.playback.alpha, paused.playback.alpha, 'pause preserves the stopped interpolation');
+    assert.deepEqual(stillPaused, paused, 'pause freezes the frame reached at 1×');
     await scrub.fill('510');
     assert.deepEqual(await current(), byTick.get(510), 'same wrap after playing through');
     assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
