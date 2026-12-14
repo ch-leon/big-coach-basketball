@@ -3,10 +3,11 @@ import { bus } from '../core/events';
 import { getState, setState, type CardOffer, type GameState, type Player, type Position } from '../core/state';
 import { advanceInProgress } from '../core/advance';
 import { saveIfChanged } from '../core/save';
-import { CARD_RECOVERY, CARD_WEEK, cardDefById, type CardKind } from '../data/cards';
+import { cardFor } from '../data/rogueliteDeck';
+import { CARD_RECOVERY, CARD_WEEK, type CardKind } from '../data/cards';
 import { overallRating } from '../data/player';
 import { ROMAN, TRAITS } from '../data/traits';
-import { rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, playPickCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
+import { captureCardSession, rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, playPickCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
 import { POSITION_SHORT } from '../systems/lineup';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
@@ -36,7 +37,7 @@ export function traitStepLabel(traitName: string, current: number, level: number
 
 /** Who a targeted card can go to, starters first (in the nine's order), then the rest by name, each with his step ("Playmaker I → II"). */
 export function cardTargetRows(state: GameState, face: CardFaceView): CardTargetRow[] {
-  const def = cardDefById(face.cardId);
+  const def = cardFor(state, face.cardId);
   if (!def || !face.targets) return [];
   const starters = state.lineup.starters;
   const byId = new Map(state.squad.map((p) => [p.id, p]));
@@ -227,6 +228,7 @@ function pickSlots(filled: readonly (string | undefined)[], cap: number): HTMLEl
 
 /** Open the saved pick and acknowledge this grant, including when opened manually. */
 export function openCardPick(grant?: number): HTMLElement | null {
+  const currentSession = captureCardSession();
   const s = getState();
   const offer = grant === undefined ? preferredCardOffer(s) : s.cardWeek?.offers.find(o => o.grant === grant);
   if (!offer || advanceInProgress() || matchOnScreen()) return null;
@@ -268,6 +270,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     if (selected !== undefined) screen.querySelector<HTMLElement>(`[data-card-select="${selected}"]`)?.focus();
   };
   const choose = (index: number, play = false, targetId?: string, expected?: string): boolean => {
+    if (!currentSession()) return false;
     const before = getState();
     const kind = before.cardWeek?.offers.find(o => o.grant === showing)?.kind;
     const face = cardOfferView(before, showing).cards.find(card => card.index === index);
@@ -311,6 +314,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
   };
 
   const render = (): void => {
+    if (!currentSession()) return;
     skipReveal();
     const state = getState();
     const cw = state.cardWeek;
@@ -320,7 +324,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     const decree = displayed.kind === 'decree';
     const blocked = pickBlocked(state);
     const full = !decree && cw.hand.length >= CARD_WEEK.HAND_CAP;
-    const kept = displayed.keptCardIds.flatMap(id => cardDefById(id) ?? []);
+    const kept = displayed.keptCardIds.flatMap(id => cardFor(state, id) ?? []);
     const keeps = displayed.keptCardIds.length
       ? `${view.keepsLeft} ${view.keepsLeft === 1 ? 'keep' : 'keeps'} left`
       : `Keep ${view.keepsLeft} ${view.keepsLeft === 1 ? 'card' : 'cards'}`;
@@ -348,6 +352,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       const list = el('div', { class: 'nrl-card-targets' });
       for (const face of cardHandView(state)) {
         const discard = cardAction(`Discard ${face.title}`, () => {
+          if (!currentSession()) return;
           const result = discardHeldCard(face.index);
           if (result.ok) { outcome = result.outcome; back(); }
           else { problem = result.reason; render(); }
@@ -361,6 +366,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     }
     if (step.kind === 'pass') {
       const yes = cardAction('Pass', () => {
+        if (!currentSession()) return;
         const r = passPick(showing);
         if (!r.ok) {
           problem = r.reason;
@@ -387,6 +393,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
 
     const rerollProblem = rerollRefusal(state, displayed);
     const reroll = cardAction(decree ? 'Reroll' : `Reroll (${fmtMoney(rerollCost(state))})`, () => {
+      if (!currentSession()) return;
       const result = rerollPick(showing);
       if (result.ok) {
         outcome = result.outcome;
@@ -438,7 +445,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
     if (!decree) {
       const count = el('strong', { class: 'nrl-pick-hand', text: `Hand ${cw.hand.length}/${CARD_WEEK.HAND_CAP}` });
       count.append(pickSlots(cw.hand.map(card => {
-        const def = cardDefById(card.cardId);
+        const def = cardFor(state, card.cardId);
         return def ? CARD_FAMILY_COLOURS[def.family] : undefined;
       }), CARD_WEEK.HAND_CAP), el('span', {
         text: `Recovery ${cw.hand.filter(h => h.offered.kind === 'recovery').length}/${CARD_RECOVERY.HAND_CAP}`,

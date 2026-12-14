@@ -4,7 +4,7 @@
 // one, so about 16 a match. The view tells them apart: a clean break has open
 // grass ahead, a half break is everything else. Pure over the event and the
 // snapshot it came on; nothing here is anything the sim reads.
-import type { SimEvent, Snapshot } from '../core/snapshot';
+import type { PlayerSnap, SimEvent, Snapshot } from '../core/snapshot';
 import { LIVE } from '../league/live/knobs';
 
 /** A clean break: the nearest unbeaten defender is at least this many metres from the carrier. The fullback sits 13 to 15 m back at the moment a break is counted, so this clears him only when he is out of position (about 3 a match). */
@@ -20,10 +20,14 @@ export const HALF_BREAK = 'half';
  * nobody left to beat it is clean. Without the carrier in the picture it is half.
  */
 export function isCleanBreak(e: Pick<SimEvent, 'side' | 'slot'>, snap: Pick<Snapshot, 'players'>): boolean {
+  return breakCover(e, snap)?.length === 0;
+}
+
+/** The defenders close enough to keep the break from being clean. */
+export function breakCover(e: Pick<SimEvent, 'side' | 'slot'>, snap: Pick<Snapshot, 'players'>): PlayerSnap[] | null {
   const c = snap.players.find((p) => p.side === e.side && p.slot === e.slot);
-  if (!c) return false;
+  if (!c) return null;
   const defs = snap.players.filter((p) => p.side !== c.side && !p.binned);
-  if (defs.length === 0) return true;
   let dir = Math.abs(c.headX) > 0.3 ? Math.sign(c.headX) : 0;
   if (dir === 0) {
     // Standing still or square: attackers go towards the defence.
@@ -31,11 +35,7 @@ export function isCleanBreak(e: Pick<SimEvent, 'side' | 'slot'>, snap: Pick<Snap
     const mean = (ps: { x: number }[]): number => ps.reduce((s, p) => s + p.x, 0) / Math.max(1, ps.length);
     dir = mean(defs) >= mean(mine) ? 1 : -1;
   }
-  for (const d of defs) {
-    if ((c.x - d.x) * dir >= LIVE.lineBreakM) continue;
-    if (Math.hypot(d.x - c.x, d.y - c.y) < CLEAN_BREAK_M) return false;
-  }
-  return true;
+  return defs.filter((d) => (c.x - d.x) * dir < LIVE.lineBreakM && Math.hypot(d.x - c.x, d.y - c.y) < CLEAN_BREAK_M);
 }
 
 /** The event as the view tells it: a `line-break` that is not clean carries `detail: 'half'`; anything else is unchanged. */

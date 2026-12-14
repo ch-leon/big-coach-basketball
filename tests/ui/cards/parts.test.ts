@@ -138,11 +138,12 @@ describe('shared card faces', () => {
     expect(slotted.querySelector('.nrl-cardpart-promise')?.textContent).toBe('Joins now');
     expect(stub(cardFace({ ...view, availability: { kind: 'kept' } })).querySelector('.nrl-cardpart-stamp')?.textContent).toBe('Kept');
 
-    const unknown = stub(miniCard({ ...view, tier: 'gold', availability: { kind: 'uncollected' } }));
+    const unknown = stub(miniCard({ ...view, gearId: 'goldLaces', tier: 'gold', availability: { kind: 'uncollected' } }));
     expect(unknown.getAttribute('aria-label')).toBe('Trait, Not collected yet');
     expect(unknown.querySelector('.nrl-cardpart-question')?.textContent).toBe('?');
     expect(unknown.querySelector('.nrl-cardpart-title')).toBeNull();
     expect(unknown.hasAttribute('data-tier')).toBe(false);
+    expect(unknown.querySelector('[data-gear-icon]')).toBeNull();
   });
 });
 

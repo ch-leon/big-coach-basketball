@@ -24,6 +24,23 @@ allprojects {
     }
 }
 
+// Instrumented test APKs only (#1481): the AndroidX test libraries pull Kotlin's old
+// jdk7/jdk8 stdlib split (1.6.x) next to kotlin-stdlib 1.8.x, which already contains
+// those classes. Align the split artifacts to 1.8.22 (empty stubs) for androidTest
+// configurations so the duplicate-class check passes. App and release builds unchanged.
+subprojects {
+    configurations.configureEach { configuration ->
+        if (configuration.name.toLowerCase().contains('androidtest')) {
+            configuration.resolutionStrategy.eachDependency { details ->
+                if (details.requested.group == 'org.jetbrains.kotlin' &&
+                        (details.requested.name == 'kotlin-stdlib-jdk7' || details.requested.name == 'kotlin-stdlib-jdk8')) {
+                    details.useVersion '1.8.22'
+                }
+            }
+        }
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }

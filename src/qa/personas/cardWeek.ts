@@ -1,4 +1,5 @@
 // QA only. Reads what the pick/hand screens show and uses the same store actions.
+import { kickoffSquad } from '../../systems/kickoffFitness';
 import { getState, type GameState, type Player } from '../../core/state';
 import { cardDefById, CARD_WEEK, WEEKLY_FATIGUE } from '../../data/cards';
 import { TRAITS } from '../../data/traits';
@@ -26,12 +27,12 @@ export function restAbove(config: PersonaConfig): number {
 
 export function openingLineup(state: GameState) {
   const away = awayPlayerIds(state);
-  return resolveLineup(state.lineup, state.squad, away);
+  return resolveLineup(state.lineup, kickoffSquad(state), away);
 }
 
 /** Dropping a tired starter must never decrease available cover. */
 function rotateTiredStarters(limit: number): number {
-  const s = getState();
+  const s = { ...getState(), squad: kickoffSquad(getState()) };
   const away = awayPlayerIds(s);
   // Start from the same preferred side each round; a rested starter can return.
   let lineup = autoPickKeepingPlan(s.squad, s.lineup, away);

@@ -19,6 +19,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { leagueFixtureView } from '../../src/systems/leagueSeasonView';
 import { resumePlayerMatch } from '../../src/systems/matchday';
 import { initMatchReport, readMatchReportIncome } from '../../src/ui/screens/matchReport';
+import { withoutMiniMissions } from '../helpers/clubLoop';
 import { enterOpenCup, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { stubDocument, type StubNode } from '../ui/stubDom';
@@ -156,7 +157,7 @@ describe('gear payouts in the League interval', () => {
     expect(readMatchReportIncome(stored, view)?.bootDeal).toBe(200);
     finishInWhiteBoots(match);
     expect(getState()).toBe(stored);
-    expect(migrateState({ ...stored, version: SUPPORTERS_SAVE_VERSION }).ok).toBe(false);
+    expect(migrateState({ ...withoutMiniMissions(stored), version: SUPPORTERS_SAVE_VERSION }).ok).toBe(false);
     const forged = structuredClone(stored);
     forged.matchIncome.find(r => r.receipt?.bootDeal)!.receipt!.bootDeal = 201;
     expect(migrateState(forged).ok).toBe(false);
@@ -175,7 +176,7 @@ describe('gear payouts in the League interval', () => {
     const old = reload();
     expect(paid(old)).toBe(0);
     expect(bootDeals(old)).toEqual([]);
-    expect(migrateState({ ...old, version: SUPPORTERS_SAVE_VERSION })).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
+    expect(migrateState({ ...withoutMiniMissions(old), version: SUPPORTERS_SAVE_VERSION })).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     const resumed = kickoff();
     expect(resumed.live.resumeAt).toBe(50);
     const runner = own(resumed).roster![0]!;

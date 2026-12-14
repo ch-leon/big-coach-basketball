@@ -3,7 +3,7 @@
 // played out (a shot at goal for two, a tap, a kick for touch then a tap), and
 // Rush paying for its line speed in offside penalties.
 // The penalty seeds and their staged calls were recorded on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, it, expect, afterEach } from 'vitest';
 import { PENALTY, choosePenalty, offsideChance, type PenaltySituation } from '../../../src/match/league/penalties';
 import { LiveSim } from '../../../src/match/league/live';
@@ -69,9 +69,9 @@ describe('penalties and six-again in the live sim', () => {
         expect(call.kind).toBe('penalty-choice');
         calls.add(call.detail!);
         // What comes next follows the call.
-        const next = seen.slice(i + 2).find((x) => ['penalty-goal', 'tap', 'touch', 'half-time', 'full-time'].includes(x.e.kind))!;
+        const next = seen.slice(i + 2).find((x) => ['penalty-goal', 'tap', 'quick-tap', 'touch', 'half-time', 'full-time'].includes(x.e.kind))!;
         if (call.detail === 'goal') expect(next.e.kind).toBe('penalty-goal');
-        if (call.detail === 'tap') expect(next.e.kind).toBe('tap');
+        if (call.detail === 'tap') expect(['tap', 'quick-tap']).toContain(next.e.kind);
         if (call.detail === 'touch') {
           expect(next.e.kind).toBe('touch');
           expect(next.e.detail).toBe('penalty');

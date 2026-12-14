@@ -1,0 +1,39 @@
+import type { BallFlightSnap, PlayerSnap, Snapshot } from '../../../match/core/snapshot';
+import { strideFor, tiredLevel, type PlayerPicture } from '../../../match/view/playerPicture';
+import { screenHeading, screenPlayerFacing } from '../../../match/view/screenFacing';
+import { hand, type Uniform } from './frame';
+import { travelView } from './plant';
+import { substep, type PitchPicture } from './pose';
+
+/** The same release sample LiveView asks for, from the recorded launch rather than today's runner. */
+function launch(person: Uniform, f: BallFlightSnap, dir: number) {
+  const start = f.source!;
+  const player: PlayerSnap = { ...start.player, ...f.from, pose: 'run', speed: start.speed, headX: start.headX,
+    headY: start.headY, odometer: start.odometer, legs: start.legs, blown: start.blown };
+  const tired = tiredLevel(player);
+  const carry: PlayerPicture = {
+    who: start.player.who, action: 'carry', frame: 0, possession: true,
+    ...screenPlayerFacing(start, start, dir), strideFrame: strideFor(player, player, f.startedTick),
+    ...(tired ? { tired } : {}),
+  };
+  return hand(person, travelView(carry, player), substep(player, carry));
+}
+
+/** A pass must already exist. Arrival can use the last real flight, even on a cold seek. */
+export function aim(p: PlayerPicture, person: Uniform, prev: Snapshot, cur: Snapshot, dir: number): PitchPicture {
+  if (p.action === 'dummyPass' && p.frame >= 3) return { ...p, left: !p.left, turn: true };
+  if (p.action === 'intercept' && p.frame >= 3) return { ...p, turn: true };
+  if (p.action !== 'receive' && p.action !== 'pass' && p.action !== 'catch') return p;
+  const f = cur.ball.flight ?? (prev.tick + 1 === cur.tick && prev.ball.flight?.arrivesTick === cur.tick
+    ? prev.ball.flight : undefined);
+  if (f?.via !== 'pass') return p;
+  const passing = p.action === 'pass';
+  if ((passing ? f.source?.player : f.receiver)?.who !== p.who) return p;
+  const dx = screenHeading(f.to.x - f.from.x, f.to.y - f.from.y, dir).x;
+  if (!dx) return p;
+  const turn = p.left !== (passing ? dx < 0 : dx > 0);
+  return {
+    ...p, ...(turn ? { turn: true } : {}),
+    ...(passing && f.startedTick === cur.tick ? { release: launch(person, f, dir) } : {}),
+  };
+}

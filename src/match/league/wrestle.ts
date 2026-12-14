@@ -147,6 +147,8 @@ export function ruckTicks(wrestleS: number): number {
 }
 
 export interface WrestleState {
+  /** Brick Wall was active at the initial contest. Wait for actual support. */
+  brickWall?: true;
   /** Player indices in the tackle, the first tackler first. */
   men: number[];
   /** Fight left / at the start (seconds-against-one-man). */

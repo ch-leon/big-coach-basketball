@@ -48,6 +48,12 @@ export const KICK_BACK_PER_S = 8;
 export const KICK_PAN_MAX_PX_PER_MS = 1e6;
 /** The trail fades over this long after the kick comes down (real ms); the winner's ring grows over the first part of it. */
 export const TRAIL_FADE_MS = 900;
+/** The chibi study clears the trail soon after the catch, so the receiver stays visible. */
+export const CLEAR_TRAIL_FADE_MS = 160;
+/** Screen px to leave between a study trail and the ball, and over which to taper its tail. */
+const CLEAR_TRAIL_GAP_PX = 12;
+const CLEAR_TRAIL_TAPER_PX = 40;
+const CLEAR_TRAIL_MIN_SCALE = 0.12;
 const WIN_POP_MS = 400;
 /** Screen px kept clear: the scoreboard above, the ticker and the speed buttons below, the Stats panel on the right, the edges. */
 export const FRAME_MARGIN = { top: 76, bottom: 120, left: 40, right: 160 } as const;
@@ -323,9 +329,36 @@ export function kickPoints(k: Kick, toWorld: (fx: number, fy: number) => WorldPt
 }
 
 /** The trail's alpha: full while the kick is up, fading over TRAIL_FADE_MS once it is down, then gone. */
-export function trailAlpha(msSinceDown: number | null): number {
+export function trailAlpha(msSinceDown: number | null, clearKickTrail = false): number {
   if (msSinceDown === null) return 1;
-  return Math.max(0, 1 - msSinceDown / TRAIL_FADE_MS);
+  return Math.max(0, 1 - msSinceDown / (clearKickTrail ? CLEAR_TRAIL_FADE_MS : TRAIL_FADE_MS));
+}
+
+/** Trim a screen-sized gap from a polyline's final point, preserving its earlier path. */
+export function trimTrailEnd(points: readonly WorldPt[], distance: number): WorldPt[] {
+  if (points.length < 2 || !(distance > 0)) return [...points];
+  const result = [...points];
+  let remaining = distance;
+  while (result.length > 1) {
+    const end = result[result.length - 1]!;
+    const prev = result[result.length - 2]!;
+    const segment = Math.hypot(end.x - prev.x, end.y - prev.y);
+    if (segment <= remaining) {
+      remaining -= segment;
+      result.pop();
+      continue;
+    }
+    const keep = (segment - remaining) / segment;
+    result[result.length - 1] = { x: prev.x + (end.x - prev.x) * keep, y: prev.y + (end.y - prev.y) * keep };
+    return result;
+  }
+  return result;
+}
+
+/** Width and alpha multiplier by screen px from the study trail's tapered tip. */
+export function clearTrailTailScale(distanceToTipPx: number): number {
+  const t = Math.max(0, Math.min(1, distanceToTipPx / CLEAR_TRAIL_TAPER_PX));
+  return CLEAR_TRAIL_MIN_SCALE + (1 - CLEAR_TRAIL_MIN_SCALE) * t;
 }
 
 /** Whether a kick still holds the framing: up, or down less than KICK_HOLD_MS ago. */
@@ -390,6 +423,7 @@ export class KickLayer {
     toWorld: (fx: number, fy: number) => WorldPt,
     feet: (side: Side, slot: number) => WorldPt | null,
     drawnTip?: WorldPt & { tick: number },
+    clearKickTrail = false,
   ): void {
     if (k !== this.drawn) {
       this.drawn = k;
@@ -401,7 +435,10 @@ export class KickLayer {
     under.clear();
     if (!k) return;
     if (k.downTick !== null) this.sinceDown = (this.sinceDown ?? 0) + deltaMs;
+    // Keep the kick's lifetime and all ground marks on their established timing;
+    // only the opt-in trail itself uses the shorter arrival fade.
     const a = trailAlpha(this.sinceDown);
+    const trailA = trailAlpha(this.sinceDown, clearKickTrail);
     if (a <= 0) return;
     const px = 1 / zoom;
     const at = (p: BallPoint): WorldPt => {
@@ -410,15 +447,21 @@ export class KickLayer {
       return { x: w.x, y: w.y - p.lift * LIFT_PX_PER_M };
     };
     // The trail: from the boot to the ball, older stretches fainter, over a dark edge so it reads on the grass.
-    const pts = [at({ ...k.strike, lift: 0.4 }), ...k.path.map(p => p.tip ?? at(p))];
+    let pts = [at({ ...k.strike, lift: 0.4 }), ...k.path.map(p => p.tip ?? at(p))];
     if (drawnTip && (k.downTick === null || k.downTick === drawnTip.tick)) pts[pts.length - 1] = drawnTip;
-    const style = trailStyle(k.boot === true);
-    for (const [width, color, strength] of [[style.widths[0], TRAIL_SHADE, 0.3], [style.widths[1], style.color, 1]] as const) {
-      for (let i = 1; i < pts.length; i++) {
-        const p = pts[i - 1]!;
-        const q = pts[i]!;
-        g.lineStyle(width * px, color, strength * a * (0.25 + 0.65 * (i / pts.length)));
-        g.lineBetween(p.x, p.y, q.x, q.y);
+    if (clearKickTrail) pts = trimTrailEnd(pts, CLEAR_TRAIL_GAP_PX * px);
+    if (trailA > 0) {
+      const style = trailStyle(k.boot === true);
+      for (const [width, color, strength] of [[style.widths[0], TRAIL_SHADE, 0.3], [style.widths[1], style.color, 1]] as const) {
+        for (let i = 1; i < pts.length; i++) {
+          const p = pts[i - 1]!;
+          const q = pts[i]!;
+          const taper = clearKickTrail
+            ? clearTrailTailScale(Math.hypot(q.x - pts[pts.length - 1]!.x, q.y - pts[pts.length - 1]!.y) * zoom)
+            : 1;
+          g.lineStyle(width * px * taper, color, strength * trailA * (0.25 + 0.65 * (i / pts.length)) * taper);
+          g.lineBetween(p.x, p.y, q.x, q.y);
+        }
       }
     }
     // Where it comes down, marked on the ground while it is up: a ring the carrier's size and a spot.

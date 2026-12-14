@@ -11,6 +11,7 @@ import type { SponsorId } from '../data/sponsors';
 import { drillHeldProblem } from './drillCommit';
 import { gearRewardNotices } from './gear';
 import {
+  applyRenewal, previewRenewal, type RenewalPreview,
   applySitDown, dropSponsor, previewSignDown, previewSitDown, sameSignDownPreview, sameSitDownPreview, sponsorSignDownNotice, sponsorSignedNotice,
   type SignDownPreview, type SignDownRefusal, type SitDownPreview, type SitDownRefusal,
 } from './sponsors';
@@ -120,4 +121,28 @@ export function confirmSignDown(preview: SignDownPreview): SignDownConfirmResult
   // A News line and a toast, once the save holds.
   bus.emit('ui:notify', sponsorSignDownNotice(fresh.preview));
   return { ok: true, state: candidate, preview: fresh.preview };
+}
+
+const renewalOwners = new WeakMap<RenewalPreview, Owner>();
+
+export function captureRenewalPreview(target: RenewalPreview['target']) {
+  const result = previewRenewal(getState(), target);
+  if (result.ok) renewalOwners.set(result.preview, owner());
+  return result;
+}
+
+export function confirmRenewal(preview: RenewalPreview): { ok: true } | { ok: false; message: string } {
+  const state = getState();
+  const held = drillHeldProblem(state);
+  if (held) return { ok: false, message: held.reason === 'held' ? 'Finish the match and week before renewing.' : held.message };
+  const fresh = previewRenewal(state, preview.target);
+  if (!fresh.ok) return fresh;
+  const o = renewalOwners.get(preview);
+  if (!o || o.slot !== getActiveSlot() || o.namespace !== careerNamespace() || JSON.stringify(fresh.preview) !== JSON.stringify(preview))
+    return { ok: false, message: 'The renewal changed. Check the price again.' };
+  const candidate = applyRenewal(state, fresh.preview);
+  if (!saveIfChanged(candidate, true)) return { ok: false, message: 'Could not save the renewal. No Snags spent.' };
+  renewalOwners.delete(preview);
+  loadState(candidate);
+  return { ok: true };
 }

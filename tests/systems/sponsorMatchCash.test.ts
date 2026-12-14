@@ -44,7 +44,7 @@ function setup({ home = true, trial = false, neutral = false, cardWeek = false, 
     capAccount: freshCapAccount('local'),
     league: { ...base.league, clubs: base.league.clubs.map(club => ({ ...club, capAccount: freshCapAccount('local') })) },
     facilities: boardLevel ? [board(boardLevel)] : [],
-    clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed } },
+    clubLoop: { ...base.clubLoop, sponsors: { ...base.clubLoop.sponsors, signed, renewed: Object.fromEntries(signed.map(id => [id, base.season])) } },
     competitions: { ...c, instances: [...c.instances, instance], ...(marked ? { leagueCareer: { ...progress(), phase: 'active' } } : {}) },
   };
   // A Card Week career carries a card week; a League career with it off carries none.
@@ -208,7 +208,8 @@ describe('when a sponsor signs', () => {
   it('one signed after kick-off pays from the next match, not this one', () => {
     const { state, fixture } = setup({ signed: ['dazzasUtes'] });
     const frozen = freezeMatchIncome(state, fixture);
-    const later = { ...frozen, clubLoop: { ...frozen.clubLoop, sponsors: { ...frozen.clubLoop.sponsors, signed: ['dazzasUtes', 'dummyHalfPizza'] as SponsorId[] } } };
+    const later = { ...frozen, clubLoop: { ...frozen.clubLoop, sponsors: { ...frozen.clubLoop.sponsors,
+      renewed: { ...frozen.clubLoop.sponsors.renewed, dummyHalfPizza: frozen.season }, signed: ['dazzasUtes', 'dummyHalfPizza'] as SponsorId[] } } };
     const settled = settle(later, fixture, 'win');
     expect(settled.matchIncome[0]!.receipt!.sponsors).toEqual([{ id: 'dazzasUtes', amount: 160 }]);
     // The next match's kick-off sees both.
@@ -226,7 +227,8 @@ describe('when a sponsor signs', () => {
   it('a retried kick-off keeps the sponsors it recorded the first time', () => {
     const { state, fixture } = setup({ signed: ['dazzasUtes'] });
     const frozen = freezeMatchIncome(state, fixture);
-    const later = { ...frozen, clubLoop: { ...frozen.clubLoop, sponsors: { ...frozen.clubLoop.sponsors, signed: FIRST_THREE } } };
+    const later = { ...frozen, clubLoop: { ...frozen.clubLoop, sponsors: { ...frozen.clubLoop.sponsors,
+      renewed: Object.fromEntries(FIRST_THREE.map(id => [id, frozen.season])), signed: FIRST_THREE } } };
     expect(freezeMatchIncome(later, fixture)).toBe(later);
     expect(later.matchIncome[0]!.sponsors).toEqual(['dazzasUtes']);
   });

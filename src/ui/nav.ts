@@ -12,6 +12,7 @@
 // Office marks OFFICE and its own tile. The mark is a fill and a bar under the
 // label, so it reads without its colour (#344).
 
+import { setOfficeBack } from './back';
 import { bus } from '../core/events';
 import {
   button,
@@ -320,6 +321,7 @@ export function createNav(opts: NavOptions = {}): Nav {
     // A tile's sheet takes the tiles' place, with no entrance (#605).
     else if (!sheet.hidden) sheetLeaving();
     sheet.hidden = !open;
+    setOfficeBack(open ? () => setSheet(false) : null);
     dim.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
     mark(screenKey());
@@ -482,7 +484,10 @@ export function createNav(opts: NavOptions = {}): Nav {
   // a screen or dialog. Both supersede any load started on the old Grounds.
   const moved = () => { generation++; };
   const offDialog = onDialogChange(moved);
-  const offKickoff = bus.on('match:started', moved);
+  const offKickoff = bus.on('match:started', () => {
+    moved();
+    if (!sheet.hidden) setSheet(false);
+  });
   const offWeek = bus.on('week:advanced', moved);
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
@@ -500,6 +505,7 @@ export function createNav(opts: NavOptions = {}): Nav {
     open: (id) => pick(id, false),
     generation: () => generation,
     destroy() {
+      setOfficeBack(null);
       offScreen();
       offDialog();
       offKickoff();

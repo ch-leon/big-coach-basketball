@@ -177,6 +177,24 @@ the period ended. An unfinished passage means the harness reached its tick limit
 use the matchup as written and are left unscaled for shorter or longer scenarios. The
 `goalLine` field in `results*.jsonl` is absent in older runs and when the mechanic is off.
 
+**Clean breaks** use the match viewer's definition at the moment of the break.
+An unbeaten defender within 16 m makes it a half break. Set
+`"matchSamples": true` in the plan to keep the raw clean breaks, line breaks,
+tries and points per seed and orientation in `results*.jsonl`. The samples also
+record how often the fullback was the nearby unbeaten cover (`fullbackClose`),
+whether he was first to engage the runner after a line break (`fullbackFirst`),
+and how often the same carrier gained another 10 m downfield before an
+engagement or the end of his carry (`clearRun10`). The extra report table
+combines both orientations. It shows the mean absolute final margin and the
+share within six points with a minute left. Raw samples include the signed
+home margin, offloads and score progression metrics. Try origins still use
+the written orientation.
+
+Run `balance/plans/carrier-cover.json` to compare the previous movement settings with projected
+running lines at four early fullback settings. `balance/plans/carrier-presets.json`
+checks the revision 37 defaults against those settings in six flat preset matchups.
+Both plans keep ball-watching on at 0.35 and use the normal contact rules.
+
 ## Watchability (#648)
 
 Under each scenario's table the report has a second one, for whether the matches
@@ -416,3 +434,34 @@ The unsharded command is unchanged. Pool all seven JSON files and enforce the
 complete 140-case guard before reporting an acceptance result; individual shards
 are not a complete soak. `tests/qa/shard.test.ts` verifies exact partition coverage
 and preserves case objects and their order within each shard.
+
+### Match realism sample
+
+Run `npm run balance -- --plan balance/plans/realism.json --jobs 3`. Repeat on the
+changed engine with `--previous balance/runs/<first-run>` to print the before/after
+table. When comparing to a revision without this plan, copy the plan and the
+measurement files in `src/match/balance/{measure,report,watch}.ts` to that checkout
+first. The harness runs 500 even games and 150 each with the stronger team at home
+and away. It uses the default field and match clock.
+
+The kick, run and pass shares cover all final plays. Drop goals count as kicks.
+The five `last*` kick counts exclude drop goals and early kicks. A pass requires
+two different holders on the last play. Bomb left and right are flight targets
+in the outer thirds of the field. `kickingPlayers` counts distinct general-play
+kickers across both teams, using player keys so an interchange counts. Of the
+`sidesWithTwoKicks` that kick at least twice, `multiKickerSides` counts those
+using at least two players. `bothSidesShared` is the share of games where both
+sides did so. Ankle taps are a subset of try-savers. `savesOrHolds`
+is the fraction of games with at least one try-saver or held-up ball.
+
+`bombDuels` and `crossFieldDuels` each count two players going up together at
+take-off, including clean catches. Kick-offs are excluded. A spill or a win
+for the chasing side is an outcome of a contest and is counted separately.
+The goal-line table includes the number of consecutive sets needed for a stand.
+Revision 33 used three and revision 34 uses two.
+
+Run `npm run balance -- --plan balance/plans/realism-odds.json --jobs 3` to
+compare sin bins, the 40/20 and forced drop-outs one at a time on fresh seeds.
+Read the even sides alongside Kick-chase v Balanced and 70 v 50 with ends swapped.
+The rate and points columns cover the listed home side and visitors together.
+`binSwing` is the net points to the side with the extra player.

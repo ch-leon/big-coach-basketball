@@ -9,6 +9,7 @@ import { captureCampAction, confirmCampAction } from '../../systems/playerAssign
 import { isSelectable, POSITION_SHORT, resolveLineup } from '../../systems/lineup';
 import { spendsPointsMyself, focusLabel, levelPointSpendMode } from '../../systems/training';
 import { button, closeModal, el, openModal } from '../dom';
+import { skillIcon } from '../parts';
 
 type CampAction = Parameters<typeof captureCampAction>[0];
 import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
@@ -104,7 +105,7 @@ function developmentLimits(player: Player): HTMLElement {
     el('h4', { text: 'Current stats and ceilings' }),
     el('ul', {}, ...stats.map(({ key, current, ceiling, capped }) =>
       el('li', { attrs: { 'data-camp-limit': key } },
-        el('span', { text: focusLabel(key) }),
+        el('span', {}, skillIcon(key), focusLabel(key)),
         el('strong', { class: 'nrl-num', text: `${number(current)} / ${number(ceiling)}` }),
         ...(capped ? [el('small', { text: 'At ceiling' })] : [])))),
     ...(stats.every(stat => stat.capped) ? [el('p', { text: 'All shown stats are at their ceilings. Earned points stay banked while there is no room to spend.' })] : []));
@@ -369,6 +370,7 @@ const CSS = `
 }
 .nrl-camp-limits li { display: grid; align-content: start; gap: 2px; padding: 4px 6px; border-radius: 4px; background: var(--nrl-navy); }
 .nrl-camp-limits li span, .nrl-camp-limits li small { color: var(--nrl-text-2); font-size: 0.75rem; }
+.nrl-camp-limits .nrl-skill-icon { margin-inline-end: .25em; }
 .nrl-camp-limits li strong { font-size: 0.8125rem; }
 .nrl-camp-choice { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .nrl-camp-choice select {

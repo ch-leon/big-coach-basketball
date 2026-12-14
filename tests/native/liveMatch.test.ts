@@ -58,6 +58,41 @@ describe('installLiveMatch', () => {
     expect(a.calls[1]).toEqual(['update', { content: expect.objectContaining({ homeScore: 4, pose: 'try' }) }]);
   });
 
+  it('restores a quiet half-time snapshot and keeps the next kick-off and golden-point alert', async () => {
+    const a = setup();
+    const half = NINES.halfMinutes;
+    a.bus.emit('match:started', started({ coachSide: 'home', resumeAt: 123 }));
+    expect(a.calls).toEqual([]);
+    a.bus.emit('match:resumed', {
+      fixture,
+      clock: { half: 1, seconds: half * 60, minute: Math.floor(half), siren: true, finished: false },
+      events: [mkEvent(1, 'try', 'H'), mkEvent(2, 'try', 'A'), mkEvent(2, 'big-hit', 'A'), mkEvent(2, 'half-time', 'H')],
+    });
+    expect(a.calls).toEqual([['start', {
+      attributes: expect.any(Object),
+      content: { homeScore: 4, awayScore: 4, half: 'second', minute: 2, clock: 'Half-time', moment: 'Match resumed', state: 'half-time', pose: 'carry' },
+    }]]);
+    a.bus.emit('match:event', mkEvent(Math.floor(half), 'kickoff', 'H'));
+    await tick();
+    expect(a.calls[1]).toEqual(['update', {
+      content: expect.objectContaining({ state: 'live', half: 'second', homeScore: 4, awayScore: 4 }),
+    }]);
+
+    const end = 2 * half;
+    a.bus.emit('match:event', mkEvent(end, 'half-time', 'H'));
+    a.bus.emit('match:event', mkEvent(end, 'kickoff', 'A'));
+    a.bus.emit('match:event', mkEvent(end, 'field-goal', 'H', { detail: 'good' }));
+    a.bus.emit('match:event', mkEvent(end, 'full-time', 'H', { detail: 'golden-point' }));
+    await tick();
+    expect(a.calls[2]).toEqual(['update', {
+      content: expect.objectContaining({ state: 'full-time', half: 'golden', homeScore: 5, awayScore: 4 }),
+      alert: expect.objectContaining({ title: 'Full time' }),
+    }]);
+    expect(a.calls).toHaveLength(3);
+    a.leaveMatch();
+    expect(a.calls.map(([method]) => method)).toEqual(['start', 'update', 'update', 'end']);
+  });
+
   it('collapses Skip to full time into one update, the final whistle\'s, with the alert', async () => {
     const a = setup();
     a.bus.emit('match:started', started({ planSide: 'home' }));

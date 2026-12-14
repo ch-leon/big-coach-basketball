@@ -37,6 +37,8 @@ export const LIVE = {
   /** On the last tackle the defending fullback drops this far behind his line, where the kick will land. */
   fullbackDeepM: 16,
   fullbackLastM: 24,
+  /** How far the fullback shades from centre towards the ball in ordinary early play. */
+  fullbackEarlyPull: 0.25,
   /** After a pass or catch, no new pass for this long. */
   passCooldown: 12,
   /** A tackled carrier can't be the next receiver for this long after his ptb. */

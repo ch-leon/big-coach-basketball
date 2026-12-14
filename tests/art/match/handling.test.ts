@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
 import { drawLivePlayer } from '../../../src/art/match/livePlayer';
 import { appearanceFor, HEAD_OPTIONS, playerBallAnchor, CENTRE, FOOT, DUMMY_PASS_PHASES, type Movement } from '../../../src/art/prototype/player';
@@ -15,7 +16,13 @@ describe('connected handling artwork (#702)', () => {
         const bounds = opaqueBounds(pixels)!;
         expect(bounds.x0).toBeGreaterThan(0); expect(bounds.y0).toBeGreaterThan(0);
         expect(bounds.x1).toBeLessThan(pixels.w - 1); expect(bounds.y1).toBeLessThan(pixels.h - 1);
-        if (action === 'receive') expect(pixels.data.subarray(36 * pixels.w * 4)).toEqual(drawLivePlayer(look, kit, 'run', 0, facing, false, gait, tired).data.subarray(36 * pixels.w * 4));
+        if (action === 'receive') {
+          deepStrictEqual(
+            pixels.data.subarray(36 * pixels.w * 4),
+            drawLivePlayer(look, kit, 'run', 0, facing, false, gait, tired).data.subarray(36 * pixels.w * 4),
+            `Receive legs: ${build}/${head}/${facing}, gait ${gait}, fatigue ${tired}, frame ${frame}`,
+          );
+        }
         // Preparation never paints a second ball.
         expect(Array.from(pixels.data).filter((_, i) => i % 4 === 3 && pixels.data[i - 1] === 255 && pixels.data[i - 2] === 255 && pixels.data[i - 3] === 255).length).toBe(0);
       }
@@ -25,12 +32,25 @@ describe('connected handling artwork (#702)', () => {
     const movements: (Movement | undefined)[] = [undefined, 'drive', 'brake', 'cutForward'];
     for (const build of ['lean', 'athletic', 'stocky'] as const) for (const facing of ['front', 'back', 'side'] as const) for (const tired of [0, 2]) {
       const look = { ...base, build };
-      expect(drawLivePlayer(look, kit, 'dummyHalf', 5, facing, true).data).toEqual(drawLivePlayer(look, kit, 'carry', 0, facing === 'side' ? 'front' : facing, true, -1).data);
+      deepStrictEqual(
+        drawLivePlayer(look, kit, 'dummyHalf', 5, facing, true).data,
+        drawLivePlayer(look, kit, 'carry', 0, facing === 'side' ? 'front' : facing, true, -1).data,
+        `Dummy-half pickup: ${build}/${facing}`,
+      );
       for (const movement of movements) for (const gait of [-1, 0, 3, 8]) {
-        for (const action of ['catch', 'airCatch'] as const) expect(drawLivePlayer(look, kit, action, 5, facing, true, gait, tired, 0, movement).data)
-          .toEqual(drawLivePlayer(look, kit, 'carry', 0, facing, true, gait, tired, 0, movement).data);
-        expect(drawLivePlayer(look, kit, 'pass', 5, facing, false, gait, tired, 0, movement).data)
-          .toEqual(drawLivePlayer(look, kit, 'run', 0, facing, false, gait, tired, 0, movement).data);
+        const context = `${build}/${facing}, gait ${gait}, fatigue ${tired}, movement ${movement}`;
+        for (const action of ['catch', 'airCatch'] as const) {
+          deepStrictEqual(
+            drawLivePlayer(look, kit, action, 5, facing, true, gait, tired, 0, movement).data,
+            drawLivePlayer(look, kit, 'carry', 0, facing, true, gait, tired, 0, movement).data,
+            `${action} to carry: ${context}`,
+          );
+        }
+        deepStrictEqual(
+          drawLivePlayer(look, kit, 'pass', 5, facing, false, gait, tired, 0, movement).data,
+          drawLivePlayer(look, kit, 'run', 0, facing, false, gait, tired, 0, movement).data,
+          `Pass to run: ${context}`,
+        );
       }
     }
   });

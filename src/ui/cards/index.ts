@@ -26,7 +26,7 @@
  * Specialty — type: 'Specialty', tier, effect and price
  */
 import { playerCardTier, starsForOverall } from '../../data/player';
-import { currencyAmount } from '../clubLoop';
+import { currencyAmount, gearIcon } from '../clubLoop';
 import { el } from '../dom';
 import { starsEl, starsLabel } from '../parts';
 import { formatCardPrice, priceBadge } from './price';
@@ -121,6 +121,8 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
   } else {
     if (player?.portraitSrc && state !== 'locked') {
       art.append(el('img', { class: 'nrl-cardpart-portrait', attrs: { alt: '', src: player.portraitSrc } }));
+    } else if (view.gearId) {
+      art.append(gearIcon(view.gearId, { size: 48, locked: state === 'locked' }));
     } else {
       art.append(icon(view.iconPath ?? FAMILY_PATH[view.family], 'nrl-cardpart-icon'));
     }

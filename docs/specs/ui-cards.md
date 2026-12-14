@@ -177,7 +177,7 @@ Mockups `60`–`65` loop each moment. All motion turns into a cross-fade under
 
 | Moment | Timing |
 | --- | --- |
-| Deal and reveal | Cards slide in from the deck 120 ms apart (320 ms ease-out) and flip 260 ms each. Gold waits 400 ms, then flips with a 180 ms white flash, rays and one foil sweep. A tap skips to all face-up. |
+| Deal and reveal | Cards slide in from the deck 120 ms apart (320 ms ease-out) and flip 260 ms each. Gold waits 400 ms, then flips with a 180 ms white flash, rays and one foil sweep. Tapping, scrolling or tabbing to a card turns all cards face up immediately. |
 | Take into the hand | The card lifts 10 px (120 ms), arcs and shrinks into its slot (420 ms, `cubic-bezier(.2,.8,.2,1)`); the slot rings once (300 ms). |
 | Play onto a player | Valid players ring; the card shrinks into the player (380 ms), a ring bursts (400 ms) and the effect tag rises (500 ms) and stays as a NEXT MATCH tag. |
 | Duplicate levels up | The copy slides onto its twin (300 ms), a 120 ms flash, the next pip fills and "LEVEL II" stamps in (200 ms, overshoot). |

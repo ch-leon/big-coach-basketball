@@ -29,6 +29,13 @@ describe('which tier a moment is', () => {
   it('tier 1: a try, a clean line break, a 40/20', () => {
     for (const k of ['try', 'line-break', '40-20']) expect(impactTier(ev(k), popupFor(ev(k)))).toBe(1);
   });
+  it('gives a saving dive time to land, keeping the contact freeze for a hold', () => {
+    for (const detail of ['ankle-tap', 'try-saver']) {
+      const save = ev('tackle', { detail });
+      expect(impactTier(save, popupFor(save))).toBe(1);
+    }
+    expect(impactTier(ev('held-up'), popupFor(ev('held-up')))).toBe(2);
+  });
   it('tier 2: a big hit, a bust, a strip, an intercept', () => {
     for (const k of ['big-hit', 'break-tackle', 'strip', 'intercept']) expect(impactTier(ev(k), popupFor(ev(k))), k).toBe(2);
   });

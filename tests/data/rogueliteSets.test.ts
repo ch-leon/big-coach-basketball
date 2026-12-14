@@ -1,0 +1,56 @@
+import { expect, it } from 'vitest';
+import { CARD_PASS, CARDS, cardDefById } from '../../src/data/cards';
+import { deckCardById, deckCards, LATEST_DECK_VERSION } from '../../src/data/rogueliteDeck';
+import { ROGUELITE_SETS, type DeckSource } from '../../src/data/rogueliteSets';
+import { TRAITS } from '../../src/data/traits';
+import { POSITIONS } from '../../src/data/player';
+
+const sources: DeckSource[] = ['founding', 'library', 'match', 'decree'];
+
+// These are the supported rule paths. Every new kind must add its own
+// play/refusal cases as well as this source and persistence contract.
+const rules: Record<string, { target: string; levels: 1 | 3; sources: DeckSource[] }> = {
+  player: { target: 'resolved recruit', levels: 3, sources: ['founding', 'library', 'match'] },
+  trait: { target: 'squad player', levels: 3, sources: ['founding', 'library', 'match'] },
+  staff: { target: 'appointment', levels: 3, sources: ['founding', 'library', 'match'] },
+  decree: { target: 'team sheet', levels: 1, sources: ['decree'] },
+  sponsor: { target: 'sponsor slot', levels: 1, sources: ['match'] },
+};
+
+it('has permanent, reachable card IDs and valid source, target, face and level policies', () => {
+  const seen = new Set([...CARDS.map(card => card.id), CARD_PASS, 'expired', 'reroll', 'decree-pick']);
+  let previous = 0;
+  for (const set of ROGUELITE_SETS) {
+    expect(Number.isSafeInteger(set.version) && set.version > 0 && set.version >= previous).toBe(true);
+    previous = set.version;
+    expect(set.cards.length).toBeGreaterThan(0);
+    expect(new Set(set.sources).size).toBe(set.sources.length);
+    expect(set.sources.length).toBeGreaterThan(0);
+    expect(set.sources.includes('library')).toBe(set.sources.includes('founding'));
+    for (const card of set.cards) {
+      const rule = rules[card.kind];
+      expect(rule, card.id).toBeDefined();
+      expect(rule.target).toBeTruthy();
+      expect(set.sources.every(s => rule.sources.includes(s))).toBe(true);
+      expect(cardDefById(card.id)).toBeUndefined(); // includes legacy migration aliases
+      expect(seen.has(card.id), card.id).toBe(false);
+      seen.add(card.id);
+      expect(card.id.trim() && card.title.trim() && card.type.trim()).toBeTruthy();
+      if (set.sources.includes('library')) expect(card.id).toMatch(/^[a-zA-Z:-]+$/); // native mirror
+      expect(['common', 'rare', 'gold']).toContain(card.tier);
+      expect(['Squad', 'Club', 'Matchday', 'Special']).toContain(card.family);
+      expect(Number.isFinite(card.weight) && (card.kind === 'decree' ? card.weight === 0 : card.weight > 0)).toBe(true);
+      expect(deckCardById(set.version - 1, card.id)).toBeUndefined();
+      expect(deckCardById(set.version, card.id)).toBe(card);
+      for (const source of sources) {
+        expect(deckCards(LATEST_DECK_VERSION, source).includes(card), card.id).toBe(set.sources.includes(source));
+      }
+      if (card.kind === 'player') expect(POSITIONS).toContain(card.position);
+      if (card.kind === 'trait') expect(TRAITS[card.trait].blurb).toBeTruthy();
+      if (card.kind === 'decree') expect(card.effect.trim()).toBeTruthy();
+    }
+  }
+  expect(previous).toBe(LATEST_DECK_VERSION);
+  const all = [...deckCards(previous, 'match'), ...deckCards(previous, 'decree')];
+  expect(new Set(all.map(def => def.id)).size).toBe(55 + ROGUELITE_SETS.reduce((n, s) => n + s.cards.length, 0));
+});

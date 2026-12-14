@@ -167,9 +167,11 @@ export class LabController {
   /** Coach calls made in the lab, by tick: replayed when the match is rebuilt to seek (#73). */
   readonly calls: CallInput[] = [];
 
-  constructor(factory: LabSimFactory, params: LabParams) {
+  constructor(factory: LabSimFactory, params: LabParams, onStep?: (runner: Runner) => void) {
     this.params = { ...params };
     this.runner = new Runner((seed) => factory(params.home, params.away, seed, params.traits, params.tactics, params.legs, params.bench ?? DEFAULT_ROTATION, params.weather ?? 'clear', this.calls), params.seed);
+    // Install lab observers before the first seek. Replaying a Flag still visits each tick.
+    if (onStep) this.runner.onStep = () => onStep(this.runner);
     if (params.scrum) this.runner.setSpeed(2);
     if (params.tick > 0) { this.runner.seek(params.tick); this.watchClock?.invalidate(); }
   }

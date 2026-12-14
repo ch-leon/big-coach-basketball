@@ -41,13 +41,17 @@ result. Keep it in step with the code: when a constant changes, change the row.
 | `MIN_SPEED` / `MAX_SPEED` | `src/match/core/body.ts` | 6 / 9 m/s | Bounds on top speed from the Speed stat. |
 | `pace.extraPerStat` | `body.ts` | 0.03 m/s | Added per Speed point away from 60, then clamped to 6–9 m/s. The old slope was 0.03; the middle slope is now 0.06, with Speed 60 unchanged at 7.8 m/s. |
 | `ACCEL` | `body.ts` | 9 m/s² | Acceleration and braking cap. Drives the run-on lead (§5 below). |
-| `BODY_RADIUS` | `body.ts` | 0.9 m | Separation radius (nobody stands inside anyone). |
+| `BODY_RADIUS` | `body.ts` | 0.9 m | Separation radius for on-field bodies. |
 | `live.separatePasses` / `live.decideEveryTicks` | `live/knobs.ts` | 2 / 1 | How many times a tick bodies are pushed apart, and how often players re-pick targets: speed knobs, §23. |
 | `live.carrySpeed` | `src/match/league/live/knobs.ts` | 0.95 | Carrier's top speed multiplier. 0.92 halved the tries; keep ≥ 0.94. |
+| `runningLines.on` | `src/match/league/tactics.ts` | 1 | Ordinary carriers can run straight or into a nearby seam based on projected defender movement. |
+| `runningLines.lookaheadS` / `runningLines.minGainM` | `tactics.ts` | 1.2 s / 0.5 m | Forecast window and minimum improvement in closest defender clearance over the existing route. |
 | `live.burstTicks` | `live/knobs.ts` | 16 | After a break, step or fend the carrier sprints (gas permitting) at least this long. The old ×1.15 burst is retired (F2, §10a); `gas.breakBurst` brings it back for experiments. |
 | `live.immuneTicks` | `live/knobs.ts` | 8 | Can't be tackled this long after beating a man. |
 | `live.beatenCooldown` | `live/knobs.ts` | 30 | A beaten tackler sits out before committing again. |
 | `ROLES` (lane / atk / def / pull / defPull) | `src/match/league/roles.ts` | table | Where each of the nine stands in attack and defence; `pull` is how far the lane slides toward the ball. Hooker `defPull` 0.4 keeps him in the line. |
+
+Live separation uses on-field players in their existing order, with locked players held in place. Empty lineup slots and players walking to or serving time in the sin bin stay outside separation. A returning player takes part on his first movement tick back. The ground margins apply to every body. [#1460](https://github.com/ch-leon/nrl-sim/issues/1460)
 
 ## 3. The ruck and the set
 
@@ -151,12 +155,15 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `hangTime` | `ball.ts` | 2√(2·peak / 9.81) | Peaks: long 12 (3.1 s), bomb 20 (4 s), cross-field 13, chip 5, kick-off 18 (16 before #397; Short and Long kick-offs 20), grubber 0.9 (ground). |
 | `RUN_CLOSE_M` / `RUN_IT_ZONE_M` / `RUN_IT_CHANCE` / `ATTACK_KICK_M` | `tactics.ts` | 6 / 40 / 20% / 50 m | **Off value of the last-tackle call only** (`lastTackle.on` 0): run the last inside 6 m; 1 in 5 inside 40. With it on, the `lastTackle.*` table below owns the last and these three are not read. `ATTACK_KICK_M` (territory beyond 50) still shapes `kickWeights`, as does the 40 m line. |
 | Last-tackle call on (`lastTackle.on`) | `lastTackle.ts`; `callLastPlay` in `live/play.ts` | 1 (**0 = off**) | #650 part 1. On: the kicker's last-tackle call is one roll among kick / run it / shift it wide by the weights below, then for a kick `chooseKick`'s roll as before; the second-last's early kick is called at the play-the-ball (below). 0: the call as before #650, no new roll, every seed as a65edf9. |
-| `secondKicker.on` | `lastTackle.ts`, `live/positioning.ts`, `live/restarts.ts` | 1 (0 = legacy single kicker) | The halves split the ordinary last-tackle ruck. The halfback remains the usual option. The onside line can come up at its usual speed once the heel is played. The alternate read uses the normal dummy-half hold and pass with no extra roll. 0 is byte-identical to the previous ruck. Recovery engine revision 12. |
+| `secondKicker.on` | `lastTackle.ts`, `live/positioning.ts`, `live/restarts.ts` | 1 (0 = legacy single kicker) | The halves split the ordinary last-tackle ruck. The halfback remains the usual option. The onside line can come up at its usual speed once the heel is played. The pressure read takes priority over the rotation roll. |
+| `secondKicker.rotation` / `secondKicker.bootPerPoint` | `lastTackle.ts` | 0.38 / 0.006 | Chance to pass to an available alternate, adjusted per point of kicking advantage over the halfback. Big Boot contributes ten points per trait multiplier. |
+| `lastTackle.ownFortyLong` / `lastTackle.repeatGrubber` | `lastTackle.ts` | 3 / 1.8 | Extra long kick weight behind the marked 40 and multiplier for grubbers when ahead within 16 m. |
+| `wingBomb.openM` | `tactics.ts` | 14 m | Distance across from centre when the sweeper is at least `cornerM` off centre and no corner chase is on. |
 | `secondKicker.laneM` / `secondKicker.halfbackDepthM` / `secondKicker.fiveEighthDepthM` | `lastTackle.ts`, `live/positioning.ts` | 6 / 3 / 6 m | Both halves aim for this lateral distance from dummy-half, with separate depth targets behind him. The five-eighth needs to be behind the halfback, across the dummy-half and in the ordinary receiver window at the read. |
 | `secondKicker.lookAheadS` / `secondKicker.closingSpeed` | `lastTackle.ts`, `live/restarts.ts` | 0.4 s / 0.6 m/s | Project eligible non-marker defenders' current movement this far ahead. Beyond `live.sprintCloseM`, the halfback reads pressure only from a defender moving upfield toward him at this speed or faster whose projected distance is smaller. |
 | `secondKicker.pressureM` / `secondKicker.extraSpaceM` | `lastTackle.ts`, `live/restarts.ts` | 17 / 3 m | The halfback is pressured if a closing or close eligible defender projects within 17 m. The five-eighth needs 3 m more projected room at equal Kicking and Big Boot. |
 | `secondKicker.kickingPerPointM` / `secondKicker.bigBootM` | `lastTackle.ts`, `live/restarts.ts` | 0.06 / 1 m | The five-eighth's advantage in Kicking and Big Boot reduces the extra room needed, up to half of `extraSpaceM`. The halfback's advantage raises that threshold by the same amounts. |
-| Zone weights (`lastTackle.zones.<zone>.kick / run / pass`) | `lastTackle.ts` | own 20 1 / 0.025 / 0.025 · own half 1 / 0.05 / 0.06 · midfield 1 / 0.07 / 0.11 · attacking half 1 / 0.15 / 0.15 · red zone 1 / 0.18 / 0.18 | The share of each is its weight over the three. Raise a run or pass weight for more of it in that zone. The old "1 in 5 inside 40" is folded into the attacking-half and red-zone run weights (the kicker's own run is now about 1 in 8 there, with as many passes wide; darts and a kicker not there to take it add more runs). These are the first cut's run and pass weights × 0.6: at full strength All-out won 55.8% (400 seeds both ways). |
+| Zone weights (`lastTackle.zones.<zone>.kick / run / pass`) | `lastTackle.ts` | own 20 1 / 0.025 / 0.025 · own half 1 / 0.05 / 0.06 · midfield 1 / 0.07 / 0.11 · attacking half 1 / 0.15 / 0.15 · red zone 1 / 0.22 / 0.22 | The share of each is its weight over the three. Raise a run or pass weight for more of it in that zone. The old "1 in 5 inside 40" is folded into the attacking-half and red-zone run weights (the kicker's own run is now about 1 in 8 there, with as many passes wide; darts and a kicker not there to take it add more runs). These are the first cut's run and pass weights × 0.6: at full strength All-out won 55.8% (400 seeds both ways). |
 | `lastTackle.closeM` | `lastTackle.ts` | 6 m | Inside this the kick weight is 0: run or pass only (was `RUN_CLOSE_M`, which ran every one). |
 | Style lean (`lastTackle.presets.<preset>.kick / pass`) | `lastTackle.ts` | Tight 1.15 / 0.8 · Balanced 1 / 1 · Expansive 0.8 / 1.6 · Kick-chase 1.8 / 0.6 · All-out 0.6 / 1.6 | × the zone's kick and pass weights (run ×1). Kick-chase kicks the last most, All-out least; the kick type is still the preset's `kickBias`. |
 | `lastTackle.lateS` / `lastTackle.trailRun` / `lastTackle.leadKick` | `lastTackle.ts` | 60 s / ×2 / ×2 | In the match's last 60 s (or golden point) a side behind doubles its run and pass weights, a side in front its kick weight. 1 / 1 neutralises these baseline weights. |
@@ -183,7 +190,7 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `wingBomb.on` / `wingBomb.fromM` | `tactics.ts`, `live/kicks.ts` | 1 / 38 m | Ordinary bombs in the attacking half, at most this far from the try line, can aim to a winger's corner. 0 restores the fullback aim. The fullback reads the same aim in the wind-up and the kicker checks the chase again at the boot. Recovery engine revision 11. |
 | `wingBomb.cornerM` / `wingBomb.scatterM` | `tactics.ts`, `live/kicks.ts` | 10 / 4 m | The target is 10 m short of the try line and 10 m in from touch, with ±2 m on both axes from the bomb's existing accuracy roll. A landing closer to the try line is further in from touch. |
 | `wingBomb.wingM` / `wingBomb.turnS` | `tactics.ts`, `live/kicks.ts` | 18 m / 0.35 s | The winger must be within 18 m of touch, onside and free to chase. His estimated travel uses the flight time less 0.35 s and accounts for his legs, gas and acceleration. He needs to reach `kickContest.bomb.contestM` from the landing. The wider arrival margin decides if either winger can make it. |
-| `wingBomb.closeWeight` | `tactics.ts`, `live/play.ts` | 0.20 | On the last tackle within 22 m, once the kicker has chosen to kick, add this weight to the bomb if a winger can chase the nominal corner. The other kick weights total 1.00 before the usual preset bias. Uses the existing kick-type roll. |
+| `wingBomb.closeWeight` | `tactics.ts`, `live/play.ts` | 0.55 | On the last tackle within 22 m, once the kicker has chosen to kick, add this weight to the bomb if a winger can chase the nominal corner. The other kick weights total 1.00 before the usual preset bias. Uses the existing kick-type roll. |
 | `live.kickCatchReach` | `live/knobs.ts` | 2.5 m | Whoever is nearest within this takes a kick (nominated man −0.3 m). |
 | `live.dropChance` / `live.dropPressured` | `live/knobs.ts` | 6% / 18% − (Skill − 50)/300 | Spill under a kick. |
 | `kickReturn.on` / `kickReturn.burstTicks` | `live/kickReturn.ts`, `live/kicks.ts` | 1 / 20 ticks (1 s) | A clean ordinary long punt or bomb catch with room can set up the return. The burst starts after the existing catch hold, uses normal gas and grants no tackle immunity. 0 for either knob restores legacy movement and RNG. Standalone recovery engine revision 14. |
@@ -191,6 +198,7 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `kickReturn.readS` / `kickReturn.clearanceM` | `live/kickReturn.ts` | 0.35 s / 1.8 m | Read the chase this far along each defender's current movement and pick the run with the most clearance. It needs more than 1.8 m. |
 | `kickReturn.supportWideM` / `kickReturn.supportDepthM` | `live/kickReturn.ts`, `live/positioning.ts` | 4 / 2.5 m | The two nearest available players run to points this far on either flank and behind the catcher. If both start at least half the width to one side and have room, or the catcher is near touch, space them this far apart on the same side. |
 | `live.fullbackDeepM` / `live.fullbackLastM` | `live/knobs.ts` | 16 / 24 m | Fullback depth behind the line; he goes to the landing spot as the kicker shapes. |
+| `live.fullbackEarlyPull` | `live/knobs.ts`, `live/positioning.ts` | 0.25 | Share of the ball's lateral offset from centre that a fullback covers while holding his depth during ordinary open play (not inside a tackle or ruck) on every tackle except the last two (tackles 1–3 of a five-tackle set). Lower values hold him closer to the middle until he is committed. |
 | `live.chaseThroughM` | `live/knobs.ts` | 2 m | Chasers run flat out until this close. |
 | `live.grubberChaseFromM` | `live/knobs.ts` | 24 m | Inside this, the wingers start the grubber chase on the second-last tackle. The fullback joins once the kick is aimed. 28 m (25 Oct, first cut) put a try on too many of them. |
 | `live.grubberChaseDepthM` | `live/knobs.ts` | 10 m | The chase does not sit closer than this to the try line until the kick is aimed. |
@@ -314,8 +322,8 @@ Tests: `tests/match/league/presets.test.ts` (direction of each preset, §7 bands
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `POPUP_MS` / `POPUP_BIG_MS` | `src/match/view/popups.ts` | 1200 / 1700 ms | Pop-up life. |
-| `TIER1_MS` / `TIER1_FACTOR` / `TIER1_RAMP_MS` | `impact.ts` | 900 ms × 0.35, 250 ms ramps | Tier 1 impact (#631): a try, a clean line break, a 40/20. Real time, so about 0.4 s of sim time. The factor eases down over the first 250 ms and back up over the last 250 ms (`slowFactorAt`), and the camera closes in. Replaces the single 320 ms × 0.3 beat. |
-| `FREEZE_MS` / `SHAKE_MS` / `SHAKE_PX` | `impact.ts` | 90 ms / 110 ms / 4 px | Tier 2 impact (#631): a big hit, a bust, a strip, an intercept. The freeze stops the sim clock for 90 real ms on the contact tick (`Runner.freeze`); the shake throws the picture 4 screen px at any zoom (`shakeIntensity` divides out Phaser's zoom²); the contest layer puffs dust at the contact point. Every other big pop-up (regather, run-down, penalty, field goal, charge-down, sin bin) is tier 3: the pop-up alone. Under prefers-reduced-motion none of the freeze, shake or slow-motion plays. |
+| `TIER1_MS` / `TIER1_FACTOR` / `TIER1_RAMP_MS` | `impact.ts` | 900 ms × 0.35, 250 ms ramps | Tier 1 slows a try, a clean line break, a diving save or ankle tap, and a 40/20 (#631, #1284). Real time, so about 0.4 s of sim time. The factor eases down over the first 250 ms and back up over the last 250 ms (`slowFactorAt`), and the camera closes in. Replaces the single 320 ms × 0.3 beat. |
+| `FREEZE_MS` / `SHAKE_MS` / `SHAKE_PX` | `impact.ts` | 90 ms / 110 ms / 4 px | Tier 2 applies to a big hit, a bust, a strip, an intercept and a held-up (#631). The freeze stops the sim clock for 90 real ms on the contact tick (`Runner.freeze`); the shake throws the picture 4 screen px at any zoom (`shakeIntensity` divides out Phaser's zoom²); the contest layer puffs dust at the contact point. Every other big pop-up (regather, run-down, penalty, field goal, charge-down, sin bin) is tier 3: the pop-up alone. Under prefers-reduced-motion none of the freeze, shake or slow-motion plays. |
 | `KEY_CAP_IN_MS` / `KEY_CAP_OUT_MS` | `livePlayback.ts` | 35 ms / 600 ms | Time constants of a key moment's speed cap (#631): it settles in about 100 ms, so a break is not under way before the slow-down, and is released over about 1.5 s. `PACE_BLEND_MS` still eases the ×1 / ×2 dead-time pace. |
 | `WORDS` / `KICK_WORDS` / `TRAIT_COLOR` | `popups.ts` | table / `#d9a5ff` | What is shouted, and the trait line's colour. |
 | `BASE_LIFT` / `DRIFT` / `POOL` | `src/match/view/popupLayer.ts` | 40 px / 12 px / 6 | Pop-up placement over the player and how many at once. |
@@ -342,10 +350,12 @@ Tests: `tests/match/league/presets.test.ts` (direction of each preset, §7 bands
 | `WORKHORSE_TACKLES` | `traitLayer.ts` | 3 | His third tackle of a set draws the horseshoe. A set ends on any change of possession or stoppage (`SET_ENDS`). |
 | `JETS_STREAK_MULT` / `JETS_DUST_PUFFS` / `JETS_DUST_GAP` | `sprintLayer.ts` | ×3 / 4 / 10 px | A Jets sprinter's streak is 3 times the plain one, in the trait colour, with 4 dust puffs 10 screen px apart laid by his odometer. |
 | `trailStyle` | `kickLayer.ts` | plain 5/3 px white; Big Boot 9/5 px `#d9a5ff` | Big Boot's trail is wider and in the trait colour. The kick is already longer in the sim. **Assumed (needs Leon)**: the look. |
-| `REPLAY_SECONDS` / `REPLAY_OFFER_MS` / `REPLAY_TICKS` | `src/match/view/replay.ts` | 8 s / 8000 ms / 160 ticks | A try's replay (N15.5): a small **Replay try** chip docked under the scoreboard (#348 M5) counts down eight real seconds; the count stops, and the chip hides, while the half-time card, a sheet or the full-time report is open (#341). Tapping re-simulates the 160 ticks before the try and plays them at ×1. One replay per try. **Assumed (needs Leon)**: eight seconds, one each, ×1. |
+| `REPLAY_SECONDS` / `REPLAY_OFFER_MS` / `REPLAY_TICKS` | `src/match/view/replay.ts` | 8 s / 8000 ms / 160 ticks | The replay button counts down eight real seconds after a try, a try-saver, a held-up, a 40/20 or a successful field goal. Cards and sheets hide the button and stop the count. Tapping re-simulates up to 160 ticks through the end of the move, including the landing after a dive. One replay per highlight at ×1 (#1284, N15.5). |
+| Last-minute calls and asides | `src/match/view/highlights.ts` | final 60 s of regulation, one aside per half | The scoring cue uses Nines points and the current possession. The replay caption gives game context priority. No asides after the siren, in the last minute or in golden point. |
 | `REPLAY_ZOOM` | `replay.ts` | 1 | The replay's camera, centred on the ball. Wider than the match's 2; the same floor a kick's framing uses. **Assumed (needs Leon)**: how wide. |
 | `REPLAY_BLOCK_MS` | `replay.ts` | 300 ms | The re-sim on the main thread, when no Worker is there, may block the page this long. The Worker path times only the hand-off. |
 | `POPUP_EDGE` / `POPUP_HALF_W` / `POPUP_LINE_H` / `POPUP_GAP` | `src/match/view/popups.ts` | 8 / 64 / 22 / 2 screen px | A pop-up is clamped inside the camera (N15.6, finding 4). The text hangs up from its anchor; at ×8 a 40 px lift over a man near the top used to leave the screen. Two shouts pulled onto the same edge drop apart by `POPUP_GAP`; a trait line stays on its shout. **Assumed (needs Leon)**: the inset. |
+| `popupSafeView` | `src/match/view/popups.ts` | 100 CSS px on screens up to 450 px tall | Keeps corner calls below the score and tackle count with Larger text. The inset takes at most a third of the picture. |
 | `CONTEST_MS` / `DRIVE_DUST_M` / `BREAK_SPAN_M` | `src/match/view/contestLayer.ts` | 800 ms / 1 m / 12 m | A big hit puffs dust a metre behind the carrier (the sim already drove him `LIVE.driveBack`, 2.5 m; the view does not move him again). A line break flashes across 12 m of the defensive line, on the point where it broke, not on the sprinter's feet as he runs off it. It fades over the last 280 ms. **Assumed (needs Leon)**: the look, and that the shove is the big hit rather than a new metre of wrestle. |
 | `REF.offM` / `REF.ballShare` / `REF.farRoomM` / `REF.swingM` | `src/match/view/officials.ts` | 8 m / 0.15 / 6 m / 10 m | The referee (#642), placed by a pure function of the snapshot (`refereeSpot`): 8 m off the play, which is 15% the ball and 85% the middle of all eighteen bodies (so a pass or a kick moves him at a man's pace). Punts into space (#650) moved play closer to his original 6 m position more often, so the stand-off went to 7.25 m. Open-side shifts bring play back across him, and 8 m keeps the same clearance and overlap bounds. The split last-tackle ruck stands the halves either side of that spot. He stands on the far side of it (behind the ruck from the camera), and swings round to trail it along the field when play is within 6–16 m of the far touchline. Under 1.6 m a tick over seeds 1 to 84 (worst 1.37 m, a penalty restart; it was 1.71 m at the heel before #682 and 2.7 m before #680) except when the ball or the sides are put on a mark. Across a heel (#682) the ball he reads slides to the dummy half over the roll, the push off the rolling ball fades out and the push off the dummy half fades in over his hold (`LIVE.rollTicks`, `LIVE.dhHoldTicks`; read off the dummy half's `poseUntil` and `caughtTick`), so the ball's snap onto him does not step his spot. **Assumed (needs Leon)**: where he stands. |
 | `REF.clearM` / `REF.fadeM` | `officials.ts` | 2.5 m / 1.5 m | He is pushed off the carrier to 2.5 m (it was 3.5 m: the ball snaps 2 to 5 m onto a new holder in a tick and the push stepped by up to its peak, which was the dart of #680); the push fades out within 1.5 m of him, so a ball running straight through his spot swings him round it instead of jumping him across (inside 2.5 m on about 2% of carried ticks). Should he stand over the carrier on screen, he is drawn behind him (`refCoversCarrier`, about 4 to 5% of carried ticks). Signals: an arm up while a try is given (a scorer has `tryTick`), pointing during a penalty. His strip is the one of `REFEREE_STRIPS` (lime, pink, cyan, orange, black) furthest from both kits worn (`refereeKit`, `src/art/match/bench.ts`). |
@@ -446,17 +456,20 @@ Tests: `tests/match/league/fatigue.test.ts`, `tests/match/league/heldUp.test.ts`
 | `cornerCover.on` | 1 (**0 = off**) | 0 keeps ordinary positioning and contact, with no extra roll. With it off, the event stream matches the previous engine (revision 20). |
 | `cornerCover.readFromM` / `cornerCover.touchM` | 28 / 15 m | Goal-line and touchline bounds for the fullback to read a clear run at the corner. |
 | `cornerCover.fromM` / `cornerCover.reachM` | 10 / 2.7 m | A dive is eligible up to 10 m short of the line and only when the fullback is actually within 2.7 m. |
+| `cornerCover.readPerPoint` | 0.003 | Extra chance per point of defence over footwork. |
+| `cornerCover.tapWindow` / `cornerCover.stumbleM` | 0.22 / 2 m | The next 22 percentage points after a clean save give an ankle tap if the runner can stumble this far and stay short. |
 | `cornerCover.frontCos` | 0.8 | Defenders arriving more squarely in front than this cosine use the ordinary contact contest. |
-| `cornerCover.base` / `cornerCover.perMs` / `cornerCover.reachCost` | 0.53 / 0.055 / 0.20 | Start at 53%, add 5.5 percentage points per m/s the fullback is quicker, subtract 20 points at full reach scaled by the gap, and clamp to 0–100%. |
+| `cornerCover.base` / `cornerCover.perMs` / `cornerCover.reachCost` | 0.61 / 0.055 / 0.20 | Start at 61%, add 5.5 percentage points per m/s the fullback is quicker, subtract 20 points at full reach scaled by the gap, and clamp to 0–100%. |
 
 ### 11.2 Goal-line stands (#657)
 
 The knobs in `src/match/league/goalLineStand.ts` take full effect on the third straight
-fresh set within 20 m and half effect on the second. Only play near the line uses them.
+fresh set within 20 m and half effect on the second, when the banner appears. Only play near the line uses them.
 
 | Knob | Value | Effect |
 |---|---:|---|
 | `goalLineStand.on` | 1 | 0 disables the counts, cues and adjustments. The opt-out adds no draws and restores the previous match. |
+| `goalLineStand.announceSet` | 2 | Count and announce the stand at this consecutive start. The pressure still peaks on set three. |
 | `goalLineStand.zoneM` | 20 m | Furthest fresh set start from the attacked line to qualify, inclusive. The same distance gates pressure during the set. |
 | `goalLineStand.compression` | 0.30 | Free line defenders aim this fraction of the way from their normal lane toward the ruck. |
 | `goalLineStand.defenceLegs` | 0.40 | Fractional extra cost of defensive running, contact and wrestling. |
@@ -656,8 +669,8 @@ interchange (§14). All of it is `src/match/league/touch.ts`, played out in `liv
 | `touch.findTouch.own20` / `.ownHalf` / `.midfield` / `.attackingHalf` / `.redZone` | `src/match/league/touch.ts` | 0.6 / 0.5 / 0.35 / 0.15 / 0 | How often a territory kick goes for touch, by the kicker's zone (else to the fullback as before). |
 | `touch.touchInsideM` / `touch.touchScatterM` | `touch.ts` | 4 / 5 m | A touch-finder aims to land 4 m in, ± 5 m (× Big Boot accuracy): past the line is out on the full (about one in ten). |
 | `touch.touchRollM` | `touch.ts` | 9 m | A touch-finder rolls on 9–13 m after it lands (other kicks 4–8 m). |
-| `touch.fortyTwenty` / `touch.fortyTwentyTrait` | `touch.ts` | 0.08 / 0.2 | On the last behind his own marked 40 (`lineM(40)` from his line), the 40/20 attempt rate, plus this per level of Big Boot or Playmaker. On the 60m default (10 Dec 2026, 1000 seeds) about 0.08–0.09 come off a match, against 0.17–0.20 on 80m. A sweep (runs `20261210-070141-field60-fortytwenty-sweep` and `-sweep-2`, 500 seeds) puts 0.48 at 0.12–0.16 and 0.64 at 0.15–0.19, with no starred change to tries or points; left at 0.08 because the knob is not field-relative and moving it reshuffles the 100m-pinned tests. |
-| `touch.fortyTwentyLandM` / `touch.fortyTwentyInsideM` | `touch.ts` | 26 line metres / 3 m | Where a 40/20 attempt lands: `lineM(26)` from the line (6 line metres past their 20: 26 m on 100 m, 20.8 m on 80 m, 15.6 m on 60 m), 3 m in from touch (physical). It then rolls on `touch.touchRollM` (physical). |
+| `touch.fortyTwenty` / `touch.fortyTwentyTrait` | `touch.ts` | 0.90 / 0.2 | Attempt probability on an eligible last-tackle long kick, plus the Big Boot and Playmaker boosts. The kick must bounce into touch inside the marked 20. |
+| `touch.fortyTwentyLandM` / `touch.fortyTwentyInsideM` | `touch.ts` | 23 line metres / 3 m | Aim 3 marked metres outside their 20 and 3 physical metres inside touch. The bounce determines where it crosses. |
 | `touch.grubberLongM` | `touch.ts` | 6 m | A grubber runs on up to this far past its spot; past the dead-ball line it is dead. Was 9; with a spot 3 m into the in-goal, 6 keeps a close-in grubber short of the dead-ball line. |
 | `touch.grubberInfield` | `touch.ts` | 0.4 | Share of the grubber's aim pulled back from the chasing winger toward the kicker (0 = on the winger). |
 | `touch.grubberMissM` | `touch.ts` | 14 m | Scatter either side of that lane. |
@@ -723,7 +736,7 @@ AGAIN!** over the tackler; the commentary says why. Sin bins later (BAK-206 B7).
 | `penalty.offside.slide` / `.rush` / `.compressed` | `penalties.ts` | 0.008 / 0.02 / 0.006 | Offside as the ball is played, by the defence preset. |
 | `penalty.advantageTicks` | `penalties.ts` | 70 ticks (3.5 s) | Maximum play-on window after ordinary offside with the attack still in possession. Set to 0 for the immediate penalty. With it off, the event stream matches the previous engine (revision 22). |
 | `penalty.advantageGainM` | `penalties.ts` | 8 m | Forward ground a carrier gains from the original mark to take the advantage. Line breaks and tries also take it. |
-| `penalty.highShot` / `penalty.highShotHothead` | `penalties.ts` | 0.002 / 0.03 a level | A high shot in a made tackle. |
+| `penalty.highShot` / `penalty.highShotHothead` | `penalties.ts` | 0.008 / 0.03 a level | A high shot in a made tackle. |
 | `penalty.goalPoints` | `penalties.ts` | 2 | A penalty goal. |
 | `penalty.shotMin` / `.shotLateS` / `.shotBehind` / `.shotAhead` / `.shotHalfEndS` | `penalties.ts` | 0.6 / 233 s / 6 / 1 / 20 s | When the captain takes the shot. `shotLateS` was 300 (the last five minutes of 18:00); 300 × 7/9, rounded. |
 | `penalty.tapInsideM` | `penalties.ts` | 25 m | Else: tap inside this, kick for touch beyond. |
@@ -1006,7 +1019,7 @@ fingerprints unchanged). The AI coach doesn't make them.
 | `calls.gang.tackles` | `calls.ts` | 2 | Gang tackle lasts this many tackles. |
 | `calls.grubberInsideM` | `calls.ts` | 25 m | Grubber is on with the ball this close to their line (from tackle 4, `calls.lastFrom`); the last-tackle kick is a grubber. |
 | `calls.fortyTwentyFromM` | `calls.ts` | `FIELD_LENGTH` − `lineM(40)`: 36 m on 60 m (48 on 80, 60 on 100) | 40/20 is on with the ball at least this far from their line (behind his own marked 40), from tackle 4. |
-| `calls.fortyTwenty.reachM` / `.scatter` | `calls.ts` | 35 m / 0.6 | The called 40/20 lands `lineM(touch.fortyTwentyLandM)` (15.6 m on 60 m, 26 m on 100 m) from their line, but no further from the kicker than this (× Big Boot distance × the wind); scattered this much × his accuracy (the sim's own 40/20 attempt: 0.6). It is offered only in reach: the ball no further from their line than their marked 20 (`lineM(20)`) + `touch.touchRollM` (the shortest roll on) + this, 56 m on 60 m (64 m on 100 m) for a kicker with no Big Boot in no wind; on 60 m only the last 4 m in front of his own line are out of reach. A kick the last carry took out of reach is said as a kick for touch. |
+| `calls.fortyTwenty.reachM` / `.scatter` | `calls.ts` | 35 m / 0.6 | The called 40/20 lands `lineM(touch.fortyTwentyLandM)` (13.8 m on 60 m, 23 m on 100 m) from their line, but no further from the kicker than this (× Big Boot distance × the wind); scattered this much × his accuracy (the sim's own 40/20 attempt: 0.6). It is offered only in reach: the ball no further from their line than their marked 20 (`lineM(20)`) + `touch.touchRollM` (the shortest roll on) + this, 56 m on 60 m (64 m on 100 m) for a kicker with no Big Boot in no wind; on 60 m only the last 4 m in front of his own line are out of reach. A kick the last carry took out of reach is said as a kick for touch. |
 | `calls.penaltyShotMin` | `calls.ts` | 0.35 | Take the two / Tap and go are offered on a penalty won when the shot at goal from the mark is at least this likely ("too far out"). |
 | `calls.paid.gangM` | `calls.ts` | 10 m | Gang tackle paid off when its two tackles give up less than this (or the defence wins the ball). Display only. |
 | `CALLS.unlocks` | `calls.ts` | +Offload, Gang tackle · +Grubber, Take the two, Tap and go · +40/20 | #396's calls by Coach's Office level (1, 2, 3), in the full list in the row above. Not a number, so not a harness knob. |
@@ -1055,7 +1068,9 @@ below his rating: every stat on his roster entry is scaled by his fit for the sl
 sim sees the lesser player he is there, and the screen shows that rating. Related positions
 (the small cost): fullback, winger and centre with each other; the two halves; five-eighth
 and fullback; halfback and hooker; prop, second-row and lock with each other; hooker and
-lock. Auto pick tries every fit man in every slot and takes the pairings best rating first,
+lock. Auto pick counts the next injury recovery step, including worn-in Strapping Tape.
+Bans still apply at kickoff and away players stay unavailable.
+Auto pick tries every fit man in every slot and takes the pairings best rating first,
 so a natural keeps his slot ahead of a better man moved there unless the gap is wide
 (a 65 lock, with no slot of his own in Nines, beats a 50 natural winger at 52). Rival
 coaches auto-pick the same way, so both sides pay for a man out of position. These are
@@ -1063,9 +1078,15 @@ not harness knobs (`sideSheet` builds flat sheets with a natural in every slot).
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `FIT.same` | `src/systems/lineup.ts` | 1 | A man in his own position keeps his rating. |
+| `FIT.same` | `src/systems/lineup.ts` | 1 | Full rating in his natural position and at prop if he has learned it. |
 | `FIT.related` | `lineup.ts` | 0.92 | A related position (centre ↔ winger, the two halves, prop ↔ second-row…). |
 | `FIT.unrelated` | `lineup.ts` | 0.8 | Anything else (a prop at halfback). |
+
+[Make me a prop](club-mini-missions.md#make-me-a-prop) uses `playerFit` for the
+recruit's earned role. During the mission, `statsAt` keeps the exact ×0.92
+on his prop sheet until the display rounds the average. Rounding every bar
+first would turn Hunter’s 38.41 into 38.5 and show 39. Other players and
+older parked matches keep their existing rounding.
 
 Measured: the standard plan is unchanged by construction (flat sheets); run
 `20261019-190113-standard` on this branch matched the previous run within luck.
@@ -1074,6 +1095,43 @@ Tests: `tests/systems/lineup.test.ts`, `tests/systems/matchday.test.ts` (the lin
 side that runs out), `tests/core/save.test.ts` (v10 → v11).
 
 ## 22. Sin bins and professional fouls (#71; BAK-206 B7)
+
+### Handbags (#329)
+
+The Labs switch snapshots the rule at kick-off. It defaults off. In the match
+lab, use `#lab?seed=54&knobs=scuffle.on:1,scuffle.bigHit:1,scuffle.high:1,scuffle.ruck:1`
+to reach it quickly. A scripted match can request one eligible incident without
+enabling any random ones. The ordinary game never draws from the scuffle stream.
+
+- `scuffle.high` 0.14, `bigHit` 0.03 and `ruck` 0.003 for a multi-defender
+  wrestle. Multiply the base by 1 plus 0.55 per Hothead, 0.25 for a Hitman
+  tackler and 0.25 within six points. Cap at one incident per match. Neither
+  side can already be at its bin limit. No advantage, siren or golden point.
+- On the phone, drag, hold Brace or tap Swing. The rival winds up for 520 ms
+  before a swing every 1.2 s. A swing lands after 130 ms and takes 670 ms to
+  reset. The whistle comes at two clean exchanges or six seconds. Ties stand.
+  Skip uses an independent draw keyed by seed and tick. A 14% draw comes first,
+  then a 50% chance plus 0.004 per point of Strength difference and 0.14 per
+  full bar of legs difference, clamped to 10–90%.
+- The referee bins both players for the usual term. A high shot keeps its
+  original mark. Otherwise the instigator gives away the penalty. A winner
+  gets one big hit on the momentum line and +0.025 to the break chance on
+  carries in its next attacking set. No lift on a draw.
+- In `20261212-130919-handbags-contact`, 128 seeds per side pairing, a 0.03
+  big-hit trigger gave 33 scuffles in even 60 v 60 games and 39 in Reapers v
+  Stingrays. Check the penalty and scoring trade-off before any wider rollout.
+
+### Grand Final Week only (#1326)
+
+The live prologue subclass reserves the first return of each half for a
+directed passage. The opening hit puts Redcliffe 35 m out on tackle two.
+The high shot comes 19 m out and 3 m off centre after the change of ends.
+The two runners converge over 26 ticks, the first recovery over 16. The first
+half holds both bin places for the second return, while penalties still stand.
+After the scuffle ordinary discipline applies. No scoring constants change.
+See [the two passages and recovery](demo-prologue.md#saturday-under-lights-1326).
+
+### The ordinary bin
 
 A penalty can send the offender to the sin bin for `bin.minutes` of match clock (four: the
 same share of a 14-minute match as five was of 18; not the thirteen-a-side ten; the issue's "10 sim-minutes" was written for an
@@ -1095,10 +1153,10 @@ the knobs play the same match as the default until a bin would have happened.
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `bin.minutes` | `src/match/league/sinbin.ts` | 4 | Match clock a binned man sits out (carries over half-time). Was 5; 5 × 7/9 ≈ 3.9, and 4/14 is the same share as 5/18 within a point. |
-| `bin.base` | `sinbin.ts` | 0.05 | A penalty anywhere else is a bin this often… |
-| `bin.redZone` / `bin.redZoneM` | `sinbin.ts` | 0.25 / 20 m | …one inside the offender's own 20 this often… |
+| `bin.base` | `sinbin.ts` | 0.18 | A penalty anywhere else is a bin this often… |
+| `bin.redZone` / `bin.redZoneM` | `sinbin.ts` | 0.42 / 20 m | …one inside the offender's own 20 this often… |
 | `bin.repeat` | `sinbin.ts` | 0.2 | …plus this per earlier penalty his side conceded in its own 20. |
-| `bin.highShot` | `sinbin.ts` | 0.3 | A high shot. |
+| `bin.highShot` | `sinbin.ts` | 0.65 | A high shot. |
 | `bin.hitman` / `bin.hothead` | `sinbin.ts` | 0.05 / 0.05 a level | More for a Hitman or a Hothead. |
 | `bin.maxOut` | `sinbin.ts` | 1 | Men a side can have in the bin at once. |
 | `bin.shortBroken` / `bin.shortStep` | `sinbin.ts` | 0.06 / 0.08 | Against a defence a man short: extra bust and step chance. |
@@ -1504,10 +1562,11 @@ catcher's Skill for both the bomb and the Short kick-off's regather (#397,
 | Knob | File | Value | Effect |
 |---|---|---|---|
 | `kickContest.bomb.contestM` | `kickContest.ts` | 3 m | A bomb is contested when a chaser and a catcher are both this close as it lands, whoever is nearer. With only one side under it, it is a catch (`live.dropChance` / `dropPressured`) or a regather as before. A chaser is under almost every bomb: 3, 4 and 5 m measured the same. |
-| `kickContest.bomb.won` | `kickContest.ts` | 11% + 0.2%/pt (chaser's Speed − catcher's Skill), 5–25% | Won back: the chaser taps it back, a fresh set (REGATHER! / TAPS IT BACK!). |
-| `kickContest.bomb.spill` | `kickContest.ts` | 16% + 0.2%/pt, 8–32%, × `weather.rainHandling` in rain | Of the rest, spilled. Forward off his hands it is a knock-on, the kicking side's ball; back or sideways a scramble. Kick-off and drop-out spills stay loose for anyone. |
+| `kickContest.bomb.won` | `kickContest.ts` | 16% + 0.2%/pt (chaser's Speed − catcher's Skill), 5–25% | Won back: the chaser taps it back, a fresh set (REGATHER! / TAPS IT BACK!). |
+| `kickContest.bomb.spill` | `kickContest.ts` | 19% + 0.2%/pt, 8–32%, × `weather.rainHandling` in rain | Of the rest, spilled. Forward off his hands it is a knock-on, the kicking side's ball; back or sideways a scramble. Kick-off and drop-out spills stay loose for anyone. |
 | `kickContest.bomb.peak` / `bootPeakM` / `perPeakM` | `kickContest.ts` | 20 m · +2 m a level of Big Boot · +0.5% won and spilled per metre over 20 | Height of a bomb (hang 4.0 s; 4.6 s with Big Boot III): the chase is under it longer. |
 | `kickContest.bomb.kickChase` | `kickContest.ts` | +3% | A Kick-chase side's chasers, won and spilled. |
+| `kickContest.grubber.forceDropOut` | `kickContest.ts` | 1 | When the defence wins and grounds the ball, restart with a drop-out. Set to 0 to replay the old 20 m tap. |
 | `kickContest.grubber.raceM` | `kickContest.ts` | 14 m | A grubber at rest in the in-goal is raced for when the attacker quickest to it is this close; otherwise it is the defender's alone to gather (grounded or run out, as any kick in-goal). |
 | `kickContest.grubber.bounceS` | `kickContest.ts` | 0.45 s | Each man's time to the ball (distance ÷ top speed) decides the race; the bounce moves the gap by up to this either way, so a man 0.45 s quicker always wins and a dead heat is a coin toss. The attacker first is a regather and the try; the defender grounds it for a 20 m restart. 0.3 and 0.6 measured the same. |
 | `kickContest.grubber.kickChaseS` | `kickContest.ts` | 0.15 s | A Kick-chase side's edge in the race. |

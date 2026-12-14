@@ -1,3 +1,5 @@
+import { revision33Odds } from '../helpers/revision33';
+import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
 import { readFileSync } from 'node:fs';
@@ -96,10 +98,10 @@ describe('AI personas (#534)', () => {
     const season = loop.seasons[0]!;
     expect(season.clubLoop).toBeDefined();
     // Seed 7919, 13 weeks: 3 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
-    // (36) is the one day it can afford, booked once, for +30. Keeping the jet-ski post
-    // personal adds another 30 in the revised deck.
+    // (36) is the one day it can afford, booked once, for +30. With mentoring (#1359)
+    // drawn in week 5, "Send him a snag" in week 10 adds the other 60.
     // No Sponsor Board, so no sit-down (#1025) touches these.
-    expect(season.clubLoop).toEqual({ supporters: 1260, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
+    expect(season.clubLoop).toEqual({ supporters: 1290, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);
@@ -109,8 +111,9 @@ describe('AI personas (#534)', () => {
   }, 60_000);
 
   it('League persona coaches have a sit-down whenever one can run, cheapest sponsor first, beside their outreach (#1025)', async () => {
+    onTestFinished(revision33Odds());
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the sit-down order the match results lead to, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
+    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.
     // Chasing late (#651, engine revision 30) moved seed 7919's results (2 sit-downs, no Pizza);
     // seed 7817 is the nearest that still plays all four. The 60m default field (engine revision 31)

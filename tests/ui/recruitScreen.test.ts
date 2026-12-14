@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from './stubDom';
-import { createNewGame, getState, setState, type Player, type Position } from '../../src/core/state';
+import { createNewGame, getState, loadState, setState, type Player, type Position } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { RECRUIT_VIEW_KEY } from '../../src/core/storageKeys';
 import { SQUAD_CAP } from '../../src/config';
@@ -11,6 +11,7 @@ import { LINEUP_SLOTS } from '../../src/systems/lineup';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitUndo, currentOffer, undoNow } from '../../src/systems/undo';
+import { animateCardUi, cardMotionAvailable, cardSnapshot, takeCardMotion } from '../../src/ui/cardMotion';
 import { fmtMoney } from '../../src/ui/hud';
 import { fitBarText, recruitPools } from '../../src/ui/recruitShortlist';
 import { openRecruitScreen, recruitMoreText, recruitRefusal } from '../../src/ui/screens/recruit';
@@ -19,7 +20,19 @@ const slot = vi.hoisted(() => ({ screen: null as unknown, close: null as (() => 
 vi.mock('../../src/ui/dom', async (original) => ({
   ...await original<typeof import('../../src/ui/dom')>(),
   ensureStyles: () => {},
-  openScreen: (screen: unknown, close: () => void) => { slot.close?.(); slot.screen = screen; slot.close = close; },
+  openScreen: (screen: StubNode, close: () => void) => {
+    slot.close?.();
+    document.body.append(screen as unknown as HTMLElement);
+    slot.screen = screen;
+    slot.close = () => { screen.remove(); close(); };
+  },
+}));
+vi.mock('../../src/ui/cardMotion', async (original) => ({
+  ...await original<typeof import('../../src/ui/cardMotion')>(),
+  animateCardUi: vi.fn(),
+  cardMotionAvailable: vi.fn(() => false),
+  cardSnapshot: vi.fn(),
+  takeCardMotion: vi.fn(),
 }));
 const screen = () => slot.screen as StubNode;
 const rows = () => screen().querySelectorAll('[data-row-player]');
@@ -64,7 +77,10 @@ beforeEach(() => {
     add.call(this, event, () => (fn as (e: unknown) => void)({ target: this, stopPropagation() {} }));
   });
 });
-afterEach(() => { slot.close?.(); slot.close = null; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  slot.close?.(); slot.close = null;
+  vi.resetAllMocks(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
+});
 
 describe('Recruit opens on Cards, in Upgrades, with the two-row header', () => {
   it('shows the gauges and the counts, and no run-on summary line', () => {
@@ -239,6 +255,7 @@ describe('the sign bar', () => {
     expect(cardBar().hidden).toBe(true);
     expect(cardIds()).not.toContain(pick);
     expect(currentOffer()?.kind).toBe('sign');
+    expect(takeCardMotion).not.toHaveBeenCalled();
     expect(undoNow()).toBe(true);
     expect(getState().money).toBe(before.money);
     expect(cardIds()).toContain(pick);
@@ -273,6 +290,176 @@ describe('the sign bar', () => {
     expect(cardSign().disabled).toBe(false);
     expect(cardSign().textContent).toBe('Sign ▸');
     expect(cards().find((c) => c.attrs['data-recruit-card'] === id)?.attrs['aria-pressed']).toBe('true');
+  });
+});
+
+describe('signing with Cards motion available', () => {
+  function motion(reduced: boolean): void {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '1' }));
+    vi.mocked(cardMotionAvailable).mockReturnValue(true);
+    vi.mocked(cardSnapshot).mockImplementation((node) => node ? {
+      node: document.createElement(node.tagName),
+      box: { left: 10, top: 20, width: 120, height: 150 } as DOMRect,
+    } : undefined);
+    vi.mocked(animateCardUi).mockReturnValue({ cancel: vi.fn(), finished: Promise.resolve() } as unknown as Animation);
+    vi.mocked(takeCardMotion).mockReturnValue(1000);
+  }
+
+  it.each([false, true])('signs on the tap, exactly once (reduced motion %s)', (reduced) => {
+    motion(reduced);
+    openRecruitScreen();
+    const before = getState();
+    const id = cardIds()[0]!;
+    const fee = signingFee(before, before.freeAgents.find((p) => p.id === id)!);
+    const grid = screen().querySelector('.nrl-recruit-card-grid')!;
+    const renders = vi.spyOn(grid, 'replaceChildren');
+    const movement = vi.fn();
+    const notify = vi.fn();
+    bus.on('money:changed', movement);
+    bus.on('ui:notify', notify);
+    cards()[0]!.click();
+    const sign = cardSign();
+    sign.click();
+    expect(getState().money).toBe(before.money - fee);
+    expect(getState().squad.map((p) => p.id)).toContain(id);
+    expect(cardIds()).not.toContain(id);
+    expect(currentOffer()?.kind).toBe('sign');
+    expect(renders).toHaveBeenCalledTimes(1);
+    expect(takeCardMotion).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(animateCardUi).mock.calls.some(([, name]) => name === 'recruit-sign-press')).toBe(!reduced);
+    sign.click();
+    vi.runAllTimers();
+    expect(movement).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('revalidates an otherwise live Sign button against the current cash', () => {
+    motion(false);
+    openRecruitScreen();
+    const before = getState();
+    cards()[0]!.click();
+    const sign = cardSign();
+    // Change live cash without rendering so the revalidated command sees a stale quote.
+    const money = before.money;
+    before.money = 0;
+    const notify = vi.fn();
+    bus.on('ui:notify', notify);
+    try {
+      sign.click();
+      expect(getState().squad).toBe(before.squad);
+      expect(currentOffer()).toBeNull();
+      expect(takeCardMotion).not.toHaveBeenCalled();
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ kind: 'info', text: expect.stringMatching(/Not enough cash/) }));
+    } finally {
+      before.money = money;
+    }
+  });
+
+  it('restores the card and clears its gap when Undo is tapped before the landing', () => {
+    motion(false);
+    openRecruitScreen();
+    const before = getState();
+    const id = cardIds()[0]!;
+    cards()[0]!.click();
+    cardSign().click();
+    const signal = vi.mocked(takeCardMotion).mock.calls[0]?.[3]?.signal;
+    expect(screen().querySelector('.nrl-recruit-gap')).not.toBeNull();
+    expect(document.body.querySelector('.nrl-card-motion-layer')).not.toBeNull();
+    expect(undoNow()).toBe(true);
+    expect(signal?.aborted).toBe(true);
+    expect(screen().querySelector('.nrl-recruit-gap')).toBeNull();
+    expect(document.body.querySelector('.nrl-card-motion-layer')).toBeNull();
+    expect(cardIds()).toContain(id);
+    expect(getState().money).toBe(before.money);
+    const grid = screen().querySelector('.nrl-recruit-card-grid')!;
+    const renders = vi.spyOn(grid, 'replaceChildren');
+    vi.runAllTimers();
+    expect(renders).not.toHaveBeenCalled();
+  });
+
+  it('can sign another card immediately and cancels only the earlier signing motion', () => {
+    motion(false);
+    openRecruitScreen();
+    const before = getState();
+    const first = cardIds()[0]!;
+    cards()[0]!.click();
+    cardSign().click();
+    const second = cardIds()[0]!;
+    cards()[0]!.click();
+    cardSign().click();
+    expect(getState().squad.map((p) => p.id)).toEqual(expect.arrayContaining([first, second]));
+    expect(getState().squad).toHaveLength(before.squad.length + 2);
+    expect(takeCardMotion).toHaveBeenCalledTimes(2);
+    const [oldSignal, newSignal] = vi.mocked(takeCardMotion).mock.calls.map(([, , , options]) => options?.signal);
+    expect(oldSignal?.aborted).toBe(true);
+    expect(newSignal?.aborted).toBe(false);
+    expect(screen().querySelectorAll('.nrl-recruit-gap')).toHaveLength(1);
+    vi.runAllTimers();
+    expect(screen().querySelector('.nrl-recruit-gap')).toBeNull();
+  });
+
+  it('clears its motion when leaving Recruit without reversing the signing', () => {
+    motion(false);
+    openRecruitScreen();
+    const before = getState();
+    const id = cardIds()[0]!;
+    cards()[0]!.click();
+    cardSign().click();
+    const signal = vi.mocked(takeCardMotion).mock.calls[0]?.[3]?.signal;
+    slot.close?.();
+    slot.close = null;
+    expect(signal?.aborted).toBe(true);
+    vi.runAllTimers();
+    expect(getState().squad.map((p) => p.id)).toContain(id);
+    expect(getState().squad).toHaveLength(before.squad.length + 1);
+    expect(currentOffer()?.kind).toBe('sign');
+  });
+
+  it('ignores detached Sign buttons when a new player is selected or the screen is replaced', () => {
+    motion(false);
+    openRecruitScreen();
+    const before = getState();
+    const notify = vi.fn();
+    bus.on('ui:notify', notify);
+    cards()[0]!.click();
+    const stale = cardSign();
+    cards()[1]!.click();
+    stale.click();
+    vi.runAllTimers();
+    expect(getState().money).toBe(before.money);
+    expect(notify).not.toHaveBeenCalled();
+    const closed = cardSign();
+    openRecruitScreen();
+    closed.click();
+    vi.runAllTimers();
+    expect(getState().money).toBe(before.money);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('leaves a replacement career untouched during the old signing animation', () => {
+    motion(false);
+    openRecruitScreen();
+    const before = getState();
+    const id = cardIds()[0]!;
+    cards()[0]!.click();
+    const sign = cardSign();
+    sign.click();
+    const signal = vi.mocked(takeCardMotion).mock.calls[0]?.[3]?.signal;
+    expect(getState().squad.map((p) => p.id)).toContain(id);
+    const replacement = { ...before, clubName: 'Replacement' };
+    loadState(replacement);
+    expect(signal?.aborted).toBe(true);
+    const notify = vi.fn();
+    bus.on('ui:notify', notify);
+    sign.click();
+    vi.runAllTimers();
+    expect(getState()).toBe(replacement);
+    expect(cardIds()).toContain(id);
+    expect(screen().querySelector('.nrl-recruit-gap')).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 
@@ -340,6 +527,39 @@ describe('List', () => {
     expect(getState().freeAgents).toEqual(s.freeAgents);
     expect(rowIds()).toContain(id);
     off();
+  });
+
+  it.each(['before redraw', 'after redraw'])('ignores the old List Sign %s during a career replacement', (when) => {
+    const replacement = { ...getState(), clubName: 'Replacement Club' };
+    const notify = vi.fn();
+    bus.on('ui:notify', notify);
+    let stale: StubNode;
+    const off = bus.on('state:changed', (s) => {
+      if (s !== replacement || when !== 'before redraw') return;
+      expect(stale.isConnected).toBe(true);
+      stale.click();
+    });
+    store.set(RECRUIT_VIEW_KEY, 'list');
+    openRecruitScreen();
+    const id = rowIds()[0]!;
+    const rowAction = () => action(rows().find((row) => row.attrs['data-row-player'] === id)!);
+    stale = rowAction();
+    const player = replacement.freeAgents.find((p) => p.id === id)!;
+    loadState(replacement);
+    off();
+
+    expect(stale.isConnected).toBe(false);
+    if (when === 'after redraw') stale.click();
+    expect(getState().money).toBe(replacement.money);
+    expect(getState().squad).toHaveLength(replacement.squad.length);
+    expect(currentOffer()).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
+
+    rowAction().click();
+    expect(getState().money).toBe(replacement.money - signingFee(replacement, player));
+    expect(getState().squad.map((p) => p.id)).toContain(id);
+    expect(currentOffer()?.kind).toBe('sign');
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it('marks out-of-reach rows in All with the short refusal and how far under the fit line', () => {

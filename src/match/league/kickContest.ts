@@ -19,9 +19,9 @@ export const KICK_CONTEST = {
     /** A bomb is contested when a chaser and a catcher are both this close to where it comes down as it lands. */
     contestM: 3,
     /** The chaser wins it back (taps it back to his side) this often, by his Speed over the catcher's Handling. */
-    won: { base: 0.11, perPoint: 0.002, min: 0.05, max: 0.25 } as ChaseOdds,
+    won: { base: 0.16, perPoint: 0.002, min: 0.05, max: 0.25 } as ChaseOdds,
     /** Not beaten to it, the catcher spills it this often, by the chaser's Speed over his Handling; rain multiplies it (weather.rainHandling). */
-    spill: { base: 0.16, perPoint: 0.002, min: 0.08, max: 0.32 } as ChaseOdds,
+    spill: { base: 0.19, perPoint: 0.002, min: 0.08, max: 0.32 } as ChaseOdds,
     /** A bomb's peak, metres, and how much each level of Big Boot adds to it (hang time: the chase gets there). */
     peak: 20,
     bootPeakM: 2,
@@ -31,6 +31,8 @@ export const KICK_CONTEST = {
     kickChase: 0.03,
   },
   grubber: {
+    /** Defence wins the in-goal race: drop-out (1) or the former 20 m tap (0). */
+    forceDropOut: 1,
     /** In the in-goal, the nearest attacker and defender race for it if the attacker is within this. */
     raceM: 14,
     /** The bounce: either man's arrival is this many seconds early or late, evenly (one draw). */

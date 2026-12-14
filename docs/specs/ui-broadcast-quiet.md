@@ -9,6 +9,16 @@ report). Screens the handoff did not draw (title, tutorial, news, decisions,
 contracts, kit, guide, settings, season review, rival squad, sacked, toasts,
 placement bar, update bar, rotate card) follow the same rules and tokens.
 
+**System Back (#623).** Close one layer per press, in order of priority — dialog,
+screen sheet, then Office. During live play, Back opens Pause. Back from Pause
+resumes play. With nothing open at the club, the system handles Back as usual.
+The browser and installed PWA share one temporary history entry across layers.
+The APK enables Capacitor's Back handler only while the game has an action.
+
+Leon asked on 12 Nov for a phone check first. The bot owner directed implementation
+on 12 Dec 2026. Leon still needs to check Back from Squad in the installed app
+and a Chrome tab on Android.
+
 Where it lives:
 
 - Tokens, base components (buttons, segmented control, sheets, tables, dock,

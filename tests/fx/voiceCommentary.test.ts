@@ -59,7 +59,7 @@ describe('spoken commentary', () => {
       'touch:kick': 'kick-for-touch', 'field-goal:good': 'field-goal', 'golden-point': 'golden-point',
       'half-time:lead': 'half-time', 'half-time:level': 'half-time', 'full-time:win': 'full-time-win',
       'full-time:draw': 'full-time-draw', 'full-time:golden-point': 'full-time-golden-point',
-      'held-up': 'held-up', 'goal-line-stand': 'goal-line-stand', 'tackle:try-saver': 'try-saver',
+      'held-up': 'held-up', 'goal-line-stand': 'goal-line-stand', 'tackle:try-saver': 'try-saver', 'tackle:ankle-tap': 'try-saver',
       'signature-play': 'signature-play',
     };
     for (const [key, id] of Object.entries(mapping)) expect(commentaryClipFor(key)?.id, key).toBe(id);

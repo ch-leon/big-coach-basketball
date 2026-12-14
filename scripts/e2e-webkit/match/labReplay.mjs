@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, log } from '../common.mjs';
+import { checkPlayerArt } from './playerArt.mjs';
 
-const bookmark = tick => `#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=${tick}`;
+// Keep the one-on-one art reference on its recorded running and cover rules.
+const bookmark = tick => `#lab?${new URLSearchParams({
+  seed: '1', home: 'rival-reapers', away: 'rival-wolves', tick: String(tick),
+  knobs: 'runningLines.on:0,live.fullbackEarlyPull:0.6',
+})}`;
 
 // In the page. Read the just-painted scene and its own snapshot together, before stepping again.
 async function capture(count) {
@@ -33,7 +38,8 @@ async function capture(count) {
           drawn: { ...sprite(actor.sprite), who: actor.shown.who, action, facing, possession, frame } };
       });
       const tackle = sprite(scene.contact.sprite), loose = sprite(scene.ball.sprite);
-      frames.push({ tick, phase, actors, ball, contact, group, tackle, loose });
+      frames.push({ tick, phase, actors, ball, contact, group, tackle, loose,
+        playback: { playing: ctrl.runner.playing, tick: ctrl.runner.tick, alpha: ctrl.runner.alpha } });
       // Camera easing depends on frame rate. Record what is in shot separately from repeatable world positions.
       const inView = s => s.visible && scene.cameras.main.worldView.contains(s.x, s.y);
       const visible = actors.filter(p => inView(p.drawn));
@@ -87,13 +93,14 @@ export async function runLabReplay(browser) {
       };
     }
   });
-  const open = async tick => {
+  const open = async (tick, search = '') => {
     const url = new URL(BASE);
-    url.search = '';
+    url.search = search;
     url.hash = bookmark(tick);
     await page.goto(url.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
-    await page.getByRole('button', { name: 'Lab tools' }).click();
+    const tools = page.getByRole('button', { name: 'Lab tools' });
+    if ((await tools.getAttribute('aria-expanded') === 'true') !== !!search) await tools.click();
     assert.equal(await page.evaluate(() => window.__lab.ctrl.hash(true)), url.hash);
     await page.waitForFunction(() => {
       const { ball, cameras } = window.__lab.game.scene.getScene('Lab');
@@ -129,11 +136,18 @@ export async function runLabReplay(browser) {
     assert.deepEqual(await current(), byTick.get(511), 'step forward inside contact');
     await scrub.fill('470');
     await page.getByRole('button', { name: '▶', exact: true }).click();
-    await page.waitForFunction(() => window.__lab.ctrl.tick >= 495);
+    await page.waitForFunction(() => window.__lab.ctrl.runner.playing && window.__lab.ctrl.tick >= 495);
     await page.getByRole('button', { name: '❚❚', exact: true }).click();
-    // Pause can hold a fractional frame. Seek selects a whole snapshot even on a slow device.
+    // The click can land between frames: let the scene paint the stopped frame (two animation frames), then hold it.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     const paused = await current();
-    assert.deepEqual(await current(), paused, 'pause freezes the frame reached at 1×');
+    assert.equal(paused.playback.playing, false, 'pause button stops the runner');
+    await page.waitForTimeout(400);
+    const stillPaused = await current();
+    assert.equal(stillPaused.playback.playing, false, 'runner remains paused');
+    assert.equal(stillPaused.playback.tick, paused.playback.tick, 'pause preserves the stopped tick');
+    assert.equal(stillPaused.playback.alpha, paused.playback.alpha, 'pause preserves the stopped interpolation');
+    assert.deepEqual(stillPaused, paused, 'pause freezes the frame reached at 1×');
     await scrub.fill('510');
     assert.deepEqual(await current(), byTick.get(510), 'same wrap after playing through');
     assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
@@ -142,6 +156,7 @@ export async function runLabReplay(browser) {
     await open(510);
     assert.deepEqual(await current(), byTick.get(510), 'cold link into contact');
     assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
+    await checkPlayerArt(page, open, byTick, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');

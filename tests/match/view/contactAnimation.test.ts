@@ -6,6 +6,7 @@ import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { PlayerSnap } from '../../../src/match/core/snapshot';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 
 describe('contact animations follow the sim', () => {
   it('admits only actual joiners, in arrival order, with a stable stance', () => {
@@ -79,6 +80,7 @@ describe('contact animations follow the sim', () => {
     }
   });
   it('keeps a contact\'s picture for as long as it is drawn, over whole matches (#682)', () => {
+    replayBeforeRunningLines();
     // The variant is read fresh each tick from the geometry, so it can move once the contact is not
     // on screen (the play-the-ball draws nothing). Wherever `contactLayout` draws it, it must hold:
     // the one change the code documents is a bust out of a held tackle, which becomes the bump-off.

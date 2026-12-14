@@ -757,8 +757,8 @@ describe('web and Android: the mirror is off', () => {
     expect(browserStorage()).toBe(before);
   });
 
-  it('the Android app links no plugins and keeps its id and name', () => {
-    expect(capacitorConfig.android?.includePlugins).toEqual([]);
+  it('the Android app links only the Back and Play update plugins and keeps its id and name', () => {
+    expect(capacitorConfig.android?.includePlugins).toEqual(['@capacitor/app', '@capawesome/capacitor-app-update']);
     expect(capacitorConfig.appId).toBe('au.straightcooked.bigrugbycoach');
     expect(capacitorConfig.appName).toBe('Big Coach');
   });
@@ -773,8 +773,8 @@ describe('the iOS plugin chunks stay out of the web precache', () => {
     expect(vite).toMatch(/node_modules\[[^\]]*\]@capacitor\[[^\]]*\]\/\.test\(id\)/);
   });
 
-  it('leaves exactly those chunks out of the PWA precache', () => {
-    expect(vite).toContain("globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],");
+  it('limits the PWA exclusions to optional chunks and the player trial', () => {
+    expect(vite).toContain("globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js', '**/playerArtTrial-*.js'],");
   });
 });
 

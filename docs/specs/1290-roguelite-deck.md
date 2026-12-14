@@ -1,0 +1,44 @@
+# Roguelite card releases
+
+**12 December 2026 · Implemented foundation · [#1290](https://github.com/ch-leon/nrl-sim/issues/1290)**
+
+Only a new, ordinary Australian Local or Academy Roguelite career pins a deck. The
+starting club, version and opening are recorded together before any player is
+reserved. A career keeps that version across seasons. Existing saves with no
+pin use the original draws forever. Silver City, the fixed Playtest and shared
+starts stay on their published pools. Management and ordinary Card Week never
+select these releases.
+
+## Which cards enter play
+
+The 55 original cards include six Decrees. The 37 founding candidates are a
+subset. The separate [release list](../../src/data/rogueliteSets.ts) gives each
+addition a stable ID, a release and its allowed sources. Release zero has the
+original 55. An absent pin also uses these 55, with the original behaviour.
+The [tracker](https://github.com/ch-leon/nrl-sim/issues/1289) maps the proposed
+release sequence to batches. An existing release must stay available. Use a
+later version for a new pool and keep the original definition resolvable.
+
+The opening still contains eight cards, with at least one recruit and one
+staff appointment or blueprint. The coach can bring up to three additional
+library picks. Only approved founding definitions from the first completed
+season's pack enter the permanent library. A career reads eligible IDs in
+catalogue order. Older clients can ignore later discoveries without deleting
+them. Finn's separate reward stays on its existing path.
+
+Ordinary match offers show five and keep two, the hand holds five and the
+fifth played League game offers three Decrees. The opening and match draws cap
+the weight of all eligible traits together at 25 and attack coaches at four.
+Recruit and sponsor groups use the same rule with their original combined
+weights. The cap preserves each card's relative weight. Upgrades compete in
+the same pool. Staff delivery still uses its own candidates and retained
+slots. The base draw uses the unchanged literal weights and card stream.
+
+## Verification
+
+The source and save tests use a temporary two-release fixture. They check
+source restrictions, round trips, upgrades, library entitlement, original
+random streams, failed writes and a modal retained across a slot change.
+Run `npx vitest run tests/data/rogueliteSets.test.ts tests/systems/rogueliteDeck.test.ts`.
+For balance evidence, use the same ordinary Local seeds at each wave and
+compare the controls in [#1304](https://github.com/ch-leon/nrl-sim/issues/1304).

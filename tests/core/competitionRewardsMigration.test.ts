@@ -64,7 +64,7 @@ describe('released v32 cup entry migration', () => {
         expect(result.state.version).toBe(SAVE_VERSION);
         expect(result.state.competitionRewards).toEqual([]);
         expect(result.state.clubLoop).toEqual(migratedClubLoop(old));
-        const { competitionRewards: _rewards, clubLoop: _clubLoop, ...preserved } = structuredClone(result.state);
+        const { competitionRewards: _rewards, clubLoop: _clubLoop, miniMissions: _track, ...preserved } = structuredClone(result.state);
         delete preserved.competitions!.openCupEntry;
         if (point === 'next-season-choice') {
           expect(preserved.competitions!.leagueCareer!.titlePrizeStartSeason).toBe(old.season + 1);

@@ -31,7 +31,7 @@ import { bus, type Events } from '../core/events';
 import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onScreenChange } from './dom';
 
 type Notice = Events['ui:notify'];
-type WeekStartHold = 'settlement' | 'receipt';
+type WeekStartHold = 'settlement' | 'receipt' | 'prologue';
 
 /** Shortest and longest a toast stays in view, unless it names its own time. */
 export const TOAST_MIN_MS = 2500;
@@ -405,7 +405,10 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     }
     // Settlement holds notices on the grounds. An open sheet gets its own feedback
     // while it delays the receipt. An Undo's offer timer keeps running while hidden.
-    const weekStartOn = weekStartHolds.has('receipt') || (weekStartHolds.has('settlement') && !activeScreen());
+    // The new ground and reunion have their own full-screen guidance. A
+    // notice behind them would reserve empty space in the middle of the card.
+    const weekStartOn = weekStartHolds.has('prologue') || weekStartHolds.has('receipt')
+      || (weekStartHolds.has('settlement') && !activeScreen());
     lane.hidden = !first || rowTaken() || (weekStartOn && !matchOn());
     if (!lane.hidden) place();
     else {

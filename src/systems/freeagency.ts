@@ -1,3 +1,4 @@
+import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { awayPlayerIds, campDisposalProblem } from './playerAssignments';
@@ -141,39 +142,47 @@ export function signingFeeBasis(state: Pick<GameState, 'facilities'>, agent: Pla
  */
 export function signPlayer(state: GameState, playerId: string, opts: { toast?: boolean; intoLineup?: boolean } = {}): SignResult {
   if (awaitingCampReplay(getState())) return {ok:false,reason:'match-active',message:'Resume the saved match before changing the squad.'};
-  const s = state;
-  const clock = careerActionClock(s);
-  const agent = s.freeAgents.find((p) => p.id === playerId);
-  if (!agent) return { ok: false, reason: 'not-found', message: 'That player is no longer available.' };
-  if (s.squad.length >= SQUAD_CAP) return { ok: false, reason: 'squad-full', message: 'The squad is full.' };
-
-  const fee = signingFee(s, agent);
-  const salary = salaryDemand(agent);
-  if (!capRoomFor(s.squad, s.capAccount, clock.season, salary)) {
-    const room = Math.max(0, publishedCap(s.capAccount) - commitment(s.squad, clock.season));
-    return {
-      ok: false,
-      reason: 'over-cap',
-      message: `Not enough salary-cap room. He costs ${fmtMoney(salary)} a season and ${fmtMoney(room)} is free.`,
-    };
-  }
-  if (s.money < fee) {
-    return { ok: false, reason: 'insufficient-funds', message: `Not enough cash. The signing fee is ${fmtMoney(fee)}.` };
-  }
-
-  const { junior: _junior, departed: _departed, ...rest } = agent;
-  const signed = openClubSpell(signForRestOfSeason({ ...installPlayerHistory(rest, 'unsigned', clock), joinedSeason: clock.season }, clock.season, clock.week, clock.duration), s.clubId, clock, 'signing', fee);
-  const squad = [...s.squad, signed];
-  const placed = opts.intoLineup ? placeSigning(s.lineup, squad, signed, awayPlayerIds(s)) : undefined;
-  const next = reconcileShortlist(bookPlayerMovement({ ...s, freeAgents: s.freeAgents.filter(p => p.id !== playerId), squad,
-    ...(placed ? { lineup: placed.lineup } : {}) }, -fee, 'transfers', clock));
-  setState({ freeAgents: next.freeAgents, squad, money: next.money, finance: next.finance, playerPopulation: next.playerPopulation,
+  const prepared = prepareSigning(state, playerId, opts.intoLineup);
+  if (!prepared.ok) return prepared;
+  const { next, signed, fee, clock, placed } = prepared;
+  setState({ freeAgents: next.freeAgents, squad: next.squad, money: next.money, finance: next.finance, playerPopulation: next.playerPopulation,
     ...(placed ? { lineup: placed.lineup } : {}) });
   bus.emit('money:changed', { delta: -fee, reason: `sign:${playerId}`, balance: next.money, booked: true, stamp: { season: clock.season, week: clock.week } });
 
   bus.emit('player:signed', signed);
   if (opts.toast !== false) bus.emit('ui:notify', { text: `Signed ${signed.name}`, kind: 'success' });
   return placed ? { ok: true, placed } : { ok: true };
+}
+
+/** The ordinary player, cap, history, shortlist and books for a signing.
+ * A caller that requires a verified write can persist this before publishing. */
+export function prepareSigning(s: GameState, playerId: string, intoLineup = false) {
+  const clock = careerActionClock(s);
+  const agent = s.freeAgents.find((p) => p.id === playerId);
+  if (!agent) return { ok: false as const, reason: 'not-found', message: 'That player is no longer available.' };
+  if (s.squad.length >= SQUAD_CAP) return { ok: false as const, reason: 'squad-full', message: 'The squad is full.' };
+
+  const fee = signingFee(s, agent);
+  const salary = salaryDemand(agent);
+  if (!capRoomFor(s.squad, s.capAccount, clock.season, salary)) {
+    const room = Math.max(0, publishedCap(s.capAccount) - commitment(s.squad, clock.season));
+    return {
+      ok: false as const,
+      reason: 'over-cap',
+      message: `Not enough salary-cap room. He costs ${fmtMoney(salary)} a season and ${fmtMoney(room)} is free.`,
+    };
+  }
+  if (s.money < fee) {
+    return { ok: false as const, reason: 'insufficient-funds', message: `Not enough cash. The signing fee is ${fmtMoney(fee)}.` };
+  }
+
+  const { junior: _junior, departed: _departed, ...rest } = agent;
+  const signed = openClubSpell(signForRestOfSeason({ ...installPlayerHistory(rest, 'unsigned', clock), joinedSeason: clock.season }, clock.season, clock.week, clock.duration), s.clubId, clock, 'signing', fee);
+  const squad = [...s.squad, signed];
+  const placed = intoLineup ? placeSigning(s.lineup, squad, signed, awayPlayerIds(s)) : undefined;
+  const next = reconcileShortlist(bookPlayerMovement({ ...s, freeAgents: s.freeAgents.filter(p => p.id !== playerId), squad,
+    ...(placed ? { lineup: placed.lineup } : {}) }, -fee, 'transfers', clock));
+  return { ok: true as const, next, signed, fee, clock, placed };
 }
 
 // ── Release ─────────────────────────────────────────────────────────────────
@@ -201,7 +210,7 @@ export function releasePlayer(state: GameState, playerId: string): SignResult {
   if (!('state' in out)) return out;
   const { state: next, released, expired, terms, notices } = out;
   const squad = next.squad;
-  setState({ squad, freeAgents: next.freeAgents, money: next.money, finance: next.finance, capAccount: next.capAccount, clubLoop: next.clubLoop });
+  setState({ squad, freeAgents: next.freeAgents, money: next.money, finance: next.finance, capAccount: next.capAccount, clubLoop: next.clubLoop, miniMissions: next.miniMissions });
   for (const notice of notices) bus.emit('ui:notify', notice);
   if (terms.payout) bus.emit('money:changed', { delta: -terms.payout, reason: `release:${playerId}`, balance: next.money, booked: true, stamp: { season: clock.season, week: clock.week } });
   const freed = terms.nextCapFreed > 0
@@ -238,7 +247,7 @@ export function releasedState(s: GameState, playerId: string): { state: GameStat
   const released: Player = { ...(clock.structural ? ordinary : withoutDeal), contractWeeks: 0, departed: true };
   const squad = s.squad.filter(p => p.id !== playerId);
   const state = bookPlayerMovement({ ...s, squad, freeAgents: [...s.freeAgents, released], capAccount: reconcileProtection(squad, s.capAccount, clock.season) }, -terms.payout, 'contracts', clock);
-  return { ...returnDepartingGear(state, [player]), released, expired, terms };
+  return { ...returnDepartingGear(reconcileMiniMissionRoster(state), [player]), released, expired, terms };
 }
 
 // ── Week-tick hook ──────────────────────────────────────────────────────────

@@ -1,10 +1,10 @@
 import { saveIfChanged } from '../../core/save';
-import { getState, setState, stateInstallation, type GameState } from '../../core/state';
+import { getState, setState, type GameState } from '../../core/state';
 import type { CardFamily } from '../../data/cards';
 import { MICK_CARD } from '../../data/mickDerby';
 import { OPENING_LIBRARY_PICKS } from '../../data/roguelite';
 import { commitment, publishedCap } from '../../systems/cap';
-import { openingCardView, type CardFaceView } from '../../systems/cardWeek';
+import { captureCardSession, openingCardView, type CardFaceView } from '../../systems/cardWeek';
 import { fmtMoney } from '../../utils/money';
 import { cardAction, cardFacts, cardProblem, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
 import { revealCards } from '../cardMotion';
@@ -52,7 +52,7 @@ function libraryRefusal(state: GameState, cardId: string): string | null {
 
 export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement {
   ensureCardStyles();
-  const installation = stateInstallation();
+  const currentSession = captureCardSession();
   const content = el('section', {
     class: 'nrl-opening',
     attrs: { 'data-roguelite-opening': '', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nrl-opening-title' },
@@ -82,7 +82,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
   }
 
   function update(cardId?: string): void {
-    if (stateInstallation() !== installation) return;
+    if (!currentSession()) return;
     const state = getState();
     const career = state.roguelite;
     const opening = career?.opening;
@@ -277,6 +277,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
   }
 
   function render(focus?: string): void {
+    if (!currentSession()) return;
     skipMotion();
     const state = getState();
     content.setAttribute('data-opening-step', step);

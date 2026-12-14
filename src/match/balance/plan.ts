@@ -137,6 +137,8 @@ export interface Plan {
   /** Leave out for whole matches (two configured halves, half-time, full time). A number plays one stretch of that many minutes instead, counts scaled to MATCH_MINUTES. */
   minutes?: number;
   seedStart?: number;
+  /** Keep results per seed and fixture orientation for paired comparisons. */
+  matchSamples?: boolean;
   /** Opt-in attack × defence matrix and compact tracked-side tables. */
   report?: 'matrix';
   /** Overrides under every variant (the experiment's fixed ground). */
@@ -160,6 +162,7 @@ export const cellKey = (c: { variant: { name: string }; scenario: { name: string
 export function checkPlan(p: Plan): string[] {
   const errs: string[] = [];
   if (p.report !== undefined && p.report !== 'matrix') errs.push('report must be matrix');
+  if (p.matchSamples !== undefined && typeof p.matchSamples !== 'boolean') errs.push('matchSamples must be true or false');
   if (!p.name) errs.push('plan needs a name');
   if (!Number.isInteger(p.seeds) || p.seeds < 1) errs.push('seeds must be a whole number ≥ 1');
   if (p.minutes !== undefined && !(p.minutes > 0)) errs.push('minutes must be > 0 (or left out for whole matches)');

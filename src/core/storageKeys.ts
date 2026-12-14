@@ -23,6 +23,10 @@ export const LIVE_MATCH_PREFIX = 'nrl-live-match-';
 /** Set once the iOS "Add to Home Screen" hint has shown (BAK-204). */
 export const IOS_INSTALL_HINT_KEY = 'nrlsim.iosInstallHintShown';
 
+/** Store prompts are device preferences, independent of the current career. */
+export const IOS_LOOKUP_KEY = 'nrlsim.iosLookupAt';
+export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
+
 export function slotKey(slot: number): string {
   return `${SAVE_SLOT_PREFIX}${slot}`;
 }
@@ -67,6 +71,8 @@ export const DEV_TEST_DISPLACED_KEY = 'nrl-sim-devtest-displaced';
 export const ENTITLEMENTS_CACHE_KEY = 'nrl-sim-entitlements-cache';
 export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';
+/** Grand Final Week is playable even with three full career slots. */
+export const PROLOGUE_KEY = 'nrl-sim-grand-final-week';
 /** Recruit's Cards / List preference on this device. */
 export const RECRUIT_VIEW_KEY = 'nrlsim.recruitView';
 /** Build's Cards / List preference on this device. */
@@ -90,3 +96,6 @@ export function retiredSaveKey(slot: number): string {
 export function retiredNoticeKey(slot: number): string {
   return `${RETIRED_NOTICE_PREFIX}${slot}`;
 }
+
+/** Latest release seen on this device, shared across careers. */
+export const LAST_SEEN_VERSION_KEY = 'nrlsim.lastSeenVersion';

@@ -1,7 +1,9 @@
 // The weighted receiver (#649 step 1, BAK-208 §4.2): pick among the near-best
 // pass options by weight, with one roll per pass decision while it is on.
 // The 'off' fingerprint (pinned from f02f4fa) was recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { LIVE } from '../../../src/match/league/live/knobs';
@@ -82,7 +84,7 @@ describe('weighted receiver: in the sim', () => {
     // The last-tackle call (#650) came after f02f4fa: off too, for the match as it was then.
     // Early DH commitment (#672), attacking structures (#649), the centre shoulder
     // read, later kicking mechanics, kick returns, goal-line stands, impact interchanges and the dummy also move rolls.
-    const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'live.receiverMargin': 0, 'lastTackle.on': 0, 'live.dhDecisionLeadTicks': 0, 'shapes.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
+    const restore = applyTuning({ 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.receiverMargin': 0, 'lastTackle.on': 0, 'live.dhDecisionLeadTicks': 0, 'shapes.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
     try {
       expect(play(1)).toEqual({ events: 133, home: 6, away: 11, draws: 634 });
       expect(play(11)).toEqual({ events: 136, home: 0, away: 6, draws: 667 });

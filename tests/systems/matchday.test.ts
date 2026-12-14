@@ -3,8 +3,7 @@ import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // result comes at full time from the match played on screen, BAK-207),
 // SQUAD_MIN forfeit (GitHub #4), big-hit injuries applied to squad (GitHub #7),
 // the difficulty's edge on the rival (N12.2).
-import { describe, it, expect, beforeEach, onTestFinished } from 'vitest';
-import { applyTuning } from '../../src/match/league/tuning';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { bus } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearTickHooks, clearSeasonHooks } from '../../src/core/time';
@@ -511,9 +510,8 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
   });
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {
-    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the edge (seed 42 now ends level at full time, so the fixture goes to golden point and the watched run does not), so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
-    const seed = 42;
+    // Use a decisive regulation score. Only the fixture plays golden point after a draw.
+    const seed = 43;
     const k = kickoff('hard', undefined, seed);
     const watched = runMatch(k.home, k.away, {
       seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate!, difficultyEdge: k.live.difficultyEdge!,

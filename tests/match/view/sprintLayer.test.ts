@@ -1,6 +1,6 @@
 // tests/match/view/sprintLayer.test.ts — sprint and gas on screen (BAK-208 §8.2).
 import { describe, it, expect } from 'vitest';
-import { GAS_COLORS, gasColor, sprintMarks } from '../../../src/match/view/sprintLayer';
+import { DEPTH_GROUND_MARKS, GAS_COLORS, GroundMarks, SprintLayer, gasColor, sprintMarks } from '../../../src/match/view/sprintLayer';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
 
 const P = (side: 'home' | 'away', slot: number, x: number, extra: Partial<PlayerSnap> = {}): PlayerSnap => ({ side, slot, x, y: 30, pose: 'run', headX: 1, speed: 7, ...extra });
@@ -47,5 +47,67 @@ describe('sprintMarks', () => {
     expect(sprintMarks(live)).toHaveLength(1);
     expect(sprintMarks({ ...live, phase: { kind: 'full-time', since: live.tick } })).toEqual([]);
     expect(sprintMarks(live)).toHaveLength(1);
+  });
+});
+
+function fakeGraphics() {
+  return {
+    depth: 0, clears: 0, lines: [] as unknown[][], fills: [] as unknown[][], circles: [] as unknown[][], strokes: [] as unknown[][], destroyed: false,
+    setDepth(n: number) { this.depth = n; return this; },
+    clear() { this.clears++; this.lines.length = 0; this.fills.length = 0; this.circles.length = 0; this.strokes.length = 0; return this; },
+    lineStyle(...args: unknown[]) { this.lines.push(args); return this; },
+    lineBetween(...args: unknown[]) { this.lines.push(args); return this; },
+    fillStyle() { return this; },
+    fillCircle(...args: unknown[]) { this.circles.push(args); return this; },
+    fillRect(...args: unknown[]) { this.fills.push(args); return this; },
+    strokePoints(...args: unknown[]) { this.strokes.push(args); return this; },
+    destroy() { this.destroyed = true; },
+  };
+}
+
+describe('large-player movement marks', () => {
+  it('allocates one ground canvas only on demand, clears it once per frame and on fallback', () => {
+    const made: ReturnType<typeof fakeGraphics>[] = [];
+    const scene = { add: { graphics: () => { const g = fakeGraphics(); made.push(g); return g; } } };
+    const ground = new GroundMarks();
+    expect(ground.frame(scene as never, false)).toBeUndefined();
+    expect(made).toHaveLength(0);
+    const graphic = ground.frame(scene as never, true);
+    const first = made[0]!;
+    expect(graphic).toBe(first);
+    expect(first.depth).toBe(DEPTH_GROUND_MARKS);
+    expect(first.clears).toBe(1);
+    expect(ground.frame(scene as never, true)).toBe(first);
+    expect(first.clears).toBe(2);
+    expect(made).toHaveLength(1);
+    expect(ground.frame(scene as never, false)).toBeUndefined();
+    expect(first.clears).toBe(3);
+    ground.destroy();
+    expect(first.destroyed).toBe(true);
+  });
+
+  it('lets the runner cover a passing chaser’s bar and streaks while keeping his own bar in front', () => {
+    const layers = [fakeGraphics(), fakeGraphics()];
+    let i = 0;
+    const view = new SprintLayer({ add: { graphics: () => layers[i++]! } } as never, 74_000);
+    const ground = layers[1]!.setDepth(DEPTH_GROUND_MARKS);
+    const sample = snap([
+      P('home', 0, 50, { sprint: true, gas: 0.7 }),
+      P('away', 0, 51, { sprint: true, gas: 0.2 }),
+    ], { side: 'home', slot: 0 });
+    view.update(sample, 1, (side) => ({ x: side === 'home' ? 100 : 101, y: 100, faceLeft: false }), ground as never);
+    expect(ground.lines.length).toBeGreaterThan(0);
+    expect(layers[0]!.lines).toHaveLength(0);
+    expect(layers[0]!.depth).toBe(74_000);
+    expect(ground.depth).toBe(DEPTH_GROUND_MARKS);
+    expect(layers[0]!.fills).toHaveLength(2);
+    expect(ground.fills).toHaveLength(2);
+    // The bars stay centred beneath the feet even when the players overlap.
+    expect(layers[0]!.fills[0]).toEqual([90, 103, 20, 5]);
+    expect(ground.fills[0]).toEqual([91, 103, 20, 5]);
+
+    view.update(sample, 1, () => ({ x: 100, y: 100, faceLeft: false }));
+    expect(layers[0]!.fills).toHaveLength(4);
+    expect(layers[0]!.lines.length).toBeGreaterThan(0);
   });
 });

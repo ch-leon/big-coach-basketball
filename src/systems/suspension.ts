@@ -15,6 +15,16 @@ import type { BanSource } from '../data/events';
 import type { Rng } from '../utils/rng';
 import { wornGear } from './gear';
 
+/** Keep the original ruling even if a different, longer suspension replaces
+ * it. An ordinary ban can never authorise a later curfew omission. */
+export function endCurfewBan(s: GameState, id: string, servedAt: number | 'replaced'): GameState {
+  const run = s.miniMissions?.active;
+  const c = run?.curfew;
+  if (!run || run.terms.kind !== 'missedCurfew' || run.terms.people[0].id !== id || c?.ruling !== 'ban'
+    || c.servedAt !== undefined || c.incidentId !== run.terms.eventId) return s;
+  return {...s,miniMissions:{...s.miniMissions,active:{...run,curfew:{...c,servedAt}}}};
+}
+
 /** What a ban is for. The lawyer (#328) will branch on this. */
 export interface SuspensionReview {
   weeks: number;
@@ -26,6 +36,11 @@ export interface SuspensionReview {
 
 /** The weeks a ban will cost, with any gear that changed the ruling. */
 export function reviewSuspension(state: GameState, review: SuspensionReview, _rng: Rng): { weeks: number; mouthguard?: string } {
+  return suspensionAfterGear(state,review);
+}
+
+/** The deterministic part of a ruling can be quoted before the decision. */
+export function suspensionAfterGear(state: GameState, review: Pick<SuspensionReview,'weeks'|'playerId'>) {
   const weeks = Math.max(0, Math.round(review.weeks));
   const worn = review.playerId && wornGear(state, review.playerId);
   if (weeks > 0 && worn && worn.wornIn && worn.item.id === 'quietMouthguard') {
@@ -52,7 +67,7 @@ export function withSuspension(
   }
   return {
     state: {
-      ...state,
+      ...endCurfewBan(state,player.id,'replaced'),
       squad: state.squad.map((p) => (p.id === player.id ? { ...p, suspendedWeeks: standing } : p)),
     },
     standing,

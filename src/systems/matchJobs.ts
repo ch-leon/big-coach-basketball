@@ -1,17 +1,17 @@
 // src/systems/matchJobs.ts — matches played off the main thread (N9.2, N10.3).
 // A job is two sheets and the match options; the answer is runMatch's result,
-// byte for byte. Browsers play the jobs in a Web Worker for the session
-// (matchWorker.ts), one per lane, in the order asked; Node, the tests and the
-// soak have none and play them in place. A worker that fails or stays silent past a timeout is
-// dropped and everything it owed is played here; a post that throws plays that
-// request here. The same results either way, later.
+// with the final clock when Live Skip asks for it. Browsers play the jobs in a
+// Web Worker for the session (matchWorker.ts), one per lane, in the order asked.
+// Node, the tests and the soak play them in place. A worker that fails or stays
+// silent past a timeout is dropped and its pending jobs are played here. A post
+// that throws plays just that request here.
 import matchWorkerUrl from './matchWorker.ts?worker&url';
 import { FIELD_LENGTH } from '../match/core/field';
 import { fieldWorkerName } from '../labs/fieldLength';
 import type { Snapshot } from '../match/core/snapshot';
 import type { LiveOptions } from '../match/league/live';
-import type { MatchResult, TeamSheet } from '../sim/events';
-import { runMatch, type RunMatchOptions } from '../match/league/match';
+import type { TeamSheet } from '../sim/events';
+import { runMatch, type MatchRunReply, type RunMatchOptions } from '../match/league/match';
 
 /** One match to play: the sides and the options runMatch takes (all structured-cloneable). */
 export interface MatchJob {
@@ -21,7 +21,7 @@ export interface MatchJob {
 }
 
 /** Play one job here, headless. */
-export function playMatchJob(job: MatchJob): MatchResult {
+export function playMatchJob(job: MatchJob): MatchRunReply {
   return runMatch(job.home, job.away, job.opts);
 }
 
@@ -37,7 +37,7 @@ export class MatchFallbackError extends Error {
 }
 
 /** Includes the local attempt for a missing result in a short worker reply. */
-export function playMatchFallback(job: MatchJob): MatchResult {
+export function playMatchFallback(job: MatchJob): MatchRunReply {
   try {
     return playMatchJob(job);
   } catch (error) {
@@ -53,14 +53,14 @@ export function canUseWorker(): boolean {
 /** A request waiting on a lane's worker to answer. */
 interface Pending {
   jobs: readonly MatchJob[];
-  resolve: (results: MatchResult[]) => void;
+  resolve: (results: MatchRunReply[]) => void;
   reject: (error: unknown) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
 /**
- * The lanes a job can queue in (N10.4). Each lane is its own worker, so a Skip the
- * player is waiting on never queues behind a rival round that is still being played.
+ * The player's Skip and fast-forward jobs share one worker. Rival rounds use the
+ * background worker so a Skip never queues behind a rival round (N10.4).
  */
 export type MatchLane = 'background' | 'skip';
 
@@ -103,7 +103,7 @@ function laneWorker(name: MatchLane): Lane {
     type: 'module', name: fieldWorkerName(`match-${name}`, FIELD_LENGTH),
   });
   const s: Lane = { worker, ctor: Worker as unknown, queue: [] };
-  worker.onmessage = (e: MessageEvent<MatchResult[]>) => {
+  worker.onmessage = (e: MessageEvent<MatchRunReply[]>) => {
     const p = s.queue.shift();
     if (!p) return;
     clearTimeout(p.timer);
@@ -208,7 +208,7 @@ export function playReplayInWorker(req: Omit<ReplayRequest, 'kind'>, timeoutMs: 
 }
 
 /** Play the jobs in the lane's Web Worker; on any failure or silence past `timeoutMs`, play them here instead. */
-export function playMatchesInWorker(jobs: readonly MatchJob[], timeoutMs: number, lane: MatchLane = 'background'): Promise<MatchResult[]> {
+export function playMatchesInWorker(jobs: readonly MatchJob[], timeoutMs: number, lane: MatchLane = 'background'): Promise<MatchRunReply[]> {
   return new Promise((resolve, reject) => {
     let s: Lane;
     try {

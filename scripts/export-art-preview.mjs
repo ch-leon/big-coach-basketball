@@ -8,6 +8,7 @@ const out = resolve(process.argv[2] ?? '/tmp/nrl-art-preview.html');
 const result = await build({
   stdin: { contents: `import { bootArtLab } from './src/labs/art/boot'; bootArtLab(); document.querySelector('header a').href = 'https://ch-leon.github.io/nrl-sim/'; document.querySelector('#contact-cases').click();`, resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'iife', minify: true, target: 'es2020',
+  define: { 'import.meta.env': '{}' }, // The standalone lab runs without Vite's environment.
 });
 let fonts = '';
 for (const [name, folder, weight] of [['Barlow Condensed', 'barlow-condensed', 600], ['IBM Plex Sans', 'ibm-plex-sans', 400], ['IBM Plex Mono', 'ibm-plex-mono', 400]]) {

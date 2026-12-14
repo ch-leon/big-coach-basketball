@@ -11,7 +11,7 @@ import { careerActionClock } from '../../src/core/season';
 import { releaseTerms, normaliseContractForAction } from '../../src/systems/cap';
 import { signPlayer, releasePlayer } from '../../src/systems/freeagency';
 import { renewEarly, renewalRefusal } from '../../src/systems/contracts';
-import { emptyFinance, getState, setState, type GameState } from '../../src/core/state';
+import { emptyFinance, getState, openMiniMissions, setState, type GameState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { validatePlayerPopulation } from '../../src/systems/playerCareer';
@@ -241,7 +241,7 @@ describe('generic management finance action date', () => {
     const legacy=structuredClone(careerFixture());legacy.week=1;legacy.preseason=1;
     expect(stampMovement(legacy,'build:canteen')).toEqual({line:'facilities',season:1,week:-1});
     const dev=verifiedPending();delete dev.competitions!.leagueCareer;
-    dev.season=2;dev.week=1;dev.finance=[emptyFinance(1)];
+    dev.season=2;dev.week=1;dev.finance=[emptyFinance(1)];dev.miniMissions=openMiniMissions(2);
     expect(inputProblem(dev)).toBeNull();setState(dev);
     const ledger=new FinanceLedger();const offBooks=registerFinanceSystem();const offLedger=initFinanceLedger(ledger);
     earnMoney(15,'board grant');offBooks();offLedger();

@@ -6,13 +6,13 @@ import { DRILLS } from '../../src/data/drills';
 import {
   LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSOR_QUEST_IDS, SPONSOR_QUESTS, SPONSORS, type SponsorId,
 } from '../../src/data/sponsors';
-import { signSpaces, sponsorBoardLevel, sponsorPerkOn, sponsorSigned } from '../../src/systems/sponsors';
+import { renewalPrice, signSpaces, sponsorBoardLevel, sponsorPerkOn, sponsorSigned } from '../../src/systems/sponsors';
 
 const board = (level: 1 | 2 | 3, id = 'board'): PlacedFacility => ({ id, defId: 'sponsorBoard', level, x: 0, y: 0 });
 
 function career(signed: SponsorId[], facilities: PlacedFacility[]): GameState {
   const s = createNewGame('Sponsor FC', 1017);
-  return { ...s, facilities, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed } } };
+  return { ...s, facilities, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed, renewed: Object.fromEntries(signed.map(id => [id, s.season])) } } };
 }
 
 describe('the list', () => {
@@ -134,4 +134,10 @@ describe('sponsorPerkOn', () => {
     expect(five.map(id => sponsorPerkOn(career(five, []), id))).toEqual([false, false, false, false, false]);
     expect(five.map(id => sponsorPerkOn(career(five, [board(2)]), id))).toEqual([true, true, true, true, true]);
   });
+});
+
+it('rounds each renewal up to five Snags before summing', () => {
+  const prices = (['local', 'championship', 'premier'] as const).map(t => SPONSOR_IDS.map(id => renewalPrice(id, t)));
+  expect(prices).toEqual([[10, 15, 15, 20, 25, 30, 50, 75], [15, 25, 25, 30, 35, 45, 70, 105], [15, 30, 30, 40, 50, 60, 100, 150]]);
+  expect(prices.map(row => row.reduce((a, b) => a + b))).toEqual([240, 350, 475]);
 });

@@ -346,9 +346,14 @@ export type MatchIntent =
   Traits that fire draw a move of their own (N15.4): the fend's arm, the step's cut,
   Big Boot's wider trail, the Playmaker's line through the man he skips, the Wrecking
   Ball's drive and the Hitman's shock, each only when the event names the trait.
-  A try offers Replay for eight seconds (N15.5): the eight seconds before it play
-  again at ×1 from a wider camera, with the trail and those moves, then the live
-  picture returns where the clock was.
+  A try, an ankle tap, a saving dive, a hold over the line, a 40/20 or a successful
+  field goal offers Replay for eight seconds (N15.5). The build-up and finish play
+  again at ×1 from a wider camera. A diving save includes the landing. The match
+  resumes from the same tick, with the same score and speed.
+- In the last minute the side on the ball gets a short scoring cue by the tackle
+  count. Down seven in Nines, only a bonus try and the kick can draw level in
+  one play. A shot at goal gets its own cue based on the score after grounding.
+  Golden point calls the next score until a winner emerges.
 - Commentary lines for fend / break-tackle / kick types. Done in N15.2 (#293): the live
   sim's commentary (`src/match/view/commentary.ts`) has its own lines for every kind it
   emits, each kick type and its outcome among them.

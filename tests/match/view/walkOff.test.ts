@@ -1,7 +1,9 @@
 // tests/match/view/walkOff.test.ts — the whistle's pictures (#675): the walk-off at half-time and
 // full time, the huddle before golden point, and nobody snapping when the next phase takes over.
 // The golden-point fixtures use the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { sideSheet } from '../../../src/match/balance/measure';
@@ -55,11 +57,11 @@ function decidedGolden(snaps: Snapshot[]): boolean {
 
 function play(): Snapshot[] {
   // Ball-watching (engine revision 32) is held off too, so seed 11 is still the decided golden-point match.
-  const restore = applyTuning({ 'lapse.on': 0, 'bench.impact.on': 0 });
+  const restore = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'bench.impact.on': 0 });
   try {
     const snaps = goldenSnaps(11);
     if (!decidedGolden(snaps)) throw new Error('seed 11 is not a decided golden-point match');
-    const shiftOff = applyTuning({ 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
+    const shiftOff = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try {
       if (!decidedGolden(goldenSnaps(103))) throw new Error('seed 103 is not a decided golden-point match with the shift off');
       const old = applyTuning({ 'live.dummyChance': 0 });

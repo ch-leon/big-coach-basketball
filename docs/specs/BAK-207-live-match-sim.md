@@ -129,6 +129,9 @@ Every transition is a thing that physically happens on the field; nothing is imp
   restores its button and resumes the existing match when any other holds release.
   A removed match ignores late replies. Once Skip has a valid result, a failed
   display callback cannot restart the match or repeat its scoring events.
+  *Full-time clock (#1464, 2026-12-13).* Skip's reply carries the live sim's final
+  period and seconds for the score bar. The recorded match result still uses
+  whole event minutes.
   *N15 (2026-10-24):* the view grew layers on the same sim, listed in ARCHITECTURE §6:
   shouts, the kick, the six trait moves, the line-break flash and the big-hit dust, the
   bonus-zone glow, the wrestle bar and the sprint trail. The commentary ticker and the

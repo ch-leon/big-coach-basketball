@@ -45,7 +45,7 @@ function setup({ signed = [], boardLevel = 1, extra = () => ({}) }: Setup = {}):
   const installed: GameState = {
     ...s,
     facilities: [building('trainingPaddock', 1, 0), building('physioCentre', 1, 1), building('canteen', 1, 2), ...(boardLevel ? [board(boardLevel)] : [])],
-    clubLoop: { ...s.clubLoop, electrolytes: 20, smarts: 20, snags: 200, sponsors: { ...s.clubLoop.sponsors, signed } },
+    clubLoop: { ...s.clubLoop, electrolytes: 20, smarts: 20, snags: 200, sponsors: { ...s.clubLoop.sponsors, signed, renewed: Object.fromEntries(signed.map(id => [id, s.season])) } },
   };
   const again = installImportedSave(JSON.stringify({ ...installed, ...extra(installed) }), 1);
   if (!again.ok) throw Error(again.message);
@@ -99,7 +99,7 @@ describe('Dazza\'s Discount Utes: Chase the Ute costs 6 Protein', () => {
     const preview = previewDrill(club, 'chaseTheUte', fitThree());
     expect(preview.ok && preview.preview.balanceAfter.electrolytes).toBe(0);
     // Without Dazza's the same 6 Protein are 2 short.
-    const plain = drillClub({ ...getState(), clubLoop: { ...getState().clubLoop, sponsors: { ...getState().clubLoop.sponsors, signed: [] } } });
+    const plain = drillClub({ ...getState(), clubLoop: { ...getState().clubLoop, sponsors: { ...getState().clubLoop.sponsors, signed: [], renewed: {} } } });
     expect(canAfford(plain, ute)).toBe(false);
     expect(previewDrill(plain, 'chaseTheUte', fitThree())).toMatchObject({ ok: false, reason: 'funds' });
   });
@@ -147,7 +147,7 @@ describe('the weekly perks: +2 Snags and +3 Electrolytes', () => {
   it('the Dim Sim adds 2 Snags to the week\'s income, as a Sponsors line, and the slot pays 2 more', () => {
     setup({ signed: ['wanderingDimSim'] });
     const s = getState();
-    const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [] } } };
+    const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [], renewed: {} } } };
     const income = weeklyClubIncome(s);
     const usual = weeklyClubIncome(none);
     expect(income.sponsors).toEqual({ electrolytes: 0, smarts: 0, snags: 2 });
@@ -165,7 +165,7 @@ describe('the weekly perks: +2 Snags and +3 Electrolytes', () => {
   it('Big Reg adds 3 Electrolytes a week, and the two together add both', () => {
     setup({ signed: ['bigRegs', 'wanderingDimSim'] });
     const s = getState();
-    const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [] } } };
+    const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [], renewed: {} } } };
     expect(sponsorWeekly(s)).toEqual({ electrolytes: 0, smarts: 3, snags: 2 });
     const slot = { season: s.season, elapsedIntervals: s.clubLoop.lastPaidSlot.elapsedIntervals + 1 };
     const paid = payClubLoopSlot(s, slot);

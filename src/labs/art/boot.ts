@@ -4,6 +4,7 @@ import { drawPlayerFrame, LOOKS, lookForPlayer, PLAYER_ANIMS, type PlayerAnim } 
 import { appearanceFor, ballPixels, CENTRE, FOOT, HEAD_OPTIONS, drawPrototypePlayer, type Action, type Appearance, MOVEMENT_POSES, type Movement, type Build, type Facing, type Head } from '../../art/prototype/player';
 import { BEATS, DURATION, momentAt, type ArtActor } from './sequence';
 import { ART_LAB_CSS } from './style';
+import { setupComparison } from './chibi/comparison';
 import { drawTacklePair, tacklePoseAt, PAIR_X, PAIR_FOOT } from '../../art/prototype/tackle';
 import { movementStride } from '../../match/view/playerMotion';
 import { BRAND } from '../../brand';
@@ -34,7 +35,9 @@ export function bootArtLab(): void {
   const root = document.createElement('main'); root.className = 'art-lab';
   root.innerHTML = `
     <header><div><p class="eyebrow" id="art-brand"></p><h1>Make contact count.</h1><p class="intro">Read the hit, the help and who comes away with the ball.</p></div><a href="${location.pathname}">Back to game</a></header>
-    <div class="mode-switch"><button id="passage" aria-pressed="true">Passage of play</button><button id="contact-cases" aria-pressed="false">Tackle situations</button><button id="tackle-loop" aria-pressed="false">Original wrap</button><button id="recognise" aria-pressed="false">Nine-player test</button><button id="rearrange" hidden>Change positions</button></div>
+    <div class="mode-switch"><button id="passage" aria-pressed="true">Passage of play</button><button id="contact-cases" aria-pressed="false">Tackle situations</button><button id="tackle-loop" aria-pressed="false">Original wrap</button><button id="recognise" aria-pressed="false">Nine-player test</button><button id="chibi" aria-pressed="false">Chibi lineup</button><button id="rearrange" hidden>Change positions</button></div>
+    <section id="chibi-comparison" aria-label="Chibi player comparison" hidden></section>
+    <div id="rehearsal">
     <p class="note" id="study-note">Compare the carry, catch and contact at playing size.</p>
     <div class="contact-controls" id="contact-controls" hidden><label>Situation<select id="contact-case">${CONTACT_CASES.map(c => `<option value="${c.id}">${c.label}</option>`).join('')}</select></label><button id="contact-variation">Approach: front</button><button id="case-contact">First contact</button><button id="case-outcome">Outcome</button><button id="case-finish">Follow-through</button></div>
     <div class="topline"><div class="toggle"><button id="compare" aria-pressed="true">Compare</button><button id="new-only" aria-pressed="false">Prototype only</button></div><div class="toggle"><button id="zoom" aria-pressed="false">Close up</button><button id="turn" aria-pressed="false">Turn players</button><button id="profile" aria-pressed="false">Side view</button></div></div>
@@ -51,17 +54,19 @@ export function bootArtLab(): void {
       <label class="check"><input id="beard" type="checkbox"> Beard</label><label class="check"><input id="tape" type="checkbox"> Wrist tape</label>
     </div><p class="note">Tap Pass now during the carry. Use ↑ / ↓ to move the attacking lane, or scrub and pause to inspect contact.</p><button id="reset">Restore his original look</button></div>
     <div><h2>The same player, more personality</h2><p class="note">All eleven head options on the selected build. Tap a player to choose his look.</p><canvas class="lineup" id="lineup" role="img" aria-label="Eleven head options on the same player; choose using the hair dropdown"></canvas><p class="note">Turn and side views share the same identity, colours and accessories. Close up enlarges pixels without smoothing.</p></div></section>
-    <footer>Character study · A passage of play and a nine-player recognition test. These preview choices are temporary; career saves are untouched.</footer>`;
+    </div>
+    <footer>Character study · These preview choices are temporary. Career saves are untouched.</footer>`;
   document.body.append(root);
   const back = root.querySelector<HTMLAnchorElement>('header a')!;
   back.onclick = e => {
     const target = new URL(back.href);
     if (target.origin !== location.origin || target.pathname !== location.pathname) return;
     // Removing a hash alone is same-document navigation; boot the career route afresh.
-    e.preventDefault(); history.replaceState(null, '', location.pathname + location.search); location.reload();
+    e.preventDefault(); comparison.hide(); history.replaceState(null, '', location.pathname + location.search); location.reload();
   };
   const el = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
-  el('art-brand').textContent = `${BRAND.titleText} / ART STUDY 05`;
+  const comparison = setupComparison(el('chibi-comparison'), texture);
+  const rehearsal = el('rehearsal');
   const oldCanvas = el<HTMLCanvasElement>('old-pitch'); const newCanvas = el<HTMLCanvasElement>('new-pitch');
   const gallery = el<HTMLCanvasElement>('lineup');
   const buildSelect = el<HTMLSelectElement>('build'); const headSelect = el<HTMLSelectElement>('head');
@@ -232,6 +237,7 @@ export function bootArtLab(): void {
     });
   }
   function draw(): void {
+    if (rehearsal.hidden) return;
     if (!oldCanvas.parentElement!.hidden) paintPitch(oldCanvas, false);
     paintPitch(newCanvas, true); paintGallery();
     scrub.value = String(time); el('phase').textContent = contactCases ? contactCaseAt(contactCase, time, variation).beat : recognition ? 'Follow your player' : momentAt(time).beat;
@@ -251,6 +257,7 @@ export function bootArtLab(): void {
   };
   el('compare').onclick = () => compare(true); el('new-only').onclick = () => compare(false);
   const setStudy = (nine: boolean) => {
+    showLineup(false);
     recognition = nine; time = 0; tackleLoop = false; contactCases = false; scrub.max = String(DURATION);
     el('contact-cases').setAttribute('aria-pressed', 'false'); el('contact-controls').hidden = true; el('tackle-loop').setAttribute('aria-pressed', 'false');
     root.classList.toggle('recognition', nine);
@@ -301,7 +308,7 @@ export function bootArtLab(): void {
     const head = HEAD_OPTIONS[i]; if (head) { custom = { ...custom, head }; syncFields(); invalidate(); }
   };
   const keydown = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).matches('input,select,button,a')) return;
+    if (rehearsal.hidden || (e.target as HTMLElement).matches('input,select,button,a')) return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); lane = Math.max(-.12, Math.min(.08, lane + (e.key === 'ArrowUp' ? -.03 : .03))); draw(); }
     if (e.code === 'Space') { e.preventDefault(); playing = !playing; syncPlay(); }
   };
@@ -315,7 +322,29 @@ export function bootArtLab(): void {
     }
     last = now; if (playing) draw(); raf = requestAnimationFrame(loop);
   };
+  const title = root.querySelector('h1')!, intro = root.querySelector('.intro')!;
+  const rehearsalTitle = title.textContent, rehearsalIntro = intro.textContent;
+  function showLineup(active: boolean): void {
+    el('art-brand').textContent = `${BRAND.titleText} / ART STUDY ${active ? '06' : '05'}`;
+    title.textContent = active ? 'The Harbour four' : rehearsalTitle;
+    intro.textContent = active ? 'Spot the halfback, prop, winger and hooker in the same strip.' : rehearsalIntro;
+    root.classList.toggle('chibi', active);
+    el('chibi').setAttribute('aria-pressed', String(active));
+    if (active) {
+      cancelAnimationFrame(raf);
+      for (const button of root.querySelectorAll('.mode-switch [aria-pressed]:not(#chibi)')) button.setAttribute('aria-pressed', 'false');
+      el('rearrange').hidden = true;
+      comparison.show();
+    } else {
+      comparison.hide();
+      if (rehearsal.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); }
+    }
+    rehearsal.hidden = active;
+  }
+  el('chibi').onclick = () => showLineup(true);
   const cleanup = () => { stopped = true; cancelAnimationFrame(raf); resize.disconnect(); document.removeEventListener('keydown', keydown); };
   window.addEventListener('pagehide', e => { if (!e.persisted) cleanup(); });
-  syncFields(); syncPlay(); draw(); raf = requestAnimationFrame(loop);
+  syncFields(); syncPlay();
+  showLineup(comparison.direct);
+  if (!rehearsal.hidden) { draw(); raf = requestAnimationFrame(loop); }
 }

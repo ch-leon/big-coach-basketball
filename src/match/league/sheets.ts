@@ -109,6 +109,7 @@ export function teamSheetFromSquad(
   selection?: Selection,
   away?: LineupAvailability,
   adjustStats?: (player: Player) => PlayerStats,
+  traineeId?: string,
 ): TeamSheet {
   const fit = players.filter((p) => isSelectable(p, away));
   if (fit.length === 0) throw new Error('no fit players');
@@ -124,7 +125,7 @@ export function teamSheetFromSquad(
   };
   const picked = selection ? LINEUP_SLOTS.flatMap((position, slot) => {
     const p = take(selection.starters[slot]?.id);
-    return p ? [{ ...p, position, stats: statsAt(p, position) }] : [];
+    return p ? [{ ...p, position, stats: statsAt(p, position, traineeId) }] : [];
   }) : [];
   const boost = (player: Player): Player => adjustStats ? { ...player, stats: adjustStats(player) } : player;
   const best = (picked.length > 0 ? picked : ranked.slice(0, ON_FIELD)).map(boost);

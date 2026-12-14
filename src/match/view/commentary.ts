@@ -19,7 +19,8 @@
 // The match report's summary (matchReport.ts) takes its first lines from here too.
 import { showCardWeekPlay } from '../league/cardWeekPlay';
 import type { Side, SimEvent } from '../core/snapshot';
-import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
+import { TRAITS } from '../../data/traits';
+import type { MatchEvent, MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
 import { CALL_LABEL, callIsPenalty, isCoachCall } from '../league/calls';
 import { PLAYS, POSTS_CHARGE_PLAY, playOfDetail, playShortTitle } from '../league/plays';
 import type { Play } from '../../data/plays';
@@ -31,6 +32,20 @@ import { COUNTERS } from '../league/counters';
 import { styleFit } from '../league/fit';
 import { DEFAULT_TACTICS, isAttackPreset, isDefencePreset, type TeamTactics, PACK, BACKS, PRESET_LABEL } from '../league/presets';
 import { ordinal } from '../../utils/ordinal';
+
+const lessonMove = {
+  offload:'finds support', kick:'kicks long', step:'steps past his man', fend:'fends him off', 'break-tackle':'breaks a tackle',
+};
+export function lessonCommentary(fixture: MissionFixture, play: MissionPlay): string | undefined {
+  if (play.skill === 'brickWall') {
+    const wall = fixture.walls?.find(row => row.actorId === play.actorId);
+    if (wall && play.teammateId !== play.actorId) return `${wall.name} and ${play.teammate} stop him together! ${wall.label}`;
+    return;
+  }
+  const l = fixture.lessons.find(row => row.actorId === play.actorId && row.skill === play.skill);
+  if (!l) return;
+  return `${l.pupil} ${lessonMove[play.kind]}! ${TRAITS[l.skill].name} I · Taught by ${l.teacher}`;
+}
 
 /**
  * The length budget for a commentary line, including the longest generated names.
@@ -94,6 +109,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   touch: ['Into touch.', 'The ball runs into touch.', 'Out it goes — a play-the-ball 10 m in.'],
   'dead-ball:20m': ['Dead ball — a 20-metre restart.', 'It runs dead. Restart from the 20.', 'Dead ball. Tap on the 20.'],
   'dead-ball:grounded': ['{player} grounds it in-goal.', '{player} touches it down in-goal.', '{player} plays it safe in-goal.'],
+  'dead-ball:forced': ['{player} grounds it. Forced drop-out!', 'Grubber grounded. {other} force a drop-out!', 'Drop-out! {player} can’t get it out.'],
   'dead-ball:drop-out': ['Dead in-goal — goal-line drop-out.', 'It goes dead in-goal. Drop-out.', 'Dead in-goal off a defender: drop-out.'],
   'dead-ball:held': ['{player} is held up in his own in-goal.', "{player} can't get it out — drop-out.", 'Held in-goal: goal-line drop-out.'],
   'dead-ball': ['Dead ball.', 'The ball goes dead.', "That's dead."],
@@ -112,7 +128,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   // ── The set ──
   handover: ['Tackled on the last — handover to {other}.', 'Handover. {other} take over.', 'Five tackles done — {other} ball.'],
   'six-again': ['Six again! {other} get a fresh set.', 'Six again — the ref calls it on {team}.', 'The ref waves six again.'],
-  'goal-line-stand': ['Third straight set on the line for {team}.', '{team} begin their third set on the line.', 'Third set. {other} are still holding the line.'],
+  'goal-line-stand': ['Another set on the line for {team}.', '{other} have to defend their line again!', 'Repeat set! Can {other} hold on?'],
   'quick-ptb': ['Quick play-the-ball from {player}.', '{player} wins the ruck and plays it fast.', '{player} plays it quickly.'],
   'slow-ptb': ['Slow play-the-ball — the defence is set.', '{player} is slow to his feet.', 'The defence wins the ruck. Slow ball.'],
   dart: ['{player} darts from dummy-half.', '{player} goes himself from dummy-half.', 'Out of dummy-half goes {player}.'],
@@ -140,6 +156,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   tackle: ['{player} wraps him up.', '{player} makes the tackle.', 'Held. {player} brings him down.', '{player} stops him in his tracks.'],
   // A Wrecking Ball drives on through it (§3); the tackler holds on.
   'tackle:drive': ['{player} hangs on as he drives through.', 'He drives on, but {player} holds him.', '{player} is carried back but holds on.'],
+  'tackle:ankle-tap': ['Ankle tap by {player}!', '{player} clips his heels!', '{player} trips him up short!'],
   'tackle:try-saver': ['Try-saver from {player}!', '{player} stops him short!', '{player} dives low and saves it!'],
   'cover-miss': ['{player} dives and misses.', '{player} cannot hang on.', 'He gets past {player}!'],
   // Ball-watching (#1203): {player} is the defender caught out; the start is the lab's alone.
@@ -188,6 +205,10 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'advantage-over:tackle-zero': ['Tackle zero. Full set for {team}.', '{team} start on tackle zero.', 'Tackle zero for {team}.'],
   'penalty:recalled': ['No advantage. Back for the penalty.', 'We’ll come back for the offside.', '{other} go back to the penalty mark.'],
   'penalty:offside': ['Penalty to {other} — offside.', 'Offside! {player} gives away a penalty.', 'The ref pings {team} for offside.'],
+  scuffle: ['Handbags! They’ve got hold of each other.', 'The jumpers are stretching here!', 'The ref’s got a pair to sort out.'],
+  'scuffle-win': ['{player} gets the better of it!', 'The {team} bench is on its feet!', '{team} get a boost from {player}.'],
+  'scuffle-draw': ['Nothing in that one. The ref steps in.', 'The ref pulls them apart. Honours even.', 'Call it a draw. The ref’s had enough.'],
+  'penalty:scuffle': ['Penalty! {player} started it.', 'Penalty to {other} for the scuffle.', 'The ref picks out {player} for starting it.'],
   'penalty:high': ['High shot from {player} — penalty.', 'Penalty! {player} catches him high.', 'A high tackle — penalty to {other}.'],
   penalty: ['Penalty to {other}.', 'The whistle — penalty, {other}.', '{player} gives away a penalty.'],
   'penalty-choice:goal': ['{team} take the shot at goal.', '{player} will kick for goal.', '{team} go for the two.'],
@@ -195,6 +216,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'penalty-choice:touch': ['{team} kick for touch.', '{player} kicks for the line.', '{team} take the ground: kick for touch.'],
   tap: ['{player} taps and goes.', '{player} takes the tap.', '{player} gets play going again.'],
   'quick-tap': ['{player} taps before the line is set!', '{player} taps while they retreat.', 'Quick tap! The defence is still retreating.'],
+  'sin-bin:scuffle': ['{player} heads to the bin for the scuffle.', 'The ref sends {player} for a sit-down.', '{player} will cool off in the bin.'],
   'sin-bin:high': ['Sin bin! {player} goes for the high shot.', '{player} is binned for a high shot.', 'Sin bin: {player}, for the high shot.'],
   'sin-bin:professional': ['Sin bin! {player} for a professional foul.', 'Professional foul — {player} to the bin.', '{player} goes to the bin: a cynical foul.'],
   'sin-bin:repeat': ['{player} is binned — too many penalties.', 'Repeat offences: {player} to the bin.', 'Sin bin! {player}, for repeat offences.'],
@@ -284,7 +306,8 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
   'signature-play', 'signature-success',
-  'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
+  'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'dead-ball:forced', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
+  'scuffle', 'scuffle-win', 'scuffle-draw', 'penalty:scuffle', 'sin-bin:scuffle',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
   'golden-point', 'half-time:lead', 'half-time:level', 'full-time:win', 'full-time:draw', 'full-time:golden-point',
 ]);
@@ -371,6 +394,7 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
     case 'touch':
       return d === 'kick' || d === 'penalty' || d === 'bundled' ? `touch:${d}` : 'touch';
     case 'dead-ball':
+      if (d === 'drop-out' && e.player) return 'dead-ball:forced';
       if (d === 'held' || d === 'drop-out') return `dead-ball:${d}`;
       return e.player ? 'dead-ball:grounded' : d === '20m' ? 'dead-ball:20m' : 'dead-ball';
     case 'loose':
@@ -390,6 +414,7 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
     case 'fresh-impact':
       return d === 'tackle' ? 'fresh-impact:tackle' : 'fresh-impact:carry';
     case 'tackle':
+      if (d === 'ankle-tap') return 'tackle:ankle-tap';
       return d === 'try-saver' ? 'tackle:try-saver' : e.trait ? 'tackle:drive' : 'tackle';
     case 'penalty':
       if (e.recalled) return 'penalty:recalled';

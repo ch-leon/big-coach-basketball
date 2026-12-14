@@ -45,10 +45,31 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     log(`${rec.ok ? 'ok ' : 'FAIL'} tutorial ${tag} ${rec.file}${rec.notes.length ? ` — ${rec.notes.join('; ')}` : ''}`);
     if (!rec.ok) stop = true; // the steps after this one start from where it left off
   };
+  const RECRUIT_SIGN = '[data-screen-key="recruit"] .nrl-recruit-signbar .nrl-recruit-sign:not(:disabled)';
   /** The step's target (the first on show, with `text` if given): whole on screen, clear of the bubble, and the one a tap at its middle hits. Then tap it. */
   const tapTarget = async (sel, rec, text = '') => {
-    await page.waitForSelector(sel, { state: 'visible' });
-    await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) moves the bubble
+    if (sel === RECRUIT_SIGN) {
+      // Sign can be tappable while the ring still frames the list. Use the existing page timeout for both.
+      try {
+        await page.waitForFunction((sel) => {
+          const sign = document.querySelector(sel);
+          const r = sign?.getBoundingClientRect();
+          const c = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
+          return r?.width > 0 && r.height > 0 && getComputedStyle(sign).visibility === 'visible' && c
+            && r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom;
+        }, sel);
+      } catch (err) {
+        if (err.name !== 'TimeoutError') throw err;
+        const boxes = await page.evaluate((sel) => {
+          const box = (s) => document.querySelector(s)?.getBoundingClientRect().toJSON() ?? null;
+          return { sign: box(sel), bar: box('.nrl-recruit-signbar'), cutout: box('.nrl-tutorial-cutout') };
+        }, sel);
+        return [`timed out waiting for the highlight around Sign: ${JSON.stringify(boxes)}`];
+      }
+    } else {
+      await page.waitForSelector(sel, { state: 'visible' });
+      await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) moves the bubble
+    }
     const problem = await page.evaluate(([sel, text]) => {
       const t = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0 && e.textContent.includes(text));
       if (!t) return `no ${sel} ${text}`;
@@ -179,7 +200,7 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
     await card.scrollIntoViewIfNeeded();
     await card.tap();
     rec.notes.push('card picked');
-    return tapTarget('[data-screen-key="recruit"] .nrl-recruit-signbar .nrl-recruit-sign:not(:disabled)', rec);
+    return tapTarget(RECRUIT_SIGN, rec);
   };
   await step('recruit-sign', async (rec) => {
     await page.waitForSelector('[data-screen-key="recruit"]');

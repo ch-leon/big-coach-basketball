@@ -35,9 +35,9 @@ import { isCountedAcademyFixture } from '../data/roguelite';
 import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
-import { hasBootDealFields, hasCompetitionCapRewardFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, openClubLoop, openGear, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
+import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
+import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
+import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
 import { autoPick } from '../systems/lineup';
@@ -563,6 +563,16 @@ export const MIGRATIONS: readonly MigrationStep[] = [
   { from: FIXED_GROUNDS_SAVE_VERSION, to: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, run: old => old },
   // Once the old League save passes validation, backfill its first saved Series win.
   { from: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, to: CAREER_SCORE_SAVE_VERSION, run: old => old },
+  // No old decision, season total or roster can prove an invitation or a start.
+  { from: CAREER_SCORE_SAVE_VERSION, to: MINI_MISSIONS_SAVE_VERSION,
+    run: old => ({ ...old, miniMissions: openMiniMissions(old.season as number) }) },
+  { from: MINI_MISSIONS_SAVE_VERSION, to: ECONOMY_SINKS_SAVE_VERSION, run(old) {
+    const loop = (old as unknown as GameState).clubLoop;
+    if (!Array.isArray(loop?.sponsors?.signed)) return old;
+    const renewed = Object.fromEntries(loop.sponsors.signed.map(id => [id, old.season]));
+    return { ...old, clubLoop: { ...loop, sponsors: { ...loop.sponsors, renewed },
+      camp: { season: old.season, used: 0, startedAt: null } } };
+  } },
 ];
 
 /** Old string traits → instances; instances already in the new shape pass through. */
@@ -650,6 +660,10 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains supporter milestones or outreach days from a later format.'};
   if (version < BOOT_DEAL_SAVE_VERSION && hasBootDealFields(cur))
     return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a boot deal from a later format.'};
+  if (version < MINI_MISSIONS_SAVE_VERSION && 'miniMissions' in cur)
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains mini missions from a later format.'};
+  if (version < ECONOMY_SINKS_SAVE_VERSION && hasEconomySinkFields(cur))
+    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains sponsor renewals or camp data from a later format.'};
   const competitions = cur.competitions;
   if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
     return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
@@ -692,9 +706,9 @@ function migrateChecked(raw: unknown): MigrateResult {
       && (!problem || repairedTrip)) {
       const candidate = repairedTrip?.state ?? state;
       // The raw-source guard above already rejected a cutoff declared in an old
-      // format. Keep the migration-generated cutoff and club loop out of the source recheck.
+      // format. Keep migration-generated fields out of the source recheck.
       const { titlePrizeStartSeason: _cutoff, ...legacyProgress } = candidate.competitions!.leagueCareer!;
-      const { clubLoop: _clubLoop, ...legacy } = candidate;
+      const { clubLoop: _clubLoop, miniMissions: _miniMissions, ...legacy } = candidate;
       const previous = { ...legacy, version, competitions: { ...candidate.competitions!, leagueCareer: legacyProgress } };
       const invalid = validateInput(previous, version);
       if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
@@ -762,6 +776,7 @@ export type SlotStatus = 'empty' | 'ok' | 'future' | 'corrupt';
 export interface SlotSummary {
   careerScore?: number;
   slot: number;
+  prologueId?: string;
   status: SlotStatus;
   clubName?: string;
   season?: number;
@@ -835,6 +850,7 @@ function summariesFromSources(sources: readonly InspectedSource[], place?: (stat
       slot, status: 'ok',
       clubName: String(result.state.clubName), season: result.state.season, week: result.state.week,
       ...(result.state.careerCompletion ? { careerScore: result.state.careerCompletion.score } : {}),
+      ...(result.state.prologue ? { prologueId: result.state.prologue.runId } : {}),
       ...(classic ? {} : slotPlace(result.state, place)),
       ...(classic ? { classic: true, message: CLASSIC_RETIRED_TEXT }
         : result.repairs.length ? { message: result.repairs[0]!.notification } : {}),
@@ -917,6 +933,10 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     return false;
   }
   try {
+    if (!validDeckForWrite(state)) {
+      bus.emit('ui:notify', { text: 'The card deck changed. Reopen the career before saving.', kind: 'danger' });
+      return false;
+    }
     const original = store.read(slot);
     if (options.current && !options.current()) return false;
     if (expectedOriginal !== undefined && expectedOriginal !== original) return false;

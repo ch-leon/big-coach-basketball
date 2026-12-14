@@ -18,6 +18,7 @@ import {
 import { AVERAGE, OPEN, contestOdds, stepChance } from '../../../src/match/league/contest';
 import type { TeamSheet } from '../../../src/sim/events';
 import type { SimEvent, Snapshot } from '../../../src/match/core/snapshot';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 
 const POSITIONS = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'] as const;
 function sheet(id: string, stats: Partial<{ speed: number; strength: number; stamina: number; handling: number; footyIQ: number }> = {}): TeamSheet {
@@ -176,6 +177,7 @@ describe('the wrestle (pure)', () => {
 
 describe('legs and the wrestle in the live sim', () => {
   it('legs drain over a match, and a Stamina-80 squad outlasts a Stamina-40 one over ten minutes (#100)', () => {
+    replayBeforeRunningLines();
     let home = 0;
     let away = 0;
     // The mechanic on the sheets as written: in a real match the gap between the sides counts for less (rating.spread, Phase 3).
@@ -233,6 +235,7 @@ describe('legs and the wrestle in the live sim', () => {
     }
   });
   it('a held tackle is a wrestle: the bar runs down, more men end it sooner, and the tackle comes when he is held', () => {
+    replayBeforeRunningLines();
     const lengths: Record<number, number[]> = { 1: [], 2: [], 3: [] };
     let bad = 0;
     // Six seeds: an offload ends some wrestles too (Phase 3), and the sample needs 80 plain tackles.

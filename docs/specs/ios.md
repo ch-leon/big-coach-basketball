@@ -68,6 +68,8 @@ phone (sound, the notch, Live Activities on the lock screen) is Leon's check.
 
 ## 2. iOS concerns
 
+See [Optional app updates](native-updates.md) for the launch lookup and App Store link.
+
 "Today" is what the code does now.
 
 | Area | Today | On iPhone | What we do |
@@ -124,6 +126,10 @@ bus: match started, tries, conversions, penalty and field goals, big hits, half-
 and full-time. The minute comes with each event; the score is totalled from them, as
 the match overlay already does. The plugin listens and forwards the few that matter. The minute is shown as of the last update, not as a running clock,
 because the match clock stops and starts and playback speed varies.
+
+When a saved match reopens, the activity starts at its restored score, half and
+minute with “Match resumed”. The next played events drive the ticker as usual.
+[#1463](https://github.com/ch-leon/nrl-sim/issues/1463)
 
 **The catch.** Today the match pauses the moment you leave the app, and the island
 and lock screen only show while you are out of the app. So:

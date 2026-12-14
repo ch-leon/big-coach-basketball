@@ -11,6 +11,9 @@ import {
   cashTableMarkdown, milestoneTableMarkdown, runSponsorSeasonTable, seasonsTableMarkdown, snagsTableMarkdown, sponsorSeasonMarkdown,
   TABLE_ROUND_WEEKS, TABLE_TRIAL_WEEKS, tableMatch, type SponsorSeasonReport, type TableClubId,
 } from '../../src/qa/sponsorSeasonTable';
+import { sponsorPayments } from '../../src/systems/sponsors';
+import { SPONSOR_IDS } from '../../src/data/sponsors';
+import { FINANCE_TIERS } from '../../src/data/financeRules';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
 import { leagueCareer } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
@@ -72,12 +75,23 @@ describe('the sponsors\' season table', () => {
     expect([built.local.board, built.championship.board, built.premier.board]).toEqual([20_160, 30_240, 45_360]);
   });
 
-  it('a whole season with all eight signed pays the spec\'s arithmetic: $22,960 in Local', () => {
+  it('a full lapsed board pays nothing and renewing all eight pays the spec\'s arithmetic: $22,960 in Local', () => {
     const full = run('built').fullSeason!;
     expect(full.signedAtEnd).toBe(8);
-    expect(full.cash.local.sponsors).toEqual({ dazzasUtes: 2_240, wanderingDimSim: 2_240, dummyHalfPizza: 2_800, shedsFm: 0,
+    for (const cash of Object.values(full.cash)) expect(cash.allSponsors).toBe(0);
+    const totals = (['local', 'championship', 'premier'] as const).map(tier => {
+      const amounts: Record<string, number> = {};
+      for (let week = 1; week <= 25; week++) {
+        const match = tableMatch(week);
+        if (match?.kind !== 'played') continue;
+        for (const p of sponsorPayments(SPONSOR_IDS, FINANCE_TIERS[tier].matchBase, match.venue, match.result))
+          amounts[p.id] = (amounts[p.id] ?? 0) + p.amount;
+      }
+      return { shedsFm: 0, ...amounts };
+    });
+    expect(totals[0]).toEqual({ dazzasUtes: 2_240, wanderingDimSim: 2_240, dummyHalfPizza: 2_800, shedsFm: 0,
       crackinBacks: 2_240, studsAndDuds: 3_360, boltsAndAll: 3_360, bigRegs: 6_720 });
-    expect([full.cash.local.allSponsors, full.cash.championship.allSponsors, full.cash.premier.allSponsors]).toEqual([22_960, 34_440, 51_660]);
+    expect(totals.map(t => Object.values(t).reduce((sum, n) => sum + n, 0))).toEqual([22_960, 34_440, 51_660]);
   });
 
   it('every season\'s Snags add up, and a sponsor pays only from the kick-off after it signs', () => {

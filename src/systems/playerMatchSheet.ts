@@ -1,10 +1,11 @@
+import { campApplies, withCampStats } from './campWeek';
 import { DEFAULT_PLAYER_COLORS, STAT_MAX } from '../config';
 import type { Fixture, GameState, Player } from '../core/state';
 import { CARD_BOOSTER, cardDefById } from '../data/cards';
 import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
 import type { TeamSheet } from '../sim/events';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
-import type { LineupAvailability, Resolved } from './lineup';
+import { learningProp, type LineupAvailability, type Resolved } from './lineup';
 import { validPlays } from './playbook';
 import { weeklyFatigueOf } from './weeklyFatigue';
 
@@ -15,14 +16,16 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
   const plays = validPlays(picked.lineup.plays, state.playbook?.owned);
   const bonus = state.cardWeek ? cardSheetBonuses(state, fixture, { ...picked, plays }) : undefined;
   const selection = plays.length > 0 ? { ...picked, plays: bonus?.plays ?? plays } : picked;
-  const adjustStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
+  const cardStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
     ? (p: Player) => withCardPlayerBonuses(p.stats, p.id, bonus) : undefined;
+  const adjustStats = campApplies(state, fixture)
+    ? (p: Player) => withCampStats(cardStats?.(p) ?? p.stats) : cardStats;
   const sheet = teamSheetFromSquad(
     state.squad,
     state.clubId,
     state.clubName,
     entry?.colors ?? DEFAULT_PLAYER_COLORS,
-    selection, away, adjustStats,
+    selection, away, adjustStats, learningProp(state),
   );
   if (bonus?.attack) {
     sheet.attack = Math.min(STAT_MAX, sheet.attack + bonus.attack);

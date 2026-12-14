@@ -11,7 +11,7 @@ import { EVENTS } from '../../src/config';
 import { absWeek, drawEvent, isEligible, resolveEvent } from '../../src/systems/events';
 import { clubLoopOn } from '../../src/systems/clubLoop';
 import { makeRng } from '../../src/utils/rng';
-import { leagueCareer } from '../helpers/clubLoopCareer';
+import { leagueCareer, sampleLeagueDraw } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -46,7 +46,7 @@ describe('the club loop deck', () => {
         else expect(isEligible(c, s, now)).toBe(isEligible(c, card, now));
       }
       const drawn = new Set<string>();
-      for (let i = 0; i < 1500; i++) { const ev = drawEvent(s, now, makeRng(seed * 10_000 + i)); if (ev) drawn.add(ev.cardId); }
+      for (let i = 0; i < 1500; i++) { const ev = sampleLeagueDraw(s, now, seed * 10_000 + i); if (ev) drawn.add(ev.cardId); }
       for (const id of BOOKED) expect(drawn.has(id)).toBe(false);
       expect(drawn.size).toBeGreaterThan(5);
     }

@@ -9,6 +9,9 @@ import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord
 import { liveMatchKey, saveMetaKey, ROGUELITE_CARD_PREFIX } from '../../src/core/storageKeys';
 import { getState, loadState, setState } from '../../src/core/state';
 import { leagueSlotState } from '../helpers/leagueSlot';
+import { academySeasonFixture } from '../helpers/academyCareer';
+import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
 // The careers these imports install are League ones: a Classic file is refused on import (#819).
@@ -260,7 +263,18 @@ describe('enableAutosave (QA finding 21)', () => {
 
   it('retries a missed profile reward even when the career is already saved', async () => {
     const s = await prepareLeagueCareer({ clubName: 'Local', seed: 574, roguelite: true });
-    loadState({ ...s, roguelite: { ...s.roguelite!, libraryEarned: true } });
+    // A profile receipt must come from an actual completed League season.
+    const opening = s.roguelite!.opening;
+    opening.confirmed = true;
+    opening.remaining = opening.pack.map(c => c.cardId);
+    const leagueId = s.competitions!.world!.profile.startingDivisionId;
+    const preview = previewLeagueEntry(s, leagueId);
+    if (!preview.ok) throw new Error(preview.message);
+    const entered = acceptLeagueEntry(s, { leagueId, previewKey: preview.preview.previewKey });
+    if (!entered.ok) throw new Error(entered.message);
+    const closed = closeLeagueSeason(academySeasonFixture(entered.state, false));
+    expect(closed.roguelite?.libraryEarned).toBe(true);
+    loadState(closed);
     const reward = ROGUELITE_CARD_PREFIX + s.roguelite!.opening.pack[0]!.cardId;
     const setItem = storage.setItem;
     storage.setItem = (k, v) => {

@@ -28,6 +28,7 @@ import { fmtMoney } from '../utils/money';
 import { demolishFacility, validatePlacement } from '../world/placement';
 import { signPlayer, signingFee, type SignResult } from './freeagency';
 import { bookPlayerMovement } from './playerCareer';
+import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
 import { signingNote } from './lineup';
 
@@ -151,9 +152,9 @@ export function offerSign(
       if (opts.shortlistIndex !== undefined && opts.shortlistIndex >= 0 && !shortlistIds.includes(asWas.id)) shortlistIds.splice(Math.min(opts.shortlistIndex, shortlistIds.length), 0, asWas.id);
       const next = bookPlayerMovement({ ...s, squad: s.squad.filter(p => p.id !== signed.id), freeAgents: pool,
         playerPopulation: { ...s.playerPopulation, shortlistIds }, ...lineup }, fee, 'transfers', refundStamp);
-      const returned = returnDepartingGear(next, [signed]);
+      const returned = returnDepartingGear(reconcileMiniMissionRoster(next), [signed]);
       setState({ squad: next.squad, freeAgents: pool, money: next.money, finance: next.finance,
-        playerPopulation: next.playerPopulation, clubLoop: returned.state.clubLoop, ...lineup });
+        playerPopulation: next.playerPopulation, clubLoop: returned.state.clubLoop, miniMissions: returned.state.miniMissions, ...lineup });
       for (const notice of returned.notices) bus.emit('ui:notify', notice);
       bus.emit('money:changed', { delta: fee, reason: `undo:sign:${signed.id}`, balance: next.money, booked: true, stamp: { season: refundStamp.season, week: refundStamp.week } });
       bus.emit('player:unsigned', { player: asWas });

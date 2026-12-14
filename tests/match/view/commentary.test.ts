@@ -76,10 +76,11 @@ const SAMPLES: SimEvent[] = [
     nobody('advantage', { detail, side: 'away' }), nobody('advantage-over', { detail, side: 'away' })]),
   nobody('advantage-over', { detail: 'tackle-zero', side: 'home' }),
   ev('scrum-feed'), ev('scrum-win', { detail: 'retained' }), ev('scrum-win', { detail: 'steal' }),
+  ev('scuffle'), ev('scuffle-win'), ev('scuffle-draw'), ev('penalty', { detail: 'scuffle' }),
   ev('penalty', { detail: 'offside' }), ev('penalty', { detail: 'offside', recalled: true }), ev('penalty', { detail: 'high' }),
   ...['goal', 'tap', 'touch'].map((d) => ev('penalty-choice', { detail: d })), ev('tap'),
   ...['penalty', '20m'].map((d) => ev('quick-tap', { detail: d })),
-  ...['high', 'professional', 'repeat', 'offside'].map((d) => ev('sin-bin', { detail: d })), ev('sin-bin-return'),
+  ...['high', 'professional', 'repeat', 'offside', 'scuffle'].map((d) => ev('sin-bin', { detail: d })), ev('sin-bin-return'),
   ev('try'), ev('try', { detail: 'bonus' }),
   ...['conversion', 'penalty-goal', 'field-goal'].flatMap((k) => ['good', 'missed'].map((d) => ev(k, { detail: d }))), ev('drop-goal'),
   ...COACH_CALLS.flatMap((c) => [ev('coach-call', { detail: c }), nobody('call-paid', { detail: c, side: 'home' })]),
@@ -255,7 +256,7 @@ describe('the voice is seeded, never rolled', () => {
     const said = (key: string, p: { line: string; player: string }): boolean => LINES[key]!.some((t) => fillLine(t, { player: p.player }) === p.line);
     let caught = 0;
     let scooped = 0;
-    for (const seed of [22, 26, 34, 40, 41, 42]) {
+    for (const seed of [22, 26, 34, 40, 41, 42, 43, 44, 45, 46]) {
       for (const p of play(seed).pickups) {
         if (p.text.includes('takes the kick')) {
           caught++;

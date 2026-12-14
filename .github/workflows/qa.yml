@@ -46,14 +46,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Managed career agency (fixed 44 paired seeds, two seasons)
+      - name: Classic managed career agency (fixed 44 paired seeds, two seasons)
         shell: bash
         run: |
           mkdir -p e2e-output/career-agency
           status=0
           npm run soak -- --career-agency --jobs "$(nproc)" --json e2e-output/career-agency/results.json 2>&1 | tee e2e-output/career-agency/soak.log || status=1
           {
-            echo '## Career agency'
+            echo '## Classic career agency'
             sed -n '/## Career agency:/,$p' e2e-output/career-agency/soak.log
           } >> "$GITHUB_STEP_SUMMARY"
           exit $status
@@ -85,15 +85,25 @@ jobs:
           npx vite-node scripts/qa-individual-challenge-careers.ts
       - name: Skills Camp paired careers (AU/UK, difficulty, cover and spending)
         run: npx vite-node scripts/qa-player-assignments.ts
-      - name: Soak (3 seasons × 10 seeds, idle, managed, Hard, old saves)
+      - name: Classic soak (3 seasons × 10 seeds, idle, managed, idle Hard)
         run: |
           npm run soak -- --seasons 3 --seeds 10 --jobs "$(nproc)" 2>&1 | tee soak.log
           {
-            echo '## Soak'
+            echo '## Classic soak'
             echo '```'
             tail -n 12 soak.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Standard and Card Week (two seasons, AU Normal, seed 7919)
+        if: ${{ !cancelled() }}
+        run: |
+          report_dir=e2e-output/league-soak
+          mkdir -p "$report_dir"
+          status=0
+          npm run soak -- --personas casual-weekly --career-mode league --pack au --difficulties normal --seasons 2 --seeds 1 --json "$report_dir/standard.json" 2>&1 | tee "$report_dir/standard.log" || status=1
+          npm run soak -- --personas min-maxer --career-mode league --card-week --pack au --difficulties normal --seasons 2 --seeds 1 --json "$report_dir/card-week.json" 2>&1 | tee "$report_dir/card-week.log" || status=1
+          node scripts/check-league-soak.mjs "$report_dir/standard.json" "$report_dir/card-week.json" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
+          exit "$status"
       - name: Playthrough (phone and desktop)
         if: ${{ !cancelled() }}
         env:

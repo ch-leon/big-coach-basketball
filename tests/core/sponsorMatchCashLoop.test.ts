@@ -10,6 +10,7 @@ import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, weekHeld } from '../../src/core/time';
 import { addFacility } from '../../src/data/club';
 import type { SponsorId } from '../../src/data/sponsors';
+import { captureRenewalPreview, confirmRenewal } from '../../src/systems/sponsorCommit';
 import { weeklyClubIncome } from '../../src/systems/clubLoop';
 import { finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
@@ -24,7 +25,7 @@ async function careerWith(signed: SponsorId[]): Promise<void> {
   await leagueCareer(43);
   expect(addFacility('sponsorBoard', 0, 0, 1)).not.toBeNull();
   const s = getState();
-  setState({ clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed } } });
+  setState({ clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed, renewed: Object.fromEntries(signed.map(id => [id, s.season])) } } });
 }
 function isMatchWeek(): boolean {
   const s = getState(); const c = s.competitions!;
@@ -55,7 +56,7 @@ describe('sponsor perks in the League loop (#1021)', () => {
     const week = JSON.parse(JSON.stringify(getState())) as GameState;
     playSlot();
     const paid = getState();
-    loadState({ ...week, clubLoop: { ...week.clubLoop, sponsors: { ...week.clubLoop.sponsors, signed: [] } } });
+    loadState({ ...week, clubLoop: { ...week.clubLoop, sponsors: { ...week.clubLoop.sponsors, signed: [], renewed: {} } } });
     playSlot();
     const plain = getState();
     const fed = named(paid).some(p => p.id === 'dummyHalfPizza') ? 3 : 0;
@@ -82,7 +83,7 @@ describe('sponsor perks in the League loop (#1021)', () => {
     }
     const wins = named().filter(p => p.id === 'dummyHalfPizza').length;
     const s = getState();
-    const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [] } } };
+    const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [], renewed: {} } } };
     expect(wins).toBeGreaterThan(0);
     expect(s.clubLoop.electrolytes - start).toBe(made);
     // Six weeks of what the buildings make, plus 3 for each win the pizza shop paid.
@@ -113,7 +114,7 @@ describe('named sponsors in the League loop', () => {
     playSlot();
     const paid = getState();
     expect(named(paid).length).toBeGreaterThan(0);
-    loadState({ ...week, clubLoop: { ...week.clubLoop, sponsors: { ...week.clubLoop.sponsors, signed: [] } } });
+    loadState({ ...week, clubLoop: { ...week.clubLoop, sponsors: { ...week.clubLoop.sponsors, signed: [], renewed: {} } } });
     playSlot();
     const plain = getState();
     expect(named(plain)).toEqual([]);
@@ -186,4 +187,32 @@ describe('nothing pays twice', () => {
     expect(named()).toEqual(paid);
     expect(getState().money).toBe(cash);
   });
+});
+
+it('keeps old receipts valid, omits lapsed deals and resumes without back pay', async () => {
+  await careerWith(THREE);
+  toMatchWeek();
+  playSlot();
+  const s = getState();
+  const original = named(s);
+  expect(original.length).toBeGreaterThan(0);
+  setState({ clubLoop: { ...s.clubLoop, snags: 200, sponsors: { ...s.clubLoop.sponsors, renewed: {} } } });
+  expect(weeklyClubIncome(getState()).sponsors.snags).toBe(0);
+  toMatchWeek();
+  playSlot();
+  expect(mine().slice(-1)[0]?.sponsors).toBeUndefined();
+  expect(named()).toEqual(original);
+  expect(loadSlot(1).status).toBe('ok');
+  const result = captureRenewalPreview('all');
+  if (!result.ok) throw Error(result.message);
+  expect(result.preview.price).toBe(40);
+  expect(confirmRenewal(result.preview).ok).toBe(true);
+  expect(confirmRenewal(result.preview).ok).toBe(false);
+  expect(getState().clubLoop.snags).toBe(result.preview.snagsAfter);
+  expect(weeklyClubIncome(getState()).sponsors.snags).toBe(2);
+  expect(named()).toEqual(original);
+  toMatchWeek();
+  playSlot();
+  expect(named().length).toBeGreaterThan(original.length);
+  expect(loadSlot(1).status).toBe('ok');
 });

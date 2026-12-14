@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
-import { createNewGame, openClubLoop } from '../../src/core/state';
+import { createNewGame, openClubLoop, openMiniMissions } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
@@ -14,7 +14,7 @@ afterEach(() => { setCareerNamespace(null); selectPack('au'); });
 // when a new career's own club started with 10 players (au was 54aa6992…, uk was 7ee60842…).
 // The AU digest was recomputed on main at 544b2bf with retired rival coordinates removed.
 // Includes people, fixture IDs/pairings, frozen tie orders, trials, cup and RNG.
-// The save format version, the new, empty reward ledger and the club loop are checked separately.
+// Check the save format separately. New reward, club and mission records must start empty.
 const baseline = {
   au: '562bcb58487136006cb1b1a66c00f18b1fedd679bfbb6a335042befe28a6f632',
   uk: '489097758958db9ada0d96d512549e34ba34d21566eebadd3dd5f6b5e5f3b44c',
@@ -23,8 +23,9 @@ it.each(['au', 'uk'] as const)('preserves the complete %s developer world during
   selectPack(pack); setCareerNamespace(DEV_TEST_PREFIX);
   createNewGame('Schedule witness', 574, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
   const state = setupStructuralDivisionCareer(pack === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE, 574);
-  const { version: _version, competitionRewards, clubLoop, ...unchanged } = state;
+  const { version: _version, competitionRewards, clubLoop, miniMissions, ...unchanged } = state;
   expect(competitionRewards).toEqual([]);
   expect(clubLoop).toEqual(openClubLoop(1));
+  expect(miniMissions).toEqual(openMiniMissions(1));
   expect(createHash('sha256').update(JSON.stringify(unchanged)).digest('hex')).toBe(baseline[pack]);
 });

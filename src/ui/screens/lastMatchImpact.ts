@@ -2,7 +2,8 @@ import { advanceInProgress } from '../../core/advance';
 import { bus } from '../../core/events';
 import { getState, setState, type GameState } from '../../core/state';
 import { saveIfChanged } from '../../core/save';
-import { CARD_WEEK, WEEKLY_FATIGUE, cardDefById, weeklyFatigueInjuryTier } from '../../data/cards';
+import { cardFor } from '../../data/rogueliteDeck';
+import { CARD_WEEK, WEEKLY_FATIGUE, weeklyFatigueInjuryTier } from '../../data/cards';
 import { pickBlocked, preferredCardOffer, strikeText } from '../../systems/cardWeek';
 import { sponsorProgressLine } from '../../systems/sponsorDeals';
 import { lastMatchView, openCardPick, picksWaitingText, type LastMatchView } from '../cardWeek';
@@ -39,7 +40,7 @@ function lastMatchPanel(view: LastMatchView | null): HTMLElement {
 
 function inPlayPanel(state: GameState, view: LastMatchView | null): HTMLElement {
   const cw = state.cardWeek!;
-  const decree = cw.decree?.season === state.season ? cardDefById(cw.decree.id) : undefined;
+  const decree = cw.decree?.season === state.season ? cardFor(state, cw.decree.id) : undefined;
   const sponsor = sponsorProgressLine(state);
   const names = new Map(state.squad.map(player => [player.id, player.name]));
   const lines = [
@@ -47,7 +48,7 @@ function inPlayPanel(state: GameState, view: LastMatchView | null): HTMLElement 
     ...(sponsor ? [el('p', { text: sponsor })] : []),
     ...(cw.matchBoosters ?? []).flatMap(booster => {
       const name = names.get(booster.playerId);
-      const def = cardDefById(booster.cardId);
+      const def = cardFor(state, booster.cardId);
       return name && def ? [el('p', { text: `${def.title} · ${name}` })] : [];
     }),
   ];

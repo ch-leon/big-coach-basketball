@@ -20,6 +20,11 @@ import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
 import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
+import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidence';
+import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
+import type { MiniMissionFact } from '../systems/miniMissions/progress';
+import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
+import { MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
 import { settleCareerCompletion } from '../systems/careerScore';
 import { settleMinorPremiership } from '../systems/minorPremiership';
 import { CLUB_CURRENCIES, weeklyProducers } from '../data/facility';
@@ -197,6 +202,10 @@ interface LeagueInterval extends IntervalCheckpoint {
   published: boolean;
   runningCamp?: RunningCamp;
   runningChallenge?: import('../data/individualChallenges').IndividualChallengeRecord;
+  miniMissionMatch?: MiniMissionMatch;
+  lessonUses?: MissionUse[];
+  miniMissionTick?: MiniMissionFact;
+  miniMissionDraw?: MiniMissionDraw;
   matchGear?: { fixture: Fixture; bootDeal?: string; whiteBoots?: string };
   afterSaved?: () => void;
 }
@@ -213,6 +222,68 @@ export function recordLeagueMatchGear(fixture: Fixture, gear: { bootDeal?: strin
   if (interval?.kind === 'league' && ownsInterval(interval) && !interval.published && fixture.slot === interval.source.week) {
     interval.matchGear = { fixture, ...gear };
   }
+}
+
+function miniMissionOwner(s: GameState): LeagueInterval | undefined {
+  const interval = leagueInterval;
+  if (interval?.kind !== 'league' || !ownsInterval(interval) || interval.published || interval.slot !== getActiveSlot()
+    || interval.namespace !== careerNamespace() || interval.source.clubId !== s.clubId
+    || interval.source.season !== s.season || interval.source.week !== s.week || interval.source.pack !== s.pack) return;
+  return interval;
+}
+
+export function recordLeagueMiniMissionMatch(applied: GameState, match: MiniMissionMatch): void {
+  const interval = miniMissionOwner(applied);
+  if (interval && !interval.miniMissionMatch && acceptedMiniMissionMatch(applied, match)) interval.miniMissionMatch = match;
+}
+
+/** The report reads the same accepted plays that will save with this interval. */
+export function recordLeagueLessonUses(s: GameState, uses: MissionUse[]): void {
+  const interval = miniMissionOwner(s);
+  if (interval && !interval.lessonUses && uses.length) interval.lessonUses = structuredClone(uses);
+}
+
+export function matchLessonUses(s: GameState, fixture: Fixture, season: number): MissionUse[] {
+  const uses = miniMissionOwner(s)?.lessonUses ?? [...(s.miniMissions.lessons ?? []),...(s.miniMissions.exchanges ?? [])];
+  return structuredClone(uses.filter((l): l is MissionUse => !!l.firstUse && l.firstUse.season === season
+    && l.firstUse.teamId === s.clubId && l.firstUse.competitionId === fixture.competitionId
+    && l.firstUse.fixtureId === fixture.id && l.firstUse.week === fixture.slot));
+}
+
+export function recordLeagueMiniMissionTick(s: GameState, fact: MiniMissionFact): boolean {
+  const interval = miniMissionOwner(s);
+  const active = interval?.source.miniMissions.active;
+  if (!interval || !active || interval.miniMissionTick || active.terms.runKey !== s.miniMissions.active?.terms.runKey
+    || MINI_MISSIONS[active.terms.kind].unit !== fact.unit || fact.slot !== interval.source.competitions!.calendar!.elapsedIntervals + 1
+    || fact.key !== miniMissionTickKey(active.terms.runKey, s.season, fact.slot)) return false;
+  interval.miniMissionTick = fact;
+  return true;
+}
+
+/** A committed fixture can have an accepted sheet or a training/recovery tick
+ * waiting for the calendar to settle. Expose only its identity until it saves. */
+export function pendingMiniMissionKey(s: GameState, fixture: Fixture): string | undefined {
+  const interval = miniMissionOwner(s);
+  const run = interval?.source.miniMissions.active;
+  if (!interval || !run || fixture.slot !== s.week || (fixture.homeId !== s.clubId && fixture.awayId !== s.clubId)) return;
+  if (MINI_MISSIONS[run.terms.kind].unit !== 'league') return interval.miniMissionTick?.key;
+  const sheet = interval.miniMissionMatch?.sheet;
+  if (!sheet || sheet.fixtureId !== fixture.id || sheet.competitionId !== fixture.competitionId) return;
+  return miniMissionFixtureKey(run.terms.runKey, sheet.competitionId, sheet.fixtureId);
+}
+
+/** The card can enter the deck now, but its offer date belongs to the settled calendar. */
+export function recordLeagueMiniMissionDraw(s: GameState, draw: MiniMissionDraw): void {
+  const interval = miniMissionOwner(s);
+  if (!interval || interval.miniMissionDraw) return;
+  if (draw.invitation && (draw.invitation.offeredAt !== interval.source.competitions!.calendar!.elapsedIntervals + 1
+    || !s.eventDeck.pending.some(e => e.id === draw.invitation!.terms.eventId))) return;
+  interval.miniMissionDraw = draw;
+}
+
+/** The decision draw runs after match acceptance but before the week can be published. */
+export function miniMissionSheetsForDraw(s: GameState): readonly MiniMissionSheet[] {
+  return structuredClone(projectedMiniMissionSheets(s, miniMissionOwner(s)?.miniMissionMatch));
 }
 
 export function leagueIntervalInProgress(): boolean {
@@ -478,18 +549,23 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   // The club loop pays this slot in the same change that settles it (#965), so a
   // failed settlement pays nothing and the balance saves with its marker.
   const slot = {season: settled.season, elapsedIntervals: calendar.elapsedIntervals + 1};
-  const due = clubLoopSlotDue(settled, slot);
+  const progressed = settleMiniMissions(withLessonUses(settled, interval.lessonUses), {
+    ...(interval.miniMissionMatch ? {match: interval.miniMissionMatch} : {}),
+    ...(interval.miniMissionTick ? {tick: interval.miniMissionTick} : {}),
+    ...(interval.miniMissionDraw ? {draw: interval.miniMissionDraw} : {}),
+  });
+  const due = clubLoopSlotDue(progressed, slot);
   const gear = due ? interval.matchGear : undefined;
-  const boot = gear?.bootDeal ? payBootDeal(settled, gear.fixture) : { state: settled, amount: 0 };
+  const boot = gear?.bootDeal ? payBootDeal(progressed, gear.fixture) : { state: progressed, amount: 0 };
   const white = payWhiteBoots(boot.state, gear?.whiteBoots);
   const income = due ? weeklyClubIncome(white.state) : undefined;
   const minor = settleMinorPremiership(interval.source, payClubLoopSlot(white.state, slot, income));
   const paid = settleCareerCompletion(interval.source, minor.state);
   // A title's supporters and the off-season drift land in the close, so the club
   // loop checks milestones again on the count after both (#986).
-  const closed = final ? closeLeagueSeason(paid) : paid;
+  const closed = final ? closeLeagueSeason(paid, settled.miniMissions, settled.squad) : paid;
   const advanced = final ? (closed === paid || !due ? closed : settleMilestones(closed)) : {...paid, week: week + 1,
-    competitions: {...competitions, calendar: {...calendar, elapsedIntervals: calendar.elapsedIntervals + 1}}};
+    competitions: {...paid.competitions!, calendar: {...calendar, elapsedIntervals: slot.elapsedIntervals}}};
   // The mission out counts the slot and, on its last week, comes back with its reward
   // (#997); then offers lapse and turn up for the same slot, on the week it leads to
   // (#996), and the season's close lapses them all. All in the slot's own change.
@@ -520,7 +596,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   interval.published = true;
   const current = (): boolean => ownsInterval(interval);
   const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
-  const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: settled },
+  const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: progressed },
     () => stateInstallation() === interval.installation);
   const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval);
   if (final || verifiedMatch) {

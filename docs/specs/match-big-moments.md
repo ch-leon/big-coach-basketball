@@ -39,6 +39,14 @@ gather round the scorer to do it, each on his own.
   meet the actual winner’s hands, or drop from the spiller into the bounce.
   A six-beat take/landing follows the winner only while he still holds the ball;
   new contact interrupts it. Its final frame matches the continuing carry.
+- In the opt-in League player trial (#1423), a nearby named receiver looks up in
+  the last 12 ticks. The plant and award still come from the live cue. The final
+  free samples approach the larger face from above with up to four world pixels
+  of correction per axis. The first touch stays on the regular hand anchor.
+  A pair lifts opposite knees. Open hands separate on a miss and only the owner
+  brings the ball to the chest. A foreground shirt softens around the hands.
+  The trial trail tapers short of the ball and fades in 160 ms after landing.
+  Marks, rings, shadows and camera timing keep the ordinary kick clock.
 - High catches and celebratory hops lift only the actor image, by up to six
   world pixels. Shadows, possession rings, depth and simulation coordinates
   stay on the turf. No texture allocation is needed for height changes.

@@ -30,7 +30,7 @@ const ROUTINE: readonly { pose: Body; near: Point; far: Point; tilt: number }[] 
   { pose: { ...shift(stand(1, 2), -3), knee: [20, 30], foot: [22, 35], farKnee: [13, 31], farFoot: [10, 33] }, near: [13, 27], far: [22, 25], tilt: 0 },
 ];
 /** Columns of the tee (and the ball standing on it) in the 44-px frame: just ahead of his front foot. */
-const TEE_X = 28;
+export const TEE_X = 28;
 
 /** Existing six beats: plant/drop, strike at 3, then lower the boot before handing back to travel.
  * Each foot is [x,y] in painter pixels. The far/support sole stays fixed throughout the kick.
@@ -250,5 +250,5 @@ function teeSprite(withBall: boolean): PixelBuffer {
     { o: OUTLINE, w: 0xe7dfc7, W: 0xffffff, l: 0xa39475, t: 0xf08a24 });
   return b;
 }
-const TEE = teeSprite(false);
-const TEED_BALL = teeSprite(true);
+export const TEE = teeSprite(false);
+export const TEED_BALL = teeSprite(true);

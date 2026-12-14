@@ -1,7 +1,7 @@
 // tests/match/view/traitLayer.test.ts — trait and ordinary moves on the pitch.
 import { describe, it, expect } from 'vitest';
 import {
-  CUT_END_M, CUT_NEAR_M, LAST_LINE_BEATEN, LAST_MEN_BEHIND, TRAIT_FAST_FROM, TRAIT_FAST_HOLD, TRAIT_MOVE_MS, WORKHORSE_TACKLES, TackleTally, TraitRoster,
+  CUT_END_M, CUT_NEAR_M, LAST_LINE_BEATEN, LAST_MEN_BEHIND, TRAIT_FAST_FROM, TRAIT_FAST_HOLD, TRAIT_MOVE_MS, WORKHORSE_TACKLES, TackleTally, TraitLayer, TraitRoster,
   lastLineSave, manOnTheLine, moveAlpha, moveHold, traitCuesFor, traitMoveFor, traitOwnsMove,
 } from '../../../src/match/view/traitLayer';
 import { TRAITS, traitTip, type TraitId } from '../../../src/data/traits';
@@ -109,6 +109,22 @@ describe('trait moves', () => {
     expect(moveHold(2)).toBe(1);
     expect(moveHold(TRAIT_FAST_FROM)).toBe(TRAIT_FAST_HOLD);
     expect(moveHold(8)).toBe(TRAIT_FAST_HOLD);
+  });
+
+  it('sends only the step zigzag to the optional ground layer', () => {
+    const graphics = () => ({
+      strokes: [] as unknown[][], clears: 0,
+      setDepth() { return this; }, clear() { this.clears++; this.strokes.length = 0; return this; },
+      lineStyle() { return this; }, strokePoints(...args: unknown[]) { this.strokes.push(args); return this; },
+      lineBetween() { return this; }, fillStyle() { return this; }, fillCircle() { return this; },
+    });
+    const overlay = graphics(), ground = graphics();
+    const layer = new TraitLayer({ add: { graphics: () => overlay } } as never, 74_000);
+    const moved = snap([{ ...players[0]!, step: { role: 'carrier', startedTick: 10, untilTick: 17, lateral: 1.5 } }]);
+    layer.note(ev('step', { trait: 'Dancing Feet' }), moved);
+    layer.update(16, 1, (x, y) => ({ x, y }), () => ({ x: 40, y: 30 }), 1, ground as never);
+    expect(ground.strokes).toHaveLength(2); // dark outline and colored cut
+    expect(overlay.strokes).toHaveLength(0);
   });
 });
 

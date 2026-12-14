@@ -64,5 +64,7 @@ export function aerialBallPoint(surface: ViewSurface, dir: number, s: Snapshot, 
   // Approach from above. At the last free tick the ball is still descending into the palms.
   const left = cue.arrivesTick - s.tick;
   const u = clamp(1 - left / (cue.arrivesTick - cue.plantTick), 0, 1);
-  return lerp(free, { x: hand.x, y: hand.y - left * 2 }, u);
+  const aboveHands = { x: hand.x, y: hand.y - left * 2 };
+  const point = lerp(free, aboveHands, u);
+  return surface.approachKick?.(point, aboveHands, u) ?? point;
 }

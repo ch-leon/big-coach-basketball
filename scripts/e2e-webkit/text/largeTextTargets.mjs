@@ -225,26 +225,41 @@ export async function runLargeTextTargets(browser) {
       // #415, #420: the player page at this size.
       await step('player-page', async (rec) => {
         await home();
-        if (W === 568 && size === 'larger') {
-          // A valid maximum-length, wide-letter name plus the shirt number must
-          // leave a readable Record panel. This is a deliberate layout stress case.
+        const crowdedDeal = W === 844 && size === 'larger';
+        const shortRecord = W === 568 && size === 'larger';
+        if (shortRecord) {
+          // The Record panel must still fit a readable line below the wide name and shirt number.
           await openNav(page, 'lineup');
           await page.locator('.nrl-lineup-field .nrl-pcard[data-spot="s4"]').tap();
-          await page.locator('[data-rename-open]').tap();
-          await page.locator('[data-player-rename]').fill('WWWWWWWWWWWWWWWWWWWWWWWW');
-          await page.locator('[data-player-rename]').press('Enter');
           rec.notes.push('24-character wide-name selected five-eighth');
         } else {
           await openNav(page, 'squad');
           await page.waitForTimeout(300);
+          let rows = page.locator('.nrl-grid-body > .nrl-row');
+          if (crowdedDeal) {
+            // #1459: after the real signing, use a reserve whose current deal blocks Renew but
+            // leaves Release available. Both the role and renewal explanations must fit.
+            rows = rows.filter({ has: page.locator('.nrl-squad-inside', { hasText: /^Bench$/ }) });
+            await page.evaluate((id) => {
+              const state = window.__nrlState();
+              const player = state.squad.find((candidate) => candidate.id === id);
+              player.deal = { salary: 13_300, startSeason: state.season, endSeason: state.season + 2 };
+              state.money = 100_000;
+            }, await rows.first().getAttribute('data-player-open'));
+          }
           // On his name (a trait chip in the middle of a narrow row has its own tip). A tap during a
           // re-render (a toast, the week's news) can miss the row: once more if so.
           for (let i = 0; i < 2 && !(await page.locator('[data-player-page]').count()); i++) {
-            await page.locator('.nrl-grid-body > .nrl-row .nrl-row-name').first().tap();
+            await rows.first().locator('.nrl-row-name').tap();
             await page.waitForSelector('[data-player-page]', { state: 'attached', timeout: 3000 }).catch(() => {});
           }
         }
         await page.waitForSelector('[data-player-page]', { state: 'attached' });
+        if (shortRecord || crowdedDeal) {
+          await page.locator('[data-rename-open]').tap();
+          await page.locator('[data-player-rename]').fill('WWWWWWWWWWWWWWWWWWWWWWWW');
+          await page.locator('[data-player-rename]').press('Enter');
+        }
         await page.waitForTimeout(250);
         // SuperCOOKED 35–37: each tab in turn; their lines are read on each (the Record tab last, for Potential).
         const cut = () => page.evaluate(() => {
@@ -261,7 +276,7 @@ export async function runLargeTextTargets(browser) {
           tabbed.push(...(await cut()).map((p) => `${tab}: ${p}`));
           // A tall panel's bounds alone do not prove its text is visible: it may
           // be clipped by the sheet, or a fixed header/footer may cover it.
-          tabbed.push(...(await page.evaluate(() => {
+          tabbed.push(...(await page.evaluate((wholeLine) => {
             const panel = document.querySelector('.nrl-player-panel');
             const text = panel.querySelector('.nrl-stat-value, .nrl-player-trait .nrl-cardpart-effect, .nrl-player-deal, .nrl-player-line');
             if (!text) return ['no tab text to read'];
@@ -272,9 +287,10 @@ export async function runLargeTextTargets(browser) {
             const top = Math.max(r.top, p.top, sheet.top, 0);
             const bottom = Math.min(r.bottom, p.bottom, sheet.bottom, innerHeight);
             if (bottom - top < Math.min(r.height, 24) - 1) return [`tab text has only ${Math.round(Math.max(0, bottom - top))}px visible`];
+            if (wholeLine && bottom - top < r.height - 1) return [`contract text is clipped (${Math.round(bottom - top)}/${Math.round(r.height)}px visible)`];
             const hit = document.elementFromPoint((r.left + r.right) / 2, (top + bottom) / 2);
             return !hit || !text.contains(hit) ? ['tab text is covered after scrolling'] : [];
-          })).map((p) => `${tab}: ${p}`));
+          }, crowdedDeal && tab === 'deal')).map((p) => `${tab}: ${p}`));
         }
         const out = await page.evaluate(() => {
           const out = [];
@@ -302,6 +318,16 @@ export async function runLargeTextTargets(browser) {
         out.push(...tabbed);
         await page.locator('[data-player-tab="deal"]').tap();
         await page.waitForTimeout(150);
+        if (crowdedDeal) {
+          const selector = '[data-player-page] .nrl-player-why .nrl-attn';
+          const reasons = await page.locator(selector).allTextContents();
+          if (reasons.length !== 2 || !reasons.some((reason) => reason.startsWith('Roles: starters only')) ||
+              !reasons.some((reason) => reason.startsWith('Renew: A renewal can be queued in season '))) {
+            out.push(`expected the reserve and renewal explanations, got ${JSON.stringify(reasons)}`);
+          }
+          out.push(...await targetProblems(page, selector, safe, false));
+          if (!(await page.locator('[data-player-action="release"]').isEnabled())) out.push('Release should be available');
+        }
         out.push(...await targetProblems(page, '[data-player-page] :is(.nrl-back, [data-player-tab], [data-player-action])', safe, false));
         // #420: renew him (to a full-length deal); the greyed Renew then carries no price.
         const renew = page.locator('[data-player-action="renew"]');

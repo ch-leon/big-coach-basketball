@@ -5,7 +5,7 @@ import { PROGRESSION } from '../../src/config';
 import { createNewGame, newCardWeek, openGear, openMissions, openOutreach, openSponsors, openSupporters, type GameState, type PlacedFacility } from '../../src/core/state';
 
 /** Stage 3a's parts (#992), Stage 4's kit bag (#1006) and Stage 3b's sponsors (#1017), untouched by the payout. */
-const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(),
+const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(), camp: { season: 1, used: 0, startedAt: null },
   supporters: openSupporters(), outreach: openOutreach() };
 import { clubLoopOn, payClubLoopSlot, slotAfter } from '../../src/systems/clubLoop';
 import { applyMatchXp, applyTraining, facilityXpMultiplier, trainWeek, xpBonusFacilities } from '../../src/systems/training';

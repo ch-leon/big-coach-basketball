@@ -147,11 +147,10 @@ copy. localStorage stays the working copy; nothing changes on the web or Android
   Import is unchanged.
 - **Packaging.** The Capacitor plugins load only by dynamic import in the iOS build
   (`capacitorFiles.ts`), each behind `IOS_CODE` (`platform.ts`); their chunks are named
-  `capacitor-*` and kept out of the PWA precache. `capacitor.config.ts` sets `android.includePlugins: []` so the Android project
-  links none of them.
+  `capacitor-*` and kept out of the PWA precache. `capacitor.config.ts` allows only `@capacitor/app` on Android for system Back.
 - **Platform.** `IOS_CODE` / `isIosNative()` (`platform.ts`) is `IS_IOS_APP` from
   `src/platform.ts`, a build-time literal true only in `npm run build:ios`, so web and
-  Android builds contain no Capacitor plugin code at all.
+  Android builds contain no native save or share plugin code.
 - **Known limits.** The Labs field length is read when `src/match/core/field.ts` loads
   (before the boot sync), so a restored Labs value applies from the next launch. File
   names assume no two keys differ only by case (the iOS volume is case-insensitive);

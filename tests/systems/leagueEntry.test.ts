@@ -3,8 +3,10 @@ import { reconcileMatchIncome } from '../../src/systems/matchIncome';
 import { annualLeagueEntry } from '../../src/systems/leagueAnnualEntry';
 import { allocateLeagueFields } from '../../src/systems/leagueSelection';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
-import { __setStorage } from '../../src/core/save';
-import { afterEach, describe, expect, it } from 'vitest';
+import { captureCapUpgradePreview, confirmCapUpgrade } from '../../src/systems/capUpgrade';
+import { drillClub } from '../../src/systems/drills';
+import { __setStorage, loadSlot } from '../../src/core/save';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, loadState, type GameState } from '../../src/core/state';
 import { validateCurrent } from '../../src/core/saveValidation';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -21,7 +23,8 @@ import { activePack, preparePack, selectPack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
-import { previewLeagueEntry, acceptLeagueEntry } from '../../src/systems/leagueEntry';
+import * as leagueCareerData from '../../src/data/leagueCareer';
+import { previewLeagueEntries, previewLeagueEntry, acceptLeagueEntry } from '../../src/systems/leagueEntry';
 import { clearHeldWeek, clearTickHooks, clearSeasonHooks, withFastForward, advanceWeek } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { bus } from '../../src/core/events';
@@ -96,7 +99,127 @@ function settleWithTitle(active: GameState, win: boolean, bottomClubId?: string)
   return closed;
 }
 afterEach(() => { __setStorage(null); bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); selectPack('au'); setCareerNamespace(null); });
+describe('League chooser previews', () => {
+  it.each(['au', 'uk'] as const)('makes identical opening previews from one %s snapshot', async region => {
+    const state = await initial(region);
+    const bytes = JSON.stringify(state);
+    const ids = state.competitions!.world!.divisions.map(d => d.id);
+    const canonical = vi.spyOn(leagueCareerData, 'canonicalLeagueJson');
+    const batch = previewLeagueEntries(state, ids);
+    try {
+      expect(canonical.mock.calls.filter(([value]) => value === state)).toHaveLength(1);
+    } finally {
+      canonical.mockRestore();
+    }
+
+    const separate = ids.map(id => previewLeagueEntry(state, id));
+    expect([...batch.keys()]).toEqual(ids);
+    expect([...batch.values()]).toEqual(separate);
+    expect(separate.map(result => result.ok && result.preview.eligible)).toEqual([true, false, false]);
+    for (const id of ids) {
+      expect(batch.get(id)).toMatchObject({ ok: true, preview: {
+        previewKey: leagueCareerData.canonicalLeagueJson(['league-entry-v1', id, state]),
+      } });
+    }
+    expect(JSON.stringify(state)).toBe(bytes);
+  });
+
+  it('keeps annual promotion and locked choices identical to separate previews', async () => {
+    const state = settleWithTitle(accept(await initial()), true);
+    const bytes = JSON.stringify(state);
+    const ids = state.competitions!.world!.divisions.map(d => d.id);
+    const batch = previewLeagueEntries(state, ids);
+    const separate = ids.map(id => previewLeagueEntry(state, id));
+    expect([...batch.values()]).toEqual(separate);
+    expect(separate.map(result => result.ok && result.preview.eligible)).toEqual([true, true, false]);
+    const promoted = batch.get(ids[1]!)!;
+    if (!promoted.ok) throw new Error(promoted.message);
+    expect(promoted.preview).toMatchObject({ phase: 'next-season-choice', targetSeason: 2 });
+    expect(promoted.preview.previewKey).toBe(leagueCareerData.canonicalLeagueJson(['league-entry-v1', ids[1], state]));
+    expect(JSON.stringify(state)).toBe(bytes);
+  });
+
+  it('preserves missing division, missing career and malformed save refusals', async () => {
+    const state = await initial();
+    const ids = [...state.competitions!.world!.divisions.map(d => d.id), 'missing'];
+    const incomplete = structuredClone(state);
+    delete incomplete.competitions!.world;
+    const malformed = structuredClone(state);
+    malformed.league.ladder.pop();
+    const noCareer = { ...state };
+    delete noCareer.competitions;
+    const cases = [state, noCareer, incomplete, malformed];
+    for (const snapshot of cases) {
+      const separate = ids.map(id => previewLeagueEntry(snapshot, id));
+      const batch = previewLeagueEntries(snapshot, ids);
+      expect([...batch.values()]).toEqual(separate);
+      expect(batch.get('missing')?.ok).toBe(false);
+    }
+  });
+
+  it('shares one encoding failure without hiding a missing division', async () => {
+    const state = Object.assign(await initial(), { unencodable: 1n });
+    const ids = [...state.competitions!.world!.divisions.map(d => d.id), 'missing'];
+    const separate = ids.map(id => previewLeagueEntry(state, id));
+    const canonical = vi.spyOn(leagueCareerData, 'canonicalLeagueJson');
+    const batch = previewLeagueEntries(state, ids);
+    try {
+      expect([...batch.values()]).toEqual(separate);
+      expect(canonical.mock.calls.filter(([value]) => value === state)).toHaveLength(1);
+    } finally {
+      canonical.mockRestore();
+    }
+    expect(separate[0]).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(batch.get('missing')).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+
+  it('returns previews that can be edited without changing other previews or their source', async () => {
+    const state = await initial();
+    const bytes = JSON.stringify(state);
+    const [first, second] = state.competitions!.world!.divisions.map(d => d.id);
+    const batch = previewLeagueEntries(state, [first!, second!]);
+    const local = batch.get(first!)!;
+    if (!local.ok) throw new Error(local.message);
+    local.preview.definition.name = 'Changed';
+    local.preview.slots.pop();
+    local.preview.quote.opponents.pop();
+    expect(batch.get(second!)).toEqual(previewLeagueEntry(state, second!));
+    expect(JSON.stringify(state)).toBe(bytes);
+  });
+});
+
 describe('League entry quotes and atomic candidates', () => {
+  it('saves a cash upgrade once and carries it into the retained Premier cap', async () => {
+    const bytes = new Map<string, string>();
+    __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } });
+    const opening = await initial();
+    const [local, championship, premier] = opening.competitions!.world!.divisions.map(d => d.id);
+    const second = accept(settleWithTitle(accept(opening), true), championship);
+    loadState({ ...second, money: 120_000 });
+    const quote = captureCapUpgradePreview();
+    if (!quote.ok) throw Error(quote.message);
+    expect(confirmCapUpgrade(quote.preview)).toEqual({ ok: true });
+    expect(confirmCapUpgrade(quote.preview)).toEqual({ ok: false, message: 'Bought this season' });
+    const loaded = loadSlot();
+    if (loaded.status !== 'ok') throw Error(loaded.status);
+    expect(loaded.state.money).toBe(60_000);
+    expect(loaded.state.finance.find(f => f.season === 2)?.other).toBe(-60_000);
+    expect(loaded.state.capAccount).toMatchObject({ purchasedLevel: 1, lastPurchaseSeason: 2 });
+    expect(validateCurrent(JSON.parse(JSON.stringify(loaded.state))).ok).toBe(true);
+    const closed = settleWithTitle(loaded.state, true);
+    expect(preview(closed, premier).quote.commitments[0]).toMatchObject({
+      capacityBasis: 'retained-tier-v1', tier: 'premier', purchasedLevel: 1, cap: 630_000,
+    });
+    const third = accept(closed, premier);
+    expect(third.capAccount).toMatchObject({ tier: 'premier', purchasedLevel: 1, lastPurchaseSeason: 2 });
+    expect(drillClub(third).tier).toBe('premier');
+    const down = accept(settleWithTitle(third, false), local);
+    expect(down.capAccount.tier).toBe('premier');
+    expect(drillClub(down).tier).toBe('local');
+    // Between seasons the club still plays Local, so drills keep the Local price while the retained Premier cap stays.
+    expect(drillClub(settleWithTitle(down, false)).tier).toBe('local');
+  });
+
   it('offers a Premier champion a frozen best-of-three and pays only the two trials on their original weeks', async () => {
     const opening = await initial();
     const [local, championship, premier] = opening.competitions!.world!.divisions.map(d => d.id) as [string, string, string];

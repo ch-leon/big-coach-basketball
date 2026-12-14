@@ -8,11 +8,11 @@
 // has left the club. Pure: the lineup screen, matchday and the save migration
 // call these. Calculations stay pure; commitLineup owns the coach edits'
 // store write and immediate save. No Phaser, no dice.
-import { getState, setState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
+import { getState, setState, type GameState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { save } from '../core/save';
 import { overallRating } from '../data/player';
-import { awayPlayerIds } from './playerAvailability';
+import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { BENCH, DEFAULT_ROTATION, isRotation, type Rotation } from '../match/league/bench';
 import { DEFAULT_TACTICS, isAttackPreset, isDefencePreset, type TeamTactics } from '../match/league/presets';
@@ -54,16 +54,32 @@ export function positionFit(natural: Position, slot: Position): number {
   return RELATED.some(([a, b]) => (a === natural && b === slot) || (a === slot && b === natural)) ? FIT.related : FIT.unrelated;
 }
 
+type PlayerRole = Pick<Player, 'position' | 'learnedProp'>;
+
+/** Learning prop removes only that slot's penalty. The player's natural role
+ * still determines his displayed stats, potential and every other fit. */
+export function playerFit(p: PlayerRole, slot: Position): number {
+  return slot === 'prop' && p.learnedProp ? FIT.same : positionFit(p.position, slot);
+}
+
 /** His rating as he plays `slot`: overall × fit, never below 1. */
-export function effectiveRating(p: Pick<Player, 'stats' | 'position'>, slot: Position): number {
-  return Math.max(1, Math.round(overallRating(p) * positionFit(p.position, slot)));
+export function effectiveRating(p: PlayerRole & Pick<Player, 'stats'>, slot: Position): number {
+  return Math.max(1, Math.round(overallRating(p) * playerFit(p, slot)));
+}
+
+export function learningProp(s: Pick<GameState,'miniMissions'>) {
+  const t = s.miniMissions?.active?.terms;
+  return t?.kind === 'rivalUnsettled' ? t.people[0].id : undefined;
 }
 
 /** His stats as he plays `slot`, each scaled by his fit there, so the sim sees the lesser player he is out of position. */
-export function statsAt(p: Pick<Player, 'stats' | 'position'>, slot: Position): PlayerStats {
-  const f = positionFit(p.position, slot);
+export function statsAt(p: PlayerRole & Pick<Player, 'stats'> & {id?:string}, slot: Position, traineeId?: string): PlayerStats {
+  const f = playerFit(p, slot);
   if (f === 1) return { ...p.stats };
-  const scale = (n: number): number => Math.max(1, Math.round(n * f));
+  // Preserve 92% for the trainee. Independently rounding four bars can
+  // turn his 38 into a 39. Keep ordinary and parked games unchanged (#1360).
+  const relatedProp = slot === 'prop' && f === FIT.related && traineeId && p.id === traineeId;
+  const scale = (n: number): number => Math.max(1, relatedProp ? n * f : Math.round(n * f));
   return { speed: scale(p.stats.speed), strength: scale(p.stats.strength), stamina: scale(p.stats.stamina), handling: scale(p.stats.handling), kicking: scale(p.stats.kicking), footyIQ: scale(p.stats.footyIQ) };
 }
 
@@ -81,12 +97,6 @@ export function isSelectable(p: Pick<Player, 'id' | 'injuredWeeks' | 'suspendedW
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const byOverall = (a: Player, b: Player): number => overallRating(b) - overallRating(a) || cmp(a.id, b.id);
-
-/** The best man in `pool` for `slot` by effective rating (then overall, then id, so it is deterministic). */
-function bestFor(pool: readonly Player[], slot: number): Player | undefined {
-  const pos = LINEUP_SLOTS[slot]!;
-  return [...pool].sort((a, b) => effectiveRating(b, pos) - effectiveRating(a, pos) || byOverall(a, b))[0];
-}
 
 /**
  * Today's best side: every fit man is tried in every slot, and the pairings
@@ -145,12 +155,70 @@ export interface Resolved extends Selection {
   changed: boolean;
 }
 
+interface CoverPlan {
+  filled: number;
+  rating: number;
+  bench: number;
+  overall: number;
+  picks: (Player | null)[];
+}
+
+/** Fill the side, then maximise fit. Ties prefer bench count, total overall, then overall/id in slot order. */
+function betterCover(a: CoverPlan, b: CoverPlan): boolean {
+  const score = a.filled - b.filled || a.rating - b.rating || a.bench - b.bench || a.overall - b.overall;
+  if (score) return score > 0;
+  for (let i = 0; i < a.picks.length; i++) {
+    const p = a.picks[i], q = b.picks[i];
+    if (p === q) continue;
+    if (!p || !q) return !!p; // Equal short sides fill the earlier slot.
+    const order = byOverall(p, q);
+    if (order) return order < 0;
+  }
+  return false;
+}
+
+/**
+ * Best joint cover, with the available selected starters already removed.
+ * Keep one best plan per filled-slot mask as each player is considered once.
+ * At most nine vacancies means 512 states and O(pool × slots × 2^slots)
+ * transitions, not permutations of the squad. Each plan holds at most nine picks.
+ */
+function bestCover(pool: readonly Player[], slots: readonly number[], bench: ReadonlySet<string>): (Player | null)[] {
+  const empty: CoverPlan = { filled: 0, rating: 0, bench: 0, overall: 0, picks: slots.map(() => null) };
+  const plans: (CoverPlan | undefined)[] = Array(1 << slots.length);
+  plans[0] = empty;
+  for (const p of [...pool].sort(byOverall)) {
+    const ratings = slots.map(slot => effectiveRating(p, LINEUP_SLOTS[slot]!));
+    const onBench = Number(bench.has(p.id));
+    const overall = overallRating(p);
+    // Adding a slot raises the mask: descending order prevents using this player twice.
+    for (let mask = plans.length - 1; mask >= 0; mask--) {
+      const plan = plans[mask];
+      if (!plan) continue;
+      for (let i = 0; i < slots.length; i++) {
+        if (mask & (1 << i)) continue;
+        const nextMask = mask | (1 << i);
+        const next: CoverPlan = {
+          filled: plan.filled + 1, rating: plan.rating + ratings[i]!,
+          bench: plan.bench + onBench, overall: plan.overall + overall, picks: [...plan.picks],
+        };
+        next.picks[i] = p;
+        if (!plans[nextMask] || betterCover(next, plans[nextMask]!)) plans[nextMask] = next;
+      }
+    }
+  }
+  let best = empty;
+  for (const plan of plans) if (plan && betterCover(plan, best)) best = plan;
+  return best.picks;
+}
+
 /**
  * The side for today from the saved lineup and the squad as it stands. A
  * starter who is temporarily unavailable is replaced for this match only;
- * one who has left the club is replaced in the saved lineup too. A slot is
- * filled by the best man for it from the bench, then from the rest of the
- * squad. The bench is the coach's men who are fit and not now starting,
+ * one who has left the club is replaced in the saved lineup too. Cover is
+ * picked for the highest combined effective rating across the open slots,
+ * with the coach's bench winning tied totals. Available picked starters stay put.
+ * The bench is the coach's men who are fit and not now starting,
  * topped up from the rest by overall.
  */
 export function resolveLineup(lineup: Lineup, squad: readonly Player[], away?: LineupAvailability): Resolved {
@@ -184,12 +252,19 @@ export function resolveLineup(lineup: Lineup, squad: readonly Player[], away?: L
   let cleanBench: string[] = [];
   for (const id of lineup.bench) if (byId.has(id) && !clean.includes(id) && !cleanBench.includes(id)) cleanBench.push(id);
   const benchPool = cleanBench.map((id) => byId.get(id)!).filter(free);
+  // Solve only the vacancies, then report fills in slot order.
+  if (empties.length) {
+    const cover = bestCover([...byId.values()].filter(free), empties.map(e => e.slot), new Set(cleanBench));
+    cover.forEach((p, i) => {
+      if (!p) return;
+      starters[empties[i]!.slot] = p;
+      used.add(p.id);
+    });
+  }
   const fills: Fill[] = [];
   for (const e of empties) {
-    const pick = bestFor(benchPool.filter(free), e.slot) ?? bestFor(squad.filter(free), e.slot);
+    const pick = starters[e.slot];
     if (!pick) continue;
-    used.add(pick.id);
-    starters[e.slot] = pick;
     fills.push({ slot: e.slot, position: LINEUP_SLOTS[e.slot]!, player: pick, out: e.out, why: e.why });
     if (e.why === 'gone' || e.why === 'empty') {
       clean[e.slot] = pick.id;
@@ -247,11 +322,12 @@ export function setCaptain(lineup: Lineup, id: string, away?: LineupAvailability
 }
 
 /** One line for the news: who filled in where, and why. */
-export function describeFills(fills: readonly Fill[]): string {
+export function describeFills(fills: readonly Fill[], omitted?: string): string {
   const parts = fills.map((f) => {
     const at = f.position;
     if (f.why === 'injured' && f.out) return `${f.player.name} fills in at ${at} for the injured ${f.out}`;
     if (f.why === 'suspended' && f.out) return `${f.player.name} fills in at ${at} for ${f.out}, who is suspended`;
+    if (f.why === 'away' && omitted && f.out === omitted) return `${f.player.name} covers ${at} while ${omitted} sits out`;
     if (f.why === 'away' && f.out) return `${f.player.name} fills in at ${at} for ${f.out}, who is away`;
     return `${f.player.name} comes in at ${at}`;
   });
@@ -399,10 +475,10 @@ function seatOnBench(lineup: Lineup, byId: ReadonlyMap<string, Player>, p: Playe
 export function placeSigning(lineup: Lineup, squad: readonly Player[], signed: Player, away?: LineupAvailability): SigningPlacement {
   if (!isSelectable(signed, away) || spotOf(lineup, signed.id)) return { lineup, where: 'out' };
   const byId = new Map(squad.map((p) => [p.id, p] as const));
-  const best = Math.max(...LINEUP_SLOTS.map((pos) => positionFit(signed.position, pos)));
+  const best = Math.max(...LINEUP_SLOTS.map((pos) => playerFit(signed, pos)));
   let take: { slot: number; margin: number; out: Player | undefined } | undefined;
   LINEUP_SLOTS.forEach((pos, slot) => {
-    if (positionFit(signed.position, pos) !== best) return;
+    if (playerFit(signed, pos) !== best) return;
     const id = lineup.starters[slot] ?? null;
     const out = id ? byId.get(id) : undefined;
     const margin = effectiveRating(signed, pos) - (out ? effectiveRating(out, pos) : 0);
@@ -431,7 +507,7 @@ export function commitLineup(next: Lineup, source: 'coach' | 'repair' = 'coach')
   const state = getState();
   const previous = state.lineup;
   if (next === previous || awaitingCampReplay(state)) return false;
-  for (const id of awayPlayerIds(state)) {
+  for (const id of lineupAbsences(state)) {
     if ((next.kicker === id && previous.kicker !== id) || (next.captain === id && previous.captain !== id)
       || next.starters.some((p,slot) => p === id && previous.starters[slot] !== id)
       || (next.bench.includes(id) && !previous.bench.includes(id))) return false;

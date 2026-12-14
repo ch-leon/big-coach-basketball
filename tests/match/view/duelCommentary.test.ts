@@ -1,7 +1,9 @@
 // Spoken commentary keeps the tactic counter on a tagged clean bust
 // (#468, #662, #815). Step live playback to the identified clean busts.
 // The tagged clean busts are found on seeds recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { LivePlayback, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
@@ -61,6 +63,7 @@ const COMPRESSED: Partial<TeamTactics> = { attack: 'balanced', defence: 'compres
 
 describe('a tactic counter survives a tagged clean bust', () => {
   it('keeps the All-out read on a first win', () => {
+    replayBeforeRunningLines();
     // Seed 1's first tagged clean bust with the counter read; the older clip uses the pre-scrum and pre-shift rules.
     const { event, heard } = hear(ALL_OUT, SLIDE, 1, 2263);
     expect(event.duel).toBeTruthy();
@@ -73,11 +76,13 @@ describe('a tactic counter survives a tagged clean bust', () => {
   });
 
   it('says the Expansive read on a first win', () => {
+    replayBeforeRunningLines();
     const { heard } = hear(EXPANSIVE, COMPRESSED, 1, 634);
     expect(heard).toEqual(['Expansive breaks the Compressed line.']);
   });
 
   it('offers the counter to the voice on both second and later wins', () => {
+    replayBeforeRunningLines();
     // Chasing late (#651, engine revision 30) moved seed 21's second win at 7036; seed 1's comes at 5979.
     const second = hear(ALL_OUT, SLIDE, 1, 5979);
     expect(second.heard).toEqual(['All-out gets through the Slide line.']);

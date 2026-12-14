@@ -505,6 +505,21 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     return out.problems;
   });
   await page.keyboard.press('Escape');
+  await step('squad-back', async () => {
+    await page.waitForFunction(() => location.hash !== '#nrl-back');
+    const home = await page.locator(SHEET_EXIT).elementHandle();
+    const url = page.url();
+    await openNav(page, 'squad');
+    const length = await page.evaluate(() => history.length);
+    await openNav(page, 'club');
+    await openNav(page, 'squad');
+    await page.evaluate(() => history.back());
+    await page.waitForSelector('.nrl-screen-region', { state: 'detached' });
+    if (page.url() !== url || !await home.evaluate(el => el.isConnected && el.matches('[aria-current="page"]'))) {
+      return ['Back left the game instead of returning to Club'];
+    }
+    if (await page.evaluate(() => history.length) !== length) return ['Reopening Squad grew history'];
+  });
   for (const spec of NAV_SCREENS) {
     await step(`screen-${spec.id}`, async (rec) => {
       await openNav(page, spec.id);
@@ -570,20 +585,44 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     else document.documentElement.setAttribute('data-text-size', size);
     document.documentElement.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1');
   }, size);
-  const readoutProblems = () => page.evaluate(() => {
+  const readoutProblems = async () => {
+    // The half-time card already holds playback. Finish its entrance and text
+    // reflow before measuring it, including after changing size or the summary.
+    const plan = page.locator('.nrl-mo-plan');
+    if (await plan.count()) {
+      await plan.evaluate(async card => {
+        await document.fonts.ready;
+        await Promise.all(card.getAnimations({ subtree: true })
+          .filter(a => a.effect?.getComputedTiming().endTime < Infinity)
+          .map(a => a.finished.catch(() => {})));
+      });
+    }
     const out = [];
-    for (const e of document.querySelectorAll('[data-plan-done], .nrl-mo-plan-go, [data-fit] > span, [data-matchup], [data-counters], [data-usual-fit], [data-working], [data-preview-line]')) {
-      const r = e.getBoundingClientRect();
-      if (r.width < 1) continue;
-      if (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1) out.push(`off screen: ${e.textContent}`);
-      for (let a = e.parentElement; a; a = a.parentElement) {
-        const cs = getComputedStyle(a), ar = a.getBoundingClientRect();
-        if (/(auto|scroll|hidden|clip)/.test(cs.overflowY) && (r.top < ar.top - 1 || r.bottom > ar.bottom + 1)) out.push(`ancestor clips: ${e.textContent}`);
+    const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const readouts = page.locator('[data-plan-done], .nrl-mo-plan-go, [data-fit] > span, [data-matchup], [data-counters], [data-usual-fit], [data-working], [data-preview-line]');
+    for (const item of await readouts.all()) {
+      // WebKit DOM rects can use different units across a CSS zoom boundary.
+      const r = await item.boundingBox();
+      if (!r || r.width < 1) continue;
+      const label = await item.textContent();
+      if (r.x < 0 || r.x + r.width > width + 1 || r.y < 0 || r.y + r.height > height + 1) out.push(`off screen: ${label}`);
+      const clips = await item.evaluateHandle(e => {
+        const parents = [];
+        for (let a = e.parentElement; a; a = a.parentElement) {
+          if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowY)) parents.push(a);
+        }
+        return parents;
+      });
+      for (const parent of (await clips.getProperties()).values()) {
+        const ar = await parent.asElement().boundingBox();
+        if (ar && (r.y < ar.y - 1 || r.y + r.height > ar.y + ar.height + 1)) out.push(`ancestor clips: ${label}`);
+        await parent.dispose();
       }
-      if (e.scrollWidth > e.clientWidth + 1) out.push(`clipped: ${e.textContent}`);
+      await clips.dispose();
+      if (await item.evaluate(e => e.scrollWidth > e.clientWidth + 1)) out.push(`clipped: ${label}`);
     }
     return out;
-  });
+  };
   for (const size of ['normal', 'large']) {
     await textSize(size);
     await step(`fit-lineup-${size}`, async () => {
@@ -1090,6 +1129,7 @@ export async function runLongNames(browser) {
         for (const [slot, id] of s.lineup.starters.entries()) {
           const player = s.squad.find((p) => p.id === id);
           player.position = positions[slot];
+          if (slot === 1) player.injuredWeeks = 1; // Fit by kickoff, including at Larger text.
           player.stats = { speed: 56, strength: 56, stamina: 56, handling: 56, kicking: 56, footyIQ: 56 };
         }
         for (const [slot, name] of ['Alexander Trescothick-Woolloomooloo', 'Benjamin Trescothick-Woolloomooloo'].entries()) {
@@ -1115,6 +1155,7 @@ export async function runLongNames(browser) {
           }, { l: 0, t: 0, r: 0, b: 0 });
           const labels = await page.evaluate(() => {
             const summary = document.querySelector('.nrl-lineup-summary');
+            const tag = document.querySelector('[data-spot="s1"] .nrl-pill');
             const range = document.createRange();
             if (!summary) return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length, fit: false, names: ['', ''] };
             range.selectNodeContents(summary);
@@ -1128,9 +1169,11 @@ export async function runLongNames(browser) {
                 ? name.textContent : '';
             });
             return { count: document.querySelectorAll('.nrl-pitch-cards > .nrl-pcard').length,
+              tag: tag?.textContent === 'Fit by kickoff' && tag.scrollWidth <= tag.clientWidth + 1,
               fit: summary.textContent === '9/9 picked · rated 56 · 16/16 fit' && r.right <= sub.right + 1 && r.bottom <= sub.bottom + 1, names };
           });
           return [...pitch.problems,
+            ...(labels.tag ? [] : ['the Fit by kickoff tag is clipped or missing']),
             ...(labels.count === 9 ? [] : [`expected nine pitch tiles, got ${labels.count}`]),
             ...(labels.fit ? [] : ['the fit count is clipped or missing']),
             ...(labels.names[0]?.startsWith('A. ') && labels.names[1]?.startsWith('B. ') ? [] : ['the shared surname is not distinguished by initials']),

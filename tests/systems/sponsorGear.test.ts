@@ -191,12 +191,15 @@ describe('the step that signs', () => {
 
 describe('keeping the item', () => {
   it('the club keeps it, and whoever wears it keeps it on, when the sign loses its space', () => {
-    setup({ signed: ['studsAndDuds'] });
+    setup({ signed: ['studsAndDuds'], renewed: { studsAndDuds: 1 } });
     const kitted = handOverSignedSponsorGear(getState()).state;
     const wearer = kitted.squad.find(p => !p.junior && !p.departed)!;
     const worn = { sportsStoreSpecials: { playerId: wearer.id, season: kitted.season, elapsedIntervals: 5 } };
     const withBoard: GameState = { ...kitted, clubLoop: { ...kitted.clubLoop, gear: { ...kitted.clubLoop.gear, worn } } };
     expect(sponsorPerkOn(withBoard, 'studsAndDuds')).toBe(true);
+    const lapsed = { ...withBoard, season: withBoard.season + 1 };
+    expect(sponsorPerkOn(lapsed, 'studsAndDuds')).toBe(false);
+    expect(handOverSignedSponsorGear(lapsed).state.clubLoop.gear).toEqual(withBoard.clubLoop.gear);
     // The board goes: the sponsor stops paying, and the boots stay.
     const noBoard: GameState = { ...withBoard, facilities: withBoard.facilities.filter(f => f.defId !== 'sponsorBoard') };
     expect(sponsorPerkOn(noBoard, 'studsAndDuds')).toBe(false);

@@ -1,5 +1,7 @@
 // The dummy-pass pictures are found on seeds (1, 2, 6) recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { JOG_SPEED, REACT_HOLD_TICKS, STRIDE_METRES, pictureContext, playerPicture, reaction, tiredLevel } from '../../../src/match/view/playerPicture';
 import { FATIGUE } from '../../../src/match/league/fatigue';
@@ -33,6 +35,7 @@ describe('dummy-pass pictures', () => {
   });
   // The scrum exit changes moved seed 1's square dummy to tick 1681. Seed 2 still supplies the bite.
   const showsDummy = (seed: number, start: number, end: number) => {
+    replayBeforeRunningLines();
     const runner = new Runner(n => new LiveSim(labSheet('rival-reapers'), labSheet('rival-crocs'), n), seed);
     runner.seek(start);
     const fake = runner.cur.dummyPass!;

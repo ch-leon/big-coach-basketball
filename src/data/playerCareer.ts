@@ -14,7 +14,7 @@ export interface ClubSpell {
 export interface PlayerCareerHistory { spells: ClubSpell[]; academyDiscountUsed: boolean }
 /** A final snapshot, without a live contract, fitness or morale. No second live registry. */
 export type RetiredPlayerRecord = Pick<Player,
-  'id' | 'catalogueId' | 'appearanceKey' | 'name' | 'age' | 'position' | 'career' | 'seasonStats' | 'stats' | 'ceilings' | 'traits'
+  'id' | 'catalogueId' | 'appearanceKey' | 'name' | 'age' | 'position' | 'learnedProp' | 'career' | 'seasonStats' | 'stats' | 'ceilings' | 'traits'
   | 'xp' | 'level' | 'unspentPoints' | 'joinedSeason'> & {
     retiredAt: CareerDate;
     clubHistory: PlayerCareerHistory;

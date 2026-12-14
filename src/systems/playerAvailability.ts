@@ -1,10 +1,21 @@
 // Project every known club commitment against the same fixture and cover pool.
 import type { GameState } from '../core/state';
+import type { CompetitionFixture } from '../data/competition';
 import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { MISSIONS, missionReservationId } from '../data/missions';
 import { CAMP_RULES } from '../data/playerAssignments';
 
 export type ClubRoster = Pick<GameState, 'season' | 'clubId' | 'competitions'> & Partial<Pick<GameState, 'week' | 'clubLoop'>>;
+
+/** The club's known fixtures across all competitions, including trials and Cup games. */
+export function scheduledClubFixtures(state: ClubRoster, fromWeek: number) {
+  return (state.competitions?.instances ?? [])
+    .filter(i => i.season === state.season && (i.status === 'scheduled' || i.status === 'active'))
+    .flatMap(i => i.fixtures.filter((f): f is CompetitionFixture & {slot: number} =>
+      f.status === 'scheduled' && !f.result && f.slot !== undefined && f.slot >= fromWeek
+      && (f.homeId === state.clubId || f.awayId === state.clubId)));
+}
+
 /** One player's trip: the camp, a contest or a mission. It covers `week` to `lastWeek`, both counted. */
 export interface PlayerReservation {
   id: string;
@@ -43,4 +54,19 @@ export function clubReservations(state: ClubRoster): PlayerReservation[] {
 
 export function awayPlayerIds(state: ClubRoster): ReadonlySet<string> {
   return new Set(clubReservations(state).filter(r=>r.away).map(r=>r.playerId));
+}
+
+/** Being left out does not stop training, gear or any other club activity.
+ * Only this kick-off and its lineup previews must skip the fit reserve. */
+type SelectionState = ClubRoster & Partial<Pick<GameState,'miniMissions'>>;
+export function curfewOmitted(state: SelectionState) {
+  const run = state.miniMissions?.active;
+  if (run?.terms.kind === 'missedCurfew' && !run.won && run.curfew?.omitAt !== undefined
+    && run.curfew.omitAt === (state.competitions?.calendar?.elapsedIntervals ?? -1) + 1) return run.terms.people[0].id;
+  return;
+}
+
+export function lineupAbsences(state: SelectionState, away = awayPlayerIds(state)): ReadonlySet<string> {
+  const omitted = curfewOmitted(state);
+  return omitted ? new Set([...away,omitted]) : away;
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { animateCardUi } from '../../src/ui/cardMotion';
+import { animateCardUi, takeCardMotion } from '../../src/ui/cardMotion';
 import { CARD_MOTION } from '../../src/ui/tokens';
+import { stubDocument } from './stubDom';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,5 +34,29 @@ describe('Card Week motion', () => {
     expect(media).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
     expect(animate).toHaveBeenNthCalledWith(1, [{ opacity: 0 }, { opacity: 1 }], expect.objectContaining({ duration: 180 }));
     expect(animate).toHaveBeenNthCalledWith(2, exit, expect.objectContaining({ duration: 180 }));
+  });
+
+  it('aborts only the take that owns the signal', () => {
+    stubDocument();
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const box = { left: 0, top: 0, width: 120, height: 150 } as DOMRect;
+    const animate = vi.fn(() => ({ cancel: vi.fn(), finished: new Promise(() => {}) }));
+    const createElement = document.createElement;
+    document.createElement = ((tag: string) => Object.assign(createElement(tag), { animate })) as typeof document.createElement;
+    const createSource = () => ({ node: document.createElement('div'), box });
+    const target = Object.assign(document.createElement('div'), { getBoundingClientRect: () => box });
+    const playback = new AbortController();
+    const signed = createSource();
+    const other = createSource();
+
+    takeCardMotion(signed, target, 'green', { signal: playback.signal });
+    takeCardMotion(other, target, 'orange');
+    expect(signed.node.isConnected).toBe(true);
+    expect(other.node.isConnected).toBe(true);
+    playback.abort();
+    expect(signed.node.isConnected).toBe(false);
+    expect(other.node.isConnected).toBe(true);
+    for (const take of animate.mock.results.slice(0, 3)) expect(take.value.cancel).toHaveBeenCalledTimes(1);
+    for (const take of animate.mock.results.slice(3)) expect(take.value.cancel).not.toHaveBeenCalled();
   });
 });

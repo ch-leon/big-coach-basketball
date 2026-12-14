@@ -85,6 +85,8 @@ export interface PaywallOptions {
   /** Offer a fake login that signs straight in (dev builds). */
   devLogin?: boolean | undefined;
   brand?: Brand;
+  /** Personalised Local offer. Only rendered inside the saved club. */
+  club?: { name: string; ground: string; jersey: string; later: () => void; replay: () => void };
   /** Our web checkout once it exists (VITE_WEB_CHECKOUT_URL); unset, its button says it isn't open yet. */
   webCheckoutUrl?: string | undefined;
 }
@@ -168,7 +170,9 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
     bus.emit('ui:notify', { text, kind: 'success' });
   };
   // Web wording only where the rules allow it, and never on the web, where everything is.
-  const webExtras = storefront !== 'web' && rules.webCheckout;
+  const testClub = !!opts.club && prices === PLACEHOLDER_PRICES && service.snapshot().source === 'stub';
+  // A test club with no checkout URL has no second web price or shop to visit.
+  const webExtras = storefront !== 'web' && rules.webCheckout && (!testClub || !!opts.webCheckoutUrl);
 
   const root = el('div', {
     class: 'nrl-paywall',
@@ -190,7 +194,8 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
       }
       if (rules.nativePurchase) {
         // The store supplies its own label for this button once it is wired.
-        const buy = button(PAYWALL_TEXT.buy, status.act(async () => {
+        const label = opts.club ? (i === 0 ? 'Unlock full career' : 'Unlock everywhere') : PAYWALL_TEXT.buy;
+        const buy = button(label, status.act(async () => {
           const props = { entry: opts.reason, route: 'store' } as const;
           track('purchase_tapped', props);
           const result = await service.purchaseWithResult(t.tier);
@@ -199,7 +204,7 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
           else status.say(PAYWALL_TEXT.notBought);
         }), { class: i === 0 ? 'nrl-btn-primary' : '' });
         buy.setAttribute('data-nrl-paywall-buy', t.tier);
-        buy.setAttribute('aria-label', `${PAYWALL_TEXT.buy} ${t.name}`);
+        buy.setAttribute('aria-label', `${label} ${t.name}`);
         card.append(buy);
       }
       return card;
@@ -212,7 +217,8 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
     }));
     restore.setAttribute('data-nrl-paywall-restore', '');
     foot.append(restore);
-    const login = button(PAYWALL_TEXT.login, showLogin);
+    const login = button(opts.club ? PAYWALL_TEXT.loginHead : PAYWALL_TEXT.login, showLogin);
+    login.setAttribute('aria-label', PAYWALL_TEXT.login);
     login.setAttribute('data-nrl-paywall-login', '');
     foot.append(login);
     if (webExtras && rules.externalLink !== 'none') {
@@ -229,6 +235,25 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
       foot.append(web);
     }
 
+    const club = opts.club;
+    if (club) {
+      const replay = button('Replay prologue', club.replay);
+      replay.setAttribute('data-nrl-paywall-replay', '');
+      const later = button('Later', club.later);
+      later.setAttribute('data-nrl-paywall-later', '');
+      foot.append(replay);
+      root.replaceChildren(
+        el('div', { class: 'nrl-paywall-club' },
+          el('img', { attrs: { src: club.jersey, alt: 'Your jersey' } }),
+          el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
+            el('p', { class: 'nrl-paywall-lead', text: `Take ${club.name} to a premiership. Build up ${club.ground}. Face your old club.` })),
+          later),
+        el('div', { class: 'nrl-paywall-tiers' }, ...cards),
+        el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (testClub ? 'Test store · No charge.' : 'Your club is saved.') }),
+        status.el, foot,
+      );
+      return;
+    }
     root.replaceChildren(
       brandHead(brand),
       el('p', { class: 'nrl-paywall-lead', text: opts.reason === 'demo' ? PAYWALL_TEXT.demoEnded : PAYWALL_TEXT.fromTitle }),
@@ -308,6 +333,9 @@ export const PAYWALL_CSS = `
 .nrl-paywall-backdrop { padding-bottom: max(12px, calc(12px + var(--nrl-safe-b) - var(--nrl-nav-h, 0px))); }
 .nrl-paywall { display: flex; flex-direction: column; gap: 10px; }
 .nrl-paywall h2 { margin: 0; }
+.nrl-paywall-club { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.nrl-paywall-club img { width: 64px; image-rendering: pixelated; }
+.nrl-paywall-club .nrl-paywall-lead { margin-top: 4px; font-size: .875rem; }
 .nrl-paywall-brand { font-family: var(--nrl-f-display); font-size: 1.875rem; font-weight: 400; line-height: 0.95; letter-spacing: -0.02em; text-transform: uppercase; color: var(--nrl-text); }
 .nrl-paywall-brand-accent { color: var(--nrl-accent); }
 .nrl-paywall-lead { margin: 0; font-size: 1rem; line-height: 1.4; color: var(--nrl-text); }

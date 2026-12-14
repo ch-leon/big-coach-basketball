@@ -242,6 +242,17 @@ describe('the bonus zone picture', () => {
 });
 
 describe('League career guide pages (#836)', () => {
+  it('explains rival recruiting at the start of a new League season', async () => {
+    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
+    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
+    const ladder = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'ladder')!, state);
+    const text = ladder.sections.find(section => section.heading === 'Rivals')?.text;
+    expect(text).toContain('At the start of a new season');
+    expect(text).toContain('can sign free agents');
+    expect(text).toContain('cash and salary-cap room');
+    expect(text).not.toMatch(/\bnews\b/i);
+  });
+
   it('explains Common, Rare and Gold only in Card week careers', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
     const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });

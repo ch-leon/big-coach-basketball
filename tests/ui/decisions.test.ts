@@ -165,7 +165,7 @@ it('every event card shows Mick’s portrait and comment', async () => {
   const { EVENT_COMMENTS, COACH_NAME } = await import('../../src/ui/coachVoice');
   const state = await prepareLeagueCareer({ clubName: 'Test Club', seed: 7 });
   loadState({ ...state, facilities: [...state.facilities, { id: 'board', defId: 'sponsorBoard', x: 1, y: 1, level: 1 }],
-    clubLoop: { ...state.clubLoop, sponsors: { ...state.clubLoop.sponsors, signed: ['dazzasUtes'] } } });
+    clubLoop: { ...state.clubLoop, sponsors: { ...state.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: state.season } } } });
   coachDocument();
   Object.assign(document, { createElementNS: (_ns: string, tag: string) => new StubNode(tag) });
   try {

@@ -206,6 +206,10 @@ export async function runEventOpportunities(browser) {
           await page.locator('[data-hud="advance"]').click();
           await page.locator('[data-skip-events]').click();
           await finishAdvance(page, before);
+          // This v34 League career always pays out. The grounds are visible
+          // briefly before the receipt takes focus and hides Events.
+          await page.locator('[data-week-start]').waitFor({ state: 'visible' });
+          await page.locator('body.nrl-week-start-focus').waitFor({ state: 'detached' });
           await openEvents(page);
           assert(!await page.locator('[data-opportunity="showground"]').count(), 'Missed registration still showed on the club home');
           assert(await page.locator('[data-opportunity="open-cup"]').isVisible(), 'Open Cup did not appear in Week 6');

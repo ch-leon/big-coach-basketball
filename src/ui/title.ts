@@ -12,6 +12,7 @@
 // (data-nrl-setup-step on the panel), so every field keeps its value going back
 // and forth, and Start reads them all.
 
+import { initReleaseNotes } from './whatsNew';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
   captureDeleteSlotTarget, capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots,
@@ -31,7 +32,10 @@ import { PLAYER_ID } from '../systems/fixtures';
 import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { fillParentLine, fillWordmark } from './wordmark';
-import { commercialEnabled } from '../commercial/flags';
+import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
+import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
+import { getEntitlementService } from '../commercial/entitlements';
+import { showPrologueEntry } from './prologue/entry';
 import { openLoginDialog, openPaywall } from './screens/paywall';
 import { HOVER_FILL, listenForPress, MOTION_CSS } from './dom';
 import { HINTS } from './tutorial';
@@ -47,6 +51,7 @@ import { careerNamespace } from '../core/storage/local';
 import { acquireSlotWriterSession, releaseSlotWriterSession, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
 
 export type TitleChoice = {
+  prologue?: Prologue;
   clubName?: string;
   coachName?: string;
   openAll?: boolean;
@@ -479,6 +484,7 @@ export function showPlaytestRetry(root: HTMLElement, busy: boolean): void {
  * then removes itself.
  */
 export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleChoice> {
+  initReleaseNotes();
   return new Promise<TitleChoice>((resolve) => {
     listenForPress();
     const overlay = mk('div', 'nrl-title');
@@ -509,6 +515,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     let settled = false;
     let slotScreenGeneration = 0;
     let opening = false;
+    let unsubscribe: (() => void) | undefined;
     const finish = async (slot: number, choice: TitleChoice): Promise<void> => {
       if (settled || opening) return;
       if (slotWriterLocksSupported()) {
@@ -528,6 +535,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         if (result !== 'acquired') return showWriterProblem(slot, result);
       }
       settled = true;
+      unsubscribe?.();
       slotScreenGeneration++;
       setActiveSlot(slot);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -692,6 +700,30 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       return summaries.find((s) => s.status === 'empty')?.slot;
     };
 
+    // Play without holding a career slot. The coach chooses a destination only
+    // after the final. A return to the title always inspects the slots afresh.
+    const showPrologue = (slots: readonly SlotSummary[]): void => {
+      if (!COMMERCIAL_AVAILABLE) return;
+      const progress = readPrologue();
+      if (!progress.ok) return showSlots(progress.message);
+      const previous = progress.run;
+      const waiting = slots.some(s => s.prologueId);
+      const finished = previous && claimedClub(previous, slots);
+      const replay = !!finished || !!(previous?.replay && previous.answered) || (!previous && (waiting || !needsDemo()));
+      const generation = ++slotScreenGeneration;
+      const current = () => !settled && generation === slotScreenGeneration;
+      showPrologueEntry({
+        main, current,
+        leave: () => { if (current()) showSlots(); },
+        setup: run => {
+          if (!current()) return;
+          const free = getSlotSummaries().find(s => s.status === 'empty');
+          if (free) prepareSetup(free, undefined, run);
+          else showSlots('Choose a slot for your Local club. You’ll confirm before replacing a save.', 'info');
+        },
+      }, previous, replay);
+    };
+
     // A message for the player (a failed import or load, a repaired save): a toast over the title
     // (§6), danger unless it is good news, rather than a line under the slots.
     const showSlots = (notice?: string, kind: 'danger' | 'info' = 'danger', inspection = inspectTitle()): void => {
@@ -740,6 +772,9 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       foot.appendChild(settingsButton(undefined, () => showSlots()));
       // #364: the full game and "Already bought? Log in", with the commercial flag on only.
       if (commercialEnabled()) {
+        const demo = mkButton('Grand Final Week ▸', 'data-nrl-prologue-entry', 'nrl-title-btn-row');
+        demo.addEventListener('click', () => showPrologue(getSlotSummaries()));
+        brand.appendChild(demo);
         const buy = mk('div', 'nrl-title-buy');
         const full = mkButton('Get the full game', 'data-nrl-full-game');
         full.addEventListener('click', () => void openPaywall({ reason: 'title' }));
@@ -754,12 +789,19 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       if (notice) bus.emit('ui:notify', { text: notice, kind });
     };
 
-    const prepareSetup = (slot: SlotSummary, summaries?: readonly SlotSummary[]): void => {
-      withTitleSlot(slot.slot, () => undefined, () => showSetup(slot, summaries), 'Could not check the slot. Try again.');
+    const prepareSetup = (slot: SlotSummary, summaries?: readonly SlotSummary[], run?: Prologue): void => {
+      if (needsDemo() && !run) {
+        const slots = summaries ?? getSlotSummaries();
+        const progress = readPrologue();
+        if (!progress.ok) return showSlots(progress.message);
+        if (!progress.run?.accepted || claimedClub(progress.run, slots)) return showPrologue(slots);
+        run = progress.run;
+      }
+      withTitleSlot(slot.slot, () => undefined, () => showSetup(slot, summaries, run), 'Could not check the slot. Try again.');
     };
 
     // A new club for slot `s.slot`, in two steps. A slot that holds a season asks before Start replaces it.
-    const showSetup = (slot: SlotSummary, summaries: readonly SlotSummary[] = getSlotSummaries()): void => {
+    const showSetup = (slot: SlotSummary, summaries: readonly SlotSummary[] = getSlotSummaries(), run?: Prologue): void => {
       slotScreenGeneration++;
       const s = summaries.find((x) => x.slot === slot.slot) ?? slot;
       main.replaceChildren();
@@ -857,6 +899,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
 
       const coachInput = mk('input', 'nrl-title-input');
       coachInput.type = 'text';
+      if (run) coachInput.value = run.coachName;
       coachInput.setAttribute('data-nrl-coachname', '');
       coachInput.setAttribute('aria-label', 'Your name');
       coachInput.setAttribute('placeholder', 'Coach');
@@ -963,7 +1006,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       veteranRow.appendChild(veteran);
       const veteranLabel = mk('span', '');
       veteranRow.appendChild(veteranLabel);
-      foot.appendChild(veteranRow);
+      if (!run) foot.appendChild(veteranRow);
       // Card week (#846): a Labs test, offered on a League career only while its switch is on.
       const cardWeek = mk('input', '');
       cardWeek.type = 'checkbox';
@@ -1058,7 +1101,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         refreshVeteranLabel();
       });
       const refreshCardWeek = (): void => {
-        if (experimentOn('card-week')) {
+        if (!run && experimentOn('card-week')) {
           if (!cardWeekRow.parentNode) {
             foot.insertBefore(cardWeekRow, build);
             foot.insertBefore(rogueliteRow, build);
@@ -1174,11 +1217,11 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const name = club.ok ? club.name : DEFAULT_CLUB_NAME;
         const coach = cleanName(coachInput.value);
         const groundName = cleanName(ground.value, GROUND_MAX);
-        void finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true, startingClub,
+        void finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, ...(run ? { prologue: run } : {}), clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true, startingClub,
           ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
           groundName: groundName.ok ? groundName.name : DEFAULT_GROUND_NAME });
       };
-      const start = mkButton('Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
+      const start = mkButton(run ? 'See my grounds ▸' : 'Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
       start.addEventListener('click', () => {
         if (!namesOk()) return;
         const {raw, result} = capturePlayerSlot(s.slot);
@@ -1211,9 +1254,16 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const { summaries } = inspection;
       if (error) showSlots(error, 'danger', inspection);
       else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
+      else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
+        history.replaceState(null, '', location.pathname + location.search);
+        showPrologue(summaries);
+      }
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };
+    if (commercialEnabled()) unsubscribe = getEntitlementService().onChange(() => {
+      if (!settled && !needsDemo() && main.classList.contains('gf-entry')) showSlots();
+    });
     if (slotWriterLocksSupported()) void retireClassicSavesForPlayer(currentCareerMode).then(renderTitle, () => renderTitle(false));
     else renderTitle(retireClassicSaves());
 

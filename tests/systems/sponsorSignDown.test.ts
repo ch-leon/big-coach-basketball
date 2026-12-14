@@ -50,7 +50,8 @@ function setup({ snags = 200, boardLevel = 1, sponsors = {}, gear = [] }: Opts =
     clubLoop: { ...loop, snags,
       supporters: { ...loop.supporters, reached: [...ALL_MILESTONES] },
       gear: { ...loop.gear, owned: gear.map(gearId => ({ gearId, season: s.season, elapsedIntervals: 4, source: source(gearId) })) },
-      sponsors: { ...loop.sponsors, quests: { winDerby: 3, outreachDays: 3, physioCentre: 1 }, ...sponsors } },
+      sponsors: { ...loop.sponsors, renewed: Object.fromEntries((sponsors.signed ?? []).map(id => [id, s.season])),
+        quests: { winDerby: 3, outreachDays: 3, physioCentre: 1 }, ...sponsors } },
   };
   const reinstalled = installImportedSave(JSON.stringify(installed), 1);
   if (!reinstalled.ok) throw Error(reinstalled.message);
@@ -139,7 +140,7 @@ describe('taking it down', () => {
     expect(sponsorOutreachSupporters(before)).toBe(30);
     expect(sponsorOptions(before).find(o => o.sponsor.id === 'bigRegs')!.block).toMatchObject({ reason: 'no-space' });
     const after = takeDown('shedsFm');
-    expect(after.clubLoop.sponsors).toEqual({ ...before.clubLoop.sponsors, signed: ['dazzasUtes', 'wanderingDimSim'] });
+    expect(after.clubLoop.sponsors).toEqual({ ...before.clubLoop.sponsors, renewed: { dazzasUtes: before.season, wanderingDimSim: before.season }, signed: ['dazzasUtes', 'wanderingDimSim'] });
     // Free: no Snags, no cash, nothing else in the career.
     expect({ ...after, clubLoop: null }).toEqual({ ...before, clubLoop: null });
     expect({ ...after.clubLoop, sponsors: null }).toEqual({ ...before.clubLoop, sponsors: null });
