@@ -100,6 +100,10 @@ jobs:
   # their verdict.
   webkit-shard:
     name: webkit (${{ matrix.group }})
+    # Merges to main skip WebKit: the PR already ran it on the same code, and every merge used
+    # to start a second full set of these (about 75 runner-minutes) inside the free plan's
+    # 20-job allowance that open PRs queue behind. The nightly QA run still covers main.
+    if: ${{ github.event_name != 'push' }}
     # Playwright 1.56.1 supports WebKit on 24.04; ubuntu-latest can select 26.04.
     # Pinned: ubuntu-latest became Ubuntu 26.04 on 13 Nov 2026 and playwright-core 1.56.1
     # has no WebKit for it ("Playwright does not support webkit on ubuntu26.04-x64").
@@ -193,4 +197,5 @@ jobs:
           SHARDS: ${{ needs.webkit-shard.result }}
         run: |
           echo "webkit-shard: $SHARDS"
-          [ "$SHARDS" = success ]
+          # skipped = a push to main (see webkit-shard); a failed or cancelled shard still fails this.
+          [ "$SHARDS" = success ] || { [ "$SHARDS" = skipped ] && [ "$GITHUB_EVENT_NAME" = push ]; }
