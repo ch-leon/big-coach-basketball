@@ -30,7 +30,7 @@ describe('v32 exact protection preserves v31 checkpoints', () => {
     p.deal = {...p.deal!, renewal: {salary: 1234, startSeason: p.deal!.endSeason + 1, endSeason: p.deal!.endSeason + 1}};
     ai.deal = {...ai.deal!, renewal: {salary: 2345, startSeason: ai.deal!.endSeason + 1, endSeason: ai.deal!.endSeason + 1}};
     s.capAccount.protectedIds = [p.id]; rival.capAccount!.protectedIds = [ai.id];
-    const {competitionRewards: _, clubLoop: _clubLoop, ...old} = s;
+    const {competitionRewards: _, clubLoop: _clubLoop, miniMissions: _track, ...old} = s;
     const raw = {...old, version: 31}; const original = JSON.stringify(raw);
     const key = (mode === 'DEV' ? DEV_TEST_PREFIX : '') + slotKey(1);
     const bytes = new Map([[key, original]]);
@@ -61,7 +61,7 @@ describe('v32 exact protection preserves v31 checkpoints', () => {
     s = archiveRetirees(s, [own[3]!, ai[3]!], s);
     s.capAccount.protectedIds = [...own.map(p => p.id), 'unknown'];
     s.league.clubs.find(c => c.id === rival.id)!.capAccount!.protectedIds = [...ai.map(p => p.id), 'unknown'];
-    const {competitionRewards: _, clubLoop: _clubLoop, ...old} = s;
+    const {competitionRewards: _, clubLoop: _clubLoop, miniMissions: _track, ...old} = s;
     const result = migrateState({...old, version: 31});
     expect(result.ok).toBe(true); if (!result.ok) throw Error(result.message);
     expect(result.state.capAccount.protectedIds).toEqual([own[0]!.id]);
@@ -75,7 +75,7 @@ describe('v32 exact protection preserves v31 checkpoints', () => {
     ai.deal = {salary: 3000, startSeason: 1, endSeason: 1, renewal: {salary: 4000, startSeason: 2, endSeason: 2}};
     rival.capAccount = freezeSignedTerms(rival.squad!, rival.capAccount!, 1);
     const before = structuredClone(s);
-    const {competitionRewards: _, clubLoop: _clubLoop, ...old} = s;
+    const {competitionRewards: _, clubLoop: _clubLoop, miniMissions: _track, ...old} = s;
     const result = migrateState({...old, version: 31});
     expect(result.ok).toBe(true); if (!result.ok) throw Error(result.message);
     expect(result.state.capAccount).toEqual(before.capAccount);

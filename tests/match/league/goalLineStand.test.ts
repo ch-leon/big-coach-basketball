@@ -94,7 +94,7 @@ class StandSim extends LiveSim {
 }
 
 describe('repeated sets on the line', () => {
-  it.each([1, -1] as const)('counts the actual tap or heel once and tightens the line on the third set (direction %s)', (ends) => {
+  it.each([1, -1] as const)('announces the second set once at the heel and tightens the line on the third set (direction %s)', (ends) => {
     const restore = applyTuning({ 'penalty.ruckSixAgain': 1 });
     try {
       const sim = new StandSim(ends);
@@ -106,6 +106,9 @@ describe('repeated sets on the line', () => {
       expect(sim.goalLineStarts).toBe(1);
       sim.heel();
       expect(sim.goalLineStarts).toBe(2);
+      const stand = sim.tickEvents.filter((e) => e.kind === 'goal-line-stand');
+      expect(stand).toHaveLength(1);
+      expect(popupFor(stand[0]!)?.word).toBe('REPEAT SET');
       expect(sim.pressureAt('home', 20)).toBe(0.5);
       expect(sim.pressureAt('home', 21)).toBe(0);
       sim.awardTap('home', 20);
@@ -113,7 +116,7 @@ describe('repeated sets on the line', () => {
       sim.releaseRestart();
       const third = sim.tickEvents.filter((e) => e.kind === 'goal-line-stand');
       expect(third).toHaveLength(1);
-      expect(popupFor(third[0]!)?.word).toBe('THIRD SET');
+      expect(third[0]).toBe(stand[0]);
       sim.awardTap('home', 20);
       sim.releaseRestart();
       expect(sim.tickEvents.filter((e) => e.kind === 'goal-line-stand')).toHaveLength(1);
@@ -137,10 +140,13 @@ describe('repeated sets on the line', () => {
       expect(sim.tackleCount).toBe(1);
       expect(sim.goalLineStarts).toBe(3);
       expect(sim.goalLineStands).toEqual([{ side: 'home', sets: 3, outcome: 'held-up' }]);
-      tap(10); tap(10); tap(21); tap(10); tap(10);
+      tap(10); tap(10); tap(21); tap(10);
       expect(sim.goalLineStandInProgress).toBe(false);
-      tap(10); sim.whistle();
-      expect(sim.goalLineStands[1]).toEqual({ side: 'home', sets: 3, outcome: 'clock' });
+      tap(10); tap(10); sim.whistle();
+      expect(sim.goalLineStands.slice(1)).toEqual([
+        { side: 'home', sets: 2, outcome: 'outside-20' },
+        { side: 'home', sets: 3, outcome: 'clock' },
+      ]);
       tap(10);
       expect(sim.pressureAt('home', 10)).toBe(0);
     } finally {

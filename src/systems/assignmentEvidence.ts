@@ -2,7 +2,7 @@ import type { GameState } from '../core/state';
 import { competitionFixtureId } from '../data/competition';
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { shownStats } from '../data/player';
-import { applyCampAward } from './assignmentTraining';
+import { applyCampAward, awardReplayCeilings } from './assignmentTraining';
 
 /** Cross-check against the live player registry, including ended club spells and retirees. */
 export function assignmentOwnerProblem(state: GameState): string | null {
@@ -47,11 +47,12 @@ export function assignmentOwnerProblem(state: GameState): string | null {
       // Annual entry ages each live player once. A retiree's snapshot stops at the retirement season.
       const lastAgedSeason = 'retiredAt' in person ? person.retiredAt.season : state.season;
       if (basis.age !== person.age - (lastAgedSeason - r.season)) return 'assignment return age';
-      if (!shown.every((k) => basis.stats[k] !== undefined && basis.stats[k]! <= person.ceilings[k]!))
+      const ceilings = awardReplayCeilings(state,person,r.season,r.rules.returnWeek);
+      if (!shown.every((k) => basis.stats[k] !== undefined && basis.stats[k]! <= ceilings[k]!))
         return 'assignment development stats';
       const before = {
         position: person.position,
-        ceilings: person.ceilings,
+        ceilings,
         age: basis.age,
         traits: basis.xpTraits,
         xp: r.award.xpBefore,

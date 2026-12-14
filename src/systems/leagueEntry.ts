@@ -60,6 +60,25 @@ function drawFields(state: GameState, leagueId: string) {
 }
 
 export function previewLeagueEntry(state: GameState, leagueId: string): LeaguePreviewResult {
+  return buildLeagueEntryPreview(state, leagueId, () => canonicalLeagueJson(state));
+}
+
+/** The chooser previews every division from one synchronous career snapshot. */
+export function previewLeagueEntries(state: GameState, leagueIds: readonly string[]): Map<string, LeaguePreviewResult> {
+  // Keep encoding lazy so a refusal can still precede it, and share an encoding failure too.
+  let snapshot: { json: string } | { error: unknown } | undefined;
+  function canonicalState(): string {
+    if (!snapshot) {
+      try { snapshot = { json: canonicalLeagueJson(state) }; }
+      catch (error) { snapshot = { error }; }
+    }
+    if ('error' in snapshot) throw snapshot.error;
+    return snapshot.json;
+  }
+  return new Map(leagueIds.map(leagueId => [leagueId, buildLeagueEntryPreview(state, leagueId, canonicalState)]));
+}
+
+function buildLeagueEntryPreview(state: GameState, leagueId: string, canonicalState: () => string): LeaguePreviewResult {
   const c = state.competitions;
   const progress = c?.leagueCareer;
   if (state.sacked) return refusal('unavailable', 'League choice ended when the board dismissed you.');
@@ -85,7 +104,7 @@ export function previewLeagueEntry(state: GameState, leagueId: string): LeaguePr
     const invitation = league.rank === 2 ? championsSeriesInvitation(state) : undefined;
     const preview: LeagueEntryPreview = {
       ...(invitation ? { championsSeries: invitation } : {}),
-      leagueId, previewKey: canonicalLeagueJson(['league-entry-v1', leagueId, state]), phase: progress.phase, eligible: !!access,
+      leagueId, previewKey: `["league-entry-v1",${JSON.stringify(leagueId)},${canonicalState()}]`, phase: progress.phase, eligible: !!access,
       sourceSeason: state.season, targetSeason, sourceCloseId: progress.close?.id ?? null, currentLeagueId: current.division.id,
       leagueName: league.name, rank: league.rank, requirement: requirement ? { leagueId: requirement.id, leagueName: requirement.name } : null,
       evidence: access?.earnedFrom ?? null, fieldIds: [...fields[leagueId]!], movements, definition: leagues[league.rank]!.definition,

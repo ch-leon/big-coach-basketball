@@ -76,7 +76,10 @@ android {
             applicationIdSuffix '.test'
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // debug-test-keep-rules.pro keeps libraries the test APK loads from the app APK (#1481).
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'debug-test-keep-rules.pro'
+            // The instrumented test APK (connected launch test) is shrunk too; see the file.
+            testProguardFiles 'test-proguard-rules.pro'
         }
     }
 }

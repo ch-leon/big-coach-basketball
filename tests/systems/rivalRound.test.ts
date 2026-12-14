@@ -101,7 +101,8 @@ describe('rival rounds on the live sim (N9.2)', () => {
     // Preserve the historical scoring-rate band while the real default match is five minutes.
     const ptsPer14Minutes = points / games * 7 / NINES.halfMinutes;
     expect(ptsPer14Minutes).toBeGreaterThan(12);
-    expect(ptsPer14Minutes).toBeLessThan(55);
+    // Projected running lines (#1262, accepted by Leon on 12 Dec for more exciting games) raise scoring.
+    expect(ptsPer14Minutes).toBeLessThan(70);
   }, 60_000);
 
   it('off (the default) and fast-forward: the cheap sim', () => {

@@ -33,7 +33,7 @@ describe('marked lines (lineM)', () => {
     for (const n of [10, 20, 26, 30, 40, 50]) expect(lineM(n)).toBe(n);
     expect(twentySpot(1, 34).x).toBe(20);
     expect(CALLS.fortyTwentyFromM).toBe(60);
-    expect(lineM(TOUCH.fortyTwentyLandM)).toBe(26);
+    expect(lineM(TOUCH.fortyTwentyLandM)).toBe(23);
   });
 
   it('keeps the 40/20 on every length, kicked from behind the marked 40 and out inside the marked 20', async () => {

@@ -19,10 +19,12 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 // for any player: yours, a free agent or a rival's. No Phaser.
 
 import { bus } from '../../core/events';
-import { getState, setState, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
+import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
+import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionPending } from '../miniMission';
+import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
@@ -36,7 +38,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
 import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
-import { ensurePartsStyles, fitnessTone, starsEl, statTile, statusPill, type Tone } from '../parts';
+import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensureScreenStyles } from './recruit';
 import { fmtMoney } from './finance';
 import { clubLoopOn } from '../../systems/clubLoop';
@@ -44,14 +46,17 @@ import { wornGear } from '../../systems/gear';
 import { gearIcon } from '../clubLoop';
 import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
 import { openSquadScreen } from './squad';
-import { focusLabel, spendPointBlock, spendSquadPoint } from '../../systems/training';
-import { LINEUP_SLOTS, commitLineup, resolveLineup, setCaptain, setKicker, statsAt } from '../../systems/lineup';
+import { formerClubStart, propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
+import { missionSpendWarning } from '../../systems/miniMissions/headroom';
+import { firstUseText } from '../../systems/miniMissions/evidence';
+import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
+import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
 import { kickerAndCaptain } from '../../match/league/sheets';
 import { potentialText } from '../../systems/potential';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
-import { clubReservations } from '../../systems/playerAvailability';
+import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { challengeHonours } from '../../systems/individualChallenges';
 import { nextReservation, reservationText, tripAttr, tripKind } from '../playerReservations';
 import { ordinal } from '../../utils/ordinal';
@@ -90,7 +95,7 @@ export interface PlayerPageModel {
   where: string;
   assignment: string | null;
   /** Each stat, and (your own players, N11) what a week's training under the squad focus adds. */
-  stats: { label: string; value: number; gain?: number; key?: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
+  stats: { label: string; value: number; gain?: number; key: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
   /** The squad's training focus in words, for your own players (N11). */
   trainingFocus: string | null;
   traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean }[];
@@ -224,8 +229,11 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
 export function lineupSlotText(state: GameState, playerId: string): string {
   const away = clubReservations(state).find(t=>t.away && t.playerId===playerId);
   if (away) return `Away at ${away.title}`;
+  if (curfewOmitted(state) === playerId) return 'Left out this game';
+  if (state.miniMissions?.active?.terms.kind === 'missedCurfew' && state.miniMissions.active.terms.people[0].id === playerId
+    && state.squad.find(p => p.id === playerId)?.suspendedWeeks) return 'Suspended';
   // The side as it runs out (injured men covered, the bench topped up), not the saved sheet.
-  const side = resolveLineup(state.lineup, state.squad, awayPlayerIds(state));
+  const side = resolveLineup(state.lineup, state.squad, lineupAbsences(state));
   const slot = side.starters.findIndex((p) => p?.id === playerId);
   if (slot >= 0) return `Starting ${positionLabel(LINEUP_SLOTS[slot]!).toLowerCase()}`;
   if (side.bench.some((p) => p.id === playerId)) return 'On the bench';
@@ -248,7 +256,7 @@ export function fitnessPct(p: Pick<Player, 'injuredWeeks' | 'injuryRisk'>): numb
  * covered). Men not in the side have none. Pure.
  */
 export function squadNumbers(state: GameState): Map<string, number> {
-  const side = resolveLineup(state.lineup, state.squad, awayPlayerIds(state));
+  const side = resolveLineup(state.lineup, state.squad, lineupAbsences(state));
   const out = new Map<string, number>();
   side.starters.forEach((p, slot) => { if (p) out.set(p.id, slot + 1); });
   side.bench.forEach((p, i) => out.set(p.id, LINEUP_SLOTS.length + 1 + i));
@@ -261,8 +269,8 @@ export function squadNumbers(state: GameState): Map<string, number> {
  * screen and the match work it out. Pure.
  */
 export function sideRoles(state: GameState): { starters: Set<string>; kicker?: string; captain?: string } {
-  const side = resolveLineup(state.lineup, state.squad, awayPlayerIds(state));
-  const nine = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!) }] : []));
+  const side = resolveLineup(state.lineup, state.squad, lineupAbsences(state));
+  const nine = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(state)) }] : []));
   return { starters: new Set(nine.map((p) => p.id)), ...kickerAndCaptain(nine, state.lineup) };
 }
 
@@ -398,10 +406,16 @@ export const PLAYER_CSS = `
 .nrl-player-out { color: var(--nrl-neg); }
 /* Stats: his four as big tiles (00's stat tile); the faint bar is the ceiling. */
 .nrl-player-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.nrl-player-stats .nrl-stat-tile { position: relative; }
-.nrl-btn.nrl-spend-plus { position: absolute; top: 8px; right: 8px; width: 36px; min-width: 36px; min-height: 36px; height: 36px; padding: 0; border-radius: 8px; font-family: var(--nrl-f-display); font-size: 1.25rem; }
+.nrl-player-stats .nrl-stat-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto auto; align-items: center; }
+.nrl-player-stats :is(.nrl-stat-label, .nrl-stat-bar) { grid-column: 1 / -1; }
+.nrl-player-stats :is(.nrl-spend-plus, .nrl-spend-capped) { grid-area: 2 / 2; }
+.nrl-player-stats .nrl-stat-value { grid-area: 2 / 1; }
+@media (max-width: 520px) {
+  .nrl-player-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.nrl-btn.nrl-spend-plus { position: relative; width: 36px; min-width: 36px; min-height: 36px; height: 36px; padding: 0; border-radius: 8px; font-family: var(--nrl-f-display); font-size: 1.25rem; }
 .nrl-btn.nrl-spend-plus::after { content: ''; position: absolute; inset: -4px; }
-.nrl-spend-capped { position: absolute; top: 12px; right: 10px; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-muted); }
+.nrl-spend-capped { display: grid; align-items: center; min-height: 36px; max-width: 4em; text-align: end; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-spend-left { font-family: var(--nrl-f-label); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); }
 /* Trait faces wrap into the scrollable tab, with room for the full trait copy. */
 .nrl-player-traits { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 2px 0 8px; }
@@ -413,6 +427,7 @@ export const PLAYER_CSS = `
 .nrl-player-jobs { display: flex; flex-direction: column; gap: 8px; }
 .nrl-player h3 { margin: 0; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-btn.nrl-player-role { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 12px 0 14px; border-radius: 12px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); font-size: 1rem; }
+.nrl-player-role .nrl-skill-icon { margin-inline-end: .25em; }
 .nrl-player-role-knob { flex: 0 0 auto; width: 38px; height: 22px; padding: 3px; box-sizing: border-box; border-radius: 11px; background: var(--nrl-line); display: flex; align-items: center; }
 .nrl-player-role-knob::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--nrl-muted); }
 .nrl-player-role[aria-pressed="true"] .nrl-player-role-knob { background: var(--nrl-accent); justify-content: flex-end; }
@@ -422,7 +437,7 @@ export const PLAYER_CSS = `
 .nrl-player-contract-ends { font-family: var(--nrl-f-display); font-size: 1.375rem; line-height: 1; text-transform: uppercase; letter-spacing: -0.02em; }
 .nrl-player-deal { font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-player-expiring { color: var(--nrl-neg); }
-/* The deals sit in the page's foot (3f): it never scrolls, so they are always on screen. */
+/* The deals sit in the page's foot (3f), pinned while there's room for the panel. */
 .nrl-player-deal-foot { flex-direction: column; align-items: flex-end; gap: 6px; }
 .nrl-player-deal-foot .nrl-player-why { flex: 0 0 auto; align-self: stretch; }
 .nrl-player-actions { flex: 0 0 auto; display: flex; gap: 8px; }
@@ -443,9 +458,19 @@ export const PLAYER_CSS = `
   .nrl-player-portrait { width: 52px; }
   .nrl-player-head .nrl-stars { font-size: 1.25rem; }
   .nrl-player-stats { gap: 6px; }
-  .nrl-player-stats .nrl-stat-tile { padding: 8px 10px; gap: 4px; }
+  .nrl-player-stats .nrl-stat-tile { padding: 6px 8px; gap: 3px; }
+  .nrl-player-stats .nrl-stat-label { line-height: 1.1; letter-spacing: .025em; }
   .nrl-player-stats .nrl-stat-value { font-size: 1.75rem; }
   .nrl-player-head .nrl-back { min-height: 36px; }
+}
+/* While a mission player is spending, Done restores the tab bar. Reserve
+   the short phone sheet for the tiles and the two confirmation controls. */
+@media (max-height: 420px) {
+  .nrl-player:has([data-mini-spending]) :is(.nrl-player-bar,.nrl-player-pills,.nrl-stars,.nrl-player-portrait,.nrl-player-meta) { display: none; }
+  .nrl-player:has([data-mini-spending]) .nrl-player-head .nrl-back { min-height: 44px; }
+  .nrl-player:has([data-mini-spending]) .nrl-player-foot { gap: 6px; }
+  .nrl-player:has([data-mini-spending]) .nrl-player-foot .nrl-btn { flex: none; padding-inline: 8px; }
+  .nrl-player [data-mini-spending] .nrl-spend-plus { min-width: 44px; width: 44px; height: 44px; top: 4px; right: 4px; }
 }
 /* The shortest landscape sheets still have room to read the Deal panel above its actions. */
 @media (max-height: 340px) {
@@ -480,6 +505,18 @@ export const PLAYER_CSS = `
   .nrl-player { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .nrl-player > * + * { margin-top: 6px; }
   .nrl-player-panel { overflow-y: visible; }
+  .nrl-player:has([data-mini-spending]) { padding-inline-end: 8px; }
+}
+/* A short Deal sheet at Larger text needs the same fallback when several
+   explanations in the footer leave too little room for contract text (#1459). */
+@media (max-height: 400px) {
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > * + * { margin-top: 6px; }
+  html[data-text-size="larger"] .nrl-player:has(> .nrl-player-deal-foot .nrl-player-why > :nth-child(2)) > .nrl-player-panel { overflow-y: visible; }
 }
 html[data-text-size] .nrl-player-name { font-size: 1.125rem; overflow-wrap: break-word; }
 @media (max-width: 760px) {
@@ -558,7 +595,9 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
  * signing closes it). `onClose` runs once. Back and backdrop taps can return
  * to the rival squad, while navigation and replacement keep the new destination.
  */
-export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClose?: (returnToOwner: boolean) => void; spend?: boolean } = {}): HTMLElement {
+export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
+  onClose?: (returnToOwner: boolean) => void; spend?: boolean; restoreSquad?: () => void;
+} = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
   const content = el('div', { class: `nrl-player${ctx.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
@@ -613,6 +652,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
   const dealButtons = (p: Player, m: PlayerPageModel): HTMLElement | null => {
     atRest = null;
+    const renderedInstallation = stateInstallation();
     // Sell shows only once a club would buy him (SuperCOOKED 37: "No buyer" stays out of sight).
     const shown = m.actions.filter((a) => a.id !== 'sell' || a.enabled);
     if (!shown.length) return null;
@@ -622,6 +662,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       const primary = a.id === 'renew' || a.id === 'sign';
       const ask = armed === a.id ? a.confirm : undefined;
       const btn = button(ask ?? a.label, () => {
+        if (a.id === 'sign' && (btn.disabled || !btn.isConnected || renderedInstallation !== stateInstallation())) return;
         if (a.id === 'sell') {
           arm(null);
           saleReview = saleConfirmation(p.id, {
@@ -656,6 +697,8 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       return;
     }
     const m = playerPageModel(p, ctx, state);
+    const lessons = state.miniMissions?.lessons?.filter(l => l.pupil.id === p.id) ?? [];
+    const exchanges = state.miniMissions?.exchanges?.filter(e => e.player.id === p.id) ?? [];
     const kit = kitFor(ctx, state);
     const trip = nextReservation(clubReservations(state),p.id);
     // Away at a contest or on a mission: his points wait till he's back (the camp never held them).
@@ -710,16 +753,40 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     const line = (label: string, text: string, attrs: Record<string, string> = {}): HTMLElement =>
       el('div', { class: 'nrl-player-line', attrs }, el('b', { text: `${label}: ` }), text);
 
+    const learned = p.learnedProp;
+    const role = learned ? [line('Learned position',
+      `Prop ${effectiveRating(p,'prop')} · 100% fit · Taught by ${learned.teacher.name} · S${learned.season} Week ${learned.week}`,
+      {'data-learned-prop':p.id})] : [];
     if (tab === 'stats') {
       // His four stats (shownStats), the training focus in the accent, the ceiling the faint bar.
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {
-        const tile = statTile({ label: st.focus ? `${st.label} · Training` : st.label, value: st.value, ...(st.ceiling !== undefined ? { ceiling: st.ceiling } : {}), focus: st.focus === true });
+        const tile = statTile({ ...st, label: st.focus ? `${st.label} · Training` : st.label });
         tile.classList.add('nrl-statrow');
-        if (spending && st.key) {
+        if (spending) {
           const key = st.key;
           if (spendPointBlock(p, key) === 'at-ceiling') tile.append(el('span', { class: 'nrl-spend-capped', text: 'At ceiling' }));
           else {
-            const plus = button('+', () => { spendSquadPoint(p.id, key); }, { class: 'nrl-spend-plus nrl-btn-outline' });
+            const plus = button('+', () => {
+              if (!plus.isConnected || state !== getState()) return;
+              const warning = missionSpendWarning(state,p,key,spendPoint(p,key).stats[key]);
+              if (!warning) { spendSquadPoint(p.id,key); return; }
+              const confirm = button('Spend', () => {
+                if (confirm.isConnected && state === getState()) spendSquadPoint(p.id,key);
+              },{class:'nrl-btn-primary'});
+              confirm.setAttribute('data-mini-spend-confirm','');
+              confirm.setAttribute('aria-label',`Spend point on ${st.label}`);
+              const top = content.scrollTop;
+              const cancel = button('Cancel', () => {
+                render();
+                content.scrollTop = top;
+              },{class:'nrl-btn-outline'});
+              cancel.setAttribute('data-mini-spend-cancel','');
+              foot!.replaceChildren(el('span',{class:'nrl-player-where',text:warning,attrs:{role:'alert','data-mini-spend-warning':''}}),
+                cancel,confirm);
+              // On a short SE the entire profile scrolls. Bring both replies
+              // into view and take Cancel back to the selected stat.
+              if (content.scrollHeight > content.clientHeight) foot!.scrollIntoView({block:'nearest'});
+            }, { class: 'nrl-spend-plus nrl-btn-outline' });
             plus.setAttribute('data-spend-stat', key);
             plus.setAttribute('aria-label', `Put a point into ${st.label}`);
             tile.append(plus);
@@ -727,7 +794,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         }
         return tile;
       }));
-      panel.append(tiles, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
+      panel.append(tiles, ...role, el('div', { class: 'nrl-player-line', attrs: { 'data-player-development': '' } },
         el('b', { text: 'Development' }),
         ` · ${m.xp} · Every ${PROGRESSION.XP_PER_LEVEL} XP earns ${PROGRESSION.POINTS_PER_LEVEL} stat point.`));
       if (ctx.kind === 'squad' && clubLoopOn(state) && !p.junior && !p.departed) {
@@ -742,7 +809,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
           } });
         }, { class: 'nrl-btn-outline' });
         panel.append(el('div', { class: 'nrl-player-gear', attrs: { 'data-player-gear': p.id } },
-          ...(gear ? [gearIcon(gear.item.id)] : []),
+          ...(gear ? [gearIcon(gear.item.id, { size: 48 })] : []),
           el('div', { class: 'nrl-kit-details' },
             el('strong', { text: gear?.item.name ?? 'No gear' }),
             ...(gear ? [
@@ -768,6 +835,13 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       }
     } else if (tab === 'traits') {
       ensureCardPartStyles();
+      for (const e of exchanges) {
+        const {from,to} = curfewLabels(e);
+        panel.append(el('span',{text:`Earn the jumper back · ${from} → ${to}`,attrs:{'data-curfew-credit':e.runKey}}));
+      }
+      for (const lesson of lessons) panel.append(el('span',{
+        text:`${TRAITS[lesson.skill].name} I · Taught by ${lesson.teacher.name}`,attrs:{'data-taught-by':lesson.teacher.id},
+      }));
       panel.append(m.traits.length > 0
         ? el('div', { class: 'nrl-player-traits' }, ...m.traits.map((t) => {
           const trait = cardFace({
@@ -789,7 +863,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         // The goal-kicker and captain switches: picking the man already chosen goes back to the default.
         const role = (job: string, on: boolean, attr: 'kicker' | 'captain', pick: () => void): HTMLButtonElement => {
           const b = button('', pick, { class: 'nrl-player-role' });
-          b.append(el('span', { text: job }), el('span', { class: 'nrl-player-role-knob', attrs: { 'aria-hidden': 'true' } }),
+          b.append(el('span', {}, ...(attr === 'captain' ? [skillIcon('captain')] : []), job), el('span', { class: 'nrl-player-role-knob', attrs: { 'aria-hidden': 'true' } }),
             el('span', { class: 'nrl-player-role-state', text: on ? 'On' : 'Off' }));
           b.setAttribute('aria-pressed', String(on));
           b.setAttribute('data-player-role', attr);
@@ -800,11 +874,11 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         jobs.append(el('h3', { text: 'In the side' }),
           role('Goal-kicker', roles.kicker, 'kicker', () => {
             const live = getState();
-            commitLineup(setKicker(live.lineup, p.id, awayPlayerIds(live)));
+            commitLineup(setKicker(live.lineup, p.id, lineupAbsences(live)));
           }),
           role('Captain', roles.captain, 'captain', () => {
             const live = getState();
-            commitLineup(setCaptain(live.lineup, p.id, awayPlayerIds(live)));
+            commitLineup(setCaptain(live.lineup, p.id, lineupAbsences(live)));
           }));
         if (!roles.starter) notes.push({ text: 'Roles: starters only — pick him in the nine', attn: true });
       }
@@ -821,20 +895,35 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         el('div', { class: `nrl-player-deal${m.contract.expiring ? ' nrl-player-expiring' : ''}`, text: ctx.kind === 'freeAgent' ? m.contract.text : `Contract: ${m.contract.text}` }),
         ...(m.tenure ? [el('div', { class: 'nrl-player-deal', text: m.tenure })] : []));
       // What each deal costs sits under the contract; why one is shut (§3.2: disabled says why) goes
-      // above the deals in the foot, which never scrolls, so a phone (no `title`) reads it whole.
+      // above the deals in the foot, so players can see it on a phone without a tooltip.
       const whyLines = (list: typeof notes): HTMLElement => el('div', { class: 'nrl-player-why' },
         ...list.map((n) => el('div', { class: n.attn ? 'nrl-attn' : '', text: n.text, attrs: { title: n.text } })));
       const costs = notes.filter((n) => !n.attn);
       const shut = notes.filter((n) => n.attn);
       if (costs.length) card.append(whyLines(costs));
       panel.append(el('div', { class: `nrl-player-deal-tab${m.roles ? '' : ' nrl-player-deal-one'}` }, ...(m.roles ? [jobs] : []), card));
-      // The deals hold still at the foot, on screen without scrolling (3f).
+      // The deals stay beside the explanations when the whole sheet needs to scroll.
       const deals = dealButtons(p, m);
       if (deals) foot = el('div', { class: 'nrl-player-foot nrl-player-deal-foot' }, ...(shut.length ? [whyLines(shut)] : []), deals);
     } else {
       // Record: what the first view leaves out, all still here (SuperCOOKED 35, "moved off the page").
       const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
+      const signing = learned && state.miniMissions.results.find(r => r.terms.runKey === learned.runKey);
+      const first = signing && formerClubStart(state,signing);
       panel.append(
+        ...role,
+        ...(learned ? [line('At completion',
+          `Prop ${effectiveRating(learned.before,'prop')} → ${propUpgrade(learned.before).rating} · ${propGainText(learned.before)}`,
+          {'data-player-prop-gain':''})] : []),
+        ...(first ? [el('div',{class:'nrl-player-line',text:first,attrs:{'data-player-old-club':''}})] : []),
+        ...exchanges.map(e => {
+          const {from,to} = curfewLabels(e);
+          return line('Earn the jumper back',`S${e.season} · Week ${e.week} · ${from} → ${to}`
+            + (e.firstUse ? ` · ${firstUseText(e.firstUse)}` : ''),{'data-curfew-history':e.runKey});
+        }),
+        ...lessons.map(l => line(`${TRAITS[l.skill].name} I`,
+          `S${l.season} · Week ${l.week} · Taught by ${l.teacher.name} · ${xpText(l.xp)} XP forgone`
+            + (l.firstUse ? ` · ${firstUseText(l.firstUse)}` : ''), {'data-lesson-history':l.skill})),
         line('Level', m.xp.replace(/^Level /, ''), { 'data-xp': '' }),
         el('div', { class: 'nrl-player-line', attrs: { 'data-potential': '' }, text: m.potential }),
         ...(m.trainingFocus ? [line("This week's training", m.trainingFocus)] : []),
@@ -848,11 +937,41 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
       );
     }
 
+    const talent = state.miniMissions?.discoveries?.find(d => d.playerId === p.id);
+    if (talent && (tab === 'stats' || tab === 'record')) {
+      panel.append(line('Hidden talent', `Give me three games · Season ${talent.season} · Week ${talent.week} · ${m.potential}`,
+        {'data-mini-talent':p.id}));
+    }
+    const mission = ctx.kind === 'squad' && activeMiniMission(state);
+    const claim = ctx.kind === 'squad' && !miniMissionPending() && state.miniMissions?.results.find(r =>
+      r.curfew?.decision === 'pending' && r.terms.people[0]?.id === p.id);
+    const active = mission && mission.people.some(person => person.id === p.id && person.relevant) && mission;
+    if (claim || active) {
+      // The mission replaces the screen under this modal. Rebuild that
+      // screen first, even when a sale means the player can no longer open.
+      const restoreSquad = opts.restoreSquad ?? openSquadScreen;
+      const origin = { label:'Player', back:() => {
+        restoreSquad();
+        const live = findPlayer(p.id,ctx,getState());
+        if (live) openPlayerPage(live,ctx,{restoreSquad});
+      } };
+      const links = [];
+      if (claim) links.push(miniMissionLink(claim,claim.reason,'data-mini-claim',origin));
+      if (active) {
+        const link = miniMissionComparison(active,origin);
+        link.setAttribute('data-mini-marker', p.id);
+        links.push(link);
+      }
+      if (tab === 'stats' && spending) {
+        panel.setAttribute('data-mini-spending','');
+        panel.append(...links);
+      } else panel.prepend(...links);
+    }
     // A redraw (a job switched, a point spent, Rename) keeps the tab's place (#614).
     const top = content.querySelector<HTMLElement>('.nrl-player-panel')?.getAttribute('data-player-panel') === tab
       ? content.querySelector<HTMLElement>('.nrl-player-panel')!.scrollTop : 0;
     content.replaceChildren(head, bar, panel, ...(foot ? [foot] : []));
-    if (top) panel.scrollTop = top;
+    if (top && !panel.hasAttribute('data-mini-spending')) panel.scrollTop = top;
   };
 
   // A full sheet in the band above the dock (#203); ◂ back is the one close (#349 A5).

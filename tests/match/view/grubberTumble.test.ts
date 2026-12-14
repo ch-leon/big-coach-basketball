@@ -1,5 +1,7 @@
 // The real grubber followed here was found on a seed recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { bounceFlight, kickFlight, passFlight, rollFlight, type BallState } from '../../../src/match/core/ball';
 import { replayRange } from '../../../src/match/core/engine';
@@ -35,6 +37,7 @@ function picture(mirror = 1) {
 
 describe('grubber tumble', () => {
   it('follows a real grubber through fractional ground contacts and settles before the chase gets there', () => {
+    replayBeforeRunningLines();
     // Seed 5's cross-field grubber deliberately has contacts between the 20 Hz snapshots.
     // Replay the original kick at tick 891 under its original rules.
     const restore = applyTuning({ 'scrum.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });

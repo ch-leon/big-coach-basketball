@@ -32,8 +32,8 @@ let bytes: Map<string, string>;
 const storage = { getItem: (key: string): string | null => bytes.get(key) ?? null,
   setItem: (key: string, value: string): void => { bytes.set(key, value); }, removeItem: (key: string): void => { bytes.delete(key); } };
 
-function prototype(slots = 3): GameState {
-  createNewGame('Calendar test', 42);
+function prototype(slots = 3, seed = 42): GameState {
+  createNewGame('Calendar test', seed);
   initLeague(getState());
   const state = getState();
   state.weather = 'clear'; // Match reload starts from the same explicit forecast.
@@ -292,7 +292,7 @@ describe('one interval and one canonical fixture finalisation', () => {
 
   it('the real report subscriber cannot persist echoed/foreign POTM awards and matches headless awards', () => {
     const strong=():GameState=>{
-      const state=prototype();
+      const state=prototype(3, 43); // Home wins the award on revision 37.
       state.squad=state.squad.map(p=>({...p,stats:{speed:95,strength:95,stamina:95,handling:95,kicking:95,footyIQ:95},ceilings:{speed:100,strength:100,stamina:100,handling:100,kicking:100,footyIQ:100},injuryRisk:0}));
       return state;
     };

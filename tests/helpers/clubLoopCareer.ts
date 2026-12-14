@@ -2,13 +2,24 @@
 import { expect } from 'vitest';
 import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
-import { getState } from '../../src/core/state';
+import { getState, type GameState } from '../../src/core/state';
 import { advanceWeek, failedIntervalProblem, weekHeld } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
+import { drawEvent } from '../../src/systems/events';
+import { makeRng } from '../../src/utils/rng';
+
+/** Sample both dice for deck coverage. A fixed career and week replay the same
+ * mission preference, even when the ordinary event die changes (#1359).
+ * Keep the club, fixture and eligibility identical across the sample. */
+export function sampleLeagueDraw(s: GameState, now: number, seed: number) {
+  const competitions = s.competitions!;
+  const leagueCareer = { ...competitions.leagueCareer!, scheduleSeed: seed };
+  return drawEvent({ ...s, competitions: { ...competitions, leagueCareer } }, now, makeRng(seed));
+}
 
 export async function leagueCareer(seed = 42): Promise<void> {
   await preparePack('au');

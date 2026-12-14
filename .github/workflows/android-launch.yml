@@ -1,0 +1,75 @@
+name: Android launch and Continue
+
+# Exercise a fresh test APK without signing a release or publishing a build.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - '.github/workflows/android-launch.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-launch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Build the native app and its test APK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          npm ci
+          npm run build:android
+          npx cap sync android
+          ./android/gradlew -p android testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - name: Allow this hosted runner to use hardware acceleration
+        run: sudo chown "$(id -u)" /dev/kvm
+      - name: Launch, background and reopen the same club on Android 16
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: ./android/gradlew -p android connectedDebugAndroidTest
+      - name: Verify the launch test actually ran
+        shell: python
+        run: |
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          results = Path("android/app/build/outputs/androidTest-results/connected")
+          cases = [case for path in results.rglob("TEST-*.xml")
+                   for case in ElementTree.parse(path).iter("testcase")
+                   if case.get("classname") == "au.straightcooked.bigrugbycoach.LaunchTest"]
+          if not cases or any(child.tag in {"failure", "error", "skipped"} for case in cases for child in case):
+              raise SystemExit("No passing LaunchTest result on the emulator")
+          for case in cases:
+              print(case.get("classname"), case.get("name"), case.get("time"))
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-launch-test
+          path: android/app/build/reports/androidTests/connected
+          if-no-files-found: ignore
+          retention-days: 7

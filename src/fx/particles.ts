@@ -93,7 +93,7 @@ function clearExisting(scene: Phaser.Scene): void {
  * Attach match particle effects. Subscribes to 'match:event' (try / big-hit)
  * and drives ambient crowd emitters for the life of the match.
  */
-export function attachMatchFx(scene: Phaser.Scene): FxHandle {
+export function attachMatchFx(scene: Phaser.Scene, largePlayers: () => boolean = () => false): FxHandle {
   clearExisting(scene);
   if (!ensureParticleTexture(scene)) return NOOP_HANDLE;
 
@@ -110,6 +110,12 @@ export function attachMatchFx(scene: Phaser.Scene): FxHandle {
   const topY = bounds.y;
   const botY = bounds.y + bounds.height;
   const midDepth = 10_000; // above field sprites (depth == screenY, well below this)
+  const groundBurstDepth = -79_999; // under the scorer; shared ground marks use the same turf plane
+  const burstCount = (): number => largePlayers() ? Math.min(8, MATCH_CAPS.tryBurst) : MATCH_CAPS.tryBurst;
+  const placeTryBurst = (): void => {
+    // The mode is read at emission time: no queued burst can outlive a view change.
+    tryBurst.setDepth(largePlayers() ? groundBurstDepth : midDepth);
+  };
 
   // Gold burst at the try position — idle emitter reused via explode().
   const tryBurst = scene.add.particles(0, 0, KEY_PARTICLE, {
@@ -192,7 +198,8 @@ export function attachMatchFx(scene: Phaser.Scene): FxHandle {
     if (n === 0 || motionReduced()) return;
     const w = project(x, y);
     // The try burst's pool: a new emitter would push the scene over its particle ceiling.
-    tryBurst.explode(n, w.x, w.y);
+    placeTryBurst();
+    tryBurst.explode(largePlayers() ? Math.min(n, burstCount()) : n, w.x, w.y);
   };
 
   // Prefer the scene's true iso projection (MatchScene.fieldToWorld) so bursts
@@ -210,7 +217,8 @@ export function attachMatchFx(scene: Phaser.Scene): FxHandle {
     if (!effect) return;
     const w = project(ev.x ?? 50, ev.y ?? 50);
     if (effect === 'try') {
-      tryBurst.explode(MATCH_CAPS.tryBurst, w.x, w.y);
+      placeTryBurst();
+      tryBurst.explode(burstCount(), w.x, w.y);
       // Shower rains from above the try line down toward the event position.
       goldShower.emitParticleAt(w.x, bounds.y, MATCH_CAPS.goldShower);
     } else {

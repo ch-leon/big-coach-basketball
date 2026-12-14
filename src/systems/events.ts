@@ -9,8 +9,12 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // The store commits the outcome, cash and books together. News follows the commit.
 import { getState, setState, type ActiveModifier, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
 import { bus } from '../core/events';
-import { registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
+import { miniMissionSheetsForDraw, recordLeagueMiniMissionDraw, registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { overallRating } from '../data/player';
+import type { MiniMissionDraw } from '../data/miniMissions';
+import { lessonConflict } from './miniMissions/mentoring';
+import { curfewTraitConflict } from './miniMissions/curfew';
+import { chooseMiniMission, miniMissionCandidates } from './miniMissions/offers';
 import { SPONSORS } from '../data/sponsors';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import {
@@ -27,8 +31,8 @@ import { signingFee } from './freeagency';
 import { hasStaff, WELFARE_CARDS } from './staff';
 import { isFieldable, isSelectable } from './lineup';
 import { awayPlayerIds } from './playerAssignments';
-import { clubReservations } from './playerAvailability';
-import { reviewSuspension, withSuspension } from './suspension';
+import { clubReservations, scheduledClubFixtures } from './playerAvailability';
+import { endCurfewBan, reviewSuspension, suspensionAfterGear, withSuspension } from './suspension';
 import { makeRng, type Rng } from '../utils/rng';
 import { fmtMoney } from '../utils/money';
 import { supporterChangeText } from './supporters';
@@ -78,6 +82,7 @@ interface EffectDescription {
   welfare?: boolean;
   cashBadge?: boolean;
   subject?: Player | undefined;
+  state?: GameState;
 }
 
 /** Short summary of what effects do, for choice buttons and news lines. */
@@ -143,7 +148,13 @@ function effectParts(effects: readonly EventEffect[], opts?: EffectDescription):
         return [`${level} · +${increase}% XP`];
       }
       case 'signSubject': return ['sign them for the fee'];
-      case 'suspend': return [banPhrase(e.weeks)];
+      case 'suspend': {
+        if (opts?.state && opts.subject && typeof e.weeks === 'number') {
+          const ruling = suspensionAfterGear(opts.state,{playerId:opts.subject.id,weeks:e.weeks});
+          if (ruling.mouthguard) return [`${ruling.mouthguard} · ${ruling.weeks ? banPhrase(ruling.weeks) : 'no ban'}`];
+        }
+        return [banPhrase(e.weeks)];
+      }
       case 'boardPatience': return [`board patience ${signed(e.amount)}`];
       case 'flag': return [];
       case 'sponsorFollowUp': return [];
@@ -226,21 +237,24 @@ export function subjectCandidates(state: GameState, rule: SubjectRule): Player[]
  * four weeks' wages made an 85 about $13k.
  */
 export function rivalStars(state: GameState): { club: RivalClub; player: Player; fee: number }[] {
-  if (state.squad.length >= SQUAD_CAP) return [];
+  return state.league.clubs.flatMap(club => {
+    const star = rivalStar(state,club);
+    return star ? [{club,player:star.player,fee:star.fee}] : [];
+  });
+}
+
+/** A held offer can recheck just its seller. Keep the projected rosters for
+ * the mission schedule in case taking him leaves the rival a player short. */
+export function rivalStar(state: GameState, club: RivalClub | undefined) {
+  if (state.squad.length >= SQUAD_CAP || !club?.squad || club.id === PLAYER_ID) return;
   const own = state.squad.map(overallRating).sort((a, b) => b - a);
   const cut = own[Math.min(ON_FIELD, own.length) - 1] ?? 0;
-  const out: { club: RivalClub; player: Player; fee: number }[] = [];
-  for (const club of state.league.clubs) {
-    if (club.id === PLAYER_ID || !club.squad) continue;
-    const best = club.squad.filter((p) => p.injuredWeeks <= 0)
-      .sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
-    if (!best || overallRating(best) <= cut) continue;
-    const fee = signingFee(state, best);
-    if (transferBetweenClubs(state, club.id, state.clubId, best.id, fee).ok) {
-      out.push({ club, player: best, fee });
-    }
-  }
-  return out;
+  const player = club.squad.filter((p) => p.injuredWeeks <= 0)
+    .sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
+  if (!player || overallRating(player) <= cut) return;
+  const fee = signingFee(state,player);
+  const sale = transferBetweenClubs(state,club.id,state.clubId,player.id,fee);
+  return sale.ok ? {club,player,fee,after:sale.state} : undefined;
 }
 
 /** League career runs the deck. A structural prototype still only expires old cards. */
@@ -300,16 +314,7 @@ function scheduledClubMatches(state: GameState): EventMatch[] {
     return state.league.fixtures.filter(f => f.round >= state.week && !f.result && !f.unplayed && (f.homeId === club || f.awayId === club))
       .map(f => ({ homeId: f.homeId, awayId: f.awayId, slot: f.round }));
   }
-  const matches: EventMatch[] = [];
-  for (const instance of state.competitions!.instances) {
-    if (instance.season !== state.season || (instance.status !== 'scheduled' && instance.status !== 'active')) continue;
-    for (const fixture of instance.fixtures) {
-      if (fixture.status !== 'scheduled' || fixture.result || fixture.slot === undefined || fixture.slot < state.week) continue;
-      if (fixture.homeId !== club && fixture.awayId !== club) continue;
-      matches.push({ homeId: fixture.homeId, awayId: fixture.awayId, slot: fixture.slot, id: fixture.id });
-    }
-  }
-  return matches;
+  return scheduledClubFixtures(state, state.week).map(({ homeId, awayId, slot, id }) => ({ homeId, awayId, slot, id }));
 }
 
 /** The club's next real fixture after the drawing tick. */
@@ -362,6 +367,10 @@ export function eventTextVars(state: GameState, event: PendingEvent): Record<str
  *  Pass `{ rollover: true }` from the season hook; the weekly draw leaves it off,
  *  so a trip card is never drawn mid-season. */
 export function isEligible(card: EventCardDef, state: GameState, now: number, opts?: { rollover?: boolean }): boolean {
+  return cardWindow(card, state, now, opts) && (!card.subject || subjectCandidates(state, card.subject).length > 0);
+}
+
+function cardWindow(card: EventCardDef, state: GameState, now: number, opts?: { rollover?: boolean }): boolean {
   const deck = state.eventDeck;
   // Booked as an outreach day in the club loop instead (#988): never drawn there.
   if (card.bookedAsOutreach && clubLoopOn(state)) return false;
@@ -383,7 +392,6 @@ export function isEligible(card: EventCardDef, state: GameState, now: number, op
     if (w.nextMatch === 'home' && next.homeId !== state.clubId) return false;
     if (w.nextMatch === 'away' && next.awayId !== state.clubId) return false;
   }
-  if (card.subject && subjectCandidates(state, card.subject).length === 0) return false;
   return true;
 }
 
@@ -414,12 +422,25 @@ function weeklyPending(pending: readonly PendingEvent[]): PendingEvent[] {
 }
 
 export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent | null {
+  return drawDecision(state, now, rng)?.drawn ?? null;
+}
+
+function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.miniMissions?.sheets):
+  { drawn: PendingEvent; miniMissionDraw?: MiniMissionDraw } | null {
   const deck = state.eventDeck;
   if (weeklyPending(deck.pending).length >= EVENTS.MAX_PENDING) return null;
   if (deck.lastDrawn > 0 && now - deck.lastDrawn < EVENTS.MIN_GAP_WEEKS) return null;
   if (rng.next() >= EVENTS.WEEKLY_CHANCE) return null;
-  const card = pickWeighted(EVENT_CARDS.filter((c) => isEligible(c, state, now)), rng, (c) => cardWeight(c, state));
-  if (!card) return null;
+  const cards = EVENT_CARDS.filter(c => cardWindow(c, state, now));
+  const options = miniMissionCandidates({ ...state, miniMissions: { ...state.miniMissions, sheets } }, now, cards);
+  const ordinary = pickWeighted(cards.filter(c => !c.subject || subjectCandidates(state, c.subject).length), rng, c => cardWeight(c, state));
+  if (!ordinary) return null;
+  // Spend exactly the original subject roll on the deck stream, even if the separate preference wins.
+  const rival = ordinary.subject === 'rivalStar' ? rng.pick(rivalStars(state)) : undefined;
+  const subject = ordinary.subject && !rival ? rng.pick(subjectCandidates(state, ordinary.subject)) : undefined;
+  const draw = chooseMiniMission(state, now, options, ordinary);
+  const terms = draw?.invitation?.terms;
+  const card = terms ? cardById(terms.kind)! : ordinary;
   const ev: PendingEvent = {
     id: `${card.id}-s${state.season}w${state.week}`,
     cardId: card.id,
@@ -428,7 +449,7 @@ export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent
     expiresAt: now + EVENTS.ANSWER_WEEKS,
   };
   if (card.subject === 'rivalStar') {
-    const pick = rng.pick(rivalStars(state));
+    const pick = terms?.kind === 'rivalUnsettled' ? rivalStar(state,state.league.clubs.find(c => c.id === terms.rivalId))! : rival!;
     ev.subjectId = pick.player.id;
     ev.subjectName = pick.player.name;
     ev.rivalId = pick.club.id;
@@ -438,13 +459,13 @@ export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent
       fee: fmtMoney(pick.fee),
     };
   } else if (card.subject) {
-    const who = rng.pick(subjectCandidates(state, card.subject));
+    const who = terms ? terms.people[0]! : subject!;
     ev.subjectId = who.id;
     ev.subjectName = who.name;
   }
   const upcoming = card.when?.nextMatch ? nextMatchFixture(state) : undefined;
   if (upcoming) ev.vars = { ...ev.vars, matchSlot: String(upcoming.slot), ...(upcoming.id ? { fixtureId: upcoming.id } : {}) };
-  return ev;
+  return { drawn: ev, ...(draw ? { miniMissionDraw: draw } : {}) };
 }
 
 // ── Effects ──────────────────────────────────────────────────────────────────
@@ -453,7 +474,7 @@ export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent
 export interface Applied {
   state: GameState;
   money: { amount: number; reason: string; booked?: boolean }[];
-  news: { text: string; kind: 'info' | 'success' | 'danger'; from?: 'coach' }[];
+  news: { text: string; kind: 'info' | 'success' | 'danger'; from?: 'coach'; miniMissionKey?: string }[];
   /** Why the choice couldn't go ahead (replaces its outcome line), e.g. a signing that fell through. */
   failed?: string;
   /** A ban this call actually wrote, so a chance can name the weeks. */
@@ -491,6 +512,33 @@ function trainingAttendees(state: GameState, group: 'squad' | 'under21'): Player
   return fitSquad(state).filter(player => group === 'squad' || player.age <= 21);
 }
 
+// Choice quotes and settlement train exactly the same eligible players.
+function trainingSession(s: GameState, effect: Extract<EventEffect,{kind:'trainingXp'}>) {
+  const attendees = new Set(trainingAttendees(s,effect.group).map(p => p.id));
+  const options = { clubFocus:s.training.focus, mode:levelPointSpendMode(spendsPointsMyself(s)) };
+  return (p: Player) => attendees.has(p.id) ? applyAssignmentAward(p,effect.amount,options).player : p;
+}
+
+export function trainingFromChoice(s: GameState, player: Player, effects: readonly EventEffect[]) {
+  return effects.reduce((p,e) => e.kind === 'trainingXp' ? trainingSession(s,e)(p) : p,player);
+}
+
+// The normal events hook runs after recovery, match XP and served suspensions.
+// Project only certain training awards due now. Never resolve a card or roll.
+export function trainingFromDefaults(s: GameState, player: Player) {
+  const now = elapsedInterval(s);
+  const due = s.eventDeck.pending.flatMap(event => {
+    if (event.expiresAt > now || !eventAvailable(s,event)) return [];
+    const card = cardById(event.cardId);
+    const effects = card?.choices[card.defaultChoice]?.effects;
+    return effects?.some(e => e.kind === 'trainingXp') ? [{event,effects}] : [];
+  });
+  if (!due.length) return player;
+  const projected = tickSuspensions({...s,squad:s.squad.map(p => p.id === player.id ? player : p)});
+  return due.reduce((p,{event,effects}) => eventChoiceProblem(projected,event,effects)
+    ? p : trainingFromChoice(projected,p,effects),player);
+}
+
 /** Conditions can change between the draw and an answer. Check before any effects or rolls. */
 export function eventChoiceProblem(state: GameState, event: PendingEvent, effects: readonly EventEffect[]): string | undefined {
   if (effects.some(effect => effect.kind === 'signSubject')) {
@@ -504,6 +552,10 @@ export function eventChoiceProblem(state: GameState, event: PendingEvent, effect
   const upgrades = effects.filter(effect => effect.kind === 'playerTrait');
   if (upgrades.length) {
     if (!player || !isSelectable(player, reservedIds(state))) return 'The player is unavailable for the session.';
+    for (const upgrade of upgrades) {
+      const conflict = lessonConflict(state,player.id,upgrade.trait) ?? curfewTraitConflict(state,player.id,upgrade.trait);
+      if (conflict) return conflict;
+    }
     const capped = upgrades.find(effect => traitLevel(player.traits, effect.trait) === 3);
     if (capped) return `${player.name} already has ${TRAITS[capped.trait].name} III.`;
   }
@@ -546,13 +598,10 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
         break;
       case 'playerMorale': updateSubject((p) => ({ ...p, morale: clampMorale(p.morale + e.amount) })); break;
       case 'playerWage': updateSubject((p) => ({ ...p, wage: Math.round(p.wage * (1 + e.pct)) })); break;
-      case 'trainingXp': {
-        const attendees = new Set(trainingAttendees(s, e.group).map(p => p.id));
-        const options = { clubFocus: s.training.focus, mode: levelPointSpendMode(spendsPointsMyself(s)) };
-        s = { ...s, squad: s.squad.map(p => attendees.has(p.id) ? applyAssignmentAward(p, e.amount, options).player : p) };
-        break;
-      }
+      case 'trainingXp': s = { ...s, squad:s.squad.map(trainingSession(s,e)) }; break;
       case 'playerTrait':
+        failed ??= lessonConflict(s,ctx.subjectId,e.trait) ?? curfewTraitConflict(s,ctx.subjectId,e.trait);
+        if (failed) break;
         updateSubject((p) => ({
           ...p, traits: withTrait(p.traits, e.trait, Math.min(3, traitLevel(p.traits, e.trait) + 1) as TraitLevel),
         }));
@@ -667,6 +716,13 @@ export function signRivalPlayer(state: GameState, rivalId: string | undefined, p
   return result.message;
 }
 
+/** A consumed decision takes its invitation with it, whatever the reply. */
+export function consumeDecision(s: GameState, eventId: string): GameState {
+  const m = s.miniMissions;
+  return { ...s, eventDeck: { ...s.eventDeck, pending: s.eventDeck.pending.filter(p => p.id !== eventId) },
+    miniMissions: m.invitation?.terms.eventId === eventId ? { ...m, invitation: null } : m };
+}
+
 /**
  * Resolve a pending card with choice `index` (pure). The card leaves `pending`
  * before its effects apply, so a card can never pay out twice. `auto` marks the
@@ -676,9 +732,7 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
   const ev = state.eventDeck.pending.find((p) => p.id === eventId);
   if (!ev) return null;
   const card = cardById(ev.cardId);
-  const without: GameState = {
-    ...state, eventDeck: { ...state.eventDeck, pending: state.eventDeck.pending.filter((p) => p.id !== eventId) },
-  };
+  const without = consumeDecision(state, eventId);
   // A card dropped from the deck since the save was made just disappears.
   if (!card) return { state: without, money: [], news: [] };
   if (!eventAvailable(state, ev)) {
@@ -766,6 +820,7 @@ export function tickModifiers(state: GameState, now: number): Applied {
 /** Everything the weekly tick did, for the hook to commit. */
 export interface EventsTick extends Applied {
   drawn: PendingEvent | null;
+  miniMissionDraw?: MiniMissionDraw;
 }
 
 /**
@@ -777,6 +832,9 @@ function tickSuspensions(state: GameState): GameState {
   if (!state.squad.some((p) => (p.suspendedWeeks ?? 0) > 0)) return state;
   // In a League career a ban is served on real fixtures, so a rest week does not count.
   if (leagueCareerEvents(state) && !clubFixtureThisWeek(state)) return state;
+  const t = state.miniMissions?.active?.terms;
+  if (t?.kind === 'missedCurfew' && state.squad.find(p => p.id === t.people[0].id)?.suspendedWeeks === 1)
+    state = endCurfewBan(state,t.people[0].id,elapsedInterval(state));
   return {
     ...state,
     squad: state.squad.map((p) => {
@@ -786,7 +844,7 @@ function tickSuspensions(state: GameState): GameState {
   };
 }
 
-export function eventsTick(state: GameState): EventsTick {
+export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets): EventsTick {
   if (hasStructuralCalendar(state) && !state.competitions?.leagueCareer) {
     // Time still expires old cards/modifiers; prototype events never apply effects.
     const now = elapsedInterval(state);
@@ -813,7 +871,8 @@ export function eventsTick(state: GameState): EventsTick {
   }
 
   const rng = makeRng(s.eventDeck.rng);
-  const drawn = drawEvent(s, now, rng);
+  const decision = drawDecision(s, now, rng, sheets);
+  const drawn = decision?.drawn ?? null;
   let deck = { ...s.eventDeck, rng: rng.state() };
   if (drawn) {
     const card = cardById(drawn.cardId)!;
@@ -825,24 +884,36 @@ export function eventsTick(state: GameState): EventsTick {
     };
     news.push({ text: `Decision needed: ${card.title}. Open News to choose.`, kind: 'info' });
   }
-  return { state: { ...s, eventDeck: deck }, money, news, drawn };
+  return { state: { ...s, eventDeck: deck }, money, news, drawn,
+    ...(decision?.miniMissionDraw ? { miniMissionDraw: decision.miniMissionDraw } : {}) };
 }
 
 // ── Store glue ───────────────────────────────────────────────────────────────
 
-/** Commit the decision, cash and season books before notifying listeners. */
-function commit(a: Applied): void {
+/** Share the ordinary ledger and the already-booked transfer with binding replies. */
+export function bookDecision(a: Applied) {
   const movements = a.money.map(m => ({ ...m, stamp: stampMovement(a.state, m.reason) }));
   const state = movements.reduce((s, m) => m.booked ? s : bookPlayerMovement(s, m.amount, m.stamp.line, m.stamp), a.state);
-  setState({
-    squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
-    eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
-    capAccount: state.capAccount, lineup: state.lineup,
-  });
+  return { state, movements, news: a.news };
+}
+
+export function publishDecision({ state, movements, news }: ReturnType<typeof bookDecision>): void {
   for (const { amount, reason, stamp } of movements) bus.emit('money:changed', {
     delta: amount, reason, balance: state.money, booked: true, stamp: { season: stamp.season, week: stamp.week },
   });
-  for (const n of a.news) bus.emit('ui:notify', n);
+  for (const n of news) bus.emit('ui:notify', n);
+}
+
+/** Commit the decision, cash and season books before notifying listeners. */
+function commit(a: Applied): void {
+  const booked = bookDecision(a);
+  const { state } = booked;
+  setState({
+    squad: state.squad, reputation: state.reputation, boardPatience: state.boardPatience,
+    eventDeck: state.eventDeck, league: state.league, money: state.money, finance: state.finance,
+    capAccount: state.capAccount, lineup: state.lineup, miniMissions: state.miniMissions,
+  });
+  publishDecision(booked);
 }
 
 /** The player picked choice `index` on a pending card. Returns false if it no longer exists,
@@ -968,7 +1039,9 @@ export function registerEventsSystem(): void {
     const s = getState();
     // Time cannot pass at the league choice; if it ever did, no card or modifier would touch the closed season.
     if (s.sacked || deckWaitsForLeagueChoice(s)) return;
-    commit(eventsTick(s));
+    const tick = eventsTick(s, [...miniMissionSheetsForDraw(s)]);
+    if (tick.miniMissionDraw) recordLeagueMiniMissionDraw(tick.state, tick.miniMissionDraw);
+    commit(tick);
   });
   registerSeasonHook('events-season', 25, () => {
     const s = getState();

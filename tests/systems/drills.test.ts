@@ -3,7 +3,7 @@ import { createNewGame, getState, openClubLoop, type GameState, type Player } fr
 import { DRILLS, drillDef, drillsFor, type DrillId } from '../../src/data/drills';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import {
-  applyDrill, drillBlock, drillCandidates, drillClub, drillGain, previewDrill, samePreview, type DrillClub, type DrillPreview,
+  applyDrill, drillBlock, drillCandidates, drillClub, drillCost, drillPriceView, drillGain, previewDrill, samePreview, type DrillClub, type DrillPreview,
 } from '../../src/systems/drills';
 
 function mkPlayer(id: string, over: Partial<Player> = {}): Player {
@@ -195,4 +195,22 @@ describe('Ice baths', () => {
     expect(after.squad.map(x => x.stats)).toEqual(c.squad.map(x => x.stats));
     expect(after.clubLoop.electrolytes).toBe(92);
   });
+});
+
+it.each([
+  ['local', 8, 4, 6],
+  ['championship', 10, 5, 8],
+  ['premier', 12, 6, 9],
+] as const)('prices both currencies and sponsor discounts in %s', (tier, full, half, dazza) => {
+  const chase = drillDef('chaseTheUte')!;
+  expect(drillCost(chase).electrolytes).toBe(8);
+  expect(drillPriceView(chase, { tier })).toMatchObject({ cost: { electrolytes: full }, was: null });
+  expect(drillCost(drillDef('hotPotato')!, { tier })).toEqual({ electrolytes: half, smarts: half, snags: 0 });
+  const c = club([mkPlayer('fit')], { tier, perkPrice: { chaseTheUte: 6, iceBaths: 4 } });
+  expect(drillPriceView(drillDef('iceBaths')!, c)).toMatchObject({ cost: { electrolytes: half }, was: { electrolytes: full } });
+  const session = preview(c, chase.id, ['fit']);
+  expect(session).toMatchObject({ cost: { electrolytes: dazza }, usualCost: { electrolytes: full } });
+  expect(applyDrill(career(c), session).clubLoop.electrolytes).toBe(100 - dazza);
+  expect(previewDrill({ ...c, balance: { ...c.balance, electrolytes: dazza - 1 } }, chase.id, ['fit']))
+    .toMatchObject({ ok: false, reason: 'funds' });
 });

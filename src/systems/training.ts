@@ -11,15 +11,19 @@ import { currentDecree } from './cardBonuses';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { clubLoopOn } from './clubLoop';
 import { wornGear } from './gear';
-import { awayPlayerIds } from './playerAssignments';
+import { awayPlayerIds } from './playerAvailability';
 import { bus } from '../core/events';
 import { getState, setState, type GameState, type Player, type PlacedFacility, type PlayerStats, type TrainingFocus } from '../core/state';
 import { FACILITY_CATALOG, levelMult, type FacilityDef, type FacilityDefId } from '../data/facility';
 import { STAT_MAX, PROGRESSION } from '../config';
 import { activePack } from '../content';
-import { registerTickHook, TICK_ORDER } from '../core/time';
+import { recordLeagueMiniMissionTick, registerTickHook, TICK_ORDER } from '../core/time';
+import { elapsedInterval } from '../core/season';
+import { miniMissionTickFact } from './miniMissions/facts';
+import { isSelectable } from './lineup';
 import { shownStats } from '../data/player';
-import { hasTrait, traitBoost } from '../data/traits';
+import { hasTrait, traitBoost, withTrait } from '../data/traits';
+import { LESSON_MAX_PUPIL_AGE } from '../data/miniMissions';
 import { foldEvents, playerOfTheMatch } from './stats';
 import type { MatchResult, TeamSheet } from '../sim/events';
 
@@ -140,9 +144,13 @@ export function weakestStat(squad: readonly Player[]): keyof PlayerStats {
   return keys.reduce((a, b) => (mean(b) < mean(a) ? b : a));
 }
 
+function adjustedXp(player: Pick<Player, 'age' | 'traits'>, baseXp: number, facilities: readonly PlacedFacility[]) {
+  return Math.max(0, baseXp) * ageMod(player.age) * traitMult(player) * facilityXpMultiplier(facilities);
+}
+
 /** Award XP and bank level points, without spending or changing stats. No RNG. */
 export function awardXp<P extends Pick<Player,'age'|'traits'|'xp'|'level'|'unspentPoints'>>(player: P, baseXp: number, facilities: readonly PlacedFacility[] = []): P {
-  let xp = (player.xp ?? 0) + Math.max(0, baseXp) * ageMod(player.age) * traitMult(player) * facilityXpMultiplier(facilities);
+  let xp = (player.xp ?? 0) + adjustedXp(player, baseXp, facilities);
   const levels = Math.floor(xp / PROGRESSION.XP_PER_LEVEL);
   xp -= levels * PROGRESSION.XP_PER_LEVEL;
   return { ...player, xp, level: (player.level ?? 1) + levels,
@@ -232,6 +240,14 @@ export function trainWeek(player: Player, facilities: PlacedFacility[], focus: T
   return spendIfAuto(awardXp(declined, PROGRESSION.WEEKLY_XP * injuryMult(player) * (options.xpFactor ?? 1), facilities), focus, byHand);
 }
 
+// A place on the sheet guarantees the base XP. A preview leaves out
+// performance bonuses that depend on the result.
+export function awardAppearanceXp(p: Player, starter: boolean, facilities: PlacedFacility[], focus: TrainingFocus,
+  byHand: boolean, performanceXp = 0): Player {
+  const base = starter ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP;
+  return spendIfAuto(awardXp(p,base + performanceXp,facilities),focus,byHand);
+}
+
 /** Match XP uses the sheets and recorded moments, never the simulation RNG. */
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
   homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false): Player[] {
@@ -242,22 +258,76 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
   return squad.map(p => {
     if (!starters.has(p.id) && !bench.has(p.id)) return p;
     const tally = moments.get(p.name);
-    const xp = (starters.has(p.id) ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
-      + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
+    const performanceXp = (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
       + (potm && potm.teamId === own.clubId && potm.name === p.name ? PROGRESSION.POTM_XP : 0);
-    return spendIfAuto(awardXp(p, xp, facilities), focus, byHand);
+    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp);
   });
+}
+
+/** The lesson preview and this week's actual deduction use the same award. */
+export function lessonXp(s: GameState, pupil: Player): number {
+  return adjustedXp(pupil, PROGRESSION.WEEKLY_XP, xpBonusFacilities(s));
+}
+
+/** All eligible pupils share one age bracket in League, with no facility bonus.
+ * Workhorse can change between sessions and Young Gun can age out. Check
+ * possible awards without assuming today's traits were held at the time. */
+export function plausibleLessonXp(xp: number, sessions: 1 | 2): boolean {
+  const rates = ([0,1,2,3] as const).flatMap(level => {
+    const work = level ? withTrait([], 'workhorse', level) : [];
+    return [work, withTrait(work,'youngGun')].map(traits =>
+      adjustedXp({age:LESSON_MAX_PUPIL_AGE,traits}, PROGRESSION.WEEKLY_XP, []));
+  });
+  return sessions === 1 ? rates.includes(xp) : rates.some(a => rates.some(b => a + b === xp));
+}
+
+/** Apply the actual awards in order. Combining fractional XP before adding it
+ * to the bank can round across a level boundary that two weeks would miss. */
+export function lessonPrice(s: GameState, pupil: Player) {
+  const weeklyXp = lessonXp(s,pupil);
+  const facilities = xpBonusFacilities(s);
+  const first = awardXp(pupil,PROGRESSION.WEEKLY_XP,facilities);
+  const second = awardXp(first,PROGRESSION.WEEKLY_XP,facilities);
+  return {weeklyXp, totalXp:weeklyXp * 2, level:pupil.level ?? 1, ordinaryLevel:second.level!};
+}
+
+export const xpText = (xp: number) => String(+xp.toFixed(3));
+
+/** Return only the pupil whose normal award this owned training tick replaces. */
+function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefined {
+  const run = s.miniMissions.active;
+  if (run?.terms.kind !== 'veteranMentor') return;
+  const unavailable = run.terms.people.find(({id}) => {
+    const p = s.squad.find(player => player.id === id);
+    return !p || p.junior || p.departed || !isSelectable(p, away);
+  });
+  if (unavailable) {
+    recordLeagueMiniMissionTick(s, miniMissionTickFact(run, elapsedInterval(s), 'training', 'pause',
+      `${unavailable.name} could not train this week.`));
+    return;
+  }
+  const pupil = s.squad.find(p => p.id === run.terms.people[1]!.id)!;
+  const xp = lessonXp(s, pupil);
+  const fact = miniMissionTickFact(run, elapsedInterval(s), 'training', 'lesson', `${pupil.name} gave up ${xpText(xp)} XP for the lesson.`);
+  return recordLeagueMiniMissionTick(s, { ...fact, xp }) ? pupil.id : undefined;
+}
+
+// The pre-match forecast uses the same training as the live hook. Only the
+// live interval can record a lesson and replace a pupil's weekly award.
+export function trainedSquad(state: GameState, away: ReadonlySet<string>, pupilId?: string): Player[] {
+  const youthFirst = currentDecree(state) === 'youthFirst';
+  const facilities = xpBonusFacilities(state);
+  const manual = spendsPointsMyself(state);
+  return state.squad.map(p => trainWeek(p, facilities, state.training?.focus ?? 'balanced', manual, {
+    skipXp: away.has(p.id) || p.id === pupilId,
+    xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
+  }));
 }
 
 /** Weekly hook (10), before injury recovery (20). */
 export function applyTraining(state: GameState): GameState {
   const away = awayPlayerIds(state);
-  const youthFirst = currentDecree(state) === 'youthFirst';
-  const squad = state.squad.map(p => trainWeek(p, xpBonusFacilities(state), state.training?.focus ?? 'balanced', spendsPointsMyself(state), {
-    skipXp: away.has(p.id),
-    xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
-  }));
-  setState({ squad });
+  setState({ squad:trainedSquad(state, away, lessonPupil(state,away)) });
   return getState();
 }
 
@@ -278,23 +348,33 @@ export function weeksUntilFit(injuredWeeks: number, facilities: readonly PlacedF
   return injuredWeeks <= 0 ? 0 : Math.ceil(injuredWeeks / injuryRecoveryPerWeek(facilities));
 }
 
-export function applyInjuries(state: GameState): GameState {
-  const recovery = injuryRecoveryPerWeek(state.facilities);
+export function recoveryTape(state: GameState, playerId: string) {
+  const worn = wornGear(state, playerId);
+  return worn?.wornIn === true && worn.item.id === 'strappingTape' ? worn.item : null;
+}
 
-  let changed = false;
+/** The same deterministic recovery runs before kickoff and in the selection forecast. */
+export function injuryTick(state: GameState, p: Player, recovery: number) {
+  const tape = recoveryTape(state, p.id) ?? undefined;
+  return { injuredWeeks: Math.max(0, p.injuredWeeks - recovery - Number(!!tape)), tape };
+}
+
+export function recoveredSquad(state: GameState, players = state.squad) {
   const gearNews: string[] = [];
-  const squad = state.squad.map((p) => {
+  if (!players.some(p => p.injuredWeeks > 0)) return { squad:players, gearNews };
+  const recovery = injuryRecoveryPerWeek(state.facilities);
+  const squad = players.map((p) => {
     if (p.injuredWeeks <= 0) return p;
-    changed = true;
-    const worn = wornGear(state, p.id);
-    const tape = worn?.wornIn === true && worn.item.id === 'strappingTape';
-    const injuredWeeks = Math.max(0, p.injuredWeeks - recovery - Number(tape));
-    if (tape && p.injuredWeeks > recovery) {
-      gearNews.push(`${worn.item.name} got ${p.name} a week back.`);
-    }
+    const { injuredWeeks, tape } = injuryTick(state, p, recovery);
+    if (tape && p.injuredWeeks > recovery) gearNews.push(`${tape.name} got ${p.name} a week back.`);
     return { ...p, injuredWeeks };
   });
-  if (changed) setState({ squad });
+  return { squad, gearNews };
+}
+
+export function applyInjuries(state: GameState): GameState {
+  const { squad, gearNews } = recoveredSquad(state);
+  if (squad !== state.squad) setState({ squad });
   if (getState().squad === squad) {
     for (const text of gearNews) bus.emit('ui:notify', { text, kind: 'info', from: 'coach' });
   }

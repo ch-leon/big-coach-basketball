@@ -2,7 +2,7 @@
 // same rule without consuming the career or match RNG stream.
 import type { Player, PlayerCeilings } from '../core/state';
 import { STAT_MAX } from '../config';
-import { shownStats, starsForOverall } from '../data/player';
+import { POSITION_GROUPS, shownStats, starsForOverall, type PositionGroup } from '../data/player';
 
 type CeilingSource = Pick<Player, 'id' | 'age' | 'position' | 'stats'>;
 
@@ -33,4 +33,26 @@ export function potentialStars(p: Pick<Player, 'position' | 'ceilings'>): number
 export function potentialText(p: Pick<Player, 'position' | 'ceilings'>): string {
   const stars = potentialStars(p);
   return `Potential: ${'★'.repeat(Math.floor(stars))}${Number.isInteger(stars) ? '' : '½'}`;
+}
+
+// #1358. The one change to a player's fixed potential. Use his actual bars at
+// settlement, including points already spent. Never cap a promised gain.
+const DISCOVERY_STATS: Record<PositionGroup, readonly (keyof Player['stats'])[]> = {
+  forwards: ['footyIQ', 'stamina', 'strength'],
+  halves: ['kicking', 'footyIQ', 'handling'],
+  'outside-backs': ['speed', 'handling', 'strength'],
+  hooker: ['handling', 'footyIQ', 'stamina'],
+};
+export function discoveryUpgrade(player: Pick<Player, 'position' | 'stats' | 'ceilings'>) {
+  const stats = { ...player.stats };
+  const ceilings = { ...player.ceilings };
+  for (const [i,key] of DISCOVERY_STATS[POSITION_GROUPS[player.position]].entries()) {
+    const ceiling = player.ceilings[key];
+    if (ceiling === undefined) return null;
+    const raised = ceiling + [20,12,8][i];
+    stats[key] += [18,12,6][i];
+    if (raised > STAT_MAX || stats[key] > raised) return null;
+    ceilings[key] = raised;
+  }
+  return { stats, ceilings };
 }

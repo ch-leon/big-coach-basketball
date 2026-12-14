@@ -20,6 +20,9 @@ export const SECOND_KICKER = {
   pressureM: 17,
   /** The five-eighth needs this much more room. The better boot can move that bar by at most half. */
   extraSpaceM: 3,
+  // A deeper alternative with a clean passing lane can share the kicking even without a rush.
+  rotation: 0.38,
+  bootPerPoint: 0.006,
   kickingPerPointM: 0.06,
   bigBootM: 1,
 };
@@ -34,19 +37,19 @@ export const SECOND_KICKER = {
 export const LAST_TACKLE = {
   on: 1,
   /**
-   * Kick, run and pass weights by zone (the share is each over their sum). The run and pass
-   * weights are the first cut's × 0.6: at full strength All-out won 55.8% of its even matches
-   * (400 seeds both ways, balance/plans/last-tackle-presets.json).
+   * Kick, run and pass weights by zone. The red zone gives both carries and wide shifts extra weight.
    */
   zones: {
     own20: { kick: 1, run: 0.025, pass: 0.025 },
     ownHalf: { kick: 1, run: 0.05, pass: 0.06 },
     midfield: { kick: 1, run: 0.07, pass: 0.11 },
     attackingHalf: { kick: 1, run: 0.15, pass: 0.15 },
-    redZone: { kick: 1, run: 0.18, pass: 0.18 },
+    redZone: { kick: 1, run: 0.22, pass: 0.22 },
   } as Record<Zone, Record<LastPlay, number>>,
   /** Inside this many metres of the line nobody kicks the last: run or pass only (was RUN_CLOSE_M). */
   closeM: 6,
+  ownFortyLong: 3,
+  repeatGrubber: 1.8,
   /** A style's lean: × its kick weight and × its pass weight (run stays ×1). */
   presets: {
     grind: { kick: 1.15, pass: 0.8 },

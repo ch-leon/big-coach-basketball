@@ -1,5 +1,5 @@
 import { PROGRESSION } from '../config';
-import type { Player, PlayerStats, TrainingFocus } from '../core/state';
+import type { GameState, Player, PlayerStats, TrainingFocus } from '../core/state';
 import { shownStats } from '../data/player';
 import { awardXp, spendByFocus, type LevelPointSpendMode } from './training';
 
@@ -25,6 +25,17 @@ interface CampAwardOptions {
   campFocus?: TrainingFocus;
   clubFocus: TrainingFocus;
   mode: LevelPointSpendMode;
+}
+
+/**
+ * At a week boundary the player returns before that week's fixtures. A discovery
+ * at full time changes his ceilings only for subsequent returns. Old formats
+ * have no discovery ledger. The save boundary verifies it before replay.
+ */
+export function awardReplayCeilings(state: GameState, player: Pick<Player, 'id' | 'ceilings'>, season: number, returnWeek: number) {
+  const discovery = state.miniMissions?.discoveries?.find(d => d.playerId === player.id);
+  return discovery && (season < discovery.season || season === discovery.season && returnWeek <= discovery.week)
+    ? discovery.before.ceilings : player.ceilings;
 }
 
 /** The camp can focus on the player's shown stats with room for improvement. */

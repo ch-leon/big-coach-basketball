@@ -5,7 +5,7 @@
 import { ROLES } from '../league/roles';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../league/presets';
 import { STAND_OUTCOMES } from '../league/goalLineStand';
-import { SIDE_COUNTS, MATCH_MINUTES, stat, type CellResult, type CountKey, type Stat, type WatchStats } from './measure';
+import { SIDE_COUNTS, MATCH_MINUTES, stat, type CellResult, type CountKey, type MatchSample, type Stat, type WatchStats } from './measure';
 import { LAST_TACKLES, ORIGINS, TAP_ORIGINS } from './watch';
 
 /**
@@ -28,7 +28,7 @@ export const BANDS: Partial<Record<CountKey, readonly [number, number]>> = {
 };
 
 /** The columns of the summary table. */
-const COLUMNS: readonly CountKey[] = ['tackles', 'lineBreaks', 'breaks', 'lateBusts', 'offloads', 'errors', 'kicks', 'tries', 'bonusTries', 'points', 'bigHits', 'runDowns', 'heldUp', 'heldUpMatches', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries', 'gassed', 'subs', 'goals', 'fieldGoals', 'touchFinds', 'fortyTwenties', 'deadBalls', 'kickMetres', 'penalties', 'penaltiesWaived', 'sixAgains', 'penaltyGoals', 'sinBins', 'shortMin', 'binSwing', 'lostInContact', 'injuries', 'completion', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers'];
+const COLUMNS: readonly CountKey[] = ['tackles', 'lineBreaks', 'breaks', 'lateBusts', 'offloads', 'errors', 'kicks', 'tries', 'bonusTries', 'points', 'bigHits', 'runDowns', 'heldUp', 'heldUpMatches', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries', 'gassed', 'subs', 'goals', 'fieldGoals', 'touchFinds', 'fortyTwenties', 'deadBalls', 'kickMetres', 'penalties', 'penaltiesWaived', 'sixAgains', 'penaltyGoals', 'scuffles', 'sinBins', 'shortMin', 'binSwing', 'lostInContact', 'injuries', 'completion', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers'];
 
 /** ✓ inside the §7 band, ↑ above, ↓ below, '' when the metric has no band. */
 export function bandMark(key: CountKey, v: number): string {
@@ -119,6 +119,10 @@ export function reportMarkdown(r: ReportInput): string {
       out.push('');
     }
     const columns: CountKey[] = [...COLUMNS];
+    if (base.counts.cleanBreaks) columns.splice(columns.indexOf('lineBreaks') + 1, 0, 'cleanBreaks');
+    if (base.counts.stands) columns.push('stands', 'ankleTaps', 'savesOrHolds', 'bombLeft', 'bombRight', 'fiveEighthKicks', 'fullbackKicks', 'multiKickerSides', 'lastLong', 'lastBomb', 'lastCross', 'lastChip', 'lastGrubber');
+    if (base.counts.bombDuels) columns.push('bombDuels', 'crossFieldDuels');
+    if (base.counts.kickingPlayers) columns.push('kickingPlayers', 'sidesWithTwoKicks', 'bothSidesShared');
     if (base.counts.trySavers) columns.push('trySavers', 'coverMisses');
     if (base.counts.elapsedSeconds) columns.push('scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'possession', 'elapsedSeconds');
     // Ball-watching (#1203): shown once any row has a lapse, so the baseline's zeros sit beside them.
@@ -140,9 +144,13 @@ export function reportMarkdown(r: ReportInput): string {
       out.push(`| ${row.variant} | ${cells.join(' | ')} | ${pct(row.homeWin)}${row.draw > 0 ? ` (${pct(row.draw)} drawn)` : ''} |${side} ${row.wrestleSecs.toFixed(2)} | ${legsEnd(row)} |`);
     }
     out.push('');
-    out.push(...watchTable(rows, base), ...tapTable(rows), ...goalLineTable(rows));
+    out.push(...breakRunTable(rows), ...watchTable(rows, base), ...tapTable(rows), ...goalLineTable(rows));
     const prev = r.previous?.filter((x) => x.scenario === sc) ?? [];
     if (prev.length) {
+      for (const row of rows) {
+        const prior = prev.find(x => x.variant === row.variant);
+        if (prior?.counts.stands && row.counts.stands) out.push(...eventComparison(prior, row));
+      }
       const moved: string[] = [];
       for (const row of rows) {
         const p = prev.find((x) => x.variant === row.variant);
@@ -162,6 +170,46 @@ export function reportMarkdown(r: ReportInput): string {
   const secs = r.results.reduce((a, x) => a + x.ms, 0) / 1000;
   out.push(`_${r.results.length} cells in ${secs.toFixed(0)} s._`, '');
   return out.join('\n');
+}
+
+/** Raw per-match results, including the reverse fixture when a plan asks for it. */
+function breakRunTable(rows: readonly CellResult[]): string[] {
+  if (!rows.some((r) => r.matchSamples?.length)) return [];
+  const lines = [
+    '### Breaks and finishes across all recorded fixtures', '',
+    'Both teams combined, including the reverse match when played. Close means within six points with a minute left.', '',
+    '| Variant | Matches | Clean breaks | Another 10 m clear | Fullback first | Tries | Points | No tries | Close | Final margin | Offloads |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+  ];
+  for (const { variant, matchSamples: samples } of rows) {
+    if (!samples?.length) continue;
+    const mean = (value: (sample: MatchSample) => number) => stat(samples.map(value)).mean;
+    const values = [
+      variant, samples.length, mean(s => s.cleanBreaks).toFixed(2), mean(s => s.clearRun10).toFixed(2),
+      mean(s => s.fullbackFirst).toFixed(2), mean(s => s.tries).toFixed(2), mean(s => s.points).toFixed(2),
+      pct1(mean(s => Number(!s.tries))), pct1(mean(s => s.closeLate)),
+      mean(s => Math.abs(s.homeMargin)).toFixed(2), mean(s => s.offloads).toFixed(2),
+    ];
+    lines.push('| ' + values.join(' | ') + ' |');
+  }
+  return [...lines, ''];
+}
+
+function eventComparison(before: CellResult, after: CellResult): string[] {
+  const metrics: CountKey[] = ['points', 'tries', 'trySavers', 'ankleTaps', 'heldUp', 'stands', 'dropOuts',
+    'sinBins', 'fortyTwenties', 'bombDuels', 'crossFieldDuels', 'lastLong', 'lastBomb', 'lastCross', 'lastGrubber', 'lastChip'];
+  const rows = [before, after].map((r, i) => {
+    const last = r.watch?.lastTackles;
+    const total = last ? last.kick.mean + last.run.mean + last.pass.mean : 0;
+    const mix = LAST_TACKLES.map(k => last && total ? pct1(last[k].mean / total) : '—');
+    return [i ? 'After' : 'Before', r.seeds, pct1(r.homeWin), ...metrics.map(k => r.counts[k]?.mean.toFixed(3) ?? '—'), ...mix];
+  });
+  const headings = ['Run', 'Matches', 'Home wins', ...metrics, 'Kick %', 'Run %', 'Pass %'];
+  return [
+    `**${after.variant} per match** (ankle taps included in try-savers, drop goals included in kick share)`, '',
+    `| ${headings.join(' | ')} |`, `|---|${'---:|'.repeat(headings.length - 1)}`,
+    ...rows.map(row => `| ${row.join(' | ')} |`), '',
+  ];
 }
 
 /** Raw opportunity counts per disjoint group; never substitute zero for an empty rate. */
@@ -223,24 +271,24 @@ function weeklyFatigueTable(rows: readonly CellResult[]): string[] {
   return [...out, ''];
 }
 
-/** Raw samples keep rare third sets visible even in large or shortened runs. */
+/** Raw samples keep repeat sets visible even in large or shortened runs. */
 function goalLineTable(rows: readonly CellResult[]): string[] {
   if (!rows.some((row) => row.goalLine)) return [];
   const out = [
-    `| Variant | Starts inside 20 | Stands of 3+ | Matches with a stand | ${STAND_OUTCOMES.join(' | ')} | Unfinished |`,
-    `|---|---:|---:|---:|${STAND_OUTCOMES.map(() => '---:').join('|')}|---:|`,
+    `| Variant | Starts inside 20 | Min sets | Stands | Matches with a stand | ${STAND_OUTCOMES.join(' | ')} | Unfinished |`,
+    `|---|---:|---:|---:|---:|${STAND_OUTCOMES.map(() => '---:').join('|')}|---:|`,
   ];
   for (const row of rows) {
     const stats = row.goalLine;
     if (!stats) {
-      out.push(`| ${row.variant} | ${Array(STAND_OUTCOMES.length + 4).fill('—').join(' | ')} |`);
+      out.push(`| ${row.variant} | ${Array(STAND_OUTCOMES.length + 5).fill('—').join(' | ')} |`);
       continue;
     }
     const outcomes = STAND_OUTCOMES.map((kind) => stats.outcomes[kind]);
     const total = outcomes.reduce((n, count) => n + count, stats.unfinished);
-    out.push(`| ${row.variant} | ${stats.starts} | ${total} | ${stats.matches}/${row.seeds} (${pct1(stats.matches / row.seeds)}) | ${outcomes.join(' | ')} | ${stats.unfinished} |`);
+    out.push(`| ${row.variant} | ${stats.starts} | ${stats.minSets ?? '—'} | ${total} | ${stats.matches}/${row.seeds} (${pct1(stats.matches / row.seeds)}) | ${outcomes.join(' | ')} | ${stats.unfinished} |`);
   }
-  out.push('', '_Goal-line stands are raw counts in the written matchup. A stand is counted once, from the third straight start inside the opposition 20 to its first ending._', '');
+  out.push('', '_Goal-line stands are raw counts in the written matchup. Each passage counts once when the attacking side earns the required consecutive starts inside the opposition 20._', '');
   return out;
 }
 

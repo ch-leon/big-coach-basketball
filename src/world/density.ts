@@ -90,6 +90,8 @@ export function trackDensity(game: Phaser.Game): void {
   game.events.once(Phaser.Core.Events.READY, fit);
   // A density change with no size change (another monitor, browser zoom) fires no
   // resize; a media query on the current ratio does, once, then is set up again.
+  let stopWatching: (() => void) | undefined;
+  game.events.once(Phaser.Core.Events.DESTROY, () => stopWatching?.());
   const watch = (): void => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const mq = window.matchMedia(`(resolution: ${deviceRatio()}dppx)`);
@@ -99,6 +101,7 @@ export function trackDensity(game: Phaser.Game): void {
       watch();
     };
     mq.addEventListener('change', onChange);
+    stopWatching = () => mq.removeEventListener('change', onChange);
   };
   watch();
 }

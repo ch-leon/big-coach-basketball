@@ -31,6 +31,7 @@ import { eventAvailable } from '../systems/events';
 import { offerLastWeek, openMissionOffers } from '../systems/missionOffers';
 import { MISSIONS } from '../data/missions';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
+import { miniMissionHome, trackedMiniMissionView } from './miniMission';
 
 /** Options for {@link createHud}. */
 export interface HudOpts {
@@ -443,6 +444,7 @@ export function createHud(opts: HudOpts = {}): Hud {
   events.setAttribute('data-home-events', '');
   events.setAttribute('data-open-events', '');
   events.setAttribute('aria-haspopup', 'dialog');
+  const miniHub = el('div', {class:'nrl-mini-hub'});
   events.append(el('span', {class:'nrl-home-events-title', text:'Events · View all'}),
     missionDeadlines, eventsNames, eventsDetail);
   const academy = el('div', { class: 'nrl-home-events', attrs: { 'data-academy-progress': '', role: 'status' } });
@@ -510,9 +512,6 @@ export function createHud(opts: HudOpts = {}): Hud {
       document.createTextNode(` · S${s.season}`),
     );
     weekEl.setAttribute('aria-label', seasonWeekLabel(s));
-    const chipInfo = nextMatchChip(s);
-    advanceSub.textContent = playWeekSub(s);
-    advanceBtn.title = chipInfo?.label ?? '';
     renderAdvancing(s);
     renderChip(s);
   }
@@ -533,7 +532,26 @@ export function createHud(opts: HudOpts = {}): Hud {
     );
     const opportunities = showEvents ? eventOpportunities(s) : [];
     const missions = showEvents ? openMissionOffers(s) : [];
-    events.hidden = opportunities.length === 0 && missions.length === 0;
+    const mission = advanceInProgress() ? undefined : trackedMiniMissionView(s);
+    const risk = mission?.irreversible ? 'Mission ends' : mission?.spendsSpare ? 'Uses last spare' : '';
+    advanceSub.textContent = risk || playWeekSub(s);
+    advanceSub.toggleAttribute('data-mini-risk',!!risk);
+    advanceBtn.title = [nextMatchChip(s)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
+    const task = showEvents && mission && miniMissionHome(mission);
+    // Finals and the Champions Series keep their live prompt. The ordinary
+    // long-term goal can fold down to its shortcut on the shortest phones.
+    const compactPath = !!task && path && !finals && !path.seriesInPlay && s.competitions?.leagueCareer?.phase === 'active';
+    finalsCard.toggleAttribute('data-mini-compact-path',!!compactPath);
+    if (compactPath && path) finalsCard.setAttribute('aria-label',`Career path · ${path.next}`);
+    else finalsCard.removeAttribute('aria-label');
+    events.hidden = !task && opportunities.length === 0 && missions.length === 0;
+    if (task) {
+      if (!miniHub.isConnected) chips.insertBefore(miniHub, events);
+      miniHub.replaceChildren(task, events);
+    } else if (miniHub.isConnected) {
+      chips.insertBefore(events, miniHub);
+      miniHub.remove();
+    }
     missionDeadlines.hidden = missions.length === 0;
     missionDeadlines.replaceChildren(...missions.map(offer => el('span', {
       class: 'nrl-home-mission-deadline',
@@ -578,11 +596,15 @@ export function createHud(opts: HudOpts = {}): Hud {
     const list = opts.decisions?.(s) ?? [];
     const on = !advanceInProgress() && list.length > 0 && !activeScreen();
     chip.hidden = !on;
-    chips.hidden = !on && !board && opportunities.length === 0 && academy.hidden && finalsCard.hidden;
+    chips.hidden = !on && !board && events.hidden && academy.hidden && finalsCard.hidden;
     if (!on) return;
     chipN.textContent = String(list.length);
     chipCount.textContent = decisionsChipCount(list.length);
-    chipTop.textContent = list[0] ? `${list[0].title}${list[0].note ? ` · ${list[0].note}` : ''}` : '';
+    const decision = list[0];
+    if (task && decision?.note) {
+      chipTop.replaceChildren(el('span', { text:decision.title }),
+        el('span', { class:'nrl-mini-deadline', text:` · ${decision.note}` }));
+    } else chipTop.textContent = decision ? `${decision.title}${decision.note ? ` · ${decision.note}` : ''}` : '';
   }
 
   /** Progress and Stop while a multi-week advance runs; the usual controls after it. */
@@ -638,6 +660,10 @@ export function createHud(opts: HudOpts = {}): Hud {
   // Save & exit shows the club again without a state change; full time clears the
   // record in the same turn as match:finished, so the label updates after that.
   const offParked = bus.on('match:parked', () => render(getState()));
+  const offSettled = bus.on('league:fixtures-settled', ({before}) => {
+    const {active,results} = before.miniMissions;
+    if ((active || results.length) && !advanceInProgress()) renderChip(getState());
+  });
   const offFinished = bus.on('match:finished', () => queueMicrotask(() => render(getState())));
   const offBlocked = bus.on('week:blocked', () => queueMicrotask(() => render(getState())));
   const offPaid = bus.on('clubLoop:paid', () => { pendingPayout = getState().settings.weekSummary !== false; });
@@ -682,6 +708,7 @@ export function createHud(opts: HudOpts = {}): Hud {
       offState();
       offMoney();
       offParked();
+      offSettled();
       offFinished();
       offBlocked();
       offPaid();

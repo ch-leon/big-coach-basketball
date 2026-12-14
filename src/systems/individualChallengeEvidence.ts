@@ -11,7 +11,7 @@ import { shownStats } from '../data/player';
 import { supportedCampCalendar, validAssignmentAward, validAssignmentBasis } from '../data/playerAssignments';
 import { TRAIT_IDS } from '../data/traits';
 import { ageMod, traitMult } from './training';
-import { applyAssignmentAward } from './assignmentTraining';
+import { applyAssignmentAward, awardReplayCeilings } from './assignmentTraining';
 import { advanceChallengeProgress, challengeEventSeed, duelRivalEnergy, freezeChallengeActor, initialChallengeProgress } from './individualChallengeEngine';
 import { createChallengePolicy, type ChallengePolicyVersion } from './individualChallengePolicy';
 
@@ -183,10 +183,11 @@ export function individualChallengeOwnerProblem(state:GameState, runningChalleng
     if (!r.award || !r.awardBasis) continue;
     const basis = r.awardBasis;
     const lastAged = 'retiredAt' in person ? person.retiredAt.season : state.season;
-    if (basis.age!==person.age-(lastAged-r.season) || !shownStats(person.position).every(k=>basis.stats[k]!==undefined && basis.stats[k]!<=person.ceilings[k]!))
+    const ceilings = awardReplayCeilings(state,person,r.season,ed.returnWeek);
+    if (basis.age!==person.age-(lastAged-r.season) || !shownStats(person.position).every(k=>basis.stats[k]!==undefined && basis.stats[k]!<=ceilings[k]!))
       return 'challenge development inputs';
     const xp = r.award.xp;
-    const before = {position:person.position,ceilings:person.ceilings,age:basis.age,traits:basis.xpTraits,stats:{...person.stats,...basis.stats},
+    const before = {position:person.position,ceilings,age:basis.age,traits:basis.xpTraits,stats:{...person.stats,...basis.stats},
       xp:xp.xpBefore,level:1,unspentPoints:xp.bankedBefore};
     const expected = applyAssignmentAward(before,ed.completionXp+(r.contest!.progress.result==='won' ? ed.winnerXp : 0),
       {mode:xp.mode,clubFocus:basis.clubFocus});

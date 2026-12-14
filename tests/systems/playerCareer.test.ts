@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getState } from '../../src/core/state';
+import { getState, openMiniMissions } from '../../src/core/state';
 import { refreshFreeAgents } from '../../src/systems/freeagency';
 import { makeRng } from '../../src/utils/rng';
 import { careerFixture } from '../helpers/playerCareer';
@@ -177,6 +177,7 @@ it.each([
 ])('leaves a valid population untouched when the entire intake cannot retain a valid counter ($ordinal, $ordinary unsigned)', ({ ordinal, ordinary }) => {
   const s = careerFixture();
   s.season = 2;
+  s.miniMissions = openMiniMissions(2);
   s.freeAgents = s.freeAgents.slice(0, ordinary);
   s.playerPopulation = { ...s.playerPopulation, nextPlayerOrdinal: ordinal, shortlistIds: s.freeAgents.map(p => p.id) };
   expect(continuity.validatePlayerPopulation(s)).toBeNull();
@@ -194,6 +195,7 @@ it.each([
 it('allows the final available ordinal when the resulting counter remains valid', () => {
   const s = careerFixture();
   s.season = 2;
+  s.miniMissions = openMiniMissions(2);
   s.freeAgents = s.freeAgents.slice(0, 11);
   s.playerPopulation = { ...s.playerPopulation, nextPlayerOrdinal: Number.MAX_SAFE_INTEGER - 2, shortlistIds: s.freeAgents.map(p => p.id) };
   expect(migrateState(s).ok).toBe(true);

@@ -1,6 +1,6 @@
 import { entrySnapshots } from '../data/leagueCareerFixtures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNewGame, getState, setState, loadState, emptyFinance as importedEmptyFinance, type GameState } from '../../src/core/state';
+import { createNewGame, getState, setState, loadState, openMiniMissions, emptyFinance as importedEmptyFinance, type GameState } from '../../src/core/state';
 import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { competitionLadder, finaliseCalendarFixture } from '../../src/systems/competitionCalendar';
 import { leagueEntryReceiptId, leagueTitlePrize } from '../../src/data/leagueCareer';
@@ -110,7 +110,7 @@ describe('pure League season close', () => {
     c.instances=[...first.competitions!.instances,...c.instances];
     c.leagueCareer={...first.competitions!.leagueCareer!,phase:'active',accepted:{...first.competitions!.leagueCareer!.accepted!,
       season:2,startInterval:5,...entrySnapshots(c, 2, profile.startingDivisionId), receiptId:leagueEntryReceiptId(profile.id,2,'player',profile.startingDivisionId)}};
-    const next=closeLeagueSeason({...first,season:2,week:5,competitions:c});
+    const next=closeLeagueSeason({...first,season:2,week:5,competitions:c,miniMissions:openMiniMissions(2)});
     expect(next.history).toHaveLength(2); expect(JSON.stringify(next.history[0])).toBe(old);
     expect(next.history[0]!.league!.minorPremierId).toBeDefined();expect(next.competitions!.leagueCareer!.close!.season).toBe(2);
     expect(next.history[1]!.league).toMatchObject({startInterval:5,endingInterval:10,

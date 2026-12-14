@@ -188,6 +188,9 @@ export class EntitlementService {
   }
 
   async purchaseWithResult(tier: Tier): Promise<{ entitlements: Entitlements; outcome: PurchaseOutcome }> {
+    // A retry can return the original receipt. Count a live sale only when
+    // this request adds access. A Standard owner can still buy all platforms.
+    const alreadyOwned = hasFullGame(this.last, PLATFORM) && (tier === 'standard' || this.last.tier === tier);
     try {
       const reply = await this.provider.purchase(tier);
       const explicit = 'disposition' in reply ? reply : undefined;
@@ -195,7 +198,7 @@ export class EntitlementService {
       let outcome: PurchaseOutcome;
       if (explicit?.disposition === 'cancelled' || explicit?.disposition === 'failed') outcome = explicit.disposition;
       else if (ent.source === 'stub' || explicit?.disposition === 'test') outcome = 'test';
-      else if (ent.source === 'grandfathered' || explicit?.disposition === 'already_owned') outcome = 'already_owned';
+      else if (ent.source === 'grandfathered' || explicit?.disposition === 'already_owned' || (alreadyOwned && explicit?.disposition === 'purchased')) outcome = 'already_owned';
       else if (!hasFullGame(ent, PLATFORM) || tier === 'demo' || (tier === 'allPlatforms' && ent.tier !== tier)) outcome = 'failed';
       else {
         const liveStore = ent.source === 'revenuecat' || ent.source === 'steam';

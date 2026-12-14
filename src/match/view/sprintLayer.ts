@@ -24,6 +24,29 @@ export const JETS_DUST_PUFFS = 4;
 const JETS_COLOR = 0xd9a5ff;
 const JETS_DUST = 0xf2e8c8;
 export const GAS_COLORS = { full: 0x7fd8ff, low: 0xffe14a, blown: 0xff4a4a } as const;
+/** Ground cues sit above shadows and below player rings and sprites. */
+export const DEPTH_GROUND_MARKS = -79_999.75;
+
+/** Lazily owns one under-player canvas, so ordinary match views allocate nothing extra. */
+export class GroundMarks {
+  private g: Phaser.GameObjects.Graphics | null = null;
+
+  /** Clear once at the start of a frame, or clear stale ink when the large-player view is left. */
+  frame(scene: Pick<Phaser.Scene, 'add'>, enabled: boolean): Phaser.GameObjects.Graphics | undefined {
+    if (!enabled) {
+      this.g?.clear();
+      return undefined;
+    }
+    this.g ??= scene.add.graphics().setDepth(DEPTH_GROUND_MARKS);
+    this.g.clear();
+    return this.g;
+  }
+
+  destroy(): void {
+    this.g?.destroy();
+    this.g = null;
+  }
+}
 
 export interface SprintMark {
   side: Side;
@@ -72,46 +95,56 @@ export class SprintLayer {
   }
 
   /** Call every frame with the current snapshot and each player's feet and facing. */
-  update(s: Snapshot, zoom: number, at: (side: Side, slot: number) => { x: number; y: number; faceLeft: boolean } | null): void {
+  update(
+    s: Snapshot,
+    zoom: number,
+    at: (side: Side, slot: number) => { x: number; y: number; faceLeft: boolean } | null,
+    ground?: Phaser.GameObjects.Graphics,
+  ): void {
     const g = this.g;
     g.clear();
+    const trails = ground ?? g;
     const k = 1 / zoom;
     const roster = this.roster;
+    const holder = s.ball.holder;
     for (const m of sprintMarks(s, roster ? (side, who) => roster.has(side, who, 'jets') : undefined)) {
       const p = at(m.side, m.slot);
       if (!p) continue;
       if (m.streak) {
         // Three short lines trailing behind him.
         const back = p.faceLeft ? 1 : -1;
-        g.lineStyle(1.5 * k, 0xffffff, 0.75);
+        trails.lineStyle(1.5 * k, 0xffffff, 0.75);
         for (let i = 0; i < 3; i++) {
           const y = p.y - STREAK_LIFT - i * 4 * k;
           const x0 = p.x + back * (6 + i * 2) * k;
-          g.lineBetween(x0, y, x0 + back * STREAK_LEN * k, y);
+          trails.lineBetween(x0, y, x0 + back * STREAK_LEN * k, y);
         }
       }
       if (m.jets) {
         // Jets: a second, longer set of lines in the trait colour over the first, and dust puffs laid down by his stride.
         const back = p.faceLeft ? 1 : -1;
-        g.lineStyle(2 * k, JETS_COLOR, 0.9);
+        trails.lineStyle(2 * k, JETS_COLOR, 0.9);
         for (let i = 0; i < 4; i++) {
           const y = p.y - STREAK_LIFT - 2 * k - i * 4 * k;
           const x0 = p.x + back * (8 + i * 2) * k;
-          g.lineBetween(x0, y, x0 + back * STREAK_LEN * JETS_STREAK_MULT * k, y);
+          trails.lineBetween(x0, y, x0 + back * STREAK_LEN * JETS_STREAK_MULT * k, y);
         }
         const phase = ((m.odo ?? 0) % 2) / 2;
         for (let i = 0; i < JETS_DUST_PUFFS; i++) {
           const f = (i + phase) / JETS_DUST_PUFFS;
-          g.fillStyle(JETS_DUST, 0.85 * (1 - f)).fillCircle(p.x + back * (6 + (i + phase) * JETS_DUST_GAP) * k, p.y - 2 * k - f * 4 * k, (4 + f * 5) * k);
+          trails.fillStyle(JETS_DUST, 0.85 * (1 - f)).fillCircle(p.x + back * (6 + (i + phase) * JETS_DUST_GAP) * k, p.y - 2 * k - f * 4 * k, (4 + f * 5) * k);
         }
       }
       if (m.bar !== null) {
         const w = GAS_BAR_W * k;
         const h = GAS_BAR_H * k;
+        // A chaser can cross directly behind the runner. Keep the gauge
+        // attached to those boots and let the carrying arm obscure it.
+        const bar = holder && m.side === holder.side && m.slot === holder.slot ? g : trails;
         const x = p.x - w / 2;
         const y = p.y + GAS_BAR_DROP;
-        g.fillStyle(0x10101c, 0.8).fillRect(x - k, y - k, w + 2 * k, h + 2 * k);
-        g.fillStyle(gasColor(m.bar, m.blown), 1).fillRect(x, y, w * Math.max(0, Math.min(1, m.bar)), h);
+        bar.fillStyle(0x10101c, 0.8).fillRect(x - k, y - k, w + 2 * k, h + 2 * k);
+        bar.fillStyle(gasColor(m.bar, m.blown), 1).fillRect(x, y, w * Math.max(0, Math.min(1, m.bar)), h);
       }
     }
   }

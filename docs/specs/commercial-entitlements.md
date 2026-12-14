@@ -44,7 +44,7 @@ The tiers proposed:
 
 | Tier | Gets |
 |---|---|
-| demo | Season 1 up to round `DEMO.lastWeek` (below). |
+| demo | Grand Final Week and a Local build and signing. Earlier demo saves keep `DEMO.lastWeek`. |
 | standard | The full game on the platform it was bought on. |
 | allPlatforms | The full game everywhere, plus cloud saves moving between platforms. |
 
@@ -97,14 +97,14 @@ for the week tick, which is synchronous and can't wait on a promise.
 
 ## The demo gate (`src/commercial/demo.ts`)
 
-`DEMO = { season: 1, lastWeek: 3 }` (a DECISION). Week n plays round n, so the
-demo plays rounds 1 to 3 of season 1 and stops with the club on week 4, its round
-unplayed. `lastWeek: 0` is "preseason only": the club can build, sign and set its
-lineup, but not play a round.
+As of 12 December 2026, a [Grand Final Week](demo-prologue.md) career needs
+ownership to play Week 1. Its first build and signing are free to try. The
+commercial switch stays off by default. A club with the Local receipt never
+inherits access from an older club with the same name.
 
-`demoAllowsAdvance(state, ent)` is false when the flag is on, the club does not
-have the full game on this platform, and the week about to be played is past
-`DEMO.lastWeek` of season 1 (or a later season).
+`demoAllowsAdvance(state, ent)` checks the switch and platform first. An unowned
+prologue club stops before any advance. A legacy demo without a prologue receipt
+keeps `DEMO = { season: 1, lastWeek: 3 }` and stops before Week 4.
 
 It covers every way a week moves on:
 
@@ -120,9 +120,9 @@ It covers every way a week moves on:
   the gate, which says the demo is over.
 
 Blocked, the gate emits `commercial:demoEnded { season, week }` on the bus (the ▾
-run emits it in place of its "Stopped after…" toast). Task 05 opens the paywall on
-it; until then `initCommercial` (flag on only) answers it with a plain `ui:notify`:
-"That's the end of the demo."
+run emits it in place of its "Stopped after…" toast). Legacy demos open the
+paywall on that event. The Local screen opens its own offer once both actions
+are durable. The same save resumes after ownership changes.
 
 ### Grandfathering
 
@@ -139,7 +139,7 @@ build records, in its own key `nrl-sim-commercial-first-run`:
 { "at": 1767225600000, "slots": [{ "slot": 1, "clubName": "Cavehole Crushers" }] }
 ```
 
-A slot is grandfathered when it is in that list with the same club. So an existing
+A pre-prologue career is grandfathered when its slot is in that list with the same club. So an existing
 career keeps playing, and still does after its own export is imported back into
 its slot; a new career started in that slot under another name is in the demo, and
 so is a save imported into another slot. (A new career in the same slot under the
@@ -162,7 +162,7 @@ changes, and the save format stays v21.
 
 | Switch | File | Default | What moving it does |
 |---|---|---|---|
-| `DEMO` | `src/commercial/demo.ts` | `{ season: 1, lastWeek: 3 }` | Where the demo ends. `lastWeek: 0` is preseason only. |
+| `DEMO` | `src/commercial/demo.ts` | `{ season: 1, lastWeek: 3 }` | Last free week for legacy demo saves. |
 | `GRANDFATHER_EXISTING_SAVES` | `src/commercial/demo.ts` | `true` | `false` puts every career, old or new, in the demo. |
 | `CROSS_BUY_INCLUDED` | `src/commercial/entitlements.ts` | `false` | `true` (Option A) makes standard unlock every platform. |
 | `RC_ENTITLEMENT_IDS` | `src/commercial/revenuecat.ts` | placeholders | Must match the RevenueCat project's entitlement ids. |

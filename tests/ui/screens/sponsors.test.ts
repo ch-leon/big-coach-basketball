@@ -52,7 +52,8 @@ function install({ snags = 15, boardLevel = 1, sponsors = {}, unlockAll = false,
   ];
   const saved: GameState = { ...s, facilities, clubLoop: { ...loop, snags,
     supporters: unlockAll ? { ...loop.supporters, reached: [...ALL_MILESTONES] } : loop.supporters,
-    sponsors: { ...loop.sponsors, ...(unlockAll ? { quests: { winDerby: 3, outreachDays: 3, physioCentre: 1 } } : {}), ...sponsors } }, ...extra };
+    sponsors: { ...loop.sponsors, renewed: Object.fromEntries((sponsors.signed ?? []).map(id => [id, s.season])),
+        ...(unlockAll ? { quests: { winDerby: 3, outreachDays: 3, physioCentre: 1 } } : {}), ...sponsors } }, ...extra };
   const again = installImportedSave(JSON.stringify(saved), 1);
   if (!again.ok) throw Error(again.message);
   reload();
@@ -153,6 +154,8 @@ describe('the screen', () => {
     expect(gear('studsAndDuds')).toBe('Sports Store Specials for the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
     expect(gear('crackinBacks')).toBe('Industrial Strapping Tape for the kit bag. An injured wearer heals one extra week each week.');
     expect(SPONSOR_IDS.filter(id => gear(id) !== undefined)).toEqual(['crackinBacks', 'studsAndDuds']);
+    expect(row('studsAndDuds').querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs['aria-hidden']).toBe('true');
+    expect(row('crackinBacks').querySelector('[data-gear-icon="strappingTape"]')?.attrs['aria-hidden']).toBe('true');
     expect(row('studsAndDuds').textContent).not.toContain('on their way');
     // Dazza's is open: its bar and the next sit-down's price.
     expect(row('dazzasUtes').attrs['data-sponsor-state']).toBe('open');
@@ -298,7 +301,7 @@ describe('why a sponsor can\'t be approached, in plain words', () => {
     openSponsorsScreen();
     expect(text('[data-sponsors-spaces]')).toBe('Sign spaces: 3 of 3 used, none free.');
     expect(why('shedsFm')).toBe(`${BOARD_FULL_TEXT} A level 2 board holds 5 signs.`);
-    expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed');
+    expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
     expect(why('dazzasUtes')).toBeUndefined();
   });
 
@@ -307,7 +310,7 @@ describe('why a sponsor can\'t be approached, in plain words', () => {
     openSponsorsScreen();
     expect(signSpaceLines(getState())).toEqual(['Sign spaces: 3 of 3 used, none free.',
       '1 signed sponsor has no space: no cash and no perk until the board has room.', 'A level 2 board holds 5: 2 more.']);
-    expect(row('bigRegs').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed. No sign space: no cash and no perk until the board has room');
+    expect(row('bigRegs').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1. No sign space: no cash and no perk until the board has room');
     expect(sponsorsStatus(getState())).toBe('3 of 3 signs up · 15 Snags');
     // Reg's Electrolytes wait with him; the Dim Sim's Snags are paid.
     expect(text('[data-sponsors-weekly]')).toBe('Each week the sponsors add 2 Snags.');
@@ -371,7 +374,7 @@ describe('a sit-down', () => {
     expect(toasts.filter(t => t.text.includes('Dazza'))).toEqual([{ text: 'Dazza\'s Discount Utes signed. Dazza\'s sign is up on the hill. He\'s put the phone number on it twice.', kind: 'success' }]);
     q('[data-sitdown-done]')!.click();
     expect(row('dazzasUtes').attrs['data-sponsor-state']).toBe('signed');
-    expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed');
+    expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
     expect(text('[data-sponsors-spaces]')).toBe('Sign spaces: 1 of 3 used, 2 free.');
     expect(text('[data-sponsors-paid]')).toBe('Signed sponsors have paid $0 this season.');
     reload();
@@ -416,6 +419,7 @@ describe('a sit-down', () => {
     q('[data-sitdown-confirm]')!.click();
     expect(q('[data-sitdown-applied]')!.attrs['data-sitdown-applied']).toBe('signed');
     expect(q('[data-sitdown-applied]')!.querySelector('[data-sitdown-gear]')!.textContent).toContain('Sports Store Specials');
+    expect(q('[data-sitdown-applied]')!.querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs.width).toBe('48');
     expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source])).toEqual([['sportsStoreSpecials', 'sportsStoreSponsor']]);
     expect(toasts.map(t => t.text)).toEqual([
       'Studs & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.',
@@ -423,7 +427,7 @@ describe('a sit-down', () => {
     ]);
     q('[data-sitdown-done]')!.click();
     // Signed, the row still names the item.
-    expect(row('studsAndDuds').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed');
+    expect(row('studsAndDuds').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
     expect(row('studsAndDuds').querySelector('[data-sponsor-gear]')!.textContent).toContain('Sports Store Specials for the kit bag');
     reload();
     expect(getState().clubLoop.sponsors.signed).toEqual(['studsAndDuds']);
@@ -516,7 +520,7 @@ describe('taking a sign down (#1062)', () => {
     });
     q('[data-sponsor-drop-confirm]')!.click();
     expect(toasts.map(t => t.text)).toEqual(['The Studs & Duds Sports sign is down. No hard feelings. Mostly. Big Reg\'s Worm Farm goes up in its place.']);
-    expect(row('bigRegs').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed');
+    expect(row('bigRegs').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
     expect(text('[data-sponsors-weekly]')).toBe('Each week the sponsors add 3 Electrolytes and 2 Snags.');
     expect(getState().clubLoop.gear.owned.map(o => o.gearId)).toEqual(['sportsStoreSpecials']);
   });
@@ -562,7 +566,7 @@ describe('what they bring', () => {
     openSponsorsScreen();
     expect(text('[data-sponsors-paid]')).toBe('Signed sponsors have paid $720 this season.');
     expect(q('[data-sponsors-paid-list]')!.children.map(li => li.textContent)).toEqual(['Dazza\'s Discount Utes: $320', 'Dummy-Half Pizza: $400']);
-    expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Signed · $320 this season');
+    expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1 · $320 this season');
     expect(text('[data-sponsors-weekly]')).toBe('Each week the sponsors add 3 Electrolytes.');
   });
 });

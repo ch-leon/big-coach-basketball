@@ -67,6 +67,7 @@ export async function runManagementCards(browser) {
         );
         Object.assign(state.clubLoop, { electrolytes: 22, smarts: 14 });
         state.clubLoop.sponsors.signed.push('dazzasUtes');
+        state.clubLoop.sponsors.renewed.dazzasUtes = state.season;
         window.__nrlGrantGear('nogginBucket');
         window.__nrlGrantGear('strappingTape');
         const style = document.documentElement.style;

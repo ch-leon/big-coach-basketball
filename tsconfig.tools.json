@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "target": "ES2022",
+    "moduleDetection": "force"
+  },
+  "include": ["scripts/**/*.ts", "vite.config.ts", "capacitor.config.ts"]
+}

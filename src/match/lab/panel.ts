@@ -24,6 +24,7 @@ export interface LabPanelHooks {
   /** Rebuild the lab on new teams / seed / tick (new sprites need a new scene). */
   restart(params: LabParams): void;
   notify(text: string): void;
+  art?: HTMLElement;
 }
 
 const STYLE_ID = 'nrl-lab-styles';
@@ -33,6 +34,7 @@ const SHORT_SCREEN_PX = 480;
 export class LabPanel {
   private readonly root: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
+  private readonly playLabel: Text;
   private readonly readout: HTMLElement;
   private readonly label: HTMLElement;
   private readonly scrub: HTMLInputElement;
@@ -139,6 +141,9 @@ export class LabPanel {
       ctrl.toggle();
       this.sync();
     }, { class: 'nrl-lab-mini' });
+    // sync runs every frame; keep this text node stable across calls.
+    const label = this.playBtn.firstChild;
+    this.playLabel = label instanceof Text ? label : this.playBtn.appendChild(document.createTextNode(this.playBtn.textContent ?? ''));
     const step = button('⏭', () => {
       ctrl.step();
       this.sync();
@@ -215,6 +220,7 @@ export class LabPanel {
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'H' }), hAtk, hDef, el('span', { text: 'A' }), aAtk, aDef),
       ...(styles ? [el('div', { class: 'nrl-lab-hint nrl-lab-more', text: styles })] : []),
       el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
+      ...(hooks.art ? [hooks.art] : []),
       ...callsRow,
       this.scrub,
       this.label,
@@ -256,7 +262,8 @@ export class LabPanel {
       b.disabled = why !== null;
       b.title = why ?? 'Make the call';
     }
-    this.playBtn.textContent = this.cornerMatchup ? (r.playing ? 'Pause' : 'Play') : (r.playing ? '❚❚' : '▶');
+    const playLabel = this.cornerMatchup ? (r.playing ? 'Pause' : 'Play') : (r.playing ? '❚❚' : '▶');
+    if (this.playLabel.data !== playLabel) this.playLabel.data = playLabel;
     for (const b of this.speedBtns) b.toggleAttribute('data-active', b.textContent === speedLabel(r.speed));
     const watched = this.ctrl.watchClock;
     const time = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;

@@ -57,31 +57,37 @@ export const IPHONE_UA =
 export const log = (...a) => console.log(...a);
 
 // ── Server: a production build served by `vite preview` ──────────────────────
-let server = null;
-export async function startServer() {
-  if (EXTERNAL) return;
-  const dist = join(OUT_ROOT, 'dist-webkit');
+const servers = [];
+// The prologue section has its own production build. Keep the normal WebKit
+// sections on the shipping settings, even when they share this process.
+export async function startServer({ commercial = false } = {}) {
+  const external = commercial ? process.env.E2E_PROLOGUE_URL : EXTERNAL;
+  if (external) return external + '?e2e' + (commercial ? '&commercial=1' : '');
+  const port = commercial ? PORT + 1 : PORT;
+  const base = `http://localhost:${port}/?e2e`;
+  const dist = join(OUT_ROOT, commercial ? 'dist-prologue' : 'dist-webkit');
   log('building…');
   await new Promise((res, rej) => {
     const b = spawn('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], {
-      stdio: 'inherit', env: { ...process.env, VITE_E2E_ADVANCE_PROBE: '1' },
+      stdio: 'inherit', env: { ...process.env, VITE_E2E_ADVANCE_PROBE: '1', ...(commercial ? { VITE_COMMERCIAL: '1' } : {}) },
     });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
-  server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
+  const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+  servers.push(server);
   for (let i = 0; i < 60; i++) {
     // --strictPort: a taken port makes preview exit; don't test whatever else answers there.
-    if (server.exitCode !== null) throw new Error(`vite preview exited (${server.exitCode}); is port ${PORT} taken? Set E2E_PORT.`);
+    if (server.exitCode !== null) throw new Error(`vite preview exited (${server.exitCode}); is port ${port} taken? Set E2E_PORT.`);
     try {
-      const r = await fetch(BASE.replace('?e2e', ''));
-      if (r.ok) return;
+      const r = await fetch(base.replace('?e2e', ''));
+      if (r.ok) return base;
     } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error('preview server did not start');
 }
 export function stopServer() {
-  if (server) try { process.kill(-server.pid); } catch { /* gone */ }
+  for (const server of servers.splice(0)) try { process.kill(-server.pid); } catch { /* gone */ }
 }
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); process.exit(130); });
 

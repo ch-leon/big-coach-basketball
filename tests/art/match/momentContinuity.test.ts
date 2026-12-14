@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
 import { drawLivePlayer } from '../../../src/art/match/livePlayer';
 import { drawMomentPlayer, momentPoseAt } from '../../../src/art/match/moments';
@@ -30,10 +31,18 @@ describe('connected big-moment poses (#704)', () => {
       const travel = drawPrototypePlayer(look, kit, gait < 0 ? 'idle' : 'run', 0, facing, false, gait, tired);
       for (const action of kicks) {
         const live = drawLivePlayer(look, kit, action, 5, facing, false, gait, tired);
-        expect(live.data).toEqual(drawMomentPlayer(look, kit, action, 5, facing, false, gait, tired).data);
+        const context = `${action}, ${build}/${facing}, gait ${gait}, fatigue ${tired}`;
+        deepStrictEqual(
+          live.data,
+          drawMomentPlayer(look, kit, action, 5, facing, false, gait, tired).data,
+          `Last kick frame: ${context}`,
+        );
         // The empty tee owns only the final ground rows; the player's recovery is identical.
-        expect(action === 'teeKick' ? live.data.subarray(0, (FOOT - 1) * live.w * 4) : live.data)
-          .toEqual(action === 'teeKick' ? travel.data.subarray(0, (FOOT - 1) * travel.w * 4) : travel.data);
+        deepStrictEqual(
+          action === 'teeKick' ? live.data.subarray(0, (FOOT - 1) * live.w * 4) : live.data,
+          action === 'teeKick' ? travel.data.subarray(0, (FOOT - 1) * travel.w * 4) : travel.data,
+          `Kick recovery: ${context}`,
+        );
         expect(live.opaqueCount()).toBeGreaterThan(0);
       }
       if (gait < 0) {
@@ -49,7 +58,11 @@ describe('connected big-moment poses (#704)', () => {
         const landing = drawLivePlayer(look, kit, 'airCatch', 4, facing, true, gait, tired);
         const end = drawLivePlayer(look, kit, 'airCatch', 5, facing, true, gait, tired);
         const carry = drawLivePlayer(look, kit, 'carry', 0, facing, true, gait, tired);
-        expect(end.data).toEqual(carry.data);
+        deepStrictEqual(
+          end.data,
+          carry.data,
+          `Aerial landing to carry: ${build}/${head}/${facing}, gait ${gait}, fatigue ${tired}`,
+        );
         expect(opaqueBounds(landing)!.y0).toBe(opaqueBounds(end)!.y0 + 1);
         expect(opaqueBounds(landing)!.y1).toBe(opaqueBounds(end)!.y1);
         expect(opaqueBounds(landing)!.x0).toBeGreaterThan(0);
@@ -66,12 +79,16 @@ describe('connected big-moment poses (#704)', () => {
     }
     for (const build of ['lean', 'athletic', 'stocky'] as const) for (const facing of ['front', 'back', 'side'] as const) for (const possession of [false, true]) for (const stature of [-2, 2]) {
       const look = { ...base, build, stature };
-      expect(drawLivePlayer(look, kit, 'dive', 5, facing, possession).data)
-        .toEqual(drawLivePlayer(look, kit, 'tryRise', 0, facing, possession).data);
+      const context = `${build}/${facing}, possession ${possession}, stature ${stature}`;
+      deepStrictEqual(
+        drawLivePlayer(look, kit, 'dive', 5, facing, possession).data,
+        drawLivePlayer(look, kit, 'tryRise', 0, facing, possession).data,
+        `Dive to rise: ${context}`,
+      );
       const risen = drawLivePlayer(look, kit, 'tryRise', 5, facing, possession);
       for (const action of cheers) {
         const first = drawLivePlayer(look, kit, action, 0, facing, possession);
-        expect(first.data).toEqual(risen.data);
+        deepStrictEqual(first.data, risen.data, `Rise to ${action}: ${context}`);
         if (!possession) expect(Array.from(first.data).filter((v, i) => i % 4 === 0 && v === 255 && first.data[i + 1] === 255 && first.data[i + 2] === 255).length).toBe(0);
       }
     }

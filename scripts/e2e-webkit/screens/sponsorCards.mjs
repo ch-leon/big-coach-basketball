@@ -29,6 +29,7 @@ export async function runSponsorCards(browser) {
       state.facilities.push({ id: 'e2e-sponsor-board', defId: 'sponsorBoard', level: 1, x: 0, y: 14 });
       state.clubLoop.snags = 34;
       state.clubLoop.sponsors.signed = ['dazzasUtes'];
+      state.clubLoop.sponsors.renewed = { dazzasUtes: state.season };
       state.clubLoop.supporters.reached = ['regulars'];
     });
     await page.locator('.nrl-nav [data-nav-more]').click();

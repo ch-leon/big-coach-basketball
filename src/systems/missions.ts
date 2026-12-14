@@ -27,6 +27,7 @@ import { REP_MAX } from './league';
 import { fmtSupporters, SUPPORTERS_PER_REP, supporterCount } from './supporters';
 import { leagueFixtureView, leagueSeasonView } from './leagueSeasonView';
 import { isFieldable } from './lineup';
+import { miniMissionBooking } from './miniMissions/settle';
 import { drawOpenCup } from './openCup';
 import { clubReservations, reservationCovers } from './playerAvailability';
 import { poolTarget } from './freeagency';
@@ -242,6 +243,8 @@ export function missionPlayerBlock(state: GameState, missionId: MissionId, playe
   if ((player.suspendedWeeks ?? 0) > 0) return { reason: 'suspended' };
   const booked = trips.find(r => weeks.some(w => reservationCovers(r, w)));
   if (booked) return { reason: 'booked', title: booked.title, week: booked.week };
+  const story = miniMissionBooking(state, player.id, weeks);
+  if (story) return { reason: 'booked', ...story };
   if (mission.who === 'best' ? bestPlayerId(state.squad) !== player.id : !firstGrade.has(player.id))
     return mission.who === 'best' ? { reason: 'not-best' } : { reason: 'not-first-grade' };
   return null;

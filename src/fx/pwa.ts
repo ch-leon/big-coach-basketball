@@ -112,6 +112,9 @@ let installPromptListening = false;
 export function captureInstallPrompt(): void {
   if (MATCH_PREVIEW || installPromptListening || typeof window === 'undefined') return;
   installPromptListening = true;
+  if (typeof __NRL_NATIVE__ !== 'undefined' && __NRL_NATIVE__) {
+    void import('./nativeUpdates').then(m => m.checkNativeUpdate()).catch(() => { /* offline or no store */ });
+  }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); // suppress the mini-infobar; we drive the UI ourselves
     deferredPrompt = e as BeforeInstallPromptEvent;

@@ -1,7 +1,5 @@
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
-import { teamSheetFromSquad } from '../../match/league/sheets';
-import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, isSelectable, resolveLineup, validTactics } from '../../systems/lineup';
-import { awayPlayerIds } from '../../systems/playerAssignments';
+import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, resolveLineup, validTactics } from '../../systems/lineup';
 // src/ui/screens/rivalSquad.ts — read-only view of a rival club's squad, opened
 // from the Ladder (GitHub #74). A sheet over the League (Broadcast Quiet, like
 // the Squad pitch, SuperCOOKED 30): the club and how it plays in the header row, then the
@@ -14,7 +12,7 @@ import type { RivalClub } from '../../core/state';
 import { overallRating, playerStars, ratingText } from '../../data/player';
 import { traitLabel } from '../../data/traits';
 import { button, el, ensureStyles, hintScroll, openModal, segmented } from '../dom';
-import { playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
+import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { getState, setState } from '../../core/state';
 import { save } from '../../core/save';
@@ -25,7 +23,8 @@ import { KIT_COLORS } from './kit';
 import { tacticsLabel } from '../../match/league/presets';
 import { whenBehindLine } from '../tacticsBlurbs';
 import { fitnessPct, openPlayerPage, positionLabel } from './player';
-import { ensureLineupStyles, LANES, shortName } from './lineup';
+import { LANES } from '../lanes';
+import { ensureLineupStyles, shortName } from './lineup';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
@@ -318,9 +317,9 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
     const club = live();
     const rows = rivalSquadRows(club);
     const state = getState();
-    const away = awayPlayerIds(state);
     // With nobody fit there is no side to show (a club can have no fit players now): an empty read, not a throw.
-    const ours = state.squad.some((p) => isSelectable(p, away)) ? (teamSheetFromSquad(state.squad, state.clubId, state.clubName, ['#000000', '#ffffff'], resolveLineup(state.lineup, state.squad, away), away).roster ?? []) : [];
+    // Same projected side as Next Match, so both scouting views read the same rival plan.
+    const ours = kickoffRoster(state);
     const context = playerRivalContext(state, ours);
     const style = rivalStyle(club, context);
     const theirs = rivalSheet(club, context).roster ?? [];

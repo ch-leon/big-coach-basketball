@@ -1,5 +1,7 @@
 // The step-then-bust repeat is found on a seed recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { expect, it } from 'vitest';
 import { Runner } from '../../../src/match/core/engine';
 import type { DuelPlayer, SimEvent } from '../../../src/match/core/snapshot';
@@ -29,6 +31,7 @@ it('uses player identity across slots, counts distinct wins, and keeps the rever
 });
 
 it('finds the first step-then-bust repeat and hears the first win when resumed from a Lab seek', () => {
+  replayBeforeRunningLines();
   // Reapers v Crocs, seed 1: Quartermaine steps Binnington then beats him again with a clean bust.
   const home = labSheet('rival-reapers');
   const away = labSheet('rival-crocs');

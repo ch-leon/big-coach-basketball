@@ -37,13 +37,13 @@ export function withDrillDiagnostics(
   browser: Browser,
   viewport: { width: number; height: number },
   rec: DrillsReport,
-  screenshot: (page: Page, name: string) => Promise<unknown>,
+  screenshot: (page: Page, name: string, options?: { animated: boolean }) => Promise<unknown>,
   check: (options: {
     ctx: BrowserContext;
     openPage(): Promise<Page>;
     step(name: string): void;
     problem(...problems: string[]): void;
-    shot(name: string): Promise<void>;
+    shot(name: string, options?: { animated: boolean }): Promise<void>;
   }) => Promise<void>,
   persistFailure?: () => void,
 ): Promise<void>;

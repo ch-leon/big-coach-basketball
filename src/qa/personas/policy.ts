@@ -1,3 +1,5 @@
+import { awayPlayerIds } from '../../systems/playerAvailability';
+import { kickoffSquad } from '../../systems/kickoffFitness';
 import { discoveredFreeAgents } from '../../systems/playerCareer';
 // QA only. Decisions call the same system operations as the club screens and soak manager.
 import { getState, setState, type Fixture, type GameState, type Player, type PlayerStats } from '../../core/state';
@@ -17,10 +19,9 @@ import { renewEarly } from '../../systems/contracts';
 import { capRoomFor, salaryDemand } from '../../systems/cap';
 import { attackCoach, attackCoachWage, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen, staffWage } from '../../systems/staff';
 import { buyPlay, ownedPlays, takePlay } from '../../systems/playbook';
-import { autoPickKeepingPlan, commitLineup, isFieldable, resolveLineup, setTactics } from '../../systems/lineup';
+import { autoPickKeepingPlan, commitLineup, isFieldable, isSelectable, setTactics } from '../../systems/lineup';
 import { rivalMatchSheet } from '../../systems/matchday';
-import { playerRivalContext } from '../../systems/rivalRound';
-import { teamSheetFromSquad } from '../../match/league/sheets';
+import { kickoffRoster, playerRivalContext } from '../../systems/rivalRound';
 import { styleFit } from '../../match/league/fit';
 import { COUNTER_MATRIX } from '../../match/league/counterMatrix';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
@@ -164,10 +165,6 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     return bad;
   };
   const byRating = (a: Player, b: Player): number => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id);
-  const sheet = () => {
-    const s = getState();
-    return teamSheetFromSquad(s.squad, s.clubId, s.clubName, ['#000000', '#ffffff'], resolveLineup(s.lineup, s.squad));
-  };
   const opposition = (): TeamTactics | undefined => {
     const s = getState();
     const f = ops.nextMatch ? ops.nextMatch(s) : s.league.fixtures.find(f => !f.result && (f.homeId === s.clubId || f.awayId === s.clubId));
@@ -175,7 +172,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     return club ? rivalMatchSheet(club, playerRivalContext(s)).tactics : undefined;
   };
   const fitScore = (p: Play): number => {
-    const nine = (sheet().roster ?? []).map(p => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? 50 }));
+    const nine = kickoffRoster(getState()).map(p => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? 50 }));
     const odds = playOdds(p, playFit(p, nine).shortfall, getState().lineup.tactics.attack, opposition()?.defence ?? 'slide');
     // Strong means executable with useful contact bonuses; price only breaks close ties.
     return (1 - odds.fail) * (1 + Object.values(p.mods).reduce((a, b) => a + Math.abs(b), 0)) - p.price / 1_000_000;
@@ -291,15 +288,17 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
   }
   function prepareMatch(): void {
     callThisWeek = false;
-    if (getState().squad.filter(isFieldable).length < ON_FIELD) {
+    const s = getState();
+    const squad = kickoffSquad(s);
+    const away = awayPlayerIds(s);
+    if (squad.filter(p => isSelectable(p, away)).length < ON_FIELD) {
       log.tactics = 'no side';
       log.calling = 'none';
       return;
     }
     const badTactics = slip();
     if (config.tactics !== 'defaults') {
-      const s = getState();
-      const fit = styleFit(sheet().roster ?? []);
+      const fit = styleFit(kickoffRoster(s));
       const other = opposition();
       const bad = config.tactics === 'mismatch' || badTactics;
       const attackScore = (a: TeamTactics['attack']) => (other ? COUNTER_MATRIX[a][other.defence] * 10 : 0) + fit[a];
@@ -307,7 +306,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       const order = bad ? 1 : -1;
       const attack = [...ATTACK_PRESETS].sort((a, b) => order * (attackScore(a) - attackScore(b)))[0]!;
       const defence = [...DEFENCE_PRESETS].sort((a, b) => order * (defenceScore(a) - defenceScore(b)))[0]!;
-      commitLineup(setTactics(autoPickKeepingPlan(s.squad, s.lineup), { attack, defence }));
+      commitLineup(setTactics(autoPickKeepingPlan(squad, s.lineup, away), { attack, defence }));
       log.tactics = `${attack}/${defence}`;
     } else if (!badTactics) {
       commitLineup(setTactics(getState().lineup, DEFAULT_TACTICS));

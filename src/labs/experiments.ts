@@ -9,4 +9,8 @@ export const EXPERIMENTS = [{
   label: 'Card week',
   note: 'New League careers can tick "Card week (test)": pick one card from three after each League match. Existing careers are unaffected.',
   smallPrint: 'Shows the option when you start a new League career. A card-week career keeps its cards if you switch this off.',
+}, {
+  id: 'handbags',
+  label: 'Handbags',
+  note: 'Rare on-field scuffles. Drag to move, swing or brace until the whistle. Both players serve a sin bin.',
 }] as const;

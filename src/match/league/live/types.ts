@@ -167,6 +167,8 @@ export interface PendingKick {
   wingBombRoll?: number;
   /** The trait behind the kick, if one shaped it. */
   trait?: string;
+  /** The actual player whose Big Boot modified the long kick at selection. */
+  bootActorId?: string;
   /** A territory kick going for touch, or for the 40/20 (2d). */
   aim?: 'touch' | '40-20';
   /** A goal-line drop-out (2d): a kick-off from the try line. */
@@ -222,6 +224,7 @@ export const KICK_TEXT: Readonly<Record<KickChoice, (name: string) => string>> =
 };
 
 export interface LiveOptions {
+  scuffles?: import('../scuffle').ScuffleRecord;
   controls?: ControlInput[] | undefined;
   /** Track the touch judges' presentation positions for a watched match or replay. */
   touchJudges?: boolean;

@@ -1,0 +1,18 @@
+{
+  "name": "realism event odds",
+  "description": "With everything else fixed, what do sin bins, attempts from behind the 40 and contested grubbers contribute to scoring, time short, binSwing and wins? Baseline is the current match. Each variant changes one family of calls.",
+  "seedStart": 1601,
+  "seeds": 120,
+  "scenarios": [
+    { "name": "even 60 v 60", "home": { "rating": 60 }, "away": { "rating": 60 } },
+    { "name": "kick-chase v balanced", "track": "home", "bothWays": true, "home": { "rating": 60, "tactics": { "attack": "kick-chase" } }, "away": { "rating": 60 } },
+    { "name": "70 v 50", "track": "home", "bothWays": true, "home": { "rating": 70 }, "away": { "rating": 50 } }
+  ],
+  "variants": [
+    { "name": "old bin odds", "tuning": { "penalty.highShot": 0.002, "bin.base": 0.05, "bin.redZone": 0.25, "bin.highShot": 0.30 } },
+    { "name": "higher bin odds", "tuning": { "penalty.highShot": 0.010, "bin.base": 0.22, "bin.redZone": 0.48, "bin.highShot": 0.60 } },
+    { "name": "old 40/20 odds", "tuning": { "lastTackle.ownFortyLong": 0, "touch.fortyTwenty": 0.08, "touch.fortyTwentyLandM": 26 } },
+    { "name": "fewer long kicks", "tuning": { "lastTackle.ownFortyLong": 1, "touch.fortyTwenty": 0.45, "touch.fortyTwentyLandM": 23 } },
+    { "name": "grubber restart at 20", "tuning": { "kickContest.grubber.forceDropOut": 0 } }
+  ]
+}

@@ -30,7 +30,7 @@ function career(signed: SponsorId[], opts: { board?: boolean; cardWeek?: boolean
   delete s.cardWeek;
   s.unlocks = undefined;
   s.facilities = opts.board === false ? [] : [sponsorBoard()];
-  s.clubLoop = { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed } };
+  s.clubLoop = { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed, renewed: Object.fromEntries(signed.map(id => [id, s.season])) } };
   s.money = opts.money ?? 500_000;
   return s;
 }
@@ -64,6 +64,14 @@ describe('the read model', () => {
     expect(buildPrice(career(['boltsAndAll']), odd, 1)).toBe(11_100); // 11,110.5
     expect(buildPrice(career(['boltsAndAll']), { ...gym, cost: 12_390 } as FacilityDef, 1)).toBe(11_200); // 11,151
     expect(buildPrice(career([]), odd, 1)).toBe(12_345); // no discount, no rounding
+  });
+
+  it('lapses before the first slot pays and resumes immediately on renewal', () => {
+    const s = career(['boltsAndAll']);
+    setState({ season: s.season + 1 });
+    expect(buildDiscountPercent(getState())).toBe(0);
+    setState({ clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, renewed: { boltsAndAll: s.season + 1 } } } });
+    expect(buildDiscountPercent(getState())).toBe(10);
   });
 
   it('the perk is off when the sponsor is not signed, has no sign space, or the board is gone', () => {

@@ -14,6 +14,7 @@ import type { ClubLoopPayment } from '../systems/clubLoop';
 import type { PlanInput } from '../match/league/live';
 import type { DifficultyEdge } from '../match/league/spread';
 import type { PlaybackSpeed } from '../match/view/livePlayback';
+import type { ClockSnap } from '../match/core/snapshot';
 
 /** The match handed to the Match scene (BAK-207, coach calls #73). */
 export interface LiveMatchData {
@@ -25,6 +26,7 @@ export interface LiveMatchData {
   /** Plan changes already made at the breaks (N11). */
   plans?: PlanInput[];
   controls?: ControlInput[];
+  scuffles?: import('../match/league/scuffle').ScuffleRecord;
   resumeAt?: number;
   /** The selected speed from this match's progress record. */
   playbackSpeed?: PlaybackSpeed;
@@ -81,8 +83,10 @@ export interface Events {
   // without re-deriving them (wave-4 integration extension).
   // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
   // live sim on this seed and the result comes with 'match:finished'.
-  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; weekStartLadder?: readonly LadderRow[] };
+  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; reunion?: import('../prologue/reunion').Reunion; weekStartLadder?: readonly LadderRow[] };
   'match:event': MatchEvent; // re-emitted during playback pacing
+  /** A saved match's current position, for starting the native ticker quietly. */
+  'match:resumed': { fixture: Fixture; events: readonly MatchEvent[]; clock: ClockSnap };
   /** One of the player's own calls paid off, on screen (not in a skipped stretch): the rising tone (#639). */
   'match:call-paid': { call: string; fixture?: Fixture };
   'match:coach-called': { fixture: Fixture };
@@ -102,7 +106,9 @@ export interface Events {
   'match:penalty': { tick: number };
   /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
   'match:clean-break': { tick: number };
-  /** The third consecutive set on the line, for the banner and crowd. */
+  /** The defending end celebrates a try-saving tackle or a hold over the line. */
+  'match:try-saved': { side: 'home' | 'away'; teamId: string };
+  /** Repeat sets on the line. The attacking side has kept the ball. */
   'match:goal-line-stand': { side: 'home' | 'away'; x: number };
   'board:sacked': { season: number; reason: string };
   // forcedSales (N12.5): who the week's forced sales let go, so a multi-week advance
@@ -125,8 +131,11 @@ export interface Events {
     text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;
+    miniMissionKey?: string;
   };
-  /** The demo stopped an advance at the week the club is on (#362; commercial flag on only). The paywall opens on it (#364). */
+  /** Local licence has both durable receipts (#1327). */
+  'commercial:clubReady': undefined;
+  /** A demo blocked an advance (#362). */
   'commercial:demoEnded': { season: number; week: number };
 }
 

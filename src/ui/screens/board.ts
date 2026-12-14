@@ -14,6 +14,7 @@ import { runwayWeeks } from '../../systems/runway';
 import { ladderPosition } from '../../systems/fixtures';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF, STAFF_ROLES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, hireStaff, releaseStaff, staffWage, STAFF_APPOINTMENT_PRICES } from '../../systems/staff';
 import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap, screenHead, segmented } from '../dom';
+import { reloadApp, setBackLayer } from '../back';
 import { cardFace, formatCardPrice, priceBadge, type CardPrice, type CardView } from '../cards';
 import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { supportersText } from '../../systems/supporters';
@@ -296,13 +297,15 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
       tile('Supporters', supportersText(sum.reputation))),
     el('p', { class: 'nrl-sacked-note', text: `Your save in slot ${getActiveSlot()} is kept. Start a new club in any slot.` }),
     el('div', { class: 'nrl-sacked-actions' }, button('New club ▸', () => {
-      if (typeof location !== 'undefined') location.reload(); // back to the title/slot flow (#34)
+      if (typeof location !== 'undefined') reloadApp(); // back to the title/slot flow (#34)
     }, { class: 'nrl-btn-primary' })),
   );
   // Not a closable dialog: a tap beside the card does nothing, and the game
   // cannot advance while sacked.
   const backdrop = openModal(content, { class: 'nrl-sacked-modal' });
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) e.stopImmediatePropagation(); }, true);
+  // System Back leaves it up too; New club is the only way on.
+  setBackLayer(backdrop, () => {});
   return backdrop;
 }
 

@@ -17,7 +17,7 @@ export const PENALTY = {
   /** Offside when the ball is played, by the defending side's preset: Rush pays for its line speed. */
   offside: { slide: 0.008, rush: 0.02, compressed: 0.006 } as Record<DefencePreset, number>,
   /** A high shot in a made tackle: anyone, and this much more per level of Hothead. */
-  highShot: 0.002,
+  highShot: 0.008,
   highShotHothead: 0.03,
   /** Ticks of live play available after ordinary offside at the ruck (0 blows immediately). */
   advantageTicks: 70,

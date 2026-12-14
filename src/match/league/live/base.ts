@@ -1,3 +1,4 @@
+import { SCUFFLE, type ScuffleRecord } from '../scuffle';
 import type { ControlInput } from '../controls';
 import { makeRng, type Rng } from '../../../utils/rng';
 import type { TeamSheet } from '../../../sim/events';
@@ -27,7 +28,7 @@ import type { MatchInjury, WeatherKind } from '../../../sim/events';
 import { styleFit, type StyleFit } from '../fit';
 import { compressedCounter, fitEdge, rushCounter, slideCounter } from '../counters';
 import { NO_AUTO_USED, sheetPlays, type AutoUsed } from '../plays';
-import { GOAL_LINE_STAND, STAND_SETS, type StandOutcome } from '../goalLineStand';
+import { GOAL_LINE_STAND, type StandOutcome } from '../goalLineStand';
 import { isScrumPlayId, type PlayId } from '../../../data/plays';
 import type { AttackingShape } from '../attackingShapes';
 import { CHASE, chaseLevel } from '../chase';
@@ -39,6 +40,8 @@ export abstract class LiveBase {
   tick = 0;
   finished = false;
   protected readonly rng: Rng;
+  protected readonly matchSeed: number;
+  protected readonly scuffles: ScuffleRecord | undefined;
   /**
    * Ball-watching's own dice (#1203), from the match seed: a match in which nobody
    * lapses is the same match, tick for tick, as with `lapse.on` at 0. `lapseDraws`
@@ -154,11 +157,11 @@ export abstract class LiveBase {
   protected goalLineSetPending = false;
   /** Fresh starts inside the opposition 20, whether or not a stand develops. */
   goalLineStarts = 0;
-  /** Resolved three-set passages, for the balance harness. */
+  /** Resolved repeat-set passages, for the balance harness. */
   readonly goalLineStands: { side: Side; sets: number; outcome: StandOutcome }[] = [];
 
   get goalLineStandInProgress(): boolean {
-    return (this.goalLineRun?.sets ?? 0) >= STAND_SETS;
+    return (this.goalLineRun?.sets ?? 0) >= GOAL_LINE_STAND.announceSet;
   }
 
   private nextGoalLineSets(side: Side, spot: Vec): number {
@@ -178,7 +181,7 @@ export abstract class LiveBase {
     }
     this.goalLineRun = { side, sets };
     this.goalLineStarts++;
-    if (sets === STAND_SETS) this.emit('goal-line-stand', `${this.names[side]} start their third straight set on the line`, player);
+    if (sets === GOAL_LINE_STAND.announceSet) this.emit('goal-line-stand', `${this.names[side]} get another set on the line — can the defence hold?`, player);
   }
 
   protected settleGoalLineBall(player: Player, spot: Vec): void {
@@ -192,7 +195,7 @@ export abstract class LiveBase {
   protected endGoalLineStand(outcome: StandOutcome): void {
     const run = this.goalLineRun;
     if (!run) return;
-    if (run.sets >= STAND_SETS) this.goalLineStands.push({ ...run, outcome });
+    if (run.sets >= GOAL_LINE_STAND.announceSet) this.goalLineStands.push({ ...run, outcome });
     this.goalLineRun = null;
   }
 
@@ -202,7 +205,7 @@ export abstract class LiveBase {
     const current = this.goalLineRun?.side === side ? this.goalLineRun.sets : 0;
     const sets = at && fresh ? this.nextGoalLineSets(side, at) : current;
     if (sets < 2 || this.toLineFor(side, at ?? this.ballPos()) > GOAL_LINE_STAND.zoneM) return 0;
-    return Math.min(1, (sets - 1) / (STAND_SETS - 1));
+    return Math.min(1, (sets - 1) / 2);
   }
   /** Plan changes the restart actually played (the match report's line). */
   readonly planChanges: PlanChange[] = [];
@@ -294,6 +297,10 @@ export abstract class LiveBase {
   /** The trait to credit when the pass in the air is picked off. */
   protected interceptTrait: string | undefined;
   protected events: SimEvent[] = [];
+  protected readonly observing: Side | undefined;
+  private readonly coverId: string | undefined;
+  /** The exact flight must reach this teammate before an offload counts. */
+  protected lessonPass?: {ball:BallState; actorId:string; receiverId:string; side:Side};
   readonly tries: Record<Side, number> = { home: 0, away: 0 };
   readonly points: Record<Side, number> = { home: 0, away: 0 };
   /** Interchanges (2b): each side's bench and how hard its coach rotates it. */
@@ -350,6 +357,8 @@ export abstract class LiveBase {
   }
 
   constructor(home: TeamSheet, away: TeamSheet, seed: number, opts: LiveOptions = {}) {
+    this.observing = home.mission ? 'home' : away.mission ? 'away' : undefined;
+    this.coverId = (home.mission ?? away.mission)?.coverId;
     this.squadFit = { home: styleFit(home.roster ?? []), away: styleFit(away.roster ?? []) };
     this.tightFit = { home: this.squadFit.home.grind, away: this.squadFit.away.grind };
     this.sheetPlays = { home: sheetPlays(home.plays), away: sheetPlays(away.plays) };
@@ -360,6 +369,8 @@ export abstract class LiveBase {
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
     // then the difficulty's edge to the player's rival (N12.2), which the spread would mostly cancel.
     [home, away] = edgeSheets(...spreadSheets(home, away), opts.difficultyEdge);
+    this.matchSeed = seed;
+    this.scuffles = opts.scuffles ?? (SCUFFLE.on ? {mode:'occasional'} : undefined);
     this.rng = makeRng(seed);
     this.lapseRng = makeRng((seed ^ LAPSE_SEED_MIX) >>> 0);
     this.firstReceiver = this.rng.next() < 0.5 ? 'home' : 'away';
@@ -670,8 +681,14 @@ export abstract class LiveBase {
   protected locked(p: Player): boolean {
     return this.tick < p.lockUntil;
   }
-  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name'>, trait?: string): void {
+  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name' | 'id'>, trait?: string): void {
     this.events.push({ tick: this.tick, kind, text, ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}), ...(trait ? { trait } : {}) });
+    if (this.coverId && p?.id === this.coverId && p.side === this.observing)
+      this.events[this.events.length-1]!.playerId = p.id;
+  }
+  protected tagFinish(kind: 'step' | 'fend' | 'break-tackle', c: Player, t: Player): void {
+    if (c.side === this.observing && c.id && t.id)
+      this.events[this.events.length - 1]!.missionPlay = {skill:'finisher',kind,actorId:c.id,defenderId:t.id};
   }
   protected tagDuel(winner: Player, loser: Player): void {
     const player = (p: Player) => ({ side: p.side, slot: p.slot, who: p.key, name: p.name });

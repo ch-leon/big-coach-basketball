@@ -16,6 +16,7 @@ import type { ResourceStrip } from './resourceStrip';
 import { openPlayerPage } from './screens/player';
 import { CARD_MOTION, WEEK_START_MOTION as timing } from './tokens';
 import type { WeekStart } from './weekSummary';
+import { miniMissionWeekLine } from './miniMissionReceipt';
 
 function joined(items: readonly string[]): string {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
@@ -146,7 +147,8 @@ export function createWeekStart(
         },
       }) : names.length ? el('p', { text: label }) : undefined;
       receipt = mount(el('div', { class: 'nrl-week-receipt',
-        attrs: { 'data-week-start': '', ...(week.finals ? { 'data-finals-payout': '' } : {}) }, onClick: close }, message, ...(action ? [action] : [])));
+        attrs: { 'data-week-start': '', ...(week.finals ? { 'data-finals-payout': '' } : {}) }, onClick: close },
+        message, ...(action ? [action] : []), ...miniMissionWeekLine(week.miniMission)));
       untrackReceipt = trackChromeInset(receipt, '--nrl-week-receipt-h');
       if (supportsMotion) {
         animateCardUi(receipt, 'week-receipt', [{ opacity: 0, transform: 'translate(-50%, 12px)' },

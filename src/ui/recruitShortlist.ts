@@ -8,8 +8,8 @@ import { overallRating, playerStars, positionLabel } from '../data/player';
 import { signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
 import { potentialStars } from '../systems/potential';
-import { LINEUP_SLOTS, POSITION_SHORT, positionFit, effectiveRating, resolveLineup, placeSigning } from '../systems/lineup';
-import { awayPlayerIds } from '../systems/playerAssignments';
+import { LINEUP_SLOTS, POSITION_SHORT, playerFit, effectiveRating, resolveLineup, placeSigning } from '../systems/lineup';
+import { lineupAbsences } from '../systems/playerAvailability';
 import { ordinal } from '../utils/ordinal';
 
 /** Cash for the fee and room under this season's cap, with a squad place free. */
@@ -38,7 +38,7 @@ export interface FitContext {
 }
 
 export function recruitFitContext(state: GameState): FitContext {
-  const away = awayPlayerIds(state);
+  const away = lineupAbsences(state);
   return { squad: state.squad, starters: resolveLineup(state.lineup, state.squad, away).starters, away };
 }
 
@@ -71,13 +71,13 @@ export const positionWord = (pos: Position): string => positionLabel(pos).toLowe
 
 /**
  * The fit line (docs/specs/recruit-redesign.md §3), from the same gain the Coach's pick
- * has always used: his rating at his best-fit starting slot (`positionFit`, `effectiveRating`)
+ * has always used: his rating at his best-fit starting slot (`playerFit`, `effectiveRating`)
  * against today's starter there (`resolveLineup`). Of a pair of slots (the wingers) he is
  * set against the weaker man; a tie is no gain, and goes to the first slot in lineup order.
  * His rank at his position counts the squad as it is: a squad man rated the same stays ahead. Pure.
  */
 export function recruitFit(state: GameState, p: Player, ctx: FitContext = recruitFitContext(state)): RecruitFit {
-  const best = Math.max(...LINEUP_SLOTS.map((pos) => positionFit(p.position, pos)));
+  const best = Math.max(...LINEUP_SLOTS.map((pos) => playerFit(p, pos)));
   type At = { gain: number; slot: Position; over: Player | null; his: number; theirs: number };
   const atSlot = (i: number): At => {
     const pos = LINEUP_SLOTS[i]!;
@@ -88,7 +88,7 @@ export function recruitFit(state: GameState, p: Player, ctx: FitContext = recrui
   };
   let at: At | undefined;
   for (const [i, pos] of LINEUP_SLOTS.entries()) {
-    if (positionFit(p.position, pos) !== best) continue;
+    if (playerFit(p, pos) !== best) continue;
     const candidate = atSlot(i);
     if (!at || candidate.gain > at.gain) at = candidate;
   }

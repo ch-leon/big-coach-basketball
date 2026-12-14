@@ -16,8 +16,10 @@ import { generateRivalSquad, hashString, squadStrength } from '../../systems/riv
 import { rivalMatchSheet } from '../../systems/matchday';
 import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../league/sheets';
 import { rivalEdge, type DifficultyEdge } from '../league/spread';
+import { FIELD_WIDTH } from '../core/field';
+import { FULLBACK, FIVE_EIGHTH } from '../league/roles';
 import { TICK_S } from '../core/engine';
-import type { Side, SimEvent } from '../core/snapshot';
+import { BOMB_TAKEOFF_LEAD, type Side, type SimEvent } from '../core/snapshot';
 import { LEGS_ENERGY } from '../league/fatigue';
 import { LiveSim, type LiveOptions, type PlanInput } from '../league/live';
 import { aiCoachSides, type CallInput } from '../league/calls';
@@ -27,6 +29,7 @@ import { GOAL_LINE_STAND, STAND_OUTCOMES, type StandOutcome } from '../league/go
 import { applyTuning, BALANCE_FIXTURE } from '../league/tuning';
 import type { TapOrigin } from '../league/touch';
 import { labSheet, starTraits } from '../lab/sheets';
+import { breakCover } from '../view/lineBreak';
 import { POSITION_GROUPS, type Cell, type SideSpec } from './plan';
 import { KickReturns, kickReturnStats, type KickReturnStats } from './kickReturns';
 import { FLOW, FirstReceivers, LAST_TACKLES, ORIGINS, PlayWatch, RECEIVERS, ScoreLine, TERRITORY, Territory, TapWatch, emptyTapSamples, type TapSamples, type FlowKey, type LastTackleKey, type OriginKey, type ReceiverKey, type TerritoryKey } from './watch';
@@ -39,9 +42,52 @@ type DartSample = { attempts: number; chosen: number };
 type DartGroup = 'all' | 'fresh' | 'tired' | 'mixed' | 'unmarked';
 const DART_GROUPS: readonly DartGroup[] = ['all', 'fresh', 'tired', 'mixed', 'unmarked'];
 type DartStats = Record<DartGroup, DartSample & { rate: Stat }>;
+type BreakRunCounts = { fullbackClose: number; fullbackFirst: number; clearRun10: number };
+type BreakRun = { carrier: number; catchTick: number; x: number; dir: 1 | -1; fullback: number; reachedTen: boolean };
 
 /** Exact fit fixtures belong to the headless harness, never the live game or saved sheets. */
 export class BalanceSim extends LiveSim {
+  cleanBreaks = 0;
+  readonly breakRuns: BreakRunCounts = { fullbackClose: 0, fullbackFirst: 0, clearRun10: 0 };
+  private breakRun: BreakRun | null = null;
+
+  /** Classify the break at the viewer's snapshot and follow the runner until
+   * the first defender engages, the runner passes, or play stops. */
+  observeBreaks(keepRuns: boolean): void {
+    const run = this.breakRun;
+    if (run) {
+      const runner = this.players[run.carrier]!;
+      const contact = this.events.find((e) => e.contact?.carrier.who === runner.key)?.contact?.defenders[0];
+      const step = this.events.find((e) => e.kind === 'step' && e.duel?.winner.who === runner.key)?.duel?.loser;
+      const engager = contact ?? step;
+      const fullback = this.players[run.fullback]!;
+      const tackle = this.phase.kind === 'tackle' ? this.phase : null;
+      if (engager || tackle) {
+        const fullbackFirst = engager
+          ? engager.side === fullback.side && engager.slot === fullback.slot
+          : tackle?.tackler === run.fullback;
+        if (fullbackFirst) this.breakRuns.fullbackFirst++;
+        this.breakRun = null;
+      } else if (this.holderIndex !== run.carrier || runner.catchTick !== run.catchTick || this.phase.kind !== 'play') {
+        this.breakRun = null;
+      } else if (!run.reachedTen && (runner.body.pos.x - run.x) * run.dir >= 10) {
+        run.reachedTen = true;
+        this.breakRuns.clearRun10++;
+      }
+    }
+
+    const event = this.events.find((e) => e.kind === 'line-break');
+    if (!event) return;
+    const cover = breakCover(event, this.snapshot());
+    if (cover?.length === 0) this.cleanBreaks++;
+    const carrier = this.holder();
+    if (!keepRuns || !carrier) return;
+    const fullback = this.fullback(carrier.side === 'home' ? 'away' : 'home');
+    if (cover?.some((p) => p.slot === fullback.slot)) this.breakRuns.fullbackClose++;
+    this.breakRun = { carrier: this.holderIndex, catchTick: carrier.catchTick, x: carrier.body.pos.x,
+      dir: this.possessionDirection, fullback: this.indexOf(fullback), reachedTen: false };
+  }
+
   readonly darts: Record<DartGroup, DartSample> = {
     all: { attempts: 0, chosen: 0 },
     fresh: { attempts: 0, chosen: 0 },
@@ -58,6 +104,18 @@ export class BalanceSim extends LiveSim {
       sample.attempts++;
       if (dart) sample.chosen++;
     }
+  }
+
+  bombDuels = 0;
+  crossFieldDuels = 0;
+
+  /** Count a two-player jump once, at take-off, including catches the defence wins cleanly. */
+  protected override watchHighCatch(): void {
+    super.watchHighCatch();
+    const jump = this.visualHighCatch;
+    if (this.kickoffUp || !jump || jump.arrivesTick !== this.tick + BOMB_TAKEOFF_LEAD || jump.players.length !== 2) return;
+    if (this.kickInAir === 'bomb') this.bombDuels++;
+    if (this.kickInAir === 'cross-field') this.crossFieldDuels++;
   }
 
   tapWatch?: TapWatch;
@@ -105,6 +163,16 @@ export class BalanceSim extends LiveSim {
     return this.toLineFor(this.attacking, this.ballPos());
   }
 
+  /** Count the actual boot, even when an interchange reuses the shirt. */
+  get kickerKey(): string {
+    return this.players[this.lastKicker]!.key;
+  }
+
+  get kickTargetY(): number {
+    if (this.ball.kind !== 'flight') throw new Error('Expected a kick in flight');
+    return this.ball.to.y;
+  }
+
   get aimedKick(): boolean {
     return this.kickFrom?.aim !== undefined;
   }
@@ -130,9 +198,12 @@ export const COUNTS = [
   'runDowns', 'blown', 'subs', 'goals', 'goalMisses', 'fieldGoals', 'fgMisses', 'chargeDowns', 'bonusTries',
   'touchFinds', 'fortyTwenties', 'onTheFull', 'bundled', 'deadBalls', 'dropOuts', 'kickMetres',
   'penalties', 'penaltiesWaived', 'sixAgains', 'penaltyGoals', 'penGoalMisses', 'offsides', 'highShots', 'penTaps', 'penTouch', 'penShots', 'penConcededHome', 'penConcededAway',
-  'lostInContact', 'injuries', 'lineBreaks', 'coachCalls', 'callsPaid', 'completion',
-  'sinBins', 'shortMin', 'binSwing', 'points', 'margin', 'homeMargin', 'goldenPoint', 'goldenPointWon', 'draws', 'possession',
+  'lostInContact', 'injuries', 'lineBreaks', 'cleanBreaks', 'coachCalls', 'callsPaid', 'completion',
+  'scuffles', 'sinBins', 'shortMin', 'binSwing', 'points', 'margin', 'homeMargin', 'goldenPoint', 'goldenPointWon', 'draws', 'possession',
   'bombs', 'bombsWon', 'bombsSpilled', 'grubbers', 'grubberTries', 'grubberRepeats', 'grubberDropouts', 'grubberTurnovers', 'kickTries',
+  'stands', 'savesOrHolds', 'bombLeft', 'bombRight', 'bombDuels', 'crossFieldDuels', 'fiveEighthKicks', 'fullbackKicks', 'multiKickerSides',
+  'kickingPlayers', 'sidesWithTwoKicks', 'bothSidesShared',
+  'lastLong', 'lastBomb', 'lastCross', 'lastChip', 'lastGrubber', 'ankleTaps',
   'scrambles', 'heldUp', 'heldUpMatches', 'trySavers', 'coverMisses', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries',
   'lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries',
   'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
@@ -173,6 +244,17 @@ export interface WatchStats {
   taps?: TapSamples;
 }
 
+export interface MatchSample extends BreakRunCounts, Record<FlowKey, number> {
+  seed: number;
+  flipped: boolean;
+  cleanBreaks: number;
+  lineBreaks: number;
+  tries: number;
+  points: number;
+  homeMargin: number;
+  offloads: number;
+}
+
 export interface CellResult {
   cardWeekDraft?: { info: DraftFixture['info']; conditions?: string; samples: DraftSample[] };
   variant: string;
@@ -181,6 +263,8 @@ export interface CellResult {
   seeds: number;
   minutes: number;
   counts: Record<CountKey, Stat>;
+  /** Raw totals for each seed and fixture orientation. */
+  matchSamples?: MatchSample[];
   /** Mean wrestle length, seconds. */
   wrestleSecs: number;
   /** Home side's share of matches won / drawn on points, in the matchup as written. */
@@ -205,8 +289,8 @@ export interface CellResult {
   legs: { minute: number; home: number; away: number }[];
   /** Squad-built sides (N12.2): each one's best nine (mean overall, the soak's rating), averaged over the seeds. */
   nine?: { home?: number; away?: number };
-  /** Raw three-set passages and qualifying starts in the written orientation (#657). Absent when off or unmeasured. */
-  goalLine?: { starts: number; matches: number; outcomes: Record<StandOutcome, number>; unfinished: number };
+  /** Raw repeat-set passages and qualifying starts in the written orientation (#657). Absent when off or unmeasured. */
+  goalLine?: { minSets?: number; starts: number; matches: number; outcomes: Record<StandOutcome, number>; unfinished: number };
   /** Whether the tracked starter was injured on each seed in the written orientation. */
   weeklyFatigue?: Partial<Record<Side, { position: string; points: number; compareWith?: string; hurt: boolean[] }>>;
   /** Wall-clock seconds this cell took. */
@@ -394,7 +478,7 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   // Keep the whole event stream for kick context; discard other sides' own counts.
   // Filtering first can credit a regather after the opponent's next kick.
   const ignored = { ...counts };
-  for (const e of es) {
+  for (const [index, e] of es.entries()) {
     const c = !side || e.side === side ? counts : ignored;
     if (lapse && LAPSE_PLAY_ENDS.has(e.kind)) lapse = null;
     switch (e.kind) {
@@ -406,7 +490,8 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         break;
       case 'tackle':
         c.tackles++;
-        if (e.detail === 'try-saver') c.trySavers++;
+        if (e.detail === 'try-saver' || e.detail === 'ankle-tap') c.trySavers++;
+        if (e.detail === 'ankle-tap') c.ankleTaps++;
         break;
       case 'cover-miss':
         c.coverMisses++;
@@ -465,6 +550,8 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
       case 'kick':
         if (grubber) closeGrubber(grubber.ours ? 'grubberRepeats' : 'grubberTurnovers');
         c.kicks++;
+        if (e.slot === FULLBACK) c.fullbackKicks++;
+        if (e.slot === FIVE_EIGHTH) c.fiveEighthKicks++;
         if (e.detail === 'bomb') c.bombs++;
         else if (e.detail === 'grubber' && e.side) {
           c.grubbers++;
@@ -486,7 +573,11 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         if (e.detail === 'scramble') c.scrambles++;
         if (grubber && e.side) {
           if (e.side === grubber.side) grubber.ours = true;
-          else closeGrubber('grubberTurnovers');
+          // The defending race winner can ground it on this same tick.
+          else {
+            const next = es[index + 1];
+            if (next?.tick !== e.tick || next.kind !== 'dead-ball' || next.detail !== 'drop-out') closeGrubber('grubberTurnovers');
+          }
         }
         break;
       case 'dead-ball':
@@ -589,6 +680,7 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
       case 'interchange':
         c.subs++;
         break;
+      case 'scuffle': c.scuffles++; break;
       case 'sin-bin':
         c.sinBins++;
         break;
@@ -672,7 +764,7 @@ const MAX_TICKS = 100_000;
  * matches unless the scenario (or else the plan) gives `minutes`: then one
  * stretch of that long from a kick-off.
  */
-export function measureCell(cell: Cell, seeds: number, planMinutes?: number, seedStart = 1, draft?: DraftFixture): CellResult {
+export function measureCell(cell: Cell, seeds: number, planMinutes?: number, seedStart = 1, draft?: DraftFixture, keepSamples = false): CellResult {
   const t0 = Date.now();
   const stretch = cell.scenario.minutes ?? planMinutes;
   const restore = applyTuning(cell.variant.tuning ?? {});
@@ -691,6 +783,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
     const nineSum = { home: 0, away: 0 };
     const edge = scenarioEdge(cell.scenario.home, cell.scenario.away);
     const perSeed: Record<CountKey, number>[] = [];
+    const matchSamples: MatchSample[] = [];
     const trackedPerMatch: SideCounts[] = [];
     const wingerMatches: { tries: number; lineBreaks: number }[] = [];
     const opponentPerMatch: SideCounts[] = [];
@@ -705,6 +798,8 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
     const returnsPerSeed: ReturnType<KickReturns['result']>[] = [];
     const tapSamples = emptyTapSamples();
     const goalLine = {
+      // Revision 33 used a fixed third-set trigger. This file can be copied there for comparison.
+      minSets: 'announceSet' in GOAL_LINE_STAND ? GOAL_LINE_STAND.announceSet : 3,
       starts: 0, matches: 0, unfinished: 0,
       outcomes: Object.fromEntries(STAND_OUTCOMES.map((outcome) => [outcome, 0])) as Record<StandOutcome, number>,
     };
@@ -746,6 +841,9 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         away: cell.scenario[flip ? 'home' : 'away'].fit,
       });
       const events: SimEvent[] = [];
+      const kickers = { home: new Set<string>(), away: new Set<string>() };
+      const kicks = { home: 0, away: 0 };
+      let bombLeft = 0, bombRight = 0;
       const held = [0, 0, 0, 0];
       const bins = new BinSwing();
       const breakWindows = { early: 0, late: 0 };
@@ -782,28 +880,33 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
           });
         }
         sim.step();
-        // Swapped events are needed only for the new tracked-side measurements.
-        if (flip) {
-          if (track && sim.tickEvents.length) events.push(...sim.tickEvents);
-          continue;
-        }
-        // Read the tick straight off the sim: building a snapshot every tick cost a third of the run.
         const tickEvents = sim.tickEvents;
+        if (keepSamples || (!flip && tickEvents.length)) sim.observeBreaks(keepSamples);
         if (tickEvents.length) events.push(...tickEvents);
+        if (!flip || keepSamples) {
+          for (const e of tickEvents) {
+            if (e.kind === 'kick' && e.side && e.slot !== undefined) {
+              kicks[e.side]++;
+              kickers[e.side].add(sim.kickerKey);
+              if (e.detail === 'bomb') {
+                if (sim.kickTargetY < FIELD_WIDTH / 3) bombLeft++;
+                if (sim.kickTargetY > 2 * FIELD_WIDTH / 3) bombRight++;
+              }
+            }
+            const pts = pointsOf(e);
+            if (pts > 0 && e.side) score.note(sim.matchSeconds, e.side, pts);
+          }
+        }
+        if (flip) continue;
         const outH = sim.binnedOf('home') > 0;
         const outA = sim.binnedOf('away') > 0;
         bins.tick(outH !== outA ? (outH ? 'home' : 'away') : null, sim.matchSeconds, tickEvents);
-        if (tickEvents.length) {
-          for (const e of tickEvents) {
-            const pts = pointsOf(e);
-            if (pts > 0 && e.side) score.note(sim.matchSeconds, e.side, pts);
-            if (e.kind === 'line-break') {
-              const at = sim.halfSeconds;
-              if (at === null) continue;
-              if (at <= windowS) breakWindows.early++;
-              else if (at > halfS - windowS) breakWindows.late++;
-            }
-          }
+        for (const e of tickEvents) {
+          if (e.kind !== 'line-break') continue;
+          const at = sim.halfSeconds;
+          if (at === null) continue;
+          if (at <= windowS) breakWindows.early++;
+          else if (at > halfS - windowS) breakWindows.late++;
         }
         const view = { phase: sim.phaseKind, lastPlay: sim.lastTackleUp, attacking: sim.inPossession, holder: sim.holderIndex, x: () => sim.ballX };
         watch.tick(tickEvents, view);
@@ -872,6 +975,18 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         territoryPerSeed.push(territory.result());
         returnsPerSeed.push(kickReturns.result());
         const c = countEvents(events);
+        c.cleanBreaks = sim.cleanBreaks;
+        c.stands = sim.goalLineStands.length + Number(sim.goalLineStandInProgress);
+        c.savesOrHolds = Number(c.heldUp + c.trySavers > 0);
+        c.bombDuels = sim.bombDuels;
+        c.crossFieldDuels = sim.crossFieldDuels;
+        c.bombLeft = bombLeft;
+        c.bombRight = bombRight;
+        c.kickingPlayers = kickers.home.size + kickers.away.size;
+        c.sidesWithTwoKicks = Object.values(kicks).filter(n => n >= 2).length;
+        c.multiKickerSides = Object.values(kickers).filter(boots => boots.size >= 2).length;
+        c.bothSidesShared = Number(c.multiKickerSides === 2);
+        Object.assign(c, watch.lastKicks);
         c.wrestles = matchWrestles;
         c.held1 = held[1]!;
         c.held2 = held[2]!;
@@ -896,6 +1011,12 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
         if (sim.points.home > sim.points.away) wins++;
         else if (sim.points.home === sim.points.away) draws++;
       }
+      if (keepSamples) {
+        const c = flip ? countEvents(events) : perSeed[perSeed.length - 1]!;
+        matchSamples.push({ seed, flipped: flip, cleanBreaks: sim.cleanBreaks, lineBreaks: c.lineBreaks,
+          tries: c.tries, points: sim.points.home + sim.points.away, homeMargin: sim.points.home - sim.points.away,
+          offloads: c.offloads, ...score.result(), ...sim.breakRuns });
+      }
       return { homePts: sim.points.home, awayPts: sim.points.away };
     };
     const noteTracked = (pts: { homePts: number; awayPts: number }, flip: boolean): void => {
@@ -913,7 +1034,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
       noteTracked(playOne(sides.home, sides.away, s, false), false);
       if (bothWays) noteTracked(playOne(sides.away, sides.home, s, true), true);
     }
-    const counts = Object.fromEntries(COUNTS.map((k) => [k, stat(perSeed.map((c) => c[k] * (k === 'completion' || k === 'possession' || k === 'heldUpMatches' ? 1 : scale)))])) as Record<CountKey, Stat>;
+    const counts = Object.fromEntries(COUNTS.map((k) => [k, stat(perSeed.map((c) => c[k] * (k === 'completion' || k === 'possession' || k === 'heldUpMatches' || k === 'savesOrHolds' || k === 'multiKickerSides' ? 1 : scale)))])) as Record<CountKey, Stat>;
     const sideStats = (matches: SideCounts[]): Record<SideCountKey, Stat> => Object.fromEntries(SIDE_COUNTS.map((k) => [k, stat(matches.map((c) => c[k] * scale))])) as Record<SideCountKey, Stat>;
     // Lead changes, tries by origin and last tackles are counts (scaled to a full match); the late margins are shares and points, which a stretch does not scale.
     const scaled = (k: string): number => (k === 'leadChanges' ? scale : 1);
@@ -947,6 +1068,7 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
       seeds,
       minutes,
       counts,
+      ...(keepSamples ? { matchSamples } : {}),
       wrestleSecs: totalWrestles ? (wrestleTicks * TICK_S) / totalWrestles : 0,
       homeWin: wins / seeds,
       draw: draws / seeds,

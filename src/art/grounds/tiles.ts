@@ -339,17 +339,51 @@ export function validTile(): PixelBuffer {
 /** Size of the seamless rough-grass texture tiled behind the whole grounds. */
 export const SURROUND_SIZE = 256;
 
+/** Sample one wrapped octave on the surround's integer pixel grid. */
+function sampleSurroundOctave(scale: 8 | 16, seed: number): (x: number, y: number) => number {
+  const period = SURROUND_SIZE / scale;
+  const lattice = new Float64Array(period * period);
+  for (let y = 0; y < period; y++) {
+    for (let x = 0; x < period; x++) lattice[y * period + x] = noise2(x, y, seed);
+  }
+
+  // Both axes use the same lattice indices and smoothstep weights.
+  const lowerCell = new Int32Array(SURROUND_SIZE);
+  const upperCell = new Int32Array(SURROUND_SIZE);
+  const weights = new Float64Array(SURROUND_SIZE);
+  for (let pixel = 0; pixel < SURROUND_SIZE; pixel++) {
+    const position = pixel / scale;
+    const cell = Math.floor(position);
+    const fraction = position - cell;
+    lowerCell[pixel] = cell;
+    upperCell[pixel] = (cell + 1) % period;
+    weights[pixel] = fraction * fraction * (3 - 2 * fraction);
+  }
+
+  return (x, y) => {
+    const left = lowerCell[x]!;
+    const right = upperCell[x]!;
+    const topRow = lowerCell[y]! * period;
+    const bottomRow = upperCell[y]! * period;
+    const topLeft = lattice[topRow + left]!;
+    const bottomLeft = lattice[bottomRow + left]!;
+    const top = topLeft + (lattice[topRow + right]! - topLeft) * weights[x]!;
+    const bottom = bottomLeft + (lattice[bottomRow + right]! - bottomLeft) * weights[x]!;
+    return top + (bottom - top) * weights[y]!;
+  };
+}
+
 /** Seamless rough grass for the area outside the club (TileSprite fill). */
 export function surroundTexture(): PixelBuffer {
   const n = SURROUND_SIZE;
   const buf = new PixelBuffer(n, n);
   const tones = [ROUGH.dark, ROUGH.mid, ROUGH.mid, ROUGH.light] as const;
+  // Two wrapped octaves keep the texture seamless when tiled.
+  const coarse = sampleSurroundOctave(16, 51);
+  const fine = sampleSurroundOctave(8, 53);
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
-      // Two wrapped octaves keep the texture seamless when tiled.
-      const a = valueNoise(x, y, 16, 51, n / 16);
-      const c = valueNoise(x, y, 8, 53, n / 8);
-      const t = 0.55 * a + 0.45 * c + (bayer(x, y) - 0.5) * 0.25;
+      const t = 0.55 * coarse(x, y) + 0.45 * fine(x, y) + (bayer(x, y) - 0.5) * 0.25;
       buf.set(x, y, ramp(tones, Math.max(0, Math.min(0.999, t))));
     }
   }

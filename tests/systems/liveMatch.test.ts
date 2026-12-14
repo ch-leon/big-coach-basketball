@@ -1,5 +1,7 @@
 // The named plays reproduced here were found on seeds played on the 100m field.
+import '../helpers/stagedReplay';
 import '../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // tests/systems/liveMatch.test.ts — live matches (BAK-207; every match since the
 // Phase 4 switch-over) with the result at full time (coach calls #73,
@@ -235,7 +237,7 @@ describe('live match (beta): the match on screen is the match', () => {
     { play: 'offload', seed: 1 },
   ] as const)('reproduces a named $play carry on watch, skip and reload from a Card Week kickoff', ({ play, seed }) => {
     // Ball-watching (engine revision 32) changes these seeds' matches; the test is about each named carry they contain, so it plays without it.
-    onTestFinished(applyTuning({ 'lapse.on': 0 }));
+    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     fakeStorage();
     newGame(seed);
     const state = getState();

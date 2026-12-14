@@ -23,8 +23,12 @@ export function commercialFrom(env: FlagEnv, search: string): boolean {
 let forced: boolean | null = null;
 let cached: boolean | null = null;
 
+/** Lets the bundler omit demo screens in builds without the commercial switch. */
+export const COMMERCIAL_AVAILABLE = import.meta.env.DEV || import.meta.env.VITE_COMMERCIAL === '1';
+
 /** True when this build runs the commercial code paths. Read once per page. */
 export function commercialEnabled(): boolean {
+  if (!COMMERCIAL_AVAILABLE) return false;
   if (forced !== null) return forced;
   if (cached === null) {
     cached = commercialFrom(import.meta.env, typeof location === 'undefined' ? '' : location.search);

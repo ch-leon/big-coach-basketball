@@ -45,7 +45,7 @@ export function readyPoseAt(frame: number): RuckPose {
 }
 
 /** Shoulders stay low and level across the pack. The hooker's inside boot rakes back. */
-function scrumPoseAt(action: ScrumAction, frame: number): RuckPose {
+export function scrumPoseAt(action: ScrumAction, frame: number): RuckPose {
   const drive = frame % 2;
   const heel = action === 'scrumHook' ? [0, 2, 3, 2, -2, -4][frame] ?? 0 : 0;
   const pose = fitLegs(body([17, 29], [22 + drive, 26], [17 + drive, 12],

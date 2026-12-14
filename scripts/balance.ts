@@ -119,7 +119,7 @@ if (jobs > 1 && !shard) {
   let spent = 0;
   for (const [i, cell] of todo.entries()) {
     const draft = cell.scenario.cardWeekDraft ? await prepareDraftTrial(cell.scenario.cardWeekDraft) : undefined;
-    const r = measureCell(cell, cell.scenario.seeds ?? plan.seeds, plan.minutes, plan.seedStart ?? 1, draft);
+    const r = measureCell(cell, cell.scenario.seeds ?? plan.seeds, plan.minutes, plan.seedStart ?? 1, draft, plan.matchSamples);
     appendFileSync(resultsPath, `${JSON.stringify(r)}\n`);
     results.push(r);
     if (!shard) writeReport();

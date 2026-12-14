@@ -8,7 +8,7 @@ import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, exportRecoverySaves, flushSaveMeta, loadCareer, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { elapsedInterval } from '../../src/core/season';
-import { createNewGame, getState, loadState, setState, type GameState } from '../../src/core/state';
+import { createNewGame, getState, loadState, openMiniMissions, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward } from '../../src/core/time';
@@ -245,6 +245,7 @@ describe('the deck at the League choice (#837)', () => {
     const expected = withoutTitleCash(repaired);
     expected.competitions!.leagueCareer!.titlePrizeStartSeason = expected.season + 1;
     expected.clubLoop = migratedClubLoop(stuck);
+    expected.miniMissions = openMiniMissions(expected.season);
     bytes.set(saveKey, previousRaw);
     const reopened = loadCareer(slot);
     expect(reopened).toMatchObject({ status: 'ok', outcome: 'repaired', state: expected });

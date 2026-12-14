@@ -14,7 +14,8 @@
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
-import { leagueIntervalInProgress, leagueIntervalStart } from '../../core/time';
+import { lessonReport } from '../../systems/miniMissions/evidence';
+import { leagueIntervalInProgress, leagueIntervalStart, matchLessonUses } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
@@ -33,7 +34,7 @@ import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
 import { CARD_MOTION } from '../tokens';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
-import { el, button, mount, openModal, closeModal, activeScreen, dialogOpen, getRoot } from '../dom';
+import { el, button, mount, openModal, closeModal, closeScreen, activeScreen, dialogOpen, getRoot } from '../dom';
 import { fmtMoney, ordinal } from '../hud';
 import { MATCH_ACTIVE_CLASS, injectOverlayStyles, matchColours, statTable, teamCodes } from './matchOverlay';
 import { fmtPotmShort } from './potm';
@@ -47,6 +48,7 @@ import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/leagu
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { revealSeasonMoment } from '../seasonCelebration';
+import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
 
 export { shortName };
 
@@ -76,6 +78,9 @@ export interface ReportRow {
 }
 
 export interface MatchReport {
+  miniMission?: MissionFixture;
+  lessons?: string[];
+  walls?: string[];
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
   finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
@@ -543,7 +548,9 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     openLastMatchImpact({ round: r.round, us: first.score, them: second.score, opponent: second.name, ladder }, () => {
       openMatchReport(r, opts, readIncome, {
         label: () => 'Back to last match ▸', run: closeModal,
-        returnToImpact: () => queueMicrotask(() => { if (!dialogOpen() && !activeScreen()) openImpact(); }),
+        returnToImpact: () => queueMicrotask(() => {
+          if (!dialogOpen() && !activeScreen() && (!r.miniMission || r.miniMission.owns())) openImpact();
+        }),
       });
     });
   };
@@ -574,8 +581,9 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     : undefined;
   back.setAttribute('data-back-to-club', '');
   const finals = r.finals ? finalsReceipt(r.finals) : undefined;
+  const mission = miniMissionReport(r.miniMission, backToClubThen);
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []),
-    ...(!finals && line ? [line] : []), chips, ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
+    ...(!finals && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
   if (finals) revealSeasonMoment(finals);
@@ -617,6 +625,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     });
   }
   closeWithMatch(wrap, () => {
+    mission?.off();
     offWeek?.();
     offState?.();
     clearTimeout(scoreLeadTimer);
@@ -632,7 +641,8 @@ export const REPORT_FIRST_STATS: readonly string[] = ['Possession', 'Line breaks
 
 function finalsReceipt(finals: NonNullable<MatchReport['finals']>): HTMLElement {
   return el('section', { class: 'nrl-season-moment', attrs: { 'data-finals-result': '', ...(finals.won ? { 'data-won': '' } : {}) } },
-    ...(finals.won ? [el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '', 'aria-hidden': 'true' } })] : []),
+    ...(finals.won ? [el('div', { class: 'nrl-ft-confetti', attrs: { 'aria-hidden': 'true' } },
+      el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '' } }))] : []),
     el('p', { class: 'nrl-season-moment-kicker', text: finals.round }), el('h2', { text: finals.outcome }));
 }
 
@@ -720,9 +730,17 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
       el('summary', { text: planChangesSummary(r.changes.length) }),
       ...r.changes.map((t) => el('p', { class: 'nrl-report-change', text: t })))] : [];
   const payments = readIncome?.() ?? r.payments;
+  const returnToImpact = navigation?.returnToImpact;
+  const mission = miniMissionReport(r.miniMission, returnToImpact
+    ? { label: 'Last match', back: () => { closeScreen(); returnToImpact(); },
+      afterEnd: owns => { if (r.miniMission) r.miniMission = { ...r.miniMission, owns }; } }
+    : backToClubThen);
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
+    ...(r.lessons ?? []).map(text => el('p', { class: 'nrl-report-lesson', text, attrs: { 'data-lesson-report': '' } })),
+    ...(r.walls ?? []).map(text => el('p', { class:'nrl-report-lesson', text, attrs:{'data-curfew-credit':''} })),
+    ...(mission ? [mission.row] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
     ...(r.finals ? [finalsReceipt(r.finals)] : []),
@@ -770,7 +788,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     numbers,
   );
   const backdrop = openModal(content, { class: 'nrl-report-modal', region: true,
-    onRemove: () => { offState?.(); navigation?.returnToImpact?.(); },
+    onRemove: () => { mission?.off(); offState?.(); navigation?.returnToImpact?.(); },
   });
   backdrop.classList.add('nrl-report-backdrop');
   if (navigation?.returnToImpact) backdrop.classList.add('nrl-impact-report');
@@ -834,6 +852,15 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
+    if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
+      const mission = miniMissionFixture(state, fixture);
+      if (mission) report.miniMission = mission;
+      const uses = matchLessonUses(state,fixture,accepted.instance.season);
+      const lessons = uses.filter(l => 'pupil' in l);
+      const walls = uses.filter(l => 'player' in l);
+      if (lessons.length) report.lessons = lessons.map(lessonReport);
+      if (walls.length) report.walls = walls.map(lessonReport);
+    }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
     if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);
@@ -878,6 +905,8 @@ export const REPORT_CSS = `
   padding: 18px 22px; border-radius: 18px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 12px 40px rgba(0, 0, 0, 0.45);
   color: var(--nrl-text); font-family: var(--nrl-f-body); animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out);
 }
+/* Clip the moving confetti separately so the full-time result keeps its text bounds throughout the burst. */
+.nrl-ft-confetti { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
 .nrl-ft-head, .nrl-rp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .nrl-ft-title { font-family: var(--nrl-f-num); font-size: 0.6875rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--nrl-muted); }
 /* The result pill: green for a win; a loss or a draw plain (losing is not an error). Written "Win by 6". */
@@ -959,6 +988,7 @@ export const REPORT_CSS = `
 .nrl-report-payments li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
 .nrl-report-payments strong { text-align: right; color: var(--nrl-text); }
 .nrl-report-note { margin: 0; font-size: 0.8125rem; color: var(--nrl-accent); }
+.nrl-report-lesson { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--nrl-accent); overflow-wrap: anywhere; }
 .nrl-report-summary { margin: 0; font-size: 0.875rem; line-height: 1.45; color: #e6e9ef; }
 .nrl-report-change-one { margin: 0; font-size: 0.75rem; color: var(--nrl-muted); }
 .nrl-report-changes { font-size: 0.75rem; color: var(--nrl-muted); }

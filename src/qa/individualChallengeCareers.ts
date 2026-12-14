@@ -201,7 +201,37 @@ function matchReport(run: WeekRun, playerId: string, depth: 'full' | 'available'
     && fixture.result.awayScore === awayScore, 'played score did not settle to the real club fixture');
   return { fixtureId: fixture.id, competitionId: fixture.competitionId, week: state.week, round: fixture.round,
     seed: event.live.seed, homeScore, awayScore, events: events.length, injuries: injuries.length,
-    role, starters, bench, captain: own.captain ?? null, kicker: own.kicker ?? null };
+    role, starters, bench, shortHanded: own.shortHanded ?? 0, captain: own.captain ?? null, kicker: own.kicker ?? null };
+}
+
+interface MickDerbyCoverProjection {
+  reason: string | null;
+  cover: { id: string; name: string } | null;
+  coverCount: number;
+  starters: readonly ({ id: string } | null)[];
+}
+
+interface MickDerbyCoverMatch {
+  starters: readonly string[];
+  shortHanded: number;
+}
+
+/** Explain whether the derby sheet honoured a projected cover or a legal short side. */
+export function mickDerbyCoverProblem(projection: MickDerbyCoverProjection, match: MickDerbyCoverMatch): string | null {
+  if (projection.reason) return `Finn could not attend camp: ${projection.reason}`;
+  const { cover, starters, coverCount } = projection;
+  const projected = starters.filter(Boolean).length;
+  if (projected !== Math.min(9, coverCount))
+    return `projected derby sheet has ${projected} starters for ${coverCount} available players`;
+  if (!cover && projected === 9)
+    return 'no projected derby cover despite enough players for a full sheet';
+  if (match.starters.length !== projected || match.shortHanded !== 9 - projected)
+    return `derby sheet expected ${projected} starters and ${9 - projected} short, got ${match.starters.length} starters and ${match.shortHanded} short`;
+  if (cover && !starters.some(player => player?.id === cover.id))
+    return `named cover ${cover.name} is missing from the projected sheet`;
+  if (cover && !match.starters.includes(cover.id))
+    return `named cover ${cover.name} did not start the derby`;
+  return null;
 }
 
 const xp = (p: Player): number => p.xp ?? 0;
@@ -625,9 +655,9 @@ export async function runMickDerbyPair(preset: MickPreset) {
       const committed = await confirmChallengeAction(decision.selection);
       requireThat(committed.ok, !committed.ok ? committed.message : 'choice was not saved');
       playThrough(CHALLENGE_EDITIONS.showground.eventWeek);
-      const cover = challengeCover(getState(), 'showground', id).cover;
+      const projection = challengeCover(getState(), 'showground', id);
+      const cover = projection.cover;
       if (send) {
-        requireThat(cover, 'no projected derby cover');
         await challengeCommand('showground', { kind: 'start' });
         await playContest('showground', 'auto', () => {
           const reopened = loadSlot(SLOT);
@@ -637,11 +667,15 @@ export async function runMickDerbyPair(preset: MickPreset) {
       }
       const derby = matchReport(playWeek(), id, 'available');
       const attendance = currentIndividualChallenge(getState(), 'showground');
-      requireThat(derby.round === 2 && (send ? derby.role === 'away' && !!cover && derby.starters.includes(cover.id)
-        : derby.role === 'starter'), 'the derby team sheet did not honour the choice');
+      requireThat(derby.round === 2 && derby.role === (send ? 'away' : 'starter'),
+        'the derby team sheet did not honour the choice');
+      if (send) {
+        const coverProblem = mickDerbyCoverProblem(projection, derby);
+        requireThat(coverProblem === null, coverProblem ?? 'the derby cover check failed');
+      }
       requireThat(challengeQualified(getState()) === send && !!attendance?.award === send, 'attendance or invitation mismatch');
       requireThat(importSave(saved()).ok, 'the settled derby save could not be reopened');
-      return { derby, cover: cover?.name, attendance: attendance?.contest?.progress.result, award: attendance?.award };
+      return { derby, cover: cover?.name ?? null, attendance: attendance?.contest?.progress.result, award: attendance?.award };
     };
     const kept = await play(false);
     const sent = await play(true);

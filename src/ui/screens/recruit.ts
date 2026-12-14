@@ -7,7 +7,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // pieces the squad screens share: their stylesheet, trait chips and the ▾ menu button.
 
 import { el, button, closeModal, ensureStyles, guardDoubleTap, hintScroll, openModal, openScreen, segmented } from '../dom';
-import { getState, type GameState, type Player, type TraitInstance } from '../../core/state';
+import { getState, stateInstallation, type GameState, type Player, type TraitInstance } from '../../core/state';
 import { TRAITS, headlineTrait, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
 import { RECRUIT_VIEW_KEY } from '../../core/storageKeys';
@@ -25,7 +25,7 @@ import { POSITION_SHORT } from '../../systems/lineup';
 import { openPlayerPage, positionLabel } from './player';
 import { squadTabs } from './squad';
 import { fitBarText, positionWord, recruitPools, type RecruitView } from '../recruitShortlist';
-import { animateCardUi, cardMotionAvailable, cardSnapshot, takeCardMotion } from '../cardMotion';
+import { animateCardUi, cardMotionAvailable, cardMotionLayer, cardSnapshot, placeCardMotionPiece, takeCardMotion } from '../cardMotion';
 import { RECRUIT_SIGN_MOTION } from '../tokens';
 import { isFacilityOpen, unlockReason } from '../../systems/unlocks';
 import { weeklyIncome } from '../../systems/economy';
@@ -661,7 +661,8 @@ function headerGauge(label: string, attr: string): { el: HTMLElement; set(value:
 }
 
 /** A signing on its way into the Squad tab (§6): the gap the card leaves, and the counts as they were. */
-interface SigningHold { id: string; index: number; width: number; height: number; counts: Record<RecruitView, number>; squad: number }
+interface SigningHold { index: number; width: number; height: number; counts: Record<RecruitView, number>; squad: number }
+interface SigningMotion { id: string; hold: SigningHold | null; stop?: () => void }
 
 /**
  * Open the recruit / free-agency screen (docs/specs/recruit-redesign.md): a two-row header
@@ -687,8 +688,8 @@ export function openRecruitScreen(): void {
   let layout = recruitLayoutPref.read();
   let selectedId: string | null = null;
   let selectedCard: HTMLElement | null = null;
-  let hold: SigningHold | null = null;
-  let signing = false;
+  let signingMotion: SigningMotion | null = null;
+  let installation = stateInstallation();
   const list = el('div', { class: 'nrl-grid-body nrl-screen-body' });
   const catalog = el('div', { class: 'nrl-recruit-browser' });
   const signBar = el('div', { class: 'nrl-recruit-signbar', attrs: { role: 'group', 'aria-label': 'Selected free agent' } });
@@ -696,6 +697,7 @@ export function openRecruitScreen(): void {
   const layoutSwitch = cardsListSwitch({
     pref: recruitLayoutPref, current: layout, label: 'Recruit view', dataAttr: 'data-recruit-layout', class: 'nrl-recruit-layout',
     onPick: (id) => {
+      cancelSigningMotion();
       layout = id;
       selectedId = null;
       setLayout();
@@ -715,6 +717,7 @@ export function openRecruitScreen(): void {
   guardDoubleTap(list);
   hintScroll(list); // the pool runs past the sheet's foot (#610)
   const groups = segmented<RecruitGroup>(RECRUIT_GROUPS.map((g) => ({ id: g.id, label: g.label })), group, (id) => {
+    cancelSigningMotion();
     group = id;
     render();
   }, { class: 'nrl-recruit-groups', label: 'Position' });
@@ -723,6 +726,7 @@ export function openRecruitScreen(): void {
     { class: 'nrl-recruit-which', label: 'Which players' });
   for (const [id, b] of views.buttons) { b.setAttribute('data-recruit-which', id); b.removeAttribute('data-seg'); }
   const pickView = (id: RecruitView): void => {
+    cancelSigningMotion();
     view = id;
     recruitSort = defaultSort(id);
     sort.refresh();
@@ -739,7 +743,7 @@ export function openRecruitScreen(): void {
     label: () => `Sort: ${RECRUIT_SORTS.find((s) => s.id === recruitSort)!.label}`,
     items: RECRUIT_SORTS,
     current: () => recruitSort,
-    onPick: (k) => { recruitSort = k; render(); },
+    onPick: (k) => { cancelSigningMotion(); recruitSort = k; render(); },
     itemAttr: 'data-sort',
     title: 'Sort the free agents',
   });
@@ -831,52 +835,84 @@ export function openRecruitScreen(): void {
     signBar.replaceChildren();
   };
 
-  /**
-   * Sign ▸ in the bar (§6): the button presses, the man is signed (the cash counts in the
-   * strip, the cap room gauge shrinks, the Undo toast), and his card stamps SIGNED, lifts and
-   * flies into the Squad tab, which rings. The gap he leaves holds until he lands; then the
-   * rest close it and the counts drop. Nothing waits on it: a tap anywhere still works.
-   */
-  const signFromBar = (id: string, card: HTMLElement, sign: HTMLElement): void => {
-    if (signing) return;
-    if (!cardMotionAvailable()) { signRecruit(id); return; }
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    signing = true;
-    if (!reduced) animateCardUi(sign, 'recruit-sign-press', [{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], RECRUIT_SIGN_MOTION.press);
-    const go = (): void => {
-      signing = false;
-      const snapshot = cardSnapshot(card);
+  function cancelSigningMotion(): void {
+    signingMotion?.stop?.();
+    signingMotion = null;
+  }
+
+  /** Sign on the tap. The state redraw holds the gap for the visual sequence (§6). */
+  const signFromBar = (id: string, card: HTMLElement, sign: HTMLButtonElement): void => {
+    if (sign.disabled || !sign.isConnected || selectedCard !== card || !card.isConnected || installation !== stateInstallation()) return;
+    const canAnimate = cardMotionAvailable();
+    const reduced = !canAnimate || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const snapshot = canAnimate ? cardSnapshot(card) : undefined;
+    if (snapshot) {
       // A landscape phone draws the faces at 0.78 (the stylesheet): the flying copy keeps that scale.
       const zoom = getComputedStyle(card).getPropertyValue('zoom');
-      if (snapshot && zoom && zoom !== '1') {
+      if (zoom && zoom !== '1') {
         snapshot.node.style.setProperty('zoom', zoom);
         // Safari measures a zoomed box in its own unzoomed units: bring it back to the screen's.
         const z = zoomedRectScale(Number(zoom));
         if (z !== 1) snapshot.box = new DOMRect(snapshot.box.left * z, snapshot.box.top * z, snapshot.box.width * z, snapshot.box.height * z);
       }
-      snapshot?.node.removeAttribute('data-recruit-card');
-      snapshot?.node.removeAttribute('aria-pressed');
-      const cards = Array.from(list.children);
-      const before = getState();
-      const counts = { ...shownCounts };
-      const res = signWithUndo(id);
-      if (!res.ok) { bus.emit('ui:notify', { text: signFailureText(res.reason, res.message), kind: 'info' }); return; }
-      if (!snapshot || !screen.isConnected) return;
-      hold = { id, index: cards.indexOf(card), width: snapshot.box.width, height: snapshot.box.height, counts, squad: before.squad.length };
-      render();
-      const tab = document.querySelector<HTMLElement>('.nrl-nav > [data-screen="squad"]');
-      const end = takeCardMotion(snapshot, tab, 'var(--nrl-pos)', {
-        wait: RECRUIT_SIGN_MOTION.liftAt, stamp: { text: 'Signed', at: RECRUIT_SIGN_MOTION.stampAt }, minScale: .2,
+      snapshot.node.removeAttribute('data-recruit-card');
+      snapshot.node.removeAttribute('aria-pressed');
+    }
+    const press = reduced ? undefined : cardSnapshot(sign);
+    const previous = signingMotion;
+    const hold: SigningHold | null = snapshot ? {
+      index: Array.from(list.querySelectorAll('[data-recruit-card]')).indexOf(card),
+      width: snapshot.box.width, height: snapshot.box.height, counts: shownCounts, squad: getState().squad.length,
+    } : null;
+    const motion: SigningMotion | null = snapshot || press ? { id, hold } : null;
+    signingMotion = motion;
+    sign.disabled = true;
+    if (!signRecruit(id)) {
+      if (signingMotion === motion) signingMotion = previous;
+      else previous?.stop?.();
+      sign.disabled = false;
+      return;
+    }
+    previous?.stop?.();
+    if (!motion || signingMotion !== motion || !screen.isConnected) return;
+
+    const playback = new AbortController();
+    // The live bar is already gone. Its inert copy gives the tap the same press without holding up the dock.
+    if (press) {
+      const pressLayer = cardMotionLayer();
+      press.node.classList.remove('nrl-recruit-sign');
+      placeCardMotionPiece(pressLayer, press.node, press.box).classList.add('nrl-recruit-signbar-actions');
+      const animation = animateCardUi(press.node, 'recruit-sign-press', [{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], RECRUIT_SIGN_MOTION.press);
+      const removePress = () => {
+        playback.signal.removeEventListener('abort', stopPress);
+        pressLayer.remove();
+      };
+      const stopPress = () => { animation.cancel(); removePress(); };
+      playback.signal.addEventListener('abort', stopPress, { once: true });
+      void animation.finished.then(removePress, removePress);
+    }
+    let gapTimer: ReturnType<typeof setTimeout> | undefined;
+    if (snapshot) {
+      const afterPress = reduced ? 0 : RECRUIT_SIGN_MOTION.press;
+      const end = takeCardMotion(snapshot, document.querySelector<HTMLElement>('.nrl-nav > [data-screen="squad"]'), 'var(--nrl-pos)', {
+        wait: afterPress + RECRUIT_SIGN_MOTION.liftAt,
+        stamp: { text: 'Signed', at: afterPress + RECRUIT_SIGN_MOTION.stampAt },
+        minScale: .2, signal: playback.signal,
       }) ?? 0;
-      const mine = hold;
-      setTimeout(() => { if (hold === mine) closeGap(); }, end);
+      gapTimer = setTimeout(() => {
+        if (signingMotion !== motion) return;
+        motion.hold = null;
+        closeGap();
+      }, end);
+    }
+    motion.stop = () => {
+      clearTimeout(gapTimer);
+      playback.abort();
     };
-    if (reduced) go(); else setTimeout(go, RECRUIT_SIGN_MOTION.press);
   };
 
   /** The signed man has landed: the other cards close his gap (FLIP) and the counts drop. */
   const closeGap = (): void => {
-    hold = null;
     if (!screen.isConnected) return;
     const reduced = !cardMotionAvailable() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const key = (n: Element): string | null => n.getAttribute('data-recruit-card') ?? (n.hasAttribute('data-recruit-more') ? 'more' : null);
@@ -901,11 +937,20 @@ export function openRecruitScreen(): void {
   let shownCounts: Record<RecruitView, number> = { upgrades: 0, canSign: 0, all: 0 };
 
   const render = (): void => {
+    const s = getState();
+    const renderedInstallation = stateInstallation();
+    if (installation !== renderedInstallation) {
+      installation = renderedInstallation;
+      selectedId = null;
+      cancelSigningMotion();
+    }
+    // Undo restores the player before this redraw. Cancel the flight even if it has reached the dock.
+    const motion = signingMotion;
+    if (motion && s.freeAgents.some((p) => p.id === motion.id)) cancelSigningMotion();
     list.replaceChildren();
     selectedCard = null;
     signBar.hidden = true;
     signBar.replaceChildren();
-    const s = getState();
     const scouting = scoutsButtonState(s);
     scouts.style.display = scouting ? '' : 'none';
     scoutsHelp.hidden = !scouting?.officeHelp;
@@ -928,7 +973,7 @@ export function openRecruitScreen(): void {
     const lists: Record<RecruitView, Player[]> = {
       upgrades: pools.upgrades.filter(matchesGroup), canSign: pools.canSign.filter(matchesGroup), all: pool.filter(matchesGroup),
     };
-    const live = hold && !s.freeAgents.some((p) => p.id === hold!.id) ? hold : null;
+    const live = signingMotion?.hold;
     shownCounts = live ? live.counts : { upgrades: lists.upgrades.length, canSign: lists.canSign.length, all: lists.all.length };
     for (const v of RECRUIT_VIEWS) {
       const b = views.buttons.get(v.id)!;
@@ -1063,7 +1108,10 @@ export function openRecruitScreen(): void {
         if (agent.id === selectedId) showDeal();
         continue;
       }
-      const action = button(refusal?.short ?? 'SIGN', () => signRecruit(agent.id), { class: `nrl-row-action${refusal ? '' : ' nrl-btn-outline'}` });
+      const action = button(refusal?.short ?? 'SIGN', () => {
+        if (action.disabled || !action.isConnected || renderedInstallation !== stateInstallation()) return;
+        signRecruit(agent.id);
+      }, { class: `nrl-row-action${refusal ? '' : ' nrl-btn-outline'}` });
       action.addEventListener('click', (e) => e.stopPropagation());
       action.disabled = refusal !== null;
       action.title = actionTitle;
@@ -1148,7 +1196,7 @@ export function openRecruitScreen(): void {
   render();
   const off = bus.on('state:changed', render);
   turned?.observe(list);
-  unsub = () => { off(); turned?.disconnect(); hold = null; };
+  unsub = () => { off(); turned?.disconnect(); cancelSigningMotion(); };
 }
 
 /** Map a signPlayer failure reason to player-facing copy. */

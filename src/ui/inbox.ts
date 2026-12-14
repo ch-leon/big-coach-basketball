@@ -18,6 +18,8 @@ import { openMissionOffers } from '../systems/missionOffers';
 import { decisionViews, openDecisions } from './decisions';
 import { el, button, openModal, segmented } from './dom';
 import { openMissionsScreen } from './screens/missions';
+import { findMiniMission } from '../systems/miniMissions/view';
+import { miniMissionLink } from './miniMission';
 
 /** How many messages the ring buffer holds before the oldest is overwritten. */
 export const INBOX_CAPACITY = 100;
@@ -35,6 +37,8 @@ export interface NewsItem {
   /** Durable route for contract warnings after their toast expires. */
   screen?: string;
   missionOffer?: NonNullable<Events['ui:notify']['missionOffer']> & { installation: number };
+  miniMissionKey?: string;
+  miniMissionInstallation?: number;
   text: string;
   kind: NewsKind;
   season: number;
@@ -141,10 +145,11 @@ function currentStamp(): NewsStamp {
  * season/week. Call once from main.ts. Returns the unsubscribe.
  */
 export function initNewsInbox(inbox: NewsInbox = newsInbox): () => void {
-  return bus.on('ui:notify', ({ text, kind, from, action, missionOffer }) => {
+  return bus.on('ui:notify', ({ text, kind, from, action, missionOffer, miniMissionKey }) => {
     inbox.push({
       text, kind, ...(from ? { from } : {}), ...(action?.screen ? { screen: action.screen } : {}),
       ...(missionOffer ? { missionOffer: { ...missionOffer, installation: stateInstallation() } } : {}),
+      ...(miniMissionKey ? { miniMissionKey, miniMissionInstallation: stateInstallation() } : {}),
       ...currentStamp(),
     });
   });
@@ -243,6 +248,10 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
           class: `nrl-news-item nrl-news-${item.kind}`,
         }, item.from === 'coach' ? coachLine(item.text) : item.text);
         if (item.screen) row.append(button('Contracts', () => bus.emit('ui:openScreen', { id: item.screen! })));
+        if (item.miniMissionKey && item.miniMissionInstallation === stateInstallation()) {
+          const run = findMiniMission(getState(), item.miniMissionKey);
+          if (run) row.append(miniMissionLink(run, 'View mini mission', 'data-mini-news', {label:'News', back:() => openInboxScreen(inbox)}));
+        }
         const offer = missionForNews(item);
         if (offer) {
           const action = button('Open mission', () => {

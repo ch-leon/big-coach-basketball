@@ -46,6 +46,8 @@ export interface RogueliteOpening {
 
 export interface RogueliteCareer {
   startingClub: StartingClubId;
+  /** Only fresh, unpinned AU runs pin a deck. Absence keeps all original draws. */
+  deckVersion?: number;
   /** Earlier seasons have no reliable actual-starter evidence. */
   academyStartsFromSeason?: number;
   academyStarts?: AcademyStart[];

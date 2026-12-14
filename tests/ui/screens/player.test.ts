@@ -1,10 +1,9 @@
-// tests/ui/screens/player.test.ts — the player page's pure view-model (N7, #185).
-// The DOM (openPlayerPage) is not rendered here: the vitest env is 'node'.
-import { describe, it, expect, beforeEach } from 'vitest';
+// tests/ui/screens/player.test.ts — the player page (N7, #185).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  fmtTally, lineupSlotText, moraleReasons, moraleWord, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
+  fmtTally, lineupSlotText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
 } from '../../../src/ui/screens/player';
-import { createNewGame, getState, setState, type Player } from '../../../src/core/state';
+import { createNewGame, getState, loadState, setState, type Player } from '../../../src/core/state';
 import { initLeague } from '../../../src/systems/fixtures';
 import { bus } from '../../../src/core/events';
 import { marketWage, overallRating, shownStats } from '../../../src/data/player';
@@ -12,6 +11,95 @@ import { headlineTrait } from '../../../src/data/traits';
 import { MORALE, SQUAD_CAP, SQUAD_MIN } from '../../../src/config';
 import { signingFee } from '../../../src/systems/freeagency';
 import { releaseTerms, renewalAsk } from '../../../src/systems/cap';
+import { discoveredFreeAgents } from '../../../src/systems/playerCareer';
+import { commitUndo, currentOffer, undoNow } from '../../../src/systems/undo';
+import { closeModal } from '../../../src/ui/dom';
+import { stubDocument, type StubNode } from '../stubDom';
+
+describe('free-agent Deal Sign', () => {
+  const context = { kind: 'freeAgent' } as const;
+  const sign = (page: StubNode) => page.querySelector('[data-player-action="sign"]')!;
+  const openDeal = (agent: Player): StubNode => {
+    const page = openPlayerPage(agent, context) as unknown as StubNode;
+    page.querySelector('[data-player-tab="deal"]')!.click();
+    expect(sign(page).disabled).toBe(false);
+    return page;
+  };
+  let agent: Player;
+
+  beforeEach(() => {
+    bus.clear();
+    commitUndo();
+    stubDocument();
+    const state = createNewGame('Test FC', 11);
+    agent = discoveredFreeAgents(state).find((p) => playerActions(p, context, state)[0]!.enabled)!;
+  });
+  afterEach(() => {
+    closeModal();
+    commitUndo();
+    bus.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['before redraw', 'after redraw'])('ignores the old Sign %s when the replacement career has the same player ID', (when) => {
+    const replacement = structuredClone({ ...getState(), clubName: 'Replacement FC' });
+    const notify = vi.fn();
+    bus.on('ui:notify', notify);
+    let stale: StubNode;
+    // Run before the Player page's own state listener replaces the old button.
+    bus.on('state:changed', (state) => {
+      if (state !== replacement || when !== 'before redraw') return;
+      expect(stale.isConnected).toBe(true);
+      stale.click();
+    });
+    const page = openDeal(agent);
+    stale = sign(page);
+    loadState(replacement);
+
+    expect(stale.isConnected).toBe(false);
+    if (when === 'after redraw') stale.click();
+    expect(getState().money).toBe(replacement.money);
+    expect(getState().squad.some((p) => p.id === agent.id)).toBe(false);
+    expect(currentOffer()).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
+
+    sign(page).click();
+    const replacementAgent = replacement.freeAgents.find((p) => p.id === agent.id)!;
+    expect(getState().money).toBe(replacement.money - signingFee(replacement, replacementAgent));
+    expect(getState().squad.some((p) => p.id === agent.id)).toBe(true);
+  });
+
+  it('ignores a closed Deal button and signs once with Undo after a same-career refresh', () => {
+    const original = getState();
+    const stale = sign(openDeal(agent));
+    closeModal();
+    expect(stale.isConnected).toBe(false);
+    stale.click();
+    expect(getState().money).toBe(original.money);
+    expect(getState().squad.some((p) => p.id === agent.id)).toBe(false);
+    expect(currentOffer()).toBeNull();
+
+    const page = openDeal(agent);
+    const beforeRefresh = sign(page);
+    setState({ money: original.money + 1 });
+    expect(beforeRefresh.isConnected).toBe(false);
+    const before = getState();
+    const fresh = sign(page);
+    const signed = vi.fn();
+    bus.on('player:signed', signed);
+    fresh.click();
+    fresh.click();
+
+    expect(getState().money).toBe(before.money - signingFee(before, agent));
+    expect(getState().squad.filter((p) => p.id === agent.id)).toHaveLength(1);
+    expect(getState().freeAgents.some((p) => p.id === agent.id)).toBe(false);
+    expect(signed).toHaveBeenCalledTimes(1);
+    expect(currentOffer()?.kind).toBe('sign');
+    expect(undoNow()).toBe(true);
+    expect(getState().money).toBe(before.money);
+    expect(getState().freeAgents).toEqual(before.freeAgents);
+  });
+});
 
 describe('words', () => {
   it('morale, risk and position read as words', () => {

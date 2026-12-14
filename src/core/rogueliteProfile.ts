@@ -1,14 +1,15 @@
 import { MICK_CARD, mickCardEarned } from '../data/mickDerby';
 import type { IndividualChallengeRecord } from '../data/individualChallenges';
-import { OPENING_CARD_DEFS, isOpeningCardId, type RogueliteCareer } from '../data/roguelite';
+import type { RogueliteCareer } from '../data/roguelite';
+import { deckCards, deckVersion, hasVersionedDeck, openingIdFor } from '../data/rogueliteDeck';
 import { browserStorage, careerNamespace, type StorageLike } from './storage/local';
 import type { GameState } from './state';
 import { ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX } from './storageKeys';
 
-export function openingLibrary(storage = browserStorage()): string[] {
+export function openingLibrary(storage = browserStorage(), deck = 0): string[] {
   if (careerNamespace() !== null || !storage) return [];
   try {
-    return [...OPENING_CARD_DEFS.map(def => def.id), MICK_CARD].filter(id => storage.getItem(ROGUELITE_CARD_PREFIX + id) === '1');
+    return [...deckCards(deck, 'library').map(def => def.id), MICK_CARD].filter(id => storage.getItem(ROGUELITE_CARD_PREFIX + id) === '1');
   } catch { return []; }
 }
 
@@ -16,7 +17,9 @@ export function openingLibrary(storage = browserStorage()): string[] {
 export function reconcileRogueliteLibrary(career: RogueliteCareer | undefined, storage: StorageLike | null,
   records?: readonly IndividualChallengeRecord[]): boolean {
   if (!career || careerNamespace() !== null) return true;
-  const earned = career.libraryEarned ? career.opening.pack.map(card => card.cardId).filter(isOpeningCardId) : [];
+  const deck = deckVersion({ roguelite: career });
+  const earned = career.libraryEarned ? career.opening.pack.map(card => card.cardId)
+    .filter(id => openingIdFor(deck, id) && openingIdFor(deck, id, true)) : [];
   if (mickCardEarned(career.mick, records)) earned.push(MICK_CARD);
   if (!earned.length) return true;
   if (!storage) return false;
@@ -51,6 +54,8 @@ export function pinAcademyGoal(pinned: boolean): boolean {
 /** Only called on accepted save bytes or a validated load. The receipt survives a profile write failure. */
 export function reconcileRogueliteProfile(state: GameState, storage: StorageLike | null): boolean {
   if (!state.roguelite || careerNamespace() !== null) return true;
+  if (state.roguelite.deckVersion !== undefined && (!hasVersionedDeck(state) || !state.cardWeek
+    || !state.competitions?.leagueCareer || (state.roguelite.libraryEarned && !state.history.some(row => row.league)))) return false;
   const librarySaved = reconcileRogueliteLibrary(state.roguelite, storage, state.competitions?.individualChallenges);
   if (state.roguelite.startingClub !== 'local' || !state.history.some(row => row.review?.academy?.met)) return librarySaved;
   if (!storage) return false;

@@ -44,9 +44,30 @@ The original seven-pass recording used `d70989b`. Its timestamps no longer descr
 
 **Still to prove in play.** The study’s tackle stops at the hold. Live contact, falls, ruck, restarts, the real camera, cache pressure, touch controls and physical-device readability need their own evidence. A standalone clip’s 50 ms samples describe the drawing sequence. Match timing comes from the simulation.
 
+## Try a scheduled League match
+
+[Trial #1515](https://github.com/ch-leon/nrl-sim/issues/1515) extends the lab comparison into a regular fixture. The art is opt-in on testing builds. A release build or a build with developer settings disabled ignores the option.
+
+1. Run `npm run dev` or use a test build containing the change. Open its root with `?artTrial=88`. The smaller drawing uses `?artTrial=44`. Both occupy the same space on the pitch.
+2. Continue a League career or start a Local club. Play through preseason to the first regular League round. Use **Play Week** and choose your kick-off if prompted.
+3. Follow the shirt that takes the first kick, a pass into contact and the roll back to dummy half. Check which side has the ball after a strip or an offload. Try changing speed, pausing and continuing at half-time. Check the score and the recorded fixture when back at the club.
+4. Remove the option and reload for the ordinary art. The choice never enters a save. Playing the match advances the club as usual. To compare the same play without advancing a career, use the lab link below.
+
+For a repeatable comparison, open `/?artTrial#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470`. In **Lab tools**, switch **Player art** between **Game**, **Chibi 44 px** and **Chibi 88 px**. Use **Frame preparation** to compare cached frames, optional background stride preparation and drawing each changed picture directly. These controls appear only when the URL requests the trial.
+
+The drawing uses the fixture's kits and numbered roster, including the bench. The coach's squad supplies each player's usual build even when he plays out of position. Shared tackles follow the participants and grip supplied by the game. The ball belongs to the holder, the shared tackle or the flight. Unknown identities and drawing failures restore the ordinary figures for the whole scene.
+
+Each active player and the shared contact layer have one reusable texture. The CPU cache holds at most 2,048 frames and 5,677,056 bytes of encoded pixel data. Texture memory, staging buffers, keys and scratch space are additional. Background preparation is available only in the lab. The service worker skips the optional match renderer when downloading the game for offline play.
+
+### Repeat the League check
+
+Run `node scripts/e2e-league-art.mjs` with the repo's Chromium setup. Use `CHROMIUM_PATH` for another local Chromium or `E2E_URL` for a running test build. The script creates a new club in an isolated browser, skips preseason fixtures and saves a copy of the week before the first League round. It plays the scheduled fixture at 8× in three fresh browser contexts using the same inputs. It checks team sheets, kits, seed, recorded events, result, intervals, full-time return and texture cleanup. Match screenshots and reports go in `e2e-output/league-art`.
+
+For the shorter camera comparison, `npm run e2e:webkit -- --lab-replay-only` seeks to the same pass, wrap and ruck at both sizes and exercises a texture failure.
+
 ## The first playable passage
 
-Use the ordinary camera on `/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470`. Use clear conditions, fresh legs, default rotation and no extra coach calls. This window was checked on [7b502fc](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458). When main changes, verify the passage again and annotate any new cues with the tested SHA.
+Use the ordinary camera on `/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6`. The link restores revision 33 running lines and early fullback positioning for the one-on-one tackle. Use clear conditions, fresh legs, default rotation and no extra coach calls. This window was checked on [7b502fc](https://github.com/ch-leon/nrl-sim/commit/7b502fc8aaa7cdc565f5a88150f7bc50fe983458). When main changes, verify the passage again and annotate any new cues with the tested SHA.
 
 | Ticks | What happens | What to check |
 | --- | --- | --- |
@@ -76,7 +97,7 @@ Stand the four players in the same strip. Can someone tell the prop and the wing
 
 ### 2. Play one set at phone size before scaling up · [#1395](https://github.com/ch-leon/nrl-sim/issues/1395)
 
-Capture current play while the reference players are being made. Use the same real snapshots and usual camera for both drawings. The career renderer stays as it is during the experiment.
+Capture current play while the reference players are being made. Use the same real snapshots and usual camera for both drawings. The default career keeps the existing art. [#1515](https://github.com/ch-leon/nrl-sim/issues/1515) adds an opt-in test for a scheduled fixture.
 
 | Issue | Deliverable | Depends on |
 | --- | --- | --- |

@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { ACADEMY_CLUB_SAVE_VERSION, MISSIONS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, openMissions, SAVE_VERSION, setState, type GameState, type MissionOut, type MissionsState } from '../../src/core/state';
+import { createNewGame, getState, openClubLoop, openMissions, SAVE_VERSION, setState, type GameState, type MissionOut, type MissionsState, openMiniMissions } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { clubReservations } from '../../src/systems/playerAvailability';
+import { withStage1ClubLoop } from '../helpers/clubLoop';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -22,8 +23,7 @@ type Loose = Record<string, unknown>;
 
 /** A career written as v55: the club loop as Stage 1 left it. */
 function asV55(s: GameState): Loose {
-  const { missions: _missions, recruitRefresh: _refresh, gear: _gear, sponsors: _sponsors, supporters: _supporters, outreach: _outreach, ...loop } = s.clubLoop;
-  return { ...clone(s), version: ACADEMY_CLUB_SAVE_VERSION, clubLoop: loop };
+  return { ...clone(withStage1ClubLoop(s)), version: ACADEMY_CLUB_SAVE_VERSION };
 }
 
 describe('a new career', () => {
@@ -62,7 +62,7 @@ describe('v56 migration', () => {
   });
 
   it('migrates a v50 save through every step to the same empty missions', () => {
-    const { clubLoop: _loop, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
+    const { clubLoop: _loop, miniMissions: _track, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
     const result = migrateState(old);
     if (!result.ok) throw Error(result.message);
     expect(result.state.clubLoop).toEqual(openClubLoop(4, 0));
@@ -72,7 +72,8 @@ describe('v56 migration', () => {
   it('plays on from a migrated save exactly as from the career it came from', async () => {
     await leagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
-    const s = clone(getState());
+    // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
+    const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
     const migrated = migrateState(asV55(s));
     if (!migrated.ok) throw Error(migrated.message);
     expect(migrated.state).toEqual(s);

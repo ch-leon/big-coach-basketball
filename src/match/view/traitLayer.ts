@@ -436,6 +436,7 @@ export class TraitLayer {
     toWorld: (fx: number, fy: number) => WorldPt,
     feet: (side: Side, slot: number) => WorldPt | null,
     speed = 1,
+    ground?: Phaser.GameObjects.Graphics,
   ): void {
     // Age in held time: at ×8 the mark stays up for two real seconds, not one.
     this.now += deltaMs / moveHold(speed);
@@ -449,7 +450,7 @@ export class TraitLayer {
         this.live.splice(i, 1);
         continue;
       }
-      this.draw(l.move, a, px, age / TRAIT_MOVE_MS, toWorld, feet);
+      this.draw(l.move, a, px, age / TRAIT_MOVE_MS, toWorld, feet, ground);
     }
   }
 
@@ -460,11 +461,12 @@ export class TraitLayer {
     t: number,
     toWorld: (fx: number, fy: number) => WorldPt,
     feet: (side: Side, slot: number) => WorldPt | null,
+    ground?: Phaser.GameObjects.Graphics,
   ): void {
     const origin = worldOf(move.x, move.y, toWorld);
     const at = move.ordinary ? origin : feet(move.side, move.slot) ?? origin;
     const fwd = facing(move, toWorld);
-    const g = this.g;
+    const g = move.kind === 'step' ? ground ?? this.g : this.g;
     const ink = move.ordinary ? ORDINARY_COLOR : MOVE_COLOR;
     if (move.kind === 'fend') {
       // Pin the contact to the place the palm met the actual defender.

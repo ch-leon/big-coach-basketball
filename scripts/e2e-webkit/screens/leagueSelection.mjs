@@ -22,6 +22,13 @@ const progress = s => s.competitions.leagueCareer;
 /** Read the outcome after scrolling the outer card, including every rendered text line. */
 export async function checkFinalsOutcome(page) {
   const receipt = page.locator('.nrl-mo-ft [data-finals-result]');
+  // The winning confetti temporarily extends the panel's scroll height.
+  // Measure the settled receipt, including all its text, on wins and losses.
+  await receipt.evaluate(async panel => {
+    const reveal = panel.getAnimations({ subtree: true })
+      .filter(a => a.id === 'season-receipt' || a.id === 'season-confetti');
+    await Promise.all(reveal.map(a => a.finished));
+  });
   await receipt.scrollIntoViewIfNeeded();
   const result = await receipt.locator('h2').evaluate(heading => {
     const panel = heading.closest('[data-finals-result]');
@@ -377,7 +384,7 @@ export async function runLeagueSelection(browser) {
       await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
       const celebration = page.locator('[data-minor-premiership]');
       await celebration.waitFor();
-      assert(await celebration.locator('[data-minor-reward="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
+      assert(await celebration.locator('[data-minor-reward="goldLaces"] [data-gear-icon="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
       await shot('minor-premiership');
       await celebration.getByRole('button', { name: 'Back to club' }).tap();
       // Week Start follows the celebration and hides Club updates until its receipt closes.

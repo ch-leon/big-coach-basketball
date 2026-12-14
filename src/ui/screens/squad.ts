@@ -8,6 +8,8 @@
 import { button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
 import { getState, type GameState, type Player, type PlayerStats, type Position, type TrainingFocus } from '../../core/state';
 import { bus } from '../../core/events';
+import { CAMP_WEEK } from '../../data/economySinks';
+import { campMatchesLeft, captureCampPreview, confirmCamp } from '../../systems/campWeek';
 import { save } from '../../core/save';
 import { SQUAD_VIEW_KEY } from '../../core/storageKeys';
 import { layoutPref } from '../layoutPref';
@@ -25,11 +27,12 @@ import { fmtMoney } from '../../utils/money';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
-import { ensurePartsStyles, fitnessTone, starsEl, statusDot } from '../parts';
+import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statusDot } from '../parts';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { clubReservations } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
 import { anchoredMenu } from '../anchoredMenu';
+import { activeMiniMission, markMiniMission, miniMissionComparison } from '../miniMission';
 
 // ── Squad's segments ────────────────────────────────────────────────────────
 
@@ -86,7 +89,8 @@ export function squadViewSeg(selected: SquadView): HTMLElement {
       el('span', { text: icons[id], attrs: { 'aria-hidden': 'true' } }),
     );
   }
-  return seg.el;
+  if (!getState().competitions?.leagueCareer) return seg.el;
+  return el('div', { class: 'nrl-camp-tools' }, campButton(), seg.el);
 }
 
 export function squadPointsButton(view: SquadView): HTMLButtonElement {
@@ -110,12 +114,14 @@ export function squadPointBadge(points: number): HTMLElement {
  * which the drawn header has no room for. Each still opens what it did on the old screens.
  */
 export function squadMoreControl(view: SquadView = 'pitch'): { button: HTMLButtonElement; dispose: () => void } {
+  const mini = () => getState().miniMissions?.active || getState().miniMissions?.results.length;
   const back = (): void => openSquadScreen(view);
   const btn = button('⋯', () => (lifetime.isOpen ? lifetime.close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
   const lifetime = anchoredMenu(btn);
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions, kit bag and training' : 'Plan, plays and training');
+  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions, kit bag and training'
+    : mini() ? 'Plan, plays, missions and training' : 'Plan, plays and training');
   btn.setAttribute('data-squad-more', '');
   btn.title = 'Game plan, set plays and training focus';
   function open(): void {
@@ -155,15 +161,16 @@ export function squadMoreControl(view: SquadView = 'pitch'): { button: HTMLButto
       drills.title = 'Spend Protein and Electrolytes on up to three players at a time';
     }
     // Missions (#999), beside Drills: who is away, the offers open now, the camp and the contests.
-    const missions = drills ? button('', () => { lifetime.close(); openMissionsScreen(back); }) : null;
+    const missions = drills || getState().cardWeek && mini() ? button('', () => { lifetime.close(); openMissionsScreen(back); }) : null;
     if (missions) {
       const offers = getState().clubLoop.missions.offers.length;
       missions.classList.add('nrl-squad-drills');
-      missions.append(el('span', { text: 'Missions' }), el('span', { class: 'nrl-squad-missions-note', text: offers ? `${offers} on offer` : 'Away and on offer' }));
+      const note = !drills ? 'Mini mission log' : offers ? `${offers} on offer` : 'Away and on offer';
+      missions.append(el('span', { text: 'Missions' }), el('span', { class: 'nrl-squad-missions-note', text: note }));
       missions.setAttribute('data-squad-missions', '');
       missions.setAttribute('aria-haspopup', 'dialog');
       missions.setAttribute('role', 'menuitem');
-      missions.title = 'Who’s away, the jobs on offer, the camp and the contests';
+      missions.title = drills ? 'Who’s away, the jobs on offer, the camp and the contests' : 'Mini missions and results';
     }
     const kitBag = clubLoopOn(getState()) ? button(`Kit bag ${getState().clubLoop.gear.owned.length} of ${GEAR.length}`, () => {
       lifetime.close();
@@ -179,6 +186,37 @@ export function squadMoreControl(view: SquadView = 'pitch'): { button: HTMLButto
     lifetime.open(t);
   }
   return { button: btn, dispose: () => lifetime.dispose() };
+}
+
+function campButton(): HTMLButtonElement {
+  const left = campMatchesLeft(getState());
+  const label = left ? `Camp: ${left} ${left === 1 ? 'match' : 'matches'} left` : 'Camp week';
+  const entry = button(label, () => {
+    ensureDrillStyles();
+    const result = captureCampPreview();
+    const line = el('p', { class: 'nrl-drills-status', attrs: { role: 'status' } });
+    const cancel = button(result.ok ? 'Cancel' : 'Close', () => { closeModal(); entry.focus(); });
+    const actions = el('div', { class: 'nrl-drills-actions' }, cancel);
+    if (result.ok) {
+      const p = result.preview;
+      line.textContent = `${p.price} Protein · ${p.proteinAfter} Protein left after camp.`;
+      actions.append(button('Confirm', () => {
+        const saved = confirmCamp(p);
+        if (!saved.ok) { line.textContent = saved.message; return; }
+        closeModal();
+        const chip = campButton();
+        entry.replaceWith(chip);
+        chip.focus();
+      }, { class: 'nrl-btn-primary' }));
+    } else line.textContent = result.message;
+    openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-label': 'Camp week' } },
+      el('h2', { text: 'Camp week' }),
+      el('p', { text: `Whole squad +${CAMP_WEEK.GAIN} speed, strength and stamina for your next ${CAMP_WEEK.MATCHES} matches (League or finals).` }),
+      line, actions), { region: true, class: 'nrl-drills-modal' });
+    cancel.focus();
+  }, { class: 'nrl-btn-outline nrl-camp' });
+  entry.setAttribute('aria-haspopup', 'dialog');
+  return entry;
 }
 
 /** Named route from Squad: choose the weekly emphasis or spend on a drill. */
@@ -279,6 +317,7 @@ function squadPlayerCard(
   state: GameState, p: Player, portrait: string, inSide: string,
   trip: ReturnType<typeof nextReservation>, absence: string | null,
   contract: string | undefined, gear: ReturnType<typeof wornGear>, pointBadge: HTMLElement | null,
+  onSelect: () => void,
 ): HTMLElement {
   const availability = availabilityNote(p);
   const chip = availability ?? (trip ? tripShort(trip) : contract);
@@ -295,7 +334,7 @@ function squadPlayerCard(
     description: [positionLabel(p.position), fitness, side, availability, contract,
       ...traits.filter(trait => trait.hasAttribute('data-trait')).map(trait => trait.textContent),
     ].filter(Boolean).join('. '),
-  }, { onSelect: () => openPlayerPage(p, { kind: 'squad' }) });
+  }, { onSelect });
   card.setAttribute('data-squad-card', p.id);
   card.removeAttribute('aria-pressed');
   card.setAttribute('aria-label', [card.getAttribute('aria-label'), absence, wearing, pointBadge?.title, 'Open player page'].filter(Boolean).join('. '));
@@ -307,7 +346,7 @@ function squadPlayerCard(
   const body = card.querySelector<HTMLElement>('.nrl-cardpart-body')!;
   if (trip && tripKind(trip) === 'mission') body.setAttribute('data-trip-mission', '');
   if (gear || traits.length) body.append(el('span', { class: 'nrl-cardpart-facts nrl-squad-card-badges' },
-    ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), ...traits));
+    ...(gear ? [el('span', { class: 'nrl-squad-wearing' }, gearIcon(gear.item.id), gear.item.name)] : []), ...traits));
   if (state.cardWeek) appendFatigueBar(card, p, weeklyFatigueOf(state, p.id), '', body);
   return card;
 }
@@ -321,6 +360,7 @@ function squadPlayerCard(
  */
 function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const cards = view === 'cards';
+  const restoreSquad = () => openSquadRoster(view, pointsOnly);
   ensureScreenStyles();
   ensurePartsStyles();
   if (cards) ensureCardPartStyles();
@@ -347,6 +387,8 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const render = (): void => {
     list.replaceChildren();
     const s = getState();
+    const mission = activeMiniMission(s);
+    if (mission) list.append(miniMissionComparison(mission, { label:'Squad', back:restoreSquad }));
     const eligible = playersWithSpendablePoints(s);
     const pointsByPlayer = new Map(eligible.map(p => [p.id, p.unspentPoints ?? 0]));
     if (pointsOnly) {
@@ -388,7 +430,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
       if (cards) list.append(el('h3', { class: 'nrl-squad-group-name nrl-squad-card-heading', text: label, attrs: { 'data-group': group } }), grid);
       else list.appendChild(el('div', { class: 'nrl-squad-group', attrs: { role: 'heading', 'aria-level': '3', 'data-group': group } },
         el('span', { attrs: quiet }), el('span', { class: 'nrl-squad-group-name', text: label }), el('span', { text: 'Pos', attrs: quiet }), el('span', { text: 'Rating', attrs: quiet }),
-        ...keys.map((k) => el('span', { class: 'nrl-num-head', text: STAT_HEAD[k], attrs: quiet })),
+        ...keys.map((k) => el('span', { class: 'nrl-num-head nrl-squad-stat-head', attrs: quiet }, skillIcon(k), STAT_HEAD[k])),
         el('span', { text: 'Fitness', attrs: quiet }), el('span', { class: 'nrl-num-head', text: 'In side', attrs: quiet })));
       for (const p of men) {
         const no = numbers.get(p.id);
@@ -400,8 +442,11 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
         const portrait = portraitDataUrl(p, kit);
         const banked = pointsByPlayer.get(p.id);
         const pointBadge = banked ? squadPointBadge(banked) : null;
+        const inspect = () => openPlayerPage(p,{kind:'squad'},{restoreSquad});
         if (cards) {
-          grid.append(squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge));
+          const card = squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge, inspect);
+          markMiniMission(card, p.id, mission);
+          grid.append(card);
           continue;
         }
         const pct = fitnessPct(p);
@@ -428,7 +473,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
             statusDot(injured ? 'alert' : fitnessTone(pct), injured ? 'Injured' : `Fitness ${pct}%`),
             el('span', { class: 'nrl-num', text: injured ? 'OUT' : `${pct}%` })),
           el('span', { class: 'nrl-num nrl-squad-inside', text: trip ? tripShort(trip) : inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
-        ], () => openPlayerPage(p, { kind: 'squad' }));
+        ], inspect);
         if (absence || gear || pointBadge) {
           const label = [p.name, absence, gear ? `wearing ${gear.item.name}` : null, pointBadge?.title].filter(Boolean).join(', ');
           row.setAttribute('aria-label', `${label}. Open player page.`);
@@ -438,6 +483,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
           row.title = absence;
         }
         if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
+        markMiniMission(row, p.id, mission);
         list.append(row);
       }
     }
@@ -486,6 +532,16 @@ function ensureSquadStyles(): void {
 }
 
 export const SQUAD_CSS = `
+.nrl-camp-tools { display: flex; align-items: center; gap: 4px; }
+.nrl-camp-tools .nrl-camp { min-height: 44px; max-width: 7rem; padding: 2px 6px; white-space: normal; line-height: 1.1; }
+@media (max-width: 1000px) {
+  .nrl-sq .nrl-camp-tools .nrl-camp { width: 80px; font-size: .75rem; }
+  .nrl-sq .nrl-camp-tools .nrl-squad-view-word { display: none; }
+  .nrl-sq .nrl-camp-tools .nrl-squad-view > .nrl-btn { padding-inline: 5px; min-width: 44px; }
+  .nrl-sq .nrl-screen-head:has(.nrl-camp) .nrl-sq-tabs > .nrl-btn { padding-inline: 6px; }
+  .nrl-sq.nrl-lineup .nrl-screen-tools:has(.nrl-camp) > .nrl-btn { padding-inline: 4px; }
+  .nrl-lineup .nrl-screen-head:has(.nrl-camp) .nrl-lineup-extras { margin-right: 2px; }
+}
 .nrl-btn.nrl-squad-more { width: 44px; min-width: 44px; padding: 0; font-size: 1.125rem; letter-spacing: 0; }
 /* The ⋯ tray: the plan, the plays, and the training focus's choices. */
 .nrl-squad-more-tray { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; width: min(26rem, calc(100vw - 48px)); }
@@ -530,6 +586,7 @@ export const SQUAD_CSS = `
 .nrl-squad-card-browser > .nrl-grid-body { overflow: visible; }
 .nrl-squad-card-heading { flex: none; margin: 6px 6px 0; }
 .nrl-screen .nrl-squad-card-grid { flex: none; padding-block-start: 4px; }
+.nrl-squad-wearing { color: var(--nrl-text); overflow-wrap: anywhere; }
 .nrl-squad-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
 .nrl-squad-card-badges .nrl-chip[hidden] { display: none; }
 /* The List summary gives way before the view switch, Sort and ⋯. */
@@ -544,6 +601,7 @@ export const SQUAD_CSS = `
 .nrl-squad-group-name { font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.1em; color: var(--nrl-text); }
 .nrl-squad-group .nrl-num-head, .nrl-squad-stat, .nrl-squad-inside { text-align: right; }
 .nrl-squad-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: auto; }
+.nrl-squad-stat-head { display: flex; align-items: center; justify-content: flex-end; gap: 1px; letter-spacing: 0; }
 .nrl-squad-stat { font-size: 0.8125rem; }
 .nrl-squad-focus-stat { color: var(--nrl-accent); }
 .nrl-squad-fit { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; }
@@ -555,7 +613,7 @@ export const SQUAD_CSS = `
 .nrl-squad-list .nrl-row-who[data-trip-mission] { flex-wrap: wrap; align-content: center; row-gap: 1px; }
 .nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-name { flex: 1 1 100%; min-width: 0; }
 /* Wearing gear too: the icon stays on the name's line (#1011). */
-.nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-gear-icon + .nrl-row-name { flex-basis: calc(100% - 1.15em - 6px); }
+.nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-gear-icon + .nrl-row-name { flex-basis: calc(100% - max(16px, 1.15em) - 6px); }
 .nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-note { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; }
 /* A narrow phone (667): the who-cell and the stats close up; the four stats stay. */
 @media (max-width: 760px) {

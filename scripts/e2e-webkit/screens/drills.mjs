@@ -19,28 +19,55 @@ const FACILITY_DRILLS = [
   ['iceBaths', 'physioCentre', 'ice-baths'],
 ];
 
-async function checkCanvasMoves(page, scene, selector) {
-  const firstFrame = await scene.locator('canvas').evaluate(node => node.toDataURL());
-  await page.waitForFunction(([selector, before]) => {
-    const canvas = document.querySelector(selector)?.querySelector('canvas');
-    return canvas && canvas.toDataURL() !== before;
-  }, [selector, firstFrame], { timeout: 1200 });
+async function readAnimationFrame(page, selector, before) {
+  const frame = await page.waitForFunction(([selector, before]) => {
+    const scene = document.querySelector(selector);
+    const canvas = scene?.querySelector('canvas');
+    const modal = scene?.closest('.nrl-drill-animation-modal');
+    if (!canvas || !modal) return;
+    // Measure and capture the canvas after the modal finishes fading and scaling in.
+    if (getComputedStyle(modal.parentElement).opacity !== '1' || getComputedStyle(modal).transform !== 'none') return;
+    const pixels = canvas.toDataURL();
+    if (pixels === before) return;
+    // Measure the labels during the same frame whose pixels we just read.
+    const stage = canvas.parentElement.getBoundingClientRect();
+    const scroll = scene.closest('.nrl-modal-scroll').getBoundingClientRect();
+    const actors = Array.from(scene.querySelectorAll('[data-drill-actor]'), label => {
+      const r = label.getBoundingClientRect();
+      return {
+        id: label.dataset.drillActor,
+        fits: r.bottom <= Math.min(stage.bottom, scroll.bottom) + 1
+          && r.left >= stage.left - 1 && r.right <= stage.right + 1,
+      };
+    });
+    return { pixels, actors };
+  }, [selector, before], { timeout: 1200 });
+  try {
+    return await frame.jsonValue();
+  } finally {
+    await frame.dispose();
+  }
 }
 
-async function checkAnimationCast(scene, picked) {
-  const labels = scene.locator('[data-drill-actor]');
-  const actors = await labels.evaluateAll(names => names.map(label => {
-    const r = label.getBoundingClientRect();
-    const stage = label.parentElement.getBoundingClientRect();
-    const scroll = label.closest('.nrl-modal-scroll').getBoundingClientRect();
-    return {
-      id: label.dataset.drillActor,
-      fits: r.bottom <= Math.min(stage.bottom, scroll.bottom) + 1
-        && r.left >= stage.left - 1 && r.right <= stage.right + 1,
-    };
-  }));
-  assert.deepEqual(actors.map(actor => actor.id).sort(), picked.sort());
+function checkAnimationCast({ actors }, picked) {
+  assert.deepEqual(actors.map(actor => actor.id).sort(), [...picked].sort());
   assert.ok(actors.every(actor => actor.fits), 'A player label is clipped in the animation');
+}
+
+// Record the trusted click before the Skip handler removes the dialog.
+function observeSkipClicks() {
+  window.__nrlDrillSkipClicks = [];
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || !(event.target instanceof Element)) return;
+    const skip = event.target.closest('[data-drill-skip]');
+    if (skip) window.__nrlDrillSkipClicks.push(skip.closest('[data-drill-animation]').dataset.drillAnimation);
+  }, true);
+}
+
+async function tapSkip(page, scene, drill) {
+  await scene.locator('[data-drill-skip]').tap();
+  const clicks = await page.evaluate(() => window.__nrlDrillSkipClicks.splice(0));
+  assert.deepEqual(clicks, [drill], 'Skip did not receive a trusted click');
 }
 
 /** Put a text size on the root the way Settings does, and in the save (largeTextTargets.mjs). */
@@ -129,11 +156,15 @@ export async function runDrills(browser) {
     const tag = `${width}x${height}`;
     const rec = { tag, problems: [], notes: [] };
     results.push(rec);
-    const screenshot = (page, name) => page.waitForTimeout(300).then(() => page.screenshot({ path: join(out, `${tag}-${name}.png`) }));
+    const screenshot = async (page, name, { animated = false } = {}) => {
+      if (!animated) await page.waitForTimeout(300);
+      await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
+    };
     await withDrillDiagnostics(browser, { width, height }, rec, screenshot, async ({ ctx, openPage, step, problem, shot }) => {
       step('install init scripts');
       await ctx.addInitScript(closeWeekSummary);
       await ctx.addInitScript(buildListView); // reads the List rows
+      await ctx.addInitScript(observeSkipClicks);
       const page = await openPage();
       step('create League career');
       await page.goto(BASE);
@@ -227,10 +258,15 @@ export async function runDrills(browser) {
       const chaseScene = page.locator(chase);
       await chaseScene.waitFor({ timeout: 3000 });
       step('Chase the Ute: check animation cast');
-      await checkAnimationCast(chaseScene, picked);
+      const firstChaseFrame = await readAnimationFrame(page, chase);
+      checkAnimationCast(firstChaseFrame, picked);
       step('Chase the Ute: check Skip reach');
       problem(...(await reachProblems(page, chase, ['[data-drill-skip]'])).map(p => 'Chase the Ute: ' + p));
-      await shot('chase-the-ute');
+      step('Chase the Ute: check canvas motion');
+      checkAnimationCast(await readAnimationFrame(page, chase, firstChaseFrame.pixels), picked);
+      await shot('chase-the-ute', { animated: true });
+      step('Chase the Ute: check animation stayed visible for screenshot');
+      assert.ok(await chaseScene.isVisible(), 'Chase the Ute finished during the screenshot');
       step('Chase the Ute: check applied gains');
       const applied = page.locator('[data-drills-applied]');
       await applied.waitFor({ timeout: 3000 });
@@ -270,15 +306,17 @@ export async function runDrills(browser) {
         return ids;
       }
       const solo = await runPickedDrill(1);
-      const hotPotato = page.locator('[data-drill-animation="hotPotato"]');
+      const hotPotatoSelector = '[data-drill-animation="hotPotato"]';
+      const hotPotato = page.locator(hotPotatoSelector);
       await hotPotato.waitFor();
       step('Hot Potato solo: check animation cast');
-      await checkAnimationCast(hotPotato, solo);
+      const firstSoloFrame = await readAnimationFrame(page, hotPotatoSelector);
+      checkAnimationCast(firstSoloFrame, solo);
       step('Hot Potato solo: check canvas motion');
-      await checkCanvasMoves(page, hotPotato, '[data-drill-animation="hotPotato"]');
-      await shot('solo-hot-potato');
+      checkAnimationCast(await readAnimationFrame(page, hotPotatoSelector, firstSoloFrame.pixels), solo);
+      await shot('solo-hot-potato', { animated: true });
       step('Hot Potato solo: Skip and check gains');
-      await hotPotato.locator('[data-drill-skip]').tap();
+      await tapSkip(page, hotPotato, 'hotPotato');
       await applied.waitFor();
       assert.equal(await applied.locator('[data-drill-applied]').count(), 1, 'Skip lost the solo Hot Potato gain');
       await page.locator('[data-drills-done]').tap();
@@ -287,8 +325,13 @@ export async function runDrills(browser) {
       const group = await runPickedDrill(3);
       await hotPotato.waitFor();
       step('Hot Potato group: check animation cast');
-      await checkAnimationCast(hotPotato, group);
-      await shot('group-hot-potato');
+      const firstGroupFrame = await readAnimationFrame(page, hotPotatoSelector);
+      checkAnimationCast(firstGroupFrame, group);
+      step('Hot Potato group: check canvas motion');
+      checkAnimationCast(await readAnimationFrame(page, hotPotatoSelector, firstGroupFrame.pixels), group);
+      await shot('group-hot-potato', { animated: true });
+      step('Hot Potato group: check animation stayed visible for screenshot');
+      assert.ok(await hotPotato.isVisible(), 'Hot Potato group finished during the screenshot');
       step('Hot Potato group: check applied gains');
       await applied.waitFor({ timeout: 3000 });
       assert.equal(await applied.locator('[data-drill-applied]').count(), 3);
@@ -325,17 +368,17 @@ export async function runDrills(browser) {
         const scene = page.locator(selector);
         await scene.waitFor({ timeout: 3000 });
         step(`${drill}: check animation cast`);
-        await checkAnimationCast(scene, picked);
+        const firstFrame = await readAnimationFrame(page, selector);
+        checkAnimationCast(firstFrame, picked);
         step(`${drill}: check Skip reach`);
         assert.deepEqual(await reachProblems(page, selector, ['[data-drill-skip]']), []);
         step(`${drill}: check canvas motion`);
-        await checkCanvasMoves(page, scene, selector);
+        const movedFrame = await readAnimationFrame(page, selector, firstFrame.pixels);
         step(`${drill}: recheck animation cast`);
-        await page.waitForTimeout(450);
-        await checkAnimationCast(scene, picked);
-        await shot(shotName);
+        checkAnimationCast(movedFrame, picked);
+        await shot(shotName, { animated: true });
         step(`${drill}: tap Skip`);
-        await scene.locator('[data-drill-skip]').tap();
+        await tapSkip(page, scene, drill);
         step(`${drill}: check applied gains`);
         await applied.waitFor();
         const trained = await applied.locator('[data-drill-applied]').evaluateAll(rows => rows.map(row => row.dataset.drillApplied));

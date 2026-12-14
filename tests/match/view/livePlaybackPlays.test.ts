@@ -5,9 +5,11 @@
 // next play-the-ball as the coach's play, and its verdict comes back for the tag over
 // COACH. A side with no plays sees none of it.
 // Seed 2's scrums with a move on were found on the 100m field.
-import '../../helpers/onField100';
+import '../../helpers/stagedReplay';
 import { describe, it, expect, vi } from 'vitest';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
+import { applyTuning } from '../../../src/match/league/tuning';
+import type { ScuffleRecord } from '../../../src/match/league/scuffle';
 import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { sideSheet } from '../../../src/match/balance/measure';
@@ -33,6 +35,46 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
   };
   return new Proxy(base, { get: (t, p) => (p in t ? (t as Record<string | symbol, unknown>)[p] : noop) }) as unknown as LivePlaybackScene & Phaser.Scene;
 }
+
+it('stops even at ×8 for Handbags and restores either side of the whistle (#329)', () => {
+  const undo = applyTuning({ 'scuffle.high': 1, 'scuffle.bigHit': 1, 'scuffle.ruck': 1 });
+  const scuffles: ScuffleRecord = { mode: 'occasional' };
+  const save = vi.fn(() => true);
+  const open = (resumeAt = 0) => new LivePlayback(fakeScene(), {
+    home: sideSheet('H', { rating: 60 }), away: sideSheet('A', { rating: 60 }),
+    seed: 54, weather: 'clear', speed: 8, calls: [], fixture: undefined, overlay: null,
+    closeUpDone: () => {}, scuffles, onProgress: save, resumeAt,
+  });
+  const active = open();
+  try {
+    for (let n = 0; n < 200 && !active.scufflePrompt; n++) active.update(500);
+    const prompt = active.scufflePrompt!;
+    expect(prompt).toBeTruthy();
+    active.update(2_000);
+    expect(active.tick).toBe(prompt.tick);
+    const recovered = open(prompt.tick);
+    expect(recovered.scufflePrompt).toEqual(prompt);
+    recovered.hold();
+    save.mockReturnValueOnce(false);
+    expect(recovered.recordScuffle('away')).toBe(false);
+    expect(scuffles.decision).toBeUndefined();
+    expect(recovered.recordScuffle('away')).toBe(true);
+    expect(scuffles.decision).toEqual({ tick: prompt.tick, winner: 'away' });
+    expect(recovered.recordScuffle('draw')).toBe(false);
+    const replay = open(prompt.tick);
+    expect(replay.scufflePrompt).toBeNull();
+    recovered.release();
+    recovered.update(100);
+    replay.update(100);
+    expect(recovered.tick).toBeGreaterThan(prompt.tick);
+    expect(replay.controlPicture).toEqual(recovered.controlPicture);
+    replay.destroy();
+    recovered.destroy();
+  } finally {
+    active.destroy();
+    undo();
+  }
+});
 
 describe('Skip while a worker is away', () => {
   it.each(['event', 'clock'])('publishes a successful Skip once despite a throwing %s observer', async failure => {

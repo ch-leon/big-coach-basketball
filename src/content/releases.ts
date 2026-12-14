@@ -24,6 +24,10 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+export function newerRelease(candidate: string, installed: string): boolean {
+  return PLAIN_VERSION.test(candidate) && PLAIN_VERSION.test(installed) && compareVersions(candidate, installed) > 0;
+}
+
 function isLine(value: unknown): value is string {
   return typeof value === 'string' && value.trim() === value && value.length > 0 && !/[\r\n]/.test(value);
 }
@@ -66,4 +70,14 @@ export function formatReleaseNotes(
   const limit = STORE_LIMITS[store];
   if (text.length > limit) throw new Error(`Release ${version} exceeds ${limit} characters for ${store}.`);
   return text;
+}
+
+/** Never move the marker backwards, even when a tester installs an older build. */
+export function releaseNotice(seen: string | null, current = APP_VERSION, notes = CHANGELOG) {
+  if (!seen || !PLAIN_VERSION.test(seen)) return { kind: 'baseline' } as const;
+  const entry = notes.find(item => item.version === current);
+  if (!entry || compareVersions(current, seen) <= 0) return { kind: 'skip' } as const;
+  const earlier = notes.filter(item =>
+    compareVersions(item.version, seen) > 0 && compareVersions(item.version, current) < 0).length;
+  return { kind: 'show', entry, earlier } as const;
 }

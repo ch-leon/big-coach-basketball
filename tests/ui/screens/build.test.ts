@@ -16,7 +16,7 @@ describe('Build cards', () => {
     const s = createNewGame('Test', 1101);
     s.competitions = { ...competitions(1, false), leagueCareer: { ...progress(), phase: 'active' } };
     s.facilities = [{ id: 'board', defId: 'sponsorBoard', level: 2, x: 0, y: 0 }];
-    s.clubLoop = { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['boltsAndAll'] } };
+    s.clubLoop = { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: ['boltsAndAll'], renewed: { boltsAndAll: s.season } } };
     s.money = 10_000;
     const paddock = buildCardOffer(FACILITY_CATALOG.trainingPaddock, s);
     expect(paddock.blocked).toBeNull();

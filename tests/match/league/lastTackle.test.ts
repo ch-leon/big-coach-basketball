@@ -2,7 +2,9 @@
 // wide, weighed by zone, style, score and clock and who is on the field; and
 // the early kick on the second-last, called at the play-the-ball.
 // The 'off' fingerprint (pinned from a65edf9) was recorded on the 100m field.
+import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
+import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, kickLean, lastTackleWeights, protectOnLast, runLean, type LastTackleRead } from '../../../src/match/league/lastTackle';
@@ -137,7 +139,7 @@ describe('last tackle: in the sim', () => {
     // a65edf9's, as pinned here.
     // Early DH commitment (#672), attacking structures (#649), the centre shoulder
     // read, later kicking mechanics, kick returns, goal-line stands, the dummy and advantage are off for this historical fingerprint.
-    const restore = applyTuning({ 'chase.on': 0, 'lapse.on': 0, 'scrum.on': 0, 'lastTackle.on': 0, 'heldUp.on': 0, 'live.dhDecisionLeadTicks': 0, 'shapes.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 });
+    const restore = applyTuning({ 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'lastTackle.on': 0, 'heldUp.on': 0, 'live.dhDecisionLeadTicks': 0, 'shapes.on': 0, 'live.centreShoulderTicks': 0, 'longKick.on': 0, 'wingBomb.on': 0, 'secondKicker.on': 0, 'kickReturn.on': 0, 'goalLineStand.on': 0, 'bench.impact.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0, 'penalty.advantageTicks': 0 });
     try {
       expect(play(1)).toEqual(OFF_1);
       expect(play(11)).toEqual(OFF_11);

@@ -8,7 +8,7 @@ import { isOpenCupInstance } from '../systems/openCup';
 import { recoverWeeklyFatigue, weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { cardMotionAvailable, fatigueBarMotion, fatigueSquadMotion } from './cardMotion';
 import { el } from './dom';
-import { LANES } from './screens/lineup';
+import { LANES } from './lanes';
 import { CARD_MOTION } from './tokens';
 
 const limits = WEEKLY_FATIGUE.INJURY_TIERS.map(t => t.above).reverse();
@@ -191,7 +191,7 @@ function ensureFatigueStyles(): void {
 @media (max-width: 760px) {
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-face { display: none; }
   .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-tag { inset-inline-start: 0; inset-block: auto 0; }
-  .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-body { padding: 5px; }
+  .nrl-lineup[data-fatigue] .nrl-pitch-cards .nrl-pcard-body { padding: 5px 5px 14px; }
 }
 ` });
   document.head.append(style);

@@ -753,6 +753,9 @@ describe('Show and Tell (#1001)', () => {
     open();
     const [earned, calledHome, older] = body().querySelectorAll('[data-mission-receipt]');
     expect(earned!.textContent).toContain("and Nan's Scarf");
+    expect(earned!.querySelector('[data-gear-icon="nansScarf"]')?.attrs['aria-hidden']).toBe('true');
+    expect(calledHome!.querySelector('[data-gear-icon]')).toBeNull();
+    expect(older!.querySelector('[data-gear-icon]')).toBeNull();
     expect(calledHome!.querySelector('.nrl-btn')).toBeNull();
     expect(older!.querySelector('.nrl-btn')).toBeNull();
     const action = earned!.querySelector('.nrl-btn')!;

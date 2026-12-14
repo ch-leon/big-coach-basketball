@@ -16,7 +16,7 @@ function league(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState>
   return { ...s, facilities: level ? [office(level)] : [],
     competitions: { leagueCareer: { phase: 'active', scheduleSeed: 4242 } } as unknown as NonNullable<GameState['competitions']>,
     clubLoop: { electrolytes: 0, smarts, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 4 },
-      missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(),
+      missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(), camp: { season: 1, used: 0, startedAt: null },
       supporters: openSupporters(), outreach: openOutreach() }, ...extra };
 }
 

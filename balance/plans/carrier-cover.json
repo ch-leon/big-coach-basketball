@@ -1,0 +1,110 @@
+{
+  "name": "carrier-cover",
+  "description": "Compare projected running lines and early fullback positioning with the original game. Match samples include both orientations.",
+  "seeds": 40,
+  "seedStart": 1,
+  "matchSamples": true,
+  "base": {
+    "lapse.on": 1,
+    "lapse.chance": 0.35,
+    "runningLines.on": 0,
+    "live.fullbackEarlyPull": 0.6
+  },
+  "scenarios": [
+    {
+      "name": "Normal: player v rival",
+      "home": {
+        "squad": "player",
+        "difficulty": "normal"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "normal"
+      },
+      "track": "home",
+      "bothWays": true,
+      "seeds": 100
+    },
+    {
+      "name": "Easy: player v rival",
+      "home": {
+        "squad": "player",
+        "difficulty": "easy"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "easy"
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "Hard: player v rival",
+      "home": {
+        "squad": "player",
+        "difficulty": "hard"
+      },
+      "away": {
+        "squad": "rival",
+        "rivalOf": "hard"
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "even 60 v 60",
+      "home": {
+        "rating": 60
+      },
+      "away": {
+        "rating": 60
+      },
+      "track": "home",
+      "bothWays": true
+    },
+    {
+      "name": "70 v 50",
+      "home": {
+        "rating": 70
+      },
+      "away": {
+        "rating": 50
+      },
+      "track": "home",
+      "bothWays": true
+    }
+  ],
+  "variants": [
+    {
+      "name": "baseline"
+    },
+    {
+      "name": "lines 0.60",
+      "tuning": {
+        "runningLines.on": 1,
+        "live.fullbackEarlyPull": 0.6
+      }
+    },
+    {
+      "name": "lines 0.45",
+      "tuning": {
+        "runningLines.on": 1,
+        "live.fullbackEarlyPull": 0.45
+      }
+    },
+    {
+      "name": "lines 0.35",
+      "tuning": {
+        "runningLines.on": 1,
+        "live.fullbackEarlyPull": 0.35
+      }
+    },
+    {
+      "name": "lines 0.25",
+      "tuning": {
+        "runningLines.on": 1,
+        "live.fullbackEarlyPull": 0.25
+      }
+    }
+  ]
+}

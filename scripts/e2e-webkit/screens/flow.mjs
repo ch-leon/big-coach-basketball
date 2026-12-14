@@ -286,20 +286,68 @@ export async function runFlow(browser, { w: W, h: H, text }) {
       if (label !== want) out.push(`Keep advancing reads "${label}", want "${want}"`);
       out.push(...await flowReach(page, ['[data-keep-advancing]']));
       await shot('n4-keep-advancing');
-      const stopsBefore = await page.evaluate(() => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent));
-      await tap('[data-keep-advancing]');
-      await page.waitForTimeout(200);
-      // An Open Cup entry window closing in this run's weeks asks first, like the ×4 pick above; carry on.
-      if (await page.locator('[data-skip-events]').count()) await tap('[data-skip-events]');
-      if (await page.locator('[data-advance-confirm], [data-advance-ask]').count()) out.push('Keep advancing asked again');
-      await idle();
-      await page.waitForTimeout(400);
+      const keep = page.locator('[data-keep-advancing]');
+      const box = await keep.boundingBox();
+      if (!box) return [...out, 'Keep advancing has no tap target'];
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const trace = await keep.evaluateHandle((button, { x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        const seen = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+        const trace = {
+          hit: hit?.outerHTML.slice(0, 160), clicked: false,
+          before: [...document.querySelectorAll('.nrl-toast-text')].map(t => t.textContent),
+          // Cards already on screen do not count as this run's stop.
+          cards: [...document.querySelectorAll('[data-decisions] .nrl-event-card')].filter(seen).map(c => c.textContent),
+        };
+        button.addEventListener('click', () => { trace.clicked = true; }, { once: true });
+        return trace;
+      }, point);
+      await page.touchscreen.tap(point.x, point.y);
+      // An idle dock alone can be the frame before resume starts. Wait for
+      // the destination or a visible stop, handling the Cup prompt on the way.
+      const deadline = Date.now() + 120000; // Same budget as idle(), shared across the Cup prompt.
+      const outcome = () => page.waitForFunction(({ trace, goal }) => {
+        if (document.querySelector('[data-skip-events]')) return 'cup';
+        if (document.querySelector('[data-advance-confirm], [data-advance-ask]')) return 'asked';
+        if (document.querySelector('.nrl-dock[data-advancing]')) return false;
+        if (window.__nrlState().week === goal) return 'done';
+        const visible = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+        if ([...document.querySelectorAll('[data-decisions] .nrl-event-card')].some(c => visible(c) && !trace.cards.includes(c.textContent))) return 'card';
+        return [...document.querySelectorAll('.nrl-toast-text')].find(t =>
+          visible(t) && t.textContent.startsWith('Stopped after') && !trace.before.includes(t.textContent)
+        )?.textContent;
+      }, { trace, goal: from + 4 }, { timeout: Math.max(1, deadline - Date.now()) }).then(result => result.jsonValue());
+      let result = '';
+      try {
+        result = await outcome();
+        if (result === 'cup') {
+          await tap('[data-skip-events]');
+          await page.locator('[data-skip-events]').waitFor({ state: 'hidden' });
+          result = await outcome();
+        }
+      } catch (error) {
+        // Another kind of stop (an injury or contract prompt) shows no toast or card: report it and carry on.
+        if (!/Timeout/.test(String(error))) throw error;
+        out.push('Keep advancing neither finished nor showed a stop within 120 seconds');
+      } finally {
+        if (await week() === at) {
+          const details = await trace.evaluate(t => ({
+            hit: t.hit, clicked: t.clicked, keepPresent: !!document.querySelector('[data-keep-advancing]'),
+            advancing: !!document.querySelector('.nrl-dock[data-advancing]'),
+            fresh: [...document.querySelectorAll('.nrl-toast-text')].map(e => e.textContent).filter(s => !t.before.includes(s)),
+            dialog: document.querySelector('.nrl-dialog-region')?.innerText,
+          }));
+          rec.notes.push(`No movement at W${at}: ${JSON.stringify(details)}`);
+        }
+        await trace.dispose();
+      }
+      if (result === 'cup') out.push('Open Cup prompt still present after skipping');
+      if (result === 'asked') out.push('Keep advancing asked again');
       const end = await week();
-      // The run's own stop toast, not the one from the stop before it.
-      const stopped = await page.evaluate((seen) => [...document.querySelectorAll('.nrl-toast-text')].map((t) => t.textContent).find((t) => t.startsWith('Stopped after') && !seen.includes(t)) ?? '', stopsBefore);
+      const stopped = typeof result === 'string' && result.startsWith('Stopped after') ? result : '';
       rec.notes.push(`Keep advancing → W${end}${stopped ? ` (${stopped})` : ''}`);
       // Another stop (a card, an injury, a contract) ends it early by design; otherwise it reaches the same end.
-      if (end !== from + 4 && !stopped && !(await page.locator('[data-decisions] .nrl-event-card').count())) out.push(`Keep advancing ended at W${end}, want W${from + 4}`);
+      if (end !== from + 4 && !stopped && result !== 'card') out.push(`Keep advancing ended at W${end}, want W${from + 4}`);
       return out;
     }
     return [...out, 'no ×4 run stopped on a new card'];

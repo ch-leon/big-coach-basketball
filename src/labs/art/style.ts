@@ -48,4 +48,69 @@ html,body { overflow: auto; height: auto; min-height:100%; background:#101b28; }
 @media (max-width:700px) { .art-lab { padding:16px 12px; } .art-lab h1 { font-size:32px; } .art-lab header { margin-bottom:16px; } .art-lab .stage { grid-template-columns:1fr; } .art-lab .pitch { height:220px; } .art-lab .workbench { grid-template-columns:1fr; gap:22px; } .art-lab .intro { max-width:250px; } }
 @media (max-height:500px) and (min-width:701px) { .art-lab { padding:10px 16px 24px; } .art-lab header { margin-bottom:9px; } .art-lab h1 { font-size:28px; } .art-lab .eyebrow,.art-lab .intro { display:none; } .art-lab .topline { margin-bottom:7px; } .art-lab .pitch { height:205px; } .art-lab .transport { margin-top:8px; padding-bottom:7px; } .art-lab .beats { margin-bottom:16px; } }
 @media (max-height:500px) and (min-width:701px) { .art-lab.recognition .pitch { height:340px; } }
+
+/* Study 06. Only the fields reflow. Each player has the match's off-centre pivot. */
+body:has(> .art-lab.chibi) { overflow:visible; }
+.art-lab.chibi { --gold:#9ff6d8; --line:#33495b; font-family:Inter,'IBM Plex Sans',sans-serif; }
+.chibi .eyebrow,.chibi .drawing-options span,.chibi figcaption span { font:600 11px 'JetBrains Mono','IBM Plex Mono',monospace; letter-spacing:1px; text-transform:uppercase; }
+.chibi h1,.chibi figcaption { font:700 46px/1.1 Oswald,'Barlow Condensed',sans-serif; text-transform:uppercase; }
+.chibi h1 { color:#fff9e9; }
+.chibi header a { flex:none; }
+.chibi button { font:600 14px Inter,'IBM Plex Sans',sans-serif; }
+.chibi .mode-switch { padding-bottom:15px; border-bottom:1px solid var(--line); }
+.chibi .drawing-options,.chibi .drawing-options div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.chibi .drawing-options { justify-content:space-between; margin:16px 0; gap:10px; }
+.chibi .drawing-options span { color:var(--muted); margin-right:6px; }
+.chibi .drawing-options button { min-width:50px; background:#162635; }
+.chibi .drawing-options button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#1e3d41; }
+.chibi .actual-size,.chibi .detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.chibi .actual-size { --scale:1; position:sticky; top:0; z-index:2; padding-bottom:12px; background:#101b28; }
+.chibi figure { overflow:hidden; border:1px solid var(--line); border-radius:8px; background:#1c2c3d; }
+.chibi figcaption { display:flex; justify-content:space-between; align-items:center; padding:10px 15px; font-size:21px; letter-spacing:.5px; }
+.chibi figcaption span { color:var(--muted); }
+.chibi .actual-size figure:last-child figcaption { color:var(--gold); }
+.chibi .turf { display:flex; background:var(--grass) #578c52; padding:9px 0; image-rendering:pixelated; }
+.chibi .detail-grid { --scale:var(--zoom); grid-template-columns:repeat(4,minmax(0,1fr)); }
+.chibi .detail-grid .turf { background-size:384px 192px; padding:12px 0; margin-bottom:40px; }
+.chibi .carrier { flex:1; position:relative; height:calc(var(--scale) * var(--frame-h)); }
+.chibi .carrier::before { content:''; position:absolute; top:calc(var(--scale) * (var(--foot) - 2px)); left:50%; transform:translateX(-50%); border-radius:50%; background:#12333070; width:calc(24px * var(--scale)); height:calc(5px * var(--scale)); }
+.chibi .carrier canvas { position:absolute; left:calc(50% - var(--scale) * var(--centre)); width:calc(var(--scale) * var(--frame-w)); height:100%; transform-origin:calc(var(--scale) * var(--centre)) calc(var(--scale) * var(--foot)); }
+.chibi .face-left canvas { transform:scaleX(-1); }
+.chibi .detail-grid .carrier::after { position:absolute; left:0; right:0; bottom:-40px; font-size:12px; font-weight:600; text-align:center; content:'Released'; }
+.chibi .detail-grid [data-version=chibi]::after { color:var(--gold); content:'Chibi'; }
+.chibi .magnified .detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.chibi .note { margin:14px 0; }
+@media (max-width:1060px) {
+  .chibi .detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .chibi .magnified .detail-grid { grid-template-columns:1fr; }
+}
+@media (max-width:750px) {
+  .chibi h1 { font-size:34px; }
+  .chibi .mode-switch { gap:5px; }
+  .chibi button { font-size:13px; padding:7px 9px; }
+  .chibi .drawing-options span { display:none; }
+  .chibi .drawing-options { justify-content:flex-start; gap:8px 14px; }
+  .chibi .actual-size,.chibi .detail-grid { gap:6px; }
+  .chibi figcaption { font-size:18px; padding:8px 10px; }
+}
+@media (max-width:515px) {
+  .chibi h1 { font-size:clamp(26px,8vw,34px); }
+  .chibi .mode-switch { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .chibi .mode-switch button { grid-column:span 2; padding-inline:3px; font:600 15px Oswald,'Barlow Condensed',sans-serif; }
+  .chibi .mode-switch button:nth-child(-n+2) { grid-column:span 3; }
+  .chibi .detail-grid { grid-template-columns:1fr; }
+  .chibi .drawing-options div:first-child { width:100%; }
+  .chibi .drawing-options div:first-child button { flex:1; }
+  .chibi .drawing-options { justify-content:space-between; }
+  .chibi .magnified .detail-grid .turf { flex-direction:column; gap:60px; margin:0; padding-bottom:48px; }
+  .chibi .magnified .detail-grid .carrier { flex:none; }
+  .chibi .magnified .detail-grid .carrier::after { bottom:-48px; line-height:36px; background:#1c2c3d; }
+}
+@media (max-height:500px) and (min-width:701px) {
+  .chibi h1 { font-size:28px; }
+  .chibi .mode-switch { padding-bottom:7px; margin-bottom:0; }
+  .chibi .drawing-options { margin:7px 0; }
+  .chibi figcaption { padding:5px 10px; font-size:16px; }
+  .chibi .actual-size { padding-bottom:6px; }
+}
 `;

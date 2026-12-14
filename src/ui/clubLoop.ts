@@ -3,7 +3,9 @@
 // price. Drills spend Protein and Electrolytes, so the bank beside them shows those
 // two; Stage 2's Supporters screen shows Snags (#987). The icons are drawn in code
 // like the rest of the art.
-import { GEAR_IDS, gearDef, type GearId } from '../data/gear';
+import { drawGearIcon } from '../art/gearIcons';
+import { encodeCanvas } from '../art/portrait';
+import { gearDef, type GearId } from '../data/gear';
 import { CURRENCY_LABEL, type ClubCurrency } from '../data/facility';
 import { el } from './dom';
 
@@ -65,61 +67,27 @@ const ICON_SVG: Record<Resource, string> = {
   snags: pixelIcon(ICON_GRID.snags, ICON_FILL.snags),
 };
 
-// The items use the same pixel grid as the currencies. The locked shelf
-// keeps only the outline pixels, so each item still has its own silhouette.
-const GEAR_ART: Record<GearId, { grid: string[]; body: string; light: string }> = {
-  nogginBucket: { body: '#e47b2e', light: '#ffcb70', grid: [
-    '..oooo..', '.ohbhbo.', 'obbhbbbo', 'obobbobo', 'obhbbhbo',
-    'obboobbo', 'obobbobo', '.obbbbo.', '..oooo..', '........',
-  ] },
-  quietMouthguard: { body: '#e87d9b', light: '#ffd1d9', grid: [
-    '........', '........', '........', '.oo..oo.', 'ohooooho',
-    'obboobbo', '.obhhbo.', '..oooo..', '........', '........',
-  ] },
-  whiteBoots: { body: '#e9edf4', light: '#ffffff', grid: [
-    '........', '........', '.....oo.', '...oohbo', '..obohbo',
-    '.obhbbbo', 'obbbbbbo', 'oooooooo', '.o.o..o.', '........',
-  ] },
-  moonBoot: { body: '#8896b0', light: '#d7edf6', grid: [
-    '...oooo.', '...ohbo.', '...obbo.', '...ohbo.', '...obbo.',
-    '..oohbo.', '.oobbbo.', 'obbbbbo.', 'ooooooo.', '........',
-  ] },
-  scrumCap: { body: '#4c80d4', light: '#add6ff', grid: [
-    '...ooo..', '..ohhbo.', '.obobboo', 'obobobbo', 'obbbbooo',
-    'obbbbo..', '.obobo..', '..oboo..', '...oo...', '........',
-  ] },
-  sportsStoreSpecials: { body: '#36aa80', light: '#d1f28b', grid: [
-    '........', '........', '....ooo.', '...obbo.', '...ohboo',
-    '..ohbobo', '.ohbbbbo', 'obbbbbbo', 'oooooooo', 'o..o..o.',
-  ] },
-  strappingTape: { body: '#caa681', light: '#ffdfba', grid: [
-    '........', '...ooo..', '..ohhbo.', '.oh..bbo', '.ob..bbo',
-    '.obhhbbo', '.obbbbo.', '..oooo..', '.ohoo...', '.ooo....',
-  ] },
-  nansScarf: { body: '#ad68c3', light: '#ffac88', grid: [
-    '...oooo.', '..ohbbho', '..o.ohbo', '...ohbo.', '..ohbo..',
-    '.ohbhoo.', '.obohbo.', 'oo.ohbo.', '...obbo.', '...o.o..',
-  ] },
-  goldLaces: { body: '#e6a945', light: '#fff0a8', grid: [
-    '........', '.oo..oo.', 'ohboohbo', 'obohhobo', '.oohhoo.',
-    '..obbo..', '.ob..bo.', 'oho..oho', 'oo....oo', '........',
-  ] },
-};
-const GEAR_SVG = Object.fromEntries(GEAR_IDS.map(id => {
-  const { grid, body, light } = GEAR_ART[id];
-  return [id, {
-    colour: pixelIcon(grid, { o: '#3b4860', b: body, h: light }),
-    outline: pixelIcon(grid, { o: '#8792a6' }),
-  }];
-})) as Record<GearId, { colour: string; outline: string }>;
+const gearImages = new Map<string, string>();
 
-export function gearIcon(id: GearId, opts: { locked?: boolean; label?: boolean } = {}): HTMLElement {
+/** A named badge when it stands alone on a wearer, silent next to the item name. */
+export function gearIcon(id: GearId, opts: { locked?: boolean; label?: boolean; size?: 16 | 48 } = {}): HTMLElement {
   ensureLoopStyles();
+  const size = opts.size ?? 16;
+  const key = `${id}:${size}:${!!opts.locked}`;
+  let src = gearImages.get(key);
+  if (src === undefined) {
+    src = encodeCanvas(drawGearIcon(id, size, opts.locked));
+    gearImages.set(key, src);
+  }
   const name = gearDef(id).name;
-  return el('span', {
-    class: 'nrl-loop-icon nrl-gear-icon',
-    html: opts.locked ? GEAR_SVG[id].outline : GEAR_SVG[id].colour,
-    attrs: opts.label ? { role: 'img', 'aria-label': `Wearing ${name}`, title: name, 'data-worn-gear': id } : { 'aria-hidden': 'true' },
+  return el('img', {
+    class: 'nrl-gear-icon',
+    attrs: {
+      src, width: String(size), height: String(size), draggable: 'false', 'data-gear-icon': id,
+      ...(opts.label
+        ? { alt: `Wearing ${name}`, title: name, 'data-worn-gear': id }
+        : { alt: '', 'aria-hidden': 'true' }),
+    },
   });
 }
 
@@ -157,8 +125,9 @@ export function ensureLoopStyles(): void {
 
 export const LOOP_CSS = `
 .nrl-loop-icon { display: inline-flex; width: 0.8em; height: 1em; flex: 0 0 auto; vertical-align: -0.15em; }
-.nrl-gear-icon { width: 1.15em; height: 1.3em; }
-.nrl-pcard-name .nrl-gear-icon, .nrl-lineup-row-name .nrl-gear-icon { margin-inline-end: 0.25em; }
+.nrl-gear-icon { image-rendering: pixelated; flex: none; vertical-align: middle; }
+.nrl-gear-icon[width="16"] { width: max(16px, 1.15em); height: auto; margin-inline-end: .25em; }
+.nrl-row-who > .nrl-gear-icon { margin-inline-end: 0; }
 .nrl-loop-icon svg { width: 100%; height: 100%; display: block; }
 .nrl-loop-amount { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 /* The usual figure, where a sponsor's perk changed it (#1021). */

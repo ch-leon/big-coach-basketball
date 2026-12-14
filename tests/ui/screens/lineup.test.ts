@@ -129,3 +129,37 @@ describe('a short bench with a free reserve', () => {
     expect(summary!.textContent).toMatch(/fit/);
   });
 });
+
+describe('Fit by kickoff', () => {
+  it('tags and counts a returning starter, keeps him in Auto pick and previews no fill', () => {
+    const s = getState();
+    const id = s.lineup.starters[0]!;
+    setState({ facilities: [], squad: s.squad.map(p => p.id === id ? { ...p, injuredWeeks: 1 } : p) });
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    const card = body.querySelector('[data-spot="s0"]')!;
+    expect(card.textContent).toContain('Fit by kickoff');
+    expect(card.attrs['data-out']).toBeUndefined();
+    const summary = body.querySelector('.nrl-squad-summary-copy')!;
+    expect(summary.textContent).toContain(`${s.squad.length}/${s.squad.length} fit`);
+    expect(summary.textContent).not.toContain('on the day');
+    body.querySelector('[data-auto-pick]')!.click();
+    expect(getState().lineup.starters).toContain(id);
+    expect(getState().squad.find(p => p.id === id)?.injuredWeeks).toBe(1);
+  });
+
+  it('allows a returning player in the swap list but keeps a longer injury out', () => {
+    const s = getState();
+    const [, back, out] = s.lineup.starters;
+    setState({ facilities: [], squad: s.squad.map(p => ({ ...p, injuredWeeks: p.id === back ? 1 : p.id === out ? 2 : 0 })) });
+    openLineupScreen();
+    const body = document.body as unknown as StubNode;
+    body.querySelector('[data-swap-start]')!.click();
+    body.querySelector('[data-spot="s0"]')!.click();
+    const row = body.querySelector(`[data-player="${back}"]`)!;
+    expect(row.textContent).toContain('Fit by kickoff');
+    expect(body.querySelector(`[data-player="${out}"]`)!.textContent).toContain('Out 2w');
+    row.click();
+    expect(getState().lineup.starters[0]).toBe(back);
+  });
+});

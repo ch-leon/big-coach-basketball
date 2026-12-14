@@ -6,6 +6,8 @@ import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { PAYWALL_TEXT, buildLogin, buildPaywall, tierCards, type PaywallOptions } from '../../src/ui/screens/paywall';
 import { showTitleFlow } from '../../src/ui/title';
+import { APP_VERSION } from '../../src/content/releases';
+import { LAST_SEEN_VERSION_KEY } from '../../src/core/storageKeys';
 import {
   EntitlementService, LocalStubProvider, getEntitlementService, __resetEntitlementService,
 } from '../../src/commercial/entitlements';
@@ -298,7 +300,7 @@ describe('the title screen entries (#364)', () => {
     expect(root.querySelector('[data-nrl-full-game]')!.textContent).toBe('Get the full game');
   });
 
-  it('with the flag off: no entry, no extra CSS, no key written', () => {
+  it('with the flag off: no entry, no extra CSS, only the release baseline written', () => {
     __setCommercial(false);
     const root = title();
     expect(root.querySelector('[data-nrl-login]')).toBeNull();
@@ -306,6 +308,7 @@ describe('the title screen entries (#364)', () => {
     expect(root.words()).not.toMatch(/log in|full game/i);
     const style = root.all().find((n) => n.tagName === 'STYLE')!;
     expect(style.textContent).not.toContain('nrl-title-buy');
-    expect(storage.writes).toEqual([]);
+    expect(storage.writes).toEqual([LAST_SEEN_VERSION_KEY]);
+    expect(storage.getItem(LAST_SEEN_VERSION_KEY)).toBe(APP_VERSION);
   });
 });

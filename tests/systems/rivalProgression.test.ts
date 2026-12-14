@@ -15,7 +15,16 @@ describe('rival progression across seasons (#542)', () => {
         for (let week = 0; week < WEEKS_PER_SEASON; week++) {
           clubs = developRivalsWeek(clubs, rng);
           for (const p of clubs.flatMap(c => c.squad!)) {
-            for (const key of shownStats(p.position)) expect(p.stats[key]).toBeLessThanOrEqual(p.ceilings[key]!);
+            for (const key of shownStats(p.position)) {
+              const value = p.stats[key];
+              const ceiling = p.ceilings[key];
+              if (!Number.isFinite(value) || ceiling === undefined || !Number.isFinite(ceiling) || value > ceiling) {
+                throw new Error(
+                  `Seed ${seed}, year ${year + 1}, week ${week + 1}, ${p.id} ${key} ` +
+                  `expected a finite stat at or below a finite ceiling, got ${value} with ceiling ${ceiling}`,
+                );
+              }
+            }
           }
         }
         means.push(rivalMeanStrength(clubs));

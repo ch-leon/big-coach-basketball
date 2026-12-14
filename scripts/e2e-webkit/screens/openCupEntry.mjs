@@ -385,7 +385,11 @@ export async function runOpenCupEntry(browser) {
       await inspectOffer(page);
       assert(/The Noggin Bucket.*one week shorter/s.test(await page.locator(DIALOG).innerText()),
         'Open Cup entry did not show the gear prize and its effect');
+      const prizeIcon = page.locator(`${DIALOG} [data-gear-icon="nogginBucket"]`);
+      assert(await prizeIcon.count() === 1, 'Missing the Open Cup item on the offer');
       await shot('offer');
+      await prizeIcon.scrollIntoViewIfNeeded();
+      await shot('gear-prize');
       await exerciseFailedSaves(page);
       await page.locator(action('decline')).tap();
       await closeCup(page);
@@ -420,6 +424,7 @@ export async function runOpenCupEntry(browser) {
       await squadMenu(page, '[data-squad-kit-bag]');
       const bag = page.locator('[data-kit-bag]');
       const helmet = bag.locator('button[data-kit-item="nogginBucket"]');
+      assert(await helmet.locator('[data-gear-icon="nogginBucket"]').count() === 1, 'Wrong item for a played Cup win');
       await helmet.tap();
       const wearer = bag.locator('[data-kit-player]').first();
       const playerId = await wearer.getAttribute('data-kit-player');

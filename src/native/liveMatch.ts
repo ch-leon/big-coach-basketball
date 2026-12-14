@@ -8,9 +8,8 @@
 // the scene torn down) ends it at once. Nothing here is timed: an update is sent when
 // the game says something happened, never on a clock (§6).
 //
-// Events that arrive together (one tick, or Skip to full time and a resumed match's
-// catch-up, which arrive in one go) are folded into one update, sent once the burst is
-// over: a microtask, not a timer, so the burst is exactly the synchronous run of emits.
+// A saved match starts the activity at its restored position. Live events arriving
+// together (one tick, or Skip to full time) are folded into one update in a microtask.
 //
 // The plugin copes with Live Activities being off or refused: every call resolves, and
 // a failure is swallowed here too. Once a start comes back not started, nothing more is
@@ -19,7 +18,7 @@
 
 import type { Events } from '../core/events';
 import type { MatchEvent } from '../sim/events';
-import { finishTicker, foldBurst, startTicker, type Ticker, type TickerAlert, type TickerAttributes, type TickerContent } from './liveMatchTicker';
+import { finishTicker, foldBurst, restoreTicker, startTicker, type Ticker, type TickerAlert, type TickerAttributes, type TickerContent } from './liveMatchTicker';
 
 /** The Swift plugin's methods (LiveMatchPlugin.swift). */
 export interface LiveMatchNative {
@@ -31,7 +30,7 @@ export interface LiveMatchNative {
 
 /** The slice of the bus this listens on. */
 export interface LiveMatchBus {
-  on<K extends 'match:started' | 'match:event' | 'match:finished' | 'match:parked'>(k: K, fn: (p: Events[K]) => void): () => void;
+  on<K extends 'match:started' | 'match:resumed' | 'match:event' | 'match:finished' | 'match:parked'>(k: K, fn: (p: Events[K]) => void): () => void;
 }
 
 export interface LiveMatchDeps {
@@ -47,6 +46,7 @@ export interface LiveMatchDeps {
 export function installLiveMatch(deps: LiveMatchDeps): () => void {
   const { native } = deps;
   let ticker: Ticker | null = null;
+  let resumeFixture: Events['match:started']['fixture'] | null = null;
   let pending: MatchEvent[] = [];
   let scheduled = false;
   /** Bumped when a match ends, so a left-over flush or leave hook does nothing to the next one. */
@@ -68,41 +68,54 @@ export function installLiveMatch(deps: LiveMatchDeps): () => void {
   };
   const end = (): void => {
     match++;
-    if (!ticker) return;
+    const hasActivity = ticker !== null && resumeFixture === null;
     ticker = null;
+    resumeFixture = null;
     pending = [];
-    quiet(native.endMatch());
+    if (hasActivity) quiet(native.endMatch());
+  };
+  const startActivity = (t: Ticker): void => {
+    const id = match;
+    // Refused (Live Activities off, or the system said no): send nothing more for this match.
+    const notStarted = (): void => {
+      if (id !== match) return;
+      ticker = null;
+      pending = [];
+    };
+    native.startMatch({ attributes: t.attributes, content: t.content }).then((r) => {
+      if (!r.started) notStarted();
+    }, notStarted);
   };
 
   const offs = [
-    deps.bus.on('match:started', ({ home, away, live }) => {
+    deps.bus.on('match:started', ({ fixture, home, away, live }) => {
       end();
       const t = startTicker({ home, away, mine: live.coachSide ?? live.planSide }, deps.halfMinutes());
       if (!t) return;
       ticker = t;
       const id = match;
-      // Refused (Live Activities off, or the system said no): send nothing more for this match.
-      const notStarted = (): void => {
-        if (id !== match) return;
-        ticker = null;
-        pending = [];
-      };
-      native.startMatch({ attributes: t.attributes, content: t.content }).then((r) => {
-        if (!r.started) notStarted();
-      }, notStarted);
+      if (live.resumeAt) resumeFixture = fixture;
+      else startActivity(t);
       deps.onMatchLeft(() => {
         if (id === match) end();
       });
     }),
+    deps.bus.on('match:resumed', ({ fixture, events, clock }) => {
+      // MatchScene hands the same fixture object from match:started to its playback.
+      if (!ticker || fixture !== resumeFixture) return;
+      ticker = restoreTicker(ticker, events, clock.minute);
+      resumeFixture = null;
+      startActivity(ticker);
+    }),
     deps.bus.on('match:event', (ev) => {
-      if (!ticker) return;
+      if (!ticker || resumeFixture) return;
       pending.push(ev);
       if (scheduled) return;
       scheduled = true;
       queueMicrotask(flush);
     }),
     deps.bus.on('match:finished', ({ result }) => {
-      if (!ticker) return;
+      if (!ticker || resumeFixture) return;
       // The whistle's own event is usually still in the burst: fold it first.
       flush();
       if (!ticker) return;

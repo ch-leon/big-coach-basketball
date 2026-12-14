@@ -27,6 +27,7 @@ export interface MomentumSample {
 
 /** One event folded in, as MatchRecorder.add does: try / big hit / error move it, a new set decays it. */
 export function foldMomentum(m: number, kind: MatchEvent['kind'], actorIsHome: boolean): number {
+  if (kind === 'scuffle-win') return applyMomentumEvent(m, 'big-hit', actorIsHome);
   if (kind === 'try' || kind === 'big-hit' || kind === 'error') return applyMomentumEvent(m, kind, actorIsHome);
   if (kind === 'set-start') return decayMomentum(m);
   return m;

@@ -38,6 +38,13 @@ class CalledOffload extends LiveSim {
       other: this.at(this.attacking, 3).target, second: supportSpots(this.prop.body.pos, this.dir)[1],
     };
   }
+  tiedSupportTargets() {
+    const runners = this.side(this.attacking).slice(1, 4);
+    for (const p of runners) p.body.pos = { x: 50 - 3 * this.dir, y: 38 };
+    this.assignTargets();
+    return { targets: runners.map(p => p.target), spot: supportSpots(this.prop.body.pos, this.dir)[1] };
+  }
+
   targetAtRelease() {
     const { receiver: i } = this.offloadTarget(this.prop);
     return i === null ? null : this.players[i]!.slot;
@@ -97,6 +104,11 @@ describe('Card Week called offload (#944)', () => {
     expect(fb).toEqual(expected);
     expect(other).toEqual(second);
     expect(new CalledOffload(side, false).targets().fb).not.toEqual(expected);
+  });
+  it.each(['home', 'away'] as const)('keeps tied ordinary %s support runners in field order', side => {
+    const { targets, spot } = new CalledOffload(side, false).tiedSupportTargets();
+    expect(targets.slice(0, 2)).toEqual([spot, spot]);
+    expect(targets[2]).not.toEqual(spot);
   });
   it.each(['home', 'away'] as const)('prefers the legal %s fullback only at a called contact', side => {
     const sim = new CalledOffload(side);

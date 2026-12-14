@@ -56,11 +56,17 @@ export function placeCardMotionPiece(layer: HTMLElement, node: HTMLElement, box:
   return holder;
 }
 
-function playOverlay(layer: HTMLElement, animations: Animation[]): Playback {
+function playOverlay(layer: HTMLElement, animations: Animation[], signal?: AbortSignal, onStop?: () => void): Playback {
+  let stopped = false;
   const skip = (): void => {
+    if (stopped) return;
+    stopped = true;
+    signal?.removeEventListener('abort', skip);
+    onStop?.();
     for (const animation of animations) animation.cancel();
     layer.remove();
   };
+  signal?.addEventListener('abort', skip, { once: true });
   void Promise.allSettled(animations.map(animation => animation.finished)).then(skip);
   return { active: () => layer.isConnected, skip };
 }
@@ -72,6 +78,7 @@ function flash(layer: HTMLElement, box: DOMRect, name: string, delay: number, du
 }
 
 function deckOffset(box: DOMRect): string {
+  // Allow half the scrollbar width at the deck edge, keeping the 12px inset on phones.
   const pad = Math.max(12, (innerWidth - document.documentElement.clientWidth) / 2);
   return `translate(${Math.max(0, innerWidth - pad - box.right)}px, ${-box.top}px) rotate(14deg)`;
 }
@@ -151,7 +158,17 @@ export function revealCards(
       );
     }
   }
-  return playOverlay(layer, animations);
+  // Initial scripted focus can also match :focus-visible. Only follow navigation during this reveal.
+  const listeners = new AbortController();
+  const options = { capture: true, signal: listeners.signal };
+  const playback = playOverlay(layer, animations, undefined, () => listeners.abort());
+  let tabbing = false;
+  document.addEventListener('keydown', event => { tabbing = event.key === 'Tab'; }, options);
+  document.addEventListener('keyup', () => { tabbing = false; }, options);
+  document.addEventListener('focus', event => {
+    if (tabbing && cards.some(({ face }) => face === event.target)) playback.skip();
+  }, options);
+  return playback;
 }
 
 function travel(from: DOMRect, to: DOMRect, scale: number, lift = 0): string {
@@ -171,11 +188,13 @@ function ring(layer: HTMLElement, box: DOMRect, colour: string, delay: number, d
  * The card lifts (lift), then arcs and shrinks into `slot` (take), which rings once (slotRing).
  * `wait` holds the card where it was first; `stamp` lands a word on it then (stamp, overshoot),
  * as a signing stamps SIGNED (docs/specs/recruit-redesign.md §6). `minScale` lets a small dock
- * tab take the card down to its size. Returns when the take ends, in ms from now, or undefined.
+ * tab take the card down to its size. A signal cancels this take. Returns when the take ends,
+ * in ms from now, or undefined.
  */
 export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement | null | undefined, colour: string,
-  { wait = 0, stamp, minScale = .6 }: { wait?: number; stamp?: { text: string; at: number }; minScale?: number } = {}): number | undefined {
-  if (!source) return;
+  { wait = 0, stamp, minScale = .6, signal }:
+    { wait?: number; stamp?: { text: string; at: number }; minScale?: number; signal?: AbortSignal } = {}): number | undefined {
+  if (!source || signal?.aborted) return;
   const destination = slot?.getBoundingClientRect();
   const realSlot = destination?.width && destination.height;
   const box = realSlot ? destination : new DOMRect(innerWidth / 2 - 21, innerHeight - 125, 42, 58);
@@ -202,7 +221,7 @@ export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement |
   }
   if (illustrated) animations.push(animateCardUi(illustrated, 'card-hand-slot', fadeOut, motion.slotRing,
     { delay: finish, fade: fadeOut }));
-  playOverlay(layer, animations);
+  playOverlay(layer, animations, signal);
   return wait + motion.lift + motion.take;
 }
 
@@ -281,13 +300,16 @@ export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[],
     grid.append(lane);
     const delay = ice ? index * motion.laneGap : 0;
     const duration = ice ? motion.wash : motion.recovery;
-    for (const player of players) {
+    // The overlay is inert and fades quickly, so keep each lane readable without scrolling.
+    const shown = ice ? players : players.slice(0, 5);
+    for (const player of shown) {
       const fill = el('span', { attrs: { style: `width:${100 * player.after / WEEKLY_FATIGUE.MAX}%` } });
       lane.append(el('div', { class: 'nrl-card-motion-fatigue-player' },
         el('span', { text: player.name }), el('span', { text: String(player.after) }),
         el('span', { class: 'nrl-card-motion-fatigue-track' }, fill)));
       animations.push(fatigueBarMotion(fill, player.before, player.after, delay, duration));
     }
+    if (players.length > shown.length) lane.append(el('span', { text: `+${players.length - shown.length} more` }));
     if (ice) {
       const wash = el('div', { class: 'nrl-card-motion-wash' });
       lane.append(wash);

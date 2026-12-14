@@ -54,7 +54,7 @@ export function previewWeeklyFatigue(
   let projected = state;
   for (let week = state.week; week <= (league?.slot ?? eventWeek ?? 0); week++) {
     // Save & exit can return to the club with this week's recovery already applied.
-    if (week !== state.week || !currentWeekRecovered) projected = recoverWeeklyFatigue(projected);
+    if (week !== state.week || !currentWeekRecovered) projected = recoverWeeklyFatigue(projected, week === state.week);
     const away = new Set(reservations.filter(r => reservationCovers(r, week)).map(r => r.playerId));
     if (league?.slot === week) {
       result.kickoff = projected.cardWeek!.weeklyFatigue;

@@ -9,6 +9,9 @@
 // hud.ts, restyled by the stylesheet below and dom.ts's. The pill and dot colours are the
 // tokens' (tokens.ts); a pill is its colour at 12% on the background with a 45% edge.
 
+import { encodeCanvas } from '../art/portrait';
+import { drawSkillIcon } from '../art/skillIcons';
+import type { PlayerStats } from '../core/state';
 import { STAT_MAX } from '../config';
 import { button, closeModal, el, ensureStyles, openModal } from './dom';
 
@@ -83,8 +86,24 @@ export function starsEl(stars: number, opts: { size?: number; class?: string } =
 
 // ── Stat tile ─────────────────────────────────────────────────────────────────────────
 
+const skillImages = new Map<keyof PlayerStats | 'captain', string>();
+
+/** The caller supplies the visible stat or role and keeps its own caption. */
+export function skillIcon(key: keyof PlayerStats | 'captain'): HTMLImageElement {
+  ensurePartsStyles();
+  let src = skillImages.get(key);
+  if (src === undefined) {
+    src = encodeCanvas(drawSkillIcon(key, 16));
+    skillImages.set(key, src);
+  }
+  return el('img', { class: 'nrl-skill-icon', attrs: {
+    src, alt: '', width: '16', height: '16', draggable: 'false', 'aria-hidden': 'true', 'data-skill-icon': key,
+  } });
+}
+
 /** One of a player's four shown stats (shownStats): its value and its ceiling (p.ceilings). */
 export interface StatTileIn {
+  key: keyof PlayerStats;
   label: string;
   value: number;
   /** The most the stat can grow to; the faint bar. Omitted: no ceiling shown. */
@@ -112,7 +131,7 @@ export function statTile(s: StatTileIn): HTMLElement {
   track.append(fill);
   const spoken = s.ceiling !== undefined ? `${s.label} ${Math.round(s.value)}, can reach ${Math.round(s.ceiling)}` : `${s.label} ${Math.round(s.value)}`;
   const tile = el('div', { class: 'nrl-stat-tile', attrs: { role: 'group', 'aria-label': s.focus ? `${spoken}, training focus` : spoken } },
-    el('span', { class: 'nrl-stat-label', text: s.label }),
+    el('span', { class: 'nrl-stat-label' }, skillIcon(s.key), s.label),
     el('span', { class: 'nrl-stat-value nrl-display', text: String(Math.round(s.value)) }),
     track);
   if (s.focus) tile.setAttribute('data-focus', '');
@@ -146,7 +165,8 @@ export function playerCard(p: PlayerCardIn): HTMLButtonElement {
   const tags = [...(p.captain ? ['C'] : []), ...(p.kicker ? ['K'] : [])];
   const card = el('button', { class: 'nrl-pcard', attrs: { type: 'button' } },
     face,
-    ...(tags.length ? [el('span', { class: 'nrl-pcard-tag', text: tags.join(' '), attrs: { 'aria-hidden': 'true' } })] : []),
+    ...(tags.length ? [el('span', { class: 'nrl-pcard-tag', attrs: { 'aria-hidden': 'true' } },
+      ...(p.captain ? [skillIcon('captain')] : []), tags.join(' '))] : []),
     el('span', { class: 'nrl-pcard-body' },
       el('span', { class: 'nrl-pcard-name nrl-name-wrap', text: p.name }),
       el('span', { class: 'nrl-pcard-foot' }, starsEl(p.stars, { size: 11 }), el('span', { class: 'nrl-pcard-pos', text: p.position }))),
@@ -257,7 +277,8 @@ export const PARTS_CSS = `
 
 /* Stat tile (00): panel, 14 radius, the number in Archivo Black, a 6px bar. */
 .nrl-stat-tile { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; box-sizing: border-box; border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); }
-.nrl-stat-label { font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-text-2); }
+.nrl-skill-icon { image-rendering: pixelated; vertical-align: middle; flex: none; }
+.nrl-stat-label { display: flex; align-items: center; gap: 4px; overflow-wrap: anywhere; font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-text-2); }
 .nrl-stat-value { font-size: 2.5rem; line-height: 0.9; }
 .nrl-stat-bar { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--nrl-raised); }
 .nrl-stat-cap, .nrl-stat-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; }
@@ -273,7 +294,8 @@ export const PARTS_CSS = `
 .nrl-pcard:active { transform: scale(var(--nrl-press)); transition: transform var(--nrl-dur-press) var(--nrl-ease-out); }
 .nrl-pcard-face { flex: 0 0 34px; background: var(--nrl-raised); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
 .nrl-pcard-face > img { width: 34px; height: 38px; image-rendering: auto; }
-.nrl-pcard-tag { position: absolute; top: 0; left: 27px; padding: 3px 4px; border-radius: 0 0 4px 4px; background: var(--nrl-accent); color: var(--nrl-on-accent); font-family: var(--nrl-f-display); font-size: 0.5625rem; line-height: 1; }
+.nrl-pcard-tag { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 1px; min-height: 16px; padding: 0 3px; border-radius: 0 0 4px 4px; background: var(--nrl-accent); color: var(--nrl-on-accent); font-family: var(--nrl-f-display); font-size: 0.5625rem; line-height: 1; }
+.nrl-pcard-tag:has(.nrl-skill-icon) { padding-inline: 1px; }
 .nrl-pcard-body { flex: 1 1 auto; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; }
 .nrl-pcard-name { padding-right: 10px; font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .nrl-pcard-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; }

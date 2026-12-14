@@ -1,0 +1,117 @@
+{
+  "name": "carrier-presets",
+  "description": "Compare projected running lines and early fullback positioning with the original game. Match samples include both orientations.",
+  "seeds": 100,
+  "seedStart": 1,
+  "matchSamples": true,
+  "base": {
+    "lapse.on": 1,
+    "lapse.chance": 0.35,
+    "runningLines.on": 0,
+    "live.fullbackEarlyPull": 0.6
+  },
+  "scenarios": [
+    {
+      "name": "grind v balanced",
+      "seeds": 100,
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "grind"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "expansive v balanced",
+      "seeds": 100,
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "expansive"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "kick-chase v balanced",
+      "seeds": 100,
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "kick-chase"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "all-out v balanced",
+      "seeds": 100,
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "attack": "all-out"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "rush v slide",
+      "seeds": 100,
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "defence": "rush"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    },
+    {
+      "name": "compressed v slide",
+      "seeds": 100,
+      "track": "home",
+      "bothWays": true,
+      "home": {
+        "rating": 60,
+        "tactics": {
+          "defence": "compressed"
+        }
+      },
+      "away": {
+        "rating": 60
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "baseline"
+    },
+    {
+      "name": "lines 0.25",
+      "tuning": {
+        "runningLines.on": 1,
+        "live.fullbackEarlyPull": 0.25
+      }
+    }
+  ]
+}

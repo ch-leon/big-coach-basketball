@@ -12,7 +12,7 @@ import { zoneOf, type AttackPlan } from '../presets';
 import { LAST_TACKLE, chooseLastPlay, earlyKickChance, lastTackleWeights, protectOnLast, type LastTackleRead } from '../lastTackle';
 import { CHASE, chaseLastWeights } from '../chase';
 import { FINISHER_M, TRAIT_PTS, announce, bootMult, stepTraits } from '../traits';
-import { traitBoost } from '../../../data/traits';
+import { traitBoost, type TraitInstance } from '../../../data/traits';
 import { tiredness } from '../fatigue';
 import { HELD_UP, WRESTLE, ruckTicks } from '../wrestle';
 import { GOALS } from '../goals';
@@ -122,7 +122,7 @@ export abstract class LivePlay extends LiveKicks {
         const st = stepTraits(h.traits, target.traits, this.toLine(h) <= FINISHER_M);
         const sit = this.situation(h, target, committed);
         if (this.rng.next() < stepChance(h.stats, target.stats, sit, st.bonus + this.defPlan().stepAgainst + (defenders.length < PLAYERS ? BIN.shortStep : 0))) {
-          this.sidestep(h, target, announce(st.credit), way);
+          this.sidestep(h, target, st.credit, way);
         }
       }
       return;
@@ -145,7 +145,7 @@ export abstract class LivePlay extends LiveKicks {
     // A field goal late on with the scores close: the kicker's call, once a set.
     // The coach's kick call for the set (#73) comes before the kicker's own.
     const called = this.callState[this.attacking].attack;
-    // The usual kicker or the five-eighth who took this last-tackle pass can kick in play.
+    // The usual kicker or the five-eighth or fullback who took this last-tackle pass can kick in play.
     // A field goal stays with the usual kicker or the named goal-kicker (N11).
     const isKicker = h === this.kicker(h.side);
     if (own && (isKicker || h === this.goalKicker(h.side)) && this.fieldGoalOn(h)) {
@@ -268,7 +268,7 @@ export abstract class LivePlay extends LiveKicks {
         const st = stepTraits(h.traits, nearest.traits, toLine <= FINISHER_M);
         const tries = plan.step >= 1 || this.rng.next() < plan.step;
         if (tries && this.rng.next() < stepChance(h.stats, nearest.stats, sit, st.bonus + dplan.stepAgainst + (defenders.length < PLAYERS ? BIN.shortStep : 0) + this.playStepBonus(h))) {
-          this.sidestep(h, nearest, announce(st.credit));
+          this.sidestep(h, nearest, st.credit);
           return;
         }
       }
@@ -405,6 +405,8 @@ export abstract class LivePlay extends LiveKicks {
       const w = lastTackleWeights(read);
       const play = chooseLastPlay(chase > 0 ? chaseLastWeights(w, chase) : w, this.rng.next());
       if (play !== 'kick') return play;
+      // The marked 40 moves on a shortened field, even when the physical kick bands do not.
+      if (toLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M)) longBonus = LAST_TACKLE.ownFortyLong;
       if (protectOnLast(read)) longBonus = LAST_TACKLE.scoreClock.longWeight;
     } else {
       if (toLine <= RUN_CLOSE_M) return 'run';
@@ -416,7 +418,11 @@ export abstract class LivePlay extends LiveKicks {
       && this.wingBombTarget(h, 0.5, bombPeak(traitBoost(h.traits, 'bigBoot')))
       ? WING_BOMB.closeWeight + pressure * GOAL_LINE_STAND.cornerBombWeight : 0;
     if (chase > 0) return chooseKick(toLine, this.rng.next(), { ...plan.kickBias, long: 0 }, closeBombWeight, 0, CHASE.lastChip * chase);
-    return chooseKick(toLine, this.rng.next(), plan.kickBias, closeBombWeight, longBonus);
+    // With room to roll it into the in-goal, pin them there when protecting a lead.
+    const bias = LAST_TACKLE.on > 0 && toLine <= 16 && this.points[h.side] > this.points[other(h.side)]
+      ? { ...plan.kickBias, grubber: (plan.kickBias.grubber ?? 1) * LAST_TACKLE.repeatGrubber }
+      : plan.kickBias;
+    return chooseKick(toLine, this.rng.next(), bias, closeBombWeight, longBonus);
   }
 
   /**
@@ -586,7 +592,8 @@ export abstract class LivePlay extends LiveKicks {
         const directional = this.wind !== 0 && WEATHER.windPuntOn > 0;
         const carry = directional ? puntCarry(this.wind, this.dir) : this.wx.kickDistance;
         const boot = this.wind ? { dist: boot0.dist * carry * (1 + (this.rng.next() - 0.5) * 2 * this.wx.jitter), acc: boot0.acc } : boot0;
-        const punt = { ...base, durationMult: directional ? 1 - this.wind * this.dir * WEATHER.windPuntHang : 1 };
+        const punt = { ...base, durationMult: directional ? 1 - this.wind * this.dir * WEATHER.windPuntHang : 1,
+          ...(this.observing === h.side && boot0.dist > 1 && h.id ? { bootActorId: h.id } : {}) };
         // Labs: match controls (Leon, 30 Oct). Territory aims keep the normal
         // wind / boot target and its scatter; only the intent chooses the kick.
         if (aim) {
@@ -648,8 +655,9 @@ export abstract class LivePlay extends LiveKicks {
   }
 
   /** A clean step: the defender grasps air, the carrier jinks past with a burst. */
-  private sidestep(c: Player, t: Player, trait?: string, way?: number): void {
-    this.emit('step', `${c.name} steps ${t.name}!`, c, trait);
+  private sidestep(c: Player, t: Player, credit: TraitInstance | null, way?: number): void {
+    this.emit('step', `${c.name} steps ${t.name}!`, c, announce(credit));
+    if (credit?.id === 'finisher') this.tagFinish('step',c,t);
     this.tagDuel(c, t);
     const sideways = way ?? (c.body.pos.y >= t.body.pos.y ? 1 : -1);
     c.jink = { dy: sideways * LIVE.stepJinkM, ticks: LIVE.stepJinkTicks };

@@ -24,7 +24,7 @@ window.mountCardParts = (size) => {
     facts: [[{ kind: 'pill', text: 'IQ 62' }]], level: { current: 1, upgrading: true }, hint: 'When: off a quick play-the-ball.', price: { kind: 'free' } };
   const drill = { family: 'Matchday', type: 'Drill', title: 'Chase the Ute', artTag: 'Paddock',
     effect: '+2 Stamina.', price: { kind: 'short', amount: 3700 }, chip: { text: 'New', tone: 'new' } };
-  const locked = { family: 'Squad', type: 'Gear', title: 'Nan’s Scarf',
+  const locked = { family: 'Squad', type: 'Gear', title: 'Nan’s Scarf', gearId: 'nansScarf', bandWord: 'Locked',
     availability: { kind: 'locked', reason: 'Book a school visit to unlock.' } };
   const choice = { family: 'Special', type: 'Choice', title: 'Hidden', availability: { kind: 'uncollected' } };
   window.cardSelections = 0;
@@ -59,8 +59,9 @@ const CASES = [
 export async function runCardParts(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-parts');
   mkdirSync(out, { recursive: true });
-  // #1426: keep the icon comparison with the isolated card art until #1427 puts it on screen.
+  // Compare skills and all current Kit bag items at both rendered sizes.
   execFileSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', 'scripts/skill-icon-sheet.ts', join(out, 'skill-icons.png')]);
+  execFileSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', 'scripts/skill-icon-sheet.ts', join(out, 'gear-icons.png'), '--gear']);
   // Bundle only for the browser probe so the production game needs no fixture route.
   const { outputFiles } = await build({
     stdin: { contents: FIXTURE, resolveDir: fileURLToPath(new URL('.', import.meta.url)) },
@@ -110,6 +111,7 @@ export async function runCardParts(browser) {
       await player.tap({ timeout: 3000 });
       assert.equal(await page.evaluate(() => window.cardSelections), 1);
       assert.equal(await page.getByRole('button', { name: 'Gear, Nan’s Scarf' }).isDisabled(), true);
+      assert.equal(await page.locator('[data-state="locked"] [data-gear-icon="nansScarf"]').isVisible(), true);
       assert.equal(await page.getByText('Book a school visit to unlock.').isVisible(), true);
       console.log(`ok ${tag}`);
     } catch (error) {

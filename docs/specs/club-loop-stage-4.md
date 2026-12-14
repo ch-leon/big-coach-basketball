@@ -351,8 +351,9 @@ The five rewards write the existing gear ownership receipts, so #1012 uses v60.
 ## On screen
 
 - **Squad ▸ ⋯ ▸ Kit bag.** Listed with Drills and Stage 3a's Missions, with a count
-  ("Kit bag 3 of 8"). The screen (`src/ui/screens/kitBag.ts`) shows all eight
-  items. One the club owns has its picture, what it does and who wears it. One it
+  ("Kit bag 3 of 9"). The screen (`src/ui/screens/kitBag.ts`) shows all nine
+  items, including Gold Laces for the minor premiership. Each owned item shows
+  its picture, what it does and who wears it. One the club
   doesn't own is a grey outline with how to get it ("Win Big Mick's Break the
   Line"). The catalogue shows each effect and source, including for items the club
   hasn’t earned. Nan's Scarf said "Not yet" until #1013; nothing does now. The two sponsor items name
@@ -362,8 +363,9 @@ The five rewards write the existing gear ownership receipts, so #1012 uses v60.
 - **The player card** has a gear line, with the item, its effect, and CHANGE. An
   item still wearing in says so.
 - **Squad and Lineup** show a small gear icon by a wearer's name.
-- **Pictures.** Each item has a pixel icon drawn in code (`src/ui/clubLoop.ts`), as
-  the currencies do.
+- **Pictures.** Each item ID selects a 48 px drawing for the Kit bag and player
+  page, and a 16 px badge for short rows and prize lines. Locked cards use the
+  outline of the same drawing. [Icon source](../../src/art/gearIcons.ts) · [#1427](https://github.com/ch-leon/nrl-sim/issues/1427)
 - **When gear arrives.** A toast and a News line with the item, its effect and
   Mick. "Kit bag's heavier, coach. White Boots. Give them to someone who can back
   it up."

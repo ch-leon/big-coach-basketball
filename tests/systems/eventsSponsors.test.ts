@@ -13,7 +13,7 @@ import { EVENTS } from '../../src/config';
 import { absWeek, drawEvent, isEligible, resolveEvent, tickModifiers } from '../../src/systems/events';
 import { clubLoopOn } from '../../src/systems/clubLoop';
 import { makeRng } from '../../src/utils/rng';
-import { leagueCareer } from '../helpers/clubLoopCareer';
+import { leagueCareer, sampleLeagueDraw } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -45,7 +45,11 @@ const withPending = (s: GameState, cardId: string): GameState => ({ ...s, eventD
 /** How often each card comes up over `n` draws on fixed dice. */
 function tally(s: GameState, now: number, n: number, seed = 0): Map<string, number> {
   const counts = new Map<string, number>();
-  for (let i = 0; i < n; i++) { const ev = drawEvent(s, now, makeRng(seed * 100_000 + i)); if (ev) counts.set(ev.cardId, (counts.get(ev.cardId) ?? 0) + 1); }
+  for (let i = 0; i < n; i++) {
+    const die = seed * 100_000 + i;
+    const ev = s.cardWeek ? drawEvent(s, now, makeRng(die)) : sampleLeagueDraw(s, now, die);
+    if (ev) counts.set(ev.cardId, (counts.get(ev.cardId) ?? 0) + 1);
+  }
   return counts;
 }
 

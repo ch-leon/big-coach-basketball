@@ -9,6 +9,7 @@
 import { bus } from '../../core/events';
 import { getState, type Player } from '../../core/state';
 import { DRILL_MAX_PLAYERS, DRILLS, drillDef, type DrillDef, type DrillId } from '../../data/drills';
+import { DRILL_PRICE_MULTIPLIER } from '../../data/economySinks';
 import { CURRENCY_LABEL, FACILITY_CATALOG } from '../../data/facility';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { captureDrillPreview, confirmDrill, drillHeldProblem } from '../../systems/drillCommit';
@@ -20,6 +21,7 @@ import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
 import { ensureScreenStyles, posShort } from './recruit';
 
@@ -192,8 +194,13 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     const why = held?.message ?? lock ?? (!drill ? 'Pick a drill.' : !picked.length ? 'Pick one to three players.' : null);
     run.disabled = !drill || !!why;
     clear.disabled = picked.length === 0;
-    status.textContent = message || why || '';
-    status.classList.toggle('nrl-drills-warn', !!message || (!!drill && !!why && why !== 'Pick one to three players.'));
+    const warning = drill && !why && picked.map(id => {
+      const player = s.squad.find(p => p.id === id)!;
+      const change = drillPlayerPreview(drill,player);
+      return change.stat && missionSpendWarning(s,player,change.stat,change.after);
+    }).find(Boolean);
+    status.textContent = message || why || warning || '';
+    status.classList.toggle('nrl-drills-warn', !!message || !!warning || (!!drill && !!why && why !== 'Pick one to three players.'));
   }
 
   function runDrill(): void {
@@ -237,7 +244,9 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   const lead = back ? [backButton(backLabel, back)] : [];
   const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-screen-action-bar': '' } },
     screenHead('Drills', { lead, controls: [sub] }),
-    el('div', { class: 'nrl-drills-body' }, drillsCol, playersCol), bar);
+    el('div', { class: 'nrl-drills-body' },
+      el('div', { class: 'nrl-drills-status', text: `Drill prices rise in the Championship (x${DRILL_PRICE_MULTIPLIER.championship}) and Premier League (x${DRILL_PRICE_MULTIPLIER.premier}).` }),
+      drillsCol, playersCol), bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, () => {
     off();
@@ -334,7 +343,10 @@ export const DRILLS_CSS = `
 .nrl-drills-selection:empty { display: none; }
 [data-drills-screen] .nrl-drills-bar .nrl-btn { min-height: 44px; }
 @media (orientation: landscape) and (max-height: 450px) {
-  [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 118px; }
-  [data-drills-screen] [data-drill] { --nrl-cardpart-height: 166px; }
+  [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 190px; padding-top: 4px; }
+  [data-drills-screen] [data-drill] { --nrl-cardpart-height: 136px; }
+  [data-drills-screen] .nrl-cardpart-title { display: block; overflow: visible; font-size: .8125rem; }
+  [data-drills-screen] .nrl-cardpart-art { min-block-size: 28px; }
+  [data-drills-screen] .nrl-cardpart-icon { width: 24px; height: 24px; margin-left: 6px; margin-right: auto; }
 }
 `;

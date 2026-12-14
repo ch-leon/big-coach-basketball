@@ -19,7 +19,7 @@ export const commentaryClips = [
   { id: 'full-time-golden-point', priority: 4, keys: ['full-time:golden-point'] },
   { id: 'held-up', priority: 1, keys: ['held-up'] },
   { id: 'goal-line-stand', priority: 1, keys: ['goal-line-stand'] },
-  { id: 'try-saver', priority: 1, keys: ['tackle:try-saver'] },
+  { id: 'try-saver', priority: 1, keys: ['tackle:try-saver', 'tackle:ankle-tap'] },
   { id: 'signature-play', priority: 1, keys: ['signature-play'] },
 ] as const;
 

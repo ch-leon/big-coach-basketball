@@ -48,6 +48,19 @@ function readProblems(page) {
   }, [SCREEN]);
 }
 
+/** Close every toast in the lanes and wait until none is left to cover a control. */
+async function clearToasts(page) {
+  for (let i = 0; i < 5; i++) {
+    const left = await page.evaluate(() => {
+      const toasts = [...document.querySelectorAll('.nrl-toast-lane > .nrl-toast')];
+      for (const toast of toasts) (toast.querySelector('.nrl-toast-x') ?? toast.querySelector('.nrl-toast-more') ?? toast).click();
+      return toasts.length;
+    });
+    if (!left) return;
+    await page.waitForTimeout(250);
+  }
+}
+
 async function checkScreen(page, rec, shot, tag, snags) {
   const tile = (id) => page.locator(`${SCREEN} [data-outreach-day="${id}"]`);
   const why = async (id) => (await tile(id).locator('[data-outreach-why]').count()) ? (await tile(id).locator('[data-outreach-why]').textContent()).trim() : null;
@@ -60,6 +73,9 @@ async function checkScreen(page, rec, shot, tag, snags) {
   const after = (await page.locator(`${SCREEN} [data-supporters-after]`).textContent()).trim();
   if (!/^[\d,]+ → [\d,]+$/.test(after)) rec.problems.push(`${tag}: the count before and after reads "${after}"`);
   rec.problems.push(...(await readProblems(page)).map((p) => `${tag}: ${p}`));
+  // A club toast from the tile tap or an earlier event can sit over the Book button for a few seconds
+  // at large text. Dismiss them first so the check measures the screen, not a passing toast.
+  await clearToasts(page);
   rec.problems.push(...(await reachProblems(page, SCREEN, [`${SCREEN} [data-supporters-book]`])).map((p) => `${tag}: ${p}`));
   await page.locator(`${SCREEN} .nrl-sup-body`).evaluate((n) => { n.scrollTop = n.scrollHeight; });
   rec.problems.push(...(await readProblems(page)).map((p) => `${tag} (scrolled): ${p}`));

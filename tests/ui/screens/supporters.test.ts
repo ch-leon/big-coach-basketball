@@ -271,7 +271,7 @@ describe('Build and the Guide', () => {
 describe('sponsor perks', () => {
   const signed = (ids: string[]): Partial<GameState> => {
     const loop = getState().clubLoop;
-    return { clubLoop: { ...loop, snags: 30, sponsors: { ...loop.sponsors, signed: ids as GameState['clubLoop']['sponsors']['signed'] } } };
+    return { clubLoop: { ...loop, snags: 30, sponsors: { ...loop.sponsors, renewed: Object.fromEntries(ids.map(id => [id, getState().season])), signed: ids as GameState['clubLoop']['sponsors']['signed'] } } };
   };
 
   it('with no sponsor signed no gain is struck through and the dialog has no sponsor line', () => {
