@@ -108,8 +108,7 @@ const DIALOG_BOX = '.nrl-missions-cline, .nrl-drills-dialog';
 
 /**
  * Each button scrolled into view: inside the screen, a finger's size, and what a tap at its
- * centre hits (the toasts hidden: they float over everything for a few seconds and are not
- * the screen's).
+ * centre hits once the notice queue has cleared.
  */
 function tapProblems(page, buttons) {
   return page.evaluate((buttons) => {
@@ -248,16 +247,12 @@ function clearOfHeads(page, row) {
 const landed = (page, row) => page.evaluate((row) =>
   Promise.all((document.querySelector(row)?.closest('.nrl-screen-region')?.getAnimations() ?? []).map((a) => a.finished.catch(() => {}))), row);
 
-/** Show or hide the toasts (hidden while measuring and for the shot: a new one would come back otherwise). */
-const toasts = (page, show) => page.evaluate((show) => {
-  document.getElementById('e2e-no-toasts')?.remove();
-  if (show) return;
-  const style = document.createElement('style');
-  style.id = 'e2e-no-toasts';
-  // The room a list keeps under a toast (toasts.ts listReserve) goes with it: the step is measured as it is with no toast up.
-  style.textContent = '.nrl-toast-lane { visibility: hidden !important; } .nrl-toast-reserve::after { height: 0 !important; }';
-  document.head.append(style);
-}, show);
+/** Measure the unobstructed layout, including the space the game returns when a notice ends.
+ * clubOfferCards.mjs exercises the same action with live queued notices. */
+function waitForClearLayout(page) {
+  return page.waitForFunction(() => !document.querySelector('.nrl-toast-lane:not([hidden]) > .nrl-toast') &&
+    !document.documentElement.style.getPropertyValue('--nrl-toast-lift'), null, { timeout: 45000 });
+}
 
 /**
  * Check `root` reads whole and its buttons are tappable, note how many blocks were measured,
@@ -265,7 +260,7 @@ const toasts = (page, show) => page.evaluate((show) => {
  */
 async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view = null, open = null) {
   await page.waitForTimeout(350); // a dialog's entrance
-  await toasts(page, false);
+  await waitForClearLayout(page);
   // A dialog first as it opens, before anything is scrolled into view.
   if (open) {
     const { out, nums } = await openProblems(page, root, open.texts ?? texts, buttons, open.list === true);
@@ -281,7 +276,6 @@ async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view
     if (view) document.querySelector(view)?.scrollIntoView({ block: 'end' });
   }, [root, view]);
   await shot(tag);
-  await toasts(page, true);
 }
 
 /** Open Missions as a player does: Squad, then ⋯ ▸ Missions. */
@@ -526,7 +520,7 @@ export async function runMissions(browser) {
         }, [id, long]);
         await openNav(page, 'club');
         await openNav(page, 'squad');
-        await toasts(page, false);
+        await waitForClearLayout(page);
         const row = `[data-mission-absence="${id}"]`;
         await landed(page, row); // the rects below are compared with each other: none while the sheet moves
         const placed = await clearOfHeads(page, row);
@@ -538,7 +532,6 @@ export async function runMissions(browser) {
         rec.problems.push(...boxed.out.map((p) => `${tag}: ${p}`));
         rec.notes.push(`${tag} ${boxed.h}px, ${placed.below}px below the sticky head`);
         if (id === goer.id) await shot(`${size}-squad-away${long ? '-long' : ''}`);
-        await toasts(page, true);
         await page.evaluate(([id, name]) => { window.__nrlState().squad.find((q) => q.id === id).name = name; }, [id, was]);
       }
       await page.evaluate((id) => { window.__nrlState().clubLoop.missions.out.playerId = id; }, goer.id);

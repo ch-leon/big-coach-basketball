@@ -155,6 +155,7 @@ What's in the game, with the PR that added each.
 
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
 - **Player page navigation.** Leaving Squad now closes the player details you opened there. Back still takes you to the squad list. [#1235](https://github.com/ch-leon/nrl-sim/issues/1235)
+- **Player deals at Larger text.** On short phone screens, Deal scrolls when several action explanations need room. You can read the contract and the explanations and reach the buttons. [#1459](https://github.com/ch-leon/nrl-sim/issues/1459)
 
 - **Kick-off and drop-out choices (11 Dec 2026).** Watched matches wait for your team to pick Short Left, Short Right, Long Left, Long Middle or Long Right. The three nearest available teammates chase a short kick and contest the catch. The choice is saved with the match. [Restart rules](../specs/coach-calls.md#11-kick-off-calls-397) · [PR #1224](https://github.com/ch-leon/nrl-sim/pull/1224)
 
@@ -236,6 +237,8 @@ What's in the game, with the PR that added each.
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)
 
+- **Grounds startup.** The grass around the club looks the same and takes less time to draw. [#1479](https://github.com/ch-leon/nrl-sim/issues/1479)
+
 - **Grounds pathing.** The club reuses its walking grid while facilities stay in the same spots. Building, moving and removing facilities still update where the manager and club visitors can walk. [#1405](https://github.com/ch-leon/nrl-sim/issues/1405)
 
 - **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
@@ -306,6 +309,7 @@ What's in the game, with the PR that added each.
 - **Decisions and player traits as cards.** Tap a choice to answer, with its price, sure effects, risk and default in view. On the player page, Traits shows the headline trait, level pips and what to look for on the pitch. [#1122](https://github.com/ch-leon/nrl-sim/pull/1122)
 - **Staff and Playbook cards.** Pick a Staff card to see the appointment fee and wage, then hire or release from the bar. In the Playbook, pick a play to see who it needs and buy it or take it into the match. [PR #1121](https://github.com/ch-leon/nrl-sim/pull/1121)
 - **Missions and outreach days as cards.** Pick a card to see its terms and why it might have to wait. Send someone from the Missions bar or book a day from the Supporters bar. [PR #1130](https://github.com/ch-leon/nrl-sim/pull/1130)
+- **Missions and Supporters stay tappable under notices.** When queued club notices appear, the sheets leave room for their Send and Book day actions. The notices remain tappable, and the space returns when they are dismissed. [#1504](https://github.com/ch-leon/nrl-sim/issues/1504)
 
 - **Plan the school visit before booking outreach.** The booking preview shows when Show and Tell can turn up, its separate Snags price and the bank left after outreach. Missions shows whether the Canteen is in place and the balance on Snags-priced offers. [#1070](https://github.com/ch-leon/nrl-sim/issues/1070).
 - **Drills and Kit bag use cards.** Drills show the building, gain and price, with each player's change under the cards. Kit bag shows what gear does, who wears it and where to earn it. Pick the players and review the price and gains before running a drill. Kit bag asks before changing gear. [PR #1123](https://github.com/ch-leon/nrl-sim/pull/1123)

@@ -201,7 +201,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
   - **Header (always):** ◂ back, name, "Position · age · #n", fitness pill and morale pill (colour from §3.7), rating as five stars.
   - **Stats:** his four stats as big stat tiles (focus stat in accent); the faint bar is the ceiling (`p.ceilings`). Footer: where he plays ("Starting halfback") and **Spend n point(s)** as the one primary, shown only when `unspentPoints > 0`. Manual spending is decided: see §7 #1 for how it works.
   - **Traits:** a card per trait: name, level as three pips (I–III), what it does, "On the pitch: …" (`traitTip`).
-  - **Deal:** goal-kicker and captain switches (starters only, as today); contract card ("Ends season n", "$X a season on the cap"), **Renew** (disabled with the reason until his last season) and **Release** (destructive, priced).
+  - **Deal:** goal-kicker and captain switches (starters only, as today); contract card ("Ends season n", "$X a season on the cap"), **Renew** (disabled with the reason until his last season) and **Release** (destructive, priced). On short sheets with Larger text and several action explanations, the whole page scrolls so the contract, reasons and buttons can each be brought into view.
   - **Moved off the page:** XP bar and level text, potential text, morale reasons, injury-risk word, season and career tallies. Keep them reachable later if wanted, but not on the first view.
   - **Sell** ("No buyer") is hidden until there is a buyer.
   - Free agents: Deal shows Sign instead. A rival's player: read-only, no Deal actions.

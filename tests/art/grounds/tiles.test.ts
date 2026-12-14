@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
+import { describe, it, expect, vi } from 'vitest';
 import { TILE_W, TILE_H, GRID_W, GRID_H } from '../../../src/config';
 import {
   grassTile,
@@ -16,6 +17,7 @@ import {
   SURROUND_SIZE,
 } from '../../../src/art/grounds/tiles';
 import type { PixelBuffer } from '../../../src/art/pixel';
+import * as pixels from '../../../src/art/pixel';
 
 const sameBuf = (a: PixelBuffer, b: PixelBuffer) => a.w === b.w && a.h === b.h && a.data.every((v, i) => v === b.data[i]);
 
@@ -82,6 +84,23 @@ describe('ground tiles', () => {
     expect(buf.w).toBe(SURROUND_SIZE);
     expect(buf.h).toBe(SURROUND_SIZE);
     expect(buf.opaqueCount()).toBe(SURROUND_SIZE * SURROUND_SIZE);
+  });
+
+  it('matches every rough-grass pixel from the original painter, including both wrapping edges', () => {
+    const digest = createHash('sha256').update(surroundTexture().data).digest('hex');
+    expect(digest).toBe('4c07154277189dd84a0a463935f6ba777a0ef41e131ecfce9f75dec798d7bad5');
+  });
+
+  it('shares noise samples between rough-grass pixels', () => {
+    const noise = vi.spyOn(pixels, 'noise2');
+    try {
+      surroundTexture();
+      // Each wrapped lattice point is sampled once, plus two coordinates per tuft.
+      const latticePoints = (SURROUND_SIZE / 16) ** 2 + (SURROUND_SIZE / 8) ** 2;
+      expect(noise).toHaveBeenCalledTimes(latticePoints + 28 * 2);
+    } finally {
+      noise.mockRestore();
+    }
   });
 
   it('grassVariantKey is deterministic and uses every variant across the grid', () => {
