@@ -18,6 +18,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, squadMenu } from '../common.mjs';
+import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-missions-screen]';
 const PICK = '[data-mission-pick]';
@@ -25,18 +26,6 @@ const ASK = '[data-mission-ask]';
 const CONFIRM = '[data-mission-dialog]';
 const CALL = '[data-mission-call-dialog]';
 const SIZES = [[667, 375], [844, 390]];
-
-/** Put a text size on the root the way Settings does, and in the save (drills.mjs). */
-async function textSize(page, size) {
-  await page.evaluate((size) => {
-    window.__nrlState().settings.textSize = size;
-    const root = document.documentElement;
-    if (size === 'normal') { root.removeAttribute('data-text-size'); root.style.removeProperty('--nrl-text-scale'); return; }
-    root.setAttribute('data-text-size', size);
-    root.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1.3');
-  }, size);
-  await page.waitForTimeout(200);
-}
 
 /**
  * Every text block under `root` (`texts`) reads whole. Each is scrolled into view, then must
