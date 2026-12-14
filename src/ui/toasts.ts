@@ -28,7 +28,7 @@
 // in News already) go but for the newest few, folded into one "+n more in News";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
-import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onScreenChange } from './dom';
+import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onDialogChange, onScreenChange } from './dom';
 
 type Notice = Events['ui:notify'];
 type WeekStartHold = 'settlement' | 'receipt' | 'prologue';
@@ -296,10 +296,14 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   const release = (): void => {
     if (reserved.size) reserved = holdReserve(reserved, new Map());
   };
-  /** The innermost scrolling list under (x, y), not the toast itself. */
+  /** The innermost scrolling list the toast covers at (x, y). */
   const listAt = (x: number, y: number): HTMLElement | null => {
-    for (const e of document.elementsFromPoint(x, y)) {
-      if (lane.contains(e) || !(e instanceof HTMLElement)) continue;
+    const stack = document.elementsFromPoint(x, y);
+    // A dialog can cover the dock lane. Only reserve where the notice takes the tap.
+    if (!shown?.contains(stack[0] ?? null)) return null;
+    for (let i = 1; i < stack.length; i++) {
+      const e = stack[i];
+      if (!(e instanceof HTMLElement) || lane.contains(e)) continue;
       if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
     }
     return null;
@@ -526,6 +530,9 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   onScreenChange(() => {
     if (weekStartHolds.size) render();
     else if (shown && !lane.hidden) place();
+  });
+  onDialogChange(() => {
+    if (shown && !lane.hidden) place();
   });
   let wasOn = matchOn();
   new MutationObserver(() => {

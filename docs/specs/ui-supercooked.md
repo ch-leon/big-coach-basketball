@@ -181,6 +181,10 @@ Build these once in Phase 0 (in `dom.ts` or a new `src/ui/parts.ts`) and use the
 | Empty state, locked tile | see `01` | |
 | Dock | ink, radius 16; status block (cash, "CASH · WK n/27"); tabs Oswald 15, current = raised fill + accent text + 2px accent underline; Play Week right; alert = 8px round red dot | `nav.ts`, `hud.ts` |
 
+When a club notice covers a scrolling list, the list keeps room at its foot so
+its last row can scroll clear. A normal notice behind a dialog waits until the
+dialog closes, leaving the foreground layout alone. [#1510](https://github.com/ch-leon/nrl-sim/issues/1510)
+
 ---
 
 ## 5. Screens

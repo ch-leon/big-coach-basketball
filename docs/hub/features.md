@@ -166,6 +166,7 @@ What's in the game, with the PR that added each.
 - **Opening a career in two tabs.** If a career is already open, the second tab stays on the title screen. Close the first tab and retry, or play another career. This works in browsers with Web Locks when both tabs have the update. [Save storage](../specs/commercial-saves.md#same-slot-browser-coordination-1256) · [#1256](https://github.com/ch-leon/nrl-sim/issues/1256)
 
 - **Finals and season end.** First on the regular-season ladder gets a minor premiership celebration and a shield in History. Standard League also unlocks Gold Laces in the Kit Bag, worth one Snag a week while worn by a fit player at the club. Finals get their own full-time reveal and grounds payout. The season review shows both honours and season stats before you choose your league for next year. Play Week starts each scheduled club match. Skip is available after kick-off.
+- **Player deals.** A club notice waiting behind a player page leaves the contract and role switches reachable on a short phone. The notice appears when you return to the squad. [#1510](https://github.com/ch-leon/nrl-sim/issues/1510)
 - **Player page navigation.** Leaving Squad now closes the player details you opened there. Back still takes you to the squad list. [#1235](https://github.com/ch-leon/nrl-sim/issues/1235)
 - **Player deals at Larger text.** On short phone screens, Deal scrolls when several action explanations need room. You can read the contract and the explanations and reach the buttons. [#1459](https://github.com/ch-leon/nrl-sim/issues/1459)
 
