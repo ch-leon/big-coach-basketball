@@ -49,7 +49,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { wornGear } from '../../systems/gear';
 import { gearIcon } from '../clubLoop';
-import { ensurePartsStyles, fitnessTone, playerCard, starsEl, statusPill } from '../parts';
+import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
 import { awayPlayerIds } from '../../systems/playerAssignments';
 import { clubReservations } from '../../systems/playerAvailability';
 import { lineupBoosterLabels } from '../../systems/matchBoosters';
@@ -141,6 +141,7 @@ const LINEUP_CSS = `
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
 .nrl-btn[data-swap-start][aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--nrl-accent); color: var(--nrl-accent); }
 .nrl-lineup-roles label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.nrl-lineup-roles .nrl-skill-icon { margin-inline-end: .25em; }
 .nrl-lineup-roles select {
   min-height: 44px; padding: 0 8px; border: 1px solid var(--nrl-line-2); border-radius: 8px;
   background: var(--nrl-raised); color: var(--nrl-text); font: inherit;
@@ -151,11 +152,15 @@ const LINEUP_CSS = `
   .nrl-pitch-lane-label { flex-basis: 3.4rem; font-size: 0.5625rem; letter-spacing: 0.08em; }
   .nrl-pitch-cards { gap: 5px; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-face { flex-basis: 23px; }
-  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-tag { left: 0; }
+  /* A captain can also kick. Stack the letters beside the star over the portrait. */
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-tag { max-width: calc(16px + .86em); gap: 0; line-height: .9; padding: 0 1px; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-inline: 4px; }
+  .nrl-pitch-cards .nrl-pcard-tag:has(.nrl-skill-icon) + .nrl-pcard-body { padding-inline-start: 7px; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-name { padding-right: 0; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-fit { top: auto; right: auto; bottom: 4px; left: 3px; }
   .nrl-lineup .nrl-pitch-cards > .nrl-pcard > .nrl-squad-banked { inset-block-end: 15px; }
+  /* Leave room for both role letters above the points badge at large type. */
+  .nrl-lineup:not([data-fatigue]) :is(.nrl-pitch-lane, .nrl-pcard):has(.nrl-pcard-tag ~ .nrl-squad-banked) { min-height: calc(1.8rem + 18px); }
   .nrl-lineup[data-fatigue] .nrl-pitch-cards > .nrl-pcard > .nrl-squad-banked { inset: 3px 3px auto auto; }
   .nrl-lineup[data-fatigue] .nrl-pitch-cards > .nrl-pcard:has(> .nrl-squad-banked) .nrl-pcard-name { padding-inline-end: 1.65rem; }
   .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 8px; }
@@ -741,7 +746,7 @@ function openRolesPicker(opener: HTMLButtonElement): void {
       if (id && select.value !== (picked ?? '') && commitLineup(setRole(state.lineup, id, awayPlayerIds(state)))) return;
       select.value = picked ?? '';
     };
-    return { role, select, field: el('label', {}, label, select) };
+    return { role, select, field: el('label', {}, el('span', {}, ...(role === 'captain' ? [skillIcon('captain')] : []), label), select) };
   });
   const picker = el('div', { class: 'nrl-lineup-roles', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Roles' } },
     el('h2', { text: 'Roles' }),

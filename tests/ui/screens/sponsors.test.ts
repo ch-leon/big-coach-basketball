@@ -154,6 +154,8 @@ describe('the screen', () => {
     expect(gear('studsAndDuds')).toBe('Sports Store Specials for the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
     expect(gear('crackinBacks')).toBe('Industrial Strapping Tape for the kit bag. An injured wearer heals one extra week each week.');
     expect(SPONSOR_IDS.filter(id => gear(id) !== undefined)).toEqual(['crackinBacks', 'studsAndDuds']);
+    expect(row('studsAndDuds').querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs['aria-hidden']).toBe('true');
+    expect(row('crackinBacks').querySelector('[data-gear-icon="strappingTape"]')?.attrs['aria-hidden']).toBe('true');
     expect(row('studsAndDuds').textContent).not.toContain('on their way');
     // Dazza's is open: its bar and the next sit-down's price.
     expect(row('dazzasUtes').attrs['data-sponsor-state']).toBe('open');
@@ -417,6 +419,7 @@ describe('a sit-down', () => {
     q('[data-sitdown-confirm]')!.click();
     expect(q('[data-sitdown-applied]')!.attrs['data-sitdown-applied']).toBe('signed');
     expect(q('[data-sitdown-applied]')!.querySelector('[data-sitdown-gear]')!.textContent).toContain('Sports Store Specials');
+    expect(q('[data-sitdown-applied]')!.querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs.width).toBe('48');
     expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source])).toEqual([['sportsStoreSpecials', 'sportsStoreSponsor']]);
     expect(toasts.map(t => t.text)).toEqual([
       'Studs & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.',

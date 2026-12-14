@@ -33,7 +33,7 @@ import { clubReservations } from '../../systems/playerAvailability';
 import { fmtMoney } from '../../utils/money';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';
 import { ensureClubOfferStyles } from '../cards/clubOffers';
-import { balanceRow, currencyAmount, ensureLoopStyles } from '../clubLoop';
+import { balanceRow, currencyAmount, ensureLoopStyles, gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
@@ -316,6 +316,8 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
       },
     });
     card.setAttribute('data-mission-offer', o.missionId);
+    const gear = missionGearOnOffer(s, o.missionId);
+    if (gear) card.querySelector('.nrl-cardpart-effect')?.prepend(gearIcon(gear));
     const body = card.querySelector('.nrl-cardpart-body')!;
     if (needs) body.append(el('span', { class: 'nrl-cardpart-hint', text: needs }));
     const terms = {
@@ -350,7 +352,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
 
   function receiptRow({ text, gearId }: ReceiptView): HTMLElement {
     return el('div', { class: 'nrl-missions-receipt', attrs: { 'data-mission-receipt': '' } },
-      el('span', { text }),
+      el('span', {}, ...(gearId ? [gearIcon(gearId)] : []), text),
       ...(gearId ? [button('View gear', () => {
         openKitBagScreen({ gearId, backLabel: 'Missions', back: () => openMissionsScreen(back, from) });
       }, { class: 'nrl-btn-outline' })] : []));
@@ -482,7 +484,9 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
         // A lunch and Show and Tell are priced in Snags, so their line counts Snags.
         line('Price', 'data-confirm-price', ...(paid ? [currencyAmount(paid.currency, paid.amount)] : ['Free']),
           el('span', { class: 'nrl-missions-left', attrs: { 'data-confirm-left': '' } }, '· ', currencyAmount(paid?.currency ?? 'smarts', preview.balanceAfter[paid?.currency ?? 'smarts']), ' left')),
-        line('Brings back', 'data-confirm-reward', ...(preview.reward.kind === 'recruit'
+        line('Brings back', 'data-confirm-reward',
+          ...(preview.reward.kind === 'supporters' && preview.reward.gear ? [gearIcon(preview.reward.gear)] : []),
+          ...(preview.reward.kind === 'recruit'
           ? [`${ASK_ONE[preview.reward.group]}, about `, starsEl(starsForOverall(preview.reward.rating.target), { size: 12 }), `, give or take${preview.reward.maxAge === null ? '' : ` · ${preview.reward.maxAge} or under`}`]
           : [rewardText(preview)]))),
       note,

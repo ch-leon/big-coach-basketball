@@ -41,7 +41,7 @@ export function initMinorPremiershipCelebration(): () => void {
       el('h2', { text: 'Minor premiers!', attrs: { id: 'nrl-minor-premiership-title' } }),
       el('p', { text: `First on the regular-season ladder · ${leader.wins}W ${leader.losses}L ${leader.draws}D` }),
       ...(unlockedLaces ? [el('div', { class: 'nrl-season-unlock', attrs: { 'data-minor-reward': 'goldLaces' } },
-        gearIcon(item.id), el('div', {}, el('strong', { text: `${item.name} unlocked` }),
+        gearIcon(item.id, { size: 48 }), el('div', {}, el('strong', { text: `${item.name} unlocked` }),
           el('p', { text: item.effect }), el('p', { class: 'nrl-season-moment-kicker', text: 'In Squad → Kit Bag' })))]
         : [el('p', { text: 'Minor Premiership Shield earned in History.' })]),
       keepGoing);

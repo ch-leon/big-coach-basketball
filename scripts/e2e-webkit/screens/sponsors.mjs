@@ -175,7 +175,22 @@ async function checkGear(page, rec, shot) {
   await page.locator(`${DIALOG} [data-sitdown-confirm]`).tap();
   await page.locator(`${APPLIED}[data-sitdown-applied="signed"]`).waitFor();
   rec.problems.push(...(await reachProblems(page, APPLIED, ['[data-sitdown-done]'])).map((p) => `gear signed: ${p}`));
+  const prize = page.locator(`${APPLIED} [data-sitdown-gear="sportsStoreSpecials"] [data-gear-icon="sportsStoreSpecials"]`);
+  if (!(await prize.evaluate(async image => {
+    await image.decode();
+    const item = image.getBoundingClientRect();
+    const list = image.closest('.nrl-drills-dlist').getBoundingClientRect();
+    return image.naturalWidth === 48 && item.top >= list.top - 1 && item.bottom <= list.bottom + 1;
+  }))) rec.problems.push('the store receipt hides the awarded boots');
+  const prizeArt = await prize.getAttribute('src');
   await shot('gear-signed');
+  const receiptRows = await page.locator(`${APPLIED} .nrl-drills-dline`).evaluateAll(rows => rows.map(row => {
+    row.scrollIntoView({ block: 'nearest' });
+    const r = row.getBoundingClientRect();
+    const view = row.closest('.nrl-drills-dlist').getBoundingClientRect();
+    return r.top >= view.top - 1 && r.bottom <= view.bottom + 1 && row.scrollWidth <= row.clientWidth + 1;
+  }));
+  if (receiptRows.length !== 4 || !receiptRows.every(Boolean)) rec.problems.push('the prize, signing, price or payout cannot be read');
   await page.locator('[data-sitdown-done]').tap();
   // The store's own item only: the physio's waits for the career to be opened.
   if ((await gearNow()).join() !== 'sportsStoreSpecials') throw new Error(`after the store signed the kit bag holds: ${await gearNow()}`);
@@ -202,6 +217,8 @@ async function checkGear(page, rec, shot) {
     const tile = page.locator(`[data-kit-bag] [data-kit-item="${id}"]`);
     await tile.scrollIntoViewIfNeeded();
     if (await tile.getAttribute('aria-pressed') === null) rec.problems.push(`${id} is not owned in the Kit bag`);
+    const art = await tile.locator(`[data-gear-icon="${id}"]`).getAttribute('src');
+    if (id === 'sportsStoreSpecials' && art !== prizeArt) rec.problems.push('the signed boots changed in the Kit bag');
     const text = (await tile.locator('[data-kit-source]').textContent()).trim();
     if (text !== source) rec.problems.push(`${id} comes from "${text}"`);
     if ((await tile.locator('[data-kit-wearer]').textContent()).trim() !== 'In the kit bag') rec.problems.push(`${id} is not waiting in the kit bag`);

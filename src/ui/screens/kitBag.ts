@@ -5,22 +5,10 @@ import { clubLoopOn } from '../../systems/clubLoop';
 import { previewGear, wornGear, type GearPreview } from '../../systems/gear';
 import { captureGearPreview, confirmGear } from '../../systems/gearCommit';
 import { cardFace, ensureCardPartStyles } from '../cards';
+import { gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { gearReviewCopy, gearSourceText } from '../gearCopy';
 import { ensureScreenStyles, posShort } from './recruit';
-
-const BOOT_ART = 'M3 17l4-9h6l2 5h6v4zM7 17v2M11 17v2M15 17v2M19 17v2';
-const GEAR_ART: Record<GearId, string> = {
-  nogginBucket: 'M4 15a8 8 0 0 1 16 0v2H4zM12 7v8M4 17h16',
-  quietMouthguard: 'M5 10c0-3 3-5 7-5s7 2 7 5-3 6-7 6-7-3-7-6zM9 10h6',
-  whiteBoots: BOOT_ART,
-  moonBoot: 'M6 3h8v8l6 4v5H4v-5l2-4zM6 7h8M6 11h8M4 17h16',
-  scrumCap: 'M5 17v-4a7 7 0 0 1 14 0v4l-4 3h-1v-6h-4v6H9zM9 8v4m6-4v4',
-  sportsStoreSpecials: BOOT_ART,
-  strappingTape: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
-  nansScarf: 'M7 4h10v6l-3 2v8h-4v-8l-3-2z',
-  goldLaces: 'M12 11C8 3 3 5 4 8c1 3 4 3 8 3s7 0 8-3c1-3-4-5-8 3zm0 0L7 20m5-9 5 9',
-};
 
 interface KitBagOptions {
   back: () => void;
@@ -72,12 +60,12 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
         ? `Worn by ${wearer.name}${worn?.wornIn ? '' : ' · Still wearing in'}`
         : 'In the kit bag';
       const card = cardFace({
-        family: 'Squad', type: 'Gear', title: item.name, effect: item.effect, iconPath: GEAR_ART[item.id],
+        family: 'Squad', type: 'Gear', title: item.name, effect: item.effect, gearId: item.id,
         description: owned ? `${item.effect} ${wearerText}. ${source}.` : item.effect,
         ...(owned ? {
           hint: source,
           ...(wearer ? { facts: [[wearerText]] } : { promise: wearerText }),
-        } : { availability: { kind: 'locked', reason: source } }),
+        } : { bandWord: 'Locked', availability: { kind: 'locked', reason: source } }),
       }, {
         selected: selected === item.id,
         onSelect: () => {
@@ -125,7 +113,8 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
         const detail = !result.ok ? result.message : current?.item.name ?? 'No gear';
         const row = el('button', {
           class: 'nrl-kit-player', attrs: { type: 'button', 'data-kit-player': p.id },
-        }, el('strong', { text: `${p.name} · ${posShort(p.position)}` }), el('span', { class: 'nrl-kit-meta', text: detail }));
+        }, el('strong', { text: `${p.name} · ${posShort(p.position)}` }), el('span', { class: 'nrl-kit-meta' },
+          ...(result.ok && current ? [gearIcon(current.item.id)] : []), detail));
         row.disabled = !result.ok || p.id === wearerId;
         if (!row.disabled) firstRecipient ??= row;
         row.addEventListener('click', () => review(item.id, p.id, row));
@@ -161,12 +150,12 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
     openModal(el('div', { class: 'nrl-kit-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title } },
       el('h2', { text: title }),
       ...(copy.current ? [el('p', { text: copy.current })] : []),
-      el('ul', {}, ...copy.moves.map(text => el('li', { text }))),
+      el('ul', {}, ...copy.moves.map((text, i) => el('li', {}, gearIcon(preview.moves[i]!.item.id), text))),
       note,
       el('div', { class: 'nrl-kit-actions' }, cancel, confirm)),
     { region: true, onRemove: () => {
       const focus = trigger.isConnected && !trigger.hidden ? trigger : catalogue.querySelector<HTMLElement>('[aria-pressed="true"]');
-      focus?.focus({ preventScroll: true });
+      focus?.focus({ preventScroll: focus === trigger });
     } });
     cancel.focus();
   }
@@ -184,7 +173,10 @@ export function ensureKitBagStyles(): void {
   document.head.append(el('style', { attrs: { id: 'nrl-kit-styles' }, text: `
 .nrl-kit-count { align-self: center; color: var(--nrl-text-2); }
 .nrl-kit-bag-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.nrl-kit-catalogue { display: grid; grid-template-columns: repeat(auto-fit, 148px); gap: 14px 10px; padding: 14px 6px 8px; }
+.nrl-kit-catalogue { display: grid; grid-template-columns: repeat(auto-fit, 148px); gap: 16px 10px; padding: 16px 6px 8px; }
+/* Keep the 10px selection lift and the 6px focus ring inside the shelf. */
+.nrl-kit-catalogue [data-kit-item] { scroll-margin-block: 16px 6px; }
+.nrl-kit-catalogue .nrl-cardpart-title { display: block; line-height: 1.25; overflow: visible; }
 .nrl-kit-catalogue .nrl-cardpart-reason { margin-block-start: auto; }
 .nrl-kit-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 4px; padding: 4px 6px 6px; }
 .nrl-kit-players:empty { display: none; }
@@ -209,12 +201,12 @@ export function ensureKitBagStyles(): void {
 .nrl-kit-dialog { display: grid; gap: 8px; overflow-wrap: anywhere; }
 .nrl-kit-dialog h2, .nrl-kit-dialog p, .nrl-kit-dialog ul { margin: 0; }
 .nrl-kit-dialog h2 { font-family: var(--nrl-f-label); font-size: 1.25rem; }
-.nrl-kit-dialog ul { padding-inline-start: 1.25em; }
+.nrl-kit-dialog ul { padding-inline-start: 0; list-style: none; }
 .nrl-kit-dialog li + li { margin-top: 4px; }
 .nrl-kit-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (orientation: landscape) and (max-height: 450px) {
-  .nrl-kit-catalogue { grid-template-columns: repeat(auto-fit, 118px); }
-  .nrl-kit-catalogue [data-kit-item] { --nrl-cardpart-size: 118px; --nrl-cardpart-height: 166px; }
+  .nrl-kit-catalogue { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+  .nrl-kit-catalogue [data-kit-item] { --nrl-cardpart-size: 100%; --nrl-cardpart-height: 166px; }
 }
 .nrl-player-gear { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--nrl-line); border-radius: 8px; }
 .nrl-player-gear > .nrl-kit-details { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; }

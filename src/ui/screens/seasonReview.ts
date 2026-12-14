@@ -27,6 +27,7 @@ import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistorySc
 import { signedSupporters, supportersText } from '../../systems/supporters';
 import { championsSeriesInvitation } from '../../systems/championsSeries';
 import { titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
+import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
@@ -195,7 +196,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   }
   if (getState().clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
     const laces = gearDef('goldLaces');
-    club.append(line('Minor premiership reward', `${laces.name} unlocked in the Kit Bag. ${laces.effect}`));
+    club.append(line('Minor premiership reward', [gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`]));
   }
   if (r.academy) {
     const academy = r.academy;

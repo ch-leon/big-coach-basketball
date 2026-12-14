@@ -137,12 +137,14 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
   background: radial-gradient(120% 95% at 50% 0%, color-mix(in srgb, var(--nrl-cardpart-family) 30%, var(--nrl-panel)), var(--nrl-panel) 78%);
   border-bottom: 1px solid var(--nrl-line);
 }
-.nrl-cardpart-icon, .nrl-cardpart-portrait, .nrl-cardpart-question {
+.nrl-cardpart-icon, .nrl-cardpart-portrait, .nrl-cardpart-question, .nrl-cardpart-art > .nrl-gear-icon {
   position: absolute;
   z-index: -1;
   inset-inline: 0;
   margin-inline: auto;
 }
+.nrl-cardpart-art > .nrl-gear-icon { align-self: center; }
+.nrl-cardpart[data-state="locked"] .nrl-cardpart-art > .nrl-gear-icon { opacity: .45; }
 .nrl-cardpart-icon { align-self: center; width: 38px; height: 38px; color: var(--nrl-cardpart-family); }
 .nrl-cardpart-portrait { inset-block-end: 0; width: 56px; height: 54px; object-fit: contain; object-position: bottom; image-rendering: pixelated; }
 .nrl-cardpart[data-tier="gold"] .nrl-cardpart-art::before {
@@ -337,6 +339,7 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
 .nrl-cardpart-mini .nrl-cardpart-glyph { display: none; }
 .nrl-cardpart-mini .nrl-cardpart-art { min-block-size: 38px; padding: 2px 3px; grid-template-columns: minmax(0, 1fr) auto; }
 .nrl-cardpart-mini .nrl-cardpart-portrait { width: 38px; height: 38px; image-rendering: auto; }
+.nrl-cardpart-mini .nrl-cardpart-art > .nrl-gear-icon { width: 32px; height: 32px; }
 .nrl-cardpart-mini .nrl-cardpart-icon { width: 24px; height: 24px; }
 .nrl-cardpart-mini .nrl-cardpart-pips { gap: 2px; margin: 2px 1px; }
 .nrl-cardpart-mini .nrl-cardpart-pips > span { width: 5px; height: 5px; }

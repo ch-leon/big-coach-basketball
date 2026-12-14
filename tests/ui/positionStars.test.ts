@@ -4,7 +4,7 @@ import { createNewGame, getState } from '../../src/core/state';
 import { SQUAD_VIEW_KEY } from '../../src/core/storageKeys';
 import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
-import { ratingText, overallRating, playerStars } from '../../src/data/player';
+import { ratingText, overallRating, playerStars, shownStats } from '../../src/data/player';
 import { starsLabel } from '../../src/ui/parts';
 import { openSquadScreen } from '../../src/ui/screens/squad';
 import { openRecruitScreen } from '../../src/ui/screens/recruit';
@@ -50,6 +50,27 @@ it('starts Squad in Cards and remembers only choices made on the switch', () => 
   expect(values.get(SQUAD_VIEW_KEY)).toBe('cards');
   openSquadScreen();
   expect(view('cards').attrs['aria-pressed']).toBe('true');
+});
+
+it('shows only the four skills for each position, with their own names and values', () => {
+  const state = getState();
+  const names = {
+    handling: 'Handling', kicking: 'Kicking', speed: 'Speed', stamina: 'Stamina', strength: 'Strength', footyIQ: 'Footy IQ',
+  };
+  const seen = new Set<string>();
+  for (const player of state.squad) {
+    openPlayerPage(player, { kind: 'squad' });
+    const tiles = (slot.modal as StubNode).querySelectorAll('.nrl-stat-tile');
+    const keys = shownStats(player.position);
+    expect(tiles.map(tile => tile.querySelector('[data-skill-icon]')?.attrs['data-skill-icon'])).toEqual(keys);
+    tiles.forEach((tile, i) => {
+      const key = keys[i]!;
+      seen.add(key);
+      expect(tile.querySelector('.nrl-stat-label')?.textContent?.replace(' · Training', '')).toBe(names[key]);
+      expect(tile.querySelector('.nrl-stat-value')?.textContent).toBe(String(Math.round(player.stats[key])));
+    });
+  }
+  expect(seen).toEqual(new Set(Object.keys(names)));
 });
 
 describe('temporary stars on existing screens (#537)', () => {

@@ -384,7 +384,7 @@ export async function runLeagueSelection(browser) {
       await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
       const celebration = page.locator('[data-minor-premiership]');
       await celebration.waitFor();
-      assert(await celebration.locator('[data-minor-reward="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
+      assert(await celebration.locator('[data-minor-reward="goldLaces"] [data-gear-icon="goldLaces"]').count(), 'Celebration omits the Kit Bag reward');
       await shot('minor-premiership');
       await celebration.getByRole('button', { name: 'Back to club' }).tap();
       // Week Start follows the celebration and hides Club updates until its receipt closes.

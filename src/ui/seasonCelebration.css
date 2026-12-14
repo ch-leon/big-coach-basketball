@@ -48,7 +48,6 @@
   background: var(--nrl-navy);
   text-align: start;
 }
-.nrl-season-unlock .nrl-gear-icon { flex: none; font-size: 2rem; }
 .nrl-season-unlock strong { color: #ffe1a0; }
 .nrl-season-unlock p { margin-top: 3px; font-size: .82rem; }
 #ui-root:has(> .nrl-season-review, > .nrl-modal-backdrop .nrl-minor-premiership) > .nrl-toast-lane { visibility: hidden; }

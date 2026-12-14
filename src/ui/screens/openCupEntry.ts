@@ -11,6 +11,7 @@ import { openCupRegistrationOpen, type OpenCupEntryPreview } from '../../systems
 import { button, closeModal, el, openModal } from '../dom';
 import { signedSupporters, supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
+import { gearIcon } from '../clubLoop';
 import { gearPrizeText } from '../gearCopy';
 import { nextOpenCupTie } from '../weeklyFatigue';
 import { openLineupScreen } from './lineup';
@@ -101,7 +102,7 @@ function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
     ...(winRep?.kind === 'reputation' && titleRep?.kind === 'reputation' ? [
       el('p', { text: `Each played win earns ${supporterChangeText(winRep.amount)}, with ${signedSupporters(titleRep.amount)} more for a played title win, up to ${supportersText(REP_MAX)} supporters.` }),
     ] : []),
-    ...(gear ? [el('p', { text: gear })] : []),
+    ...(gear ? [el('p', {}, gearIcon('nogginBucket'), gear)] : []),
     el('p', { text: 'A played final win earns a trophy for the full registered squad at the final, including reserves. League access comes from league finals titles.' }),
     el('p', { text: 'Byes and forfeits earn no prize. After the draw, withdrawing forfeits your next actual tie on its scheduled date. A bye leaves the withdrawal queued and earlier prizes stay with your club.' }));
 }

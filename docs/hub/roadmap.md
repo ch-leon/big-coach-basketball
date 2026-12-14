@@ -12,7 +12,7 @@ live gameplay change; work still open below has not shipped.
 
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The test build covers the Reapers week, live final, first Local decisions and one-off unlock. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
-- **Chibi player art and animation (opt-in test).** [Compare the two drawings](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) in the match lab or coach a scheduled [League fixture](https://github.com/ch-leon/nrl-sim/issues/1515). Next, check how well the ball, team colours and numbers read on a [physical phone](https://github.com/ch-leon/nrl-sim/issues/1412). The standard match keeps its current art. [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393)
+- **Chibi player art and animation (opt-in test).** [Compare the two drawings](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) in the match lab or coach a scheduled [League fixture](https://github.com/ch-leon/nrl-sim/issues/1515). Next, check how well the ball, team colours and numbers read on a [physical phone](https://github.com/ch-leon/nrl-sim/issues/1412). The [skill and gear icons](https://github.com/ch-leon/nrl-sim/issues/1427) also appear on player and Kit bag screens. The standard match keeps its current art. [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393)
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 

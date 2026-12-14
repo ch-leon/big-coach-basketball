@@ -1,9 +1,12 @@
-// Offline review for #1426. Run from the repo root and view the PNG at 100%.
+// Offline review for #1426 and #1427. Run from the repo root and view the PNG at 100%.
 //   npx vite-node scripts/skill-icon-sheet.ts /tmp/skill-icons.png
+//   npx vite-node scripts/skill-icon-sheet.ts /tmp/gear-icons.png --gear
 import { writeFileSync } from 'node:fs';
 import { drawText, textWidth } from '../src/art/match/font';
 import { luminance } from '../src/art/match/kit';
 import { hexToInt, PixelBuffer } from '../src/art/pixel';
+import { drawGearIcon } from '../src/art/gearIcons';
+import { GEAR } from '../src/data/gear';
 import { drawSkillIcon, type SkillIcon } from '../src/art/skillIcons';
 import { COLOR_TOKENS } from '../src/ui/tokens';
 import { encodePng } from './lib/png.mjs';
@@ -13,9 +16,13 @@ const captions: Record<SkillIcon, string> = {
   kicking: 'Kicking', footyIQ: 'Footy IQ', defence: 'Defence', captain: 'Captain',
   ball: 'Ball', cone: 'Cone', tacklePad: 'Tackle pad', cornerFlag: 'Corner flag',
 };
-const keys = Object.keys(captions) as SkillIcon[];
-const column = 116, gutter = 156, section = 388;
-const sheet = new PixelBuffer(gutter + keys.length * column + 20, 80 + section * 2);
+const gear = process.argv.includes('--gear');
+const icons = gear
+  ? GEAR.map(({ id, name }) => ({ name, large: drawGearIcon(id, 48), small: drawGearIcon(id, 16) }))
+  : (Object.keys(captions) as SkillIcon[]).map(key =>
+      ({ name: captions[key], large: drawSkillIcon(key, 48), small: drawSkillIcon(key, 16) }));
+const column = gear ? 212 : 116, gutter = 156, section = 388;
+const sheet = new PixelBuffer(gutter + icons.length * column + 20, 80 + section * 2);
 const navy = hexToInt(COLOR_TOKENS.panel), paper = 0xfbf6e8, mint = 0xa4fad3;
 
 function label(text: string, x: number, y: number, colour: number, scale = 2) {
@@ -33,7 +40,7 @@ function stamp(icon: PixelBuffer, cx: number, cy: number, scale = 1, muted = fal
 
 sheet.fillRect(0, 0, sheet.w, sheet.h, 0x0e1925);
 label('NRL SIM', 28, 30, mint, 4);
-label('Skills and equipment', gutter, 30, paper, 4);
+label(gear ? 'Kit bag' : 'Skills and equipment', gutter, 30, paper, 4);
 label('Original 48 px    Compact 16 px', sheet.w - 396, 33, mint, 3);
 
 for (const [top, background, text, rule] of [[80, navy, paper, 0x344258], [80 + section, paper, navy, 0xded8cb]]) {
@@ -44,11 +51,10 @@ for (const [top, background, text, rule] of [[80, navy, paper, 0x344258], [80 + 
   label('16 px at 6x', 28, top + 321, text);
   for (const dy of [42, 166, 276]) sheet.line(24, top + dy, sheet.w - 24, top + dy, rule);
 
-  keys.forEach((key, i) => {
+  icons.forEach(({ name, large, small }, i) => {
     const cx = gutter + i * column + column / 2;
     sheet.line(cx - column / 2, top + 16, cx - column / 2, top + section - 16, rule);
-    label(captions[key], cx - textWidth(captions[key]), top + 19, text);
-    const large = drawSkillIcon(key, 48), small = drawSkillIcon(key, 16);
+    label(name, cx - textWidth(name), top + 19, text);
     for (const muted of [false, true]) {
       const cy = top + (muted ? 134 : 76);
       stamp(large, cx - 16, cy, 1, muted);

@@ -24,7 +24,7 @@ import {
 import { fmtSupporters } from '../../systems/supporters';
 import { fmtMoney } from '../../utils/money';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
-import { currencyAmount } from '../clubLoop';
+import { currencyAmount, gearIcon } from '../clubLoop';
 import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { openBuildScreen } from './build';
 import { ensureDrillStyles } from './drills';
@@ -280,7 +280,9 @@ export function openSponsorsScreen(): HTMLElement | null {
     node.querySelector('.nrl-cardpart-promise')?.setAttribute('data-sponsor-signed', '');
     if (hasSteps) node.querySelector('.nrl-cardpart-foot')?.prepend(stepBar(o.steps, def.sitDowns));
     const body = node.querySelector('.nrl-cardpart-body');
-    if (gives.gear && def.gear) body?.append(el('span', { class: 'nrl-cardpart-effect', text: gives.gear, attrs: { 'data-sponsor-gear': def.gear } }));
+    if (gives.gear && def.gear) body?.append(el('span', {
+      class: 'nrl-cardpart-effect', attrs: { 'data-sponsor-gear': def.gear },
+    }, gearIcon(def.gear), gives.gear));
     if (signed) body?.append(el('span', { class: 'nrl-spon-manage', text: 'Manage sign ▸' }));
     if (lunch) body?.append(el('span', { class: 'nrl-cardpart-hint', text: lunch, attrs: { 'data-sponsor-lunch': '' } }));
     if (lunchBy === undefined) return node;
@@ -402,20 +404,24 @@ export function openSponsorsScreen(): HTMLElement | null {
     if (!p.signs) return [];
     const base = clubMatchBase(getState());
     // The gear it hands over, by name and effect; the store's perk is that pair of boots, so one line says both.
-    const item = p.signs.gear ? gearDef(p.signs.gear) : null;
-    const perk = item && p.signs.perk.kind === 'boots' ? null : sponsorPerkText(p.signs.perk);
+    const perk = p.signs.gear && p.signs.perk.kind === 'boots' ? null : sponsorPerkText(p.signs.perk);
     return [
       el('div', { class: 'nrl-drills-dline', attrs: { 'data-sitdown-pays': '' } },
         el('span', { text: 'Pays' }), el('span', { class: 'nrl-num', text: p.signs.pay ? `${sponsorPayText(p.signs, base)}, from the next kick-off` : 'No cash' })),
       ...(perk ? [el('div', { class: 'nrl-drills-dline nrl-spon-gives', attrs: { 'data-sitdown-gives': '' } },
         el('span', { text: 'Gives' }), el('span', { text: perk }))] : []),
-      ...(item ? [el('div', { class: 'nrl-drills-dline nrl-spon-gives', attrs: { 'data-sitdown-gear': item.id } },
-        el('span', { text: 'Kit bag' }), el('span', { text: `${item.name}. ${item.effect}` }))] : []),
     ];
   }
 
   function previewLines(p: SitDownPreview, done: boolean): HTMLElement[] {
+    // Lead the receipt with the prize so it stays visible above Done on a short phone.
+    const item = p.signs?.gear ? gearDef(p.signs.gear) : null;
+    const gear = item ? el('div', { class: 'nrl-drills-dline nrl-spon-gear', attrs: { 'data-sitdown-gear': item.id } },
+      el('span', { text: 'Kit bag' }),
+      el('span', {}, gearIcon(item.id, { size: done ? 48 : 16 }),
+        el('span', {}, el('strong', { text: item.name }), `. ${item.effect}`))) : null;
     return [
+      ...(done && gear ? [gear] : []),
       el('div', { class: 'nrl-drills-dline', attrs: { 'data-sitdown-bar': '' } },
         el('span', { text: 'The bar' }),
         el('span', { class: 'nrl-num' }, `${p.stepsBefore} of ${p.sitDowns} → ${p.stepsAfter} of ${p.sitDowns}`,
@@ -426,6 +432,7 @@ export function openSponsorsScreen(): HTMLElement | null {
         el('span', { class: 'nrl-loop-balance' }, currencyAmount('snags', p.price),
           el('span', { class: 'nrl-drills-sumlabel', text: done ? 'Bank' : 'Left after' }), currencyAmount('snags', p.snagsAfter, { attr: 'data-sitdown-left' }))),
       ...signLines(p),
+      ...(!done && gear ? [gear] : []),
     ];
   }
 
@@ -487,7 +494,9 @@ export function openSponsorsScreen(): HTMLElement | null {
     const title = SIGN_DOWN_COPY.title(def.name);
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-sponsor-drop-dialog': '' } },
       el('h2', { text: title }),
-      el('div', { class: 'nrl-spon-drop-lines' }, ...signDownLines(preview).map(([key, text]) => el('p', { class: 'nrl-drills-status', text, attrs: { [`data-sponsor-drop-${key}`]: '' } }))),
+      el('div', { class: 'nrl-spon-drop-lines' }, ...signDownLines(preview).map(([key, text]) => el('p', {
+        class: 'nrl-drills-status', attrs: { [`data-sponsor-drop-${key}`]: '' },
+      }, ...(key === 'gear' && preview.gearKept ? [gearIcon(preview.gearKept)] : []), text))),
       note,
       el('div', { class: 'nrl-drills-actions' }, cancel, confirm)), { region: true, class: 'nrl-drills-modal' });
     confirm.focus();
@@ -497,12 +506,13 @@ export function openSponsorsScreen(): HTMLElement | null {
     const def = SPONSORS[preview.sponsorId];
     const done = button('Done', () => closeModal(), { class: 'nrl-btn-primary' });
     done.setAttribute('data-sitdown-done', '');
+    const modal = preview.signs?.gear ? 'nrl-drills-modal nrl-spon-gear-receipt' : 'nrl-drills-modal';
     const title = preview.signs ? `${def.name}: signed` : `${def.name}: ${preview.stepsAfter} of ${preview.sitDowns}`;
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-sitdown-applied': preview.signs ? 'signed' : 'step' } },
       el('h2', { text: title }),
       el('p', { class: 'nrl-drills-status', text: preview.signs ? SPONSOR_SIGNED_LINES[def.id] : STEP_LINE }),
       el('div', { class: 'nrl-drills-dlist' }, ...previewLines(preview, true)),
-      el('div', { class: 'nrl-drills-actions' }, done)), { region: true, class: 'nrl-drills-modal' });
+      el('div', { class: 'nrl-drills-actions' }, done)), { region: true, class: modal });
     done.focus();
   }
 
@@ -566,9 +576,17 @@ export const SPONSORS_CSS = `
 .nrl-spon-note { color: var(--nrl-text-2); font-size: .75rem; }
 .nrl-spon-gives { align-items: baseline; }
 .nrl-spon-gives > span:last-child { text-align: right; }
+.nrl-spon-gear > span:first-child { flex: none; }
+.nrl-spon-gear > span:last-child { display: flex; align-items: center; gap: 6px; text-align: right; }
+[data-sitdown-applied] .nrl-spon-gear > span:last-child { text-align: left; }
+/* The Kit bag notification sits behind the receipt. Neither its rows nor
+   their outer frame need an empty spacer above Done. */
+.nrl-spon-gear-receipt .nrl-toast-reserve::after { content: none; }
 @media (max-height: 400px) {
-  .nrl-drills-modal [data-sitdown-dialog] { gap: 3px; }
-  [data-sitdown-dialog] .nrl-drills-dline { min-height: 28px; padding-block: 2px; }
+  .nrl-modal.nrl-spon-gear-receipt { padding-block: 8px; }
+  .nrl-spon-gear-receipt .nrl-drills-status { margin-top: 0; }
+  .nrl-drills-modal [data-sitdown-dialog], .nrl-spon-gear-receipt .nrl-drills-dialog { gap: 3px; }
+  [data-sitdown-dialog] .nrl-drills-dline, .nrl-spon-gear-receipt .nrl-drills-dline { min-height: 28px; padding-block: 2px; }
 }
 .nrl-spon-action {
   flex: none;

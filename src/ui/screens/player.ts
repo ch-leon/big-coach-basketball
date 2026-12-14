@@ -36,7 +36,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
 import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
-import { ensurePartsStyles, fitnessTone, starsEl, statTile, statusPill, type Tone } from '../parts';
+import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensureScreenStyles } from './recruit';
 import { fmtMoney } from './finance';
 import { clubLoopOn } from '../../systems/clubLoop';
@@ -90,7 +90,7 @@ export interface PlayerPageModel {
   where: string;
   assignment: string | null;
   /** Each stat, and (your own players, N11) what a week's training under the squad focus adds. */
-  stats: { label: string; value: number; gain?: number; key?: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
+  stats: { label: string; value: number; gain?: number; key: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
   /** The squad's training focus in words, for your own players (N11). */
   trainingFocus: string | null;
   traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean }[];
@@ -398,10 +398,16 @@ export const PLAYER_CSS = `
 .nrl-player-out { color: var(--nrl-neg); }
 /* Stats: his four as big tiles (00's stat tile); the faint bar is the ceiling. */
 .nrl-player-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.nrl-player-stats .nrl-stat-tile { position: relative; }
-.nrl-btn.nrl-spend-plus { position: absolute; top: 8px; right: 8px; width: 36px; min-width: 36px; min-height: 36px; height: 36px; padding: 0; border-radius: 8px; font-family: var(--nrl-f-display); font-size: 1.25rem; }
+.nrl-player-stats .nrl-stat-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto auto; align-items: center; }
+.nrl-player-stats :is(.nrl-stat-label, .nrl-stat-bar) { grid-column: 1 / -1; }
+.nrl-player-stats :is(.nrl-spend-plus, .nrl-spend-capped) { grid-area: 2 / 2; }
+.nrl-player-stats .nrl-stat-value { grid-area: 2 / 1; }
+@media (max-width: 520px) {
+  .nrl-player-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.nrl-btn.nrl-spend-plus { position: relative; width: 36px; min-width: 36px; min-height: 36px; height: 36px; padding: 0; border-radius: 8px; font-family: var(--nrl-f-display); font-size: 1.25rem; }
 .nrl-btn.nrl-spend-plus::after { content: ''; position: absolute; inset: -4px; }
-.nrl-spend-capped { position: absolute; top: 12px; right: 10px; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-muted); }
+.nrl-spend-capped { display: grid; align-items: center; min-height: 36px; max-width: 4em; text-align: end; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-spend-left { font-family: var(--nrl-f-label); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-accent); }
 /* Trait faces wrap into the scrollable tab, with room for the full trait copy. */
 .nrl-player-traits { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 2px 0 8px; }
@@ -413,6 +419,7 @@ export const PLAYER_CSS = `
 .nrl-player-jobs { display: flex; flex-direction: column; gap: 8px; }
 .nrl-player h3 { margin: 0; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-btn.nrl-player-role { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 12px 0 14px; border-radius: 12px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); font-size: 1rem; }
+.nrl-player-role .nrl-skill-icon { margin-inline-end: .25em; }
 .nrl-player-role-knob { flex: 0 0 auto; width: 38px; height: 22px; padding: 3px; box-sizing: border-box; border-radius: 11px; background: var(--nrl-line); display: flex; align-items: center; }
 .nrl-player-role-knob::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--nrl-muted); }
 .nrl-player-role[aria-pressed="true"] .nrl-player-role-knob { background: var(--nrl-accent); justify-content: flex-end; }
@@ -443,7 +450,8 @@ export const PLAYER_CSS = `
   .nrl-player-portrait { width: 52px; }
   .nrl-player-head .nrl-stars { font-size: 1.25rem; }
   .nrl-player-stats { gap: 6px; }
-  .nrl-player-stats .nrl-stat-tile { padding: 8px 10px; gap: 4px; }
+  .nrl-player-stats .nrl-stat-tile { padding: 6px 8px; gap: 3px; }
+  .nrl-player-stats .nrl-stat-label { line-height: 1.1; letter-spacing: .025em; }
   .nrl-player-stats .nrl-stat-value { font-size: 1.75rem; }
   .nrl-player-head .nrl-back { min-height: 36px; }
 }
@@ -726,9 +734,9 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
     if (tab === 'stats') {
       // His four stats (shownStats), the training focus in the accent, the ceiling the faint bar.
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {
-        const tile = statTile({ label: st.focus ? `${st.label} · Training` : st.label, value: st.value, ...(st.ceiling !== undefined ? { ceiling: st.ceiling } : {}), focus: st.focus === true });
+        const tile = statTile({ ...st, label: st.focus ? `${st.label} · Training` : st.label });
         tile.classList.add('nrl-statrow');
-        if (spending && st.key) {
+        if (spending) {
           const key = st.key;
           if (spendPointBlock(p, key) === 'at-ceiling') tile.append(el('span', { class: 'nrl-spend-capped', text: 'At ceiling' }));
           else {
@@ -755,7 +763,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
           } });
         }, { class: 'nrl-btn-outline' });
         panel.append(el('div', { class: 'nrl-player-gear', attrs: { 'data-player-gear': p.id } },
-          ...(gear ? [gearIcon(gear.item.id)] : []),
+          ...(gear ? [gearIcon(gear.item.id, { size: 48 })] : []),
           el('div', { class: 'nrl-kit-details' },
             el('strong', { text: gear?.item.name ?? 'No gear' }),
             ...(gear ? [
@@ -802,7 +810,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: { onClo
         // The goal-kicker and captain switches: picking the man already chosen goes back to the default.
         const role = (job: string, on: boolean, attr: 'kicker' | 'captain', pick: () => void): HTMLButtonElement => {
           const b = button('', pick, { class: 'nrl-player-role' });
-          b.append(el('span', { text: job }), el('span', { class: 'nrl-player-role-knob', attrs: { 'aria-hidden': 'true' } }),
+          b.append(el('span', {}, ...(attr === 'captain' ? [skillIcon('captain')] : []), job), el('span', { class: 'nrl-player-role-knob', attrs: { 'aria-hidden': 'true' } }),
             el('span', { class: 'nrl-player-role-state', text: on ? 'On' : 'Off' }));
           b.setAttribute('aria-pressed', String(on));
           b.setAttribute('data-player-role', attr);

@@ -27,7 +27,7 @@ import { fmtMoney } from '../../utils/money';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
-import { ensurePartsStyles, fitnessTone, starsEl, statusDot } from '../parts';
+import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statusDot } from '../parts';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { clubReservations } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
@@ -341,7 +341,7 @@ function squadPlayerCard(
   const body = card.querySelector<HTMLElement>('.nrl-cardpart-body')!;
   if (trip && tripKind(trip) === 'mission') body.setAttribute('data-trip-mission', '');
   if (gear || traits.length) body.append(el('span', { class: 'nrl-cardpart-facts nrl-squad-card-badges' },
-    ...(gear ? [gearIcon(gear.item.id, { label: true })] : []), ...traits));
+    ...(gear ? [el('span', { class: 'nrl-squad-wearing' }, gearIcon(gear.item.id), gear.item.name)] : []), ...traits));
   if (state.cardWeek) appendFatigueBar(card, p, weeklyFatigueOf(state, p.id), '', body);
   return card;
 }
@@ -422,7 +422,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
       if (cards) list.append(el('h3', { class: 'nrl-squad-group-name nrl-squad-card-heading', text: label, attrs: { 'data-group': group } }), grid);
       else list.appendChild(el('div', { class: 'nrl-squad-group', attrs: { role: 'heading', 'aria-level': '3', 'data-group': group } },
         el('span', { attrs: quiet }), el('span', { class: 'nrl-squad-group-name', text: label }), el('span', { text: 'Pos', attrs: quiet }), el('span', { text: 'Rating', attrs: quiet }),
-        ...keys.map((k) => el('span', { class: 'nrl-num-head', text: STAT_HEAD[k], attrs: quiet })),
+        ...keys.map((k) => el('span', { class: 'nrl-num-head nrl-squad-stat-head', attrs: quiet }, skillIcon(k), STAT_HEAD[k])),
         el('span', { text: 'Fitness', attrs: quiet }), el('span', { class: 'nrl-num-head', text: 'In side', attrs: quiet })));
       for (const p of men) {
         const no = numbers.get(p.id);
@@ -574,6 +574,7 @@ export const SQUAD_CSS = `
 .nrl-squad-card-browser > .nrl-grid-body { overflow: visible; }
 .nrl-squad-card-heading { flex: none; margin: 6px 6px 0; }
 .nrl-screen .nrl-squad-card-grid { flex: none; padding-block-start: 4px; }
+.nrl-squad-wearing { color: var(--nrl-text); overflow-wrap: anywhere; }
 .nrl-squad-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
 .nrl-squad-card-badges .nrl-chip[hidden] { display: none; }
 /* The List summary gives way before the view switch, Sort and ⋯. */
@@ -588,6 +589,7 @@ export const SQUAD_CSS = `
 .nrl-squad-group-name { font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.1em; color: var(--nrl-text); }
 .nrl-squad-group .nrl-num-head, .nrl-squad-stat, .nrl-squad-inside { text-align: right; }
 .nrl-squad-face { width: 28px; height: 32px; border-radius: 6px; background: var(--nrl-raised); image-rendering: auto; }
+.nrl-squad-stat-head { display: flex; align-items: center; justify-content: flex-end; gap: 1px; letter-spacing: 0; }
 .nrl-squad-stat { font-size: 0.8125rem; }
 .nrl-squad-focus-stat { color: var(--nrl-accent); }
 .nrl-squad-fit { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; }
@@ -599,7 +601,7 @@ export const SQUAD_CSS = `
 .nrl-squad-list .nrl-row-who[data-trip-mission] { flex-wrap: wrap; align-content: center; row-gap: 1px; }
 .nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-name { flex: 1 1 100%; min-width: 0; }
 /* Wearing gear too: the icon stays on the name's line (#1011). */
-.nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-gear-icon + .nrl-row-name { flex-basis: calc(100% - 1.15em - 6px); }
+.nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-gear-icon + .nrl-row-name { flex-basis: calc(100% - max(16px, 1.15em) - 6px); }
 .nrl-squad-list .nrl-row-who[data-trip-mission] > .nrl-row-note { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; }
 /* A narrow phone (667): the who-cell and the stats close up; the four stats stay. */
 @media (max-width: 760px) {
