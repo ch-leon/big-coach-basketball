@@ -137,20 +137,24 @@ describe('League entry commit', () => {
     expect(notifications).not.toHaveBeenCalled();
   });
 
-  it('refuses a preview after the live career changed', async () => {
+  it.each(['by replacement', 'in place'])('refuses a chooser preview after the live career changed %s', async change => {
     const { bytes, storage } = storageWithCareer();
     await startWaitingCareer();
-    const league = preview();
-    expect(saveIfChanged(getState())).toBe(true);
+    const original = getState();
+    const ids = original.competitions!.world!.divisions.map(d => d.id);
+    const league = leagueEntry.previewLeagueEntries(original, ids).get(selection.leagueId)!;
+    if (!league.ok) throw new Error(league.message);
+    expect(saveIfChanged(original)).toBe(true);
     const saved = bytes.get(saveKey);
-    setState({ rngSeed: getState().rngSeed + 1 });
+    if (change === 'in place') original.rngSeed++;
+    else setState({ rngSeed: original.rngSeed + 1 });
     const current = getState();
     const offer = parkSidecarAndUndo();
     const notifications = vi.fn();
     bus.on('ui:notify', notifications);
     storage.getItem.mockClear();
 
-    expect(confirmLeagueEntry(league)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(confirmLeagueEntry(league.preview)).toMatchObject({ ok: false, reason: 'stale' });
     expect(storage.getItem).not.toHaveBeenCalled();
     expect(bytes.get(saveKey)).toBe(saved);
     expect(bytes.get(matchKey)).toBe(JSON.stringify(sidecar()));

@@ -59,8 +59,8 @@ interface Pending {
 }
 
 /**
- * The lanes a job can queue in (N10.4). Each lane is its own worker, so a Skip the
- * player is waiting on never queues behind a rival round that is still being played.
+ * The player's Skip and fast-forward jobs share one worker. Rival rounds use the
+ * background worker so a Skip never queues behind a rival round (N10.4).
  */
 export type MatchLane = 'background' | 'skip';
 

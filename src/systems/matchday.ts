@@ -507,7 +507,9 @@ export function registerPlayerMatchSystem(): void {
     if (ctx.fastForward && ctx.hold && canUseWorker()) {
       const release = ctx.hold();
       const job = { home, away, opts: matchOpts };
-      void playMatchesInWorker([job], PLAYER_WORKER_TIMEOUT_MS)
+      // The week holds one player match at a time. Keep it on the same worker
+      // as Skip so switching from a watched game to fast-forward reuses the sim.
+      void playMatchesInWorker([job], PLAYER_WORKER_TIMEOUT_MS, 'skip')
         .then(([result]) => release.applyResult(() => applyPlayerResult(fixture, home, away, result ?? playMatchFallback(job), missionMatch)()))
         .catch((err: unknown) => {
           // An uncheckpointed developer calendar has its own forfeit rule when

@@ -127,6 +127,16 @@ describe('one worker for the session (N10.3)', () => {
     expect(built).toBe(1);
   }, 60_000);
 
+  it('fast-forward reuses the player worker after a completed Skip', async () => {
+    newGame(31);
+    stubWorker('play');
+    await playMatchesInWorker(jobsFor(11), 60_000, 'skip');
+    const run = await advanceUntil({ kind: 'weeks', weeks: 4 }, async () => {});
+    expect(run.weeksPlayed).toBeGreaterThan(0);
+    expect(posted).toBeGreaterThan(1);
+    expect(built).toBe(1);
+  }, 60_000);
+
   it('a worker that fails is dropped: its request is played here and the next one gets a new worker', async () => {
     createNewGame('Shared', 7);
     initLeague(getState());

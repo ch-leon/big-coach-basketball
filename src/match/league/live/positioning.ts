@@ -476,6 +476,7 @@ export abstract class LivePositioning extends LiveScrums {
 
     // Attack.
     const attackers = this.side(atk);
+    const dummyHalf = this.dummyHalf(atk);
     const carrier = h && h.side === atk ? h : null;
     const anchor = carrier ? carrier.body.pos : receiver && receiver.side === atk ? flight!.to : bp;
     const returnSpots = kickReturn && returnSupportSpots(anchor, this.dir, kickReturn.supportSide);
@@ -484,21 +485,37 @@ export abstract class LivePositioning extends LiveScrums {
         || (ph.kind === 'ruck' && !ph.handover && this.tackles === SET_TACKLES - 1))
       && [FIVE_EIGHTH, KICKER].every(slot => {
         const p = this.at(atk, slot);
-        return this.onField(p) && p.subFor === null && this.indexOf(p) !== (ph.kind === 'tackle' || ph.kind === 'ruck' ? ph.carrier : -1) && p !== this.dummyHalf(atk);
+        return this.onField(p) && p.subFor === null && this.indexOf(p) !== (ph.kind === 'tackle' || ph.kind === 'ruck' ? ph.carrier : -1) && p !== dummyHalf;
       });
     const splitSpot = split ? this.behindRuck(ph.kind === 'tackle' ? this.players[ph.carrier]!.body.pos : this.mark) : null;
-    const supports: Player[] = [];
+    let firstSupport: Player | undefined;
+    let secondSupport: Player | undefined;
     if (!kickReturn && (carrier || (receiver && receiver.side === atk))) {
       const lead = carrier ?? receiver!;
-      const pool = attackers.filter((p) => p !== lead && p !== this.dummyHalf(atk) && !this.locked(p) && this.tick >= p.busyUntil && !this.anticipatingGrubber(p));
-      pool.sort((a, b) => dist(a.body.pos, lead.body.pos) - dist(b.body.pos, lead.body.pos));
-      const fullback = carrier && ph.kind === 'play' ? this.calledOffloadSupport(carrier) : null;
-      if (fullback && pool.includes(fullback)) {
-        supports.push(fullback);
-        const secondSupport = pool.find(p => p !== fullback);
-        if (secondSupport) supports.push(secondSupport);
-      } else {
-        supports.push(...pool.slice(0, 2));
+      const offloadFullback = carrier && ph.kind === 'play' ? this.calledOffloadSupport(carrier) : null;
+      let preferred: Player | undefined;
+      let firstDistance = Infinity, secondDistance = Infinity;
+      for (const p of attackers) {
+        if (p === lead || p === dummyHalf || this.locked(p) || this.tick < p.busyUntil || this.anticipatingGrubber(p)) continue;
+        if (p === offloadFullback) {
+          preferred = p;
+          continue;
+        }
+        const distance = dist(p.body.pos, lead.body.pos);
+        // Strict comparisons keep players at equal distances in field order.
+        if (!firstSupport || distance < firstDistance) {
+          secondSupport = firstSupport;
+          secondDistance = firstDistance;
+          firstSupport = p;
+          firstDistance = distance;
+        } else if (!secondSupport || distance < secondDistance) {
+          secondSupport = p;
+          secondDistance = distance;
+        }
+      }
+      if (preferred) {
+        secondSupport = firstSupport;
+        firstSupport = preferred;
       }
     }
     const handoverMarkers = ph.kind === 'ruck' && ph.handover && ph.stage !== 'dh' ? this.currentMarkers() : [];
@@ -553,7 +570,7 @@ export abstract class LivePositioning extends LiveScrums {
           p.through = onto;
           p.wantsSprint = flight!.via === 'kick';
         }
-      } else if (p === this.dummyHalf(atk) && (ph.kind === 'tackle' || ph.kind === 'ruck')) {
+      } else if (p === dummyHalf && (ph.kind === 'tackle' || ph.kind === 'ruck')) {
         p.target = this.dummyHalfSpot();
       } else if (wide && widePlace >= wideNext) {
         p.target = clampToGround({
@@ -603,10 +620,11 @@ export abstract class LivePositioning extends LiveScrums {
       } else if (returnSpots && returnSupport >= 0) {
         p.target = returnSpots[returnSupport]!;
         p.wantsSprint = true;
-      } else if (supports.includes(p)) {
-        const s = spots[supports.indexOf(p) as 0 | 1];
+      } else if (p === firstSupport || p === secondSupport) {
+        const slot = p === firstSupport ? 0 : 1;
+        const s = spots[slot];
         // Take the side he's already on.
-        const mine = (p.body.pos.y < anchor.y) === (s.y < anchor.y) ? s : spots[supports.indexOf(p) === 0 ? 1 : 0];
+        const mine = (p.body.pos.y < anchor.y) === (s.y < anchor.y) ? s : spots[slot === 0 ? 1 : 0];
         p.target = mine;
         // Backing up: when the carrier goes, his support goes with him, staying in reach for the pass.
         p.wantsSprint = carrier !== null && (broken || carrier.sprinting) && dist(p.body.pos, carrier.body.pos) < LIVE.supportSprintM;
@@ -617,6 +635,8 @@ export abstract class LivePositioning extends LiveScrums {
 
     // Defence.
     const defenders = this.side(def);
+    const fullback = this.fullback(def);
+    const expansive = this.tactics[atk].attack === 'expansive' ? this.slideEffect() : 0;
     const inRuck = ph.kind === 'tackle' || ph.kind === 'ruck';
     const dplan = this.defPlan();
     const compression = this.goalLinePressure(atk, bp) * GOAL_LINE_STAND.compression;
@@ -684,7 +704,7 @@ export abstract class LivePositioning extends LiveScrums {
         const k = markers.indexOf(p);
         // Square at the play-the-ball, one behind the other toward their own goal line.
         p.target = clampToGround({ x: this.mark.x + this.dir * (LIVE.markerStandM + k * LIVE.markerGapM), y: this.mark.y }, 0.5);
-      } else if (p === this.fullback(def)) {
+      } else if (p === fullback) {
         // The last line: deeper still on the last tackle, and once the kicker
         // shapes to kick he reads it and goes to where it will land.
         const pk = this.pendingKick;
@@ -706,8 +726,6 @@ export abstract class LivePositioning extends LiveScrums {
         const pos = p.body.pos, shade = SHAPES.leadDecoy.shadeM;
         p.target = clampToGround({ x: pos.x, y: pos.y + clamp(leadRead.lead.body.pos.y - pos.y, -shade, shade) }, 0.5);
       } else {
-        const slide = this.slideEffect();
-        const expansive = this.tactics[atk].attack === 'expansive' ? slide : 0;
         const lane = clamp(role.lane + (anchor.y - MID_Y) * Math.min(1, (role.defPull ?? role.pull) * dplan.pull + expansive)
           + (MID_Y - role.lane) * compressed, 1.5, 66.5);
         let y = lane + (this.mark.y - lane) * compression;

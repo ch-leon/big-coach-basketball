@@ -3,7 +3,7 @@ import { annualCapQuote, FINANCE_TIERS, tierForRank } from '../../data/financeRu
 import type { CompetitionDefinition } from '../../data/competition';
 import { LEAGUE_TITLE_CASH, type LeagueMovement } from '../../data/leagueCareer';
 import type { ClubCommitmentQuote } from '../../data/leagueEntryReceipt';
-import { previewLeagueEntry, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
+import { previewLeagueEntries, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
 import { confirmLeagueEntry } from '../../systems/leagueEntryCommit';
 import { expiringPlayers } from '../../systems/cap';
 import { squadStrength } from '../../systems/rivals';
@@ -105,7 +105,7 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
   function refresh(message = ''): void {
     snapshot = getState();
     const divisions = snapshot.competitions?.world?.divisions ?? [];
-    results = new Map(divisions.map(d => [d.id, previewLeagueEntry(snapshot, d.id)]));
+    results = previewLeagueEntries(snapshot, divisions.map(d => d.id));
     previews = [...results.values()].flatMap(r => r.ok ? [r.preview] : []);
     const first = previews[0];
     choices.hidden = detail.hidden = !first;

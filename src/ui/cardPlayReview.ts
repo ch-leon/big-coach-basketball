@@ -57,7 +57,7 @@ export function openCardPlayReview(
     const twin = upgrading ? cardSnapshot(content.querySelector<HTMLElement>('.nrl-cardpart')) : undefined;
     dismiss();
     if (!play(selectedId)) return;
-    if (targetArt) playCardMotion(card, targetArt, colour, face.kind === 'booster' ? `Next match · ${effect}` : effect);
+    if (targetArt) playCardMotion(card, targetArt, colour, effect);
     else if (upgrading && face.level !== 1) duplicateCardMotion(card, twin, face.level);
   }, null, true);
   confirm.setAttribute('data-card-confirm', '');

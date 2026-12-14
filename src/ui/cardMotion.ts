@@ -56,12 +56,13 @@ export function placeCardMotionPiece(layer: HTMLElement, node: HTMLElement, box:
   return holder;
 }
 
-function playOverlay(layer: HTMLElement, animations: Animation[], signal?: AbortSignal): Playback {
+function playOverlay(layer: HTMLElement, animations: Animation[], signal?: AbortSignal, onStop?: () => void): Playback {
   let stopped = false;
   const skip = (): void => {
     if (stopped) return;
     stopped = true;
     signal?.removeEventListener('abort', skip);
+    onStop?.();
     for (const animation of animations) animation.cancel();
     layer.remove();
   };
@@ -77,6 +78,7 @@ function flash(layer: HTMLElement, box: DOMRect, name: string, delay: number, du
 }
 
 function deckOffset(box: DOMRect): string {
+  // Allow half the scrollbar width at the deck edge, keeping the 12px inset on phones.
   const pad = Math.max(12, (innerWidth - document.documentElement.clientWidth) / 2);
   return `translate(${Math.max(0, innerWidth - pad - box.right)}px, ${-box.top}px) rotate(14deg)`;
 }
@@ -156,7 +158,17 @@ export function revealCards(
       );
     }
   }
-  return playOverlay(layer, animations);
+  // Initial scripted focus can also match :focus-visible. Only follow navigation during this reveal.
+  const listeners = new AbortController();
+  const options = { capture: true, signal: listeners.signal };
+  const playback = playOverlay(layer, animations, undefined, () => listeners.abort());
+  let tabbing = false;
+  document.addEventListener('keydown', event => { tabbing = event.key === 'Tab'; }, options);
+  document.addEventListener('keyup', () => { tabbing = false; }, options);
+  document.addEventListener('focus', event => {
+    if (tabbing && cards.some(({ face }) => face === event.target)) playback.skip();
+  }, options);
+  return playback;
 }
 
 function travel(from: DOMRect, to: DOMRect, scale: number, lift = 0): string {
@@ -288,13 +300,16 @@ export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[],
     grid.append(lane);
     const delay = ice ? index * motion.laneGap : 0;
     const duration = ice ? motion.wash : motion.recovery;
-    for (const player of players) {
+    // The overlay is inert and fades quickly, so keep each lane readable without scrolling.
+    const shown = ice ? players : players.slice(0, 5);
+    for (const player of shown) {
       const fill = el('span', { attrs: { style: `width:${100 * player.after / WEEKLY_FATIGUE.MAX}%` } });
       lane.append(el('div', { class: 'nrl-card-motion-fatigue-player' },
         el('span', { text: player.name }), el('span', { text: String(player.after) }),
         el('span', { class: 'nrl-card-motion-fatigue-track' }, fill)));
       animations.push(fatigueBarMotion(fill, player.before, player.after, delay, duration));
     }
+    if (players.length > shown.length) lane.append(el('span', { text: `+${players.length - shown.length} more` }));
     if (ice) {
       const wash = el('div', { class: 'nrl-card-motion-wash' });
       lane.append(wash);

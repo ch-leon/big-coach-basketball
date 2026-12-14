@@ -1,3 +1,4 @@
+import { checkCardMotionFit } from './cardMotionFit.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -103,6 +104,7 @@ export async function runCardMotion(browser) {
       assert.equal(result.frames.some(frame => 'transform' in frame), !reduced);
       assert.equal(await play.count(), 0);
       assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.hand.length), initial.hand);
+      if (!reduced) await checkCardMotionFit(page, out);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
