@@ -585,20 +585,44 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     else document.documentElement.setAttribute('data-text-size', size);
     document.documentElement.style.setProperty('--nrl-text-scale', size === 'large' ? '1.15' : '1');
   }, size);
-  const readoutProblems = () => page.evaluate(() => {
+  const readoutProblems = async () => {
+    // The half-time card already holds playback. Finish its entrance and text
+    // reflow before measuring it, including after changing size or the summary.
+    const plan = page.locator('.nrl-mo-plan');
+    if (await plan.count()) {
+      await plan.evaluate(async card => {
+        await document.fonts.ready;
+        await Promise.all(card.getAnimations({ subtree: true })
+          .filter(a => a.effect?.getComputedTiming().endTime < Infinity)
+          .map(a => a.finished.catch(() => {})));
+      });
+    }
     const out = [];
-    for (const e of document.querySelectorAll('[data-plan-done], .nrl-mo-plan-go, [data-fit] > span, [data-matchup], [data-counters], [data-usual-fit], [data-working], [data-preview-line]')) {
-      const r = e.getBoundingClientRect();
-      if (r.width < 1) continue;
-      if (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1) out.push(`off screen: ${e.textContent}`);
-      for (let a = e.parentElement; a; a = a.parentElement) {
-        const cs = getComputedStyle(a), ar = a.getBoundingClientRect();
-        if (/(auto|scroll|hidden|clip)/.test(cs.overflowY) && (r.top < ar.top - 1 || r.bottom > ar.bottom + 1)) out.push(`ancestor clips: ${e.textContent}`);
+    const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const readouts = page.locator('[data-plan-done], .nrl-mo-plan-go, [data-fit] > span, [data-matchup], [data-counters], [data-usual-fit], [data-working], [data-preview-line]');
+    for (const item of await readouts.all()) {
+      // WebKit DOM rects can use different units across a CSS zoom boundary.
+      const r = await item.boundingBox();
+      if (!r || r.width < 1) continue;
+      const label = await item.textContent();
+      if (r.x < 0 || r.x + r.width > width + 1 || r.y < 0 || r.y + r.height > height + 1) out.push(`off screen: ${label}`);
+      const clips = await item.evaluateHandle(e => {
+        const parents = [];
+        for (let a = e.parentElement; a; a = a.parentElement) {
+          if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowY)) parents.push(a);
+        }
+        return parents;
+      });
+      for (const parent of (await clips.getProperties()).values()) {
+        const ar = await parent.asElement().boundingBox();
+        if (ar && (r.y < ar.y - 1 || r.y + r.height > ar.y + ar.height + 1)) out.push(`ancestor clips: ${label}`);
+        await parent.dispose();
       }
-      if (e.scrollWidth > e.clientWidth + 1) out.push(`clipped: ${e.textContent}`);
+      await clips.dispose();
+      if (await item.evaluate(e => e.scrollWidth > e.clientWidth + 1)) out.push(`clipped: ${label}`);
     }
     return out;
-  });
+  };
   for (const size of ['normal', 'large']) {
     await textSize(size);
     await step(`fit-lineup-${size}`, async () => {

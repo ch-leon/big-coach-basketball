@@ -126,11 +126,12 @@ const TAPE = 'An injured wearer heals one extra week each week.';
  * store one sit-down from signing, the physio signed with no tape, 30 Snags.
  */
 async function checkGear(page, rec, shot) {
-  // A Moon Boot is the club's own gift after a long injury in a played match (a random event), so it can already
-  // be in the bag; only the sponsors' items are what this check follows.
-  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId).filter((id) => id !== 'moonBoot'));
+  const gearNow = () => page.evaluate(() => window.__nrlState().clubLoop.gear.owned.map((o) => o.gearId));
   await page.evaluate(() => {
     const loop = window.__nrlState().clubLoop;
+    // A long injury in an earlier match can award a Moon Boot. Remove only that
+    // gift before signing so every subsequent check sees the entire bag.
+    loop.gear.owned = loop.gear.owned.filter((item) => item.gearId !== 'moonBoot');
     loop.snags = Math.max(loop.snags, 30);
     loop.supporters.reached = ['regulars', 'standingRoom', 'gotASong'];
     loop.sponsors.quests.physioCentre = 1;
