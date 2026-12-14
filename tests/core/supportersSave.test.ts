@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, loadState, openClubLoop, openOutreach, openSupporters, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { createNewGame, getState, loadState, openClubLoop, openOutreach, openSupporters, SAVE_VERSION, setState, type GameState, openMiniMissions } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { milestonesPassed, SUPPORTER_MILESTONES } from '../../src/data/supporters';
@@ -125,7 +125,8 @@ describe('v59 migration', () => {
   it('plays on from a migrated save exactly as from the career it came from', async () => {
     await leagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
-    const s = clone(getState());
+    // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
+    const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
     const migrated = migrateState(asV58(s));
     if (!migrated.ok) throw Error(migrated.message);
     expect(migrated.state).toEqual(s);

@@ -1,8 +1,38 @@
-import type { GameState } from '../../core/state';
+import type { GameState, Player } from '../../core/state';
+import type { RetiredPlayerRecord } from '../../data/playerCareer';
 import {
   MINI_MISSION_HISTORY_LIMIT, type MiniMissionPerson, type MiniMissionRun, type MiniMissionTerms,
 } from '../../data/miniMissions';
 import { endMiniMission } from './progress';
+import { expireCurfewChoice } from './curfew';
+
+// Older player records may carry unrelated fields. Freeze only the six
+// supported stats while leaving the original player intact.
+export function miniMissionBars({position,stats,ceilings}: Player) {
+  const {speed,strength,stamina,handling,kicking,footyIQ} = stats;
+  return {position,stats:{speed,strength,stamina,handling,kicking,footyIQ},ceilings:{...ceilings}};
+}
+
+export function miniMissionMember(s: GameState, id: string) {
+  return s.squad.find(p => p.id === id) ?? s.freeAgents.find(p => p.id === id)
+    ?? s.playerPopulation.retired.find(p => p.id === id) ?? s.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === id);
+}
+
+// Only a snapshot in the retirement registry stops ageing. Extra fields on a
+// live player cannot change the season their current age belongs to.
+export function miniMissionAgeAt(s: GameState, player: Player | RetiredPlayerRecord, season: number): number {
+  const retired = s.playerPopulation.retired.find(record => record === player);
+  return player.age - ((retired?.retiredAt.season ?? s.season) - season);
+}
+
+// Club spells use season-local weeks. Include both endpoints because a player
+// can sign before kick-off or leave after the match in the same week.
+export function clubsAt(s: GameState, id: string, season: number, week: number, throughWeek = week): string[] {
+  return miniMissionMember(s,id)?.clubHistory?.spells.filter(({ start, end }) =>
+    (start.season < season || start.season === season && start.week <= throughWeek)
+    && (!end || end.season > season || end.season === season && end.week >= week))
+    .map(spell => spell.clubId) ?? [];
+}
 
 /** A comparison with the displaced starter is historical. A partner is needed
  * only while they still have a part to play in a remaining step. */
@@ -33,20 +63,21 @@ export function closeMiniMission(s: GameState, run: MiniMissionRun, reason: stri
 
 /** Reconcile in the same candidate as a move, before the next save or settlement. */
 export function reconcileMiniMissionRoster(s: GameState): GameState {
-  const m = s.miniMissions;
-  if (!m.active && !m.invitation && !m.choices.length) return s;
-  const choices = m.choices.filter(c => c.kind !== 'curfew' || s.squad.some(p => p.id === c.playerId));
+  const m = expireCurfewChoice(s);
+  if (!m.active && !m.invitation && m === s.miniMissions) return s;
   let invitation = m.invitation;
   if (invitation) {
     const options = [invitation.terms, ...(invitation.alternatives ?? [])];
     const valid = options.filter(t => t.people.every((p, i) => miniMissionRoster(s, t, i)?.some(current => current.id === p.id)));
-    if (valid.length !== options.length) {
+    const otherMentors = invitation.otherMentors?.filter(t => t.people.every(p => s.squad.some(player => player.id === p.id)));
+    if (valid.length !== options.length || otherMentors?.length !== invitation.otherMentors?.length) {
       const [terms, ...alternatives] = valid;
-      invitation = terms ? { terms, offeredAt: invitation.offeredAt, ...(alternatives.length ? { alternatives } : {}) } : null;
+      invitation = terms ? { terms, offeredAt: invitation.offeredAt, ...(alternatives.length ? { alternatives } : {}),
+        ...(otherMentors?.length ? {otherMentors} : {}) } : null;
     }
   }
-  const next = choices.length === m.choices.length && invitation === m.invitation ? s
-    : { ...s, miniMissions: { ...m, choices, invitation } };
+  const next = m === s.miniMissions && invitation === m.invitation ? s
+    : { ...s, miniMissions: { ...m, invitation } };
   const gone = m.active && missingMiniMissionPlayer(s, m.active);
   return gone && m.active ? closeMiniMission(next, m.active, `${gone.name} left the club.`) : next;
 }

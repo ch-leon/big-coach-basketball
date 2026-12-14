@@ -7,24 +7,31 @@ import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, registerTickHook, type WeekRelease } from '../../src/core/time';
 import { EVENT_CARDS } from '../../src/data/events';
 import { type MiniMissionKind, type MiniMissionTerms } from '../../src/data/miniMissions';
-import { POSITION_GROUPS } from '../../src/data/player';
 import { traitLevel } from '../../src/data/traits';
-import { chooseEvent, eventsTick, rivalStars } from '../../src/systems/events';
+import { chooseEvent, eventsTick } from '../../src/systems/events';
 import { agePlayerPopulation } from '../../src/systems/aging';
 import { expirePlayerDeals } from '../../src/systems/economy';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { releasePlayer } from '../../src/systems/freeagency';
+import { captureChallengeAction } from '../../src/systems/individualChallengeCommit';
+import { challengeEntryPreview, changeChallenge } from '../../src/systems/individualChallenges';
+import { placeAt } from '../../src/systems/lineup';
+import { captureCampAction } from '../../src/systems/playerAssignmentCommit';
+import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
 import { writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { captureMissionPreview, confirmMission } from '../../src/systems/missionCommit';
 import { captureMiniMissionPreview, captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionDiscoveryCandidate, miniMissionDiscoveryRoll, miniMissionPreference } from '../../src/systems/miniMissions/offers';
 import { previewMiniMission } from '../../src/systems/miniMissions/preview';
+import { conversion } from '../../src/systems/miniMissions/conversion';
+import { curfew } from '../../src/systems/miniMissions/curfew';
 import * as variants from '../../src/systems/miniMissions/variants';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { firstGradeIds, missionPlayerBlock } from '../../src/systems/missions';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { commitUndo, currentOffer, offerUndo } from '../../src/systems/undo';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
+import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -42,17 +49,15 @@ function reload() {
 
 // Test-only stories. No developer override or production registration.
 function stories(...kinds: MiniMissionKind[]) {
-  return vi.spyOn(variants, 'miniMissionVariant').mockImplementation(kind => !kinds.includes(kind) ? undefined : {
+  return vi.spyOn(variants, 'miniMissionVariant').mockImplementation(kind => !kinds.includes(kind) ? undefined
+    : kind === 'rivalUnsettled' ? conversion : kind === 'missedCurfew' ? curfew : {
     options(s, base): MiniMissionTerms[] {
       const [a,b,c] = s.squad;
       switch (kind) {
-        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: POSITION_GROUPS[b.position] }];
+        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
-        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, people: [person(a),person(p)], skill: 'finisher' }));
-        case 'missedCurfew': return [{ ...base, kind, cost: 0, people: [person(b)], from: 'hothead', level: 1 }];
+        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
         case 'specialistCoach': return [{ ...base, kind, cost: 8000, people: [person(b)] }];
-        case 'rivalUnsettled': return rivalStars(s).slice(0,1).map(r => ({ ...base, kind, cost: r.fee,
-          rivalId: r.club.id, people: [person(r.player),person(a)] }));
         case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'prop',
           prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
         default: return [];
@@ -62,8 +67,19 @@ function stories(...kinds: MiniMissionKind[]) {
   });
 }
 
-async function ready(week = 1) {
-  await leagueCareer();
+// Seed 51 gives Rhys Bootle the real discovery flag and room for all three
+// gains. Keep the test subject second in the squad for the shared draw checks.
+async function discoveryCareer() {
+  await leagueCareer(51);
+  const squad = [...getState().squad];
+  const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
+  [squad[1], squad[rhys]] = [squad[rhys], squad[1]];
+  setState({ squad, lineup: placeAt(getState().lineup, {kind:'bench', index:0}, squad[1].id) });
+}
+
+async function ready(kind?: MiniMissionKind, week = 1) {
+  if (kind === 'unhappyTalk') await discoveryCareer();
+  else await leagueCareer();
   while (getState().week < week) playSlot();
   const s = getState();
   setState({ money: 150000, squad: s.squad.map((p,i) => i === 1 ? { ...p, age: 20, traits: [], morale: 33 }
@@ -71,8 +87,10 @@ async function ready(week = 1) {
     miniMissions: { ...s.miniMissions, eligibleDrawsPassed: 2 } });
   return getState();
 }
-async function offered(kind: MiniMissionKind = 'unhappyTalk', week = 1) {
-  await ready(week);
+async function offered(kind: MiniMissionKind = 'unhappyTalk', week = kind === 'unhappyTalk' ? 6 : 1) {
+  const prepared = await ready(kind, week);
+  if (kind === 'missedCurfew') setState({squad:prepared.squad.map((p,i) => i === 1 ? {...p,traits:[{id:'hothead',level:1}]} : p)});
+  if (kind === 'veteranMentor') setState({squad:finisherSquad(prepared)});
   stories(kind);
   playSlot();
   const s = reload();
@@ -87,8 +105,10 @@ function capture(option = 0) {
 
 describe('existing weekly draw', () => {
   it('leaves the ordinary draw alone with no complete variants, a failed chance or a blocked deck', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
+    const emptyRegistry = stories();
     const ordinary = eventsTick(s);
+    emptyRegistry.mockRestore();
     expect(ordinary.drawn).toBeTruthy();
     expect(ordinary.miniMissionDraw).toBeUndefined();
     const scan = stories('unhappyTalk');
@@ -108,7 +128,7 @@ describe('existing weekly draw', () => {
   });
 
   it('does not widen ordinary eligibility for a happy player or an over-age trainee', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk', 'specialistCoach');
     s.squad[1].morale = 65;
     s.squad[1].age = 23;
@@ -117,7 +137,7 @@ describe('existing weekly draw', () => {
   });
 
   it('counts only eligible misses, honours a natural hit, then guarantees the third eligible draw', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk');
     const league = s.competitions!.leagueCareer!;
     while (miniMissionPreference(league.scheduleSeed, s.season, s.week)) league.scheduleSeed++;
@@ -138,7 +158,7 @@ describe('existing weekly draw', () => {
   });
 
   it('prefers a limited pre-season offer, obeys the three-slot gap, four-offer cap and one per kind', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk','preseasonCamp');
     expect(eventsTick(s).drawn?.cardId).toBe('preseasonCamp');
     s.week = 4;
@@ -204,10 +224,10 @@ describe('invitation ownership and ordinary choices', () => {
   });
 
   it('persists a staged invitation only on settlement and drops it atomically when the default fires', async () => {
-    await ready();
+    const draw = await ready('unhappyTalk', 6);
     stories('unhappyTalk');
     registerTickHook('observe-draw',59, () => {
-      if (getState().week === 1) {
+      if (getState().week === draw.week) {
         expect(getState().eventDeck.pending.some(p => p.cardId === 'unhappyTalk')).toBe(true);
         expect(getState().miniMissions.invitation).toBeNull();
       }
@@ -372,7 +392,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('refuses a held interval and a parked match, even without a camp', async () => {
-    const s = await offered('unhappyTalk',4);
+    const s = await offered('unhappyTalk', 8);
     const preview = capture();
     let hold: WeekRelease | undefined;
     registerTickHook('interrupt',0,ctx => { hold = ctx.hold!(); });
@@ -412,8 +432,8 @@ describe('one candidate snapshot', () => {
   });
 
   it('projects the future division draw and keeps a concurrent away job with a different player', async () => {
-    await leagueCareer();
-    while (getState().week < 5) playSlot();
+    await discoveryCareer();
+    while (getState().week < 8) playSlot();
     const s = getState();
     stories('unhappyTalk');
     const player = s.squad[1];
@@ -485,8 +505,75 @@ describe('one candidate snapshot', () => {
     expect(invitation().terms).toEqual(before.terms);
   });
 
+  it('rechecks a current walkover for the quote and refuses a doomed three-start offer', async () => {
+    const s = await offered('unhappyTalk', 8);
+    const quote = capture();
+    const remaining = regularMiniMissionGames(s).filter(f => f.slot! >= s.week).sort((a,b) => a.slot! - b.slot!);
+    expect(quote.dates[0].week).toBe(s.week);
+    const rivalId = remaining[0].homeId === s.clubId ? remaining[0].awayId : remaining[0].homeId;
+    const nextId = remaining[1].homeId === s.clubId ? remaining[1].awayId : remaining[1].homeId;
+    setState({league:{...s.league,clubs:s.league.clubs.map(c => c.id === rivalId || c.id === nextId
+      ? {...c,squad:c.squad!.map(p => ({...p,injuredWeeks:c.id === rivalId ? 5 : 1}))} : c)}});
+    const revised = capture();
+    expect(revised.dates.map(d => d.fixtureId)).toEqual(remaining.slice(1,5).map(f => f.id));
+    for (const f of remaining.slice(3)) f.status = 'cancelled';
+    expect(captureMiniMissionPreview(quote.eventId)).toMatchObject({ok:false,reason:'unavailable',message:expect.stringContaining('Too few')});
+    expect(confirmMiniMission(revised).ok).toBe(false);
+    expect(getState().miniMissions.active).toBeNull();
+    expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
+  });
+
+  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed bench appearance', async kind => {
+    // The specialist can arrive before the camp and challenge deadlines.
+    const s = await offered('specialistCoach',kind === 'camp' ? 3 : 4);
+    const participantId = s.squad[1].id;
+    const other = s.squad[0].id;
+    const week = s.week + 1;
+    const eventId = invitation(s).terms.eventId;
+    const before = capture();
+    expect(before.dates.some(d => d.week === week)).toBe(true);
+    function book(state: GameState, id: string, cancel = false) {
+      const action = cancel ? {kind:'cancel' as const} : {kind:'book' as const,participantId:id,focus:null};
+      if (kind === 'challenge') return changeChallenge(state,'showground',action);
+      const camp = currentSkillsCamp(state)!;
+      return changeCampBooking(state,camp.id,camp.revision,action);
+    }
+    const reserved = book(s,participantId);
+    if (!reserved.ok) throw Error(reserved.message);
+    const conflict = previewMiniMission(reserved.state,eventId);
+    expect(conflict).toMatchObject({ok:false,reason:'unavailable',message:expect.stringContaining('Week '+week)});
+    expect(reserved.state.eventDeck.pending).toEqual(s.eventDeck.pending);
+    const cancelled = book(reserved.state,participantId,true);
+    if (!cancelled.ok) throw Error(cancelled.message);
+    expect(previewMiniMission(cancelled.state,eventId).ok).toBe(true);
+    const free = book(s,other);
+    if (!free.ok) throw Error(free.message);
+    expect(previewMiniMission(free.state,eventId).ok).toBe(true);
+
+    expect(confirmMiniMission(before).ok).toBe(true);
+    const active = getState();
+    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Two weeks on the stairs.*Week [56]/)};
+    expect(book(active,participantId)).toMatchObject(refusal);
+    if (kind === 'camp') {
+      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Two weeks on the stairs/);
+      expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
+    } else {
+      expect(challengeEntryPreview(active,'showground',participantId)).toMatchObject(refusal);
+      expect(captureChallengeAction('showground',{kind:'book',participantId})).toMatchObject(refusal);
+    }
+    expect(book(active,other).ok).toBe(true);
+    // A cancelled League game leaves no commitment on that date.
+    const paused = clone(active);
+    regularMiniMissionGames(paused).find(f => f.slot === week)!.status = 'cancelled';
+    expect(projectCampDeparture(paused,{participantId},week).reason).toBeNull();
+    // A conflict rules out only the story. The ordinary decision still works.
+    setState(reserved.state);
+    expect(chooseEvent(eventId,1)).toBe(true);
+    expect(getState().miniMissions).toMatchObject({invitation:null,active:null});
+  });
+
   it('blocks a new away job only for a required player on a projected date', async () => {
-    const s = await offered('unhappyTalk', 4);
+    const s = await offered('unhappyTalk', 8);
     expect(confirmMiniMission(capture()).ok).toBe(true);
     const state = getState();
     expect(missionPlayerBlock(state, 'roundabout', s.squad[1])).toMatchObject({ reason: 'booked', week: state.week });
@@ -494,6 +581,11 @@ describe('one candidate snapshot', () => {
     const bye = clone(state);
     regularMiniMissionGames(bye).find(f => f.slot === bye.week)!.status = 'cancelled';
     expect(missionPlayerBlock(bye, 'roundabout', s.squad[1])?.reason).not.toBe('booked');
+    const walkover = clone(state);
+    const game = getCurrentFixture(walkover,walkover.clubId)!;
+    const rivalId = game.homeId === walkover.clubId ? game.awayId : game.homeId;
+    walkover.league.clubs.find(c => c.id === rivalId)!.squad!.forEach(p => { p.injuredWeeks = 5; });
+    expect(missionPlayerBlock(walkover, 'roundabout', s.squad[1])?.reason).not.toBe('booked');
     const abort = captureMiniMissionAbandon(bye.miniMissions.active!.terms.runKey);
     if (!abort.ok) throw Error(abort.message);
     expect(confirmMiniMission(abort.preview).ok).toBe(true);
@@ -501,7 +593,7 @@ describe('one candidate snapshot', () => {
   });
 
   it('does not count an already played game or pending dates towards a fresh invitation', async () => {
-    const s = await ready();
+    const s = await ready('unhappyTalk');
     stories('unhappyTalk');
     const games = regularMiniMissionGames(s).sort((a,b) => a.slot! - b.slot!);
     for (const f of games.slice(3)) f.status = 'pending';

@@ -36,6 +36,7 @@ import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { FINANCE_LINE_LABELS } from './screens/finance';
 import { isTutorialActive } from './tutorial';
 import { leagueFinalsRound, leagueSeasonView } from '../systems/leagueSeasonView';
+import { miniMissionWeekLine, miniMissionWeekUpdate, type MiniMissionUpdate } from './miniMissionReceipt';
 
 // ── Snapshot and view-model (pure) ─────────────────────────────────────────────
 
@@ -97,6 +98,7 @@ export const WATCHING_PATIENCE = 3;
 export type BoardMood = 'happy' | 'watching' | 'worried';
 
 export interface WeekSummary {
+  miniMission?: MiniMissionUpdate;
   newCardPicks?: number;
   strikes?: string[];
   sponsor?: string;
@@ -276,6 +278,7 @@ export function sidelineLines(v: Pick<WeekSummary, 'injuries' | 'bans' | 'back'>
 export const fmtSigned = (n: number): string => `${n > 0 ? '+' : ''}${fmtMoney(n)}`;
 
 export interface WeekStart {
+  miniMission?: MiniMissionUpdate;
   title: string;
   finals?: boolean;
   net: number;
@@ -361,6 +364,7 @@ export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; c
     el('summary', { text: plural(more.length, 'more player') }),
     ...more.map(text => el('p', { text }))));
   const cols = el('div', { class: 'nrl-summary-cols' },
+    ...miniMissionWeekLine(v.miniMission),
     development,
     money,
     sidelines,
@@ -465,6 +469,8 @@ export function initWeekSummary(opts: {
       return;
     }
     const summary = weekSummary(before, after);
+    const miniMission = miniMissionWeekUpdate(s, before.elapsedIntervals);
+    if (miniMission) summary.miniMission = miniMission;
     if (clubLoop) {
       const view = leagueSeasonView(s);
       const tie = view?.fixtures.find(f => f.status === 'completed' && f.slot === before.week
@@ -473,7 +479,8 @@ export function initWeekSummary(opts: {
       const finals = tie && leagueFinalsRound(tie.instance, tie.fixture);
       try {
         opts.onClubWeek?.({ title: finals ? `${finals.name} payout` : `Week ${after.week}`,
-          ...(finals ? { finals: true } : {}), net: summary.net, payments, levelUps: weekLevelUps(before, after) });
+          ...(finals ? { finals: true } : {}), ...(miniMission ? { miniMission } : {}),
+          net: summary.net, payments, levelUps: weekLevelUps(before, after) });
       } finally {
         clearPayments();
         before = after;

@@ -131,6 +131,7 @@ export interface Events {
     text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;
+    miniMissionKey?: string;
   };
   /** Local licence has both durable receipts (#1327). */
   'commercial:clubReady': undefined;

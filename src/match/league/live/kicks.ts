@@ -202,7 +202,11 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
     else if (k.kickoff) this.emit('kickoff', `${kicker.name} kicks off`, kicker);
     else {
       this.emit('kick', (k.aim ? AIM_TEXT[k.aim] : KICK_TEXT[k.kind])(kicker.name), kicker, k.trait);
-      this.events[this.events.length - 1]!.detail = k.kind;
+      const event = this.events[this.events.length - 1]!;
+      event.detail = k.kind;
+      // Only a long punt with the actual distance modifier. A high bomb has a different benefit.
+      if (k.kind === 'long' && kicker.id && kicker.id === k.bootActorId)
+        event.missionPlay = {kind:'kick',skill:'bigBoot',actorId:kicker.id};
     }
     if (this.phase.kind !== 'play') this.phase = { kind: 'play' };
   }
@@ -322,7 +326,15 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       this.collectErrorBall(r);
       this.ball = { kind: 'held', by: this.indexOf(r) };
       r.catchTick = this.tick;
-      if (b.via === 'pass') this.recordPairCatch(b, r);
+      if (b.via === 'pass') {
+        this.recordPairCatch(b, r);
+        const pass = this.lessonPass;
+        if (pass?.ball === b && r.side === pass.side && r.id === pass.receiverId) {
+          this.events.push({kind:'offload-caught',tick:this.tick,side:pass.side,text:'',
+            missionPlay:{kind:'offload',skill:'offloadKing',actorId:pass.actorId,receiverId:pass.receiverId}});
+          delete this.lessonPass;
+        }
+      }
       this.centreCarry = null;
       if (b.via === 'pass') this.readCentreCarry(r);
       // Ball-watching (#1203): the man marking him may be watching the ball.

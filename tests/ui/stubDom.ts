@@ -27,7 +27,7 @@ export class StubNode {
   toggleAttribute(k: string, on: boolean): void { if (on) this.setAttribute(k, ''); else this.removeAttribute(k); }
   remove(): void { this.parentNode?.removeChild(this); }
   private text = '';
-  private listeners: Record<string, (() => void)[]> = {};
+  private listeners: Record<string, ((event: {target: StubNode}) => void)[]> = {};
 
   constructor(tag: string, text = '') {
     this.tagName = tag.toUpperCase();
@@ -45,7 +45,7 @@ export class StubNode {
   hasAttribute(k: string): boolean { return k in this.attrs; }
   addEventListener(ev: string, fn: () => void): void { (this.listeners[ev] ||= []).push(fn); }
   removeEventListener(ev: string, fn: () => void): void { this.listeners[ev] = (this.listeners[ev] ?? []).filter((f) => f !== fn); }
-  click(): void { if (!this.disabled) for (const fn of this.listeners.click ?? []) fn(); }
+  click(): void { if (!this.disabled) for (const fn of this.listeners.click ?? []) fn({target:this}); }
   focus(): void {}
   scrollIntoView(): void {}
 

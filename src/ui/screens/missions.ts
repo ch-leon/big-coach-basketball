@@ -35,6 +35,7 @@ import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../c
 import { ensureClubOfferStyles } from '../cards/clubOffers';
 import { balanceRow, currencyAmount, ensureLoopStyles, gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { miniMissionHistory, miniMissionRows } from '../miniMission';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
 import { openIndividualChallenge } from './individualChallenges';
@@ -239,9 +240,20 @@ function offerPrice(offer: OfferView): CardPrice {
   return offer.price ? { kind: 'currency', ...offer.price } : { kind: 'free' };
 }
 
-/** Open the Missions screen. Returns null (opening nothing) outside the club loop. */
+/** Card Week gets a mini mission list only when there's a task or history. */
 export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }): HTMLElement | null {
-  if (!clubLoopOn(getState())) return null;
+  const origin = { label: 'Missions', back: () => openMissionsScreen(back, from) };
+  if (!clubLoopOn(getState())) {
+    const s = getState();
+    if (!s.cardWeek || !s.miniMissions?.active && !s.miniMissions?.results.length) return null;
+    ensureScreenStyles();
+    const lead = back ? [backButton('Squad', back)] : [];
+    const rows = el('div', { class:'nrl-screen-body' });
+    const screen = el('div', { class:'nrl-screen', attrs:{ 'data-missions-screen':'' } }, screenHead('Missions', { lead }), rows);
+    const refresh = (state: GameState) => rows.replaceChildren(...miniMissionRows(state, origin), ...miniMissionHistory(state, origin));
+    refresh(s);
+    return openScreen(screen, bus.on('state:changed', refresh), 'squad');
+  }
   ensureScreenStyles();
   ensureLoopStyles();
   ensureCardPartStyles();
@@ -369,7 +381,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     const selected = offers.find(o => o.missionId === picked) ?? offers[0];
     picked = selected?.missionId;
     cards.replaceChildren(...offers.map(o => offerCard(o, s)));
-    left.replaceChildren(offers.length
+    left.replaceChildren(...miniMissionRows(s, origin), ...miniMissionHistory(s, origin), offers.length
       ? el('section', { class: 'nrl-missions-section', attrs: { 'data-missions-offers': '', 'aria-label': 'On offer' } }, cards)
       : section('On offer', 'data-missions-offers', empty('No jobs on. They turn up when they turn up; you can’t go looking.')));
     right.replaceChildren(

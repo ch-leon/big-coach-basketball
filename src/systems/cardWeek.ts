@@ -42,7 +42,7 @@ import { fmtMoney } from '../utils/money';
 import { applyEffects, deckWaitsForLeagueChoice, type Applied } from './events';
 import { capRoomFor, commitment, publishedCap, reconcileProtection, releaseTerms, salaryDemand, signForRestOfSeason, type CapAccount } from './cap';
 import { releasedState } from './freeagency';
-import { effectiveRating, FIT, placeSigning, positionFit } from './lineup';
+import { effectiveRating, FIT, placeSigning, playerFit } from './lineup';
 import { awayPlayerIds, campDisposalProblem } from './playerAssignments';
 import { rosterIntervalProblem } from './playerAssignmentCommit';
 import { admitGeneratedPeople, bookPlayerMovement, closeClubSpell, hasFixedRecruitIntake, openClubSpell } from './playerCareer';
@@ -86,9 +86,9 @@ export function cardFloorMan(squad: readonly Player[], position: Position): { ra
     }
     return top;
   };
-  const natural = best(squad.filter((p) => p.position === position), overallRating);
+  const natural = best(squad.filter((p) => playerFit(p, position) === FIT.same), overallRating);
   if (natural) return { ...natural, natural: true };
-  const other = best(squad.filter((p) => positionFit(p.position, position) === FIT.related), (p) => effectiveRating(p, position))
+  const other = best(squad.filter((p) => playerFit(p, position) === FIT.related), (p) => effectiveRating(p, position))
     ?? best(squad, (p) => effectiveRating(p, position));
   return other ? { ...other, natural: false } : { rating: 0, man: null, natural: false };
 }

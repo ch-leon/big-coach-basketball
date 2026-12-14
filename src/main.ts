@@ -396,7 +396,7 @@ async function boot(): Promise<void> {
     // The older timing and soak probes can opt in during their own builds.
     ...(import.meta.env.VITE_E2E_ADVANCE_PROBE === '1' && e2eHooksOn(location.search) ? { onAdvanceUntil: (t: import('./core/advanceRules').AdvanceTarget) => {
       commitUndo();
-      advanceUntilAsked(t, (target, acknowledged) => advanceUntil(target, undefined, acknowledged, scheduleTickTask));
+      advanceUntilAsked(t, (target, acknowledged, risk) => advanceUntil(target, undefined, acknowledged, scheduleTickTask, risk));
     } } : {}),
     onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),

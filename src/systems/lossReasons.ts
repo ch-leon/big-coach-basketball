@@ -13,7 +13,7 @@ import { expectedCounterSwing, COUNTER_MATRIX } from '../match/view/counterRead'
 import { DEFAULT_TACTICS, PRESET_LABEL, isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { BENCH } from '../match/league/bench';
 import { FACILITY_CATALOG } from '../data/facility';
-import { LINEUP_SLOTS, positionFit } from './lineup';
+import { LINEUP_SLOTS, playerFit } from './lineup';
 import { squadStrength } from './rivals';
 
 export type ReasonScreen = 'lineup' | 'build' | 'recruit';
@@ -143,12 +143,14 @@ function theNine(us: TeamSheet, state: ClubState): Scored {
   const played = new Set((us.roster ?? []).flatMap((r) => (r.id ? [r.id] : [])));
   const missed = state.lineup.starters.flatMap((id, slot) => {
     const p = id ? byId.get(id) : undefined;
-    return p && !played.has(p.id) ? [{ name: p.name, slot: LINEUP_SLOTS[slot]!, banned: (p.suspendedWeeks ?? 0) > 0 }] : [];
+    if (!p || played.has(p.id)) return [];
+    const reason = (p.suspendedWeeks ?? 0) > 0 ? 'missed it banned' : p.injuredWeeks > 0 ? 'missed it injured' : 'didn’t start';
+    return [{ name: p.name, slot: LINEUP_SLOTS[slot]!, reason }];
   });
   // The sheet's roster carries each man at his slot's position: his own is in the squad.
   const odd = (us.roster ?? []).flatMap((r) => {
     const p = r.id ? byId.get(r.id) : undefined;
-    const fit = p ? positionFit(p.position, r.position) : 1;
+    const fit = p ? playerFit(p, r.position) : 1;
     return fit < 1 ? [{ name: p!.name, slot: r.position, weight: fit <= 0.8 ? 1 : 0.5 }] : [];
   });
   const oddScore = odd.reduce((n, o) => n + o.weight, 0);
@@ -156,7 +158,7 @@ function theNine(us: TeamSheet, state: ClubState): Scored {
   if (missedScore >= oddScore && missed[0]) {
     const m = missed[0];
     const more = missed.length > 1 ? ` (and ${missed.length - 1} more)` : '';
-    return { score: missedScore, screen: 'lineup', text: `Your ${m.slot} ${m.name} missed it ${m.banned ? 'banned' : 'injured'}${more}`, cta: 'Rework the nine' };
+    return { score: missedScore, screen: 'lineup', text: `Your ${m.slot} ${m.name} ${m.reason}${more}`, cta: 'Rework the nine' };
   }
   const o = odd.sort((a, b) => b.weight - a.weight)[0];
   return o

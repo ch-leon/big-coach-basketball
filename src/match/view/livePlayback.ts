@@ -40,7 +40,7 @@ import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
-import { Commentator, lineKey, type PlayHit } from './commentary';
+import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
@@ -389,7 +389,7 @@ export class LivePlayback {
     const { home, away } = opts;
     this.plans = opts.plans ?? [];
     this.controls = opts.controls ?? [];
-    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId });
+    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission);
     this.highlights = new HighlightCalls(opts.seed);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
@@ -1114,6 +1114,7 @@ export class LivePlayback {
     const cur = this.runner.cur;
     this.duels.sync(this.runner.history);
     for (const sim of events) {
+      if (sim.kind === 'offload-caught') continue; // Receipt only, never a second offload animation.
       // A line break the view calls half (#638) reads and plays as a plain line; the recorded events below are the sim's own.
       const e = shownBreak(sim, cur);
       const duel = this.duels.result(sim);
@@ -1170,10 +1171,19 @@ export class LivePlayback {
       }
     }
     // Restore the overlay from these ticks without sending historical events to live listeners.
-    const recorded = this.recorder.add(events, cur);
+    const { missionEvidence } = this.recorder;
+    const before = missionEvidence.length;
+    const recorded = this.recorder.add(events, cur, this.sim.matchSeconds);
     if (restoring) {
       if (recorded.length) restoring.push({ events: recorded, minute: this.sim.matchSeconds / 60 });
     } else for (const ev of recorded) bus.emit('match:event', ev);
+    if (!this.skipping && missionEvidence.length > before) {
+      const fixture = this.opts.home.mission ?? this.opts.away.mission;
+      if (fixture) for (const play of missionEvidence.slice(before)) {
+        const line = lessonCommentary(fixture, play);
+        if (line) this.opts.overlay?.lesson?.(line);
+      }
+    }
     // The whistle (audio; the contract has no penalty event). Not through a skipped or resumed stretch.
     if (!this.skipping) for (const e of events) if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
     if (!this.skipping) for (const e of events) {

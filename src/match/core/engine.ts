@@ -11,6 +11,8 @@ import type { Snapshot, SimEvent } from './snapshot';
 /** Sim tick length. 20 Hz: decisions and physics run this often. */
 export const TICK_MS = 50;
 export const TICK_S = TICK_MS / 1000;
+/** Guard against a match that never finishes (over 80 minutes of sim time). */
+export const MAX_MATCH_TICKS = 100_000;
 
 export interface MatchSim {
   readonly tick: number;
@@ -223,7 +225,7 @@ export class Runner {
   }
 
   /** Run ahead, paused and without pop-ups, until a tick's snapshot satisfies `until` or the match ends (at least one tick). */
-  skipUntil(until: (s: Snapshot) => boolean, maxTicks = 100_000): void {
+  skipUntil(until: (s: Snapshot) => boolean, maxTicks = MAX_MATCH_TICKS): void {
     this._playing = false;
     this.acc = 0;
     const cb = this.onEvents;

@@ -29,7 +29,7 @@ const refuse = (reason: string, message: string): Refusal => ({ ok: false, reaso
 const validMoney = (n: number): boolean => Number.isSafeInteger(n) && n >= 0;
 function fingerprint(p: Player): string {
   return JSON.stringify({ id: p.id, name: p.name, position: p.position, age: p.age,
-    stats: p.stats, ceilings: p.ceilings, deal: p.deal, contractWeeks: p.contractWeeks,
+    stats: p.stats, ceilings: p.ceilings, learnedProp:p.learnedProp, deal: p.deal, contractWeeks: p.contractWeeks,
     history: p.clubHistory, emergency: p.emergencyDealEndSeason });
 }
 function club(state: GameState, id: string): { squad: Player[]; cash: number; capAccount: CapAccount } | undefined {
@@ -37,7 +37,7 @@ function club(state: GameState, id: string): { squad: Player[]; cash: number; ca
   const c = state.league.clubs.find(x => x.id === id);
   return c?.squad && c.cash !== undefined && c.capAccount ? { squad: c.squad, cash: c.cash, capAccount: c.capAccount } : undefined;
 }
-function terms(state: GameState, buyerId: string, p: Player) {
+export function transferCommitments(state: GameState, buyerId: string, p: Player) {
   const buyer = club(state, buyerId)!; const cap = publishedCap(buyer.capAccount);
   const end = p.deal?.renewal?.endSeason ?? p.deal?.endSeason ?? state.season;
   const rows: { season: number; used: number; cap: number }[] = [];
@@ -75,7 +75,7 @@ function check(state: GameState, sellerId: string, buyerId: string, playerId: st
   if (!validMoney(buyer.cash)) return refuse('invalid-funds', 'The buying club requires valid available funds.');
   if (buyer.cash < fee) return refuse('insufficient-funds', 'The buying club cannot afford that fee.');
   const p = club(state, sellerId)!.squad.find(x => x.id === playerId)!;
-  if (terms(state, buyerId, p).some(row => row.used > row.cap)) return refuse('over-cap', 'The existing deal and queued renewal do not fit the buyer’s salary cap.');
+  if (transferCommitments(state, buyerId, p).some(row => row.used > row.cap)) return refuse('over-cap', 'The existing deal and queued renewal do not fit the buyer’s salary cap.');
   return null;
 }
 function offerFor(state: GameState, sellerId: string, buyerId: string, p: Player, fee: number): SaleOffer {
@@ -96,7 +96,7 @@ function preparePlayerSale(state: GameState, playerId: string): SalePreview {
     .sort((a, b) => b.need - a.need || b.improvement - a.improvement || a.id.localeCompare(b.id));
   const buyer = candidates[0];
   if (!buyer) return refuse('no-buyer', 'No club currently needs him and can fund his fee and existing contract. Nothing was changed.');
-  return { ok: true, offer: offerFor(state, state.clubId, buyer.id, p, fee), buyerCommitments: terms(state, buyer.id, p) };
+  return { ok: true, offer: offerFor(state, state.clubId, buyer.id, p, fee), buyerCommitments: transferCommitments(state, buyer.id, p) };
 }
 type SaleOwner = { state: GameState; installation: number; slot: number; namespace: string | null };
 const saleOwners = new WeakMap<SaleOffer,SaleOwner>();

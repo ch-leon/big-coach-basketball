@@ -344,6 +344,7 @@ export abstract class LiveContact extends LivePenalties {
       case 'broken':
         this.rememberSignature(c);
         this.emit('break-tackle', `${c.name} busts through ${t.name}`, c, credit);
+        if (tr.credit.broken?.id === 'finisher') this.tagFinish('break-tackle',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
         this.lock(t, 'down', 16, add(t.body.pos, scale(back, -1.2)));
@@ -353,6 +354,7 @@ export abstract class LiveContact extends LivePenalties {
       case 'fend':
         this.rememberSignature(c);
         this.emit('fend', `${c.name} palms off ${t.name}`, c, credit);
+        if (tr.credit.fend?.id === 'finisher') this.tagFinish('fend',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
         c.pose = 'fend';
@@ -380,6 +382,11 @@ export abstract class LiveContact extends LivePenalties {
           c.busyUntil = this.tick + LIVE.contactTicks + LIVE.downTicks + 10;
           const flight = this.ball;
           if (flight.kind === 'flight') {
+            const receiverId = this.players[r]!.id;
+            if (this.observing === c.side && tr.credit.offload?.id === 'offloadKing' && c.id && receiverId
+              && flight.receiver === r && flight.via === 'pass' && !this.events.some(e => e.detail === 'forward-pass' || e.recalled)) {
+              this.lessonPass = {ball:flight, actorId:c.id, receiverId, side:c.side};
+            }
             event.contact = this.visualContact = { ...this.contactInfo(c, [t]),
               outcome: 'offload', resolvedTick: this.tick, releaseTick: c.poseUntil,
               offload: { to: { ...flight.to }, arrivesTick: flight.t0 + flight.ticks } };
@@ -452,6 +459,7 @@ export abstract class LiveContact extends LivePenalties {
     const fight = fightOf({ ...c.stats, stamina: c.stamina }, c.energy, this.rng.next()) * (1 + WRESTLE.wreckFight * wreck) * chargeFight;
     const grip = gripOf(t.stats, t.energy, true) * (freshTackler ? 1 + BENCH.impact.grip : 1);
     const wrestle: WrestleState = { men: [this.indexOf(t)], fight, fight0: fight, grip, t0: this.tick, metres: 0, speedDiff: sit.speedDiff };
+    if (t.side === this.observing && sit.defenders >= 2 && traitBoost(t.traits,'brickWall')) wrestle.brickWall = true;
     this.visualContact = this.contactInfo(c, [t]);
     this.hold(c, 'tackled');
     this.hold(t, 'tackle');
@@ -602,8 +610,17 @@ export abstract class LiveContact extends LivePenalties {
     const help = men.length > 1 ? ` (${men.length} men)` : '';
     const after = w.metres >= 1 ? ` after ${w.metres.toFixed(1)} m` : '';
     this.emit('tackle', ph.wreck > 0 ? `${t.name} hangs on as ${c.name} drives through the tackle${after}` : `${t.name} wraps up ${c.name}${after}${help}`, t, ph.wreck > 0 ? announce(c.traits.find((x) => x.id === 'wreckingBall')) : undefined);
+    if (w.brickWall) this.creditWall(t,men);
     this.tagContact(c, men, ph.t0);
     return true;
+  }
+
+  private creditWall(actor: Player, men: readonly Player[]) {
+    if (actor.side !== this.observing || !actor.id) return;
+    const help = men.find(p => p.id && p.id !== actor.id);
+    if (help?.id) this.events[this.events.length-1]!.missionPlay = {
+      skill:'brickWall',kind:'team-tackle',actorId:actor.id,teammateId:help.id,teammate:help.name,
+    };
   }
 
   /**
@@ -658,6 +675,7 @@ export abstract class LiveContact extends LivePenalties {
     const who = men.length > 1 ? `${men.slice(0, -1).map((d) => d.name).join(', ')} and ${men[men.length - 1]!.name}` : t.name;
     const credit = men.length >= 2 && wall > 0 ? announce(men[walls.indexOf(wall)]!.traits.find((x) => x.id === 'brickWall')) : undefined;
     this.emit('held-up', `Held up! ${who} ${men.length > 1 ? 'keep' : 'keeps'} ${c.name} off the ground`, t, credit);
+    if (credit) this.creditWall(men[walls.indexOf(wall)]!,men);
     if (men.length === 1) this.tagDuel(t, c);
     this.endGoalLineStand('held-up');
     this.tagContact(c, men, startedTick);

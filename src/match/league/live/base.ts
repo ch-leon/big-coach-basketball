@@ -297,6 +297,10 @@ export abstract class LiveBase {
   /** The trait to credit when the pass in the air is picked off. */
   protected interceptTrait: string | undefined;
   protected events: SimEvent[] = [];
+  protected readonly observing: Side | undefined;
+  private readonly coverId: string | undefined;
+  /** The exact flight must reach this teammate before an offload counts. */
+  protected lessonPass?: {ball:BallState; actorId:string; receiverId:string; side:Side};
   readonly tries: Record<Side, number> = { home: 0, away: 0 };
   readonly points: Record<Side, number> = { home: 0, away: 0 };
   /** Interchanges (2b): each side's bench and how hard its coach rotates it. */
@@ -353,6 +357,8 @@ export abstract class LiveBase {
   }
 
   constructor(home: TeamSheet, away: TeamSheet, seed: number, opts: LiveOptions = {}) {
+    this.observing = home.mission ? 'home' : away.mission ? 'away' : undefined;
+    this.coverId = (home.mission ?? away.mission)?.coverId;
     this.squadFit = { home: styleFit(home.roster ?? []), away: styleFit(away.roster ?? []) };
     this.tightFit = { home: this.squadFit.home.grind, away: this.squadFit.away.grind };
     this.sheetPlays = { home: sheetPlays(home.plays), away: sheetPlays(away.plays) };
@@ -675,8 +681,14 @@ export abstract class LiveBase {
   protected locked(p: Player): boolean {
     return this.tick < p.lockUntil;
   }
-  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name'>, trait?: string): void {
+  protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name' | 'id'>, trait?: string): void {
     this.events.push({ tick: this.tick, kind, text, ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}), ...(trait ? { trait } : {}) });
+    if (this.coverId && p?.id === this.coverId && p.side === this.observing)
+      this.events[this.events.length-1]!.playerId = p.id;
+  }
+  protected tagFinish(kind: 'step' | 'fend' | 'break-tackle', c: Player, t: Player): void {
+    if (c.side === this.observing && c.id && t.id)
+      this.events[this.events.length - 1]!.missionPlay = {skill:'finisher',kind,actorId:c.id,defenderId:t.id};
   }
   protected tagDuel(winner: Player, loser: Player): void {
     const player = (p: Player) => ({ side: p.side, slot: p.slot, who: p.key, name: p.name });

@@ -21,6 +21,7 @@ import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
 import { ensureScreenStyles, posShort } from './recruit';
 
@@ -193,8 +194,13 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     const why = held?.message ?? lock ?? (!drill ? 'Pick a drill.' : !picked.length ? 'Pick one to three players.' : null);
     run.disabled = !drill || !!why;
     clear.disabled = picked.length === 0;
-    status.textContent = message || why || '';
-    status.classList.toggle('nrl-drills-warn', !!message || (!!drill && !!why && why !== 'Pick one to three players.'));
+    const warning = drill && !why && picked.map(id => {
+      const player = s.squad.find(p => p.id === id)!;
+      const change = drillPlayerPreview(drill,player);
+      return change.stat && missionSpendWarning(s,player,change.stat,change.after);
+    }).find(Boolean);
+    status.textContent = message || why || warning || '';
+    status.classList.toggle('nrl-drills-warn', !!message || !!warning || (!!drill && !!why && why !== 'Pick one to three players.'));
   }
 
   function runDrill(): void {

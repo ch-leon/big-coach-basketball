@@ -16,10 +16,10 @@ import { aiCoachSides } from '../match/league/calls';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/league/sheets';
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
-import { awayPlayerIds } from './playerAssignments';
 import { kickoffSquad } from './kickoffFitness';
 import { weekHeld } from '../core/time';
-import { autoPick, isFieldable, isSelectable, resolveLineup } from './lineup';
+import { lineupAbsences } from './playerAvailability';
+import { autoPick, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { calendarFixtureContext, calendarGoldenPoint, currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
@@ -59,12 +59,14 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
 
 // Scouting runs before recovery. Matchday supplies its actual, already healed roster.
 // A held week has already run recovery, so use the squad as it is (same as Lineup).
-export function kickoffRoster(state: GameState) {
-  const away = awayPlayerIds(state);
+// A curfew omission sits out and a signed trainee uses the kick-off precision (#1360, #1361).
+export function kickoffRoster(state: GameState, absent?: LineupAvailability) {
+  const away = lineupAbsences(state, absent);
   const squad = weekHeld() ? state.squad : kickoffSquad(state);
   if (!squad.some(p => isSelectable(p, away))) return [];
   const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
-  return teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away).roster ?? [];
+  return teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away,
+    undefined, learningProp(state)).roster ?? [];
 }
 
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */

@@ -7,6 +7,7 @@ import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
 import { missionEventRows, openMissionsScreen } from './screens/missions';
 import { openSquadScreen } from './screens/squad';
+import { miniMissionHistory, miniMissionRows } from './miniMission';
 
 function eventsOpener(): HTMLElement | null {
   const events = document.querySelector<HTMLButtonElement>('[data-open-events]');
@@ -49,14 +50,15 @@ export function openEvents(): HTMLElement {
       return el('section', {class:'nrl-opportunity', attrs:{'data-mission-event':row.key}},
         el('h3', {text:row.name}), el('p', {text:row.detail}), action);
     };
-    list.replaceChildren(...missions.filter(row => row.offerId).map(missionRow), ...opportunities.map(event => {
+    const from = { label: 'Events', back: () => { closeScreen(); openEvents(); } };
+    list.replaceChildren(...miniMissionRows(state, from), ...missions.filter(row => row.offerId).map(missionRow), ...opportunities.map(event => {
       const action = button(event.status === 'available' ? 'Entry details' : 'View details', () => openEvent(event.id));
       action.setAttribute('data-open-opportunity', event.id);
       action.setAttribute('aria-label', `${action.textContent}: ${event.name}`);
       action.setAttribute('aria-haspopup', 'dialog');
       return el('section', {class:'nrl-opportunity', attrs:{'data-opportunity':event.id}},
         el('h3', {text:event.name}), el('p', {text:event.detail}), action);
-    }), ...missions.filter(row => !row.offerId).map(missionRow));
+    }), ...missions.filter(row => !row.offerId).map(missionRow), ...miniMissionHistory(state, from));
     if (!list.children.length) list.append(el('p',{text:'No entries open or bookings underway.'}));
   };
   off = bus.on('state:changed', render);

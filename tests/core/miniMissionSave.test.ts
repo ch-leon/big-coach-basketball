@@ -3,17 +3,21 @@ import { gunzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportRecoverySaves, exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, type GameState, type Player } from '../../src/core/state';
+import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
-import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
+import { MINI_MISSIONS, miniMissionRunKey, miniMissionTickKey, type MiniMissionLogEntry, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
 import { validMiniMissions } from '../../src/systems/miniMissions/validation';
+import { curfewDecision } from '../../src/systems/miniMissions/curfew';
 import { cardById } from '../../src/data/events';
 import { releasedState, signPlayer } from '../../src/systems/freeagency';
 import { asOldSave, registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { withoutMiniMissions } from '../helpers/clubLoop';
+import { draw as drawProp, accept as signProp } from '../helpers/miniMissionConversion';
+import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -34,32 +38,44 @@ const games = (s: GameState) => division(s).fixtures.filter(f => f.status === 'c
 let sample: GameState;
 async function career(): Promise<GameState> {
   if (!sample) {
-    await leagueCareer();
-    for (let i = 0; i < 8; i++) playSlot();
+    await leagueCareer(51); // Rhys Bootle rolls a breakthrough in this career.
+    const rhys = getState().squad.find(p => p.catalogueId === 'v1-local-157')!;
+    commitLineup(placeAt(getState().lineup, {kind:'bench', index:0}, rhys.id));
+    // Play two qualifying games and two later games without drawing a story.
+    const cooldowns = Object.fromEntries(Object.keys(MINI_MISSIONS).map(kind => [kind, 10]));
+    setState({ eventDeck: { ...getState().eventDeck, cooldowns } });
+    for (let i = 0; i < 9; i++) playSlot();
     sample = clone(getState());
     sample.eventDeck.pending = [];
     for (const p of sample.squad.filter(p => p.position === 'prop' || p.position === 'second-row')) p.name = 'Ezra Goalby';
-    expect(games(sample).length).toBeGreaterThanOrEqual(3);
+    expect(games(sample).map(f => f.slot)).toEqual([5, 6, 8, 9]);
     expect(migrateState(sample)).toMatchObject({ ok: true });
   }
   return clone(sample);
 }
 
 function terms(s: GameState, offeredAt = now(s)): MiniMissionTerms {
-  const [ezra, incumbent] = s.squad.filter(p => p.position === 'prop' || p.position === 'second-row');
+  const ezra = s.squad.find(p => p.catalogueId === 'v1-local-157');
+  const incumbent = s.squad.find(p => p.id === s.lineup.starters[7]);
   const week = offeredAt - s.competitions!.leagueCareer!.accepted!.startInterval;
   const eventId = `unhappyTalk-s${s.season}w${week}`;
   return { ruleVersion: 1, kind: 'unhappyTalk', clubId: s.clubId, season: s.season,
     eventId, runKey: JSON.stringify([s.season, s.clubId, eventId]), cost: 0,
-    people: [person(ezra!), person(incumbent!)], profile: 'forwards' };
+    people: [person(ezra!), person(incumbent!)], profile: 'forwards', slot: 7 };
 }
 
-function invite(s: GameState): GameState {
-  const t = terms(s);
+// A specialist can arrive in Week 1, before the first regular team sheet.
+function coach(s: GameState, week: number): MiniMissionTerms {
+  const eventId = `specialistCoach-s${s.season}w${week}`;
+  return { ruleVersion: 1, kind: 'specialistCoach', clubId: s.clubId, season: s.season, eventId,
+    runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 8000, people: [person(s.squad.find(p => p.age <= 21)!)] };
+}
+
+function invite(s: GameState, t = terms(s)): GameState {
   const offeredAt = now(s);
   s.eventDeck.pending = [{ id: t.eventId, cardId: t.kind, season: s.season, week: s.week - 1,
     expiresAt: offeredAt + 2, subjectId: t.people[0]!.id, subjectName: t.people[0]!.name }];
-  s.miniMissions = { ...empty(s.season), results: s.miniMissions.results,
+  s.miniMissions = { ...empty(s.season), sheets: s.miniMissions.sheets, results: s.miniMissions.results,
     offered: [t.kind], lastOfferedAt: offeredAt, invitation: { terms: t, offeredAt } };
   return s;
 }
@@ -75,7 +91,7 @@ function started(s: GameState): GameState {
   const acceptedAt = first!.slot! - 1;
   const t = terms(s, acceptedAt);
   s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt,
-    sheets: sheets(s, [first!, second!]),
+    sheets: s.miniMissions.sheets,
     active: { terms: t, acceptedAt, phase: 'active', won: 1, used: 2,
       log: [first!, second!].map((f, i) => ({ slot: f.slot!, key: JSON.stringify([t.runKey, f.competitionId, f.id]),
         proof: i ? 'miss' : 'start', reason: i ? 'Bench' : 'Started at prop' })) } };
@@ -83,17 +99,27 @@ function started(s: GameState): GameState {
 }
 
 function earned(s: GameState): GameState {
-  const eventId = 'missedCurfew-s1w4';
+  const eventId = 'missedCurfew-s1w5';
   const runKey = JSON.stringify([s.season, s.clubId, eventId]);
-  const subject = person(s.squad[0]!);
+  const [bench,start] = s.miniMissions.sheets;
+  const slot = start.starters.findIndex((id,i) => !!id && i !== 7 && id !== bench.captain && bench.starters[i] === id);
+  const player = s.squad.find(p => p.id === start.starters[slot])!;
+  player.age = 20;
+  player.traits = [{id:'hothead',level:2}];
+  const subject = person(player);
+  const cover = s.squad.find(p => p.id === bench.bench[0])!;
+  bench.starters[slot] = cover.id;
+  bench.bench[0] = player.id;
   const t: MiniMissionTerms = { ruleVersion: 1, kind: 'missedCurfew', clubId: s.clubId, season: s.season,
-    eventId, runKey, cost: 0, people: [subject], from: 'hothead', level: 2 };
+    eventId, runKey, cost: 0, people: [subject], from: 'hothead', to: 'brickWall', level: 2 };
   const proofs = ['out', 'bench', 'start'] as const;
-  const log = games(s).slice(-3).map((f, i) => ({ slot: f.slot!, key: JSON.stringify([runKey, f.competitionId, f.id]),
+  const log: MiniMissionLogEntry[] = games(s).slice(-3).map((f, i) => ({ slot: f.slot!, key: JSON.stringify([runKey, f.competitionId, f.id]),
     proof: proofs[i]!, reason: proofs[i]! }));
+  log.splice(1,0,{slot:7,key:miniMissionTickKey(runKey,s.season,7),proof:'pause',reason:'Bye'});
   const acceptedAt = log[0]!.slot - 1;
-  s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt,
-    results: [{ terms: t, acceptedAt, phase: 'complete', won: 3, used: 3, log, closedAt: now(s), reason: 'Started', reviewed: false }],
+  s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt, sheets: s.miniMissions.sheets,
+    results: [curfewDecision({ terms:t, acceptedAt, phase:'complete', won:3, used:3, log, closedAt:now(s), reason:'', reviewed:false,
+      curfew:{incidentId:eventId,ruling:'ban',servedAt:log[0].slot,slot,replacement:{...person(cover),tries:0,tackles:0,lineBreaks:0}} },'pending')],
     choices: [{ kind: 'curfew', runKey, playerId: subject.id, expiresAt: now(s) + 1 }] };
   return s;
 }
@@ -187,9 +213,11 @@ describe('mini mission save boundary (#1353)', () => {
   it('starts the next year cleanly after an old League close and retains only its result history', async () => {
     const closed = leagueFixture('next-season-choice');
     expect(closed.miniMissions).toEqual(empty(closed.season));
-    const t = terms(await career());
+    // The migrated roster has no eligible discovery. Use its own players for
+    // both the old result and the next year's first offer.
+    const t = coach(closed, 8);
     closed.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: 8,
-      results: [{ terms: t, acceptedAt: 8, closedAt: 9, phase: 'ended', won: 0, used: 0, log: [], reason: 'Ezra left', reviewed: false }] };
+      results: [{ terms: t, acceptedAt: 8, closedAt: 9, phase: 'ended', won: 0, used: 0, log: [], reason: 'Abandoned', reviewed: false }] };
     const picked = previewLeagueEntry(closed, closed.competitions!.leagueCareer!.accepted!.leagueId);
     if (!picked.ok) throw Error(picked.message);
     const next = acceptLeagueEntry(closed, picked.preview);
@@ -197,14 +225,14 @@ describe('mini mission save boundary (#1353)', () => {
     expect(next.state.miniMissions).toEqual({ ...empty(2), results: closed.miniMissions.results });
     roundTrip(next.state);
     const forged = clone(next.state);
-    rekey(forged, 'unhappyTalk-s1w10');
+    rekey(forged, 'specialistCoach-s1w10');
     expect(validateInput({ ...forged }, SAVE_VERSION)).toMatch(/mini missions/);
 
     loadState(next.state);
     registerAllSystems();
     playSlot();
-    const firstDraw = invite(clone(getState()));
-    expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'unhappyTalk-s2w1' } });
+    const firstDraw = invite(clone(getState()), coach(getState(), 1));
+    expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'specialistCoach-s2w1' } });
     roundTrip(firstDraw);
   });
 
@@ -282,19 +310,44 @@ describe('mini mission save boundary (#1353)', () => {
     expect(validMiniMissions(s)).toBe(false);
   });
 
-  it('allows the second answer date, including a decision first drawn in week one', async () => {
+  it.each([1, 5])('rejects a Week %i discovery even after both saved sheets postdate the offer', async week => {
+    const s = started(await career());
+    rekey(s, `unhappyTalk-s1w${week}`);
+    s.miniMissions.lastOfferedAt = week;
+    s.miniMissions.active!.acceptedAt = week + 1;
+    expect(validMiniMissions(s)).toBe(false);
+    expect(migrateState(s).ok).toBe(false);
+  });
+
+  it('allows a discovery on the second regular game only if both games were played', async () => {
+    const s = started(await career());
+    rekey(s, 'unhappyTalk-s1w6');
+    s.miniMissions.lastOfferedAt = 6;
+    expect(validMiniMissions(s)).toBe(true);
+    games(s)[0]!.result!.decider = 'forfeit';
+    expect(validMiniMissions(s)).toBe(false);
+  });
+
+  it('allows the second answer date with a later sheet on file', async () => {
     const s = invite(await career());
     const e = s.eventDeck.pending[0]!;
     e.week--;
     e.expiresAt--;
     s.miniMissions.lastOfferedAt = --s.miniMissions.invitation!.offeredAt;
-    rekey(s, 'unhappyTalk-s1w7');
+    rekey(s, 'unhappyTalk-s1w8');
     roundTrip(s);
-    const active = started(await career());
-    rekey(active, 'unhappyTalk-s1w1');
-    active.miniMissions.lastOfferedAt = 1;
-    active.miniMissions.active!.acceptedAt = 2;
-    roundTrip(active);
+  });
+
+  it('allows the second answer date on a week-one decision before any League games', async () => {
+    await leagueCareer(51);
+    playSlot();
+    playSlot();
+    const s = clone(getState());
+    const t = coach(s, 1);
+    s.miniMissions = { ...s.miniMissions, offered: [t.kind], lastOfferedAt: 1,
+      active: { terms: t, acceptedAt: 2, phase: 'active', won: 0, used: 0, log: [] } };
+    expect(s.miniMissions.sheets).toEqual([]);
+    roundTrip(s);
   });
 
   it('keeps a completed run with an unclaimed, timed curfew choice', async () => {
@@ -313,9 +366,10 @@ describe('mini mission save boundary (#1353)', () => {
 
   it('frees the slot for another invitation without consuming the earned choice', async () => {
     const s = earned(await career());
-    const pending = invite(clone(s));
+    // His bench game displaced the young reserve who normally draws a discovery.
+    const pending = invite(clone(s),coach(s,now(s)));
     s.eventDeck = pending.eventDeck;
-    s.miniMissions = { ...pending.miniMissions, offered: ['missedCurfew', 'unhappyTalk'],
+    s.miniMissions = { ...pending.miniMissions, offered: ['missedCurfew', 'specialistCoach'],
       results: s.miniMissions.results, choices: s.miniMissions.choices };
     roundTrip(s);
   });
@@ -323,12 +377,12 @@ describe('mini mission save boundary (#1353)', () => {
   it('orders completed stories by offer, allowing a new decline on the closing date', async () => {
     const s = earned(await career());
     const m = s.miniMissions;
-    m.results.push({ terms: terms(s, 1), acceptedAt: 1, closedAt: 2, phase: 'ended', won: 0, used: 0,
+    m.results.push({ terms: coach(s, 1), acceptedAt: 1, closedAt: 2, phase: 'ended', won: 0, used: 0,
       log: [], reason: 'Abandoned', reviewed: true });
-    m.offered = ['unhappyTalk', 'missedCurfew', 'homesick'];
+    m.offered = ['specialistCoach', 'missedCurfew', 'homesick'];
     m.lastOfferedAt = now(s);
     roundTrip(s);
-    m.offered = ['missedCurfew', 'unhappyTalk', 'homesick'];
+    m.offered = ['missedCurfew', 'specialistCoach', 'homesick'];
     expect(validateInput({ ...s }, SAVE_VERSION)).toMatch(/mini missions/);
   });
 
@@ -355,14 +409,22 @@ describe('mini mission save boundary (#1353)', () => {
     roundTrip(departed.state);
   });
 
+  it('requires an actual signing and only the agreed fields for the prop story', async () => {
+    await drawProp();
+    const s = signProp();
+    expect(validateInput({...s}, SAVE_VERSION)).toBeNull();
+    Object.assign(s.miniMissions.active!.terms, {profile:'forwards'});
+    expect(validateInput({...s}, SAVE_VERSION)).toMatch(/mini missions/);
+  });
+
   it('recognises each original source and only the fields belonging to its own story', async () => {
     const s = await career();
+    s.squad = finisherSquad(s);
     const [a, b] = s.squad.map(person);
     const vote = { reserveId: a!.id, starterId: b!.id, slot: 8 };
     const header = { ruleVersion: 1 as const, clubId: s.clubId, season: s.season, cost: 0, eventId: '', runKey: '' };
     const cases: MiniMissionTerms[] = [
-      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'bigBoot', cost: 3000 },
-      { ...header, kind: 'rivalUnsettled', people: [a!, b!], rivalId: s.league.clubs.find(c => c.id !== s.clubId)!.id, cost: 5000 },
+      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'finisher', teacherLevel: 2, cost: 3000 },
       { ...header, kind: 'preseasonCamp', people: [a!, b!], slots: [7, 8], cost: 7000 },
       { ...header, kind: 'specialistCoach', people: [a!], cost: 8000 },
       { ...header, kind: 'tvFeature', people: [a!, b!], votes: [vote, vote, vote] },
@@ -370,7 +432,7 @@ describe('mini mission save boundary (#1353)', () => {
       { ...header, kind: 'stormDamage', people: [a!], cost: 3000 },
       { ...header, kind: 'captainFuming', people: [a!] },
     ];
-    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'missedCurfew', 'councilClinics'].sort());
+    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'councilClinics'].sort());
     for (const id of Object.keys(MINI_MISSIONS)) expect(cardById(id)?.id).toBe(id);
     for (const t of cases) {
       t.eventId = `${t.kind}-s1w8`;
@@ -432,11 +494,11 @@ describe('rejects inconsistent v64 records', () => {
     ['a missing field', invite, (_, m) => { Reflect.deleteProperty(m, 'sheets'); }],
     ['a foreign event', invite, s => { s.eventDeck.pending[0]!.id = 'elsewhere'; }],
     ['an invitation with another source in every key', invite, s => rekey(s, 'homesick-s1w18')],
-    ['an accepted decision with another source in every key', started, s => rekey(s, 'homesick-s1w5')],
-    ['an accepted decision from a later season', started, s => rekey(s, 'unhappyTalk-s2w5')],
-    ['a non-canonical week', started, s => rekey(s, 'unhappyTalk-s1w05')],
-    ['an event after its acceptance', started, s => rekey(s, 'unhappyTalk-s1w6')],
-    ['an acceptance after the answer window', started, (s, m) => { rekey(s, 'unhappyTalk-s1w1'); m.lastOfferedAt = 1; }],
+    ['an accepted decision with another source in every key', started, s => rekey(s, 'homesick-s1w7')],
+    ['an accepted decision from a later season', started, s => rekey(s, 'unhappyTalk-s2w7')],
+    ['a non-canonical week', started, s => rekey(s, 'unhappyTalk-s1w07')],
+    ['an event after its acceptance', started, s => rekey(s, 'unhappyTalk-s1w8')],
+    ['an acceptance after the answer window', earned, (s, m) => { rekey(s, 'missedCurfew-s1w3'); m.lastOfferedAt = 3; }],
     ['a decision before week one', started, (s, m) => {
       rekey(s, 'unhappyTalk-s1w0');
       m.lastOfferedAt = m.active!.acceptedAt = 0;

@@ -835,7 +835,9 @@ export function initFirstVisitHints(): () => void {
     const text = hintFor(s.settings, key);
     if (!text || !key) return;
     const node = document.querySelector<HTMLElement>(`[${SCREEN_KEY_ATTR}="${key}"]`);
-    if (!node) return;
+    // A mission opens on a specific edit. Leave the general first-visit
+    // hint unseen until the coach actually visits Squad or Lineup.
+    if (!node || node.hasAttribute('data-mini-edit') || node.hasAttribute('data-mini-detail')) return;
     const line = hintLine(key, text);
     const scroll = node.querySelector('.nrl-modal-scroll');
     const head = node.querySelector('.nrl-screen-head');

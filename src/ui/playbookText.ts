@@ -7,8 +7,8 @@ import type { GameState } from '../core/state';
 import { PLAYS_BY_ID, type Play, type PlayId } from '../data/plays';
 import { playFit, PLAYS, type PlayMan } from '../match/league/plays';
 import { PRESET_LABEL } from '../match/league/presets';
-import { LINEUP_SLOTS, resolveLineup, statsAt } from '../systems/lineup';
-import { awayPlayerIds } from '../systems/playerAssignments';
+import { LINEUP_SLOTS, resolveLineup, learningProp, statsAt } from '../systems/lineup';
+import { lineupAbsences } from '../systems/playerAvailability';
 
 export { playWhenLine } from '../match/league/plays';
 
@@ -16,10 +16,10 @@ const surname = (name: string): string => name.trim().split(/\s+/).pop() ?? name
 
 /** Today's nine by slot as a play reads them (name, footy IQ as he plays the slot); an empty slot is a hole. */
 export function todaysNine(state: GameState): PlayMan[] {
-  const starters = resolveLineup(state.lineup, state.squad, awayPlayerIds(state)).starters;
+  const starters = resolveLineup(state.lineup, state.squad, lineupAbsences(state)).starters;
   return LINEUP_SLOTS.map((pos, slot) => {
     const p = starters[slot];
-    return p ? { name: p.name, footyIQ: statsAt(p, pos).footyIQ } : (undefined as unknown as PlayMan);
+    return p ? { name: p.name, footyIQ: statsAt(p, pos, learningProp(state)).footyIQ } : (undefined as unknown as PlayMan);
   });
 }
 

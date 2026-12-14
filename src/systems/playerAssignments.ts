@@ -1,4 +1,5 @@
 import { addBonusEventFatigue } from './weeklyFatigue';
+import { miniMissionBooking } from './miniMissions/settle';
 import { clubReservations, reservationCovers } from './playerAvailability';
 export { awayPlayerIds } from './playerAvailability';
 import type { GameState, Player, Position, TrainingFocus } from '../core/state';
@@ -83,7 +84,8 @@ export function projectCampDeparture(
     }));
   const id = booking.participantId;
   const player = state.squad.find((p) => p.id === id && p.id !== outgoingId);
-  const others = new Set(clubReservations(state).filter(r=>reservationCovers(r, targetSlot) && r.id !== ownReservation).map(r=>r.playerId));
+  const bookings = clubReservations(state);
+  const others = new Set(bookings.filter(r=>reservationCovers(r, targetSlot) && r.id !== ownReservation).map(r=>r.playerId));
   const fit = squad.filter(p => isFieldable(p) && !others.has(p.id));
   const selected = resolveLineup(state.lineup, squad, others);
   const starter = selected.starters.findIndex((p) => p?.id === id);
@@ -93,6 +95,12 @@ export function projectCampDeparture(
   else if (others.has(id)) reason = 'The player already has a commitment for this week.';
   else if (player.injuredWeeks > 0) reason = 'The player is injured and must be fit before departure.';
   else if ((player.suspendedWeeks ?? 0) > 0) reason = `The player is suspended and cannot attend ${title}.`;
+  // Both Skills Camp and challenge registration preview the following week.
+  // Never cancel an existing booking or recheck it during departure.
+  else if (intervals > 0 && !bookings.some(r => r.id === ownReservation)) {
+    const story = miniMissionBooking(state,id,[targetSlot]);
+    if (story) reason = `${story.title} needs ${player.name} in Week ${story.week}.`;
+  }
   // No minimum squad: a short club plays a man down, so the trip is never refused for cover.
   const remaining = fit.filter((p) => p.id !== id).length;
   const side = reason ? selected : resolveLineup(state.lineup, squad, new Set([...others, id]));

@@ -4,7 +4,7 @@ import { CARD_BOOSTER, cardDefById, type BoosterCardDef } from '../data/cards';
 import type { TraitLevel } from '../data/traits';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { leagueSeasonView } from './leagueSeasonView';
-import { isSelectable, LINEUP_SLOTS, resolveLineup, statsAt } from './lineup';
+import { isSelectable, learningProp, LINEUP_SLOTS, resolveLineup, statsAt } from './lineup';
 import { clubReservations, reservationCovers } from './playerAvailability';
 import { injuryRecoveryPerWeek } from './training';
 
@@ -34,7 +34,7 @@ function availableForMatch(state: GameState, match: NonNullable<ReturnType<typeo
   const selection = resolveLineup(state.lineup, squad, away);
   const bonus = cardSheetBonuses(state, match.fixture, selection);
   const selectedStats = (player: Player, slot?: Position): PlayerStats => {
-    const stats = slot ? statsAt(player, slot) : player.stats;
+    const stats = slot ? statsAt(player, slot, learningProp(state)) : player.stats;
     return withCardAttackBonus(withCardPlayerBonuses(stats, player.id, bonus), bonus.attack);
   };
   const starters = selection.starters.flatMap((player, i) =>

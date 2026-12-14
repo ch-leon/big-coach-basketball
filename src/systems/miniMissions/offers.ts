@@ -1,33 +1,22 @@
 // #1356. These dice depend only on the career seed and the named person or draw.
-import type { GameState, Player, Position } from '../../core/state';
+import type { GameState } from '../../core/state';
 import type { EventCardDef } from '../../data/events';
 import {
   MINI_MISSIONS, MINI_MISSION_OFFER_LIMIT, miniMissionRunKey, type MiniMissionDraw,
-  type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms,
+  type LessonTerms, type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms,
 } from '../../data/miniMissions';
-import { isMissionReservationId } from '../../data/missions';
 import { traitLevel } from '../../data/traits';
 import { makeRng } from '../../utils/rng';
-import { rivalStars } from '../events';
-import { effectiveRating, isFieldable } from '../lineup';
+import { rivalStar } from '../events';
+import { isFieldable } from '../lineup';
 import { clubReservations, reservationCovers } from '../playerAvailability';
 import { hashString } from '../rivals';
+import { discovered } from './discovery';
 import { miniMissionRoster, requiredMiniMissionPeople } from './participants';
 import { miniMissionBookedDate, miniMissionDates } from './settle';
 import { miniMissionVariant, type MiniMissionVariant } from './variants';
 
-export function miniMissionDiscoveryRoll(s: GameState, playerId: string): number {
-  return makeRng(hashString(`discovery:${s.competitions!.leagueCareer!.scheduleSeed}:${playerId}`)).next();
-}
-
-function discovered(s: GameState, id: string): boolean {
-  const sheets = s.miniMissions.sheets;
-  return sheets.length === 2 && sheets.every(sheet => sheet.bench.includes(id)) && miniMissionDiscoveryRoll(s, id) < 0.1;
-}
-
-export function miniMissionDiscoveryCandidate(s: GameState, player: Player, starter: Player, position: Position, gap: number): boolean {
-  return discovered(s, player.id) && effectiveRating(starter, position) - effectiveRating(player, position) >= gap;
-}
+export { miniMissionDiscoveryCandidate, miniMissionDiscoveryRoll } from './discovery';
 
 /** Keep the ordinary filters, without reducing the pool to the youngest, oldest
  * or most unhappy. Only the discovery story can waive the grievance threshold. */
@@ -54,29 +43,31 @@ export function miniMissionSelection(s: GameState, terms: MiniMissionTerms, vari
   if (terms.cost > 0 && s.money < terms.cost) return 'The club cannot afford this commitment.';
   const required = requiredMiniMissionPeople(terms);
   const bookings = clubReservations(s);
-  const trip = bookings.find(r => isMissionReservationId(r.id));
   const immediate = terms.kind === 'specialistCoach' || terms.kind === 'missedCurfew' || terms.kind === 'preseasonCamp';
   for (const [index, who] of terms.people.entries()) {
     const player = miniMissionRoster(s, terms, index)?.find(p => p.id === who.id);
     if (!player || player.departed || player.junior) return `${who.name} is no longer available.`;
-    if (required.includes(who) && (!isFieldable(player) || bookings.some(r =>
-      r.playerId === who.id && (r !== trip || immediate) && reservationCovers(r, fromWeek)))) return `${who.name} is unavailable.`;
+    if (required.includes(who) && (!isFieldable(player) || immediate && bookings.some(r =>
+      r.playerId === who.id && reservationCovers(r, fromWeek)))) return `${who.name} is unavailable.`;
   }
   const problem = variant.problem(s, terms, fromWeek);
   if (problem) return problem;
   let roster = s;
   if (terms.kind === 'rivalUnsettled') {
-    const star = rivalStars(s).find(r => r.player.id === terms.people[0].id && r.club.id === terms.rivalId && r.fee === terms.cost);
-    if (!star) return 'The transfer terms have changed.';
-    roster = { ...s, squad: [...s.squad, star.player] };
+    const star = rivalStar(s,s.league.clubs.find(c => c.id === terms.rivalId));
+    if (!star || star.player.id !== terms.people[0].id || star.fee !== terms.cost) return 'The transfer terms have changed.';
+    roster = star.after;
   }
   const run: MiniMissionRun = { terms, acceptedAt: s.competitions!.calendar!.elapsedIntervals + fromWeek - s.week,
     phase: 'active', won: 0, used: 0, log: [] };
-  // Check the same dates as a coach who starts the story first. Including
-  // the job in the projection would silently postpone a conflicting step.
-  const dates = miniMissionDates(roster, run, fromWeek, undefined, bookings.filter(r => r !== trip));
-  const clash = trip && miniMissionBookedDate(run, dates, trip.playerId, week => reservationCovers(trip, week));
-  if (clash) return `${trip.title} clashes with this commitment in Week ${clash.week}.`;
+  // Keep teammates' trips in the cover forecast. Treat only the required
+  // players as present so a clash blocks the offer instead of moving a step.
+  const otherBookings = bookings.filter(b => !required.some(p => p.id === b.playerId));
+  const dates = miniMissionDates(roster, run, fromWeek, undefined, otherBookings);
+  for (const booking of bookings) {
+    const clash = miniMissionBookedDate(run, dates, booking.playerId, week => reservationCovers(booking, week));
+    if (clash) return `${booking.title} clashes with this commitment in Week ${clash.week}.`;
+  }
   if (dates.length < MINI_MISSIONS[terms.kind].goals.length) return 'Too few eligible dates remain this season.';
   return { run, dates };
 }
@@ -119,11 +110,14 @@ export function chooseMiniMission(s: GameState, now: number, candidates: Candida
     : candidates.find(c => c.card === ordinary);
   if (!selected) return { offered, lastOfferedAt, eligibleDrawsPassed: eligibleDrawsPassed + 1, invitation: null };
   let options = selected.options;
+  let otherMentors: LessonTerms[] = [];
   if (selected.card.subject) {
     const id = rng.pick([...new Set(options.map(t => t.people[0]!.id))]);
+    otherMentors = options.filter((t): t is LessonTerms => t.kind === 'veteranMentor' && t.people[0].id !== id);
     options = options.filter(t => t.people[0]!.id === id);
   }
   const [terms, ...alternatives] = structuredClone(options);
   return { offered: [...offered, terms.kind], lastOfferedAt: now, eligibleDrawsPassed: 0,
-    invitation: { terms, offeredAt: now, ...(alternatives.length ? { alternatives } : {}) } };
+    invitation: { terms, offeredAt: now, ...(alternatives.length ? { alternatives } : {}),
+      ...(otherMentors.length ? {otherMentors:structuredClone(otherMentors)} : {}) } };
 }

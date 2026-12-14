@@ -32,6 +32,7 @@ import { cardFace, ensureCardPartStyles } from '../cards';
 import { clubReservations } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind, tripLine, tripShort } from '../playerReservations';
 import { anchoredMenu } from '../anchoredMenu';
+import { activeMiniMission, markMiniMission, miniMissionComparison } from '../miniMission';
 
 // ── Squad's segments ────────────────────────────────────────────────────────
 
@@ -113,12 +114,14 @@ export function squadPointBadge(points: number): HTMLElement {
  * which the drawn header has no room for. Each still opens what it did on the old screens.
  */
 export function squadMoreControl(view: SquadView = 'pitch'): { button: HTMLButtonElement; dispose: () => void } {
+  const mini = () => getState().miniMissions?.active || getState().miniMissions?.results.length;
   const back = (): void => openSquadScreen(view);
   const btn = button('⋯', () => (lifetime.isOpen ? lifetime.close() : open()), { class: 'nrl-squad-more nrl-btn-outline' });
   const lifetime = anchoredMenu(btn);
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions, kit bag and training' : 'Plan, plays and training');
+  btn.setAttribute('aria-label', clubLoopOn(getState()) ? 'Plan, plays, drills, missions, kit bag and training'
+    : mini() ? 'Plan, plays, missions and training' : 'Plan, plays and training');
   btn.setAttribute('data-squad-more', '');
   btn.title = 'Game plan, set plays and training focus';
   function open(): void {
@@ -158,15 +161,16 @@ export function squadMoreControl(view: SquadView = 'pitch'): { button: HTMLButto
       drills.title = 'Spend Protein and Electrolytes on up to three players at a time';
     }
     // Missions (#999), beside Drills: who is away, the offers open now, the camp and the contests.
-    const missions = drills ? button('', () => { lifetime.close(); openMissionsScreen(back); }) : null;
+    const missions = drills || getState().cardWeek && mini() ? button('', () => { lifetime.close(); openMissionsScreen(back); }) : null;
     if (missions) {
       const offers = getState().clubLoop.missions.offers.length;
       missions.classList.add('nrl-squad-drills');
-      missions.append(el('span', { text: 'Missions' }), el('span', { class: 'nrl-squad-missions-note', text: offers ? `${offers} on offer` : 'Away and on offer' }));
+      const note = !drills ? 'Mini mission log' : offers ? `${offers} on offer` : 'Away and on offer';
+      missions.append(el('span', { text: 'Missions' }), el('span', { class: 'nrl-squad-missions-note', text: note }));
       missions.setAttribute('data-squad-missions', '');
       missions.setAttribute('aria-haspopup', 'dialog');
       missions.setAttribute('role', 'menuitem');
-      missions.title = 'Who’s away, the jobs on offer, the camp and the contests';
+      missions.title = drills ? 'Who’s away, the jobs on offer, the camp and the contests' : 'Mini missions and results';
     }
     const kitBag = clubLoopOn(getState()) ? button(`Kit bag ${getState().clubLoop.gear.owned.length} of ${GEAR.length}`, () => {
       lifetime.close();
@@ -313,6 +317,7 @@ function squadPlayerCard(
   state: GameState, p: Player, portrait: string, inSide: string,
   trip: ReturnType<typeof nextReservation>, absence: string | null,
   contract: string | undefined, gear: ReturnType<typeof wornGear>, pointBadge: HTMLElement | null,
+  onSelect: () => void,
 ): HTMLElement {
   const availability = availabilityNote(p);
   const chip = availability ?? (trip ? tripShort(trip) : contract);
@@ -329,7 +334,7 @@ function squadPlayerCard(
     description: [positionLabel(p.position), fitness, side, availability, contract,
       ...traits.filter(trait => trait.hasAttribute('data-trait')).map(trait => trait.textContent),
     ].filter(Boolean).join('. '),
-  }, { onSelect: () => openPlayerPage(p, { kind: 'squad' }) });
+  }, { onSelect });
   card.setAttribute('data-squad-card', p.id);
   card.removeAttribute('aria-pressed');
   card.setAttribute('aria-label', [card.getAttribute('aria-label'), absence, wearing, pointBadge?.title, 'Open player page'].filter(Boolean).join('. '));
@@ -355,6 +360,7 @@ function squadPlayerCard(
  */
 function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const cards = view === 'cards';
+  const restoreSquad = () => openSquadRoster(view, pointsOnly);
   ensureScreenStyles();
   ensurePartsStyles();
   if (cards) ensureCardPartStyles();
@@ -381,6 +387,8 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const render = (): void => {
     list.replaceChildren();
     const s = getState();
+    const mission = activeMiniMission(s);
+    if (mission) list.append(miniMissionComparison(mission, { label:'Squad', back:restoreSquad }));
     const eligible = playersWithSpendablePoints(s);
     const pointsByPlayer = new Map(eligible.map(p => [p.id, p.unspentPoints ?? 0]));
     if (pointsOnly) {
@@ -434,8 +442,11 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
         const portrait = portraitDataUrl(p, kit);
         const banked = pointsByPlayer.get(p.id);
         const pointBadge = banked ? squadPointBadge(banked) : null;
+        const inspect = () => openPlayerPage(p,{kind:'squad'},{restoreSquad});
         if (cards) {
-          grid.append(squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge));
+          const card = squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge, inspect);
+          markMiniMission(card, p.id, mission);
+          grid.append(card);
           continue;
         }
         const pct = fitnessPct(p);
@@ -462,7 +473,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
             statusDot(injured ? 'alert' : fitnessTone(pct), injured ? 'Injured' : `Fitness ${pct}%`),
             el('span', { class: 'nrl-num', text: injured ? 'OUT' : `${pct}%` })),
           el('span', { class: 'nrl-num nrl-squad-inside', text: trip ? tripShort(trip) : inSide, attrs: { title: no ? (no <= 9 ? 'Starting this week' : 'On the bench this week') : 'Not in the side this week' } }),
-        ], () => openPlayerPage(p, { kind: 'squad' }));
+        ], inspect);
         if (absence || gear || pointBadge) {
           const label = [p.name, absence, gear ? `wearing ${gear.item.name}` : null, pointBadge?.title].filter(Boolean).join(', ');
           row.setAttribute('aria-label', `${label}. Open player page.`);
@@ -472,6 +483,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
           row.title = absence;
         }
         if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
+        markMiniMission(row, p.id, mission);
         list.append(row);
       }
     }

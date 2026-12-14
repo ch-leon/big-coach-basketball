@@ -55,3 +55,18 @@ export function clubReservations(state: ClubRoster): PlayerReservation[] {
 export function awayPlayerIds(state: ClubRoster): ReadonlySet<string> {
   return new Set(clubReservations(state).filter(r=>r.away).map(r=>r.playerId));
 }
+
+/** Being left out does not stop training, gear or any other club activity.
+ * Only this kick-off and its lineup previews must skip the fit reserve. */
+type SelectionState = ClubRoster & Partial<Pick<GameState,'miniMissions'>>;
+export function curfewOmitted(state: SelectionState) {
+  const run = state.miniMissions?.active;
+  if (run?.terms.kind === 'missedCurfew' && !run.won && run.curfew?.omitAt !== undefined
+    && run.curfew.omitAt === (state.competitions?.calendar?.elapsedIntervals ?? -1) + 1) return run.terms.people[0].id;
+  return;
+}
+
+export function lineupAbsences(state: SelectionState, away = awayPlayerIds(state)): ReadonlySet<string> {
+  const omitted = curfewOmitted(state);
+  return omitted ? new Set([...away,omitted]) : away;
+}

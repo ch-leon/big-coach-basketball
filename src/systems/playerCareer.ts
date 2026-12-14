@@ -119,6 +119,7 @@ function retiredRecord(player: Player, date: CareerDate): RetiredPlayerRecord {
   if (!p.clubHistory) throw new Error('Retirement requires installed history');
   return structuredClone({ id: p.id, ...(p.catalogueId ? { catalogueId: p.catalogueId } : {}),
     ...(p.appearanceKey ? { appearanceKey: p.appearanceKey } : {}), name: p.name, age: p.age, position: p.position, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
+    ...(p.learnedProp ? {learnedProp:p.learnedProp} : {}),
     ...(p.career === undefined ? {} : { career: p.career }), ...(p.seasonStats === undefined ? {} : { seasonStats: p.seasonStats }),
     ...(p.xp === undefined ? {} : { xp: p.xp }), ...(p.level === undefined ? {} : { level: p.level }),
     ...(p.unspentPoints === undefined ? {} : { unspentPoints: p.unspentPoints }), ...(p.joinedSeason === undefined ? {} : { joinedSeason: p.joinedSeason }),

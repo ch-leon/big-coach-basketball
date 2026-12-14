@@ -6,7 +6,9 @@
 // fixture, seed, the calls and plan changes made and the tick — lets
 // that match carry on where it was, with the calls already made, instead of
 // starting over (no reloading for a better result). Card week also saves both
-// kick-off sheets. The record is written on each call
+// kick-off sheets. League rebuilds any pending lessons from the week-start save,
+// replaying proof up to the saved tick silently. A sidecar cannot award credit.
+// The record is written on each call
 // and plan change, when the page hides, every LIVE_MATCH_SAVE_SECONDS of match
 // time, and on Save & exit, so a compatible kill that never fires pagehide loses at most
 // that much. Kept next to the save slot and cleared at full time.
@@ -127,7 +129,7 @@ function isRosterEntry(x: unknown): boolean {
 }
 
 function isSavedSheet(x: unknown, clubId: string): boolean {
-  return object(x) && x.clubId === clubId && text(x.name)
+  return object(x) && x.mission === undefined && x.clubId === clubId && text(x.name)
     && ['attack', 'defense', 'kicking', 'fitness'].every(k => numberIn(x[k], 1, 100))
     && Array.isArray(x.colors) && x.colors.length === 2 && x.colors.every(text)
     && Array.isArray(x.roster) && x.roster.length > 0 && x.roster.length <= ON_FIELD && x.roster.every(isRosterEntry)

@@ -67,7 +67,8 @@ describe('v57 migration', () => {
   it('plays on from a migrated save exactly as from the career it came from', async () => {
     await leagueCareer(44);
     for (let i = 0; i < 2; i++) playSlot();
-    const s = clone(getState());
+    // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
+    const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
     const migrated = migrateState(asV56(s));
     if (!migrated.ok) throw Error(migrated.message);
     expect(migrated.state).toEqual(s);

@@ -17,8 +17,10 @@ import { closingEventOpportunities, type ClosingOpportunity } from '../systems/e
 import { pendingLeagueSaveProblem, retryPendingAdvanceSave } from './save';
 import { getState, stateInstallation, type GameState } from './state';
 import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward, type TickTaskScheduler } from './time';
+import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { awayPlayerIds, projectCampDeparture } from '../systems/playerAssignments';
+import { projectCampDeparture } from '../systems/playerAssignments';
+import { lineupAbsences } from '../systems/playerAvailability';
 import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
 import { getCurrentFixture, PLAYER_ID } from '../systems/fixtures';
 import { fitSquadCount, playerMatchPending } from '../systems/matchday';
@@ -83,7 +85,7 @@ function newCards(before: GameState, after: GameState): string[] {
  * paint by default). A second call while one is running does nothing.
  */
 export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<void> = nextFrame, acknowledgedEvents: ReadonlySet<string> = new Set(),
-  scheduleTask?: TickTaskScheduler): Promise<AdvanceRun> {
+  scheduleTask?: TickTaskScheduler, approvedRisk?: MiniMissionRisk): Promise<AdvanceRun> {
   const state = getState();
   const failed = failedIntervalProblem();
   if (failed) return { weeksPlayed: 0, stop: { kind: 'stopped', text: failed } };
@@ -110,7 +112,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
   stopAsked = false;
   let run: AdvanceRun;
   try {
-    run = await runUntil(target, frame, acknowledgedEvents, scheduleTask);
+    run = await runUntil(target, frame, acknowledgedEvents, scheduleTask, approvedRisk);
   } finally {
     running = false;
     stopAsked = false;
@@ -151,7 +153,7 @@ function choiceRequired(state: GameState): boolean {
 }
 
 async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, acknowledgedEvents: ReadonlySet<string>,
-  scheduleTask?: TickTaskScheduler): Promise<AdvanceRun> {
+  scheduleTask?: TickTaskScheduler, approvedRisk?: MiniMissionRisk): Promise<AdvanceRun> {
   if (target.kind === 'weeks' && target.weeks <= 0) {
     return { weeksPlayed: 0, stop: { kind: 'target', text: `Advanced ${targetLabel(target)}.` } };
   }
@@ -190,12 +192,16 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
 
       // Forfeit risk is checked before the tick, the only point it can be avoided.
       const camp = before.competitions?.assignments?.find(r => r.season === before.season && r.clubId === before.clubId && r.status === 'booked' && r.rules.departureWeek === before.week);
-      const absent = awayPlayerIds(before);
+      const absent = lineupAbsences(before);
       const pre = forfeitRisk({
         fitCount: camp?.booking ? projectCampDeparture(before,camp.booking).fitCount : fitSquadCount(before.squad.filter(p=>!absent.has(p.id))),
         playerFixturePending: playerFixturePending(),
       });
       if (pre) return { weeksPlayed, stop: pre };
+
+      const risk = miniMissionRisk(before,true);
+      if (risk && (weeksPlayed || approvedRisk?.source !== before || approvedRisk.key !== risk.key))
+        return { weeksPlayed, stop: {kind:'mini-mission', text:risk.text} };
 
       forcedSales = [];
       // A held week (N10.3: the player's match in the Worker) finishes later: wait for its end.

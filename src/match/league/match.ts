@@ -3,11 +3,12 @@
 // does, so the season, ladder, player stats and overlay can take it as is.
 // Event minutes are Nines minutes (0–14) off the match clock.
 import { type ControlInput } from './controls';
-import type { MatchEvent, MatchResult, TeamSheet, WeatherKind } from '../../sim/events';
+import type { MatchEvent, MatchResult, TeamSheet, WeatherKind, MissionFixture, MissionEvidence } from '../../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../../sim/weather';
+import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
-import { toMatchEvent } from './events';
+import { recordMissionPlay, toMatchEvent } from './events';
 import type { PlanChange } from './breaks';
 import { LiveSim, type PlanInput } from './live';
 import type { DifficultyEdge } from './spread';
@@ -52,9 +53,6 @@ export interface MatchRunReply extends MatchResult {
   finalClock?: MatchClock;
 }
 
-/** No real match comes near this many ticks (about 80 minutes of sim time); it only guards against a sim that never finishes. */
-const MAX_TICKS = 100_000;
-
 /**
  * Builds a match's MatchResult as it plays: the contract's events off each
  * tick's sim events, the momentum line, the stats at the end. runMatch uses it
@@ -67,12 +65,16 @@ export class MatchRecorder {
   private readonly momentumTimeline = [{ t: 0, value: 0 }];
   private minute = 0;
 
-  constructor(private readonly ids: Record<Side, string>) {}
+  readonly missionEvidence: MissionEvidence[] = [];
+  constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture) {}
 
   /** A tick's sim events, read off the snapshot taken after it: the contract events they make. */
-  add(es: readonly SimEvent[], snap: Snapshot): MatchEvent[] {
+  add(es: readonly SimEvent[], snap: Snapshot, matchSeconds?: number): MatchEvent[] {
     const out: MatchEvent[] = [];
     for (const e of es) {
+      // Snapshot seconds restart each period. The live clock includes the length of every previous half.
+      if (e.missionPlay && this.mission && e.side && matchSeconds !== undefined)
+        recordMissionPlay(this.missionEvidence, this.mission, this.ids[e.side], e, matchSeconds);
       const ev = toMatchEvent(e, snap, this.ids);
       if (!ev) continue;
       out.push(ev);
@@ -99,6 +101,7 @@ export class MatchRecorder {
       homeScore: sim.points.home,
       awayScore: sim.points.away,
       events: this.events,
+      ...(this.missionEvidence.length ? {missionEvidence:this.missionEvidence} : {}),
       stats: tallyStats(this.events, this.ids.home),
       weather: sim.weather,
       momentumTimeline: this.momentumTimeline,
@@ -130,13 +133,14 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}),
     ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}),
   });
-  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId });
+  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId },home.mission ?? away.mission);
   while (!sim.finished) {
-    if (sim.tick >= MAX_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_TICKS} ticks`);
+    if (sim.tick >= MAX_MATCH_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_MATCH_TICKS} ticks`);
     sim.step();
     const es = sim.tickEvents;
-    if (es.length) rec.add(es, sim.snapshot());
-    rec.clock(sim.matchSeconds);
+    const seconds = sim.matchSeconds;
+    if (es.length) rec.add(es, sim.snapshot(), seconds);
+    rec.clock(seconds);
   }
   const result = rec.result(sim);
   const clock = opts.includeFinalClock ? sim.snapshot().clock : undefined;

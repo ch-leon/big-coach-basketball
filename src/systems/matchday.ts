@@ -18,7 +18,8 @@ import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, stateInstallation, type Fixture, type GameState, type RivalClub } from '../core/state';
 import { miniMissionKickoff, type MiniMissionMatch } from './miniMissions/facts';
-import { recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
+import { firstLessonUses, lessonFixture } from './miniMissions/evidence';
+import { recordLeagueLessonUses, recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
 import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
@@ -32,12 +33,13 @@ import { rivalEdge } from '../match/league/spread';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
-import { applyMatchStats, recordMatchAward } from './stats';
+import { applyMatchStats, emptyTally, foldEvents, recordMatchAward } from './stats';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
 import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
+import { curfewOmitted, lineupAbsences } from './playerAvailability';
 import { autoPick, describeFills, resolveLineup } from './lineup';
 import { calendarFixtureContext, calendarGoldenPoint, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
@@ -256,7 +258,17 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     awayScore: sim.awayScore,
   }, youngStarters);
   if (applied === before) return () => {};
-  if (missionMatch) recordLeagueMiniMissionMatch(applied, missionMatch);
+  if (missionMatch) {
+    const id = ownSheet.mission?.coverId;
+    const cover = id && ownSheet.roster?.find(p => p.id === id);
+    if (id && cover) {
+      // A name is not unique, and a substitute can take over his slot.
+      const {tries,tackles,lineBreaks} = foldEvents(sim.events.filter(e => e.playerId === id),ownSheet.clubId).get(cover.name) ?? emptyTally();
+      missionMatch = {...missionMatch,replacement:{id,name:cover.name,tries,tackles,lineBreaks}};
+    }
+    recordLeagueMiniMissionMatch(applied, missionMatch);
+  }
+  if (ownSheet.mission) recordLeagueLessonUses(applied, firstLessonUses(applied, fixture, ownSheet, ownSheet === home ? away : home, sim.missionEvidence));
   if (context?.instance.definition.format.kind === 'league') {
     const gear = readLeagueMatchGear(before, ownSheet, sim.events, fixture.homeId === before.clubId && !context.fixture.neutral);
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
@@ -331,7 +343,7 @@ export function registerPlayerMatchSystem(): void {
     const fixture = getCurrentFixture(state, PLAYER_ID);
     if (!fixture || fixture.result) return;
 
-    const absent = awayPlayerIds(state);
+    const absent = lineupAbsences(state);
     const fit = fitSquadCount(state.squad.filter(p => !absent.has(p.id)));
     // No minimum squad (Leon, 4 Dec 2026): a short club plays short, a man down or with an empty
     // bench. Only a club with nobody fit at all cannot take the field and forfeits.
@@ -367,10 +379,14 @@ export function registerPlayerMatchSystem(): void {
 
     const matchState = getState();
     const awayPlayers = awayPlayerIds(matchState);
-    const picked = resolveLineup(matchState.lineup ?? autoPick(matchState.squad), matchState.squad, awayPlayers);
+    const omitted = lineupAbsences(matchState,awayPlayers);
+    const picked = resolveLineup(matchState.lineup ?? autoPick(matchState.squad), matchState.squad, omitted);
     if (picked.changed) setState({ lineup: picked.lineup });
-    if (picked.fills.length) bus.emit('ui:notify', { text: describeFills(picked.fills), kind: 'info', match: true });
-    const player = playerMatchSheet(matchState, picked, awayPlayers, fixture);
+    if (picked.fills.length) {
+      const out = curfewOmitted(matchState);
+      bus.emit('ui:notify', {text:describeFills(picked.fills,matchState.squad.find(p => p.id === out)?.name),kind:'info',match:true});
+    }
+    const player = playerMatchSheet(matchState, picked, omitted, fixture);
     const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
     const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
@@ -403,6 +419,11 @@ export function registerPlayerMatchSystem(): void {
     // Older replay records can lack IDs or a captain. A regular League match
     // must be able to settle the very sheet it plays, even with offers off.
     const freshMatch = miniMissionKickoff(matchState, fixture, player, picked, awayPlayers);
+    const run = matchState.miniMissions.active;
+    const coverId = run?.curfew && run.won === 1 && freshMatch?.sheet.bench.includes(run.terms.people[0]!.id)
+      ? freshMatch.sheet.starters[run.curfew.slot] : undefined;
+    const mission = lessonFixture(matchState,fixture,player,coverId);
+    if (mission) player.mission = mission;
     const recordedSheets = state.cardWeek ? sameFixture?.sheets : undefined;
     const savedMatch = recordedSheets && miniMissionKickoff(matchState, fixture,
       fixture.homeId === state.clubId ? recordedSheets.home : recordedSheets.away, picked, awayPlayers);

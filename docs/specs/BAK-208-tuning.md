@@ -1078,9 +1078,15 @@ not harness knobs (`sideSheet` builds flat sheets with a natural in every slot).
 
 | Knob | File | Value | Effect |
 |---|---|---|---|
-| `FIT.same` | `src/systems/lineup.ts` | 1 | A man in his own position keeps his rating. |
+| `FIT.same` | `src/systems/lineup.ts` | 1 | Full rating in his natural position and at prop if he has learned it. |
 | `FIT.related` | `lineup.ts` | 0.92 | A related position (centre ↔ winger, the two halves, prop ↔ second-row…). |
 | `FIT.unrelated` | `lineup.ts` | 0.8 | Anything else (a prop at halfback). |
+
+[Make me a prop](club-mini-missions.md#make-me-a-prop) uses `playerFit` for the
+recruit's earned role. During the mission, `statsAt` keeps the exact ×0.92
+on his prop sheet until the display rounds the average. Rounding every bar
+first would turn Hunter’s 38.41 into 38.5 and show 39. Other players and
+older parked matches keep their existing rounding.
 
 Measured: the standard plan is unchanged by construction (flat sheets); run
 `20261019-190113-standard` on this branch matched the previous run within luck.

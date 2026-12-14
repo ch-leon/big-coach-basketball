@@ -7,6 +7,7 @@ import {
 import { POSITION_GROUPS } from '../../data/player';
 import type { TeamSheet } from '../../sim/events';
 import { isSelectable, LINEUP_SLOTS, type Resolved } from '../lineup';
+import { curfewStandDown } from './curfew';
 import type { MiniMissionFact } from './progress';
 
 /** A booking is evidence only for its own run, player and calendar round.
@@ -18,8 +19,17 @@ export function commitmentMatches(record: Commitment | undefined, runKey: string
 }
 
 export interface MiniMissionMatch {
+  replacement?: NonNullable<MiniMissionRun['curfew']>['replacement'];
   season: number; clubId: string; home: boolean; sheet: MiniMissionSheet; unavailable: string[];
   leave?: Commitment; crew?: Commitment; standDown?: Commitment; film?: Commitment;
+}
+
+/** The coach cannot sit the last fit man out, or keep a substitute when
+ * auto-fill needs every available player in the nine. */
+export function forcedStarterReason(goal: MiniMissionProof, players: number) {
+  if (goal === 'out' && players === 1) return 'noCover';
+  if (goal === 'bench' && players <= LINEUP_SLOTS.length) return 'noBench';
+  return;
 }
 
 export function regularMiniMissionGames(s: GameState): CompetitionFixture[] {
@@ -57,7 +67,10 @@ export function miniMissionKickoff(s: GameState, fixture: Fixture, own: TeamShee
   const bench = (own.bench ?? []).map(p => p.id!);
   const ids = [...starters.filter(id => id !== null), ...bench];
   if (!starters.includes(own.captain) || new Set(ids).size !== ids.length || !ids.every(id => s.squad.some(p => p.id === id))) return;
+  const run = s.miniMissions.active;
+  const standDown = run && curfewStandDown(s,run);
   return { season: s.season, clubId: s.clubId, home: game.homeId === s.clubId && !game.neutral,
+    ...(standDown ? {standDown} : {}),
     sheet: { slot: elapsedInterval(s), competitionId: game.competitionId, fixtureId: game.id, starters, bench, captain: own.captain },
     unavailable: s.squad.filter(p => !isSelectable(p, away)).map(p => p.id) };
 }
@@ -98,18 +111,30 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
     : !authorised && match.unavailable.includes(id) ? player : undefined;
   if (unavailable) return fact('pause', `${unavailable.name} was unavailable at kick-off.`);
   const position = LINEUP_SLOTS[starters.indexOf(id)];
+  if (position && t.kind === 'missedCurfew') {
+    const forced = forcedStarterReason(goal,starters.filter(Boolean).length + bench.length);
+    if (forced === 'noCover') return fact('pause',`${name} was the only fit player.`);
+    if (forced === 'noBench') return fact('pause', 'No bench. Every available player had to start.');
+  }
   const partnerPosition = partner && LINEUP_SLOTS[starters.indexOf(partner.id)];
   const missed = () => fact('miss', position ? `${name} started at ${position} without meeting the commitment.`
     : bench.includes(id) ? `${name} was on the bench.` : `${name} was left out.`);
   switch (goal) {
-    case 'start':
-      return position && (t.kind !== 'unhappyTalk' || POSITION_GROUPS[position] === t.profile)
-        ? fact(goal, `${name} started at ${position}.`) : missed();
+    case 'start': {
+      if (position && (t.kind !== 'unhappyTalk' || POSITION_GROUPS[position] === t.profile))
+        return fact(goal, `${name} started at ${position}.`);
+      const miss = missed();
+      if (t.kind !== 'unhappyTalk') return miss;
+      const roles = [...new Set(LINEUP_SLOTS.filter(role => POSITION_GROUPS[role] === t.profile))];
+      return { ...miss, reason:`${miss.reason} He needed a start at ${roles.join(' or ')}.` };
+    }
     case 'beside':
       return position === 'second-row' && partnerPosition === 'prop'
-        ? fact(goal, `${name} started alongside ${partner!.name}.`) : missed();
-    case 'prop': return position === 'prop' ? fact(goal, `${name} started at prop.`) : missed();
-    case 'out': return absent ? fact(goal, `${name} sat out the game.`) : missed();
+        ? fact(goal, `${name} learned beside ${partner!.name} at prop.`)
+        : fact('miss', `${missed().reason} He needed second row with ${partner!.name} at prop first.`);
+    case 'prop': return position === 'prop' ? fact(goal, `${name} started at prop.`)
+      : fact('miss', `${missed().reason} He needed a start at prop.`);
+    case 'out': return absent ? fact(goal, authorised ? `${name} served the curfew ban.` : `The coach left ${name} out of the squad.`) : missed();
     case 'bench': return bench.includes(id) ? fact(goal, `${name} was named on the bench.`) : missed();
     case 'pair':
       return t.kind === 'preseasonCamp' && t.slots.every((index, i) => starters[index] === t.people[i].id)
