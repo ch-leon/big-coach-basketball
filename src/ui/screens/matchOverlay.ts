@@ -5,9 +5,9 @@ import type { RosterEntry } from '../../sim/events';
 // Quiet 3m–3r, docs/specs/ui-broadcast-quiet.md). DOM-only (ARCHITECTURE §1.6),
 // mounted into #ui-root when the Match scene starts and removed on scene exit.
 //
-// The running score/stats are derived PURELY from the re-emitted 'match:event'
-// stream via `reduceEvent` (a pure reducer extracted so it is unit-testable
-// without a DOM). At full-time the accumulated score/tries/errors match
+// The running score and stats come from `reduceEvent`, shared by live
+// 'match:event' updates and the saved match's recorded events on resume.
+// At full-time the accumulated score/tries/errors match
 // MatchResult exactly; possession/tackles are self-consistent (possession is the
 // tackle-count ratio, mirroring the engine) and land within rounding of
 // MatchResult.stats — see tests/ui/matchOverlayAccumulator.test.ts.
@@ -24,6 +24,7 @@ import type { RosterEntry } from '../../sim/events';
 import { SET_TACKLES } from '../../config';
 import type { ReplayCall } from '../../match/view/highlights';
 import { newReplayOffer, stepReplayOffer, type ReplayOffer } from '../../match/view/replay';
+import type { ClockSnap, Side } from '../../match/core/snapshot';
 import { el, button, mount, ensureStyles, getRoot, segmented, type Segmented } from '../dom';
 import { bus } from '../../core/events';
 import type { MatchEvent, MatchResult, TeamSheet, WeatherKind } from '../../sim/events';
@@ -1209,7 +1210,18 @@ export class HeldText {
   }
 }
 
+/** Recorded events from a sim tick, with its precise match minute for momentum. */
+export interface TimedMatchEvents {
+  events: readonly MatchEvent[];
+  minute: number;
+}
+
 export interface MatchOverlayHandle {
+  /** Populate a freshly mounted overlay at the saved tick in one render. */
+  restore?(batches: readonly TimedMatchEvents[], clock: ClockSnap, calls: {
+    made: Readonly<Record<Side, number>>;
+    paid: Readonly<Record<Side, number>>;
+  }): void;
   /** Remove the overlay and unsubscribe all bus handlers. Idempotent. */
   destroy(): void;
   /** Completed tackles before this play, or null while there is no meaningful count; `side`, whose set it is. */
@@ -1570,32 +1582,38 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     }, 0);
   };
 
-  /** Events received since the last task tick — more than one means Skip. */
-  let burst = 0;
-  const onEvent = (ev: MatchEvent): void => {
-    if (burst++ === 0) setTimeout(() => (burst = 0), 0);
+  /** Count an event without touching the DOM. Returns whether to redraw momentum. */
+  const tallyEvent = (ev: MatchEvent, minute: number): boolean => {
     state = reduceEvent(state, ev, homeId, halfMinutes);
     const i = ev.teamId === homeId ? 0 : 1;
     if (ev.kind === 'break') counts.breaks[i]!++;
     else if (ev.kind === 'kick') counts.kicks[i]!++;
     else if (ev.kind === 'big-hit') counts.hits[i]!++;
-    render();
     if (ev.kind === 'try' || ev.kind === 'big-hit' || ev.kind === 'error' || ev.kind === 'set-start') {
-      // Seen this frame: the live clock's minute, kept inside the event's own (a resumed match's catch-up has no clock yet).
+      // Keep the observed time inside the event's own minute and in order.
       const prev = momentumSeen[momentumSeen.length - 1]?.at ?? 0;
-      const at = Math.max(prev, Math.min(ev.t + 0.999, Math.max(ev.t, clockMin)));
+      const at = Math.max(prev, Math.min(ev.t + 0.999, Math.max(ev.t, minute)));
       momentumSeen.push({ at, kind: ev.kind, teamId: ev.teamId });
       nowMin = Math.max(nowMin, at);
-      drawMomentum();
-    } else if (!liveClock && ev.t > nowMin) {
-      nowMin = ev.t;
-      drawMomentum();
+      return true;
     }
+    if (liveClock || ev.t <= nowMin) return false;
+    nowMin = ev.t;
+    return true;
+  };
+
+  /** Events received since the last task tick — more than one means Skip. */
+  let burst = 0;
+  const onEvent = (ev: MatchEvent): void => {
+    if (burst++ === 0) setTimeout(() => (burst = 0), 0);
+    const redrawMomentum = tallyEvent(ev, clockMin);
+    render();
+    if (redrawMomentum) drawMomentum();
     const b = scoreBanner(ev, homeId, [home.name, away.name]);
     if (b) {
       queue(() => showBanner(b));
     } else if (ev.kind === 'sin-bin') {
-      const team = i === 0 ? home.name : away.name;
+      const team = ev.teamId === homeId ? home.name : away.name;
       queue(() => {
         showMoment({ head: 'SIN BIN', who: ev.player?.trim() || team, sub: team, tone: 'bin' });
         bannerWasTry = false;
@@ -1611,6 +1629,32 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     holdBanner(BANNER_MS.kick);
   });
   let offFinished: () => void = () => {};
+
+  const setClock = (matchSeconds: number, half: 1 | 2 | 'gp', restoring = false): void => {
+    liveClock = true;
+    clockMin = (half === 'gp' ? 2 * halfMinutes * 60 + matchSeconds : matchSeconds) / 60;
+    if (clockMin > nowMin) {
+      nowMin = clockMin;
+      if (!restoring && nowMin - drawnAt >= MOMENTUM_STEP_MIN) drawMomentum();
+    }
+    // Full time keeps the clock and the label it had at the whistle, except while a replay
+    // shows an earlier half. (After a Skip the paused sim still reports where it stopped.)
+    if (finalClock !== null && !root.classList.contains('nrl-mo-replaying')) {
+      clockText.set(finalClock);
+      tackle.fullTime();
+      halfText.set('FT');
+      return;
+    }
+    // Golden point (N9.4): its own clock from 00:00, and the banner once, as the restart is played (#640).
+    if (half === 'gp' && !goldenAnnounced && finalClock === null) {
+      goldenAnnounced = true;
+      showMoment({ head: 'GOLDEN POINT', who: 'Next score wins', sub: '', tone: 'score' });
+      bannerWasTry = false;
+      holdBanner(BANNER_MS.try);
+    }
+    clockText.set(formatClockSeconds(matchSeconds, half === 'gp' ? 60 : 2 * halfMinutes));
+    halfText.set(half === 1 ? '1H' : half === 2 ? '2H' : 'GP');
+  };
 
   const handle: MatchOverlayHandle = {
     destroy(): void {
@@ -1655,30 +1699,16 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       // The chip came or went: what hangs under it moves with it.
       if (tackleEl.hidden !== wasHidden) scheduleBoard();
     },
-    setClock(matchSeconds: number, half: 1 | 2 | 'gp'): void {
+    setClock,
+    restore(batches, clock, restoredCalls): void {
       liveClock = true;
-      clockMin = (half === 'gp' ? 2 * halfMinutes * 60 + matchSeconds : matchSeconds) / 60;
-      if (clockMin > nowMin) {
-        nowMin = clockMin;
-        if (nowMin - drawnAt >= MOMENTUM_STEP_MIN) drawMomentum();
-      }
-      // Full time keeps the clock and the label it had at the whistle, except while a replay
-      // shows an earlier half. (After a Skip the paused sim still reports where it stopped.)
-      if (finalClock !== null && !root.classList.contains('nrl-mo-replaying')) {
-        clockText.set(finalClock);
-        tackle.fullTime();
-        halfText.set('FT');
-        return;
-      }
-      // Golden point (N9.4): its own clock from 00:00, and the banner once, as the restart is played (#640).
-      if (half === 'gp' && !goldenAnnounced && finalClock === null) {
-        goldenAnnounced = true;
-        showMoment({ head: 'GOLDEN POINT', who: 'Next score wins', sub: '', tone: 'score' });
-        bannerWasTry = false;
-        holdBanner(BANNER_MS.try);
-      }
-      clockText.set(formatClockSeconds(matchSeconds, half === 'gp' ? 60 : 2 * halfMinutes));
-      halfText.set(half === 1 ? '1H' : half === 2 ? '2H' : 'GP');
+      for (const batch of batches) for (const ev of batch.events) tallyEvent(ev, batch.minute);
+      calls = { made: { ...restoredCalls.made }, paid: { ...restoredCalls.paid } };
+      const half = clock.half === 1 ? 1 : clock.half === 2 ? 2 : 'gp';
+      if (half === 'gp') goldenAnnounced = true;
+      setClock(half === 'gp' ? clock.seconds : (clock.half - 1) * halfMinutes * 60 + clock.seconds, half, true);
+      render();
+      drawMomentum();
     },
     offerReplay(onTap, call): void {
       clearReplayOffer();

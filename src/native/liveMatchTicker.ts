@@ -47,11 +47,11 @@ export interface TickerContent {
   homeScore: number;
   awayScore: number;
   half: TickerHalf;
-  /** The match minute of the last event before this update (the HUD clock's minute). */
+  /** Match minute at this update, or golden point's own minute. */
   minute: number;
   /** "2nd half 4'", "Half-time", "Golden point 1'", "Full time". */
   clock: string;
-  /** The last big moment, one line ("TRY, Walker (BRI) 3'"). */
+  /** The last big moment or a status line ("TRY, Walker (BRI) 3'" or "Match resumed"). */
   moment: string;
   state: TickerState;
   pose: TickerPose;
@@ -70,7 +70,7 @@ export interface Ticker {
   content: TickerContent;
   /** The overlay's running state: the score comes from here. */
   live: LiveState;
-  /** The latest event's match minute (the events' own clock, both halves and golden point). */
+  /** The clock at the latest event or saved checkpoint, including golden point. */
   rawMinute: number;
   /** Half-time whistles heard: the second one is golden point (N9.4). */
   whistles: number;
@@ -235,8 +235,8 @@ function shownMinute(halfMinutes: number, half: TickerHalf, rawMinute: number): 
 }
 
 /**
- * Fold a burst of events that arrived together (one tick; or Skip to full time and a
- * resumed match's catch-up, which arrive in one go) into at most one update: the state
+ * Fold a burst of events that arrived together (one tick or Skip to full time)
+ * into at most one update: the state
  * at the end of the burst. Skip therefore sends one update, the final whistle's, with
  * its alert.
  */
@@ -251,6 +251,22 @@ export function foldBurst(t: Ticker, events: readonly MatchEvent[]): { ticker: T
     alert ??= r.alert;
   }
   return { ticker, update: matters ? { content: ticker.content, alert } : null };
+}
+
+/** Restore scores and whistle state from the record for one quiet activity start. */
+export function restoreTicker(t: Ticker, events: readonly MatchEvent[], matchMinute: number): Ticker {
+  const { ticker } = foldBurst(t, events);
+  const rawMinute = Math.max(ticker.rawMinute, matchMinute);
+  const { state, half } = ticker.content;
+  const minute = shownMinute(t.halfMinutes, half, rawMinute);
+  return {
+    ...ticker,
+    rawMinute,
+    content: {
+      ...ticker.content, minute, clock: clockLabel(state, half, minute),
+      moment: 'Match resumed', pose: state === 'full-time' ? 'fulltime' : 'carry',
+    },
+  };
 }
 
 /**

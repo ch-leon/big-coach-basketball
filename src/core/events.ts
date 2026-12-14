@@ -14,6 +14,7 @@ import type { ClubLoopPayment } from '../systems/clubLoop';
 import type { PlanInput } from '../match/league/live';
 import type { DifficultyEdge } from '../match/league/spread';
 import type { PlaybackSpeed } from '../match/view/livePlayback';
+import type { ClockSnap } from '../match/core/snapshot';
 
 /** The match handed to the Match scene (BAK-207, coach calls #73). */
 export interface LiveMatchData {
@@ -84,6 +85,8 @@ export interface Events {
   // live sim on this seed and the result comes with 'match:finished'.
   'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; reunion?: import('../prologue/reunion').Reunion; weekStartLadder?: readonly LadderRow[] };
   'match:event': MatchEvent; // re-emitted during playback pacing
+  /** A saved match's current position, for starting the native ticker quietly. */
+  'match:resumed': { fixture: Fixture; events: readonly MatchEvent[]; clock: ClockSnap };
   /** One of the player's own calls paid off, on screen (not in a skipped stretch): the rising tone (#639). */
   'match:call-paid': { call: string; fixture?: Fixture };
   'match:coach-called': { fixture: Fixture };
