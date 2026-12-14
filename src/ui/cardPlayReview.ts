@@ -13,6 +13,7 @@ import { animateCardUi, cardMotionAvailable, cardSnapshot, duplicateCardMotion, 
 import { CARD_MOTION } from './tokens';
 import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeek';
 import { CARD_FAMILY_COLOURS, priceBadge } from './cards';
+import { setBackLayer } from './back';
 import { closeModal, el, openModal } from './dom';
 import { ensurePartsStyles, playerCard } from './parts';
 import { ensureLineupStyles, pitchLanes, shortName } from './screens/lineup';
@@ -105,8 +106,11 @@ export function openCardPlayReview(
     event.stopPropagation();
     cancel.click();
   });
-  if (parent) parent.append(review);
-  else openModal(review, { fullScreen: true });
+  if (parent) {
+    parent.append(review);
+    // The parent dialog owns Back, so close only this review first.
+    setBackLayer(review, () => cancel.click());
+  } else openModal(review, { fullScreen: true });
   heading.focus({ preventScroll: true });
   if (!cardMotionAvailable()) return;
   for (const tile of controls.values()) {

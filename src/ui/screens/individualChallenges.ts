@@ -20,6 +20,7 @@ import { CHALLENGE_GEAR, closedDerbyCamp, challengeCover, challengeEntryPreview,
 import { isSelectable, POSITION_SHORT } from '../../systems/lineup';
 import { ROTATE_ON_CLASS } from '../orientation';
 import { mountChallengeLane, type ChallengeLane, type LaneControls } from '../challengeLane';
+import { setBackLayer } from '../back';
 import { button, closeModal, closeScreen, el, openModal } from '../dom';
 import { gearPrizeText } from '../gearCopy';
 import { fitnessTone, playerCard } from '../parts';
@@ -141,6 +142,8 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
       ? originalOpener : document.querySelector<HTMLElement>('[data-hud="advance"]'));
     if (opener?.isConnected && 'focus' in opener) (opener as HTMLElement).focus();
   }});
+  // Back closes the help first, like Escape, so the guide counts as seen.
+  setBackLayer(helpLayer, dismissGuide);
   const stillHere = () => modal.isConnected && slot === getActiveSlot() && namespace === careerNamespace();
   function owns(): boolean {
     if (stillHere() && stateInstallation() === installation) return true;

@@ -505,6 +505,21 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     return out.problems;
   });
   await page.keyboard.press('Escape');
+  await step('squad-back', async () => {
+    await page.waitForFunction(() => location.hash !== '#nrl-back');
+    const home = await page.locator(SHEET_EXIT).elementHandle();
+    const url = page.url();
+    await openNav(page, 'squad');
+    const length = await page.evaluate(() => history.length);
+    await openNav(page, 'club');
+    await openNav(page, 'squad');
+    await page.evaluate(() => history.back());
+    await page.waitForSelector('.nrl-screen-region', { state: 'detached' });
+    if (page.url() !== url || !await home.evaluate(el => el.isConnected && el.matches('[aria-current="page"]'))) {
+      return ['Back left the game instead of returning to Club'];
+    }
+    if (await page.evaluate(() => history.length) !== length) return ['Reopening Squad grew history'];
+  });
   for (const spec of NAV_SCREENS) {
     await step(`screen-${spec.id}`, async (rec) => {
       await openNav(page, spec.id);

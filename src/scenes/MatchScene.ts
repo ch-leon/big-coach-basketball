@@ -29,6 +29,7 @@ import { button, getRoot, mount, tapBuzz } from '../ui/dom';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, type Fixture } from '../core/state';
+import { setMatchBack } from '../ui/back';
 import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
@@ -666,6 +667,11 @@ export class MatchScene extends Phaser.Scene {
         ...(mine ? { coachSide: mine, coachCallsOn: () => getState().settings.coachCalls !== false } : {}),
       });
       this.mountPlaybackControls(this.playback.getSpeed());
+      setMatchBack(() => {
+        if (this.sheet) this.sheet.close();
+        else if (this.planCard) this.planCard.close();
+        else this.openPauseSheet();
+      });
       // Labs: match controls (Leon, 30 Oct). Snapshot the switch for this match.
       if (experimentOn('match-controls') && live.planSide && this.controlsEl) this.controlsLayer = new ControlsLayer(this, this.playback, live.planSide, this.controlsEl, (held) => this.camController.holdPan(held));
       if (live.coachSide) {
@@ -1897,6 +1903,7 @@ export class MatchScene extends Phaser.Scene {
   private onFinished = ({ result }: { result: { homeScore: number; awayScore: number } }): void => {
     if (this.finished) return;
     this.finished = true;
+    setMatchBack(null);
     this.clearCallResult();
     if (result.homeScore !== result.awayScore) this.hype(result.homeScore > result.awayScore ? 'home' : 'away', 0.9, 60_000);
     this.removeCoach();
@@ -1972,6 +1979,7 @@ export class MatchScene extends Phaser.Scene {
     this.marker = null;
     this.markerSide = null;
     this.letters = [];
+    setMatchBack(null);
     this.overlay?.destroy();
     this.overlay = null;
     this.controlsLayer?.destroy();

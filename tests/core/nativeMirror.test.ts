@@ -757,8 +757,8 @@ describe('web and Android: the mirror is off', () => {
     expect(browserStorage()).toBe(before);
   });
 
-  it('the Android app links only Play updates and keeps its id and name', () => {
-    expect(capacitorConfig.android?.includePlugins).toEqual(['@capawesome/capacitor-app-update']);
+  it('the Android app links only the Back and Play update plugins and keeps its id and name', () => {
+    expect(capacitorConfig.android?.includePlugins).toEqual(['@capacitor/app', '@capawesome/capacitor-app-update']);
     expect(capacitorConfig.appId).toBe('au.straightcooked.bigrugbycoach');
     expect(capacitorConfig.appName).toBe('Big Coach');
   });

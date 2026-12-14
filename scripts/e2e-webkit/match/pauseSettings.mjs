@@ -59,6 +59,13 @@ export async function runPauseSettings(browser) {
       await page.waitForFunction((t) => document.querySelector('.nrl-mo-clock')?.textContent !== t, start, { timeout: 20000 });
       return speed === '1' && chosen === 1 ? [] : [`kick-off speed ${speed}× in the controls and ${chosen}× in playback`];
     });
+    await step('back-pauses-and-resumes', async () => {
+      await page.evaluate(() => history.back());
+      await page.waitForSelector('.nrl-mo-sheet [data-settings]');
+      await page.evaluate(() => history.back());
+      await page.waitForSelector('.nrl-mo-sheet', { state: 'detached' });
+      await page.waitForSelector('.nrl-mo-controls');
+    });
     let held = '';
     await step('settings-closed', async () => {
       await page.locator('.nrl-mo-pause').tap();

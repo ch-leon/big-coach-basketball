@@ -27,11 +27,12 @@ const config: CapacitorConfig = {
   // white (#622). A literal because the Capacitor CLI loads this file without the app's
   // TypeScript; tests/brand.test.ts pins it to the brand.
   backgroundColor: '#05070d',
-  // Play updates are Android-only. The save mirror and share sheet stay iOS-only.
+  // Android links system Back and Play updates. The save mirror and share sheet stay iOS-only.
   android: {
-    includePlugins: ['@capawesome/capacitor-app-update'],
+    includePlugins: ['@capacitor/app', '@capawesome/capacitor-app-update'],
   },
   plugins: {
+    App: { disableBackButtonHandler: true }, // enabled while the game can handle Back
     SystemBars: {
       // Full screen: no status bar or nav bar (a swipe from the edge shows them for a moment).
       // On iPhone the same setting hides the status bar and dims the home bar.
