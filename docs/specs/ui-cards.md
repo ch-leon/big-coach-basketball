@@ -179,9 +179,9 @@ Mockups `60`–`65` loop each moment. All motion turns into a cross-fade under
 | --- | --- |
 | Deal and reveal | Cards slide in from the deck 120 ms apart (320 ms ease-out) and flip 260 ms each. Gold waits 400 ms, then flips with a 180 ms white flash, rays and one foil sweep. Tapping, scrolling or tabbing to a card turns all cards face up immediately. |
 | Take into the hand | The card lifts 10 px (120 ms), arcs and shrinks into its slot (420 ms, `cubic-bezier(.2,.8,.2,1)`); the slot rings once (300 ms). |
-| Play onto a player | Valid players ring; the card shrinks into the player (380 ms), a ring bursts (400 ms) and the effect tag rises (500 ms) and stays as a NEXT MATCH tag. |
+| Play onto a player | Valid players ring, the card shrinks into the player (380 ms), a ring bursts (400 ms) and the effect tag rises (500 ms). Lineup keeps the booster text clear of the fitness and role badges and names the fixture once in the visible text and the accessible label. |
 | Duplicate levels up | The copy slides onto its twin (300 ms), a 120 ms flash, the next pip fills and "LEVEL II" stamps in (200 ms, overshoot). |
-| Fatigue | Week start: bars drop 20 (500 ms). Ice baths: a wash crosses the squad left to right (700 ms, 100 ms per lane). |
+| Fatigue | At week start, bars drop 20 (500 ms). Ice baths sends a wash across the squad from left to right (700 ms, 100 ms per lane). Both summaries show up to three players per lane, starting with the most tired, and count the other players who recovered. Long names wrap. |
 | Staff card | The staff tag slides in (250 ms), one card drops out (200 ms) and the staff card takes its place (350 ms). |
 
 ## 9. Later: needs new game rules

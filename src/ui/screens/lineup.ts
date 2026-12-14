@@ -521,7 +521,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const boost = boosters.get(p.id);
     if (boost) {
       c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. Next match. ${boost}`);
+      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. ${boost}`);
     }
     const banked = pointsByPlayer.get(p.id);
     if (banked) {

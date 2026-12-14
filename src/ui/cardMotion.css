@@ -65,7 +65,7 @@
 .nrl-card-motion-fatigue-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 .nrl-card-motion-fatigue-lane { display: grid; align-content: start; gap: 3px; min-width: 0; position: relative; overflow: hidden; }
 .nrl-card-motion-fatigue-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 4px; }
-.nrl-card-motion-fatigue-player > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nrl-card-motion-fatigue-player > :first-child { overflow-wrap: anywhere; }
 .nrl-card-motion-fatigue-track {
   grid-column: 1 / -1;
   height: 4px;

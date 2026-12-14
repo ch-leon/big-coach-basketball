@@ -414,12 +414,41 @@ async function checkBoosterCard(page, out) {
   await handTarget.tap();
   await page.locator('[data-card-confirm]').tap();
   await page.locator(`${HAND} .nrl-screen-x`).tap();
+  const previousRoles = await page.evaluate(id => {
+    const { lineup } = window.__nrlState();
+    const before = { captain: lineup.captain, kicker: lineup.kicker };
+    lineup.captain = lineup.kicker = id;
+    return before;
+  }, id);
   await openNav(page, 'lineup');
   const label = page.locator(`[data-lineup-booster="${id}"]`);
   assert.equal(await label.textContent(), effect);
   await fits(label, false);
-  assert.ok((await page.locator(`[data-player-open="${id}"]`).getAttribute('aria-label')).includes(effect));
+  const player = page.locator(`[data-player-open="${id}"]`);
+  assert.equal(await player.locator('.nrl-pcard-tag').textContent(), 'C K');
+  assert.equal(await label.evaluate(node => getComputedStyle(node, '::before').content), 'none');
+  const aria = await player.getAttribute('aria-label');
+  const fixture = effect.replace(/^Speed \d+ → \d+ for /, '');
+  const layouts = [];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await label.scrollIntoViewIfNeeded();
+    const gaps = await label.evaluate(node => {
+      const card = node.closest('.nrl-pcard');
+      const role = card.querySelector('.nrl-pcard-tag').getBoundingClientRect();
+      const dot = card.querySelector('.nrl-pcard-fit').getBoundingClientRect();
+      return { textToRole: role.top - node.getBoundingClientRect().bottom,
+        textToFitness: dot.top - node.getBoundingClientRect().bottom, roleToFitness: dot.left - role.right,
+        target: Math.min(card.offsetWidth, card.offsetHeight) };
+    });
+    layouts.push({ width, height, ...gaps });
+  }
+  assert.ok(layouts.every(({ textToRole, textToFitness, roleToFitness, target }) =>
+    textToRole >= 0 && textToFitness >= 0 && roleToFitness >= 0 && target >= 44),
+  `Booster text, role badge and fitness dot must fit at both phone sizes: ${JSON.stringify({ layouts, aria })}`);
+  assert.ok(aria.includes(effect) && aria.split(fixture).length === 2 && !aria.includes('Next match.'), aria);
   await page.screenshot({ animations: 'disabled', path: join(out, '667x375-lineup-booster.png') });
+  await page.evaluate(roles => Object.assign(window.__nrlState().lineup, roles), previousRoles);
   log('ok Booster pick, hand, target rows and Lineup at both phone sizes at Larger text');
 }
 

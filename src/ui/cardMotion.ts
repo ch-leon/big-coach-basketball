@@ -301,7 +301,7 @@ export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[],
     const delay = ice ? index * motion.laneGap : 0;
     const duration = ice ? motion.wash : motion.recovery;
     // The overlay is inert and fades quickly, so keep each lane readable without scrolling.
-    const shown = ice ? players : players.slice(0, 5);
+    const shown = [...players].sort((a, b) => b.before - a.before).slice(0, 3);
     for (const player of shown) {
       const fill = el('span', { attrs: { style: `width:${100 * player.after / WEEKLY_FATIGUE.MAX}%` } });
       lane.append(el('div', { class: 'nrl-card-motion-fatigue-player' },

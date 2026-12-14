@@ -1,4 +1,4 @@
-import { checkCardMotionFit } from './cardMotionFit.mjs';
+import { checkCardMotionFit, tapAndPauseCardMotion } from './cardMotionFit.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -92,16 +92,9 @@ export async function runCardMotion(browser) {
       const play = page.locator('[data-card-confirm]');
       assert.ok(await play.isEnabled());
       if (!reduced) await page.screenshot({ path: join(out, `${width}x${height}-larger-target.png`) });
-      const result = await play.evaluate(button => {
-        button.click();
-        const animation = document.getAnimations().find(animation => animation.id === 'card-onto-player');
-        animation?.pause();
-        return { active: !!animation, frames: animation?.effect.getKeyframes(),
-          fatigue: Object.values(window.__nrlState().cardWeek.weeklyFatigue) };
-      });
-      assert.deepEqual(result.fatigue.filter(Boolean), []);
-      assert.equal(result.active, true);
-      assert.equal(result.frames.some(frame => 'transform' in frame), !reduced);
+      const frames = await tapAndPauseCardMotion(play, 'card-onto-player');
+      assert.deepEqual(await page.evaluate(() => Object.values(window.__nrlState().cardWeek.weeklyFatigue).filter(Boolean)), []);
+      assert.equal(frames.some(frame => 'transform' in frame), !reduced);
       assert.equal(await play.count(), 0);
       assert.equal(await page.evaluate(() => window.__nrlState().cardWeek.hand.length), initial.hand);
       if (!reduced) await checkCardMotionFit(page, out);
