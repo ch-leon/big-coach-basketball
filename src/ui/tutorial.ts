@@ -296,7 +296,10 @@ export function startTutorial(force = false): void {
     attrs: { 'data-tutorial': 'overlay' },
   });
   mount(overlay);
-  active = { index: firstStepIndex(getState()), overlay, offEvent: null, retryTimer: null, offMatch: holdForMatch(overlay), replay: force, offToast: null, offSheet: null, offScroll: null };
+  // The Local handover already built and signed. Keep manual tutorial replay intact.
+  const index = !force && s.prologue?.firstSigning && s.prologue.firstFacility
+    ? Math.max(STEPS.findIndex(step => step.tap === 3), 0) : firstStepIndex(getState());
+  active = { index, overlay, offEvent: null, retryTimer: null, offMatch: holdForMatch(overlay), replay: force, offToast: null, offSheet: null, offScroll: null };
   renderStep();
 }
 

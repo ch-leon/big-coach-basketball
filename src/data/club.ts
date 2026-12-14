@@ -4,7 +4,7 @@ import { awaitingCampReplay } from '../systems/parkedLeagueFixture';
 // The club is embedded in GameState (§1.2) — there is no separate Club class.
 
 import { signPlayer, releasePlayer } from '../systems/freeagency';
-import { getState, setState, type Player, type PlacedFacility } from '../core/state';
+import { getState, setState, type GameState, type Player, type PlacedFacility } from '../core/state';
 import { weekHeld } from '../core/time';
 import { bus } from '../core/events';
 import { makeRng } from '../utils/rng';
@@ -35,6 +35,19 @@ export function addFacility(
   purchaseCost?: number,
 ): PlacedFacility | null {
   const s = getState();
+  const built = prepareFacility(s, defId, x, y, level, purchaseCost);
+  if (!built) return null;
+  const { facility, rngSeed } = built;
+  setState({ facilities: [...s.facilities, facility], rngSeed, money: s.money - (purchaseCost ?? 0) });
+  if (purchaseCost !== undefined) bus.emit('money:changed', { delta: -purchaseCost, reason: `build:${defId}`, balance: s.money - purchaseCost });
+  bus.emit('facility:placed', facility);
+  return facility;
+}
+
+/** Share the real footprint checks and RNG advance with writes which must
+ * verify the entire candidate before publishing anything to the game. */
+export function prepareFacility(s: GameState, defId: FacilityDefId, x: number, y: number,
+  level: 1 | 2 | 3, purchaseCost?: number) {
   if (awaitingCampReplay(s)) return null;
   const def = FACILITY_CATALOG[defId];
   const { w, h } = def.footprint;
@@ -49,10 +62,7 @@ export function addFacility(
   const rngSeed = rng.state();
 
   const facility: PlacedFacility = { id, defId, level, x, y, constructionSpend: purchaseCost ?? 0 };
-  setState({ facilities: [...s.facilities, facility], rngSeed, money: s.money - (purchaseCost ?? 0) });
-  if (purchaseCost !== undefined) bus.emit('money:changed', { delta: -purchaseCost, reason: `build:${defId}`, balance: s.money - purchaseCost });
-  bus.emit('facility:placed', facility);
-  return facility;
+  return { facility, rngSeed };
 }
 
 /**

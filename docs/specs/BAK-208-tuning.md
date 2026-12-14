@@ -1115,6 +1115,16 @@ enabling any random ones. The ordinary game never draws from the scuffle stream.
   big-hit trigger gave 33 scuffles in even 60 v 60 games and 39 in Reapers v
   Stingrays. Check the penalty and scoring trade-off before any wider rollout.
 
+### Grand Final Week only (#1326)
+
+The live prologue subclass reserves the first return of each half for a
+directed passage. The opening hit puts Redcliffe 35 m out on tackle two.
+The high shot comes 19 m out and 3 m off centre after the change of ends.
+The two runners converge over 26 ticks, the first recovery over 16. The first
+half holds both bin places for the second return, while penalties still stand.
+After the scuffle ordinary discipline applies. No scoring constants change.
+See [the two passages and recovery](demo-prologue.md#saturday-under-lights-1326).
+
 ### The ordinary bin
 
 A penalty can send the offender to the sin bin for `bin.minutes` of match clock (four: the

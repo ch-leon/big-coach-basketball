@@ -15,6 +15,7 @@ import { createDivisionWorld, generateOpeningSquad } from '../data/divisions';
 import { freshCapAccount, tierForRank } from './cap';
 import { competitionLadder } from './competitionCalendar';
 import { buildDivisionTrials, scheduleDivisionLeagues } from './divisionCareer';
+import { acceptLeagueEntry, previewLeagueEntry } from './leagueEntry';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { autoPick, LINEUP_SLOTS, resolveLineup } from './lineup';
 import { newStaffMember } from './staff';
@@ -42,6 +43,10 @@ export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
 export interface LeagueCareerDestination { slot: number; expectedOriginal: string | null }
 
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
+  // Mick offers one AU Local licence. Leave test starts and unlock shortcuts
+  // to the regular career form, even if a stale setup object still has them.
+  if (options.prologue) options = { ...options, pack: 'au', openAll: false,
+    cardWeek: false, roguelite: false, pinnedPlaytest: false };
   const preset = options.roguelite ? options.mickPreset : undefined;
   const scenario = preset ? 'silverCity' : options.pinnedPlaytest ? 'playtest' : undefined;
   const pinned = scenario ? pinnedOpeningScenario(scenario) : undefined;
@@ -151,6 +156,13 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     } else if (options.cardWeek) career = startCardWeek(candidate, cardWeek!);
     const problem = leagueCareerStateProblem(career);
     if (problem) throw new Error(problem.message);
+    if (options.prologue) {
+      const quote = previewLeagueEntry(career, profile.startingDivisionId);
+      if (!quote.ok) throw new Error(quote.message);
+      const accepted = acceptLeagueEntry(career, quote.preview);
+      if (!accepted.ok) throw new Error(accepted.message);
+      return accepted.state;
+    }
     return career;
   } finally { selectPack(previous); }
 }
@@ -165,7 +177,7 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
     && (!source || getState() === source) && slot === getActiveSlot() && careerNamespace() === null;
   const changed = { ok: false as const, message: 'The career or save slot changed. Choose the slot again.' };
   if (!ownsDestination()) return changed;
-  if (options.roguelite && options.startingClub === 'academy' && !academyClubUnlocked()) {
+  if (!options.prologue && options.roguelite && options.startingClub === 'academy' && !academyClubUnlocked()) {
     return { ok: false, message: 'Earn the Academy Club goal in a Local roguelite career to start here.' };
   }
   let state: GameState;

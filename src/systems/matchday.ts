@@ -10,6 +10,7 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 // (BAK-207): the week holds at kick-off, 'match:started' hands the Match scene
 // the seed, and the result — what the player watched and called — lands with
 // the rest of the week at 'match:finished'. Fast-forward plays it headless.
+import { firstReunion, type Reunion } from '../prologue/reunion';
 import { isChampionsSeries } from '../data/championsSeries';
 import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
@@ -70,8 +71,8 @@ interface ParkedMatch {
 }
 let parked: ParkedMatch | null = null;
 
-function emitMatchStarted({ fixture, home, away, live, release }: ParkedMatch): void {
-  bus.emit('match:started', { fixture, home, away, live, weekStartLadder: release.weekStartLadder });
+function emitMatchStarted({ fixture, home, away, live, release }: ParkedMatch, reunion?: Reunion): void {
+  bus.emit('match:started', { fixture, home, away, live, ...(reunion ? { reunion } : {}), weekStartLadder: release.weekStartLadder });
 }
 
 /**
@@ -263,7 +264,11 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
   const squad = applyMatchStats(before.squad, sim.events, PLAYER_ID, playedIds, before.season, participantIds);
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
+  // The first actual result carries the receipt through the normal interval
+  // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.
+  const reunion = firstReunion(before, fixture);
   commitMatchState(withAcademy, {
+    ...(reunion ? { prologue: { ...before.prologue!, reunion: reunion.id } } : {}),
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
@@ -493,7 +498,8 @@ export function registerPlayerMatchSystem(): void {
       writeLiveMatch(record);
       // Replacing the sidecar is safe only after construction and the hold above.
       if (stale) explainRestart();
-      emitMatchStarted(parked);
+      // The saved live record also identifies a restart at tick zero.
+      emitMatchStarted(parked, sameFixture ? undefined : firstReunion(state, fixture));
       return;
     }
     // Fast-forward in a browser, inside the async advance (N10.3): the same match,

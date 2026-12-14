@@ -1,6 +1,6 @@
 // src/commercial/demo.ts — the demo gate (commercial foundations 03, #362).
 //
-// A demo club plays season 1 up to round DEMO.lastWeek, then time stops: Advance
+// Local starts stop before the first week. Legacy demos keep DEMO.lastWeek. Advance
 // Week, the ▾ runs and fast forward all end there. The gate is one check at the
 // top of advanceWeek (core/time.ts), after a held week has had its chance to
 // finish, so it never stops mid-match; the ▾ run (core/advance.ts) stops before
@@ -17,7 +17,7 @@ import { COMMERCIAL_FIRST_RUN_KEY } from '../core/storageKeys';
 import { type Entitlements, PLATFORM, commercialStorage, entitlementsFor, getEntitlementService, hasFullGame } from './entitlements';
 
 /**
- * DECISION (Leon): demo scope. The demo plays season `season` up to and
+ * Legacy allowance (#362). A pre-prologue demo plays season `season` up to and
  * including round `lastWeek` (week n plays round n), then stops with the club at
  * week lastWeek + 1. lastWeek 0 is preseason only: the club can build and sign
  * but not play a round.
@@ -43,12 +43,19 @@ export interface FirstRun {
 
 /**
  * Pure: whether `ent` may play the week `state` is on. False only with the flag
- * on, for a club without the full game, past the demo's last week.
+ * on. A Local licence pays before its first week. The legacy allowance is
+ * kept for earlier saves without a prologue receipt.
  */
-export function demoAllowsAdvance(state: Pick<GameState, 'season' | 'week'>, ent: Entitlements): boolean {
+export function demoAllowsAdvance(state: Pick<GameState, 'season' | 'week' | 'prologue'>, ent: Entitlements): boolean {
   if (!commercialEnabled() || hasFullGame(ent, PLATFORM)) return true;
+  if (state.prologue) return false;
   if (state.season !== DEMO.season) return state.season < DEMO.season;
   return state.week <= DEMO.lastWeek;
+}
+
+/** Only a verified first build and signing may open the Local offer (#1327). */
+export function clubReady(state: Pick<GameState, 'prologue'>): boolean {
+  return !!(state.prologue?.firstFacility && state.prologue.firstSigning);
 }
 
 // ── Grandfathering ──────────────────────────────────────────────────────────

@@ -8,6 +8,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 - **12 December 2026 · Approved.** The first Champions Series win fixes the career score. Season 5 is the starting par, with one season worth more than all bonuses combined. Keep Playing resumes the same club under normal rules. [Career completion and score](../../../specs/career-competitions.md#career-completion-and-score) · [#823](https://github.com/ch-leon/nrl-sim/issues/823)
 
+- **12 December 2026 · Approved for implementation.** [Grand Final Week](../../../specs/demo-prologue.md#the-local-club-and-unlock-1327) gives new coaches a Premier final and two real Local decisions before the one-off unlock. The goal is to show what a club can become before asking a coach to invest in their own. This supersedes the Week 3 limit in [#362](https://github.com/ch-leon/nrl-sim/issues/362) for new prologue careers. Price, distribution and cross-buy remain open. [#1321](https://github.com/ch-leon/nrl-sim/issues/1321) · [#1327](https://github.com/ch-leon/nrl-sim/issues/1327)
+
 - **11 December 2026 · Approved.** Premier champions can accept a [preseason Champions Series](../../../specs/career-competitions.md#champions-series) by confirming Premier again. It reuses the two trial payments and fits inside 25 weeks. This supersedes the post-finals Weeks 26–28 and cash prize proposal. [#581](https://github.com/ch-leon/nrl-sim/issues/581)
 
 - **12 December 2026 · Approved.** The [career path](../../../specs/career-competitions.md#following-the-career-path) lives in League and opens from Club. It shows the next action and earned access, with the invitation in the existing annual choice and the result in History. [#578](https://github.com/ch-leon/nrl-sim/issues/578)

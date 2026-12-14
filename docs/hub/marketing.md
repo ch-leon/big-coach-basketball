@@ -41,8 +41,8 @@ Premium, with a free demo and a one-off unlock. Tiers in the code: **demo**,
   The code switch is off (standard unlocks its own platform).
 - **Launch demo.** [Grand Final Week](../specs/demo-prologue.md) aims for 8–12 minutes.
   Coach a Premier side, then build and sign once at your own Local club.
-  The first week requires a one-off unlock. The existing three-round allowance
-  stays in place until the Local handover is ready.
+  Show the saved club, kit and ground before offering a one-off unlock for Week 1.
+  Replay stays free. Only older demo careers keep the three-week allowance.
 - **Today's web players: Open.** Code placeholder: careers already on a device keep
   the full game.
 

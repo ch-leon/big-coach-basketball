@@ -250,7 +250,7 @@ export abstract class LivePenalties extends LiveRestarts {
    * roll on every penalty whatever the chance, so turning bins off with the
    * knobs leaves a match the same until a bin would have happened.
    */
-  private binFor(culprit: Player, spot: Vec, kind: 'offside' | 'high'): BinReason | null {
+  protected binFor(culprit: Player, spot: Vec, kind: 'offside' | 'high'): BinReason | null {
     const offender = culprit.side;
     const own20 = this.toLineFor(other(offender), spot) <= BIN.redZoneM;
     const prior = this.ownTwentyPens[offender];

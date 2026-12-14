@@ -14,6 +14,7 @@ import { POSITION_SHORT } from '../../systems/lineup';
 import { coachLine, EVENT_COMMENTS } from '../coachVoice';
 import { el } from '../dom';
 import { ENTRY_CSS, type ProloguePage, titleButton } from './entry';
+import { showEnding } from './ending';
 import { WEEK_CSS } from './weekStyle';
 
 const CLUB_KIT = kitFromColors(REAPERS.colors, REAPERS.id);
@@ -67,11 +68,17 @@ function explore(tab: Tab, body: HTMLElement, week: ReapersWeek, day: number) {
     if (day > 3) body.append(line(week.matchUp));
     if (day === 5) body.append(line(week.drill.play.name + ' · ' + week.drill.when));
   } else {
-    body.append(heading('The playbook'), caption('Coach’s Office  /  Level 3'),
+    body.append(heading('The playbook'));
+    const rehearsed = day === 5 ? week.drill.play : undefined;
+    if (rehearsed) {
+      body.append(el('div', {attrs:{'data-nrl-gf-rehearsed':rehearsed.id}},
+        el('b', {class:'gf-comment', text:rehearsed.name + '  ✓ Rehearsed'}),
+        line(week.drill.when), line(rehearsed.blurb)));
+    }
+    body.append(caption('Coach’s Office  /  Level 3'),
       line(week.calls.map(c => CALL_LABEL[c]).join(' · ')), caption('Attack coach  /  Set plays'));
     for (const play of PLAY_LIST) {
-      body.append(el('div', {}, el('b', {text:play.name + (day === 5 && play.id === week.drill.play.id ? '  ✓ Rehearsed' : '')}),
-        line(play.blurb)));
+      if (play.id !== rehearsed?.id) body.append(el('div', {}, el('b', {text:play.name}), line(play.blurb)));
     }
   }
 }
@@ -168,14 +175,16 @@ function report(day: number, w: ReapersWeek): HTMLElement[] {
 }
 
 function teamTalk(w: ReapersWeek): HTMLElement[] {
+  const kicks = w.kicker === w.half ? ' and takes the kicks' : `. ${w.kicker.name} kicks`;
   return [heading('Grand Final night'), caption('Redcliffe v Southport  /  Nines'),
-    line(`${w.half.name} starts at ${w.energy}%. ${w.kicker.name} kicks. ${w.centre.name} at centre.`),
+    line(`${w.half.name} starts at ${w.energy}%${kicks}. ${w.centre.name} at centre.`),
     line(`${PRESET_LABEL[w.plan.attack]} attack · ${w.drill.play.name}. ${w.matchUp}`),
     coachLine('Have a look at the nine if you want. They’ve been waiting all week for this.')];
 }
 
 export function showWeek(page: ProloguePage, run: Prologue, showResult = false, tab?: Tab): void {
   if (!page.current()) return;
+  if (run.result) return showEnding(page,run);
   const {main} = page;
   const w = reapersWeek(run);
   const day = run.choices.length - (showResult ? 1 : 0);
@@ -213,7 +222,24 @@ export function showWeek(page: ProloguePage, run: Prologue, showResult = false, 
     desk.append(titleButton((FINALS_DAYS[day+1] ?? 'Team sheet') + ' ▸', 'data-nrl-gf-next', () => showWeek(page,run), true));
   } else if (day === 5) {
     story.append(...teamTalk(w));
-    desk.append(titleButton('View the nine ▸', 'data-nrl-gf-team', () => showWeek(page,run,false,'Squad'), true));
+    const go = titleButton(run.parked ? 'Resume Grand Final ▸' : 'Play Grand Final ▸', 'data-nrl-gf-kickoff', () => {
+      if (go.disabled || !page.current()) return;
+      go.disabled = true;
+      go.textContent = 'Under the lights…';
+      void import('./final').then(({showGrandFinal}) => {
+        if (!page.current() || !go.isConnected) return;
+        showGrandFinal(page,run, message => {
+          error.textContent = message;
+          go.disabled = false;
+          go.textContent = 'Retry Grand Final ▸';
+        });
+      }).catch(() => {
+        error.textContent = 'Couldn’t load the ground. Check your connection and try again.';
+        go.disabled = false;
+        go.textContent = 'Retry Grand Final ▸';
+      });
+    }, true);
+    desk.append(go);
   } else {
     const scene = briefing(day, w);
     story.append(heading(scene.title), line(scene.story), coachLine(scene.mick));
@@ -229,7 +255,7 @@ export function showWeek(page: ProloguePage, run: Prologue, showResult = false, 
       const button = titleButton('', 'data-nrl-gf-choice-' + i, confirm);
       if (!day) button.setAttribute('data-nrl-radio-' + i, '');
       if (pick.player) button.append(portrait(pick.player));
-      button.append(el('span',{text:pick.label + '  ▸'}), el('small',{text:pick.note}));
+      button.append(el('span',{text:pick.label + '\u00a0▸'}), el('small',{text:pick.note}));
       options.append(button);
     }
     story.append(options);

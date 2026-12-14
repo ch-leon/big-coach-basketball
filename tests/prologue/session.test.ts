@@ -74,6 +74,16 @@ describe('Grand Final Week checkpoints (#1323)', () => {
     expect(readPrologue()).toEqual({ ok:true, run:null });
   });
 
+  it('offers a fresh isolated replay again after answering Mick on replay', () => {
+    const done = { ...saturday(), replay:true, result:{scored:8,conceded:4,won:true}, answered:true };
+    storage.setItem(PROLOGUE_KEY,JSON.stringify(done));
+    const root = title();
+    expect(root.querySelector('[data-nrl-prologue-start]')!.textContent).toContain('Replay');
+    root.querySelector('[data-nrl-prologue-start]')!.click();
+    expect(saved()).toMatchObject({replay:true, choices:[]});
+    expect(saved().id).not.toBe(done.id);
+  });
+
   it('shows the first choice again after leaving, then resumes after the confirmed choice', async () => {
     const root = title();
     root.querySelector('[data-nrl-prologue-name]')!.value = '  Sam  ';

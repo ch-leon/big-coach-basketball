@@ -32,7 +32,7 @@ import { PLAYER_ID } from '../systems/fixtures';
 import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { fillParentLine, fillWordmark } from './wordmark';
-import { commercialEnabled } from '../commercial/flags';
+import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
 import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
 import { getEntitlementService } from '../commercial/entitlements';
 import { showPrologueEntry } from './prologue/entry';
@@ -703,12 +703,13 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
     // Play without holding a career slot. The coach chooses a destination only
     // after the final. A return to the title always inspects the slots afresh.
     const showPrologue = (slots: readonly SlotSummary[]): void => {
+      if (!COMMERCIAL_AVAILABLE) return;
       const progress = readPrologue();
       if (!progress.ok) return showSlots(progress.message);
       const previous = progress.run;
       const waiting = slots.some(s => s.prologueId);
       const finished = previous && claimedClub(previous, slots);
-      const replay = !!finished || (!previous && (waiting || !needsDemo()));
+      const replay = !!finished || !!(previous?.replay && previous.answered) || (!previous && (waiting || !needsDemo()));
       const generation = ++slotScreenGeneration;
       const current = () => !settled && generation === slotScreenGeneration;
       showPrologueEntry({
@@ -1005,7 +1006,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       veteranRow.appendChild(veteran);
       const veteranLabel = mk('span', '');
       veteranRow.appendChild(veteranLabel);
-      foot.appendChild(veteranRow);
+      if (!run) foot.appendChild(veteranRow);
       // Card week (#846): a Labs test, offered on a League career only while its switch is on.
       const cardWeek = mk('input', '');
       cardWeek.type = 'checkbox';
@@ -1100,7 +1101,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         refreshVeteranLabel();
       });
       const refreshCardWeek = (): void => {
-        if (experimentOn('card-week')) {
+        if (!run && experimentOn('card-week')) {
           if (!cardWeekRow.parentNode) {
             foot.insertBefore(cardWeekRow, build);
             foot.insertBefore(rogueliteRow, build);
@@ -1220,7 +1221,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
           groundName: groundName.ok ? groundName.name : DEFAULT_GROUND_NAME });
       };
-      const start = mkButton('Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
+      const start = mkButton(run ? 'See my grounds ▸' : 'Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');
       start.addEventListener('click', () => {
         if (!namesOk()) return;
         const {raw, result} = capturePlayerSlot(s.slot);
@@ -1253,6 +1254,10 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const { summaries } = inspection;
       if (error) showSlots(error, 'danger', inspection);
       else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
+      else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
+        history.replaceState(null, '', location.pathname + location.search);
+        showPrologue(summaries);
+      }
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };

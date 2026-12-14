@@ -89,8 +89,11 @@ import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
-import { commercialEnabled } from './commercial/flags';
-import { initCommercial, recordFirstRun } from './commercial/demo';
+import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
+import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
+import { followReunionNews } from './prologue/reunion';
+import { introduceReunion } from './ui/prologue/reunion';
+import { showFirstDay } from './ui/prologue/firstDay';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
@@ -282,6 +285,7 @@ async function boot(): Promise<void> {
   // page is idle, and any failure leaves the game as it was (src/analytics/index.ts).
   void startAnalytics();
   initGameAnalytics(getState(), freshGame);
+  if (getState().prologue) followReunionNews();
   if (freshGame && !getState().competitions?.leagueCareer) {
     for (const text of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2)) {
       bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
@@ -289,7 +293,10 @@ async function boot(): Promise<void> {
     await showExpansionIntro();
   }
   // The demo gate's slot (#362), and the paywall at the demo's end (#364).
-  if (commercialEnabled()) initCommercial(getActiveSlot(), () => void openPaywall({ reason: 'demo' }));
+  if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
+    // The Local overlay owns its offer and keeps it behind both saved choices.
+    if (!getState().prologue) openPaywall({ reason: 'demo' });
+  });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());
   bus.on('state:changed', (s) => syncKitDesign(s));
@@ -414,14 +421,20 @@ async function boot(): Promise<void> {
   // pure playback; a live match (coach calls #73) holds the week and its result
   // comes back with 'match:finished'. The scene's own Back-to-Club button
   // returns to Grounds at full-time.
-  bus.on('match:started', ({ fixture, home, away, live }) => {
+  bus.on('match:started', ({ fixture, home, away, live, reunion }) => {
     // Screens stay usable alongside the HUD (Advance Week is reachable with one
     // open), so clear any screen/dialog before the match takes over the view.
     closeScreen();
     closeModal();
     g.scene.stop('IndividualChallenge');
-    g.scene.stop('Grounds');
-    g.scene.start('Match', { home, away, fixture, live, ...(playerArt ? { playerArt } : {}) });
+    const play = () => {
+      g.scene.stop('Grounds');
+      g.scene.start('Match', { home, away, fixture, live, ...(playerArt ? { playerArt } : {}) });
+    };
+    if (reunion) {
+      holdClubNotices('prologue', true);
+      introduceReunion(reunion, play, () => holdClubNotices('prologue', false));
+    } else play();
   });
 
   initPlacementBar(); // build/move instructions + Cancel (#78)
@@ -561,7 +574,13 @@ async function boot(): Promise<void> {
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
   initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
-  initPwa({ holdIosHint: whenTutorialDone }); // the install hint waits for the tutorial (#337 U4)
+  // Register the offline cache immediately. On the free first day Mick's
+  // tutorial only begins after unlock, so hold the install hint until then.
+  let firstDayHint: (() => void) | undefined;
+  initPwa({ holdIosHint: show => {
+    if (getState().prologue && demoBlocked()) firstDayHint = show;
+    else whenTutorialDone(show);
+  } });
 
   // A live match in progress when the app was closed (#73): the save is from the
   // week before it, so advancing again rebuilds the same match, which picks up
@@ -607,9 +626,20 @@ async function boot(): Promise<void> {
   async function startLeagueGuidance(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
+    if (COMMERCIAL_AVAILABLE && state.prologue && demoBlocked(state)) {
+      const release = holdFirstClubBackdrop();
+      holdClubNotices('prologue', true);
+      try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
+      if (getState().prologue?.runId === state.prologue.runId && !demoBlocked()) {
+        startTutorial();
+        if (firstDayHint) whenTutorialDone(firstDayHint);
+        firstDayHint = undefined;
+      }
+      return;
+    }
     const installation = stateInstallation();
     // The hint is what gates it, including Continue of a career that has not seen it yet.
-    if (state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
+    if (!state.prologue && state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
       for (const text of expansionIntroLines(state, state.objectives))
         bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
       const release = holdFirstClubBackdrop();

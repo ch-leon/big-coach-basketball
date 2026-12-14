@@ -82,7 +82,7 @@ export interface Events {
   // without re-deriving them (wave-4 integration extension).
   // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
   // live sim on this seed and the result comes with 'match:finished'.
-  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; weekStartLadder?: readonly LadderRow[] };
+  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; reunion?: import('../prologue/reunion').Reunion; weekStartLadder?: readonly LadderRow[] };
   'match:event': MatchEvent; // re-emitted during playback pacing
   /** One of the player's own calls paid off, on screen (not in a skipped stretch): the rising tone (#639). */
   'match:call-paid': { call: string; fixture?: Fixture };
@@ -129,7 +129,9 @@ export interface Events {
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;
   };
-  /** The demo stopped an advance at the week the club is on (#362; commercial flag on only). The paywall opens on it (#364). */
+  /** Local licence has both durable receipts (#1327). */
+  'commercial:clubReady': undefined;
+  /** A demo blocked an advance (#362). */
   'commercial:demoEnded': { season: number; week: number };
 }
 

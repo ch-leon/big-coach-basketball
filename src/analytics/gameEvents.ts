@@ -3,7 +3,7 @@ import { bus } from '../core/events';
 import { getActiveSlot } from '../core/save';
 import { stateInstallation, type Fixture, type GameState } from '../core/state';
 import { browserStorage, careerNamespace, type StorageLike } from '../core/storage/local';
-import { demoBlocked } from '../commercial/demo';
+import { clubReady, demoBlocked } from '../commercial/demo';
 import { fixtureBridge } from '../systems/competitionCalendar';
 import { isFinalsRound, PLAYER_ID } from '../systems/fixtures';
 import { kickoffDelay, localDay, openMilestones } from './careerMilestones';
@@ -134,8 +134,9 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
     bus.on('player:signed', () => first('first_signing')),
     bus.on('lineup:starters-edited', () => first('first_starting_nine_change')),
     bus.on('facility:built', () => first('first_facility_built')),
-    bus.on('week:advanced', () => { if (current() && demoBlocked(state)) first('demo_completed'); }),
-    bus.on('commercial:demoEnded', () => first('demo_completed')),
+    bus.on('week:advanced', () => { if (!state.prologue && current() && demoBlocked(state)) first('demo_completed'); }),
+    bus.on('commercial:demoEnded', () => { if (!state.prologue) first('demo_completed'); }),
+    bus.on('commercial:clubReady', () => { if (clubReady(state) && demoBlocked(state)) first('demo_completed'); }),
     bus.on('season:ended', ({ season }) => { if (current()) track('season_finished', {}, String(season)); }),
   ];
   return () => off.forEach(unsubscribe => unsubscribe());

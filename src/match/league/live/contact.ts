@@ -49,7 +49,7 @@ export abstract class LiveContact extends LivePenalties {
       }) };
   }
 
-  private tagContact(carrier: Player, defenders: readonly Player[], startedTick = this.tick): void {
+  protected tagContact(carrier: Player, defenders: readonly Player[], startedTick = this.tick): void {
     const event = this.events[this.events.length - 1]!;
     const info = this.contactInfo(carrier, defenders, startedTick);
     const kind = event.kind;

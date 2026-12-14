@@ -268,6 +268,12 @@ export interface LivePlaybackOptions {
   plans?: PlanInput[];
   controls?: ControlInput[];
   scuffles?: ScuffleRecord;
+  /** A standalone fixture can direct situations while using this same
+   * camera, recorder, calls, key moments and deterministic replay. */
+  scenario?: {
+    create: (seed: number, opts: LiveOptions) => LiveSim;
+    waiting: (sim: LiveSim) => boolean;
+  };
   controlsSide?: Side;
   /** The side whose restarts wait for the player to choose a kick. */
   restartSide?: Side;
@@ -389,7 +395,7 @@ export class LivePlayback {
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
     this.simOpts = simOpts;
-    this.factory = (seed) => new LiveSim(home, away, seed, simOpts);
+    this.factory = (seed) => opts.scenario?.create(seed, simOpts) ?? new LiveSim(home, away, seed, simOpts);
     // Over the kick's trail, under the pop-ups. Built before a resume steps the sim, which clears it.
     this.traits = new TraitLayer(scene, DEPTH_POPUP - 0.5);
     this.traits.setRoster(new TraitRoster({ home, away }));
@@ -414,7 +420,7 @@ export class LivePlayback {
       this.finishHighlights();
       this.passVerdicts();
       this.checkScrum();
-      if (!this.skipping && this.scufflePrompt) {
+      if (!this.skipping && (this.scufflePrompt || this.waitingForCoach)) {
         this.runner.pause();
         this.persistProgress();
       }
@@ -527,7 +533,7 @@ export class LivePlayback {
     try {
       do {
         this.runner.step();
-        if (this.scufflePrompt || this.restartKickPrompt || this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half || this.unansweredScrum()) break;
+        if (this.waitingForCoach || this.scufflePrompt || this.restartKickPrompt || this.sim.phaseKind === 'half-time' || this.runner.cur.clock?.half !== half || this.unansweredScrum()) break;
         if (attacking) {
           if (this.sim.inPossession !== side || (!lastAlready && this.sim.tackleCount >= SET_TACKLES - 1) || this.sim.tickEvents.some((e) => e.kind === 'try' || e.kind === 'set-start')) break;
         } else if (this.sim.inPossession === side && (this.sim.phaseKind === 'play' || this.sim.phaseKind === 'ruck' || this.sim.tickEvents.some((e) => e.kind === 'set-start'))) break;
@@ -596,6 +602,10 @@ export class LivePlayback {
     this.persistProgress();
     if (this.opts.fixture && side === this.opts.coachSide) bus.emit('match:coach-called', { fixture: this.opts.fixture });
     return null;
+  }
+
+  private get waitingForCoach(): boolean {
+    return this.opts.scenario?.waiting(this.sim) ?? false;
   }
 
   get scufflePrompt(): Scuffle | null {
@@ -697,7 +707,7 @@ export class LivePlayback {
   }
 
   private playWhenReady(): void {
-    if (this.holds === 0 && this.replayGate === 'off' && !this.runner.finished && !this.finishEmitted && !this.awaitingSkip && !this.scufflePrompt && !this.restartKickPrompt) {
+    if (this.holds === 0 && this.replayGate === 'off' && !this.runner.finished && !this.finishEmitted && !this.awaitingSkip && !this.waitingForCoach && !this.scufflePrompt && !this.restartKickPrompt) {
       this.runner.play();
     }
   }

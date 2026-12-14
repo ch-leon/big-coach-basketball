@@ -53,6 +53,98 @@ response and the chosen play. Southport's preparation uses existing single-match
 boosts for handling and strength (+5 each). Check the difficulty on a phone before
 sign-off. The optional club views are read-only and never advance a week.
 
+## Saturday under lights (#1326)
+
+Play Grand Final loads one temporary stadium with its own audio, clock and
+record. There is no active career during this match. The crowd, kit colours,
+commentary, play verdicts, momentum, close-ups, slowdowns and coach tray use the
+ordinary match presentation. The prologue never emits a career finish event.
+
+The broadcast joins the opening kick return. Levi Steplock’s Hitman tackle
+forces a loose ball. Wednesday’s centre recovers it and gets the play-the-ball
+35 metres out after the first tackle. The coach can call Friday’s move on
+tackle two or trust the halfback. The sim plays the actual move, including
+mistakes. The coach tray stays available during open play. At half-time Mick
+counts wide and middle carries, checks the legs of the most tired player on
+the field and reports on the call. The coach can keep Thursday’s attack or
+change it as the teams swap ends.
+
+The second kick return brings the high shot. Reserve a bin on each side for
+this incident. Select a fit playmaker and defender **after** the sheds swaps,
+keeping the current kicker available. The clock waits for the scuffle and
+the choice of shot or tap. The verdict does not decide the penalty. A tap
+starts the attack 19 metres out. Either way the official awards one penalty,
+both players serve the normal bin and the rest of the match runs normally.
+The match uses golden point and the seeded final decider. Redcliffe host as
+minor premiers. They take a tie only if the extra period also finishes level.
+
+The checkpoint holds the normal calls, speed, tick and engine identity plus
+the move, half-time plan, scuffle and restart choices. A resume silently runs
+the same inputs to that tick. Each unanswered scene holds even at 8×. Skip
+lets the sim settle any decisions left, including the seeded scuffle. A rule
+change restarts Saturday only. A saved score replaces the live record before
+the board speaks, and answering Mick saves the second screen of the ending.
+
+A win earns the cup and a choice to leave. A loss earns a sacking. Neither
+writes a League result or a game-over flag. Only taking the licence can open
+setup, and a replay always returns to Careers.
+
+## The Local club and unlock (#1327)
+
+The coach keeps their name and sets the club name, ground and colours. Use
+the ordinary AU Local selection and the chosen difficulty. Start with the
+normal squad, budget, board and league access. The Reapers stay in Premier.
+The old club's wealth, players, equipment, sanctions and trophies stay there.
+
+The grounds open first. The coach can start with a facility or a signing.
+`firstChoices` prices all unlocked starter buildings at valid sites, checks
+the actual unsigned shortlist and cap, and reserves enough cash for the
+cheapest viable second action. The signing goes through the same fee,
+lineup, player history and books as Recruit. Construction uses an open plot
+and the normal price. Each action writes and verifies the entire slot before
+the UI announces it. The durable receipts are the two instance IDs. Moving
+on or removing a building later cannot award another first day.
+
+On commercial builds every advance waits for ownership. The first offer
+appears after both saves, even if that means recovering on reload. Later
+returns to Careers. Replay opens the isolated prologue. The existing store
+rules decide which prices, links and tiers to show. A test purchase costs
+nothing. Restore, login and a successful unlock keep the same club in place
+and take the tutorial to Play Week. Only older demos retain the Week 3
+allowance. See [coach analytics](../hub/coach-analytics.md#the-demo-and-one-off-unlock).
+
+Mick recognises the first competitive fixture against `rival-reapers`, home
+or away, in News and before live kick-off. A saved live match skips the
+introduction on resume, including at tick zero. The settled result stamps
+the season, competition and fixture on the career, including fast-forward.
+A forfeit cannot consume the meeting. Use the current rival roster.
+
+For a repeatable reunion from Local, enter the Open Cup in Week 6. The AU
+schedule sends the new club to Redcliffe on seed 24 and brings the
+Reapers to the new ground on seed 50. Both ties are Week 7. See
+`tests/prologue/reunion.test.ts` for the saved-week and restart checks.
+
+## Playing it through (#1328)
+
+Start fresh in the commercial build. Ask the coach to play Grand Final Week,
+start their own club and tell you what they want to build next. Time the trip
+to the first offer, including reading and decisions. Record any extra time
+spent exploring separately. Try the other selection on a free replay, then
+return to the club you saved. The [playtest record](../status/2026-12-grand-final-week.md)
+includes a blind prompt, automated timings, decisions and actual results.
+
+Run `npm run e2e:webkit -- --prologue-only` for the two automated routes.
+The match shard builds a separate commercial copy and leaves ordinary tests
+on their usual settings. It saves screenshots and a timed `journey.json` in
+`e2e-output/webkit/grand-final-week/`. The test fixes each Saturday seed and
+the time used to seed club setup. The match engine and Cup draw decide the
+results. The test store takes no payment.
+
+Run `E2E_PROLOGUE_NORMAL=1 npm run e2e:webkit -- --prologue-only` for a
+real-time match with touch input. Automated timings omit human reading time.
+Only use `E2E_PROLOGUE_URL` with a separate commercial test server. The
+ordinary `E2E_URL` continues to select the default game's server.
+
 ## Delivery
 
 [Phase 1](https://github.com/ch-leon/nrl-sim/issues/1323) includes the first radio

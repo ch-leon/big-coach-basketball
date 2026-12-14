@@ -72,7 +72,7 @@ export const WEEK_CSS = `
   .gf-picks .nrl-title-btn { padding:7px; }
   .gf-picks .gf-portrait { height:30px; }
   .gf-base .gf-kicker { letter-spacing:0; }
-  .gf-picks .nrl-title-btn span { font-size:.82rem; }
+  .gf-picks .nrl-title-btn span { font-size:.82rem; letter-spacing:.02em; overflow-wrap:anywhere; }
   .gf-desk { padding-bottom:max(6px,var(--nrl-safe-b,0px)); }
 }
 @media (max-aspect-ratio: 5/4) {

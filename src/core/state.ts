@@ -567,7 +567,16 @@ export interface SackedInfo { season: number; reason: string }
 
 export interface GameState {
   /** The only things a new Local club inherits from Grand Final Week. */
-  prologue?: { runId: string; formerClubId: 'rival-reapers'; ending: 'sacked' | 'champion' };
+  prologue?: {
+    runId: string;
+    formerClubId: 'rival-reapers';
+    ending: 'sacked' | 'champion';
+    /** Durable receipts. The player or building can leave later. */
+    firstFacility?: string;
+    firstSigning?: string;
+    /** Stable identity of the first competitive meeting, including a cup tie. */
+    reunion?: string;
+  };
   /** Content id; absent in old saves means AU, regardless of home or build default. */
   pack?: string;
   version: typeof SAVE_VERSION;

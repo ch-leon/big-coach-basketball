@@ -83,6 +83,11 @@ describe('Mick keeps the next decision available', () => {
       const before = readPrologue();
       for (const tab of ['grounds','squad','playbook']) {
         click('gf-' + tab);
+        if (tab === 'playbook') {
+          const drill = root.querySelector('[data-nrl-gf-rehearsed]');
+          if (day < 5) expect(drill).toBeFalsy();
+          else expect(drill?.getAttribute('data-nrl-gf-rehearsed')).toBe(side ? 'block-play' : 'second-man');
+        }
         click('gf-return');
         expect(readPrologue()).toEqual(before);
       }

@@ -116,14 +116,15 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
     el('h2',{text:resume ? 'Back in the sheds' : 'Win it or walk.'}),
     el('p',{class:'gf-pitch',text: resume
       ? `Welcome back, ${resume.coachName || 'Coach'}. Your spot with the Reapers is saved.`
-      : 'You’ve taken the Redcliffe Reapers to the Grand Final. The board wants a premiership. Your job’s on the line.'}),
+      : 'Years with the Redcliffe Reapers. One Grand Final to save your job.'}),
+    el('p',{class:'gf-small',text:replay || resume?.replay
+      ? 'Replay for free. Your saved club stays as you left it.'
+      : 'Play the final and set up your club for free. Pay once to keep playing.'}),
   );
   if (!resume) copy.append(el('label',{text:'Your name (optional)'}, name));
-  const cta = titleButton(resume ? 'Continue ▸' : replay ? 'Replay prologue ▸' : 'Start Grand Final Week ▸', 'data-nrl-prologue-start', play, true);
+  const cta = titleButton(resume ? 'Continue ▸' : replay ? 'Replay prologue ▸' : 'Start the week ▸', 'data-nrl-prologue-start', play, true);
   name.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) play(); });
-  copy.append(error, cta, el('p',{class:'gf-small',text:replay || resume?.replay
-    ? 'Replay for free. Your saved club stays as you left it.'
-    : 'Play the final and set up your own club for free. One purchase unlocks the rest of your career.'}), links);
+  copy.append(error, cta, links);
 }
 
 function showRun(page: ProloguePage, run: Prologue): void {

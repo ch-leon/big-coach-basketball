@@ -772,7 +772,9 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   for (const key of ['coachName', 'groundName']) if (v[key] !== undefined && typeof v[key] !== 'string') return fail(key);
   const story = v.prologue;
   if (story !== undefined && (!record(story) || typeof story.runId !== 'string' || !/^[a-f0-9]{32}$/.test(story.runId)
-    || story.formerClubId !== 'rival-reapers' || !oneOf(story.ending, ['sacked', 'champion']))) return fail('prologue');
+    || story.formerClubId !== 'rival-reapers' || !oneOf(story.ending, ['sacked', 'champion'])
+    || [story.firstFacility, story.firstSigning, story.reunion].some(id =>
+      id !== undefined && (typeof id !== 'string' || !id.trim() || id.length > 512)))) return fail('prologue');
   if (v.weather !== undefined && !oneOf(v.weather, ['clear', 'rain', 'wind'])) return fail('weather');
   if (v.home !== undefined && !validHome(v.home)) return fail('home');
   const ids = new Set<string>();

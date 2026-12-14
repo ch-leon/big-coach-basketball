@@ -15,8 +15,16 @@ export type Decision = 0 | 1;
 export interface GrandFinalResult {
   scored: number;
   conceded: number;
+  centreTries?: number;
   won: boolean; // The finals decider can award a match with scores level.
 }
+
+export interface FinalChoices {
+  move?: 'call' | 'play-on';
+  plan?: 'stick' | 'switch';
+  penalty?: 'goal' | 'tap';
+}
+export type FinalCheckpoint = LiveMatchRecord & { final?: FinalChoices };
 
 export interface Prologue {
   version: 1;
@@ -24,8 +32,9 @@ export interface Prologue {
   coachName: string;
   replay: boolean;
   choices: Decision[];
-  parked?: LiveMatchRecord;
+  parked?: FinalCheckpoint;
   result?: GrandFinalResult;
+  answered?: true;
   accepted?: true;
   destination?: number;
 }
@@ -46,12 +55,19 @@ function valid(run: Prologue): boolean {
     || run.choices.length > FINALS_DAYS.length || !run.choices.every(c => c === 0 || c === 1)) return false;
   const played = run.choices.length === FINALS_DAYS.length;
   if (run.parked !== undefined && (!played || !isLiveMatchRecord(run.parked))) return false;
+  const final = run.parked?.final;
+  if (final !== undefined && (!final || typeof final !== 'object' || Array.isArray(final)
+    || (final.move !== undefined && !['call', 'play-on'].includes(final.move))
+    || (final.plan !== undefined && !['stick', 'switch'].includes(final.plan))
+    || (final.penalty !== undefined && (!run.parked?.scuffles?.decision || !['goal', 'tap'].includes(final.penalty))))) return false;
   if (run.result !== undefined) {
     if (!played || run.parked || !run.result) return false;
     const { scored, conceded, won } = run.result;
     if (![scored, conceded].every(x => Number.isSafeInteger(x) && x >= 0)
+      || (run.result.centreTries !== undefined && (!Number.isSafeInteger(run.result.centreTries) || run.result.centreTries < 0))
       || typeof won !== 'boolean' || (scored !== conceded && won !== (scored > conceded))) return false;
   }
+  if (run.answered !== undefined && (run.answered !== true || !run.result)) return false;
   if (run.accepted !== undefined && (run.accepted !== true || !run.result || run.replay)) return false;
   return run.destination === undefined || (!!run.accepted && [1, 2, 3].includes(run.destination));
 }
@@ -99,7 +115,14 @@ export function chooseDay(run: Prologue, decision: Decision): Saved {
   return commit(run, { ...run, choices: [...run.choices, decision] });
 }
 
-export function parkFinal(run: Prologue, parked: LiveMatchRecord): Saved {
+/** A new ruleset can invalidate the live input log. Keep the whole week. */
+export function restartFinal(run: Prologue): Saved {
+  if (!run.parked || run.result) return busy;
+  const { parked: _old, ...week } = run;
+  return commit(run, week);
+}
+
+export function parkFinal(run: Prologue, parked: FinalCheckpoint): Saved {
   if (run.result || (run.parked && parked.tick < run.parked.tick)) return busy;
   return commit(run, { ...run, parked: structuredClone(parked) });
 }
@@ -108,6 +131,11 @@ export function finishFinal(run: Prologue, result: GrandFinalResult): Saved {
   if (run.result) return busy;
   const { parked: _parked, ...completed } = run;
   return commit(run, { ...completed, result });
+}
+
+export function answerMick(run: Prologue): Saved {
+  if (!run.result || run.answered) return busy;
+  return commit(run, { ...run, answered:true });
 }
 
 export function acceptLicence(run: Prologue): Saved {

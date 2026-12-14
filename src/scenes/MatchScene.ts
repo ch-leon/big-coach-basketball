@@ -38,6 +38,7 @@ import { hasStaff } from '../systems/staff';
 import { halfTimePlaysLine } from '../ui/playbookText';
 import {
   LivePlayback,
+  type LivePlaybackOptions,
   LIVE_DEFAULT_SPEED,
   keyMomentsOn,
   playbackSpeedOf,
@@ -613,20 +614,36 @@ export class MatchScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize);
   }
 
+  /** The live presentation for an isolated fixture. Without a career fixture
+   * no finish event can advance a week or pay a league reward. */
+  protected watchScenario(opts: Omit<LivePlaybackOptions, 'fixture'|'overlay'|'closeUpDone'>,
+    calls: readonly CoachCall[], pause: () => void): LivePlayback {
+    this.overlay = this.makeOverlay(opts.weather, opts.coachSide, opts.knockout);
+    const playback = this.playback = new LivePlayback(this, {
+      ...opts, overlay: this.overlay, fixture: undefined, closeUpDone: () => this.endCloseUp(),
+      onCallResult: v => this.showCallResult(v),
+      onPlayPayoff: how => this.zoomForCalledPlay(how),
+    });
+    this.mountPlaybackControls(playback.getSpeed(), pause);
+    if (opts.coachSide) this.mountCoach(opts.coachSide, calls);
+    return playback;
+  }
+
+  private makeOverlay(weather: WeatherKind, mine?: TeamSide, knockout?: boolean) {
+    return mountMatchOverlay({
+      home: this.home, away: this.away, weather, halfMinutes: NINES.halfMinutes,
+      worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
+      ...(mine ? { mine } : {}),
+      ...(knockout ? { occasion: 'final' as const } : {}),
+    });
+  }
+
   private startPlayback(): void {
     if (this.live) {
       // The overlay reads Nines halves and the sim's running clock.
       const live = this.live;
       const mine = live.coachSide ?? live.planSide;
-      this.overlay = mountMatchOverlay({
-        home: this.home,
-        away: this.away,
-        weather: live.weather,
-        halfMinutes: NINES.halfMinutes,
-        worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
-        ...(mine ? { mine } : {}),
-        ...(live.knockout ? { occasion: 'final' as const } : {}),
-      });
+      this.overlay = this.makeOverlay(live.weather, mine, live.knockout);
       const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
         ...(this.playerArt ? { art: {
@@ -1093,13 +1110,13 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── The speed pill (3m): pause, 1×/2×/4×/8×, SKIP, in the overlay's bottom row ──
-  private mountPlaybackControls(start: PlaybackSpeed): void {
+  private mountPlaybackControls(start: PlaybackSpeed, onPause = () => this.openPauseSheet()): void {
     const pill = document.createElement('div');
     pill.className = 'nrl-mo-controls';
     pill.setAttribute('role', 'group');
     pill.setAttribute('aria-label', 'Playback');
     // Skip to full time and Save & exit also wait behind the pause (#348 M3).
-    const pause = button('❚❚', () => this.openPauseSheet(), { class: 'nrl-mo-pause' });
+    const pause = button('❚❚', onPause, { class: 'nrl-mo-pause' });
     pause.setAttribute('aria-label', 'Pause');
     pause.setAttribute('data-pause', '');
     pill.append(pause);
@@ -1434,7 +1451,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   /** Open or close the tray. The match does not pause for it. */
-  private toggleTray(open = !this.trayOpen()): void {
+  protected toggleTray(open = !this.trayOpen()): void {
     if (!this.callsEl || !this.coachBtn) return;
     if (open && this.playback?.scrumDecision) {
       this.scrumTray?.focus({ preventScroll: true });
@@ -1735,7 +1752,7 @@ export class MatchScene extends Phaser.Scene {
 
   private refreshScuffle(): void {
     const pb = this.playback;
-    if (this.scuffleCard || this.finished || !(pb instanceof LivePlayback) || this.sheet) return;
+    if (!this.live || this.scuffleCard || this.finished || !(pb instanceof LivePlayback) || this.sheet) return;
     const prompt = pb.scufflePrompt;
     if (!prompt) return;
     pb.hold();
