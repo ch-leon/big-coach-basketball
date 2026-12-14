@@ -1,24 +1,4 @@
 // The #322 edge-race rate is one number over seeds 1..400 (both orientations).
-// Vitest shards by file, and that one file was landing whole in unit shard 1/2
-// and running past the job's 15-minute limit. The seeds are split across four
-// files so the workers run a hundred at a time. The assertion is still the
-// pooled rate: the same mean measureCell would report for all 400 at once.
-//
-// The fork pool leaves one core for the main process (cpus - 1 workers). If
-// every part file waited for the others, four waiters would fill a 3-worker
-// pool and the last file would never start. Only the lead file waits. The
-// other three record their range and return, so a worker stays free. The lead
-// fails if a range never arrives, which is what a shard split would look like.
-//
-// CI runs the four part files as their own job (`check (unit edge race)` in
-// .github/workflows/ci.yml) and keeps them out of the --shard parts, so they
-// always share a run whatever the shard count. Before that they relied on the
-// sha1 of their paths landing all four in one shard; going from two shards to
-// three split them and the lead waited out its eleven minutes.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { expect } from 'vitest';
 import { MATCH_MINUTES, measureCell } from '../../../src/match/balance/measure';
 import type { Overrides } from '../../../src/match/league/tuning';
 
@@ -38,9 +18,6 @@ export const EDGE_RACE_RANGES = [
   { seedStart: 201, seeds: 100 },
   { seedStart: 301, seeds: 100 },
 ] as const;
-
-/** The file for this range waits and checks the pooled rate. The others only record. */
-export const EDGE_RACE_LEAD = EDGE_RACE_RANGES[3].seedStart;
 
 const ON: Overrides = { 'race.on': 1, 'race.single': 0, 'counters.slide.expansiveSigned': 1, 'counters.compressed.expansiveRelative': 1 };
 
@@ -76,9 +53,7 @@ export function measureEdgeRacePart(seedStart: number, seeds: number): EdgeRaceP
     offMean: off.trackedCounts!.busts.mean, onMean: on.trackedCounts!.busts.mean,
     offN: off.trackedSeeds!, onN: on.trackedSeeds!,
   };
-  if (part.offN !== seeds * 2 || part.onN !== seeds * 2) {
-    throw new Error(`edge race seeds ${seedStart} tracked ${part.offN}/${part.onN} matches, expected ${seeds * 2} each way`);
-  }
+  assertEdgeRacePart(part, seedStart, seeds);
   return part;
 }
 
@@ -102,63 +77,38 @@ export function extraBustsPer14Minutes(parts: readonly EdgeRacePart[]): number {
   return (on - off) * 14 / MATCH_MINUTES;
 }
 
-export function assertEdgeRace(parts: readonly EdgeRacePart[]): void {
-  const starts = [...parts].map((p) => p.seedStart).sort((a, b) => a - b);
-  expect(starts).toEqual(EDGE_RACE_RANGES.map((r) => r.seedStart));
-  expect(parts.reduce((a, p) => a + p.seeds, 0)).toBe(EDGE_RACE_SEEDS);
-  expect(extraBustsPer14Minutes(parts)).toBeGreaterThan(EDGE_RACE_MARGIN);
-}
-
-/** One vitest run's workers share the parent pid, so the parts meet here. */
-function partDir(): string {
-  return join(tmpdir(), `nrl-edge-race-${process.ppid}`);
-}
-
-function readParts(dir: string): EdgeRacePart[] {
-  const parts: EdgeRacePart[] = [];
-  for (const range of EDGE_RACE_RANGES) {
-    const path = join(dir, `part-${range.seedStart}.json`);
-    try {
-      const part = JSON.parse(readFileSync(path, 'utf8')) as EdgeRacePart;
-      if (part.seedStart !== range.seedStart || part.seeds !== range.seeds) {
-        throw new Error(`edge-race part ${path} is seeds ${part.seedStart}+${part.seeds}, expected ${range.seedStart}+${range.seeds}`);
-      }
-      parts.push(part);
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue;
-      throw err;
+export function assertEdgeRacePart(value: unknown, seedStart: number, seeds: number): asserts value is EdgeRacePart {
+  const part = value as Partial<EdgeRacePart> | undefined;
+  const label = `edge race seeds ${seedStart}–${seedStart + seeds - 1}`;
+  if (part?.seedStart !== seedStart || part.seeds !== seeds) {
+    throw new Error(`${label} did not report the expected range`);
+  }
+  if (part.offN !== seeds * 2 || part.onN !== seeds * 2) {
+    throw new Error(`${label} tracked ${part.offN}/${part.onN} matches, expected ${seeds * 2} each way`);
+  }
+  for (const mean of [part.offMean, part.onMean]) {
+    if (typeof mean !== 'number' || !Number.isFinite(mean)) {
+      throw new Error(`${label} reported non-finite bust means`);
     }
+    if (mean < 0) throw new Error(`${label} reported a negative bust mean`);
   }
-  return parts;
 }
 
-/**
- * Play this range and record it. The lead file then waits for the other three
- * ranges in this run and checks the pooled 400-seed rate. A hundred seeds on
- * their own are too noisy for the margin of 1, so a part file does not assert
- * that rate from its own sample.
- */
-export async function publishEdgeRacePart(seedStart: number, seeds: number): Promise<void> {
-  const dir = partDir();
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `started-${seedStart}`), '');
-  const part = measureEdgeRacePart(seedStart, seeds);
-  const dest = join(dir, `part-${seedStart}.json`);
-  const tmp = `${dest}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(part));
-  renameSync(tmp, dest);
-  const lead = seedStart === EDGE_RACE_LEAD;
-  const deadline = Date.now() + (lead ? 11 * 60_000 : 2_000);
-  while (Date.now() < deadline) {
-    const parts = readParts(dir);
-    if (parts.length === EDGE_RACE_RANGES.length) {
-      assertEdgeRace(parts);
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+export function assertEdgeRace(parts: readonly EdgeRacePart[]): number {
+  if (parts.length !== EDGE_RACE_RANGES.length) {
+    throw new Error(`edge race measured ${parts.length} of ${EDGE_RACE_RANGES.length} required ranges`);
   }
-  if (lead) {
-    const got = readParts(dir).map((p) => p.seedStart).join(', ') || 'none';
-    throw new Error(`edge-race ranges did not all report in this run (got ${got}; ${dir})`);
+  const sample = EDGE_RACE_RANGES.map(({ seedStart, seeds }) => {
+    const part = parts.find((candidate) => candidate.seedStart === seedStart);
+    assertEdgeRacePart(part, seedStart, seeds);
+    return part;
+  });
+  if (sample.reduce((total, part) => total + part.seeds, 0) !== EDGE_RACE_SEEDS) {
+    throw new Error(`edge race requires all ${EDGE_RACE_SEEDS} seeds`);
   }
+  const extraBusts = extraBustsPer14Minutes(sample);
+  if (!Number.isFinite(extraBusts) || extraBusts <= EDGE_RACE_MARGIN) {
+    throw new Error(`edge race gained ${extraBusts} busts per 14 minutes, expected more than ${EDGE_RACE_MARGIN}`);
+  }
+  return extraBusts;
 }

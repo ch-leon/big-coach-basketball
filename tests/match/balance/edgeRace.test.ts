@@ -3,8 +3,7 @@
 // relative and roll-free, so a flat 60 v 60 match plays bit for bit the same with
 // them on or off (at Speed 60 the relative Compressed term equals the old Speed / 60;
 // at other flat Speeds it does not). The bust-rate sample, seeds 1..400 at
-// margin 1, is the four edgeRace.part files: one mean, split so a unit shard
-// can run it inside the 15-minute job.
+// margin 1, is checked separately in edgeRace.sample.test.ts.
 import { describe, expect, it } from 'vitest';
 import { BalanceSim, sideSheet } from '../../../src/match/balance/measure';
 import { applyTuning, type Overrides } from '../../../src/match/league/tuning';
