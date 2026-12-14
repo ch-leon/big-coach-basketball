@@ -105,6 +105,27 @@ describe('popupFor', () => {
     expect(wide.x).toBeCloseTo(view.left + Math.min(64 / zoom, view.width / 2));
     expect(POPUP_LINE_H).toBeGreaterThan(0);
   });
+  it('moves only an overlapping large-player try shout beside the scorer when there is room', () => {
+    const view = { left: 0, top: 0, width: 600, height: 300 };
+    const feet = { x: 300, y: 180 };
+    const h = popupTextHeight(2, 1); // TRY! and its scorer name
+    const anchor = { x: feet.x, y: feet.y - 40 };
+    const ordinary = placePopup(anchor, h, [], view, 1, feet);
+    const largeTry = placePopup(anchor, h, [], view, 1, feet, true);
+    expect(ordinary.x).toBe(feet.x);
+    expect(largeTry.x).not.toBe(feet.x);
+    expect(Math.abs(largeTry.x - feet.x)).toBeGreaterThanOrEqual(POPUP_HALF_W + 28);
+    expect(largeTry.y).toBe(ordinary.y);
+  });
+  it('keeps the large-player try layout if a narrow view has no clear side', () => {
+    const view = { left: 0, top: 0, width: 160, height: 180 };
+    const feet = { x: 80, y: 120 };
+    const h = popupTextHeight(2, 1);
+    const anchor = { x: feet.x, y: feet.y - 40 };
+    const standard = placePopup(anchor, h, [], view, 1, feet);
+    const largeTry = placePopup(anchor, h, [], view, 1, feet, true);
+    expect(largeTry).toEqual(standard);
+  });
   it('separates two shouts the clamp would pin to the same edge', () => {
     const zoom = 8;
     const view = { left: 200, top: 100, width: 844 / zoom, height: 390 / zoom };

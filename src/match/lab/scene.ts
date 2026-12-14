@@ -22,7 +22,7 @@ import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor, type PopupView } from '../view/popups';
 import { impactTier, playImpact, saveKind } from '../view/impact';
 import { WrestleBar } from '../view/wrestleBar';
-import { SprintLayer } from '../view/sprintLayer';
+import { GroundMarks, SprintLayer } from '../view/sprintLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from '../view/traitLayer';
 import { LegsLayer } from '../view/legsLayer';
 import { FATIGUE } from '../league/fatigue';
@@ -62,6 +62,8 @@ export class LabScene extends MatchScene {
   private traits: TraitLayer | null = null;
   private wrestleBar: WrestleBar | null = null;
   private sprintLayer: SprintLayer | null = null;
+  /** Allocated only for large-player art; shared by the under-player movement cues. */
+  private readonly groundMarks = new GroundMarks();
   private legsLayer: LegsLayer | null = null;
   private ids!: Record<Side, string>;
   private sheets!: Record<Side, TeamSheet>;
@@ -73,6 +75,8 @@ export class LabScene extends MatchScene {
   private previewMoments = new KeyMoments();
   private previewTick = 0;
   private previewAt = 0;
+
+  protected override get largePlayers(): boolean { return this.view?.largePlayers ?? false; }
 
   constructor() {
     super('Lab');
@@ -162,6 +166,7 @@ export class LabScene extends MatchScene {
       this.wrestleBar = null;
       this.sprintLayer?.destroy();
       this.sprintLayer = null;
+      this.groundMarks.destroy();
       this.legsLayer?.destroy();
       this.legsLayer = null;
     });
@@ -243,19 +248,20 @@ export class LabScene extends MatchScene {
     const cam = this.cameras.main;
     // The layers are screen-sized in CSS px: they take the camera's zoom in CSS terms (#627).
     const zoom = cssZoom(cam);
+    const ground = this.groundMarks.frame(this, !!this.view?.largePlayers);
     this.setPlayInk?.update(r.cur, zoom, (side, slot) => {
       const a = this.players[side][slot];
       return a ? { x: a.sprite.x, y: a.groundY } : null;
     });
     const v = cam.worldView;
     const view: PopupView = { left: v.x, top: v.y, width: v.width, height: v.height };
-    this.popups?.update(delta, zoom, feet, view);
+    this.popups?.update(delta, zoom, feet, view, !!this.view?.largePlayers);
     this.contest?.update(delta, zoom, (fx, fy) => this.fieldToWorld(fx, fy), feet);
     this.duelLayer?.update(delta, zoom, r.cur, (side, slot) => {
       const actor = this.players[side][slot];
       return actor ? { x: actor.sprite.x, y: actor.groundY } : null;
     });
-    this.traits?.update(delta, zoom, (fx, fy) => this.fieldToWorld(fx, fy), feet, r.speed);
+    this.traits?.update(delta, zoom, (fx, fy) => this.fieldToWorld(fx, fy), feet, r.speed, ground);
     // The wrestle bar: the fight left in the carrier while he is in a tackle (§8.1).
     this.wrestleBar?.update(r.cur.wrestle, zoom, (w) => feet(w.side, w.slot));
     // Legs (§8): a bar under everyone, green → amber once tired → red once spent.
@@ -267,7 +273,7 @@ export class LabScene extends MatchScene {
     this.sprintLayer?.update(r.cur, zoom, (side, slot) => {
       const a = this.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y, faceLeft: a.sprite.flipX } : null;
-    });
+    }, ground);
   }
 
   private checkDuelSource(sim: MatchSim): void {

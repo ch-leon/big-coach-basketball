@@ -65,20 +65,24 @@ export function drawPair(layout: ContactPose, wearer: Wearer, facing: Facing, le
     f(c.pants[2], -13, -3, 12, -4, 14, 4, 8, 7, -10, 6);
     near(true);
     // Under pressure the head turns away from the grip. Keep the chin on its own collar.
-    const faceSide = a === carrier || a.role === 'far' || a.role === 'drag' ? -1 : 1;
+    const beside = p.shoulder[0] - carrier.pose.shoulder[0];
+    const outside = beside < 0 || a.role === 'far' ? -1 : 1;
     const lean = (p.head[0] + 8 - p.shoulder[0]) * 4;
-    const push = faceSide * (a === carrier ? 7 : 3) * contact;
-    const center = sum(shoulder, lean * .75 + push, -29 + Math.abs(a.tilt) * .085);
+    const push = a === carrier ? -7 * contact : outside * (3 + Math.max(0, 9 - Math.abs(beside))) * a.grip;
+    const low = a.role === 'low' || a.role === 'ankle' ? 5 * a.grip : 0;
+    const center = sum(shoulder, lean * .75 + push, -29 + low + Math.abs(a.tilt) * .085);
     const neck = sum(shoulder, (center[0] - shoulder[0]) * .53, -6);
     // A small patch of skin links the angled collar to the jaw as the players fall.
     const collar = tools(b, ...neck);
     collar.g(c.skin[1], c.skin[0], -9, -10, 8, -10, 9, 3, 0, 8, -8, 3);
-    jersey(b, hip, neck, c, look, facing, 0, a.tilt);
-    if (facing === 'back' && look.number) {
+    // A square tackler faces the runner. A chaser comes in facing his way.
+    const view = a.left === carrier.left ? facing : facing === 'back' ? 'front' : 'back';
+    jersey(b, hip, neck, c, look, view, 0, a.tilt);
+    if (view === 'back' && look.number) {
       tiltedNumber(b, [(hip[0] + neck[0]) / 2, (hip[1] + neck[1]) / 2], look.number, c.top[2], left, a.tilt);
     }
     const shut = Math.abs(a.tilt) > (a === carrier ? 45 : 24);
-    const face = size === 44 ? littleHead(look, c, facing, shut, true) : head(look, c, facing, 0, shut, true);
+    const face = size === 44 ? littleHead(look, c, view, shut, true) : head(look, c, view, 0, shut, true);
     tiltedFace(b, face, center, a.left, a.tilt);
   };
 
@@ -103,10 +107,11 @@ export function drawPair(layout: ContactPose, wearer: Wearer, facing: Facing, le
     grip(runner, carrier.arms[carrier.arms.length - 1]!, false);
   } else {
     const joint = local(owner.a.pose.shoulder);
-    const start = sum(joint, -13, 2), elbow = sum(joint, -12, 22);
+    const wrist = sum(oval, -11, 8);
+    const start = sum(joint, owner.a.left ? 11 : -11, 2);
+    const elbow: P = [(start[0] + wrist[0]) / 2 - 6, (start[1] + wrist[1]) / 2 + 11];
     upperArm(b, start, elbow, owner.c, owner.look);
     if (showBall) ball(b, oval, -29 + owner.a.tilt * .45);
-    const wrist = sum(oval, -10, 8);
     forearm(b, elbow, wrist, owner.c, owner.look);
     grasp(b, wrist, owner.c, -7);
   }

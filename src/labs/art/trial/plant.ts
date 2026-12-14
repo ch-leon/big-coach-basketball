@@ -3,6 +3,8 @@ import { TICK_S } from '../../../match/core/engine';
 import { toFieldPt } from '../../../match/core/field';
 import type { Vec } from '../../../match/core/vec';
 import type { PlayerSnap } from '../../../match/core/snapshot';
+import { FACING_BAND, screenHeading } from '../../../match/view/screenFacing';
+import { movementStride } from '../../../match/view/playerMotion';
 import { STRIDE_METRES } from '../../../match/view/playerPicture';
 import type { CarryPose } from '../chibi/carry';
 import type { P } from '../chibi/ink';
@@ -46,20 +48,47 @@ export function plant(player: PlayerSnap, p: PitchPicture, tick: number, ground:
   return [4 * dx, 4 * dy];
 }
 
+/**
+ * The large shirt changes from a back number to a face at profile. Keep
+ * that transition inside the horizontal dead band. A slight arc out to
+ * touch should not flash a face for a tick while still running upfield.
+ * Mirroring the pitch changes x only. Keep the original left/right flip.
+ */
+export function travelView(p: PitchPicture, heading: Pick<PlayerSnap, 'headX' | 'headY'>): PitchPicture {
+  if (p.facing !== 'side' || (p.action !== 'carry' && p.action !== 'run' && p.action !== 'idle')) return p;
+  const { y } = screenHeading(heading.headX, heading.headY ?? 0);
+  return Math.abs(y) > FACING_BAND ? { ...p, facing: y < 0 ? 'back' : 'front' } : p;
+}
+
 export function movement(p: PitchPicture, player: PlayerSnap, tick: number, ground: Vec, project: Project): PitchPicture {
+  p = travelView(p, player);
   const still = (p.strideFrame ?? -1) < 0 && (p.action === 'idle' || p.action === 'carry');
   if (still) {
+    // The final brake can arrive on the first tick below the idle threshold.
+    // Preserve its last compact support without starting another run cycle.
+    if (p.movement === 'brake' && player.odometer !== undefined) {
+      const strideFrame = movementStride(0, p.movement, player.odometer, player.slot);
+      const sole = plant(player, { ...p, strideFrame }, tick, ground, project);
+      if (sole) return { ...p, sole, stop: strideFrame < 3 ? 'near' : 'far' };
+    }
     const blink = p.facing !== 'back' && (tick + player.slot * 19 + (player.side === 'away' ? 31 : 0)) % 87 < 2;
     const breathe = p.action === 'carry' && Math.floor((tick + player.slot * 5) / 14) % 2;
     return { ...p, ...(blink ? { blink: true } : {}), ...(breathe ? { breathe: true } : {}) };
   }
   const sole = plant(player, p, tick, ground, project);
+  const step = player.step;
+  if (p.action === 'carry' && p.possession && (p.movement === 'cutForward' || p.movement === 'cutBack') &&
+      step?.role === 'carrier' && step.lateral && tick >= step.startedTick && tick < step.untilTick) {
+    const t = (tick - step.startedTick) / (step.untilTick - step.startedTick);
+    const jink = t < .25 ? 0 : t < .5 ? 1 : t < .75 ? 2 : 3;
+    return { ...p, jink, ...(sole ? { sole } : {}) };
+  }
   return sole ? { ...p, sole } : p;
 }
 
 export function groundLeg(q: CarryPose, p: PitchPicture, beat: number) {
   if (!p.sole) return;
-  const near = beat < 6;
+  const near = p.stop ? p.stop === 'near' : beat < 6;
   const foot = near ? q.near : q.far;
   const [dx, dy] = p.sole;
   const x = foot.hip[0] + dx, y = 4 * FOOT - (near ? 11 : 13) + dy;
@@ -67,4 +96,14 @@ export function groundLeg(q: CarryPose, p: PitchPicture, beat: number) {
   foot.knee[1] += (y - foot.ankle[1]) * .34;
   foot.ankle = [x, y];
   foot.angle = 0;
+}
+
+/** The study's isolated profile presents the ball in front. In a live turn
+ * that would switch the carrying arm twice as a runner skirts a touchline.
+ * Keep the tuck between the front and back grips, on the same side of the hip. */
+export function profileTuck(q: CarryPose) {
+  q.centre[0] = q.hip[0] - 21;
+  q.carry.shoulder[0] = q.neck[0] - 17;
+  q.carry.elbow = [q.centre[0] - 11, q.centre[1] - 6];
+  q.carry.wrist = [q.centre[0] - 9, q.centre[1] + 8];
 }

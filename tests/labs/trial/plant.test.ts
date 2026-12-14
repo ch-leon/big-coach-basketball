@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../../src/art/match/kit';
 import { CENTRE, FOOT } from '../../../src/art/prototype/player';
 import { CARRIERS, referenceLook } from '../../../src/labs/art/chibi/identity';
-import { drawFrame, frameKey, uniform } from '../../../src/labs/art/trial/frame';
-import { movement, plant } from '../../../src/labs/art/trial/plant';
+import { drawFrame, frameKey, hand, uniform } from '../../../src/labs/art/trial/frame';
+import { movement, plant, travelView } from '../../../src/labs/art/trial/plant';
 import { matchPose, substep, type PitchPicture } from '../../../src/labs/art/trial/pose';
 import { toFieldPt } from '../../../src/match/core/field';
 import type { PlayerSnap } from '../../../src/match/core/snapshot';
@@ -30,6 +30,24 @@ const at = (h: number, distance: number, speed: number): PlayerSnap => ({
 });
 
 describe('grounding the local pose in the recorded pitch', () => {
+  it('keeps the back number through the shallow bend to the corner, including a mirrored replay', () => {
+    // Week 5, 5543–5546. The middle two headings barely qualify for the small profile.
+    const arc = [[-.98574, .16826], [-.97667, .21476], [-.97812, .20803], [-.97949, .20148]]
+      .map(([headX, headY]) => ({ headX, headY }));
+    for (const dir of [1, -1]) {
+      const views = arc.slice(1).map((current, i) => screenPlayerFacing(current, arc[i]!, dir));
+      expect(views.map(view => view.facing)).toEqual(['back', 'side', 'back']);
+      for (const [i, view] of views.entries()) {
+        const p = travelView({ ...held, ...view }, arc[i + 1]!);
+        expect(p.facing).toBe('back');
+        expect(p.left).toBe(dir === 1);
+      }
+      const flat = { headX: -1, headY: 1 };
+      const profile = { ...held, ...screenPlayerFacing(flat, flat, dir) };
+      expect(travelView(profile, flat).facing).toBe('side');
+    }
+  });
+
   it('keeps the same planted studs on the same turf through each contact, including the loop seam', () => {
     const views = new Set<string>();
     for (const a of [prop, winger]) for (const speed of [2, 7]) for (let direction = 0; direction < 16; direction++) {
@@ -116,5 +134,59 @@ describe('grounding the local pose in the recorded pitch', () => {
       expect(marks.size).toBe(1);
     }
     expect(keys.size).toBe(2);
+  });
+});
+
+describe('carrying through a change of direction', () => {
+  it('keeps the ball on the same arm as the view turns through profile and back', () => {
+    for (const left of [true, false]) for (const strideFrame of [-1, 0, 3, 7]) {
+      for (const from of ['back', 'front'] as const) {
+        const at = (facing: PitchPicture['facing']) => hand(person, { ...held, facing, left, strideFrame }, 0);
+        const before = at(from), profile = at('side');
+        expect(Math.abs(profile.x - before.x)).toBeLessThan(3.5);
+        expect(Math.sign(profile.x)).toBe(Math.sign(before.x));
+        expect(profile.y).toBe(before.y);
+      }
+      const pickup = hand(person, { ...held, action: 'dummyHalf', frame: 5, facing: 'side', left }, 0);
+      expect(pickup).toEqual(hand(person, { ...held, facing: 'side', left }, 0));
+    }
+  });
+
+  it('loads, compresses, cuts and exits on the recorded time without a wandering hand', () => {
+    for (const lateral of [-1.6, 1.6]) {
+      const sample = (i: number) => {
+        const c: PlayerSnap = { ...at(0, .28 * i, 5.6), y: base.y + lateral * i / 4,
+          step: { startedTick: 156, untilTick: 160, role: 'carrier', lateral } };
+        const picture: PitchPicture = { ...held, movement: lateral < 0 ? 'cutForward' : 'cutBack',
+          strideFrame: i < 2 ? 0 : 3 };
+        const p = movement(picture, c, 156 + i, feet(c), project);
+        const q = matchPose(look, p, 0);
+        const unchanged = matchPose(look, picture, 0);
+        expect(q.centre).toEqual(unchanged.centre);
+        expect(q.carry.wrist).toEqual(unchanged.carry.wrist);
+        return { p, q };
+      };
+      const beats = [0, 1, 2, 3].map(sample);
+      expect(beats.map(({ p }) => p.jink)).toEqual([0, 1, 2, 3]);
+      expect(beats[1]!.q.hip[1]).toBeGreaterThan(beats[3]!.q.hip[1]);
+      expect(Math.sign(beats[2]!.q.neck[0] - beats[0]!.q.neck[0])).toBe(-Math.sign(lateral));
+      expect(sample(4).p.jink).toBeUndefined();
+      expect(sample(1)).toEqual(beats[1]);
+      for (const size of [44, 88] as const) {
+        const keys = beats.map(({ p }) => frameKey(person, { ...p, sole: [0, 0] }, 0, size));
+        expect(new Set(keys).size).toBe(4);
+        const pictures = beats.map(({ p }) => drawFrame(person, p, 0, size).data);
+        expect(pictures[0]).not.toEqual(pictures[1]);
+        expect(pictures[2]).not.toEqual(pictures[3]);
+      }
+    }
+  });
+
+  it('shortens the free arm swing at a jog without losing the grip', () => {
+    const sprint = matchPose(look, { ...held, strideFrame: 0 }, 0);
+    const jog = matchPose(look, { ...held, strideFrame: 6 }, 0);
+    expect(jog.free.wrist[0] - jog.free.shoulder[0]).toBeLessThan(sprint.free.wrist[0] - sprint.free.shoulder[0]);
+    expect(jog.centre).toEqual(sprint.centre);
+    expect(jog.carry.wrist).toEqual(sprint.carry.wrist);
   });
 });

@@ -75,6 +75,12 @@ What's in the game, with the PR that added each.
 
 - Save imports reject sponsor renewal or Protein camp data labelled with a format older than v65, preserving the current career and its saved balances ([#1308](https://github.com/ch-leon/nrl-sim/pull/1308)).
 
+- **See the ball go down.** In the League art trial, the scorer reaches out from the last carry or catch, grounds the ball and tucks it back in before celebrating. You can see the grounding even beside the corner flag. [#1424](https://github.com/ch-leon/nrl-sim/issues/1424)
+- **Watch the kick leave the boot.** In the League art trial the kicker drops the ball, plants and swings through. A grubber stays low. The goal kicker runs onto the tee and the ball leaves from that spot. [#1423](https://github.com/ch-leon/nrl-sim/issues/1423)
+- **Spot the sidestep.** In the League art trial the runner plants, leans and pushes past the defender, keeps the ball tucked through the turn and settles on the last step. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)
+- **Follow the play-the-ball.** In the League art trial, watch the tacklers clear, the ball roll off the boot along the turf and dummy half move into the pickup before passing. [#1411](https://github.com/ch-leon/nrl-sim/issues/1411)
+- **Watch the ball through contact.** In the League art trial, the runner braces with the carrying arm, a strip goes to the defender and an offload leaves the hands while the tackle continues. Event labels move clear of the players. [#1421](https://github.com/ch-leon/nrl-sim/issues/1421)
+- **Follow a high kick into the hands.** In the League art trial, the receiver looks up, reaches and draws the ball to the chest. Two players can jump for the same kick. A dropped ball comes off open hands, and the trail clears as the ball comes down. ([#1423](https://github.com/ch-leon/nrl-sim/issues/1423))
 - **Try chibi players in a League match.** On a test build, add `?artTrial=88` or `?artTrial=44` before opening your club and play a scheduled match. Both use the normal camera, teams and controls. Reopen without the option to restore the usual players. [Instructions and replay](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match) · [#1515](https://github.com/ch-leon/nrl-sim/issues/1515)
 - **Live matches.** Ball carriers look for gaps between moving defenders. On the first three tackles the fullback holds closer to the middle, giving wide runners more room before cover arrives. [PR #1262](https://github.com/ch-leon/nrl-sim/pull/1262)
 

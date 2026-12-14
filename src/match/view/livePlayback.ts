@@ -36,7 +36,7 @@ import { BreakClock } from './walkOff';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, popupFor } from './popups';
 import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
-import { SprintLayer } from './sprintLayer';
+import { GroundMarks, SprintLayer } from './sprintLayer';
 import { WrestleBar } from './wrestleBar';
 import { ZoneLayer, bonusTryEnd } from './zoneLayer';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
@@ -313,11 +313,14 @@ export interface LivePlaybackOptions {
 export class LivePlayback {
   private readonly runner: Runner;
   private readonly view: LiveView;
+  get largePlayers(): boolean { return this.view.largePlayers; }
   /** Ticks a break has stood still on screen (#675): the walk-off goes on behind the card and after full time. */
   private readonly breakClock = new BreakClock();
   private readonly popups: PopupLayer;
   private readonly wrestleBar: WrestleBar;
   private readonly sprintLayer: SprintLayer;
+  /** Reused only when large-player art is selected; normal matches allocate no ground canvas. */
+  private readonly groundMarks = new GroundMarks();
   private readonly zone: ZoneLayer;
   /** Kicks go wide (N15.3): the kick being watched, and its trail and contest. */
   private readonly kicks = new KickWatch();
@@ -993,6 +996,7 @@ export class LivePlayback {
     const cam = this.scene.cameras.main;
     // Screen-sized layers take the zoom in CSS terms; the canvas renders at the screen's density (#627).
     const zoom = cssZoom(cam);
+    const ground = this.groundMarks.frame(this.scene, this.view.largePlayers);
     const feet = (side: Side, slot: number): { x: number; y: number } | null => {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;
@@ -1000,14 +1004,14 @@ export class LivePlayback {
     // worldView is the visible rectangle. scrollX is not its left edge once the camera is zoomed (Phaser adds half the screen width, not half the world width).
     const v = cam.worldView;
     const view: PopupView = { left: v.x, top: v.y, width: v.width, height: v.height };
-    this.popups.update(deltaMs, zoom, feet, view);
+    this.popups.update(deltaMs, zoom, feet, view, this.view.largePlayers);
     this.zone.update(deltaMs);
     const kick = this.replay ? this.replayKicks.kick : this.kicks.kick;
     this.kickLayer.update(kick, deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), (side, slot) => {
       const actor = this.scene.players[side][slot];
       return actor ? { x: actor.sprite.x, y: actor.groundY ?? actor.sprite.y } : null;
-    }, this.view.kickTip);
-    this.traits.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet, this.replay ? 1 : this.runner.speed);
+    }, this.view.kickTip, this.view.largePlayers);
+    this.traits.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet, this.replay ? 1 : this.runner.speed, ground);
     this.contest.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet);
     // The picture on screen is the replay's tick, not the live match still paused underneath.
     const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.runner.cur;
@@ -1024,7 +1028,7 @@ export class LivePlayback {
     this.sprintLayer.update(shown, zoom, (side, slot) => {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y, faceLeft: a.sprite.flipX } : null;
-    });
+    }, ground);
   }
 
   destroy(): void {
@@ -1035,6 +1039,7 @@ export class LivePlayback {
     this.popups.destroy();
     this.wrestleBar.destroy();
     this.sprintLayer.destroy();
+    this.groundMarks.destroy();
     this.zone.destroy();
     this.kickLayer.destroy();
     this.traits.destroy();

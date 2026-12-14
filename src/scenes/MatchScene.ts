@@ -319,6 +319,9 @@ export class MatchScene extends Phaser.Scene {
 
   protected stadiumWind(): WindDirection { return this.wind; }
 
+  /** Read at FX emission time so the optional large-player presentation follows playback. */
+  protected get largePlayers(): boolean { return this.playback?.largePlayers ?? false; }
+
   private readonly offsetX = fieldOffsetX();
   /** The ground this match paints: the club's buildings at home, the league's ground away. */
   private ground: GroundLook = CLASSIC_GROUND;
@@ -588,7 +591,7 @@ export class MatchScene extends Phaser.Scene {
     // Publish sheets for the crowd emitters' kit tints (read by attachMatchFx).
     this.data.set('home', this.home);
     this.data.set('away', this.away);
-    attachMatchFx(this); // BAK-201: pooled try/big-hit/crowd particle FX (WU-14)
+    attachMatchFx(this, () => this.largePlayers); // BAK-201: pooled try/big-hit/crowd particle FX (WU-14)
     // GitHub #16: rain/wind, dusk/night lighting (per fixture), stand reactions.
     attachMatchAtmosphere(this, { weather: this.weather, fixture: this.fixture, wind: () => this.stadiumWind(), ground: this.ground });
 

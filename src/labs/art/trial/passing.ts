@@ -2,6 +2,7 @@ import type { BallFlightSnap, PlayerSnap, Snapshot } from '../../../match/core/s
 import { strideFor, tiredLevel, type PlayerPicture } from '../../../match/view/playerPicture';
 import { screenHeading, screenPlayerFacing } from '../../../match/view/screenFacing';
 import { hand, type Uniform } from './frame';
+import { travelView } from './plant';
 import { substep, type PitchPicture } from './pose';
 
 /** The same release sample LiveView asks for, from the recorded launch rather than today's runner. */
@@ -15,7 +16,7 @@ function launch(person: Uniform, f: BallFlightSnap, dir: number) {
     ...screenPlayerFacing(start, start, dir), strideFrame: strideFor(player, player, f.startedTick),
     ...(tired ? { tired } : {}),
   };
-  return hand(person, carry, substep(player, carry));
+  return hand(person, travelView(carry, player), substep(player, carry));
 }
 
 /** A pass must already exist. Arrival can use the last real flight, even on a cold seek. */

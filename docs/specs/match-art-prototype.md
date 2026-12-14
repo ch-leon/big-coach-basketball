@@ -21,6 +21,50 @@ and big-moment animation work follow that release and phone play-test.
   contact layer. Arrivals follow recorded join ticks. Low tackles, dominant hits,
   wraps, breaks and legal one-on-one steals follow the recorded result. Real field
   movement remains authoritative.
+- The optional League art trial (#1421) uses the same participants and layout.
+  At contact, the grip starts on the carrying arm and moves in with the brace.
+  At the end of a wrap the hand meets the first play-the-ball pose. A bump
+  returns the ball to the runner, a strip moves it to the first defender, and
+  a released offload leaves only the flight or the receiver drawing the ball.
+  The grip also sets the spot to keep clear of foreground shirts. A clamped
+  event label can move to the side to leave the tackle visible.
+- On a trial play-the-ball (#1411) the last held pose has already put the
+  oval on the ground. The independent roll starts at the heel with zero lift.
+  It turns along the grass and follows the actual dummy half into the pickup,
+  including the last fraction of a tick. The ball's ground coordinates and
+  velocity still drive the camera. During a close overlap a foreground shirt
+  clears just the silhouette of the active player at the ruck. Original pixels,
+  sort depth, ring and shadow stay in place. A pause or seek reconstructs the
+  same play from its snapshots and the observed roll release.
+- In the League trial (#1408), a carrying sidestep loads, plants, drives
+  and recovers across the recorded step interval. The signed cut sets the
+  shoulder lean. Jogging shortens the free arm's swing and the last braking
+  step keeps its support as speed drops below the idle threshold. Without
+  recorded distance the old stride remains available. A runner turning
+  side-on keeps the ball on the same side of the hip. Streaks, dust,
+  sidestep marks and chasing players' stamina bars pass behind the shirts.
+  The runner's own bar stays in front. Both the lab and live playback
+  clear the shared ground marks on every frame, including fallback.
+- The trial kick (#1423) uses one contact point for the final drop, boot,
+  free ball and start of the trail. Plant the supporting foot before
+  swinging through. The kicking leg rises after contact, staying low for a
+  grubber. The last beat of the goal routine includes a drive, a stride and
+  a plant over the stationary tee. The free ball takes over at the strike.
+  Its visual offset returns to zero within four ticks. Ground position,
+  lift, spin, camera and outcome still come from the match. Rebuild the
+  contact point from the recorded kick when seeking straight into it.
+- Only an awarded scorer who still holds the ball uses the trial finish
+  (#1424). At the award, replay the last carry or catch using the stored
+  distance and catch tick. Turn into the in-goal, roll the oval flat under
+  the hand, then support the rise with the other arm. The last grounding
+  and first rise pictures match, as do the final rise and the first beat
+  of each celebration. The match chooses the reaction and the teammates.
+  A held-up tackle stays a tackle. No replay history is required.
+- Keep the scorer visible across the dive. Cut only the overlapping ink
+  from closer shirts, put an obstructing touch judge or corner flag behind
+  the scorer for that draw and clear the try shout to the side if needed.
+  Restore the ordinary layer order on the next draw or mode change. The
+  existing whistle, score, reduced-motion setting and restart still apply.
 - Contact variety (#674): the picture is chosen from the snapshot's own geometry,
   not a hash. `contactApproach` takes the line from the first defender to the
   carrier against the carrier's heading (the sim's own tackle-angle geometry):

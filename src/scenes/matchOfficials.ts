@@ -128,6 +128,8 @@ export class MatchOfficials {
   private readonly refFrames = new Map<string, PixelBuffer>();
   private refShown = '';
   private readonly judges: readonly [TouchJudgeView, TouchJudgeView];
+  /** Four stationary corner flags and the two line judges in this scene. */
+  readonly sideline: Phaser.GameObjects.Image[] = [];
   private readonly windFlags: Phaser.GameObjects.Image[] = [];
   private flagDirection: WindDirection = 0;
   /** Framing points for the current conversion picture, in world pixels. */
@@ -161,6 +163,7 @@ export class MatchOfficials {
       const w = opts.toWorld(fx, fy);
       const image = scene.add.image(w.x, w.y, flag)
         .setOrigin((CORNER_FLAG_X + 0.5) / CORNER_FLAG_W, (CORNER_FLAG_H - 1) / CORNER_FLAG_H).setDepth(w.y + 1);
+      if (fx !== 50) this.sideline.push(image);
       if (opts.wind) this.windFlags.push(image);
     };
     for (const fx of [0, 100]) {
@@ -215,6 +218,7 @@ export class MatchOfficials {
       };
     };
     this.judges = [buildJudge(0), buildJudge(1)];
+    for (const judge of this.judges) this.sideline.push(judge.image);
     // The scoreboard on the grandstand roof (#673): one texture, repainted when what it shows changes.
     this.boardColors = [boardColor(opts.kits.home), boardColor(opts.kits.away)];
     this.boardLift = opts.premierTrophy ? PREMIER_SCOREBOARD_LIFT : 0;

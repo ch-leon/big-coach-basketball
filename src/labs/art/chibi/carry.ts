@@ -8,7 +8,7 @@ import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
 import { referenceLook, type Carrier, type ChibiLook } from './identity';
 import { jersey } from './jersey';
-import { distant, fist, forearm, leg, turn, upperArm, type Leg } from './limbs';
+import { distant, fist, forearm, leg, pointingHand, turn, upperArm, type Leg } from './limbs';
 import { littleHead } from './mini';
 import { reduce } from './scale';
 
@@ -54,7 +54,7 @@ export type CarryPose = ReturnType<typeof stance> & {
   freeAngle?: number;
   nearAngle?: number;
   nearHand?: 'fist' | 'palm';
-  farHand?: 'palm';
+  farHand?: 'fist' | 'palm' | 'point';
   ballAngle?: number;
   headLift?: number;
   /** A lean or fall rotates the collar and the face as independent rigid pieces. */
@@ -170,6 +170,7 @@ export function drawCarry(a: ChibiLook, {
   upperArm(out, free.shoulder, free.elbow, shade, a);
   forearm(out, free.elbow, free.wrist, shade, a);
   if (pose?.farHand === 'palm') grasp(out, free.wrist, shade, pose.freeAngle ?? 0);
+  else if (pose?.farHand === 'point') pointingHand(out, free.wrist, pose.freeAngle ?? 0, shade);
   else fist(out, free.wrist, pose?.freeAngle ?? 176, shade);
   const lower = reverseLegs ? new PixelBuffer(out.w, out.h) : out;
   leg(lower, far, shade, a, false);

@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   FRAME_MARGIN,
+  CLEAR_TRAIL_FADE_MS,
   KICK_BACK_PER_S,
   KICK_HOLD_MS,
   KICK_OUT_PER_S,
@@ -19,6 +20,8 @@ import {
   kickPoints,
   predictFlight,
   trailAlpha,
+  clearTrailTailScale,
+  trimTrailEnd,
   trailStyle,
   type BallPoint,
   type Frame,
@@ -190,6 +193,23 @@ describe('the trail', () => {
     expect(trailAlpha(TRAIL_FADE_MS * 3)).toBe(0);
     // It outlasts the framing's hold: the camera is on its way back while the trail is still there to see.
     expect(trailAlpha(KICK_HOLD_MS)).toBeGreaterThan(0.5);
+  });
+
+  it('keeps the normal trail timing, while the opt-in chibi trail clears quickly after arrival', () => {
+    expect(CLEAR_TRAIL_FADE_MS).toBeLessThan(TRAIL_FADE_MS);
+    expect(trailAlpha(CLEAR_TRAIL_FADE_MS / 2, true)).toBeCloseTo(0.5);
+    expect(trailAlpha(CLEAR_TRAIL_FADE_MS, true)).toBe(0);
+    expect(trailAlpha(CLEAR_TRAIL_FADE_MS, false)).toBeGreaterThan(0);
+  });
+
+  it('leaves a short gap before the ball and tapers the final section in screen sized steps', () => {
+    const path = [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 70, y: 0 }];
+    const trimmed = trimTrailEnd(path, 12);
+    expect(trimmed).toEqual([{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 58, y: 0 }]);
+    expect(path[2]).toEqual({ x: 70, y: 0 }); // the helper leaves the watched path alone
+    expect(clearTrailTailScale(0)).toBeLessThan(clearTrailTailScale(40));
+    expect(clearTrailTailScale(40)).toBe(1);
+    expect(clearTrailTailScale(100)).toBe(1);
   });
 });
 

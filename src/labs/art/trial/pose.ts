@@ -1,5 +1,7 @@
 import { CENTRE, FOOT } from '../../../art/prototype/player';
 import { momentHandoff } from '../../../art/match/moments';
+import { finishPose } from './finish';
+import { aerialPose } from './aerial';
 import { expression, isMoment, momentPose } from './moments';
 import type { PlayerSnap } from '../../../match/core/snapshot';
 import { STRIDE_METRES, type PlayerPicture } from '../../../match/view/playerPicture';
@@ -7,11 +9,18 @@ import { stance, type CarryPose } from '../chibi/carry';
 import type { ChibiLook } from '../chibi/identity';
 import { sum, type P } from '../chibi/ink';
 import { carryStride } from '../chibi/stride';
-import { groundLeg } from './plant';
+import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
 
 export interface PitchPicture extends PlayerPicture {
+  jump?: 'receive' | 'chase';
   sole?: P;
+  stop?: 'near' | 'far';
+  followThrough?: true;
+  runUp?: 1 | 2;
+  scoreAge?: number;
+  scoreEntry?: { action: 'carry' | 'airCatch' | 'catch'; frame: number; beat: number; turn: boolean };
+  jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;
   turn?: true;
@@ -106,15 +115,49 @@ function handle(q: CarryPose, p: PitchPicture) {
   } else q.freeAngle = handAngle(q.free);
 }
 
+/** Load the outside boot, compress, push across and come out of the cut.
+ * Keep both studs on the recorded supports and the near hand on the oval. */
+function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1) {
+  const drop = [3, 8, 5, 1][phase]!;
+  const lean = (side > 0 ? [-4, 3, 11, 5] : [2, -11, -18, -8])[phase]!;
+  const balance = [6, 14, 11, 4][phase]!;
+  q.hip[1] += drop;
+  for (const leg of [q.near, q.far]) {
+    leg.hip[1] += drop;
+    leg.knee[0] += side * drop * .6;
+    leg.knee[1] += drop * .4;
+  }
+  for (const joint of [q.neck, q.carry.shoulder, q.free.shoulder, q.free.elbow, q.free.wrist]) {
+    joint[0] += lean;
+    joint[1] += drop;
+  }
+  q.carry.elbow[0] += lean * .4;
+  q.carry.elbow[1] += drop * .6;
+  q.free.elbow[0] -= side * balance * .5;
+  q.free.wrist[0] -= side * balance;
+  q.free.wrist[1] -= balance * .5;
+  q.freeAngle = handAngle(q.free);
+}
+
 /** Pure pose calculation is shared by the texture and the flight's synthetic hand samples. */
 export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPose {
+  if (p.action === 'highReach' || p.action === 'airCatch') {
+    if (p.action === 'highReach' || p.frame < 4) return aerialPose(a, p);
+    const action = p.possession ? 'carry' : (p.strideFrame ?? -1) < 0 ? 'idle' : 'run';
+    const travel = matchPose(a, { ...p, action, frame: 0 }, half);
+    return p.frame === 4 ? aerialPose(a, p, travel) : travel;
+  }
   if (isMoment(p.action)) {
-    const landing = p.action === 'airCatch' && p.frame === 4;
-    const end = landing ? (p.possession ? 'carry' : (p.strideFrame ?? -1) < 0 ? 'idle' : 'run')
-      : momentHandoff(p.action, p.frame, p.possession, p.strideFrame);
+    const end = momentHandoff(p.action, p.frame, p.possession, p.strideFrame);
     if (end) return matchPose(a, { ...p, action: end, frame: 0 }, half);
   }
   const moment = momentPose(a, p);
+  if (moment && p.scoreAge !== undefined) {
+    const e = p.scoreEntry;
+    const entry = e && matchPose(a, { who: p.who, facing: p.facing, left: p.left, possession: true,
+      action: e.action, frame: e.frame, strideFrame: Math.floor(e.beat / 2) }, e.beat > 0 ? e.beat % 2 : 0);
+    return finishPose(a, p, moment, entry);
+  }
   if (moment) return moment;
   const ruck = ruckPose(a, p);
   if (ruck) return ruck;
@@ -122,11 +165,12 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   const running = stride >= 0;
   const beat = Math.max(0, stride % 6) * 2 + half;
   const q: CarryPose = running ? carryStride(a, p.facing, beat) : stance(a, p.action === 'guard', p.facing);
+  if (p.facing === 'side' && p.possession) profileTuck(q);
   const move = p.movement;
   const reverse = move === 'backpedal' || move === 'shuffleBack';
   const short = reverse || move === 'shuffleForward' || move === 'brake';
   const pace = short ? .52 : stride >= 6 ? .72 : 1;
-  const bend = move === 'drive' || move === 'shoulder' || move === 'cutForward' ? 5
+  const bend = p.jink !== undefined ? 0 : move === 'drive' || move === 'shoulder' || move === 'cutForward' ? 5
     : move === 'brake' || move === 'cutBack' || reverse ? -7 : 0;
   if (running) {
     for (const leg of [q.near, q.far]) {
@@ -138,8 +182,25 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     }
   }
   groundLeg(q, p, beat);
+  // A jog has a shorter arm swing as well as a shorter leg swing.
+  if (running && pace < 1) {
+    const arm = q.free;
+    arm.elbow = blend(sum(arm.shoulder, 3, 17), arm.elbow, pace);
+    arm.wrist = blend(sum(arm.shoulder, 5, 29), arm.wrist, pace);
+    q.freeAngle = handAngle(arm);
+  }
+  if (p.jink !== undefined) sidestep(q, p.jink, move === 'cutBack' ? -1 : 1);
+  if (p.stop) {
+    // Sink into the last support before straightening into the idle stance.
+    q.hip[1] += 4;
+    for (const leg of [q.near, q.far]) {
+      leg.hip[1] += 4;
+      leg.knee[0] += 5;
+      leg.knee[1] += 2;
+    }
+  }
   const breath = p.action === 'idle' ? p.frame : p.breathe ? 1 : 0;
-  const sag = (p.tired ?? 0) * 2 + breath * 2 + (p.action === 'guard' ? 3 : 0);
+  const sag = (p.tired ?? 0) * 2 + breath * 2 + (p.stop ? 4 : p.action === 'guard' ? 3 : 0);
   for (const joint of [q.neck, q.carry.shoulder, q.free.shoulder, q.free.elbow, q.free.wrist]) {
     joint[0] += bend;
     joint[1] += sag;

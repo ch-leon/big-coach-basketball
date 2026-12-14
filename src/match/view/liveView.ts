@@ -55,6 +55,8 @@ export interface BallView {
 export interface ViewSurface {
   players: Record<Side, readonly ActorView[]>;
   ball: BallView;
+  /** Optional adjustment to the last few screen pixels between a high kick and a different-sized actor. */
+  approachKick?(point: Vec, aboveHands: Vec, progress: number): Vec;
   fieldToWorld(fx: number, fy: number): { x: number; y: number };
   /** Bodies were put somewhere new in one tick (a half's restart): the camera goes with them instead of panning. */
   cut?(): void;
@@ -94,6 +96,9 @@ export class LiveView {
   private readonly s: ViewSurface;
   /** +1 when increasing x moves right on screen. */
   private readonly screenDir: number;
+  /** Larger players need space around catches and below clamped event labels. */
+  get largePlayers(): boolean { return false; }
+
   /** The visible end of a high kick's trail between simulation ticks. */
   kickTip: (Vec & { tick: number }) | undefined;
   private contactState: ContactAnimation | null = null;

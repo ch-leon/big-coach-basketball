@@ -9,7 +9,7 @@ import { MatchArtRegistry } from '../../../scenes/matchArt';
 import { readFrame, storeFrame, type StoredFrame } from './codec';
 import { drawFrame, frameKey, type Size, type Uniform } from './frame';
 import { Primer } from './prime';
-import { inFront, soften, type Sight, type Surface } from './sight';
+import { inFront, overlap, reveal, soften, type Sight, type Surface } from './sight';
 import { FrameStore } from './store';
 
 interface Tile {
@@ -115,18 +115,23 @@ export class Tiles {
     return tile.key;
   }
 
-  protect(slot: string, sprite: Surface, ball: Sight) {
+  protect(slot: string, sprite: Surface, ball: Sight, clear?: { slot: string; sprite: Surface; scoring?: boolean }) {
     const tile = this.slots.get(slot);
     if (!tile) return;
     const a = inFront(sprite, ball);
-    if (!a && !tile.mask) return;
-    const key = a && a.x + '/' + a.y;
+    const at = clear && overlap(sprite, clear.sprite, clear.scoring);
+    if (!a && !at && !tile.mask) return;
+    const shirt = at && clear && this.slots.get(clear.slot);
+    let key = a ? a.x + '/' + a.y + (a.gathering ? '/g' : '') : '';
+    if (at && shirt) key += '/shirt/' + at.x + '/' + at.y + '/' + at.step + '/' + shirt.last;
     if (key === tile.mask) return;
     const ctx = tile.canvas.getContext(), original = tile.image;
     const then = performance.now();
-    if (a && key) {
+    if (key) {
       const scratch = this.scratch ??= ctx.createImageData(original.width, original.height);
-      if (soften(original.data, scratch.data, original.width, a)) {
+      let changed = !!a && soften(original.data, scratch.data, original.width, a);
+      if (at && shirt) changed = reveal(original.data, scratch.data, original.width, shirt.image.data, at, changed);
+      if (changed) {
         ctx.putImageData(scratch, 0, 0);
         tile.canvas.refresh();
         tile.mask = key;

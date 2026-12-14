@@ -1,6 +1,7 @@
 import { ruckPoseAt, readyPoseAt } from '../../../art/match/ruck';
 import { CENTRE, FOOT, PAINT_FOOT } from '../../../art/prototype/player';
 import type { PlayerPicture } from '../../../match/view/playerPicture';
+import { profileTuck } from './plant';
 import { stance, type CarryPose } from '../chibi/carry';
 import type { ChibiLook } from '../chibi/identity';
 import { sum, type P } from '../chibi/ink';
@@ -32,6 +33,7 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
   const source = sample.pose;
   const gathering = p.action === 'dummyHalf', ready = p.action === 'ready';
   const end = stance(a, false, p.facing);
+  if (p.facing === 'side') profileTuck(end);
   const rise = gathering ? [0, .08, .27, .53, .82, 1][p.frame] ?? 0 : 0;
   const blend = (start: P, to: P): P => [
     start[0] + rise * (to[0] - start[0]), start[1] + rise * (to[1] - start[1]),

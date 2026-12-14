@@ -50,7 +50,7 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
 export function frameKey(person: Uniform, p: PitchPicture, half: number, size: Size) {
   return person.id + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, p.left,
     p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
-    p.blink, p.breathe, p.sole?.[0], p.sole?.[1]]);
+    p.blink, p.breathe, p.jump, p.stop, p.jink, p.followThrough, p.runUp, p.scoreAge, p.scoreEntry, p.sole?.[0], p.sole?.[1]]);
 }
 
 export function hand(person: Uniform, p: PitchPicture, half: number) {

@@ -298,6 +298,7 @@ export function placePopup(
   view: PopupView,
   zoom: number,
   feet?: { x: number; y: number },
+  avoidActor = false,
 ): { x: number; y: number } {
   const z = Math.max(zoom, 1e-3);
   const half = POPUP_HALF_W / z;
@@ -323,6 +324,29 @@ export function placePopup(
     const x = right + half <= view.left + view.width ? right : feet.x - offset;
     const beside = clampPopupAnchor({ x, y: pos.y }, textH, view, z);
     if (!taken.some(box => boxesOverlap({ ...beside, h: textH }, box, half))) return beside;
+  }
+  // The large-player try word and its name line can extend into the scorer's taller art.
+  // Only that opt-in case asks for this extra clearance; saves and ordinary popups keep
+  // their established placement above the player.
+  if (feet && avoidActor) {
+    const actorHalf = 28 / z;
+    const actorTop = feet.y - 64 / z;
+    const actorBottom = feet.y + 4 / z;
+    const overlapsActor = (candidate: { x: number; y: number }): boolean => {
+      const horizontal = Math.abs(candidate.x - feet.x) < half + actorHalf;
+      const vertical = candidate.y > actorTop && candidate.y - textH < actorBottom;
+      return horizontal && vertical;
+    };
+    if (overlapsActor(pos)) {
+      const offset = half + actorHalf + gap;
+      const directions = pos.x >= feet.x ? [1, -1] : [-1, 1];
+      for (const direction of directions) {
+        const beside = clampPopupAnchor({ x: feet.x + direction * offset, y: pos.y }, textH, view, z);
+        if (overlapsActor(beside)) continue;
+        if (taken.some(box => boxesOverlap({ ...beside, h: textH }, box, half))) continue;
+        return beside;
+      }
+    }
   }
   return pos;
 }

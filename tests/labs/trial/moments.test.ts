@@ -39,9 +39,8 @@ describe('League match moments', () => {
   it('uses the real high-ball anchor on the catch, then hands the player back to travel', () => {
     for (const left of [true, false]) for (const stature of [-1, 0, 1]) {
       const wearer = { ...person, look: { ...person.look, stature } };
-      for (let frame = 0; frame < 4; frame++) {
-        const p = pic('airCatch', frame, true, left);
-        const target = highBallAnchor(wearer.look, frame);
+      const target = highBallAnchor(wearer.look);
+      for (const p of [pic('highReach', 3, false, left), pic('airCatch', 0, false, left), pic('airCatch', 0, true, left)]) {
         expect(hand(wearer, p, 0)).toEqual({ x: left ? -target.x : target.x, y: target.y });
       }
       expect(hand(wearer, pic('groundPickup', 2, true, left), 0)).toEqual({ x: left ? -PICKUP_BALL_X : PICKUP_BALL_X, y: -1.5 });

@@ -181,3 +181,11 @@ export function fist(b: PixelBuffer, at: P, angle: number, c: Colour) {
   r(s[4], 4, -9, 2);
   r(s[4], -6, -8, 2, 2);
 }
+
+export function pointingHand(b: PixelBuffer, at: P, angle: number, c: Colour) {
+  fist(b, at, angle, c);
+  const { g, l } = tools(b, 0, 0, turn(at, angle));
+  const s = c.skin;
+  g(s[3], s[0], 1, -9, 1, -20, 2, -22, 5, -22, 6, -20, 6, -8);
+  l(s[4], 2, -13, 2, -20, 4, -21);
+}
