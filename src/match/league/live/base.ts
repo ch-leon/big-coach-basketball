@@ -1,3 +1,4 @@
+import { SCUFFLE, type ScuffleRecord } from '../scuffle';
 import type { ControlInput } from '../controls';
 import { makeRng, type Rng } from '../../../utils/rng';
 import type { TeamSheet } from '../../../sim/events';
@@ -39,6 +40,8 @@ export abstract class LiveBase {
   tick = 0;
   finished = false;
   protected readonly rng: Rng;
+  protected readonly matchSeed: number;
+  protected readonly scuffles: ScuffleRecord | undefined;
   /**
    * Ball-watching's own dice (#1203), from the match seed: a match in which nobody
    * lapses is the same match, tick for tick, as with `lapse.on` at 0. `lapseDraws`
@@ -360,6 +363,8 @@ export abstract class LiveBase {
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
     // then the difficulty's edge to the player's rival (N12.2), which the spread would mostly cancel.
     [home, away] = edgeSheets(...spreadSheets(home, away), opts.difficultyEdge);
+    this.matchSeed = seed;
+    this.scuffles = opts.scuffles ?? (SCUFFLE.on ? {mode:'occasional'} : undefined);
     this.rng = makeRng(seed);
     this.lapseRng = makeRng((seed ^ LAPSE_SEED_MIX) >>> 0);
     this.firstReceiver = this.rng.next() < 0.5 ? 'home' : 'away';

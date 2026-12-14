@@ -36,7 +36,7 @@ export const BIN = {
 };
 
 /** Why he went: the detail on the `sin-bin` event. */
-export type BinReason = 'high' | 'professional' | 'repeat' | 'offside';
+export type BinReason = 'scuffle' | 'high' | 'professional' | 'repeat' | 'offside';
 
 export interface BinSituation {
   /** The penalty was a high shot. */
@@ -65,6 +65,7 @@ export function binReason(s: Pick<BinSituation, 'high' | 'own20' | 'prior'>): Bi
 }
 
 const REASON_TEXT: Readonly<Record<BinReason, string>> = {
+  scuffle: 'for the scuffle',
   high: 'for the high shot',
   professional: 'a professional foul on his own line',
   repeat: 'repeated infringements on his own line',

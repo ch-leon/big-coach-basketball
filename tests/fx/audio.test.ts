@@ -302,6 +302,17 @@ describe('AudioEngine (fake context)', () => {
     expect(fake.oscillators).toBe(4);
   });
 
+  it('plays a lab whistle from the preview mixer without touching career settings', async () => {
+    engine.setMuted(true);
+    const ctx = new FakeAudioContext();
+    const preview = new AudioEngine(ctx as unknown as AudioContext, { volume: .45, muted: false });
+    await preview.resume();
+    preview.playSfx('whistle');
+    expect(ctx.oscillators).toBeGreaterThan(0);
+    expect(getState().settings.muted).toBe(true);
+    preview.dispose();
+  });
+
   it('mutes and restores SFX while the context is running', async () => {
     await engine.resume();
     engine.setMuted(true);

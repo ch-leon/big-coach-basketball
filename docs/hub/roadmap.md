@@ -225,7 +225,7 @@ Open backlog checked on 7 Nov 2026; these are not newly scheduled:
 
 - Similar kits are hard to tell apart ([issue #340](https://github.com/ch-leon/nrl-sim/issues/340))
 - iOS and Android apps ([issue #335](https://github.com/ch-leon/nrl-sim/issues/335))
-- On-field scuffles ([issue #329](https://github.com/ch-leon/nrl-sim/issues/329))
+- On-field scuffles are playable in Labs. Check the controls, penalty frequency and scoring on a phone before switching them on for ordinary careers. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
 - Judiciary and a club lawyer ([issue #328](https://github.com/ch-leon/nrl-sim/issues/328))
 - Set plays, later phases: the live tray and pop-ups, rival plays and the balance pass ([issue #326](https://github.com/ch-leon/nrl-sim/issues/326); phases 1 and 2 merged)
 - League progression and seasonal competition choice ([issue #323](https://github.com/ch-leon/nrl-sim/issues/323); expanded approved design in Now)

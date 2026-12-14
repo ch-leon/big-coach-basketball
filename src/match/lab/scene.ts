@@ -30,10 +30,13 @@ import type { LabController } from './controller';
 import { MATCH_PREVIEW } from '../preview';
 import { blendPace, KeyMoments, playbackPace } from '../view/livePlayback';
 import { NINES } from '../league/rules';
+import { showHandbags, type HandbagsHandle } from '../../ui/handbags';
+import type { ScuffleRecord } from '../league/scuffle';
 import type { LiveSim } from '../league/live';
 import type { WindDirection } from '../league/weather';
 
 export interface LabSceneData {
+  scuffles?: ScuffleRecord;
   home: TeamSheet;
   away: TeamSheet;
   controller: LabController;
@@ -65,6 +68,7 @@ export class LabScene extends MatchScene {
   private closeupUntil = 0;
   /** The walk-off plays on after the full-time whistle stops the sim (#675). */
   private readonly breakClock = new BreakClock();
+  private labScuffles: ScuffleRecord | undefined;
   private previewPace = 1;
   private previewMoments = new KeyMoments();
   private previewTick = 0;
@@ -76,6 +80,7 @@ export class LabScene extends MatchScene {
 
   override init(data: LabSceneData): void {
     super.init({ home: data.home, away: data.away, ...(data.weather ? { weather: data.weather } : {}) });
+    this.labScuffles = data.scuffles;
     this.controller = data.controller;
     this.createView = data.createView;
     this.ids = { home: data.home.clubId, away: data.away.clubId };
@@ -101,6 +106,19 @@ export class LabScene extends MatchScene {
     const r = this.controller.runner;
     this.duelSim = r.current;
     r.onEvents = (events) => this.onSimEvents(events);
+    const record = this.labScuffles;
+    let scuffle: HandbagsHandle | undefined;
+    if (record) r.onStep = () => {
+      const prompt = (r.current as LiveSim).pendingScuffle;
+      if (!prompt || scuffle || record.decision?.tick === prompt.tick) return;
+      const playing = r.playing;
+      r.pause();
+      scuffle = showHandbags({
+        ...this.sheets, side:'home', prompt,
+        save:winner => { record.decision = {tick:prompt.tick, winner}; return true; },
+        resume:() => { scuffle = undefined; if (playing) r.play(); },
+      });
+    };
     const onVisibility = (): void => {
       if (MATCH_PREVIEW && document.hidden && r.playing) {
         this.controller.watchClock?.invalidate();
@@ -126,6 +144,8 @@ export class LabScene extends MatchScene {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.cut, this);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
+      r.onStep = null;
+      scuffle?.close();
       r.onEvents = null;
       this.popups?.destroy();
       this.popups = null;

@@ -318,6 +318,7 @@ export abstract class LiveContact extends LivePenalties {
     if (freshCarrier) c.impact!.carryContested = true;
     const freshTackler = this.spendImpactTackle(t, c);
     if (freshCarrier !== freshTackler) tr.mods.edge = (tr.mods.edge ?? 0) + (freshCarrier ? 1 : -1) * BENCH.impact.contestEdge;
+    if (this.scuffles) tr.mods.broken = (tr.mods.broken ?? 0) + this.scuffleLift(c.side);
     const outcome = resolveContest(c.stats, t.stats, this.rng.next(), sit, tr.mods);
     const credit = announce(tr.credit[outcome]);
     // Contact costs both men legs, whatever happens.
@@ -395,6 +396,7 @@ export abstract class LiveContact extends LivePenalties {
     if (this.rng.next() < PENALTY.highShot + PENALTY.highShotHothead * hot) {
       this.lock(c, 'tackled', LIVE.contactTicks + LIVE.downTicks);
       this.lock(t, 'tackle', LIVE.contactTicks);
+      if (this.scuffles && this.offerScuffle(t, c, 'high')) return;
       this.penalize(c.body.pos, `${t.name} — high shot`, t, 'high', hot > 0 ? announce(t.traits.find((x) => x.id === 'hothead')) : undefined);
       return;
     }
@@ -437,6 +439,7 @@ export abstract class LiveContact extends LivePenalties {
       // Smashed backwards at contact: no wrestle, he is down.
       this.emit('big-hit', `${t.name} smashes ${c.name} backwards!`, t, credit);
       this.tagContact(c, [t]);
+      if (this.scuffles && this.offerScuffle(t, c, 'big-hit')) return;
       const drive = scale(back, LIVE.driveBack);
       this.lock(c, 'tackled', LIVE.contactTicks, add(c.body.pos, drive));
       this.lock(t, 'tackle', LIVE.contactTicks, add(t.body.pos, drive));
@@ -595,6 +598,7 @@ export abstract class LiveContact extends LivePenalties {
       return false;
     }
     const t = this.players[ph.tackler]!;
+    if (this.scuffles && men.length > 1 && this.offerScuffle(t, c, 'ruck')) return false;
     const help = men.length > 1 ? ` (${men.length} men)` : '';
     const after = w.metres >= 1 ? ` after ${w.metres.toFixed(1)} m` : '';
     this.emit('tackle', ph.wreck > 0 ? `${t.name} hangs on as ${c.name} drives through the tackle${after}` : `${t.name} wraps up ${c.name}${after}${help}`, t, ph.wreck > 0 ? announce(c.traits.find((x) => x.id === 'wreckingBall')) : undefined);

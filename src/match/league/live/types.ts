@@ -222,6 +222,7 @@ export const KICK_TEXT: Readonly<Record<KickChoice, (name: string) => string>> =
 };
 
 export interface LiveOptions {
+  scuffles?: import('../scuffle').ScuffleRecord;
   controls?: ControlInput[] | undefined;
   /** Track the touch judges' presentation positions for a watched match or replay. */
   touchJudges?: boolean;

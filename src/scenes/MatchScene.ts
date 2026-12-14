@@ -52,6 +52,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
+import { showHandbags, type HandbagsHandle } from '../ui/handbags';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
@@ -637,6 +638,7 @@ export class MatchScene extends Phaser.Scene {
         ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}),
         calls: live.calls ?? [],
         controls: live.controls ?? [],
+        ...(live.scuffles ? { scuffles:live.scuffles } : {}),
         ...(experimentOn('match-controls') && live.planSide ? { controlsSide: live.planSide } : {}),
         ...(live.planSide ? { restartSide: live.planSide } : {}),
         ...(live.plans ? { plans: live.plans } : {}),
@@ -718,6 +720,7 @@ export class MatchScene extends Phaser.Scene {
       this.refreshPlan();
     }
     this.refreshRestartKick();
+    this.refreshScuffle();
 
     this.updateReadability(delta);
 
@@ -1719,6 +1722,23 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── Restart kick selection ────────────────────────────────────────────────
+  private scuffleCard: HandbagsHandle | null = null;
+
+  private refreshScuffle(): void {
+    const pb = this.playback;
+    if (this.scuffleCard || this.finished || !(pb instanceof LivePlayback) || this.sheet) return;
+    const prompt = pb.scufflePrompt;
+    if (!prompt) return;
+    pb.hold();
+    this.toggleTray(false);
+    this.scuffleCard = showHandbags({
+      prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
+      save:winner => pb.recordScuffle(winner),
+      whistle:() => initAudio().playSfx('whistle'),
+      resume:() => { this.scuffleCard = null; pb.release(); },
+    });
+  }
+
   private restartCard: PlanCardHandle | null = null;
 
   private refreshRestartKick(): void {
@@ -1879,6 +1899,8 @@ export class MatchScene extends Phaser.Scene {
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
+    this.scuffleCard?.close();
+    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     if (this.controlsEl) {
@@ -1960,6 +1982,8 @@ export class MatchScene extends Phaser.Scene {
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
+    this.scuffleCard?.close();
+    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     this.settingsWatch?.disconnect();

@@ -25,6 +25,7 @@ export interface LiveMatchData {
   /** Plan changes already made at the breaks (N11). */
   plans?: PlanInput[];
   controls?: ControlInput[];
+  scuffles?: import('../match/league/scuffle').ScuffleRecord;
   resumeAt?: number;
   /** The selected speed from this match's progress record. */
   playbackSpeed?: PlaybackSpeed;

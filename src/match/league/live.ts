@@ -81,6 +81,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     this.observeRivalPlay();
     this.tick++;
     this.events = [];
+    if (this.pendingScuffle) this.settleScuffle();
     const beforeSide = this.attacking;
     const beforeTackles = this.tackles;
     // Labs: match controls (Leon, 30 Oct). One pending intent per attacking side.
@@ -157,6 +158,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       default:
         break;
     }
+    if (this.pendingScuffle) return; // The whistle froze the ball and both clocks.
     // Fresh legs (#367): one test a tick, and nothing more, until a coach calls it.
     if (this.freshLegs.home.pending || this.freshLegs.away.pending) this.landFreshLegs();
     this.prepareAttackShape();

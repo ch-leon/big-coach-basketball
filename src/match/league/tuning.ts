@@ -36,6 +36,7 @@ import { HELD_UP, WRESTLE } from './wrestle';
 import { GOAL_LINE_STAND } from './goalLineStand';
 import { CORNER_COVER } from './cornerCover';
 import { LAPSE } from './lapse';
+import { SCUFFLE } from './scuffle';
 import { BIN } from './sinbin';
 import { PLAYS, POSTS_CHARGE } from './plays';
 import { DIFFICULTIES, DIFFICULTY } from '../../config';
@@ -104,6 +105,7 @@ export const KNOBS = {
   breaks: BREAKS,
   goals: GOALS,
   bin: BIN,
+  scuffle: SCUFFLE,
   plays: PLAYS,
   postsCharge: POSTS_CHARGE,
   difficulty: DIFFICULTY_EDGE,

@@ -11,6 +11,7 @@
 // time, and on Save & exit, so a compatible kill that never fires pagehide loses at most
 // that much. Kept next to the save slot and cleared at full time.
 import type { Fixture, GameState } from '../core/state';
+import { isScuffleRecord, type ScuffleRecord } from '../match/league/scuffle';
 import { type ControlInput, isControlInput } from '../match/league/controls';
 import { getActiveSlot } from '../core/save';
 import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } from '../core/storage/local';
@@ -59,6 +60,7 @@ export interface LiveMatchRecord {
   /** Plan changes at the breaks (N11); absent in a record from before them. */
   plans?: PlanInput[];
   controls?: ControlInput[];
+  scuffles?: ScuffleRecord;
   tick: number;
   /** The watched speed may have changed since the career saved at the start of the week. */
   playbackSpeed?: NonNullable<GameState['settings']['playbackSpeed']>;
@@ -154,6 +156,8 @@ export function isLiveMatchRecord(x: unknown): x is LiveMatchRecord {
     && (r.halfMinutes === undefined || Number.isFinite(r.halfMinutes) && r.halfMinutes > 0)
     && Array.isArray(r.calls) && r.calls.every(isCall)
     && (r.plans === undefined || Array.isArray(r.plans) && r.plans.every(isPlan))
+    && (r.scuffles === undefined || isScuffleRecord(r.scuffles)
+      && (!r.scuffles.decision || r.scuffles.decision.tick <= r.tick))
     && (r.controls === undefined || Array.isArray(r.controls) && r.controls.every(isControlInput))
     && (r.sheets === undefined || object(r.sheets)
       && isSavedSheet(r.sheets.home, r.homeId) && isSavedSheet(r.sheets.away, r.awayId));

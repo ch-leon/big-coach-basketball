@@ -14,6 +14,7 @@ const KIND: Readonly<Record<string, MatchEventKind>> = {
   'set-start': 'set-start',
   tackle: 'tackle',
   'big-hit': 'big-hit',
+  'scuffle':'scuffle', 'scuffle-win':'scuffle-win', 'scuffle-draw':'scuffle-draw',
   'break-tackle': 'break-tackle',
   fend: 'fend',
   kick: 'kick',
@@ -69,6 +70,7 @@ export function toMatchEvent(e: SimEvent, snap: Snapshot, ids: Record<Side, stri
   const t = snap.clock ? snap.clock.minute : minuteOf(e.tick);
   const ev: MatchEvent = { t, kind, teamId: ids[side], x: Math.round(f.fx), y: Math.round(f.fy) };
   if (e.player) ev.player = e.player;
+  if (e.kind === 'scuffle' && e.detail) ev.detail = e.detail;
   if (e.cardWeekPlay) ev.cardWeekPlay = e.cardWeekPlay;
   if (e.kind === 'kick') ev.detail = KICK_DETAIL[e.detail ?? 'long'] ?? 'find-touch';
   if (e.kind === '40-20') ev.detail = '40-20';

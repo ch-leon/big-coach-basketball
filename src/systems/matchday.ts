@@ -1,3 +1,4 @@
+import { experimentOn } from '../labs/flags';
 import { withLastMatch } from './cardWeek';
 import { CARD_SPONSOR } from '../data/cards';
 import { applyMatchWeeklyFatigue } from './weeklyFatigue';
@@ -109,6 +110,9 @@ export function resumePlayerMatch(): boolean {
       live.calls = [];
       live.plans = [];
       delete live.controls;
+      // A restart replays the match from kick-off: forget the old scuffle result on both copies.
+      if (live.scuffles) live.scuffles = { mode: live.scuffles.mode };
+      if (parked.record.scuffles) parked.record.scuffles = { mode: parked.record.scuffles.mode };
       delete live.resumeAt;
       delete live.playbackSpeed;
       const restarted = { ...parked.record, calls: [], plans: [], tick: 0 };
@@ -124,6 +128,8 @@ export function resumePlayerMatch(): boolean {
     } else {
       live.calls = [...rec.calls];
       live.plans = rec.plans ? [...rec.plans] : [];
+      if (rec.scuffles) live.scuffles = parked.record.scuffles = rec.scuffles;
+      else { delete live.scuffles; delete parked.record.scuffles; }
       if (rec.controls?.length) live.controls = [...rec.controls];
       else delete live.controls;
       if (rec.tick > 0) live.resumeAt = rec.tick;
@@ -376,6 +382,7 @@ export function registerPlayerMatchSystem(): void {
     const knockout = structural ? calendarKnockout(state, fixture) : isFinalsRound(fixture.round);
     const matchOpts = {
       seed,
+      ...(experimentOn('handbags') ? { scuffles:{ mode:'occasional' as const } } : {}),
       injuryRate: difficultyMultipliers(state.settings.difficulty).injuryRate,
       ...(edge ? { difficultyEdge: edge } : {}),
       ...(state.weather ? { weather: state.weather } : {}),
@@ -415,6 +422,9 @@ export function registerPlayerMatchSystem(): void {
         ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
         halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity(!!state.cardWeek),
       };
+      // Snapshot the switch at kick-off. Reopening a match keeps that rule.
+      const scuffles = resumed ? resumed.scuffles : matchOpts.scuffles;
+      if (scuffles) record.scuffles = structuredClone(scuffles);
       if (state.cardWeek) record.sheets = { home, away };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
       if (release.checkpointed) {
@@ -449,6 +459,7 @@ export function registerPlayerMatchSystem(): void {
         ...(knockout ? { knockout: true } : {}),
         calls: record.calls,
         plans: record.plans ?? [],
+        ...(record.scuffles ? { scuffles:record.scuffles } : {}),
         ...(record.controls?.length ? { controls: record.controls } : {}),
         ...(record.tick > 0 ? { resumeAt: record.tick } : {}),
         ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),

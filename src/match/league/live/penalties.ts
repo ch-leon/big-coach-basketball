@@ -1,3 +1,5 @@
+import { SCUFFLE, autoScuffle, scuffleChance, type Scuffle } from '../scuffle';
+import { makeRng } from '../../../utils/rng';
 import { TICK_S } from '../../core/engine';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, clampToGround } from '../../core/field';
 import { bounceFlight, kickFlight } from '../../core/ball';
@@ -24,6 +26,62 @@ interface OffsideAdvantage {
 }
 
 export abstract class LivePenalties extends LiveRestarts {
+  // The incident stays at the original mark until the next simulation tick.
+  // A watched runner pauses here. A worker goes straight to the seeded verdict.
+  private incident: { prompt: Scuffle; offender: Player; victim: Player; spot: Vec } | null = null;
+  private hadScuffle = false;
+  private lift?: { side: Side; set: number };
+
+  get pendingScuffle(): Scuffle | null { return this.incident?.prompt ?? null; }
+
+  protected scuffleLift(side: Side): number {
+    if (this.lift?.side !== side) return 0;
+    // Follow the first attacking set, including when the other team won the penalty.
+    if (this.lift.set < 0) this.lift.set = this.sets[side];
+    return this.lift.set === this.sets[side] ? SCUFFLE.carry : 0;
+  }
+
+  protected offerScuffle(offender: Player, victim: Player, cause: Scuffle['cause'], scripted = false): boolean {
+    if (!this.scuffles || this.hadScuffle || this.siren || this.golden || this.advantage || this.errorAdvantage
+      || this.scuffles.mode !== (scripted ? 'scripted' : 'occasional')
+      || offender.hurt || victim.hurt || offender.side === victim.side
+      || this.binnedOf('home') >= BIN.maxOut || this.binnedOf('away') >= BIN.maxOut) return false;
+    if (!scripted) {
+      const chance = scuffleChance(cause, traitBoost(offender.traits,'hothead') + traitBoost(victim.traits,'hothead'),
+        traitBoost(offender.traits,'hitman'), this.points.home - this.points.away);
+      // Its own stream. Declining a scuffle must not change the next tackle.
+      if (makeRng((this.matchSeed ^ this.tick ^ 0x68616e64) >>> 0).next() >= chance) return false;
+    }
+    const fighter = (p: Player) => ({ key:p.key, name:p.name, strength:p.stats.strength, energy:p.energy });
+    const home = fighter(offender.side === 'home' ? offender : victim);
+    const away = fighter(offender.side === 'away' ? offender : victim);
+    const prompt = {home, away, tick:this.tick, offender:offender.side, cause,
+      automatic:autoScuffle(this.matchSeed,this.tick,home,away)};
+    this.hadScuffle = true;
+    this.incident = { prompt, offender, victim, spot:{...victim.body.pos} };
+    this.emit('scuffle', `HANDBAGS! ${offender.name} and ${victim.name} have hold of each other’s jumpers!`, offender);
+    this.events[this.events.length - 1]!.detail = cause;
+    return true;
+  }
+
+  protected settleScuffle(): void {
+    const {prompt, offender, victim, spot} = this.incident!;
+    this.incident = null;
+    const decision = this.scuffles?.decision;
+    const winner = decision?.tick === prompt.tick ? decision.winner : prompt.automatic;
+    if (winner === 'draw') this.emit('scuffle-draw', 'The ref pulls them apart. Call it a draw.', offender);
+    else {
+      const top = offender.side === winner ? offender : victim;
+      this.emit('scuffle-win', `${top.name} edges it. A lift for ${this.names[winner]}!`, top);
+      this.lift = { side:winner, set:-1 };
+    }
+    this.sendToBin(offender, 'scuffle');
+    this.sendToBin(victim, 'scuffle');
+    const high = prompt.cause === 'high';
+    this.awardPenalty(spot, high ? `${offender.name} — high shot` : `${offender.name} started the scuffle`,
+      offender, high ? 'high' : 'scuffle');
+  }
+
   // ── Penalties (2e) ────────────────────────────────────────────────────────
   protected advantage: OffsideAdvantage | null = null;
 
@@ -81,7 +139,7 @@ export abstract class LivePenalties extends LiveRestarts {
 
   /** Use the original mark, the current clock and the normal captain's choice. */
   private awardPenalty(
-    spot: Vec, why: string, culprit: Pick<Player, 'side' | 'slot' | 'name'>, kind: 'offside' | 'high' | 'kickoff',
+    spot: Vec, why: string, culprit: Pick<Player, 'side' | 'slot' | 'name'>, kind: 'offside' | 'high' | 'kickoff' | 'scuffle',
     trait?: string, bin?: { culprit: Player; reason: BinReason }, recalled = false,
   ): void {
     const offender = culprit.side;

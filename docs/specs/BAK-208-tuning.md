@@ -1090,6 +1090,33 @@ side that runs out), `tests/core/save.test.ts` (v10 → v11).
 
 ## 22. Sin bins and professional fouls (#71; BAK-206 B7)
 
+### Handbags (#329)
+
+The Labs switch snapshots the rule at kick-off. It defaults off. In the match
+lab, use `#lab?seed=54&knobs=scuffle.on:1,scuffle.bigHit:1,scuffle.high:1,scuffle.ruck:1`
+to reach it quickly. A scripted match can request one eligible incident without
+enabling any random ones. The ordinary game never draws from the scuffle stream.
+
+- `scuffle.high` 0.14, `bigHit` 0.03 and `ruck` 0.003 for a multi-defender
+  wrestle. Multiply the base by 1 plus 0.55 per Hothead, 0.25 for a Hitman
+  tackler and 0.25 within six points. Cap at one incident per match. Neither
+  side can already be at its bin limit. No advantage, siren or golden point.
+- On the phone, drag, hold Brace or tap Swing. The rival winds up for 520 ms
+  before a swing every 1.2 s. A swing lands after 130 ms and takes 670 ms to
+  reset. The whistle comes at two clean exchanges or six seconds. Ties stand.
+  Skip uses an independent draw keyed by seed and tick. A 14% draw comes first,
+  then a 50% chance plus 0.004 per point of Strength difference and 0.14 per
+  full bar of legs difference, clamped to 10–90%.
+- The referee bins both players for the usual term. A high shot keeps its
+  original mark. Otherwise the instigator gives away the penalty. A winner
+  gets one big hit on the momentum line and +0.025 to the break chance on
+  carries in its next attacking set. No lift on a draw.
+- In `20261212-130919-handbags-contact`, 128 seeds per side pairing, a 0.03
+  big-hit trigger gave 33 scuffles in even 60 v 60 games and 39 in Reapers v
+  Stingrays. Check the penalty and scoring trade-off before any wider rollout.
+
+### The ordinary bin
+
 A penalty can send the offender to the sin bin for `bin.minutes` of match clock (four: the
 same share of a 14-minute match as five was of 18; not the thirteen-a-side ten; the issue's "10 sim-minutes" was written for an
 80-minute match). The chance: a small one anywhere, more for a high shot, more inside the

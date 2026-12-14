@@ -92,6 +92,7 @@ export type MatchEventKind =
   | 'break'
   | 'tackle'
   | 'big-hit'
+  | 'scuffle' | 'scuffle-win' | 'scuffle-draw'
   | 'fend'
   | 'break-tackle'
   | 'error'
