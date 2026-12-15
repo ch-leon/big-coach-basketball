@@ -163,6 +163,18 @@ An active save needs a dated entry for every settled week since acceptance, incl
 
 Brick Wall needs support. The first credited team tackle requires the modifier to apply and a second defender to join. Commentary, the match report and Record name the teammate. A solo tackle earns no credit. In the [replay test](../../tests/ui/miniMissionCurfew.test.ts), Lachie Cobbleton and Hayden Paewai make the same stop after a restart.
 
+## Two weeks on the stairs
+
+[Issue #1362](https://github.com/ch-leon/nrl-sim/issues/1362) adds a third reply to **A week with the fitness guru** in standard League. A fit first-grader aged 21 or under must have started the last two played regular games, have no Workhorse and have room for six points on his Stamina bar.
+
+**Book the coach** and **Two weeks on the stairs** each cost $8,000 once and give Workhorse I immediately. **Save the cash** remains the default. The longer route names the likely cover and compares the same player’s XP before the session, after paying and after completing the block. In [Toby Wexbury’s season](../../tests/systems/miniMissionConditioning.test.ts) he earns 15, 18 and 19.8 XP per fit training week. With Workhorse I he gives up 36 XP each game he spends on the bench, earning 36 instead of 72 before match bonuses.
+
+**Bench him twice in three available games.** The team sheet at kick-off counts, even on a loss or Skip. A substitute can stay unused or come on later. Starting by choice or leaving him out entirely uses a chance. A forced absence or a game where every fit player must start pauses the step. If the saved substitute will start as cover, **Open Swap** suggests someone else for the vacancy. Only the remaining required bench games reserve him. A missed deadline, departure or abandonment leaves the original fee and Workhorse level in place.
+
+The second bench game grants at least Workhorse II and up to six Stamina. A higher level stays. Spending points or running a drill that cuts the remaining gain requires confirmation. If automatic spending would cut it, the weekly warning links to Settings. A selection at risk takes priority and points to the line-up.
+
+The result separates the Stamina bar from the fit training calculation. The first later training award at the club that season records the actual XP, including Young Gun and any injury penalty before recovery. Record keeps both figures after a sale or after the result leaves the twelve-entry history.
+
 ## Next steps
 
-[Two weeks on the stairs](https://github.com/ch-leon/nrl-sim/issues/1362) follows the fitness guru’s offer.
+[The fans pick](https://github.com/ch-leon/nrl-sim/issues/1363) follows **Cameras in the sheds**.

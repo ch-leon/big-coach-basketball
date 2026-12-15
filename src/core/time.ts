@@ -24,7 +24,7 @@ import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidenc
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
 import type { MiniMissionFact } from '../systems/miniMissions/progress';
 import { projectedMiniMissionSheets, settleMiniMissions } from '../systems/miniMissions/settle';
-import { MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
+import { MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type ConditioningRecord, type MiniMissionDraw, type MiniMissionSheet } from '../data/miniMissions';
 import { settleCareerCompletion } from '../systems/careerScore';
 import { settleMinorPremiership } from '../systems/minorPremiership';
 import { CLUB_CURRENCIES, weeklyProducers } from '../data/facility';
@@ -205,6 +205,7 @@ interface LeagueInterval extends IntervalCheckpoint {
   miniMissionMatch?: MiniMissionMatch;
   lessonUses?: MissionUse[];
   miniMissionTick?: MiniMissionFact;
+  conditioning?: ConditioningRecord;
   miniMissionDraw?: MiniMissionDraw;
   matchGear?: { fixture: Fixture; bootDeal?: string; whiteBoots?: string };
   afterSaved?: () => void;
@@ -248,6 +249,15 @@ export function matchLessonUses(s: GameState, fixture: Fixture, season: number):
   return structuredClone(uses.filter((l): l is MissionUse => !!l.firstUse && l.firstUse.season === season
     && l.firstUse.teamId === s.clubId && l.firstUse.competitionId === fixture.competitionId
     && l.firstUse.fixtureId === fixture.id && l.firstUse.week === fixture.slot));
+}
+
+// The first post-block award can coincide with a different mission's tick.
+// Keep its evidence independent until this interval actually settles.
+export function recordConditioningTraining(s: GameState, record: ConditioningRecord): void {
+  const interval = miniMissionOwner(s);
+  if (interval && !interval.conditioning && record.training?.week === s.week && record.season === s.season
+    && interval.source.miniMissions.conditioning?.some(c => !c.training && c.runKey === record.runKey))
+    interval.conditioning = record;
 }
 
 export function recordLeagueMiniMissionTick(s: GameState, fact: MiniMissionFact): boolean {
@@ -551,6 +561,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
   const slot = {season: settled.season, elapsedIntervals: calendar.elapsedIntervals + 1};
   const progressed = settleMiniMissions(withLessonUses(settled, interval.lessonUses), {
     ...(interval.miniMissionMatch ? {match: interval.miniMissionMatch} : {}),
+    ...(interval.conditioning ? {conditioning: interval.conditioning} : {}),
     ...(interval.miniMissionTick ? {tick: interval.miniMissionTick} : {}),
     ...(interval.miniMissionDraw ? {draw: interval.miniMissionDraw} : {}),
   });

@@ -64,11 +64,17 @@ function terms(s: GameState, offeredAt = now(s)): MiniMissionTerms {
     people: [person(ezra!), person(incumbent!)], profile: 'forwards', slot: 7 };
 }
 
-// A specialist can arrive in Week 1, before the first regular team sheet.
-function coach(s: GameState, week: number): MiniMissionTerms {
-  const eventId = `specialistCoach-s${s.season}w${week}`;
-  return { ruleVersion: 1, kind: 'specialistCoach', clubId: s.clubId, season: s.season, eventId,
-    runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 8000, people: [person(s.squad.find(p => p.age <= 21)!)] };
+// An early training offer needs no previous League sheets. Preserve an
+// unresolved curfew choice for the separate slot and ordering tests.
+function lesson(s: GameState, week: number): MiniMissionTerms {
+  const keep = s.miniMissions.choices.find(c => c.kind === 'curfew')?.playerId;
+  const players = s.squad.filter(p => p.id !== keep);
+  const [teacher,pupil] = finisherSquad({...s,squad:players});
+  s.squad = s.squad.map(p => p.id === teacher.id ? teacher : p.id === pupil.id ? pupil : p);
+  const eventId = `veteranMentor-s${s.season}w${week}`;
+  return { ruleVersion: 1, kind: 'veteranMentor', clubId: s.clubId, season: s.season, eventId,
+    runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 3000, people: [person(teacher),person(pupil)],
+    skill:'finisher', teacherLevel:2 };
 }
 
 function invite(s: GameState, t = terms(s)): GameState {
@@ -215,7 +221,7 @@ describe('mini mission save boundary (#1353)', () => {
     expect(closed.miniMissions).toEqual(empty(closed.season));
     // The migrated roster has no eligible discovery. Use its own players for
     // both the old result and the next year's first offer.
-    const t = coach(closed, 8);
+    const t = lesson(closed, 8);
     closed.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: 8,
       results: [{ terms: t, acceptedAt: 8, closedAt: 9, phase: 'ended', won: 0, used: 0, log: [], reason: 'Abandoned', reviewed: false }] };
     const picked = previewLeagueEntry(closed, closed.competitions!.leagueCareer!.accepted!.leagueId);
@@ -225,14 +231,15 @@ describe('mini mission save boundary (#1353)', () => {
     expect(next.state.miniMissions).toEqual({ ...empty(2), results: closed.miniMissions.results });
     roundTrip(next.state);
     const forged = clone(next.state);
-    rekey(forged, 'specialistCoach-s1w10');
+    rekey(forged, 'veteranMentor-s1w10');
     expect(validateInput({ ...forged }, SAVE_VERSION)).toMatch(/mini missions/);
 
     loadState(next.state);
     registerAllSystems();
     playSlot();
-    const firstDraw = invite(clone(getState()), coach(getState(), 1));
-    expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'specialistCoach-s2w1' } });
+    const nextWeek = clone(getState());
+    const firstDraw = invite(nextWeek, lesson(nextWeek, 1));
+    expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'veteranMentor-s2w1' } });
     roundTrip(firstDraw);
   });
 
@@ -343,7 +350,7 @@ describe('mini mission save boundary (#1353)', () => {
     playSlot();
     playSlot();
     const s = clone(getState());
-    const t = coach(s, 1);
+    const t = lesson(s, 1);
     s.miniMissions = { ...s.miniMissions, offered: [t.kind], lastOfferedAt: 1,
       active: { terms: t, acceptedAt: 2, phase: 'active', won: 0, used: 0, log: [] } };
     expect(s.miniMissions.sheets).toEqual([]);
@@ -367,9 +374,10 @@ describe('mini mission save boundary (#1353)', () => {
   it('frees the slot for another invitation without consuming the earned choice', async () => {
     const s = earned(await career());
     // His bench game displaced the young reserve who normally draws a discovery.
-    const pending = invite(clone(s),coach(s,now(s)));
+    const t = lesson(s,now(s));
+    const pending = invite(clone(s),t);
     s.eventDeck = pending.eventDeck;
-    s.miniMissions = { ...pending.miniMissions, offered: ['missedCurfew', 'specialistCoach'],
+    s.miniMissions = { ...pending.miniMissions, offered: ['missedCurfew', 'veteranMentor'],
       results: s.miniMissions.results, choices: s.miniMissions.choices };
     roundTrip(s);
   });
@@ -377,12 +385,12 @@ describe('mini mission save boundary (#1353)', () => {
   it('orders completed stories by offer, allowing a new decline on the closing date', async () => {
     const s = earned(await career());
     const m = s.miniMissions;
-    m.results.push({ terms: coach(s, 1), acceptedAt: 1, closedAt: 2, phase: 'ended', won: 0, used: 0,
+    m.results.push({ terms: lesson(s, 1), acceptedAt: 1, closedAt: 2, phase: 'ended', won: 0, used: 0,
       log: [], reason: 'Abandoned', reviewed: true });
-    m.offered = ['specialistCoach', 'missedCurfew', 'homesick'];
+    m.offered = ['veteranMentor', 'missedCurfew', 'homesick'];
     m.lastOfferedAt = now(s);
     roundTrip(s);
-    m.offered = ['missedCurfew', 'specialistCoach', 'homesick'];
+    m.offered = ['missedCurfew', 'veteranMentor', 'homesick'];
     expect(validateInput({ ...s }, SAVE_VERSION)).toMatch(/mini missions/);
   });
 
@@ -426,13 +434,12 @@ describe('mini mission save boundary (#1353)', () => {
     const cases: MiniMissionTerms[] = [
       { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'finisher', teacherLevel: 2, cost: 3000 },
       { ...header, kind: 'preseasonCamp', people: [a!, b!], slots: [7, 8], cost: 7000 },
-      { ...header, kind: 'specialistCoach', people: [a!], cost: 8000 },
       { ...header, kind: 'tvFeature', people: [a!, b!], votes: [vote, vote, vote] },
       { ...header, kind: 'homesick', people: [a!, b!], cost: 2000 },
       { ...header, kind: 'stormDamage', people: [a!], cost: 3000 },
       { ...header, kind: 'captainFuming', people: [a!] },
     ];
-    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'councilClinics'].sort());
+    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'specialistCoach', 'councilClinics'].sort());
     for (const id of Object.keys(MINI_MISSIONS)) expect(cardById(id)?.id).toBe(id);
     for (const t of cases) {
       t.eventId = `${t.kind}-s1w8`;

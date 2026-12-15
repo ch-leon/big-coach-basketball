@@ -7,7 +7,7 @@ import { makeRng } from '../../utils/rng';
 import { effectiveRating, isFieldable, LINEUP_SLOTS } from '../lineup';
 import { discoveryUpgrade } from '../potential';
 import { hashString } from '../rivals';
-import { regularMiniMissionGames } from './facts';
+import { hasRecentMiniMissionSheets } from './facts';
 import { miniMissionBars } from './participants';
 import type { MiniMissionVariant } from './variants';
 
@@ -44,13 +44,7 @@ function qualified(s: GameState, player: Player, incumbent: Player, slot: number
 export const discovery: MiniMissionVariant = {
   options(s,base) {
     const {sheets} = s.miniMissions;
-    const season = s.competitions?.leagueCareer?.accepted;
-    if (!season || sheets.length !== 2 || s.cardWeek) return [];
-    // The draw sees the accepted match before the interval cursor moves on.
-    const recent = regularMiniMissionGames(s).filter(f => f.status === 'completed' && f.result && f.result.decider !== 'forfeit')
-      .sort((a,b) => a.slot! - b.slot!).slice(-2);
-    if (!sheets.every((sheet,i) => recent[i]?.id === sheet.fixtureId && recent[i].competitionId === sheet.competitionId
-      && season.startInterval + recent[i].slot! === sheet.slot)) return [];
+    if (s.cardWeek || !hasRecentMiniMissionSheets(s)) return [];
     const options: MiniMissionTerms[] = [];
     for (const player of s.squad) {
       if (!discovered(s,player.id)) continue;

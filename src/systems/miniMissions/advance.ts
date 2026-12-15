@@ -2,6 +2,7 @@
 // drive Swap also decide whether this particular advance needs the coach.
 import type { GameState } from '../../core/state';
 import { MINI_MISSIONS } from '../../data/miniMissions';
+import { ROMAN, traitLevel } from '../../data/traits';
 import { curfewLabels } from './curfew';
 import { automaticSpendWarning } from './headroom';
 import { miniMissionSelectionView } from './selection';
@@ -9,7 +10,7 @@ import { miniMissionView } from './view';
 
 function activeRisk(s: GameState, bulk: boolean) {
   const run = s.miniMissions?.active;
-  if ((run?.terms.kind !== 'unhappyTalk' && run?.terms.kind !== 'rivalUnsettled' && run?.terms.kind !== 'missedCurfew') || s.cardWeek || s.sacked || s.competitions?.leagueCareer?.phase !== 'active') return;
+  if ((run?.terms.kind !== 'unhappyTalk' && run?.terms.kind !== 'rivalUnsettled' && run?.terms.kind !== 'missedCurfew' && run?.terms.kind !== 'specialistCoach') || s.cardWeek || s.sacked || s.competitions?.leagueCareer?.phase !== 'active') return;
   const selection = miniMissionSelectionView(s,run);
   const lineup = selection.irreversible || bulk && selection.spendsSpare;
   const spending = automaticSpendWarning(s,selection);
@@ -21,10 +22,13 @@ function activeRisk(s: GameState, bulk: boolean) {
   const where = subject.starting ? `starting at ${subject.position}` : subject.position === 'bench' ? 'on the bench' : 'out of the side';
   const recruit = v.people[0];
   const who = subject.id === recruit.id ? 'He' : recruit.name;
+  const workhorse = kind === 'specialistCoach' && traitLevel(recruit.player?.traits,'workhorse');
   const consequence = v.irreversible
     ? kind === 'missedCurfew' ? 'Mission ends. He loses the trait choice. No extra ban.'
+      : workhorse ? `Mission ends. He keeps Workhorse ${ROMAN[workhorse]} and misses the conditioning reward.`
       : kind === 'rivalUnsettled' ? `Mission ends. ${who} stays signed without full fit or the stat gains.`
       : `The breakthrough ends at ${v.earned}/${v.target}. No ability or potential boost.`
+    : kind === 'specialistCoach' ? 'This uses the last spare game. He must be on the bench every game left.'
     : `This uses the last spare game. ${who} must start every game left.`;
   const instruction = v.stage === 'beside' ? `First step only · ${v.instruction}`
     : spending && v.stage === 'prop' ? 'Start him at prop' : v.instruction;

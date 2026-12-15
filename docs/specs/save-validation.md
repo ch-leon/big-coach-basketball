@@ -67,6 +67,14 @@ A malformed play leaves the match result intact without awarding credit.
 League reconstructs earlier plays from the week-start save and parked
 match inputs on resume. Saved Card Week teams cannot carry lesson claims.
 
+[Two weeks on the stairs](club-mini-missions.md#two-weeks-on-the-stairs)
+requires the signed Stamina value, ceiling, two recent starts and the $8,000
+fee. A completed run has one permanent record of the player, award week,
+original bar and Workhorse level. The first later training report must match
+the weekly XP calculation. Rival development can lower even a young
+player’s Stamina, so only compare today’s bar with the award while his
+spell at the club remains unbroken and he is under 31.
+
 ## Outcomes
 
 | Outcome | Handling |

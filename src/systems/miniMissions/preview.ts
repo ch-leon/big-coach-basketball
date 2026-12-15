@@ -10,12 +10,13 @@ import { applyEffects, bookDecision, consumeDecision, eventAvailable, resolveEve
 import { signingFee } from '../freeagency';
 import { transferCommitments } from '../playerTransfers';
 import { wornGear } from '../gear';
-import { effectiveRating, LINEUP_SLOTS, resolveLineup } from '../lineup';
+import { effectiveRating, LINEUP_SLOTS, placeAt, resolveLineup } from '../lineup';
 import { lessonPrice } from '../training';
 import { awayPlayerIds } from '../playerAvailability';
 import { miniMissionSelection } from './offers';
+import { conditioningPrice } from './conditioning';
 import { curfewCover } from './curfew';
-import { projectedMissionPlayers } from './selection';
+import { miniMissionBenchSwap, miniMissionSelectionView, projectedMissionPlayers, type MiniMissionSelection } from './selection';
 import { closeMiniMission, miniMissionRoster } from './participants';
 import { validMiniMissions } from './validation';
 import { miniMissionVariant, type MiniMissionVariant } from './variants';
@@ -41,6 +42,22 @@ function acceptDecision(s: GameState, t: MiniMissionTerms, variant: MiniMissionV
   });
   if (t.cost) applied.money.push({ amount: -t.cost, reason: `event: ${card.title}` });
   return applied;
+}
+
+// Compare the suggested saved-seat edit against the actual paid kick-off
+// forecast. A substitute already pulled into the nine needs a different cover.
+function benchCover(s: GameState, side: MiniMissionSelection, id: string) {
+  if (side.bench.includes(id)) return 'Already on the bench. Nobody moves.';
+  const swap = miniMissionBenchSwap(s,side,id);
+  const selected = 'cover' in swap ? swap.cover.id : id;
+  const lineup = placeAt(s.lineup,swap.spot,selected,side.absences);
+  const after = resolveLineup(lineup,side.squad,side.absences);
+  const slot = side.starters.indexOf(id);
+  const starter = after.starters[slot];
+  if (starter && starter.id !== id) return `${starter.name} covers ${LINEUP_SLOTS[slot]}.`;
+  const out = side.squad.find(p => side.bench.includes(p.id) && !after.bench.some(b => b.id === p.id));
+  if (out) return `${out.name} gives up his bench place.`;
+  return side.blocked ?? 'A bench place is open.';
 }
 
 export function quoteMiniMission(s: GameState, eventId: string, choice: number | MiniMissionTerms = 0) {
@@ -77,7 +94,9 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
   const booked = bookDecision(applied);
   const after = booked.state;
   if (s.money - after.money !== terms.cost) return refuse('unavailable', 'The price has changed.');
-  const {away,squad} = terms.kind === 'missedCurfew' ? projectedMissionPlayers(s,'league') : {away:awayPlayerIds(s),squad:s.squad};
+  const paidSide = terms.kind === 'specialistCoach' ? miniMissionSelectionView(after,selection.run) : undefined;
+  const {away,squad} = paidSide ? {away:paidSide.absences,squad:paidSide.squad}
+    : terms.kind === 'missedCurfew' ? projectedMissionPlayers(s,'league') : {away:awayPlayerIds(s),squad:s.squad};
   const lineup = resolveLineup(s.lineup,squad,away);
   const cover = terms.kind === 'missedCurfew'
     ? curfewCover(squad.find(p => p.id === terms.people[0].id)!,lineup,
@@ -97,6 +116,8 @@ export function quoteMiniMission(s: GameState, eventId: string, choice: number |
     ...(cover ? {cover,curfew:selection.run.curfew} : {}),
     ...(terms.kind === 'rivalUnsettled' ? { transfer:transferCommitments(s,s.clubId,people[0].before)
       .map(row => ({...row,before:commitment(s.squad,row.season)})) } : {}),
+    ...(paidSide ? {conditioning:{...conditioningPrice(s,people[0].before,people[0].after),
+      cover:benchCover(after,paidSide,people[0].after.id)}} : {}),
     ...(terms.kind === 'veteranMentor' ? { lesson:lessonPrice(s,people[1].before) } : {}),
     action: 'start' as const, eventId, option, options, terms, people, dates: selection.dates,
     starters: lineup.starters, bench: lineup.bench, cost: terms.cost, balanceAfter: after.money,

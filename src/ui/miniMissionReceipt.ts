@@ -4,7 +4,8 @@ import { bus } from '../core/events';
 import { pendingLeagueSaveProblem } from '../core/save';
 import { getState, type Fixture, type GameState } from '../core/state';
 import { pendingMiniMissionKey } from '../core/time';
-import { findMiniMission, miniMissionView } from '../systems/miniMissions/view';
+import { conditioningTrainingText } from '../systems/miniMissions/conditioning';
+import { findMiniMission, miniMissionView, type MiniMissionProgress } from '../systems/miniMissions/view';
 import { button, el } from './dom';
 import { lessonProgress, miniMissionCount, miniMissionLink, miniMissionOwner, miniMissionTime, openMiniMission, type MiniMissionOrigin } from './miniMission';
 
@@ -52,17 +53,35 @@ export function miniMissionReport(fixture: MissionFixture | undefined, route: Mi
   return {row, off};
 }
 
-export interface MiniMissionUpdate { key: string; text: string }
+export interface MiniMissionUpdate { key: string; text: string; training?: { key: string; text: string } }
 
 /** The week covers a range when advancing several dates. Show one latest total
- * and the next instruction, with the full sequence still available in the log. */
+ * and the next instruction, with the full sequence still available in the log.
+ * A trainee's first award after conditioning joins its own receipt, or gets a
+ * separate link when another mission reported the same week. */
 export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMissionUpdate | undefined {
   if (since === undefined || !s.miniMissions || pendingLeagueSaveProblem()) return;
   const m = s.miniMissions;
   const run = m.active?.log.some(e => e.slot > since) ? m.active : m.results.find(r => r.closedAt > since);
-  if (!run) return;
+  const start = s.competitions?.leagueCareer?.accepted?.startInterval;
+  const block = m.conditioning?.find(c => c.season === s.season && c.training && start !== undefined && start+c.training.week > since);
+  const training = block && conditioningTrainingText(block);
+  const award = block && {key:block.runKey,text:`${block.player.name} · ${training}`};
+  if (!run) return award;
+  const update = runUpdate(s,run);
+  if (!award) return update;
+  return award.key === update.key ? {...update,text:`${update.text} · ${training}`} : {...update,training:award};
+}
+
+function runUpdate(s: GameState, run: MiniMissionProgress): MiniMissionUpdate {
+  const m = s.miniMissions;
   const v = miniMissionView(s,run);
   const progress = miniMissionCount(v);
+  if (run.terms.kind === 'specialistCoach') {
+    const next = v.remaining === 1 ? 'He must be on the bench next game.'
+      : v.status === 'Final chance' ? 'He needs both bench games.' : `${miniMissionTime(v)}.`;
+    return {key:run.terms.runKey,text:`${progress} bench games · ${v.outcome ?? `${v.last?.reason ?? ''} ${next}`}`};
+  }
   if (run.terms.kind === 'missedCurfew') {
     const note = v.outcome ?? `${v.last?.reason ?? ''} ${v.instruction}.`;
     return {key:run.terms.runKey,text:`${progress} · ${note}`};
@@ -98,6 +117,9 @@ export function miniMissionWeekUpdate(s: GameState, since?: number): MiniMission
 
 export function miniMissionWeekLine(update?: MiniMissionUpdate): HTMLElement[] {
   if (!update) return [];
-  const run = findMiniMission(getState(),update.key);
-  return run ? [miniMissionLink(run, update.text, 'data-mini-week')] : [];
+  const s = getState();
+  return [update,...update.training ? [update.training] : []].flatMap(({key,text}) => {
+    const run = findMiniMission(s,key);
+    return run ? [miniMissionLink(run, text, 'data-mini-week')] : [];
+  });
 }

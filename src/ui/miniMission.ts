@@ -90,6 +90,11 @@ function shortNext(v: MiniMissionView) {
   }
   if (v.choice || v.blocked) return v.next;
   if (v.outcome) return `${v.status} · View log`;
+  if (v.stage === 'bench' && v.subject && v.run.terms.kind === 'specialistCoach') {
+    const name = v.subject.name.split(' ')[0];
+    if (v.projected > v.earned) return `${name} on bench · Ready`;
+    return `${name} ${v.subject.starting ? 'starting' : 'left out'} · Bench him`;
+  }
   if (v.stage === 'start' && v.subject) {
     const name = v.subject.name.split(' ')[0];
     if (v.projected > v.earned) return `${name} starting · Ready`;

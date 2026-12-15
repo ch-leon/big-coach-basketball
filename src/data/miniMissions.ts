@@ -49,7 +49,7 @@ export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'lock' | 'second-row'; deal: NonNullable<Player['deal']> }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: CurfewSource; to: CurfewTarget; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }
-  | { kind: 'specialistCoach'; people: [MiniMissionPerson] }
+  | { kind: 'specialistCoach'; people: [MiniMissionPerson]; stamina: number; ceiling: number }
   | { kind: 'tvFeature'; people: MiniMissionPerson[]; votes: [MiniMissionVote, MiniMissionVote, MiniMissionVote] }
   | { kind: 'homesick'; people: Pair }
   | { kind: 'stormDamage'; people: [MiniMissionPerson] | Pair }
@@ -122,7 +122,16 @@ export interface MiniMissionLesson {
   skill: LessonSkill; xp: number;
   firstUse?: import('../sim/events').MissionEvidence & { opponent: string };
 }
+export type ConditioningTerms = Extract<MiniMissionTerms, {kind:'specialistCoach'}>;
+/** Freeze the bars immediately before payout. Training is the first subsequent
+ * ordinary club award, separate from XP for appearing or making plays. */
+export interface ConditioningRecord {
+  runKey: string; season: number; week: number; player: MiniMissionPerson;
+  stamina: number; ceiling: number; level: TraitLevel; youngGun: boolean;
+  training?: {week:number; level:TraitLevel; youngGun:boolean; injured:boolean; xp:number};
+}
 export interface MiniMissionsState {
+  conditioning?: ConditioningRecord[];
   exchanges?: CurfewExchange[];
   discoveries?: MiniMissionDiscovery[];
   lessons?: MiniMissionLesson[];

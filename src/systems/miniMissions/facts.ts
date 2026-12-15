@@ -42,6 +42,17 @@ export function regularMiniMissionGames(s: GameState): CompetitionFixture[] {
     && instance.definition.stages.some(stage => stage.id === f.stageId && stage.kind === 'league'));
 }
 
+// Draws can see today's accepted game before the calendar advances.
+export function hasRecentMiniMissionSheets(s: GameState) {
+  const {sheets} = s.miniMissions;
+  const season = s.competitions?.leagueCareer?.accepted;
+  if (!season || sheets.length !== 2) return false;
+  const recent = regularMiniMissionGames(s).filter(f => f.status === 'completed' && f.result && f.result.decider !== 'forfeit')
+    .sort((a,b) => a.slot! - b.slot!).slice(-2);
+  return sheets.every((sheet,i) => recent[i]?.id === sheet.fixtureId && recent[i].competitionId === sheet.competitionId
+    && season.startInterval + recent[i].slot! === sheet.slot);
+}
+
 /** Freeze the actual kick-off sheet. Short rosters are packed, so retain the
  * resolved slot to distinguish the two wings when one of them is empty. */
 export function miniMissionKickoff(s: GameState, fixture: Fixture, own: TeamSheet, picked: Resolved,
@@ -111,7 +122,7 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
     : !authorised && match.unavailable.includes(id) ? player : undefined;
   if (unavailable) return fact('pause', `${unavailable.name} was unavailable at kick-off.`);
   const position = LINEUP_SLOTS[starters.indexOf(id)];
-  if (position && t.kind === 'missedCurfew') {
+  if (position && (goal === 'bench' || goal === 'out')) {
     const forced = forcedStarterReason(goal,starters.filter(Boolean).length + bench.length);
     if (forced === 'noCover') return fact('pause',`${name} was the only fit player.`);
     if (forced === 'noBench') return fact('pause', 'No bench. Every available player had to start.');

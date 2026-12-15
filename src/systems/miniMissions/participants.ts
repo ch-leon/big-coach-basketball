@@ -39,6 +39,7 @@ export function clubsAt(s: GameState, id: string, season: number, week: number, 
 export function requiredMiniMissionPeople(t: MiniMissionTerms, won = 0, used = 0): MiniMissionPerson[] {
   switch (t.kind) {
     case 'unhappyTalk': return [t.people[0]];
+    case 'specialistCoach': return won < 2 ? t.people : [];
     case 'rivalUnsettled': return won ? [t.people[0]] : t.people;
     case 'homesick': return won >= 2 ? [t.people[0]] : t.people;
     case 'stormDamage': case 'councilClinics': return t.people.slice(won);

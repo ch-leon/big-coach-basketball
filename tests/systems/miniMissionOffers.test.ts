@@ -23,6 +23,8 @@ import { captureMissionPreview, confirmMission } from '../../src/systems/mission
 import { captureMiniMissionPreview, captureMiniMissionAbandon, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionDiscoveryCandidate, miniMissionDiscoveryRoll, miniMissionPreference } from '../../src/systems/miniMissions/offers';
 import { previewMiniMission } from '../../src/systems/miniMissions/preview';
+import { applyGear, grantClubGear, previewGear } from '../../src/systems/gear';
+import { conditioning } from '../../src/systems/miniMissions/conditioning';
 import { conversion } from '../../src/systems/miniMissions/conversion';
 import { curfew } from '../../src/systems/miniMissions/curfew';
 import * as variants from '../../src/systems/miniMissions/variants';
@@ -50,14 +52,13 @@ function reload() {
 // Test-only stories. No developer override or production registration.
 function stories(...kinds: MiniMissionKind[]) {
   return vi.spyOn(variants, 'miniMissionVariant').mockImplementation(kind => !kinds.includes(kind) ? undefined
-    : kind === 'rivalUnsettled' ? conversion : kind === 'missedCurfew' ? curfew : {
+    : kind === 'specialistCoach' ? conditioning : kind === 'rivalUnsettled' ? conversion : kind === 'missedCurfew' ? curfew : {
     options(s, base): MiniMissionTerms[] {
       const [a,b,c] = s.squad;
       switch (kind) {
         case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
         case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
-        case 'specialistCoach': return [{ ...base, kind, cost: 8000, people: [person(b)] }];
         case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'prop',
           prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
         default: return [];
@@ -79,7 +80,14 @@ async function discoveryCareer() {
 
 async function ready(kind?: MiniMissionKind, week = 1) {
   if (kind === 'unhappyTalk') await discoveryCareer();
-  else await leagueCareer();
+  else if (kind === 'specialistCoach') {
+    await leagueCareer(1);
+    const squad = [...getState().squad];
+    const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
+    [squad[1],squad[rhys]] = [squad[rhys],squad[1]];
+    setState({squad});
+    stories();
+  } else await leagueCareer();
   while (getState().week < week) playSlot();
   const s = getState();
   setState({ money: 150000, squad: s.squad.map((p,i) => i === 1 ? { ...p, age: 20, traits: [], morale: 33 }
@@ -87,9 +95,15 @@ async function ready(kind?: MiniMissionKind, week = 1) {
     miniMissions: { ...s.miniMissions, eligibleDrawsPassed: 2 } });
   return getState();
 }
-async function offered(kind: MiniMissionKind = 'unhappyTalk', week = kind === 'unhappyTalk' ? 6 : 1) {
+async function offered(kind: MiniMissionKind = 'unhappyTalk', week = kind === 'unhappyTalk' || kind === 'specialistCoach' ? 6 : 1) {
   const prepared = await ready(kind, week);
-  if (kind === 'missedCurfew') setState({squad:prepared.squad.map((p,i) => i === 1 ? {...p,traits:[{id:'hothead',level:1}]} : p)});
+  if (kind === 'missedCurfew') setState({squad:prepared.squad.map((p,i) => i === 1 ? {...p,traits:[{id:'hothead',level:1}]} : {...p,traits:[]})});
+  if (kind === 'missedCurfew' && week > 1) {
+    const s = grantClubGear(getState(),'quietMouthguard');
+    const gear = previewGear(s,'quietMouthguard',s.squad[1].id);
+    if (!gear.ok) throw Error(gear.message);
+    setState(applyGear(s,gear.preview));
+  }
   if (kind === 'veteranMentor') setState({squad:finisherSquad(prepared)});
   stories(kind);
   playSlot();
@@ -495,6 +509,9 @@ describe('one candidate snapshot', () => {
 
   it('still requires the player for an immediate Workhorse session on a bye', async () => {
     const s = await offered('specialistCoach', 6);
+    const job = { missionId:'roundabout' as const, offeredAt:now(s), lapsesAfter:now(s)+1, why:'random' as const };
+    setState({clubLoop:{...s.clubLoop,missions:{...s.clubLoop.missions,offers:[job],
+      lastOffered:{roundabout:{season:s.season,elapsedIntervals:now(s)}}}}});
     const before = capture();
     expect(before.dates[0].week).toBe(8);
     const trip = captureMissionPreview('roundabout', s.squad[1].id);
@@ -523,9 +540,10 @@ describe('one candidate snapshot', () => {
     expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
   });
 
-  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed bench appearance', async kind => {
-    // The specialist can arrive before the camp and challenge deadlines.
-    const s = await offered('specialistCoach',kind === 'camp' ? 3 : 4);
+  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed League selection', async kind => {
+    // A protected curfew omission can arrive before these deadlines. The
+    // fitness block now needs two played League fixtures to be offered.
+    const s = await offered('missedCurfew',kind === 'camp' ? 3 : 4);
     const participantId = s.squad[1].id;
     const other = s.squad[0].id;
     const week = s.week + 1;
@@ -552,10 +570,10 @@ describe('one candidate snapshot', () => {
 
     expect(confirmMiniMission(before).ok).toBe(true);
     const active = getState();
-    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Two weeks on the stairs.*Week [56]/)};
+    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the jumper back.*Week [56]/)};
     expect(book(active,participantId)).toMatchObject(refusal);
     if (kind === 'camp') {
-      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Two weeks on the stairs/);
+      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Earn the jumper back/);
       expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
     } else {
       expect(challengeEntryPreview(active,'showground',participantId)).toMatchObject(refusal);
@@ -568,7 +586,7 @@ describe('one candidate snapshot', () => {
     expect(projectCampDeparture(paused,{participantId},week).reason).toBeNull();
     // A conflict rules out only the story. The ordinary decision still works.
     setState(reserved.state);
-    expect(chooseEvent(eventId,1)).toBe(true);
+    expect(chooseEvent(eventId,0)).toBe(true);
     expect(getState().miniMissions).toMatchObject({invitation:null,active:null});
   });
 

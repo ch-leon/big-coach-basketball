@@ -16,6 +16,8 @@ In standard League, [Give me three games](club-mini-missions.md#give-me-three-ga
 
 **Curfew went missing** can offer [Earn the jumper back](club-mini-missions.md#earn-the-jumper-back) in standard League. Take the existing stand-down once, then work the youngster back into the side. The coach earns a choice of traits. Both ordinary replies still close the invitation. **Talk it through** remains the default. [#1361](https://github.com/ch-leon/nrl-sim/issues/1361)
 
+**A week with the fitness guru** can offer [Two weeks on the stairs](club-mini-missions.md#two-weeks-on-the-stairs) to a young regular starter in standard League. Both paid paths buy one Workhorse level for $8,000. On the longer path, two bench selections in three available games earn at least Workhorse II and up to six Stamina. **Save the cash** remains the default. [#1362](https://github.com/ch-leon/nrl-sim/issues/1362)
+
 ## What a choice commits
 
 - Cash, season books and the answer commit together. An unavailable paid choice leaves the other answer open. The fitness guru requires a fit eligible player below Workhorse III. The rival transfer shows the fee, lineup fit, annual salary, expiry and any queued renewal and rechecks the actual transfer terms when selected. The trip's price badge says “No upfront cost” and its incident line shows the possible bill. [Choice checks](../../src/systems/events.ts) · [Player transfers](../../src/systems/playerTransfers.ts)

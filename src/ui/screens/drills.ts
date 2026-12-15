@@ -7,7 +7,7 @@
 // who can't be picked says why. Only in League careers with Card Week off.
 
 import { bus } from '../../core/events';
-import { getState, type Player } from '../../core/state';
+import { getState, type GameState, type Player } from '../../core/state';
 import { DRILL_MAX_PLAYERS, DRILLS, drillDef, type DrillDef, type DrillId } from '../../data/drills';
 import { DRILL_PRICE_MULTIPLIER } from '../../data/economySinks';
 import { CURRENCY_LABEL, FACILITY_CATALOG } from '../../data/facility';
@@ -21,6 +21,7 @@ import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { confirmDialog } from '../parts';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
@@ -29,6 +30,15 @@ import { ensurePlayerTableStyles, posShort } from '../playerTable';
 const one = (n: number): string => (Math.round(n * 10) / 10).toFixed(1);
 /** A gain to the hundredth the rules work in, without trailing zeros past one decimal. */
 const gainText = (n: number): string => `+${Number.isInteger(n * 10) ? n.toFixed(1) : n.toFixed(2)}`;
+
+function drillSpendWarning(s: GameState, changes: readonly DrillPlayerPreview[]) {
+  for (const change of changes) {
+    const player = s.squad.find(p => p.id === change.playerId);
+    const warning = player && change.stat && missionSpendWarning(s,player,change.stat,change.after);
+    if (warning) return warning;
+  }
+  return undefined;
+}
 
 /** What the drill does to each player: "Speed +0.5" or "1 week off an injury". */
 export function drillEffectText(drill: DrillDef): string {
@@ -194,11 +204,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     const why = held?.message ?? lock ?? (!drill ? 'Pick a drill.' : !picked.length ? 'Pick one to three players.' : null);
     run.disabled = !drill || !!why;
     clear.disabled = picked.length === 0;
-    const warning = drill && !why && picked.map(id => {
-      const player = s.squad.find(p => p.id === id)!;
-      const change = drillPlayerPreview(drill,player);
-      return change.stat && missionSpendWarning(s,player,change.stat,change.after);
-    }).find(Boolean);
+    const warning = drill && !why && drillSpendWarning(s,picked.map(id => drillPlayerPreview(drill,s.squad.find(p => p.id === id)!)));
     status.textContent = message || why || warning || '';
     status.classList.toggle('nrl-drills-warn', !!message || !!warning || (!!drill && !!why && why !== 'Pick one to three players.'));
   }
@@ -206,6 +212,19 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   function runDrill(): void {
     if (!activeDrill) return;
     const captured = captureDrillPreview(activeDrill, picked);
+    const s = getState();
+    if (captured.ok && s.miniMissions.active?.terms.kind === 'specialistCoach') {
+      const warning = drillSpendWarning(s,captured.preview.players);
+      if (warning) {
+        confirmDialog({title:'Run the drill for a smaller bonus?',line:warning,cancel:'Cancel',confirm:'Run drill',
+          onConfirm:() => { if (run.isConnected && getState() === s) applySession(captured); }});
+        return;
+      }
+    }
+    applySession(captured);
+  }
+
+  function applySession(captured: ReturnType<typeof captureDrillPreview>) {
     const result = captured.ok ? confirmDrill(captured.preview) : captured;
     if (!result.ok) {
       message = result.message;

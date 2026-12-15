@@ -3,10 +3,17 @@ import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import type { GameState, Player } from '../../core/state';
 import type { CurfewTerms, MiniMissionPerson, MiniMissionUnit } from '../../data/miniMissions';
+import { xpText } from '../../systems/training';
+import type { conditioningPrice } from '../../systems/miniMissions/conditioning';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import type { MiniMissionDate } from '../../systems/miniMissions/settle';
 import { miniMissionDateLabel } from '../../systems/miniMissions/view';
 import { button, el } from '../dom';
+
+export function benchXp(price: ReturnType<typeof conditioningPrice>) {
+  return el('strong',{attrs:{'data-mini-conditioning-xp':''},
+    text:`Bench ${xpText(price.bench)} XP · Start ${xpText(price.starter)} XP · ${xpText(price.gap)} less per game before match bonuses.`});
+}
 
 export function curfewComparison(t: CurfewTerms) {
   const {from,to} = curfewLabels(t);

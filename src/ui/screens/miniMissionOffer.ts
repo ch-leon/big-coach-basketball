@@ -15,7 +15,7 @@ import { effectiveRating, LINEUP_SLOTS, playerFit } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
 import { button, closeModal, el, onDialogChange } from '../dom';
 import { miniMissionOwner } from '../miniMission';
-import { curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
+import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
 
 function optionLabel(s: GameState, t: MiniMissionTerms) {
   if (t.kind === 'missedCurfew') {
@@ -121,7 +121,17 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     const details = el('section',{class:'nrl-mini-panel'});
     if (preview) {
       const view = miniMissionView(s, { phase:'active', terms, acceptedAt:s.competitions!.calendar!.elapsedIntervals, won:0, used:0, log:[] });
-      if (terms.kind === 'missedCurfew' && preview.cover && preview.curfew) {
+      if (terms.kind === 'specialistCoach' && preview.conditioning) {
+        const {weekly,paid,finished,cover} = preview.conditioning;
+        termsPanel.append(el('strong',{attrs:{'data-mini-sacrifice':''},text:cover}),benchXp(preview.conditioning),
+          el('p',{text:'He can come on later. Starting or leaving him out uses a game. Forced absences pause the count.'}));
+        details.append(el('h3',{text:`${fmtMoney(preview.cost)} once · ${fmtMoney(preview.balanceAfter)} left`}),
+          el('p',{text:`Book the coach · Workhorse I now. Weekly XP ${xpText(weekly)} → ${xpText(paid)}. No bench commitment.`}),
+          el('strong',{class:'nrl-mini-reward',text:`Start mission · Same booking plus Workhorse II on completion. ${xpText(finished)} XP per fit week and +6 Stamina.`}),
+          el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 2
+            ? 'Both games must count.' : 'One spare game.'} If it ends early he keeps Workhorse I.`}),
+          miniDates(s,preview.dates,unit));
+      } else if (terms.kind === 'missedCurfew' && preview.cover && preview.curfew) {
         const {slot, starter, reserve, short, fewer} = preview.cover;
         const cover = starter ? `${starter.name} covers ${LINEUP_SLOTS[slot]}.` : `No cover at ${LINEUP_SLOTS[slot]}.`;
         const bench = short ? 'The side starts short.' : reserve ? `${reserve.name} comes onto the bench.`

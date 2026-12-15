@@ -47,6 +47,7 @@ import { gearIcon } from '../clubLoop';
 import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
 import { openSquadScreen } from './squad';
 import { formerClubStart, propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
+import { conditioningStamina, conditioningTrainingText } from '../../systems/miniMissions/conditioning';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { firstUseText } from '../../systems/miniMissions/evidence';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
@@ -908,6 +909,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
     } else {
       // Record: what the first view leaves out, all still here (SuperCOOKED 35, "moved off the page").
       const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
+      const block = state.miniMissions.conditioning?.find(r => r.player.id === p.id);
       const signing = learned && state.miniMissions.results.find(r => r.terms.runKey === learned.runKey);
       const first = signing && formerClubStart(state,signing);
       panel.append(
@@ -916,6 +918,8 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
           `Prop ${effectiveRating(learned.before,'prop')} → ${propUpgrade(learned.before).rating} · ${propGainText(learned.before)}`,
           {'data-player-prop-gain':''})] : []),
         ...(first ? [el('div',{class:'nrl-player-line',text:first,attrs:{'data-player-old-club':''}})] : []),
+        ...(block ? [line('Two weeks on the stairs',`S${block.season} · Week ${block.week} · ${conditioningStamina(block).text}`,
+          {'data-conditioning-history':block.runKey}),line('Training',conditioningTrainingText(block),{'data-conditioning-training':''})] : []),
         ...exchanges.map(e => {
           const {from,to} = curfewLabels(e);
           return line('Earn the jumper back',`S${e.season} · Week ${e.week} · ${from} → ${to}`

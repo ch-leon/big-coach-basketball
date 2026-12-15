@@ -4,6 +4,7 @@ import { activePack } from '../../content';
 import { playerStars, positionLabel, shownStats } from '../../data/player';
 import { effectiveRating, LINEUP_SLOTS } from '../../systems/lineup';
 import { miniMissionMember } from '../../systems/miniMissions/participants';
+import { conditioningPrice, conditioningStamina, conditioningTrainingText } from '../../systems/miniMissions/conditioning';
 import { formerClubStart } from '../../systems/miniMissions/conversion';
 import { discoveryUpgrade, potentialStars } from '../../systems/potential';
 import { MINI_MISSIONS, type MiniMissionDiscovery } from '../../data/miniMissions';
@@ -16,7 +17,7 @@ import { curfewOmissionButton, lessonProgress, miniMissionCount, miniMissionFore
 import { confirmDialog } from '../parts';
 import { openDrillsScreen } from './drills';
 import { openLineupScreen } from './lineup';
-import { curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
+import { benchXp, curfewComparison, miniDates, miniHeader, miniPerson } from './miniMissionParts';
 import { openPlayerPage } from './player';
 import './miniMission.css';
 
@@ -95,6 +96,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (!captured.ok) { notice.textContent = captured.message; return; }
     const cost = v.run.terms.kind === 'rivalUnsettled'
       ? `${v.people[0].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. He loses the prop reward.`
+      : v.run.terms.kind === 'specialistCoach' ? `The ${fmtMoney(v.cost)} stays spent. He keeps the paid Workhorse level and ordinary XP. No further upgrade or Stamina bonus.`
       : v.run.terms.kind === 'missedCurfew' ? 'The ruling stands. Any voluntary omission ends and he keeps his trait.'
       : v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
     confirmDialog({ title:`End ${v.title}?`, line:`This stops the mission at ${miniMissionCount(v)}. ${cost}`,
@@ -132,7 +134,8 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (go) go.setAttribute(`data-mini-${v.action}`,'');
     const status = el('section', {class:'nrl-mini-panel nrl-mini-progress'},
       el('div',{class:'nrl-mini-title'},
-        el('strong',{text:v.unit === 'training' ? lessonProgress(v) : `${miniMissionCount(v)} earned`, attrs:{'data-mini-earned':''}}),
+        el('strong',{text:run.terms.kind === 'specialistCoach' ? `${miniMissionCount(v)} bench games`
+          : v.unit === 'training' ? lessonProgress(v) : `${miniMissionCount(v)} earned`, attrs:{'data-mini-earned':''}}),
         el('span',{text:v.status, attrs:{'data-mini-status':v.status}})),
       el('p',{class:'nrl-mini-next', text:v.next, attrs:{'data-mini-next':''}}));
     if (active) {
@@ -168,6 +171,19 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
         status.append(el('p',{class:'nrl-mini-reward', attrs:{'data-mini-reveal':''},
           text:`Final step · ${miniMissionCount(v,v.earned-1)} → ${miniMissionCount(v)}`}));
       }
+    }
+    if (run.terms.kind === 'specialistCoach') {
+      const p = v.people[0].player;
+      if (active && p) status.append(benchXp(conditioningPrice(s,p,p)));
+      const receipt = s.miniMissions.conditioning?.find(c => c.runKey === key);
+      if (receipt) {
+        const {before,after,text} = conditioningStamina(receipt);
+        const bar = el('span',{class:'nrl-mini-bar',text,attrs:{'data-mini-stamina':p?.id ?? receipt.player.id}});
+        bar.style.setProperty('--before',`${before}%`);
+        bar.style.setProperty('--after',`${after}%`);
+        status.append(bar,el('p',{text:conditioningTrainingText(receipt),attrs:{'data-conditioning-training':''}}));
+      }
+      if (run.phase === 'ended') status.append(el('p',{text:'The paid Workhorse level and ordinary XP stay. No conditioning bonus.'}));
     }
     if (run.curfew) {
       const c = run.curfew;

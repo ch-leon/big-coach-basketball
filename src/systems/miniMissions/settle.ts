@@ -2,7 +2,7 @@ import type { GameState, Player } from '../../core/state';
 import { elapsedInterval } from '../../core/season';
 import {
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, miniMissionTickKey,
-  type MiniMissionDraw, type MiniMissionRun, type MiniMissionSheet,
+  type ConditioningRecord, type MiniMissionDraw, type MiniMissionRun, type MiniMissionSheet,
 } from '../../data/miniMissions';
 import { wornGear } from '../gear';
 import { leagueSeasonView } from '../leagueSeasonView';
@@ -13,6 +13,7 @@ import { injuryRecoveryPerWeek } from '../training';
 import { acceptedMiniMissionMatch, commitmentMatches, forcedStarterReason, miniMissionFixtureFact, type MiniMissionMatch } from './facts';
 import { teachLesson, lessonOutcome } from './mentoring';
 import { conversionAvailable, learnProp, markFormerClubStart, publishConversion } from './conversion';
+import { finishConditioning } from './conditioning';
 import { uncoverTalent } from './discovery';
 import { curfewDecision, curfewStandDown, expireCurfewChoice } from './curfew';
 import { endMiniMission, stepMiniMission, type MiniMissionFact } from './progress';
@@ -89,7 +90,7 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
       : t.people[t.kind === 'stormDamage' ? run.won + count : 0]?.id;
     const omission = goal === 'out' && id && commitmentMatches(standDown, t.runKey, elapsedInterval(s) + week - s.week, id);
     if (goal !== 'leave' && !omission && id && !available(id, week)) continue;
-    if (t.kind === 'missedCurfew' && !omission) {
+    if ((goal === 'bench' || goal === 'out') && !omission) {
       const forced = forcedStarterReason(goal,s.squad.filter(p => !p.junior && !p.departed && fit(p,week)).length);
       if (forced) {
         if (week === s.week) schedule.unplayed = forced;
@@ -132,7 +133,7 @@ export function miniMissionBookedDate(run: MiniMissionRun, dates: readonly MiniM
   });
 }
 
-interface IntervalFacts { match?: MiniMissionMatch; tick?: MiniMissionFact; draw?: MiniMissionDraw }
+interface IntervalFacts { conditioning?: ConditioningRecord; match?: MiniMissionMatch; tick?: MiniMissionFact; draw?: MiniMissionDraw }
 
 /** One pure transition on the settled calendar, before payments and close.
  * The calling interval owns both evidence and persistence. */
@@ -140,6 +141,11 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   if (s.competitions?.leagueCareer?.phase !== 'active' || s.miniMissions.season !== s.season) return s;
   const slot = elapsedInterval(s);
   const final = s.week === s.competitions!.calendar!.slots.length;
+  const report = facts.conditioning;
+  if (report && s.miniMissions.conditioning) {
+    const conditioning = s.miniMissions.conditioning.map(c => c.runKey === report.runKey && !c.training ? report : c);
+    s = {...s,miniMissions:{...s.miniMissions,conditioning}};
+  }
   const sheets = projectedMiniMissionSheets(s, facts.match);
   const expired = expireCurfewChoice(s,true);
   if (expired !== s.miniMissions) s = {...s,miniMissions:expired};
@@ -160,7 +166,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   let fact: MiniMissionFact | undefined;
   if (unit === 'league') {
     if (facts.match && sheets !== m.sheets) fact = miniMissionFixtureFact(run, facts.match);
-    if (t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew') {
+    if (t.kind === 'unhappyTalk' || t.kind === 'rivalUnsettled' || t.kind === 'missedCurfew' || t.kind === 'specialistCoach') {
       const view = leagueSeasonView(s);
       const game = view?.fixtures.find(f => f.slot === s.week
         && (f.fixture.homeId === s.clubId || f.fixture.awayId === s.clubId));
@@ -214,6 +220,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   }
   const settled = { ...s, miniMissions: { ...next, active: null, results } };
   if (t.kind === 'rivalUnsettled') return learnProp(settled,progress);
+  if (t.kind === 'specialistCoach') return finishConditioning(settled,progress);
   if (t.kind === 'veteranMentor') return teachLesson(settled,progress);
   return t.kind === 'unhappyTalk' ? uncoverTalent(settled,progress) : settled;
 }

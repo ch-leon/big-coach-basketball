@@ -17,12 +17,12 @@ import { getState, setState, type GameState, type Player, type PlacedFacility, t
 import { FACILITY_CATALOG, levelMult, type FacilityDef, type FacilityDefId } from '../data/facility';
 import { STAT_MAX, PROGRESSION } from '../config';
 import { activePack } from '../content';
-import { recordLeagueMiniMissionTick, registerTickHook, TICK_ORDER } from '../core/time';
+import { recordConditioningTraining, recordLeagueMiniMissionTick, registerTickHook, TICK_ORDER } from '../core/time';
 import { elapsedInterval } from '../core/season';
 import { miniMissionTickFact } from './miniMissions/facts';
 import { isSelectable } from './lineup';
 import { shownStats } from '../data/player';
-import { hasTrait, traitBoost, withTrait } from '../data/traits';
+import { hasTrait, traitBoost, traitLevel, withTrait } from '../data/traits';
 import { LESSON_MAX_PUPIL_AGE } from '../data/miniMissions';
 import { foldEvents, playerOfTheMatch } from './stats';
 import type { MatchResult, TeamSheet } from '../sim/events';
@@ -82,7 +82,7 @@ export function traitMult(player: Pick<Player,'traits'>): number {
 }
 
 /** Injury multiplier: injuredWeeks>0 → 0.3 else 1.0. */
-export function injuryMult(player: Player): number {
+export function injuryMult(player: Pick<Player,'injuredWeeks'>): number {
   return player.injuredWeeks > 0 ? 0.3 : 1.0;
 }
 
@@ -144,7 +144,7 @@ export function weakestStat(squad: readonly Player[]): keyof PlayerStats {
   return keys.reduce((a, b) => (mean(b) < mean(a) ? b : a));
 }
 
-function adjustedXp(player: Pick<Player, 'age' | 'traits'>, baseXp: number, facilities: readonly PlacedFacility[]) {
+export function adjustedXp(player: Pick<Player, 'age' | 'traits'>, baseXp: number, facilities: readonly PlacedFacility[]) {
   return Math.max(0, baseXp) * ageMod(player.age) * traitMult(player) * facilityXpMultiplier(facilities);
 }
 
@@ -327,7 +327,19 @@ export function trainedSquad(state: GameState, away: ReadonlySet<string>, pupilI
 /** Weekly hook (10), before injury recovery (20). */
 export function applyTraining(state: GameState): GameState {
   const away = awayPlayerIds(state);
-  setState({ squad:trainedSquad(state, away, lessonPupil(state,away)) });
+  const pupil = lessonPupil(state,away);
+  const squad = trainedSquad(state,away,pupil);
+  const record = state.miniMissions.conditioning?.find(c => !c.training && c.season === state.season);
+  if (record && !away.has(record.player.id) && pupil !== record.player.id) {
+    const p = state.squad.find(player => player.id === record.player.id);
+    const level = traitLevel(p?.traits,'workhorse');
+    // Use the pre-recovery injury and the exact award, before any match XP.
+    if (p && level) recordConditioningTraining(state,{...record,training:{
+      week:state.week,level,youngGun:hasTrait(p.traits,'youngGun'),injured:p.injuredWeeks > 0,
+      xp:adjustedXp(p,PROGRESSION.WEEKLY_XP * injuryMult(p),xpBonusFacilities(state)),
+    }});
+  }
+  setState({squad});
   return getState();
 }
 
