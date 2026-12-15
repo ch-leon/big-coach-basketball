@@ -13,13 +13,15 @@ import { roundLabel } from '../../systems/matchday';
 // then tap a player to put him there (whoever was there takes his place); tap
 // two slots to swap them. Each tile shows the man's rating as he plays that
 // slot: a man out of position plays below his rating (systems/lineup.ts,
-// tuning reference §21), in amber. Auto pick rebuilds the best side at kickoff; PLAN
-// opens the attack, defence and bench presets in a bottom sheet over it, the
-// half-time sheet's look (3r, #342); PLAYS opens the set plays taken into the
-// match in a sheet of its own (#326). Saved at once, so a side picked and then
+// tuning reference §21), in amber. Auto pick rebuilds the best side at kickoff. It is
+// MATCHDAY's first segment (#1377); Game plan (the attack, defence and bench presets,
+// #342) and Plays (the set plays taken into the match, #326) are the other two,
+// screens of their own below. Saved at once, so a side picked and then
 // the app closed is not lost. DOM UI kit only; the rules are pure and tested
 // in systems/lineup.ts. No Phaser.
 import { el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
+import { matchdayTabs } from '../dockTabs';
+import { openCoachCallsScreen } from './coachCalls';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars } from '../../data/player';
@@ -36,14 +38,13 @@ import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
   resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, learningProp, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
-import { showSquadPoints, squadMoreControl, squadPointBadge, squadPointsButton, squadTabs, squadTrainingButton, squadViewSeg } from './squad';
+import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
-import { clubLoopOn } from '../../systems/clubLoop';
 import { ensurePlayerTableStyles } from '../playerTable';
 import { PLAYS_BY_ID } from '../../data/plays';
 import { PLAYS } from '../../match/league/plays';
 import { ownedPlays, takePlay, validPlays } from '../../systems/playbook';
-import { playFitLine, playFitShort, playWhenLine, playsButtonLabel, todaysNine } from '../playbookText';
+import { playFitLine, playFitShort, playWhenLine, todaysNine } from '../playbookText';
 import { openPlaybookScreen } from './playbook';
 import { fitnessPct, openPlayerPage } from './player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
@@ -137,7 +138,7 @@ const LINEUP_CSS = `
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
-/* The header (30): Squad / Recruit, Roles and Training, the line, Pitch / List, Swap, Auto pick, ⋯. */
+/* The header (30): Lineup / Game plan / Plays, Roles, the line, Swap, Auto pick (#1377). */
 .nrl-lineup .nrl-screen-titles:has([data-lineup-roles]) > .nrl-screen-sub { min-width: 0; }
 .nrl-lineup .nrl-lineup-extras { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
@@ -253,17 +254,11 @@ const LINEUP_CSS = `
   .nrl-lineup-field { scrollbar-width: none; }
   .nrl-lineup-field::-webkit-scrollbar { display: none; }
 }
-/* The plan (#342): a bottom sheet over the dimmed Lineup, the half-time sheet's look (3r). */
-.nrl-dialog-region .nrl-modal.nrl-lineup-plan-modal {
-  align-self: flex-end;
-  width: 100%;
-  max-width: 1180px;
-  border-radius: 22px 22px 16px 16px;
-  background: var(--nrl-navy);
-  padding: 8px 24px 14px;
-}
+/* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
-.nrl-lineup-plan-grab { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--nrl-line); }
+.nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
+.nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .nrl-lineup-plan-title { flex: 0 0 auto; font-family: var(--nrl-f-label); font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-lineup-plan-sub { flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -281,23 +276,25 @@ ${PLAN_FIT_CSS}
 .nrl-lineup-plan-foot { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
 .nrl-lineup-tac-hint { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-lineup-tac-hint b { color: var(--nrl-text); font-weight: 600; }
-.nrl-lineup-plan-foot .nrl-btn-primary { flex: 0 0 auto; min-height: 48px; padding: 0 24px; font-size: 1.1875rem; }
+.nrl-lineup-plan-foot > .nrl-btn { flex: 0 0 auto; min-height: 44px; }
 @media (max-height: 440px) {
-  .nrl-dialog-region .nrl-modal.nrl-lineup-plan-modal { padding-top: 6px; padding-bottom: 8px; }
   .nrl-lineup-plan { gap: 2px; }
   .nrl-lineup-plan-rows { row-gap: 2px; }
   .nrl-lineup-plan-foot { margin-top: 0; }
   .nrl-lineup-rot-tip { display: none; }
   .nrl-lineup-rot-row .nrl-seg { max-width: 100%; }
-  .nrl-lineup-plan-grab { display: none; }
-  .nrl-lineup-plan-title { font-size: 1.375rem; }
   .nrl-lineup-plan .nrl-seg > .nrl-btn { min-height: 36px; font-size: 1rem; }
-  .nrl-lineup-plan-foot .nrl-btn-primary { min-height: 44px; }
   .nrl-lineup-tac-hint { font-size: 0.75rem; }
 }
 @media (max-height: 340px) {
-  .nrl-dialog-region .nrl-modal.nrl-lineup-plan-modal { padding-block: 3px; }
   .nrl-lineup-plan .nrl-seg { padding: 1px; }
+}
+/* A narrow upright window (#1377, a screen now): each row's label over its picks, two picks a line. */
+@media (max-width: 560px) {
+  .nrl-lineup-plan-rows { grid-template-columns: minmax(0, 1fr); }
+  .nrl-lineup-plan .nrl-lineup-tac { flex-wrap: wrap; }
+  .nrl-lineup-plan .nrl-lineup-tac > .nrl-btn { flex: 1 1 calc(50% - 4px); }
+  .nrl-lineup-rot-row .nrl-seg { flex: 1 1 auto; max-width: 100%; }
 }
 /* The Plays sheet (#326): the plays owned as rows, a numbered tick for each taken, in the order taken. */
 .nrl-lineup-plays-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px; max-height: min(52vh, 320px); max-height: min(52dvh, 320px); overflow-y: auto; overscroll-behavior: contain; }
@@ -315,10 +312,7 @@ ${PLAN_FIT_CSS}
 .nrl-lineup-play-fit.nrl-lineup-play-short { color: var(--nrl-accent); }
 .nrl-lineup-play-when { font-size: 0.6875rem; color: var(--nrl-muted); overflow-wrap: anywhere; }
 .nrl-lineup-plays-empty { margin: 4px 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
-.nrl-lineup-plays-gap { flex: 1 1 auto; }
-.nrl-lineup-plays .nrl-lineup-plan-foot .nrl-btn { min-height: 44px; }
 @media (max-width: 760px) {
-  .nrl-dialog-region .nrl-modal.nrl-lineup-plan-modal { padding: 8px 14px 12px; }
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
 }
 ${PLAN_SHEET_CSS}
@@ -347,7 +341,7 @@ function onLineupClosed(): void {
   }
   swapping = null;
   choosing = false;
-  closeModal(); // the plan or plays sheet, if it is open
+  closeModal(); // the roles picker, if it is open
 }
 
 export function pitchLanes(cardAt: (slot: number, position: Position) => HTMLElement): HTMLElement[] {
@@ -783,14 +777,13 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
   const rolesBtn = button('Roles', () => openRolesPicker(rolesBtn), { class: 'nrl-btn-outline' });
   rolesBtn.setAttribute('data-lineup-roles', '');
   // Roles lives in the title block, not the controls row, which is full at 844×390 with the safe bands.
-  const more = squadMoreControl();
-  const head = screenHead('', { lead: [squadTabs('lineup'), el('div', { class: 'nrl-lineup-extras' }, rolesBtn, ...(clubLoopOn(getState()) ? [squadTrainingButton('pitch')] : []))], sub, controls: [squadViewSeg('pitch'), swapBtn, autoBtn, more.button] });
+  const head = screenHead('', { lead: [matchdayTabs('lineup'), el('div', { class: 'nrl-lineup-extras' }, rolesBtn)], sub, controls: [swapBtn, autoBtn] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
   const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
     head, ...(fatigueHead ? [fatigueHead] : []), body);
   if (missionEdit) screen.setAttribute('data-mini-edit','');
-  openScreen(screen, () => { more.dispose(); onLineupClosed(); }, 'lineup');
+  openScreen(screen, onLineupClosed, 'lineup');
   unsub = bus.on('state:changed', render);
   const editing = missionEdit && activeMiniMission(getState());
   if (editing && editing.run.terms.runKey === missionEdit.runKey && !missionEdit.captain) {
@@ -852,10 +845,11 @@ export function shortName(name: string): string {
 }
 
 /**
- * The game plan sheet (N11, #342): attack, defence and the bench rotation, over whatever is
- * open. Its state follows the save while it is open. Opened from the Squad's ⋯ menu.
+ * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): attack, defence and the bench
+ * rotation. Each pick is kept as it is tapped, and the screen follows the save while it is
+ * open. Coach calls ▸ opens the calls the coach can make in the match.
  */
-export function openPlanSheet(): void {
+export function openPlanScreen(): HTMLElement {
   ensureLineupStyles();
   const rotation = segmented<Rotation>(ROTATIONS.map((r) => ({ id: r, label: ROTATION_LABEL[r], title: ROTATION_TIP[r] })), null,
     (r) => commitLineup(setRotation(getState().lineup, r)), { class: 'nrl-lineup-rot', label: 'Bench' });
@@ -870,18 +864,18 @@ export function openPlanSheet(): void {
   const hint = el('p', { class: 'nrl-lineup-tac-hint' });
   const planSub = el('span', { class: 'nrl-lineup-plan-sub' });
   const oppLine = el('span', { class: 'nrl-lineup-opp', attrs: { 'data-plan-opponent': '' } });
-  // SuperCOOKED §6: "Save plan" (each pick is kept as it is tapped; this puts the sheet away).
-  const done = button('Save plan', () => closeModal(), { class: 'nrl-btn-primary' });
-  done.setAttribute('data-plan-done', '');
-  const plan = el('div', { class: 'nrl-lineup nrl-lineup-plan' },
-    el('span', { class: 'nrl-lineup-plan-grab', attrs: { 'aria-hidden': 'true' } }),
-    el('div', { class: 'nrl-lineup-plan-head' }, el('span', { class: 'nrl-lineup-plan-title', text: 'Game plan' }), planSub, oppLine),
+  const calls = button('Coach calls ▸', () => openCoachCallsScreen({ label: 'Game plan', open: openPlanScreen }), { class: 'nrl-btn-outline' });
+  calls.setAttribute('data-plan-calls', '');
+  const plan = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-matchday-body' },
+    el('div', { class: 'nrl-lineup-plan-head' }, planSub, oppLine),
     el('div', { class: 'nrl-lineup-plan-rows' },
       el('span', { class: 'nrl-lineup-plan-label', text: 'Attack' }), attack.el,
       el('span', { class: 'nrl-lineup-plan-label', text: 'Defence' }), defence.el,
       el('span', { class: 'nrl-lineup-plan-label', text: 'Bench' }), el('div', { class: 'nrl-lineup-rot-row' }, rotation.el, rotTip)),
-    el('div', { class: 'nrl-lineup-plan-foot' }, hint, done),
+    el('div', { class: 'nrl-lineup-plan-foot' }, hint, calls),
   );
+  const screen = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plan-screen': '' } },
+    screenHead('', { lead: [matchdayTabs('plan')] }), plan);
   const render = (): void => {
     const s = getState();
     const today = resolveLineup(s.lineup, selectionSquad(s), lineupAbsences(s));
@@ -908,25 +902,24 @@ export function openPlanSheet(): void {
     }
   };
   render();
-  const off = bus.on('state:changed', () => { if (plan.isConnected) render(); else off(); });
-  openModal(plan, { class: 'nrl-lineup-plan-modal', region: true, onRemove: () => off() });
+  const off = bus.on('state:changed', () => { if (plan.isConnected) render(); });
+  return openScreen(screen, off, 'plan');
 }
 
-/** The Plays sheet (#326): the plays owned, tap to take or leave out; a way to the Playbook. */
-export function openPlaysSheet(): void {
+/** MATCHDAY ▸ Plays (#326; a screen since #1377): the plays owned, tap to take or leave out; a way to the Playbook. */
+export function openPlaysScreen(): HTMLElement {
   ensureLineupStyles();
   const playsSub = el('span', { class: 'nrl-lineup-plan-sub' });
   const playsList = el('div', { class: 'nrl-lineup-plays-list', attrs: { 'data-plays-list': '' } });
-  const playsDone = button('Done', () => closeModal(), { class: 'nrl-btn-primary' });
-  playsDone.setAttribute('data-plays-done', '');
-  const toBook = button('Playbook ▸', () => { closeModal(); openPlaybookScreen(); });
+  const toBook = button('Playbook ▸', () => openPlaybookScreen({ label: 'Plays', open: openPlaysScreen }), { class: 'nrl-btn-outline' });
   toBook.setAttribute('data-plays-playbook', '');
-  const sheet = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-lineup-plays', attrs: { 'data-plays-sheet': '' } },
-    el('span', { class: 'nrl-lineup-plan-grab', attrs: { 'aria-hidden': 'true' } }),
-    el('div', { class: 'nrl-lineup-plan-head' }, el('span', { class: 'nrl-lineup-plan-title', text: 'Set plays' }), playsSub),
+  const body = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-lineup-plays nrl-matchday-body' },
+    el('div', { class: 'nrl-lineup-plan-head' }, playsSub),
     playsList,
-    el('div', { class: 'nrl-lineup-plan-foot' }, toBook, el('span', { class: 'nrl-lineup-plays-gap' }), playsDone),
+    el('div', { class: 'nrl-lineup-plan-foot' }, toBook),
   );
+  const sheet = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plays-sheet': '' } },
+    screenHead('', { lead: [matchdayTabs('plays')] }), body);
   const render = (): void => {
     const s = getState();
     const owned = ownedPlays(s);
@@ -957,19 +950,6 @@ export function openPlaysSheet(): void {
     }));
   };
   render();
-  const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); else off(); });
-  openModal(sheet, { class: 'nrl-lineup-plan-modal nrl-lineup-plays-modal', region: true, onRemove: () => off() });
-}
-
-/** The Plan item's words: "Plan: Attack · Defence". */
-export function planLabel(): string {
-  const t = validTactics(getState().lineup.tactics);
-  return `Plan: ${PRESET_LABEL[t.attack]} · ${PRESET_LABEL[t.defence]}`;
-}
-
-/** The Plays item's words, full and short ("Plays: A · B · —", "Plays 2/3"). */
-export function playsLabels(): { full: string; short: string } {
-  const s = getState();
-  const taken = validPlays(s.lineup.plays, ownedPlays(s));
-  return { full: playsButtonLabel(taken), short: `Plays ${taken.length}/${PLAYS.takeMax}` };
+  const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
+  return openScreen(sheet, off, 'plays');
 }

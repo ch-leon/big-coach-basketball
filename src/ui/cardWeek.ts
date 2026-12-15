@@ -570,8 +570,9 @@ export function initCardWeekPick(summaryPending: () => boolean = () => false): (
     const s = getState();
     const offer = unshownCardOffer(s);
     if (!offer || s.sacked) { stopPoll(); return; }
+    // CLUB's tiles count as a screen (#1377): the tutorial's first step leaves them up when skipped.
     if (pickBlocked(s) || advanceInProgress() || summaryPending() || dialogOpen() || activeScreen() !== null
-      || isTutorialActive() || matchOnScreen() || document.querySelector('[data-expansion-intro]')) return;
+      || isTutorialActive() || matchOnScreen() || document.querySelector('[data-expansion-intro]') || document.getElementById('nrl-nav-sheet')?.hidden === false) return;
     stopPoll();
     openCardPick(offer.grant);
   };

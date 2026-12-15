@@ -18,7 +18,7 @@ import { homeGate } from '../../../src/systems/economy';
 import { fmtFinalsOutcome, fmtRulesNote } from '../../../src/ui/screens/history';
 import { openSeasonReview } from '../../../src/ui/screens/seasonReview';
 import { initMatchReport, buildMatchReport, showFullTime } from '../../../src/ui/screens/matchReport';
-import { openLineupScreen } from '../../../src/ui/screens/lineup';
+import { openPlanScreen } from '../../../src/ui/screens/lineup';
 import { guidePage, renderGuidePage } from '../../../src/ui/guide/guide';
 import { weekSnapshot, weekSummary } from '../../../src/ui/weekSummary';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
@@ -64,9 +64,7 @@ describe('saved League presentation outside the hub', () => {
     const expected = Math.round(homes.reduce((n, f) => n + homeGate({ ...s, week: f.slot! }, f.bridge).receipts, 0) / (view.calendar.slots.length - s.week + 1));
     expect(summary.gateWeekly).toBe(expected);
     expect((openFinanceScreen() as unknown as StubNode).words()).toContain(`${homes[0]!.dateLabel} · ${homes[0]!.stageLabel}`);
-    openLineupScreen();
-    (document.body as unknown as StubNode).querySelector('[data-squad-more]')!.click(); // Plan is in the ⋯ (SuperCOOKED Phase 1)
-    (document.body as unknown as StubNode).querySelector('[data-plan]')!.click();
+    openPlanScreen(); // MATCHDAY ▸ Game plan (#1377)
     expect((document.body as unknown as StubNode).words()).toContain(`${view.next!.dateLabel} · ${view.next!.stageLabel}`);
     const help = (id: string) => (renderGuidePage(guidePage(id)) as unknown as StubNode).words();
     expect(help('week')).toContain(`${view.calendar.slots.length}`);
@@ -111,9 +109,7 @@ describe('saved League presentation outside the hub', () => {
     controlledInterval();
     const final = leagueSeasonView(getState())!.next!; expect(final.fixture.neutral).toBe(true);
     expect(leagueCareerStateProblem(getState())).toBeNull();
-    openLineupScreen();
-    (document.body as unknown as StubNode).querySelector('[data-squad-more]')!.click(); // Plan is in the ⋯ (SuperCOOKED Phase 1)
-    (document.body as unknown as StubNode).querySelector('[data-plan]')!.click();
+    openPlanScreen(); // MATCHDAY ▸ Game plan (#1377)
     const subtitle = (document.body as unknown as StubNode).querySelector('.nrl-lineup-plan-sub')!.textContent;
     expect(subtitle).toContain('neutral'); expect(subtitle).not.toMatch(/ · (home|away)$/);
   });

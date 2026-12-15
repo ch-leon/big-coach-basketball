@@ -6,7 +6,7 @@
 // rule. The words are coachCallsPageData's (coachCallsText.ts); this only lays
 // them out as Build-style tiles, three across, the page scrolling.
 
-import { el, ensureStyles, openScreen, screenHead } from '../dom';
+import { backButton, el, ensureStyles, openScreen, screenHead } from '../dom';
 import { statusPill } from '../parts';
 import { getState } from '../../core/state';
 import { bus } from '../../core/events';
@@ -52,7 +52,8 @@ export function coachCallsBody(d: CoachCallsPage): HTMLElement {
 }
 
 /** Open the Coach calls page for the club as it is now (it follows a build or an upgrade while open). */
-export function openCoachCallsScreen(): HTMLElement {
+/** `back`: Game plan's "Coach calls ▸" link brings the coach back to the plan (#1377). */
+export function openCoachCallsScreen(back?: { label: string; open: () => void }): HTMLElement {
   ensureCoachCallsStyles();
   const sub = el('span', { class: 'nrl-screen-sub' });
   const body = el('div', { class: 'nrl-calls-scroll' });
@@ -62,7 +63,7 @@ export function openCoachCallsScreen(): HTMLElement {
     body.replaceChildren(coachCallsBody(d));
   };
   render();
-  const sheet = el('div', { class: 'nrl-screen nrl-calls', attrs: { 'data-coach-calls': '' } }, screenHead(COACH_CALLS_TITLE, { sub }), body);
+  const sheet = el('div', { class: 'nrl-screen nrl-calls', attrs: { 'data-coach-calls': '' } }, screenHead(COACH_CALLS_TITLE, { sub, lead: back ? [backButton(back.label, back.open)] : [] }), body);
   const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
   return openScreen(sheet, off, 'calls');
 }

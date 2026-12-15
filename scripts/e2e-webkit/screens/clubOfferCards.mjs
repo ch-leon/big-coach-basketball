@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, reachProblems, setupStep } from '../common.mjs';
 
 // Landscape phones only: upright phones stay on the rotate screen (#690), so the catalogues open from the nav.
 const SIZES = [[844, 390], [667, 375]];
@@ -97,8 +97,7 @@ export async function runClubOfferCards(browser) {
           for (const [edge, inset] of Object.entries({ t: 0, r: 24, b: 8, l: 24 })) document.documentElement.style.setProperty(`--nrl-safe-${edge}`, `${inset}px`);
         });
         if (name === 'missions') {
-          await openNav(page, 'squad');
-          await squadMenu(page, '[data-squad-missions]');
+          await openNav(page, 'events'); // SEASON ▸ Events: the Missions screen with the club loop on (#1377)
         } else {
           await openNav(page, 'supporters');
         }

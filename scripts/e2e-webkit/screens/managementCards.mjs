@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, reachProblems, squadMenu } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, reachProblems } from '../common.mjs';
 
 const SAVE = readFileSync(new URL('../../../tests/fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
 
@@ -58,7 +58,7 @@ export async function runManagementCards(browser) {
       }, JSON.stringify(save));
       await page.goto(BASE);
       await page.locator('[data-nrl-continue-1]').tap();
-      await page.locator('.nrl-nav [data-nav-home]').waitFor();
+      await page.locator('.nrl-nav [data-nav-more]').waitFor();
       await page.evaluate(({ width, height }) => {
         const state = window.__nrlState();
         state.facilities.push(
@@ -81,8 +81,7 @@ export async function runManagementCards(browser) {
       assert.equal(Number(textScale || 1), scale);
 
       await page.setViewportSize({ width, height });
-      await openNav(page, 'squad');
-      await squadMenu(page, '[data-squad-drills]');
+      await openNav(page, 'drills'); // TRAINING ▸ Drills (#1377)
 
       const drills = '[data-drills-screen]';
       const drill = page.locator('[data-drill="chaseTheUte"]');
@@ -110,9 +109,8 @@ export async function runManagementCards(browser) {
       await result.waitFor();
       assert.equal(await result.locator('[data-drill-applied]').count(), 1);
       await result.locator('[data-drills-done]').tap();
-      await page.locator(`${drills} [data-back]`).tap();
 
-      await squadMenu(page, '[data-squad-kit-bag]');
+      await openNav(page, 'kitbag'); // TRAINING ▸ Kit bag, its segment beside Drills (#1377)
       const kit = '[data-kit-bag]';
       const tape = page.locator('[data-kit-item="strappingTape"]');
       const locked = page.locator('[data-kit-item="quietMouthguard"]');

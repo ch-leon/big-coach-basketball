@@ -86,7 +86,7 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
 export function coachsOfficeBullet(club: Pick<GameState, 'facilities'> | null = clubNow(), loop = false): string {
   const level = (club?.facilities ?? []).reduce((m, f) => (f.defId === 'coachsOffice' ? Math.max(m, f.level) : m), 0);
   const yours = level > 0 ? `Yours is level ${level}. ` : '';
-  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'} and unlocks coach calls. Find them under Office ▸ Coach calls. ${yours}${officeUnlockLine(level)}`;
+  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'} and unlocks coach calls. Find them under Matchday ▸ Game plan ▸ Coach calls. ${yours}${officeUnlockLine(level)}`;
 }
 
 /**
@@ -98,7 +98,7 @@ export function setPlaysBullets(): string[] {
   const coaches = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short} (${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} upfront)`).join(', ');
   const families = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short}: ${playsOfFamily(sp).map((p) => p.name).join(', ')}`).join('. ');
   return [
-    `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once on Office ▸ Playbook; plays you buy stay if he goes.`,
+    `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once on Matchday ▸ Plays ▸ Playbook; plays you buy stay if he goes.`,
     `${families}.`,
     `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. Your half calls them himself when one is on, in your order, from the play-the-ball or a tap restart, at most ${PLAYS.auto.perHalf} a half.`,
     `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept.`,
@@ -149,7 +149,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'From Club, tap Career path to open League. The path shows your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. After a Series win, the path links to your first win in History.',
+        text: 'From the grounds, tap Career path to open Season ▸ Fixtures. The path shows your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
@@ -250,7 +250,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Staff',
         bullets: [
-          'Hire staff on Staff & Board in Office. You pay a one-off appointment fee, and they stay until you let them go.',
+          'Hire staff on Staff & Board in Club. You pay a one-off appointment fee, and they stay until you let them go.',
           `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront). Your match stays on the plan you set when you watch or Skip.`,
           `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, says what they switch to when they are behind.`,
           `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
@@ -300,7 +300,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Kicker and captain',
         bullets: [
-          'On the Pitch, open Roles to choose a starter as Captain or Goal-kicker. Choose Automatic for the default. C and K mark them on the field.',
+          'On Matchday ▸ Lineup, open Roles to choose a starter as Captain or Goal-kicker. Choose Automatic for the default. C and K mark them on the field.',
           'Your goal-kicker takes the conversions and penalty goals, and a field goal when he has the ball; his Kicking (and Big Boot) is what goes over. Unpicked, or off the field, your best-kicking half takes them. Kicks in play stay with the halfback.',
           `Your captain makes the penalty call: a smart one (${IQ}) takes the points on a slimmer chance; a Hothead taps and runs from further out.`,
           `Leave them unpicked and the best-kicking half kicks and the starter with the best ${IQ} captains.`,
@@ -424,7 +424,7 @@ function loopBuildingLine(id: FacilityDefId): string {
 export const CLUB_LOOP_GUIDE = {
   gear: {
     heading: 'Gear',
-    text: 'Find the Kit bag under Squad ▸ ⋯. A signed player can wear one item. Put it on, swap it or take it off for free between matches. Give it a week to wear in. A player who’s away keeps his gear on until he’s back.',
+    text: 'Find the Kit bag under Training ▸ Kit bag. A signed player can wear one item. Put it on, swap it or take it off for free between matches. Give it a week to wear in. A player who’s away keeps his gear on until he’s back.',
     bullets: GEAR.map(item => `${item.name} · ${gearSourceText(item)}`),
   } satisfies GuideSection,
   /** The squad page's Recruiting (#994): what sending the scouts does. */
@@ -439,7 +439,7 @@ export const CLUB_LOOP_GUIDE = {
     return {
       heading: 'Missions',
       bullets: [
-        'Now and then a job turns up for one of your players. Squad ▸ ⋯ ▸ Missions lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
+        'Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
         `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Electrolytes, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
         `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
@@ -448,7 +448,7 @@ export const CLUB_LOOP_GUIDE = {
       ],
     };
   },
-  training: 'In this career, buildings unlock drills through Squad ▸ Training. Drills can lift one stat for up to three players at a time, up to each player’s ceiling. Buildings give no XP bonus.',
+  training: 'In this career, buildings unlock drills under Training ▸ Drills. Drills can lift one stat for up to three players at a time, up to each player’s ceiling. Buildings give no XP bonus.',
   get grounds(): GuideSection {
     const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => FACILITY_CATALOG[id].production || drillsFor(id).length);
     return {
@@ -457,8 +457,8 @@ export const CLUB_LOOP_GUIDE = {
         'Each week that settles (trials, rests and byes included), every building type pays its currency once, at its best level: a second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
         ...Object.entries(CURRENCY_ROLE).map(([key, role]) => `${CURRENCY_LABEL[key as keyof typeof CURRENCY_LABEL]}: ${role}`),
         ...makers.map(loopBuildingLine),
-        'Spend Protein and Electrolytes from Squad ▸ ⋯ ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
-        `Snags buy outreach days on Office ▸ Supporters and sit-downs on Office ▸ Sponsors. The supporters chip in too: 1 Snag a week for every ${SUPPORTERS_PER_SNAG} of them.`,
+        'Spend Protein and Electrolytes from Training ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
+        `Snags buy outreach days on Club ▸ Supporters and sit-downs on Club ▸ Sponsors. The supporters chip in too: 1 Snag a week for every ${SUPPORTERS_PER_SNAG} of them.`,
       ],
     };
   },
@@ -470,7 +470,7 @@ export const CLUB_LOOP_GUIDE = {
       bullets: [
         `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Results, finals, the board's objectives, cup wins and News move it, and each off-season it settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}. A bigger crowd expects more: the board's ladder ask, set when a season starts, steps up as the count grows.`,
         `Each week that settles, the supporters chip in 1 Snag for every ${SUPPORTERS_PER_SNAG} of them, on top of what the Canteen, Grandstand and Sponsor Board make.`,
-        `Outreach days (Office ▸ Supporters) spend Snags on supporters: ${days.map(d => `${d.name} (${outreachLockText(d).replace(/^Needs/, 'needs').replace('Always open', 'always open')}, ${d.cost} Snags, +${d.supporters}${d.needsHomeGame ? ', home weeks only' : ''})`).join('; ')}. One day every ${OUTREACH_GAP_SLOTS} weeks, and the same day rests ${OUTREACH_REST_SLOTS}. Outreach stops at ${fmtSupporters(SUPPORTERS_TOP)}. Supporters only: no cash, morale or XP.`,
+        `Outreach days (Club ▸ Supporters) spend Snags on supporters: ${days.map(d => `${d.name} (${outreachLockText(d).replace(/^Needs/, 'needs').replace('Always open', 'always open')}, ${d.cost} Snags, +${d.supporters}${d.needsHomeGame ? ', home weeks only' : ''})`).join('; ')}. One day every ${OUTREACH_GAP_SLOTS} weeks, and the same day rests ${OUTREACH_REST_SLOTS}. Outreach stops at ${fmtSupporters(SUPPORTERS_TOP)}. Supporters only: no cash, morale or XP.`,
         `Milestones: ${SUPPORTER_MILESTONES.map(m => `${fmtSupporters(m.supporters)}, ${m.name} (+${m.giftSnags} Snags)`).join('; ')}. The supporters' club pays each gift once, the week the count gets there, and a milestone stays reached if the count slips. They've Got a Song Now brings the Razzle coach round and opens the Karaoke Night.`,
       ],
     };
@@ -491,7 +491,7 @@ export const CLUB_LOOP_GUIDE = {
     return {
       heading: 'Sponsors',
       bullets: [
-        `Office ▸ Sponsors lists eight local businesses. The Sponsor Board is where their signs hang: ${SIGN_SPACES.slice(1).join(' / ')} sign spaces at levels 1 / 2 / 3, on top of the board's own match cash. No board, no sponsors.`,
+        `Club ▸ Sponsors lists eight local businesses. The Sponsor Board is where their signs hang: ${SIGN_SPACES.slice(1).join(' / ')} sign spaces at levels 1 / 2 / 3, on top of the board's own match cash. No board, no sponsors.`,
         'A sit-down costs Snags and fills one step of a sponsor\'s bar; the last step signs it. One sit-down a week across all of them, and every step needs a free sign space. There\'s no cash cost and it can\'t fail. A part-filled bar keeps.',
         'Some open at a supporter milestone and three want to see something first. A quest has no deadline and can\'t be failed, and its row shows the count.',
         `Who, how they open, the bar, what they pay and the perk: ${all.map(d => `${d.name} (${unlock(d)}; ${d.sitDowns} × ${d.price} Snags; ${pays(d)}; ${gives(d)})`).join('. ')}.`,

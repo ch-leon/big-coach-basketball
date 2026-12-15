@@ -1,11 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, buildListView, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, buildListView, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
 
 /**
- * The Coach calls page (Office ▸ Coach calls): a new club opens it from the
- * Office sheet and sees the four groups, at least one locked; then the Coach's
- * Office tile in Build opens it too (See coach calls). At phone landscape
+ * The Coach calls page (MATCHDAY ▸ Game plan ▸ Coach calls, #1377): a new club opens
+ * it from the Game plan's link and sees the four groups, at least one locked; then the
+ * Coach's Office tile in Build opens it too (See coach calls). At phone landscape
  * (667×375 and 844×390): nothing wider than
  * the screen, the body scrolls, and See coach calls is a 44px tap. Any seed: a new
  * club never has a Coach's Office. A few seconds.
@@ -38,7 +38,7 @@ export async function runCoachCalls(browser, sizes) {
         return {
           groups: groups.map((g) => g.getAttribute('data-calls-group')).join(','),
           locked: groups.filter((g) => g.hasAttribute('data-locked') && g.querySelector('.nrl-calls-state')?.textContent === 'Locked').length,
-          marked: document.querySelector('.nrl-nav-sheet [data-screen="calls"]')?.getAttribute('aria-current') ?? document.querySelector('.nrl-nav [data-nav-more]')?.getAttribute('aria-current'),
+          marked: document.querySelector('.nrl-nav > .nrl-btn[data-screen="lineup"]')?.getAttribute('aria-current'),
           wide: Math.max(document.documentElement.scrollWidth, sheet.scrollWidth) > innerWidth + 1 || r.right > innerWidth + 1 || r.left < -1,
           scrolls: scroll.scrollHeight > scroll.clientHeight ? getComputedStyle(scroll).overflowY : 'fits',
         };
@@ -50,7 +50,7 @@ export async function runCoachCalls(browser, sizes) {
       if (p.wide) throw new Error('the page is wider than the screen');
       if (p.scrolls !== 'fits' && p.scrolls !== 'auto') throw new Error(`the body overflows without scrolling (${p.scrolls})`);
       await page.screenshot({ path: join(OUT, `page-${w}x${h}.png`) });
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       await openNav(page, 'build');
       const see = page.locator('.nrl-build-row [data-see-calls]');
       await see.scrollIntoViewIfNeeded();

@@ -45,7 +45,7 @@ describe('GUIDE_PAGES', () => {
     for (const p of [...ATTACK_PRESETS, ...DEFENCE_PRESETS]) expect(text).toContain(`${PRESET_LABEL[p]}: ${TACTIC_BLURB[p]}`);
     expect(text).toContain('When points are spent automatically');
     expect(text).toContain('Balanced spends each point on the rating with the most room');
-    expect(text).toContain('On the Pitch, open Roles to choose a starter as Captain or Goal-kicker.');
+    expect(text).toContain('On Matchday ▸ Lineup, open Roles to choose a starter as Captain or Goal-kicker.');
   });
 
   it('explains XP and stat points on the Squad page and facility XP on Grounds', () => {

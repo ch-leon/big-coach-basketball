@@ -1,7 +1,7 @@
 // #999: the Missions screen on an iPhone held sideways (667×375 and 844×390), at Normal and
 // Large text. A fresh Local career plays to Week 5 (Round 1) and builds a Scout Office; the
 // offers are put straight on the live career (how they turn up is tested in vitest). Opened
-// from Squad ▸ ⋯ it shows the Roundabout and the Bush Bus on offer, then the bus blocked
+// from SEASON ▸ Events (#1377) it shows the Roundabout and the Bush Bus on offer, then the bus blocked
 // without a Scout Office and short of Electrolytes, each with its reason. It walks the send flow
 // (offer, the player step with the blocked players and their reasons, the ask, a confirm
 // that lists both matches missed), Cancels (nothing spent), confirms (he is away, the offer
@@ -17,7 +17,7 @@
 // that (a Card Week career is a different start). Screenshots go to e2e-output/webkit/missions/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, setupStep } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-missions-screen]';
@@ -267,11 +267,10 @@ async function look(page, rec, shot, tag, root, texts, boxes, buttons = [], view
   await shot(tag);
 }
 
-/** Open Missions as a player does: Squad, then ⋯ ▸ Missions. */
+/** Open Missions as a player does: SEASON ▸ Events, the Missions screen with the club loop on (#1377). */
 async function openMissions(page) {
   await openNav(page, 'club');
-  await openNav(page, 'squad');
-  await squadMenu(page, '[data-squad-missions]');
+  await openNav(page, 'events');
   await page.locator(SCREEN).waitFor();
 }
 
@@ -435,7 +434,7 @@ export async function runMissions(browser) {
     await everySize(async (size) => {
       await scene(page);
       await openMissions(page);
-      await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-offer="bushBus"]`, `${SCREEN} [data-back]`]);
+      await look(page, rec, shot, `${size}-offers`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [`${SCREEN} [data-mission-send="roundabout"]`, `${SCREEN} [data-mission-offer="bushBus"]`, `${SCREEN} [data-dock-seg="events"]`]);
       // The second offer, scrolled to: the Bush Bus with every term showing.
       await look(page, rec, shot, `${size}-offers-bus`, SCREEN, SCREEN_TEXT, SCREEN_BOX, [], `${SCREEN} [data-mission-offer="bushBus"]`);
       // Show and Tell while the club has no scarf: its Brings back names Nan's Scarf and what it does (#1013).

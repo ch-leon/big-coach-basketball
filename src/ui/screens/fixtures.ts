@@ -18,7 +18,8 @@ import { validTactics } from '../../systems/lineup';
 // No nav registration here — the orchestrator wires openFixturesScreen /
 // openLadderScreen into the nav bar (main.ts).
 
-import { el, button, hintScroll, openModal, openScreen, ensureStyles } from '../dom';
+import { el, button, hintScroll, openModal, openScreen, ensureStyles, screenHead } from '../dom';
+import { seasonTabs } from '../dockTabs';
 import { getState, type GameState, type Fixture, type LadderRow, type RivalClub, type WeatherKind } from '../../core/state';
 import { bus } from '../../core/events';
 import { currentRound } from '../../core/season';
@@ -329,7 +330,7 @@ export function clubLabels(clubs: readonly { id: string; name: string }[]): Reco
   return m;
 }
 
-/** Open the League sheet ('fixtures' lights League; so does 'ladder', which it holds). */
+/** Open SEASON ▸ Fixtures or Ladder (#1377: SEASON holds both keys; one sheet shows the two side by side). */
 export interface LeagueScreenOptions { onChooseLeague?: () => void }
 
 export function openFixturesScreen(opts: LeagueScreenOptions = {}): HTMLElement {
@@ -349,6 +350,8 @@ export function openLadderScreen(opts: LeagueScreenOptions = {}): HTMLElement {
 function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions): HTMLElement {
   ensureLeagueStyles();
   const sheet = el('div', { class: 'nrl-screen nrl-league' });
+  // SEASON's segments over the ladder's column (#1377).
+  const head = screenHead('', { lead: [seasonTabs(key)] });
   let cols: LeagueColumn[] = [];
   const drop = (): void => { for (const c of cols) c.drop?.(); };
   const draw = (): void => {
@@ -379,7 +382,7 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
       cols[0]!.el.prepend(heading, ...(path ? [buildCareerPath(state, view.division.rank, path)] : []),
         ...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
     }
-    sheet.replaceChildren(...cols.map((c) => c.el));
+    sheet.replaceChildren(head, ...cols.map((c) => c.el));
   };
   // Each column goes back where it was, and the preview over the sheet is of the match now coming.
   const redraw = (): void => {
@@ -825,7 +828,11 @@ export const LEAGUE_CSS = `
 .nrl-league-calendar-fixtures .nrl-fixture-res { white-space: normal; overflow-wrap: anywhere; text-align: right; max-width: 45%; }
 .nrl-league-calendar-fixtures .nrl-fixture-row { min-height: 44px; height: auto; }
 .nrl-league-calendar-fixtures .nrl-fixtures-round { white-space: normal; }
-.nrl-screen.nrl-league { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; }
+.nrl-screen.nrl-league { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px 18px; }
+/* SEASON's segments head the ladder's column only (#1377): the fixtures keep the sheet's full height. */
+.nrl-league > .nrl-screen-head { grid-column: 1; grid-row: 1; margin-bottom: 0; }
+.nrl-league > .nrl-league-ladder { grid-column: 1; grid-row: 2; }
+.nrl-league > .nrl-league-fixtures { grid-column: 2; grid-row: 1 / span 2; }
 .nrl-league-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 @media (max-height: 420px) {
   .nrl-league-calendar .nrl-league-ladder { display: block; overflow-y: auto; overscroll-behavior: contain; }
@@ -945,7 +952,7 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 .nrl-fixture { flex: 0 0 auto; font-size: 0.75rem; color: var(--nrl-text-2); padding: 3px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-fixture[data-player] { background: var(--nrl-me); box-shadow: inset 3px 0 0 var(--nrl-accent); color: var(--nrl-text); font-weight: 600; }
 /* A narrow phone: the ladder takes a little more of the width. */
-@media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
 
 /* The next-match preview: a dialog over the League sheet. */
 .nrl-dialog-region .nrl-modal.nrl-next-modal { width: min(100%, 640px); background: var(--nrl-navy); }

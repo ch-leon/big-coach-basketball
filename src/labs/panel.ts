@@ -33,7 +33,7 @@ export function fieldSelectionModel(selected: FieldLength = DEFAULT_FIELD_LENGTH
 /** The override rows (#519): browser-local, never saved, and honest about what they don't undo. */
 export function overridesModel(on: (id: string) => boolean) {
   return [{
-    id: OPEN_SCREENS, label: 'Open every Office screen',
+    id: OPEN_SCREENS, label: 'Open every Club screen',
     note: 'Staff & Board, Contracts and Finance open now instead of at their round. On this browser only; never saved.',
     on: on(OPEN_SCREENS),
     smallPrint: 'Turning it off locks them again. Anything you hire, sign or buy meanwhile stays in your career.',

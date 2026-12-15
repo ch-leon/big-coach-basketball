@@ -2,7 +2,8 @@
   position: fixed;
   top: calc(8px + var(--nrl-safe-t));
   left: calc(12px + var(--nrl-safe-l));
-  max-width: calc(100vw - 24px - var(--nrl-safe-l) - var(--nrl-safe-r));
+  /* Clear of the ⚙ top right (nav.ts, #1377). */
+  max-width: calc(100vw - 76px - var(--nrl-safe-l) - var(--nrl-safe-r));
   z-index: 55;
   pointer-events: auto;
   display: flex;
@@ -51,6 +52,10 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
 @media (max-height: 340px) {
   .nrl-resource-strip { top: calc(2px + var(--nrl-safe-t)); }
   .nrl-resource-slot { min-height: 24px; }
+}
+/* A phone in landscape: the icons say which is which, so the ⚙ beside the strip keeps it on one line (#1377). */
+@media (max-width: 700px) {
+  .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 410px) {
   .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

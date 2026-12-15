@@ -1,7 +1,7 @@
-// #482, #831, #1075: season-one League Office play-through; screenshots live in the CI artifact.
+// #482, #831, #1075: season-one League CLUB tiles play-through (the Office before #1377); screenshots live in the CI artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, SHEET_EXIT, setupStep, openNav } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, setupStep, openNav } from '../common.mjs';
 
 const HOME_LOCK = 'Opens after your first home game once the trials are done';
 
@@ -28,11 +28,12 @@ export async function runOfficeUnlocks(browser) {
     await page.addInitScript(buildListView); // reads the List rows
     const shot = async (tag) => {
       await page.setViewportSize({ width, height });
-      await page.locator('[data-nav-more]').tap();
+      // CLUB's tiles (#1377: the tutorial's first tap leaves them up when it is skipped).
+      await openNav(page, 'office');
       const tiles = await page.locator('.nrl-nav-sheet [data-screen]').evaluateAll((nodes) => nodes.map((b) => ({ id: b.dataset.screen, locked: b.getAttribute('aria-disabled') === 'true', text: b.textContent, opacity: getComputedStyle(b).opacity })));
       record.rounds.push({ tag, tiles });
       await page.screenshot({ path: join(out, `${width}x${height}-${tag}.png`) });
-      await page.locator('[data-nav-more]').tap();
+      await toGrounds(page);
       return tiles;
     };
     const checkCoachsOffice = async (tag, open) => {
@@ -56,7 +57,7 @@ export async function runOfficeUnlocks(browser) {
         record.problems.push(`Coach's Office did not unlock at ${tag}: "${details.reason}"`);
       }
       await page.screenshot({ path: join(out, `${width}x${height}-coach-office-${tag}.png`) });
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
     };
     try {
       await page.goto(BASE);
@@ -77,10 +78,10 @@ export async function runOfficeUnlocks(browser) {
           record.problems.push(`${id} did not show as available at start`);
           continue;
         }
-        await page.locator('[data-nav-more]').tap();
+        await openNav(page, 'office');
         await page.locator(`.nrl-nav-sheet [data-screen="${id}"]`).tap();
         await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).waitFor();
-        await page.locator(SHEET_EXIT).tap();
+        await toGrounds(page);
       }
       await checkCoachsOffice('start', false);
 
@@ -92,7 +93,7 @@ export async function runOfficeUnlocks(browser) {
       await financeLabel.tap();
       await page.locator('[data-finance-contracts]').tap();
       await page.locator('[data-screen-key="contracts"] [data-contract-renew]').first().waitFor();
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       await page.setViewportSize({ width, height });
 
       // Staff opens on league rounds played (#844).
@@ -127,7 +128,7 @@ export async function runOfficeUnlocks(browser) {
       if (!homeTrialSeen) record.problems.push('never completed a home trial');
       if (!homeSeen) record.problems.push('never completed a competitive home game');
       // The guide lines remain readable in News after a run.
-      await page.locator('[data-nav-more]').tap();
+      await openNav(page, 'office');
       await page.locator('.nrl-nav-sheet [data-screen="news"]').tap();
       await page.screenshot({ path: join(out, `${width}x${height}-news.png`) });
     } catch (e) {

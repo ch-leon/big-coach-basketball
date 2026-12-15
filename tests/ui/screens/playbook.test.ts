@@ -15,7 +15,7 @@ import { hireAttackCoach, releaseStaff } from '../../../src/systems/staff';
 import { buyPlay, ownedPlays } from '../../../src/systems/playbook';
 import { openStaffScreen } from '../../../src/ui/screens/board';
 import { openPlaybookScreen, playbookStatus } from '../../../src/ui/screens/playbook';
-import { openLineupScreen } from '../../../src/ui/screens/lineup';
+import { openLineupScreen, openPlaysScreen } from '../../../src/ui/screens/lineup';
 import { showPlanCard } from '../../../src/ui/screens/matchOverlay';
 import { halfTimePlaysLine, playFitLine, playFitShort, playWhenLine, playsButtonLabel, todaysNine } from '../../../src/ui/playbookText';
 import { setPlaysBullets } from '../../../src/ui/guide/pages';
@@ -176,35 +176,32 @@ describe('the Playbook (plan §4.1)', () => {
   });
 });
 
-describe('the Lineup’s Plays sheet (plan §4.2)', () => {
-  it('a Plays button beside Plan opens its own sheet: owned plays as rows, ticked in the order tapped, three at most', () => {
+describe('MATCHDAY ▸ Plays (plan §4.2, #1377)', () => {
+  it('a Plays segment beside Lineup and Game plan opens its own screen: owned plays as rows, ticked in the order tapped, three at most', () => {
     hireAttackCoach('direct');
     for (const id of ['block-play', 'inside-ball', 'short-side-raid'] as const) buyPlay(id);
     releaseStaff('attackCoach');
     hireAttackCoach('kicking');
     buyPlay('kick-pass');
     openLineupScreen();
-    // SuperCOOKED Phase 1: Plays is in the Squad header's ⋯ menu, which is drawn each time it opens.
-    const playsBtn = (): StubNode => { if (!q('[data-plays]')) tap(q('[data-squad-more]')); return q('[data-plays]')!; };
-    const full = (): string => playsBtn().querySelector('.nrl-lineup-plays-full')!.textContent;
-    const short = (): string => playsBtn().querySelector('.nrl-lineup-plays-short')!.textContent;
-    expect(full()).toBe('Plays: — · — · —');
-    expect(short()).toBe('Plays 0/3');
-    tap(playsBtn());
+    expect(qa('[data-dock-seg]').map((b) => b.textContent)).toEqual(['Lineup', 'Game plan', 'Plays']);
+    const opened: string[] = [];
+    bus.on('ui:openScreen', ({ id }) => opened.push(id));
+    tap(q('[data-dock-seg="plays"]'));
+    expect(opened).toEqual(['plays']);
+    openPlaysScreen();
     const sheet = q('[data-plays-sheet]')!;
     expect(sheet).not.toBeNull();
-    // Not inside the plan sheet: no presets in it.
+    expect(q('[data-dock-seg="plays"]')!.attrs['aria-pressed']).toBe('true');
+    // Not the game plan: no presets in it, and no Done (a tap keeps).
     expect(sheet.querySelectorAll('[data-tactic]')).toHaveLength(0);
-    expect(q('[data-plan-done]')).toBeNull();
+    expect(q('[data-plays-done]')).toBeNull();
     const rows = (): StubNode[] => q('[data-plays-list]')!.querySelectorAll('[data-play]');
     expect(rows().map((r) => r.attrs['data-play'])).toEqual(['block-play', 'inside-ball', 'short-side-raid', 'kick-pass']);
     tap(rows().find((r) => r.attrs['data-play'] === 'kick-pass')!);
     tap(rows().find((r) => r.attrs['data-play'] === 'block-play')!);
     expect(getState().lineup.plays).toEqual(['kick-pass', 'block-play']);
     expect(rows().find((r) => r.attrs['data-play'] === 'kick-pass')!.attrs['aria-pressed']).toBe('true');
-    expect(full()).toBe('Plays: Kick-pass · Block play · —');
-    expect(short()).toBe('Plays 2/3');
-    expect((playsBtn() as unknown as HTMLButtonElement).title).toContain('Plays: Kick-pass · Block play · —: the set plays you take into the match');
     tap(rows().find((r) => r.attrs['data-play'] === 'inside-ball')!);
     // The fourth is greyed and refused.
     const fourth = rows().find((r) => r.attrs['data-play'] === 'short-side-raid')!;
@@ -215,16 +212,18 @@ describe('the Lineup’s Plays sheet (plan §4.2)', () => {
     tap(rows().find((r) => r.attrs['data-play'] === 'block-play')!);
     expect(getState().lineup.plays).toEqual(['kick-pass', 'inside-ball']);
     expect(q('[data-plays-playbook]')).not.toBeNull();
-    // Auto pick keeps the plays.
+    // Auto pick on the Lineup keeps the plays.
+    openLineupScreen();
     tap(q('[data-auto-pick]'));
     expect(getState().lineup.plays).toEqual(['kick-pass', 'inside-ball']);
   });
 
-  it('with nothing bought the sheet points at the Playbook', () => {
-    openLineupScreen();
-    tap(q('[data-squad-more]')); // Plays is in the Squad header's ⋯ (SuperCOOKED Phase 1)
-    tap(q('[data-plays]'));
+  it('with nothing bought the screen points at the Playbook, and its link opens it', () => {
+    openPlaysScreen();
     expect(q('[data-plays-list]')!.textContent).toContain('Buy plays on the Playbook');
+    tap(q('[data-plays-playbook]'));
+    expect(q('[data-plays-sheet]')).toBeNull();
+    expect(qa('[data-back]').map((b) => b.textContent)).toContain('◂ Plays');
   });
 });
 

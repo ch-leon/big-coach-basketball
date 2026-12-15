@@ -1089,8 +1089,8 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         refreshSilverCity();
         silverCity.hidden = !roguelite.checked;
         veteranLabel.textContent = cardWeek.checked || roguelite.checked
-          ? "I've played before: open Office tiles now. Four buildings start open. Unlock the rest with blueprints."
-          : "I've played before: open every building and Office tile now";
+          ? "I've played before: open Club tiles now. Four buildings start open. Unlock the rest with blueprints."
+          : "I've played before: open every building and Club tile now";
       };
       cardWeek.addEventListener('change', () => {
         if (cardWeek.checked) roguelite.checked = false;

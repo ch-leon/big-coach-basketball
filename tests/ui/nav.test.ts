@@ -78,10 +78,10 @@ describe('the dock on landscape phones (Broadcast Quiet)', () => {
     expect(CSS).toMatch(/\.nrl-dock-wrap \{[^}]*max\(12px, var\(--nrl-safe-b\)\)/);
   });
 
-  it('shows the open tab with ▴ (not CLUB, home has nothing to close)', () => {
+  it('shows the open tab with ▴', () => {
     expect(tabText('Squad', true)).toBe('SQUAD ▴');
     expect(tabText('Squad', false)).toBe('SQUAD');
-    expect(tabText('Club', true, true)).toBe('CLUB');
+    expect(tabText('Club', true)).toBe('CLUB ▴');
   });
 });
 
@@ -124,40 +124,74 @@ describe('the dot (#369)', () => {
 });
 
 // #344: the open-tab marker (a fill and a bar, so it reads without colour) and what each button says.
-import { navMarks, navSpeech, HOME_ID, OFFICE_ID } from '../../src/ui/nav';
+import { navMarks, navSpeech, trayShows, HOME_ID, OFFICE_ID, TAB_HOLDS } from '../../src/ui/nav';
+import { dockTab } from '../../src/analytics/events';
 
 describe('the marker (#344)', () => {
   const r = new ScreenRegistry();
-  r.set('squad', 'Squad', () => {}, { holds: ['lineup'] });
-  r.set('fixtures', 'League', () => {}, { holds: ['ladder'] });
-  r.set('lineup', 'Lineup', () => {}, { hidden: true });
+  r.set('squad', 'Squad', () => {}, { holds: ['recruit'] });
+  r.set('events', 'Season', () => {}, { holds: ['ladder'] });
+  r.set('recruit', 'Recruit', () => {}, { hidden: true });
   r.set('staff', 'Staff & Board', () => {}, { more: true });
+  r.set('help', 'Guide', () => {}, { gear: true });
 
-  it('marks CLUB, and only CLUB, with nothing over the grounds', () => {
-    expect(navMarks(r, null, false, false)).toEqual({ current: [HOME_ID], open: [] });
+  it('marks nothing with nothing over the grounds: there is no home tab (#1377)', () => {
+    expect(navMarks(r, null, false)).toEqual({ current: [], open: [] });
+    expect(navMarks(r, HOME_ID, false)).toEqual({ current: [], open: [] });
   });
 
   it("marks an open tab with ▴, and the tab that holds a sheet's segment", () => {
-    expect(navMarks(r, 'squad', false, true)).toEqual({ current: ['squad'], open: ['squad'] });
-    expect(navMarks(r, 'lineup', false, true)).toEqual({ current: ['squad'], open: ['squad'] });
-    expect(navMarks(r, 'ladder', false, true)).toEqual({ current: ['fixtures'], open: ['fixtures'] });
+    expect(navMarks(r, 'squad', false)).toEqual({ current: ['squad'], open: ['squad'] });
+    expect(navMarks(r, 'recruit', false)).toEqual({ current: ['squad'], open: ['squad'] });
+    expect(navMarks(r, 'ladder', false)).toEqual({ current: ['events'], open: ['events'] });
   });
 
-  it('marks both OFFICE and the tile for a screen opened from Office', () => {
-    expect(navMarks(r, 'staff', false, true)).toEqual({ current: ['staff', OFFICE_ID], open: [OFFICE_ID] });
+  it('marks both CLUB and the tile for a screen opened from a tile', () => {
+    expect(navMarks(r, 'staff', false)).toEqual({ current: ['staff', OFFICE_ID], open: [OFFICE_ID] });
   });
 
-  it("while Office's sheet is up: OFFICE shows ▴, no tab is current and CLUB isn't lit", () => {
-    expect(navMarks(r, null, true, false)).toEqual({ current: [], open: [OFFICE_ID] });
+  it("while CLUB's sheet is up: CLUB shows ▴ and no tab is current", () => {
+    expect(navMarks(r, null, true)).toEqual({ current: [], open: [OFFICE_ID] });
   });
 
-  it('a screen with no tab (the kit) marks nothing, not CLUB', () => {
-    expect(navMarks(r, 'kit', false, true)).toEqual({ current: [], open: [] });
+  it('a screen with no tab (the kit) or from the ⚙ menu (the Guide) marks nothing', () => {
+    expect(navMarks(r, 'kit', false)).toEqual({ current: [], open: [] });
+    expect(navMarks(r, 'help', false)).toEqual({ current: [], open: [] });
+    expect(r.get('help')).toMatchObject({ gear: true, hidden: true, more: false });
+  });
+});
+
+// #1377 (club-dock.md rule 4): every key has one home, and the analytics name it the same way (rule 6).
+describe('the five tabs and what they hold (#1377)', () => {
+  const r = new ScreenRegistry();
+  for (const [id, holds] of Object.entries(TAB_HOLDS)) r.set(id, id, () => {}, { holds: [...holds] });
+  for (const key of Object.values(TAB_HOLDS).flat()) r.set(key, key, () => {}, { hidden: true });
+  r.set('build', 'Build', () => {}, { more: true });
+
+  it('registers SQUAD, TRAINING, MATCHDAY and SEASON under their first segments, in that order', () => {
+    expect(r.list().filter((s) => !s.hidden && !s.more).map((s) => s.id)).toEqual(['squad', 'training', 'lineup', 'events']);
   });
 
-  it('a screen keyed club marks CLUB with no ▴, not while Office is up', () => {
-    expect(navMarks(r, HOME_ID, false, true)).toEqual({ current: [HOME_ID], open: [] });
-    expect(navMarks(r, HOME_ID, true, true)).toEqual({ current: [], open: [OFFICE_ID] });
+  it('lights the tab for each of its segments and links', () => {
+    const lit = (key: string): string | null => r.owner(key);
+    expect(['recruit'].map(lit)).toEqual(['squad']);
+    expect(['drills', 'kitbag'].map(lit)).toEqual(['training', 'training']);
+    expect(['plan', 'plays', 'calls', 'playbook'].map(lit)).toEqual(['lineup', 'lineup', 'lineup', 'lineup']);
+    expect(['missions', 'fixtures', 'ladder', 'history'].map(lit)).toEqual(['events', 'events', 'events', 'events']);
+    expect(r.inMore('build')).toBe(true);
+  });
+
+  it('sends tab_viewed under the same tab the dock lights', () => {
+    for (const [tab, holds] of Object.entries(TAB_HOLDS)) {
+      for (const key of [tab, ...holds]) expect(dockTab(key), key).toBe(dockTab(r.owner(key)!));
+    }
+    expect(dockTab(OFFICE_ID)).toBe('club');
+  });
+
+  it('shows the Card Week tray on the grounds, Squad (and Recruit) and Lineup only', () => {
+    expect(trayShows(r, null, false)).toBe(true);
+    expect(['squad', 'recruit', 'lineup'].map((k) => trayShows(r, k, true))).toEqual([true, true, true]);
+    expect(['plan', 'plays', 'training', 'events', 'build'].map((k) => trayShows(r, k, true))).toEqual([false, false, false, false, false]);
   });
 });
 
@@ -218,8 +252,9 @@ describe('the dock at every text size (#344)', () => {
   });
 
   it('gives tab padding back for it on a phone at Normal, under the Large and Larger rules (#607)', () => {
-    expect(CSS).toMatch(/@media \(min-width: 761px\) and \(max-width: 900px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 8px; \} \}/);
-    expect(CSS).toMatch(/@media \(min-width: 621px\) and \(max-width: 760px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 6px; \} \}/);
+    // #1377: TRAINING and MATCHDAY are longer than the old labels, so a little more comes back.
+    expect(CSS).toMatch(/@media \(min-width: 761px\) and \(max-width: 900px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 6px; \} \}/);
+    expect(CSS).toMatch(/@media \(min-width: 621px\) and \(max-width: 760px\) \{ \.nrl-dock-tabs > \.nrl-btn \{ padding: 0 5px; letter-spacing: 0.03em; \} \}/);
   });
 });
 
@@ -238,7 +273,8 @@ describe('Club navigation under a required region dialog', () => {
     nav.open('squad');
     const decision = openModal(el('div'), { class: 'nrl-decisions-modal', region: true });
 
-    (document.body as unknown as StubNode).querySelector('[data-nav-home]')!.click();
+    // The open tab again: back to the grounds (#1377: no home tab).
+    (document.body as unknown as StubNode).querySelector('[data-screen="squad"]')!.click();
 
     expect(activeScreen()).toBeNull();
     expect(dialogOpen()).toBe(true);
@@ -251,16 +287,20 @@ describe('Club navigation under a required region dialog', () => {
 describe('the tabs stay put when one opens (#607)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); });
   afterEach(() => { closeScreen(); vi.unstubAllGlobals(); });
-  it('counts Club and Office taps even when the grounds are already visible', () => {
+  it('counts CLUB taps, and a way home, even when the grounds are already visible', () => {
     const nav = createNav();
-    nav.registerScreen('help', 'Guide', () => {}, { more: true });
+    nav.registerScreen('finance', 'Finance', () => {}, { more: true });
     const body = document.body as unknown as StubNode;
     const before = nav.generation();
     body.querySelector('[data-screen="office"]')!.click();
     const office = nav.generation();
     expect(office).toBeGreaterThan(before);
-    body.querySelector('[data-screen="club"]')!.click();
-    expect(nav.generation()).toBeGreaterThan(office);
+    body.querySelector('[data-screen="office"]')!.click();
+    const closed = nav.generation();
+    expect(closed).toBeGreaterThan(office);
+    nav.open(HOME_ID);
+    expect(nav.generation()).toBeGreaterThan(closed);
+    expect(body.querySelector('[data-nav-home]')).toBeNull();
     nav.destroy();
   });
 
@@ -290,35 +330,102 @@ describe('the tabs stay put when one opens (#607)', () => {
     nav.destroy();
   });
 
-  it("every tab but CLUB has ▴'s room from the start; ▴ itself is in the open tab's label only", () => {
+  it("every tab has ▴'s room from the start; ▴ itself is in the open tab's label only", () => {
     const nav = createNav();
     nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));
-    nav.registerScreen('fixtures', 'League', () => openScreen(el('div'), undefined, 'fixtures'));
+    nav.registerScreen('events', 'Season', () => openScreen(el('div'), undefined, 'events'));
     nav.registerScreen('staff', 'Staff & Board', () => {}, { more: true });
     const body = document.body as unknown as StubNode;
-    const ids = ['club', 'squad', 'fixtures', 'office'];
+    const ids = ['squad', 'events', 'office'];
     const tab = (id: string): StubNode => body.querySelector(`[data-screen="${id}"]`)!;
     const rooms = (): (string | null)[] => ids.map((id) => tab(id).querySelector('.nrl-nav-room')?.textContent ?? null);
     const labels = (): string[] => ids.map((id) => tab(id).querySelector('.nrl-nav-label')!.textContent);
-    const everyRoom = [null, ' ▴', ' ▴', ' ▴'];
-    expect([rooms(), labels()]).toEqual([everyRoom, ['CLUB', 'SQUAD', 'LEAGUE', 'OFFICE']]);
+    const everyRoom = [' ▴', ' ▴', ' ▴'];
+    expect([rooms(), labels()]).toEqual([everyRoom, ['SQUAD', 'SEASON', 'CLUB']]);
     // The room is as wide as what an open label gains: the same text.
-    expect(tabText('Squad', true)).toBe(`${tabText('Squad', false)}${rooms()[1]}`);
+    expect(tabText('Squad', true)).toBe(`${tabText('Squad', false)}${rooms()[0]}`);
 
     tab('squad').click();
     expect(tab('squad').getAttribute('aria-current')).toBe('page');
-    expect([rooms(), labels()]).toEqual([everyRoom, ['CLUB', 'SQUAD ▴', 'LEAGUE', 'OFFICE']]);
+    expect([rooms(), labels()]).toEqual([everyRoom, ['SQUAD ▴', 'SEASON', 'CLUB']]);
     expect(tab('squad').querySelector('.nrl-nav-caret')!.textContent).toBe(' ▴');
-    tab('office').click(); // Office's sheet over the grounds: the screen closes first
-    expect([rooms(), labels()]).toEqual([everyRoom, ['CLUB', 'SQUAD', 'LEAGUE', 'OFFICE ▴']]);
-    tab('club').click();
-    expect([rooms(), labels()]).toEqual([everyRoom, ['CLUB', 'SQUAD', 'LEAGUE', 'OFFICE']]);
+    tab('office').click(); // CLUB's sheet over the grounds: the screen closes first
+    expect([rooms(), labels()]).toEqual([everyRoom, ['SQUAD', 'SEASON', 'CLUB ▴']]);
+    tab('office').click(); // and again: back to the grounds
+    expect([rooms(), labels()]).toEqual([everyRoom, ['SQUAD', 'SEASON', 'CLUB']]);
     // The room is after the label in the tab, the alert dot after both: CSS (order) draws the dot between.
     nav.setDot('squad', true, 'Squad — 1 contract ends within 4 weeks');
     expect(tab('squad').children.map((c) => c.className)).toEqual(['nrl-nav-label', 'nrl-nav-room', 'nrl-nav-dot']);
     // What a tab says is its aria-label, so the hidden ▴ is never read out.
     expect(tab('squad').getAttribute('aria-label')).toBe('Squad — 1 contract ends within 4 weeks');
-    expect(tab('fixtures').getAttribute('aria-label')).toBe('League');
+    expect(tab('events').getAttribute('aria-label')).toBe('Season');
+    nav.destroy();
+  });
+
+  it('sends tab_viewed for a tab that opens and for CLUB, not for a tap that closes', () => {
+    const seen: string[] = [];
+    const nav = createNav({ onTabView: (id) => seen.push(id) });
+    nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));
+    nav.registerScreen('finance', 'Finance', () => {}, { more: true });
+    const body = document.body as unknown as StubNode;
+    body.querySelector('[data-screen="squad"]')!.click();
+    body.querySelector('[data-screen="squad"]')!.click();
+    body.querySelector('[data-screen="office"]')!.click();
+    body.querySelector('[data-screen="office"]')!.click();
+    nav.open('squad');
+    expect(seen).toEqual(['squad', OFFICE_ID]);
+    nav.destroy();
+  });
+});
+
+describe('the ⚙ menu and open() for CLUB and the grounds (#1377)', () => {
+  beforeEach(() => { stubDocument(); bus.clear(); });
+  afterEach(() => { closeScreen(); vi.unstubAllGlobals(); });
+  it('holds Guide, Settings and Save & quit, not as tabs or tiles; each opens its own', () => {
+    const nav = createNav();
+    const opened: string[] = [];
+    for (const [id, label] of [['help', 'Guide'], ['settings', 'Settings'], ['quit', 'Save & quit']] as const) {
+      nav.registerScreen(id, label, () => opened.push(id), { gear: true });
+    }
+    nav.registerScreen('finance', 'Finance', () => {}, { more: true });
+    const body = document.body as unknown as StubNode;
+    const gear = body.querySelector('[data-nav-gear]')!;
+    const menu = body.querySelector('[role="menu"]');
+    expect(gear.parentNode!.hidden).toBe(false);
+    expect(body.querySelector('.nrl-gear-menu')!.hidden).toBe(true);
+    gear.click();
+    expect(gear.getAttribute('aria-expanded')).toBe('true');
+    const items = body.querySelector('.nrl-gear-menu')!.children;
+    expect(items.map((b) => b.textContent)).toEqual(['Guide', 'Settings', 'Save & quit']);
+    expect(items.map((b) => b.getAttribute('role'))).toEqual(['menuitem', 'menuitem', 'menuitem']);
+    items[1]!.click();
+    expect(opened).toEqual(['settings']);
+    expect(body.querySelector('.nrl-gear-menu')!.hidden).toBe(true);
+    // Not in the dock's tabs, nor among CLUB's tiles.
+    expect(body.querySelectorAll('.nrl-office-name').map((n) => n.textContent)).toEqual(['Finance']);
+    expect(menu).not.toBeNull();
+    nav.open('help');
+    expect(opened).toEqual(['settings', 'help']);
+    nav.destroy();
+    expect(body.querySelector('[data-nav-gear]')).toBeNull();
+  });
+
+  it("opens CLUB's tiles with open('office'), and the grounds with open('club')", () => {
+    const nav = createNav();
+    nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));
+    nav.registerScreen('finance', 'Finance', () => {}, { more: true });
+    const body = document.body as unknown as StubNode;
+    const sheet = body.querySelector('[id="nrl-nav-sheet"]')!;
+    nav.open('squad');
+    expect(activeScreen()).not.toBeNull();
+    nav.open(OFFICE_ID);
+    expect(activeScreen()).toBeNull();
+    expect(sheet.hidden).toBe(false);
+    expect(body.querySelector('[data-nav-more]')!.getAttribute('aria-expanded')).toBe('true');
+    nav.open('squad');
+    expect(sheet.hidden).toBe(true);
+    nav.open(HOME_ID);
+    expect(activeScreen()).toBeNull();
     nav.destroy();
   });
 });

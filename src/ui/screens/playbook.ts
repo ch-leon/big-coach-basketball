@@ -1,6 +1,6 @@
 // The club's set plays (#326): the coach who teaches them, the plays you own,
 // the ones you can buy and the other coaches' plays, folded away.
-import { el, button, guardDoubleTap, openScreen, screenHead } from '../dom';
+import { el, backButton, button, guardDoubleTap, openScreen, screenHead } from '../dom';
 import { cardFace, priceBadge, type CardView } from '../cards';
 import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { getState, type GameState } from '../../core/state';
@@ -141,14 +141,15 @@ function tapBuy(id: PlayId): void {
   save(getState());
 }
 
-export function openPlaybookScreen(): HTMLElement {
+/** `back`: Plays' "Playbook ▸" link brings the coach back to the plays (#1377). */
+export function openPlaybookScreen(back?: { label: string; open: () => void }): HTMLElement {
   ensurePlaybookStyles();
   ensureCardShopStyles();
   const sub = el('span', { class: 'nrl-screen-sub' });
   const body = el('div', { class: 'nrl-pb-scroll nrl-shop-scroll' });
   const bar = el('div', { class: 'nrl-pb-bar' });
   const sheet = el('div', { class: 'nrl-screen nrl-playbook nrl-card-shop', attrs: { 'data-playbook': '' } },
-    screenHead(PLAYBOOK_TITLE, { sub }), body, bar);
+    screenHead(PLAYBOOK_TITLE, { sub, lead: back ? [backButton(back.label, back.open)] : [] }), body, bar);
   guardDoubleTap(sheet);
   let selected: PlayId | undefined;
 

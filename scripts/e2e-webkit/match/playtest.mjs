@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, skipFromPill, squadMenu, setMatchSpeed, setupStep } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, setupStep } from '../common.mjs';
 
 /**
  * The phone play-test's guards (Wave 4 prompt 09, #399), at 667×375 (the narrowest
@@ -38,9 +38,9 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     report.steps.push(rec);
     log(`${rec.ok ? 'ok ' : 'FAIL'} playtest ${W}x${H} ${rec.file}${rec.notes.length ? ` — ${rec.notes.join('; ')}` : ''}`);
   };
-  /** Settings' Text size, as tapped: OFFICE, the Settings tile, the size, then the popup's ✕. */
+  /** Settings' Text size, as tapped: ⚙, Settings, the size, then the popup's ✕. */
   const textSize = async (size) => {
-    if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     await openNav(page, 'settings');
     await page.locator(`.nrl-settings-seg [data-seg="${size}"]`).tap();
     await page.locator('.nrl-modal .nrl-screen-x').first().tap();
@@ -148,12 +148,11 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     await textSize(size);
     await openNav(page, 'lineup');
     await step(`plan-sheet-${size}`, async () => {
-      await squadMenu(page, '[data-plan]');
+      await openNav(page, 'plan'); // MATCHDAY ▸ Game plan (#1377): a pick is kept as it is tapped
       await page.locator('.nrl-lineup-tac [data-tactic="grind"]').tap();
-      return tightProblems('.nrl-lineup-plan');
+      return tightProblems('[data-plan-screen]');
     });
-    await page.locator('.nrl-lineup-plan [data-plan-done]').tap();
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     await openNav(page, 'help');
     for (const id of ['tactics', 'nines']) {
       await step(`guide-${id}-${size}`, async () => {
@@ -163,7 +162,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         return [...(/grind/i.test(text) ? ['retired name in guide'] : []), ...(text.includes('Tight') ? [] : ['Tight missing from guide'])];
       });
     }
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
     await openNav(page, 'fixtures');
     await step(`fixtures-tight-${size}`, async () => {
       await page.locator('[data-next-row]').tap();
@@ -176,7 +175,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
       return text.includes('Tight') && !/grind/i.test(text) ? [] : ['rival style did not display Tight'];
     });
     await page.locator('.nrl-modal .nrl-screen-x').first().tap();
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
   }
   for (const size of ['large', 'larger']) {
     await step(`ladder-${size}`, async (rec) => {
@@ -197,12 +196,10 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   for (const m of [1, 2]) {
     await textSize(m === 1 ? 'normal' : 'large');
     // Start Balanced so selecting Tight at half-time records a real change.
-    await openNav(page, 'lineup');
-    await squadMenu(page, '[data-plan]');
+    await openNav(page, 'plan');
     await page.locator('.nrl-lineup-tac [data-tactic="balanced"]').tap();
-    await page.locator('.nrl-lineup-plan [data-plan-done]').tap();
     await step(`half-time-match-${m}`, async (rec) => {
-      if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       // Local's first weeks are a trial, two rests, then another trial. Skip the rests.
       await advanceToMatch(page);
       await setMatchSpeed(page, 8);

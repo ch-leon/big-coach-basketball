@@ -1,16 +1,17 @@
-// src/ui/nav.ts — the dock's tabs + screen registry. See BAK-163, #344 and
-// docs/specs/ui-broadcast-quiet.md (the dock, 3i Office).
+// src/ui/nav.ts — the dock's tabs + screen registry. See BAK-163, #344,
+// docs/specs/club-dock.md (#1377) and docs/specs/ui-broadcast-quiet.md (the dock, 3i Club).
 // nav.ts imports NO screen modules: screens register themselves from main.ts
 // via registerScreen(). No Phaser imports.
 //
-// CLUB · SQUAD · LEAGUE · BUILD · OFFICE. CLUB is home: it closes whatever
-// sheet is open. Each other tab opens its screen as a sheet above the dock, and
-// tapping the open tab again closes it. The rest of the club sits in Office's
-// pop-up sheet, a grid of tiles over the dimmed grounds, each with a status
-// line (yellow when it wants attention). The open screen's tab carries
-// aria-current="page" (its screen key, see openScreen in dom.ts); a screen in
-// Office marks OFFICE and its own tile. The mark is a fill and a bar under the
-// label, so it reads without its colour (#344).
+// SQUAD · TRAINING · MATCHDAY · SEASON · CLUB. There is no home tab: the grounds
+// are home. Each tab opens its screen as a sheet above the dock, and tapping the
+// open tab again closes it (so does Escape). CLUB is a pop-up sheet of tiles over
+// the dimmed grounds (internal id 'office'; 'club' is the grounds), each with a
+// status line (yellow when it wants attention). Guide, Settings and Save & quit
+// sit in the ⚙ menu, top right. The open screen's tab carries aria-current="page"
+// (its screen key, see openScreen in dom.ts); a screen from a tile marks CLUB and
+// its own tile. The mark is a fill and a bar under the label, so it reads without
+// its colour (#344).
 
 import { setOfficeBack } from './back';
 import { bus } from '../core/events';
@@ -39,7 +40,7 @@ export interface NavStatus {
 
 /** Where a destination sits and which other screen keys light it up. */
 export interface NavPlacement {
-  /** A tile in Office's sheet rather than a tab of its own. */
+  /** A tile in CLUB's sheet rather than a tab of its own. */
   more?: boolean;
   badgeLabel?: (count: number) => string;
   /** A visible point total, alongside any contract warning dot. */
@@ -50,8 +51,10 @@ export interface NavPlacement {
   holds?: string[];
   /** Office tiles: the line under the name, read each time the sheet opens. */
   status?: () => NavStatus | null;
-  /** No tab or tile: reached from inside another sheet (Lineup and Recruit, from Squad's segments) and by open(). */
+  /** No tab or tile: reached from a tab's segments (Recruit, Game plan, Fixtures…), a link, and by open(). */
   hidden?: boolean;
+  /** An item in the ⚙ menu, top right (Guide, Settings, Save & quit): no tab, no tile, lights nothing. */
+  gear?: boolean;
   /** Office tiles: shown only while this holds, read each time the sheet opens (Supporters, club loop careers only, #987). */
   shown?: () => boolean;
 }
@@ -64,6 +67,7 @@ export interface NavScreen {
   more: boolean;
   holds: string[];
   hidden: boolean;
+  gear: boolean;
   badgeLabel?: NavPlacement['badgeLabel'];
   showPoints?: boolean;
   status?: () => NavStatus | null;
@@ -82,7 +86,10 @@ export interface Nav {
    * `label`; off hides it. Unlike a count it never rolls up into OFFICE.
    */
   setDot(id: string, on: boolean, label?: string): void;
-  /** Open directly, bypassing Office locks (the HUD, tutorial and warning links). */
+  /**
+   * Open directly, bypassing tile locks (the HUD, tutorial and warning links). Every
+   * registered key, plus OFFICE_ID (CLUB's tiles) and HOME_ID (back to the grounds).
+   */
   open(id: string): void;
   destroy(): void;
   /** Monotonic count of screen navigation changes. */
@@ -91,20 +98,20 @@ export interface Nav {
 
 /** What the dock tells its owner. */
 export interface NavOptions {
-  /** Career controls above the dock on Club and Squad. */
+  /** Career controls above the dock on the grounds, Squad and Lineup. */
   tray?: { el: HTMLElement; refresh(): void; destroy(): void } | undefined;
   /**
-   * A dock tab tapped and its view now up (#450's tab views): CLUB, a tab's screen,
-   * or Office's sheet, by id (HOME_ID, a tab's screen id, OFFICE_ID). Not a tap that
-   * closes it, not an Office tile, and not open() from elsewhere.
+   * A dock tab tapped and its view now up (#450's tab views): a tab's screen or CLUB's
+   * sheet, by id (a tab's screen id, OFFICE_ID). Not a tap that closes it, not a tile,
+   * and not open() from elsewhere. Going back to the grounds sends nothing (#1377).
    */
   onTabView?: (id: string) => void;
 }
 
-/** The label Office's tab reads: "OFFICE ▴" while its sheet is up. */
-export const OFFICE_LABEL = 'Office';
+/** The label CLUB's tab reads (internal id 'office'): "CLUB ▴" while its sheet is up. */
+export const OFFICE_LABEL = 'Club';
 
-/** The most Office tiles that fit in three rows of four; one more is a fourth row. */
+/** The most tiles that fit in three rows of four; one more is a fourth row. */
 export const OFFICE_THREE_ROWS = 12;
 
 /**
@@ -129,8 +136,9 @@ export class ScreenRegistry {
   /** Add or replace a screen by id. Returns true if this replaced an existing id. */
   set(id: string, label: string, open: () => void, placement: NavPlacement = {}): boolean {
     const existed = this.map.has(id);
+    const gear = placement.gear === true;
     this.map.set(id, {
-      id, label, open, more: placement.more === true, holds: placement.holds ?? [], hidden: placement.hidden === true,
+      id, label, open, more: placement.more === true, holds: placement.holds ?? [], hidden: placement.hidden === true || gear, gear,
       ...(placement.showPoints ? { showPoints: true } : {}),
       ...(placement.badgeLabel ? { badgeLabel: placement.badgeLabel } : {}),
       ...(placement.status ? { status: placement.status } : {}),
@@ -166,7 +174,7 @@ export class ScreenRegistry {
     return holder;
   }
 
-  /** Whether `key` belongs to a screen in Office's sheet. */
+  /** Whether `key` belongs to a screen in CLUB's sheet. */
   inMore(key: string | null): boolean {
     const id = this.owner(key);
     return id !== null && this.map.get(id)!.more;
@@ -190,36 +198,55 @@ export function badgeView(label: string, count: number, dot: string | null = nul
   };
 }
 
-/** OFFICE's count: its tiles' counts. Dots stay on their own tabs (#369). Pure. */
+/** CLUB's count: its tiles' counts. Dots stay on their own tabs (#369). Pure. */
 export function moreBadgeCount(screens: readonly NavScreen[], counts: ReadonlyMap<string, number>): number {
   let total = 0;
   for (const s of screens) if (s.more) total += counts.get(s.id) ?? 0;
   return total;
 }
 
-/** The dock's two fixed buttons, by their data-screen: home and Office's sheet. */
+/**
+ * The grounds (home, no button: nav.open(HOME_ID) closes whatever is up) and CLUB's
+ * tile sheet, the dock's one fixed button, by its data-screen. CLUB keeps the id
+ * 'office' because 'club' is the grounds (club-dock.md rule 4).
+ */
 export const HOME_ID = 'club';
 export const OFFICE_ID = 'office';
 
+/**
+ * The dock's four screen tabs (CLUB, the fifth, is the tile sheet), by their first segment's
+ * key, and the keys each holds: its other segments and the screens behind its links
+ * (club-dock.md rule 4). main.ts registers them; the dock lights the tab for any of them.
+ */
+export const TAB_HOLDS: Readonly<Record<'squad' | 'training' | 'lineup' | 'events', readonly string[]>> = {
+  squad: ['recruit'],
+  training: ['drills', 'kitbag'],
+  lineup: ['plan', 'plays', 'calls', 'playbook'],
+  events: ['missions', 'fixtures', 'ladder', 'history'],
+};
+
+/** The tabs the Card Week tray shows with (nav.ts:mark): the grounds, Squad (and Recruit) and Lineup. */
+export function trayShows(registry: ScreenRegistry, key: string | null, screenUp: boolean): boolean {
+  return !screenUp || registry.owner(key) === 'squad' || key === 'lineup';
+}
+
 /** What the dock marks for a screen key (#344). Pure. */
 export interface NavMarks {
-  /** Ids with aria-current="page", the fill and the bar: the open screen's tab, OFFICE and its tile, or CLUB at home. */
+  /** Ids with aria-current="page", the fill and the bar: the open screen's tab, or CLUB and its tile. */
   current: string[];
-  /** Ids whose label shows ▴: the open tab (CLUB never does), OFFICE while its sheet is up or holds the screen. */
+  /** Ids whose label shows ▴: the open tab, CLUB while its sheet is up or holds the screen. */
   open: string[];
 }
 
 /**
- * The marks for screen `key`, with Office's sheet up or not and a screen up or not.
- * A screen in Office marks OFFICE and its tile; with nothing over the grounds, CLUB.
- * A screen whose key is the club id marks CLUB the same way, and never with ▴.
+ * The marks for screen `key`, with CLUB's sheet up or not. A screen from a tile
+ * marks CLUB and its tile. Nothing over the grounds marks nothing (#1377: no home tab).
  */
-export function navMarks(registry: ScreenRegistry, key: string | null, sheetUp: boolean, screenUp: boolean): NavMarks {
+export function navMarks(registry: ScreenRegistry, key: string | null, sheetUp: boolean): NavMarks {
   const owner = registry.owner(key);
   const inMore = registry.inMore(key);
   const current: string[] = [];
   const open: string[] = [];
-  if (!sheetUp && (key === HOME_ID || (owner === null && !screenUp))) current.push(HOME_ID);
   if (owner !== null) current.push(owner);
   if (owner !== null && !inMore && !sheetUp) open.push(owner);
   if (inMore) current.push(OFFICE_ID);
@@ -235,15 +262,16 @@ export function navSpeech(label: string, badge: BadgeView): string {
   return badge.ariaLabel ?? label;
 }
 
-/** A tab's text: the label in caps, "▴" after it while it is open (not CLUB: home has nothing to close). */
-export function tabText(label: string, open: boolean, home = false): string {
-  return `${label.toUpperCase()}${open && !home ? ' ▴' : ''}`;
+/** A tab's text: the label in caps, "▴" after it while it is open. */
+export function tabText(label: string, open: boolean): string {
+  return `${label.toUpperCase()}${open ? ' ▴' : ''}`;
 }
 
 /**
  * Fill the dock's tab row and return a handle. registerScreen(id,label,open)
- * adds a tab that calls open() on a tap, or (placement.more) a tile in Office;
- * re-registering the same id replaces it in place (idempotent).
+ * adds a tab that calls open() on a tap, (placement.more) a tile in CLUB, or
+ * (placement.gear) an item in the ⚙ menu; re-registering the same id replaces
+ * it in place (idempotent).
  */
 export function createNav(opts: NavOptions = {}): Nav {
   ensureStyles();
@@ -259,34 +287,29 @@ export function createNav(opts: NavOptions = {}): Nav {
   const dots = new Map<string, string>();
   let generation = 0;
 
-  // CLUB: home, the grounds with nothing over them. Tapping it closes whatever sheet is up.
-  const club = tabButton('Club', () => {
-    generation++; // Club and Office can be picked without changing the screen slot.
-    setSheet(false);
-    if (screenKey() !== HOME_ID) closeScreen();
-    tray?.refresh();
-    opts.onTabView?.(HOME_ID);
-  }, true);
-  club.setAttribute('data-screen', HOME_ID);
-  club.setAttribute('data-nav-home', '');
-  club.setAttribute('aria-label', 'Club');
-
-  const sheet = el('div', { class: 'nrl-nav-sheet', attrs: { id: 'nrl-nav-sheet', role: 'menu', 'aria-label': 'Office' } });
+  const sheet = el('div', { class: 'nrl-nav-sheet', attrs: { id: 'nrl-nav-sheet', role: 'menu', 'aria-label': OFFICE_LABEL } });
   sheet.hidden = true;
   const sheetHead = el('div', { class: 'nrl-office-head', attrs: { 'aria-hidden': 'true' } },
     el('span', { class: 'nrl-office-title', text: OFFICE_LABEL }),
-    el('span', { class: 'nrl-office-note', text: 'Everything that isn’t on the pitch' }));
+    el('span', { class: 'nrl-office-note', text: 'The grounds, the money and the people' }));
   const dim = el('div', { class: 'nrl-office-dim', attrs: { 'aria-hidden': 'true' } });
   dim.hidden = true;
   dim.addEventListener('click', () => setSheet(false));
 
-  // Office over the grounds: one sheet at a time, so an open screen closes first.
-  const more = tabButton(OFFICE_LABEL, () => {
-    generation++;
-    if (!sheet.hidden) return setSheet(false);
+  /** CLUB's tiles over the grounds: one sheet at a time, so an open screen closes first. */
+  function openTiles(): void {
+    generation++; // the tiles can come up without changing the screen slot
     closeModal(); // a dialog left open (a decision) would sit over the tiles
     closeScreen();
     setSheet(true);
+  }
+  const more = tabButton(OFFICE_LABEL, () => {
+    if (!sheet.hidden) {
+      generation++;
+      setSheet(false);
+      return;
+    }
+    openTiles();
     opts.onTabView?.(OFFICE_ID);
   });
   more.setAttribute('data-nav-more', '');
@@ -295,12 +318,38 @@ export function createNav(opts: NavOptions = {}): Nav {
   more.setAttribute('aria-controls', sheet.id);
   more.setAttribute('aria-expanded', 'false');
 
-  function tabButton(label: string, onTap: () => void, home = false): HTMLButtonElement {
+  // ⚙, top right: Guide, Settings and Save & quit (#1377). Shown once an item is registered.
+  const gearMenu = el('div', { class: 'nrl-gear-menu', attrs: { id: 'nrl-gear-menu', role: 'menu', 'aria-label': 'Game menu' } });
+  gearMenu.hidden = true;
+  const gearBtn = button('⚙', () => setGear(gearMenu.hidden), { class: 'nrl-gear-btn' });
+  gearBtn.setAttribute('data-nav-gear', '');
+  gearBtn.setAttribute('aria-label', 'Game menu');
+  gearBtn.setAttribute('aria-haspopup', 'menu');
+  gearBtn.setAttribute('aria-controls', gearMenu.id);
+  gearBtn.setAttribute('aria-expanded', 'false');
+  const gearBox = el('div', { class: 'nrl-gear' }, gearBtn, gearMenu);
+  gearBox.hidden = true;
+  const gearItems = new Map<string, HTMLButtonElement>();
+
+  function setGear(open: boolean): void {
+    if (open === !gearMenu.hidden) return;
+    gearMenu.hidden = !open;
+    gearBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      document.addEventListener('pointerdown', outsideGear, true);
+      gearMenu.querySelector<HTMLElement>('.nrl-btn:not([hidden])')?.focus();
+    } else document.removeEventListener('pointerdown', outsideGear, true);
+  }
+  function outsideGear(e: Event): void {
+    if (!gearBox.contains(e.target as Node)) setGear(false);
+  }
+
+  function tabButton(label: string, onTap: () => void): HTMLButtonElement {
     const b = button('', onTap);
     b.append(el('span', { class: 'nrl-nav-label', text: tabText(label, false) }));
-    // ▴'s room, on every tab that can show it (#607): hidden, and as wide as the ▴ an open tab's
-    // label gains, which takes its place (dom.ts). So opening a tab doesn't move the tabs after it.
-    const room = tabText(label, true, home).slice(tabText(label, false).length);
+    // ▴'s room, on every tab (#607): hidden, and as wide as the ▴ an open tab's label
+    // gains, which takes its place (dom.ts). So opening a tab doesn't move the tabs after it.
+    const room = tabText(label, true).slice(tabText(label, false).length);
     if (room) b.append(el('span', { class: 'nrl-nav-room', text: room }));
     b.setAttribute('data-label', label);
     return b;
@@ -308,7 +357,7 @@ export function createNav(opts: NavOptions = {}): Nav {
 
   function setLabel(b: HTMLButtonElement, open: boolean): void {
     const label = b.getAttribute('data-label') ?? '';
-    const text = tabText(label, open, b === club);
+    const text = tabText(label, open);
     const span = b.querySelector('.nrl-nav-label');
     if (!span || span.textContent === text) return;
     // ▴ in a span of its own, so a narrow dock can drop it (#344: the bar marks the open tab).
@@ -320,15 +369,26 @@ export function createNav(opts: NavOptions = {}): Nav {
     if (open) paintTiles();
     // A tile's sheet takes the tiles' place, with no entrance (#605).
     else if (!sheet.hidden) sheetLeaving();
+    const closing = !open && !sheet.hidden;
     sheet.hidden = !open;
     setOfficeBack(open ? () => setSheet(false) : null);
     dim.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
     mark(screenKey());
+    if (closing && !activeScreen()) tray?.refresh();
   }
 
   function pick(id: string, toggle = true): void {
+    setGear(false);
+    if (id === OFFICE_ID) return openTiles();
     setSheet(false);
+    // The grounds: whatever is up comes down.
+    if (id === HOME_ID && !registry.has(id)) {
+      generation++;
+      closeScreen();
+      tray?.refresh();
+      return;
+    }
     const owner = registry.owner(screenKey());
     // A tab tapped while its own sheet is open closes it (#344: the dock is a toggle).
     if (toggle && owner === id && !registry.get(id)?.more && activeScreen()) {
@@ -343,21 +403,23 @@ export function createNav(opts: NavOptions = {}): Nav {
   function layout(): void {
     const tabs = registry.list().filter((s) => !s.more && !s.hidden);
     const sheeted = registry.list().filter((s) => s.more && !s.hidden);
-    root.replaceChildren(club, ...tabs.map((s) => buttons.get(s.id)!));
-    // SuperCOOKED 50: "OFFICE" over the tiles, and what it holds.
+    root.replaceChildren(...tabs.map((s) => buttons.get(s.id)!));
+    // SuperCOOKED 50: "CLUB" over the tiles, and what it holds.
     sheet.replaceChildren(sheetHead, ...sheeted.map((s) => buttons.get(s.id)!));
     if (sheeted.length > 0) {
       more.setAttribute('data-nav-holds', sheeted.flatMap((s) => [s.id, ...s.holds]).join(' '));
       root.append(more);
     }
+    gearMenu.replaceChildren(...registry.list().filter((s) => s.gear).map((s) => gearItems.get(s.id)!));
+    gearBox.hidden = gearItems.size === 0;
     mark(screenKey());
     paintMoreBadge();
   }
 
   function mark(key: string | null): void {
-    const m = navMarks(registry, key, !sheet.hidden, activeScreen() !== null);
-    if (tray) tray.el.hidden = !sheet.hidden || (activeScreen() !== null && registry.owner(key) !== 'squad');
-    const all: [string, HTMLButtonElement][] = [[HOME_ID, club], ...buttons, [OFFICE_ID, more]];
+    const m = navMarks(registry, key, !sheet.hidden);
+    if (tray) tray.el.hidden = !sheet.hidden || !trayShows(registry, key, activeScreen() !== null);
+    const all: [string, HTMLButtonElement][] = [...buttons, [OFFICE_ID, more]];
     for (const [id, btn] of all) {
       if (m.current.includes(id)) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
@@ -367,6 +429,16 @@ export function createNav(opts: NavOptions = {}): Nav {
 
   function registerScreen(id: string, label: string, open: () => void, placement: NavPlacement = {}): void {
     registry.set(id, label, open, placement);
+    if (placement.gear) {
+      const item = button(label, () => pick(id, false), { class: 'nrl-gear-item' });
+      item.setAttribute('role', 'menuitem');
+      item.setAttribute('data-screen', id);
+      gearItems.set(id, item);
+      buttons.delete(id);
+      layout();
+      return;
+    }
+    gearItems.delete(id);
     let btn: HTMLButtonElement;
     if (placement.more) {
       btn = button('', () => {
@@ -392,7 +464,7 @@ export function createNav(opts: NavOptions = {}): Nav {
     layout();
   }
 
-  /** Office's status lines, read when the sheet opens. */
+  /** CLUB's status lines, read when the sheet opens. */
   function paintTiles(): void {
     for (const s of registry.list()) {
       if (!s.more) continue;
@@ -413,8 +485,7 @@ export function createNav(opts: NavOptions = {}): Nav {
       line.textContent = reason ?? st?.text ?? '';
       line.toggleAttribute('data-attn', !reason && st?.attn === true);
     }
-    // A club loop career shows a thirteenth tile (Sponsors, #1023), which is a fourth row:
-    // the tiles sit closer on a phone on its side so Save & quit still shows whole.
+    // More than twelve tiles is a fourth row: the tiles sit closer on a phone on its side.
     const showing = registry.list().filter((s) => s.more && !s.hidden && navTileShown(s)).length;
     sheet.classList.toggle('nrl-nav-sheet-four', showing > OFFICE_THREE_ROWS);
   }
@@ -475,10 +546,13 @@ export function createNav(opts: NavOptions = {}): Nav {
   // Over the grounds and any sheet, under the dock (the dock stays bright and tappable).
   mount(dim);
   mount(sheet);
+  mount(gearBox);
   const offScreen = onScreenChange((key) => {
     generation++;
     setSheet(false);
     mark(key);
+    // Back on the grounds: the Card Week tray reads the state again, as the CLUB home tab's tap did (#1377).
+    if (key === null && !activeScreen()) tray?.refresh();
   });
   // Playing or resuming a match and advancing through a bye need not open
   // a screen or dialog. Both supersede any load started on the old Grounds.
@@ -491,7 +565,10 @@ export function createNav(opts: NavOptions = {}): Nav {
   const offWeek = bus.on('week:advanced', moved);
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
-    if (!sheet.hidden) setSheet(false);
+    if (!gearMenu.hidden) {
+      setGear(false);
+      gearBtn.focus();
+    } else if (!sheet.hidden) setSheet(false);
     else if (activeScreen() && !dialogOpen() && !document.querySelector('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) closeScreen();
   };
   document.addEventListener('keydown', onKey);
@@ -511,10 +588,12 @@ export function createNav(opts: NavOptions = {}): Nav {
       offKickoff();
       offWeek();
       tray?.destroy();
+      setGear(false);
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();
       sheet.remove();
       dim.remove();
+      gearBox.remove();
     },
   };
 }

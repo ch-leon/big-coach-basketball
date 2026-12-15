@@ -18,7 +18,7 @@ it('describes every switch, its effect and when it applies', () => {
 });
 it('describes the screen override honestly: browser-local, and real changes stay', () => {
   const [row] = overridesModel(() => false);
-  expect(row).toMatchObject({ id: 'open-screens', label: 'Open every Office screen', on: false });
+  expect(row).toMatchObject({ id: 'open-screens', label: 'Open every Club screen', on: false });
   expect(row!.note).toMatch(/never saved/);
   expect(row!.smallPrint).toMatch(/stays in your career/);
 });

@@ -1,15 +1,15 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
 
 /**
  * Set plays on the club side (#326, phase 2), at phone landscape (667×375 and
  * 844×390), as a veteran's new club (everything open, so Staff & Board is there):
- *   - Office ▸ Playbook with no attack coach: the hire card, its Staff & Board link;
+ *   - MATCHDAY ▸ Plays ▸ Playbook with no attack coach: the hire card, its Staff & Board link;
  *   - Staff & Board: the attack coach's row with four Hire buttons, Razzle locked
  *     at a new club's reputation; Hire Direct;
  *   - the Playbook again: the direct coach's three to buy; Buy the block play, Take it;
- *   - the Lineup's PLAYS button and its own sheet, the block play ticked;
+ *   - MATCHDAY's Plays segment and its own screen, the block play ticked (#1377);
  *   - Release the coach: the bought play stays on the Playbook.
  * At every step nothing is wider than the screen, the body scrolls (or fits), and
  * every button the step uses is a 44px tap. A few seconds a size.
@@ -85,7 +85,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await check('staff-held', '.nrl-staff', '.nrl-staff-list', ['[data-staff-action="attackCoach"]']);
 
       // The Playbook: buy the block play and take it in.
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       await openNav(page, 'playbook');
       await page.locator('[data-playbook-coach="direct"]').waitFor();
       const toBuy = await page.locator('[data-playbook-buy] [data-to-buy]').evaluateAll((rs) => rs.map((r) => r.getAttribute('data-play')).join(','));
@@ -103,20 +103,16 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await page.locator('[data-play-take="block-play"][aria-pressed="true"]').waitFor();
       await check('playbook-owned', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]', '[data-play-card="inside-ball"]']);
 
-      // The Plays item in the Squad header's ⋯ (SuperCOOKED Phase 1) opens its own sheet with the block play ticked.
-      await page.locator(SHEET_EXIT).tap();
+      // MATCHDAY ▸ Plays (#1377; it was the Squad header's ⋯): its own screen with the block play ticked.
+      await toGrounds(page);
       await openNav(page, 'lineup');
-      await check('lineup', '.nrl-lineup', null, ['[data-squad-more]', '[data-swap-start]', '[data-auto-pick]']);
-      await page.locator('[data-squad-more]').tap();
-      const playsBtn = page.locator('.nrl-squad-more-tray [data-plays]');
-      await playsBtn.waitFor();
-      if (!/Block play/.test(await playsBtn.textContent())) throw new Error(`the Plays button reads "${await playsBtn.textContent()}"`);
-      await check('lineup-more', '.nrl-squad-more-tray', null, ['.nrl-squad-more-tray [data-plays]', '.nrl-squad-more-tray [data-plan]', '.nrl-squad-more-tray [data-focus]']);
-      await playsBtn.tap();
+      await check('lineup', '.nrl-lineup', null, ['[data-dock-seg="plays"]', '[data-swap-start]', '[data-auto-pick]']);
+      await openNav(page, 'plays');
       await page.locator('[data-plays-sheet] [data-play="block-play"][aria-pressed="true"]').waitFor();
       if (await page.locator('[data-plays-sheet] [data-tactic]').count()) throw new Error('the Plays sheet holds the plan’s presets');
-      await check('lineup-plays', '[data-plays-sheet]', '[data-plays-list]', ['[data-plays-sheet] [data-play="block-play"]', '[data-plays-done]', '[data-plays-playbook]']);
-      await page.locator('[data-plays-done]').tap();
+      await check('lineup-plays', '[data-plays-sheet]', '[data-plays-list]', ['[data-plays-sheet] [data-play="block-play"]', '[data-plays-playbook]']);
+      // No Done (#1377): a take is kept as it is tapped.
+      await toGrounds(page);
 
       // Release the coach: the play stays bought (and taken).
       await openNav(page, 'staff');
@@ -128,7 +124,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await page.waitForTimeout(450);
       await release.tap();
       await page.locator('[data-hire-attack="direct"]').waitFor();
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       await openNav(page, 'playbook');
       await page.locator('[data-playbook-owned] [data-play="block-play"]').waitFor();
       const kept = await page.evaluate(() => window.__nrlState().playbook.owned.join(','));

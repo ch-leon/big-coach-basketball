@@ -1,6 +1,6 @@
 // #965: the club loop on an iPhone held sideways. A fresh Local career builds a Training
-// Paddock, plays two slots (a trial and a rest week, 4 Protein each), opens Drills from
-// Squad List’s Training control, and at Normal and then Large text checks that the costs and the before → after
+// Paddock, plays two slots (a trial and a rest week, 4 Protein each), opens TRAINING ▸ Drills
+// (#1377), and at Normal and then Large text checks that the costs and the before → after
 // gains read whole, that locked and unaffordable drills say why, and that selecting players
 // spends nothing. Then it runs a three-player Chase the Ute, reads the gains applied, reloads the
 // slot and finds the drill saved. Screenshots go to e2e-output/webkit/drills/ (the CI artifact).
@@ -189,38 +189,22 @@ export async function runDrills(browser) {
       rec.scheduleSeed = seed;
       assert.ok(bank.electrolytes === 8 && bank.smarts === 0, `after two slots the bank is ${JSON.stringify(bank)}`);
       rec.notes.push('two slots paid 8 Protein');
-      // Squad ▸ ⋯ ▸ Drills, the bank on the way.
-      step('check bank in Squad menu');
-      await openNav(page, 'squad');
-      await page.locator('.nrl-screen-region [data-squad-more]').tap();
-      const entry = page.locator('.nrl-squad-more-tray [data-squad-drills]');
-      if ((await entry.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') problem('Squad ⋯ does not show 8 Protein');
-      if (await entry.locator('[data-currency="snags"]').count()) problem('Squad ⋯ shows Snags');
-      await shot('squad-menu');
-      await page.locator('.nrl-screen-region [data-squad-more]').tap();
-      // Squad opens on the Pitch: Training is named there too, with Roles, and both stay reachable.
-      step('open Squad Pitch');
-      if (!(await page.locator('.nrl-lineup-field').count())) await page.locator('.nrl-screen-region [data-squad-view="pitch"]').tap();
+      // TRAINING ▸ Drills (#1377; it was Squad ▸ ⋯ ▸ Drills), the bank in its header.
+      step('check bank on TRAINING');
+      await openNav(page, 'training');
+      await page.locator(SCREEN).waitFor();
+      const bankRow = page.locator(`${SCREEN} .nrl-drills-bank`);
+      if ((await bankRow.locator('[data-currency="electrolytes"] .nrl-num').textContent()) !== '8') problem('TRAINING ▸ Drills does not show 8 Protein');
+      if (await bankRow.locator('[data-currency="snags"]').count()) problem('TRAINING ▸ Drills shows Snags');
+      await shot('training-bank');
+      // The weekly focus leads TRAINING, free (it was Squad's Training dialog), and it and the
+      // Kit bag segment stay reachable at Large text.
       for (const size of ['normal', 'large']) {
-        step(`check Squad Pitch Training at ${size} text`);
+        step(`check TRAINING focus at ${size} text`);
         await textSize(page, size);
-        problem(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', ['[data-squad-training]', '[data-lineup-roles]', '[data-squad-more]'])).map(p => `${size} Pitch Training: ${p}`));
-      }
-      step('open Squad List');
-      await textSize(page, 'normal');
-      await page.locator('.nrl-screen-region [data-squad-view="list"]').tap();
-      for (const size of ['normal', 'large']) {
-        step(`check Squad List Training at ${size} text`);
-        await textSize(page, size);
-        const training = '.nrl-screen-region [data-squad-training]';
-        problem(...(await reachProblems(page, '.nrl-screen-region .nrl-screen-head', [training])).map(p => `${size} Training: ${p}`));
-        await page.locator(training).tap();
-        const dialog = page.locator('[data-squad-training-dialog]');
-        const words = await dialog.textContent();
-        if (!/Weekly focus.*Free\./.test(words) || !/Drills: spend Protein or Electrolytes/.test(words))
-          problem(`${size}: Training does not distinguish weekly focus and drills`);
-        if (size === 'normal') await dialog.getByRole('button', { name: 'Close' }).tap();
-        else await dialog.locator('[data-training-drills]').tap();
+        const strip = `${SCREEN} [data-training-focus-strip]`;
+        problem(...(await reachProblems(page, strip, [`${strip} [data-training-focus="balanced"]`, `${SCREEN} [data-dock-seg="kitbag"]`])).map(p => `${size} TRAINING: ${p}`));
+        if (!/Weekly focus · free/.test(await page.locator(strip).textContent())) problem(`${size}: TRAINING does not say the weekly focus is free`);
       }
       step('open Drills at normal text');
       await textSize(page, 'normal');
@@ -282,9 +266,8 @@ export async function runDrills(browser) {
         Object.assign(s.clubLoop, { electrolytes: 36, smarts: 28 });
         s.facilities.push(...drills.map(([, defId], i) => ({ id: 'drill-test-' + defId, defId, level: 1, x: i * 3, y: 3 })));
       }, FACILITY_DRILLS);
-      await openNav(page, 'squad');
-      await page.locator('[data-squad-training]').tap();
-      await page.locator('[data-training-drills]').tap();
+      await openNav(page, 'training');
+      await page.locator(SCREEN).waitFor();
       step('Hot Potato: select drill and run solo');
       await page.locator('[data-drill="hotPotato"]').tap();
       async function runPickedDrill(count) {

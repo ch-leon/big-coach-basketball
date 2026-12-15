@@ -1,5 +1,5 @@
 // src/ui/screens/drills.ts — the Drills screen (#965, docs/specs/club-loop-stage-1.md).
-// Opened from Squad's ⋯. The coach picks one drill and one to three players; each
+// TRAINING ▸ Drills (#1377): the weekly focus on top, then the drills. The coach picks one drill and one to three players; each
 // player shows his stat (or injury weeks) before and after to one decimal, and the
 // bottom bar shows the session price and the balance left. RUN DRILL checks
 // the picks against the live career, saves the session and shows the gains. A locked
@@ -21,6 +21,8 @@ import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { trainingTabs } from '../dockTabs';
+import { trainingFocusStrip } from '../trainingFocus';
 import { confirmDialog } from '../parts';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
@@ -79,8 +81,13 @@ function cardPrice(cost: DrillPreview['cost'], was?: DrillPreview['usualCost'] |
 
 let selectedDrill: DrillId | null = null;
 
-/** Open the Drills screen. Returns null (opening nothing) outside the club loop. */
-export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Squad'): HTMLElement | null {
+/**
+ * Open TRAINING ▸ Drills. Returns null (opening nothing) outside the club loop, where the
+ * TRAINING tab opens the focus alone (training.ts). From the tab it is keyed 'training';
+ * from a shortcut with a way back (a Build facility's Open Drills, a mini mission), 'drills',
+ * which TRAINING holds.
+ */
+export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel = 'Back'): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
   ensurePlayerTableStyles();
   ensureCardPartStyles();
@@ -260,17 +267,20 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     done.focus();
   }
 
-  const lead = back ? [backButton(backLabel, back)] : [];
+  const lead = [...(back ? [backButton(backLabel, back)] : []), trainingTabs('training')];
+  const focus = trainingFocusStrip();
   const screen = el('div', { class: 'nrl-screen nrl-drills', attrs: { 'data-drills-screen': '', 'data-screen-action-bar': '' } },
-    screenHead('Drills', { lead, controls: [sub] }),
+    screenHead('', { lead, controls: [sub] }),
     el('div', { class: 'nrl-drills-body' },
+      focus.el,
       el('div', { class: 'nrl-drills-status', text: `Drill prices rise in the Championship (x${DRILL_PRICE_MULTIPLIER.championship}) and Premier League (x${DRILL_PRICE_MULTIPLIER.premier}).` }),
       drillsCol, playersCol), bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
   openScreen(screen, () => {
     off();
+    focus.dispose();
     if (animationDialog?.isConnected) closeModal();
-  }, 'squad');
+  }, back ? 'drills' : 'training');
   render();
   return screen;
 }

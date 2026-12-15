@@ -11,7 +11,7 @@ export const SCREEN_UNLOCK_LADDER = [
   { id: 'staff', round: 4, reason: 'Opens at round 4',
     line: "Staff & Board is open. You've heard what the board reckons. Go meet the crew behind the club." },
   { id: 'contracts', round: 12, reason: 'Opens at round 12',
-    line: "Check Contracts in Office. See who's due a new deal before the reminders start piling up." },
+    line: "Check Contracts in Club. See who's due a new deal before the reminders start piling up." },
 ] as const;
 
 /**

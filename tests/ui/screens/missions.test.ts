@@ -1,5 +1,5 @@
 // tests/ui/screens/missions.test.ts — the Missions screen (#999) on the stand-in DOM, on
-// a saved week-6 League career: Squad ▸ ⋯ ▸ Missions (and none in a Card Week career);
+// a saved week-6 League career: Season ▸ Events (#1377; none in a Card Week career);
 // the offers with their terms, or why one can't be taken; the send flow (offer, player,
 // the ask, confirm) reaching confirmMission with the previewed values, Cancel spending
 // nothing, `changed`, `held` and `storage`; him away after a confirm and after a reload;
@@ -31,6 +31,7 @@ import { reservationText, tripLabel, tripLine, tripShort } from '../../../src/ui
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
 import { missionEventRows, missionsView, openMissionsScreen, receiptText, rewardText } from '../../../src/ui/screens/missions';
 import { openPlayerPage, playerPageModel } from '../../../src/ui/screens/player';
+import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
 
@@ -110,29 +111,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Squad ▸ ⋯ ▸ Missions', () => {
-  it('sits beside Drills, opens the screen, and ◂ Squad goes back', () => {
+describe('Season ▸ Events: the Missions (#1377)', () => {
+  it('SEASON ▸ Events is the Missions screen with the events on top; the missions key opens it on its own', () => {
     install();
-    openSquadScreen('list');
-    q('[data-squad-more]')!.click();
-    const item = q('[data-squad-missions]')!;
-    expect(item.words()).toMatch(/Missions/);
-    expect(item.words()).toMatch(/2 on offer/);
-    item.click();
-    expect(screen()).not.toBeNull();
+    const events = openEvents() as unknown as StubNode;
+    expect(events).toBe(screen());
+    expect(events.attrs['data-events-screen']).toBe('');
+    expect(events.querySelector('[data-back]')).toBeNull();
+    expect(events.querySelector('[data-dock-seg="events"]')!.attrs['aria-pressed']).toBe('true');
+    expect(events.querySelector('[data-events-list]')).not.toBeNull();
+    expect(events.querySelector('[data-missions-events]')).toBeNull(); // the camp and contests are the events above
+    expect(body().querySelectorAll('[data-mission-offer]').map(c => c.attrs['data-mission-offer'])).toEqual(['roundabout', 'bushBus']);
+    closeScreen();
+    // The shortcut (nav.open('missions')): the plain screen, its own key, ◂ Back where it was given.
+    open();
+    expect(screen()!.attrs['data-events-screen']).toBeUndefined();
     screen()!.querySelector('[data-back]')!.click();
     expect(screen()).toBeNull();
   });
 
-  it('a Card Week career has no Missions entry anywhere: not in ⋯, no screen, no Events rows', () => {
+  it('a Card Week career has no Missions anywhere: no screen, no offers on Events, no Events rows', () => {
     install();
     setState({ cardWeek: newCardWeek(5) });
-    openSquadScreen('list');
-    q('[data-squad-more]')!.click();
-    expect(q('[data-squad-missions]')).toBeNull();
-    expect(q('[data-squad-drills]')).toBeNull();
     expect(openMissionsScreen()).toBeNull();
     expect(screen()).toBeNull();
+    const events = openEvents() as unknown as StubNode;
+    expect(events.attrs['data-events-screen']).toBe('');
+    expect(screen()).toBeNull();
+    expect(q('[data-mission-offer]')).toBeNull();
     expect(missionEventRows(getState())).toEqual([]);
   });
 });
@@ -492,7 +498,7 @@ describe('who is away, elsewhere', () => {
     // The player page.
     expect(playerPageModel(goer, { kind: 'squad' }, s).assignment).toBe(`Open the New Roundabout · Away now · Back Week ${back}`);
     // The Lineup: his card says where he is and when he is back.
-    openSquadScreen('pitch');
+    openLineupScreen(); // MATCHDAY ▸ Lineup (#1377; was Squad's pitch)
     const card = body().all().find(n => n.attrs['data-player-open'] === goer.id && (n.attrs['aria-label'] ?? '').includes('away at'));
     expect(card?.attrs['aria-label']).toContain(`away at Open the New Roundabout, back Week ${back}`);
   });
@@ -513,19 +519,12 @@ describe('who is away, elsewhere', () => {
     expect(alert.words()).toContain('Open the New Roundabout · Take it by Week 8');
     expect(alert.words()).toContain('Two Weeks on the Bush Bus · Take it by Week 8');
     alert.click();
-    expect(q('[data-events-list]')!.children[0]?.attrs['data-mission-event']).toBe('offer:roundabout');
-    const rows = body().querySelectorAll('[data-mission-event]');
-    expect(rows.map(r => r.attrs['data-mission-event'])).toEqual(['offer:roundabout', 'offer:bushBus']);
-    expect(rows[0]!.words()).toContain('On offer · take it by Week 8 · 3 weeks left');
-    expect(rows[1]!.words()).toContain('Need 16 more Electrolytes.');
-    const openBus = rows[1]!.querySelector('[data-open-missions]')!;
-    expect(openBus.textContent).toBe('Open mission');
-    openBus.click();
-    expect(q('[data-mission-offer]')).toBe(offerCard('bushBus'));
-    expect(q('[data-term-by]')!.words()).toContain('Week 8');
-    q('[data-back]')!.click();
-    expect(q('[data-events-list]')).not.toBeNull();
-    q('[data-mission-event="offer:roundabout"]')!.querySelector('[data-open-missions]')!.click();
+    // #1377: View all is SEASON ▸ Events, where the offers are the Missions screen's own cards.
+    expect(q('[data-events-screen]')).toBe(screen());
+    expect(body().querySelectorAll('[data-mission-offer]').map(c => c.attrs['data-mission-offer'])).toEqual(['roundabout', 'bushBus']);
+    expect(offerCard('roundabout').querySelector('[data-term-by]')!.words()).toContain('Week 8 · 3 weeks left');
+    offerCard('bushBus').click();
+    expect(q('[data-missions-status]')!.textContent).toBe('Need 16 more Electrolytes.');
     // Send him, and the Events list names him and his week back.
     send('roundabout');
     pick(ace().id);
@@ -558,7 +557,7 @@ describe('what the Scout Office and the Guide say about missions', () => {
     install();
     const page = (id: string, s: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, s);
     const missions = page('squad', getState()).sections.find(s => s.heading === 'Missions')!;
-    expect(missions.bullets!.join(' ')).toMatch(/Squad ▸ ⋯ ▸ Missions/);
+    expect(missions.bullets!.join(' ')).toMatch(/Season ▸ Events/);
     expect(missions.bullets!.join(' ')).toMatch(/best nine/);
     expect(missions.bullets!.join(' ')).toMatch(/Open the New Roundabout: 1 week, free, back with \$3,000/);
     expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Electrolytes, needs a Scout Office/);

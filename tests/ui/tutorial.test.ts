@@ -50,9 +50,9 @@ describe('STEPS: three guided taps (#370)', () => {
 
   it('addresses the current coach in the first bubble, including an unnamed next game', () => {
     createNewGame('Test Club', 1, { coachName: 'Sam Hale' });
-    expect(STEPS[0]!.text).toBe(`Sam Hale, tap ${FACILITY_CATALOG.trainingPaddock.name} to build one.`);
+    expect(STEPS[0]!.text).toBe(`Sam Hale, tap Build to put up a ${FACILITY_CATALOG.trainingPaddock.name}.`);
     createNewGame('Test Club', 1);
-    expect(STEPS[0]!.text).toBe(`Coach, tap ${FACILITY_CATALOG.trainingPaddock.name} to build one.`);
+    expect(STEPS[0]!.text).toBe(`Coach, tap Build to put up a ${FACILITY_CATALOG.trainingPaddock.name}.`);
   });
 
   it('is build, place, recruit and advance, grouped into three taps', () => {
@@ -73,16 +73,21 @@ describe('STEPS: three guided taps (#370)', () => {
   });
 
   it('names the paddock as the catalog does, and says what each tap does', () => {
-    expect(byId.get('build')!.text).toBe(`Coach, tap ${FACILITY_CATALOG.trainingPaddock.name} to build one.`);
+    // CLUB's tiles first (#1377): Build, before the paddock's card on the Build screen.
+    expect(byId.get('build')!.text).toBe(`Coach, tap Build to put up a ${FACILITY_CATALOG.trainingPaddock.name}.`);
     expect(byId.get('place')!.text).toBe('Pick a green spot, then Build here.');
     expect(byId.get('recruit')!.text).toBe('Sign a player you can afford, and leave enough for the bills.');
     expect(byId.get('advance')!.text).toMatch(/Play Week/);
   });
 
   it('opens the screen a tap is on, and points inside it (#337 U3)', () => {
-    expect(byId.get('build')!.opens).toBe('build');
+    // #1377: Build is CLUB's first tile. The step opens CLUB's tiles (not over an open Build) and rings Build.
+    expect(byId.get('build')!.opens).toBe('office');
+    expect(byId.get('build')!.openedAt).toBe('[data-screen-key="build"]');
     expect(byId.get('recruit')!.opens).toBe('recruit');
-    expect(byId.get('build')!.anchor!.split(',')[0]).toContain('[data-screen-key="build"] [data-facility="trainingPaddock"]');
+    const build = byId.get('build')!.anchor!.split(',').map((c) => c.trim());
+    expect(build).toEqual(['[data-screen-key="build"] [data-facility="trainingPaddock"]',
+      '#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]', '.nrl-nav .nrl-btn[data-nav-more]']);
     // Who to sign is a choice: the whole list is rung, not one row; a picked card's sign bar before it;
     // a player's page over them, whole, in its place.
     const choices = byId.get('recruit')!.anchor!.split(',').map((c) => c.trim());
@@ -124,7 +129,7 @@ describe('STEPS: three guided taps (#370)', () => {
   });
 
   it('ends with the old wrap line as a toast, and it still says where the Guide is', () => {
-    expect(TUTORIAL_END_TEXT).toContain('in Office');
+    expect(TUTORIAL_END_TEXT).toContain('Guide under ⚙');
   });
 });
 

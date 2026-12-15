@@ -8,8 +8,12 @@ import type { Difficulty } from '../config';
 import { APP_PLATFORMS, type AppPlatform } from '../platform';
 import { APP_ENVS, type AppEnv } from './appEnv';
 
-/** The dock's five tabs, by what the player reads on them (nav.ts's ids map onto these). */
-export const DOCK_TABS = ['club', 'squad', 'league', 'build', 'office'] as const;
+/**
+ * The dock's five tabs, by what the player reads on them (nav.ts's ids map onto these, dockTab).
+ * Since #1377 'club' is the CLUB tile sheet (before, it was the grounds), and going back to
+ * the grounds sends nothing.
+ */
+export const DOCK_TABS = ['squad', 'training', 'matchday', 'season', 'club'] as const;
 export type DockTab = (typeof DOCK_TABS)[number];
 
 export const FIXTURE_TYPES = ['trial', 'league', 'finals', 'cup', 'series'] as const;
@@ -126,8 +130,16 @@ export function sanitize(name: unknown, props: Record<string, unknown>): Record<
   return out;
 }
 
-/** nav.ts's tab ids to the names the player reads on the dock; null for anything else. */
+/** Every screen key and the tab it sits under (club-dock.md rule 6). */
+const TAB_OF: Readonly<Record<string, DockTab>> = {
+  squad: 'squad', recruit: 'squad',
+  training: 'training', drills: 'training', kitbag: 'training',
+  lineup: 'matchday', plan: 'matchday', plays: 'matchday', calls: 'matchday', playbook: 'matchday',
+  events: 'season', missions: 'season', fixtures: 'season', ladder: 'season', history: 'season',
+  office: 'club',
+};
+
+/** nav.ts's screen keys to the tab the player reads on the dock; null for anything else (the grounds too). */
 export function dockTab(id: string): DockTab | null {
-  if (id === 'fixtures') return 'league';
-  return (DOCK_TABS as readonly string[]).includes(id) && id !== 'league' ? (id as DockTab) : null;
+  return Object.prototype.hasOwnProperty.call(TAB_OF, id) ? TAB_OF[id]! : null;
 }

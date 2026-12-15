@@ -443,7 +443,6 @@ export function createHud(opts: HudOpts = {}): Hud {
   const events = button('', () => opts.onEvents?.(), {class:'nrl-home-events'});
   events.setAttribute('data-home-events', '');
   events.setAttribute('data-open-events', '');
-  events.setAttribute('aria-haspopup', 'dialog');
   const miniHub = el('div', {class:'nrl-mini-hub'});
   events.append(el('span', {class:'nrl-home-events-title', text:'Events · View all'}),
     missionDeadlines, eventsNames, eventsDetail);

@@ -21,7 +21,7 @@ function state(): GameState {
 }
 const body = () => document.body as unknown as StubNode;
 beforeEach(() => { stubDocument(); loadState(state()); });
-afterEach(() => { closeModal(); vi.unstubAllGlobals(); });
+afterEach(() => { closeModal(); closeScreen(); vi.unstubAllGlobals(); }); // #1377: Events is a screen now, not a dialog
 it('Review opens only the current offer without entering or advancing', () => {
   const original = JSON.stringify(getState()); const proceed = vi.fn();
   askBeforeAdvance(1, proceed);

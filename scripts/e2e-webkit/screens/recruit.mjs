@@ -3,7 +3,7 @@
 // Screenshots stay in CI's e2e-webkit-screens artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, openNav, reachProblems, SHEET_EXIT, setupStep } from '../common.mjs';
+import { confirmStartingLeague, BASE, OUT_ROOT, IPHONE_UA, openNav, reachProblems, toGrounds, setupStep } from '../common.mjs';
 
 export async function runRecruitTutorial(browser) {
   let failures = 0;
@@ -27,6 +27,7 @@ export async function runRecruitTutorial(browser) {
         await press('[data-nrl-start]');
         await confirmStartingLeague(page, press);
         await press('[data-expansion-work]');
+        await press('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]'); // tap 1 opens CLUB's tiles (#1377)
         await press('[data-screen-key="build"] [data-facility="trainingPaddock"]');
         await press('[data-screen-key="build"] [data-place-facility="trainingPaddock"]'); // Build opens in Cards (#1115)
         await press('.nrl-placebar [data-place-go]');
@@ -153,7 +154,7 @@ export async function runRecruit(browser) {
         await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
         await page.waitForSelector('.nrl-nav');
         await page.waitForTimeout(300);
-        if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+        await toGrounds(page);
         // Let the install hint expire before capturing the recruit sheet.
         await page.waitForTimeout(5500);
         await shot('club-home');
@@ -225,7 +226,7 @@ export async function runRecruit(browser) {
         await shot('list');
         await page.locator(`${screen} [data-recruit-layout="cards"]`).tap();
         // Reopening returns to Upgrades and the same cards.
-        await page.locator(SHEET_EXIT).tap();
+        await toGrounds(page);
         await openNav(page, 'recruit');
         await page.locator(`${screen} [data-recruit-cap]`).waitFor();
         check((await cardIds()).join(',') === opening.join(','), 'reopening returns to the same Upgrades');

@@ -1,5 +1,5 @@
-// #987: Office ▸ Supporters on an iPhone held sideways. A fresh Local career builds a
-// Canteen, plays slots until it has 30 Snags, opens Office ▸ Supporters, and at Normal and
+// #987: Club ▸ Supporters on an iPhone held sideways. A fresh Local career builds a
+// Canteen, plays slots until it has 30 Snags, opens Club ▸ Supporters, and at Normal and
 // then Large text checks that the count, the milestones, the Snags and the five days read
 // whole, that a day that can't run says why, and that Cancel spends nothing. Then it books
 // Sausage Sizzle Open Day, reads the count go up by 30, reloads the slot and finds it saved.

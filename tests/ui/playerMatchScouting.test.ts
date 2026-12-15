@@ -7,7 +7,7 @@ import { getCurrentFixture, initLeague, PLAYER_ID } from '../../src/systems/fixt
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { rivalStyle } from '../../src/systems/rivalRound';
 import { openNextMatch } from '../../src/ui/screens/fixtures';
-import { openLineupScreen } from '../../src/ui/screens/lineup';
+import { openPlanScreen } from '../../src/ui/screens/lineup';
 import { openRivalSquad } from '../../src/ui/screens/rivalSquad';
 import { styleLine } from '../../src/ui/tacticsBlurbs';
 import { counterRead } from '../../src/ui/matchupRead';
@@ -38,10 +38,8 @@ describe('player-match scouting uses kick-off habit context', () => {
       const preview = openNextMatch() as unknown as StubNode;
       const theyPlay = preview.querySelector('[data-preview-line="They play"]')!.textContent;
       const advice = preview.querySelector('[data-preview-line="Counters"]')!.textContent;
-      openLineupScreen();
+      openPlanScreen(); // MATCHDAY ▸ Game plan (#1377)
       const body = document.body as unknown as StubNode;
-      body.querySelector('[data-squad-more]')!.click(); // SuperCOOKED Phase 1: Plan is in the Squad header's ⋯
-      body.querySelector('[data-plan]')!.click();
       const lineup = body.querySelector('[data-plan-opponent]')!.textContent;
       openRivalSquad(opponent);
       const scouting = body.querySelector('[data-usual-fit]')!.getAttribute('data-style');

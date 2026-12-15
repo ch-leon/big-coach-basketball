@@ -2,7 +2,7 @@
 // Included in the screens shard so screenshots are PR CI artifacts, never commits.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, recruitListView, setupStep } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, leaveFullTimeForClub, openNav, recruitListView, setupStep, toGrounds } from '../common.mjs';
 
 export async function runCoachVoice(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-voice');
@@ -33,7 +33,7 @@ export async function runCoachVoice(browser) {
     };
     const home = async () => {
       if (await page.locator('.nrl-screen-region').count()) {
-        await page.locator('.nrl-nav [data-nav-home]').tap();
+        await toGrounds(page);
         await page.waitForFunction(() => !document.querySelector('.nrl-screen-region'));
       }
     };
@@ -66,6 +66,7 @@ export async function runCoachVoice(browser) {
       await page.screenshot({ path: join(out, `${tag}-receipt-${week}.png`) });
     };
     try {
+      phase = 'tutorial';
       await page.goto(BASE);
       await setupStep(page);
       await page.locator('[data-nrl-start]').tap();
@@ -73,6 +74,7 @@ export async function runCoachVoice(browser) {
       await page.locator('[data-expansion-work]').tap();
       await page.waitForSelector('[data-step="build"]');
       await shot('tutorial', '.nrl-tutorial-bubble');
+      await page.locator('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]').tap(); // tap 1 opens CLUB's tiles (#1377)
       await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
       await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
       await page.waitForSelector('[data-step="place"]');
@@ -80,25 +82,36 @@ export async function runCoachVoice(browser) {
       await page.waitForSelector('[data-step="recruit"]');
       await page.locator('[data-screen-key="recruit"] .nrl-row-action:not(:disabled)').first().tap();
       await page.waitForSelector('[data-step="advance"]');
+      phase = 'week-1-play';
       await playWeek();
       await page.waitForFunction(() => window.__nrlState().settings.tutorialDone);
       if (await page.locator('.nrl-tutorial').count()) rec.problems.push('tutorial did not finish after the three taps');
       await receipt(1);
+      phase = 'hint';
       await openNav(page, 'lineup');
       await shot('hint', '.nrl-hint');
       await home();
+      phase = 'news';
       await openNav(page, 'news');
       await shot('news', '.nrl-news');
       const news = await page.locator('.nrl-news').textContent();
       if (!news.includes("what the board wants") || !news.includes("That's the weekly job done")) rec.problems.push('board/tutorial coach news missing');
       await home();
+      phase = 'event';
       await page.evaluate(() => window.__nrlShowCard('fanDay'));
       await openNav(page, 'news');
       await page.locator('[data-decisions-open]').tap();
       await shot('event', '.nrl-event-card');
-      // A League career does not resolve a planted classic card. The portrait was the check; clear it.
-      await page.evaluate(() => { window.__nrlState().eventDeck.pending = []; });
+      // A League career does not resolve a planted classic card. The portrait was the check; take it
+      // back out. Only the planted one: the week's own decision stays (PLAY WEEK asks, advanceOnce goes
+      // ahead). Clearing them all orphaned a mini-mission invitation on a rival-unsettled card, and the
+      // career check then refused the advance without a word (#1549).
+      await page.evaluate(() => {
+        const deck = window.__nrlState().eventDeck;
+        deck.pending = deck.pending.filter((e) => e.id !== 'fanDay-show');
+      });
       if (await page.locator('.nrl-decisions-modal .nrl-screen-x').count()) await page.locator('.nrl-decisions-modal .nrl-screen-x').tap();
+      phase = 'week-2-play';
       await playWeek();
       await receipt(2);
       rec.week = await page.evaluate(() => window.__nrlState().week);
@@ -111,6 +124,8 @@ export async function runCoachVoice(browser) {
         dialog: document.querySelector('.nrl-dialog-region')?.textContent,
         body: document.body.className,
         week: window.__nrlState?.().week,
+        pending: window.__nrlState?.().eventDeck.pending.map((e) => e.id),
+        invitation: window.__nrlState?.().miniMissions?.invitation?.terms.eventId ?? null,
       })).catch(() => null);
       await page.screenshot({ path: join(out, `${tag}-failure.png`) }).catch(() => {});
     } finally { await ctx.close(); }

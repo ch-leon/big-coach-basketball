@@ -57,7 +57,7 @@ export const NINES_PAGE: GuidePage = {
       bullets: [
         `A set is ${F.tackles} tackles, then the last-tackle kick. Six again (a ruck offence against the defence) starts the count over.`,
         `A try is ${F.tryPoints} points; grounded in the bonus zone, the in-goal between the posts, it is ${F.bonusTryPoints}.`,
-        `Conversions are drop kicks, ${F.conversionPoints} points, taken quickly in line with where the try was scored; a longer or wider kick is harder, a better kicker (Kicking, Big Boot) straighter. Your named goal-kicker (Pitch ▸ Roles) takes them while he is on; otherwise your best-kicking half.`,
+        `Conversions are drop kicks, ${F.conversionPoints} points, taken quickly in line with where the try was scored; a longer or wider kick is harder, a better kicker (Kicking, Big Boot) straighter. Your named goal-kicker (Matchday ▸ Lineup ▸ Roles) takes them while he is on; otherwise your best-kicking half.`,
         `A field goal is ${F.fieldGoalPoints} point: in the last ${Math.floor(F.fieldGoalLastS / 60)} minutes ${F.fieldGoalLastS % 60} seconds, from inside ${F.fieldGoalRangeM} m, late in the set, with the scores level or his side a point behind. A penalty goal is a ${F.penaltyGoalPoints}-point drop kick.`,
       ],
     },
@@ -120,7 +120,7 @@ export const NINES_PAGE: GuidePage = {
         'Traits fire in their moment and are announced when they do: a step, a fend, an offload, a big hit, a strip, an intercept.',
         'In a live match COACH, bottom left, opens the coach calls for the next play (only the ones you can make now, five at most; the match keeps playing): with the ball Hit-up, Shift left or right, Offload (the next two carries look for it, tackles 1–4), Kick early, Run it, Bomb, Grubber (inside their 25), 40/20 (from behind your 40, in reach of their 20) and Field goal; defending Rush, Hold or Gang tackle (an extra man in the next two tackles, but more room out wide). One call a set; the stats (tap the score) count the calls that paid off. Fresh legs (your most tired man off for the freshest on the bench) is any time, once a half, and doesn’t use up the set’s call.',
         'Win a penalty within kicking range and the tray offers Take the two or Tap and go, over your captain’s choice (his own shows greyed). It doesn’t use up the set’s call.',
-        `With no Coach’s Office you have ${andList(callNames(CALLS.unlocks[0]!))}; each level of it adds calls: ${CALLS.unlocks.slice(1).map((tier, i) => `level ${i + 1}, ${andList(callNames(tier))}`).join('; ')}. A locked call that would fit the moment shows greyed in the tray, tagged with the level that unlocks it. Office ▸ Coach calls lists every call, what it does and when you can make it.`,
+        `With no Coach’s Office you have ${andList(callNames(CALLS.unlocks[0]!))}; each level of it adds calls: ${CALLS.unlocks.slice(1).map((tier, i) => `level ${i + 1}, ${andList(callNames(tier))}`).join('; ')}. A locked call that would fit the moment shows greyed in the tray, tagged with the level that unlocks it. Matchday ▸ Game plan ▸ Coach calls lists every call, what it does and when you can make it.`,
         'The match waits at your kick-offs and goal-line drop-outs. Choose Short Left, Short Right, Long Left, Long Middle or Long Right. Short kicks give your chasers a chance to win it back. At halfway, Long Middle is the standard deep kick and a long kick to either side can go dead on the full. On a drop-out, Long pushes play away from your line.',
       ],
     },

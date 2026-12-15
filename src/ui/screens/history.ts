@@ -10,6 +10,7 @@ import { retiredPlayerRecords } from '../playerHistory';
 import { miniMissionHistory } from '../miniMission';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
 import { el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
+import { seasonTabs } from '../dockTabs';
 import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
 import { FINALS_ROUNDS } from '../../systems/fixtures';
@@ -327,7 +328,8 @@ export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   if (seriesSeason !== undefined) historyView = 'trophies';
   const body = el('div', { class: 'nrl-history-body' });
   const views = { seasons: buildSeasonsTable, records: buildRecords, players: retiredPlayerRecords, trophies: buildTrophies };
-  const render = (): void => { body.replaceChildren(views[historyView](state)); };
+  let tools: HTMLElement | null = null;
+  const render = (): void => { body.replaceChildren(...(tools ? [tools] : []), views[historyView](state)); };
   const seg = segmented<HistoryView>(
     [{ id: 'seasons', label: 'Seasons' }, { id: 'records', label: 'Records' },
       { id: 'players', label: 'Retired players' }, { id: 'trophies', label: 'Trophies' }],
@@ -335,9 +337,12 @@ export function openHistoryScreen(seriesSeason?: number): HTMLElement {
     (id) => { historyView = id; seg.set(id); render(); },
     { label: 'History view' },
   );
+  // SEASON's segments fill the head (#1377): the summary and History's own views go under it, at the
+  // top of the body, so on a short screen they scroll away with the seasons.
+  tools = el('div', { class: 'nrl-history-tools' }, el('span', { class: 'nrl-screen-sub', text: fmtHistorySummary(state.history) }), seg.el);
   render();
   const sheet = el('div', { class: 'nrl-screen nrl-history' },
-    screenHead('History', { sub: el('span', { class: 'nrl-screen-sub', text: fmtHistorySummary(state.history) }), controls: [seg.el] }),
+    screenHead('', { lead: [seasonTabs('history')] }),
     ...miniMissionHistory(state, {label:'History', back:openHistoryScreen}),
     body);
   const opened = openScreen(sheet, undefined, 'history');
@@ -424,6 +429,10 @@ export function ensureHistoryStyles(): void {
 
 export const HISTORY_CSS = `
 /* 3l: one row a season, newest first; only the rows scroll. */
+.nrl-history-tools { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; min-width: 0; }
+/* One line: the summary gives way (its seasons are the rows below), then the views scroll sideways. */
+.nrl-history-tools > .nrl-screen-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nrl-history-tools > .nrl-seg { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nrl-history-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
 .nrl-history-table { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .nrl-history-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; }
@@ -472,9 +481,13 @@ export const HISTORY_CSS = `
   .nrl-history-row > :nth-child(7) { grid-column: 1 / -1; grid-row: 3; }
   .nrl-history-headrow > :nth-child(n+5):not(:nth-child(6)) { display: none; }
 }
+/* A short screen (568×320, or a toast under the sheet): the body scrolls as one, the views with the seasons. */
+@media (max-height: 400px) {
+  .nrl-history-body > .nrl-history-table, .nrl-history-body .nrl-history-rows { flex: none; min-height: auto; overflow: visible; }
+}
 @media (max-height: 340px) {
   .nrl-screen-region .nrl-history { padding-block: 2px; }
-  .nrl-history .nrl-screen-head { margin-bottom: 0; }
+  .nrl-history :is(.nrl-screen-head, .nrl-history-tools) { margin-bottom: 0; }
   .nrl-history .nrl-history-headrow { min-height: 16px; }
 }
 .nrl-history-records { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 24px; align-content: start; }

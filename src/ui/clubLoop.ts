@@ -133,8 +133,4 @@ export const LOOP_CSS = `
 /* The usual figure, where a sponsor's perk changed it (#1021). */
 .nrl-loop-was { font-family: var(--nrl-f-num); font-variant-numeric: tabular-nums; font-weight: 400; color: var(--nrl-muted, inherit); opacity: 0.7; text-decoration: line-through; }
 .nrl-loop-balance { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-/* Squad's ⋯: Drills across the tray, the bank beside it. */
-.nrl-squad-more-tray > .nrl-btn.nrl-squad-drills { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; white-space: normal; }
-.nrl-squad-more-tray > [data-squad-kit-bag] { grid-column: 1 / -1; }
-.nrl-squad-drills .nrl-loop-balance, .nrl-squad-drills .nrl-squad-missions-note { font-family: var(--nrl-f-body); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--nrl-text-2); }
 `;

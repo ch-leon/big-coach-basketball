@@ -23,12 +23,14 @@ import { generateObjectives } from './systems/board';
 import { advanceWeek, weekHeld } from './core/time';
 import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
 import { openEvents } from './ui/eventOpportunities';
+import { openTrainingScreen } from './ui/screens/training';
+import { openKitBagScreen } from './ui/screens/kitBag';
 import { advanceFromClub, createHud } from './ui/hud';
 import { createWeekStart } from './ui/weekStart';
 import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { installBack, reloadApp } from './ui/back';
-import { createNav } from './ui/nav';
+import { createNav, TAB_HOLDS } from './ui/nav';
 import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
@@ -38,7 +40,7 @@ import { uiScreenLockReason } from './labs/screenOverride';
 import { playersWithSpendablePoints, registerTrainingSystem } from './systems/training';
 import { registerEconomySystem, registerFinanceSystem } from './systems/economy';
 import { registerFreeAgencySystem } from './systems/freeagency';
-import { coachsOfficeLevel, playerMatchPending, registerPlayerMatchSystem } from './systems/matchday';
+import { playerMatchPending, registerPlayerMatchSystem } from './systems/matchday';
 import { registerAgingSystem } from './systems/aging';
 import { registerMoraleSystem } from './systems/morale';
 import { registerYouthSystem } from './systems/youth';
@@ -57,20 +59,20 @@ import { fmtMoney } from './ui/hud';
 import { initMatchReport } from './ui/screens/matchReport';
 import { setMatchSettingsOpener } from './ui/screens/matchOverlay';
 import { openBuildScreen } from './ui/screens/build';
-import { COACH_CALLS_TITLE, coachCallsStatus, openCoachCallsScreen } from './ui/screens/coachCalls';
-import { PLAYBOOK_TITLE, openPlaybookScreen, playbookStatus } from './ui/screens/playbook';
+import { COACH_CALLS_TITLE, openCoachCallsScreen } from './ui/screens/coachCalls';
+import { PLAYBOOK_TITLE, openPlaybookScreen } from './ui/screens/playbook';
 import { clubLoopOn } from './systems/clubLoop';
 import { SUPPORTERS_TITLE, openSupportersScreen, supportersStatus } from './ui/screens/supporters';
 import { SPONSORS_TITLE, openSponsorsScreen, sponsorsStatus } from './ui/screens/sponsors';
 import { initPlacementBar } from './ui/placementBar';
 import { openKitDesigner, syncKitDesign } from './ui/screens/kit';
 import { openSquadScreen } from './ui/screens/squad';
-import { openLineupScreen } from './ui/screens/lineup';
+import { openLineupScreen, openPlanScreen, openPlaysScreen } from './ui/screens/lineup';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
 import { firstClubBackdrop } from './ui/firstClubBackdrop';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
-import { openFixturesScreen } from './ui/screens/fixtures';
+import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
@@ -78,7 +80,7 @@ import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
 import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
-import { initAudio, initAudioUi, soundStatus } from './fx/audio';
+import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
@@ -439,9 +441,10 @@ async function boot(): Promise<void> {
 
   initPlacementBar(); // build/move instructions + Cancel (#78)
 
-  // The dock (Broadcast Quiet): CLUB · SQUAD · LEAGUE · BUILD · OFFICE. Lineup
-  // and Recruit are Squad's segments, the ladder is in League; the rest of the
-  // club is Office's tiles, each with a status line.
+  // The dock (#1377, docs/specs/club-dock.md): SQUAD · TRAINING · MATCHDAY · SEASON · CLUB.
+  // Each tab registers under its first segment's key and holds the rest; CLUB is the tile
+  // sheet (internal id 'office'; 'club' is the grounds). Guide, Settings and Save & quit
+  // are the ⚙ menu, top right.
   initAudio();
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings
@@ -452,11 +455,15 @@ async function boot(): Promise<void> {
       if (tab) track('tab_viewed', { tab });
     },
   });
-  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: ['lineup', 'recruit'], showPoints: true,
+  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: [...TAB_HOLDS.squad], showPoints: true,
     badgeLabel: n => `${n} player${n === 1 ? '' : 's'} with stat points to spend`,
   });
-  nav.registerScreen('fixtures', 'League', () => openFixturesScreen({onChooseLeague}), { holds: ['ladder'] });
-  nav.registerScreen('build', 'Build', () => openBuildScreen());
+  // TRAINING ▸ Drills opens in every mode (the weekly focus, then the drills with the club loop on).
+  nav.registerScreen('training', 'Training', () => { openTrainingScreen(); }, { holds: [...TAB_HOLDS.training] });
+  // MATCHDAY ▸ Lineup · Game plan · Plays; Coach calls and the Playbook sit behind their links.
+  nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's nine (#69)
+  // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
+  nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
   if (getState().cardWeek) {
     // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
     // pick (when one is waiting) and the hand, from this one shortcut.
@@ -468,8 +475,35 @@ async function boot(): Promise<void> {
     portraitCards.setAttribute('data-portrait-cards', '');
     document.querySelector('.nrl-rotate-card')?.append(portraitCards);
   }
-  nav.registerScreen('lineup', 'Lineup', () => openLineupScreen(), { hidden: true }); // the coach's nine (#69)
   nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
+  nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
+  nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
+  nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
+  nav.registerScreen('plays', 'Plays', () => { openPlaysScreen(); }, { hidden: true });
+  nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
+  nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
+  nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
+  nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
+  // CLUB's tiles: Build first, then the business (club-dock.md).
+  nav.registerScreen('build', 'Build', () => openBuildScreen(), {
+    more: true,
+    status: () => {
+      const n = getState().facilities.length;
+      return { text: n === 0 ? 'Nothing built yet' : `${n} on the grounds` };
+    },
+  });
+  // CLUB ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
+  nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
+    more: true,
+    shown: () => clubLoopOn(getState()),
+    status: () => ({ text: sponsorsStatus(getState()) }),
+  });
+  // CLUB ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
+  nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
+    more: true,
+    shown: () => clubLoopOn(getState()),
+    status: () => ({ text: supportersStatus(getState()) }),
+  });
   nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {
     more: true,
     status: () => {
@@ -477,7 +511,6 @@ async function boot(): Promise<void> {
       return { text: `${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))} / week`, attn: net < 0 };
     },
   });
-  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
   nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
     more: true,
     locked: () => uiScreenLockReason(getState(), 'staff'),
@@ -486,28 +519,10 @@ async function boot(): Promise<void> {
       return { text: `Board patience ${p}/${BOARD.MAX_PATIENCE}`, attn: p <= 2 };
     },
   });
-  // Every coach call and what unlocks it (the Coach's Office), beside the staff: the club's football side.
-  nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), {
-    more: true,
-    status: () => ({ text: coachCallsStatus(coachsOfficeLevel(getState())) }),
-  });
-  // Set plays (#326): your attack coach's plays to buy and the three you take in, beside the calls.
-  nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), {
-    more: true,
-    status: () => ({ text: playbookStatus(getState()) }),
-  });
-  // Office ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
-  nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: supportersStatus(getState()) }),
-  });
-  // Office ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
-  nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: sponsorsStatus(getState()) }),
-  });
+  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
+  // Kit designer (#79), behind the cosmetic-kits flag.
+  if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
+  // News stays a tile until the ✉ inbox (#1378).
   nav.registerScreen('news', 'News', () => openInboxScreen(), {
     more: true,
     status: () => {
@@ -515,15 +530,10 @@ async function boot(): Promise<void> {
       return n > 0 ? { text: `${n} unread`, attn: true } : { text: 'All read' };
     },
   });
-  nav.registerScreen('history', 'History', () => openHistoryScreen(), {
-    more: true,
-    status: () => {
-      const n = getState().history.length;
-      return { text: n === 0 ? 'No seasons yet' : `${n} past season${n === 1 ? '' : 's'}` };
-    },
-  });
-  // Kit designer (#79), behind the cosmetic-kits flag.
-  if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
+  // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
+  nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
+  // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
+  nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
   // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
   let guideAttempts = 0;
   const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
@@ -547,13 +557,14 @@ async function boot(): Promise<void> {
       bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });
     },
   );
-  nav.registerScreen('help', 'Guide', () => void openGuide(), { more: true, status: () => ({ text: 'How to play' }) });
-  nav.registerScreen('settings', 'Settings', openSettings, { more: true, status: () => ({ text: soundStatus(getState().settings) }) });
+  // The ⚙ menu, top right (#1377).
+  nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
+  nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
   // Save & quit: write the slot and go back to the title's slots (#34's reload).
   nav.registerScreen('quit', 'Save & quit', () => {
     save(getState());
     reloadApp();
-  }, { more: true, status: () => ({ text: playtest ? 'Playtest career' : `Slot ${getActiveSlot()}` }) });
+  }, { gear: true });
   // News badge: unread messages plus event cards waiting for a choice (#75).
   const refreshNewsBadge = (): void => nav.setBadge('news', newsInbox.unreadCount + pendingDecisionCount(getState()));
   newsInbox.onChange(refreshNewsBadge);

@@ -99,10 +99,10 @@ export function outreachDaysFor(def: Pick<FacilityDef, 'id'>): OutreachDayDef[] 
   return OUTREACH_DAY_IDS.map(id => OUTREACH_DAYS[id]).filter(d => d.unlock.kind === 'building' && d.unlock.building === def.id);
 }
 
-/** "Opens Sausage Sizzle Open Day (Office ▸ Supporters)", or null for a building that opens no outreach day. */
+/** "Opens Sausage Sizzle Open Day (Club ▸ Supporters)", or null for a building that opens no outreach day. */
 export function outreachUnlockCopy(def: Pick<FacilityDef, 'id'>): string | null {
   const days = outreachDaysFor(def);
-  return days.length ? `Opens ${days.map(d => d.name).join(' and ')} (Office ▸ Supporters)` : null;
+  return days.length ? `Opens ${days.map(d => d.name).join(' and ')} (Club ▸ Supporters)` : null;
 }
 
 /** "Unlocks Chase the Ute (Speed) and Hot Potato (Handling)", or null for a building that unlocks no drill. */
@@ -130,14 +130,14 @@ export function bushBusCopy(def: Pick<FacilityDef, 'id'>): string | null {
 
 /**
  * The Sponsor Board's sign spaces in the club loop (#1023): "Holds 3 sponsors' signs
- * (Office ▸ Sponsors); 5 at level 2", or at level 3 the 8 alone. Null for any other building.
+ * (Club ▸ Sponsors); 5 at level 2", or at level 3 the 8 alone. Null for any other building.
  */
 export function signSpacesCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3, brief = false): string | null {
   if (def.id !== 'sponsorBoard') return null;
   const now = SIGN_SPACES[level]!;
   const next = SIGN_SPACES[level + 1];
   if (brief) return `${now} signs${next === undefined ? '' : `, ${next} at L${level + 1}`}`;
-  return `Holds ${now} sponsors' signs (Office ▸ Sponsors)${next === undefined ? '' : `; ${next} at level ${level + 1}`}`;
+  return `Holds ${now} sponsors' signs (Club ▸ Sponsors)${next === undefined ? '' : `; ${next} at level ${level + 1}`}`;
 }
 
 /**

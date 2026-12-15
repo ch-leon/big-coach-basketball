@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, NO_INSETS, recruitListView, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, NO_INSETS, recruitListView, setupStep } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -93,7 +93,7 @@ export async function runLargeTextTargets(browser) {
       };
       const home = async () => {
         await page.keyboard.press('Escape');
-        if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+        await toGrounds(page);
         await page.waitForTimeout(150);
       };
       /** Close every toast on show: an info toast closes on a tap, an Undo on its ✕. */
@@ -151,6 +151,7 @@ export async function runLargeTextTargets(browser) {
       // #412: Build here, then the step-2 bubble comes up with the build's Undo toast.
       await step('onboarding-build-undo', async (rec) => {
         await page.waitForTimeout(700); // the tutorial's anchor poll (500 ms) settles the bubble
+        await page.locator('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]').tap(); // tap 1 opens CLUB's tiles (#1377)
         await page.locator('[data-screen-key="build"] [data-facility="trainingPaddock"]').tap();
         await page.locator('[data-screen-key="build"] [data-place-facility="trainingPaddock"]').tap(); // Build opens in Cards (#1115)
         await page.waitForSelector('.nrl-placebar:not([hidden])');

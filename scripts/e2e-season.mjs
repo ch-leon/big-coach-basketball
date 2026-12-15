@@ -13,8 +13,8 @@
 // ladder's form column, the Guide's How Nines works, the season review at the
 // rollover and again from History. Each skips with a note on a build without it.
 // It drives the Broadcast Quiet UI (docs/specs/ui-broadcast-quiet.md) the way a
-// player does: the dock's tabs and PLAY WEEK, Office's tiles, Squad's segments,
-// CLUB to close a sheet (sheets have no ✕), the decisions chip's REVIEW.
+// player does: the dock's tabs and PLAY WEEK, CLUB's tiles, Squad's segments,
+// the lit tab to close a sheet (sheets have no ✕), the decisions chip's REVIEW.
 // Every step takes a screenshot and runs layout checks (nothing off-screen, no
 // sideways page scroll); a page or console error during a step fails it. Writes
 // e2e-output/<WxH>/report.json and exits 1 if anything failed. Slot 1 is dumped
@@ -121,23 +121,52 @@ const closeAny = async () => {
   });
   await wait(200);
 };
-/** A sheet open on screen with this key (the dock's tab or an Office tile names it), or none. */
+/** A sheet open on screen with this key (the dock's tab or a CLUB tile names it), or none. */
 const sheetOpen = (key) => page.locator(`.nrl-screen-region[data-screen-key="${key}"]`).count().then((n) => n > 0);
-/** Close whatever sheet is open: CLUB in the dock (Broadcast Quiet: sheets have no ✕). */
+/**
+ * Back to the grounds (#1377: there is no home tab; sheets have no ✕). CLUB's tiles come
+ * down with CLUB; a screen with its lit tab again (the dock is a toggle), or Escape for one
+ * no tab owns (the Guide, Settings). A screen from a CLUB tile lights CLUB, which brings up
+ * the tiles first, so it loops.
+ */
 const goHome = async () => {
-  await press(page.locator('.nrl-nav [data-nav-home]').first());
+  for (let i = 0; i < 4; i++) {
+    if (await page.locator('.nrl-nav-sheet:not([hidden])').count()) {
+      await press(page.locator('.nrl-nav [data-nav-more]').first());
+      continue;
+    }
+    if (!(await page.locator('.nrl-screen-region').count())) break;
+    const lit = page.locator('.nrl-nav > .nrl-btn[aria-current="page"]');
+    if (await lit.count()) await press(lit.first());
+    else await page.keyboard.press('Escape');
+  }
   await wait(150);
 };
-/** Squad's segments (Lineup and Recruit are not tabs), and Finance's VIEW ▸ for Contracts. */
-const NAV_VIA = { lineup: ['squad', '[data-squad-view="pitch"]'], recruit: ['squad', '.nrl-sq-tabs [data-seg="recruit"]'], contracts: ['finance', '[data-finance-contracts]'] };
+/**
+ * Destinations inside another sheet (#1377, docs/specs/club-dock.md rule 4): Recruit is
+ * SQUAD's segment; Drills and Kit bag TRAINING's; Game plan and Plays MATCHDAY's;
+ * Fixtures, Ladder and History SEASON's; Contracts is Finance's VIEW ▸.
+ */
+const NAV_VIA = {
+  recruit: ['squad', '.nrl-sq-tabs [data-seg="recruit"]'],
+  kitbag: ['training', '[data-dock-seg="kitbag"]'],
+  plan: ['lineup', '[data-dock-seg="plan"]'],
+  plays: ['lineup', '[data-dock-seg="plays"]'],
+  fixtures: ['events', '[data-dock-seg="fixtures"]'],
+  ladder: ['events', '[data-dock-seg="ladder"]'],
+  history: ['events', '[data-dock-seg="history"]'],
+  contracts: ['finance', '[data-finance-contracts]'],
+};
+/** The ⚙ menu's items, top right (#1377). */
+const GEAR = new Set(['help', 'settings', 'quit']);
 /**
  * Open a nav destination by id as a player would: its dock tab, a segment or link
- * inside the sheet that holds it, or OFFICE then its tile. A tab tapped while its
- * own sheet is open closes it (the dock is a toggle), so an open sheet is left as is.
+ * inside the sheet that holds it, the ⚙ menu, or CLUB then its tile. A tab tapped while
+ * its own sheet is open closes it (the dock is a toggle), so an open sheet is left as is.
  */
 /** Select List, which shares its screen key with Cards. */
 const squadList = async () => {
-  await page.waitForSelector('.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])');
+  await page.waitForSelector('.nrl-screen-region[data-screen-key="squad"]');
   const list = page.locator('[data-squad-view="list"]').first();
   if (await list.getAttribute('aria-pressed') !== 'true') await press(list);
   await page.waitForSelector('.nrl-screen-region[data-screen-key="squad"]');
@@ -153,6 +182,11 @@ const navTo = async (id) => {
     if (id === 'squad') await squadList();
     return;
   }
+  if (GEAR.has(id)) {
+    await press(page.locator('[data-nav-gear]').first());
+    await press(page.locator(`.nrl-gear-menu .nrl-btn[data-screen="${id}"]`).first());
+    return;
+  }
   if (NAV_VIA[id]) {
     await navTo(NAV_VIA[id][0]);
     await tap(NAV_VIA[id][1]);
@@ -161,7 +195,7 @@ const navTo = async (id) => {
   }
   const tab = page.locator(`.nrl-nav > .nrl-btn[data-screen="${id}"]`);
   if (await tab.count()) {
-    // Its tab is lit for another of its sheets (Squad for Lineup, League for the ladder): a tap would close that.
+    // Its tab is lit for another of its sheets (SQUAD for Recruit, SEASON for the ladder): a tap would close that.
     if ((await tab.first().getAttribute('aria-current')) === 'page' && (await page.locator('.nrl-screen-region').count())) await goHome();
     await press(tab.first());
     // The season walk reads List rows.
@@ -704,14 +738,16 @@ async function play() {
     else await navTo('squad');
     await page.waitForSelector('[data-screen-key="squad"]');
   });
-  // N11: the squad's training focus, in the Squad header's ⋯ (SuperCOOKED Phase 1); the pick is saved at once.
+  // N11: the squad's training focus, on TRAINING's focus strip (#1377); the pick is saved at once.
+  // Then back to SQUAD for the player page.
   await step('training-focus', async (rec) => {
-    if (!(await page.locator('[data-squad-more]').count())) return 'no training focus on this build';
-    await tap('[data-squad-more]');
-    await tap('.nrl-squad-focus [data-focus="speed"]');
+    if (!(await page.locator('.nrl-nav > .nrl-btn[data-screen="training"]').count())) return 'no training focus on this build';
+    await navTo('training');
+    await tap('[data-training-focus-strip] [data-training-focus="speed"]');
     const focus = (await save())?.training?.focus;
     if (focus !== 'speed') throw new Error(`the saved training focus is ${focus}, not speed`);
     rec.notes.push('focus Speed');
+    await navTo('squad');
   });
   // N7 (#187): a card's top row opens the player page; its close returns to the Squad screen.
   await step('player-page', async (rec) => {
@@ -733,7 +769,7 @@ async function play() {
     await page.waitForSelector('[data-screen-key="squad"]');
   });
 
-  // Kit designer: Office's Kit & colours tile (it was a button on Squad).
+  // Kit designer: CLUB's Kit & colours tile (it was a button on Squad).
   await step('kit-designer', async () => { await navTo('kit'); await page.waitForSelector('.nrl-kit'); });
   await step('kit-saved', async () => {
     await tap('[data-kit-pattern="hoops"]');
@@ -855,14 +891,13 @@ async function play() {
     await closeAny();
     await navTo('lineup');
     await page.waitForSelector('.nrl-lineup-field .nrl-pcard');
-    await tap('[data-squad-more]'); // the plan is in the Squad header's ⋯ (SuperCOOKED Phase 1)
-    await tap('.nrl-squad-more-tray [data-plan]');
-    await page.waitForSelector('.nrl-lineup-plan');
+    await navTo('plan'); // MATCHDAY ▸ Game plan (#1377): a pick is kept as it is tapped, no Done
+    await page.waitForSelector('[data-plan-screen]');
     if (!(await page.locator('.nrl-lineup-tac [data-tactic="grind"]').count())) return 'no tactics on this build';
     await tap('.nrl-lineup-tac [data-tactic="grind"]');
     if ((await page.locator('.nrl-lineup-tac [data-tactic="grind"]').getAttribute('aria-pressed')) !== 'true') throw new Error('Grind did not light on the plan sheet');
-    await tap('.nrl-lineup-plan [data-plan-done]');
-    await page.waitForSelector('.nrl-lineup-plan', { state: 'detached', timeout: 5000 });
+    await tap('[data-dock-seg="lineup"]'); // back to MATCHDAY ▸ Lineup
+    await page.waitForSelector('.nrl-lineup-field .nrl-pcard');
     // Open a fit starter's card (an injured one is replaced on the day, and the kick with
     // him), then make him the goal-kicker on his Deal tab (SuperCOOKED 37).
     const fit = page.locator('.nrl-lineup-field .nrl-pcard[data-spot^="s"]:not([data-out])').first();
@@ -1206,7 +1241,7 @@ async function play() {
   await step('rival-squad', async () => { await tap('.nrl-ladder-club'); await page.waitForSelector('.nrl-rival-squad'); });
 
   // Contracts: use the always-available Cash shortcut to Finance, then
-  // its VIEW ▸. Office's tiles unlock on played League rounds, not week 12.
+  // its VIEW ▸. CLUB's tiles unlock on played League rounds, not week 12.
   await step('contracts', async () => {
     await press(page.locator('.nrl-rival-modal .nrl-screen-x'));
     await closeAny();
@@ -1228,7 +1263,7 @@ async function play() {
     await tap('[data-screen-key="contracts"] [data-back]');
     await page.waitForSelector('[data-screen-key="finance"]');
   });
-  // N14.5 (#287): the Staff screen, an Office tile (Staff & Board). Hire the Welfare Manager, so the saves
+  // N14.5 (#287): the Staff screen, a CLUB tile (Staff & Board). Hire the Welfare Manager, so the saves
   // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
   await step('staff-hire', async (rec) => {
     // Play until Staff unlocks and the Welfare Manager's actual card is affordable.
@@ -1283,7 +1318,7 @@ async function play() {
     const tabs = await page.locator('[data-guide-tab]').count();
     rec.notes.push(`${tabs} Guide pages; How Nines works open`);
   });
-  // A sheet has no ✕ (Broadcast Quiet): CLUB in the dock closes it.
+  // A sheet has no ✕ (Broadcast Quiet): Escape closes the Guide (#1377: no home tab).
   await step('guide-closed', async () => {
     if (!(await page.locator('[data-guide]').count())) return 'skipped';
     await goHome();
@@ -1292,12 +1327,12 @@ async function play() {
 
   // N14 (#263): the controls N7 left under 44px on a touch screen, and the League's way out
   // staying in view while the ladder scrolls. The League had a ✕ in its frame; a sheet now
-  // closes from the dock (its tab, or CLUB), so the check is that the ladder scrolls inside
-  // the sheet (3h: the header row holds still) with the dock's CLUB and LEAGUE whole and tappable.
+  // closes from the dock (its lit tab, SEASON since #1377), so the check is that the ladder
+  // scrolls inside the sheet (3h: the header row holds still) with SEASON whole and tappable.
   await step('control-sizes', async (rec) => {
     await closeAny();
     const found = [];
-    // Settings is an Office tile (the floating gear is gone).
+    // Settings is in the ⚙ menu, top right (#1377).
     await navTo('settings');
     await page.waitForSelector('.nrl-settings-modal');
     // A dialog grows in from --nrl-pop (0.97, #606): measured mid-way the toggle reads 50×43, not 52×44.
@@ -1328,7 +1363,7 @@ async function play() {
       const top = sheet.top;
       body.scrollTop = body.scrollHeight;
       const moved = Math.abs(document.querySelector('.nrl-league').getBoundingClientRect().top - top) > 1;
-      const exits = ['[data-nav-home]', '.nrl-nav > .nrl-btn[data-screen="fixtures"]'].map((sel) => {
+      const exits = ['.nrl-nav > .nrl-btn[data-screen="events"]'].map((sel) => {
         const b = document.querySelector(sel);
         const r = b?.getBoundingClientRect();
         if (!r || r.width < 1) return `${sel} missing`;
@@ -1338,7 +1373,7 @@ async function play() {
       }).filter(Boolean);
       return { ok: !moved && !exits.length, why: [moved ? 'the sheet moved with its list' : '', ...exits].filter(Boolean).join(', ') };
     });
-    rec.notes.push(scrolled.ok ? 'ladder scrolled inside the sheet; CLUB and LEAGUE in view' : `League: ${scrolled.why}`);
+    rec.notes.push(scrolled.ok ? 'ladder scrolled inside the sheet; SEASON in view' : `League: ${scrolled.why}`);
     if (!scrolled.ok) found.push(`League: ${scrolled.why}`);
     await goHome();
     if (found.length) throw new Error(found.join('; '));
@@ -1467,7 +1502,7 @@ async function play() {
   await step('held-week', async (rec) => {
     await closeAny();
     await answerCards(rec);
-    // The setting is in Settings, an Office tile (#350 X3; the gear went with Broadcast Quiet).
+    // The setting is in Settings, in the ⚙ menu (#350 X3; #1377).
     await navTo('settings');
     const toggle = page.locator('.nrl-rivals-toggle input[type="checkbox"]');
     if (!(await toggle.count())) return 'no rival-rounds setting on this build';
@@ -1491,14 +1526,13 @@ async function play() {
     if (!(await held())) throw new Error('the week finished before the taps: the slowed Worker did not hold it');
     // QA finding 22: the screens that save at once are live during the hold. A change now (the
     // squad's training focus) must not write the half-ticked week: slot 1 stays as the week began.
-    await navTo('squad');
-    await tap('[data-squad-more]'); // focus choices live in the header's ⋯ tray
-    const focus = page.locator('.nrl-squad-focus [data-focus]:not(.nrl-sort-active)').first();
-    rec.notes.push(`focus → ${await focus.getAttribute('data-focus')} during the hold`);
+    await navTo('training'); // focus choices live on TRAINING's focus strip (#1377)
+    const focus = page.locator('[data-training-focus-strip] [data-training-focus][aria-pressed="false"]').first();
+    rec.notes.push(`focus → ${await focus.getAttribute('data-training-focus')} during the hold`);
     await press(focus);
-    // A sheet, not a modal: closeAny leaves it up. CLUB closes it.
+    // A sheet, not a modal: closeAny leaves it up. Its lit tab closes it.
     await goHome();
-    await page.waitForSelector('[data-screen-key="squad"]', { state: 'detached', timeout: 5000 });
+    await page.waitForSelector('[data-screen-key="training"]', { state: 'detached', timeout: 5000 });
     if (!(await held())) throw new Error('the hold ended before the focus change: the slowed Worker was not slow enough');
     const slot = await save();
     if (JSON.stringify(slot) !== slotBefore) {

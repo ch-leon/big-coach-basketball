@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright-core';
 import { createServer } from 'vite';
+import { toGrounds } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
 
 const useWebKit = process.argv.includes('--webkit');
@@ -129,7 +130,7 @@ try {
   await confirmStartingLeague(club);
   await club.locator('[data-expansion-work]').tap();
   if (await club.locator('.nrl-tutorial-skip').count()) await club.locator('.nrl-tutorial-skip').tap();
-  await club.locator('[data-nav-home]').tap();
+  await toGrounds(club);
   await club.waitForFunction(() => window.__nrlGame?.scene.isActive('Grounds') && !document.querySelector('.nrl-screen-region, .nrl-expansion'));
   await club.evaluate(async () => (await import('/src/ui/textSize.ts')).applyTextSize('larger'));
   const snapshot = () => club.evaluate(() => JSON.stringify({ state: window.__nrlState(), storage: { ...localStorage } }));

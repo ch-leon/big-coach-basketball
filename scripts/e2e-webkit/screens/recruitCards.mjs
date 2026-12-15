@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
 
 export async function runRecruitCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'recruit-cards');
@@ -57,12 +57,14 @@ export async function runRecruitCards(browser) {
       await press('[data-expansion-work]');
       await press('.nrl-tutorial-skip');
       await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
-      if (await page.locator('.nrl-screen-region').count()) await press(SHEET_EXIT);
+      // #1377: no home tab; the lit tab (or CLUB, for its tiles) closes what is up. Clicks: portrait has no touch.
+      const home = () => toGrounds(page, (loc) => loc.click());
+      await home();
       for (const size of ['normal', 'large', 'larger']) {
         if (size !== 'normal') {
-          await press(SHEET_EXIT);
-          await press('.nrl-nav [data-nav-more]');
-          await press('.nrl-nav-sheet [data-screen="settings"]');
+          await home();
+          await press('[data-nav-gear]'); // Settings is in the ⚙ menu (#1377)
+          await press('.nrl-gear-menu [data-screen="settings"]');
           await press(`.nrl-settings-textsize [data-seg="${size}"]`);
           await press('.nrl-settings-modal .nrl-screen-x');
           await page.waitForFunction((id) => document.documentElement.dataset.textSize === id, size);

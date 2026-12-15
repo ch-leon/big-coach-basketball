@@ -1,4 +1,4 @@
-// tests/ui/screens/supporters.test.ts — Office ▸ Supporters (#987) on the stand-in DOM, on
+// tests/ui/screens/supporters.test.ts — Club ▸ Supporters (#987) on the stand-in DOM, on
 // a saved week-6 League career: the count, the change since the season started, the next
 // milestone, the week's Snags split, the five days with price, gain and why one can't
 // run; booking with Cancel and Confirm, saved through a reload; a milestone's name and
@@ -182,7 +182,7 @@ describe('booking a day', () => {
       .toBe('1,350 supporters. The Hill Has Regulars. The supporters\' club passed the hat: 20 Snags.');
     // The milestone, then the sponsor it opens (#1023).
     expect(toasts).toEqual([{ text: '1,350 supporters. The Hill Has Regulars. The supporters\' club passed the hat: 20 Snags.', kind: 'success' },
-      { text: 'The Wandering Dim Sim will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of snags.', kind: 'success', from: 'coach' }]);
+      { text: 'The Wandering Dim Sim will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.', kind: 'success', from: 'coach' }]);
     expect(getState().clubLoop.snags).toBe(20);
     q('[data-outreach-done]')!.click();
     expect(text('[data-supporters-reached]')).toBe('Reached: The Hill Has Regulars.');
@@ -243,7 +243,7 @@ describe('Build and the Guide', () => {
   it('the Canteen, Grandstand and Sponsor Board say what they make a week and the day they open', () => {
     const blurb = (id: 'canteen' | 'grandstand' | 'sponsorBoard') => facilityBlurb(FACILITY_CATALOG[id], { level: 1, reputation: 30, loop: true });
     expect(blurb('canteen')).toContain('Makes 4 Snags a week');
-    expect(blurb('canteen')).toContain('Opens Sausage Sizzle Open Day (Office ▸ Supporters)');
+    expect(blurb('canteen')).toContain('Opens Sausage Sizzle Open Day (Club ▸ Supporters)');
     expect(blurb('grandstand')).toContain('Makes 5 Snags a week');
     expect(blurb('grandstand')).toContain('Opens Bring Your Nan Day');
     expect(blurb('sponsorBoard')).toContain('Makes 3 Snags a week');

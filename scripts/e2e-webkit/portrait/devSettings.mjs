@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, skipFromPill, setMatchSpeed, setupStep, unlockDevSettings } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, setupStep, unlockDevSettings } from '../common.mjs';
 
 /**
  * Developer settings (#519), the real route on an iPhone, in landscape:
@@ -9,7 +9,7 @@ import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE
  *     on the page is on, and opening it does not change the career. `?labs=1` still shows it.
  *     The page has its Screens, Playtest career, Experiments (Match controls, off) and
  *     Reset parts, 44px targets, and fits at 844×390, 667×375 and 568×320;
- *   - the screen override opens Staff & Board on the dock's Office with a DEV tag and
+ *   - the screen override opens Staff & Board on the dock's CLUB with a DEV tag and
  *     writes no career key; off locks it again;
  *   - Set up playtest career, with a change not saved yet, saves it with its meta into the backup
  *     and reloads into a TEST CAREER with Block play bought and picked, every normal key equal
@@ -90,7 +90,7 @@ export async function runDevSettings(browser) {
     await page.locator('.nrl-labs-open').tap();
     await page.locator('.nrl-labs-panel').waitFor();
     if (await page.locator('[data-experiment="match-controls"]').isChecked()) throw new Error('Match controls is on by default');
-    if (await page.locator('[data-override="open-screens"]').isChecked()) throw new Error('Open every Office screen is on by default');
+    if (await page.locator('[data-override="open-screens"]').isChecked()) throw new Error('Open every Club screen is on by default');
     await closePanel();
     if (!same(await careerKeys(), startedCareer)) throw new Error('opening Developer settings changed a career key');
     step('shown without ?labs=1; career unchanged; switches off');
@@ -123,7 +123,7 @@ export async function runDevSettings(browser) {
     // 3. The screen override: Staff & Board opens on screen only.
     const staffLocked = () => page.evaluate(() => document.querySelector('.nrl-nav-sheet [data-screen="staff"]')?.classList.contains('nrl-office-locked'));
     const showOffice = async () => {
-      if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').tap();
       await page.locator('.nrl-nav-sheet [data-screen="staff"]').waitFor();
     };

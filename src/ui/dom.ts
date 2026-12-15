@@ -1213,11 +1213,13 @@ ${REDUCED_MOTION}
 /* ▴'s room is 12px of air after each label (#607), so on a phone at Normal the tabs give some of
    their padding back and what fitted before still does: a decisions count on PLAY WEEK inside the
    notch's insets at 844, RESUME MATCH with one at 667. */
-@media (min-width: 761px) and (max-width: 900px) { .nrl-dock-tabs > .nrl-btn { padding: 0 8px; } }
-@media (min-width: 621px) and (max-width: 760px) { .nrl-dock-tabs > .nrl-btn { padding: 0 6px; } }
+@media (min-width: 761px) and (max-width: 900px) { .nrl-dock-tabs > .nrl-btn { padding: 0 6px; } }
+@media (min-width: 621px) and (max-width: 760px) { .nrl-dock-tabs > .nrl-btn { padding: 0 5px; letter-spacing: 0.03em; } }
 @media (max-width: 620px) {
   .nrl-dock-advance-sub, .nrl-dock-week-total { display: none; }
   .nrl-nav-room { display: none; }
+  /* TRAINING and MATCHDAY (#1377) are longer than the old labels: 568 at Normal closes the tabs up. */
+  .nrl-dock-tabs > .nrl-btn { padding: 0 5px; letter-spacing: 0.02em; }
   /* An alert dot in its tab's corner, not after the label (#344: 11px a tab back at 568). */
   .nrl-dock-tabs > .nrl-btn > .nrl-nav-dot { position: absolute; top: 5px; right: 5px; }
 }
@@ -1229,7 +1231,8 @@ ${REDUCED_MOTION}
   html[data-text-size] .nrl-dock { height: auto; flex-wrap: wrap; row-gap: 4px; padding-top: 4px; padding-bottom: 4px; }
   html[data-text-size] .nrl-dock-divider { display: none; }
   html[data-text-size] .nrl-dock-tabs { order: 1; flex: 1 1 100%; gap: 0; }
-  html[data-text-size] .nrl-dock-tabs > .nrl-btn { flex: 1 1 0; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
+  /* Shared by their labels, not evenly (#1377): MATCHDAY takes the room SQUAD and CLUB don't need. */
+  html[data-text-size] .nrl-dock-tabs > .nrl-btn { flex: 1 1 auto; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
   html[data-text-size] .nrl-nav-caret { display: none; }
 }
 @media (max-width: 560px) {
@@ -1238,7 +1241,7 @@ ${REDUCED_MOTION}
   html .nrl-dock-advance { padding: 0 8px; }
   .nrl-dock-divider { display: none; }
   .nrl-dock-tabs { order: 1; flex: 1 1 100%; gap: 0; }
-  .nrl-dock-tabs > .nrl-btn { flex: 1 1 0; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
+  .nrl-dock-tabs > .nrl-btn { flex: 1 1 auto; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.02em; }
   .nrl-nav-caret { display: none; }
 }
 
@@ -1317,9 +1320,30 @@ ${REDUCED_MOTION}
 .nrl-office-note { font-size: 0.75rem; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-nav-sheet > .nrl-btn:has(.nrl-office-status[data-attn]) { position: relative; box-shadow: inset 0 0 0 1px var(--nrl-accent); }
 .nrl-nav-sheet > .nrl-btn:has(.nrl-office-status[data-attn])::after { content: ''; position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-accent); }
-/* A short phone (956×330, 568×320): the tiles need the room; OFFICE on its tab says where you are. */
+/* A short phone (956×330, 568×320): the tiles need the room; CLUB on its tab says where you are. */
 @media (max-height: 360px) { .nrl-office-head { display: none; } }
 .nrl-office-status:empty { display: none; }
+/* ⚙, top right (#1377, club-dock.md): Guide, Settings and Save & quit, opposite the resource strip and
+   as tall as it. Its menu drops under it, over any sheet; the tap area reaches 44px past the drawn button. */
+.nrl-gear { position: fixed; top: calc(8px + var(--nrl-safe-t)); right: calc(12px + var(--nrl-safe-r)); z-index: 57; pointer-events: auto; }
+.nrl-gear[hidden], .nrl-gear-menu[hidden] { display: none; }
+body.nrl-match-active .nrl-gear { display: none; }
+.nrl-btn.nrl-gear-btn {
+  position: relative; width: 40px; min-width: 40px; min-height: 32px; height: 32px; padding: 0; border-radius: 10px;
+  background: rgba(5, 7, 13, .97); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip);
+  font-family: var(--nrl-f-body); font-size: 1.125rem; letter-spacing: 0; color: var(--nrl-text);
+}
+.nrl-btn.nrl-gear-btn::after { content: ''; position: absolute; inset: -6px -4px; }
+.nrl-btn.nrl-gear-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--nrl-accent), var(--nrl-shadow-chip); }
+.nrl-gear-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; gap: 4px; min-width: 11rem; padding: 6px;
+  background: var(--nrl-navy); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-tray);
+  transform-origin: top right;
+  animation: nrl-fade-in var(--nrl-dur-fast) var(--nrl-ease-out), nrl-pop-in var(--nrl-dur-fast) var(--nrl-ease-out);
+}
+.nrl-gear-item { width: 100%; justify-content: flex-start; text-align: left; }
+@media (max-height: 400px) { .nrl-gear { top: calc(4px + var(--nrl-safe-t)); } .nrl-btn.nrl-gear-btn { min-height: 28px; height: 28px; } }
+@media (max-height: 340px) { .nrl-gear { top: calc(2px + var(--nrl-safe-t)); } .nrl-btn.nrl-gear-btn { min-height: 24px; height: 24px; } }
 .nrl-nav-sheet > .nrl-btn.nrl-office-locked { cursor: default; opacity: 0.55; }
 /* A tile for another kind of career (Supporters outside the club loop, #987). */
 .nrl-nav-sheet > .nrl-btn[hidden] { display: none; }
@@ -1381,6 +1405,11 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-opportunities p, .nrl-opportunities li { font-size: .875rem; line-height: 1.4; }
 .nrl-opportunities li + li { margin-top: 10px; }
 .nrl-opportunities-list { display: grid; gap: 12px; }
+/* SEASON ▸ Events (#1377): the list as a sheet; with the club loop on it heads the Missions columns. */
+.nrl-events-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; gap: 8px; overflow-wrap: anywhere; }
+.nrl-events-body p, .nrl-events-list p { font-size: .8125rem; line-height: 1.35; margin: 4px 0 8px; }
+.nrl-events-list .nrl-opportunity { padding: 8px 10px; }
+.nrl-events-empty { color: var(--nrl-muted); }
 .nrl-opportunity { padding: 12px; border: 1px solid var(--nrl-line); border-radius: 10px; }
 .nrl-opportunity h3 { margin: 0; font-size: 1rem; }
 .nrl-opportunity p { margin: 8px 0; }

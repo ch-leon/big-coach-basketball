@@ -1,4 +1,4 @@
-// #1023: Office ▸ Sponsors on an iPhone held sideways. A fresh Local career opens the
+// #1023: Club ▸ Sponsors (Office ▸ Sponsors before #1377) on an iPhone held sideways. A fresh Local career opens the
 // screen with no Sponsor Board (the list greyed under a line saying to build one), builds
 // a board, plays slots until it has 15 Snags, and at Normal and then Large text checks that
 // the sign spaces, the Snags and the eight sponsors read whole, that a sponsor that can't be
@@ -12,7 +12,7 @@
 // Screenshots go to e2e-output/webkit/sponsors/ (the CI artifact).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, OUT_ROOT, advanceOnce, buildListView, closeWeekSummary, confirmStartingLeague, log, openNav, playSkippedWeek, reachProblems, setupStep } from '../common.mjs';
 import { textSize } from '../text/textSize.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
@@ -194,14 +194,12 @@ async function checkGear(page, rec, shot) {
   await shot('gear-news');
   await page.keyboard.press('Escape');
   // The Kit bag: both owned, each under its sponsor's name, neither marked "Not yet".
-  await openNav(page, 'squad');
-  await page.locator('[data-squad-more]').tap();
-  const count = (await page.locator('[data-squad-kit-bag]').textContent()).trim();
-  const owned = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.length);
-  // The menu counts the whole bag, including a Moon Boot if the club already gave one.
-  if (count !== `Kit bag ${owned} of 9`) rec.problems.push(`the Kit bag count reads "${count}"`);
-  await squadMenu(page, '[data-squad-kit-bag]');
+  await openNav(page, 'kitbag'); // TRAINING ▸ Kit bag (#1377; it was Squad's ⋯)
   await page.locator('[data-kit-bag]').waitFor();
+  const count = (await page.locator('[data-kit-bag] .nrl-kit-count').textContent()).trim();
+  const owned = await page.evaluate(() => window.__nrlState().clubLoop.gear.owned.length);
+  // The header counts the whole bag, including a Moon Boot if the club already gave one.
+  if (count !== `${owned} of 9`) rec.problems.push(`the Kit bag count reads "${count}"`);
   for (const [id, source] of [['sportsStoreSpecials', 'Sign Studs & Duds Sports'], ['strappingTape', 'Sign Crackin\' Backs Physio']]) {
     const tile = page.locator(`[data-kit-bag] [data-kit-item="${id}"]`);
     await tile.scrollIntoViewIfNeeded();

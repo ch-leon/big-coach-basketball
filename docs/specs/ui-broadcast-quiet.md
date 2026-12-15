@@ -22,12 +22,13 @@ and a Chrome tab on Android.
 Where it lives:
 
 - Tokens, base components (buttons, segmented control, sheets, tables, dock,
-  Office sheet, decisions chip, toasts): `src/ui/dom.ts` (`CSS`, `segmented()`,
+  CLUB's tile sheet, the ⚙ menu, decisions chip, toasts): `src/ui/dom.ts` (`CSS`, `segmented()`,
   `dock()`, `screenHead()`, `backButton()`).
 - Fonts: `src/ui/fonts.ts`, self-hosted from `@fontsource` so the installed app
   has them offline.
-- The dock: `src/ui/hud.ts` (status block, PLAY WEEK, decisions chip) and
-  `src/ui/nav.ts` (tabs, Office).
+- The dock: `src/ui/hud.ts` (status block, PLAY WEEK, decisions chip),
+  `src/ui/nav.ts` (tabs, CLUB's tiles, the ⚙ menu) and `src/ui/dockTabs.ts` (each
+  tab's segments).
 - Each screen's own styles stay with the screen.
 
 The mocks are in `docs/screenshots/broadcast-quiet/`. The data in them is
@@ -39,16 +40,17 @@ screen had (traits, training focus, the next-match preview, …) in the new look
 - **Dock**: the **only** navigation (see `Dock.dc.html`).
   - Position: `left 12, right 12, bottom 12`; height 64; radius 16; bg `rgba(14,22,48,.97)`; padding `0 8 0 14`.
   - Left: status block. Bank in Plex Mono 15/600 #fff; below it "WEEK 2/27 · S1" in Barlow Condensed 13/600, letter-spacing .06em, #9aa6c7. Then a 1×36 divider (#26325c).
-  - Tabs: CLUB · SQUAD · LEAGUE · BUILD · OFFICE. Each is 44 tall, padding 0 12, Barlow Condensed 16/600, letter-spacing .06em, #c9d1ea. Active tab: bg #1f2b55, radius 10, colour #f4d03f, weight 700. An alert is an 8px #e0574a dot after the label.
+  - Tabs: SQUAD · TRAINING · MATCHDAY · SEASON · CLUB (#1377, `docs/specs/club-dock.md`). There is no home tab: the grounds are home, and tapping the open tab again (or Escape) closes its sheet. CLUB is the tile sheet (3i). Each is 44 tall, padding 0 12, Barlow Condensed 16/600, letter-spacing .06em, #c9d1ea. Active tab: bg #1f2b55, radius 10, colour #f4d03f, weight 700. An alert is an 8px #e0574a dot after the label.
   - Right: **PLAY WEEK ▸**. Height 50, radius 12, bg #f4d03f, text #0e1630, Barlow Condensed 19/700, letter-spacing .04em. Sub-line "v Darwin · away" in Plex Sans 12/500. Optional ▾ split (40 wide, left border `rgba(14,22,48,.25)`) for multi-week advance.
   - The dock **never moves or changes layout** between screens.
-    - ▴ keeps its room on every tab but CLUB and shows on the open one only, so a tab opening moves no other tab (#607). For that room a phone's tabs give padding back at Normal text: `0 8` from 761 to 900px wide, `0 6` from 621 to 760px. At Large and Larger text, and in a dock of 620px or less, ▴ takes room on the open tab only.
+    - ▴ keeps its room on every tab and shows on the open one only, so a tab opening moves no other tab (#607). For that room a phone's tabs give padding back at Normal text: `0 8` from 761 to 900px wide, `0 6` from 621 to 760px. At Large and Larger text, and in a dock of 620px or less, ▴ takes room on the open tab only.
     - In debt the bank is red with a minus sign. The "IN DEBT" tag beside it shows from 961px wide; narrower it is hidden from sight (not from screen readers), so the tabs keep their room.
+- **⚙**, top right, opposite the resource strip and as tall as it: a small menu of Guide, Settings and Save & quit (#1377).
 - **Menu sheets**: the content of every tab opens as a navy sheet **above the dock**.
   - Position: `top 12, left 12, right 12, bottom 88`; radius 16; bg `rgba(14,22,48,.97)`; padding 10 14; `overflow:hidden`.
   - Long lists scroll **inside** the sheet (`flex:1; min-height:0; overflow-y:auto`); the header row stays fixed.
   - A list with more below fades out at its foot (#610, `hintScroll` in `src/ui/dom.ts`): the last 44px, or 24px where the lines are close (Finance's lines, the weekly summary), and never more than 30% of the box. No fade at the end of the list or when it all fits. A phone draws no scrollbar until a finger moves, so a list ending on a whole row looked complete. Squad, Lineup's players, Recruit, the ladder, Finance's THIS WEEK and the weekly summary's columns have it.
-- **Sub-navigation inside a sheet**: segmented control. Track #1b264a, radius 10, padding 3, gap 4. Items 36–38 tall, padding 0 12–14, Barlow Condensed 15–16. Selected item: bg #f4d03f, text #0e1630, 700, radius 8.
+- **Sub-navigation inside a sheet**: segmented control. Each tab's sheet leads with its segments (#1377): SQUAD Players · Recruit; TRAINING Drills · Kit bag; MATCHDAY Lineup · Game plan · Plays; SEASON Events · Fixtures · Ladder · History. Track #1b264a, radius 10, padding 3, gap 4. Items 36–38 tall, padding 0 12–14, Barlow Condensed 15–16. Selected item: bg #f4d03f, text #0e1630, 700, radius 8.
 - **One yellow primary action per screen.** Secondary buttons: bg #1f2b55, white text. Destructive: bg #1f2b55, text #f0a39b.
 - **Disabled stays visible and says why** (e.g. "Need $18k more" in #f4d03f; the tile at 55% opacity). Don't silently grey things out or hide them.
 - **Tap targets ≥ 44px.**
@@ -73,6 +75,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - **Secondary row**: MOVE · $2,500 and DEMOLISH +$9k (in #f0a39b). Demolish keeps the existing two-tap confirm.
 
 ### 3c Build menu
+- CLUB's first tile (#1377; it was a dock tab).
 - **Header**: "BUILD" plus the hint "Pick one, then place it on the grounds". Category segmented control: ALL / TRAINING / CLUB.
 - **Grid**: 3 columns, gap 6; the grid scrolls.
 - **Tile**: bg #1b264a, radius 10, padding 8 10.
@@ -83,7 +86,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - **Can't build**: opacity .55, and the meta line turns #f4d03f with the reason.
 
 ### 3d Squad list
-- **Header**: segmented SQUAD / LINEUP / RECRUIT, then "24 players · cap $1.21M / $1.40M", then a SORT ▾ button on the right.
+- **Header**: segmented PLAYERS / RECRUIT (SQUAD's segments), then "24 players · cap $1.21M / $1.40M", then CARDS / LIST and a SORT ▾ button on the right. The pitch is MATCHDAY ▸ Lineup (3e); the plan, the plays, the drills, the kit bag and the training focus have their own tabs, so there is no ⋯ or Training button (#1377).
 - **Table columns**: `32px 1fr 52px 3.875rem 130px 64px`, i.e. # · PLAYER · POS · OVR · FITNESS · TO.
   - OVR ("4½★ 76") is right-aligned with 0.625rem after it, in Recruit's table too; its track is rem so it grows with the text size (#600).
   - Column headers: Barlow 13/600, .08em, #9aa6c7.
@@ -94,7 +97,8 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - Tapping a row opens 3f.
 
 ### 3e Lineup
-- **Header**: segmented control (LINEUP selected) · "9/9 picked · rated 74 · 22/24 fit" · PLAN: BALANCED · RUSH (opens the 3r sheet) · AUTO PICK, which toasts what it did: "Auto pick: 3 changes." or "Already your best side." (#614).
+- MATCHDAY's first segment (#1377). GAME PLAN (attack, defence, the bench rotation, and a "Coach calls ▸" link) and PLAYS (the set plays, and "Playbook ▸") are its other two, screens of their own.
+- **Header**: segmented LINEUP / GAME PLAN / PLAYS · ROLES · "9/9 picked · rated 74 · 22/24 fit" · SWAP · AUTO PICK, which toasts what it did: "Auto pick: 3 changes." or "Already your best side." (#614).
 - **Left column**: a BENCH strip (4 tiles), then a mini-pitch in 3 rows (forwards / spine + edges / fullback).
   - Slot tile: 72×44, radius 6, bg #1b264a. Shows slot + rating on line 1 and surname on line 2.
   - Rating colour: amber #e8a33a = out of position; red bg #5a2430 = injured.
@@ -118,6 +122,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - **Action button**: SIGN (yellow) or "NEED $18k" (#1b264a / #9aa6c7) when unaffordable.
 
 ### 3h League
+- SEASON ▸ Fixtures and SEASON ▸ Ladder (#1377): SEASON's segments (Events · Fixtures · Ladder · History) across the top, then the same sheet for both keys.
 - Two columns, `1.5fr / 1fr`.
 - **Ladder**: columns `24 1fr 30 30 30 44 34` (pos, club, P, W, L, +/−, PTS); rows 25 tall.
   - User's club: "★ " prefix, bg #24346b, bold.
@@ -126,13 +131,13 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
   - Result colours: W #6fd896, L #f0a39b, NEXT #f4d03f, future #9aa6c7.
 - This replaces separate Fixtures and Ladder tabs.
 
-### 3i Office menu (replaces "More")
-- Pop-up sheet: `left 12, right 12, bottom 84`, over a dimmed grounds view (`rgba(5,9,22,.35)`).
-- Active tab label: "OFFICE ▴".
+### 3i Club menu (was Office, which replaced "More")
+- The CLUB tab (#1377; internal id `office`, as `club` is the grounds). Pop-up sheet: `left 12, right 12, bottom 84`, over a dimmed grounds view (`rgba(5,9,22,.35)`).
+- Active tab label: "CLUB ▴".
 - **Grid**: 4 columns. Tiles are 64 tall, #1b264a, radius 10.
   - Name: Barlow 18/700.
   - Status line: 12px. Use #f4d03f if it needs attention, otherwise #9aa6c7.
-- **Items**: Finance, Staff & Board, News, History, Kit & colours, Guide, Settings, Save & quit.
+- **Items**: Build, Sponsors, Supporters, Finance, Staff & Board, Contracts, Kit & colours, and News until the ✉ inbox (#1378). Sponsors and Supporters show with the club loop on. Coach calls and the Playbook are behind MATCHDAY's links, History is SEASON ▸ History, and Guide, Settings and Save & quit are the ⚙ menu.
 
 ### 3j Finance
 - **Left column (250)**: 3 key tiles.
@@ -142,11 +147,12 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - **Right column**: segmented THIS WEEK / SEASON P&L / LEDGER, then line items (28 tall; 23 on a phone under 400px high and 20 under 340px, so all seven fit without scrolling, #610; Mono values, +green / −red) and a Net total row with a 2px #26325c top border.
 
 ### 3k Staff & Board
+- A CLUB tile, locked until round 4 (`src/systems/screenUnlocks.ts`).
 - **Left (280)**: BOARD · SEASON 1, a patience bar (3/5), and objective rows with status (ON TRACK #6fd896 / AT RISK #f4d03f).
 - **Right**: staff rows (52 tall), each with role + name + wage and its effect line. Button: HIRE (yellow) or RELEASE (#1f2b55 / #f0a39b).
 
 ### 3l History
-- Header summary line, then a table: `60 80 70 60 1fr 120 80` (season, finish, W–L, pts, player of season, net, BOOKS button).
+- SEASON ▸ History (#1377; it was an Office tile): SEASON's segments, the summary line, then a table: `60 80 70 60 1fr 120 80` (season, finish, W–L, pts, player of season, net, BOOKS button).
 - Best finish is in #f4d03f.
 
 ### 3m Live match (**key screen**)

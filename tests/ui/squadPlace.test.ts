@@ -54,26 +54,6 @@ describe('the swap list (#614)', () => {
   });
 });
 
-describe('Squad More menu lifetime', () => {
-  it('removes its menu and capture-phase key listener when the Pitch screen closes', () => {
-    const doc = document as unknown as { addEventListener: (type: string, listener: EventListener, capture?: boolean) => void; removeEventListener: (type: string, listener: EventListener, capture?: boolean) => void };
-    const add = vi.fn();
-    const remove = vi.fn();
-    doc.addEventListener = add;
-    doc.removeEventListener = remove;
-
-    openLineupScreen();
-    q('[data-squad-more]').click();
-    expect(body().querySelector('.nrl-squad-more-tray')).not.toBeNull();
-    expect(add.mock.calls.find(([type]) => type === 'keydown')?.[2]).toBe(true);
-
-    closeScreen();
-
-    expect(body().querySelector('.nrl-squad-more-tray')).toBeNull();
-    expect(remove.mock.calls.find(([type]) => type === 'keydown')?.[2]).toBe(true);
-  });
-});
-
 describe('AUTO PICK’s toast (#614)', () => {
   it('words nothing changed, one change and several', () => {
     expect(autoPickNote(0)).toBe('Already your best side.');

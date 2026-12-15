@@ -17,7 +17,7 @@ import { MISSIONS } from '../data/missions';
 import { openMissionOffers } from '../systems/missionOffers';
 import { decisionViews, openDecisions } from './decisions';
 import { el, button, openModal, segmented } from './dom';
-import { openMissionsScreen } from './screens/missions';
+import { openEvents } from './eventOpportunities';
 import { findMiniMission } from '../systems/miniMissions/view';
 import { miniMissionLink } from './miniMission';
 
@@ -255,7 +255,8 @@ export function openInboxScreen(inbox: NewsInbox = newsInbox): HTMLElement {
         const offer = missionForNews(item);
         if (offer) {
           const action = button('Open mission', () => {
-            if (missionForNews(item)) openMissionsScreen(() => openInboxScreen(inbox), { offer: offer.missionId, label: 'News' });
+            // SEASON ▸ Events with the offer picked (#1377), and a way back to News.
+            if (missionForNews(item)) openEvents({ offer: offer.missionId, back: () => openInboxScreen(inbox), backLabel: 'News' });
           });
           action.setAttribute('aria-label', `Open mission: ${MISSIONS[offer.missionId].name}`);
           row.append(action);

@@ -14,7 +14,7 @@ import { installCupTestHooks } from '../helpers/openCupCareer';
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 const repFor = (count: number): number => (count - 300) / 30;
-const DIM_SIM = 'The Wandering Dim Sim will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of snags.';
+const DIM_SIM = 'The Wandering Dim Sim will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.';
 
 describe('the unlock notice', () => {
   it('names each sponsor newly unlocked between two states, in list order, and nothing twice', async () => {

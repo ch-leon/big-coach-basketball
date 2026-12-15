@@ -42,6 +42,8 @@ export interface TutorialStep {
   advanceOn: AdvanceOn;
   /** The nav screen the step opens when it starts, so it explains what is on screen (#337 U3). */
   opens?: string;
+  /** Already where the step wants to be: don't open `opens` again over this (CLUB's tiles under the Build screen). */
+  openedAt?: string;
   /** Also advance once this selector is on screen (the placement bar, which has no bus event). */
   until?: string;
   /** Which of the three guided taps it belongs to (#370): the bubble reads "1 of 3". */
@@ -54,11 +56,12 @@ export interface TutorialStep {
 
 /**
  * The onboarding steps, in order (BAK-202 spec; tied to their screens by #337;
- * three taps since #370). Tap 1 is two steps: Build opens with the paddock's row
- * framed, and once its placement bar is up the next step frames the bar and the
- * grass. Anchor selectors reference elements that really exist in the shipped UI:
+ * three taps since #370). Tap 1 is two steps: CLUB's tiles open with Build framed
+ * (#1377: Build is CLUB's first tile), then Build with the paddock's row framed, and
+ * once its placement bar is up the next step frames the bar and the grass. Anchor
+ * selectors reference elements that really exist in the shipped UI:
  *   - the dock's tabs carry `data-screen="<id>"` (see ui/nav.ts registerScreen),
- *     Office's tiles too, in `.nrl-nav-sheet`
+ *     CLUB's tiles too, in `#nrl-nav-sheet`; CLUB's tab is `[data-nav-more]`
  *   - open screens carry `data-screen-key="<id>"` (see ui/dom.ts openScreen)
  *   - PLAY WEEK is the first button inside `.nrl-hud-actions` (ui/hud.ts)
  * An anchor may list fallbacks: the first on screen wins, so a screen reached
@@ -73,11 +76,14 @@ export interface TutorialStep {
 const tab = (id: string): string => `.nrl-nav .nrl-btn[data-screen="${id}"]`;
 /** A screen reached through Squad's segments (Recruit): its segment, else the SQUAD tab. */
 const inSquad = (id: string): string => `[data-seg="${id}"], ${tab('squad')}`;
+/** A tile on CLUB's sheet, else the CLUB tab. */
+const inClub = (id: string): string => `#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="${id}"], .nrl-nav .nrl-btn[data-nav-more]`;
 
 /** The paddock's name as the catalog has it, so a rename follows (#361 owns the names). */
 const PADDOCK = FACILITY_CATALOG.trainingPaddock.name;
 const PLACE_PADDOCK = '[data-screen-key="build"] [data-place-facility="trainingPaddock"]';
 const paddockSelected = (): boolean => typeof document !== 'undefined' && !!document.querySelector(PLACE_PADDOCK);
+const buildOpen = (): boolean => typeof document !== 'undefined' && !!document.querySelector('[data-screen-key="build"]');
 const RECRUIT_LIST = '[data-screen-key="recruit"] .nrl-screen-body';
 /** In Cards, a picked card puts its sign bar where the dock was: the ring moves to its Sign. */
 const RECRUIT_SIGN_BAR = '[data-screen-key="recruit"] .nrl-recruit-signbar:not([hidden])';
@@ -87,16 +93,18 @@ export const STEPS: readonly TutorialStep[] = [
   {
     id: 'build',
     get text() {
-      return paddockSelected()
-        ? `Tap Place it to take the ${PADDOCK} onto the grounds.`
-        : `${coachAddress(getState())}, tap ${PADDOCK} to build one.`;
+      if (paddockSelected()) return `Tap Place it to take the ${PADDOCK} onto the grounds.`;
+      return buildOpen()
+        ? `${coachAddress(getState())}, tap ${PADDOCK} to build one.`
+        : `${coachAddress(getState())}, tap Build to put up a ${PADDOCK}.`;
     },
     get anchor() {
-      const start = `[data-screen-key="build"] [data-facility="trainingPaddock"], ${tab('build')}`;
+      const start = `[data-screen-key="build"] [data-facility="trainingPaddock"], ${inClub('build')}`;
       return paddockSelected() ? `${PLACE_PADDOCK}, ${start}` : start;
     },
     advanceOn: 'facility:placed',
-    opens: 'build',
+    opens: 'office',
+    openedAt: '[data-screen-key="build"]',
     until: '.nrl-placebar:not([hidden])',
     tap: 1,
     revertOn: 'facility:removed',
@@ -104,7 +112,7 @@ export const STEPS: readonly TutorialStep[] = [
   {
     id: 'place',
     text: 'Pick a green spot, then Build here.',
-    anchor: `.nrl-placebar:not([hidden]), ${tab('build')}`,
+    anchor: `.nrl-placebar:not([hidden]), ${inClub('build')}`,
     advanceOn: 'facility:placed',
     tap: 1,
   },
@@ -146,7 +154,7 @@ export const HINTS: Readonly<Record<string, string>> = {
 };
 
 /** The end of a completed run (#370): what the old wrap step said, as a club toast. */
-export const TUTORIAL_END_TEXT = "That's the weekly job done. The Guide in Office has the rest when you want it.";
+export const TUTORIAL_END_TEXT = "That's the weekly job done. The Guide under ⚙ has the rest when you want it.";
 
 // ── Pure logic (unit-tested; no DOM) ───────────────────────────────────────
 
@@ -454,7 +462,9 @@ function renderStep(): void {
     a.offEvent = bindStep(a, step);
     return;
   }
-  if (step.opens && !document.querySelector(`[data-screen-key="${step.opens}"]`)) openScreenById?.(step.opens);
+  if (step.opens && !document.querySelector(`[data-screen-key="${step.opens}"]`) && !(step.openedAt && document.querySelector(step.openedAt))) {
+    openScreenById?.(step.opens);
+  }
 
   // Bind the advance trigger. Event steps get exactly one listener (the current
   // step's only) so acting "out of order" earlier does nothing.

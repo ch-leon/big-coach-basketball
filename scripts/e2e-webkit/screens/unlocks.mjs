@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, playTrials, BASE, OUT_ROOT, openNav, SHEET_EXIT, buildListView, closeWeekSummary, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, playTrials, BASE, OUT_ROOT, openNav, toGrounds, buildListView, closeWeekSummary, log, setupStep } from '../common.mjs';
 
 /** Facility ladder + both veteran exits, played through round 8 on the required phones. */
 export async function runUnlocks(browser) {
@@ -35,7 +35,7 @@ export async function runUnlocks(browser) {
       await page.waitForFunction(() => window.__nrlState);
       await page.locator('.nrl-tutorial-skip').tap();
       await playTrials(page);
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       await shot('club-home');
       const build = async (name, expected) => {
         await openNav(page, 'build');
@@ -53,7 +53,7 @@ export async function runUnlocks(browser) {
         await shot(name);
         await page.locator('.nrl-build-list').evaluate((n) => { n.scrollTop = n.scrollHeight; });
         await shot(`${name}-bottom`);
-        await page.locator(SHEET_EXIT).tap();
+        await toGrounds(page);
       };
       await build('build-start', 4);
       // The ladder counts league rounds played (#844), not calendar weeks: rest weeks and

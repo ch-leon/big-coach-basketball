@@ -1,7 +1,7 @@
 import { advanceOnce, confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep } from '../common.mjs';
+import { closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep } from '../common.mjs';
 
 // ── The ladder's form column at every text size (#426) ──────────────────────
 /**
@@ -43,7 +43,7 @@ export async function runLadderForm(browser) {
     log(`${rec.ok ? 'ok ' : 'FAIL'} ladder-form ${rec.file}${rec.notes.length ? ` — ${rec.notes.join('; ')}` : ''}`);
   };
   const home = async () => {
-    if (await page.locator('.nrl-screen-region').count()) await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
   };
 
   await step('new-game', async () => {
@@ -78,7 +78,7 @@ export async function runLadderForm(browser) {
     await page.setViewportSize({ width: W, height: H });
     for (const size of ['normal', 'large', 'larger']) {
       await step(`ladder-${W}x${H}-${size}`, async (rec) => {
-        // Settings' Text size, as tapped (OFFICE, the Settings tile, the size, ✕), then League.
+        // Settings' Text size, as tapped (⚙, Settings, the size, ✕), then Season ▸ Fixtures.
         await home();
         await openNav(page, 'settings');
         await page.locator(`.nrl-settings-seg [data-seg="${size}"]`).tap();

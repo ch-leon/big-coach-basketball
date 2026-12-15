@@ -641,7 +641,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
       const active = doc.activeElement;
       if (dialogOpen() || (active?.isConnected && active !== doc.body)) return;
       const tab = doc.querySelector<HTMLElement>('.nrl-nav [aria-current="page"]')
-        ?? doc.querySelector<HTMLElement>('.nrl-nav [data-nav-home]');
+        ?? doc.querySelector<HTMLElement>('.nrl-nav > .nrl-btn');
       tab?.focus({ preventScroll: true });
     });
     opts.onClose?.(returnToOwner);

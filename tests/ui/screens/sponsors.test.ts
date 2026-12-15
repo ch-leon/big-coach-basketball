@@ -1,4 +1,4 @@
-// tests/ui/screens/sponsors.test.ts — Office ▸ Sponsors (#1023) on the stand-in DOM, on a
+// tests/ui/screens/sponsors.test.ts — Club ▸ Sponsors (#1023) on the stand-in DOM, on a
 // saved week-6 Local League career: the sign spaces and what the next board level adds,
 // the Snags and this week's sit-down, the eight cards with dollars, perk and state;
 // the greyed list with no board; each reason in plain words; two sit-downs that sign
@@ -591,11 +591,11 @@ describe('the copy around it', () => {
 
   it('the Sponsor Board says its sign spaces now and at the next level, on the tile and the card', () => {
     const board = FACILITY_CATALOG.sponsorBoard;
-    expect(signSpacesCopy(board, 1)).toBe('Holds 3 sponsors\' signs (Office ▸ Sponsors); 5 at level 2');
-    expect(signSpacesCopy(board, 2)).toBe('Holds 5 sponsors\' signs (Office ▸ Sponsors); 8 at level 3');
-    expect(signSpacesCopy(board, 3)).toBe('Holds 8 sponsors\' signs (Office ▸ Sponsors)');
+    expect(signSpacesCopy(board, 1)).toBe('Holds 3 sponsors\' signs (Club ▸ Sponsors); 5 at level 2');
+    expect(signSpacesCopy(board, 2)).toBe('Holds 5 sponsors\' signs (Club ▸ Sponsors); 8 at level 3');
+    expect(signSpacesCopy(board, 3)).toBe('Holds 8 sponsors\' signs (Club ▸ Sponsors)');
     expect(signSpacesCopy(FACILITY_CATALOG.canteen, 1)).toBeNull();
-    expect(facilityBlurb(board, { level: 2, reputation: 30, loop: true })).toContain('Holds 5 sponsors\' signs (Office ▸ Sponsors); 8 at level 3');
+    expect(facilityBlurb(board, { level: 2, reputation: 30, loop: true })).toContain('Holds 5 sponsors\' signs (Club ▸ Sponsors); 8 at level 3');
     expect(facilityBlurb(board, { level: 1, reputation: 30, loop: true, tile: true })).toBe('3 Snags a week · 3 signs, 5 at L2. +$540 a played match. One only');
     // A Card Week career's board has no sign spaces to talk about.
     expect(facilityBlurb(board, { level: 1, reputation: 30 })).not.toContain('sign');

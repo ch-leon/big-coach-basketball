@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, SHEET_EXIT, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, closeWeekSummary, confirmStartingLeague, log, toGrounds, openNav, reachProblems, setupStep } from '../common.mjs';
 
 export async function runStaffPlaybookCards(browser) {
   const out = join(OUT_ROOT, 'webkit', 'staff-playbook-cards');
@@ -57,12 +57,12 @@ export async function runStaffPlaybookCards(browser) {
       await page.screenshot({ path: join(out, `staff-${label}.png`) });
       await page.locator('.nrl-staff [data-seg="board"]').tap();
       await page.locator('.nrl-staff-board .nrl-board-patience').waitFor();
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
       await open('staff');
       await page.locator('[data-hire-attack="direct"]').tap();
       await page.locator('[data-staff-action="direct"]').tap();
       await page.locator('[data-staff-card="attackCoach"]').waitFor();
-      await page.locator(SHEET_EXIT).tap();
+      await toGrounds(page);
 
       await open('playbook');
       await page.locator('[data-play-card="block-play"]').tap();

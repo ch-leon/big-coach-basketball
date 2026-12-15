@@ -99,11 +99,15 @@ describe('the agreed events and nothing else (events.ts)', () => {
     }
   });
 
-  it('names the dock tabs as the player reads them', () => {
-    expect(['club', 'squad', 'fixtures', 'build', 'office'].map(dockTab)).toEqual(['club', 'squad', 'league', 'build', 'office']);
-    expect(dockTab('league')).toBeNull();
+  it('names the dock tabs as the player reads them (#1377: every key maps to its tab)', () => {
+    expect(['squad', 'training', 'lineup', 'events', 'office'].map(dockTab)).toEqual(['squad', 'training', 'matchday', 'season', 'club']);
+    expect(['recruit', 'drills', 'kitbag', 'plan', 'plays', 'missions', 'fixtures', 'ladder', 'history'].map(dockTab))
+      .toEqual(['squad', 'training', 'training', 'matchday', 'matchday', 'season', 'season', 'season', 'season']);
+    // The grounds send nothing now; 'club' was the grounds and is CLUB's tile sheet only as a tab name.
+    expect(dockTab('club')).toBeNull();
+    expect(dockTab('build')).toBeNull();
     expect(dockTab('finance')).toBeNull();
-    expect(dockTab('lineup')).toBeNull();
+    expect(dockTab('toString')).toBeNull();
   });
 });
 
@@ -272,12 +276,12 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
     track('push_opt_in_changed', { enabled: false });
     track('tab_viewed', { tab: 'squad' });
     track('tab_viewed', { tab: 'squad' });
-    track('tab_viewed', { tab: 'build' });
+    track('tab_viewed', { tab: 'training' });
     vi.advanceTimersByTime(1500);
-    track('tab_viewed', { tab: 'build' });
+    track('tab_viewed', { tab: 'training' });
     expect(sent.map((e) => e.name + (e.props.tab ? `:${e.props.tab}` : ''))).toEqual([
       'career_started', 'match_finished', 'match_finished', 'season_finished', 'popup_shown', 'popup_dismissed',
-      'email_signup_completed', 'push_opt_in_changed', 'push_opt_in_changed', 'tab_viewed:squad', 'tab_viewed:build', 'tab_viewed:build',
+      'email_signup_completed', 'push_opt_in_changed', 'push_opt_in_changed', 'tab_viewed:squad', 'tab_viewed:training', 'tab_viewed:training',
     ]);
   });
 

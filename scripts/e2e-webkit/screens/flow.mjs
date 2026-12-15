@@ -1,7 +1,7 @@
 import { confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep, slotMenu } from '../common.mjs';
+import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep, slotMenu } from '../common.mjs';
 
 // ── The flow fixes, end to end (#350) ────────────────────────────────────────
 // At 667×375 and at an iPhone SE's 568×320, with Settings › Text size on Larger
@@ -14,7 +14,7 @@ import { OUT_ROOT, BASE, IPHONE_UA, log, SHEET_EXIT, openNav, setupStep, slotMen
 //     nothing, and with a card waiting the ask says it instead; ×4 never asks;
 //   - N4: ×4 runs until one stops on a new card, which opens in place; once
 //     answered, Keep advancing (whole, with a toast up) carries on to the same end;
-//   - F1: Staff & Board from Office, objectives beside the staff;
+//   - F1: Staff & Board from CLUB, objectives beside the staff;
 //   - F3: Renew is only open in the last season of a deal, and only when next
 //     season's cap can hold it. One tap on an open Renew queues that player
 //     ("QUEUED") and leaves the other rows where they were; a second tap on the
@@ -95,7 +95,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     for (let i = 0; i < 3; i++) {
       if (await page.locator('[data-summary-close]').count()) await tap('[data-summary-close]');
       else if (await page.locator('.nrl-dialog-region .nrl-screen-x').count()) await tap('.nrl-dialog-region .nrl-screen-x');
-      else if (await page.locator('.nrl-screen-region').count()) await tap(SHEET_EXIT);
+      else if (await page.locator('.nrl-screen-region, .nrl-nav-sheet:not([hidden])').count()) await toGrounds(page);
       else break;
       await page.waitForTimeout(150);
     }

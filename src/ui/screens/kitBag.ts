@@ -7,17 +7,20 @@ import { captureGearPreview, confirmGear } from '../../systems/gearCommit';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
+import { trainingTabs } from '../dockTabs';
 import { gearReviewCopy, gearSourceText } from '../gearCopy';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 interface KitBagOptions {
-  back: () => void;
+  /** A way back to where it was opened from (a player's Gear row, a receipt); none from TRAINING's segment. */
+  back?: () => void;
   backLabel?: string;
   gearId?: GearId;
   playerId?: string;
 }
 
-export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }: KitBagOptions): HTMLElement | null {
+/** TRAINING ▸ Kit bag (#1377), keyed 'kitbag'. Opens nothing outside the club loop. */
+export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }: KitBagOptions = {}): HTMLElement | null {
   const initial = getState();
   if (!clubLoopOn(initial)) return null;
   ensurePlayerTableStyles();
@@ -40,7 +43,7 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
   const takeOff = button('Take off', () => { if (selected) review(selected, null, takeOff); }, { class: 'nrl-btn-outline' });
   takeOff.setAttribute('aria-describedby', 'nrl-kit-why');
   const screen = el('div', { class: 'nrl-screen nrl-kit', attrs: { 'data-kit-bag': '', 'data-screen-action-bar': '' } },
-    screenHead('Kit bag', { lead: [backButton(backLabel, back)], controls: [count] }),
+    screenHead('', { lead: [...(back ? [backButton(backLabel, back)] : []), trainingTabs('kitbag')], controls: [count] }),
     el('div', { class: 'nrl-kit-bag-body' }, catalogue, players),
     el('div', { class: 'nrl-kit-bar' },
       el('div', { class: 'nrl-kit-bar-info' }, selection, why, status),
@@ -161,7 +164,7 @@ export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }
   }
 
   const off = bus.on('state:changed', render);
-  openScreen(screen, off, 'squad');
+  openScreen(screen, off, 'kitbag');
   render();
   if ((gearId || playerId) && firstRecipient) players.firstElementChild?.scrollIntoView({ block: 'start' });
   else catalogue.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });

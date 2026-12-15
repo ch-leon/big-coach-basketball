@@ -1117,9 +1117,9 @@ export function initAudioUi(): () => void {
     openAllRow.hidden = !available;
     openAllRow.style.display = available ? '' : 'none';
     if (!available) return;
-    openAllRow.append(button(cardWeek ? 'Open Office tiles now' : 'Open everything now', () => {
+    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
       openAllRow.replaceChildren(
-        el('span', { text: cardWeek ? 'Open every Office tile now? Locked facilities still need blueprints.' : 'Open every facility and Office tile now?' }),
+        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
         button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
         button('Cancel', syncUnlocks),
       );
@@ -1235,7 +1235,7 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   ensureAudioStyles();
   const content = el('div', { class: 'nrl-audio-settings' },
     el('div', { class: 'nrl-audio-title nrl-settings-head' }, el('h2', { text: 'Settings' })),
-    el('p', { class: 'nrl-settings-text', text: 'Career options are in Office Settings once a career is open.' }));
+    el('p', { class: 'nrl-settings-text', text: 'Career options are in ⚙ ▸ Settings once a career is open.' }));
   if (devSettingsEntryVisible()) content.append(developerSettingsButton(onRemove));
   if (canInstall()) {
     const install = button('Install app', () => {

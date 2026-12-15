@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, closeWeekSummary, confirmStartingLeague, reachProblems, recruitListView, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, closeWeekSummary, confirmStartingLeague, reachProblems, recruitListView, setupStep } from '../common.mjs';
 
 const screen = '[data-screen-key="build"]';
 const card = (id) => `${screen} [data-build-card="${id}"]`;
@@ -23,7 +23,12 @@ export async function runBuildCards(browser) {
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     const press = (sel) => page.locator(sel).click();
-    const openBuild = () => press('.nrl-nav > [data-screen="build"]');
+    // Build is CLUB's first tile (#1377), and there is no home tab: the lit tab closes a screen.
+    const openBuild = async () => {
+      if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await press('.nrl-nav [data-nav-more]');
+      await press('.nrl-nav-sheet [data-screen="build"]');
+    };
+    const home = () => toGrounds(page, (loc) => loc.click());
     try {
       await page.goto(BASE);
       if (width === 844) await page.evaluate(() => {
@@ -34,6 +39,9 @@ export async function runBuildCards(browser) {
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
       await page.locator('.nrl-tutorial-bubble[data-step="build"]').waitFor();
+      // The tutorial's first tap opens CLUB's tiles with Build framed (#1377): Build, then its cards.
+      await press('#nrl-nav-sheet:not([hidden]) .nrl-btn[data-screen="build"]');
+      await page.locator(screen).waitFor();
       // Cards is the default (#1115): nothing stored, no tap on the switch.
       assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
       assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.buildView')), null);
@@ -69,12 +77,12 @@ export async function runBuildCards(browser) {
         await press('.nrl-tutorial-skip');
         await page.locator('.nrl-tutorial').waitFor({ state: 'detached' });
       }
-      if (await page.locator('.nrl-screen-region').count()) await press(SHEET_EXIT);
+      await home();
       for (const size of ['normal', 'large', 'larger']) {
         if (size !== 'normal') {
-          await press(SHEET_EXIT);
-          await press('.nrl-nav [data-nav-more]');
-          await press('.nrl-nav-sheet [data-screen="settings"]');
+          await home();
+          await press('[data-nav-gear]'); // Settings is in the ⚙ menu (#1377)
+          await press('.nrl-gear-menu [data-screen="settings"]');
           await press(`.nrl-settings-textsize [data-seg="${size}"]`);
           await press('.nrl-settings-modal .nrl-screen-x');
         }
@@ -131,7 +139,7 @@ export async function runBuildCards(browser) {
         assert.match(await page.locator('.nrl-build-bar-detail').textContent(), /Opens at/);
         await press(view('list'));
         assert.equal(await page.locator(card('trainingPaddock')).count(), 0);
-        await press(SHEET_EXIT);
+        await home();
         await openBuild();
         assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
       }

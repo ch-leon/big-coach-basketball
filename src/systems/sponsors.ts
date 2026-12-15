@@ -201,7 +201,7 @@ export function sponsorsNewlyUnlocked(before: Pick<GameState, 'clubLoop'>, after
 
 /** An unlock as News and the toast write it. */
 export function sponsorUnlockText(def: Pick<SponsorDef, 'name'>): string {
-  return `${def.name} will take a sit-down now, coach. Office ▸ Sponsors, and bring a tray of snags.`;
+  return `${def.name} will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.`;
 }
 
 /** The News line and toast for each sponsor unlocked between two states. */

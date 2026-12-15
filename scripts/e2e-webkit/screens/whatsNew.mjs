@@ -41,8 +41,8 @@ export async function runWhatsNew(browser) {
       await check('.nrl-whats-new', '.nrl-whats-new .nrl-btn-primary');
       await page.reload();
       await tap('[data-nrl-continue-1]');
-      await tap('.nrl-nav [data-nav-more]');
-      await tap('.nrl-nav-sheet [data-screen="settings"]');
+      await tap('[data-nav-gear]'); // Settings is in the ⚙ menu (#1377)
+      await tap('.nrl-gear-menu [data-screen="settings"]');
       assert.equal(await card.count(), 0);
       await check('.nrl-settings-modal', '.nrl-all-changes');
       const list = page.locator('.nrl-release-notes .nrl-modal-scroll');

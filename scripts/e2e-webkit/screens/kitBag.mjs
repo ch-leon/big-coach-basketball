@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, reachProblems, setupStep, squadMenu } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, reachProblems, setupStep, toGrounds } from '../common.mjs';
 
 const BAG = '[data-kit-bag]';
 const DIALOG = '.nrl-kit-dialog';
@@ -9,12 +9,11 @@ const ITEM = '[data-kit-item="nogginBucket"]';
 const BADGE = '[data-worn-gear="nogginBucket"]';
 const CATALOGUE_SIZE = 9;
 
+/** TRAINING ▸ Kit bag (#1377; it was Squad's ⋯), its count in the header. */
 async function openBag(page, owned = 1) {
-  await openNav(page, 'squad');
-  await page.locator('[data-squad-more]').tap();
-  assert.equal((await page.locator('[data-squad-kit-bag]').textContent()).trim(), `Kit bag ${owned} of ${CATALOGUE_SIZE}`);
-  await squadMenu(page, '[data-squad-kit-bag]');
+  await openNav(page, 'kitbag');
   await page.locator(BAG).waitFor();
+  assert.equal((await page.locator(`${BAG} .nrl-kit-count`).textContent()).trim(), `${owned} of ${CATALOGUE_SIZE}`);
 }
 
 const assignment = page => page.evaluate(() => window.__nrlState().clubLoop.gear.worn.nogginBucket?.playerId ?? null);
@@ -89,8 +88,8 @@ async function checkGear(page, shot) {
   assert.equal(await assignment(page), first.id);
   assert.match(await item.locator('[data-kit-wearer]').textContent(), /Still wearing in/);
 
-  // Squad, the player page and its Change shortcut.
-  await bag.locator('[data-back]').tap();
+  // Squad, the player page and its Change shortcut. From TRAINING the bag has no back: SQUAD's tab.
+  await openNav(page, 'squad');
   const row = page.locator(`[data-screen-key="squad"] [data-row-player="${first.id}"]`);
   await row.locator(BADGE).waitFor();
   assert.equal(await row.locator(BADGE).getAttribute('alt'), 'Wearing The Noggin Bucket');
@@ -138,7 +137,7 @@ async function checkEmptyBag(page, shot) {
   await shot('empty-locked');
   await page.evaluate(() => window.__nrlGrantGear('nogginBucket'));
   assert.notEqual(await bucket.locator('[data-gear-icon]').getAttribute('src'), outline);
-  await page.locator(`${BAG} [data-back]`).tap();
+  await toGrounds(page);
 }
 
 async function checkFullBag(page, shot) {

@@ -554,7 +554,7 @@ describe('a new club in two steps', () => {
     void showTitleFlow(root as unknown as HTMLElement);
     const hint = root.querySelector('[data-nrl-difficulty-hint]')!;
     expect(hint.closest('[data-nrl-difficulty-easy]')).not.toBeNull();
-    expect(root.querySelector('[data-nrl-open-all]')!.parentNode!.textContent).toBe("I've played before: open every building and Office tile now");
+    expect(root.querySelector('[data-nrl-open-all]')!.parentNode!.textContent).toBe("I've played before: open every building and Club tile now");
     expect(root.querySelector('[data-nrl-career-mode-classic]')).toBeNull();
     expect(root.querySelector('[data-nrl-career-mode-league]')).toBeNull();
   });

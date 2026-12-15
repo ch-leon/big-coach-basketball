@@ -102,7 +102,7 @@ async function benchStory() {
 describe('mini mission on the grounds', () => {
   it('restores the original Squad view after the Player → mission → Player round trip', async () => {
     const {player} = await benchStory();
-    for (const view of ['list','cards','pitch'] as const) {
+    for (const view of ['list','cards'] as const) { // the pitch is MATCHDAY's now (#1377)
       openSquadScreen(view);
       const opener = `[${view === 'cards' ? 'data-squad-card' : 'data-player-open'}="${player.id}"]`;
       tap(opener);
@@ -222,7 +222,10 @@ describe('mini mission on the grounds', () => {
     expect(q('[data-mini-home]')?.textContent).toContain('starting · Ready');
     expect(q('[data-hud="next"]')?.textContent).not.toContain('last spare');
     tap('[data-open-events]');
-    expect(q('[data-events-list]')!.children[0].hasAttribute('data-mini-row')).toBe(true);
+    // #1377: SEASON ▸ Events, the club loop's Missions screen with the events on it; the mission on the go leads.
+    const events = q('[data-events-screen]')!;
+    expect(events.querySelector('[data-mini-row]')).toBeTruthy();
+    expect(events.querySelector('[data-events-list]')).toBeTruthy();
   });
 
   it('retains a separate decision, real Swap markers, Squad and player routes without booking an away job', async () => {
@@ -233,7 +236,7 @@ describe('mini mission on the grounds', () => {
     expect(q('.nrl-decisions-chip-count')!.textContent).toBe('1 DECISION');
     expect(q('.nrl-mini-deadline')?.textContent).toContain(decisionChipItems(getState())[0].note);
     expect(q('[data-mini-home]')?.hidden).toBe(false);
-    for (const mode of ['cards', 'list', 'pitch'] as const) {
+    for (const mode of ['cards', 'list'] as const) {
       openSquadScreen(mode);
       const key = mode === 'cards' ? 'data-squad-card' : 'data-player-open';
       expect(q(`[${key}="${player.id}"]`)?.hasAttribute('data-mini-marker')).toBe(true);
@@ -243,8 +246,7 @@ describe('mini mission on the grounds', () => {
     openPlayerPage(player, {kind:'squad'});
     expect(q('[data-player-page]')?.querySelector('[data-mini-comparison]')).toBeTruthy();
     closeModal();
-    tap('[data-squad-more]');
-    tap('[data-squad-missions]');
+    openEvents(); // SEASON ▸ Events (#1377; was Squad ▸ ⋯ ▸ Missions)
     expect(q('[data-mini-row]')).toBeTruthy();
     expect(q('[data-missions-away]')).toBeTruthy();
     expect(getState().clubLoop.missions).toEqual(s.clubLoop.missions);
@@ -262,9 +264,7 @@ describe('mini mission on the grounds', () => {
     expect(detail()!.words()).toContain('Who spotted him?');
     expect(detail()!.words()).toContain('recovery');
     tap('[data-mini-back]');
-    openSquadScreen('list');
-    tap('[data-squad-more]');
-    tap('[data-squad-missions]');
+    openEvents(); // SEASON ▸ Events (#1377): Card Week's mini missions, no away jobs
     expect(q('[data-mini-row]')).toBeTruthy();
     expect(q('[data-missions-away]')).toBeNull();
     expect(q('[data-missions-offers]')).toBeNull();
@@ -342,9 +342,6 @@ describe('mini mission on the grounds', () => {
     startHud();
     expect(q('[data-mini-home]')).toBeNull();
     expect(q('.nrl-hub-chips')?.hidden).toBe(true);
-    openSquadScreen();
-    tap('[data-squad-more]');
-    expect(q('[data-squad-missions]')).toBeNull();
     expect(openMissionsScreen()).toBeNull();
     openHistoryScreen();
     expect(q('[data-mini-history]')).toBeNull();

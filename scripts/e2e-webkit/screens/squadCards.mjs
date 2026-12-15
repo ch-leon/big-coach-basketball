@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, SHEET_EXIT, confirmStartingLeague, reachProblems, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, openNav, reachProblems, setupStep } from '../common.mjs';
 
 const squad = '.nrl-screen-region[data-screen-key="squad"]';
 const view = (id) => `.nrl-screen-region [data-squad-view="${id}"]`;
 const dockSquad = '.nrl-nav > [data-screen="squad"]';
+// #1377: Squad is Cards / List only (the pitch is MATCHDAY's), with no Training button or ⋯.
 const controls = [
-  ...['pitch', 'cards', 'list'].map(view),
-  ...['.nrl-sq-tabs [data-seg="squad"]', '.nrl-sq-tabs [data-seg="recruit"]',
-    '[data-squad-training]', '[data-sort-menu]', '[data-squad-more]'].map(selector => `${squad} ${selector}`),
+  ...['cards', 'list'].map(view),
+  ...['.nrl-sq-tabs [data-seg="squad"]', '.nrl-sq-tabs [data-seg="recruit"]', '[data-sort-menu]'].map(selector => `${squad} ${selector}`),
 ];
 
 async function startClub(page, cardWeek = false) {
@@ -142,12 +142,12 @@ export async function runSquadCards(browser) {
     const tap = (selector) => page.locator(selector).tap();
     try {
       await startClub(page);
-      if (await page.locator('.nrl-screen-region').count()) await tap(SHEET_EXIT);
+      await toGrounds(page);
       for (const size of ['normal', 'large', 'larger']) {
         if (size !== 'normal') {
-          await tap(SHEET_EXIT);
-          await tap('.nrl-nav [data-nav-more]');
-          await tap('.nrl-nav-sheet [data-screen="settings"]');
+          await toGrounds(page);
+          await tap('[data-nav-gear]'); // Settings is in the ⚙ menu (#1377)
+          await tap('.nrl-gear-menu [data-screen="settings"]');
           await tap(`.nrl-settings-textsize [data-seg="${size}"]`);
           await tap('.nrl-settings-modal .nrl-screen-x');
           await page.waitForFunction(id => document.documentElement.dataset.textSize === id, size);
@@ -167,14 +167,11 @@ export async function runSquadCards(browser) {
       await card.tap();
       await page.locator(`[data-player-page="${id}"]`).waitFor();
       await tap('.nrl-player-modal .nrl-back');
-      await tap(view('pitch'));
-      await page.locator('.nrl-lineup-field').waitFor();
-      assert.deepEqual(await reachProblems(page, '.nrl-lineup', ['pitch', 'cards', 'list'].map(view)), []);
       await tap(view('list'));
       assert.deepEqual(await rosterOrder('data-row-player'), cardOrder);
       assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
       assert.deepEqual(await reachProblems(page, squad, controls), []);
-      await tap(SHEET_EXIT);
+      await toGrounds(page);
       await tap(dockSquad);
       assert.equal(await page.locator(view('list')).getAttribute('aria-pressed'), 'true');
       await page.reload();
@@ -255,25 +252,26 @@ export async function runSquadDialog(browser) {
   };
   try {
     await startClub(page);
+    // #1377: no home tab. CLUB brings its tiles up over the grounds, so Squad and the dialog go.
     await openPlayer();
-    await page.locator('.nrl-nav [data-screen="club"]').tap();
-    await assertGone('Club tap', null);
+    await page.locator('.nrl-nav [data-nav-more]').tap();
+    await assertGone('CLUB tap', null);
 
     await openPlayer();
     await page.locator(dockSquad).tap();
     await assertGone('Squad toggle', null);
 
     await openPlayer();
-    await page.locator('.nrl-nav [data-screen="fixtures"]').tap();
-    const switched = await assertGone('different tab', 'fixtures', true);
-    assert.equal(switched.focus, 'fixtures', 'focus stayed on the previous dock tab');
+    await page.locator('.nrl-nav [data-screen="events"]').tap();
+    const switched = await assertGone('different tab', 'events', true);
+    assert.equal(switched.focus, 'events', 'focus stayed on the previous dock tab');
 
     // Keyboard focus stays on the card until openScreen removes the outgoing
     // Squad. Activation without pointer focus must use the new dock selection.
     await openPlayer(true);
-    await page.locator('.nrl-nav [data-screen="fixtures"]').evaluate(button => button.click());
-    const league = await assertGone('keyboard navigation', 'fixtures', true);
-    assert.equal(league.focus, 'fixtures', 'focus did not follow the new League tab');
+    await page.locator('.nrl-nav [data-screen="events"]').evaluate(button => button.click());
+    const season = await assertGone('keyboard navigation', 'events', true);
+    assert.equal(season.focus, 'events', 'focus did not follow the new SEASON tab');
 
     for (const keyboard of [false, true]) {
       await openPlayer(keyboard);
@@ -286,7 +284,7 @@ export async function runSquadDialog(browser) {
       if (keyboard) assert.ok(await page.locator('[data-squad-card]').first().evaluate(card => card === document.activeElement),
         'Back did not return to the opening card');
     }
-    await page.locator('.nrl-nav [data-screen="fixtures"]').tap();
+    await openNav(page, 'fixtures'); // SEASON ▸ Fixtures (#1377)
     const openRivalPlayer = async (list = false) => {
       await page.locator('[data-next-row]').tap();
       await page.locator('[data-next-opponent] button').tap();
@@ -317,11 +315,12 @@ export async function runSquadDialog(browser) {
       await page.locator('.nrl-rival-modal .nrl-screen-x').tap();
     }
     await openRivalPlayer();
-    await page.locator('.nrl-nav [data-screen="club"]').tap();
+    await page.locator('.nrl-nav [data-nav-more]').tap();
     await page.waitForSelector('.nrl-player-modal', { state: 'detached' });
     assert.equal(await page.locator('.nrl-rival-modal').count(), 0,
       'navigation reopened the rival squad after replacing its player page');
-    assert.ok(await page.locator('.nrl-nav [data-screen="club"]').evaluate(element => element === document.activeElement),
+    // CLUB's tiles come up (#1377): focus on CLUB or in its sheet, not on the page it replaced.
+    assert.ok(await page.evaluate(() => { const a = document.activeElement; return !!a && a.isConnected && !!a.closest('.nrl-nav, #nrl-nav-sheet'); }),
       'navigation lost focus to the replaced rival player page');
     console.log('ok Squad and rival player dialogs restore their invoking controls');
   } catch (error) {

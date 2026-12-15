@@ -154,40 +154,71 @@ export function fitsOrScrolls(page, sel) {
   }, sel);
 }
 
-/** A sheet's way out (Broadcast Quiet): sheets have no ✕; CLUB in the dock closes them. */
-export const SHEET_EXIT = '.nrl-nav [data-nav-home]';
+/**
+ * Back to the grounds (#1377: there is no home tab). CLUB's sheet comes down with CLUB;
+ * a screen with the lit tab again (the dock is a toggle), or Escape for one no tab owns
+ * (the Guide, Settings); a screen from a CLUB tile lights CLUB, which brings up the tiles
+ * first, so it loops. A decision dialog over a screen is left for the walk to answer.
+ * `press` taps by default; a walk in a window with a mouse (no touch) passes a click.
+ */
+export async function toGrounds(page, press = (loc) => loc.tap()) {
+  for (let i = 0; i < 4; i++) {
+    if (await page.locator('.nrl-nav-sheet:not([hidden])').count()) {
+      await press(page.locator('.nrl-nav [data-nav-more]'));
+      continue;
+    }
+    if (!(await page.locator('.nrl-screen-region').count())) return;
+    const lit = page.locator('.nrl-nav > .nrl-btn[aria-current="page"]');
+    if (await lit.count()) await press(lit.first());
+    else await page.keyboard.press('Escape');
+  }
+}
 
 /**
- * Destinations inside another sheet: the sheet, then what opens them there. The
- * ladder shares League's sheet (3h); Recruit is Squad's segment; Contracts is
- * Finance's VIEW ▸.
+ * Destinations inside another sheet: the sheet, then what opens them there (#1377,
+ * docs/specs/club-dock.md rule 4). Recruit is SQUAD's segment; Drills and Kit bag are
+ * TRAINING's (Drills is TRAINING's own screen with the club loop on); Game plan and
+ * Plays are MATCHDAY's, with Coach calls and the Playbook behind their links; Fixtures,
+ * Ladder and History are SEASON's (the ladder shares the fixtures' sheet, 3h); Missions
+ * is SEASON ▸ Events; Contracts is Finance's VIEW ▸.
  */
 const NAV_VIA = {
-  ladder: ['fixtures', null],
   recruit: ['squad', '.nrl-sq-tabs [data-seg="recruit"]'],
+  drills: ['training', null],
+  kitbag: ['training', '[data-dock-seg="kitbag"]'],
+  plan: ['lineup', '[data-dock-seg="plan"]'],
+  plays: ['lineup', '[data-dock-seg="plays"]'],
+  calls: ['plan', '[data-plan-calls]'],
+  playbook: ['plays', '[data-plays-playbook]'],
+  fixtures: ['events', '[data-dock-seg="fixtures"]'],
+  ladder: ['events', '[data-dock-seg="ladder"]'],
+  history: ['events', '[data-dock-seg="history"]'],
+  missions: ['events', null],
   contracts: ['finance', '[data-finance-contracts]'],
 };
+
+/** The ⚙ menu's items, top right (#1377). */
+const GEAR = new Set(['help', 'settings', 'quit']);
 
 /**
  * Walks that name Squad expect List rows. Cards and List share the same screen key,
  * so use the header switch to identify the view.
  */
-const SQUAD_VIEW = { squad: 'list', lineup: 'pitch' };
-const SQUAD_SHEET = '.nrl-screen-region:is([data-screen-key="squad"], [data-screen-key="lineup"])';
-
-/** The Squad header's ⋯, then one of its items (the game plan, the set plays, a training focus). */
-export async function squadMenu(page, item) {
-  if (!(await page.locator('.nrl-squad-more-tray').count())) await page.locator('.nrl-screen-region [data-squad-more]').tap();
-  await page.locator(`.nrl-squad-more-tray ${item}`).tap();
-}
+const SQUAD_VIEW = { squad: 'list' };
+const SQUAD_SHEET = '.nrl-screen-region[data-screen-key="squad"]';
 
 /**
- * Open a destination as a player would: its dock tab, OFFICE then its tile, or
- * the sheet that holds it then the control there. A tab tapped while its own
- * sheet is open closes it (the dock is a toggle), so an open sheet is left as it is.
+ * Open a destination as a player would: its dock tab, CLUB then its tile, the ⚙ menu,
+ * or the sheet that holds it then the control there. A tab tapped while its own sheet
+ * is open closes it (the dock is a toggle), so an open sheet is left as it is.
+ * 'club' is the grounds; 'office' is CLUB's tiles.
  */
 export async function openNav(page, id) {
-  if (id === 'club') { await page.locator(SHEET_EXIT).tap(); return; }
+  if (id === 'club') { await toGrounds(page); return; }
+  if (id === 'office') {
+    if (!(await page.locator('.nrl-nav-sheet:not([hidden])').count())) await page.locator('.nrl-nav [data-nav-more]').tap();
+    return;
+  }
   if (SQUAD_VIEW[id]) {
     if (await page.locator('.nrl-screen-region[data-screen-key="recruit"]').count()) await page.locator('.nrl-sq-tabs [data-seg="squad"]').tap();
     else if (!(await page.locator(SQUAD_SHEET).count())) await dockTab(page, 'squad');
@@ -198,6 +229,11 @@ export async function openNav(page, id) {
     return;
   }
   if (await page.locator(`.nrl-screen-region[data-screen-key="${id}"]`).count()) return;
+  if (GEAR.has(id)) {
+    await page.locator('[data-nav-gear]').tap();
+    await page.locator(`.nrl-gear-menu [data-screen="${id}"]`).tap();
+    return;
+  }
   if (NAV_VIA[id]) {
     const [via, sel] = NAV_VIA[id];
     await openNav(page, via);
@@ -215,9 +251,9 @@ export async function openNav(page, id) {
 async function dockTab(page, id) {
   const direct = page.locator(`.nrl-nav > .nrl-btn[data-screen="${id}"]`);
   if (!(await direct.count()) || !(await direct.first().isVisible())) return false;
-  // Lit for another of its sheets (Squad for Recruit): CLUB first, or the tap would close that.
+  // Lit for another of its sheets (SQUAD for Recruit): the grounds first, or the tap would close that.
   if ((await direct.first().getAttribute('aria-current')) === 'page' && (await page.locator('.nrl-screen-region').count())) {
-    await page.locator(SHEET_EXIT).tap();
+    await toGrounds(page);
   }
   await direct.first().tap();
   return true;

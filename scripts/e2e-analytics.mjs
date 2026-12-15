@@ -24,7 +24,7 @@ import { spawn } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
-import { skipFromPill } from './e2e-webkit/common.mjs';
+import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -156,7 +156,7 @@ async function main() {
       await page.click('.nrl-nav [data-screen="squad"]');
       for (let i = 0; i < 40 && !(seen.events.some((e) => e.event === 'tab_viewed') && seen.events.some((e) => e.event === 'career_started')); i++) await wait(500);
       if (seen.chunk !== 1) fail(`SDK chunk fetched ${seen.chunk} times after the title`); else ok('SDK chunk fetched once, after the title');
-      await page.click('.nrl-nav [data-screen="club"]');
+      await toGrounds(page); // the grounds send no tab_viewed (#1377)
       await page.click('.nrl-dock [data-hud="advance"]');
       const prompts = page.locator('[data-skip-events]:visible, [data-ask-proceed]:visible, [data-confirm-advance]:visible');
       const match = page.locator('.nrl-mo-controls [data-skip-pill]');

@@ -2,7 +2,7 @@
 // Evidence goes to the existing screens CI artifact, never into git.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, skipFromPill, setupStep } from '../common.mjs';
+import { advanceOnce, confirmStartingLeague, OUT_ROOT, BASE, IPHONE_UA, skipFromPill, setupStep, toGrounds } from '../common.mjs';
 
 export async function runCoachSays(browser) {
   const out = join(OUT_ROOT, 'webkit', 'coach-says');
@@ -45,7 +45,7 @@ export async function runCoachSays(browser) {
           s.money = 1000;
           s.eventDeck.pending = [];
         });
-        await page.locator('.nrl-nav [data-nav-home]').tap();
+        await toGrounds(page);
         if (await page.locator('.nrl-club-home-coach').count()) throw new Error('Coach row leaked into landscape HUD');
         if (await advanceOnce(page) !== 'match') throw new Error('the first week did not start a match');
         await skipFromPill(page);

@@ -131,7 +131,7 @@ Each PR updates `docs/hub/features.md` under **Recently added**, fills in its ro
 
 | Issue | What | PR | State |
 |---|---|---|---|
-| [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | | Not started |
+| [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | [#1549](https://github.com/ch-leon/nrl-sim/pull/1549) | In review |
 | [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | | Not started |
 | [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | | Not started |
 

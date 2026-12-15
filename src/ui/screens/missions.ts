@@ -1,5 +1,6 @@
 // src/ui/screens/missions.ts — the Missions screen (#999, docs/specs/club-loop-stage-3a.md:
-// On screen). Opened from Squad's ⋯, beside Drills. Select an offer to see its
+// On screen). Its sections sit under the event list on SEASON ▸ Events (#1377, the
+// `events` mode below); on its own, keyed 'missions', it is a shortcut's. Select an offer to see its
 // terms and send someone from the bar. The other column keeps who is away and when
 // he is back, Call home, the camp and contests, future offers and recent receipts.
 // Sending one is offer → player → the ask (the Bush Bus only) →
@@ -240,19 +241,31 @@ function offerPrice(offer: OfferView): CardPrice {
   return offer.price ? { kind: 'currency', ...offer.price } : { kind: 'free' };
 }
 
+/**
+ * SEASON ▸ Events (#1377) opens the club loop's Missions with the event list on top: its own
+ * key and segments, the list (`top`) first in the offers' column, and no Camp and contests
+ * section, which the list already is.
+ */
+export interface MissionsEventsMode {
+  key: string;
+  label: string;
+  lead: () => Node[];
+  top: (state: GameState) => Node[];
+}
+
 /** Card Week gets a mini mission list only when there's a task or history. */
-export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }): HTMLElement | null {
-  const origin = { label: 'Missions', back: () => openMissionsScreen(back, from) };
+export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }, events?: MissionsEventsMode): HTMLElement | null {
+  const origin = { label: events?.label ?? 'Missions', back: () => openMissionsScreen(back, from, events) };
   if (!clubLoopOn(getState())) {
     const s = getState();
     if (!s.cardWeek || !s.miniMissions?.active && !s.miniMissions?.results.length) return null;
     ensurePlayerTableStyles();
-    const lead = back ? [backButton('Squad', back)] : [];
+    const lead = back ? [backButton(from?.label ?? 'Back', back)] : [];
     const rows = el('div', { class:'nrl-screen-body' });
     const screen = el('div', { class:'nrl-screen', attrs:{ 'data-missions-screen':'' } }, screenHead('Missions', { lead }), rows);
     const refresh = (state: GameState) => rows.replaceChildren(...miniMissionRows(state, origin), ...miniMissionHistory(state, origin));
     refresh(s);
-    return openScreen(screen, bus.on('state:changed', refresh), 'squad');
+    return openScreen(screen, bus.on('state:changed', refresh), 'missions');
   }
   ensurePlayerTableStyles();
   ensureLoopStyles();
@@ -366,7 +379,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     return el('div', { class: 'nrl-missions-receipt', attrs: { 'data-mission-receipt': '' } },
       el('span', {}, ...(gearId ? [gearIcon(gearId)] : []), text),
       ...(gearId ? [button('View gear', () => {
-        openKitBagScreen({ gearId, backLabel: 'Missions', back: () => openMissionsScreen(back, from) });
+        openKitBagScreen({ gearId, backLabel: origin.label, back: origin.back });
       }, { class: 'nrl-btn-outline' })] : []));
   }
 
@@ -381,14 +394,15 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     const selected = offers.find(o => o.missionId === picked) ?? offers[0];
     picked = selected?.missionId;
     cards.replaceChildren(...offers.map(o => offerCard(o, s)));
-    left.replaceChildren(...miniMissionRows(s, origin), ...miniMissionHistory(s, origin), offers.length
+    // A mission on the go first, as it was atop the Events list (#1377), then the events.
+    left.replaceChildren(...miniMissionRows(s, origin), ...(events ? events.top(s) : []), ...miniMissionHistory(s, origin), offers.length
       ? el('section', { class: 'nrl-missions-section', attrs: { 'data-missions-offers': '', 'aria-label': 'On offer' } }, cards)
       : section('On offer', 'data-missions-offers', empty('No jobs on. They turn up when they turn up; you can’t go looking.')));
     right.replaceChildren(
       section('Away now', 'data-missions-away', view.away ? awayCard(view.away)
         : empty('Nobody’s away. The whole squad’s home eating the oranges.')),
       offerLine,
-      section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')])),
+      ...(events ? [] : [section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')]))]),
       section('Could turn up', 'data-missions-more', ...(view.more.length ? view.more.map(m => el('div', { class: 'nrl-missions-row nrl-missions-more', attrs: { 'data-missions-more-row': m.missionId } },
         el('span', { class: 'nrl-missions-who' }, el('span', { class: 'nrl-missions-name', text: m.name }),
           el('span', { class: 'nrl-missions-line', text: `${m.how} ${m.terms}.` }),
@@ -540,13 +554,13 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     go.focus();
   }
 
-  const lead = back ? [backButton(from?.label ?? 'Squad', back)] : [];
-  const screen = el('div', { class: 'nrl-screen nrl-missions nrl-club-offers', attrs: { 'data-missions-screen': '', 'data-screen-action-bar': '' } },
-    screenHead('Missions', { lead, sub }),
+  const lead = [...(back ? [backButton(from?.label ?? 'Back', back)] : []), ...(events ? events.lead() : [])];
+  const screen = el('div', { class: 'nrl-screen nrl-missions nrl-club-offers', attrs: { 'data-missions-screen': '', 'data-screen-action-bar': '', ...(events ? { 'data-events-screen': '' } : {}) } },
+    screenHead(events ? '' : 'Missions', { lead, sub }),
     el('div', { class: 'nrl-missions-body' }, left, right),
     bar);
   const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
-  openScreen(screen, off, 'squad');
+  openScreen(screen, off, events?.key ?? 'missions');
   render();
   if (from) screen.querySelector<HTMLElement>(`[data-mission-offer="${from.offer}"]`)?.focus();
   return screen;

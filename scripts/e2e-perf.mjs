@@ -239,7 +239,7 @@ let summaryDue = false;
  * Close every dialog-region modal that is not a decision card, and wait until its
  * backdrop is gone: before any tap on the decisions chip or the dock, and before each
  * timed advance, so a run starts from the bare grounds and the mid-run tap probe hits
- * the League tab. Never inside a timed moment. The notice is mode-specific: Card Week
+ * the SEASON tab. Never inside a timed moment. The notice is mode-specific: Card Week
  * owns a summary modal, while Standard League owns a Week Start receipt.
  */
 async function clearDialogs() {
@@ -304,7 +304,7 @@ async function answerCards() {
   await clearDialogs();
   const s = await state();
   if (!s?.pendingDecisions) return 0;
-  // 3a: the decisions chip's REVIEW on the bare grounds; with a sheet up, Office → News's one-row banner (#345).
+  // 3a: the decisions chip's REVIEW on the bare grounds; with a sheet up, CLUB → News's one-row banner (#345).
   // An advance stopped for a card may have opened it already.
   const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
   if (await page.locator('.nrl-event-card').count()) { /* the card is up */ } else if (await chip.count()) await chip.first().tap();
@@ -332,7 +332,7 @@ async function answerCards() {
  * One multi-week advance (menu index 0 = ×4, 1 = to finals, 2 = to season end).
  * Since N10.2 the run yields a frame between weeks, so this times the click to the
  * end of the run (the dock drops data-advancing); the moment's block column is the
- * longest week. With `probe`, a tap on the League tab while the run is under way is
+ * longest week. With `probe`, a tap on the SEASON tab while the run is under way is
  * timed to its screen (the page answering mid-run) and the progress line read.
  * Returns { ms, weeks, promptMs, tapMs?, label? }.
  */
@@ -352,7 +352,7 @@ async function advance(index, { probe = false } = {}) {
     label = running;
     // Timed inside the page, from the touch's own timestamp to its click handler:
     // the driver's tap() waits for two steady frames, and a frame now holds a week.
-    const box = await page.locator('.nrl-nav .nrl-btn[data-screen="fixtures"]').boundingBox();
+    const box = await page.locator('.nrl-nav .nrl-btn[data-screen="events"]').boundingBox();
     await page.evaluate(() => {
       window.__nrlTapDelay = undefined;
       document.addEventListener('click', (e) => { window.__nrlTapDelay = Math.round(performance.now() - e.timeStamp); }, { capture: true, once: true });
@@ -370,8 +370,8 @@ async function advance(index, { probe = false } = {}) {
     return true;
   }, null, { timeout: 240000 });
   const ms = Date.now() - t0 - probeMs;
-  // A sheet has no ✕ (Broadcast Quiet): CLUB in the dock closes the League sheet the probe opened.
-  if (probe) await page.evaluate(() => document.querySelector('.nrl-nav [data-nav-home]')?.click());
+  // A sheet has no ✕ (Broadcast Quiet): its lit tab again closes the SEASON sheet the probe opened (#1377).
+  if (probe) await page.evaluate(() => document.querySelector('.nrl-nav > .nrl-btn[aria-current="page"]')?.click());
   const after = await state();
   const weeks = weeksAdvanced(before, after);
   if (weeks > 0) summaryDue = true;

@@ -63,7 +63,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 // The fullest tray fits without scrolling, and COACH keeps its fill under hover.
 // Both Bali choices must fit, retain 44px targets and accept taps at these same
 // landscape sizes. Last, the ladder's form column after five rounds at every text size (#426,
-// see runLadderForm). Then the Coach calls page, from Office and from the Coach's Office's
+// see runLadderForm). Then the Coach calls page, from MATCHDAY ▸ Game plan and from the Coach's Office's
 // Build tile (see runCoachCalls; --coach-calls-only runs just that). Then set plays' club
 // screens at phone landscape (#326: Playbook, the attack coach on Staff & Board, the
 // Lineup's Plays sheet; see runPlaybook; --playbook-only runs just that). Then the match's
@@ -79,7 +79,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --drills-only            (#965 the club loop: a Paddock, two slots, a drill, reload)
 //   npm run e2e:webkit -- --scouts-only            (#994 SEND THE SCOUTS on Recruit: off, on, confirm, reload)
 //   npm run e2e:webkit -- --missions-only          (#999 the Missions screen: offers, reasons, send, reload, call home)
-//   npm run e2e:webkit -- --sponsors-only          (#1023 Office ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors; #1062 taking a sign down)
+//   npm run e2e:webkit -- --sponsors-only          (#1023 Club ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors; #1062 taking a sign down)
 //   npm run e2e:webkit -- --lab-replay-only        (#1406 seed-1 wrap and restart)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
