@@ -39,7 +39,7 @@ import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art
 import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
-import { ensureScreenStyles } from './recruit';
+import { ensurePlayerTableStyles } from '../playerTable';
 import { fmtMoney } from './finance';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { wornGear } from '../../systems/gear';
@@ -354,7 +354,7 @@ export function fmtTally(t: StatTally): string {
 const PLAYER_STYLE_ID = 'nrl-player-styles';
 
 function ensurePlayerStyles(): void {
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   if (document.getElementById(PLAYER_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = PLAYER_STYLE_ID;

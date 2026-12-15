@@ -16,7 +16,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { autoPickKeepingPlan, commitLineup, swapSpots } from '../../src/systems/lineup';
 import { autoPickNote, openLineupScreen } from '../../src/ui/screens/lineup';
 import { openPlayerPage } from '../../src/ui/screens/player';
-import { CHIPS_SHOWN, foldTraits, moreTraits, traitChips } from '../../src/ui/screens/recruit';
+import { CHIPS_SHOWN, foldTraits, moreTraits, traitChips } from '../../src/ui/playerTable';
 import { openSquadScreen } from '../../src/ui/screens/squad';
 
 type Scroller = StubNode & { scrollTop?: number };

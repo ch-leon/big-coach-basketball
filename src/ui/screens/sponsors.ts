@@ -29,7 +29,7 @@ import { button, closeModal, el, openModal, openScreen, screenHead } from '../do
 import { openBuildScreen } from './build';
 import { ensureDrillStyles } from './drills';
 import { openMissionsScreen } from './missions';
-import { ensureScreenStyles } from './recruit';
+import { ensurePlayerTableStyles } from '../playerTable';
 
 export const SPONSORS_TITLE = 'Sponsors';
 
@@ -199,7 +199,7 @@ let selected: SponsorId | null = null;
 /** Open Office ▸ Sponsors. Returns null (opening nothing) outside the club loop. */
 export function openSponsorsScreen(): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureCardPartStyles();
   ensureDrillStyles();
   ensureSponsorsStyles();

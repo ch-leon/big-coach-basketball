@@ -23,7 +23,7 @@ import { ensureClubOfferStyles } from '../cards/clubOffers';
 import { currencyAmount } from '../clubLoop';
 import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { ensureDrillStyles } from './drills';
-import { ensureScreenStyles } from './recruit';
+import { ensurePlayerTableStyles } from '../playerTable';
 
 export const SUPPORTERS_TITLE = 'Supporters';
 
@@ -139,7 +139,7 @@ let selectedDay: OutreachDayId | null = null;
 /** Open Office ▸ Supporters. Returns null (opening nothing) outside the club loop. */
 export function openSupportersScreen(): HTMLElement | null {
   if (!clubLoopOn(getState())) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureCardPartStyles();
   ensureClubOfferStyles();
   ensureDrillStyles();

@@ -55,7 +55,7 @@ function fitProblems(page, root, texts, boxes, mayCut = '') {
       if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${label(text)} is off the ${innerWidth}×${innerHeight} screen`);
       const cs = getComputedStyle(text);
       // `mayCut` (a Squad name, as every row there does) may end in an ellipsis across, keeping
-      // the 3em a squeezed name keeps (recruit.ts); never cut top or bottom.
+      // the 3em a squeezed name keeps (playerTable.ts); never cut top or bottom.
       const cutOk = mayCut && text.matches(mayCut);
       if (cutOk && r.width < 3 * parseFloat(cs.fontSize) - 1) out.push(`${label(text)} is ${Math.round(r.width)}px wide, under 3em`);
       if (cs.overflow !== 'visible' && ((!cutOk && text.scrollWidth > text.clientWidth + 1) || text.scrollHeight > text.clientHeight + 1)) out.push(`${label(text)} is cut`);

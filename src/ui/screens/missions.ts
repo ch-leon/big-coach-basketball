@@ -41,7 +41,7 @@ import { ensureDrillStyles } from './drills';
 import { openIndividualChallenge } from './individualChallenges';
 import { openKitBagScreen } from './kitBag';
 import { openSkillsCamp } from './playerAssignments';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 // ── What the screen shows (pure: the tests read it) ─────────────────────────
 
@@ -246,7 +246,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
   if (!clubLoopOn(getState())) {
     const s = getState();
     if (!s.cardWeek || !s.miniMissions?.active && !s.miniMissions?.results.length) return null;
-    ensureScreenStyles();
+    ensurePlayerTableStyles();
     const lead = back ? [backButton('Squad', back)] : [];
     const rows = el('div', { class:'nrl-screen-body' });
     const screen = el('div', { class:'nrl-screen', attrs:{ 'data-missions-screen':'' } }, screenHead('Missions', { lead }), rows);
@@ -254,7 +254,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     refresh(s);
     return openScreen(screen, bus.on('state:changed', refresh), 'squad');
   }
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureLoopStyles();
   ensureCardPartStyles();
   ensureClubOfferStyles();

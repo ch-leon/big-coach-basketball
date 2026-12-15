@@ -8,7 +8,7 @@ import { cardFace, ensureCardPartStyles } from '../cards';
 import { gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { gearReviewCopy, gearSourceText } from '../gearCopy';
-import { ensureScreenStyles, posShort } from './recruit';
+import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 interface KitBagOptions {
   back: () => void;
@@ -20,7 +20,7 @@ interface KitBagOptions {
 export function openKitBagScreen({ back, backLabel = 'Squad', gearId, playerId }: KitBagOptions): HTMLElement | null {
   const initial = getState();
   if (!clubLoopOn(initial)) return null;
-  ensureScreenStyles();
+  ensurePlayerTableStyles();
   ensureKitBagStyles();
   ensureCardPartStyles();
 

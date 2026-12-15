@@ -24,10 +24,7 @@ import { DEFAULT_TACTICS, isAttackPreset, isDefencePreset, type TeamTactics } fr
  */
 export const LINEUP_SLOTS: readonly Position[] = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'];
 
-/** Short position labels for tiles and badges. */
-export const POSITION_SHORT: Readonly<Record<Position, string>> = {
-  fullback: 'FB', winger: 'WG', centre: 'CE', 'five-eighth': '5/8', halfback: 'HB', hooker: 'HK', prop: 'PR', 'second-row': 'SR', lock: 'LK',
-};
+export { POSITION_SHORT } from '../data/player';
 
 /** Positional fit (#69, tuning reference §21): the share of his rating a man keeps in a slot. */
 export const FIT = {

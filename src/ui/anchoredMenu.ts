@@ -1,3 +1,5 @@
+import { button, el } from './dom';
+
 /** Shared positioning and document-listener lifetime for menus attached to screen controls. */
 export interface AnchoredMenu {
   readonly isOpen: boolean;
@@ -90,4 +92,49 @@ export function anchoredMenu(trigger: HTMLElement): AnchoredMenu {
       close();
     },
   };
+}
+
+export interface PopItem<T extends string> { id: T; label: string; title?: string }
+
+/**
+ * A header button ("SORT: OVR ▾") that opens a small tray of choices under it,
+ * over the sheet; the picked one is yellow. A tap outside or a pick closes it.
+ * `cols` lays the choices out in a grid; `note` is a line under them. The
+ * tray holds `trayClass` and each choice `itemAttr`=id, for hooks.
+ */
+export function popMenu<T extends string>(opts: {
+  label: () => string;
+  items: readonly PopItem<T>[];
+  current: () => T;
+  onPick: (id: T) => void;
+  cols?: number;
+  note?: () => string;
+  trayClass?: string;
+  itemAttr?: string;
+  title?: string;
+}): { button: HTMLButtonElement; refresh: () => void; dispose: () => void } {
+  const btn = button('', () => (lifetime.isOpen ? lifetime.close() : open()));
+  btn.setAttribute('aria-haspopup', 'true');
+  btn.setAttribute('aria-expanded', 'false');
+  if (opts.title) btn.title = opts.title;
+  const refresh = (): void => { btn.textContent = `${opts.label()} ▾`; };
+  const lifetime = anchoredMenu(btn);
+  function open(): void {
+    const cur = opts.current();
+    const t = el('div', { class: `nrl-pop${opts.trayClass ? ` ${opts.trayClass}` : ''}`, attrs: { role: 'menu' } });
+    t.style.gridTemplateColumns = `repeat(${opts.cols ?? 1}, minmax(0, auto))`;
+    for (const it of opts.items) {
+      const b = button(it.label, () => { lifetime.close(true); opts.onPick(it.id); refresh(); });
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(it.id === cur));
+      if (opts.itemAttr) b.setAttribute(opts.itemAttr, it.id);
+      if (it.title) b.title = it.title;
+      b.classList.toggle('nrl-sort-active', it.id === cur);
+      t.append(b);
+    }
+    if (opts.note) t.append(el('div', { class: 'nrl-pop-note', text: opts.note() }));
+    lifetime.open(t);
+  }
+  refresh();
+  return { button: btn, refresh, dispose: () => lifetime.dispose() };
 }

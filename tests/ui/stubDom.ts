@@ -26,6 +26,13 @@ export class StubNode {
   removeAttribute(k: string): void { delete this.attrs[k]; }
   toggleAttribute(k: string, on: boolean): void { if (on) this.setAttribute(k, ''); else this.removeAttribute(k); }
   remove(): void { this.parentNode?.removeChild(this); }
+  after(node: StubNode): void {
+    const parent = this.parentNode;
+    if (!parent) return;
+    const next = parent.childNodes[parent.childNodes.indexOf(this) + 1];
+    if (next) parent.insertBefore(node, next);
+    else parent.appendChild(node);
+  }
   private text = '';
   private listeners: Record<string, ((event: {target: StubNode}) => void)[]> = {};
 

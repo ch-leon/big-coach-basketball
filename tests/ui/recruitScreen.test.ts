@@ -14,6 +14,7 @@ import { commitUndo, currentOffer, undoNow } from '../../src/systems/undo';
 import { animateCardUi, cardMotionAvailable, cardSnapshot, takeCardMotion } from '../../src/ui/cardMotion';
 import { fmtMoney } from '../../src/ui/hud';
 import { fitBarText, recruitPools } from '../../src/ui/recruitShortlist';
+import { ensureLineupStyles } from '../../src/ui/screens/lineup';
 import { openRecruitScreen, recruitMoreText, recruitRefusal } from '../../src/ui/screens/recruit';
 
 const slot = vi.hoisted(() => ({ screen: null as unknown, close: null as (() => void) | null }));
@@ -80,6 +81,34 @@ beforeEach(() => {
 afterEach(() => {
   slot.close?.(); slot.close = null;
   vi.resetAllMocks(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
+});
+
+describe('player table styles', () => {
+  const rowRule = /\.nrl-row-who\s*\{/;
+  const recruitRule = /\.nrl-recruit-head\s*\{/;
+  const stylesWith = (rule: RegExp) => Array.from(document.head.children)
+    .filter((style) => rule.test(style.textContent ?? ''));
+
+  it('installs the shared table once before Lineup, then adds Recruit in the original cascade order', () => {
+    ensureLineupStyles();
+    const [shared] = stylesWith(rowRule);
+    const [lineup] = stylesWith(/\.nrl-lineup-body\s*\{/);
+    expect(shared).toBeDefined();
+    expect(lineup).toBeDefined();
+    expect(stylesWith(recruitRule)).toHaveLength(0);
+
+    openRecruitScreen();
+    openRecruitScreen();
+    ensureLineupStyles();
+
+    expect(stylesWith(rowRule)).toEqual([shared]);
+    expect(stylesWith(/\.nrl-pop\s*\{/)).toEqual([shared]);
+    const recruit = stylesWith(recruitRule);
+    expect(recruit).toHaveLength(1);
+    const styles = Array.from(document.head.children);
+    expect(styles.indexOf(shared!)).toBeLessThan(styles.indexOf(recruit[0]!));
+    expect(styles.indexOf(recruit[0]!)).toBeLessThan(styles.indexOf(lineup!));
+  });
 });
 
 describe('Recruit opens on Cards, in Upgrades, with the two-row header', () => {

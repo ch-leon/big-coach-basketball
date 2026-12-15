@@ -15,6 +15,11 @@ export const POSITIONS: readonly Position[] = [
   'hooker', 'prop', 'second-row', 'lock',
 ];
 
+/** Short position labels for tiles and badges. */
+export const POSITION_SHORT: Readonly<Record<Position, string>> = {
+  fullback: 'FB', winger: 'WG', centre: 'CE', 'five-eighth': '5/8', halfback: 'HB', hooker: 'HK', prop: 'PR', 'second-row': 'SR', lock: 'LK',
+};
+
 /** Title-case a position, hyphens kept: "five-eighth" → "Five-Eighth". */
 export function positionLabel(pos: string): string {
   return pos.replace(/(^|-)([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
