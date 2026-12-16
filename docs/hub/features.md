@@ -85,6 +85,7 @@ What's in the game, with the PR that added each.
 
 - Save imports reject sponsor renewal or Protein camp data labelled with a format older than v65, preserving the current career and its saved balances ([#1308](https://github.com/ch-leon/nrl-sim/pull/1308)).
 
+- **Spot the squad around the grounds.** Look for the same hair, headgear and boots on the practice pitch and boarding the away bus. The tiny players also wear the club’s shirt pattern and socks. [#1429](https://github.com/ch-leon/nrl-sim/issues/1429)
 - **See the ball go down.** In the League art trial, the scorer reaches out from the last carry or catch, grounds the ball and tucks it back in before celebrating. You can see the grounding even beside the corner flag. [#1424](https://github.com/ch-leon/nrl-sim/issues/1424)
 - **Watch the kick leave the boot.** In the League art trial the kicker drops the ball, plants and swings through. A grubber stays low. The goal kicker runs onto the tee and the ball leaves from that spot. [#1423](https://github.com/ch-leon/nrl-sim/issues/1423)
 - **Spot the sidestep.** In the League art trial the runner plants, leans and pushes past the defender, keeps the ball tucked through the turn and settles on the last step. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)

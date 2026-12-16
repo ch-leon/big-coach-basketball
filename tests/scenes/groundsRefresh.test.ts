@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setKitDesign } from '../../src/art/match/kit';
-import { GRID_H, GRID_W } from '../../src/config';
+import { personKey, personLook } from '../../src/art/grounds/people';
+import { lifePlayerLookKey } from '../../src/world/groundsLife';
+import { kitFromDesign, setKitDesign } from '../../src/art/match/kit';
+import { DEFAULT_PLAYER_COLORS, GRID_H, GRID_W } from '../../src/config';
 import { bus } from '../../src/core/events';
 import { createNewGame, getState, setState, type PlacedFacility } from '../../src/core/state';
 import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
@@ -131,10 +133,16 @@ describe('Grounds walk grid refresh', () => {
     scene.create();
     const writes = vi.spyOn(scene.getWalkGrid(), 'setBlocked');
 
-    expect(sprites.mock.calls.some(([, , key]) => typeof key === 'string' && key.split('-')[4] === 'abcdef')).toBe(false);
+    const { clubId, league, squad } = getState();
+    const colors = league.clubs.find(c => c.id === clubId)?.colors ?? DEFAULT_PLAYER_COLORS;
+    const kit = { pattern: 'hoops', trim: '#abcdef', alt: { pattern: 'plain', jersey: '#ffffff', trim: '#222222' } } as const;
+    const strip = kitFromDesign(colors[0], kit);
+    const dressed = new Set(squad.map(player => personKey(personLook('player', lifePlayerLookKey(player), strip))));
+    const hasNewStrip = () => sprites.mock.calls.some(([, , key]) => typeof key === 'string' && dressed.has(key));
+    expect(hasNewStrip()).toBe(false);
     sprites.mockClear();
-    setState({ kit: { pattern: 'hoops', trim: '#abcdef', alt: { pattern: 'plain', jersey: '#ffffff', trim: '#222222' } } });
-    expect(sprites.mock.calls.some(([, , key]) => typeof key === 'string' && key.split('-')[4] === 'abcdef')).toBe(true);
+    setState({ kit });
+    expect(hasNewStrip()).toBe(true);
 
     const leagueId = career.world!.divisions.find(division => division.rank === 1)!.id;
     expect(view.entrance.texture.key).toBe('decor-gate');

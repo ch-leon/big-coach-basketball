@@ -56,7 +56,7 @@ export function moodFor(morale: number, injured: boolean): Mood {
 export interface LifeAgent {
   id: string;
   role: Role;
-  /** Key for the look: player id/name, or a stable staff/fan key. */
+  /** Key for the look: player appearance key (fallback id/name), or a stable staff/fan key. */
   lookKey: string;
   morale: number;
   injured: boolean;
@@ -77,8 +77,13 @@ export interface LifeFacility {
 export interface LifePlayer {
   id: string;
   name: string;
+  appearanceKey?: string;
   morale: number;
   injuredWeeks: number;
+}
+
+export function lifePlayerLookKey(player: Pick<LifePlayer, 'id' | 'name' | 'appearanceKey'>): string {
+  return player.appearanceKey ?? (player.id || player.name);
 }
 
 export interface LifeInput {
@@ -309,7 +314,7 @@ export function planLife(input: LifeInput): LifeAgent[] {
       }
     }
     if (stops.length === 0) stops = [stroll(ctx)];
-    push({ id: `p-${key}`, role: 'player', lookKey: key, morale: p.morale, injured: isInjured, mood: mood('player', p.morale, isInjured), stops });
+    push({ id: `p-${key}`, role: 'player', lookKey: lifePlayerLookKey(p), morale: p.morale, injured: isInjured, mood: mood('player', p.morale, isInjured), stops });
   }
 
   // ── Staff ──

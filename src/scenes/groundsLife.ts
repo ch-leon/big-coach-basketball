@@ -13,7 +13,7 @@ import { PITCH_COACH, PITCH_DRILL_LANES, PITCH_PASS_PAIR } from '../data/grounds
 import { depth } from '../world/iso';
 import { findPath, type PathNode, type WalkGrid } from '../world/path';
 import { bus } from '../core/events';
-import { getState, type Fixture, type GameState } from '../core/state';
+import { getState, type Fixture, type GameState, type Player, type RivalClub } from '../core/state';
 import { getCurrentFixture } from '../systems/fixtures';
 import { awayPlayerIds } from '../systems/playerAvailability';
 import { resolveLineup } from '../systems/lineup';
@@ -33,7 +33,7 @@ import {
   personLook,
   type PersonKind,
 } from '../art/grounds/people';
-import { planLife, type Dir, type LifeAgent, type Stop } from '../world/groundsLife';
+import { lifePlayerLookKey, planLife, type Dir, type LifeAgent, type Stop } from '../world/groundsLife';
 import { groundsMatchWeek, type GroundsMatchWeek } from '../world/groundsMatchWeek';
 import { GroundsOccasion } from './groundsOccasion';
 
@@ -76,6 +76,8 @@ const kindOf = (a: LifeAgent): PersonKind => a.role;
 export class GroundsLife {
   private live: Live[] = [];
   private atlases = new Set<string>();
+  private usedAtlases = new Set<string>();
+  private props = new Set<string>();
   private signature = '';
   private offs: (() => void)[] = [];
   private passers: Live[] = [];
@@ -107,21 +109,25 @@ export class GroundsLife {
     this.occasion.destroy();
     this.clear();
     this.passingBall.destroy();
-    for (const key of this.atlases) if (this.h.scene.textures.exists(key)) this.h.scene.textures.remove(key);
+    for (const key of [...this.props, ...this.atlases]) {
+      if (this.h.scene.textures.exists(key)) this.h.scene.textures.remove(key);
+    }
     this.atlases.clear();
+    this.usedAtlases.clear();
+    this.props.clear();
   }
 
   // ── Planning ──
 
-  private currentSignature(s: GameState, away: ReadonlySet<string>, fixture: Fixture | undefined): string {
+  private currentSignature(s: GameState, available: readonly Player[], fixture: Fixture | undefined,
+      homeColors: readonly [string, string], opponent: RivalClub | undefined, visitors: readonly string[]): string {
     const facs = s.facilities.map((f) => `${f.id}:${f.defId}:${f.level}@${f.x},${f.y}`).join('|');
-    const squad = s.squad.filter(p => !away.has(p.id))
-      .map((p) => `${p.id}${p.injuredWeeks > 0 ? '!' : p.morale < 40 ? 'l' : p.morale >= 75 ? 'h' : ''}${p.suspendedWeeks ? 's' : ''}`).join(',');
+    const squad = available.map(p =>
+      [p.id, lifePlayerLookKey(p), p.injuredWeeks > 0 ? '!' : p.morale < 40 ? 'l' : p.morale >= 75 ? 'h' : '', !!p.suspendedWeeks]);
     // The kit design (#79) re-dresses the cast when it changes.
     const kit = s.kit ? `${s.kit.pattern}${s.kit.trim}` : '';
     const tie = fixture ? [fixture.competitionId, fixture.id ?? fixture.round, fixture.homeId, fixture.awayId, !!fixture.result, !!fixture.unplayed].join('/') : '';
-    const opposition = s.league.clubs.find(c => c.id === (fixture?.homeId === s.clubId ? fixture.awayId : fixture?.homeId));
-    return JSON.stringify([s.season, s.week, tie, facs, squad, kit, opposition?.colors, s.reputation,
+    return JSON.stringify([s.season, s.week, tie, facs, squad, s.clubId, homeColors, kit, opponent?.id, opponent?.colors, visitors, s.reputation,
       s.lineup.starters, s.lineup.bench, s.eventDeck.flags]);
   }
 
@@ -141,15 +147,22 @@ export class GroundsLife {
     const s = getState();
     const away = awayPlayerIds(s);
     const fixture = getCurrentFixture(s, s.clubId);
-    const sig = this.currentSignature(s, away, fixture);
+    const available = s.squad.filter(p => !away.has(p.id));
+    const club = s.league.clubs.find(c => c.id === s.clubId);
+    const homeColours = club?.colors ?? FALLBACK_COLORS;
+    const fixtureOpponent = fixture?.homeId === s.clubId ? fixture.awayId : fixture?.homeId;
+    const opponentId = this.preview && this.preview.kind !== 'training' ? this.preview.opponentId : fixtureOpponent;
+    const opponent = s.league.clubs.find(c => c.id === opponentId);
+    const visitors = opponent?.squad?.length
+      ? opponent.squad.filter(p => !p.injuredWeeks && !p.suspendedWeeks).slice(0, 8).map(lifePlayerLookKey)
+      : Array.from({ length: 8 }, (_, i) => `${opponent?.id ?? 'visitor'}-${i}`);
+    const sig = this.currentSignature(s, available, fixture, homeColours, opponent, visitors);
     if (sig === this.signature) return;
     this.signature = sig;
     this.clear();
+    this.usedAtlases.clear();
     const week = this.preview ?? groundsMatchWeek(s, fixture);
-    const available = s.squad.filter(p => !away.has(p.id));
     const travelling = week.kind === 'away';
-    const club = s.league.clubs.find(c => c.id === s.clubId);
-    const homeColours = club?.colors ?? FALLBACK_COLORS;
     const kit = kitFromColors(homeColours, s.clubId);
     const agents = planLife({
       season: s.season,
@@ -166,16 +179,20 @@ export class GroundsLife {
     });
     for (const a of agents) this.spawn(a, kit);
 
-    const opponent = week.kind !== 'training' ? s.league.clubs.find(c => c.id === week.opponentId) : undefined;
-    const visitor = opponent ? resolveKits({ clubId: s.clubId, colors: homeColours }, { clubId: opponent.id, colors: opponent.colors }).away
+    const visitor = opponent && week.kind !== 'training'
+      ? resolveKits({ clubId: s.clubId, colors: homeColours }, { clubId: opponent.id, colors: opponent.colors }).away
       : kitFromColors(['#942446', '#ead5b9'], 'visitor');
     const selected = travelling ? resolveLineup(s.lineup, s.squad, away) : undefined;
-    const travellers = selected ? [...selected.starters, ...selected.bench].flatMap(p => p ? [p.id] : []) : [];
-    const visitors = opponent?.squad?.length ? opponent.squad.filter(p => !p.injuredWeeks && !p.suspendedWeeks).map(p => p.id)
-      : Array.from({ length: 8 }, (_, i) => `${opponent?.id ?? 'visitor'}-${i}`);
+    const travellers = selected ? [...selected.starters, ...selected.bench].flatMap(p => p ? [lifePlayerLookKey(p)] : []) : [];
     const key = `${s.season}/${s.week}/${week.kind}/${week.kind === 'training' ? '' : week.opponentId}`;
     this.occasion.show(week, kit, visitor, travellers, visitors, this.occasionKey !== key);
     this.occasionKey = key;
+    // Both casts have released their old sprites. Keep only textures still in use.
+    for (const atlas of this.atlases) {
+      if (this.usedAtlases.has(atlas)) continue;
+      this.h.scene.textures.remove(atlas);
+      this.atlases.delete(atlas);
+    }
   }
 
   private clear(): void {
@@ -197,7 +214,7 @@ export class GroundsLife {
     for (const { key, buf } of lifePropTextures()) {
       if (!this.h.scene.textures.exists(key)) {
         toTexture(this.h.scene, key, buf);
-        this.atlases.add(key);
+        this.props.add(key);
       }
     }
   }
@@ -214,6 +231,7 @@ export class GroundsLife {
       }
       this.atlases.add(key);
     }
+    this.usedAtlases.add(key);
     return key;
   }
 
