@@ -41,12 +41,15 @@ import { fmtPotmShort } from './potm';
 import { ensurePartsStyles, infoPill, starsEl } from '../parts';
 import { playerStars } from '../../data/player';
 import { portraitDataUrl } from '../../art/portrait';
+import type { HonourArt } from '../../art/honours';
+import { resolveKits } from '../../art/match/kitClash';
 import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName, summaryLines } from '../../match/view/commentary';
 import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/league/presets';
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
+import { honourIcon, honourStage, premiershipArtwork, type HonourCaptain } from '../honoursArt';
 import { revealSeasonMoment } from '../seasonCelebration';
 import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
 
@@ -84,6 +87,7 @@ export interface MatchReport {
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
   finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
+  premiership?: { season: number; league: string; art: HonourArt; captain?: HonourCaptain };
   title: string;
   payments?: MatchReportIncome;
   /** "Round 3", "Grand Final": the full-time card's head. */
@@ -580,7 +584,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     ? bus.on('state:changed', () => { back.textContent = exitLabel(); })
     : undefined;
   back.setAttribute('data-back-to-club', '');
-  const finals = r.finals ? finalsReceipt(r.finals) : undefined;
+  const finals = r.finals ? finalsReceipt(r.finals, r.premiership) : undefined;
   const mission = miniMissionReport(r.miniMission, backToClubThen);
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []),
     ...(!finals && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
@@ -639,11 +643,16 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
 /** "The numbers" shows these first (SuperCOOKED 44, §7 #4: the five the match records); All stats ▸ the rest. */
 export const REPORT_FIRST_STATS: readonly string[] = ['Possession', 'Line breaks', 'Tackles', 'Errors', 'Big hits'];
 
-function finalsReceipt(finals: NonNullable<MatchReport['finals']>): HTMLElement {
+function finalsReceipt(finals: NonNullable<MatchReport['finals']>, win?: MatchReport['premiership']): HTMLElement {
+  const title = finals.won && finals.round === 'Grand Final';
+  const captain = win?.captain;
   return el('section', { class: 'nrl-season-moment', attrs: { 'data-finals-result': '', ...(finals.won ? { 'data-won': '' } : {}) } },
-    ...(finals.won ? [el('div', { class: 'nrl-ft-confetti', attrs: { 'aria-hidden': 'true' } },
+    ...(finals.won && !title ? [el('div', { class: 'nrl-ft-confetti', attrs: { 'aria-hidden': 'true' } },
       el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '' } }))] : []),
-    el('p', { class: 'nrl-season-moment-kicker', text: finals.round }), el('h2', { text: finals.outcome }));
+    el('p', { class: 'nrl-season-moment-kicker', text: win ? `${win.league} · Season ${win.season}` : finals.round }),
+    el('h2', { text: finals.outcome }),
+    ...(title ? [honourStage(win?.art ?? 'cup', captain)] : []),
+    ...(captain ? [el('p', { class: 'nrl-season-honour-caption' }, el('span', {}, 'Captain ', el('bdi', { text: captain.player.name })))] : []));
 }
 
 /** The report's rows in two: the five first, in that order, and the rest in the report's order. Pure. */
@@ -686,8 +695,8 @@ export interface ReportOpts {
 }
 
 function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportIncome): HTMLElement[] {
-  const line = (label: string, value: string) => el('li', {}, el('span', { text: label }),
-    el('strong', { class: 'nrl-num', text: value }));
+  const line = (label: string, value: string, art?: HTMLElement) => el('li', {},
+    el('span', {}, ...(art ? [art, ' '] : []), label), el('strong', { class: 'nrl-num', text: value }));
   const section = (title: string, kind: string, ...rows: HTMLElement[]) =>
     el('section', { class: 'nrl-report-payments', attrs: { 'data-match-payment': kind } },
       el('h3', { text: title }), el('ul', {}, ...rows));
@@ -704,7 +713,7 @@ function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportI
   if (cup) result.push(section('Extra Open Cup prize', 'cup',
     line('Cash received', fmtMoney(cup.cash)),
     ...(cup.advertisedReputation ? [line('Supporters gained', `${supporterChangeText(cup.reputation)}${cup.reputation < cup.advertisedReputation ? ` (capped at ${supportersText(REP_MAX)})` : ''}`)] : []),
-    ...(cup.title ? [line('Trophy', cup.title)] : []),
+    ...(cup.title ? [line('Trophy', cup.title, honourIcon('cup'))] : []),
     line('Base payment for this match', fmtMoney(cup.matchBase)),
     line('Win prize offered', fmtMoney(cup.quotedCash))));
   return result;
@@ -743,7 +752,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(mission ? [mission.row] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
-    ...(r.finals ? [finalsReceipt(r.finals)] : []),
+    ...(r.finals ? [finalsReceipt(r.finals, r.premiership)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(payments ? paymentSections(payments) : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
@@ -864,6 +873,24 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
     if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);
+    if (report.finals?.won && report.finals.round === 'Grand Final') {
+      const league = competitions?.world?.divisions.find(division => division.instanceId === fixture.competitionId);
+      let captain: HonourCaptain | undefined;
+      if (sheets) {
+        const which = sheets.home.clubId === state.clubId ? 'home' : 'away';
+        const { roster, captain: captainId } = sheets[which];
+        const starter = captainId && roster?.find(player => player.id === captainId);
+        if (starter) {
+          const player = state.squad.find(p => p.id === starter.id) ?? starter;
+          const kit = resolveKits(sheets.home, sheets.away)[which];
+          captain = { player, kit };
+        }
+      }
+      report.premiership = {
+        season: accepted?.instance.season ?? state.season, league: league?.name ?? report.finals.round,
+        art: premiershipArtwork(state, league?.id), ...(captain ? { captain } : {}),
+      };
+    }
     if (typeof document !== 'undefined' && document.body?.classList.contains(MATCH_ACTIVE_CLASS)) {
       const intervalStart = structural && !sheets ? leagueIntervalStart() : undefined;
       const ladderBefore = sheets?.ladder ?? (intervalStart && intervalStart.week === fixture.slot
@@ -905,6 +932,7 @@ export const REPORT_CSS = `
   padding: 18px 22px; border-radius: 18px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 12px 40px rgba(0, 0, 0, 0.45);
   color: var(--nrl-text); font-family: var(--nrl-f-body); animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out);
 }
+.nrl-report-payments .nrl-honour-icon { width: 24px; height: auto; vertical-align: middle; }
 /* Clip the moving confetti separately so the full-time result keeps its text bounds throughout the burst. */
 .nrl-ft-confetti { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
 .nrl-ft-head, .nrl-rp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

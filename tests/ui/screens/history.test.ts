@@ -205,6 +205,8 @@ it('shows the saved champion and whole registered title squad under Trophies wit
       const history = openHistoryScreen() as unknown as StubNode;
       history.querySelector('[data-seg="trophies"]')?.click();
       const title = history.querySelector('[data-competition-honour]');
+      expect(title?.querySelector('[data-honour-art="cup"]')).not.toBeNull();
+      expect(title?.querySelector('[data-season-revealed]')).toBeNull();
       expect(title?.words()).toMatch(/Open Cup.*Season 2.*Original Name.*Sam Left.*Lee Reserve/);
       expect(title?.querySelector('[data-trophy-player-id="left-player"]')).not.toBeNull();
       expect(title?.words()).not.toContain('Renamed Club');

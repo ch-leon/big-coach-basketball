@@ -75,6 +75,8 @@ What's in the game, with the PR that added each.
 
 - **The board wants.** The top of SEASON ▸ Ladder lists every board goal from round 1, each On track, At risk or Off track; tap one to see where you stand ("You're 11th on 14 pts; 8th has 20. 4 rounds left."). Board patience, Card Week strikes and, in Roguelite, the academy goal sit in the same block. The same block is Staff & Board's Board segment once it opens at round 4, and the Staff & Board tile now names the worst goal ("Top 4 · at risk") instead of board patience. [#1379](https://github.com/ch-leon/nrl-sim/issues/1379)
 
+- **Club honours.** See your captain celebrate a minor premiership beside the shield. History shows the trophies, the season you won them and the Gold Laces when you earned them. The Champions Series has its own banner. ([#1431](https://github.com/ch-leon/nrl-sim/issues/1431))
+
 - **Scrums and restarts.** In the chibi match trial the pack binds low, the hooker sweeps a boot back and a quick tap goes from boot to hands into the first stride. On kick-offs and goal-line drop-outs the kicker faces downfield, drops the ball to the grass and strikes it on the bounce. On long punts the ball goes straight to the boot. [#1422](https://github.com/ch-leon/nrl-sim/issues/1422)
 
 - **Keep the ball in sight.** Match calls, names and skills move together into open space around the play. On an interception, sparks appear on either side of the catcher so you can see the take. [#1574](https://github.com/ch-leon/nrl-sim/issues/1574)
