@@ -9,6 +9,8 @@ import {
   CHAR_FOOT_Y,
 } from '../../../src/art/grounds/manager';
 import { PixelBuffer } from '../../../src/art/pixel';
+import { buildCoachFace } from '../../../src/art/coachFace';
+import { MANAGER_APPEARANCE } from '../../../src/art/grounds/manager';
 
 const sameBuf = (a: PixelBuffer, b: PixelBuffer) => a.data.every((v, i) => v === b.data[i]);
 
@@ -37,7 +39,9 @@ describe('manager character', () => {
       expect(keys).toContain(`char-idle-${d}`);
       for (let f = 0; f < CHAR_WALK_FRAMES; f++) expect(keys).toContain(`char-walk-${d}-${f}`);
     }
-    expect(keys).toHaveLength(CHAR_DIRS.length * (1 + CHAR_WALK_FRAMES));
+    expect(keys).toContain('char-blink-e');
+    expect(keys).toContain('char-blink-s');
+    expect(keys).toHaveLength(CHAR_DIRS.length * (1 + CHAR_WALK_FRAMES) + 2);
   });
 
   it('every frame is CHAR_W×CHAR_H, non-empty and deterministic', () => {
@@ -72,6 +76,22 @@ describe('manager character', () => {
     for (const f of [null, 0, 1, 2, 3]) {
       expect(sameBuf(charFrame('s', f), mirror(charFrame('e', f)))).toBe(true);
       expect(sameBuf(charFrame('w', f), mirror(charFrame('n', f)))).toBe(true);
+    }
+  });
+
+  it('blinks in front views without moving its feet and shares the portrait palette', () => {
+    const open = charFrame('e', null);
+    const blink = charFrame('e', 'blink');
+    expect(sameBuf(open, blink)).toBe(false);
+    expect(open.data.subarray(12 * CHAR_W * 4)).toEqual(blink.data.subarray(12 * CHAR_W * 4));
+    expect(sameBuf(charFrame('n', null), charFrame('n', 'blink'))).toBe(true);
+    const face = buildCoachFace();
+    expect(face.w).toBe(16);
+    expect(face.h).toBe(16);
+    const includes = (buf: PixelBuffer, ink: number) =>
+      buf.data.some((v, i) => i % 4 === 0 && (v << 16 | buf.data[i + 1]! << 8 | buf.data[i + 2]!) === ink);
+    for (const ink of [MANAGER_APPEARANCE.cap, MANAGER_APPEARANCE.hair, MANAGER_APPEARANCE.skin]) {
+      expect(includes(open, ink) && includes(face, ink)).toBe(true);
     }
   });
 

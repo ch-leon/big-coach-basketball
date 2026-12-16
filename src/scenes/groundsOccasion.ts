@@ -3,7 +3,7 @@ import { GRID_H, GRID_W, TILE_H } from '../config';
 import { CLUB_PITCH, type GroundCell } from '../data/grounds';
 import type { StandCrowd } from '../art/grounds/clubPitch';
 import { AWAY_BUS_ANCHOR, awayBusArt, CLUB_LIGHT_ANCHOR, clubFlagArt, clubLightArt, kitBagArt } from '../art/grounds/matchWeek';
-import { CHAR_FOOT_Y, CHAR_H } from '../art/grounds/manager';
+import { CHAR_FOOT_Y, CHAR_H, CHAR_WALK_FRAMES, idleFigureFrame } from '../art/grounds/figure';
 import { personFrameName, personLook, type PersonKind } from '../art/grounds/people';
 import type { Kit } from '../art/match/kit';
 import { toTexture, type PixelBuffer } from '../art/pixel';
@@ -109,9 +109,10 @@ export class GroundsOccasion {
     return sprite;
   }
 
-  private place(p: Phaser.GameObjects.Sprite, { x, y }: GroundCell, face: Dir, time: number, walking: boolean): void {
+  private place(p: Phaser.GameObjects.Sprite, { x, y }: GroundCell, face: Dir, time: number, walking: boolean, cheering = false): void {
     const world = this.h.cellToWorld(x, y);
-    const frame = walking && !this.motion?.matches ? Math.floor(time * 8) % 4 : null;
+    const reduced = !!this.motion?.matches;
+    const frame = walking && !reduced ? Math.floor(time * 8) % CHAR_WALK_FRAMES : idleFigureFrame(time * 1000, cheering, reduced);
     p.setPosition(world.x, world.y + TILE_H / 2).setDepth(depth(x, y, 2)).setFrame(personFrameName(face, frame));
   }
 
@@ -200,8 +201,7 @@ export class GroundsOccasion {
         bag.setVisible(visibility).setAlpha(sprite.alpha).setPosition(sprite.x + 7, sprite.y - 8).setDepth(sprite.depth + 0.1);
       }
       for (const [i, fan] of sendOff.entries()) {
-        this.place(fan, { x: GATE_X + 1, y: GRID_H + 0.6 + i * 0.62 }, 'w', time, false);
-        if (time > 6.4 && time < 9.5) fan.y -= Math.max(0, Math.sin(time * 8 + i)) * 3;
+        this.place(fan, { x: GATE_X + 1, y: GRID_H + 0.6 + i * 0.62 }, 'w', time + i * 0.14, false, time > 6.4 && time < 9.5);
       }
     };
   }

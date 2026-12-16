@@ -85,6 +85,8 @@ What's in the game, with the PR that added each.
 
 - **Calling for the ball.** In the chibi match trial the intended receiver turns towards the dummy half and shows an open hand beside his head. As the pass arrives he brings both hands together for the catch. [#1419](https://github.com/ch-leon/nrl-sim/issues/1419)
 
+- **Club grounds.** Look for the coach’s clipboard, the physio’s bag and the groundskeeper’s tools. Players walk in their club strip. Reduced motion keeps the people still until you tap to move the manager. ([#1429](https://github.com/ch-leon/nrl-sim/issues/1429))
+
 - **Clear grounds and the ✉ inbox.** Nothing sits on the grounds now. The ✉ beside ⚙ opens News with "Needs you" on top, and turns into a red "✉ 1 TO ANSWER" pill while a decision waits; News is no longer a CLUB tile. When a decision would default on this week's advance, PLAY WEEK turns red ("ANSWER 1 FIRST ▸", with the decision's title) and one tap opens it, where "Take the default and advance" still plays the week. Events, missions, the mini mission on the go and finals are on SEASON, which wears a dot when one wants a look; the board and academy goals are at the top of SEASON ▸ Ladder. [#1378](https://github.com/ch-leon/nrl-sim/issues/1378)
 
 - **Compare squad portraits in a developer build.** Open the same career with `?portraitTrial=chibi` to see the match faces in the squad list, cards and player details. Remove the option to return to the original portraits. Names, stats and card sizes stay in place. [#1413](https://github.com/ch-leon/nrl-sim/issues/1413)
