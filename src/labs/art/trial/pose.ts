@@ -115,27 +115,34 @@ function handle(q: CarryPose, p: PitchPicture) {
   } else q.freeAngle = handAngle(q.free);
 }
 
-/** Load the outside boot, compress, push across and come out of the cut.
- * Keep both studs on the recorded supports and the near hand on the oval. */
+/** Sell the first lane with the shoulders, then push off the planted boot. */
 function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1) {
-  const drop = [3, 8, 5, 1][phase]!;
-  const lean = (side > 0 ? [-4, 3, 11, 5] : [2, -11, -18, -8])[phase]!;
-  const balance = [6, 14, 11, 4][phase]!;
+  const drop = [4, 11, 5, 0][phase]!;
+  const shift = side * [-3, -5, 5, 2][phase]!;
+  const spine = side * [-8, -15, 19, 7][phase]!;
+  const weight = [1, 1, 1, .55][phase]!;
+  const lean = shift + (spine - (q.neck[0] - q.hip[0])) * weight;
+  const roll = side * [-8, -14, 12, 4][phase]!;
+  q.hip[0] += shift;
   q.hip[1] += drop;
   for (const leg of [q.near, q.far]) {
+    leg.hip[0] += shift;
     leg.hip[1] += drop;
-    leg.knee[0] += side * drop * .6;
-    leg.knee[1] += drop * .4;
+    leg.knee[0] += shift * .55 + side * [1, 4, 5, 0][phase]!;
+    leg.knee[1] += drop * .45;
   }
-  for (const joint of [q.neck, q.carry.shoulder, q.free.shoulder, q.free.elbow, q.free.wrist]) {
-    joint[0] += lean;
-    joint[1] += drop;
-  }
-  q.carry.elbow[0] += lean * .4;
-  q.carry.elbow[1] += drop * .6;
-  q.free.elbow[0] -= side * balance * .5;
-  q.free.wrist[0] -= side * balance;
-  q.free.wrist[1] -= balance * .5;
+  q.neck = sum(q.neck, lean, drop);
+  q.tilt = roll;
+  q.carry.shoulder = sum(q.carry.shoulder, lean, drop - roll * .35);
+  q.free.shoulder = sum(q.free.shoulder, lean, drop + roll * .35);
+  // The elbow follows the shoulder partway. The grip, oval and boots stay put.
+  q.carry.elbow = sum(q.carry.elbow, lean * .5, (drop - roll * .35) * .5);
+  const braceX = side * [15, 24, -24, -12][phase]!;
+  const braceY = [22, 16, 16, 24][phase]!;
+  const shoulder = q.free.shoulder;
+  q.free.elbow = blend(sum(q.free.elbow, lean, drop + roll * .35),
+    sum(shoulder, braceX * .55, braceY * .5 + 8), weight);
+  q.free.wrist = blend(sum(q.free.wrist, lean, drop + roll * .35), sum(shoulder, braceX, braceY), weight);
   q.freeAngle = handAngle(q.free);
 }
 
@@ -214,14 +221,34 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     handle(q, { ...p, action: 'catch', frame: beats[p.frame % 3]! });
   }
   if (p.action === 'wrongFoot') {
-    // Reach at the old line, then recoil as the runner cuts away.
-    const reach = [13, 21, 27, 24, 18, 10][p.frame] ?? 10;
-    const s = q.free.shoulder;
-    q.free.elbow = sum(s, 12, 8);
-    q.free.wrist = sum(s, reach, 18 - reach * .6);
-    q.freeAngle = -68;
-    q.farHand = 'palm';
-    q.neck[0] += Math.round(reach / 4);
+    // Chase the vacated lane, rock back onto the heels, then regain the stance.
+    const shift = [2, 5, 3, -4, -2, 0][p.frame] ?? 0;
+    const drop = [5, 9, 6, 4, 2, 0][p.frame] ?? 0;
+    const lean = [10, 20, 13, -12, -4, 0][p.frame] ?? 0;
+    const roll = [8, 16, 11, -14, -5, 0][p.frame] ?? 0;
+    const reach = [28, 39, 36, 19, 8, 0][p.frame] ?? 0;
+    const weight = [1, 1, 1, .85, .45, 0][p.frame] ?? 0;
+    q.hip = sum(q.hip, shift, drop);
+    for (const leg of [q.near, q.far]) {
+      leg.hip = sum(leg.hip, shift, drop);
+      leg.knee = sum(leg.knee, shift * .6, drop * .45);
+    }
+    q.neck = sum(q.neck, lean, drop);
+    if (roll) q.tilt = roll;
+    for (const arm of [q.carry, q.free]) {
+      const near = arm === q.carry;
+      const dip = drop + (near ? -1 : 1) * roll * .35;
+      arm.shoulder = sum(arm.shoulder, lean, dip);
+      const wrist = sum(arm.shoulder, reach - (near ? 10 : 0), near ? 16 : 3);
+      arm.elbow = blend(sum(arm.elbow, lean, dip), sum(blend(arm.shoulder, wrist, .5), near ? -5 : 0, 11), weight);
+      arm.wrist = blend(sum(arm.wrist, lean, dip), wrist, weight);
+    }
+    if (weight) {
+      q.nearHand = q.farHand = 'palm';
+      // Open palms point along the forearm. The fist artwork has a different origin.
+      q.nearAngle = handAngle(q.carry) - 90;
+      q.freeAngle = handAngle(q.free) - 90;
+    }
   }
   if (p.action === 'call' || p.action === 'guard') {
     const calling = p.action === 'call';
