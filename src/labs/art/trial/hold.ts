@@ -10,7 +10,11 @@ import { substep, type PitchPicture } from './pose';
 
 interface Member { player: PlayerSnap; person: Uniform; picture: PitchPicture }
 
-type ContactFinish = { kind: 'break'; drive: number; recoil: number } | { kind: 'offload'; follow: number };
+type ContactFinish =
+  | { kind: 'dominant'; impact: number }
+  | { kind: 'steal'; pull: number }
+  | { kind: 'break'; drive: number; recoil: number }
+  | { kind: 'offload'; follow: number };
 
 export interface TrialContactPose extends ContactPose {
   brace?: number;
@@ -21,6 +25,13 @@ export interface TrialContactPose extends ContactPose {
 function contactFinish(state: ContactAnimation): ContactFinish | undefined {
   if (state.resolvedTick === null || state.tick < state.resolvedTick) return;
   const age = state.tick - state.resolvedTick;
+  if (state.kind === 'dominant' && state.phase !== 'ptb') {
+    // Peak just after the hit. Settle into the recorded landing before the palm plants.
+    const last = (state.contact.releaseTick ?? state.resolvedTick + 21) - state.resolvedTick - 1;
+    const end = Math.min(7, last * CONTACT_BEATS.supportAt);
+    if (age < end) return { kind: 'dominant', impact: (age ? 1 : .55) * Math.min(1, (end - age) / Math.max(1, end - 2)) };
+  }
+  if (state.kind === 'steal') return { kind: 'steal', pull: clamp(age / 3, 0, 1) };
   if (state.kind === 'break') {
     const last = state.variant === 'bump' ? BUMP_TICKS - 1 : 3;
     const drive = Math.min(.65 + age * .35, 1) * clamp((last - age) / 4, 0, 1);
@@ -116,7 +127,7 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
   if (state.kind === 'steal') {
     // The first defender owns the strip from the award. His forearm follows
     // the transfer out of the runner's grip and into his own travelling hand.
-    centre = blend(centre, endpoint(owner, member(owner.player), 'carry'), clamp(since / 3, 0, 1));
+    centre = blend(centre, endpoint(owner, member(owner.player), 'carry'), finish?.kind === 'steal' ? finish.pull : 0);
   } else if (state.kind === 'break') {
     const end = state.variant === 'bump' ? BUMP_TICKS - 1 : 3;
     centre = blend(centre, incoming, clamp(since / end, 0, 1));

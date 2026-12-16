@@ -126,3 +126,44 @@ describe('88 px trial contact finishes', () => {
     }
   });
 });
+
+describe.each(['dominant', 'steal'] as const)('88 px %s at the award', id => {
+  function frame(tick: number, left: boolean, variation: number) {
+    const state = contactCaseAt(id, (tick + .01) / 20, variation).state;
+    if (!state) return;
+    const points = caseSnapshot(id, tick, variation).players.map(player => ({
+      player: { ...player, who: player.who! }, x: 400 + (player.x - 50) * (left ? -17 : 17), y: 300 + player.y - 20,
+    }));
+    const raw = contactLayout(state, points, left);
+    if (raw) return stage(raw, state, left).pose;
+  }
+
+  it.each([false, true])('keeps the recorded grip, owner, soles and single oval with left=%s', left => {
+    for (const variation of [0, 1, 2]) {
+      expect(frame(11, left, variation)).toBeUndefined();
+      const pose = frame(13, left, variation)!;
+      expect(pose.finish?.kind).toBe(id);
+      const before = standContact(pose, look);
+      const after = pairPose(pose, wear, 88);
+      expect(pairPose(pose, wear, 44)).toEqual(before);
+      expect(after.owner).toEqual(id === 'steal' ? before.defenders[0]!.player : before.carrier.player);
+      expect(after.ball).toEqual(before.ball);
+      planted(after.carrier, before.carrier);
+      planted(after.defenders[0]!, before.defenders[0]!);
+      expect(after.defenders[0]!.arms.map(a => a.hand)).toEqual(before.defenders[0]!.arms.map(a => a.hand));
+      const { finish, ...base } = pose;
+      expect(pixelDifference(pixels(pose, left), pixels(base, left))).toBeGreaterThan(50);
+      expect(pixelDifference(pixels(pose, left), pixels(pose, left, false))).toBeGreaterThan(10);
+      if (finish?.kind === 'dominant') {
+        expect(after.carrier.tilt).toBeLessThan(before.carrier.tilt);
+        expect(frame(19, left, variation)!.finish).toBeUndefined();
+      } else {
+        expect(after.carrier.arms).toHaveLength(2);
+        const last = frame(15, left, variation)!;
+        expect(pairPose(last, wear, 88).defenders).toEqual(standContact(last, look).defenders);
+        expect(frame(16, left, variation)).toBeUndefined();
+      }
+      expect(frame(13, left, variation)).toEqual(pose);
+    }
+  });
+});

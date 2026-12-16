@@ -67,6 +67,35 @@ function finishPose(pose: ContactPose, finish: NonNullable<TrialContactPose['fin
       hand: blend(rest.hand, reach.hand, weight) };
   }
 
+  if (finish.kind === 'dominant') {
+    const hit = finish.impact;
+    const runner = lean(carrier, -2.5 * hit, -hit, -15 * hit, -1.5 * hit);
+    const at = runner.pose.shoulder;
+    const rest = restingFarArm(at, add(pose.ball, 4, 3));
+    return { ...pose, carrier: { ...runner, arms: [freeArm(at, rest, 1, -4, hit)] },
+      defenders: defenders.map(d => {
+        const side = Math.sign(at[0] - d.pose.shoulder[0]) || -1;
+        const drive = lean(d, side * hit, 2 * hit, 12 * side * hit);
+        const { hip, knee, foot } = d.pose;
+        return { ...drive, pose: { ...drive.pose,
+          knee: contactLeg(add(hip, 2, 0), add(knee, 2 * side * hit, 0), foot).knee } };
+      }),
+    };
+  }
+  if (finish.kind === 'steal') {
+    // Reach after the ball, then open the empty arm as the new carrier turns away.
+    const pull = finish.pull;
+    const side = Math.sign(defenders[0]!.pose.hip[0] - carrier.pose.hip[0]) || 1;
+    const twist = side * (1 - 2 * pull);
+    const runner = lean(carrier, 2 * twist, pull, 13 * twist, twist);
+    const at = runner.pose.shoulder;
+    const empty = bentContactArm(add(at, -3.25, .5),
+      blend(add(pose.ball, 4, 3), add(at, -9 * side, 4), pull * pull));
+    const reach = side * (1 - pull);
+    return { ...pose, carrier: { ...runner, arms: [freeArm(at, restingFarArm(at), side, -2, pull), empty] },
+      defenders: defenders.map((d, i) => i || !reach ? d : lean(d, -3 * reach, 2 * (1 - pull), -17 * reach)) };
+  }
+
   if (finish.kind === 'break') {
     const { drive, recoil } = finish;
     const runner = lean(carrier, 4.25 * drive, -1.5 * drive, 14 * drive, 1.5 * drive);
@@ -179,7 +208,8 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
   for (const d of tacklers) {
     if (d !== owner && d.a.arms[1]) grip(d, d.a.arms[1], false);
   }
-  if (owner !== runner) arm(runner, sum(shoulder, -13, 2), sum(shoulder, -7, 19), sum(shoulder, 15, 27), runner.c);
+  if (owner !== runner && carrier.arms[1]) grip(runner, carrier.arms[1], false);
+  else if (owner !== runner) arm(runner, sum(shoulder, -13, 2), sum(shoulder, -7, 19), sum(shoulder, 15, 27), runner.c);
   if (offloadRelease) {
     // LiveView supplies the single flying oval, even while the thrower is still in the hold.
     grip(runner, carrier.arms[carrier.arms.length - 1]!, false);
