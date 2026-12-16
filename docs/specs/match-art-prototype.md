@@ -36,6 +36,11 @@ and big-moment animation work follow that release and phone play-test.
   clears just the silhouette of the active player at the ruck. Original pixels,
   sort depth, ring and shadow stay in place. A pause or seek reconstructs the
   same play from its snapshots and the observed roll release.
+- Trial fatigue (#1419) uses the existing legs bands. A tired runner lowers
+  the shoulders and shortens the arm swing. A spent runner sinks further,
+  breathes through an open mouth and braces above the knees when stopped
+  off the ball. Keep the stride, boot contacts, carry grip and blink timing.
+  Paint expression details on the mounted face so the cached head stays clean.
 - In the League trial (#1408), a carrying sidestep loads, plants, drives
   and recovers across the recorded step interval. The signed cut sets the
   shoulder lean. Jogging shortens the free arm's swing and the last braking

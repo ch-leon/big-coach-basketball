@@ -158,7 +158,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     const end = momentHandoff(p.action, p.frame, p.possession, p.strideFrame);
     if (end) return matchPose(a, { ...p, action: end, frame: 0 }, half);
   }
-  const moment = momentPose(a, p);
+  const moment = p.action === 'blowing' ? undefined : momentPose(a, p);
   if (moment && p.scoreAge !== undefined) {
     const e = p.scoreEntry;
     const entry = e && matchPose(a, { who: p.who, facing: p.facing, left: p.left, possession: true,
@@ -268,8 +268,58 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   if (running && a.runningRole && !p.movement && (p.action === 'run' || p.action === 'carry')) {
     specialistStride(q, a.runningRole, p.possession, pace);
   }
+  fatigue(q, p, running);
   expression(q, p);
   return q;
+}
+
+/** Lower the shoulders and relax the arm drive while keeping the ground and grip anchors. */
+function fatigue(q: CarryPose, p: PitchPicture, running: boolean) {
+  const blowing = p.action === 'blowing';
+  const level = blowing ? 2 : p.tired;
+  if (!level || p.lookUp || p.jink !== undefined || p.stop || p.release || p.movement === 'cutForward' ||
+      p.movement === 'cutBack' || (!blowing && p.action !== 'idle' && p.action !== 'run' && p.action !== 'carry')) return;
+
+  const spent = level === 2;
+  const breath = running ? 0 : (blowing || p.action === 'idle' ? p.frame % 2 : Number(!!p.breathe));
+  q.effort = !spent ? 'tired' : blowing && breath ? 'exhale' : 'spent';
+  const side = p.facing === 'side';
+  // Tip the chest over the knees. Leave room for both digits from behind.
+  const lean = blowing ? (side ? 23 : p.facing === 'back' ? 6 : 18)
+    : side ? (spent ? 9 : 4) : spent ? 3 : 1;
+  // Add to the small droop shared with calls, passing and catches.
+  const sink = (blowing ? 20 : spent ? 9 : 4) - breath * (spent ? 4 : 1);
+  const dip = blowing ? 8 : spent ? 6 : 2;
+  q.hip = sum(q.hip, 0, dip);
+  for (const leg of [q.near, q.far]) {
+    leg.hip = sum(leg.hip, 0, dip);
+    leg.knee = sum(leg.knee, side ? dip : 0, dip * .5);
+  }
+  q.neck = sum(q.neck, lean, sink);
+  q.headLift = (q.headLift ?? 0) + (blowing ? 8 : spent ? 4 : 1) - breath;
+
+  for (const arm of [q.carry, q.free]) {
+    const near = arm === q.carry;
+    const roll = near ? 0 : level * 1.5;
+    arm.shoulder = sum(arm.shoulder, lean, sink + roll);
+    if (near && p.possession) {
+      arm.elbow = sum(arm.elbow, lean * .35, sink * .45);
+      continue;
+    }
+    const knee = (near ? q.near : q.far).knee;
+    const elbow = sum(arm.elbow, lean, sink + roll);
+    const wrist = sum(arm.wrist, lean, sink + roll);
+    const slack = spent ? .65 : .33;
+    if (blowing) {
+      arm.wrist = sum(knee, side ? 2 : 0, -4);
+      arm.elbow = sum(blend(arm.shoulder, arm.wrist, .55), near ? -5 : 6, 0);
+    } else {
+      arm.elbow = blend(elbow, sum(arm.shoulder, near ? -3 : 5, 18), slack);
+      arm.wrist = blend(wrist, sum(arm.shoulder, near ? -4 : 5, 31), slack);
+    }
+    if (near) q.nearAngle = handAngle(arm);
+    else q.freeAngle = handAngle(arm);
+  }
 }
 
 // Layer the natural role on the same distance cycle. Never move a planted
