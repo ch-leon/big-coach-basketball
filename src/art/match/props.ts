@@ -12,7 +12,8 @@ import { CROSSBAR_Z, POST_GY, POST_H, POST_SHADOW_TILES } from './stadium';
 import type { Lighting } from './atmosphere';
 
 const POST_WHITE = 0xf6f6f0;
-const POST_SHADE = 0xc8c8c4;
+const POST_SHADE = 0xaeb8bc;
+const POST_HIGHLIGHT = 0xffffff;
 
 export const UPRIGHT_W = 9;
 /** Upright texture height (pole + pad + outline). Origin is bottom-centre. */
@@ -23,29 +24,36 @@ export function drawUpright(kit: Kit): PixelBuffer {
   const b = new PixelBuffer(UPRIGHT_W, UPRIGHT_H);
   const cx = 4;
   const base = UPRIGHT_H - 2; // ground row
-  // Pole (3px: lit left, white, shaded right).
-  for (let y = 1; y <= base; y++) {
-    b.set(cx - 1, y, POST_WHITE);
-    b.set(cx, y, POST_WHITE);
-    b.set(cx + 1, y, POST_SHADE);
-  }
-  b.set(cx - 1, 1, 0xffffff);
-  // Padding: a 7px cylinder 16px tall, jersey with two trim bands.
-  const padTop = base - 15;
-  for (let y = padTop; y <= base; y++) {
-    const band = y - padTop === 3 || y - padTop === 4 || y - padTop === 11;
-    const c = band ? kit.trim : kit.jersey;
-    for (let x = cx - 3; x <= cx + 3; x++) {
-      const t = x - (cx - 3);
-      let col = c;
-      if (t === 0) col = mix(c, 0xffffff, 0.3);
-      else if (t >= 5) col = band ? kit.trimShade : kit.jerseyShade;
-      b.set(x, y, col);
-    }
-  }
-  // Rounded pad top.
-  b.set(cx - 3, padTop, 0, 0);
-  b.set(cx + 3, padTop, 0, 0);
+  b.fillRect(cx - 1, 1, 1, base, POST_HIGHLIGHT);
+  b.fillRect(cx, 1, 1, base, POST_WHITE);
+  b.fillRect(cx + 1, 1, 1, base, POST_SHADE);
+  b.set(cx, 1, POST_HIGHLIGHT);
+  b.set(cx - 1, 2, POST_WHITE);
+
+  // Curved vinyl with a shoulder, two sewn trim bands and a darker base seam.
+  const pad = [
+    '..hhh..',
+    '.hhjjd.',
+    'hjjjjdd',
+    'lttttss',
+    'lttttss',
+    'hjjjjdd',
+    'hHjjjdd',
+    'hHjjjdd',
+    'hHjjjdd',
+    'hjjjjdd',
+    'hjjjjdd',
+    'lttttss',
+    'hjjjjdd',
+    'hjjjjdd',
+    'hjjjjdd',
+    '.dddds.',
+  ];
+  b.sprite(pad, {
+    j: kit.jersey, d: kit.jerseyShade, h: mix(kit.jersey, 0xffffff, 0.24),
+    H: mix(kit.jersey, 0xffffff, 0.48),
+    t: kit.trim, s: kit.trimShade, l: mix(kit.trim, 0xffffff, 0.34),
+  }, cx - 3, base - pad.length + 1);
   b.outline(OUTLINE);
   return b;
 }
@@ -64,9 +72,12 @@ export function drawCrossbar(): PixelBuffer {
   const b = new PixelBuffer(w, h);
   const ax = CROSSBAR_AX;
   const ay = CROSSBAR_AY;
-  b.line(ax, ay, ax + CROSSBAR_DX, ay + CROSSBAR_DY, POST_WHITE);
+  b.line(ax, ay, ax + CROSSBAR_DX, ay + CROSSBAR_DY, POST_HIGHLIGHT);
   b.line(ax, ay + 1, ax + CROSSBAR_DX, ay + CROSSBAR_DY + 1, POST_WHITE);
   b.line(ax, ay + 2, ax + CROSSBAR_DX, ay + CROSSBAR_DY + 2, POST_SHADE);
+  // End joints sit where the crossbar meets each upright.
+  b.set(ax, ay + 1, POST_SHADE);
+  b.set(ax + CROSSBAR_DX, ay + CROSSBAR_DY + 1, POST_SHADE);
   b.outline(OUTLINE);
   return b;
 }

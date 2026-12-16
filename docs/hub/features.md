@@ -75,6 +75,8 @@ What's in the game, with the PR that added each.
 
 - **Keep the ball in sight.** Match calls, names and skills move together into open space around the play. On an interception, sparks appear on either side of the catcher so you can see the take. [#1574](https://github.com/ch-leon/nrl-sim/issues/1574)
 
+- **Field equipment.** Team colours wrap the post pads and corner flags. Green ends and a pair of white panels make the ball easier to spot as it leaves the hands or the orange tee. [#1430](https://github.com/ch-leon/nrl-sim/issues/1430)
+
 - **Different running styles.** In the chibi match trial, stockier runners drive forward with a tighter arm swing. Lean runners reach farther and lift the trailing boot higher. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)
 
 - **Calling for the ball.** In the chibi match trial the intended receiver turns towards the dummy half and shows an open hand beside his head. As the pass arrives he brings both hands together for the catch. [#1419](https://github.com/ch-leon/nrl-sim/issues/1419)

@@ -62,5 +62,14 @@ Return flow: mount a DOM 'Back to Club' button (via `src/ui/dom.ts` `button()`),
 - [ ] `fieldToWorld(0,50)`/`fieldToWorld(100,50)` map to opposite try-line ends (manual/preview check + a pure helper unit if extracted).
 - [ ] 'Back to Club' button returns to `'Grounds'` and emits `match:finished`.
 
+## Field equipment
+
+The shared match textures use team-coloured pads, white poles with a shaded
+edge and a pennant that mirrors with the wind around its planted base.
+Keep the two uprights and sloping bar separate for depth sorting. The loose
+oval and the ball on the tee share green ends. Preserve the white catch
+panels, flight centre and ground row. The tee stays on its mark at the strike.
+Track normal-zoom checks across grounds and weather in [#1430](https://github.com/ch-leon/nrl-sim/issues/1430).
+
 ## Out of scope
 Player/ball animation, event-to-position sync, celebrations, camera shake (all BAK-194). Scoreboard/stats/commentary overlay (BAK-196). Weather/particle visuals (BAK-201). Real pixel-art sprites (dots are placeholders; replace by texture key later).
