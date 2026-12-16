@@ -21,8 +21,14 @@ function launch(person: Uniform, f: BallFlightSnap, dir: number) {
 
 /** A pass must already exist. Arrival can use the last real flight, even on a cold seek. */
 export function aim(p: PlayerPicture, person: Uniform, prev: Snapshot, cur: Snapshot, dir: number): PitchPicture {
-  if (p.action === 'dummyPass' && p.frame >= 3) return { ...p, left: !p.left, turn: true };
-  if (p.action === 'intercept' && p.frame >= 3) return { ...p, turn: true };
+  // The dummy picture faces its target. Flip the actor back to its travel
+  // side and turn only the upper body for the actual show of the ball.
+  if (p.action === 'dummyPass' && p.frame >= 3) {
+    return { ...p, left: !p.left, ...(p.frame === 4 ? { turn: true } : {}) };
+  }
+  // The take picture already faces the return. The last beat has tucked
+  // the ball into that side, after reaching across it on the first two.
+  if (p.action === 'intercept' && (p.frame === 3 || p.frame === 4)) return { ...p, turn: true };
   if (p.action !== 'receive' && p.action !== 'pass' && p.action !== 'catch') return p;
   const f = cur.ball.flight ?? (prev.tick + 1 === cur.tick && prev.ball.flight?.arrivesTick === cur.tick
     ? prev.ball.flight : undefined);

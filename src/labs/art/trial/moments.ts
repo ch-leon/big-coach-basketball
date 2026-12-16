@@ -2,10 +2,11 @@ import { MOMENT_ACTIONS, momentPoseAt, TEE, TEED_BALL, TEE_X, type MomentAction 
 import { scrumPoseAt } from '../../../art/match/ruck';
 import { CENTRE, FOOT, PAINT_FOOT, WIDTH } from '../../../art/prototype/player';
 import type { PlayerPicture } from '../../../match/view/playerPicture';
-import type { CarryPose } from '../chibi/carry';
+import { stance, type CarryPose } from '../chibi/carry';
 import type { ChibiLook } from '../chibi/identity';
 import { sum, type PixelBuffer, type P } from '../chibi/ink';
 import { turn } from '../chibi/limbs';
+import { profileTuck } from './plant';
 import type { PitchPicture } from './pose';
 import { STRIKE, type Strike } from './strike';
 
@@ -20,6 +21,68 @@ function reach(shoulder: P, wrist: P, side: number) {
   const bend = side * Math.max(2, 11 - length * .22) / length;
   const elbow = sum(shoulder, dx * .5 + dy * bend, dy * .5 - dx * bend);
   return { shoulder, elbow, wrist };
+}
+
+/** Bend over the two planted boots. The last empty beat and the award
+ * share the turf anchor so only custody changes when the hands meet the oval. */
+function scoop(q: CarryPose, look: ChibiLook, p: PitchPicture) {
+  const frame = Math.max(0, Math.min(4, Math.floor(p.frame)));
+  const [lean, drop] = ([[4, 1], [11, 7], [11, 7], [7, 3], [1, 0]] as const)[frame]!;
+  q.neck = sum(q.neck, lean, drop);
+  if (q.face) q.face = sum(q.face, lean * .55, drop + 2);
+  if (frame === 4) {
+    const tuck = stance(look, false, p.facing);
+    if (p.facing === 'side') profileTuck(tuck);
+    const align = (at: P) => sum(at, q.neck[0] - tuck.neck[0], q.neck[1] - tuck.neck[1]);
+    const shoulder = align(tuck.free.shoulder);
+    q.centre = sum(tuck.centre, 9, 5);
+    q.carry = reach(align(tuck.carry.shoulder), sum(q.centre, -13, 10), -1);
+    q.free = reach(shoulder, sum(shoulder, 12, 22), 1);
+    q.farHand = 'fist';
+    q.nearAngle = -13;
+    q.freeAngle = 158;
+    q.ballAngle = -41;
+    return;
+  }
+  // The hands open wide on the bend, sweep in from both sides of the
+  // ball, then lift together through knee height.
+  const shoulder = turn(q.neck, q.tilt ?? 0);
+  const near = shoulder(16, 9), far = shoulder(-17, 7);
+  const spread = frame === 0 ? 28 : frame === 3 ? 18 : 20;
+  const handY = frame === 0 ? -20 : frame === 3 ? 1 : -7;
+  q.carry = reach(near, sum(q.centre, spread, handY), 1);
+  q.free = reach(far, sum(q.centre, -spread, handY), -1);
+  q.freeArmOverShirt = true;
+  q.nearAngle = frame === 0 ? 119 : 148;
+  q.freeAngle = frame === 0 ? 52 : 26;
+  q.ballAngle = frame === 3 ? -18 : 0;
+}
+
+/** Load the free elbow, drive the open palm, then fold it into the stride.
+ * The tucked oval, carrying wrist and boot contacts stay on the gait. */
+export function palmOff(q: CarryPose, p: PlayerPicture) {
+  // The six-tick live pose starts at frame two.
+  const key = ([
+    [-3, 3, -4, 13, -2, 26, -95, .5],
+    [-5, 4, -7, 12, -4, 22, -98, .75],
+    [-6, 5, -10, 10, -8, 20, -99, 1],
+    [9, 0, 24, 8, 46, 4, -77, 1],
+    [3, 2, 16, 14, 26, 14, -52, .58],
+  ] as const)[p.frame];
+  if (!key) return;
+  const [lean, dip, elbowX, elbowY, wristX, wristY, angle, weight] = key;
+  const shift = (from: P, to: P): P => sum(from, (to[0] - from[0]) * weight, (to[1] - from[1]) * weight);
+  q.neck = sum(q.neck, lean, dip);
+  q.carry.shoulder = sum(q.carry.shoulder, lean, dip + 2 * weight);
+  q.carry.elbow = sum(q.carry.elbow, lean * .5, dip * .5);
+  if (!p.possession) q.carry.wrist = sum(q.carry.wrist, lean * .5, dip * .5);
+  q.free.shoulder = sum(q.free.shoulder, lean, dip - 2 * weight);
+  const extension = Math.min(wristX, 4 * WIDTH - 20 - q.free.shoulder[0]);
+  q.free.elbow = shift(q.free.elbow, sum(q.free.shoulder, Math.min(elbowX, extension * .55), elbowY));
+  q.free.wrist = shift(q.free.wrist, sum(q.free.shoulder, extension, wristY));
+  if (p.facing !== 'back') q.tilt = lean * .75;
+  q.farHand = 'palm';
+  q.freeAngle = angle;
 }
 
 /**
@@ -133,7 +196,7 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
   const farHand = point(sample.far, stature);
   // Keep the near fingers on the bottom edge of the oval. During a try
   // one palm reaches for the ground as the other brings the ball back up.
-  if (possession && !goal && (diving || action === 'groundPickup' || action === 'quickTap')) {
+  if (possession && !goal && (diving || action === 'quickTap')) {
     nearHand[0] = centre[0] + (diving ? -11 : 9);
     nearHand[1] = centre[1] + (diving ? -8 : -3);
   }
@@ -160,6 +223,7 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
     freeAngle: lifted ? 16 : -20,
     ballAngle: diving ? -12 : -52,
   };
+  if (action === 'groundPickup') scoop(q, look, p);
   if (action === 'chestBump' && !possession) {
     // The shared action is also usable without a partner: bring both fists to
     // his own chest so this stays a single-player authored pose.
@@ -208,7 +272,7 @@ export function expression(q: CarryPose, p: PlayerPicture) {
   } else if (p.action === 'armsFolded') {
     q.carry = { shoulder: near, elbow: sum(near, 1, 17), wrist: sum(far, -12, 9 + beat) };
     q.free = { shoulder: far, elbow: sum(far, 0, 17), wrist: sum(near, 12, 10 + beat) };
-  } else if (p.action === 'fend' || p.action === 'tackled' || p.action === 'tackle') {
+  } else if (p.action === 'tackled' || p.action === 'tackle') {
     const extension = [19, 26, 34, 36, 28, 17][p.frame] ?? 17;
     q.free = reach(far, sum(far, extension, -7), 1);
     q.farHand = 'palm'; q.freeAngle = -48;

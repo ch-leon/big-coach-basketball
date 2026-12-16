@@ -2,7 +2,7 @@ import { CENTRE, FOOT } from '../../../art/prototype/player';
 import { momentHandoff } from '../../../art/match/moments';
 import { finishPose } from './finish';
 import { aerialPose } from './aerial';
-import { expression, isMoment, momentPose } from './moments';
+import { expression, isMoment, momentPose, palmOff } from './moments';
 import type { PlayerSnap } from '../../../match/core/snapshot';
 import { STRIDE_METRES, type PlayerPicture } from '../../../match/view/playerPicture';
 import { stance, type CarryPose } from '../chibi/carry';
@@ -71,48 +71,141 @@ function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running
   q.nearAngle = handAngle(q.carry);
 }
 
-/** Hands stay tied to one centre from the incoming pass until the ball tucks under the arm. */
+function turnShoulders(q: CarryPose, facing: PitchPicture['facing'], lean: number, sink: number, roll: number) {
+  const side = facing === 'side';
+  q.neck = sum(q.neck, lean, sink);
+  q.carry.shoulder = sum(q.carry.shoulder, lean + (side ? 2 : 4) * roll / 12, sink - roll * .32);
+  q.free.shoulder = sum(q.free.shoulder, lean - (side ? 1 : 3) * roll / 12, sink + roll * .32);
+  // Rear shirt digits use the upright lettering after the torso mirror.
+  if (facing !== 'back') q.tilt = roll;
+  q.twist = (q.twist ?? 0) + Math.round(roll * .4);
+}
+
+function reach(limb: CarryPose['carry'], target: P, bendX: number, bendY: number, recovery = 0) {
+  const span = Math.hypot(target[0] - limb.shoulder[0], target[1] - limb.shoulder[1]);
+  const wrist = blend(limb.shoulder, target, Math.min(1, 53 / Math.max(1, span)));
+  limb.elbow = blend(sum(blend(limb.shoulder, wrist, .5), bendX, bendY), limb.elbow, recovery);
+  limb.wrist = blend(wrist, limb.wrist, recovery);
+}
+
+/** Animate the shoulders and hands over the existing stride and ball anchors. */
 function handle(q: CarryPose, p: PitchPicture) {
+  const side = p.facing === 'side';
   if (p.release) {
     const ball: P = [4 * (CENTRE + p.release.x * (p.left !== !!p.turn ? -1 : 1)), 4 * (FOOT + p.release.y)];
-    for (const arm of [q.carry, q.free]) {
-      const near = arm === q.carry;
-      const target = sum(ball, near ? -12 : 10, 5);
-      const span = Math.hypot(arm.shoulder[0] - target[0], arm.shoulder[1] - target[1]);
-      arm.wrist = blend(arm.shoulder, target, Math.min(1, 41 / Math.max(1, span)));
-      arm.elbow = sum(blend(arm.shoulder, arm.wrist, .5), near ? -6 : 6, Math.max(3, 13 - span * .22));
-    }
+    // The ball can leave from either hip. Bring the shoulder line over the
+    // recorded carry point, with the pushing hand behind the guiding hand.
+    turnShoulders(q, p.facing, Math.max(-6, Math.min(6, (ball[0] - q.hip[0]) * .3)), 2, -11);
+    reach(q.carry, sum(ball, -13, 6), -7, 9);
+    reach(q.free, sum(ball, 11, -5), 5, 5);
     q.nearHand = q.farHand = 'palm';
-    q.nearAngle = -10;
-    q.freeAngle = 172;
+    q.nearAngle = -22;
+    q.freeAngle = 151;
     return;
   }
-  const side = p.facing === 'side';
-  const receiving = p.action === 'receive';
+  if (p.action === 'pass') {
+    // The empty pushing hand sweeps across the chest and the guide drops
+    // away. The last beat has already rejoined the ordinary arm swing.
+    const weight = [1, 1, .91, .65, .32, 0][p.frame] ?? 0;
+    if (!weight) return;
+    turnShoulders(q, p.facing, 12 * weight, -2 * weight, 12 * weight);
+    const drop = [0, -3, 0, 8, 17][p.frame] ?? 17;
+    reach(q.carry, sum(q.neck, side ? 38 : 30, 12 + drop), -4, 6, 1 - weight);
+    reach(q.free, sum(q.neck, side ? 30 : 35, 25 + drop * .5), 6, 9, 1 - weight);
+    q.nearHand = 'palm';
+    q.nearAngle = -24 + drop * 2;
+    if (weight > .65) {
+      q.farHand = 'palm';
+      q.freeAngle = 28 + drop * 2;
+    } else q.freeAngle = handAngle(q.free);
+    return;
+  }
   const taking = p.action === 'catch';
-  const reaching = taking ? [1, .9, .75, .46, .18, 0][p.frame] ?? 0
-    : receiving ? (p.frame ? 1 : .72)
-    : [1, 1, .93, .76, .50, .28][p.frame] ?? .28;
+  const reaching = taking ? [1, .9, .75, .46, .18, 0][p.frame] ?? 0 : p.frame ? 1 : .72;
   if (!reaching) return;
-  const target = sum(q.neck, side ? 30 : 16, taking || receiving ? 17 : 11 + p.frame);
+  // Keep the original centre before moving the collar. This point also
+  // supplies the incoming flight's endpoint and the held ball's tuck path.
+  const target = sum(q.neck, side ? 30 : 16, 17);
   const aim = blend(q.centre, target, reaching);
+  const cushion = taking ? [0, 1, .84, .54, .22][p.frame] ?? 0 : 0;
+  turnShoulders(q, p.facing, 8 * reaching - 12 * cushion, 5 * cushion, 9 * reaching - 13 * cushion);
   if (taking) {
     q.centre = aim;
     q.ballAngle = -40 + 36 * reaching;
   }
-  const hand = sum(aim, -10, 7);
-  const elbow = sum(blend(q.carry.shoulder, hand, .5), -3, 10);
-  q.carry.elbow = blend(q.carry.elbow, elbow, taking ? Math.min(1, reaching * 2) : 1);
-  q.carry.wrist = hand;
+  // Spread the waiting hands, meet the oval, then fold the elbows before
+  // letting the guide hand return to its stride.
+  const spread = taking ? 0 : 4;
+  reach(q.carry, sum(aim, -11 - spread, 7), -5 - 5 * cushion, 5 + 8 * cushion);
   q.nearHand = 'palm';
-  q.nearAngle = taking ? -6 : -17;
-  const support = sum(target, 6, -2);
-  q.free.elbow = blend(q.free.elbow, sum(blend(q.free.shoulder, support, .5), 3, 10), reaching);
-  q.free.wrist = blend(q.free.wrist, support, reaching);
+  q.nearAngle = taking ? -10 - 8 * (1 - reaching) : -30;
+  const guide = taking ? aim : target;
+  reach(q.free, sum(guide, 14 + spread, taking ? -3 : -6), 7 + 5 * cushion, 7 + 9 * cushion, 1 - reaching);
   if (reaching > .44) {
     q.farHand = 'palm';
-    q.freeAngle = taking || receiving ? -45 : -18;
+    q.freeAngle = taking ? 153 - 20 * cushion : 143;
   } else q.freeAngle = handAngle(q.free);
+}
+
+/** Set both hands, sell the release, then pull the same oval back to the ribs. */
+function dummyPass(q: CarryPose, p: PitchPicture) {
+  const beat = p.frame % 3;
+  if (!p.possession) return;
+  const showing = beat === 1;
+  if (showing) {
+    q.centre = sum(q.hip, 42, -21);
+    turnShoulders(q, p.facing, 13, 2, 15);
+    q.ballAngle = -10;
+  } else if (beat === 0) {
+    q.centre = sum(q.centre, p.frame < 3 ? 10 : 2, -10);
+    turnShoulders(q, p.facing, -5, 4, -7);
+    q.ballAngle = -49;
+  } else {
+    turnShoulders(q, p.facing, -4, 1, -5);
+    q.carry.elbow = sum(q.carry.elbow, -3, 5);
+    q.free.elbow = blend(q.free.elbow, sum(q.centre, 16, -1), .31);
+    q.free.wrist = blend(q.free.wrist, sum(q.centre, 8, -4), .31);
+    q.freeAngle = handAngle(q.free);
+    return;
+  }
+  reach(q.carry, sum(q.centre, -12, 7), showing ? -3 : -12, showing ? 4 : 11);
+  reach(q.free, sum(q.centre, 11, -4), showing ? 6 : 13, showing ? 6 : 9);
+  q.freeArmOverShirt = true;
+  q.nearHand = q.farHand = 'palm';
+  q.nearAngle = showing ? -29 : -16;
+  q.freeAngle = 154;
+}
+
+/** Pick the pass off one-handed, secure it with the other hand and turn upfield. */
+function intercept(q: CarryPose, p: PitchPicture) {
+  const beat = p.frame % 3;
+  if (beat === 2) return;
+  if (beat === 0) {
+    const target: P = [Math.min(q.hip[0] + 49, 4 * CENTRE + 48), q.neck[1] + 11];
+    turnShoulders(q, p.facing, 19, -1, 12);
+    reach(q.carry, sum(target, -12, 5), -3, 1);
+    reach(q.free, sum(q.free.shoulder, -12, 30), 7, 5);
+    q.nearHand = 'palm';
+    q.nearAngle = -16;
+    q.freeAngle = handAngle(q.free);
+    if (p.possession) {
+      q.centre = target;
+      q.ballAngle = 19;
+    }
+  } else {
+    const target = sum(q.hip, 16, -21);
+    turnShoulders(q, p.facing, -7, 8, -13);
+    reach(q.carry, sum(target, -11, 7), -8, 10);
+    reach(q.free, sum(target, 9, -6), 9, 8);
+    q.nearHand = q.farHand = 'palm';
+    q.nearAngle = -22;
+    q.freeAngle = 143;
+    q.freeArmOverShirt = true;
+    if (p.possession) {
+      q.centre = target;
+      q.ballAngle = -27;
+    }
+  }
 }
 
 /** Sell the first lane with the shoulders, then push off the planted boot. */
@@ -153,6 +246,14 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     const action = p.possession ? 'carry' : (p.strideFrame ?? -1) < 0 ? 'idle' : 'run';
     const travel = matchPose(a, { ...p, action, frame: 0 }, half);
     return p.frame === 4 ? aerialPose(a, p, travel) : travel;
+  }
+  // Keep the carrier's exact gait, planted foot and fatigue through the action.
+  if (p.action === 'fend' || p.action === 'dummyPass' || p.action === 'intercept') {
+    const q = matchPose(a, { ...p, action: p.possession ? 'carry' : 'run' }, half);
+    if (p.action === 'dummyPass') dummyPass(q, p);
+    else if (p.action === 'intercept') intercept(q, p);
+    else palmOff(q, p);
+    return q;
   }
   if (isMoment(p.action)) {
     const end = momentHandoff(p.action, p.frame, p.possession, p.strideFrame);
@@ -216,11 +317,6 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   if (p.tired) q.headLift = (q.headLift ?? 0) + p.tired;
   if (!p.possession) arm(q, a, p, beat, running, pace, buildMotion);
   if (p.action === 'pass' || p.action === 'catch' || p.action === 'receive') handle(q, p);
-  if (p.action === 'dummyPass' || p.action === 'intercept') {
-    // The first three beats feint or gather. The next three use the other lane.
-    const beats = p.action === 'dummyPass' ? [4, 0, 3] : [0, 2, 4];
-    handle(q, { ...p, action: 'catch', frame: beats[p.frame % 3]! });
-  }
   if (p.action === 'wrongFoot') {
     // Chase the vacated lane, rock back onto the heels, then regain the stance.
     const shift = [2, 5, 3, -4, -2, 0][p.frame] ?? 0;
