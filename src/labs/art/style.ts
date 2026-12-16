@@ -64,6 +64,19 @@ body:has(> .art-lab.chibi) { overflow:visible; }
 .chibi .drawing-options button { min-width:50px; background:#162635; }
 .chibi .drawing-options button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#1e3d41; }
 .chibi .actual-size,.chibi .detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.chibi .busts { padding:12px; background:#1c2c3d; border:1px solid var(--line); border-radius:8px; }
+.chibi .busts summary { cursor:pointer; color:var(--gold); font-weight:600; padding:8px; }
+.chibi .busts p { font-size:14px; color:var(--muted); margin:8px; }
+.chibi .bust-grid > div { display:grid; grid-template-columns:minmax(135px,1fr) repeat(5,1fr); gap:4px; padding:12px 4px; border-top:1px solid var(--line); align-items:center; }
+.chibi .bust-grid span { display:flex; align-items:center; flex-direction:column; justify-content:end; height:80px; gap:6px; font-size:11px; color:var(--muted); }
+.chibi .bust-grid canvas { width:56px; height:54px; object-fit:contain; object-position:bottom; image-rendering:pixelated; }
+.chibi .bust-grid span:nth-of-type(-n+2) canvas { width:28px; height:32px; image-rendering:auto; }
+.chibi .bust-grid span:last-child canvas { width:44px; height:42px; background:var(--grass); }
+@media (max-width:640px) {
+  .chibi .bust-grid > div { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .chibi .bust-grid strong { grid-column:1/-1; }
+  .chibi .bust-grid span { font-size:10px; text-align:center; }
+}
 .chibi .actual-size { --scale:1; position:sticky; top:0; z-index:2; padding-bottom:12px; background:#101b28; }
 .chibi figure { overflow:hidden; border:1px solid var(--line); border-radius:8px; background:#1c2c3d; }
 .chibi figcaption { display:flex; justify-content:space-between; align-items:center; padding:10px 15px; font-size:21px; letter-spacing:.5px; }

@@ -153,6 +153,7 @@ What's in the game, with the PR that added each.
 
 - **Half-time tactics.** On small phones with Large text, the defence names stay in view when the summary and a long attack name both wrap. [#1263](https://github.com/ch-leon/nrl-sim/issues/1263)
 
+- **Portrait study.** Open **Chibi lineup** in the art lab and expand **Compare squad and card portraits**. See the same six faces in squad rows, on cards and on the pitch. Career portraits stay as they are. [#1413](https://github.com/ch-leon/nrl-sim/issues/1413)
 - **Art lab.** In `/#artlab`, choose [Chibi lineup](../specs/match-art-prototype.md#study-06-chibi-lineup) to compare four ball carriers with the released players at match size and up close. The study leaves career and match art unchanged. [#1400](https://github.com/ch-leon/nrl-sim/issues/1400)
 
 - **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)

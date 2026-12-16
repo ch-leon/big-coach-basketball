@@ -1,5 +1,6 @@
 import { CENTRE, FOOT, WIDTH, HEIGHT } from '../../../art/prototype/player';
 import { noise2, PixelBuffer } from '../../../art/pixel';
+import { showBusts } from './bust';
 import { CARRIERS, chibiCarry, releasedCarry, type Resolution } from './carry';
 
 type Texture = (buf: PixelBuffer) => HTMLCanvasElement;
@@ -55,7 +56,17 @@ export function setupComparison(root: HTMLElement, texture: Texture) {
         <div class="turf" role="img" aria-label="${position}, released and chibi">${sprite(i, false)}${sprite(i, true)}</div>
       </figure>`).join('')}
     </div>
-    <p class="note">Both sides wear Harbour navy and red. The chibi drawing adds pale shorts and a pale V, with the ball tucked under one arm. Use 176 × 168 to inspect the original pixels.</p>`;
+    <p class="note">Both sides wear Harbour navy and red. The chibi drawing adds pale shorts and a pale V, with the ball tucked under one arm. Use 176 × 168 to inspect the original pixels.</p>
+    <details class="busts">
+      <summary>Compare squad and card portraits</summary>
+      <p>Compare the existing 48 × 52 face and the 80 × 80 study in the same row and card slots. The pitch shows the 88 px carry at half scale. Look for the different jaws, mouths and ear tape in the first two rows.</p>
+      <div class="bust-grid"></div>
+    </details>`;
+
+  const busts = root.querySelector<HTMLDetailsElement>('.busts')!;
+  busts.ontoggle = () => {
+    if (busts.open) showBusts(busts.querySelector<HTMLElement>('.bust-grid')!, texture);
+  };
 
   root.style.setProperty('--centre', `${CENTRE}px`);
   root.style.setProperty('--foot', `${FOOT}px`);

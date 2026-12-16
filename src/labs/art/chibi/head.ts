@@ -1,14 +1,15 @@
 // Each view shares the same 60 × 64 mount and keeps the eye line near row 36.
+import type { Mouth } from '../../../art/portraitHead';
 import type { Facing } from '../../../art/prototype/player';
 import type { ChibiLook } from './identity';
 import { jawTools, drawBrows, finishHead, facialHair, capColours } from './features';
 import { PixelBuffer, tools, ink, chalk, cloth, mix, studyBand, type Colour } from './ink';
 import { otherHair, profile, rear, rearCap } from './turns';
 
-export function head(look: ChibiLook, col: Colour, facing: Facing = 'front', sway = 0, blink = false, brace = false): PixelBuffer {
+export function head(look: ChibiLook, col: Colour, facing: Facing = 'front', sway = 0, blink = false, brace = false, mouth?: Mouth): PixelBuffer {
   const b = new PixelBuffer(60, 64);
   const a: ChibiLook = look.headwear?.kind === 'cap' ? { ...look, head: 'headgear' } : look;
-  if (facing === 'front') front(b, a, col, blink, brace);
+  if (facing === 'front') front(b, a, col, blink, brace, mouth);
   else if (facing === 'side') profile(b, a, col, blink);
   else rear(b, a, col);
   crown(b, a, col, sway, facing === 'back');
@@ -18,7 +19,7 @@ export function head(look: ChibiLook, col: Colour, facing: Facing = 'front', swa
   return b;
 }
 
-function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace: boolean) {
+function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace: boolean, mouth?: Mouth) {
   const { f, g, l, r } = jawTools(b, a, 'front');
   const { skin: s, hair: h } = col;
   const [sd, ss, sm, skin, shine] = s;
@@ -161,12 +162,25 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
     l(bruise, 24, 44, 22, 45);
     r(sm, 47, 44, 2);
   }
-  if (brace && !a.beard) {
+  // Portraits keep the expression associated with the profile. The match
+  // leaves it unspecified so contact still controls the jaw independently.
+  if (mouth === 'closed') {
+    l(0x421e2a, 29, 50, 42, 50);
+    l(lip, 30, 51, 41, 51);
+    l(shine, 33, 53, 38, 53);
+  } else if (mouth === 'smirk') {
+    f(0x421e2a, 28, 50, 37, 51, 45, 47, 43, 51, 37, 53, 31, 52);
+    l(shine, 34, 54, 39, 54);
+  } else if (mouth === 'parted') {
+    g(lip, 0x421e2a, 29, 50, 32, 48, 40, 48, 43, 50, 40, 53, 32, 53);
+    l(chalk, 32, 49, 40, 49);
+    l(shine, 34, 55, 38, 55);
+  } else if (brace && !a.beard) {
     // Set the jaw and pull the corners down on impact.
     g(lip, 0x421e2a, 28, 51, 31, 48, 41, 48, 45, 51, 44, 53, 40, 52, 34, 52, 29, 53);
     f(chalk, 30, 51, 33, 49, 41, 49, 43, 51, 38, 50, 34, 51);
     l(ss, 32, 54, 39, 54);
-  } else if (!a.beard) {
+  } else if (!a.beard || mouth === 'smile') {
     g(lip, 0x421e2a, 26, 47, 31, 48, 39, 48, 45, 47, 44, 51, 41, 54, 33, 55, 29, 53, 27, 49);
     f(0xfffcf4, 28, 48, 34, 49, 40, 49, 44, 48, 42, 50, 34, 50, 30, 49);
     l(0xc7bdce, 29, 49, 31, 50, 34, 50);
