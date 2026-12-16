@@ -198,12 +198,20 @@ and scripted selection are unchanged.
 
 The caller is the **intended** recipient, not a guarantee of a catch: the existing
 lane interception and handling/spill decisions remain at release/reception. Once
-the ball is in flight, readiness follows its actual receiver, including an
-interceptor. This deliberately scopes #672's broader "no ball elsewhere" wording;
+the ball is in flight, readiness follows the recorded attacking receiver.
+A defender reacts only when the interception is confirmed. This deliberately scopes #672's broader "no ball elsewhere" wording;
 the issue is referenced rather than closed as fully satisfied. Early commitment
 moves RNG timing, so it can change match results; `live.dhDecisionLeadTicks:0`
 keeps legacy decisions and recovery engine revision is 5. Harness comparison with
 main is required; this is not a presentation-only change.
+
+**Chibi receiver signal** ([#1419](https://github.com/ch-leon/nrl-sim/issues/1419)).
+The intended receiver turns his upper body towards the dummy half, keeping
+his feet on the recorded stride. A bent elbow leads into an open palm beside
+the head. The existing receiving window brings the hand down to meet the oval.
+Both trial sizes use the same two call poses. A seek rebuilds the pose from
+the current commitment and player positions. Pass selection, timing and ball
+ownership stay with the game.
 
 **Dummy-and-go** (first slice of #653). On an ordinary open-play carry before
 the last-tackle sequence, a carrier can shape to a legal receiver outside the

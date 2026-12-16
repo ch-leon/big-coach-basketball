@@ -1,4 +1,5 @@
 import type { BallFlightSnap, PlayerSnap, Snapshot } from '../../../match/core/snapshot';
+import { callingPass, flightPlayer } from '../../../match/view/handling';
 import { strideFor, tiredLevel, type PlayerPicture } from '../../../match/view/playerPicture';
 import { screenHeading, screenPlayerFacing } from '../../../match/view/screenFacing';
 import { hand, type Uniform } from './frame';
@@ -29,6 +30,17 @@ export function aim(p: PlayerPicture, person: Uniform, prev: Snapshot, cur: Snap
   // The take picture already faces the return. The last beat has tucked
   // the ball into that side, after reaching across it on the first two.
   if (p.action === 'intercept' && (p.frame === 3 || p.frame === 4)) return { ...p, turn: true };
+  // Face the actual dummy half while asking for the ball. The turn
+  // mirrors the upper body only, just as it does during the incoming pass.
+  if (p.action === 'call') {
+    const call = callingPass(cur);
+    if (!call || call.player.who !== p.who) return p;
+    const target = flightPlayer(cur, call.player);
+    const from = flightPlayer(cur, cur.passCall?.from);
+    if (!from || !target) return p;
+    const dx = screenHeading(from.x - target.x, from.y - target.y, dir).x;
+    return dx && p.left !== (dx < 0) ? { ...p, turn: true } : p;
+  }
   if (p.action !== 'receive' && p.action !== 'pass' && p.action !== 'catch') return p;
   const f = cur.ball.flight ?? (prev.tick + 1 === cur.tick && prev.ball.flight?.arrivesTick === cur.tick
     ? prev.ball.flight : undefined);

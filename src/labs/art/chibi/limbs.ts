@@ -182,6 +182,21 @@ export function fist(b: PixelBuffer, at: P, angle: number, c: Colour) {
   r(s[4], -6, -8, 2, 2);
 }
 
+/** A raised palm with a separate thumb and spread fingertips. The cupped
+ * hand used to take the pass reads as a fist this far above the shoulder. */
+export function callingHand(b: PixelBuffer, at: P, angle: number, c: Colour) {
+  const { g, f, l } = tools(b, 0, 0, turn(at, angle));
+  const s = c.skin;
+  g(s[2], s[0], -4, 2, -7, -3, -11, -9, -10, -12, -8, -12, -5, -9,
+    -7, -17, -5, -19, -3, -18, -1, -12, -1, -20, 2, -21, 3, -19, 3, -12,
+    6, -18, 8, -17, 8, -14, 6, -9, 10, -13, 12, -11, 8, -4, 4, 2);
+  f(s[3], -4, -7, -3, -11, 5, -10, 6, -5, 3, -1, -2, -1);
+  l(s[4], -9, -10, -6, -6, -4, -5);
+  l(s[4], -5, -16, -3, -10);
+  l(s[4], 1, -18, 1, -10);
+  l(s[1], -4, -3, -2, -6, 3, -7);
+}
+
 export function pointingHand(b: PixelBuffer, at: P, angle: number, c: Colour) {
   fist(b, at, angle, c);
   const { g, l } = tools(b, 0, 0, turn(at, angle));

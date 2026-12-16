@@ -141,11 +141,20 @@ function handle(q: CarryPose, p: PitchPicture) {
   reach(q.carry, sum(aim, -11 - spread, 7), -5 - 5 * cushion, 5 + 8 * cushion);
   q.nearHand = 'palm';
   q.nearAngle = taking ? -10 - 8 * (1 - reaching) : -30;
-  const guide = taking ? aim : target;
-  reach(q.free, sum(guide, 14 + spread, taking ? -3 : -6), 7 + 5 * cushion, 7 + 9 * cushion, 1 - reaching);
+  if (!taking) {
+    // Lower the signalling hand into the top of the catch. Keep the palm
+    // outside the cheek even in profile, with space for the arriving oval.
+    const waiting = p.frame === 0;
+    const guide = sum(target, side ? 18 : 22, waiting ? -15 : -6);
+    reach(q.free, guide, 3, waiting ? 10 : 7);
+    q.farHand = 'palm';
+    q.freeAngle = waiting ? -78 : 143;
+    return;
+  }
+  reach(q.free, sum(aim, 14, -3), 7 + 5 * cushion, 7 + 9 * cushion, 1 - reaching);
   if (reaching > .44) {
     q.farHand = 'palm';
-    q.freeAngle = taking ? 153 - 20 * cushion : 143;
+    q.freeAngle = 153 - 20 * cushion;
   } else q.freeAngle = handAngle(q.free);
 }
 
@@ -274,7 +283,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   const stride = p.strideFrame ?? -1;
   const running = stride >= 0;
   const beat = Math.max(0, stride % 6) * 2 + half;
-  const buildMotion = !p.movement && (p.action === 'run' || p.action === 'carry');
+  const buildMotion = !p.movement && (p.action === 'run' || p.action === 'carry' || p.action === 'call');
   const q: CarryPose = running ? carryStride(a, p.facing, beat, buildMotion) : stance(a, p.action === 'guard', p.facing);
   if (p.facing === 'side' && p.possession) profileTuck(q);
   const move = p.movement;
@@ -350,11 +359,25 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     }
   }
   if (p.action === 'call') {
+    // Lift from the elbow, then show the open hand beside the head.
+    // Keep the other arm bent in front, ready to take the pass.
+    const high = p.frame > 0;
+    const profile = p.facing === 'side';
+    turnShoulders(q, p.facing, high ? -4 : -2, -1, high ? -9 : -5);
     const far = q.free.shoulder;
-    q.free.elbow = sum(far, 15, 0);
-    q.free.wrist = sum(far, 22, -14 - p.frame * 6);
-    q.freeAngle = -78;
-    q.farHand = 'palm';
+    q.free.elbow = sum(far, profile ? 24 : 19, high ? -11 : -3);
+    q.free.wrist = sum(far, (profile ? 9 : 0) + (high ? 27 : 33), high ? -31 : -18);
+    q.freeAngle = high ? 12 : 35;
+    q.farHand = 'signal';
+    if (p.facing === 'back') {
+      // The inside arm stays beside the shirt number as the torso opens.
+      reach(q.carry, sum(q.carry.shoulder, -5, high ? 24 : 29), -7, 2);
+      q.nearAngle = handAngle(q.carry);
+    } else {
+      reach(q.carry, sum(q.carry.shoulder, profile ? 24 : 19, high ? 19 : 25), -10, 6);
+      q.nearHand = 'palm';
+      q.nearAngle = high ? -38 : -12;
+    }
   }
   if (p.action === 'guard') {
     // The recorded close-range frame checks the stride. Shift toward the
