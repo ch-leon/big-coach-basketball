@@ -108,6 +108,8 @@ What's in the game, with the PR that added each.
 
 - **Spot the halves and hookers.** In the chibi match trial, hookers drive low and halfbacks run upright with a shoulder turn. Moving a player into another position on your team sheet keeps their own running style. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)
 
+- **Set for the tackle.** In the chibi trial, defenders bend their knees over planted boots at the ruck and shift their weight as the ball clears. As the runner closes, watch the guard sink over the leading foot and lift an open hand.
+
 - **Roguelite decks.** New Local and Academy careers remember their starting card catalogue. Loading an older career keeps its original pack, offers and library eligibility. [#1290](https://github.com/ch-leon/nrl-sim/issues/1290)
 
 - **What’s new.** Returning players see the latest release notes once after an update. Settings lists every release. [#1186](https://github.com/ch-leon/nrl-sim/issues/1186)

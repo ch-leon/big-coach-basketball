@@ -347,20 +347,38 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
       q.freeAngle = handAngle(q.free) - 90;
     }
   }
-  if (p.action === 'call' || p.action === 'guard') {
-    const calling = p.action === 'call';
+  if (p.action === 'call') {
     const far = q.free.shoulder;
-    q.free.elbow = sum(far, 15, calling ? 0 : 8);
-    q.free.wrist = sum(far, calling ? 22 : 20 + p.frame * 5, calling ? -14 - p.frame * 6 : -5);
-    q.freeAngle = calling ? -78 : -20;
+    q.free.elbow = sum(far, 15, 0);
+    q.free.wrist = sum(far, 22, -14 - p.frame * 6);
+    q.freeAngle = -78;
     q.farHand = 'palm';
-    if (!calling) {
-      const near = q.carry.shoulder;
-      q.carry.elbow = sum(near, -4, 14);
-      q.carry.wrist = sum(near, 12 + p.frame * 5, 8);
-      q.nearAngle = -20;
-      q.nearHand = 'palm';
+  }
+  if (p.action === 'guard') {
+    // The recorded close-range frame checks the stride. Shift toward the
+    // lower boot without changing either foot's recorded contact.
+    const close = p.frame > 0;
+    const support = q.near.ankle[1] >= q.far.ankle[1] ? q.near : q.far;
+    const shift = (support.ankle[0] - q.hip[0]) * (close ? .25 : .15);
+    const drop = close ? 8 : 5;
+    const lean = p.facing === 'side' ? (close ? 6 : 4) : 2;
+    q.hip = sum(q.hip, shift, drop);
+    for (const leg of [q.near, q.far]) {
+      leg.hip = sum(leg.hip, shift, drop);
+      leg.knee = sum(leg.knee, shift * .5 + lean, drop * .45);
     }
+    q.neck = sum(q.neck, shift + lean, drop);
+    q.carry.shoulder = sum(q.carry.shoulder, shift + lean, drop + 3);
+    q.free.shoulder = sum(q.free.shoulder, shift + lean, drop - 3);
+    const near = q.carry.shoulder;
+    const far = q.free.shoulder;
+    q.carry.elbow = sum(near, -7, 18);
+    q.carry.wrist = sum(near, close ? 14 : 10, 13);
+    q.free.elbow = sum(far, 13, 12);
+    q.free.wrist = sum(far, close ? 30 : 23, close ? -10 : -3);
+    q.nearHand = q.farHand = 'palm';
+    q.nearAngle = -28;
+    q.freeAngle = close ? -63 : -52;
   }
   if (running && a.runningRole && !p.movement && (p.action === 'run' || p.action === 'carry')) {
     specialistStride(q, a.runningRole, p.possession, pace);
