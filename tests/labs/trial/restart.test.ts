@@ -86,6 +86,29 @@ describe('trial tackle and restart', () => {
     }
   });
 
+  it('lifts the hands clear before the studs rake back over the visible ball', () => {
+    for (const wearer of [blue, red]) for (const facing of ['front', 'back', 'side'] as const) {
+      const poses = Array.from({ length: 6 }, (_, frame) => matchPose(wearer.look, { ...get('ptb', frame), facing }, 0));
+      expect(poses[2]!.headAngle).toBeGreaterThan(poses[0]!.headAngle!);
+      expect(poses[2]!.carry.wrist[1]).toBeGreaterThan(poses[2]!.centre[1]);
+      for (const frame of [3, 4, 5]) {
+        const q = poses[frame]!;
+        const previous = poses[frame - 1]!;
+        expect(q.near.ankle[0]).toBeLessThan(previous.near.ankle[0]);
+        expect(q.near.knee[1]).toBeLessThan(q.near.ankle[1]);
+        // In the 4× pose the studs extend ten texels below the ankle.
+        expect(Math.abs(q.near.ankle[1] + 10 - (q.centre[1] - 11))).toBeLessThanOrEqual(3);
+        for (const arm of [q.carry, q.free]) expect(arm.wrist[1]).toBeLessThan(q.centre[1] - 18);
+        const pic = { ...get('ptb', frame), facing };
+        const withBall = drawFrame(wearer, pic, 0, 88);
+        const without = drawFrame(wearer, { ...pic, possession: false }, 0, 88);
+        const visible = new Uint32Array(withBall.data.buffer);
+        const empty = new Uint32Array(without.data.buffer);
+        expect(visible.filter((pixel, i) => pixel !== empty[i]).length).toBeGreaterThan(100);
+      }
+    }
+  });
+
   it('picks up at the feet in either direction and arrives on the regular carry before release', () => {
     for (const wearer of [blue, red]) for (const left of [true, false]) {
       const states = [0,1,2,3,4,5].map(f => hand(wearer, get('dummyHalf', f, left), 0));
