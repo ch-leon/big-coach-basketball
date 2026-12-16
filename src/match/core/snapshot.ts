@@ -87,7 +87,11 @@ export interface PlayerSnap {
   caughtTick?: number;
   /** Presentation facts only; deadlines and outcomes still belong to the sim. */
   step?: StepSnap;
-  kick?: { startedTick: number; strikeTick: number; untilTick: number; kind: 'punt' | 'grubber' | 'drop' };
+  kick?: {
+    startedTick: number; strikeTick: number; untilTick: number; kind: 'punt' | 'grubber' | 'drop';
+    /** On kick-offs and goal-line drop-outs the approach heading can still point back at the mark. */
+    restartDir?: 1 | -1;
+  };
   /**
    * A shot at goal (#669), on the kicker from the tick he is on his spot (`readyTick`) to the end of the
    * conversion: the tick the boot meets the ball (the kick's `startedTick` and `strikeTick`) and the way

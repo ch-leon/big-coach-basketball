@@ -227,6 +227,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
     const b = this.ball; const ph = this.phase;
     const live = ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck';
     const scorer = ph.kind === 'try' ? this.players[ph.scorer] : undefined;
+    // The kick-off flag can outlive its flight. Only the kick that opened
+    // this play inherits the restart direction after the pending kick clears.
+    const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
+      && b.via === 'kick' && b.t0 === this.phaseSince ? this.players[this.lastKicker] : undefined;
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;
       const goal = this.pendingGoal && this.players[this.pendingGoal.kicker] === p ? this.pendingGoal : null;
@@ -236,6 +240,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
         strikeTick: pending?.at ?? goal?.at ?? (b.kind === 'flight' && b.via === 'kick' ? b.t0 : startedTick + LIVE.kickContactTicks),
         kind: pending?.kind === 'grubber' || (!pending && b.kind === 'flight' && b.bounces > 0) ? 'grubber'
           : goal || this.goalUp || ph.kind === 'conversion' ? 'drop' : 'punt',
+        ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
       const step = p.visualStep;
       const stepping = live && step && this.tick < step.untilTick && this.onField(p) && (step.role === 'carrier'

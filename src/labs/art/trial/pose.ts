@@ -17,6 +17,8 @@ export interface PitchPicture extends PlayerPicture {
   sole?: P;
   stop?: 'near' | 'far';
   followThrough?: true;
+  restartKick?: true;
+  kickLanding?: true;
   runUp?: 1 | 2;
   scoreAge?: number;
   scoreEntry?: { action: 'carry' | 'airCatch' | 'catch'; frame: number; beat: number; turn: boolean };

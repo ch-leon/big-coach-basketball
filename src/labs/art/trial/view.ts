@@ -207,7 +207,7 @@ class Drawing {
       const watching = watchKick(handling, player, this.snapshot, this.screenDir);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
-      r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick), player, this.snapshot, this.screenDir);
+      r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
     }

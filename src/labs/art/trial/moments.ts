@@ -1,5 +1,4 @@
 import { MOMENT_ACTIONS, momentPoseAt, TEE, TEED_BALL, TEE_X, type MomentAction } from '../../../art/match/moments';
-import { scrumPoseAt } from '../../../art/match/ruck';
 import { CENTRE, FOOT, PAINT_FOOT, WIDTH } from '../../../art/prototype/player';
 import type { PlayerPicture } from '../../../match/view/playerPicture';
 import { stance, type CarryPose } from '../chibi/carry';
@@ -8,6 +7,9 @@ import { sum, type PixelBuffer, type P } from '../chibi/ink';
 import { turn } from '../chibi/limbs';
 import { profileTuck } from './plant';
 import type { PitchPicture } from './pose';
+import { puntPose } from './punt';
+import { restartPose } from './restart';
+import { scrumPose } from './scrum';
 import { STRIKE, type Strike } from './strike';
 
 const moments: ReadonlySet<string> = new Set(MOMENT_ACTIONS);
@@ -90,8 +92,8 @@ export function palmOff(q: CarryPose, p: PlayerPicture) {
  * Plant the far foot. Swing the toe into the lower rear edge of the oval
  * before the leg rises. A grubber follows through low along the grass.
  */
-function strike(q: CarryPose, kind: Strike, frame: number, through: boolean) {
-  const low = kind === 'grubberKick', punt = kind === 'kick';
+function strike(q: CarryPose, kind: Exclude<Strike, 'kick'>, frame: number, through: boolean) {
+  const low = kind === 'grubberKick';
   const leg = q.near;
   const contact = STRIKE[kind];
   const at: P = [4 * (CENTRE + contact.x), 4 * (FOOT + contact.y)];
@@ -119,15 +121,15 @@ function strike(q: CarryPose, kind: Strike, frame: number, through: boolean) {
   }
   q.centre = at;
   if (frame === 3 && !through) {
-    leg.angle = low ? -5 : punt ? -24 : -14;
+    leg.angle = low ? -5 : -14;
     const toe = turn([0, 0], leg.angle)(18, 3);
     leg.ankle = sum(at, -11 - toe[0], 4 - toe[1]);
     leg.knee = [95, low ? 119 : 114];
     q.headAngle = 8;
   } else if (frame === 3) {
-    leg.ankle = low ? [110, 128] : punt ? [116, 96] : [115, 112];
-    leg.angle = low ? -9 : punt ? -47 : -29;
-    leg.knee = [101, low ? 116 : punt ? 96 : 106];
+    leg.ankle = low ? [110, 128] : [115, 112];
+    leg.angle = low ? -9 : -29;
+    leg.knee = [101, low ? 116 : 106];
     q.headAngle = -8;
   } else if (frame === 4) {
     leg.ankle = [101, low ? 135 : 123];
@@ -165,10 +167,11 @@ function runUp(q: CarryPose, beat: 1 | 2) {
  */
 export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefined {
   const { action, frame, possession } = p;
-  const bind = action === 'scrumBind' || action === 'scrumHook';
+  if (action === 'scrumBind' || action === 'scrumHook') return scrumPose(look, p);
+  if (action === 'quickTap') return restartPose(look, p);
+  if (action === 'kick') return puntPose(look, p);
   const down = action === 'down';
-  const sample = bind ? { ...scrumPoseAt(action, frame), tilt: 24 } :
-    down ? momentPoseAt('dive', 5, possession) : isMoment(action) ? momentPoseAt(action, frame, possession) : null;
+  const sample = down ? momentPoseAt('dive', 5, possession) : isMoment(action) ? momentPoseAt(action, frame, possession) : null;
   if (!sample) return;
   const { tilt, pose: body } = sample;
   const falling = Math.max(0, Math.cos(tilt * Math.PI / 180));
@@ -190,18 +193,18 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
     centre[1] = 4 * (FOOT + STRIKE.teeKick.y);
   }
   const diving = down || action === 'dive' || action === 'tryRise';
-  const kicking = action === 'kick' || action === 'grubberKick' || action === 'dropKick' || action === 'teeKick';
+  const kicking = action === 'grubberKick' || action === 'dropKick' || action === 'teeKick';
   const frontFoot = point(body.foot), backFoot = point(body.farFoot);
   const nearHand = point(sample.near, stature);
   const farHand = point(sample.far, stature);
   // Keep the near fingers on the bottom edge of the oval. During a try
   // one palm reaches for the ground as the other brings the ball back up.
-  if (possession && !goal && (diving || action === 'quickTap')) {
-    nearHand[0] = centre[0] + (diving ? -11 : 9);
-    nearHand[1] = centre[1] + (diving ? -8 : -3);
+  if (possession && diving) {
+    nearHand[0] = centre[0] - 11;
+    nearHand[1] = centre[1] - 8;
   }
   const lifted = action === 'celebrate' || action === 'fistPump' || action === 'chestBump';
-  const handsOpen = !!possession || bind || diving || action === 'groundPickup' || action === 'point' || action === 'celebrate';
+  const handsOpen = !!possession || diving || action === 'groundPickup' || action === 'point' || action === 'celebrate';
   if (lifted && frame > 0) {
     nearHand[0] += 11;
     if (!possession) farHand[0] -= 11;

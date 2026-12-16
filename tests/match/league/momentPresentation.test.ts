@@ -11,6 +11,7 @@ describe('moment presentation facts', () => {
     const opts = { length: { halves: 2 as const, halfMinutes: 7 } };
     const sim = new LiveSim(home, away, 2, opts); const control = new LiveSim(home, away, 2, opts);
     const found = new Set<string>();
+    const restarts = new Map<number, number>();
     // Seed 2 under current rules (engine revision 27) has every kind below. Seed 1 now hits a penalty punt struck while the ball is still held, which this check does not cover.
     while (!sim.finished) {
       sim.step(); control.step();
@@ -20,6 +21,15 @@ describe('moment presentation facts', () => {
         const picture = playerPicture(p, p, s.tick, s.ball.holder, 1);
         if (p.kick) {
           found.add(p.kick.kind);
+          const k = p.kick;
+          if (s.phase?.kind === 'restart') {
+            expect(k.restartDir).toBeDefined();
+            restarts.set(k.strikeTick, k.restartDir!);
+          }
+          expect(k.restartDir).toBe(restarts.get(k.strikeTick));
+          if (s.tick === k.strikeTick && k.restartDir) {
+            expect(Math.sign(s.ball.flight!.to.x - s.ball.flight!.from.x)).toBe(k.restartDir);
+          }
           if (s.tick === p.kick.strikeTick) {
             expect(s.ball.holder).toBeNull(); expect(picture.frame).toBe(3);
           }
@@ -36,6 +46,7 @@ describe('moment presentation facts', () => {
         }
       }
     }
+    expect(restarts.size).toBeGreaterThan(0);
     expect(found).toEqual(new Set(['punt', 'high', 'grubber', 'try', 'rise', 'drop']));
     const facts = (seed: number): Set<string> => {
       const match = new LiveSim(home, away, seed, opts);

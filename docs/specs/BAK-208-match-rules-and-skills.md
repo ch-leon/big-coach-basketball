@@ -449,6 +449,16 @@ a tackle. An interchange, a coach's attack call, manual control or a playable se
 takes priority. Kicks for touch and 40/20s use their ordinary tap. The boot touch, gather,
 pop-up and commentary mark the quick restart.
 
+**Chibi restart pictures** ([#1422](https://github.com/ch-leon/nrl-sim/issues/1422)).
+Both trial sizes use the recorded bind and hook. The loose ball rolls to
+the winning half, who may pass on the collection tick. Only a recorded quick
+tap gets the drop, toe touch, gather and drive before the normal carry.
+Kick-offs and goal-line drop-outs use the kicking side's direction through
+the follow-through, even when the player walked back to the mark. The oval
+touches the turf before contact. An open-play punt drops directly to the boot.
+In both cases the leg extends after the ball clears and lowers before the next stride.
+The strike, coach windows and return to play keep their simulation ticks.
+
 **The grubber race** (E #99, 28 Oct): a grubber that comes to rest in the in-goal is raced
 for by each side's quickest man to it. His time to the ball decides it and the bounce adds up
 to 0.45 s of luck either way; only the winner's side can take it. The attacker first is a

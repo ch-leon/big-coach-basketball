@@ -4,7 +4,7 @@ import { appearanceFor, CENTRE, FOOT } from '../../../src/art/prototype/player';
 import { turn } from '../../../src/labs/art/chibi/limbs';
 import { drawFrame, frameKey, hand, uniform } from '../../../src/labs/art/trial/frame';
 import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
-import { bootRelease, kickBeat, STRIKE, type Strike } from '../../../src/labs/art/trial/strike';
+import { bootRelease, kickBeat, RESTART_STRIKE, STRIKE, type Strike } from '../../../src/labs/art/trial/strike';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
 import { toFieldPt } from '../../../src/match/core/field';
 import { fieldToWorldPoint } from '../../../src/scenes/matchField';
@@ -51,6 +51,43 @@ describe('trial kick at the boot', () => {
         expect(a.data.some((v, i) => v !== b.data[i])).toBe(true);
       }
     }
+  });
+
+  it.each([1, -1] as const)('drops a restart to turf, clears the knee and steps down (mirror %s)', dir => {
+    // The player has approached the mark facing the opposite way.
+    const kicker: PlayerSnap = { who: 'A', slot: 0, side: 'home', ...from, pose: 'kick', headX: 1, speed: 0,
+      kick: { kind: 'punt', restartDir: -1, strikeTick: 30, startedTick: 27, untilTick: 35 } };
+    const beats = [0, 1, 2, 3, 3, 4, 4, 5].map((frame, i) => kickBeat(picture('kick', frame), kicker, 27 + i, dir));
+    expect(beats.every(p => p.facing === 'back' && p.left === (dir === 1))).toBe(true);
+    const poses = beats.map(p => matchPose(player.look, p, 0));
+    const drop = poses[2]!, strike = poses[3]!, drive = poses[4]!, rise = poses[5]!, recover = poses[6]!;
+    expect(drop.centre[1] + 18).toBe(4 * FOOT);
+    expect(drop.centre[1]).toBeGreaterThan(strike.centre[1]);
+    expect(drop.neck[0]).toBeGreaterThan(drop.hip[0]);
+    const toe = turn(strike.near.ankle, strike.near.angle)(18, 3);
+    expect(toe[0]).toBeCloseTo(strike.centre[0] - 11);
+    expect(toe[1]).toBeCloseTo(strike.centre[1] + 4);
+    expect(poses.slice(0, 7).map(q => q.far.ankle)).toEqual(Array(7).fill(drop.far.ankle));
+    expect(drive.near.ankle[1]).toBeLessThan(strike.near.ankle[1]);
+    expect(drive.near.ankle[1]).toBeGreaterThan(drive.hip[1]);
+    expect(rise.neck[0]).toBeLessThan(rise.hip[0]);
+    expect(rise.free.wrist[0]).toBeLessThan(rise.free.shoulder[0] - 25);
+    expect(rise.carry.wrist[0]).toBeLessThan(rise.near.knee[0]);
+    expect(rise.near.ankle[1]).toBeLessThan(rise.hip[1]);
+    expect(recover.near.ankle[1]).toBeGreaterThan(drive.near.ankle[1]);
+    for (const size of [44, 88] as const) {
+      expect(new Set(beats.map(p => frameKey(player, p, 0, size))).size).toBe(8);
+      const { restartKick: _restart, ...punt } = beats[2]!;
+      expect(frameKey(player, beats[2]!, 0, size)).not.toBe(frameKey(player, punt, 0, size));
+    }
+    const snap: Snapshot = { players: [kicker], label: '', tick: 30, events: [], ball: {
+      ...from, holder: null, lift: .4, flight: { via: 'kick', from, to: { x: 20, y: 24 }, fromLift: .4, startedTick: 30, arrivesTick: 55 },
+    } };
+    const offset = hand(player, beats[3]!, 0);
+    expect(offset).toEqual({ x: -dir * RESTART_STRIKE.x, y: RESTART_STRIKE.y });
+    expect(bootRelease(snap, snap, 1, dir, project)).toEqual({
+      x: Math.round(foot.x) + offset.x, y: Math.round(foot.y) + offset.y,
+    });
   });
 
   it('runs in and plants without moving the ball on the tee or replaying the strike', () => {
