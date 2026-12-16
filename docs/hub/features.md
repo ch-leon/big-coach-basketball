@@ -132,6 +132,8 @@ What's in the game, with the PR that added each.
 
 - **Your first day in Local.** Pick a real facility and sign a player in either order. The game saves each choice before it offers the one-off unlock. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
 
+- **Contest a high kick.** In the chibi trial the chaser leads with a shoulder while the receiver lifts a knee. Both reach with open hands and bend their legs as they land.
+
 - **Saturday under lights.** Coach a live Nines Grand Final with the Reapers side you picked. Make the calls at full speed, get Mick’s read at half-time and take his phone call after the board’s verdict. [#1326](https://github.com/ch-leon/nrl-sim/issues/1326)
 
 
