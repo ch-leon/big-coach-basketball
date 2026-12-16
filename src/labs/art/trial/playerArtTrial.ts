@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { setKitPreviewArt } from '../../../art/kitPreview';
+import { kitPreviewRenderer } from './kitPreview';
 import type { MatchArt } from '../../../scenes/MatchScene';
 import { getState } from '../../../core/state';
 import { LiveView } from '../../../match/view/liveView';
@@ -65,6 +67,7 @@ export function artTrial(value: Choice) {
 
 /** A scheduled game has the normal HUD and no lab controls. */
 export function clubArt(size: 44 | 88): MatchArt {
+  setKitPreviewArt(kitPreviewRenderer(size));
   return {
     onStep: watchRoll,
     createView(scene, sheets) {

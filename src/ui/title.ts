@@ -25,7 +25,12 @@ import {
   DEFAULT_DIFFICULTY, DEFAULT_PLAYER_COLORS, DIFFICULTIES, PLAYER_PRIMARY_COLORS,
   PLAYER_SECONDARY_COLORS, isValidColorPair, type Difficulty,
 } from '../config';
-import { kitFromColors } from '../art/match/kit';
+import { defaultKitDesign, kitFromDesign, type Kit } from '../art/match/kit';
+import { kitPreviewArt } from '../art/kitPreview';
+import { appearanceFor } from '../art/prototype/player';
+import { CAPTAIN_ID, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
+import { profileAppearanceKey } from '../data/playerAppearance';
+import { LINEUP_SLOTS } from '../systems/lineup';
 import { LOOKS, drawPlayerFrame } from '../art/match/players';
 import { encodeCanvas } from '../art/portrait';
 import { PLAYER_ID } from '../systems/fixtures';
@@ -271,10 +276,18 @@ ${MOTION_CSS}
 .nrl-title-kit img { width: 112px; height: 120px; image-rendering: pixelated; }
 .nrl-title-kit-name { max-width: 100%; font-family: 'Oswald', 'Arial Narrow', sans-serif; font-size: 1rem; font-weight: 700; line-height: 1.15;
   letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.nrl-title-panel-club[data-kit-pair] { grid-template-columns: clamp(8rem, 26vw, 15rem) minmax(0, 1fr); }
+.nrl-title-kit-pair { display: grid; width: 100%; max-width: clamp(152px, 68vh, 308px); grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 10px; overflow: hidden; }
+.nrl-title-kit-view { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.nrl-title-kit .nrl-title-kit-pair img { display: block; width: 100%; height: clamp(76px, 34vh, 154px); object-fit: cover; background: linear-gradient(#407950 86%, #326541 86%); }
+.nrl-title-kit-side { font-size: 0.625rem; color: ${C.text2}; }
 .nrl-title-kit-note { font-size: 0.6875rem; color: ${C.muted}; }
 /* The names and colours scroll on short phones. A drag past the list's end stays in the list (#609):
    chained to the screen, it slid BACK and the heading off the top. */
 .nrl-title-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
+@media (min-width: 810px) {
+  .nrl-title-panel-club[data-kit-pair] .nrl-title-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+}
 .nrl-title-names, .nrl-title-colours { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .nrl-title-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nrl-title-swatches { --nrl-sw: 32px; display: flex; flex-wrap: wrap; gap: 10px; max-width: calc(var(--nrl-sw) * 4 + 30px); }
@@ -291,6 +304,7 @@ ${MOTION_CSS}
 .nrl-title-panel-start { display: flex; flex-direction: column; gap: 10px; }
 .nrl-title-summary { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 14px; border-radius: 14px; background: ${C.navy}; border: 1px solid ${C.line}; }
 .nrl-title-summary img { width: 48px; height: 52px; flex: 0 0 auto; image-rendering: pixelated; }
+.nrl-title-summary .nrl-title-summary-kit-trial { object-fit: contain; }
 .nrl-title-summary-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nrl-title-summary-name { font-family: 'Oswald', 'Arial Narrow', sans-serif; font-size: 1.25rem; font-weight: 700; line-height: 1.15; letter-spacing: 0.03em;
   text-transform: uppercase; overflow-wrap: anywhere; }
@@ -337,6 +351,10 @@ ${MOTION_CSS}
   /* The jersey gives its column to the names and colours; it is on the Start step's card. */
   .nrl-title-panel-club { grid-template-columns: minmax(0, 1fr); }
   .nrl-title-kit { display: none; }
+  .nrl-title-panel-club[data-kit-pair] { grid-template-columns: minmax(7rem, 20vw) minmax(0, 1fr); gap: 8px; }
+  .nrl-title-panel-club[data-kit-pair] .nrl-title-kit { display: flex; padding: 4px; }
+  .nrl-title-kit-pair { max-width: 128px; }
+  .nrl-title-kit .nrl-title-kit-pair img { height: 64px; }
   .nrl-title-summary img { display: none; }
 }
 /* An iPhone SE on its side (568×320): the build label follows the page instead of sitting in the corner
@@ -355,9 +373,11 @@ ${MOTION_CSS}
   .nrl-title-main-slots { flex-direction: column; align-items: stretch; gap: 16px; }
   .nrl-title-brand { flex: 0 0 auto; }
   .nrl-title-side { flex: 0 0 auto; }
-  .nrl-title-panel-club { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .nrl-title-panel-club, .nrl-title-panel-club[data-kit-pair] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .nrl-title-kit { flex-direction: row; }
   .nrl-title-kit img { width: 48px; height: 52px; }
+  .nrl-title-kit-pair { width: min(100%, 8rem); }
+  .nrl-title-kit .nrl-title-kit-pair img { height: 54px; }
   .nrl-title-details { grid-template-columns: minmax(0, 1fr); }
   .nrl-title-difs { flex-direction: column; }
 }
@@ -410,9 +430,9 @@ export function titleHeading(brand: Brand = BRAND): HTMLElement[] {
 }
 
 /** The jersey a club in these colours runs out in, as an image URL ('' without a canvas). */
-function jerseyUrl(colors: [string, string]): string {
+function jerseyUrl(kit: Kit): string {
   try {
-    return encodeCanvas(drawPlayerFrame(kitFromColors(colors, PLAYER_ID), LOOKS[0]!, 'idle', 0));
+    return encodeCanvas(drawPlayerFrame(kit, LOOKS[0]!, 'idle', 0));
   } catch {
     return '';
   }
@@ -856,7 +876,30 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const kit = mk('figure', 'nrl-title-kit');
       const jersey = mk('img', 'nrl-title-jersey');
       jersey.setAttribute('alt', 'Your jersey');
-      kit.appendChild(jersey);
+      const previewArt = kitPreviewArt();
+      const captain = previewArt && OPENING_CATALOGUE.find((player) => player.id === CAPTAIN_ID);
+      // Use the opening captain in his natural slot to model the new kit.
+      const sample = captain && {
+        look: appearanceFor(profileAppearanceKey(captain.id), captain.position),
+        number: LINEUP_SLOTS.indexOf(captain.position) + 1,
+      };
+      const jerseyBack = mk('img', 'nrl-title-jersey');
+      if (sample) {
+        clubPanel.setAttribute('data-kit-pair', '');
+        const pair = mk('div', 'nrl-title-kit-pair');
+        for (const [view, image] of [['Front', jersey], ['Back', jerseyBack]] as const) {
+          const side = mk('div', 'nrl-title-kit-view');
+          image.setAttribute('alt', `Your jersey, ${view.toLowerCase()} view`);
+          side.appendChild(image);
+          const label = mk('span', 'nrl-title-kit-side', view);
+          label.setAttribute('aria-hidden', 'true');
+          side.appendChild(label);
+          pair.appendChild(side);
+        }
+        kit.appendChild(pair);
+      } else {
+        kit.appendChild(jersey);
+      }
       const kitName = mk('figcaption', 'nrl-title-kit-name');
       kit.appendChild(kitName);
       kit.appendChild(mk('span', 'nrl-title-kit-note', 'Colours are for looks only'));
@@ -951,7 +994,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       // ── 2 Start: the club in a card, difficulty. A new club is a League career.
       const startPanel = panel(2, 'nrl-title-panel-start');
       const summary = mk('div', 'nrl-title-summary');
-      const summaryKit = mk('img', '');
+      const summaryKit = mk('img', sample ? 'nrl-title-summary-kit-trial' : '');
       summaryKit.setAttribute('alt', '');
       summary.appendChild(summaryKit);
       const summaryText = mk('div', 'nrl-title-summary-text');
@@ -1156,8 +1199,13 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         });
         for (const [d, b] of diffButtons) b.setAttribute('aria-pressed', String(d === difficulty));
         blurb.textContent = DIFFICULTY_BLURB[difficulty];
-        const url = jerseyUrl([primary, secondary]);
+        const newKit = kitFromDesign(primary, defaultKitDesign([primary, secondary], PLAYER_ID));
+        const url = sample && previewArt ? previewArt(sample.look, newKit, sample.number, 'front') : jerseyUrl(newKit);
         if (url) { jersey.setAttribute('src', url); summaryKit.setAttribute('src', url); }
+        if (sample && previewArt) {
+          const back = previewArt(sample.look, newKit, sample.number, 'back');
+          if (back) jerseyBack.setAttribute('src', back);
+        }
         showNames();
       };
 

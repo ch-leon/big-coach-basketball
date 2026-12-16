@@ -9,8 +9,9 @@
 import { getState, setState, type GameState } from '../../core/state';
 import {
   CLASH_DISTANCE, KIT_PATTERNS, colorDistance, defaultKitDesign, kitFromDesign, setKitDesign,
-  type KitDesign, type KitPattern,
+  type Kit, type KitDesign, type KitPattern,
 } from '../../art/match/kit';
+import { kitPreviewArt } from '../../art/kitPreview';
 import { hexToInt } from '../../art/pixel';
 import { appearanceFor, drawPrototypePlayer } from '../../art/prototype/player';
 import { encodeCanvas, portraitDataUrl } from '../../art/portrait';
@@ -24,6 +25,7 @@ import { button, closeScreen, el, openModal, segmented } from '../dom';
 import { changeKit, renameClub } from '../../systems/rename';
 import { save as saveGame } from '../../core/save';
 import { nameField } from '../rename';
+import { squadNumbers } from './player';
 
 export const PATTERN_LABELS: Record<KitPattern, string> = {
   plain: 'Plain', v: 'V', hoops: 'Hoops', sleeves: 'Sleeves', stripes: 'Stripes',
@@ -76,12 +78,26 @@ export function openKitDesigner(): HTMLElement {
   const state = getState();
   const [primary] = clubColors(state);
   let draft = startingDesign(state);
-  const star = [...state.squad].sort((a, b) => overallRating(b) - overallRating(a))[0];
+  const chibi = kitPreviewArt();
+  const numbers = chibi ? squadNumbers(state) : undefined;
+  const ranked = [...state.squad].sort((a, b) => overallRating(b) - overallRating(a));
+  const selected = ranked.find((p) => numbers?.has(p.id));
+  const star = selected ?? ranked[0];
+  const number = selected && numbers?.get(selected.id);
   const playerKey = star?.appearanceKey ?? star?.id ?? 'kit';
   const look = appearanceFor(playerKey, star?.position);
 
   const preview = el('div', { class: 'nrl-kit-preview' });
   const controls = el('div', { class: 'nrl-kit-controls' });
+  const chibiPreview = chibi && number !== undefined ? chibi : undefined;
+  type Facing = 'front' | 'back';
+  const facing = chibiPreview ? segmented<Facing>([
+    { id: 'front', label: 'Front' }, { id: 'back', label: 'Back' },
+  ], 'front', (side) => {
+    preview.setAttribute('data-facing', side);
+    facing?.set(side);
+  }, { class: 'nrl-kit-facing', label: 'View of both kits' }) : undefined;
+  if (facing) preview.setAttribute('data-facing', 'front');
   // The club's name (#398): its own Save, kept across the designer's re-renders.
   let clubDraft = state.clubName;
   const clubNameRow = (): HTMLElement => nameField({
@@ -110,6 +126,27 @@ export function openKitDesigner(): HTMLElement {
   const renderPreview = (): void => {
     const home = kitFromDesign(primary, draft);
     const alt = kitFromDesign(primary, draft, true);
+    if (chibiPreview && number !== undefined) {
+      const figure = (kit: Kit, label: string, strip: string): HTMLElement =>
+        el('figure', { attrs: { 'data-kit-strip': strip } },
+          el('figcaption', { text: label }),
+          el('div', { class: 'nrl-kit-views' }, ...(['front', 'back'] as const).map((side) => {
+            const name = side === 'front' ? 'Front' : 'Back';
+            return el('div', { class: 'nrl-kit-view', attrs: { 'data-kit-view': side } },
+              spriteImg(chibiPreview(look, kit, number, side), 'nrl-kit-chibi',
+                `${name} of ${label.toLowerCase()} kit, player number ${number}`),
+              el('span', { class: 'nrl-kit-view-label', text: name }));
+          })),
+        );
+      preview.replaceChildren(
+        figure(home, 'Home', 'home'),
+        figure(alt, 'Alternate', 'alternate'),
+        el('figure', { class: 'nrl-kit-card' },
+          el('figcaption', { text: 'Card' }),
+          spriteImg(portraitDataUrl(star ?? playerKey, home), 'nrl-kit-portrait', 'Card portrait in home kit')),
+      );
+      return;
+    }
     preview.replaceChildren(
       el('figure', {}, spriteImg(encodeCanvas(drawPrototypePlayer(look, home, 'idle', 0)), 'nrl-kit-sprite', 'Home kit'), el('figcaption', { text: 'Home' })),
       el('figure', {}, spriteImg(encodeCanvas(drawPrototypePlayer(look, alt, 'idle', 0)), 'nrl-kit-sprite', 'Alternate kit'), el('figcaption', { text: 'Alternate' })),
@@ -172,12 +209,12 @@ export function openKitDesigner(): HTMLElement {
   });
 
   // #336: the preview and Save hold still beside the controls, which scroll.
-  const content = el('div', { class: 'nrl-kit' },
+  const content = el('div', { class: chibiPreview ? 'nrl-kit nrl-kit-art-trial' : 'nrl-kit' },
     el('div', { class: 'nrl-kit-head' },
       el('h2', { text: 'Kit & colours' }),
       el('p', { class: 'nrl-kit-note', text: 'Cosmetic only: kits never change how a match plays.' })),
     el('div', { class: 'nrl-kit-body' },
-      el('div', { class: 'nrl-kit-side' }, preview, el('div', { class: 'nrl-kit-actions' }, reset, save)),
+      el('div', { class: 'nrl-kit-side' }, preview, ...(facing ? [facing.el] : []), el('div', { class: 'nrl-kit-actions' }, reset, save)),
       controls),
   );
   render();

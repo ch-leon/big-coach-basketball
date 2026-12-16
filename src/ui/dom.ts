@@ -2047,6 +2047,39 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
   .nrl-kit-sprite { width: 48px; height: 52px; }
   .nrl-kit-portrait { width: 42px; image-rendering: auto; }
 }
+/* Crop the transparent sides of the square match tiles. Leave boots and hair in view. */
+.nrl-kit-art-trial .nrl-kit-row .nrl-seg { box-sizing: border-box; }
+.nrl-kit-art-trial .nrl-seg > .nrl-kit-pattern { padding-inline: 4px; min-width: 44px; font-size: 0.875rem; letter-spacing: 0.02em; }
+.nrl-kit-art-trial .nrl-kit-controls { padding-inline: 4px; }
+.nrl-kit-art-trial .nrl-kit-preview figure { justify-content: flex-start; gap: 2px; padding: 4px; }
+.nrl-kit-art-trial .nrl-kit-preview figcaption { color: var(--nrl-text); }
+.nrl-kit-views { display: flex; border-radius: 10px; overflow: hidden; }
+.nrl-kit-view { display: flex; flex-direction: column; align-items: center; }
+.nrl-kit-chibi { display: block; width: 80px; height: clamp(114px, 35vh, 134px); object-fit: cover; image-rendering: pixelated; background: linear-gradient(#407950 86%, #326541 86%); }
+.nrl-kit-view-label { margin-top: 4px; }
+.nrl-kit-art-trial .nrl-kit-portrait { width: 76px; image-rendering: pixelated; }
+.nrl-kit-card .nrl-kit-portrait { margin-block: auto; }
+.nrl-kit-art-trial .nrl-kit-facing { display: none; }
+@media (max-width: 740px) {
+  .nrl-kit-art-trial .nrl-kit-body { gap: 10px; }
+  .nrl-kit-chibi { height: clamp(98px, 33vh, 134px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 58px; }
+  .nrl-kit-art-trial .nrl-kit-facing { display: flex; }
+  .nrl-kit-facing .nrl-btn { flex: 1; min-height: 44px; }
+  .nrl-kit-preview[data-facing="front"] [data-kit-view="back"],
+  .nrl-kit-preview[data-facing="back"] [data-kit-view="front"],
+  .nrl-kit-view-label { display: none; }
+}
+@media (max-width: 540px) {
+  .nrl-kit-art-trial .nrl-kit-body { flex-direction: column; }
+  .nrl-kit-art-trial .nrl-kit-head { padding-inline-end: 44px; }
+  .nrl-kit-art-trial .nrl-kit-controls { flex: 1 1 auto; }
+}
+@media (max-height: 340px) {
+  .nrl-kit-art-trial .nrl-kit-preview { padding: 0; }
+  .nrl-kit-art-trial .nrl-kit-preview figure { padding-block: 2px; }
+  .nrl-kit-art-trial .nrl-kit-head { min-height: 36px; }
+}
 /* ── Guide, under Office (N7, #188, #344) ─────────────────────────────────── */
 /* SuperCOOKED Phase 6: a screen header (title, topic count, Replay at the right), then the topics as News-style rows
    beside the page. #206: only the topics and the page scroll; the header stays in view. */
