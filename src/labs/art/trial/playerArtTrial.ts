@@ -22,6 +22,8 @@ export function artTrial(value: Choice) {
   for (const [id, label] of [['cache', 'Reuse frames'], ['warm', 'Warm strides'], ['direct', 'Draw direct']]) {
     cache.append(el('option', { text: label, attrs: { value: id } }));
   }
+  const heads = el('option', { text: 'Reuse frames and heads', attrs: { value: 'heads' } });
+  cache.append(heads);
   const summary = el('span');
   const controls = el('div', { class: 'nrl-lab-row nrl-lab-more' }, 'Player art', picker, cache, summary);
   const createView: MatchArt['createView'] = (scene, sheets) => {
@@ -36,7 +38,10 @@ export function artTrial(value: Choice) {
     picker.disabled = false;
     const select = () => {
       cache.disabled = choice() === 'game';
-      view.drawing.select(choice(), { ...DEFAULTS, direct: cache.value === 'direct', warm: cache.value === 'warm' });
+      heads.disabled = choice() !== 88;
+      if (heads.disabled && cache.value === 'heads') cache.value = 'cache';
+      view.drawing.select(choice(), { ...DEFAULTS, direct: cache.value === 'direct',
+        warm: cache.value === 'warm', reuseHeads: cache.value === 'heads' });
     };
     picker.addEventListener('change', select);
     cache.addEventListener('change', select);

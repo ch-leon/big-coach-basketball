@@ -5,6 +5,9 @@ import type { Side } from '../../../match/core/snapshot';
 import type { TeamSheet } from '../../../sim/events';
 import { drawCarry, reflected } from '../chibi/carry';
 import { chibiLook, type ChibiLook, type Subject } from '../chibi/identity';
+import { head } from '../chibi/head';
+import { palette, type PixelBuffer } from '../chibi/ink';
+import type { FrameStore } from './store';
 import { tee } from './moments';
 import { centreOffset, matchPose, type PitchPicture } from './pose';
 
@@ -59,10 +62,25 @@ export function hand(person: Uniform, p: PitchPicture, half: number) {
   return centreOffset(matchPose(person.look, p, half), p.left !== !!p.turn);
 }
 
+export type HeadStore = FrameStore<{ pixels: PixelBuffer; bytes: number }>;
+
+/** Only ordinary actor tiles use this path. The uniform ID includes the full
+ * look and kit. Sway and brace are always off here, and the tilt is applied
+ * later to the body. Shared contact faces have their own expressions. */
+function actorHead(store: HeadStore, person: Uniform, p: PitchPicture) {
+  const key = person.id + '/' + p.facing + (p.blink ? '/blink' : '');
+  const hit = store.get(key);
+  if (hit) return hit.pixels;
+  const pixels = head(person.look, palette(person.look, person.kit), p.facing, 0, !!p.blink);
+  store.put(store.epoch, key, { pixels, bytes: pixels.data.byteLength });
+  return pixels;
+}
+
 /** Phaser mirrors the actor. Undo the study viewer's mirror after lettering so the number reads correctly. */
-export function drawFrame(person: Uniform, p: PitchPicture, half: number, size: Size) {
+export function drawFrame(person: Uniform, p: PitchPicture, half: number, size: Size, heads?: HeadStore) {
   const mirrorPrint = p.facing === 'back' && p.left;
   const { pixels } = drawCarry(person.look, {
+    ...(heads && size === 88 ? { face: actorHead(heads, person, p) } : {}),
     pose: matchPose(person.look, p, half), kit: person.kit, resolution: size,
     facing: p.facing, left: mirrorPrint, reverseLegs: !!p.turn, blink: !!p.blink,
     possession: p.possession && p.action !== 'goalRoutine' && p.action !== 'teeKick' && p.action !== 'highReach',

@@ -71,6 +71,8 @@ export interface CarryOptions {
   reverseLegs?: boolean;
   blink?: boolean;
   resolution: Resolution;
+  /** Optional fixture-local reuse of an unrotated, full-detail head. */
+  face?: PixelBuffer;
   facing?: Facing;
   left?: boolean;
   crouch?: boolean;
@@ -164,7 +166,7 @@ export function tiltedNumber(b: PixelBuffer, at: P, n: number, shirt: number, le
 
 /** Return all attachments in 44 × 42 match space, independent of texture resolution. */
 export function drawCarry(a: ChibiLook, {
-  resolution, pose, possession = true, reverseLegs = false, blink = false, facing = 'front', left = false, crouch = false, kit, piping, shorts,
+  resolution, pose, face: preparedFace, possession = true, reverseLegs = false, blink = false, facing = 'front', left = false, crouch = false, kit, piping, shorts,
 }: CarryOptions) {
   const { hip, neck, centre, near, far, carry, free } = pose ?? stance(a, crouch, facing);
   const out = new PixelBuffer(4 * WIDTH, 4 * HEIGHT);
@@ -190,7 +192,7 @@ export function drawCarry(a: ChibiLook, {
   upperArm(out, carry.shoulder, carry.elbow, c, a);
 
   const gaze = facing === 'side' ? -23 : facing === 'back' ? -28 : -26;
-  const face = resolution === 44 ? littleHead(a, c, facing, blink) : head(a, c, facing, 0, blink);
+  const face = resolution === 44 ? littleHead(a, c, facing, blink) : preparedFace ?? head(a, c, facing, 0, blink);
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
   else {
     const at = mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);

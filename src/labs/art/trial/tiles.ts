@@ -7,7 +7,7 @@ import { HEIGHT, WIDTH } from '../../../art/prototype/player';
 import type { PitchPicture } from './pose';
 import { MatchArtRegistry } from '../../../scenes/matchArt';
 import { readFrame, storeFrame, type StoredFrame } from './codec';
-import { drawFrame, frameKey, type Size, type Uniform } from './frame';
+import { drawFrame, frameKey, type HeadStore, type Size, type Uniform } from './frame';
 import { Primer } from './prime';
 import { inFront, overlap, reveal, soften, type Sight, type Surface } from './sight';
 import { FrameStore } from './store';
@@ -24,6 +24,7 @@ interface Tile {
 export interface TrialOptions {
   direct: boolean;
   warm: boolean;
+  reuseHeads?: boolean;
   items: number;
   bytes: number;
 }
@@ -35,6 +36,7 @@ export class Tiles {
   private readonly registry: MatchArtRegistry;
   private readonly slots = new Map<string, Tile>();
   readonly frames: FrameStore<StoredFrame>;
+  private readonly heads?: HeadStore;
   private readonly primer?: Primer;
   private uploaded = 0;
   private painted = 0;
@@ -50,7 +52,13 @@ export class Tiles {
 
   constructor(private readonly scene: Phaser.Scene, readonly size: Size, private readonly options: TrialOptions) {
     this.registry = new MatchArtRegistry(scene);
-    this.frames = new FrameStore(options.items, options.bytes);
+    // The experiment borrows from the frame allowance. Never increase the
+    // total payload or entry cap, even when the lab forces a tiny cache.
+    const reuse = size === 88 && options.reuseHeads && !options.direct;
+    const items = reuse ? Math.min(48, Math.floor(options.items / 4)) : 0;
+    const bytes = reuse ? Math.min(items * 60 * 64 * 4, Math.floor(options.bytes / 8)) : 0;
+    if (items && bytes) this.heads = new FrameStore(items, bytes);
+    this.frames = new FrameStore(options.items - items, options.bytes - bytes);
     if (options.warm && !options.direct) this.primer = new Primer(this.frames);
   }
 
@@ -73,7 +81,7 @@ export class Tiles {
     const key = frameKey(person, p, half, this.size);
     if (tile.last === key) return tile.key;
     this.primer?.request({ person, picture: p, half, epoch: this.frames.epoch, size: this.size });
-    return this.submit(tile, key, () => drawFrame(person, p, half, this.size));
+    return this.submit(tile, key, () => drawFrame(person, p, half, this.size, this.heads));
   }
 
   pair(layout: ContactLayout, wearer: Wearer, facing: 'front' | 'back') {
@@ -157,6 +165,7 @@ export class Tiles {
     return {
       masked: this.masked, restored: this.restored, scratchBytes: this.scratch?.data.byteLength ?? 0,
       textures, textureBytes, stagingBytes: textureBytes, peakKey: this.peakKey,
+      heads: this.heads?.stats(),
       worker: this.primer?.report(), cache: this.frames.stats(), uploaded: this.uploaded, painted: this.painted,
       decoded: this.decoded, indexed: this.indexed, paintMs: this.paintMs, uploadMs: this.uploadMs,
     };
@@ -168,6 +177,7 @@ export class Tiles {
     this.slots.clear();
     this.primer?.close();
     this.frames.close();
+    this.heads?.close();
     // Like MatchScene, wait for Phaser to finish destroying game objects on shutdown.
     if (shutdown) setTimeout(() => this.registry.destroy(), 0);
     else this.registry.destroy();
