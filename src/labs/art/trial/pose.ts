@@ -284,9 +284,11 @@ function fatigue(q: CarryPose, p: PitchPicture, running: boolean) {
   const breath = running ? 0 : (blowing || p.action === 'idle' ? p.frame % 2 : Number(!!p.breathe));
   q.effort = !spent ? 'tired' : blowing && breath ? 'exhale' : 'spent';
   const side = p.facing === 'side';
-  const lean = side ? (blowing ? 16 : spent ? 9 : 4) : (blowing ? 5 : spent ? 3 : 1);
+  // Tip the chest over the knees. Leave room for both digits from behind.
+  const lean = blowing ? (side ? 23 : p.facing === 'back' ? 6 : 18)
+    : side ? (spent ? 9 : 4) : spent ? 3 : 1;
   // Add to the small droop shared with calls, passing and catches.
-  const sink = (blowing ? 17 : spent ? 9 : 4) - breath * (spent ? 4 : 1);
+  const sink = (blowing ? 20 : spent ? 9 : 4) - breath * (spent ? 4 : 1);
   const dip = blowing ? 8 : spent ? 6 : 2;
   q.hip = sum(q.hip, 0, dip);
   for (const leg of [q.near, q.far]) {
