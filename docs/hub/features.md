@@ -154,6 +154,8 @@ What's in the game, with the PR that added each.
 
 - **Saved live matches.** Resume opens at the saved score, clock and speed. Match stats and the iOS Live Activity are current, and banners, audio and replays begin with new play. [#1463](https://github.com/ch-leon/nrl-sim/issues/1463)
 
+- **Celebrate the try.** In the chibi trial the scorer can pump a fist twice, point, hop with an open hand or slide on both knees and get back up.
+
 - **Match recovery.** If Skip fails, you can keep watching or save and exit.
   A failed simulation stops its week before the game can save a missing result.
   Other queued matches can still finish ([#1232](https://github.com/ch-leon/nrl-sim/issues/1232)).

@@ -8,6 +8,9 @@ import { MID_X } from '../../../match/core/field';
 import type { PitchPicture } from './pose';
 import type { Sight } from './sight';
 
+const CHEER_START = 20;
+const CHEER_END = 29;
+
 interface Sideline extends Sight {
   visible: boolean;
   setDepth(z: number): unknown;
@@ -44,7 +47,7 @@ export function finishPicture(p: PitchPicture, player: PlayerSnap, s: Snapshot, 
   // A chip regathered in goal can leave the catcher looking across
   // the field. His slide follows the try line he has actually crossed.
   const left = (player.x < MID_X ? -1 : 1) * screenDir < 0;
-  if (age < 20 && (p.action === 'dive' || p.action === 'tryRise')) {
+  if (age < CHEER_START && (p.action === 'dive' || p.action === 'tryRise')) {
     if (age > 2) return { ...p, left, scoreAge: age };
     // A cold seek has the runner's final distance and the recorded take.
     // Start in that grip, even when there was no stride between the two.
@@ -59,8 +62,8 @@ export function finishPicture(p: PitchPicture, player: PlayerSnap, s: Snapshot, 
       turn: age > 0 && left !== p.left,
     } };
   }
-  if (age >= 20 && (p.action === 'point' || p.action === 'celebrate' || p.action === 'fistPump' || p.action === 'kneeSlide')) {
-    return { ...p, left, scoreAge: 20 };
+  if (age >= CHEER_START && isCheer(p.action)) {
+    return { ...p, left, scoreAge: Math.min(age, CHEER_START + CHEER_END), lift: 0 };
   }
   return p;
 }
@@ -89,7 +92,7 @@ const reach: readonly P[] = [
 export function finishPose(a: ChibiLook, p: PitchPicture, q: CarryPose, entry?: CarryPose): CarryPose {
   const age = p.scoreAge!;
   const upright = stance(a, false, p.facing);
-  if (age >= 19) return age === 19 || p.frame === 0 ? upright : celebrate(upright, p);
+  if (age >= 19) return age > CHEER_START ? celebrate(upright, p, age - CHEER_START) : upright;
   if (age === 0) return entry ?? upright;
   const start = entry ?? upright;
   if (entry && p.scoreEntry?.turn) start.centre[0] = 8 * CENTRE - start.centre[0];
@@ -137,33 +140,108 @@ export function finishPose(a: ChibiLook, p: PitchPicture, q: CarryPose, entry?: 
   return q;
 }
 
-/** Keep the hand on the oval. Use the other arm to show the chosen reaction. */
-function celebrate(q: CarryPose, p: PitchPicture) {
-  const frame = p.frame;
+type Cheer = 'fistPump' | 'celebrate' | 'point' | 'kneeSlide';
+
+/** Arm joints are offsets from the free shoulder. Body shifts are relative to the standing carry. */
+interface CheerBeat {
+  tick: number;
+  elbow: P;
+  wrist: P;
+  angle: number;
+  body?: P;
+  lean?: number;
+}
+
+const rest = { elbow: [7, 18], wrist: [9, 32], angle: 176 } satisfies Omit<CheerBeat, 'tick'>;
+const posedCheer = {
+  fistPump: [
+    { tick: 0, ...rest },
+    { tick: 3, elbow: [24, 13], wrist: [29, -8], angle: 12, body: [-3, 7], lean: -3 },
+    { tick: 6, elbow: [29, -22], wrist: [33, -40], angle: 8, body: [2, -3], lean: 2 },
+    { tick: 9, elbow: [28, 10], wrist: [24, -9], angle: -15, body: [-2, 6], lean: -4 },
+    { tick: 12, elbow: [29, -17], wrist: [35, -39], angle: 12, body: [2, -1], lean: 2 },
+    { tick: 16, elbow: [25, 11], wrist: [23, -4], angle: -8, body: [-1, 5], lean: -3 },
+    { tick: 23, elbow: [17, 15], wrist: [22, 11], angle: 94, body: [0, 2] },
+    { tick: CHEER_END, ...rest },
+  ],
+  celebrate: [
+    { tick: 0, ...rest },
+    { tick: 3, elbow: [19, 15], wrist: [35, 17], angle: -14, body: [0, 8], lean: -3 },
+    { tick: 6, elbow: [23, -14], wrist: [40, -29], angle: -68, body: [0, -11], lean: -3 },
+    { tick: 9, elbow: [18, -23], wrist: [32, -24], angle: -96, body: [2, -16], lean: -3 },
+    { tick: 13, elbow: [23, -16], wrist: [39, -33], angle: -67, body: [2, 7], lean: -2 },
+    { tick: 18, elbow: [18, -20], wrist: [31, -38], angle: -93, body: [1, 0], lean: -2 },
+    { tick: 24, elbow: [24, 3], wrist: [40, -13], angle: -27, lean: -2 },
+    { tick: CHEER_END, ...rest },
+  ],
+  point: [
+    { tick: 0, ...rest },
+    { tick: 3, elbow: [17, 8], wrist: [16, -13], angle: 20, body: [-3, 4], lean: -3 },
+    { tick: 7, elbow: [22, -1], wrist: [38, -8], angle: 76, body: [3, 0], lean: 1 },
+    { tick: 11, elbow: [22, 1], wrist: [39, -3], angle: 86, body: [3, 2], lean: 1 },
+    { tick: 17, elbow: [22, -1], wrist: [38, -9], angle: 73, body: [2, 0], lean: 1 },
+    { tick: 22, elbow: [19, 8], wrist: [31, 5], angle: 90, body: [2, 1], lean: 2 },
+    { tick: CHEER_END, ...rest },
+  ],
+  kneeSlide: [
+    { tick: 0, ...rest },
+    { tick: 3, elbow: [14, 6], wrist: [27, -8], angle: 46, body: [-5, 8], lean: -5 },
+    { tick: 8, elbow: [24, -15], wrist: [38, -32], angle: 34, body: [1, 24], lean: -9 },
+    { tick: 15, elbow: [24, -22], wrist: [37, -41], angle: 23, body: [12, 24], lean: -9 },
+    { tick: 20, elbow: [23, -13], wrist: [36, -32], angle: 34, body: [13, 24], lean: -7 },
+    { tick: 24, elbow: [25, 9], wrist: [40, 16], angle: 107, body: [8, 14], lean: 5 },
+    { tick: CHEER_END, ...rest },
+  ],
+} satisfies Record<Cheer, readonly CheerBeat[]>;
+
+function isCheer(action: PitchPicture['action']): action is Cheer {
+  return Object.prototype.hasOwnProperty.call(posedCheer, action);
+}
+
+/** The scorer keeps the oval tucked throughout. Lean through the spine so that
+ * the carrying arm can brace the ball and the number stays upright. */
+function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
+  if (!isCheer(p.action) || age >= CHEER_END) return q;
+  const beats: readonly CheerBeat[] = posedCheer[p.action];
+  const next = beats.findIndex(beat => beat.tick > age);
+  const a = beats[next - 1]!, b = beats[next]!;
+  const t = (age - a.tick) / (b.tick - a.tick);
+  const [dx, dy] = between(a.body ?? [0, 0], b.body ?? [0, 0], t);
+  const lean = (a.lean ?? 0) * (1 - t) + (b.lean ?? 0) * t;
   const slide = p.action === 'kneeSlide';
-  const point = p.action === 'point';
-  const up = [0, .4, .84, 1, .78, .28][frame] ?? 0;
-  if (slide) {
-    const down = [0, .25, .78, 1, 1, 1][frame] ?? 1;
-    for (const joint of [q.hip, q.neck, q.centre, q.carry.shoulder, q.carry.elbow, q.carry.wrist, q.free.shoulder]) {
-      joint[1] += 24 * down;
-      joint[0] -= 4 * down;
-    }
-    for (const [i, leg] of [q.near, q.far].entries()) {
-      leg.hip[1] += 24 * down;
-      leg.hip[0] -= 4 * down;
-      leg.knee = between(leg.knee, [77 + 21 * i, 139], down);
-      leg.ankle = between(leg.ankle, [43 + 22 * i, 135], down);
-      leg.angle = 52 * down;
-    }
-    q.headLift = -4 * down;
+  const jump = p.action === 'celebrate' ? Math.min(0, dy) : 0;
+  const drop = slide ? dy / 24 : 0;
+
+  for (const joint of [q.hip, q.centre, q.carry.elbow, q.carry.wrist]) {
+    joint[0] += dx;
+    joint[1] += dy;
   }
+  for (const joint of [q.neck, q.carry.shoulder, q.free.shoulder]) {
+    joint[0] += dx + lean;
+    joint[1] += dy;
+  }
+
+  for (const [i, leg] of [q.near, q.far].entries()) {
+    leg.hip = sum(leg.hip, dx, dy);
+    if (slide) {
+      leg.knee = between(leg.knee, [77 + 21 * i + dx * .75, 139], drop);
+      leg.ankle = between(leg.ankle, [43 + 22 * i + dx * .55, 122 + 3 * i], drop);
+      leg.angle = (i === 0 ? 48 : 57) * drop;
+    } else {
+      const tuck = jump * (i === 0 ? 1 : .62);
+      leg.knee = sum(leg.knee, dx * .6 - tuck * .4, dy * .55 + tuck * .55);
+      leg.ankle = sum(leg.ankle, tuck * .5, tuck * 1.35);
+      leg.angle = -tuck * 1.5;
+    }
+  }
+
   const arm = q.free;
-  const lift = slide ? Math.max(up, frame >= 3 ? .93 : 0) : up;
-  const aim: P = point ? [42, -11] : p.action === 'fistPump' ? [16, -37] : [29, -31];
-  const wrist = sum(arm.shoulder, 10 + (aim[0] - 10) * lift, 29 + (aim[1] - 29) * lift);
-  q.free = line(arm.shoulder, wrist, -23);
-  q.farHand = point && frame >= 2 && frame <= 4 ? 'point' : p.action === 'celebrate' ? 'palm' : 'fist';
-  q.freeAngle = point ? 140 - 65 * lift : (p.action === 'celebrate' ? 110 - 155 * lift : 168 - 148 * lift);
+  const [elbowX, elbowY] = between(a.elbow, b.elbow, t);
+  const [wristX, wristY] = between(a.wrist, b.wrist, t);
+  arm.elbow = sum(arm.shoulder, elbowX, elbowY);
+  arm.wrist = sum(arm.shoulder, wristX, wristY);
+  q.freeAngle = a.angle * (1 - t) + b.angle * t;
+  if (p.action === 'point' && age >= 4 && age <= 23) q.farHand = 'point';
+  if (p.action === 'celebrate' && age >= 3 && age <= 26) q.farHand = 'palm';
   return q;
 }
