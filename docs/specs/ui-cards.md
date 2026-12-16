@@ -95,6 +95,16 @@ the same card and portrait sizes, scaled to 78% on landscape phones. On short
 screens the Squad header scrolls with the cards. The facts spell out the rating
 as `Overall 40`, and the position badge uses `5/8` for five-eighth.
 
+**Portrait comparison ([#1413](https://github.com/ch-leon/nrl-sim/issues/1413), 16 December 2026).**
+In developer builds, `?portraitTrial=chibi` draws an 80 × 80 bust in an 84 × 91
+frame. This preserves the original 48 × 52 aspect ratio in player details.
+Use the same drawing at 28 × 32 in Squad and in the existing card slots.
+The profile key or legacy ID sets the face and mouth. Natural position sets
+build when available. The screen still chooses the club or training shirt
+and whether to reveal the player. Keep names visible in play. Only the
+comparison screenshots hide names. The option expires on leaving the URL
+and release builds ignore it. Phone recognition and rollout remain open.
+
 **Promise words** say what the action does: Sign, Build, Hire, Buy, Book day,
 Joins now, Hires now, Unlocks build, Deal, Next match, Rest of season, Any week,
 On one player, Playbook; and the owned states Hired, Built, Signed, Taken · n,
