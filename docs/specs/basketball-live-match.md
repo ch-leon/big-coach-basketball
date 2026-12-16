@@ -525,7 +525,7 @@ behaviour, each needed before the slice named. The fork receives them by merge.
 |---|---|---|---|
 | The engine | `core/engine.ts` imports `Snapshot` from `core/snapshot.ts`, which is mostly rugby league types | Generic over its snapshot type | M1 |
 | The lab's controller | `lab/controller.ts` imports league presets, fatigue, bench and calls | Split the `Runner`, scrub and Flag handling from the league options | M1 |
-| The knob registry | `league/tuning.ts` holds both the registry (walk a path, override, restore, list) and the league's tables; `scripts/balance.ts` imports it | Move the registry out; the league registers its tables with it | M1 |
+| The knob registry | Done ([#1597](https://github.com/ch-leon/nrl-sim/issues/1597)): the registry (walk a path, override, restore, list) is `core/knobs.ts`; `league/tuning.ts` keeps the league's tables and builds `checkTuning`, `applyTuning` and `listKnobs` from it | Move the registry out; the league registers its tables with it | M1 |
 | The balance harness | `balance/plan.ts`, `measure.ts` and `report.ts` import league modules | Separate plan expansion, the seed loop, the statistics and the report from the league's measures, sides and bands | M2 |
 
 Two engineering notes for whoever builds M1:

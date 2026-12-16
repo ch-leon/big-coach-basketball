@@ -166,9 +166,10 @@ src/
                            #   freeagency, contracts, aging, youth, morale, board, staff,
                            #   events, cardWeek (#846), suspension, undo, liveMatchRecord, …
   match/                   # the match sim (BAK-207), §6
-    core/                  # sport-neutral: fixed-step engine, bodies, ball, field, snapshots
+    core/                  # sport-neutral: fixed-step engine, bodies, ball, field, snapshots,
+                           #   knobs.ts (the knob registry: path, check, apply, restore, list)
     league/                # rugby league (Nines): rules, roles, tactics, traits, fatigue,
-                           #   sheets.ts, match.ts (runMatch), tuning.ts (knobs by name)
+                           #   sheets.ts, match.ts (runMatch), tuning.ts (the league's knob tables)
       live.ts              # entry: LiveSim, the per-tick step over the modules below
       live/                # LiveSim's layers, each extending the one before:
         types.ts           #   player, phase and option types, shared text
