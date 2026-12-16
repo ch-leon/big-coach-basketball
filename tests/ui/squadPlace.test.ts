@@ -78,6 +78,19 @@ describe('AUTO PICK’s toast (#614)', () => {
 });
 
 describe('Pitch roles (#1074)', () => {
+  it('groups both roles and banked points beside the face in the same tap target', () => {
+    const { squad, lineup } = getState();
+    const player = squad.find(p => p.id === lineup.starters[0])!;
+    player.unspentPoints = 2;
+    commitLineup({ ...lineup, captain: player.id, kicker: player.id });
+    openLineupScreen();
+    const card = q('[data-spot="s0"]');
+    const badges = card.querySelector('.nrl-pcard-body')!.querySelector('.nrl-lineup-badges')!;
+    expect(badges.querySelector('.nrl-pcard-tag')?.textContent).toBe('C K');
+    expect(badges.querySelector('.nrl-squad-banked')?.textContent).toBe('+2');
+    expect(card.getAttribute('aria-label')).toContain('captain, goal-kicker');
+  });
+
   it('appoints both roles from the Pitch, updates the markers and lets either return to Automatic', () => {
     openLineupScreen();
     const before = getState().lineup;

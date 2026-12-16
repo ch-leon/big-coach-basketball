@@ -113,7 +113,7 @@ export function openKitDesigner(): HTMLElement {
     preview.replaceChildren(
       el('figure', {}, spriteImg(encodeCanvas(drawPrototypePlayer(look, home, 'idle', 0)), 'nrl-kit-sprite', 'Home kit'), el('figcaption', { text: 'Home' })),
       el('figure', {}, spriteImg(encodeCanvas(drawPrototypePlayer(look, alt, 'idle', 0)), 'nrl-kit-sprite', 'Alternate kit'), el('figcaption', { text: 'Alternate' })),
-      el('figure', {}, spriteImg(portraitDataUrl(playerKey, home), 'nrl-kit-portrait', 'Card portrait'), el('figcaption', { text: 'Card' })),
+      el('figure', {}, spriteImg(portraitDataUrl(star ?? playerKey, home), 'nrl-kit-portrait', 'Card portrait'), el('figcaption', { text: 'Card' })),
     );
   };
 

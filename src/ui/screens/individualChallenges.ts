@@ -322,6 +322,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     const gear = gearPrizeText(s, gearId, 'Win the contest');
     body.append(paragraph(`Free entry · Away Week ${edition.eventWeek} · Back Week ${edition.returnWeek}`),
       ...(gear ? [el('p', { class: 'duel-gear-prize' }, gearIcon(gearId), gear)] : []),
+      // Scripted opponents have an ID and no playing position. Use their ID-only build.
       el('div',{class:'duel-crew'},...edition.opponents.map(r=>el('div',{},
         el('img',{attrs:{src:portraitDataUrl(r.id,crewKit),alt:'',width:'28',height:'32'}}),el('strong',{text:r.name})))));
     const eligible = s.squad.filter(p => branch ? p.id === branch.participantId : isSelectable(p));
