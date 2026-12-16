@@ -51,6 +51,16 @@ function input(over: Partial<LifeInput> = {}, ids: FacilityDefId[] = SIX): LifeI
 }
 
 describe('planLife', () => {
+  it('changes only player look keys when permanent appearance keys are available', () => {
+    const legacy = [{ ...squad(2)[0]!, id: 'opening:uqjuql:v1-local-022', name: 'Ollie Whakarua' },
+      { ...squad(2)[1]!, id: '', name: 'Legacy Rival' }];
+    const before = planLife(input({ squad: legacy, matchWeek: true }));
+    const after = planLife(input({ squad: [{ ...legacy[0]!, appearanceKey: 'profile-art-v1:v1-local-022' }, legacy[1]!], matchWeek: true }));
+    expect(before.find(a => a.id === 'p-Legacy Rival')?.lookKey).toBe('Legacy Rival');
+    expect(before.find(a => a.id === `p-${legacy[0]!.id}`)?.lookKey).toBe(legacy[0]!.id);
+    expect(after).toEqual(before.map(a => a.id === `p-${legacy[0]!.id}` ? { ...a, lookKey: 'profile-art-v1:v1-local-022' } : a));
+  });
+
   it('plans passing, cone drills and a coach at a new club before it builds any facilities', () => {
     const passPair = [{ x: 9, y: 7 }, { x: 12, y: 8 }] as const;
     const lane = [{ x: 4, y: 8 }, { x: 5, y: 8 }];

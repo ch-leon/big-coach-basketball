@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { personAtlas, personFrameX, personKey, personLook, lifePropTextures, PERSON_FRAMES_PER_DIR } from '../../../src/art/grounds/people';
-import { charFrame, CHAR_DIRS, CHAR_W, CHAR_H } from '../../../src/art/grounds/manager';
-import { kitFromColors } from '../../../src/art/match/kit';
-import { LOOKS, lookForPlayer } from '../../../src/art/match/players';
+import { charFrame, CHAR_DIRS, CHAR_W, CHAR_H, type CharDir } from '../../../src/art/grounds/manager';
+import { buildKit, kitFromColors } from '../../../src/art/match/kit';
+import { lookForPlayer } from '../../../src/art/match/players';
+import { appearanceFor } from '../../../src/art/prototype/player';
+import { PixelBuffer } from '../../../src/art/pixel';
 
 const kit = kitFromColors(['#d81e2c', '#f4f1e8'], 'player');
 
@@ -14,18 +16,71 @@ function colours(buf: { data: Uint8ClampedArray }): Set<number> {
   return out;
 }
 
+function rows(atlas: PixelBuffer, dir: CharDir, frame: number | null, from: number, to: number): PixelBuffer {
+  const out = new PixelBuffer(CHAR_W, to - from);
+  for (let y = from; y < to; y++) {
+    const start = (y * atlas.w + personFrameX(dir, frame)) * 4;
+    out.data.set(atlas.data.subarray(start, start + CHAR_W * 4), (y - from) * CHAR_W * 4);
+  }
+  return out;
+}
+
 describe('people art', () => {
-  it('uses the same per-player look and club kit as the match', () => {
-    const look = personLook('player', 'pl-07', kit);
-    const m = LOOKS[lookForPlayer('pl-07')]!;
+  it.each(['pl-07', 'Legacy Rival'])('uses the shared appearance and kit for legacy key %s', key => {
+    const look = personLook('player', key, kit);
+    const m = appearanceFor(key);
     expect(look.skin).toBe(m.skin);
     expect(look.hair).toBe(m.hair);
+    expect(look.player?.head).toBe(m.head);
     expect(look.shirt).toBe(kit.jersey);
     expect(look.trim).toBe(kit.trim);
     const used = colours(personAtlas(look));
     expect(used.has(kit.jersey)).toBe(true);
     expect(used.has(m.skin)).toBe(true);
+    expect(used.has(m.boots)).toBe(true);
+    expect(personKey(look)).not.toBe(personKey({ ...look, player: { ...look.player!, boots: 0x112233 } }));
     expect(used.has(0xf4c430)).toBe(false); // manager gold fully swapped out
+  });
+
+  it('distinguishes Ollie Whakarua’s mullet and Tama Yeomans’ cap in every walk direction', () => {
+    expect(lookForPlayer('opening:uqjuql:v1-local-022')).toBe(lookForPlayer('opening:uqjuql:v1-local-170'));
+    const mullet = personLook('player', 'profile-art-v1:v1-local-022', kit);
+    const cap = personLook('player', 'profile-art-v1:v1-local-170', kit);
+    expect(mullet.player?.head).toBe('mullet');
+    expect(cap.player?.headwear?.kind).toBe('cap');
+    expect(personKey(mullet)).not.toBe(personKey(cap));
+    expect(personKey(mullet)).not.toBe(personKey({ ...mullet, player: cap.player! }));
+    expect(personKey(cap)).not.toBe(personKey({ ...cap, player: { ...cap.player!, headwear: { kind: 'cap', color: 0x112233 } } }));
+    const mulletAtlas = personAtlas(mullet);
+    const capAtlas = personAtlas(cap);
+    for (const dir of CHAR_DIRS) {
+      for (const frame of [null, 0, 1, 2, 3]) {
+        const a = rows(mulletAtlas, dir, frame, 0, 12);
+        const b = rows(capAtlas, dir, frame, 0, 12);
+        const silhouette = (pixels: PixelBuffer) => pixels.data.filter((_, i) => i % 4 === 3);
+        expect(silhouette(a)).not.toEqual(silhouette(b));
+        expect(colours(a)).toContain(mullet.hair);
+        expect(colours(b)).toContain(cap.player?.headwear?.color);
+        expect(colours(a)).toContain(mullet.skin);
+        expect(colours(b)).toContain(cap.skin);
+      }
+    }
+  });
+
+  it('redresses the kit in every direction without changing the profile head', () => {
+    const key = 'profile-art-v1:v1-local-170';
+    const home = personLook('player', key, buildKit(0xd81e2c, 0xf4f1e8, 'plain'));
+    const hoops = personLook('player', key, buildKit(0xd81e2c, 0xf4f1e8, 'hoops'));
+    const away = personLook('player', key, buildKit(0x19304d, 0xef3146, 'hoops'));
+    expect(new Set([home, hoops, away].map(personKey)).size).toBe(3);
+    expect(personKey({ ...home, shirtShade: 0x112233 })).not.toBe(personKey(home));
+    expect(personKey({ ...home, legsShade: 0x112233 })).not.toBe(personKey(home));
+    const [a, b, c] = [home, hoops, away].map(personAtlas) as [PixelBuffer, PixelBuffer, PixelBuffer];
+    for (const dir of CHAR_DIRS) {
+      expect(rows(a, dir, null, 0, 12).data).toEqual(rows(c, dir, null, 0, 12).data);
+      expect(rows(a, dir, null, 14, 17).data).not.toEqual(rows(b, dir, null, 14, 17).data);
+      expect(colours(rows(c, dir, null, 14, 17))).toContain(away.trim);
+    }
   });
 
   it('is deterministic and shares one atlas per look', () => {

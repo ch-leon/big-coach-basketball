@@ -56,7 +56,7 @@ describe('trial chibi contact playback', () => {
     const sides = { home: sheet('H'), away: sheet('A') };
     const output = scene({ contact: true });
     const view = new TrialView(output.surface, sides);
-    view.drawing.select(44);
+    view.drawing.select(88);
     const contactPaint = vi.spyOn(view.drawing, 'contact');
     const paints = new Map<string, ReturnType<typeof vi.spyOn>>();
     for (const side of ['home', 'away'] as const) view.drawing.players[side].forEach((actor, slot) => {

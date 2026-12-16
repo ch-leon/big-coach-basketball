@@ -7,6 +7,8 @@ export interface ChibiLook extends Appearance {
   cheekTape?: boolean;
   legTape?: boolean;
   reference?: boolean;
+  /** Natural position for the two specialist strides, set only by the fixture cast. */
+  runningRole?: 'hooker' | 'halfback';
 }
 
 export interface Subject {

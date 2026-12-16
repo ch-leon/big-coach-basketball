@@ -1,6 +1,8 @@
 // Presentation for a drill that has already been applied and saved.
-import { BASE_Y, CENTER_X, FRAME_H, FRAME_W, LOOKS, PLAYER_ANIMS, drawPlayerFrame, lookForPlayer, type PlayerAnim } from '../../art/match/players';
+import { drawDrillPlayer, drillPlayerAppearance, type DrillPlayerPose } from '../../art/drillPlayer';
+import { PLAYER_ANIMS } from '../../art/match/players';
 import { kitFromColors } from '../../art/match/kit';
+import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../art/prototype/player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import type { GameState } from '../../core/state';
 import type { DrillPreview } from '../../systems/drills';
@@ -8,7 +10,8 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { button, el, openModal } from '../dom';
 import { DRILL_DURATION_MS, DRILL_SCENE_HEIGHT, DRILL_SCENE_WIDTH, paintDrillScene, shadow, type SceneActor } from './drillScenes';
 
-const SPRITE_SIZE = 2;
+// Keep the approved figure near the old drill height, leaving room for balls, crates and stairs.
+const SPRITE_SIZE = 1.25;
 
 export function playDrillAnimation(preview: DrillPreview, title: string, state: GameState, onFinish: () => void): HTMLDivElement | null {
   const { drillId, players } = preview;
@@ -22,8 +25,8 @@ export function playDrillAnimation(preview: DrillPreview, title: string, state: 
   const actors = players.map(({ playerId, name }): SceneActor => {
     const label = el('span', { text: name, attrs: { 'data-drill-actor': playerId } });
     stage.append(label);
-    const look = LOOKS[lookForPlayer(playerId)]!;
-    const frames = new Map<PlayerAnim, HTMLCanvasElement[]>();
+    const look = drillPlayerAppearance(playerId, state.squad.find(player => player.id === playerId));
+    const frames = new Map<DrillPlayerPose, { frame: HTMLCanvasElement; lift: number }[]>();
 
     return ({ x, y }, facing, pose, elapsed, offsetY = 0) => {
       if (!context) return;
@@ -35,21 +38,23 @@ export function playDrillAnimation(preview: DrillPreview, title: string, state: 
       let strip = frames.get(pose);
       if (!strip) {
         strip = Array.from({ length: spec.frames }, (_, index) => {
-          const frame = el('canvas', { attrs: { width: String(FRAME_W), height: String(FRAME_H) } });
-          const pixels = frame.getContext('2d')!;
-          const image = pixels.createImageData(FRAME_W, FRAME_H);
-          image.data.set(drawPlayerFrame(kit, look, pose, index).data);
-          pixels.putImageData(image, 0, 0);
-          return frame;
+          const { pixels, lift } = drawDrillPlayer(look, kit, pose, index);
+          const frame = el('canvas', { attrs: { width: String(WIDTH), height: String(HEIGHT) } });
+          const painter = frame.getContext('2d')!;
+          const image = painter.createImageData(WIDTH, HEIGHT);
+          image.data.set(pixels.data);
+          painter.putImageData(image, 0, 0);
+          return { frame, lift };
         });
         frames.set(pose, strip);
       }
       const step = Math.floor(elapsed * spec.frameRate / 1000);
       const index = spec.repeat === -1 ? step % strip.length : Math.min(step, strip.length - 1);
+      const { frame, lift } = strip[index]!;
       context.save();
-      context.translate(Math.round(x), y + offsetY);
+      context.translate(Math.round(x), y + offsetY - lift * SPRITE_SIZE);
       context.scale(facing, 1);
-      context.drawImage(strip[index]!, -CENTER_X * SPRITE_SIZE, -BASE_Y * SPRITE_SIZE, FRAME_W * SPRITE_SIZE, FRAME_H * SPRITE_SIZE);
+      context.drawImage(frame, -CENTRE * SPRITE_SIZE, -FOOT * SPRITE_SIZE, WIDTH * SPRITE_SIZE, HEIGHT * SPRITE_SIZE);
       context.restore();
     };
   });
