@@ -54,7 +54,7 @@ import { openCardHand } from './ui/screens/cardHand';
 import { registerRivalsSystem } from './systems/rivals';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
-import { BOARD, FEATURES } from './config';
+import { FEATURES } from './config';
 import { fmtMoney } from './ui/hud';
 import { initMatchReport } from './ui/screens/matchReport';
 import { setMatchSettingsOpener } from './ui/screens/matchOverlay';
@@ -80,6 +80,7 @@ import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, openInboxScreen } from './ui/inbox';
 import { seasonDotLabel } from './ui/seasonStatus';
+import { staffTileStatus } from './ui/boardGoals';
 import { trackedMiniMissionView } from './ui/miniMission';
 import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
@@ -513,10 +514,8 @@ async function boot(): Promise<void> {
   nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
     more: true,
     locked: () => uiScreenLockReason(getState(), 'staff'),
-    status: () => {
-      const p = getState().boardPatience;
-      return { text: `Board patience ${p}/${BOARD.MAX_PATIENCE}`, attn: p <= 2 };
-    },
+    // The worst board goal ("Top 4 · at risk"), from the goals block (#1379, club-dock.md rule 3).
+    status: () => staffTileStatus(getState()),
   });
   nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
   // Kit designer (#79), behind the cosmetic-kits flag.

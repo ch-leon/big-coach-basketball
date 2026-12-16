@@ -1,17 +1,15 @@
 // src/ui/screens/board.ts — the Staff & Board screen, board objectives section and
 // sacked game-over modal (GitHub #47, part of #49; Broadcast Quiet 3k). The
-// Board tab shows patience and objectives, and Staff is a catalogue of roles.
+// Board tab shows "The board wants" (boardGoals.ts, #1379), and Staff is a catalogue of roles.
 // The modal reuses the
 // title/slot flow for "New club" by reloading to the title screen. The save is
 // never deleted: the sacked slot stays and can be reviewed.
 import { bus } from '../../core/events';
-import { getState, type AttackCoachSpeciality, type GameState, type Objective, type StaffMember, type StaffRole } from '../../core/state';
+import { getState, type AttackCoachSpeciality, type GameState, type StaffMember, type StaffRole } from '../../core/state';
 import { getActiveSlot } from '../../core/save';
-import { BOARD } from '../../config';
 import { fmtMoney } from '../../utils/money';
-import { FINALS_OBJECTIVE_CLAUSE, objectiveLine, objectiveRisk, sackedSummary } from '../../systems/board';
-import { runwayWeeks } from '../../systems/runway';
-import { ladderPosition } from '../../systems/fixtures';
+import { sackedSummary } from '../../systems/board';
+import { boardWantsBlock } from '../boardGoals';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF, STAFF_ROLES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, hireStaff, releaseStaff, staffWage, STAFF_APPOINTMENT_PRICES } from '../../systems/staff';
 import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap, screenHead, segmented } from '../dom';
 import { reloadApp, setBackLayer } from '../back';
@@ -20,81 +18,16 @@ import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { supportersText } from '../../systems/supporters';
 import { ordinal } from '../../utils/ordinal';
 
-/** How an objective stands (3k): ON TRACK / AT RISK while the season runs, MET / FAILED once reviewed, PENDING before a ball is kicked. */
-export type ObjectiveStatus = 'on-track' | 'at-risk' | 'pending' | 'met' | 'failed' | 'off-track';
-
-/** The status chip's words. */
-export const OBJECTIVE_STATUS_LABEL: Record<ObjectiveStatus, string> = {
-  'on-track': 'On track', 'at-risk': 'At risk', pending: 'Pending', met: 'Met', failed: 'Failed', 'off-track': 'Off track',
-};
-
 /**
- * Where an objective stands today, read the way the board will at the season's
- * end (systems/board evaluateObjective): the ladder place against the target,
- * the bank against the floor, the facilities against the count, the club above
- * the rival. Pure.
+ * The Board segment (3k; SuperCOOKED 52): BOARD · SEASON N over "The board wants" (#1379), the
+ * same block as the top of SEASON ▸ Ladder: each goal with its state and detail, patience as
+ * pips, Card Week strikes and the Roguelite academy goal.
  */
-export function objectiveStatus(o: Objective, state: Pick<GameState, 'money' | 'facilities' | 'league' | 'clubId'>): ObjectiveStatus {
-  if (o.status === 'met') return 'met';
-  if (o.status === 'missed') return 'failed';
-  const started = state.league.ladder.some((r) => r.played > 0);
-  const pos = (id: string): number => ladderPosition(state as GameState, id);
-  switch (o.kind) {
-    case 'finals': return !started ? 'pending' : pos(state.clubId) > 0 && pos(state.clubId) <= o.target ? 'on-track' : 'at-risk';
-    case 'solvent': return state.money >= o.target ? 'on-track' : 'at-risk';
-    case 'build': return state.facilities.length >= o.target ? 'on-track' : 'at-risk';
-    case 'beatRival': {
-      if (!started || !o.rivalId) return 'pending';
-      const rival = pos(o.rivalId);
-      return rival > 0 && pos(state.clubId) < rival ? 'on-track' : 'at-risk';
-    }
-    default: return 'pending';
-  }
-}
-
-/**
- * The words on the objective card. A finals goal from before this rule still
- * reads as a ladder place; the card says the grand final or the title counts.
- */
-export function objectiveCardText(o: Objective): string {
-  if (o.kind !== 'finals' || o.text.toLowerCase().includes(FINALS_OBJECTIVE_CLAUSE)) return o.text;
-  return `${o.text} (${FINALS_OBJECTIVE_CLAUSE})`;
-}
-
-/** The detail after the objective's text ("currently 4th", "now $120,000"), from objectiveLine. */
-function objectiveDetail(o: Objective, state: GameState): string {
-  const line = objectiveLine(o, state);
-  const cut = line.indexOf(' — ');
-  const detail = cut < 0 ? '' : line.slice(cut + 3);
-  // Reviewed: the chip says met / missed, and "pending" says nothing the chip doesn't.
-  return o.status !== 'pending' || detail === 'pending' ? '' : detail;
-}
-
-/** The board (3k; SuperCOOKED 52): BOARD · SEASON N, patience as pips, and each objective as a card with its chip. */
 export function buildObjectivesSection(state: GameState): HTMLElement {
   const box = el('div', { class: 'nrl-board' });
   box.append(el('h2', { class: 'nrl-screen-title nrl-board-title', text: `Board · Season ${state.season}` }));
-  // One pip a point of patience: lit while it lasts, red at two or less.
-  const pips = Array.from({ length: BOARD.MAX_PATIENCE }, (_, i) => el('i', { class: i < state.boardPatience ? 'nrl-board-pip-on' : '' }));
-  box.append(el('div', { class: 'nrl-board-patience', attrs: { 'aria-label': `Board patience ${state.boardPatience} of ${BOARD.MAX_PATIENCE}` } },
-    el('span', { class: 'nrl-label', text: 'Patience' }),
-    el('span', { class: `nrl-board-pips${state.boardPatience <= 2 ? ' nrl-board-pips-low' : ''}`, attrs: { 'aria-hidden': 'true' } }, ...pips),
-    el('span', { class: 'nrl-num', text: `${state.boardPatience}/${BOARD.MAX_PATIENCE}` })));
-  if (state.objectives.length === 0) {
-    box.append(el('p', { class: 'nrl-board-empty', text: 'The board will set goals once the season is under way.' }));
-  } else {
-    // #368: while the season runs, the board's own risk read (systems/board objectiveRisk, from the
-    // same runway as the money readout), so this screen and the hub's chip never disagree.
-    const runway = runwayWeeks(state);
-    for (const o of state.objectives) {
-      const now = objectiveStatus(o, state);
-      const st: ObjectiveStatus = now === 'on-track' || now === 'at-risk' ? objectiveRisk(o, state, runway) : now;
-      const detail = objectiveDetail(o, state);
-      box.append(el('div', { class: `nrl-board-obj nrl-board-${o.status}`, attrs: { 'data-objective': o.kind, 'data-status': st } },
-        el('div', { class: 'nrl-board-obj-text' }, el('span', { text: objectiveCardText(o) }), ...(detail ? [el('small', { text: detail })] : [])),
-        el('span', { class: `nrl-board-status nrl-board-status-${st}`, text: OBJECTIVE_STATUS_LABEL[st] })));
-    }
-  }
+  const wants = boardWantsBlock(state, 'staff');
+  if (wants) box.append(wants);
   return el('div', { class: 'nrl-board-panel' }, box);
 }
 
@@ -332,25 +265,6 @@ function ensureBoardStyles(): void {
 export const BOARD_CSS = `
 .nrl-board { display: flex; flex-direction: column; gap: 6px; }
 .nrl-board .nrl-board-title { margin: 0; letter-spacing: 0.04em; line-height: 30px; white-space: normal; }
-.nrl-board-patience { display: flex; align-items: center; gap: 8px; }
-.nrl-board-patience .nrl-num { font-size: 0.8125rem; font-weight: 500; }
-.nrl-board-patience .nrl-label { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.16em; }
-/* SuperCOOKED 52: patience as pips, one a point. */
-.nrl-board-pips { flex: 1 1 auto; display: flex; gap: 3px; }
-.nrl-board-pips i { flex: 0 1 22px; height: 8px; border-radius: 4px; background: var(--nrl-line); }
-.nrl-board-pips i.nrl-board-pip-on { background: var(--nrl-text); }
-.nrl-board-pips.nrl-board-pips-low i.nrl-board-pip-on { background: var(--nrl-neg); }
-/* Each objective a ringed card with one status chip. */
-.nrl-board-obj { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 12px; padding: 8px 10px; font-size: 0.875rem; }
-.nrl-board-obj-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.nrl-board-obj-text > span { font-weight: 600; overflow-wrap: break-word; }
-.nrl-board-obj-text small { font-size: 0.6875rem; color: var(--nrl-muted); }
-.nrl-board-status { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; border: 1px solid currentColor; font-size: 0.6875rem; font-weight: 700; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
-.nrl-board-status-on-track, .nrl-board-status-met { color: var(--nrl-pos); }
-.nrl-board-status-at-risk { color: var(--nrl-accent); }
-.nrl-board-status-failed, .nrl-board-status-off-track { color: var(--nrl-neg); }
-.nrl-board-status-pending { color: var(--nrl-muted); }
-.nrl-board-empty { color: var(--nrl-muted); margin: 4px 0; }
 .nrl-staff-col { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .nrl-staff-col[hidden], .nrl-staff-board[hidden] { display: none; }
 .nrl-staff .nrl-seg .nrl-btn { min-height: 44px; }
