@@ -135,7 +135,7 @@ describe.each(['dominant', 'steal'] as const)('88 px %s at the award', id => {
       player: { ...player, who: player.who! }, x: 400 + (player.x - 50) * (left ? -17 : 17), y: 300 + player.y - 20,
     }));
     const raw = contactLayout(state, points, left);
-    if (raw) return stage(raw, state, left).pose;
+    return raw ? stage(raw, state, left).pose : undefined;
   }
 
   it.each([false, true])('keeps the recorded grip, owner, soles and single oval with left=%s', left => {
