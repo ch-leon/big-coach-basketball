@@ -186,6 +186,9 @@ What's in the game, with the PR that added each.
 
 - **Finance.** The money tile, Board and weekly summary skip an unused forecast. Opening Finance still shows the weekly net and projections. [#1244](https://github.com/ch-leon/nrl-sim/issues/1244)
 
+- **Watch the flag.** The touch judge carries the flag in stride and lifts or waves it at conversions. In the chibi trial, both touch judges and the referee now share the players’ style. Spot the referee’s whistle and watch the arm circle for six again.
+- **Back to the bench.** In the chibi trial, watch players jog off in their own kit and take their seats. Follow the same hair and shirt numbers from the field to the bench. [#1430](https://github.com/ch-leon/nrl-sim/issues/1430)
+
 - **Match processing.** Skip and simulated player matches in the browser's multi-week checks reuse one worker. Rival rounds keep their own worker. The regular Play Week button still advances one week. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Smaller web download.** Background matches, Skip and try replays share the game's match engine, including when playing offline. [#1265](https://github.com/ch-leon/nrl-sim/issues/1265)

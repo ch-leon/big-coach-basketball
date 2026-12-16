@@ -24,13 +24,13 @@ import {
   refereeKit,
   refereeLook,
 } from '../art/match/bench';
-import { TOUCH_JUDGE_JOG_FRAMES, TOUCH_JUDGE_POSES, drawTouchJudge } from '../art/match/touchJudge';
+import { TOUCH_JUDGE_JOG_FRAMES, TOUCH_JUDGE_POSES, drawTouchJudge, type TouchJudgePose } from '../art/match/touchJudge';
 import { CONVERSION_SIGNAL_TICKS, TOUCH_JUDGE_FADE_TICKS, conversionJudges } from '../match/view/conversionJudges';
 import { TICK_S } from '../match/core/engine';
 import { clamp, lerp, type Vec } from '../match/core/vec';
 import { toFieldPt } from '../match/core/field';
 import type { PlayerSnap, Side, Snapshot } from '../match/core/snapshot';
-import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchSheet } from '../match/view/officials';
+import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchSheet, type RefSignal } from '../match/view/officials';
 import type { MatchArtRegistry } from './matchArt';
 import { BOARD_TEX_H, BOARD_TEX_W, PREMIER_SCOREBOARD_LIFT, boardColor, drawPremierTrophy, drawScoreboard, flashWord, premierTrophyOrigin, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
 import type { GroundLook } from '../art/match/stadium';
@@ -63,7 +63,7 @@ class Canvas {
   readonly key: string;
   private readonly tex: Phaser.Textures.CanvasTexture;
   private readonly img: ImageData;
-  constructor(scene: Phaser.Scene, art: MatchArtRegistry, key: string, w: number, h: number) {
+  constructor(scene: Phaser.Scene, art: MatchArtRegistry, key: string, readonly w: number, readonly h: number) {
     this.key = art.texture(key, new PixelBuffer(w, h));
     this.tex = scene.textures.get(this.key) as Phaser.Textures.CanvasTexture;
     this.img = this.tex.getContext().createImageData(w, h);
@@ -113,7 +113,36 @@ interface BenchJogger {
   shown: string;
 }
 
+type JudgePose = TouchJudgePose | 'sideline';
+export type OfficialFrame = { look: Appearance; kit: Kit; facing: Facing } & (
+  | { role: 'referee'; signal: RefSignal; frame: number; stride: number | undefined; arm: number | undefined }
+  | { role: 'judge'; index: number; pose: JudgePose; jog: number | undefined }
+);
+export interface BenchFrame {
+  role: 'bench';
+  side: Side;
+  kit: Kit;
+  seats: readonly Vec[];
+  who: readonly string[];
+  width: number;
+  height: number;
+}
+interface ExitFrame {
+  role: 'exit';
+  side: Side;
+  seat: number;
+  who: string;
+  facing: Facing;
+  left: boolean;
+  stride: number;
+  tired: 0 | 1 | 2;
+}
+export type SidelineTexture = (frame: OfficialFrame | BenchFrame | ExitFrame) => string | undefined;
+
 interface TouchJudgeView {
+  index: number;
+  look: Appearance;
+  atlas: string;
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
 }
@@ -126,6 +155,7 @@ export class MatchOfficials {
   private readonly refShadow: Phaser.GameObjects.Image;
   private readonly refCanvas: Canvas;
   private readonly refFrames = new Map<string, PixelBuffer>();
+  private textureFor: SidelineTexture | undefined;
   private refShown = '';
   private readonly judges: readonly [TouchJudgeView, TouchJudgeView];
   /** Four stationary corner flags and the two line judges in this scene. */
@@ -213,6 +243,7 @@ export class MatchOfficials {
       });
       const key = art.atlas(`touch-judge-${i}`, atlas, frames);
       return {
+        index: i, look, atlas: key,
         image: scene.add.image(0, 0, key).setVisible(false),
         shadow: scene.add.image(0, 0, opts.shadowKey).setDepth(-80_000).setVisible(false),
       };
@@ -282,8 +313,27 @@ export class MatchOfficials {
     for (const flag of this.windFlags) flag.setScale(direction, 1);
   }
 
+  /** Release borrowed textures before the optional renderer frees its canvases. */
+  restoreSideline(): void {
+    if (!this.textureFor) return;
+    this.textureFor = undefined;
+    for (const bench of Object.values(this.benches)) {
+      bench.image.setTexture(bench.canvas.key).setScale(1);
+      bench.shown = '';
+      for (const j of bench.joggers) {
+        if (j) j.image.setTexture(j.canvas.key).setScale(1);
+      }
+    }
+    if (this.ref.texture.key !== this.refCanvas.key) this.ref.setTexture(this.refCanvas.key).setScale(1);
+    for (const { image, atlas } of this.judges) {
+      if (image.texture.key !== atlas) image.setTexture(atlas).setScale(1);
+    }
+  }
+
   /** Draw everyone for the frame between `prev` and `cur` at `alpha` (LiveView calls this after the players). */
-  draw(prev: Snapshot, cur: Snapshot, alpha: number, heldTicks = 0): void {
+  draw(prev: Snapshot, cur: Snapshot, alpha: number, heldTicks = 0, textureFor?: SidelineTexture): void {
+    if (!textureFor && this.textureFor) this.restoreSideline();
+    this.textureFor = textureFor;
     this.updateWindFlags();
     this.latest = cur;
     if (cur.score) this.drawBoard([cur.score.home, cur.score.away]);
@@ -300,13 +350,19 @@ export class MatchOfficials {
     return this.opts.toWorld(f.fx, f.fy);
   }
 
-  private placeJudge(judge: TouchJudgeView, at: Vec, lookAt: Vec, pose: string, opacity: number): void {
+  private placeJudge(judge: TouchJudgeView, at: Vec, lookAt: Vec, pose: JudgePose, opacity: number, jog?: number): void {
     const x = Math.round(at.x);
     const y = Math.round(at.y);
     const left = lookAt.x < at.x;
     const facing = lookAt.y < at.y - 4 ? 'back' : 'front';
+    const key = this.textureFor?.({ role: 'judge', index: judge.index, look: judge.look, kit: this.refKit, facing, pose, jog });
+    if (key) {
+      if (judge.image.texture.key !== key) judge.image.setTexture(key).setDisplaySize(WIDTH, HEIGHT);
+    } else if (!this.textureFor) {
+      judge.image.setFrame(`${facing}/${jog === undefined ? pose : 'jog' + jog}`);
+    }
     judge.image.setPosition(x, y).setDepth(y + 1.0007).setVisible(opacity > 0).setAlpha(opacity)
-      .setFrame(`${facing}/${pose}`).setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);
+      .setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);
     judge.shadow.setPosition(x, y).setVisible(opacity > 0).setAlpha(opacity);
   }
 
@@ -353,7 +409,7 @@ export class MatchOfficials {
       const opacity = before.alpha + (p.alpha - before.alpha) * a;
       const alpha = whistle
         ? (decision ? 0 : Math.max(0, opacity - heldTicks / TOUCH_JUDGE_FADE_TICKS)) : Math.min(opacity, leaving);
-      this.placeJudge(judge, this.world(at), look, moving ? `jog${jog}` : 'sideline', alpha);
+      this.placeJudge(judge, this.world(at), look, 'sideline', alpha, moving ? jog : undefined);
     }
   }
 
@@ -394,7 +450,10 @@ export class MatchOfficials {
     }
     const arm = signal === 'six-again' ? Math.floor((cur.tick - cur.sixAgainTick!) / SIX_AGAIN_POSE_TICKS) : undefined;
     const key = `${action}/${frame}/${stride ?? ''}/${facing}/${arm ?? ''}`;
-    if (key !== this.refShown) {
+    const texture = this.textureFor?.({ role: 'referee', look: this.refLook, kit: this.refKit, facing, signal, frame, stride, arm });
+    if (texture) {
+      if (this.ref.texture.key !== texture) this.ref.setTexture(texture).setDisplaySize(WIDTH, HEIGHT);
+    } else if (key !== this.refShown) {
       let pixels = this.refFrames.get(key);
       if (!pixels) {
         pixels = arm === undefined
@@ -452,27 +511,36 @@ export class MatchOfficials {
       const left = to.x < at.x;
       const facing = to.y < at.y - 2 ? 'back' : 'front';
       const frame = `${key}/${facing}/${run.stride}/${exit.tired}`;
-      if (j.shown !== frame) {
+      const texture = this.textureFor?.({ role: 'exit', side, seat: i, who: key, facing, left, stride: run.stride, tired: exit.tired });
+      if (texture) {
+        if (j.image.texture.key !== texture) j.image.setTexture(texture).setDisplaySize(WIDTH, HEIGHT);
+      } else if (j.shown !== frame) {
         j.shown = frame;
         j.canvas.paint(drawLivePlayer(this.opts.look(key), this.opts.kits[side], 'run', run.stride % 6, facing, false, run.stride, exit.tired));
       }
       j.image.setPosition(x, y).setDepth(y + 1).setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);
       j.shadow.setPosition(x, y);
     }
-    const shown = who.join('|');
+    const shown = JSON.stringify([!!this.textureFor, ...who]);
     if (shown !== b.shown) {
       b.shown = shown;
-      const people = b.seats.map((_, i) => {
-        const w = who[i];
-        if (!w) return null;
-        let pic = this.seated.get(`${side}/${w}`);
-        if (!pic) {
-          pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side]);
-          this.seated.set(`${side}/${w}`, pic);
-        }
-        return pic;
-      });
-      b.canvas.paint(paintBench(b.seats, people, this.opts.kits[side]).buf);
+      const { w, h } = b.canvas;
+      const texture = this.textureFor?.({ role: 'bench', side, kit: this.opts.kits[side], seats: b.seats, who, width: w, height: h });
+      if (texture) {
+        if (b.image.texture.key !== texture) b.image.setTexture(texture).setDisplaySize(w, h);
+      } else {
+        const people = b.seats.map((_, i) => {
+          const w = who[i];
+          if (!w) return null;
+          let pic = this.seated.get(`${side}/${w}`);
+          if (!pic) {
+            pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side]);
+            this.seated.set(`${side}/${w}`, pic);
+          }
+          return pic;
+        });
+        b.canvas.paint(paintBench(b.seats, people, this.opts.kits[side]).buf);
+      }
     }
     // The yellow card over a man who has reached the bin.
     const binned = cur.players.find((p) => p.side === side && binnedSpot(p, cur));

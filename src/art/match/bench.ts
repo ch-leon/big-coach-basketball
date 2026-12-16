@@ -129,12 +129,12 @@ export interface BenchPainting {
  * nearer seats (lower on screen) are painted over farther ones. The size depends on the
  * seats alone, so a bench repainted after an interchange fits the same texture.
  */
-export function paintBench(seats: readonly { x: number; y: number }[], people: readonly (PixelBuffer | null)[], kit: Kit): BenchPainting {
+export function paintBench(seats: readonly { x: number; y: number }[], people: readonly (PixelBuffer | null)[], kit: Kit, scale = 1): BenchPainting {
   const xs = seats.map((s) => s.x);
   const ys = seats.map((s) => s.y);
   const x0 = Math.floor(Math.min(...xs)) - WIDTH;
   const y0 = Math.floor(Math.min(...ys)) - HEIGHT;
-  const buf = new PixelBuffer(Math.ceil(Math.max(...xs)) + WIDTH - x0, Math.ceil(Math.max(...ys)) + 8 - y0);
+  const buf = new PixelBuffer((Math.ceil(Math.max(...xs)) + WIDTH - x0) * scale, (Math.ceil(Math.max(...ys)) + 8 - y0) * scale);
   const at = (p: { x: number; y: number }) => ({ x: Math.round(p.x) - x0, y: Math.round(p.y) - y0 });
   // One plank under every seat, painted seat by seat from the far end.
   const order = seats.map((s, i) => ({ s, i })).sort((p, q) => p.s.y - q.s.y);
@@ -142,8 +142,8 @@ export function paintBench(seats: readonly { x: number; y: number }[], people: r
   for (const { s, i } of order) {
     const c = at(s);
     const man = people[i];
-    if (man) buf.blit(man, c.x - CENTRE, c.y - FOOT);
-    plank(buf, c.x, c.y, step, kit);
+    if (man) buf.blit(man, (c.x - CENTRE) * scale, (c.y - FOOT) * scale);
+    plank(buf, c.x, c.y, step, kit, scale);
   }
   return { buf, x: x0, y: y0 };
 }
@@ -170,20 +170,23 @@ export function drawBinSpot(): PixelBuffer {
 }
 
 /** One seat's run of the bench: a padded top in the side's colours on two dark legs. */
-function plank(buf: PixelBuffer, cx: number, cy: number, step: { x: number; y: number }, kit: Kit): void {
+function plank(buf: PixelBuffer, cx: number, cy: number, step: { x: number; y: number }, kit: Kit, scale: number): void {
+  // The high-resolution seats follow the same rounded world pixels as the bench.
+  const pixel = (x: number, y: number, colour: number, alpha = 1) =>
+    buf.fillRect(x * scale, y * scale, scale, scale, colour, alpha);
   const n = Math.round(Math.abs(step.x)) + 1;
   for (let i = -n; i <= n; i++) {
     const x = cx + i;
     const y = cy + Math.round((i * step.y) / Math.max(1, Math.abs(step.x)));
     const top = y - SEAT_H;
-    buf.set(x, top - 1, OUTLINE);
-    buf.set(x, top, mix(kit.jersey, 0xffffff, 0.25));
-    buf.set(x, top + 1, kit.jersey);
-    buf.set(x, top + 2, kit.jerseyShade);
-    buf.set(x, top + 3, PLANK);
-    buf.set(x, top + 4, OUTLINE);
-    if (Math.abs(i) === n - 1) for (let yy = top + 5; yy <= y; yy++) buf.set(x, yy, shade(PLANK, 0.7));
-    buf.set(x + 2, y + 1, 0x000000, 0.18);
+    pixel(x, top - 1, OUTLINE);
+    pixel(x, top, mix(kit.jersey, 0xffffff, 0.25));
+    pixel(x, top + 1, kit.jersey);
+    pixel(x, top + 2, kit.jerseyShade);
+    pixel(x, top + 3, PLANK);
+    pixel(x, top + 4, OUTLINE);
+    if (Math.abs(i) === n - 1) for (let yy = top + 5; yy <= y; yy++) pixel(x, yy, shade(PLANK, 0.7));
+    pixel(x + 2, y + 1, 0x000000, 0.18);
   }
 }
 

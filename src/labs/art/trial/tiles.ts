@@ -11,6 +11,10 @@ import { drawFrame, frameKey, type HeadStore, type Size, type Uniform } from './
 import { Primer } from './prime';
 import { inFront, overlap, reveal, soften, type Sight, type Surface } from './sight';
 import { FrameStore } from './store';
+import { paintBench } from '../../../art/match/bench';
+import { drawSeated } from './seated';
+import type { BenchFrame, OfficialFrame } from '../../../scenes/matchOfficials';
+import { drawOfficial } from './officials';
 
 interface Tile {
   key: string;
@@ -91,6 +95,35 @@ export class Tiles {
       wearer(pose.carrier.player).id, ...pose.defenders.map(d => wearer(d.player).id)]);
     if (tile.last === key) return tile.key;
     return this.submit(tile, key, () => drawPair(pose, wearer, facing, layout.left, this.size));
+  }
+
+  /** Empty seats and changes of occupant share one canvas per side. */
+  bench(frame: BenchFrame, cast: ReadonlyMap<string, Uniform>) {
+    const scale = this.size / WIDTH;
+    const slot = 'bench-' + frame.side;
+    const tile = this.tile(slot, frame.width * scale, frame.height * scale);
+    const key = JSON.stringify([slot, this.size, frame.who]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => {
+      const people = frame.seats.map((_, i) => {
+        const who = frame.who[i];
+        if (!who) return null;
+        const person = cast.get(who);
+        if (!person) throw new Error('Missing seated player');
+        return drawSeated(person, this.size);
+      });
+      return paintBench(frame.seats, people, frame.kit, scale).buf;
+    });
+  }
+
+  /** One tile per official. Their looks and kit are fixed for this fixture. */
+  official(frame: OfficialFrame) {
+    const slot = frame.role === 'referee' ? 'referee' : 'judge-' + frame.index;
+    const tile = this.tile(slot, this.size, HEIGHT * this.size / WIDTH);
+    const pose = frame.role === 'referee' ? [frame.signal, frame.frame, frame.stride, frame.arm] : [frame.pose, frame.jog];
+    const key = JSON.stringify([slot, this.size, frame.facing, ...pose]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => drawOfficial(frame, this.size));
   }
 
   private submit(tile: Tile, key: string, paint: () => PixelBuffer) {

@@ -7,7 +7,13 @@ async function readFrame({ tick, breakDraw }) {
   const { ctrl, game } = window.__lab;
   const scene = game.scene.getScene('Lab');
   const { drawing } = scene.view;
-  if (breakDraw) {
+  if (breakDraw === 'official') {
+    const { tiles } = drawing, official = tiles.official.bind(tiles);
+    tiles.official = frame => {
+      if (frame.role === 'judge') throw new Error('test upload failure');
+      return official(frame);
+    };
+  } else if (breakDraw === 'inject') {
     // Let the first two tiles succeed so the test catches a partially replaced side.
     const { tiles } = drawing, prepare = tiles.prepare.bind(tiles);
     let calls = 0;
@@ -31,17 +37,33 @@ async function readFrame({ tick, breakDraw }) {
     };
   });
   const pair = scene.contact.sprite;
+  const { ref, judges, benches } = scene.officials;
+  const sprites = [ref, ...judges.map(judge => judge.image), ...Object.values(benches).map(b => b.image)];
+  window.__trialOfficialSprites ??= sprites;
+  const officials = sprites.map((sprite, index) => {
+    const { x, y, depth, alpha, visible, flipX, originX, originY, scaleX, scaleY, texture, frame } = sprite;
+    return {
+      placement: { x, y, depth, alpha, visible, flipX, originX, originY },
+      scale: [scaleX, scaleY],
+      texture: texture.key,
+      frame: frame.name,
+      sameSprite: sprite === window.__trialOfficialSprites[index],
+    };
+  });
   return { tick: ctrl.tick, ball, figures, loose: scene.ball.sprite.visible,
     pair: pair.visible ? [pair.x, pair.y, pair.texture.key.includes('lab-chibi-')] : null,
-    reason: report.reason, size: report.size, failure: report.failure };
+    officials, reason: report.reason, size: report.size, failure: report.failure };
 }
 
 export async function checkPlayerArt(page, open, reference, out) {
   await open(470, '?artTrial');
   const select = value => page.getByLabel('Player art', { exact: true }).selectOption(value);
+  const ticks = [470, 474, 480, 510, 541, 552, 556, 574];
+  const officialNames = ['referee', 'first touch judge', 'second touch judge', 'home bench', 'away bench'];
+  const originalOfficials = new Map();
   const check = async (tick, size, failure = '') => {
     const broken = failure !== '';
-    const frame = await page.evaluate(readFrame, { tick, breakDraw: failure === 'inject' });
+    const frame = await page.evaluate(readFrame, { tick, breakDraw: failure });
     const expected = reference.get(tick);
     const trial = size !== 0 && !broken;
     if (broken) assert.match(frame.failure, /test upload failure/);
@@ -55,11 +77,32 @@ export async function checkPlayerArt(page, open, reference, out) {
       const { who, possession, visible, x, y, depth } = drawn;
       return { who, possession, visible, x, y, depth, tile: visible && trial };
     }), `t${tick} · ${size} px · actors and textures`);
+    if (!originalOfficials.has(tick)) originalOfficials.set(tick, frame.officials);
+    const originals = originalOfficials.get(tick);
+    for (const [i, official] of frame.officials.entries()) {
+      const label = `t${tick} · ${size} px · ${officialNames[i]}`;
+      const original = originals[i];
+      assert.equal(official.sameSprite, true, label);
+      assert.equal(official.placement.visible, original.placement.visible, label);
+      if (!official.placement.visible) continue;
+      assert.deepEqual(official.placement, original.placement, label);
+      const scale = trial ? 44 / size : 1;
+      assert.deepEqual(official.scale, [scale, scale], label);
+      if (trial) assert.match(official.texture, /lab-chibi-/, label);
+      else {
+        assert.doesNotMatch(official.texture, /lab-chibi-/, label);
+        assert.equal(official.texture, original.texture, label);
+        assert.equal(official.frame, original.frame, label);
+      }
+    }
   };
-  await check(470, 0);
+  for (const tick of ticks) await check(tick, 0);
+  for (const [i, name] of officialNames.entries()) {
+    assert.ok([...originalOfficials.values()].some(officials => officials[i].placement.visible), name);
+  }
   for (const size of [44, 88]) {
     await select(String(size));
-    for (const tick of [470, 474, 480, 510, 541, 552, 556, 574, 510]) {
+    for (const tick of [...ticks, 510]) {
       await check(tick, size);
       if (tick === 480) await page.screenshot({ path: join(out, `catch-${size}.png`) });
     }
@@ -69,6 +112,9 @@ export async function checkPlayerArt(page, open, reference, out) {
   await check(574, 88, 'latched');
   await select('44');
   await check(574, 44);
+  await check(510, 44, 'official');
+  await select('88');
+  await check(510, 88);
   await select('game');
   await check(510, 0);
   assert.deepEqual(await page.evaluate(() => window.saveAccess), []);

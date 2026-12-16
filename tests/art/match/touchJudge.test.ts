@@ -30,6 +30,7 @@ function cloth(frame: PixelBuffer) {
 describe.each(['front', 'back'] as const)('touch judge sprites seen from the %s', facing => {
   it('carries the flag low over six planted jog frames', () => {
     const look = { ...appearanceFor('touch-judge-0'), tape: false, boots: refereeLook().boots };
+    const flags: ReturnType<typeof cloth>[] = [];
     const frames = Array.from({ length: TOUCH_JUDGE_JOG_FRAMES }, (_, jog) => {
       const player = drawPrototypePlayer(look, kit, 'run', jog, facing, false, jog + 6);
       const judge = drawTouchJudge(look, kit, facing, 'sideline', jog);
@@ -42,10 +43,14 @@ describe.each(['front', 'back'] as const)('touch judge sprites seen from the %s'
         }
       }
       expect(boots.length).toBeGreaterThan(0);
-      expect(cloth(judge).y).toBeGreaterThan(FOOT - 10);
+      const flag = cloth(judge);
+      expect(flag.y).toBeGreaterThan(FOOT - 10);
+      flags.push(flag);
       return boots.join(',');
     });
     expect(new Set(frames).size).toBeGreaterThan(2);
+    expect(flags[3]!.x - flags[0]!.x).toBeGreaterThan(4);
+    expect(flags[0]!.y - flags[3]!.y).toBeGreaterThan(2);
   });
 
   it.each([0, 1])('keeps official %i planted through both signals', i => {
@@ -77,7 +82,12 @@ describe.each(['front', 'back'] as const)('touch judge sprites seen from the %s'
     const ys = flags.map(p => p.y);
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(3);
     expect(Math.min(...ys)).toBeGreaterThan(FOOT - 11);
-    expect(cloth(frames.get('up')!).y).toBeLessThan(11);
-    expect(cloth(resting).y).toBeGreaterThan(FOOT - 8);
+    const down = cloth(resting);
+    const rising = cloth(frames.get('raise')!);
+    const raised = cloth(frames.get('up')!);
+    expect(down.y).toBeGreaterThan(FOOT - 8);
+    expect(rising.y).toBeLessThan(down.y - 8);
+    expect(raised.y).toBeLessThan(rising.y - 6);
+    expect(raised.y).toBeLessThan(11);
   });
 });
