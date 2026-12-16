@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Different running styles.** In the chibi match trial, stockier runners drive forward with a tighter arm swing. Lean runners reach farther and lift the trailing boot higher. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)
+
 - **Clear grounds and the ✉ inbox.** Nothing sits on the grounds now. The ✉ beside ⚙ opens News with "Needs you" on top, and turns into a red "✉ 1 TO ANSWER" pill while a decision waits; News is no longer a CLUB tile. When a decision would default on this week's advance, PLAY WEEK turns red ("ANSWER 1 FIRST ▸", with the decision's title) and one tap opens it, where "Take the default and advance" still plays the week. Events, missions, the mini mission on the go and finals are on SEASON, which wears a dot when one wants a look; the board and academy goals are at the top of SEASON ▸ Ladder. [#1378](https://github.com/ch-leon/nrl-sim/issues/1378)
 
 - **Five tabs on the dock.** SQUAD (Players · Recruit), TRAINING (Drills · Kit bag, with the free weekly focus at the top), MATCHDAY (Lineup · Game plan · Plays), SEASON (Events · Fixtures · Ladder · History) and CLUB (Build first, then the money and the people). The grounds are home: tap the open tab again to go back. Guide, Settings and Save & quit are under ⚙, top right. Squad's ⋯ tray and the Plan and Plays dialogs are gone; Coach calls and the Playbook open from Game plan and Plays. Analytics: `tab_viewed` now names these five, `club` is the CLUB sheet and the grounds send none. [#1377](https://github.com/ch-leon/nrl-sim/issues/1377)

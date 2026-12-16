@@ -19,29 +19,44 @@ const swing = [
 ] as const;
 const hipY = [101, 104, 103, 100, 98, 98];
 const rotation = [1, 0, -1, -2, -2, -2, -2, -1, 0, 1, 2, 2];
+// The recovery grows after toe-off and eases out before the next plant.
+const recovery = [0, 0, 0, 0, 2, 4, 6, 7, 6, 4, 2, 0];
 export const STRIDE_FRAMES = track.length;
 export const TRACK_STEP = 15;
 
-export function carryStride(a: ChibiLook, facing: Facing, frame: number): CarryPose {
+export function carryStride(a: ChibiLook, facing: Facing, frame: number, buildMotion = true): CarryPose {
   const k = ((frame % STRIDE_FRAMES) + STRIDE_FRAMES) % STRIDE_FRAMES;
   const u = k % 6;
   const twist = rotation[k];
   const w = a.build === 'stocky' ? 3 : a.build === 'lean' ? -2 : 0;
+  const stocky = buildMotion && a.build === 'stocky';
+  const lean = buildMotion && a.build === 'lean';
+  const drive = stocky ? 4 + 2 * twist : twist;
   const hip: P = [4 * CENTRE, hipY[u] - 2 * a.stature];
-  const neck = sum(hip, 12 + twist, -39 + (u === 1 ? 1 : 0));
+  const neck = sum(hip, 12 + drive, -39 + (u === 1 ? 1 : 0));
   function leg(near: boolean): Leg {
-    const [kx, ky, ax, lift, angle] = track[(k + (near ? 0 : 6)) % STRIDE_FRAMES];
+    const beat = (k + (near ? 0 : 6)) % STRIDE_FRAMES;
+    const [kx, ky, ax, lift, angle] = track[beat];
+    const recoil = recovery[beat];
+    // The stocky runner pushes the trailing boot out low. The lean runner
+    // folds the shin up under the shorts sooner, then both meet the same plant.
+    const heel = stocky ? -recoil * .6 : lean ? recoil : 0;
+    const sweep = stocky ? -recoil * .7 : lean ? recoil * .65 : 0;
     const anchor = sum(hip, (near ? -1 : 1) * (6 + w * 0.5), near ? 1 : -1);
     return {
       hip: anchor,
-      knee: sum(anchor, kx, ky + a.stature),
-      ankle: [anchor[0] + ax, 4 * FOOT - 11 - lift - (near ? 0 : 2)], angle,
+      knee: sum(anchor, kx + sweep * .4, ky + a.stature - heel * .35),
+      ankle: [anchor[0] + ax + sweep, 4 * FOOT - 11 - lift - heel - (near ? 0 : 2)], angle,
     };
   }
   const side = facing === 'side';
   const back = facing === 'back';
   const [ex, ey, wx, wy] = swing[k];
-  const shoulder = sum(neck, side ? 8 : 16 + w + twist, 11);
+  const pump = stocky ? .78 : lean ? 1.2 : 1;
+  const tuck = stocky ? -3 : lean ? 2 : 0;
+  const shoulder = sum(neck, (side ? 8 : 16 + w + twist) + (stocky ? twist : 0), 11 - (stocky ? twist : 0));
+  const elbow = sum(shoulder, ex * pump, ey + tuck * .5);
+  const wrist = sum(shoulder, wx * pump, wy + tuck);
   const centre = sum(hip, side ? 12 : back ? -28 - w : -16 - w - twist, -12 + (u === 1 ? 1 : 0));
   return {
     hip, neck, centre, near: leg(true), far: leg(false), twist,
@@ -50,8 +65,8 @@ export function carryStride(a: ChibiLook, facing: Facing, frame: number): CarryP
       elbow: sum(centre, side ? -22 : -16, side ? -1 : -6),
       wrist: sum(centre, -9, 8),
     },
-    free: { shoulder, elbow: sum(shoulder, ex, ey), wrist: sum(shoulder, wx, wy) },
-    freeAngle: Math.round(90 + Math.atan2(wy - ey, wx - ex) * 180 / Math.PI),
+    free: { shoulder, elbow, wrist },
+    freeAngle: Math.round(90 + Math.atan2(wrist[1] - elbow[1], wrist[0] - elbow[0]) * 180 / Math.PI),
     ballAngle: -41 + twist, headLift: u === 2 ? 1 : 0,
   };
 }

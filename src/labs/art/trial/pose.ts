@@ -55,10 +55,10 @@ function handAngle({ wrist, elbow }: CarryPose['carry']) {
 }
 
 /** The nearer arm swings opposite the nearer leg. A short jog drops the wrist. */
-function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running: boolean, pace: number) {
+function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running: boolean, pace: number, buildMotion: boolean) {
   const s = q.carry.shoulder;
   if (running) {
-    const opposite = carryStride(a, p.facing, beat + 6).free;
+    const opposite = carryStride(a, p.facing, beat + 6, buildMotion).free;
     const project = (end: P, dy: number): P => sum(s,
       (end[0] - opposite.shoulder[0]) * pace - (p.facing === 'side' ? 0 : 3),
       (end[1] - opposite.shoulder[1]) * pace + (1 - pace) * dy);
@@ -171,7 +171,8 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   const stride = p.strideFrame ?? -1;
   const running = stride >= 0;
   const beat = Math.max(0, stride % 6) * 2 + half;
-  const q: CarryPose = running ? carryStride(a, p.facing, beat) : stance(a, p.action === 'guard', p.facing);
+  const buildMotion = !p.movement && (p.action === 'run' || p.action === 'carry');
+  const q: CarryPose = running ? carryStride(a, p.facing, beat, buildMotion) : stance(a, p.action === 'guard', p.facing);
   if (p.facing === 'side' && p.possession) profileTuck(q);
   const move = p.movement;
   const reverse = move === 'backpedal' || move === 'shuffleBack';
@@ -213,7 +214,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     joint[1] += sag;
   }
   if (p.tired) q.headLift = (q.headLift ?? 0) + p.tired;
-  if (!p.possession) arm(q, a, p, beat, running, pace);
+  if (!p.possession) arm(q, a, p, beat, running, pace, buildMotion);
   if (p.action === 'pass' || p.action === 'catch' || p.action === 'receive') handle(q, p);
   if (p.action === 'dummyPass' || p.action === 'intercept') {
     // The first three beats feint or gather. The next three use the other lane.
