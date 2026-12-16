@@ -81,6 +81,7 @@ What's in the game, with the PR that added each.
 - **Player lists.** Squad, Recruit and other player screens use shared row, trait and menu components. [#1493](https://github.com/ch-leon/nrl-sim/issues/1493)
 
 - **Android Back.** Close a dialog, a sheet or Office one at a time. During live play, Back brings up the pause menu. [#623](https://github.com/ch-leon/nrl-sim/issues/623)
+- **Feel the tackle land.** In the 88 px trial, both players bend at the knees and dip their shoulders as a square one-on-one tackle closes. Their boots stay planted through the wrap. [#1410](https://github.com/ch-leon/nrl-sim/issues/1410)
 - Match Lab keeps the play/pause button’s text node stable while playback syncs, and the replay check verifies the stopped tick, interpolation and picture ([#1525](https://github.com/ch-leon/nrl-sim/issues/1525)).
 
 - Save imports reject sponsor renewal or Protein camp data labelled with a format older than v65, preserving the current career and its saved balances ([#1308](https://github.com/ch-leon/nrl-sim/pull/1308)).
@@ -114,6 +115,8 @@ What's in the game, with the PR that added each.
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
 - **Earn the jumper back.** After a missed curfew in standard League, [leave the youngster out, bench him, then start him](../specs/club-mini-missions.md#earn-the-jumper-back). The preview accounts for trips and recovery. If an injury pulls him off the bench, Swap suggests cover for the vacant spot. Compare his replacement’s match figures before picking the side. Keep his risky trait or trade it at the same level before advancing. Watch for his first Brick Wall tackle with a teammate. [#1361](https://github.com/ch-leon/nrl-sim/issues/1361)
 
+- **Escape the tackle.** In the 88 px trial the ball carrier drives out as the tackler loses his grip. On an offload, watch the flick of the elbow and the other arm swing out for balance. [#1421](https://github.com/ch-leon/nrl-sim/issues/1421)
+
 - **Make me a prop.** In standard League, [sign a rival forward](../specs/club-mini-missions.md#make-me-a-prop) and pick a starter to teach him. Start the recruit in the second row beside his teacher, then twice at prop in four available games. He earns full fit at prop and up to +4 each in Strength and Stamina. Swap, scouting and rival tactics use the rating he takes into the match. Advance warns before automatic spending cuts the reward. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
 
 - **Pass it on.** Choose a veteran, pupil and skill in standard League. [Two training weeks](../specs/club-mini-missions.md#pass-it-on) cost $3,000 and the pupil’s usual weekly XP. Traits names the teacher. Watch for the first credited offload, long kick or finish in commentary, the match report and the player’s Record. [#1359](https://github.com/ch-leon/nrl-sim/issues/1359)
@@ -144,6 +147,8 @@ What's in the game, with the PR that added each.
 
 - **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)
+- **See the next tackler arrive.** At 88 px in the chibi trial, each extra defender settles into the tackle as their grip closes. The low tackler dips under the first and the far defender leans out to keep the carrier in view. [#1421](https://github.com/ch-leon/nrl-sim/issues/1421)
+
 - **Support runners.** The match engine finds the two nearest eligible runners in one pass. It keeps field order on ties and still prefers the fullback for a called offload. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
 
 - **Defensive retreat.** The match engine only checks players on the side that has to retreat. It skips a second marker lookup outside handover rucks. [#1242](https://github.com/ch-leon/nrl-sim/issues/1242)
