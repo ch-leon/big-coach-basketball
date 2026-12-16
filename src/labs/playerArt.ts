@@ -1,4 +1,5 @@
 // A per-URL drawing choice, never part of a save, replay Flag or match seed.
+import { setPortraitRenderer } from '../art/portrait';
 import { devSettingsBuildOn } from './flags';
 import type { MatchArt } from '../scenes/MatchScene';
 
@@ -23,4 +24,13 @@ export function loadPlayerArt(search: string, lab: boolean): Promise<PlayerArt |
       console.warn('Player art unavailable. Using the game figures.');
       return undefined;
     });
+}
+
+/** Independent of the match trial so the same squad can be compared on reload. */
+export function loadPortraitArt(search: string): Promise<void> | undefined {
+  if (import.meta.env.VITE_RELEASE === '1' || !devSettingsBuildOn()) return;
+  if (new URLSearchParams(search).get('portraitTrial') !== 'chibi') return;
+  return import('./art/chibi/portrait')
+    .then(({ framedBust }) => setPortraitRenderer(framedBust))
+    .catch(() => { console.warn('Portrait study unavailable. Using the game portraits.'); });
 }

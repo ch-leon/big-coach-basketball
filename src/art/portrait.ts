@@ -3,7 +3,8 @@ import { PixelBuffer, shade } from './pixel';
 import { hashString, kitFromColors, type Kit } from './match/kit';
 import { drawPortraitHead, MOUTHS, type Mouth } from './portraitHead';
 import type { HeadLook } from './prototype/head';
-import { appearanceFor } from './prototype/player';
+import type { Position } from '../core/state';
+import { appearanceFor, type Appearance } from './prototype/player';
 import type { PlayerAppearanceIdentity } from '../data/playerAppearance';
 
 export const PORTRAIT_W = 48;
@@ -88,18 +89,32 @@ export function encodeCanvas(buf: PixelBuffer): string {
 const cache = new Map<string, string>();
 const MAX_CACHED_PORTRAITS = 512;
 
+type PortraitPlayer = PlayerAppearanceIdentity & { position?: Position };
+type Renderer = (look: Appearance, kit: Kit, mouth: Mouth) => PixelBuffer;
+let renderer: Renderer = buildPortrait;
+
+/** Install a drawing for this session only. Never reuse images across renderers. */
+export function setPortraitRenderer(draw: Renderer = buildPortrait): void {
+  if (renderer === draw) return;
+  renderer = draw;
+  clearPortraitCache();
+}
+
 /**
  * Data URL for a player's portrait, drawn once per look + kit and then reused.
  * The art key comes from the same identity used on the match sheet.
  */
-export function portraitDataUrl(player: string | PlayerAppearanceIdentity, kit: Kit, encode: PortraitEncoder = encodeCanvas): string {
+export function portraitDataUrl(player: string | PortraitPlayer, kit: Kit, encode: PortraitEncoder = encodeCanvas): string {
   const playerKey = typeof player === 'string' ? player : player.appearanceKey ?? player.id;
-  const look = appearanceFor(playerKey);
+  const original = renderer === buildPortrait;
+  const look = appearanceFor(playerKey, original || typeof player === 'string' ? undefined : player.position);
   const mouth = mouthForPlayer(playerKey);
-  const key = portraitKey(look, kit, mouth);
+  // The study also paints build-dependent cheeks and the kit's resolved shades.
+  const key = original ? portraitKey(look, kit, mouth) : JSON.stringify([look, kit, mouth]);
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
-  const url = encode(buildPortrait(look, kit, mouth));
+  const url = encode(renderer(look, kit, mouth));
+  if (!url) return url;
   if (cache.size >= MAX_CACHED_PORTRAITS) cache.delete(cache.keys().next().value!);
   cache.set(key, url);
   return url;

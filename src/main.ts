@@ -104,7 +104,7 @@ import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlayte
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
-import { loadPlayerArt } from './labs/playerArt';
+import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
 import { startAnalytics, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
@@ -163,6 +163,8 @@ async function boot(): Promise<void> {
     bootLab(playerArt);
     return;
   }
+  const portraits = loadPortraitArt(location.search);
+  if (portraits) await portraits;
   captureInstallPrompt();
   initLandscapeGuard({
     onBlock: () => {

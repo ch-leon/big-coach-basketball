@@ -3,26 +3,14 @@ import { buildPortrait, mouthForPlayer, TRAINING_KIT } from '../../../art/portra
 import { appearanceFor } from '../../../art/prototype/player';
 import { profileAppearanceKey } from '../../../data/playerAppearance';
 import { drawCarry } from './carry';
-import { head } from './head';
 import type { ChibiLook } from './identity';
-import { ink, palette, PixelBuffer, tools } from './ink';
-import { jersey } from './jersey';
+import type { PixelBuffer } from './ink';
+import { drawBust } from './portrait';
 import { STUDY_STRIPS } from './strips';
 
 /** The studio's 80 px shoulder study, now with the match head and the card's mouth. */
 export function bust(look: ChibiLook, kit: Kit, key: string) {
-  const b = new PixelBuffer(80, 80);
-  const c = palette(look, kit);
-  const { f, g } = tools(b);
-  g(c.top[1], ink, -4, 80, 1, 72, 11, 66, 26, 62, 28, 56, 48, 54, 51, 61, 67, 65, 78, 73, 83, 80);
-  f(c.top[2], 0, 79, 3, 72, 27, 63, 49, 62, 69, 67, 82, 79);
-  f(c.top[3], 8, 71, 11, 68, 24, 64, 17, 67);
-  f(c.trim[2], 1, 75, 7, 70, 16, 79, 9, 80);
-  f(c.trim[2], 69, 79, 76, 71, 80, 78);
-  jersey(b, [38, 108], [38, 60], c, look, 'front');
-  b.blit(head(look, c, 'front', 0, false, false, mouthForPlayer(key)), 9, 2);
-  b.outline(ink);
-  return b;
+  return drawBust(look, kit, mouthForPlayer(key));
 }
 
 // Keep the offline art lab independent of the full career catalogue.
