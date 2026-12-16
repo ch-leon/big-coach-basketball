@@ -111,6 +111,34 @@ Deferred overlay decomposition
 [#528](https://github.com/ch-leon/nrl-sim/issues/528) must preserve these contracts;
 this document does not start their implementation.
 
+### 1.3 The sport boundary
+
+Other sports will be forks of this repository
+([decision](project/records/decision-log/other-sports-are-forks-rugby-league-imports-are-pinned.md),
+[#1586](https://github.com/ch-leon/nrl-sim/issues/1586)). The sport is
+`src/match/` outside `core/`: the rugby league rules in `league/`, and the view, lab,
+balance and preview code built on them. The club shell is everything in `src/`
+outside `src/match/`. `src/match/core/` is sport-neutral and the shell may import
+it freely.
+
+The shell's existing imports of `src/match/league/` are pinned, one line per file
+and module, in `tests/qa/sportBoundary.pinned.json`, and
+`tests/qa/sportBoundary.test.ts` fails on any new one. Do not add one: take what
+you need as data (a parameter, `GameState`, the content pack) or put the code under
+`src/match/`. If there is no other way, add the line to the pinned file and say why
+in the PR. When an import goes, delete its line; the list only shrinks. Tests,
+`scripts/` and `balance/` are exempt.
+
+The pinned file lists every direct import of `league/`, so it is where a fork for
+another sport starts. It is not the whole list. The test guards `league/` only: the
+shell's imports of `src/match/view/`, `lab/`, `balance/`, `preview.ts` and
+`fieldSettings.ts` are not pinned, and a re-export through them is not caught
+(`src/match/view/counterRead.ts` passes on the league's counter matrix). A fork
+replaces those folders too. It also changes what no import shows: positions and
+stats typed in `src/core/state.ts`, the content pack (`src/content/`), the match
+art in `src/art/match/`, the save keys in `src/core/storageKeys.ts` and the app id
+in `capacitor.config.ts`.
+
 ## 2. Directory layout
 
 ```

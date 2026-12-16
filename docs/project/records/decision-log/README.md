@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **16 December 2026 · Approved.** [Other sports are forks](other-sports-are-forks-rugby-league-imports-are-pinned.md) of this repository, made once the club shell has settled, not a shared repository or package. Until then the shell's imports of the rugby league code are pinned and may not grow; players, stats, the save format and the content pack stay rugby league. [The sport boundary](../../../ARCHITECTURE.md#13-the-sport-boundary) · [#1586](https://github.com/ch-leon/nrl-sim/issues/1586)
+
 - **12 December 2026 · Approved.** The first Champions Series win fixes the career score. Season 5 is the starting par, with one season worth more than all bonuses combined. Keep Playing resumes the same club under normal rules. [Career completion and score](../../../specs/career-competitions.md#career-completion-and-score) · [#823](https://github.com/ch-leon/nrl-sim/issues/823)
 
 - **12 December 2026 · Approved for implementation.** [Grand Final Week](../../../specs/demo-prologue.md#the-local-club-and-unlock-1327) gives new coaches a Premier final and two real Local decisions before the one-off unlock. The goal is to show what a club can become before asking a coach to invest in their own. This supersedes the Week 3 limit in [#362](https://github.com/ch-leon/nrl-sim/issues/362) for new prologue careers. Price, distribution and cross-buy remain open. [#1321](https://github.com/ch-leon/nrl-sim/issues/1321) · [#1327](https://github.com/ch-leon/nrl-sim/issues/1327)
