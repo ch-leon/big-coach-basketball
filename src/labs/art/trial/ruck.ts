@@ -25,6 +25,12 @@ function elbow(shoulder: P, wrist: P, side: -1 | 1): P {
   ];
 }
 
+// [ankle x/y, knee x/y, toe angle]. The support boot stays on its original mark.
+const rake = [
+  [120, 137, 109, 118, 0], [122, 135, 111, 118, -6], [119, 124, 111, 114, -16],
+  [108, 120, 104, 111, -10], [100, 120, 100, 108, -6], [91, 120, 99, 105, 0],
+] as const;
+
 /** Sample the same six-beat game timeline used by the shared match artwork. */
 export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined {
   if (p.action !== 'ptb' && p.action !== 'dummyHalf' && p.action !== 'ready') return;
@@ -39,7 +45,10 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
     start[0] + rise * (to[0] - start[0]), start[1] + rise * (to[1] - start[1]),
   ];
   const hip = blend(sum(point(source.hip), 0, -6 - 2 * a.stature), end.hip);
-  const shoulder = sum(stancePoint(source.shoulder), 0, -5 - 2 * a.stature);
+  // Fold at the hips over the mark, then straighten as the heel sweeps back.
+  // The receiver stays lower than the markers until the ball reaches his hands.
+  const reach = ready ? 0 : gathering ? 8 * (1 - rise) : [3, 8, 12, 9, 4, 0][p.frame] ?? 0;
+  const shoulder = sum(stancePoint(source.shoulder), reach, -5 - 2 * a.stature + reach * .45);
   const neck = blend(sum(shoulder, 0, -8), end.neck);
   const carryShoulder = sum(neck, -16, 10);
   const freeShoulder = sum(neck, 16, 10);
@@ -49,9 +58,14 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
   const centre: P = gathering ? blend([4 * CENTRE, 4 * FOOT - 8], end.centre)
     : ready ? point(sample.near)
     : point([CENTRE + 4 + heel, sample.ball[1] + 3]);
-  const release = !gathering && (ready || p.frame >= 3);
-  const nearWrist = release ? sum(point(sample.near), -13, -4) : sum(centre, -13, 5);
-  const farWrist = release ? sum(point(sample.far), 8, -4) : sum(centre, 12, -4);
+  // Pull the hands apart before the studs make contact. At dummy half
+  // both palms cup the ball, then the outside elbow clears the rising knee.
+  const clear = p.action === 'ptb' ? p.frame - 3 : -1;
+  const nearWrist = ready ? sum(point(sample.near), -13, -4)
+    : clear >= 0 ? sum(neck, -6 - 4 * clear, 23 + 2 * clear) : sum(centre, -13, 5);
+  const farWrist = ready ? sum(point(sample.far), 8, -4)
+    : clear >= 0 ? sum(neck, 32, 18 + 5 * clear)
+    : gathering ? sum(centre, 14, 0) : sum(centre, 12, -4);
   const q: CarryPose = {
     hip,
     neck,
@@ -80,16 +94,26 @@ export function ruckPose(a: ChibiLook, p: PlayerPicture): CarryPose | undefined 
     },
     nearHand: 'palm',
     farHand: 'palm',
-    nearAngle: release ? -18 : -4,
-    freeAngle: release ? -35 : 166,
-    ballAngle: p.action === 'ptb' && p.frame >= 3 ? -12 : -43,
+    nearAngle: ready ? -18 : clear >= 0 ? 35 + clear * 12 : -4,
+    freeAngle: ready ? -35 : clear >= 0 ? 24 + clear * 17 : 166,
+    ballAngle: gathering ? -14 - rise * 29 : [-43, -31, -12, -4, 3, 11][p.frame] ?? -43,
   };
 
-  // The heel follows the source foot back as it rakes the grounded ball.
-  if (p.action === 'ptb' && p.frame >= 3) q.near.angle = -18;
+  // Tilt the gaze into the pickup without rotating the shirt number or moving the grip.
+  if (reach) {
+    q.face = sum(neck, (p.facing === 'side' ? 7 : p.facing === 'back' ? 2 : 4) + reach * .5, -22);
+    q.headAngle = reach * 1.6;
+  }
+  if (gathering) {
+    q.carry.elbow = blend(sum(q.carry.elbow, -4, 0), end.carry.elbow);
+  }
   if (p.action === 'ptb') {
-    q.near.ankle[0] = centre[0] + 4;
-    q.near.ankle[1] -= [0, 3, 10, 12, 11, 8][p.frame] ?? 0;
+    // Ankle, knee and toe pitch in the 4× drawing. Plant outside the ball as
+    // it comes down. The sole meets the top panel only after the hands lift.
+    const [x, y, kx, ky, pitch] = rake[p.frame] ?? rake[0];
+    q.near.ankle = [x, y];
+    q.near.knee = [kx, ky - a.stature];
+    q.near.angle = pitch;
   }
   return q;
 }

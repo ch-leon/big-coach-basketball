@@ -56,7 +56,7 @@ describe('trial chibi play-the-ball roll playback', () => {
     for (const clip of clips) {
       const output = scene({ contact: true });
       const view = new TrialView(output.surface, sheets);
-      view.drawing.select(44);
+      view.drawing.select(88);
       const pictures = new Map<string, PlayerPicture>();
       for (const side of ['home', 'away'] as const) view.drawing.players[side].forEach((actor, slot) => {
         const paint = actor.paint!;
@@ -169,7 +169,7 @@ describe('trial chibi play-the-ball roll playback', () => {
         // A fresh view seeks into each live roll without ever drawing its held source.
         const cold = scene({ contact: true });
         const coldView = new TrialView(cold.surface, sheets);
-        coldView.drawing.select(44);
+        coldView.drawing.select(88);
         const coldPictures = new Map<string, PlayerPicture>();
         for (const side of ['home', 'away'] as const) coldView.drawing.players[side].forEach((actor, slot) => {
           const paint = actor.paint!;

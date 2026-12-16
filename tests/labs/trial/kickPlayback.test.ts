@@ -96,7 +96,7 @@ function worldPair() {
   const standardWorld = scene();
   const trial = new TrialView(trialWorld.surface, sheets);
   const standard = new LiveView(standardWorld.surface);
-  trial.drawing.select(44);
+  trial.drawing.select(88);
   return { trialWorld, standardWorld, trial, standard };
 }
 
@@ -140,7 +140,7 @@ describe('trial chibi goal kick release', () => {
       // Seeking directly into the strike rebuilds the same tee release without prior frames.
       const coldWorld = scene();
       const cold = new TrialView(coldWorld.surface, sheets);
-      cold.drawing.select(44);
+      cold.drawing.select(88);
       try {
         cold.draw(previous, strike, 1);
         const coldStriker = coldWorld.actors.get(`${KICKER}/${SLOT}`)!.sprite;
@@ -182,7 +182,7 @@ describe('trial chibi goal kick release', () => {
     const at = (tick: number) => shot(tick, 1, flight);
     const trialWorld = scene(), standardWorld = scene();
     const trial = new TrialView(trialWorld.surface, sheets), standard = new LiveView(standardWorld.surface);
-    trial.drawing.select(44);
+    trial.drawing.select(88);
     try {
       const previous = at(STRIKE - 1), strike = at(STRIKE);
       trial.draw(previous, strike, 1);
@@ -196,13 +196,13 @@ describe('trial chibi goal kick release', () => {
       expect(trialWorld.ballSprite.y).toBeCloseTo(standardWorld.ballSprite.y, 5);
 
       // A live study kick followed by an ordinary pass has no stale tee offset.
-      trial.drawing.select(44);
+      trial.drawing.select(88);
       for (let tick = STRIKE - 1; tick <= STRIKE + 4; tick++) trial.draw(at(tick), at(tick + 1), 1);
       const [passPrevious, pass] = passWindow();
       trial.draw(passPrevious, pass, 1);
       const baselineWorld = scene();
       const baseline = new TrialView(baselineWorld.surface, sheets);
-      baseline.drawing.select(44);
+      baseline.drawing.select(88);
       try {
         baseline.draw(passPrevious, pass, 1);
         expect(trial.drawing.report()).toMatchObject({ reason: 'trial' });

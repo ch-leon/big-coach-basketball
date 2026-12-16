@@ -47,7 +47,7 @@ describe('trial chibi aerial playback', () => {
 
     const world = scene();
     const view = new TrialView(world.surface, sheets);
-    view.drawing.select(44);
+    view.drawing.select(88);
     const pictures = new Map<string, PlayerPicture>();
     for (const side of ['home', 'away'] as const) view.drawing.players[side].forEach((actor, slot) => {
       const paint = actor.paint!;
@@ -84,7 +84,7 @@ describe('trial chibi aerial playback', () => {
       // to remember which participant owns the pose or where the ball should land.
       const sought = scene();
       const cold = new TrialView(sought.surface, sheets);
-      cold.drawing.select(44);
+      cold.drawing.select(88);
       try {
         cold.draw(at(landing - 1), award, 1);
         expect(cold.drawing.report()).toMatchObject({ reason: 'trial', trials: 1 });
@@ -115,7 +115,7 @@ describe('trial chibi aerial playback', () => {
     expect(spill.ball.flight?.spill).toMatchObject({ contested: true });
     const world = scene();
     const view = new TrialView(world.surface, sheets);
-    view.drawing.select(44);
+    view.drawing.select(88);
     try {
       view.draw(at(landing - 2), before, 1);
       view.draw(before, spill, 1);

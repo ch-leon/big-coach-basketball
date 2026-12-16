@@ -39,7 +39,9 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
       if (people.has(who)) throw new Error('Ambiguous player on a team sheet');
       const player = entry.id && squad?.find(p => p.id === entry.id);
       const look = player ? chibiLook({ ...entry, position: player.position }, cast) : cast(who);
-      people.set(who, uniform(side, who, kits[side], look));
+      const position = player ? player.position : entry.position;
+      const runner = position === 'hooker' || position === 'halfback' ? { ...look, runningRole: position } : look;
+      people.set(who, uniform(side, who, kits[side], runner));
     }
     return people;
   };

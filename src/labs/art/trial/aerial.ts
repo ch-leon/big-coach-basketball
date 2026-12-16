@@ -46,68 +46,101 @@ function between(a: P, b: P, part: number): P {
   return sum(a, (b[0] - a[0]) * part, (b[1] - a[1]) * part);
 }
 
-// The shared match anchor is fixed beside the face. The shorter player has a higher
-// chest. Cup the underside of the oval, then move it inwards while the knees absorb
-// the landing. The final offset is relative to the actual travelling arm.
-const approach = [
-  // horizontal reach, height below take, load in knees, head angle
-  [16, 40, 9, -14], [31, 24, 5, -16], [41, 9, 1, -14], [46, 0, -2, -10],
+// Ball centre offsets in drawing pixels. Full extension is the shared match anchor.
+const reachCentres = [[16, 40], [31, 24], [41, 9], [46, 0]] as const;
+const takeCentres = [[46, 0], [39, 7], [26, 15], [11, 23], [0, 29]] as const;
+
+// Hip drop, chest lean, head angle, knee drive and elbow fold. The first
+// take reuses the full extension, so an award only adds the oval.
+const extendBeat = [-3, -1, -12, 1, 3] as const;
+const reachBeats = [
+  [12, -8, -14, 0, 16],
+  [4, -5, -18, .32, 12],
+  [-1, -2, -17, .76, 7],
+  extendBeat,
 ] as const;
-const gather = [
-  [46, 0, -2, -10], [39, 7, 1, -5], [26, 15, 5, 0], [11, 23, 8, 4], [0, 29, 4, 2],
+const takeBeats = [
+  extendBeat,
+  [1, 3, -8, .77, 9],
+  [6, 8, -1, .36, 14],
+  [15, 12, 8, 0, 17],
+  [7, 8, 5, 0, 12],
 ] as const;
 
-/** Four empty beats and five beats into travel. Lift and shadow stay with LiveView.
- * The final reach and first touch have identical joints, with or without the ball. */
+/** The view supplies the world lift. These poses drive the knees, catch the
+ * ball, and sink into the landing over the same ground point. */
 export function aerialPose(a: ChibiLook, p: PitchPicture, travel?: CarryPose): CarryPose {
   const taking = p.action === 'airCatch';
-  const age = taking ? p.frame : 0;
   const frame = Math.min(p.frame, taking ? 4 : 3);
-  const [extend, down, dip, tilt] = (taking ? gather : approach)[frame]!;
+  const [extend, down] = (taking ? takeCentres : reachCentres)[frame]!;
+  const [dip, lean, head, drive, fold] = (taking ? takeBeats : reachBeats)[frame]!;
   const q: CarryPose = stance(a, false, p.facing);
-  const lift = p.jump ? (taking ? [1, .8, .45, 0, 0] : [0, .18, .6, 1])[frame]! : 0;
+  const spring = p.jump ? drive : 0;
+  const chase = p.jump === 'chase';
+  const handoff = .55;
   const anchor = highBallAnchor(a);
   const target: P = [4 * (CENTRE + anchor.x) + extend - 46, 4 * (FOOT + anchor.y) + down];
   // A back-facing return can turn either way on its first step. Hold nearer
   // the middle of the shirt until the new shoulder is established.
   q.centre = travel ? between(target, travel.centre, p.facing === 'back' ? .22 : .43) : target;
-  q.hip[1] += dip;
-  const leanBack = taking ? (age ? 0 : 3) : [5, 10, 8, 3][frame]!;
-  q.neck = sum(q.hip, 3 + dip * .36 - leanBack, -39);
-  q.face = sum(q.neck, 3 + tilt * .35, -22);
-  q.face[1] = Math.max(34, q.face[1]);
-  // Twist the shoulder into the catch. The shirt number is painted on the
-  // turning jersey before the arms and oval cross it.
-  q.tilt = taking ? [-4, -3, 2, 4, 5][frame]! : [-2, -5, -5, -4][frame]!;
-  q.headAngle = tilt;
-  for (const leg of [q.near, q.far]) {
-    const forward = (leg === q.far) === (p.jump !== 'chase');
-    leg.hip[1] += dip;
-    leg.knee = sum(leg.knee, dip * .65 + (forward ? 9 : -3) * lift, dip * .5 - (forward ? 18 : 3) * lift);
-    leg.ankle = sum(leg.ankle, (forward ? 1 : -6) * lift, -(forward ? 22 : 4) * lift);
-    leg.angle = (forward ? 24 : 14) * lift;
+  const shift = (chase ? 4 : -2) * spring;
+  q.hip = sum(q.hip, shift, dip);
+  q.neck = sum(q.hip, 3 + lean + (chase ? 7 : -3) * spring, -39 - 2 * spring);
+  q.tilt = (lean + (chase ? 9 : -6) * spring) * .7;
+  q.headAngle = head + (chase ? -4 : 0) * spring;
+  if (travel) {
+    q.hip = between(q.hip, travel.hip, handoff);
+    q.neck = between(q.neck, travel.neck, handoff);
+    q.tilt += ((travel.tilt ?? 0) - q.tilt) * handoff;
+    q.headAngle += ((travel.headAngle ?? 0) - q.headAngle) * handoff;
+  }
+  q.face = sum(q.neck, 3 + q.headAngle * .23, -22);
+  // The head fits a 64-pixel square before rotation. Leave one native
+  // pixel above its rotated corners for the silhouette outline.
+  const radians = q.headAngle * Math.PI / 180;
+  const headTop = 32 * (Math.cos(radians) + Math.abs(Math.sin(radians)));
+  q.face[1] = Math.max(Math.ceil(headTop) + 4, q.face[1]);
+
+  for (const side of ['near', 'far'] as const) {
+    const leg = q[side];
+    const leading = side === (chase ? 'near' : 'far');
+    const load = Math.max(0, dip);
+    leg.hip = sum(leg.hip, shift, dip);
+    leg.knee = sum(leg.knee, load * (side === 'near' ? .9 : .66) + (leading ? 19 : -7) * spring,
+      load * .23 - (leading ? 20 : 4) * spring);
+    leg.ankle = sum(leg.ankle, (leading ? 3 : -14) * spring, -(leading ? 29 : 7) * spring);
+    leg.angle += (leading ? -16 : 26) * spring;
     if (travel) {
-      const end = leg === q.near ? travel.near : travel.far;
-      leg.knee = between(leg.knee, end.knee, .55);
-      leg.ankle = between(leg.ankle, end.ankle, .55);
-      leg.angle = end.angle * .55;
+      const end = travel[side];
+      leg.hip = between(leg.hip, end.hip, handoff);
+      leg.knee = between(leg.knee, end.knee, handoff);
+      leg.ankle = between(leg.ankle, end.ankle, handoff);
+      leg.angle += (end.angle - leg.angle) * handoff;
     }
   }
 
+  const age = taking ? frame : 0;
   const miss = !p.possession && age > 0;
-  const spread = miss ? Math.min(age * 7, 18) : 0;
+  const spread = miss ? Math.min(age * 7, 18) : taking ? 0 : [8, 5, 2, 0][frame]!;
   const reach = clamp((q.centre[0] - q.neck[0]) / 46, 0, 1);
   const arm = (near: boolean) => {
-    const shoulder = sum(q.neck, near ? -17 + reach * 22 : 17, 9);
-    const wrist = sum(q.centre, near ? -13 - spread : 13 + spread, (near ? 9 : 3) + (miss ? age * 3 : 0));
-    const elbow = sum(between(shoulder, wrist, .5), near ? -5 : 6, 11 - 3 * reach);
+    const lead = (near === chase ? 1 : -1) * spring;
+    const shoulder = sum(q.neck, near ? -17 + reach * 22 : 17 + lead * 2, 9 - lead * 5);
+    const wrist = sum(q.centre, near ? -13 - spread : 13 + spread,
+      (near ? 9 : 3) + (miss ? age * (near ? 4 : 3) : 0));
+    const elbow = sum(between(shoulder, wrist, .5), near ? -5 - spread * .2 : 6 + spread * .2, fold - lead * 3);
+    if (travel && miss) {
+      const end = near ? travel.carry : travel.free;
+      return { shoulder: between(shoulder, end.shoulder, handoff), elbow: between(elbow, end.elbow, handoff),
+        wrist: between(wrist, end.wrist, handoff) };
+    }
     return { shoulder, wrist, elbow };
   };
   q.carry = arm(true);
   q.free = arm(false);
   q.nearHand = q.farHand = 'palm';
-  q.nearAngle = miss ? 58 : -8;
-  q.freeAngle = miss ? -20 : -100;
+  q.nearAngle = miss ? 30 + age * 12 : -34 + age * 7;
+  q.freeAngle = miss ? -68 + age * 13 : -140 + age * 7;
   q.ballAngle = -12 - age * 6;
   return q;
 }

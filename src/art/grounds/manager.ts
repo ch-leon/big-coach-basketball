@@ -53,12 +53,14 @@ export const MANAGER_COLORS = {
   trim: CLUB.navy,
   trousers: 0x3b4462,
   trousersShade: 0x2b3249,
+  shoe: 0x4a2f22,
+  shoeHighlight: 0x6e4a35,
 } as const;
 
 const TROUSER = 0x3b4462;
 const TROUSER_SHADE = 0x2b3249;
-const SHOE = 0x4a2f22;
-const SHOE_HI = 0x6e4a35;
+const SHOE = MANAGER_COLORS.shoe;
+const SHOE_HI = MANAGER_COLORS.shoeHighlight;
 const SKIN = 0xf7cfa6;
 const SKIN_SHADE = 0xe0a77f;
 
