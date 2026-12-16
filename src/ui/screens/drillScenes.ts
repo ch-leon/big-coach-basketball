@@ -1,5 +1,5 @@
 // Pixel-art scenes for the saved drill session. Time and player identity come from the dialog.
-import type { PlayerAnim } from '../../art/match/players';
+import type { DrillPlayerPose } from '../../art/drillPlayer';
 import type { DrillId } from '../../data/drills';
 
 export const DRILL_SCENE_WIDTH = 384;
@@ -9,7 +9,7 @@ const WIDTH = DRILL_SCENE_WIDTH;
 const HEIGHT = DRILL_SCENE_HEIGHT;
 
 type Mark = { x: number; y: number };
-export type SceneActor = (mark: Mark, facing: 1 | -1, pose: PlayerAnim, elapsed: number, offsetY?: number) => void;
+export type SceneActor = (mark: Mark, facing: 1 | -1, pose: DrillPlayerPose, elapsed: number, offsetY?: number) => void;
 type DrillScene = (ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number) => void;
 
 const scenes: Record<DrillId, DrillScene> = {
@@ -302,8 +302,14 @@ function iceBaths(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], 
     const submerge = smooth((t - 345) / 150);
     const hop = Math.sin(Math.PI * clamp((t - 160) / 225)) * 6;
     const shiver = submerge * Math.sin(t / 36) * (1 - smooth((t - 700) / 600)) * 3;
+    // As the actor sinks, the tub hides anything that would pass below its base.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 34, 0, 68, y + 4);
+    ctx.clip();
     paint({ x, y }, index % 2 ? -1 : 1, submerge > 0.75 ? 'catch' : 'idle',
       submerge > 0.75 ? Math.max(0, t - 480) : elapsed, Math.round(submerge * 18 - hop + shiver));
+    ctx.restore();
     rect(ctx, '#87bcc1', x - 34, y - 13, 68, 4);
     rect(ctx, '#44858f', x - 32, y - 9, 64, 13);
     rect(ctx, '#2f6573', x - 32, y + 2, 64, 2);
