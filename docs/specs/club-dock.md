@@ -131,8 +131,8 @@ Each PR updates `docs/hub/features.md` under **Recently added**, fills in its ro
 
 | Issue | What | PR | State |
 |---|---|---|---|
-| [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | [#1549](https://github.com/ch-leon/nrl-sim/pull/1549) | In review |
-| [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | | Not started |
+| [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | [#1549](https://github.com/ch-leon/nrl-sim/pull/1549) | Shipped |
+| [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | [#1550](https://github.com/ch-leon/nrl-sim/pull/1550) | In review |
 | [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | | Not started |
 
 ## Calls made without Leon
@@ -142,3 +142,9 @@ None of these block the build, and each is easy to change after a play-test:
 - **Contracts stays a CLUB tile.** In the prototype, contracts were only a "Contract ending" filter on SQUAD ▸ Players. That filter should come too.
 - **Only a decision that falls due turns PLAY WEEK red.** A decision with weeks left only shows on the ✉ pill and the small count, so a long deadline doesn't cost two taps every week.
 - **The red button opens the decisions popup, not the Inbox.**
+- **#1378: the board and academy goal wait on SEASON ▸ Ladder until #1379.** Their chips leave the grounds now, so each gets a plain holding row at the top of the Ladder (`src/ui/seasonStatus.ts`): the board line reuses `boardChip` (with Card Week strikes and patience) and a tap opens Staff & Board; the academy goal is the old chip's text. #1379's "The board wants" block replaces both rows.
+- **#1378: the career path and the mini mission each have one home.** The career path was the grounds' finals card before the season ended; it is already on SEASON's league sheet beside the ladder (`buildCareerPath`), so the card goes without a copy. The mini mission on the go (the grounds' mission card) heads SEASON ▸ Events, in the club loop and Card Week, above the event list; its detail's Back returns there.
+- **#1378: the finals card heads SEASON ▸ Fixtures only once the regular season is over,** as the grounds card did (finals, missed finals, eliminated, or minor premiers). SEASON's dot lights for finals only while a final is still to play.
+- **#1378: SEASON's dot also lights for a mini mission on the go,** since its card moved there; its spoken label names what is open ("Season, 1 event open, 2 missions on offer").
+- **#1378: in the decisions popup opened from the red PLAY WEEK, "Take the default(s) and advance" stands where "Later" was** on each card, and the cards due this advance come first. If a mini mission's last chance is also at risk, the old combined "A decision is waiting" dialog still shows, so both warnings are read together.
+- **#1378: the inbox is titled "Inbox".** Its header reads Inbox (with the news filters), then the "Needs you" row (or "Nothing waiting."), then the news feed. The screen key stays `news`.

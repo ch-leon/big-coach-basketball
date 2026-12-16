@@ -1,37 +1,14 @@
-/* The task and View all share one Events card, with independent hit areas. */
-.nrl-mini-hub {
-  display: grid; grid-template-columns: minmax(0,1fr) 4.4rem; gap: 2px; align-items: stretch;
-  width: 340px; max-width: 100%; min-width: 0; pointer-events: auto;
-  background: rgba(5,7,13,.95); border: 1px solid var(--nrl-line); border-radius: 14px;
+/* The mission on the go, atop SEASON ▸ Events (#1378): its title and count, then the next step. */
+.nrl-btn.nrl-mini-home {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: center; gap: 2px 8px; flex: 0 0 auto;
+  width: 100%; min-height: 44px; height: auto; min-width: 0; padding: 6px 10px; box-sizing: border-box;
+  font: 500 .8125rem/1.2 var(--nrl-f-body); text-transform: none; letter-spacing: 0; text-align: left;
+  white-space: normal; overflow-wrap: anywhere; color: var(--nrl-text-2);
+  background: var(--nrl-panel); box-shadow: inset 3px 0 var(--nrl-accent), inset 0 0 0 1px var(--nrl-line);
 }
-.nrl-mini-hub .nrl-btn {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
-  font: 500 .75rem/1.18 var(--nrl-f-body); text-transform: none; letter-spacing: 0; text-align: left;
-  border: 0; box-shadow: none; min-height: 44px; height: auto; min-width: 0; width: 100%;
-  background: transparent; padding: 7px 8px; white-space: normal; overflow-wrap: anywhere; color: var(--nrl-text-2);
-}
-.nrl-mini-hub .nrl-home-events { align-items: center; padding: 4px; border-left: 1px solid var(--nrl-line); border-radius: 0 12px 12px 0; text-align: center; }
-.nrl-mini-hub .nrl-home-events-title { font-size: .75rem; }
-.nrl-mini-hub .nrl-home-events-detail, .nrl-mini-hub .nrl-home-events-names { display: none; }
-.nrl-mini-hub .nrl-mini-heading { font: 700 .875rem/1.1 var(--nrl-f-label); color: var(--nrl-text); }
-.nrl-mini-hub .nrl-mini-due { font-weight: 700; color: var(--nrl-accent); }
-.nrl-mini-hub .nrl-btn:focus-visible { outline-offset: -3px; }
-/* Shorten a long decision title before its deadline. */
-.nrl-decisions-chip-top:has(> .nrl-mini-deadline) { display: flex; }
-.nrl-decisions-chip-top:has(> .nrl-mini-deadline) > span { overflow: hidden; text-overflow: ellipsis; }
-.nrl-decisions-chip-top > .nrl-mini-deadline { flex-shrink: 0; max-width: 65%; white-space: pre; }
-/* Keep the career shortcut beside this week's decisions and mission.
-   :where keeps the match and week-start rules in charge of hiding the chips. */
-@media (min-width: 561px) {
-  .nrl-hub-chips:not([hidden]):where(:has(> .nrl-mini-hub):has(> [data-home-career-path])) {
-    display: grid; width: 640px; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
-    gap: 5px 8px; align-items: start;
-  }
-  .nrl-hub-chips:has(> .nrl-mini-hub) > [data-home-career-path] {
-    grid-column: 2; grid-row: 1/3; box-sizing: border-box;
-  }
-  .nrl-hub-chips:has(> [data-home-career-path]) > .nrl-mini-hub { width: 100%; box-sizing: border-box; }
-}
+.nrl-mini-home .nrl-mini-heading { font: 700 .875rem/1.1 var(--nrl-f-label); color: var(--nrl-text); }
+.nrl-mini-home .nrl-mini-due { grid-column: 2; grid-row: 1/3; align-self: center; font-weight: 700; color: var(--nrl-accent); }
+.nrl-mini-home > :last-child { grid-column: 1; }
 .nrl-dock-advance .nrl-dock-advance-sub[data-mini-risk]:not([hidden]) { display: block; }
 .nrl-btn.nrl-mini-link {
   display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; align-items: flex-start; justify-content: center;
@@ -72,50 +49,23 @@
   .nrl-event-card:has([data-mini-offer]) { padding-right: 42px; }
 }
 @media (max-height: 420px) {
-  /* The install hint and the Card Week hand can leave only 100px on a
-     landscape phone. Keep the ordinary career goal behind its shortcut. */
-  .nrl-hub-chips:not([hidden]):has(> .nrl-mini-hub):has(> [data-mini-compact-path]) {
-    grid-template-columns: minmax(0,1fr) 7rem; gap: 3px 5px;
-  }
-  .nrl-hub-chips:has(> .nrl-mini-hub) > [data-mini-compact-path] {
-    grid-row: 1; align-items: center; justify-content: center; padding: 0 3px;
-  }
-  .nrl-hub-chips > [data-mini-compact-path] .nrl-home-events-title { font-size: .8125rem; }
-  .nrl-hub-chips > [data-mini-compact-path] .nrl-home-career-next { display: none; }
-  .nrl-hub-chips:has(> [data-mini-compact-path]):has(> [data-decisions-chip]:not([hidden])) > .nrl-mini-hub { grid-column: 1/-1; }
-  .nrl-hub-chips:has(.nrl-mini-hub) { gap: 3px; }
-  .nrl-hub-chips:has(.nrl-mini-hub) .nrl-decisions-card { min-height: 44px; padding-block: 0; }
-  .nrl-hub-chips:has(.nrl-mini-hub) .nrl-decisions-chip-text { line-height: 1.1; }
-  .nrl-hub-chips:has(.nrl-mini-hub) .nrl-decisions-review { height: 44px; }
-  .nrl-hub-chips:has(.nrl-mini-hub) .nrl-decisions-review::after { inset: 0; }
-  .nrl-mini-hub { width: 510px; box-sizing: border-box; }
-  .nrl-mini-hub .nrl-btn { padding: 2px 7px; line-height: 1.1; }
-  .nrl-mini-hub .nrl-mini-home { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: center; }
-  .nrl-mini-hub .nrl-mini-due { grid-column: 2; grid-row: 1/3; align-self: center; }
   /* The tray belongs on the grounds. Let the mission and its linked
      sheets use that space above the dock on a short Card Week screen. */
   #ui-root:has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison]) .nrl-card-tray { display: none; }
   /* The normal lane below the sheet would use the entire Mission log
      on a small phone. Card Week has room beside its cash balance. */
-  #ui-root:has([data-card-career]):has(.nrl-mini-hub,.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison])
+  #ui-root:has([data-card-career]):has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison])
     .nrl-toast-lane[data-lane="dock"]:has(> .nrl-toast-long:first-child) {
     top: calc(var(--nrl-safe-t) + 1px); bottom: auto; right: calc(12px + var(--nrl-safe-r)); margin-left: auto;
   }
-  #ui-root:has([data-card-career]):has(.nrl-mini-hub,.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison])
+  #ui-root:has([data-card-career]):has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison])
     .nrl-toast-lane[data-lane="dock"] > .nrl-toast-long:first-child { padding-block: 4px; }
   #ui-root:has([data-card-career]):has(.nrl-toast-lane[data-lane="dock"] > .nrl-toast-long:first-child)
-    :is(.nrl-hub-chips:has(.nrl-mini-hub),.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region:has([data-mini-comparison])) {
+    :is(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region:has([data-mini-comparison])) {
     --nrl-toast-lift: 0px; top: calc(max(34px, var(--nrl-hud-h)) + var(--nrl-safe-t));
   }
 }
 @media (max-width: 620px) and (max-height: 360px) {
-  .nrl-hub-chips:has(> [data-mini-compact-path]):has(> [data-decisions-chip][hidden]) .nrl-mini-home { display: flex; }
-  /* Another decision takes one more row. All three tray actions stay
-     available with their pick and hand counts, including recovery. */
-  #ui-root:has(.nrl-mini-hub):has([data-decisions-chip]:not([hidden])) .nrl-card-tray :is(.nrl-tray-backs,.nrl-tray-fan,.nrl-tray-chip) { display: none; }
-  #ui-root:has(.nrl-mini-hub):has([data-decisions-chip]:not([hidden])) .nrl-card-tray > button {
-    place-items: center; background: var(--nrl-ink);
-  }
   /* While picking a replacement, keep the pitch and Swap list in the viewport.
      Closing the picker brings all the normal Squad controls back. */
   .nrl-lineup[data-mini-edit]:has(.nrl-swap-head) > :is(.nrl-screen-head,.nrl-weekly-fatigue-heading) { display: none; }

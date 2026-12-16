@@ -44,6 +44,7 @@ import { fmtMoney } from '../../utils/money';
 import { careerPath } from '../../systems/careerPath';
 import { leagueTitleRewardPreview } from '../../systems/leagueTitleRewards';
 import { openHistoryScreen } from './history';
+import { finalsStatusRow, ladderStatusRows, SEASON_STATUS_CSS } from '../seasonStatus';
 
 // ── Pure view helpers (unit-tested) ───────────────────────────────────────────
 
@@ -382,6 +383,11 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
       cols[0]!.el.prepend(heading, ...(path ? [buildCareerPath(state, view.division.rank, path)] : []),
         ...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
     }
+    // What the grounds' chips said (#1378): the board line and academy goal atop the ladder,
+    // the finals atop the fixtures.
+    cols[0]!.el.prepend(...ladderStatusRows(state));
+    const finals = finalsStatusRow(state);
+    if (finals) cols[1]!.el.prepend(finals);
     sheet.replaceChildren(head, ...cols.map((c) => c.el));
   };
   // Each column goes back where it was, and the preview over the sheet is of the match now coming.
@@ -776,7 +782,7 @@ function ensureLeagueStyles(): void {
   if (document.getElementById(LEAGUE_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = LEAGUE_STYLE_ID;
-  style.textContent = LEAGUE_CSS;
+  style.textContent = LEAGUE_CSS + SEASON_STATUS_CSS;
   document.head.appendChild(style);
 }
 

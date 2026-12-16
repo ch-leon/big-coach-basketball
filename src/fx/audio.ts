@@ -955,8 +955,8 @@ export function _resetAudioForTest(): void {
 }
 
 /**
- * Build the Settings dialog (#349 E1) and return its opener, for Office's
- * Settings tile and the match's pause sheet: sound, the
+ * Build the Settings dialog (#349 E1) and return its opener, for the ⚙ menu's
+ * Settings item and the match's pause sheet: sound, the
  * match settings (coach calls, rival matches on the engine, #350 X3: they were
  * on Fixtures), the tutorial's Replay, saves and the PWA Install. Every switch is
  * read from getState().settings when the dialog opens; sound flows through the
@@ -1251,7 +1251,7 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
-/** Office's Settings tile: "Sound on", "Muted". */
+/** A Settings status line: "Sound on", "Muted". */
 export function soundStatus(settings: Pick<GameState['settings'], 'muted' | 'volume'>): string {
   return settings.muted || clampVolume(settings.volume) === 0 ? 'Muted' : 'Sound on';
 }

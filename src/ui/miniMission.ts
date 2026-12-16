@@ -22,6 +22,17 @@ export function miniMissionPending() {
   return !!leagueIntervalStart() || !!pendingLeagueSaveProblem();
 }
 
+/**
+ * A week's result lands on the mission after its state:changed (the save confirms it), so a
+ * list that shows the mission redraws on these too. The grounds' card did; SEASON ▸ Events
+ * does now (#1378). Returns the unsubscribe.
+ */
+export function onMiniMissionSettled(redraw: () => void): () => void {
+  const later = () => queueMicrotask(redraw);
+  const offs = [bus.on('league:fixtures-settled', redraw), bus.on('match:finished', later), bus.on('week:blocked', later)];
+  return () => offs.forEach(off => off());
+}
+
 export function miniMissionOwner(installation = stateInstallation()) {
   const namespace = careerNamespace();
   const slot = getActiveSlot();
@@ -114,13 +125,17 @@ export function trackedMiniMissionView(s: GameState) {
   return miniMissionView(s,run);
 }
 
-export function miniMissionHome(v: MiniMissionView) {
+/**
+ * The mission on the go, with its next step: the top of SEASON ▸ Events (#1378; it was the
+ * grounds' mission card). `from` is where the detail's Back returns.
+ */
+export function miniMissionHome(v: MiniMissionView, from?: MiniMissionOrigin) {
   const {run} = v;
   const key = run.terms.runKey;
   const active = run.phase === 'active';
   const when = v.unit === 'training' ? `${xpText(v.forgoneXp)} XP forgone` : v.status === 'Final chance' && v.remaining === 1 ? 'Final chance' : miniMissionTime(v);
   const label = [v.title, miniMissionCount(v), v.next, v.subject?.position, active && miniMissionTime(v), active && v.deadline].filter(Boolean).join('. ');
-  const task = button('', () => { if (task.isConnected) openMiniMission(key); }, {class:'nrl-mini-home'});
+  const task = button('', () => { if (task.isConnected) openMiniMission(key, from); }, {class:'nrl-mini-home'});
   task.setAttribute('data-mini-home','');
   task.setAttribute('aria-label', label);
   task.append(el('span', {class:'nrl-mini-heading', text:v.title}),
@@ -149,13 +164,17 @@ export function miniMissionRows(s: GameState, from: MiniMissionOrigin): HTMLElem
   if (!m || miniMissionPending()) return [];
   const recent = m.results.find(r => !r.reviewed);
   const pending = m.results.filter(r => r === recent || m.choices.some(c => c.runKey === r.terms.runKey));
-  return [...(m.active ? [m.active] : []), ...pending].map(run => {
+  // The tracked mission heads the list with its next step (miniMissionHome); the rest are rows.
+  const tracked = trackedMiniMissionView(s);
+  const home = tracked ? [miniMissionHome(tracked, from)] : [];
+  const runs = [...(m.active ? [m.active] : []), ...pending].filter(run => run.terms.runKey !== tracked?.run.terms.runKey);
+  return [...home, ...runs.map(run => {
     const v = miniMissionView(s, run);
     const row = miniMissionLink(run, '', 'data-mini-row', from);
     row.append(el('strong', {text:`${v.title} · ${miniMissionCount(v)}`}),
       el('span', {text:[v.status, v.next, run.phase === 'active' && v.deadline].filter(Boolean).join(' · ')}));
     return row;
-  });
+  })];
 }
 
 export function activeMiniMission(s: GameState) {

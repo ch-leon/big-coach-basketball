@@ -1,8 +1,9 @@
 // src/ui/eventOpportunities.ts — SEASON ▸ Events (#1377, docs/specs/club-dock.md): the event
 // list (skills camp, Big Mick's contests, the Open Cup) at the top in every mode, then, with
 // the club loop on, the Missions screen's sections (who's away, the offers, the receipts).
-// It was a pop-up from the grounds' Events chip; the chip opens this screen now. The
-// existing dialogs own entry. Also the reminder an advance shows when entries close.
+// It was a pop-up from the grounds' Events chip; the chip is gone (#1378) and SEASON's dot says
+// when something is on. A mini mission on the go heads the list. The existing dialogs own
+// entry. Also the reminder an advance shows when entries close.
 
 import { bus } from '../core/events';
 import { getState, stateInstallation, type GameState } from '../core/state';
@@ -15,11 +16,11 @@ import { openIndividualChallenge } from './screens/individualChallenges';
 import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
 import { openMissionsScreen } from './screens/missions';
-import { miniMissionHistory, miniMissionRows } from './miniMission';
+import { miniMissionHistory, miniMissionRows, onMiniMissionSettled } from './miniMission';
 
+/** Where focus goes back when an entry dialog closes away from its row: SEASON's tab (#1378), else PLAY WEEK. */
 function eventsOpener(): HTMLElement | null {
-  const events = document.querySelector<HTMLButtonElement>('[data-open-events]');
-  return events && !events.hidden ? events : document.querySelector('[data-hud="advance"]');
+  return document.querySelector<HTMLElement>('[data-screen="events"]') ?? document.querySelector('[data-hud="advance"]');
 }
 
 function openEvent(id: OpportunityId): void {
@@ -70,8 +71,8 @@ export function openEvents(opts: EventsOptions = {}): HTMLElement {
     list.replaceChildren(...miniMissionRows(state, from), ...eventRows(state), ...miniMissionHistory(state, from));
     if (!list.children.length) list.append(el('p', {class:'nrl-events-empty', text:'No entries open or bookings underway.'}));
   };
-  const off = bus.on('state:changed', render);
-  openScreen(screen, off, 'events');
+  const offs = [bus.on('state:changed', render), onMiniMissionSettled(render)];
+  openScreen(screen, () => offs.forEach(off => off()), 'events');
   render();
   return screen;
 }

@@ -34,6 +34,7 @@ import { playerCardTier, shownStats } from '../../src/data/player';
 import { COLOR_TOKENS } from '../../src/ui/tokens';
 import { openWeekSummary, weekSnapshot, weekSummary } from '../../src/ui/weekSummary';
 import { createHud } from '../../src/ui/hud';
+import { boardStatusRow } from '../../src/ui/seasonStatus';
 import { showTitleFlow } from '../../src/ui/title';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
@@ -696,22 +697,21 @@ describe('active card and strike displays', () => {
     loadState({ ...base, money: 12_000, objectives: [
       { id: 'cash', kind: 'solvent', target: 20_000, status: 'pending', text: 'Finish with $20,000' },
     ] });
-    const hud = createHud({ onBoard: () => {}, runwayWeeks: () => 2 });
-    const board = body().querySelector('[data-hud="board"]')!;
-    const detail = board.querySelector('.nrl-decisions-chip-top')!;
-    expect(board.hidden).toBe(false);
+    // The board line sits atop SEASON ▸ Ladder now (#1378), drawn from the state each time.
+    const board = boardStatusRow(getState(), 2) as unknown as StubNode;
+    const detail = board.querySelector('.nrl-season-status-detail')!;
     expect(detail.textContent).toBe('You have $12k');
     expect(board.getAttribute('aria-label')).not.toContain('strikes');
 
     setState({ cardWeek: { ...base.cardWeek!, strikes: { season: base.season, count: 1, lossRun: 0,
       log: [{ week: 1, reason: 'margin', margin: 24 }],
     } } });
-    expect(detail.textContent).toBe('You have $12k · 1 strike');
-    expect(board.getAttribute('aria-label')).toContain('You have $12k. 1 strike');
-    hud.destroy();
+    const struck = boardStatusRow(getState(), 2) as unknown as StubNode;
+    expect(struck.querySelector('.nrl-season-status-detail')!.textContent).toBe('You have $12k · 1 strike');
+    expect(struck.getAttribute('aria-label')).toContain('You have $12k. 1 strike');
   });
 
-  it('shows strikes in words on Cards, the HUD board chip and the week summary', async () => {
+  it('shows strikes in words on Cards, the Ladder\'s board line and the week summary', async () => {
     const before = await fresh();
     const after: GameState = { ...before, week: 4, boardPatience: 1, cardWeek: {
       ...before.cardWeek!, strikes: { season: 1, count: 3, lossRun: 0, log: [
@@ -719,10 +719,9 @@ describe('active card and strike displays', () => {
       ] },
     } };
     loadState(after);
-    const hud = createHud({ onBoard: () => {} });
-    expect(body().querySelector('[data-hud="board"]')!.words()).toContain('3 strikes');
-    expect(body().querySelector('[data-hud="board"]')!.getAttribute('aria-label')).toContain('patience 1/');
-    hud.destroy();
+    const board = boardStatusRow(getState()) as unknown as StubNode;
+    expect(board.words()).toContain('3 strikes');
+    expect(board.getAttribute('aria-label')).toContain('patience 1/');
     openInPlaySheet();
     const section = body().querySelector('[data-card-strikes]')!;
     expect(section.words()).toContain('Strikes this season');

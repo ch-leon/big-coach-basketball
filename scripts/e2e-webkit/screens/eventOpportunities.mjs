@@ -1,7 +1,7 @@
 // #751: genuine saved careers, production entry commands and the actual weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, log } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, log, toGrounds, topRightProblems } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const state = page => page.evaluate(() => window.__nrlState());
@@ -24,7 +24,20 @@ async function install(page, larger) {
     await page.locator('.nrl-settings-modal .nrl-screen-x').click();
   }
   await openNav(page, 'club');
-  await page.locator('[data-home-events]').waitFor();
+  await page.locator(SEASON_DOT).waitFor();
+}
+
+// #1378: the grounds have no Events card. SEASON's tab wears a dot, and reads out what is open;
+// SEASON ▸ Events lists it.
+const SEASON_TAB = '.nrl-nav > [data-screen="events"]';
+const SEASON_DOT = `${SEASON_TAB} .nrl-nav-dot`;
+const seasonSays = page => page.locator(SEASON_TAB).getAttribute('aria-label').then(t => t ?? '');
+/** What SEASON ▸ Events lists, read from the screen, then back to the grounds. */
+async function eventsText(page) {
+  await openEvents(page);
+  const text = await page.locator('[data-events-list]').first().innerText();
+  await toGrounds(page);
+  return text;
 }
 
 async function controls(page, selector) {
@@ -51,81 +64,54 @@ async function placementHidesEvents(page, shot) {
   await page.locator('[data-build-card="trainingPaddock"]').click(); // Build opens in Cards (#1115)
   await page.locator('[data-place-facility="trainingPaddock"]').click();
   await page.locator('.nrl-placebar:not([hidden])').waitFor();
-  assert(!await page.locator('[data-home-events]').isVisible(), 'Events blocks the grounds during building placement');
+  assert(!await page.locator('.nrl-hub-chips').count(), 'A chip column sits on the grounds during building placement');
   await shot('placing');
   await page.locator('.nrl-placebar-cancel').click();
-  await page.locator('[data-home-events]').waitFor({ state: 'visible' });
+  await page.locator('.nrl-placebar').waitFor({ state: 'hidden' });
   const after = await state(page);
   assert(before.money === after.money && before.facilities.length === after.facilities.length, 'Cancelled placement spent or built');
 }
 
 async function crowdedHome(page, shot) {
-  // Dismiss the transient install hint before changing presentation-only nodes;
-  // its collision position was calculated against the original single chip.
+  // Dismiss the transient install hint before changing presentation-only nodes.
   for (const toast of await page.locator('.nrl-toast:not(:has(.nrl-toast-btn))').all()) {
     await toast.click();
     await toast.waitFor({ state: 'detached' });
   }
-  // Layout-only stress case: these migration fixtures have no pending decisions
-  // or board objective. Populate the existing HUD nodes, without changing any
-  // career, event, qualification, result or honour, then restore the exact DOM.
+  // Layout-only stress case (#1378): these migration fixtures have no pending decisions, so
+  // dress the ✉ inbox as its widest red pill and PLAY WEEK as ANSWER 2 FIRST, without changing
+  // any career, event, qualification, result or honour, then restore the exact DOM.
   await page.evaluate(() => {
-    const chip = document.querySelector('[data-decisions-chip]');
-    const board = document.querySelector('[data-hud="board"]');
-    const texts = [
-      [chip.querySelector('.nrl-decisions-chip-n'), '2'],
-      [chip.querySelector('.nrl-decisions-chip-count'), '2 decisions'],
-      [chip.querySelector('.nrl-decisions-chip-top'), 'Billboard offer'],
-      [board.querySelector('.nrl-decisions-chip-count'), 'Board: top 8'],
-      [board.querySelector('.nrl-decisions-chip-top'), "You're 11th"],
-    ];
-    const original = texts.map(([el]) => el.textContent);
-    const hidden = [chip.hidden, board.hidden];
-    texts.forEach(([el, text]) => { el.textContent = text; });
-    chip.hidden = false; board.hidden = false;
+    const inbox = document.querySelector('[data-nav-inbox]');
+    const label = document.querySelector('[data-hud="advance"] .nrl-dock-advance-label');
+    const original = [inbox.textContent, inbox.hasAttribute('data-inbox-pending'), label.textContent];
+    inbox.textContent = '✉ 2 TO ANSWER'; inbox.setAttribute('data-inbox-pending', '');
+    label.textContent = 'ANSWER 2 FIRST ▸';
     window.restoreEventChipLayout = () => {
-      texts.forEach(([el], i) => { el.textContent = original[i]; });
-      [chip.hidden, board.hidden] = hidden;
+      inbox.textContent = original[0]; inbox.toggleAttribute('data-inbox-pending', original[1]);
+      label.textContent = original[2];
       delete window.restoreEventChipLayout;
     };
   });
   try {
-    await shot('all-home-chips-layout-only');
-    await controls(page, '[data-home-events], [data-hud="advance"], [data-hud="board"]');
-    // The existing compact Review button's ::after extends its hit area beyond
-    // the 36px visual box; verify the actual 44px target rather than its paint.
-    await page.locator('[data-decisions-chip]').scrollIntoViewIfNeeded();
-    const reviewHit = await page.locator('.nrl-decisions-review').evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return [-21, 0, 21].every(dy => el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + dy)));
-    });
-    assert(reviewHit, 'Decision Review has no reachable 44px touch target');
-    const issue = await page.evaluate(() => {
-      const boxes = ['[data-decisions-chip]', '[data-home-events]', '[data-hud="board"]']
-        .map(sel => document.querySelector(sel).getBoundingClientRect());
-      const dock = document.querySelector('.nrl-dock').getBoundingClientRect();
-      const region = document.querySelector('.nrl-hub-chips');
-      const bounds = region.getBoundingClientRect();
-      return bounds.bottom > dock.top || bounds.top < 0 ? 'Home chips region overlaps the dock or viewport'
-        : region.scrollWidth > region.clientWidth + 1 ? 'Home chips overflow horizontally'
-        : boxes.some((r, i) => i > 0 && r.top < boxes[i - 1].bottom) ? 'Home chips overlap one another' : null;
-    });
-    assert(!issue, issue);
-    await shot('all-home-chips-layout-only-top');
-    await page.locator('[data-hud="board"]').scrollIntoViewIfNeeded();
-    await shot('all-home-chips-layout-only-bottom');
+    await shot('red-pill-layout-only');
+    await controls(page, '[data-hud="advance"]');
+    const corner = await topRightProblems(page);
+    assert(!corner.length, corner.join('; '));
     await page.evaluate(() => window.__nrlNotify({ text: 'Tap Share → Add to Home Screen to install', kind: 'info', ms: 60000 }));
     await page.locator('.nrl-toast-long').waitFor();
-    await controls(page, '[data-home-events], [data-hud="board"], [data-hud="advance"]');
-    await shot('all-home-chips-with-install-hint');
+    await controls(page, '[data-hud="advance"]');
+    const withHint = await topRightProblems(page);
+    assert(!withHint.length, `with the install hint: ${withHint.join('; ')}`);
+    await shot('red-pill-with-install-hint');
     await page.locator('.nrl-toast-long').click();
     await page.locator('.nrl-toast-long').waitFor({ state: 'detached' });
   } finally { await page.evaluate(() => window.restoreEventChipLayout()); }
 }
 
 async function openEvents(page) {
-  await page.locator('[data-open-events]').click();
-  await page.locator('[data-events-list]').waitFor();
+  await openNav(page, 'events'); // SEASON ▸ Events
+  await page.locator('[data-events-list]').first().waitFor();
 }
 async function openShowground(page) {
   await page.locator('[data-open-opportunity="showground"]').click();
@@ -143,7 +129,7 @@ async function book(page, id) {
 async function leave(page) {
   await page.locator('[data-challenge-leave]').click();
   await page.locator('[data-challenge-dialog]').waitFor({ state: 'detached' });
-  assert(await page.locator('[data-open-events]').evaluate(el => document.activeElement === el), 'Back to club did not restore focus to Events');
+  assert(await page.locator(SEASON_TAB).evaluate(el => document.activeElement === el), 'Back to club did not restore focus to SEASON');
 }
 
 async function finishAdvance(page, before) {
@@ -183,11 +169,12 @@ export async function runEventOpportunities(browser) {
       try {
         await install(page, larger);
         const before = await state(page);
-        const originalHome = await page.locator('[data-home-events]').innerText();
-        assert(/Mick|Showground/i.test(originalHome), 'Closing Big Mick opportunity is missing on the main screen');
-        assert(!/Camp|Open Cup|Invitational/i.test(originalHome), 'Another registration appeared outside its window');
-        await controls(page, '[data-home-events], [data-hud="advance"], [data-hud="board"], .nrl-decisions-review');
+        assert(/event/i.test(await seasonSays(page)), `SEASON's dot does not say an event is open ("${await seasonSays(page)}")`);
+        await controls(page, '[data-hud="advance"]');
         await shot('home');
+        const originalHome = await eventsText(page);
+        assert(/Mick|Showground/i.test(originalHome), 'Closing Big Mick opportunity is missing from SEASON ▸ Events');
+        assert(!/Camp|Open Cup|Invitational/i.test(originalHome), 'Another registration appeared outside its window');
         if (larger) await crowdedHome(page, shot);
         if (path === 'review-and-skip') {
           await page.locator('[data-hud="advance"]').click();
@@ -222,8 +209,8 @@ export async function runEventOpportunities(browser) {
           assert(id, 'No fit recorded starter');
           await openEvents(page); await openShowground(page); await book(page, id); await leave(page);
           assert(record(await state(page))?.status === 'booked', 'Home entry did not book');
-          const bookedHome = await page.locator('[data-home-events]').innerText();
-          assert(bookedHome !== originalHome, 'Home did not refresh after booking');
+          const bookedHome = await eventsText(page);
+          assert(bookedHome !== originalHome, 'SEASON ▸ Events did not refresh after booking');
           await shot('booked-home');
           await openEvents(page);
           assert(/registered|booked/i.test(await page.locator('[data-opportunity="showground"]').innerText()), 'Events list did not refresh booked status');
@@ -233,7 +220,7 @@ export async function runEventOpportunities(browser) {
           await page.locator('[data-challenge-player]').first().waitFor();
           await leave(page);
           assert(record(await state(page))?.status === 'cancelled', 'Cancellation failed');
-          assert(await page.locator('[data-home-events]').innerText() === originalHome, 'Home did not restore the closing opportunity after cancellation');
+          assert(await eventsText(page) === originalHome, 'SEASON ▸ Events did not restore the closing opportunity after cancellation');
           await openEvents(page); await openShowground(page); await book(page, id); await leave(page);
           await page.locator('[data-hud="advance"]').click();
           await finishAdvance(page, before);

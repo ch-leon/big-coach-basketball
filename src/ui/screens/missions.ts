@@ -36,7 +36,7 @@ import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../c
 import { ensureClubOfferStyles } from '../cards/clubOffers';
 import { balanceRow, currencyAmount, ensureLoopStyles, gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
-import { miniMissionHistory, miniMissionRows } from '../miniMission';
+import { miniMissionHistory, miniMissionRows, onMiniMissionSettled } from '../miniMission';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
 import { openIndividualChallenge } from './individualChallenges';
@@ -265,7 +265,8 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     const screen = el('div', { class:'nrl-screen', attrs:{ 'data-missions-screen':'' } }, screenHead('Missions', { lead }), rows);
     const refresh = (state: GameState) => rows.replaceChildren(...miniMissionRows(state, origin), ...miniMissionHistory(state, origin));
     refresh(s);
-    return openScreen(screen, bus.on('state:changed', refresh), 'missions');
+    const offs = [bus.on('state:changed', refresh), onMiniMissionSettled(() => refresh(getState()))];
+    return openScreen(screen, () => offs.forEach(off => off()), 'missions');
   }
   ensurePlayerTableStyles();
   ensureLoopStyles();
@@ -559,8 +560,9 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     screenHead(events ? '' : 'Missions', { lead, sub }),
     el('div', { class: 'nrl-missions-body' }, left, right),
     bar);
-  const off = bus.on('state:changed', () => { if (screen.isConnected) render(); });
-  openScreen(screen, off, events?.key ?? 'missions');
+  const redraw = () => { if (screen.isConnected) render(); };
+  const offs = [bus.on('state:changed', redraw), onMiniMissionSettled(redraw)];
+  openScreen(screen, () => offs.forEach(off => off()), events?.key ?? 'missions');
   render();
   if (from) screen.querySelector<HTMLElement>(`[data-mission-offer="${from.offer}"]`)?.focus();
   return screen;

@@ -60,11 +60,10 @@ screen had (traits, training focus, the next-match preview, …) in the new look
 Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (rendered from the design file at 844×390).
 
 ### 3a Club home
-- Grounds fill the screen, with the dock at the bottom.
-- **Decisions chip**, top-left (top 12, left 16). Height 44, radius 12, bg `rgba(14,22,48,.95)`, shadow `0 4px 14px rgba(0,0,0,.35)`.
-  - Contents: "2 DECISIONS" (Barlow Condensed 15/700, #f4d03f), then the top item ("Sponsor offer due wk 3", 13px #c9d1ea), then a REVIEW button (34 tall, #1f2b55, radius 8).
-  - Hide the chip when there are no decisions.
-- Nothing else sits on top of the grounds.
+- Grounds fill the screen, with the dock at the bottom. Nothing is pinned on them (#1378, [club-dock.md](club-dock.md) rule 1): the resource strip top left, the week-start motion and the Card Week tray are all that show.
+- **✉ inbox**, top right, left of ⚙ (gap 8). The same 32-tall chip as ⚙ (bg `rgba(5,7,13,.97)`, radius 10, hit area padded to 44). A plain ✉; while a decision waits, a red pill reading "✉ 1 TO ANSWER" (bg the alert red, white Barlow Condensed). It opens News with "Needs you" on top. Unread news alone shows no badge.
+- **PLAY WEEK** turns red when a decision falls due on this advance: it reads "ANSWER 1 FIRST ▸" over the decision's title, and one tap opens the decision. A decision with weeks left keeps the small red count.
+- Events, missions and finals are on SEASON (with its dot); the board and academy goals are at the top of SEASON ▸ Ladder.
 
 ### 3b Facility popup (tap a building)
 - Right-side card: `top 12, right 12, bottom 88`, width 320. It keeps the building visible.

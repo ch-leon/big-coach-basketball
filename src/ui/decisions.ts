@@ -150,7 +150,7 @@ export function decisionViews(state: GameState): DecisionView[] {
   return out;
 }
 
-/** The decisions chip's list (3a): soonest due first, each with when it is due. Pure. */
+/** The waiting decisions for the inbox's Needs you (#1378; once the grounds' chip): soonest due first, each with when it is due. Pure. */
 export function decisionChipItems(state: GameState): { title: string; note: string }[] {
   const challenge = dueIndividualChallenge(state);
   if (!weekHeld() && derbyDecisionDue(state)) return [{title: 'Big Mick’s derby offer', note: challengeAdvanceProblem(state)!},
@@ -208,6 +208,21 @@ export function advanceAsk(state: GameState, span: number): AdvanceAsk | null {
   const proceed = due === 0 ? 'Advance, answer later' : due === 1 ? 'Take the default and advance' : 'Take the defaults and advance';
   return { rows, due, proceed, question: longAdvanceQuestion(span) };
 }
+
+/**
+ * What turns PLAY WEEK red (club-dock.md rule 2, #1378): the decisions whose default the next
+ * advance would take, and the first one's title; null with none due (a decision with weeks left
+ * doesn't count), or at the demo's end, where the advance asks nothing.
+ */
+export function playWeekDue(state: GameState): { due: number; title: string } | null {
+  if (demoBlocked(state)) return null;
+  const ask = advanceAsk(state, 1);
+  const first = ask?.rows.find((r) => r.due);
+  return ask && first ? { due: ask.due, title: first.title } : null;
+}
+
+/** The decisions popup's way on from the red PLAY WEEK, once every card is answered. */
+export const PLAY_WEEK_THEN = 'Play week ▸';
 
 /** Runs longer than this confirm first (#350 H3); ×4 weeks never does. */
 export const CONFIRM_SPAN = 4;
@@ -316,14 +331,20 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
 /**
  * Open the decisions popup on the oldest pending card. Each answer shows the
  * next; with none left it closes, or, given `then` (an advance waiting on the
- * answers), offers its button. A region dialog: the HUD and nav stay usable.
+ * answers), offers its button. Given `proceed` (the red PLAY WEEK, #1378), each
+ * card's Later becomes the advance's own way on ("Take the default and advance"),
+ * which takes the defaults still waiting. A region dialog: the HUD and nav stay usable.
  */
-export function openDecisions(opts: { then?: { label: string; run: () => void } } = {}): HTMLElement | null {
+export function openDecisions(opts: {
+  then?: { label: string; run: () => void };
+  proceed?: { label: (state: GameState) => string; run: () => void };
+} = {}): HTMLElement | null {
   const challenge = openRequiredChallenge();
   if (challenge) return challenge;
   const content = el('div', { class: 'nrl-decisions', attrs: { 'data-decisions': '' } });
   const render = (): void => {
-    const views = decisionViews(getState());
+    // From the red PLAY WEEK, the cards this week would default come first (the button named the first).
+    const views = opts.proceed ? decisionViews(getState()).slice().sort((a, b) => a.advancesLeft - b.advancesLeft) : decisionViews(getState());
     content.replaceChildren();
     if (views.length === 0) {
       if (!opts.then) {
@@ -341,7 +362,7 @@ export function openDecisions(opts: { then?: { label: string; run: () => void } 
       return;
     }
     const v = views[0]!;
-    content.append(decisionCard(v, (id, index) => {
+    const card = decisionCard(v, (id, index) => {
       chooseEvent(id, index);
       render();
     }, views.length > 1 ? `Decision · 1 of ${views.length}` : 'Decision', () => {
@@ -349,7 +370,15 @@ export function openDecisions(opts: { then?: { label: string; run: () => void } 
         if (content.isConnected && content.querySelector('[data-event-id]')?.getAttribute('data-event-id') === v.id
           && getState().miniMissions.invitation?.terms.eventId === v.id) module.showMiniMissionOffer(content, v.id, render);
       });
-    }, render));
+    }, render);
+    if (opts.proceed) {
+      const proceed = opts.proceed;
+      const go = button(proceed.label(getState()), () => { if (go.isConnected) proceed.run(); }, { class: 'nrl-event-later nrl-event-proceed nrl-btn-outline' });
+      go.setAttribute('data-ask-proceed', '');
+      const later = card.querySelector('.nrl-event-later');
+      if (later?.parentNode) { later.parentNode.insertBefore(go, later); later.remove(); }
+    }
+    content.append(card);
   };
   if (pendingDecisionCount(getState()) === 0 && !opts.then) return null;
   const node = openModal(content, { class: 'nrl-decisions-modal nrl-choice-modal', region: true, closeButton: true });
@@ -399,6 +428,25 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
   const ask = blocked ? null : advanceAsk(source, span);
   if (!ask && !risk) {
     proceed(acknowledged);
+    return;
+  }
+  // The red PLAY WEEK (club-dock.md rule 2, #1378): a decision this week would default opens
+  // straight on the cards, with Play week ▸ once they're answered and the defaults still a
+  // choice. A mini mission's warning keeps the review below, which lists both.
+  if (ask && ask.due > 0 && !risk && !bulk) {
+    openDecisions({
+      then: { label: PLAY_WEEK_THEN, run: recheck },
+      proceed: {
+        label: (state) => advanceAsk(state, span)?.proceed ?? ask.proceed,
+        run: () => {
+          closeModal();
+          if (!owns() || weekHeld() || getState().season !== source.season || getState().week !== source.week) return;
+          // An answer can change what this advance risks: anything new is asked about first.
+          if (miniMissionRisk(getState(), bulk)) { recheck(); return; }
+          proceed(acknowledged);
+        },
+      },
+    });
     return;
   }
   const list = el('ul', { class: 'nrl-ask-list' });

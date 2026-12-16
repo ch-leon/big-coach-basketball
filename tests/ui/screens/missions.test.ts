@@ -23,6 +23,7 @@ import { SQUAD_CSS } from '../../../src/ui/screens/squad';
 import { clubReservations } from '../../../src/systems/playerAvailability';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openEvents } from '../../../src/ui/eventOpportunities';
+import { seasonDotLabel } from '../../../src/ui/seasonStatus';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { createHud } from '../../../src/ui/hud';
 import { initNewsInbox, NewsInbox, openInboxScreen } from '../../../src/ui/inbox';
@@ -511,15 +512,13 @@ describe('who is away, elsewhere', () => {
     expect(tripLabel({ id: 'x', title: "Big Mick's Break the Line" })).toBe('Contest');
   });
 
-  it('the Club Events card shows mission deadlines and View all opens the matching offer first', () => {
+  it('SEASON\'s dot says missions are on offer, and SEASON ▸ Events lists them first (#1378)', () => {
     install({ smarts: 0 });
-    const hud = createHud({ onEvents: openEvents });
-    const alert = q('[data-home-events]')!;
-    expect(alert.hidden).toBe(false);
-    expect(alert.words()).toContain('Open the New Roundabout · Take it by Week 8');
-    expect(alert.words()).toContain('Two Weeks on the Bush Bus · Take it by Week 8');
-    alert.click();
-    // #1377: View all is SEASON ▸ Events, where the offers are the Missions screen's own cards.
+    const hud = createHud();
+    // Nothing on the grounds; the dot on SEASON names the offers.
+    expect(q('[data-home-events]')).toBeNull();
+    expect(seasonDotLabel(getState())).toContain('2 missions on offer');
+    openEvents();
     expect(q('[data-events-screen]')).toBe(screen());
     expect(body().querySelectorAll('[data-mission-offer]').map(c => c.attrs['data-mission-offer'])).toEqual(['roundabout', 'bushBus']);
     expect(offerCard('roundabout').querySelector('[data-term-by]')!.words()).toContain('Week 8 · 3 weeks left');
@@ -531,7 +530,7 @@ describe('who is away, elsewhere', () => {
     confirm()!.querySelector('[data-mission-confirm]')!.click();
     closeScreen();
     expect(missionEventRows(getState())[0]).toEqual({ key: 'away:roundabout', name: 'Open the New Roundabout', detail: `${ace().name} is away · back Week ${getState().week + 1}` });
-    expect(alert.words()).not.toContain('Open the New Roundabout');
+    expect(seasonDotLabel(getState())).toContain('1 mission on offer');
     hud.destroy();
   });
 });

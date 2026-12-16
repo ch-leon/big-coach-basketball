@@ -80,9 +80,8 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     if (!current()) return;
     from.back();
     if (from === club) {
-      const home = document.querySelector<HTMLElement>('[data-mini-home]');
-      const events = document.querySelector<HTMLElement>('[data-open-events]');
-      (home ?? (events && !events.hidden ? events : document.querySelector<HTMLElement>('[data-hud="advance"]')))?.focus();
+      // Back on the grounds: SEASON's tab, where the mission lives (#1378), else PLAY WEEK.
+      (document.querySelector<HTMLElement>('[data-screen="events"]') ?? document.querySelector<HTMLElement>('[data-hud="advance"]'))?.focus();
     }
   };
   const escape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialogOpen()) back(); };

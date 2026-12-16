@@ -304,14 +304,11 @@ async function answerCards() {
   await clearDialogs();
   const s = await state();
   if (!s?.pendingDecisions) return 0;
-  // 3a: the decisions chip's REVIEW on the bare grounds; with a sheet up, CLUB → News's one-row banner (#345).
-  // An advance stopped for a card may have opened it already.
-  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
-  if (await page.locator('.nrl-event-card').count()) { /* the card is up */ } else if (await chip.count()) await chip.first().tap();
-  else {
-    await page.locator('.nrl-nav [data-nav-more]').tap();
-    await page.locator('.nrl-nav-sheet .nrl-btn[data-screen="news"]').tap();
-    await page.locator('[data-decisions-open]').tap();
+  // #1378: the ✉ inbox beside ⚙ opens News with Needs you on top; its Review opens the cards.
+  // An advance stopped for a card may have opened them already.
+  if (!(await page.locator('.nrl-event-card').count())) {
+    await page.locator('[data-nav-inbox]').tap();
+    await page.locator('[data-news-needs] [data-decisions-open]').tap();
   }
   await page.waitForSelector('.nrl-event-card');
   let n = 0;

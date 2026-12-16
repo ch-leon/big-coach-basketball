@@ -78,8 +78,10 @@ import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
 import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
-import { initNewsInbox, newsInbox, openInboxScreen } from './ui/inbox';
-import { advanceUntilAsked, askBeforeAdvance, decisionChipItems, openDecisions, pendingDecisionCount } from './ui/decisions';
+import { initNewsInbox, openInboxScreen } from './ui/inbox';
+import { seasonDotLabel } from './ui/seasonStatus';
+import { trackedMiniMissionView } from './ui/miniMission';
+import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
@@ -400,12 +402,9 @@ async function boot(): Promise<void> {
       commitUndo();
       advanceUntilAsked(t, (target, acknowledged, risk) => advanceUntil(target, undefined, acknowledged, scheduleTickTask, risk));
     } } : {}),
-    onNextMatch: () => nav.open('fixtures'),
     onMoney: () => nav.open('finance'),
-    onBoard: () => nav.open('staff'), // the objective at risk (#368)
-    onDecisions: () => void openDecisions(),
-    decisions: decisionChipItems,
-    onEvents: () => openEvents(),
+    // A decision this week would default turns PLAY WEEK red (#1378, club-dock.md rule 2).
+    decisionDue: playWeekDue,
     runwayWeeks,
   });
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
@@ -522,14 +521,8 @@ async function boot(): Promise<void> {
   nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
   // Kit designer (#79), behind the cosmetic-kits flag.
   if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
-  // News stays a tile until the ✉ inbox (#1378).
-  nav.registerScreen('news', 'News', () => openInboxScreen(), {
-    more: true,
-    status: () => {
-      const n = newsInbox.unreadCount + pendingDecisionCount(getState());
-      return n > 0 ? { text: `${n} unread`, attn: true } : { text: 'All read' };
-    },
-  });
+  // The ✉ inbox beside ⚙ (#1378): News, with the decisions waiting on top. No tile.
+  nav.registerScreen('news', 'News', () => openInboxScreen(), { inbox: true });
   // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
   nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
   // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
@@ -565,9 +558,8 @@ async function boot(): Promise<void> {
     save(getState());
     reloadApp();
   }, { gear: true });
-  // News badge: unread messages plus event cards waiting for a choice (#75).
-  const refreshNewsBadge = (): void => nav.setBadge('news', newsInbox.unreadCount + pendingDecisionCount(getState()));
-  newsInbox.onChange(refreshNewsBadge);
+  // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
+  const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));
   bus.on('state:changed', refreshNewsBadge);
   refreshNewsBadge();
   bus.on('ui:openScreen', ({ id }) => nav.open(id));
@@ -581,6 +573,14 @@ async function boot(): Promise<void> {
   };
   bus.on('state:changed', refreshSquadBadges);
   refreshSquadBadges();
+  // SEASON's dot (#1378): an event or mission on offer, a mini mission on the go, or finals on.
+  const refreshSeasonDot = (): void => {
+    const state = getState();
+    const label = seasonDotLabel(state, !!trackedMiniMissionView(state));
+    nav.setDot('events', label !== null, label ?? undefined);
+  };
+  bus.on('state:changed', refreshSeasonDot);
+  refreshSeasonDot();
 
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();

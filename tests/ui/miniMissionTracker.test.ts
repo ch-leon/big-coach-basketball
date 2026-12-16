@@ -13,7 +13,7 @@ import { discovery } from '../../src/systems/miniMissions/discovery';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { reconcileMiniMissionRoster } from '../../src/systems/miniMissions/participants';
 import * as variants from '../../src/systems/miniMissions/variants';
-import { decisionChipItems, openDecisions, pendingDecisionCount } from '../../src/ui/decisions';
+import { decisionChipItems, openDecisions, pendingDecisionCount, playWeekDue } from '../../src/ui/decisions';
 import { closeModal, closeScreen } from '../../src/ui/dom';
 import { openEvents } from '../../src/ui/eventOpportunities';
 import { createHud, type Hud } from '../../src/ui/hud';
@@ -46,8 +46,20 @@ const detail = () => q('[data-mini-detail]');
 const untilOpen = () => vi.waitFor(() => expect(detail()).toBeTruthy());
 const now = () => getState().competitions!.calendar!.elapsedIntervals;
 const person = ({id, name}: Player) => ({id, name});
-const startHud = (onNextMatch?: () => void) => {
-  hud = createHud({ ...(onNextMatch ? {onNextMatch} : {}), onEvents: openEvents, onDecisions: openDecisions, decisions: decisionChipItems, onAdvanceWeek: () => {} });
+// The mission card lives atop SEASON ▸ Events now (#1378): the HUD, then SEASON's first segment.
+const startHud = () => {
+  hud = createHud({ decisionDue: playWeekDue, onAdvanceWeek: () => {} });
+  openEvents();
+};
+/** The mission card atop SEASON ▸ Events, opening it first when something else is up. */
+const home = () => {
+  if (!q('[data-events-screen]')) openEvents();
+  return q('[data-mini-home]');
+};
+const tapHome = () => {
+  const node = home();
+  expect(node, 'the mission card on SEASON ▸ Events').toBeTruthy();
+  node!.click();
 };
 function reload() {
   const slot = loadSlot(1);
@@ -128,8 +140,8 @@ describe('mini mission on the grounds', () => {
     expect(saveIfChanged(getState(),true)).toBe(true);
     reload();
     startHud();
-    expect(q('[data-mini-home]')?.textContent).toContain('Lex on bench');
-    tap('[data-mini-home]');
+    expect(home()?.textContent).toContain('Lex on bench');
+    tapHome();
     await untilOpen();
     expect(q('[data-mini-next]')?.textContent).toContain('Start Lex Forward');
     expect(q(`[data-mini-person="${player.id}"]`)?.getAttribute('aria-label')).toContain('Lex Forward');
@@ -159,20 +171,18 @@ describe('mini mission on the grounds', () => {
     expect(q(`[data-player-open="${starter.id}"]`)).toBeTruthy();
   });
 
-  it('shows the eligible roles for a wrong-position start, beside Decisions and the career path', async () => {
+  it('shows the eligible roles for a wrong-position start, with a decision waiting and nothing on the grounds', async () => {
     const {player, slot} = await benchStory();
     const s = getState();
     setState({lineup:placeAt(s.lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf('hooker')},player.id),
       eventDeck:{...s.eventDeck,pending:[{id:'other',cardId:'fanDay',week:s.week,season:s.season,expiresAt:now()+1}]}});
-    const path = vi.fn();
-    startHud(path);
-    expect(q('[data-mini-home]')!.textContent).toContain('to prop or second row');
-    expect(q('[data-decisions-chip]')!.hidden).toBe(false);
-    expect(q('[data-home-career-path]')!.hidden).toBe(false);
-    expect(q('[data-home-career-path]')!.hasAttribute('data-mini-compact-path')).toBe(true);
-    tap('[data-home-career-path]');
-    expect(path).toHaveBeenCalledOnce();
-    tap('[data-mini-home]');
+    startHud();
+    expect(home()!.textContent).toContain('to prop or second row');
+    // #1378: no chips; a decision due on this advance turns PLAY WEEK red instead.
+    expect(q('[data-decisions-chip]')).toBeNull();
+    expect(q('[data-home-career-path]')).toBeNull();
+    expect(q('[data-hud="advance"]')!.hasAttribute('data-answer-first')).toBe(true);
+    tapHome();
     await untilOpen();
     tap('[data-mini-swap]');
     tap(`[data-player="${player.id}"]`);
@@ -185,17 +195,18 @@ describe('mini mission on the grounds', () => {
     expect(pendingDecisionCount(s)).toBe(0);
     expect(eventOpportunities(s)).toEqual([]);
     startHud();
-    expect(q('.nrl-hub-chips')?.hidden).toBe(false);
-    expect(q('[data-open-events]')?.hidden).toBe(false);
-    const task = q('[data-mini-home]')!;
+    expect(q('.nrl-hub-chips')).toBeNull();
+    const task = home()!;
     expect(task.tagName).toBe('BUTTON');
-    expect(task.closest('[data-open-events]')).toBeNull();
+    // #1378: the card heads SEASON ▸ Events, above the event list.
+    expect(task.closest('[data-events-screen]')).toBeTruthy();
+    expect(task.closest('[data-events-list]')).toBeNull();
     expect(task.words()).toContain('0/3');
     expect(task.words()).toContain('4 games');
     expect(task.words()).toContain(player.name);
     expect(task.textContent).toContain('on bench · Start him');
     expect(q('[data-hud="next"]')?.textContent).toContain('last spare');
-    tap('[data-mini-home]');
+    tapHome();
     await untilOpen();
     expect(detail()!.words()).toContain('Give me three games');
     expect(detail()!.words()).toContain('Needs a change');
@@ -219,12 +230,11 @@ describe('mini mission on the grounds', () => {
     expect(detail()!.words()).toContain('Ready');
     expect(detail()!.querySelector('[data-mini-earned]')!.textContent).toContain('0/3');
     tap('[data-mini-back]');
-    expect(q('[data-mini-home]')?.textContent).toContain('starting · Ready');
+    expect(home()?.textContent).toContain('starting · Ready');
     expect(q('[data-hud="next"]')?.textContent).not.toContain('last spare');
-    tap('[data-open-events]');
-    // #1377: SEASON ▸ Events, the club loop's Missions screen with the events on it; the mission on the go leads.
+    // Back from the detail is SEASON ▸ Events, the club loop's Missions screen with the events on it; the mission leads.
     const events = q('[data-events-screen]')!;
-    expect(events.querySelector('[data-mini-row]')).toBeTruthy();
+    expect(events.querySelector('[data-mini-home]')).toBeTruthy();
     expect(events.querySelector('[data-events-list]')).toBeTruthy();
   });
 
@@ -233,9 +243,10 @@ describe('mini mission on the grounds', () => {
     const s = getState();
     setState({ eventDeck: {...s.eventDeck, pending: [{id:'other', cardId:'fanDay', week:s.week, season:s.season, expiresAt:now() + 1}]} });
     startHud();
-    expect(q('.nrl-decisions-chip-count')!.textContent).toBe('1 DECISION');
-    expect(q('.nrl-mini-deadline')?.textContent).toContain(decisionChipItems(getState())[0].note);
-    expect(q('[data-mini-home]')?.hidden).toBe(false);
+    // The decision waits in the inbox and turns PLAY WEEK red; the mission is on SEASON ▸ Events.
+    expect(decisionChipItems(getState())[0].note).toBe('due now');
+    expect(q('[data-hud="advance"]')!.hasAttribute('data-answer-first')).toBe(true);
+    expect(home()?.hidden).toBe(false);
     for (const mode of ['cards', 'list'] as const) {
       openSquadScreen(mode);
       const key = mode === 'cards' ? 'data-squad-card' : 'data-player-open';
@@ -247,7 +258,7 @@ describe('mini mission on the grounds', () => {
     expect(q('[data-player-page]')?.querySelector('[data-mini-comparison]')).toBeTruthy();
     closeModal();
     openEvents(); // SEASON ▸ Events (#1377; was Squad ▸ ⋯ ▸ Missions)
-    expect(q('[data-mini-row]')).toBeTruthy();
+    expect(q('[data-mini-home]')).toBeTruthy();
     expect(q('[data-missions-away]')).toBeTruthy();
     expect(getState().clubLoop.missions).toEqual(s.clubLoop.missions);
   });
@@ -258,14 +269,14 @@ describe('mini mission on the grounds', () => {
     track({ ...header('councilClinics'), kind:'councilClinics', people:[], position:'prop',
       prospects: [{id:'y1',name:'Ben'},{id:'y2',name:'Mo'}] });
     startHud();
-    expect(q('[data-mini-home]')?.words()).toContain('volunteer');
-    tap('[data-mini-home]');
+    expect(home()?.words()).toContain('volunteer');
+    tapHome();
     await untilOpen();
     expect(detail()!.words()).toContain('Who spotted him?');
     expect(detail()!.words()).toContain('recovery');
     tap('[data-mini-back]');
     openEvents(); // SEASON ▸ Events (#1377): Card Week's mini missions, no away jobs
-    expect(q('[data-mini-row]')).toBeTruthy();
+    expect(q('[data-mini-home]')).toBeTruthy();
     expect(q('[data-missions-away]')).toBeNull();
     expect(q('[data-missions-offers]')).toBeNull();
     expect(getState().week).toBe(s.week);
@@ -276,22 +287,22 @@ describe('mini mission on the grounds', () => {
     startHud();
     playSlot();
     expect(getState().miniMissions.active?.used).toBe(1);
-    expect(q('[data-mini-home]')?.words()).toContain('3 games left');
+    expect(home()?.words()).toContain('3 games left');
     expect(q('[data-hud="next"]')?.textContent).toContain('Mission ends');
     playSlot();
     const result = reload().miniMissions.results[0];
     expect(result).toMatchObject({phase:'ended', reviewed:false, won:0, used:2});
     // An unread result stays on the grounds through a bye as well as a reload.
     expect(playSlot()).toBe(false);
-    expect(q('[data-mini-home]')?.words()).toContain('Ended');
-    tap('[data-mini-home]');
+    expect(home()?.words()).toContain('Ended');
+    tapHome();
     await untilOpen();
     expect(detail()!.words()).toContain(result.reason);
     expect(detail()!.querySelectorAll('[data-mini-log]')).toHaveLength(2);
     expect(detail()!.querySelector('[data-mini-swap]')).toBeNull();
     tap('[data-mini-back]');
     expect(reload().miniMissions.results[0].reviewed).toBe(true);
-    expect(q('[data-mini-home]')).toBeNull();
+    expect(home()).toBeNull();
     openHistoryScreen();
     tap('[data-mini-history]');
     await untilOpen();
@@ -313,13 +324,13 @@ describe('mini mission on the grounds', () => {
       if (key === slotKey(1)) throw Error('quota');
       bytes.set(key,value);
     });
-    tap('[data-mini-home]');
+    tapHome();
     await untilOpen();
     expect(detail()!.words()).toContain('Couldn’t save');
     expect(getState().miniMissions.results[0].reviewed).toBe(false);
     tap('[data-mini-back]');
     fail.mockRestore();
-    tap('[data-mini-home]');
+    tapHome();
     await untilOpen();
     expect(q('[data-mini-reveal]')?.textContent).toContain('2/3 → 3/3');
     const log = () => detail()!.querySelectorAll('[data-mini-log]').map(node => node.words());
@@ -328,7 +339,7 @@ describe('mini mission on the grounds', () => {
     expect(first.filter(text => text.includes('Paused'))).toEqual([expect.stringMatching(/Week 10.*Bye/)]);
     tap('[data-mini-back]');
     expect(reload().miniMissions.results[0].reviewed).toBe(true);
-    expect(q('[data-mini-home]')).toBeNull();
+    expect(home()).toBeNull();
     openHistoryScreen();
     tap('[data-mini-history]');
     await untilOpen();
@@ -340,8 +351,8 @@ describe('mini mission on the grounds', () => {
     await quietCareer();
     setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
     startHud();
-    expect(q('[data-mini-home]')).toBeNull();
-    expect(q('.nrl-hub-chips')?.hidden).toBe(true);
+    expect(home()).toBeNull();
+    expect(q('.nrl-hub-chips')).toBeNull();
     expect(openMissionsScreen()).toBeNull();
     openHistoryScreen();
     expect(q('[data-mini-history]')).toBeNull();
@@ -444,8 +455,8 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(s.lineup.bench).toContain(player.id);
     setState({squad:s.squad.map(p => p.id === player.id ? {...p,injuredWeeks:1} : p)});
     startHud();
-    expect(q('[data-mini-home]')!.textContent).toContain('Final chance');
-    tap('[data-mini-home]');
+    expect(home()!.textContent).toContain('Final chance');
+    tapHome();
     await untilOpen();
     tap('[data-mini-swap]');
     const row = `[data-player="${player.id}"]`;
@@ -471,7 +482,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     const s = getState();
     const other = s.squad.find(p => p.id !== player.id && p.id !== starter.id)!;
     startHud();
-    tap('[data-mini-home]');
+    tapHome();
     await untilOpen();
     tap('[data-mini-swap]');
     const row = `[data-player="${player.id}"]`;
@@ -572,7 +583,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     const cardWeek = {...newCardWeek(16), starterLeft:0, weeklyFatigue:{[player.id]:10}};
     expect(miniMissionView({...walkover,cardWeek},{...run,terms:clinic})).toMatchObject({status:'Ready', projected:1});
     startHud();
-    expect(q('[data-mini-home]')?.textContent).toMatch(/walkover/i);
+    expect(home()?.textContent).toMatch(/walkover/i);
     expect(q('[data-hud="next"]')?.hasAttribute('data-mini-risk')).toBe(false);
     expect(playSlot()).toBe(false);
     expect(getState().miniMissions.active).toMatchObject({won:0,used:0,
@@ -633,12 +644,12 @@ describe('the saved weekly receipt', () => {
     release!();
     expect(pendingLeagueSaveProblem()).toBeTruthy();
     expect(q('[data-mini-report]')?.words()).toContain('Pending');
-    expect(q('[data-mini-home]')?.words() ?? '').not.toContain('1/3');
+    expect(home()?.words() ?? '').not.toContain('1/3');
     fail.mockRestore();
     expect(retryPendingLeagueSave()).toBeNull();
     expect(body().querySelectorAll('[data-mini-report]')).toHaveLength(1);
     expect(q('[data-mini-report]')?.words()).toContain('1/3');
-    expect(q('[data-mini-home]')?.words()).toContain('1/3');
+    expect(home()?.words()).toContain('1/3');
     expect(q('[data-mini-report]')?.words()).toContain(player.name);
     expect(q('[data-mini-report]')?.words()).not.toContain('. ·');
     tap('[data-mini-report-link]');
@@ -801,7 +812,7 @@ describe('the saved weekly receipt', () => {
     expect(q('[data-mini-preview]')?.words()).toContain('terms changed');
     expect(getState().miniMissions.active).toBeNull();
     tap('[data-mini-confirm]');
-    tap('[data-mini-home]');
+    tapHome();
     await untilOpen();
     expect(q('[data-mini-cost]')?.words()).toContain('$3,000 paid');
     tap('[data-mini-end]');

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep, topRightProblems } from '../common.mjs';
 
 // A phone that opens already upright (390×844, the portrait pair of 844×390).
 // The rotate card covers the title, the menus, the grounds and the match, and
@@ -158,11 +158,19 @@ export async function runPortrait(browser) {
       for (const choice of [0, 1]) {
         await turn(w, h);
         if (!(await page.evaluate(() => window.__nrlShowCard?.('baliTrip')))) throw new Error('Bali hook failed');
-        // The decisions chip on the grounds; its REVIEW opens the card. (The card's News row is
+        // #1378: the card is due this week, so PLAY WEEK is red (ANSWER 1 FIRST) and the ✉ is the
+        // red pill; both fit, and one tap on PLAY WEEK opens the card. (Needs you in the inbox is
         // checked in runScreens' news-decision-banner.)
-        const review = '[data-decisions-chip]:not([hidden]) .nrl-decisions-review';
-        await page.waitForSelector(review);
-        await page.locator(review).tap();
+        const red = '.nrl-dock [data-hud="advance"][data-answer-first]';
+        await page.waitForSelector(red);
+        await page.waitForSelector('[data-nav-inbox][data-inbox-pending]');
+        problems.push(...(await topRightProblems(page)).map((p) => `${w}×${h} pill: ${p}`));
+        problems.push(...(await reachProblems(page, '.nrl-dock', [red])).map((p) => `${w}×${h} PLAY WEEK: ${p}`));
+        const label = await page.locator(`${red} .nrl-dock-advance-label`).evaluate((e) => ({ text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth + 1 }));
+        if (label.text !== 'ANSWER 1 FIRST ▸') problems.push(`${w}×${h}: PLAY WEEK reads "${label.text}"`);
+        if (label.clipped) problems.push(`${w}×${h}: "${label.text}" is cut off`);
+        if (choice === 0) await page.screenshot({ path: join(OUT, `answer-first-${w}x${h}.png`) });
+        await page.locator(red).tap();
         await page.waitForSelector('.nrl-decisions-modal .nrl-event-card');
         await page.waitForTimeout(250); // past the card's entrance (#606): the choices are measured at full size
         const found = await reachProblems(page, '.nrl-decisions-modal', ['[data-event-choice="0"]', '[data-event-choice="1"]', '.nrl-decisions-modal .nrl-screen-x']);

@@ -235,7 +235,7 @@ Each row: mockup → current source → what changes. Anything not listed keeps 
 
 ### Club (Phase 3)
 
-- **`20-club-home`** → `screens/clubHome.ts`: grounds clear; one decisions card top-left (count badge in accent, the top item, Review). The dock's money is labelled **CASH**.
+- **`20-club-home`** → `screens/clubHome.ts`: grounds clear, with no card on them (#1378). Decisions are the ✉ inbox top right (a red "✉ n TO ANSWER" pill while one waits) and, when one falls due, PLAY WEEK in red ("ANSWER n FIRST ▸"). The dock's money is labelled **CASH**.
 - **`21-building-popup`** → `screens/build.ts` (facility popup): name + ✕, level as three bars, **Now / Next level** boxes side by side (the effect values), upkeep line "on the salary cap", **Upgrade to Ln · $X**, then Move and Demolish.
 - **`22-build`** → `screens/build.ts`: All / Training / Club; tiles show name, price (accent), one plain line of what it does, footprint and upkeep on the cap. Built: "BUILT · Ln · tap it on the grounds". One-only already built: amber "ONE ONLY · ALREADY BUILT".
 - **`23-league`** → `screens/fixtures.ts` and the ladder: ladder with last-5 form as lettered dots (W green, L amber), your row highlighted, dashed accent line under the finals cut; right column **next opponent card** (home/away, their stars, ladder spot, record, last meeting), then your run of fixtures.

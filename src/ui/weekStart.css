@@ -15,7 +15,6 @@
   color: var(--nrl-text);
 }
 body.nrl-match-active .nrl-resource-strip { display: none; }
-body.nrl-week-start-focus .nrl-hub-chips,
 body.nrl-week-start-focus .nrl-update-toast { display: none; }
 .nrl-resource-slot {
   display: inline-flex;

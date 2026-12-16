@@ -286,10 +286,10 @@ describe('a long run leaves a short tail, not minutes of stale toasts (#411)', (
     info('Advanced to finals.'),
   ];
 
-  it('keeps the newest few plain lines, the stop line among them, and one "+n more in News" for the rest', () => {
+  it('keeps the newest few plain lines, the stop line among them, and one "+n more in the inbox" for the rest', () => {
     const out = trimQueue(run);
     const plain = out.filter((n) => n.kind !== 'danger');
-    expect(texts(plain)).toEqual(['+43 more in News', 'Rival signing 21', 'Rival signing 22', 'Advanced to finals.']);
+    expect(texts(plain)).toEqual(['+43 more in the inbox', 'Rival signing 21', 'Rival signing 22', 'Advanced to finals.']);
     expect(plain.length - 1).toBe(TRIM_KEEP);
     expect(out.length).toBeLessThanOrEqual(TOAST_CAP);
     // Every toast dropped is counted: the kept ones plus the count make the whole run.
@@ -300,20 +300,20 @@ describe('a long run leaves a short tail, not minutes of stale toasts (#411)', (
     const undo: N = { text: 'Built the gym', kind: 'success', action: { label: 'Undo', run: () => {} } };
     const q: N[] = [undo, info('a'), { text: 'Over budget', kind: 'danger' }, info('b'), info('c'), { text: 'Try!', kind: 'info', match: true }, info('d'), info('e'), info('f')];
     expect([trimmable(undo), trimmable(q[2]), trimmable(q[5]), trimmable(q[1])]).toEqual([false, false, false, true]);
-    expect(texts(trimQueue(q))).toEqual(['Built the gym', '+3 more in News', 'Over budget', 'Try!', 'd', 'e', 'f']);
+    expect(texts(trimQueue(q))).toEqual(['Built the gym', '+3 more in the inbox', 'Over budget', 'Try!', 'd', 'e', 'f']);
   });
 
   it('a later trim folds the earlier "+n more" into its own count', () => {
     const first = trimQueue([info('a'), info('b'), info('c'), info('d'), info('e')]);
-    expect(texts(first)).toEqual(['+2 more in News', 'c', 'd', 'e']);
+    expect(texts(first)).toEqual(['+2 more in the inbox', 'c', 'd', 'e']);
     const second = trimQueue([...first, info('f'), info('g'), info('h')]);
-    expect(texts(second)).toEqual(['+5 more in News', 'f', 'g', 'h']);
+    expect(texts(second)).toEqual(['+5 more in the inbox', 'f', 'g', 'h']);
   });
 
   it('a line said twice keeps only its newest, a problem too', () => {
     const fill: N = { text: 'Lineup: Goalby fills in at hooker.', kind: 'danger' };
     const q: N[] = [{ ...fill }, info('a'), { ...fill }, info('b'), info('c'), info('d')];
-    expect(texts(trimQueue(q))).toEqual(['+2 more in News', 'Lineup: Goalby fills in at hooker.', 'b', 'c', 'd']);
+    expect(texts(trimQueue(q))).toEqual(['+2 more in the inbox', 'Lineup: Goalby fills in at hooker.', 'b', 'c', 'd']);
   });
 
   it('leaves a short queue alone, and never swaps one toast for a "+1 more"', () => {
@@ -321,11 +321,11 @@ describe('a long run leaves a short tail, not minutes of stale toasts (#411)', (
     expect(trimQueue(short)).toEqual(short);
     const four = [info('a'), info('b'), info('c'), info('d')];
     expect(trimQueue(four)).toEqual(four);
-    expect(texts(trimQueue([...four, info('e')]))).toEqual(['+2 more in News', 'c', 'd', 'e']);
+    expect(texts(trimQueue([...four, info('e')]))).toEqual(['+2 more in the inbox', 'c', 'd', 'e']);
   });
 
   it('the "+n more" line is a plain info line, short enough for the match lane', () => {
-    expect(moreInNews(43)).toEqual({ text: '+43 more in News', kind: 'info' });
+    expect(moreInNews(43)).toEqual({ text: '+43 more in the inbox', kind: 'info' });
     expect(TOAST_CAP).toBeGreaterThan(TRIM_KEEP + 1);
   });
 });

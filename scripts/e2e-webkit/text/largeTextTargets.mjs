@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, NO_INSETS, recruitListView, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, NO_INSETS, recruitListView, setupStep, topRightProblems } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -375,22 +375,24 @@ export async function runLargeTextTargets(browser) {
         }
         return out;
       });
-      // #418: the decisions chip on the grounds.
-      await step('decisions-chip', async (rec) => {
+      // #418, #1378: with a card due, the grounds have no chip; the ✉ is the red pill beside ⚙ and
+      // PLAY WEEK reads ANSWER 1 FIRST. Both take a tap and keep their words whole at large text.
+      await step('decisions-due', async (rec) => {
         await home();
         if (!(await page.evaluate(() => window.__nrlShowCard?.('baliTrip')))) throw new Error('card hook failed');
-        await page.waitForSelector('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
+        const red = '.nrl-dock [data-hud="advance"][data-answer-first]';
+        await page.waitForSelector(red);
+        await page.waitForSelector('[data-nav-inbox][data-inbox-pending]');
         await page.waitForTimeout(250);
-        const out = await targetProblems(page, '[data-decisions-chip] .nrl-decisions-review', safe);
-        out.push(...await page.evaluate(() => {
-          const a = document.querySelector('[data-decisions-chip]').getBoundingClientRect();
-          return ['.nrl-board-chip:not([hidden])', '.nrl-dock'].filter((s) => {
-            const b = document.querySelector(s)?.getBoundingClientRect();
-            return b && b.width > 0 && !(b.bottom <= a.top || b.top >= a.bottom || b.right <= a.left || b.left >= a.right);
-          }).map((s) => `the chip overlaps ${s}`);
-        }));
-        const box = await page.locator('[data-decisions-chip] .nrl-decisions-review').boundingBox();
-        rec.notes.push(`Review ${Math.round(box.width)}×${Math.round(box.height)}, tapped over the chip's 44px`);
+        const out = await topRightProblems(page);
+        out.push(...await targetProblems(page, '[data-nav-inbox]', safe, false)); // a 32px chip padded to 44 by ::after, like ⚙
+        out.push(...await targetProblems(page, red, safe));
+        const label = await page.locator(`${red} .nrl-dock-advance-label`).evaluate((e) => ({ text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth + 1 }));
+        if (label.clipped) out.push(`"${label.text}" is cut off`);
+        if (await page.locator('.nrl-hub-chips, [data-decisions-chip]').count()) out.push('a chip is mounted on the grounds');
+        const pill = await page.locator('[data-nav-inbox]').boundingBox();
+        rec.notes.push(`pill "${(await page.locator('[data-nav-inbox]').textContent()).trim()}" ${Math.round(pill.width)}×${Math.round(pill.height)}; PLAY WEEK "${label.text}"`);
+        await page.screenshot({ path: join(OUT, 'decisions-due.png') });
         return out;
       });
       await ctx.close();

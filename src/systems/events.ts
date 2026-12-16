@@ -882,7 +882,7 @@ export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets
       lastDrawn: now,
       cooldowns: { ...deck.cooldowns, [card.id]: now + card.cooldown },
     };
-    news.push({ text: `Decision needed: ${card.title}. Open News to choose.`, kind: 'info' });
+    news.push({ text: `Decision needed: ${card.title}. Open the ✉ inbox to choose.`, kind: 'info' });
   }
   return { state: { ...s, eventDeck: deck }, money, news, drawn,
     ...(decision?.miniMissionDraw ? { miniMissionDraw: decision.miniMissionDraw } : {}) };
@@ -1066,7 +1066,7 @@ function offerSeasonCards(s: GameState): void {
     if (!card) continue;
     const text = deckWaitsForLeagueChoice(next)
       ? `Decision waiting: ${card.title}. Answer it once next season's league is confirmed.`
-      : `Decision needed: ${card.title}. Open News to choose.`;
+      : `Decision needed: ${card.title}. Open the ✉ inbox to choose.`;
     bus.emit('ui:notify', { text, kind: 'info' });
   }
 }

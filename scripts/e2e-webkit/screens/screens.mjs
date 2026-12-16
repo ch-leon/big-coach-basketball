@@ -25,6 +25,8 @@ export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 
  * dock is a toggle). A screen from a CLUB tile lights CLUB.
  */
 const LIT_TAB = '.nrl-nav > .nrl-btn[aria-current="page"]';
+/** News is the ✉ inbox beside ⚙ (#1378): its button, lit while it is open, is its way out. */
+const LIT_INBOX = '[data-nav-inbox][aria-current="page"]';
 
 /** Screens reached from the dock: what shows its content, and what must stay on screen. */
 const NAV_SCREENS = [
@@ -39,7 +41,7 @@ const NAV_SCREENS = [
   // The league sheet shares the phone with the events column, so two whole rows is the bar.
   { id: 'fixtures', box: '.nrl-screen-region', rows: '.nrl-fixture-row', primary: ['[data-next-row]'], minRows: 2 },
   { id: 'ladder', box: '.nrl-screen-region', rows: '.nrl-ladder-table tbody tr', more: '.nrl-league-calendar .nrl-league-ladder', minRows: 2 },
-  { id: 'news', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', card: '.nrl-event-card' },
+  { id: 'news', box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', card: '.nrl-event-card', exit: LIT_INBOX },
   // Build opens in Cards (#1140): a 208px face is taller than a row, so one whole card is the bar there; List keeps four rows.
   { id: 'build', box: '.nrl-screen-region', rows: '.nrl-build-list > *', card: '.nrl-build-card-grid [data-build-card]', primary: ['.nrl-build-list > :first-child'] },
   // #610: THIS WEEK's seven lines all show; the seventh, Home gates, was under the sheet's foot.
@@ -228,7 +230,10 @@ function chromeReport(page, openId) {
       return { t: b.textContent.trim(), px: parseFloat(getComputedStyle(label).fontSize) };
     }).filter((x) => x.px < 12);
     if (small.length) out.push(`nav labels under 12px: ${small.map((x) => `${x.t} ${x.px.toFixed(1)}px`).slice(0, 3).join(', ')}`);
-    if (openId) {
+    if (openId === 'news') {
+      // The ✉ inbox beside ⚙ (#1378), not a tab, is marked while News is open.
+      if (!document.querySelector('[data-nav-inbox][aria-current="page"]')) out.push('the ✉ inbox is not marked as open (aria-current)');
+    } else if (openId) {
       const cur = document.querySelector('.nrl-nav [aria-current="page"]');
       if (!cur) out.push('no nav tab marked as open (aria-current)');
       else {
@@ -283,10 +288,10 @@ function toastReport(page, avoid, safe, tappable = true) {
 
 /**
  * What a toast must never touch at the club: the dock (its tabs, money, PLAY WEEK and ▾, the ▾ menu), CLUB's tiles,
- * the decisions and board chips, a sheet's header row or a dialog's ✕. The lane sits just above the
+ * the ✉ and ⚙ buttons (#1378: the grounds have no chips now), a sheet's header row or a dialog's ✕. The lane sits just above the
  * dock (Broadcast Quiet), so it may lie over the foot of an open sheet's list.
  */
-const CLUB_AVOID = ['.nrl-dock', '.nrl-hud-menu:not([hidden])', '.nrl-nav-sheet:not([hidden])', '[data-decisions-chip]:not([hidden])', '.nrl-board-chip:not([hidden])', '.nrl-screen-x', '.nrl-screen-head', '.nrl-news-head'];
+const CLUB_AVOID = ['.nrl-dock', '.nrl-hud-menu:not([hidden])', '.nrl-nav-sheet:not([hidden])', '.nrl-gear', '.nrl-screen-x', '.nrl-screen-head', '.nrl-news-head'];
 /** Match UI the toast lane needs to leave clear. */
 const MATCH_AVOID = ['.nrl-mo-scoreboard', '.nrl-mo-statsheet', '.nrl-mo-tackle', '.nrl-mo-bar [data-coach]', '.nrl-mo-playback', '.nrl-mo-calls', '.nrl-mo-replay'];
 /** The burst the check fires: a problem, a routine stop, good news, a confirmation. */
@@ -795,14 +800,20 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.locator('.nrl-settings-modal .nrl-screen-x').tap();
     return out;
   });
-  // #345: a waiting card is one row on News, which keeps its feed; Answer opens the card.
+  // #345, #1378: a waiting card is Needs you, on top of the ✉ inbox (News), which keeps its
+  // feed; the ✉ is a red pill "✉ 1 TO ANSWER"; Review opens the card.
   await step('news-decision-banner', async (rec) => {
     await closeAll();
     if (!(await page.evaluate(() => window.__nrlShowCard?.('baliTrip')))) throw new Error('card hook failed');
+    const out = [];
+    const pill = page.locator('[data-nav-inbox]');
+    const pillText = (await pill.textContent())?.trim();
+    if (pillText !== '✉ 1 TO ANSWER') out.push(`the inbox reads "${pillText}", want "✉ 1 TO ANSWER"`);
+    if (!(await pill.getAttribute('data-inbox-pending') !== null)) out.push('the inbox is not the red pill with a decision waiting');
     await openNav(page, 'news');
-    await page.waitForSelector('[data-decisions-open]');
-    // At 956×330 the banner's row leaves room for three whole news rows (a fourth part shows).
-    const out = await check(rec, { box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', shortRows: 3, exit: LIT_TAB, primary: ['[data-decisions-open]'] }, 'news');
+    await page.waitForSelector('[data-news-needs] [data-decisions-open]');
+    // At 956×330 the Needs you row leaves room for three whole news rows (a fourth part shows).
+    out.push(...await check(rec, { box: '.nrl-screen-region .nrl-modal', rows: '.nrl-news-item, .nrl-news-empty', shortRows: 3, exit: LIT_INBOX, primary: ['[data-decisions-open]'] }, 'news'));
     if (await page.locator('.nrl-news .nrl-event-card').count()) out.push('the decision card is in the News feed');
     return out;
   });
@@ -812,38 +823,42 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     return check(rec, { box: '.nrl-decisions-modal', rows: '.nrl-event-choice', card: '.nrl-event-card',
       primary: ['[data-event-choice="0"]', '[data-event-choice="1"]'] }, null);
   });
-  // #338: with a card waiting, Advance Week (PLAY WEEK) asks: it lists the card and takes no default.
-  // #350 H1: the button wears the count, and names the next match on its sub-line.
+  // #338, #1378: with a card this week would default, PLAY WEEK turns red, reads ANSWER 1 FIRST
+  // over the card's title, and one tap opens the card itself; it takes no default unasked.
   await step('advance-asks', async (rec) => {
     await tap('.nrl-decisions-modal .nrl-screen-x');
     await toGrounds(page);
     const before = await page.evaluate(() => { const s = window.__nrlState(); return { week: s.week, pending: s.eventDeck.pending.map((p) => p.id) }; });
     if (!before.pending.length) throw new Error('no card waiting to ask about');
     const out = [];
-    const badge = (await page.locator('[data-hud="decisions"]').textContent().catch(() => ''))?.trim();
-    if (badge !== String(before.pending.length)) out.push(`Advance Week's badge reads "${badge}", want ${before.pending.length}`);
-    const chip = page.locator('[data-hud="next"]');
-    if (!(await chip.isVisible())) out.push('PLAY WEEK does not name the next match');
-    else rec.notes.push(`sub-line "${(await chip.textContent()).trim()}"`);
-    await page.locator('.nrl-dock [data-hud="advance"]').tap();
-    await page.waitForSelector('[data-advance-ask]');
+    const advance = page.locator('.nrl-dock [data-hud="advance"]');
+    if ((await advance.getAttribute('data-answer-first')) === null) out.push('PLAY WEEK is not red with a card due this week');
+    const label = (await advance.locator('.nrl-dock-advance-label').textContent().catch(() => ''))?.trim();
+    if (label !== 'ANSWER 1 FIRST ▸') out.push(`PLAY WEEK reads "${label}", want "ANSWER 1 FIRST ▸"`);
+    const sub = page.locator('[data-hud="next"]');
+    if (!(await sub.isVisible())) out.push('PLAY WEEK has no sub-line naming the card');
+    else rec.notes.push(`sub-line "${(await sub.textContent()).trim()}"`);
+    await page.screenshot({ path: join(OUT, 'advance-answer-first.png') });
+    await advance.tap();
+    await page.waitForSelector('[data-decisions] .nrl-event-card');
     await page.waitForTimeout(600);
     const after = await page.evaluate(() => { const s = window.__nrlState(); return { week: s.week, pending: s.eventDeck.pending.map((p) => p.id) }; });
-    if (after.week !== before.week) out.push(`the week moved on (W${before.week} → W${after.week}) before the ask was answered`);
+    if (after.week !== before.week) out.push(`the week moved on (W${before.week} → W${after.week}) before the card was answered`);
     if (after.pending.join() !== before.pending.join()) out.push(`a default was taken without asking (${before.pending} → ${after.pending})`);
     if (await page.locator('.nrl-mo-controls').count()) out.push('the match started without asking');
-    const rows = await page.locator('[data-ask-row]').count();
-    if (rows !== before.pending.length) out.push(`the ask lists ${rows} of ${before.pending.length} cards`);
-    out.push(...await check(rec, { box: '.nrl-decisions-modal', rows: '.nrl-ask-row', primary: ['[data-ask-answer]', '[data-ask-proceed]'] }, null));
+    if (await page.locator('[data-advance-ask]').count()) out.push('the "A decision is waiting" ask came between PLAY WEEK and the card');
+    const proceed = (await page.locator('[data-decisions] [data-ask-proceed]').textContent().catch(() => ''))?.trim();
+    if (proceed !== 'Take the default and advance') out.push(`the card's way on reads "${proceed}"`);
+    out.push(...await check(rec, { box: '.nrl-decisions-modal', rows: '.nrl-event-choice', card: '.nrl-event-card', primary: ['[data-event-choice="0"]', '[data-ask-proceed]'] }, null));
     return out;
   });
   // Answer now: the card, then Keep advancing (#350 N4) once it is answered.
   await step('advance-answer-keep', async (rec) => {
-    await tap('[data-ask-answer]');
-    await page.waitForSelector('.nrl-decisions-modal .nrl-event-card');
     await tap('[data-event-choice="1"]');
     await page.waitForSelector('[data-keep-advancing]');
     const out = await check(rec, { box: '.nrl-decisions-modal', rows: '[data-keep-advancing]', primary: ['[data-keep-advancing]'] }, null);
+    const then = (await page.locator('[data-keep-advancing]').textContent())?.trim();
+    if (then !== 'Play week ▸') out.push(`the answered card's way on reads "${then}", want "Play week ▸"`);
     const s = await page.evaluate(() => window.__nrlState().eventDeck.pending.length);
     if (s) out.push(`${s} card(s) still pending after answering`);
     return out;

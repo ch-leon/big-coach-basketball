@@ -8,6 +8,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
 import { advanceUntil, stopAdvance } from '../../src/core/advance';
 import { CSS } from '../../src/ui/dom';
+import { SEASON_STATUS_CSS, boardStatusRow } from '../../src/ui/seasonStatus';
 import { ECON } from '../../src/config';
 
 // jsdom is not installed and the vitest environment is 'node' (see vite.config.ts),
@@ -279,11 +280,11 @@ describe('the board chip (#368)', () => {
     expect(fmtMoneyShort(800)).toBe('$800');
   });
 
-  it('the chip sits under the decisions chip on the grounds, amber at risk and red off track', () => {
-    // Broadcast Quiet: the grounds carry the hub chips only (3a), the board's under the decisions'.
-    expect(CSS).toMatch(/\.nrl-hub-chips \{[^}]*flex-direction: column/);
-    expect(CSS).toContain('.nrl-board-chip');
-    expect(CSS).toMatch(/\.nrl-board-chip\.nrl-hud-board-off \.nrl-decisions-chip-count \{[^}]*var\(--nrl-neg\)/);
+  it('the board line sits atop SEASON ▸ Ladder, not on the grounds (#1378), amber at risk and red off track', () => {
+    // club-dock.md rule 1: nothing pinned to the grounds; the board line holds its place until #1379's goals block.
+    expect(CSS).not.toContain('.nrl-hub-chips');
+    expect(CSS).not.toContain('.nrl-board-chip');
+    expect(SEASON_STATUS_CSS).toMatch(/\.nrl-season-board\.nrl-hud-board-off \.nrl-season-status-title \{[^}]*var\(--nrl-neg\)/);
     expect(BOARD_RISK_CLASS['off-track']).toBe('nrl-hud-board-off');
   });
 });
@@ -371,7 +372,7 @@ describe('the money tile in debt (N12.5, #607)', () => {
 describe('essential routes bypass Office locks (#482)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); createNewGame('Locked', 2); });
   afterEach(() => vi.unstubAllGlobals());
-  it('money and the visible board chip still open Finance and Staff; an early contract warning opens Contracts', () => {
+  it('money and the board line on the Ladder still open Finance and Staff; an early contract warning opens Contracts', () => {
     setState({ money: -1, objectives: [{ id: 'solvent', kind: 'solvent', text: 'Stay solvent', target: 0, status: 'pending' }] });
     const nav = createNav();
     const finance = vi.fn(), staff = vi.fn(), contracts = vi.fn();
@@ -379,16 +380,18 @@ describe('essential routes bypass Office locks (#482)', () => {
       nav.registerScreen(id, id, open, { more: true, locked: () => screenLockReason(getState(), id) });
       expect(screenLockReason(getState(), id)).not.toBeNull();
     }
-    const hud = createHud({ onMoney: () => nav.open('finance'), onBoard: () => nav.open('staff') });
+    const hud = createHud({ onMoney: () => nav.open('finance') });
+    bus.on('ui:openScreen', ({ id }) => nav.open(id));
     const body = document.body as unknown as StubNode;
     const balance = body.querySelector('[data-hud="money"]')!;
     expect(balance.getAttribute('aria-label')).toContain('Tap for Finance');
     expect(body.querySelector('.nrl-dock-statusbox')!.querySelector('[data-hud="money"]')).toBeNull();
     balance.click();
     expect(finance).toHaveBeenCalledOnce();
-    const board = body.querySelector('[data-hud="board"]')!;
-    expect(board.hidden).toBe(false); board.click(); expect(staff).toHaveBeenCalledOnce();
-    bus.on('ui:openScreen', ({ id }) => nav.open(id));
+    expect(body.querySelector('[data-hud="board"]')).toBeNull();
+    const board = boardStatusRow(getState()) as unknown as StubNode;
+    expect(board.getAttribute('aria-label')).toContain('Tap for Staff & Board');
+    board.click(); expect(staff).toHaveBeenCalledOnce();
     let action: (() => void) | undefined;
     bus.on('ui:notify', (n) => { if (n.action?.label === 'Contracts') action = n.action.run; });
     setState({ squad: getState().squad.map((p, i) => i === 0 ? { ...p, contractWeeks: 9 } : p) });
@@ -518,6 +521,80 @@ describe('the balance flashes the way the week went (#599)', () => {
     vi.advanceTimersByTime(450);
     matchView(false);
     expect(flash()).toBe('');
+    hud.destroy();
+  });
+});
+
+import { answerFirstLabel, PLAY_WEEK_LABEL } from '../../src/ui/hud';
+import { playWeekDue } from '../../src/ui/decisions';
+import { plantPending } from '../../src/systems/events';
+import { cardById } from '../../src/data/events';
+
+describe('PLAY WEEK waits on a decision this advance would default (#1378, club-dock.md rule 2)', () => {
+  beforeEach(() => { stubDocument(); bus.clear(); clearHeldWeek(); createNewGame('Answer FC', 2); });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads ANSWER 1 FIRST, or ANSWER 2 FIRST', () => {
+    expect(answerFirstLabel(1).toUpperCase()).toBe('ANSWER 1 FIRST ▸');
+    expect(answerFirstLabel(2).toUpperCase()).toBe('ANSWER 2 FIRST ▸');
+  });
+
+  it('turns red only for a card due on this advance; one with weeks left keeps the small count', () => {
+    const hud = createHud({ onAdvanceWeek: () => {}, decisionDue: playWeekDue });
+    const body = document.body as unknown as StubNode;
+    const advance = body.querySelector('[data-hud="advance"]')!;
+    const label = (): string => advance.querySelector('.nrl-dock-advance-label')!.textContent;
+    expect(advance.hasAttribute('data-answer-first')).toBe(false);
+    expect(label()).toBe(PLAY_WEEK_LABEL.toUpperCase());
+
+    // A card with weeks left: not red, today's small count.
+    expect(plantPending('fanDay')).toBe(true);
+    bus.emit('state:changed', getState());
+    expect(playWeekDue(getState())).toBeNull();
+    expect(advance.hasAttribute('data-answer-first')).toBe(false);
+    expect(advance.classList.contains('nrl-dock-advance-answer')).toBe(false);
+    expect(advance.querySelector('[data-hud="decisions"]')!.textContent).toBe('1');
+
+    // A card this advance would default: red, ANSWER 1 FIRST over its title, no count.
+    expect(plantPending('baliTrip')).toBe(true);
+    bus.emit('state:changed', getState());
+    expect(playWeekDue(getState())).toEqual({ due: 1, title: cardById('baliTrip')!.title });
+    expect(advance.hasAttribute('data-answer-first')).toBe(true);
+    expect(advance.classList.contains('nrl-dock-advance-answer')).toBe(true);
+    expect(label()).toBe('ANSWER 1 FIRST ▸');
+    expect(advance.querySelector('[data-hud="next"]')!.textContent).toBe(cardById('baliTrip')!.title);
+    expect(advance.querySelector('[data-hud="decisions"]')).toBeNull();
+    hud.destroy();
+  });
+
+  it('counts every card due: ANSWER 2 FIRST', () => {
+    const hud = createHud({ onAdvanceWeek: () => {}, decisionDue: () => ({ due: 2, title: 'Fan day' }) });
+    const body = document.body as unknown as StubNode;
+    expect(body.querySelector('.nrl-dock-advance-label')!.textContent).toBe('ANSWER 2 FIRST ▸');
+    expect(body.querySelector('[data-hud="next"]')!.textContent).toBe('Fan day');
+    hud.destroy();
+  });
+
+  it('a parked match keeps RESUME MATCH ahead of the red state', async () => {
+    const matchday = await import('../../src/systems/matchday');
+    const spy = vi.spyOn(matchday, 'playerMatchPending').mockReturnValue(true);
+    const hud = createHud({ onAdvanceWeek: () => {}, decisionDue: () => ({ due: 1, title: 'Fan day' }) });
+    const body = document.body as unknown as StubNode;
+    expect(body.querySelector('.nrl-dock-advance-label')!.textContent).toContain(RESUME_MATCH_LABEL.toUpperCase());
+    expect(body.querySelector('[data-hud="advance"]')!.hasAttribute('data-answer-first')).toBe(false);
+    hud.destroy();
+    spy.mockRestore();
+  });
+
+  it('mounts nothing on the grounds: no chip column, no decisions card, no board chip', () => {
+    plantPending('baliTrip');
+    const hud = createHud({ onAdvanceWeek: () => {}, onMoney: () => {}, decisionDue: playWeekDue });
+    const body = document.body as unknown as StubNode;
+    expect(body.querySelector('.nrl-hub-chips')).toBeNull();
+    expect(body.querySelector('[data-decisions-chip]')).toBeNull();
+    expect(body.querySelector('[data-hud="board"]')).toBeNull();
+    expect(body.querySelector('[data-home-events]')).toBeNull();
+    expect(body.querySelector('[data-home-finals]')).toBeNull();
     hud.destroy();
   });
 });

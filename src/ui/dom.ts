@@ -105,7 +105,7 @@ export function mount(node: HTMLElement): HTMLElement {
 // True dialogs (confirmations, the facility card, settings) still use
 // openModal() without `screen`, which covers everything at z-index 100.
 //
-// z-order: decisions chip 45 · sheets 50 · dock 55 · Office 56 · toasts 60 · modals 100 · tutorial 200.
+// z-order: sheets 50 · dock 55 · Office 56 · toasts 60 · modals 100 · tutorial 200.
 //
 // Safe areas (#347): env(safe-area-inset-*) is read once into --nrl-safe-t/r/b/l
 // and everything else uses those, so a check can simulate a notch where the
@@ -878,7 +878,7 @@ ${REDUCED_MOTION}
 }
 /* Tiles and chips that are not .nrl-btn shrink like one; full-width rows only take their fill. */
 :is(.nrl-lineup-tile, .nrl-lineup-play, button.nrl-club-home-row, .nrl-kit-swatch, button.nrl-finance-contracts,
-  .nrl-board-chip, .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-scoreboard):active {
+  .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-scoreboard):active {
   transform: scale(var(--nrl-press));
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out);
 }
@@ -1113,6 +1113,13 @@ ${REDUCED_MOTION}
 #ui-root:has(> :is(.nrl-screen-region, .nrl-modal-backdrop) .nrl-btn-primary:not(:disabled):not([hidden])) .nrl-dock-play-group > .nrl-btn { color: var(--nrl-text); }
 #ui-root:has(> :is(.nrl-screen-region, .nrl-modal-backdrop) .nrl-btn-primary:not(:disabled):not([hidden])) .nrl-dock-play-group > .nrl-btn:focus-visible { outline-color: var(--nrl-accent); }
 .nrl-dock-advance { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 16px; max-width: 15rem; }
+/* A decision due this advance (#1378, club-dock.md rule 2): PLAY WEEK reads ANSWER 1 FIRST, red with
+   white text, under any sheet or dialog too (it is the one thing to do next). */
+.nrl-dock-play-group:has(> .nrl-dock-advance-answer),
+#ui-root:has(> :is(.nrl-screen-region, .nrl-modal-backdrop) .nrl-btn-primary:not(:disabled):not([hidden])) .nrl-dock-play-group:has(> .nrl-dock-advance-answer) { background: var(--nrl-alert); color: #fff; }
+.nrl-dock-play-group > .nrl-btn.nrl-dock-advance-answer,
+#ui-root:has(> :is(.nrl-screen-region, .nrl-modal-backdrop) .nrl-btn-primary:not(:disabled):not([hidden])) .nrl-dock-play-group > .nrl-btn.nrl-dock-advance-answer { color: #fff; }
+.nrl-dock-play-group > .nrl-btn.nrl-dock-advance-answer:focus-visible { outline-color: #fff; }
 .nrl-dock-advance-label { font-family: var(--nrl-f-label); font-size: 1.1875rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; }
 /* One line (#344): it may break anywhere, so its narrowest is a letter and PLAY WEEK's narrowest is its
    label; shrinking stops there and nothing runs under ▾. What doesn't fit is cut at a word. */
@@ -1342,8 +1349,34 @@ body.nrl-match-active .nrl-gear { display: none; }
   animation: nrl-fade-in var(--nrl-dur-fast) var(--nrl-ease-out), nrl-pop-in var(--nrl-dur-fast) var(--nrl-ease-out);
 }
 .nrl-gear-item { width: 100%; justify-content: flex-start; text-align: left; }
-@media (max-height: 400px) { .nrl-gear { top: calc(4px + var(--nrl-safe-t)); } .nrl-btn.nrl-gear-btn { min-height: 28px; height: 28px; } }
-@media (max-height: 340px) { .nrl-gear { top: calc(2px + var(--nrl-safe-t)); } .nrl-btn.nrl-gear-btn { min-height: 24px; height: 24px; } }
+/* ✉, beside ⚙ (#1378): opens the inbox. A plain ✉; a red pill, "✉ 1 TO ANSWER", while a decision waits. */
+.nrl-gear { display: flex; align-items: flex-start; gap: 8px; }
+.nrl-btn.nrl-inbox-btn {
+  position: relative; width: auto; min-width: 40px; min-height: 32px; height: 32px; padding: 0 10px; border-radius: 10px;
+  background: rgba(5, 7, 13, .97); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip);
+  font-family: var(--nrl-f-body); font-size: 1.125rem; letter-spacing: 0; color: var(--nrl-text); white-space: nowrap;
+}
+.nrl-btn.nrl-inbox-btn[hidden] { display: none; }
+.nrl-btn.nrl-inbox-btn::after { content: ''; position: absolute; inset: -6px -4px; }
+.nrl-btn.nrl-inbox-btn[aria-current="page"] { box-shadow: inset 0 0 0 2px var(--nrl-accent), var(--nrl-shadow-chip); }
+.nrl-btn.nrl-inbox-btn[data-inbox-pending] {
+  background: var(--nrl-alert); color: #fff; box-shadow: var(--nrl-shadow-chip);
+  font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.04em;
+}
+.nrl-btn.nrl-inbox-btn[data-inbox-pending][aria-current="page"] { box-shadow: inset 0 0 0 2px #fff, var(--nrl-shadow-chip); }
+/* The resource strip gives the corner its room: ⚙, and ✉ as wide as it is drawn (nav.ts publishes
+   --nrl-inbox-w, its width and the gap, so the red pill takes what it needs at any text size). */
+body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100vw - 76px - var(--nrl-inbox-w, 48px) - var(--nrl-safe-l) - var(--nrl-safe-r)); }
+@media (max-height: 400px) {
+  .nrl-gear { top: calc(4px + var(--nrl-safe-t)); }
+  .nrl-btn.nrl-gear-btn, .nrl-btn.nrl-inbox-btn { min-height: 28px; height: 28px; }
+}
+@media (max-height: 340px) {
+  .nrl-gear { top: calc(2px + var(--nrl-safe-t)); }
+  .nrl-btn.nrl-gear-btn, .nrl-btn.nrl-inbox-btn { min-height: 24px; height: 24px; line-height: 1; }
+  .nrl-btn.nrl-gear-btn, .nrl-btn.nrl-inbox-btn { font-size: 0.9375rem; }
+  .nrl-btn.nrl-inbox-btn[data-inbox-pending] { font-size: 0.8125rem; padding: 0 8px; }
+}
 .nrl-nav-sheet > .nrl-btn.nrl-office-locked { cursor: default; opacity: 0.55; }
 /* A tile for another kind of career (Supporters outside the club loop, #987). */
 .nrl-nav-sheet > .nrl-btn[hidden] { display: none; }
@@ -1359,46 +1392,9 @@ body.nrl-match-active .nrl-gear { display: none; }
 /* The rise every sheet, popup and match card comes in on (the match and report stylesheets use it too). */
 @keyframes nrl-sheet-up { from { opacity: 0; transform: translateY(var(--nrl-rise)); } }
 
-/* ── Hub chips: the club home's only things on the grounds (3a) ──────────
-   Decisions, optional events and the board objective; scroll clear of the dock and install hint. */
-.nrl-hub-chips {
-  pointer-events: none;
-  position: fixed;
-  top: calc(var(--nrl-hud-h, 0px) + 12px + var(--nrl-safe-t));
-  left: calc(16px + var(--nrl-safe-l));
-  max-width: calc(100vw - 32px - var(--nrl-safe-l) - var(--nrl-safe-r));
-  max-height: calc(100dvh - var(--nrl-nav-h, 0px) - var(--nrl-toast-lift, 0px) - var(--nrl-safe-t) - var(--nrl-hud-h, 0px) - 24px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  z-index: 45;
-}
-.nrl-hub-chips[hidden] { display: none; }
-.nrl-hub-chips:has(> :not([hidden])) { pointer-events: auto; }
-.nrl-hub-chips > * { flex-shrink: 0; }
-.nrl-hub-chips:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
-body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-summary-pick { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .nrl-summary-pick .nrl-btn { min-height: 44px; }
 
-.nrl-home-events {
-  pointer-events: auto; width: 340px; max-width: 100%; min-width: 0;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
-  padding: 9px 12px; text-align: left; white-space: normal;
-  background: rgba(5, 7, 13, 0.95); border: 1px solid var(--nrl-line); border-radius: 14px;
-  color: var(--nrl-text); font: inherit; cursor: pointer;
-}
-.nrl-home-events[hidden] { display: none; }
-.nrl-home-events-title { color: var(--nrl-accent); font-weight: 700; font-size: .875rem; }
-.nrl-home-events-names { font-size: .8125rem; }
-.nrl-home-events-detail { font-size: .75rem; color: var(--nrl-text-2); }
-.nrl-home-events[data-home-career-path] { min-height: 44px; }
-.nrl-home-career-next { font-size: .8125rem; overflow-wrap: anywhere; }
-.nrl-home-mission-deadline { display: block; }
-.nrl-home-events:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 .nrl-opportunities-modal { max-width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 110px); overflow: auto; }
 .nrl-opportunities { padding: 16px; overflow-wrap: anywhere; }
 .nrl-opportunities h2 { margin: 0 0 10px; font-size: 1.25rem; }
@@ -1415,48 +1411,7 @@ body.nrl-match-active .nrl-hub-chips { display: none; }
 .nrl-opportunity p { margin: 8px 0; }
 .nrl-opportunities .nrl-decisions-actions { flex-wrap: wrap; }
 .nrl-opportunities .nrl-btn { white-space: normal; height: auto; min-height: 44px; }
-@media (max-height: 380px) {
-  .nrl-home-events { gap: 2px; padding: 6px 10px; }
-  .nrl-home-events-names { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-}
-.nrl-decisions-chip {
-  pointer-events: auto;
-  height: 44px;
-  max-width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 6px 0 14px;
-  border: 0;
-  border-radius: 16px;
-  background: rgba(5, 7, 13, 0.95);
-  box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip);
-  color: var(--nrl-text);
-  font: inherit;
-  box-sizing: border-box;
-}
-.nrl-decisions-chip[hidden] { display: none; }
-.nrl-decisions-chip-count { font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.06em; color: var(--nrl-accent); white-space: nowrap; }
-.nrl-decisions-chip-top { font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.nrl-decisions-chip .nrl-btn { min-height: 34px; height: 34px; border-radius: 8px; padding: 0 12px; font-size: 0.9375rem; flex: 0 0 auto; position: relative; }
-/* #418: Review stays 34px in the 44px chip; its hit area is the chip's full height (a tap just above or below it counts). */
-.nrl-decisions-chip .nrl-btn::after { content: ''; position: absolute; inset: -5px 0; }
-/* The board chip is one button: amber at risk, red off track. */
-.nrl-board-chip { padding-right: 14px; cursor: pointer; text-align: left; }
-.nrl-board-chip:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
-.nrl-board-chip.nrl-hud-board-off .nrl-decisions-chip-count { color: var(--nrl-neg); }
-/* SuperCOOKED 20: the decisions card. The count in an orange disc, "2 DECISIONS" over the first one waiting, REVIEW. */
-.nrl-decisions-chip.nrl-decisions-card { height: auto; min-height: 52px; padding: 8px 8px 8px 12px; gap: 12px; border-radius: 14px; }
-.nrl-decisions-chip-n {
-  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: var(--nrl-accent); color: var(--nrl-on-accent); font-family: var(--nrl-f-display); font-size: 0.9375rem;
-}
-.nrl-decisions-chip-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.nrl-decisions-card .nrl-decisions-chip-count { color: var(--nrl-text); font-size: 0.875rem; letter-spacing: 0.08em; }
-.nrl-decisions-card .nrl-decisions-chip-top { max-width: 18rem; }
 .nrl-rotate-card [data-portrait-cards] { min-height: 44px; }
-.nrl-decisions-card .nrl-btn.nrl-decisions-review { min-height: 36px; height: 36px; padding: 0 14px; border-radius: 10px; }
-.nrl-decisions-card .nrl-btn.nrl-decisions-review::after { inset: -8px 0; }
 /* 620 and under (568×320): no room for the word beside the money, which the dock's tabs need (webkit portrait, dock text sizes). */
 
 /* ── Modal ───────────────────────────────────────────────────────────── */
@@ -1800,8 +1755,6 @@ body:has(.nrl-release-notes) .nrl-store-update { display: none; }
 body:has(.nrl-release-notes) .nrl-update-toast,
 body.nrl-match-active .nrl-modal-backdrop:has(.nrl-whats-new),
 body.nrl-match-active .nrl-update-toast { display: none; }
-/* Top-right, clear of the decisions and board chips: while it shows, they stop short of it. */
-body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310px - var(--nrl-safe-l) - var(--nrl-safe-r)); }
 
 /* ── Short screens ──────────────────────────────────────────────────────
    Keep more room for content between the resource strip and dock, with the
@@ -1831,7 +1784,7 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
   .nrl-table th { padding-top: 2px; padding-bottom: 2px; }
 }
 
-/* ── News (#45), under Office ───────────────────────────────────────────── */
+/* ── News (#45): the ✉ inbox, Needs you then the news (#1378) ─────────────── */
 .nrl-news { font-size: 0.8125rem; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .nrl-news-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* #345: the title and the filters are one row; the feed gets the rest. */
@@ -1885,6 +1838,9 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
   box-sizing: border-box;
 }
 .nrl-news-decisions[hidden] { display: none; }
+/* Nothing waiting: a quiet line, no banner. */
+.nrl-news-decisions[data-news-needs-none] { min-height: 24px; margin-bottom: 2px; background: none; border-color: transparent; padding-left: 2px; }
+.nrl-news-decisions[data-news-needs-none] .nrl-news-decisions-text b { color: var(--nrl-muted); }
 .nrl-news-decisions-text { flex: 1 1 auto; min-width: 0; color: var(--nrl-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrl-news-decisions-text b { font-family: var(--nrl-f-label); font-size: 0.875rem; letter-spacing: 0.06em; color: var(--nrl-accent); margin-right: 12px; }
 .nrl-news-answer { flex: 0 0 auto; min-height: 36px; }
@@ -1897,6 +1853,8 @@ body:has(.nrl-update-toast) .nrl-hub-chips { max-width: calc(100vw - 32px - 310p
 .nrl-event-meta { font-size: 0.75rem; color: var(--nrl-muted); line-height: 1.3; }
 .nrl-event-text { margin: 6px 0; line-height: 1.35; font-size: 0.8125rem; color: var(--nrl-text); }
 .nrl-event-later.nrl-btn { min-height: 44px; margin-top: auto; }
+/* From the red PLAY WEEK (#1378): the advance's own way on stands in for Later. */
+.nrl-event-proceed.nrl-btn { height: auto; max-width: 100%; white-space: normal; text-align: left; line-height: 1.15; }
 .nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; align-self: start; }
 .nrl-event-choice .nrl-cardpart-title { display: block; overflow: visible; }
 .nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; font-family: var(--nrl-f-body); }
@@ -2049,9 +2007,6 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
 /* Disabled with its reason inside (SuperCOOKED §3.2): the raised fill so the amber line reads; the label dims. */
 .nrl-btn.nrl-btn-primary.nrl-placebar-go:disabled { background: var(--nrl-raised); color: var(--nrl-text-2); opacity: 1; }
 .nrl-btn.nrl-placebar-go:disabled .nrl-placebar-go-label { opacity: 0.55; }
-/* The bar spans the top while placing; the HUD's top chips wait under it. */
-body:has(.nrl-placebar:not([hidden])) .nrl-hub-chips { visibility: hidden; }
-
 /* ── Kit & colours (#79), under Office ───────────────────────────────────── */
 .nrl-kit { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .nrl-kit-head { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; min-height: 44px; margin-bottom: 8px; }

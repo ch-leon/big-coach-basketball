@@ -97,7 +97,7 @@ describe('hidden entries (Lineup, Recruit: Squad segments)', () => {
 });
 
 // #369: Squad's red dot when a contract ends within 4 weeks: no number, a label, never in More.
-import { badgeView, moreBadgeCount } from '../../src/ui/nav';
+import { badgeView, inboxView, moreBadgeCount } from '../../src/ui/nav';
 
 describe('the dot (#369)', () => {
   it('shows a dot with no number, read out by its label', () => {
@@ -430,6 +430,47 @@ describe('the ⚙ menu and open() for CLUB and the grounds (#1377)', () => {
   });
 });
 
+describe('the ✉ inbox beside ⚙ (#1378)', () => {
+  beforeEach(() => { stubDocument(); bus.clear(); });
+  afterEach(() => { closeScreen(); vi.unstubAllGlobals(); });
+  it('reads a plain ✉, or the red pill "✉ n TO ANSWER" while decisions wait', () => {
+    expect(inboxView(0)).toEqual({ text: '✉', label: 'Inbox', pending: false });
+    expect(inboxView(1)).toEqual({ text: '✉ 1 TO ANSWER', label: 'Inbox, 1 decision to answer', pending: true });
+    expect(inboxView(2)).toMatchObject({ text: '✉ 2 TO ANSWER', label: 'Inbox, 2 decisions to answer' });
+  });
+
+  it('is no tab and no tile; its count is the pill; a tap opens it and a second closes it', () => {
+    const nav = createNav();
+    nav.registerScreen('news', 'News', () => openScreen(el('div'), undefined, 'news'), { inbox: true });
+    nav.registerScreen('help', 'Guide', () => {}, { gear: true });
+    nav.registerScreen('finance', 'Finance', () => {}, { more: true });
+    const body = document.body as unknown as StubNode;
+    const inbox = body.querySelector('[data-nav-inbox]')!;
+    // Beside ⚙, top right; not among the tabs or CLUB's tiles.
+    expect(inbox.parentNode).toBe(body.querySelector('[data-nav-gear]')!.parentNode);
+    expect(inbox.hidden).toBe(false);
+    expect(body.querySelectorAll('.nrl-office-name').map((n) => n.textContent)).toEqual(['Finance']);
+    expect(body.querySelectorAll('[data-screen="news"]')).toEqual([]);
+    expect(inbox.textContent).toBe('✉');
+    expect(inbox.hasAttribute('data-inbox-pending')).toBe(false);
+    nav.setBadge('news', 1);
+    expect(inbox.textContent).toBe('✉ 1 TO ANSWER');
+    expect(inbox.hasAttribute('data-inbox-pending')).toBe(true);
+    expect(inbox.getAttribute('aria-label')).toBe('Inbox, 1 decision to answer');
+    nav.setBadge('news', 0);
+    expect(inbox.textContent).toBe('✉');
+    inbox.click();
+    expect(activeScreen()).not.toBeNull();
+    expect(inbox.getAttribute('aria-current')).toBe('page');
+    inbox.click();
+    expect(activeScreen()).toBeNull();
+    // open('news') and ui:openScreen keep working for the key.
+    nav.open('news');
+    expect(activeScreen()).not.toBeNull();
+    nav.destroy();
+  });
+});
+
 describe('Office locks (#482)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); });
   afterEach(() => vi.unstubAllGlobals());
@@ -461,10 +502,10 @@ describe('Office locks (#482)', () => {
   });
   it('leaves a tile without a lock callback unchanged', () => {
     const nav = createNav(); const open = vi.fn();
-    nav.registerScreen('news', 'News', open, { more: true });
+    nav.registerScreen('contracts', 'Contracts', open, { more: true });
     const body = document.body as unknown as StubNode;
     body.querySelector('[data-nav-more]')!.click();
-    const tile = body.querySelector('[data-screen="news"]')!;
+    const tile = body.querySelector('[data-screen="contracts"]')!;
     expect(tile.hasAttribute('aria-disabled')).toBe(false);
     tile.click(); expect(open).toHaveBeenCalledOnce();
     nav.destroy();

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep, toGrounds } from '../common.mjs';
 
 const PACK = '[data-opening-pack-card]';
 
@@ -91,9 +91,12 @@ export async function runRoguelite(browser) {
     const continueCareer = page.locator('[data-nrl-continue-1]');
     assert.equal(await continueCareer.count(), 1, await slot.textContent());
     await continueCareer.tap();
+    // #1378: the academy goal sits atop SEASON ▸ Ladder now (it was a grounds chip).
+    await openNav(page, 'ladder');
     const tracker = page.locator('[data-academy-progress]');
     await tracker.waitFor();
     assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);
+    await toGrounds(page);
     await page.locator('[data-hud="advance"]').tap();
     const award = page.locator('[data-academy-review]');
     await award.waitFor();

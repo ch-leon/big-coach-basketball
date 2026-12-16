@@ -1,8 +1,8 @@
 // src/ui/toasts.ts — the toast lane for 'ui:notify' (the §5 event every system
 // emits). #339: one toast at a time with a "+n" counter for the rest, a tap
 // dismisses it, and it sits where no control is:
-//   - at the club, just above the dock, centred (the decisions chip has the
-//     top-left corner and a sheet's header row its top edge); at the top while
+//   - at the club, just above the dock, centred (the resource strip has the
+//     top-left corner, ✉ and ⚙ the top right, and a sheet's header row its top edge); at the top while
 //     Office's tiles take that place. The open sheet's list under it keeps room
 //     at its foot while it shows, so the last row scrolls clear of it, and a
 //     long info toast (the install hint) sits left of PLAY WEEK (Wave 3);
@@ -25,7 +25,7 @@
 // #411: a long run (▾ To finals) queues a toast for every week while its summary
 // and decision cards hold the lane, and they used to replay one by one for minutes
 // after it. When a run ends, or the queue passes TOAST_CAP, the plain lines (all
-// in News already) go but for the newest few, folded into one "+n more in News";
+// in News already) go but for the newest few, folded into one "+n more in the inbox";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
 import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onDialogChange, onScreenChange } from './dom';
@@ -201,12 +201,12 @@ export const TOAST_CAP = 8;
 /** Plain toasts a trim keeps: the newest few, the stop line of a run among them (#411). */
 export const TRIM_KEEP = 3;
 
-/** The "+n more in News" line a trim leaves, by its count (#411). */
+/** The "+n more in the inbox" line a trim leaves, by its count (#411). */
 const moreCounts = new WeakMap<Notice, number>();
 
 /** The line standing in for `count` trimmed toasts; News has every one of them. */
 export function moreInNews(count: number): Notice {
-  const n: Notice = { text: `+${count} more in News`, kind: 'info' };
+  const n: Notice = { text: `+${count} more in the inbox`, kind: 'info' };
   moreCounts.set(n, count);
   return n;
 }

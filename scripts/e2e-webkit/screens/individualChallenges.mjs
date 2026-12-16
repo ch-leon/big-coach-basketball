@@ -471,8 +471,7 @@ export async function runIndividualChallenges(browser) {
         const kept = await state(page);
         assert(kept.roguelite.mick.decision === 'keep' && kept.lineup.starters.includes(half.id), 'Keep was lost on reload');
         assert(!record(kept), 'Keep created a Showground booking');
-        await openNav(page, 'club');
-        await page.locator('[data-open-events]').tap();
+        await openNav(page, 'events'); // SEASON ▸ Events (#1378: the grounds' Events card is gone)
         const listing = page.locator('[data-opportunity="showground"]');
         assert(/closed/i.test(await listing.innerText()), 'The ordinary Events screen reopened the camp offer');
         await page.keyboard.press('Escape');

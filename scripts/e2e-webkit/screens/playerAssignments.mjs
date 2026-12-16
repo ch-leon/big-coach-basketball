@@ -139,7 +139,7 @@ export async function runPlayerAssignments(browser) {
     await page.locator('[data-expansion-intro] [data-expansion-work]').click();
     await page.locator('.nrl-tutorial-skip').click();
     assert((await state(page)).week === 1 && !await page.locator(DIALOG).count(), 'Early opportunity advanced time or forced a popup');
-    assert(!await page.locator('[data-home-events]').isVisible(), 'Early registration appeared on the club home');
+    assert(!await page.locator('.nrl-nav [data-screen="events"] .nrl-nav-dot:not([hidden])').count(), 'Early registration lit SEASON\'s dot'); // #1378
     await openNav(page, 'fixtures');
     assert(!await page.locator('[data-camp-card]').count(), 'Camp appeared in League before Week 4');
     await shot('before-registration');

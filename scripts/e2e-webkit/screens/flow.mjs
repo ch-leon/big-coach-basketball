@@ -1,7 +1,7 @@
 import { confirmStartingLeague, playTrials } from '../common.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, setupStep, slotMenu } from '../common.mjs';
+import { OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openDecisionsFromInbox, setupStep, slotMenu } from '../common.mjs';
 
 // ── The flow fixes, end to end (#350) ────────────────────────────────────────
 // At 667×375 and at an iPhone SE's 568×320, with Settings › Text size on Larger
@@ -179,7 +179,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
   });
   // The ▾ over a decision card: the menu rises above the card, so a pick never lands on a choice.
   await step('menu-over-card', async () => {
-    await tap('[data-decisions-chip] .nrl-decisions-review');
+    await openDecisionsFromInbox(page); // #1378: the ✉ inbox's Needs you, not a grounds card
     await page.waitForSelector('[data-decisions] [data-event-choice]');
     await tap('.nrl-hud-menu-toggle');
     await page.locator('.nrl-hud-menu').evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => {}))));
@@ -205,7 +205,7 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     await tap('.nrl-decisions-modal .nrl-screen-x');
     if ((await week()) !== w0) out.push('closing the ask played weeks');
     // Answer it, so the next pick confirms on its own.
-    await tap('[data-decisions-chip] .nrl-decisions-review');
+    await openDecisionsFromInbox(page);
     await answerAll();
     return out;
   });

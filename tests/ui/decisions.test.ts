@@ -1,5 +1,5 @@
 vi.mock('../../src/art/coachFace', () => ({ coachFaceDataUrl: () => 'data:image/png;base64,face' }));
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   advanceAsk, advancesLeft, decisionViews, deadlineText, keepAdvancingLabel, longAdvanceQuestion, pendingDecisionCount,
   CONFIRM_SPAN, decisionCard,
@@ -215,4 +215,62 @@ it('renders choice buttons with their price, default and Welfare Manager risk', 
     expect(waiting.querySelectorAll('[disabled]')).toHaveLength(2);
     expect(waiting.textContent).toContain("Confirm next season's league");
   } finally { vi.unstubAllGlobals(); }
+});
+
+// #1378, club-dock.md rule 2: a card this PLAY WEEK would default opens straight on the cards.
+describe('the red PLAY WEEK opens the decisions at once (#1378)', () => {
+  let stub: typeof import('./stubDom');
+  let dom: typeof import('../../src/ui/dom');
+  beforeEach(async () => {
+    stub = await import('./stubDom');
+    dom = await import('../../src/ui/dom');
+    stub.stubDocument();
+  });
+  afterEach(() => { dom.closeModal(); vi.unstubAllGlobals(); });
+  const body = () => document.body as unknown as StubNode;
+
+  it('skips the "A decision is waiting" ask; Take the default and advance still advances', async () => {
+    const { askBeforeAdvance } = await import('../../src/ui/decisions');
+    expect(plantPending('baliTrip')).toBe(true);
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    expect(body().querySelector('[data-advance-ask]')).toBeNull();
+    expect(body().querySelector('[data-decisions]')).not.toBeNull();
+    const go = body().querySelector('[data-ask-proceed]')!;
+    expect(go.textContent).toBe('Take the default and advance');
+    expect(body().querySelectorAll('.nrl-event-later')).toEqual([go]); // it stands in for Later
+    go.click();
+    expect(proceed).toHaveBeenCalledOnce();
+    expect(dom.dialogOpen()).toBe(false);
+  });
+
+  it('reads "defaults" for two due, and offers Play week ▸ once every card is answered', async () => {
+    const { askBeforeAdvance, PLAY_WEEK_THEN } = await import('../../src/ui/decisions');
+    const s = getState();
+    expect(plantPending('baliTrip')).toBe(true);
+    // A second card due this advance.
+    setState({ eventDeck: { ...getState().eventDeck, pending: [...getState().eventDeck.pending,
+      { id: 'fanDay-due', cardId: 'fanDay', season: s.season, week: s.week, expiresAt: absWeek(s.season, s.week) }] } });
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    expect(body().querySelector('[data-ask-proceed]')!.textContent).toBe('Take the defaults and advance');
+    for (let i = 0; i < 2; i++) body().querySelector('[data-event-choice="0"]')!.click();
+    const then = body().querySelector('[data-keep-advancing]')!;
+    expect(then.textContent).toBe(PLAY_WEEK_THEN);
+    expect(PLAY_WEEK_THEN).toBe('Play week ▸');
+    then.click();
+    expect(proceed).toHaveBeenCalledOnce();
+  });
+
+  it('a card with weeks left keeps today’s ask: Advance, answer later', async () => {
+    const { askBeforeAdvance, playWeekDue } = await import('../../src/ui/decisions');
+    expect(plantPending('fanDay')).toBe(true);
+    expect(playWeekDue(getState())).toBeNull();
+    const proceed = vi.fn();
+    askBeforeAdvance(1, proceed);
+    expect(body().querySelector('[data-advance-ask]')).not.toBeNull();
+    expect(body().querySelector('[data-ask-proceed]')!.textContent).toBe('Advance, answer later');
+    body().querySelector('[data-ask-proceed]')!.click();
+    expect(proceed).toHaveBeenCalledOnce();
+  });
 });

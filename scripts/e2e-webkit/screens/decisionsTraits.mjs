@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, confirmStartingLeague, IPHONE_UA, openNav, OUT_ROOT, setupStep, toGrounds } from '../common.mjs';
+import { BASE, confirmStartingLeague, IPHONE_UA, openDecisionsFromInbox, openNav, OUT_ROOT, setupStep, toGrounds } from '../common.mjs';
 
 const CASES = [
   [390, 844, 'normal', 1, 'portrait'],
@@ -78,8 +78,9 @@ export async function runDecisionsTraits(browser) {
         return player.id;
       }, { size, scale });
       assert.ok(await page.evaluate(() => window.__nrlShowCard('homesick')));
-      const review = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review');
-      await review.tap();
+      // #1378: the ✉ inbox's Needs you opens the cards (the grounds' decisions card is gone).
+      const review = () => openDecisionsFromInbox(page);
+      await review();
       const choice = page.locator('[data-event-choice]');
       assert.equal(await choice.count(), 2);
       await checkCards(choice, true);
@@ -87,7 +88,7 @@ export async function runDecisionsTraits(browser) {
       if (capture) await page.screenshot({ path: join(out, `decisions-${capture}.png`) });
       await page.getByRole('button', { name: 'Later', exact: true }).tap();
       assert.equal(await page.evaluate(() => window.__nrlState().eventDeck.pending.length), 1);
-      await review.tap();
+      await review();
       await choice.last().tap();
       assert.equal(await page.evaluate(() => window.__nrlState().eventDeck.pending.length), 0);
 

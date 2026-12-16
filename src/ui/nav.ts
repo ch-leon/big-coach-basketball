@@ -8,7 +8,7 @@
 // open tab again closes it (so does Escape). CLUB is a pop-up sheet of tiles over
 // the dimmed grounds (internal id 'office'; 'club' is the grounds), each with a
 // status line (yellow when it wants attention). Guide, Settings and Save & quit
-// sit in the ⚙ menu, top right. The open screen's tab carries aria-current="page"
+// sit in the ⚙ menu, top right, and the ✉ inbox (News, #1378) beside it. The open screen's tab carries aria-current="page"
 // (its screen key, see openScreen in dom.ts); a screen from a tile marks CLUB and
 // its own tile. The mark is a fill and a bar under the label, so it reads without
 // its colour (#344).
@@ -55,6 +55,11 @@ export interface NavPlacement {
   hidden?: boolean;
   /** An item in the ⚙ menu, top right (Guide, Settings, Save & quit): no tab, no tile, lights nothing. */
   gear?: boolean;
+  /**
+   * The ✉ button beside ⚙ (News, #1378): no tab, no tile. Its count (setBadge) is the decisions
+   * waiting, shown as the red pill "✉ 1 TO ANSWER"; unread news alone shows nothing.
+   */
+  inbox?: boolean;
   /** Office tiles: shown only while this holds, read each time the sheet opens (Supporters, club loop careers only, #987). */
   shown?: () => boolean;
 }
@@ -68,6 +73,7 @@ export interface NavScreen {
   holds: string[];
   hidden: boolean;
   gear: boolean;
+  inbox: boolean;
   badgeLabel?: NavPlacement['badgeLabel'];
   showPoints?: boolean;
   status?: () => NavStatus | null;
@@ -137,8 +143,9 @@ export class ScreenRegistry {
   set(id: string, label: string, open: () => void, placement: NavPlacement = {}): boolean {
     const existed = this.map.has(id);
     const gear = placement.gear === true;
+    const inbox = placement.inbox === true;
     this.map.set(id, {
-      id, label, open, more: placement.more === true, holds: placement.holds ?? [], hidden: placement.hidden === true || gear, gear,
+      id, label, open, more: placement.more === true, holds: placement.holds ?? [], hidden: placement.hidden === true || gear || inbox, gear, inbox,
       ...(placement.showPoints ? { showPoints: true } : {}),
       ...(placement.badgeLabel ? { badgeLabel: placement.badgeLabel } : {}),
       ...(placement.status ? { status: placement.status } : {}),
@@ -196,6 +203,15 @@ export function badgeView(label: string, count: number, dot: string | null = nul
     dot: dot !== null,
     ariaLabel: unread && dot ? `${unread}; ${dot}` : unread ?? dot,
   };
+}
+
+/**
+ * The ✉ button (#1378, club-dock.md): a plain ✉, or while `waiting` decisions are pending the red
+ * pill "✉ 1 TO ANSWER". What it reads out names the count. Pure.
+ */
+export function inboxView(waiting: number): { text: string; label: string; pending: boolean } {
+  if (waiting <= 0) return { text: '✉', label: 'Inbox', pending: false };
+  return { text: `✉ ${waiting} TO ANSWER`, label: `Inbox, ${waiting === 1 ? '1 decision' : `${waiting} decisions`} to answer`, pending: true };
 }
 
 /** CLUB's count: its tiles' counts. Dots stay on their own tabs (#369). Pure. */
@@ -327,9 +343,44 @@ export function createNav(opts: NavOptions = {}): Nav {
   gearBtn.setAttribute('aria-haspopup', 'menu');
   gearBtn.setAttribute('aria-controls', gearMenu.id);
   gearBtn.setAttribute('aria-expanded', 'false');
-  const gearBox = el('div', { class: 'nrl-gear' }, gearBtn, gearMenu);
+  // ✉, left of ⚙ (#1378): the inbox, News with the decisions on top. Shown once registered.
+  let inboxId: string | null = null;
+  const inboxBtn = button('✉', () => {
+    if (!inboxId) return;
+    setGear(false);
+    // The open inbox closes on a second tap, as an open tab does.
+    if (screenKey() === inboxId && activeScreen()) { closeScreen(); return; }
+    pick(inboxId, false);
+  }, { class: 'nrl-inbox-btn' });
+  inboxBtn.setAttribute('data-nav-inbox', '');
+  inboxBtn.hidden = true;
+  // Its drawn width, for the resource strip's room (dom.ts): the pill is wider at large text.
+  // Only on a change, and from the observer a frame later: writing a root property inside the
+  // callback re-lays out the strip (and its own observer) in the same frame, which WebKit
+  // reports as a ResizeObserver loop.
+  let inboxWidth = '';
+  const publishInboxWidth = (): void => {
+    if (typeof document === 'undefined') return;
+    const w = `${inboxBtn.hidden ? 0 : (inboxBtn.offsetWidth || 0) + 8}px`;
+    if (w === inboxWidth) return;
+    inboxWidth = w;
+    document.documentElement.style.setProperty('--nrl-inbox-w', w);
+  };
+  const inboxSize = typeof ResizeObserver === 'undefined' ? null
+    : new ResizeObserver(() => requestAnimationFrame(publishInboxWidth));
+  inboxSize?.observe(inboxBtn);
+  const gearBox = el('div', { class: 'nrl-gear' }, inboxBtn, gearBtn, gearMenu);
   gearBox.hidden = true;
   const gearItems = new Map<string, HTMLButtonElement>();
+
+  function paintInbox(): void {
+    const v = inboxView(inboxId ? counts.get(inboxId) ?? 0 : 0);
+    if (inboxBtn.textContent !== v.text) inboxBtn.textContent = v.text;
+    inboxBtn.toggleAttribute('data-inbox-pending', v.pending);
+    inboxBtn.setAttribute('aria-label', v.label);
+    inboxBtn.title = v.label;
+    publishInboxWidth();
+  }
 
   function setGear(open: boolean): void {
     if (open === !gearMenu.hidden) return;
@@ -411,7 +462,10 @@ export function createNav(opts: NavOptions = {}): Nav {
       root.append(more);
     }
     gearMenu.replaceChildren(...registry.list().filter((s) => s.gear).map((s) => gearItems.get(s.id)!));
-    gearBox.hidden = gearItems.size === 0;
+    gearBtn.hidden = gearItems.size === 0;
+    inboxBtn.hidden = inboxId === null;
+    gearBox.hidden = gearItems.size === 0 && inboxId === null;
+    paintInbox();
     mark(screenKey());
     paintMoreBadge();
   }
@@ -419,6 +473,8 @@ export function createNav(opts: NavOptions = {}): Nav {
   function mark(key: string | null): void {
     const m = navMarks(registry, key, !sheet.hidden);
     if (tray) tray.el.hidden = !sheet.hidden || !trayShows(registry, key, activeScreen() !== null);
+    if (key !== null && key === inboxId) inboxBtn.setAttribute('aria-current', 'page');
+    else inboxBtn.removeAttribute('aria-current');
     const all: [string, HTMLButtonElement][] = [...buttons, [OFFICE_ID, more]];
     for (const [id, btn] of all) {
       if (m.current.includes(id)) btn.setAttribute('aria-current', 'page');
@@ -429,6 +485,14 @@ export function createNav(opts: NavOptions = {}): Nav {
 
   function registerScreen(id: string, label: string, open: () => void, placement: NavPlacement = {}): void {
     registry.set(id, label, open, placement);
+    if (inboxId === id && !placement.inbox) inboxId = null;
+    if (placement.inbox) {
+      inboxId = id;
+      gearItems.delete(id);
+      buttons.delete(id);
+      layout();
+      return;
+    }
     if (placement.gear) {
       const item = button(label, () => pick(id, false), { class: 'nrl-gear-item' });
       item.setAttribute('role', 'menuitem');
@@ -528,6 +592,7 @@ export function createNav(opts: NavOptions = {}): Nav {
 
   function setBadge(id: string, count: number): void {
     counts.set(id, count);
+    if (id === inboxId) { paintInbox(); return; }
     paintBadge(id);
     if (registry.get(id)?.more) {
       paintMoreBadge();
@@ -588,6 +653,7 @@ export function createNav(opts: NavOptions = {}): Nav {
       offKickoff();
       offWeek();
       tray?.destroy();
+      inboxSize?.disconnect();
       setGear(false);
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();

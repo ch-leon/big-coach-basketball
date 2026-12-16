@@ -81,8 +81,8 @@ export async function runWeekStart(browser) {
         p.xp = 99.9; // A level is due even if this player was injured in the trial.
         state.settings.weekSummary = true;
         delete state.settings.spendPointsMyself;
-        // Event offers show only in their entry week, so park an unanswered card to give the
-        // grounds a Club update panel to clear. It is not due for weeks, so the advance ignores it.
+        // Park an unanswered card, so the ✉ inbox is its red pill through the payout (#1378). It is
+        // not due for weeks, so the advance ignores it.
         state.eventDeck.pending.push({ id: 'week-start-panel', cardId: 'fanDay', season: state.season, week: state.week, expiresAt: 10000 });
         return p.id;
       });
@@ -90,14 +90,13 @@ export async function runWeekStart(browser) {
       await openNav(page, 'club');
 
       const notices = page.locator('.nrl-toast-lane');
-      const updates = page.locator('.nrl-hub-chips');
-      await updates.waitFor();
+      // #1378: the grounds carry no chip column to clear during the payout any more.
+      assert.equal(await page.locator('.nrl-hub-chips').count(), 0, 'The grounds mount no chip column');
       await page.evaluate(() => window.__nrlNotify({ text: 'Already waiting at Week Start', kind: 'info' }));
       await settle(page);
       if (reducedMotion === 'no-preference') {
         await page.locator(effects).waitFor();
         assert.equal(await notices.isVisible(), false, 'An existing toast waits during the payout');
-        assert.equal(await updates.isVisible(), false, 'Club update panels clear the grounds during payout');
         const beats = await page.evaluate(() => window.weekAnimations.map(({ effect: a, counters }) => {
           const { duration, delay } = a.effect.getTiming();
           return [a.id, duration, counters, delay, a.effect.target.textContent];
@@ -147,7 +146,6 @@ export async function runWeekStart(browser) {
       }
       await page.evaluate(() => window.__nrlNotify({ text: 'Arrived during the receipt', kind: 'info' }));
       assert.equal(await notices.isVisible(), false, 'New notices wait until the receipt closes');
-      assert.equal(await updates.isVisible(), false, 'Club updates stay tucked away while the receipt is readable');
       assert.equal(await strip.isVisible(), true);
       assert.equal(await page.locator('.nrl-dock').isVisible(), true);
       assert.equal(await page.evaluate(id => window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id)?.scaleX, paddock), 1);
@@ -200,7 +198,7 @@ export async function runWeekStart(browser) {
         await page.getByText('No players have stat points to spend.').waitFor();
       }
       await openNav(page, 'club');
-      await updates.waitFor();
+      await page.locator('[data-nav-inbox][data-inbox-pending]').waitFor(); // the parked card: the ✉ pill (#1378)
       await notices.getByText('Already waiting at Week Start', { exact: true }).waitFor();
       await notices.getByText('Arrived during the receipt', { exact: true }).waitFor();
 

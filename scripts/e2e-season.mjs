@@ -178,6 +178,12 @@ const matchSpeed = async (speed) => {
   if ((await b.getAttribute('data-speed')) !== String(speed)) throw new Error(`the speed button reads ×${await b.getAttribute('data-speed')}, not ×${speed}`);
 };
 const navTo = async (id) => {
+  if (id === 'news') {
+    // #1378: the ✉ inbox beside ⚙, not a CLUB tile.
+    if (!(await sheetOpen(id))) await press(page.locator('[data-nav-inbox]').first());
+    await page.waitForSelector('.nrl-screen-region[data-screen-key="news"]');
+    return;
+  }
   if (await sheetOpen(id)) {
     if (id === 'squad') await squadList();
     return;
@@ -482,19 +488,13 @@ async function answerCards(rec) {
   const s = await save();
   const pending = s?.eventDeck?.pending ?? [];
   if (!pending.length) return 0;
-  // 3a: the decisions chip on the bare grounds, its REVIEW opening the cards one at a time.
-  // (News lists them on one row too, #345, and is the way in with a sheet up.)
+  // #1378: the ✉ inbox beside ⚙ opens News with Needs you on top; its Review opens the
+  // cards one at a time.
   await closeAny();
-  if (await page.locator('.nrl-screen-region').count()) await goHome();
-  // The Week Start payout and receipt hide the grounds' decision chip together.
-  // Let that sequence finish before trying to use the chip.
+  // Let the Week Start payout and receipt finish before reaching for the inbox.
   await page.locator('body.nrl-week-start-focus').waitFor({ state: 'detached', timeout: 20000 });
-  const chip = page.locator('[data-decisions-chip]:not([hidden]) .nrl-decisions-review:visible');
-  if (await chip.count()) await press(chip.first(), { timeout: 25000 });
-  else {
-    await navTo('news');
-    await tap('[data-decisions-open]');
-  }
+  await navTo('news');
+  await tap('[data-news-needs] [data-decisions-open]');
   await page.waitForSelector('.nrl-event-card');
   let n = 0;
   while (await page.locator('.nrl-event-card').count()) {

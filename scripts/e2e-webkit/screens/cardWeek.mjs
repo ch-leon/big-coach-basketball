@@ -148,8 +148,7 @@ async function checkCampFatigueScreens(page, out) {
     const opponent = state.league.clubs.find(c => c.id !== state.clubId && [afterCamp.homeId, afterCamp.awayId].includes(c.id));
     return { id, name: player.name, size: state.squad.length, fixture: `Round ${afterCamp.round} v ${opponent.name}` };
   });
-  await openNav(page, 'club');
-  await page.locator('[data-open-events]').tap();
+  await openNav(page, 'events'); // SEASON ▸ Events (#1378: the grounds' Events card is gone)
   await page.locator('[data-open-opportunity="skills-camp"]').tap();
   await page.locator('[data-camp-player]').selectOption(expected.id);
   await page.locator('[data-camp-review]').tap();

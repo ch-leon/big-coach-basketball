@@ -8,11 +8,12 @@ import { advanceOpenCup, drawOpenCup, isOpenCupInstance, openCupResult } from '.
 import { chooseOpenCupEntry, createOpenCupOffer, previewOpenCupEntry } from '../../src/systems/openCupEntry';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
-import { closeModal, dialogOpen, openScreen, closeScreen } from '../../src/ui/dom';
+import { closeModal, dialogOpen, closeScreen } from '../../src/ui/dom';
 import { askBeforeAdvance, advanceUntilAsked } from '../../src/ui/decisions';
 import { createHud } from '../../src/ui/hud';
 import { openIndividualChallenge } from '../../src/ui/screens/individualChallenges';
 import { openEvents } from '../../src/ui/eventOpportunities';
+import { seasonDotLabel } from '../../src/ui/seasonStatus';
 import { asCurrent } from '../helpers/clubLoop';
 import { StubNode, stubDocument } from './stubDom';
 
@@ -69,10 +70,10 @@ it('carries the acknowledged keys into a multi-week run without repeating the re
   expect(dialogOpen()).toBe(false);
 });
 
-it('returns focus to the actual contest opener even when a hidden home Events button exists', () => {
+it('returns focus to the actual contest opener, not SEASON\'s tab', () => {
   const play = document.createElement('button');
   const events = document.createElement('button');
-  events.setAttribute('data-open-events', ''); events.hidden = true;
+  events.setAttribute('data-screen', 'events');
   document.body.append(play, events);
   Object.defineProperty(document, 'activeElement', {value:play, configurable:true});
   const playFocus = vi.spyOn(play, 'focus'); const eventsFocus = vi.spyOn(events, 'focus');
@@ -81,23 +82,15 @@ it('returns focus to the actual contest opener even when a hidden home Events bu
   expect(eventsFocus).not.toHaveBeenCalled();
 });
 
-it('shows current entry names on the club home and hides them on a nav screen', () => {
-  const hud = createHud({onEvents:()=>{}});
-  const events = body().querySelector('[data-home-events]')!;
-  expect(events.words()).not.toContain('Invitational');
-  expect(events.words()).toContain('Big Mick');
+it('the grounds show no Events card; SEASON\'s dot names the entries open (#1378)', () => {
+  const hud = createHud();
+  expect(body().querySelector('[data-home-events]')).toBeNull();
+  expect(body().querySelector('.nrl-hub-chips')).toBeNull();
+  expect(seasonDotLabel(getState())).toContain('1 event open');
   const next = state(); next.week = 6;
   setState(next);
-  expect(events.words()).toContain('Open Cup');
-  expect(events.words()).not.toContain('Big Mick');
-  expect(events.words()).not.toContain('Skills Camp');
-  openScreen(document.createElement('div'), undefined, 'fixtures');
-  expect(events.hidden).toBe(true);
-  expect(body().querySelector('.nrl-hub-chips')!.hidden).toBe(true);
-  closeScreen(); expect(events.hidden).toBe(false);
-  const competitions = getState().competitions!;
-  setState({competitions:{...competitions, leagueCareer:{...competitions.leagueCareer!, phase:'initial-choice'}}});
-  expect(body().querySelector('.nrl-hub-chips')!.hidden).toBe(true);
+  expect(eventOpportunities(getState()).map(e => e.id)).toContain('open-cup');
+  expect(seasonDotLabel(getState())).toContain('event');
   hud.destroy();
 });
 
@@ -131,14 +124,15 @@ it.each(['scheduled', 'active', 'completed'] as const)(
   'keeps a migrated %s Cup in Home/Events only while it is ongoing', status => {
     loadState(migratedCup(status));
     const before = JSON.stringify(getState());
-    const hud = createHud({ onEvents: () => openEvents() });
+    const hud = createHud();
     try {
-      const home = body().querySelector('[data-home-events]')!;
-      const homeVisible = !home.hidden && home.words().includes('Open Cup');
+      // SEASON's dot draws from the same list as SEASON ▸ Events (#1378).
+      const listed = eventOpportunities(getState()).some(e => e.id === 'open-cup');
+      if (listed) expect(seasonDotLabel(getState())).toContain('event');
       openEvents();
       const row = body().querySelector('[data-opportunity="open-cup"]');
-      expect({ home: homeVisible, events: !!row }).toEqual({
-        home: status !== 'completed', events: status !== 'completed',
+      expect({ listed, events: !!row }).toEqual({
+        listed: status !== 'completed', events: status !== 'completed',
       });
       if (status === 'completed') expect(row).toBeNull();
       else {
@@ -175,9 +169,9 @@ it('ignores a prior-season active Cup when this season’s migrated Cup is decli
     resolution: 'legacy-cup', choice: 'unanswered', instanceId: null,
   });
   loadState(saved.state);
-  const hud = createHud({ onEvents: () => openEvents() });
+  const hud = createHud();
   try {
-    expect(body().querySelector('[data-home-events]')!.hidden).toBe(true);
+    expect(eventOpportunities(getState()).some(e => e.id === 'open-cup')).toBe(false);
     openEvents();
     expect(body().querySelector('[data-opportunity="open-cup"]')).toBeNull();
   } finally { hud.destroy(); }
@@ -200,9 +194,9 @@ it('still opens ordinary Cup registration only in Week 6 and keeps a confirmed e
     const entered = chooseOpenCupEntry(migrated.state, { ...preview.preview, choice: 'enter' });
     if (!entered.ok) throw Error(entered.message);
     loadState(entered.state);
-    const hud = createHud({ onEvents: () => openEvents() });
+    const hud = createHud();
     try {
-      expect(body().querySelector('[data-home-events]')!.words()).toContain('Open Cup');
+      expect(seasonDotLabel(getState())).toContain('event');
       openEvents();
       expect(body().querySelector('[data-opportunity="open-cup"]')!.words()).toContain('Entered');
     } finally { hud.destroy(); closeModal(); }

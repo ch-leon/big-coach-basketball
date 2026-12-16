@@ -127,9 +127,8 @@ export async function runOfficeUnlocks(browser) {
       }
       if (!homeTrialSeen) record.problems.push('never completed a home trial');
       if (!homeSeen) record.problems.push('never completed a competitive home game');
-      // The guide lines remain readable in News after a run.
-      await openNav(page, 'office');
-      await page.locator('.nrl-nav-sheet [data-screen="news"]').tap();
+      // The guide lines remain readable in News (the ✉ inbox, #1378) after a run.
+      await openNav(page, 'news');
       await page.screenshot({ path: join(out, `${width}x${height}-news.png`) });
     } catch (e) {
       record.problems.push(e.message);

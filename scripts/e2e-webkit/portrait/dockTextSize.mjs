@@ -126,8 +126,8 @@ function dockProblems(page, marked, safe, cut = false) {
 
 /**
  * The dock at Normal, Large and Larger (#344, after #371's text size) at each of DOCK_RUNS'
- * sizes. A contract ending (Squad's dot) and the welcome news (CLUB's count) are
- * real alerts. At each size, set from Settings as a player would: the grounds, each tab's sheet,
+ * sizes. A contract ending (Squad's dot) is a real alert; CLUB's count is worn for the
+ * Larger stress (the welcome news gave it one until News became the ✉ inbox, #1378). At each size, set from Settings as a player would: the grounds, each tab's sheet,
  * CLUB's tiles up and Staff & Board from its tile, each checked by dockProblems, and
  * each tab's spoken name (the accessibility tree): its name and its alert, never "current" (the
  * marked tab says that with aria-current="page").
@@ -310,6 +310,17 @@ export async function runDockTextSize(browser) {
           await page.waitForSelector('.nrl-screen-region[data-screen-key="staff"]');
         }
         await page.evaluate(([label, sub, stop]) => {
+          // CLUB's count, layout only: the welcome news gave CLUB one through the News tile, which
+          // is the ✉ inbox now (#1378, and unread news alone shows no badge), so wear one here.
+          const club = document.querySelector('.nrl-nav [data-screen="office"]');
+          if (club && !club.querySelector('.nrl-nav-dot')) {
+            const dot = document.createElement('span');
+            dot.className = 'nrl-nav-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            dot.setAttribute('data-nav-badge', '');
+            dot.setAttribute('data-count', '1');
+            club.appendChild(dot);
+          }
           document.querySelector('.nrl-dock-advance-label').innerHTML = label;
           const s = document.querySelector('.nrl-dock-advance-sub');
           s.textContent = sub;
