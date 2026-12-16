@@ -238,8 +238,44 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
       q.nearHand = 'palm';
     }
   }
+  if (running && a.runningRole && !p.movement && (p.action === 'run' || p.action === 'carry')) {
+    specialistStride(q, a.runningRole, p.possession, pace);
+  }
   expression(q, p);
   return q;
+}
+
+// Layer the natural role on the same distance cycle. Never move a planted
+// ankle or the hand that the release and tackle pictures sample.
+function specialistStride(q: CarryPose, role: 'hooker' | 'halfback', holding: boolean, pace: number) {
+  const low = role === 'hooker';
+  const turn = (q.twist ?? 0) * pace;
+  const dx = low ? 6 * pace : -7 + turn;
+  const dy = low ? 8 * pace : 0;
+  if (low) {
+    // Flex through the knees to run low out of dummy half.
+    q.hip[1] += 4 * pace;
+    for (const leg of [q.near, q.far]) {
+      leg.hip[1] += 4 * pace;
+      leg.knee[0] += 4 * pace;
+      leg.knee[1] += 2 * pace;
+    }
+  } else {
+    // An upright half opens each shoulder in turn, ready to distribute.
+    q.twist = 2 * turn;
+  }
+  q.neck = sum(q.neck, dx, dy);
+  function swing(arm: CarryPose['free'], side: number) {
+    const roll = low ? 0 : side * turn;
+    arm.shoulder = sum(arm.shoulder, dx + roll, dy - roll);
+    if (holding && arm === q.carry) return;
+    arm.elbow = sum(arm.elbow, dx + roll, dy - roll - 2);
+    arm.wrist = sum(arm.wrist, dx + roll, dy - roll - (low ? 3 : 8) * pace);
+  }
+  swing(q.carry, -1);
+  swing(q.free, 1);
+  q.freeAngle = handAngle(q.free);
+  if (!holding) q.nearAngle = handAngle(q.carry);
 }
 
 export function centreOffset(q: CarryPose, left: boolean) {
