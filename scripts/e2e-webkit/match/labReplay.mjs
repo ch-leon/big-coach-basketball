@@ -156,6 +156,33 @@ export async function runLabReplay(browser) {
     await open(510);
     assert.deepEqual(await current(), byTick.get(510), 'cold link into contact');
     assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
+    // The lab reuses its scene on seek. Check the real text bounds after the
+    // intercept, including the separately coloured skill, then rewind past it.
+    const calls = await page.evaluate(async () => {
+      const { ctrl, game } = window.__lab;
+      const scene = game.scene.getScene('Lab');
+      const paint = () => new Promise(resolve => game.events.once('poststep', resolve));
+      const visible = () => scene.popups.pool.filter(t => t.visible && t.alpha > 0);
+      ctrl.seek(229);
+      await paint();
+      for (let i = 0; i < 3; i++) { ctrl.step(); await paint(); }
+      const players = [...scene.players.home, ...scene.players.away].map(a => a.sprite).filter(s => s.visible);
+      const labels = visible().map(t => {
+        const b = t.getBounds();
+        const overlap = players.some(s => {
+          const r = s.getBounds();
+          return b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
+        });
+        return { text: t.text, overlap };
+      });
+      ctrl.seek(222);
+      await paint();
+      return { labels, stale: visible().length };
+    });
+    assert.ok(calls.labels.some(l => l.text.includes('INTERCEPT!')));
+    assert.ok(calls.labels.some(l => l.text.includes('POACHER')));
+    assert.ok(calls.labels.every(l => !l.overlap), JSON.stringify(calls.labels));
+    assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));

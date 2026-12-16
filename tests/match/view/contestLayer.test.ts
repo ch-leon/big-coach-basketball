@@ -1,7 +1,7 @@
 // tests/match/view/contestLayer.test.ts — the line-break flash and the driven
 // tackle's dust (N15.6). Pure over an event and a snapshot.
-import { describe, it, expect } from 'vitest';
-import { BREAK_SPAN_M, CONTEST_MS, DRIVE_DUST_M, contestAlpha, contestMarkFor } from '../../../src/match/view/contestLayer';
+import { describe, it, expect, vi } from 'vitest';
+import { BREAK_SPAN_M, CONTEST_MS, ContestLayer, DRIVE_DUST_M, contestAlpha, contestMarkFor } from '../../../src/match/view/contestLayer';
 import type { PlayerSnap, Side, SimEvent, Snapshot } from '../../../src/match/core/snapshot';
 
 const man = (side: Side, slot: number, x: number, y: number, headX = 1): PlayerSnap => ({
@@ -46,6 +46,31 @@ describe('contest marks', () => {
     const loose = contestMarkFor(ev('big-hit', 'away', 1), snap([home, tackler], null));
     expect(loose).toMatchObject({ kind: 'dust', side: 'away', slot: 1 });
     expect(contestMarkFor(ev('fend'), picture)).toBeNull();
+  });
+
+  it('draws both intercept flanks below the actors and leaves the catch centre clear', () => {
+    const graphics = () => ({
+      setDepth: vi.fn().mockReturnThis(),
+      clear: vi.fn(),
+      lineStyle: vi.fn(),
+      lineBetween: vi.fn(),
+      fillEllipse: vi.fn(),
+    });
+    const overlay = graphics();
+    const catchInk = graphics();
+    const scene = { add: { graphics: vi.fn().mockReturnValueOnce(overlay).mockReturnValueOnce(catchInk) } };
+    const layer = new ContestLayer(scene as unknown as ConstructorParameters<typeof ContestLayer>[0], 100, -79_999);
+    const intercept = { ...ev('intercept', 'away', 1), trait: 'Poacher' };
+    expect(contestMarkFor(intercept, picture)).toMatchObject({ kind: 'catch', side: 'away', slot: 1, trait: true });
+    layer.note(intercept, picture);
+    layer.update(30, 1, (x, y) => ({ x, y }), () => ({ x: 100, y: 100 }));
+
+    expect(catchInk.setDepth).toHaveBeenCalledWith(-79_999);
+    const rays = catchInk.lineBetween.mock.calls;
+    expect(rays).toHaveLength(6);
+    expect(rays.filter(([x0, , x1]) => x0 <= 76 && x1 < x0)).toHaveLength(3);
+    expect(rays.filter(([x0, , x1]) => x0 >= 124 && x1 > x0)).toHaveLength(3);
+    expect(overlay.fillEllipse).not.toHaveBeenCalled();
   });
 
   it('fades out inside a second', () => {

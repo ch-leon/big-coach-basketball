@@ -19,7 +19,7 @@ import { ContestLayer } from '../view/contestLayer';
 import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
-import { popupFor, type PopupView } from '../view/popups';
+import { popupFor } from '../view/popups';
 import { impactTier, playImpact, saveKind } from '../view/impact';
 import { WrestleBar } from '../view/wrestleBar';
 import { GroundMarks, SprintLayer } from '../view/sprintLayer';
@@ -98,7 +98,7 @@ export class LabScene extends MatchScene {
     this.backBtn = null;
     this.view = this.createView?.(this, this.sheets) ?? new LiveView(this);
     this.popups = new PopupLayer(this, DEPTH_POPUP);
-    this.contest = new ContestLayer(this, DEPTH_POPUP - 3);
+    this.contest = new ContestLayer(this, DEPTH_POPUP - 3, -79_999);
     this.setPlayInk = new SetPlayLayer(this, (fx, fy) => this.fieldToWorld(fx, fy));
     this.duelLayer = new DuelLayer(this, DEPTH_POPUP - 3);
     this.traits = new TraitLayer(this, DEPTH_POPUP - 0.5);
@@ -253,9 +253,10 @@ export class LabScene extends MatchScene {
       const a = this.players[side][slot];
       return a ? { x: a.sprite.x, y: a.groundY } : null;
     });
-    const v = cam.worldView;
-    const view: PopupView = { left: v.x, top: v.y, width: v.width, height: v.height };
-    this.popups?.update(delta, zoom, feet, view, !!this.view?.largePlayers);
+    if (this.popups?.active) {
+      const { view, obstacles } = this.popupFrame();
+      this.popups.update(delta, zoom, feet, view, !!this.view?.largePlayers, obstacles);
+    }
     this.contest?.update(delta, zoom, (fx, fy) => this.fieldToWorld(fx, fy), feet);
     this.duelLayer?.update(delta, zoom, r.cur, (side, slot) => {
       const actor = this.players[side][slot];
@@ -279,6 +280,7 @@ export class LabScene extends MatchScene {
   private checkDuelSource(sim: MatchSim): void {
     if (sim === this.duelSim) return;
     this.duelSim = sim;
+    this.popups?.clear();
     this.duelLayer?.clear();
     this.traits?.clear();
     this.contest?.clear();

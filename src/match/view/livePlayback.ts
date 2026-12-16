@@ -43,7 +43,7 @@ import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
-import { KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
+import { FRAME_MARGIN, KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
 import { ContestLayer } from './contestLayer';
 import { SetPlayLayer } from './setPlayLayer';
@@ -246,6 +246,7 @@ interface Sprite {
 
 /** What the live playback needs of the Match scene. */
 export interface LivePlaybackScene extends ViewSurface {
+  popupFrame?(): { view: PopupView; obstacles: PopupView[] };
   players: Record<Side, readonly (ViewSurface['players'][Side][number] & { sprite: Sprite })[]>;
   cameras: { main: { zoom: number; width?: number; worldView: { x: number; y: number; width: number; height: number }; shake?(ms: number, intensity: number): unknown } };
   /** The sides' colours (the carrier ring's), for the kick contest's rings. */
@@ -399,7 +400,7 @@ export class LivePlayback {
     // Over the kick's trail, under the pop-ups. Built before a resume steps the sim, which clears it.
     this.traits = new TraitLayer(scene, DEPTH_POPUP - 0.5);
     this.traits.setRoster(new TraitRoster({ home, away }));
-    this.contest = new ContestLayer(scene, DEPTH_POPUP - 3);
+    this.contest = new ContestLayer(scene, DEPTH_POPUP - 3, DEPTH_KICK_GROUND);
     this.setPlayInk = new SetPlayLayer(scene, (fx, fy) => scene.fieldToWorld(fx, fy));
     this.duelLayer = new DuelLayer(scene, DEPTH_POPUP - 3);
     this.speed = playbackSpeedOf(opts.speed);
@@ -1032,10 +1033,15 @@ export class LivePlayback {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;
     };
-    // worldView is the visible rectangle. scrollX is not its left edge once the camera is zoomed (Phaser adds half the screen width, not half the world width).
-    const v = cam.worldView;
-    const view: PopupView = { left: v.x, top: v.y, width: v.width, height: v.height };
-    this.popups.update(deltaMs, zoom, feet, view, this.view.largePlayers);
+    if (this.popups.active) {
+      const frame = this.scene.popupFrame?.();
+      const v = cam.worldView;
+      const view = frame?.view ?? { left: v.x, top: v.y, width: v.width, height: v.height };
+      // Keep the match controls clear. The standalone lab has no bottom tray.
+      const bottom = Math.min(FRAME_MARGIN.bottom / zoom, view.height / 4);
+      this.popups.update(deltaMs, zoom, feet, { ...view, height: view.height - bottom },
+        this.view.largePlayers, frame?.obstacles);
+    }
     this.zone.update(deltaMs);
     const kick = this.replay ? this.replayKicks.kick : this.kicks.kick;
     this.kickLayer.update(kick, deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), (side, slot) => {

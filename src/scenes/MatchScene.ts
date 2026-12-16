@@ -19,6 +19,7 @@ import { halfTimeNumbers } from '../ui/matchupRead';
 //
 // Pure geometry lives in ./matchField and src/art/match (Phaser-free, tested).
 import { commentaryMode, experimentOn } from '../labs/flags';
+import type { PopupView } from '../match/view/popups';
 import { ControlsLayer } from '../match/view/controlsLayer';
 import Phaser from 'phaser';
 import { CameraController } from '../world/camera';
@@ -887,6 +888,37 @@ export class MatchScene extends Phaser.Scene {
         this.letters.push({ actor, text });
       }
     }
+  }
+
+  /** Use the drawn frame, including airborne balls, substitutions and shared tackles. */
+  popupFrame(): { view: PopupView; obstacles: PopupView[] } {
+    // Phaser only refreshes worldView at pre-render. Use this frame's scroll
+    // and zoom so a close-up doesn't push a label under the score bar.
+    const cam = this.cameras.main;
+    const width = cam.width / cam.zoom, height = cam.height / cam.zoom;
+    const left = (cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX) + (cam.width - width) / 2;
+    const top = (cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY) + (cam.height - height) / 2;
+    const blocks: PopupView[] = [];
+    const add = (object: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Text, pad = 0) => {
+      if (!object.visible || object.alpha <= 0) return;
+      const { x, y, width, height } = object.getBounds();
+      blocks.push({ left: x - pad, top: y - pad, width: width + 2 * pad, height: height + 2 * pad });
+    };
+    for (const side of ['home', 'away'] as const) {
+      for (const actor of this.players[side]) {
+        add(actor.sprite);
+        // The shared texture is mostly transparent. LiveView still places
+        // each participant at the hip and sole of the painted tackle.
+        if (this.contact?.sprite.visible && actor.inContact) {
+          blocks.push({ left: actor.sprite.x - 36, top: actor.groundY - 49, width: 72, height: 61 });
+        }
+      }
+    }
+    add(this.ball.sprite, 8);
+    this.officials?.eachFigure(add);
+    if (this.tagText) add(this.tagText);
+    for (const letter of this.letters) add(letter.text);
+    return { view: { left, top, width, height }, obstacles: blocks };
   }
 
   private updateReadability(delta: number): void {

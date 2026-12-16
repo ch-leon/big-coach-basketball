@@ -269,6 +269,15 @@ export class MatchOfficials {
     this.board.paint(drawScoreboard({ tags: opts.tags, score: [0, 0] }, this.boardColors, this.boardLift));
   }
 
+  /** Figures outside the playing slots that event labels must leave clear. */
+  eachFigure(visit: (image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => void): void {
+    visit(this.ref);
+    for (const judge of this.judges) visit(judge.image);
+    for (const bench of Object.values(this.benches)) {
+      for (const jogger of bench.joggers) if (jogger) visit(jogger.image);
+    }
+  }
+
   /**
    * The scoreboard shows the drawn tick's score (the replay's while one plays, as the score
    * bug does). A score going up flashes the word in the scorer's colours, on wall-clock

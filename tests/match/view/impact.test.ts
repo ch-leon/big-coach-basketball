@@ -48,9 +48,10 @@ describe('which tier a moment is', () => {
     expect(impactTier(ev('conversion', { detail: 'missed' }), popupFor(ev('conversion', { detail: 'missed' })))).toBeNull();
     expect(impactTier(ev('tackle'), popupFor(ev('tackle')))).toBeNull();
   });
-  it('every tier-2 contact moment leaves dust at the contact point', () => {
+  it('leaves dust for contact and open sparks for the interception', () => {
     const snap = { players: [{ side: 'home' as const, slot: 1, x: 40, y: 30, headX: 1 }], ball: { holder: { side: 'home' as const, slot: 1 } } };
-    for (const k of ['big-hit', 'break-tackle', 'strip', 'intercept']) expect(contestMarkFor(ev(k), snap as never)?.kind, k).toBe('dust');
+    for (const k of ['big-hit', 'break-tackle', 'strip', 'held-up']) expect(contestMarkFor(ev(k), snap as never)?.kind, k).toBe('dust');
+    expect(contestMarkFor({ ...ev('intercept'), side: 'home', slot: 1 }, snap as never)?.kind).toBe('catch');
   });
 });
 

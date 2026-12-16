@@ -7,8 +7,8 @@
 //   1  A try, a diving save, a clean line break, a 40/20: about ×0.35 for 900 ms, eased in and
 //      out, and the close-up.
 //   2  A big hit, a bust, a strip, an intercept, a held-up: a ~90 ms freeze on the contact
-//      tick, a shake the same size on screen at any zoom, a dust puff there (the
-//      contest layer draws it).
+//      tick, a shake the same size on screen at any zoom, and a mark from the contest layer: dust
+//      on contact or open sparks on a catch.
 //   3  Every other big pop-up: the pop-up alone.
 import type { SimEvent } from '../core/snapshot';
 import type { Popup } from './popups';

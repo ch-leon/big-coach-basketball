@@ -74,6 +74,13 @@ Names are footy slang (decision 2026-10-17). Every firing is announced: the pop-
 gets the trait under it in its own colour (*STEP!* / *KAVANAGH* / *DANCING FEET II*),
 the commentary line names it, and the lab stats strip counts them (`Skill n`).
 
+Keep the word, name and optional trait together. In live play and Match Lab, use the
+current camera and the measured text to find space clear of players, the ball and
+other calls. Keep that space as the action moves. If the full group cannot fit,
+try a smaller group, then wait for space during its remaining lifetime. A seek
+clears the old labels. Interception sparks sit behind the players on either side
+of the catcher, leaving the hands and ball visible ([#1574](https://github.com/ch-leon/nrl-sim/issues/1574)).
+
 ### 3.1 Attacking traits
 | Trait | Fires when | Effect (level I) | Shown as |
 |---|---|---|---|

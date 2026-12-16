@@ -125,6 +125,8 @@ export class MatchActor {
     this.sprite.setPosition(x, y - this.lift).setDepth(depth); this.shadow.setPosition(x, y); this.ring.setPosition(x, y);
   }
   get groundY(): number { return this.shadow.y; }
+  /** A shared tackle replaces the body. An absent player also loses the shadow. */
+  get inContact(): boolean { return !this.sprite.visible && this.shadow.visible; }
   ballAnchor(picture: PlayerPicture): { x: number; y: number } { return this.cache.ballAnchor(picture); }
   wear(who: string): void { this.who = who; }
   paint(picture: PlayerPicture): void {

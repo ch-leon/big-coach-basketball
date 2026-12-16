@@ -1,12 +1,13 @@
 // src/match/view/contestLayer.ts — the contest you can see (N15.6, BAK-206).
 // A line break flashes across the defensive line where it was broken. A big
 // hit, the tackle the sim drives backwards, leaves a dust puff a metre behind
-// the carrier; so do a bust, a strip and an intercept, the other contact
-// moments (#631). The bodies already moved (live.ts, LIVE.driveBack); this only
+// the carrier; so do a bust and a strip. An intercept gets open catch sparks
+// behind the players (#631, #1574). The bodies already moved; this only
 // draws. Pure over the event and the snapshot: no dice, nothing the sim reads.
 import type Phaser from 'phaser';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import { FIELD_WIDTH, toFieldPt } from '../core/field';
+import { reducedMotion } from './impact';
 
 /** How long a mark stays up, real ms. */
 export const CONTEST_MS = 800;
@@ -21,7 +22,7 @@ const DUST_COLOR = 0xd9c9a3;
 const BREAK_COLOR = 0xfff2b0;
 const BREAK_GAP_M = 2.2;
 
-export type ContestKind = 'dust' | 'break';
+export type ContestKind = 'dust' | 'break' | 'catch';
 
 export interface ContestMark {
   kind: ContestKind;
@@ -32,6 +33,7 @@ export interface ContestMark {
   headX: number;
   side: Side;
   slot: number;
+  trait?: boolean;
 }
 
 /** 1 until the fade, then down to 0 at CONTEST_MS. Nothing before it starts or after it ends. */
@@ -42,7 +44,7 @@ export function contestAlpha(ageMs: number): number {
 }
 
 /** The tier-2 contact moments (#631) that puff dust where the ball carrier was met. */
-const DUST_KINDS: ReadonlySet<string> = new Set(['big-hit', 'break-tackle', 'strip', 'intercept', 'held-up']);
+const DUST_KINDS: ReadonlySet<string> = new Set(['big-hit', 'break-tackle', 'strip', 'held-up']);
 
 /**
  * The mark an event draws, or null. A line break flashes on the man who broke
@@ -50,11 +52,14 @@ const DUST_KINDS: ReadonlySet<string> = new Set(['big-hit', 'break-tackle', 'str
  * holder); with no holder it falls back to the man the event names.
  */
 export function contestMarkFor(e: SimEvent, snap: Snapshot): ContestMark | null {
-  if (e.kind === 'line-break') {
-    if (e.detail === 'half') return null;
+  if (e.kind === 'line-break' || e.kind === 'intercept') {
+    if (e.kind === 'line-break' && e.detail === 'half') return null;
     if (e.side === undefined || e.slot === undefined) return null;
     const p = snap.players.find((q) => q.side === e.side && q.slot === e.slot);
     if (!p) return null;
+    if (e.kind === 'intercept') {
+      return { kind: 'catch', x: p.x, y: p.y, headX: p.headX || 1, side: p.side, slot: p.slot, trait: !!e.trait };
+    }
     return { kind: 'break', x: p.x, y: p.y, headX: p.headX || 1, side: p.side, slot: p.slot };
   }
   if (DUST_KINDS.has(e.kind)) {
@@ -86,12 +91,15 @@ function worldOf(x: number, y: number, toWorld: (fx: number, fy: number) => Worl
  * `clear` drops them (a skipped or resumed stretch shows none).
  */
 export class ContestLayer {
+  private readonly catchInk: Phaser.GameObjects.Graphics;
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly live: { mark: ContestMark; born: number }[] = [];
+  private readonly reduced = reducedMotion();
   private now = 0;
 
-  constructor(scene: Phaser.Scene, depth: number) {
+  constructor(scene: Phaser.Scene, depth: number, catchDepth: number) {
     this.g = scene.add.graphics().setDepth(depth);
+    this.catchInk = scene.add.graphics().setDepth(catchDepth);
   }
 
   note(e: SimEvent, snap: Snapshot): void {
@@ -111,15 +119,18 @@ export class ContestLayer {
   ): void {
     this.now += deltaMs;
     this.g.clear();
+    this.catchInk.clear();
     const px = 1 / Math.max(0.25, zoom);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const l = this.live[i]!;
-      const a = contestAlpha(this.now - l.born);
+      const age = this.now - l.born;
+      const a = contestAlpha(age);
       if (a <= 0) {
         this.live.splice(i, 1);
         continue;
       }
-      this.draw(l.mark, a, px, toWorld, feet);
+      if (l.mark.kind === 'catch') this.drawCatch(l.mark, age, a, px, toWorld, feet);
+      else this.draw(l.mark, a, px, toWorld, feet);
     }
   }
 
@@ -159,8 +170,34 @@ export class ContestLayer {
     g.fillStyle(0xffffff, 0.4 * a).fillEllipse(at.x, at.y + 2, 8 * px, 4 * px);
   }
 
+  private drawCatch(
+    mark: ContestMark,
+    age: number,
+    alpha: number,
+    px: number,
+    toWorld: (fx: number, fy: number) => WorldPt,
+    feet: (side: Side, slot: number) => WorldPt | null,
+  ): void {
+    const at = feet(mark.side, mark.slot) ?? worldOf(mark.x, mark.y, toWorld);
+    const y = at.y - 22;
+    const spread = this.reduced ? 0 : Math.min(1, age / 240);
+    const inner = Math.max(24, 15 * px) + spread * 6 * px;
+    // Side rays keep the centre clear, even where the held ball extends beyond the sprite.
+    for (const side of [-1, 1]) {
+      for (const tilt of [-1, 0, 1]) {
+        const length = (tilt === 0 ? 9 : 7) * px;
+        this.catchInk.lineStyle(2 * px, mark.trait && tilt !== 0 ? 0xd9a5ff : 0xffe29c, 0.85 * alpha);
+        this.catchInk.lineBetween(
+          at.x + side * inner, y + tilt * 7 * px,
+          at.x + side * (inner + length), y + tilt * 13 * px,
+        );
+      }
+    }
+  }
+
   destroy(): void {
     this.g.destroy();
+    this.catchInk.destroy();
     this.live.length = 0;
   }
 }
