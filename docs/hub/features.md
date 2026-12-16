@@ -79,7 +79,7 @@ What's in the game, with the PR that added each.
 
 - **Clear grounds and the ✉ inbox.** Nothing sits on the grounds now. The ✉ beside ⚙ opens News with "Needs you" on top, and turns into a red "✉ 1 TO ANSWER" pill while a decision waits; News is no longer a CLUB tile. When a decision would default on this week's advance, PLAY WEEK turns red ("ANSWER 1 FIRST ▸", with the decision's title) and one tap opens it, where "Take the default and advance" still plays the week. Events, missions, the mini mission on the go and finals are on SEASON, which wears a dot when one wants a look; the board and academy goals are at the top of SEASON ▸ Ladder. [#1378](https://github.com/ch-leon/nrl-sim/issues/1378)
 
-- **Clearer player portraits.** Coach’s Pick sits beside Player on Recruit cards. Captain, kicker and unspent points sit beside the portrait in Lineup. Rival details follow changes to club colours. The developer preview keeps the same face through a signing or transfer while the shirt changes. [#1414](https://github.com/ch-leon/nrl-sim/issues/1414)
+- **Clearer player portraits.** Coach’s Pick sits beside Player on Recruit cards. Captain, kicker and unspent points sit beside the portrait in Lineup. The level-up stamp lands below the surname. Rival details follow changes to club colours. The developer preview keeps the same face through a signing or transfer while the shirt changes. [#1414](https://github.com/ch-leon/nrl-sim/issues/1414)
 
 - **Compare squad portraits in a developer build.** Open the same career with `?portraitTrial=chibi` to see the match faces in the squad list, cards and player details. Remove the option to return to the original portraits. Names, stats and card sizes stay in place. [#1413](https://github.com/ch-leon/nrl-sim/issues/1413)
 

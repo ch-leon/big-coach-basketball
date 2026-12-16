@@ -118,7 +118,9 @@ and ambiguous names. Uncollected and locked cards never show the portrait.
 Keep the captain, kicker and unspent points together in the Lineup card body.
 On narrow cards with a portrait and role or points badges, put worn gear
 above the portrait to leave room for the surname. Preserve the buttons,
-accessible labels and existing compact Card Week layouts.
+accessible labels and existing compact Card Week layouts. On the 53 × 73
+week-start mini card, keep the colour stripe, centre the surname and stamp
+the level just below the card so the text stays clear during the animation.
 
 **Promise words** say what the action does: Sign, Build, Hire, Buy, Book day,
 Joins now, Hires now, Unlocks build, Deal, Next match, Rest of season, Any week,
