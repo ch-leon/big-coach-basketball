@@ -870,6 +870,8 @@ export abstract class LiveBase {
   protected abstract overlapSide(passer: Player): 0 | 1 | -1;
   protected abstract setPlayRefusal(side: Side, play: PlayId | undefined): string | null;
   protected abstract callSetPlay(side: Side, play: PlayId): void;
+  abstract specialRefusalFor(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot?: number): string | null;
+  protected abstract callSpecial(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot: number | undefined): string | null;
   protected abstract aiCallPlay(side: Side): boolean;
   protected abstract expirePlays(newSet: boolean): void;
   protected abstract breakDown(h: Player): void;

@@ -750,6 +750,21 @@ The short pass can be picked off or spilled. After a clean catch on the scripted
 line the prop straightens toward the uprights, with a small bust and wrestle edge
 for his first contact. Contact and grounding still use the live contest rules.
 
+**As a special (#1580, [specials.md](specials.md)).** With `specials.on` 1,
+Posts charge is the first of the specials. Each prop with Wrecking Ball II or III
+(at most three specials on a sheet) has one a half. On the coach's own side in a
+watched match it waits for his call: the COACH tray's Specials row shows the
+prop's face, surname and the move, or greyed with why not ("tackles 1–4", "not
+near the posts", "used"). A tapped special runs from the next play-the-ball where
+it is legal and lapses unspent at a new set. If the coach never calls it, the prop
+calls it himself by rule in the last quarter of each half. Rivals, skipped play
+and matches with calls off use the rule whenever it is on, as before. The
+player's card shows every time one fires, whoever called it, and a coach's call
+gets a verdict on the COACH tag ("Posts charge: held up"). Who times it is recorded
+in the match's call list (a `specials-held` or `specials-auto` marker), so replays,
+Skip, saves and flag codes replay the same match. With `specials.on` 0 the rule
+above runs untouched. Knobs: Tuning, Specials.
+
 ## 6. Readability (how it is shown)
 
 | Event | Pop-up | Extra |
@@ -1109,6 +1124,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1203 | A low footy IQ or tired line defender can be caught ball-watching when the ball goes to his man and leave a gap — *awaiting lab sign-off* (lapse.on). Tuning: Ball-watching | §5.2 |
 | #329 | Handbags after a high shot, big hit or slow ruck. Both players serve the usual bin and the original penalty stands. An outright winner earns a momentum lift and one set of stronger carries. Labs only, awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1326 | Grand Final Week reserves two opening returns for the prologue only. Live Nines scoring, golden point and seeded finals decider. Awaiting phone sign-off. Tuning §22 | §8.1 |
+| #1580 | Specials 1/6: the coach calls Posts charge from the COACH tray's Specials row; uncalled, the prop calls it himself in the last quarter of a half, and rivals call theirs by rule. The player's card shows whenever one fires and a coach's call gets a verdict on the COACH tag. Match lab chips for both sides. Awaiting lab sign-off. Tuning: Specials | §5 Signature play |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

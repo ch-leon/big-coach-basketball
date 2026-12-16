@@ -243,6 +243,17 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'coach-call:play': ['{team} coach calls {play}.', 'From the {team} box: {play}.', 'A play from the box: {play}.'],
   'set-play': ['{player} calls {play}.', '{team} go to {play}.', 'Here comes {play}.'],
   'play-breaks-down': ['It breaks down: {player} tucks it.', 'Nobody there: {play} breaks down.', '{play} goes wrong for {team}.'],
+  // Specials (specials.md): the coach sends for his man's own move, and it pays off. One special yet: Posts charge.
+  'coach-call:special': [
+    `{team} coach wants the ${POSTS_CHARGE_PLAY.name}.`,
+    `From the {team} box: ${POSTS_CHARGE_PLAY.name}.`,
+    'The {team} box sends for the big fella.',
+  ],
+  'call-paid:special': [
+    `The ${POSTS_CHARGE_PLAY.name} pays off for {team}.`,
+    `That's what the box wanted: ${POSTS_CHARGE_PLAY.name}.`,
+    `{team} get their ${POSTS_CHARGE_PLAY.name}. It came off.`,
+  ],
   'signature-play': [
     `{player} calls ${POSTS_CHARGE_PLAY.name}!`,
     `${POSTS_CHARGE_PLAY.name} from {player}!`,
@@ -425,8 +436,10 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return `penalty-choice:${d === 'goal' || d === 'touch' ? d : 'tap'}`;
     case 'coach-call':
       if (d?.startsWith('set-play:')) return 'coach-call:play';
+      if (d?.startsWith('special:')) return 'coach-call:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
     case 'call-paid':
+      if (d === 'special') return 'call-paid:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
     case 'try':
       return d === 'bonus' ? 'try:bonus' : 'try';

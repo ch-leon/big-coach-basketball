@@ -9,6 +9,7 @@ import { isLegs, type Legs } from '../league/fatigue';
 import { DEFAULT_ROTATION, isRotation, type Rotation } from '../league/bench';
 import type { WeatherKind } from '../../sim/events';
 import type { CallInput, CoachCall } from '../league/calls';
+import type { SpecialId } from '../../data/specials';
 import { MATCH_PREVIEW, PreviewWatchClock } from '../preview';
 import { DuelTimeline } from '../view/duels';
 
@@ -169,6 +170,7 @@ export class LabController {
 
   constructor(factory: LabSimFactory, params: LabParams, onStep?: (runner: Runner) => void) {
     this.params = { ...params };
+    this.holdSpecials();
     this.runner = new Runner((seed) => factory(params.home, params.away, seed, params.traits, params.tactics, params.legs, params.bench ?? DEFAULT_ROTATION, params.weather ?? 'clear', this.calls), params.seed);
     // Install lab observers before the first seek. Replaying a Flag still visits each tick.
     if (onStep) this.runner.onStep = () => onStep(this.runner);
@@ -190,9 +192,44 @@ export class LabController {
   call(side: 'home' | 'away', call: CoachCall): string | null {
     const why = this.callRefusal(side, call);
     if (why) return why;
-    // Calls after this tick belong to a future the lab has stepped back from: drop them.
-    while (this.calls.length && this.calls[this.calls.length - 1]!.tick > this.runner.tick) this.calls.pop();
+    this.dropFuture();
     this.calls.push({ tick: this.runner.tick + 1, side, call });
+    return null;
+  }
+
+  /**
+   * With coach calls on (`calls=1`), both sides' specials wait for a call (specials.md), as the
+   * coach's own do in a match he watches: a chip calls one, and a man not called calls his own in
+   * the last quarter of the half. Without calls, the rule times them, as for rivals.
+   */
+  private holdSpecials(): void {
+    if (!this.params.calls) return;
+    for (const side of ['home', 'away'] as const) this.calls.push({ tick: 1, side, call: 'specials-held' });
+  }
+
+  /** Calls after this tick belong to a future the lab has stepped back from: drop them (never the specials markers). */
+  private dropFuture(): void {
+    for (let i = this.calls.length - 1; i >= 0; i--) {
+      const c = this.calls[i]!;
+      if (c.tick > this.runner.tick && c.call !== 'specials-held') this.calls.splice(i, 1);
+    }
+  }
+
+  /** Why `side` can't call its special now (the first man holding one), or null. */
+  specialRefusal(side: 'home' | 'away'): string | null {
+    const sim = this.runner.current as unknown as { specialRefusalFor?: (s: 'home' | 'away', id?: undefined) => string | null };
+    return sim.specialRefusalFor ? sim.specialRefusalFor(side, undefined) : 'no specials in this sim';
+  }
+
+  /** `side`'s coach calls its special (the first man who can go): it waits for the play-the-ball, and replays if the match is rebuilt. */
+  callSpecial(side: 'home' | 'away'): string | null {
+    const why = this.specialRefusal(side);
+    if (why) return why;
+    const sim = this.runner.current as unknown as { specialsOf?: (s: 'home' | 'away') => { id: SpecialId; slot: number; why: string | null }[] };
+    const man = sim.specialsOf?.(side).find((t) => t.why === null);
+    if (!man) return 'nobody has it';
+    this.dropFuture();
+    this.calls.push({ tick: this.runner.tick + 1, side, call: 'special', special: man.id, slot: man.slot });
     return null;
   }
   get tick(): number {
@@ -233,6 +270,7 @@ export class LabController {
   /** A pristine comparison on the same seed, without previously queued coach calls. */
   restart(): void {
     this.calls.length = 0;
+    this.holdSpecials();
     this.reseed(this.seed);
   }
   update(realMs: number): void {

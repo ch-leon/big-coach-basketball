@@ -198,6 +198,8 @@ export interface ScriptedPlay {
   fromScrum?: boolean;
   signatureCredited?: boolean;
   until: number;
+  /** A special (specials.md): which, whether the coach called it (else the player himself), and whether its verdict is in. */
+  special?: { id: import('../../../data/specials').SpecialId; byCoach: boolean; settled: boolean };
 }
 
 export const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');

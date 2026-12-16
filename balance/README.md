@@ -116,7 +116,9 @@ moves (#322).
   (a stretch instead of a whole match, e.g. the last 8 minutes on tired legs) and
   `weather` (`clear`, `rain` or `wind`; clear unless given) and `calls`, coach calls each side
   makes whenever it may (`{ "home": [{ "call": "shift-left", "tackle": 2 }] }`, #73; `fresh-legs`,
-  #367, is made whenever it is on offer and `tackle` means nothing to it), and
+  #367, is made whenever it is on offer and `tackle` means nothing to it; `{ "call": "special",
+  "special": "posts-charge" }` calls a special for the first man who can run it, and a side
+  with a special rule holds its specials for those calls as a watched coach's side does, #1580), and
   `plans`, changes of plan at the breaks, each made once at the first break it names
   (`[{ "side": "home", "at": "half-time", "tactics": { "attack": "expansive" } }]`; `at` is
   `half-time`, `try` (the first try) or `conceded` (the first try against that side), N11),
@@ -332,6 +334,11 @@ five-eighth/halfback, `pack` = hooker/prop/second-row/lock. An exact `Position`
 finite numbers from 1 to 100. These are sheet overrides, including club and
 squad-built sheets; stored players are unchanged. The existing `stats` field
 keeps its flat-squad-only behavior.
+
+`positionTraits` on a side gives traits to every man at a position or in a group,
+starters **and bench**, on top of `traits` (a given trait replaces his own of the same id):
+`"positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] }` gives every prop
+Posts charge (`balance/plans/specials.json`). Levels are 1 to 3.
 
 `"report": "matrix"` opts into the compact report. Scenarios named exactly
 `<attack> v <defence>` (lower-case preset ids, e.g. `grind v slide`) fill the 5 × 3

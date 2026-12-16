@@ -151,6 +151,19 @@ describe('plans', () => {
     expect(sideSheet('H', { traits: 'stars' }).roster![0]!.traits).toHaveLength(2);
     expect(sideSheet('A', { club: 'rival-wolves' }).roster!.length).toBeGreaterThan(0);
   });
+  it('gives a position its traits (specials, #1580), and checks special call rules', () => {
+    const wb = [{ id: 'wreckingBall' as const, level: 2 as const }];
+    const s = sideSheet('H', { rating: 60, traits: 'stars', positionTraits: { prop: wb } });
+    const props = [...s.roster!, ...s.bench!].filter((r) => r.position === 'prop');
+    expect(props.length).toBeGreaterThan(0);
+    for (const r of props) expect(r.traits!.filter((t) => t.id === 'wreckingBall')).toEqual(wb);
+    expect(s.roster!.find((r) => r.position !== 'prop')!.traits!.some((t) => t.id === 'wreckingBall' && t.level === 2)).toBe(false);
+    expect(checkPlan(plan({ scenarios: [{ ...EVEN, home: { rating: 60, positionTraits: { prop: wb } }, calls: { home: [{ call: 'special', special: 'posts-charge' }] } }] }))).toEqual([]);
+    const errs = checkPlan(plan({ scenarios: [{ ...EVEN, home: { positionTraits: { goalie: [{ id: 'nope' as never, level: 4 as never }] } as never }, calls: { home: [{ call: 'special' }, { call: 'hit-up', special: 'posts-charge' }] } }] })).join('\n');
+    expect(errs).toMatch(/unknown position "goalie"/);
+    expect(errs).toMatch(/goalie traits must be a list/);
+    expect(errs.match(/special calls must name a valid special/g)).toHaveLength(2);
+  });
   it('builds squad sides the way the game does (N12.2): a new pair each seed, a rival level with the other side, the same pair either way round', () => {
     const one = scenarioSides({ squad: 'player' }, { squad: 'rival' }, 1);
     expect(one.home.roster).toHaveLength(9);

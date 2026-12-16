@@ -9,6 +9,7 @@ import type { Side, SimEvent } from '../core/snapshot';
 import type { KickoffCall } from './kickoff';
 import type { AttackPlan, DefencePlan, DefencePreset } from './presets';
 import { PLAYS_BY_ID, type PlayId } from '../../data/plays';
+import { SPECIALS_BY_ID, type SpecialId } from '../../data/specials';
 import { FIELD_LENGTH, lineM } from '../core/field';
 
 export type CoachCall =
@@ -21,7 +22,8 @@ export type CoachCall =
   | 'take-two' | 'tap-go' // a penalty won (#396): the captain's choice overruled
   | 'fresh-legs' // the bench (#367): either way, once a half
   | 'kickoff-short' | 'kickoff-long' // the kick-off (#397): the kicking side, in the break before it
-  | 'set-play'; // a set play from the side's three (#326): its own channel, one a set
+  | 'set-play' // a set play from the side's three (#326): its own channel, one a set
+  | 'special'; // a player's special (specials.md): his own move, once a half; takes the set's play
 
 /**
  * The calls on the coach's chips and in the Coach calls guide. A set play
@@ -35,16 +37,36 @@ export const COACH_CALLS: readonly CoachCall[] = [
 ];
 
 export function isCoachCall(v: unknown): v is CoachCall {
-  return COACH_CALLS.includes(v as CoachCall) || v === 'set-play';
+  return COACH_CALLS.includes(v as CoachCall) || v === 'set-play' || v === 'special';
+}
+
+/**
+ * Markers in the call list, not calls (specials.md, rule 7): from this tick `side`'s
+ * specials wait for its coach (`specials-held`, a match he is watching) or the rule
+ * calls them (`specials-auto`, a skipped stretch, or calls switched off). Recorded
+ * like a call so a replay, a Flag code, the mid-match save and Skip all see them.
+ */
+export type SpecialsHold = 'specials-held' | 'specials-auto';
+
+export function isSpecialsHold(v: unknown): v is SpecialsHold {
+  return v === 'specials-held' || v === 'specials-auto';
+}
+
+/** A player's special (specials.md): its own channel, neither of the set's calls; it takes the set's play. */
+export function callIsSpecial(c: CoachCall): boolean {
+  return c === 'special';
 }
 
 /** A call made at a tick: a match is { seed, sheets, calls[] }. */
 export interface CallInput {
   tick: number;
   side: 'home' | 'away';
-  call: CoachCall | 'scrum-delegate';
+  call: CoachCall | 'scrum-delegate' | SpecialsHold;
   /** The play, for a `set-play` call (#326). */
   play?: PlayId;
+  /** The special and the shirt (slot) of the man it is for, for a `special` call (specials.md). */
+  special?: SpecialId;
+  slot?: number;
   /** Which lane to aim a restart kick into. */
   restartLane?: import('./kickoff').RestartLane;
 }
@@ -240,6 +262,7 @@ export const CALL_LABEL: Readonly<Record<CoachCall, string>> = {
   'kickoff-short': 'Short kick',
   'kickoff-long': 'Long kick',
   'set-play': 'Set play',
+  special: 'Special',
 };
 
 /** How long a call's result shows by the chips (#366), in real ms. A new result replaces the one up. */
@@ -256,6 +279,17 @@ const playResult = (v: CallVerdict): string => {
   if (v.how === 'strip') return 'ball stripped';
   if (v.how === 'error' || v.how === 'drop' || v.how === 'loose') return 'lost the ball';
   return gain(v.metres) ?? 'no gain';
+};
+
+/** A special (specials.md): what came of it, "Posts charge: held up". */
+const specialResult = (v: CallVerdict): string => {
+  if (v.how === 'lapsed') return 'not run';
+  if (v.how === 'try') return v.paid ? 'try!' : 'try against';
+  if (v.how === 'bust') return 'busted through';
+  if (v.how === 'fend') return 'fended him off';
+  if (v.how === 'breakdown') return 'broke down';
+  if (v.how === 'lost') return 'lost the ball';
+  return 'held up';
 };
 
 /** A set play (#326): its ground, a break, a try, the ball lost; or it broke down. */
@@ -335,6 +369,7 @@ export const CALL_RESULT: Readonly<Record<CoachCall, (v: CallVerdict) => string>
   'kickoff-long': (v) => joinResult('kickoff-long', v.how === 'lapsed' ? 'no kick-off' : v.how === 'dead-on-full' ? 'dead on the full' : v.paid ? 'pinned them deep' : gain(v.metres) ?? 'no gain'),
   // "Block play +9m", "Cut-out: line break!", "Block play: broke down", "Long ball: intercepted" (the play's short name).
   'set-play': (v) => joinResult('set-play', setPlayResult(v), v.play),
+  special: (v) => `${v.special ? SPECIALS_BY_ID[v.special].name : CALL_LABEL.special}: ${specialResult(v)}`,
 };
 
 /** "Shift left +18m" (a gain follows the name), "Bomb: regathered" (anything else after a colon). A set play is named for its play. */
@@ -368,6 +403,8 @@ export interface CallVerdict {
   note?: string;
   /** A set play (#326): which. */
   play?: PlayId;
+  /** A special (specials.md): which. */
+  special?: SpecialId;
 }
 
 /** A call being judged: the side the ball was with when it was made, which way they attack, where the ball was, the furthest tackle since, and for a kick call whether it has gone. */
@@ -415,6 +452,17 @@ export class CallJudge {
   playLapsed(side: Side, play: PlayId): CallVerdict[] {
     this.made[side]++;
     return [{ side, call: 'set-play', paid: false, metres: 0, how: 'lapsed', play }];
+  }
+
+  /**
+   * A special `side`'s coach called has played out (specials.md): came off (a bust, a fend
+   * or a try) or not (held up, broke down, the ball lost, or never run). Settled by the
+   * sim as it happens, not watched: made and paid are counted here.
+   */
+  special(side: Side, id: SpecialId, paid: boolean, how: CallHow): CallVerdict[] {
+    this.made[side]++;
+    if (paid) this.paid[side]++;
+    return [{ side, call: 'special', paid, metres: 0, how, special: id }];
   }
 
   /** `side`'s kick in play was taken by the other side `gainM` metres on from where it was kicked (a grubber or 40/20 that did it has missed, #396). */
@@ -573,6 +621,7 @@ export function callMoment(usable: readonly CoachCall[], attacking: boolean, las
 }
 
 /** The commentary line for a call that paid off (a set play by its play's name, #326). */
-export function paidOffText(team: string, c: CoachCall, play?: PlayId): string {
-  return `${play && PLAYS_BY_ID[play] ? PLAYS_BY_ID[play].name : CALL_LABEL[c]} pays off for ${team}`;
+export function paidOffText(team: string, c: CoachCall, play?: PlayId, special?: SpecialId): string {
+  const name = special ? SPECIALS_BY_ID[special].name : play && PLAYS_BY_ID[play] ? PLAYS_BY_ID[play].name : CALL_LABEL[c];
+  return `${name} pays off for ${team}`;
 }

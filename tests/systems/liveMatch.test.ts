@@ -85,7 +85,7 @@ function watch(
   while (!r.finished && r.tick < stopAt && !stopWhen?.(r.current as LiveSim)) {
     const sim = r.current as LiveSim;
     if (call && r.tick >= (live.resumeAt ?? 0) && (call.call === 'scrum-delegate'
-      ? sim.scrumOffer?.side === call.side : sim.callRefusal(call.side, call.call, call.play) === null)) {
+      ? sim.scrumOffer?.side === call.side : call.call !== 'specials-held' && call.call !== 'specials-auto' && sim.callRefusal(call.side, call.call, call.play) === null)) {
       calls.push({ tick: r.tick + 1, ...call });
       live.onProgress?.(calls, r.tick, plans);
     }

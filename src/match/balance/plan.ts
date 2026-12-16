@@ -10,6 +10,8 @@ import type { RosterStats, WeatherKind } from '../../sim/events';
 import { DIFFICULTIES, type Difficulty } from '../../config';
 import { isCoachCall, type CoachCall } from '../league/calls';
 import { isPlayId, type PlayId } from '../../data/plays';
+import { isSpecialId, type SpecialId } from '../../data/specials';
+import { isTraitId, type TraitInstance } from '../../data/traits';
 import { isRotation, type Rotation } from '../league/bench';
 import { isLegs, type Legs } from '../league/fatigue';
 import { isAttackPreset, isDefencePreset, type AttackPreset, type TeamTactics } from '../league/presets';
@@ -34,6 +36,8 @@ export interface SideSpec {
   weeklyFatigue?: { position: Position; points: number; injuryRisk?: number; compareWith?: string };
   /** Applied after flat stats, to starters and bench; exact positions win over groups. */
   positionStats?: Partial<Record<keyof typeof POSITION_GROUPS | Position, Partial<RosterStats>>>;
+  /** Traits given to every man (starters and bench) at a position or in a group, on top of `traits`; exact positions win over groups ("prop": Wrecking Ball II, for specials). */
+  positionTraits?: Partial<Record<keyof typeof POSITION_GROUPS | Position, TraitInstance[]>>;
   tactics?: Partial<TeamTactics>;
   /** Harness-only starting fit fixture; playing stats stay unchanged. Unspecified styles still read the sheet. */
   fit?: Partial<StyleFit>;
@@ -120,6 +124,8 @@ export interface PlanRule {
 export interface CallRule {
   call: CoachCall;
   play?: PlayId;
+  /** A special (specials.md), with `call` 'special': the first man who can run it calls it. A side with a special rule waits for its calls, as the watched coach's side does, and the rule runs it late in a half if he never does. */
+  special?: SpecialId;
   /** Only with this many tackles made in the set; any time it is allowed when absent. */
   tackle?: number;
 }
@@ -188,6 +194,7 @@ export function checkPlan(p: Plan): string[] {
       for (const r of s.calls?.[side] ?? []) {
         if (!isCoachCall(r.call)) errs.push(`${s.name}: unknown call "${String(r.call)}" for ${side}`);
         if ((r.call === 'set-play' && !isPlayId(r.play)) || (r.play !== undefined && r.call !== 'set-play')) errs.push(`${s.name}: set-play calls must name a valid play`);
+        if ((r.call === 'special' && !isSpecialId(String(r.special))) || (r.special !== undefined && r.call !== 'special')) errs.push(`${s.name}: special calls must name a valid special`);
       }
     }
     if (s.breakRule !== undefined && (!Array.isArray(s.breakRule) || s.breakRule.some((x) => x !== 'home' && x !== 'away'))) errs.push(`${s.name}: breakRule must list home / away`);
@@ -228,6 +235,13 @@ export function checkPlan(p: Plan): string[] {
             if (!['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'].includes(key)) errs.push(`${s.name} ${side}: unknown stat "${key}"`);
             else if (typeof value !== 'number' || !Number.isFinite(value) || value < 1 || value > 100) errs.push(`${s.name} ${side}: ${position}.${key} must be a number 1–100`);
           }
+        }
+      }
+      if (spec.positionTraits !== undefined) {
+        if (!spec.positionTraits || typeof spec.positionTraits !== 'object' || Array.isArray(spec.positionTraits)) errs.push(`${s.name} ${side}: positionTraits must be an object`);
+        else for (const [position, list] of Object.entries(spec.positionTraits)) {
+          if (![...POSITIONS, ...Object.keys(POSITION_GROUPS)].includes(position)) errs.push(`${s.name} ${side}: unknown position "${position}"`);
+          if (!Array.isArray(list) || list.some((t) => !t || !isTraitId(String(t.id)) || ![1, 2, 3].includes(t.level))) errs.push(`${s.name} ${side}: ${position} traits must be a list of { id, level 1–3 }`);
         }
       }
       if (spec.fit !== undefined) {

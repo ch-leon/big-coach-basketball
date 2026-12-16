@@ -301,9 +301,13 @@ export interface CellResult {
 
 /** Overrides belong to the harness's sheets, never to the game's stored squad. */
 function positionEntry(entry: RosterEntry, spec: SideSpec): RosterEntry {
-  if (!spec.positionStats) return entry;
+  if (!spec.positionStats && !spec.positionTraits) return entry;
   const group = Object.entries(POSITION_GROUPS).find(([, positions]) => (positions as readonly string[]).includes(entry.position))?.[0] as keyof typeof POSITION_GROUPS | undefined;
-  return { ...entry, stats: { ...entry.stats!, ...(group ? spec.positionStats?.[group] : {}), ...spec.positionStats?.[entry.position] } };
+  const out = spec.positionStats ? { ...entry, stats: { ...entry.stats!, ...(group ? spec.positionStats?.[group] : {}), ...spec.positionStats?.[entry.position] } } : entry;
+  const given = spec.positionTraits?.[entry.position] ?? (group ? spec.positionTraits?.[group] : undefined);
+  if (!given) return out;
+  // A given trait replaces his own of the same id.
+  return { ...out, traits: [...(out.traits ?? []).filter((t) => !given.some((g) => g.id === t.id)), ...given.map((t) => ({ ...t }))] };
 }
 
 /** A team sheet for one side of a scenario. */
@@ -859,12 +863,17 @@ export function measureCell(cell: Cell, seeds: number, planMinutes?: number, see
       let lastMen = 0;
       let nextLegs = 3;
       let matchWrestles = 0;
+      // A side with a special rule holds its specials for its own call (specials.md), as a watched coach's side does.
+      for (const written of ['home', 'away'] as const) if ((rules?.[written] ?? []).some((x) => x.call === 'special')) callList.push({ tick: 1, side: onSim(written), call: 'specials-held' });
       while (!sim.finished && sim.tick < MAX_TICKS) {
         if (rules) {
           for (const written of ['home', 'away'] as const) {
             const side = onSim(written);
-            const r = (rules[written] ?? []).find((x) => (x.tackle === undefined || x.tackle === sim.tackleCount) && sim.callRefusal(side, x.call, x.play) === null);
-            if (r) callList.push({ tick: sim.tick + 1, side, call: r.call, ...(r.play ? { play: r.play } : {}) });
+            const r = (rules[written] ?? []).find((x) => (x.tackle === undefined || x.tackle === sim.tackleCount) && sim.callRefusal(side, x.call, x.play) === null
+              && (x.call !== 'special' || sim.specialsOf(side).some((t) => t.id === x.special && t.why === null)));
+            if (!r) continue;
+            const tile = r.call === 'special' ? sim.specialsOf(side).find((t) => t.id === r.special && t.why === null) : undefined;
+            callList.push({ tick: sim.tick + 1, side, call: r.call, ...(r.play ? { play: r.play } : {}), ...(tile ? { special: tile.id, slot: tile.slot } : {}) });
           }
         }
         if (planRules.length) {

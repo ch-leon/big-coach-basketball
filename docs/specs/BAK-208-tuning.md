@@ -1967,6 +1967,23 @@ takes the set's play. The ordinary short pass and catch still resolve live.
 | `postsCharge.broken` | +0.06 | Bust probability points on the first contact after a successful script, using the normal set-play fit scaling. |
 | `postsCharge.wrestleFight` | +0.18 | Multiplier added to the initial fight if that first contact turns into a wrestle. |
 
+### Specials (#1580, [specials.md](specials.md))
+
+`match/league/specials.ts` (`SPECIALS`, group `specials`). Slice 1 has one
+special, Posts charge: its geometry and edges are still the `postsCharge` knobs
+above. These knobs decide who times it. On the coach's own side in a watched
+match the special waits for his call from the tray; the rule launches it for a
+rival, in a skipped stretch, with calls switched off, and for a man the coach
+never called in the last quarter of a half. Nothing here rolls a die.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `specials.on` | 1 | 0 turns specials off: the coach gets no Specials row and Posts charge runs exactly as before (one launch a side a half, by rule). |
+| `specials.perHalf` | 1 | Launches each man has a half. A coach call that lapses before it runs is not spent. |
+| `specials.sheetMax` | 3 | Most specials a team sheet takes into a match: highest trait level first, then catalogue order, then sheet order. |
+| `specials.selfCallLast` | 0.25 | The share of a half, from its end, in which a man the coach has not called calls it himself by rule. Golden point always counts as late. |
+| `specials.ai.on` | 1 | 0 stops the rule calling specials for a side whose coach is not holding them (rivals, skipped play), so only a coach's call runs one. |
+
 
 ## Defensive retreat correction (#625, draft)
 

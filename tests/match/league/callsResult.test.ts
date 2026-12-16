@@ -81,8 +81,8 @@ describe('the result tag’s copy (#366)', () => {
         }
       }
     }
-    // A set play (#326) has its result too, though it is not one of the chips.
-    expect(Object.keys(CALL_RESULT).sort()).toEqual([...COACH_CALLS, 'set-play'].sort());
+    // A set play (#326) and a special (specials.md) have their results too, though neither is one of the chips.
+    expect(Object.keys(CALL_RESULT).sort()).toEqual([...COACH_CALLS, 'set-play', 'special'].sort());
   });
 
   it('reads as the spec’s examples', () => {

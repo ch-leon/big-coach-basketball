@@ -18,11 +18,41 @@ import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
 import { other, type Phase, type Player, type ScriptedPlay } from './types';
 import { LivePairingRecords } from './pairingRecords';
+import { SPECIALS, SPECIAL_SLOTS, lateInHalf, pickAutoSpecial, sheetSpecials, specialRefusal, type SheetSpecial, type SpecialChance } from '../specials';
+import { SPECIALS_BY_ID, type SpecialId } from '../../../data/specials';
+import type { CallHow, SpecialsHold } from '../calls';
+import { TICK_S } from '../../core/engine';
+
+/** A special as the tray shows it (specials.md, On screen): whose, his shirt, and why it can't go now (null when it can). */
+export interface SpecialTile {
+  id: SpecialId;
+  slot: number;
+  key: string;
+  name: string;
+  level: number;
+  why: string | null;
+  /** His coach called it and it is waiting for the play-the-ball. */
+  pending: boolean;
+}
 
 type Scrum = Extract<Phase, { kind: 'scrum' }>;
 
 export abstract class LiveSetPlays extends LivePairingRecords {
+  /** `specials.on` 0: the half each side's prop last ran Posts charge (today's rule, untouched). */
   private readonly signatureHalf: Record<Side, number> = { home: 0, away: 0 };
+  /** Specials (specials.md, rule 2): each man's uses this half, by `key|id`. A substitute brings his own. */
+  private readonly specialUse: Record<Side, Map<string, { half: number; n: number }>> = { home: new Map(), away: new Map() };
+  /** The special a side's coach called, waiting for the play-the-ball (like a set play). */
+  private readonly pendingSpecial: Record<Side, { id: SpecialId; slot: number; key: string } | null> = { home: null, away: null };
+  /** Sides whose specials wait for their coach (a `specials-held` marker) until a `specials-auto` (rule 7). */
+  private readonly specialsHeld: Record<Side, boolean> = { home: false, away: false };
+  /** Who on each sheet holds a special (rules 1 and 3), from the kick-off sheets: the nine, then the bench. */
+  private readonly sheetSpecial: Record<Side, readonly SheetSpecial[]> = { home: this.sheetSpecialsOf('home'), away: this.sheetSpecialsOf('away') };
+
+  private sheetSpecialsOf(side: Side): SheetSpecial[] {
+    const nine = this.players.filter((p) => p.side === side).sort((a, b) => a.slot - b.slot);
+    return sheetSpecials([...nine, ...this.bench[side]].map((p) => ({ key: p.key, traits: p.traits })));
+  }
 
   /** A side's plays as the sim runs them (its sheet's, none when `plays.on` is 0). */
   playsOf(side: Side): readonly PlayId[] {
@@ -162,6 +192,12 @@ export abstract class LiveSetPlays extends LivePairingRecords {
         this.pendingPlay[side] = null;
         this.announcePaid(this.judge.playLapsed(side, p));
       }
+      // A special the coach called that never found its play-the-ball lapses unspent: he has it back.
+      const sp = this.pendingSpecial[side];
+      if (sp) {
+        this.pendingSpecial[side] = null;
+        this.announcePaid(this.judge.special(side, sp.id, false, 'lapsed'));
+      }
       this.playUsed[side] = false;
     }
   }
@@ -265,8 +301,15 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   /** A live prop has to be in support and behind his dummy-half for the short ball. */
   protected postsChargeRunner(launcher: Player): Player | null {
     const side = launcher.side;
+    if (SPECIALS.on > 0) return this.specialAtRelease(launcher)?.prop ?? null;
     if (PLAYS.on <= 0 || POSTS_CHARGE.on <= 0 || this.signatureHalf[side] === this.half || this.playUsed[side]
       || this.pendingPlay[side] || this.pendingControl[side] || this.callState[side].attack) return null;
+    return this.propInSupport(launcher);
+  }
+
+  /** The prop, when he can take the short ball from `launcher` here (today's `postsCharge` limits and his support line). */
+  private propInSupport(launcher: Player): Player | null {
+    const side = launcher.side;
     const prop = this.at(side, PROP);
     if (prop === launcher || traitLevel(prop.traits, 'wreckingBall') < POSTS_CHARGE.minTraitLevel
       || !this.onField(prop) || prop.subFor !== null || prop.hurt || this.locked(prop) || this.tick < prop.busyUntil) return null;
@@ -276,7 +319,139 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     return prop;
   }
 
+  // ── Specials (docs/specs/specials.md) ────────────────────────────────────
+  /** A marker in the call list (rule 7): from now `side`'s specials wait for its coach, or the rule calls them. */
+  protected holdSpecials(side: Side, hold: SpecialsHold): void {
+    this.specialsHeld[side] = hold === 'specials-held';
+  }
+
+  private useKey(key: string, id: SpecialId): string {
+    return `${key}|${id}`;
+  }
+
+  /** The half he used up his special in, when he has none left this half (rule 2); null when he has one. */
+  private spentIn(side: Side, key: string, id: SpecialId): number | null {
+    const u = this.specialUse[side].get(this.useKey(key, id));
+    return u && u.half === this.half && u.n >= SPECIALS.perHalf ? u.half : null;
+  }
+
+  private spend(p: Player, id: SpecialId): void {
+    const k = this.useKey(p.key, id);
+    const u = this.specialUse[p.side].get(k);
+    this.specialUse[p.side].set(k, u && u.half === this.half ? { half: u.half, n: u.n + 1 } : { half: this.half, n: 1 });
+  }
+
+  /** The men on the field holding `side`'s sheet specials now, in sheet order: in a shirt the special runs from, with the trait still at its level. */
+  private specialMen(side: Side): { id: SpecialId; p: Player; level: number }[] {
+    const out: { id: SpecialId; p: Player; level: number }[] = [];
+    for (const s of this.sheetSpecial[side]) {
+      for (const slot of SPECIAL_SLOTS[s.id]) {
+        const p = this.at(side, slot);
+        if (p.key === s.key && traitLevel(p.traits, SPECIALS_BY_ID[s.id].trait) >= SPECIALS_BY_ID[s.id].minLevel) out.push({ id: s.id, p, level: s.level });
+      }
+    }
+    return out;
+  }
+
+  /** Why `side`'s coach can't call `p`'s special now (specials.md, the tray's reason), or null when he can. */
+  private refusalFor(side: Side, id: SpecialId, p: Player): string | null {
+    const ph = this.phase;
+    const live = !this.finished && (ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck');
+    const ahead = ph.kind === 'play' || ph.kind === 'tackle' ? 1 : 0;
+    const at = ph.kind === 'ruck' ? this.mark : this.ballPos();
+    return specialRefusal(id, {
+      live,
+      attacking: this.attacking === side,
+      fielded: this.onField(p) && p.subFor === null,
+      fit: !p.hurt,
+      spentIn: this.spentIn(side, p.key, id),
+      called: this.pendingSpecial[side] !== null,
+      playTaken: this.playUsed[side] || this.pendingPlay[side] !== null,
+      play: this.playFacts(side, 'ptb', ahead),
+      fromPostsM: Math.abs(at.y - MID_Y),
+    });
+  }
+
+  /** `side`'s specials as the tray shows them: each man holding one on the field now, and why it can't go (null: it can). */
+  specialsOf(side: Side): SpecialTile[] {
+    if (SPECIALS.on <= 0) return [];
+    const pending = this.pendingSpecial[side];
+    return this.specialMen(side).map(({ id, p, level }) => ({
+      id, slot: p.slot, key: p.key, name: p.name, level,
+      why: pending && pending.key === p.key && pending.id === id ? 'called' : this.refusalFor(side, id, p),
+      pending: !!pending && pending.key === p.key && pending.id === id,
+    }));
+  }
+
+  /** Why `side` can't call `id` for the man in `slot` now, or null. With no slot, the first man holding it. */
+  specialRefusalFor(side: Side, id: SpecialId | undefined, slot?: number): string | null {
+    if (SPECIALS.on <= 0) return 'not on';
+    const men = this.specialMen(side).filter((m) => (id === undefined || m.id === id) && (slot === undefined || m.p.slot === slot));
+    if (men.length === 0) return 'nobody has it';
+    let why: string | null = 'nobody has it';
+    for (const m of men) {
+      why = this.refusalFor(side, m.id, m.p);
+      if (why === null) return null;
+    }
+    return why;
+  }
+
+  /** The special `side`'s coach called and the sim is waiting to run, or null (the tray's lit tile). */
+  pendingSpecialOf(side: Side): { id: SpecialId; slot: number } | null {
+    const p = this.pendingSpecial[side];
+    return p ? { id: p.id, slot: p.slot } : null;
+  }
+
+  /**
+   * The coach calls a special (rule 4): it waits for the next play-the-ball and takes the
+   * set's play, not the set's call. Returns why not, or null when it is made.
+   */
+  protected callSpecial(side: Side, id: SpecialId | undefined, slot: number | undefined): string | null {
+    const why = this.specialRefusalFor(side, id, slot);
+    if (why) return why;
+    const m = this.specialMen(side).find((x) => (id === undefined || x.id === id) && (slot === undefined || x.p.slot === slot) && this.refusalFor(side, x.id, x.p) === null)!;
+    this.cancelRuckDecision();
+    this.pendingSpecial[side] = { id: m.id, slot: m.p.slot, key: m.p.key };
+    this.playUsed[side] = true;
+    this.emit('coach-call', `${this.names[side]} coach calls ${SPECIALS_BY_ID[m.id].name}`, m.p);
+    this.events[this.events.length - 1]!.detail = `special:${m.id}`;
+    return null;
+  }
+
+  /**
+   * Who runs a special at this play-the-ball, and who called it: the coach's waiting call
+   * if his man can take the ball here, else the rule (pickAutoSpecial: a side not held
+   * whenever it may, a held side in the last quarter of the half). Posts charge is the
+   * only special yet. A read: no roll, nothing changed.
+   */
+  private specialAtRelease(launcher: Player): { prop: Player; id: SpecialId; byCoach: boolean } | null {
+    const side = launcher.side;
+    if (PLAYS.on <= 0 || POSTS_CHARGE.on <= 0) return null;
+    const pending = this.pendingSpecial[side];
+    if (pending) {
+      const prop = this.propInSupport(launcher);
+      return prop && prop.key === pending.key ? { prop, id: pending.id, byCoach: true } : null;
+    }
+    // The rule keeps today's limits: no play, no coach's attack call, no control pending this set.
+    if (this.playUsed[side] || this.pendingPlay[side] || this.pendingControl[side] || this.callState[side].attack) return null;
+    const chances: SpecialChance[] = this.specialMen(side).map(({ id, p }) => ({
+      id, slot: p.slot, key: p.key,
+      refusal: this.spentIn(side, p.key, id) !== null ? 'used' : this.propInSupport(launcher) === p ? null : 'not here',
+    }));
+    const late = lateInHalf(this.half, this.length.halves, this.clockTicks * TICK_S, this.length.halfMinutes * 60);
+    const pick = pickAutoSpecial(chances, { held: this.specialsHeld[side], late });
+    return pick ? { prop: this.at(side, pick.slot), id: pick.id, byCoach: false } : null;
+  }
+
   protected launchSignature(launcher: Player): boolean {
+    if (SPECIALS.on > 0) {
+      const at = this.specialAtRelease(launcher);
+      if (!at) return false;
+      this.pendingSpecial[at.prop.side] = null;
+      this.spend(at.prop, at.id);
+      this.beginScript(launcher, POSTS_CHARGE_PLAY, 'star', at.prop.body.pos.y < MID_Y ? 1 : -1, [at.prop], { id: at.id, byCoach: at.byCoach });
+      return true;
+    }
     const prop = this.postsChargeRunner(launcher);
     if (!prop) return false;
     this.signatureHalf[prop.side] = this.half;
@@ -284,7 +459,14 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     return true;
   }
 
-  private beginScript(launcher: Player, play: Play<LivePlayId>, by: ScriptedPlay['by'], ySign: 1 | -1, men: Player[]): void {
+  /** A coach's special has played out (specials.md, The verdict): the COACH tag says how. Once a run. */
+  private settleSpecial(s: ScriptedPlay, paid: boolean, how: CallHow): void {
+    if (!s.special?.byCoach || s.special.settled) return;
+    s.special.settled = true;
+    this.announcePaid(this.judge.special(s.side, s.special.id, paid, how));
+  }
+
+  private beginScript(launcher: Player, play: Play<LivePlayId>, by: ScriptedPlay['by'], ySign: 1 | -1, men: Player[], special?: { id: SpecialId; byCoach: boolean }): void {
     const side = this.attacking;
     const edge: Edge = ySign < 0 ? 'left' : 'right';
     const fit = this.fitFor(side, play, edge);
@@ -295,7 +477,8 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     this.playsRun.launched[side]++;
     if (by === 'star') this.emit('signature-play', `${caller.name} calls for the ball: ${play.name}!`, caller);
     else this.emit('set-play', by === 'half' ? `${caller.name} calls ${playTitle(play)}` : `${this.names[side]} run ${playTitle(play)}`, caller);
-    this.events[this.events.length - 1]!.detail = play.id;
+    // A special says who called it (the card, specials.md): `posts-charge:coach`, or the player himself.
+    this.events[this.events.length - 1]!.detail = special?.byCoach ? `${play.id}:coach` : play.id;
     if (by === 'coach' && play.id !== POSTS_CHARGE_PLAY.id) this.judge.make(side, 'set-play', side, this.dirOf(side), this.ballPos().x, play.id);
     this.scripted = {
       side,
@@ -311,6 +494,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       bonusFor: -1,
       bonusUsed: false,
       until: this.tick + PLAYS.scriptTicks,
+      ...(special ? { special: { id: special.id, byCoach: special.byCoach, settled: false } } : {}),
     };
     if (caller !== launcher) this.pass(launcher, caller, 0, by === 'star' ? undefined : 0);
     else {
@@ -332,6 +516,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     this.recordCutOutStop(h, 'breakdown');
     this.scripted = null;
     const title = playTitle(livePlay(s.id));
+    this.settleSpecial(s, false, 'breakdown');
     if (s.by === 'star') this.emit('signature-breakdown', `${h.name} tucks it up as ${title} breaks down`, h);
     else this.emit('play-breaks-down', `${h.name} can't find ${toward ? toward.name : 'his man'} — ${title} breaks down`, h);
     this.events[this.events.length - 1]!.detail = s.id;
@@ -350,11 +535,12 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       && this.scripted.men[0] === this.indexOf(h);
   }
 
-  /** The commentary credits the signature only for a real bust, fend or try. */
-  protected rememberSignature(h: Player): void {
+  /** The commentary credits the signature only for a real bust, fend or try (and a coach's special is paid off by it). */
+  protected rememberSignature(h: Player, how: 'bust' | 'fend' | 'try' = 'bust'): void {
     const s = this.scripted;
     if (!s || !this.chargingPosts(h) || s.signatureCredited) return;
     s.signatureCredited = true;
+    this.settleSpecial(s, true, how);
     this.emit('signature-success', `${h.name}'s ${POSTS_CHARGE_PLAY.name} comes off!`, h);
     this.events[this.events.length - 1]!.detail = s.id;
   }
@@ -368,7 +554,10 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       const signaturePassEnded = s.by === 'star' && (this.ball.kind === 'flight' && this.ball.receiver !== s.men[0]
         || this.ball.kind === 'held' && this.ball.by !== s.men[0]);
       if ((!wrestle && this.phase.kind !== 'play') || this.attacking !== s.side || this.ball.kind === 'loose'
-        || (this.ball.kind === 'flight' && this.ball.via === 'kick') || signaturePassEnded || this.tick > s.until) this.scripted = null;
+        || (this.ball.kind === 'flight' && this.ball.via === 'kick') || signaturePassEnded || this.tick > s.until) {
+        this.settleSpecial(s, false, this.attacking !== s.side || this.ball.kind === 'loose' ? 'lost' : 'held');
+        this.scripted = null;
+      }
     }
     if (this.tucked >= 0 && this.phase.kind !== 'play') this.tucked = -1;
   }

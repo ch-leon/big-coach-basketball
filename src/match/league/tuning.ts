@@ -39,6 +39,7 @@ import { LAPSE } from './lapse';
 import { SCUFFLE } from './scuffle';
 import { BIN } from './sinbin';
 import { PLAYS, POSTS_CHARGE } from './plays';
+import { SPECIALS } from './specials';
 import { DIFFICULTIES, DIFFICULTY } from '../../config';
 
 /**
@@ -108,6 +109,7 @@ export const KNOBS = {
   scuffle: SCUFFLE,
   plays: PLAYS,
   postsCharge: POSTS_CHARGE,
+  specials: SPECIALS,
   difficulty: DIFFICULTY_EDGE,
   balanceFixture: BALANCE_FIXTURE,
 } as const;

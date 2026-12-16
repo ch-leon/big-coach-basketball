@@ -352,7 +352,7 @@ export abstract class LiveContact extends LivePenalties {
         this.burst(c);
         return;
       case 'fend':
-        this.rememberSignature(c);
+        this.rememberSignature(c, 'fend');
         this.emit('fend', `${c.name} palms off ${t.name}`, c, credit);
         if (tr.credit.fend?.id === 'finisher') this.tagFinish('fend',c,t);
         this.tagDuel(c, t);
@@ -724,7 +724,7 @@ export abstract class LiveContact extends LivePenalties {
     this.concededRun[other(scorer.side)]++;
     this.concededRun[scorer.side] = 0;
     this.points[scorer.side] += bonus ? NINES.bonusTryPoints : NINES.tryPoints;
-    this.rememberSignature(scorer);
+    this.rememberSignature(scorer, 'try');
     this.emit('try', bonus ? `TRY! ${scorer.name} goes round under the posts — five points for ${this.names[scorer.side]}` : `TRY! ${scorer.name} dives over for ${this.names[scorer.side]}`, scorer);
     if (bonus) this.events[this.events.length - 1]!.detail = 'bonus';
     // Dive and slide, then up to celebrate on the spot — he stays put until the restart.

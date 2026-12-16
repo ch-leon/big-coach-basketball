@@ -25,6 +25,10 @@ import { LiveSim, type LiveOptions, type PlanInput } from '../league/live';
 import { MatchRecorder, type MatchClock, type MatchRunReply, type RunMatchOptions } from '../league/match';
 import { callIsBench, callIsPenalty, callResultText, type CallInput, type CallVerdict, type CoachCall } from '../league/calls';
 import type { PlayId } from '../../data/plays';
+import type { SpecialId } from '../../data/specials';
+import { SPECIALS } from '../league/specials';
+import type { SpecialTile } from '../league/live/setPlays';
+import { SPECIAL_CARD_MS, specialOfEvent } from './specialCard';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
@@ -302,6 +306,11 @@ export interface LivePlaybackOptions {
   onCallResult?: (v: CallVerdict) => void;
   /** The coach's set play came off (#825): a brief zoom. Reduced motion is the scene's to drop. */
   onPlayPayoff?: (how: PlayHit) => void;
+  /**
+   * A special fired (specials.md): every side's, whoever called it, as it happens on
+   * screen (not a skipped or resumed stretch). The scene shows the player's card.
+   */
+  onSpecial?: (s: { side: Side; slot: number; name: string; who?: string; id: SpecialId; byCoach: boolean; tick: number }) => void;
   /** A resumed match: reconstruct the current view at this tick before the player takes over. */
   resumeAt?: number;
   /** A call, a plan change, the periodic write, Save & exit, or the app going to the background. False when the write did not land. */
@@ -356,6 +365,10 @@ export class LivePlayback {
   /** Skip has posted the match elsewhere and waits for its result (N10.4). */
   private awaitingSkip = false;
   private now = 0;
+  /** A special's card is up (specials.md): the playback holds at ×1 for this many more real ms. */
+  private specialHoldMs = 0;
+  /** Whether the coach's specials are held for him now (the last marker this playback wrote). */
+  private specialsHeld = false;
   private closeupUntil = 0;
   private readonly plans: PlanInput[];
   /** Tick last written to the resume record (calls, hide, the periodic write, Save & exit). */
@@ -396,6 +409,13 @@ export class LivePlayback {
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
     this.simOpts = simOpts;
+    // The coach's specials wait for his call in a match he is watching (specials.md, rule 7): a marker in the
+    // call list, so a resume, a replay, Skip and a Flag code all play them the same. A resumed match brings its own.
+    const marked = opts.calls.some((c) => c.side === opts.coachSide && (c.call === 'specials-held' || c.call === 'specials-auto'));
+    if (opts.coachSide && SPECIALS.on > 0 && !opts.resumeAt && !marked && opts.coachCallsOn?.() !== false) {
+      opts.calls.unshift({ tick: 1, side: opts.coachSide, call: 'specials-held' });
+    }
+    this.specialsHeld = this.lastSpecialsMarker() === 'specials-held';
     this.factory = (seed) => opts.scenario?.create(seed, simOpts) ?? new LiveSim(home, away, seed, simOpts);
     // Over the kick's trail, under the pop-ups. Built before a resume steps the sim, which clears it.
     this.traits = new TraitLayer(scene, DEPTH_POPUP - 0.5);
@@ -560,6 +580,41 @@ export class LivePlayback {
     this.showClock();
     this.persistProgress();
     if (this.runner.finished) this.finish();
+  }
+
+  /** The coach's side's last specials marker in the call list, or null. */
+  private lastSpecialsMarker(): 'specials-held' | 'specials-auto' | null {
+    for (let i = this.opts.calls.length - 1; i >= 0; i--) {
+      const c = this.opts.calls[i]!;
+      if (c.side === this.opts.coachSide && (c.call === 'specials-held' || c.call === 'specials-auto')) return c.call;
+    }
+    return null;
+  }
+
+  /** From the next tick the coach's specials wait for him (`held`) or the rule calls them (Skip, calls switched off). */
+  private markSpecials(held: boolean): void {
+    const side = this.opts.coachSide;
+    if (!side || held === this.specialsHeld || SPECIALS.on <= 0) return;
+    this.specialsHeld = held;
+    this.opts.calls.push({ tick: this.runner.tick + 1, side, call: held ? 'specials-held' : 'specials-auto' });
+  }
+
+  /** `side`'s specials as the tray shows them (specials.md): the man, the move, and why not now. A tap this tick shows as called. */
+  specialsOf(side: Side): SpecialTile[] {
+    const queued = this.opts.calls.find((c) => c.tick > this.runner.tick && c.side === side && c.call === 'special');
+    return this.sim.specialsOf(side).map((t) => (queued && queued.slot === t.slot && queued.special === t.id ? { ...t, why: 'called', pending: true } : queued ? { ...t, why: t.why ?? 'called' } : t));
+  }
+
+  /** The coach calls `id` for the man in `slot`: it takes effect on the next tick and waits for the play-the-ball. Returns why not, or null. */
+  callSpecial(side: Side, id: SpecialId, slot: number): string | null {
+    if (this.finishEmitted || this.awaitingSkip) return 'full time';
+    if (this.opts.calls.some((c) => c.tick > this.runner.tick && c.side === side && c.call === 'special')) return 'called';
+    const why = this.sim.specialRefusalFor(side, id, slot);
+    if (why) return why;
+    this.opts.calls.push({ tick: this.runner.tick + 1, side, call: 'special', special: id, slot });
+    this.persistProgress();
+    if (this.opts.fixture && side === this.opts.coachSide) bus.emit('match:coach-called', { fixture: this.opts.fixture });
+    return null;
   }
 
   /** Why `side`'s coach can't make `call` now, or null (#73). A set play (#326) names the play. */
@@ -805,7 +860,7 @@ export class LivePlayback {
   /** The key moment's cap (or the open tray's), when the match is playing on screen. */
   private keyCap(): number | null {
     if (this.skipping || this.awaitingSkip || this.finishEmitted) return null;
-    if (this.callsOpen) return KEY_MOMENT_SPEED;
+    if (this.callsOpen || this.specialHoldMs > 0) return KEY_MOMENT_SPEED;
     if (!this.opts.keyMoments?.()) return null;
     return this.keyMoments.cap(this.runner.cur.clock, NINES.halfMinutes);
   }
@@ -870,6 +925,9 @@ export class LivePlayback {
    */
   skip(onFailure?: () => void): void {
     if (this.finishEmitted || this.awaitingSkip) return;
+    // A skipped stretch: the rule calls the coach's specials from here (specials.md, rule 7).
+    this.markSpecials(false);
+    this.specialHoldMs = 0;
     this.releaseScrum();
     this.abortReplay();
     this.opts.voice?.stop();
@@ -981,6 +1039,9 @@ export class LivePlayback {
     }
     const r = this.runner;
     if (this.heldScrum && this.opts.coachCallsOn?.() === false) this.leaveScrumToHalfback();
+    // Calls switched off mid-match hand the coach's specials to the rule; switched back on, they wait for him again.
+    if (this.opts.coachSide && !this.awaitingSkip && !this.finishEmitted) this.markSpecials(this.opts.coachCallsOn?.() !== false);
+    if (this.specialHoldMs > 0) this.specialHoldMs = Math.max(0, this.specialHoldMs - deltaMs);
     this.applyPace(deltaMs);
     r.update(deltaMs);
     this.opts.voice?.flush();
@@ -1146,6 +1207,13 @@ export class LivePlayback {
         if (cue?.tier && playImpact(cue.tier, { runner: this.runner, camera: this.scene.cameras.main })) this.closeupUntil = this.now + CLOSEUP_MS;
         this.contest.note(e, cur);
         if (this.opts.keyMoments?.()) this.keyMoments.note(e);
+        // A special fired: the player's card, whoever called it, and the match eased to ×1 while it is up.
+        const special = e.kind === 'signature-play' && !restoring ? specialOfEvent(e.detail) : null;
+        if (special && e.side !== undefined && e.slot !== undefined && SPECIALS.on > 0) {
+          this.specialHoldMs = SPECIAL_CARD_MS;
+          const who = cur.players.find((q) => q.side === e.side && q.slot === e.slot)?.who;
+          this.opts.onSpecial?.({ side: e.side, slot: e.slot, name: e.player ?? '', ...(who ? { who } : {}), id: special.id, byCoach: special.byCoach, tick: e.tick });
+        }
       }
       // Rebuild the commentator's match memory through a resume or Skip.
       const said = this.commentator.said(e, cur.score, cur.clock?.minute, cur.ball.y);

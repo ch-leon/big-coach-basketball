@@ -124,7 +124,8 @@ it('restores a late match quietly, then delivers the same live events, commentar
   const [savedCalls, savedTick, , , savedSpeed] = structuredClone(save.mock.lastCall!);
   expect(savedTick).toBe(baseline.tick);
   expect(savedSpeed).toBe(8);
-  expect(savedCalls).toHaveLength(1);
+  // The hit-up, after the marker that holds the coach's specials for his call (specials.md).
+  expect(savedCalls).toEqual([{ tick: 1, side: 'home', call: 'specials-held' }, expect.objectContaining({ side: 'home', call: 'hit-up' })]);
   const recorded = baseline.recordedEvents.slice();
   // Read the score off the uninterrupted game, so an engine revision doesn't re-pin it.
   expect(recorded.filter(e => e.kind === 'try').length).toBeGreaterThan(1);
@@ -266,8 +267,8 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   watchUntil(watched, () => watched.tick >= 4_000);
   expect(watched.saveProgress()).toBe(true);
   const [calls, resumeAt] = structuredClone(save.mock.lastCall!);
-  expect(calls).toEqual([expect.objectContaining({ side: 'home', call: 'hit-up' })]);
-  expect(calls[0]!.tick).toBeLessThan(resumeAt);
+  expect(calls).toEqual([{ tick: 1, side: 'home', call: 'specials-held' }, expect.objectContaining({ side: 'home', call: 'hit-up' })]);
+  expect(calls[1]!.tick).toBeLessThan(resumeAt);
   watched.destroy();
   const result = runMatch(home, away, { seed, weather: 'clear', goldenPoint: true, calls: [...calls] });
   expect(result.calls?.made[0]).toBe(1);
@@ -295,6 +296,7 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true });
   expect(word('.nrl-mo-score')).toBe(`${result.homeScore} – ${result.awayScore}`);
   expect(skipElsewhere).toHaveBeenCalledTimes(route === 'worker' ? 1 : 0);
-  if (route === 'worker') expect(skipElsewhere.mock.lastCall![0].opts.calls).toEqual(calls);
+  // Skip hands the coach's specials back to the rule (specials.md), so the worker plays them as the rule would.
+  if (route === 'worker') expect(skipElsewhere.mock.lastCall![0].opts.calls).toEqual([...calls, expect.objectContaining({ side: 'home', call: 'specials-auto' })]);
   pb.destroy();
 });

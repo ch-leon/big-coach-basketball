@@ -1,0 +1,25 @@
+{
+  "name": "specials",
+  "description": "Specials slice 1 (#1580): what does it do to a side when its coach calls Posts charge at the first legal tick, against the same men timing it by rule? Even sides with Wrecking Ball II on every prop (starters and bench). Rule-timed: both sides launch it whenever the rule finds it on (today's Posts charge). Coach-called: the home side holds its specials and calls Posts charge the first tick it is legal, and the rule runs it late in a half if he never does. 200 seeds both ways, so a home row is the side's own win rate.",
+  "seeds": 200,
+  "scenarios": [
+    {
+      "name": "WB props, rule-timed",
+      "track": "home", "bothWays": true,
+      "home": { "rating": 60, "positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] } },
+      "away": { "rating": 60, "positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] } }
+    },
+    {
+      "name": "WB props, home calls it",
+      "track": "home", "bothWays": true,
+      "home": { "rating": 60, "positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] } },
+      "away": { "rating": 60, "positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] } },
+      "calls": { "home": [{ "call": "special", "special": "posts-charge" }] }
+    },
+    {
+      "name": "even 60 v 60, no specials",
+      "track": "home", "bothWays": true,
+      "home": { "rating": 60 }, "away": { "rating": 60 }
+    }
+  ]
+}
