@@ -81,26 +81,39 @@ export function drawSpectator(shirt: number, look: number, view: CrowdView, fram
   const rect = (x: number, y: number, w: number, h: number, c: number): void => b.fillRect(x, y, w, h, c);
   // Keep team colours recognizable while reducing the high-contrast shirt blocks
   // that compete with the match at small screen sizes.
-  const shirtShade = shade(shirt, 0.82);
-  const shirtLight = mix(shirt, 0xffffff, 0.12);
+  const fabric = mix(shirt, 0x686273, 0.19);
+  const shirtShade = shade(fabric, 0.78);
+  const shirtLight = mix(fabric, 0xd8c9bc, 0.16);
+  const trim = mix(gear, fabric, 0.58);
   const skinShade = shade(f.skin, 0.78);
+  const skinLight = mix(f.skin, 0xffe2bf, 0.2);
+  const faceInk = mix(OUTLINE, skinShade, 0.24);
   const front = view === 'front';
   // The groan hunches the head down into the shoulders; looking up tips it back a row.
   const hy = frame === 3 ? 8 : frame === 4 ? 4 : 5; // head top
   const ty = 16; // shoulders
 
-  // Torso: shoulders to waist, lit left, shaded right.
-  rect(2, ty, 12, CROWD_BASE - ty + 1, shirt);
-  rect(3, ty, 10, 1, shirtLight);
-  rect(12, ty + 1, 2, CROWD_BASE - ty, shirtShade);
-  rect(2, CROWD_BASE - 1, 12, 2, shirtShade);
-  if (front) {
-    // A collar, and a stripe of the other colour across the chest of a team shirt reads at a glance.
-    px(7, ty, skinShade);
-    px(8, ty, skinShade);
+  // Tapered shoulders, fabric folds and different necklines.
+  rect(3, ty, 10, CROWD_BASE - ty + 1, fabric);
+  rect(2, ty + 2, 12, CROWD_BASE - ty - 1, fabric);
+  rect(4, ty, 8, 1, shirtLight);
+  rect(12, ty + 2, 2, CROWD_BASE - ty - 1, shirtShade);
+  rect(3, CROWD_BASE, 10, 1, shirtShade);
+  rect(6, Math.min(hy + 9, ty - 2), 4, 3, skinShade);
+  rect(6, ty + 1, 4, 1, trim);
+  if (front && f.top === 'long') {
+    rect(5, ty + 3, 6, 1, trim);
+    rect(5, ty + 5, 6, 1, trim);
+  } else if (f.top === 'cap' || f.top === 'short') {
+    rect(4, ty + 3, 8, 2, trim);
+  } else if (f.top === 'beanie') {
+    rect(5, ty + 2, 1, 6, trim);
+    rect(10, ty + 2, 1, 6, trim);
+  } else if (front) {
+    rect(9, ty + 3, 2, 2, shirtLight);
   }
-  // Neck.
-  rect(6, hy + 10, 4, ty - hy - 10, skinShade);
+  px(6, ty + 7, shirtShade);
+  px(10, ty + 8, shirtShade);
 
   // Head: 10 wide, 10 tall, rounded.
   const headY = hy;
@@ -108,24 +121,36 @@ export function drawSpectator(shirt: number, look: number, view: CrowdView, fram
   rect(4, headY, 8, 10, f.skin);
   rect(12, headY + 2, 1, 6, skinShade);
   rect(5, headY + 9, 6, 1, skinShade);
+  const glasses = mix(OUTLINE, skinShade, 0.42);
   if (front) {
-    // Eyes (up for a bomb, shut for a groan) and a mouth (open for a cheer).
     const ey = headY + (frame === 4 ? 4 : 5);
     if (frame === 3) {
-      rect(5, ey + 1, 2, 1, OUTLINE);
-      rect(9, ey + 1, 2, 1, OUTLINE);
+      rect(5, ey + 1, 2, 1, faceInk);
+      rect(9, ey + 1, 2, 1, faceInk);
     } else {
-      rect(5, ey, 1, 2, OUTLINE);
-      rect(10, ey, 1, 2, OUTLINE);
+      px(5, ey, faceInk);
+      px(10, ey, faceInk);
+      px(7, ey + 1, skinLight);
+      px(4, ey + 2, skinShade);
+      px(11, ey + 2, skinShade);
+      if (f.top === 'bald') {
+        rect(4, ey - 1, 3, 1, glasses);
+        rect(9, ey - 1, 3, 1, glasses);
+        rect(7, ey, 2, 1, glasses);
+      }
     }
-    const shout = frame === 1 || frame === 2;
-    if (shout || frame === 4) rect(7, headY + 7, 2, 2, 0x5a1f22);
-    else rect(7, headY + 8, 2, 1, skinShade);
+    if (frame === 1 || frame === 2 || frame === 4) {
+      rect(7, headY + 7, 2, 2, faceInk);
+    } else {
+      rect(7, headY + 8, 2, 1, skinShade);
+    }
   }
   // Hair and headwear.
   const hairShade = shade(f.hair, 0.7);
   const hairLight = mix(f.hair, 0xf6dcc2, 0.25);
   const back = !front;
+  const gearFabric = mix(gear, 0x686273, 0.2);
+  const gearLight = mix(gearFabric, 0xd8c9bc, 0.24);
   switch (f.top) {
     case 'short':
       rect(4, headY - 1, 8, 3, f.hair);
@@ -133,6 +158,7 @@ export function drawSpectator(shirt: number, look: number, view: CrowdView, fram
       rect(3, headY + 2, 1, 3, f.hair);
       rect(12, headY + 2, 1, 2, hairShade);
       rect(5, headY - 1, 3, 1, hairLight);
+      px(6, headY + 1, hairLight);
       if (back) {
         rect(3, headY, 10, 8, f.hair);
         rect(4, headY + 8, 8, 1, hairShade);
@@ -146,25 +172,30 @@ export function drawSpectator(shirt: number, look: number, view: CrowdView, fram
       rect(5, headY - 1, 3, 1, hairLight);
       if (back) {
         rect(3, headY, 10, 12, f.hair);
-        rect(3, headY + 2, 2, 8, hairLight);
+        rect(4, headY + 2, 1, 8, hairLight);
+        rect(10, headY + 5, 1, 6, hairShade);
       }
       break;
     case 'cap':
-      rect(3, headY - 1, 10, 4, gear);
-      rect(4, headY - 2, 8, 1, gear);
-      rect(5, headY - 2, 3, 1, mix(gear, 0xffffff, 0.3));
-      rect(12, headY, 1, 3, shade(gear, 0.7));
-      if (front) rect(2, headY + 3, 12, 1, shade(gear, 0.6)); // brim
-      else { // strap
+      rect(3, headY - 1, 10, 4, gearFabric);
+      rect(4, headY - 2, 8, 1, gearFabric);
+      rect(5, headY - 2, 3, 1, gearLight);
+      rect(12, headY, 1, 3, shade(gearFabric, 0.7));
+      if (front) {
+        rect(4, headY + 3, 10, 1, shade(gearFabric, 0.6));
+        rect(7, headY, 2, 2, gearLight);
+      } else { // strap
         rect(3, headY + 3, 10, 5, f.hair);
-        rect(6, headY + 2, 4, 1, shade(gear, 0.6));
+        rect(6, headY + 2, 4, 1, shade(gearFabric, 0.6));
       }
       break;
     case 'beanie':
-      rect(3, headY - 2, 10, 5, gear);
-      rect(4, headY - 3, 8, 1, gear);
-      rect(7, headY - 4, 2, 1, 0xf2f0ea); // pom-pom
-      rect(3, headY + 2, 10, 1, shade(gear, 0.7)); // the fold
+      rect(3, headY - 2, 10, 5, gearFabric);
+      rect(4, headY - 3, 8, 1, gearFabric);
+      rect(7, headY - 4, 2, 1, gearLight); // pom-pom
+      rect(3, headY + 2, 10, 1, shade(gearFabric, 0.7)); // the fold
+      px(5, headY, gearLight);
+      px(8, headY, gearLight);
       if (back) rect(3, headY + 3, 10, 5, f.hair);
       break;
     case 'curls':
@@ -187,7 +218,7 @@ export function drawSpectator(shirt: number, look: number, view: CrowdView, fram
   }
   if (frame === 3 && front) {
     // Head bowed: the crown to the camera, the face down out of sight but for the shut eyes.
-    const crown = f.top === 'cap' || f.top === 'beanie' ? gear : f.top === 'bald' ? mix(f.skin, 0xffffff, 0.12) : f.hair;
+    const crown = f.top === 'cap' || f.top === 'beanie' ? gearFabric : f.top === 'bald' ? mix(f.skin, 0xffffff, 0.12) : f.hair;
     rect(3, headY - 1, 10, 5, crown);
     rect(4, headY - 2, 8, 1, crown);
     rect(5, headY - 1, 3, 1, mix(crown, 0xffffff, 0.2));
@@ -198,45 +229,64 @@ export function drawSpectator(shirt: number, look: number, view: CrowdView, fram
     px(13, headY + 5, skinShade);
   }
 
-  // Arms.
-  const sleeve = (x: number, y: number, h: number): void => rect(x, y, 2, h, shirtShade);
-  const hand = (x: number, y: number): void => rect(x, y, 2, 2, f.skin);
-  const upArm = (x: number): void => {
-    sleeve(x, ty - 3, 4);
-    rect(x, 4, 2, ty - 7, f.skin);
-    rect(x, 2, 2, 2, mix(f.skin, 0xffffff, 0.15));
+  // Sleeves join the torso; bent elbows and broad hands carry the gesture.
+  const sleeve = (x: number, y: number, h: number): void => rect(x, y, 3, h, shirtShade);
+  const hand = (x: number, y: number): void => {
+    rect(x, y, 2, 2, f.skin);
+    px(x, y, skinLight);
+  };
+  const upArm = (left: boolean, fistY: number): void => {
+    const shoulder = left ? 2 : 11;
+    const elbow = left ? 1 : 13;
+    sleeve(shoulder, ty - 2, 5);
+    rect(elbow, fistY + 2, 2, ty - fistY - 3, skinShade);
+    rect(elbow, fistY + 2, 1, ty - fistY - 4, f.skin);
+    rect(elbow - (left ? 0 : 1), fistY, 3, 3, f.skin);
+    px(elbow, fistY, skinLight);
   };
   switch (frame) {
-    case 1: // both arms up
-      upArm(0);
-      upArm(14);
+    case 1:
+      upArm(true, 2);
+      upArm(false, 3);
       break;
-    case 2: // the near arm up, the other in his lap
-      upArm(14);
+    case 2:
+      upArm(false, 2);
       sleeve(1, ty + 1, 6);
       hand(3, ty + 7);
       break;
-    case 3: // hands clasped on his bowed head, elbows out
-      sleeve(0, ty - 2, 3);
-      sleeve(14, ty - 2, 3);
-      rect(0, headY + 2, 2, ty - headY - 4, f.skin);
-      rect(14, headY + 2, 2, ty - headY - 4, f.skin);
-      rect(1, headY, 4, 2, f.skin);
-      rect(11, headY, 4, 2, f.skin);
-      rect(5, headY - 1, 6, 1, f.skin);
+    case 3:
+      sleeve(1, ty - 1, 5);
+      sleeve(12, ty - 1, 5);
+      rect(1, headY + 3, 2, ty - headY - 2, skinShade);
+      rect(13, headY + 3, 2, ty - headY - 2, skinShade);
+      rect(2, headY + 1, 4, 3, f.skin);
+      rect(10, headY + 1, 4, 3, f.skin);
+      px(4, headY, skinLight);
+      px(11, headY, skinLight);
       break;
-    case 5: // clapping in front of his chest
+    case 5:
       sleeve(1, ty + 1, 4);
-      sleeve(13, ty + 1, 4);
-      rect(3, ty + 4, 4, 2, f.skin);
-      rect(9, ty + 4, 4, 2, f.skin);
-      rect(7, ty + 2, 2, 3, mix(f.skin, 0xffffff, 0.2));
+      sleeve(12, ty + 1, 4);
+      if (front) {
+        rect(3, ty + 4, 10, 2, skinShade);
+        rect(6, ty + 2, 4, 3, f.skin);
+        px(7, ty + 2, skinLight);
+        px(9, ty + 3, skinLight);
+      } else {
+        // Fingers peek past the shoulders. The contact point is beyond the body.
+        rect(1, ty - 3, 2, 6, skinShade);
+        rect(13, ty - 3, 2, 6, skinShade);
+        hand(1, ty - 4);
+        hand(13, ty - 4);
+      }
       break;
-    default: // in his lap
+    default:
       sleeve(1, ty + 1, 6);
-      sleeve(13, ty + 1, 6);
-      hand(3, ty + 7);
-      hand(11, ty + 7);
+      sleeve(12, ty + 1, 6);
+      if (front) {
+        hand(3, ty + 7);
+        hand(11, ty + 7);
+      }
   }
   b.outline(OUTLINE);
   return b;
@@ -399,7 +449,7 @@ export const WAVE_BAND = 0.045;
  * cheering when his side is hyped (jump → arms up → wave, phase-staggered so the stand
  * ripples); hands on head when his side has just been hurt; heads up while the ball is
  * high; on his feet clapping when the ground rises; else the idle shuffle and the odd
- * wave. WHO reacts is mostly stable per seat (a little per-tick jitter), so a bay fills
+ * wave. WHO reacts is mostly stable per seat (a little jitter over several ticks), so a bay fills
  * as the mood rises and empties as it decays rather than flickering at random.
  */
 export function crowdPose(seatR: number, side: 'home' | 'away' | null, tick: number, mood: CrowdMood, along = 0): CrowdPose {
@@ -410,20 +460,24 @@ export function crowdPose(seatR: number, side: 'home' | 'away' | null, tick: num
     if (d < WAVE_BAND * 2) return 8;
   }
   const hype = side === 'home' ? mood.home : side === 'away' ? mood.away : Math.max(mood.home, mood.away) * 0.4;
-  const roll = noise2(id, 3, 3) * 0.85 + noise2(id, tick, 3) * 0.15;
+  const roll = noise2(id, 3, 3) * 0.9 + noise2(id, Math.floor((tick + id % 5) / 4), 3) * 0.1;
   if (hype > 0 && roll < cheerShare(hype)) {
-    if (hype >= 0.5) {
-      const beat = (tick + id) % 3;
-      return beat === 0 ? 3 : beat === 1 ? 2 : 4;
-    }
-    return (tick + id) % 2 === 0 ? 2 : 4;
+    // Each fan holds a gesture for a beat, with different gaps between hops.
+    const period = 5 + Math.floor(noise2(id, 4, 3) * 4);
+    const beat = (tick + Math.floor(noise2(id, 7, 3) * period)) % period;
+    if (hype >= 0.5 && beat === 0) return 3;
+    if (beat <= 2) return 2;
+    return 4;
   }
   const g = mood.groan;
   const groan = !g ? 0 : side === 'home' ? g.home : side === 'away' ? g.away : Math.max(g.home, g.away) * 0.3;
   if (groan > 0 && noise2(id, 5, 7) < Math.min(1, groan * 1.1)) return 5;
   if ((mood.up ?? 0) > 0 && noise2(id, 6, 7) < (mood.up ?? 0) * 0.9) return 6;
-  if ((mood.rise ?? 0) > 0 && noise2(id, 8, 7) < (mood.rise ?? 0)) return (tick + id) % 2 === 0 ? 7 : 8;
-  const idle = noise2(id, tick >> 1, 11);
+  if ((mood.rise ?? 0) > 0 && noise2(id, 8, 7) < (mood.rise ?? 0)) {
+    const period = 3 + Math.floor(noise2(id, 8, 11) * 3);
+    return (tick + id % 11) % period === 0 ? 7 : 8;
+  }
+  const idle = noise2(id, (tick + id % 7) >> 1, 11);
   if (idle < IDLE_WAVE) return 4;
   return idle < IDLE_WAVE + IDLE_BOB ? 1 : 0;
 }

@@ -134,11 +134,16 @@ describe('crowd liveliness (GitHub #16)', () => {
     expect(standing(0.95)).toBeGreaterThan(0.95);
   });
 
-  it('try celebrations cycle jump / arms-up / wave, staggered across the bay', () => {
+  it('try celebrations hold gestures and stagger jumps with different periods', () => {
     const hyped = { home: 1, away: 0 };
-    const r = 0.4242;
-    const cycle = [0, 1, 2].map((t) => crowdPose(r, 'home', t, hyped));
-    expect(new Set(cycle)).toEqual(new Set([2, 3, 4]));
+    const cycles = seatsR.map((r) => Array.from({ length: 16 }, (_, tick) => crowdPose(r, 'home', tick, hyped)));
+    expect(cycles.every((cycle) => new Set(cycle).size === 3)).toBe(true);
+    expect(cycles.every((cycle) => cycle.some((pose, tick) => pose === cycle[tick + 1]))).toBe(true);
+    const jumpIntervals = cycles.map((cycle) => {
+      const firstJump = cycle.indexOf(3);
+      return cycle.indexOf(3, firstJump + 1) - firstJump;
+    });
+    expect(new Set(jumpIntervals).size).toBeGreaterThan(1);
     const atTick = seatsR.map((s) => crowdPose(s, 'home', 9, hyped));
     expect(new Set(atTick).size).toBe(3);
   });
@@ -202,6 +207,15 @@ describe('crowd scale and reactions (#641)', () => {
     expect(crowdPose(0.3, null, 1, mood, 0.5)).toBe(3);
     expect(POSE_LIFT[crowdPose(0.3, null, 1, mood, 0.5 + WAVE_BAND * 1.5)]).toBeGreaterThan(0);
     expect([0, 1, 4]).toContain(crowdPose(0.3, null, 1, mood, 0.9));
+  });
+
+  it('rear spectators have a recognizable clap with hands above their shoulders', () => {
+    const seated = drawSpectator(home.jersey, 0, 'back', 0);
+    const clap = drawSpectator(home.jersey, 0, 'back', POSE_FRAME[7]);
+    for (const x of [1, 14]) {
+      expect(seated.get(x, 12).alpha).toBe(0);
+      expect(clap.get(x, 12).alpha).toBe(255);
+    }
   });
 
   it('the home flags fly when waved and hang furled otherwise', () => {

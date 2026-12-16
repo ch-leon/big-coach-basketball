@@ -128,6 +128,8 @@ What's in the game, with the PR that added each.
 
 - **Make me a prop.** In standard League, [sign a rival forward](../specs/club-mini-missions.md#make-me-a-prop) and pick a starter to teach him. Start the recruit in the second row beside his teacher, then twice at prop in four available games. He earns full fit at prop and up to +4 each in Strength and Stamina. Swap, scouting and rival tactics use the rating he takes into the match. Advance warns before automatic spending cuts the reward. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
 
+- **A livelier crowd.** Look for caps, beanies and glasses in the stands. The fans clap and jump at different times, and you can still spot the hands on heads after a costly mistake.
+
 - **Pass it on.** Choose a veteran, pupil and skill in standard League. [Two training weeks](../specs/club-mini-missions.md#pass-it-on) cost $3,000 and the pupil’s usual weekly XP. Traits names the teacher. Watch for the first credited offload, long kick or finish in commentary, the match report and the player’s Record. [#1359](https://github.com/ch-leon/nrl-sim/issues/1359)
 
 
