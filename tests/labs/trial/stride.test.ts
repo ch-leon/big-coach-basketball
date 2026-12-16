@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../../src/art/match/kit';
-import type { Facing } from '../../../src/art/prototype/player';
-import { drawCarry } from '../../../src/labs/art/chibi/carry';
+import { FOOT, WIDTH, type Facing } from '../../../src/art/prototype/player';
+import { drawCarry, reflected } from '../../../src/labs/art/chibi/carry';
 import { referenceLook } from '../../../src/labs/art/chibi/identity';
+import { ink, palette, PixelBuffer } from '../../../src/labs/art/chibi/ink';
+import { leg } from '../../../src/labs/art/chibi/limbs';
 import { carryStride, STRIDE_FRAMES } from '../../../src/labs/art/chibi/stride';
 import { drawFrame, hand, uniform } from '../../../src/labs/art/trial/frame';
 import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
@@ -10,6 +12,7 @@ import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
 const base = referenceLook('demo-978', 'prop');
 const stocky = { ...base, build: 'stocky' as const };
 const lean = { ...base, build: 'lean' as const };
+const athletic = { ...base, build: 'athletic' as const };
 const facings: Facing[] = ['front', 'side', 'back'];
 const kit = buildKit(0x263f73, 0xe43146, 'v');
 const carry: PitchPicture = {
@@ -17,6 +20,49 @@ const carry: PitchPicture = {
 };
 
 describe('chibi running builds', () => {
+  it('keeps the athletic stride on the original motion for every facing and beat', () => {
+    for (const facing of facings) {
+      for (let beat = 0; beat < STRIDE_FRAMES; beat++) {
+        expect(carryStride(athletic, facing, beat)).toEqual(carryStride(athletic, facing, beat, false));
+      }
+    }
+  });
+
+  it('mirrors the running sprite and its anchors for every build and facing', () => {
+    for (const look of [stocky, athletic, lean]) {
+      for (const facing of facings) {
+        for (let beat = 0; beat < STRIDE_FRAMES; beat++) {
+          const pose = carryStride(look, facing, beat);
+          const right = drawCarry(look, { kit, resolution: 88, facing, pose });
+          const left = drawCarry(look, { kit, resolution: 88, facing, pose, left: true });
+          const expected = reflected(right.pixels);
+          expect(left.pixels.data.every((value, index) => value === expected.data[index])).toBe(true);
+          for (const anchor of Object.keys(right.anchors) as (keyof typeof right.anchors)[]) {
+            const [x, y] = right.anchors[anchor];
+            expect(left.anchors[anchor]).toEqual([WIDTH - x, y]);
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps the stocky recovery boot above the turf through both steps', () => {
+    const colours = palette(stocky, kit);
+    const turf = 4 * FOOT;
+    for (const facing of facings) {
+      for (let beat = 0; beat < STRIDE_FRAMES; beat++) {
+        const pose = carryStride(stocky, facing, beat);
+        const recovering = beat < STRIDE_FRAMES / 2 ? pose.far : pose.near;
+        // Isolate the recovering leg so the planted cleat cannot mask a turf crossing.
+        const pixels = new PixelBuffer(4 * WIDTH, turf + 32);
+        leg(pixels, recovering, colours, stocky, false);
+        pixels.outline(ink);
+        const turfPixels = pixels.data.subarray(turf * pixels.w * 4);
+        expect(turfPixels.some((value, index) => index % 4 === 3 && value !== 0), `${facing} beat ${beat}`).toBe(false);
+      }
+    }
+  });
+
   it('drives the stocky shoulder and folds the lean heel higher with a longer free-arm swing', () => {
     for (const facing of facings) {
       const drive = carryStride(stocky, facing, 7);
