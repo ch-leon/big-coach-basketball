@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import plan from '../../../balance/plans/realism.json';
 import { measureCell } from '../../../src/match/balance/measure';
-import { cellsOf, checkPlan } from '../../../src/match/balance/plan';
+import { checkPlan } from '../../../src/match/balance/plan';
+import { cellsOf } from '../../../src/match/balance/sweep';
 
 it('shows repeat sets and a mix of finishes in the first 24 games of the default-field audit', () => {
   expect(checkPlan(plan)).toEqual([]);

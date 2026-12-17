@@ -447,7 +447,7 @@ and preserves case objects and their order within each shard.
 Run `npm run balance -- --plan balance/plans/realism.json --jobs 3`. Repeat on the
 changed engine with `--previous balance/runs/<first-run>` to print the before/after
 table. When comparing to a revision without this plan, copy the plan and the
-measurement files in `src/match/balance/{measure,report,watch}.ts` to that checkout
+measurement files in `src/match/balance/{measure,report,watch,stats,sweep}.ts` to that checkout
 first. The harness runs 500 even games and 150 each with the stronger team at home
 and away. It uses the default field and match clock.
 

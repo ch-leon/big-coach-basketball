@@ -185,7 +185,8 @@ src/
         positioning.ts     #   attack options, defensive targets, movement, legs
     view/                  # LivePlayback and the drawn layers (§6), commentary, replay
     lab/                   # /#lab dev page: teams/seed, play/pause/step/scrub, Flag
-    balance/               # balance harness: plans, measures, reports (balance/README.md)
+    balance/               # balance harness: plans, measures, reports (balance/README.md);
+                           #   sweep.ts, stats.ts and run.ts are sport-neutral (plan expansion, statistics, run loop)
   sim/                     # MatchEvent / MatchResult types, weather
   scenes/                  # BootScene, GroundsScene, MatchScene (+ art and life helpers)
   world/                   # iso math, camera, A* paths, placement, build feedback, readability
@@ -204,7 +205,7 @@ scripts/
   e2e-webkit.mjs           # WebKit layout/portrait checks; GROUPS maps sections to CI shards
   e2e-webkit/              # the sections, by shard: match/, text/, screens/, portrait/
                            #   (common.mjs: sizes, server, logging)
-  balance.ts               # the balance harness runner (npm run balance)
+  balance.ts               # the balance harness's rugby league entry (npm run balance)
 tests/                     # Vitest specs mirroring src/; tests/qa/ (corpus, soak);
                            #   tests/fixtures/saves/ (the save corpus, §4)
 docs/specs/                # per-ticket technical specs

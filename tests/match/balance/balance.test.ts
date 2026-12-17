@@ -17,10 +17,12 @@ import { PRESET_TABLES, attackPlan, defencePlan } from '../../../src/match/leagu
 import { WRESTLE } from '../../../src/match/league/wrestle';
 import { PLAYS } from '../../../src/match/league/plays';
 import { applyTuning, checkTuning, listKnobs } from '../../../src/match/league/tuning';
-import { cellsOf, checkPlan, expandVariants, type Plan } from '../../../src/match/balance/plan';
+import { checkPlan, type Plan } from '../../../src/match/balance/plan';
+import { cellsOf, expandVariants } from '../../../src/match/balance/sweep';
 import { measureCell, scenarioEdge, scenarioSides, sideSheet } from '../../../src/match/balance/measure';
 import { DIFFICULTY } from '../../../src/config';
-import { bandMark, delta, reportMarkdown } from '../../../src/match/balance/report';
+import { bandMark, reportMarkdown } from '../../../src/match/balance/report';
+import { delta } from '../../../src/match/balance/stats';
 
 const EVEN = { name: 'even', home: { rating: 60 }, away: { rating: 60 } };
 const plan = (over: Partial<Plan> = {}): Plan => ({ name: 'p', seeds: 2, minutes: 2, scenarios: [EVEN], ...over });
