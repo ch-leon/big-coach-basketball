@@ -27,8 +27,10 @@
   pointer-events: none; z-index: 2;
 }
 .nrl-btn[data-mini-comparison][data-mini-marker] { padding-inline-start: 26px; }
-.nrl-pcard[data-mini-marker]:has(> .nrl-pcard-tag)::before { content: none; }
-.nrl-pcard[data-mini-marker] > .nrl-pcard-tag::after { content: ' ⚑'; }
+/* Lineup keeps the C / K tag in the card body's badge row: the flag follows it there, clear of the portrait. */
+.nrl-pcard[data-mini-marker]:has(> .nrl-pcard-tag, > .nrl-pcard-body > .nrl-lineup-badges > .nrl-pcard-tag)::before { content: none; }
+.nrl-pcard[data-mini-marker] > .nrl-pcard-tag::after,
+.nrl-pcard[data-mini-marker] > .nrl-pcard-body > .nrl-lineup-badges > .nrl-pcard-tag::after { content: ' ⚑'; }
 @media (max-width: 760px) {
   .nrl-pitch-cards .nrl-pcard[data-mini-marker]::before { top: 0; padding: 0 2px; font-size: .625rem; }
 }

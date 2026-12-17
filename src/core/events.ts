@@ -95,7 +95,8 @@ export interface Events {
   'match:play-called': { x: number; y: number };
   /** The coach's set play came off, or broke down (#825). Presentation only. */
   'match:play-hit': { how: 'bust' | 'break' | 'try' | 'miss'; x: number; y: number };
-  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean };
+  // `whatWon` (#1585) is the trait and special tally for the report, beside the result so the result keeps its bytes.
+  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean; whatWon?: import('../sim/events').WhatWon };
   /** Structural fixture accepted once; report subscribers are presentation-only. */
   'match:committed': { fixture: Fixture; result: MatchResult };
   /** Save & exit left a live match parked: the week stays held and the club's Advance Week resumes it. */

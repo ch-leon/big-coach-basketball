@@ -223,6 +223,12 @@ const LINEUP_CSS = `
   .nrl-lineup .nrl-pcard-body:has(> .nrl-pill) .nrl-pcard-name { font-size: .75rem; line-height: 1; }
   .nrl-lineup .nrl-pcard-body:has(> .nrl-pill) .nrl-pcard-pos { font-size: .5625rem; line-height: 1; }
   .nrl-lineup .nrl-pcard-body > .nrl-pill { font-size: max(10px, .5625rem); line-height: 1.1; padding-block: 0; }
+  /* Captain, kicker and points share the same 44px pitch row: a tight third line. */
+  .nrl-lineup .nrl-pitch-cards .nrl-pcard-body:has(> .nrl-lineup-badges) { padding-block: 0; gap: 0; }
+  .nrl-lineup .nrl-pitch-cards .nrl-pcard-body:has(> .nrl-lineup-badges) .nrl-pcard-name { font-size: .75rem; line-height: 1; }
+  .nrl-lineup .nrl-pitch-cards .nrl-pcard-body:has(> .nrl-lineup-badges) .nrl-pcard-pos { font-size: .5625rem; line-height: 1; }
+  .nrl-lineup .nrl-pitch-cards .nrl-lineup-badges { gap: 1px 2px; line-height: 1; }
+  .nrl-lineup .nrl-pitch-cards .nrl-lineup-badges > :is(.nrl-pcard-tag, .nrl-squad-banked) { padding-block: 0; line-height: 1; font-size: max(9px, .5625rem); }
 }
 @media (min-width: 561px) and (max-width: 760px) and (max-height: 400px) {
   .nrl-lineup .nrl-screen-head { margin-bottom: 0; }

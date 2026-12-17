@@ -131,6 +131,33 @@ accessible labels and existing compact Card Week layouts. On the 53 × 73
 week-start mini card, keep the colour stripe, centre the surname and stamp
 the level just below the card so the text stays clear during the animation.
 
+**Player identity ([#1414](https://github.com/ch-leon/nrl-sim/issues/1414)).**
+Recruit and Card Week offers use the training shirt. After signing, Squad,
+Contracts, Lineup, the Card Week target picker, week-start level cards and
+the full-time award use the club shirt. After a transfer, the rival squad and
+details use the buyer’s colours. A rival club edit refreshes both the name
+and the strip. The kit designer passes the selected player's natural position
+to its card preview. Scripted challenge opponents without positions keep their
+ID-based build. The full-time award uses initials for rivals, missing players
+and ambiguous names. Uncollected and locked cards never show the portrait.
+
+**Kit previews ([#1415](https://github.com/ch-leon/nrl-sim/issues/1415)).**
+In the developer match trial, New Club models the default strip on the
+opening captain. Kit & colours uses the highest-rated numbered player on
+the current team sheet. Show both strips front and back, with one shared
+Front/Back control on small screens. The card wears the draft home kit
+and follows the independent portrait option. Use
+`?artTrial=88&portraitTrial=chibi` to compare all three together.
+Keep drafts out of the club registry. The fixture can select an alternate
+or a temporary clash strip without changing the saved design.
+
+Keep the captain, kicker and unspent points together in the Lineup card body.
+On narrow cards with a portrait and role or points badges, put worn gear
+above the portrait to leave room for the surname. Preserve the buttons,
+accessible labels and existing compact Card Week layouts. On the 53 × 73
+week-start mini card, keep the colour stripe, centre the surname and stamp
+the level just below the card so the text stays clear during the animation.
+
 **Promise words** say what the action does: Sign, Build, Hire, Buy, Book day,
 Joins now, Hires now, Unlocks build, Deal, Next match, Rest of season, Any week,
 On one player, Playbook; and the owned states Hired, Built, Signed, Taken · n,

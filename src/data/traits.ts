@@ -111,6 +111,18 @@ export function traitLabel(t: TraitInstance): string {
   return `${TRAITS[t.id].name} ${ROMAN[t.level]}`;
 }
 
+/** "Wrecking Ball II" → the trait and its level; a bare name ("Big Boot") is level I. Null for anything else. */
+export function traitOfLabel(label: string): TraitInstance | null {
+  for (const id of TRAIT_IDS) {
+    const name = TRAITS[id].name;
+    if (label === name) return { id, level: 1 };
+    if (!label.startsWith(`${name} `)) continue;
+    const level = ([1, 2, 3] as const).find((l) => ROMAN[l] === label.slice(name.length + 1));
+    if (level) return { id, level };
+  }
+  return null;
+}
+
 /**
  * One existing trait to lead with: Offload King for the forward position group,
  * otherwise the highest level, with catalogue order breaking ties. Traitless
