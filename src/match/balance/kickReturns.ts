@@ -1,6 +1,6 @@
 import type { Side, SimEvent } from '../core/snapshot';
 import { PLAYERS } from '../league/roles';
-import type { Stat } from './measure';
+import type { Stat } from './stats';
 import type { TickView } from './watch';
 
 const END_RETURN = new Set([

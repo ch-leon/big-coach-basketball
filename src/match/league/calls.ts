@@ -281,10 +281,13 @@ const playResult = (v: CallVerdict): string => {
   return gain(v.metres) ?? 'no gain';
 };
 
-/** A special (specials.md): what came of it, "Posts charge: held up". */
+/** A special (specials.md): what came of it, "Posts charge: held up", "Flat chat: gone, 42 m". */
 const specialResult = (v: CallVerdict): string => {
   if (v.how === 'lapsed') return 'not run';
   if (v.how === 'try') return v.paid ? 'try!' : 'try against';
+  // Flat chat: his line break or a long carry, with his best carry's metres; else no room.
+  if (v.how === 'break' || v.how === 'run') return v.metres > 0 ? `gone, ${v.metres} m` : 'gone';
+  if (v.special === 'flat-chat') return 'no room';
   if (v.how === 'bust') return 'busted through';
   if (v.how === 'fend') return 'fended him off';
   if (v.how === 'breakdown') return 'broke down';
@@ -459,10 +462,10 @@ export class CallJudge {
    * or a try) or not (held up, broke down, the ball lost, or never run). Settled by the
    * sim as it happens, not watched: made and paid are counted here.
    */
-  special(side: Side, id: SpecialId, paid: boolean, how: CallHow): CallVerdict[] {
+  special(side: Side, id: SpecialId, paid: boolean, how: CallHow, metres = 0): CallVerdict[] {
     this.made[side]++;
     if (paid) this.paid[side]++;
-    return [{ side, call: 'special', paid, metres: 0, how, special: id }];
+    return [{ side, call: 'special', paid, metres, how, special: id }];
   }
 
   /** `side`'s kick in play was taken by the other side `gainM` metres on from where it was kicked (a grubber or 40/20 that did it has missed, #396). */

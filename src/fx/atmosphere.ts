@@ -23,7 +23,7 @@
 // prefers-reduced-motion (less rain, no splashes / phone flashes).
 //
 // Depths (ARCHITECTURE §7; MatchScene's front crowd is 60 000):
-//   splashes 9 000 (on the ground, under the FX bursts at 10 000)
+//   splashes -80 100 (on the ground, under player shadows at -80 000)
 //   < light map 70 000 < haze 70 500 < glows 71 000
 //   < crowd streamers/flashes 72 000 < rain/wind 80 000.
 import Phaser from 'phaser';
@@ -40,6 +40,7 @@ import {
   drawGlow,
   drawGust,
   drawLeaf,
+  drawRainSplash,
   drawRainStreaks,
   floodlightRamp,
   gradeIsNeutral,
@@ -51,7 +52,6 @@ import {
 import {
   CLASSIC_GROUND,
   FLOODLIGHT_TOWERS,
-  HOARD,
   backStandTiers,
   backStandWindowBand,
   crowdSeats,
@@ -63,7 +63,7 @@ import { isoProject, isoUnproject } from '../art/match/iso3d';
 import { shirtForSeat, shirtSide } from '../art/match/crowd';
 import { FIELD_LONG, FIELD_WIDE, colorToInt, fieldOffsetX } from '../scenes/matchField';
 
-export const DEPTH_SPLASH = 9_000;
+export const DEPTH_SPLASH = -80_100;
 export const DEPTH_LIGHTMAP = 70_000;
 export const DEPTH_HAZE = 70_500;
 export const DEPTH_GLOW = 71_000;
@@ -72,6 +72,7 @@ export const DEPTH_WEATHER = 80_000;
 
 const KEY_GLOW = 'atm-glow';
 const KEY_RAIN = 'atm-rain';
+const KEY_SPLASH = 'atm-splash';
 const KEY_LEAF = 'atm-leaf';
 const KEY_GUST = 'atm-gust';
 const KEY_DOT = 'atm-dot';
@@ -125,6 +126,7 @@ function ensureTextures(scene: Phaser.Scene): void {
   };
   make(KEY_GLOW, drawGlow(64), true);
   make(KEY_RAIN, drawRainStreaks());
+  make(KEY_SPLASH, drawRainSplash());
   make(KEY_LEAF, drawLeaf());
   make(KEY_GUST, drawGust());
   const dot = new PixelBuffer(2, 2);
@@ -135,14 +137,14 @@ function ensureTextures(scene: Phaser.Scene): void {
 type Pt = { x: number; y: number };
 
 /** Random spawn point inside what the camera shows, in scrollFactor-0 space. */
-function screenZone(cam: Phaser.Cameras.Scene2D.Camera, padX = 0, padTop = 0): Phaser.Types.GameObjects.Particles.RandomZoneSource {
+function screenZone(cam: Phaser.Cameras.Scene2D.Camera, padLeft: number, padRight: number, padTop: number): Phaser.Types.GameObjects.Particles.RandomZoneSource {
   return {
     getRandomPoint(p: Phaser.Types.Math.Vector2Like) {
       // scrollFactor-0 objects still zoom about the camera centre, so the
       // visible region shrinks/grows by 1/zoom around it.
       const vw = cam.width / cam.zoom;
       const vh = cam.height / cam.zoom;
-      p.x = cam.width / 2 - vw / 2 + Math.random() * (vw + padX);
+      p.x = cam.width / 2 - vw / 2 - padLeft + Math.random() * (vw + padLeft + padRight);
       p.y = cam.height / 2 - vh / 2 - padTop + Math.random() * (vh + padTop);
       return p;
     },
@@ -222,17 +224,22 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
   }
 
   // ── Weather emitters ───────────────────────────────────────────────────────
+  // Keep screen weather readable when the camera pulls back, with some depth at close zoom.
+  const screenScale = (min: number, max: number): { onEmit: () => number } => ({
+    onEmit: () => (min + Math.random() * (max - min)) / Math.sqrt(cam.zoom),
+  });
   if (budget.rain > 0) {
     const rain = add(
       scene.add.particles(0, 0, KEY_RAIN, {
-        emitZone: { type: 'random', source: screenZone(cam, 60, 30) },
-        lifespan: { min: 300, max: 460 },
+        emitZone: { type: 'random', source: screenZone(cam, 0, 64, 76) },
+        lifespan: { min: 280, max: 420 },
         angle: { min: RAIN_ANGLE - 1.5, max: RAIN_ANGLE + 1.5 },
-        speed: { min: 560, max: 720 },
-        alpha: { start: 0.85, end: 0.35 },
-        tint: [0xe4ecf6, 0xc8d4e4, 0xffffff],
+        speed: reduced ? { min: 350, max: 460 } : { min: 475, max: 675 },
+        scale: screenScale(0.83, 1.22),
+        alpha: { start: 0.56, end: 0.18 },
+        tint: [0xe4ecf6, 0xbdcfe6, 0xffffff],
         frequency: 16,
-        quantity: Math.max(1, Math.ceil((budget.rain * 16) / 380)),
+        quantity: Math.max(1, Math.ceil((budget.rain * 16) / 350)),
         maxAliveParticles: budget.rain,
       }),
     );
@@ -246,44 +253,52 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
           p.x = v.x + Math.random() * v.width;
           p.y = v.y + Math.random() * v.height;
           const g = isoUnproject(p.x, p.y, offsetX);
-          if (g.gx > -HOARD && g.gx < FIELD_LONG + HOARD && g.gy > -HOARD && g.gy < FIELD_WIDE + HOARD) return p;
+          if (g.gx > 0 && g.gx < FIELD_LONG && g.gy > 0 && g.gy < FIELD_WIDE) return p;
         }
         p.y = -1e6; // nothing on the ground in view this time — spawn off-world
         return p;
       },
     };
     add(
-      scene.add.particles(0, 0, KEY_DOT, {
+      scene.add.particles(0, 0, KEY_SPLASH, {
         emitZone: { type: 'random', source: ground },
-        lifespan: 220,
-        scaleX: { start: 0.5, end: 1.6 },
-        scaleY: { start: 0.5, end: 0.4 },
-        alpha: { start: 0.75, end: 0 },
-        tint: 0xe8f0fa,
-        frequency: 30,
+        lifespan: { min: 155, max: 220 },
+        scaleX: { start: 0.45, end: 1.18, ease: 'Sine.easeOut' },
+        scaleY: { start: 0.7, end: 0.46 },
+        alpha: { start: 0.76, end: 0, ease: 'Quad.easeIn' },
+        tint: 0xcde6f7,
+        frequency: 36,
         quantity: 2,
         maxAliveParticles: budget.splash,
       }),
     ).setDepth(DEPTH_SPLASH);
   }
   if (budget.leaves > 0) {
-    const direction = (): number => opts.wind?.() || 1;
-    const along = (min: number, max: number): { onEmit: () => number } => ({
-      onEmit: () => direction() * (min + Math.random() * (max - min)),
+    const bearing = 27; // field length on the isometric screen
+    const along = (spread: number): { onEmit: () => number } => ({
+      onEmit: () => bearing + (opts.wind?.() === -1 ? 180 : 0) + (Math.random() - 0.5) * spread,
     });
-    const fade = (_p: unknown, _k: string, t: number): number => Math.sin(Math.PI * t);
+    const fade = (t: number): number => Math.min(1, t * 6, (1 - t) * 2);
+    const zone = screenZone(cam, 36, 36, 26);
     add(
       scene.add.particles(0, 0, KEY_LEAF, {
-        emitZone: { type: 'random', source: screenZone(cam) },
-        lifespan: { min: 1800, max: 2800 },
-        speedX: along(170, 320),
-        speedY: along(65, 120),
-        accelerationY: { min: -90, max: 90 },
-        rotate: { start: 0, end: 900 },
-        scale: { min: 1.8, max: 2.8 },
-        alpha: { onEmit: () => 0, onUpdate: fade },
+        emitZone: { type: 'random', source: zone },
+        lifespan: { min: 1050, max: 1850 },
+        angle: along(28),
+        speed: reduced ? { min: 95, max: 150 } : { min: 120, max: 220 },
+        accelerationY: reduced ? 0 : { min: -105, max: 50 },
+        rotate: reduced ? bearing : {
+          onEmit: () => 0,
+          onUpdate: (p, _k, t) => 300 * t + 42 * Math.sin(0.016 * p.life * t),
+        },
+        scaleX: screenScale(0.95, 1.65),
+        scaleY: reduced ? 0.86 : {
+          onEmit: () => 0.75,
+          onUpdate: (p, _k, t) => p.scaleX * (0.36 + 0.64 * Math.abs(Math.sin(0.013 * p.life * t))),
+        },
+        alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => fade(t) * 0.82 },
         tint: LEAF_TINTS,
-        frequency: 40,
+        frequency: reduced ? 100 : 48,
         quantity: 1,
         maxAliveParticles: budget.leaves,
       }),
@@ -292,14 +307,15 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
       .setDepth(DEPTH_WEATHER);
     add(
       scene.add.particles(0, 0, KEY_GUST, {
-        emitZone: { type: 'random', source: screenZone(cam) },
-        lifespan: 900,
-        speedX: along(560, 800),
-        speedY: along(280, 400),
-        rotate: 27,
-        scaleX: { min: 1.5, max: 3.2 },
-        alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: string, t: number) => Math.sin(Math.PI * t) * 0.75 },
-        frequency: 70,
+        emitZone: { type: 'random', source: zone },
+        lifespan: { min: 490, max: 750 },
+        angle: along(0),
+        speed: reduced ? { min: 210, max: 310 } : { min: 270, max: 440 },
+        rotate: bearing,
+        scaleX: screenScale(1.1, 2.25),
+        scaleY: screenScale(0.7, 1),
+        alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => fade(t) * 0.48 },
+        frequency: reduced ? 130 : 65,
         quantity: 1,
         maxAliveParticles: budget.gusts,
       }),

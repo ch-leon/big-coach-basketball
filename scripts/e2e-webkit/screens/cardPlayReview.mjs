@@ -43,7 +43,7 @@ async function checkPhones(page, out, name, tile) {
   }
 }
 
-export async function runCardPlayReview(browser) {
+export async function runCardPlayReview(browser, url = BASE) {
   const out = join(OUT_ROOT, 'webkit', 'card-play-review');
   mkdirSync(out, { recursive: true });
   const context = await browser.newContext({
@@ -59,7 +59,7 @@ export async function runCardPlayReview(browser) {
       localStorage.setItem('nrlsim.iosInstallHintShown', '1');
     });
     await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
-    await page.goto(BASE);
+    await page.goto(url);
     await setupStep(page);
     await page.locator('[data-nrl-card-week]').check();
     await page.locator('[data-nrl-start]').tap();
@@ -78,6 +78,16 @@ export async function runCardPlayReview(browser) {
     assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('fatigueWipe')), null);
     await page.locator('[data-card-id="fatigueWipe"]').tap();
     await page.getByRole('button', { name: 'Play Fatigue wipe now' }).tap();
+    // The wide pitch exposes the starter faces. The phone checks below cover the compact pitch.
+    await page.setViewportSize({ width: 960, height: 440 });
+    const reviewPortrait = page.locator(`[data-card-target="${targetId}"] .nrl-pcard-face img`);
+    await reviewPortrait.waitFor({ state: 'visible' });
+    const portraitSrc = await reviewPortrait.evaluate(async image => {
+      await image.decode();
+      return image.currentSrc;
+    });
+    await page.screenshot({ animations: 'disabled', path: join(out, '960x440-target-portraits.png') });
+    await page.setViewportSize({ width: 844, height: 390 });
     assert.ok(await page.locator(CONFIRM).isDisabled());
     const refused = page.locator('[data-card-target-refused]').first();
     assert.match(await refused.textContent(), /Choose a squad player carrying fatigue/);
@@ -92,7 +102,9 @@ export async function runCardPlayReview(browser) {
     await page.locator(CANCEL).tap();
     assert.equal(await page.evaluate(id => window.__nrlState().cardWeek.weeklyFatigue[id], targetId), 72);
     await page.locator('[data-card-pick] .nrl-screen-x').tap();
-
+    await openNav(page, 'lineup');
+    const lineupPortrait = page.locator(`[data-player-open="${targetId}"] .nrl-pcard-face img`);
+    assert.equal(await lineupPortrait.getAttribute('src'), portraitSrc, 'Card target keeps the squad player portrait');
     await openNav(page, 'club');
     await page.evaluate(() => { window.__nrlState().money = 1_000_000; });
     assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('propSigning')), null);

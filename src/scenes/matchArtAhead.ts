@@ -146,10 +146,17 @@ function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook):
 /** The art for these kits and this ground: the one painted ahead, the one being painted, or a new painting. */
 export function fixtureArtFor(offsetX: number, kits: FixtureKits, ground: GroundLook = CLASSIC_GROUND): Promise<FixtureArt> {
   const key = fixtureArtKey(offsetX, kits, ground);
-  if (ready?.key === key) return Promise.resolve(ready);
+  if (ready?.key === key) {
+    // Reverting to the prepared kit also supersedes any replacement in flight.
+    pending = null;
+    return Promise.resolve(ready);
+  }
   if (pending?.key === key) return pending.promise;
   const promise = tail.then(() => paintElsewhere(offsetX, kits, ground)).then((art) => {
-    if (pending?.promise === promise) pending = null;
+    // A superseded request still delivers its pixels to its caller, but only
+    // the latest request can publish art for pickup or schedule texture uploads.
+    if (pending?.promise !== promise) return art;
+    pending = null;
     if (ready && ready !== art) dropUploads?.(ready);
     ready = art;
     uploadAhead?.(art);

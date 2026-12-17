@@ -70,6 +70,8 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 const MAIN_SEED_AFTER_SEASON = 3782523015;
 // Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons
 // (they were 3782523015 and 1950957202); the main stream is unchanged.
+// Flat chat (#1581, revision 40) leaves the main stream alone but moves the scrum-off season (a rival's
+// Jets II flyer goes flat chat); the pins under it also set specials.on to 0 and stay.
 const SCRUM_OFF_AFTER_SEASON = 1950957202;
 // #1460 removes a binned player's push in week 6 of this fallback season.
 // The club now qualifies eighth. Its quarter-final draws one live match seed
@@ -107,7 +109,7 @@ describe('the rng stream (#369)', () => {
       expect(viewed.seed).toBe(control.seed);
       if (ai === 0) {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
-        const dummyOff = applyTuning({ 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 });
+        const dummyOff = applyTuning({ 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0, 'specials.on': 0 });
         try {
           expect(season(false).seed).toBe(SCRUM_OFF_AFTER_SEASON);
           const coverOff = applyTuning({ 'cornerCover.on': 0, 'penalty.advantageTicks': 0, 'shapes.openSide.on': 0 });

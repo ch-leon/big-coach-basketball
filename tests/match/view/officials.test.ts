@@ -12,7 +12,7 @@ import { applyTuning } from '../../../src/match/league/tuning';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { Runner, TICK_MS, replayRange } from '../../../src/match/core/engine';
 import { MID_X, MID_Y, toFieldPt } from '../../../src/match/core/field';
-import type { Side, Snapshot } from '../../../src/match/core/snapshot';
+import { copySnapshot, type Side, type Snapshot } from '../../../src/match/core/snapshot';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot } from '../../../src/match/view/officials';
 import { refereeKit, REFEREE_STRIPS, SIX_AGAIN_ARMS } from '../../../src/art/match/bench';
@@ -146,7 +146,7 @@ describe('the referee (#642)', () => {
 
     const mid = picture[9]!;
     expect(mid.events.some((e) => e.kind === 'six-again')).toBe(false);
-    expect(replayRange(fixture, sixAgainSeed, mid.tick, mid.tick)).toEqual([mid]);
+    expect(replayRange(fixture, sixAgainSeed, mid.tick, mid.tick, copySnapshot)).toEqual([mid]);
     const runner = new Runner(fixture, sixAgainSeed);
     runner.seek(call.tick - 1);
     runner.setSpeed(8);

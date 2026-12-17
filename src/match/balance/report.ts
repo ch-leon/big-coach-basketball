@@ -5,7 +5,8 @@
 import { ROLES } from '../league/roles';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../league/presets';
 import { STAND_OUTCOMES } from '../league/goalLineStand';
-import { SIDE_COUNTS, MATCH_MINUTES, stat, type CellResult, type CountKey, type MatchSample, type Stat, type WatchStats } from './measure';
+import { SIDE_COUNTS, MATCH_MINUTES, type CellResult, type CountKey, type MatchSample, type WatchStats } from './measure';
+import { MIN_SEEDS_TO_FLAG, delta, stat, type Stat } from './stats';
 import { LAST_TACKLES, ORIGINS, TAP_ORIGINS } from './watch';
 
 /**
@@ -35,21 +36,6 @@ export function bandMark(key: CountKey, v: number): string {
   const b = BANDS[key];
   if (!b) return '';
   return v < b[0] ? '↓' : v > b[1] ? '↑' : '✓';
-}
-
-/** Fewer matches than this per row and the luck estimate itself is too shaky to flag anything. */
-export const MIN_SEEDS_TO_FLAG = 8;
-
-/**
- * The change from `base` to `cur`, flagged when it is beyond luck: more than
- * two standard errors of the difference. "+3.1*" is real, "+0.4" is noise.
- * `flag` false (too few matches) never marks.
- */
-export function delta(cur: { mean: number; se: number }, base: { mean: number; se: number }, flag = true): string {
-  const d = cur.mean - base.mean;
-  const se = Math.sqrt(cur.se ** 2 + base.se ** 2);
-  const s = `${d >= 0 ? '+' : ''}${d.toFixed(1)}`;
-  return flag && se > 0 && Math.abs(d) > 2 * se ? `${s}*` : s;
 }
 
 /** Try origins' headings. */

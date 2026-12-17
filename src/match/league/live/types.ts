@@ -70,6 +70,8 @@ export interface Player {
   gas: GasState;
   tankS: number;
   refillS: number;
+  /** Share of the usual drain his sprint takes from the tank: 1, or less while his Flat chat runs (specials.flatChat.drain). */
+  sprintDrain: number;
   wantsSprint: boolean;
   sprinting: boolean;
   /** Tick he last gained the ball. */
@@ -137,6 +139,8 @@ export interface RuckDecision {
   tiredMarker?: true;
   /** The pass is the next man in an open-side shift, not a fresh receiver draw. */
   openSide?: true;
+  /** The pass finds the man on Flat chat (specials.md), not a fresh receiver draw. */
+  flatChat?: true;
 }
 
 export type Phase =

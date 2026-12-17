@@ -4,7 +4,8 @@ import '../../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';
 import { describe, expect, it } from 'vitest';
 import { POSITIONS } from '../../../src/data/player';
-import { cellsOf, checkPlan, POSITION_GROUPS, type Plan, type SideSpec } from '../../../src/match/balance/plan';
+import { checkPlan, POSITION_GROUPS, type Plan, type SideSpec } from '../../../src/match/balance/plan';
+import { cellsOf } from '../../../src/match/balance/sweep';
 import { countEvents, measureCell, SIDE_COUNTS, sideSheet, squadSide } from '../../../src/match/balance/measure';
 import { reportMarkdown } from '../../../src/match/balance/report';
 

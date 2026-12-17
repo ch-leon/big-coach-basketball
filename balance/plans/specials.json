@@ -1,7 +1,11 @@
 {
   "name": "specials",
-  "description": "Specials slice 1 (#1580): what does it do to a side when its coach calls Posts charge at the first legal tick, against the same men timing it by rule? Even sides with Wrecking Ball II on every prop (starters and bench). Rule-timed: both sides launch it whenever the rule finds it on (today's Posts charge). Coach-called: the home side holds its specials and calls Posts charge the first tick it is legal, and the rule runs it late in a half if he never does. 200 seeds both ways, so a home row is the side's own win rate.",
+  "description": "Specials slices 1 and 2 (#1580, #1581). Posts charge: what does it do to a side when its coach calls it at the first legal tick, against the same men timing it by rule? Even sides with Wrecking Ball II on every prop (starters and bench). Flat chat: what does a side with Jets II or III wingers get from the special, against a flat side, when its coach calls it at the first legal tick or the rule times it? Flat chat's 'first version' variant plays it as first built (the dummy-half's pass does not find him, no bust lift: find 0, rare.broken and gold.broken 0), for comparison. The 'specials off' variant plays every scenario with specials.on 0 (the same men, traits still working, no specials), so each row's change is the special itself. Coach-called rows: coachCalls and callsPaid are the special's calls and how many came off. 200 seeds both ways, so a home row is the side's own win rate.",
   "seeds": 200,
+  "variants": [
+    { "name": "first version (no pass, no lift)", "tuning": { "specials.flatChat.find": 0, "specials.flatChat.rare.broken": 0, "specials.flatChat.gold.broken": 0 } },
+    { "name": "specials off", "tuning": { "specials.on": 0 } }
+  ],
   "scenarios": [
     {
       "name": "WB props, rule-timed",
@@ -15,6 +19,32 @@
       "home": { "rating": 60, "positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] } },
       "away": { "rating": 60, "positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] } },
       "calls": { "home": [{ "call": "special", "special": "posts-charge" }] }
+    },
+    {
+      "name": "Jets II wings v flat, home calls it",
+      "track": "home", "bothWays": true,
+      "home": { "rating": 60, "positionTraits": { "winger": [{ "id": "jets", "level": 2 }] } },
+      "away": { "rating": 60 },
+      "calls": { "home": [{ "call": "special", "special": "flat-chat" }] }
+    },
+    {
+      "name": "Jets II wings v flat, rule-timed",
+      "track": "home", "bothWays": true,
+      "home": { "rating": 60, "positionTraits": { "winger": [{ "id": "jets", "level": 2 }] } },
+      "away": { "rating": 60 }
+    },
+    {
+      "name": "Jets III wings v flat, home calls it",
+      "track": "home", "bothWays": true,
+      "home": { "rating": 60, "positionTraits": { "winger": [{ "id": "jets", "level": 3 }] } },
+      "away": { "rating": 60 },
+      "calls": { "home": [{ "call": "special", "special": "flat-chat" }] }
+    },
+    {
+      "name": "Jets III wings v flat, rule-timed",
+      "track": "home", "bothWays": true,
+      "home": { "rating": 60, "positionTraits": { "winger": [{ "id": "jets", "level": 3 }] } },
+      "away": { "rating": 60 }
     },
     {
       "name": "even 60 v 60, no specials",

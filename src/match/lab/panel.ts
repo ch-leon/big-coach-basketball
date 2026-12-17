@@ -17,7 +17,7 @@ import { DEFAULT_ROTATION, ROTATIONS, isRotation, type Rotation } from '../leagu
 import { CALL_LABEL, COACH_CALLS, type CoachCall } from '../league/calls';
 import { MATCH_PREVIEW } from '../preview';
 
-const TRAIT_MODE_LABEL: Readonly<Record<TraitMode, string>> = { gen: 'as rolled', none: 'none', stars: 'all superstars' };
+const TRAIT_MODE_LABEL: Readonly<Record<TraitMode, string>> = { gen: 'as rolled', none: 'none', stars: 'all superstars', jets2: 'Jets II wingers', jets3: 'Jets III wingers' };
 const LEGS_LABEL: Readonly<Record<Legs, string>> = { fresh: 'fresh', late: 'last 8 min', spent: 'cooked' };
 
 export interface LabPanelHooks {
@@ -203,12 +203,14 @@ export class LabPanel {
     });
     this.callSide = sideOf;
     // Specials (specials.md, #1580): one chip for the picked side's special, greyed with the reason (not near the posts, 2nd half).
-    this.specialBtn = button('Posts charge', () => {
+    // The chip names the picked side's first special (Posts charge, Flat chat), or just "Special".
+    this.specialBtn = button('Special', () => {
+      const name = ctrl.specialName(sideOf());
       const why = ctrl.callSpecial(sideOf());
-      hooks.notify(why ? `Posts charge: ${why}` : 'Posts charge called');
+      hooks.notify(why ? `${name}: ${why}` : `${name} called`);
       this.sync();
     }, { class: 'nrl-lab-mini' });
-    this.specialBtn.setAttribute('data-special', 'posts-charge');
+    this.specialBtn.setAttribute('data-special', '');
     const callsRow = p.calls ? [el('div', { class: 'nrl-lab-row nrl-lab-calls' }, callSide, ...this.callBtns, this.specialBtn)] : [];
 
     const collapse = button('–', () => {
@@ -272,6 +274,9 @@ export class LabPanel {
     }
     const specialWhy = this.ctrl.specialRefusal(this.callSide());
     this.specialBtn.disabled = specialWhy !== null;
+    const special = this.ctrl.specialOf(this.callSide());
+    if (this.specialBtn.textContent !== special.name) this.specialBtn.textContent = special.name;
+    this.specialBtn.setAttribute('data-special', special.id ?? '');
     this.specialBtn.title = specialWhy ?? 'Call the special';
     const playLabel = this.cornerMatchup ? (r.playing ? 'Pause' : 'Play') : (r.playing ? '❚❚' : '▶');
     if (this.playLabel.data !== playLabel) this.playLabel.data = playLabel;

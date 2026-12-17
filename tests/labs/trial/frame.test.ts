@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildKit } from '../../../src/art/match/kit';
+import { buildKit, setKitDesign } from '../../../src/art/match/kit';
 import { appearanceFor } from '../../../src/art/prototype/player';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
 import { drawFrame, frameKey, matchCast, uniform } from '../../../src/labs/art/trial/frame';
@@ -22,6 +22,28 @@ describe('trial frame identity and cache key', () => {
     expect(frameKey(uniform('home', 'trial-halfback', buildKit(0x9e272b, 0xffffff, 'v'), look), picture, 0, 44)).not.toBe(key);
     expect(frameKey(uniform('home', 'trial-halfback', kit, { ...look, number: 8 }), picture, 0, 44)).not.toBe(key);
     expect(frameKey(uniform('home', 'trial-halfback', kit, { ...look, tape: !look.tape }), picture, 0, 44)).not.toBe(key);
+  });
+
+  it('uses fresh trial frame identities after a club registers a different strip', () => {
+    const home = {
+      clubId: 'trial-home-edit', name: 'Home', attack: 65, defense: 62, kicking: 60, fitness: 70,
+      colors: ['#165b91', '#f2c230'],
+      roster: [{ name: 'Halfback', id: picture.who, position: 'halfback' }],
+    } satisfies TeamSheet;
+    const away: TeamSheet = { ...home, clubId: 'trial-away-edit', colors: ['#9e272b', '#ffffff'] };
+    const sheets = { home, away };
+    const original = matchCast(sheets).home.get(picture.who)!;
+    try {
+      setKitDesign(home.clubId, {
+        pattern: 'stripes', trim: '#78cef0', alt: { jersey: '#ffffff', trim: '#165b91', pattern: 'v' },
+      });
+      const edited = matchCast(sheets).home.get(picture.who)!;
+      expect(edited.kit.pattern).toBe('stripes');
+      expect(edited.kit.trim).toBe(0x78cef0);
+      expect(frameKey(edited, picture, 0, 88)).not.toBe(frameKey(original, picture, 0, 88));
+    } finally {
+      setKitDesign(home.clubId, null);
+    }
   });
 
   it('keys every picture input that changes the painted pose, plus half and resolution', () => {

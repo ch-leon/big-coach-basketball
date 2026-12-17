@@ -1,12 +1,16 @@
 import Phaser from 'phaser';
 import { setHonoursCaptainRenderer } from '../../../ui/honoursArt';
 import { honoursCaptainRenderer } from './honoursCaptain';
+import { setKitPreviewArt } from '../../../art/kitPreview';
+import { kitPreviewRenderer } from './kitPreview';
 import type { MatchArt } from '../../../scenes/MatchScene';
 import { getState } from '../../../core/state';
 import { LiveView } from '../../../match/view/liveView';
 import { el } from '../../../ui/dom';
 import { DEFAULTS } from './tiles';
 import { watchRoll } from './heel';
+import { setDrillRenderer } from '../../../ui/screens/drillActor';
+import { drillRenderer } from './drill';
 import { TrialView, type Choice } from './view';
 
 /** The opt-in developer lab owns this choice. It never enters a Flag, match seed or save. */
@@ -68,6 +72,8 @@ export function artTrial(value: Choice) {
 /** A scheduled game has the normal HUD and no lab controls. */
 export function clubArt(size: 44 | 88): MatchArt {
   setHonoursCaptainRenderer(honoursCaptainRenderer(size));
+  setKitPreviewArt(kitPreviewRenderer(size));
+  setDrillRenderer(drillRenderer(size), size === 88 ? 2 : 1);
   return {
     onStep: watchRoll,
     createView(scene, sheets) {

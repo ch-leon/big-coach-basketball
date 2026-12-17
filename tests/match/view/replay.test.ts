@@ -2,6 +2,7 @@
 // button's eight seconds, and the re-simulated ticks matching the live ones.
 import { describe, it, expect } from 'vitest';
 import { TICK_S, replayRange, replayTo } from '../../../src/match/core/engine';
+import { copySnapshot } from '../../../src/match/core/snapshot';
 import { LiveSim } from '../../../src/match/league/live';
 import type { TeamSheet } from '../../../src/sim/events';
 import {
@@ -57,7 +58,7 @@ describe('replay window', () => {
     const factory = (seed: number): LiveSim => new LiveSim(sheet('H'), sheet('A'), seed, { weather: 'clear' });
     const from = 20;
     const to = Math.round(4 / TICK_S);
-    const range = replayRange(factory, 9, from, to);
+    const range = replayRange(factory, 9, from, to, copySnapshot);
     expect(range[0]?.tick).toBe(from);
     expect(range[range.length - 1]?.tick).toBe(to);
     expect(range).toHaveLength(to - from + 1);
@@ -71,7 +72,7 @@ describe('replay window', () => {
       expect(s.score).toEqual(live.score);
     }
     // The copy is the replay's own: a later sim step cannot wipe a stored tick's events.
-    const again = replayRange(factory, 9, to, to);
+    const again = replayRange(factory, 9, to, to, copySnapshot);
     expect(again[0]?.events.map((e) => e.kind)).toEqual(range[range.length - 1]?.events.map((e) => e.kind));
   });
 });

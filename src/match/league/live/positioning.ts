@@ -15,6 +15,7 @@ import { GAS, canSprint, paceMult, runCostMult, stepGas } from '../gas';
 import { WRESTLE } from '../wrestle';
 import { postsFor } from '../goals';
 import { CALLS } from '../calls';
+import { SPECIALS } from '../specials';
 import { PLAYS, livePlay, roleSlot } from '../plays';
 import { WEATHER } from '../weather';
 import { ownLineX } from '../touch';
@@ -189,6 +190,8 @@ export abstract class LivePositioning extends LiveScrums {
     // A shift call (#73): receivers on the called side, as the attacker faces the line (left is +y going +x).
     const c = this.playCall();
     const shift = c === 'shift-left' ? this.dir : c === 'shift-right' ? -this.dir : 0;
+    // Flat chat's next play (specials.md): receivers on his side of the passer, by his live y.
+    const flat = this.flatChatEdge(passer);
     return this.side(passer.side)
       .filter((p) => p !== passer)
       .map((p) => ({
@@ -198,7 +201,8 @@ export abstract class LivePositioning extends LiveScrums {
         prefer:
           this.rolePreference(p, passer, plan) +
           (overlap !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === overlap ? LIVE.overlapPrefer * (1 + plan.width) : 0) +
-          (shift !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === shift ? CALLS.shift.sidePrefer : 0),
+          (shift !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === shift ? CALLS.shift.sidePrefer : 0) +
+          (flat !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === flat ? SPECIALS.flatChat.edge : 0),
       }));
   }
 
@@ -886,7 +890,8 @@ export abstract class LivePositioning extends LiveScrums {
       const from = p.body.pos;
       integrate(p.body, dt);
       const standing = stopped || speedOf(p.body) < FATIGUE.walkSpeed;
-      if (stepGas(p.gas, p.sprinting, standing, p.energy, p.tankS, p.refillS, dt) && p === h) {
+      // Flat chat (specials.md) halves the drain: the same tank lasts twice as long (÷ 1 otherwise).
+      if (stepGas(p.gas, p.sprinting, standing, p.energy, p.tankS / p.sprintDrain, p.refillS, dt) && p === h) {
         this.emit('blown', `${p.name} has nothing left in the tank`, p);
       }
       // Sprinting costs the legs more per metre than cruising.

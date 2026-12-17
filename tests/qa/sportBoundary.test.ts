@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { moduleSpecifiers } from './moduleSpecifiers';
 
 // The club shell (src/ outside src/match/) may not gain new imports from the
 // rugby league code in src/match/league/ (docs/ARCHITECTURE.md §1.3, #1586).
@@ -12,30 +13,6 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const LEAGUE = 'src/match/league/';
 const SKIPPED = ['src/match/', 'src/vendor/'];
 const PINNED_FILE = 'tests/qa/sportBoundary.pinned.json';
-
-/** Drops whole-line comments (`//…` and `/* … *\/` starting a line), so a
- *  commented-out import is not counted. Comments after code on the same line stay. */
-function stripLineComments(source: string): string {
-  return source
-    .replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, '')
-    .replace(/^[ \t]*\/\/.*$/gm, '');
-}
-
-/** Every module specifier in the source: `import … from`, `export … from`,
- *  side-effect `import '…'`, `import('…')` (dynamic or inline type) and a Worker's
- *  `new URL('…', import.meta.url)`. */
-function moduleSpecifiers(source: string): string[] {
-  const code = stripLineComments(source);
-  const forms = [
-    /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])([^'"\n]+)\1/g,
-    /\bimport\s*(['"])([^'"\n]+)\1/g,
-    /\bimport\s*\(\s*(['"`])([^'"`\n]+)\1\s*\)/g,
-    /\bnew\s+URL\(\s*(['"`])([^'"`\n]+)\1\s*,\s*import\.meta\.url/g,
-  ];
-  const found: string[] = [];
-  for (const form of forms) for (const m of code.matchAll(form)) found.push(m[2]!);
-  return found;
-}
 
 /** The league module a specifier points at (`presets`, `live/types`), resolved from
  *  the importing file, or null when it points anywhere else. */
