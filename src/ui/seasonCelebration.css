@@ -84,3 +84,161 @@
 .nrl-career-result > strong { font: 700 1.35rem var(--nrl-f-num); }
 .nrl-career-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .nrl-career-actions > button { min-height: 44px; }
+
+.nrl-season-moment { overflow-wrap: anywhere; }
+.nrl-season-honour-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .15em .8em;
+  color: #ffe1a0;
+  font-size: .85rem;
+  text-align: start;
+}
+.nrl-season-honour-caption > span { color: var(--nrl-text-2); font-size: .78rem; }
+.nrl-season-unlock > div { min-width: 0; }
+
+.nrl-honour-stage {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  pointer-events: none;
+  border: 1px solid #665262;
+  border-radius: 6px;
+  background: #251d34;
+}
+.nrl-honour-stage img, .nrl-honour-icon { image-rendering: pixelated; }
+.nrl-honour-backdrop {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+.nrl-honour-objects { position: absolute; inset: 0; }
+.nrl-honour-display {
+  position: absolute;
+  bottom: 7px;
+  left: calc(50% - 32px);
+  width: 64px;
+  height: 68px;
+  transform-origin: center bottom;
+  filter: drop-shadow(2px 3px 0 #161224);
+}
+.nrl-honour-display img { display: block; width: 100%; height: 100%; }
+.nrl-honour-stage-captain .nrl-honour-display { left: calc(50% + 3px); }
+.nrl-honour-captain {
+  position: absolute;
+  bottom: 3px;
+  right: calc(50% - 6px);
+  height: 84px;
+  display: grid;
+  place-items: end end;
+  transform-origin: 50% 95%;
+}
+.nrl-honour-captain img { grid-area: 1 / 1; display: block; height: 100%; width: auto; }
+.nrl-honour-captain [data-honour-pose="down"] { opacity: 0; }
+.nrl-honour-glint {
+  position: absolute;
+  bottom: 64px;
+  left: calc(50% + 18px);
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  background: #fff4ce;
+  clip-path: polygon(42% 0, 58% 0, 58% 42%, 100% 42%, 100% 58%, 58% 58%, 58% 100%, 42% 100%, 42% 58%, 0 58%, 0 42%, 42% 42%);
+}
+.nrl-honour-stage-captain .nrl-honour-glint { left: calc(50% + 56px); }
+.nrl-honour-confetti { position: absolute; width: 4px; height: 6px; opacity: 0; background: #ffe8aa; }
+.nrl-honour-confetti[data-tone="1"] { width: 7px; height: 3px; background: #ed9474; }
+.nrl-honour-confetti[data-tone="2"] { width: 4px; height: 4px; background: #a2e3db; }
+.nrl-honour-confetti[data-tone="3"] { width: 5px; height: 3px; background: #f9bd61; }
+
+@keyframes nrl-honour-raise {
+  0% { opacity: 0; transform: translateY(18px) scale(.84); }
+  24% { opacity: 1; }
+  58% { transform: translateY(-8px) scale(1.05); }
+  82% { transform: translateY(2px) scale(.98); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes nrl-honour-pump {
+  0%, 17% { transform: translateY(3px) scaleY(.95); }
+  42% { transform: translateY(-11px); }
+  65% { transform: translateY(2px) scaleY(.96); }
+  85% { transform: translateY(-4px); }
+  100% { transform: none; }
+}
+@keyframes nrl-honour-pose-up {
+  0%, 23%, 67%, 77% { opacity: 0; }
+  24%, 66%, 78%, 100% { opacity: 1; }
+}
+@keyframes nrl-honour-pose-down {
+  0%, 23%, 67%, 77% { opacity: 1; }
+  24%, 66%, 78%, 100% { opacity: 0; }
+}
+@keyframes nrl-honour-confetti-flight {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  12% { opacity: 1; }
+  42% { opacity: 1; transform: translate(calc(var(--x) * .65), var(--y)) rotate(calc(var(--turn) * .42)); }
+  100% { opacity: 0; transform: translate(var(--x), 42px) rotate(var(--turn)); }
+}
+@keyframes nrl-honour-glint {
+  0%, 100% { opacity: 0; transform: scale(0); }
+  30%, 55% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nrl-season-reveal .nrl-honour-display { animation: nrl-honour-raise 660ms both; }
+  .nrl-season-reveal .nrl-honour-captain { animation: nrl-honour-pump 690ms both; }
+  .nrl-season-reveal [data-honour-pose="up"] { animation: nrl-honour-pose-up 690ms steps(1, jump-end) both; }
+  .nrl-season-reveal [data-honour-pose="down"] { animation: nrl-honour-pose-down 690ms steps(1, jump-end) both; }
+  .nrl-season-reveal .nrl-honour-glint { animation: nrl-honour-glint 400ms 500ms steps(4) both; }
+  .nrl-season-reveal .nrl-honour-confetti { animation: nrl-honour-confetti-flight 855ms ease-out calc(225ms + var(--delay)) both; }
+  .nrl-season-reveal .nrl-season-unlock > img { animation: nrl-honour-raise 420ms 460ms both; }
+}
+@media (max-height: 430px) {
+  .nrl-honour-stage { height: 84px; }
+  .nrl-honour-display { bottom: 4px; }
+  .nrl-honour-captain { height: 72px; }
+  .nrl-honour-glint { bottom: 55px; }
+}
+
+@media (min-width: 580px) and (max-height: 430px) {
+  .nrl-modal-backdrop > .nrl-modal.nrl-minor-modal { width: min(620px, 92vw); max-width: none; }
+  .nrl-minor-premiership {
+    grid-template-columns: minmax(190px, 2fr) minmax(0, 3fr);
+    gap: 5px 14px;
+    padding: 12px 16px;
+  }
+  .nrl-minor-premiership > :not(.nrl-honour-stage) { grid-column: 2; }
+  .nrl-minor-premiership > .nrl-honour-stage {
+    grid-column: 1;
+    grid-row: 1 / 5;
+    align-self: center;
+    height: 108px;
+  }
+  .nrl-minor-premiership .nrl-honour-captain { height: 84px; }
+  .nrl-minor-premiership > .nrl-season-honour-caption { justify-content: center; text-align: center; }
+  .nrl-modal .nrl-minor-premiership h2 { font-size: clamp(1.45rem, 4.2vw, 1.9rem); }
+  .nrl-minor-premiership > .nrl-season-unlock,
+  .nrl-minor-premiership > button.nrl-btn-primary,
+  .nrl-career-result > .nrl-career-honours,
+  .nrl-career-result > .nrl-career-actions,
+  .nrl-career-result > p:last-of-type { grid-column: 1 / -1; }
+  .nrl-career-result > .nrl-honour-stage { grid-row: 1 / 7; }
+  .nrl-career-result > .nrl-career-honours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 580px) and (max-height: 430px) {
+  .nrl-ft-card > .nrl-season-moment:has(.nrl-honour-stage) {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(0, 1fr);
+    align-items: center;
+    align-content: center;
+    gap: 0 12px;
+  }
+  .nrl-ft-card .nrl-season-moment:has(.nrl-honour-stage) > :not(.nrl-honour-stage) { grid-column: 2; }
+  .nrl-ft-card .nrl-honour-stage { grid-column: 1; grid-row: 1 / 4; }
+  .nrl-ft-card .nrl-season-honour-caption { justify-content: center; }
+}

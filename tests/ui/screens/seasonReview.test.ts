@@ -256,6 +256,9 @@ it('routes only the exact live League close to next-league choice, rechecking on
     bus.emit('season:ended', { season: 1, ladderPosition: 1, premiership: true, unlockedLeagueId: 'championship' });
     const body = document.body as unknown as StubNode;
     const action = body.querySelector('[data-review-choose-league]');
+    expect(body.querySelector('[data-honour-art="cup"]')).not.toBeNull();
+    expect(body.querySelector('[data-honour-art="shield"]')).not.toBeNull();
+    expect(body.querySelector('[data-season-revealed]')).toBeNull();
     expect(body.querySelector('[data-season-honour="premiership"]')?.textContent).toBe('Premiership won!');
     expect(body.querySelector('[data-season-honour="minor-premiership"]')?.textContent).toContain('Minor premiers');
     expect(body.words()).toContain('W14');

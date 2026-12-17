@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { setHonoursCaptainRenderer } from '../../../ui/honoursArt';
+import { honoursCaptainRenderer } from './honoursCaptain';
 import { setKitPreviewArt } from '../../../art/kitPreview';
 import { kitPreviewRenderer } from './kitPreview';
 import type { MatchArt } from '../../../scenes/MatchScene';
@@ -69,6 +71,7 @@ export function artTrial(value: Choice) {
 
 /** A scheduled game has the normal HUD and no lab controls. */
 export function clubArt(size: 44 | 88): MatchArt {
+  setHonoursCaptainRenderer(honoursCaptainRenderer(size));
   setKitPreviewArt(kitPreviewRenderer(size));
   setDrillRenderer(drillRenderer(size), size === 88 ? 2 : 1);
   return {

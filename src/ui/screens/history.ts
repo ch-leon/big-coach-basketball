@@ -5,6 +5,9 @@
 // Leaders beside it on a segmented control. Pure helpers are exported for node
 // tests; DOM open/init follow the fixtures.ts / hud.ts conventions (no Phaser).
 
+import { gearIcon } from '../clubLoop';
+import { gearDef } from '../../data/gear';
+import { honourIcon } from '../honoursArt';
 import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
 import { miniMissionHistory } from '../miniMission';
@@ -286,6 +289,7 @@ function buildRecords(state: GameState): HTMLElement {
 function buildTrophies(state: GameState): HTMLElement {
   const honours = [...competitionHonours(state, state.clubId)].sort((a, b) => b.season - a.season);
   const { trophySeason } = leagueTitleRewards(state);
+  const laces = state.clubLoop.gear.owned.find(gear => gear.gearId === 'goldLaces' && gear.source === 'minorPremiership');
   const minorSeasons = new Set(state.history.filter(entry => entry.league?.minorPremierId === state.clubId).map(entry => entry.season));
   if (clubMinorPremiership(state)) minorSeasons.add(state.season);
   const seriesTitles = state.history.flatMap(h => h.league?.championsSeries?.wins === 2
@@ -293,27 +297,27 @@ function buildTrophies(state: GameState): HTMLElement {
   const current = championsSeriesResult(state.competitions?.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
   if (current?.wins === 2 && !seriesTitles.some(s => s.season === state.season)) seriesTitles.push({ season: state.season, result: current });
   if (!honours.length && trophySeason === undefined && !minorSeasons.size && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
+  const title = (kind: Parameters<typeof honourIcon>[0], name: string, detail: string, score?: string): HTMLElement =>
+    el('div', { class: 'nrl-history-trophy-title' }, honourIcon(kind),
+      el('div', {}, el('h2', { text: name }), el('p', { text: detail }), ...(score ? [el('strong', { text: score })] : [])));
+
   return el('div', { class: 'nrl-history-trophies' },
     ...seriesTitles.reverse().map(({ season, result }) => {
       const rival = state.league.clubs.find(c => c.id === result.rivalId)?.name ?? result.rivalId;
       return el('article', { class: 'nrl-history-trophy', attrs: { 'data-champions-series-banner': String(season) } },
-        el('h2', { text: `${CHAMPIONS_SERIES_NAME} winners` }),
-        ...(state.careerCompletion?.season === season
-          ? [el('strong', { text: `Career score ${state.careerCompletion.score.toLocaleString('en-AU')} · Week ${state.careerCompletion.week}` })] : []),
-        el('p', { text: `Season ${season} · Won ${result.wins}–${result.losses} against ${rival}` }));
+        title('series', `${CHAMPIONS_SERIES_NAME} winners`, `Season ${season} · Won ${result.wins}–${result.losses} against ${rival}`,
+          state.careerCompletion?.season === season ? `Career score ${state.careerCompletion.score.toLocaleString('en-AU')} · Week ${state.careerCompletion.week}` : undefined));
     }),
     ...(trophySeason === undefined ? [] : [el('article', { class: 'nrl-history-trophy', attrs: { 'data-premier-trophy': '' } },
-      el('h2', { text: LEAGUE_TITLE_REWARDS[2].name }),
-      el('p', { text: `Season ${trophySeason} · Premier League champions` }),
-    )]),
+      title('lid', LEAGUE_TITLE_REWARDS[2].name, `Season ${trophySeason} · Premier League champions`))]),
     ...[...minorSeasons].sort((a, b) => b - a).map(season =>
       el('article', { class: 'nrl-history-trophy', attrs: { 'data-minor-premiership-shield': String(season) } },
-        el('h2', { text: 'Minor Premiership Shield' }),
-        el('p', { text: `Season ${season} · First on the regular-season ladder` }))),
+        title('shield', 'Minor Premiership Shield', `Season ${season} · First on the regular-season ladder`),
+        ...(laces?.season === season ? [el('p', { class: 'nrl-history-title-reward' }, gearIcon(laces.gearId),
+          `${gearDef(laces.gearId).name} unlocked`)] : []))),
     ...honours.map(honour =>
     el('article', { class: 'nrl-history-trophy', attrs: { 'data-competition-honour': honour.id } },
-      el('h2', { text: honour.title }),
-      el('p', { text: `Season ${honour.season} · Champion: ${honour.clubName}` }),
+      title('cup', honour.title, `Season ${honour.season} · Champion: ${honour.clubName}`),
       el('h3', { text: 'Registered squad at the final' }),
       el('ul', { class: 'nrl-history-trophy-squad' }, ...honour.players.map(player => el('li', {
         text: player.name, attrs: { 'data-trophy-player-id': player.id },
@@ -505,8 +509,12 @@ export const HISTORY_CSS = `
 
 .nrl-history-trophies { display: grid; gap: 8px; padding: 4px 0; }
 .nrl-history-trophy { padding: 10px 14px; border-radius: 12px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); overflow-wrap: anywhere; }
+.nrl-history-trophy-title { display: flex; gap: 12px; align-items: center; }
+.nrl-history-trophy-title > .nrl-honour-icon { flex: 0 0 auto; width: 48px; height: 51px; }
+.nrl-history-trophy-title + h3 { margin-top: 10px; }
+.nrl-history-trophy .nrl-history-title-reward { margin: 7px 0 0 60px; color: #ffe1a0; }
 .nrl-history-trophy h2 { margin: 0; color: var(--nrl-accent); font-family: var(--nrl-f-display); font-size: 1.125rem; font-weight: 400; letter-spacing: -0.02em; text-transform: uppercase; line-height: 1.15; }
-.nrl-history-trophy p { margin: 3px 0 10px; font-size: 0.8125rem; color: var(--nrl-text-2); }
+.nrl-history-trophy p { margin: 3px 0 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
 .nrl-history-trophy h3 { margin: 0 0 4px; font-family: var(--nrl-f-num); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-history-trophy-squad { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; }
 .nrl-history-trophy-squad li { min-height: 28px; display: flex; align-items: center; border-top: 1px solid var(--nrl-button); }
@@ -530,6 +538,10 @@ export const HISTORY_CSS = `
 .nrl-review-finish { font-family: var(--nrl-f-label); font-size: 1.35rem; font-weight: 700; line-height: 1.14; overflow-wrap: anywhere; }
 .nrl-review-place { font-size: .82rem; color: var(--nrl-text-2); }
 .nrl-review-head [data-season-honour] { color: #ffe1a0; }
+.nrl-review-medals { display: flex; gap: 2px; flex: none; }
+.nrl-review-reward { display: flex; align-items: center; gap: 6px; }
+.nrl-review-reward > img { flex: none; }
+.nrl-review-reward > .nrl-honour-icon { width: 24px; height: auto; }
 .nrl-review-note { font-size: 0.75rem; color: var(--nrl-text-2); }
 .nrl-review-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 .nrl-review-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 24px; align-items: start; }
@@ -546,6 +558,8 @@ export const HISTORY_CSS = `
 }
 @media (max-width: 700px) {
   .nrl-review-head { flex-wrap: wrap; }
+  .nrl-review-what { flex-basis: calc(100% - 82px); }
+  .nrl-review-tools { flex-wrap: wrap; }
 }
 @media (max-width: 620px) {
   .nrl-review-head .nrl-review-finish { font-size: 1.15rem; }
