@@ -1,5 +1,7 @@
 # NRL Sim — notes for agents
 
+> **This is the basketball fork.** Read `.claude/rules/basketball-fork.md` first: it says what may be changed here, and it wins where it disagrees with this file.
+
 A Kairosoft-style rugby league club sim: Phaser 3 + TypeScript, all art generated
 in code. Read `docs/ARCHITECTURE.md` for structure and conventions, `README.md` for
 running it.

@@ -1,5 +1,7 @@
 # NRL Sim
 
+> **This is the basketball fork.** Read `.claude/rules/basketball-fork.md` first: it says what may be changed here, and it wins where it disagrees with this file.
+
 Start with the [project hub](docs/hub/README.md) for what NRL Sim is, what's in it and what's next. The repository is the source of truth for project documentation, design, decisions and delivery evidence. GitHub issues and pull requests in this repository track live work.
 
 Game text follows [docs/hub/tone.md](docs/hub/tone.md): cheeky footy-lifestyle humour is welcome (about 12+); gambling stays flavour text only, and paid random rewards are never allowed.
