@@ -1,7 +1,13 @@
-import { PixelBuffer, tools, type Colour, type P, ink } from './ink';
+import { PixelBuffer, tools, type Colour, type P, ink, sum } from './ink';
 import { turn } from './limbs';
 
-export function ball(b: PixelBuffer, at: P, angle: number) {
+// The elbow stays outside the ribs. The wrist curls around the front of
+// the chest, so only the outer end of the oval peeks past the upper arm.
+export function rearGrip(shoulder: P, centre: P) {
+  return { shoulder, elbow: sum(centre, 0, 6), wrist: sum(centre, 9, 2) };
+}
+
+export function ball(b: PixelBuffer, at: P, angle: number, compactTip = false) {
   const { f, g, l, r } = tools(b, 0, 0, turn(at, angle));
   const edge = 0x34404b,
     green = 0x309960,
@@ -14,6 +20,8 @@ export function ball(b: PixelBuffer, at: P, angle: number) {
   l(0xffffff, -10, -6, -4, -8, 4, -8, 10, -6);
   f(green, 4, -9, 10, -7, 14, -4, 15, -1, 9, 5, 4, 6, 10, 1, 11, -4);
   l(light, 7, -7, 12, -4, 13, -1, 9, 3);
+  // Keep the green panel legible on the exposed tip.
+  if (compactTip) f(green, 8, -6, 14, -4, 16, -1, 11, 4, 7, 5, 10, 0);
   f(0x187357, -15, 0, -9, -6, -5, -8, -10, -5, -12, 0, -7, 5, -12, 3);
   l(green, -14, -1, -9, -6);
   l(0x788888, -13, 4, -5, 7, 2, 7, 10, 5, 14, 3);

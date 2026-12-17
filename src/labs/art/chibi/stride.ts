@@ -1,6 +1,7 @@
 // Preview only. The original study has a twelve-pose cycle at four texels per match pixel.
 import { CENTRE, FOOT, type Facing } from '../../../art/prototype/player';
 import { type ChibiLook } from './identity';
+import { rearGrip } from './ball';
 import { type CarryPose } from './carry';
 import { sum, type P } from './ink';
 import { type Leg } from './limbs';
@@ -77,12 +78,13 @@ export function carryStride(a: ChibiLook, facing: Facing, frame: number, buildMo
   const shoulder = sum(neck, (side ? 8 : 16 + w + twist) + (stocky ? twist : 0), 11 - (stocky ? twist : 0));
   const elbow = sum(shoulder, ex * pump, ey + tuck * .5);
   const wrist = sum(shoulder, wx * pump, wy + tuck);
-  const centre = sum(hip, side ? 12 : back ? -28 - w : -16 - w - twist, -12 + (u === 1 ? 1 : 0));
+  const centre = sum(hip, side ? 12 : back ? -20 - w : -16 - w - twist, -12 + (u === 1 ? 1 : 0));
+  const carryingShoulder = sum(neck, side ? -8 : -20 - w - twist, 9);
   return {
     hip, neck, centre, near: leg(true), far: leg(false), twist,
     ...(!a.reference && (a.head === 'ponytail' || a.head === 'mullet') && { hairSway: hairSway[u] }),
-    carry: {
-      shoulder: sum(neck, side ? -8 : -20 - w - twist, 9),
+    carry: back ? rearGrip(carryingShoulder, centre) : {
+      shoulder: carryingShoulder,
       elbow: sum(centre, side ? -22 : -16, side ? -1 : -6),
       wrist: sum(centre, -9, 8),
     },

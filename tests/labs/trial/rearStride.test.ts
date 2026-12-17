@@ -27,6 +27,32 @@ function lowerRows(sprite: PixelBuffer, aboveTurf: number) {
 }
 
 describe('rear running stride', () => {
+  it('shows only the outside tip of a tucked ball behind the elbow', () => {
+    // Panel colours unique to the oval in this strip. Compare against the
+    // front grip at the same scale rather than pinning individual pixels.
+    const panels = new Set([0xfff9e7, 0xdadcd4, 0x879592, 0x309960, 0x187357, 0x80ce6b]);
+    function visible(sprite: PixelBuffer) {
+      let count = 0;
+      for (let y = 0; y < sprite.h; y++) for (let x = 0; x < sprite.w; x++) {
+        if (panels.has(sprite.get(x, y).color)) count++;
+      }
+      return count;
+    }
+    for (const build of ['lean', 'athletic', 'stocky'] as const) {
+      const runner = uniform('home', rear.who, kit, { ...look, build, reference: false, number: 12 });
+      for (const beat of [-1, ...beats]) for (const size of [44, 88] as const) {
+        const picture = { ...rear, strideFrame: Math.floor(beat / 2) };
+        const half = beat < 0 ? 0 : beat % 2;
+        const q = matchPose(runner.look, picture, half);
+        expect(q.carry.wrist[0]).toBeGreaterThan(q.carry.elbow[0]);
+        const tip = visible(drawFrame(runner, picture, half, size));
+        const front = visible(drawFrame(runner, { ...picture, facing: 'front' }, half, size));
+        expect(tip, `${build} at ${size}px, beat ${beat}`).toBeGreaterThan(0);
+        expect(tip).toBeLessThan(front * .75);
+      }
+    }
+  });
+
   it('changes the recovering leg geometry and the boot silhouette from the front view', () => {
     for (const beat of beats) {
       const recovering = beat < STRIDE_FRAMES / 2 ? 'far' : 'near';

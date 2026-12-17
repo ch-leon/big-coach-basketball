@@ -173,7 +173,7 @@ function dummyPass(q: CarryPose, p: PitchPicture) {
     q.ballAngle = -49;
   } else {
     turnShoulders(q, p.facing, -4, 1, -5);
-    q.carry.elbow = sum(q.carry.elbow, -3, 5);
+    q.carry.elbow = sum(q.carry.elbow, p.facing === 'back' ? 0 : -3, 5);
     q.free.elbow = blend(q.free.elbow, sum(q.centre, 16, -1), .31);
     q.free.wrist = blend(q.free.wrist, sum(q.centre, 8, -4), .31);
     q.freeAngle = handAngle(q.free);

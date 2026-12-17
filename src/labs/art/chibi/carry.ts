@@ -3,7 +3,7 @@ import { drawText, textWidth } from '../../../art/match/font';
 import { buildKit, luminance, type Kit } from '../../../art/match/kit';
 import { drawLivePlayer } from '../../../art/match/livePlayer';
 import { appearanceFor, CENTRE, FOOT, HEIGHT, WIDTH, type Appearance, type Facing } from '../../../art/prototype/player';
-import { ball, grasp } from './ball';
+import { ball, grasp, rearGrip } from './ball';
 import { showEffort, type Effort } from './effort';
 import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
@@ -38,11 +38,12 @@ export function stance(a: Appearance, crouch: boolean, facing: Facing) {
   });
   // Keep the front hand on the same part of the oval as the chest turns.
   const side = facing === 'side';
-  const centre = sum(hip, side ? 12 : facing === 'back' ? -30 - w : -19 - w + lean * 0.5, -11);
+  const centre = sum(hip, side ? 12 : facing === 'back' ? -20 - w : -19 - w + lean * 0.5, -11);
   const farShoulder = sum(neck, side ? 8 : 18 + w, 9);
+  const shoulder = sum(neck, side ? -8 : -20 - w, 9);
   return {
     hip, neck, centre, near: limb(-1), far: limb(1),
-    carry: { shoulder: sum(neck, side ? -8 : -20 - w, 9), elbow: sum(centre, side ? -22 : -13, -4), wrist: sum(centre, -8, 8) },
+    carry: facing === 'back' ? rearGrip(shoulder, centre) : { shoulder, elbow: sum(centre, side ? -22 : -13, -4), wrist: sum(centre, -8, 8) },
     free: { shoulder: farShoulder, elbow: sum(farShoulder, 7, 18), wrist: sum(farShoulder, 9, 32) },
   };
 }
@@ -196,6 +197,17 @@ export function drawCarry(a: ChibiLook, {
   f(c.pants[2], -w + 5, -4, w - 3, -4, w - 2, 5, 9, 9, -9, 8);
   leg(lower, near, c, a, true);
   if (reverseLegs) out.blit(reflected(lower), 2 * X - out.w, 0);
+  // A normal rear carry sits in front of the chest. Open palms and
+  // fists belong to other actions, including the reach to catch or pass.
+  const tucked = facing === 'back' && possession && !pose?.nearHand;
+  function grip() {
+    // Tip the striped end out past the elbow on the rear view.
+    if (possession) ball(out, centre, tucked ? 155 + (pose?.twist ?? 0) : pose?.ballAngle ?? -43, tucked && resolution === 44);
+    forearm(out, carry.elbow, carry.wrist, c, a);
+    if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
+    else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
+  }
+  if (tucked) grip();
   jersey(out, hip, neck, c, a, facing, pose?.twist, pose?.tilt);
   if (pose?.tilt && facing === 'back' && a.number !== undefined) {
     tiltedNumber(out, [(neck[0] + hip[0]) / 2, (neck[1] + hip[1]) / 2], a.number, c.top[2], left, pose.tilt);
@@ -212,10 +224,7 @@ export function drawCarry(a: ChibiLook, {
   }
 
   pose?.equipment?.(out);
-  if (possession) ball(out, centre, pose?.ballAngle ?? -43);
-  forearm(out, carry.elbow, carry.wrist, c, a);
-  if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
-  else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
+  if (!tucked) grip();
   // Turn about the foot point before reduction. Otherwise equally close shades
   // break ties in reverse order and the planted boot shimmers during a pass.
   const drawing = reverseLegs ? new PixelBuffer(out.w, out.h) : out;
