@@ -12,7 +12,7 @@ const FACE = [
   'xnylccccccddnynx',
   'xnyccccccddddynx',
   'xnyccgdgddggdynx',
-  'xnyhghsssSghynx',
+  'xnyhghssssSghynx',
   'xnyghssessesSnnx',
   'xnyhSsbesebsSnnx',
   'xnyygSssnssSnnnx',
