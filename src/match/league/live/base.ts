@@ -518,6 +518,7 @@ export abstract class LiveBase {
         gas: { gas: energy, blown: false },
         tankS: tankSeconds(stamina, traits),
         refillS: refillSeconds(stamina),
+        sprintDrain: 1,
         wantsSprint: false,
         sprinting: false,
         catchTick: 0,
@@ -707,6 +708,8 @@ export abstract class LiveBase {
     const call = this.playCall();
     const toLine = this.toLine(h);
     let plan = withAttackCall(attackPlan(this.tactics[this.attacking].attack, zoneOf(toLine), this.tightFit[this.attacking], ROLES[h.slot]!.name), call);
+    // Flat chat's next play (specials.md) widens as Shift does, toward his edge (candidates); a coach's play call is his to make.
+    if (!call && this.flatChatEdge(h) !== 0) plan = withAttackCall(plan, 'shift-left');
     // Chasing late (#651): more passes, offloads and width. A coach's play call is his to make.
     const chase = call ? 0 : this.chaseOf(this.attacking, toLine);
     if (chase > 0) plan = { ...plan, pass: plan.pass + CHASE.pass * chase, offload: plan.offload + CHASE.offload * chase, width: plan.width + CHASE.width * chase };
@@ -868,6 +871,7 @@ export abstract class LiveBase {
   protected abstract pass(from: Player, to: Player, spillExtra?: number, read?: number): void;
   protected abstract interceptThrow(from: Player, toward: Player): boolean;
   protected abstract overlapSide(passer: Player): 0 | 1 | -1;
+  protected abstract flatChatEdge(passer: Player): 0 | 1 | -1;
   protected abstract setPlayRefusal(side: Side, play: PlayId | undefined): string | null;
   protected abstract callSetPlay(side: Side, play: PlayId): void;
   abstract specialRefusalFor(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot?: number): string | null;

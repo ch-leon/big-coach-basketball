@@ -28,7 +28,7 @@ import type { PlayId } from '../../data/plays';
 import type { SpecialId } from '../../data/specials';
 import { SPECIALS } from '../league/specials';
 import type { SpecialTile } from '../league/live/setPlays';
-import { SPECIAL_CARD_MS, specialOfEvent } from './specialCard';
+import { SPECIAL_CARD_MS, specialFired } from './specialCard';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
@@ -970,6 +970,7 @@ export class LivePlayback {
       seed: o.seed,
       weather: o.weather,
       includeFinalClock: true,
+      includeWhatWon: true,
       calls: [...o.calls],
       ...(o.scuffles ? { scuffles:structuredClone(o.scuffles) } : {}),
       ...(this.controls.length ? { controls: [...this.controls] } : {}),
@@ -988,7 +989,7 @@ export class LivePlayback {
    * overlay (the score, the full-time whistle) in order, the call tallies are set,
    * and the result goes out with 'match:finished'.
    */
-  private finishFrom({ finalClock, ...result }: MatchRunReply): void {
+  private finishFrom({ finalClock, whatWon, ...result }: MatchRunReply): void {
     if (this.finishEmitted) return;
     // The score is final. A failed display observer must not rewind to the
     // parked tick and deliver part of this event stream a second time.
@@ -1016,7 +1017,7 @@ export class LivePlayback {
     this.awaitingSkip = false;
     this.skipping = false;
     this.finishEmitted = true;
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true });
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
   }
 
   /** Skip on the main thread: step the sim to full time. */
@@ -1208,7 +1209,7 @@ export class LivePlayback {
         this.contest.note(e, cur);
         if (this.opts.keyMoments?.()) this.keyMoments.note(e);
         // A special fired: the player's card, whoever called it, and the match eased to ×1 while it is up.
-        const special = e.kind === 'signature-play' && !restoring ? specialOfEvent(e.detail) : null;
+        const special = !restoring ? specialFired(e) : null;
         if (special && e.side !== undefined && e.slot !== undefined && SPECIALS.on > 0) {
           this.specialHoldMs = SPECIAL_CARD_MS;
           const who = cur.players.find((q) => q.side === e.side && q.slot === e.slot)?.who;
@@ -1409,6 +1410,7 @@ export class LivePlayback {
     if (this.finishEmitted) return;
     this.finishEmitted = true;
     const result = this.recorder.result(this.sim);
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}) });
+    const whatWon = this.recorder.whatWon();
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}), ...(whatWon ? { whatWon } : {}) });
   }
 }

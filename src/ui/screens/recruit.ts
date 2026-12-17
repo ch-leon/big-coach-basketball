@@ -164,7 +164,11 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   overflow: visible; -webkit-mask-image: none; mask-image: none;
 }
 .nrl-recruit-card-grid .nrl-screen-empty { grid-column: 1 / -1; }
-.nrl-recruit-card-grid .nrl-recruit-art-label { padding: 0; background: none; color: inherit; font: inherit; }
+.nrl-recruit-card-grid .nrl-cardpart-band:has([data-coach-pick]) { padding-inline: 5px; column-gap: 2px; }
+.nrl-recruit-card-grid .nrl-cardpart-band [data-coach-pick] {
+  min-width: 0; padding: 0; background: none; color: inherit;
+  font: inherit; font-size: .625rem; letter-spacing: .02em;
+}
 .nrl-recruit-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
 .nrl-recruit-card-grid .nrl-cardpart-promise { color: var(--nrl-cardpart-family); }
 /* Out of reach (All only, §4): the face dims under how far off he is. */
@@ -737,7 +741,7 @@ export function openRecruitScreen(): void {
             ? `The ${fmtMoney(fee)} fee is ${fmtMoney(cashShort)} more than the bank`
             : `Signing fee ${fmtMoney(fee)} (${basis}), then ${fmtMoney(salary)} a season on the cap`;
       const openAgent = (): void => { openPlayerPage(agent, { kind: 'freeAgent' }); };
-      // Badges: Found by, New, Coach's pick, Academy. The first rides on the art; the rest by the facts.
+      // Keep discovery and Academy badges with the facts, and highlight the pick in the header.
       const badges: HTMLElement[] = [];
       const finder = finds.get(agent.id);
       if (finder) badges.push(el('span', { class: 'nrl-chip nrl-chip-found', text: `Found by ${finder.split(' ').pop()}`,
@@ -781,11 +785,9 @@ export function openRecruitScreen(): void {
           );
           signBar.hidden = false;
         };
-        const [chip, ...moreBadges] = badges;
         const card = cardFace({
           family: 'Squad', type: 'Player', title: agent.name,
           player: { overall: ovr, position: posShort(agent.position), age: agent.age, portraitSrc: portrait },
-          ...(chip ? { chip: { text: chip.textContent ?? '', tone: 'new' } } : {}),
           facts: [[`Wage ${fmtMoneyShort(salary, { places: 1 })}/season`]],
           promise: 'Fee', price,
           ...(refusal ? { availability: { kind: 'refused', reason: refusal.long } } : {}),
@@ -793,17 +795,14 @@ export function openRecruitScreen(): void {
             `Fee ${fmtMoney(fee)}`, `Wage ${fmtMoney(salary)} a season on the cap`].filter(Boolean).join('. '),
         }, { onSelect: showDeal });
         card.setAttribute('data-recruit-card', agent.id);
-        // Keep the shared art chip, with any other badges beside the player's facts.
-        const artChip = card.querySelector('.nrl-cardpart-chip');
-        if (artChip && chip) {
-          artChip.replaceChildren(chip);
-          chip.classList.add('nrl-recruit-art-label');
-        }
+        const pickBadge = badges.find((badge) => badge.hasAttribute('data-coach-pick'));
+        if (pickBadge) card.querySelector('.nrl-cardpart-band')?.append(pickBadge);
         const body = card.querySelector('.nrl-cardpart-body');
         // The fit line sits under his stars and age, above the wage (§3).
         const wage = body?.querySelectorAll('.nrl-cardpart-facts')[1];
         if (body && wage) body.insertBefore(fitLine(), wage);
-        if (moreBadges.length) body?.append(el('span', { class: 'nrl-cardpart-facts nrl-recruit-card-badges' }, ...moreBadges));
+        const factBadges = badges.filter((badge) => badge !== pickBadge);
+        if (factBadges.length) body?.append(el('span', { class: 'nrl-cardpart-facts nrl-recruit-card-badges' }, ...factBadges));
         list.append(card);
         if (agent.id === selectedId) showDeal();
         continue;

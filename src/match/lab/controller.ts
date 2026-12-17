@@ -11,7 +11,7 @@ import { isLegs, type Legs } from '../league/fatigue';
 import { DEFAULT_ROTATION, isRotation, type Rotation } from '../league/bench';
 import type { WeatherKind } from '../../sim/events';
 import type { CallInput, CoachCall } from '../league/calls';
-import type { SpecialId } from '../../data/specials';
+import { SPECIALS_BY_ID, type SpecialId } from '../../data/specials';
 import { MATCH_PREVIEW, PreviewWatchClock } from '../preview';
 import { DuelTimeline } from '../view/duels';
 
@@ -182,6 +182,18 @@ export class LabController extends RunControl {
   specialRefusal(side: 'home' | 'away'): string | null {
     const sim = this.runner.current as unknown as { specialRefusalFor?: (s: 'home' | 'away', id?: undefined) => string | null };
     return sim.specialRefusalFor ? sim.specialRefusalFor(side, undefined) : 'no specials in this sim';
+  }
+
+  /** The special `side`'s chip stands for: the first that can go, else the first on the field ("Special" when there is none). */
+  specialOf(side: 'home' | 'away'): { id: SpecialId | null; name: string } {
+    const sim = this.runner.current as unknown as { specialsOf?: (s: 'home' | 'away') => { id: SpecialId; why: string | null }[] };
+    const tiles = sim.specialsOf?.(side) ?? [];
+    const t = tiles.find((x) => x.why === null) ?? tiles[0];
+    return t ? { id: t.id, name: SPECIALS_BY_ID[t.id].name } : { id: null, name: 'Special' };
+  }
+
+  specialName(side: 'home' | 'away'): string {
+    return this.specialOf(side).name;
   }
 
   /** `side`'s coach calls its special (the first man who can go): it waits for the play-the-ball, and replays if the match is rebuilt. */

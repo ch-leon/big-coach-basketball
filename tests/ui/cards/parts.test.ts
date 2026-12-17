@@ -98,6 +98,24 @@ describe('shared card faces', () => {
     expect(stub(cardFace(club)).getAttribute('aria-label')).toBe('Staff, Welfare Manager');
   });
 
+  it('keeps player art out of locked and uncollected faces and minis', () => {
+    const player: CardView = { family: 'Squad', type: 'Player', title: 'Kade Moana', price: mixed,
+      player: { overall: 82, position: 'CE', portraitSrc: 'private.png' } };
+    for (const build of [cardFace, miniCard]) {
+      const locked = stub(build({ ...player, availability: { kind: 'locked', reason: 'Opens Round 4' } }));
+      const unknown = stub(build({ ...player, availability: { kind: 'uncollected' } }));
+      for (const card of [locked, unknown]) {
+        expect(card.querySelector('.nrl-cardpart-portrait')).toBeNull();
+        expect(card.querySelector('[src="private.png"]')).toBeNull();
+      }
+      expect(locked.getAttribute('aria-description')).toContain('Opens Round 4');
+      expect(locked.getAttribute('aria-label')).not.toContain('$24,500');
+      expect(unknown.getAttribute('aria-label')).toBe('Player, Not collected yet');
+      expect(unknown.words()).not.toContain(player.title);
+      expect(unknown.getAttribute('aria-description')).toBeNull();
+    }
+  });
+
   it('selects with a single button and keeps unavailable cards visible with reasons', () => {
     const select = vi.fn();
     for (const builder of [cardFace, miniCard]) {

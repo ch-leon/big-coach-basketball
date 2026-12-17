@@ -165,6 +165,37 @@ export interface MatchResult {
    * match with no rule still compares equal.
    */
   planChanges?: { minute: number; side: 'home' | 'away'; attack: string; defence: string; at: 'half-time' | 'try' | 'kickoff' }[];
+  /**
+   * What the match's traits and specials did, for the report's "What won it" (#1585): a tally off the sim's
+   * own events. Never on a result the sim hands out (the pinned fingerprints hash all of it): it travels
+   * beside the result (`MatchRecorder.whatWon()`, `MatchRunReply`, 'match:finished') and the report puts it
+   * here to build its rows. In memory only; nothing saves it.
+   */
+  whatWon?: WhatWon;
+}
+
+/** A trait credited on a sim event: whose, the label the sim announced ("Dancing Feet II"), and how many times. */
+export interface TraitCredit {
+  side: 'home' | 'away';
+  /** The player's name as the sheet has it. */
+  player: string;
+  trait: string;
+  count: number;
+}
+
+/** A special that fired (docs/specs/specials.md): who, which, who called it, and whether it came off. */
+export interface SpecialRecord {
+  side: 'home' | 'away';
+  player: string;
+  special: import('../data/specials').SpecialId;
+  /** The coach called it; else the player called it himself, or a rival's rule did. */
+  byCoach: boolean;
+  cameOff: boolean;
+}
+
+export interface WhatWon {
+  traits: TraitCredit[];
+  specials: SpecialRecord[];
 }
 
 /**

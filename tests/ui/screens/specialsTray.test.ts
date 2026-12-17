@@ -8,7 +8,7 @@ import { stubDocument, type StubNode } from '../stubDom';
 import { TRAY_MAX_BUTTONS, TRAY_MAX_ROWS, coachBadge, specialCaption, trayRowEls, trayRows, type TrayButton } from '../../../src/ui/screens/matchOverlay';
 import type { CoachCall } from '../../../src/match/league/calls';
 import { callResultText } from '../../../src/match/league/calls';
-import { SPECIAL_CARD_SHARE, specialCardEdge, specialCardView, specialOfEvent, type SpecialCardFacts } from '../../../src/match/view/specialCard';
+import { SPECIAL_CARD_SHARE, specialCardEdge, specialCardView, specialFired, specialOfEvent, type SpecialCardFacts } from '../../../src/match/view/specialCard';
 import { SPECIALS_CATALOGUE } from '../../../src/data/specials';
 
 const on = (...calls: CoachCall[]): TrayButton[] => calls.map((call) => ({ call, why: null }));
@@ -103,6 +103,11 @@ describe('the special card', () => {
     expect(specialOfEvent('posts-charge')).toEqual({ id: 'posts-charge', byCoach: false });
     expect(specialOfEvent('posts-charge:coach')).toEqual({ id: 'posts-charge', byCoach: true });
     expect(specialOfEvent(undefined)).toBeNull();
-    expect(specialOfEvent('flat-chat')).toBeNull();
+    expect(specialOfEvent('flat-chat:coach')).toEqual({ id: 'flat-chat', byCoach: true });
+    expect(specialOfEvent('nope')).toBeNull();
+    // The card shows for Posts charge's launch and for a special with no script (Flat chat), nothing else.
+    expect(specialFired({ kind: 'special', detail: 'flat-chat' })).toEqual({ id: 'flat-chat', byCoach: false });
+    expect(specialFired({ kind: 'signature-play', detail: 'posts-charge:coach' })).toEqual({ id: 'posts-charge', byCoach: true });
+    expect(specialFired({ kind: 'special-success', detail: 'flat-chat' })).toBeNull();
   });
 });

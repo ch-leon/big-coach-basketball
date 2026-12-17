@@ -223,6 +223,7 @@ export abstract class LiveClock extends LiveSetPlays {
     p.gas = { gas: b.energy, blown: false };
     p.tankS = tankSeconds(b.stamina, b.traits);
     p.refillS = refillSeconds(b.stamina);
+    p.sprintDrain = 1;
     p.body.maxSpeed = maxSpeedFor(b.stats.speed);
     p.busyUntil = p.cooldownUntil = p.immuneUntil = p.burstUntil = 0;
     p.brokeAt = -1000;

@@ -108,6 +108,14 @@ export function cardFactsFor(sheet: TeamSheet, ev: { id: SpecialId; byCoach: boo
   return { id: ev.id, mine, byCoach: ev.byCoach, name: ev.name, level, colors: sheet.colors, pick: ev.tick };
 }
 
+/**
+ * The special a sim event fired, or null: Posts charge's launch (`signature-play`) or a
+ * special with no script of its own (`special`, Flat chat). The card shows for either.
+ */
+export function specialFired(e: { kind: string; detail?: string | undefined }): { id: SpecialId; byCoach: boolean } | null {
+  return e.kind === 'signature-play' || e.kind === 'special' ? specialOfEvent(e.detail) : null;
+}
+
 /** A special event's detail (`posts-charge` or `posts-charge:coach`, live/setPlays.ts): which special, and whether the coach called it. */
 export function specialOfEvent(detail: string | undefined): { id: SpecialId; byCoach: boolean } | null {
   if (!detail) return null;

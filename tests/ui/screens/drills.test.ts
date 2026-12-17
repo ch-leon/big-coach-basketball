@@ -13,6 +13,7 @@ import { FACILITY_CATALOG } from '../../../src/data/facility';
 import { drillDef, type DrillId } from '../../../src/data/drills';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/ui/screens/build';
+import { DRILL_DURATION_MS } from '../../../src/ui/screens/drillScenes';
 import { openDrillsScreen } from '../../../src/ui/screens/drills';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { openTrainingScreen, TRAINING_NO_DRILLS } from '../../../src/ui/screens/training';
@@ -422,7 +423,7 @@ describe('Drill playback', () => {
     scene!.querySelector('[data-drill-skip]')!.click();
     expect(body().querySelector('[data-drills-applied]')!.querySelectorAll('[data-drill-applied]')
       .map(row => row.attrs['data-drill-applied'])).toEqual(ids);
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(DRILL_DURATION_MS + 50);
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
   });
 
@@ -448,9 +449,9 @@ describe('Drill playback', () => {
     const id = runHotPotato();
     const animation = body().querySelector('[data-drill-animation="hotPotato"]')!;
     expect(animation.querySelectorAll('[data-drill-actor]').map(n => n.attrs['data-drill-actor'])).toEqual([id]);
-    vi.advanceTimersByTime(1800);
+    vi.advanceTimersByTime(DRILL_DURATION_MS - 1);
     expect(body().querySelector('[data-drills-applied]')).toBeNull();
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(1);
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
     expect(body().querySelector('[data-drills-applied]')!.querySelector('[data-drill-applied]')!.attrs['data-drill-applied']).toBe(id);
     expect(getState().clubLoop.smarts).toBe(4);
@@ -459,6 +460,7 @@ describe('Drill playback', () => {
   it('shows the drill gains immediately with reduced motion', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
     const id = runHotPotato();
+    expect(body().querySelector('[data-drill-still="hotPotato"]')).not.toBeNull();
     expect(body().querySelector('[data-drill-animation]')).toBeNull();
     expect(body().querySelector('[data-drills-applied]')!.querySelector('[data-drill-applied]')!.attrs['data-drill-applied']).toBe(id);
   });
@@ -468,7 +470,7 @@ describe('Drill playback', () => {
     runHotPotato();
     expect(body().querySelector('[data-drill-animation]')).not.toBeNull();
     closeModal();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(DRILL_DURATION_MS + 50);
     expect(body().querySelector('[data-drills-applied]')).toBeNull();
     expect(getState().clubLoop.smarts).toBe(4);
   });
@@ -479,7 +481,7 @@ describe('Drill playback', () => {
     expect(body().querySelector('[data-drill-animation]')).not.toBeNull();
     closeScreen();
     expect(Boolean(body().querySelector('[data-drill-animation]'))).toBe(false);
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(DRILL_DURATION_MS + 50);
     expect(body().querySelector('[data-drills-applied]')).toBeNull();
   });
 });

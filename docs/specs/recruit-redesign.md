@@ -59,7 +59,7 @@ Recruit today packs six controls into one header row and hides cap room and bank
 - **The card's money is labelled:**
   - The foot says `Fee $22k`.
   - The facts say `Wage $24.5k/season`.
-- **Badges** keep one slot on the art, in this order: Found by, New, Coach's pick, Academy. Extra badges sit with the facts, as today.
+- **Badges** leave the portrait clear. Coach’s Pick sits beside Player in the card header. Found by, New and Academy sit with the facts. Keep the reasons and the price in the card’s accessible description ([#1414](https://github.com/ch-leon/nrl-sim/issues/1414)).
 - The headline trait moves off the card face into the sign bar (below).
 
 **4. Can't sign: say how far**
