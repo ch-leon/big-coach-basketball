@@ -62,7 +62,7 @@ function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running
   if (running) {
     const opposite = carryStride(a, p.facing, beat + 6, buildMotion).free;
     const project = (end: P, dy: number): P => sum(s,
-      (end[0] - opposite.shoulder[0]) * pace - (p.facing === 'side' ? 0 : 3),
+      (end[0] - opposite.shoulder[0]) * pace * (p.facing === 'back' ? -1 : 1) - (p.facing === 'front' ? 3 : 0),
       (end[1] - opposite.shoulder[1]) * pace + (1 - pace) * dy);
     q.carry = { shoulder: s, elbow: project(opposite.elbow, 17), wrist: project(opposite.wrist, 29) };
   } else {
@@ -173,7 +173,7 @@ function dummyPass(q: CarryPose, p: PitchPicture) {
     q.ballAngle = -49;
   } else {
     turnShoulders(q, p.facing, -4, 1, -5);
-    q.carry.elbow = sum(q.carry.elbow, -3, 5);
+    q.carry.elbow = sum(q.carry.elbow, p.facing === 'back' ? 0 : -3, 5);
     q.free.elbow = blend(q.free.elbow, sum(q.centre, 16, -1), .31);
     q.free.wrist = blend(q.free.wrist, sum(q.centre, 8, -4), .31);
     q.freeAngle = handAngle(q.free);
@@ -304,6 +304,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   groundLeg(q, p, beat);
   // A jog has a shorter arm swing as well as a shorter leg swing.
   if (running && pace < 1) {
+    if (q.backswing) q.backswing *= pace;
     const arm = q.free;
     arm.elbow = blend(sum(arm.shoulder, 3, 17), arm.elbow, pace);
     arm.wrist = blend(sum(arm.shoulder, 5, 29), arm.wrist, pace);
@@ -421,6 +422,7 @@ function fatigue(q: CarryPose, p: PitchPicture, running: boolean) {
       p.movement === 'cutBack' || (!blowing && p.action !== 'idle' && p.action !== 'run' && p.action !== 'carry')) return;
 
   const spent = level === 2;
+  if (q.backswing) q.backswing *= spent ? .65 : .85;
   const breath = running ? 0 : (blowing || p.action === 'idle' ? p.frame % 2 : Number(!!p.breathe));
   q.effort = !spent ? 'tired' : blowing && breath ? 'exhale' : 'spent';
   const side = p.facing === 'side';

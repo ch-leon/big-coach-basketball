@@ -9,7 +9,12 @@ import { jersey } from './jersey';
 export function drawBust(look: ChibiLook, kit: Kit, mouth: Mouth) {
   const b = new PixelBuffer(80, 80);
   const c = palette(look, kit);
-  const { f, g } = tools(b);
+  const shoulderWidth = look.reference ? 1 : look.build === 'stocky' ? 1.09 : look.build === 'lean' ? 0.79 : 1;
+  const { f, g } = tools(b, 0, 0, (x, y) => {
+    const offset = x - 38;
+    const rise = (shoulderWidth - 1) * Math.max(0, Math.abs(offset) - 12) / 2;
+    return [38 + offset * shoulderWidth, y - rise];
+  });
   g(c.sleeve[1], ink, -4, 80, 1, 72, 11, 66, 26, 62, 28, 56, 48, 54, 51, 61, 67, 65, 78, 73, 83, 80);
   f(c.sleeve[2], 0, 79, 3, 72, 27, 63, 49, 62, 69, 67, 82, 79);
   f(c.sleeve[3], 8, 71, 11, 68, 24, 64, 17, 67);

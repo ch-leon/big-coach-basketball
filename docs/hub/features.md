@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Recognise a runner.** In the chibi trials, players carry their squad portrait expression onto the pitch. A call, celebration or tackle changes it for the moment. Watch for the different scrum-cap panels, swinging ponytails and broader shoulders of stocky forwards. When a runner turns upfield, watch his studs lift off the turf and his carrying elbow swing back as the opposite hand rises. The ball stays tucked against his chest and comes back into view when he turns. [#1401](https://github.com/ch-leon/nrl-sim/issues/1401)
+
 - **See both sides of a kit.** In the chibi match trial, New Club shows the opening captain in your colours. Kit & colours shows the home and alternate strips on a player from your team sheet, including his number. On narrow screens, tap Front or Back to turn both figures together ([#1415](https://github.com/ch-leon/nrl-sim/issues/1415)).
 
 - **Match atmosphere.** Look for worn grass in front of the posts, long shadows at dusk and pools of floodlight at night. Rain splashes under the players and leaves turn in the wind. Reduced motion removes the splashes and leaf spin. [Match atmosphere #1613](https://github.com/ch-leon/nrl-sim/issues/1613)

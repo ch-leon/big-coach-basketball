@@ -62,7 +62,7 @@ describe('chibi dummy pass and interception', () => {
     }
   });
 
-  it('keeps both directions inside the tile and paints the oval only for the recorded holder', () => {
+  it('shows the oval on the reach and hides it when the returner tucks it out of sight', () => {
     const ballGreen = 0x309960;
     for (const facing of ['front', 'side', 'back'] as const) for (const action of ['dummyPass', 'intercept'] as const) {
       for (const opposite of [true, false]) for (const size of [44, 88] as const) {
@@ -82,7 +82,8 @@ describe('chibi dummy pass and interception', () => {
             withBall ||= held.get(col, row).color === ballGreen;
             withoutBall ||= empty.get(col, row).color === ballGreen;
           }
-          expect(withBall, `${action} ${facing} ${p.frame} ${size}`).toBe(true);
+          const hidden = facing === 'back' && p.frame % 3 === 2;
+          expect(withBall, `${action} ${facing} ${p.frame} ${size}`).toBe(!hidden);
           expect(withoutBall).toBe(false);
           for (let row = 0; row < held.h; row++) {
             expect(held.get(0, row).alpha).toBe(0);

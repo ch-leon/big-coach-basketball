@@ -9,17 +9,18 @@ import { otherHair, profile, rear, rearCap } from './turns';
 export function head(look: ChibiLook, col: Colour, facing: Facing = 'front', sway = 0, blink = false, brace = false, mouth?: Mouth): PixelBuffer {
   const b = new PixelBuffer(60, 64);
   const a: ChibiLook = look.headwear?.kind === 'cap' ? { ...look, head: 'headgear' } : look;
-  if (facing === 'front') front(b, a, col, blink, brace, mouth);
-  else if (facing === 'side') profile(b, a, col, blink);
-  else rear(b, a, col);
-  crown(b, a, col, sway, facing === 'back');
+  const resting = mouth ?? (a.reference || brace ? undefined : a.restingMouth);
+  if (facing === 'front') front(b, a, col, blink, brace, a.reference ? 0 : sway, resting);
+  else if (facing === 'side') profile(b, a, col, blink, resting, brace);
+  else rear(b, a, col, sway);
+  crown(b, a, col, sway, facing);
   if (facing === 'back' && a.head === 'headgear') rearCap(b, a);
   finishHead(b, a, col, facing);
   b.outline(ink);
   return b;
 }
 
-function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace: boolean, mouth?: Mouth) {
+function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace: boolean, sway: number, mouth?: Mouth) {
   const { f, g, l, r } = jawTools(b, a, 'front');
   const { skin: s, hair: h } = col;
   const [sd, ss, sm, skin, shine] = s;
@@ -30,11 +31,11 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
   const bruise = mix(sd, 0xcc5944, 0.59);
   const tape = cloth;
   if (a.head === 'mullet') {
-    g(brown, d, 6, 22, 20, 16, 17, 43, 21, 51, 13, 50, 9, 48, 4, 50, 6, 44, 1, 46, 5, 37, 2, 39, 4, 31);
-    f(base, 6, 33, 9, 40, 5, 45, 6, 42, 4, 43);
-    l(d, 10, 39, 10, 45, 8, 48);
+    g(brown, d, 6, 22, 20, 16, 17, 43, 21, 51, 13, 50 + sway, 9, 48 + sway, 4, 50 + sway, 6, 44, 1, 46 + sway, 5, 37, 2, 39, 4, 31);
+    f(base, 6, 33, 9, 40, 5, 45 + sway, 6, 42, 4, 43);
+    l(d, 10, 39, 10, 45, 8, 48 + sway);
     l(light, 4, 38, 4, 40);
-    r(light, 7, 46, 2);
+    r(light, 7, 46 + sway, 2);
   }
   // A fuller jaw for the prop and an open ear, a warm bounce under the chin.
   g(sd, ink, 7, 21, 14, 12, 39, 9, 49, 16, 53, 25, 53, 36, 52 + cheek, 42, 52 + cheek, 48, 49 + cheek, 53,
@@ -124,6 +125,22 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
     eyes.r(0x211526, 47, 36, 2, 4);
     eyes.r(0xffffff, 46, 35, 2, 2);
   }
+  // A half-smile raises the far cheek. Contact tightens both lids without
+  // obscuring the iris highlights or reopening a blink.
+  if (!blink && !a.reference) {
+    if (mouth === 'smirk' || brace) {
+      eyes.f(sm, 42, 40, 46, 39, 50, 39, 50, 42, 42, 42);
+      eyes.l(lash, 43, 40, 47, 39, 50, 39);
+      eyes.l(shine, 44, 41, 48, 41);
+    }
+    if (brace) {
+      eyes.f(sm, 21, 39, 26, 39, 32, 40, 32, 42, 21, 42);
+      eyes.l(lash, 21, 39, 27, 39, 31, 40);
+    } else if (mouth === 'parted') {
+      eyes.l(ss, 21, 41, 24, 43, 28, 43);
+      eyes.l(shine, 22, 42, 25, 43);
+    }
+  }
   if (!a.reference && a.features) drawBrows(b, a, col, false);
   else if (!a.beard) {
     f(d, 18, 31, 21, 28, 26, 27, 30, 28, 33, 30, 27, 29, 23, 30);
@@ -162,20 +179,24 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
     l(bruise, 24, 44, 22, 45);
     r(sm, 47, 44, 2);
   }
-  // Portraits keep the expression associated with the profile. The match
-  // leaves it unspecified so contact still controls the jaw independently.
+  // Keep the four expressions legible after reduction to a squad row.
   if (mouth === 'closed') {
-    l(0x421e2a, 29, 50, 42, 50);
-    l(lip, 30, 51, 41, 51);
-    l(shine, 33, 53, 38, 53);
+    l(0x421e2a, 28, 51, 31, 49, 41, 49, 44, 51);
+    l(0x421e2a, 29, 51, 32, 50, 40, 50, 43, 51);
+    l(lip, 32, 51, 40, 51);
+    l(shine, 33, 53, 39, 53);
   } else if (mouth === 'smirk') {
-    f(0x421e2a, 28, 50, 37, 51, 45, 47, 43, 51, 37, 53, 31, 52);
-    l(shine, 34, 54, 39, 54);
+    g(lip, 0x421e2a, 27, 50, 35, 50, 41, 49, 46, 46, 44, 51, 39, 54, 33, 54, 29, 52);
+    f(chalk, 32, 51, 37, 51, 43, 49, 41, 51, 37, 52);
+    l(ss, 46, 46, 48, 48);
+    l(shine, 34, 56, 39, 55);
   } else if (mouth === 'parted') {
-    g(lip, 0x421e2a, 29, 50, 32, 48, 40, 48, 43, 50, 40, 53, 32, 53);
-    l(chalk, 32, 49, 40, 49);
-    l(shine, 34, 55, 38, 55);
-  } else if (brace && !a.beard) {
+    g(lip, 0x421e2a, 30, 50, 33, 47, 40, 47, 43, 50, 41, 54, 38, 55, 33, 54);
+    l(chalk, 33, 49, 35, 48, 39, 48, 41, 49);
+    l(0x421e2a, 32, 51, 41, 51);
+    l(0xe26466, 34, 53, 39, 53);
+    l(shine, 34, 56, 38, 56);
+  } else if (brace && (!a.beard || !a.reference)) {
     // Set the jaw and pull the corners down on impact.
     g(lip, 0x421e2a, 28, 51, 31, 48, 41, 48, 45, 51, 44, 53, 40, 52, 34, 52, 29, 53);
     f(chalk, 30, 51, 33, 49, 41, 49, 43, 51, 38, 50, 34, 51);
@@ -199,8 +220,8 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
   facialHair(b, a, col, false);
 }
 
-function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, rearView: boolean) {
-  if (otherHair(b, a, col, sway, rearView)) return;
+function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, facing: Facing) {
+  if (otherHair(b, a, col, sway, facing)) return;
   const { f, g, l, r, oval } = tools(b);
   const { hair: h } = col;
   const [d, brown, base, light, tip] = h;
@@ -211,11 +232,13 @@ function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, rearView
     g(c[1], ink, 5, 35, 2, 29, 3, 19, 6, 12, 12, 7, 20, 4, 34, 4, 42, 6, 49, 11, 53, 19, 54, 27, 47, 24, 33, 23,
       20, 25, 16, 28, 15, 36, 13, 42, 7, 42);
     g(c[2], c[0], 6, 17, 10, 11, 16, 8, 20, 9, 16, 14, 15, 19, 7, 21);
-    g(c[2], c[0], 18, 17, 20, 10, 24, 6, 35, 5, 39, 10, 41, 16, 30, 17);
+    const panel = !a.reference && a.capPanel === 'crown';
+    const ear = !a.reference && a.capPanel === 'ear';
+    g(panel ? 0xc4ced8 : c[2], c[0], 18, 17, 20, 10, 24, 6, 35, 5, 39, 10, 41, 16, 30, 17);
     g(c[2], c[0], 42, 16, 41, 10, 39, 7, 46, 10, 50, 14, 51, 18);
     f(c[3], 7, 16, 11, 11, 16, 10, 14, 12, 10, 14);
-    f(c[3], 20, 14, 23, 8, 30, 6, 34, 7, 26, 9);
-    l(c[4], 22, 10, 25, 8, 29, 7);
+    f(panel ? 0xeff6fb : c[3], 20, 14, 23, 8, 30, 6, 34, 7, 26, 9);
+    l(panel ? 0xffffff : c[4], 22, 10, 25, 8, 29, 7);
     l(c[3], 44, 11, 48, 13, 50, 16);
     g(c[2], ink, 4, 24, 18, 18, 37, 16, 48, 17, 53, 20, 54, 26, 48, 24, 33, 23, 19, 25, 14, 29, 5, 32);
     l(c[3], 6, 25, 19, 20, 33, 18, 47, 18, 51, 20);
@@ -223,14 +246,49 @@ function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, rearView
     l(0xf8f4dc, 6, 30, 19, 24, 33, 22, 47, 23, 53, 25);
     l(a.reference ? studyBand[2] : c[1], 7, 28, 20, 23, 34, 21, 48, 22, 53, 24);
     g(c[1], c[0], 5, 27, 11, 24, 16, 26, 16, 38, 13, 45, 7, 45, 3, 41, 2, 33);
-    g(c[2], c[0], 7, 29, 11, 28, 14, 30, 14, 38, 11, 43, 7, 43, 5, 40, 5, 33);
-    l(c[3], 6, 34, 8, 30, 11, 30);
+    g(ear ? 0xdbe5ea : c[2], c[0], 7, 29, 11, 28, 14, 30, 14, 38, 11, 43, 7, 43, 5, 40, 5, 33);
+    l(ear ? 0xffffff : c[3], 6, 34, 8, 30, 11, 30);
     r(c[0], 8, 35, 2, 2);
     r(c[0], 11, 37, 2, 2);
     r(c[0], 8, 39, 2, 2);
     g(c[1], ink, 11, 44, 15, 40, 19, 50, 25, 56, 35, 59, 44, 57, 40, 61, 32, 62, 23, 59, 16, 53);
     l(c[3], 15, 46, 19, 52, 24, 56);
     r(c[4], 17, 48, 3, 2);
+    // A little hair escapes below the padded rim. Keep the player's own
+    // colour visible even when two squad members wear the same cap.
+    if (!a.reference && facing !== 'back') {
+      const width = facing === 'side' ? 6 : 0;
+      g(brown, d, 17, 27, 24 + width, 25, 21 + width, 29, 19 + width, 29, 17, 36);
+      l(light, 18, 28, 22 + width, 26);
+      f(base, 24 + width, 25, 31 + width, 24, 27 + width, 27);
+      l(c[0], 16, 26, 30 + width, 23, 45, 23);
+      r(c[4], 32, 11, 2, 2);
+    }
+  } else if (short && !a.reference) {
+    const back = facing === 'back';
+    const side = facing === 'side';
+    if (back) {
+      g(brown, d, 5, 23, 8, 13, 17, 8, 28, 5, 43, 8, 50, 15, 53, 23, 49, 31, 42, 35, 39, 43, 32, 45,
+        28, 48, 20, 46, 13, 42, 8, 36, 5, 32);
+    } else {
+      g(brown, d, 4, 27, 3, 19, 8, 11, 18, 7, 30, 5, 41, 7, 50, 12, 53, 20, 51, 25, 47, 23, 43, 24,
+        37, 22, 31, 24, 24, 22, 18, 26, 14, 34, 11, 35, 9, 30);
+    }
+    const coils = [
+      [8, 19, 5], [13, 12, 6], [22, 8, 6], [32, 7, 6], [41, 10, 6], [48, 15, 5],
+      [8, 26, 4], [16, 20, 6], [25, 16, 6], [34, 15, 6], [43, 18, 6], [49, 21, 4],
+      ...(back
+        ? [[10, 31, 4], [15, 36, 5], [19, 28, 6], [27, 25, 6], [36, 25, 6], [44, 26, 5],
+          [23, 41, 5], [28, 34, 6], [36, 35, 6], [40, 31, 4], [30, 43, 4]]
+        : [[13, 27, 4], [21, 23, 4], [30, 21, 4], [38, 21, 4], [side ? 51 : 47, 22, 4]]),
+    ];
+    for (const [x, y, radius] of coils) {
+      oval(d, x, y, radius, radius - 1);
+      oval(brown, x, y - 1, radius - 1, radius - 2);
+      l(base, x - radius + 2, y - 1, x - 1, y - radius + 2, x + 2, y - radius + 2, x + 3, y - 1);
+      l(light, x - 1, y - radius + 2, x + 1, y - radius + 2);
+      if (radius > 4) r(d, x + 1, y + 1);
+    }
   } else if (short) {
     f(d, 4, 31, 3, 19, 8, 11, 20, 6, 37, 6, 48, 11, 52, 18, 51, 27, 48, 23, 42, 21, 32, 22, 24, 21, 17, 24, 14, 34,
       11, 35, 9, 31);
@@ -315,9 +373,26 @@ function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, rearView
     l(chalk, 6, 26, 18, 22, 31, 18, 41, 17, 49, 19);
     l(studyBand[1], 10, 29, 19, 25, 31, 21, 41, 20, 49, 22);
     r(studyBand[4], 37, 18, 3, 2);
+  } else if (!a.reference && facing === 'back') {
+    g(brown, d, 4, 29, 3, 23, 7, 19, 5, 15, 12, 11, 17, 8, 15, 6, 24, 7, 30, 4, 37, 6, 42, 5, 47, 9, 47, 12,
+      52, 14, 54, 21, 51, 25, 48, 30, 44, 29, 39, 25, 31, 26, 24, 28, 19, 31, 14, 29, 8, 33);
+    f(base, 7, 24, 11, 18, 21, 13, 17, 13, 25, 9, 32, 7, 41, 8, 47, 12, 50, 17, 46, 16, 48, 22, 43, 19,
+      36, 16, 27, 18, 20, 21, 17, 24, 17, 21);
+    f(light, 14, 16, 23, 12, 22, 11, 31, 8, 40, 9, 34, 11, 27, 12, 24, 14);
+    l(light, 24, 19, 31, 15, 37, 14, 44, 16);
+    l(tip, 29, 10, 33, 9, 37, 9);
+    l(base, 8, 27, 14, 23, 22, 20);
+    l(base, 25, 24, 31, 21, 37, 20, 44, 23);
   } else {
     // Broken outline and stepped locks. The warm streaks point along the sweep.
-    const S = sway;
+    if (!a.reference && facing === 'side') {
+      const drift = Math.min(3, Math.max(-3, sway));
+      g(brown, d, 6, 23, 16, 23, 13, 33, 11, 42, 16 + drift, 47, 12 + drift, 47, 12 + drift, 52,
+        8 + drift, 49, 5 + drift, 52, 4 + drift, 47, Math.max(1, 1 + drift), 46, 4, 40, 2, 38, 4, 32);
+      f(base, 7, 30, 10, 29, 9, 36, 7, 41, 10 + drift, 47, 6 + drift, 45, 5, 41);
+      l(light, 7, 36, 6, 40, 7 + drift, 44);
+    }
+    const S = a.reference ? sway : 0;
     g(brown, d, 5, 32, 4, 28, 1, 29 + S, 2, 24, 7, 18, 2, 19 + S, 5, 14 + S, 14, 10, 10, 8 + S, 23, 7 + S, 19, 4 + S,
       32, 4 + S, 40, 7, 38, 2 + S, 45, 6 + S, 49, 12, 51, 7 + S, 54, 12, 54, 18, 57, 16 + S, 56, 22, 53, 26, 50, 25,
       48, 22, 41, 22, 39, 20, 35, 19, 30, 21, 24, 27, 25, 23, 21, 25, 17, 25, 14, 31, 13, 36, 11, 35, 10, 32);

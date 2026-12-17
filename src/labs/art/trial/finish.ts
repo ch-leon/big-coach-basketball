@@ -194,7 +194,7 @@ const posedCheer = {
   ],
 } satisfies Record<Cheer, readonly CheerBeat[]>;
 
-function isCheer(action: PitchPicture['action']): action is Cheer {
+export function isCheer(action: PitchPicture['action']): action is Cheer {
   return Object.prototype.hasOwnProperty.call(posedCheer, action);
 }
 

@@ -3,11 +3,12 @@ import { resolveKits } from '../../../art/match/kitClash';
 import { castLooks } from '../../../art/prototype/player';
 import type { Side } from '../../../match/core/snapshot';
 import type { TeamSheet } from '../../../sim/events';
-import { drawCarry, reflected } from '../chibi/carry';
+import { drawCarry, reflected, type CarryPose } from '../chibi/carry';
 import { chibiLook, type ChibiLook, type Subject } from '../chibi/identity';
 import { head } from '../chibi/head';
 import { palette, type PixelBuffer } from '../chibi/ink';
 import type { FrameStore } from './store';
+import { isCheer } from './finish';
 import { tee } from './moments';
 import { centreOffset, matchPose, type PitchPicture } from './pose';
 
@@ -64,14 +65,12 @@ export function hand(person: Uniform, p: PitchPicture, half: number) {
 
 export type HeadStore = FrameStore<{ pixels: PixelBuffer; bytes: number }>;
 
-/** Only ordinary actor tiles use this path. The uniform ID includes the full
- * look and kit. Sway and brace are always off here, and the tilt is applied
- * later to the body. Shared contact faces have their own expressions. */
-function actorHead(store: HeadStore, person: Uniform, p: PitchPicture) {
-  const key = person.id + '/' + p.facing + (p.blink ? '/blink' : '');
+/** Contact uses its own braced drawing. Fatigue is painted after mounting the head. */
+function actorHead(store: HeadStore, person: Uniform, p: PitchPicture, pose: CarryPose) {
+  const key = person.id + '/' + p.facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.hairSway ?? 0);
   const hit = store.get(key);
   if (hit) return hit.pixels;
-  const pixels = head(person.look, palette(person.look, person.kit), p.facing, 0, !!p.blink);
+  const pixels = head(person.look, palette(person.look, person.kit), p.facing, pose.hairSway, !!p.blink, false, pose.mouth);
   store.put(store.epoch, key, { pixels, bytes: pixels.data.byteLength });
   return pixels;
 }
@@ -79,9 +78,14 @@ function actorHead(store: HeadStore, person: Uniform, p: PitchPicture) {
 /** Phaser mirrors the actor. Undo the study viewer's mirror after lettering so the number reads correctly. */
 export function drawFrame(person: Uniform, p: PitchPicture, half: number, size: Size, heads?: HeadStore) {
   const mirrorPrint = p.facing === 'back' && p.left;
+  const pose = matchPose(person.look, p, half);
+  // Keep the card expression between reactions, including on a direct seek.
+  if (isCheer(p.action) || p.action === 'chestBump') pose.mouth = 'smile';
+  else if (p.action === 'handsOnHead' || p.action === 'call') pose.mouth = 'parted';
+  else if (p.action === 'armsFolded' || p.action === 'handsOnHips') pose.mouth = 'closed';
   const { pixels } = drawCarry(person.look, {
-    ...(heads && size === 88 ? { face: actorHead(heads, person, p) } : {}),
-    pose: matchPose(person.look, p, half), kit: person.kit, resolution: size,
+    ...(heads && size === 88 ? { face: actorHead(heads, person, p, pose) } : {}),
+    pose, kit: person.kit, resolution: size,
     facing: p.facing, left: mirrorPrint, reverseLegs: !!p.turn, blink: !!p.blink,
     possession: p.possession && p.action !== 'goalRoutine' && p.action !== 'teeKick' && p.action !== 'highReach',
   });
