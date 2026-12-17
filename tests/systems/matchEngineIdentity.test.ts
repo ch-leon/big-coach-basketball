@@ -19,12 +19,12 @@ it('separates recovery identities by engine revision and the actual frozen field
     accepts.push(engineId => liveMatchSameRules({ engineId, halfMinutes: NINES.halfMinutes }));
   }
   expect(new Set(identities).size).toBe(3);
-  expect(revisions).toEqual([39, 39, 39]);
+  expect(revisions).toEqual([40, 40, 40]);
   for (let current = 0; current < identities.length; current++) {
     for (let saved = 0; saved < identities.length; saved++) {
       expect(accepts[current]!(identities[saved]!)).toBe(current === saved);
     }
-    for (const prior of [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]) {
+    for (const prior of [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]) {
       const otherEngine = identities[current]!.replace(/^nrl-live-\d+-/, `nrl-live-${prior}-`);
       expect(accepts[current]!(otherEngine)).toBe(false);
     }

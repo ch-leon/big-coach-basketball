@@ -86,9 +86,42 @@ Sized so a special visibly comes off on roughly half its calls. Each knob is in 
 | Special | Trait | When it can be called | What it does | Came off when |
 | --- | --- | --- | --- | --- |
 | **Posts charge** | Wrecking Ball | With the ball, tackles 1 to 4, the ruck within 10 m of the posts and 3 to 14 m out (today's `postsCharge` limits) | As shipped: a short ball to the prop, who straightens at the posts with a bust and wrestle edge on first contact. Slice 1 changes who times it, not what it does | A bust, a fend or a try |
-| **Flat chat** | Jets | With the ball, tackles 1 to 4, he is on the field and not in the ruck | His tank refills at once and drains at half rate for the rest of the set (`specials.flatChat.drain`, 0.5): double sprint time. The next play prefers his edge, as Shift does | A line break, 20 m on his carry, or a try |
+| **Flat chat** | Jets | With the ball, tackles 1 to 4, he is on the field and not in the ruck | His tank refills at once and drains at half rate for the rest of the set (`specials.flatChat.drain`, 0.5): double sprint time. The next play prefers his edge, as Shift does, and the dummy-half's pass finds him, as for Grubber and 40/20 (`find`). His contacts in the set bust more often, by tier: Jets II on his first contact, Jets III on every one (`rare` / `gold`, `broken` 0.8 each) | A line break, 20 m on his carry, or a try |
 | **The big one** | Big Boot | With the ball, from tackle 4, until the kick is struck | The last-tackle kick is his. Dummy-half finds him, as for Grubber and 40/20, and his Big Boot counts double for that kick (`specials.bigOne.boot`, 2). With a 40/20 call it reaches from deeper | Touch inside their 20, 45 m gained, a drop-out, or regathered |
 | **Pick his pocket** | Pickpocket | Defending, before their set starts | For their next set his strip odds count double in a one-on-one tackle (`specials.pickPocket.strip`, 2) | A strip, or the ball comes loose in his tackle |
+
+**Flat chat, what changed from the first version** (#1581, 17 Dec). As first built it
+did only the first two things: the tank, and a lean of the next play towards his edge.
+It came off on 2% of calls. Wingers in nines rarely carry, and when they do the cover
+stops them within about 6 m, so a fuller tank changed little. Two things were added:
+the dummy-half's pass finds him (6% on its own), and his tackles bust more often for
+the rest of the set (`broken` 0.8 on that contest's own roll). With the lift on every
+contact it came off on 42% of calls, but a Jets II side then won 74.8% against a flat
+side (46.2% with specials off).
+
+**Leon's decision, 17 Dec 2026: split by tier.** Jets II (Rare) gets the pass and the
+lift on his first contact in the set only (`specials.flatChat.rare`: `broken` 0.8,
+`contacts` 1). Jets III (Gold) gets the lift on every contact (`specials.flatChat.gold`:
+`broken` 0.8, `contacts` 9). Came off is unchanged, and rivals use the same rule by
+level. This replaces the single 40 to 60% target for Flat chat with the measured
+numbers per tier (`balance/plans/specials.json`, 400 matches a row, against a flat side):
+
+| Tier | Came off (coach calls) | Win, called / rule-timed (with specials off: 46.2% for the Jets II side, 45.8% for Jets III) | Tries a match, called / rule-timed |
+| --- | --- | --- | --- |
+| Jets II | 27% | 63.5% / 65.0% (+17.3 / +18.8) | 5.49 / 5.40 |
+| Jets III | 42% | 78.2% / 77.2% (+32.4 / +31.4) | 5.83 / 5.79 |
+
+**Leon signed off this strength, 17 Dec 2026** ("Sign off", to signing off as measured
+or toning Jets III down): Jets II +17.3 points and 27% came off, Jets III +32.4 and 42%.
+The numbers are not to be tuned further without him.
+
+A pass to him that he can no longer take when the dummy-half lets it go (he has gone
+busy or down, or drifted level with the ball) becomes the dummy-half's carry, as a called
+kick's does: never a second, unseen choice. Called inside the dummy-half's last beat
+before the pass, the choice he had made is made again for him.
+
+Each tier's knobs can be toned on their own. "First version" in the plan is `find` 0
+with both `broken` at 0.
 
 Level III uses the same rule with the trait's own ×2.2, so a Gold special hits harder
 without a second table.
@@ -255,7 +288,7 @@ BAK-208 §9.
 | # | Issue | Slice | Done when |
 | --- | --- | --- | --- |
 | 1 | [#1580](https://github.com/ch-leon/nrl-sim/issues/1580) | Call Posts charge, with the card and the verdict | In a League match the coach calls Posts charge from the tray, the prop's card shows with a line, and the tag reports the result. A skipped half still launches it by rule. Harness: coach-timed against rule-timed. *Built, awaiting lab sign-off* (`balance/plans/specials.json`) |
-| 2 | [#1581](https://github.com/ch-leon/nrl-sim/issues/1581) | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget |
+| 2 | [#1581](https://github.com/ch-leon/nrl-sim/issues/1581) | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget. *Built, split by tier on Leon's decision and its strength signed off by him (both 17 Dec 2026); awaiting lab sign-off.* As first built it came off on 2% of calls. Now Jets II comes off on 27% and wins 63.5% against a flat side (+17.3 points over specials off); Jets III comes off on 42% and wins 78.2% (+32.4). Tries 5.4 to 5.8 a match ([run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-030758-specials/report.md); first version's [run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261216-230916-specials/report.md); sweeps: [pass](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-000913-flat-chat-find/report.md), [lift](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001329-flat-chat-lift/report.md), [lift on more contacts](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001920-flat-chat-lift2/report.md)) |
 | 3 | [#1582](https://github.com/ch-leon/nrl-sim/issues/1582) | The big one and Pick his pocket | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above |
 | 4 | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both the week after. `src/match` has no gear import |
 | 5 | [#1584](https://github.com/ch-leon/nrl-sim/issues/1584) | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait, rivals call their specials by rule, and each shows its card. The balance run is published before merge. Winning the Open Cup puts The Go-Fasters in the bag |

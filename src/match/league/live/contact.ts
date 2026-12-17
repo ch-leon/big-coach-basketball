@@ -313,6 +313,9 @@ export abstract class LiveContact extends LivePenalties {
       if (sp.bonus.fend) tr.mods.fend = (tr.mods.fend ?? 0) + sp.bonus.fend;
       if (sp.bonus.offload) tr.mods.offload = (tr.mods.offload ?? 0) + sp.bonus.offload;
     }
+    // Flat chat (specials.md): his first contact in the set busts more often, on this same roll.
+    const flatLift = this.flatChatLift(c);
+    if (flatLift > 0) tr.mods.broken = (tr.mods.broken ?? 0) + flatLift;
     this.startImpactCarry(c);
     const freshCarrier = c.impact !== null && c.impact.carryAt === c.catchTick && !c.impact.carryContested;
     if (freshCarrier) c.impact!.carryContested = true;

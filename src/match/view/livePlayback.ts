@@ -28,7 +28,7 @@ import type { PlayId } from '../../data/plays';
 import type { SpecialId } from '../../data/specials';
 import { SPECIALS } from '../league/specials';
 import type { SpecialTile } from '../league/live/setPlays';
-import { SPECIAL_CARD_MS, specialOfEvent } from './specialCard';
+import { SPECIAL_CARD_MS, specialFired } from './specialCard';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
@@ -1208,7 +1208,7 @@ export class LivePlayback {
         this.contest.note(e, cur);
         if (this.opts.keyMoments?.()) this.keyMoments.note(e);
         // A special fired: the player's card, whoever called it, and the match eased to ×1 while it is up.
-        const special = e.kind === 'signature-play' && !restoring ? specialOfEvent(e.detail) : null;
+        const special = !restoring ? specialFired(e) : null;
         if (special && e.side !== undefined && e.slot !== undefined && SPECIALS.on > 0) {
           this.specialHoldMs = SPECIAL_CARD_MS;
           const who = cur.players.find((q) => q.side === e.side && q.slot === e.slot)?.who;

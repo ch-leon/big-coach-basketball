@@ -150,7 +150,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       if (nearerWing) continue;
       // Budget the hang time at sprint pace until his gas goes, allowing for the turn onto the target.
       const seconds = Math.max(0, Math.max(hangTime(peak), dist(from, to) / KICK_SPEED) - WING_BOMB.turnS);
-      const sprintS = canSprint(wing.gas) ? Math.min(seconds, wing.gas.gas * wing.tankS) : 0;
+      const sprintS = canSprint(wing.gas) ? Math.min(seconds, (wing.gas.gas * wing.tankS) / wing.sprintDrain) : 0;
       const pace = body.maxSpeed * legsSpeed(wing.energy) * speedMult(wing.traits, 'jets') * (wing.hurt ? WEATHER.hurtSpeed : 1);
       const restPace = sprintS > 0 ? GAS.blown : paceMult(wing.gas, false);
       const runM = pace * (sprintS + (seconds - sprintS) * restPace);

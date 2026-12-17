@@ -7,7 +7,7 @@
 import { SPECIALS_BY_ID, SPECIALS_CATALOGUE, type SpecialId } from '../../data/specials';
 import { traitLevel, type TraitInstance } from '../../data/traits';
 import { POSTS_CHARGE, POSTS_CHARGE_PLAY, playWhen, type PlayFacts } from './plays';
-import { PROP } from './roles';
+import { PLAYERS, PROP } from './roles';
 
 /** The specials knobs (tuning reference, group `specials`). Overridable by name in balance experiments (tuning.ts). */
 export const SPECIALS = {
@@ -28,11 +28,29 @@ export const SPECIALS = {
    * late call on a held side still happens.
    */
   ai: { on: 1 },
+  /**
+   * Flat chat (Jets, specials.md "The first four"): his tank refills at once and drains at
+   * `drain` × the usual rate for the rest of the set (0.5 = double sprint time); the next
+   * play prefers his edge by `edge` on each receiver's pick, as Shift's `calls.shift.sidePrefer`
+   * does, with Shift's plan widening, and with `find` 1 the dummy-half's pass on that play
+   * goes to him (no dart roll), as a called Grubber finds the kicker. By his Jets tier
+   * (`rare` for II, `gold` for III), his first `contacts` contacts in the set (9: every one)
+   * add `broken` to the bust odds on each contest's own roll. It came off on his line break, his try, or `carryM` metres on one carry of his.
+   * The rule calls it (`pickAutoSpecial`) when his side has the overlap on his edge or
+   * nobody is goal-side within `openM` metres of him.
+   */
+  flatChat: { drain: 0.5, edge: 2, carryM: 20, openM: 12, find: 1,
+    // The bust lift by tier (Leon, 17 Dec 2026: split by tier): Rare (Jets II) on his first contact, Gold (Jets III) on every one.
+    rare: { broken: 0.8, contacts: 1 },
+    gold: { broken: 0.8, contacts: 9 },
+  },
 };
 
 /** The shirts a special is run from. Posts charge is the prop's short ball (POSTS_CHARGE_PLAY's script). */
 export const SPECIAL_SLOTS: Readonly<Record<SpecialId, readonly number[]>> = {
   'posts-charge': [PROP],
+  // Flat chat is his wherever he stands: any shirt, as long as he is out of the ruck.
+  'flat-chat': Array.from({ length: PLAYERS }, (_, slot) => slot),
 };
 
 /** A man on a sheet who holds a special (rule 1), keyed as the live sim keys its players (squad id, else name). */
@@ -81,6 +99,12 @@ export interface SpecialFacts {
   play: PlayFacts;
   /** Metres from the middle of the posts, across the field, of the ball now. */
   fromPostsM: number;
+  /** Flat chat: he is in the ruck (the man playing the ball, or the dummy-half). */
+  inRuck?: boolean;
+  /** Flat chat: he is in a tackle or on the ground. */
+  locked?: boolean;
+  /** Flat chat: he is still finishing his last job (just played the ball, just passed). */
+  busy?: boolean;
 }
 
 /** Why a special can't be called now (the tray's greyed reason), or null when it can. Pure, no dice. */
@@ -101,6 +125,14 @@ export function specialRefusal(id: SpecialId, f: SpecialFacts): string | null {
     if (f.play.tackle < 1 || f.play.tackle > 4) return 'tackles 1–4';
     if (why !== null || f.fromPostsM > POSTS_CHARGE.maxFromPostsM) return 'not near the posts';
   }
+  if (id === 'flat-chat') {
+    if (f.play.kickAway) return 'the kick’s away';
+    if (f.play.last) return 'last tackle';
+    if (f.play.tackle < 1 || f.play.tackle > 4) return 'tackles 1–4';
+    if (f.inRuck) return 'he’s in the ruck';
+    if (f.locked) return 'he’s down';
+    if (f.busy) return 'not yet';
+  }
   return null;
 }
 
@@ -116,6 +148,13 @@ export interface SpecialChance {
   slot: number;
   key: string;
   refusal: string | null;
+  /** Flat chat: his side has the overlap on his edge, and how far the nearest man goal-side of him is (m; Infinity when nobody is). */
+  room?: { overlap: boolean; openM: number };
+}
+
+/** Flat chat's reason to go by rule: the overlap on his edge, or open paddock ahead of him. */
+export function flatChatWanted(room: { overlap: boolean; openM: number } | undefined): boolean {
+  return !!room && (room.overlap || room.openM >= SPECIALS.flatChat.openM);
 }
 
 /**
@@ -123,10 +162,12 @@ export interface SpecialChance {
  * coach holds his specials (the coach's own, in a match he is watching) waits for
  * him until the last quarter of the half, when the player calls it himself. Any
  * other side (rivals, a skipped stretch) calls it whenever it may, unless
- * `specials.ai.on` is 0. The first chance that may go, in the order given.
+ * `specials.ai.on` is 0. The first chance that may go, in the order given. Flat chat
+ * goes by rule only with the ball and room to use it: the overlap on his edge, or open
+ * paddock ahead (`flatChatWanted`).
  */
 export function pickAutoSpecial(chances: readonly SpecialChance[], who: { held: boolean; late: boolean }): SpecialChance | null {
   if (SPECIALS.on <= 0) return null;
   if (who.held ? !who.late : SPECIALS.ai.on <= 0) return null;
-  return chances.find((c) => c.refusal === null) ?? null;
+  return chances.find((c) => c.refusal === null && (c.id !== 'flat-chat' || flatChatWanted(c.room))) ?? null;
 }
