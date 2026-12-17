@@ -232,6 +232,13 @@ export async function runPlaytest(browser, W = 667, H = 375) {
       await page.locator('.nrl-report-change, .nrl-report-change-one').filter({ hasText: 'Tight' }).last().scrollIntoViewIfNeeded();
       const reportText = await page.locator('.nrl-report').textContent();
       if (/grind/i.test(reportText) || !reportText.includes('Tight')) throw new Error('report did not display the plan change as Tight');
+      // What won it (#1585): there only when a special came off or a trait was credited. When it is, no row runs past the scroll's edge.
+      const wonRows = await page.locator('.nrl-won-row').evaluateAll((rows) => {
+        const box = document.querySelector('.nrl-rp-scroll')?.getBoundingClientRect();
+        return rows.filter((r) => { const b = r.getBoundingClientRect(); return !box || b.right > box.right + 1 || b.left < box.left - 1 || r.scrollWidth > r.clientWidth + 1; }).length;
+      });
+      if (wonRows) throw new Error(`match ${m}: ${wonRows} What won it row(s) overflow the report at ${W}x${H}`);
+      rec.notes.push(`What won it: ${await page.locator('.nrl-won-row').count()} row(s)`);
       await page.screenshot({ path: join(OUT, `full-time-match-${m}.png`) });
       await page.locator('[data-back-to-club]:visible').first().tap();
       await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');

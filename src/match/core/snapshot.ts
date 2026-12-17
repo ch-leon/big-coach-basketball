@@ -320,3 +320,20 @@ export interface WrestleSnap {
   fight: number;
   men: number;
 }
+
+/**
+ * A copy of `s` that the sim cannot change afterwards: the players, the ball and
+ * its holder, the events, the clock, the score and the wrestle are copied a level
+ * deep. A replay keeps these after its sim is gone (`replayRange` in engine.ts).
+ */
+export function copySnapshot(s: Snapshot): Snapshot {
+  return {
+    ...s,
+    players: s.players.map((p) => ({ ...p })),
+    ball: { ...s.ball, holder: s.ball.holder ? { ...s.ball.holder } : null },
+    events: s.events.map((e) => ({ ...e })),
+    ...(s.clock ? { clock: { ...s.clock } } : {}),
+    ...(s.score ? { score: { ...s.score } } : {}),
+    ...(s.wrestle ? { wrestle: { ...s.wrestle } } : {}),
+  };
+}

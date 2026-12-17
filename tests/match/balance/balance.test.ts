@@ -17,10 +17,12 @@ import { PRESET_TABLES, attackPlan, defencePlan } from '../../../src/match/leagu
 import { WRESTLE } from '../../../src/match/league/wrestle';
 import { PLAYS } from '../../../src/match/league/plays';
 import { applyTuning, checkTuning, listKnobs } from '../../../src/match/league/tuning';
-import { cellsOf, checkPlan, expandVariants, type Plan } from '../../../src/match/balance/plan';
+import { checkPlan, type Plan } from '../../../src/match/balance/plan';
+import { cellsOf, expandVariants } from '../../../src/match/balance/sweep';
 import { measureCell, scenarioEdge, scenarioSides, sideSheet } from '../../../src/match/balance/measure';
 import { DIFFICULTY } from '../../../src/config';
-import { bandMark, delta, reportMarkdown } from '../../../src/match/balance/report';
+import { bandMark, reportMarkdown } from '../../../src/match/balance/report';
+import { delta } from '../../../src/match/balance/stats';
 
 const EVEN = { name: 'even', home: { rating: 60 }, away: { rating: 60 } };
 const plan = (over: Partial<Plan> = {}): Plan => ({ name: 'p', seeds: 2, minutes: 2, scenarios: [EVEN], ...over });
@@ -150,6 +152,19 @@ describe('plans', () => {
     expect(s.roster![0]!.traits).toBeUndefined();
     expect(sideSheet('H', { traits: 'stars' }).roster![0]!.traits).toHaveLength(2);
     expect(sideSheet('A', { club: 'rival-wolves' }).roster!.length).toBeGreaterThan(0);
+  });
+  it('gives a position its traits (specials, #1580), and checks special call rules', () => {
+    const wb = [{ id: 'wreckingBall' as const, level: 2 as const }];
+    const s = sideSheet('H', { rating: 60, traits: 'stars', positionTraits: { prop: wb } });
+    const props = [...s.roster!, ...s.bench!].filter((r) => r.position === 'prop');
+    expect(props.length).toBeGreaterThan(0);
+    for (const r of props) expect(r.traits!.filter((t) => t.id === 'wreckingBall')).toEqual(wb);
+    expect(s.roster!.find((r) => r.position !== 'prop')!.traits!.some((t) => t.id === 'wreckingBall' && t.level === 2)).toBe(false);
+    expect(checkPlan(plan({ scenarios: [{ ...EVEN, home: { rating: 60, positionTraits: { prop: wb } }, calls: { home: [{ call: 'special', special: 'posts-charge' }] } }] }))).toEqual([]);
+    const errs = checkPlan(plan({ scenarios: [{ ...EVEN, home: { positionTraits: { goalie: [{ id: 'nope' as never, level: 4 as never }] } as never }, calls: { home: [{ call: 'special' }, { call: 'hit-up', special: 'posts-charge' }] } }] })).join('\n');
+    expect(errs).toMatch(/unknown position "goalie"/);
+    expect(errs).toMatch(/goalie traits must be a list/);
+    expect(errs.match(/special calls must name a valid special/g)).toHaveLength(2);
   });
   it('builds squad sides the way the game does (N12.2): a new pair each seed, a rival level with the other side, the same pair either way round', () => {
     const one = scenarioSides({ squad: 'player' }, { squad: 'rival' }, 1);

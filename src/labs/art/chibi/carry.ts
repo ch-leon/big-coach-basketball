@@ -9,7 +9,7 @@ import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
 import { referenceLook, type Carrier, type ChibiLook } from './identity';
 import { jersey } from './jersey';
-import { distant, fist, forearm, leg, pointingHand, turn, upperArm, type Leg } from './limbs';
+import { callingHand, distant, fist, forearm, leg, pointingHand, turn, upperArm, type Leg } from './limbs';
 import { littleHead } from './mini';
 import { reduce } from './scale';
 
@@ -57,7 +57,7 @@ export type CarryPose = ReturnType<typeof stance> & {
   freeAngle?: number;
   nearAngle?: number;
   nearHand?: 'fist' | 'palm';
-  farHand?: 'fist' | 'palm' | 'point';
+  farHand?: 'fist' | 'palm' | 'point' | 'signal';
   ballAngle?: number;
   /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
   freeArmOverShirt?: boolean;
@@ -180,6 +180,7 @@ export function drawCarry(a: ChibiLook, {
     upperArm(out, free.shoulder, free.elbow, colour, a);
     forearm(out, free.elbow, free.wrist, colour, a);
     if (pose?.farHand === 'palm') grasp(out, free.wrist, colour, pose.freeAngle ?? 0);
+    else if (pose?.farHand === 'signal') callingHand(out, free.wrist, pose.freeAngle ?? 0, colour);
     else if (pose?.farHand === 'point') pointingHand(out, free.wrist, pose.freeAngle ?? 0, colour);
     else fist(out, free.wrist, pose?.freeAngle ?? 176, colour);
   }

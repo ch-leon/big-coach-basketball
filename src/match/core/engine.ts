@@ -6,7 +6,13 @@
 // can interpolate at `alpha`. Because every sim is deterministic per seed, any
 // tick can be reproduced by building a fresh sim and stepping to it — that is
 // how scrubbing and Flag codes work.
-import type { Snapshot, SimEvent } from './snapshot';
+//
+// The engine knows nothing of the sport. It is generic over the snapshot a sim
+// hands out and reads only that snapshot's `events`. Each type parameter
+// defaults to rugby league's Snapshot so the existing callers keep writing
+// `Runner`, `MatchSim` and `SimFactory` bare; a second sim names its own (#1595).
+// The import is type-only: nothing of snapshot.ts runs from here.
+import type { Snapshot } from './snapshot';
 
 /** Sim tick length. 20 Hz: decisions and physics run this often. */
 export const TICK_MS = 50;
@@ -14,16 +20,23 @@ export const TICK_S = TICK_MS / 1000;
 /** Guard against a match that never finishes (over 80 minutes of sim time). */
 export const MAX_MATCH_TICKS = 100_000;
 
-export interface MatchSim {
+/** The least a snapshot must carry for the engine: the events emitted on its tick. */
+export interface EngineSnapshot {
+  readonly events: readonly unknown[];
+}
+/** The event type a snapshot carries. */
+export type EventOf<S extends EngineSnapshot> = S['events'][number];
+
+export interface MatchSim<S extends EngineSnapshot = Snapshot> {
   readonly tick: number;
   readonly finished: boolean;
   /** Advance exactly one tick. */
   step(): void;
   /** Plain-data picture of the current tick. */
-  snapshot(): Snapshot;
+  snapshot(): S;
 }
 
-export type SimFactory = (seed: number) => MatchSim;
+export type SimFactory<S extends EngineSnapshot = Snapshot> = (seed: number) => MatchSim<S>;
 
 /** Playback speeds the lab and match offer. */
 /** ×8 is the live match screen's fastest (BAK-207 2g); the lab offers up to ×4. */
@@ -51,12 +64,12 @@ const MAX_TICKS_PER_UPDATE = 200;
 /** Recent events kept for the lab log. */
 const RECENT_EVENTS = 60;
 
-export class Runner {
-  private readonly factory: SimFactory;
-  private sim: MatchSim;
+export class Runner<S extends EngineSnapshot = Snapshot> {
+  private readonly factory: SimFactory<S>;
+  private sim: MatchSim<S>;
   private _seed: number;
-  private _prev: Snapshot;
-  private _cur: Snapshot;
+  private _prev: S;
+  private _cur: S;
   private acc = 0;
   private _speed = 1;
   private _playing = false;
@@ -70,15 +83,15 @@ export class Runner {
   /** A freeze (hit-stop, #631): real ms during which the sim's clock stands still. */
   private freezeMs = 0;
   /** Last few events, for a live log. */
-  readonly recent: SimEvent[] = [];
+  readonly recent: EventOf<S>[] = [];
   /** Every event since tick 0 on this seed (rebuilt by seek), for feeds and stats. */
-  readonly history: SimEvent[] = [];
+  readonly history: EventOf<S>[] = [];
   /** Called with each tick's events as they happen (pop-ups, FX). */
-  onEvents: ((events: SimEvent[]) => void) | null = null;
+  onEvents: ((events: S['events']) => void) | null = null;
   /** Called after every tick (a live match's recorder reads the clock). */
   onStep: (() => void) | null = null;
 
-  constructor(factory: SimFactory, seed: number) {
+  constructor(factory: SimFactory<S>, seed: number) {
     this.factory = factory;
     this._seed = seed;
     this.sim = factory(seed);
@@ -89,7 +102,7 @@ export class Runner {
     return this._seed;
   }
   /** The sim being run (the lab asks it which coach calls it would take now). */
-  get current(): MatchSim {
+  get current(): MatchSim<S> {
     return this.sim;
   }
   get tick(): number {
@@ -108,10 +121,10 @@ export class Runner {
   get finished(): boolean {
     return this.sim.finished;
   }
-  get prev(): Snapshot {
+  get prev(): S {
     return this._prev;
   }
-  get cur(): Snapshot {
+  get cur(): S {
     return this._cur;
   }
   /** Interpolation fraction between prev and cur, [0, 1). */
@@ -225,7 +238,7 @@ export class Runner {
   }
 
   /** Run ahead, paused and without pop-ups, until a tick's snapshot satisfies `until` or the match ends (at least one tick). */
-  skipUntil(until: (s: Snapshot) => boolean, maxTicks = MAX_MATCH_TICKS): void {
+  skipUntil(until: (s: S) => boolean, maxTicks = MAX_MATCH_TICKS): void {
     this._playing = false;
     this.acc = 0;
     const cb = this.onEvents;
@@ -263,7 +276,7 @@ export class Runner {
 }
 
 /** The snapshot a fresh sim on `seed` shows at `tick` (what a Flag code points at). */
-export function replayTo(factory: SimFactory, seed: number, tick: number): Snapshot {
+export function replayTo<S extends EngineSnapshot = Snapshot>(factory: SimFactory<S>, seed: number, tick: number): S {
   const sim = factory(seed);
   for (let i = 0; i < tick && !sim.finished; i++) sim.step();
   return sim.snapshot();
@@ -272,30 +285,26 @@ export function replayTo(factory: SimFactory, seed: number, tick: number): Snaps
 /**
  * Snapshots from tick `from` through `to` inclusive, off a fresh sim (N15.5).
  * Tick t is the picture after t steps, the same picture `replayTo` returns.
- * Each snapshot is copied: the sim hands out the events array it is about to
- * replace, and a replay holds the range while that sim is gone.
+ * Each snapshot goes through `copy`: the sim hands out the events array it is
+ * about to replace, and a replay holds the range while that sim is gone. The
+ * sport knows its snapshot's shape, so it supplies the copy (rugby league's is
+ * `copySnapshot` in snapshot.ts).
  */
-export function replayRange(factory: SimFactory, seed: number, from: number, to: number): Snapshot[] {
+export function replayRange<S extends EngineSnapshot = Snapshot>(
+  factory: SimFactory<S>,
+  seed: number,
+  from: number,
+  to: number,
+  copy: (s: S) => S,
+): S[] {
   const sim = factory(seed);
   const start = Math.max(0, Math.floor(from));
   const end = Math.max(start, Math.floor(to));
-  const out: Snapshot[] = [];
-  const take = (): void => {
-    const s = sim.snapshot();
-    out.push({
-      ...s,
-      players: s.players.map((p) => ({ ...p })),
-      ball: { ...s.ball, holder: s.ball.holder ? { ...s.ball.holder } : null },
-      events: s.events.map((e) => ({ ...e })),
-      ...(s.clock ? { clock: { ...s.clock } } : {}),
-      ...(s.score ? { score: { ...s.score } } : {}),
-      ...(s.wrestle ? { wrestle: { ...s.wrestle } } : {}),
-    });
-  };
-  if (sim.tick >= start) take();
+  const out: S[] = [];
+  if (sim.tick >= start) out.push(copy(sim.snapshot()));
   while (sim.tick < end && !sim.finished) {
     sim.step();
-    if (sim.tick >= start) take();
+    if (sim.tick >= start) out.push(copy(sim.snapshot()));
   }
   return out;
 }

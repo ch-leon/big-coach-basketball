@@ -33,6 +33,7 @@ import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { CALL_LABEL, callIsBench, callIsDefence, callIsKickoff, callIsPenalty, type CoachCall } from '../../match/league/calls';
 import type { KickoffCall, RestartLane } from '../../match/league/kickoff';
 import { PLAYS_BY_ID, type PlayId } from '../../data/plays';
+import { SPECIALS_BY_ID, type SpecialId } from '../../data/specials';
 import { PLAYS } from '../../match/league/plays';
 import { surnameOf } from '../../match/view/popups';
 import { officeLevelName } from '../coachCallsText';
@@ -382,6 +383,7 @@ export const CALL_WHEN: Readonly<Record<CoachCall, string>> = {
   'kickoff-short': 'your kick-off: short and high, the chase tries to win it back',
   'kickoff-long': 'your kick-off: deep for the in-goal, pins them in (can go dead)',
   'set-play': 'with the ball: run one of your plays at the next play-the-ball',
+  special: 'once a half: a player’s own move, through him at the next play-the-ball',
 };
 
 /** What a call does, in plain English, on its row in the coach tray (3o): CALL_WHEN less its "when". */
@@ -412,6 +414,7 @@ export const CALL_TILE: Readonly<Record<CoachCall, string>> = {
   'kickoff-short': 'high, chase to win it',
   'kickoff-long': 'deep, pin them in',
   'set-play': 'run one of your plays',
+  special: 'his own move',
 };
 
 /** When a call that is not on yet comes on, from the sim's refusal (the coach tray's footer). */
@@ -469,6 +472,19 @@ export interface TrayButton {
   call: CoachCall;
   why: string | null;
   locked?: number;
+  /** A special's tile (specials.md): `call` is 'special', and this says whose and which. */
+  special?: TraySpecial;
+}
+
+/** A special as its tray tile shows it: the man (his shirt, name and face), the move, his level, and whether it is called and waiting. */
+export interface TraySpecial {
+  id: SpecialId;
+  slot: number;
+  name: string;
+  /** His face's data URL ('' for none). */
+  portrait: string;
+  level: number;
+  pending: boolean;
 }
 
 /** A row of the coach tray (#396): one call, or two side by side (`shift`: left and right; `penalty`: Take the two and Tap and go). */
@@ -515,10 +531,10 @@ const PAIR_SHOWS = new Set(['the captain’s call', 'the siren’s gone']);
  * the next play's calls. Defending, four rows at most are ever on. The rest are named in
  * the footer ("+2 more").
  */
-const TRAY_PRIORITY: readonly string[] = ['kickoff', 'penalty', 'field-goal', 'grubber', 'forty-twenty', 'bomb', 'run-it', 'kick-early', 'fresh-legs', 'hit-up', 'shift', 'offload', 'rush', 'hold', 'gang-tackle'];
+const TRAY_PRIORITY: readonly string[] = ['kickoff', 'penalty', 'special', 'field-goal', 'grubber', 'forty-twenty', 'bomb', 'run-it', 'kick-early', 'fresh-legs', 'hit-up', 'shift', 'offload', 'rush', 'hold', 'gang-tackle'];
 
 /** The order the rows show in: a restart or a penalty, the next play, the set's kick, defence, the bench. */
-const TRAY_ORDER: readonly string[] = ['kickoff', 'penalty', 'hit-up', 'shift', 'offload', 'kick-early', 'run-it', 'bomb', 'grubber', 'forty-twenty', 'field-goal', 'rush', 'hold', 'gang-tackle', 'fresh-legs'];
+const TRAY_ORDER: readonly string[] = ['kickoff', 'penalty', 'special', 'special-off', 'hit-up', 'shift', 'offload', 'kick-early', 'run-it', 'bomb', 'grubber', 'forty-twenty', 'field-goal', 'rush', 'hold', 'gang-tackle', 'fresh-legs'];
 
 /** Is the call one for this side now: attack calls with the ball, defence calls without it; the bench, a penalty won and its kick-off (#397) either way. */
 export function callForRole(call: CoachCall, attacking: boolean): boolean {
@@ -541,7 +557,11 @@ export function trayRows(calls: readonly TrayButton[], attacking: boolean, cap: 
     if (!half.some((c) => c.why === null)) continue;
     rows.push({ id, buttons: half.filter((c) => c.why === null || PAIR_SHOWS.has(c.why)) });
   }
-  for (const c of mine) if (c.why === null && !paired.has(c.call)) rows.push({ id: c.call, buttons: [c] });
+  for (const c of mine) if (c.why === null && !paired.has(c.call) && c.call !== 'special') rows.push({ id: c.call, buttons: [c] });
+  // Specials (specials.md): one row, every man's tile, greyed with its reason when it can't go. With one that
+  // can go it ranks after the penalty pair; with none, after everything ('special-off'), so it only fills spare room.
+  const specials = mine.filter((c) => c.call === 'special' && c.special);
+  if (specials.length > 0) rows.push({ id: specials.some((c) => c.why === null) ? 'special' : 'special-off', buttons: specials });
   const rank = (r: TrayRow, order: readonly string[]): number => {
     const i = order.indexOf(r.id);
     return i < 0 ? order.length : i;
@@ -678,9 +698,11 @@ export const lockedNote = (level: number): string => `Unlocks with ${officeLevel
  * off; a locked tile (`locked`) is greyed with its "Coach's Office 2" tag,
  * aria-disabled, and a tap only shows its note (`onLocked`), never a call.
  */
-export function trayRowEls(rows: readonly TrayRow[], onCall: (call: CoachCall) => void, onLocked: (level: number) => void): HTMLElement[] {
-  const tile = ({ call, why: off, locked }: TrayButton): HTMLButtonElement => {
-    const b = button('', () => (locked === undefined ? onCall(call) : onLocked(locked)), { class: locked === undefined ? 'nrl-mo-tray-call' : 'nrl-mo-tray-call nrl-mo-tray-locked' });
+export function trayRowEls(rows: readonly TrayRow[], onCall: (call: CoachCall, b: TrayButton) => void, onLocked: (level: number) => void): HTMLElement[] {
+  const tile = (tb: TrayButton): HTMLButtonElement => {
+    const { call, why: off, locked } = tb;
+    if (tb.special) return specialTile(tb, tb.special, () => onCall(call, tb));
+    const b = button('', () => (locked === undefined ? onCall(call, tb) : onLocked(locked)), { class: locked === undefined ? 'nrl-mo-tray-call' : 'nrl-mo-tray-call nrl-mo-tray-locked' });
     const name = document.createElement('b');
     name.textContent = CALL_LABEL[call];
     const what = document.createElement('span');
@@ -708,11 +730,44 @@ export function trayRowEls(rows: readonly TrayRow[], onCall: (call: CoachCall) =
   });
 }
 
+/** A special's caption on its tile: the move while it can go, "next play" once called, else the reason ("not near the posts", "2nd half"). */
+export function specialCaption(s: TraySpecial, why: string | null): string {
+  if (s.pending) return 'next play';
+  return why === null ? SPECIALS_BY_ID[s.id].name : callCaption(why, false);
+}
+
+/** A special's tile (specials.md, On screen): his face, his surname, and the move or why not now. */
+function specialTile(tb: TrayButton, s: TraySpecial, onTap: () => void): HTMLButtonElement {
+  const b = button('', onTap, { class: 'nrl-mo-tray-call nrl-mo-tray-special' });
+  const face = document.createElement('img');
+  face.className = 'nrl-mo-tray-face';
+  face.alt = '';
+  if (s.portrait) face.src = s.portrait;
+  const text = document.createElement('div');
+  text.className = 'nrl-mo-tray-special-text';
+  const name = document.createElement('b');
+  name.textContent = surnameOf(s.name);
+  const what = document.createElement('span');
+  what.textContent = specialCaption(s, tb.why);
+  text.append(name, what);
+  b.replaceChildren(face, text);
+  b.setAttribute('data-call', 'special');
+  b.setAttribute('data-special', s.id);
+  b.setAttribute('data-slot', String(s.slot));
+  b.setAttribute('data-level', String(s.level));
+  if (s.pending) b.setAttribute('data-pending', '');
+  b.title = `${SPECIALS_BY_ID[s.id].name}, ${s.name}: ${tb.why === null ? 'once a half, his own move' : tb.why}`;
+  b.disabled = tb.why !== null;
+  return b;
+}
+
 /**
  * The COACH button's badge (3m/3n): how many calls are on now; the call made this
  * set; or why none are ("THEIR BALL"). It is always there, so the row never shifts.
  */
-export function coachBadge(legal: number, attacking: boolean, made: CoachCall | null, plays: { on?: number; made?: PlayId | null } = {}): { text: string; state: 'on' | 'off' | 'made' } {
+export function coachBadge(legal: number, attacking: boolean, made: CoachCall | null, plays: { on?: number; made?: PlayId | null; special?: SpecialId | null } = {}): { text: string; state: 'on' | 'off' | 'made' } {
+  // A special called (specials.md) reads like a made play: its name, until it has run.
+  if (plays.special && SPECIALS_BY_ID[plays.special]) return { text: SPECIALS_BY_ID[plays.special].name, state: 'made' };
   // A set play called (#326) reads like a made call: its short name, until the set's play is spent.
   if (plays.made && PLAYS_BY_ID[plays.made]) return { text: PLAYS_BY_ID[plays.made].short, state: 'made' };
   if (made) return { text: CALL_LABEL[made], state: 'made' };
@@ -2054,6 +2109,12 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   display: grid; grid-template-columns: repeat(var(--nrl-tray-columns), minmax(0, 1fr)); grid-auto-flow: row dense; gap: 6px;
 }
 .nrl-mo-tray-list[data-anchored] .nrl-btn.nrl-mo-tray-call { height: 100%; }
+/* A special's tile (specials.md): the player's face beside his surname and the move; greyed with its reason when it can't go. */
+.nrl-btn.nrl-mo-tray-call.nrl-mo-tray-special { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 10px 0 6px; box-shadow: inset 0 0 0 2px var(--nrl-accent); }
+.nrl-btn.nrl-mo-tray-call.nrl-mo-tray-special:disabled { box-shadow: inset 0 0 0 1px #2c3757; }
+.nrl-btn.nrl-mo-tray-call.nrl-mo-tray-special[data-pending] { box-shadow: inset 0 0 0 2px var(--nrl-pos); }
+.nrl-mo-tray-face { flex: 0 0 auto; width: 30px; height: 32px; image-rendering: pixelated; border-radius: 6px; background: var(--nrl-ink); }
+.nrl-mo-tray-special-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 /* A pair (#396: Shift ◀ ▶, Take the two / Tap and go) is one row: two tiles that stay together. */
 .nrl-mo-tray-pair { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .nrl-mo-tray-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -30,8 +30,8 @@ export function brandKit(): Kit {
 }
 const hex = (css: string): number => parseInt(css.slice(1), 16);
 
-/** The ball's panel colours (ballPixels in prototype/player.ts): used to find the ball in a pose. */
-export const BALL_PANEL_COLORS: readonly number[] = [0xe7dfc7, 0xffffff];
+/** The ball's colours (ballPixels in prototype/player.ts): panels, lace, shading and green ends. Used to find the ball in a pose. */
+export const BALL_PANEL_COLORS: readonly number[] = [0xe7dfc7, 0xffffff, 0xa39475, 0x879592, 0x309960, 0x80ce6b, 0x187357];
 
 /**
  * Which live-sprite frame reads best as a still:

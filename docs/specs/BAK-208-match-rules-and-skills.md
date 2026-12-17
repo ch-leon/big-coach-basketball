@@ -198,12 +198,20 @@ and scripted selection are unchanged.
 
 The caller is the **intended** recipient, not a guarantee of a catch: the existing
 lane interception and handling/spill decisions remain at release/reception. Once
-the ball is in flight, readiness follows its actual receiver, including an
-interceptor. This deliberately scopes #672's broader "no ball elsewhere" wording;
+the ball is in flight, readiness follows the recorded attacking receiver.
+A defender reacts only when the interception is confirmed. This deliberately scopes #672's broader "no ball elsewhere" wording;
 the issue is referenced rather than closed as fully satisfied. Early commitment
 moves RNG timing, so it can change match results; `live.dhDecisionLeadTicks:0`
 keeps legacy decisions and recovery engine revision is 5. Harness comparison with
 main is required; this is not a presentation-only change.
+
+**Chibi receiver signal** ([#1419](https://github.com/ch-leon/nrl-sim/issues/1419)).
+The intended receiver turns his upper body towards the dummy half, keeping
+his feet on the recorded stride. A bent elbow leads into an open palm beside
+the head. The existing receiving window brings the hand down to meet the oval.
+Both trial sizes use the same two call poses. A seek rebuilds the pose from
+the current commitment and player positions. Pass selection, timing and ball
+ownership stay with the game.
 
 **Dummy-and-go** (first slice of #653). On an ordinary open-play carry before
 the last-tackle sequence, a carrier can shape to a legal receiver outside the
@@ -742,6 +750,33 @@ The short pass can be picked off or spilled. After a clean catch on the scripted
 line the prop straightens toward the uprights, with a small bust and wrestle edge
 for his first contact. Contact and grounding still use the live contest rules.
 
+**As a special (#1580, [specials.md](specials.md)).** With `specials.on` 1,
+Posts charge is the first of the specials. Each prop with Wrecking Ball II or III
+(at most three specials on a sheet) has one a half. On the coach's own side in a
+watched match it waits for his call: the COACH tray's Specials row shows the
+prop's face, surname and the move, or greyed with why not ("tackles 1–4", "not
+near the posts", "used"). A tapped special runs from the next play-the-ball where
+it is legal and lapses unspent at a new set. If the coach never calls it, the prop
+calls it himself by rule in the last quarter of each half. Rivals, skipped play
+and matches with calls off use the rule whenever it is on, as before. The
+player's card shows every time one fires, whoever called it, and a coach's call
+gets a verdict on the COACH tag ("Posts charge: held up"). Who times it is recorded
+in the match's call list (a `specials-held` or `specials-auto` marker), so replays,
+Skip, saves and flag codes replay the same match. With `specials.on` 0 the rule
+above runs untouched. Knobs: Tuning, Specials.
+
+**Flat chat (#1581).** The Jets special, on Jets II or III, works through the same
+path: the tray row, the card, the verdict and the rule. With the ball on tackles 1 to
+4 and him out of the ruck, it fires at the next play-the-ball before the dummy-half
+moves it: his tank fills at once, a blown tank clears, and his sprint drains it at
+half rate for the rest of the set. The next play prefers his edge as Shift does, and
+the dummy-half's pass on it goes to him (as a called Grubber finds the kicker). His
+contacts for the rest of the set add 0.8 to the bust odds on their own roll: the first
+one for Jets II, every one for Jets III (Leon, 17 Dec 2026: split by tier). It
+came off on his line break, his try or 20 m on one carry ("Flat chat: gone, 42 m";
+else "no room"). The rule calls it with the overlap on his edge or nobody within
+12 m goal-side of him. Knobs: Tuning, Specials, Flat chat; the drain is also in §10a.
+
 ## 6. Readability (how it is shown)
 
 | Event | Pop-up | Extra |
@@ -1101,6 +1136,9 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1203 | A low footy IQ or tired line defender can be caught ball-watching when the ball goes to his man and leave a gap — *awaiting lab sign-off* (lapse.on). Tuning: Ball-watching | §5.2 |
 | #329 | Handbags after a high shot, big hit or slow ruck. Both players serve the usual bin and the original penalty stands. An outright winner earns a momentum lift and one set of stronger carries. Labs only, awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1326 | Grand Final Week reserves two opening returns for the prologue only. Live Nines scoring, golden point and seeded finals decider. Awaiting phone sign-off. Tuning §22 | §8.1 |
+| #1580 | Specials 1/6: the coach calls Posts charge from the COACH tray's Specials row; uncalled, the prop calls it himself in the last quarter of a half, and rivals call theirs by rule. The player's card shows whenever one fires and a coach's call gets a verdict on the COACH tag. Match lab chips for both sides. Awaiting lab sign-off. Tuning: Specials | §5 Signature play |
+| #1581 | Specials 2/6: Flat chat. A Jets II or III man's special fills his tank, clears a blown one and halves its drain for the rest of the set, and the next play prefers his edge. Came off: his line break, his try or 20 m on a carry. The rule calls it with room on his edge. Lab trait modes `jets2` / `jets3`. The dummy-half's pass finds him on that play, and his contacts add 0.8 to the bust odds: the first for Jets II, every one for Jets III (Leon, 17 Dec 2026: split by tier). Against a flat side Jets II comes off on 27% of coach calls and wins 63.5% (46.2% with specials off); Jets III comes off on 42% and wins 78.2%. 2% as first built. Strength signed off by Leon, 17 Dec 2026; awaiting lab sign-off. Tuning: Specials, Flat chat; §10a | §5 Signature play, §8.2 |
+| #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

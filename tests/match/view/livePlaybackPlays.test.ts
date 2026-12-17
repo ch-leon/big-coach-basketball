@@ -15,7 +15,10 @@ import { runMatch } from '../../../src/match/league/match';
 import { sideSheet } from '../../../src/match/balance/measure';
 import { bus } from '../../../src/core/events';
 import { createNewGame } from '../../../src/core/state';
-import { callResultText, type CallInput, type CallVerdict } from '../../../src/match/league/calls';
+import { callResultText, isSpecialsHold, type CallInput, type CallVerdict } from '../../../src/match/league/calls';
+
+/** The calls made, without the specials markers (specials.md) a watched match records for its own side. */
+const made = (calls: readonly CallInput[]): CallInput[] => calls.filter((c) => !isSpecialsHold(c.call));
 import type { PlayId } from '../../../src/data/plays';
 import type { Side, SimEvent } from '../../../src/match/core/snapshot';
 import type Phaser from 'phaser';
@@ -351,7 +354,7 @@ describe('the watched scrum feed (#327)', () => {
     const decision: CallInput = who === 'coach'
       ? { tick: offer.tick + 1, side: 'home', call: 'set-play', play }
       : { tick: offer.tick + 1, side: 'home', call: 'scrum-delegate' };
-    expect(o.calls).toEqual([decision]);
+    expect(made(o.calls)).toEqual([decision]);
     expect(pb.scrumDecision).toBeNull();
     expect(pb.leaveScrumToHalfback()).toBe(false);
     expect(pb.getSpeed()).toBe(8);
@@ -382,7 +385,7 @@ describe('the watched scrum feed (#327)', () => {
       pb.update(100);
       expect(pb.tick).toBeGreaterThan(offer.tick);
       expect(pb.scrumDecision).toBeNull();
-      expect(o.calls).toEqual([]);
+      expect(made(o.calls)).toEqual([]);
       pb.destroy();
     }
   });
@@ -398,7 +401,7 @@ describe('the watched scrum feed (#327)', () => {
       expect(pb.tick).toBe(offer.tick);
       expect(pb.scrumDecision).toEqual(offer);
       expect(pb.leaveScrumToHalfback()).toBe(true);
-      expect(calls).toEqual([{ side: 'away', tick: offer.tick + 1, call: 'scrum-delegate' }]);
+      expect(made(calls)).toEqual([{ side: 'away', tick: offer.tick + 1, call: 'scrum-delegate' }]);
       expect(pb.getSpeed()).toBe(speed);
       pb.destroy();
     }
@@ -418,7 +421,7 @@ describe('the watched scrum feed (#327)', () => {
     pb.update(100);
     expect(pb.tick).toBeGreaterThan(sim.tick);
     expect(pb.scrumDecision).toBeNull();
-    expect(o.calls).toEqual([]);
+    expect(made(o.calls)).toEqual([]);
     pb.destroy();
   });
 
@@ -432,7 +435,7 @@ describe('the watched scrum feed (#327)', () => {
     pb.update(100);
     expect(pb.scrumDecision).toBeNull();
     expect(pb.tick).toBe(offer.tick);
-    expect(o.calls).toEqual([{ tick: offer.tick + 1, side: 'home', call: 'scrum-delegate' }]);
+    expect(made(o.calls)).toEqual([{ tick: offer.tick + 1, side: 'home', call: 'scrum-delegate' }]);
     pb.release();
     pb.update(100);
     expect(pb.tick).toBeGreaterThan(offer.tick);
@@ -457,7 +460,7 @@ describe('the watched scrum feed (#327)', () => {
     pb.skip();
     expect(pb.finished).toBe(true);
     expect(pb.scrumDecision).toBeNull();
-    expect(o.calls).toEqual([]);
+    expect(made(o.calls)).toEqual([]);
     expect(pb.recordedEvents).toEqual(runMatch(o.home, o.away, { seed: o.seed, weather: o.weather, calls: [] }).events);
     pb.destroy();
   });

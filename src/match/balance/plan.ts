@@ -1,7 +1,8 @@
-// src/match/balance/plan.ts — a balance experiment as data (balance/README.md):
-// scenarios (who plays whom, on what legs) × variants (knob overrides, by
-// hand or as a sweep) × seeds. Pure: parse, check and expand; the runner
-// (scripts/balance.ts) plays the cells and report.ts writes them up.
+// src/match/balance/plan.ts — a rugby league balance experiment as data
+// (balance/README.md): scenarios (who plays whom, on what legs) × variants
+// (knob overrides, by hand or as a sweep, expanded by sweep.ts) × seeds.
+// Pure: parse and check; the runner (run.ts, from scripts/balance.ts) plays
+// the cells and report.ts writes them up.
 import type { Position } from '../../core/state';
 import { WEEKLY_FATIGUE } from '../../data/cards';
 import { STANDARD_POSITIONS } from '../league/sheets';
@@ -10,11 +11,14 @@ import type { RosterStats, WeatherKind } from '../../sim/events';
 import { DIFFICULTIES, type Difficulty } from '../../config';
 import { isCoachCall, type CoachCall } from '../league/calls';
 import { isPlayId, type PlayId } from '../../data/plays';
+import { isSpecialId, type SpecialId } from '../../data/specials';
+import { isTraitId, type TraitInstance } from '../../data/traits';
 import { isRotation, type Rotation } from '../league/bench';
 import { isLegs, type Legs } from '../league/fatigue';
 import { isAttackPreset, isDefencePreset, type AttackPreset, type TeamTactics } from '../league/presets';
-import { checkTuning, type Overrides } from '../league/tuning';
+import { checkTuning } from '../league/tuning';
 import type { StyleFit } from '../league/fit';
+import { expandVariants, type SweepPlan } from './sweep';
 
 /** Position groups match league/presets.ts; exact positions override their group. */
 export const POSITION_GROUPS = {
@@ -34,6 +38,8 @@ export interface SideSpec {
   weeklyFatigue?: { position: Position; points: number; injuryRisk?: number; compareWith?: string };
   /** Applied after flat stats, to starters and bench; exact positions win over groups. */
   positionStats?: Partial<Record<keyof typeof POSITION_GROUPS | Position, Partial<RosterStats>>>;
+  /** Traits given to every man (starters and bench) at a position or in a group, on top of `traits`; exact positions win over groups ("prop": Wrecking Ball II, for specials). */
+  positionTraits?: Partial<Record<keyof typeof POSITION_GROUPS | Position, TraitInstance[]>>;
   tactics?: Partial<TeamTactics>;
   /** Harness-only starting fit fixture; playing stats stay unchanged. Unspecified styles still read the sheet. */
   fit?: Partial<StyleFit>;
@@ -120,18 +126,13 @@ export interface PlanRule {
 export interface CallRule {
   call: CoachCall;
   play?: PlayId;
+  /** A special (specials.md), with `call` 'special': the first man who can run it calls it. A side with a special rule waits for its calls, as the watched coach's side does, and the rule runs it late in a half if he never does. */
+  special?: SpecialId;
   /** Only with this many tackles made in the set; any time it is allowed when absent. */
   tackle?: number;
 }
 
-export interface VariantSpec {
-  name: string;
-  tuning?: Overrides;
-}
-
-export interface Plan {
-  name: string;
-  description?: string;
+export interface Plan extends SweepPlan<ScenarioSpec> {
   /** Matches per cell (seeds seedStart … seedStart + seeds − 1). */
   seeds: number;
   /** Leave out for whole matches (two configured halves, half-time, full time). A number plays one stretch of that many minutes instead, counts scaled to MATCH_MINUTES. */
@@ -141,22 +142,7 @@ export interface Plan {
   matchSamples?: boolean;
   /** Opt-in attack × defence matrix and compact tracked-side tables. */
   report?: 'matrix';
-  /** Overrides under every variant (the experiment's fixed ground). */
-  base?: Overrides;
-  scenarios: ScenarioSpec[];
-  /** Hand-written variants; a "baseline" with no overrides is added first unless one is listed. */
-  variants?: VariantSpec[];
-  /** Every combination of these values becomes a variant (crossed with `variants`). */
-  sweep?: Record<string, number[]>;
 }
-
-/** One unit of work: a variant on a scenario. */
-export interface Cell {
-  variant: VariantSpec;
-  scenario: ScenarioSpec;
-}
-
-export const cellKey = (c: { variant: { name: string }; scenario: { name: string } }): string => `${c.variant.name} | ${c.scenario.name}`;
 
 /** Problems with a plan, one line each (empty when it is fine). */
 export function checkPlan(p: Plan): string[] {
@@ -188,6 +174,7 @@ export function checkPlan(p: Plan): string[] {
       for (const r of s.calls?.[side] ?? []) {
         if (!isCoachCall(r.call)) errs.push(`${s.name}: unknown call "${String(r.call)}" for ${side}`);
         if ((r.call === 'set-play' && !isPlayId(r.play)) || (r.play !== undefined && r.call !== 'set-play')) errs.push(`${s.name}: set-play calls must name a valid play`);
+        if ((r.call === 'special' && !isSpecialId(String(r.special))) || (r.special !== undefined && r.call !== 'special')) errs.push(`${s.name}: special calls must name a valid special`);
       }
     }
     if (s.breakRule !== undefined && (!Array.isArray(s.breakRule) || s.breakRule.some((x) => x !== 'home' && x !== 'away'))) errs.push(`${s.name}: breakRule must list home / away`);
@@ -230,6 +217,13 @@ export function checkPlan(p: Plan): string[] {
           }
         }
       }
+      if (spec.positionTraits !== undefined) {
+        if (!spec.positionTraits || typeof spec.positionTraits !== 'object' || Array.isArray(spec.positionTraits)) errs.push(`${s.name} ${side}: positionTraits must be an object`);
+        else for (const [position, list] of Object.entries(spec.positionTraits)) {
+          if (![...POSITIONS, ...Object.keys(POSITION_GROUPS)].includes(position)) errs.push(`${s.name} ${side}: unknown position "${position}"`);
+          if (!Array.isArray(list) || list.some((t) => !t || !isTraitId(String(t.id)) || ![1, 2, 3].includes(t.level))) errs.push(`${s.name} ${side}: ${position} traits must be a list of { id, level 1–3 }`);
+        }
+      }
       if (spec.fit !== undefined) {
         if (!spec.fit || typeof spec.fit !== 'object' || Array.isArray(spec.fit)) errs.push(`${s.name} ${side}: fit must be an object`);
         else for (const [style, value] of Object.entries(spec.fit)) {
@@ -264,34 +258,4 @@ export function checkPlan(p: Plan): string[] {
   const vnames = expandVariants(p).map((v) => v.name);
   if (new Set(vnames).size !== vnames.length) errs.push('two variants share a name');
   return errs;
-}
-
-const fmt = (v: number): string => String(+v.toPrecision(6));
-
-/** The plan's variants in run order: baseline first, then the hand-written ones crossed with the sweep. */
-export function expandVariants(p: Plan): VariantSpec[] {
-  const hand = p.variants?.length ? p.variants : [];
-  const axes = Object.entries(p.sweep ?? {});
-  let combos: Overrides[] = [{}];
-  for (const [k, vals] of axes) combos = combos.flatMap((c) => vals.map((v) => ({ ...c, [k]: v })));
-  const label = (o: Overrides): string => Object.entries(o).map(([k, v]) => `${k}=${fmt(v)}`).join(', ');
-  const out: VariantSpec[] = [];
-  const add = (name: string, tuning: Overrides): void => {
-    out.push({ name, tuning: { ...(p.base ?? {}), ...tuning } });
-  };
-  if (!hand.some((v) => !v.tuning || Object.keys(v.tuning).length === 0)) add('baseline', {});
-  const sources = hand.length ? hand : [{ name: '', tuning: {} }];
-  for (const h of sources) {
-    for (const c of combos) {
-      const name = [h.name, label(c)].filter(Boolean).join(' · ') || 'baseline';
-      if (name === 'baseline' && out.some((v) => v.name === 'baseline')) continue;
-      add(name, { ...(h.tuning ?? {}), ...c });
-    }
-  }
-  return out;
-}
-
-/** Every cell, variant-major (all scenarios of a variant run together). */
-export function cellsOf(p: Plan): Cell[] {
-  return expandVariants(p).flatMap((variant) => p.scenarios.map((scenario) => ({ variant, scenario })));
 }

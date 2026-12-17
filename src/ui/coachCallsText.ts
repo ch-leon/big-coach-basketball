@@ -139,6 +139,8 @@ function callWhen(call: CoachCall): string {
       return 'At your kick-offs';
     case 'set-play':
       return 'From the play-the-ball or a tap, as each play says';
+    case 'special':
+      return 'Once a half each, as each special says';
   }
 }
 
@@ -164,6 +166,7 @@ function callDoes(call: CoachCall): string {
     case 'kickoff-short': return 'Short and high: your chasers try to win it back.';
     case 'kickoff-long': return 'Deep for the in-goal to pin them in (it can go dead).';
     case 'set-play': return 'Run one of the plays you took into the match.';
+    case 'special': return 'A player’s own move: his card comes up and the play goes through him.';
   }
 }
 

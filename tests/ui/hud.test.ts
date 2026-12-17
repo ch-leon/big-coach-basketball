@@ -1,6 +1,6 @@
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { fmtMoney, moneyTile, moneyTileLabel, runwayLevel, RUNWAY_LOW_WEEKS, RUNWAY_SHORT_WEEKS, IN_DEBT_CLASS, IN_DEBT_TEXT, ADVANCE_MENU, HELD_WEEK_TEXT, MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, MATCH_STILL_ON_TEXT, RESUME_MATCH_LABEL, SKIPPING_EXIT_TEXT, weekStillFinishing, advanceProgressLabel, clubAdvanceChoice, clubMenuChoice, nextMatchChip, ordinal, decisionsBadgeLabel, placeName, boardChip, fmtMoneyShort, BOARD_RISK_CLASS } from '../../src/ui/hud';
+import { fmtMoney, moneyTile, moneyTileLabel, runwayLevel, RUNWAY_LOW_WEEKS, RUNWAY_SHORT_WEEKS, IN_DEBT_CLASS, IN_DEBT_TEXT, ADVANCE_MENU, HELD_WEEK_TEXT, MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, MATCH_STILL_ON_TEXT, RESUME_MATCH_LABEL, SKIPPING_EXIT_TEXT, weekStillFinishing, advanceProgressLabel, clubAdvanceChoice, clubMenuChoice, nextMatchChip, ordinal, decisionsBadgeLabel, placeName, boardChip, fmtMoneyShort } from '../../src/ui/hud';
 import type { GameState, Objective } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, resumeWeek, TICK_ORDER } from '../../src/core/time';
 import { getState, setState } from '../../src/core/state';
@@ -8,7 +8,7 @@ import { initLeague } from '../../src/systems/fixtures';
 import { bus } from '../../src/core/events';
 import { advanceUntil, stopAdvance } from '../../src/core/advance';
 import { CSS } from '../../src/ui/dom';
-import { SEASON_STATUS_CSS, boardStatusRow } from '../../src/ui/seasonStatus';
+import { boardWantsBlock, BOARD_WANTS_CSS } from '../../src/ui/boardGoals';
 import { ECON } from '../../src/config';
 
 // jsdom is not installed and the vitest environment is 'node' (see vite.config.ts),
@@ -245,7 +245,6 @@ describe('the board chip (#368)', () => {
     const s = { ...eleventh(4), money: 12_000, objectives: [finals(8), solvent(20_000)] };
     const chip = boardChip(s, 3)!;
     expect(chip).toMatchObject({ title: 'Board: $20k', detail: 'You have $12k', risk: 'off-track' });
-    expect(BOARD_RISK_CLASS[chip.risk as 'off-track']).toBe('nrl-hud-board-off');
   });
 
   it('above the floor but the runway ends before the season does: how long the cash lasts', () => {
@@ -280,12 +279,12 @@ describe('the board chip (#368)', () => {
     expect(fmtMoneyShort(800)).toBe('$800');
   });
 
-  it('the board line sits atop SEASON ▸ Ladder, not on the grounds (#1378), amber at risk and red off track', () => {
-    // club-dock.md rule 1: nothing pinned to the grounds; the board line holds its place until #1379's goals block.
+  it('the board\'s goals are in their block, not on the grounds (#1378, #1379), amber at risk and red off track', () => {
+    // club-dock.md rules 1 and 3: nothing pinned to the grounds; the goals block on the Ladder and Staff & Board.
     expect(CSS).not.toContain('.nrl-hub-chips');
     expect(CSS).not.toContain('.nrl-board-chip');
-    expect(SEASON_STATUS_CSS).toMatch(/\.nrl-season-board\.nrl-hud-board-off \.nrl-season-status-title \{[^}]*var\(--nrl-neg\)/);
-    expect(BOARD_RISK_CLASS['off-track']).toBe('nrl-hud-board-off');
+    expect(BOARD_WANTS_CSS).toMatch(/\.nrl-board-status-at-risk \{[^}]*var\(--nrl-accent\)/);
+    expect(BOARD_WANTS_CSS).toMatch(/\.nrl-board-status-off-track, \.nrl-board-status-missed \{[^}]*var\(--nrl-neg\)/);
   });
 });
 
@@ -372,7 +371,7 @@ describe('the money tile in debt (N12.5, #607)', () => {
 describe('essential routes bypass Office locks (#482)', () => {
   beforeEach(() => { stubDocument(); bus.clear(); createNewGame('Locked', 2); });
   afterEach(() => vi.unstubAllGlobals());
-  it('money and the board line on the Ladder still open Finance and Staff; an early contract warning opens Contracts', () => {
+  it('money still opens Finance, the Ladder\'s goals link to Staff & Board once it opens, and an early contract warning opens Contracts', () => {
     setState({ money: -1, objectives: [{ id: 'solvent', kind: 'solvent', text: 'Stay solvent', target: 0, status: 'pending' }] });
     const nav = createNav();
     const finance = vi.fn(), staff = vi.fn(), contracts = vi.fn();
@@ -389,9 +388,12 @@ describe('essential routes bypass Office locks (#482)', () => {
     balance.click();
     expect(finance).toHaveBeenCalledOnce();
     expect(body.querySelector('[data-hud="board"]')).toBeNull();
-    const board = boardStatusRow(getState()) as unknown as StubNode;
-    expect(board.getAttribute('aria-label')).toContain('Tap for Staff & Board');
-    board.click(); expect(staff).toHaveBeenCalledOnce();
+    // #1379: while Staff & Board is locked the Ladder is where the goals are; no link to a locked screen.
+    expect((boardWantsBlock(getState(), 'ladder') as unknown as StubNode).querySelector('[data-board-wants-staff]')).toBeNull();
+    setState({ unlocks: { facilities: getState().unlocks!.facilities, screens: [...(getState().unlocks!.screens ?? []), 'staff'] } });
+    const link = (boardWantsBlock(getState(), 'ladder') as unknown as StubNode).querySelector('[data-board-wants-staff]')!;
+    link.click(); expect(staff).toHaveBeenCalledOnce();
+    expect((boardWantsBlock(getState(), 'staff') as unknown as StubNode).querySelector('[data-board-wants-staff]')).toBeNull();
     let action: (() => void) | undefined;
     bus.on('ui:notify', (n) => { if (n.action?.label === 'Contracts') action = n.action.run; });
     setState({ squad: getState().squad.map((p, i) => i === 0 ? { ...p, contractWeeks: 9 } : p) });

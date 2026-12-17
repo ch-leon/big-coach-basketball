@@ -71,11 +71,23 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Flat chat.** A player with Jets II or III brings a special too. With the ball on any tackle but the last, tap his face in the Specials row: at the next play-the-ball his tank fills, a blown tank clears, and for the rest of the set he can sprint twice as long. The dummy-half throws the next pass straight to him, and he busts tackles more often for the rest of the set: his first tackle with Jets II, every tackle with Jets III. It comes off on his line break, his try or 20 m on one carry ("Flat chat: gone, 42 m"). Rivals' flyers go flat chat when they have room. [#1581](https://github.com/ch-leon/nrl-sim/issues/1581)
+
+- **Call Posts charge.** A prop with Wrecking Ball II or III brings a special into the match. With the ball near the posts, the COACH tray shows his face in a Specials row: tap it and the short ball goes to him at the next play-the-ball, once a half. Leave it and he calls it himself late in the half. Rivals' props call theirs too. Whenever one fires his card slides in from the side with one of Mick's lines, and the tag over COACH says how it went. [#1580](https://github.com/ch-leon/nrl-sim/issues/1580)
+
+- **What won it.** The match report now says what a special or a trait did. After the lessons and before the two sides, up to three rows, each a small card, a verdict and a line from Mick: a special that came off (your own call first), then the trait credited most often. A rival's special that came off comes up as What cost it. A match with neither shows no section. The lent-gear row waits for gear to reach the match. [#1585](https://github.com/ch-leon/nrl-sim/issues/1585)
+
+- **The board wants.** The top of SEASON ▸ Ladder lists every board goal from round 1, each On track, At risk or Off track; tap one to see where you stand ("You're 11th on 14 pts; 8th has 20. 4 rounds left."). Board patience, Card Week strikes and, in Roguelite, the academy goal sit in the same block. The same block is Staff & Board's Board segment once it opens at round 4, and the Staff & Board tile now names the worst goal ("Top 4 · at risk") instead of board patience. [#1379](https://github.com/ch-leon/nrl-sim/issues/1379)
+
 - **Scrums and restarts.** In the chibi match trial the pack binds low, the hooker sweeps a boot back and a quick tap goes from boot to hands into the first stride. On kick-offs and goal-line drop-outs the kicker faces downfield, drops the ball to the grass and strikes it on the bounce. On long punts the ball goes straight to the boot. [#1422](https://github.com/ch-leon/nrl-sim/issues/1422)
 
 - **Keep the ball in sight.** Match calls, names and skills move together into open space around the play. On an interception, sparks appear on either side of the catcher so you can see the take. [#1574](https://github.com/ch-leon/nrl-sim/issues/1574)
 
+- **Field equipment.** Team colours wrap the post pads and corner flags. Green ends and a pair of white panels make the ball easier to spot as it leaves the hands or the orange tee. [#1430](https://github.com/ch-leon/nrl-sim/issues/1430)
+
 - **Different running styles.** In the chibi match trial, stockier runners drive forward with a tighter arm swing. Lean runners reach farther and lift the trailing boot higher. [#1408](https://github.com/ch-leon/nrl-sim/issues/1408)
+
+- **Calling for the ball.** In the chibi match trial the intended receiver turns towards the dummy half and shows an open hand beside his head. As the pass arrives he brings both hands together for the catch. [#1419](https://github.com/ch-leon/nrl-sim/issues/1419)
 
 - **Clear grounds and the ✉ inbox.** Nothing sits on the grounds now. The ✉ beside ⚙ opens News with "Needs you" on top, and turns into a red "✉ 1 TO ANSWER" pill while a decision waits; News is no longer a CLUB tile. When a decision would default on this week's advance, PLAY WEEK turns red ("ANSWER 1 FIRST ▸", with the decision's title) and one tap opens it, where "Take the default and advance" still plays the week. Events, missions, the mini mission on the go and finals are on SEASON, which wears a dot when one wants a look; the board and academy goals are at the top of SEASON ▸ Ladder. [#1378](https://github.com/ch-leon/nrl-sim/issues/1378)
 

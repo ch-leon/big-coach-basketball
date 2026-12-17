@@ -293,8 +293,8 @@ export function objectiveLine(o: Objective, state: GameState): string {
 }
 
 // ── Objective risk (#368) ────────────────────────────────────────────────────
-// How each pending objective stands mid-season, for the Ladder's board line (#1378) and the
-// Staff & Board screen. A read only: objectives are still judged at season end.
+// How each pending objective stands mid-season, for "The board wants" on the Ladder and
+// Staff & Board (#1379). A read only: objectives are still judged at season end.
 
 export type ObjectiveRisk = 'on-track' | 'at-risk' | 'off-track';
 

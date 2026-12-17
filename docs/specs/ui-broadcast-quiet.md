@@ -63,7 +63,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 - Grounds fill the screen, with the dock at the bottom. Nothing is pinned on them (#1378, [club-dock.md](club-dock.md) rule 1): the resource strip top left, the week-start motion and the Card Week tray are all that show.
 - **✉ inbox**, top right, left of ⚙ (gap 8). The same 32-tall chip as ⚙ (bg `rgba(5,7,13,.97)`, radius 10, hit area padded to 44). A plain ✉; while a decision waits, a red pill reading "✉ 1 TO ANSWER" (bg the alert red, white Barlow Condensed). It opens News with "Needs you" on top. Unread news alone shows no badge.
 - **PLAY WEEK** turns red when a decision falls due on this advance: it reads "ANSWER 1 FIRST ▸" over the decision's title, and one tap opens the decision. A decision with weeks left keeps the small red count.
-- Events, missions and finals are on SEASON (with its dot); the board and academy goals are at the top of SEASON ▸ Ladder.
+- Events, missions and finals are on SEASON (with its dot); the board's goals and the academy goal are "The board wants" at the top of SEASON ▸ Ladder (#1379).
 
 ### 3b Facility popup (tap a building)
 - Right-side card: `top 12, right 12, bottom 88`, width 320. It keeps the building visible.
@@ -147,7 +147,8 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 
 ### 3k Staff & Board
 - A CLUB tile, locked until round 4 (`src/systems/screenUnlocks.ts`).
-- **Left (280)**: BOARD · SEASON 1, a patience bar (3/5), and objective rows with status (ON TRACK #6fd896 / AT RISK #f4d03f).
+- **Left (280)**: BOARD · SEASON 1 over "The board wants" (#1379, the block atop SEASON ▸ Ladder): one 44px row a goal with its status (ON TRACK #6fd896 / AT RISK #f4d03f / OFF TRACK red) and its detail on a tap, then the patience bar (3/5), Card Week strikes and the Roguelite academy goal.
+- **Tile status line**: the worst goal ("Top 4 · at risk", attention style at risk or off track); the lock reason while locked.
 - **Right**: staff rows (52 tall), each with role + name + wage and its effect line. Button: HIRE (yellow) or RELEASE (#1f2b55 / #f0a39b).
 
 ### 3l History

@@ -1,0 +1,82 @@
+# Player art baseline · 16 December 2026
+
+[Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Tested revision f9526b11](https://github.com/ch-leon/nrl-sim/commit/f9526b119c29b29d12de20d6c4b463c5a14c7197)
+
+**Use 88 × 84 for ongoing work.** The scheduled fixture agrees across all three renderers. The most visible gaps are profile consistency away from the pitch and the crowded restart. Live device performance remains open.
+
+## Changes since this baseline
+
+At [cad07b26](https://github.com/ch-leon/nrl-sim/commit/cad07b26), the four playback suites select 88 px. Training uses the selected players’ profiles and grounds players use squad identity and club colours. The ten-player comparison produced ten distinct stills in each updated view. Test recognition in motion. The heel sweep and pickup, role strides, sidestep, aerial contest, portrait study and scorer reactions are also on main. See the [delivery table](../plans/2026-12-chibi-art-and-animation.md#delivery-at-cad07b26) for open work.
+
+## Player identity before #1552–#1567
+
+The comparison uses ten Cavehole players from the Week 5 team sheet in one home kit. All ten had distinct portraits and 88 px front carries. The drill and grounds painters each returned just seven distinct stills. The same three pairs looked identical in both places.
+
+| Shirts | Players | What disappears |
+|---|---|---|
+| 1 and 2 | Ollie Whakarua and Tama Yeomans | Brown mullet versus maroon cap |
+| 5 and 6 | Hayden Chargeworth and Brodie Trylingham | Cropped hair versus grey ponytail |
+| 8 and 9 | Mick Barrow and Lachie Cobbleton | Braids and ear tape versus mullet |
+
+[Drills](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/ui/screens/drillAnimation.ts#L20-L27) map a career ID into [twelve older looks](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/art/match/players.ts#L116-L141). [Grounds](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/art/grounds/people.ts#L35-L48) use just the old skin and hair colours on a common walker. The [portrait](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/art/portrait.ts#L95-L106) and [trial](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/labs/art/trial/frame.ts#L29-L50) already respect fixed profile keys. Keep the game ID for gameplay, pathing and selections. Resolve a separate drawing identity from the existing appearance key, legacy ID or generated name and natural position. Apply number, club colours and equipment in the relevant context.
+
+Share the identity and palette. Let each size have its own drawing. The grounds walker needs a distinctive crown, headwear and skin tones in 16 × 28. Drills can reuse match poses with a deliberate silhouette. Keep the manager, physio and staff visually different. No new saved attributes are needed.
+
+## The hard part is reading the restart in a crowd
+
+In the pinned replay, the catch at 480 and the defender’s wrap at 495 are clear. At 541–556, three red-and-gold shirts converge. The white ball is present, but the transfer from boot to dummy half is easy to lose. The small screen makes this more apparent. This is a visual judgement from stepped captures, pending first-view testing.
+
+- Start with the plant, compression, fall, rise, heel and pickup. Let the planted foot stay still while the hips travel. Keep a continuous line from forearm to ball, and a visible patch of grass under the roll.
+- Tune near and far arm order, shoulder angle, boot contrast and overlap masking before adding indicators or camera motion. Keep the spotlight on the ball by lowering competing highlights on tape, socks and trim.
+- Use the same stride phase with different poses. Give the prop a broader base and heavier shoulder drive, the low hooker a deeper reach, the halfback a clearer shoulder turn and the winger a longer trailing leg. The [current stride](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/labs/art/chibi/stride.ts#L22-L56) shares one leg and arm cycle with build and stature offsets. Adjust the shapes while preserving speed, contact ticks and ball anchors. Never hint at a pass before the match commits it.
+
+## Check the actual shirt before trusting the clash result
+
+[Kit coverage](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/art/match/kitClash.ts#L39-L65) still samples the older prototype player. The [designer](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/ui/screens/kit.ts#L110-L117) also shows that figure. The existing resolver can pass while the visible area of a new shirt differs. This leaves a validation gap. No failing fixture was confirmed.
+
+Measure the live 88 drawing in a developer check first. Use front, back and side on grass, with both a carry and a run. Check numbers 6 and 10, dark/gold reversal, near-identical colours, alternate and forced clash, greyscale and solid/dashed rings. Keep the existing resolver authoritative. Send any demonstrated clash failure to [#340](https://github.com/ch-leon/nrl-sim/issues/340).
+
+## Efficiency experiment
+
+**Test reusing heads before increasing the whole-frame cache.** In a separate instrumented Chromium run of the 88 trial, 42,958 of 65,294 frame lookups missed (65.8%). Unchanged actor tiles bypass this lookup. The store reached its 2,048-item limit and peaked at 4,419,951 bytes of encoded pixels. This excludes keys, buffers, textures and other memory. A miss does not imply a dropped frame.
+
+For the pinned lab passage, the review hashed the new single-player images painted after the opening tick, grouping by player, slot and action. Of 1,430 different keys, 1,403 produced distinct combinations of group and pixels. Just 27 were duplicates. Those same requests used only **55 combinations of player, slot, head direction and blink**. The [painter](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/src/labs/art/chibi/carry.ts#L190) redraws the 60 × 64 head on a new body pose.
+
+A temporary in-memory experiment used head reuse on eight fixed players, three views and twelve stride phases in one strip. After warm-up, 12 runs per version in Node 22 gave a median **237.9 ms per 288 drawings normally and 201.3 ms with head reuse**, about 15% less time. The pixel checksums matched. This measures the isolated painter on a shared desktop CPU. It cannot predict frame rate, phone heat or battery use.
+
+Try a bounded cache scoped to one fixture and keyed by the complete appearance, relevant palette, view, expression, blink and brace. Include the extra memory in the budget, dispose it after the match, and verify identical pixels. Test cached, direct and prewarmed paths on the same phone. Keep the change only if live frame gaps or responsiveness improve. Preserve the existing limits and avoid prebuilding every player × action × kit combination.
+
+## Verification record before #1552–#1567
+
+| Check on f9526b11 | Result |
+|---|---|
+| Targeted Vitest run covering art, labs and match view | 1,006 tests passed across 122 files. |
+| Four trial playback suites | The contact, roll, aerial and kick playback tests selected 44 at this revision. All seven passed with those selections changed to 88 in memory. |
+| Action inventory | The trial accepts all 41 named live actions in a basic pose check. The existing moment test also paints a sample of each at both sizes. Rare combinations, shared actions, transitions and first-view comprehension still need coverage. |
+| Catalogue | All 816 opening profiles returned distinct 48 × 52 portrait buffers. In one Harbour strip, all 816 returned distinct 88 × 84 standing carry buffers in each of front, side and back, without jersey numbers. Pixel uniqueness alone cannot establish recognition. |
+| Strip comparison | 384 images across four players, eight strips, three views, two directions and numbers 6 and 10 at one stride pose. Anchors held across eight visually distinct pixel buffers per pose. Changing the number affected only rear views. Readability remains a visual check. |
+| Browser | Headless Chromium Canvas. The lineup check passed both directions and three sizes. The 105-tick lab check passed with pause, rewind, cold seek, sampled 44/88 handovers and forced texture failure. The comparison used Game and 88 at 844 × 390 and 667 × 375. |
+| League | Fresh isolated Week 5 career, Bundaberg Cane Cutters v Cavehole Crushers, seed 1621301299. The three runs used the same pre-match save, 8× selected and the same choices. The score was 4–18 at tick 9046, with 113 identical ordered events and the same saved fixture. The stock League check recorded 6,510 of 6,510 trial draws at 44 and 9,173 of 9,173 at 88. No unexpected fallback or surviving trial textures. |
+
+### Reproduce the play
+
+On a test build, use this path for the recorded one-on-one tackle. The two settings are important.
+
+```text
+/?artTrial=88#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6
+```
+
+Stampton catches at 480, Fonoti wraps at 495, Stampton goes down at 523 and plays the ball at 541. The roll starts at 552. Quartermaine collects at 556 and Addison catches at 574. Without the two settings, f9526b11 produced Tamihana at 478 and Cobbleton at 502, with contact at 530. Keep both cases labelled. The lab route avoids career progression. Playing a scheduled League art trial advances the test save.
+
+The recorded commands for the targeted suites and scheduled check use the repository dependencies and Chromium path for this environment.
+
+```sh
+npx vitest run tests/labs tests/art tests/match/view
+CHROMIUM_PATH=/usr/bin/chromium node scripts/e2e-league-art.mjs
+```
+
+### Evidence still needed
+
+Use [#1412](https://github.com/ch-leon/nrl-sim/issues/1412) for the blind, first-view comparison. Vary order, hide names and answers, record who caught, who played the ball, which side kept it, which numbers were legible and when anyone lost sight of it. Separate playback interruptions from missed cues. Repeat with the other attack and a difficult strip pairing.
+
+Compare the same build on a physical iPhone in Safari and a supported Android phone in Chrome. Check ×1, ×2, a tap during play, cold start, first contact, warm play and the second fixture. Record p95/p99 gaps, stalls over 100 ms, uploads, memory and cleanup using [the #646 method](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/docs/specs/646-match-playback-profile.md). Keep the [existing budgets](https://github.com/ch-leon/nrl-sim/blob/f9526b119c29b29d12de20d6c4b463c5a14c7197/scripts/perf-budget.json) separate from observational playback numbers. Verify large type, portrait return, non-colour cues, reduced motion, League and Card Week. Physical-device checks, full WebKit, complete CI and the QA matrix remain outstanding.

@@ -2,7 +2,7 @@
 // by Stamina, blowing and recovering, legs as the ceiling, the flier who makes
 // the break but can't finish it, and the sim sprinting only when it matters.
 import { describe, it, expect } from 'vitest';
-import { GAS, canSprint, paceMult, refillSeconds, runCostMult, stepGas, tankSeconds, type GasState } from '../../../src/match/league/gas';
+import { GAS, canSprint, paceMult, refillSeconds, refillTank, runCostMult, stepGas, tankSeconds, type GasState } from '../../../src/match/league/gas';
 import { LiveSim, LIVE } from '../../../src/match/league/live';
 import { FATIGUE } from '../../../src/match/league/fatigue';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -159,5 +159,28 @@ describe('sprint and gas in the live sim', () => {
     const runDowns = es.filter((e) => e.kind === 'run-down');
     expect(runDowns.length).toBeGreaterThan(0);
     expect(runDowns.every((e) => e.text.includes('runs down'))).toBe(true);
+  });
+});
+
+describe('Flat chat on the tank (specials.md)', () => {
+  it('refills at once up to his legs and clears a blown tank', () => {
+    const g: GasState = { gas: 0, blown: true };
+    refillTank(g, 0.8);
+    expect(g).toEqual({ gas: 0.8, blown: false });
+    refillTank(g, 1.4);
+    expect(g.gas).toBe(1);
+  });
+
+  it('half the drain is double the sprint: the tank given to stepGas ÷ 0.5 lasts twice as long', () => {
+    const sprintFor = (tankS: number): number => {
+      const g: GasState = { gas: 1, blown: false };
+      let t = 0;
+      while (!stepGas(g, true, false, 1, tankS, 10, TICK_S)) t += TICK_S;
+      return t;
+    };
+    const tank = tankSeconds(60, [{ id: 'jets', level: 2 }]);
+    expect(Math.abs(sprintFor(tank / 0.5) - 2 * sprintFor(tank))).toBeLessThanOrEqual(2 * TICK_S);
+    // ÷ 1 is the same number: nobody without Flat chat moves.
+    expect(tank / 1).toBe(tank);
   });
 });

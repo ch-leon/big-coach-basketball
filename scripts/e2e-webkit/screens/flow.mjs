@@ -239,7 +239,8 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     const out = await flowReach(page, ['[data-staff-action="welfare"]']);
     await shot('f1-at-check');
     await tap('.nrl-staff [data-seg="board"]');
-    if (!(await page.locator('.nrl-board-obj:visible, .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
+    // #1379: the Board segment is "The board wants", the block atop SEASON ▸ Ladder.
+    if (!(await page.locator('[data-board-wants="staff"] .nrl-board-goal:visible, [data-board-wants="staff"] .nrl-board-empty:visible').count())) out.push('no board objectives on Staff & Board');
     await club();
     return out;
   });

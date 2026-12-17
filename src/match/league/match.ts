@@ -3,12 +3,13 @@
 // does, so the season, ladder, player stats and overlay can take it as is.
 // Event minutes are Nines minutes (0–14) off the match clock.
 import { type ControlInput } from './controls';
-import type { MatchEvent, MatchResult, TeamSheet, WeatherKind, MissionFixture, MissionEvidence } from '../../sim/events';
+import type { MatchEvent, MatchResult, TeamSheet, WeatherKind, MissionFixture, MissionEvidence, WhatWon } from '../../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../../sim/weather';
 import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
 import { recordMissionPlay, toMatchEvent } from './events';
+import { WhatWonTally } from './whatWon';
 import type { PlanChange } from './breaks';
 import { LiveSim, type PlanInput } from './live';
 import type { DifficultyEdge } from './spread';
@@ -44,6 +45,11 @@ export interface RunMatchOptions {
   difficultyEdge?: DifficultyEdge;
   /** Live Skip asks for the final display clock alongside its recorded result. */
   includeFinalClock?: true;
+  /**
+   * The match report's "What won it" (#1585) asks for the trait and special tally beside the result. Off unless
+   * asked, so a result's bytes (the pinned fingerprints hash all of it) are what they were; Skip asks.
+   */
+  includeWhatWon?: true;
 }
 
 export type MatchClock = Pick<NonNullable<Snapshot['clock']>, 'half' | 'seconds'>;
@@ -51,6 +57,8 @@ export type MatchClock = Pick<NonNullable<Snapshot['clock']>, 'half' | 'seconds'
 /** Optional clock data for the caller's display, carried outside the recorded match. */
 export interface MatchRunReply extends MatchResult {
   finalClock?: MatchClock;
+  /** The trait and special tally (#1585), when `includeWhatWon` asked. Not part of the result a match records. */
+  whatWon?: WhatWon;
 }
 
 /**
@@ -64,6 +72,8 @@ export class MatchRecorder {
   private momentum = 0;
   private readonly momentumTimeline = [{ t: 0, value: 0 }];
   private minute = 0;
+  /** What the traits and specials did (#1585): read off the same sim events, kept off the recorded ones. */
+  private readonly tally = new WhatWonTally();
 
   readonly missionEvidence: MissionEvidence[] = [];
   constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture) {}
@@ -72,6 +82,7 @@ export class MatchRecorder {
   add(es: readonly SimEvent[], snap: Snapshot, matchSeconds?: number): MatchEvent[] {
     const out: MatchEvent[] = [];
     for (const e of es) {
+      this.tally.note(e);
       // Snapshot seconds restart each period. The live clock includes the length of every previous half.
       if (e.missionPlay && this.mission && e.side && matchSeconds !== undefined)
         recordMissionPlay(this.missionEvidence, this.mission, this.ids[e.side], e, matchSeconds);
@@ -93,6 +104,11 @@ export class MatchRecorder {
       this.minute = m;
       this.momentumTimeline.push({ t: m, value: Math.round(this.momentum) });
     }
+  }
+
+  /** What the traits and specials did so far, for the report's "What won it" (#1585); undefined when nothing did. Kept beside the result, not in it. */
+  whatWon(): WhatWon | undefined {
+    return this.tally.result();
   }
 
   /** The result at full time. */
@@ -144,7 +160,10 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
   }
   const result = rec.result(sim);
   const clock = opts.includeFinalClock ? sim.snapshot().clock : undefined;
-  return clock ? { ...result, finalClock: { half: clock.half, seconds: clock.seconds } } : result;
+  const whatWon = opts.includeWhatWon ? rec.whatWon() : undefined;
+  return clock || whatWon
+    ? { ...result, ...(clock ? { finalClock: { half: clock.half, seconds: clock.seconds } } : {}), ...(whatWon ? { whatWon } : {}) }
+    : result;
 }
 
 /**

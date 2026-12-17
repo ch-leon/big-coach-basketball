@@ -26,7 +26,7 @@ import { trackedMiniMissionView } from './miniMission';
 
 // The board chip's text and the finals line moved to SEASON with the chips (#1378); the week
 // summary and the tests still take them from the dock.
-export { boardChip, BOARD_RISK_CLASS, clubFinalsStatus } from './seasonStatus';
+export { boardChip, clubFinalsStatus } from './seasonStatus';
 
 /** Options for {@link createHud}. */
 export interface HudOpts {
