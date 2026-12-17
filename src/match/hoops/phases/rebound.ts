@@ -1,0 +1,85 @@
+// src/match/hoops/phases/rebound.ts — the rebound (spec §5.6). A miss comes off the
+// rim and lands where the shot says it should (long shots miss long). Everyone near
+// the landing has a claim from Rebounding, height, distance and inside position; one
+// roll picks the winner, who goes and gets it. The offence keeps the ball and goes
+// again; the defence takes it the other way.
+import { dist, norm, sub, type Vec } from '../../core/vec';
+import { hoopOf, otherSide } from '../court';
+import { reboundContest, type ReboundCandidate } from '../contests';
+import { HOOPS } from '../knobs';
+import { boxOutSpot, send, spotOf, toward } from '../positions';
+import { reboundingRating } from '../sheets';
+import { defenceOf, emit, giveBall, markOf, offenceOf, tag, ticks, type HoopsState } from '../state';
+import { enterHalfCourt } from './halfCourt';
+import { changePossession } from './possession';
+
+const PF = 3;
+const C = 4;
+
+/** Where a miss from `shotFrom` comes down: on past the rim, longer for a longer shot, spread by one roll. */
+export function caromLanding(st: HoopsState, shotFrom: Vec): Vec {
+  const r = HOOPS.rebound;
+  const c = HOOPS.court;
+  const hoop = hoopOf(st.offence);
+  const along = norm(sub(hoop, shotFrom));
+  const spread = ((st.rng.next() * 2 - 1) * r.caromSpread * Math.PI) / 180;
+  const cos = Math.cos(spread);
+  const sin = Math.sin(spread);
+  const dirv = { x: along.x * cos - along.y * sin, y: along.x * sin + along.y * cos };
+  const len = Math.min(r.caromMax, r.caromBase + r.caromPerM * dist(shotFrom, hoop));
+  const m = r.inBounds;
+  return {
+    x: Math.max(m, Math.min(c.length - m, hoop.x + dirv.x * len)),
+    y: Math.max(m, Math.min(c.width - m, hoop.y + dirv.y * len)),
+  };
+}
+
+/** A man's claim on the miss, as the contest sees it. */
+function candidates(st: HoopsState, landing: Vec): ReboundCandidate[] {
+  const hoop = hoopOf(st.offence);
+  return st.players.map((p) => {
+    const offence = p.side === st.offence;
+    // Inside position: nearer the hoop than the man he is matched with.
+    const other = markOf(st, p);
+    const inside = dist(p.body.pos, hoop) < dist(other.body.pos, hoop);
+    return { offence, rating: reboundingRating(p.sheet.stats), heightCm: p.sheet.heightCm, dist: dist(p.body.pos, landing), inside };
+  });
+}
+
+export function startRebound(st: HoopsState, shotFrom: Vec): void {
+  const r = HOOPS.rebound;
+  const hoop = hoopOf(st.offence);
+  const landing = caromLanding(st, shotFrom);
+  const winner = st.players[reboundContest(st.rng.next(), candidates(st, landing))]!;
+  st.ball = { kind: 'loose', from: { ...hoop }, to: landing, t0: st.tick, ticks: ticks(r.caromTime), fromLift: HOOPS.court.rimHeight, chaser: winner.id };
+  st.phase = { kind: 'rebound', start: st.tick, winner: winner.id, offensive: winner.side === st.offence };
+  send(winner, landing, HOOPS.move.crash, 'chase');
+}
+
+export function stepRebound(st: HoopsState): void {
+  const ph = st.phase;
+  const b = st.ball;
+  if (ph.kind !== 'rebound' || b.kind !== 'loose') return;
+  const r = HOOPS.rebound;
+  const m = HOOPS.move;
+  const winner = st.players[ph.winner]!;
+  // The bigs keep crashing, the guards hold back, the defence keeps its men behind it.
+  for (const p of offenceOf(st)) {
+    if (p.slot === PF || p.slot === C) send(p, toward(b.to, p.body.pos, r.boxOut), m.crash, 'crash');
+    else send(p, spotOf(p.side, p.slot, HOOPS.spots.getBack), m.jog, 'get-back');
+  }
+  for (const d of defenceOf(st)) send(d, boxOutSpot(st, d), m.guard, 'box-out');
+  send(winner, b.to, m.crash, 'chase');
+  const landed = st.tick >= b.t0 + b.ticks;
+  const reached = dist(winner.body.pos, b.to) <= r.reach;
+  if (!(landed && reached) && st.tick - ph.start < ticks(r.caromTime + r.gatherBy)) return;
+  giveBall(st, winner);
+  if (ph.offensive) {
+    emit(st, 'rebound', winner.side, `${tag(winner)} offensive rebound`, { player: winner.id, offensive: true });
+    st.drove = false;
+    enterHalfCourt(st, HOOPS.decide.putBackLook);
+    return;
+  }
+  emit(st, 'rebound', winner.side, `${tag(winner)} defensive rebound`, { player: winner.id, offensive: false });
+  changePossession(st, otherSide(st.offence), 'bring-up');
+}
