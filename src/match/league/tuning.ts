@@ -1,15 +1,17 @@
 // src/match/league/tuning.ts — every live-sim knob by name, for balance
 // experiments (docs/specs/BAK-208-tuning.md, balance/README.md). The knobs
 // stay where they live (LIVE in live.ts, FATIGUE, WRESTLE, the contest BASE,
-// TRAIT_PTS, the preset tables); this module names them by dotted path
-// ("wrestle.gripBase", "presets.defence.rush.lineSpeed") and applies a set of
-// overrides with a way back. Overrides are module state: apply, run, restore
-// — one experiment at a time, never in the game.
+// TRAIT_PTS, the preset tables); this module lists them as rugby league's
+// knob tables and builds the registry over them (core/knobs.ts walks a dotted
+// path such as "wrestle.gripBase", checks, applies, restores and lists, #1597).
+// Overrides are module state: apply, run, restore — one experiment at a time,
+// never in the game.
 import { COUNTERS } from './counters';
 import { SHAPES } from './attackingShapes';
 import { FIT } from './fit';
 import { BASE, MOMENTUM, RACE } from './contest';
 import { PACE } from '../core/body';
+import { knobRegistry, type Overrides } from '../core/knobs';
 import { QUICK_TAP, TOUCH } from './touch';
 import { SCRUM } from './scrum';
 import { ERROR_ADVANTAGE } from './errorAdvantage';
@@ -114,13 +116,10 @@ export const KNOBS = {
   balanceFixture: BALANCE_FIXTURE,
 } as const;
 
-export type Overrides = Readonly<Record<string, number>>;
+export type { Overrides };
 
 const KICKS = ['long', 'bomb', 'grubber', 'chip', 'cross-field'];
 const ZONES = ['own20', 'ownHalf', 'midfield', 'attackingHalf', 'redZone'];
-
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
 
 /**
  * May this path create a key that isn't there yet? Only an attack preset's
@@ -140,34 +139,16 @@ function creatable(parts: readonly string[]): boolean {
   return rest.length === 2 && rest[0] === 'kickBias' && KICKS.includes(rest[1]!);
 }
 
-/** Whether a path names a knob: an existing number, or a sparse preset field it may create. */
-function resolves(path: string): boolean {
-  const parts = path.split('.');
-  let obj: unknown = KNOBS;
-  for (let i = 0; i < parts.length; i++) {
-    if (!isObj(obj)) return false;
-    const k = parts[i]!;
-    if (!(k in obj)) return creatable(parts);
-    obj = obj[k];
-  }
-  return typeof obj === 'number';
-}
+/**
+ * Rugby league's registry: the shared mechanism (core/knobs.ts) instantiated
+ * with this league's tables and its sparse-path rule. The exports below keep
+ * the names every importer and the harness already use.
+ */
+const REGISTRY = knobRegistry(KNOBS, { creatable, hint: 'see `npm run balance -- --list`' });
 
 /** Problems with a set of overrides, one line each (empty when it is fine). */
 export function checkTuning(over: Overrides): string[] {
-  const errors: string[] = [];
-  for (const [path, value] of Object.entries(over)) {
-    if (typeof value !== 'number' || !Number.isFinite(value)) errors.push(`${path}: value must be a number`);
-    else if (!resolves(path)) errors.push(`${path}: no such knob (see \`npm run balance -- --list\`)`);
-  }
-  return errors;
-}
-
-interface Change {
-  obj: Obj;
-  key: string;
-  had: boolean;
-  old: unknown;
+  return REGISTRY.check(over);
 }
 
 /**
@@ -175,38 +156,10 @@ interface Change {
  * was. Throws on an unknown path or a non-number value, before changing anything.
  */
 export function applyTuning(over: Overrides): () => void {
-  const errors = checkTuning(over);
-  if (errors.length) throw new Error(`Bad tuning:\n  ${errors.join('\n  ')}`);
-  const changes: Change[] = [];
-  for (const [path, value] of Object.entries(over)) {
-    const parts = path.split('.');
-    let obj = KNOBS as unknown as Obj;
-    for (const k of parts.slice(0, -1)) {
-      if (!isObj(obj[k])) {
-        changes.push({ obj, key: k, had: false, old: undefined });
-        obj[k] = {};
-      }
-      obj = obj[k] as Obj;
-    }
-    const leaf = parts[parts.length - 1]!;
-    changes.push({ obj, key: leaf, had: leaf in obj, old: obj[leaf] });
-    obj[leaf] = value;
-  }
-  return (): void => {
-    for (const c of changes.reverse()) {
-      if (c.had) c.obj[c.key] = c.old;
-      else delete c.obj[c.key];
-    }
-  };
+  return REGISTRY.apply(over);
 }
 
 /** Every numeric knob and its current value, by path (for `--list` and the docs). */
 export function listKnobs(): { path: string; value: number }[] {
-  const out: { path: string; value: number }[] = [];
-  const walk = (v: unknown, path: string): void => {
-    if (typeof v === 'number') out.push({ path, value: v });
-    else if (isObj(v)) for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k);
-  };
-  walk(KNOBS, '');
-  return out;
+  return REGISTRY.list();
 }

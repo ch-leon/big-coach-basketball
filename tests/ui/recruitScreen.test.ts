@@ -140,7 +140,10 @@ describe('Recruit opens on Cards, in Upgrades, with the two-row header', () => {
     expect(sortLabel()).toBe('Sort: Gain ▾');
     expect(cardIds()).toEqual(ids(pools.upgrades));
     expect(screen().querySelectorAll('[data-coach-pick]')).toHaveLength(1);
-    expect(cards()[0]!.querySelector('[data-coach-pick]')).not.toBeNull();
+    const pick = cards()[0]!;
+    expect(pick.querySelector('.nrl-cardpart-band')?.querySelector('[data-coach-pick]')?.textContent).toBe("Coach's pick");
+    expect(pick.querySelector('.nrl-cardpart-art')?.querySelector('.nrl-cardpart-chip')).toBeNull();
+    expect(pick.attrs['aria-description']).toContain("Coach's pick");
   });
 
   it('turns the cap room amber under a quarter of the cap', () => {

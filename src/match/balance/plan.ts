@@ -1,7 +1,8 @@
-// src/match/balance/plan.ts — a balance experiment as data (balance/README.md):
-// scenarios (who plays whom, on what legs) × variants (knob overrides, by
-// hand or as a sweep) × seeds. Pure: parse, check and expand; the runner
-// (scripts/balance.ts) plays the cells and report.ts writes them up.
+// src/match/balance/plan.ts — a rugby league balance experiment as data
+// (balance/README.md): scenarios (who plays whom, on what legs) × variants
+// (knob overrides, by hand or as a sweep, expanded by sweep.ts) × seeds.
+// Pure: parse and check; the runner (run.ts, from scripts/balance.ts) plays
+// the cells and report.ts writes them up.
 import type { Position } from '../../core/state';
 import { WEEKLY_FATIGUE } from '../../data/cards';
 import { STANDARD_POSITIONS } from '../league/sheets';
@@ -15,8 +16,9 @@ import { isTraitId, type TraitInstance } from '../../data/traits';
 import { isRotation, type Rotation } from '../league/bench';
 import { isLegs, type Legs } from '../league/fatigue';
 import { isAttackPreset, isDefencePreset, type AttackPreset, type TeamTactics } from '../league/presets';
-import { checkTuning, type Overrides } from '../league/tuning';
+import { checkTuning } from '../league/tuning';
 import type { StyleFit } from '../league/fit';
+import { expandVariants, type SweepPlan } from './sweep';
 
 /** Position groups match league/presets.ts; exact positions override their group. */
 export const POSITION_GROUPS = {
@@ -130,14 +132,7 @@ export interface CallRule {
   tackle?: number;
 }
 
-export interface VariantSpec {
-  name: string;
-  tuning?: Overrides;
-}
-
-export interface Plan {
-  name: string;
-  description?: string;
+export interface Plan extends SweepPlan<ScenarioSpec> {
   /** Matches per cell (seeds seedStart … seedStart + seeds − 1). */
   seeds: number;
   /** Leave out for whole matches (two configured halves, half-time, full time). A number plays one stretch of that many minutes instead, counts scaled to MATCH_MINUTES. */
@@ -147,22 +142,7 @@ export interface Plan {
   matchSamples?: boolean;
   /** Opt-in attack × defence matrix and compact tracked-side tables. */
   report?: 'matrix';
-  /** Overrides under every variant (the experiment's fixed ground). */
-  base?: Overrides;
-  scenarios: ScenarioSpec[];
-  /** Hand-written variants; a "baseline" with no overrides is added first unless one is listed. */
-  variants?: VariantSpec[];
-  /** Every combination of these values becomes a variant (crossed with `variants`). */
-  sweep?: Record<string, number[]>;
 }
-
-/** One unit of work: a variant on a scenario. */
-export interface Cell {
-  variant: VariantSpec;
-  scenario: ScenarioSpec;
-}
-
-export const cellKey = (c: { variant: { name: string }; scenario: { name: string } }): string => `${c.variant.name} | ${c.scenario.name}`;
 
 /** Problems with a plan, one line each (empty when it is fine). */
 export function checkPlan(p: Plan): string[] {
@@ -278,34 +258,4 @@ export function checkPlan(p: Plan): string[] {
   const vnames = expandVariants(p).map((v) => v.name);
   if (new Set(vnames).size !== vnames.length) errs.push('two variants share a name');
   return errs;
-}
-
-const fmt = (v: number): string => String(+v.toPrecision(6));
-
-/** The plan's variants in run order: baseline first, then the hand-written ones crossed with the sweep. */
-export function expandVariants(p: Plan): VariantSpec[] {
-  const hand = p.variants?.length ? p.variants : [];
-  const axes = Object.entries(p.sweep ?? {});
-  let combos: Overrides[] = [{}];
-  for (const [k, vals] of axes) combos = combos.flatMap((c) => vals.map((v) => ({ ...c, [k]: v })));
-  const label = (o: Overrides): string => Object.entries(o).map(([k, v]) => `${k}=${fmt(v)}`).join(', ');
-  const out: VariantSpec[] = [];
-  const add = (name: string, tuning: Overrides): void => {
-    out.push({ name, tuning: { ...(p.base ?? {}), ...tuning } });
-  };
-  if (!hand.some((v) => !v.tuning || Object.keys(v.tuning).length === 0)) add('baseline', {});
-  const sources = hand.length ? hand : [{ name: '', tuning: {} }];
-  for (const h of sources) {
-    for (const c of combos) {
-      const name = [h.name, label(c)].filter(Boolean).join(' · ') || 'baseline';
-      if (name === 'baseline' && out.some((v) => v.name === 'baseline')) continue;
-      add(name, { ...(h.tuning ?? {}), ...c });
-    }
-  }
-  return out;
-}
-
-/** Every cell, variant-major (all scenarios of a variant run together). */
-export function cellsOf(p: Plan): Cell[] {
-  return expandVariants(p).flatMap((variant) => p.scenarios.map((scenario) => ({ variant, scenario })));
 }

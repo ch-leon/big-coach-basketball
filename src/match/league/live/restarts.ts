@@ -71,7 +71,8 @@ export abstract class LiveRestarts extends LivePlay {
       ph.t0 = this.tick;
       return;
     }
-    // 'dh': wait for the heel to arrive, a beat, then move it.
+    // 'dh': wait for the heel to arrive, a beat, then move it. Flat chat (specials.md) goes from here until it is moved.
+    this.fireFlatChat();
     const h = this.holder();
     if (!h || h !== this.dummyHalf(this.attacking)) {
       const heel = this.ball.kind === 'flight' && this.ball.via === 'roll' && ph.heldAt === 0;
@@ -216,6 +217,9 @@ export abstract class LiveRestarts extends LivePlay {
     }
     // The coach's Grubber or 40/20 (#396): the dummy-half finds the kicker rather than dart (no roll for it).
     const toKicker = last && receiver !== null && (this.callState[this.attacking].attack === 'grubber' || this.callState[this.attacking].attack === 'forty-twenty');
+    // Flat chat (specials.md): on its play the dummy-half finds him the same way, with no roll for it.
+    const flat = receiver === null ? this.flatChatTarget(h) : null;
+    if (flat) receiver = this.indexOf(flat);
     if (receiver === null) {
       // The first receiver (#649): weighted like an open-play pass while it is on at the ruck, one roll before the dart's.
       receiver = LIVE.receiverMargin > 0 && LIVE.receiverAtRuck > 0
@@ -229,7 +233,7 @@ export abstract class LiveRestarts extends LivePlay {
       }
     }
     let tiredMarker = false;
-    if (receiver !== null && !toKicker) {
+    if (receiver !== null && !toKicker && !flat) {
       const roll = this.rng.next();
       const base = roll < LIVE.dartChance;
       const markerLegs = ordinary && !this.callState[h.side].attack ? this.markerTiredness(h) : null;
@@ -243,7 +247,8 @@ export abstract class LiveRestarts extends LivePlay {
     return { from: ref(h), to: receiver === null ? null : ref(this.players[receiver]!), decidedAt: this.tick, until, kicker,
       ...(secondKicker && receiver !== null ? { secondKicker: true } : {}),
       ...(tiredMarker ? { tiredMarker: true } : {}),
-      ...(openSide && receiver !== null ? { openSide: true } : {}) };
+      ...(openSide && receiver !== null ? { openSide: true } : {}),
+      ...(flat ? { flatChat: true } : {}) };
   }
 
   /** Pure identity/eligibility check, also used by snapshot projection. Never recruits a replacement. */
@@ -256,6 +261,7 @@ export abstract class LiveRestarts extends LivePlay {
     if (!to) return null;
     if (d.secondKicker) return !this.directedLastPlay() && this.secondKickerAvailable(h, to) ? to : null;
     if (d.kicker) return to === this.kicker(h.side) && !this.locked(to) && this.tick >= to.busyUntil ? to : null;
+    if (d.flatChat) return this.flatChatTarget(h) === to ? to : null;
     if (d.openSide) {
       const shape = this.currentAttackShape();
       return shape?.openSide && this.wideReceiver(h, shape) === to

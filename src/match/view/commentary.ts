@@ -243,16 +243,33 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'coach-call:play': ['{team} coach calls {play}.', 'From the {team} box: {play}.', 'A play from the box: {play}.'],
   'set-play': ['{player} calls {play}.', '{team} go to {play}.', 'Here comes {play}.'],
   'play-breaks-down': ['It breaks down: {player} tucks it.', 'Nobody there: {play} breaks down.', '{play} goes wrong for {team}.'],
-  // Specials (specials.md): the coach sends for his man's own move, and it pays off. One special yet: Posts charge.
+  // Specials (specials.md): the coach sends for his man's own move, and it pays off. Posts charge by default; Flat chat its own.
   'coach-call:special': [
     `{team} coach wants the ${POSTS_CHARGE_PLAY.name}.`,
     `From the {team} box: ${POSTS_CHARGE_PLAY.name}.`,
     'The {team} box sends for the big fella.',
   ],
+  'coach-call:special:flat-chat': [
+    'From the {team} box: Flat chat.',
+    '{team} box: find the quick fella.',
+    'The {team} box says: find the flyer.',
+  ],
+  // A paid-off special names no move (the call-paid event carries only the call); the moment before it did.
   'call-paid:special': [
-    `The ${POSTS_CHARGE_PLAY.name} pays off for {team}.`,
-    `That's what the box wanted: ${POSTS_CHARGE_PLAY.name}.`,
-    `{team} get their ${POSTS_CHARGE_PLAY.name}. It came off.`,
+    'That\'s what the box wanted.',
+    '{team} called it, and it came off.',
+    'The special pays off for {team}.',
+  ],
+  // Flat chat fired (its card), and came off: his line break, a long carry or his try.
+  'special:flat-chat': [
+    '{player} goes flat chat!',
+    'Fresh legs for {player}. Flat chat!',
+    '{player} has found another gear.',
+  ],
+  'special-success:flat-chat': [
+    '{player}\'s Flat chat comes off!',
+    'Flat chat, and {player} is gone!',
+    'Nobody is catching {player} today.',
   ],
   'signature-play': [
     `{player} calls ${POSTS_CHARGE_PLAY.name}!`,
@@ -316,7 +333,7 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 /** Lines that matter: a try, a sin bin, a clean break, a penalty, a kick that wins it, the whistles. The strip holds one a moment before any other line replaces it. */
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
-  'signature-play', 'signature-success',
+  'signature-play', 'signature-success', 'special:flat-chat', 'special-success:flat-chat',
   'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'dead-ball:forced', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
   'scuffle', 'scuffle-win', 'scuffle-draw', 'penalty:scuffle', 'sin-bin:scuffle',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
@@ -436,11 +453,17 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return `penalty-choice:${d === 'goal' || d === 'touch' ? d : 'tap'}`;
     case 'coach-call':
       if (d?.startsWith('set-play:')) return 'coach-call:play';
-      if (d?.startsWith('special:')) return 'coach-call:special';
+      if (d?.startsWith('special:')) return LINES[`coach-call:${d}`] ? `coach-call:${d}` : 'coach-call:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
     case 'call-paid':
       if (d === 'special') return 'call-paid:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
+    case 'special':
+    case 'special-success': {
+      // `flat-chat` or `flat-chat:coach`: the special's own lines.
+      const id = d?.split(':')[0];
+      return id && LINES[`${e.kind}:${id}`] ? `${e.kind}:${id}` : e.kind;
+    }
     case 'try':
       return d === 'bonus' ? 'try:bonus' : 'try';
     case 'conversion':

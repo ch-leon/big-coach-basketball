@@ -30,7 +30,9 @@ import { applyTuning, BALANCE_FIXTURE } from '../league/tuning';
 import type { TapOrigin } from '../league/touch';
 import { labSheet, starTraits } from '../lab/sheets';
 import { breakCover } from '../view/lineBreak';
-import { POSITION_GROUPS, type Cell, type SideSpec } from './plan';
+import { POSITION_GROUPS, type ScenarioSpec, type SideSpec } from './plan';
+import { stat, type Stat } from './stats';
+import type { Cell } from './sweep';
 import { KickReturns, kickReturnStats, type KickReturnStats } from './kickReturns';
 import { FLOW, FirstReceivers, LAST_TACKLES, ORIGINS, PlayWatch, RECEIVERS, ScoreLine, TERRITORY, Territory, TapWatch, emptyTapSamples, type TapSamples, type FlowKey, type LastTackleKey, type OriginKey, type ReceiverKey, type TerritoryKey } from './watch';
 
@@ -209,12 +211,6 @@ export const COUNTS = [
   'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
 ] as const;
 export type CountKey = (typeof COUNTS)[number];
-
-export interface Stat {
-  mean: number;
-  /** Standard error of the mean over the seeds (how much of a difference is just luck). */
-  se: number;
-}
 
 /** Event counts attributed to the side named by each event, plus its score. */
 export const SIDE_COUNTS = ['offloads', 'busts', 'lineBreaks', 'tries', 'kicks', 'steps', 'errors', 'bombs', 'bombsWon', 'grubbers', 'grubberTries', 'pointsFor', 'pointsAgainst'] as const;
@@ -740,13 +736,6 @@ export class BinSwing {
   }
 }
 
-export function stat(xs: readonly number[]): Stat {
-  const n = xs.length;
-  const mean = xs.reduce((a, b) => a + b, 0) / n;
-  const varc = n > 1 ? xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1) : 0;
-  return { mean, se: Math.sqrt(varc / n) };
-}
-
 /** Pool every roll in the stratum and estimate uncertainty over matches. */
 function dartStats(samples: BalanceSim['darts'][]): DartStats {
   const rows = DART_GROUPS.map(group => {
@@ -768,7 +757,7 @@ const MAX_TICKS = 100_000;
  * matches unless the scenario (or else the plan) gives `minutes`: then one
  * stretch of that long from a kick-off.
  */
-export function measureCell(cell: Cell, seeds: number, planMinutes?: number, seedStart = 1, draft?: DraftFixture, keepSamples = false): CellResult {
+export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes?: number, seedStart = 1, draft?: DraftFixture, keepSamples = false): CellResult {
   const t0 = Date.now();
   const stretch = cell.scenario.minutes ?? planMinutes;
   const restore = applyTuning(cell.variant.tuning ?? {});

@@ -20,7 +20,7 @@ import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor } from '../view/popups';
-import { cardFactsFor, sheetPortrait, specialCardView, specialOfEvent } from '../view/specialCard';
+import { cardFactsFor, sheetPortrait, specialCardView, specialFired } from '../view/specialCard';
 import { impactTier, playImpact, saveKind } from '../view/impact';
 import { WrestleBar } from '../view/wrestleBar';
 import { GroundMarks, SprintLayer } from '../view/sprintLayer';
@@ -187,7 +187,7 @@ export class LabScene extends MatchScene {
       if (cue && !cue.ordinary && r.speed >= TRAIT_FAST_FROM) r.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
       if (cue?.tier && playImpact(cue.tier, { runner: r, camera: this.cameras.main })) this.closeupUntil = this.time.now + CLOSEUP_MS;
       // A special fired (specials.md): the player's card, as a real match shows it. The home side is the lab's own.
-      const special = e.kind === 'signature-play' ? specialOfEvent(e.detail) : null;
+      const special = specialFired(e);
       if (special && e.side !== undefined && e.slot !== undefined) {
         const sheet = this.sheets[e.side];
         const who = r.cur.players.find((q) => q.side === e.side && q.slot === e.slot)?.who;

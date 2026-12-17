@@ -4,6 +4,7 @@ import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Runner, replayRange } from '../../../src/match/core/engine';
+import { copySnapshot } from '../../../src/match/core/snapshot';
 import { FIELD_LENGTH, IN_GOAL, MID_Y } from '../../../src/match/core/field';
 import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
 import { GOALS } from '../../../src/match/league/goals';
@@ -58,7 +59,7 @@ describe('touch judges at conversions', () => {
     const first = before.ball.flight!.startedTick;
     const from = first - 1;
     const last = award + CONVERSION_SIGNAL_TICKS;
-    const replay = replayRange(factory, seed, from, last);
+    const replay = replayRange(factory, seed, from, last, copySnapshot);
     expect(conversionJudges(replay[0]!)?.pose).toBe('ready');
     for (const s of replay.slice(1, award - from)) {
       expect(s.conversion?.decision).toBeUndefined();

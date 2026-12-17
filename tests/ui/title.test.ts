@@ -1,6 +1,8 @@
 // The title's layout is checked in WebKit by scripts/e2e-webkit.mjs (runFlow's T1 at 568×320);
 // this pins the CSS, since vitest has no layout.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { setKitPreviewArt } from '../../src/art/kitPreview';
+import { kitDesignFor, setKitDesign } from '../../src/art/match/kit';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
 import { DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
@@ -290,6 +292,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('editable club setup defaults', () => {
+  it('shows the opening prop from both sides without borrowing a previous club’s strip', () => {
+    const old = { pattern: 'stripes', trim: '#00ff00', alt: { jersey: '#ffffff', trim: '#000000', pattern: 'v' } } as const;
+    setKitDesign('player', old);
+    setKitPreviewArt((_, kit, number, facing) => [number, facing, kit.trim.toString(16)].join('/'));
+    try {
+      const root = new StubNode('div');
+      void showTitleFlow(root as unknown as HTMLElement);
+      const views = () => root.querySelectorAll('.nrl-title-jersey').map(img => img.attrs.src);
+      expect(views()).toEqual(['8/front/1a1a2e', '8/back/1a1a2e']);
+      root.querySelector('[data-nrl-secondary="#ffffff"]')!.click();
+      expect(views()).toEqual(['8/front/ffffff', '8/back/ffffff']);
+      root.querySelector('[data-nrl-next]')!.click();
+      expect(root.querySelector('.nrl-title-summary-kit-trial')?.attrs.src).toBe('8/front/ffffff');
+      expect(kitDesignFor('player')).toEqual(old);
+    } finally {
+      setKitDesign('player', null);
+      setKitPreviewArt();
+    }
+  });
+
   it('keeps club and ground edits and starts without geographic metadata', async () => {
     const root = new StubNode('div');
     const choice = showTitleFlow(root as unknown as HTMLElement);

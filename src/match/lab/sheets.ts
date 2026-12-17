@@ -25,9 +25,13 @@ export const LAB_CLUBS: readonly LabClub[] = [
 export const DEFAULT_HOME = LAB_CLUBS[0]?.id ?? 'home';
 export const DEFAULT_AWAY = LAB_CLUBS[1]?.id ?? 'away';
 
-/** gen: traits as the club rolled them · none: strip them · stars: two level-III position traits each. */
-export type TraitMode = 'gen' | 'none' | 'stars';
-export const TRAIT_MODES: readonly TraitMode[] = ['gen', 'none', 'stars'];
+/**
+ * gen: traits as the club rolled them · none: strip them · stars: two level-III position traits each ·
+ * jets2 / jets3: both wingers Jets II or III and nobody else a trait, so Flat chat (specials.md) is the
+ * only special on the field.
+ */
+export type TraitMode = 'gen' | 'none' | 'stars' | 'jets2' | 'jets3';
+export const TRAIT_MODES: readonly TraitMode[] = ['gen', 'none', 'stars', 'jets2', 'jets3'];
 export const isTraitMode = (s: string | null | undefined): s is TraitMode => TRAIT_MODES.includes(s as TraitMode);
 
 /**
@@ -57,6 +61,7 @@ function stripUndefined(t: Partial<TeamTactics>): Partial<TeamTactics> {
 function withMode(r: RosterEntry, mode: TraitMode, key: string): RosterEntry {
   const { traits: _drop, ...rest } = r;
   if (mode === 'none') return rest;
+  if (mode === 'jets2' || mode === 'jets3') return r.position === 'winger' ? { ...rest, traits: [{ id: 'jets', level: mode === 'jets3' ? 3 : 2 }] } : rest;
   return { ...rest, traits: starTraits(r.position, key) };
 }
 

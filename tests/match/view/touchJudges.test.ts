@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Runner, replayRange, TICK_MS, TICK_S } from '../../../src/match/core/engine';
 import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_X } from '../../../src/match/core/field';
-import type { Snapshot } from '../../../src/match/core/snapshot';
+import { copySnapshot, type Snapshot } from '../../../src/match/core/snapshot';
 import { dist } from '../../../src/match/core/vec';
 import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
 import { LiveSim } from '../../../src/match/league/live';
@@ -68,7 +68,7 @@ describe('touch judges on the sidelines', () => {
     expect(watched.cur).toBe(at);
     watched.seek(at.tick);
     expect(watched.cur).toEqual(at);
-    const replay = replayRange(factory, 37, at.tick - 1, at.tick);
+    const replay = replayRange(factory, 37, at.tick - 1, at.tick, copySnapshot);
     expect(replay).toEqual([watched.prev, at]);
 
     const plain = new Runner(seed => new LiveSim(home, away, seed), 37);

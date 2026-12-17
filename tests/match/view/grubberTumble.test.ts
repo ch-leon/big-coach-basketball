@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { bounceFlight, kickFlight, passFlight, rollFlight, type BallState } from '../../../src/match/core/ball';
 import { replayRange } from '../../../src/match/core/engine';
 import { toFieldPt } from '../../../src/match/core/field';
-import type { Snapshot } from '../../../src/match/core/snapshot';
+import { copySnapshot, type Snapshot } from '../../../src/match/core/snapshot';
 import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
 import { LiveSim } from '../../../src/match/league/live';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -43,7 +43,7 @@ describe('grubber tumble', () => {
     const restore = applyTuning({ 'scrum.on': 0, 'cornerCover.on': 0, 'live.dummyChance': 0 });
     const seed = 5, strike = 891, arrival = 953;
     const home = labSheet(DEFAULT_HOME), away = labSheet(DEFAULT_AWAY);
-    const snaps = replayRange(n => new LiveSim(home, away, n), seed, 0, arrival + 1);
+    const snaps = replayRange(n => new LiveSim(home, away, n), seed, 0, arrival + 1, copySnapshot);
     restore();
     const launch = snaps[strike]!;
     expect(launch.events).toContainEqual(expect.objectContaining({ kind: 'kick', detail: 'grubber' }));

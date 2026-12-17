@@ -16,9 +16,11 @@ import { traitLevel } from '../../../data/traits';
 import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
 import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
+import { RECEIVER_MIN_DEPTH_M } from '../tactics';
 import { other, type Phase, type Player, type ScriptedPlay } from './types';
 import { LivePairingRecords } from './pairingRecords';
 import { SPECIALS, SPECIAL_SLOTS, lateInHalf, pickAutoSpecial, sheetSpecials, specialRefusal, type SheetSpecial, type SpecialChance } from '../specials';
+import { refillTank } from '../gas';
 import { SPECIALS_BY_ID, type SpecialId } from '../../../data/specials';
 import type { CallHow, SpecialsHold } from '../calls';
 import { TICK_S } from '../../core/engine';
@@ -37,6 +39,27 @@ export interface SpecialTile {
 
 type Scrum = Extract<Phase, { kind: 'scrum' }>;
 
+/** A Flat chat running for the rest of its set (specials.md): whose, who called it, and how it is going. */
+interface FlatChatRun {
+  side: Side;
+  slot: number;
+  key: string;
+  byCoach: boolean;
+  /** The tackle count it fired on: the next play prefers his edge until the count moves. */
+  firedAt: number;
+  /** His carry now: the tick he caught it and where (x), and his best carry's metres so far. */
+  carryTick: number;
+  carryFromX: number;
+  bestM: number;
+  /** Where he stood when last watched (x): a catch comes before the tick's movement, so this is where he caught it. */
+  lastX: number;
+  /** It came off (his line break, or `carryM` on a carry); the verdict waits for that carry to end. */
+  came: 'break' | 'run' | null;
+  settled: boolean;
+  /** How many of his contacts in the set have had the bust lift (`specials.flatChat.rare` / `.gold`). */
+  lifts: number;
+}
+
 export abstract class LiveSetPlays extends LivePairingRecords {
   /** `specials.on` 0: the half each side's prop last ran Posts charge (today's rule, untouched). */
   private readonly signatureHalf: Record<Side, number> = { home: 0, away: 0 };
@@ -48,6 +71,8 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   private readonly specialsHeld: Record<Side, boolean> = { home: false, away: false };
   /** Who on each sheet holds a special (rules 1 and 3), from the kick-off sheets: the nine, then the bench. */
   private readonly sheetSpecial: Record<Side, readonly SheetSpecial[]> = { home: this.sheetSpecialsOf('home'), away: this.sheetSpecialsOf('away') };
+  /** A side's Flat chat this set, once it has fired (one special a set, rule 4). */
+  private readonly flatChat: Record<Side, FlatChatRun | null> = { home: null, away: null };
 
   private sheetSpecialsOf(side: Side): SheetSpecial[] {
     const nine = this.players.filter((p) => p.side === side).sort((a, b) => a.slot - b.slot);
@@ -185,6 +210,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
 
   /** A new set: a coach's play that never found its moment lapses (made, not paid), and each side has its play again. */
   protected expirePlays(newSet: boolean): void {
+    this.watchFlatChat(newSet);
     if (!newSet) return;
     for (const side of ['home', 'away'] as const) {
       const p = this.pendingPlay[side];
@@ -369,7 +395,17 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       playTaken: this.playUsed[side] || this.pendingPlay[side] !== null,
       play: this.playFacts(side, 'ptb', ahead),
       fromPostsM: Math.abs(at.y - MID_Y),
+      inRuck: this.inRuck(side, p),
+      locked: this.locked(p),
+      busy: this.tick < p.busyUntil,
     });
+  }
+
+  /** He is in the ruck: the man down or playing the ball, or the dummy-half (as `landFreshLegs` reads it). */
+  private inRuck(side: Side, p: Player): boolean {
+    const ph = this.phase;
+    if (ph.kind !== 'ruck' && ph.kind !== 'tackle') return false;
+    return this.indexOf(p) === ph.carrier || p === this.dummyHalf(side);
   }
 
   /** `side`'s specials as the tray shows them: each man holding one on the field now, and why it can't go (null: it can). */
@@ -429,18 +465,185 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     if (PLAYS.on <= 0 || POSTS_CHARGE.on <= 0) return null;
     const pending = this.pendingSpecial[side];
     if (pending) {
+      if (pending.id !== 'posts-charge') return null;
       const prop = this.propInSupport(launcher);
       return prop && prop.key === pending.key ? { prop, id: pending.id, byCoach: true } : null;
     }
     // The rule keeps today's limits: no play, no coach's attack call, no control pending this set.
     if (this.playUsed[side] || this.pendingPlay[side] || this.pendingControl[side] || this.callState[side].attack) return null;
-    const chances: SpecialChance[] = this.specialMen(side).map(({ id, p }) => ({
+    const chances: SpecialChance[] = this.specialMen(side).filter((m) => m.id === 'posts-charge').map(({ id, p }) => ({
       id, slot: p.slot, key: p.key,
       refusal: this.spentIn(side, p.key, id) !== null ? 'used' : this.propInSupport(launcher) === p ? null : 'not here',
     }));
     const late = lateInHalf(this.half, this.length.halves, this.clockTicks * TICK_S, this.length.halfMinutes * 60);
     const pick = pickAutoSpecial(chances, { held: this.specialsHeld[side], late });
     return pick ? { prop: this.at(side, pick.slot), id: pick.id, byCoach: false } : null;
+  }
+
+  // ── Flat chat (specials.md, The first four) ──────────────────────────────
+  /** The man a Flat chat runs for, while he is still on in his shirt. */
+  private flatChatMan(run: FlatChatRun): Player | null {
+    const p = this.at(run.side, run.slot);
+    return p.key === run.key ? p : null;
+  }
+
+  /** He can go flat chat from this play-the-ball: on, fit, up, out of the ruck, and tackles 1 to 4 with no kick away. */
+  private flatChatReady(side: Side, p: Player): boolean {
+    if (!this.onField(p) || p.subFor !== null || p.hurt || this.locked(p) || this.tick < p.busyUntil || this.inRuck(side, p)) return false;
+    const f = this.playFacts(side, 'ptb', 0);
+    return !f.kickAway && !f.last && f.tackle >= 1 && f.tackle <= 4;
+  }
+
+  /** The rule's read of his room (pickAutoSpecial): the overlap on his side of the ruck, and how far the nearest man goal-side of him is. */
+  private flatChatRoom(side: Side, p: Player): { overlap: boolean; openM: number } {
+    const dh = this.dummyHalf(side);
+    const edge = Math.sign(p.body.pos.y - dh.body.pos.y);
+    const dir = this.dirOf(side);
+    let openM = Infinity;
+    for (const d of this.side(other(side))) {
+      if ((d.body.pos.x - p.body.pos.x) * dir > 0) openM = Math.min(openM, dist(d.body.pos, p.body.pos));
+    }
+    return { overlap: edge !== 0 && this.overlapSide(dh) === edge, openM };
+  }
+
+  /**
+   * Who goes flat chat at this play-the-ball, and who called it: the coach's waiting call
+   * when his man is ready, else the rule (pickAutoSpecial, with his room). A read: no roll.
+   */
+  private flatChatAtPtb(side: Side): { p: Player; byCoach: boolean } | null {
+    const pending = this.pendingSpecial[side];
+    if (pending) {
+      if (pending.id !== 'flat-chat') return null;
+      const p = this.at(side, pending.slot);
+      return p.key === pending.key && this.flatChatReady(side, p) ? { p, byCoach: true } : null;
+    }
+    // The rule keeps the set play's limits: no play, no coach's attack call, no control pending this set.
+    if (this.playUsed[side] || this.pendingPlay[side] || this.pendingControl[side] || this.callState[side].attack) return null;
+    const chances: SpecialChance[] = this.specialMen(side).filter((m) => m.id === 'flat-chat').map(({ id, p }) => ({
+      id, slot: p.slot, key: p.key,
+      refusal: this.spentIn(side, p.key, id) !== null ? 'used' : this.flatChatReady(side, p) ? null : 'not now',
+      room: this.flatChatRoom(side, p),
+    }));
+    if (chances.length === 0) return null;
+    const late = lateInHalf(this.half, this.length.halves, this.clockTicks * TICK_S, this.length.halfMinutes * 60);
+    const pick = pickAutoSpecial(chances, { held: this.specialsHeld[side], late });
+    return pick ? { p: this.at(side, pick.slot), byCoach: false } : null;
+  }
+
+  /**
+   * At a play-the-ball, until the dummy-half moves it (live/restarts.ts): Flat chat goes if
+   * called or by rule. His tank fills at once, a blown tank is cleared, and it drains at
+   * `specials.flatChat.drain` for the rest of the set; it takes the set's play (rule 4).
+   */
+  protected fireFlatChat(): void {
+    if (SPECIALS.on <= 0) return;
+    const side = this.attacking;
+    if (this.flatChat[side]) return;
+    const at = this.flatChatAtPtb(side);
+    if (!at) return;
+    const { p, byCoach } = at;
+    this.pendingSpecial[side] = null;
+    this.playUsed[side] = true;
+    this.spend(p, 'flat-chat');
+    refillTank(p.gas, p.energy);
+    p.sprintDrain = Math.max(0.01, SPECIALS.flatChat.drain);
+    this.flatChat[side] = { side, slot: p.slot, key: p.key, byCoach, firedAt: this.tackles, carryTick: -1, carryFromX: 0, bestM: 0, lastX: p.body.pos.x, came: null, settled: false, lifts: 0 };
+    // The card (specials.md): `flat-chat:coach`, or the player himself.
+    this.emit('special', `${p.name} goes flat chat!`, p);
+    this.events[this.events.length - 1]!.detail = byCoach ? 'flat-chat:coach' : 'flat-chat';
+    // Fired inside the dummy-half's decision lead (`dhDecisionLeadTicks`): drop the choice he
+    // already made (or the call cancelled), so it is made again for him. No roll for that.
+    const ph = this.phase, h = this.holder();
+    if (ph.kind === 'ruck' && ph.decision && h && this.flatChatTarget(h)) delete ph.decision;
+  }
+
+  /**
+   * The man the dummy-half's pass finds on his Flat chat's play (`specials.flatChat.find`),
+   * as a called Grubber finds the kicker: while he is free and behind the ball, else null.
+   */
+  protected flatChatTarget(h: Player): Player | null {
+    if (SPECIALS.flatChat.find <= 0) return null;
+    const run = this.flatChat[h.side];
+    if (!run || h.side !== this.attacking || this.tackles !== run.firedAt) return null;
+    const p = this.flatChatMan(run);
+    if (!p || p === h || !this.onField(p) || this.locked(p) || this.tick < p.busyUntil) return null;
+    return (h.body.pos.x - p.body.pos.x) * this.dir >= RECEIVER_MIN_DEPTH_M ? p : null;
+  }
+
+  /**
+   * His first `contacts` contacts in the set on Flat chat: the bust lift (`broken`) on each
+   * contest's own roll, as a set play's last man gets his bonus (live/contact.ts); else 0.
+   * Both by his Jets tier: `specials.flatChat.rare` for II, `.gold` for III.
+   */
+  protected flatChatLift(c: Player): number {
+    const run = this.flatChat[c.side];
+    if (!run || this.flatChatMan(run) !== c) return 0;
+    const tier = traitLevel(c.traits, 'jets') >= 3 ? SPECIALS.flatChat.gold : SPECIALS.flatChat.rare;
+    if (run.lifts >= tier.contacts || tier.broken <= 0) return 0;
+    run.lifts++;
+    return tier.broken;
+  }
+
+  /** The edge his Flat chat's next play prefers from `passer` (+1 / −1 in y), or 0: his live y against the passer's, not a slot name. */
+  protected flatChatEdge(passer: Player): 0 | 1 | -1 {
+    const run = this.flatChat[passer.side];
+    if (!run || passer.side !== this.attacking || this.tackles !== run.firedAt) return 0;
+    const p = this.flatChatMan(run);
+    if (!p || p === passer) return 0;
+    return Math.sign(p.body.pos.y - passer.body.pos.y) as 0 | 1 | -1;
+  }
+
+  /**
+   * Each tick, and at the end of the set: did his Flat chat come off? His try settles it on
+   * the spot; his line break or `carryM` on a carry settles it when that carry ends; the end
+   * of the set (a new set, half-time, full time) settles anything still open, so a verdict
+   * is never left hanging, and gives him his usual drain back.
+   */
+  private watchFlatChat(newSet: boolean): void {
+    for (const side of ['home', 'away'] as const) {
+      const run = this.flatChat[side];
+      if (!run) continue;
+      const p = this.flatChatMan(run);
+      if (!run.settled && p) {
+        for (const e of this.events) {
+          if (e.side !== side || e.slot !== run.slot) continue;
+          if (e.kind === 'try') {
+            this.settleFlatChat(run, true, 'try');
+            break;
+          }
+          if (e.kind === 'line-break' && !run.came) run.came = 'break';
+        }
+      }
+      if (!run.settled && p) {
+        if (this.holder() === p && this.attacking === side) {
+          if (run.carryTick !== p.catchTick) {
+            run.carryTick = p.catchTick;
+            run.carryFromX = p.catchTick === this.tick ? run.lastX : p.body.pos.x;
+          }
+          const m = (p.body.pos.x - run.carryFromX) * this.dirOf(side);
+          run.bestM = Math.max(run.bestM, Math.round(m));
+          if (!run.came && m >= SPECIALS.flatChat.carryM) run.came = 'run';
+        } else if (run.came) this.settleFlatChat(run, true, run.came);
+      }
+      if (p) run.lastX = p.body.pos.x;
+      if (newSet) {
+        if (!run.settled) this.settleFlatChat(run, run.came !== null, run.came ?? 'held');
+        if (p) p.sprintDrain = 1;
+        this.flatChat[side] = null;
+      }
+    }
+  }
+
+  /** A Flat chat's verdict, once: every one that came off says so; a coach's goes on the COACH tag. */
+  private settleFlatChat(run: FlatChatRun, paid: boolean, how: CallHow): void {
+    if (run.settled) return;
+    run.settled = true;
+    const p = this.flatChatMan(run);
+    if (paid && p) {
+      this.emit('special-success', `${p.name}'s Flat chat comes off!`, p);
+      this.events[this.events.length - 1]!.detail = 'flat-chat';
+    }
+    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'flat-chat', paid, how, run.bestM));
   }
 
   protected launchSignature(launcher: Player): boolean {
