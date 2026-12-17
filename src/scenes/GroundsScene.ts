@@ -29,7 +29,7 @@ import {
   SURROUND_SIZE,
   type Side,
 } from '../art/grounds/tiles';
-import { CHAR_H, CHAR_FOOT_Y } from '../art/grounds/manager';
+import { CHAR_H, CHAR_FOOT_Y, facesCamera, idleFigureFrame } from '../art/grounds/figure';
 import { facilityOrigin } from '../art/grounds/facilities';
 import { ensureFacilityTexture } from '../art/grounds';
 import {
@@ -108,6 +108,8 @@ export class GroundsScene extends Phaser.Scene {
   private charCell: { gx: number; gy: number } = { gx: 0, gy: 0 };
   private path: PathNode[] = [];
   private lastDir: Dir = 's';
+  private idleClock = 0;
+  private readonly motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
 
   // Facility placement (WU-8 / BAK-178).
   private placement!: PlacementController;
@@ -152,6 +154,8 @@ export class GroundsScene extends Phaser.Scene {
     this.crowdStandLevel = undefined;
     this.entrance = undefined;
     this.path = [];
+    this.lastDir = 's';
+    this.idleClock = 0;
     // The last run's BuildFx is detached from the update loop: with it, the first
     // render would start a build animation (alpha 0) that never plays out.
     this.buildFx = undefined;
@@ -643,14 +647,17 @@ export class GroundsScene extends Phaser.Scene {
   }
 
   private stepCharacter(delta: number): void {
+    const reduced = !!this.motion?.matches;
     if (this.path.length === 0) {
-      if (this.char.anims.isPlaying) {
-        this.char.anims.stop();
-        this.char.setTexture(`char-idle-${this.lastDir}`);
-      }
+      if (this.char.anims.isPlaying) this.char.anims.stop();
+      this.idleClock += delta;
+      const blink = facesCamera(this.lastDir) && idleFigureFrame(this.idleClock, false, reduced) === 'blink';
+      const key = `char-${blink ? 'blink' : 'idle'}-${this.lastDir}`;
+      if (this.char.texture.key !== key) this.char.setTexture(key);
       return;
     }
 
+    this.idleClock = 0;
     const next = this.path[0]!;
     const target = this.cellToWorld(next.x, next.y);
     const targetY = target.y + CHAR_FOOT_DY;
@@ -666,10 +673,10 @@ export class GroundsScene extends Phaser.Scene {
       const dir = stepDir(stepped.x - this.charCell.gx, stepped.y - this.charCell.gy);
       this.charCell = { gx: stepped.x, gy: stepped.y };
       this.char.setDepth(depth(this.charCell.gx, this.charCell.gy, CHAR_LAYER));
-      this.setFacing(dir);
+      this.setFacing(dir, reduced);
     } else {
       const dir = stepDir(next.x - this.charCell.gx, next.y - this.charCell.gy);
-      this.setFacing(dir);
+      this.setFacing(dir, reduced);
       this.char.x += (dx / dist) * move;
       this.char.y += (dy / dist) * move;
       // In transit, sort with whichever of the two cells is further forward so
@@ -679,8 +686,14 @@ export class GroundsScene extends Phaser.Scene {
     }
   }
 
-  private setFacing(dir: Dir): void {
+  private setFacing(dir: Dir, reduced: boolean): void {
     this.lastDir = dir;
+    if (reduced) {
+      if (this.char.anims.isPlaying) this.char.anims.stop();
+      const key = `char-idle-${dir}`;
+      if (this.char.texture.key !== key) this.char.setTexture(key);
+      return;
+    }
     const animKey = `walk-${dir}`;
     if (this.char.anims.currentAnim?.key !== animKey || !this.char.anims.isPlaying) {
       this.char.play(animKey, true);

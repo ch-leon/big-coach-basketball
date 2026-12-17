@@ -22,7 +22,7 @@ async function open(browser, size, saved) {
   if (saved) await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [slot, saved]);
   else await page.clock.setFixedTime(new Date(1797154911325)); // Stable new-club draw.
   const url = new URL(BASE);
-  if (size) url.searchParams.set('artTrial', String(size));
+  if (size !== 88) url.searchParams.set('artTrial', size ? String(size) : 'game');
   await page.goto(url.href);
   if (saved) await page.locator('[data-nrl-continue-1]').tap();
   else {

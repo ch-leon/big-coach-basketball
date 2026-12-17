@@ -1,5 +1,6 @@
 import { tools, ink, type P, type Colour, PixelBuffer } from './ink';
-import type { Appearance, Facing } from '../../../art/prototype/player';
+import type { Facing } from '../../../art/prototype/player';
+import type { ChibiLook } from './identity';
 
 // Template in shirt-local px. The art attaches at the collar and hem, without shearing the head.
 export function jersey(
@@ -7,7 +8,7 @@ export function jersey(
   hip: P,
   neck: P,
   c: Colour,
-  a: Appearance,
+  a: ChibiLook,
   facing: Facing,
   twist = 0,
   tilt = 0,
@@ -16,12 +17,17 @@ export function jersey(
   const angle = tilt * Math.PI / 180;
   const across = Math.cos(angle), down = Math.sin(angle);
   const wide = a.build === 'stocky' ? 1.18 : a.build === 'lean' ? 0.91 : 1;
+  const chest = a.reference ? 0 : a.build === 'stocky' ? 0.24 : a.build === 'lean' ? -0.18 : 0;
   const { top: j, trim: t, pipe: w, skin: s } = c;
   const { f, g, l, r } = tools(b, 0, 0, (x, y) => {
     const u = y / 43;
+    // Shape the upper sides of the shirt while keeping its collar and hem attached.
+    const side = Math.sign(x) * Math.max(0, Math.abs(x) - 7);
+    const shoulder = Math.max(0, 1 - Math.abs(y - 12) / 27);
+    const localX = wide * x + side * shoulder * chest;
     return [
-      neck[0] * (1 - u) + hip[0] * u + wide * x * across,
-      neck[1] * (1 - u) + hip[1] * u + wide * x * down,
+      neck[0] * (1 - u) + hip[0] * u + localX * across,
+      neck[1] * (1 - u) + hip[1] * u + localX * down,
     ];
   });
   g(j[0], ink, -21, 6, -16, 1, -7, -1, 5, -2, 15, 1, 21, 6, 20, 18, 17, 30, 17, 39, 18, 43, 9, 45, -4, 44, -13, 43,

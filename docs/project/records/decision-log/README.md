@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **17 December 2026 · Approved.** Use [88 × 84 players and matching portraits by default](../../../plans/2026-12-chibi-art-and-animation.md#integrated-phone-candidate). The owner selected this artwork going forward after reviewing the club and match passes. [QA evidence](../../../status/2026-12-chibi-art.md) covers the integrated build. This supersedes the 16 December rollout condition. Prior saves are outside this playtest’s scope. Phone checks and release approval remain separate.
+
 - **16 December 2026 · Approved.** [Other sports are forks](other-sports-are-forks-rugby-league-imports-are-pinned.md) of this repository, made once the club shell has settled, not a shared repository or package. Until then the shell's imports of the rugby league code are pinned and may not grow; players, stats, the save format and the content pack stay rugby league. [The sport boundary](../../../ARCHITECTURE.md#13-the-sport-boundary) · [#1586](https://github.com/ch-leon/nrl-sim/issues/1586)
 
 - **16 December 2026 · Approved for implementation.** Use [88 × 84 chibi players at half scale](../../../specs/match-art-prototype.md#study-06-chibi-lineup) for player and kit work. Retain the ordinary match default pending [phone and rollout checks](https://github.com/ch-leon/nrl-sim/issues/1412).

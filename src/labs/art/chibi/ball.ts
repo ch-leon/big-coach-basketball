@@ -1,5 +1,10 @@
-import { PixelBuffer, tools, type Colour, type P, ink } from './ink';
+import { PixelBuffer, tools, type Colour, type P, ink, sum } from './ink';
 import { turn } from './limbs';
+
+// Keep the grip for release and catch calculations even when the shirt hides it.
+export function rearGrip(shoulder: P, centre: P) {
+  return { shoulder, elbow: sum(centre, 0, 6), wrist: sum(centre, 9, 2) };
+}
 
 export function ball(b: PixelBuffer, at: P, angle: number) {
   const { f, g, l, r } = tools(b, 0, 0, turn(at, angle));

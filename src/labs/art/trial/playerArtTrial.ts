@@ -1,10 +1,16 @@
 import Phaser from 'phaser';
+import { setKitPreviewArt } from '../../../art/kitPreview';
+import { setHonoursCaptainRenderer } from '../../../ui/honoursArt';
+import { honoursCaptainRenderer } from './honoursCaptain';
+import { kitPreviewRenderer } from './kitPreview';
 import type { MatchArt } from '../../../scenes/MatchScene';
 import { getState } from '../../../core/state';
 import { LiveView } from '../../../match/view/liveView';
 import { el } from '../../../ui/dom';
 import { DEFAULTS } from './tiles';
 import { watchRoll } from './heel';
+import { setDrillRenderer } from '../../../ui/screens/drillActor';
+import { drillRenderer } from './drill';
 import { TrialView, type Choice } from './view';
 
 /** The opt-in developer lab owns this choice. It never enters a Flag, match seed or save. */
@@ -65,11 +71,19 @@ export function artTrial(value: Choice) {
 
 /** A scheduled game has the normal HUD and no lab controls. */
 export function clubArt(size: 44 | 88): MatchArt {
+  setKitPreviewArt(kitPreviewRenderer(size));
+  setHonoursCaptainRenderer(honoursCaptainRenderer(size));
+  setDrillRenderer(drillRenderer(size), size === 88 ? 2 : 1);
+  return fixtureArt(size, true);
+}
+
+/** A standalone final has team sheets but no installed career to read. */
+export function fixtureArt(size: 44 | 88, career: boolean): MatchArt {
   return {
     onStep: watchRoll,
     createView(scene, sheets) {
       try {
-        const view = new TrialView(scene, sheets, getState());
+        const view = new TrialView(scene, sheets, career ? getState() : undefined);
         view.drawing.select(size);
         return view;
       } catch {

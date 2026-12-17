@@ -4,6 +4,7 @@
 // the hoardings; after a score it flashes TRY!/GOAL in the scorer's colours. Pure +
 // Phaser-free: MatchScene paints it into one texture whenever what it shows changes.
 import { PixelBuffer, mix, shade } from '../pixel';
+import { drawHonour } from '../honours';
 import { OUTLINE, luminance, type Kit } from './kit';
 import { drawText, textWidth, GLYPH_H } from './font';
 import { BACK_FAR, BACK_TIERS, BACK_WALL_H, TIER_BASE, TIER_RISE, scoreboardFoot, type GroundLook } from './stadium';
@@ -45,24 +46,11 @@ export function premierTrophyOrigin(board: { x: number; y: number }): { x: numbe
 /** Static silverware beneath the scoreboard. */
 export function drawPremierTrophy(): PixelBuffer {
   const buf = new PixelBuffer(28, PREMIER_TROPHY_H);
-  const shadow = 0x353944;
-  const silver = 0xa8b4c3;
-  const shine = 0xf5f8fc;
-  // Two broad handles and a silver lid over a small, dark plinth.
-  buf.fillPoly([{x: 1, y: 4}, {x: 27, y: 4}, {x: 24, y: 12}, {x: 20, y: 14},
-    {x: 8, y: 14}, {x: 4, y: 12}], shadow);
-  buf.line(3, 6, 7, 11, silver);
-  buf.line(25, 6, 21, 11, silver);
-  buf.fillPoly([{x: 6, y: 5}, {x: 22, y: 5}, {x: 19, y: 12}, {x: 16, y: 15},
-    {x: 16, y: 18}, {x: 12, y: 18}, {x: 12, y: 15}, {x: 9, y: 12}], silver);
-  buf.line(8, 6, 11, 12, shine);
-  buf.fillRect(5, 4, 18, 2, shine);
-  buf.fillRect(8, 2, 12, 2, silver);
-  buf.fillRect(12, 0, 4, 2, shine);
-  buf.fillRect(8, 18, 12, 2, shine);
-  buf.fillRect(5, 20, 18, 4, shadow);
-  buf.fillRect(10, 21, 8, 2, 0xf1c678);
-  buf.outline(OUTLINE);
+  const art = drawHonour('lid');
+  for (let y = 0; y < buf.h; y++) for (let x = 2; x < buf.w - 2; x++) {
+    const p = art.get(Math.floor((x - 2 + .5) * art.w / (buf.w - 4)), Math.floor((y + .5) * art.h / buf.h));
+    if (p.alpha) buf.set(x, y, p.color);
+  }
   return buf;
 }
 

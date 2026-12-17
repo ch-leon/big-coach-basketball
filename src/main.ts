@@ -154,8 +154,11 @@ async function boot(): Promise<void> {
     bootArtLab();
     return;
   }
-  const requestedArt = loadPlayerArt(location.search, devTool === 'lab');
-  const playerArt = requestedArt && await requestedArt;
+  // Start both artwork chunks together before the title draws its first player.
+  const [playerArt] = await Promise.all([
+    loadPlayerArt(location.search, devTool === 'lab'),
+    devTool === 'lab' ? undefined : loadPortraitArt(location.search),
+  ]);
   // BAK-207: `/#lab` opens the live match sim lab instead of the club game.
   // Its own chunk (#400): a player's first load never fetches it.
   if (devTool === 'lab') {
@@ -163,8 +166,6 @@ async function boot(): Promise<void> {
     bootLab(playerArt);
     return;
   }
-  const portraits = loadPortraitArt(location.search);
-  if (portraits) await portraits;
   captureInstallPrompt();
   initLandscapeGuard({
     onBlock: () => {

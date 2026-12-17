@@ -26,9 +26,10 @@ import { fmtMoney, seasonBooks } from './finance';
 import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistoryScreen, seasonEndToastKind } from './history';
 import { signedSupporters, supportersText } from '../../systems/supporters';
 import { championsSeriesInvitation } from '../../systems/championsSeries';
-import { titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
+import { LEAGUE_TITLE_REWARDS, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
+import { honourIcon, premiershipArtwork } from '../honoursArt';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
 
@@ -149,7 +150,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
 
   // The finish banner: the big finish, how the season ended, History and the one primary beside it.
   const pos = entry.ladderPosition > 0 ? ordinal(entry.ladderPosition) : 'unranked';
-  const minor = entry.league ? entry.league.minorPremierId === getState().clubId : entry.ladderPosition === 1;
+  const minor = entry.league ? entry.league.minorPremierId === state.clubId : entry.ladderPosition === 1;
   const ended = entry.premiership ? 'Premiership won!' : fmtFinalsOutcome(entry);
   const what = el('div', { class: 'nrl-review-what' },
     el('span', { class: 'nrl-review-kicker', text: `Season ${entry.season} review` }),
@@ -158,7 +159,12 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     el('span', { class: 'nrl-review-place', text: minor ? 'Minor premiers · 1st on the regular-season ladder' : `${pos} on the regular-season ladder`,
       attrs: minor ? { 'data-season-honour': 'minor-premiership' } : {} }),
     ...(choosing ? [el('span', { class: 'nrl-review-place', attrs: { 'data-review-career-next': '' }, text: decision })] : []));
+  const medals = [
+    ...(entry.premiership ? [honourIcon(premiershipArtwork(state, entry.league?.leagueId))] : []),
+    ...(minor ? [honourIcon('shield')] : []),
+  ];
   const head = el('div', { class: `nrl-review-head${entry.premiership ? ' nrl-review-premiers' : ''}` },
+    ...(medals.length ? [el('div', { class: 'nrl-review-medals', attrs: { 'aria-hidden': 'true' } }, ...medals)] : []),
     what,
     el('div', { class: 'nrl-review-tools' }, history, ...(opts.back ? [] : [done])));
   // Two columns on a landscape phone: how the club did, then the club around it.
@@ -189,14 +195,17 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     if (prize) club.append(line('League title prize',
       `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));
   }
-  for (const reward of titleRewardsEarnedIn(getState(), entry.season)) {
-    const row = line('Title reward', `${reward.name}. ${reward.earned}`);
+  for (const reward of titleRewardsEarnedIn(state, entry.season)) {
+    const art = reward === LEAGUE_TITLE_REWARDS[0] ? gearIcon('scrumCap')
+      : honourIcon(reward === LEAGUE_TITLE_REWARDS[1] ? 'pennant' : 'lid');
+    const row = line('Title reward', [el('span', { class: 'nrl-review-reward' }, art, `${reward.name}. ${reward.earned}`)]);
     row.setAttribute('data-nrl-title-reward-earned', '');
     club.append(row);
   }
-  if (getState().clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
+  if (state.clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
     const laces = gearDef('goldLaces');
-    club.append(line('Minor premiership reward', [gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`]));
+    club.append(line('Minor premiership reward', [el('span', { class: 'nrl-review-reward' },
+      gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`)]));
   }
   if (r.academy) {
     const academy = r.academy;

@@ -1,6 +1,8 @@
 // A single MatchScene before any career is installed. The title stays mounted
 // until Mick calls, so a failure cannot boot, hold or advance a league week.
 import Phaser from 'phaser';
+import { requestedPlayerArt } from '../../labs/playerArt';
+import { fixtureArt } from '../../labs/art/trial/playerArtTrial';
 import { bus } from '../../core/events';
 import { AudioEngine } from '../../fx/audio';
 import { callResultText } from '../../match/league/calls';
@@ -48,7 +50,16 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       super.create();
       this.backBtn?.remove();
       this.backBtn = null;
-      this.match = this.watchScenario(broadcast.options(),w.calls,() => this.pauseGame());
+      const size = requestedPlayerArt(location.search, false);
+      const renderer = typeof size === 'number' ? fixtureArt(size, false) : undefined;
+      const opts = broadcast.options();
+      this.match = this.watchScenario({
+        ...opts,
+        ...(renderer ? { art: {
+          view: renderer.createView(this, { home: w.home, away: w.away }),
+          onStep: renderer.onStep,
+        } } : {}),
+      }, w.calls, () => this.pauseGame());
       const offSound = bus.on('match:event', ev => audio?.onMatchEvent(ev));
       const offPenalty = bus.on('match:penalty', () => audio?.onPenalty());
       const offBreak = bus.on('match:clean-break', () => audio?.onCleanBreak());

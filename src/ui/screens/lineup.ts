@@ -107,7 +107,12 @@ const LINEUP_CSS = `
 .nrl-lineup .nrl-pcard-body > .nrl-pill { align-self: start; min-height: 0; padding: 1px 3px; font: 600 .625rem/1.2 var(--nrl-f-label); }
 .nrl-lineup .nrl-pcard-body > .nrl-pill .nrl-pill-dot { display: none; }
 .nrl-pcard[data-out], .nrl-pcard[data-banned] { opacity: 0.7; }
-.nrl-lineup .nrl-pcard > .nrl-squad-banked { position: absolute; inset-block-end: 3px; inset-inline-start: 3px; padding-inline: 3px; font-size: .625rem; }
+/* Keep lineup badges in the card body, clear of the portrait and within the same button. */
+.nrl-lineup .nrl-lineup-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.nrl-lineup .nrl-lineup-badges > .nrl-pcard-tag { position: static; display: inline-flex; min-height: 0; border-radius: 4px; white-space: nowrap; padding: 1px 2px; }
+.nrl-lineup .nrl-lineup-badges > .nrl-squad-banked { padding-inline: 3px; font-size: .625rem; }
+.nrl-lineup .nrl-lineup-badges .nrl-skill-icon { width: 1em; height: 1em; }
+.nrl-lineup[data-fatigue] .nrl-lineup-badges > .nrl-pcard-fit { position: static; flex: 0 0 8px; margin-inline-start: auto; }
 /* The side: Bench n / Reserves n, then the cards; or the swap's candidates. */
 .nrl-lineup-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .nrl-lineup-side > .nrl-seg { align-self: stretch; }
@@ -155,17 +160,13 @@ const LINEUP_CSS = `
   .nrl-pitch-lane-label { flex-basis: 3.4rem; font-size: 0.5625rem; letter-spacing: 0.08em; }
   .nrl-pitch-cards { gap: 5px; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-face { flex-basis: 23px; }
-  /* A captain can also kick. Stack the letters beside the star over the portrait. */
-  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-tag { max-width: calc(16px + .86em); gap: 0; line-height: .9; padding: 0 1px; }
   .nrl-pitch-cards > .nrl-pcard .nrl-pcard-body { padding-inline: 4px; }
-  .nrl-pitch-cards .nrl-pcard-tag:has(.nrl-skill-icon) + .nrl-pcard-body { padding-inline-start: 7px; }
-  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-name { padding-right: 0; }
-  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-fit { top: auto; right: auto; bottom: 4px; left: 3px; }
-  .nrl-lineup .nrl-pitch-cards > .nrl-pcard > .nrl-squad-banked { inset-block-end: 15px; }
-  /* Leave room for both role letters above the points badge at large type. */
-  .nrl-lineup:not([data-fatigue]) :is(.nrl-pitch-lane, .nrl-pcard):has(.nrl-pcard-tag ~ .nrl-squad-banked) { min-height: calc(1.8rem + 18px); }
-  .nrl-lineup[data-fatigue] .nrl-pitch-cards > .nrl-pcard > .nrl-squad-banked { inset: 3px 3px auto auto; }
-  .nrl-lineup[data-fatigue] .nrl-pitch-cards > .nrl-pcard:has(> .nrl-squad-banked) .nrl-pcard-name { padding-inline-end: 1.65rem; }
+  .nrl-pitch-cards > .nrl-pcard .nrl-pcard-fit { inset: 4px 3px auto auto; }
+  /* Keep the surname readable on narrow cards with badges. The portrait sits below the gear icon. */
+  .nrl-lineup:not([data-fatigue]) .nrl-pitch-cards > .nrl-pcard:has(.nrl-lineup-badges):has(.nrl-gear-icon) { min-height: 60px; }
+  .nrl-lineup:not([data-fatigue]) .nrl-pitch-cards > .nrl-pcard:has(.nrl-lineup-badges) .nrl-pcard-name > .nrl-gear-icon {
+    position: absolute; inset: 2px auto auto 2px; width: 18px; height: 18px; margin: 0;
+  }
   .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 8px; }
   .nrl-lineup .nrl-screen-head { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 6px; }
   .nrl-lineup .nrl-screen-head > .nrl-screen-titles { display: contents; }
@@ -498,7 +499,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       captain: spot?.kind === 'starter' && roles.captain === p.id,
       kicker: spot?.kind === 'starter' && roles.kicker === p.id,
     });
-    if (returning) c.querySelector('.nrl-pcard-body')?.append(statusPill('Fit by kickoff', 'pos'));
+    const body = c.querySelector<HTMLElement>('.nrl-pcard-body')!;
+    if (returning) body.append(statusPill('Fit by kickoff', 'pos'));
     const state = getState();
     const gear = wornGear(state, p.id);
     if (gear) {
@@ -506,22 +508,29 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. Wearing ${gear.item.name}`);
     }
     if (state.cardWeek) appendFatigueBar(c, p, weeklyFatigueOf(state, p.id), spot ? fatigueLineupText(fatigue, p.id) : '',
-      c.querySelector<HTMLElement>('.nrl-pcard-body') ?? c);
+      body);
     if (cupFatigue) {
       const cost = cupFatigueText(cupFatigue, p.id);
-      c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-cup-fatigue-cost', text: cost, attrs: { 'data-cup-fatigue': p.id } }));
+      body.append(el('span', { class: 'nrl-cup-fatigue-cost', text: cost, attrs: { 'data-cup-fatigue': p.id } }));
       c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${cost}`);
     }
     const boost = boosters.get(p.id);
     if (boost) {
-      c.querySelector('.nrl-pcard-body')?.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
+      body.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
       c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. ${boost}`);
     }
+    const roleTag = c.querySelector('.nrl-pcard-tag');
     const banked = pointsByPlayer.get(p.id);
-    if (banked) {
-      const badge = squadPointBadge(banked);
-      c.append(badge);
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
+    if (roleTag || banked) {
+      const badges = el('span', { class: 'nrl-lineup-badges' });
+      if (roleTag) badges.append(roleTag);
+      if (banked) {
+        const badge = squadPointBadge(banked);
+        badges.append(badge);
+        c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
+      }
+      if (state.cardWeek) badges.append(c.querySelector('.nrl-pcard-fit')!);
+      body.append(badges);
     }
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
     c.setAttribute('data-player-open', p.id);

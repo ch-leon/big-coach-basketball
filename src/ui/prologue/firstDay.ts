@@ -1,5 +1,7 @@
 import { track } from '../../analytics';
 import { facilityArt } from '../../art/grounds/facilities';
+import { kitPreviewArt } from '../../art/kitPreview';
+import { appearanceFor } from '../../art/prototype/player';
 import { kitFromColors } from '../../art/match/kit';
 import { LOOKS, drawPlayerFrame } from '../../art/match/players';
 import { encodeCanvas, portraitDataUrl } from '../../art/portrait';
@@ -39,7 +41,11 @@ export function showFirstDay(): Promise<void> {
   const id = initial.prologue?.runId;
   if (!id || !demoBlocked(initial)) return Promise.resolve();
   const kit = kitFromColors(initial.league.clubs.find(c => c.id === initial.clubId)?.colors ?? DEFAULT_PLAYER_COLORS, initial.clubId);
-  const jersey = encodeCanvas(drawPlayerFrame(kit, LOOKS[0]!, 'idle', 0));
+  const model = initial.squad[0];
+  const preview = kitPreviewArt();
+  const jersey = preview && model
+    ? preview(appearanceFor(model.appearanceKey ?? model.id, model.position), kit, 1, 'front')
+    : encodeCanvas(drawPlayerFrame(kit, LOOKS[0]!, 'idle', 0));
   const name = initial.clubName;
   const ground = initial.groundName || name + ' Oval';
   const root = el('section', { class: 'gf-local', attrs: {
