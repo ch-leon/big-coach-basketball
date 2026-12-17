@@ -58,8 +58,13 @@ here. Run the three checks after a merge.
   document written before the fork (`#1586`, `#1595`) is in `ch-leon/nrl-sim`.
 - The process in `AGENTS.md` holds: an issue with a "done when" line, build, an
   independent checker's verdict posted on the PR, checks green, squash-merge.
-- Only the `CI` workflow is enabled. The deploy, Pages, Android, balance and nightly
-  QA workflows are switched off in the repository's settings, not by editing their
-  files. Do not switch them on; the fork has no hosting of its own yet.
-- The repository is private, so CI uses the account's Actions minutes. Run the three
-  checks locally before pushing, and push when the work is ready, not to test.
+- CI here is `.github/workflows/fork-ci.yml` (one job, `fork check`): both typechecks,
+  the production build, and the basketball, shared match code and boundary tests. The
+  inherited `CI` workflow is switched off with the deploy, Pages, Android, balance and
+  nightly QA workflows, in the repository's settings, not by editing their files. Do
+  not switch them on: the repository is private, its runners are too slow for the
+  inherited unit shards' 15-minute cap, and the fork has no hosting of its own yet.
+- `fork check` does not run the rugby league and club tests. Run the whole suite
+  locally (`npx vitest run`, exit 0) before merging a PR and after merging nrl-sim,
+  and say so in the PR.
+- CI uses the account's Actions minutes. Push when the work is ready, not to test.
