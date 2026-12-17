@@ -255,6 +255,8 @@ Use the [#1412 first-view sheet](https://github.com/ch-leon/nrl-sim/issues/1412)
 
 Compare the manager, a player, coach, physio, groundskeeper and supporter at normal zoom. The new walks, blinks and work gestures share the old foot line. Check upgraded entrances, occlusion and reduced motion on a phone. Two Chromium cycles through home, away and finals returned to the same textures. The finals character atlases used 1,557,776 raw RGBA bytes across 35 textures, up from 1,292,560 across 40. Check that increase on device before rollout.
 
+For the second grounds pass, compare the same developed club at overview zoom, then follow the squad through the gate to the away bus. Check the canteen, weights room and academy at all three levels. Watch the flags in front of the stand during a home fixture and the finals. The poles should stay fixed, the stadium marker should remain clear and reduced motion should stop the cloth and hide the drifting leaves. Check the grandstand roof on both sides of the press box and the rear of the bus as it departs.
+
 ## Engineering boundaries
 
 | Area | Reuse | What must hold |
