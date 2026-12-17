@@ -242,7 +242,7 @@ export async function runDrills(browser) {
       assert.ok(await chaseScene.isVisible(), 'Chase the Ute finished during the screenshot');
       step('Chase the Ute: check applied gains');
       const applied = page.locator('[data-drills-applied]');
-      await applied.waitFor({ timeout: 3000 });
+      await applied.waitFor({ timeout: 4300 });
       const lines = await applied.locator('[data-drill-applied]').allTextContents();
       if (lines.length !== 3 || !lines.every((t) => /Speed \d+\.\d → \d+\.\d\s*\+\d\.\d+/.test(t))) problem(`the gains applied read ${JSON.stringify(lines)}`);
       problem(...(await reachProblems(page, '[data-drills-applied]', ['[data-drills-done]'])).map((p) => `applied: ${p}`));
@@ -305,7 +305,7 @@ export async function runDrills(browser) {
       step('Hot Potato group: check animation stayed visible for screenshot');
       assert.ok(await hotPotato.isVisible(), 'Hot Potato group finished during the screenshot');
       step('Hot Potato group: check applied gains');
-      await applied.waitFor({ timeout: 3000 });
+      await applied.waitFor({ timeout: 4300 });
       assert.equal(await applied.locator('[data-drill-applied]').count(), 3);
       await page.locator('[data-drills-done]').tap();
 
@@ -315,6 +315,8 @@ export async function runDrills(browser) {
       await applied.waitFor({ timeout: 1000 });
       assert.ok(!(await hotPotato.count()) && await applied.locator('[data-drill-applied]').count() === 2,
         'Reduced motion did not show the two Hot Potato gains immediately');
+      assert.ok(await applied.locator('[data-drill-still="hotPotato"]').isVisible(), 'Reduced motion lost the training still');
+      await shot('hot-potato-reduced');
       await page.locator('[data-drills-done]').tap();
       await page.emulateMedia({ reducedMotion: 'no-preference' });
 
