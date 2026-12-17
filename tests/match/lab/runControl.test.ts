@@ -5,10 +5,11 @@ import { describe, it, expect } from 'vitest';
 import { RunControl, hashQuery, parseRunPoint, runPointParams } from '../../../src/match/lab/runControl';
 import { decodeFlag } from '../../../src/match/core/flag';
 import type { MatchSim } from '../../../src/match/core/engine';
-import type { Snapshot } from '../../../src/match/core/snapshot';
+
+interface CountSnap { n: number; events: never[] }
 
 /** Counts up from seed × 100, one per tick; ends at tick 50. */
-function counter(seed: number): MatchSim {
+function counter(seed: number): MatchSim<CountSnap> {
   let tick = 0;
   return {
     get tick() {
@@ -20,11 +21,10 @@ function counter(seed: number): MatchSim {
     step() {
       tick++;
     },
-    // The engine still types its snapshot as the rugby league one.
-    snapshot: () => ({ n: seed * 100 + tick, events: [] }) as unknown as Snapshot,
+    snapshot: () => ({ n: seed * 100 + tick, events: [] }),
   };
 }
-const count = (c: RunControl): number => (c.runner.cur as unknown as { n: number }).n;
+const count = (c: RunControl<CountSnap>): number => c.runner.cur.n;
 const TEAMS = { home: 'reds', away: 'blues' };
 
 describe('RunControl on a counter', () => {

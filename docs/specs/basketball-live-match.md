@@ -19,12 +19,12 @@ match has been watched and signed off.
   so the fork keeps merging this repository's `main`. The one existing file the fork
   edits is `src/main.ts`, to add the lab's route.
 - **It reuses `src/match/core/`**: the 20 Hz fixed step and `Runner`, replay from a
-  seed, Flag codes, 2D bodies and steering, and planned ball flights. One change is
-  needed there first: the engine names the rugby league snapshot type ([§14](#14-code)).
-- **It reuses three more things once they are made sport-neutral.** The lab's
-  controller, the knob registry and the balance harness's plan, sweep and report code
-  all import rugby league modules today. Each is separated in this repository first
-  ([§14](#14-code)), so both games share one copy and the fork receives it by merge.
+  seed, Flag codes, 2D bodies and steering, and planned ball flights. The engine is
+  generic over its snapshot type, so the basketball sim brings its own.
+- **It reuses three more things**, each separated from the rugby league code in this
+  repository ([§14](#14-code)): the part of the lab's controller that drives a match,
+  the knob registry, and the balance harness's sweep, statistics and run loop. Both
+  games share one copy and the fork receives it by merge.
 - **It does not reuse `src/match/league/`.** That sim is one class built as a chain of
   thirteen layers around the tackle and the play-the-ball. Basketball is written new.
 - **It ends at the same door.** `runMatch(home, away, opts)` plays a whole match
@@ -472,8 +472,8 @@ ties. They move with O1.
 | Overtime, even sides | 4–7% of matches |
 | Stronger side wins at a 20-point rating gap | 70–75% |
 
-The balance harness measures these. Its plan, sweep, seed and report code is reused; the
-measures and bands are new, in their own module.
+The balance harness measures these. Its sweep, statistics and run loop are reused; the
+scenarios, measures, report and bands are new, in their own module.
 
 ## 13. Contract with the club shell
 
@@ -511,29 +511,35 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 
 ```
 src/match/
-  core/     reused as it is
+  core/     reused: the engine, bodies, ball flights, Flag codes, the knob registry
   hoops/    rules, court, roles, the possession, contests, tactics, plays, calls,
             fatigue, traits, sheets, the headless runner and recorder, knobs by name
   hoops/view/   the court, bodies, ball and shot arc, pop-ups, scoreboard feed
   hoops/lab/    /#hooplab: teams, seed, play, pause, step, scrub, Flag
 ```
 
-**Made sport-neutral in this repository first.** Four small PRs here, each changing no
-behaviour, each needed before the slice named. The fork receives them by merge.
+**Made sport-neutral in this repository first.** Four PRs here, each changing no
+behaviour, each needed before the slice named. All four merged on 17 December 2026;
+the fork receives them by merge. `tests/qa/sportNeutral.test.ts` keeps the ten shared
+files free of sport-specific imports; ARCHITECTURE §1.3 lists them.
 
 | What | Today | Change | Before |
 |---|---|---|---|
-| The engine | `core/engine.ts` imports `Snapshot` from `core/snapshot.ts`, which is mostly rugby league types | Generic over its snapshot type | M1 |
-| The lab's controller | `lab/controller.ts` imports league presets, fatigue, bench and calls | Split the `Runner`, scrub and Flag handling from the league options | M1 |
+| The engine | Done ([#1595](https://github.com/ch-leon/nrl-sim/issues/1595)): `MatchSim`, `SimFactory`, `Runner`, `replayTo` and `replayRange` in `core/engine.ts` take the snapshot type as a parameter and read only its `events`. It defaults to the rugby league `Snapshot`, as a type only, so existing callers are unchanged. `replayRange` takes the snapshot copy as an argument; rugby league's is `copySnapshot` in `core/snapshot.ts` | Generic over its snapshot type | M1 |
+| The lab's controller | Done ([#1596](https://github.com/ch-leon/nrl-sim/issues/1596)): `lab/runControl.ts` holds `RunControl` (play, pause, step, speed, seek, reseed, the Flag code) and the seed, teams and tick part of the hash, and imports only `core/`. It takes the snapshot type as a parameter, like the engine ([#1609](https://github.com/ch-leon/nrl-sim/issues/1609)). `LabController` in `lab/controller.ts` extends it with the league's options | Split the `Runner`, scrub and Flag handling from the league options | M1 |
 | The knob registry | Done ([#1597](https://github.com/ch-leon/nrl-sim/issues/1597)): the registry (walk a path, override, restore, list) is `core/knobs.ts`; `league/tuning.ts` keeps the league's tables and builds `checkTuning`, `applyTuning` and `listKnobs` from it | Move the registry out; the league registers its tables with it | M1 |
 | The balance harness | Done ([#1598](https://github.com/ch-leon/nrl-sim/issues/1598)): plan expansion and cell keys are in `balance/sweep.ts`, the mean, standard error and starred comparison in `stats.ts`, and the run loop (`--jobs`, `--resume`, shards) in `run.ts`, which takes the sport's plan check, measure, report and knob list; `scripts/balance.ts` passes rugby league's. The league's scenarios, measures and bands stay in `plan.ts`, `measure.ts` and `report.ts` | Separate plan expansion, the seed loop, the statistics and the report from the league's measures, sides and bands | M2 |
 
-Two engineering notes for whoever builds M1:
+Three engineering notes for whoever builds M1:
 
-1. `core/field.ts` is a rugby field with in-goals and reads a Labs setting. The court
-   gets its own geometry module in `hoops/`; `field.ts` is left alone.
+1. `core/field.ts` is a rugby field with in-goals and reads a Labs setting, and
+   `core/snapshot.ts` holds the rugby league snapshot's types. The court and the
+   basketball snapshot get their own modules in `hoops/`; those two are left alone.
 2. Build the sim as state plus phase modules, not as a chain of classes. Each contest in
    [§5](#5-contests) should be a function that can be tested with a seed and a situation.
+3. Flag codes from `core/flag.ts` start `nrl1`, in both games, until the cutover gives
+   the fork its own prefix. `core/ball.ts` has kick and grubber flights beside
+   `passFlight`, which a pass or a shot can use; the extra ones are unused, not in the way.
 
 Every knob is registered by name from the first slice, as the tuning reference requires,
 and the fork starts its own tuning reference with M1.

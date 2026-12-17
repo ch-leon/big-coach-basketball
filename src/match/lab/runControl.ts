@@ -3,7 +3,7 @@
 // and the seed/teams/tick part of the lab's URL hash. It knows nothing of the sport:
 // it imports only from core/, so another sim's lab can drive its Runner with it.
 // controller.ts adds the rugby league options on top.
-import { Runner, type RunSpeed, type SimFactory } from '../core/engine';
+import { Runner, type EngineSnapshot, type RunSpeed, type SimFactory } from '../core/engine';
 import { decodeFlag, encodeFlag } from '../core/flag';
 
 export const DEFAULT_SEED = 1;
@@ -67,13 +67,15 @@ export function knobsText(knobs: Readonly<Record<string, number>>): string {
 /**
  * Drives one Runner for a lab, DOM-free. The sport's lab extends it and builds the
  * factory from its own options; seeking to a loaded tick is left to that subclass,
- * so its own state is ready before the first replay.
+ * so its own state is ready before the first replay. Generic over the sim's snapshot,
+ * like the Runner; left out, it is the engine's default (`Runner['cur']`), so the
+ * rugby league lab names no type here and this file imports none (#1609).
  */
-export class RunControl {
-  readonly runner: Runner;
+export class RunControl<S extends EngineSnapshot = Runner['cur']> {
+  readonly runner: Runner<S>;
   private readonly teams: { home: string; away: string };
 
-  constructor(factory: SimFactory, seed: number, teams: { home: string; away: string }, onStep?: (runner: Runner) => void) {
+  constructor(factory: SimFactory<S>, seed: number, teams: { home: string; away: string }, onStep?: (runner: Runner<S>) => void) {
     this.teams = { home: teams.home, away: teams.away };
     this.runner = new Runner(factory, seed);
     // Install lab observers before the first seek. Replaying a Flag still visits each tick.
