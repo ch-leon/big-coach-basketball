@@ -7,7 +7,7 @@ import { CARRY_LIFT, bounceFlight, flightAt, flightLift, landed, passFlight } fr
 import { decodeFlag, encodeFlag } from '../../../src/match/core/flag';
 import { RUN_SPEEDS, Runner, TICK_MS, TICK_S, replayRange, replayTo, type MatchSim } from '../../../src/match/core/engine';
 import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_X, clampToGround, fromFieldPt, inGoal, inPlay, outOfBounds, toFieldPt } from '../../../src/match/core/field';
-import type { Snapshot } from '../../../src/match/core/snapshot';
+import { copySnapshot, type Snapshot } from '../../../src/match/core/snapshot';
 
 describe('vec', () => {
   it('does the arithmetic', () => {
@@ -272,7 +272,7 @@ describe('Runner', () => {
   });
 
   it('replayRange matches replayTo at every tick in the window, events copied', () => {
-    const range = replayRange(counter, 4, 8, 25);
+    const range = replayRange(counter, 4, 8, 25, copySnapshot);
     expect(range.map((s) => s.tick)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
     for (const s of range) {
       const one = replayTo(counter, 4, s.tick);
@@ -281,8 +281,8 @@ describe('Runner', () => {
       s.events.push({ tick: -1, kind: 'probe', text: 'probe' });
       expect(replayTo(counter, 4, s.tick).events.some((e) => e.kind === 'probe')).toBe(false);
     }
-    expect(replayRange(counter, 4, 0, 2).map((s) => s.tick)).toEqual([0, 1, 2]);
-    expect(replayRange(counter, 4, 5, 1).map((s) => s.tick)).toEqual([5]);
+    expect(replayRange(counter, 4, 0, 2, copySnapshot).map((s) => s.tick)).toEqual([0, 1, 2]);
+    expect(replayRange(counter, 4, 5, 1, copySnapshot).map((s) => s.tick)).toEqual([5]);
   });
 
   it('banks partial ticks so frame rate does not change the tick count', () => {

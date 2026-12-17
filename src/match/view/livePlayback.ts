@@ -20,7 +20,7 @@ import type { TeamSheet, WeatherKind } from '../../sim/events';
 import type { PlayerAnim } from '../../art/match/players';
 import type { MatchOverlayHandle, TimedMatchEvents } from '../../ui/screens/matchOverlay';
 import { replayRange, Runner, TICK_MS, type SimFactory } from '../core/engine';
-import type { Side, SimEvent, Snapshot } from '../core/snapshot';
+import { copySnapshot, type Side, type SimEvent, type Snapshot } from '../core/snapshot';
 import { LiveSim, type LiveOptions, type PlanInput } from '../league/live';
 import { MatchRecorder, type MatchClock, type MatchRunReply, type RunMatchOptions } from '../league/match';
 import { callIsBench, callIsPenalty, callResultText, type CallInput, type CallVerdict, type CoachCall } from '../league/calls';
@@ -1311,7 +1311,7 @@ export class LivePlayback {
     }
     if (snaps === null) {
       const t1 = performance.now();
-      snaps = replayRange(this.factory, this.opts.seed, from, endTick);
+      snaps = replayRange(this.factory, this.opts.seed, from, endTick, copySnapshot);
       block = performance.now() - t1;
     }
     this.opts.overlay?.noteReplayBlock(block);
