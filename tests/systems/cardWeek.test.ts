@@ -7,10 +7,11 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { LiveSim } from '../../src/match/league/live';
 import * as matchEngine from '../../src/match/league/match';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
@@ -1082,6 +1083,8 @@ describe('a League week with the card week on', () => {
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
+    // Flat chat (#1581, revision 40) moves rival flyers' matches and puts 574 out on one too, so it plays with specials off.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
     activeLeague(574);
     const s = getState();
     setState({

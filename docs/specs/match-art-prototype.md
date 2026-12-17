@@ -307,8 +307,16 @@ drawings group highlights around the brow, hair, shoulders and studs.
 The taped halfback (`demo-792`) has swept brown hair and a cheek patch. The
 prop (`demo-978`) has a broad stance, curls and a beard. The winger (`demo-132`)
 has longer legs and tied braids. The hooker (`demo-38`) drops his hips nine
-source pixels and leans forward under a padded cap. No career or match setting
-selects this art. **Open** · Which resolution reads best in a moving match?
+source pixels and leans forward under a padded cap. The lineup leaves career settings alone.
+
+**16 December 2026 · Approved for implementation.** [Leon selected 88 × 84](https://github.com/ch-leon/nrl-sim/issues/1412#issuecomment-7757433542)
+at half scale, foot (38, 74). This resolves the open pitch size question.
+The larger drawing retains the brow, grip and kit detail at the same footprint.
+Build new players and strips around it. Retain native 44 for comparison and
+the ordinary renderer for fallback. The [scheduled League trial](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match)
+is opt-in on testing builds. [Matched gameplay](../status/2026-12-chibi-art.md)
+supports continuing the trial. First-view recognition, phone performance and
+a reversible career rollout remain open.
 
 Run `npx vitest run tests/labs/artComparison.test.ts` for the cast and frame checks.
 With the dev server running, `node scripts/e2e-art.mjs` exercises both directions,

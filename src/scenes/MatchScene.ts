@@ -31,7 +31,9 @@ import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../u
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, type Fixture } from '../core/state';
 import { setMatchBack } from '../ui/back';
-import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayPlay } from '../ui/screens/matchOverlay';
+import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayButton, type TrayPlay } from '../ui/screens/matchOverlay';
+import { SpecialCards, cardFactsFor, sheetPortrait, specialCardView } from '../match/view/specialCard';
+import type { SpecialId } from '../data/specials';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
@@ -682,6 +684,7 @@ export class MatchScene extends Phaser.Scene {
         keyMoments: () => this.keyMomentsOn(),
         onCallResult: (v) => this.showCallResult(v),
         onPlayPayoff: (how) => this.zoomForCalledPlay(how),
+        onSpecial: (sp) => this.showSpecialCard(sp),
         ...(mine ? { coachSide: mine, coachCallsOn: () => getState().settings.coachCalls !== false } : {}),
       });
       this.mountPlaybackControls(this.playback.getSpeed());
@@ -1339,6 +1342,10 @@ export class MatchScene extends Phaser.Scene {
   /** The set play called this set (#326): the badge names it until the set's play is spent. */
   private madePlay: PlayId | null = null;
   private madePlayAt = 0;
+  /** A special the coach called (specials.md) and when: the badge names it until it has run. */
+  private madeSpecial: SpecialId | null = null;
+  /** The player's card when a special fires (specials.md): one up at a time. */
+  protected readonly specialCards = new SpecialCards();
   /** The tray's Plays section (#326): only made for a side that took plays into the match, so a club with no playbook has today's tray. */
   private trayPlaysEl: HTMLDivElement | null = null;
   private trayPlaysList: HTMLDivElement | null = null;
@@ -1565,10 +1572,13 @@ export class MatchScene extends Phaser.Scene {
     // While they show, the calls keep to TRAY_CAP_WITH_PLAYS so the tray never scrolls.
     const plays = this.trayPlaysEl ? trayPlays(this.playTiles(pb, side), attacking) : [];
     const cap = plays.length > 0 ? TRAY_CAP_WITH_PLAYS : TRAY_CAP;
-    const usable = trayRows(buttons, attacking, cap);
+    // The Specials row (specials.md): each man holding one, with his face, greyed with the reason when it can't go.
+    const specials = this.specialButtons(pb, side, attacking);
+    const usable = trayRows([...buttons, ...specials], attacking, cap);
+    if (this.madeSpecial && !specials.some((b) => b.special?.pending)) this.madeSpecial = null;
     if (this.madePlay && pb.pendingPlay(side) === null && pb.callRefusal(side, 'set-play', this.madePlay) !== 'one play a set' && pb.tick > this.madePlayAt + 1) this.madePlay = null;
     const playLatest = this.madePlay !== null && (this.madeCall === null || this.madePlayAt >= this.madeAt);
-    const badge = coachBadge(trayCallsOn(usable), attacking, this.madeCall, { on: trayPlaysOn(plays), made: playLatest ? this.madePlay : null });
+    const badge = coachBadge(trayCallsOn(usable), attacking, this.madeCall, { on: trayPlaysOn(plays), made: playLatest ? this.madePlay : null, special: this.madeSpecial });
     if (this.coachBadgeEl) renderCoachBadge(this.coachBadgeEl, badge.text);
     if (this.coachBadgeEl) this.coachBadgeEl.dataset.state = badge.state;
     this.pulseCoach(callMoment(buttons.filter((b) => b.why === null).map((b) => b.call), attacking, pb.controlTackle >= SET_TACKLES - 1));
@@ -1585,7 +1595,7 @@ export class MatchScene extends Phaser.Scene {
     this.trayTitle.parentElement?.toggleAttribute('data-theirs', !attacking && title !== 'Kick-off');
     const tackleText = title === 'Kick-off' ? '' : ` · tackle ${Math.min(SET_TACKLES, pb.controlTackle + 1)}`;
     if (this.trayTackle && this.trayTackle.textContent !== tackleText) this.trayTackle.textContent = tackleText;
-    const key = `${title}:${columns}:${plays.length > 0}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}`).join('+')).join(',')}`;
+    const key = `${title}:${columns}:${plays.length > 0}:${rows.map((r) => r.buttons.map((b) => `${b.call}${b.locked !== undefined ? '#' : b.why === null ? '' : '-'}${b.special ? `@${b.special.slot}:${b.special.pending ? 'next' : b.why ?? ''}` : ''}`).join('+')).join(',')}`;
     // Just opened, nothing was under the finger yet. From then on new tiles, or the same ones moved, are a change (#608).
     const opened = this.trayKey === '';
     let changed = false;
@@ -1594,7 +1604,7 @@ export class MatchScene extends Phaser.Scene {
       changed = true;
       const rookieDefence = !attacking && !this.unlocked.includes('rush');
       const cells = anchoredTrayCells(rows, columns, plays.length > 0, rookieDefence);
-      const els: HTMLElement[] = trayRowEls(cells ? cells.map(c => c.row) : rows, (call) => this.makeCall(call), (level) => this.noteLocked(level));
+      const els: HTMLElement[] = trayRowEls(cells ? cells.map(c => c.row) : rows, (call, b) => (b.special ? this.makeSpecial(b) : this.makeCall(call)), (level) => this.noteLocked(level));
       const trackCount = cells ? Math.max(...cells.map(c => c.fromBottom)) : 0;
       this.trayList.toggleAttribute('data-anchored', !!cells);
       this.trayList.style.gridTemplateRows = cells ? `repeat(${trackCount}, var(--nrl-tray-row))` : '';
@@ -1622,7 +1632,7 @@ export class MatchScene extends Phaser.Scene {
     // A tap on a locked tile says what unlocks it, in the footer, for a moment.
     const foot = this.time.now < this.lockedNoteUntil
       ? this.lockedNoteText
-      : callsUnlockLine(buttons, overflow.map((b) => ({ call: b.call, level: b.locked ?? 0 })), trayHidden(buttons, attacking, rows));
+      : callsUnlockLine(buttons, overflow.map((b) => ({ call: b.call, level: b.locked ?? 0 })), trayHidden([...buttons, ...specials], attacking, rows));
     if (this.trayFoot.textContent !== foot) this.trayFoot.textContent = foot;
     // The Plays section coming or going, or the footer taking another line, moves every tile: the tray sits on its bottom edge.
     const height = this.callsEl.offsetHeight;
@@ -1658,6 +1668,49 @@ export class MatchScene extends Phaser.Scene {
       this.shutTrayCalled(`[data-call="${call}"]`);
     }
     // A refusal (the play moved on under the finger) just rebuilds the rows.
+    this.refreshCallChips();
+  }
+
+  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball. */
+  private specialButtons(pb: LivePlayback, side: 'home' | 'away', attacking: boolean): TrayButton[] {
+    if (!attacking) return [];
+    return pb.specialsOf(side).map((t) => ({
+      call: 'special' as const,
+      why: t.pending ? 'called' : t.why,
+      special: { id: t.id, slot: t.slot, name: t.name, portrait: this.portraitOf(side, t.key), level: t.level, pending: t.pending },
+    }));
+  }
+
+  /** A man's face from his side's sheet, by the sim's key for him (squad id, else name). */
+  private portraitOf(side: 'home' | 'away', key: string | undefined): string {
+    return sheetPortrait(side === 'home' ? this.home : this.away, key);
+  }
+
+  /** The coach calls a special (specials.md): it waits for the next play-the-ball. The tray closes and the badge names it. */
+  private makeSpecial(b: TrayButton): void {
+    const pb = this.playback;
+    const sp = b.special;
+    if (!(pb instanceof LivePlayback) || !sp || this.trayTapWaits()) return;
+    if (pb.callSpecial(this.callSide, sp.id, sp.slot) === null) {
+      this.madeSpecial = sp.id;
+      tapBuzz();
+      this.shutTrayCalled(`[data-special="${sp.id}"][data-slot="${sp.slot}"]`);
+    }
+    this.refreshCallChips();
+  }
+
+  /**
+   * A special fired (specials.md, On screen): the player's card from the edge away from the
+   * ball, whoever called it, a rival's in his club's colours. The tray tile greys at once.
+   */
+  private showSpecialCard(sp: { side: 'home' | 'away'; slot: number; name: string; who?: string; id: SpecialId; byCoach: boolean; tick: number }): void {
+    if (this.finished) return;
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const ballX = v.width > 0 ? (this.ball.sprite.x - v.x) / v.width : 0.5;
+    const mine = sp.side === (this.live?.coachSide ?? this.live?.planSide ?? 'home');
+    const sheet = sp.side === 'home' ? this.home : this.away;
+    this.specialCards.show(specialCardView(cardFactsFor(sheet, sp, mine), ballX), sheetPortrait(sheet, sp.who, sp.name));
     this.refreshCallChips();
   }
 
@@ -2050,6 +2103,7 @@ export class MatchScene extends Phaser.Scene {
     this.settingsWatch = null;
     setFullTimeExit(null);
     this.clearCallResult();
+    this.specialCards.clear();
     this.slowShown = null;
     this.speedButtons = [];
     if (this.backBtn) {

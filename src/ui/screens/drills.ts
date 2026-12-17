@@ -25,7 +25,7 @@ import { trainingTabs } from '../dockTabs';
 import { trainingFocusStrip } from '../trainingFocus';
 import { confirmDialog } from '../parts';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
-import { DRILL_ANIMATION_CSS, playDrillAnimation } from './drillAnimation';
+import { DRILL_ANIMATION_CSS, drillStill, playDrillAnimation } from './drillAnimation';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 /** One decimal, as the screen shows a stat. */
@@ -248,15 +248,15 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     };
     const drill = drillDef(result.preview.drillId)!;
     animationDialog = playDrillAnimation(result.preview, drill.name, result.state, showResults);
-    if (!animationDialog) showResults();
+    if (!animationDialog) openApplied(result.preview, drillStill(result.preview, result.state));
   }
 
-  function openApplied(preview: DrillPreview): void {
+  function openApplied(preview: DrillPreview, still?: HTMLCanvasElement): void {
     const drill = drillDef(preview.drillId)!;
     const done = button('Done', () => closeModal(), { class: 'nrl-btn-primary' });
     done.setAttribute('data-drills-done', '');
     openModal(el('div', { class: 'nrl-drills-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `${drill.name} done`, 'data-drills-applied': '' } },
-      el('h2', { text: `${drill.name} done` }),
+      el('h2', { class: still ? 'nrl-drill-still-heading' : '' }, `${drill.name} done`, ...(still ? [still] : [])),
       el('div', { class: 'nrl-drills-dlist' }, ...preview.players.map(p => el('div', { class: 'nrl-drills-dline', attrs: { 'data-drill-applied': p.playerId } },
         el('span', { class: 'nrl-drills-pname', text: p.name }),
         el('span', { class: 'nrl-num' }, `${p.stat ? `${focusLabel(p.stat)} ` : ''}${changeText(p)}`,

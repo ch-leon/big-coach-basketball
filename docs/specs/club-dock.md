@@ -1,6 +1,6 @@
 # Club dock: five tabs, an inbox, and clear grounds
 
-Replaces the dock CLUB · SQUAD · LEAGUE · BUILD · OFFICE and the chips pinned on the grounds. Status: ready to build. Decided by Leon, 12 December 2026, after clicking through the prototype. Issues: [#1377](https://github.com/ch-leon/nrl-sim/issues/1377), [#1378](https://github.com/ch-leon/nrl-sim/issues/1378), [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in that order.
+Replaces the dock CLUB · SQUAD · LEAGUE · BUILD · OFFICE and the chips pinned on the grounds. Status: shipped (all three issues). Decided by Leon, 12 December 2026, after clicking through the prototype. Issues: [#1377](https://github.com/ch-leon/nrl-sim/issues/1377), [#1378](https://github.com/ch-leon/nrl-sim/issues/1378), [#1379](https://github.com/ch-leon/nrl-sim/issues/1379), in that order.
 
 **Before you start:** read `AGENTS.md`, `CLAUDE.md` and `docs/hub/`. Branch from the latest `main`.
 
@@ -132,8 +132,8 @@ Each PR updates `docs/hub/features.md` under **Recently added**, fills in its ro
 | Issue | What | PR | State |
 |---|---|---|---|
 | [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | [#1549](https://github.com/ch-leon/nrl-sim/pull/1549) | Shipped |
-| [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | [#1550](https://github.com/ch-leon/nrl-sim/pull/1550) | In review |
-| [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | | Not started |
+| [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | [#1550](https://github.com/ch-leon/nrl-sim/pull/1550) | Shipped |
+| [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | [#1593](https://github.com/ch-leon/nrl-sim/pull/1593) | Shipped |
 
 ## Calls made without Leon
 
@@ -142,7 +142,12 @@ None of these block the build, and each is easy to change after a play-test:
 - **Contracts stays a CLUB tile.** In the prototype, contracts were only a "Contract ending" filter on SQUAD ▸ Players. That filter should come too.
 - **Only a decision that falls due turns PLAY WEEK red.** A decision with weeks left only shows on the ✉ pill and the small count, so a long deadline doesn't cost two taps every week.
 - **The red button opens the decisions popup, not the Inbox.**
-- **#1378: the board and academy goal wait on SEASON ▸ Ladder until #1379.** Their chips leave the grounds now, so each gets a plain holding row at the top of the Ladder (`src/ui/seasonStatus.ts`): the board line reuses `boardChip` (with Card Week strikes and patience) and a tap opens Staff & Board; the academy goal is the old chip's text. #1379's "The board wants" block replaces both rows.
+- **#1379: one block, `src/ui/boardGoals.ts`.** "The board wants" replaced #1378's holding rows atop SEASON ▸ Ladder and is the whole of Staff & Board's Board segment (under BOARD · SEASON N). Each goal's state is `objectiveRisk`'s, the read `boardChip` takes its worst from, and its short detail is the chip's (`boardObjectiveLine`), so the block, the tile and the week summary agree.
+- **#1379: a goal row reads its objective without the bracket** ("Finish in the top 8") over the chip's short detail ("You're 11th"), then the state chip and ▸. A tap opens the detail in place: the ladder points and rounds left, the cash and how long it lasts, or the facilities built; a finals goal adds that the grand final or the title counts. An opened goal stays open while the block redraws.
+- **#1379: Staff & Board shows On track before a ball is kicked**, as the Ladder does, where it used to say Pending; a judged goal reads Met or Missed.
+- **#1379: patience is in the block as pips, with Card Week's strikes under it** ("1 strike this season · last: lost by 24", or "No strikes this season") and the Roguelite academy goal last.
+- **#1379: the Ladder links to Staff & Board ("Staff & Board ▸") only once it is open.** While it is locked the tile keeps its lock reason and the Ladder is the place for the goals, so there is no door to a locked screen. Staff & Board still opens on its Staff segment.
+- **#1379: the tile's wording.** The worst goal at risk or worse reads "Top 4 · at risk" (also "Rival", "Cash", "Build") in the attention style. With every goal on track it reads "Top 8 · on track" for one goal or "All goals on track", and with no goals yet it keeps "Board patience 3/5".
 - **#1378: the career path and the mini mission each have one home.** The career path was the grounds' finals card before the season ended; it is already on SEASON's league sheet beside the ladder (`buildCareerPath`), so the card goes without a copy. The mini mission on the go (the grounds' mission card) heads SEASON ▸ Events, in the club loop and Card Week, above the event list; its detail's Back returns there.
 - **#1378: the finals card heads SEASON ▸ Fixtures only once the regular season is over,** as the grounds card did (finals, missed finals, eliminated, or minor premiers). SEASON's dot lights for finals only while a final is still to play.
 - **#1378: SEASON's dot also lights for a mini mission on the go,** since its card moved there; its spoken label names what is open ("Season, 1 event open, 2 missions on offer").

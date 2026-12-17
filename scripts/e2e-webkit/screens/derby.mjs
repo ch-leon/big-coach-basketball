@@ -34,7 +34,7 @@ export async function runFormerDerby(browser) {
       if (state.home || state.objectives.some(o => /derby rival/i.test(o.text))) throw new Error('Geographic setup or objective is still active');
       await openNav(page, 'staff');
       await page.locator('.nrl-staff [data-seg="board"]').tap();
-      const objective = page.locator('.nrl-board-obj').filter({ hasText: 'our derby rival' });
+      const objective = page.locator('[data-board-wants="staff"] .nrl-board-goal').filter({ hasText: 'our derby rival' });
       if (await objective.count()) throw new Error('Geographic Board objective is visible');
       await shot('board');
       // Launceston is not always week 1. Walk the calendar until that week, then play it.

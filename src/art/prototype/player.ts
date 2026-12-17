@@ -162,9 +162,19 @@ interface CastEntry { id?: string; appearanceKey?: string; name: string; positio
 /** A small rugby ball with a dark edge and white central panel. */
 export function ballPixels(): PixelBuffer {
   const b = new PixelBuffer(9, 7);
-  b.sprite(['...ooo...', '.owwwwwo.', 'owWwwwWwo', 'owWwwwWwo', '.owwwwwo.', '...ooo...'],
-    { o: OUTLINE, w: 0xe7dfc7, W: 0xffffff });
-  b.fillRect(3, 2, 3, 1, 0xa39475);
+  // Match the carried oval's green ends at flight scale. Keep row six clear
+  // so the rotation centre and ground contact stay on the existing anchors.
+  b.sprite([
+    '...ooo...',
+    '.ogWWWgo.',
+    'ogWwlwWGo',
+    'odWwwwWgo',
+    '.odsssdo.',
+    '...ooo...',
+  ], {
+    o: OUTLINE, w: 0xe7dfc7, W: 0xffffff, l: 0xa39475, s: 0x879592,
+    g: 0x309960, G: 0x80ce6b, d: 0x187357,
+  });
   return b;
 }
 

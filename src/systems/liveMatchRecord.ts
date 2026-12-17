@@ -20,7 +20,8 @@ import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } 
 import { canWriteSlot } from '../core/storage/writerSession';
 import { liveMatchKey } from '../core/storageKeys';
 import { TICK_S } from '../match/core/engine';
-import { callIsKickoff, isCoachCall } from '../match/league/calls';
+import { callIsKickoff, isCoachCall, isSpecialsHold } from '../match/league/calls';
+import { isSpecialId } from '../data/specials';
 import { isRestartLane } from '../match/league/kickoff';
 import { POSITIONS } from '../data/player';
 import { validAppearanceKey } from '../data/playerAppearance';
@@ -99,8 +100,12 @@ const tick = (x: unknown): x is number => Number.isSafeInteger(x) && (x as numbe
 const timed = (x: unknown): x is Record<string, unknown> => object(x) && tick(x.tick) && (x.side === 'home' || x.side === 'away');
 
 function isCall(x: unknown): boolean {
-  if (timed(x) && x.call === 'scrum-delegate') return x.play === undefined && x.restartLane === undefined;
+  if (timed(x) && (x.call === 'scrum-delegate' || isSpecialsHold(x.call))) {
+    return x.play === undefined && x.restartLane === undefined && x.special === undefined && x.slot === undefined;
+  }
+  const slot = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < ON_FIELD;
   return timed(x) && isCoachCall(x.call)
+    && (x.call === 'special' ? isSpecialId(x.special) && slot(x.slot) : x.special === undefined && x.slot === undefined)
     && (x.restartLane === undefined || callIsKickoff(x.call) && isRestartLane(x.restartLane)
       && (x.call !== 'kickoff-short' || x.restartLane !== 'middle'))
     && (x.play === undefined || typeof x.play === 'string' && Object.prototype.hasOwnProperty.call(PLAYS_BY_ID, x.play))

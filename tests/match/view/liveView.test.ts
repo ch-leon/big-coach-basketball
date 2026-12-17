@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { LIFT_PX_PER_M, LiveView, type ActorView, type BallView } from '../../../src/match/view/liveView';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
 import { FIELD_WIDTH, toFieldPt } from '../../../src/match/core/field';
-import type { Snapshot, PlayerSnap } from '../../../src/match/core/snapshot';
+import { copySnapshot, type Snapshot, type PlayerSnap } from '../../../src/match/core/snapshot';
 import { replayRange, replayTo } from '../../../src/match/core/engine';
 import { LiveSim } from '../../../src/match/league/live';
 import { labSheet, DEFAULT_HOME, DEFAULT_AWAY } from '../../../src/match/lab/sheets';
@@ -110,7 +110,7 @@ describe('LiveView', () => {
       if (hit) break;
     }
     expect(hit).toBeDefined();
-    const [air, take, turn, gather] = replayRange(factory, hit!.seed, hit!.tick - 1, hit!.tick + 2) as [Snapshot, Snapshot, Snapshot, Snapshot];
+    const [air, take, turn, gather] = replayRange(factory, hit!.seed, hit!.tick - 1, hit!.tick + 2, copySnapshot) as [Snapshot, Snapshot, Snapshot, Snapshot];
     const ref = take.interception!.player;
     expect(air.ball.flight?.receiver).toEqual(ref);
     expect(take.events.some(e => e.kind === 'intercept' && e.side === ref.side && e.slot === ref.slot)).toBe(true);

@@ -70,6 +70,12 @@ export function stepGas(g: GasState, sprinting: boolean, standing: boolean, legs
   return false;
 }
 
+/** A full tank at once (Flat chat, specials.md): up to his legs, and a blown tank cleared. */
+export function refillTank(g: GasState, legs: number): void {
+  g.gas = Math.max(0, Math.min(1, legs));
+  g.blown = false;
+}
+
 /** Can he sprint right now? */
 export const canSprint = (g: GasState): boolean => !g.blown && g.gas > 0;
 

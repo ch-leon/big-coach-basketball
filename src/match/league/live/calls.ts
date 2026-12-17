@@ -80,6 +80,8 @@ export abstract class LiveCalls extends LiveBase {
   /** Why a side can't make this call now, or null when it can. A set play (#326) names the play. */
   callRefusal(side: Side, call: CoachCall, play?: PlayId, lane?: RestartLane): string | null {
     if (call === 'set-play') return this.setPlayRefusal(side, play);
+    // A special (specials.md) for the first man who can go; the tray names the man (specialRefusalFor).
+    if (call === 'special') return this.specialRefusalFor(side, undefined);
     const k = this.phase.kind;
     if (!this.finished && (call === 'kickoff-short' || call === 'kickoff-long')) {
       if (lane === undefined) return this.kickoffRefusal(side);
@@ -237,6 +239,7 @@ export abstract class LiveCalls extends LiveBase {
   call(side: Side, call: CoachCall, play?: PlayId, lane?: RestartLane): string | null {
     const why = this.callRefusal(side, call, play, lane);
     if (why) return why;
+    if (call === 'special') return this.callSpecial(side, undefined, undefined);
     if (side === this.attacking) this.cancelRuckDecision();
     if (call === 'set-play') {
       // Its own channel (#326): neither of the set's calls; it waits for the next play-the-ball or tap.
@@ -385,7 +388,7 @@ export abstract class LiveCalls extends LiveBase {
   protected announcePaid(vs: readonly CallVerdict[]): void {
     for (const v of vs) {
       this.verdicts.push(v);
-      if (v.paid) this.events.push({ tick: this.tick, kind: 'call-paid', text: paidOffText(this.names[v.side], v.call, v.play), side: v.side, detail: v.call });
+      if (v.paid) this.events.push({ tick: this.tick, kind: 'call-paid', text: paidOffText(this.names[v.side], v.call, v.play, v.special), side: v.side, detail: v.call });
     }
   }
 

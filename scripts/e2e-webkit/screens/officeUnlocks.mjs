@@ -59,6 +59,28 @@ export async function runOfficeUnlocks(browser) {
       await page.screenshot({ path: join(out, `${width}x${height}-coach-office-${tag}.png`) });
       await toGrounds(page);
     };
+    // #1379: "The board wants" atop SEASON ▸ Ladder from round 1, and in Staff & Board's Board
+    // segment once it opens; the same goals in the same states in both, and on the tile.
+    const boardGoals = (home) => page.locator(`[data-board-wants="${home}"] [data-board-goal]`)
+      .evaluateAll((rows) => rows.map((r) => `${r.dataset.boardGoal}:${r.dataset.status}`));
+    const checkLadderGoals = async (tag, staffOpen) => {
+      await openNav(page, 'ladder');
+      await page.locator('[data-board-wants="ladder"]').waitFor();
+      const goals = await boardGoals('ladder');
+      if (!goals.length) record.problems.push(`no board goals atop the Ladder at ${tag}`);
+      const link = await page.locator('[data-board-wants="ladder"] [data-board-wants-staff]').count();
+      if (!!link !== staffOpen) record.problems.push(`the Ladder's goals ${link ? 'link to' : 'have no link to'} Staff & Board at ${tag}`);
+      // The block sits above the ladder table.
+      const above = await page.evaluate(() => {
+        const block = document.querySelector('[data-board-wants="ladder"]')?.getBoundingClientRect();
+        const table = document.querySelector('.nrl-ladder-table')?.getBoundingClientRect();
+        return !!block && (!table || block.bottom <= table.top + 1);
+      });
+      if (!above) record.problems.push(`the board's goals are not above the ladder at ${tag}`);
+      await page.screenshot({ path: join(out, `${width}x${height}-ladder-goals-${tag}.png`) });
+      await toGrounds(page);
+      return goals;
+    };
     try {
       await page.goto(BASE);
       await setupStep(page);
@@ -84,6 +106,7 @@ export async function runOfficeUnlocks(browser) {
         await toGrounds(page);
       }
       await checkCoachsOffice('start', false);
+      await checkLadderGoals('round-1', false);
 
       // The dock's balance says Finance at phone landscape (it gives the word up at 620px and
       // under, where the dock's tabs need the room), and still opens Finance at 568×320.
@@ -125,6 +148,17 @@ export async function runOfficeUnlocks(browser) {
       for (const id of ['finance', 'staff', 'contracts']) {
         if (end.find(t => t.id === id)?.locked !== false) record.problems.push(`${id} unavailable at round 12`);
       }
+      // The unlocked tile names the worst goal ("Top 4 · at risk"), never board patience now.
+      const staffLine = end.find(t => t.id === 'staff')?.text ?? '';
+      if (!/·|goals on track/.test(staffLine) || /patience/i.test(staffLine)) record.problems.push(`Staff & Board's tile reads "${staffLine}" at round 12`);
+      const ladderGoals = await checkLadderGoals('round-12', true);
+      await openNav(page, 'staff');
+      await page.locator('.nrl-staff [data-seg="board"]').tap();
+      await page.locator('[data-board-wants="staff"]').waitFor();
+      const staffGoals = await boardGoals('staff');
+      if (staffGoals.join() !== ladderGoals.join()) record.problems.push(`Staff & Board's goals (${staffGoals}) differ from the Ladder's (${ladderGoals})`);
+      await page.screenshot({ path: join(out, `${width}x${height}-staff-goals.png`) });
+      await toGrounds(page);
       if (!homeTrialSeen) record.problems.push('never completed a home trial');
       if (!homeSeen) record.problems.push('never completed a competitive home game');
       // The guide lines remain readable in News (the ✉ inbox, #1378) after a run.

@@ -1,14 +1,17 @@
-// src/match/lab/controller.ts — the lab's state, DOM-free (BAK-207 §4): which
-// teams and seed, the Runner, scrubbing, Flag codes and the `#lab` URL hash
-// that reproduces all of it. Tested in node; panel.ts is the thin DOM on top.
-import { Runner, type MatchSim, type RunSpeed } from '../core/engine';
-import { decodeFlag, encodeFlag } from '../core/flag';
+// src/match/lab/controller.ts — the rugby league lab's state, DOM-free (BAK-207 §4):
+// traits, tactics, legs, bench, weather, coach calls and specials, the duel timeline
+// and the preview clock, and the `#lab` URL hash that reproduces all of it. The
+// Runner, scrubbing, Flag codes and the seed/tick part of the hash are runControl.ts,
+// which knows no sport. Tested in node; panel.ts is the thin DOM on top.
+import type { MatchSim, Runner } from '../core/engine';
+import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams, type RunPoint } from './runControl';
 import { isTraitMode, type TraitMode } from './sheets';
 import { isAttackPreset, isDefencePreset, type TeamTactics } from '../league/presets';
 import { isLegs, type Legs } from '../league/fatigue';
 import { DEFAULT_ROTATION, isRotation, type Rotation } from '../league/bench';
 import type { WeatherKind } from '../../sim/events';
 import type { CallInput, CoachCall } from '../league/calls';
+import { SPECIALS_BY_ID, type SpecialId } from '../../data/specials';
 import { MATCH_PREVIEW, PreviewWatchClock } from '../preview';
 import { DuelTimeline } from '../view/duels';
 
@@ -19,14 +22,7 @@ export interface LabTactics {
 }
 const NO_TACTICS: LabTactics = { home: {}, away: {} };
 
-export interface LabParams {
-  seed: number;
-  home: string;
-  away: string;
-  /** Tick to seek to on load (from a Flag code). */
-  tick: number;
-  /** Note carried by a loaded Flag code. */
-  note: string;
+export interface LabParams extends RunPoint {
   /** Trait sandbox (BAK-208 §3): as rolled, none, or everyone a superstar. */
   traits: TraitMode;
   /** Tactics picker (BAK-208 §5): preset overrides per side. */
@@ -61,13 +57,11 @@ export function isWeather(v: unknown): v is WeatherKind {
 }
 
 export const LAB_HASH = '#lab';
-export const DEFAULT_SEED = 1;
 
 /** `#lab`, `#lab?seed=7&home=x&away=y&tick=120` or `#lab?flag=nrl1:...` → params. */
 export function parseLabHash(hash: string, defaults: { home: string; away: string }): LabParams {
-  const q = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
-  const sp = new URLSearchParams(q);
-  const flag = sp.get('flag') ? decodeFlag(sp.get('flag')!) : null;
+  const sp = hashQuery(hash);
+  const point = parseRunPoint(sp, defaults);
   const traits: TraitMode = isTraitMode(sp.get('traits')) ? (sp.get('traits') as TraitMode) : 'gen';
   const tactics = parseTactics(sp);
   const legs: Legs = isLegs(sp.get('legs')) ? (sp.get('legs') as Legs) : 'fresh';
@@ -80,16 +74,9 @@ export function parseLabHash(hash: string, defaults: { home: string; away: strin
   const plays = sp.get('plays') === '1';
   const scrum = sp.get('scrum') === 'corner' ? { scrum: 'corner' as const } : {};
   const knobs = parseKnobs(sp.get('knobs'));
-  if (flag) return { ...scrum, seed: flag.seed, tick: flag.tick, home: flag.home, away: flag.away, note: flag.note, traits, tactics, legs, bench, weather, ...(calls ? { calls } : {}), ...(ai ? { ai } : {}), ...(final ? { final } : {}), ...(plays ? { plays } : {}), ...(knobs ? { knobs } : {}) };
-  const seed = Number(sp.get('seed'));
-  const tick = Number(sp.get('tick'));
   return {
     ...scrum,
-    seed: Number.isInteger(seed) && seed > 0 ? seed : DEFAULT_SEED,
-    home: sp.get('home') || defaults.home,
-    away: sp.get('away') || defaults.away,
-    tick: Number.isInteger(tick) && tick > 0 ? tick : 0,
-    note: '',
+    ...point,
     traits,
     tactics,
     legs,
@@ -101,24 +88,6 @@ export function parseLabHash(hash: string, defaults: { home: string; away: strin
     ...(plays ? { plays } : {}),
     ...(knobs ? { knobs } : {}),
   };
-}
-
-/** `live.receiverMargin:0,fatigue.runCost:1.2` → overrides; a pair that is not `name:number` is dropped. */
-export function parseKnobs(text: string | null): Record<string, number> | undefined {
-  if (!text) return undefined;
-  const out: Record<string, number> = {};
-  for (const pair of text.split(',')) {
-    const at = pair.lastIndexOf(':');
-    const name = pair.slice(0, at).trim();
-    const value = Number(pair.slice(at + 1));
-    if (at > 0 && name && pair.slice(at + 1).trim() !== '' && Number.isFinite(value)) out[name] = value;
-  }
-  return Object.keys(out).length ? out : undefined;
-}
-
-/** The `knobs=` value for a set of overrides (parseKnobs reads it back). */
-export function knobsText(knobs: Readonly<Record<string, number>>): string {
-  return Object.entries(knobs).map(([name, value]) => `${name}:${value}`).join(',');
 }
 
 /** `hatk=grind&hdef=rush&aatk=…&adef=…` → per-side overrides (unknown values ignored). */
@@ -135,8 +104,7 @@ function parseTactics(sp: URLSearchParams): LabTactics {
 }
 
 export function labHash(p: Pick<LabParams, 'seed' | 'home' | 'away'> & { tick?: number; traits?: TraitMode; tactics?: LabTactics; legs?: Legs; bench?: Rotation | undefined; weather?: WeatherKind | undefined; calls?: boolean | undefined; ai?: boolean | undefined; final?: boolean | undefined; plays?: boolean | undefined; scrum?: 'corner' | undefined; knobs?: Record<string, number> | undefined }): string {
-  const sp = new URLSearchParams({ seed: String(p.seed), home: p.home, away: p.away });
-  if (p.tick) sp.set('tick', String(p.tick));
+  const sp = runPointParams(p);
   if (p.traits && p.traits !== 'gen') sp.set('traits', p.traits);
   const t = p.tactics ?? NO_TACTICS;
   if (t.home.attack) sp.set('hatk', t.home.attack);
@@ -159,25 +127,32 @@ export function isLabHash(hash: string): boolean {
   return hash === LAB_HASH || hash.startsWith(`${LAB_HASH}?`);
 }
 
-export class LabController {
+/**
+ * With coach calls on (`calls=1`), both sides' specials wait for a call (specials.md), as the
+ * coach's own do in a match he watches: a chip calls one, and a man not called calls his own in
+ * the last quarter of the half. Without calls, the rule times them, as for rivals.
+ */
+function holdSpecials(calls: CallInput[], on: boolean | undefined): void {
+  if (!on) return;
+  for (const side of ['home', 'away'] as const) calls.push({ tick: 1, side, call: 'specials-held' });
+}
+
+export class LabController extends RunControl {
   readonly watchClock = MATCH_PREVIEW ? new PreviewWatchClock() : null;
   readonly duels = new DuelTimeline();
-  readonly runner: Runner;
   readonly params: LabParams;
   /** Coach calls made in the lab, by tick: replayed when the match is rebuilt to seek (#73). */
-  readonly calls: CallInput[] = [];
+  readonly calls: CallInput[];
 
   constructor(factory: LabSimFactory, params: LabParams, onStep?: (runner: Runner) => void) {
+    // The factory hands every rebuilt sim this list, held specials and all, from the Runner's first sim on.
+    const calls: CallInput[] = [];
+    holdSpecials(calls, params.calls);
+    super((seed) => factory(params.home, params.away, seed, params.traits, params.tactics, params.legs, params.bench ?? DEFAULT_ROTATION, params.weather ?? 'clear', calls), params.seed, params, onStep);
+    this.calls = calls;
     this.params = { ...params };
-    this.runner = new Runner((seed) => factory(params.home, params.away, seed, params.traits, params.tactics, params.legs, params.bench ?? DEFAULT_ROTATION, params.weather ?? 'clear', this.calls), params.seed);
-    // Install lab observers before the first seek. Replaying a Flag still visits each tick.
-    if (onStep) this.runner.onStep = () => onStep(this.runner);
     if (params.scrum) this.runner.setSpeed(2);
     if (params.tick > 0) { this.runner.seek(params.tick); this.watchClock?.invalidate(); }
-  }
-
-  get seed(): number {
-    return this.runner.seed;
   }
 
   /** Why `side` can't make `call` now, or null (#73). */
@@ -190,58 +165,74 @@ export class LabController {
   call(side: 'home' | 'away', call: CoachCall): string | null {
     const why = this.callRefusal(side, call);
     if (why) return why;
-    // Calls after this tick belong to a future the lab has stepped back from: drop them.
-    while (this.calls.length && this.calls[this.calls.length - 1]!.tick > this.runner.tick) this.calls.pop();
+    this.dropFuture();
     this.calls.push({ tick: this.runner.tick + 1, side, call });
     return null;
   }
-  get tick(): number {
-    return this.runner.tick;
+
+  /** Calls after this tick belong to a future the lab has stepped back from: drop them (never the specials markers). */
+  private dropFuture(): void {
+    for (let i = this.calls.length - 1; i >= 0; i--) {
+      const c = this.calls[i]!;
+      if (c.tick > this.runner.tick && c.call !== 'specials-held') this.calls.splice(i, 1);
+    }
   }
 
-  play(): void {
-    this.runner.play();
+  /** Why `side` can't call its special now (the first man holding one), or null. */
+  specialRefusal(side: 'home' | 'away'): string | null {
+    const sim = this.runner.current as unknown as { specialRefusalFor?: (s: 'home' | 'away', id?: undefined) => string | null };
+    return sim.specialRefusalFor ? sim.specialRefusalFor(side, undefined) : 'no specials in this sim';
   }
-  pause(): void {
-    this.runner.pause();
+
+  /** The special `side`'s chip stands for: the first that can go, else the first on the field ("Special" when there is none). */
+  specialOf(side: 'home' | 'away'): { id: SpecialId | null; name: string } {
+    const sim = this.runner.current as unknown as { specialsOf?: (s: 'home' | 'away') => { id: SpecialId; why: string | null }[] };
+    const tiles = sim.specialsOf?.(side) ?? [];
+    const t = tiles.find((x) => x.why === null) ?? tiles[0];
+    return t ? { id: t.id, name: SPECIALS_BY_ID[t.id].name } : { id: null, name: 'Special' };
   }
-  toggle(): void {
-    this.runner.toggle();
+
+  specialName(side: 'home' | 'away'): string {
+    return this.specialOf(side).name;
   }
-  step(): void {
+
+  /** `side`'s coach calls its special (the first man who can go): it waits for the play-the-ball, and replays if the match is rebuilt. */
+  callSpecial(side: 'home' | 'away'): string | null {
+    const why = this.specialRefusal(side);
+    if (why) return why;
+    const sim = this.runner.current as unknown as { specialsOf?: (s: 'home' | 'away') => { id: SpecialId; slot: number; why: string | null }[] };
+    const man = sim.specialsOf?.(side).find((t) => t.why === null);
+    if (!man) return 'nobody has it';
+    this.dropFuture();
+    this.calls.push({ tick: this.runner.tick + 1, side, call: 'special', special: man.id, slot: man.slot });
+    return null;
+  }
+
+  // Step, seek and reseed also keep the preview's watch clock honest.
+  override step(): void {
     this.watchClock?.invalidate();
-    this.runner.step();
-  }
-  setSpeed(s: RunSpeed): void {
-    this.runner.setSpeed(s);
+    super.step();
   }
   /** Jump ahead to the next half-time or full time. */
   skipToWhistle(): void {
     this.watchClock?.invalidate();
     this.runner.skipUntil((s) => s.events.some((e) => e.kind === 'half-time' || e.kind === 'full-time'));
   }
-  seek(tick: number): void {
+  override seek(tick: number): void {
     if (tick === 0) this.watchClock?.reset();
     else this.watchClock?.invalidate();
-    this.runner.seek(tick);
+    super.seek(tick);
   }
-  reseed(seed: number): void {
+  override reseed(seed: number): void {
     this.watchClock?.reset();
     this.params.seed = seed;
-    this.runner.reseed(seed);
+    super.reseed(seed);
   }
   /** A pristine comparison on the same seed, without previously queued coach calls. */
   restart(): void {
     this.calls.length = 0;
+    holdSpecials(this.calls, this.params.calls);
     this.reseed(this.seed);
-  }
-  update(realMs: number): void {
-    this.runner.update(realMs);
-  }
-
-  /** A Flag code for the moment on screen now. */
-  flag(note: string): string {
-    return encodeFlag({ seed: this.runner.seed, tick: this.runner.tick, home: this.params.home, away: this.params.away, note });
   }
 
   /** The URL hash that reopens the lab on these teams and seed (and this tick). */

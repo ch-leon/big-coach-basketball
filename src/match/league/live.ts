@@ -42,6 +42,7 @@ import { BENCH } from './bench';
 import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
 import type { Vec } from '../core/vec';
 import { clockText } from './rules';
+import { isSpecialsHold } from './calls';
 import { goalStrikeTick } from './goals';
 import { LIVE } from './live/knobs';
 import { LivePositioning } from './live/positioning';
@@ -98,7 +99,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // Coach calls due this tick (#73).
     while (this.callRead < this.callList.length && this.callList[this.callRead]!.tick <= this.tick) {
       const c = this.callList[this.callRead++]!;
-      if (c.tick === this.tick && c.call !== 'scrum-delegate') this.call(c.side, c.call, c.play, c.restartLane);
+      // A specials marker is a state from its tick on (read however late); a call is made on its own tick.
+      if (isSpecialsHold(c.call)) this.holdSpecials(c.side, c.call);
+      else if (c.tick !== this.tick || c.call === 'scrum-delegate') continue;
+      else if (c.call === 'special') this.callSpecial(c.side, c.special, c.slot);
+      else this.call(c.side, c.call, c.play, c.restartLane);
     }
     // Plan changes due this tick (N11); a new plan comes in as the restart is set.
     while (this.planRead < this.planList.length && this.planList[this.planRead]!.tick <= this.tick) {

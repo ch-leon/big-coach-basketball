@@ -226,25 +226,32 @@ export function drawCornerFlag(kit: Kit): PixelBuffer {
   const b = new PixelBuffer(CORNER_FLAG_W, CORNER_FLAG_H);
   const base = CORNER_FLAG_H - 2;
   const x = CORNER_FLAG_X;
-  // The post: white with a shaded side, padded in the home colours near the ground.
-  for (let y = 2; y <= base; y++) {
-    b.set(x, y, 0xf6f6f0);
-    b.set(x + 1, y, 0xc8c8c4);
-  }
-  for (let y = base - 5; y <= base; y++) {
-    b.set(x - 1, y, mix(kit.jersey, 0xffffff, 0.3));
-    b.set(x, y, kit.jersey);
-    b.set(x + 1, y, kit.jersey);
-    b.set(x + 2, y, kit.jerseyShade);
-  }
-  // The flag: a swallow-tailed pennant in two halves, jersey over trim.
-  const rows = ['jjjjjjj', 'jjjjjj.', 'ttttt..', 'tttttt.', 'ttttttt'];
-  rows.forEach((row, dy) => {
-    for (let dx = 0; dx < row.length; dx++) {
-      if (row[dx] === 'j') b.set(x + 2 + dx, 2 + dy, dx === 0 ? kit.jerseyShade : kit.jersey);
-      else if (row[dx] === 't') b.set(x + 2 + dx, 2 + dy, dx === 0 ? kit.trimShade : kit.trim);
-    }
-  });
+  b.fillRect(x, 2, 1, base - 1, 0xf6f6f0);
+  b.fillRect(x + 1, 2, 1, base - 1, 0xaeb8bc);
+  b.set(x, 2, 0xffffff);
+
+  // The lit shoulder and dark seam give the short safety pad a rounded profile.
+  b.sprite(['.hj.', 'hjdd', 'ltts', 'hjdd', 'hjdd', '.dd.'], {
+    j: kit.jersey, d: kit.jerseyShade, h: mix(kit.jersey, 0xffffff, 0.35),
+    t: kit.trim, s: kit.trimShade, l: mix(kit.trim, 0xffffff, 0.35),
+  }, x - 1, base - 5);
+
+  // The fly edge turns down in the breeze. Shade the hoist and the fold at
+  // the lower edge so both remain legible when the scene mirrors the flag.
+  b.sprite([
+    'dHjj...',
+    'dhjHjj.',
+    'djjjjd.',
+    'stttd..',
+    'stttts.',
+    '..sstt.',
+  ], {
+    j: kit.jersey, d: kit.jerseyShade, h: mix(kit.jersey, 0xffffff, 0.2),
+    H: mix(kit.jersey, 0xffffff, 0.44),
+    t: kit.trim, s: kit.trimShade,
+  }, x + 2, 2);
+  b.set(x + 1, 3, 0xf6f6f0);
+  b.set(x + 1, 6, 0xf6f6f0);
   b.outline(OUTLINE);
   return b;
 }
