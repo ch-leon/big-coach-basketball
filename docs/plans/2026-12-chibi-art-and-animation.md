@@ -27,6 +27,10 @@ Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** art
 
 ### Squad portrait review
 
+**Player identity pass · 17 December · [#1401](https://github.com/ch-leon/nrl-sim/issues/1401).** Compare Deakin Bumpus and Rocco Wolstenby, then Kade Ngatoro and Mitch Haumate in the same strip. The first pair share a shaved head and stubble. The second wear the same colour scrum cap. Watch for the smirk, the contrasting cap panels and the change of expression on a call or a celebration. Check a ponytail and a mullet on a replay seek. The loose ends follow the stride, including when the renderer reuses a head.
+
+In Chromium, 816 PNG portraits in one Harbour strip remained distinct in a 28 × 32 row. Deakin and Rocco differed at 33 pixels, up from 16. Kade and Mitch differed at 85, up from 19. The closest pair now is Bodhi Ballantry and Rhys Bombscombe at 26 pixels. All 816 standing carries were distinct in each direction at 88 × 84. Check recognition with names hidden on a phone before changing the default.
+
 In a developer build (portrait trial from [#1587](https://github.com/ch-leon/nrl-sim/pull/1587), on main), open a career, then reload it with `?portraitTrial=chibi`. Check List, Cards and a player’s details. The portrait switch works independently of `artTrial`. Removing the query restores the original art. The portrait CI shard captures six name-hidden views under `webkit/squad-cards/portraits-*.png`.
 
 **Recommendation for [#1413](https://github.com/ch-leon/nrl-sim/issues/1413).** Keep one 80 × 80 drawing for both rows and cards. The 84 × 91 frame preserves the original aspect ratio. The eyes, brow line and headwear still read in the small row. The name matters for similar faces. Compare Deakin Bumpus with Rocco Wolstenby and Rhys Penhallow with Bodhi Ashgrove. Check a free agent’s grey training top and tall headgear too.

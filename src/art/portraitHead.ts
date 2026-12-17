@@ -2,9 +2,8 @@ import { PixelBuffer, mix, shade } from './pixel';
 import { OUTLINE, type Kit } from './match/kit';
 import { paintProfileHeadwear, type HeadLook } from './prototype/head';
 import { paintPortraitHair } from './portraitHair';
-
-export const MOUTHS = ['closed', 'smirk', 'parted', 'smile'] as const;
-export type Mouth = typeof MOUTHS[number];
+import type { Mouth } from './playerExpression';
+export { MOUTHS, type Mouth } from './playerExpression';
 
 type Point = readonly [number, number];
 

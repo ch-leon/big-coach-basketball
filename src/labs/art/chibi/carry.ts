@@ -62,6 +62,8 @@ export type CarryPose = ReturnType<typeof stance> & {
   /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
   freeArmOverShirt?: boolean;
   headLift?: number;
+  hairSway?: number;
+  mouth?: ChibiLook['restingMouth'];
   effort?: Effort;
   /** A lean or fall rotates the collar and the face as independent rigid pieces. */
   tilt?: number;
@@ -201,7 +203,7 @@ export function drawCarry(a: ChibiLook, {
   upperArm(out, carry.shoulder, carry.elbow, c, a);
 
   const gaze = facing === 'side' ? -23 : facing === 'back' ? -28 : -26;
-  const face = resolution === 44 ? littleHead(a, c, facing, blink) : preparedFace ?? head(a, c, facing, 0, blink);
+  const face = resolution === 44 ? littleHead(a, c, facing, blink) : preparedFace ?? head(a, c, facing, pose?.hairSway, blink, false, pose?.mouth);
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
   else {
     const at = mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);

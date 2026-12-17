@@ -1,6 +1,5 @@
 import { PixelBuffer, tools, type P, type Ramp, type Colour, ink, chalk, cloth, mix } from './ink';
 import type { ChibiLook } from './identity';
-import type { Appearance } from '../../../art/prototype/player';
 
 export function turn(p: P, degrees: number) {
   const t = (degrees * Math.PI) / 180,
@@ -8,11 +7,15 @@ export function turn(p: P, degrees: number) {
     s = Math.sin(t);
   return (x: number, y: number): P => [p[0] + x * c - y * s, p[1] + x * s + y * c];
 }
-function bone(b: PixelBuffer, p: P, q: P, height: number, width = 1) {
+function bone(b: PixelBuffer, p: P, q: P, height: number, start: number, end = start) {
   const u = q[0] - p[0],
     v = q[1] - p[1],
-    a = width / Math.max(0.01, Math.hypot(u, v));
-  return tools(b, 0, 0, (x, y) => [p[0] + x * v * a + (y * u) / height, p[1] - x * u * a + (y * v) / height]);
+    length = Math.max(0.01, Math.hypot(u, v));
+  return tools(b, 0, 0, (x, y) => {
+    const along = Math.min(1, Math.max(0, y / height));
+    const across = (start + (end - start) * along) / length;
+    return [p[0] + x * v * across + (y * u) / height, p[1] - x * u * across + (y * v) / height];
+  });
 }
 export function distant(c: Colour) {
   const dim = (r: Ramp): Ramp => r.map(a => mix(a, 0x301329, 0.19)) as Ramp;
@@ -74,7 +77,9 @@ export interface Leg {
 export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: boolean) {
   const { skin: s, sock: j, hoop: t, pipe: w, pants: p } = col;
   const width = a.build === 'stocky' ? 1.16 : a.build === 'lean' ? 0.89 : 1;
-  const low = bone(b, l.knee, l.ankle, 22, width);
+  const calf = a.reference ? width : a.build === 'stocky' ? 1.27 : a.build === 'lean' ? 0.82 : 1;
+  const thigh = a.reference ? width : a.build === 'stocky' ? 1.37 : a.build === 'lean' ? 0.81 : 1;
+  const low = bone(b, l.knee, l.ankle, 22, calf, width);
   // Shin and turned-down sock. The edge bands follow the shin, not screen Y.
   low.g(s[1], ink, -6, -2, -3, -6, 3, -6, 6, -2, 7, 3, 6, 8, 4, 20, 2, 23, -4, 21, -6, 10, -7, 6);
   low.f(s[2], -5, -2, 2, -5, 5, -2, 6, 3, 4, 9, 0, 9, -4, 7);
@@ -95,7 +100,7 @@ export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: bo
   low.l(j[0], -5, 21, -1, 20, 4, 20);
 
   // Quads, knee highlight and the hem. A big cuff helps the legs overlap cleanly.
-  const q = bone(b, l.hip, l.knee, 23, width);
+  const q = bone(b, l.hip, l.knee, 23, thigh, width);
   q.g(s[1], s[0], -9, 1, -6, -5, 4, -6, 9, -2, 9, 9, 7, 19, 6, 24, 4, 27, -1, 28, -6, 25, -8, 19, -10, 11);
   q.f(s[2], -8, 6, 7, 4, 8, 11, 6, 19, 6, 23, 4, 26, -2, 26, -6, 23, -7, 18);
   q.f(s[3], -2, 9, 7, 6, 7, 15, 5, 20, 6, 23, 4, 25, 0, 25, -3, 22, -4, 16);
@@ -126,10 +131,11 @@ export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: bo
   boot(b, l.ankle, l.angle, col, l.left);
 }
 
-export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: Appearance) {
+export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: ChibiLook) {
   const width = a.build === 'stocky' ? 1.21 : a.build === 'lean' ? 0.91 : 1;
+  const shoulder = a.reference ? width : a.build === 'stocky' ? 1.45 : a.build === 'lean' ? 0.81 : 1;
   const { skin: s, sleeve: j, cuff: trim, pipe } = c;
-  const { f, g, l, r } = bone(b, p, q, 21, width);
+  const { f, g, l, r } = bone(b, p, q, 21, shoulder, width);
   g(s[1], s[0], -6, -2, 1, -6, 7, -3, 8, 4, 8, 10, 6, 15, 6, 22, 3, 26, -3, 26, -6, 23, -8, 16, -9, 11);
   f(s[2], -7, 5, 7, 5, 7, 12, 5, 16, 4, 21, 1, 24, -3, 24, -6, 18, -7, 14);
   f(s[3], -6, 8, 5, 9, 6, 12, 4, 16, 2, 19, -4, 21, -6, 16);
@@ -149,10 +155,10 @@ export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: Appearance) {
   r(j[2], 0, -2, 1, 2);
 }
 
-export function forearm(b: PixelBuffer, p: P, q: P, c: Colour, a: Appearance) {
+export function forearm(b: PixelBuffer, p: P, q: P, c: Colour, a: ChibiLook) {
   const width = a.build === 'stocky' ? 1.22 : a.build === 'lean' ? 0.9 : 1;
   const { skin: s } = c;
-  const { f, g, l } = bone(b, p, q, 18, width);
+  const { f, g, l } = bone(b, p, q, 18, width, a.reference ? width : 1);
   g(s[1], s[0], -6, 0, -4, -4, 3, -5, 6, -2, 7, 5, 5, 12, 4, 19, -4, 19, -5, 12, -7, 5);
   f(s[2], -5, -1, -1, -4, 3, -3, 5, 1, 6, 5, 4, 14, -3, 15, -5, 9);
   f(s[3], -4, -2, 1, -3, 4, 0, 3, 8, 1, 14, -3, 14, -5, 6);

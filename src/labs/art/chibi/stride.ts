@@ -17,6 +17,8 @@ const swing = [
   [-13, 17, -1, 23], [-18, 11, -11, 22], [-20, 7, -15, 22], [-18, 11, -11, 22],
   [-13, 17, -1, 23], [-5, 21, 8, 22], [5, 22, 21, 14], [9, 21, 23, 6],
 ] as const;
+// The loose ends trail the two foot plants. Keep three positions for head reuse.
+const hairSway = [-2, -2, 0, 2, 2, 0] as const;
 const hipY = [101, 104, 103, 100, 98, 98];
 const rotation = [1, 0, -1, -2, -2, -2, -2, -1, 0, 1, 2, 2];
 // The recovery grows after toe-off and eases out before the next plant.
@@ -60,6 +62,7 @@ export function carryStride(a: ChibiLook, facing: Facing, frame: number, buildMo
   const centre = sum(hip, side ? 12 : back ? -28 - w : -16 - w - twist, -12 + (u === 1 ? 1 : 0));
   return {
     hip, neck, centre, near: leg(true), far: leg(false), twist,
+    ...(!a.reference && (a.head === 'ponytail' || a.head === 'mullet') && { hairSway: hairSway[u] }),
     carry: {
       shoulder: sum(neck, side ? -8 : -20 - w - twist, 9),
       elbow: sum(centre, side ? -22 : -16, side ? -1 : -6),
