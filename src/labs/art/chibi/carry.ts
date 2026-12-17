@@ -9,7 +9,7 @@ import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
 import { referenceLook, type Carrier, type ChibiLook } from './identity';
 import { jersey } from './jersey';
-import { callingHand, distant, fist, forearm, leg, pointingHand, turn, upperArm, type Leg } from './limbs';
+import { callingHand, distant, fist, forearm, leg, pointingHand, tuckedSleeve, turn, upperArm, type Leg } from './limbs';
 import { littleHead } from './mini';
 import { reduce } from './scale';
 
@@ -197,23 +197,15 @@ export function drawCarry(a: ChibiLook, {
   f(c.pants[2], -w + 5, -4, w - 3, -4, w - 2, 5, 9, 9, -9, 8);
   leg(lower, near, c, a, true);
   if (reverseLegs) out.blit(reflected(lower), 2 * X - out.w, 0);
-  // A normal rear carry sits in front of the chest. Open palms and
-  // fists belong to other actions, including the reach to catch or pass.
+  // The carrying arm folds across the chest, out of sight behind the shirt.
   const tucked = facing === 'back' && possession && !pose?.nearHand;
-  function grip() {
-    // Tip the striped end out past the elbow on the rear view.
-    if (possession) ball(out, centre, tucked ? 155 + (pose?.twist ?? 0) : pose?.ballAngle ?? -43, tucked && resolution === 44);
-    forearm(out, carry.elbow, carry.wrist, c, a);
-    if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
-    else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
-  }
-  if (tucked) grip();
+  if (tucked) tuckedSleeve(out, carry.shoulder, c, a);
   jersey(out, hip, neck, c, a, facing, pose?.twist, pose?.tilt);
   if (pose?.tilt && facing === 'back' && a.number !== undefined) {
     tiltedNumber(out, [(neck[0] + hip[0]) / 2, (neck[1] + hip[1]) / 2], a.number, c.top[2], left, pose.tilt);
   }
   if (pose?.freeArmOverShirt) freeArm(c);
-  upperArm(out, carry.shoulder, carry.elbow, c, a);
+  if (!tucked) upperArm(out, carry.shoulder, carry.elbow, c, a);
 
   const gaze = facing === 'side' ? -23 : facing === 'back' ? -28 : -26;
   const face = resolution === 44 ? littleHead(a, c, facing, blink) : preparedFace ?? head(a, c, facing, pose?.hairSway, blink, false, pose?.mouth);
@@ -224,7 +216,12 @@ export function drawCarry(a: ChibiLook, {
   }
 
   pose?.equipment?.(out);
-  if (!tucked) grip();
+  if (!tucked) {
+    if (possession) ball(out, centre, pose?.ballAngle ?? -43);
+    forearm(out, carry.elbow, carry.wrist, c, a);
+    if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
+    else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
+  }
   // Turn about the foot point before reduction. Otherwise equally close shades
   // break ties in reverse order and the planted boot shimmers during a pass.
   const drawing = reverseLegs ? new PixelBuffer(out.w, out.h) : out;

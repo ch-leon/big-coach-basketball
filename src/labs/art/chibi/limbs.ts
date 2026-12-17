@@ -179,17 +179,33 @@ export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: bo
   else boot(b, l.ankle, l.angle, col, l.left);
 }
 
-export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: ChibiLook) {
+function armBrush(b: PixelBuffer, p: P, q: P, a: ChibiLook) {
   const width = a.build === 'stocky' ? 1.21 : a.build === 'lean' ? 0.91 : 1;
   const shoulder = a.reference ? width : a.build === 'stocky' ? 1.45 : a.build === 'lean' ? 0.81 : 1;
-  const { skin: s, sleeve: j, cuff: trim, pipe } = c;
-  const { f, g, l, r } = bone(b, p, q, 21, shoulder, width);
+  return bone(b, p, q, 21, shoulder, width);
+}
+
+/** The far shoulder rolls forward and up as the ball comes across the chest. */
+export function tuckedSleeve(b: PixelBuffer, shoulder: P, c: Colour, a: ChibiLook) {
+  const [x, y] = shoulder;
+  sleeve(armBrush(b, [x - 4, y - 2], [x + 8, y + 15], a), c);
+}
+
+export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: ChibiLook) {
+  const brush = armBrush(b, p, q, a);
+  const { f, g, l } = brush;
+  const s = c.skin;
   g(s[1], s[0], -6, -2, 1, -6, 7, -3, 8, 4, 8, 10, 6, 15, 6, 22, 3, 26, -3, 26, -6, 23, -8, 16, -9, 11);
   f(s[2], -7, 5, 7, 5, 7, 12, 5, 16, 4, 21, 1, 24, -3, 24, -6, 18, -7, 14);
   f(s[3], -6, 8, 5, 9, 6, 12, 4, 16, 2, 19, -4, 21, -6, 16);
   f(s[4], -5, 10, -1, 10, -2, 13, -5, 16);
   l(s[1], 6, 13, 4, 18, 1, 19);
   l(s[2], 3, 12, 4, 14);
+  sleeve(brush, c);
+}
+
+function sleeve({ f, g, l, r }: ReturnType<typeof armBrush>, c: Colour) {
+  const { sleeve: j, cuff: trim, pipe } = c;
   g(j[1], j[0], -9, 8, -10, 3, -9, -3, -5, -7, 2, -8, 8, -5, 10, 0, 9, 9, 4, 8, -3, 8);
   f(j[2], -9, 4, -7, -3, -3, -6, 3, -7, 7, -3, 8, 5, 4, 6, -4, 6);
   f(j[3], -8, 0, -5, -5, 1, -6, 6, -3, 1, -3, -4, -1);

@@ -27,9 +27,8 @@ function lowerRows(sprite: PixelBuffer, aboveTurf: number) {
 }
 
 describe('rear running stride', () => {
-  it('shows only the outside tip of a tucked ball behind the elbow', () => {
-    // Panel colours unique to the oval in this strip. Compare against the
-    // front grip at the same scale rather than pinning individual pixels.
+  it('hides the tucked ball behind the torso and shows it again on the turn', () => {
+    // Panel colours unique to the oval in this strip.
     const panels = new Set([0xfff9e7, 0xdadcd4, 0x879592, 0x309960, 0x187357, 0x80ce6b]);
     function visible(sprite: PixelBuffer) {
       let count = 0;
@@ -45,10 +44,10 @@ describe('rear running stride', () => {
         const half = beat < 0 ? 0 : beat % 2;
         const q = matchPose(runner.look, picture, half);
         expect(q.carry.wrist[0]).toBeGreaterThan(q.carry.elbow[0]);
-        const tip = visible(drawFrame(runner, picture, half, size));
-        const front = visible(drawFrame(runner, { ...picture, facing: 'front' }, half, size));
-        expect(tip, `${build} at ${size}px, beat ${beat}`).toBeGreaterThan(0);
-        expect(tip).toBeLessThan(front * .75);
+        for (const facing of ['front', 'side', 'back'] as const) {
+          const count = visible(drawFrame(runner, { ...picture, facing }, half, size));
+          expect(count > 0, `${build} ${facing} at ${size}px, beat ${beat}`).toBe(facing !== 'back');
+        }
       }
     }
   });
