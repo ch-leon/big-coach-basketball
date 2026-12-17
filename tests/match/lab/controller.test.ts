@@ -1,7 +1,8 @@
 // tests/match/lab/controller.test.ts — lab state without a DOM (BAK-207 §4):
 // URL hash ↔ params, play/pause/step/scrub, Flag codes that replay.
 import { describe, it, expect } from 'vitest';
-import { LabController, isLabHash, knobsText, labHash, parseKnobs, parseLabHash } from '../../../src/match/lab/controller';
+import { LabController, isLabHash, labHash, parseLabHash } from '../../../src/match/lab/controller';
+import { knobsText, parseKnobs } from '../../../src/match/lab/runControl';
 import { decodeFlag } from '../../../src/match/core/flag';
 import { replayTo, type MatchSim } from '../../../src/match/core/engine';
 import type { Snapshot } from '../../../src/match/core/snapshot';
