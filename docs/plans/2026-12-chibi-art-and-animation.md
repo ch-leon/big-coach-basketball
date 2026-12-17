@@ -25,6 +25,14 @@ Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** art
 | Identity | Grounds [#1553](https://github.com/ch-leon/nrl-sim/pull/1553), training [#1554](https://github.com/ch-leon/nrl-sim/pull/1554) and the Art Lab portrait comparison [#1560](https://github.com/ch-leon/nrl-sim/pull/1560). | Follow the ten Week 5 players in motion. [#1587](https://github.com/ch-leon/nrl-sim/pull/1587) is on main and puts the portrait comparison in the actual squad screens. |
 | Strips and cost | The trial keeps the existing kit resolver and drawing budget. Strip and rear number checks [#1558](https://github.com/ch-leon/nrl-sim/pull/1558) are on main. | Optional head reuse [#1559](https://github.com/ch-leon/nrl-sim/pull/1559) is on main. Review the club and kit comparison in [#1590](https://github.com/ch-leon/nrl-sim/pull/1590). Check difficult pairs in motion and measure a second fixture on a phone. |
 
+### Review match atmosphere
+
+**17 December · [#1613](https://github.com/ch-leon/nrl-sim/issues/1613).** Both match views share the mown pitch, worn goal mouths, cast shadows and weather. Look for a firm contact patch beneath each player, longer shadows at dusk and softer shadows under the floodlights. Check dark kits against the near touchline on a wet night.
+
+Use Reapers v Wolves, seed 1, with the same camera and tuning on both builds. Compare tick 2194 in clear weather, tick 354 in rain and tick 165 in wind. The lab defaults to daylight. For dusk and night, use a fixture with that lighting or select the lighting in a capture harness. Keep the same time of day for each pair.
+
+On a small phone, track the ball through the rain and check for shimmering grass during pans. Repeat with reduced motion. Splashes and leaf spin should stop, with fewer and slower airborne particles. WebKit, device performance and the wider crowd pass remain open.
+
 ### Squad portrait review
 
 In a developer build (portrait trial from [#1587](https://github.com/ch-leon/nrl-sim/pull/1587), on main), open a career, then reload it with `?portraitTrial=chibi`. Check List, Cards and a player’s details. The portrait switch works independently of `artTrial`. Removing the query restores the original art. The portrait CI shard captures six name-hidden views under `webkit/squad-cards/portraits-*.png`.

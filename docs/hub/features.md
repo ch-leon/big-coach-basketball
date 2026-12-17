@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Match atmosphere.** Look for worn grass in front of the posts, long shadows at dusk and pools of floodlight at night. Rain splashes under the players and leaves turn in the wind. Reduced motion removes the splashes and leaf spin. [Match atmosphere #1613](https://github.com/ch-leon/nrl-sim/issues/1613)
+
 - **Flat chat.** A player with Jets II or III brings a special too. With the ball on any tackle but the last, tap his face in the Specials row: at the next play-the-ball his tank fills, a blown tank clears, and for the rest of the set he can sprint twice as long. The dummy-half throws the next pass straight to him, and he busts tackles more often for the rest of the set: his first tackle with Jets II, every tackle with Jets III. It comes off on his line break, his try or 20 m on one carry ("Flat chat: gone, 42 m"). Rivals' flyers go flat chat when they have room. [#1581](https://github.com/ch-leon/nrl-sim/issues/1581)
 
 - **Call Posts charge.** A prop with Wrecking Ball II or III brings a special into the match. With the ball near the posts, the COACH tray shows his face in a Specials row: tap it and the short ball goes to him at the next play-the-ball, once a half. Leave it and he calls it himself late in the half. Rivals' props call theirs too. Whenever one fires his card slides in from the side with one of Mick's lines, and the tag over COACH says how it went. [#1580](https://github.com/ch-leon/nrl-sim/issues/1580)
