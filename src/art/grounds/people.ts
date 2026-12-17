@@ -1,45 +1,39 @@
-// src/art/grounds/people.ts — squad players, staff and fans for the grounds (#23).
-//
-// Staff and fans use the manager's recoloured walk cycle. Players share the walk
-// cycle and get their own head and kit details at grounds scale. One strip atlas
-// per look (4 dirs × idle + 4 walk frames), plus a few tiny props and emotes.
-// Pure and Phaser-free — the scene uploads the buffers.
+// Squad players, staff and supporters. Look keys share a bounded strip atlas.
 import { PixelBuffer, mix, shade } from '../pixel';
 import type { Kit } from '../match/kit';
 import { LOOKS, lookForPlayer } from '../match/players';
 import { appearanceFor } from '../prototype/player';
-import { CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W, CHAR_WALK_FRAMES, MANAGER_COLORS as M, charFrame, type CharDir } from './manager';
+import {
+  CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W, CHAR_WALK_FRAMES, facesCamera, figureFrame,
+  type CharDir, type FigureFrame, type FigureLook,
+} from './figure';
+import { managerHead } from './manager';
 import { groundsPlayerHead, type GroundsPlayerHead } from './playerHead';
 
-export type PersonKind = 'player' | 'coach' | 'physio' | 'groundskeeper' | 'fan';
+export type PersonKind = Exclude<FigureLook['role'], 'manager'>;
 
-export interface PersonLook {
-  skin: number;
+export interface PersonLook extends FigureLook {
+  role: PersonKind;
   hair: number;
-  shirt: number;
-  shirtShade: number;
-  trim: number;
-  legs: number;
-  legsShade: number;
-  player?: Omit<GroundsPlayerHead, 'skin' | 'hair'> & Pick<Kit, 'pattern' | 'sock' | 'sockHoop'> & { boots: number };
+  player?: Omit<GroundsPlayerHead, 'skin' | 'hair'> & NonNullable<FigureLook['player']>;
 }
 
-/** Frames per direction in a person atlas: idle + the walk cycle. */
-export const PERSON_FRAMES_PER_DIR = 1 + CHAR_WALK_FRAMES;
+/** One standing frame, four walk frames, a blink and one working gesture. */
+export const PERSON_FRAMES: readonly FigureFrame[] = [null, 0, 1, 2, 3, 'blink', 'work'];
+export const PERSON_FRAMES_PER_DIR = PERSON_FRAMES.length;
 
 const STAFF = {
-  coach: { shirt: 0x2f6f9f, trim: 0xf7f4ec, legs: 0x2b3249 },
-  physio: { shirt: 0xf2f2ee, trim: 0x2aa198, legs: 0x3b6e8f },
-  groundskeeper: { shirt: 0xe8742a, trim: 0xf4d03f, legs: 0x8a7a52 },
+  coach: { shirt: 0x4a769b, trim: 0xc4b880, legs: 0x404b67 },
+  physio: { shirt: 0xe1e7df, trim: 0x408b83, legs: 0x3b6e8f },
+  groundskeeper: { shirt: 0xd67a3d, trim: 0xe8cf6c, legs: 0x746954 },
 } as const;
 
-/** Look for one person. `key` is the appearance key (or id/name), or a stable fan or staff key. */
-export function personLook(kind: PersonKind, key: string, kit: Kit): PersonLook {
-  if (kind === 'player') {
+/** Stable player appearance or one of a bounded set of staff and fan looks. */
+export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook {
+  if (role === 'player') {
     const { skin, hair, head, beard, facialHair, headwear, boots } = appearanceFor(key);
     return {
-      skin,
-      hair,
+      role, skin, hair,
       shirt: kit.jersey,
       shirtShade: kit.jerseyShade,
       trim: kit.trim,
@@ -51,25 +45,26 @@ export function personLook(kind: PersonKind, key: string, kit: Kit): PersonLook 
       },
     };
   }
-  const base = LOOKS[lookForPlayer(key)] ?? LOOKS[0]!;
-  if (kind === 'fan') {
-    // Supporters wear the club colours, some the trim colour as the main shirt.
-    const trimShirt = lookForPlayer(`${key}/shirt`) % 3 === 0;
-    const shirt = trimShirt ? kit.trim : kit.jersey;
+  const index = lookForPlayer(key);
+  const base = LOOKS[index] ?? LOOKS[0]!;
+  if (role === 'fan') {
+    // One clothing cut and palette per profile index, even across a long queue.
+    const trimShirt = index % 3 === 0;
     return {
+      role,
       skin: base.skin,
       hair: base.hair,
-      shirt,
+      shirt: trimShirt ? kit.trim : kit.jersey,
       shirtShade: trimShirt ? kit.trimShade : kit.jerseyShade,
       trim: trimShirt ? kit.jersey : kit.trim,
-      legs: 0x3f5f8a,
-      legsShade: shade(0x3f5f8a, 0.72),
+      legs: 0x4f6582,
+      legsShade: 0x39465e,
+      supporter: index % 2 ? 'cap' : 'scarf',
     };
   }
-  const s = STAFF[kind];
+  const s = STAFF[role];
   return {
-    skin: base.skin,
-    hair: base.hair,
+    role, skin: base.skin, hair: base.hair,
     shirt: s.shirt,
     shirtShade: shade(s.shirt, 0.78),
     trim: s.trim,
@@ -78,112 +73,51 @@ export function personLook(kind: PersonKind, key: string, kit: Kit): PersonLook 
   };
 }
 
-/** Stable texture key for a look — equal looks share one atlas. */
+/** Stable texture key for a look. Equal looks share one atlas. */
 export function personKey(look: PersonLook): string {
   const h = (n: number) => n.toString(16);
   const palette = [look.skin, look.hair, look.shirt, look.shirtShade, look.trim, look.legs, look.legsShade].map(h);
   const p = look.player;
-  return ['life', ...palette, ...(p ? [
+  return ['life', look.role, look.supporter ?? '', ...palette, ...(p ? [
     p.head, p.beard ? 'beard' : 'shaven', p.facialHair ?? 'clean', p.headwear?.kind ?? 'bare',
     p.headwear ? h(p.headwear.color) : 'none', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
   ] : [])].join('-');
 }
 
-function swapMap(look: PersonLook): Map<number, number> {
-  return new Map<number, number>([
-    [M.hairDark, shade(look.hair, 0.7)],
-    [M.hairMid, look.hair],
-    [M.hairLight, mix(look.hair, 0xffffff, 0.22)],
-    [M.skin, look.skin],
-    [M.skinShade, shade(look.skin, 0.86)],
-    [M.shirt, look.shirt],
-    [M.shirtShade, look.shirtShade],
-    [M.trim, look.trim],
-    [M.trousers, look.legs],
-    [M.trousersShade, look.legsShade],
-  ]);
-}
-
-/** Recolour every opaque pixel of `src` through `map` (alpha preserved). */
-function swapColors(src: PixelBuffer, map: Map<number, number>): PixelBuffer {
-  const out = new PixelBuffer(src.w, src.h);
-  out.data.set(src.data);
-  for (let i = 0; i < out.data.length; i += 4) {
-    if ((out.data[i + 3] ?? 0) === 0) continue;
-    const c = ((out.data[i] ?? 0) << 16) | ((out.data[i + 1] ?? 0) << 8) | (out.data[i + 2] ?? 0);
-    const to = map.get(c);
-    if (to === undefined) continue;
-    out.data[i] = (to >> 16) & 0xff;
-    out.data[i + 1] = (to >> 8) & 0xff;
-    out.data[i + 2] = to & 0xff;
+function personHead(look: PersonLook, front: boolean, blink: boolean): PixelBuffer {
+  if (look.role === 'coach') return managerHead(front, blink, look.skin);
+  if (look.player) {
+    return groundsPlayerHead({ ...look.player, skin: look.skin, hair: look.hair }, front, look.trim, blink);
   }
-  return out;
+  const cap = look.role === 'groundskeeper' ? 0x696b38 :
+    look.supporter === 'cap' ? mix(look.trim, 0x344451, 0.3) : undefined;
+  return groundsPlayerHead({
+    skin: look.skin, hair: look.hair, beard: false, head: look.role === 'physio' ? 'ponytail' : 'short',
+    ...(cap === undefined ? {} : { headwear: { kind: 'cap', color: cap } }),
+  }, front, look.trim, blink);
 }
 
-function jerseyTrim(pattern: Kit['pattern'], x: number, y: number, front: boolean): boolean {
-  switch (pattern) {
-    case 'v': return front && ((y === 14 && (x === 5 || x === 10)) || (y === 15 && (x === 6 || x === 9)) || (y === 16 && (x === 7 || x === 8)));
-    case 'hoops': return y === 14 || y === 16;
-    case 'stripes': return x === 5 || x === 9;
-    case 'sleeves': return x <= 4 || x >= 11;
-    case 'plain': return false;
-  }
-}
-
-function playerFrame(look: PersonLook, player: NonNullable<PersonLook['player']>, dir: CharDir, frame: number | null,
-    map: Map<number, number>, head: PixelBuffer): PixelBuffer {
-  const src = charFrame(dir, frame);
-  const out = new PixelBuffer(CHAR_W, CHAR_H);
-  const bob = frame === 1 || frame === 3 ? -1 : 0;
-  const front = dir === 'e' || dir === 's';
-  const left = dir === 's' || dir === 'w';
-  for (let y = 12 + bob; y < CHAR_H; y++) {
-    for (let x = 0; x < CHAR_W; x++) {
-      const { color, alpha } = src.get(x, y);
-      if (alpha === 0) continue;
-      const col = left ? CHAR_W - 1 - x : x;
-      const row = y - bob;
-      const shirt = color === M.shirt || color === M.shirtShade;
-      const shorts = color === M.trousers || color === M.trousersShade;
-      let ink = map.get(color) ?? color;
-      if (shirt && jerseyTrim(player.pattern, col, row, front)) ink = look.trim;
-      if (shorts && row >= 19) {
-        const sock = row === 19 ? player.sockHoop : player.sock;
-        ink = color === M.trousersShade ? shade(sock, 0.72) : sock;
-      }
-      out.set(x, y, ink, alpha / 255);
-    }
-  }
-  out.blit(head, 0, bob);
-  return out;
-}
-
-/** Atlas frame name: `<dir>i` (idle) or `<dir><0..3>` (walk). */
-export function personFrameName(dir: CharDir, frame: number | null): string {
+export function personFrameName(dir: CharDir, frame: FigureFrame): string {
   return `${dir}${frame === null ? 'i' : frame}`;
 }
 
 /** Left edge of a frame in the strip atlas. */
-export function personFrameX(dir: CharDir, frame: number | null): number {
-  const d = CHAR_DIRS.indexOf(dir);
-  return (d * PERSON_FRAMES_PER_DIR + (frame === null ? 0 : 1 + frame)) * CHAR_W;
+export function personFrameX(dir: CharDir, frame: FigureFrame): number {
+  const offset = typeof frame === 'number' ? 1 + frame :
+    frame === 'blink' ? 1 + CHAR_WALK_FRAMES : frame === 'work' ? 2 + CHAR_WALK_FRAMES : 0;
+  return (CHAR_DIRS.indexOf(dir) * PERSON_FRAMES_PER_DIR + offset) * CHAR_W;
 }
 
-/** One person's strip atlas (CHAR_W × CHAR_H cells). */
+/** One person's strip atlas (16×28 cells). */
 export function personAtlas(look: PersonLook): PixelBuffer {
-  const map = swapMap(look);
-  if (look.player) {
-    map.set(M.shoe, look.player.boots);
-    map.set(M.shoeHighlight, mix(look.player.boots, 0xffffff, 0.32));
-  }
   const atlas = new PixelBuffer(CHAR_W * CHAR_DIRS.length * PERSON_FRAMES_PER_DIR, CHAR_H);
+  const front = personHead(look, true, false);
+  const blink = personHead(look, true, true);
+  const back = personHead(look, false, false);
   for (const dir of CHAR_DIRS) {
-    const head = look.player && groundsPlayerHead({ ...look.player, skin: look.skin, hair: look.hair }, dir, look.trim);
-    const frames: (number | null)[] = [null];
-    for (let f = 0; f < CHAR_WALK_FRAMES; f++) frames.push(f);
-    for (const f of frames) {
-      const src = look.player && head ? playerFrame(look, look.player, dir, f, map, head) : swapColors(charFrame(dir, f), map);
-      atlas.blit(src, personFrameX(dir, f));
+    for (const f of PERSON_FRAMES) {
+      const head = facesCamera(dir) ? (f === 'blink' ? blink : front) : back;
+      atlas.blit(figureFrame(look, dir, f, head), personFrameX(dir, f));
     }
   }
   return atlas;
