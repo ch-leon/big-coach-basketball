@@ -27,6 +27,9 @@ const rearSwing = [
   [14, 18, 16, 25], [16, 15, 14, 26], [17, 10, 12, 24], [16, 13, 13, 26],
   [14, 17, 16, 25], [11, 20, 17, 21], [9, 18, 16, 12], [9, 16, 15, 5],
 ] as const;
+// The tucked elbow comes back as the free hand drives forward. It settles
+// behind the ribs on the other half of the stride.
+const backswing = [1, .9, .65, .35, .1, 0, 0, 0, .1, .35, .65, .9] as const;
 const swing = [
   [11, 20, 23, 3], [9, 21, 24, 11], [4, 21, 19, 17], [-5, 21, 8, 23],
   [-13, 17, -1, 23], [-18, 11, -11, 22], [-20, 7, -15, 22], [-18, 11, -11, 22],
@@ -82,6 +85,7 @@ export function carryStride(a: ChibiLook, facing: Facing, frame: number, buildMo
   const carryingShoulder = sum(neck, side ? -8 : -20 - w - twist, 9);
   return {
     hip, neck, centre, near: leg(true), far: leg(false), twist,
+    ...(back && { backswing: backswing[k] }),
     ...(!a.reference && (a.head === 'ponytail' || a.head === 'mullet') && { hairSway: hairSway[u] }),
     carry: back ? rearGrip(carryingShoulder, centre) : {
       shoulder: carryingShoulder,

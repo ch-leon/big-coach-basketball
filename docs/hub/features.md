@@ -71,7 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Recognise a runner.** In the chibi trials, players carry their squad portrait expression onto the pitch. A call, celebration or tackle changes it for the moment. Watch for the different scrum-cap panels, swinging ponytails and broader shoulders of stocky forwards. When a runner turns upfield, watch the studs lift off the turf. The ball stays tucked against his chest and comes back into view when he turns. [#1401](https://github.com/ch-leon/nrl-sim/issues/1401)
+- **Recognise a runner.** In the chibi trials, players carry their squad portrait expression onto the pitch. A call, celebration or tackle changes it for the moment. Watch for the different scrum-cap panels, swinging ponytails and broader shoulders of stocky forwards. When a runner turns upfield, watch his studs lift off the turf and his carrying elbow swing back as the opposite hand rises. The ball stays tucked against his chest and comes back into view when he turns. [#1401](https://github.com/ch-leon/nrl-sim/issues/1401)
 
 - **Call Posts charge.** A prop with Wrecking Ball II or III brings a special into the match. With the ball near the posts, the COACH tray shows his face in a Specials row: tap it and the short ball goes to him at the next play-the-ball, once a half. Leave it and he calls it himself late in the half. Rivals' props call theirs too. Whenever one fires his card slides in from the side with one of Mick's lines, and the tag over COACH says how it went. [#1580](https://github.com/ch-leon/nrl-sim/issues/1580)
 

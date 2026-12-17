@@ -304,6 +304,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   groundLeg(q, p, beat);
   // A jog has a shorter arm swing as well as a shorter leg swing.
   if (running && pace < 1) {
+    if (q.backswing) q.backswing *= pace;
     const arm = q.free;
     arm.elbow = blend(sum(arm.shoulder, 3, 17), arm.elbow, pace);
     arm.wrist = blend(sum(arm.shoulder, 5, 29), arm.wrist, pace);
@@ -421,6 +422,7 @@ function fatigue(q: CarryPose, p: PitchPicture, running: boolean) {
       p.movement === 'cutBack' || (!blowing && p.action !== 'idle' && p.action !== 'run' && p.action !== 'carry')) return;
 
   const spent = level === 2;
+  if (q.backswing) q.backswing *= spent ? .65 : .85;
   const breath = running ? 0 : (blowing || p.action === 'idle' ? p.frame % 2 : Number(!!p.breathe));
   q.effort = !spent ? 'tired' : blowing && breath ? 'exhale' : 'spent';
   const side = p.facing === 'side';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../../src/art/match/kit';
 import { CENTRE, FOOT, WIDTH } from '../../../src/art/prototype/player';
 import { referenceLook } from '../../../src/labs/art/chibi/identity';
-import type { PixelBuffer } from '../../../src/labs/art/chibi/ink';
+import { palette, type PixelBuffer } from '../../../src/labs/art/chibi/ink';
 import { carryStride, STRIDE_FRAMES } from '../../../src/labs/art/chibi/stride';
 import { drawFrame, uniform } from '../../../src/labs/art/trial/frame';
 import { movement } from '../../../src/labs/art/trial/plant';
@@ -49,6 +49,33 @@ describe('rear running stride', () => {
           expect(count > 0, `${build} ${facing} at ${size}px, beat ${beat}`).toBe(facing !== 'back');
         }
       }
+    }
+  });
+
+  it('shows the carrying elbow as the free hand drives up, then hides it on the other step', () => {
+    const skin = new Set(palette(look, kit).skin);
+    for (const size of [44, 88] as const) {
+      function elbowPixels(strideFrame: number) {
+        const sprite = drawFrame(player, { ...rear, strideFrame }, 0, size);
+        const scale = size / WIDTH;
+        let visible = 0;
+        // Below the sleeve and above the shorts on the carrying side.
+        for (let y = 20 * scale; y < 24 * scale; y++) for (let x = 0; x < CENTRE * scale; x++) {
+          if (skin.has(sprite.get(x, y).color)) visible++;
+        }
+        return visible;
+      }
+      expect(elbowPixels(0)).toBeGreaterThan(elbowPixels(1));
+      expect(elbowPixels(3)).toBe(0);
+      expect(elbowPixels(-1)).toBe(0);
+    }
+    const sprint = matchPose(look, { ...rear, strideFrame: 0 }, 0);
+    const jog = matchPose(look, { ...rear, strideFrame: 6 }, 0);
+    const tired = matchPose(look, { ...rear, strideFrame: 0, tired: 2 }, 0);
+    for (const slower of [jog, tired]) {
+      expect(slower.backswing).toBeLessThan(sprint.backswing!);
+      expect(slower.carry.wrist).toEqual(sprint.carry.wrist);
+      expect(slower.centre).toEqual(sprint.centre);
     }
   });
 

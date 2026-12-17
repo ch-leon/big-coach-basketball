@@ -185,10 +185,15 @@ function armBrush(b: PixelBuffer, p: P, q: P, a: ChibiLook) {
   return bone(b, p, q, 21, shoulder, width);
 }
 
-/** The far shoulder rolls forward and up as the ball comes across the chest. */
-export function tuckedSleeve(b: PixelBuffer, shoulder: P, c: Colour, a: ChibiLook) {
-  const [x, y] = shoulder;
-  sleeve(armBrush(b, [x - 4, y - 2], [x + 8, y + 15], a), c);
+/** Draw behind the shirt so its side masks the elbow as it swings forward.
+ * The elbow drops mid-swing and rises again as it comes towards the camera. */
+export function tuckedArm(b: PixelBuffer, arm: { shoulder: P; wrist: P }, c: Colour, a: ChibiLook, swing = 0) {
+  const [x, y] = arm.shoulder;
+  const top: P = [x - 4, y - 2 + 3 * swing];
+  const elbow: P = [x + 8 - 20 * swing, y + 15 + 10 * swing * (1 - swing)];
+  if (!swing) return sleeve(armBrush(b, top, elbow, a), c);
+  forearm(b, elbow, arm.wrist, c, a);
+  upperArm(b, top, elbow, c, a);
 }
 
 export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: ChibiLook) {

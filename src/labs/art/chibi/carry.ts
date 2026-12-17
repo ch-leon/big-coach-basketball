@@ -9,7 +9,7 @@ import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
 import { referenceLook, type Carrier, type ChibiLook } from './identity';
 import { jersey } from './jersey';
-import { callingHand, distant, fist, forearm, leg, pointingHand, tuckedSleeve, turn, upperArm, type Leg } from './limbs';
+import { callingHand, distant, fist, forearm, leg, pointingHand, tuckedArm, turn, upperArm, type Leg } from './limbs';
 import { littleHead } from './mini';
 import { reduce } from './scale';
 
@@ -56,6 +56,7 @@ export type CarryPose = ReturnType<typeof stance> & {
   /** Accessories sit above the jersey and under the gripping hand. */
   equipment?: (out: PixelBuffer) => void;
   twist?: number;
+  backswing?: number;
   freeAngle?: number;
   nearAngle?: number;
   nearHand?: 'fist' | 'palm';
@@ -197,9 +198,9 @@ export function drawCarry(a: ChibiLook, {
   f(c.pants[2], -w + 5, -4, w - 3, -4, w - 2, 5, 9, 9, -9, 8);
   leg(lower, near, c, a, true);
   if (reverseLegs) out.blit(reflected(lower), 2 * X - out.w, 0);
-  // The carrying arm folds across the chest, out of sight behind the shirt.
+  // Keep the grip behind the shirt. Only the returning elbow clears the ribs.
   const tucked = facing === 'back' && possession && !pose?.nearHand;
-  if (tucked) tuckedSleeve(out, carry.shoulder, c, a);
+  if (tucked) tuckedArm(out, carry, c, a, pose?.backswing);
   jersey(out, hip, neck, c, a, facing, pose?.twist, pose?.tilt);
   if (pose?.tilt && facing === 'back' && a.number !== undefined) {
     tiltedNumber(out, [(neck[0] + hip[0]) / 2, (neck[1] + hip[1]) / 2], a.number, c.top[2], left, pose.tilt);
