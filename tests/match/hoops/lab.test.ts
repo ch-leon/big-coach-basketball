@@ -5,9 +5,12 @@ import { decodeFlag } from '../../../src/match/core/flag';
 import { replayTo } from '../../../src/match/core/engine';
 import { HoopLabController, hoopLabHash, isHoopLabHash, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import { hoopsFactory } from '../../../src/match/hoops/sim';
-import { sheetForId } from '../../../src/match/hoops/sheets';
+import { labSides } from '../../../src/match/hoops/sheets';
 
-const at = (seed: number, tick: number, home = 'red', away = 'blue') => replayTo(hoopsFactory(sheetForId(home), sheetForId(away)), seed, tick);
+const at = (seed: number, tick: number, home = 'red', away = 'blue') => {
+  const t = labSides(home, away);
+  return replayTo(hoopsFactory(t.home, t.away), seed, tick);
+};
 
 describe('hoops lab controller', () => {
   it('plays, pauses and steps', () => {
@@ -54,6 +57,19 @@ describe('hoops lab controller', () => {
     expect(c.runner.cur).toEqual(at(7, 120, 'red', 'blue72'));
     expect(c.hash(true)).toBe('#hooplab?seed=7&home=red&away=blue72&tick=120&knobs=shot.three%3A40');
     expect(c.hash()).toBe('#hooplab?seed=7&home=red&away=blue72&knobs=shot.three%3A40');
+  });
+
+  it('the address it writes on opening keeps the loaded tick, as the rugby league lab does', () => {
+    const c = new HoopLabController(parseHoopLabHash('#hooplab?seed=7&tick=120'));
+    expect(c.tick).toBe(120);
+    expect(c.address()).toBe('#hooplab?seed=7&home=red&away=blue&tick=120');
+    // Copied while paused there, it reopens on the same picture.
+    const again = new HoopLabController(parseHoopLabHash(c.address()));
+    expect(again.runner.cur).toEqual(c.runner.cur);
+    // A Flag code becomes its seed, teams and tick.
+    const flagged = new HoopLabController(parseHoopLabHash(`#hooplab?flag=${encodeURIComponent(c.flag(''))}`));
+    expect(flagged.address()).toBe('#hooplab?seed=7&home=red&away=blue&tick=120');
+    expect(new HoopLabController(parseHoopLabHash('#hooplab?seed=7')).address()).toBe('#hooplab?seed=7&home=red&away=blue');
   });
 
   it('a Flag code rebuilds the same moment, teams and rating included', () => {

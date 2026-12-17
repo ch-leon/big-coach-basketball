@@ -103,6 +103,17 @@ outcome yet, the sim shows the nearest one it has.
 | `sheet.spread` | 8 | A shown stat is the side's rating ± up to this. |
 | `sheet.hiddenLow` | 35 | Hidden stats are rolled from this … |
 | `sheet.hiddenHigh` | 50 | … to this (open decision O7's recommendation). |
+| `sheet.numberPool` | 55 | Shirt numbers are drawn from 1 to this. The away side never takes a number the home side wears, so all ten on court differ. |
+| `heights.pg.low` | 178 | Point guard height band, cm (§3.1) … |
+| `heights.pg.high` | 191 | … to this. |
+| `heights.sg.low` | 185 | Shooting guard. |
+| `heights.sg.high` | 198 | |
+| `heights.sf.low` | 193 | Small forward. |
+| `heights.sf.high` | 203 | |
+| `heights.pf.low` | 198 | Power forward. |
+| `heights.pf.high` | 208 | |
+| `heights.c.low` | 203 | Centre. |
+| `heights.c.high` | 216 | |
 | `height.pointsPer5cm` | 4 | Each 5 cm of height edge in a contest is worth this many stat points (§3.2). |
 | `height.reference` | 200 | The height a rebounder's height edge is counted from (it cancels between two men). |
 
@@ -219,7 +230,7 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
 | `decide.evPower` | 3 | How sharply a better shot is preferred. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
-| `decide.forceShot` | 10 | M1's stand-in for the shot clock: after this long in the half court he shoots, late. |
+| `decide.forceShot` | 10 | M1's stand-in for the shot clock: after this long in the half court he shoots, late. When no option has any weight he holds the ball and looks again until then. |
 
 ## Spots and defence
 

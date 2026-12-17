@@ -6,7 +6,7 @@
 import type { Runner } from '../../core/engine';
 import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams, type RunPoint } from '../../lab/runControl';
 import { hoopsFactory } from '../sim';
-import { sheetForId } from '../sheets';
+import { labSides } from '../sheets';
 import type { HoopsSnapshot } from '../snapshot';
 
 export const HOOPLAB_HASH = '#hooplab';
@@ -40,7 +40,8 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
   readonly params: HoopLabParams;
 
   constructor(params: HoopLabParams, onStep?: (runner: Runner<HoopsSnapshot>) => void) {
-    super(hoopsFactory(sheetForId(params.home), sheetForId(params.away)), params.seed, params, onStep);
+    const sides = labSides(params.home, params.away);
+    super(hoopsFactory(sides.home, sides.away), params.seed, params, onStep);
     this.params = { ...params };
     if (params.tick > 0) this.runner.seek(params.tick);
   }
@@ -48,6 +49,15 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
   override reseed(seed: number): void {
     this.params.seed = seed;
     super.reseed(seed);
+  }
+
+  /**
+   * The address the lab writes when it opens: the loaded seed, teams, knobs and tick, as the
+   * rugby league lab does (boot.ts writes `labHash(params)` once, tick and all). A Flag
+   * code becomes its seed, teams and tick. Copied while paused there, it reopens there.
+   */
+  address(): string {
+    return hoopLabHash(this.params);
   }
 
   /** The URL hash that reopens the lab on these teams and seed (and this tick). */

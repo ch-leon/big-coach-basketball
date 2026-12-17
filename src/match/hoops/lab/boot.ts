@@ -38,7 +38,7 @@ export function bootHoopLab(): void {
     panel?.destroy();
     const p = new HoopLabPanel(ctrl, { restart: start, notify });
     panel = p;
-    history.replaceState(null, '', ctrl.hash());
+    history.replaceState(null, '', ctrl.address());
     const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => p.place(l) };
     if (!game) {
       game = new Phaser.Game({

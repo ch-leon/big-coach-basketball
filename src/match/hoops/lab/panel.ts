@@ -3,7 +3,7 @@
 // Flag and load a code). Thin: the state is HoopLabController's. It takes the panel
 // rectangle the layout gives it, below the court upright and beside it on its side.
 import { button, el, mount } from '../../../ui/dom';
-import { RUN_SPEEDS } from '../../core/engine';
+import { RUN_SPEEDS, TICK_S } from '../../core/engine';
 import { decodeFlag } from '../../core/flag';
 import type { HoopLabController, HoopLabParams } from './controller';
 import type { HoopsLayout } from '../view/layout';
@@ -24,6 +24,7 @@ export class HoopLabPanel {
   private readonly readout: HTMLElement;
   private readonly scrub: HTMLInputElement;
   private readonly speedBtns: HTMLButtonElement[];
+  private readonly hint: HTMLElement;
   private scrubbing = false;
   private lastLen = -1;
   private lastTick = -1;
@@ -87,7 +88,7 @@ export class HoopLabPanel {
       this.scrub,
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row' }, codeIn, load),
-      el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M1 · ${ctrl.runner.cur.possessions} possessions · ⚑ what you can't follow` }),
+      (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M1 · ${ctrl.runner.cur.possessions} possessions · ⚑ what you can't follow` })),
     );
     mount(this.root);
     this.sync();
@@ -101,6 +102,7 @@ export class HoopLabPanel {
     s.width = `${l.panel.w}px`;
     s.height = `${l.panel.h}px`;
     s.fontSize = `${l.panelPx}px`;
+    this.hint.style.fontSize = `${l.hintPx}px`;
   }
 
   /** Refresh readouts (every frame). */
@@ -111,7 +113,7 @@ export class HoopLabPanel {
     for (const b of this.speedBtns) b.toggleAttribute('data-active', Number(b.getAttribute('data-speed')) === r.speed);
     if (r.tick !== this.lastTick) {
       this.lastTick = r.tick;
-      this.readout.textContent = `${(r.tick / 20).toFixed(1)}s`;
+      this.readout.textContent = `${(r.tick * TICK_S).toFixed(1)}s`;
       if (!this.scrubbing) {
         this.scrub.max = String(Math.max(1, r.maxTick));
         this.scrub.value = String(r.tick);
@@ -162,6 +164,6 @@ function ensureStyles(): void {
 .hl-input { font: inherit; border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }
 .hl-seed { width: 6em; }
 .hl-code { flex: 1 1 8em; }
-.hl-hint { color: #8a96b8; font-size: 0.9em; }`;
+.hl-hint { color: #8a96b8; }`;
   document.head.appendChild(style);
 }

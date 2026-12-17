@@ -34,14 +34,11 @@ export interface HoopsTeamSheet {
   players: HoopsPlayerSheet[];
 }
 
-/** Height bands by position, cm (§3.1). */
-export const HEIGHT_BAND: Readonly<Record<Position, readonly [number, number]>> = {
-  PG: [178, 191],
-  SG: [185, 198],
-  SF: [193, 203],
-  PF: [198, 208],
-  C: [203, 216],
-};
+/** Height band by position, cm (§3.1): the `heights.<pos>` knobs. */
+export function heightBand(pos: Position): readonly [number, number] {
+  const b = HOOPS.heights[pos.toLowerCase() as Lowercase<Position>];
+  return [b.low, b.high];
+}
 
 /** The four stats each group shows (§3.3); the other two are hidden. */
 const SHOWN: Readonly<Record<Position, readonly StatKey[]>> = {
@@ -74,14 +71,19 @@ function makePlayer(rng: Rng, pos: Position, rating: number, num: number, name: 
   for (const k of STATS) {
     stats[k] = SHOWN[pos].includes(k) ? clampStat(rating + rng.int(-s.spread, s.spread)) : rng.int(s.hiddenLow, s.hiddenHigh);
   }
-  const [lo, hi] = HEIGHT_BAND[pos];
+  const [lo, hi] = heightBand(pos);
   return { name, num, pos, heightCm: rng.int(lo, hi), stats };
 }
 
-/** A lab side: the same id and rating always make the same five. */
-export function labTeam(id: string, rating = 60, name = labTeamName(id)): HoopsTeamSheet {
+/**
+ * A lab side: the same id and rating always make the same five. Shirt numbers come
+ * from 1 to `sheet.numberPool`, never one in `avoid` (the other side's), so no two
+ * men on court wear the same number.
+ */
+export function labTeam(id: string, rating = HOOPS.stat.baseline, name = labTeamName(id), avoid: ReadonlySet<number> = new Set()): HoopsTeamSheet {
   const rng = makeRng(hashId(`${id}:${rating}`));
-  const nums = rng.shuffle(Array.from({ length: 55 }, (_, i) => i + 1)).slice(0, 5);
+  const pool = Array.from({ length: Math.max(10, Math.round(HOOPS.sheet.numberPool)) }, (_, i) => i + 1);
+  const nums = rng.shuffle(pool).filter((n) => !avoid.has(n)).slice(0, 5);
   const used = new Set<string>();
   const players = POSITIONS.map((pos, i) => {
     let n = '';
@@ -98,20 +100,26 @@ export function labTeamName(id: string): string {
   return id.charAt(0).toUpperCase() + id.slice(1);
 }
 
-/** A lab team id may carry its rating: `red`, `blue72`. Default 60. */
+/** A lab team id may carry its rating (1 to 100): `red`, `blue72`. Default `stat.baseline`. */
 export function parseTeamId(id: string): { id: string; rating: number } {
   const m = /^(.*?)(\d{1,3})$/.exec(id);
   if (m && m[1]) {
     const r = Number(m[2]);
     if (r >= 1 && r <= 100) return { id: m[1], rating: r };
   }
-  return { id, rating: 60 };
+  return { id, rating: HOOPS.stat.baseline };
 }
 
 /** The lab sheet for a team id from the URL or a Flag code. */
-export function sheetForId(id: string): HoopsTeamSheet {
+export function sheetForId(id: string, avoid?: ReadonlySet<number>): HoopsTeamSheet {
   const t = parseTeamId(id);
-  return labTeam(t.id, t.rating);
+  return labTeam(t.id, t.rating, labTeamName(t.id), avoid);
+}
+
+/** Both lab sides from their ids: the away side's numbers keep clear of the home side's. */
+export function labSides(home: string, away: string): { home: HoopsTeamSheet; away: HoopsTeamSheet } {
+  const h = sheetForId(home);
+  return { home: h, away: sheetForId(away, new Set(h.players.map((p) => p.num))) };
 }
 
 // Derived ratings (§3.2), without height: height is a difference between two players, applied in the contest.

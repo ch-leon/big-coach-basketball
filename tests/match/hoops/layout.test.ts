@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../../src/match/core/vec';
 import { HoopsSim } from '../../../src/match/hoops/sim';
-import { labTeam } from '../../../src/match/hoops/sheets';
+import { labSides } from '../../../src/match/hoops/sheets';
 import { cameraTarget, clampPopup, hoopsLayout, inCourt, MIN_TEXT_PX, toScreen, type Rect, type Viewport } from '../../../src/match/hoops/view/layout';
 import { popupFor } from '../../../src/match/hoops/view/popups';
 import type { HoopsSnapshot } from '../../../src/match/hoops/snapshot';
@@ -20,7 +20,8 @@ const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w - 0.01 && b.x < a
 
 /** Snapshots at the first look of each half-court set (players at rest on their spots). */
 function sets(seed: number, max = 6): HoopsSnapshot[] {
-  const sim = new HoopsSim(labTeam('red'), labTeam('blue'), seed);
+  const t = labSides('red', 'blue');
+  const sim = new HoopsSim(t.home, t.away, seed);
   const out: HoopsSnapshot[] = [];
   let last = sim.snapshot().phase;
   let wait = -1;
@@ -48,7 +49,7 @@ describe('hoops lab layout', () => {
       });
 
       it('text is at least a readable size, markers at least 20 px across', () => {
-        for (const px of [l.numberPx, l.boardPx, l.popupPx, l.panelPx]) expect(px).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+        for (const px of [l.numberPx, l.boardPx, l.popupPx, l.panelPx, l.hintPx]) expect(px).toBeGreaterThanOrEqual(MIN_TEXT_PX);
         expect(l.markerR * 2).toBeGreaterThanOrEqual(20);
         expect(l.scale).toBeGreaterThan(18);
       });

@@ -5,12 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import { replayRange, replayTo } from '../../../src/match/core/engine';
 import { HoopsSim, hoopsFactory } from '../../../src/match/hoops/sim';
-import { labTeam } from '../../../src/match/hoops/sheets';
+import { labSides } from '../../../src/match/hoops/sheets';
 import { copyHoopsSnapshot, type HoopsEvent, type HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { applyHoops, HOOPS } from '../../../src/match/hoops/knobs';
 
-const RED = labTeam('red');
-const BLUE = labTeam('blue');
+const { home: RED, away: BLUE } = labSides('red', 'blue');
 const factory = hoopsFactory(RED, BLUE);
 
 function play(seed: number, each?: (s: HoopsSnapshot) => void): { events: HoopsEvent[]; last: HoopsSnapshot; ticks: number } {
@@ -137,5 +136,74 @@ describe('hoops sim: rates on even sides (§12, loose band)', () => {
     expect(fg).toBeLessThan(0.55);
     expect(orb).toBeGreaterThan(0.17);
     expect(orb).toBeLessThan(0.35);
+  });
+});
+
+describe('hoops sim: a snapshot is a copy', () => {
+  it('mutating every part of a snapshot changes neither a second snapshot this tick nor the future', () => {
+    const sim = new HoopsSim(RED, BLUE, 31);
+    // Step to a tick with events on it, the ball held.
+    let n = 0;
+    while (n < 3000 && !(sim.snapshot().events.length && sim.snapshot().ball.kind === 'held')) {
+      sim.step();
+      n++;
+    }
+    const a = sim.snapshot();
+    expect(a.events.length).toBeGreaterThan(0);
+    const clean = copyHoopsSnapshot(a);
+    for (const p of a.players) {
+      p.at.x += 5;
+      p.at.y = -9;
+      p.heading.x = 7;
+      p.job = 'chase';
+      p.num = 0;
+    }
+    a.players.length = 0;
+    a.score.home += 10;
+    a.score.away = -1;
+    if (a.ball.kind === 'held') a.ball.by = 99;
+    a.ballAt.x = 999;
+    for (const e of a.events) {
+      e.text = 'mutated';
+      e.tick = -1;
+    }
+    a.events.push({ tick: 0, kind: 'end', side: 'home', text: 'injected' });
+    a.teams.home = 'X';
+    expect(sim.snapshot()).toEqual(clean);
+    for (let i = 0; i < 200; i++) sim.step();
+    expect(sim.snapshot()).toEqual(replayTo(factory, 31, n + 200));
+  });
+});
+
+describe('hoops sim: the forced shot', () => {
+  it('with nothing worth doing, the handler shoots when `decide.forceShot` runs out, late', () => {
+    // No shot, no pass and no drive has any weight: only the timer can end a possession.
+    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'match.possessions': 6 });
+    try {
+      const sim = new HoopsSim(RED, BLUE, 4);
+      let halfCourtFrom = -1;
+      const waits: number[] = [];
+      let n = 0;
+      while (!sim.finished && n < 20_000) {
+        sim.step();
+        n++;
+        const s = sim.snapshot();
+        if (s.phase === 'half-court' && halfCourtFrom < 0) halfCourtFrom = s.tick;
+        if (s.phase !== 'half-court' && s.phase !== 'shot') halfCourtFrom = -1;
+        for (const e of s.events) {
+          if (e.kind === 'shot') {
+            waits.push(e.tick - halfCourtFrom);
+            halfCourtFrom = -1;
+          }
+          if (e.kind === 'rebound' && e.offensive) halfCourtFrom = -1;
+        }
+      }
+      expect(sim.finished).toBe(true);
+      expect(waits.length).toBeGreaterThanOrEqual(6);
+      // Each shot came after the timer (10 s = 200 ticks) plus the gather.
+      for (const w of waits) expect(w).toBeGreaterThanOrEqual(200);
+    } finally {
+      undo();
+    }
   });
 });

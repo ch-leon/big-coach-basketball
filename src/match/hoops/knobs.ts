@@ -41,7 +41,16 @@ export const HOOPS = {
     bodyRadius: 0.8,
   },
   /** The lab's generated players (spec §3, O7's recommendation for hidden stats). */
-  sheet: { spread: 8, hiddenLow: 35, hiddenHigh: 50 },
+  /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. */
+  sheet: { spread: 8, hiddenLow: 35, hiddenHigh: 50, numberPool: 55 },
+  /** Height bands by position, cm (§3.1). */
+  heights: {
+    pg: { low: 178, high: 191 },
+    sg: { low: 185, high: 198 },
+    sf: { low: 193, high: 203 },
+    pf: { low: 198, high: 208 },
+    c: { low: 203, high: 216 },
+  },
   /** Height in contests: each 5 cm is worth this many stat points (§3.2). */
   height: { pointsPer5cm: 4, reference: 200 },
   /** The shot (§5.1). Open make %, by zone, for two 60s of equal height. */

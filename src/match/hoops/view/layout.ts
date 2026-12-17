@@ -39,6 +39,8 @@ export interface HoopsLayout {
   boardPx: number;
   popupPx: number;
   panelPx: number;
+  /** The panel's small print (the hint line). */
+  hintPx: number;
 }
 
 /** Room around the court for the inbounder behind the baseline and the sidelines. */
@@ -78,7 +80,7 @@ export function hoopsLayout(vp: Viewport): HoopsLayout {
   return finish({ vp, orientation: 'landscape', scale, board, court, panel, windowM: full, pans: false });
 }
 
-function finish(l: Omit<HoopsLayout, 'markerR' | 'numberPx' | 'boardPx' | 'popupPx' | 'panelPx'>): HoopsLayout {
+function finish(l: Omit<HoopsLayout, 'markerR' | 'numberPx' | 'boardPx' | 'popupPx' | 'panelPx' | 'hintPx'>): HoopsLayout {
   const markerR = Math.max(MARKER_MIN_PX, MARKER_M * l.scale);
   return {
     ...l,
@@ -87,6 +89,7 @@ function finish(l: Omit<HoopsLayout, 'markerR' | 'numberPx' | 'boardPx' | 'popup
     boardPx: l.orientation === 'portrait' ? 18 : 16,
     popupPx: Math.max(16, Math.round(l.scale * 0.8)),
     panelPx: 13,
+    hintPx: MIN_TEXT_PX,
   };
 }
 

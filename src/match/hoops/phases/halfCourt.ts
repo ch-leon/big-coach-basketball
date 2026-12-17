@@ -61,7 +61,13 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
   const wPass = d.pass * Math.max(...mates.map((m) => m.w));
   const dir = attackDir(st.offence);
   const wDrive = distToHoop(h.body.pos, dir) > d.driveFrom ? d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) : 0;
-  const roll = st.rng.next() * (wShoot + wPass + wDrive);
+  const total = wShoot + wPass + wDrive;
+  if (total <= 0) {
+    // Nothing is worth doing: hold it and look again (the forced shot ends this).
+    st.phase = { ...ph, nextLook: st.tick + ticks(d.firstLook) };
+    return;
+  }
+  const roll = st.rng.next() * total;
   if (roll < wShoot) return startShot(st, h, style, false);
   if (roll < wShoot + wPass) {
     const total = mates.reduce((a, m) => a + m.w, 0);
