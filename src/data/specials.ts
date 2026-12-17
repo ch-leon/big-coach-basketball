@@ -28,6 +28,8 @@ export interface SpecialDef {
     card: readonly string[];
     cameOff: readonly string[];
     didnt: readonly string[];
+    /** The match report's "What cost it": a rival's special that came off against the coach. At least three. */
+    cost: readonly string[];
   };
 }
 
@@ -57,6 +59,11 @@ export const SPECIALS_CATALOGUE: readonly SpecialDef[] = [
         'Ran into a wall. The wall brought a mate.',
         'Big effort. Wrong postcode.',
       ],
+      cost: [
+        '{player} went through us like we were a screen door.',
+        'Short ball, big man, straight line. We watched it happen.',
+        'That’s the one that cost us. Ask the bloke holding the ball over the line.',
+      ],
     },
   },
   {
@@ -83,6 +90,11 @@ export const SPECIALS_CATALOGUE: readonly SpecialDef[] = [
         'All gas, no gap.',
         'Quickest bloke on the park, stood still in traffic.',
       ],
+      cost: [
+        '{player} had a sleep and a lolly, then ran us ragged.',
+        'We never laid a hand on him. We barely saw him.',
+        'Somebody tell {player} it’s only a footy game. He’s not listening.',
+      ],
     },
   },
 ];
@@ -100,3 +112,28 @@ export function specialLine(pool: readonly string[], player: string, pick: numbe
   const line = pool[((pick % pool.length) + pool.length) % pool.length] ?? '';
   return line.replace(/\{player\}/g, player);
 }
+
+/**
+ * Mick on a trait that kept working all match (the report's "What won it", the passive row).
+ * Two lines for each trait a player can roll, and the off-field ones have none: they fire nothing.
+ * `{player}` is the surname.
+ */
+export const TRAIT_LINES: Readonly<Partial<Record<TraitId, readonly string[]>>> = {
+  dancingFeet: ['{player} left a trail of defenders staring at their own boots.', 'Nobody told {player}’s feet there was a tackle on.'],
+  wreckingBall: ['{player} ran at people all day. The people lost.', 'Every carry from {player} came with a free chiropractor visit.'],
+  dontArgue: ['{player}’s hand-off came with its own signed waiver.', 'Hold onto {player}? Mate, you’d have more luck holding a bar of soap.'],
+  offloadKing: ['{player} gets the ball away from the bottom of a pile. Don’t ask how.', 'The ball kept popping out the back of the tackle. {player} had it timed.'],
+  finisher: ['Inside the twenty, {player} smells the try like a sausage sizzle.', '{player} doesn’t miss a chance near the line. He’s allergic to a knock-on.'],
+  jets: ['{player} ran like he’d spotted the pub closing.', 'Dust, then {player}. The chasers never saw the second part.'],
+  playmaker: ['{player} saw the gap before it was a gap.', 'The ball went where {player} said it would. Mostly.'],
+  bigBoot: ['{player} put the boot through it and the whole paddock moved up.', 'Every kick from {player} bought us twenty metres and a breather.'],
+  hitman: ['{player} hit them like they owed him money.', 'Square on, front foot. {player}’s hits had a sound.'],
+  lastLine: ['Nothing got past {player} without a conversation.', '{player} was the last man and he never looked worried.'],
+  pickpocket: ['{player} has the lightest fingers in the league. Check your wallets.', 'The ball vanished from their arms. {player} just smiled.'],
+  brickWall: ['{player} and the boys stood there and the carrier stopped. Simple.', 'You don’t go through {player}. You go back where you came from.'],
+  poacher: ['{player} read the pass like it was written on the back of his hand.', 'Intercept after intercept. {player} was running a bakery in that lane.'],
+  hothead: ['{player} kept the temper in the box. Mostly.', 'Hot all day, {player}. Hot in the head, hot in the hands.'],
+  razzleDazzle: ['{player} flicked it out the back and the crowd lost its mind.', 'Half of them stuck. {player} still reckons it was all tactics.'],
+  gambler: ['{player} took the punt and the punt paid. Don’t tell the board.', '{player} smelled an intercept from the other side of the field.'],
+  workhorse: ['{player} just kept working. Nobody noticed. Nobody ever does.', 'The quiet one, {player}. Third tackle, still going.'],
+};
