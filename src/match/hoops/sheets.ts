@@ -1,0 +1,132 @@
+// src/match/hoops/sheets.ts — a basketball team sheet (spec §3): five players in the
+// five positions, each with the six stats, a height, a shirt number and a short name.
+// The lab makes a sheet from a team id and a rating, so two sides exist without the
+// club game. Names are invented from syllables; no real player is meant.
+import { makeRng, type Rng } from '../../utils/rng';
+import { HOOPS } from './knobs';
+
+export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
+export const POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+export interface HoopsStats {
+  speed: number;
+  strength: number;
+  stamina: number;
+  handling: number;
+  shooting: number;
+  iq: number;
+}
+export type StatKey = keyof HoopsStats;
+
+export interface HoopsPlayerSheet {
+  name: string;
+  num: number;
+  pos: Position;
+  heightCm: number;
+  stats: HoopsStats;
+}
+
+export interface HoopsTeamSheet {
+  id: string;
+  name: string;
+  rating: number;
+  /** Five starters, in POSITIONS order. */
+  players: HoopsPlayerSheet[];
+}
+
+/** Height bands by position, cm (§3.1). */
+export const HEIGHT_BAND: Readonly<Record<Position, readonly [number, number]>> = {
+  PG: [178, 191],
+  SG: [185, 198],
+  SF: [193, 203],
+  PF: [198, 208],
+  C: [203, 216],
+};
+
+/** The four stats each group shows (§3.3); the other two are hidden. */
+const SHOWN: Readonly<Record<Position, readonly StatKey[]>> = {
+  PG: ['handling', 'shooting', 'speed', 'iq'],
+  SG: ['handling', 'shooting', 'speed', 'iq'],
+  SF: ['shooting', 'strength', 'speed', 'iq'],
+  PF: ['shooting', 'strength', 'speed', 'iq'],
+  C: ['strength', 'stamina', 'speed', 'iq'],
+};
+const STATS: readonly StatKey[] = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'iq'];
+
+const FRONT = ['Bar', 'Kel', 'Dun', 'Mar', 'Tal', 'Wes', 'Cor', 'Hal', 'Fen', 'Rad', 'Mol', 'Sto', 'Bri', 'Lan', 'Pel', 'Gar', 'Ash', 'Tor', 'Wil', 'Nor'];
+const BACK = ['rett', 'ley', 'more', 'ton', 'ridge', 'wood', 'by', 'den', 'ling', 'ster', 'ford', 'croft', 'ham', 'well', 'son', 'kin'];
+
+/** A stable number from a string (FNV-1a), for seeding a team from its id. */
+export function hashId(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+const clampStat = (v: number): number => Math.max(1, Math.min(100, Math.round(v)));
+
+function makePlayer(rng: Rng, pos: Position, rating: number, num: number, name: string): HoopsPlayerSheet {
+  const s = HOOPS.sheet;
+  const stats = {} as HoopsStats;
+  for (const k of STATS) {
+    stats[k] = SHOWN[pos].includes(k) ? clampStat(rating + rng.int(-s.spread, s.spread)) : rng.int(s.hiddenLow, s.hiddenHigh);
+  }
+  const [lo, hi] = HEIGHT_BAND[pos];
+  return { name, num, pos, heightCm: rng.int(lo, hi), stats };
+}
+
+/** A lab side: the same id and rating always make the same five. */
+export function labTeam(id: string, rating = 60, name = labTeamName(id)): HoopsTeamSheet {
+  const rng = makeRng(hashId(`${id}:${rating}`));
+  const nums = rng.shuffle(Array.from({ length: 55 }, (_, i) => i + 1)).slice(0, 5);
+  const used = new Set<string>();
+  const players = POSITIONS.map((pos, i) => {
+    let n = '';
+    do n = rng.pick(FRONT) + rng.pick(BACK);
+    while (used.has(n));
+    used.add(n);
+    return makePlayer(rng, pos, rating, nums[i]!, n);
+  });
+  return { id, name, rating, players };
+}
+
+/** `red` → `Red`. */
+export function labTeamName(id: string): string {
+  return id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+/** A lab team id may carry its rating: `red`, `blue72`. Default 60. */
+export function parseTeamId(id: string): { id: string; rating: number } {
+  const m = /^(.*?)(\d{1,3})$/.exec(id);
+  if (m && m[1]) {
+    const r = Number(m[2]);
+    if (r >= 1 && r <= 100) return { id: m[1], rating: r };
+  }
+  return { id, rating: 60 };
+}
+
+/** The lab sheet for a team id from the URL or a Flag code. */
+export function sheetForId(id: string): HoopsTeamSheet {
+  const t = parseTeamId(id);
+  return labTeam(t.id, t.rating);
+}
+
+// Derived ratings (§3.2), without height: height is a difference between two players, applied in the contest.
+export const driveRating = (s: HoopsStats): number => (s.speed + s.handling) / 2;
+export const finishRating = (s: HoopsStats): number => (s.strength + s.speed) / 2;
+export const passingRating = (s: HoopsStats): number => (s.handling + s.iq) / 2;
+export const perimeterDefence = (s: HoopsStats): number => (s.speed + s.iq) / 2;
+export const interiorDefence = (s: HoopsStats): number => (s.strength + s.iq) / 2;
+export const reboundingRating = (s: HoopsStats): number => (s.strength + s.iq) / 2;
+
+/** Stat points a height edge is worth: each 5 cm is `height.pointsPer5cm`. */
+export const heightPoints = (cm: number): number => (cm / 5) * HOOPS.height.pointsPer5cm;
+
+/** Top speed for a Speed stat, m/s. */
+export function topSpeed(speedStat: number): number {
+  const m = HOOPS.move;
+  return m.slowest + (m.fastest - m.slowest) * (Math.max(1, Math.min(100, speedStat)) / 100);
+}

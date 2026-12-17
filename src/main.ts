@@ -148,6 +148,12 @@ async function boot(): Promise<void> {
   if (isIosNative()) await bootNativeMirror();
   // A release build (VITE_RELEASE) boots neither: the normal game boots instead.
   const devTool = devBootTarget(location.hash, isLabHash);
+  // Basketball fork: `/#hooplab` opens the basketball match lab, in its own chunk.
+  if (devBootTarget(location.hash, (h) => h === '#hooplab' || h.startsWith('#hooplab?')) === 'lab') {
+    const { bootHoopLab } = await import('./match/hoops/lab/boot');
+    bootHoopLab();
+    return;
+  }
   // Isolated visual rehearsal: boot before any career reads or autosave hooks.
   if (devTool === 'artlab') {
     const { bootArtLab } = await import('./labs/art/boot');

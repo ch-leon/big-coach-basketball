@@ -1,0 +1,167 @@
+// src/match/hoops/lab/panel.ts — the basketball lab's DOM: the running feed of what just
+// happened, in words, and the controls (seed and Go, play/pause, step, speeds, scrub,
+// Flag and load a code). Thin: the state is HoopLabController's. It takes the panel
+// rectangle the layout gives it, below the court upright and beside it on its side.
+import { button, el, mount } from '../../../ui/dom';
+import { RUN_SPEEDS } from '../../core/engine';
+import { decodeFlag } from '../../core/flag';
+import type { HoopLabController, HoopLabParams } from './controller';
+import type { HoopsLayout } from '../view/layout';
+
+export interface HoopLabPanelHooks {
+  restart(params: HoopLabParams): void;
+  notify(text: string): void;
+}
+
+const STYLE_ID = 'hoops-lab-styles';
+/** Lines of the running feed. */
+const FEED_LINES = 4;
+
+export class HoopLabPanel {
+  private readonly root: HTMLElement;
+  private readonly feed: HTMLElement;
+  private readonly playBtn: HTMLButtonElement;
+  private readonly readout: HTMLElement;
+  private readonly scrub: HTMLInputElement;
+  private readonly speedBtns: HTMLButtonElement[];
+  private scrubbing = false;
+  private lastLen = -1;
+  private lastTick = -1;
+
+  constructor(private readonly ctrl: HoopLabController, hooks: HoopLabPanelHooks) {
+    ensureStyles();
+    const p = ctrl.params;
+    this.feed = el('div', { class: 'hl-feed', attrs: { 'aria-live': 'polite' } });
+    this.playBtn = button('▶', () => {
+      ctrl.toggle();
+      this.sync();
+    }, { class: 'hl-btn' });
+    const step = button('⏭', () => {
+      ctrl.step();
+      this.sync();
+    }, { class: 'hl-btn' });
+    step.title = 'Step one tick';
+    this.speedBtns = RUN_SPEEDS.map((s) =>
+      button(s < 1 ? (s === 0.25 ? '×¼' : '×½') : `×${s}`, () => {
+        ctrl.setSpeed(s);
+        this.sync();
+      }, { class: 'hl-btn' }),
+    );
+    this.speedBtns.forEach((b, i) => b.setAttribute('data-speed', String(RUN_SPEEDS[i])));
+    this.readout = el('span', { class: 'hl-readout' });
+    this.scrub = el('input', { class: 'hl-scrub', attrs: { type: 'range', min: '0', max: '1', value: '0', step: '1', title: 'Scrub' } });
+    this.scrub.addEventListener('pointerdown', () => (this.scrubbing = true));
+    this.scrub.addEventListener('input', () => {
+      ctrl.seek(Number(this.scrub.value));
+      this.sync();
+    });
+    this.scrub.addEventListener('change', () => (this.scrubbing = false));
+
+    const seed = el('input', { class: 'hl-input hl-seed', attrs: { type: 'number', min: '1', step: '1', value: String(p.seed), title: 'Seed', inputmode: 'numeric' } });
+    const go = button('Go', () => {
+      const s = Math.max(1, Math.floor(Number(seed.value) || 1));
+      hooks.restart({ ...p, seed: s, tick: 0, note: '' });
+    }, { class: 'hl-btn' });
+    const dice = button('🎲', () => {
+      seed.value = String(1 + Math.floor(Math.random() * 999_999));
+      go.click();
+    }, { class: 'hl-btn' });
+    dice.title = 'A random seed';
+    const flag = button('⚑ Flag', () => {
+      const note = window.prompt('What did you see? (one line)', '') ?? '';
+      const code = ctrl.flag(note);
+      void copyText(code).then((ok) => hooks.notify(ok ? `Flag copied: ${code.slice(0, 28)}…` : `Flag: ${code}`));
+    }, { class: 'hl-btn' });
+    const codeIn = el('input', { class: 'hl-input hl-code', attrs: { type: 'text', placeholder: 'paste nrl1:… code', spellcheck: 'false' } });
+    const load = button('Load', () => {
+      const f = decodeFlag(codeIn.value);
+      if (!f) return hooks.notify('Not a valid Flag code');
+      hooks.restart({ ...p, seed: f.seed, home: f.home, away: f.away, tick: f.tick, note: f.note });
+    }, { class: 'hl-btn' });
+
+    this.root = el(
+      'div',
+      { class: 'hl-panel' },
+      this.feed,
+      el('div', { class: 'hl-row' }, this.playBtn, step, ...this.speedBtns, this.readout),
+      this.scrub,
+      el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
+      el('div', { class: 'hl-row' }, codeIn, load),
+      el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M1 · ${ctrl.runner.cur.possessions} possessions · ⚑ what you can't follow` }),
+    );
+    mount(this.root);
+    this.sync();
+  }
+
+  /** Sit in the layout's panel rectangle. */
+  place(l: HoopsLayout): void {
+    const s = this.root.style;
+    s.left = `${l.panel.x}px`;
+    s.top = `${l.panel.y}px`;
+    s.width = `${l.panel.w}px`;
+    s.height = `${l.panel.h}px`;
+    s.fontSize = `${l.panelPx}px`;
+  }
+
+  /** Refresh readouts (every frame). */
+  sync(): void {
+    const r = this.ctrl.runner;
+    const label = r.playing ? '❚❚' : '▶';
+    if (this.playBtn.textContent !== label) this.playBtn.textContent = label;
+    for (const b of this.speedBtns) b.toggleAttribute('data-active', Number(b.getAttribute('data-speed')) === r.speed);
+    if (r.tick !== this.lastTick) {
+      this.lastTick = r.tick;
+      this.readout.textContent = `${(r.tick / 20).toFixed(1)}s`;
+      if (!this.scrubbing) {
+        this.scrub.max = String(Math.max(1, r.maxTick));
+        this.scrub.value = String(r.tick);
+      }
+    }
+    if (r.history.length !== this.lastLen) {
+      this.lastLen = r.history.length;
+      const lines = this.ctrl.feed(FEED_LINES);
+      // Each line carries its side's colour, so "#13" on either side reads apart.
+      this.feed.replaceChildren(...lines.map((l, i) => el('div', { class: `hl-line hl-${l.side}${i === 0 ? ' hl-new' : ''}`, text: l.text })));
+    }
+  }
+
+  destroy(): void {
+    this.root.remove();
+  }
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureStyles(): void {
+  if (document.getElementById(STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = `
+.hl-panel {
+  position: fixed; box-sizing: border-box; z-index: 30; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: #141a2c; color: #fff; font-family: sans-serif; line-height: 1.25;
+}
+.hl-feed { display: flex; flex-direction: column; gap: 2px; min-height: 5.2em; }
+.hl-line { color: #aab4d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 4px solid transparent; padding-left: 6px; }
+.hl-line.hl-home { border-left-color: #c62828; }
+.hl-line.hl-away { border-left-color: #1e4fa8; box-shadow: inset 2px 0 0 #fff; }
+.hl-line.hl-new { color: #fff; font-weight: 700; }
+.hl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.hl-panel .hl-btn { font: inherit; font-weight: 700; min-height: 34px; min-width: 34px; padding: 2px 8px; border-radius: 8px; }
+.hl-panel .hl-btn[data-active] { outline: 2px solid #ffe14d; }
+.hl-readout { margin-left: auto; font-variant-numeric: tabular-nums; color: #c9d1ea; }
+.hl-scrub { width: 100%; margin: 0; accent-color: #ffe14d; min-height: 24px; }
+.hl-input { font: inherit; border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }
+.hl-seed { width: 6em; }
+.hl-code { flex: 1 1 8em; }
+.hl-hint { color: #8a96b8; font-size: 0.9em; }`;
+  document.head.appendChild(style);
+}
