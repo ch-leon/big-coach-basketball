@@ -62,7 +62,7 @@ function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running
   if (running) {
     const opposite = carryStride(a, p.facing, beat + 6, buildMotion).free;
     const project = (end: P, dy: number): P => sum(s,
-      (end[0] - opposite.shoulder[0]) * pace - (p.facing === 'side' ? 0 : 3),
+      (end[0] - opposite.shoulder[0]) * pace * (p.facing === 'back' ? -1 : 1) - (p.facing === 'front' ? 3 : 0),
       (end[1] - opposite.shoulder[1]) * pace + (1 - pace) * dy);
     q.carry = { shoulder: s, elbow: project(opposite.elbow, 17), wrist: project(opposite.wrist, 29) };
   } else {

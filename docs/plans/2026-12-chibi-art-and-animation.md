@@ -29,6 +29,10 @@ Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** art
 
 **Player identity pass · 17 December · [#1401](https://github.com/ch-leon/nrl-sim/issues/1401).** Compare Deakin Bumpus and Rocco Wolstenby, then Kade Ngatoro and Mitch Haumate in the same strip. The first pair share a shaved head and stubble. The second wear the same colour scrum cap. Watch for the smirk, the contrasting cap panels and the change of expression on a call or a celebration. Check a ponytail and a mullet on a replay seek. The loose ends follow the stride, including when the renderer reuses a head.
 
+**Rear view · [#1612](https://github.com/ch-leon/nrl-sim/pull/1612).** Watch a carrier and a support runner turn upfield. The advancing knee should shorten under the shorts, the lifted sole should face the camera and the arms should clear the shirt number. Check both directions and seek back through the plant. Confirm the heel stays on the same patch of turf.
+
+**Later in #1401.** Expand the range of faces, hairstyles and headwear combinations. Review groups in the same strip at phone size, including players with matching scrum caps. Pixel uniqueness alone is a poor measure of how many different players you can recognise.
+
 In Chromium, 816 PNG portraits in one Harbour strip remained distinct in a 28 × 32 row. Deakin and Rocco differed at 33 pixels, up from 16. Kade and Mitch differed at 85, up from 19. The closest pair now is Bodhi Ballantry and Rhys Bombscombe at 26 pixels. All 816 standing carries were distinct in each direction at 88 × 84. Check recognition with names hidden on a phone before changing the default.
 
 In a developer build (portrait trial from [#1587](https://github.com/ch-leon/nrl-sim/pull/1587), on main), open a career, then reload it with `?portraitTrial=chibi`. Check List, Cards and a player’s details. The portrait switch works independently of `artTrial`. Removing the query restores the original art. The portrait CI shard captures six name-hidden views under `webkit/squad-cards/portraits-*.png`.

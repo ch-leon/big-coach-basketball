@@ -30,8 +30,9 @@ export function stance(a: Appearance, crouch: boolean, facing: Facing) {
   const hip: P = [X, 98 + dip - 2 * a.stature];
   const neck = sum(hip, lean, -39);
   const limb = (side: -1 | 1): Leg => ({
+    ...(facing === 'back' && { rear: true as const }),
     hip: sum(hip, side * (8 + 0.5 * w), 1),
-    knee: [X + side * (14 + w) + 5, hip[1] + 20 + a.stature - dip * 0.28],
+    knee: [X + side * (14 + w) + (facing === 'back' ? 1 : 5), hip[1] + 20 + a.stature - dip * 0.28],
     ankle: [X + side * (16 + w), Y - (side === -1 ? 11 : 13)],
     angle: 0,
   });

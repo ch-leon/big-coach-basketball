@@ -67,12 +67,52 @@ function boot(b: PixelBuffer, at: P, angle: number, col: Colour, left = false) {
   r(0xc68b60, 14, 7);
 }
 
+// The heel cup faces us at contact. As the foot rolls onto its toe the
+// underside opens towards the camera, showing two rows of studs.
+function rearBoot(b: PixelBuffer, at: P, angle: number, col: Colour) {
+  const [deep, shade, base, light, glint] = col.boot;
+  const { g, f, l, r } = tools(b, ...at);
+  const roll = Math.min(1, Math.max(0, angle / 80));
+  const toe = Math.round(5 - 2 * roll);
+  const end = Math.round(3 + 14 * roll);
+  const rim = Math.round(6 - 8 * roll);
+  g(shade, ink, -7, -3, -4, -5, 2, -4, 6, -5, toe + 5, end - 5,
+    toe + 5, end, toe, end + 2, 2, 9, -5, 8, -8, 5);
+  f(base, -6, -3, 2, -2, 6, -4, toe + 4, end - 4, toe + 4, end - 1, 4, 4, -5, 5);
+  f(light, 1, -1, 5, -3, toe + 3, end - 4, 5, 1);
+  l(deep, -6, -3, -2, -2, 4, -3);
+  f(col.bootStripe, -6, 0, -3, 1, 3, 0, 7, -2, 4, 2, -5, 3);
+  f(light, -6, -2, -1, 0, 5, -2, 5, 3, 2, 5, -4, 5, -6, 3);
+  l(deep, -6, 1, -1, 3, 5, 1);
+  r(glint, -3, -2, 4, 3);
+  if (roll < .2) {
+    l(ink, -6, 6, 3, 6, toe + 4, end - 1);
+    l(0x915e42, -5, 7, 3, 7, toe + 4, end);
+    r(ink, -5, 8, 3, 3);
+    r(ink, 2, 8, 3, 3);
+    r(ink, toe + 1, end + 2, 3, 2);
+    return;
+  }
+  g(0x513741, ink, -7, rim, -4, rim - 2, 2, rim - 2, 5, rim, toe + 5, end - 5,
+    toe + 5, end, toe + 2, end + 2, toe - 5, end + 2, toe - 8, end - 1, -6, rim + 4);
+  l(0x946048, -6, rim, -3, rim - 1, 2, rim - 1, 4, rim + 1);
+  if (roll > .5) {
+    f(0x775045, -4, rim + 4, 3, rim + 4, toe + 3, end - 5, toe - 5, end - 5);
+    l(ink, -2, rim + 4, 1, rim + 4, toe - 1, end - 5);
+  }
+  for (const [x, y] of [[-5, rim], [1, rim], [toe - 6, end - 3], [toe, end - 3]]) {
+    r(ink, x - 1, y, 5, 4);
+    r(0xe2ad75, x, y, 3, 3);
+  }
+}
+
 export interface Leg {
   hip: P;
   knee: P;
   ankle: P;
   angle: number;
   left?: boolean;
+  rear?: true;
 }
 export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: boolean) {
   const { skin: s, sock: j, hoop: t, pipe: w, pants: p } = col;
@@ -99,15 +139,22 @@ export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: bo
   low.l(t[3], 1, 7, 4, 7);
   low.l(j[0], -5, 21, -1, 20, 4, 20);
 
-  // Quads, knee highlight and the hem. A big cuff helps the legs overlap cleanly.
   const q = bone(b, l.hip, l.knee, 23, thigh, width);
-  q.g(s[1], s[0], -9, 1, -6, -5, 4, -6, 9, -2, 9, 9, 7, 19, 6, 24, 4, 27, -1, 28, -6, 25, -8, 19, -10, 11);
-  q.f(s[2], -8, 6, 7, 4, 8, 11, 6, 19, 6, 23, 4, 26, -2, 26, -6, 23, -7, 18);
-  q.f(s[3], -2, 9, 7, 6, 7, 15, 5, 20, 6, 23, 4, 25, 0, 25, -3, 22, -4, 16);
-  q.f(s[1], -7, 10, -4, 12, -3, 16, -7, 19);
-  q.l(s[2], -4, 23, 0, 21, 3, 21);
-  q.l(s[4], 4, 22, 5, 23);
-  q.l(s[4], 6, 12, 5, 15);
+  if (l.rear) {
+    // Taper the hamstrings into a shaded knee fold above the sock.
+    q.g(s[1], s[0], -9, 2, 9, 1, 9, 12, 6, 21, 5, 24, -5, 24, -8, 18, -10, 10);
+    q.f(s[2], -7, 10, 8, 9, 6, 18, 3, 22, -2, 20, -5, 22);
+    q.f(s[3], -4, 12, 6, 10, 5, 16, 2, 19, -2, 18);
+    q.l(s[0], -5, 23, -1, 22, 4, 23);
+  } else {
+    q.g(s[1], s[0], -9, 1, -6, -5, 4, -6, 9, -2, 9, 9, 7, 19, 6, 24, 4, 27, -1, 28, -6, 25, -8, 19, -10, 11);
+    q.f(s[2], -8, 6, 7, 4, 8, 11, 6, 19, 6, 23, 4, 26, -2, 26, -6, 23, -7, 18);
+    q.f(s[3], -2, 9, 7, 6, 7, 15, 5, 20, 6, 23, 4, 25, 0, 25, -3, 22, -4, 16);
+    q.f(s[1], -7, 10, -4, 12, -3, 16, -7, 19);
+    q.l(s[2], -4, 23, 0, 21, 3, 21);
+    q.l(s[4], 4, 22, 5, 23);
+    q.l(s[4], 6, 12, 5, 15);
+  }
   if (front && a.legTape) {
     q.g(cloth[1], 0x965743, -8, 16, -3, 15, 3, 15, 7, 16, 7, 20, 4, 19, -2, 19, -7, 21);
     q.f(cloth[2], -5, 16, 4, 16, 6, 17, 6, 19, 3, 18, -4, 19);
@@ -128,7 +175,8 @@ export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: bo
     q.r(col.top[1], 2, 6, 3, 1);
     q.r(col.trim[2], 3, 7, 2);
   }
-  boot(b, l.ankle, l.angle, col, l.left);
+  if (l.rear) rearBoot(b, l.ankle, l.angle, col);
+  else boot(b, l.ankle, l.angle, col, l.left);
 }
 
 export function upperArm(b: PixelBuffer, p: P, q: P, c: Colour, a: ChibiLook) {

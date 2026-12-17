@@ -12,6 +12,20 @@ const track = [
   [-10, 21, -33, 17, 60], [-16, 19, -39, 23, 73], [-17, 17, -40, 24, 81], [-8, 21, -30, 20, 75],
   [5, 22, -18, 16, 61], [16, 14, -4, 17, 45], [22, 6, 13, 12, 10], [20, 10, 26, 6, -10],
 ] as const;
+// Looking upfield, the shins fold towards the camera. The advancing knee
+// disappears under the hem while the returning heel rises above the calf.
+const rearTrack = [
+  [7, 14, 10, 3, 0], [6, 16, 3, 1, 0], [3, 18, -4, 0, 0], [-1, 21, -11, 4, 24],
+  [-5, 22, -17, 12, 47], [-7, 21, -20, 20, 68], [-6, 19, -19, 25, 82], [-2, 17, -15, 23, 76],
+  [4, 14, -9, 18, 58], [8, 10, 0, 15, 36], [10, 7, 9, 12, 13], [9, 10, 13, 8, 0],
+] as const;
+// From behind the hand recedes past the shoulder on the forward swing
+// and the elbow leads outwards on the way back.
+const rearSwing = [
+  [9, 14, 14, 1], [10, 16, 15, 6], [11, 19, 16, 13], [12, 20, 17, 21],
+  [14, 18, 16, 25], [16, 15, 14, 26], [17, 10, 12, 24], [16, 13, 13, 26],
+  [14, 17, 16, 25], [11, 20, 17, 21], [9, 18, 16, 12], [9, 16, 15, 5],
+] as const;
 const swing = [
   [11, 20, 23, 3], [9, 21, 24, 11], [4, 21, 19, 17], [-5, 21, 8, 23],
   [-13, 17, -1, 23], [-18, 11, -11, 22], [-20, 7, -15, 22], [-18, 11, -11, 22],
@@ -35,25 +49,29 @@ export function carryStride(a: ChibiLook, facing: Facing, frame: number, buildMo
   const lean = buildMotion && a.build === 'lean';
   const drive = stocky ? 4 + 2 * twist : twist;
   const hip: P = [4 * CENTRE, hipY[u] - 2 * a.stature];
-  const neck = sum(hip, 12 + drive, -39 + (u === 1 ? 1 : 0));
+  const back = facing === 'back';
+  const neck = sum(hip, (back ? 6 : 12) + drive, -39 + (u === 1 ? 1 : 0));
   function leg(near: boolean): Leg {
     const beat = (k + (near ? 0 : 6)) % STRIDE_FRAMES;
-    const [kx, ky, ax, lift, angle] = track[beat];
+    const [kx, ky, ax, lift, angle] = (back ? rearTrack : track)[beat];
     const recoil = recovery[beat];
     // The stocky runner pushes the trailing boot out low. The lean runner
     // folds the shin up under the shorts sooner, then both meet the same plant.
     const heel = stocky ? -recoil * .6 : lean ? recoil : 0;
     const sweep = stocky ? -recoil * .7 : lean ? recoil * .65 : 0;
-    const anchor = sum(hip, (near ? -1 : 1) * (6 + w * 0.5), near ? 1 : -1);
+    const anchor = sum(hip, (near ? -1 : 1) * ((back ? 11 : 6) + w * 0.5), near ? 1 : -1);
+    // Keep the inside half of each swing narrow. The returning heel
+    // passes beside the other calf instead of vanishing behind it.
+    const across = back && (near ? ax > 0 : ax < 0) ? .22 : 1;
     return {
+      ...(back && { rear: true as const }),
       hip: anchor,
-      knee: sum(anchor, kx + sweep * .4, ky + a.stature - heel * .35),
-      ankle: [anchor[0] + ax + sweep, 4 * FOOT - 11 - lift - heel - (near ? 0 : 2)], angle,
+      knee: sum(anchor, kx * across + sweep * .4, ky + a.stature - heel * .35),
+      ankle: [anchor[0] + (ax + sweep) * across, 4 * FOOT - 11 - lift - heel - (near ? 0 : 2)], angle,
     };
   }
   const side = facing === 'side';
-  const back = facing === 'back';
-  const [ex, ey, wx, wy] = swing[k];
+  const [ex, ey, wx, wy] = (back ? rearSwing : swing)[k];
   const pump = stocky ? .78 : lean ? 1.2 : 1;
   const tuck = stocky ? -3 : lean ? 2 : 0;
   const shoulder = sum(neck, (side ? 8 : 16 + w + twist) + (stocky ? twist : 0), 11 - (stocky ? twist : 0));
