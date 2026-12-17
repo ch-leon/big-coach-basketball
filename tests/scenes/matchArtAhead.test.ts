@@ -9,6 +9,7 @@ import { getCurrentFixture, initLeague, PLAYER_ID } from '../../src/systems/fixt
 import { fixtureArtKey, fixtureArtBuffers, fixtureArtPieces, paintFixtureArt, type FixtureKits } from '../../src/art/match/fixtureArt';
 import type { GroundLook } from '../../src/art/match/stadium';
 import { groundForMatch } from '../../src/art/match/ground';
+import { setKitDesign } from '../../src/art/match/kit';
 import { nextFixture } from '../../src/systems/league';
 import { clearFixtureArt, fixtureArtFor, fixtureKits, initMatchArtAhead, nextFixtureSides, takeFixtureArt } from '../../src/scenes/matchArtAhead';
 import { fieldOffsetX } from '../../src/scenes/matchField';
@@ -87,6 +88,43 @@ describe('the next fixture painted ahead (N10.5)', () => {
     expect(posted).toBe(2);
     expect(takeFixtureArt(a.key)).toBeNull(); // only the latest is kept
     expect(takeFixtureArt(b.key)).toBe(b);
+  }, 30_000);
+
+  it('keeps a superseded kit out of the prepared textures when its worker finishes', async () => {
+    const home = { clubId: 'edited-home', colors: ['#1e3a8a', '#ffffff'] } as const;
+    const away = { clubId: 'same-opponent', colors: ['#b91c1c', '#facc15'] } as const;
+    stubWorker('paint');
+    try {
+      const original = fixtureKits(home, away);
+      const first = fixtureArtFor(offsetX, original);
+      await Promise.resolve(); // the original strip is already in the worker
+      expect(posted).toBe(1);
+      setKitDesign(home.clubId, {
+        pattern: 'stripes', trim: '#78cef0', alt: { jersey: '#ffffff', trim: '#1e3a8a', pattern: 'v' },
+      });
+      const edited = fixtureKits(home, away);
+      const newest = fixtureArtFor(offsetX, edited);
+      expect(fixtureArtKey(offsetX, edited)).not.toBe(fixtureArtKey(offsetX, original));
+      const superseded = await first;
+      expect(superseded.key).toBe(fixtureArtKey(offsetX, original));
+      expect(takeFixtureArt(superseded.key)).toBeNull();
+      const current = await newest;
+      expect(takeFixtureArt(fixtureArtKey(offsetX, edited))).toBe(current);
+    } finally {
+      setKitDesign(home.clubId, null);
+    }
+  }, 30_000);
+
+  it('keeps the prepared kit when a replacement finishes after reverting to it', async () => {
+    stubWorker('paint');
+    const original = await fixtureArtFor(offsetX, kitsA);
+    const replacement = fixtureArtFor(offsetX, kitsB);
+    await Promise.resolve();
+    expect(posted).toBe(2);
+    expect(await fixtureArtFor(offsetX, kitsA)).toBe(original);
+    const late = await replacement;
+    expect(takeFixtureArt(late.key)).toBeNull();
+    expect(takeFixtureArt(original.key)).toBe(original);
   }, 30_000);
 
   it('a failing worker: the art is painted here, the same pixels', async () => {

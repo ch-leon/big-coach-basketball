@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
 
 export async function skipOpeningReveal(page) {
   await page.locator('[data-roguelite-opening]').getByRole('button', { name: 'Skip', exact: true }).tap();
@@ -11,7 +11,85 @@ export async function showOpeningLibrary(page) {
   await page.locator('[data-opening-library]').tap();
 }
 
-export async function runRogueliteOpening(browser) {
+async function readPortrait(card, player) {
+  const art = card.locator('img.nrl-cardpart-portrait');
+  assert.equal(await card.locator('.nrl-cardpart-title').textContent(), player.name);
+  return art.evaluate(async image => {
+    await image.decode();
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error('Player portrait did not load');
+    return image.currentSrc;
+  });
+}
+
+async function checkFoundingTurns(page, opening, shot) {
+  const pack = await page.evaluate(() => window.__nrlState().roguelite.opening.pack);
+  assert.equal(pack.length, 8);
+  const minis = opening.locator('.nrl-opening-minis .nrl-cardpart');
+  const stage = opening.locator('.nrl-opening-stage');
+  const checkBacks = async count => {
+    const slots = await minis.evaluateAll(nodes => nodes.map(node => ({
+      back: node.classList.contains('nrl-cardpart-back'),
+      label: node.getAttribute('aria-label'),
+      description: node.getAttribute('aria-description'),
+      tier: node.getAttribute('data-tier'),
+      text: node.textContent,
+      images: node.querySelectorAll('img').length,
+    })));
+    for (const [index, slot] of slots.entries()) {
+      if (index < count) assert.equal(slot.back, false);
+      else assert.deepEqual(slot, {
+        back: true, label: 'Face-down card', description: null, tier: null, text: 'BigCoach', images: 0,
+      });
+    }
+    assert.equal(await minis.count(), 8);
+    assert.equal(await opening.locator('.nrl-opening-count').textContent(), count + ' of 8');
+  };
+  await checkBacks(0);
+  assert.equal(await stage.locator('.nrl-cardpart-back').count(), 1);
+  assert.equal(await opening.locator('img').count(), 0);
+  for (const card of pack) {
+    if (card.kind === 'player') assert.ok(!(await opening.textContent()).includes(card.player.name));
+  }
+  await shot('founding-backs');
+  await opening.locator('.nrl-opening-minis').scrollIntoViewIfNeeded();
+  await shot('founding-eight-backs');
+  await stage.scrollIntoViewIfNeeded();
+
+  const portraits = new Map();
+  for (const [index, card] of pack.slice(0, 3).entries()) {
+    if (index === 0) await opening.getByRole('button', { name: 'Turn the first card' }).tap();
+    else await opening.locator('[data-opening-reveal-next]').tap();
+    await checkBacks(index + 1);
+    if (card.kind === 'player') {
+      const src = await readPortrait(stage.locator('.nrl-cardpart-face'), card.player);
+      assert.equal(await readPortrait(minis.nth(index), card.player), src);
+      portraits.set(card.cardId, src);
+      await stage.scrollIntoViewIfNeeded();
+      await shot('founding-player-' + (index + 1));
+      if (portraits.size === 1) {
+        await opening.locator('.nrl-opening-minis').scrollIntoViewIfNeeded();
+        await shot('founding-first-player-and-backs');
+      }
+    }
+    if (index === 0) {
+      await stage.tap();
+      await checkBacks(1);
+    }
+  }
+  assert.ok(portraits.size > 0, 'The fixed deal has a player among the first three cards');
+  await opening.getByRole('button', { name: 'Reveal all' }).tap();
+  await checkBacks(8);
+  for (const [index, card] of pack.entries()) {
+    if (card.kind !== 'player') continue;
+    const src = await readPortrait(minis.nth(index), card.player);
+    if (portraits.has(card.cardId)) assert.equal(src, portraits.get(card.cardId));
+    else portraits.set(card.cardId, src);
+  }
+  assert.equal(new Set(portraits.values()).size, portraits.size, 'Each recruit has distinct portrait art');
+  return { pack, portraits };
+}
+
+export async function runRogueliteOpening(browser, url = BASE) {
   const out = join(OUT_ROOT, 'webkit', 'roguelite-opening');
   mkdirSync(out, { recursive: true });
   const context = await browser.newContext({
@@ -27,6 +105,8 @@ export async function runRogueliteOpening(browser) {
     }
   });
   const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(10000);
   const opening = page.locator('[data-roguelite-opening]');
   const packRows = opening.locator('[data-opening-pack-card]');
@@ -59,32 +139,27 @@ export async function runRogueliteOpening(browser) {
   }
 
   try {
-    await page.goto(BASE);
+    // Replay the same real deal across portrait modes.
+    await page.clock.setFixedTime(new Date(552321272));
+    await page.goto(url);
     await setupStep(page);
     await page.locator('[data-nrl-roguelite]').check();
     await page.locator('[data-nrl-mick-preset]').selectOption('ready');
     await page.locator('[data-nrl-start]').tap();
     await opening.waitFor();
-    const savedPack = await page.evaluate(() => window.__nrlState().roguelite.opening.pack.map(card => card.cardId));
     await page.keyboard.press('Escape');
     assert.equal(await opening.isVisible(), true);
-    await opening.getByRole('button', { name: 'Turn the first card' }).tap();
-    assert.equal(await opening.locator('.nrl-opening-count').textContent(), '1 of 8');
-    assert.equal(await opening.locator('.nrl-opening-minis .nrl-cardpart-back').count(), 7);
-    await shot('landscape-reveal');
-    // Two quick presses turn two cards, never the whole pack: a press mid-turn only finishes that turn.
-    await next.tap();
-    await next.tap();
-    assert.equal(await opening.locator('.nrl-opening-count').textContent(), '3 of 8');
-    await opening.locator('.nrl-opening-stage').tap();
-    assert.equal(await opening.locator('.nrl-opening-count').textContent(), '3 of 8');
-    await opening.getByRole('button', { name: 'Reveal all' }).tap();
-    assert.equal(await opening.locator('.nrl-opening-minis .nrl-cardpart-back').count(), 0);
+    const { pack, portraits } = await checkFoundingTurns(page, opening, shot);
+    const savedPack = pack.map(card => card.cardId);
     const revealed = await opening.locator('.nrl-opening-minis .nrl-cardpart').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label')));
     await next.tap();
     assert.deepEqual(await readPack(), savedPack);
     assert.deepEqual(await packRows.locator('.nrl-cardpart').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label'))), revealed);
     assert.equal(await packRows.locator('[data-price-form="long"]').count(), savedPack.length);
+    for (const card of pack.filter(card => card.kind === 'player')) {
+      const mini = opening.locator(`[data-opening-pack-card="${card.cardId}"] .nrl-cardpart`);
+      assert.equal(await readPortrait(mini, card.player), portraits.get(card.cardId));
+    }
     await shot('landscape-pack');
     await back.tap();
     await skipOpeningReveal(page);
@@ -140,7 +215,34 @@ export async function runRogueliteOpening(browser) {
     await opening.waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(() => window.__nrlState().roguelite.opening.remaining),
       [...savedPack, ...choices.slice(1, 3)]);
-    console.log('ok Card Week opening reveal, pack, library and phone layouts');
+    const recruit = pack.find(card => card.kind === 'player');
+    await confirmStartingLeague(page);
+    await page.locator('[data-expansion-work]').tap();
+    await page.locator('.nrl-tutorial-skip').tap();
+    await toGrounds(page);
+    await page.locator('[data-tray-in-play]').tap();
+    const card = page.locator('[data-opening-card="' + recruit.cardId + '"]');
+    const src = portraits.get(recruit.cardId);
+    assert.equal(await readPortrait(card, recruit.player), src);
+    await card.tap();
+    const selection = page.locator('.nrl-in-play-selection .nrl-cardpart-face');
+    assert.equal(await readPortrait(selection, recruit.player), src);
+    await page.getByRole('button', { name: 'Move to hand', exact: true }).tap();
+    await page.locator('.nrl-in-play-screen .nrl-screen-x').tap();
+    await page.locator('[data-tray-hand]').tap();
+    const held = page.locator('[data-hand-card="' + recruit.cardId + '"] .nrl-cardpart-face');
+    assert.equal(await readPortrait(held, recruit.player), src);
+    assert.equal(await readPortrait(page.locator('[data-hand-select][aria-pressed="true"]'), recruit.player), src);
+    await shot('founding-player-in-hand');
+    const play = page.locator('[data-hand-play]');
+    if (await play.isEnabled()) {
+      await play.tap();
+      const signing = page.locator('[data-card-signing] .nrl-cardpart-face');
+      assert.equal(await readPortrait(signing, recruit.player), src);
+      await shot('founding-player-signing-review');
+    }
+    assert.deepEqual(errors, []);
+    console.log('ok Card Week opening reveal, player portraits, pack, library and phone layouts');
     return 0;
   } finally {
     await context.close();
