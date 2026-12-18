@@ -2075,10 +2075,21 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
   .nrl-kit-art-trial .nrl-kit-head { padding-inline-end: 44px; }
   .nrl-kit-art-trial .nrl-kit-controls { flex: 1 1 auto; }
 }
+@media (max-height: 430px) {
+  .nrl-kit-art-trial .nrl-kit-head { min-height: 36px; margin-bottom: 4px; }
+  .nrl-kit-art-trial .nrl-kit-side { gap: 6px; min-height: 0; }
+  .nrl-kit-chibi { height: clamp(82px, 26vh, 108px); }
+}
+@media (max-width: 740px) and (max-height: 430px) {
+  .nrl-kit-chibi { height: clamp(68px, 20vh, 84px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 48px; }
+}
 @media (max-height: 340px) {
   .nrl-kit-art-trial .nrl-kit-preview { padding: 0; }
   .nrl-kit-art-trial .nrl-kit-preview figure { padding-block: 2px; }
   .nrl-kit-art-trial .nrl-kit-head { min-height: 36px; }
+  .nrl-kit-chibi { width: 64px; height: clamp(64px, 22vh, 80px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 46px; }
 }
 /* ── Guide, under Office (N7, #188, #344) ─────────────────────────────────── */
 /* SuperCOOKED Phase 6: a screen header (title, topic count, Replay at the right), then the topics as News-style rows
