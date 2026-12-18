@@ -52,7 +52,7 @@ import { ADVANCE_PROMPTS, clubFinalsWeek, passAdvancePrompts, reachClubFixture }
 import { weeksAdvanced } from './e2e-week-count.mjs';
 import { advanceProfileMarkdown, installAdvanceProfile } from './e2e-perf-advance.mjs';
 import { playbackSample } from './e2e-perf-playback.mjs';
-import { setMatchSpeed } from './e2e-webkit/common.mjs';
+import { openInbox, setMatchSpeed, toGrounds } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -302,26 +302,37 @@ async function clearDialogs() {
 /** Answer every waiting decision card (choice 0) so a multi-week advance can run. */
 async function answerCards() {
   await clearDialogs();
-  const s = await state();
-  if (!s?.pendingDecisions) return 0;
-  // #1378: the ✉ inbox beside ⚙ opens News with Needs you on top; its Review opens the cards.
-  // An advance stopped for a card may have opened them already.
-  if (!(await page.locator('.nrl-event-card').count())) {
-    await page.locator('[data-nav-inbox]').tap();
-    await page.locator('[data-news-needs] [data-decisions-open]').tap();
+  const card = page.locator('[data-decisions] [data-event-id]').first();
+  if (!(await card.count())) {
+    if (!(await state())?.pendingDecisions) return 0;
+    // The inbox button toggles. Opening it twice used to close News at week 12.
+    await openInbox(page);
+    const needs = page.locator('[data-news-needs]');
+    await needs.waitFor();
+    // Expired events can still be in the deck without an actionable choice.
+    if (await needs.getAttribute('data-news-needs-none') === null) {
+      await needs.locator('[data-decisions-open]').tap();
+      await card.waitFor({ timeout: 10000 });
+    }
   }
-  await page.waitForSelector('.nrl-event-card');
   let n = 0;
-  while (await page.locator('.nrl-event-card').count()) {
+  while (await card.count()) {
     if (n >= 50) throw new Error('Decision prompts did not clear after 50 choices');
-    await page.locator('.nrl-event-card >> nth=0 >> [data-event-choice="0"]').tap();
+    const id = await card.getAttribute('data-event-id');
+    await card.locator('[data-event-choice="0"]').tap();
+    // A choice can queue a follow-up immediately, leaving the count unchanged.
+    await page.waitForFunction(answered => {
+      const deck = window.__nrlState?.()?.eventDeck;
+      return deck && !deck.pending.some(ev => ev.id === answered);
+    }, id, { timeout: 10000 });
     n++;
-    await wait(100);
   }
-  await page.evaluate(() => { for (const b of document.querySelectorAll('.nrl-modal .nrl-btn')) if (/^(close|✕)$/i.test(b.textContent?.trim() ?? '')) { b.click(); break; } });
-  await wait(150);
-  // The weekly summary waited behind the cards: it opens now.
   await clearDialogs();
+  // Return to the bare grounds so a weekly receipt can appear before timing.
+  if (await page.locator('.nrl-screen-region[data-screen-key="news"]').count()) {
+    await toGrounds(page);
+    await clearDialogs();
+  }
   return n;
 }
 
