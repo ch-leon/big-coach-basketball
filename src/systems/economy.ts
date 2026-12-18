@@ -15,7 +15,7 @@ import { leagueClubResults, leagueSeasonView } from './leagueSeasonView';
 import { competitionLadder, hasStructuralCalendar } from './competitionCalendar';
 import { staffWages } from './staff';
 import { BOARD_LOAN, BOARD_LOAN_REPAID, warnForWeeks, notifyContractWarning } from './contracts';
-import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier } from '../data/financeRules';
+import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier, type MatchCashQuote } from '../data/financeRules';
 import { expireEndedDeals, reconcileClubProtection } from './cap';
 import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
@@ -161,15 +161,27 @@ export function homeGate(state: GameState, fixture: Fixture): GateEstimate {
   const attendance = closed ? 0 : Math.min(capacity, demand);
   // Crowd presentation is independent of the fixed venue payment. Never multiply
   // attendance by ticket prices or apply a hidden difficulty modifier to cash.
+  const receipts = fixtureCashQuote(state, fixture).home;
+  return { capacity, demand, attendance, receipts, soldOut: !closed && demand > capacity };
+}
+
+/**
+ * What the player club would be paid for `fixture` (matchIncome's kickoff quote,
+ * #1643): the match payment (`base`), the home gate (`home`) and the Sponsor
+ * Board's share. Quoted as a loss, so no performance bonus; named sponsors and
+ * the boot deal are left out. A projection only: the receipt is what pays.
+ */
+export function fixtureCashQuote(state: GameState, fixture: Fixture): MatchCashQuote {
   const context = state.competitions?.instances.find(i => i.id === fixture.competitionId);
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   const matchBase = fixtureMatchBase(state, fixture, actual?.neutral ?? false);
-  const receipts = matchCashQuote({ matchBase,
+  const home = fixture.homeId === state.clubId;
+  return matchCashQuote({ matchBase,
     kind: fixture.unplayed || actual?.status === 'cancelled' || actual?.result?.decider === 'forfeit' ? 'unplayed' : fixtureIncomeKind(context, fixture),
-    venue: actual?.neutral ? 'neutral' : fixture.homeId === state.clubId ? 'home' : 'away', result: 'loss',
-    grandstandLevel: facilityLevel(state, 'grandstand') as FinanceLevel,
-  }).home;
-  return { capacity, demand, attendance, receipts, soldOut: !closed && demand > capacity };
+    venue: actual?.neutral ? 'neutral' : home ? 'home' : 'away', result: 'loss',
+    sponsorLevel: facilityLevel(state, 'sponsorBoard') as FinanceLevel,
+    grandstandLevel: (home ? facilityLevel(state, 'grandstand') : 0) as FinanceLevel,
+  });
 }
 
 /** What the next Grandstand level would draw and pay at a sold-out fixture's demand. */

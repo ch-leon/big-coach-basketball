@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 What's in the game, with the PR that added each.
 
@@ -70,6 +70,8 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Finance counts your match payments.** Finance → This week has a Match payments line in place of the old Grant: what every match left this season pays you, home or away, spread over the weeks left like the home gates. Net, and the "/ week" figure on the Finance button, include it, so in a League season Net now lands within a few per cent of what the bank actually gains over two rounds and the quiet week after them, where before it showed the home gates alone, about a sixth of it. The Season P&L calls the same money Match payments too; the Ledger's Income column is still match payments plus sponsors. Sponsor money, win bonuses and the boot deal are still left out of Net. [#1643](https://github.com/ch-leon/nrl-sim/issues/1643)
 
 - **Kev's Last Pair: gear that reaches the match.** Kev's Specialist Session now turns up now and then from Round 1 on the Missions list (one of your best nine, one week, 60 Snags) until you have his boots. Back home he brings Kev's Last Pair, a Rare pair of boots that lends their wearer Big Boot II, or one level above his own Big Boot if that is higher, never above III. Put them on a player in the Kit bag and, once they have worn in a week, his next match sheet carries the trait for real: its longer, truer kick, its cue and its label. Take them off and the next sheet is as it was. The Kit bag card and the change-gear confirm say what the boots lend and what that opens. The player page shows the lent trait on a card with the gear icon and "Lent", and the Lineup shows it as a small gear-marked tag on his card. The other nine items, free swaps, one item a player and the week to wear in are unchanged, and a match with no lending gear worn is the same match as before. The special it opens, The big one, arrives with #1582; until then the boots lend the trait alone. The gear never enters the match: the boots lend a trait when the coach's sheet is built, and nothing under `src/match` imports gear. No new save version. [#1583](https://github.com/ch-leon/nrl-sim/issues/1583)
 
