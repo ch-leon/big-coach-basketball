@@ -8,6 +8,7 @@ import { SPECIALS_BY_ID, SPECIALS_CATALOGUE, type SpecialId } from '../../data/s
 import { traitLevel, type TraitInstance } from '../../data/traits';
 import { POSTS_CHARGE, POSTS_CHARGE_PLAY, playWhen, type PlayFacts } from './plays';
 import { PLAYERS, PROP } from './roles';
+import { CALLS } from './calls';
 
 /** The specials knobs (tuning reference, group `specials`). Overridable by name in balance experiments (tuning.ts). */
 export const SPECIALS = {
@@ -44,6 +45,32 @@ export const SPECIALS = {
     rare: { broken: 0.8, contacts: 1 },
     gold: { broken: 0.8, contacts: 9 },
   },
+  /**
+   * The big one (Big Boot, specials.md "The first four"): with the ball, from tackle 4 until
+   * the kick is struck. At the last play-the-ball the dummy-half finds him, as a called Grubber
+   * or 40/20 finds the kicker, and his Big Boot counts `boot` × for that one kick (`bootMult`):
+   * by tier, `rare` for Big Boot II and `gold` for III. It does not use the set's coach call, so
+   * a 40/20 call reaches from deeper. It came off on touch inside their `touchInsideM`, `gainM`
+   * metres gained, a drop-out, or the kick regathered. The rule calls it at the last play-the-ball
+   * from `ruleFromM` metres or more out from their line, and the coach can't call it closer in than
+   * that either (Leon, 18 Dec 2026).
+   */
+  bigOne: { touchInsideM: 20, gainM: 45, ruleFromM: 40,
+    rare: { boot: 2 },
+    gold: { boot: 2 },
+  },
+  /**
+   * Line him up (Hitman, specials.md "The first four"; Leon, 18 Dec 2026, replacing Pick his
+   * pocket): called while defending; from their set (the one starting, else their next) to the
+   * end of the half, his Hitman big-hit bonus counts `hit` × on his own square tackles. By tier:
+   * `rare` for Hitman II, `gold` for III. It came off on a big hit of his. The rule calls it as
+   * their set starts.
+   */
+  lineHimUp: {
+    rare: { hit: 2 },
+    // Leon, 19 Dec 2026: Gold lifts as much as Rare; it runs over the 60% top, and that is accepted.
+    gold: { hit: 2 },
+  },
 };
 
 /** The shirts a special is run from. Posts charge is the prop's short ball (POSTS_CHARGE_PLAY's script). */
@@ -51,6 +78,10 @@ export const SPECIAL_SLOTS: Readonly<Record<SpecialId, readonly number[]>> = {
   'posts-charge': [PROP],
   // Flat chat is his wherever he stands: any shirt, as long as he is out of the ruck.
   'flat-chat': Array.from({ length: PLAYERS }, (_, slot) => slot),
+  // The big one is his wherever he stands: the dummy-half finds him for the last-tackle kick.
+  'big-one': Array.from({ length: PLAYERS }, (_, slot) => slot),
+  // Line him up is his own tackles, wherever he defends.
+  'line-him-up': Array.from({ length: PLAYERS }, (_, slot) => slot),
 };
 
 /** A man on a sheet who holds a special (rule 1), keyed as the live sim keys its players (squad id, else name). */
@@ -105,6 +136,10 @@ export interface SpecialFacts {
   locked?: boolean;
   /** Flat chat: he is still finishing his last job (just played the ball, just passed). */
   busy?: boolean;
+  /** The big one: the last tackle's play is under way and the ball is not in his hands (it has gone past him). */
+  passedBy?: boolean;
+  /** The big one: tackles made in the set so far (from tackle 4 is three made, as the last-tackle kick calls count it, `calls.lastFrom`). */
+  tacklesDone?: number;
 }
 
 /** Why a special can't be called now (the tray's greyed reason), or null when it can. Pure, no dice. */
@@ -133,6 +168,14 @@ export function specialRefusal(id: SpecialId, f: SpecialFacts): string | null {
     if (f.locked) return 'he’s down';
     if (f.busy) return 'not yet';
   }
+  if (id === 'big-one') {
+    if (f.play.kickAway) return 'the kick’s away';
+    if ((f.tacklesDone ?? 0) < CALLS.lastFrom) return 'from tackle 4';
+    if (f.passedBy) return 'the ball’s gone past him';
+    // Leon, 18 Dec 2026: refuse calls inside 40 m. From closer in, most kicks are too short to gain
+    // `gainM` or find touch inside their 20. The same distance the rule waits for (`ruleFromM`).
+    if (f.play.toLine < SPECIALS.bigOne.ruleFromM) return `from ${SPECIALS.bigOne.ruleFromM} m out`;
+  }
   return null;
 }
 
@@ -150,6 +193,8 @@ export interface SpecialChance {
   refusal: string | null;
   /** Flat chat: his side has the overlap on his edge, and how far the nearest man goal-side of him is (m; Infinity when nobody is). */
   room?: { overlap: boolean; openM: number };
+  /** The big one: metres from the ruck to their line. */
+  toLineM?: number;
 }
 
 /** Flat chat's reason to go by rule: the overlap on his edge, or open paddock ahead of him. */
@@ -164,10 +209,11 @@ export function flatChatWanted(room: { overlap: boolean; openM: number } | undef
  * other side (rivals, a skipped stretch) calls it whenever it may, unless
  * `specials.ai.on` is 0. The first chance that may go, in the order given. Flat chat
  * goes by rule only with the ball and room to use it: the overlap on his edge, or open
- * paddock ahead (`flatChatWanted`).
+ * paddock ahead (`flatChatWanted`). The big one goes only from `bigOne.ruleFromM` out.
  */
 export function pickAutoSpecial(chances: readonly SpecialChance[], who: { held: boolean; late: boolean }): SpecialChance | null {
   if (SPECIALS.on <= 0) return null;
   if (who.held ? !who.late : SPECIALS.ai.on <= 0) return null;
-  return chances.find((c) => c.refusal === null && (c.id !== 'flat-chat' || flatChatWanted(c.room))) ?? null;
+  return chances.find((c) => c.refusal === null && (c.id !== 'flat-chat' || flatChatWanted(c.room))
+    && (c.id !== 'big-one' || (c.toLineM ?? 0) >= SPECIALS.bigOne.ruleFromM)) ?? null;
 }

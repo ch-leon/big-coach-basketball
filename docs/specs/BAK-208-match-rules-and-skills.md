@@ -777,6 +777,28 @@ came off on his line break, his try or 20 m on one carry ("Flat chat: gone, 42 m
 else "no room"). The rule calls it with the overlap on his edge or nobody within
 12 m goal-side of him. Knobs: Tuning, Specials, Flat chat; the drain is also in §10a.
 
+**The big one (#1582).** The Big Boot special, on Big Boot II or III. Called with the
+ball from tackle 4 (as 40/20 is) until the kick is struck: the last-tackle kick is his,
+the dummy-half's pass finding him as a called Grubber or 40/20 finds the kicker, and his
+Big Boot counts double for that kick, the 40/20 reach included. It does not use the
+set's coach call, so with a 40/20 call the kick reaches from deeper. It came off on
+touch inside their 20, 45 m gained, a 40/20, a drop-out won or the ball regathered
+("The big one: +50m"; else "their ball" or "no kick"). The rule calls it on the last
+tackle from 40 m out or further. Knobs: Tuning, Specials, The big one.
+
+**Line him up (#1582).** The Hitman special, on Hitman II or III, and the first called
+in defence: the tray shows its row while the other side has the ball. It replaced Pick
+his pocket (Pickpocket) on Leon's decision, 18 Dec 2026. Called before their set, it runs
+from their next set to the end of the half; on his own square tackles his Hitman big-hit
+bonus counts double at Hitman II and at Hitman III (Leon, 19 Dec 2026), on the contest's own roll. It
+came off on a big hit of his ("Line him up: big hit!"; else "no big hit" at the break).
+The rule calls it at the start of their set, never at the break. One live run a side:
+once his has come off, another Hitman on the sheet may go. Knobs: Tuning, Specials, Line him up.
+
+**The big one, calls inside 40 m (Leon, 18 Dec 2026).** The coach can't call The big one
+closer than 40 m from their line, the distance the rule waits for; the tray says
+"from 40 m out".
+
 ## 6. Readability (how it is shown)
 
 | Event | Pop-up | Extra |
@@ -1143,6 +1165,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1326 | Grand Final Week reserves two opening returns for the prologue only. Live Nines scoring, golden point and seeded finals decider. Awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1580 | Specials 1/6: the coach calls Posts charge from the COACH tray's Specials row; uncalled, the prop calls it himself in the last quarter of a half, and rivals call theirs by rule. The player's card shows whenever one fires and a coach's call gets a verdict on the COACH tag. Match lab chips for both sides. Awaiting lab sign-off. Tuning: Specials | §5 Signature play |
 | #1581 | Specials 2/6: Flat chat. A Jets II or III man's special fills his tank, clears a blown one and halves its drain for the rest of the set, and the next play prefers his edge. Came off: his line break, his try or 20 m on a carry. The rule calls it with room on his edge. Lab trait modes `jets2` / `jets3`. The dummy-half's pass finds him on that play, and his contacts add 0.8 to the bust odds: the first for Jets II, every one for Jets III (Leon, 17 Dec 2026: split by tier). Against a flat side Jets II comes off on 27% of coach calls and wins 63.5% (46.2% with specials off); Jets III comes off on 42% and wins 78.2%. 2% as first built. Strength signed off by Leon, 17 Dec 2026; awaiting lab sign-off. Tuning: Specials, Flat chat; §10a | §5 Signature play, §8.2 |
+| #1582 | Specials 3/6: The big one (Big Boot II or III: the last-tackle kick is his with his Big Boot doubled; a 40/20 call goes with it) and Line him up (Hitman II or III, the first defending special: from their next set to the end of the half his Hitman big-hit bonus on his own square tackles counts ×2 at II and at III (Hitman III ×2 on Leon's decision, 19 Dec 2026; it was 1.1), and it comes off on a big hit of his; it replaced Pick his pocket on Leon's decision, 18 Dec 2026, and The big one refuses calls inside 40 m). Tray's defending row, cards, verdicts, What won it, lab trait modes `boot2` / `boot3` / `hitman2` / `hitman3`. Engine revision 42 → 43. With calls inside 40 m refused and a called one dropped and handed back if the last play-the-ball is inside 40 m, the big one comes off on 63.0% of firings at II and 72.3% at III when coach-called; rule-timed from 40 m, 60%. Line him up comes off on 57.1% (Hitman II prop), 63.2% (II hooker), 64.7% (III prop) and 71.3% (III hooker; the Hitman III figures are the ×2 row of the published sweep), over the 60% top and accepted; it neither fires nor arms at the break, and one live run a side at a time. Tuning: Specials, The big one, Line him up | §5 Signature play |
 | #1583 | Specials 4/6: gear lends a trait. A gear item may carry `lend: { trait, level }`; while it is worn and worn in the wearer holds that trait at the gear's level, or one level above his own if higher, never above III. Applied in club code when the coach's sheet is built (`playerMatchSheet`, `kickoffRoster`), so the sheet carries the trait and no file under `src/match` imports gear. Kev's Last Pair (Rare) lends Big Boot II and comes from Kev's Specialist Session, a Stage 3a mission. A match with no lending gear worn is byte-for-byte the same sheet. No new dice, no new knob. Engine revision 41 → 42, because the coach's sheet now derives differently when lending gear is worn (#1582 may also bump from 41; whichever merges second takes the next number). No balance row yet (the passive Big Boot II is measured by the trait's own rows; the harness plan waits on #1582). The boots open The big one once #1582 merges | §3 Traits, §5 Signature play |
 | #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
 

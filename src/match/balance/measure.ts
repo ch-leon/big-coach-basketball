@@ -209,6 +209,7 @@ export const COUNTS = [
   'scrambles', 'heldUp', 'heldUpMatches', 'trySavers', 'coverMisses', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries',
   'lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries',
   'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
+  'specials', 'specialsCameOff',
 ] as const;
 export type CountKey = (typeof COUNTS)[number];
 
@@ -543,6 +544,15 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         break;
       case 'coach-call':
         c.coachCalls++;
+        break;
+      // Specials (specials.md): each that fired (its card), however it was called, and each that came off.
+      case 'special':
+      case 'signature-play':
+        c.specials++;
+        break;
+      case 'special-success':
+      case 'signature-success':
+        c.specialsCameOff++;
         break;
       case 'call-paid':
         c.callsPaid++;

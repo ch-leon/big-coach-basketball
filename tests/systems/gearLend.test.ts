@@ -133,13 +133,13 @@ describe('the coach’s sheet', () => {
   });
 
   it('opens whatever special the catalogue holds for the lent trait, read off the sheet alone', () => {
-    // The tray derives specials from sheet traits. Big Boot's special is slice 3 (#1582), so this asserts
-    // against the catalogue as it stands (empty today, 'The big one' once #1582 lands) ...
+    // The tray derives specials from sheet traits: Kev's Last Pair lends Big Boot II, which opens The big one (#1582) ...
     put('kevsLastPair', wearer);
     playSlot();
     const asEntries = (sheet: TeamSheet) => everyone(sheet).map(p => ({ key: p.id!, traits: p.traits }));
     const opened = sheetSpecials(asEntries(sheetOf())).map(s => s.id);
     expect(opened).toEqual(SPECIALS_CATALOGUE.filter(s => s.trait === 'bigBoot' && s.minLevel <= 2).map(s => s.id));
+    expect(opened).toEqual(['big-one']);
   });
 
   it('opens a special through a real worn item, with the item patched to lend a trait that has one', () => {

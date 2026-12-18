@@ -254,6 +254,16 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{team} box: find the quick fella.',
     'The {team} box says: find the flyer.',
   ],
+  'coach-call:special:big-one': [
+    'From the {team} box: The big one.',
+    '{team} box: give the boot the last.',
+    'The {team} box wants it kicked long and high.',
+  ],
+  'coach-call:special:line-him-up': [
+    'From the {team} box: Line him up.',
+    '{team} box: pick a man and wait.',
+    'The {team} box wants a big hit.',
+  ],
   // A paid-off special names no move (the call-paid event carries only the call); the moment before it did.
   'call-paid:special': [
     'That\'s what the box wanted.',
@@ -270,6 +280,28 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player}\'s Flat chat comes off!',
     'Flat chat, and {player} is gone!',
     'Nobody is catching {player} today.',
+  ],
+  // The big one fired (its card), and came off: touch deep, a long gain, a drop-out or the ball won back.
+  'special:big-one': [
+    '{player} lines up the big one!',
+    'Last tackle, and it\'s {player}\'s kick.',
+    '{player} wants this one.',
+  ],
+  'special-success:big-one': [
+    '{player}\'s big one comes off!',
+    'What a kick from {player}!',
+    '{player} has turned the paddock around.',
+  ],
+  // Line him up fired (its card), and came off: a big hit of his.
+  'special:line-him-up': [
+    '{player} lines them up!',
+    '{player} has picked his man.',
+    '{player} is lining up the big hit.',
+  ],
+  'special-success:line-him-up': [
+    '{player} lines him up!',
+    'Squared up and dropped by {player}!',
+    '{player} lines him up and puts him down!',
   ],
   'signature-play': [
     `{player} calls ${POSTS_CHARGE_PLAY.name}!`,
@@ -334,6 +366,7 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
   'signature-play', 'signature-success', 'special:flat-chat', 'special-success:flat-chat',
+  'special:big-one', 'special-success:big-one', 'special:line-him-up', 'special-success:line-him-up',
   'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'dead-ball:forced', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
   'scuffle', 'scuffle-win', 'scuffle-draw', 'penalty:scuffle', 'sin-bin:scuffle',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',

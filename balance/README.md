@@ -118,8 +118,9 @@ moves (#322).
   makes whenever it may (`{ "home": [{ "call": "shift-left", "tackle": 2 }] }`, #73; `fresh-legs`,
   #367, is made whenever it is on offer and `tackle` means nothing to it; `{ "call": "special",
   "special": "posts-charge" }` calls a special for the first man who can run it (`flat-chat` for
-  Flat chat, #1581), and a side with a special rule holds its specials for those calls as a watched
-  coach's side does, #1580), and
+  Flat chat, #1581; `big-one` for The big one and `line-him-up` for Line him up, #1582, the
+  first from tackle 4 and the second while defending, for their next set), and a side with a special
+  rule holds its specials for those calls as a watched coach's side does, #1580), and
   `plans`, changes of plan at the breaks, each made once at the first break it names
   (`[{ "side": "home", "at": "half-time", "tactics": { "attack": "expansive" } }]`; `at` is
   `half-time`, `try` (the first try) or `conceded` (the first try against that side), N11),
@@ -340,7 +341,10 @@ keeps its flat-squad-only behavior.
 starters **and bench**, on top of `traits` (a given trait replaces his own of the same id):
 `"positionTraits": { "prop": [{ "id": "wreckingBall", "level": 2 }] }` gives every prop
 Posts charge (`balance/plans/specials.json`); `"winger": [{ "id": "jets", "level": 2 }]` gives the
-wingers Flat chat. Levels are 1 to 3.
+wingers Flat chat, `"halfback": [{ "id": "bigBoot", "level": 2 }]` The big one and
+`"hooker": [{ "id": "hitman", "level": 2 }]` Line him up. Levels are 1 to 3. Where a
+special fired the report adds `coachCalls`, `callsPaid`, `specials` (each firing, its card),
+`specialsCameOff`.
 
 `"report": "matrix"` opts into the compact report. Scenarios named exactly
 `<attack> v <defence>` (lower-case preset ids, e.g. `grind v slide`) fill the 5 × 3

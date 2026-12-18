@@ -165,16 +165,19 @@ export abstract class LivePlay extends LiveKicks {
         return;
       }
     }
-    // Grubber and 40/20 (#396) are for the last tackle: the kicker keeps it till then.
+    // Grubber and 40/20 (#396) are for the last tackle: the kicker keeps it till then. So does a called The big one (#1582).
+    const bigOneWaits = this.bigOneCalled(h.side);
     const forLast = called === 'grubber' || called === 'forty-twenty';
     const kickEarly = called === 'kick-early' && !this.lastPlay;
     // Chasing late (#651): a half with the ball before the last may chip and chase, from anywhere.
-    const chip = own && !this.lastPlay && !kickEarly && !called && !intent && !this.scripted && this.chaseChip(h, toLine);
-    const early = !chip && this.tackles === SET_TACKLES - 2 && !forLast && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
+    const chip = own && !this.lastPlay && !kickEarly && !called && !bigOneWaits && !intent && !this.scripted && this.chaseChip(h, toLine);
+    const early = !chip && this.tackles === SET_TACKLES - 2 && !forLast && !bigOneWaits && (toLine <= LIVE.earlyKickM || zone === 'own20' || zone === 'ownHalf');
     const alternate = this.phase.kind === 'play' ? this.phase.secondKicker : undefined;
     const tookLastPass = this.lastPlay && alternate?.side === h.side && alternate.slot === h.slot
       && alternate.who === h.key && alternate.catchTick === h.catchTick && this.onField(h) && h.subFor === null;
-    if (own && (this.lastPlay || early || kickEarly || chip) && (isKicker || tookLastPass || chip)) {
+    // The big one (specials.md): the last-tackle kick is his, wherever he plays.
+    const bigOne = this.bigOneKicks(h);
+    if (own && (this.lastPlay || early || kickEarly || chip) && (isKicker || tookLastPass || chip || bigOne)) {
       // Grubber or 40/20 (#396) sets the last-tackle kick even when it comes after his own choice, till the kick is struck.
       if (this.lastPlay && forLast) this.kickCall = called === 'grubber' ? 'grubber' : 'long';
       else if (chip) this.kickCall = 'chip';
@@ -413,7 +416,8 @@ export abstract class LivePlay extends LiveKicks {
       const read = this.lastTackleRead(h, toLine);
       const w = lastTackleWeights(read);
       const play = chooseLastPlay(chase > 0 ? chaseLastWeights(w, chase) : w, this.rng.next());
-      if (play !== 'kick') return play;
+      // On The big one (specials.md) the kick is his to take: the same roll, and a kick whatever it says.
+      if (play !== 'kick' && !this.bigOneKicks(h)) return play;
       // The marked 40 moves on a shortened field, even when the physical kick bands do not.
       if (toLine >= FIELD_LENGTH - lineM(FORTY_TWENTY_FROM_M)) longBonus = LAST_TACKLE.ownFortyLong;
       if (protectOnLast(read)) longBonus = LAST_TACKLE.scoreClock.longWeight;
@@ -560,7 +564,7 @@ export abstract class LivePlay extends LiveKicks {
   private planKick(h: Player, kind: KickChoice, aim?: Vec, ordinary = false): PendingKick {
     const def = other(this.attacking);
     const fb = this.fullback(def);
-    const boot0 = bootMult(h.traits);
+    const boot0 = bootMult(h.traits, this.bigOneBoot(h));
     const base = { at: this.tick + LIVE.kickContactTicks, kicker: this.indexOf(h), kickoff: false, kind };
     const trait = boot0.dist > 1 ? { trait: announce(h.traits.find((t) => t.id === 'bigBoot')) ?? 'Big Boot' } : {};
     switch (kind) {

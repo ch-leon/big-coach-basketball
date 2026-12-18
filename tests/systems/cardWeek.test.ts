@@ -1151,6 +1151,9 @@ describe('a League week with the card week on', () => {
     [577, '382663b6f0b5f156c478ef9b43df3fe93499ebebda98c259e090b630ba9021c7'],
     [911, 'db611c69f0069c0b120e5373a03a50c8dd5cad5dc35c404c4510413d2120f85d'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
+    // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
+    // specials off both careers hold their fingerprints, so the pin plays with specials off.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();

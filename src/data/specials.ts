@@ -8,7 +8,7 @@
 // is the player's surname.
 import type { TraitId } from './traits';
 
-export type SpecialId = 'posts-charge' | 'flat-chat';
+export type SpecialId = 'posts-charge' | 'flat-chat' | 'big-one' | 'line-him-up';
 
 export interface SpecialDef {
   id: SpecialId;
@@ -19,8 +19,8 @@ export interface SpecialDef {
   minLevel: 2 | 3;
   /** Called with the ball (attack) or without it (defence). */
   way: 'attack' | 'defence';
-  /** How long it lasts once it fires: the next play, or the set. */
-  scope: 'play' | 'set';
+  /** How long it lasts once it fires: the next play, the set, or the rest of the half. */
+  scope: 'play' | 'set' | 'half';
   /** The tile's second line, under the move's name. */
   tile: string;
   /** Mick: on the card, when it came off, and when it didn't. At least three each. */
@@ -94,6 +94,68 @@ export const SPECIALS_CATALOGUE: readonly SpecialDef[] = [
         '{player} had a sleep and a lolly, then ran us ragged.',
         'We never laid a hand on him. We barely saw him.',
         'Somebody tell {player} it’s only a footy game. He’s not listening.',
+      ],
+    },
+  },
+  {
+    id: 'big-one',
+    name: 'The big one',
+    trait: 'bigBoot',
+    minLevel: 2,
+    way: 'attack',
+    scope: 'play',
+    tile: 'his last-tackle kick',
+    lines: {
+      card: [
+        'Put your laces through it.',
+        'Give {player} the ball and step back. Way back.',
+        'Last tackle. {player}’s been waiting all set for this.',
+      ],
+      cameOff: [
+        'That’s rolled into touch like it pays rent there.',
+        'Their fullback’s still running back for it.',
+        'Sixty metres and a bounce. The groundsman wants a word.',
+      ],
+      didnt: [
+        'Out on the full. The boots are fine. Ask the bloke in them.',
+        'Big swing, small result.',
+        'Straight down their fullback’s throat. He said thanks.',
+      ],
+      cost: [
+        '{player} put us back in our own twenty and left us there.',
+        'One kick from {player} and we spent the set walking backwards.',
+        'We had to go and fetch that one from the car park.',
+      ],
+    },
+  },
+  {
+    id: 'line-him-up',
+    name: 'Line him up',
+    trait: 'hitman',
+    minLevel: 2,
+    way: 'defence',
+    scope: 'half',
+    tile: 'rest of the half, big hits',
+    lines: {
+      card: [
+        '{player}’s picked his man. Somebody warn him.',
+        'Eyes on the ball carrier. {player}’s got other ideas.',
+        '{player} wants one. He’ll wait all half for it.',
+      ],
+      cameOff: [
+        '{player} lined him up and put him in the second row.',
+        'Squared him up, dropped him. Textbook, {player}.',
+        'He saw {player} coming. Didn’t help.',
+      ],
+      didnt: [
+        'Kept picking his man. Never got one.',
+        'Plenty of shoulder. Nobody in front of it.',
+        '{player} kept lining them up. They kept stepping round.',
+      ],
+      cost: [
+        '{player} lined ours up and left them on the deck.',
+        'Every time we ran at {player}, he was waiting.',
+        'One big hit from {player} and we never got going again.',
       ],
     },
   },

@@ -87,8 +87,8 @@ Sized so a special visibly comes off on roughly half its calls. Each knob is in 
 | --- | --- | --- | --- | --- |
 | **Posts charge** | Wrecking Ball | With the ball, tackles 1 to 4, the ruck within 10 m of the posts and 3 to 14 m out (today's `postsCharge` limits) | As shipped: a short ball to the prop, who straightens at the posts with a bust and wrestle edge on first contact. Slice 1 changes who times it, not what it does | A bust, a fend or a try |
 | **Flat chat** | Jets | With the ball, tackles 1 to 4, he is on the field and not in the ruck | His tank refills at once and drains at half rate for the rest of the set (`specials.flatChat.drain`, 0.5): double sprint time. The next play prefers his edge, as Shift does, and the dummy-half's pass finds him, as for Grubber and 40/20 (`find`). His contacts in the set bust more often, by tier: Jets II on his first contact, Jets III on every one (`rare` / `gold`, `broken` 0.8 each) | A line break, 20 m on his carry, or a try |
-| **The big one** | Big Boot | With the ball, from tackle 4, until the kick is struck | The last-tackle kick is his. Dummy-half finds him, as for Grubber and 40/20, and his Big Boot counts double for that kick (`specials.bigOne.boot`, 2). With a 40/20 call it reaches from deeper | Touch inside their 20, 45 m gained, a drop-out, or regathered |
-| **Pick his pocket** | Pickpocket | Defending, before their set starts | For their next set his strip odds count double in a one-on-one tackle (`specials.pickPocket.strip`, 2) | A strip, or the ball comes loose in his tackle |
+| **The big one** | Big Boot | With the ball, from tackle 4 and from 40 m out or further; a called one that reaches the last play-the-ball inside 40 m is dropped and the coach has the call back (Leon, 18 Dec 2026) | The last-tackle kick is his. Dummy-half finds him, as for Grubber and 40/20, and his Big Boot counts double for that kick (`specials.bigOne.rare.boot` / `gold.boot`, 2). With a 40/20 call it reaches from deeper | Touch inside their 20, 45 m gained, a drop-out, or regathered |
+| **Line him up** | Hitman | Defending, before their set starts | From their next set (at once if it has not had a tackle yet) to the end of the half, his Hitman big-hit bonus counts double on his own square tackles at Hitman II (`specials.lineHimUp.rare.hit`, 2) and at Hitman III (`specials.lineHimUp.gold.hit`, 2). A big hit of his that knocks the ball loose or bundles the carrier into touch counts too. Once it has come off, the lift stops. One live run a side at a time: while his runs, another Hitman's waits; once his has come off, another Hitman on the sheet may go. Nothing fires or arms at the break | A big hit of his |
 
 **Flat chat, what changed from the first version** (#1581, 17 Dec). As first built it
 did only the first two things: the tank, and a lean of the next play towards his edge.
@@ -126,9 +126,65 @@ with both `broken` at 0.
 Level III uses the same rule with the trait's own ×2.2, so a Gold special hits harder
 without a second table.
 
-Pick his pocket has no steer: it comes off only if a carry comes at him. If the lab
-shows fewer than one call in three reaching a one-on-one, swap it for Hitman's "Line
-him up" before sign-off rather than add a rule to send carries his way.
+**Leon's decisions, 18 Dec 2026.**
+
+- **The big one: refuse calls inside 40 m.** Most misses were grubbers, chips and bombs
+  from inside 30 m, where neither 45 m nor touch inside their 20 is possible. The coach
+  now can't call it closer than `specials.bigOne.ruleFromM` (40 m) from their line, the
+  same distance the rule waits for; the tray says "from 40 m out". Later the same day
+  (9:49pm AEST) Leon added: a called big one that reaches the last play-the-ball inside
+  40 m, because the side gained ground after the call, is dropped, and the coach has the
+  call back (it is not spent). The knobs stay as
+  approved: Big Boot doubled at both tiers, touch inside 20 m, 45 m gained.
+- **Pick his pocket is swapped for Hitman's "Line him up".** Pick his pocket's set brought
+  its man a one-on-one in about one call in four (25 to 27% at the hooker, the position
+  whose sets bring the most one-on-ones; 4 to 16% elsewhere), under the one-in-three line
+  the swap rule set, and it came off on 9 to 11% of calls. Line him up lasts until the end
+  of the half, doubles the Hitman bonus to the chance of a big hit on his own square
+  tackles, and comes off when he makes a big hit.
+
+**Leon's decision, 19 Dec 2026.** Hitman III lifts as much as Hitman II (`gold.hit` 2, was
+1.1): it comes off on 64.7% (prop) and 71.3% (hooker), over the 60% top, and that is accepted.
+
+Measured (18 Dec 2026, `balance/plans/specials.json`, 200 seeds both ways, against a flat
+side; came off is per firing; [run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261218-124204-specials/report.md), after the break and second-Hitman fixes). The
+coach-called and rule-timed columns match because both fire at the first defensive set:
+the harness's coach calls at the first legal tick, and the rule fires as their first set starts.
+
+| Line him up | Coach-called | Rule-timed | Win, called / rule-timed (specials off) |
+| --- | ---: | ---: | --- |
+| Hitman II prop (×2) | 57.1% | 57.1% | 49.0% / 49.0% (48.2%) |
+| Hitman II hooker (×2) | 63.2% | 63.2% | 47.8% / 47.8% (47.2%) |
+| Hitman III prop (×2) | 64.7% | 64.7% | 51.0% / 51.0% (47.5%) |
+| Hitman III hooker (×2) | 71.3% | 71.3% | 46.8% / 46.8% (47.5%) |
+
+The Hitman III rows are the sweep's ×2 row of that run (measured while 1.1 was the
+default, so the same men and seeds at the value now shipped); no run was made after the change.
+
+The Hitman III multiplier (`specials.lineHimUp.gold.hit`) sweep, kept in the plan so it
+can be chosen again without another run: came off per firing (prop /
+hooker), and the side's win rate (prop / hooker):
+
+| Hitman III × | Prop | Hooker | Won, prop / hooker |
+| ---: | ---: | ---: | --- |
+| 1 (no lift) | 49.1% | 57.7% | 47.5% / 47.5% |
+| 1.1 | 51.4% | 59.7% | 47.5% / 46.8% |
+| 1.25 | 54.1% | 61.0% | 49.2% / 47.0% |
+| 1.5 | 57.6% | 64.7% | 50.0% / 46.5% |
+| **2** | **64.7%** | **71.3%** | 51.0% / 46.8% |
+
+1.1 was the largest tried that keeps both inside 40 to 60%; Leon chose 2 (19 Dec 2026), the
+same lift as Hitman II, over the 60% top at both. Hitman II's hooker comes off on 63.2%, also
+just over. One live run a side
+at a time: none of these rows has two Hitmen, so the second-Hitman fix moves none of them.
+
+The big one with calls inside 40 m refused and a called one dropped and handed back when
+the last play-the-ball is inside 40 m, coach-called: 63.0% of firings at Big Boot II
+halfback (16.5% of calls; 51.2% won, 50.2% with specials off), 72.3% at Big Boot III
+halfback (18.8% of calls; 50.7%, 51.5% off), 41.5% for a Big Boot II five-eighth (11.8%
+of calls; 48.2%, 46.0% off), and 53.6% with a 40/20 call (18.1% of calls; 52.0%, 52.2%
+off). With the refusal only, before the drop: 42.7%, 47.6%, 33.1% and 41.1% of firings.
+Rule-timed it is unchanged: 60.0% (II) and 59.6% (III).
 
 The other 13 traits get specials later, one slice each, by the same rule.
 
@@ -246,7 +302,7 @@ three per special, following [tone.md](../hub/tone.md): dry, short, never explai
 | Posts charge | "Give it to the big fella and get out of the road." | "He took three of them over with him. One's still holding on." | "Held up. He's blaming the pass. The pass is blaming him." |
 | Flat chat | "Find {player}. Then find a seat." | "Nobody laid a hand on him. Nobody got close enough to try." | "He ran out of paddock before he ran out of puff." |
 | The big one | "Put your laces through it." | "That's rolled into touch like it pays rent there." | "Out on the full. The boots are fine. Ask the bloke in them." |
-| Pick his pocket | "Watch the ball, not the man." | "Had it off him before he knew he was tackled. Check your wallets." | "He went for the ball. The ball went with the bloke." |
+| Line him up | "{player}’s picked his man. Somebody warn him." | "{player} lined him up and put him in the second row." | "Kept picking his man. Never got one." |
 
 ## Balance
 
@@ -311,8 +367,8 @@ BAK-208 §9.
 | --- | --- | --- | --- |
 | 1 | [#1580](https://github.com/ch-leon/nrl-sim/issues/1580) | Call Posts charge, with the card and the verdict | In a League match the coach calls Posts charge from the tray, the prop's card shows with a line, and the tag reports the result. A skipped half still launches it by rule. Harness: coach-timed against rule-timed. *Built, awaiting lab sign-off* (`balance/plans/specials.json`) |
 | 2 | [#1581](https://github.com/ch-leon/nrl-sim/issues/1581) | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget. *Built, split by tier on Leon's decision and its strength signed off by him (both 17 Dec 2026); awaiting lab sign-off.* As first built it came off on 2% of calls. Now Jets II comes off on 27% and wins 63.5% against a flat side (+17.3 points over specials off); Jets III comes off on 42% and wins 78.2% (+32.4). Tries 5.4 to 5.8 a match ([run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-030758-specials/report.md); first version's [run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261216-230916-specials/report.md); sweeps: [pass](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-000913-flat-chat-find/report.md), [lift](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001329-flat-chat-lift/report.md), [lift on more contacts](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001920-flat-chat-lift2/report.md)) |
-| 3 | [#1582](https://github.com/ch-leon/nrl-sim/issues/1582) | The big one and Pick his pocket | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above |
-| 4 | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both straight away, from the next team sheet. `src/match` has no gear import. *Built: the trait on the sheet, the Kev's Specialist Session mission, the saves, the kit bag and the player page and Lineup marks. The boots put The big one in the tray only once slice 3 (#1582) merges. The harness row with and without the boots is skipped for now: the plan file belongs to slice 3, and the passive Big Boot II is already measured by the trait's own rows.* |
+| 3 | [#1582](https://github.com/ch-leon/nrl-sim/issues/1582) | The big one and Line him up (Pick his pocket swapped) | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above. *Leon's decisions, 18 Dec 2026, built: The big one refuses calls inside 40 m, and Pick his pocket is replaced by Hitman's Line him up (to the end of the half, Hitman II ×2, Hitman III ×2 from Leon's decision of 19 Dec 2026).* With the refusal and the drop inside 40 m at the last play-the-ball, coach-called, The big one comes off on 63.0% of firings at Big Boot II halfback (51.2% won, 50.2% off) and 72.3% at III (50.7%, 51.5% off); a Big Boot II five-eighth 41.5%. Line him up comes off on 57.1% (Hitman II prop), 63.2% (II hooker), 64.7% (III prop) and 71.3% (III hooker), the last two from the sweep's ×2 row; win rates 46.8 to 51.0%, the most +3.5 points over specials off (Hitman III prop); it neither fires nor arms at the break, and once a run has come off another Hitman may go ([run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261218-124204-specials/report.md)). |
+| 4 | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both straight away, from the next team sheet. `src/match` has no gear import. *Built: the trait on the sheet, the Kev's Specialist Session mission, the saves, the kit bag and the player page and Lineup marks. The boots put The big one in the tray now slice 3 (#1582) has landed. The harness row with and without the boots is skipped for now: the plan file belongs to slice 3, and the passive Big Boot II is already measured by the trait's own rows.* |
 | 5 | [#1584](https://github.com/ch-leon/nrl-sim/issues/1584) | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait, rivals call their specials by rule, and each shows its card. The balance run is published before merge. Winning the Open Cup puts The Go-Fasters in the bag |
 | 6 | [#1585](https://github.com/ch-leon/nrl-sim/issues/1585) | What won it | The match report names up to three specials, traits or items with a line each, and a rival's as What cost it. *Built; the lent-gear row waits for #4 (#1583), which has now landed: the row is a follow-up* |
 
@@ -337,7 +393,7 @@ BAK-208 §9.
 | D4 | What happens to a special the coach has not called? | **Agreed, Leon, 16 Dec 2026**, on condition it is obvious when one is used | The player calls it himself by rule in the last quarter of the half, and his card shows at the side | |
 | D5 | Tier names | Proposed | Common, Rare and Gold for levels I, II and III, matching the card design | Add a fourth tier above III |
 | D6 | Where The Go-Fasters comes from | Proposed | Win the Open Cup | A title in a higher division; a mission chain |
-| D7 | The first four specials | Proposed | Posts charge, Flat chat, The big one, Pick his pocket | Swap the defensive one for Hitman |
+| D7 | The first four specials | **Decided, Leon, 18 Dec 2026** | Posts charge, Flat chat, The big one, and Hitman's Line him up, which replaced Pick his pocket | — |
 | D8 | How strong | **Agreed, Leon, 16 Dec 2026** | Strong. The table in [Balance](#balance) is a starting point and a report, not a ceiling. Tone down later if a match stops being a contest | |
 
 ## Open questions

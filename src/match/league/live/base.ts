@@ -892,12 +892,14 @@ export abstract class LiveBase {
   protected abstract interceptThrow(from: Player, toward: Player): boolean;
   protected abstract overlapSide(passer: Player): 0 | 1 | -1;
   protected abstract flatChatEdge(passer: Player): 0 | 1 | -1;
+  /** The Big Boot the side's last-tackle kick will have (live/setPlays.ts, The big one). */
+  protected abstract lastKickBoot(side: Side): { traits: Player['traits']; times: number };
   protected abstract setPlayRefusal(side: Side, play: PlayId | undefined): string | null;
   protected abstract callSetPlay(side: Side, play: PlayId): void;
   abstract specialRefusalFor(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot?: number): string | null;
   protected abstract callSpecial(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot: number | undefined): string | null;
   protected abstract aiCallPlay(side: Side): boolean;
-  protected abstract expirePlays(newSet: boolean): void;
+  protected abstract expirePlays(newSet: boolean, atBreak?: boolean): void;
   protected abstract breakDown(h: Player): void;
   protected abstract contest(c: Player, t: Player, committed: readonly Player[]): void;
   protected abstract cornerCover(c: Player, defenders: readonly Player[]): Player | null;

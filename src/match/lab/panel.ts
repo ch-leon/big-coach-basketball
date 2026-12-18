@@ -17,7 +17,8 @@ import { DEFAULT_ROTATION, ROTATIONS, isRotation, type Rotation } from '../leagu
 import { CALL_LABEL, COACH_CALLS, type CoachCall } from '../league/calls';
 import { MATCH_PREVIEW } from '../preview';
 
-const TRAIT_MODE_LABEL: Readonly<Record<TraitMode, string>> = { gen: 'as rolled', none: 'none', stars: 'all superstars', jets2: 'Jets II wingers', jets3: 'Jets III wingers' };
+const TRAIT_MODE_LABEL: Readonly<Record<TraitMode, string>> = { gen: 'as rolled', none: 'none', stars: 'all superstars', jets2: 'Jets II wingers', jets3: 'Jets III wingers',
+  boot2: 'Big Boot II halfback', boot3: 'Big Boot III halfback', hitman2: 'Hitman II hooker', hitman3: 'Hitman III hooker' };
 const LEGS_LABEL: Readonly<Record<Legs, string>> = { fresh: 'fresh', late: 'last 8 min', spent: 'cooked' };
 
 export interface LabPanelHooks {

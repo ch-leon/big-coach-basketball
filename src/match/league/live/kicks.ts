@@ -204,6 +204,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       this.emit('kick', (k.aim ? AIM_TEXT[k.aim] : KICK_TEXT[k.kind])(kicker.name), kicker, k.trait);
       const event = this.events[this.events.length - 1]!;
       event.detail = k.kind;
+      this.bigOneStruck(kicker);
       // Only a long punt with the actual distance modifier. A high bomb has a different benefit.
       if (k.kind === 'long' && kicker.id && kicker.id === k.bootActorId)
         event.missionPlay = {kind:'kick',skill:'bigBoot',actorId:kicker.id};

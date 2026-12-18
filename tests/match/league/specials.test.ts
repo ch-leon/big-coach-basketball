@@ -11,13 +11,15 @@ import { sideSheet } from '../../../src/match/balance/measure';
 import { callResultText, type CallInput } from '../../../src/match/league/calls';
 import { applyTuning } from '../../../src/match/league/tuning';
 import { PROP } from '../../../src/match/league/roles';
+import { bootMult, TRAIT_PTS } from '../../../src/match/league/traits';
+import { traitBoost } from '../../../src/data/traits';
 import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
 import { TICK_S } from '../../../src/match/core/engine';
 import { SPECIALS, flatChatWanted, lateInHalf, pickAutoSpecial, sheetSpecials, specialRefusal, type SpecialFacts } from '../../../src/match/league/specials';
 import { type Player } from '../../../src/match/league/live/types';
 import { SPECIALS_CATALOGUE, specialLine } from '../../../src/data/specials';
 import { isLiveMatchRecord } from '../../../src/systems/liveMatchRecord';
-import type { Side } from '../../../src/match/core/snapshot';
+import type { Side, SimEvent } from '../../../src/match/core/snapshot';
 import type { TeamSheet } from '../../../src/sim/events';
 
 let restore: (() => void) | null = null;
@@ -643,5 +645,595 @@ describe('Flat chat in the live sim', () => {
     expect(stream(home, away, 5)).toEqual(a);
     restore = applyTuning({ 'specials.on': 0 });
     expect(stream(home, away, 5).some((e) => e.includes(':special:'))).toBe(false);
+  });
+});
+
+// ── The big one and Line him up (#1582) ─────────────────────────────────
+const FIVE = 4;
+const HOOK = 6;
+
+/** A 60-rated sheet with no traits but `trait` at `level` on the man in shirt `slot`. */
+function traitSheet(id: string, slot: number, trait: 'bigBoot' | 'pickpocket' | 'hitman', level: 1 | 2 | 3 = 2): TeamSheet {
+  const sheet = sideSheet(id, { rating: 60 });
+  for (const r of [...sheet.roster!, ...(sheet.bench ?? [])]) r.traits = [];
+  sheet.roster![slot]!.traits = [{ id: trait, level }];
+  return sheet;
+}
+
+/** Stages rucks and kicks for The big one and Line him up, with public reads of what they did. */
+class BootSim extends LiveSim {
+  /** A ruck in midfield, the dummy-half holding, `tackles` made; the five-eighth behind him and free. Keeps the set's play as it is. */
+  stageRuck(side: Side, opts: { tackles?: number; toLineM?: number; late?: boolean } = {}): void {
+    this.half = 1;
+    this.clockTicks = opts.late ? Math.ceil((0.8 * this.length.halfMinutes * 60) / TICK_S) : 10;
+    this.tick += LIVE.dhHoldTicks + 1;
+    this.attacking = side;
+    this.dir = this.dirOf(side);
+    this.tackles = opts.tackles ?? 4;
+    const toLine = opts.toLineM ?? 50;
+    this.mark = { x: this.dir > 0 ? FIELD_LENGTH - toLine : toLine, y: MID_Y };
+    const dummy = this.dummyHalf(side);
+    dummy.body.pos = { x: this.mark.x - 1.5 * this.dir, y: this.mark.y };
+    const five = this.at(side, FIVE);
+    five.body.pos = { x: this.mark.x - 6 * this.dir, y: MID_Y - 6 };
+    five.busyUntil = 0;
+    five.lockUntil = 0;
+    this.ball = { kind: 'held', by: this.indexOf(dummy) };
+    this.phase = { kind: 'ruck', stage: 'dh', heldAt: this.tick + 1, t0: this.tick,
+      carrier: this.indexOf(this.at(side, PROP)), tackler: this.indexOf(this.kicker(side === 'home' ? 'away' : 'home')),
+      handover: false, down: 0, pace: null };
+  }
+  releaseRuck(): void {
+    if (this.phase.kind === 'ruck') this.phase.heldAt = this.tick - LIVE.dhHoldTicks;
+  }
+  passTo(): number | null {
+    return this.ball.kind === 'flight' && this.ball.via === 'pass' ? this.ball.receiver : null;
+  }
+  man(side: Side, slot: number): Player {
+    return this.at(side, slot);
+  }
+  slotIndex(p: Player): number {
+    return this.indexOf(p);
+  }
+  boot(h: Player): number {
+    return this.bigOneBoot(h);
+  }
+  kicks(h: Player): boolean {
+    return this.bigOneKicks(h);
+  }
+  /** He has the ball on the last, the kick struck from `x`; then it ends with `side` getting it at `at`. */
+  kickAndEnd(p: Player, side: Side, at: { x: number; y: number }, touch = false): void {
+    this.lastPlay = true;
+    this.ball = { kind: 'held', by: this.indexOf(p) };
+    this.bigOneStruck(p);
+    this.bigOneKickEnded({ side: p.side, x: p.body.pos.x }, side, at, touch);
+  }
+  struck(p: Player): void {
+    this.bigOneStruck(p);
+  }
+  dropOut(defender: Side): void {
+    this.bigOneDropOut(defender);
+  }
+  xFromLine(side: Side, toLine: number): number {
+    return this.dirOf(side) > 0 ? FIELD_LENGTH - toLine : toLine;
+  }
+  /** A tick on, with nothing moved. */
+  later(): void {
+    this.tick += 1;
+  }
+  watch(newSet = false, atBreak = false): void {
+    this.expirePlays(newSet, atBreak);
+  }
+  /** Every Line him up firing by `side` so far. */
+  lineUps(side: Side): SimEvent[] {
+    return this.events.filter((e) => e.kind === 'special' && e.side === side && !!e.detail?.startsWith('line-him-up'));
+  }
+  /** A scrum, `side` to feed, after a knock-on by the other side. */
+  scrum(side: Side): void {
+    this.startScrum(side, { x: FIELD_LENGTH / 2, y: MID_Y }, 'knock-on');
+  }
+  /** He goes to the sin bin. */
+  bin(p: Player): void {
+    p.binUntilS = 0;
+  }
+  /** `side` has the ball in open play, `tackles` made: their set under way. */
+  theirBall(side: Side, tackles: number): void {
+    this.attacking = side;
+    this.dir = this.dirOf(side);
+    this.tackles = tackles;
+    this.phase = { kind: 'play' };
+    this.ball = { kind: 'held', by: this.indexOf(this.at(side, FIVE)) };
+  }
+  bonusFor(t: Player, square: boolean): number {
+    return this.lineHimUpBonus(t, square);
+  }
+  hit(t: Player): void {
+    this.lineHimUpHit(t);
+  }
+  reach(side: Side): string | null {
+    return this.callRefusal(side, 'forty-twenty');
+  }
+  /** Late in half `half` (the last fifth), so a held side's rule may fire. */
+  lateIn(half: number): void {
+    this.half = half;
+    this.clockTicks = Math.ceil((0.9 * this.length.halfMinutes * 60) / TICK_S);
+  }
+  /** The ball dead after the siren, as the sim runs it: the break (live/clock.ts), then the same tick's call bookkeeping. */
+  ballDeadAtSiren(): void {
+    this.endHalf();
+    this.expireCalls();
+  }
+}
+
+describe('The big one in the catalogue, the refusal and the rule', () => {
+  const base: SpecialFacts = {
+    live: true, attacking: true, fielded: true, fit: true, spentIn: null, called: false, playTaken: false,
+    play: { from: 'ptb', tackle: 5, toLine: 50, touchM: 30, last: true, kickAway: false }, fromPostsM: 0, tacklesDone: 4,
+  };
+
+  it('opens on Big Boot II, is one play, and has three lines or more in each pool', () => {
+    const def = SPECIALS_CATALOGUE.find((s) => s.id === 'big-one')!;
+    expect(def).toMatchObject({ trait: 'bigBoot', minLevel: 2, way: 'attack', scope: 'play', name: 'The big one' });
+    for (const pool of Object.values(def.lines)) expect(pool.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('is callable from tackle 4 until the kick is struck, and names the reason otherwise', () => {
+    expect(specialRefusal('big-one', base)).toBeNull();
+    expect(specialRefusal('big-one', { ...base, tacklesDone: 3 })).toBeNull();
+    expect(specialRefusal('big-one', { ...base, tacklesDone: 2 })).toBe('from tackle 4');
+    expect(specialRefusal('big-one', { ...base, play: { ...base.play, kickAway: true } })).toBe('the kick’s away');
+    expect(specialRefusal('big-one', { ...base, passedBy: true })).toBe('the ball’s gone past him');
+    expect(specialRefusal('big-one', { ...base, attacking: false })).toBe('not your ball');
+  });
+
+  it('the coach can’t call it inside specials.bigOne.ruleFromM of their line, and the tile says why (Leon, 18 Dec 2026)', () => {
+    const at = (toLine: number): SpecialFacts => ({ ...base, play: { ...base.play, toLine } });
+    expect(specialRefusal('big-one', at(SPECIALS.bigOne.ruleFromM))).toBeNull();
+    expect(specialRefusal('big-one', at(SPECIALS.bigOne.ruleFromM - 0.5))).toBe('from 40 m out');
+    expect(specialRefusal('big-one', at(15))).toBe('from 40 m out');
+    // Earlier reasons still come first.
+    expect(specialRefusal('big-one', { ...at(15), tacklesDone: 2 })).toBe('from tackle 4');
+  });
+
+  it('the rule boots it only from specials.bigOne.ruleFromM out', () => {
+    const chance = (toLineM: number) => ({ id: 'big-one' as const, slot: FIVE, key: 'k', refusal: null, toLineM });
+    expect(pickAutoSpecial([chance(SPECIALS.bigOne.ruleFromM)], { held: false, late: false })).not.toBeNull();
+    expect(pickAutoSpecial([chance(SPECIALS.bigOne.ruleFromM - 1)], { held: false, late: false })).toBeNull();
+  });
+
+  it('his Big Boot counts `times` over in bootMult; once is today’s', () => {
+    const t = [{ id: 'bigBoot' as const, level: 2 as const }];
+    expect(bootMult(t)).toEqual(bootMult(t, 1));
+    expect(bootMult(t, 2).dist).toBeCloseTo(1 + 0.1 * 1.6 * 2, 10);
+    expect(bootMult(t, 2).acc).toBeCloseTo(1 - 0.15 * 1.6 * 2, 10);
+    expect(bootMult([], 2)).toEqual({ dist: 1, acc: 1 });
+  });
+});
+
+describe('The big one in the live sim', () => {
+  const held = (side: Side): CallInput => ({ tick: 1, side, call: 'specials-held' });
+
+  /** Home holds its specials; its five-eighth has Big Boot `level`; the coach calls The big one at the last ruck. */
+  function called(level: 2 | 3 = 2, toLineM = 50): { sim: BootSim; five: Player; calls: CallInput[] } {
+    const calls: CallInput[] = [held('home')];
+    const sim = new BootSim(traitSheet('H', FIVE, 'bigBoot', level), traitSheet('A', FIVE, 'bigBoot'), 3, { calls });
+    sim.step();
+    sim.stageRuck('home', { toLineM });
+    // One tick for the staged set to become the sim's own (its new-set read), then the call.
+    sim.step();
+    expect(fired(sim)).toBeUndefined();
+    expect(sim.specialRefusalFor('home', 'big-one', FIVE)).toBeNull();
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'big-one', slot: FIVE });
+    sim.step();
+    return { sim, five: sim.man('home', FIVE), calls };
+  }
+
+  it('inside 40 m the tray greys it with “from 40 m out” and the coach’s call is refused; from 40 m it can be called', () => {
+    // The staged dummy-half holds the ball about 1.5 m behind the mark, so the ball is that much further out.
+    for (const [toLineM, refused] of [[25, true], [35, true], [40, false], [55, false]] as const) {
+      const calls: CallInput[] = [held('home')];
+      const sim = new BootSim(traitSheet('H', FIVE, 'bigBoot', 2), traitSheet('A', FIVE, 'bigBoot'), 3, { calls });
+      sim.step();
+      sim.stageRuck('home', { toLineM });
+      sim.step();
+      const tile = sim.specialsOf('home').find((x) => x.id === 'big-one')!;
+      expect(tile.why, `${toLineM} m`).toBe(refused ? 'from 40 m out' : null);
+      expect(sim.specialRefusalFor('home', 'big-one', FIVE), `${toLineM} m`).toBe(refused ? 'from 40 m out' : null);
+      calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'big-one', slot: FIVE });
+      sim.step();
+      const made = sim.pendingSpecialOf('home')?.id === 'big-one' || fired(sim) !== undefined;
+      expect(made, `${toLineM} m called`).toBe(!refused);
+    }
+  });
+
+  it('called from 40 m or more, then inside 40 m at the last play-the-ball: the call is dropped and handed back, unspent (Leon, 18 Dec 2026)', () => {
+    const calls: CallInput[] = [held('home')];
+    const sim = new BootSim(traitSheet('H', FIVE, 'bigBoot', 2), traitSheet('A', FIVE, 'bigBoot'), 3, { calls });
+    sim.step();
+    sim.stageRuck('home', { tackles: 3, toLineM: 50 });
+    sim.step();
+    expect(sim.specialRefusalFor('home', 'big-one', FIVE)).toBeNull();
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'big-one', slot: FIVE });
+    sim.step();
+    expect(sim.pendingSpecialOf('home')).toEqual({ id: 'big-one', slot: FIVE });
+    // The side gains ground: the last play-the-ball is inside 40 m.
+    sim.stageRuck('home', { tackles: 4, toLineM: 25 });
+    for (let i = 0; i < 6 && sim.pendingSpecialOf('home'); i++) sim.step();
+    expect(fired(sim)).toBeUndefined();
+    expect(sim.pendingSpecialOf('home')).toBeNull();
+    expect(sim.verdicts.find((x) => x.call === 'special')).toMatchObject({ side: 'home', special: 'big-one', paid: false, how: 'lapsed' });
+    // Handed back: not spent, so it can be called again.
+    expect(sim.specialRefusalFor('home', 'big-one', FIVE)).not.toBe('2nd half');
+  });
+
+  it('the coach calls it at the last ruck: the card says Coach’s call, the set’s play is taken, and he is spent', () => {
+    const { sim } = called();
+    expect(sim.tickEvents.find((e) => e.kind === 'coach-call')).toMatchObject({ detail: 'special:big-one' });
+    expect(fired(sim)).toMatchObject({ side: 'home', slot: FIVE, detail: 'big-one:coach' });
+    expect(sim.specialRefusalFor('home', 'big-one', FIVE)).toBe('2nd half');
+    expect(sim.callRefusal('home', 'set-play', 'block-play')).not.toBeNull();
+  });
+
+  it('the last-tackle pass finds him, not the halfback, with no dart roll', () => {
+    const { sim, five } = called();
+    sim.releaseRuck();
+    sim.step();
+    expect(sim.passTo()).toBe(sim.slotIndex(five));
+  });
+
+  it('his kick on the last: Big Boot counts specials.bigOne.rare.boot × at II and .gold.boot × at III, once', () => {
+    for (const level of [2, 3] as const) {
+      const { sim, five } = called(level);
+      sim.kickAndEnd(five, 'away', { x: five.body.pos.x, y: MID_Y });
+      // Struck: the next kick is his own again.
+      expect(sim.kicks(five)).toBe(false);
+      expect(sim.boot(five)).toBe(1);
+    }
+    const { sim, five } = called(3);
+    (sim as unknown as { lastPlay: boolean }).lastPlay = true;
+    expect(sim.kicks(five)).toBe(true);
+    expect(sim.boot(five)).toBe(SPECIALS.bigOne.gold.boot);
+  });
+
+  it('a 40/20 call reaches from deeper with it: the reach refusal reads his doubled boot', () => {
+    // Just beyond the plain reach of a no-trait halfback; inside it with The big one's doubled Big Boot II.
+    const { sim } = called(2, 70);
+    const off = new BootSim(traitSheet('H', FIVE, 'bigBoot'), traitSheet('A', FIVE, 'bigBoot'), 3, {});
+    off.step();
+    off.stageRuck('home', { toLineM: 70 });
+    expect(off.reach('home')).toBe('out of reach of their 20');
+    expect(sim.reach('home')).toBeNull();
+  });
+
+  it('came off: touch inside their 20, 45 m gained, a drop-out or regathered; else not, with its metres', () => {
+    const cases: [string, (sim: BootSim, five: Player) => void, boolean, string][] = [
+      ['touch', (sim, p) => sim.kickAndEnd(p, 'away', { x: sim.xFromLine('home', 15), y: 0 }, true), true, 'The big one: touch in their 20'],
+      ['gain', (sim, p) => sim.kickAndEnd(p, 'away', { x: p.body.pos.x + 50 * sim.controlDirection, y: MID_Y }), true, 'The big one: +50m'],
+      ['short', (sim, p) => sim.kickAndEnd(p, 'away', { x: p.body.pos.x + 30 * sim.controlDirection, y: MID_Y }), false, 'The big one: 30 m, their ball'],
+      ['ours', (sim, p) => sim.kickAndEnd(p, 'home', { x: p.body.pos.x + 20 * sim.controlDirection, y: MID_Y }), true, 'The big one: regathered'],
+      ['drop-out', (sim, p) => { sim.kickAndEnd(p, 'away', { x: p.body.pos.x, y: MID_Y }); }, false, ''],
+    ];
+    for (const [name, act, paid, text] of cases) {
+      const { sim, five } = called();
+      if (name === 'drop-out') {
+        (sim as unknown as { lastPlay: boolean }).lastPlay = true;
+        sim.struck(five);
+        sim.dropOut('away');
+        const v = sim.verdicts.find((x) => x.call === 'special')!;
+        expect(v).toMatchObject({ paid: true, how: 'drop-out' });
+        expect(callResultText(v)).toBe('The big one: won a drop-out');
+        continue;
+      }
+      act(sim, five);
+      const v = sim.verdicts.find((x) => x.call === 'special')!;
+      expect(v, name).toMatchObject({ side: 'home', special: 'big-one', paid });
+      expect(callResultText(v), name).toBe(text);
+      expect(sim.tickEvents.some((e) => e.kind === 'special-success' && e.detail === 'big-one'), name).toBe(paid);
+    }
+  });
+
+  it('a kick that was never his (the set ends first) is "no kick"; the new set the kick itself makes is not its end', () => {
+    const { sim, five } = called();
+    sim.watch(true);
+    expect(sim.verdicts.find((x) => x.call === 'special')).toMatchObject({ paid: false, how: 'no-kick' });
+    const again = called();
+    (again.sim as unknown as { lastPlay: boolean }).lastPlay = true;
+    again.sim.struck(again.five);
+    again.sim.watch(true);
+    expect(again.sim.verdicts.some((x) => x.call === 'special')).toBe(false);
+    expect(five).toBeDefined();
+  });
+
+  it('the rule boots it at the last ruck from ruleFromM out for a side not held, not closer in', () => {
+    const sim = new BootSim(traitSheet('H', FIVE, 'bigBoot'), traitSheet('A', FIVE, 'bigBoot'), 3, {});
+    sim.step();
+    sim.stageRuck('home', { toLineM: SPECIALS.bigOne.ruleFromM - 5 });
+    sim.step();
+    expect(fired(sim)).toBeUndefined();
+    sim.stageRuck('home', { toLineM: SPECIALS.bigOne.ruleFromM + 5 });
+    sim.step();
+    expect(fired(sim)).toMatchObject({ side: 'home', slot: FIVE, detail: 'big-one' });
+  });
+});
+
+describe('Line him up in the catalogue and the refusal', () => {
+  it('opens on Hitman II, defends to the end of the half, and has three lines or more in each pool', () => {
+    const def = SPECIALS_CATALOGUE.find((s) => s.id === 'line-him-up')!;
+    expect(def).toMatchObject({ trait: 'hitman', minLevel: 2, way: 'defence', scope: 'half', name: 'Line him up' });
+    for (const pool of Object.values(def.lines)) expect(pool.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('the Hitman III knob lifts as much as Hitman II’s (Leon, 19 Dec 2026)', () => {
+    expect(SPECIALS.lineHimUp.rare.hit).toBe(2);
+    expect(SPECIALS.lineHimUp.gold.hit).toBe(SPECIALS.lineHimUp.rare.hit);
+  });
+});
+
+describe('Line him up in the live sim', () => {
+  const held = (side: Side): CallInput => ({ tick: 1, side, call: 'specials-held' });
+
+  /** Away has the ball mid-set; home (holding its specials) has Hitman `level` on the hooker. */
+  function defending(level: 2 | 3 = 2, calls: CallInput[] = [held('home')]): { sim: BootSim; hook: Player; calls: CallInput[] } {
+    const sim = new BootSim(traitSheet('H', HOOK, 'hitman', level), traitSheet('A', FIVE, 'bigBoot'), 3, { calls });
+    sim.step();
+    sim.theirBall('away', 2);
+    return { sim, hook: sim.man('home', HOOK), calls };
+  }
+
+  /** The extra big-hit chance he gets from Line him up: his Hitman bonus × (`hit` − 1), by tier. */
+  const extra = (level: 2 | 3): number => TRAIT_PTS.hitman * traitBoost([{ id: 'hitman', level }], 'hitman')
+    * ((level === 3 ? SPECIALS.lineHimUp.gold : SPECIALS.lineHimUp.rare).hit - 1);
+
+  it('is refused with the ball, and called while defending it waits for their next set', () => {
+    const { sim, hook, calls } = defending();
+    sim.theirBall('home', 1);
+    expect(sim.specialRefusalFor('home', 'line-him-up', HOOK)).toBe('not while you have the ball');
+    sim.theirBall('away', 2);
+    expect(sim.specialRefusalFor('home', 'line-him-up', HOOK)).toBeNull();
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+    sim.step();
+    expect(sim.pendingSpecialOf('home')).toEqual({ id: 'line-him-up', slot: HOOK });
+    expect(sim.specialsOf('home').find((t) => t.id === 'line-him-up')).toMatchObject({ pending: true, why: 'called' });
+    expect(fired(sim)).toBeUndefined();
+    // Their next set starts: it fires, with the card.
+    sim.theirBall('away', 0);
+    sim.watch(true);
+    expect(sim.tickEvents.find((e) => e.kind === 'special')).toMatchObject({ side: 'home', slot: HOOK, detail: 'line-him-up:coach' });
+    expect(sim.specialRefusalFor('home', 'line-him-up', HOOK)).toBe('2nd half');
+    expect(sim.bonusFor(hook, true)).toBeCloseTo(extra(2), 10);
+  });
+
+  it('called before their set has a tackle, it fires at once', () => {
+    const { sim, calls } = defending();
+    sim.theirBall('away', 0);
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+    sim.step();
+    expect(fired(sim)).toMatchObject({ detail: 'line-him-up:coach' });
+  });
+
+  it('only his own square tackles get the lift, by tier; a big hit of his comes off, and the lift stops with it', () => {
+    for (const level of [2, 3] as const) {
+      const { sim, hook, calls } = defending(level);
+      sim.theirBall('away', 0);
+      calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+      sim.step();
+      expect(sim.bonusFor(hook, true)).toBeCloseTo(extra(level), 10);
+      // Not a square tackle: Hitman gives nothing there, and neither does Line him up.
+      expect(sim.bonusFor(hook, false)).toBe(0);
+      // Another defender's tackle gets nothing.
+      expect(sim.bonusFor(sim.man('home', PROP), true)).toBe(0);
+      // Their big hit is not his.
+      sim.hit(sim.man('away', FIVE));
+      expect(sim.tickEvents.some((e) => e.kind === 'special-success')).toBe(false);
+      sim.hit(hook);
+      const v = sim.verdicts.find((x) => x.call === 'special')!;
+      expect(v).toMatchObject({ side: 'home', special: 'line-him-up', paid: true, how: 'big-hit' });
+      expect(callResultText(v)).toBe('Line him up: big hit!');
+      expect(sim.tickEvents.some((e) => e.kind === 'special-success' && e.detail === 'line-him-up')).toBe(true);
+      // Settled: no more lift.
+      expect(sim.bonusFor(hook, true)).toBe(0);
+    }
+  });
+
+  it('runs on past the end of their set, and ends at the break with “no big hit” if he never landed one', () => {
+    const { sim, hook, calls } = defending();
+    sim.theirBall('away', 0);
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+    sim.step();
+    for (const t of [1, 2]) {
+      sim.theirBall('away', 3);
+      sim.later();
+      sim.watch(true);
+      expect(sim.bonusFor(hook, true), `set ${t}`).toBeCloseTo(extra(2), 10);
+    }
+    expect(sim.verdicts.find((x) => x.call === 'special')).toBeUndefined();
+    sim.watch(true, true);
+    const v = sim.verdicts.find((x) => x.call === 'special')!;
+    expect(v).toMatchObject({ paid: false, how: 'no-big-hit' });
+    expect(callResultText(v)).toBe('Line him up: no big hit');
+    expect(sim.bonusFor(hook, true)).toBe(0);
+  });
+
+  it('nothing fires or arms at the siren: half-time through the real break then the same tick’s calls, and full time', () => {
+    for (const half of [1, 2]) {
+      // Held, and late in the half, so the rule would fire at any other new set of theirs.
+      const { sim } = defending();
+      sim.lateIn(half);
+      sim.step();
+      sim.theirBall('away', 2);
+      const before = sim.tickEvents.length;
+      sim.ballDeadAtSiren();
+      expect(sim.tickEvents.slice(before).some((e) => e.kind === 'special'), `half ${half}`).toBe(false);
+      expect(sim.pendingSpecialOf('home'), `half ${half}`).toBeNull();
+      expect(sim.bonusFor(sim.man('home', HOOK), true), `half ${half}`).toBe(0);
+    }
+  });
+
+  it('a running one ends at the real siren and the rule does not fire another over the break', () => {
+    const { sim, calls } = defending();
+    sim.lateIn(1);
+    sim.theirBall('away', 0);
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+    sim.step();
+    expect(fired(sim)).toMatchObject({ detail: 'line-him-up:coach' });
+    sim.theirBall('away', 2);
+    const before = sim.tickEvents.length;
+    sim.ballDeadAtSiren();
+    expect(sim.verdicts.find((x) => x.call === 'special')).toMatchObject({ paid: false, how: 'no-big-hit' });
+    expect(sim.tickEvents.slice(before).some((e) => e.kind === 'special')).toBe(false);
+  });
+
+  it('once his run has settled, a second Hitman on the sheet can be called, and the rule can fire him', () => {
+    for (const byCoach of [true, false]) {
+      const sheet = traitSheet('H', HOOK, 'hitman', 2);
+      sheet.roster![PROP]!.traits = [{ id: 'hitman', level: 2 }];
+      const calls: CallInput[] = byCoach ? [held('home')] : [];
+      const sim = new BootSim(sheet, traitSheet('A', FIVE, 'bigBoot'), 3, { calls });
+      sim.step();
+      sim.theirBall('away', 0);
+      if (byCoach) {
+        calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+        sim.step();
+      } else {
+        // Not held: the rule fires one as their set starts.
+        sim.later();
+        sim.watch(true);
+      }
+      const first = sim.tickEvents.filter((e) => e.kind === 'special' && e.side === 'home');
+      expect(first.length, `by coach ${byCoach}`).toBe(1);
+      const firstMan = sim.man('home', first[0]!.slot!);
+      const secondSlot = first[0]!.slot === HOOK ? PROP : HOOK;
+      // While his run is live, the other Hitman waits (one live run a side).
+      expect(sim.specialRefusalFor('home', 'line-him-up', secondSlot)).not.toBeNull();
+      sim.hit(firstMan);
+      expect(sim.bonusFor(firstMan, true)).toBe(0);
+      sim.theirBall('away', 2);
+      if (byCoach) {
+        expect(sim.specialRefusalFor('home', 'line-him-up', secondSlot)).toBeNull();
+        calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: secondSlot });
+        sim.step();
+        expect(sim.pendingSpecialOf('home')).toEqual({ id: 'line-him-up', slot: secondSlot });
+      }
+      // Their next set: the second one fires (the coach's waiting call, or the rule).
+      sim.theirBall('away', 0);
+      sim.later();
+      sim.watch(true);
+      expect(sim.tickEvents.filter((e) => e.kind === 'special' && e.side === 'home').slice(-1)[0], `by coach ${byCoach}`)
+        .toMatchObject({ slot: secondSlot, detail: byCoach ? 'line-him-up:coach' : 'line-him-up' });
+      expect(sim.bonusFor(sim.man('home', secondSlot), true)).toBeCloseTo(extra(2), 10);
+    }
+  });
+
+  const fires = (s: BootSim, side: Side) => s.lineUps(side).length;
+
+  it('a scrum checks it once the feeding side has the ball: the side now defending fires it, the feeding side does not', () => {
+    // The side with the ball knocks on, so the scrum goes to the other side and the ball changes hands.
+    // Home knocks on, so away feeds: home now defends, and its waiting call fires.
+    const calls: CallInput[] = [held('home')];
+    const sim = new BootSim(traitSheet('H', HOOK, 'hitman', 2), traitSheet('A', FIVE, 'bigBoot'), 3, { calls });
+    sim.step();
+    sim.theirBall('away', 2);
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+    sim.step();
+    sim.theirBall('home', 2);
+    expect(sim.pendingSpecialOf('home')).toEqual({ id: 'line-him-up', slot: HOOK });
+    const homeBefore = fires(sim, 'home');
+    sim.scrum('away');
+    expect(fires(sim, 'home')).toBe(homeBefore + 1);
+    expect(sim.lineUps('home').slice(-1)[0]).toMatchObject({ slot: HOOK, detail: 'line-him-up:coach' });
+
+    // Away knocks on, so home feeds: away now defends. Away's Hitman hooker has Line him up by rule.
+    const away = new BootSim(traitSheet('H', FIVE, 'bigBoot'), traitSheet('A', HOOK, 'hitman', 2), 3);
+    away.step();
+    away.theirBall('away', 2);
+    const awayBefore = fires(away, 'away');
+    away.scrum('home');
+    expect(fires(away, 'away')).toBe(awayBefore + 1);
+    expect(away.lineUps('away').slice(-1)[0]).toMatchObject({ slot: HOOK, detail: 'line-him-up' });
+
+    // Home knocks on, so away feeds: home's own Hitman, now attacking, does not fire it.
+    const feed = new BootSim(traitSheet('H', HOOK, 'hitman', 2), traitSheet('A', FIVE, 'bigBoot'), 3);
+    feed.step();
+    feed.theirBall('home', 2);
+    const feedBefore = fires(feed, 'home');
+    feed.scrum('away');
+    expect(fires(feed, 'home')).toBe(feedBefore);
+  });
+
+  it('ends when he leaves the field (the sin bin), with “no big hit” if he never landed one', () => {
+    const { sim, hook, calls } = defending();
+    sim.theirBall('away', 0);
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+    sim.step();
+    expect(sim.bonusFor(hook, true)).toBeCloseTo(extra(2), 10);
+    sim.bin(hook);
+    sim.later();
+    sim.watch();
+    expect(sim.verdicts.find((x) => x.call === 'special')).toMatchObject({ side: 'home', paid: false, how: 'no-big-hit' });
+    hook.binUntilS = -1;
+    expect(sim.bonusFor(hook, true)).toBe(0);
+  });
+
+  it('a call still waiting lapses at the break, unspent', () => {
+    const { sim, calls } = defending();
+    calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: HOOK });
+    sim.step();
+    sim.watch(true, true);
+    expect(sim.verdicts.find((x) => x.call === 'special')).toMatchObject({ paid: false, how: 'lapsed' });
+    expect(sim.pendingSpecialOf('home')).toBeNull();
+  });
+});
+
+describe('The big one and Line him up, whole matches', () => {
+  /** Both sides: a Big Boot `level` five-eighth and a Hitman `level` hooker. */
+  function both(id: string, level: 2 | 3): TeamSheet {
+    const sheet = traitSheet(id, FIVE, 'bigBoot', level);
+    sheet.roster![HOOK]!.traits = [{ id: 'hitman', level }];
+    return sheet;
+  }
+
+  it('same seed, same match; both fire by rule; specials.on 0 runs neither', () => {
+    for (const seed of [5, 6]) {
+      const a = stream(both('H', 2), both('A', 3), seed);
+      expect(a.some((e) => e.endsWith(':special:home:big-one') || e.endsWith(':special:away:big-one'))).toBe(true);
+      expect(a.some((e) => e.includes(':special:') && e.includes('line-him-up'))).toBe(true);
+      expect(stream(both('H', 2), both('A', 3), seed)).toEqual(a);
+    }
+    restore = applyTuning({ 'specials.on': 0 });
+    expect(stream(both('H', 2), both('A', 3), 5).some((e) => e.includes(':special:'))).toBe(false);
+  });
+
+  it('a called big one keeps the side’s kick for the last, as a called Grubber does: no early kick or chip while it waits', () => {
+    let waited = 0;
+    let fired = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const calls: CallInput[] = [{ tick: 1, side: 'home', call: 'specials-held' }];
+      const sim = new LiveSim(traitSheet('H', FIVE, 'bigBoot', 2), traitSheet('A', FIVE, 'bigBoot', 1), seed, { calls });
+      while (!sim.finished && sim.tick < 40000) {
+        const t = sim.specialsOf('home').find((x) => x.id === 'big-one' && x.why === null);
+        if (t) calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: t.id, slot: t.slot });
+        // Waiting before the last tackle (on the last, a man not ready to take it leaves the kick to the usual kicker).
+        const waiting = sim.pendingSpecialOf('home')?.id === 'big-one' && sim.tackleCount < 4;
+        sim.step();
+        for (const e of sim.tickEvents) {
+          if (e.kind === 'special' && e.side === 'home') fired++;
+          if (waiting && e.kind === 'kick' && e.side === 'home') expect(`${seed}:${e.tick}:${e.detail}`).toBe('no kick');
+        }
+        if (waiting && sim.tackleCount === 3) waited++;
+      }
+    }
+    expect(fired).toBeGreaterThan(0);
+    expect(waited).toBeGreaterThan(0);
+  });
+
+  it('Big Boot and Hitman at level I open no special: the match is the one specials.on 0 plays', () => {
+    const one = (id: string) => {
+      const sheet = traitSheet(id, FIVE, 'bigBoot', 1);
+      sheet.roster![HOOK]!.traits = [{ id: 'hitman', level: 1 }];
+      return sheet;
+    };
+    const on = stream(one('H'), one('A'), 7);
+    restore = applyTuning({ 'specials.on': 0 });
+    expect(stream(one('H'), one('A'), 7)).toEqual(on);
   });
 });

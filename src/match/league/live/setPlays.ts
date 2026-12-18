@@ -10,9 +10,10 @@
 import { SET_TACKLES } from '../../../config';
 import { FIELD_WIDTH, MID_Y } from '../../core/field';
 import type { Side } from '../../core/snapshot';
-import { dist } from '../../core/vec';
+import { dist, type Vec } from '../../core/vec';
 import { PLAYS_BY_ID, type Play, type PlayFrom, type PlayId, type RoleRef } from '../../../data/plays';
-import { traitLevel } from '../../../data/traits';
+import { traitBoost, traitLevel } from '../../../data/traits';
+import { TRAIT_PTS } from '../traits';
 import { PLAYS, POSTS_CHARGE, POSTS_CHARGE_PLAY, livePlay, pickAutoPlay, playBonus, playFit, playOdds, playOutcome, playTitle, playWhen, roleSlot, type Edge, type LivePlayId, type PlayFacts, type PlayFit } from '../plays';
 import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
@@ -60,6 +61,27 @@ interface FlatChatRun {
   lifts: number;
 }
 
+/** The big one running (specials.md): fired at the last play-the-ball, then his kick, then where it ends up. */
+interface BigOneRun {
+  side: Side;
+  slot: number;
+  key: string;
+  byCoach: boolean;
+  /** Armed until his kick is struck (`kickedAt`, the tick), then watched to where the kick ends. */
+  kickedAt: number;
+  settled: boolean;
+}
+
+/** Line him up (specials.md): called (armed) until their set starts, then running to the end of the half. */
+interface LineUpRun {
+  side: Side;
+  slot: number;
+  key: string;
+  byCoach: boolean;
+  running: boolean;
+  settled: boolean;
+}
+
 export abstract class LiveSetPlays extends LivePairingRecords {
   /** `specials.on` 0: the half each side's prop last ran Posts charge (today's rule, untouched). */
   private readonly signatureHalf: Record<Side, number> = { home: 0, away: 0 };
@@ -73,6 +95,10 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   private readonly sheetSpecial: Record<Side, readonly SheetSpecial[]> = { home: this.sheetSpecialsOf('home'), away: this.sheetSpecialsOf('away') };
   /** A side's Flat chat this set, once it has fired (one special a set, rule 4). */
   private readonly flatChat: Record<Side, FlatChatRun | null> = { home: null, away: null };
+  /** A side's The big one this set, once it has fired (one special a set, rule 4). */
+  private readonly bigOne: Record<Side, BigOneRun | null> = { home: null, away: null };
+  /** A defending side's Line him up: called and waiting for their set, or running until his big hit or the end of the half. One live run a side. */
+  private readonly lineUp: Record<Side, LineUpRun | null> = { home: null, away: null };
 
   private sheetSpecialsOf(side: Side): SheetSpecial[] {
     const nine = this.players.filter((p) => p.side === side).sort((a, b) => a.slot - b.slot);
@@ -208,9 +234,15 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     return true;
   }
 
-  /** A new set: a coach's play that never found its moment lapses (made, not paid), and each side has its play again. */
-  protected expirePlays(newSet: boolean): void {
+  /**
+   * A new set: a coach's play that never found its moment lapses (made, not paid), and each side has its play again.
+   * `atBreak`: half-time, full time or golden point's end (live/clock.ts), where a special waiting for its moment lapses.
+   */
+  protected expirePlays(newSet: boolean, atBreak = false, lineHimUp = true): void {
     this.watchFlatChat(newSet);
+    this.watchBigOne(newSet);
+    // A scrum checks Line him up itself, once the feeding side has the ball (live/scrums.ts).
+    if (lineHimUp) this.watchLineUp(newSet, atBreak);
     if (!newSet) return;
     for (const side of ['home', 'away'] as const) {
       const p = this.pendingPlay[side];
@@ -385,14 +417,18 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const live = !this.finished && (ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck');
     const ahead = ph.kind === 'play' || ph.kind === 'tackle' ? 1 : 0;
     const at = ph.kind === 'ruck' ? this.mark : this.ballPos();
+    const defence = SPECIALS_BY_ID[id].way === 'defence';
     return specialRefusal(id, {
       live,
       attacking: this.attacking === side,
       fielded: this.onField(p) && p.subFor === null,
       fit: !p.hurt,
       spentIn: this.spentIn(side, p.key, id),
-      called: this.pendingSpecial[side] !== null,
-      playTaken: this.playUsed[side] || this.pendingPlay[side] !== null,
+      // A defending special waits in its own place (it takes none of the attack's set play, rule 4).
+      called: defence ? this.lineUp[side] !== null : this.pendingSpecial[side] !== null,
+      playTaken: defence ? false : this.playUsed[side] || this.pendingPlay[side] !== null,
+      passedBy: this.lastPlay && this.holder() !== p,
+      tacklesDone: this.tackles,
       play: this.playFacts(side, 'ptb', ahead),
       fromPostsM: Math.abs(at.y - MID_Y),
       inRuck: this.inRuck(side, p),
@@ -411,12 +447,12 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   /** `side`'s specials as the tray shows them: each man holding one on the field now, and why it can't go (null: it can). */
   specialsOf(side: Side): SpecialTile[] {
     if (SPECIALS.on <= 0) return [];
-    const pending = this.pendingSpecial[side];
-    return this.specialMen(side).map(({ id, p, level }) => ({
-      id, slot: p.slot, key: p.key, name: p.name, level,
-      why: pending && pending.key === p.key && pending.id === id ? 'called' : this.refusalFor(side, id, p),
-      pending: !!pending && pending.key === p.key && pending.id === id,
-    }));
+    const att = this.pendingSpecial[side];
+    const lineUp = this.lineUp[side];
+    return this.specialMen(side).map(({ id, p, level }) => {
+      const pending = id === 'line-him-up' ? !!lineUp && !lineUp.running && lineUp.key === p.key : !!att && att.key === p.key && att.id === id;
+      return { id, slot: p.slot, key: p.key, name: p.name, level, why: pending ? 'called' : this.refusalFor(side, id, p), pending };
+    });
   }
 
   /** Why `side` can't call `id` for the man in `slot` now, or null. With no slot, the first man holding it. */
@@ -435,7 +471,9 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   /** The special `side`'s coach called and the sim is waiting to run, or null (the tray's lit tile). */
   pendingSpecialOf(side: Side): { id: SpecialId; slot: number } | null {
     const p = this.pendingSpecial[side];
-    return p ? { id: p.id, slot: p.slot } : null;
+    if (p) return { id: p.id, slot: p.slot };
+    const lineUp = this.lineUp[side];
+    return lineUp && !lineUp.running ? { id: 'line-him-up', slot: lineUp.slot } : null;
   }
 
   /**
@@ -446,11 +484,21 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const why = this.specialRefusalFor(side, id, slot);
     if (why) return why;
     const m = this.specialMen(side).find((x) => (id === undefined || x.id === id) && (slot === undefined || x.p.slot === slot) && this.refusalFor(side, x.id, x.p) === null)!;
+    if (m.id === 'line-him-up') {
+      // Defending: it waits for their set, takes none of his side's attack (rule 4), and fires at once if their set has not had a tackle yet.
+      this.lineUp[side] = { side, slot: m.p.slot, key: m.p.key, byCoach: true, running: false, settled: false };
+      this.emit('coach-call', `${this.names[side]} coach calls ${SPECIALS_BY_ID[m.id].name}`, m.p);
+      this.events[this.events.length - 1]!.detail = `special:${m.id}`;
+      if (this.tackles === 0 && this.attacking === other(side)) this.fireLineUp(m.p, true);
+      return null;
+    }
     this.cancelRuckDecision();
     this.pendingSpecial[side] = { id: m.id, slot: m.p.slot, key: m.p.key };
     this.playUsed[side] = true;
     this.emit('coach-call', `${this.names[side]} coach calls ${SPECIALS_BY_ID[m.id].name}`, m.p);
     this.events[this.events.length - 1]!.detail = `special:${m.id}`;
+    // The big one called with the ball in his hands on the last: his kick, now.
+    if (m.id === 'big-one' && this.lastPlay && this.holder() === m.p) this.startBigOne(m.p, true);
     return null;
   }
 
@@ -644,6 +692,265 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       this.events[this.events.length - 1]!.detail = 'flat-chat';
     }
     if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'flat-chat', paid, how, run.bestM));
+  }
+
+  // ── The big one (specials.md, The first four) ────────────────────────────
+  /** The man The big one runs for, while he is still on in his shirt. */
+  private bigOneMan(run: BigOneRun): Player | null {
+    const p = this.at(run.side, run.slot);
+    return p.key === run.key && this.onField(p) && p.subFor === null ? p : null;
+  }
+
+  /** He can take the last-tackle pass: on, fit, up and free, and not the man playing the ball. */
+  private bigOneReady(side: Side, p: Player): boolean {
+    if (!this.onField(p) || p.subFor !== null || p.hurt || this.locked(p) || this.tick < p.busyUntil) return false;
+    const ph = this.phase;
+    return !(ph.kind === 'ruck' && this.indexOf(p) === ph.carrier && p !== this.dummyHalf(side));
+  }
+
+  /**
+   * Who boots The big one at this last play-the-ball, and who called it: the coach's waiting
+   * call when his man is ready, else the rule (pickAutoSpecial, from `bigOne.ruleFromM` out). A read: no roll.
+   */
+  private bigOneAtPtb(side: Side): { p: Player; byCoach: boolean } | null {
+    const pending = this.pendingSpecial[side];
+    if (pending) {
+      if (pending.id !== 'big-one') return null;
+      const p = this.at(side, pending.slot);
+      return p.key === pending.key && this.bigOneReady(side, p) ? { p, byCoach: true } : null;
+    }
+    // The rule keeps the set play's limits, but not the coach's kick call: The big one goes with a 40/20 (rule 4).
+    if (this.playUsed[side] || this.pendingPlay[side] || this.pendingControl[side]) return null;
+    const toLineM = this.toLineFor(side, this.mark);
+    const chances: SpecialChance[] = this.specialMen(side).filter((m) => m.id === 'big-one').map(({ id, p }) => ({
+      id, slot: p.slot, key: p.key, toLineM,
+      refusal: this.spentIn(side, p.key, id) !== null ? 'used' : this.bigOneReady(side, p) ? null : 'not now',
+    }));
+    if (chances.length === 0) return null;
+    const late = lateInHalf(this.half, this.length.halves, this.clockTicks * TICK_S, this.length.halfMinutes * 60);
+    const pick = pickAutoSpecial(chances, { held: this.specialsHeld[side], late });
+    return pick ? { p: this.at(side, pick.slot), byCoach: false } : null;
+  }
+
+  /** At the last play-the-ball, until the dummy-half moves it (live/restarts.ts): The big one goes if called or by rule. */
+  protected fireBigOne(): void {
+    if (SPECIALS.on <= 0) return;
+    const side = this.attacking;
+    if (this.bigOne[side] || this.tackles !== SET_TACKLES - 1) return;
+    // Leon, 18 Dec 2026: a called big one that reaches the last play-the-ball inside 40 m is dropped,
+    // and the coach has the call back (it is not spent). The set's play stays taken, as for a call that lapses.
+    const waiting = this.pendingSpecial[side];
+    if (waiting?.id === 'big-one' && this.toLineFor(side, this.mark) < SPECIALS.bigOne.ruleFromM) {
+      this.pendingSpecial[side] = null;
+      this.announcePaid(this.judge.special(side, 'big-one', false, 'lapsed'));
+      return;
+    }
+    const at = this.bigOneAtPtb(side);
+    if (!at) return;
+    this.startBigOne(at.p, at.byCoach);
+    // Fired inside the dummy-half's decision lead: the choice is made again for him (the kick is his). No roll for that.
+    const ph = this.phase;
+    if (ph.kind === 'ruck' && ph.decision) delete ph.decision;
+  }
+
+  /** The big one fires: spent, the set's play taken, and the card (`big-one:coach`, or the player himself). */
+  private startBigOne(p: Player, byCoach: boolean): void {
+    const side = p.side;
+    this.pendingSpecial[side] = null;
+    this.playUsed[side] = true;
+    this.spend(p, 'big-one');
+    this.bigOne[side] = { side, slot: p.slot, key: p.key, byCoach, kickedAt: -1, settled: false };
+    this.emit('special', `${p.name} lines up the big one!`, p);
+    this.events[this.events.length - 1]!.detail = byCoach ? 'big-one:coach' : 'big-one';
+  }
+
+  /** The man the last-tackle pass finds on The big one (as a called Grubber finds the kicker), while he can take it; else null. */
+  protected bigOneKicker(side: Side): Player | null {
+    const run = this.bigOne[side];
+    if (!run || run.kickedAt >= 0 || side !== this.attacking) return null;
+    const p = this.bigOneMan(run);
+    return p && !this.locked(p) && this.tick >= p.busyUntil ? p : null;
+  }
+
+  /** The last-tackle kick is his: he has the ball on the last with The big one armed. */
+  protected bigOneKicks(h: Player): boolean {
+    const run = this.bigOne[h.side];
+    return !!run && run.kickedAt < 0 && this.lastPlay && h.side === this.attacking && this.bigOneMan(run) === h;
+  }
+
+  /**
+   * The coach has called The big one and it waits for the last: as a called Grubber or 40/20 does, it keeps
+   * the side's kick for the last tackle (no early kick or chip before it). A read: no roll.
+   */
+  protected bigOneCalled(side: Side): boolean {
+    return this.pendingSpecial[side]?.id === 'big-one';
+  }
+
+  /** His Big Boot for this kick (bootMult's `times`): by his tier on The big one (`specials.bigOne.rare` / `.gold`), else 1. */
+  protected bigOneBoot(h: Player): number {
+    if (!this.bigOneKicks(h)) return 1;
+    return (traitLevel(h.traits, 'bigBoot') >= 3 ? SPECIALS.bigOne.gold : SPECIALS.bigOne.rare).boot;
+  }
+
+  /**
+   * The Big Boot the side's last-tackle kick will have (the 40/20 reach refusal): The big one's man and
+   * multiplier while it is called or armed and he is on, else the usual kicker's own.
+   */
+  protected lastKickBoot(side: Side): { traits: Player['traits']; times: number } {
+    const run = this.bigOne[side];
+    const pending = this.pendingSpecial[side];
+    let p: Player | null = null;
+    if (run && run.kickedAt < 0) p = this.bigOneMan(run);
+    else if (pending?.id === 'big-one' && this.at(side, pending.slot).key === pending.key) p = this.at(side, pending.slot);
+    if (!p) return { traits: this.kicker(side).traits, times: 1 };
+    return { traits: p.traits, times: (traitLevel(p.traits, 'bigBoot') >= 3 ? SPECIALS.bigOne.gold : SPECIALS.bigOne.rare).boot };
+  }
+
+  /** His kick is struck (live/kicks.ts): from here it is watched to where it ends. */
+  protected bigOneStruck(kicker: Player): void {
+    const run = this.bigOne[kicker.side];
+    if (run && run.kickedAt < 0 && this.bigOneMan(run) === kicker) run.kickedAt = this.tick;
+  }
+
+  /**
+   * His kick has ended with `side` getting the ball at `at` (live/restarts.ts endKick): `touch` when it went
+   * out off the kick. Came off on touch inside their `touchInsideM`, `gainM` metres gained, or his side's ball
+   * again (a 40/20, a pickup); else not, with the metres it gained.
+   */
+  protected bigOneKickEnded(kf: { side: Side; x: number }, side: Side, at: Vec, touch: boolean): void {
+    const run = this.bigOne[kf.side];
+    if (!run || run.settled || run.kickedAt < 0) return;
+    const gain = Math.round((at.x - kf.x) * this.dirOf(kf.side));
+    if (side === kf.side) return this.settleBigOne(run, true, this.events.some((e) => e.kind === '40-20') ? '40-20' : 'regather', gain);
+    if (touch && this.toLineFor(kf.side, at) <= SPECIALS.bigOne.touchInsideM) return this.settleBigOne(run, true, 'touch', gain);
+    if (gain >= SPECIALS.bigOne.gainM) return this.settleBigOne(run, true, 'gain', gain);
+    this.settleBigOne(run, false, this.events.some((e) => e.kind === 'on-full') ? 'on-full' : 'kick', gain);
+  }
+
+  /** A goal-line drop-out (live/restarts.ts): off his kick, The big one came off. */
+  protected bigOneDropOut(defender: Side): void {
+    const run = this.bigOne[other(defender)];
+    if (run && !run.settled && run.kickedAt >= 0) this.settleBigOne(run, true, 'drop-out');
+  }
+
+  /**
+   * Each tick, and at a new set: his kick regathered comes off; a kick never his (he never got the ball,
+   * or he went off) or one whose end the sim never named (a penalty, a scrum, the break) does not.
+   */
+  private watchBigOne(newSet: boolean): void {
+    for (const side of ['home', 'away'] as const) {
+      const run = this.bigOne[side];
+      if (!run) continue;
+      if (!run.settled && run.kickedAt >= 0 && this.events.some((e) => e.kind === 'regather' && e.side === side)) this.settleBigOne(run, true, 'regather');
+      if (!run.settled && run.kickedAt < 0 && !this.bigOneMan(run)) this.settleBigOne(run, false, 'no-kick');
+      // The set ends at the kick itself: that new set is the kick's, not the end of it.
+      if (newSet && run.kickedAt !== this.tick) {
+        if (!run.settled) this.settleBigOne(run, false, run.kickedAt < 0 ? 'no-kick' : 'kick');
+        this.bigOne[side] = null;
+      }
+    }
+  }
+
+  /** The big one's verdict, once: every one that came off says so; a coach's goes on the COACH tag. */
+  private settleBigOne(run: BigOneRun, paid: boolean, how: CallHow, metres = 0): void {
+    if (run.settled) return;
+    run.settled = true;
+    const p = this.at(run.side, run.slot);
+    if (paid && p.key === run.key) {
+      this.emit('special-success', `${p.name}'s big one comes off!`, p);
+      this.events[this.events.length - 1]!.detail = 'big-one';
+    }
+    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'big-one', paid, how, Math.max(0, metres)));
+  }
+
+  // ── Line him up (specials.md, The first four) ────────────────────────────
+  /** The man a Line him up runs for, while he is still on in his shirt. */
+  private lineUpMan(run: LineUpRun): Player | null {
+    const p = this.at(run.side, run.slot);
+    return p.key === run.key && this.onField(p) && p.subFor === null ? p : null;
+  }
+
+  /** Line him up fires (their set starts, or has had no tackle yet): spent, and the card. */
+  private fireLineUp(p: Player, byCoach: boolean): void {
+    const side = p.side;
+    this.spend(p, 'line-him-up');
+    this.lineUp[side] = { side, slot: p.slot, key: p.key, byCoach, running: true, settled: false };
+    this.emit('special', `${p.name} lines them up!`, p);
+    this.events[this.events.length - 1]!.detail = byCoach ? 'line-him-up:coach' : 'line-him-up';
+  }
+
+  /**
+   * Each tick, and at a new set: a running Line him up ends at the break (or when he goes off), unless a big hit
+   * of his settled it first; one called and waiting fires as their set starts, or lapses at
+   * the break, unspent; with none called, the rule may fire one as their set starts.
+   */
+  protected watchLineUp(newSet: boolean, atBreak: boolean): void {
+    // The break however it is reached (endHalf, then the same tick's calls; a scrum restart): nothing fires or arms.
+    const ph = this.phase.kind;
+    atBreak ||= this.finished || ph === 'half-time' || ph === 'full-time';
+    for (const side of ['home', 'away'] as const) {
+      const run = this.lineUp[side];
+      if (run?.running && (atBreak || !this.lineUpMan(run))) {
+        this.endLineUp(run);
+        this.lineUp[side] = null;
+        continue;
+      }
+      if (!newSet || run?.running) continue;
+      if (run && atBreak) {
+        this.lineUp[side] = null;
+        if (run.byCoach) this.announcePaid(this.judge.special(side, 'line-him-up', false, 'lapsed'));
+        continue;
+      }
+      if (atBreak || this.attacking === side || SPECIALS.on <= 0) continue;
+      if (run) {
+        const p = this.lineUpMan(run);
+        if (p && !p.hurt && this.spentIn(side, p.key, 'line-him-up') === null) this.fireLineUp(p, true);
+        else {
+          this.lineUp[side] = null;
+          if (run.byCoach) this.announcePaid(this.judge.special(side, 'line-him-up', false, 'lapsed'));
+        }
+        continue;
+      }
+      const chances: SpecialChance[] = this.specialMen(side).filter((m) => m.id === 'line-him-up').map(({ id, p }) => ({
+        id, slot: p.slot, key: p.key,
+        refusal: this.spentIn(side, p.key, id) !== null ? 'used' : this.onField(p) && p.subFor === null && !p.hurt ? null : 'not now',
+      }));
+      if (chances.length === 0) continue;
+      const late = lateInHalf(this.half, this.length.halves, this.clockTicks * TICK_S, this.length.halfMinutes * 60);
+      const pick = pickAutoSpecial(chances, { held: this.specialsHeld[side], late });
+      if (pick) this.fireLineUp(this.at(side, pick.slot), false);
+    }
+  }
+
+  /**
+   * A contact (live/contact.ts): the extra big-hit chance Line him up gives `t` on this tackle, his Hitman big-hit
+   * bonus × (`hit` − 1), `specials.lineHimUp.rare` / `.gold` by tier, when he is the tackler on a running Line him up
+   * that has not come off, on a square tackle; else 0.
+   */
+  protected lineHimUpBonus(t: Player, square: boolean): number {
+    const run = this.lineUp[t.side];
+    if (!square || !run?.running || run.settled || this.lineUpMan(run) !== t) return 0;
+    const times = (traitLevel(t.traits, 'hitman') >= 3 ? SPECIALS.lineHimUp.gold : SPECIALS.lineHimUp.rare).hit;
+    return TRAIT_PTS.hitman * traitBoost(t.traits, 'hitman') * (times - 1);
+  }
+
+  /** His big hit on Line him up (live/contact.ts). It came off; the bonus stops with it. */
+  protected lineHimUpHit(t: Player): void {
+    const run = this.lineUp[t.side];
+    if (!run?.running || run.settled || this.lineUpMan(run) !== t) return;
+    run.settled = true;
+    this.emit('special-success', `${t.name} lines him up!`, t);
+    this.events[this.events.length - 1]!.detail = 'line-him-up';
+    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'line-him-up', true, 'big-hit'));
+    // Over: it no longer holds the side's one live run, so another Hitman may go (his own use is spent).
+    this.lineUp[t.side] = null;
+  }
+
+  /** The half is over, or he has gone off: a verdict for one that never came off. */
+  private endLineUp(run: LineUpRun): void {
+    if (run.settled) return;
+    run.settled = true;
+    if (run.byCoach) this.announcePaid(this.judge.special(run.side, 'line-him-up', false, 'no-big-hit'));
   }
 
   protected launchSignature(launcher: Player): boolean {

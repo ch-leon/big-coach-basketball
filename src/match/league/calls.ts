@@ -288,6 +288,17 @@ const specialResult = (v: CallVerdict): string => {
   // Flat chat: his line break or a long carry, with his best carry's metres; else no room.
   if (v.how === 'break' || v.how === 'run') return v.metres > 0 ? `gone, ${v.metres} m` : 'gone';
   if (v.special === 'flat-chat') return 'no room';
+  // The big one: where his kick ended up.
+  if (v.how === '40-20') return '40/20!';
+  if (v.how === 'touch') return 'touch in their 20';
+  if (v.how === 'gain') return gain(v.metres) ?? 'long';
+  if (v.how === 'drop-out') return 'won a drop-out';
+  if (v.how === 'regather') return 'regathered';
+  if (v.how === 'on-full') return 'out on the full';
+  if (v.how === 'no-kick') return 'no kick';
+  if (v.special === 'big-one') return v.metres > 0 ? `${v.metres} m, their ball` : 'their ball';
+  // Line him up: a big hit of his, or none by the end of the half.
+  if (v.special === 'line-him-up') return v.paid ? 'big hit!' : 'no big hit';
   if (v.how === 'bust') return 'busted through';
   if (v.how === 'fend') return 'fended him off';
   if (v.how === 'breakdown') return 'broke down';
