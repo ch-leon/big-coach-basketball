@@ -467,9 +467,17 @@ describe('the perf probe', () => {
   });
 
   it('selects ×4 before the sample and checks the measured window', () => {
-    const select = PROBE.indexOf('await setMatchSpeed(page, 4)');
-    expect(select).toBeGreaterThan(PROBE.indexOf("'Advance Week → match scene (hand-off)'"));
-    expect(select).toBeLessThan(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT'));
+    const handoff = PROBE.indexOf("'Advance Week → match scene (hand-off)'");
+    const sample = PROBE.indexOf('await timed(MATCH_FRAME_MOMENT');
+    expect(handoff).toBeGreaterThanOrEqual(0);
+    expect(sample).toBeGreaterThan(handoff);
+    // The probe now cycles the real speed button in one browser task before timing.
+    const setup = PROBE.slice(handoff, sample);
+    const button = setup.indexOf("document.querySelector('.nrl-mo-controls .nrl-mo-speed')");
+    const click = setup.indexOf('control.click()');
+    expect(button).toBeGreaterThanOrEqual(0);
+    expect(click).toBeGreaterThan(button);
+    expect(setup.indexOf("if (control.dataset.speed !== '4') throw")).toBeGreaterThan(click);
     expect(PROBE).toContain('playback.getSpeed() !== 4');
     expect(PROBE).toContain('playback.runSpeed');
     expect(PROBE).toContain('playbackSample(r)');
