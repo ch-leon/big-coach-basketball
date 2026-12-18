@@ -5,7 +5,7 @@ import { shadow } from './drillSet';
 
 const SCALE = 1.5;
 
-/** The match trial changes raster detail only. Scene coordinates and timers stay fixed. */
+/** The match renderer changes raster detail only. Scene coordinates and timers stay fixed. */
 let render = drawDrillPlayer;
 export let drillPixelRatio = 1;
 

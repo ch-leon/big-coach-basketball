@@ -32,7 +32,7 @@ const honourImages = new Map<HonourArt, string>();
 let stageImage: string | undefined;
 let renderCaptain = drawHonoursCaptain;
 
-/** The developer match-art trial installs its matching painter for this session. */
+/** The match renderer installs its matching painter at boot. */
 export function setHonoursCaptainRenderer(draw: typeof drawHonoursCaptain): void {
   renderCaptain = draw;
 }

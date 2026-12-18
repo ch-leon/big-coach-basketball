@@ -71,7 +71,9 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Recognise a runner.** In the chibi trials, players carry their squad portrait expression onto the pitch. A call, celebration or tackle changes it for the moment. Watch for the different scrum-cap panels, swinging ponytails and broader shoulders of stocky forwards. When a runner turns upfield, watch his studs lift off the turf and his carrying elbow swing back as the opposite hand rises. The ball stays tucked against his chest and comes back into view when he turns. [#1401](https://github.com/ch-leon/nrl-sim/issues/1401)
+- **New player artwork throughout the game.** Players use the 88 px artwork in matches, the kit designer, training, honours and Individual Challenge. The same profiles carry through recruitment, team selection and the club grounds. [Art and animation plan](../plans/2026-12-chibi-art-and-animation.md)
+
+- **Recognise a runner.** Players carry their squad portrait expression onto the pitch. A call, celebration or tackle changes it for the moment. Watch for the different scrum-cap panels, swinging ponytails and broader shoulders of stocky forwards. When a runner turns upfield, watch his studs lift off the turf and his carrying elbow swing back as the opposite hand rises. The ball stays tucked against his chest and comes back into view when he turns. [#1401](https://github.com/ch-leon/nrl-sim/issues/1401)
 
 - **See both sides of a kit.** In the chibi match trial, New Club shows the opening captain in your colours. Kit & colours shows the home and alternate strips on a player from your team sheet, including his number. On narrow screens, tap Front or Back to turn both figures together ([#1415](https://github.com/ch-leon/nrl-sim/issues/1415)).
 

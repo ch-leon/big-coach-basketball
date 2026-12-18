@@ -160,13 +160,13 @@ export async function compareSquadPortraits(browser, out) {
       assert.ok(detail[0] === rows[0], 'first row opens the same portrait');
       return page.evaluate(() => window.__nrlState().squad.map(p => p.id));
     };
-    const original = await capture('original', 48);
+    const current = await capture('chibi', 84);
     await page.locator('.nrl-player-modal .nrl-back').tap();
     await toGrounds(page);
-    await page.goto(BASE + '&portraitTrial=chibi');
+    await page.goto(BASE + '&portraitTrial=game');
     await page.locator('[data-nrl-continue-1]').tap();
     await page.locator(dockSquad).waitFor();
-    assert.deepEqual(await capture('chibi', 84), original);
+    assert.deepEqual(await capture('original', 48), current);
   } finally {
     await context.close();
   }

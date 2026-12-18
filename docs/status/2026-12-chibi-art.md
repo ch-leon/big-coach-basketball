@@ -1,4 +1,45 @@
-# Player art baseline · 16 December 2026
+# Integrated player art · 17 December 2026
+
+[Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
+
+## Decision and scope
+
+The owner selected the new players and portraits as the default going forward. The integration combines #1588, #1590, #1601, #1602, #1603, #1612 and #1614 on top of main at 6ace9d0e. #1590 already includes #1588. The seven source drafts should be reviewed through the combined change to avoid applying them twice.
+
+Use a fresh career for acceptance. Prior saves are outside this playtest’s scope. The game still needs to save and restore a new club correctly. No save schema, match rules or simulation changes are part of this pass.
+
+## Playtest on a phone
+
+1. Open the private playtest link in landscape and create a club. Change the strip and compare the captain’s front and back. Check Squad, Cards and Lineup for a familiar face.
+2. Run Chase the Ute and one ball drill, then check the same players around the club. Try a second drill with reduced motion. At 667 × 375 scroll down in the kit designer to reach Save.
+3. Play through preseason into the first league fixture. Follow a pass, a tackle and a restart at ×1 and ×2. Watch for dropped frames, ball visibility in rain and two-digit numbers on turns.
+4. Return to the club. Reload and continue. Confirm the week, score and player portraits. Report the phone, browser, week, speed and play if anything looks wrong.
+
+## Local evidence
+
+The browser checks used Chromium touch emulation. These are separate runs, some covering the same files.
+
+| Area | Result |
+| --- | --- |
+| Art and replay | 401 tests across match art, trial playback and particles. Seed 1 Match Lab at 844 × 390 covered contact, a kick, offload and try at 88 px. All 160 draws used the new renderer, including 30 paired draws. |
+| Club screens | 330 tests. Checked the title, grounds, kit designer, Recruit, Squad, Lineup and Kit Bag at 667 × 375 and 844 × 390. Used seeded honours and history records. All seven drills passed at both sizes, including Skip, reduced motion and persisted gains. Signing and card targeting passed four viewport sizes at Large and Larger text. |
+| Fresh career | The regular game with test hooks and no art overrides showed 88 × 84 players and 84 × 91 portraits. Two preseason matches and one regular match used Skip to full time. The 6–0 result matched the fixture, Week 5 advanced to Week 6 and Continue restored the week and portraits. |
+| Individual Challenge | 24 focused tests. Chromium at 568 × 320 and double density showed the two athletes and joined tackle. A forced texture failure restored the previous art and shutdown removed the replacement textures. |
+| Boot and release | 175 tests around the art switches, PWA, developer settings and fixture preparation. A further 68 tests covered prologue, boot and the four playback groups. Both TypeScript configurations and the release build passed. |
+| Release smoke | Built with VITE_RELEASE=1, VITE_DEV_SETTINGS=0 and no analytics key. The clean URL and attempted developer overrides both showed two 88 × 84 kit previews. The installed service worker cached both art modules. An offline reload and Continue showed ten 84 × 91 squad portraits. |
+
+## Recovery and remaining checks
+
+For a developer comparison, open the same build with `?artTrial=game&portraitTrial=game`. Remove the query and reload to return to 88. The choices only affect drawing. Release builds ignore them. A failed art import keeps the base painters, and a failed match draw can restore the original scene. For a deployment rollback, redeploy the previous approved artifact. Never change a save to switch a renderer.
+
+Check CI, WebKit, independent review and the QA workflow before merging. The Playwright CDN returned HTTP 403 on this machine. Real iPhone Safari performance, readability and first-view recognition still need hands-on checks. The private playtest does not release the game to production.
+
+Deferred work sits in [faces #1616](https://github.com/ch-leon/nrl-sim/issues/1616), [crowd #1617](https://github.com/ch-leon/nrl-sim/issues/1617), [kick polish #1618](https://github.com/ch-leon/nrl-sim/issues/1618), [scorer close-up #1568](https://github.com/ch-leon/nrl-sim/issues/1568) and [celebrations #1615](https://github.com/ch-leon/nrl-sim/issues/1615).
+
+---
+
+
+## Historical player art baseline · 16 December 2026
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Tested revision f9526b11](https://github.com/ch-leon/nrl-sim/commit/f9526b119c29b29d12de20d6c4b463c5a14c7197)
 

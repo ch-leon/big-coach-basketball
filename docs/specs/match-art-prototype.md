@@ -313,10 +313,10 @@ source pixels and leans forward under a padded cap. The lineup leaves career set
 at half scale, foot (38, 74). This resolves the open pitch size question.
 The larger drawing retains the brow, grip and kit detail at the same footprint.
 Build new players and strips around it. Retain native 44 for comparison and
-the ordinary renderer for fallback. The [scheduled League trial](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match)
-is opt-in on testing builds. [Matched gameplay](../status/2026-12-chibi-art.md)
-supports continuing the trial. First-view recognition, phone performance and
-a reversible career rollout remain open.
+the earlier renderer for fallback. On 17 December the owner selected this art
+as the permanent [career default](../plans/2026-12-chibi-art-and-animation.md#try-a-scheduled-league-match).
+The game loads it on developer and release builds and caches it for offline play.
+[Matched gameplay and phone checks](../status/2026-12-chibi-art.md) track readiness for release.
 
 Run `npx vitest run tests/labs/artComparison.test.ts` for the cast and frame checks.
 With the dev server running, `node scripts/e2e-art.mjs` exercises both directions,

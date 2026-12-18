@@ -74,11 +74,16 @@ export function clubArt(size: 44 | 88): MatchArt {
   setHonoursCaptainRenderer(honoursCaptainRenderer(size));
   setKitPreviewArt(kitPreviewRenderer(size));
   setDrillRenderer(drillRenderer(size), size === 88 ? 2 : 1);
+  return fixtureArt(size, true);
+}
+
+/** A standalone final has team sheets but no installed career to read. */
+export function fixtureArt(size: 44 | 88, career: boolean): MatchArt {
   return {
     onStep: watchRoll,
     createView(scene, sheets) {
       try {
-        const view = new TrialView(scene, sheets, getState());
+        const view = new TrialView(scene, sheets, career ? getState() : undefined);
         view.drawing.select(size);
         return view;
       } catch {
