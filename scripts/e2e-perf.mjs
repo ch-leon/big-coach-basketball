@@ -52,7 +52,7 @@ import { ADVANCE_PROMPTS, clubFinalsWeek, passAdvancePrompts, reachClubFixture }
 import { weeksAdvanced } from './e2e-week-count.mjs';
 import { advanceProfileMarkdown, installAdvanceProfile } from './e2e-perf-advance.mjs';
 import { playbackSample } from './e2e-perf-playback.mjs';
-import { openInbox, setMatchSpeed, toGrounds } from './e2e-webkit/common.mjs';
+import { openInbox, toGrounds } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -511,11 +511,17 @@ async function run() {
   result.fixture.weather = (await state()).weather ?? 'clear';
   log(`  (fixture ${at.fixture.id}, S${at.season} W${at.week}, ${at.opponent}, ${result.fixture.weather}, seed ${at.seed})`);
   await page.screenshot({ path: join(OUT, 'match.png') });
-  // Playback rate is independent of CPU throttling. Select and verify the requested
-  // match rate before measuring, then make a paused or clock-stalled window a failure.
-  await setMatchSpeed(page, 4);
-  const selectedSpeed = await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed');
-  if (selectedSpeed !== '4') throw new Error(`match speed reads ×${selectedSpeed} before frame measurement, expected ×4`);
+  // Start the sample at kick-off. Separate driver round trips between speed
+  // changes could spend five match seconds before timing began. In this fixture
+  // the clock stops at 00:35 for a try, leaving too little live play to verify ×4.
+  // Use the real speed control in one task, as for Advance above. The sampling
+  // loop still checks both runner and button, pauses and elapsed match time.
+  await page.evaluate(() => {
+    const control = document.querySelector('.nrl-mo-controls .nrl-mo-speed');
+    if (!control?.getClientRects().length || control.disabled) throw new Error('match speed control unavailable');
+    for (let i = 0; i < 4 && control.dataset.speed !== '4'; i++) control.click();
+    if (control.dataset.speed !== '4') throw new Error('match speed control did not reach ×4');
+  });
   // N15.3: longest frame gap and over-100 ms count during real ×4 playback. Before
   // skipping to full time from the point reached by the sample.
   await timed(MATCH_FRAME_MOMENT, async () => {
