@@ -1,3 +1,5 @@
+import { drawMiss, MISS_WIDTH, MISS_HEIGHT } from './missEffects';
+import type { MissFrame } from './miss';
 import type Phaser from 'phaser';
 import { PixelBuffer } from '../../../art/pixel';
 import { CONTACT_H, CONTACT_W } from '../../../art/prototype/contact';
@@ -56,12 +58,12 @@ export class Tiles {
 
   constructor(private readonly scene: Phaser.Scene, readonly size: Size, private readonly options: TrialOptions) {
     this.registry = new MatchArtRegistry(scene);
-    // The experiment borrows from the frame allowance. Never increase the
-    // total payload or entry cap, even when the lab forces a tiny cache.
+    // Heads borrow from the frame allowance, including when the lab sets a tiny cache.
     const reuse = size === 88 && options.reuseHeads && !options.direct;
-    const items = reuse ? Math.min(48, Math.floor(options.items / 4)) : 0;
-    const bytes = reuse ? Math.min(items * 60 * 64 * 4, Math.floor(options.bytes / 8)) : 0;
-    if (items && bytes) this.heads = new FrameStore(items, bytes);
+    const headBytes = 60 * 64 * 4;
+    const items = reuse ? Math.min(48, Math.floor(options.items / 4), Math.floor(options.bytes / (8 * headBytes))) : 0;
+    const bytes = items * headBytes;
+    if (items) this.heads = new FrameStore(items, bytes);
     this.frames = new FrameStore(options.items - items, options.bytes - bytes);
     if (options.warm && !options.direct) this.primer = new Primer(this.frames);
   }
@@ -70,7 +72,7 @@ export class Tiles {
     if (this.closed) throw new Error('The match art has been released');
     let tile = this.slots.get(slot);
     if (!tile) {
-      const key = this.registry.texture('lab-chibi-' + slot, new PixelBuffer(width, height));
+      const key = this.registry.canvas('lab-chibi-' + slot, width, height);
       if (!this.scene.textures.exists(key)) throw new Error('No canvas available for the trial');
       const canvas = this.scene.textures.get(key) as Phaser.Textures.CanvasTexture;
       const image = canvas.getContext().createImageData(width, height);
@@ -86,6 +88,14 @@ export class Tiles {
     if (tile.last === key) return tile.key;
     this.primer?.request({ person, picture: p, half, epoch: this.frames.epoch, size: this.size });
     return this.submit(tile, key, () => drawFrame(person, p, half, this.size, this.heads));
+  }
+
+  // Only simultaneous misses need separate wide canvases, regardless of who missed.
+  miss(index: number, person: Uniform, m: MissFrame) {
+    const tile = this.tile('miss-' + index, MISS_WIDTH, MISS_HEIGHT);
+    const key = JSON.stringify(['miss', person.id, m.reaction, m.highlight, m.frame, m.back, m.fend, m.back && m.left]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => drawMiss(person, m));
   }
 
   pair(layout: ContactLayout, wearer: Wearer, facing: 'front' | 'back') {

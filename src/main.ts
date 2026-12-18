@@ -562,8 +562,6 @@ async function boot(): Promise<void> {
   }, { gear: true });
   // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
   const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));
-  bus.on('state:changed', refreshNewsBadge);
-  refreshNewsBadge();
   bus.on('ui:openScreen', ({ id }) => nav.open(id));
 
   // Squad's number counts players ready to spend points. The red dot flags expiring contracts (#369).
@@ -573,16 +571,30 @@ async function boot(): Promise<void> {
     nav.setBadge('squad', playersWithSpendablePoints(state).length);
     nav.setDot('squad', n > 0, endingSoonLabel(n));
   };
-  bus.on('state:changed', refreshSquadBadges);
-  refreshSquadBadges();
   // SEASON's dot (#1378): an event or mission on offer, a mini mission on the go, or finals on.
   const refreshSeasonDot = (): void => {
     const state = getState();
     const label = seasonDotLabel(state, !!trackedMiniMissionView(state));
     nav.setDot('events', label !== null, label ?? undefined);
   };
-  bus.on('state:changed', refreshSeasonDot);
-  refreshSeasonDot();
+  // As with the HUD, read the latest snapshot once per painted frame during
+  // fast-forward. The final synchronous notification also cancels a pending draw.
+  let badgeFrame: number | undefined;
+  const refreshBadges = (): void => {
+    badgeFrame = undefined;
+    refreshNewsBadge();
+    refreshSquadBadges();
+    refreshSeasonDot();
+  };
+  bus.on('state:changed', () => {
+    if (advanceInProgress()) {
+      badgeFrame ??= requestAnimationFrame(refreshBadges);
+    } else {
+      if (badgeFrame !== undefined) cancelAnimationFrame(badgeFrame);
+      refreshBadges();
+    }
+  });
+  refreshBadges();
 
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();

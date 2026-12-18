@@ -96,6 +96,25 @@ afterEach(() => {
 });
 
 describe('Grounds walk grid refresh', () => {
+  it('reuses the floor until paths change and releases it at shutdown', () => {
+    const drawImage = vi.fn(), clearRect = vi.fn(), refresh = vi.fn(), remove = vi.fn();
+    const createCanvas = vi.fn(() => ({ getContext: () => ({ drawImage, clearRect }), refresh }));
+    Object.assign(scene.textures, { createCanvas, remove, get: (key: string) => ({ getSourceImage: () => key }) });
+    setState({ facilities: [] });
+    scene.create();
+    expect(createCanvas).toHaveBeenCalledWith('club-ground-floor', 1952, 976);
+    expect(drawImage.mock.calls.length).toBeGreaterThan(500);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    setState({ money: 2345 });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    setState({ facilities: [canteen()] });
+    expect(createCanvas).toHaveBeenCalledTimes(1);
+    expect(clearRect).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    scene.events.emit('shutdown');
+    expect(remove).toHaveBeenCalledWith('club-ground-floor');
+  });
+
   it('skips event duplicates and irrelevant changes with equal footprints', () => {
     setState({ facilities: [canteen(), stand()] });
     scene.create();

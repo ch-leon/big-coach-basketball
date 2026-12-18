@@ -113,16 +113,27 @@ export function placeName(name: string): string {
   return words.length > 1 ? words.slice(0, -1).join(' ') : name;
 }
 
+type DockMatchState = Pick<GameState, 'league' | 'week'> & Partial<Pick<GameState, 'clubId' | 'season' | 'competitions'>>;
+
+function nextDockMatch(s: DockMatchState) {
+  const view = leagueSeasonView(s);
+  const clubId = s.clubId ?? 'player';
+  const fixture = view?.clubId === clubId ? view.next?.bridge : nextSeasonFixture(s, clubId);
+  const dated = fixture && view?.fixtures.find(row => row.fixture.id === fixture.id);
+  return { view, clubId, fixture, dated };
+}
+
 /**
  * The hub's next-match chip (#350 H1), two short lines that fit beside Advance
  * Week at 667px: "v Darwin" over "Away · 5th", the ladder place once a round is
  * in. The full name is in the label. Null with no match left this season. Pure —
  * extracted for unit testing without the DOM.
  */
-export function nextMatchChip(s: Pick<GameState, 'league' | 'week'> & Partial<Pick<GameState, 'clubId' | 'season' | 'competitions'>>): { opponent: string; detail: string; label: string } | null {
-  const view = leagueSeasonView(s);
-  const clubId = s.clubId ?? 'player';
-  const f = nextSeasonFixture(s, clubId);
+export function nextMatchChip(s: DockMatchState): { opponent: string; detail: string; label: string } | null {
+  return matchChipText(s, nextDockMatch(s));
+}
+
+function matchChipText(s: DockMatchState, { view, clubId, fixture: f, dated }: ReturnType<typeof nextDockMatch>) {
   if (!f) return null;
   const home = f.homeId === clubId;
   const opp = s.league.clubs.find((c) => c.id === (home ? f.awayId : f.homeId));
@@ -131,7 +142,6 @@ export function nextMatchChip(s: Pick<GameState, 'league' | 'week'> & Partial<Pi
   const i = ladder.findIndex((r) => r.clubId === clubId);
   const row = i < 0 ? undefined : ladder[i];
   const place = row && row.played > 0 ? ordinal(i + 1) : '';
-  const dated = view?.fixtures.find(row => row.fixture.id === f.id);
   const venue = dated?.fixture.neutral ? 'Neutral' : home ? 'Home' : 'Away';
   const detail = `${venue}${place ? ` · ${place}` : ''}${dated ? ` · W${dated.slot}` : ''}`;
   const label = `Next match: ${opp.name}, ${venue.toLowerCase()}${place ? `. You are ${place} on the ladder` : ''}${dated ? `. Week ${dated.slot} · ${dated.stageLabel}` : ''}`;
@@ -159,15 +169,16 @@ export function advanceFromClub(onAdvanceWeek?: () => void, onChooseLeague?: () 
 }
 
 /** PLAY WEEK's sub-line: "v Darwin · away", empty with no match left this season. Pure. */
-export function playWeekSub(s: Pick<GameState, 'league' | 'week'> & Partial<Pick<GameState, 'clubId' | 'season' | 'competitions'>>): string {
+export function playWeekSub(s: DockMatchState): string {
+  return playWeekText(s);
+}
+
+function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>): string {
   if (leagueChoiceRequired(s)) return 'Choose a league before playing';
-  const view = leagueSeasonView(s);
-  const clubId = s.clubId ?? 'player';
-  const f = nextSeasonFixture(s, clubId);
+  const { view, clubId, fixture: f, dated } = next ?? nextDockMatch(s);
   if (!f) return view ? view.currentLabel : '';
   const home = f.homeId === clubId;
   const opp = s.league.clubs.find((c) => c.id === (home ? f.awayId : f.homeId));
-  const dated = view?.fixtures.find(row => row.fixture.id === f.id);
   const venue = dated?.fixture.neutral ? 'neutral' : home ? 'home' : 'away';
   const date = dated && dated.slot !== s.week ? `${view!.currentLabel} · Week ${dated.slot}: ` : '';
   const final = dated && leagueFinalsRound(dated.instance, dated.fixture);
@@ -414,8 +425,8 @@ export function createHud(opts: HudOpts = {}): Hud {
       document.createTextNode(` · S${s.season}`),
     );
     weekEl.setAttribute('aria-label', seasonWeekLabel(s));
-    renderAdvancing(s);
-    renderSub(s);
+    const answer = renderAdvancing(s);
+    if (!advanceSub.hidden) renderSub(s, answer);
   }
 
   /**
@@ -429,17 +440,17 @@ export function createHud(opts: HudOpts = {}): Hud {
   }
 
   /** PLAY WEEK's sub-line: the decision to answer, a mini mission's risk, or who is next. */
-  function renderSub(s: GameState): void {
-    const answer = answerFirst(s);
+  function renderSub(s: GameState, answer = answerFirst(s)): void {
     const mission = advanceInProgress() ? undefined : trackedMiniMissionView(s);
     const risk = mission?.irreversible ? 'Mission ends' : mission?.spendsSpare ? 'Uses last spare' : '';
-    advanceSub.textContent = answer ? answer.title : risk || playWeekSub(s);
+    const next = answer ? undefined : nextDockMatch(s);
+    advanceSub.textContent = answer ? answer.title : risk || playWeekText(s, next);
     advanceSub.toggleAttribute('data-mini-risk', !answer && !!risk);
-    advanceBtn.title = answer ? answerFirstTitle(answer) : [nextMatchChip(s)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
+    advanceBtn.title = answer ? answerFirstTitle(answer) : [next && matchChipText(s, next)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
   }
 
   /** Progress and Stop while a multi-week advance runs; the usual controls after it. */
-  function renderAdvancing(s: GameState): void {
+  function renderAdvancing(s: GameState): ReturnType<typeof answerFirst> {
     const on = advanceInProgress();
     actions.toggleAttribute('data-advancing', on);
     root.toggleAttribute('data-advancing', on);
@@ -467,6 +478,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     menuToggle.hidden = on;
     if (on && stopBtn.hidden) stopBtn.disabled = false;
     stopBtn.hidden = !on;
+    return answer;
   }
 
   // Initial paint from the store.

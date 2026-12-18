@@ -80,6 +80,8 @@ const SIDE_STEP: Record<Side, [number, number]> = { n: [0, -1], e: [1, 0], s: [0
 
 // Material of a cell anywhere on the map: grid tiles, the paved surround, or rough grass.
 type Material = Tile | 'rough';
+type FloorStamp = (key: string, x: number, y: number, edge: boolean) => void;
+const FLOOR_KEY = 'club-ground-floor';
 
 /**
  * GroundsScene renders the isometric club grounds from an in-memory tile
@@ -92,7 +94,8 @@ export class GroundsScene extends Phaser.Scene {
   // Paved cells outside the grid (walkway ring + entrance road), as "gx,gy" keys.
   private pavedSurround = new Set<string>();
   private floorImages: Phaser.GameObjects.Image[] = [];
-  private pathsFor = '';
+  private pathsFor: string | undefined;
+  private floor: Phaser.Textures.CanvasTexture | undefined;
   // The facilities the placement tint was computed against (re-tint if they change, #395).
   private placedFor: readonly PlacedFacility[] | null = null;
   // A press that started on the placement ghost drags the ghost, not the camera (#395).
@@ -147,7 +150,7 @@ export class GroundsScene extends Phaser.Scene {
     this.facilitySpots.clear();
     this.floorImages = [];
     this.plotMarkers = [];
-    this.pathsFor = '';
+    this.pathsFor = undefined;
     this.dimmedId = null;
     this.standPreview = null;
     this.standCrowd = undefined;
@@ -205,6 +208,8 @@ export class GroundsScene extends Phaser.Scene {
 
     // Detach camera listeners + bus subs when the scene shuts down (Grounds -> Match).
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.floor) this.textures.remove(FLOOR_KEY);
+      this.floor = undefined;
       this.camController.destroy();
       this.offFacilityPlaced?.();
       this.offStateChanged?.();
@@ -793,7 +798,8 @@ export class GroundsScene extends Phaser.Scene {
       if (d.key === 'decor-gate') this.entrance = img;
     }
     this.refreshPennant();
-    this.renderFloor();
+    // Paint once with the actual starting footpaths, including an empty layout.
+    this.syncFootpaths(getState().facilities);
     if (!this.textures.exists(PLOT_MARKER)) toTexture(this, PLOT_MARKER, plotMarkerArt());
     for (const plot of FACILITY_PLOTS) {
       const border = this.add.graphics().lineStyle(2, 0xbac999, 0.75).setDepth(-0.5);
@@ -818,31 +824,55 @@ export class GroundsScene extends Phaser.Scene {
     this.entrance.setTexture(key);
   }
 
-  /** Draw the grid's floor and the walkway ring around it. */
+  /** The tiles and curbs never move relative to one another. Keep one
+   * world-resolution canvas for this scene, redrawn only on path changes.
+   * Outer tiles run from (-1,-1) to (GRID_W,GRID_H), including the walkway.
+   */
   private renderFloor(): void {
+    const left = this.cellToWorld(-1, GRID_H).x - TILE_W / 2;
+    const top = this.cellToWorld(-1, -1).y;
+    const span = GRID_W + GRID_H + 4;
+    const width = span * TILE_W / 2, height = span * TILE_H / 2;
+    if (!this.floor && this.textures.createCanvas && width <= 2048 && height <= 2048) {
+      this.floor = this.textures.createCanvas(FLOOR_KEY, width, height) ?? undefined;
+      if (this.floor) this.add.image(left, top, FLOOR_KEY).setOrigin(0).setDepth(-2);
+    }
     for (const image of this.floorImages) image.destroy();
     this.floorImages = [];
+    const ctx = this.floor?.getContext();
+    ctx?.clearRect(0, 0, width, height);
+    const edges: { key: string; x: number; y: number }[] = [];
+    const stamp: FloorStamp = (key, x, y, edge) => {
+      if (!ctx) {
+        this.floorImages.push(this.add.image(x, y, key).setOrigin(.5, 0).setDepth(edge ? -1.5 : -2));
+      } else if (edge) {
+        edges.push({ key, x, y });
+      } else {
+        ctx.drawImage(this.textures.get(key).getSourceImage() as HTMLCanvasElement, x - left - TILE_W / 2, y - top);
+      }
+    };
     for (let gy = -1; gy <= GRID_H; gy++) {
       for (let gx = -1; gx <= GRID_W; gx++) {
         if (!inBounds(gx, gy)) {
-          if (onWalkway(gx, gy)) this.placeTile(gx, gy, KEY[Tile.Path], this.floorImages);
+          if (onWalkway(gx, gy)) this.placeTile(gx, gy, KEY[Tile.Path], stamp);
           continue;
         }
         if (!onClubPitch(gx, gy)) {
           const t = this.tiles[gy]![gx]!;
-          this.placeTile(gx, gy, t === Tile.Grass ? grassVariantKey(gx, gy) : KEY[t], this.floorImages);
+          this.placeTile(gx, gy, t === Tile.Grass ? grassVariantKey(gx, gy) : KEY[t], stamp);
         }
       }
     }
+    // All curbs sit above every base diamond, independent of tile order.
+    for (const e of edges) stamp(e.key, e.x, e.y, false);
+    this.floor?.refresh();
   }
 
   /** One floor tile (top vertex at the projected point) plus any edge overlays. */
-  private placeTile(gx: number, gy: number, key: string, into?: Phaser.GameObjects.Image[]): void {
+  private placeTile(gx: number, gy: number, key: string, into?: FloorStamp): void {
     const w = this.cellToWorld(gx, gy);
-    const img = this.add.image(w.x, w.y, key);
-    into?.push(img);
-    img.setOrigin(0.5, 0); // diamond top vertex anchors at the projected point
-    img.setDepth(-2);
+    if (into) into(key, w.x, w.y, false);
+    else this.add.image(w.x, w.y, key).setOrigin(.5, 0).setDepth(-2);
 
     const m = this.materialAt(gx, gy);
     for (const side of SIDES) {
@@ -852,10 +882,8 @@ export class GroundsScene extends Phaser.Scene {
       if (m === Tile.Path && n !== Tile.Path) edge = pathEdgeKey(side);
       else if (m === Tile.Dirt && n === Tile.Grass) edge = dirtEdgeKey(side);
       if (!edge) continue;
-      const e = this.add.image(w.x, w.y, edge);
-      into?.push(e);
-      e.setOrigin(0.5, 0);
-      e.setDepth(-1.5); // above the tiles, below the pitch and anything standing on it
+      if (into) into(edge, w.x, w.y, true);
+      else this.add.image(w.x, w.y, edge).setOrigin(.5, 0).setDepth(-1.5);
     }
   }
 

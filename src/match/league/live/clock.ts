@@ -208,6 +208,7 @@ export abstract class LiveClock extends LiveSetPlays {
     p.name = b.name;
     p.key = b.key;
     p.visualStep = null;
+    p.visualMiss = null;
     if (b.id) {
       p.id = b.id;
       this.benchPlayed[p.side]?.add(b.id);

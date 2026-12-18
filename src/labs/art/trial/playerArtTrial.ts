@@ -53,7 +53,7 @@ export function artTrial(value: Choice) {
     cache.addEventListener('change', select);
     select();
     const status = () => {
-      const state = view.drawing.report().reason;
+      const state = view.drawing.renderReason;
       const label = state === 'trial' ? 'Trial art' : state === 'game' ? ''
         : state === 'unavailable' ? 'Game · art unavailable' : 'Game · shared scene';
       if (summary.textContent !== label) summary.textContent = label;
@@ -84,7 +84,7 @@ export function fixtureArt(size: 44 | 88, career: boolean): MatchArt {
     createView(scene, sheets) {
       try {
         const view = new TrialView(scene, sheets, career ? getState() : undefined);
-        view.drawing.select(size);
+        view.drawing.select(size, { ...DEFAULTS, reuseHeads: true });
         return view;
       } catch {
         console.warn('Player art unavailable. Using the game figures.');

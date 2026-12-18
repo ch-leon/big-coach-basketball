@@ -4,6 +4,10 @@ import { BOMB_PLANT_TICKS, BOMB_RECOVERY_TICKS, type ContactPlayer, type HighCat
 const ABORT_LAND_TICKS = 3;
 
 interface ReachPose { action: 'highReach' | 'airCatch'; frame: number; lift: number }
+export type HighCatchLift = (action: ReachPose['action'], frame: number, contested: boolean) => number;
+
+export const defaultHighCatchLift: HighCatchLift = (action, frame, contested) => contested ? momentLift(action, frame) : 0;
+
 export interface HighCatchPicture extends ReachPose {
   tick: number;
   primary: ContactPlayer;
@@ -14,7 +18,7 @@ export interface HighCatchPicture extends ReachPose {
   releasedTick?: number;
 }
 
-function reachPose(cue: HighCatchSnap, tick: number): ReachPose | undefined {
+function reachPose(cue: HighCatchSnap, tick: number, lift: HighCatchLift): ReachPose | undefined {
   const age = tick - cue.arrivesTick;
   if (tick < cue.plantTick || age > BOMB_RECOVERY_TICKS) return undefined;
   const contested = cue.players.length === 2;
@@ -22,19 +26,19 @@ function reachPose(cue: HighCatchSnap, tick: number): ReachPose | undefined {
   if (released !== undefined && tick >= released) {
     const since = tick - released + 1;
     const previousFrame = Math.max(0, Math.min(3, released - 1 - cue.arrivesTick + BOMB_PLANT_TICKS));
-    const lastLift = contested && released - 1 > cue.plantTick ? momentLift('highReach', previousFrame) : 0;
+    const lastLift = released - 1 > cue.plantTick ? lift('highReach', previousFrame, contested) : 0;
     return { action: 'airCatch', frame: Math.min(5, 1 + since), lift: Math.round(lastLift * Math.max(0, 1 - since / ABORT_LAND_TICKS)) };
   }
   const action = age < 0 ? 'highReach' : 'airCatch';
   const frame = age < 0 ? tick === cue.plantTick ? 0 : Math.max(0, age + BOMB_PLANT_TICKS) : age;
-  return { action, frame, lift: contested ? momentLift(action, frame) : 0 };
+  return { action, frame, lift: lift(action, frame, contested) };
 }
 
 /** Named at the plant; ownership can only come from a later real catch or spill. */
-export function highCatch(s: Snapshot): HighCatchPicture | undefined {
+export function highCatch(s: Snapshot, lift = defaultHighCatchLift): HighCatchPicture | undefined {
   const cue = s.highCatch ?? s.bombContest;
   if (!cue || (s.phase && s.phase.kind !== 'play')) return undefined;
-  const pose = reachPose(cue, s.tick);
+  const pose = reachPose(cue, s.tick, lift);
   if (!pose) return undefined;
   const f = s.ball.flight;
   if (s.tick < cue.arrivesTick && (!f || s.ball.holder || f.via !== 'kick' || f.grubber || f.arrivesTick !== cue.arrivesTick)) return undefined;

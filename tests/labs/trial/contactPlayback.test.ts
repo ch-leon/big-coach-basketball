@@ -91,7 +91,17 @@ describe('trial chibi contact playback', () => {
           expect(view.drawing.report().reason).toBe('trial');
           expect(output.pairSprite.visible).toBe(true);
           const hidden = [...output.actors].filter(([, actor]) => !actor.sprite.visible).map(([key]) => key).sort();
-          expect(hidden).toEqual([facts.carrier, ...expected].map(p => `${p.side}/${p.slot}`).sort());
+          // After the escape, only the carrier remains in the shared texture.
+          // Each tackler keeps his own shadow and recovery through the handoff.
+          const falling = clip.id === 'break' && tick >= clip.event.tick;
+          const shared = falling ? [facts.carrier] : [facts.carrier, ...expected];
+          expect(hidden).toEqual(shared.map(p => `${p.side}/${p.slot}`).sort());
+          if (falling) for (const p of expected) {
+            const sprite = output.actors.get(`${p.side}/${p.slot}`)!.sprite;
+            expect(sprite.visible).toBe(true);
+            expect(sprite.texture.key).toContain('miss-');
+            expect(current.players.find(q => q.side === p.side && q.slot === p.slot)?.fall?.tick).toBe(clip.event.tick);
+          }
           const individual = pictures().filter(([key, p]) => p.possession && !hidden.includes(key));
           const inGrip = !layout.pose.offloadRelease;
           expect(Number(inGrip) + individual.length + Number(output.ballSprite.visible)).toBe(1);

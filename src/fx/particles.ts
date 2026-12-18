@@ -223,7 +223,8 @@ export function attachMatchFx(scene: Phaser.Scene, largePlayers: () => boolean =
       goldShower.emitParticleAt(w.x, bounds.y, MATCH_CAPS.goldShower);
     } else {
       // big-hit: a radial ring. The shake is the impact tier's (match/view/impact.ts, #631): the same size on screen at any zoom, and off under reduced motion.
-      bigHitRing.explode(MATCH_CAPS.bigHitRing, w.x, w.y);
+      // The large-player contact already draws rays behind both shoulders.
+      if (!largePlayers() && !motionReduced()) bigHitRing.explode(MATCH_CAPS.bigHitRing, w.x, w.y);
     }
   };
 

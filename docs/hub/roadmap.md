@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-16
+Last updated: 2026-12-18
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
@@ -12,7 +12,7 @@ live gameplay change; work still open below has not shipped.
 
 - **[Grand Final Week](../specs/demo-prologue.md)** is the launch demo behind the commercial switch. The test build covers the Reapers week, live final, first Local decisions and one-off unlock. The Open Cup can bring the Reapers back as early as Week 7. [Check the pacing and controls on a phone](https://github.com/ch-leon/nrl-sim/issues/1328) before launch. [Build order and acceptance](https://github.com/ch-leon/nrl-sim/issues/1321)
 
-- **Chibi player art and animation.** The [88 × 84 artwork](../plans/2026-12-chibi-art-and-animation.md) and matching portraits are the approved default. Playtest one fresh club through a league fixture. Check player recognition, frame pacing at ×1 and ×2, dark kits in rain and the ball through contact. Track phone findings and deferred polish in [#1393](https://github.com/ch-leon/nrl-sim/issues/1393).
+- **Chibi player art and animation.** The [88 × 84 artwork](../plans/2026-12-chibi-art-and-animation.md) and matching portraits are the approved default. Playtest one fresh club through a league fixture. Verify the [phone performance run](https://github.com/ch-leon/nrl-sim/issues/1620) with head reuse enabled. Check player recognition, frame pacing at ×1 and ×2, dark kits in rain and the ball through contact. Check the ball at the top of a contested catch, a prop shrugging off a smaller player, the runner tearing free after a wrestle and the try banner on a short landscape screen. Watch a defender chasing a sidestep. Check how often the [six new highlights](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments) appear alongside the boot, glass and crater effects over a full game. Leave additional moves and variations for a later pass. Track phone findings and deferred polish in [#1393](https://github.com/ch-leon/nrl-sim/issues/1393).
 
 - **Club loop (current design direction; Stage 1 built).** The 1 December design session set out four stages for the League career:
 

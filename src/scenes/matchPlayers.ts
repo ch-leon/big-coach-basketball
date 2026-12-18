@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { PixelBuffer } from '../art/pixel';
+import type { PixelBuffer } from '../art/pixel';
 import type { Kit } from '../art/match/kit';
 import type { PlayerAnim } from '../art/match/players';
 import type { RingStyle } from '../art/match/kitClash';
@@ -88,7 +88,7 @@ class PaintedTexture {
   private readonly texture: Phaser.Textures.CanvasTexture;
   private readonly pixels: ImageData;
   constructor(scene: Phaser.Scene, art: MatchArtRegistry, key: string, w: number, h: number) {
-    this.key = art.texture(key, new PixelBuffer(w, h));
+    this.key = art.canvas(key, w, h);
     this.texture = scene.textures.get(this.key) as Phaser.Textures.CanvasTexture;
     this.pixels = this.texture.getContext().createImageData(w, h);
   }
@@ -107,19 +107,20 @@ export class MatchActor {
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly ring: Phaser.GameObjects.Image;
-  private readonly texture: PaintedTexture;
+  private texture?: PaintedTexture;
   private previousPixels: PixelBuffer | null = null;
   /** The picture behind `previousPixels`: asked again, the cache and the texture are left alone. */
   private shown: PlayerPicture | null = null;
   private lift = 0;
   private who: string;
-  constructor(scene: Phaser.Scene, art: MatchArtRegistry, private readonly cache: PlayerFrameCache, private readonly side: Side, slot: number, who: string, shadowKey: string, ringColor: number, ringStyle: RingStyle) {
+  constructor(scene: Phaser.Scene, private readonly registry: MatchArtRegistry, private readonly cache: PlayerFrameCache, private readonly side: Side, private readonly slot: number, who: string, shadowKey: string, ringColor: number, ringStyle: RingStyle, deferPaint = false) {
     this.who = who;
-    this.texture = new PaintedTexture(scene, art, `live-player-${side}-${slot}`, WIDTH, HEIGHT);
-    this.sprite = scene.add.sprite(0, 0, this.texture.key).setOrigin(CENTRE / WIDTH, FOOT / HEIGHT);
+    // Live fixtures replace this sprite's texture on their first draw. Avoid
+    // allocating and uploading a second set of 18 figures just for fallback.
+    this.sprite = scene.add.sprite(0, 0, '__DEFAULT').setOrigin(CENTRE / WIDTH, FOOT / HEIGHT);
     this.shadow = scene.add.image(0, 0, shadowKey).setDepth(-80_000);
-    this.ring = scene.add.image(0, 0, ringTexture(art, ringColor, ringStyle)).setScale(1 / RING_SCALE).setDepth(-79_999.5);
-    this.paint({ who, action: 'idle', frame: 0, facing: 'front', left: false, possession: false });
+    this.ring = scene.add.image(0, 0, ringTexture(registry, ringColor, ringStyle)).setScale(1 / RING_SCALE).setDepth(-79_999.5);
+    if (!deferPaint) this.paint({ who, action: 'idle', frame: 0, facing: 'front', left: false, possession: false });
   }
   place(x: number, y: number, depth: number): void {
     this.sprite.setPosition(x, y - this.lift).setDepth(depth); this.shadow.setPosition(x, y); this.ring.setPosition(x, y);
@@ -130,6 +131,9 @@ export class MatchActor {
   ballAnchor(picture: PlayerPicture): { x: number; y: number } { return this.cache.ballAnchor(picture); }
   wear(who: string): void { this.who = who; }
   paint(picture: PlayerPicture): void {
+    this.texture ??= new PaintedTexture(this.sprite.scene, this.registry, `live-player-${this.side}-${this.slot}`, WIDTH, HEIGHT);
+    // A late fallback can arrive after the custom view restored the blank key.
+    if (this.sprite.texture.key !== this.texture.key) this.sprite.setTexture(this.texture.key).setScale(1);
     this.who = picture.who;
     this.lift = picture.lift ?? 0;
     this.sprite.setY(this.shadow.y - this.lift);

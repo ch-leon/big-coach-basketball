@@ -1,22 +1,48 @@
 import { PixelBuffer } from '../../../art/pixel';
 
+// One native word per RGBA pixel. Keep the byte layout used by ImageData.
+const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+function opaque(c: number) {
+  return littleEndian
+    ? 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >>> 16) & 255)
+    : (c << 8) | 255;
+}
+
 /**
  * The lab paints a 176 × 168 master per new pose. Keep the game's blend,
  * stroke and pixel-centre rules. Specialise only the hot paths for flat ink.
  */
 export class PaintBuffer extends PixelBuffer {
+  // PaintBuffer is also used for heads and overlays. A view shares the backing
+  // store and remains valid when caller-supplied pixels have a nonzero offset.
+  readonly words?: Uint32Array = this.data.byteOffset % 4 === 0
+    ? new Uint32Array(this.data.buffer, this.data.byteOffset, this.w * this.h) : undefined;
+
   override set(x: number, y: number, color: number, alpha = 1) {
     if (alpha !== 1) return super.set(x, y, color, alpha);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    const k = (Math.floor(y) * this.w + Math.floor(x)) * 4;
-    this.data[k] = (color >> 16) & 255;
-    this.data[k + 1] = (color >> 8) & 255;
-    this.data[k + 2] = color & 255;
-    this.data[k + 3] = 255;
+    if (!this.words) return super.set(x, y, color);
+    this.words[Math.floor(y) * this.w + Math.floor(x)] = opaque(color);
+  }
+
+  override blit(src: PixelBuffer, ox = 0, oy = 0) {
+    if (!(src instanceof PaintBuffer) || !src.words || !this.words || !Number.isInteger(ox) || !Number.isInteger(oy)) {
+      return super.blit(src, ox, oy);
+    }
+    const start = Math.max(0, -ox), end = Math.min(src.w, this.w - ox);
+    const last = Math.min(src.h, this.h - oy);
+    for (let y = Math.max(0, -oy); y < last; y++) {
+      let i = y * src.w + start, j = (y + oy) * this.w + start + ox;
+      for (let x = start; x < end; x++, i++, j++) {
+        const alpha = src.data[4 * i + 3];
+        if (alpha === 255) this.words[j] = src.words[i];
+        else if (alpha) this.set(x + ox, y + oy, src.get(x, y).color, alpha / 255);
+      }
+    }
   }
 
   override fillPoly(pts: readonly { x: number; y: number }[], color: number, shade?: (x: number, y: number) => number) {
-    if (shade) return super.fillPoly(pts, color, shade);
+    if (shade || !this.words) return super.fillPoly(pts, color, shade);
     if (pts.length < 3) return;
     let top = this.h, bottom = -1;
     for (const p of pts) {
@@ -24,7 +50,7 @@ export class PaintBuffer extends PixelBuffer {
       bottom = Math.max(bottom, p.y);
     }
     const last = Math.min(this.h - 1, Math.floor(bottom - .5));
-    const red = (color >> 16) & 255, green = (color >> 8) & 255, blue = color & 255;
+    const pixel = opaque(color);
     // Reuse one short sorted list for all rows, usually just two crossings.
     const xs: number[] = [];
     for (let y = Math.max(0, Math.ceil(top - .5)); y <= last; y++) {
@@ -44,13 +70,8 @@ export class PaintBuffer extends PixelBuffer {
       for (let i = 0; i + 1 < n; i += 2) {
         const start = Math.max(0, Math.ceil(xs[i] - .5));
         const end = Math.min(this.w - 1, Math.floor(xs[i + 1] - .5));
-        let k = (y * this.w + start) * 4;
-        for (let x = start; x <= end; x++) {
-          this.data[k++] = red;
-          this.data[k++] = green;
-          this.data[k++] = blue;
-          this.data[k++] = 255;
-        }
+        const row = y * this.w;
+        for (let k = row + start; k <= row + end; k++) this.words[k] = pixel;
       }
     }
   }
