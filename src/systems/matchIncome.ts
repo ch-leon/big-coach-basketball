@@ -5,14 +5,16 @@ import { emptyFinance, getState, setState, type Fixture, type GameState } from '
 import { isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId } from '../data/competition';
 import { DEFERRED_TRIAL_PAY_WEEK, isChampionsSeries } from '../data/championsSeries';
 import { cardDefById } from '../data/cards';
-import { divisionForClub } from '../data/competitionDivisions';
-import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
+import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
-import { clubLoopOn } from './clubLoop';
+import { clubLoopOn } from './clubLoopRules';
+import { matchIncomeTier } from './matchIncomeTier';
 import { isCashSponsorId, payingSponsors, sponsorMatchElectrolytes, sponsorPayments, sponsorUnlockNotices, type SponsorPayment } from './sponsors';
 import { SPONSOR_IDS, type SponsorId } from '../data/sponsors';
 import { BOOT_DEAL_RATE } from '../data/gear';
 import { CompetitionRewardError, freezeCompetitionRewards, pruneCompetitionRewards, reconcileCompetitionRewards } from './competitionRewards';
+
+export { matchIncomeTier };
 
 export function hasExecutableCupRewards(state: GameState): boolean {
   return !!state.competitions?.instances.some(instance => isOpenCupDefinitionId(instance.definition.id)
@@ -90,18 +92,6 @@ export function payBootDeal(state: GameState, fixture: Fixture): { state: GameSt
 
 function level(state: GameState, club: string, def: 'sponsorBoard' | 'grandstand'): FinanceLevel {
   return (club === state.clubId ? Math.max(0, ...state.facilities.filter(f => f.defId === def).map(f => f.level)) : 0) as FinanceLevel;
-}
-
-/** Selectable League careers may retain a higher salary cap after moving divisions. */
-export function matchIncomeTier(state: GameState, clubId: string = state.clubId): FinanceTier {
-  const competitions = state.competitions;
-  if (competitions?.leagueCareer) {
-    const membership = competitions.world && divisionForClub(competitions.world, competitions.instances, clubId);
-    if (!membership || membership.instance.season !== state.season) throw new Error('Missing current division for match income');
-    return tierForRank(membership.division.rank);
-  }
-  const account = clubId === state.clubId ? state.capAccount : state.league.clubs.find(c => c.id === clubId)?.capAccount;
-  return account?.tier ?? 'premier';
 }
 
 /** Shared by kickoff promises and hypothetical gate projections. */

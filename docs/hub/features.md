@@ -322,6 +322,9 @@ What's in the game, with the PR that added each.
   the receipt closes.
   ([PR #1190](https://github.com/ch-leon/nrl-sim/pull/1190), [spec](../specs/week-start.md))
 
+- Weekly payouts, gear wear-in and sponsor sit-downs now share a standalone rule
+  for which League slot came later. [#1472](https://github.com/ch-leon/nrl-sim/issues/1472)
+
 - **League title rewards.** League cards preview Old Bluey's Scrum Cap, the Milk-Crate Pennant and the Big Tin Lid. Championship winners hang their pennant at the club entrance. Premier winners see their trophy under the home scoreboard and in History. [League title rewards #954](https://github.com/ch-leon/nrl-sim/issues/954)
 
 - **Permanent player looks.** Fixed League Career players get the same face across new careers, with more hair colours, face shapes, brow and nose details, and cosmetic scrum caps, ear tape and cloth headbands. Players already in a save keep their faces. [PR #1183](https://github.com/ch-leon/nrl-sim/pull/1183)

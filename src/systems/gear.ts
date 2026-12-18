@@ -2,11 +2,11 @@
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
 import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
+import { REP_MAX } from '../data/reputation';
 import type { MatchEvent, TeamSheet } from '../sim/events';
-import { clubLoopOn, slotAfter } from './clubLoop';
-import { REP_MAX } from './league';
+import { clubLoopOn, slotAfter } from './clubLoopRules';
+import { foldEvents } from './matchEventStats';
 import { awayPlayerIds, type ClubRoster } from './playerAvailability';
-import { foldEvents } from './stats';
 import { supporterChangeText } from './supporters';
 
 /** What `grantGear` needs from a career: its season, its calendar and its kit bag. */

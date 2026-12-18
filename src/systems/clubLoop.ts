@@ -3,32 +3,23 @@
 // time.ts pays the slot that just settled inside the same state change that settles
 // it, so the balances, milestones, gifts and the paid-slot marker always save
 // together. Playtest defaults: #547 owns the numbers.
-import type { ClubLoopState, GameState } from '../core/state';
+import type { GameState } from '../core/state';
 import { weeklyProduction, type ClubCurrency } from '../data/facility';
 import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
+import { clubLoopOn, slotAfter, type PaidSlot } from './clubLoopRules';
 import { settleSponsorQuestSlot } from './sponsorQuests';
 import { sponsorWeekly, type SponsorPerkState } from './sponsors';
 import { goldLacesSnags, scarfSnags } from './gear';
 import { fmtSupporters, supporterCount } from './supporters';
 import type { Events } from '../core/events';
 
-/** The club loop runs in League careers with Card Week off. Card Week careers keep the old XP bonus instead. */
-export function clubLoopOn(state: Pick<GameState, 'competitions' | 'cardWeek'>): boolean {
-  return !!state.competitions?.leagueCareer && !state.cardWeek;
-}
+export { clubLoopOn, slotAfter, type PaidSlot };
 
 export interface ClubLoopPayment {
   facilities: { id: string; currency: ClubCurrency; amount: number }[];
   other: Record<ClubCurrency, number>;
   sources: Pick<WeeklyClubIncome, 'supporterSnags' | 'sponsors' | 'scarfSnags'>;
   total: Record<ClubCurrency, number>;
-}
-
-export type PaidSlot = ClubLoopState['lastPaidSlot'];
-
-/** `slot` comes after `paid`: a later season, or a later calendar count in the same season. */
-export function slotAfter(slot: PaidSlot, paid: PaidSlot): boolean {
-  return slot.season > paid.season || (slot.season === paid.season && slot.elapsedIntervals > paid.elapsedIntervals);
 }
 
 /** The club loop has not yet settled `slot`: it is on, and the slot comes after the paid marker. */

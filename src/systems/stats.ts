@@ -7,32 +7,17 @@ import { isFinalsRound, knockoutWinner, PLAYER_ID } from './fixtures';
 import { registerSeasonHook } from '../core/time';
 import type { MatchEvent, MatchResult } from '../sim/events';
 import { hasTrait, withTrait } from '../data/traits';
+import { emptyTally, foldEvents } from './matchEventStats';
+
+export { emptyTally, foldEvents };
 
 export const LEGEND_SEASONS = 3;
-
-export const emptyTally = (): StatTally => ({ games: 0, tries: 0, tackles: 0, lineBreaks: 0 });
 
 /** Player-of-the-match weight per event kind (error is negative). */
 const POTM_WEIGHT: Partial<Record<MatchEvent['kind'], number>> = {
   try: 5, break: 2, 'big-hit': 1.5, tackle: 0.3, fend: 0.5, 'break-tackle': 0.5,
   conversion: 1, 'penalty-goal': 1, 'field-goal': 1.5, error: -1, 'sin-bin': -2,
 };
-
-/** Per-name tallies for one team's events (games left at 0; callers add them). */
-export function foldEvents(events: readonly MatchEvent[], teamId: string): Map<string, StatTally> {
-  const out = new Map<string, StatTally>();
-  for (const e of events) {
-    if (e.teamId !== teamId || !e.player) continue;
-    const t = out.get(e.player) ?? emptyTally();
-    if (e.kind === 'try') t.tries++;
-    else if (e.kind === 'tackle' || e.kind === 'big-hit') t.tackles++;
-    else if (e.kind === 'break') t.lineBreaks++;
-    else if (e.kind === 'sin-bin') t.sinBins = (t.sinBins ?? 0) + 1; // #71
-    else continue;
-    out.set(e.player, t);
-  }
-  return out;
-}
 
 export interface PlayerOfMatch {
   name: string; teamId: string; score: number; tries: number; tackles: number; lineBreaks: number;

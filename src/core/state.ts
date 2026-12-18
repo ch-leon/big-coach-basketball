@@ -10,6 +10,7 @@ import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
+import { getState, hasCareer, peekState, putState } from './stateStore';
 import { ECONOMY_SINKS_SAVE_VERSION } from './saveVersions';
 import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
@@ -663,24 +664,11 @@ export interface GameState {
 
 // ── Store (module-singleton around one GameState) ──────────────────────────
 
-let state: GameState | null = null;
-
-export function hasCareer(): boolean {
-  return state !== null;
-}
+// The GameState itself lives in stateStore.ts; this module is its only writer.
+export { getState, hasCareer };
 let installation = 0;
 /** In-memory installation identity; async work never crosses a career replacement. */
 export const stateInstallation = (): number => installation;
-
-/** Throws if the game has not been initialised (prevents silent undefined). */
-export function getState(): GameState {
-  if (state === null) {
-    throw new Error(
-      'getState() called before initialisation — call createNewGame()/loadState() first',
-    );
-  }
-  return state;
-}
 
 /**
  * Shallow-merge `patch` into state and emit 'state:changed'. Nested objects
@@ -690,20 +678,22 @@ export function setState(patch: Partial<GameState>): void {
   const current = getState();
   if (awaitingCampReplay(current)) return;
   if ('pack' in patch) selectPack(patch.pack);
-  state = { ...current, ...patch };
-  bus.emit('state:changed', state);
+  const next = { ...current, ...patch };
+  putState(next);
+  bus.emit('state:changed', next);
 }
 
 /** Replace the whole state (used by save.ts / tests). Emits 'state:changed'. */
 export function loadState(next: GameState): void {
+  const state = peekState();
   const startingSeason = state?.competitions?.leagueCareer?.phase === 'next-season-choice'
     && next.season === state.season + 1 && next.competitions?.leagueCareer?.phase === 'active'
     && next.competitions.leagueCareer.close?.id === state.competitions.leagueCareer.close?.id;
   installation++;
   selectPack(next.pack);
-  state = next;
-  bus.emit('state:changed', state);
-  if (startingSeason && state === next && !next.cardWeek && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
+  putState(next);
+  bus.emit('state:changed', next);
+  if (startingSeason && peekState() === next && !next.cardWeek && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
     bus.emit('ui:notify', { text: 'Sponsor deals are up for renewal.', kind: 'info' });
 }
 
