@@ -50,7 +50,9 @@ import { fitnessPct, openPlayerPage } from './player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
-import { wornGear } from '../../systems/gear';
+import { traitsWithGear, wornGear } from '../../systems/gear';
+import { gearDef } from '../../data/gear';
+import { ROMAN, TRAITS } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
 import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
@@ -112,6 +114,9 @@ const LINEUP_CSS = `
 .nrl-lineup .nrl-lineup-badges > .nrl-pcard-tag { position: static; display: inline-flex; min-height: 0; border-radius: 4px; white-space: nowrap; padding: 1px 2px; }
 .nrl-lineup .nrl-lineup-badges > .nrl-squad-banked { padding-inline: 3px; font-size: .625rem; }
 .nrl-lineup .nrl-lineup-badges .nrl-skill-icon { width: 1em; height: 1em; }
+/* A trait the gear lends (#1583): the gear icon and the trait, in a tag that wraps with the others. */
+.nrl-lineup .nrl-lineup-badges > .nrl-lineup-lent { background: var(--nrl-raised); color: var(--nrl-text); box-shadow: inset 0 0 0 1px var(--nrl-accent); gap: 2px; }
+.nrl-lineup .nrl-lineup-lent > .nrl-gear-icon { width: 12px; height: 12px; margin: 0; flex: none; }
 .nrl-lineup[data-fatigue] .nrl-lineup-badges > .nrl-pcard-fit { position: static; flex: 0 0 8px; margin-inline-start: auto; }
 /* The side: Bench n / Reserves n, then the cards; or the swap's candidates. */
 .nrl-lineup-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -527,9 +532,21 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     }
     const roleTag = c.querySelector('.nrl-pcard-tag');
     const banked = pointsByPlayer.get(p.id);
-    if (roleTag || banked) {
+    // Worn-in gear that lends a trait for the match (#1583): the trait, marked with the gear icon.
+    const lent = traitsWithGear(state, p).find(t => t.lentBy);
+    if (roleTag || banked || lent) {
       const badges = el('span', { class: 'nrl-lineup-badges' });
       if (roleTag) badges.append(roleTag);
+      if (lent) {
+        const text = `${TRAITS[lent.trait.id].name} ${ROMAN[lent.trait.level]}`;
+        const tag = el('span', { class: 'nrl-pcard-tag nrl-lineup-lent', attrs: { 'data-lent-trait': lent.trait.id, title: `${text}, lent by ${gearDef(lent.lentBy!).name}` } },
+          gearIcon(lent.lentBy!), `${TRAITS[lent.trait.id].short} ${ROMAN[lent.trait.level]}`);
+        badges.append(tag);
+        // A card with no label of its own must not be read out as "null." (#1583 review).
+        const prior = c.getAttribute('aria-label');
+        const lentText = `${text}, lent by ${gearDef(lent.lentBy!).name}`;
+        c.setAttribute('aria-label', prior ? `${prior}. ${lentText}` : lentText);
+      }
       if (banked) {
         const badge = squadPointBadge(banked);
         badges.append(badge);

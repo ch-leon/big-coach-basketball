@@ -112,12 +112,19 @@ export function supportersText(r: Omit<Extract<MissionPreview['reward'], { kind:
   return `+${fmtSupporters(r.amount)} supporters (${fmtSupporters(r.supportersBefore)} → ${fmtSupporters(r.supportersAfter)}${reached})${gear}`;
 }
 
+/** Kev's Specialist Session's boots as the offer and the confirm say them: the item, what it lends and what that opens. */
+export function gearBroughtText(gearId: GearId): string {
+  const item = gearDef(gearId);
+  return `${item.name}. ${item.effect}`;
+}
+
 /** What a mission brings back, before anyone is picked. */
 function backText(mission: MissionDef, state: GameState): string {
   if (mission.reward.kind === 'cash') return fmtMoney(mission.reward.amount);
   // Show and Tell (#1001): the supporters it would add as the club stands, milestones included, and the scarf while it's on offer.
   if (mission.reward.kind === 'supporters')
     return supportersText({ ...supporterGain(state, mission.reward.amount), gear: missionGearOnOffer(state, mission.id) });
+  if (mission.reward.kind === 'gear') return gearBroughtText(mission.reward.gearId);
   if (mission.reward.kind === 'sponsorProgress') {
     // The steps the open offer would add as the club stands, by the sit-down's own rule; with no offer, the catalogue's.
     const sponsorId = lunchOfferFor(state);
@@ -152,10 +159,12 @@ function receiptView(state: GameState, r: MissionReceipt): ReceiptView {
     : r.reward.kind === 'cash' ? `came back with ${fmtMoney(r.reward.amount)}`
     : r.reward.kind === 'sponsorProgress' ? `moved ${SPONSORS[r.reward.sponsorId].name} ${stepsText(r.reward.steps)}`
     : r.reward.kind === 'supporters' ? `came back with +${fmtSupporters(r.reward.amount)} supporters`
+    : r.reward.kind === 'gear' ? `came back with ${gearDef(r.reward.gearId).name}`
     : `came back with a recruit, ${r.reward.playerName}`;
   // The scarf is kept in the kit bag, not on the receipt (#1013); the receipt line still says it came back.
   const gearId = missionGearBrought(state, r);
-  const text = `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}${gearId ? ` and ${gearDef(gearId).name}` : ''}`;
+  // A gear reward already names the item in `what`; only a scarf riding along on another reward is added.
+  const text = `${MISSIONS[r.missionId].name} · ${r.playerName} · ${when} · ${what}${gearId && r.reward?.kind !== 'gear' ? ` and ${gearDef(gearId).name}` : ''}`;
   return { text, gearId };
 }
 
@@ -165,6 +174,7 @@ const HOW: Readonly<Record<MissionId, string>> = {
   bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
   longLunch: `From Week ${MISSION_FIRST_WEEK}, ${LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name).join(', ')} can each ask once. Get their bar at least half full with 2 or more steps to go and keep a sign space free. There are at least ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks between lunch offers.`,
   showAndTell: `Can turn up the week after an outreach day, from Week ${MISSION_FIRST_WEEK}.`,
+  kevSession: `Turns up now and then from Week ${MISSION_FIRST_WEEK}, until the club has the boots it hands out.`,
 };
 
 /** The last few receipts shown. */
@@ -194,7 +204,8 @@ export function missionsView(state: GameState): MissionsView {
     const terms = mission.reward.kind === 'sponsorProgress'
       ? `Your best player, ${weeksText(mission.weeks)} away · the Snags of one sit-down · ${stepsText(mission.reward.steps)} of that sponsor’s bar`
       : `${weeksText(mission.weeks)} away · ${price ? `${price.amount} ${CURRENCY_LABEL[price.currency]}` : 'free'} · ${mission.reward.kind === 'cash' ? fmtMoney(mission.reward.amount)
-        : mission.reward.kind === 'supporters' ? `+${fmtSupporters(mission.reward.amount)} supporters` : 'a recruit'}`;
+        : mission.reward.kind === 'supporters' ? `+${fmtSupporters(mission.reward.amount)} supporters`
+          : mission.reward.kind === 'gear' ? gearDef(mission.reward.gearId).name : 'a recruit'}`;
     const missing = !!mission.building && !state.facilities.some(f => f.defId === mission.building);
     return { missionId: id, name: mission.name, how: HOW[id], terms,
       needs: mission.building ? `${missing ? 'Needs a' : 'In place:'} ${FACILITY_CATALOG[mission.building].name}.` : null,
@@ -214,6 +225,7 @@ export function rewardText(preview: MissionPreview): string {
   if (r.kind === 'cash') return fmtMoney(r.amount);
   if (r.kind === 'sponsorProgress') return lunchText(r);
   if (r.kind === 'supporters') return supportersText(r);
+  if (r.kind === 'gear') return gearBroughtText(r.gearId);
   return `${ASK_ONE[r.group]}, about ${starsLabel(starsForOverall(r.rating.target)).toLowerCase()}, give or take${r.maxAge === null ? '' : ` · ${r.maxAge} or under`}`;
 }
 
@@ -235,6 +247,7 @@ const MISSION_ICONS: Readonly<Record<MissionId, string>> = {
   bushBus: 'M4 6h16v10H4zM4 11h16M7 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
   longLunch: 'M5 11h14l-1 9H6zM8 11V8M12 11V6M16 11V8',
   showAndTell: 'M4 9h16v11H4zM8 9V6h8v3M12 13v3',
+  kevSession: 'M5 5h5v8l7 2v4H5zM5 15h12',
 };
 
 function offerPrice(offer: OfferView): CardPrice {
@@ -513,6 +526,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
           el('span', { class: 'nrl-missions-left', attrs: { 'data-confirm-left': '' } }, '· ', currencyAmount(paid?.currency ?? 'smarts', preview.balanceAfter[paid?.currency ?? 'smarts']), ' left')),
         line('Brings back', 'data-confirm-reward',
           ...(preview.reward.kind === 'supporters' && preview.reward.gear ? [gearIcon(preview.reward.gear)] : []),
+          ...(preview.reward.kind === 'gear' ? [gearIcon(preview.reward.gearId)] : []),
           ...(preview.reward.kind === 'recruit'
           ? [`${ASK_ONE[preview.reward.group]}, about `, starsEl(starsForOverall(preview.reward.rating.target), { size: 12 }), `, give or take${preview.reward.maxAge === null ? '' : ` · ${preview.reward.maxAge} or under`}`]
           : [rewardText(preview)]))),

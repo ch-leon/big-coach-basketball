@@ -66,8 +66,9 @@ describe('the dice', () => {
   it('holds the playtest defaults beside the catalogue', () => {
     // The Long Lunch (#1002) is never random: a ready sponsor posts it, four weeks apart at least.
     // Nor is Show and Tell (#1001): an outreach day posts it the week after, with no gap of its own.
+    // Kev's Specialist Session (#1583) is random like the Roundabout, six weeks apart.
     expect(MISSION_OFFER_RULES).toEqual({ roundabout: { chance: 1 / 4, gapWeeks: 4 }, bushBus: { chance: 1 / 8, gapWeeks: 6 }, longLunch: { chance: 0, gapWeeks: 4 },
-      showAndTell: { chance: 0, gapWeeks: 0 } });
+      showAndTell: { chance: 0, gapWeeks: 0 }, kevSession: { chance: 1 / 10, gapWeeks: 6 } });
     expect(MISSION_OFFER_WEEKS).toBe(3);
   });
 });
@@ -173,7 +174,7 @@ describe('the weekly step', () => {
     for (let week = 5; week <= 21; week++) {
       const s = at(w, week, { scout: true });
       const { posted } = settleMissionOffers(s, { final: false, longInjury: false });
-      const expected = (['roundabout', 'bushBus'] as const).filter(id => missionOfferRoll(seed, s.season, week, id) < MISSION_OFFER_RULES[id].chance);
+      const expected = (['roundabout', 'bushBus', 'kevSession'] as const).filter(id => missionOfferRoll(seed, s.season, week, id) < MISSION_OFFER_RULES[id].chance);
       expect(posted.map(o => o.missionId)).toEqual(expected);
       expect(posted.every(o => o.why === 'random')).toBe(true);
     }

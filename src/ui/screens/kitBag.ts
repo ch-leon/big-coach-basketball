@@ -63,7 +63,7 @@ export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }:
         ? `Worn by ${wearer.name}${worn?.wornIn ? '' : ' · Still wearing in'}`
         : 'In the kit bag';
       const card = cardFace({
-        family: 'Squad', type: 'Gear', title: item.name, effect: item.effect, gearId: item.id,
+        family: 'Squad', type: 'Gear', title: item.name, effect: item.line ? `${item.effect} ${item.line}` : item.effect, gearId: item.id,
         description: owned ? `${item.effect} ${wearerText}. ${source}.` : item.effect,
         ...(owned ? {
           hint: source,
@@ -153,6 +153,7 @@ export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }:
     openModal(el('div', { class: 'nrl-kit-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title } },
       el('h2', { text: title }),
       ...(copy.current ? [el('p', { text: copy.current })] : []),
+      ...(copy.lend ? [el('p', { text: copy.lend, attrs: { 'data-kit-lend': '' } })] : []),
       el('ul', {}, ...copy.moves.map((text, i) => el('li', {}, gearIcon(preview.moves[i]!.item.id), text))),
       note,
       el('div', { class: 'nrl-kit-actions' }, cancel, confirm)),

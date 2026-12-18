@@ -554,14 +554,18 @@ function clubLoopMissionsProblem(state: GameState): string | null {
         // Show and Tell's supporters (#1001): none up to its 90, fewer only at the top.
         : r.kind === 'supporters' ? sameKeys(r, ['kind', 'amount'])
           && integer(r.amount, 0, MISSIONS.showAndTell.reward.kind === 'supporters' ? MISSIONS.showAndTell.reward.amount : 0)
-          : sameKeys(r, ['kind', 'playerId', 'playerName']) && text(r.playerId) && text(r.playerName));
+          // Kev's Specialist Session (#1583): the one item it hands out, named on the receipt.
+          : r.kind === 'gear' ? sameKeys(r, ['kind', 'gearId'])
+            && r.gearId === (MISSIONS.kevSession.reward.kind === 'gear' ? MISSIONS.kevSession.reward.gearId : null)
+            : sameKeys(r, ['kind', 'playerId', 'playerName']) && text(r.playerId) && text(r.playerName));
   if (!Array.isArray(m.log) || !m.log.every(e => record(e)
     && sameKeys(e, ['missionId', 'playerId', 'playerName', 'season', 'leftAt', 'backAt', 'calledHome', 'reward'])
     && mission(e.missionId) && text(e.playerId) && text(e.playerName) && season(e.season)
     && count(e.leftAt, e.season) && count(e.backAt, e.season) && e.backAt >= e.leftAt && typeof e.calledHome === 'boolean'
     && (e.calledHome ? e.reward === null : reward(e.reward)
       && ((e.reward as Record<string, unknown>).kind === 'sponsorProgress') === (e.missionId === 'longLunch')
-      && ((e.reward as Record<string, unknown>).kind === 'supporters') === (e.missionId === 'showAndTell'))))
+      && ((e.reward as Record<string, unknown>).kind === 'supporters') === (e.missionId === 'showAndTell')
+      && ((e.reward as Record<string, unknown>).kind === 'gear') === (e.missionId === 'kevSession'))))
     return 'mission log';
   return null;
 }

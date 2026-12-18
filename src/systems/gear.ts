@@ -1,8 +1,9 @@
 // The club loop's kit bag (Stage 4, docs/specs/club-loop-stage-4.md).
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
-import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearSource } from '../data/gear';
+import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearLend, type GearSource } from '../data/gear';
 import { REP_MAX } from '../data/reputation';
+import type { TraitInstance, TraitLevel } from '../data/traits';
 import type { MatchEvent, TeamSheet } from '../sim/events';
 import { clubLoopOn, slotAfter } from './clubLoopRules';
 import { foldEvents } from './matchEventStats';
@@ -43,6 +44,23 @@ export function gearRewardNotices(before: GameState, after: GameState): Events['
     const item = gearDef(gearId);
     return { text: `Mick put ${item.name} in the kit bag. ${item.effect}`, kind: 'success' };
   });
+}
+
+/**
+ * The level a lend gives (Specials, #1583): the gear's, or one above his own if that is
+ * higher, never above III. A man with no trait of his own (`own` 0) gets the gear's level.
+ */
+export function lendTraitLevel(own: 0 | TraitLevel, gear: TraitLevel): TraitLevel {
+  return Math.min(3, Math.max(gear, own + 1)) as TraitLevel;
+}
+
+/** `traits` with `lend` applied: the trait added, or raised in place by `lendTraitLevel`. A new list. */
+export function lentTraits(traits: readonly TraitInstance[], lend: GearLend): TraitInstance[] {
+  const own = traits.find(t => t.id === lend.trait)?.level ?? 0;
+  const level = lendTraitLevel(own, lend.level);
+  return own
+    ? traits.map(t => t.id === lend.trait ? { ...t, level } : { ...t })
+    : [...traits.map(t => ({ ...t })), { id: lend.trait, level }];
 }
 
 export interface WornGearView {
@@ -127,7 +145,7 @@ interface GearMove {
   worksAfter: CalendarSlot | null;
 }
 
-type Wearer = Pick<Player, 'id' | 'name'>;
+type Wearer = Pick<Player, 'id' | 'name'> & { traits?: readonly TraitInstance[] };
 
 export interface GearPreview {
   item: GearDef;
@@ -172,7 +190,7 @@ export function previewGear(state: GameState, gearId: GearId, playerId: string |
       to: wearer ? { ...slot, playerId: wearer.id } : null, worksAfter: wearer ? worksAfter : null });
   }
   return { ok: true, preview: { item, playerId,
-    player: player ? { id: player.id, name: player.name } : null,
+    player: player ? { id: player.id, name: player.name, traits: (player.traits ?? []).map(t => ({ ...t })) } : null,
     wearer: wearer ? { id: wearer.id, name: wearer.name } : null, current, moves } };
 }
 
@@ -200,4 +218,40 @@ export function returnDepartingGear(state: GameState, leaving: readonly Player[]
     notices.push({ text: `${gearDef(gearId).name} is back in the kit bag. ${player.name} left it on the peg.`, kind: 'info', quiet: true });
   }
   return { state: notices.length ? { ...state, clubLoop: { ...state.clubLoop, gear: { ...gear, worn } } } : state, notices };
+}
+
+/** The lend a player's worn-in gear gives, or null: no item worn, still wearing in, or an item that lends nothing. */
+export function activeLend(state: GearReadState, playerId: string): { item: GearDef; lend: GearLend } | null {
+  const gear = wornGear(state, playerId);
+  return gear?.wornIn && gear.item.lend ? { item: gear.item, lend: gear.item.lend } : null;
+}
+
+/**
+ * A player's traits as the next match will hold them, each marked with the item that
+ * lends it (Specials, #1583): the player page and the Lineup screen read this to show a
+ * borrowed trait with the gear icon. A trait he owns that gear raises counts as lent.
+ */
+export function traitsWithGear(state: GearReadState, player: Pick<Player, 'id' | 'traits'>): { trait: TraitInstance; lentBy: GearId | null }[] {
+  const active = activeLend(state, player.id);
+  const own = player.traits ?? [];
+  if (!active) return own.map(trait => ({ trait: { ...trait }, lentBy: null }));
+  const lent = lentTraits(own, active.lend);
+  return lent.map(trait => ({ trait, lentBy: trait.id === active.lend.trait ? active.item.id : null }));
+}
+
+/**
+ * Lend the coach's players their worn-in gear's trait on a sheet just built for the
+ * coach's own side (Specials, #1583). Club code only: the match reads the trait on the
+ * sheet, never the gear. A sheet with no lending gear worn comes back as it is.
+ */
+export function withLentGear(state: GearReadState, sheet: TeamSheet): TeamSheet {
+  const lend = (entries: TeamSheet['roster']): TeamSheet['roster'] => entries?.map(entry => {
+    const active = entry.id ? activeLend(state, entry.id) : null;
+    return active ? { ...entry, traits: lentTraits(entry.traits ?? [], active.lend) } : entry;
+  });
+  const roster = lend(sheet.roster);
+  const bench = lend(sheet.bench);
+  const changed = (a: TeamSheet['roster'], b: TeamSheet['roster']) => a?.some((e, i) => e !== b![i]);
+  return changed(sheet.roster, roster) || changed(sheet.bench, bench)
+    ? { ...sheet, ...(roster ? { roster } : {}), ...(bench ? { bench } : {}) } : sheet;
 }

@@ -5,6 +5,7 @@ import { CARD_BOOSTER, cardDefById } from '../data/cards';
 import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
 import type { TeamSheet } from '../sim/events';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
+import { withLentGear } from './gear';
 import { learningProp, type LineupAvailability, type Resolved } from './lineup';
 import { validPlays } from './playbook';
 import { weeklyFatigueOf } from './weeklyFatigue';
@@ -42,7 +43,8 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
       for (const [i, entry] of entries.entries()) entries[i] = withWeeklyFatigue(entry, weeklyFatigueOf(state, entry.id!));
     }
   }
-  return sheet;
+  // Gear lends its trait here, in club code, so the sheet carries it (Specials, #1583).
+  return withLentGear(state, sheet);
 }
 
 /** Applied after the rival reads the pre-booster squad, on an already detached sheet. */

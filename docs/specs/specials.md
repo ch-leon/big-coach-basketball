@@ -169,11 +169,29 @@ never above III.
 - The choice is now a real one: Nan's Scarf pays Snags every week, and the same winger
   cannot also wear The Go-Fasters.
 
+**Built (slice 4, #1583).** `GearDef.lend` holds the item's trait and level. `lendTraitLevel`,
+`lentTraits`, `activeLend`, `traitsWithGear` and `withLentGear` in `src/systems/gear.ts` are the
+rule, pure and with no dice. `playerMatchSheet` applies it to the coach's sheet as it is built
+(the one place a watched, skipped or resumed League match gets its own side), and `kickoffRoster`
+applies it to the nine the rival is scouted against, so scouting and kick-off agree. Rival squads
+never pass through it. The wearer has to be a signed squad player and the item worn in (a League slot
+has settled since it went on). A man's own trait is raised in place; a trait he doesn't have is added,
+at the gear's level. The sheet with no lending gear worn comes back as the very same object, so no
+match without lending gear changes. The tests: `tests/systems/gearLend.test.ts` (the rule, the sheet
+with the boots on, in the wearing-in week and off, the nine non-lending items changing nothing) and
+the import boundary in `tests/systems/gearEffects.test.ts` (nothing under `src/match` or `src/sim`
+imports gear, and none names the kit bag).
+
+The card text comes from the catalogue (`lendEffectText`): it names the trait and level, and adds
+"which opens {special}" only once the catalogue has a special for that trait at that level. So the
+boots say "Lends the wearer Big Boot II." until The big one (#1582) is built, and add it with no edit
+here once it is.
+
 The first two:
 
 | Gear | Tier | Lends | Comes from | On the card |
 | --- | --- | --- | --- | --- |
-| Kev's Last Pair | Rare | Big Boot II | Kev's specialist session, a mission that turns up under [Stage 3a](club-loop-stage-3a.md)'s rules (Stage 4's first candidate) | "Kev's last pair of anything. He's wearing thongs to the presentation." |
+| Kev's Last Pair (*built, #1583*) | Rare | Big Boot II | Kev's Specialist Session, a mission (`kevSession`) that turns up at random under [Stage 3a](club-loop-stage-3a.md)'s rules: 1 chance in 10 a week, not within six weeks of the last, never once the club owns the boots. One of the best nine goes for a week, 60 Snags, and it comes home with the pair | "Kev's last pair of anything. He's wearing thongs to the presentation." |
 | The Go-Fasters | Gold | Jets III | Win the Open Cup (D6) | "Two white stripes down the side. Everyone knows the stripes do the work." |
 
 Kev's Last Pair replaces the two match effects sketched for it in
@@ -294,9 +312,9 @@ BAK-208 §9.
 | 1 | [#1580](https://github.com/ch-leon/nrl-sim/issues/1580) | Call Posts charge, with the card and the verdict | In a League match the coach calls Posts charge from the tray, the prop's card shows with a line, and the tag reports the result. A skipped half still launches it by rule. Harness: coach-timed against rule-timed. *Built, awaiting lab sign-off* (`balance/plans/specials.json`) |
 | 2 | [#1581](https://github.com/ch-leon/nrl-sim/issues/1581) | Flat chat | A Jets II winger's special refills his tank and doubles his sprint time for the set, signed off in `/#lab`. Its row meets the budget. *Built, split by tier on Leon's decision and its strength signed off by him (both 17 Dec 2026); awaiting lab sign-off.* As first built it came off on 2% of calls. Now Jets II comes off on 27% and wins 63.5% against a flat side (+17.3 points over specials off); Jets III comes off on 42% and wins 78.2% (+32.4). Tries 5.4 to 5.8 a match ([run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-030758-specials/report.md); first version's [run](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261216-230916-specials/report.md); sweeps: [pass](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-000913-flat-chat-find/report.md), [lift](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001329-flat-chat-lift/report.md), [lift on more contacts](https://github.com/ch-leon/nrl-sim/blob/balance-log/runs/20261217-001920-flat-chat-lift2/report.md)) |
 | 3 | [#1582](https://github.com/ch-leon/nrl-sim/issues/1582) | The big one and Pick his pocket | Both callable, both in the lab, both rows meet the budget, or Pick his pocket is swapped as above |
-| 4 | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both the week after. `src/match` has no gear import |
+| 4 | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) | Gear lends a trait, with Kev's Last Pair | Wearing the boots gives a player Big Boot II on the team sheet and its special in the tray; taking them off removes both straight away, from the next team sheet. `src/match` has no gear import. *Built: the trait on the sheet, the Kev's Specialist Session mission, the saves, the kit bag and the player page and Lineup marks. The boots put The big one in the tray only once slice 3 (#1582) merges. The harness row with and without the boots is skipped for now: the plan file belongs to slice 3, and the passive Big Boot II is already measured by the trait's own rows.* |
 | 5 | [#1584](https://github.com/ch-leon/nrl-sim/issues/1584) | Tiers on screen, Gold rival stars, The Go-Fasters | Trait chips, player cards and gear cards show Common, Rare or Gold. A strength-70 rival's star carries a level III trait, rivals call their specials by rule, and each shows its card. The balance run is published before merge. Winning the Open Cup puts The Go-Fasters in the bag |
-| 6 | [#1585](https://github.com/ch-leon/nrl-sim/issues/1585) | What won it | The match report names up to three specials, traits or items with a line each, and a rival's as What cost it. *Built; the lent-gear row waits for #4 (#1583)* |
+| 6 | [#1585](https://github.com/ch-leon/nrl-sim/issues/1585) | What won it | The match report names up to three specials, traits or items with a line each, and a rival's as What cost it. *Built; the lent-gear row waits for #4 (#1583), which has now landed: the row is a follow-up* |
 
 ## Not in this spec
 

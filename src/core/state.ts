@@ -115,9 +115,11 @@ export interface MissionOut {
 
 /** What a returned mission brought. The Long Lunch (#1002) brings steps of a sponsor's
  *  bar: the steps it filled, which can be fewer than it promised. Show and Tell (#1001)
- *  brings supporters: those it added, fewer than promised only at the 3,300 top. */
+ *  brings supporters: those it added, fewer than promised only at the 3,300 top. Kev's
+ *  Specialist Session (#1583) brings a kit-bag item, named here. */
 export type MissionReward = { kind: 'cash'; amount: number } | { kind: 'recruit'; playerId: string; playerName: string }
-  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number } | { kind: 'supporters'; amount: number };
+  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number } | { kind: 'supporters'; amount: number }
+  | { kind: 'gear'; gearId: GearId };
 
 /** A receipt for a mission that has ended. A mission called home brings nothing (`reward: null`). */
 export interface MissionReceipt {

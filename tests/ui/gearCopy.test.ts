@@ -17,7 +17,7 @@ describe('gear on screen', () => {
       GEAR_SOURCE_TEXT.openCupTie, GEAR_SOURCE_TEXT.breakTheLine, GEAR_SOURCE_TEXT.micksInvitational,
       GEAR_SOURCE_TEXT.longInjury, GEAR_SOURCE_TEXT.leagueTitle, 'Sign Studs & Duds Sports',
       'Sign Crackin\' Backs Physio', 'The Show and Tell mission comes back',
-      'Finish first on the regular-season League ladder',
+      'Finish first on the regular-season League ladder', "Kev's Specialist Session comes back",
     ]);
   });
 

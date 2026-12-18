@@ -6,10 +6,12 @@
 // none is in src/match, and none rolls a dice.
 
 import { SPONSORS } from './sponsors';
+import { SPECIALS_CATALOGUE } from './specials';
+import { ROMAN, TRAITS, type TraitId, type TraitLevel } from './traits';
 
 export const GEAR_IDS = [
   'nogginBucket', 'quietMouthguard', 'whiteBoots', 'moonBoot',
-  'scrumCap', 'sportsStoreSpecials', 'strappingTape', 'nansScarf', 'goldLaces',
+  'scrumCap', 'sportsStoreSpecials', 'strappingTape', 'nansScarf', 'goldLaces', 'kevsLastPair',
 ] as const;
 export type GearId = typeof GEAR_IDS[number];
 
@@ -21,7 +23,7 @@ export type GearKind = 'headgear' | 'boots' | 'odd';
  *  Studs & Duds Sports and the physio clinic is Crackin' Backs Physio (Stage 3b's names). */
 export const GEAR_SOURCES = [
   'openCupTie', 'breakTheLine', 'micksInvitational', 'longInjury',
-  'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell', 'minorPremiership',
+  'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell', 'minorPremiership', 'kevSession',
 ] as const;
 export type GearSource = typeof GEAR_SOURCES[number];
 
@@ -36,7 +38,31 @@ export const GEAR_SOURCE_TEXT: Readonly<Record<GearSource, string>> = {
   physioClinicSponsor: `Sign ${SPONSORS.crackinBacks.name}`,
   showAndTell: 'The Show and Tell mission comes back',
   minorPremiership: 'Finish first on the regular-season League ladder',
+  kevSession: "Kev's Specialist Session comes back",
 };
+
+/**
+ * What an item lends its wearer (Specials, #1583, docs/specs/specials.md, Gear lends a
+ * trait): while it is worn and worn in, he holds `trait` at `level`, or one level above
+ * his own if that is higher, never above III (`lendTraitLevel`, systems/gear.ts). It is
+ * applied in club code when the coach's team sheet is built, so the sheet carries the
+ * trait and nothing under src/match ever reads gear.
+ */
+export interface GearLend {
+  trait: TraitId;
+  level: TraitLevel;
+}
+
+/**
+ * What a lend says on the card and in the kit bag: "Lends the wearer Big Boot II, or one level
+ * above his own if that is higher (never above III). That opens The big one." The special is read from the catalogue, so a trait whose special isn't built yet
+ * promises nothing, and one that is built says so with no edit here.
+ */
+export function lendEffectText(lend: GearLend): string {
+  const special = SPECIALS_CATALOGUE.find(s => s.trait === lend.trait && s.minLevel <= lend.level);
+  return `Lends the wearer ${TRAITS[lend.trait].name} ${ROMAN[lend.level]}, or one level above his own if that is higher (never above III)`
+    + `${special ? `. That opens ${special.name}` : ''}.`;
+}
 
 export interface GearDef {
   id: GearId;
@@ -46,6 +72,10 @@ export interface GearDef {
   effect: string;
   /** Where it comes from. */
   source: GearSource;
+  /** The trait it lends the wearer in a match, if any. */
+  lend?: GearLend;
+  /** One line of flavour for the card, where the item has one. */
+  line?: string;
 }
 
 /** White Boots pays for the first this-many home League matches a season in which the wearer scores. */
@@ -76,6 +106,10 @@ export const GEAR: readonly GearDef[] = [
     effect: '+2 Snags a week while the wearer is fit and at the club. Nan runs the raffle.' },
   { id: 'goldLaces', name: 'Gold Laces', kind: 'boots', source: 'minorPremiership',
     effect: '+1 Snag a week while the wearer is fit and at the club.' },
+  // Specials 4/6 (#1583): the first item that reaches a match, by lending a trait. Rare (Big Boot II).
+  { id: 'kevsLastPair', name: "Kev's Last Pair", kind: 'boots', source: 'kevSession', lend: { trait: 'bigBoot', level: 2 },
+    effect: lendEffectText({ trait: 'bigBoot', level: 2 }),
+    line: "Kev's last pair of anything. He's wearing thongs to the presentation." },
 ];
 
 export function gearDef(id: GearId): GearDef {

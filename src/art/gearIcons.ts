@@ -153,6 +153,17 @@ const small: Record<GearId, readonly string[]> = {
     '.f.......wy.',
     '..........f.',
   ],
+  // Kev's Last Pair: two dark boots, a gold stripe along each sole, the shafts up on the left.
+  kevsLastPair: [
+    'nn....nn....',
+    'nd....nd....',
+    'nd....nd....',
+    'ndnnn.ndnnn.',
+    'nddddnnddddn',
+    'nyyyynnyyyyn',
+    '.dddd..dddd.',
+    '.s.s...s.s..',
+  ],
 };
 
 const chalk = 0xfff9e7;
@@ -344,6 +355,25 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     fill(stripe, 11, 32, 13, 29, 22, 33, 20, 36);
     line(chalk, 11, 32, 14, 29);
     for (let x = 7; x <= 15; x += 3) line(light, x, 37 + (x - 7) / 2, x - 2, 41 + (x - 7) / 2);
+  },
+
+  // Kev's Last Pair: two tall boots standing side by side, shafts up, a gold stripe on each. Not the White Boots' tilted pair.
+  kevsLastPair(b) {
+    const boot = (x: number, shade: number, light: number) => {
+      const { shape, fill, line, rect } = brushes(b, x, 4);
+      shape(navy, ink, 0, 2, 4, 0, 14, 0, 16, 3, 16, 22, 24, 25, 28, 30, 28, 36, 0, 36);
+      fill(shade, 1, 3, 4, 1, 13, 1, 15, 4, 15, 22, 23, 26, 27, 30, 27, 35, 1, 35);
+      fill(light, 2, 4, 4, 2, 7, 2, 7, 21, 2, 21);
+      line(gold[3], 1, 30, 27, 30);
+      line(gold[2], 1, 31, 27, 31);
+      line(chalk, 3, 9, 13, 9);
+      line(chalk, 3, 14, 13, 14);
+      line(chalk, 3, 19, 13, 19);
+      rect(ink, 0, 37, 28, 2);
+      for (const stud of [3, 11, 19, 25]) rect(steel, stud, 37, 2, 3);
+    };
+    boot(3, 0x2a3550, 0x4b5f8f);
+    boot(17, 0x1f2740, 0x3a4a73);
   },
 
   goldLaces(b) {

@@ -22,7 +22,9 @@ import { bus } from '../../core/events';
 import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
+import { gearDef, type GearId } from '../../data/gear';
 import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
+import { traitsWithGear } from '../../systems/gear';
 import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionPending } from '../miniMission';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
@@ -99,7 +101,7 @@ export interface PlayerPageModel {
   stats: { label: string; value: number; gain?: number; key: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
   /** The squad's training focus in words, for your own players (N11). */
   trainingFocus: string | null;
-  traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean }[];
+  traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean; lentBy?: GearId }[];
   /** His rating in half stars (SuperCOOKED §3.5: no number on the page). */
   stars?: number;
   /** Level points banked for the coach to spend (your own players only; §7 #1). */
@@ -315,11 +317,13 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       focus: squad && focus === key,
     })),
     trainingFocus: squad ? focusLabel(focus) : null,
-    traits: p.traits
-      .filter((t) => t.id in TRAITS)
-      .map((t) => ({
-        label: `${TRAITS[t.id].name} ${ROMAN[t.level]}`, tip: `${t === headline ? 'Headline trait. ' : ''}${traitTip(t.id)}`, bad: TRAITS[t.id].bad ?? false,
-        name: TRAITS[t.id].name, level: t.level, blurb: TRAITS[t.id].blurb, seen: TRAITS[t.id].seen, headline: t === headline,
+    // Worn-in gear can lend a trait for the match (Specials, #1583): shown here with the item that lends it.
+    traits: traitsWithGear(state, p)
+      .filter(({ trait: t }) => t.id in TRAITS)
+      .map(({ trait: t, lentBy }) => ({
+        label: `${TRAITS[t.id].name} ${ROMAN[t.level]}`, tip: `${t.id === headline?.id ? 'Headline trait. ' : ''}${traitTip(t.id)}${lentBy ? ` Lent by ${gearDef(lentBy).name}.` : ''}`, bad: TRAITS[t.id].bad ?? false,
+        name: TRAITS[t.id].name, level: t.level, blurb: TRAITS[t.id].blurb, seen: TRAITS[t.id].seen, headline: t.id === headline?.id,
+        ...(lentBy ? { lentBy } : {}),
       })),
     stars: playerStars(p),
     unspent: squad ? p.unspentPoints ?? 0 : 0,
@@ -851,9 +855,11 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
           const trait = cardFace({
             family: 'Squad', type: t.bad ? 'Trait · bad' : 'Trait', title: t.label,
             level: { current: t.level ?? 1 }, badTrait: t.bad, effect: t.blurb ?? t.tip,
-            ...(t.headline ? { bandWord: 'Headline trait' } : {}),
-            ...(t.seen ? { hint: `On the pitch: ${t.seen}` } : {}),
+            ...(t.lentBy ? { gearId: t.lentBy, bandWord: 'Lent' } : t.headline ? { bandWord: 'Headline trait' } : {}),
+            ...(t.lentBy ? { hint: `Lent by ${gearDef(t.lentBy).name} for the match${t.seen ? `. On the pitch: ${t.seen}` : ''}` }
+              : t.seen ? { hint: `On the pitch: ${t.seen}` } : {}),
           });
+          if (t.lentBy) trait.setAttribute('data-lent-by', t.lentBy);
           trait.classList.add('nrl-player-trait');
           if (t.headline) trait.setAttribute('data-headline', '');
           return trait;

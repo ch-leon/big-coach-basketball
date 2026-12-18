@@ -18,6 +18,7 @@ describe('the first set', () => {
       ['Industrial Strapping Tape', 'odd', 'physioClinicSponsor'],
       ["Nan's Scarf", 'odd', 'showAndTell'],
       ['Gold Laces', 'boots', 'minorPremiership'],
+      ["Kev's Last Pair", 'boots', 'kevSession'],
     ]);
     expect(GEAR.map(g => g.id)).toEqual([...GEAR_IDS]);
     expect(GEAR.map(g => g.source)).toEqual([...GEAR_SOURCES]);

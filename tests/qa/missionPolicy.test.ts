@@ -72,7 +72,7 @@ describe('QA coaches on missions (#1000)', () => {
     // Card Week on is not the club loop: the policy does nothing.
     const cards = await runLeaguePersona({ ...spec, cardWeek: true, missions: true });
     expect(cards.problems).toEqual([]);
-    expect(cards.seasons[0]!.missions!.taken).toEqual({ roundabout: 0, bushBus: 0, longLunch: 0, showAndTell: 0 });
+    expect(cards.seasons[0]!.missions!.taken).toEqual({ roundabout: 0, bushBus: 0, longLunch: 0, showAndTell: 0, kevSession: 0 });
     expect(cards.seasons[0]!.missions!.scoutsSent).toBe(0);
   }, 120_000);
 

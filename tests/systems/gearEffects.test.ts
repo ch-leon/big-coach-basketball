@@ -187,11 +187,19 @@ describe('Stage 4 club effects', () => {
 });
 
 it('keeps gear imports out of the match engine', () => {
-  const match = new URL('../../src/match/', import.meta.url);
-  const imports = readdirSync(match, { recursive: true, encoding: 'utf8' })
-    .filter(file => file.endsWith('.ts'))
-    .flatMap(file => ts.preProcessFile(readFileSync(new URL(file, match), 'utf8'), true, true).importedFiles
-      .filter(ref => /(?:^|\/)gear[^/]*$/i.test(ref.fileName))
-      .map(ref => `${file} imports ${ref.fileName}`));
-  expect(imports).toEqual([]);
+  // Gear reaches a match only as a trait on the coach's team sheet, lent in club code (Specials, #1583).
+  // The sheet type lives in src/sim, so the engine's two homes are both scanned. The balance harness
+  // calls club code (`playerMatchSheet`) to build its own side, which is club code reading gear, not the engine.
+  const engine = (dir: string) => {
+    const root = new URL(`../../src/${dir}/`, import.meta.url);
+    return readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.ts')).map(file => ({
+      file: `${dir}/${file}`, source: readFileSync(new URL(file, root), 'utf8'),
+      refs: ts.preProcessFile(readFileSync(new URL(file, root), 'utf8'), true, true).importedFiles.map(ref => ref.fileName),
+    }));
+  };
+  const files = [...engine('match'), ...engine('sim')];
+  expect(files.length).toBeGreaterThan(50);
+  expect(files.flatMap(({ file, refs }) => refs.filter(ref => /(?:^|\/)gear[^/]*$/i.test(ref)).map(ref => `${file} imports ${ref}`))).toEqual([]);
+  // Nor does it name the kit bag or ask who wears what.
+  expect(files.filter(({ source }) => /clubLoop\.gear|\bwornGear\b|\blentTraits\b|\bGearId\b/.test(source)).map(({ file }) => file)).toEqual([]);
 });

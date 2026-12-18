@@ -93,6 +93,7 @@ The catalogue is `MISSIONS` in `src/data/missions.ts`.
 | Open the New Roundabout | One player | 1 week | Free | $3,000 | Nothing | 3a |
 | Two Weeks on the Bush Bus | One player | 2 weeks | 16 Smarts | A recruit you can sign, in the position group you ask for | Scout Office | 3a |
 | Show and Tell (school visit) | One player | 1 week | 45 Snags | 90 supporters | Canteen | [#1001](https://github.com/ch-leon/nrl-sim/issues/1001) (Stage 2's numbers) |
+| Kev's Specialist Session | One player | 1 week | 60 Snags | Kev's Last Pair (a kit-bag item that lends Big Boot II) | Nothing | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) (Specials 4/6) |
 | The Long Lunch (sponsor lunch) | The club's best player | 1 week | The Snags of one sit-down with that sponsor (25, 30, 40 or 50) | Two steps of that sponsor's bar | Sponsor Board | [#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (Stage 3b's numbers) |
 
 - A mission that needs a building can turn up only while a copy of the building is
@@ -117,6 +118,7 @@ for every League slot that settles, in the same change as the weekly pay.
 | --- | --- |
 | Open the New Roundabout | At random: 1 chance in 4 each week, and not within four weeks of the last one |
 | Two Weeks on the Bush Bus | When a squad player picks up an injury of three weeks or more ("a bush club heard you're short"), or at random, 1 chance in 8 each week. Not within six weeks of the last one |
+| Kev's Specialist Session | At random: 1 chance in 10 each week, and not within six weeks of the last one. Never while the club owns Kev's Last Pair ([Specials](specials.md), Gear lends a trait) |
 | Show and Tell | The week after an outreach day ([Stage 2](club-loop-stage-2.md), Show and Tell). Never at random, and no gap of its own. Not at 3,300 supporters |
 | The Long Lunch | When a sponsor with a longer bar is at least half won over, with two or more steps to go ([Stage 3b](club-loop-stage-3b-sponsors.md), The Long Lunch). Never at random, and not within four weeks of the last one |
 
@@ -417,6 +419,20 @@ here:
   with it. At 3,300 an open offer can't be taken (`full`).
 - No mission has a cover rule (Cover and guards). Called home, the Snags stay spent; the
   call-home confirm shows them, as for a lunch.
+
+**Kev's Specialist Session** is built ([#1583](https://github.com/ch-leon/nrl-sim/issues/1583),
+[Specials](specials.md), Gear lends a trait). What it changed here:
+
+- `MISSION_IDS` has `kevSession`, and the reward kinds have `gear` (on a receipt:
+  `{ kind: 'gear', gearId }`, and only Kev's Last Pair). No new save version: the saved
+  shape is the same, as Show and Tell's was. Save validation ties a `gear` receipt to this
+  mission and to that one item.
+- It turns up at random under the ordinary rules (`MISSION_OFFER_RULES.kevSession`: 1 chance in
+  10 a week, six weeks apart), and `missionOfferProblem` refuses it as `owned` once the club has the
+  boots. It needs no building.
+- One of the best nine goes for one week for 60 Snags. The preview names the boots and what they
+  lend. On return the boots go in the kit bag unworn, in the slot's own change (`grantGear`), with the
+  receipt and a News line. A call home brings nothing and the Snags stay spent.
 
 **The Long Lunch** is built ([#1002](https://github.com/ch-leon/nrl-sim/issues/1002));
 its rules and numbers are in [Stage 3b](club-loop-stage-3b-sponsors.md), The Long

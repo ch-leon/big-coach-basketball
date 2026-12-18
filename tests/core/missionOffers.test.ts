@@ -86,8 +86,11 @@ describe('over a played season', () => {
     expect(seen.some(o => o.missionId === 'roundabout')).toBe(true);
     expect(seen.some(o => o.missionId === 'bushBus')).toBe(false);
     // Not within four weeks of the last one.
-    const weeks = seen.map(o => o.offeredAt);
+    const weeks = seen.filter(o => o.missionId === 'roundabout').map(o => o.offeredAt);
     for (let i = 1; i < weeks.length; i++) expect(weeks[i]! - weeks[i - 1]!).toBeGreaterThanOrEqual(MISSION_OFFER_RULES.roundabout.gapWeeks);
+    // Kev's Specialist Session (#1583) is random too, with its own gap.
+    const kev = seen.filter(o => o.missionId === 'kevSession').map(o => o.offeredAt);
+    for (let i = 1; i < kev.length; i++) expect(kev[i]! - kev[i - 1]!).toBeGreaterThanOrEqual(MISSION_OFFER_RULES.kevSession.gapWeeks);
     // The season closes with nothing on offer, and saves.
     expect(offers()).toEqual([]);
     expect(validateInput(getState() as never, getState().version)).toBeNull();

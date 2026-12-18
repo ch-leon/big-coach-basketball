@@ -45,6 +45,9 @@ export function missionOfferProblem(state: GameState, missionId: MissionId): str
   const m = state.clubLoop.missions;
   if (m.offers.some(o => o.missionId === missionId)) return 'already on offer';
   if (m.out?.missionId === missionId) return 'out';
+  // Kev's Specialist Session (#1583) only turns up for a club that doesn't have the boots it hands out.
+  const { reward } = mission;
+  if (reward.kind === 'gear' && state.clubLoop.gear.owned.some(o => o.gearId === reward.gearId)) return 'owned';
   // The gap counts within one season, as save validation reads calendar counts.
   const last = m.lastOffered[missionId];
   if (last && last.season === state.season && calendarCount(state) - last.elapsedIntervals < MISSION_OFFER_RULES[missionId].gapWeeks)
@@ -151,12 +154,14 @@ const OFFER_LINES: Readonly<Record<MissionId, string>> = {
   bushBus: 'A bush club wants one of ours on the bus for a fortnight. They reckon he won\'t come home alone.',
   longLunch: 'A sponsor wants lunch with the star. Just him, a long table and the good tablecloth.',
   showAndTell: 'Word got round after the outreach day. The local primary wants a first-grader for Show and Tell.',
+  kevSession: "Kev's running a specialist session out the back of the servo. He's got one pair left and he'll give it to a first-grader who turns up.",
 };
 const LAPSE_LINES: Readonly<Record<MissionId, string>> = {
   roundabout: 'The roundabout opened itself. Nobody noticed.',
   bushBus: 'The bush bus left without us. Someone else\'s bloke gets the casserole.',
   longLunch: 'The booking went to someone else. The sponsor ate at their desk.',
   showAndTell: 'The school got a fireman instead. He brought the truck.',
+  kevSession: "Kev's session ran without us. The last pair went to a bloke from the Under 18s.",
 };
 
 /** Mick's line for an open offer, as its News line says it (the Missions screen, #999, repeats it). */

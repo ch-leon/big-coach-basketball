@@ -279,6 +279,11 @@ strong gear is wanted and is toned down only if a match stops being a contest. W
 below still describes Stage 4 as built, and "one item at a time, through the lab"
 still holds.
 
+**Built 18 December 2026 (#1583).** The first lent trait is Kev's Last Pair (Big Boot II, from
+Kev's Specialist Session, a Stage 3a mission). The two match effects #945 sketched for it were
+not built. Details: [Specials](specials.md), Gear lends a trait. What follows is Stage 4 as it was
+before: it is still true of the nine items it lists.
+
 Stage 4 adds no match rule, no match input and no dice (decision 7). The team sheet
 for a given squad is the same with gear on or off, and nothing under `src/match`
 reads gear. #1008 tests both and compares seeded match results on those sheets.
@@ -304,7 +309,7 @@ people will want. Not in Stage 4, and only this way:
 - Rivals have no gear, so every match item is pure advantage to the coach. Agree a
   budget for the whole kit bag before the first one ships. Starting point: a full
   kit bag moves win rate by less than one level of a coach call does.
-- First candidate: Kev's Last Pair, earned from a Kev's specialist session mission.
+- First candidate: Kev's Last Pair, earned from a Kev's specialist session mission. Built in #1583 as a lent trait (see above), not as #945's two effects.
 
 ## Save section
 

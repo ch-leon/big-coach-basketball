@@ -17,6 +17,7 @@ import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { kickoffSquad } from './kickoffFitness';
+import { withLentGear } from './gear';
 import { weekHeld } from '../core/time';
 import { lineupAbsences } from './playerAvailability';
 import { autoPick, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
@@ -65,8 +66,9 @@ export function kickoffRoster(state: GameState, absent?: LineupAvailability) {
   const squad = weekHeld() ? state.squad : kickoffSquad(state);
   if (!squad.some(p => isSelectable(p, away))) return [];
   const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
-  return teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away,
-    undefined, learningProp(state)).roster ?? [];
+  // The same nine the match will field, lent gear included (Specials, #1583), so scouting and kick-off agree.
+  return withLentGear(state, teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away,
+    undefined, learningProp(state))).roster ?? [];
 }
 
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
