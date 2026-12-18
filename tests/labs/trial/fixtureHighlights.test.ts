@@ -29,23 +29,27 @@ it('rebuilds a naturally selected tackle bag on seek and respects reduced motion
   const size = requestedPlayerArt('', false);
   if (size !== 88) throw new Error('Expected the default 88 px artwork');
   const miss = vi.spyOn(Tiles.prototype, 'miss');
-  const seek = (reduce: boolean) => {
-    vi.stubGlobal('window', { matchMedia: () => ({ matches: reduce }) });
-    const view = fixtureArt(size, false).createView!(scene({ contact: true }).surface, sheets);
-    if (!(view instanceof TrialView)) throw new Error('Fixture fell back to the old artwork');
-    try {
+  const preference = { matches: false };
+  vi.stubGlobal('window', { matchMedia: () => preference });
+  const view = fixtureArt(size, false).createView!(scene({ contact: true }).surface, sheets);
+  if (!(view instanceof TrialView)) throw new Error('Fixture fell back to the old artwork');
+  try {
+    const seek = () => {
       miss.mockClear();
       view.draw(frame, frame, 1);
       const report = view.drawing.report();
       expect(report.reason).toBe('trial');
       expect(report.heads?.misses).toBeGreaterThan(0);
       return miss.mock.calls.map(([, , m]) => m).find(m => m.reaction === 'airWrap');
-    } finally {
-      view.drawing.dispose(false);
-    }
-  };
-  const live = seek(false);
-  expect(live?.highlight).toBe(true);
-  expect(seek(true)).toBeUndefined();
-  expect(seek(false)).toEqual(live);
+    };
+    const live = seek();
+    expect(live?.highlight).toBe(true);
+    // Toggling the OS setting while paused must affect the same fixture on its next draw.
+    preference.matches = true;
+    expect(seek()).toBeUndefined();
+    preference.matches = false;
+    expect(seek()).toEqual(live);
+  } finally {
+    view.drawing.dispose(false);
+  }
 });

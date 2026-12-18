@@ -1,4 +1,4 @@
-import { reducedMotion } from '../../../match/view/impact';
+import { reducedMotionQuery } from '../../../match/view/impact';
 import { shoulderAdvantage } from './collisions';
 import { emptyTackle, fallenTackler, lowEscape, missFrame, type MissFrame } from './miss';
 import { MISS_FOOT } from './missEffects';
@@ -81,7 +81,8 @@ class Drawing {
   private previous!: Snapshot;
   private readonly screenDir: number;
   private visualTime = 0;
-  readonly reduced = reducedMotion();
+  private readonly motionQuery = reducedMotionQuery();
+  reduced = !!this.motionQuery?.matches;
   private pending = 0;
   private failure = '';
   private candidate = false;
@@ -139,6 +140,7 @@ class Drawing {
   }
 
   begin(prev: Snapshot, s: Snapshot, alpha: number) {
+    this.reduced = !!this.motionQuery?.matches;
     this.corner.restore();
     this.turf.clear();
     this.previous = prev;

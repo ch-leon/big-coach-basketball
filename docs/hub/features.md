@@ -73,7 +73,7 @@ What's in the game, with the PR that added each.
 
 - **Quicker club screen.** The grounds reuse the same floor until a path changes. Buildings, players and markers still move independently. Advancing several weeks updates the dock badges together.
 
-- **[Exceptional match moments](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments).** A big hit can bring down lightning. A prop can knock a tackler out of both boots. Sell a dummy and the defender might tackle a training bag. Watch for wings at a high catch, birds circling a beaten tackler and a fiery dive over the line. Reduced motion skips these effects.
+- **[Exceptional match moments](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments).** A big hit can bring down lightning. A prop can knock a tackler out of both boots. Sell a dummy and the defender might tackle a training bag. Watch for wings at a high catch, birds circling a beaten tackler and a fiery dive over the line. Turning on Reduce Motion skips these effects from the next frame, even during a replay.
 
 - **Big hits, bumps and breaks.** Watch a runner fold backwards, a prop knock a defender clear of his stride or a carrier drag a tackler until his grip slips and he drops to his knees. A defender who buys a dummy can wrap both arms around thin air. High catches now have a bigger leap, and scorers stretch out and slide before getting up. [Match animation notes](../plans/2026-12-chibi-art-and-animation.md#contact-deception-and-finishing)
 

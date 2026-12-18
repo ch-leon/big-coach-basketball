@@ -59,13 +59,17 @@ export function shakeIntensity(px: number, cameraWidth: number, zoom: number): n
   return px / (Math.max(cameraWidth, 1) * z * z);
 }
 
-/** Prefers-reduced-motion, read the same way as src/fx/atmosphere.ts. */
-export function reducedMotion(): boolean {
+/** Keep the live query for renderers that need to follow changes during a fixture. */
+export function reducedMotionQuery(): MediaQueryList | undefined {
   try {
-    return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    return typeof window === 'undefined' ? undefined : window.matchMedia?.('(prefers-reduced-motion: reduce)');
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+export function reducedMotion(): boolean {
+  return !!reducedMotionQuery()?.matches;
 }
 
 /** What an impact moves: the runner's clock and the main camera, read as they are now (the zoom changes with the close-up). */

@@ -303,8 +303,7 @@ async function clearDialogs() {
 async function answerCards() {
   await clearDialogs();
   const card = page.locator('[data-decisions] [data-event-id]').first();
-  if (!(await card.count())) {
-    if (!(await state())?.pendingDecisions) return 0;
+  if (!(await card.count()) && (await state())?.pendingDecisions) {
     // The inbox button toggles. Opening it twice used to close News at week 12.
     await openInbox(page);
     const needs = page.locator('[data-news-needs]');
