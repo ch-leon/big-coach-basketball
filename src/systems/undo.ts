@@ -25,7 +25,7 @@ import { bus } from '../core/events';
 import { getState, setState, stateInstallation, type GameState, type Lineup, type PlacedFacility, type Player } from '../core/state';
 import { FACILITY_CATALOG } from '../data/facility';
 import { fmtMoney } from '../utils/money';
-import { demolishFacility, validatePlacement } from '../world/placement';
+import { demolishFacility, validatePlacement } from '../world/facilityOperations';
 import { signPlayer, signingFee, type SignResult } from './freeagency';
 import { bookPlayerMovement } from './playerCareer';
 import { reconcileMiniMissionRoster } from './miniMissions/participants';

@@ -341,6 +341,8 @@ What's in the game, with the PR that added each.
 
 - **Grounds pathing.** The club reuses its walking grid while facilities stay in the same spots. Building, moving and removing facilities still update where the manager and club visitors can walk. [#1405](https://github.com/ch-leon/nrl-sim/issues/1405)
 
+- **Facility placement and Undo.** The grounds and Undo share the same site validation and demolition rules. [#1477](https://github.com/ch-leon/nrl-sim/issues/1477)
+
 - **Club grounds controls.** A plus marks each empty facility plot, and a grandstand icon opens stadium upgrades. [Club grounds](../../src/scenes/GroundsScene.ts)
 
 - **Match weeks at the club.** Home crowds follow the gate forecast. For away fixtures, the team boards the bus at the gate. Home finals bring the opposition out to warm up under lights. [Club match weeks](../../src/world/groundsMatchWeek.ts)

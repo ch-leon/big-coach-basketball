@@ -94,10 +94,9 @@ these boundaries; neither is a prerequisite or implemented by this contract.
   and page-lifecycle helpers. `src/commercial/entitlements.ts` accesses browser
   storage and exposes a dev-only window hook. Do not describe all core/commercial
   modules as DOM-free or all persistence as already routed through one adapter.
-- `src/world/placement.ts` mixes pure placement validation, money/state operations,
-  a scene registry and Phaser `PlacementController` glue. `src/systems/undo.ts`
-  imports its placement helpers, so that dependency is not fully separated.
-  Keep rules in the existing operations rather than copying them into screens.
+- `src/world/placement.ts` owns the placement controls, scene registry and player
+  build command. It and `src/systems/undo.ts` use the site validation and demolition
+  operations in `src/world/facilityOperations.ts`. Undo owns the open offer.
 - `src/match/view/livePlayback.ts` currently drives `LiveSim`, records events and
   publishes completion as well as drawing (§6.1). These are real orchestration
   responsibilities in a view module; drawing itself is never result authority.
@@ -649,9 +648,10 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
   `facility-<defId>-<level>` for levels 1–3, and decor. Boot paints only the placed
   facilities; any other is painted on first show (`ensureFacilityTexture`) or in idle
   slices (`paintFacilitiesWhenIdle`).
-- Building (`src/world/placement.ts`, `buildFeedback.ts`, `ghostPreview.ts`, `buildFx.ts`):
-  rules and money for build, move and demolish live in `placement.ts`; the rest is
-  presentation (tinted ghost, scaffolding, pop-in), skipped under `prefers-reduced-motion`.
+- Building uses `src/world/placement.ts` for build, move and upgrade commands.
+  `src/world/facilityOperations.ts` handles footprint checks, demolition and refunds.
+  `buildFeedback.ts`, `ghostPreview.ts` and `buildFx.ts` handle the tinted ghost,
+  scaffolding and pop-in. The animations respect `prefers-reduced-motion`.
 - Grounds life (`src/world/groundsLife.ts` plans, `src/scenes/groundsLife.ts` draws):
   a capped, seeded cast of players, staff and fans walking the grounds. Presentation only.
 - Kits (`src/art/match/kit.ts`, `kitClash.ts`): `GameState.kit` registers with
