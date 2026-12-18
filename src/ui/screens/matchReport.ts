@@ -54,8 +54,6 @@ import { revealSeasonMoment } from '../seasonCelebration';
 import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
 import { WON_IT_CSS, buildWhatWonIt, whatWonItEl, type WhatWonIt } from './whatWonIt';
 
-export { shortName };
-
 /** The mark after a bonus-zone try's minute (#423). */
 export const BONUS_TRY_MARK = '(bonus)';
 

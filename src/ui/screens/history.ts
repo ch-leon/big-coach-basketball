@@ -16,16 +16,13 @@ import { el, button, openScreen, closeScreen, screenHead, segmented, backButton 
 import { seasonTabs } from '../dockTabs';
 import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
-import { FINALS_ROUNDS } from '../../systems/fixtures';
+import { CONVENTIONAL_FINALS_SIZE, FINALS_ROUNDS } from '../../systems/fixtures';
 import { CHAMPIONS_SERIES_NAME, championsSeriesResult, isChampionsSeries } from '../../data/championsSeries';
 import { competitionHonours } from '../../systems/competitionRewards';
 import { LEAGUE_TITLE_REWARDS, leagueTitleRewards } from '../../systems/leagueTitleRewards';
 import { clubMinorPremiership } from '../../systems/minorPremiership';
 import { roundLabel } from '../../systems/matchday';
 import { ordinal } from '../../utils/ordinal';
-
-/** The top eight make the finals (systems/fixtures finalsSeeds). */
-const FINALS_TEAMS = 8;
 
 export type SeasonHistoryEntry = SeasonRecord;
 
@@ -63,7 +60,7 @@ export function fmtFinalsOutcome(entry: SeasonHistoryEntry): string {
   if (entry.premiership || !entry.review) return '';
   const f = entry.review.finals;
   if (f && !f.won) return f.round === FINALS_ROUNDS.GF ? 'lost the Grand Final' : `out in the ${roundLabel(f.round)}`;
-  if (entry.ladderPosition > FINALS_TEAMS) return 'missed the finals';
+  if (entry.ladderPosition > CONVENTIONAL_FINALS_SIZE) return 'missed the finals';
   return '';
 }
 

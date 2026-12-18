@@ -291,6 +291,7 @@ What's in the game, with the PR that added each.
   the FINAL tag.
 
 - **Full-time ladder fixes.** Read the score for three seconds before the ladder appears. Large ladder moves show the finals cutoff only where it belongs, and screen readers get the standings in rank order. Round-based matches open on the previous round’s settled standings, including after Resume. [PR #1197](https://github.com/ch-leon/nrl-sim/pull/1197)
+- **Finals cutoff maintenance.** Conventional finals seeding, History and both ladders share one top-eight rule. League ladders use the finals size published for their season. [#1471](https://github.com/ch-leon/nrl-sim/issues/1471)
 - **Title save slots.** The title reads each career once to display its details, rank and Continue button. Continue, Delete, Import and New club check the current save again. [#1248](https://github.com/ch-leon/nrl-sim/issues/1248) · [Title layout](../specs/ui-supercooked.md#app-phase-5) · [PR #1261](https://github.com/ch-leon/nrl-sim/pull/1261)
 - **Signing from Recruit Cards.** The signing and Undo are ready as soon as you tap **Sign**. Leave Recruit or reload during the animation and the recruit is already in your squad. [#1439](https://github.com/ch-leon/nrl-sim/issues/1439)
 - **Recruit redesign.** Recruit opens on Cards, in Upgrades: the players you can sign today

@@ -6,13 +6,15 @@
 // through; closing the sheet takes its listener and its waiting frame with it.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StubNode, stubDocument } from '../stubDom';
-import { createNewGame, getState, setState, type GameState } from '../../../src/core/state';
+import { createNewGame, getState, loadState, setState, type GameState } from '../../../src/core/state';
 import { bus } from '../../../src/core/events';
 import { advanceWeeks, clearSeasonHooks, clearTickHooks } from '../../../src/core/time';
 import { registerAllSystems } from '../../../src/qa/soak';
 import { initLeague } from '../../../src/systems/fixtures';
 import { activeScreen, closeModal, closeScreen, dialogOpen } from '../../../src/ui/dom';
 import { openFixturesScreen } from '../../../src/ui/screens/fixtures';
+import { readFullTimeLadder } from '../../../src/ui/screens/fullTimeLadder';
+import { competitions, progress } from '../../data/leagueCareerFixtures';
 
 // The stand-in DOM has no layout. Enough of one for the sheet's scrolling: every
 // row is 40 high, the fixtures list shows five of its rows, the ladder fits whole.
@@ -98,6 +100,30 @@ afterEach(() => {
 });
 
 describe('the League sheet with the week moving on under it (#603)', () => {
+  it('uses the conventional top eight in both ladders', () => {
+    const sheet = openLeague();
+    expect(q('.nrl-ladder-note').textContent).toBe('Top 8 play finals');
+    expect(sheet.querySelector('[data-cut]')?.children[0]?.textContent).toBe('8');
+    expect(readFullTimeLadder(getState()).cut).toBe(8);
+  });
+
+  it.each([0, 1])('uses the published League finals size of %i in both ladders', (finalsSize) => {
+    const previous = getState();
+    const career = competitions(1, false);
+    career.leagueCareer = { ...progress(), phase: 'active' };
+    career.instances[0]!.definition.format = { kind: 'league', finalsSize };
+
+    try {
+      setState({ competitions: career });
+      const sheet = openLeague();
+      expect(q('.nrl-ladder-note').textContent).toBe(finalsSize ? 'Top 1 play finals' : 'No finals');
+      expect(sheet.querySelector('[data-cut]')?.children[0]?.textContent ?? null).toBe(finalsSize ? '1' : null);
+      expect(readFullTimeLadder(getState()).cut).toBe(finalsSize);
+    } finally {
+      loadState(previous);
+    }
+  });
+
   it('follows the week: the ladder heading, the played counts and NEXT, in the same open sheet', () => {
     const sheet = openLeague();
     const week = getState().week;

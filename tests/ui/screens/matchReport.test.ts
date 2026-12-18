@@ -12,7 +12,7 @@ import { competitionHonours } from '../../../src/systems/competitionRewards';
 import { matchCashQuote } from '../../../src/data/financeRules';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
-import { BONUS_TRY_MARK, openMatchReport, readMatchReportIncome, buildMatchReport, countUpValue, fullTimeStats, initials, injuryChip, ladderMove, planChangeLines, planChangesSummary, resultHeadline, shortName } from '../../../src/ui/screens/matchReport';
+import { BONUS_TRY_MARK, openMatchReport, readMatchReportIncome, buildMatchReport, countUpValue, fullTimeStats, initials, injuryChip, ladderMove, planChangeLines, planChangesSummary, resultHeadline } from '../../../src/ui/screens/matchReport';
 import { fmtPotmLine, fmtPotmShort } from '../../../src/ui/screens/potm';
 import { playerOfTheMatch } from '../../../src/systems/stats';
 import { summaryLines } from '../../../src/match/view/commentary';
@@ -150,12 +150,12 @@ describe('match report (N9.5)', () => {
 
   it('lists the injured with their weeks, the calls that paid off, and short names over the numbers', () => {
     const hurt: MatchResult = { ...result, injuries: [{ teamId: 'rival-gulls', playerName: 'Gulls 7', weeks: 3 }, { teamId: 'player', playerName: 'Live Test FC 2', weeks: 1 }], calls: { made: [5, 0], paid: [2, 0] } };
-    const rep = buildMatchReport(hurt, fixture, names, null);
+    const rep = buildMatchReport(hurt, fixture, { ...names, 'rival-gulls': 'Geelong Gulls' }, null);
     expect(rep.away.injuries).toEqual(['Gulls 7 (3 weeks)']);
     expect(rep.home.injuries).toEqual(['Live Test FC 2 (1 week)']);
     expect(rep.rows.find((x) => x.label === 'Calls paid off')).toMatchObject({ home: '2/5', away: '0/0' });
     expect(buildMatchReport(result, fixture, names, null).rows.some((x) => x.label === 'Calls paid off')).toBe(result.calls !== undefined);
-    expect(shortName('Launceston Larrikins')).toBe('Larrikins');
+    expect(rep.away.short).toBe('Gulls');
     expect(rep.home.short).toBe('Live Test FC');
     const same = buildMatchReport(result, fixture, { player: 'Brisbane Larrikins', 'rival-gulls': 'Launceston Larrikins' }, null);
     expect([same.home.short, same.away.short]).toEqual(['Brisbane Larrikins', 'Launceston Larrikins']);

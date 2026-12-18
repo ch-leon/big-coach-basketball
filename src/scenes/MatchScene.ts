@@ -35,7 +35,8 @@ import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_
 import { SpecialCards, cardFactsFor, sheetPortrait, specialCardView } from '../match/view/specialCard';
 import type { SpecialId } from '../data/specials';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
-import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
+import { setFullTimeExit } from '../ui/screens/matchReport';
+import { shortName } from '../match/view/commentary';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
 import { hasStaff } from '../systems/staff';
 import { halfTimePlaysLine } from '../ui/playbookText';

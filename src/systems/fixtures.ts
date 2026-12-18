@@ -430,9 +430,12 @@ function appendFixtures(state: GameState, added: Fixture[]): GameState {
   };
 }
 
+/** Finals field size for the conventional round-based season. */
+export const CONVENTIONAL_FINALS_SIZE = 8;
+
 /** Top-8 club ids from the current ladder (regular-season seeds). */
 export function finalsSeeds(state: GameState): string[] {
-  return sortLadder(state.league.ladder).slice(0, 8).map((r) => r.clubId);
+  return sortLadder(state.league.ladder).slice(0, CONVENTIONAL_FINALS_SIZE).map((r) => r.clubId);
 }
 
 function higherSeedFirst(
@@ -449,7 +452,7 @@ function higherSeedFirst(
 
 /** QF pairs: 1v8, 2v7, 3v6, 4v5 (home = better seed). */
 export function quarterFinalPairs(seeds: readonly string[]): Array<[string, string]> {
-  if (seeds.length < 8) return [];
+  if (seeds.length < CONVENTIONAL_FINALS_SIZE) return [];
   return [
     [seeds[0] as string, seeds[7] as string],
     [seeds[1] as string, seeds[6] as string],
@@ -576,7 +579,7 @@ export function recordSeasonHonours(state: GameState, facts: {season: number; cl
  */
 export function runFinals(state: GameState, rng: Rng, incomeSeason = state.season): GameState {
   const seeds = finalsSeeds(state);
-  if (seeds.length < 8) return state;
+  if (seeds.length < CONVENTIONAL_FINALS_SIZE) return state;
 
   let next = { ...state, season: incomeSeason };
 

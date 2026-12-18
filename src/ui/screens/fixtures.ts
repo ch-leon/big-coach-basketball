@@ -26,14 +26,14 @@ import { currentRound } from '../../core/season';
 import { weekHeld } from '../../core/time';
 import { playerMatchPending } from '../../systems/matchday';
 import { leagueSeasonView, leagueFixtureActivity, remainingLeagueFixtures, leagueChoiceRequired, nextSeasonFixture, type LeagueFixtureView, type LeagueSeasonView } from '../../systems/leagueSeasonView';
-import { PLAYER_ID } from '../../systems/fixtures';
+import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
 import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
 import { styleLine, whenBehindLine } from '../tacticsBlurbs';
-import { shortName } from './matchReport';
+import { shortName } from '../../match/view/commentary';
 import { buildOpenCupCard } from './openCupEntry';
 import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
@@ -143,9 +143,6 @@ export function fixturesByRound(fixtures: readonly Fixture[]): Array<{ round: nu
     .sort((a, b) => a - b)
     .map((round) => ({ round, fixtures: byRound.get(round) as Fixture[] }));
 }
-
-/** The top eight make the finals (systems/fixtures finalsSeeds); the ladder's dashed line sits under 8th. */
-export const FINALS_PLACES = 8;
 
 /**
  * The ladder's heading (3h): "LADDER · AFTER R2" once a round is in, "LADDER ·
@@ -518,7 +515,7 @@ function buildLadder(state: GameState): LeagueColumn {
   const full = clubNameMap(clubs);
   const rows = ladderView(ladder, names, state.clubId);
   const draws = ladderHasDraws(rows);
-  const cut = Math.min(view?.finalsSize ?? FINALS_PLACES, rows.length);
+  const cut = Math.min(view?.finalsSize ?? CONVENTIONAL_FINALS_SIZE, rows.length);
 
   const table = el('table', { class: `nrl-table nrl-ladder-table${draws ? ' nrl-ladder-draws' : ''}` });
   const cols = ['pos', 'club', 'n', 'n', ...(draws ? ['n'] : []), 'n', 'diff', 'pts', 'form'];
