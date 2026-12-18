@@ -10,6 +10,7 @@ import type { PlanChange } from '../breaks';
 import { bootMult } from '../traits';
 import { pickFreshLegs } from '../bench';
 import { GOALS } from '../goals';
+import { GAS, refillTank } from '../gas';
 import { CALLS, CALL_LABEL, callIsBench, callIsDefence, callIsPenalty, callIsPlay, callScope, paidOffText, penaltyChoiceOf, type CallVerdict, type CoachCall } from '../calls';
 import { FORTY_TWENTY_ENABLED, FORTY_TWENTY_INTO_M, TOUCH } from '../touch';
 import { lineM } from '../../core/field';
@@ -458,6 +459,8 @@ export abstract class LiveCalls extends LiveBase {
     const unbeaten = this.side(other(h.side)).filter((d) => (h.body.pos.x - d.body.pos.x) * dir < LIVE.lineBreakM).length;
     if (unbeaten > 1) return;
     this.lineBrokenBy = h.side;
+    // Second wind (§8.2): clear of the line, the carrier finds the legs for one more burst, never past his fatigue.
+    if (GAS.breakRefill > 0) refillTank(h.gas, h.energy);
     this.emit('line-break', `${h.name} breaks the line!`, h);
   }
 }

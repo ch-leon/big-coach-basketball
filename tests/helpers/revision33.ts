@@ -1,5 +1,6 @@
 // Existing staged replays use seeds chosen before the extra last-tackle draw.
 // Restore only the earlier odds for these clips. Current defaults have separate pins.
+// Rev 41 gas defaults (bigger tank, line-break second wind) are rolled back too.
 import { applyTuning } from '../../src/match/league/tuning';
 
 export function revision33Odds() {
@@ -12,5 +13,6 @@ export function revision33Odds() {
     'kickContest.bomb.won.base': 0.11, 'kickContest.bomb.spill.base': 0.16,
     'penalty.highShot': 0.002, 'bin.base': 0.05, 'bin.redZone': 0.25, 'bin.highShot': 0.3,
     'cornerCover.base': 0.53, 'cornerCover.readPerPoint': 0, 'cornerCover.tapWindow': 0,
+    'gas.tankBase': 0.5, 'gas.breakRefill': 0,
   });
 }

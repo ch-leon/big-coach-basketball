@@ -14,8 +14,8 @@ export const GAS = {
   /** Pace with the tank empty, until it is back to `recoverAt`. */
   blown: 0.75,
   recoverAt: 0.25,
-  /** Seconds of sprint in a full tank: tankBase + Stamina × tankPerStamina (2.2 / 3.3 / 4.9 s at 30 / 50 / 80). */
-  tankBase: 0.5,
+  /** Seconds of sprint in a full tank: tankBase + Stamina × tankPerStamina (3.2 / 4.3 / 5.9 s at 30 / 50 / 80). */
+  tankBase: 1.5,
   tankPerStamina: 1 / 18,
   /** Seconds to refill an empty tank while cruising: refillBase − Stamina × refillPerStamina (10.8 / 10 / 8.8 s). */
   refillBase: 12,
@@ -24,6 +24,8 @@ export const GAS = {
   standRefill: 1.5,
   /** The first strides after beating a man: sprint pace × this while the break lasts (live.burstTicks). */
   breakBurst: 1,
+  /** Second wind on a line break: >0 refills the carrier's tank (refillTank, up to his legs) the moment he breaks the line; 0 = off. */
+  breakRefill: 1,
   /** Jets: the tank × (1 + this × level multiplier). */
   jetsTank: 0.4,
   /** Legs cost of running per metre, × the fatigue run cost: sprinting, cruising. */
@@ -70,7 +72,7 @@ export function stepGas(g: GasState, sprinting: boolean, standing: boolean, legs
   return false;
 }
 
-/** A full tank at once (Flat chat, specials.md): up to his legs, and a blown tank cleared. */
+/** A full tank at once (Flat chat, specials.md; the line-break second wind): up to his legs, and a blown tank cleared. */
 export function refillTank(g: GasState, legs: number): void {
   g.gas = Math.max(0, Math.min(1, legs));
   g.blown = false;

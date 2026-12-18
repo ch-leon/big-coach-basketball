@@ -32,16 +32,22 @@ type Save = Record<string, unknown> & {
 
 /**
  * The parts of a save that only the week's matches decide: the squad's form, fitness,
- * injuries and season stats, Player of the Match counts, and the fixtures' scores. A
- * match-engine change replays these differently by design; everything else (the save
- * migration, Skills Camp, the Open Cup offer, money, the calendar) must not move.
+ * injuries and season stats, the rival squads' injuries and bans, Player of the Match
+ * counts, and the fixtures' scores. A match-engine change replays these differently by
+ * design; everything else (the save migration, Skills Camp, the Open Cup offer, money,
+ * the calendar, the rival squads themselves) must not move.
  */
 function withoutMatchResults(save: Save): unknown {
   // Story cards are drawn on the replay (#820). The captured week-5 file predates that.
   // Unlocks follow league rounds (#831). The captured week-5 file opened round-5 rows on the calendar week.
-  const { squad: _squad, potmTally: _potm, competitions, eventDeck: _deck, unlocks: _unlocks, ...rest } = save;
+  const { squad: _squad, potmTally: _potm, competitions, eventDeck: _deck, unlocks: _unlocks, league, ...rest } = save;
   const { instances: _instances, ...otherCompetitions } = competitions;
-  return { ...rest, competitions: otherCompetitions };
+  // Rival matches injure and ban rival players (revision 41 puts a uk rival's prop out for two weeks).
+  const { clubs, ...otherLeague } = league as Record<string, unknown> & { clubs: (Record<string, unknown> & { squad?: Record<string, unknown>[] })[] };
+  const rivalClubs = clubs.map(({ squad, ...club }) => squad
+    ? { ...club, squad: squad.map(({ injuredWeeks: _injured, suspendedWeeks: _banned, ...player }) => player) }
+    : club);
+  return { ...rest, league: { ...otherLeague, clubs: rivalClubs }, competitions: otherCompetitions };
 }
 
 /** Who is in the squad and on what terms: the identity and contract fields a match result can't change. */

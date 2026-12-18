@@ -399,12 +399,13 @@ All in `src/match/league/fatigue.ts`; the tank lives on each player in `live/typ
 |---|---|---|
 | `gas.cruise` | 0.94 | Pace when not sprinting. **The main lever on tries**: 0.88 gave 3.9 a match between even sides, 0.94 gives 5.0–5.5, 1.0 restores pre-F2 (7.2). |
 | `gas.blown` / `gas.recoverAt` | 0.75 / 25% | Pace with the tank empty, until a quarter is back. |
-| `gas.tankBase` / `gas.tankPerStamina` | 0.5 + Stamina/18 s | Seconds of sprint: 2.2 / 3.3 / 4.9 at Stamina 30 / 50 / 80. |
+| `gas.tankBase` / `gas.tankPerStamina` | 1.5 + Stamina/18 s | Seconds of sprint: 3.2 / 4.3 / 5.9 at Stamina 30 / 50 / 80. Base raised 0.5 → 1.5 with the line-break second wind (Leon, 18 Dec 2026; 60 matches: tries 4.22 → 4.50 a match). |
 | `gas.refillBase` / `gas.refillPerStamina` / `gas.standRefill` | 12 − Stamina/25 s, ×1.5 standing | Empty to full while cruising (× 0.5 + 0.5 × legs). |
 | `gas.jetsTank` | 0.4 × level mult | Jets: a bigger tank (I ×1.4, II ×1.64, III ×1.88). |
 | `specials.flatChat.drain` | 0.5 | Flat chat (#1581, [Specials](#specials-1580-specialsmd)): for the rest of the set his sprint drains the tank at this × the usual rate, so a full tank lasts twice as long. Each player's `sprintDrain` is 1 otherwise; `stepGas` is given `tankS / sprintDrain`, and the bomb chase's sprint budget (`live/kicks.ts`) reads the same. |
 | `gas.sprintRunCost` / `gas.cruiseRunCost` | ×1.5 / ×0.9 | Legs cost per metre × `fatigue.runCost`. ×0.9 keeps F's drain (39% at full time, F had 40%). |
 | `gas.breakBurst` | 1 (off) | Sprint × this right after a break. Measured: no effect on tries. |
+| `gas.breakRefill` | 1 (on) | Second wind: >0 fills the carrier's tank (`refillTank`, up to his legs, a blown tank cleared) the moment he breaks the line (`live/calls.ts` `watchLineBreak`); 0 = off. With `gas.tankBase` 1.5, 60 matches (Leon, 18 Dec 2026): breaks run down dry 25% → 8%, tries 4.22 → 4.50 a match (+7%). |
 | `live.sprintLaneM` / `live.sprintLaneW` | 15 / 3 m | The carrier goes when nobody is this far ahead in his lane. At 6 m he sprinted off every play-the-ball and ran dry on a third of carries. |
 | `live.sprintCloseM` | 8 m | A committed defender sprints the last stretch (all of them when the line is broken). |
 | `live.supportSprintM` | 10 m | Support within this of the carrier sprints when he does. |

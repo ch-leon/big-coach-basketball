@@ -99,6 +99,10 @@ function overlayState() {
   };
 }
 
+// A match whose checkpoint (2nd half, 100 s in) includes a real penalty. Seed 5 did until the
+// rev 41 sprint second wind and bigger tank; seed 1 does on rev 41.
+const RESUME_SEED = 1;
+
 it('restores a late match quietly, then delivers the same live events, commentary and result', async () => {
   const calls: CallInput[] = [];
   const uninterrupted: MatchEvent[] = [];
@@ -106,7 +110,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   bus.on('match:finished', finals);
   const save = vi.fn<NonNullable<LivePlaybackOptions['onProgress']>>(() => true);
   const watchedSpeech = voice();
-  const baselineOpts = options(5, { coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle });
+  const baselineOpts = options(RESUME_SEED, { coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle });
   const baseline = new LivePlayback(scene(), baselineOpts);
   const minuteAt = () => {
     const { half, seconds } = baseline.controlPicture.clock!;
@@ -157,7 +161,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
     bus, native: { startMatch, updateMatch, endMatch: async () => {}, isAvailable: async () => ({ available: true }) },
     halfMinutes: () => NINES.halfMinutes, onMatchLeft() {},
   });
-  bus.emit('match:started', { fixture, home, away, live: { seed: 5, weather: 'clear', coachSide: 'home', resumeAt: savedTick } });
+  bus.emit('match:started', { fixture, home, away, live: { seed: RESUME_SEED, weather: 'clear', coachSide: 'home', resumeAt: savedTick } });
   const posted: MatchEvent[] = [];
   bus.on('match:event', event => posted.push(event));
   const penalties = vi.fn();
@@ -186,7 +190,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   const fx = attachMatchFx(resumeScene);
   const onCallResult = vi.fn();
   const onProgress = vi.fn(() => true);
-  const resumeOpts = options(5, {
+  const resumeOpts = options(RESUME_SEED, {
     resumeAt: savedTick, calls: [...savedCalls], speed: savedSpeed!, coachSide: 'home', voice: speech.handle, onCallResult, onProgress,
   });
   const replay = vi.spyOn(resumeOpts.overlay!, 'offerReplay');

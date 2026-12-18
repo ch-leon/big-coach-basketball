@@ -1146,8 +1146,10 @@ describe('a League week with the card week on', () => {
     // Revision 37 (#1262) changes the matches in both careers through projected runs and fullback positioning.
     // Mini missions 6-8 (#1359-#1361) change seed 577's draws (mentor and curfew offers, delayed team talks).
     // Conditioning (#1362) adds the fitness guru to seed 577's decision draws.
-    [577, '93600882e281799f36cd00e2d999574ed8c119b4525f1e866f6a5495c44650c7'],
-    [911, '4b6dda15f4cf5f2e2e64ca46bf30981e5666742d1a22c8321f24fcbbf6ae6d94'],
+    // Revision 41's bigger tank and line-break second wind change the matches in both careers
+    // (577 was 93600882…, 911 was 4b6dda15…).
+    [577, '382663b6f0b5f156c478ef9b43df3fe93499ebebda98c259e090b630ba9021c7'],
+    [911, 'db611c69f0069c0b120e5373a03a50c8dd5cad5dc35c404c4510413d2120f85d'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     let fingerprint = '';
     const run = (hook: boolean): string[] => {

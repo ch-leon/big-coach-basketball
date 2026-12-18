@@ -1028,6 +1028,10 @@ is **blown**: 75% of top speed until gas is back to a quarter, then cruise again
 old break burst (×1.15 for 0.8 s) is retired: after beating a man the carrier simply
 sprints (`gas.breakBurst` keeps the old burst for experiments; it made no difference).
 
+**Second wind** (Leon, 18 Dec 2026): the moment he breaks the line his tank fills to his
+legs and a blown tank clears (`gas.breakRefill`), and the base tank is 1.5 s, not 0.5 s.
+Over 60 matches, breaks that ran dry fell from 25% to 8% and tries rose 4.22 → 4.50 a match.
+
 **Who sprints.** Only when it matters, so the burst reads on screen:
 - the carrier with space (nobody in his lane for 15 m), after a break, step or fend, or
   through the line;
@@ -1042,7 +1046,8 @@ cruise and keeps his gas for the line.
 | | Shipped | At Stamina 30 / 50 / 80 |
 |---|---|---|
 | Cruise | 94% of top speed | — |
-| Gas tank | 0.5 + Stamina/18 seconds of sprint | 2.2 / 3.3 / 4.9 s |
+| Gas tank | 1.5 + Stamina/18 seconds of sprint | 3.2 / 4.3 / 5.9 s |
+| Second wind | a line break fills the carrier's tank to his legs and clears a blown one | — |
 | Gas refill (cruising; ×1.5 standing) | full in 12 − Stamina/25 seconds | 10.8 / 10 / 8.8 s |
 | Blown | 75% of top speed until gas is back to 25% | — |
 | Legs as ceiling | gas max = legs; refill × (0.5 + 0.5 × legs) | — |

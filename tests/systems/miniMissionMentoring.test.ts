@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { PROGRESSION, RETIRE_HARD_AGE } from '../../src/config';
 import { bus, type Events } from '../../src/core/events';
 import { migrateState } from '../../src/core/save';
@@ -9,6 +9,7 @@ import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueE
 import { isLiveMatchRecord, readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { awardXp } from '../../src/systems/training';
 import { LIVE } from '../../src/match/league/live/knobs';
+import { applyTuning } from '../../src/match/league/tuning';
 import { runMatch } from '../../src/match/league/match';
 import { lessonFixture, firstLessonUses, validLessonPlay, withLessonUses } from '../../src/systems/miniMissions/evidence';
 import { traitLevel, withTrait } from '../../src/data/traits';
@@ -195,6 +196,9 @@ describe('Pass it on (#1359)', () => {
   },15000);
 
   it('rejects impostors, dates and sidecar claims, and accepts a real play after the source leaves the log', async () => {
+    // Revision 41's gas moved Toby's seeded offload in this trial; the test is about the evidence, so it plays on
+    // the old gas, as matchBoosters.test.ts does.
+    onTestFinished(applyTuning({ 'gas.tankBase': 0.5, 'gas.breakRefill': 0 }));
     await drawLesson();
     startLesson();
     playSlot();

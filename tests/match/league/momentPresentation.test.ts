@@ -72,7 +72,8 @@ describe('moment presentation facts', () => {
       { seed: 1, overrides: { 'shapes.openSide.on': 0, 'live.dummyChance': 0 } },
     ];
     for (const { seed, overrides } of historical) {
-      const restore = applyTuning({ 'scrum.on': 0, ...overrides });
+      // Rev 41 bigger tank and second wind: put the old gas back too.
+      const restore = applyTuning({ 'scrum.on': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, ...overrides });
       try { expect(facts(seed)).toEqual(found); } finally { restore(); }
     }
   });

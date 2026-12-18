@@ -434,6 +434,9 @@ describe('unused match boosters', () => {
   }
 
   it('clears a stranded booster at season close and leaves the new season opener unboosted', async () => {
+    // Revision 41's bigger tank and second wind leave the boosted winger injured for the next season's opener,
+    // off the sheet this test reads; the test is about the booster, so the season plays on the old gas.
+    onTestFinished(applyTuning({ 'gas.tankBase': 0.5, 'gas.breakRefill': 0 }));
     const state = await beforeLeagueMatch();
     const boosters = stageSpeed(state, state.lineup.starters[1]!).cardWeek!.matchBoosters!;
     expect(boosters).toHaveLength(1);
@@ -527,6 +530,7 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   const legacyCareer = { ...career, settings: legacySettings };
   // Revision 37 combines the on-field separation fix with projected runs and early fullback cover.
+  // Revision 41's bigger tank and line-break second wind change both careers and their opening matches.
   expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
 
   clearMatch();
