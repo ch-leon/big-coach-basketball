@@ -5,39 +5,27 @@ import { clamp } from '../../../match/core/vec';
 import type { ContactAnimation } from '../../../match/view/contactAnimation';
 import { BUMP_TICKS, type ContactLayout } from '../../../match/view/contactLayout';
 import { screenPlayerFacing } from '../../../match/view/screenFacing';
+import { collisionFinish, type CollisionFinish } from './collisions';
 import { hand, type Uniform } from './frame';
 import { substep, type PitchPicture } from './pose';
 
 interface Member { player: PlayerSnap; person: Uniform; picture: PitchPicture }
 
 type ContactFinish =
-  | { kind: 'dominant'; impact: number }
   | { kind: 'steal'; pull: number }
-  | { kind: 'break'; drive: number; recoil: number }
   | { kind: 'offload'; follow: number };
 
 export interface TrialContactPose extends ContactPose {
   brace?: number;
   joinedBrace?: readonly number[];
   finish?: ContactFinish;
+  collision?: CollisionFinish;
 }
 
 function contactFinish(state: ContactAnimation): ContactFinish | undefined {
   if (state.resolvedTick === null || state.tick < state.resolvedTick) return;
   const age = state.tick - state.resolvedTick;
-  if (state.kind === 'dominant' && state.phase !== 'ptb') {
-    // Peak just after the hit. Settle into the recorded landing before the palm plants.
-    const last = (state.contact.releaseTick ?? state.resolvedTick + 21) - state.resolvedTick - 1;
-    const end = Math.min(7, last * CONTACT_BEATS.supportAt);
-    if (age < end) return { kind: 'dominant', impact: (age ? 1 : .55) * Math.min(1, (end - age) / Math.max(1, end - 2)) };
-  }
   if (state.kind === 'steal') return { kind: 'steal', pull: clamp(age / 3, 0, 1) };
-  if (state.kind === 'break') {
-    const last = state.variant === 'bump' ? BUMP_TICKS - 1 : 3;
-    const drive = Math.min(.65 + age * .35, 1) * clamp((last - age) / 4, 0, 1);
-    const recoil = clamp(age / 2, 0, 1) * clamp((last - age) / 3, 0, 1);
-    if (drive || recoil) return { kind: 'break', drive, recoil };
-  }
   if (state.kind === 'offload') {
     // The shared throwing arm finishes retracting six ticks after release.
     const last = Math.min(6, (state.contact.releaseTick ?? state.resolvedTick + 7) - state.resolvedTick - 1);
@@ -87,9 +75,14 @@ function joinedBrace(state: ContactAnimation): readonly number[] | undefined {
  * so the same point also drives foreground clearance and a mirrored layout.
  */
 export function hold(layout: ContactLayout, state: ContactAnimation, member: (p: ContactPlayer) => Member,
-  dir: number): ContactLayout & { pose: TrialContactPose } {
+  dir: number, reduced = false): ContactLayout & { pose: TrialContactPose } {
   const { pose, left } = layout;
   const finish = contactFinish(state);
+  const collision = reduced ? undefined : collisionFinish(state);
+  if (collision?.kind === 'bump') {
+    const fall = member(pose.defenders[0]!.player).player.fall;
+    if (fall) collision.side = fall.behind ? -1 : 1;
+  }
   if (pose.offloadRelease) {
     // The flight already owns the oval. Pass through its release anchor and throwing arm.
     return finish ? { ...layout, pose: { ...pose, finish } } : layout;
@@ -141,5 +134,5 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
   const brace = braceWeight(state);
   const joins = joinedBrace(state);
   return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }),
-    ...(joins && { joinedBrace: joins }), ...(finish && { finish }) } };
+    ...(joins && { joinedBrace: joins }), ...(finish && { finish }), ...(collision && { collision }) } };
 }

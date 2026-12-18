@@ -62,6 +62,21 @@ export abstract class LiveContact extends LivePenalties {
     }
     event.contact = this.visualContact ?? info;
   }
+  /** Keep the release point on this defender's existing slide. Another contact
+   * can start before he gets up, and the carrier can already be past him. */
+  private beatenDefender(c: Player, d: Player, to: Vec, wrestleIndex?: number) {
+    this.lock(d, 'down', 16, to);
+    d.cooldownUntil = this.tick + LIVE.beatenCooldown;
+    const { pos, heading } = c.body;
+    const separation = sub(d.body.pos, pos);
+    const along = dot(heading, separation);
+    d.slide!.fall = {
+      tick: this.tick, x: pos.x, y: pos.y, runX: heading.x, runY: heading.y,
+      carrier: { side: c.side, slot: c.slot, who: c.key },
+      wrestle: wrestleIndex !== undefined, index: wrestleIndex ?? 0,
+      behind: along < 0,
+    };
+  }
   // ── Actions ───────────────────────────────────────────────────────────────
   /**
    * A pass to `to`. `read` (#326, a set play's scripted pass only) scales the
@@ -350,8 +365,7 @@ export abstract class LiveContact extends LivePenalties {
         if (tr.credit.broken?.id === 'finisher') this.tagFinish('break-tackle',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
-        this.lock(t, 'down', 16, add(t.body.pos, scale(back, -1.2)));
-        t.cooldownUntil = this.tick + LIVE.beatenCooldown;
+        this.beatenDefender(c, t, add(t.body.pos, scale(back, -1.2)));
         this.burst(c);
         return;
       case 'fend':
@@ -360,6 +374,7 @@ export abstract class LiveContact extends LivePenalties {
         if (tr.credit.fend?.id === 'finisher') this.tagFinish('fend',c,t);
         this.tagDuel(c, t);
         this.tagContact(c, [t]);
+        this.recordMiss('fend', c, t);
         c.pose = 'fend';
         c.poseUntil = this.tick + 6;
         this.lock(t, 'tackled', 14, add(t.body.pos, scale(back, -1.5)));
@@ -592,10 +607,7 @@ export abstract class LiveContact extends LivePenalties {
       if (men.length === 1) this.tagDuel(c, men[0]!);
       this.tagContact(c, men, ph.t0);
       this.events[this.events.length - 1]!.detail = 'wrestle';
-      for (const d of men) {
-        this.lock(d, 'down', 16, add(d.body.pos, { x: -this.dir * 0.8, y: 0 }));
-        d.cooldownUntil = this.tick + LIVE.beatenCooldown;
-      }
+      men.forEach((d, i) => this.beatenDefender(c, d, add(d.body.pos, { x: -this.dir * 0.8, y: 0 }), i));
       c.lockUntil = this.tick;
       c.pose = 'run';
       c.poseUntil = 0;

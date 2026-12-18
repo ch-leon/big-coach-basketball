@@ -38,6 +38,15 @@ export abstract class LivePlay extends LiveKicks {
       && this.phase.kind === 'play' && h.side === this.attacking && !this.pendingGoal && !this.pendingKick && !this.locked(h) ? dummy : null;
   }
 
+  /** The failed wrap can outlast the carrier's pass fake. It never prolongs steering. */
+  protected soldDummy() {
+    const d = this.dummyPass;
+    if (!d?.snap.bit || this.tick - d.snap.startedTick >= 18 || this.phase.kind !== 'play'
+      || this.holder() !== d.carrier || d.carrier.catchTick !== d.catchTick || this.locked(d.defender)
+      || d.defender.subFor !== null || !this.onField(d.defender) || d.defender.key !== d.snap.defender.who) return;
+    return d;
+  }
+
   private shapeDummy(h: Player, to: Player, d: Player, roll: number): void {
     const dy = to.body.pos.y - h.body.pos.y;
     const towardY = dy < 0 ? -1 : 1;
@@ -661,6 +670,7 @@ export abstract class LivePlay extends LiveKicks {
     this.tagDuel(c, t);
     const sideways = way ?? (c.body.pos.y >= t.body.pos.y ? 1 : -1);
     c.jink = { dy: sideways * LIVE.stepJinkM, ticks: LIVE.stepJinkTicks };
+    this.recordMiss('step', c, t);
     this.lock(t, 'tackled', 12, add(t.body.pos, { x: this.dir * 0.8, y: -sideways * 0.6 }));
     const reach = sub(c.body.pos, t.body.pos);
     c.visualStep = { role: 'carrier', startedTick: this.tick, untilTick: this.tick + Math.max(1, Math.ceil(c.jink.ticks)), lateral: c.jink.dy };

@@ -85,6 +85,9 @@ export function scene(options: { contact?: boolean } = {}) {
     players: { home: makeSide('home'), away: makeSide('away') }, ball,
     fieldToWorld, cut() {}, focus: { carrier() {} }, textures: manager,
     events: { once() {} },
+    add: { graphics: () => Object.assign(sprite(), {
+      clear() { return this; }, fillStyle() { return this; }, fillRect() { return this; }, destroy() {},
+    }) },
     ...(options.contact ? {
       contact: { sprite: pairSprite, paint(_state: unknown, layout: unknown) { pairSprite.setVisible(!!layout); }, offloadAnchor: () => ({ x: 0, y: 0 }) },
     } : {}),

@@ -1,12 +1,80 @@
 # Chibi player art and animation
 
-**16 December 2026 · Implementation plan.** [Live tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Rebuild the player studio](https://github.com/ch-leon/nrl-sim/tree/e1dedca57dc449855e70d9da3d9446923b7e45fa/docs/design/chibi) · [Existing match art](../specs/match-art-prototype.md)
+**18 December 2026 · Implementation plan.** [Live tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Rebuild the player studio](https://github.com/ch-leon/nrl-sim/tree/e1dedca57dc449855e70d9da3d9446923b7e45fa/docs/design/chibi) · [Existing match art](../specs/match-art-prototype.md)
 
 Can a coach recognise their halfback on the team sheet, watch him turn his back and still follow the ball through the next tackle? That is the test for this change. Use one team through a whole week, from selection and training to the match report.
 
 ## Direction and progress
 
-**Build for 88 × 84 at half scale, foot (38, 74).** [Leon chose this on 16 December](https://github.com/ch-leon/nrl-sim/issues/1412#issuecomment-7757433542). Keep the camera and 44 × 42 footprint, the native 44 comparison and the existing match renderer for fallback. The trial remains opt-in. Portrait detail and the career default still need separate decisions.
+**17 December 2026 · Default artwork approved.** Use 88 × 84 players at half scale with the foot at (38, 74), keeping the 44 × 42 pitch footprint and the existing camera. The game now selects this art and the matching portraits at startup, including release builds. The original renderer remains available for recovery. This supersedes the trial-only rollout in the historical notes below.
+
+### Contact, deception and finishing
+
+**18 December 2026 · Live animation pass.** Apply the stronger physical reactions to six more match moments. The simulation already records who was beaten, whether a dummy fooled anyone, which players contest a kick and when a tackle resolves. Use those facts to animate the play. The match clock, decisions, possession, scoring and random draws stay with the simulation.
+
+| Moment | Read on the pitch | Original Reapers v Wolves reel, revision 40 (seed / tick) |
+| --- | --- | --- |
+| Big hit | The defender drives through the hips. The runner folds back with both boots coming up. Short rays behind the shoulders replace the white ring. | 11 / 7410 |
+| Bump-off | An immediate bust loads the shoulder and knocks the tackler diagonally clear of the next stride. Keep his fall on the original side as the runner passes him. A stocky prop has a bigger effect on a leaner opponent. | 9 / 1321, Hunter Faleolo against Cruz Goalby |
+| Dummy | Show the ball in both hands, withdraw it and keep running. Only a defender who bites dives into the passing lane and closes his arms on air. | 14 / 2461, Deakin Stampton against Wiremu Goalby |
+| High catch | Solo and contested catches rise up to 18 world pixels above the ground shadow. A spill starts at the same palm as a clean catch. | 1 / 1566 and 9 / 6641 |
+| Tackle break | A wrestle has already begun when the release is awarded. Defenders hang on through the drive, lose their grip in turn, drop to their knees and settle chest down. Keep them grounded through recovery. | 49 / 4014 |
+| Try | The scorer extends with the ball, grounds it on tick eight and slides to a stop by tick thirteen. The existing celebration starts at twenty. The landscape try banner sits beside the score. | 12 / 2108, Xavier Stampton |
+
+**Playtest follow-up.** In the 9 / 1321 replay the defender spun back under the prop’s boots. In 49 / 4014 the tackler appeared to fly away. Record the carrier’s heading and release point on each beaten defender’s 16-tick slide. The body and shadow follow the same fall through the change from the shared contact picture to individual players, even if a second tackle starts.
+
+**Verification.** Run the seeded examples at normal speed, pause at contact and seek through the release. Mirror both ends and watch the oval through the handoff between individual and shared player pictures. Reduced motion keeps the quieter poses and suppresses the added spray, dive travel and extra jump height. Check crowded contacts and the try banner at phone size before release.
+
+### Exceptional match moments
+
+**18 December 2026 · Approved for normal play.** Career matches and standalone finals use all six highlights alongside the regular moves above. No setting or special URL is required. Additional variants can follow after playtesting. The renderer uses the action tick, player slot and team to make the same choice after a seek. Reduced motion skips the highlights. The rates live in `src/labs/art/trial/highlights.ts` and are starting points for phone testing.
+
+| Action | Highlight | Chance per action | Reapers v Wolves, revision 41 (seed / tick) |
+| --- | --- | ---: | --- |
+| Big hit | A fork of lightning strikes behind the tackler and a shockwave spreads along the turf. | 10% | 1 / 3322 |
+| Bump-off | The beaten player loses both boots. They spin away on separate arcs as he falls clear of the runner. | 12% | 2 / 6038 |
+| Sold dummy | A tackle bag pops up in the passing lane and springs upright after the defender hits it. | 16% of bites | 8 / 220 |
+| High ball | Wings unfold on the receiving player at takeoff and shed feathers on landing. The catch or spill still follows the ball. | 3% solo, 16% contested | 2 / 2098 solo, 1 / 1209 contested |
+| Wrestle escape | The first defender hits the turf face first and three birds circle his head. Other tacklers finish their own falls. | 45% of won wrestles | 50 / 1083 |
+| Try dive | A higher leap trails fire. The ball touches down at the usual time and the scorched slide cools to embers. | 9% | 1 / 5172 |
+
+**Frequency check.** Reapers v Wolves in clear weather, seeds 1–14 and 49, up to tick 9500 each. The selection rule picked 45 of 480 opportunities across those 15 samples. These are selection counts. A change of possession or new contact can still interrupt an animation. The wrestle example above comes from a separate search. The comparison reel forces each variant for the same play. Check the natural frequency at ×1 and ×2, especially with the existing sidestep and fend highlights.
+
+### Sidesteps and fends
+
+**17 December 2026 · Selected for live play.** The gameplay comparison favoured C as the regular reaction, with B for variety and the flying boot and E for exceptional moments. In both sidestep studies, a chasing defender could turn the wrong way to tackle. Capture his approach before the contest stops him. Project that vector onto the pitch for the reach, dive and landing, including when the camera changes ends. The fend sends the defender away along the carrier’s run.
+
+| Reaction | Sidestep | Fend |
+| --- | --- | --- |
+| B | Skid or drop to one knee | Stagger or sit down |
+| C | Dive and bounce or stumble into a sprawl | Toss or double bounce |
+| Exceptional | Lose a boot, shatter or leave a crater | Shatter or leave a crater |
+
+The runner can cut low or stay tall, and drive the palm down or out. Keep the ball tucked and the planted foot on the pitch. The D backflip stays out. Reduced motion keeps the simpler match poses without debris or extra travel.
+
+A trait credited on the play, a second beaten defender within two seconds on the same carry, or a speed of at least 7.75 m/s makes the play eligible. A stable draw gives the exceptional reaction to 28% of eligible plays. B takes the top 24% of the draw and C takes the rest. Replays and seeks reconstruct the same reaction from the tick and carrier. No simulation rolls, locks, possession, pace or scoring rules change.
+
+**Local check.** Reapers against Wolves, clear weather, seeds 1–18 through tick 9500. The 172 recorded steps and fends in revision 41 produced 123 C, 33 B and 16 highlights including two flying boots, five shatters and nine craters. Check the new frequency over full fixtures on a phone. Watch the return to play after a second defender arrives and the ball crossing the shatter effect at ×1 and ×2.
+
+### Integrated phone candidate
+
+Start a fresh club with no query parameters. Existing save compatibility is outside this playtest’s acceptance criteria. The change adds no save migration, reset or deletion. Verify the newly created career survives a reload.
+
+| Change | Source |
+| --- | --- |
+| Player portraits through recruitment, Card Week, Lineup, awards and transfers | [#1588](https://github.com/ch-leon/nrl-sim/pull/1588) |
+| Front and back kit previews, home and alternate strips, opening captain | [#1590](https://github.com/ch-leon/nrl-sim/pull/1590) |
+| Club buildings, staff, flags and bus | [#1601](https://github.com/ch-leon/nrl-sim/pull/1601) |
+| Seven drills, new ute, equipment contact, standing video review and reduced motion | [#1602](https://github.com/ch-leon/nrl-sim/pull/1602) |
+| Captain, trophies and season history | [#1603](https://github.com/ch-leon/nrl-sim/pull/1603) |
+| Expressions, hairstyles, rear stride and backswing of the carrying elbow | [#1612](https://github.com/ch-leon/nrl-sim/pull/1612) |
+| Turf, shadow contact, dusk, floodlights, wind and rain | [#1614](https://github.com/ch-leon/nrl-sim/pull/1614) |
+
+The integrated build also draws Individual Challenge athletes and tackles from the match tiles and uses the same player art in the prologue final. The main game preloads both art modules together and includes them in its offline cache. The developer Match Lab keeps its reference view for repeatable comparisons.
+
+Review [QA and open checks](../status/2026-12-chibi-art.md) before release. Keep [faces and headwear #1616](https://github.com/ch-leon/nrl-sim/issues/1616), [crowds #1617](https://github.com/ch-leon/nrl-sim/issues/1617), [kicks #1618](https://github.com/ch-leon/nrl-sim/issues/1618), [the scorer camera #1568](https://github.com/ch-leon/nrl-sim/issues/1568) and [more celebrations #1615](https://github.com/ch-leon/nrl-sim/issues/1615) for later.
+
+### Historical delivery checkpoints
 
 **16 December checkpoint.** Five of the 31 build and verification issues are closed. The other 26 include phone, recognition and rollout checks that remain open after individual PRs merge. The [baseline review](../status/2026-12-chibi-art.md) records the earlier f9526b11 build. The delivery table below uses [main at cad07b26](https://github.com/ch-leon/nrl-sim/commit/cad07b26). Check the live tracker for later changes.
 
@@ -208,12 +276,12 @@ The original seven-pass recording used `d70989b`. Its timestamps no longer descr
 
 ## Try a scheduled League match
 
-[Trial #1515](https://github.com/ch-leon/nrl-sim/issues/1515) extends the lab comparison into a regular fixture. The art is opt-in on testing builds. A release build or a build with developer settings disabled ignores the option.
+[Trial #1515](https://github.com/ch-leon/nrl-sim/issues/1515) extends the lab comparison into a regular fixture. The 88 px artwork is now the default. Only developer builds allow comparisons.
 
-1. Run `npm run dev` or use a test build containing the change. Open its root with `?artTrial=88`. The smaller drawing uses `?artTrial=44`. Both occupy the same space on the pitch.
+1. Run `npm run dev` or use a test build containing the change. Open its root without any options. For comparison, the smaller drawing uses `?artTrial=44`. Both occupy the same space on the pitch.
 2. Continue a League career or start a Local club. Play through preseason to the first regular League round. Use **Play Week** and choose your kick-off if prompted.
 3. Follow the shirt that takes the first kick, a pass into contact and the roll back to dummy half. Check which side has the ball after a strip or an offload. Try changing speed, pausing and continuing at half-time. Check the score and the recorded fixture when back at the club.
-4. Remove the option and reload for the ordinary art. The choice never enters a save. Playing the match advances the club as usual. To compare the same play without advancing a career, use the lab link below.
+4. Use `?artTrial=game` for the old renderer in a developer build. Remove the option to return to the 88 px artwork. The choice never enters a save. Playing the match advances the club as usual. To compare the same play without advancing a career, use the lab link below.
 
 For a repeatable comparison, open `/?artTrial=88#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=470&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6`. In **Lab tools**, switch **Player art** between **Game**, **Chibi 44 px** and **Chibi 88 px**. Use **Frame preparation** to compare cached frames, optional background stride preparation and drawing each changed picture directly. These controls appear only when the URL requests the trial.
 

@@ -230,6 +230,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
   // ── Snapshot ──────────────────────────────────────────────────────────────
   snapshot(): Snapshot {
     const b = this.ball; const ph = this.phase;
+    const sold = this.soldDummy();
     const live = ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck';
     const scorer = ph.kind === 'try' ? this.players[ph.scorer] : undefined;
     // The kick-off flag can outlive its flight. Only the kick that opened
@@ -248,6 +249,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
         ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
       const step = p.visualStep;
+      const miss = p.visualMiss;
+      // The last few frames return to the moving player. Never cover a new assignment.
+      const showingMiss = live && miss && this.tick - miss.tick < 24 && this.onField(p)
+        && p.subFor === null && !(b.kind === 'held' && this.players[b.by] === p)
+        && (this.locked(p) ? p.pose === 'tackled' && p.slide?.t0 === miss.tick : p.pose === 'run' || p.pose === 'idle');
       const stepping = live && step && this.tick < step.untilTick && this.onField(p) && (step.role === 'carrier'
         ? ph.kind === 'play' && b.kind === 'held' && this.players[b.by] === p && p.catchTick <= step.startedTick && !this.locked(p)
         : p.pose === 'tackled' && p.slide?.t0 === step.startedTick && p.lockUntil === step.untilTick);
@@ -269,7 +275,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
         who: p.key,
         poseUntil: p.poseUntil,
         caughtTick: p.catchTick,
+        ...(sold?.defender === p ? { dummyBite: { startedTick: sold.snap.startedTick, towardY: sold.snap.towardY } } : {}),
         ...(stepping ? { step: { ...step } } : {}),
+        ...(showingMiss ? { miss } : {}),
+        ...(live && p.pose === 'down' && this.locked(p) && p.slide?.fall ? { fall: p.slide.fall } : {}),
         ...(kick ? { kick } : {}),
         // A shot at goal (#669): from his spot to the end of the conversion, for the routine and the tee.
         ...(ph.kind === 'conversion' && ph.readyAt > 0 && this.players[ph.kicker] === p

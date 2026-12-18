@@ -11,6 +11,7 @@ import { jersey } from '../chibi/jersey';
 import { distant, forearm, leg, turn, upperArm } from '../chibi/limbs';
 import { littleHead } from '../chibi/mini';
 import { reduce } from '../chibi/scale';
+import { collisionBallArm, collisionPose, collisionWeight } from './collisions';
 import type { Size, Uniform } from './frame';
 import type { TrialContactPose } from './hold';
 
@@ -21,6 +22,7 @@ const radians = Math.PI / 180;
 export function pairPose(layout: TrialContactPose, wearer: Wearer, size: Size): ContactPose {
   const pose = standContact(layout, p => wearer(p).look);
   if (size !== 88) return pose;
+  if (layout.collision) return collisionPose(pose, layout.collision, p => wearer(p).look);
   if (layout.finish) return finishPose(pose, layout.finish);
   function crouch(a: ContactBody, load: number, tuck: number, drop: number, lookAside = 0): ContactBody {
     if (!load) return a;
@@ -67,21 +69,6 @@ function finishPose(pose: ContactPose, finish: NonNullable<TrialContactPose['fin
       hand: blend(rest.hand, reach.hand, weight) };
   }
 
-  if (finish.kind === 'dominant') {
-    const hit = finish.impact;
-    const runner = lean(carrier, -2.5 * hit, -hit, -15 * hit, -1.5 * hit);
-    const at = runner.pose.shoulder;
-    const rest = restingFarArm(at, add(pose.ball, 4, 3));
-    return { ...pose, carrier: { ...runner, arms: [freeArm(at, rest, 1, -4, hit)] },
-      defenders: defenders.map(d => {
-        const side = Math.sign(at[0] - d.pose.shoulder[0]) || -1;
-        const drive = lean(d, side * hit, 2 * hit, 12 * side * hit);
-        const { hip, knee, foot } = d.pose;
-        return { ...drive, pose: { ...drive.pose,
-          knee: contactLeg(add(hip, 2, 0), add(knee, 2 * side * hit, 0), foot).knee } };
-      }),
-    };
-  }
   if (finish.kind === 'steal') {
     // Reach after the ball, then open the empty arm as the new carrier turns away.
     const pull = finish.pull;
@@ -94,21 +81,6 @@ function finishPose(pose: ContactPose, finish: NonNullable<TrialContactPose['fin
     const reach = side * (1 - pull);
     return { ...pose, carrier: { ...runner, arms: [freeArm(at, restingFarArm(at), side, -2, pull), empty] },
       defenders: defenders.map((d, i) => i || !reach ? d : lean(d, -3 * reach, 2 * (1 - pull), -17 * reach)) };
-  }
-
-  if (finish.kind === 'break') {
-    const { drive, recoil } = finish;
-    const runner = lean(carrier, 4.25 * drive, -1.5 * drive, 14 * drive, 1.5 * drive);
-    const at = runner.pose.shoulder;
-    const rest = restingFarArm(at, add(pose.ball, 4, 3));
-    return { ...pose, carrier: { ...runner, arms: [freeArm(at, rest, 1, -3, drive)] },
-      defenders: defenders.map(d => {
-        const away = Math.sign(d.pose.shoulder[0] - carrier.pose.shoulder[0]) || (d.role === 'far' ? -1 : 1);
-        // Once the grip slips, the torso rocks away around the same feet.
-        const weight = recoil * (1 - d.grip) * (d.role === 'upper' ? 1 : .7);
-        return weight ? lean(d, 5 * away * weight, -1.25 * weight, 24 * away * weight, 2 * away * weight) : d;
-      }),
-    };
   }
 
   if (!pose.offloadRelease) return pose;
@@ -128,6 +100,8 @@ function finishPose(pose: ContactPose, finish: NonNullable<TrialContactPose['fin
 export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facing, left: boolean, size: Size, showBall = true) {
   const pose = pairPose(layout, wearer, size);
   const { carrier, defenders, offloadRelease } = pose;
+  const collision = size === 88 && layout.collision;
+  const carrierSwing = collision ? collisionWeight(collision, true) : 0;
   const points = [carrier, ...defenders].flatMap(a => [
     ...Object.values(a.pose) as Point[], ...a.arms.flatMap(arm => [arm.shoulder, arm.elbow, arm.hand]),
   ]);
@@ -156,7 +130,9 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
   const grip = (who: ReturnType<typeof get>, a: ContactArm, far: boolean) =>
     arm(who, local(a.shoulder), local(a.elbow), local(a.hand), far ? who.shade : who.c);
   const figure = (who: ReturnType<typeof get>) => {
-    const { a, c, shade, look, stanceTilt } = who, p = a.pose;
+    const { a, c, shade, look } = who, p = a.pose;
+    const swing = a === carrier ? carrierSwing : collision ? collisionWeight(collision, false) : 0;
+    const stanceTilt = who.stanceTilt + (a.tilt - who.stanceTilt) * swing;
     const hip = local(p.hip), shoulder = local(p.shoulder);
     const side = a.left ? -1 : 1;
     const near = (front: boolean) => {
@@ -177,8 +153,11 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
     const lean = (p.head[0] + 8 - p.shoulder[0]) * 4;
     const push = a === carrier ? -7 * contact : outside * (3 + Math.max(0, 9 - Math.abs(beside))) * a.grip;
     const low = a.role === 'low' || a.role === 'ankle' ? 5 * a.grip : 0;
-    const center = sum(shoulder, lean * .75 + push, -29 + low + Math.abs(a.tilt) * .085);
-    const neck = sum(shoulder, (center[0] - shoulder[0]) * .53, -6);
+    const roll = a.tilt * radians;
+    const rollX = Math.sin(roll) * swing;
+    const rollY = (1 - Math.cos(roll)) * swing;
+    const center = sum(shoulder, lean * .75 + push + 16 * rollX, -29 + low + Math.abs(a.tilt) * .085 + 15 * rollY);
+    const neck = sum(shoulder, (center[0] - shoulder[0]) * .53, -6 + 2 * rollY);
     // A small patch of skin links the angled collar to the jaw as the players fall.
     const collar = tools(b, ...neck);
     collar.g(c.skin[1], c.skin[0], -9, -10, 8, -10, 9, 3, 0, 8, -8, 3);
@@ -215,9 +194,10 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
     grip(runner, carrier.arms[carrier.arms.length - 1]!, false);
   } else {
     const joint = local(owner.a.pose.shoulder);
-    const wrist = sum(oval, -11, 8);
-    const start = sum(joint, owner.a.left ? 11 : -11, 2);
-    const elbow: P = [(start[0] + wrist[0]) / 2 - 6, (start[1] + wrist[1]) / 2 + 11];
+    const carry = carrierSwing ? collisionBallArm(owner.a, pose.ball, carrierSwing) : undefined;
+    const wrist = carry ? local(carry.hand) : sum(oval, -11, 8);
+    const start = carry ? local(carry.shoulder) : sum(joint, owner.a.left ? 11 : -11, 2);
+    const elbow: P = carry ? local(carry.elbow) : [(start[0] + wrist[0]) / 2 - 6, (start[1] + wrist[1]) / 2 + 11];
     upperArm(b, start, elbow, owner.c, owner.look);
     if (showBall) ball(b, oval, -29 + owner.a.tilt * .45);
     forearm(b, elbow, wrist, owner.c, owner.look);

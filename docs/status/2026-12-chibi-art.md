@@ -2,7 +2,13 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
-## Decision and scope
+## Match highlights · 18 December 2026
+
+The [approved match reactions](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments) run in the default fixture renderer. With the revision 41 sprint changes, 15 clear-weather samples selected 45 of 480 eligible actions. A separate 18-seed check found 16 exceptional sidesteps or fends in 172 attempts. These counts measure selection, including animations cut short by the next play.
+
+A fresh club in touch-emulated Chromium at 844 × 390 reached the first league fixture, recorded the result and restored its squad on reload. The fixture test seeks into a naturally selected dummy, checks reduced motion and recreates the same animation after a second seek. Physical phone testing at ×1 and ×2 remains open.
+
+## Original decision and scope
 
 The owner selected the new players and portraits as the default going forward. The integration combines #1588, #1590, #1601, #1602, #1603, #1612 and #1614 on top of main at 6ace9d0e. #1590 already includes #1588. The seven source drafts should be reviewed through the combined change to avoid applying them twice.
 

@@ -31,6 +31,8 @@ describe('dummy-and-go in ordinary play', () => {
     expect(cue.bit).toBe(true);
     const carrier = actor(s, cue.carrier);
     const defender = actor(s, cue.defender);
+    expect(defender.dummyBite).toEqual({ startedTick: fake, towardY: cue.towardY });
+    expect(s.players.filter(p => p.dummyBite)).toHaveLength(1);
     expect(actor(s, cue.receiver).side).toBe(carrier.side);
 
     for (let tick = s.tick; tick < cue.untilTick; tick++) {
@@ -43,6 +45,9 @@ describe('dummy-and-go in ordinary play', () => {
       expect(picture).toMatchObject({ action: reaching ? 'dummyPass' : 'carry', possession: true });
       expect(picture.strideFrame).toBeGreaterThanOrEqual(0);
     }
+    const recovering = toTick(game, cue.untilTick);
+    expect(recovering.dummyPass).toBeUndefined();
+    expect(actor(recovering, cue.defender).dummyBite?.startedTick).toBe(fake);
     const after = toTick(game, breakTick);
     expect(after.dummyPass).toBeUndefined();
     expect((actor(after, cue.defender).y - defender.y) * cue.towardY).toBeGreaterThan(1);
@@ -69,6 +74,7 @@ describe('dummy-and-go in ordinary play', () => {
       const fake = toTick(game, fakeTick);
       const cue = fake.dummyPass!;
       expect(cue.bit).toBe(false);
+      expect(fake.players.some(p => p.dummyBite)).toBe(false);
       expect(fake.events).toContainEqual(expect.objectContaining({ kind: 'dummy-pass', detail: 'square' }));
       const contact = toTick(game, contactTick);
       expect(contact.dummyPass).toBeUndefined();

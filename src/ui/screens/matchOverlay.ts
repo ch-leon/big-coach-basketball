@@ -1606,6 +1606,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     bannerWho.textContent = t.who;
     bannerSub.textContent = t.sub;
     banner.dataset.tone = t.tone;
+    banner.classList.toggle('nrl-mo-banner-try', t.head === 'TRY');
     banner.classList.toggle('nrl-mo-banner-long', t.head.length > 6);
     // Restart the slide-in.
     banner.classList.remove('nrl-mo-banner-in');
@@ -2286,6 +2287,11 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-banner-extra { color: var(--nrl-accent); }
 /* A stand happens in open play. Leave the contest in the middle of the pitch visible. */
 @media (orientation: landscape) and (min-width: 540px) {
+  /* Keep takeoff and grounding in view even on a short landscape phone. */
+  .nrl-mo-banner-try {
+    top: calc(12px + var(--nrl-safe-t)); left: auto; right: calc(12px + var(--nrl-safe-r));
+    max-width: calc(100vw - var(--nrl-mo-score-right, 55vw) - var(--nrl-safe-r) - 20px);
+  }
   .nrl-mo-banner[data-tone="stand"] {
     top: calc(12px + var(--nrl-safe-t)); left: auto; right: calc(12px + var(--nrl-safe-r)); height: auto; min-height: 56px; padding: 2px 0;
     max-width: calc(100vw - var(--nrl-mo-score-right, 55vw) - var(--nrl-safe-r) - 20px);

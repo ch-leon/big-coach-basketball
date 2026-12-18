@@ -526,6 +526,7 @@ export abstract class LiveBase {
         steppedOn: -1,
         jink: null,
         visualStep: null,
+        visualMiss: null,
         target: { x: MID_X, y: MID_Y },
         through: false,
         subFor: null,
@@ -687,6 +688,25 @@ export abstract class LiveBase {
     if (this.coverId && p?.id === this.coverId && p.side === this.observing)
       this.events[this.events.length-1]!.playerId = p.id;
   }
+  /** Preserve the approach before lock() zeroes velocity. No contest or random draws here. */
+  protected recordMiss(move: 'step' | 'fend', c: Player, d: Player): void {
+    const v = d.body.vel;
+    const approach = Math.hypot(v.x, v.y) > .3 ? v : d.body.heading;
+    const consecutive = this.players.some(p => {
+      const last = p.visualMiss;
+      return last && last.carrier.side === c.side && last.carrier.who === c.key &&
+        last.tick >= c.catchTick && this.tick - last.tick <= 40;
+    });
+    d.visualMiss = {
+      move, tick: this.tick, x: d.body.pos.x, y: d.body.pos.y,
+      approachX: approach.x, approachY: approach.y,
+      runX: c.body.heading.x, runY: c.body.heading.y,
+      carrier: { side: c.side, slot: c.slot, who: c.key },
+      speed: Math.hypot(c.body.vel.x, c.body.vel.y),
+      special: !!this.events[this.events.length - 1]?.trait, consecutive,
+    };
+  }
+
   protected tagFinish(kind: 'step' | 'fend' | 'break-tackle', c: Player, t: Player): void {
     if (c.side === this.observing && c.id && t.id)
       this.events[this.events.length - 1]!.missionPlay = {skill:'finisher',kind,actorId:c.id,defenderId:t.id};

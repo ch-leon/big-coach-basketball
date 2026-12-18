@@ -8,7 +8,7 @@ import { uniform } from '../../../src/labs/art/trial/frame';
 import { hold, type TrialContactPose } from '../../../src/labs/art/trial/hold';
 import type { ContactPlayer } from '../../../src/match/core/snapshot';
 import type { ContactAnimation } from '../../../src/match/view/contactAnimation';
-import { BUMP_TICKS, contactLayout, type ContactLayout } from '../../../src/match/view/contactLayout';
+import { contactLayout, type ContactLayout } from '../../../src/match/view/contactLayout';
 
 const home = uniform('home', 'first', buildKit(0x263363, 0xdb1071, 'v'), { ...appearanceFor('first', 'prop'), stature: 1 });
 const away = uniform('away', 'second', buildKit(0x5f1925, 0xeeeeee, 'hoops'), { ...appearanceFor('second', 'winger'), stature: -1 });
@@ -38,50 +38,6 @@ function pixels(pose: TrialContactPose, left: boolean, ball = true) {
 }
 
 describe('88 px trial contact finishes', () => {
-  it.each([false, true])('drives out of recorded breaks and rocks defenders off with left=%s', left => {
-    for (const id of ['bump', 'break'] as const) {
-      const start = id === 'bump' ? 12 : 29;
-      const frame = (tick: number) => {
-        const state = contactCaseAt(id, (tick + .01) / 20).state!;
-        const points = caseSnapshot(id, tick).players.map(player => ({
-          player: { ...player, who: player.who! }, x: 400 + (player.x - 50) * (left ? -17 : 17), y: 300 + (player.side === 'away' ? player.slot : 0),
-        }));
-        return { state, raw: state && contactLayout(state, points, left) };
-      };
-      if (id === 'break') {
-        const { state, raw } = frame(start - 1);
-        expect(stage(raw!, state, left).pose.finish).toBeUndefined();
-      }
-      const { state, raw } = frame(start + 2);
-      const layout = stage(raw!, state, left);
-      const { finish, ...withoutFinish } = layout.pose;
-      expect(finish?.kind).toBe('break');
-      expect(layout.feet).toBe(raw!.feet);
-      const baseline = standContact(layout.pose, look);
-      const picture = pairPose(layout.pose, wear, 88);
-      expect(pairPose(layout.pose, wear, 44)).toEqual(baseline);
-      planted(picture.carrier, baseline.carrier);
-      expect(picture.ball).toEqual(baseline.ball);
-      expect(picture.owner).toBe(state.contact.carrier);
-      expect(picture.carrier.pose.shoulder[0] - baseline.carrier.pose.shoulder[0]).toBeGreaterThan(3);
-      expect(picture.carrier.arms[0]!.hand[1]).toBeLessThan(picture.carrier.pose.shoulder[1]);
-      expect(picture.defenders).toHaveLength(state.joined.length);
-      picture.defenders.forEach((defender, i) => {
-        const prior = baseline.defenders[i]!;
-        planted(defender, prior);
-        expect(defender.arms.map(a => a.hand)).toEqual(prior.arms.map(a => a.hand));
-        const side = Math.sign(prior.pose.shoulder[0] - baseline.carrier.pose.shoulder[0]);
-        expect((defender.pose.shoulder[0] - prior.pose.shoulder[0]) * side).toBeGreaterThan(0);
-      });
-      const sprite = pixels(layout.pose, left);
-      expect(pixelDifference(sprite, pixels(withoutFinish, left))).toBeGreaterThan(200);
-      expect(pixelDifference(sprite, pixels(layout.pose, left, false))).toBeGreaterThan(12);
-      const last = frame(start + BUMP_TICKS - 1);
-      expect(stage(last.raw!, last.state, left).pose.finish).toBeUndefined();
-      expect(frame(start + BUMP_TICKS).raw).toBeNull();
-    }
-  });
-
   it.each([false, true])('counterbalances the offload while preserving the shared launch with left=%s', left => {
     const bump = contactCaseAt('bump', .61).state!;
     const carrier = bump.contact.carrier, defender = bump.contact.defenders[0]!;
@@ -127,7 +83,8 @@ describe('88 px trial contact finishes', () => {
   });
 });
 
-describe.each(['dominant', 'steal'] as const)('88 px %s at the award', id => {
+describe('88 px steal at the award', () => {
+  const id = 'steal';
   function frame(tick: number, left: boolean, variation: number) {
     const state = contactCaseAt(id, (tick + .01) / 20, variation).state;
     if (!state) return;
@@ -146,23 +103,18 @@ describe.each(['dominant', 'steal'] as const)('88 px %s at the award', id => {
       const before = standContact(pose, look);
       const after = pairPose(pose, wear, 88);
       expect(pairPose(pose, wear, 44)).toEqual(before);
-      expect(after.owner).toEqual(id === 'steal' ? before.defenders[0]!.player : before.carrier.player);
+      expect(after.owner).toEqual(before.defenders[0]!.player);
       expect(after.ball).toEqual(before.ball);
       planted(after.carrier, before.carrier);
       planted(after.defenders[0]!, before.defenders[0]!);
       expect(after.defenders[0]!.arms.map(a => a.hand)).toEqual(before.defenders[0]!.arms.map(a => a.hand));
-      const { finish, ...base } = pose;
+      const { finish: _, ...base } = pose;
       expect(pixelDifference(pixels(pose, left), pixels(base, left))).toBeGreaterThan(50);
       expect(pixelDifference(pixels(pose, left), pixels(pose, left, false))).toBeGreaterThan(10);
-      if (finish?.kind === 'dominant') {
-        expect(after.carrier.tilt).toBeLessThan(before.carrier.tilt);
-        expect(frame(19, left, variation)!.finish).toBeUndefined();
-      } else {
-        expect(after.carrier.arms).toHaveLength(2);
-        const last = frame(15, left, variation)!;
-        expect(pairPose(last, wear, 88).defenders).toEqual(standContact(last, look).defenders);
-        expect(frame(16, left, variation)).toBeUndefined();
-      }
+      expect(after.carrier.arms).toHaveLength(2);
+      const last = frame(15, left, variation)!;
+      expect(pairPose(last, wear, 88).defenders).toEqual(standContact(last, look).defenders);
+      expect(frame(16, left, variation)).toBeUndefined();
       expect(frame(13, left, variation)).toEqual(pose);
     }
   });

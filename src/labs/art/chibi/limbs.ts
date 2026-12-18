@@ -37,7 +37,7 @@ export function distant(c: Colour) {
 }
 
 // Cleats are a separate rigid piece. Toe tips, instep, eyelets and a studded outsole.
-function boot(b: PixelBuffer, at: P, angle: number, col: Colour, left = false) {
+export function boot(b: PixelBuffer, at: P, angle: number, col: Colour, left = false) {
   const rotate = turn(at, angle);
   const { f, g, l, r } = tools(b, 0, 0, left ? (x, y) => rotate(-x, y) : rotate);
   const [deep, shade, base, light, glint] = col.boot;
@@ -113,6 +113,7 @@ export interface Leg {
   angle: number;
   left?: boolean;
   rear?: true;
+  sockOnly?: boolean;
 }
 export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: boolean) {
   const { skin: s, sock: j, hoop: t, pipe: w, pants: p } = col;
@@ -175,7 +176,11 @@ export function leg(b: PixelBuffer, l: Leg, col: Colour, a: ChibiLook, front: bo
     q.r(col.top[1], 2, 6, 3, 1);
     q.r(col.trim[2], 3, 7, 2);
   }
-  if (l.rear) rearBoot(b, l.ankle, l.angle, col);
+  if (l.sockOnly) {
+    const { g, f } = tools(b, 0, 0, turn(l.ankle, l.angle));
+    g(col.sock[1], ink, -6,-4, 4,-4, 6,-1, 14,1, 15,5, 12,7, -5,6);
+    f(col.sock[3], -5,-4, 3,-4, 5,0, 13,2, 13,4, 0,4, -5,2);
+  } else if (l.rear) rearBoot(b, l.ankle, l.angle, col);
   else boot(b, l.ankle, l.angle, col, l.left);
 }
 

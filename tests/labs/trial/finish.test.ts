@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildKit } from '../../../src/art/match/kit';
 import { appearanceFor, FOOT } from '../../../src/art/prototype/player';
-import { CornerView, finishPicture } from '../../../src/labs/art/trial/finish';
+import { CornerView, finishPicture, TRY_LANDING, tryDiveTravel } from '../../../src/labs/art/trial/finish';
 import { drawFrame, frameKey, hand, uniform } from '../../../src/labs/art/trial/frame';
 import { matchPose, type PitchPicture, substep } from '../../../src/labs/art/trial/pose';
 import { overlap, type Surface } from '../../../src/labs/art/trial/sight';
@@ -18,11 +18,11 @@ const snap: Snapshot = { tick: 400, label: 'Try', events: [], phase: { kind: 'tr
 const reactions = ['point', 'celebrate', 'fistPump', 'kneeSlide'] as const;
 type Reaction = typeof reactions[number];
 
-function scored(age: number, left = false, cheer: Reaction = 'point', runner = player) {
+function scored(age: number, left = false, cheer: Reaction = 'point', runner = player, reduced = false, visualAge = age) {
   const p: PitchPicture = { action: age < 10 ? 'dive' : age < 20 ? 'tryRise' : cheer,
     frame: age < 20 ? Math.floor(age % 10 * .6) : Math.min(5, Math.floor((age - 20) / 3)),
     who: 'A', left, facing: left ? 'back' : 'front', possession: true };
-  return finishPicture(p, { ...runner, x: left ? 0 : 60 }, { ...snap, tick: 400 + age });
+  return finishPicture(p, { ...runner, x: left ? 0 : 60 }, { ...snap, tick: 400 + age }, 1, reduced, 400 + visualAge);
 }
 
 describe('a try belongs to the awarded scorer', () => {
@@ -68,6 +68,46 @@ describe('a try belongs to the awarded scorer', () => {
     }
   });
 
+  it('leaves turf fully extended before its grounded slide slows into the rise', () => {
+    for (const left of [false, true]) {
+      const pose = (age: number) => matchPose(who.look, scored(age, left), 0);
+      expect(scored(5, left).lift).toBe(6);
+      expect(scored(TRY_LANDING, left).lift).toBe(0);
+      const reach = pose(6);
+      expect(reach.near.ankle[1]).toBeLessThan(FOOT * 4 - 20);
+      expect(reach.far.ankle[1]).toBeLessThan(FOOT * 4 - 20);
+      expect(reach.centre[1] + 11).toBeLessThan(FOOT * 4 - 20);
+      expect(reach.centre[0] - reach.near.ankle[0]).toBeGreaterThan(130);
+      expect(reach.carry.wrist[0] - reach.carry.shoulder[0]).toBeGreaterThan(30);
+      for (let age = TRY_LANDING; age <= 13; age++) {
+        expect(pose(age).centre[1] + 11).toBe(FOOT * 4);
+        expect(pose(age).carry.wrist[1]).toBeLessThan(pose(age).centre[1]);
+      }
+      expect(pose(15).near.knee[0]).toBeGreaterThan(pose(15).hip[0]);
+      expect(pose(15).centre[1]).toBeLessThan(pose(13).centre[1]);
+    }
+    const travel = Array.from({ length: 15 }, (_, age) => tryDiveTravel(age));
+    expect(travel[0]).toBe(0);
+    for (let age = TRY_LANDING + 2; age <= 13; age++) {
+      expect(travel[age]! - travel[age - 1]!).toBeLessThan(travel[age - 1]! - travel[age - 2]!);
+    }
+    expect(travel[13]).toBe(travel[14]);
+    expect(travel[13]).toBe(tryDiveTravel(20));
+  });
+
+  it('samples half ticks between simulation beats and retains the old motion in reduced mode', () => {
+    const interpolated = scored(7, false, 'point', player, false, 6.7);
+    const pose = (p: PitchPicture) => matchPose(who.look, p, 0);
+    expect(interpolated.scoreAge).toBe(6.5);
+    expect(pose(interpolated).centre[1]).toBeGreaterThan(pose(scored(6)).centre[1]);
+    expect(pose(interpolated).centre[1]).toBeLessThan(pose(scored(7)).centre[1]);
+    const reduced = scored(7, false, 'point', player, true, 6.7);
+    expect(reduced.scoreAge).toBe(7);
+    expect(reduced.reducedDive).toBe(true);
+    expect(frameKey(who, reduced, 0, 88)).not.toBe(frameKey(who, scored(7), 0, 88));
+    expect(pose(reduced).centre[1] + 11).toBe(FOOT * 4);
+  });
+
   it('keeps a two-handed take through the turn when a chip lands inside the in-goal', () => {
     const caught = { ...player, x: -1.6, caughtTick: 397, aerialCatchTick: 397 };
     for (const dir of [1, -1]) {
@@ -89,7 +129,9 @@ describe('a try belongs to the awarded scorer', () => {
     for (const left of [false, true]) {
       const pixels = (age: number, cheer: Reaction = 'point') => drawFrame(who, scored(age, left, cheer), 0, size).data;
       const same = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.every((v, i) => v === b[i]);
-      expect(same(pixels(9), pixels(10))).toBe(true);
+      expect(same(pixels(9), pixels(10))).toBe(false);
+      const reduced = (age: number) => drawFrame(who, scored(age, left, 'point', player, true), 0, size).data;
+      expect(same(reduced(9), reduced(10))).toBe(true);
       const standing = pixels(19);
       for (const cheer of reactions) expect(same(standing, pixels(20, cheer)), cheer).toBe(true);
       const silhouettes = reactions.map(cheer => pixels(29, cheer).filter((_, i) => i % 4 === 3).join(','));

@@ -1,3 +1,5 @@
+import { drawMiss, MISS_WIDTH, MISS_HEIGHT } from './missEffects';
+import type { MissFrame } from './miss';
 import type Phaser from 'phaser';
 import { PixelBuffer } from '../../../art/pixel';
 import { CONTACT_H, CONTACT_W } from '../../../art/prototype/contact';
@@ -86,6 +88,14 @@ export class Tiles {
     if (tile.last === key) return tile.key;
     this.primer?.request({ person, picture: p, half, epoch: this.frames.epoch, size: this.size });
     return this.submit(tile, key, () => drawFrame(person, p, half, this.size, this.heads));
+  }
+
+  // Only simultaneous misses need separate wide canvases, regardless of who missed.
+  miss(index: number, person: Uniform, m: MissFrame) {
+    const tile = this.tile('miss-' + index, MISS_WIDTH, MISS_HEIGHT);
+    const key = JSON.stringify(['miss', person.id, m.reaction, m.highlight, m.frame, m.back, m.fend, m.back && m.left]);
+    if (tile.last === key) return tile.key;
+    return this.submit(tile, key, () => drawMiss(person, m));
   }
 
   pair(layout: ContactLayout, wearer: Wearer, facing: 'front' | 'back') {
