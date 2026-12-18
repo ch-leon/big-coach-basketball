@@ -16,6 +16,10 @@ On 792 sample frames, the indexed cache retained the same bytes. Median encoding
 
 The performance driver checks whether News is already open, follows the actual answered event ID through chains of choices and returns to the grounds for weekly notices. Keep the existing limits. Confirm the full throttled run and physical phone experience before release. See [#1620](https://github.com/ch-leon/nrl-sim/issues/1620).
 
+The second pass draws the base diamonds and their edges into one 1952 × 976 canvas per Grounds scene. The uncompressed image is about 7.3 MiB before browser or GPU copies. It is reused on layout changes and released at shutdown. The separate entrance road remains in place. A touch Chromium comparison at 844 × 390 reduced the number of floor and road images from 992 to 26 with identical full-resolution pixels. Across 44 frame intervals the time fell from 1.40 s to 1.05 s. The throttled three-second grounds sample rose from 12 to 18 fps. Neither is a physical device result.
+
+The opening revision 41 fixture can stop its match clock at 00:35 for a try and conversion. Separate driver taps sometimes consumed the first five seconds of play before the 15-second sample. Select the speed in one browser task. Retain the same runner speed, elapsed time, paused state and clock checks. No performance limit changes.
+
 ## Original decision and scope
 
 The owner selected the new players and portraits as the default going forward. The integration combines #1588, #1590, #1601, #1602, #1603, #1612 and #1614 on top of main at 6ace9d0e. #1590 already includes #1588. The seven source drafts should be reviewed through the combined change to avoid applying them twice.

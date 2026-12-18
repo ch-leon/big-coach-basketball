@@ -591,6 +591,9 @@ export function createNav(opts: NavOptions = {}): Nav {
   }
 
   function setBadge(id: string, count: number): void {
+    // Repeated state publications can otherwise force layout just to read
+    // the unchanged inbox width. ResizeObserver handles actual size changes.
+    if (id === inboxId && counts.get(id) === count) return;
     counts.set(id, count);
     if (id === inboxId) { paintInbox(); return; }
     paintBadge(id);

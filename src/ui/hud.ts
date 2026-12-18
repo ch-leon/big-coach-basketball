@@ -425,7 +425,8 @@ export function createHud(opts: HudOpts = {}): Hud {
       document.createTextNode(` · S${s.season}`),
     );
     weekEl.setAttribute('aria-label', seasonWeekLabel(s));
-    renderSub(s, renderAdvancing(s));
+    const answer = renderAdvancing(s);
+    if (!advanceSub.hidden) renderSub(s, answer);
   }
 
   /**
