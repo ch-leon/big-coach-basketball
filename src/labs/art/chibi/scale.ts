@@ -11,6 +11,17 @@ export function reduce(source: PixelBuffer, step: 2 | 4): PixelBuffer {
       const first = (y * stride + 4 * x) * step;
       if (step === 2 && !(source.data[first + 3] | source.data[first + 7] |
           source.data[first + stride + 3] | source.data[first + stride + 7])) continue;
+      // Flat kit and skin areas need no nearest-colour search. Preserve the
+      // coverage and tie rules below for edges, shading and transparent pixels.
+      if (step === 2 && source.words && out.words) {
+        const i = first / 4, row = i + source.w;
+        const pixel = source.words[i];
+        if (source.data[first + 3] === 255 && pixel === source.words[i + 1] &&
+            pixel === source.words[row] && pixel === source.words[row + 1]) {
+          out.words[y * out.w + x] = pixel;
+          continue;
+        }
+      }
       let n = 0, red = 0, green = 0, blue = 0;
       for (let j = 0; j < step; j++) {
         for (let i = 0; i < step; i++) {

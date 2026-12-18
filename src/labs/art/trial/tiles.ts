@@ -58,12 +58,12 @@ export class Tiles {
 
   constructor(private readonly scene: Phaser.Scene, readonly size: Size, private readonly options: TrialOptions) {
     this.registry = new MatchArtRegistry(scene);
-    // The experiment borrows from the frame allowance. Never increase the
-    // total payload or entry cap, even when the lab forces a tiny cache.
+    // Heads borrow from the frame allowance, including when the lab sets a tiny cache.
     const reuse = size === 88 && options.reuseHeads && !options.direct;
-    const items = reuse ? Math.min(48, Math.floor(options.items / 4)) : 0;
-    const bytes = reuse ? Math.min(items * 60 * 64 * 4, Math.floor(options.bytes / 8)) : 0;
-    if (items && bytes) this.heads = new FrameStore(items, bytes);
+    const headBytes = 60 * 64 * 4;
+    const items = reuse ? Math.min(48, Math.floor(options.items / 4), Math.floor(options.bytes / (8 * headBytes))) : 0;
+    const bytes = items * headBytes;
+    if (items) this.heads = new FrameStore(items, bytes);
     this.frames = new FrameStore(options.items - items, options.bytes - bytes);
     if (options.warm && !options.direct) this.primer = new Primer(this.frames);
   }
@@ -72,7 +72,7 @@ export class Tiles {
     if (this.closed) throw new Error('The match art has been released');
     let tile = this.slots.get(slot);
     if (!tile) {
-      const key = this.registry.texture('lab-chibi-' + slot, new PixelBuffer(width, height));
+      const key = this.registry.canvas('lab-chibi-' + slot, width, height);
       if (!this.scene.textures.exists(key)) throw new Error('No canvas available for the trial');
       const canvas = this.scene.textures.get(key) as Phaser.Textures.CanvasTexture;
       const image = canvas.getContext().createImageData(width, height);

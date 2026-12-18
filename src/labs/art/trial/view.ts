@@ -97,6 +97,7 @@ class Drawing {
   private trials = 0;
   private unavailable = 0;
   private reason = 'game';
+  get renderReason(): string { return this.reason; }
   tiles: Tiles | null = null;
   readonly players: Record<Side, ActorView[]>;
 

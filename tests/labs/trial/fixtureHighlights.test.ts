@@ -36,7 +36,9 @@ it('rebuilds a naturally selected tackle bag on seek and respects reduced motion
     try {
       miss.mockClear();
       view.draw(frame, frame, 1);
-      expect(view.drawing.report().reason).toBe('trial');
+      const report = view.drawing.report();
+      expect(report.reason).toBe('trial');
+      expect(report.heads?.misses).toBeGreaterThan(0);
       return miss.mock.calls.map(([, , m]) => m).find(m => m.reaction === 'airWrap');
     } finally {
       view.drawing.dispose(false);

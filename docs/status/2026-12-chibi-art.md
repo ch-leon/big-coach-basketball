@@ -8,6 +8,14 @@ The [approved match reactions](../plans/2026-12-chibi-art-and-animation.md#excep
 
 A fresh club in touch-emulated Chromium at 844 × 390 reached the first league fixture, recorded the result and restored its squad on reload. The fixture test seeks into a naturally selected dummy, checks reduced motion and recreates the same animation after a second seek. Physical phone testing at ×1 and ×2 remains open.
 
+## Phone performance and integration · 18 December 2026
+
+[PR #1622](https://github.com/ch-leon/nrl-sim/pull/1622) keeps the approved 88 px poses. Regular fixtures can reuse up to 46 heads within the same total cache allowance. A new canvas receives its first drawing without a separate transparent upload. The original player textures are created only on fallback. Returning to the same fallback pose restores the texture without uploading it again.
+
+On 792 sample frames, the indexed cache retained the same bytes. Median encoding took 94 ms instead of 144 ms and decoding took 8 ms instead of 16 ms for the batch. Head reuse reduced drawing time from 934 ms to 854 ms in a separate Node comparison. These measure painting work alone. They do not predict phone frame rates.
+
+The performance driver checks whether News is already open, follows the actual answered event ID through chains of choices and returns to the grounds for weekly notices. Keep the existing limits. Confirm the full throttled run and physical phone experience before release. See [#1620](https://github.com/ch-leon/nrl-sim/issues/1620).
+
 ## Original decision and scope
 
 The owner selected the new players and portraits as the default going forward. The integration combines #1588, #1590, #1601, #1602, #1603, #1612 and #1614 on top of main at 6ace9d0e. #1590 already includes #1588. The seven source drafts should be reviewed through the combined change to avoid applying them twice.

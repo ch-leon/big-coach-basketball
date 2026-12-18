@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { kitFromColors } from '../../src/art/match/kit';
-import { PlayerFrameCache, FRAME_CACHE_SIZE } from '../../src/scenes/matchPlayers';
+import { MatchActor, PlayerFrameCache, FRAME_CACHE_SIZE } from '../../src/scenes/matchPlayers';
 import type { PlayerPicture } from '../../src/match/view/playerPicture';
 
 const kit = kitFromColors(['#f4d03f', '#1a1a2e'], 'player');
@@ -67,4 +67,37 @@ describe('PlayerFrameCache', () => {
     expect(new PlayerFrameCache(kits).capacity).toBe(FRAME_CACHE_SIZE);
     expect(FRAME_CACHE_SIZE).toBeGreaterThan(465);
   });
+});
+
+it('allocates the fallback once, even after the fixture restores the blank sprite', () => {
+  const frames = new PlayerFrameCache(kits);
+  let uploads = 0;
+  const texture = {
+    getContext: () => ({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData() { uploads++; },
+    }),
+    refresh() {},
+  };
+  const stub = {
+    textures: { get: () => texture },
+    add: {
+      sprite: (_x: number, _y: number, key: string) => ({
+        scene: stub, texture: { key }, setTexture(name: string) { this.texture.key = name; return this; },
+        setOrigin() { return this; }, setScale() { return this; }, setFlipX() {}, setY() {},
+      }),
+      image: () => ({ setDepth() { return this; }, setScale() { return this; }, y: 0 }),
+    },
+  };
+  const art = { texture: () => 'ring', canvas: () => 'fallback' };
+  const actor = new MatchActor(stub as unknown as Phaser.Scene, art as unknown as ConstructorParameters<typeof MatchActor>[1],
+    frames, 'home', 0, 'p/1', 'shadow', 0, 'solid', true);
+  expect(uploads).toBe(0);
+  expect(frames.size).toBe(0);
+  actor.paint(pic(2));
+  expect(actor.sprite.texture.key).toBe('fallback');
+  actor.sprite.setTexture('__DEFAULT');
+  actor.paint(pic(2));
+  expect(actor.sprite.texture.key).toBe('fallback');
+  expect(uploads).toBe(1);
 });

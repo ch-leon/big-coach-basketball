@@ -64,7 +64,7 @@ class Canvas {
   private readonly tex: Phaser.Textures.CanvasTexture;
   private readonly img: ImageData;
   constructor(scene: Phaser.Scene, art: MatchArtRegistry, key: string, readonly w: number, readonly h: number) {
-    this.key = art.texture(key, new PixelBuffer(w, h));
+    this.key = art.canvas(key, w, h);
     this.tex = scene.textures.get(this.key) as Phaser.Textures.CanvasTexture;
     this.img = this.tex.getContext().createImageData(w, h);
   }

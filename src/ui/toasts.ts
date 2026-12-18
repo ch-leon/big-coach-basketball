@@ -356,7 +356,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     }
     // Office's tiles sit where the dock lane is: while the sheet is up the toast goes to the top.
     const office = document.querySelector('.nrl-nav-sheet:not([hidden])');
-    const dock = document.querySelector('.nrl-dock')?.getBoundingClientRect();
+    const dock = document.querySelector('.nrl-dock');
     if (!dock || office) {
       setLane('top', '');
       release();
@@ -364,19 +364,20 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       return;
     }
     // Just above the dock; a long info toast left of PLAY WEEK. A list under it keeps room for it.
-    const play = document.querySelector('.nrl-dock-play-group')?.getBoundingClientRect();
+    const hint = shown ? notices.get(shown) : undefined;
+    const long = !!hint && isLongInfo(hint);
+    const play = long ? document.querySelector('.nrl-dock-play-group')?.getBoundingClientRect() : undefined;
     const toastH = shown?.getBoundingClientRect().height ?? 0;
-    const g = dockLane(shown ? notices.get(shown) : undefined, {
+    const g = dockLane(hint, {
       vh: window.innerHeight,
       navH: parseFloat(document.documentElement.style.getPropertyValue(NAV_INSET_VAR)) || 0,
       playLeft: play && play.width > 0 ? play.left : null,
-      dockLeft: dock.left,
+      dockLeft: play && play.width > 0 ? dock.getBoundingClientRect().left : 0,
       toastH,
     });
     setLane('dock', g.left === null ? '' : `left: ${g.left}px; width: ${g.width}px; transform: none; justify-content: flex-start;`);
     // Bottom action bars can't scroll around the toast. Lift those sheets as we do for the install hint.
-    const hint = shown ? notices.get(shown) : undefined;
-    const needsLift = activeScreen()?.hasAttribute('data-screen-action-bar') || (hint && isLongInfo(hint));
+    const needsLift = activeScreen()?.hasAttribute('data-screen-action-bar') || long;
     setLift(needsLift ? toastLiftPx(shown?.getBoundingClientRect().height ?? 0) : 0);
     reserve(g.top);
   };
@@ -400,12 +401,18 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     const queued = lane.childElementCount - 1;
     if (first) {
       const more = first.querySelector('.nrl-toast-more');
-      if (more) more.textContent = queueBadge(queued);
+      const badge = queueBadge(queued);
+      // The timer also renders the lane. Preserve the existing live-region text
+      // node and layout when the queue has not changed.
+      if (more && more.textContent !== badge) more.textContent = badge;
       const n = notices.get(first);
       if (queued > 0 && !(n && isActionToast(n))) left = Math.min(left, TOAST_BUSY_MS);
       // An action that can no longer be taken hides its button (#370).
       const act = first.querySelector<HTMLElement>('.nrl-toast-btn');
-      if (act && n?.action?.enabled) act.hidden = !n.action.enabled();
+      if (act && n?.action?.enabled) {
+        const hidden = !n.action.enabled();
+        if (act.hidden !== hidden) act.hidden = hidden;
+      }
     }
     // Settlement holds notices on the grounds. An open sheet gets its own feedback
     // while it delays the receipt. An Undo's offer timer keeps running while hidden.
@@ -413,8 +420,9 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     // notice behind them would reserve empty space in the middle of the card.
     const weekStartOn = weekStartHolds.has('prologue') || weekStartHolds.has('receipt')
       || (weekStartHolds.has('settlement') && !activeScreen());
-    lane.hidden = !first || rowTaken() || (weekStartOn && !matchOn());
-    if (!lane.hidden) place();
+    const hidden = !first || rowTaken() || (weekStartOn && !matchOn());
+    if (lane.hidden !== hidden) lane.hidden = hidden;
+    if (!hidden) place();
     else {
       release();
       setLift(0);

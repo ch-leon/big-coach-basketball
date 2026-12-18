@@ -528,10 +528,11 @@ export class MatchScene extends Phaser.Scene {
     const looks = castLooks([this.home, this.away]); // each man's build and height by his own position (#643)
     this.playerFrames = new PlayerFrameCache({ home: kits.home, away: kits.away }, looks);
     this.contact = new MatchContactLayer(this, this.art, { home: kits.home, away: kits.away }, looks);
+    const deferPaint = !!this.live && !!this.playerArt;
     for (let i = 0; i < ON_FIELD; i++) {
       const h = this.home.roster?.[i]; const a = this.away.roster?.[i];
-      this.players.home.push(new MatchActor(this, this.art, this.playerFrames, 'home', i, h?.id ?? h?.name ?? `home/${i}`, props.shadow, kits.rings.home, kits.ringStyles.home));
-      this.players.away.push(new MatchActor(this, this.art, this.playerFrames, 'away', i, a?.id ?? a?.name ?? `away/${i}`, props.shadow, kits.rings.away, kits.ringStyles.away));
+      this.players.home.push(new MatchActor(this, this.art, this.playerFrames, 'home', i, h?.id ?? h?.name ?? `home/${i}`, props.shadow, kits.rings.home, kits.ringStyles.home, deferPaint));
+      this.players.away.push(new MatchActor(this, this.art, this.playerFrames, 'away', i, a?.id ?? a?.name ?? `away/${i}`, props.shadow, kits.rings.away, kits.ringStyles.away, deferPaint));
     }
     this.ball = new MatchBall(this, props.ball, props.ballShadow, lighting);
     this.officials = new MatchOfficials(this, this.art, {

@@ -8,6 +8,22 @@ const pair = (w: number, h: number) => [new PaintBuffer(w, h), new PixelBuffer(w
 const same = (a: { data: Uint8ClampedArray }, b: { data: Uint8ClampedArray }) => expect([...a.data]).toEqual([...b.data]);
 
 describe('PaintBuffer parity with PixelBuffer', () => {
+  it('accepts offset buffers and clips translucent blits on both paths', () => {
+    const src = new PaintBuffer(6, 5);
+    src.fillRect(0, 0, 5, 4, 0x0f5aae);
+    src.set(5, 4, 0xee2200, .4);
+    for (const offset of [1, 4]) {
+      const a = new PaintBuffer(5, 5, new Uint8ClampedArray(new ArrayBuffer(104), offset, 100));
+      const b = new PixelBuffer(5, 5);
+      for (const out of [a, b]) {
+        out.fillRect(0, 0, 5, 5, 0x135724);
+        out.blit(src, -2, 0);
+        out.blit(src, 3.5, -2.5);
+      }
+      same(a, b);
+    }
+  });
+
   it('matches outline for sparse, edge, partial-alpha, and 1px shapes', () => {
     for (const [w, h, pixels] of [
       [5, 4, [[0, 0, 0xffffff, 1], [4, 3, 0x123456, 0.4], [2, 1, 0xff0000, 0.2]]],
