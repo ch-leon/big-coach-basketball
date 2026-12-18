@@ -3,18 +3,20 @@ import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // tests/qa/soak.test.ts — a small slice of the headless soak (npm run soak runs the full
 // 5 seasons × 20 seeds): whole seasons through every system with the invariant checks,
 // and old saves of every version migrating and playing on.
-import { describe, it, expect, onTestFinished } from 'vitest';
+import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import {
   runSoak, checkState, nonFinitePaths, duplicatePlayers, asOldSave, OLD_VERSIONS, gapSample, bestNineMean, summariseSeasons,
   classifyReason, emptyTally, tallyNet, FINANCE_LINES, NEAR_RIVALS, nearestRivals, recordAgainst, advanceWeekAsTapped, registerAllSystems,
   styleTable, styleMixOf, levelWinRates, fieldedTable, offTheLevelMean, nineShape, shapeTable, attackVsDefence, type NineShape, type SeasonSample, type SoakResult, type StyleGame,
 } from '../../src/qa/soak';
+import { earnMoney } from '../../src/data/club';
 import { FINANCE_STARTING_CASH, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
 import { SEASON_ROUNDS, SQUAD_CAP } from '../../src/config';
 import { getState, setState, type Fixture, type GameState } from '../../src/core/state';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { migrateState } from '../../src/core/save';
-import { advanceWeek, weekHeld, withFastForward } from '../../src/core/time';
+import { bus } from '../../src/core/events';
+import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
 import { applyTuning } from '../../src/match/league/tuning';
 import { weeklyProduction } from '../../src/data/facility';
 import { leaguePersonaMarkdown, runLeaguePersona } from '../../src/qa/personas/league';
@@ -32,6 +34,32 @@ describe('soak checks', () => {
     expect(checkState(s)).toEqual([]);
     const dupe = { ...s, freeAgents: [...s.freeAgents, s.squad[0]!] };
     expect(duplicatePlayers(dupe)).toEqual([s.squad[0]!.id]);
+  });
+
+  it('resets finance bookkeeping without dropping other QA listeners', () => {
+    bus.clear();
+    onTestFinished(() => {
+      bus.clear();
+      clearTickHooks();
+      clearSeasonHooks();
+    });
+    createNewGame('Repeat registration', 3);
+    initLeague(getState());
+
+    const payment = { delta: 150, reason: 'grant', balance: getState().money + 150 };
+    const observePayment = vi.fn();
+    bus.on('money:changed', observePayment);
+    registerAllSystems();
+    registerAllSystems();
+    earnMoney(150, 'grant');
+    expect(getState().finance[0]!.grant).toBe(150);
+    expect(observePayment).toHaveBeenCalledTimes(1);
+    expect(observePayment).toHaveBeenCalledWith(payment);
+
+    bus.clear();
+    registerAllSystems();
+    earnMoney(150, 'grant');
+    expect(getState().finance[0]!.grant).toBe(300);
   });
 
   it('every pre-v24 save version requires a new career', () => {
