@@ -482,7 +482,18 @@ export function openCardPick(grant?: number): HTMLElement | null {
         actions.append(manage);
       }
       const action = decree ? 'Adopt' : face?.upgrade ? 'Upgrade' : 'Take';
-      const take = cardAction(action, () => { if (face) choose(face.index, false, undefined, face.selectionKey); }, face ? face.takeRefusal : noSelection, true);
+      const review = (face: CardFaceView): void => {
+        const current = getState();
+        const currentFace = cardOfferView(current, showing).cards.find(card => card.index === face.index && card.selectionKey === face.selectionKey);
+        if (!currentFace || currentFace.refusal) { render(); return; }
+        openCardPlayReview(current, currentFace, id => playPickCard(current, face.index, id, showing),
+          id => choose(face.index, true, id, face.selectionKey), screen, faces.get(face.index));
+      };
+      const take = cardAction(action, () => {
+        if (!face) return;
+        if (decree && face.targets) review(face);
+        else choose(face.index, false, undefined, face.selectionKey);
+      }, face ? face.takeRefusal : noSelection, true);
       if (face) {
         take.setAttribute('data-card-choice', String(face.index));
         take.setAttribute('aria-label', `${action} ${face.title}`);
@@ -490,13 +501,8 @@ export function openCardPick(grant?: number): HTMLElement | null {
       if (!decree) {
         const play = cardAction('Play now', () => {
           if (!face) return;
-          if (face.targets || face.kind === 'player') {
-            const current = getState();
-            const currentFace = cardOfferView(current, showing).cards.find(card => card.index === face.index && card.cardId === face.cardId);
-            if (!currentFace || currentFace.refusal) { render(); return; }
-            openCardPlayReview(current, currentFace, id => playPickCard(current, face.index, id, showing),
-              id => choose(face.index, true, id, face.selectionKey), screen, faces.get(face.index));
-          } else choose(face.index, true, undefined, face.selectionKey);
+          if (face.targets || face.kind === 'player') review(face);
+          else choose(face.index, true, undefined, face.selectionKey);
         }, face ? face.refusal : noSelection);
         if (face) {
           play.setAttribute('data-card-play-now', String(face.index));

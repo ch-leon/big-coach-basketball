@@ -1,6 +1,8 @@
 import { STAT_MAX } from '../config';
 import type { Fixture, GameState, PlayerStats, Position } from '../core/state';
-import { CARD_WEEK, cardDefById, type DecreeId } from '../data/cards';
+import { CARD_WEEK, type DecreeId } from '../data/cards';
+import { cardFor } from '../data/rogueliteDeck';
+import { decreeChanges } from './rogueliteDecrees';
 import { isBasePlayId, PLAYS_BY_ID, type PlayId } from '../data/plays';
 import { LINEUP_SLOTS, resolveLineup, type Selection } from './lineup';
 import { awayPlayerIds } from './playerAssignments';
@@ -8,15 +10,16 @@ import { validPlays } from './playbook';
 
 const MIDDLE_POSITIONS: ReadonlySet<Position> = new Set(['prop', 'second-row', 'lock', 'hooker']);
 
-export function currentDecree(state: Pick<GameState, 'cardWeek' | 'season'>): DecreeId | undefined {
+export function currentDecree(state: Pick<GameState, 'cardWeek' | 'season' | 'roguelite' | 'pack'>): DecreeId | undefined {
   const decree = state.cardWeek?.decree;
-  const def = decree?.season === state.season ? cardDefById(decree.id) : undefined;
+  const def = decree?.season === state.season ? cardFor(state, decree.id) : undefined;
   return def?.kind === 'decree' ? def.id : undefined;
 }
 
 export interface CardSheetBonuses {
   ratingByPlayer: ReadonlyMap<string, number>;
   strengthByPlayer: ReadonlyMap<string, number>;
+  changesByPlayer?: ReadonlyMap<string, Partial<PlayerStats>>;
   attack: number;
   plays: PlayId[];
   /** Part of every player's rating budget used by the levelled play effects. */
@@ -29,6 +32,12 @@ export function withCardPlayerBonuses(stats: PlayerStats, id: string, bonus: Car
   const adjusted = { ...stats };
   for (const stat of Object.keys(adjusted) as (keyof PlayerStats)[]) adjusted[stat] = Math.min(STAT_MAX, adjusted[stat] + rating);
   adjusted.strength = Math.min(STAT_MAX, adjusted.strength + strength);
+  const changes = bonus.changesByPlayer?.get(id);
+  if (changes) {
+    for (const stat of Object.keys(changes) as (keyof PlayerStats)[]) {
+      adjusted[stat] = Math.max(1, Math.min(STAT_MAX, adjusted[stat] + changes[stat]!));
+    }
+  }
   return adjusted;
 }
 
@@ -84,5 +93,24 @@ export function cardSheetBonuses(state: GameState, fixture: Fixture | undefined,
   };
   picked.starters.forEach((p, i) => { if (p) add(p.id, LINEUP_SLOTS[i]!, false); });
   picked.bench.forEach(p => add(p.id, p.position, true));
-  return { ratingByPlayer, strengthByPlayer, attack, plays: levelled, playRating };
+  const bonus: CardSheetBonuses = { ratingByPlayer, strengthByPlayer, attack, plays: levelled, playRating };
+  if (decree && state.roguelite && !fixture?.unplayed) {
+    const changes = decreeChanges(state, decree, picked, cw.decree?.playerId);
+    if (typeof changes !== 'string' && changes.length) {
+      const changesByPlayer = new Map<string, Partial<PlayerStats>>();
+      for (const { player, stats } of changes) {
+        let room = playerBudget - (ratingByPlayer.get(player.id) ?? 0) - (strengthByPlayer.get(player.id) ?? 0);
+        const capped: Partial<PlayerStats> = {};
+        // Split the remaining points in printed order. A cost never frees up bonus points.
+        for (const stat of Object.keys(stats) as (keyof PlayerStats)[]) {
+          const delta = Math.min(stats[stat]!, room);
+          room -= Math.max(0, delta);
+          capped[stat] = delta;
+        }
+        changesByPlayer.set(player.id, capped);
+      }
+      bonus.changesByPlayer = changesByPlayer;
+    }
+  }
+  return bonus;
 }

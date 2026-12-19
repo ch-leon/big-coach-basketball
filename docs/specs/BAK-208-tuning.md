@@ -2287,6 +2287,26 @@ revision 9 includes the read. Ported from [draft PR #755](https://github.com/ch-
 | `live.centreClearanceM` | 1.7 m | Minimum lateral room at each projected defender along the run, including defenders up to this distance beyond the target. |
 | `live.centreDriftM` | 3.2 m | Infield shift on the inside cut. The outside run adds only the width needed to clear the projected defender by the clearance plus half a body radius. |
 
+## Roguelite Decrees (#1294)
+
+Initial values from #1294, adopted 12 December 2026 for eligible new Roguelite
+careers. `STRATEGY` in `src/data/rogueliteDecrees.ts` affects the resolved Nines
+sheet only. Positive changes spend the remaining `CARD_WEEK.SHEET_BONUS_CAP`
+(eight per player) in printed order after levelled plays and existing buffs.
+Costs grant no extra room. Sheet stats stay in 1–100. The shared match engine
+and permanent player stats are unchanged.
+
+| Rule | Trigger at kick-off | Change |
+|---|---|---|
+| Entertaining Footy | Expansive and Playmaker at halfback | Starting centres and wingers get +3 handling and −1 strength. |
+| Youth Revolution | Three or more starters aged 21 or under | Each qualifying starter gets +2 Footy IQ. |
+| Super Sub | The nominated player is on the bench | Only he gets +5 speed and +3 strength. |
+| One Last Dance | The nominated player aged 30+ starts | +4 stamina and +2 Footy IQ. Add 5 weekly fatigue when that played start is committed. |
+
+The Decree draw checks the available personnel. The coach can change the
+formation and tactics afterwards. Nominations use player IDs and last to
+season close even if the nominee leaves. See `tests/systems/rogueliteDecrees.test.ts`.
+
 ## Card week one-match boosters (#874)
 
 | Value | Default | Meaning |

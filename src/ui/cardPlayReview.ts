@@ -36,7 +36,8 @@ export function openCardPlayReview(
   const signing = targeting ? null : preview();
   const upgrading = signing !== null && typeof signing !== 'string' && !signing.joined;
   const playerName = face.player?.name ?? face.title;
-  const title = targeting ? `Play ${face.title}` : upgrading ? `Upgrade ${playerName}` : `Sign ${playerName}`;
+  const adopting = face.kind === 'decree';
+  const title = adopting ? `Adopt ${face.title}` : targeting ? `Play ${face.title}` : upgrading ? `Upgrade ${playerName}` : `Sign ${playerName}`;
   const heading = el('h2', { text: title, attrs: { id: 'nrl-card-review-title', tabindex: '-1' } });
   const content = el('div', { class: 'nrl-pick-scroll nrl-card-review-content' });
   const message = el('div', { class: 'nrl-card-review-message', attrs: { role: 'status' } });
@@ -76,15 +77,16 @@ export function openCardPlayReview(
   const controls = new Map<string, HTMLButtonElement>();
 
   if (targeting) {
-    const prompt = 'Tap a player to see what the card does.';
+    const prompt = adopting ? 'Nominate one player for the rest of the season.' : 'Tap a player to see what the card does.';
+    if (adopting) content.append(el('p', { class: 'nrl-card-review-note', text: face.effect }));
     const select = (id: string, label: string, refusal: string | null, name: string): void => {
       selectedId = refusal ? undefined : id;
       for (const [key, tile] of controls) tile.setAttribute('aria-pressed', String(key === id));
       confirm.disabled = !!refusal;
-      confirm.textContent = refusal ? 'Play card' : `Play on ${name}`;
+      confirm.textContent = adopting ? refusal ? 'Adopt' : `Nominate ${name}` : refusal ? 'Play card' : `Play on ${name}`;
       message.replaceChildren(refusal ? cardProblem(refusal) : el('span', { text: label }));
     };
-    confirm.textContent = 'Play card';
+    confirm.textContent = adopting ? 'Adopt' : 'Play card';
     confirm.disabled = true;
     message.textContent = prompt;
     if (face.trait) content.append(el('p', { class: 'nrl-card-review-note', text: face.trait.blurb }));

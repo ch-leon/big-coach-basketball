@@ -51,6 +51,8 @@ import { appointFeeWaived, ATTACK_COACHES, hireRefusal, newStaffMember, STAFF, S
 import { emptyTally, foldEvents } from './stats';
 import { PLAYER_ID } from './fixtures';
 import { currentDecree } from './cardBonuses';
+import { needsNominee } from '../data/rogueliteDecrees';
+import { decreeAchievable, decreeAdoptionProblem, decreeDetail, nominees } from './rogueliteDecrees';
 import { weeklyWages } from './economy';
 import type { MatchEvent } from '../sim/events';
 import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetViews } from './recoveryCards';
@@ -408,7 +410,7 @@ export function drawOffer(
   if (!cw) return { offer: null, rng: 0 };
   const rng = makeRng(cw.rng);
   if (kind === 'decree') {
-    const pool = [...deckCards(deckVersion(state), 'decree')];
+    const pool = deckCards(deckVersion(state), 'decree').filter(def => decreeAchievable(state, def.id));
     const cards: OfferedCard[] = [];
     while (cards.length < size && pool.length) {
       const [decree] = pool.splice(rng.int(0, pool.length - 1), 1);
@@ -892,9 +894,12 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
   switch (card.kind) {
     case 'decree': {
       if (currentDecree(s)) return 'A Decree is already active this season.';
+      const problem = decreeAdoptionProblem(s, def.id, targetId);
+      if (problem) return problem;
+      const nominee = needsNominee(def.id) ? s.squad.find(p => p.id === targetId) : undefined;
       active = { kind: 'decree', cardId: def.id, level: 1, season: s.season, week: s.week };
-      s = { ...s, cardWeek: { ...cw, decree: { id: def.id, season: s.season } } };
-      news.push({ text: `${def.title} is your Decree for the rest of the season.`, kind: 'success' });
+      s = { ...s, cardWeek: { ...cw, decree: { id: def.id, season: s.season, ...(nominee ? { playerId: nominee.id } : {}) } } };
+      news.push({ text: `${def.title} is your Decree for the rest of the season.${nominee ? ` You nominated ${nominee.name}.` : ''}`, kind: 'success' });
       break;
     }
     case 'player': case 'dilemma': {
@@ -1316,6 +1321,16 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   };
   // The facts to choose with (#846 play-test), as applyCard would settle them today.
   const previous = activeCard(state, def.id);
+  if (def.kind === 'decree') {
+    const detail = decreeDetail(state, def.id);
+    if (detail) view.detail = detail;
+    if (needsNominee(def.id)) {
+      view.targets = nominees(state, def.id).map(p => ({
+        playerId: p.id, name: p.name,
+        label: def.id === 'oneLastDance' ? `Age ${p.age} · +5 fatigue per start` : 'Bench only · +5 speed, +3 strength',
+      }));
+    }
+  }
   if (def.kind === 'blueprint') view.buildCost = FACILITY_CATALOG[def.facility].cost;
   if (card.kind === 'staff' && def.kind === 'staff') {
     view.detail = card.name;
@@ -1434,9 +1449,9 @@ export function cardOfferView(state: GameState, grant?: number): { owed: number;
   const cards = offer.cards.flatMap((card, index) => cardFaceView(state, card, index, nextCardLevel(state, card.cardId) ?? 3,
     !holdsSeparateCopies(card.kind) && card.kind !== 'blueprint'
     && (!!activeCard(state, card.cardId) || cw.hand.some(h => h.cardId === card.cardId))).map((view) => {
-    const taken = blocked ?? takeCard(state, index, grant);
-    const takeRefusal = typeof taken === 'string' ? taken : null;
     const probe = blocked ?? playPickCard(state, index, view.targets?.[0]?.playerId, grant);
+    const taken = view.kind === 'decree' && view.targets ? probe : blocked ?? takeCard(state, index, grant);
+    const takeRefusal = typeof taken === 'string' ? taken : null;
     return { ...view, takeRefusal, refusal: playRefusal(view, probe) };
   }));
   return { owed: cw.offers.length, starterLeft: cw.starterLeft, keepsLeft: keepsRemaining(offer), cards };

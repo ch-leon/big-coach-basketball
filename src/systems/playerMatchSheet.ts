@@ -17,7 +17,7 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
   const plays = validPlays(picked.lineup.plays, state.playbook?.owned);
   const bonus = state.cardWeek ? cardSheetBonuses(state, fixture, { ...picked, plays }) : undefined;
   const selection = plays.length > 0 ? { ...picked, plays: bonus?.plays ?? plays } : picked;
-  const cardStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size)
+  const cardStats = bonus && (bonus.ratingByPlayer.size || bonus.strengthByPlayer.size || bonus.changesByPlayer?.size)
     ? (p: Player) => withCardPlayerBonuses(p.stats, p.id, bonus) : undefined;
   const adjustStats = campApplies(state, fixture)
     ? (p: Player) => withCampStats(cardStats?.(p) ?? p.stats) : cardStats;

@@ -24,6 +24,7 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '../data/rogueliteDeck';
+import { needsNominee } from '../data/rogueliteDecrees';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
@@ -380,7 +381,8 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
   const decree = activeDecrees[0];
   if (v.decree === null) return !decree;
   return !decreeOffer && activeDecrees.length === 1 && record(v.decree) && cardDate(decree)
-    && v.decree.season === decree.season && v.decree.id === decree.cardId;
+    && v.decree.season === decree.season && v.decree.id === decree.cardId
+    && (needsNominee(decree.cardId) ? text(v.decree.playerId) : v.decree.playerId === undefined);
 }
 
 function isOfferedCard(c: unknown, version: number, deck: number): boolean {

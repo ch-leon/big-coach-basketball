@@ -65,3 +65,13 @@ These people have their own versioned catalogue IDs. An offer reserves a
 specific person. A signing records his admission and charges the displayed
 fee plus any quoted release. A duplicate upgrades that person while he is
 still at the club. A second copy cannot replace him after he leaves.
+
+## Release 3 · Team selection
+
+[Four season strategies](https://github.com/ch-leon/nrl-sim/issues/1294) bring
+the first wave to 70 definitions across all sources. The fifth League game
+still offers three Decrees. Entertaining Footy and Youth Revolution reward a
+particular starting nine. Super Sub and One Last Dance need a named player.
+Check the actual match sheet, cap temporary bonuses and clear them at season
+close. One Last Dance also costs fatigue for a played start. See the
+[tuning reference](BAK-208-tuning.md) for the values.

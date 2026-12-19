@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Four new Roguelite Decrees.** Play expansive football, field a young side, nominate a Super Sub or back a veteran for One Last Dance. Each choice lasts until season close. [#1294](https://github.com/ch-leon/nrl-sim/issues/1294)
+
 - **Specialist signings.** A fast winger, impact prop, veteran halfback, young centre and utility five-eighth bring visible strengths, weaknesses, wages and signing costs to new Roguelite careers. [#1293](https://github.com/ch-leon/nrl-sim/issues/1293)
 
 - **Six Roguelite traits.** Give a player Offload King, Jets, Brick Wall, Workhorse, Pickpocket or Poacher. Matching copies raise the same player’s trait up to level III. [#1292](https://github.com/ch-leon/nrl-sim/issues/1292)

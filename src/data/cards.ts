@@ -172,7 +172,8 @@ export type RecoveryCardId = keyof typeof CARD_RECOVERY.WEIGHT;
 /** Free, one-shot effects: no active copy or card level after playing. */
 export interface RecoveryCardDef extends CardBase { kind: 'recovery'; id: RecoveryCardId }
 
-export type DecreeId = 'width' | 'throughTheMiddle' | 'youthFirst' | 'tightShip' | 'fortress' | 'nextManUp';
+export type DecreeId = 'width' | 'throughTheMiddle' | 'youthFirst' | 'tightShip' | 'fortress' | 'nextManUp'
+  | import('./rogueliteDecrees').StrategyId;
 export interface DecreeCardDef extends CardBase { kind: 'decree'; id: DecreeId; effect: string }
 
 export const DECREES: readonly DecreeCardDef[] = [

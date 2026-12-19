@@ -5,6 +5,7 @@ import { cardFor, deckCards, deckVersion } from '../../data/rogueliteDeck';
 import { CARD_WEEK, type CardDef } from '../../data/cards';
 import { PLAYS_BY_ID } from '../../data/plays';
 import { recruitSignature } from '../../data/rogueliteSpecialists';
+import { decreeDetail } from '../../systems/rogueliteDecrees';
 import { lineupBoosterLabels } from '../../systems/matchBoosters';
 import { STAFF_CARD_SOURCE_LABEL } from '../../systems/cardWeekStaff';
 import { overallRating } from '../../data/player';
@@ -72,7 +73,10 @@ function activeFaces(state: GameState): ActiveFace[] {
         const discount = (1 - CARD_WEEK.STAFF_WAGE_FACTOR[card.level]) * 100;
         return [{ def, level, text: `${card.member.name} · ${staffTitle(card.member)}${discount ? ` · Wage −${discount}%` : ''}` }];
       }
-      if (def?.kind === 'decree') return [{ def, level, text: def.effect }];
+      if (def?.kind === 'decree') {
+        const detail = decreeDetail(state, def.id, cw.decree?.playerId);
+        return [{ def, level, text: detail ? `${def.effect} ${detail}` : def.effect }];
+      }
       if (card.kind === 'setPlay') return [{ def, level, text: PLAYS_BY_ID[card.playId].name }];
       return [];
     }),

@@ -559,7 +559,7 @@ export interface CardWeekState {
   strikes: { season: number; count: number; lossRun: number; log: CardStrike[] };
   /** Last interval whose card effects were settled. */
   lastSettled?: { season: number; week: number };
-  decree: { season: number; id: string } | null;
+  decree: { season: number; id: string; playerId?: string } | null;
   history: CardHistoryEntry[];
   /** Ids of the players who joined from a card. */
   cardPlayers: string[];
