@@ -17,6 +17,8 @@ import { DRILL_DURATION_MS } from '../../../src/ui/screens/drillScenes';
 import { openDrillsScreen } from '../../../src/ui/screens/drills';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { openTrainingScreen, TRAINING_NO_DRILLS } from '../../../src/ui/screens/training';
+import { focusLine, pointsWaiting, waitingLine } from '../../../src/ui/trainingFocus';
+import { setSpendPointsMyself } from '../../../src/systems/training';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { StubNode, stubDocument } from '../stubDom';
 
@@ -94,7 +96,8 @@ describe('TRAINING opens Drills (#1377)', () => {
     expect(getState().training?.focus).toBe(focus);
     expect(JSON.parse(bytes.get(slotKey(1))!).training.focus).toBe(focus);
     expect(pick.attrs['aria-pressed']).toBe('true');
-    expect(strip.querySelector('[data-focus-note]')!.words()).toContain('Auto-spends stat points');
+    // A League career spends points by hand unless Settings says otherwise (#1642).
+    expect(strip.querySelector('[data-focus-note]')!.words()).toContain('You spend stat points yourself');
     expect(getState().clubLoop.electrolytes).toBe(8);
   });
 
@@ -147,6 +150,72 @@ describe('TRAINING opens Drills (#1377)', () => {
     expect(screen.querySelector('[data-training-focus-strip]')).not.toBeNull();
     expect(screen.words()).toContain(TRAINING_NO_DRILLS);
     expect(screen.querySelectorAll('[data-dock-seg]').map((b) => b.textContent)).toEqual(['Training']);
+  });
+});
+
+// #1642: the focus row says whether stat points spend themselves, so Training alone tells you.
+describe('TRAINING says who spends stat points (#1642)', () => {
+  const strip = (): StubNode => (openTrainingScreen() as unknown as StubNode).querySelector('[data-training-focus-strip]')!;
+  const note = (n: StubNode): string => n.querySelector('[data-focus-note]')!.textContent;
+  const spendRow = (n: StubNode): StubNode => n.querySelector('[data-focus-spend]')!;
+  /** Give the first two players 3 and 1 banked points. */
+  const bank = (): void => {
+    const squad = getState().squad.map((p, i) => ({ ...p, unspentPoints: i === 0 ? 3 : i === 1 ? 1 : 0 }));
+    setState({ squad });
+  };
+
+  it('spending by hand (the League default): no auto-spend claim, the points waiting, and a link to Settings', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    expect(getState().settings.spendPointsMyself).toBeUndefined();
+    bank();
+    const n = strip();
+    expect(note(n)).toBe('You spend stat points yourself on each player’s Stats tab, so your focus spends none.');
+    expect(n.words()).not.toContain('Auto-spends');
+    expect(n.querySelector('[data-focus-note]')!.attrs['data-spend']).toBe('hand');
+    expect(spendRow(n).hidden).toBe(false);
+    expect(n.querySelector('[data-focus-waiting]')!.textContent).toBe('4 points waiting across 2 players.');
+    for (const b of n.querySelectorAll('[data-training-focus]')) expect(b.attrs.title ?? (b as unknown as HTMLElement).title).not.toContain('Auto-spends');
+    const opened: string[] = [];
+    bus.on('ui:openScreen', ({ id }) => { opened.push(id); });
+    n.querySelector('[data-focus-settings]')!.click();
+    expect(opened).toEqual(['settings']);
+  });
+
+  it('with Spend points myself off: the focus auto-spends and the hand-spending row is gone', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    setSpendPointsMyself(false);
+    bank();
+    const n = strip();
+    expect(note(n)).toBe('Balanced: Auto-spends stat points where there’s the most room to grow.');
+    expect(n.querySelector('[data-focus-note]')!.attrs['data-spend']).toBe('focus');
+    expect(spendRow(n).hidden).toBe(true);
+  });
+
+  it('follows the switch while TRAINING is open', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const n = strip();
+    expect(note(n)).toContain('You spend stat points yourself');
+    setSpendPointsMyself(false);
+    expect(note(n)).toContain('Auto-spends');
+    expect(spendRow(n).hidden).toBe(true);
+    setSpendPointsMyself(true);
+    expect(note(n)).toContain('You spend stat points yourself');
+    expect(n.querySelector('[data-focus-waiting]')!.textContent).toBe('No points waiting.');
+  });
+
+  it('a Card Week career auto-spends by default, and says so', () => {
+    install({ electrolytes: 0, smarts: 0 });
+    setState({ cardWeek: newCardWeek(5) });
+    expect(note(strip())).toContain('Auto-spends stat points');
+  });
+
+  it('words the lines for any focus and count', () => {
+    expect(focusLine('kicking')).toBe('Auto-spends stat points on Kicking first when it can.');
+    expect(focusLine('kicking', true)).toBe('You spend stat points yourself on each player’s Stats tab, so your focus spends none.');
+    expect(waitingLine({ points: 1, players: 1 })).toBe('1 point waiting across 1 player.');
+    expect(waitingLine({ points: 0, players: 0 })).toBe('No points waiting.');
+    const p = { departed: false, junior: false, unspentPoints: 2 };
+    expect(pointsWaiting({ squad: [p, { ...p, junior: true }, { ...p, departed: true }, { ...p, unspentPoints: -1 }] } as never)).toEqual({ points: 2, players: 1 });
   });
 });
 

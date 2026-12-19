@@ -199,13 +199,45 @@ export async function runDrills(browser) {
       await shot('training-bank');
       // The weekly focus leads TRAINING, free (it was Squad's Training dialog), and it and the
       // Kit bag segment stay reachable at Large text.
-      for (const size of ['normal', 'large']) {
+      // #1642: a League career spends points by hand, so the focus says so, counts the points
+      // waiting and links to Settings, whole and tappable up to Larger text, at 568×320 too.
+      const strip = `${SCREEN} [data-training-focus-strip]`;
+      const checkFocus = async (label) => {
+        // The Drills body scrolls, so bring each target into view before tapping it.
+        for (const target of [`${strip} [data-training-focus="balanced"]`, `${strip} [data-focus-settings]`]) {
+          await page.locator(target).scrollIntoViewIfNeeded();
+          problem(...(await reachProblems(page, SCREEN, [target, `${SCREEN} [data-dock-seg="kitbag"]`])).map(p => `${label} TRAINING: ${p}`));
+        }
+        const text = await page.locator(strip).textContent();
+        if (!/Weekly focus · free/.test(text)) problem(`${label}: TRAINING does not say the weekly focus is free`);
+        if (!/You spend stat points yourself/.test(text) || /Auto-spends/.test(text)) problem(`${label}: TRAINING does not say you spend points yourself`);
+        if (!/points? waiting/.test(await page.locator(`${strip} [data-focus-waiting]`).textContent())) problem(`${label}: TRAINING does not count the points waiting`);
+        const clipped = await page.locator(`${strip} [data-focus-note], ${strip} [data-focus-waiting], ${strip} [data-focus-settings]`)
+          .evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.dataset ? Object.keys(e.dataset)[0] : e.className));
+        if (clipped.length) problem(`${label}: TRAINING focus text clipped: ${clipped.join(', ')}`);
+      };
+      for (const size of ['normal', 'large', 'larger']) {
         step(`check TRAINING focus at ${size} text`);
         await textSize(page, size);
-        const strip = `${SCREEN} [data-training-focus-strip]`;
-        problem(...(await reachProblems(page, strip, [`${strip} [data-training-focus="balanced"]`, `${SCREEN} [data-dock-seg="kitbag"]`])).map(p => `${size} TRAINING: ${p}`));
-        if (!/Weekly focus · free/.test(await page.locator(strip).textContent())) problem(`${size}: TRAINING does not say the weekly focus is free`);
+        await checkFocus(size);
       }
+      await shot('training-focus-larger');
+      if (width === 844) {
+        step('check TRAINING focus at 568x320, larger text');
+        await page.setViewportSize({ width: 568, height: 320 });
+        await page.waitForTimeout(300);
+        await checkFocus('568x320 larger');
+        await page.screenshot({ path: join(out, '568x320-training-focus-larger.png') });
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+      }
+      step('open Settings from the focus');
+      await page.locator(`${strip} [data-focus-settings]`).tap();
+      await page.locator('.nrl-settings-modal .nrl-points-toggle').waitFor();
+      if (!(await page.locator('.nrl-settings-modal .nrl-points-toggle input').isChecked())) problem('Settings ▸ Spend points myself is not on in a League career');
+      await page.locator('.nrl-settings-modal .nrl-screen-x').tap();
+      await page.locator('.nrl-settings-modal').waitFor({ state: 'detached' });
+      await page.locator(SCREEN).waitFor();
       step('open Drills at normal text');
       await textSize(page, 'normal');
       await page.locator(SCREEN).waitFor();
