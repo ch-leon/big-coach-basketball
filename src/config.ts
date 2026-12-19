@@ -122,6 +122,7 @@ export const EVENTS = {
   WEEKLY_CHANCE: 0.4, // chance per eligible week
   MAX_PENDING: 2,     // no new card while this many are unanswered
   ANSWER_WEEKS: 2,    // weeks to answer before the default choice is taken
+  FRESH_SEASONS: 2,   // a card drawn in this many seasons back waits while a fresher one can be drawn (#1646)
 } as const;
 
 /** The Welfare Manager multiplier for an event card's listed incident chance. */

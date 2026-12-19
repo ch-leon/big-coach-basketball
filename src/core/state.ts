@@ -444,6 +444,8 @@ export interface EventDeckState {
   pending: PendingEvent[];
   cooldowns: Record<string, number>; // cardId → absolute week it may be drawn again
   lastDrawn: number; // absolute week of the latest card (0 = never)
+  /** cardId → the season it was last drawn (#1646); absent: not drawn since this was kept. */
+  drawnSeason?: Record<string, number>;
   modifiers: ActiveModifier[];
   /** Date-bound ground closures and legacy incident markers. */
   flags: string[];

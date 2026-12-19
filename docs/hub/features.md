@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Decisions don't repeat a season later.** A decision card drawn this season or last now waits while one you haven't seen lately can be drawn, so "Curfew went missing … The raffle was Tuesday" no longer comes back word for word the next season about another player. If every card that fits the week is that recent the draw still goes ahead, so decisions turn up as often as before. Older saves start with no memory of past draws. No new save version. [#1646](https://github.com/ch-leon/nrl-sim/issues/1646)
 - **A tidier Season sheet.** SEASON ▸ Fixtures and Ladder open with one line over the ladder: the league's name, then a chip for the board ("On track" and patience pips), the career path, and the season's cups and camps. Tap a chip to open that block, tap again to close it. The ladder shows straight away, even on a phone on its side. The next-match card names the club as the ladder does ("@ Cutters"), and the repeated week line under it is gone. [#1651](https://github.com/ch-leon/nrl-sim/issues/1651)
 
 - **A signing's Undo stays readable.** After SIGN on Recruit the card still stamps SIGNED and flies to the Squad tab, but now under the toast, so the "Signed … UNDO" line is never covered by the card on a phone on its side. The Undo is unchanged: 5 seconds, the same as a build's. [#1656](https://github.com/ch-leon/nrl-sim/issues/1656)

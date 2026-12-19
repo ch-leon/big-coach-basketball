@@ -7,7 +7,7 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // Randomness comes from the deck's own seeded stream (state.eventDeck.rng), so
 // drawing cards never moves the main rngSeed and never reshuffles a match.
 // The store commits the outcome, cash and books together. News follows the commit.
-import { getState, setState, type ActiveModifier, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
+import { getState, setState, type ActiveModifier, type EventDeckState, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
 import { bus } from '../core/events';
 import { miniMissionSheetsForDraw, recordLeagueMiniMissionDraw, registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { overallRating } from '../data/player';
@@ -421,6 +421,19 @@ function weeklyPending(pending: readonly PendingEvent[]): PendingEvent[] {
   return pending.filter((p) => cardById(p.cardId)?.when?.offer !== 'rollover');
 }
 
+/**
+ * The cards to draw from (#1646): those not drawn in the last EVENTS.FRESH_SEASONS
+ * seasons, so the same story and copy don't come back a season later about someone
+ * else. When every eligible card is that recent, all of them: the deck never goes
+ * quiet for it. One weighted roll either way, so the stream is spent as before.
+ */
+export function freshCards<C extends { id: string }>(cards: readonly C[], deck: Pick<EventDeckState, 'drawnSeason'>, season: number): readonly C[] {
+  const seen = deck.drawnSeason;
+  if (!seen) return cards;
+  const fresh = cards.filter(c => seen[c.id] === undefined || season - seen[c.id]! >= EVENTS.FRESH_SEASONS);
+  return fresh.length ? fresh : cards;
+}
+
 export function drawEvent(state: GameState, now: number, rng: Rng): PendingEvent | null {
   return drawDecision(state, now, rng)?.drawn ?? null;
 }
@@ -433,7 +446,7 @@ function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.mi
   if (rng.next() >= EVENTS.WEEKLY_CHANCE) return null;
   const cards = EVENT_CARDS.filter(c => cardWindow(c, state, now));
   const options = miniMissionCandidates({ ...state, miniMissions: { ...state.miniMissions, sheets } }, now, cards);
-  const ordinary = pickWeighted(cards.filter(c => !c.subject || subjectCandidates(state, c.subject).length), rng, c => cardWeight(c, state));
+  const ordinary = pickWeighted(freshCards(cards.filter(c => !c.subject || subjectCandidates(state, c.subject).length), deck, state.season), rng, c => cardWeight(c, state));
   if (!ordinary) return null;
   // Spend exactly the original subject roll on the deck stream, even if the separate preference wins.
   const rival = ordinary.subject === 'rivalStar' ? rng.pick(rivalStars(state)) : undefined;
@@ -881,6 +894,7 @@ export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets
       pending: [...deck.pending, drawn],
       lastDrawn: now,
       cooldowns: { ...deck.cooldowns, [card.id]: now + card.cooldown },
+      drawnSeason: { ...deck.drawnSeason, [card.id]: s.season },
     };
     news.push({ text: `Decision needed: ${card.title}. Open the ✉ inbox to choose.`, kind: 'info' });
   }
