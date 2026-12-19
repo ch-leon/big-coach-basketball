@@ -212,6 +212,12 @@ automated test runs send nothing.) Note that `android-play` is every build of th
 app, closed-testing testers included, until the app goes public: tell testers apart by
 `app_build` (the build date) or by date. CI builds (`ci.yml`) have no key, so they send nothing.
 
+Error reports use the same guard and tags: unhandled JavaScript errors (#548) and handled game
+failures such as a save that could not be written or read (#1663). They can start on the title
+screen, before a career. What is sent, the probe for checking it (`?analytics-probe=handled`) and
+what is not covered are in [docs/qa/posthog-error-reporting.md](qa/posthog-error-reporting.md).
+Repeat the probe on prod in the first release's smoke test.
+
 To change the key, replace the secret; the next build of each workflow picks it up. PostHog is
 configured to count visitors with its stateless daily hash (project setting "cookieless
 server hash mode"); if that setting is switched off, PostHog drops the game's events.

@@ -25,14 +25,14 @@ it('the actual boot Continue loop returns to recovery when a selected save becom
     expect(canWriteSlot(1, null)).toBe(false);
     throw reachedRecovery;
   });
-  const defaults = vi.fn(); const clearLiveMatch = vi.fn(); const loadState = vi.fn(); const preparePack = vi.fn();
+  const startErrorReporting = vi.fn(); const defaults = vi.fn(); const clearLiveMatch = vi.fn(); const loadState = vi.fn(); const preparePack = vi.fn();
   // Execute the real boot section in isolation: importing main itself would boot
   // Phaser and register every system. No copy of the guard under test lives here.
   const main = readFileSync(new URL('../../src/main.ts', import.meta.url), 'utf8');
-  const section = main.slice(main.indexOf('  let choice: TitleChoice = playtest'), main.indexOf('  if (getState().league.clubs.length === 0)'));
+  const section = main.slice(main.indexOf('  const firstTitle = playtest'), main.indexOf('  if (getState().league.clubs.length === 0)'));
   const js = ts.transpileModule(section, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText;
-  const run = new Function('showTitleFlow', 'loadCareer', 'createNewGame', 'clearLiveMatch', 'loadState', 'preparePack', 'releaseSlotWriterSession', `return (async () => { const playtest = null; const uiRoot = {}; ${js} })();`);
-  await expect(run(showTitleFlow, loadCareer, defaults, clearLiveMatch, loadState, preparePack, releaseSlotWriterSession)).rejects.toBe(reachedRecovery);
+  const run = new Function('showTitleFlow', 'startErrorReporting', 'loadCareer', 'createNewGame', 'clearLiveMatch', 'loadState', 'preparePack', 'releaseSlotWriterSession', `return (async () => { const playtest = null; const uiRoot = {}; ${js} })();`);
+  await expect(run(showTitleFlow, startErrorReporting, loadCareer, defaults, clearLiveMatch, loadState, preparePack, releaseSlotWriterSession)).rejects.toBe(reachedRecovery);
   expect(showTitleFlow).toHaveBeenCalledTimes(2);
   expect(defaults).not.toHaveBeenCalled(); expect(loadState).not.toHaveBeenCalled(); expect(clearLiveMatch).not.toHaveBeenCalled(); expect(preparePack).not.toHaveBeenCalled();
   expect(bytes.get(slotKey(1))).toBe('{rejected after Continue');

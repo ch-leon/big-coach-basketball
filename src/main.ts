@@ -98,7 +98,7 @@ import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
 import { loadPlayerArt, loadPortraitArt } from './labs/playerArt';
-import { startAnalytics, track } from './analytics';
+import { reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
 import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
@@ -212,9 +212,14 @@ async function boot(): Promise<void> {
     // as empty and is overwritten by the new League career): build a League career.
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
-  let choice: TitleChoice = playtest
-    ? (playtest.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' })
-    : await showTitleFlow(uiRoot);
+  const firstTitle = playtest ? null : showTitleFlow(uiRoot);
+  // #1663: the title is up, so errors and handled failures from here (the title and slot
+  // screens too) reach Error Tracking without waiting for a career, behind the same guard
+  // as analytics. Curated events still wait for startAnalytics() below.
+  void startErrorReporting();
+  let choice: TitleChoice = firstTitle
+    ? await firstTitle
+    : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' });
   const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
   let loaded = loadCareer();
@@ -282,8 +287,9 @@ async function boot(): Promise<void> {
   }
   if (playtest) announcePlaytest();
   // #450: anonymous analytics, from here on (never before the title is done). Off without
-  // a token and in dev, tests, the lab and Labs; the SDK comes in its own chunk once the
-  // page is idle, and any failure leaves the game as it was (src/analytics/index.ts).
+  // a token and in dev, tests, the lab and Labs (the guard is read again here); the SDK
+  // comes in its own chunk once the page is idle (usually already, from the title), and
+  // any failure leaves the game as it was (src/analytics/index.ts).
   void startAnalytics();
   initGameAnalytics(getState(), freshGame);
   if (getState().prologue) followReunionNews();
@@ -651,4 +657,12 @@ async function boot(): Promise<void> {
   }
 }
 
-void boot();
+void boot().catch((err: unknown) => {
+  // #1663: the game did not start. A fixed code only, behind the analytics guard; the
+  // rejection still goes on as before (the unhandled-error report, the console).
+  try {
+    void startErrorReporting();
+    reportHandledFailure('startup', 'failed');
+  } catch { /* Reporting never adds a second failure. */ }
+  throw err;
+});

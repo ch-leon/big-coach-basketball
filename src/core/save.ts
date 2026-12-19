@@ -57,6 +57,7 @@ import { deliverFile } from './storage/native';
 import { confirmNativeClassicArchive, nativeCheckpointRequired } from './storage/nativeCheckpoint';
 import { canWriteSlot, releaseAllSlotWriterLeases, withSlotWriter } from './storage/writerSession';
 import type { SaveMeta, SlotListing } from './storage/types';
+import { noteSaveFailure, writeFailureCode } from './saveFailures';
 
 export { slotKey } from './storageKeys';
 export type { StorageLike } from './storage/local';
@@ -930,6 +931,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
   if (!store) {
     console.warn('nrl-sim: no storage available, save skipped');
     bus.emit('ui:notify', { text: 'Save failed: storage unavailable', kind: 'danger' });
+    noteSaveFailure({ operation: 'save_write', code: 'unavailable' });
     return false;
   }
   try {
@@ -983,10 +985,21 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       bus.emit('ui:notify', { text: err.message, kind: 'danger' });
       return false;
     }
+    // #1663: what actually failed, as a code; a refusal the player can retry is not a failure.
+    if (!expectedWriteRefusal(err)) noteSaveFailure({ operation: 'save_write', code: writeFailureCode(err) });
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });
     return false;
   }
   return true;
+}
+
+/** Thrown on purpose when the destination moved or an archive was not confirmed: not a storage failure. */
+const EXPECTED_WRITE_REFUSALS = new Set(['The destination changed before saving', 'The saved career changed during verification']);
+function expectedWriteRefusal(err: unknown): boolean {
+  try {
+    if (!(err instanceof Error) || err.name !== 'Error') return false;
+    return err.message === CLASSIC_ARCHIVE_UNCONFIRMED || EXPECTED_WRITE_REFUSALS.has(err.message);
+  } catch { return false; }
 }
 
 /**
@@ -1278,8 +1291,13 @@ function captureSlotDetailed(slot: number, original?: string | null): InspectedS
     const raw = original === undefined ? store.read(slot) : original;
     if (raw === null) return { raw, result: { status: 'empty' } };
     const decoded = decodeSave(raw);
-    return { raw, source: decoded.source, result: classifySlot(store, slot, raw, decoded) };
+    const result = classifySlot(store, slot, raw, decoded);
+    // #1663: a save that is there but cannot be used. Empty and repaired-and-loaded are not failures.
+    if (result.status === 'corrupt' || result.status === 'future')
+      noteSaveFailure({ operation: 'save_load', code: result.status === 'future' ? 'unsupported' : 'corrupt' });
+    return { raw, source: decoded.source, result };
   } catch {
+    noteSaveFailure({ operation: 'save_load', code: 'unreadable' });
     return { raw: null, result: { status: 'corrupt', outcome: 'unrecoverable', message: 'Storage could not be read. Your career has been kept.' } };
   }
 }
