@@ -48,7 +48,7 @@ function cutOutRead(state: GameState, selected: Resolved, away: ReadonlySet<stri
   const rivalId = fixture?.homeId === state.clubId ? fixture.awayId : fixture?.homeId;
   const rival = state.league.clubs.find(c => c.id === rivalId);
   const opposition = rival && rivalSheet(rival, playerRivalContext(state, sheet.roster ?? []));
-  applySheetBoosters(sheet, state);
+  applySheetBoosters(sheet, state, fixture, selected);
   const effective = opposition ? spreadSheets(sheet, opposition)[0] : sheet;
   const equipped = sheet.plays?.find(id => id.split(':')[0] === CUT_OUT);
   const ownedLevel = Math.max(1, ...state.cardWeek!.active.flatMap(c => c.kind === 'setPlay' && c.playId === CUT_OUT ? [c.level] : []));

@@ -144,6 +144,7 @@ const CARD_PROMISE: Record<CardKind, string> = {
   training: 'On one player',
   partnerDrill: 'Permanent gains',
   booster: 'Next match',
+  preparation: 'One game',
   cash: '',
   sponsor: 'Deal',
 };
@@ -182,7 +183,7 @@ export function cardWeekFaceView(face: CardFaceView, refusal: string | null = fa
   } else if (price >= 1000 && (price % 100 !== 0 || price >= 1_000_000)) {
     facts.push([`${fmtMoney(price)} to play`]);
   }
-  const hasLevel = !['decree', 'recovery', 'blueprint', 'capBoost', 'training', 'sponsor', 'partnerDrill'].includes(kind);
+  const hasLevel = !['decree', 'recovery', 'blueprint', 'capBoost', 'training', 'sponsor', 'partnerDrill', 'preparation'].includes(kind);
   const upgrading = face.upgrade && face.level > 1 && face.refusal !== 'That card is already Level III.';
   return {
     family, type, tier, title: hasPlayerFrame ? player.name : title,
@@ -506,7 +507,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       if (!decree) {
         const play = cardAction('Play now', () => {
           if (!face) return;
-          if (face.targets || face.drillPairs || face.kind === 'player') review(face);
+          if (face.targets || face.drillPairs || face.preparation || face.kind === 'player') review(face);
           else choose(face.index, true, undefined, face.selectionKey);
         }, face ? face.refusal : noSelection);
         if (face) {

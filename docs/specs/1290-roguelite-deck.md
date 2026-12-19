@@ -154,3 +154,15 @@ A new weekly family can take at most nine weight points, matching the
 original sponsor deals together. With one or two legal options the weight of
 each stays at three. The cap limits how much these additions displace the
 recruit and duplicate draws. The wave study checks the resulting offers.
+
+## Release 11 · A plan for the next match
+
+[Preparation cards](https://github.com/ch-leon/nrl-sim/issues/1302) share a
+nine-point weekly draw budget. Inspect the actual lineup, costs and fixture
+before staging one. A forfeit or invalid final team sheet leaves it waiting.
+Cancel into a free hand slot, or keep the plan until an eligible match this
+season. A played match consumes the staged card once, even after a reload.
+
+The [tuning reference](BAK-208-tuning.md) lists all six exchanges. The
+projected and accepted sheets use the same capped calculation, with the
+adopted Decree and equipped plays taken into account.

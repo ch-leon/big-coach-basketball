@@ -74,7 +74,8 @@ export interface TeamSheet {
   /** Enables the coach’s Card Week partner plays for this side, including on replay. */
   cardWeekPairings?: true;
   /** Only applied expansion cards. Saved with the kick-off sheet for replay and settlement. */
-  rogueliteCards?: { version: number; decreeId?: string; nomineeId?: string };
+  rogueliteCards?: { version: number; decreeId?: string; nomineeId?: string;
+    preparation?: import('../data/roguelitePreparations').Preparation };
   /** The ON_FIELD players, if known (rivals get a generated roster). */
   roster?: RosterEntry[];
   /**

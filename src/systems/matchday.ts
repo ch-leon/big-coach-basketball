@@ -1,4 +1,5 @@
-import { withLastMatch } from './cardWeek';
+import { samePreparation } from '../data/roguelitePreparations';
+import { recordCard, withLastMatch } from './cardWeek';
 import { cardFor } from '../data/rogueliteDeck';
 import { sponsorMatchFacts } from './rogueliteSponsors';
 import { CARD_SPONSOR } from '../data/cards';
@@ -290,9 +291,15 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     const used = new Set(sim.benchPlayed);
     const interchange = (ownSheet.bench ?? []).flatMap(p => p.id && used.has(p.id) ? [p.id] : []);
     const league = context?.instance.definition.format.kind === 'league';
-    const fatigued = applyMatchWeeklyFatigue(getState(), league, playedIds, interchange);
+    const preparation = ownSheet.rogueliteCards?.preparation;
+    const fatigued = applyMatchWeeklyFatigue(getState(), league, playedIds, interchange, preparation);
     // Track actual appearances only once the result has landed. A walkover never comes through this path.
     const cardWeek = withLastMatch(fatigued, fixture, sim.events, playedIds, participantIds, { season: before.season, week: before.week }).cardWeek!;
+    if (preparation && preparation.season === before.season && cardFor(before, preparation.cardId)
+      && samePreparation(preparation, cardWeek.preparation)) {
+      cardWeek.history = recordCard(cardWeek, before, preparation.cardId, 'play');
+      delete cardWeek.preparation;
+    }
     if (league && context && cardFor(before, 'freshLegs')) {
       cardWeek.lastLeagueBench = { season: before.season, competitionId: context.instance.id, fixtureId: context.fixture.id, playerIds: interchange };
     }
@@ -396,7 +403,7 @@ export function registerPlayerMatchSystem(): void {
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
     const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
     // Rival tactics read the same pre-booster squad as before. Only our saved sheet carries the boosts.
-    applySheetBoosters(player, state);
+    const waiting = applySheetBoosters(player, state, fixture, picked);
     const rivalSide = fixture.homeId === PLAYER_ID ? 'away' as const : 'home' as const;
     // The difficulty's edge to the rival, after the rating spread (N12.2); none on Normal.
     const edge = rivalEdge(rivalSide, state.settings.difficulty);
@@ -437,6 +444,7 @@ export function registerPlayerMatchSystem(): void {
       || (state.cardWeek ? !!freshMatch && !savedMatch : !!sameFixture.sheets));
     const resumed = stale ? null : sameFixture;
     const savedSheets = stale ? undefined : recordedSheets;
+    if (waiting && !savedSheets) bus.emit('ui:notify', { text: `Preparation held over · ${waiting}`, kind: 'info', match: true });
     const home = savedSheets?.home ?? (fixture.homeId === PLAYER_ID ? player : opponent);
     const away = savedSheets?.away ?? (fixture.awayId === PLAYER_ID ? player : opponent);
     const missionMatch = savedSheets ? savedMatch : freshMatch;

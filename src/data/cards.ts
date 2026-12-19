@@ -214,6 +214,12 @@ export interface BoosterCardDef extends CardBase {
   statLabel: string;
 }
 
+export interface PreparationCardDef extends CardBase {
+  id: import('./roguelitePreparations').PreparationId;
+  kind: 'preparation';
+  effect: string;
+}
+
 export interface SponsorCardDef extends CardBase { id: SponsorDealId; kind: 'sponsor' }
 
 export const SPONSOR_CARDS: readonly SponsorCardDef[] = ([
@@ -225,7 +231,7 @@ export const SPONSOR_CARDS: readonly SponsorCardDef[] = ([
 }));
 
 export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef | SponsorCardDef
-  | import('./partnerDrills').PartnerDrillCardDef;
+  | import('./partnerDrills').PartnerDrillCardDef | PreparationCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [

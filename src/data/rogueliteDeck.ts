@@ -83,6 +83,7 @@ const groupBudget = totals(CARDS);
 // Sparse pools keep their literal weights. They cannot inherit the
 // missing cards' chances when only one or two options are legal.
 groupBudget.set('partnerDrill', 9);
+groupBudget.set('preparation', 9);
 export function drawWeights(version: number, pool: readonly CardDef[]): ReadonlyMap<CardDef, number> | undefined {
   // The base path uses the literal weights and exactly the same arithmetic.
   if (!version) return undefined;

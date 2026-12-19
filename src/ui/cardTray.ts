@@ -75,6 +75,7 @@ export function createCardWeekTray(): { el: HTMLElement; refresh(): void; destro
     const deal = cw.sponsorDeal;
     const sponsor = deal && cardFor(state, deal.cardId);
     const boosts = cw.matchBoosters?.length ?? 0;
+    const prep = cw.preparation?.season === state.season && cardFor(state, cw.preparation.cardId);
     const match = boosterMatch(state);
     const opening = state.roguelite?.opening;
     const chip = (family: CardFamily, text: string) =>
@@ -85,6 +86,7 @@ export function createCardWeekTray(): { el: HTMLElement; refresh(): void; destro
       chip('Club', deal && sponsor ? `${sponsor.title} · ${fmtMoney(deal.payout)}` : 'No deal'),
       chip('Matchday', boosts ? `${boosts} ${boosts === 1 ? 'booster' : 'boosters'} for the next match`
         : match ? 'No boosters for the next match' : 'No boosters'),
+      ...(prep && prep.kind === 'preparation' ? [chip('Matchday', prep.title)] : []),
       ...(opening?.confirmed && opening.remaining.length ? [chip('Club', `${opening.remaining.length} opening cards`)] : []),
     );
     inPlay.title = [sponsorProgressLine(state), match?.label].filter(Boolean).join(' · ');

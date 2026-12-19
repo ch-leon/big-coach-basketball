@@ -462,7 +462,7 @@ export type OfferedCard = { fromClubId?: string; staffSource?: StaffCardSource }
   | { cardId: string; kind: 'player' | 'dilemma'; player: Player; salary: number; replacesId?: string; replacesName?: string }
   | { cardId: string; kind: 'staff'; name: string }
   | { cardId: string; kind: 'setPlay'; playId: import('../data/plays').PlayId }
-  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' | 'partnerDrill' }
+  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' | 'partnerDrill' | 'preparation' }
   | { cardId: string; kind: 'recovery' });
 
 /** The remaining cards in a pick and when they were drawn. */
@@ -543,6 +543,7 @@ export interface CardWeekState {
   sponsorResult?: SponsorResult;
   /** Played cards waiting for the club's next match, including reserves. */
   matchBoosters?: MatchBooster[];
+  preparation?: import('../data/roguelitePreparations').Preparation;
   /** Fatigue carried to the next week. Squad players absent from this map start at zero. */
   weeklyFatigue: Record<string, number>;
   /** Its own seeded stream: drawing cards never moves rngSeed or the events deck. */

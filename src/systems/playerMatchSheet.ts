@@ -3,6 +3,8 @@ import { DEFAULT_PLAYER_COLORS, STAT_MAX } from '../config';
 import type { Fixture, GameState, Player } from '../core/state';
 import { CARD_BOOSTER, cardDefById } from '../data/cards';
 import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
+import { isPreparation } from '../data/roguelitePreparations';
+import { preparationRows } from './roguelitePreparations';
 import { deckVersion } from '../data/rogueliteDeck';
 import type { TeamSheet } from '../sim/events';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
@@ -54,7 +56,8 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
 }
 
 /** Applied after the rival reads the pre-booster squad, on an already detached sheet. */
-export function applySheetBoosters(sheet: TeamSheet, state: GameState): void {
+export function applySheetBoosters(sheet: TeamSheet, state: GameState, fixture?: Fixture, picked?: Resolved): string | void {
+  if (sheet.rogueliteCards?.preparation) return;
   const boosts = state.cardWeek?.matchBoosters;
   if (boosts?.length) {
     for (const entries of [sheet.roster, sheet.bench]) {
@@ -67,6 +70,17 @@ export function applySheetBoosters(sheet: TeamSheet, state: GameState): void {
       }
     }
   }
+  const pending = state.cardWeek?.preparation;
+  if (!pending || !fixture || fixture.result || fixture.unplayed || pending.season !== state.season || !isPreparation(pending)
+    || ![fixture.homeId, fixture.awayId].includes(state.clubId)) return;
+  const rows = preparationRows(state, sheet, pending.cardId, cardSheetBonuses(state, fixture, picked), pending.playerIds);
+  if (typeof rows === 'string') return rows;
+  for (const entry of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {
+    const change = rows.find(row => row.playerId === entry.id);
+    if (change) entry.stats = change.stats;
+  }
+  sheet.rogueliteCards = { version: deckVersion(state), ...sheet.rogueliteCards,
+    preparation: { ...pending, playerIds: [...pending.playerIds] } };
 }
 
 export function coachsOfficeLevel(state: { facilities: readonly { defId: string; level: number }[] }): number {

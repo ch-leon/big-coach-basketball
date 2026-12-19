@@ -4,6 +4,7 @@ import type { CardDef } from './cards';
 import { ROGUELITE_SPONSOR_CARDS } from './rogueliteSponsors';
 import { TRAITS_ONE, TRAITS_TWO } from './rogueliteTraits';
 import { SPECIALISTS_ONE, SPECIALISTS_EDGES, SPECIALISTS_MIDDLE } from './rogueliteSpecialists';
+import { PREPARATIONS } from './roguelitePreparations';
 import { DECREES_ONE, DECREES_TWO } from './rogueliteDecrees';
 import { LATE_COACHES, OPENING_COACHES } from './rogueliteCoaches';
 import { PARTNER_DRILLS } from './partnerDrills';
@@ -27,4 +28,5 @@ export const ROGUELITE_SETS: readonly RogueliteSet[] = [
   { version: 8, cards: DECREES_TWO, sources: ['decree'] },
   { version: 9, cards: ROGUELITE_SPONSOR_CARDS, sources: ['match'] },
   { version: 10, cards: PARTNER_DRILLS, sources: ['match'] },
+  { version: 11, cards: PREPARATIONS, sources: ['match'] },
 ];

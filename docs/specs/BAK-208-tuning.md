@@ -2312,6 +2312,30 @@ formation and tactics afterwards. Nominations use player IDs and last to
 season close even if the nominee leaves. See `tests/systems/rogueliteDecrees.test.ts`
 and `tests/systems/rogueliteTactics.test.ts`.
 
+## Roguelite preparations (#1302)
+
+Initial values adopted 12 December 2026. `PREPARATION` in
+`src/data/roguelitePreparations.ts` supplies six common Matchday cards
+(weight 3 each). They enter ordinary match picks in eligible careers.
+One can wait for a playable match this season. Cancel before kick-off to
+put it back into a free hand slot. Only a completed game records a play.
+
+| Card | Named players and conditions | One-game effect |
+|---|---|---|
+| Chase Squad | Both starting wingers | +4 speed each and 5 extra weekly fatigue after each played start. |
+| Heavy Rotation | Starting prop and at least two of the original subs still on the bench | −2 stamina to the prop and +3 stamina to each remaining named sub. |
+| Safe Hands | Starting fullback | +5 handling and −3 speed. |
+| Pin Them Back | Coach's assigned goal-kicker in the starting side | +5 kicking and −2 handling. |
+| Slide Together | Starting wingers and centre in Slide | +3 Footy IQ and −2 strength each. |
+| Short-Side Session | Starting halfback and hooker with Short-side raid owned and equipped | +3 Footy IQ and −2 stamina each. The call and execution rules still apply. |
+
+The preview and final check share the same stat limits. Ordinary boosters keep
+their own gains. Preparations use what remains of the eight-point budget
+after Decrees, buffs and levelled plays. A walkover, failed prerequisite or
+fully capped exchange costs nothing and leaves the preparation waiting.
+The frozen kick-off sheet carries the applied card through a restart.
+See `tests/systems/roguelitePreparations.test.ts`.
+
 ## Card week one-match boosters (#874)
 
 | Value | Default | Meaning |

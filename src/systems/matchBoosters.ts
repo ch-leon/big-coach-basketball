@@ -1,6 +1,10 @@
 import { STAT_MAX } from '../config';
 import type { GameState, Player, PlayerStats, Position } from '../core/state';
 import { CARD_BOOSTER, cardDefById, type BoosterCardDef } from '../data/cards';
+import { cardFor } from '../data/rogueliteDeck';
+import type { PreparationId } from '../data/roguelitePreparations';
+import { preparationRows } from './roguelitePreparations';
+import { applySheetBoosters, playerMatchSheet } from './playerMatchSheet';
 import type { TraitLevel } from '../data/traits';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { leagueSeasonView } from './leagueSeasonView';
@@ -22,7 +26,7 @@ export function boosterMatch(state: GameState) {
     label: `${stage} v ${opponent}` };
 }
 
-function availableForMatch(state: GameState, match: NonNullable<ReturnType<typeof boosterMatch>>) {
+function matchSelection(state: GameState, match: NonNullable<ReturnType<typeof boosterMatch>>) {
   const away = new Set(clubReservations(state).filter(r => reservationCovers(r, match.week)).map(r => r.playerId));
   const injuryRecovery = match.recoveries * injuryRecoveryPerWeek(state.facilities);
   // Recovery runs before kick-off. A ban is served on the fixture, so a gap
@@ -31,7 +35,41 @@ function availableForMatch(state: GameState, match: NonNullable<ReturnType<typeo
     ...player,
     injuredWeeks: Math.max(0, player.injuredWeeks - injuryRecovery),
   }));
-  const selection = resolveLineup(state.lineup, squad, away);
+  return { away, squad, selection: resolveLineup(state.lineup, squad, away) };
+}
+
+export interface PreparationPreview {
+  match: string;
+  rows: { playerId: string; name: string; label: string }[];
+}
+
+export function preparationPreview(state: GameState, id: PreparationId, staged = false): PreparationPreview | string {
+  const cw = state.cardWeek;
+  if (!cw || cardFor(state, id)?.kind !== 'preparation') return 'This preparation is unavailable.';
+  const pending = cw.preparation;
+  if (!staged && pending) return 'You already have a preparation waiting. Cancel it in Cards first.';
+  if (staged && (pending?.cardId !== id || pending.season !== state.season)) return 'No preparation waiting.';
+  const match = boosterMatch(state);
+  if (!match || match.fixture.unplayed) return 'No scheduled match this season yet.';
+  const { away, squad, selection } = matchSelection(state, match);
+  const competition = state.competitions?.instances.find(i => i.id === match.fixture.competitionId);
+  const rivalId = match.fixture.homeId === state.clubId ? match.fixture.awayId : match.fixture.homeId;
+  const rival = state.league.clubs.find(c => c.id === rivalId);
+  if (!selection.starters.some(Boolean)
+    || (competition && (rival?.squad?.filter(p => isSelectable(p)).length ?? 0) < competition.definition.lineup.minSquad)) {
+    return `${match.label} looks like a walkover.`;
+  }
+  const projected = { ...state, squad };
+  const sheet = playerMatchSheet(projected, selection, away, match.fixture);
+  applySheetBoosters(sheet, projected); // No fixture here. Preview the pending card exactly once, below.
+  const bonus = cardSheetBonuses(projected, match.fixture, selection);
+  const rows = preparationRows(projected, sheet, id, bonus, staged ? pending?.playerIds : undefined);
+  return typeof rows === 'string' ? `${match.label} · ${rows}`
+    : { match: match.label, rows: rows.map(({ playerId, name, label }) => ({ playerId, name, label })) };
+}
+
+function availableForMatch(state: GameState, match: NonNullable<ReturnType<typeof boosterMatch>>) {
+  const { squad, away, selection } = matchSelection(state, match);
   const bonus = cardSheetBonuses(state, match.fixture, selection);
   const selectedStats = (player: Player, slot?: Position): PlayerStats => {
     const stats = slot ? statsAt(player, slot, learningProp(state)) : player.stats;

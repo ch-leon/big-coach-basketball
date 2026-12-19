@@ -60,7 +60,7 @@ describe('shared card faces', () => {
       player: 'Squad', dilemma: 'Special', staff: 'Club', setPlay: 'Club',
       trait: 'Squad', cash: 'Special', decree: 'Special', recovery: 'Matchday',
       blueprint: 'Club', capBoost: 'Special', training: 'Matchday',
-      booster: 'Matchday', sponsor: 'Club', partnerDrill: 'Matchday',
+      booster: 'Matchday', sponsor: 'Club', partnerDrill: 'Matchday', preparation: 'Matchday',
     } satisfies Record<CardKind, keyof typeof CARD_FAMILY_COLOURS>;
 
     const all = [...CARDS, ...ROGUELITE_SETS.flatMap(set => set.cards)];

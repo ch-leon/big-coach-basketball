@@ -1,6 +1,8 @@
 import { selectPack } from '../../src/content';
 import type { Fixture, GameState } from '../../src/core/state';
 import { importSave } from '../../src/core/save';
+import { deckCards, deckVersion } from '../../src/data/rogueliteDeck';
+import type { PreparationId } from '../../src/data/roguelitePreparations';
 import { drawOffer, playPickCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -51,6 +53,21 @@ export function offeredDecree(state: GameState, id: string) {
     return { state: next, index };
   }
   throw new Error(`No Decree offer for ${id}`);
+}
+
+export function preparedLineup(state: GameState): GameState {
+  return { ...state, playbook: { owned: ['short-side-raid'] },
+    lineup: { ...state.lineup, plays: ['short-side-raid'], kicker: state.lineup.starters[5]!,
+      tactics: { ...state.lineup.tactics, defence: 'slide' } } };
+}
+
+export function offeredPreparation(state: GameState, id: PreparationId): GameState {
+  const cw = state.cardWeek!;
+  const exclude = deckCards(deckVersion(state), 'match').filter(c => c.id !== id).map(c => c.id);
+  const draw = drawOffer(state, 'match', [], { exclude, size: 1 });
+  if (draw.offer?.cards[0]?.cardId !== id) throw new Error(`No match offer for ${id}`);
+  return { ...state, cardWeek: { ...cw, starterLeft: 0, owed: 1, grants: cw.grants + 1, rng: draw.rng,
+    offers: [{ ...draw.offer, grant: cw.grants + 1 }] } };
 }
 
 export function adopt(state: GameState, id: string, playerId?: string): GameState {

@@ -24,6 +24,7 @@ import { callIsKickoff, isCoachCall, isSpecialsHold } from '../match/league/call
 import { isSpecialId } from '../data/specials';
 import { isRestartLane } from '../match/league/kickoff';
 import { deckCardById, deckVersion, validDeckVersion } from '../data/rogueliteDeck';
+import { isPreparation, samePreparation } from '../data/roguelitePreparations';
 import { isStrategy, needsNominee } from '../data/rogueliteDecrees';
 import { POSITIONS } from '../data/player';
 import { validAppearanceKey } from '../data/playerAppearance';
@@ -136,8 +137,11 @@ function isRosterEntry(x: unknown): boolean {
 }
 
 function isSavedStrategy(x: unknown): boolean {
-  return object(x) && validDeckVersion(x.version) && text(x.decreeId) && isStrategy(x.decreeId)
-    && deckCardById(x.version, x.decreeId)?.kind === 'decree'
+  if (!object(x) || !validDeckVersion(x.version)) return false;
+  if (x.preparation !== undefined && (!isPreparation(x.preparation)
+    || deckCardById(x.version, x.preparation.cardId)?.kind !== 'preparation')) return false;
+  if (x.decreeId === undefined) return !!x.preparation && x.nomineeId === undefined;
+  return text(x.decreeId) && isStrategy(x.decreeId) && deckCardById(x.version, x.decreeId)?.kind === 'decree'
     && (needsNominee(x.decreeId) ? text(x.nomineeId) : x.nomineeId === undefined);
 }
 
@@ -148,8 +152,11 @@ export function savedCardsBelong(record: LiveMatchRecord, state: GameState): boo
     const cards = sheet.rogueliteCards;
     if (!cards) continue;
     const decree = state.cardWeek?.decree;
-    if (sheet.clubId !== state.clubId || cards.version !== deckVersion(state)
-      || !decree || decree.season !== state.season || decree.id !== cards.decreeId || decree.playerId !== cards.nomineeId) return false;
+    if (sheet.clubId !== state.clubId || cards.version !== deckVersion(state)) return false;
+    if (cards.decreeId && (!decree || decree.season !== state.season
+      || decree.id !== cards.decreeId || decree.playerId !== cards.nomineeId)) return false;
+    if (cards.preparation && (cards.preparation.season !== state.season
+      || !samePreparation(cards.preparation, state.cardWeek?.preparation))) return false;
   }
   return true;
 }

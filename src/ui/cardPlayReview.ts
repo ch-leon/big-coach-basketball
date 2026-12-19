@@ -37,11 +37,12 @@ export function openCardPlayReview(
     document.head.append(el('style', { attrs: { id: 'nrl-card-review-styles' }, text: styles }));
   }
   const targeting = !!(face.targets || face.drillPairs);
-  const signing = targeting ? null : preview();
+  const preparing = face.preparation;
+  const signing = targeting || preparing ? null : preview();
   const upgrading = signing !== null && typeof signing !== 'string' && !signing.joined;
   const playerName = face.player?.name ?? face.title;
   const adopting = face.kind === 'decree';
-  const title = adopting ? `Adopt ${face.title}` : targeting ? `Play ${face.title}` : upgrading ? `Upgrade ${playerName}` : `Sign ${playerName}`;
+  const title = preparing ? `Prepare · ${face.title}` : adopting ? `Adopt ${face.title}` : targeting ? `Play ${face.title}` : upgrading ? `Upgrade ${playerName}` : `Sign ${playerName}`;
   const heading = el('h2', { text: title, attrs: { id: 'nrl-card-review-title', tabindex: '-1' } });
   const content = el('div', { class: 'nrl-pick-scroll nrl-card-review-content' });
   const message = el('div', { class: 'nrl-card-review-message', attrs: { role: 'status' } });
@@ -104,6 +105,15 @@ export function openCardPlayReview(
     message.textContent = prompt;
     if (face.trait) content.append(el('p', { class: 'nrl-card-review-note', text: face.trait.blurb }));
     content.append(targetPitch(state, face, preview, controls, select));
+  } else if (preparing) {
+    confirm.textContent = 'Prepare for match';
+    message.textContent = 'One game only. Cancel from In play before kick-off.';
+    content.append(el('div', { class: 'nrl-card-signing', attrs: { 'data-card-preparation': '' } },
+      cardFacts(face),
+      el('dl', {}, el('div', {}, el('dt', { text: 'Next match' }), el('dd', { text: preparing.match })),
+        ...preparing.rows.map(row => el('div', {}, el('dt', { text: row.name }), el('dd', { text: row.label }))))),
+      el('p', { class: 'nrl-card-review-note',
+        text: 'If the named line-up no longer qualifies or the game is a walkover, this waits for the next eligible game this season.' }));
   } else {
     confirm.textContent = upgrading ? 'Upgrade player' : 'Sign player';
     if (typeof signing === 'string') {

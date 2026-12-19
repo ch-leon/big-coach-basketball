@@ -62,7 +62,7 @@ import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 import { matchIncomeTier } from './matchIncome';
 import { cardPairingLines, traitPairingLine } from './cardPairings';
 import { traitMult } from './training';
-import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
+import { boosterMatch, boosterStatLine, boosterTargets, preparationPreview, type PreparationPreview } from './matchBoosters';
 import { specialRecruitDraw } from './specialRecruitment';
 import { recruitSignature, specialistById } from '../data/rogueliteSpecialists';
 import { specialistPlayer, specialistPreview, validSpecialistRecruit } from './rogueliteSpecialists';
@@ -156,7 +156,7 @@ export function activeCard(state: GameState, cardId: string): ActiveCard | undef
 }
 
 function holdsSeparateCopies(kind: CardKind): boolean {
-  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor' || kind === 'partnerDrill';
+  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor' || kind === 'partnerDrill' || kind === 'preparation';
 }
 
 function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
@@ -201,6 +201,7 @@ function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'recovery') return recoveryCandidates(state).some(card => card.id === def.id);
   if (def.kind === 'blueprint') return state.version >= BLUEPRINT_SAVE_VERSION && blueprintRefusal(state, def) === null;
   if (def.kind === 'capBoost') return state.version >= CAP_BOOST_SAVE_VERSION && capBoostTakeRefusal(state) === null;
+  if (def.kind === 'preparation') return typeof preparationPreview(state, def.id) !== 'string';
   if (def.kind === 'sponsor') return state.version >= SPONSOR_CARD_SAVE_VERSION && sponsorDealRefusal(state, def.id) === null;
   if (def.kind === 'booster') {
     if (state.version < BOOSTER_CARD_SAVE_VERSION || !nextCardLevel(state, def.id)) return false;
@@ -332,7 +333,7 @@ function resolveCard(state: GameState, def: CardDef, rng: Rng, fixed: ReturnType
       const plays = freePlayCandidates(state).filter(id => !excludePlays.includes(id));
       return plays.length ? { cardId: def.id, kind: 'setPlay', playId: rng.pick(plays) } : null;
     }
-    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': case 'booster': case 'sponsor': case 'partnerDrill': return { cardId: def.id, kind: def.kind };
+    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': case 'booster': case 'sponsor': case 'partnerDrill': case 'preparation': return { cardId: def.id, kind: def.kind };
     case 'recovery': return { cardId: def.id, kind: 'recovery' };
   }
 }
@@ -710,7 +711,7 @@ function gambleRefusal(state: GameState, def: CardDef): string | null {
     : null;
 }
 
-function recordCard(cw: CardWeekState, when: Pick<GameState, 'season' | 'week'>, cardId: string, action: NonNullable<CardHistoryEntry['action']>): CardHistoryEntry[] {
+export function recordCard(cw: CardWeekState, when: Pick<GameState, 'season' | 'week'>, cardId: string, action: NonNullable<CardHistoryEntry['action']>): CardHistoryEntry[] {
   return [...cw.history, { cardId, season: when.season, week: when.week, action }];
 }
 
@@ -879,6 +880,17 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
       state: { ...state, cardWeek: { ...cw, sponsorDeal,
         history: recordCard(cw, state, def.id, 'play') } },
       money: [], news: [{ kind: 'success', text: `${def.title} deal started. ${sponsorCondition(def.id)}` }],
+    };
+  }
+  if (card.kind === 'preparation') {
+    if (def.kind !== 'preparation' || level !== 1 || targetId !== undefined) return 'Use the named line-up for this preparation.';
+    const plan = preparationPreview(state, def.id);
+    if (typeof plan === 'string') return plan;
+    const preparation = { cardId: def.id, season: state.season, playerIds: plan.rows.map(r => r.playerId) };
+    // Stage only. Recording a play now would let repeated cancellations farm the history.
+    return {
+      state: { ...state, cardWeek: { ...cw, preparation } }, money: [],
+      news: [{ kind: 'success', text: `${def.title} ready for ${plan.match}.` }],
     };
   }
   if (card.kind === 'booster') {
@@ -1153,8 +1165,8 @@ export function expireSeasonDecree(state: GameState): GameState {
   const cw = state.cardWeek;
   if (!cw) return state;
   const waiting = cw.offers.filter(o => o.kind === 'decree');
-  if (!waiting.length && !cw.decree && !cw.lastLeagueBench) return state;
-  const { lastLeagueBench: _last, ...kept } = cw;
+  if (!waiting.length && !cw.decree && !cw.lastLeagueBench && !cw.preparation) return state;
+  const { lastLeagueBench: _last, preparation: _pending, ...kept } = cw;
   return { ...state, cardWeek: {
     ...kept, decree: null, active: cw.active.filter(c => c.kind !== 'decree'),
     offers: cw.offers.filter(o => o.kind !== 'decree'), owed: cw.owed - waiting.length,
@@ -1232,6 +1244,7 @@ export interface CardFaceView extends CardFaceDetails {
   buildCost?: number;
   pairingLines?: string[];
   specialist?: ReturnType<typeof specialistPreview>;
+  preparation?: PreparationPreview;
   /** A player card's man (and the dilemma's). */
   player?: Pick<Player, 'id' | 'appearanceKey' | 'name' | 'position' | 'age'> & {
     overall: number; rating: number; salary: number; replacesName?: string; releaseCost?: number;
@@ -1293,7 +1306,7 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
     case 'staff': return level === 1 ? 'No hiring fee.' : `Weekly wage −${(1 - CARD_WEEK.STAFF_WAGE_FACTOR[level]) * 100}%.`;
     case 'setPlay': return level === 1 ? 'Free set play.' : 'Better execution when called.';
     case 'trait': return `+${level} trait ${level === 1 ? 'level' : 'levels'}.`;
-    case 'decree': return def.kind === 'decree' ? def.effect : def.title;
+    case 'decree': case 'preparation': return def.kind === 'decree' || def.kind === 'preparation' ? def.effect : def.title;
     case 'recovery': return def.kind === 'recovery' ? recoveryEffect(def.id) : def.title;
     case 'blueprint': return def.kind === 'blueprint' ? `Unlocks the ${FACILITY_CATALOG[def.facility].name}: ${def.benefit}.` : def.title;
     case 'capBoost': {
@@ -1321,6 +1334,7 @@ const GOOD_IF: Record<Exclude<CardKind, 'decree'>, string> = {
   partnerDrill: 'you want permanent gains from a pair.',
   training: 'a player has room to improve.',
   booster: 'you have a match coming up.',
+  preparation: 'you know your starting side.',
   sponsor: 'you can meet the deal.',
 };
 
@@ -1356,6 +1370,13 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     }
   }
   if (def.kind === 'sponsor' && isRogueliteSponsor(def.id)) view.detail = sponsorFixtureLine(state, def.id);
+  if (def.kind === 'preparation') {
+    const plan = preparationPreview(state, def.id);
+    if (typeof plan !== 'string') {
+      view.preparation = plan;
+      view.detail = plan.match;
+    }
+  }
   if (def.kind === 'blueprint') view.buildCost = FACILITY_CATALOG[def.facility].cost;
   if (card.kind === 'staff' && def.kind === 'staff') {
     view.detail = card.name;
@@ -1654,6 +1675,28 @@ export function discardHeldCard(index: number): CardActionResult {
   if (typeof out === 'string') return { ok: false, reason: out };
   if (!commitCardWeek(out)) return { ok: false, reason: CARD_SAVE_FAILED };
   return { ok: true, outcome: 'Card discarded.' };
+}
+
+/** Return one staged card to its owner, with no extra pick, reward or level. */
+export function cancelPreparation(expected: GameState, slot: number): CardActionResult {
+  const state = getState();
+  const cw = state.cardWeek;
+  const pending = cw?.preparation;
+  if (state !== expected || slot !== getActiveSlot() || !cw || !pending
+    || pending.season !== state.season || cardFor(state, pending.cardId)?.kind !== 'preparation') {
+    return { ok: false, reason: 'That preparation is no longer waiting.' };
+  }
+  const problem = pickBlocked(state);
+  if (problem) return { ok: false, reason: problem };
+  if (cw.hand.length >= CARD_WEEK.HAND_CAP) return { ok: false, reason: 'Free a hand slot to cancel this preparation.' };
+  const { preparation: _cancelled, ...rest } = cw;
+  const cardId = pending.cardId;
+  const cardWeek: CardWeekState = { ...rest, hand: [...cw.hand, {
+    cardId, offered: { cardId, kind: 'preparation' }, level: 1, gotSeason: state.season, gotWeek: state.week,
+  }] };
+  if (!saveIfChanged({ ...state, cardWeek }, true)) return { ok: false, reason: 'Could not save. Your preparation is still waiting.' };
+  setState({ cardWeek });
+  return { ok: true, outcome: 'Preparation back in your hand.' };
 }
 
 export function rerollCost(state: GameState): number {

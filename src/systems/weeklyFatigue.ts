@@ -1,6 +1,8 @@
 // Weekly fatigue carries between fixtures in a Labs career (#854).
 import type { GameState } from '../core/state';
 import { WEEKLY_FATIGUE } from '../data/cards';
+import { cardFor } from '../data/rogueliteDeck';
+import { PREPARATION, samePreparation, type Preparation } from '../data/roguelitePreparations';
 import { STRATEGY } from '../data/rogueliteDecrees';
 import { currentDecree } from './cardBonuses';
 import { awayPlayerIds } from './playerAvailability';
@@ -56,7 +58,7 @@ export function addBonusEventFatigue(state: GameState, participants: readonly st
 }
 
 export function applyMatchWeeklyFatigue(
-  state: GameState, league: boolean, starters: readonly string[], interchange: readonly string[],
+  state: GameState, league: boolean, starters: readonly string[], interchange: readonly string[], preparation?: Preparation,
 ): GameState {
   if (!state.cardWeek) return state;
   const loads = new Map<string, number>(interchange.map(id => [id, league ? WEEKLY_FATIGUE.LEAGUE_BENCH : WEEKLY_FATIGUE.BONUS_EVENT]));
@@ -65,6 +67,12 @@ export function applyMatchWeeklyFatigue(
   if (veteran && currentDecree(state) === 'oneLastDance' && starters.includes(veteran)
     && state.squad.some(p => p.id === veteran && p.age >= STRATEGY.oneLastDance.age)) {
     loads.set(veteran, loads.get(veteran)! + STRATEGY.oneLastDance.fatigue);
+  }
+  if (preparation?.cardId === 'chaseSquad' && preparation.season === state.season && cardFor(state, preparation.cardId)
+    && samePreparation(preparation, state.cardWeek.preparation)) {
+    for (const id of preparation.playerIds) {
+      if (starters.includes(id)) loads.set(id, loads.get(id)! + PREPARATION.chaseSquad.fatigue);
+    }
   }
   return addWeeklyFatigue(state, loads);
 }

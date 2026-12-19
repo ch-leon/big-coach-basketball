@@ -26,6 +26,7 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '../data/rogueliteDeck';
+import { isPreparation } from '../data/roguelitePreparations';
 import { needsNominee, validLeagueBench } from '../data/rogueliteDecrees';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
@@ -257,6 +258,8 @@ function cardWeekCommon(v: unknown, deck = 0): v is Record<string, unknown> {
   if (!strings(v.cardPlayers) || !unique(v.cardPlayers)) return false;
   if (!Array.isArray(v.cardTraits) || !v.cardTraits.every(t => record(t) && text(t.playerId) && knownTrait(t.trait))
     || !unique(v.cardTraits.map(t => `${t.playerId}:${t.trait}`))) return false;
+  if (v.preparation !== undefined && (!isPreparation(v.preparation)
+    || deckCardById(deck, v.preparation.cardId)?.kind !== 'preparation')) return false;
   if (v.lastLeagueBench !== undefined) {
     const last = v.lastLeagueBench;
     if (!deckCardById(deck, 'freshLegs') || !record(last) || !text(last.fixtureId) || !text(last.competitionId)
@@ -376,7 +379,8 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
   if (!Array.isArray(v.hand) || v.hand.length > CARD_WEEK.HAND_CAP || !v.hand.every(h => record(h) && isOfferedCard(h.offered, version, deck)
     && record(h.offered) && h.offered.kind !== 'decree' && h.cardId === h.offered.cardId && integer(h.level, 1, 3)
     && ((h.offered.kind !== 'recovery' && h.offered.kind !== 'blueprint' && h.offered.kind !== 'capBoost'
-      && h.offered.kind !== 'training' && h.offered.kind !== 'sponsor' && h.offered.kind !== 'partnerDrill' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
+      && h.offered.kind !== 'training' && h.offered.kind !== 'sponsor' && h.offered.kind !== 'partnerDrill'
+      && h.offered.kind !== 'preparation' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
     && integer(h.gotSeason, 1) && integer(h.gotWeek, 1))) return false;
   if (v.hand.filter(h => h.offered.kind === 'recovery').length > CARD_RECOVERY.HAND_CAP) return false;
   if (!unique(v.hand.filter(h => h.offered.kind === 'blueprint').map(h => h.cardId))) return false;
@@ -422,7 +426,7 @@ function isOfferedCard(c: unknown, version: number, deck: number): boolean {
     case 'staff': return text(c.name);
     case 'setPlay': return isBasePlayId(c.playId) && (!steal || c.cardId === `steal-play:${c.playId}`)
       && (!taught || c.cardId === coachedPlayCardId(c.playId));
-    case 'trait': case 'cash': case 'decree': return true;
+    case 'trait': case 'cash': case 'decree': case 'preparation': return true;
     case 'recovery': return version >= RECOVERY_CARD_SAVE_VERSION;
     case 'blueprint': return version >= BLUEPRINT_SAVE_VERSION;
     case 'capBoost': return version >= CAP_BOOST_SAVE_VERSION;
@@ -775,6 +779,7 @@ function validRogueliteSponsorTerms(state: GameState): boolean {
 export function validDeckForWrite(state: GameState): boolean {
   const cw = state.cardWeek;
   const career = state.roguelite;
+  if (cw?.preparation !== undefined && (career?.deckVersion === undefined || cw.preparation.season !== state.season)) return false;
   if (career?.deckVersion !== undefined) {
     return validRoguelite(career, state as unknown as Record<string, unknown>, state.version)
       && isCardWeek(cw, state.version, career.deckVersion)
@@ -940,6 +945,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (!validCareerCompletion(v as unknown as GameState)) return fail('career completion');
     const progress = (v as unknown as GameState).competitions!.leagueCareer!;
     const cards = (v as unknown as GameState).cardWeek;
+    if (cards?.preparation && cards.preparation.season !== v.season) return fail('preparation season');
     if (cards?.lastLeagueBench && !validLeagueBench(v as unknown as GameState)) return fail('last League interchange');
     if (cards?.sponsorDeal && (progress.phase !== 'active' || cards.sponsorDeal.season !== v.season)) return fail('sponsor deal season');
     if (!validRogueliteSponsorTerms(v as unknown as GameState)) return fail('sponsor deal terms');

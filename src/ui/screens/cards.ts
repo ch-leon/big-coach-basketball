@@ -1,3 +1,4 @@
+import { getActiveSlot } from '../../core/save';
 import { BOARD } from '../../config';
 import { bus } from '../../core/events';
 import { getState, type CardHistoryEntry, type GameState } from '../../core/state';
@@ -6,11 +7,11 @@ import { CARD_WEEK, type CardDef } from '../../data/cards';
 import { PLAYS_BY_ID } from '../../data/plays';
 import { recruitSignature } from '../../data/rogueliteSpecialists';
 import { decreeDetail } from '../../systems/rogueliteDecrees';
-import { lineupBoosterLabels } from '../../systems/matchBoosters';
+import { lineupBoosterLabels, preparationPreview } from '../../systems/matchBoosters';
 import { STAFF_CARD_SOURCE_LABEL } from '../../systems/cardWeekStaff';
 import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
-import { captureCardSession, activeCard, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
+import { captureCardSession, activeCard, cancelPreparation, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
 import { foundingPartnerships } from '../../systems/foundingPartnerships';
 import { partnershipHint } from '../foundingPartnerships';
 import { POSITION_SHORT } from '../../systems/lineup';
@@ -237,6 +238,26 @@ export function openInPlaySheet(): HTMLElement | null {
         ...(def.kind === 'decree' ? { promise: 'Rest of season' } : { level: { current: level } }),
       })
       : el('p', { text }));
+    const pending = cw.preparation;
+    const prep = pending && cardFor(state, pending.cardId);
+    if (prep?.kind === 'preparation' && pending?.season === state.season) {
+      const slot = getActiveSlot();
+      const plan = preparationPreview(state, prep.id, true);
+      const reason = blocked ?? (cw.hand.length >= CARD_WEEK.HAND_CAP ? 'Free a hand slot to cancel.' : null);
+      const back = cardAction('Cancel preparation', () => {
+        if (!currentSession()) return;
+        const result = cancelPreparation(state, slot);
+        if (!result.ok) { problem = result.reason; render(); }
+      }, reason);
+      back.setAttribute('data-cancel-preparation', '');
+      const names = pending.playerIds.map(id => state.squad.find(p => p.id === id)?.name ?? 'Left the club');
+      left.append(el('section', { class: 'nrl-in-play-panel', attrs: { 'data-active-preparation': '' } },
+        el('h3', { text: `${prep.title} · One game` }), el('p', { text: prep.effect }),
+        ...(typeof plan === 'string' ? [el('p', { text: names.join(' · ') }), cardProblem(plan)] : [
+          el('strong', { text: plan.match }), ...plan.rows.map(row => el('p', { text: `${row.name} · ${row.label}` })),
+        ]),
+        el('p', { text: 'Waits for an eligible match this season.' }), back, ...(reason ? [cardProblem(reason)] : [])));
+    }
     const sponsor = cw.sponsorDeal;
     const sponsorDef = sponsor && cardFor(state, sponsor.cardId);
     if (sponsor && sponsorDef?.kind === 'sponsor') {
