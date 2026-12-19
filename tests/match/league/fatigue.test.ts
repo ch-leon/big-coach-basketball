@@ -269,7 +269,9 @@ describe('legs and the wrestle in the live sim', () => {
     expect(late.length).toBeGreaterThan(0);
     expect(late.every((e) => e.side === 'home' || e.side === 'away')).toBe(true);
     expect(late.filter((e) => e.side === 'home').length).toBeGreaterThan(late.filter((e) => e.side === 'away').length);
-    expect(es.some((e) => e.kind === 'quick-ptb')).toBe(true);
+    const quick = es.filter((e) => e.kind === 'quick-ptb');
+    expect(quick.length).toBeGreaterThan(0);
+    for (const event of quick) expect(event.text).toBe(`${event.player} is up quickly — the line is short`);
     expect(es.some((e) => e.kind === 'slow-ptb')).toBe(true);
   });
   it('players starting on tired legs are announced once as they go below 20%', () => {

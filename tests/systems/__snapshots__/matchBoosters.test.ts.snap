@@ -2,8 +2,8 @@
 
 exports[`matches the canonical opening snapshots without Card Week and for a rival sheet (seed 577) > no cards 1`] = `
 {
-  "career": "e8d26a867a2e3ac918a32d44bb7105c2a99924e1e2c6714ba3fc8661a695f5d3",
-  "match": "581eea81ce37dd7d273ba3363cb8c362915ba869a55e3ee1d37d78dbe4fffabb",
+  "career": "5f6b303cc0c7b76df65098fe8035d770eaf8b794a9cd17c51d9a41356fc00e0a",
+  "match": "fc813ad08a36542696f1596ad549ec0857f5bfc4e24436819c80fcbd1587dddd",
 }
 `;
 
@@ -11,8 +11,8 @@ exports[`matches the canonical opening snapshots without Card Week and for a riv
 
 exports[`matches the canonical opening snapshots without Card Week and for a rival sheet (seed 911) > no cards 1`] = `
 {
-  "career": "a5f6d8046968e1570fa9907eb0a0393b4f369d724abb144007a228b1b6b816fb",
-  "match": "6aecc1b197a2c288de92de7f6491ea512e0adf52ba16adb144a3abbfc5741573",
+  "career": "9bcc3618a06c968cf8351a9b949a3753a5b4bed5d9964b4baa788054aef97b97",
+  "match": "64545445e3b72f44783f26b276c9b60de0c84510e61dc9d57bc39cf4f33a78f2",
 }
 `;
 

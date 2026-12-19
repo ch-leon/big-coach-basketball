@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { BASE, OUT_ROOT, log } from '../common.mjs';
 import { checkPlayerArt } from './playerArt.mjs';
 
-// Keep the one-on-one art reference on its recorded running, cover, gas (pre-rev-41 tank) and line (pre-rev-44, no goal-line hold) rules.
+// Keep the one-on-one art reference on its recorded running, cover, gas (pre-rev-41 tank) and line (pre-rev-44, no goal-line hold; pre-rev-46, no short-line edge) rules.
 const bookmark = tick => `#lab?${new URLSearchParams({
   seed: '1', home: 'rival-reapers', away: 'rival-wolves', tick: String(tick),
-  knobs: 'runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0',
+  knobs: 'runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.shortLineBust:0',
 })}`;
 
 // In the page. Read the just-painted scene and its own snapshot together, before stepping again.

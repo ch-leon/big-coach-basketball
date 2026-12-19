@@ -289,6 +289,13 @@ export abstract class LiveBase {
   /** The last ruck's markers and the tick its ball was played (they hold until released). */
   protected markers: number[] = [];
   protected ruckPlayedAt = -1000;
+  /**
+   * The short line (#1630): after a quick play-the-ball, each defender still
+   * owing his retreat as the ball was played, and how far short he was (a
+   * share of LIVE.onsideM). It belongs to that ruck's retreat, so it lasts the
+   * play straight after the ruck and lapses at the next tackle, kick or restart.
+   */
+  protected shortLine: { retreat: NonNullable<LiveBase['retreat']>; short: Map<Player, number> } | null = null;
   /** Extra spill chance on the pass in the air (a Razzle Dazzle offload). */
   protected spillExtra = 0;
   /** The latest offload receiver, while the drifting line is still recovering. */
@@ -572,6 +579,26 @@ export abstract class LiveBase {
       return null;
     }
     return r.line;
+  }
+
+  /** After a quick play-the-ball, note who is still short of the onside line as the ball is played (#1630). */
+  protected noteShortLine(quick: boolean): void {
+    this.shortLine = null;
+    const r = this.retreat;
+    if (!quick || !r || LIVE.shortLineBust <= 0) return;
+    const short = new Map<Player, number>();
+    for (const p of this.side(r.side)) {
+      const line = this.retreatLine(p);
+      if (line === null) continue;
+      short.set(p, Math.min(1, Math.max(0, (line - p.body.pos.x) * r.dir) / LIVE.onsideM));
+    }
+    if (short.size) this.shortLine = { retreat: r, short };
+  }
+
+  /** How far short of the line this defender was as the ball was played (0–1), while that play lasts. */
+  protected shortOf(d: Player): number {
+    const s = this.shortLine;
+    return s && s.retreat === this.retreat ? s.short.get(d) ?? 0 : 0;
   }
 
   /**

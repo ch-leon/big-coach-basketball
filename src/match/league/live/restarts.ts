@@ -62,6 +62,7 @@ export abstract class LiveRestarts extends LivePlay {
       this.ball = rollFlight(c.body.pos, dhSpot, this.tick, this.indexOf(dh), LIVE.rollTicks);
       this.markers = this.currentMarkers().map((m) => this.indexOf(m));
       this.ruckPlayedAt = this.tick;
+      this.noteShortLine(ph.pace === 'quick');
       c.busyUntil = this.tick + LIVE.busyAfterPtb;
       c.pose = 'idle';
       c.poseUntil = 0;

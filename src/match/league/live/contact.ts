@@ -339,6 +339,9 @@ export abstract class LiveContact extends LivePenalties {
     const freshTackler = this.spendImpactTackle(t, c);
     if (freshCarrier !== freshTackler) tr.mods.edge = (tr.mods.edge ?? 0) + (freshCarrier ? 1 : -1) * BENCH.impact.contestEdge;
     if (this.scuffles) tr.mods.broken = (tr.mods.broken ?? 0) + this.scuffleLift(c.side);
+    // Caught short (#1630): a man still getting back as the ball was played tackles on his heels.
+    const short = this.shortOf(t);
+    if (short > 0) tr.mods.broken = (tr.mods.broken ?? 0) + LIVE.shortLineBust * short;
     const outcome = resolveContest(c.stats, t.stats, this.rng.next(), sit, tr.mods);
     const credit = announce(tr.credit[outcome]);
     // Contact costs both men legs, whatever happens.

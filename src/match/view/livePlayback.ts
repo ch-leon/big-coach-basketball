@@ -92,16 +92,11 @@ export const LIVE_DEFAULT_SPEED: PlaybackSpeed = 1;
  * to see. A ruck includes the play-the-ball. A set piece is a tap restart,
  * a penalty the kick being lined up, a goal the field-goal celebration.
  */
-const FAST_PHASES: ReadonlySet<string> = new Set(['ruck', 'restart', 'set-piece', 'conversion', 'try', 'penalty', 'goal']);
+const FAST_PHASES: ReadonlySet<string> = new Set(['restart', 'set-piece', 'conversion', 'try', 'penalty', 'goal']);
 
-/**
- * 2 during dead time, 1 while the ball is in play or in contact (and through the
- * half-time break, which the card holds). The ruck is capped at ×2 real speed
- * (#628): doubled at ×1, left at the chosen speed at ×2. ×4 and ×8 keep the
- * doubling, as they always did, so they are no slower than before.
- */
+/** Keep the play-the-ball readable at ×1 and ×2. Fast-forward still skips through rucks. */
 export function playbackPace(phase: string, speed: number = 1): 1 | 2 {
-  if (phase === 'ruck' && speed === 2) return 1;
+  if (phase === 'ruck') return speed <= 2 ? 1 : 2;
   return FAST_PHASES.has(phase) ? 2 : 1;
 }
 

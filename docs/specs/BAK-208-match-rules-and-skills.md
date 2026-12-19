@@ -801,6 +801,12 @@ closer than 40 m from their line, the distance the rule waits for; the tray says
 
 ## 6. Readability (how it is shown)
 
+**Play-the-ball (#1630, 2026-12-18, pending phone sign-off).** At ×1 the ruck
+plays in real time. That gives a normal play-the-ball about 1.52 seconds from
+tackle to release, up from 0.76 seconds. The other speeds are unchanged.
+Sim timing stays the same. The quick play-the-ball's attacking edge (caught
+short, revision 46) is in §8.1; its call is "up quickly — the line is short".
+
 | Event | Pop-up | Extra |
 |---|---|---|
 | Step / fend / bust / offload | word + player surname over his head, 1.2 s | a bust is impact tier 2 (freeze, shake, dust); a clean line break shows LINE BREAK! (tier 1: 0.9 s eased slow-mo and the close-up, as do tries and 40/20s) |
@@ -920,6 +926,23 @@ for one / two / three men. The defenders have **grip**: the first man 1.3 s, eac
   old fixed 10 sits at ~0.65 s, the average). **QUICK PTB!** at ≤ 0.35 s, a "slow
   play-the-ball" line at ≥ 1.2 s. The big hit still resolves at contact (no wrestle, the
   old 10 ticks down).
+- **Caught short** (#1630, Leon 18 Dec 2026: "give the attack a real edge after a quick
+  play-the-ball while defenders are still retreating"; revision 46, *awaiting Leon's
+  sign-off on the numbers*). After a quick play-the-ball, each defender still short of
+  the 10 m line as the ball is played is noted with how far short he was (0–1 of the
+  10 m). Until the next tackle, kick or restart, a tackle he makes adds
+  `live.shortLineBust` (0.6) × that share to the break chance: he is still on his heels.
+  No new dice. Normal and slow rucks are untouched (their men are a step short, if at all).
+  400 seeds, even 60 v 60, 60 m field, the play straight after the ruck:
+
+  | Ruck | Share | Middle defender back | Not yet 10 m back | Metres (off → on) | Line break (off → on) | Try (off → on) |
+  |---|---|---|---|---|---|---|
+  | Quick | 4% | 5.8 m | 74% | 6.19 → 7.93 m | 7.7% → 15.2% | 6.4% → 11.9% |
+  | Normal | 91% | 7.6 m | 68% | 5.16 → 5.17 m | 9.0% → 9.0% | 6.8% → 6.7% |
+  | Slow | 5% | 9.3 m | 42% | 5.18 → 5.05 m | 11.0% → 10.4% | 9.8% → 9.6% |
+
+  A match: 4.15 → 4.21 tries, 21.4 → 21.8 points, 7.3 → 7.4 line breaks. Slow rucks
+  already out-break normal ones by a little (a later, deeper ruck), before and after.
 - **Legs**: carrier 1.03% per second per man on him, each tackler 0.77% a second (the 9:00-half rates × 9/7).
 - Never longer than 3 s.
 
@@ -1169,6 +1192,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1583 | Specials 4/6: gear lends a trait. A gear item may carry `lend: { trait, level }`; while it is worn and worn in the wearer holds that trait at the gear's level, or one level above his own if higher, never above III. Applied in club code when the coach's sheet is built (`playerMatchSheet`, `kickoffRoster`), so the sheet carries the trait and no file under `src/match` imports gear. Kev's Last Pair (Rare) lends Big Boot II and comes from Kev's Specialist Session, a Stage 3a mission. A match with no lending gear worn is byte-for-byte the same sheet. No new dice, no new knob. Engine revision 41 → 42, because the coach's sheet now derives differently when lending gear is worn (#1582 may also bump from 41; whichever merges second takes the next number). No balance row yet (the passive Big Boot II is measured by the trait's own rows; the harness plan waits on #1582). The boots open The big one once #1582 merges | §3 Traits, §5 Signature play |
 | #1584 | Specials 5/6: tiers on screen, Gold rival stars, The Go-Fasters. Trait levels I, II and III show as Common, Rare and Gold (the card design's frames) on trait chips, player cards, gear cards, the rival squad table and the special's card; no rule reads the tier. A rival club of strength 70 or more gives its best player one trait at III, from the club seed, saved with him. Rivals call their specials by rule (specials.ai.on 1). The Lineup lists both sheets' specials. The Go-Fasters (Gold, lends Jets III) is won with a played Open Cup final. Engine revision 44 to 45. Runs 20261219-094300-standard, 20261219-094905-specials-rival-rows: rival specials add about +3 points of win rate to a strong rival against a weaker side. Tuning: Specials | §3 Traits, §5 Signature play |
 | #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
+| #1630 | Caught short: after a quick play-the-ball, a defender still short of the 10 m line as the ball is played is easier to bust (`live.shortLineBust` 0.6 × how far short) until the next tackle. The play after a quick ruck: 6.2 → 7.9 m, 7.7% → 15.2% line breaks; 4.15 → 4.21 tries a match. Engine revision 44 → 45. Awaiting Leon's sign-off on the numbers. Tuning §3 | §8.1 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

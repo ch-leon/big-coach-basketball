@@ -79,7 +79,7 @@ describe('Saturday at Redcliffe (#1326)', () => {
   }, 60000);
 
   it('preserves both observed phone paths, including an earned loss after a winning scuffle', () => {
-    onTestFinished(applyTuning({ 'live.holdGoalLine': 0 }));
+    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0 }));
     // Re-recorded for revision 41 (sprint second wind, bigger tank): the first eight hex digits
     // of the run ID are the seed. The first run chose the top option all week, took the penalty on the tap and
     // lost narrowly after winning the scuffle; the second took Mick's call and skipped the rest.
@@ -88,7 +88,7 @@ describe('Saturday at Redcliffe (#1326)', () => {
   },60000);
 
   it('plays a 22–22 final into golden point and records the extra-time result', () => {
-    onTestFinished(applyTuning({ 'live.holdGoalLine': 0 }));
+    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0 }));
     // Seed 49 reaches 22–22 on revision 41 (the old seed 72 no longer does).
     const { result, events } = play(49,0,'goal','home');
     const extra = events.filter(e => e.kind === 'golden-point');

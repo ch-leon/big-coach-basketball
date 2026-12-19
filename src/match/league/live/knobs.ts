@@ -94,6 +94,13 @@ export const LIVE = {
   tackleReach: 1.2,
   /** The defensive line stands this far off the ruck. */
   onsideM: 10,
+  /**
+   * Caught short (#1630): after a quick play-the-ball, a defender still short of
+   * the onside line as the ball is played is this much easier to bust (added to
+   * the contest's break chance, × how far short he was as a share of onsideM)
+   * until the next tackle, kick or restart. 0 = off.
+   */
+  shortLineBust: 0.6,
   /** Cap the line at its own goal after a play-the-ball (#1629). */
   holdGoalLine: 1,
   /** A big hit drives the carrier back this far. */
