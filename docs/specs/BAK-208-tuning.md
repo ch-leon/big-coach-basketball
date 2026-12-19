@@ -1515,7 +1515,7 @@ that two tries conceded in a row open the plan even when the side is still ahead
 | `breaks.downBy` | `breaks.ts` | 8 | Points behind at half-time: one step more open. |
 | `breaks.concededRun` | `breaks.ts` | 2 | Tries conceded in a row, at a break: one step more open. Beats the late-lead tighten. |
 | `breaks.upBy` | `breaks.ts` | 12 | Points ahead at a break: one step tighter. |
-| `breaks.tightenFromMinute` | `breaks.ts` | 12 | A lead only tightens from this minute. A Nines match is 2 × 7:00, so this is the last two minutes. Was 15 (the last three of 18:00); 15 × 7/9 ≈ 11.7, rounded. |
+| `breaks.tightenFromShare` | `breaks.ts` | 0.85 | A lead only tightens once this share of regulation time is played: 4:15 of a 2 × 2:30 match. A share, so it holds when the halves change. Was `tightenFromMinute` 12 (the last two minutes of 2 × 7:00, 0.86), which never fired after halves went to 2:30 on 13 Nov 2026 (a33f879e). |
 
 Attack, tight to open: Grind → Balanced → Expansive → All-out. Defence: Compressed → Slide → Rush. Already at the end of the line, the step does nothing and the plan stays.
 

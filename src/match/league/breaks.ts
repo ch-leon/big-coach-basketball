@@ -13,18 +13,20 @@ import type { AttackPreset, DefencePreset, TeamTactics } from './presets';
 
 /**
  * The rule's thresholds (tuning reference §30). Assumed (needs Leon).
- * A Nines match is 2 × 7:00. Minute 12 is the last two minutes: the same
- * share as minute 15 of the old 2 × 9:00 (15 × 7/9 ≈ 11.7, rounded).
+ * The late lead is a share of regulation time, not a minute, so it holds when
+ * the halves change: it was minute 12 of 2 × 7:00 (the last two minutes, 0.86)
+ * and minute 15 of 2 × 9:00 (0.83). A minute knob of 12 never fired once the
+ * halves went to 2:30 (a33f879e).
  */
 export const BREAKS = {
   /** Points behind at half-time: one step more open. */
   downBy: 8,
   /** Tries conceded in a row, at a break: one step more open. */
   concededRun: 2,
-  /** Points ahead after `tightenFromMinute`: one step tighter. */
+  /** Points ahead after `tightenFromShare`: one step tighter. */
   upBy: 12,
-  /** Match minute from which a lead tightens the plan. Was 15 of an 18-minute match. */
-  tightenFromMinute: 12,
+  /** Share of regulation time played from which a lead tightens the plan (0.85 of 2 × 2:30 is 4:15). */
+  tightenFromShare: 0.85,
 };
 
 /** What the sim tells the rule. `concededInARow` counts the try just scored. */
@@ -32,6 +34,8 @@ export interface BreakFacts {
   score: Readonly<Record<Side, number>>;
   /** Minutes on the match clock, from the kick-off. */
   minute: number;
+  /** Share of regulation time played: 0 at kick-off, 1 at the full-time siren, above 1 in golden point. */
+  elapsed: number;
   plan: TeamTactics;
   side: Side;
   /** Half-time, or the break after a try (not a penalty goal or a field goal). */
@@ -90,8 +94,8 @@ export function planWhenBehind(plan: TeamTactics): TeamTactics {
 
 /**
  * The default rule. Opens when 8 or more down at half-time, or after two
- * tries conceded in a row. Tightens when 12 or more up at a break after the
- * 12th minute. A side that has just shipped two tries opens even if it is
+ * tries conceded in a row. Tightens when 12 or more up at a break with 85% of
+ * regulation time played. A side that has just shipped two tries opens even if it is
  * still in front. Otherwise the plan stays. Assumed (needs Leon): the
  * thresholds, Kick-chase's neighbours, and that a try-run beats the late lead.
  */
@@ -109,7 +113,7 @@ export function defaultBreakRule(facts: BreakFacts): TeamTactics | null {
   }
   const behind = facts.at === 'half-time' && margin <= -BREAKS.downBy;
   const run = facts.concededInARow >= BREAKS.concededRun;
-  const ahead = facts.minute >= BREAKS.tightenFromMinute && margin >= BREAKS.upBy;
+  const ahead = facts.elapsed >= BREAKS.tightenFromShare && margin >= BREAKS.upBy;
   const dir: 1 | -1 | 0 = behind || run ? 1 : ahead ? -1 : 0;
   if (dir === 0) return null;
   const next = stepPlan(facts.plan, dir);

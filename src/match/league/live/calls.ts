@@ -207,6 +207,7 @@ export abstract class LiveCalls extends LiveBase {
       const next = rule({
         score: { home: this.points.home, away: this.points.away },
         minute: Math.floor(this.matchSeconds / 60),
+        elapsed: this.matchSeconds / (this.length.halves * this.length.halfMinutes * 60),
         plan: this.planFor(side),
         side,
         at,

@@ -8,7 +8,7 @@ import { sideSheet } from '../../../src/match/balance/measure';
 
 const fit = styleFit([]);
 const observed: TeamTactics[] = [{ attack: 'expansive', defence: 'compressed' }];
-const facts: BreakFacts = { score: { home: 0, away: 8 }, minute: 5, plan: DEFAULT_TACTICS, side: 'home', at: 'try', concededInARow: 0 };
+const facts: BreakFacts = { score: { home: 0, away: 8 }, minute: 5, elapsed: 0.5, plan: DEFAULT_TACTICS, side: 'home', at: 'try', concededInARow: 0 };
 const reaction = { difficulty: 'normal' as const, observed, ownFit: fit, playerFit: fit, keyDown: true };
 
 describe('difficulty break reactions', () => {
