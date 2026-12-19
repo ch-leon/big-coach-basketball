@@ -67,6 +67,10 @@ jobs:
           # whose build is only checked, never installed. Empty when the secret does not exist.
           VITE_POSTHOG_KEY: ${{ github.event_name != 'pull_request' && secrets.POSTHOG_PROJECT_TOKEN || '' }}
           VITE_APP_ENV: android-test
+          # The test APK plays as a player's install will: Grand Final Week, the demo and
+          # the paywall (Leon, 18 Dec 2026). It buys through the local test store, no charge.
+          # The Play bundle (android-aab.yml) does not set this.
+          VITE_COMMERCIAL: '1'
       - name: Sync Capacitor and assemble the debug APK
         run: |
           npx cap sync android

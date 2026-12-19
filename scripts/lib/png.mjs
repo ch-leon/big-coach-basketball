@@ -1,7 +1,7 @@
 // scripts/lib/png.mjs: the zero-dependency PNG encoder shared by gen-icons.mjs and
-// gen-captain-poses.mjs. Spec-valid (signature, IHDR, IDAT with per-row filter byte 0 +
+// gen-captain-poses.mjs, and the decoder gen-icons uses to read the icon's art. Spec-valid (signature, IHDR, IDAT with per-row filter byte 0 +
 // zlib deflate, IEND, CRC32 per chunk) using only Node builtins. Any width x height.
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 // --- CRC32 (PNG polynomial 0xEDB88320) ---
 const CRC_TABLE = (() => {
@@ -71,3 +71,59 @@ export function encodePng(width, height, rgba, opaque = false) {
   ]);
 }
 
+
+/**
+ * Decode a PNG to { width, height, rgba }: 8-bit, non-interlaced, colour type 2 (RGB) or
+ * 6 (RGBA), every scanline filter. Enough for the art gen-icons reads; anything else throws.
+ */
+export function decodePng(buf) {
+  const SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (!SIG.every((b, i) => buf[i] === b)) throw new Error('not a PNG');
+  let width = 0, height = 0, type = 0;
+  const idat = [];
+  for (let o = 8; o < buf.length;) {
+    const len = buf.readUInt32BE(o);
+    const kind = buf.toString('ascii', o + 4, o + 8);
+    const data = buf.subarray(o + 8, o + 8 + len);
+    if (kind === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      type = data[9];
+      if (data[8] !== 8 || (type !== 2 && type !== 6) || data[12] !== 0) {
+        throw new Error(`PNG must be 8-bit RGB or RGBA, non-interlaced (depth ${data[8]}, type ${type}, interlace ${data[12]})`);
+      }
+    } else if (kind === 'IDAT') idat.push(data);
+    else if (kind === 'IEND') break;
+    o += 12 + len;
+  }
+  const channels = type === 6 ? 4 : 3;
+  const stride = width * channels;
+  const raw = inflateSync(Buffer.concat(idat));
+  const px = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const cur = px.subarray(y * stride, (y + 1) * stride);
+    const prev = y > 0 ? px.subarray((y - 1) * stride, y * stride) : null;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= channels ? cur[i - channels] : 0;
+      const b = prev ? prev[i] : 0;
+      const c = prev && i >= channels ? prev[i - channels] : 0;
+      let pred = 0;
+      if (filter === 1) pred = a;
+      else if (filter === 2) pred = b;
+      else if (filter === 3) pred = (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        pred = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      } else if (filter !== 0) throw new Error(`bad PNG filter ${filter}`);
+      cur[i] = (line[i] + pred) & 0xff;
+    }
+  }
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0, j = 0; i < width * height; i++, j += channels) {
+    rgba[i * 4] = px[j]; rgba[i * 4 + 1] = px[j + 1]; rgba[i * 4 + 2] = px[j + 2];
+    rgba[i * 4 + 3] = channels === 4 ? px[j + 3] : 255;
+  }
+  return { width, height, rgba };
+}

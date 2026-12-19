@@ -101,8 +101,15 @@ update, above). There is no cloud save and no account — this is a local-only t
 - **No service worker.** The PWA service worker is turned off inside the app
   (`vite.config.ts`, and `src/fx/pwa.ts` skips registration), so a stale web cache can
   never shadow the bundled build.
-- **Not commercial.** `VITE_COMMERCIAL` is not set, so the paywall stays off, same as the
-  web build.
+- **Commercial, with a test store.** The APK workflow sets `VITE_COMMERCIAL=1` (Leon,
+  18 Dec 2026), so a fresh install plays as a player's will: Grand Final Week, the demo
+  and the paywall. Buying goes through the local test store and charges nothing; Developer
+  settings' "Reset prologue & test purchase" undoes it. A local `npm run build:android`
+  without the variable, the launch check (`android-launch.yml`) and the Play bundle
+  (`android-aab.yml`) stay non-commercial.
+- **Icon and splash** come from Leon's pitch art (`src/art/appIcon.png`), fitted by
+  `scripts/gen-icons.mjs`: the launcher icons, and Android 12's splash, which is the app
+  colour with the adaptive icon's pitch.
 - **Developer settings is in Settings**, same as the web build, until
   `VITE_DEV_SETTINGS=0`. Nothing on that page is on until a tester turns it on,
   and a normal career is unchanged. Before launch, set the switch off or remove
