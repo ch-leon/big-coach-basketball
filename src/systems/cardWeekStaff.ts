@@ -2,9 +2,10 @@
 // appointments; the card stream supplies and places a card without widening a pick.
 import type { GameState, OfferedCard, StaffCardSource, StaffMember } from '../core/state';
 import { CARD_WEEK, coachedPlayCardId } from '../data/cards';
-import { PLAYS_BY_ID, PLAY_IDS } from '../data/plays';
+import { isBasePlayId, PLAYS_BY_ID, PLAY_IDS } from '../data/plays';
 import { makeRng } from '../utils/rng';
 import { ownsPlay } from './playbook';
+import { deckVersion } from '../data/rogueliteDeck';
 
 export type { StaffCardSource } from '../core/state';
 
@@ -31,6 +32,12 @@ export function coachedPlayCandidates(state: GameState, coach: StaffMember): Off
   const cw = state.cardWeek;
   if (!cw || coach.role !== 'attackCoach' || !coach.speciality) return [];
   const waiting = new Set([...cw.hand.map(h => h.cardId), ...cw.offers.flatMap(o => o.cards.map(c => c.cardId))]);
+  if (deckVersion(state) >= 5 && coach.speciality !== 'direct') {
+    // A generic Set play face can already promise the very same play.
+    for (const card of [...cw.hand.map(h => h.offered), ...cw.offers.flatMap(o => o.cards)]) {
+      if (card.kind === 'setPlay' && isBasePlayId(card.playId)) waiting.add(coachedPlayCardId(card.playId));
+    }
+  }
   return PLAY_IDS.filter(id => PLAYS_BY_ID[id].family === coach.speciality && !ownsPlay(state, id)
     && !waiting.has(coachedPlayCardId(id)))
     .map(playId => ({ cardId: coachedPlayCardId(playId), kind: 'setPlay', playId }));

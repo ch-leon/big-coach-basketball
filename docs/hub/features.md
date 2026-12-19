@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Roguelite attack coaches.** Hire Width or Kicking from the founding or match pool. Razzle can turn up in weekly picks once the club meets the supporter requirement. [#1296](https://github.com/ch-leon/nrl-sim/issues/1296)
+
 - **Footwork, fends, territory and tackling.** New Roguelite packs can deal Dancing Feet, Don’t Argue, Big Boot and Hitman. The targeting screen shows who suits each trait and the level they would gain. [#1295](https://github.com/ch-leon/nrl-sim/issues/1295)
 
 - **Four new Roguelite Decrees.** Play expansive football, field a young side, nominate a Super Sub or back a veteran for One Last Dance. Each choice lasts until season close. [#1294](https://github.com/ch-leon/nrl-sim/issues/1294)

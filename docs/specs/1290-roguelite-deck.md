@@ -83,3 +83,15 @@ share the original trait weight and reuse the match engine's existing
 triggers. Big Boot is Rare and suggests an eligible half for the kicking
 game. The other three are Common. All four can be banked from a completed
 season's opening pack. The controls and earlier cards remain available.
+
+## Release 5 · Attack coaching
+
+[Three new appointments](https://github.com/ch-leon/nrl-sim/issues/1296)
+share the existing Direct coach's weight. Width and Kicking enter all three
+ordinary sources. Razzle only enters weekly match offers once the normal
+appointment requirement is met. Only an exact duplicate can reduce the
+current hire's wages. The upfront fee is waived.
+
+The club still needs to learn and equip each play. The three-match staff
+cycle can supply an unowned play from the serving coach's family. A play
+already waiting in the hand or another offer cannot be promised again.

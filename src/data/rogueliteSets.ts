@@ -4,6 +4,7 @@ import type { CardDef } from './cards';
 import { TRAITS_ONE, TRAITS_TWO } from './rogueliteTraits';
 import { SPECIALISTS_ONE } from './rogueliteSpecialists';
 import { DECREES_ONE } from './rogueliteDecrees';
+import { LATE_COACHES, OPENING_COACHES } from './rogueliteCoaches';
 
 export type DeckSource = 'founding' | 'library' | 'match' | 'decree';
 export interface RogueliteSet {
@@ -17,4 +18,6 @@ export const ROGUELITE_SETS: readonly RogueliteSet[] = [
   { version: 2, cards: SPECIALISTS_ONE, sources: ['founding', 'library', 'match'] },
   { version: 3, cards: DECREES_ONE, sources: ['decree'] },
   { version: 4, cards: TRAITS_TWO, sources: ['founding', 'library', 'match'] },
+  { version: 5, cards: OPENING_COACHES, sources: ['founding', 'library', 'match'] },
+  { version: 5, cards: LATE_COACHES, sources: ['match'] },
 ];

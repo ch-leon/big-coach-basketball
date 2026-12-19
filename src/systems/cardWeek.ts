@@ -186,6 +186,13 @@ function blueprintRefusal(state: GameState, def: BlueprintCardDef): string | nul
   return state.cardWeek?.hand.some(card => card.cardId === def.id) ? 'This blueprint is already in your hand.' : null;
 }
 
+// A held appointment can become ineligible while another offer is waiting.
+// Only the same card hire can receive the duplicate's wage reduction.
+function coachCardProblem(state: GameState, def: CardDef): string | null {
+  if (def.kind !== 'staff' || expansionAllowed(0, def.id) || activeCard(state, def.id)) return null;
+  return hireRefusal(state, hireOf(def));
+}
+
 /** Can `def` go in a pick now, before any dice? A player card may still sit out once it is rolled (resolveCard). */
 function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'recovery') return recoveryCandidates(state).some(card => card.id === def.id);
@@ -199,6 +206,7 @@ function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   }
   if (def.kind === 'training') return state.version >= TRAINING_CARD_SAVE_VERSION && trainingTargets(state, def.stat).length > 0;
   if (!nextCardLevel(state, def.id)) return false;
+  if (coachCardProblem(state, def)) return false;
   if (gambleRefusal(state, def)) return false;
   const held = state.cardWeek?.hand.find(h => h.cardId === def.id);
   if (held && recruitUpgradeRefusal(state, held.offered)) return false;
@@ -352,6 +360,7 @@ export function drawRogueliteOpening(reference: GameState, seed: number, owned: 
   const fixed = specialRecruitDraw(club);
   const deck = deckVersion(club);
   const resolved = deckCards(deck, 'founding').flatMap(def => {
+    if (coachCardProblem(club, def)) return [];
     const card = resolveCard(reference, def, rng, fixed);
     return card ? [{ def, card }] : [];
   });
@@ -762,7 +771,7 @@ function takeAvailableCard(state: GameState, card: OfferedCard, spent: CardWeekS
     return `You can hold ${CARD_RECOVERY.HAND_CAP} recovery cards. Play one first.`;
   }
   if (def.kind === 'training' && !trainingTargets(state, def.stat).length) return TRAINING_NO_TARGET;
-  const refusal = (held ? recruitUpgradeRefusal(state, held.offered) : null) ?? gambleRefusal(state, def);
+  const refusal = coachCardProblem(state, def) ?? (held ? recruitUpgradeRefusal(state, held.offered) : null) ?? gambleRefusal(state, def);
   if (refusal) return refusal;
   const level = nextCardLevel(state, card.cardId);
   if (!level) return 'That card is already Level III.';
@@ -1223,7 +1232,7 @@ export interface CardFaceView extends CardFaceDetails {
   /** A trait card: what the trait does, and the positions it suits (null: any). */
   trait?: { blurb: string; suits: Position[] | null };
   /** A staff card: what the job does, his wage a week as paid at this level, the fee saved (0 on an upgrade) and an attack coach's plays. */
-  staff?: { blurb: string; wage: number; feeSaved: number; plays?: string[] };
+  staff?: { blurb: string; wage: number; feeSaved: number; plays?: string[]; teaches?: boolean };
   /** A set play card: the play, what it is, and the price saved (0 on an upgrade). */
   play?: { name: string; blurb: string; priceSaved: number };
   detail?: string;
@@ -1342,6 +1351,11 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
       feeSaved: previous ? 0 : STAFF_APPOINTMENT_PRICES[typeof def.role === 'string' ? def.role : def.role.attackCoach],
       ...(typeof def.role !== 'string' && !previous ? { plays: playsOfFamily(def.role.attackCoach).map((p) => p.name) } : {}),
     };
+    if (typeof def.role !== 'string' && !expansionAllowed(0, def.id)) {
+      view.staff.teaches = true;
+      view.staff.plays = playsOfFamily(def.role.attackCoach).filter(p => !ownsPlay(state, p.id)).map(p => p.name);
+      view.hint = 'Learn a play in the Playbook or from a coach card. Equip it in Lineup.';
+    }
   }
   if (card.kind === 'setPlay') {
     const play = PLAYS_BY_ID[card.playId];

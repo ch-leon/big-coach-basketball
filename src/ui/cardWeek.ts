@@ -115,7 +115,11 @@ export function faceLines(face: FaceFacts): FaceLine[] {
   if (face.staff) {
     out.push({ text: face.staff.blurb, tone: 'plain' }, { text: `Wage ${fmtMoney(face.staff.wage)} a week`, tone: 'note' });
     if (face.staff.feeSaved > 0) out.push({ text: `Saves the ${fmtMoney(face.staff.feeSaved)} fee`, tone: 'pos' });
-    if (face.staff.plays?.length) out.push({ text: `Opens ${face.staff.plays.join(', ')}; each still bought separately`, tone: 'note' });
+    if (face.staff.teaches) {
+      out.push({ text: face.staff.plays?.length
+        ? `Still to learn · ${face.staff.plays.join(', ')}. Buy a play or wait for a staff card, then equip it in Lineup.`
+        : 'All his plays are learned. Equip them in Lineup.', tone: 'note' });
+    } else if (face.staff.plays?.length) out.push({ text: `Opens ${face.staff.plays.join(', ')}; each still bought separately`, tone: 'note' });
   }
   if (face.play) {
     out.push({ text: face.play.blurb, tone: 'note' });
