@@ -851,16 +851,19 @@ export class LivePlayback {
     return cap !== null && cap < this.speed * playbackPace(this.sim.phaseKind, this.speed) ? cap : null;
   }
 
-  /** The coach's tray is open (#639): the match plays at ×1 at most while a call is chosen, then back to the chosen speed. */
+  /** The tray owns one presentation hold, independent of cards and other pauses (#1631). */
   private callsOpen = false;
   setCallsOpen(open: boolean): void {
+    if (open === this.callsOpen) return;
     this.callsOpen = open;
+    if (open) this.hold();
+    else this.release();
   }
 
-  /** The key moment's cap (or the open tray's), when the match is playing on screen. */
+  /** The key moment or special's cap, when the match is playing on screen. */
   private keyCap(): number | null {
     if (this.skipping || this.awaitingSkip || this.finishEmitted) return null;
-    if (this.callsOpen || this.specialHoldMs > 0) return KEY_MOMENT_SPEED;
+    if (this.specialHoldMs > 0) return KEY_MOMENT_SPEED;
     if (!this.opts.keyMoments?.()) return null;
     return this.keyMoments.cap(this.runner.cur.clock, NINES.halfMinutes);
   }
@@ -1035,7 +1038,8 @@ export class LivePlayback {
   update(deltaMs: number): void {
     this.now += deltaMs;
     if (this.replay) {
-      this.stepReplay(deltaMs);
+      // Replays advance on their own clock while the live runner is paused.
+      if (!this.callsOpen) this.stepReplay(deltaMs);
       return;
     }
     const r = this.runner;

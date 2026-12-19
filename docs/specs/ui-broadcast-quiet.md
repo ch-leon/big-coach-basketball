@@ -189,7 +189,7 @@ Each screen's mock is `docs/screenshots/broadcast-quiet/<id>_<name>.png` (render
 
 ### 3o Coach calls open
 - Tray above the Coach button: `left 16, bottom 80`, width 360, #0e1630, radius 14.
-- **Header**: "YOUR BALL · TACKLE 2" (yellow) and "Match keeps playing".
+- **Header**: "YOUR BALL · TACKLE 2" (yellow) and "One call a set · match paused".
 - **Call rows**: 44 tall, #1f2b55. Call name (Barlow 18/700) on the left, plain-English effect (12px #c9d1ea) on the right.
 - **Only calls available now are listed.** A footer line says when the others unlock: "Kick early from tackle 3 · Bomb, Run it from tackle 4".
 - Coach button state: "COACH ▾" with a 2px yellow inset ring.

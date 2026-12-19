@@ -1529,7 +1529,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   // The replay offer runs down only while nothing is open over the field: under the
   // half-time sheet, the pause sheet or the full-time card it hides and waits (#341).
-  // Under the open coach tray it hides and waits too, for a while (#348, stepReplayOffer).
+  // Under the open coach tray it hides and waits too (#348, stepReplayOffer).
   let replayTimer: ReturnType<typeof setInterval> | null = null;
   let replayBtn: HTMLButtonElement | null = null;
   let replayCount: HeldText | null = null;
@@ -2088,7 +2088,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-coach[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--nrl-on-accent), 0 0 0 2px var(--nrl-accent); }
 .nrl-mo-coach[aria-expanded="true"] .nrl-mo-coach-badge { visibility: hidden; }
 .nrl-mo-coach[aria-expanded="true"] .nrl-mo-coach-label::after { content: '▾'; position: absolute; left: 100%; margin-left: 0.3em; }
-/* The coach tray (41): only the calls on now; the match keeps playing. #396: at most five rows
+/* The coach tray (41): only the calls on now; the match is paused. #396: at most five rows
    (six buttons), as tiles two a line (three on a short wide phone), so it never scrolls. Open, it says
    whose ball and the tackle in its own head, and the ball chip steps aside (41 has none), so the tray
    has the room down to the score bar. */

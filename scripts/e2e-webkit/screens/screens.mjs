@@ -1008,17 +1008,16 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.waitForSelector('.nrl-mo-sheet', { state: 'detached', timeout: 3000 });
     if (!(await runs(paused).then(() => true).catch(() => false))) out.push('the match did not go on after Resume');
     // The calls (3o): the "?" list of every call is gone; COACH opens a tray of the calls
-    // legal now, with a line on when the others unlock. The match keeps playing under it
-    // (it is not a card), its rows take a tap, and COACH again shuts it.
+    // legal now, with a line on when the others unlock. The tray pauses the match until COACH closes it.
     if (await page.locator('.nrl-mo-bar [data-coach]').count()) {
       out.push(...await blocked(['.nrl-mo-bar [data-coach]']));
       // A try's offer is up as the tray opens (#348): the chip steps out from over the tray and waits.
       await page.evaluate(() => window.__nrlGame.scene.getScene('Match').overlay.offerReplay(() => {}));
       await page.locator('.nrl-mo-bar [data-coach]').tap();
       await page.waitForSelector('.nrl-mo-calls:not([hidden])', { timeout: 3000 });
-      const trayAt = Date.now();
       const traying = await clock();
-      if (!(await runs(traying).then(() => true).catch(() => false))) out.push('the match stopped under the coach tray');
+      await page.waitForTimeout(1500);
+      if ((await clock()) !== traying) out.push('the clock ran under the coach tray');
       // Measure the tray settled (#390): mid slide-in (nrl-sheet-up, 180ms) WebKit reports its 44px rows as 43.99998px.
       await page.evaluate(() => Promise.all(document.querySelector('.nrl-mo-calls').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
       const tray = await page.evaluate(() => {
@@ -1051,13 +1050,14 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       await page.screenshot({ path: join(OUT, 'coach-tray.png') });
       await page.locator('.nrl-mo-bar [data-coach]').tap();
       if (!(await page.locator('.nrl-mo-calls[hidden]').count())) out.push('COACH did not shut its tray');
-      // Shut inside its eight seconds, the tray hands the chip back with the time it had.
+      // The tray hands the chip back with the time it had.
       const back = await page.waitForFunction(() => {
         const c = document.querySelector('.nrl-mo-replay');
         return !!c && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 0;
       }, null, { timeout: 1500 }).then(() => true).catch(() => false);
-      if (!back && Date.now() - trayAt < 7000) out.push('the Replay try chip did not come back when the tray shut');
-      rec.notes.push(`tray: ${tray.rows} call(s) on, the match playing under it`);
+      if (!back) out.push('the Replay try chip did not come back when the tray shut');
+      if (!(await runs(traying).then(() => true).catch(() => false))) out.push('the match did not resume after closing COACH');
+      rec.notes.push(`tray: ${tray.rows} call(s) on, clock held at ${traying}`);
     } else out.push('no COACH button in the bottom row');
     rec.notes.push(`card held at ${at}; sheet held at ${paused}`);
     return out;

@@ -1381,7 +1381,7 @@ export class MatchScene extends Phaser.Scene {
     title.className = 'nrl-mo-tray-title';
     const note = document.createElement('span');
     note.className = 'nrl-mo-tray-note';
-    note.textContent = 'One call a set · match keeps playing';
+    note.textContent = 'One call a set · match paused';
     // 41: a dot, whose ball (the title the checks read) and the tackle, kept apart so a new tackle never rebuilds the tiles.
     const tackle = document.createElement('span');
     tackle.className = 'nrl-mo-tray-tackle';
@@ -1491,7 +1491,7 @@ export class MatchScene extends Phaser.Scene {
     if (focused && !this.sheet && !this.finished) this.coachBtn?.focus({ preventScroll: true });
   }
 
-  /** Open or close the tray. The match does not pause for it. */
+  /** Keep the match paused through the call confirmation until the tray shuts. */
   protected toggleTray(open = !this.trayOpen()): void {
     if (!this.callsEl || !this.coachBtn) return;
     if (open && this.playback?.scrumDecision) {
@@ -1506,7 +1506,6 @@ export class MatchScene extends Phaser.Scene {
     this.callsEl.removeAttribute('data-changed');
     this.coachBtn.setAttribute('aria-expanded', String(open));
     this.overlay?.setTrayOpen?.(open);
-    // The match plays at ×1 at most while a call is chosen (#639).
     if (this.playback instanceof LivePlayback) this.playback.setCallsOpen(open);
     this.trayKey = '';
     this.trayPlaysKeyNow = '';

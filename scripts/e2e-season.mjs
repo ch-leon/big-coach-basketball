@@ -1113,10 +1113,8 @@ async function play() {
     if (!halfTimeDone && (await halfTimeCard().count())) await playHalfTime(rec);
     if (await page.locator('.nrl-mo-final').count()) return 'no set call before full time';
     if (!(await page.locator('.nrl-mo-bar [data-coach]').count())) return 'no COACH button on the match screen';
-    // At ×8 the calls on offer switch with possession every second or so and are never still
-    // long enough for a locator click: call at ×1, opening the tray and tapping its first row
-    // inside the page, then go back to ×8. The half-time sheet can come up between the check
-    // above and this tap (it covers the bar): play it, then set the speed.
+    // Look for a set call at ×1. Half-time can cover the bar between the check
+    // above and this tap, so continue the match before setting the speed.
     try {
       await matchSpeed(1).catch(async (e) => {
         if (halfTimeDone || !(await halfTimeCard().count())) throw e;
@@ -1145,7 +1143,11 @@ async function play() {
         // A locked tile can be tapped for its unlock hint, not to make a call.
         const b = [...document.querySelectorAll('.nrl-mo-calls:not([hidden]) [data-call]:not([data-locked]):not(:disabled)')]
           .find((el) => !/^(kickoff-short|kickoff-long|take-two|tap-go|fresh-legs)$/.test(el.getAttribute('data-call') ?? ''));
-        if (!b) return null;
+        if (!b) {
+          // Close the tray so the next attempt sees a later tick.
+          if (document.querySelector('.nrl-mo-calls:not([hidden])')) coach.click();
+          return null;
+        }
         b.click();
         const badge = document.querySelector('.nrl-mo-coach-badge');
         return { call: b.getAttribute('data-call'), made: badge?.getAttribute('data-state') === 'made', badge: badge?.textContent?.trim() ?? '', lit: b.hasAttribute('data-called') };
@@ -1153,7 +1155,7 @@ async function play() {
     });
     if (finished) return 'no set call before full time';
     const trayClosed = call && await page.waitForSelector('.nrl-mo-calls[hidden]', { state: 'attached', timeout: 3000 }).then(() => true, () => false);
-    // Leave the tray shut: open, it hides every speed but the one playing.
+    // Release the tray hold even if no call landed.
     await page.evaluate(() => {
       const coach = document.querySelector('.nrl-mo-bar [data-coach]');
       if (coach?.getAttribute('aria-expanded') === 'true') coach.click();

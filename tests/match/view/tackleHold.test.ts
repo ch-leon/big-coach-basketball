@@ -262,6 +262,10 @@ describe('a highlight in the watched match', () => {
       const before = live();
       tap();
       expect(pb.replayFraming()).not.toBeNull();
+      pb.setCallsOpen(true);
+      pb.update(10_000);
+      expect(pb.replayFraming()).not.toBeNull();
+      pb.setCallsOpen(false);
       for (let i = 0; i < 220 && pb.replayFraming(); i++) pb.update(50);
       expect(setReplaying.mock.calls).toEqual([[true], [false]]);
       expect(live()).toEqual(before);

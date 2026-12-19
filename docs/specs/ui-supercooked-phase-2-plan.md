@@ -103,7 +103,7 @@ Each leaves the game playable and on-brand.
 
 - Ink, radius 16, two-column tiles. Tiles are 64px at the reference size where they fit and never under 44px. The tray must not scroll at any size (an existing check; it is tight at 667x375).
 - Set plays: accent border and a SET PLAY tag, in line with the calls. Keep the `data-tray-plays` container.
-- Header: "Your ball · tackle n" and "1 call this set · match keeps playing".
+- Header: "Your ball · tackle n" and "One call a set · match paused".
 - Tile copy stays `CALL_TILE` and `playCaption`; they were cut to fit.
 - Footer: `callsUnlockLine` in `matchOverlay.ts`. (The spec names `coachCallsText`, which is the Coach calls page.)
 - Keep: locked tiles, the kick-off, penalty and shift pairs, "Nothing to call right now.", the tap-settle guard, the lit tile, the 1× cap while open, and Coach hidden when coach calls are off.
