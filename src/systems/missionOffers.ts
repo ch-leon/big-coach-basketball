@@ -178,16 +178,29 @@ export function missionOfferText(state: GameState, offer: MissionOffer): string 
   return `${MISSIONS[offer.missionId].name}: ${missionOfferLine(offer)} Take it by Week ${offerLastWeek(state, offer)}.`;
 }
 
-/** The News line and toast for an offer that lapsed untaken. */
-export function missionLapseText(offer: MissionOffer): string {
-  return `${MISSIONS[offer.missionId].name} has lapsed. ${LAPSE_LINES[offer.missionId]}`;
+/**
+ * The week `offer` turned up in, with the career on `state`. The season's own start
+ * on the calendar count, not the week the career is on: at the season's close the
+ * count moves to the end and the week does not.
+ */
+export function offerWeek(state: GameState, offer: Pick<MissionOffer, 'offeredAt'>): number {
+  const start = state.competitions?.leagueCareer?.accepted?.startInterval;
+  return start === undefined ? state.week + offer.offeredAt - calendarCount(state) : offer.offeredAt - start + 1;
+}
+
+/**
+ * The News line and toast for an offer that lapsed untaken. It names the week it
+ * turned up, so two lapses of one mission in a season don't read the same (#1669).
+ */
+export function missionLapseText(offer: MissionOffer, week: number): string {
+  return `${MISSIONS[offer.missionId].name}, offered in Week ${week}, has lapsed. ${LAPSE_LINES[offer.missionId]}`;
 }
 
 /** One News line and toast for each offer that turned up or lapsed, with the career on `state`. */
 export function missionOfferNotices(state: GameState, changes: Pick<MissionOfferChanges, 'posted' | 'lapsed'>): Events['ui:notify'][] {
   return [
     // An id per offer (#1645): one lapse toast however often it is said; a fresh offer is a fresh id.
-    ...changes.lapsed.map(o => ({ text: missionLapseText(o), kind: 'info' as const, id: `mission-lapse:${o.missionId}:${o.offeredAt}` })),
+    ...changes.lapsed.map(o => ({ text: missionLapseText(o, offerWeek(state, o)), kind: 'info' as const, id: `mission-lapse:${o.missionId}:${o.offeredAt}` })),
     ...changes.posted.map(o => ({
       text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const, id: `mission-offer:${o.missionId}:${o.offeredAt}`,
       missionOffer: { missionId: o.missionId, offeredAt: o.offeredAt },

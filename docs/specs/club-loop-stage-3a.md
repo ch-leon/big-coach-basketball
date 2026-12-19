@@ -178,8 +178,11 @@ Built in [#996](https://github.com/ch-leon/nrl-sim/issues/996) (`src/systems/mis
   [#999](https://github.com/ch-leon/nrl-sim/issues/999)).
 - **News and toasts.** Each offer that turns up posts one line from Mick, naming the
   mission, what it is and the last week to take it ("Take it by Week 9."). Each lapse
-  posts one line ("Open the New Roundabout has lapsed. The roundabout opened itself.
-  Nobody noticed."). They are posted after the slot is saved.
+  posts one line naming the week the offer turned up ("Open the New Roundabout,
+  offered in Week 21, has lapsed. The roundabout opened itself. Nobody noticed."), so
+  two lapses of one mission in a season don't read the same
+  ([#1669](https://github.com/ch-leon/nrl-sim/issues/1669)). They are posted after
+  the slot is saved.
 
 For scale, as measured in [#1000](https://github.com/ch-leon/nrl-sim/issues/1000)
 (Season table): the Roundabout turns up about 2.8 times a season, and the Bush Bus

@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **A lapsed offer says which one.** A mission offer's lapse line now names the week it turned up: "Open the New Roundabout, offered in Week 21, has lapsed." Two Roundabout offers that lapse in one season no longer read word for word the same, in News or as toasts. [#1669](https://github.com/ch-leon/nrl-sim/issues/1669)
 - **Quick play-the-ball.** At ×1 you can watch the whole play-the-ball at normal speed. Get up quickly and the defenders still walking back are on their heels: a man short of the 10 m line is easier to bust until the next tackle, so the play after a quick play-the-ball makes more metres and about twice the line breaks of a normal one (live.shortLineBust 0.6, engine revision 46). [#1630](https://github.com/ch-leon/nrl-sim/issues/1630)
 - **Camp focus and Local squad setup.** Tap a training focus in Skills Camp or a squad preset in Roguelite setup. The current choice stays highlighted.
 

@@ -9,7 +9,7 @@ import { MISSION_OFFER_RULES, MISSION_OFFER_WEEKS, type MissionId } from '../../
 import { closingEventOpportunities } from '../../src/systems/eventOpportunities';
 import {
   closingMissionOffers, longInjuryIn, missionLapseText, missionOfferNotices, missionOfferRoll, missionOfferText,
-  offerLastWeek, postMissionOffer, settleMissionOffers,
+  offerLastWeek, offerWeek, postMissionOffer, settleMissionOffers,
 } from '../../src/systems/missionOffers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
@@ -265,11 +265,32 @@ describe('News lines', () => {
     expect(missionOfferText(s, bus)).toBe('Two Weeks on the Bush Bus: A bush club heard we\'re short. They\'ll put one of ours on the bus '
       + 'for a fortnight and reckon he won\'t come home alone. Take it by Week 11.');
     expect(missionOfferText(s, { ...bus, why: 'random' })).toMatch(/^Two Weeks on the Bush Bus: A bush club wants one of ours/);
-    expect(missionLapseText(roundabout)).toBe('Open the New Roundabout has lapsed. The roundabout opened itself. Nobody noticed.');
+    expect(missionLapseText(roundabout, 9)).toBe('Open the New Roundabout, offered in Week 9, has lapsed. The roundabout opened itself. Nobody noticed.');
     expect(missionOfferNotices(s, { posted: [bus], lapsed: [roundabout] })).toEqual([
-      { text: missionLapseText(roundabout), kind: 'info', id: 'mission-lapse:roundabout:8' },
+      { text: missionLapseText(roundabout, 9), kind: 'info', id: 'mission-lapse:roundabout:8' },
       { text: missionOfferText(s, bus), kind: 'info', from: 'coach', id: 'mission-offer:bushBus:8',
         missionOffer: { missionId: bus.missionId, offeredAt: bus.offeredAt } },
     ]);
+  });
+
+  it('names the week each lapsed offer turned up, so two lapses of one mission read differently (#1669)', async () => {
+    const s = at(await week5(), 26);
+    const [first, second] = missionOfferNotices(s, { posted: [], lapsed: [offer('roundabout', 20), offer('roundabout', 24)] });
+    expect(first!.text).toBe('Open the New Roundabout, offered in Week 21, has lapsed. The roundabout opened itself. Nobody noticed.');
+    expect(second!.text).toBe('Open the New Roundabout, offered in Week 25, has lapsed. The roundabout opened itself. Nobody noticed.');
+  });
+
+  it('reads the week from the season\'s own start on the calendar count, and from the week the career is on without one', async () => {
+    const s = at(await week5(), 12);
+    // A later season: its calendar count starts where the last season's ended.
+    s.competitions!.calendar!.elapsedIntervals = 27 + 11;
+    s.competitions!.leagueCareer!.accepted!.startInterval = 27;
+    expect(offerWeek(s, { offeredAt: 27 + 7 })).toBe(8);
+    // At the season's close the count reaches the end and the week stays on the last one.
+    s.competitions!.calendar!.elapsedIntervals = 27 + 12;
+    expect(offerWeek(s, { offeredAt: 27 + 11 })).toBe(12);
+    delete s.competitions!.leagueCareer!.accepted;
+    s.competitions!.calendar!.elapsedIntervals = 27 + 11;
+    expect(offerWeek(s, { offeredAt: 27 + 7 })).toBe(8);
   });
 });
