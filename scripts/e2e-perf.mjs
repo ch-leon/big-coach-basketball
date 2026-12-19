@@ -396,7 +396,8 @@ async function run() {
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
       document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
-    }).observe(document, { childList: true, subtree: true });
+      document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+    }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
     window.__nrlLongTasks = [];
     try {
       if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) return;

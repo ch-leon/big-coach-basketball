@@ -39,7 +39,7 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
   return new Proxy(base, { get: (t, p) => (p in t ? (t as Record<string | symbol, unknown>)[p] : noop) }) as unknown as LivePlaybackScene & Phaser.Scene;
 }
 
-it('stops even at ×8 for Handbags and restores either side of the whistle (#329)', () => {
+it('stops even at ×8 for BIFF and restores either side of the whistle (#329)', () => {
   const undo = applyTuning({ 'scuffle.high': 1, 'scuffle.bigHit': 1, 'scuffle.ruck': 1 });
   const scuffles: ScuffleRecord = { mode: 'occasional' };
   const save = vi.fn(() => true);

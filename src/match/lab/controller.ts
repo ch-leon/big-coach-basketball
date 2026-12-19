@@ -3,6 +3,7 @@
 // and the preview clock, and the `#lab` URL hash that reproduces all of it. The
 // Runner, scrubbing, Flag codes and the seed/tick part of the hash are runControl.ts,
 // which knows no sport. Tested in node; panel.ts is the thin DOM on top.
+import type { ScuffleRecord } from '../league/scuffle';
 import type { MatchSim, Runner } from '../core/engine';
 import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams, type RunPoint } from './runControl';
 import { isTraitMode, type TraitMode } from './sheets';
@@ -144,7 +145,7 @@ export class LabController extends RunControl {
   /** Coach calls made in the lab, by tick: replayed when the match is rebuilt to seek (#73). */
   readonly calls: CallInput[];
 
-  constructor(factory: LabSimFactory, params: LabParams, onStep?: (runner: Runner) => void) {
+  constructor(factory: LabSimFactory, params: LabParams, onStep?: (runner: Runner) => void, readonly scuffles?:ScuffleRecord) {
     // The factory hands every rebuilt sim this list, held specials and all, from the Runner's first sim on.
     const calls: CallInput[] = [];
     holdSpecials(calls, params.calls);
@@ -172,6 +173,7 @@ export class LabController extends RunControl {
 
   /** Calls after this tick belong to a future the lab has stepped back from: drop them (never the specials markers). */
   private dropFuture(): void {
+    if (this.scuffles?.decision && this.scuffles.decision.tick > this.runner.tick) delete this.scuffles.decision;
     for (let i = this.calls.length - 1; i >= 0; i--) {
       const c = this.calls[i]!;
       if (c.tick > this.runner.tick && c.call !== 'specials-held') this.calls.splice(i, 1);
@@ -225,6 +227,8 @@ export class LabController extends RunControl {
   }
   override reseed(seed: number): void {
     this.watchClock?.reset();
+    // Seeking replays the same decision. Restarting creates a fresh fixture.
+    if (this.scuffles) delete this.scuffles.decision;
     this.params.seed = seed;
     super.reseed(seed);
   }

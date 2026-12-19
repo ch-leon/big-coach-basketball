@@ -5,6 +5,7 @@ import { LabController, isLabHash, labHash, parseLabHash } from '../../../src/ma
 import { knobsText, parseKnobs } from '../../../src/match/lab/runControl';
 import { decodeFlag } from '../../../src/match/core/flag';
 import { replayTo, type MatchSim } from '../../../src/match/core/engine';
+import type { ScuffleRecord } from '../../../src/match/league/scuffle';
 import type { Snapshot } from '../../../src/match/core/snapshot';
 
 const DEF = { home: 'crushers', away: 'larrikins' };
@@ -69,6 +70,16 @@ describe('lab hash', () => {
 });
 
 describe('LabController', () => {
+  it('keeps a BIFF verdict while seeking and clears it when restarting', () => {
+    const scuffles: ScuffleRecord = { mode: 'occasional', decision: { tick: 2, winner: 'away' } };
+    const ctrl = new LabController(fake, parseLabHash('#lab', DEF), undefined, scuffles);
+    ctrl.seek(4);
+    ctrl.seek(1);
+    expect(scuffles.decision?.winner).toBe('away');
+    ctrl.restart();
+    expect(scuffles.decision).toBeUndefined();
+  });
+
   it('seeks to a loaded tick, then plays, steps, scrubs and reseeds', () => {
     const c = new LabController(fake, { seed: 3, home: 'a', away: 'b', tick: 25, note: '', traits: 'gen', tactics: { home: {}, away: {} }, legs: 'fresh' });
     expect(c.tick).toBe(25);

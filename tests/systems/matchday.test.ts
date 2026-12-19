@@ -513,7 +513,9 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     // Use a decisive regulation score. Only the fixture plays golden point after a draw.
     const seed = 43;
     const k = kickoff('hard', undefined, seed);
+    expect(k.live.scuffles).toEqual({mode:'occasional'});
     const watched = runMatch(k.home, k.away, {
+      scuffles: k.live.scuffles!,
       seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate!, difficultyEdge: k.live.difficultyEdge!,
       ...(k.live.aiCoach?.length ? { aiCoach: k.live.aiCoach } : {}),
       ...(k.live.aiRival ? { aiRival: k.live.aiRival } : {}),

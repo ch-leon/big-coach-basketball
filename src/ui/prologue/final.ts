@@ -16,7 +16,7 @@ import type { FinalChoices, Prologue } from '../../prologue/session';
 import { MatchScene } from '../../scenes/MatchScene';
 import { densityScaleConfig, trackDensity } from '../../world/density';
 import { PORTRAIT_QUERY } from '../orientation';
-import { showHandbags, type HandbagsHandle } from '../handbags';
+import { showBiff, type BiffHandle } from '../../match/biff/dialog';
 import { showEnding } from './ending';
 import type { ProloguePage } from './entry';
 import { matchCard, type MatchCard } from './matchCard';
@@ -41,7 +41,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
   class FinalScene extends MatchScene {
     private match!:LivePlayback;
     private card:MatchCard | undefined;
-    private biff:HandbagsHandle | undefined;
+    private biff:BiffHandle | undefined;
     private leaving = false;
     private underReview = false;
     private portrait = false;
@@ -103,9 +103,9 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       this.toggleTray(false);
       this.match.hold();
       if (moment === 'fight') {
-        this.biff = showHandbags({
+        this.biff = showBiff({
           prompt:sim.pendingScuffle!, home:w.home, away:w.away, side:'home',
-          whistle:() => audio?.playSfx('whistle'),
+          sound:kind => audio?.playSfx(kind),
           save:winner => this.match.recordScuffle(winner),
           resume:() => { this.biff = undefined; this.match.release(); },
         });

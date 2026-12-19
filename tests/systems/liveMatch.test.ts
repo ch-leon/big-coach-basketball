@@ -38,6 +38,7 @@ import type { MatchResult, TeamSheet } from '../../src/sim/events';
 function asPlayed(live: LiveMatchData) {
   return {
     weather: live.weather,
+    ...(live.scuffles ? {scuffles:live.scuffles} : {}),
     ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}),
     ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}),
     ...(live.aiCoach?.length ? { aiCoach: live.aiCoach } : {}),
@@ -197,6 +198,28 @@ describe('live match (beta): the match on screen is the match', () => {
     const f = getState().league.fixtures.find((x) => x.round === s.fixture.round && x.homeId === s.fixture.homeId)!;
     expect(f.result).toEqual({ homeScore: result!.homeScore, awayScore: result!.awayScore });
   }, 30_000);
+
+  it('enables BIFF for fresh fixtures and preserves both legacy and decided records on reload', () => {
+    fakeStorage();
+    newGame(42);
+    const saved = JSON.stringify(getState());
+    advanceWeek();
+    expect(started[0]!.live!.scuffles).toEqual({mode:'occasional'});
+    const record = readLiveMatch()!;
+    const reopen = () => {
+      clearHeldWeek();
+      setState(JSON.parse(saved));
+      advanceWeek();
+      return started[started.length - 1]!.live!;
+    };
+    record.tick = 90;
+    delete record.scuffles;
+    expect(writeLiveMatch(record)).toBe(true);
+    expect(reopen().scuffles).toBeUndefined();
+    record.scuffles = {mode:'occasional', decision:{tick:80, winner:'away'}};
+    expect(writeLiveMatch(record)).toBe(true);
+    expect(reopen().scuffles).toEqual(record.scuffles);
+  });
 
   it('a killed app resumes the same match with its calls and chosen playback speed', () => {
     fakeStorage();

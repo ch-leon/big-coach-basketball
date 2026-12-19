@@ -1,4 +1,3 @@
-import { experimentOn } from '../labs/flags';
 import { withLastMatch } from './cardWeek';
 import { CARD_SPONSOR } from '../data/cards';
 import { applyMatchWeeklyFatigue } from './weeklyFatigue';
@@ -114,8 +113,7 @@ export function resumePlayerMatch(): boolean {
       live.plans = [];
       delete live.controls;
       // A restart replays the match from kick-off: forget the old scuffle result on both copies.
-      if (live.scuffles) live.scuffles = { mode: live.scuffles.mode };
-      if (parked.record.scuffles) parked.record.scuffles = { mode: parked.record.scuffles.mode };
+      live.scuffles = parked.record.scuffles = { mode: 'occasional' };
       delete live.resumeAt;
       delete live.playbackSpeed;
       const restarted = { ...parked.record, calls: [], plans: [], tick: 0 };
@@ -403,7 +401,7 @@ export function registerPlayerMatchSystem(): void {
     const knockout = structural ? calendarKnockout(state, fixture) : isFinalsRound(fixture.round);
     const matchOpts = {
       seed,
-      ...(experimentOn('handbags') ? { scuffles:{ mode:'occasional' as const } } : {}),
+      scuffles: { mode:'occasional' as const },
       injuryRate: difficultyMultipliers(state.settings.difficulty).injuryRate,
       ...(edge ? { difficultyEdge: edge } : {}),
       ...(state.weather ? { weather: state.weather } : {}),
@@ -448,7 +446,7 @@ export function registerPlayerMatchSystem(): void {
         ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
         halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity(!!state.cardWeek),
       };
-      // Snapshot the switch at kick-off. Reopening a match keeps that rule.
+      // A pre-BIFF record without a scuffle log must replay under its original rules.
       const scuffles = resumed ? resumed.scuffles : matchOpts.scuffles;
       if (scuffles) record.scuffles = structuredClone(scuffles);
       if (state.cardWeek) record.sheets = { home, away };

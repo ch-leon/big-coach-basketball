@@ -58,7 +58,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
-import { showHandbags, type HandbagsHandle } from '../ui/handbags';
+import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
@@ -1848,7 +1848,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── Restart kick selection ────────────────────────────────────────────────
-  private scuffleCard: HandbagsHandle | null = null;
+  private scuffleCard: BiffHandle | null = null;
 
   private refreshScuffle(): void {
     const pb = this.playback;
@@ -1857,10 +1857,10 @@ export class MatchScene extends Phaser.Scene {
     if (!prompt) return;
     pb.hold();
     this.toggleTray(false);
-    this.scuffleCard = showHandbags({
+    this.scuffleCard = showBiff({
       prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
       save:winner => pb.recordScuffle(winner),
-      whistle:() => initAudio().playSfx('whistle'),
+      club:getState(), sound:kind => initAudio().playSfx(kind),
       resume:() => { this.scuffleCard = null; pb.release(); },
     });
   }

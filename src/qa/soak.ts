@@ -714,6 +714,7 @@ export function advanceWeekAsTapped(opts: { playerAiCoach?: boolean } = {}): voi
   const length = fullMatch();
   const result = runMatch(m.home, m.away, {
     seed, weather, length,
+    ...(m.live.scuffles ? {scuffles:m.live.scuffles} : {}),
     ...(injuryRate !== undefined ? { injuryRate } : {}),
     // The rival's difficulty edge (N12.2): Hard and Easy play him up or down, as matchday does.
     ...(difficultyEdge ? { difficultyEdge } : {}),

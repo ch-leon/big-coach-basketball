@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, exportOriginalSave, loadCareer, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { isCardWeek } from '../../src/core/saveValidation';
@@ -20,6 +20,7 @@ import { isFacilityOpen, isScreenOpen, openAllUnlocks, unlocksDue } from '../../
 import { buildBlocker } from '../../src/ui/screens/build';
 import { PlacementController } from '../../src/world/placement';
 import { stubLocalStorage } from '../commercial/memStorage';
+import { applyTuning } from '../../src/match/league/tuning';
 
 const starting: FacilityDefId[] = ['trainingPaddock', 'weightsRoom', 'canteen', 'sponsorBoard'];
 const ids = Object.keys(FACILITY_CATALOG) as FacilityDefId[];
@@ -88,7 +89,8 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // Engine revision 33 changes late short-kick chases and later rival sheets; unlock weeks stay pinned above.
   // Revision 41's bigger tank and second wind move the rival sheets again (revision 37 had f712f33d…).
   // Revision 43 changes rival results with the goal-line fix (previously 33d4ece4…).
-  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"28e86865b639a3c00f85dde7a47af13b5ee6d0de3d6af4805fce0fa251ec7082"`);
+  // BIFF (#329) turns the occasional incident on in rival sheets (previously 28e86865…).
+  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"f712f33d6e67715625bb1fad6136c7fd3efad01d6e9301bd3cdee1492532ebcf"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {
@@ -120,6 +122,10 @@ it('refuses real placement until the free card is played, then charges the uncha
 });
 
 it('keeps a played blueprint and other locks through a real League rollover and reload', async () => {
+  // With BIFF (#329) on, seed 866's board runs out of patience before the rollover; this
+  // test is about blueprint locks, so it plays the season on the rules before BIFF.
+  const restoreBiff = applyTuning({ 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0 });
+  onTestFinished(restoreBiff);
   storage();
   loadState(changed(plantCard(enter(await prepare()), blueprint)));
   expect(playChosenCard('pick', 0, undefined, getState().cardWeek!.offers[0]!.grant).ok).toBe(true);

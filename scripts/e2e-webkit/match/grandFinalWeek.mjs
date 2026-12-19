@@ -54,7 +54,7 @@ export async function runGrandFinalWeek(browser) {
         const r = button.getBoundingClientRect();
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
-        const prologue = button.closest('.gf-entry, .gf-stop, .gf-local, .gf-reunion, .hb-ring');
+        const prologue = button.closest('.gf-entry, .gf-stop, .gf-local, .gf-reunion, .biff');
         const minimum = prologue ? 44 : 35;
         if (r.left < -1 || r.right > innerWidth + 1 || r.width < minimum || r.height < minimum) {
           return 'bounds ' + JSON.stringify(r);
@@ -161,8 +161,13 @@ export async function runGrandFinalWeek(browser) {
         const clock = await page.locator('.nrl-mo-clock').first().textContent();
         if (path === 'normal') {
           await tap('[data-hb-start]');
-          await tap('[data-hb-swing]');
-          await tap('[data-hb-brace]');
+          await visible('.biff[data-mode=fight]');
+          await tap('[data-biff-punch]');
+          await page.waitForFunction(() => {
+            const bar = document.querySelector('.biff .player .legs i');
+            return bar && bar.style.transform.startsWith('scaleX(0.');
+          });
+          await tap('[data-biff-block]');
         } else {
           await page.waitForTimeout(1200);
           await tap('[data-hb-skip]');

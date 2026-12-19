@@ -205,7 +205,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'advantage-over:tackle-zero': ['Tackle zero. Full set for {team}.', '{team} start on tackle zero.', 'Tackle zero for {team}.'],
   'penalty:recalled': ['No advantage. Back for the penalty.', 'We’ll come back for the offside.', '{other} go back to the penalty mark.'],
   'penalty:offside': ['Penalty to {other} — offside.', 'Offside! {player} gives away a penalty.', 'The ref pings {team} for offside.'],
-  scuffle: ['Handbags! They’ve got hold of each other.', 'The jumpers are stretching here!', 'The ref’s got a pair to sort out.'],
+  scuffle: ['Biff! They’ve got hold of each other.', 'The jumpers are stretching here!', 'The ref’s got a pair to sort out.'],
   'scuffle-win': ['{player} gets the better of it!', 'The {team} bench is on its feet!', '{team} get a boost from {player}.'],
   'scuffle-draw': ['Nothing in that one. The ref steps in.', 'The ref pulls them apart. Honours even.', 'Call it a draw. The ref’s had enough.'],
   'penalty:scuffle': ['Penalty! {player} started it.', 'Penalty to {other} for the scuffle.', 'The ref picks out {player} for starting it.'],

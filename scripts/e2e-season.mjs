@@ -542,9 +542,10 @@ async function play() {
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
       document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
+      document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
       if (sessionStorage.getItem('nrlE2eCloseSummary') !== '1') return;
       document.querySelector('[data-week-summary] [data-summary-close]')?.click();
-    }).observe(document, { childList: true, subtree: true });
+    }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
   });
   page = await ctx.newPage();
   page.setDefaultTimeout(10000);

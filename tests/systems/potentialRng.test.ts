@@ -67,7 +67,12 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // Chasing late (revision 30) moved the main stream to 119391389 (was 3782523015), and
 // ball-watching (revision 32) moves it to 3782523015; the pins under it set chase.on and
 // lapse.on to 0 and stay.
-const MAIN_SEED_AFTER_SEASON = 3782523015;
+// BIFF (#329) changes match results and later season draws. Keep all pre-BIFF
+// reference seasons on the original rules by suppressing those incidents.
+// Goal-line defence (#1629, revision 44) moves it again with BIFF on.
+const MAIN_SEED_AFTER_SEASON = 1950957202;
+const BEFORE_BIFF = 3782523015;
+const NO_BIFF = { 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0 };
 // Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons
 // (they were 3782523015 and 1950957202); the main stream is unchanged.
 // Flat chat (#1581, revision 40) leaves the main stream alone but moves the scrum-off season (a rival's
@@ -109,7 +114,11 @@ describe('the rng stream (#369)', () => {
       expect(viewed.seed).toBe(control.seed);
       if (ai === 0) {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
-        const dummyOff = applyTuning({ 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0, 'specials.on': 0 });
+        const noBiff = applyTuning(NO_BIFF);
+        try {
+          expect(season(false).seed).toBe(BEFORE_BIFF);
+        } finally { noBiff(); }
+        const dummyOff = applyTuning({ ...NO_BIFF, 'chase.on': 0, ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0, 'specials.on': 0 });
         try {
           expect(season(false).seed).toBe(SCRUM_OFF_AFTER_SEASON);
           const coverOff = applyTuning({ 'cornerCover.on': 0, 'penalty.advantageTicks': 0, 'shapes.openSide.on': 0 });

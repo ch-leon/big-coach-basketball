@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **BIFF!** A high tackle, a big hit or a messy ruck can stop play once a match. Control your own player for up to ten seconds. Swipe down to pull their jumper, tap Punch for a jab, hold for a heavy or block late to counter. Both players go to the bin. The winning side gets a lift for its next set. Skipped fights settle automatically. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
 - **Goal-line defence.** When the ball is played inside the last 10 m, the defensive line now sets up on its own try line. The fullback can still cover a kick in the in-goal. [#1629](https://github.com/ch-leon/nrl-sim/issues/1629)
 - **Toasts say a thing once.** A toast whose news has already shown, or is already waiting, doesn't pop again (a lapsed mission offer, an event's outcome, a decision), and one about something already settled goes unseen: "Decision needed" once the card is answered or has taken its default, "will sit out a week" once the ban is served. A fresh offer that lapses is still its own toast. The inbox keeps every line as before. [#1645](https://github.com/ch-leon/nrl-sim/issues/1645)
 - **Fix: a lost team sheet no longer stalls a League mini mission.** If your League game is played but its team sheet isn't kept for the mission, "Earn the jumper back", "Two weeks on the stairs", "Give me three games" and "Make me a prop" now log the week as paused ("No team sheet was kept for the game.") and the week settles and saves. Before, the week failed with "The settled interval is invalid" on every reload. No save holds the gap, because the week never settled; reloading the week before now plays through. No new save version. [#1535](https://github.com/ch-leon/nrl-sim/issues/1535)
@@ -224,11 +225,6 @@ What's in the game, with the PR that added each.
 - **Contest a high kick.** The chaser leads with a shoulder while the receiver lifts a knee. Both reach with open hands and bend their legs as they land.
 
 - **Saturday under lights.** Coach a live Nines Grand Final with the Reapers side you picked. Make the calls at full speed, get Mick’s read at half-time and take his phone call after the board’s verdict. [#1326](https://github.com/ch-leon/nrl-sim/issues/1326)
-
-
-
-
-- **Handbags** is available in Labs. In a watched match, drag, swing or brace before the whistle. Both players sit down, the winner’s side gets a lift and the original penalty stands. [#329](https://github.com/ch-leon/nrl-sim/issues/329)
 
 - **The Reapers week** takes you from a breakfast radio spat to a named Grand Final nine. Explore the grounds, check the squad or open the playbook between decisions. [#1325](https://github.com/ch-leon/nrl-sim/issues/1325)
 - **Grand Final Week** opens on the commercial title. Monday’s radio decision saves outside the three career slots. Owners can go straight to a new club. [#1323](https://github.com/ch-leon/nrl-sim/issues/1323)

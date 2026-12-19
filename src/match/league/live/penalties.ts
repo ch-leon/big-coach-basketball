@@ -59,7 +59,7 @@ export abstract class LivePenalties extends LiveRestarts {
       automatic:autoScuffle(this.matchSeed,this.tick,home,away)};
     this.hadScuffle = true;
     this.incident = { prompt, offender, victim, spot:{...victim.body.pos} };
-    this.emit('scuffle', `HANDBAGS! ${offender.name} and ${victim.name} have hold of each other’s jumpers!`, offender);
+    this.emit('scuffle', `BIFF! ${offender.name} and ${victim.name} have hold of each other’s jumpers!`, offender);
     this.events[this.events.length - 1]!.detail = cause;
     return true;
   }
