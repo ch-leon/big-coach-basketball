@@ -95,7 +95,7 @@ export function cardSheetBonuses(state: GameState, fixture: Fixture | undefined,
   picked.bench.forEach(p => add(p.id, p.position, true));
   const bonus: CardSheetBonuses = { ratingByPlayer, strengthByPlayer, attack, plays: levelled, playRating };
   if (decree && state.roguelite && !fixture?.unplayed) {
-    const changes = decreeChanges(state, decree, picked, cw.decree?.playerId);
+    const changes = decreeChanges(state, decree, picked, cw.decree?.playerId, fixture);
     if (typeof changes !== 'string' && changes.length) {
       const changesByPlayer = new Map<string, Partial<PlayerStats>>();
       for (const { player, stats } of changes) {

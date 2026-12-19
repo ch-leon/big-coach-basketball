@@ -24,7 +24,7 @@ import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { MICK_CARD, MICK_SEED } from '../data/mickDerby';
 import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '../data/rogueliteDeck';
-import { needsNominee } from '../data/rogueliteDecrees';
+import { needsNominee, validLeagueBench } from '../data/rogueliteDecrees';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
@@ -255,6 +255,11 @@ function cardWeekCommon(v: unknown, deck = 0): v is Record<string, unknown> {
   if (!strings(v.cardPlayers) || !unique(v.cardPlayers)) return false;
   if (!Array.isArray(v.cardTraits) || !v.cardTraits.every(t => record(t) && text(t.playerId) && knownTrait(t.trait))
     || !unique(v.cardTraits.map(t => `${t.playerId}:${t.trait}`))) return false;
+  if (v.lastLeagueBench !== undefined) {
+    const last = v.lastLeagueBench;
+    if (!deckCardById(deck, 'freshLegs') || !record(last) || !text(last.fixtureId) || !text(last.competitionId)
+      || !integer(last.season, 1) || !strings(last.playerIds) || last.playerIds.length > BENCH.size || !unique(last.playerIds)) return false;
+  }
   if (v.lastMatch !== undefined) {
     const m = v.lastMatch;
     if (!cardDate(m) || typeof m.opponentName !== 'string' || !Array.isArray(m.rows)) return false;
@@ -752,12 +757,13 @@ export function validDeckForWrite(state: GameState): boolean {
   const career = state.roguelite;
   if (career?.deckVersion !== undefined) {
     return validRoguelite(career, state as unknown as Record<string, unknown>, state.version)
-      && isCardWeek(cw, state.version, career.deckVersion);
+      && isCardWeek(cw, state.version, career.deckVersion) && validLeagueBench(state);
   }
   const base = (c: { cardId: string }): boolean => expansionAllowed(0, c.cardId);
   if (career && (!career.opening.pack.every(base) || !career.opening.library.every(base))) return false;
   if (!cw) return true;
-  return cw.offers.every(o => o.cards.every(base) && o.keptCardIds.every(id => expansionAllowed(0, id)))
+  return cw.lastLeagueBench === undefined
+    && cw.offers.every(o => o.cards.every(base) && o.keptCardIds.every(id => expansionAllowed(0, id)))
     && cw.hand.every(h => base(h) && base(h.offered)) && cw.active.every(base) && cw.history.every(base)
     && (!cw.sponsorDeal || base(cw.sponsorDeal)) && (!cw.sponsorResult || base(cw.sponsorResult))
     && (!cw.decree || expansionAllowed(0, cw.decree.id));
@@ -913,6 +919,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (!validCareerCompletion(v as unknown as GameState)) return fail('career completion');
     const progress = (v as unknown as GameState).competitions!.leagueCareer!;
     const cards = (v as unknown as GameState).cardWeek;
+    if (cards?.lastLeagueBench && !validLeagueBench(v as unknown as GameState)) return fail('last League interchange');
     if (cards?.sponsorDeal && (progress.phase !== 'active' || cards.sponsorDeal.season !== v.season)) return fail('sponsor deal season');
     const sponsorResult = cards?.sponsorResult;
     if (sponsorResult && (sponsorResult.season > (v.season as number)

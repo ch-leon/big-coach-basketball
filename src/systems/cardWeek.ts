@@ -1143,9 +1143,10 @@ export function expireSeasonDecree(state: GameState): GameState {
   const cw = state.cardWeek;
   if (!cw) return state;
   const waiting = cw.offers.filter(o => o.kind === 'decree');
-  if (!waiting.length && !cw.decree) return state;
+  if (!waiting.length && !cw.decree && !cw.lastLeagueBench) return state;
+  const { lastLeagueBench: _last, ...kept } = cw;
   return { ...state, cardWeek: {
-    ...cw, decree: null, active: cw.active.filter(c => c.kind !== 'decree'),
+    ...kept, decree: null, active: cw.active.filter(c => c.kind !== 'decree'),
     offers: cw.offers.filter(o => o.kind !== 'decree'), owed: cw.owed - waiting.length,
     history: waiting.length ? recordCard(cw, state, 'decree-pick', 'expire') : cw.history,
   } };

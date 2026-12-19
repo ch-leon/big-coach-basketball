@@ -560,6 +560,8 @@ export interface CardWeekState {
   /** Last interval whose card effects were settled. */
   lastSettled?: { season: number; week: number };
   decree: { season: number; id: string; playerId?: string } | null;
+  /** Only the substitutes who got on in the last completed, played League fixture. */
+  lastLeagueBench?: { season: number; competitionId: string; fixtureId: string; playerIds: string[] };
   history: CardHistoryEntry[];
   /** Ids of the players who joined from a card. */
   cardPlayers: string[];

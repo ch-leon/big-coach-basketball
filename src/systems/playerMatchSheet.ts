@@ -3,6 +3,7 @@ import { DEFAULT_PLAYER_COLORS, STAT_MAX } from '../config';
 import type { Fixture, GameState, Player } from '../core/state';
 import { CARD_BOOSTER, cardDefById } from '../data/cards';
 import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../match/league/sheets';
+import { deckVersion } from '../data/rogueliteDeck';
 import type { TeamSheet } from '../sim/events';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
 import { withLentGear } from './gear';
@@ -38,6 +39,11 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
   }
   if (state.cardWeek) {
     sheet.cardWeekPairings = true;
+    const decree = state.cardWeek.decree;
+    if (decree && bonus?.changesByPlayer?.size) {
+      sheet.rogueliteCards = { version: deckVersion(state), decreeId: decree.id,
+        ...(decree.playerId ? { nomineeId: decree.playerId } : {}) };
+    }
     for (const entries of [sheet.roster, sheet.bench]) {
       if (!entries) continue;
       for (const [i, entry] of entries.entries()) entries[i] = withWeeklyFatigue(entry, weeklyFatigueOf(state, entry.id!));

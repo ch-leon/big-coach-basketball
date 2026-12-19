@@ -44,7 +44,7 @@ import { autoPick } from '../systems/lineup';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import { bus } from './events';
 import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
-import { clearLiveMatch, isLiveMatchRecord, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
+import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
 import { BRAND } from '../brand';
@@ -1971,6 +1971,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
   const res = importSave(peeled.text);
   if (!res.ok) return res;
   if (isClassicSave(peeled.text)) return { ok: false, message: CLASSIC_RETIRED_TEXT };
+  if (peeled.live && !savedCardsBelong(peeled.live, res.state)) return { ok: false, message: 'This match uses cards from a different career.' };
   if (inconsistentChallengeReplay(res.state,peeled.live)) return {ok:false,message:CHALLENGE_REPLAY_PROBLEM};
   if (!res.state.competitions?.leagueCareer && hasStructuralCalendar(res.state) && careerNamespace() !== DEV_TEST_PREFIX) return { ok: false, message: 'Competition prototypes can only be imported into the isolated developer career.' };
   if (hasStructuralCalendar(res.state)) {

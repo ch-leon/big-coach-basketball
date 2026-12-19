@@ -121,3 +121,16 @@ wide at the cost of repeat efforts.
 The Apprentice starts with low Footy IQ and the preview shows his ceiling.
 Only training and games develop him. No one skips salary, signing or
 position checks. All seven use the same player draw budget as before.
+
+## Release 8 · Tactical Decrees
+
+[Four more Decrees](https://github.com/ch-leon/nrl-sim/issues/1299)
+use the same three-way season choice. Kick and Chase, Lock the Gates and
+Hold the Line use the accepted starting side and tactics. A match resumed
+from a save keeps its original sheet. Fresh Legs uses the last completed
+League fixture with a played result, including the IDs of substitutes who
+came on. A bye, Cup fixture or forfeit cannot replace that record.
+
+The previous League game and adopted Decree expire with the season.
+The eight-point limit still applies. Values and exact Nines positions are
+in the [tuning reference](BAK-208-tuning.md).

@@ -3,7 +3,7 @@
 import type { CardDef } from './cards';
 import { TRAITS_ONE, TRAITS_TWO } from './rogueliteTraits';
 import { SPECIALISTS_ONE, SPECIALISTS_EDGES, SPECIALISTS_MIDDLE } from './rogueliteSpecialists';
-import { DECREES_ONE } from './rogueliteDecrees';
+import { DECREES_ONE, DECREES_TWO } from './rogueliteDecrees';
 import { LATE_COACHES, OPENING_COACHES } from './rogueliteCoaches';
 
 export type DeckSource = 'founding' | 'library' | 'match' | 'decree';
@@ -22,4 +22,5 @@ export const ROGUELITE_SETS: readonly RogueliteSet[] = [
   { version: 5, cards: LATE_COACHES, sources: ['match'] },
   { version: 6, cards: SPECIALISTS_EDGES, sources: ['founding', 'library', 'match'] },
   { version: 7, cards: SPECIALISTS_MIDDLE, sources: ['founding', 'library', 'match'] },
+  { version: 8, cards: DECREES_TWO, sources: ['decree'] },
 ];

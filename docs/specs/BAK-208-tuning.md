@@ -2287,9 +2287,9 @@ revision 9 includes the read. Ported from [draft PR #755](https://github.com/ch-
 | `live.centreClearanceM` | 1.7 m | Minimum lateral room at each projected defender along the run, including defenders up to this distance beyond the target. |
 | `live.centreDriftM` | 3.2 m | Infield shift on the inside cut. The outside run adds only the width needed to clear the projected defender by the clearance plus half a body radius. |
 
-## Roguelite Decrees (#1294)
+## Roguelite Decrees (#1294, #1299)
 
-Initial values from #1294, adopted 12 December 2026 for eligible new Roguelite
+Initial values from #1294 and #1299, adopted 12 December 2026 for eligible new Roguelite
 careers. `STRATEGY` in `src/data/rogueliteDecrees.ts` affects the resolved Nines
 sheet only. Positive changes spend the remaining `CARD_WEEK.SHEET_BONUS_CAP`
 (eight per player) in printed order after levelled plays and existing buffs.
@@ -2302,10 +2302,15 @@ and permanent player stats are unchanged.
 | Youth Revolution | Three or more starters aged 21 or under | Each qualifying starter gets +2 Footy IQ. |
 | Super Sub | The nominated player is on the bench | Only he gets +5 speed and +3 strength. |
 | One Last Dance | The nominated player aged 30+ starts | +4 stamina and +2 Footy IQ. Add 5 weekly fatigue when that played start is committed. |
+| Kick and Chase | Kick-chase with Big Boot at halfback or five-eighth | +3 kicking for one half (halfback first), +2 speed for each starting winger. |
+| Lock the Gates | Compressed | +3 strength at hooker, prop and second-row. Starting wingers lose 2 speed. |
+| Fresh Legs | Promote a used substitute from the last played League fixture | +3 stamina per promoted starter in the next played League fixture. Cup fixtures, byes and forfeits preserve the last appearance record. |
+| Hold the Line | Slide with Last Line at fullback | +3 Footy IQ and −1 strength at fullback and centre. |
 
 The Decree draw checks the available personnel. The coach can change the
 formation and tactics afterwards. Nominations use player IDs and last to
-season close even if the nominee leaves. See `tests/systems/rogueliteDecrees.test.ts`.
+season close even if the nominee leaves. See `tests/systems/rogueliteDecrees.test.ts`
+and `tests/systems/rogueliteTactics.test.ts`.
 
 ## Card week one-match boosters (#874)
 

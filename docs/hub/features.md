@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Four tactical Decrees.** After five League matches, build around the kick chase, compress the middle, promote a used substitute or back your sliding defence. A change after kick-off cannot stack the effect. [#1299](https://github.com/ch-leon/nrl-sim/issues/1299)
+
 - **Seven options up the middle.** Build around an offload, develop a young hooker or make room for a short bench spell. The same fees, cap and squad limits apply to all 18 specialists. [#1298](https://github.com/ch-leon/nrl-sim/issues/1298)
 
 - **Specialists for the edges.** Choose between fullback cover and offload support, a finishing winger, two different centres and a territory kicker. Each specialist shows two strengths and a weakness before signing. [#1297](https://github.com/ch-leon/nrl-sim/issues/1297)

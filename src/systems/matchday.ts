@@ -1,4 +1,5 @@
 import { withLastMatch } from './cardWeek';
+import { cardFor } from '../data/rogueliteDeck';
 import { CARD_SPONSOR } from '../data/cards';
 import { applyMatchWeeklyFatigue } from './weeklyFatigue';
 import { applySheetBoosters, coachsOfficeLevel, playerMatchSheet } from './playerMatchSheet';
@@ -287,9 +288,14 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   if (getState().cardWeek) {
     const used = new Set(sim.benchPlayed);
     const interchange = (ownSheet.bench ?? []).flatMap(p => p.id && used.has(p.id) ? [p.id] : []);
-    const fatigued = applyMatchWeeklyFatigue(getState(), context?.instance.definition.format.kind === 'league', playedIds, interchange);
-    // Card week (#846): the last match's lines for the pick screen.
-    setState({ cardWeek: withLastMatch(fatigued, fixture, sim.events, playedIds, participantIds, { season: before.season, week: before.week }).cardWeek! });
+    const league = context?.instance.definition.format.kind === 'league';
+    const fatigued = applyMatchWeeklyFatigue(getState(), league, playedIds, interchange);
+    // Track actual appearances only once the result has landed. A walkover never comes through this path.
+    const cardWeek = withLastMatch(fatigued, fixture, sim.events, playedIds, participantIds, { season: before.season, week: before.week }).cardWeek!;
+    if (league && context && cardFor(before, 'freshLegs')) {
+      cardWeek.lastLeagueBench = { season: before.season, competitionId: context.instance.id, fixtureId: context.fixture.id, playerIds: interchange };
+    }
+    setState({ cardWeek });
   }
 
   // GitHub #7: engine emits injuries; matchday owns squad mutation + notify.
