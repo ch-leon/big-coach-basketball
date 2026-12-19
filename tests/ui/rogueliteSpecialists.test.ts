@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { SPECIALISTS_EDGES, SPECIALISTS_ONE } from '../../src/data/rogueliteSpecialists';
+import { SPECIALISTS_EDGES, SPECIALISTS_MIDDLE, SPECIALISTS_ONE } from '../../src/data/rogueliteSpecialists';
 import { TRAITS } from '../../src/data/traits';
 import { cardOfferView, plantCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('shows the actual signing fee, wage, strengths, weak spot and role on each specialist face', async () => {
   stubDocument();
-  const waiting = new Set([...SPECIALISTS_ONE, ...SPECIALISTS_EDGES]);
+  const waiting = new Set([...SPECIALISTS_ONE, ...SPECIALISTS_EDGES, ...SPECIALISTS_MIDDLE]);
   for (const seed of [7, 30, 60, 574]) {
     const state = await prepareLeagueCareer({ clubName: 'Local', seed, roguelite: true });
     state.roguelite!.opening = { ...state.roguelite!.opening, confirmed: true, remaining: [] };

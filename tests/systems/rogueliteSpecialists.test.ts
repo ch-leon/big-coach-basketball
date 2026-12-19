@@ -8,12 +8,15 @@ import { CARD_PLAYER_FEE_MULTIPLE, CARDS, SIGNATURE_TRAIT } from '../../src/data
 import { FINANCE_TIERS } from '../../src/data/financeRules';
 import { overallRating } from '../../src/data/player';
 import { deckCards, deckVersion } from '../../src/data/rogueliteDeck';
-import { SPECIALISTS_EDGES, SPECIALISTS_ONE, type SpecialistCardDef } from '../../src/data/rogueliteSpecialists';
+import { SPECIALISTS_EDGES, SPECIALISTS_MIDDLE, SPECIALISTS_ONE, type SpecialistCardDef } from '../../src/data/rogueliteSpecialists';
 import { TRAITS, traitLevel } from '../../src/data/traits';
+import { sideSheet } from '../../src/match/balance/measure';
+import { carrierEdge, contestOdds, OPEN } from '../../src/match/league/contest';
+import { LiveSim } from '../../src/match/league/live';
 import { drainRate } from '../../src/match/league/fatigue';
 import { tankSeconds } from '../../src/match/league/gas';
 import { FIVE_EIGHTH, FULLBACK, KICKER, PROP } from '../../src/match/league/roles';
-import { bootMult, interceptTraits, speedMult, stepTraits } from '../../src/match/league/traits';
+import { bootMult, contestTraits, interceptTraits, speedMult, stepTraits } from '../../src/match/league/traits';
 import { cardPairingLines } from '../../src/systems/cardPairings';
 import { salaryDemand } from '../../src/systems/cap';
 import {
@@ -28,11 +31,14 @@ import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
 import { buyRefusal, ownedPlays, togglePlay } from '../../src/systems/playbook';
 import { newStaffMember } from '../../src/systems/staff';
+import { trainWeek, traitMult } from '../../src/systems/training';
+import { applyMatchWeeklyFatigue, weeklyFatigueOf } from '../../src/systems/weeklyFatigue';
 import { stubLocalStorage } from '../commercial/memStorage';
 
-const all = [...SPECIALISTS_ONE, ...SPECIALISTS_EDGES];
+const all = [...SPECIALISTS_ONE, ...SPECIALISTS_EDGES, ...SPECIALISTS_MIDDLE];
 const [winger, wreckingBall, general, wonderkid, utility] = SPECIALISTS_ONE;
 const [sweeper, support, corner, hawk, boot, feet] = SPECIALISTS_EDGES;
+const [link, gatekeeper, impact, apprentice, sniper, picker, wide] = SPECIALISTS_MIDDLE;
 const starts: GameState[] = [];
 
 function value<T>(result: T | string): T {
@@ -380,5 +386,107 @@ describe('specialists for the edges and kicking game', () => {
     expect(match.plays).toEqual(['kick-pass']);
     expect(match.roster![KICKER]).toMatchObject({ id: joined!.id, stats: statsAt(joined!, 'halfback') });
     expect(match.roster![KICKER]!.stats!.kicking).toBeLessThan(joined!.stats.kicking);
+  });
+});
+
+describe('specialists for the middle, dummy-half and bench', () => {
+  it('takes the signed prop and fullback through the real Offload call', () => {
+    const base = starts.find(s => cardFloor(s.squad, 'prop') < overallRating(link.profile)
+      && cardFloor(s.squad, 'fullback') < overallRating(support.profile))!;
+    const runner = signed(support, base);
+    const { state, joined } = signed(link, runner.state);
+    const locked = { ...state, facilities: state.facilities.filter(f => f.defId !== 'coachsOffice') };
+    expect(cardPairingLines(locked, joined).join(' ')).toContain('Offload is locked');
+    const ready: GameState = { ...locked, settings: { ...state.settings, coachCalls: true },
+      facilities: [...locked.facilities, { id: 'office', defId: 'coachsOffice', level: 1, x: 0, y: 0 }] };
+    const lines = cardPairingLines(ready, joined).join(' ');
+    expect(lines).toContain(joined!.name + ' (selected at prop)');
+    expect(lines).toContain(runner.joined!.name + ' (selected at fullback)');
+    expect(lines).toContain('Call Offload on tackles');
+    // Use the signed players, including their unmodified traits, in a legal passing lane.
+    class Offload extends LiveSim {
+      target(called: boolean) {
+        this.attacking = 'home';
+        this.dir = 1;
+        this.phase = { kind: 'play' };
+        this.callState.home.attack = called ? 'offload' : null;
+        const prop = this.at('home', PROP);
+        this.ball = { kind: 'held', by: this.indexOf(prop) };
+        for (const p of this.players) p.body.pos = { x: 90, y: 60 };
+        prop.body.pos = { x: 50, y: 34 };
+        this.at('home', FULLBACK).body.pos = { x: 45, y: 31 };
+        this.at('home', KICKER).body.pos = { x: 49, y: 40 };
+        return this.offloadTarget(prop);
+      }
+    }
+    const match = new Offload(sheet(ready), sideSheet('Away', { rating: 55 }), 543);
+    expect(match.target(true)).toEqual({ receiver: FULLBACK, preferred: true });
+    expect(match.target(false).preferred).toBe(false);
+  });
+
+  it('trades a low-stamina starter for a shorter interchange spell', () => {
+    const { state, joined } = signed(impact);
+    const id = joined!.id;
+    const reserve = { ...state, lineup: placeAt(state.lineup, { kind: 'bench', index: 0 }, id) };
+    const loads = (team: GameState) => {
+      const chosen = sheet(team);
+      const applied = applyMatchWeeklyFatigue(team, true, chosen.roster!.map(p => p.id!), chosen.bench!.map(p => p.id!));
+      return weeklyFatigueOf(applied, id);
+    };
+    expect(sheet(state).roster![PROP]!.id).toBe(id);
+    expect(sheet(reserve).bench![0]!.id).toBe(id);
+    expect(loads(state)).toBeGreaterThan(loads(reserve));
+    expect(drainRate(joined!.stats.stamina)).toBeGreaterThan(drainRate(link.profile.stats.stamina));
+    expect(contestTraits([], joined!.traits, OPEN, false).mods.bigHit).toBeGreaterThan(0);
+  });
+
+  it('develops a young hooker through Workhorse and normal Footy IQ training', () => {
+    const hooker = signed(apprentice).joined!;
+    expect(hooker.age).toBeGreaterThanOrEqual(17);
+    expect(hooker.age).toBeLessThanOrEqual(20);
+    expect(hooker.stats.footyIQ).toBeLessThan(30);
+    expect(hooker.stats.kicking).toBeLessThan(20);
+    expect(hooker.ceilings.footyIQ).toBeGreaterThan(80);
+    expect(cardOfferView(offered(apprentice)).cards[0]!.specialist!.role).toContain('Footy IQ ceiling ' + hooker.ceilings.footyIQ);
+    expect(traitMult(hooker)).toBeGreaterThan(traitMult({ traits: [] }));
+    let trained = hooker;
+    for (let week = 0; week < 12; week++) trained = trainWeek(trained, [], 'footyIQ');
+    expect(trained.stats.footyIQ).toBeGreaterThan(hooker.stats.footyIQ);
+    expect(trained.stats.kicking).toBe(hooker.stats.kicking);
+    const quick = signed(sniper).joined!;
+    expect(quick.stats.speed).toBeGreaterThan(hooker.stats.speed);
+    expect(quick.stats.stamina).toBeLessThan(hooker.stats.stamina);
+    expect(stepTraits(quick.traits, [], false).bonus).toBeGreaterThan(0);
+  });
+
+  it('keeps strips one-on-one and Brick Wall to a two-man tackle', () => {
+    const prop = signed(link).joined!;
+    const wall = signed(gatekeeper).joined!;
+    const hooker = signed(picker).joined!;
+    const edge = signed(wide).joined!;
+    expect(prop.stats.handling).toBeGreaterThan(prop.stats.strength);
+    expect(wall.stats.strength).toBeGreaterThan(edge.stats.strength);
+    expect(edge.stats.speed).toBeGreaterThan(wall.stats.speed);
+    expect(contestTraits(edge.traits, [], OPEN, false).mods.fend).toBeGreaterThan(0);
+    const odds = (defender: Player, defenders: 1 | 2, useTrait: boolean) => {
+      const situation = { ...OPEN, defenders, support: true };
+      const { mods } = contestTraits(prop.traits, useTrait ? defender.traits : [], situation, false);
+      return contestOdds(carrierEdge(prop.stats, defender.stats), situation, mods);
+    };
+    expect(odds(hooker, 1, true).strip).toBeGreaterThan(odds(hooker, 1, false).strip);
+    expect(odds(hooker, 2, true).strip).toBe(0);
+    expect(odds(wall, 1, true)).toEqual(odds(wall, 1, false));
+    expect(odds(wall, 2, true).offload).toBeLessThan(odds(wall, 2, false).offload);
+    expect(odds(wall, 2, true).broken).toBeLessThan(odds(wall, 2, false).broken);
+  });
+
+  it('signs an eligible specialist into an Academy squad and resumes his own identity', async () => {
+    const state = await prepareLeagueCareer({ clubName: 'The Juniors', roguelite: true, startingClub: 'academy', seed: 7 });
+    state.roguelite!.opening = { ...state.roguelite!.opening, confirmed: true, remaining: [] };
+    const def = SPECIALISTS_MIDDLE.find(d => typeof plantCard(state, d.id) !== 'string')!;
+    const result = signed(def, state);
+    const restored = reload(result.state);
+    expect(restored.roguelite!.startingClub).toBe('academy');
+    expect(restored.squad.filter(p => p.catalogueId === def.profile.id)).toEqual([result.joined]);
   });
 });

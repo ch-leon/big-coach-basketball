@@ -40,6 +40,7 @@ export function specialistPreview(def: SpecialistCardDef, player: Player) {
   if (def.id === 'specialist:utility') {
     role += ` HB ${effectiveRating(player, 'halfback')} · FB ${effectiveRating(player, 'fullback')}.`;
   }
+  if (def.id === 'specialist:apprentice') role += ` Footy IQ ceiling ${player.ceilings.footyIQ}.`;
   if (def.id === 'specialist:wonderkid') role += ` Speed ceiling ${player.ceilings.speed}.`;
   return {
     strengths: def.strengths.map(stat).join(' · '),

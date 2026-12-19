@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { BASE, IPHONE_UA, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
 
 const specialists = [
+  'link-man', 'gatekeeper', 'impact-prop', 'apprentice', 'dummy-half-sniper', 'pocket-picker', 'wide-forward',
   'sweeper', 'support-runner', 'corner-post', 'ball-hawk', 'left-boot', 'footwork-kid',
   'flying-winger', 'human-wrecking-ball', 'old-general', 'wonderkid', 'utility',
 ].map(key => 'specialist:' + key);

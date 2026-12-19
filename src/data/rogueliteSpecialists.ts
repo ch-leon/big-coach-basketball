@@ -122,7 +122,59 @@ export const SPECIALISTS_EDGES = [
   }),
 ] as const;
 
-const all = [...SPECIALISTS_ONE, ...SPECIALISTS_EDGES];
+export const SPECIALISTS_MIDDLE = [
+  specialist({
+    key: 'link-man', title: 'The Link Man', tier: 'rare', position: 'prop',
+    name: 'Malik Tevita', age: 25, injuryRisk: 21,
+    stats: { speed: 54, strength: 38, stamina: 58, handling: 79, kicking: 14, footyIQ: 62 },
+    ceilings: { speed: 65, strength: 49, stamina: 72, handling: 90, footyIQ: 75 },
+    signature: 'offloadKing', strengths: ['handling', 'footyIQ'], weaknesses: ['strength'], role: 'Keep a Jets fullback on his shoulder.',
+  }),
+  specialist({
+    key: 'gatekeeper', title: 'The Gatekeeper', tier: 'rare', position: 'second-row',
+    name: 'Ross Carmody', age: 28, injuryRisk: 22,
+    stats: { speed: 27, strength: 82, stamina: 53, handling: 21, kicking: 14, footyIQ: 50 },
+    ceilings: { speed: 34, strength: 91, stamina: 65, footyIQ: 62 },
+    signature: 'brickWall', strengths: ['strength', 'stamina'], weaknesses: ['speed'], role: 'Shut down offloads in two-man tackles.',
+  }),
+  specialist({
+    key: 'impact-prop', title: 'The Impact Prop', tier: 'common', position: 'prop',
+    name: 'Sione Vaisala', age: 23, injuryRisk: 24,
+    stats: { speed: 42, strength: 79, stamina: 19, handling: 19, kicking: 11, footyIQ: 44 },
+    ceilings: { speed: 54, strength: 93, stamina: 33, footyIQ: 57 },
+    signature: 'hitman', strengths: ['strength', 'speed'], weaknesses: ['stamina'], role: 'Short shifts off the bench. Line up the big hit.',
+  }),
+  specialist({
+    key: 'apprentice', title: 'The Apprentice', tier: 'common', position: 'hooker',
+    name: 'Ashton Whittam', age: 19, injuryRisk: 16,
+    stats: { speed: 41, strength: 37, stamina: 62, handling: 60, kicking: 13, footyIQ: 25 },
+    ceilings: { strength: 60, stamina: 83, handling: 79, footyIQ: 88 },
+    signature: 'workhorse', strengths: ['stamina', 'handling'], weaknesses: ['footyIQ', 'kicking'], role: 'Train him at dummy-half.',
+  }),
+  specialist({
+    key: 'dummy-half-sniper', title: 'The Dummy-Half Sniper', tier: 'rare', position: 'hooker',
+    name: 'Eamon Riddell', age: 23, injuryRisk: 19,
+    stats: { speed: 76, strength: 31, stamina: 31, handling: 78, kicking: 17, footyIQ: 72 },
+    ceilings: { speed: 86, strength: 43, stamina: 45, handling: 91, footyIQ: 85 },
+    signature: 'dancingFeet', strengths: ['speed', 'handling'], weaknesses: ['stamina', 'strength'], role: 'Scoot from dummy-half at a lone marker.',
+  }),
+  specialist({
+    key: 'pocket-picker', title: 'The Pocket Picker', tier: 'common', position: 'hooker',
+    name: 'Caleb Fahey', age: 25, injuryRisk: 15,
+    stats: { speed: 34, strength: 24, stamina: 51, handling: 37, kicking: 16, footyIQ: 72 },
+    ceilings: { strength: 38, stamina: 65, handling: 52, footyIQ: 86 },
+    signature: 'pickpocket', strengths: ['footyIQ', 'stamina'], weaknesses: ['strength'], role: 'Strip the ball in a clean one-on-one.',
+  }),
+  specialist({
+    key: 'wide-forward', title: 'The Wide Forward', tier: 'gold', position: 'second-row',
+    name: 'Levi Tapueluelu', age: 26, injuryRisk: 21,
+    stats: { speed: 84, strength: 55, stamina: 34, handling: 75, kicking: 16, footyIQ: 71 },
+    ceilings: { speed: 96, strength: 64, stamina: 45, handling: 87, footyIQ: 82 },
+    signature: 'dontArgue', strengths: ['speed', 'handling'], weaknesses: ['stamina', 'strength'], role: 'Carry wide and fend. Ordinary power inside.',
+  }),
+] as const;
+
+const all = [...SPECIALISTS_ONE, ...SPECIALISTS_EDGES, ...SPECIALISTS_MIDDLE];
 const specialists = new Map<string, SpecialistCardDef>(all.map(def => [def.id, def]));
 const profiles = new Map(all.map(def => [def.profile.id, def]));
 export const specialistByProfile = (id: string): SpecialistCardDef | undefined => profiles.get(id);

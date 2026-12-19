@@ -108,3 +108,16 @@ still requires the equipped play and the right spot on the sheet.
 Specialist previews show two distinct ratings, their actual signature,
 weak point, role and costs. The comparison uses the incumbent, and the
 normal signing floor and cap can still rule a player out.
+
+## Release 7 · Middle, dummy-half and bench
+
+[Seven specialists](https://github.com/ch-leon/nrl-sim/issues/1298) bring
+the catalogue to 90. The Link Man needs a support runner and the Offload
+call. The Gatekeeper and Impact Prop cover different defensive jobs.
+The Apprentice, Dummy-Half Sniper and Pocket Picker give a choice between
+development, running and the one-on-one strip. The Wide Forward carries
+wide at the cost of repeat efforts.
+
+The Apprentice starts with low Footy IQ and the preview shows his ceiling.
+Only training and games develop him. No one skips salary, signing or
+position checks. All seven use the same player draw budget as before.

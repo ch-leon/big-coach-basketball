@@ -2,7 +2,7 @@
 // keeps the exact list it started with. Never add these cards to CARDS.
 import type { CardDef } from './cards';
 import { TRAITS_ONE, TRAITS_TWO } from './rogueliteTraits';
-import { SPECIALISTS_ONE, SPECIALISTS_EDGES } from './rogueliteSpecialists';
+import { SPECIALISTS_ONE, SPECIALISTS_EDGES, SPECIALISTS_MIDDLE } from './rogueliteSpecialists';
 import { DECREES_ONE } from './rogueliteDecrees';
 import { LATE_COACHES, OPENING_COACHES } from './rogueliteCoaches';
 
@@ -21,4 +21,5 @@ export const ROGUELITE_SETS: readonly RogueliteSet[] = [
   { version: 5, cards: OPENING_COACHES, sources: ['founding', 'library', 'match'] },
   { version: 5, cards: LATE_COACHES, sources: ['match'] },
   { version: 6, cards: SPECIALISTS_EDGES, sources: ['founding', 'library', 'match'] },
+  { version: 7, cards: SPECIALISTS_MIDDLE, sources: ['founding', 'library', 'match'] },
 ];
