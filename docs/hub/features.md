@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Specialists for the edges.** Choose between fullback cover and offload support, a finishing winger, two different centres and a territory kicker. Each specialist shows two strengths and a weakness before signing. [#1297](https://github.com/ch-leon/nrl-sim/issues/1297)
+
 - **Roguelite attack coaches.** Hire Width or Kicking from the founding or match pool. Razzle can turn up in weekly picks once the club meets the supporter requirement. [#1296](https://github.com/ch-leon/nrl-sim/issues/1296)
 
 - **Footwork, fends, territory and tackling.** New Roguelite packs can deal Dancing Feet, Don’t Argue, Big Boot and Hitman. The targeting screen shows who suits each trait and the level they would gain. [#1295](https://github.com/ch-leon/nrl-sim/issues/1295)

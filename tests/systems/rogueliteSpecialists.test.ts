@@ -8,9 +8,13 @@ import { CARD_PLAYER_FEE_MULTIPLE, CARDS, SIGNATURE_TRAIT } from '../../src/data
 import { FINANCE_TIERS } from '../../src/data/financeRules';
 import { overallRating } from '../../src/data/player';
 import { deckCards, deckVersion } from '../../src/data/rogueliteDeck';
-import { SPECIALISTS_ONE, type SpecialistCardDef } from '../../src/data/rogueliteSpecialists';
+import { SPECIALISTS_EDGES, SPECIALISTS_ONE, type SpecialistCardDef } from '../../src/data/rogueliteSpecialists';
 import { TRAITS, traitLevel } from '../../src/data/traits';
 import { drainRate } from '../../src/match/league/fatigue';
+import { tankSeconds } from '../../src/match/league/gas';
+import { FIVE_EIGHTH, FULLBACK, KICKER, PROP } from '../../src/match/league/roles';
+import { bootMult, interceptTraits, speedMult, stepTraits } from '../../src/match/league/traits';
+import { cardPairingLines } from '../../src/systems/cardPairings';
 import { salaryDemand } from '../../src/systems/cap';
 import {
   cardFloor, cardHandView, cardOfferView, drawOffer, drawRogueliteOpening, openingCardAction,
@@ -19,12 +23,16 @@ import {
 import { classifyReason } from '../../src/systems/economy';
 import { releasedState } from '../../src/systems/freeagency';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
-import { effectiveRating, LINEUP_SLOTS, resolveLineup } from '../../src/systems/lineup';
+import { effectiveRating, LINEUP_SLOTS, placeAt, resolveLineup, statsAt } from '../../src/systems/lineup';
 import { validatePlayerPopulation } from '../../src/systems/playerCareer';
+import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
+import { buyRefusal, ownedPlays, togglePlay } from '../../src/systems/playbook';
+import { newStaffMember } from '../../src/systems/staff';
 import { stubLocalStorage } from '../commercial/memStorage';
 
-const all = [...SPECIALISTS_ONE];
+const all = [...SPECIALISTS_ONE, ...SPECIALISTS_EDGES];
 const [winger, wreckingBall, general, wonderkid, utility] = SPECIALISTS_ONE;
+const [sweeper, support, corner, hawk, boot, feet] = SPECIALISTS_EDGES;
 const starts: GameState[] = [];
 
 function value<T>(result: T | string): T {
@@ -60,6 +68,7 @@ function club(def: SpecialistCardDef): GameState {
   return state;
 }
 
+const sheet = (state: GameState) => playerMatchSheet(state, resolveLineup(state.lineup, state.squad), new Set());
 const offered = (def: SpecialistCardDef, state = club(def)) => value(plantCard(state, def.id));
 const signed = (def: SpecialistCardDef, state = club(def)) => value(playPickCard(offered(def, state), 0));
 
@@ -125,6 +134,7 @@ describe('fixed Roguelite recruits', () => {
     expect(view.specialist?.role).toContain(def.role);
     expect(view.floor?.line).toContain(def.position);
     for (const stat of def.weaknesses) expect(view.specialist?.weakness).toContain(String(profile.stats[stat]));
+    expect(new Set(def.strengths).size).toBe(2);
     for (const stat of def.strengths) expect(view.specialist?.strengths).toContain(String(profile.stats[stat]));
 
     const hand = reload(value(takeCard(initial, 0)));
@@ -136,8 +146,10 @@ describe('fixed Roguelite recruits', () => {
     expect(result.state.money).toBe(base.money - fee);
     expect(result.state.squad).toHaveLength(base.squad.length + 1);
     expect(result.state.playerPopulation.catalogue!.admittedIds.filter(id => id === profile.id)).toHaveLength(1);
-    const selection = resolveLineup(result.state.lineup, result.state.squad);
-    expect(selection.starters.some((p, i) => p?.id === player.id && LINEUP_SLOTS[i] === def.position)).toBe(true);
+    const nine = sheet(result.state).roster!;
+    expect(nine).toHaveLength(9);
+    const selected = nine.find(p => p.id === player.id);
+    expect(selected).toMatchObject({ position: def.position, traits: profile.traits, stats: profile.stats });
     const after = reload(result.state);
     const upgrade = value(takeCard(offered(def, after), 0));
     expect(cardHandView(upgrade)[0]!.effect).toContain(TRAITS[def.signature].name + ' II');
@@ -299,5 +311,74 @@ describe('first five', () => {
     expect(role).toContain('HB ' + effectiveRating(cover, 'halfback'));
     expect(role).toContain('FB ' + effectiveRating(cover, 'fullback'));
     expect(effectiveRating(cover, 'halfback')).toBeLessThan(overallRating(cover));
+  });
+});
+
+describe('specialists for the edges and kicking game', () => {
+  it('offers different fullbacks for a break and a long support run', () => {
+    const cover = signed(sweeper).joined!;
+    const runner = signed(support).joined!;
+    expect(cover.stats.strength).toBeLessThan(30);
+    expect(cover.stats.speed).toBeGreaterThan(runner.stats.speed);
+    expect(speedMult(cover.traits, 'lastLine')).toBeGreaterThan(speedMult(runner.traits, 'lastLine'));
+    expect(runner.stats.kicking).toBeLessThan(15);
+    expect(tankSeconds(runner.stats.stamina, runner.traits)).toBeGreaterThan(tankSeconds(cover.stats.stamina, cover.traits));
+    const base = club(support);
+    const prop = base.lineup.starters[PROP];
+    const squad = base.squad.map(p => p.id !== prop ? p : { ...p, traits: [{ id: 'offloadKing', level: 1 } as const] });
+    const { state, joined } = signed(support, { ...base, squad });
+    expect(sheet(state).roster![FULLBACK]!.id).toBe(joined!.id);
+    expect(cardPairingLines(state, joined).join(' ')).toContain(runner.name + ' (selected at fullback)');
+    const defence = signed(sweeper, { ...base, squad });
+    expect(cardPairingLines(defence.state, defence.joined)).toEqual([]);
+  });
+
+  it('uses the incumbent fit floor even with no natural centre', () => {
+    const base = club(feet);
+    const squad = base.squad.filter(p => p.position !== 'centre').map(p =>
+      p.position === 'winger' || p.position === 'fullback' ? { ...p, stats: { ...p.stats, speed: 35,
+        footyIQ: 35, strength: 35, handling: 35 } } : p);
+    expect(cardFloor(squad, 'centre')).toBe(Math.round(35 * 0.92));
+    const pick = offered(feet, { ...base, squad });
+    expect(cardOfferView(pick).cards[0]!.floor).toEqual({ line: 'Nobody plays there now', gap: null });
+    expect(value(playPickCard(pick, 0)).joined?.position).toBe('centre');
+    const covering = squad.map(p => p.position === 'winger' ? { ...p, stats: winger.profile.stats } : p);
+    expect(cardFloor(covering, 'centre')).toBeGreaterThan(overallRating(feet.profile));
+    expect(plantCard({ ...base, squad: covering }, feet.id)).toEqual(expect.any(String));
+  });
+
+  it('trades a near-line finish against repeated chases, and a pass read against footwork', () => {
+    const post = signed(corner).joined!;
+    const kid = signed(feet).joined!;
+    const reader = signed(hawk).joined!;
+    expect(stepTraits(post.traits, [], true).bonus).toBeGreaterThan(stepTraits(post.traits, [], false).bonus);
+    expect(post.stats.handling).toBeGreaterThan(winger.profile.stats.handling);
+    expect(drainRate(post.stats.stamina)).toBeGreaterThan(drainRate(winger.profile.stats.stamina));
+    expect(interceptTraits(reader.traits).bonus).toBeGreaterThan(0);
+    expect(reader.stats.footyIQ).toBeGreaterThan(kid.stats.footyIQ);
+    expect(kid.stats.speed).toBeGreaterThan(reader.stats.speed);
+    expect(kid.stats.strength).toBeLessThan(30);
+    expect(stepTraits(kid.traits, [], false).bonus).toBeGreaterThan(0);
+  });
+
+  it('requires the kicking coach, purchase and equipped play, then uses the halfback slot for Kick-pass', () => {
+    const { state, joined } = signed(boot);
+    expect(bootMult(joined!.traits).dist).toBeGreaterThan(1);
+    expect(joined!.stats.strength).toBeLessThan(20);
+    expect(sheet(state).roster![FIVE_EIGHTH]!.id).toBe(joined!.id);
+    expect(sheet(state).roster![KICKER]!.id).not.toBe(joined!.id);
+    expect(buyRefusal(state, 'kick-pass')).toMatch(/Hire the kicking coach/i);
+    expect(togglePlay(state.lineup, 'kick-pass', ownedPlays(state))).toBe(state.lineup);
+    const staff = [newStaffMember(state, { attackCoach: 'kicking' }, 'Kicking coach')];
+    expect(buyRefusal({ ...state, staff, money: 0 }, 'kick-pass')).toBe('Not enough money');
+    expect(buyRefusal({ ...state, staff }, 'kick-pass')).toBeNull();
+    const owned: GameState = { ...state, staff, playbook: { owned: ['kick-pass'] } };
+    expect(sheet(owned).plays).toBeUndefined();
+    const equipped = togglePlay(state.lineup, 'kick-pass', ownedPlays(owned));
+    const lineup = placeAt(equipped, { kind: 'starter', slot: KICKER }, joined!.id);
+    const match = sheet({ ...owned, lineup });
+    expect(match.plays).toEqual(['kick-pass']);
+    expect(match.roster![KICKER]).toMatchObject({ id: joined!.id, stats: statsAt(joined!, 'halfback') });
+    expect(match.roster![KICKER]!.stats!.kicking).toBeLessThan(joined!.stats.kicking);
   });
 });

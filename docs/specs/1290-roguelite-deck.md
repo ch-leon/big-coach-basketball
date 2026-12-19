@@ -95,3 +95,16 @@ current hire's wages. The upfront fee is waived.
 The club still needs to learn and equip each play. The three-match staff
 cycle can supply an unowned play from the serving coach's family. A play
 already waiting in the hand or another offer cannot be promised again.
+
+## Release 6 · Edges and kicking
+
+[Six backs](https://github.com/ch-leon/nrl-sim/issues/1297) join the
+founding, library and match pools. The Sweeper covers a break. The Support
+Runner can trail an Offload King prop. The Corner Post trades repeat
+efforts for finishing, while the Ball Hawk and Footwork Kid offer different
+ways to play centre. The Left Boot can kick for territory, but Kick-pass
+still requires the equipped play and the right spot on the sheet.
+
+Specialist previews show two distinct ratings, their actual signature,
+weak point, role and costs. The comparison uses the incumbent, and the
+normal signing floor and cap can still rule a player out.
