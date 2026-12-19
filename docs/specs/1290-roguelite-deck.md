@@ -42,3 +42,13 @@ random streams, failed writes and a modal retained across a slot change.
 Run `npx vitest run tests/data/rogueliteSets.test.ts tests/systems/rogueliteDeck.test.ts`.
 For balance evidence, use the same ordinary Local seeds at each wave and
 compare the controls in [#1304](https://github.com/ch-leon/nrl-sim/issues/1304).
+
+## Release 1 · Six traits
+
+[Six trait cards](https://github.com/ch-leon/nrl-sim/issues/1292) can appear
+in the founding pack, earned library and weekly match offers. Offload King
+and Jets are Rare. Brick Wall, Workhorse, Pickpocket and Poacher are Common.
+All six use the existing player traits and level I–III effects. A named
+upgrade stays with that player. The target list skips players away or at
+level III. Workhorse lists the actual training XP multipliers. Partnership
+advice explains when the Coach’s Office still gates the Offload call.

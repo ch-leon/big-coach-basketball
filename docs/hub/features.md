@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Six Roguelite traits.** Give a player Offload King, Jets, Brick Wall, Workhorse, Pickpocket or Poacher. Matching copies raise the same player’s trait up to level III. [#1292](https://github.com/ch-leon/nrl-sim/issues/1292)
+
 - **Founding partnerships.** Revealed recruits and traits can show a two-card Cut-out or Offload route before you spend, including any required lineup or playbook change. [#1291](https://github.com/ch-leon/nrl-sim/issues/1291)
 
 - **A lapsed offer says which one.** A mission offer's lapse line now names the week it turned up: "Open the New Roundabout, offered in Week 21, has lapsed." Two Roundabout offers that lapse in one season no longer read word for word the same, in News or as toasts. [#1669](https://github.com/ch-leon/nrl-sim/issues/1669)

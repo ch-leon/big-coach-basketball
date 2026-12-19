@@ -57,7 +57,8 @@ import { applyRecoveryCard, recoveryCandidates, recoveryEffect, recoveryTargetVi
 import { advanceStaffCardCadence, coachedPlayCandidates, retainStaffCards, STAFF_CARD_SOURCE_LABEL, supplyStaffPick } from './cardWeekStaff';
 import { facilityOpeningLine, isFacilityOpen } from './unlocks';
 import { matchIncomeTier } from './matchIncome';
-import { cardPairingLines } from './cardPairings';
+import { cardPairingLines, traitPairingLine } from './cardPairings';
+import { traitMult } from './training';
 import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
 import { specialRecruitDraw } from './specialRecruitment';
 import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
@@ -943,6 +944,8 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     }
     case 'trait': {
       if (def.kind !== 'trait') return 'That card is no longer in the deck.';
+      if (previous?.kind === 'trait' && targetId && previous.playerId !== targetId && !expansionAllowed(0, def.id))
+        return 'That trait already belongs to another player. Check the upgrade.';
       const recipient = previous?.kind === 'trait' ? previous.playerId : targetId;
       if (!recipient) return 'Choose a player for the trait.';
       const player = s.squad.find(p => p.id === recipient);
@@ -1342,9 +1345,21 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   if (def.kind === 'trait') {
     const fit = TRAITS[def.trait].fit;
     view.trait = { blurb: TRAITS[def.trait].blurb, suits: fit ? [...fit] : null };
+    if (def.trait === 'workhorse') {
+      const gains = ([1, 2, 3] as const).map(l => ROMAN[l] + ' ×' + Number(traitMult({ traits: [{ id: 'workhorse', level: l }] }).toFixed(2)));
+      view.trait.blurb = 'Training XP · ' + gains.join(' · ');
+    }
+    if (def.trait === 'jets' || def.trait === 'offloadKing') {
+      view.pairingLines = [traitPairingLine(state, def.trait, previous?.kind === 'trait' ? previous.playerId : undefined)];
+    }
     if (previous?.kind === 'trait') {
-      view.detail = state.squad.find(p => p.id === previous.playerId)?.name ?? '';
+      const player = state.squad.find(p => p.id === previous.playerId);
+      view.detail = player?.name ?? '';
       view.effect = `Raises the trait to ${ROMAN[level]}.`;
+      if (player && !expansionAllowed(0, def.id)) {
+        const current = traitLevel(player.traits, def.trait);
+        view.effect = `${player.name} · ${current ? ROMAN[current] : 'new'} → ${ROMAN[level]}`;
+      }
     } else view.targets = traitTargets(state, def.trait).map(t => {
       const current = traitLevel(t.player.traits, def.trait);
       return {

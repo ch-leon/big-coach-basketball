@@ -1,6 +1,7 @@
 // A release is additive. New games pin the newest release, a resumed career
 // keeps the exact list it started with. Never add these cards to CARDS.
 import type { CardDef } from './cards';
+import { TRAITS_ONE } from './rogueliteTraits';
 
 export type DeckSource = 'founding' | 'library' | 'match' | 'decree';
 export interface RogueliteSet {
@@ -10,4 +11,5 @@ export interface RogueliteSet {
 }
 
 export const ROGUELITE_SETS: readonly RogueliteSet[] = [
+  { version: 1, cards: TRAITS_ONE, sources: ['founding', 'library', 'match'] },
 ];

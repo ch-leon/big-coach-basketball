@@ -65,7 +65,7 @@ it('consumes opening cards only after a legal action and banks the entire origin
   const write = vi.spyOn(storage, 'setItem').mockImplementationOnce(() => { throw new Error('quota'); });
   expect(reconcileRogueliteLibrary(earned, storage)).toBe(false);
   expect(reconcileRogueliteLibrary(earned, storage)).toBe(true);
-  expect(new Set(openingLibrary())).toEqual(new Set(career.opening.pack.map(item => item.cardId)));
+  expect(new Set(openingLibrary(storage, career.deckVersion))).toEqual(new Set(career.opening.pack.map(item => item.cardId)));
   expect(reconcileRogueliteLibrary(earned, storage)).toBe(true);
   expect(write).toHaveBeenCalledTimes(9);
   setCareerNamespace('scratch:');
