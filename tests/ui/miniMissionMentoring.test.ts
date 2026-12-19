@@ -90,8 +90,8 @@ it('changes the named subject before reviewing a different mentor’s offer', as
 
 it('records the first verified match once, including report and player history after reload', async () => {
   // Revision 41's gas moved Toby's seeded offload in this trial; the test is about the evidence, so it plays on
-  // the old gas, as matchBoosters.test.ts does.
-  onTestFinished(applyTuning({ 'gas.tankBase': 0.5, 'gas.breakRefill': 0 }));
+  // the original gas and defensive line.
+  onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0 }));
   await drawLesson();
   startLesson();
   playSlot();

@@ -540,6 +540,11 @@ export abstract class LiveBase {
     });
   }
 
+  protected defensiveLineX(x: number): number {
+    if (!LIVE.holdGoalLine) return x;
+    return this.dir > 0 ? Math.min(x, FIELD_LENGTH) : Math.max(x, 0);
+  }
+
   protected startRetreat(tap = false): void {
     this.retreat = null;
     const handover = this.phase.kind === 'ruck' && this.phase.handover && this.phase.stage !== 'dh';

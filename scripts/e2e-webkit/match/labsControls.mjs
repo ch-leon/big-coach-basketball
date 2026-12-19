@@ -39,6 +39,9 @@ export async function runLabsControls(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
     await page.clock.setSystemTime(Date.now());
+    // Replay the seed-1 Round 1 on the pre-rev-44 line (#1629): with the goal-line hold, every
+    // set of ours ends before the last tackle and the tray checks below never get one.
+    await page.evaluate(() => window.__nrlTune({ 'live.holdGoalLine': 0 }));
     await openNav(page, 'settings');
     await page.locator('.nrl-labs-open').tap();
     await page.locator('[data-experiment="match-controls"]').check();

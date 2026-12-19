@@ -1148,8 +1148,10 @@ describe('a League week with the card week on', () => {
     // Conditioning (#1362) adds the fitness guru to seed 577's decision draws.
     // Revision 41's bigger tank and line-break second wind change the matches in both careers
     // (577 was 93600882…, 911 was 4b6dda15…).
-    [577, '382663b6f0b5f156c478ef9b43df3fe93499ebebda98c259e090b630ba9021c7'],
-    [911, 'db611c69f0069c0b120e5373a03a50c8dd5cad5dc35c404c4510413d2120f85d'],
+    // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
+    [577, '21bc1e38d17fd0bb9765fd462b6fdc5a07c29d309a8616e3b46cf68b78771542'],
+    // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
+    [911, 'a16137af017ca489fc67291e3639e1e237516404f992b1d6c1ba0fdb1183529e'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.

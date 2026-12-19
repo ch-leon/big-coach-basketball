@@ -13,6 +13,6 @@ export function revision33Odds() {
     'kickContest.bomb.won.base': 0.11, 'kickContest.bomb.spill.base': 0.16,
     'penalty.highShot': 0.002, 'bin.base': 0.05, 'bin.redZone': 0.25, 'bin.highShot': 0.3,
     'cornerCover.base': 0.53, 'cornerCover.readPerPoint': 0, 'cornerCover.tapWindow': 0,
-    'gas.tankBase': 0.5, 'gas.breakRefill': 0,
+    'live.holdGoalLine': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0,
   });
 }

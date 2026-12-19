@@ -131,10 +131,10 @@ describe('tactics in the live sim', () => {
     expect(count(grind, 'step', 'home')).toBeLessThan(count(wide, 'step', 'home'));
   }, 240_000);
   it('a Kick-chase side kicks more often and bombs more; All-out offloads most of all', () => {
-    // Kick-chase on both sides against Balanced on both, over 10-minute matches: one side's
-    // extra kicks in a 2½-minute window are within the noise.
-    const bal = events(sheet('H'), away, SEEDS * 4, SECS * 4);
-    const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), SEEDS * 4, SECS * 4);
+    // Both sides play the same style. With the goal-line hold (#1629), 48 seeds reversed the kick
+    // count (257 vs 271). Across 200 seeds Kick-chase leads 1152 to 1034.
+    const bal = events(sheet('H'), away, 200, SECS * 4);
+    const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), 200, SECS * 4);
     expect(count(kc, 'kick')).toBeGreaterThan(count(bal, 'kick'));
     expect(count(kc, 'kick', undefined, 'bomb')).toBeGreaterThan(count(bal, 'kick', undefined, 'bomb'));
     // Six times the seeds: offloads in 2½ minutes are few, and All-out's doubling needs ~70 matches to clear the noise.
@@ -143,7 +143,7 @@ describe('tactics in the live sim', () => {
     const allOut = events(sheet('H', 'all-out'), away, SEEDS * 6, SECS);
     const balShort = events(sheet('H'), away, SEEDS * 6, SECS);
     expect(count(allOut, 'offload', 'home')).toBeGreaterThan(count(balShort, 'offload', 'home'));
-  });
+  }, 240_000);
   it('a Rush defence makes more big hits but concedes more busts and steps than Slide', () => {
     // Four times the seeds: busts and steps are rarer than big hits, and every new dice roll (2e's penalties) reshuffles a small sample.
     const slide = events(sheet('H'), sheet('A', 'balanced', 'slide'), SEEDS * 4, SECS);

@@ -90,7 +90,7 @@ Every transition is a thing that physically happens on the field; nothing is imp
   receiver or dart from the ruck.
 - **Support:** two runners hold lines either side of the carrier; wingers stay wide;
   fullback trails.
-- **Defence:** line holds 10 m back from the ruck and re-forms each tackle; two markers
+- **Defence:** the line re-forms 10 m back from the ruck or on its own try line, whichever is closer to the mark. The fullback can cover deeper. Two markers stand
   at the ruck, square with the play-the-ball and one behind the other toward their
   own goal line (1.8 m from the mark, then 1.8 m between markers); line slides with
   the ball; defenders inside `RUSH_M` of the carrier commit;

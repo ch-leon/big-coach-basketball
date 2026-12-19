@@ -94,6 +94,8 @@ export const LIVE = {
   tackleReach: 1.2,
   /** The defensive line stands this far off the ruck. */
   onsideM: 10,
+  /** Cap the line at its own goal after a play-the-ball (#1629). */
+  holdGoalLine: 1,
   /** A big hit drives the carrier back this far. */
   driveBack: 2.5,
   /** A support runner this close can take an offload. */

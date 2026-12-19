@@ -45,7 +45,7 @@ export abstract class LiveRestarts extends LivePlay {
         this.dir = this.dirOf(this.attacking);
         this.tackles = 0;
         this.lastPlay = false;
-        this.lineX = this.mark.x + this.dir * LIVE.onsideM;
+        this.lineX = this.defensiveLineX(this.mark.x + this.dir * LIVE.onsideM);
       }
       // Offside as the ball is played (2e): more likely in a defence that rushes up.
       const defSide = other(this.attacking);
@@ -479,7 +479,7 @@ export abstract class LiveRestarts extends LivePlay {
     this.retreat = null;
     this.kickFrom = null;
     this.mark = { ...spot };
-    this.lineX = spot.x + this.dir * LIVE.onsideM;
+    this.lineX = this.defensiveLineX(spot.x + this.dir * LIVE.onsideM);
     this.phase = { kind: 'set-piece', t0: this.tick, side, spot: { ...spot }, how, player: this.indexOf(pick), ...(tapOrigin ? { tapOrigin } : {}) };
   }
 

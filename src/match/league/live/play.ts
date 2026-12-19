@@ -712,7 +712,7 @@ export abstract class LivePlay extends LiveKicks {
     }
     const handover = this.tackles >= SET_TACKLES;
     this.mark = { ...c.body.pos };
-    this.lineX = this.mark.x + this.dir * LIVE.onsideM;
+    this.lineX = this.defensiveLineX(this.mark.x + this.dir * LIVE.onsideM);
     // How long he fought sets the ruck: a quick wrestle is a quick play-the-ball, a long one lets the defence set.
     const secs = w ? (this.tick - w.t0) * TICK_S : 0;
     // Gang tackle (#396): the extra men lie on, and the play-the-ball is slower.
