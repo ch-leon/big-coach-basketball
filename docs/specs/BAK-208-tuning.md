@@ -1108,6 +1108,9 @@ and rival fixtures take the occasional rule. A saved fixture retains its
 original rule and recorded verdict. The Grand Final prologue keeps its single
 scripted incident. To play a natural encounter in the match lab, open
 `#lab?seed=7` and press Play. Stampton and Fullbrook square up at tick 201.
+The balance harness plays the occasional rule in every match as well, and a
+plan's `scuffle.on: 0` turns it off there, as in the lab. `scuffle.on` itself
+stays 0: it only decides bare simulations without a fixture log.
 
 - `scuffle.high` 0.14, `bigHit` 0.03 and `ruck` 0.003 for a multi-defender
   wrestle. Multiply the base by 1 plus 0.55 per Hothead, 0.25 for a Hitman

@@ -27,6 +27,7 @@ import { NINES, fullMatch, type MatchLength } from '../league/rules';
 import { DEFAULT_TACTICS } from '../league/presets';
 import { GOAL_LINE_STAND, STAND_OUTCOMES, type StandOutcome } from '../league/goalLineStand';
 import { applyTuning, BALANCE_FIXTURE } from '../league/tuning';
+import type { ScuffleRecord } from '../league/scuffle';
 import type { TapOrigin } from '../league/touch';
 import { labSheet, starTraits } from '../lab/sheets';
 import { breakCover } from '../view/lineBreak';
@@ -771,6 +772,7 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
   const t0 = Date.now();
   const stretch = cell.scenario.minutes ?? planMinutes;
   const restore = applyTuning(cell.variant.tuning ?? {});
+  const fightsOff = cell.variant.tuning?.['scuffle.on'] === 0;
   try {
     const length: MatchLength = stretch ? { halves: 1, halfMinutes: stretch } : fullMatch();
     const minutes = length.halves * length.halfMinutes;
@@ -839,7 +841,9 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
       const planDone = planRules.map(() => false);
       const simEdge = edge && flip ? { ...edge, side: flipSide(edge.side) } : edge;
       const ruleSides = (cell.scenario.breakRule ?? []).map(onSim);
-      const sim = new BalanceSim(homeSheet, awaySheet, seed, { energy: legsAt, length, ...(cell.scenario.weather ? { weather: cell.scenario.weather } : {}), ...(rules ? { calls: callList } : {}), ...(aiSides.length ? { aiCoach: aiSides } : {}), ...(cell.scenario.finals ? { goldenPoint: true } : {}), ...(planRules.length ? { plans: planList } : {}), ...(ruleSides.length ? { breakRuleSides: ruleSides } : {}), ...(simEdge ? { difficultyEdge: simEdge } : {}) }, {
+      // BIFF is on as a career's matchday plays it (#329), a fresh record each match; `scuffle.on: 0` turns it off, as in the lab.
+      const scuffles: ScuffleRecord | undefined = fightsOff ? undefined : { mode: 'occasional' };
+      const sim = new BalanceSim(homeSheet, awaySheet, seed, { energy: legsAt, length, ...(scuffles ? { scuffles } : {}), ...(cell.scenario.weather ? { weather: cell.scenario.weather } : {}), ...(rules ? { calls: callList } : {}), ...(aiSides.length ? { aiCoach: aiSides } : {}), ...(cell.scenario.finals ? { goldenPoint: true } : {}), ...(planRules.length ? { plans: planList } : {}), ...(ruleSides.length ? { breakRuleSides: ruleSides } : {}), ...(simEdge ? { difficultyEdge: simEdge } : {}) }, {
         home: cell.scenario[flip ? 'away' : 'home'].fit,
         away: cell.scenario[flip ? 'home' : 'away'].fit,
       });

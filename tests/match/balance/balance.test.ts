@@ -242,6 +242,14 @@ describe('measuring and reporting', () => {
     // Wall-clock runtime is metadata; every deterministic result must restore exactly.
     expect(measureCell(cell(), 2, 3)).toEqual({ ...baseline, ms: expect.any(Number) });
   });
+  it('plays BIFF as a career matchday does (#329), unless the plan sets scuffle.on to 0', () => {
+    // Every high shot and big hit offers a fight, so a short stretch shows it.
+    const hot = { 'scuffle.high': 1, 'scuffle.bigHit': 1 };
+    const [on, off] = cellsOf(plan({ variants: [{ name: 'on', tuning: hot }, { name: 'off', tuning: { ...hot, 'scuffle.on': 0 } }] }))
+      .filter((c) => c.variant.name !== 'baseline').map((c) => measureCell(c, 4, 6));
+    expect(on!.counts.scuffles.mean).toBeGreaterThan(0);
+    expect(off!.counts.scuffles.mean).toBe(0);
+  });
   it('marks the §7 bands and flags only changes beyond luck', () => {
     expect(bandMark('tries', 7)).toBe('✓');
     expect(bandMark('tries', 3)).toBe('↓');

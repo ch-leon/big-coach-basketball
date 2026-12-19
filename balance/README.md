@@ -151,6 +151,12 @@ that winger when `bothWays` swaps ends, and uses the game's one-match sheet
 adjustment. Set the knob to 0 in `base` and track the home side to report
 the winger's tries and line breaks and his team's win rate against the control.
 
+Every match plays BIFF (#329) as a career's matchday does: the occasional rule
+with a fresh record each match, the fight settled the way a skip settles it.
+`scuffle.on` set to 0 in `base` or a variant plays without fights, as the match lab
+does. Runs before this change played without fights, so their penalties, sin bins
+and scuffles are not comparable with later runs.
+
 Sizing: cells = variants × scenarios; one core plays a whole match in about 0.75 s,
 so time ≈ cells × seeds × 0.75 seconds, divided by the jobs (a stretch of M minutes
 costs about M/24 of that). A 13-variant sweep on 2 scenarios at 20 seeds is about
