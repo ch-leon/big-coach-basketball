@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { ON_FIELD } from '../../src/config';
 import { bus } from '../../src/core/events';
 import { importSave } from '../../src/core/save';
 import { loadState, type GameState } from '../../src/core/state';
@@ -18,6 +19,20 @@ beforeAll(async () => { club = await eligibleSide(); });
 afterEach(() => bus.clear());
 
 describe('Roguelite season Decrees', () => {
+  it.each([
+    ['oneLastDance', 'Nominate an available player aged 30 or over.'],
+    ['superSub', 'You need an available player and enough men to field a bench.'],
+  ] as const)('explains why no nominee is left for %s after the offer arrives', (id, reason) => {
+    const { state, index } = offeredDecree(club, id);
+    expect(cardOfferView(state).cards[index]!.targets?.length).toBeGreaterThan(0);
+    const changed = { ...state, squad: state.squad.map((p, i) =>
+      id === 'oneLastDance' ? { ...p, age: 22 } : i >= ON_FIELD ? { ...p, injuredWeeks: 2 } : p) };
+    expect(cardOfferView(changed).cards[index]).toMatchObject({ targets: [], refusal: reason, takeRefusal: reason });
+    expect(playPickCard(changed, index)).toBe(reason);
+    expect(changed.cardWeek!.decree).toBeNull();
+    expect(changed.cardWeek!.offers).toEqual(state.cardWeek!.offers);
+  });
+
   it.each(DECREES_ONE)('$title is achievable, offered only in a three-way Decree draw and expires', def => {
     const version = deckVersion(club);
     expect(DECREES).toHaveLength(6);

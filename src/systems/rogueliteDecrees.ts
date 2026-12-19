@@ -52,8 +52,9 @@ export function decreeAchievable(state: GameState, id: string): boolean {
 
 export function decreeAdoptionProblem(state: GameState, id: string, playerId?: string): string | null {
   if (needsNominee(id)) {
-    if (!playerId) return 'Nominate a player for the rest of the season.';
-    if (!nominees(state, id).some(p => p.id === playerId)) return id === 'oneLastDance'
+    const eligible = nominees(state, id);
+    if (!playerId && eligible.length) return 'Nominate a player for the rest of the season.';
+    if (!eligible.some(p => p.id === playerId)) return id === 'oneLastDance'
       ? 'Nominate an available player aged 30 or over.' : 'You need an available player and enough men to field a bench.';
   } else if (!decreeAchievable(state, id)) return 'Your squad can no longer meet this Decree.';
   return null;

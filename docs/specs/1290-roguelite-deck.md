@@ -184,3 +184,11 @@ weekly wage calculation. It introduces no new wage debit.
 The opening draws a subset of weekly definitions. Each ID counts once.
 Eligibility reduces the pool in an individual save. Delivery copies, levels,
 the special Finn reward and different player faces do not increase the count.
+
+## Phone verification · Nomination after a squad change
+
+The 12 December 2026 phone checks found two stale offers which could ask for
+a nomination with nobody available. A previously offered One Last Dance or
+Super Sub now explains its age or bench requirement if the squad changes.
+The coach can still pass or choose another Decree. Both cases are covered in
+[the Decree tests](../../tests/systems/rogueliteDecrees.test.ts).
