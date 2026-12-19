@@ -264,6 +264,18 @@ export async function openInbox(page) {
   await page.locator('.nrl-screen-region[data-screen-key="news"]').waitFor();
 }
 
+/**
+ * Open one of the blocks under the League sheet's strip (#1651): 'board' (The board wants),
+ * 'about' (the league and its career path) or 'extras' (the season's cups, camps and challenges).
+ * Left open if it already is: a second tap would close it.
+ */
+export async function openLeaguePanel(page, id) {
+  const chip = page.locator(`[data-league-chip="${id}"]`);
+  await chip.waitFor();
+  if (await chip.getAttribute('aria-expanded') !== 'true') await chip.click();
+  await page.locator(`[data-league-panel="${id}"]:not([hidden])`).waitFor();
+}
+
 /** The decisions popup from the inbox's Needs you (#1378; it was the grounds' decisions card). */
 export async function openDecisionsFromInbox(page) {
   await openInbox(page);

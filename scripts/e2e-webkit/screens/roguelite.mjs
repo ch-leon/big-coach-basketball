@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, openLeaguePanel, setupStep, toGrounds } from '../common.mjs';
 
 const PACK = '[data-opening-pack-card]';
 
@@ -93,6 +93,7 @@ export async function runRoguelite(browser) {
     await continueCareer.tap();
     // #1378: the academy goal sits atop SEASON ▸ Ladder now (it was a grounds chip).
     await openNav(page, 'ladder');
+    await openLeaguePanel(page, 'board'); // the academy goal sits in the board block, behind its chip (#1651)
     const tracker = page.locator('[data-academy-progress]');
     await tracker.waitFor();
     assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);

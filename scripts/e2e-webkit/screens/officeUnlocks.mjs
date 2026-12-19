@@ -1,7 +1,7 @@
 // #482, #831, #1075: season-one League CLUB tiles play-through (the Office before #1377); screenshots live in the CI artifact.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, setupStep, openNav } from '../common.mjs';
+import { confirmStartingLeague, leagueUnlockProgress, playSkippedWeek, BASE, OUT_ROOT, IPHONE_UA, buildListView, closeWeekSummary, toGrounds, setupStep, openNav, openLeaguePanel } from '../common.mjs';
 
 const HOME_LOCK = 'Opens after your first home game once the trials are done';
 
@@ -59,12 +59,13 @@ export async function runOfficeUnlocks(browser) {
       await page.screenshot({ path: join(out, `${width}x${height}-coach-office-${tag}.png`) });
       await toGrounds(page);
     };
-    // #1379: "The board wants" atop SEASON ▸ Ladder from round 1, and in Staff & Board's Board
+    // #1379: "The board wants" atop SEASON ▸ Ladder (under its Board chip, #1651) from round 1, and in Staff & Board's Board
     // segment once it opens; the same goals in the same states in both, and on the tile.
     const boardGoals = (home) => page.locator(`[data-board-wants="${home}"] [data-board-goal]`)
       .evaluateAll((rows) => rows.map((r) => `${r.dataset.boardGoal}:${r.dataset.status}`));
     const checkLadderGoals = async (tag, staffOpen) => {
       await openNav(page, 'ladder');
+      await openLeaguePanel(page, 'board'); // behind the strip's Board chip (#1651)
       await page.locator('[data-board-wants="ladder"]').waitFor();
       const goals = await boardGoals('ladder');
       if (!goals.length) record.problems.push(`no board goals atop the Ladder at ${tag}`);

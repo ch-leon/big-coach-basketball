@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, NO_INSETS, recruitListView, setupStep, topRightProblems } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, openLeaguePanel, NO_INSETS, recruitListView, setupStep, topRightProblems } from '../common.mjs';
 
 /**
  * The play-test's large-text and tap-target fixes (Wave 4 prompt 12, #399), at 568×320
@@ -382,6 +382,7 @@ export async function runLargeTextTargets(browser) {
       await step('board-wants', async (rec) => {
         await home();
         await openNav(page, 'ladder');
+        await openLeaguePanel(page, 'board'); // behind the strip's Board chip (#1651)
         const block = '[data-board-wants="ladder"]';
         await page.waitForSelector(`${block} .nrl-board-goal-row`);
         await page.waitForTimeout(250);

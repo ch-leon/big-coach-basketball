@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
 
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
@@ -199,6 +199,7 @@ export async function runLeagueSelection(browser) {
       assert(JSON.stringify(progress(await state(page))) === JSON.stringify(progress(accepted)), 'Accepted entry changed on reload');
       // #1378: the career path lives on SEASON's league sheet (the grounds' shortcut card is gone).
       await openNav(page, 'ladder');
+      await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       const path = page.locator('[data-league-career-path]');
       assert((await path.innerText()).includes('unlock Championship'), 'The career path omits the Local title goal');
       assert(await path.getByRole('listitem').count() === 4, 'The career path is missing a step');
@@ -252,6 +253,7 @@ export async function runLeagueSelection(browser) {
       if (!(await page.locator(CHOOSER).isVisible())) await openChoice(page);
       await closeChoice(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
+      await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       const path = page.locator('[data-league-career-path]');
       assert((await path.innerText()).includes('Invitation ready'), 'League omits the earned Series invitation');
       await page.locator('[data-choose-league]').tap();
@@ -295,6 +297,7 @@ export async function runLeagueSelection(browser) {
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       await skipIntro(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
+      await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       await page.getByRole('button', { name: 'View first Series win' }).tap();
       const banner = page.locator('[data-champions-series-banner="4"]');
       await banner.waitFor();

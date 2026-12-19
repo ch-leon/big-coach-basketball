@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, playSkippedWeek, skipFromPill, startServer,
+  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
 } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
@@ -289,6 +289,7 @@ export async function runGrandFinalWeek(browser) {
         for (let i = 2; i < 6; i++) await playSkippedWeek(page);
         assert.equal((await club()).week, 6);
         await openNav(page, 'fixtures');
+        await openLeaguePanel(page, 'extras');
         await tap('[data-open-cup-details]');
         await tap('[data-open-cup-action="enter"]');
         await page.locator('.nrl-cup-dialog button').filter({ hasText: 'Close' }).tap();

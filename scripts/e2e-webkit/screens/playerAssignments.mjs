@@ -1,7 +1,7 @@
 // Real trial and league simulation, production camp commands and durable reports.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, log, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, setupStep } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -39,6 +39,7 @@ async function reload(page) {
 
 async function openCamp(page) {
   await openNav(page, 'fixtures');
+  await openLeaguePanel(page, 'extras');
   await page.locator('[data-camp-details]').click();
   await page.locator(DIALOG).waitFor();
 }

@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **A tidier Season sheet.** SEASON ▸ Fixtures and Ladder open with one line over the ladder: the league's name, then a chip for the board ("On track" and patience pips), the career path, and the season's cups and camps. Tap a chip to open that block, tap again to close it. The ladder shows straight away, even on a phone on its side. The next-match card names the club as the ladder does ("@ Cutters"), and the repeated week line under it is gone. [#1651](https://github.com/ch-leon/nrl-sim/issues/1651)
+
 - **A signing's Undo stays readable.** After SIGN on Recruit the card still stamps SIGNED and flies to the Squad tab, but now under the toast, so the "Signed … UNDO" line is never covered by the card on a phone on its side. The Undo is unchanged: 5 seconds, the same as a build's. [#1656](https://github.com/ch-leon/nrl-sim/issues/1656)
 - **Room to see on a phone on its side.** On a landscape phone under 430px tall and at least 740 wide, the dock now stands down the left as a rail: the week, the five tabs, then PLAY WEEK at the foot. A sheet runs from under the resource strip to the bottom of the screen beside it. On a Galaxy A54 with its bars up, a player's page went from about 32px of stats to about 150, and Training shows whole drill cards. The Club pop-up, dialogs and toasts sit beside the rail. On Android the status and nav bars now stay hidden: a swipe from the edge shows them for a moment, and they hide again whenever the game gets the screen back. Taller screens, tablets, narrower phones (an iPhone SE) and the Large and Larger text sizes keep the bottom dock. [#1633](https://github.com/ch-leon/nrl-sim/issues/1633)
 

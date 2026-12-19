@@ -1,7 +1,7 @@
 // #751: genuine saved careers, production entry commands and the actual weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, skipFromPill, log, toGrounds, topRightProblems } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, toGrounds, topRightProblems } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const state = page => page.evaluate(() => window.__nrlState());
@@ -235,6 +235,7 @@ export async function runEventOpportunities(browser) {
           assert(!await page.locator('[data-opportunity="showground"]').count(), 'Withdrawal still showed an active entry');
           await page.keyboard.press('Escape');
           await openNav(page, 'fixtures');
+          await openLeaguePanel(page, 'extras');
           const cancelled = page.locator('[data-challenge-card="showground"]');
           assert(/cancelled/i.test(await cancelled.innerText()), 'The withdrawal report disappeared from League');
           await shot('withdrawn-report');
