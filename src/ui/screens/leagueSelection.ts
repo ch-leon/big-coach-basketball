@@ -1,4 +1,4 @@
-import { getState, type GameState } from '../../core/state';
+import { getState, stateInstallation, type GameState } from '../../core/state';
 import { annualCapQuote, FINANCE_TIERS, tierForRank } from '../../data/financeRules';
 import type { CompetitionDefinition } from '../../data/competition';
 import { LEAGUE_TITLE_CASH, type LeagueMovement } from '../../data/leagueCareer';
@@ -9,7 +9,8 @@ import { expiringPlayers } from '../../systems/cap';
 import { squadStrength } from '../../systems/rivals';
 import { fmtMoney } from '../../utils/money';
 import { reviewContractExpiry } from '../contractExpiry';
-import { button, closeModal, el, hintScroll, openModal } from '../dom';
+import { button, closeModal, closeScreen, el, hintScroll, openModal } from '../dom';
+import { openContractsScreen } from './contracts';
 import { leagueTitleRewardPreview, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 
 export interface LeagueSelectionOptions {
@@ -24,9 +25,39 @@ const DETAIL_ID = 'nrl-league-selection-detail';
 const STATUS_ID = 'nrl-league-selection-status';
 const STYLE_ID = 'nrl-league-selection-style';
 
+/**
+ * The league the coach confirmed before taking Review contracts from the
+ * leaving-players warning (#1644). Coming back from Contracts, or reopening the
+ * sheet from the dock, keeps that league selected, and Confirm starts the season
+ * without asking again about the players the coach already saw leaving.
+ */
+interface KeptChoice {
+  installation: number;
+  season: number;
+  leagueId: string;
+  reviewed: ReadonlySet<string>;
+}
+let kept: KeptChoice | undefined;
+
+/** The kept choice, while it still belongs to this career's open league choice. */
+function keptChoice(state: GameState): KeptChoice | undefined {
+  if (kept && (kept.installation !== stateInstallation() || kept.season !== state.season
+    || state.competitions?.leagueCareer?.phase !== 'next-season-choice')) kept = undefined;
+  return kept;
+}
+
 /** One preview dialog for the first entry and every annual entry. */
 export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLElement {
-  return showLeagueSelection(options);
+  const choice = keptChoice(getState());
+  return choice ? showLeagueSelection(options, choice.leagueId, reviewedMessage(choice)) : showLeagueSelection(options);
+}
+
+/** The status line on the way back from Contracts: what is still leaving, and what Confirm does now. */
+function reviewedMessage(choice: KeptChoice): string {
+  const state = getState();
+  const leaving = expiringPlayers(state.squad, state.season + 1).length;
+  const who = leaving === 0 ? 'Nobody is leaving' : `${leaving} ${leaving === 1 ? 'player' : 'players'} will leave`;
+  return `Contracts reviewed. ${who}. Confirm to start Season ${choice.season + 1}.`;
 }
 
 function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: string, openingMessage = ''): HTMLElement {
@@ -60,6 +91,7 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
       const result = confirmLeagueEntry({ leagueId, previewKey });
       confirming = false;
       if (result.ok) {
+        kept = undefined;
         if (content.isConnected) closeModal();
         options.onConfirmed?.(result.state);
         return;
@@ -75,9 +107,19 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
       }
     };
     const leaving = phase === 'next-season-choice' ? expiringPlayers(snapshot.squad, targetSeason) : [];
-    if (leaving.length) {
+    const reviewed = keptChoice(snapshot)?.reviewed;
+    if (leaving.some(p => !reviewed?.has(p.id))) {
       reviewContractExpiry(snapshot, leaving, commit,
-        () => showLeagueSelection(options, leagueId, 'The career changed. Review the updated preview and confirm again.'));
+        () => showLeagueSelection(options, leagueId, 'The career changed. Review the updated preview and confirm again.'),
+        () => {
+          const choice: KeptChoice = { installation: stateInstallation(), season: snapshot.season, leagueId,
+            reviewed: new Set([...(reviewed ?? []), ...leaving.map(p => p.id)]) };
+          kept = choice;
+          openContractsScreen({ label: 'League', run: () => {
+            closeScreen();
+            if (keptChoice(getState()) === choice) showLeagueSelection(options, leagueId, reviewedMessage(choice));
+          } });
+        });
       return;
     }
     commit();

@@ -1858,10 +1858,12 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 .nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; align-self: start; }
 .nrl-event-choice .nrl-cardpart-title { display: block; overflow: visible; }
 .nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; font-family: var(--nrl-f-body); }
-.nrl-event-choice:not(:disabled):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
-button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
+.nrl-event-choice:not(:disabled, [aria-disabled="true"]):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
+button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default; }
+/* Locked until next season's league is confirmed (#1644): greyed out, the reason left readable. */
+.nrl-event-choice[data-state="locked"] .nrl-cardpart-inner > :not(.nrl-cardpart-reason) { filter: grayscale(1); opacity: 0.55; }
 @media (hover: hover) and (pointer: fine) {
-  .nrl-event-choice:not(:disabled):hover { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
+  .nrl-event-choice:not(:disabled, [aria-disabled="true"]):hover { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
 }
 @media (max-width: 560px) {
   .nrl-event-card { grid-template-columns: minmax(0, 1fr); padding-right: 4px; }
