@@ -1,4 +1,5 @@
 // The natural corner bombs are found on seeds chosen on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';

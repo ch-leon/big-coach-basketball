@@ -90,7 +90,9 @@ function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
   const winRep = policies.find(policy => policy.kind === 'reputation' && policy.execution.trigger === 'round-win');
   const titleRep = policies.find(policy => policy.kind === 'reputation' && policy.execution.trigger === 'title');
   const dates = offer.dates.map(date => `Week ${date}`).join(' · ');
-  const gear = gearPrizeText(state, 'nogginBucket', 'Win a played tie');
+  // The gear prizes still to win: a played tie's Noggin Bucket and the title's Go-Fasters (#1584).
+  const gear = ([['nogginBucket', 'Win a played tie'], ['goFasters', 'Win a played final']] as const)
+    .flatMap(([id, condition]) => { const text = gearPrizeText(state, id, condition); return text ? [{ id, text }] : []; });
   return el('section', { class: 'nrl-cup-panel', attrs: { 'data-open-cup-terms': '' } },
     el('h3', { text: 'Entry and prizes' }),
     el('p', { text: `Free entry in Week ${offer.deadline - 1}. The whole club enters under the same Nines rules as the league. Entry is optional. Leave the offer unanswered and your club sits out while the other clubs still play.` }),
@@ -102,7 +104,7 @@ function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
     ...(winRep?.kind === 'reputation' && titleRep?.kind === 'reputation' ? [
       el('p', { text: `Each played win earns ${supporterChangeText(winRep.amount)}, with ${signedSupporters(titleRep.amount)} more for a played title win, up to ${supportersText(REP_MAX)} supporters.` }),
     ] : []),
-    ...(gear ? [el('p', {}, gearIcon('nogginBucket'), gear)] : []),
+    ...gear.map(({ id, text }) => el('p', { attrs: { 'data-open-cup-gear': id } }, gearIcon(id), text)),
     el('p', { text: 'A played final win earns a trophy for the full registered squad at the final, including reserves. League access comes from league finals titles.' }),
     el('p', { text: 'Byes and forfeits earn no prize. After the draw, withdrawing forfeits your next actual tie on its scheduled date. A bye leaves the withdrawal queued and earlier prizes stay with your club.' }));
 }

@@ -1991,7 +1991,7 @@ never called in the last quarter of a half. Nothing here rolls a die.
 |---|---|---|
 | `specials.on` | 1 | 0 turns specials off: the coach gets no Specials row and Posts charge runs exactly as before (one launch a side a half, by rule). |
 | `specials.perHalf` | 1 | Launches each man has a half. A coach call that lapses before it runs is not spent. |
-| `specials.sheetMax` | 3 | Most specials a team sheet takes into a match: highest trait level first, then catalogue order, then sheet order. |
+| `specials.sheetMax` | 3 | Most specials a team sheet takes into a match: highest trait level first, then catalogue order, then sheet order. The Lineup's list uses `SHEET_SPECIALS_MAX` in `src/data/specials.ts`, which a test keeps equal to this. |
 | `specials.selfCallLast` | 0.25 | The share of a half, from its end, in which a man the coach has not called calls it himself by rule. Golden point always counts as late. |
 | `specials.ai.on` | 1 | 0 stops the rule calling specials for a side whose coach is not holding them (rivals, skipped play), so only a coach's call runs one. |
 

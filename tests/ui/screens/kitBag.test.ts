@@ -102,6 +102,23 @@ describe('the Kit bag screen', () => {
     expect(screen.querySelector('[data-kit-player]')).toBeNull();
   });
 
+  it("frames each card in its tier, locked or owned: Rare for Kev's Last Pair, Gold for The Go-Fasters, else Common (#1584)", () => {
+    install({ electrolytes: 0, smarts: 0 });
+    const tiers = (screen: StubNode) => Object.fromEntries(screen.querySelectorAll('[data-kit-item]').map(card =>
+      [card.attrs['data-kit-item'], [card.attrs['data-tier'], card.querySelector('.nrl-cardpart-tag')?.textContent]]));
+    const expected = Object.fromEntries(GEAR.map(item => [item.id,
+      item.id === 'kevsLastPair' ? ['rare', 'Rare'] : item.id === 'goFasters' ? ['gold', 'Gold'] : ['common', 'Common']]));
+    expect(tiers(openBag())).toEqual(expected);
+    closeScreen();
+    setState(grantGear(getState(), 'goFasters', 'openCupTitle').state);
+    const screen = openBag();
+    expect(tiers(screen)).toEqual(expected);
+    const boots = screen.querySelector('[data-kit-item="goFasters"]')!;
+    expect(boots.attrs['data-state']).toBeUndefined();
+    expect(boots.attrs['aria-label']).toBe('Gear, Gold, The Go-Fasters');
+    expect(boots.querySelector('.nrl-cardpart-foil')).not.toBeNull();
+  });
+
   it('an owned card offers the squad in the bar and keeps Give on', () => {
     install({ electrolytes: 0, smarts: 0 });
     setState(grantGear(getState(), 'strappingTape', 'sportsStoreSponsor').state);

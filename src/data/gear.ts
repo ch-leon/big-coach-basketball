@@ -11,7 +11,7 @@ import { ROMAN, TRAITS, type TraitId, type TraitLevel } from './traits';
 
 export const GEAR_IDS = [
   'nogginBucket', 'quietMouthguard', 'whiteBoots', 'moonBoot',
-  'scrumCap', 'sportsStoreSpecials', 'strappingTape', 'nansScarf', 'goldLaces', 'kevsLastPair',
+  'scrumCap', 'sportsStoreSpecials', 'strappingTape', 'nansScarf', 'goldLaces', 'kevsLastPair', 'goFasters',
 ] as const;
 export type GearId = typeof GEAR_IDS[number];
 
@@ -23,7 +23,7 @@ export type GearKind = 'headgear' | 'boots' | 'odd';
  *  Studs & Duds Sports and the physio clinic is Crackin' Backs Physio (Stage 3b's names). */
 export const GEAR_SOURCES = [
   'openCupTie', 'breakTheLine', 'micksInvitational', 'longInjury',
-  'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell', 'minorPremiership', 'kevSession',
+  'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell', 'minorPremiership', 'kevSession', 'openCupTitle',
 ] as const;
 export type GearSource = typeof GEAR_SOURCES[number];
 
@@ -39,6 +39,7 @@ export const GEAR_SOURCE_TEXT: Readonly<Record<GearSource, string>> = {
   showAndTell: 'The Show and Tell mission comes back',
   minorPremiership: 'Finish first on the regular-season League ladder',
   kevSession: "Kev's Specialist Session comes back",
+  openCupTitle: 'Win the Open Cup',
 };
 
 /**
@@ -110,6 +111,10 @@ export const GEAR: readonly GearDef[] = [
   { id: 'kevsLastPair', name: "Kev's Last Pair", kind: 'boots', source: 'kevSession', lend: { trait: 'bigBoot', level: 2 },
     effect: lendEffectText({ trait: 'bigBoot', level: 2 }),
     line: "Kev's last pair of anything. He's wearing thongs to the presentation." },
+  // Specials 5/6 (#1584): Gold (Jets III), won with the Open Cup (D6).
+  { id: 'goFasters', name: 'The Go-Fasters', kind: 'boots', source: 'openCupTitle', lend: { trait: 'jets', level: 3 },
+    effect: lendEffectText({ trait: 'jets', level: 3 }),
+    line: 'Two white stripes down the side. Everyone knows the stripes do the work.' },
 ];
 
 export function gearDef(id: GearId): GearDef {

@@ -1464,7 +1464,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
+    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"8552f77055c37e76e21fb74989b85f99ca6f36fd69aa5c6a07cf937ed406d667"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });

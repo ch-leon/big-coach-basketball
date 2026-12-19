@@ -6,7 +6,7 @@
 //
 // Mick's lines follow docs/hub/tone.md: dry, short, never explained. `{player}`
 // is the player's surname.
-import type { TraitId } from './traits';
+import { traitLevel, type TraitId, type TraitInstance } from './traits';
 
 export type SpecialId = 'posts-charge' | 'flat-chat' | 'big-one' | 'line-him-up';
 
@@ -199,3 +199,43 @@ export const TRAIT_LINES: Readonly<Partial<Record<TraitId, readonly string[]>>> 
   gambler: ['{player} took the punt and the punt paid. Don’t tell the board.', '{player} smelled an intercept from the other side of the field.'],
   workhorse: ['{player} just kept working. Nobody noticed. Nobody ever does.', 'The quiet one, {player}. Third tackle, still going.'],
 };
+
+/**
+ * At most this many specials on a team sheet, bench included (rule 3). The match
+ * sim's knob is SPECIALS.sheetMax (src/match/league/specials.ts, tuning reference);
+ * this is its value, for the club screens, which may not import the match code.
+ */
+export const SHEET_SPECIALS_MAX = 3;
+
+/** A man on a sheet who holds a special (rule 1), keyed as the live sim keys its players (squad id, else name). */
+export interface SheetSpecial {
+  key: string;
+  id: SpecialId;
+  level: number;
+}
+
+/** One man on a sheet, as sheet specials are ranked from: his key and his traits. */
+export interface SheetSpecialEntry {
+  key: string;
+  traits?: readonly TraitInstance[] | undefined;
+}
+
+/**
+ * A sheet's specials (rules 1 and 3): each man whose trait opens one, at most
+ * `max`, the highest level first, then catalogue order, then sheet order (the
+ * nine, then the bench). Pure. The match sim calls it through sheetSpecials
+ * (src/match/league/specials.ts) with its live knob; the Lineup lists it.
+ */
+export function rankSheetSpecials(entries: readonly SheetSpecialEntry[], max = SHEET_SPECIALS_MAX): SheetSpecial[] {
+  const found: (SheetSpecial & { order: number; at: number })[] = [];
+  entries.forEach((e, at) => {
+    SPECIALS_CATALOGUE.forEach((def, order) => {
+      const level = traitLevel(e.traits ?? [], def.trait);
+      if (level >= def.minLevel) found.push({ key: e.key, id: def.id, level, order, at });
+    });
+  });
+  return found
+    .sort((a, b) => b.level - a.level || a.order - b.order || a.at - b.at)
+    .slice(0, Math.max(0, Math.floor(max)))
+    .map(({ key, id, level }) => ({ key, id, level }));
+}

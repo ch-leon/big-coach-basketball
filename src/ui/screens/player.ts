@@ -23,7 +23,7 @@ import { getState, setState, stateInstallation, type GameState, type Player, typ
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { gearDef, type GearId } from '../../data/gear';
-import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
+import { ROMAN, TRAITS, headlineTrait, traitTier, traitTip, type TraitLevel } from '../../data/traits';
 import { traitsWithGear } from '../../systems/gear';
 import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionPending } from '../miniMission';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
@@ -855,6 +855,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
           const trait = cardFace({
             family: 'Squad', type: t.bad ? 'Trait · bad' : 'Trait', title: t.label,
             level: { current: t.level ?? 1 }, badTrait: t.bad, effect: t.blurb ?? t.tip,
+            // Its tier's frame and word (specials.md, Tiers): Common, Rare or Gold for I, II or III.
+            tier: traitTier(t.level ?? 1),
             ...(t.lentBy ? { gearId: t.lentBy, bandWord: 'Lent' } : t.headline ? { bandWord: 'Headline trait' } : {}),
             ...(t.lentBy ? { hint: `Lent by ${gearDef(t.lentBy).name} for the match${t.seen ? `. On the pitch: ${t.seen}` : ''}` }
               : t.seen ? { hint: `On the pitch: ${t.seen}` } : {}),

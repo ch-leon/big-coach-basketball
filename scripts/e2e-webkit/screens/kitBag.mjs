@@ -7,7 +7,7 @@ const BAG = '[data-kit-bag]';
 const DIALOG = '.nrl-kit-dialog';
 const ITEM = '[data-kit-item="nogginBucket"]';
 const BADGE = '[data-worn-gear="nogginBucket"]';
-const CATALOGUE_SIZE = 10;
+const CATALOGUE_SIZE = 11;
 
 /** TRAINING ▸ Kit bag (#1377; it was Squad's ⋯), its count in the header. */
 async function openBag(page, owned = 1) {

@@ -8,7 +8,7 @@ import { cardFace, ensureCardPartStyles } from '../cards';
 import { gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { trainingTabs } from '../dockTabs';
-import { gearReviewCopy, gearSourceText } from '../gearCopy';
+import { gearReviewCopy, gearSourceText, gearTier } from '../gearCopy';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 interface KitBagOptions {
@@ -64,6 +64,8 @@ export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }:
         : 'In the kit bag';
       const card = cardFace({
         family: 'Squad', type: 'Gear', title: item.name, effect: item.line ? `${item.effect} ${item.line}` : item.effect, gearId: item.id,
+        // Its tier's frame and word (specials.md, Tiers): Common, or the lent trait's Rare or Gold.
+        tier: gearTier(item),
         description: owned ? `${item.effect} ${wearerText}. ${source}.` : item.effect,
         ...(owned ? {
           hint: source,

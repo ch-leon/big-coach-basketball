@@ -5,6 +5,7 @@
 // off; a coach (or Hard's AI coach) can call one live, and the judge pays it
 // like a shift.
 // The lab's named seeds/ticks (seed 3 tick 688, seed 2 tick 2519) were recorded on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';

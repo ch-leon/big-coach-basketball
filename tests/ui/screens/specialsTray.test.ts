@@ -98,13 +98,20 @@ describe('the special card', () => {
     const coach = specialCardView(facts(), 0.5);
     expect(coach.kicker).toBe('Coach’s call');
     expect(coach.name).toBe('Taufa');
-    expect(coach.move).toBe('Posts charge · Wrecking Ball II');
+    expect(coach.move).toBe('Posts charge · Wrecking Ball II · Rare');
+    expect(coach.tier).toBe('rare');
     const lines = SPECIALS_CATALOGUE[0]!.lines.card.map((l) => l.replace('{player}', 'Taufa'));
     expect(lines).toContain(coach.line);
     const himself = specialCardView(facts({ byCoach: false, mine: false, colors: ['#ff0000', '#000000'] }), 0.5);
     expect(himself.kicker).toBe('Taufa calls it himself');
     expect(himself.edge).toBe('right');
     expect(himself.colors).toEqual(['#ff0000', '#000000']);
+  });
+
+  it('names his tier and frames him in it: Rare for II, Gold for III (specials.md, Tiers)', () => {
+    const gold = specialCardView(facts({ id: 'flat-chat', level: 3, mine: false }), 0.5);
+    expect(gold.move).toBe('Flat chat · Jets III · Gold');
+    expect(gold.tier).toBe('gold');
   });
 
   it('reads the special off the event detail', () => {

@@ -62,13 +62,18 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
 // A held week has already run recovery, so use the squad as it is (same as Lineup).
 // A curfew omission sits out and a signed trainee uses the kick-off precision (#1360, #1361).
 export function kickoffRoster(state: GameState, absent?: LineupAvailability) {
+  return kickoffSheet(state, absent)?.roster ?? [];
+}
+
+/** The whole side kickoffRoster reads (the nine and the bench, lent gear included), or null with nobody fit. */
+export function kickoffSheet(state: GameState, absent?: LineupAvailability): TeamSheet | null {
   const away = lineupAbsences(state, absent);
   const squad = weekHeld() ? state.squad : kickoffSquad(state);
-  if (!squad.some(p => isSelectable(p, away))) return [];
+  if (!squad.some(p => isSelectable(p, away))) return null;
   const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
   // The same nine the match will field, lent gear included (Specials, #1583), so scouting and kick-off agree.
   return withLentGear(state, teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away,
-    undefined, learningProp(state))).roster ?? [];
+    undefined, learningProp(state)));
 }
 
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */

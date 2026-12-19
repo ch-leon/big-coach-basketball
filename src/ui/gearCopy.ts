@@ -1,13 +1,22 @@
 import type { GameState } from '../core/state';
 import { gearDef, GEAR_SOURCE_TEXT, type GearDef, type GearId } from '../data/gear';
 import { SPECIALS_CATALOGUE } from '../data/specials';
-import { ROMAN, TRAITS, type TraitInstance } from '../data/traits';
+import type { CardTier } from '../data/cards';
+import { ROMAN, TRAITS, traitTier, type TraitInstance } from '../data/traits';
 import { clubLoopOn } from '../systems/clubLoop';
 import { lendTraitLevel, type GearPreview } from '../systems/gear';
 
 // Every source hands its item out: the sponsors since #1014, Show and Tell since #1013.
 export function gearSourceText(item: GearDef): string {
   return GEAR_SOURCE_TEXT[item.source];
+}
+
+/**
+ * A gear card's tier (specials.md, Tiers): the level of the trait it lends, so Kev's Last Pair
+ * (Big Boot II) is Rare and The Go-Fasters (Jets III) Gold. Gear that lends nothing is Common.
+ */
+export function gearTier(item: GearDef): CardTier {
+  return item.lend ? traitTier(item.lend.level) : 'common';
 }
 
 export function gearPrizeText(state: GameState, id: GearId, condition: string): string | null {

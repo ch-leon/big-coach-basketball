@@ -285,8 +285,10 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
   // Card Week's deal or the club loop's league-wins quest (#1018): a career has one or the other.
   const sponsored = countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters), updated, played);
   // Earlier careers can still have a live Cup with no cash reward policies.
-  return !forfeit && isOpenCupInstance(instance) && result.winnerId === state.clubId
-    ? grantClubGear(sponsored, 'nogginBucket') : sponsored;
+  if (forfeit || !isOpenCupInstance(instance)) return sponsored;
+  const tie = result.winnerId === state.clubId ? grantClubGear(sponsored, 'nogginBucket') : sponsored;
+  // The Go-Fasters (Specials, #1584): a played final won, so the Open Cup is the club's.
+  return updated.status === 'completed' && updated.winnerId === state.clubId ? grantClubGear(tie, 'goFasters') : tie;
 }
 
 export function competitionLadder(instance: CompetitionInstance): LadderRow[] {

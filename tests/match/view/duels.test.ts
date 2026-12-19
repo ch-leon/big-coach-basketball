@@ -1,4 +1,5 @@
 // The step-then-bust repeat is found on a seed recorded on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';

@@ -17,7 +17,7 @@ import { FIELD_LENGTH, MID_Y } from '../../../src/match/core/field';
 import { TICK_S } from '../../../src/match/core/engine';
 import { SPECIALS, flatChatWanted, lateInHalf, pickAutoSpecial, sheetSpecials, specialRefusal, type SpecialFacts } from '../../../src/match/league/specials';
 import { type Player } from '../../../src/match/league/live/types';
-import { SPECIALS_CATALOGUE, specialLine } from '../../../src/data/specials';
+import { SHEET_SPECIALS_MAX, SPECIALS_CATALOGUE, rankSheetSpecials, specialLine } from '../../../src/data/specials';
 import { isLiveMatchRecord } from '../../../src/systems/liveMatchRecord';
 import type { Side, SimEvent } from '../../../src/match/core/snapshot';
 import type { TeamSheet } from '../../../src/sim/events';
@@ -91,6 +91,9 @@ describe('the catalogue and the sheet (rules 1 and 3)', () => {
     expect(sheetSpecials(entries).map((s) => s.key)).toEqual(['c', 'a', 'd']);
     expect(sheetSpecials(entries, 1).map((s) => s.key)).toEqual(['c']);
     expect(SPECIALS.sheetMax).toBe(3);
+    // The club screens rank from data/specials.ts without the match code: same order, same cap.
+    expect(rankSheetSpecials(entries)).toEqual(sheetSpecials(entries));
+    expect(SHEET_SPECIALS_MAX).toBe(SPECIALS.sheetMax);
   });
 });
 

@@ -41,6 +41,7 @@ import {
 import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles } from '../playerTable';
+import { lineupSpecials, type LineupSpecialRow, type LineupSpecials } from '../lineupSpecials';
 import { PLAYS_BY_ID } from '../../data/plays';
 import { PLAYS } from '../../match/league/plays';
 import { ownedPlays, takePlay, validPlays } from '../../systems/playbook';
@@ -52,7 +53,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { traitsWithGear, wornGear } from '../../systems/gear';
 import { gearDef } from '../../data/gear';
-import { ROMAN, TRAITS } from '../../data/traits';
+import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
 import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
@@ -97,6 +98,10 @@ const LINEUP_CSS = `
 .nrl-lineup-pairings { position: relative; padding: 5px 8px; border-radius: 6px; background: var(--nrl-panel); font-size: 0.8125rem; }
 .nrl-lineup-pairings summary { cursor: pointer; font-weight: 600; }
 .nrl-lineup-pairings p { margin: 4px 0; }
+.nrl-lineup-specials h3 { margin: 6px 0 2px; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-text-2); overflow-wrap: anywhere; }
+.nrl-lineup-specials ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.nrl-lineup-specials li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.nrl-lineup-special-man { font-weight: 600; }
 .nrl-pitch-halfway { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
 .nrl-pitch-lane { position: relative; flex: 1 0 48px; display: flex; align-items: center; gap: 8px; }
 .nrl-pitch-lane-label { flex: 0 0 4.5rem; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
@@ -501,6 +506,9 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const omitted = curfewOmitted(getState()) === p.id;
     const word = omitted ? `left out this game${cover ? `, ${cover.name} covers` : ''}`
       : away ? `away at ${away.title}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
+    // The traits his match sheet will carry, lent gear included: his card wears their tier's frame (#1584).
+    const sheetTraits = traitsWithGear(getState(), p);
+    const tier = playerTraitTier(sheetTraits.map(t => t.trait));
     const c = playerCard({
       portrait: portraitDataUrl(p, kit()),
       name: tileName ?? shortName(p.name),
@@ -509,6 +517,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by kickoff' : word },
       captain: spot?.kind === 'starter' && roles.captain === p.id,
       kicker: spot?.kind === 'starter' && roles.kicker === p.id,
+      ...(tier ? { tier } : {}),
     });
     const body = c.querySelector<HTMLElement>('.nrl-pcard-body')!;
     if (returning) body.append(statusPill('Fit by kickoff', 'pos'));
@@ -533,7 +542,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const roleTag = c.querySelector('.nrl-pcard-tag');
     const banked = pointsByPlayer.get(p.id);
     // Worn-in gear that lends a trait for the match (#1583): the trait, marked with the gear icon.
-    const lent = traitsWithGear(state, p).find(t => t.lentBy);
+    const lent = sheetTraits.find(t => t.lentBy);
     if (roleTag || banked || lent) {
       const badges = el('span', { class: 'nrl-lineup-badges' });
       if (roleTag) badges.append(roleTag);
@@ -669,6 +678,10 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         field.append(details);
       }
     }
+    // Under the nine (#1584): the specials the match sheet carries, and the rival's when their squad is known.
+    const specialsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-specials]')?.open ?? true;
+    const specials = specialsPanel(lineupSpecials(s));
+    if (specials) { specials.open = specialsOpen; field.append(specials); }
     field.toggleAttribute('data-swapping', swapping !== null);
 
     // The side: who is being swapped and who can go there, or the bench and the reserves.
@@ -868,6 +881,27 @@ function openRolesPicker(opener: HTMLButtonElement): void {
   const off = bus.on('state:changed', render);
   openModal(picker, { region: true, onRemove: () => { off(); if (opener.isConnected) opener.focus(); } });
   choices[0]!.select.focus();
+}
+
+/** One side's specials: "J. Mere · Flat chat · Jets III" and its tier, framed as a trait chip is. */
+function specialsList(side: 'own' | 'rival', heading: string, rows: readonly LineupSpecialRow[]): HTMLElement {
+  return el('div', { class: 'nrl-lineup-specials-side', attrs: { 'data-lineup-specials-side': side } },
+    el('h3', { text: heading }),
+    rows.length === 0 ? el('p', { text: 'No specials on the sheet.' }) : el('ul', {}, ...rows.map((r) => el('li', {
+      attrs: { 'data-lineup-special': r.id, 'data-tier': r.tier, 'aria-label': `${r.name}, ${r.special}, ${r.trait}, ${r.tierLabel}` },
+    }, el('span', { class: 'nrl-lineup-special-man', text: shortName(r.name) }),
+      el('span', { text: `${r.special} · ${r.trait}` }),
+      el('span', { class: 'nrl-chip', text: r.tierLabel, attrs: { 'data-tier': r.tier, 'aria-hidden': 'true' } })))));
+}
+
+/** The specials under the nine (#1584): ours, then the rival's when known. Null when neither side has a list to show. */
+export function specialsPanel(v: LineupSpecials): HTMLDetailsElement | null {
+  if (v.own.length === 0 && !v.rival?.rows.length) return null;
+  const count = `${v.own.length} ours${v.rival ? ` · ${v.rival.rows.length} theirs` : ''}`;
+  return el('details', { class: 'nrl-lineup-pairings nrl-lineup-specials', attrs: { 'data-lineup-specials': '' } },
+    el('summary', { text: `Specials · ${count}` }),
+    specialsList('own', 'Our sheet', v.own),
+    ...(v.rival ? [specialsList('rival', v.rival.name, v.rival.rows)] : []));
 }
 
 /** "J. Mere": the first initial and the surname, for a card (SuperCOOKED 30). */

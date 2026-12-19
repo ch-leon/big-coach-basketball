@@ -27,6 +27,7 @@ import { generatePlayerAround, withShownStats, shownStats, marketWage, overallRa
 import { admitOpeningSquad, AI_OPENING_CASH, capRoomFor, commitPlayer, freshCapAccount, SINGLE_LEAGUE_TIER, tierCap, salaryDemand, releaseTerms, expireEndedDeals, reconcileProtection, protectAddedDeals, signForRestOfSeason } from './cap';
 import { signingFeeQuote, type FinanceTier } from '../data/financeRules';
 import { makeRng, type Rng } from '../utils/rng';
+import { GOLD_STAR_STRENGTH, goldStarIndex, withGoldStarTrait } from '../data/traits';
 import { ageAndRetirePlayers } from './aging';
 import { STRENGTH_MAX, STRENGTH_MIN } from './league';
 import { poolTarget } from './freeagency';
@@ -178,7 +179,21 @@ export function generateRivalSquad(club: Pick<RivalClub, 'id' | 'strength'>, see
     squad.push(rivalPlayer(rng, club.id, pos, club.strength - RIVAL_DEPTH_GAP));
   }
   while (squad.length < size) squad.push(rivalPlayer(rng, club.id, rng.pick(POSITIONS), first));
-  return squad;
+  return withGoldStar(squad, club);
+}
+
+/**
+ * A strong club's Gold star (specials.md, Tiers; D3): at strength GOLD_STAR_STRENGTH or more,
+ * its best player has one trait raised to III, chosen from the club's own seed. A squad that
+ * already holds a Gold trait keeps it and gets no second. Set when the squad is made (here and
+ * for a dealt opening squad, createDivisionWorld) and checked at each season rollover, so it is
+ * saved with him: the same man and trait after a reload and all season. No draw from any rng.
+ * The same list when nothing changes.
+ */
+export function withGoldStar(squad: readonly Player[], club: Pick<RivalClub, 'id' | 'strength'>): Player[] {
+  if (club.strength < GOLD_STAR_STRENGTH || squad.some((p) => p.traits.some((t) => t.level >= 3))) return squad as Player[];
+  const star = goldStarIndex(squad, overallRating);
+  return squad.map((p, i) => (i === star ? { ...p, traits: withGoldStarTrait(p.position, p.traits, hashString(`gold:${club.id}`)) } : p));
 }
 
 /** Seed for a club's generated squad: per game (rngSeed) and per club, without drawing from the main RNG. */
@@ -619,6 +634,8 @@ export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId =
       squad.push(emergency); emergencyIds.push(emergency.id); juniors++;
     }
     club = withDerivedStrength({ ...club, squad, cash, capAccount: protectAddedDeals(squad, club.capAccount!, season, emergencyIds) });
+    // A club that has grown into a Gold star's strength, or lost its star, names one for the season (#1584).
+    club = { ...club, squad: withGoldStar(club.squad!, club) };
     prepared.set(id, { ...entry, club });
   }
   return { clubs: clubs.map(c => prepared.get(c.id)?.club ?? c), retired: retiredPlayers.length, juniors, retiredPlayers, freeAgents: pool };

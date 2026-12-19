@@ -62,7 +62,7 @@ describe("Kev's Last Pair", () => {
     expect(boots).toMatchObject({ name: "Kev's Last Pair", kind: 'boots', source: 'kevSession', lend: BOOT });
     expect(boots.effect).toBe(lendEffectText(BOOT));
     expect(boots.effect).toMatch(/^Lends the wearer Big Boot II/);
-    expect(GEAR.filter(g => g.lend).map(g => g.id)).toEqual(['kevsLastPair']);
+    expect(GEAR.filter(g => g.lend).map(g => g.id)).toEqual(['kevsLastPair', 'goFasters']);
   });
 });
 

@@ -11,7 +11,7 @@ import { overallRating } from '../../data/player';
 import { ON_FIELD, STAT_MAX } from '../../config';
 import type { Player, PlayerStats, Position, RivalClub } from '../../core/state';
 import type { RosterEntry, TeamSheet } from '../../sim/events';
-import { rollTraits, type TraitQuality } from '../../data/traits';
+import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, withGoldStarTrait, type TraitQuality } from '../../data/traits';
 import { usesHabitCounters, type RivalPlanContext } from './ai';
 import { rivalTactics } from './presets';
 import { BENCH } from './bench';
@@ -232,6 +232,12 @@ export function teamSheetFromRival(club: RivalClub, context?: RivalPlanContext):
     const traits = rollTraits(rng, p.position, quality);
     return { ...p, stats, ...(traits.length > 0 ? { traits } : {}) };
   });
+  // A strong club's best man is its Gold star (specials.md, Tiers; D3): one trait at III, from the club's seed.
+  const star = club.strength >= GOLD_STAR_STRENGTH ? goldStarIndex(roster, (p) => overallRating(p)) : -1;
+  if (star >= 0) {
+    const p = roster[star]!;
+    roster[star] = { ...p, traits: withGoldStarTrait(p.position, p.traits ?? [], hashString(`gold:${club.id}`)) };
+  }
   // The bench rolls on its own stream so the starters stay exactly as they were.
   const brng = makeRng(hashString(`bench:${club.id}`));
   const bench = generatedBench(club.id, starters).map((p) => {

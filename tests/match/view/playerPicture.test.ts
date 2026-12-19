@@ -1,4 +1,5 @@
 // The dummy-pass pictures are found on seeds (1, 2, 6) recorded on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';

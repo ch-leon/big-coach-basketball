@@ -12,7 +12,10 @@
 import { encodeCanvas } from '../art/portrait';
 import { drawSkillIcon } from '../art/skillIcons';
 import type { PlayerStats } from '../core/state';
+import type { CardTier } from '../data/cards';
+import { TIER_NAMES } from '../data/traits';
 import { STAT_MAX } from '../config';
+import { tierFrameImage } from './cards/tierFrames';
 import { button, closeModal, el, ensureStyles, openModal } from './dom';
 
 // ── Status: a dot and a word, never the colour alone (§3.7) ─────────────────────────────
@@ -154,6 +157,11 @@ export interface PlayerCardIn {
   fitness: { tone: Tone; word: string };
   captain?: boolean;
   kicker?: boolean;
+  /**
+   * His traits' tier (playerTraitTier; specials.md, Tiers): the card design's Common, Rare or Gold
+   * frame round the card. Omitted: no frame. Not Card Week's tier from the rating (cardFace's).
+   */
+  tier?: CardTier;
   onClick?: () => void;
 }
 
@@ -163,7 +171,7 @@ export function playerCard(p: PlayerCardIn): HTMLButtonElement {
   const face = el('span', { class: 'nrl-pcard-face' });
   if (p.portrait) face.append(el('img', { attrs: { src: p.portrait, alt: '', width: '34', height: '38' } }));
   const tags = [...(p.captain ? ['C'] : []), ...(p.kicker ? ['K'] : [])];
-  const card = el('button', { class: 'nrl-pcard', attrs: { type: 'button' } },
+  const card = el('button', { class: 'nrl-pcard', attrs: { type: 'button', ...(p.tier ? { 'data-tier': p.tier } : {}) } },
     face,
     ...(tags.length ? [el('span', { class: 'nrl-pcard-tag', attrs: { 'aria-hidden': 'true' } },
       ...(p.captain ? [skillIcon('captain')] : []), tags.join(' '))] : []),
@@ -172,7 +180,8 @@ export function playerCard(p: PlayerCardIn): HTMLButtonElement {
       el('span', { class: 'nrl-pcard-foot' }, starsEl(p.stars, { size: 11 }), el('span', { class: 'nrl-pcard-pos', text: p.position }))),
     el('span', { class: 'nrl-pcard-fit', attrs: { 'data-tone': p.fitness.tone, 'aria-hidden': 'true' } }));
   const roles = [...(p.captain ? ['captain'] : []), ...(p.kicker ? ['goal-kicker'] : [])];
-  card.setAttribute('aria-label', [p.name, p.position, starsLabel(p.stars), p.fitness.word, ...roles].join(', '));
+  card.setAttribute('aria-label', [p.name, p.position, starsLabel(p.stars),
+    ...(p.tier ? [`${TIER_NAMES[p.tier]} traits`] : []), p.fitness.word, ...roles].join(', '));
   if (p.onClick) card.addEventListener('click', p.onClick);
   return card;
 }
@@ -301,6 +310,12 @@ export const PARTS_CSS = `
 .nrl-pcard-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
 .nrl-pcard-pos { font-family: var(--nrl-f-num); font-size: 0.625rem; color: var(--nrl-muted); }
 .nrl-pcard-fit { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--nrl-tone, var(--nrl-muted)); }
+/* His traits' tier (specials.md, Tiers): the card design's frame, drawn over the edge so a screen's own
+   box-shadow (the lineup's lift, its selection ring) still shows. Common is a 1px edge, Rare and Gold 2px. */
+.nrl-pcard[data-tier]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; background: var(--nrl-pcard-frame); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.nrl-pcard[data-tier="common"]::after { padding: 1px; }
+${(['common', 'rare', 'gold'] as const).map((tier) => `.nrl-pcard[data-tier="${tier}"] { --nrl-pcard-frame: ${tierFrameImage(tier)}; }`).join('\n')}
 
 /* Confirm dialog (01): Archivo title, one line, two buttons, the primary on the right. */
 .nrl-confirm { display: flex; flex-direction: column; gap: 8px; max-width: 22rem; }

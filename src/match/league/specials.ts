@@ -4,8 +4,7 @@
 // now, and the rule that calls one for a side whose coach doesn't (rivals, a
 // skipped stretch, and the player himself late in a half). No dice: a special
 // steers the ball to its man with a script the sim already has.
-import { SPECIALS_BY_ID, SPECIALS_CATALOGUE, type SpecialId } from '../../data/specials';
-import { traitLevel, type TraitInstance } from '../../data/traits';
+import { SPECIALS_BY_ID, rankSheetSpecials, type SheetSpecial, type SheetSpecialEntry, type SpecialId } from '../../data/specials';
 import { POSTS_CHARGE, POSTS_CHARGE_PLAY, playWhen, type PlayFacts } from './plays';
 import { PLAYERS, PROP } from './roles';
 import { CALLS } from './calls';
@@ -84,30 +83,14 @@ export const SPECIAL_SLOTS: Readonly<Record<SpecialId, readonly number[]>> = {
   'line-him-up': Array.from({ length: PLAYERS }, (_, slot) => slot),
 };
 
-/** A man on a sheet who holds a special (rule 1), keyed as the live sim keys its players (squad id, else name). */
-export interface SheetSpecial {
-  key: string;
-  id: SpecialId;
-  level: number;
-}
+export type { SheetSpecial } from '../../data/specials';
 
 /**
- * A sheet's specials (rules 1 and 3): each man whose trait opens one, at most
- * `max`, the highest level first, then catalogue order, then sheet order (the
- * nine, then the bench). Pure.
+ * A sheet's specials (rules 1 and 3): the catalogue's ranking (data/specials.ts
+ * rankSheetSpecials), capped at `max`, which defaults to the live knob.
  */
-export function sheetSpecials(entries: readonly { key: string; traits?: readonly TraitInstance[] | undefined }[], max = SPECIALS.sheetMax): SheetSpecial[] {
-  const found: (SheetSpecial & { order: number; at: number })[] = [];
-  entries.forEach((e, at) => {
-    SPECIALS_CATALOGUE.forEach((def, order) => {
-      const level = traitLevel(e.traits ?? [], def.trait);
-      if (level >= def.minLevel) found.push({ key: e.key, id: def.id, level, order, at });
-    });
-  });
-  return found
-    .sort((a, b) => b.level - a.level || a.order - b.order || a.at - b.at)
-    .slice(0, Math.max(0, Math.floor(max)))
-    .map(({ key, id, level }) => ({ key, id, level }));
+export function sheetSpecials(entries: readonly SheetSpecialEntry[], max = SPECIALS.sheetMax): SheetSpecial[] {
+  return rankSheetSpecials(entries, max);
 }
 
 /** What the sim knows about one special now, for its refusal (rules 2, 4 and 7, and the move's own limits). */

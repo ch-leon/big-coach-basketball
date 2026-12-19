@@ -1,4 +1,5 @@
 // The dummy-and-go plays are found on seeds chosen on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/beforeSpecials';
 import '../../helpers/onField100';
