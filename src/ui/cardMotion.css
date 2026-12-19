@@ -7,6 +7,9 @@
   clip-path: inset(max(var(--nrl-safe-t, 0px), var(--card-motion-top, 0px)) var(--nrl-safe-r, 0px)
     max(var(--nrl-safe-b, 0px), var(--card-motion-bottom, 0px)) var(--nrl-safe-l, 0px));
 }
+/* A signing's card flies under the toast lane (60), still over Recruit (50), the dock (55),
+   the sheets (56) and ⚙ (57): its SIGNED stamp hid the Undo toast's line at 844×390 (#1656). */
+.nrl-card-motion-layer.nrl-card-motion-under-toasts { z-index: 59; }
 .nrl-card-motion-layer *, .nrl-card-motion-layer *::before, .nrl-card-motion-layer *::after { pointer-events: none !important; }
 .nrl-card-motion-piece {
   display: grid;

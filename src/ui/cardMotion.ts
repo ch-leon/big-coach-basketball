@@ -188,17 +188,18 @@ function ring(layer: HTMLElement, box: DOMRect, colour: string, delay: number, d
  * The card lifts (lift), then arcs and shrinks into `slot` (take), which rings once (slotRing).
  * `wait` holds the card where it was first; `stamp` lands a word on it then (stamp, overshoot),
  * as a signing stamps SIGNED (docs/specs/recruit-redesign.md §6). `minScale` lets a small dock
- * tab take the card down to its size. A signal cancels this take. Returns when the take ends,
+ * tab take the card down to its size. A signal cancels this take. `layerClass` goes on its layer
+ * (`nrl-card-motion-under-toasts` keeps it under the toast lane). Returns when the take ends,
  * in ms from now, or undefined.
  */
 export function takeCardMotion(source: Snapshot | undefined, slot: HTMLElement | null | undefined, colour: string,
-  { wait = 0, stamp, minScale = .6, signal }:
-    { wait?: number; stamp?: { text: string; at: number }; minScale?: number; signal?: AbortSignal } = {}): number | undefined {
+  { wait = 0, stamp, minScale = .6, signal, layerClass = '' }:
+    { wait?: number; stamp?: { text: string; at: number }; minScale?: number; signal?: AbortSignal; layerClass?: string } = {}): number | undefined {
   if (!source || signal?.aborted) return;
   const destination = slot?.getBoundingClientRect();
   const realSlot = destination?.width && destination.height;
   const box = realSlot ? destination : new DOMRect(innerWidth / 2 - 21, innerHeight - 125, 42, 58);
-  const layer = cardMotionLayer();
+  const layer = cardMotionLayer(layerClass);
   const illustrated = !realSlot
     ? placeCardMotionPiece(layer, el('div', { class: 'nrl-card-motion-slot' }), box) : undefined;
   const ghost = placeCardMotionPiece(layer, source.node, source.box);

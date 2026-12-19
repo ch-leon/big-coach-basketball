@@ -608,7 +608,7 @@ export function openRecruitScreen(): void {
       const end = takeCardMotion(snapshot, document.querySelector<HTMLElement>('.nrl-nav > [data-screen="squad"]'), 'var(--nrl-pos)', {
         wait: afterPress + RECRUIT_SIGN_MOTION.liftAt,
         stamp: { text: 'Signed', at: afterPress + RECRUIT_SIGN_MOTION.stampAt },
-        minScale: .2, signal: playback.signal,
+        minScale: .2, signal: playback.signal, layerClass: 'nrl-card-motion-under-toasts', // the Undo toast stays on top (#1656)
       }) ?? 0;
       gapTimer = setTimeout(() => {
         if (signingMotion !== motion) return;
