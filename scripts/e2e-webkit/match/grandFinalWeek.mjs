@@ -199,7 +199,8 @@ export async function runGrandFinalWeek(browser) {
       // (quick play-the-ball edge, #1630): fast was 15–10, skip was seed 2 at 8–10. Revision 44
       // (goal-line hold, #1629): fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
       if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 10]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [14, 22]);
+      // Revision 47 (live in-goal kick returns) moves the skip route to 8-24; it still loses.
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [8, 24]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');

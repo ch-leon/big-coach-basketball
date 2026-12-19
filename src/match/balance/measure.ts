@@ -454,8 +454,8 @@ const KICK_TRY_TICKS = 240;
 const DUMMY_BREAK_TICKS = 40;
 const DUMMY_TRY_TICKS = 80;
 
-/** What ends the play a ball-watching lapse was caught in (#1203): a tackle, a turnover, a kick or a stoppage. */
-const LAPSE_PLAY_ENDS: ReadonlySet<string> = new Set([
+/** What ends a kick return or a play with a ball-watching lapse (#1203): a tackle, a turnover, a kick or a stoppage. */
+const PLAY_ENDS: ReadonlySet<string> = new Set([
   'tackle', 'big-hit', 'held-up', 'error', 'drop', 'intercept', 'strip', 'kick', 'touch', 'dead-ball', 'on-full', 'penalty',
   'handover', 'set-start', 'scrum', 'half-time', 'full-time', 'golden-point', 'lapse',
 ]);
@@ -471,7 +471,7 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   let dummy: { side: string; slot: number; tick: number; broke: boolean; scored: boolean } | null = null;
   // A man caught ball-watching (#1203): the attack's line break or try in the same play, before the next tackle or stoppage.
   let lapse: { attack: Side; broke: boolean } | null = null;
-  let grubber: { side: string; tick: number; ours: boolean } | null = null;
+  let grubber: { side: string; tick: number; ours: boolean; returned?: boolean } | null = null;
   const closeGrubber = (kind: 'grubberTries' | 'grubberRepeats' | 'grubberDropouts' | 'grubberTurnovers'): void => {
     if (!grubber) return;
     if (!side || grubber.side === side) counts[kind]++;
@@ -482,7 +482,12 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   const ignored = { ...counts };
   for (const [index, e] of es.entries()) {
     const c = !side || e.side === side ? counts : ignored;
-    if (lapse && LAPSE_PLAY_ENDS.has(e.kind)) lapse = null;
+    if (grubber?.returned && e.kind !== 'dead-ball' && PLAY_ENDS.has(e.kind)) {
+      const next = es[index + 1];
+      // A completed wrap and its in-goal ruling are emitted together.
+      if (next?.tick !== e.tick || next.kind !== 'dead-ball' || next.detail !== 'held') closeGrubber('grubberTurnovers');
+    }
+    if (lapse && PLAY_ENDS.has(e.kind)) lapse = null;
     switch (e.kind) {
       case 'lapse':
         if (e.detail === 'caught') {
@@ -584,16 +589,13 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         if (e.detail === 'scramble') c.scrambles++;
         if (grubber && e.side) {
           if (e.side === grubber.side) grubber.ours = true;
-          // The defending race winner can ground it on this same tick.
-          else {
-            const next = es[index + 1];
-            if (next?.tick !== e.tick || next.kind !== 'dead-ball' || next.detail !== 'drop-out') closeGrubber('grubberTurnovers');
-          }
+          // Wait for the first tackle, which may force a drop-out in-goal.
+          else grubber.returned = true;
         }
         break;
       case 'dead-ball':
         c.deadBalls++;
-        if (grubber) closeGrubber(e.detail === 'drop-out' ? 'grubberDropouts' : 'grubberTurnovers');
+        if (grubber) closeGrubber(e.detail === 'drop-out' || e.detail === 'held' ? 'grubberDropouts' : 'grubberTurnovers');
         break;
       case 'try':
         c.tries++;

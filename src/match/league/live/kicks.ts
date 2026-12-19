@@ -617,7 +617,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
    * and the defender quickest to it race for it. Speed decides it (each man's
    * time to the ball), the bounce adds a little luck (kickContest.ts), and only
    * the winner's side can take it: the attacker grounding it is a try, the
-   * defender grounds it for a goal-line drop-out. With no attacker near, it is the
+   * defender can run it out. With no attacker near, it is the
    * defender's to gather. A grubber that runs dead never gets here.
    */
   private raceForGrubber(at: Vec): void {
@@ -632,7 +632,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
     const a = first(kicking);
     const d = first(this.attacking);
     if (!a || dist(a.body.pos, at) > KICK_CONTEST.grubber.raceM) {
-      // No race: the defence's to gather (grounded, or run out, as for any kick in-goal).
+      // No race: the defence's to gather.
       this.looseFor = this.attacking;
       return;
     }

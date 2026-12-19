@@ -7,6 +7,7 @@ import { onTestFinished } from 'vitest';
 import { applyTuning } from '../../src/match/league/tuning';
 
 export const BEFORE_RUNNING_LINES = {
+  'touch.autoGround': 1,
   'live.holdGoalLine': 0, 'live.shortLineBust': 0,
   'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6, 'gas.tankBase': 0.5, 'gas.breakRefill': 0,
 };

@@ -83,6 +83,14 @@ class ReturnSim extends LiveSim {
 }
 
 describe('clean kick returns (#660)', () => {
+  it.each(['home', 'away'] as const)('keeps a deep in-goal catch live for %s', side => {
+    const sim = new ReturnSim(side, 'long', { x: -4 });
+    sim.step();
+    expect(sim.phaseKind).toBe('play');
+    expect(sim.snapshot().ball.holder?.side).toBe(side);
+    expect(sim.tickEvents.some(e => e.kind === 'dead-ball')).toBe(false);
+  });
+
   it.each([['home', 'long'], ['away', 'bomb']] as const)('turns a clean %s %s catch away from the chase with two legal outlets', (side, kind) => {
     const sim = new ReturnSim(side, kind);
     sim.step();

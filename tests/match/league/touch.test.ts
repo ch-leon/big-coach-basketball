@@ -87,9 +87,24 @@ describe('touch and dead ball in the live sim', () => {
     expect(touches).toBeGreaterThan(2);
   }, 30_000);
 
-  it('a set can end every way: a tackle on the last, a kick, touch, dead ball, a drop-out, a try, an error', () => {
+  it('awards a 20 m tap when an attacking kick crosses the dead-ball line untouched', () => {
+    class DeadKick extends LiveSim {
+      kickThrough() {
+        this.ends = 1;
+        this.lastTouch = 'home';
+        this.outOnTheFull({ x: FIELD_LENGTH - 10, y: 34 }, { x: FIELD_LENGTH + IN_GOAL + 1, y: 34 });
+        return this.phase;
+      }
+    }
+    const sim = new DeadKick(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 1);
+    expect(sim.kickThrough()).toMatchObject({ kind: 'set-piece', how: 'tap' });
+    expect(sim.snapshot().ball.holder?.side).toBe('away');
+    expect(sim.tickEvents).toContainEqual(expect.objectContaining({ kind: 'dead-ball', detail: '20m' }));
+  });
+
+  it('sees a handover, a kick, touch, a tackle in-goal, a drop-out, a try and an error', () => {
     const kinds = new Set<string>();
-    const want = ['handover', 'kick', 'touch', 'dead-ball:20m', 'drop-out', 'try', 'error', 'set-start'];
+    const want = ['handover', 'kick', 'touch', 'dead-ball:held', 'drop-out', 'try', 'error', 'set-start'];
     for (let seed = 1; seed <= 12 && !want.every((k) => kinds.has(k)); seed++) {
       for (const { e } of play(seed).events) kinds.add(e.kind === 'dead-ball' ? `dead-ball:${e.detail}` : e.kind);
     }

@@ -1152,9 +1152,9 @@ describe('a League week with the card week on', () => {
     // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
     // BIFF (#329) turns the occasional incident on for these careers.
     // Revision 46 (quick play-the-ball edge, #1630) changes both again (577 was c4a79d42…, 911 was 00bc33a0…).
-    [577, '67cc24b3ef1aa632d0bb615cdea947be7d8d5e7545107c6f9f20c5dc0b7a2495'],
+    [577, '7938edb5627c2ac52a6edc04c54fe1f45e636dad5fe3fe7451b3115bf684d2ed'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, 'c1cc3bbcf7a2ecf63d1ec81882558a1070c5847750bf6b6d651a1889b108566d'],
+    [911, '8f8ef823a566030613e5cfb4b8a69232b036811bd2af83444b2b9124dd28f2c0'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.

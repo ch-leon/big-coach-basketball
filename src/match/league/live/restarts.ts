@@ -427,12 +427,14 @@ export abstract class LiveRestarts extends LivePlay {
   }
 
   /**
-   * A defender with the ball in his own in-goal off the other side's kick: with
+   * Legacy replay only. A defender with the ball in his own in-goal off the other side's kick: with
    * an attacker close or deep in-goal he grounds it for a 20 m restart; else he
    * runs it out. A defender who beats the chase to a grubber concedes a drop-out.
    * Returns true when he grounded it.
    */
   protected groundInGoal(p: Player, raced = false): boolean {
+    // A pickup stays live until the chase completes a tackle or the ball goes dead.
+    if (!TOUCH.autoGround) return false;
     const dir = this.dirOf(p.side);
     if (!inOwnInGoal(p.body.pos, dir) || this.lastKicker < 0 || this.players[this.lastKicker]!.side === p.side) return false;
     const deep = Math.abs(p.body.pos.x - ownLineX(dir)) > TOUCH.groundDeepM;

@@ -253,7 +253,7 @@ or Playmaker); grubbers can roll dead. Restarts: a **set piece** phase (a stoppa
 stopped, interchanges allowed) in which a player walks the ball to the spot and both sides set,
 then a play-the-ball (touch, on the full) or a tap (20 m restart, 40/20); a goal-line drop-out
 is a kick-off from the try line. Bundled into touch on the touchline; held in his own in-goal
-→ drop-out; a defender grounding a kick in his own in-goal → 20 m restart. The missed field goal
+→ drop-out; a defender collecting a kick in his own in-goal can run it out. The missed field goal
 now uses the real 20 m restart. Pop-ups TOUCH, INTO TOUCH!, 40/20!, ON THE FULL!, DEAD BALL,
 DROP-OUT. Report columns `touchFinds`, `fortyTwenties`, `deadBalls`, `kickMetres`. Measured:
 tuning reference §16 (tries between even sides drop about one a match; for Phase 3).

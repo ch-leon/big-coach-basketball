@@ -78,7 +78,7 @@ export const NINES_PAGE: GuidePage = {
       bullets: [
         'For ordinary touch, the other side plays the ball 10 m in. A ball kicked dead gives the defence a tap on the 20.',
         'A 40/20 (a last-tackle kick from inside your own 40 that bounces into touch inside their 20) wins the ball back with a tap.',
-        'A defender who gathers a kick in his own in-goal grounds it for a 20 m restart when an attacker is close, or runs it out; a ball forced in-goal brings a goal-line drop-out.',
+        'A defender who gathers a kick in his own in-goal can run it out. If the chase tackles him in-goal, his team takes a goal-line drop-out.',
       ],
     },
     {

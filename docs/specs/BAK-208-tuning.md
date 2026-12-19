@@ -659,8 +659,7 @@ bouncing out, a loose ball, a carrier bundled out): a play-the-ball for the othe
 level with where it went out, 10 m in from touch and at least 10 m off a try line.
 **On the full**: the same, level with where it was kicked. **40/20**: a kick from inside the
 kicker's own 40 that bounces out inside the other side's 20 — a tap for the kicking side
-instead. **Dead** (over the dead-ball line or into touch-in-goal) off the attack, or a kick
-grounded by the defender in his own in-goal: a tap on the defence's 20 m line. The 40, the 20
+instead. **Dead** (over the dead-ball line or into touch-in-goal) off the attack gives the defence a tap on its 20 m line. A defender who gathers a live kick in-goal can run it out. The 40, the 20
 and the 20 m restart are the marked lines (`lineM`, §1: Leon, 10 Dec 2026), so they squeeze
 up with the field: on the 60 m default the 40 is 24 m and the 20 is 12 m from the try line,
 and the 40/20 is on at every length (it was off on 60 m, where the unscaled zones met). Dead off the
@@ -680,7 +679,8 @@ interchange (§14). All of it is `src/match/league/touch.ts`, played out in `liv
 | `touch.grubberMissM` | `touch.ts` | 14 m | Scatter either side of that lane. |
 | `touch.restartInM` / `touch.restartFromLineM` | `touch.ts` | 10 / 10 m | Restarts 10 m in from touch and at least 10 m off a try line. |
 | `touch.bundleNearM` / `touch.bundle` / `touch.bundleBigHit` | `touch.ts` | 1.2 m / 0.4 / 0.7 | A carrier held (smashed) this close to the touchline is bundled into touch this often. |
-| `touch.groundNearM` / `touch.groundDeepM` | `touch.ts` | 8 / 3 m | A defender with a kick in his own in-goal grounds it if an attacker is this close or he is this deep; else he runs it out. |
+| `touch.autoGround` | `touch.ts` | 0 | Set to 1 to replay the automatic grounding rules used before revision 47. |
+| `touch.groundNearM` / `touch.groundDeepM` | `touch.ts` | 8 / 3 m | In legacy replays a defender grounds it if an attacker is this close or he is this deep; else he runs it out. |
 | `touch.setMinTicks` / `touch.setMaxTicks` | `touch.ts` | 30 / 200 | A set piece waits 1.5–10 s for the players to set (and any interchange). |
 | `quickTap.on` | `touch.ts` | 1 | At 0 all taps use the ordinary restart. |
 | `quickTap.shortMen` / `quickTap.laneM` | `touch.ts` | 2 / 22 m | At least this many defenders in lanes within this distance of the tap mark must be visibly short. |
@@ -1581,9 +1581,9 @@ catcher's Skill for both the bomb and the Short kick-off's regather (#397,
 | `kickContest.bomb.spill` | `kickContest.ts` | 19% + 0.2%/pt, 8–32%, × `weather.rainHandling` in rain | Of the rest, spilled. Forward off his hands it is a knock-on, the kicking side's ball; back or sideways a scramble. Kick-off and drop-out spills stay loose for anyone. |
 | `kickContest.bomb.peak` / `bootPeakM` / `perPeakM` | `kickContest.ts` | 20 m · +2 m a level of Big Boot · +0.5% won and spilled per metre over 20 | Height of a bomb (hang 4.0 s; 4.6 s with Big Boot III): the chase is under it longer. |
 | `kickContest.bomb.kickChase` | `kickContest.ts` | +3% | A Kick-chase side's chasers, won and spilled. |
-| `kickContest.grubber.forceDropOut` | `kickContest.ts` | 1 | When the defence wins and grounds the ball, restart with a drop-out. Set to 0 to replay the old 20 m tap. |
-| `kickContest.grubber.raceM` | `kickContest.ts` | 14 m | A grubber at rest in the in-goal is raced for when the attacker quickest to it is this close; otherwise it is the defender's alone to gather (grounded or run out, as any kick in-goal). |
-| `kickContest.grubber.bounceS` | `kickContest.ts` | 0.45 s | Each man's time to the ball (distance ÷ top speed) decides the race; the bounce moves the gap by up to this either way, so a man 0.45 s quicker always wins and a dead heat is a coin toss. The attacker first is a regather and the try; the defender grounds it for a 20 m restart. 0.3 and 0.6 measured the same. |
+| `kickContest.grubber.forceDropOut` | `kickContest.ts` | 1 | With automatic grounding enabled, when the defence wins and grounds the ball, restart with a drop-out. Set to 0 to replay the old 20 m tap. |
+| `kickContest.grubber.raceM` | `kickContest.ts` | 14 m | A grubber at rest in the in-goal is raced for when the attacker quickest to it is this close; otherwise it is the defender's alone to gather. |
+| `kickContest.grubber.bounceS` | `kickContest.ts` | 0.45 s | Each man's time to the ball (distance ÷ top speed) decides the race; the bounce moves the gap by up to this either way, so a man 0.45 s quicker always wins and a dead heat is a coin toss. The attacker first is a regather and the try; the defender can run it out. 0.3 and 0.6 measured the same. |
 | `kickContest.grubber.kickChaseS` | `kickContest.ts` | 0.15 s | A Kick-chase side's edge in the race. |
 | `kickContest.scramble.nearM` | `kickContest.ts` | 6 m | A loose ball both sides have a man this close to is a scramble: LOOSE BALL!, the winner named, counted in the report (`scrambles` in the harness). No dice. |
 
@@ -1599,9 +1599,9 @@ The golden even Balanced / Slide match (seed 1) moved on purpose, from
 `14-10:369:df1ab5c448c16159` to `8-10:377:e051c574b7fe72b5`.
 
 **Assumed (needs Leon):** about one bomb in five contested between even sides
-(won back 6–10%, spilled 10–14%), grubber tries 0.2–0.4 a match, and a
-defender who wins the race grounds it for a 20 m restart (a goal-line
-drop-out is a follow-up).
+(won back 6–10%, spilled 10–14%), grubber tries 0.2–0.4 a match.
+
+**Accepted 2026-12-19 (playtest feedback, revision 47).** A defensive pickup stays live. The chase must complete a tackle in-goal to force a drop-out on the return. Covered by `realism.test.ts` and `kickReturn.test.ts`.
 
 
 ## Labs: match controls (Leon, 30 Oct)
