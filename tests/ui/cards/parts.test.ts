@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STAR_BANDS } from '../../../src/config';
 import { CARDS, cardDefById, type CardKind } from '../../../src/data/cards';
+import { ROGUELITE_SETS } from '../../../src/data/rogueliteSets';
 import { MICK_CARD } from '../../../src/data/mickDerby';
 import { playerCardTier } from '../../../src/data/player';
 import {
@@ -59,14 +60,15 @@ describe('shared card faces', () => {
       player: 'Squad', dilemma: 'Special', staff: 'Club', setPlay: 'Club',
       trait: 'Squad', cash: 'Special', decree: 'Special', recovery: 'Matchday',
       blueprint: 'Club', capBoost: 'Special', training: 'Matchday',
-      booster: 'Matchday', sponsor: 'Club',
+      booster: 'Matchday', sponsor: 'Club', partnerDrill: 'Matchday',
     } satisfies Record<CardKind, keyof typeof CARD_FAMILY_COLOURS>;
 
-    for (const def of CARDS) {
+    const all = [...CARDS, ...ROGUELITE_SETS.flatMap(set => set.cards)];
+    for (const def of all) {
       expect(def.family, def.id).toBe(kinds[def.kind]);
       expect(def.type.trim(), def.id).not.toBe('');
     }
-    expect(new Set(CARDS.map(def => def.kind))).toEqual(new Set(Object.keys(kinds)));
+    expect(new Set(all.map(def => def.kind))).toEqual(new Set(Object.keys(kinds)));
   });
 
   it('renders the deck and dynamically defined cards from plain data', () => {

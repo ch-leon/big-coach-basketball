@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { CARD_PASS, CARDS, cardDefById } from '../../src/data/cards';
-import { deckCardById, deckCards, LATEST_DECK_VERSION } from '../../src/data/rogueliteDeck';
+import { deckCardById, deckCards, drawWeights, LATEST_DECK_VERSION } from '../../src/data/rogueliteDeck';
 import { ROGUELITE_SETS, type DeckSource } from '../../src/data/rogueliteSets';
 import { TRAITS } from '../../src/data/traits';
 import { POSITIONS } from '../../src/data/player';
@@ -14,6 +14,7 @@ const rules: Record<string, { target: string; levels: 1 | 3; sources: DeckSource
   trait: { target: 'squad player', levels: 3, sources: ['founding', 'library', 'match'] },
   staff: { target: 'appointment', levels: 3, sources: ['founding', 'library', 'match'] },
   decree: { target: 'team sheet', levels: 1, sources: ['decree'] },
+  partnerDrill: { target: 'two eligible players', levels: 1, sources: ['match'] },
   sponsor: { target: 'sponsor slot', levels: 1, sources: ['match'] },
 };
 
@@ -53,4 +54,16 @@ it('has permanent, reachable card IDs and valid source, target, face and level p
   expect(previous).toBe(LATEST_DECK_VERSION);
   const all = [...deckCards(previous, 'match'), ...deckCards(previous, 'decree')];
   expect(new Set(all.map(def => def.id)).size).toBe(55 + ROGUELITE_SETS.reduce((n, s) => n + s.cards.length, 0));
+});
+
+it('caps each new weekly family without inflating a scarce option', () => {
+  const cards = deckCards(LATEST_DECK_VERSION, 'match');
+  for (const kind of ['partnerDrill']) {
+    const additions = cards.filter(c => c.kind === kind);
+    expect(additions).toHaveLength(6);
+    const weights = drawWeights(LATEST_DECK_VERSION, cards)!;
+    expect(additions.reduce((n, card) => n + weights.get(card)!, 0)).toBeCloseTo(9);
+    const first = additions[0]!;
+    expect(drawWeights(LATEST_DECK_VERSION, [first])!.get(first)).toBe(first.weight);
+  }
 });

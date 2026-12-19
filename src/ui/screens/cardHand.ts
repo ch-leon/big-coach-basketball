@@ -86,7 +86,7 @@ export function openCardHand(): void {
 
     const blocked = pickBlocked(state);
     const play = cardAction('Play', () => {
-      if (face.targets || face.kind === 'player') {
+      if (face.targets || face.drillPairs || face.kind === 'player') {
         openCardPlayReview(state, face, id => playCard(state, face.index, id), id => apply('play', id), screen, large);
       } else apply('play');
     }, face.refusal, true);

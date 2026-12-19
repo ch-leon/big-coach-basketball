@@ -1,3 +1,4 @@
+import { applyPartnerDrill, NO_DRILL_PAIR, partnerDrillPairs, type DrillPair } from './partnerDrills';
 import { weeklyRecovery } from './weeklyFatigue';
 import { miniMissionTickFact } from './miniMissions/facts';
 import { AU_PACK } from '../content';
@@ -155,7 +156,7 @@ export function activeCard(state: GameState, cardId: string): ActiveCard | undef
 }
 
 function holdsSeparateCopies(kind: CardKind): boolean {
-  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor';
+  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor' || kind === 'partnerDrill';
 }
 
 function nextCardLevel(state: GameState, cardId: string): TraitLevel | null {
@@ -206,6 +207,7 @@ function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
     const match = boosterMatch(state);
     return !!match && boosterTargets(state, match, def.stat).some(({ before }) => before < STAT_MAX);
   }
+  if (def.kind === 'partnerDrill') return partnerDrillPairs(state, def.id, true).length > 0;
   if (def.kind === 'training') return state.version >= TRAINING_CARD_SAVE_VERSION && trainingTargets(state, def.stat).length > 0;
   if (!nextCardLevel(state, def.id)) return false;
   if (coachCardProblem(state, def)) return false;
@@ -330,7 +332,7 @@ function resolveCard(state: GameState, def: CardDef, rng: Rng, fixed: ReturnType
       const plays = freePlayCandidates(state).filter(id => !excludePlays.includes(id));
       return plays.length ? { cardId: def.id, kind: 'setPlay', playId: rng.pick(plays) } : null;
     }
-    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': case 'booster': case 'sponsor': return { cardId: def.id, kind: def.kind };
+    case 'trait': case 'cash': case 'decree': case 'blueprint': case 'capBoost': case 'training': case 'booster': case 'sponsor': case 'partnerDrill': return { cardId: def.id, kind: def.kind };
     case 'recovery': return { cardId: def.id, kind: 'recovery' };
   }
 }
@@ -772,6 +774,7 @@ function takeAvailableCard(state: GameState, card: OfferedCard, spent: CardWeekS
   if (card.kind === 'recovery' && cw.hand.filter(h => h.offered.kind === 'recovery').length >= CARD_RECOVERY.HAND_CAP) {
     return `You can hold ${CARD_RECOVERY.HAND_CAP} recovery cards. Play one first.`;
   }
+  if (def.kind === 'partnerDrill' && !partnerDrillPairs(state, def.id, true).length) return NO_DRILL_PAIR;
   if (def.kind === 'training' && !trainingTargets(state, def.stat).length) return TRAINING_NO_TARGET;
   const refusal = coachCardProblem(state, def) ?? (held ? recruitUpgradeRefusal(state, held.offered) : null) ?? gambleRefusal(state, def);
   if (refusal) return refusal;
@@ -844,6 +847,14 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     return {
       state: { ...state, capAccount, cardWeek: { ...cw, history: recordCard(cw, state, def.id, 'play') } },
       money: [], news: [{ kind: 'success', text: `Your salary cap is now ${fmtMoney(publishedCap(capAccount))} a year.` }],
+    };
+  }
+  if (card.kind === 'partnerDrill') {
+    const result = applyPartnerDrill(state, def.id, targetId);
+    if (typeof result === 'string') return result;
+    return {
+      state: { ...result.state, cardWeek: { ...result.state.cardWeek!, history: recordCard(cw, state, def.id, 'play') } },
+      money: [], news: [{ kind: 'success', text: result.outcome }],
     };
   }
   if (card.kind === 'training') {
@@ -1211,6 +1222,7 @@ export function cardFaceDetails(state: GameState, def: CardDef, card?: OfferedCa
 /** One card on show, as the pick screen draws it. */
 export interface CardFaceView extends CardFaceDetails {
   selectionKey?: string;
+  drillPairs?: DrillPair[];
   index: number;
   cardId: string;
   kind: CardKind;
@@ -1288,6 +1300,7 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
       const next = boostedCapAccount(state.capAccount);
       return next ? `Raises your cap to ${fmtMoney(publishedCap(next))}` : `Your cap is ${fmtMoney(publishedCap(state.capAccount))}`;
     }
+    case 'partnerDrill': return def.kind === 'partnerDrill' ? def.effect : def.title;
     case 'training': return def.kind === 'training' ? `Up to +${CARD_TRAINING.GAIN} ${def.statLabel} permanently for one player.` : def.title;
     case 'sponsor': return def.kind === 'sponsor' ? `${sponsorCondition(def.id)} Pays ${fmtMoney(sponsorQuote(state, def.id))}.` : def.title;
     case 'booster': return def.kind === 'booster' ? `Up to +${CARD_BOOSTER.GAIN[level]} ${def.statLabel} for one player, for one match.` : def.title;
@@ -1305,6 +1318,7 @@ const GOOD_IF: Record<Exclude<CardKind, 'decree'>, string> = {
   recovery: 'you have tired or injured players.',
   blueprint: 'you want to build this facility.',
   capBoost: 'you want more room for salaries.',
+  partnerDrill: 'you want permanent gains from a pair.',
   training: 'a player has room to improve.',
   booster: 'you have a match coming up.',
   sponsor: 'you can meet the deal.',
@@ -1458,10 +1472,15 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
       view.detail = first ? `${first.name}: ${first.label}` : match.label;
     }
   }
+  if (def.kind === 'partnerDrill') view.drillPairs = partnerDrillPairs(state, def.id);
   if (def.kind === 'training') view.targets = trainingTargets(state, def.stat).map(({ player, after }) => ({
     playerId: player.id, name: player.name, label: `${def.statLabel} ${player.stats[def.stat]} → ${after}`,
   }));
   return [view];
+}
+
+export function firstCardTarget(view: CardFaceView): string | undefined {
+  return view.drillPairs?.[0]?.key ?? view.targets?.[0]?.playerId;
 }
 
 export function cardOfferView(state: GameState, grant?: number): { owed: number; starterLeft: number; keepsLeft: number; cards: (CardFaceView & { takeRefusal: string | null })[] } {
@@ -1472,7 +1491,7 @@ export function cardOfferView(state: GameState, grant?: number): { owed: number;
   const cards = offer.cards.flatMap((card, index) => cardFaceView(state, card, index, nextCardLevel(state, card.cardId) ?? 3,
     !holdsSeparateCopies(card.kind) && card.kind !== 'blueprint'
     && (!!activeCard(state, card.cardId) || cw.hand.some(h => h.cardId === card.cardId))).map((view) => {
-    const probe = blocked ?? playPickCard(state, index, view.targets?.[0]?.playerId, grant);
+    const probe = blocked ?? playPickCard(state, index, firstCardTarget(view), grant);
     const taken = view.kind === 'decree' && view.targets ? probe : blocked ?? takeCard(state, index, grant);
     const takeRefusal = typeof taken === 'string' ? taken : null;
     return { ...view, takeRefusal, refusal: playRefusal(view, probe) };
@@ -1506,7 +1525,7 @@ export function openingCardView(state: GameState, card: OfferedCard, index: numb
   const level = nextCardLevel(state, card.cardId);
   const view = cardFaceView(state, face, index, level ?? 3, !!(current || held))[0]!;
   view.refusal = playRefusal(view, !level ? 'That card is already Level III.'
-    : playAvailableOpeningCard(state, face, view.targets?.[0]?.playerId));
+    : playAvailableOpeningCard(state, face, firstCardTarget(view)));
   return view;
 }
 
@@ -1539,7 +1558,7 @@ export function openingCardAction(state: GameState, cardId: string, action: 'tak
 export function cardHandView(state: GameState): (CardFaceView & { level: TraitLevel })[] {
   const blocked = pickBlocked(state);
   return (state.cardWeek?.hand ?? []).flatMap((held, index) => cardFaceView(state, held.offered, index, held.level, false).map((view) => ({
-    ...view, level: held.level, refusal: playRefusal(view, blocked ?? playCard(state, index, view.targets?.[0]?.playerId)),
+    ...view, level: held.level, refusal: playRefusal(view, blocked ?? playCard(state, index, firstCardTarget(view))),
   })));
 }
 

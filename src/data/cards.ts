@@ -84,7 +84,7 @@ export const CARD_TRAINING = {
   WEIGHT: { strength: 3, speed: 3, stamina: 3, footyIQ: 3 },
 } as const;
 
-const SHOWN_STAT_LABELS = {
+export const SHOWN_STAT_LABELS = {
   strength: 'Strength', speed: 'Speed', stamina: 'Stamina', footyIQ: 'Footy IQ',
 } as const;
 
@@ -146,7 +146,7 @@ export const SIGNATURE_TRAIT: Record<Position, TraitId> = {
   prop: 'wreckingBall', 'second-row': 'wreckingBall', lock: 'wreckingBall',
 };
 
-interface CardBase {
+export interface CardBase {
   id: string;
   title: string;
   family: CardFamily;
@@ -224,7 +224,8 @@ export const SPONSOR_CARDS: readonly SponsorCardDef[] = ([
   ...def, kind: 'sponsor', family: 'Club', type: 'Sponsor', tier: 'common', weight: CARD_SPONSOR.WEIGHT,
 }));
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef | SponsorCardDef;
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef | SponsorCardDef
+  | import('./partnerDrills').PartnerDrillCardDef;
 export type CardKind = CardDef['kind'];
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [

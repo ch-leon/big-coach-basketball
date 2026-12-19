@@ -142,3 +142,15 @@ sponsor weight. The acceptance screen fixes a real fixture window and
 payout. The same terms are checked before saving and on import. Recorded
 match facts determine player challenges. Byes, neutral venues and forfeits
 follow the rules of each contract. One deal may run at a time.
+
+## Release 10 · Partner drills
+
+[Six partner drills](1301-roguelite-partner-drills.md) require two players
+who can take every promised gain. Choose either one first. Confirmation
+checks the pair and values again. Playing a drill consumes a single copy.
+Chase in Pairs can use cover named in the outside backs with room to train.
+
+A new weekly family can take at most nine weight points, matching the
+original sponsor deals together. With one or two legal options the weight of
+each stays at three. The cap limits how much these additions displace the
+recruit and duplicate draws. The wave study checks the resulting offers.

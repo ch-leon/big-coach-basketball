@@ -376,7 +376,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
   if (!Array.isArray(v.hand) || v.hand.length > CARD_WEEK.HAND_CAP || !v.hand.every(h => record(h) && isOfferedCard(h.offered, version, deck)
     && record(h.offered) && h.offered.kind !== 'decree' && h.cardId === h.offered.cardId && integer(h.level, 1, 3)
     && ((h.offered.kind !== 'recovery' && h.offered.kind !== 'blueprint' && h.offered.kind !== 'capBoost'
-      && h.offered.kind !== 'training' && h.offered.kind !== 'sponsor' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
+      && h.offered.kind !== 'training' && h.offered.kind !== 'sponsor' && h.offered.kind !== 'partnerDrill' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
     && integer(h.gotSeason, 1) && integer(h.gotWeek, 1))) return false;
   if (v.hand.filter(h => h.offered.kind === 'recovery').length > CARD_RECOVERY.HAND_CAP) return false;
   if (!unique(v.hand.filter(h => h.offered.kind === 'blueprint').map(h => h.cardId))) return false;
@@ -426,6 +426,7 @@ function isOfferedCard(c: unknown, version: number, deck: number): boolean {
     case 'recovery': return version >= RECOVERY_CARD_SAVE_VERSION;
     case 'blueprint': return version >= BLUEPRINT_SAVE_VERSION;
     case 'capBoost': return version >= CAP_BOOST_SAVE_VERSION;
+    case 'partnerDrill': return deck >= 10;
     case 'training': return version >= TRAINING_CARD_SAVE_VERSION;
     case 'booster': return version >= BOOSTER_CARD_SAVE_VERSION;
     case 'sponsor': return version >= SPONSOR_CARD_SAVE_VERSION;

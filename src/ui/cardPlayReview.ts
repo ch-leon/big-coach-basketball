@@ -2,7 +2,9 @@ import { kitFromColors } from '../art/match/kit';
 import { portraitDataUrl } from '../art/portrait';
 import { DEFAULT_PLAYER_COLORS } from '../config';
 import { careerActionClock } from '../core/season';
-import { getState, type GameState, type Player } from '../core/state';
+import { getActiveSlot } from '../core/save';
+import { careerNamespace } from '../core/storage/local';
+import { getState, stateInstallation, type GameState, type Player } from '../core/state';
 import { playerStars } from '../data/player';
 import { commitment, publishedCap } from '../systems/cap';
 import type { CardFaceView, CardTake } from '../systems/cardWeek';
@@ -18,6 +20,7 @@ import { closeModal, el, openModal } from './dom';
 import { ensurePartsStyles, playerCard } from './parts';
 import { ensureLineupStyles, pitchLanes, shortName } from './screens/lineup';
 import { appendFatigueBar } from './weeklyFatigue';
+import { partnerDrillReview } from './partnerDrillReview';
 import styles from './cardPlayReview.css?inline';
 
 type PlayPreview = (targetId?: string) => CardTake | string;
@@ -26,13 +29,14 @@ type PlayPreview = (targetId?: string) => CardTake | string;
 export function openCardPlayReview(
   state: GameState, face: CardFaceView, preview: PlayPreview, play: (targetId?: string) => boolean, parent?: HTMLElement, source?: HTMLElement,
 ): void {
+  const owner = face.drillPairs ? { slot: getActiveSlot(), namespace: careerNamespace(), installation: stateInstallation() } : undefined;
   const card = cardSnapshot(source);
   const colour = CARD_FAMILY_COLOURS[face.family];
   const opener = document.activeElement as HTMLElement | null;
   if (!document.getElementById('nrl-card-review-styles')) {
     document.head.append(el('style', { attrs: { id: 'nrl-card-review-styles' }, text: styles }));
   }
-  const targeting = !!face.targets;
+  const targeting = !!(face.targets || face.drillPairs);
   const signing = targeting ? null : preview();
   const upgrading = signing !== null && typeof signing !== 'string' && !signing.joined;
   const playerName = face.player?.name ?? face.title;
@@ -47,7 +51,8 @@ export function openCardPlayReview(
   });
   cancel.setAttribute('data-card-back', '');
   const confirm = cardAction('', () => {
-    if (getState() !== state) {
+    if (getState() !== state || owner && (owner.slot !== getActiveSlot() || owner.namespace !== careerNamespace()
+      || owner.installation !== stateInstallation())) {
       confirm.disabled = true;
       message.replaceChildren(cardProblem('The club has changed. Go back and review the card again.'));
       return;
@@ -76,7 +81,15 @@ export function openCardPlayReview(
   let selectedId: string | undefined;
   const controls = new Map<string, HTMLButtonElement>();
 
-  if (targeting) {
+  if (face.drillPairs) {
+    confirm.textContent = 'Train pair';
+    content.append(partnerDrillReview(face.drillPairs, face.effect, (key, prompt) => {
+      selectedId = key;
+      confirm.disabled = !key;
+      message.textContent = prompt;
+      content.scrollTop = 0;
+    }));
+  } else if (targeting) {
     const prompt = adopting ? 'Nominate one player for the rest of the season.' : 'Tap a player to see what the card does.';
     if (adopting) content.append(el('p', { class: 'nrl-card-review-note', text: face.effect }));
     const select = (id: string, label: string, refusal: string | null, name: string): void => {

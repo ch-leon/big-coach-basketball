@@ -6,6 +6,7 @@ import { TRAITS_ONE, TRAITS_TWO } from './rogueliteTraits';
 import { SPECIALISTS_ONE, SPECIALISTS_EDGES, SPECIALISTS_MIDDLE } from './rogueliteSpecialists';
 import { DECREES_ONE, DECREES_TWO } from './rogueliteDecrees';
 import { LATE_COACHES, OPENING_COACHES } from './rogueliteCoaches';
+import { PARTNER_DRILLS } from './partnerDrills';
 
 export type DeckSource = 'founding' | 'library' | 'match' | 'decree';
 export interface RogueliteSet {
@@ -25,4 +26,5 @@ export const ROGUELITE_SETS: readonly RogueliteSet[] = [
   { version: 7, cards: SPECIALISTS_MIDDLE, sources: ['founding', 'library', 'match'] },
   { version: 8, cards: DECREES_TWO, sources: ['decree'] },
   { version: 9, cards: ROGUELITE_SPONSOR_CARDS, sources: ['match'] },
+  { version: 10, cards: PARTNER_DRILLS, sources: ['match'] },
 ];

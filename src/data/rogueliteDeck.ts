@@ -79,6 +79,10 @@ function totals(cards: readonly CardDef[]): Map<string, number> {
 }
 
 const groupBudget = totals(CARDS);
+// New weekly families get at most the existing sponsor budget each.
+// Sparse pools keep their literal weights. They cannot inherit the
+// missing cards' chances when only one or two options are legal.
+groupBudget.set('partnerDrill', 9);
 export function drawWeights(version: number, pool: readonly CardDef[]): ReadonlyMap<CardDef, number> | undefined {
   // The base path uses the literal weights and exactly the same arithmetic.
   if (!version) return undefined;
