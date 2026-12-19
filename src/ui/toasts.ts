@@ -27,7 +27,11 @@
 // after it. When a run ends, or the queue passes TOAST_CAP, the plain lines (all
 // in News already) go but for the newest few, folded into one "+n more in the inbox";
 // an Undo and a problem always stay.
-import { bus, type Events } from '../core/events';
+// #1645: a toast says a thing once. A notice whose `id` has already been shown, or whose
+// id (or, with none, its words) is already queued, gets no second toast; one whose
+// subject (`about`) is settled by the time it would show (the decision answered, the
+// ban served) is dropped. The inbox keeps every line either way.
+import { bus, type Events, type NoticeSubject } from '../core/events';
 import { NAV_INSET_VAR, RAIL_INSET_VAR, activeScreen, button, el, ensureStyles, onDialogChange, onScreenChange } from './dom';
 
 type Notice = Events['ui:notify'];
@@ -246,6 +250,30 @@ export function trimQueue(queue: readonly Notice[], keep = TRIM_KEEP): Notice[] 
   return out;
 }
 
+/** What a toast is de-duplicated by (#1645): its id, or with none its words. */
+export function noticeKey(n: Notice): string {
+  return n.id ?? n.text;
+}
+
+/** Ids of toasts shown that the lane remembers (#1645): plenty for a season's worth of lines. */
+export const SHOWN_IDS_KEPT = 200;
+
+/**
+ * Whether `n` would only repeat a toast (#1645): its id was shown already, or a queued
+ * toast has its key. An Undo or a match's own toast is never a repeat.
+ */
+export function repeatsNotice(n: Notice, queued: readonly Notice[], shownIds: ReadonlySet<string>): boolean {
+  if (isActionToast(n) || n.match === true) return false;
+  if (n.id !== undefined && shownIds.has(n.id)) return true;
+  const key = noticeKey(n);
+  return queued.some(q => !isActionToast(q) && q.match !== true && noticeKey(q) === key);
+}
+
+/** Whether `n` is about something already settled (#1645), so its toast should go unseen. */
+export function noticeGone(n: Notice, settled: ((about: NoticeSubject) => boolean) | undefined): boolean {
+  return n.about !== undefined && settled !== undefined && settled(n.about);
+}
+
 /** The counter on the toast in view: how many wait behind it. */
 export function queueBadge(queued: number): string {
   return queued > 0 ? `+${queued}` : '';
@@ -255,8 +283,9 @@ export function queueBadge(queued: number): string {
  * Mount the toast lane in `root` and show 'ui:notify' through it. `advancing` says
  * whether a multi-week run is under way (the club's advanceInProgress; the lab has none).
  * The returned setter lets settlement hand off its hold to the receipt without showing the lane in between.
+ * `settled` says whether a notice's subject is settled (#1645); without it none is.
  */
-export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean } = {}):
+export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean; settled?: (about: NoticeSubject) => boolean } = {}):
   (source: WeekStartHold, hold: boolean) => void {
   ensureStyles();
   // Every queued toast is a child; only the first shows (#45: announced without stealing focus).
@@ -270,6 +299,13 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   let last = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
   const weekStartHolds = new Set<WeekStartHold>();
+  /** Ids already shown, oldest first (#1645). */
+  const shownIds = new Set<string>();
+  const remember = (n: Notice | undefined): void => {
+    if (n?.id === undefined || shownIds.has(n.id)) return;
+    shownIds.add(n.id);
+    if (shownIds.size > SHOWN_IDS_KEPT) shownIds.delete(shownIds.values().next().value!);
+  };
 
   const matchOn = (): boolean => document.body.classList.contains(MATCH_ON_CLASS);
   const visible = (sel: string): boolean => {
@@ -392,10 +428,16 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   };
 
   const render = (): void => {
+    // A queued toast whose subject is settled goes, the one in view too (#1645).
+    for (const t of [...lane.children]) {
+      const n = notices.get(t);
+      if (n && noticeGone(n, opts.settled)) t.remove();
+    }
     const first = lane.firstElementChild;
     if (first !== shown) {
       shown = first;
       const n = first ? notices.get(first) : undefined;
+      remember(n);
       left = n ? toastMs(n, lane.childElementCount - 1) : 0;
       total = left;
       first?.classList.add('nrl-toast-in');
@@ -512,9 +554,12 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   };
 
   let waiting: Notice[] = [];
+  /** Every notice queued: in the lane and waiting for the club. */
+  const queued = (): Notice[] => [...[...lane.children].map(t => notices.get(t)).filter((q): q is Notice => q !== undefined), ...waiting];
   bus.on('ui:notify', (n) => {
     if (n.quiet) return; // already on screen (the season review, N14)
     if (n.action && matchOn()) return; // its offer ended with the kick-off (#370)
+    if (noticeGone(n, opts.settled) || repeatsNotice(n, queued(), shownIds)) return; // said already, or settled (#1645)
     if (toastWaits(n, matchOn())) {
       waiting.push(n);
       if (waiting.length > TOAST_CAP) waiting = trimQueue(waiting);
@@ -575,7 +620,7 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
     }
     const due = waiting;
     waiting = [];
-    for (const n of due) show(n);
+    for (const n of due) if (!noticeGone(n, opts.settled)) show(n);
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   return (source, hold) => {

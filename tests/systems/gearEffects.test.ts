@@ -103,7 +103,7 @@ describe('Stage 4 club effects', () => {
         expiresAt: state.week + 1, subjectId: p.id, subjectName: p.name };
       return resolveEvent({ ...state, eventDeck: { ...state.eventDeck, pending: [event] } }, event.id, 1, state.week)!;
     };
-    expect(resolve().banned).toEqual({ name: p.name, weeks: 1 });
+    expect(resolve().banned).toEqual({ playerId: p.id, name: p.name, weeks: 1 });
     playSlot();
     const result = resolve();
     expect(result.banned).toBeUndefined();

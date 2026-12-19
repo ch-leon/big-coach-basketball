@@ -186,9 +186,10 @@ export function missionLapseText(offer: MissionOffer): string {
 /** One News line and toast for each offer that turned up or lapsed, with the career on `state`. */
 export function missionOfferNotices(state: GameState, changes: Pick<MissionOfferChanges, 'posted' | 'lapsed'>): Events['ui:notify'][] {
   return [
-    ...changes.lapsed.map(o => ({ text: missionLapseText(o), kind: 'info' as const })),
+    // An id per offer (#1645): one lapse toast however often it is said; a fresh offer is a fresh id.
+    ...changes.lapsed.map(o => ({ text: missionLapseText(o), kind: 'info' as const, id: `mission-lapse:${o.missionId}:${o.offeredAt}` })),
     ...changes.posted.map(o => ({
-      text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const,
+      text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const, id: `mission-offer:${o.missionId}:${o.offeredAt}`,
       missionOffer: { missionId: o.missionId, offeredAt: o.offeredAt },
     })),
   ];

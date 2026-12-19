@@ -127,6 +127,8 @@ export interface Events {
    * rest. `ms`: how long its toast stays in view, when not the default for its length.
    * `action` (#370): a button in the toast (the 5-second Undo). Such a toast jumps the
    * queue, keeps its `ms` and closes only on its ✕ or its timer; `enabled` false hides the button.
+   * `id` (#1645): the message's own id; the toast lane shows one toast per id, once.
+   * `about` (#1645): what it is about, so a toast still queued goes once that is settled.
    */
   'ui:openScreen': { id: string };
   'ui:notify': {
@@ -135,12 +137,21 @@ export interface Events {
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;
     miniMissionKey?: string;
+    id?: string;
+    about?: NoticeSubject;
   };
   /** Local licence has both durable receipts (#1327). */
   'commercial:clubReady': undefined;
   /** A demo blocked an advance (#362). */
   'commercial:demoEnded': { season: number; week: number };
 }
+
+/**
+ * What a notice is about (#1645): a decision card (its pending id) or a player's ban
+ * (his id). Plain data, so it rides in a system's news; the toast lane asks whether
+ * it is settled (answered or gone, ban served) before it shows the toast.
+ */
+export type NoticeSubject = { decision: string } | { ban: string };
 
 export type EventName = keyof Events;
 

@@ -8,7 +8,7 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 // drawing cards never moves the main rngSeed and never reshuffles a match.
 // The store commits the outcome, cash and books together. News follows the commit.
 import { getState, setState, type ActiveModifier, type EventDeckState, type GameState, type PendingEvent, type Player, type RivalClub } from '../core/state';
-import { bus } from '../core/events';
+import { bus, type NoticeSubject } from '../core/events';
 import { miniMissionSheetsForDraw, recordLeagueMiniMissionDraw, registerLeagueRolloverHook, registerSeasonHook, registerTickHook, TICK_ORDER, weekHeld } from '../core/time';
 import { overallRating } from '../data/player';
 import type { MiniMissionDraw } from '../data/miniMissions';
@@ -487,11 +487,11 @@ function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.mi
 export interface Applied {
   state: GameState;
   money: { amount: number; reason: string; booked?: boolean }[];
-  news: { text: string; kind: 'info' | 'success' | 'danger'; from?: 'coach'; miniMissionKey?: string }[];
+  news: { text: string; kind: 'info' | 'success' | 'danger'; from?: 'coach'; miniMissionKey?: string; id?: string; about?: NoticeSubject }[];
   /** Why the choice couldn't go ahead (replaces its outcome line), e.g. a signing that fell through. */
   failed?: string;
   /** A ban this call actually wrote, so a chance can name the weeks. */
-  banned?: { name: string; weeks: number };
+  banned?: { name: string; weeks: number; playerId: string };
   /** A direct ban changed by gear, so the choice summary uses the actual ruling. */
   mouthguardUsed?: true;
   /** Each chance's roll in order, true for a hit, so the outcome says only what happened (#346). */
@@ -641,7 +641,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
           const result = granted.weeks === 0 ? 'The charge didn’t stick.' : 'One week off the new ban.';
           news.push({ text: `${granted.mouthguard} did ${put.name} a favour. ${result}`, kind: 'info', from: 'coach' });
         }
-        if (put.applied && put.name) banned = { name: put.name, weeks: put.standing };
+        if (put.applied && put.name && ctx.subjectId) banned = { name: put.name, weeks: put.standing, playerId: ctx.subjectId };
         break;
       }
       case 'boardPatience': s = { ...s, boardPatience: clampPatience(s.boardPatience + e.amount) }; break;
@@ -692,7 +692,7 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
         const also = costs.length > 0 ? ` Also: ${costs.join(', ')}.` : '';
         if (inner.banned) {
           const { weeks } = inner.banned;
-          news.push({ text: `${story}${story ? ' ' : ''}Out ${weeks} ${weeks === 1 ? 'week' : 'weeks'}.${also}`.trim(), kind: 'danger' });
+          news.push({ text: `${story}${story ? ' ' : ''}Out ${weeks} ${weeks === 1 ? 'week' : 'weeks'}.${also}`.trim(), kind: 'danger', about: { ban: inner.banned.playerId } });
         } else if (e.hit.some((h) => h.kind === 'suspend')) {
           news.push({ text: `${subjectName ?? 'A player'} was in the news, but the charge didn't stick.${also}`, kind: 'info' });
         } else if (story || also) {
@@ -776,6 +776,10 @@ export function resolveEvent(state: GameState, eventId: string, index: number, n
   applied.news.unshift({
     text: `${auto ? 'No answer, so: ' : ''}${text}${fee || outcomeTail(describedEffects, applied.rolls)}`,
     kind: 'info',
+    // One toast per answer, and a ban's ("will sit out a week") goes unseen once it is served (#1645).
+    id: `event:${ev.id}`,
+    // The man actually banned: a chance hit can pick someone other than the card's subject.
+    ...(applied.banned ? { about: { ban: applied.banned.playerId } } : {}),
   });
   return applied;
 }
@@ -896,7 +900,7 @@ export function eventsTick(state: GameState, sheets = state.miniMissions?.sheets
       cooldowns: { ...deck.cooldowns, [card.id]: now + card.cooldown },
       drawnSeason: { ...deck.drawnSeason, [card.id]: s.season },
     };
-    news.push({ text: `Decision needed: ${card.title}. Open the ✉ inbox to choose.`, kind: 'info' });
+    news.push({ text: `Decision needed: ${card.title}. Open the ✉ inbox to choose.`, kind: 'info', id: `decision:${drawn.id}`, about: { decision: drawn.id } });
   }
   return { state: { ...s, eventDeck: deck }, money, news, drawn,
     ...(decision?.miniMissionDraw ? { miniMissionDraw: decision.miniMissionDraw } : {}) };
@@ -1081,6 +1085,6 @@ function offerSeasonCards(s: GameState): void {
     const text = deckWaitsForLeagueChoice(next)
       ? `Decision waiting: ${card.title}. Answer it once next season's league is confirmed.`
       : `Decision needed: ${card.title}. Open the ✉ inbox to choose.`;
-    bus.emit('ui:notify', { text, kind: 'info' });
+    bus.emit('ui:notify', { text, kind: 'info', id: `decision:${ev.id}`, about: { decision: ev.id } });
   }
 }

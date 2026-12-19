@@ -34,6 +34,7 @@ import { createNav, TAB_HOLDS } from './ui/nav';
 import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
+import { noticeSettled } from './systems/noticeSubjects';
 import { getCurrentFixture, initLeague } from './systems/fixtures';
 import { registerGameSystems } from './systems/registerGameSystems';
 import { uiScreenLockReason } from './labs/screenOverride';
@@ -176,7 +177,7 @@ async function boot(): Promise<void> {
     },
   });
   installBack();
-  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress });
+  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress, settled: (about) => noticeSettled(getState(), about) });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();

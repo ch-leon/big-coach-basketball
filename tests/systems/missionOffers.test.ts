@@ -267,8 +267,8 @@ describe('News lines', () => {
     expect(missionOfferText(s, { ...bus, why: 'random' })).toMatch(/^Two Weeks on the Bush Bus: A bush club wants one of ours/);
     expect(missionLapseText(roundabout)).toBe('Open the New Roundabout has lapsed. The roundabout opened itself. Nobody noticed.');
     expect(missionOfferNotices(s, { posted: [bus], lapsed: [roundabout] })).toEqual([
-      { text: missionLapseText(roundabout), kind: 'info' },
-      { text: missionOfferText(s, bus), kind: 'info', from: 'coach',
+      { text: missionLapseText(roundabout), kind: 'info', id: 'mission-lapse:roundabout:8' },
+      { text: missionOfferText(s, bus), kind: 'info', from: 'coach', id: 'mission-offer:bushBus:8',
         missionOffer: { missionId: bus.missionId, offeredAt: bus.offeredAt } },
     ]);
   });

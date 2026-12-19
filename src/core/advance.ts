@@ -71,12 +71,10 @@ function playerFixturePending(): boolean {
   return fixture !== undefined && !fixture.result;
 }
 
-/** Titles of event cards that appeared during the week (#75). */
-function newCards(before: GameState, after: GameState): string[] {
+/** Event cards that appeared during the week (#75). */
+function newCards(before: GameState, after: GameState): GameState['eventDeck']['pending'] {
   const had = new Set(before.eventDeck.pending.map((e) => e.id));
-  return after.eventDeck.pending
-    .filter((e) => !had.has(e.id))
-    .map((e) => cardById(e.cardId)?.title ?? 'club event');
+  return after.eventDeck.pending.filter((e) => !had.has(e.id));
 }
 
 /**
@@ -135,6 +133,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
     bus.emit('ui:notify', {
       text: `Stopped after ${weeks}: ${run.stop.text}`,
       kind: stopToastKind(run.stop.kind),
+      ...('about' in run.stop && run.stop.about ? { about: run.stop.about } : {}),
     });
   }
   return run;
@@ -240,15 +239,16 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
           return {weeksPlayed, stop: {kind: 'target', text: `Advanced ${targetLabel(target)}.`}};
         return {weeksPlayed, stop: {kind: 'choice-required', text: 'Choose a league for next season before advancing.'}};
       }
+      const drawn = newCards(before, after);
       const post = postWeekStop({
         injuredStarters: newlyInjuredStarters(before.squad, after.squad, overallRating, new Set(before.lineup.starters.filter((id): id is string => id !== null))),
         contractAlerts: contractAlerts(before.squad.map(p => contractActionView(before, p)), after.squad.map(p => contractActionView(after, p))),
         moneyBefore: before.money,
         moneyAfter: after.money,
         forcedSales,
-        newDecisions: newCards(before, after),
+        newDecisions: drawn.map((e) => cardById(e.cardId)?.title ?? 'club event'),
       });
-      if (post) return { weeksPlayed, stop: post };
+      if (post) return { weeksPlayed, stop: post.kind === 'decision' && drawn[0] ? { ...post, about: { decision: drawn[0].id } } : post };
 
       if (targetReached(target, {
         weeksPlayed,
