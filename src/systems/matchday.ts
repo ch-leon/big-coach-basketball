@@ -1,3 +1,4 @@
+import { settleOldBoysDay } from './oldBoysDay';
 import { samePreparation } from '../data/roguelitePreparations';
 import { recordCard, withLastMatch } from './cardWeek';
 import { cardFor } from '../data/rogueliteDeck';
@@ -280,12 +281,17 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   // The first actual result carries the receipt through the normal interval
   // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.
   const reunion = firstReunion(before, fixture);
-  commitMatchState(withAcademy, {
+  const withGrant = settleOldBoysDay(withAcademy, fixture, playedIds);
+  commitMatchState(withGrant, {
     ...(reunion ? { prologue: { ...before.prologue!, reunion: reunion.id } } : {}),
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
       ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before)),
+  });
+  if (withGrant.money !== withAcademy.money) bus.emit('money:changed', {
+    delta: withGrant.money - withAcademy.money, reason: 'Old Boys’ Day wage grant', booked: true, balance: withGrant.money,
+    stamp: { season: before.season, week: before.week },
   });
   if (getState().cardWeek) {
     const used = new Set(sim.benchPlayed);

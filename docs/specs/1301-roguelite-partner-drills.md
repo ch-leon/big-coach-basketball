@@ -1,7 +1,7 @@
 # Roguelite partner drills
 
 Decision of 2026-12-12, implemented for [#1301](https://github.com/ch-leon/nrl-sim/issues/1301).
-Deck release 10 adds six common, single-use training options at weight 3 each in ordinary match picks. They use the Matchday family. They never enter an opening pack, library, staff gift or Decree pick.
+Deck release 10 adds six common, single-use training options at weight 3 each in ordinary match picks, capped at 9 across all eligible partner drills. They use the Matchday family. They never enter an opening pack, library, staff gift or Decree pick.
 
 | Card | First role | Partner |
 | --- | --- | --- |

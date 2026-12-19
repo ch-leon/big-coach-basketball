@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Six ways to fund a club.** Compare the full cost, contribution and amount due for facilities, plays and player deals, or back a veteran to start. The new Roguelite catalogue now contains 120 definitions across all sources. [#1303](https://github.com/ch-leon/nrl-sim/issues/1303)
+
 - **Prepare for a single match.** Inspect both sides of six new tactical trades, then stage one for the next eligible kick-off. A lost starter or changed tactic can put it on hold. [#1302](https://github.com/ch-leon/nrl-sim/issues/1302)
 
 - **Train a pair.** Choose two eligible players, check their ceilings and see the cost to a mentor before training. Six partner drills can appear in a weekly pick. [#1301](https://github.com/ch-leon/nrl-sim/issues/1301)

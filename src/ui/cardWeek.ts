@@ -4,7 +4,7 @@ import { getState, setState, type CardOffer, type GameState, type Player, type P
 import { advanceInProgress } from '../core/advance';
 import { saveIfChanged } from '../core/save';
 import { cardFor } from '../data/rogueliteDeck';
-import { CARD_RECOVERY, CARD_WEEK, type CardKind } from '../data/cards';
+import { CARD_RECOVERY, CARD_WEEK, holdsSeparateCopies, type CardKind } from '../data/cards';
 import { overallRating } from '../data/player';
 import { ROMAN, TRAITS } from '../data/traits';
 import { captureCardSession, rerollCost, rerollPick, rerollRefusal, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, pickBlocked, playChosenCard, playPickCard, preferredCardOffer, unshownCardOffer, type CardFaceView } from '../systems/cardWeek';
@@ -12,7 +12,7 @@ import { POSITION_SHORT } from '../systems/lineup';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
-import { CARD_FAMILY_COLOURS, cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardView } from './cards';
+import { CARD_FAMILY_COLOURS, cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardPrice, type CardView } from './cards';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { isTutorialActive } from './tutorial';
 import { openCardPlayReview } from './cardPlayReview';
@@ -143,6 +143,7 @@ const CARD_PROMISE: Record<CardKind, string> = {
   capBoost: '',
   training: 'On one player',
   partnerDrill: 'Permanent gains',
+  clubExpense: 'One expense',
   booster: 'Next match',
   preparation: 'One game',
   cash: '',
@@ -157,6 +158,13 @@ export function cardWeekPlayer(
     portraitSrc: portraitDataUrl(player, TRAINING_KIT),
     ...(cardName ? { cardName } : {}),
   };
+}
+
+export function cardActionPrice(face: CardFaceView): CardPrice {
+  if (!face.expenses) return { kind: 'cash', amount: face.price };
+  if (!face.expenses.length) return [];
+  if (face.expenses[0]!.status === 'pending') return { kind: 'noUpfront' };
+  return { kind: 'cash', amount: face.price, from: face.expenses.some(option => option.due !== face.price) };
 }
 
 export function cardWeekFaceView(face: CardFaceView, refusal: string | null = face.refusal): CardView {
@@ -180,10 +188,10 @@ export function cardWeekFaceView(face: CardFaceView, refusal: string | null = fa
   if (face.specialist) {
     // The player's frame follows his stars. Quote the actual card tier and full price separately.
     facts.push([`${tier[0]!.toUpperCase() + tier.slice(1)} fee · ${fmtMoney(price)}`]);
-  } else if (price >= 1000 && (price % 100 !== 0 || price >= 1_000_000)) {
+  } else if (!face.expenses && price >= 1000 && (price % 100 !== 0 || price >= 1_000_000)) {
     facts.push([`${fmtMoney(price)} to play`]);
   }
-  const hasLevel = !['decree', 'recovery', 'blueprint', 'capBoost', 'training', 'sponsor', 'partnerDrill', 'preparation'].includes(kind);
+  const hasLevel = kind !== 'decree' && kind !== 'blueprint' && !holdsSeparateCopies(kind);
   const upgrading = face.upgrade && face.level > 1 && face.refusal !== 'That card is already Level III.';
   return {
     family, type, tier, title: hasPlayerFrame ? player.name : title,
@@ -198,7 +206,7 @@ export function cardWeekFaceView(face: CardFaceView, refusal: string | null = fa
     ...(face.specialist && player ? { description: [player.position, effect, ...facts.flat().map(f =>
       typeof f === 'string' ? f : f.kind === 'pill' ? f.text : '')].join('. ') } : {}),
     promise: face.specialist && !face.floor ? 'Upgrade' : CARD_PROMISE[kind],
-    price: { kind: 'cash', amount: price },
+    price: cardActionPrice(face),
     ...(refusal ? { availability: { kind: 'refused', reason: refusal } } : {}),
   };
 }
@@ -478,7 +486,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       const reasons = new Set(face ? [face.takeRefusal, ...(!decree ? [face.refusal] : [])] : []);
       if (full) reasons.add('Hand full. Play or discard a card first.');
       detail.replaceChildren(...(face ? [el('strong', {}, face.player?.name ?? face.title),
-        priceBadge({ kind: 'cash', amount: face.price }, 'long')]
+        priceBadge(cardActionPrice(face), 'long')]
         : [el('span', { class: 'nrl-card-hint', text: noSelection })]));
       for (const reason of reasons) if (reason) detail.append(cardProblem(reason));
       actions.replaceChildren();
@@ -507,7 +515,7 @@ export function openCardPick(grant?: number): HTMLElement | null {
       if (!decree) {
         const play = cardAction('Play now', () => {
           if (!face) return;
-          if (face.targets || face.drillPairs || face.preparation || face.kind === 'player') review(face);
+          if (face.targets || face.drillPairs || face.preparation || face.expenses || face.kind === 'player') review(face);
           else choose(face.index, true, undefined, face.selectionKey);
         }, face ? face.refusal : noSelection);
         if (face) {

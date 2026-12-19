@@ -14,6 +14,9 @@ import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
 import { captureCardSession, activeCard, cancelPreparation, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
 import { foundingPartnerships } from '../../systems/foundingPartnerships';
 import { partnershipHint } from '../foundingPartnerships';
+import { expenseSummary } from '../../systems/clubExpenses';
+import { nextWageQuote, pendingOldBoysDay } from '../../systems/oldBoysDay';
+import { fmtMoney } from '../../utils/money';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
@@ -98,7 +101,10 @@ function historyLine(state: GameState, entry: CardHistoryEntry): string {
     : `Week ${entry.week}`;
   const action = entry.action ?? (entry.cardId === 'pass' ? 'pass' : 'take');
   const card = ['take', 'play', 'discard'].includes(action) ? ` ${cardFor(state, entry.cardId)?.title ?? entry.cardId}` : '';
-  return `Season ${entry.season} · ${date} · ${entry.cardId === 'decree-pick' ? 'Decree pick expired' : HISTORY_ACTION[action]}${card}`;
+  const r = entry.expense;
+  const receipt = r && cardFor(state, entry.cardId)?.kind === 'clubExpense'
+    ? ` · ${expenseSummary(r)} · Normal ${fmtMoney(r.normal)} · Other discounts ${fmtMoney(r.otherDiscount)} · Max ${fmtMoney(r.limit)}` : '';
+  return `Season ${entry.season} · ${date} · ${entry.cardId === 'decree-pick' ? 'Decree pick expired' : HISTORY_ACTION[action]}${card}${receipt}`;
 }
 
 function inPlayBoosters(state: GameState): { title: string; detail: string }[] {
@@ -265,6 +271,13 @@ export function openInPlaySheet(): HTMLElement | null {
         family: sponsorDef.family, type: sponsorDef.type, tier: sponsorDef.tier, title: sponsorDef.title,
         effect: sponsorProgressLine(state, false)!, price: { kind: 'pays', amount: sponsor.payout },
       })));
+    }
+    if (pendingOldBoysDay(state)) {
+      const next = nextWageQuote(state);
+      active.push(el('p', { class: 'nrl-in-play-boost', attrs: { 'data-active-old-boys': '' } },
+        el('strong', { text: 'Old Boys’ Day' }), next
+          ? ` · ${expenseSummary(next)} Estimated grant ${fmtMoney(next.saving)}.`
+          : ' · Waiting for your next played League fixture. Expires this season.'));
     }
     active.push(...inPlayBoosters(state).map(({ title, detail }) => el('p', { class: 'nrl-in-play-boost', attrs: { 'data-active-booster': '' } },
       el('strong', { text: title }), ` · ${detail}`)));

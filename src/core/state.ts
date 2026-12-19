@@ -462,7 +462,7 @@ export type OfferedCard = { fromClubId?: string; staffSource?: StaffCardSource }
   | { cardId: string; kind: 'player' | 'dilemma'; player: Player; salary: number; replacesId?: string; replacesName?: string }
   | { cardId: string; kind: 'staff'; name: string }
   | { cardId: string; kind: 'setPlay'; playId: import('../data/plays').PlayId }
-  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' | 'partnerDrill' | 'preparation' }
+  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' | 'partnerDrill' | 'preparation' | 'clubExpense' }
   | { cardId: string; kind: 'recovery' });
 
 /** The remaining cards in a pick and when they were drawn. */
@@ -498,6 +498,7 @@ export type ActiveCard =
   | { cardId: string; kind: 'decree'; level: 1; season: number; week: number };
 
 export interface CardHistoryEntry {
+  expense?: import('../data/clubExpenses').ExpenseReceipt;
   cardId: string;
   season: number;
   week: number;

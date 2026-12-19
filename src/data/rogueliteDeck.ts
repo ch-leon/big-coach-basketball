@@ -84,6 +84,7 @@ const groupBudget = totals(CARDS);
 // missing cards' chances when only one or two options are legal.
 groupBudget.set('partnerDrill', 9);
 groupBudget.set('preparation', 9);
+groupBudget.set('clubExpense', 9);
 export function drawWeights(version: number, pool: readonly CardDef[]): ReadonlyMap<CardDef, number> | undefined {
   // The base path uses the literal weights and exactly the same arithmetic.
   if (!version) return undefined;

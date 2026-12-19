@@ -231,8 +231,14 @@ export const SPONSOR_CARDS: readonly SponsorCardDef[] = ([
 }));
 
 export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef | SponsorCardDef
-  | import('./partnerDrills').PartnerDrillCardDef | PreparationCardDef;
+  | import('./partnerDrills').PartnerDrillCardDef | PreparationCardDef | import('./clubExpenses').ClubExpenseCardDef;
 export type CardKind = CardDef['kind'];
+
+/** Keep hand stacking, saved levels and the upgrade marks on a face consistent. */
+export function holdsSeparateCopies(kind: unknown): boolean {
+  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor'
+    || kind === 'partnerDrill' || kind === 'preparation' || kind === 'clubExpense';
+}
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
   { id: 'fatigueWipe', kind: 'recovery', family: 'Matchday', type: 'Fatigue relief', title: 'Fatigue wipe', tier: 'common', weight: CARD_RECOVERY.WEIGHT.fatigueWipe },

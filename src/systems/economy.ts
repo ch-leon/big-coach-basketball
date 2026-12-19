@@ -321,7 +321,7 @@ const MODIFIER_LABELS = new Set(EVENT_CARDS.flatMap((c) => c.choices.flatMap((ch
 export function classifyReason(reason: string): FinanceLine {
   // An Undo (#370) books against the line it reverses, so the season nets to zero.
   if (reason.startsWith('undo:')) return classifyReason(reason.slice(5));
-  if (reason === 'wages' || reason === 'Tight ship wage saving') return 'wages';
+  if (reason === 'wages' || reason === 'Tight ship wage saving' || reason === 'Old Boys’ Day wage grant') return 'wages';
   if (reason === 'upkeep') return 'upkeep';
   if (reason === 'overhead') return 'overhead';
   if (reason === 'sponsor') return 'sponsor';

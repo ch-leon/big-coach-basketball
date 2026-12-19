@@ -166,3 +166,21 @@ season. A played match consumes the staged card once, even after a reload.
 The [tuning reference](BAK-208-tuning.md) lists all six exchanges. The
 projected and accepted sheets use the same capped calculation, with the
 adopted Decree and equipped plays taken into account.
+
+## Release 12 · Club expenses
+
+[Six club expense cards](1303-roguelite-club-expenses.md) share up to nine
+weekly draw points. The review shows what the club buys and pays. Old Boys’
+Day waits for a veteran to start a played League match and uses the current
+weekly wage calculation. It introduces no new wage debit.
+
+| Release | Total IDs | Founding and library pool | Weekly pool | Season Decrees |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 55 | 37 | 49 | 6 |
+| 3 | 70 | 48 | 60 | 10 |
+| 7 | 90 | 67 | 80 | 10 |
+| 12 | 120 | 67 | 106 | 14 |
+
+The opening draws a subset of weekly definitions. Each ID counts once.
+Eligibility reduces the pool in an individual save. Delivery copies, levels,
+the special Finn reward and different player faces do not increase the count.

@@ -41,9 +41,11 @@ import { individualChallengeOwnerProblem } from '../systems/individualChallengeE
 import type { RunningCamp } from '../data/playerAssignments';
 import { assignmentOwnerProblem } from '../systems/assignmentEvidence';
 import { competitionInstanceId, validateCompetitions } from '../data/competition';
+import { CLUB_EXPENSES, contribution } from '../data/clubExpenses';
+import { isLeagueMatch, ownLeague, ownsFixture, playedResult } from '../systems/sponsorFixture';
 import { FINANCE_TIERS, tierForRank } from '../data/financeRules';
 import { canonicalLeagueJson, validateLeagueHistory } from '../data/leagueCareer';
-import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_SPONSOR, CARD_WEEK, RECOVERY_CARD_SAVE_VERSION, SPONSOR_CARD_SAVE_VERSION, STAFF_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, WEEKLY_FATIGUE, coachedPlayCardId } from '../data/cards';
+import { holdsSeparateCopies, BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_SPONSOR, CARD_WEEK, RECOVERY_CARD_SAVE_VERSION, SPONSOR_CARD_SAVE_VERSION, STAFF_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, WEEKLY_FATIGUE, coachedPlayCardId } from '../data/cards';
 
 export interface SaveRepair { field: string; problem: string; repair: string; rationale: string; notification: string }
 export const REPAIR_NOTICE = 'Career lineup repaired. The original save has been kept in recovery.';
@@ -301,6 +303,35 @@ function isActiveCard(v: unknown, version: number, deck: number): boolean {
   }
 }
 
+function validExpenseHistory(rows: Record<string, unknown>[], deck: number): boolean {
+  if (deck < 12) return rows.every(row => row.expense === undefined);
+  let pending = false;
+  const fixtures = new Set<string>();
+  for (const row of rows) {
+    const r = row.expense;
+    const def = row.action === 'play' && CLUB_EXPENSES.find(card => card.id === row.cardId);
+    if (!def) {
+      if (r !== undefined) return false;
+      continue;
+    }
+    if (!record(r) || !text(r.targetId) || !text(r.label) || !integer(r.limit, 1)
+      || !Object.values(FINANCE_TIERS).some(tier => tier.matchBase === r.limit)
+      || !integer(r.normal, 1, Number.MAX_SAFE_INTEGER) || !integer(r.otherDiscount, 0, r.normal)
+      || !integer(r.saving, 0, r.limit) || !integer(r.due)) return false;
+    const net = r.normal - r.otherDiscount;
+    const saving = contribution(net, def.percent, r.limit);
+    if (def.id === 'oldBoysDay') {
+      if (!saving || r.due !== 0 || !integer(r.fixtureSlot, row.week as number) || !oneOf(r.status, ['pending', 'granted', 'missed', 'expired'])
+        || r.saving !== (r.status === 'missed' || r.status === 'expired' ? 0 : saving)) return false;
+      const key = `${row.season}:${r.targetId}`;
+      if (fixtures.has(key) || r.status === 'pending' && pending) return false;
+      fixtures.add(key);
+      pending ||= r.status === 'pending';
+    } else if (r.status !== 'spent' || r.fixtureSlot !== undefined || !saving || r.saving !== saving || !r.due || r.due !== net - saving) return false;
+  }
+  return true;
+}
+
 export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0): boolean {
   if (!cardWeekCommon(v, deck) || !integer(v.starterLeft, 0, CARD_WEEK.STARTER_PICKS) || !integer(v.owed, 0, CARD_WEEK.MAX_OWED)) return false;
   if (v.sponsorDeal !== undefined) {
@@ -378,15 +409,14 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
   }
   if (!Array.isArray(v.hand) || v.hand.length > CARD_WEEK.HAND_CAP || !v.hand.every(h => record(h) && isOfferedCard(h.offered, version, deck)
     && record(h.offered) && h.offered.kind !== 'decree' && h.cardId === h.offered.cardId && integer(h.level, 1, 3)
-    && ((h.offered.kind !== 'recovery' && h.offered.kind !== 'blueprint' && h.offered.kind !== 'capBoost'
-      && h.offered.kind !== 'training' && h.offered.kind !== 'sponsor' && h.offered.kind !== 'partnerDrill'
-      && h.offered.kind !== 'preparation' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
+    && ((!holdsSeparateCopies(h.offered.kind) && h.offered.kind !== 'blueprint' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
     && integer(h.gotSeason, 1) && integer(h.gotWeek, 1))) return false;
   if (v.hand.filter(h => h.offered.kind === 'recovery').length > CARD_RECOVERY.HAND_CAP) return false;
   if (!unique(v.hand.filter(h => h.offered.kind === 'blueprint').map(h => h.cardId))) return false;
   if (!unique(v.hand.filter(h => h.offered.kind === 'booster').map(h => h.cardId))) return false;
   if (!Array.isArray(v.history) || !v.history.every(h => h.action === undefined || (oneOf(h.action, ['take', 'pass', 'expire', 'discard', 'play', 'reroll'])
     && (h.action !== 'pass' || h.cardId === CARD_PASS) && (h.action !== 'expire' || oneOf(h.cardId, ['expired', 'decree-pick']))))) return false;
+  if (!validExpenseHistory(v.history, deck)) return false;
   if (!Array.isArray(v.cardTraits) || !v.cardTraits.every(t => t.level === undefined || integer(t.level, 1, 3))) return false;
   if (!Array.isArray(v.active) || !v.active.every(card => isActiveCard(card, version, deck))) return false;
   if (!cardDate(v.rerolls) || !integer(v.rerolls.count)) return false;
@@ -431,6 +461,7 @@ function isOfferedCard(c: unknown, version: number, deck: number): boolean {
     case 'blueprint': return version >= BLUEPRINT_SAVE_VERSION;
     case 'capBoost': return version >= CAP_BOOST_SAVE_VERSION;
     case 'partnerDrill': return deck >= 10;
+    case 'clubExpense': return deck >= 12;
     case 'training': return version >= TRAINING_CARD_SAVE_VERSION;
     case 'booster': return version >= BOOSTER_CARD_SAVE_VERSION;
     case 'sponsor': return version >= SPONSOR_CARD_SAVE_VERSION;
@@ -774,6 +805,19 @@ function validRogueliteSponsorTerms(state: GameState): boolean {
     && deal.payout === Math.round(FINANCE_TIERS[matchIncomeTier(state)].matchBase * ROGUELITE_SPONSORS[deal.cardId].payoutMultiple);
 }
 
+function validWagePromise(state: GameState, deck: number): boolean {
+  const pending = deck >= 12 && state.cardWeek?.history.find(row => row.expense?.status === 'pending');
+  if (!pending) return true;
+  const league = ownLeague(state);
+  const target = league?.fixtures.find(f => f.id === pending.expense!.targetId);
+  if (state.competitions?.leagueCareer?.phase !== 'active' || pending.season !== state.season
+    || pending.week > state.week || !league || !target || target.slot == null || target.status === 'pending'
+    || target.slot !== pending.expense!.fixtureSlot || !ownsFixture(state, target) || !isLeagueMatch(league, target)) return false;
+  return !league.fixtures.some(f => f.slot != null && ownsFixture(state, f) && isLeagueMatch(league, f)
+    && ((f.slot > pending.week && f.slot < target.slot! && f.status === 'scheduled')
+      || ((f.slot > pending.week || f.id === target.id) && f.status === 'completed' && f.result && playedResult(f.result))));
+}
+
 /** Validate deck membership before writing a run as well as on import.
  * Untouched ordinary saves stay on their original write path. */
 export function validDeckForWrite(state: GameState): boolean {
@@ -783,14 +827,14 @@ export function validDeckForWrite(state: GameState): boolean {
   if (career?.deckVersion !== undefined) {
     return validRoguelite(career, state as unknown as Record<string, unknown>, state.version)
       && isCardWeek(cw, state.version, career.deckVersion)
-      && validLeagueBench(state) && validRogueliteSponsorTerms(state);
+      && validLeagueBench(state) && validRogueliteSponsorTerms(state) && validWagePromise(state, career.deckVersion);
   }
   const base = (c: { cardId: string }): boolean => expansionAllowed(0, c.cardId);
   if (career && (!career.opening.pack.every(base) || !career.opening.library.every(base))) return false;
   if (!cw) return true;
   return cw.lastLeagueBench === undefined
     && cw.offers.every(o => o.cards.every(base) && o.keptCardIds.every(id => expansionAllowed(0, id)))
-    && cw.hand.every(h => base(h) && base(h.offered)) && cw.active.every(base) && cw.history.every(base)
+    && cw.hand.every(h => base(h) && base(h.offered)) && cw.active.every(base) && cw.history.every(row => !row.expense && base(row))
     && (!cw.sponsorDeal || base(cw.sponsorDeal)) && (!cw.sponsorResult || base(cw.sponsorResult))
     && (!cw.decree || expansionAllowed(0, cw.decree.id));
 }
@@ -949,6 +993,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if (cards?.lastLeagueBench && !validLeagueBench(v as unknown as GameState)) return fail('last League interchange');
     if (cards?.sponsorDeal && (progress.phase !== 'active' || cards.sponsorDeal.season !== v.season)) return fail('sponsor deal season');
     if (!validRogueliteSponsorTerms(v as unknown as GameState)) return fail('sponsor deal terms');
+    if (!validWagePromise(v as unknown as GameState, deck)) return fail('Old Boys’ Day fixture');
     const sponsorResult = cards?.sponsorResult;
     if (sponsorResult && (sponsorResult.season > (v.season as number)
       || sponsorResult.season === v.season && sponsorResult.week > (v.week as number))) return fail('sponsor result date');

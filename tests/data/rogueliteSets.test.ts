@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CARD_PASS, CARDS, cardDefById } from '../../src/data/cards';
+import { CARD_PASS, CARDS, cardDefById, holdsSeparateCopies } from '../../src/data/cards';
 import { deckCardById, deckCards, drawWeights, LATEST_DECK_VERSION } from '../../src/data/rogueliteDeck';
 import { ROGUELITE_SETS, type DeckSource } from '../../src/data/rogueliteSets';
 import { TRAITS } from '../../src/data/traits';
@@ -16,6 +16,7 @@ const rules: Record<string, { target: string; levels: 1 | 3; sources: DeckSource
   decree: { target: 'team sheet', levels: 1, sources: ['decree'] },
   partnerDrill: { target: 'two eligible players', levels: 1, sources: ['match'] },
   preparation: { target: 'named match sheet', levels: 1, sources: ['match'] },
+  clubExpense: { target: 'quoted club transaction', levels: 1, sources: ['match'] },
   sponsor: { target: 'sponsor slot', levels: 1, sources: ['match'] },
 };
 
@@ -33,6 +34,7 @@ it('has permanent, reachable card IDs and valid source, target, face and level p
       const rule = rules[card.kind];
       expect(rule, card.id).toBeDefined();
       expect(rule.target).toBeTruthy();
+      expect(rule.levels, card.id).toBe(card.kind === 'decree' || holdsSeparateCopies(card.kind) ? 1 : 3);
       expect(set.sources.every(s => rule.sources.includes(s))).toBe(true);
       expect(cardDefById(card.id)).toBeUndefined(); // includes legacy migration aliases
       expect(seen.has(card.id), card.id).toBe(false);
@@ -59,7 +61,7 @@ it('has permanent, reachable card IDs and valid source, target, face and level p
 
 it('caps each new weekly family without inflating a scarce option', () => {
   const cards = deckCards(LATEST_DECK_VERSION, 'match');
-  for (const kind of ['partnerDrill', 'preparation']) {
+  for (const kind of ['partnerDrill', 'clubExpense', 'preparation']) {
     const additions = cards.filter(c => c.kind === kind);
     expect(additions).toHaveLength(6);
     const weights = drawWeights(LATEST_DECK_VERSION, cards)!;
@@ -67,4 +69,25 @@ it('caps each new weekly family without inflating a scarce option', () => {
     const first = additions[0]!;
     expect(drawWeights(LATEST_DECK_VERSION, [first])!.get(first)).toBe(first.weight);
   }
+});
+
+it.each([
+  // Release, distinct definitions, founding and library definitions, Decrees
+  [0, 55, 37, 6],
+  [3, 70, 48, 10],
+  [7, 90, 67, 10],
+  [12, 120, 67, 14],
+] as const)('accounts for the entire release %i catalogue without double-counting sources', (release, total, founding, decrees) => {
+  const opening = deckCards(release, 'founding');
+  const library = deckCards(release, 'library');
+  const pool = deckCards(release, 'match');
+  const seasonal = deckCards(release, 'decree');
+  const ids = new Set([...pool, ...seasonal].map(card => card.id));
+  expect(ids.size).toBe(total);
+  expect(pool.length + seasonal.length).toBe(total);
+  expect(seasonal).toHaveLength(decrees);
+  expect(opening).toHaveLength(founding);
+  expect(library).toEqual(opening);
+  expect(opening.every(card => ids.has(card.id))).toBe(true);
+  expect(CARDS.every(card => ids.has(card.id))).toBe(true);
 });

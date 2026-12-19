@@ -2,7 +2,7 @@ import { bus } from '../../core/events';
 import { getState } from '../../core/state';
 import { CARD_WEEK } from '../../data/cards';
 import { captureCardSession, cardHandView, discardHeldCard, pickBlocked, playCard, playChosenCard } from '../../systems/cardWeek';
-import { cardAction, cardFacts, cardProblem, cardTargetRows, cardWeekFaceView, ensureCardStyles, handCountText } from '../cardWeek';
+import { cardAction, cardActionPrice, cardFacts, cardProblem, cardTargetRows, cardWeekFaceView, ensureCardStyles, handCountText } from '../cardWeek';
 import { miniCard, priceBadge } from '../cards';
 import { openCardPlayReview } from '../cardPlayReview';
 import { iceBathsMotion } from '../weeklyFatigue';
@@ -86,7 +86,7 @@ export function openCardHand(): void {
 
     const blocked = pickBlocked(state);
     const play = cardAction('Play', () => {
-      if (face.targets || face.drillPairs || face.preparation || face.kind === 'player') {
+      if (face.targets || face.drillPairs || face.preparation || face.expenses || face.kind === 'player') {
         openCardPlayReview(state, face, id => playCard(state, face.index, id), id => apply('play', id), screen, large);
       } else apply('play');
     }, face.refusal, true);
@@ -96,7 +96,7 @@ export function openCardHand(): void {
     const reason = face.refusal ?? blocked;
     bar.append(el('div', { class: 'nrl-pick-bar-row' },
       el('span', { class: 'nrl-pick-counts', text: handCountText(state) }),
-      el('div', { class: 'nrl-pick-actions' }, priceBadge({ kind: 'cash', amount: face.price }, 'long'), discard, play)),
+      el('div', { class: 'nrl-pick-actions' }, priceBadge(cardActionPrice(face), 'long'), discard, play)),
     ...(reason ? [cardProblem(reason)] : []));
   };
 
