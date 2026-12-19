@@ -98,7 +98,9 @@ export interface CarryOptions {
 export function mountHead(out: PixelBuffer, face: PixelBuffer, at: P, resolution: Resolution) {
   const step = out.w / resolution;
   const block = face.w === 15 ? 4 : 1;
-  const first = face.data.findIndex((byte, i) => i % 4 === 3 && byte !== 0);
+  let pixel = 3;
+  while (pixel < face.data.length && !face.data[pixel]) pixel += 4;
+  const first = pixel < face.data.length ? pixel : -1;
   const top = Math.floor(first / (4 * face.w)) * block;
   const x = Math.round(at[0] / step) * step;
   const safeRow = Math.ceil((2 * step - top) / step);
@@ -117,10 +119,11 @@ export function mountHead(out: PixelBuffer, face: PixelBuffer, at: P, resolution
 
 export function reflected(b: PixelBuffer) {
   const out = new PixelBuffer(b.w, b.h);
-  const from = new Uint32Array(b.data.buffer);
-  const to = new Uint32Array(out.data.buffer);
-  for (let y = 0; y < b.h; y++) {
-    for (let x = 0; x < b.w; x++) to[y * b.w + x] = from[(y + 1) * b.w - 1 - x];
+  const from = b.words ?? new Uint32Array(b.data.slice().buffer);
+  const to = out.words!;
+  for (let row = 0; row < from.length; row += b.w) {
+    let source = row + b.w - 1;
+    for (let i = row; source >= row; i++, source--) to[i] = from[source];
   }
   return out;
 }

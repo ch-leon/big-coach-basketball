@@ -9,6 +9,7 @@ import type { CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
 import { NINES } from '../../../src/match/league/rules';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene, type SkipJob } from '../../../src/match/view/livePlayback';
+import { LiveView } from '../../../src/match/view/liveView';
 import { momentumShapes, momentumWindow, type MomentumEvent } from '../../../src/match/view/momentum';
 import { installLiveMatch, type LiveMatchNative } from '../../../src/native/liveMatch';
 import type { MatchEvent } from '../../../src/sim/events';
@@ -75,6 +76,22 @@ afterEach(() => {
 const options = (seed: number, overrides: Partial<LivePlaybackOptions> = {}): LivePlaybackOptions => ({
   home, away, seed, weather: 'clear', calls: [], speed: 8,
   fixture, goldenPoint: true, overlay: overrides.overlay === undefined ? overlayFor() : overrides.overlay, closeUpDone() {}, ...overrides,
+});
+
+it('stages a kick-off without drawing or advancing the match before the opening frame', () => {
+  const surface = scene();
+  const view = new LiveView(surface);
+  const draw = vi.spyOn(view, 'draw');
+  const pb = new LivePlayback(surface, options(14, { art: { view, onStep() {} }, deferKickoffDraw: true }));
+  try {
+    expect(draw).not.toHaveBeenCalled();
+    pb.drawOpeningFrame();
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(draw.mock.calls[0]![1].tick).toBe(0);
+    expect(pb.recordedEvents).toEqual([]);
+  } finally {
+    pb.destroy();
+  }
 });
 
 function watchUntil(pb: LivePlayback, done: () => boolean) {

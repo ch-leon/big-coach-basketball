@@ -2,6 +2,28 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## Grounds, Missions and League settlement · 19 December 2026
+
+[Draft #1628](https://github.com/ch-leon/nrl-sim/pull/1628) builds on the inbox pass. Use `2aaffa66` as the comparison point after bringing the draft up to date with main. [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) records the timing runs and remaining misses.
+
+- The pitch painter fills the visible part of each row directly. Each grounds character draws 13 poses and reuses the matching pixels to populate the same 28 frames. Phaser takes the finished strip in one upload. A separate comparison against the previous painter matched every pixel of the pitch and all 28 frames for each of 96 sample looks.
+- SEASON ▸ Events combines intermediate Missions changes within a frame and skips duplicate work for unchanged offers. A published Play Week result updates immediately. Changing screens cancels a queued draw. Send and Call Home check that the offer or player still matches the one shown.
+- Scheduled League weeks let the browser handle input between the last match hook and settlement. The continuation checks career ownership and repeats the advance guard if state or validation rules changed. Final-week checks and the existing settlement validation, save and recovery paths stay in place.
+
+On a phone, play at ×1 and ×2, Skip, return to the club and check the mission count, balances, squad and ladder after reload. The multi-week menu and Stop used in the performance test require a build with `VITE_E2E_ADVANCE_PROBE=1` and the end-to-end hooks enabled. Compare repeated `npm run e2e:perf -- --budget` runs of that build separately from ordinary Play Week. The phone check remains open in [#1432](https://github.com/ch-leon/nrl-sim/issues/1432).
+
+## Slower phone investigation · 18 December 2026
+
+[#1626](https://github.com/ch-leon/nrl-sim/issues/1626) tracks the remaining entry and advance pauses. The local reference is `67ef1d02`, Chromium 156.0.8078.79 on Linux, 844 × 390 touch viewport, DPR 2, 4× CPU slowdown. Run `npm run e2e:perf -- --budget` twice in sequence with the same browser. Compare only the same fixture and decisions. The first fixture was Broken Hill Brollys in wind, seed 441270272, and the three short advances covered 2 + 1 + 1 weeks. The two reference runs reached season 2, week 1 with 183,700 and a valid 00:00 to 00:35 sample. They measured 1,145 and 1,092 ms to enter play, 427 and 376 ms blocked at entry and 533 and 465 ms blocked advancing.
+
+A separate CPU profile put the first player and official draw in the longest entry task. During fast-forward, a temporary away lineup could trigger another bus, travelling squad and texture rebuild while the rival round and player fixture were resolving. Toast positioning could also force layout during settlement. The candidate stages kick-off behind the hidden camera, paints legacy judge frames on demand and samples the 88 px sprites with the same colour and coverage rules. Scheduled League advances give the browser time between rival results and the player fixture when the group has no other hold. The grounds keep animating, then rebuild the settled cast on the next frame. Queue changes remain synchronous and toast positioning is batched before paint.
+
+The next pass in [#1628](https://github.com/ch-leon/nrl-sim/pull/1628) targets the end of fast-forward. A profile of `57baa4e0` showed that the inbox could force a layout while updating its badge and the stop notice could measure the same queue several times. The inbox now reads the width reported by ResizeObserver and applies it on the next frame. First display and browsers without an observer still measure directly. Stop notices, hold changes and the final queue trim share a placement pass. Retained notices keep their DOM nodes so a focused Undo stays in place. The save and the stop decision keep their original timing.
+
+A separate Chromium component check at 844 × 390 and 568 × 320, DPR 2, changed the decision count through 0, 1, 12, 0 and 3, including larger text. With six ordinary notices and the stop line, each simulated stop fell from one immediate inbox width read and four immediate toast rectangle reads to zero of either. The settled widths, labels and queue order matched, and taps on Undo and the inbox each fired once. These counts cover the stop handler and trim microtask only. Browser layout still runs before paint. See [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) for full career timings.
+
+Keep profiled timings separate from acceptance runs. Compare the candidate results in #1626 against 1,000 ms to enter play and 300 ms for each maximum block. On a physical phone check a fresh fixture at ×1 and ×2, then reload to compare the week, cash, squad and ladder. Device acceptance remains in [#1432](https://github.com/ch-leon/nrl-sim/issues/1432).
+
 ## Match highlights · 18 December 2026
 
 The [approved match reactions](../plans/2026-12-chibi-art-and-animation.md#exceptional-match-moments) run in the default fixture renderer. With the revision 41 sprint changes, 15 clear-weather samples selected 45 of 480 eligible actions. A separate 18-seed check found 16 exceptional sidesteps or fends in 172 attempts. These counts measure selection, including animations cut short by the next play.

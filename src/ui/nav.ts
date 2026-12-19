@@ -364,27 +364,36 @@ export function createNav(opts: NavOptions = {}): Nav {
   // callback re-lays out the strip (and its own observer) in the same frame, which WebKit
   // reports as a ResizeObserver loop.
   let inboxWidth = '';
-  const publishInboxWidth = (): void => {
+  let inboxFrame: number | null = null;
+  const publishInboxWidth = (width?: number): void => {
     if (typeof document === 'undefined') return;
-    const w = `${inboxBtn.hidden ? 0 : (inboxBtn.offsetWidth || 0) + 8}px`;
+    const w = `${inboxBtn.hidden ? 0 : Math.round(width ?? (inboxBtn.offsetWidth || 0)) + 8}px`;
     if (w === inboxWidth) return;
     inboxWidth = w;
     document.documentElement.style.setProperty('--nrl-inbox-w', w);
   };
   const inboxSize = typeof ResizeObserver === 'undefined' ? null
-    : new ResizeObserver(() => requestAnimationFrame(publishInboxWidth));
-  inboxSize?.observe(inboxBtn);
+    : new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const width = entry.borderBoxSize?.[0]?.inlineSize;
+      if (inboxFrame !== null) cancelAnimationFrame(inboxFrame);
+      inboxFrame = requestAnimationFrame(() => {
+        inboxFrame = null;
+        publishInboxWidth(width);
+      });
+    });
+  inboxSize?.observe(inboxBtn, { box: 'border-box' });
   const gearBox = el('div', { class: 'nrl-gear' }, inboxBtn, gearBtn, gearMenu);
   gearBox.hidden = true;
   const gearItems = new Map<string, HTMLButtonElement>();
 
-  function paintInbox(): void {
+  function paintInbox(measure = !inboxSize): void {
     const v = inboxView(inboxId ? counts.get(inboxId) ?? 0 : 0);
     if (inboxBtn.textContent !== v.text) inboxBtn.textContent = v.text;
     inboxBtn.toggleAttribute('data-inbox-pending', v.pending);
     inboxBtn.setAttribute('aria-label', v.label);
     inboxBtn.title = v.label;
-    publishInboxWidth();
+    if (measure) publishInboxWidth();
   }
 
   function setGear(open: boolean): void {
@@ -468,9 +477,10 @@ export function createNav(opts: NavOptions = {}): Nav {
     }
     gearMenu.replaceChildren(...registry.list().filter((s) => s.gear).map((s) => gearItems.get(s.id)!));
     gearBtn.hidden = gearItems.size === 0;
+    const inboxWasHidden = inboxBtn.hidden;
     inboxBtn.hidden = inboxId === null;
     gearBox.hidden = gearItems.size === 0 && inboxId === null;
-    paintInbox();
+    paintInbox(!inboxSize || inboxWasHidden !== inboxBtn.hidden);
     mark(screenKey());
     paintMoreBadge();
   }
@@ -596,8 +606,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   }
 
   function setBadge(id: string, count: number): void {
-    // Repeated state publications can otherwise force layout just to read
-    // the unchanged inbox width. ResizeObserver handles actual size changes.
+    // Repeated state publications can leave the inbox button as it is.
     if (id === inboxId && counts.get(id) === count) return;
     counts.set(id, count);
     if (id === inboxId) { paintInbox(); return; }
@@ -662,6 +671,7 @@ export function createNav(opts: NavOptions = {}): Nav {
       offWeek();
       tray?.destroy();
       inboxSize?.disconnect();
+      if (inboxFrame !== null) cancelAnimationFrame(inboxFrame);
       setGear(false);
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();

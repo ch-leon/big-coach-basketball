@@ -1,27 +1,55 @@
 import { ink, PixelBuffer } from './ink';
 
+function colourDistance(data: Uint8ClampedArray, i: number, red: number, green: number, blue: number) {
+  return (data[i] - red) ** 2 + 1.5 * (data[i + 1] - green) ** 2 + (data[i + 2] - blue) ** 2;
+}
+
+function reduceHalf(source: PixelBuffer, out: PixelBuffer, words: Uint32Array, target: Uint32Array) {
+  const { data, w } = source;
+  const stride = w * 4;
+  for (let y = 0; y < out.h; y++) {
+    for (let x = 0, i = 2 * y * stride; x < out.w; x++, i += 8) {
+      const j = i + stride;
+      const a = data[i + 3], b = data[i + 7], c = data[j + 3], d = data[j + 7];
+      if (!(a | b | c | d)) continue;
+      if (!(a && b && c && d)) {
+        if (Number(!!a) + Number(!!b) + Number(!!c) + Number(!!d) >= 2) out.set(x, y, ink);
+        continue;
+      }
+      const first = i / 4, next = first + w;
+      const pixel = words[first];
+      if (a === 255 && pixel === words[first + 1] && pixel === words[next] && pixel === words[next + 1]) {
+        target[y * out.w + x] = pixel;
+        continue;
+      }
+      const red = (data[i] + data[i + 4] + data[j] + data[j + 4]) * .25;
+      const green = (data[i + 1] + data[i + 5] + data[j + 1] + data[j + 5]) * .25;
+      const blue = (data[i + 2] + data[i + 6] + data[j + 2] + data[j + 6]) * .25;
+      // Strict comparisons keep the first sample when the distances tie.
+      let chosen = i, best = colourDistance(data, i, red, green, blue);
+      const right = colourDistance(data, i + 4, red, green, blue);
+      if (right < best) { chosen = i + 4; best = right; }
+      const below = colourDistance(data, j, red, green, blue);
+      if (below < best) { chosen = j; best = below; }
+      if (colourDistance(data, j + 4, red, green, blue) < best) chosen = j + 4;
+      if (data[chosen + 3] === 255) target[y * out.w + x] = words[chosen / 4];
+      else out.set(x, y, (data[chosen] << 16) | (data[chosen + 1] << 8) | data[chosen + 2]);
+    }
+  }
+}
+
 /** Sample a block using the closest original colour. Keep edge clusters dark and opaque. */
 export function reduce(source: PixelBuffer, step: 2 | 4): PixelBuffer {
   const out = new PixelBuffer(source.w / step, source.h / step);
+  if (step === 2 && source.words && out.words && source.w % 2 === 0 && source.h % 2 === 0) {
+    reduceHalf(source, out, source.words, out.words);
+    return out;
+  }
   const stride = source.w * 4;
   const block = new Uint8ClampedArray(step * step * 3);
   for (let y = 0; y < out.h; y++) {
     for (let x = 0; x < out.w; x++) {
-      // The 2×2 path sees many fully transparent blocks outside the figure.
       const first = (y * stride + 4 * x) * step;
-      if (step === 2 && !(source.data[first + 3] | source.data[first + 7] |
-          source.data[first + stride + 3] | source.data[first + stride + 7])) continue;
-      // Flat kit and skin areas need no nearest-colour search. Preserve the
-      // coverage and tie rules below for edges, shading and transparent pixels.
-      if (step === 2 && source.words && out.words) {
-        const i = first / 4, row = i + source.w;
-        const pixel = source.words[i];
-        if (source.data[first + 3] === 255 && pixel === source.words[i + 1] &&
-            pixel === source.words[row] && pixel === source.words[row + 1]) {
-          out.words[y * out.w + x] = pixel;
-          continue;
-        }
-      }
       let n = 0, red = 0, green = 0, blue = 0;
       for (let j = 0; j < step; j++) {
         for (let i = 0; i < step; i++) {

@@ -18,7 +18,7 @@ import { bus } from './events';
 import { WEEKS_PER_SEASON } from '../config';
 import { inTrials } from './season';
 import { demoStops } from '../commercial/demo';
-import { hasStructuralCalendar, isPlayableLeagueCareer, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
+import { hasStructuralCalendar, isPlayableLeagueCareer, leagueValidationRuntimeKey, settleStructuralCalendar, structuralAdvanceProblem, structuralSeasonResolved } from '../systems/competitionCalendar';
 import { closeLeagueSeason } from '../systems/leagueCareer';
 import { withLessonUses, type MissionUse } from '../systems/miniMissions/evidence';
 import { acceptedMiniMissionMatch, type MiniMissionMatch } from '../systems/miniMissions/facts';
@@ -103,6 +103,7 @@ interface TickEntry {
   seq: number;
   fn: TickHook;
   trials: boolean;
+  fastForwardTask: boolean;
 }
 
 interface SeasonEntry {
@@ -139,9 +140,10 @@ let fastForwardHolds = false;
  * Register (or replace) a weekly hook. Ascending `order` is execution order;
  * ties break by insertion order. Re-registering an existing `name` replaces it.
  * Trial weeks run only hooks that opt in; round-based events/unlocks stay paused.
+ * A scheduled League fast-forward can start a fresh task for a marked hook.
  */
-export function registerTickHook(name: string, order: number, fn: TickHook, options: { trials?: boolean } = {}): void {
-  tickHooks.set(name, { name, order, seq: seqCounter++, fn, trials: options.trials === true });
+export function registerTickHook(name: string, order: number, fn: TickHook, options: { trials?: boolean; fastForwardTask?: boolean } = {}): void {
+  tickHooks.set(name, { name, order, seq: seqCounter++, fn, trials: options.trials === true, fastForwardTask: options.fastForwardTask === true });
 }
 
 export function unregisterTickHook(name: string): void {
@@ -394,7 +396,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
   }
   const tokens = new Set<WeekRelease>();
   const identity = {};
-  function hold(): WeekRelease {
+  function hold(checkAdvance = () => structuralAdvanceProblem(getState())): WeekRelease {
     const ownsToken = (): boolean => held?.identity === identity && tokens.has(release) && stateInstallation() === installation;
     const sameCursor = (): boolean => getState().season === season && getState().week === week;
     const release: WeekRelease = Object.assign((afterSaved?: () => void) => {
@@ -404,7 +406,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
         return;
       }
       runIntervalWork(interval, () => {
-        const problem = structuralAdvanceProblem(getState());
+        const problem = checkAdvance();
         if (problem) {
           if (interval) failLeagueInterval(interval, problem);
           else { held = null; blockInterval(problem, checkpoint); }
@@ -418,7 +420,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
         h.resume();
       });
     }, {
-      current: () => ownsToken() && sameCursor() && !structuralAdvanceProblem(getState()),
+      current: () => ownsToken() && sameCursor() && !checkAdvance(),
       weekStartLadder: checkpoint.source.league.ladder,
       applyResult: (work: () => void) => {
         if (!release.current()) return;
@@ -439,22 +441,33 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
     return release;
   }
   const canHold = !fastForwardFlag || fastForwardHolds;
-  const ctx: TickContext = {week, season, fastForward: fastForwardFlag, ...(canHold ? {hold} : {})};
+  const ctx: TickContext = {week, season, fastForward: fastForwardFlag, ...(canHold ? {hold: () => hold()} : {})};
 
   const schedule = interval?.kind === 'league' && canHold ? scheduleTask : undefined;
   let beforeMatches = !!schedule;
   const closeThisWeek = !!schedule && week === competitions?.calendar?.slots.length;
 
-  function pause(resume: () => void): void {
-    const release = hold();
+  function pause(resume: () => void, checkAdvance?: () => string | null): void {
+    const release = hold(checkAdvance);
     held = { resume, tokens, identity, installation };
     schedule!(() => release());
   }
 
   function finish(): void {
     if (interval && !ownsInterval(interval)) return;
-    if (closeThisWeek) pause(() => finishWeek(week, interval));
-    else finishWeek(week, interval);
+    const settle = (): void => finishWeek(week, interval);
+    if (closeThisWeek) pause(settle);
+    else if (schedule) {
+      const ready = getState();
+      const runtime = leagueValidationRuntimeKey();
+      // Settlement already runs its own checks. Only repeat the advance guard
+      // if the career or validation rules change while this task waits.
+      pause(settle, () => {
+        if (getActiveSlot() !== checkpoint.slot || careerNamespace() !== checkpoint.namespace) return INVALID_SETTLED_INTERVAL;
+        const current = getState();
+        return current === ready && leagueValidationRuntimeKey() === runtime ? null : structuralAdvanceProblem(current);
+      });
+    } else settle();
   }
 
   function runEntries(entries: readonly TickEntry[], start: number): void {
@@ -462,6 +475,12 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
       const entry = entries[i]!;
       if (beforeMatches && entry.order >= TICK_ORDER.match) {
         beforeMatches = false;
+        pause(() => runEntries(entries, i));
+        return;
+      }
+      // Both match hooks keep their place in the same group. If its earlier
+      // work already took a hold, let the full group register before releasing it.
+      if (schedule && ctx.fastForward && entry.fastForwardTask && i > start && tokens.size === 0) {
         pause(() => runEntries(entries, i));
         return;
       }
@@ -524,7 +543,7 @@ function blockInterval(reason: string, checkpoint: IntervalCheckpoint | LeagueIn
   }
 }
 
-/** True while a week is held, waiting for its live match to finish. */
+/** True while a week waits for a match or a scheduled continuation. */
 export function weekHeld(): boolean {
   if (held && held.installation !== stateInstallation()) held = null;
   return held !== null;

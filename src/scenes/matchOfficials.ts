@@ -142,7 +142,7 @@ export type SidelineTexture = (frame: OfficialFrame | BenchFrame | ExitFrame) =>
 interface TouchJudgeView {
   index: number;
   look: Appearance;
-  atlas: string;
+  atlas?: string;
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
 }
@@ -228,23 +228,9 @@ export class MatchOfficials {
     this.refShadow = scene.add.image(0, 0, opts.shadowKey).setDepth(-80_000);
     const buildJudge = (i: number): TouchJudgeView => {
       const look: Appearance = { ...appearanceFor(`touch-judge-${i}`), tape: false, boots: this.refLook.boots };
-      const still = [...TOUCH_JUDGE_POSES, 'sideline'] as const;
-      const atlas = new PixelBuffer(WIDTH * (still.length + TOUCH_JUDGE_JOG_FRAMES), HEIGHT * 2);
-      const frames = (['front', 'back'] as const).flatMap((facing, row) => {
-        const addFrame = (pixels: PixelBuffer, name: string, col: number) => {
-          atlas.blit(pixels, col * WIDTH, row * HEIGHT);
-          return { name: `${facing}/${name}`, x: col * WIDTH, y: row * HEIGHT, w: WIDTH, h: HEIGHT };
-        };
-        return [
-          ...still.map((pose, col) => addFrame(drawTouchJudge(look, this.refKit, facing, pose), pose, col)),
-          ...Array.from({ length: TOUCH_JUDGE_JOG_FRAMES }, (_, jog) =>
-            addFrame(drawTouchJudge(look, this.refKit, facing, 'sideline', jog), `jog${jog}`, still.length + jog)),
-        ];
-      });
-      const key = art.atlas(`touch-judge-${i}`, atlas, frames);
       return {
-        index: i, look, atlas: key,
-        image: scene.add.image(0, 0, key).setVisible(false),
+        index: i, look,
+        image: scene.add.image(0, 0, '__DEFAULT').setVisible(false),
         shadow: scene.add.image(0, 0, opts.shadowKey).setDepth(-80_000).setVisible(false),
       };
     };
@@ -334,8 +320,13 @@ export class MatchOfficials {
       }
     }
     if (this.ref.texture.key !== this.refCanvas.key) this.ref.setTexture(this.refCanvas.key).setScale(1);
-    for (const { image, atlas } of this.judges) {
-      if (image.texture.key !== atlas) image.setTexture(atlas).setScale(1);
+    for (const { image, shadow, atlas } of this.judges) {
+      const key = atlas ?? '__DEFAULT';
+      if (image.texture.key !== key) image.setTexture(key).setScale(1);
+      if (!atlas) {
+        image.setVisible(false);
+        shadow.setVisible(false);
+      }
     }
   }
 
@@ -359,6 +350,23 @@ export class MatchOfficials {
     return this.opts.toWorld(f.fx, f.fy);
   }
 
+  private buildJudgeAtlas(judge: TouchJudgeView): string {
+    const still = [...TOUCH_JUDGE_POSES, 'sideline'] as const;
+    const atlas = new PixelBuffer(WIDTH * (still.length + TOUCH_JUDGE_JOG_FRAMES), HEIGHT * 2);
+    const frames = (['front', 'back'] as const).flatMap((facing, row) => {
+      const addFrame = (pixels: PixelBuffer, name: string, col: number) => {
+        atlas.blit(pixels, col * WIDTH, row * HEIGHT);
+        return { name: `${facing}/${name}`, x: col * WIDTH, y: row * HEIGHT, w: WIDTH, h: HEIGHT };
+      };
+      return [
+        ...still.map((pose, col) => addFrame(drawTouchJudge(judge.look, this.refKit, facing, pose), pose, col)),
+        ...Array.from({ length: TOUCH_JUDGE_JOG_FRAMES }, (_, jog) =>
+          addFrame(drawTouchJudge(judge.look, this.refKit, facing, 'sideline', jog), `jog${jog}`, still.length + jog)),
+      ];
+    });
+    return this.art.atlas(`touch-judge-${judge.index}`, atlas, frames);
+  }
+
   private placeJudge(judge: TouchJudgeView, at: Vec, lookAt: Vec, pose: JudgePose, opacity: number, jog?: number): void {
     const x = Math.round(at.x);
     const y = Math.round(at.y);
@@ -367,8 +375,12 @@ export class MatchOfficials {
     const key = this.textureFor?.({ role: 'judge', index: judge.index, look: judge.look, kit: this.refKit, facing, pose, jog });
     if (key) {
       if (judge.image.texture.key !== key) judge.image.setTexture(key).setDisplaySize(WIDTH, HEIGHT);
-    } else if (!this.textureFor) {
-      judge.image.setFrame(`${facing}/${jog === undefined ? pose : 'jog' + jog}`);
+    } else if (!this.textureFor && opacity > 0) {
+      // The trial renderer retries the whole frame if a borrowed texture fails.
+      const atlas = judge.atlas ??= this.buildJudgeAtlas(judge);
+      const frame = `${facing}/${jog === undefined ? pose : 'jog' + jog}`;
+      if (judge.image.texture.key === atlas) judge.image.setFrame(frame);
+      else judge.image.setTexture(atlas, frame).setScale(1);
     }
     judge.image.setPosition(x, y).setDepth(y + 1.0007).setVisible(opacity > 0).setAlpha(opacity)
       .setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);

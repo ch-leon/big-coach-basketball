@@ -543,5 +543,5 @@ export function registerPlayerMatchSystem(): void {
     }
     // Fast-forward elsewhere (the soak, the tests, advanceWeeks): the same match, headless, here.
     applyPlayerResult(fixture, home, away, runMatch(home, away, matchOpts), missionMatch)();
-  }, { trials: true });
+  }, { trials: true, fastForwardTask: true });
 }

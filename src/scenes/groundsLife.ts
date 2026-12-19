@@ -13,6 +13,7 @@ import { PITCH_COACH, PITCH_DRILL_LANES, PITCH_PASS_PAIR } from '../data/grounds
 import { depth } from '../world/iso';
 import { findPath, type PathNode, type WalkGrid } from '../world/path';
 import { bus } from '../core/events';
+import { advanceInProgress } from '../core/advance';
 import { getState, type Fixture, type GameState, type Player, type RivalClub } from '../core/state';
 import { getCurrentFixture } from '../systems/fixtures';
 import { awayPlayerIds } from '../systems/playerAvailability';
@@ -76,6 +77,7 @@ export class GroundsLife {
   private usedAtlases = new Set<string>();
   private props = new Set<string>();
   private signature = '';
+  private refreshPending = false;
   private offs: (() => void)[] = [];
   private passers: Live[] = [];
   private passingBall: Phaser.GameObjects.Image;
@@ -92,7 +94,13 @@ export class GroundsLife {
     this.passingBall = h.scene.add.image(0, 0, TRAINING_BALL).setScale(0.55).setVisible(false);
     // Registered after GroundsScene's own handlers, so walk-grid blocking is up to date.
     this.offs.push(bus.on('facility:placed', () => this.refresh()));
-    this.offs.push(bus.on('state:changed', () => this.refresh()));
+    this.offs.push(bus.on('state:changed', () => {
+      // Fast-forward publishes several provisional lineups and fixtures. Keep
+      // animating the current cast, then paint the settled week once, outside
+      // the save task. A stopped run follows the same path as a completed one.
+      if (advanceInProgress()) this.refreshPending = true;
+      else if (!this.refreshPending) this.refresh();
+    }));
     this.refresh();
   }
 
@@ -142,6 +150,7 @@ export class GroundsLife {
   }
 
   private refresh(): void {
+    this.refreshPending = false;
     const s = getState();
     const away = awayPlayerIds(s);
     const fixture = getCurrentFixture(s, s.clubId);
@@ -222,8 +231,18 @@ export class GroundsLife {
     const key = personKey(look);
     const tm = this.h.scene.textures;
     if (!tm.exists(key)) {
-      toTexture(this.h.scene, key, personAtlas(look));
-      const tex = tm.get(key);
+      const atlas = personAtlas(look);
+      const canvas = document.createElement('canvas');
+      canvas.width = atlas.w;
+      canvas.height = atlas.h;
+      const context = canvas.getContext('2d')!;
+      const image = context.createImageData(atlas.w, atlas.h);
+      image.data.set(atlas.data);
+      context.putImageData(image, 0, 0);
+      // The strip never changes. Register it after painting so Phaser needs
+      // neither CanvasTexture's pixel readback nor a second WebGL upload.
+      const tex = tm.create(key, canvas)!;
+      tex.add('__BASE', 0, 0, 0, atlas.w, atlas.h);
       for (const dir of CHAR_DIRS) {
         for (const f of PERSON_FRAMES) tex.add(personFrameName(dir, f), 0, personFrameX(dir, f), 0, CHAR_W, CHAR_H);
       }
@@ -266,6 +285,7 @@ export class GroundsLife {
   }
 
   update(deltaMs: number, timeMs: number): void {
+    if (this.refreshPending && !advanceInProgress()) this.refresh();
     const reduced = !!this.motion?.matches;
     for (const l of this.live) {
       if (!reduced) {

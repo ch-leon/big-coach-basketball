@@ -111,13 +111,33 @@ export function personFrameX(dir: CharDir, frame: FigureFrame): number {
 /** One person's strip atlas (16×28 cells). */
 export function personAtlas(look: PersonLook): PixelBuffer {
   const atlas = new PixelBuffer(CHAR_W * CHAR_DIRS.length * PERSON_FRAMES_PER_DIR, CHAR_H);
+  const pixels = new Uint32Array(atlas.data.buffer);
   const front = personHead(look, true, false);
   const blink = personHead(look, true, true);
   const back = personHead(look, false, false);
-  for (const dir of CHAR_DIRS) {
+  for (const [dir, mirror] of [['n', 'w'], ['e', 's']] as const) {
     for (const f of PERSON_FRAMES) {
+      const left = personFrameX(dir, f);
+      const right = personFrameX(mirror, f);
+      if (dir === 'n' && f === 'blink') {
+        // The back-facing blink uses the standing art in both directions.
+        for (let y = 0; y < CHAR_H; y++) {
+          const row = y * atlas.w;
+          const standing = row + personFrameX(dir, null);
+          const mirroredStanding = row + personFrameX(mirror, null);
+          pixels.copyWithin(row + left, standing, standing + CHAR_W);
+          pixels.copyWithin(row + right, mirroredStanding, mirroredStanding + CHAR_W);
+        }
+        continue;
+      }
       const head = facesCamera(dir) ? (f === 'blink' ? blink : front) : back;
-      atlas.blit(figureFrame(look, dir, f, head), personFrameX(dir, f));
+      const frame = new Uint32Array(figureFrame(look, dir, f, head).data.buffer);
+      for (let y = 0; y < CHAR_H; y++) {
+        const row = y * atlas.w;
+        const start = y * CHAR_W;
+        pixels.set(frame.subarray(start, start + CHAR_W), row + left);
+        for (let x = 0; x < CHAR_W; x++) pixels[row + right + x] = frame[start + CHAR_W - 1 - x]!;
+      }
     }
   }
   return atlas;

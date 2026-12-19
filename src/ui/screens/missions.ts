@@ -9,8 +9,10 @@
 // with captureCallHomePreview and confirmCallHome. Cancel at any step spends nothing.
 // Only in League careers with Card Week off (clubLoopOn).
 
+import { advanceInProgress } from '../../core/advance';
+import { leagueIntervalStart } from '../../core/time';
 import { bus } from '../../core/events';
-import { getState, type GameState, type MissionReceipt, type Player } from '../../core/state';
+import { getState, stateInstallation, type GameState, type MissionOut, type MissionReceipt, type Player } from '../../core/state';
 import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
 import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
@@ -36,7 +38,7 @@ import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../c
 import { ensureClubOfferStyles } from '../cards/clubOffers';
 import { balanceRow, currencyAmount, ensureLoopStyles, gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
-import { miniMissionHistory, miniMissionRows, onMiniMissionSettled } from '../miniMission';
+import { miniMissionHistory, miniMissionPending, miniMissionRows, onMiniMissionSettled } from '../miniMission';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
 import { openIndividualChallenge } from './individualChallenges';
@@ -74,6 +76,7 @@ export interface OfferView {
 }
 
 export interface EventRowView { id: ChallengeEditionId | 'skills-camp'; name: string; detail: string }
+const CAMP_AND_CONTEST_IDS = new Set<string>(['skills-camp', ...Object.keys(CHALLENGE_EDITIONS)]);
 export interface MoreView { missionId: MissionId; name: string; how: string; terms: string; needs: string | null; missing: boolean }
 interface ReceiptView { text: string; gearId: GearId | null }
 
@@ -182,7 +185,10 @@ export const RECEIPTS_SHOWN = 5;
 
 /** Everything the screen lists, as it stands on `state`. */
 export function missionsView(state: GameState): MissionsView {
-  const held = missionHeldProblem(state);
+  return buildMissionsView(state, missionHeldProblem(state)?.message);
+}
+
+function buildMissionsView(state: GameState, held: string | undefined, includeEvents = true): MissionsView {
   const offers = openMissionOffers(state).map((offer): OfferView => {
     const mission = MISSIONS[offer.missionId];
     const block = missionOptionBlock(state, mission.id);
@@ -192,7 +198,7 @@ export function missionsView(state: GameState): MissionsView {
       missionId: mission.id, name: mission.name, line: missionOfferLine(offer), who: whoText(mission),
       away: weeksText(mission.weeks), price: priceOf(missionPrice(state, mission.id)), back: backText(mission, state),
       takeBy: `Week ${last} · ${left === 1 ? 'last chance' : `${weeksText(left)} left`}`,
-      why: block ? missionBlockText(block) : held?.message ?? null, lastChance: left === 1,
+      why: block ? missionBlockText(block) : held ?? null, lastChance: left === 1,
     };
   });
   const m = state.clubLoop.missions;
@@ -211,10 +217,10 @@ export function missionsView(state: GameState): MissionsView {
       needs: mission.building ? `${missing ? 'Needs a' : 'In place:'} ${FACILITY_CATALOG[mission.building].name}.` : null,
       missing };
   });
-  // The camp and the two contests: the Events list's own rows, each opening its own screen.
-  const ids = new Set<string>(['skills-camp', ...Object.keys(CHALLENGE_EDITIONS)]);
-  const events = eventOpportunities(state).filter((e): e is EventOpportunity & { id: EventRowView['id'] } => ids.has(e.id))
-    .map(e => ({ id: e.id, name: e.name, detail: e.detail }));
+  // SEASON ▸ Events already renders these opportunities in its own list above Missions.
+  const events = includeEvents ? eventOpportunities(state)
+    .filter((e): e is EventOpportunity & { id: EventRowView['id'] } => CAMP_AND_CONTEST_IDS.has(e.id))
+    .map(e => ({ id: e.id, name: e.name, detail: e.detail })) : [];
   return { away: awayView(state), offers, events, more,
     receipts: m.log.slice(-RECEIPTS_SHOWN).reverse().map(r => receiptView(state, r)) };
 }
@@ -266,6 +272,33 @@ export interface MissionsEventsMode {
   top: (state: GameState) => Node[];
 }
 
+function watchMissionsScreen(screen: HTMLElement, render: () => void): () => void {
+  let frame: number | null = null;
+  const cancel = (): void => {
+    if (frame === null) return;
+    cancelAnimationFrame(frame);
+    frame = null;
+  };
+  const refresh = (): void => {
+    if (!screen.isConnected) return;
+    // Coalesce intermediate changes only. A normal Play Week publishes the settled
+    // fixtures before the interval closes. Paint that result (or a Stop) immediately.
+    if ((leagueIntervalStart() || advanceInProgress()) && typeof requestAnimationFrame === 'function') {
+      frame ??= requestAnimationFrame(() => {
+        frame = null;
+        if (screen.isConnected) render();
+      });
+      return;
+    }
+    cancel();
+    render();
+  };
+  const offs = [bus.on('state:changed', refresh), onMiniMissionSettled(refresh),
+    // The interval (and therefore the hold on sending) clears after week:advanced.
+    bus.on('week:advanced', () => queueMicrotask(refresh))];
+  return () => { cancel(); offs.forEach(off => off()); };
+}
+
 /** Card Week gets a mini mission list only when there's a task or history. */
 export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }, events?: MissionsEventsMode): HTMLElement | null {
   const origin = { label: events?.label ?? 'Missions', back: () => openMissionsScreen(back, from, events) };
@@ -276,10 +309,18 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     const lead = back ? [backButton(from?.label ?? 'Back', back)] : [];
     const rows = el('div', { class:'nrl-screen-body' });
     const screen = el('div', { class:'nrl-screen', attrs:{ 'data-missions-screen':'' } }, screenHead('Missions', { lead }), rows);
-    const refresh = (state: GameState) => rows.replaceChildren(...miniMissionRows(state, origin), ...miniMissionHistory(state, origin));
-    refresh(s);
-    const offs = [bus.on('state:changed', refresh), onMiniMissionSettled(() => refresh(getState()))];
-    return openScreen(screen, () => offs.forEach(off => off()), 'missions');
+    let lastPaint: { state: GameState; installation: number; pending: boolean } | undefined;
+    const render = (): void => {
+      const state = getState();
+      const installation = stateInstallation();
+      const pending = miniMissionPending();
+      if (lastPaint?.state === state && lastPaint.installation === installation && lastPaint.pending === pending) return;
+      rows.replaceChildren(...miniMissionRows(state, origin), ...miniMissionHistory(state, origin));
+      lastPaint = { state, installation, pending };
+    };
+    openScreen(screen, watchMissionsScreen(screen, render), 'missions');
+    render();
+    return screen;
   }
   ensurePlayerTableStyles();
   ensureLoopStyles();
@@ -291,6 +332,8 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
 
   let message = '';
   let picked = from?.offer;
+  let lastPaint: { state: GameState; installation: number; held: string | undefined; pending: boolean } | undefined;
+  let selectedOffer: OfferView | undefined;
   const sub = el('div', { class: 'nrl-screen-sub nrl-drills-bank' });
   const status = el('p', { class: 'nrl-drills-status nrl-missions-status', attrs: { role: 'status', 'data-missions-status': '' } });
   const left = el('div', { class: 'nrl-missions-col' });
@@ -299,9 +342,14 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
   const cards = el('div', { class: 'nrl-club-offers-grid' });
   const summary = el('div', { class: 'nrl-drills-summary' });
   const send = button('Send someone', () => {
+    if (!send.isConnected) return;
     const s = getState();
-    const offer = clubLoopOn(s) && missionsView(s).offers.find(o => o.missionId === picked);
-    if (offer && !offer.why) pickPlayer(offer.missionId);
+    const shown = lastPaint?.state;
+    const previous = shown?.clubLoop.missions.offers.find(o => o.missionId === picked);
+    const offer = openMissionOffers(s).find(o => o.missionId === picked);
+    if (shown?.season === s.season && lastPaint?.installation === stateInstallation() && previous && offer
+      && previous.offeredAt === offer.offeredAt && previous.why === offer.why
+      && !missionOptionBlock(s, offer.missionId) && !missionHeldProblem(s)) pickPlayer(offer.missionId);
     else render();
   }, { class: 'nrl-btn-primary' });
   const bar = el('div', { class: 'nrl-club-offers-bar' },
@@ -312,6 +360,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
   const empty = (text: string): HTMLElement => el('p', { class: 'nrl-missions-empty', text });
 
   function renderSelection(offer: OfferView | undefined): void {
+    selectedOffer = offer;
     for (const card of cards.querySelectorAll<HTMLElement>('[data-mission-offer]')) {
       const on = card.getAttribute('data-mission-offer') === picked;
       card.setAttribute('aria-pressed', String(on));
@@ -349,6 +398,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     }, {
       selected: picked === o.missionId,
       onSelect: () => {
+        if (!card.isConnected) return;
         picked = o.missionId;
         message = '';
         renderSelection(o);
@@ -367,8 +417,15 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     return card;
   }
 
-  function awayCard(a: AwayView): HTMLElement {
-    const call = button('Call home', () => callHome(), { class: 'nrl-btn-outline nrl-missions-call' });
+  function awayCard(a: AwayView, trip: MissionOut): HTMLElement {
+    const call = button('Call home', () => {
+      if (!call.isConnected) return;
+      const current = getState().clubLoop.missions.out;
+      if (lastPaint?.installation === stateInstallation() && current?.season === trip.season
+        && current.leftAt === trip.leftAt && current.playerId === trip.playerId
+        && current.missionId === trip.missionId) callHome();
+      else render();
+    }, { class: 'nrl-btn-outline nrl-missions-call' });
     call.setAttribute('data-mission-call-home', '');
     return el('article', { class: 'nrl-missions-card', attrs: { 'data-mission-away': a.playerId } },
       el('div', { class: 'nrl-missions-top' }, el('span', { class: 'nrl-missions-name', text: a.playerName }), call),
@@ -398,9 +455,17 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
   }
 
   function render(): void {
+    if (!screen.isConnected) return;
     const s = getState();
     if (!clubLoopOn(s)) return;
-    const view = missionsView(s);
+    const installation = stateInstallation();
+    const held = s.clubLoop.missions.offers.length ? missionHeldProblem(s)?.message : undefined;
+    const pending = !!(s.miniMissions?.active || s.miniMissions?.results.length) && miniMissionPending();
+    if (lastPaint?.state === s && lastPaint.installation === installation && lastPaint.held === held && lastPaint.pending === pending) {
+      if (status.textContent !== (message || selectedOffer?.why || '')) renderSelection(selectedOffer);
+      return;
+    }
+    const view = buildMissionsView(s, held, !events);
     sub.replaceChildren(el('span', { class: 'nrl-drills-bank-label', text: 'Bank ' }), balanceRow(s.clubLoop));
     const linked = view.offers.find(o => o.missionId === from?.offer);
     const offers = linked ? [linked, ...view.offers.filter(o => o !== linked)] : view.offers;
@@ -413,7 +478,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
       ? el('section', { class: 'nrl-missions-section', attrs: { 'data-missions-offers': '', 'aria-label': 'On offer' } }, cards)
       : section('On offer', 'data-missions-offers', empty('No jobs on. They turn up when they turn up; you can’t go looking.')));
     right.replaceChildren(
-      section('Away now', 'data-missions-away', view.away ? awayCard(view.away)
+      section('Away now', 'data-missions-away', view.away && s.clubLoop.missions.out ? awayCard(view.away, s.clubLoop.missions.out)
         : empty('Nobody’s away. The whole squad’s home eating the oranges.')),
       offerLine,
       ...(events ? [] : [section('Camp and contests', 'data-missions-events', ...(view.events.length ? view.events.map(eventRow) : [empty('Nothing on the calendar this season.')]))]),
@@ -423,6 +488,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
           ...(m.needs ? [el('span', { class: `nrl-missions-line${m.missing ? ' nrl-missions-needs' : ''}`, text: m.needs, attrs: m.missing ? { 'data-mission-needs': '' } : {} })] : [])))) : [empty('Every job’s on offer or out.')])),
       section('Receipts', 'data-missions-receipts', ...(view.receipts.length ? view.receipts.map(receiptRow)
         : [empty('Nobody’s been anywhere yet.')])));
+    lastPaint = { state: s, installation, held, pending };
     renderSelection(selected);
     if (focused) cards.querySelector<HTMLElement>(`[data-mission-offer="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -574,9 +640,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     screenHead(events ? '' : 'Missions', { lead, sub }),
     el('div', { class: 'nrl-missions-body' }, left, right),
     bar);
-  const redraw = () => { if (screen.isConnected) render(); };
-  const offs = [bus.on('state:changed', redraw), onMiniMissionSettled(redraw)];
-  openScreen(screen, () => offs.forEach(off => off()), events?.key ?? 'missions');
+  openScreen(screen, watchMissionsScreen(screen, render), events?.key ?? 'missions');
   render();
   if (from) screen.querySelector<HTMLElement>(`[data-mission-offer="${from.offer}"]`)?.focus();
   return screen;

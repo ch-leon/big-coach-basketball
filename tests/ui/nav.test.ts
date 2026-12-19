@@ -439,6 +439,59 @@ describe('the ✉ inbox beside ⚙ (#1378)', () => {
     expect(inboxView(2)).toMatchObject({ text: '✉ 2 TO ANSWER', label: 'Inbox, 2 decisions to answer' });
   });
 
+  it('measures the initial width once and publishes later border-box widths in an animation frame', () => {
+    let reportWidth = (_width: number): void => {};
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const frames: FrameRequestCallback[] = [];
+    const cancelFrame = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      observe = observe;
+      disconnect = disconnect;
+      constructor(callback: (entries: Pick<ResizeObserverEntry, 'borderBoxSize'>[]) => void) {
+        reportWidth = (width) => callback([{ borderBoxSize: [{ inlineSize: width, blockSize: 32 }] }]);
+      }
+    });
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+    const nav = createNav();
+    const inbox = document.querySelector('[data-nav-inbox]')!;
+    expect(observe).toHaveBeenCalledWith(inbox, { box: 'border-box' });
+    const readWidth = vi.fn(() => 40);
+    Object.defineProperty(inbox, 'offsetWidth', { get: readWidth });
+    const publish = vi.spyOn(document.documentElement.style, 'setProperty');
+    nav.registerScreen('news', 'News', () => {}, { inbox: true });
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '48px');
+    nav.setBadge('news', 2);
+    expect(readWidth).toHaveBeenCalledTimes(1);
+    reportWidth(132);
+    expect(publish).toHaveBeenCalledTimes(1);
+    frames.shift()!(0);
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '140px');
+    expect(readWidth).toHaveBeenCalledTimes(1);
+    reportWidth(144);
+    nav.destroy();
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(cancelFrame).toHaveBeenCalledWith(1);
+  });
+
+  it('measures a changed badge when ResizeObserver is unavailable', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    const nav = createNav();
+    const inbox = document.querySelector('[data-nav-inbox]')!;
+    Object.defineProperty(inbox, 'offsetWidth', {
+      get: () => inbox.hasAttribute('data-inbox-pending') ? 128 : 40,
+    });
+    const publish = vi.spyOn(document.documentElement.style, 'setProperty');
+    nav.registerScreen('news', 'News', () => {}, { inbox: true });
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '48px');
+    nav.setBadge('news', 1);
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '136px');
+    nav.setBadge('news', 0);
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '48px');
+    nav.destroy();
+  });
+
   it('is no tab and no tile; its count is the pill; a tap opens it and a second closes it', () => {
     const nav = createNav();
     nav.registerScreen('news', 'News', () => openScreen(el('div'), undefined, 'news'), { inbox: true });

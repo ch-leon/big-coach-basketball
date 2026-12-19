@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { personAtlas, personFrameX, personKey, personLook, lifePropTextures, PERSON_FRAMES, PERSON_FRAMES_PER_DIR } from '../../../src/art/grounds/people';
-import { CHAR_DIRS, CHAR_W, CHAR_H, CHAR_FOOT_Y, type CharDir } from '../../../src/art/grounds/manager';
+import { CHAR_DIRS, CHAR_W, CHAR_H, CHAR_FOOT_Y, managerHead, type CharDir } from '../../../src/art/grounds/manager';
 import { buildKit, kitFromColors } from '../../../src/art/match/kit';
 import { LOOKS, lookForPlayer } from '../../../src/art/match/players';
 import { appearanceFor } from '../../../src/art/prototype/player';
-import { PixelBuffer } from '../../../src/art/pixel';
-import { idleFigureFrame, type FigureFrame } from '../../../src/art/grounds/figure';
+import { mix, PixelBuffer } from '../../../src/art/pixel';
+import { facesCamera, figureFrame, idleFigureFrame, type FigureFrame } from '../../../src/art/grounds/figure';
+import { groundsPlayerHead } from '../../../src/art/grounds/playerHead';
 
 const kit = kitFromColors(['#d81e2c', '#f4f1e8'], 'player');
 
@@ -27,6 +28,41 @@ function rows(atlas: PixelBuffer, dir: CharDir, frame: FigureFrame, from: number
 }
 
 describe('people art', () => {
+  it('matches the separately rendered RGBA cell for every pose and direction', () => {
+    const playerLooks = (['plain', 'v', 'hoops', 'stripes', 'sleeves'] as const).flatMap(pattern =>
+      ['profile-art-v1:v1-local-022', 'profile-art-v1:v1-local-170'].map(id =>
+        personLook('player', id, buildKit(0x19304d, 0xef3146, pattern))));
+    const fan = personLook('fan', 'queue-0', kit);
+    const looks = [
+      ...playerLooks,
+      personLook('coach', 'coach', kit),
+      personLook('physio', 'physio', kit),
+      personLook('groundskeeper', 'groundskeeper', kit),
+      { ...fan, supporter: 'cap' as const },
+      { ...fan, supporter: 'scarf' as const },
+    ];
+    for (const look of looks) {
+      const atlas = personAtlas(look);
+      for (const dir of CHAR_DIRS) {
+        const front = facesCamera(dir);
+        for (const frame of PERSON_FRAMES) {
+          const blink = frame === 'blink';
+          const cap = look.role === 'groundskeeper' ? 0x696b38
+            : look.supporter === 'cap' ? mix(look.trim, 0x344451, 0.3) : undefined;
+          const head = look.role === 'coach' ? managerHead(front, blink, look.skin) : groundsPlayerHead({
+            skin: look.skin, hair: look.hair,
+            ...(look.player ?? {
+              head: look.role === 'physio' ? 'ponytail' as const : 'short' as const, beard: false,
+              ...(cap === undefined ? {} : { headwear: { kind: 'cap' as const, color: cap } }),
+            }),
+          }, front, look.trim, blink);
+          const expected = figureFrame(look, dir, frame, head);
+          expect(rows(atlas, dir, frame, 0, CHAR_H).data, `${personKey(look)} ${dir} ${frame}`).toEqual(expected.data);
+        }
+      }
+    }
+  });
+
   it.each(['pl-07', 'Legacy Rival'])('uses the shared appearance and kit for legacy key %s', key => {
     const look = personLook('player', key, kit);
     const m = appearanceFor(key);

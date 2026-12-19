@@ -8,6 +8,29 @@ const BLUE = 0x253956;
 const GOLD = 0xe7b84a;
 export const CLUB_POST_ANCHOR = { x: UNIT * 2 + 10, y: 59 } as const;
 
+/** Paint the large opaque pitch footprint directly, sampling at pixel centres. */
+function paintTurf(buf: PixelBuffer, length: number, width: number, rail: number, goal: number, step: number): void {
+  const turf = [0x488647, 0x549640, 0x599e46, 0x60a346] as const;
+  const rgba = new DataView(buf.data.buffer, buf.data.byteOffset, buf.data.byteLength);
+  for (let y = 0; y < buf.h; y++) {
+    const sum = 2 * y + 1; // u + v at this row's pixel centres.
+    // Project the allowed u/v ranges onto x, then include only pixel centres between the edges.
+    const firstX = Math.abs(width - sum);
+    const endX = width + Math.min(sum, 2 * length - sum);
+    let u = (firstX + 0.5 - width + sum) / 2;
+    let offset = (y * buf.w + firstX) * 4;
+    for (let x = firstX; x < endX; x++, u += 0.5, offset += 4) {
+      const v = sum - u;
+      let color = 0x407b3e;
+      if (u >= rail && u <= length - rail && v >= rail && v <= width - rail) {
+        const stripe = u < goal || u > length - goal ? 0 : 1 + Math.floor((u - goal) / step) % 2;
+        color = turf[stripe + (noise2(x, y, 11) < 0.14 ? 1 : 0)]!;
+      }
+      rgba.setUint32(offset, color * 256 + 255); // Big-endian write gives RGBA byte order.
+    }
+  }
+}
+
 /** Turf under the cast. Goalposts and the stand have separate depth-sorted sprites. */
 export function clubPitchArt(): PixelBuffer {
   const length = CLUB_PITCH.w * UNIT;
@@ -17,13 +40,8 @@ export function clubPitchArt(): PixelBuffer {
   const rail = 5;
   const goal = UNIT * 2;
   const step = (length - goal * 2) / 10;
-  const turf = [0x488647, 0x549640, 0x599e46, 0x60a346] as const;
   // Mow along the ten-metre lines, leaving the in-goals and perimeter darker.
-  iso.top(0, 0, length, width, 0, 0x609341, (u, v, x, y) => {
-    if (u < rail || u > length - rail || v < rail || v > width - rail) return 0x407b3e;
-    const stripe = u < goal || u > length - goal ? 0 : 1 + Math.floor((u - goal) / step) % 2;
-    return turf[stripe + (noise2(x, y, 11) < 0.14 ? 1 : 0)]!;
-  });
+  paintTurf(buf, length, width, rail, goal, step);
   // Paint bands on the turf plane. Single-pixel diagonal lines break up at overview zoom.
   for (const v of [rail, width - rail]) iso.top(rail, v - 1, length - rail, v + 1, 0, WHITE);
   for (const u of [rail, length - rail, goal, length / 2, length - goal]) {
