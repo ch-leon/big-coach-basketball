@@ -9,6 +9,8 @@ import { STAFF_CARD_SOURCE_LABEL } from '../../systems/cardWeekStaff';
 import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
 import { captureCardSession, activeCard, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
+import { foundingPartnerships } from '../../systems/foundingPartnerships';
+import { partnershipHint } from '../foundingPartnerships';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
@@ -216,6 +218,7 @@ export function openInPlaySheet(): HTMLElement | null {
             el('div', { class: 'nrl-card-buttons' }, play,
               cardAction('Move to hand', () => act('take'), cannotTake),
               cardAction('Discard', () => act('discard'), blocked)),
+            ...partnershipHint(foundingPartnerships(state, opening.pack.length), face.cardId),
             ...(cannotTake && cannotTake !== refusal ? [cardProblem(cannotTake)] : []))));
       }
       left.append(section);

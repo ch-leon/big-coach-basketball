@@ -214,3 +214,6 @@ html.nrl-rotate-on:has(.nrl-opening) .nrl-rotate { display: none; }
   .nrl-opening[data-opening-step="library"] .nrl-opening-label { font-size: .75rem; }
   .nrl-opening-filters { justify-content: flex-end; }
 }
+.nrl-opening-pack li:has(.nrl-founding-pairs) { flex-wrap: wrap; }
+.nrl-opening-pack li:has(.nrl-founding-pairs) .nrl-opening-pack-facts { flex: 1 1 72px; }
+.nrl-opening-preview .nrl-founding-pairs { margin-top: 8px; }
