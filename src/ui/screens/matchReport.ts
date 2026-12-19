@@ -902,6 +902,7 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
         season: accepted?.instance.season ?? state.season, league: league?.name ?? report.finals.round,
         art: premiershipArtwork(state, league?.id), ...(captain ? { captain } : {}),
       };
+      bus.emit('match:premiership', { fixture });
     }
     if (typeof document !== 'undefined' && document.body?.classList.contains(MATCH_ACTIVE_CLASS)) {
       const intervalStart = structural && !sheets ? leagueIntervalStart() : undefined;

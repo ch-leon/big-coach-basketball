@@ -28,6 +28,7 @@ import {
 import { defaultKitDesign, kitFromDesign, type Kit } from '../art/match/kit';
 import { kitPreviewArt } from '../art/kitPreview';
 import { appearanceFor } from '../art/prototype/player';
+import { startTitleMusic, stopTitleMusic } from '../fx/titleMusic';
 import { CAPTAIN_ID, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
 import { profileAppearanceKey } from '../data/playerAppearance';
 import { LINEUP_SLOTS } from '../systems/lineup';
@@ -505,6 +506,7 @@ export function showPlaytestRetry(root: HTMLElement, busy: boolean): void {
  */
 export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleChoice> {
   initReleaseNotes();
+  startTitleMusic();
   return new Promise<TitleChoice>((resolve) => {
     listenForPress();
     const overlay = mk('div', 'nrl-title');
@@ -559,6 +561,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       slotScreenGeneration++;
       setActiveSlot(slot);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      stopTitleMusic();
       resolve(choice);
     };
 

@@ -5,6 +5,7 @@ import { requestedPlayerArt } from '../../labs/playerArt';
 import { fixtureArt } from '../../labs/art/trial/playerArtTrial';
 import { bus } from '../../core/events';
 import { AudioEngine } from '../../fx/audio';
+import { stopTitleMusic } from '../../fx/titleMusic';
 import { callResultText } from '../../match/league/calls';
 import { NINES } from '../../match/league/rules';
 import { PRESET_LABEL } from '../../match/league/presets';
@@ -26,6 +27,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
   const broadcast = new Broadcast(run);
   const stale = !compatibleFinal(run);
   if (!broadcast.start()) { failed(broadcast.error); return; }
+  stopTitleMusic(); // the final has its own crowd and calls
   const title = page.main.closest<HTMLElement>('[data-nrl-title]')!;
   const w = broadcast.week;
   const portrait = matchMedia(PORTRAIT_QUERY);

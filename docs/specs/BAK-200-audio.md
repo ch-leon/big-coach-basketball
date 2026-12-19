@@ -1,5 +1,12 @@
 # BAK-200 — Add sound effects and music
 
+> **The anthem (18 Dec 2026, #977).** Music is back, only at the big moments: Leon's stadium-rock
+> anthem loops on the title screen (`src/fx/titleMusic.ts`, streamed), and cuts of it play at the
+> coached club's kick-off (the walk-out), after a win (in place of the synth win sting) and when a
+> Grand Final is won (`MUSIC_CUES` in `src/fx/audio.ts`). Nothing plays under the play or on the club
+> screens. Files: `public/audio/music/`, cut by `scripts/music-cuts.sh`. The decision and the open
+> licence question: [decision log](../project/records/decision-log/anthem-music-plays-only-at-the-big-moments.md).
+>
 > **Music removed (7 Dec 2026, #977).** The two chiptune loops below (grounds and match), their
 > scheduler, `playMusic` / `stopMusic` and the music bus are gone: the game plays no background music
 > anywhere. Sound effects, the crowd bed, the full-time stings and the spoken-commentary experiment are

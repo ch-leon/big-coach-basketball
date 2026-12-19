@@ -25,6 +25,7 @@ Status and edit dates below are the values returned at import.
 | Record | Source status | Source updated (UTC) |
 | --- | --- | --- |
 | [Android distribution app identifier](android-distribution-app-identifier.md) | Active | 2026-11-07 |
+| [Anthem music plays only at the big moments](anthem-music-plays-only-at-the-big-moments.md) | Active | 2026-12-18 |
 | [Anonymous cookieless analytics and presentation-only flags](anonymous-cookieless-analytics-and-presentation-only-flags.md) | Active | 2026-11-07 |
 | [Club loop build order: drills, then supporters, then missions and sponsors, then gear](club-loop-build-order-drills-then-supporters-then-missions-and-sponsors-then-gear.md) | Active | 2026-12-01 |
 | [Club loop Stage 1: approved rules for drills, production and the XP bonus](club-loop-stage-1-approved-rules-for-drills-production-and-the-xp-bonus.md) | Active | 2026-12-02 |
