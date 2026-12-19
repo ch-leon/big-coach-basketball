@@ -92,9 +92,12 @@ export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: 
 
 const tick = (met: boolean): string => (met ? '✓' : '✗');
 
-/** "6 awards in matches you watched · most: Jack Taufa (3)": awards are given at the full-time report. */
+/**
+ * "6 awards this season · most: Jack Taufa (3)". Every club match gives one, watched
+ * or simulated (#1647), so the count is the season's, not the matches watched.
+ */
 export function fmtPotmTotal(p: NonNullable<SeasonReview['potm']>): string {
-  return `${p.total} award${p.total === 1 ? '' : 's'} in matches you watched${p.best ? ` · most: ${p.best.name} (${p.best.count})` : ''}`;
+  return `${p.total} award${p.total === 1 ? '' : 's'} this season${p.best ? ` · most: ${p.best.name} (${p.best.count})` : ''}`;
 }
 
 /** The money line is a warning only when the season closed in debt, not whenever more went out than came in. */

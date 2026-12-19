@@ -18,7 +18,8 @@ import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
 import { openRecruitScreen } from './recruit';
 import { fitnessPct, openPlayerPage, positionLabel, squadNumbers } from './player';
-import { contractActionView } from '../../systems/cap';
+import { capTotals, contractActionView } from '../../systems/cap';
+import { careerActionClock } from '../../core/season';
 import { contractsEndingSoon, endsInTag } from '../../systems/contracts';
 import { fmtMoney } from '../../utils/money';
 import { PLAYER_ID } from '../../systems/fixtures';
@@ -45,6 +46,11 @@ const SQUAD_TABS: readonly { id: SquadTab; label: string; title: string }[] = [
   { id: 'squad', label: 'Players', title: 'Your players: Cards or List' },
   { id: 'recruit', label: 'Recruit', title: 'Free agents' },
 ];
+
+/** The summary's wage line (#1647): the salary cap used, as Finance puts it. Wages never touch the cash. */
+export function squadCapText(used: number, cap: number): string {
+  return `cap used ${fmtMoney(used)} of ${fmtMoney(cap)}`;
+}
 
 /**
  * PLAYERS / RECRUIT: the segmented control at the left of the sheets' header row. Players
@@ -273,12 +279,13 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
       showSquadPoints(points, eligible.length);
       const fit = s.squad.filter((p) => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
       const out = s.squad.length - fit;
-      const wageBill = s.squad.reduce((sum, p) => sum + p.wage, 0);
+      // Wages sit on the salary cap, not the cash (as Finance says), so the line is the cap used (#1647).
+      const cap = capTotals(s.squad, s.capAccount, careerActionClock(s).season);
       summary.replaceChildren(`${s.squad.length} players · `,
         el('span', { class: 'nrl-pos', text: `${fit} fit` }),
         ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
-        ` · wages ${fmtMoney(wageBill)}/wk`);
-      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · wages ${fmtMoney(wageBill)}/wk`;
+        ` · ${squadCapText(cap.current, cap.cap)}`);
+      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
     }
 
     const players = pointsOnly ? eligible : s.squad;

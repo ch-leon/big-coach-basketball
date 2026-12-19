@@ -131,8 +131,8 @@ describe('how the finals ended (#351 E2)', () => {
 
 describe('formatting', () => {
   it('says where the player-of-the-match awards came from and reds the money only for a season closed in debt', () => {
-    expect(fmtPotmTotal({ total: 6, best: { name: 'Jack Taufa', count: 3 } })).toBe('6 awards in matches you watched · most: Jack Taufa (3)');
-    expect(fmtPotmTotal({ total: 1 })).toBe('1 award in matches you watched');
+    expect(fmtPotmTotal({ total: 6, best: { name: 'Jack Taufa', count: 3 } })).toBe('6 awards this season · most: Jack Taufa (3)');
+    expect(fmtPotmTotal({ total: 1 })).toBe('1 award this season');
     expect(moneyLineBad(200_000)).toBe(false);
     expect(moneyLineBad(-1)).toBe(true);
     expect(moneyLineBad(undefined)).toBe(false);
@@ -228,7 +228,7 @@ it('isolates right-to-left player names from counts and ages in the season revie
       .find(row => row.children[0]?.textContent === label)?.children[1];
     const cases = [
       ['Top try-scorer', `${name} (27)`],
-      ['Player of the match', `19 awards in matches you watched · most: ${name} (12)`],
+      ['Player of the match', `19 awards this season · most: ${name} (12)`],
       ['Retired', `${name} (38)`],
     ] as const;
     for (const [label, text] of cases) {
