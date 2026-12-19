@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { importSave } from '../../src/core/save';
 import type { GameState } from '../../src/core/state';
 import { cardFor, deckCards, deckVersion, drawWeights } from '../../src/data/rogueliteDeck';
-import { TRAITS_ONE } from '../../src/data/rogueliteTraits';
+import { TRAITS_ONE, TRAITS_TWO } from '../../src/data/rogueliteTraits';
 import { TRAITS, traitLevel, withTrait } from '../../src/data/traits';
 import { cardOfferView, drawOffer, drawRogueliteOpening, openingCardAction, plantCard, playPickCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -16,7 +16,7 @@ function value<T>(out: T | string): T {
 
 const fresh = (seed = 574) => prepareLeagueCareer({ clubName: 'Possums', seed, roguelite: true });
 const next = (state: GameState, id: string) => value(plantCard(state, id));
-const additions = TRAITS_ONE;
+const additions = [...TRAITS_ONE, ...TRAITS_TWO];
 
 describe('dedicated Roguelite traits', () => {
   it.each(additions)('targets, plays and upgrades $title without replacing another trait', async def => {
@@ -74,6 +74,24 @@ describe('dedicated Roguelite traits', () => {
       for (const card of pack) founding.delete(card.cardId);
     }
     expect([...weekly, ...founding]).toEqual([]);
+  });
+
+  it.each(TRAITS_TWO)('shows the existing trigger and position fit for $title', async def => {
+    const state = next(await fresh(451), def.id);
+    const face = cardOfferView(state).cards[0]!;
+    expect(face.trait?.blurb).toBe(TRAITS[def.trait].blurb);
+    const targets = cardTargetRows(state, face);
+    expect(targets.some(t => t.suited)).toBe(true);
+    expect(targets.some(t => !t.suited)).toBe(true);
+    if (def.trait === 'bigBoot') {
+      const half = state.squad.find(p => p.position === 'halfback')!;
+      state.lineup.kicker = half.id;
+      expect(cardOfferView(state).cards[0]?.pairingLines?.[0]).toContain(half.name);
+    }
+    if (def.trait === 'hitman') {
+      expect(face.trait?.blurb).toContain('one-on-one');
+      expect(TRAITS.brickWall.blurb).toContain('two-man');
+    }
   });
 
   it('shows the training effect for a natural Workhorse and skips capped recipients', async () => {

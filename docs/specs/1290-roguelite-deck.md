@@ -75,3 +75,11 @@ particular starting nine. Super Sub and One Last Dance need a named player.
 Check the actual match sheet, cap temporary bonuses and clear them at season
 close. One Last Dance also costs fatigue for a played start. See the
 [tuning reference](BAK-208-tuning.md) for the values.
+
+## Release 4 · Four more traits
+
+[Dancing Feet, Don’t Argue, Big Boot and Hitman](https://github.com/ch-leon/nrl-sim/issues/1295)
+share the original trait weight and reuse the match engine's existing
+triggers. Big Boot is Rare and suggests an eligible half for the kicking
+game. The other three are Common. All four can be banked from a completed
+season's opening pack. The controls and earlier cards remain available.

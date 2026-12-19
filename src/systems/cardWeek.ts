@@ -1399,6 +1399,13 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   if (def.kind === 'trait') {
     const fit = TRAITS[def.trait].fit;
     view.trait = { blurb: TRAITS[def.trait].blurb, suits: fit ? [...fit] : null };
+    if (def.trait === 'bigBoot' && !previous) {
+      const halves = traitTargets(state, def.trait).map(t => t.player)
+        .filter(p => p.position === 'halfback' || p.position === 'five-eighth');
+      const kicker = halves.find(p => p.id === state.lineup.kicker)
+        ?? halves.sort((a, b) => b.stats.kicking - a.stats.kicking)[0];
+      if (kicker) view.pairingLines = [`Try ${kicker.name} (${kicker.stats.kicking} kicking) for a longer kick chase.`];
+    }
     if (def.trait === 'workhorse') {
       const gains = ([1, 2, 3] as const).map(l => ROMAN[l] + ' ×' + Number(traitMult({ traits: [{ id: 'workhorse', level: l }] }).toFixed(2)));
       view.trait.blurb = 'Training XP · ' + gains.join(' · ');

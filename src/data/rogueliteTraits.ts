@@ -11,3 +11,7 @@ export const TRAITS_ONE: readonly TraitCardDef[] = [
   traitCard('offloadKing', 'rare'), traitCard('jets', 'rare'), traitCard('brickWall'),
   traitCard('workhorse'), traitCard('pickpocket'), traitCard('poacher'),
 ];
+
+export const TRAITS_TWO: readonly TraitCardDef[] = [
+  traitCard('dancingFeet'), traitCard('dontArgue'), traitCard('bigBoot', 'rare'), traitCard('hitman'),
+];

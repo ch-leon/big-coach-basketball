@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Footwork, fends, territory and tackling.** New Roguelite packs can deal Dancing Feet, Don’t Argue, Big Boot and Hitman. The targeting screen shows who suits each trait and the level they would gain. [#1295](https://github.com/ch-leon/nrl-sim/issues/1295)
+
 - **Four new Roguelite Decrees.** Play expansive football, field a young side, nominate a Super Sub or back a veteran for One Last Dance. Each choice lasts until season close. [#1294](https://github.com/ch-leon/nrl-sim/issues/1294)
 
 - **Specialist signings.** A fast winger, impact prop, veteran halfback, young centre and utility five-eighth bring visible strengths, weaknesses, wages and signing costs to new Roguelite careers. [#1293](https://github.com/ch-leon/nrl-sim/issues/1293)
