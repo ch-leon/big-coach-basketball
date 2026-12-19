@@ -1,7 +1,7 @@
 import type { GameState, Player } from '../../core/state';
 import { elapsedInterval } from '../../core/season';
 import {
-  MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, miniMissionTickKey,
+  MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, miniMissionFixtureKey, miniMissionTickKey,
   type ConditioningRecord, type MiniMissionDraw, type MiniMissionRun, type MiniMissionSheet,
 } from '../../data/miniMissions';
 import { wornGear } from '../gear';
@@ -10,7 +10,7 @@ import { isFieldable } from '../lineup';
 import { missingMiniMissionPlayer, requiredMiniMissionPeople } from './participants';
 import { clubReservations, reservationCovers, scheduledClubFixtures } from '../playerAvailability';
 import { injuryRecoveryPerWeek } from '../training';
-import { acceptedMiniMissionMatch, commitmentMatches, forcedStarterReason, miniMissionFixtureFact, type MiniMissionMatch } from './facts';
+import { acceptedMiniMissionMatch, commitmentMatches, forcedStarterReason, miniMissionFixtureFact, regularMiniMissionGames, type MiniMissionMatch } from './facts';
 import { teachLesson, lessonOutcome } from './mentoring';
 import { conversionAvailable, learnProp, markFormerClubStart, publishConversion } from './conversion';
 import { finishConditioning } from './conditioning';
@@ -178,6 +178,16 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
         const reason = game?.decider === 'forfeit' ? 'Walkover or forfeit. No game played.'
           : game ? `${game.instance.definition.name} · No League game.` : 'Bye · No League game.';
         fact = { unit, slot, key:miniMissionTickKey(t.runKey,t.season,slot), proof:'pause', reason };
+      }
+      // A played League game with no accepted sheet still pauses the week (#1535).
+      // These logs need a row for every week, keyed like the game it stands for.
+      if (!fact) {
+        const played = regularMiniMissionGames(s).find(f => f.slot === s.week && f.status === 'completed'
+          && f.result && f.result.decider !== 'forfeit');
+        if (played) {
+          fact = { unit, slot, proof:'pause', reason:'No team sheet was kept for the game.',
+            key:miniMissionFixtureKey(t.runKey,played.competitionId,played.id) };
+        }
       }
     }
   } else if (facts.tick?.key === miniMissionTickKey(t.runKey, t.season, slot) && facts.tick.slot === slot) {

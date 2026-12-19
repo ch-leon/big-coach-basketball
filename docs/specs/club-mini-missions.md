@@ -157,7 +157,7 @@ The preview uses this week’s training, recovery and booked departures to show 
 
 Only settled regular games count, including losses and skipped matches. Forced absences, unrelated bans and non-League dates pause the sequence. Missing a step voluntarily ends it. Ending the mission cancels a voluntary omission and leaves the original ruling in place. There is no second ban.
 
-An active save needs a dated entry for every settled week since acceptance, including byes and forced pauses. A live match gets its entry only when it finishes. Completed saves retain their original wording. The recorded decision must agree with any pending choice and exchange receipt.
+An active save needs a dated entry for every settled week since acceptance, including byes and forced pauses. A League game played without an accepted team sheet is logged as a pause against that game (#1535). A live match gets its entry only when it finishes. Completed saves retain their original wording. The recorded decision must agree with any pending choice and exchange receipt.
 
 **Choose before advancing.** Completion frees the active slot. The [earned choice](../../src/systems/miniMissions/curfew.ts) remains available in the result and on the player page. Keep, departure or advancing without choosing leaves the original trait intact. Swap rechecks the exact level and replaces one trait in one saved change. An offered or active **Pass it on** lesson for the same skill blocks the exchange until resolved. A failed write leaves the choice available. The outcome names both traits. Traits and Record retain a dated exchange after the result leaves the twelve-entry history.
 
