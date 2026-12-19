@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Start Roguelite from New club.** Choose Roguelite on the Start screen, open eight cards and play a Local or unlocked Academy career. Save slots show which runs are Roguelite. Management stays selected for every fresh setup. [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)
+
 - **Six ways to fund a club.** Compare the full cost, contribution and amount due for facilities, plays and player deals, or back a veteran to start. The new Roguelite catalogue now contains 120 definitions across all sources. [#1303](https://github.com/ch-leon/nrl-sim/issues/1303)
 
 - **Prepare for a single match.** Inspect both sides of six new tactical trades, then stage one for the next eligible kick-off. A lost starter or changed tactic can put it on hold. [#1302](https://github.com/ch-leon/nrl-sim/issues/1302)
@@ -590,7 +592,7 @@ What's in the game, with the PR that added each.
 
 - **Weekly training XP.** The summary names the player who earned the most XP, shows his XP before and after, and calls out level-ups and stat increases. [PR](https://github.com/ch-leon/nrl-sim/pull/966).
 
-- **Roguelite (Labs test).** Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
+- **Roguelite.** [Choose Roguelite in New club](../specs/1313-roguelite-start.md). Start a Local club with eight random opening cards, bring up to three more from your library, and collect the opening discoveries after finishing a season. [PR](https://github.com/ch-leon/nrl-sim/pull/955).
 
 - **League titles pay club cash.** A first title pays $40,000 in Local, $80,000 in Championship or $150,000 in Premier. A title the club has already won pays 25%, and a title below one it has already won pays 50%. Season Review and Finance show the booked award. [#821 cash slice](https://github.com/ch-leon/nrl-sim/issues/821)
 

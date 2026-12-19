@@ -1,4 +1,5 @@
 import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
+import { checkRogueliteStart } from './rogueliteStart.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -55,11 +56,13 @@ async function checkSponsorCards(page, out) {
 }
 
 export async function runRoguelite(browser) {
+  await checkRogueliteStart(browser);
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, reducedMotion: 'reduce',
     hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
   await context.addInitScript(() => {
+    if (location.protocol === 'about:') return;
     localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
     localStorage.setItem('nrlsim.iosInstallHintShown', '1');
     for (const id of ['assistantCoach', 'analyst', 'welfareManager', 'directAttackCoach', 'cashInjection',

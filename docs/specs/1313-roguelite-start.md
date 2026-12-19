@@ -1,0 +1,34 @@
+# Starting a Roguelite career
+
+**12 December 2026 · Implemented · [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)**
+
+On **New club → Start**, Management is selected every time a coach opens a fresh
+setup. Roguelite is available alongside it in the shared League game, including
+when developer settings are off. The mode cards use a radio group, so a coach
+can tap anywhere on a card or use the arrow keys. The mode choice stays in the
+current setup while the coach edits their club.
+
+Choosing **Roguelite** reveals the starting club and changes the action to
+**Open pack**. Local starts with the standard squad. The locked Academy Club
+shows the goal and lets the coach pin it. A coach who has earned Academy can
+choose it immediately. The opening contains eight cards. League matches let
+the coach pick up to two cards. Finishing a season adds eligible opening
+discoveries to the library. Up to three library cards can join a later run.
+The [deck rules](1290-roguelite-deck.md) determine which cards can appear.
+
+Continue uses the mode stored in the selected save. The Roguelite label on a
+save slot comes from the title's existing inspection of those bytes. No global
+mode preference is stored. Card week (test) and the two Silver City presets
+remain in Labs. Silver City applies only to Local.
+
+## Evidence
+
+- [Setup tests](../../tests/ui/titleRoguelite.test.ts) start Local and earned
+  Academy careers, load each again and create a separate Management save.
+  They also check obsolete controls, switching modes and the Labs boundary.
+- [Phone journey](../../scripts/e2e-webkit/screens/rogueliteStart.mjs) checks
+  keyboard and touch controls at 568×320, including Larger text. At 844×390 it
+  opens a pack without Labs, plays a card, resumes with seven remaining and
+  verifies that starting Management in slot two leaves slot one unchanged.
+  The existing Roguelite browser check runs this journey and keeps screenshots
+  in its test output.
