@@ -305,6 +305,10 @@ export const PARTS_CSS = `
 .nrl-pcard-face > img { width: 34px; height: 38px; image-rendering: auto; }
 .nrl-pcard-tag { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 1px; min-height: 16px; padding: 0 3px; border-radius: 0 0 4px 4px; background: var(--nrl-accent); color: var(--nrl-on-accent); font-family: var(--nrl-f-display); font-size: 0.5625rem; line-height: 1; }
 .nrl-pcard-tag:has(.nrl-skill-icon) { padding-inline: 1px; }
+.nrl-player-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 6px; margin-block: 8px; }
+.nrl-player-choices .nrl-pcard { width: 100%; }
+.nrl-player-choices .nrl-pcard-name { white-space: normal; overflow-wrap: anywhere; }
+.nrl-player-choices .nrl-pcard[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--nrl-accent); }
 .nrl-pcard-body { flex: 1 1 auto; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; }
 .nrl-pcard-name { padding-right: 10px; font-family: var(--nrl-f-label); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .nrl-pcard-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; }

@@ -180,9 +180,13 @@ export async function runPlayerAssignments(browser) {
         await page.locator(DIALOG).waitFor();
       }
       assert(/Week 5/.test(await page.locator(DIALOG).innerText()) && /Week 6/.test(await page.locator(DIALOG).innerText()), 'Missing early departure/return dates');
-      await page.locator('[data-camp-player]').selectOption(id);
+      await page.locator(`[data-camp-dialog] [data-player-choice="${id}"]`).click();
+      await page.locator('[data-camp-change]').click();
+      assert(await page.locator('[data-camp-review]').isDisabled(), 'Cleared selection still allows review');
+      await shot('player-cards');
+      await page.locator(`[data-camp-dialog] [data-player-choice="${id}"]`).click();
       if (test.manual) assert(!await page.locator('[data-camp-focus]').count(), 'Manual camp offers an ineffective focus');
-      else await page.locator('[data-camp-focus]').selectOption('balanced');
+      else await page.locator('[data-camp-focus] [data-seg="balanced"]').click();
       await page.locator('[data-camp-review]').click();
       await inspectControls(page);
       await shot('confirmation');
@@ -192,8 +196,8 @@ export async function runPlayerAssignments(browser) {
       await page.locator('[data-camp-cancel]').click();
       await confirm(page);
       assert(camp(await state(page)).status === 'available', 'Open-window cancellation did not free the place');
-      await page.locator('[data-camp-player]').selectOption(id);
-      if (!test.manual) await page.locator('[data-camp-focus]').selectOption('balanced');
+      await page.locator(`[data-camp-dialog] [data-player-choice="${id}"]`).click();
+      if (!test.manual) await page.locator('[data-camp-focus] [data-seg="balanced"]').click();
       await page.locator('[data-camp-review]').click();
       await confirm(page);
       assert(camp(await state(page)).revision > firstRevision, 'Rebooking reused an old action revision');

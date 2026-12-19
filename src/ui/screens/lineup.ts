@@ -1,3 +1,4 @@
+import { playerChoices } from './playerChoices';
 import { fitByKickoff, kickoffSquad } from '../../systems/kickoffFitness';
 import { missionHeldProblem } from '../../systems/missionCommit';
 import { cardPairingLines } from '../../systems/cardPairings';
@@ -158,12 +159,9 @@ const LINEUP_CSS = `
 .nrl-lineup .nrl-lineup-extras { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
 .nrl-btn[data-swap-start][aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--nrl-accent); color: var(--nrl-accent); }
-.nrl-lineup-roles label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .nrl-lineup-roles .nrl-skill-icon { margin-inline-end: .25em; }
-.nrl-lineup-roles select {
-  min-height: 44px; padding: 0 8px; border: 1px solid var(--nrl-line-2); border-radius: 8px;
-  background: var(--nrl-raised); color: var(--nrl-text); font: inherit;
-}
+.nrl-role-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.nrl-lineup-roles [data-lineup-role] { flex: 1; min-width: 0; white-space: normal; height: auto; }
 /* A narrow phone (667): the side panel gives the pitch a little, the lane labels shrink. */
 @media (max-width: 760px) {
   .nrl-lineup-body { grid-template-columns: minmax(0, 1fr) 11rem; gap: 8px; }
@@ -844,43 +842,61 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
 }
 
 function openRolesPicker(opener: HTMLButtonElement): void {
-  const choices = ([
+  const roles = [
     ['captain', 'Captain', setCaptain],
     ['kicker', 'Goal-kicker', setKicker],
-  ] as const).map(([role, label, setRole]) => {
-    const select = el('select', { attrs: { 'data-lineup-role': role } });
-    select.onchange = () => {
-      const state = getState();
-      const picked = state.lineup[role];
-      const id = select.value || picked;
-      if (id && select.value !== (picked ?? '') && commitLineup(setRole(state.lineup, id, lineupAbsences(state)))) return;
-      select.value = picked ?? '';
-    };
-    return { role, select, field: el('label', {}, el('span', {}, ...(role === 'captain' ? [skillIcon('captain')] : []), label), select) };
-  });
+  ] as const;
+  let expanded: 'captain' | 'kicker' | null = null;
+  const fields = el('div');
   const picker = el('div', { class: 'nrl-lineup-roles', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Roles' } },
     el('h2', { text: 'Roles' }),
     el('p', { text: 'Starters only. Choose Automatic to use the default.' }),
-    ...choices.map(({ field }) => field), button('Done', closeModal, { class: 'nrl-btn-primary' }));
+    fields, button('Done', closeModal, { class: 'nrl-btn-primary' }));
 
-  const render = (): void => {
+  function render(): void {
     const state = getState();
-    const starters = resolveLineup(state.lineup, selectionSquad(state), lineupAbsences(state)).starters;
-    for (const { role, select } of choices) {
+    const starters = resolveLineup(state.lineup, selectionSquad(state), lineupAbsences(state)).starters
+      .filter((p): p is Player => !!p);
+    fields.replaceChildren();
+    for (const [role, label, setRole] of roles) {
       const picked = state.lineup[role];
-      select.replaceChildren(
-        el('option', { text: 'Automatic', attrs: { value: '' } }),
-        ...starters.flatMap((p) => p ? [el('option', { text: p.name, attrs: { value: p.id } })] : []));
-      if (picked && !starters.some((p) => p?.id === picked)) {
-        select.append(el('option', { text: 'Saved pick unavailable', attrs: { value: picked, disabled: '' } }));
-      }
-      select.value = picked ?? '';
+      const name = picked ? starters.find(p => p.id === picked)?.name ?? 'Saved pick unavailable' : 'Automatic';
+      const open = expanded === role;
+      const toggle = button(`${label} · ${name} ${open ? '▴' : '▾'}`, () => {
+        expanded = open ? null : role;
+        render();
+        focusRole(role);
+      });
+      if (role === 'captain') toggle.prepend(skillIcon('captain'));
+      toggle.setAttribute('data-lineup-role', role);
+      toggle.setAttribute('aria-expanded', String(open));
+      const row = el('div', { class: 'nrl-role-row' }, toggle);
+      fields.append(row);
+      if (!open) continue;
+
+      const choose = (id: string | null): void => {
+        expanded = null;
+        const target = id ?? picked;
+        // Selecting the incumbent toggles the role back to Automatic in the model.
+        if (!target || id === picked || !commitLineup(setRole(state.lineup, target, lineupAbsences(state)))) render();
+        focusRole(role);
+      };
+      const automatic = button('Automatic', () => choose(null));
+      automatic.setAttribute('data-role-auto', role);
+      automatic.setAttribute('aria-pressed', String(!picked));
+      row.append(automatic);
+      fields.append(playerChoices(state, starters, label, picked, choose));
     }
-  };
+  }
+  function focusRole(role: string): void {
+    const toggle = fields.querySelector<HTMLElement>(`[data-lineup-role="${role}"]`);
+    toggle?.focus();
+    if (expanded === role) toggle?.scrollIntoView({ block: 'start' });
+  }
   render();
   const off = bus.on('state:changed', render);
   openModal(picker, { region: true, onRemove: () => { off(); if (opener.isConnected) opener.focus(); } });
-  choices[0]!.select.focus();
+  focusRole('captain');
 }
 
 /** One side's specials: "J. Mere · Flat chat · Jets III" and its tier, framed as a trait chip is. */

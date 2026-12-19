@@ -150,7 +150,7 @@ async function checkCampFatigueScreens(page, out) {
   });
   await openNav(page, 'events'); // SEASON ▸ Events (#1378: the grounds' Events card is gone)
   await page.locator('[data-open-opportunity="skills-camp"]').tap();
-  await page.locator('[data-camp-player]').selectOption(expected.id);
+  await page.locator(`[data-camp-dialog] [data-player-choice="${expected.id}"]`).click();
   await page.locator('[data-camp-review]').tap();
   const preview = page.locator(`[data-fatigue-event-preview="${expected.id}"]`);
   assert.equal(await preview.textContent(), `Fatigue 0 → 20 at the event. Kicks off ${expected.fixture} on 0, at 100% energy.`);

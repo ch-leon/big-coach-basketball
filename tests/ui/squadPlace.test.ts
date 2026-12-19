@@ -101,10 +101,9 @@ describe('Pitch roles (#1074)', () => {
 
     for (const [role, slot, marker] of [['captain', 0, 'C'], ['kicker', 1, 'K']] as const) {
       const id = before.starters[slot]!;
-      const select = q(`[data-lineup-role="${role}"]`) as StubNode & { onchange: () => void };
-      expect(select.children.map((option) => option.getAttribute('value'))).toEqual(['', ...before.starters]);
-      select.value = id;
-      select.onchange();
+      q(`[data-lineup-role="${role}"]`).click();
+      expect(q('.nrl-player-choices').children.map(card => card.getAttribute('data-player-choice'))).toEqual(before.starters);
+      q(`[data-player-choice="${id}"]`).click();
       expect(getState().lineup[role]).toBe(id);
       expect(q(`[data-spot="s${slot}"]`).querySelector('.nrl-pcard-tag')?.textContent).toContain(marker);
     }
@@ -114,10 +113,9 @@ describe('Pitch roles (#1074)', () => {
     closeModal();
     q('[data-lineup-roles]').click();
     for (const role of ['captain', 'kicker'] as const) {
-      const select = q(`[data-lineup-role="${role}"]`) as StubNode & { onchange: () => void };
-      expect(select.value).toBe(getState().lineup[role]);
-      select.value = '';
-      select.onchange();
+      q(`[data-lineup-role="${role}"]`).click();
+      expect(q(`[data-player-choice="${getState().lineup[role]}"]`).getAttribute('aria-pressed')).toBe('true');
+      q(`[data-role-auto="${role}"]`).click();
       expect(getState().lineup[role]).toBeNull();
     }
     expect(saves.save).toHaveBeenCalledTimes(4);

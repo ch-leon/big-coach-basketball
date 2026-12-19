@@ -113,11 +113,14 @@ export async function runRoguelite(browser) {
     await setupStep(page);
     await page.locator('[data-nrl-roguelite]').check();
     assert.equal(await academy.isEnabled(), true);
+    await page.locator('[data-nrl-mick-preset="thin"]').tap();
+    assert.equal(await page.locator('[data-nrl-mick-preset="thin"]').getAttribute('aria-pressed'), 'true');
     await academy.tap();
     assert.equal(await academy.getAttribute('aria-pressed'), 'true');
     const silverCity = page.locator('[data-nrl-mick-preset]');
-    assert.equal(await silverCity.isDisabled(), true);
-    assert.equal(await silverCity.inputValue(), 'local');
+    assert.equal(await silverCity.count(), 3);
+    assert.equal(await page.locator('[data-nrl-mick-preset]:enabled').count(), 0);
+    assert.equal(await page.locator('[data-nrl-mick-preset="local"]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-nrl-start]').tap();
     await skipOpeningReveal(page);
     await page.locator(PACK).first().waitFor();

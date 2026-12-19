@@ -1,3 +1,4 @@
+import { playerChoices } from './playerChoices';
 import { weekHeld } from '../../core/time';
 import { getState, type GameState, type Player, type PlayerStats, type TrainingFocus } from '../../core/state';
 import { CAMP_RULES, openingCampFixture, supportedCampCalendar, type CampRecord } from '../../data/playerAssignments';
@@ -6,9 +7,9 @@ import { shownStats } from '../../data/player';
 import { applyCampAward, campTrainingFoci } from '../../systems/assignmentTraining';
 import { currentSkillsCamp, projectCampDeparture, skillsCampRegistrationOpen } from '../../systems/playerAssignments';
 import { captureCampAction, confirmCampAction } from '../../systems/playerAssignmentCommit';
-import { isSelectable, POSITION_SHORT, resolveLineup } from '../../systems/lineup';
+import { isSelectable, resolveLineup } from '../../systems/lineup';
 import { spendsPointsMyself, focusLabel, levelPointSpendMode } from '../../systems/training';
-import { button, closeModal, el, openModal } from '../dom';
+import { button, closeModal, el, openModal, segmented } from '../dom';
 import { skillIcon } from '../parts';
 
 type CampAction = Parameters<typeof captureCampAction>[0];
@@ -127,14 +128,8 @@ function development(state: GameState, camp: CampRecord, player: Player, focus: 
     developmentLimits(player));
 }
 
-function choice<T extends string>(label: string, attr: string, value: T, options: readonly { value: T; label: string }[], onChange: (value: T) => void): HTMLLabelElement {
-  const select = el('select', { attrs: { [attr]: '' } }, ...options.map(o => el('option', { text: o.label, attrs: { value: o.value } })));
-  select.value = value;
-  select.onchange = () => onChange(select.value as T);
-  return el('label', { class: 'nrl-camp-choice' }, el('span', { text: label }), select);
-}
-
 export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElement {
+  ensureCampStyles();
   const originalOpener = document.activeElement;
   const dismiss = button('Close', closeModal);
   const title = el('h2', { text: 'Skills Camp', attrs: { id: 'nrl-camp-title' } });
@@ -209,6 +204,16 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
     footer.hidden = !message && actions.children.length === 0;
   }
 
+  function focusPicker(targets: TrainingFocus[]): HTMLElement {
+    const picker = segmented(targets.map(id => ({ id, label: focusLabel(id) })), focus, next => {
+      focus = next;
+      render();
+      focusControl(`data-seg="${next}"`);
+    }, { label: 'Camp focus' });
+    return el('div', { class: 'nrl-camp-choice', attrs: { 'data-camp-focus': '' } },
+      el('span', { text: 'Camp focus' }), picker.el);
+  }
+
   function drawOffer(state: GameState, camp: CampRecord): void {
     const { rules, booking } = camp;
     const open = camp.status === 'available' && skillsCampRegistrationOpen(state);
@@ -223,16 +228,23 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
     const participant = state.squad.find(p => p.id === (booking?.participantId ?? playerId));
     if (open && !review) {
       const eligible = state.squad.filter(p => isSelectable(p)).sort((a, b) => a.name.localeCompare(b.name));
-      detail.append(choice('Player', 'data-camp-player', participant?.id ?? '', [
-        { value: '', label: 'Choose a squad player' },
-        ...eligible.map(p => ({ value: p.id, label: `${p.name} · ${POSITION_SHORT[p.position]}` })),
-      ], id => {
-        playerId = id;
-        focus = 'balanced';
-        render();
-        focusControl('data-camp-player');
-      }));
-      if (!eligible.length) detail.append(el('p', { text: 'Camp requires a fit and unbanned squad player.' }));
+      if (participant) {
+        detail.append(control('Change player', 'data-camp-change', () => {
+          playerId = '';
+          render();
+          focusControl('data-player-choice');
+        }));
+      } else if (eligible.length) {
+        detail.append(el('strong', { text: 'Choose a squad player' }),
+          playerChoices(state, eligible, 'Choose a squad player', null, id => {
+            playerId = id;
+            focus = 'balanced';
+            render();
+            focusControl('data-camp-change');
+          }));
+      } else {
+        detail.append(el('p', { text: 'Camp requires a fit and unbanned squad player.' }));
+      }
     }
     const projected = participant && camp.status !== 'away' && (open || booking)
       ? projectCampDeparture(state, { participantId: participant.id }, rules.departureWeek) : null;
@@ -252,12 +264,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
         el('p', { text: coverText(projected) }),
         ...(fatigue ? [fatigue] : []),
         ...(projected.reason ? [el('p', { class: 'nrl-camp-risk', text: projected.reason })] : []),
-        ...(open && !manual && !review ? [choice('Camp focus', 'data-camp-focus', focus,
-          targets.map(target => ({ value: target, label: focusLabel(target) })), next => {
-            focus = next;
-            render();
-            focusControl('data-camp-focus');
-          })] : []),
+        ...(open && !manual && !review ? [focusPicker(targets)] : []),
         development(state, camp, participant, shownFocus, projected)));
     }
 
@@ -292,7 +299,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
       closeModal();
     }
     if (event.key !== 'Tab') return;
-    const controls = Array.from(content.querySelectorAll<HTMLElement>('button:not(:disabled), select, summary, [tabindex="0"]'));
+    const controls = Array.from(content.querySelectorAll<HTMLElement>('button:not(:disabled), summary, [tabindex="0"]'));
     const last = controls[controls.length - 1] ?? dismiss;
     if (event.shiftKey && document.activeElement === dismiss) {
       event.preventDefault();
@@ -373,21 +380,11 @@ const CSS = `
 .nrl-camp-limits .nrl-skill-icon { margin-inline-end: .25em; }
 .nrl-camp-limits li strong { font-size: 0.8125rem; }
 .nrl-camp-choice { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
-.nrl-camp-choice select {
-  min-height: 44px;
-  min-width: 44px;
-  max-width: 100%;
-  padding: 0 8px;
-  border: 1px solid var(--nrl-line-2);
-  border-radius: 8px;
-  background: var(--nrl-navy);
-  color: var(--nrl-text);
-  font: inherit;
-  color-scheme: dark;
-}
+.nrl-camp-choice .nrl-seg { flex-wrap: wrap; box-sizing: border-box; }
+.nrl-camp-choice .nrl-seg > .nrl-btn { flex: 1 0 auto; padding-inline: 10px; min-height: 44px; }
 .nrl-camp-history summary { min-height: 44px; padding: 10px 4px; cursor: pointer; box-sizing: border-box; }
 .nrl-camp-footer { border-top: 1px solid var(--nrl-line); }
 .nrl-camp-footer p { margin-bottom: 6px; }
 .nrl-camp-actions { justify-content: flex-end; }
-.nrl-camp-body:focus-visible, .nrl-camp-choice select:focus-visible, .nrl-camp-history summary:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
+.nrl-camp-body:focus-visible, .nrl-camp-history summary:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
 `;

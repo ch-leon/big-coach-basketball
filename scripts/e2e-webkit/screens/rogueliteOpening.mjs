@@ -144,7 +144,7 @@ export async function runRogueliteOpening(browser, url = BASE) {
     await page.goto(url);
     await setupStep(page);
     await page.locator('[data-nrl-roguelite]').check();
-    await page.locator('[data-nrl-mick-preset]').selectOption('ready');
+    await page.locator('[data-nrl-mick-preset="ready"]').click();
     await page.locator('[data-nrl-start]').tap();
     await opening.waitFor();
     await page.keyboard.press('Escape');

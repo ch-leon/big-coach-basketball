@@ -323,6 +323,9 @@ ${MOTION_CSS}
 .nrl-title-dif-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .nrl-title-dif-name { font-family: 'Archivo Black', 'Arial Black', sans-serif; font-size: 1.25rem; line-height: 1.1; letter-spacing: -0.01em; text-transform: uppercase; }
 .nrl-title-starting-clubs { margin-top: 12px; display: grid; gap: 8px; }
+.nrl-title-presets { flex-wrap: wrap; }
+.nrl-title-presets .nrl-title-preset.nrl-title-dif { background: ${C.raised}; flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; padding: 12px 14px; }
+.nrl-title-presets .nrl-title-preset[aria-pressed="true"], .nrl-title-presets .nrl-title-preset[aria-pressed="true"]:hover, .nrl-title-presets .nrl-title-preset[aria-pressed="true"]:active:not(:disabled) { background: ${C.text}; color: ${C.onAccent}; }
 .nrl-title-starting-clubs[hidden] { display: none; }
 .nrl-title-starting-clubs [aria-pressed="true"] { border-color: ${C.accent}; }
 .nrl-title-starting-clubs p { margin: 0; font-size: .875rem; line-height: 1.4; }
@@ -1107,29 +1110,40 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       clubs.appendChild(pin);
       clubs.appendChild(pinStatus);
       startPanel.appendChild(clubs);
-      const silverCity = mk('label', 'nrl-title-difficulty-copy', 'Starting club ');
-      const mickPreset = mk('select', '');
-      mickPreset.setAttribute('data-nrl-mick-preset', '');
-      for (const [value, label] of [['local', 'Local · Standard squad'], ['thin', 'Silver City · Thin halves cover'], ['ready', 'Silver City · Ready reserve half']] as const) {
-        const option = mk('option', '', label);
-        option.value = value;
-        mickPreset.appendChild(option);
-      }
-      silverCity.appendChild(mickPreset);
+      const silverCity = mk('div', 'nrl-title-starting-clubs');
+      silverCity.setAttribute('role', 'group');
+      silverCity.setAttribute('aria-label', 'Local squad setup');
+      silverCity.appendChild(mk('strong', '', 'Local squad setup'));
+      const presets = mk('div', 'nrl-title-difs nrl-title-presets');
+      let mickPreset: 'local' | import('../data/mickDerby').MickPreset = 'local';
+      const presetButtons = ([
+        ['local', 'Local · Standard squad'],
+        ['thin', 'Silver City · Thin halves cover'],
+        ['ready', 'Silver City · Ready reserve half'],
+      ] as const).map(([id, label]) => {
+        const button = mkButton(label, 'data-nrl-mick-preset', 'nrl-title-dif nrl-title-preset');
+        button.setAttribute('data-nrl-mick-preset', id);
+        button.addEventListener('click', () => {
+          mickPreset = id;
+          refreshSilverCity();
+        });
+        presets.appendChild(button);
+        return [id, button] as const;
+      });
+      silverCity.appendChild(presets);
       silverCity.appendChild(mk('small', '', ' Silver City presets use the Silver City Miners, Silver City Oval, Normal difficulty and a fixed schedule. Your club name, ground and difficulty apply to Local.'));
-      silverCity.hidden = true;
+      startPanel.appendChild(silverCity);
       // Silver City is a Local preset, so it never pairs with the Academy Club.
       const refreshSilverCity = (): void => {
-        if (startingClub === 'academy') mickPreset.value = 'local';
-        mickPreset.disabled = startingClub === 'academy';
+        const academy = startingClub === 'academy';
+        if (academy) mickPreset = 'local';
+        for (const [id, button] of presetButtons) {
+          button.disabled = academy;
+          button.setAttribute('aria-pressed', String(id === mickPreset));
+        }
       };
       localClub.addEventListener('click', refreshSilverCity);
       academyClub.addEventListener('click', refreshSilverCity);
-      mickPreset.addEventListener('change', () => {
-        if (mickPreset.value === 'thin' || mickPreset.value === 'ready') startingClub = 'local';
-        refreshClubs();
-        refreshSilverCity();
-      });
       const refreshVeteranLabel = (): void => {
         refreshClubs();
         refreshSilverCity();
@@ -1151,7 +1165,6 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           if (!cardWeekRow.parentNode) {
             foot.insertBefore(cardWeekRow, build);
             foot.insertBefore(rogueliteRow, build);
-            foot.insertBefore(silverCity, build);
           }
         } else {
           cardWeek.checked = false;
@@ -1159,7 +1172,6 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
           if (cardWeekRow.parentNode === foot) {
             foot.removeChild(cardWeekRow);
             foot.removeChild(rogueliteRow);
-            foot.removeChild(silverCity);
           }
         }
         refreshVeteranLabel();
@@ -1269,7 +1281,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const coach = cleanName(coachInput.value);
         const groundName = cleanName(ground.value, GROUND_MAX);
         void finish(s.slot, { mode: 'new', careerMode: 'league', destination, seed, ...(run ? { prologue: run } : {}), clubName: name, ...(coach.ok ? { coachName: coach.name } : {}), difficulty, ...(veteran.checked ? { openAll: true } : {}), ...(cardWeek.checked ? { cardWeek: true } : {}), ...(roguelite.checked ? { roguelite: true, startingClub,
-          ...(mickPreset.value === 'thin' || mickPreset.value === 'ready' ? {mickPreset: mickPreset.value} : {}) } : {}), colors: [primary, secondary],
+          ...(mickPreset !== 'local' ? { mickPreset } : {}) } : {}), colors: [primary, secondary],
           groundName: groundName.ok ? groundName.name : DEFAULT_GROUND_NAME });
       };
       const start = mkButton(run ? 'See my grounds ▸' : 'Start season ▸', 'data-nrl-start', 'nrl-title-btn-go');

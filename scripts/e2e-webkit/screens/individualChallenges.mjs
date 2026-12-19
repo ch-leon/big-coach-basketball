@@ -198,7 +198,7 @@ async function startMickPreset(page, preset) {
   await page.goto(BASE);
   await setupStep(page);
   await page.locator('[data-nrl-roguelite]').check();
-  await page.locator('[data-nrl-mick-preset]').selectOption(preset);
+  await page.locator(`[data-nrl-mick-preset="${preset}"]`).click();
   await page.locator('[data-nrl-start]').tap();
   await skipOpeningReveal(page);
   await showOpeningLibrary(page);
