@@ -124,7 +124,8 @@ export async function runBuildCards(browser) {
         assert.ok(await pane.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight >= 44), 'catalogue scrolls vertically only');
         const dock = await page.locator('.nrl-nav').boundingBox();
         const bar = await page.locator('.nrl-build-bar').boundingBox();
-        assert.ok(dock && bar && bar.y + bar.height <= dock.y + 1, 'selection bar clear of the dock');
+        // Above the dock, or right of it when it stands as the rail (#1633).
+        assert.ok(dock && bar && (bar.y + bar.height <= dock.y + 1 || bar.x >= dock.x + dock.width - 1), 'selection bar clear of the dock');
         if ((width === 390 && size === 'normal') || (width === 844 && size === 'normal') || (width === 667 && size === 'larger')) {
           if (landscape) await pane.evaluate(el => { el.scrollTop += el.querySelector('.nrl-build-card-grid').getBoundingClientRect().top - el.getBoundingClientRect().top; });
           const name = size === 'larger' ? 'larger' : landscape ? 'landscape' : 'portrait';

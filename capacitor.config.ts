@@ -35,6 +35,8 @@ const config: CapacitorConfig = {
     App: { disableBackButtonHandler: true }, // enabled while the game can handle Back
     SystemBars: {
       // Full screen: no status bar or nav bar (a swipe from the edge shows them for a moment).
+      // This hides them once, at launch; MainActivity.java hides them again whenever the game
+      // gets the window back, or a swipe or another app brought them back for good (#1633).
       // On iPhone the same setting hides the status bar and dims the home bar.
       hidden: true,
       // index.html asks for viewport-fit=cover, so the game runs edge to edge and

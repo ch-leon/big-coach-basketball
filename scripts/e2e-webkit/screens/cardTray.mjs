@@ -64,7 +64,7 @@ export async function runCardTray(browser) {
           const dock = document.querySelector('.nrl-dock').getBoundingClientRect();
           const box = node.getBoundingClientRect();
           const errors = [];
-          if (box.bottom > dock.top + 1) errors.push('tray covers the dock');
+          if (box.left < dock.right - 1 && box.right > dock.left + 1 && box.top < dock.bottom - 1 && box.bottom > dock.top + 1) errors.push('tray covers the dock');
           for (const button of node.querySelectorAll('button')) {
             const b = button.getBoundingClientRect();
             if (b.width < 44 || b.height < 44 || b.left < 0 || b.right > innerWidth + 1

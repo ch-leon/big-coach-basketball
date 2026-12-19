@@ -28,7 +28,7 @@
 // in News already) go but for the newest few, folded into one "+n more in the inbox";
 // an Undo and a problem always stay.
 import { bus, type Events } from '../core/events';
-import { NAV_INSET_VAR, activeScreen, button, el, ensureStyles, onDialogChange, onScreenChange } from './dom';
+import { NAV_INSET_VAR, RAIL_INSET_VAR, activeScreen, button, el, ensureStyles, onDialogChange, onScreenChange } from './dom';
 
 type Notice = Events['ui:notify'];
 type WeekStartHold = 'settlement' | 'receipt' | 'prologue';
@@ -337,7 +337,9 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
       // grows in from --nrl-pop (#606), and a lane measured part-way would move when it settled.
       const mid = (box.left + box.right) / 2;
       const dialog = { left: mid - card.offsetWidth / 2, right: mid + card.offsetWidth / 2 };
-      const leftRoom = Math.floor(dialog.left - 24);
+      // On the rail (#1633) the room left of a sheet is the rail's, not the toast's.
+      const rail = parseFloat(document.documentElement.style.getPropertyValue(RAIL_INSET_VAR)) || 0;
+      const leftRoom = Math.floor(dialog.left - 24 - rail);
       const rightRoom = Math.floor(window.innerWidth - dialog.right - 24);
       if (Math.max(leftRoom, rightRoom) >= MIN_LANE_PX) {
         setLane('beside', leftRoom >= rightRoom ? `width: ${leftRoom}px;` : `left: ${Math.ceil(dialog.right + 12)}px; width: ${rightRoom}px;`);
@@ -541,6 +543,18 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean 
   });
   onDialogChange(() => {
     if (shown && !lane.hidden) place();
+  });
+  // A turned phone: the dock may have become the rail or left it (#1633), and a lane placed left
+  // of PLAY WEEK at the old size would sit over it. At once (the layout is already the new size's),
+  // and again two frames on, once the dock's insets are out.
+  let turning = 0;
+  window.addEventListener('resize', () => {
+    if (shown && !lane.hidden) place();
+    if (turning || typeof requestAnimationFrame !== 'function') return;
+    turning = requestAnimationFrame(() => requestAnimationFrame(() => {
+      turning = 0;
+      if (shown && !lane.hidden) place();
+    }));
   });
   let wasOn = matchOn();
   new MutationObserver(() => {

@@ -70,7 +70,7 @@ Recruit today packs six controls into one header row and hides cap room and bank
 - These cards only appear in All.
 
 **5. The sign bar**
-When a card is selected, the bar replaces the dock (as today's Cards view does):
+When a card is selected, the bar replaces the dock (as today's Cards view does). On a landscape phone where the dock stands down the left as a rail (#1633), the rail stays and the bar is the sheet's own foot, under the cards:
 - **Line 1:** `Tom Faleolo · centre · Dancing Feet I` (position label and headline trait).
 - **Line 2** (green when he'd start): `Starts ahead of Brady: 62 vs 55 at centre`, or the card's fit line otherwise.
 - **Two labelled amounts:**

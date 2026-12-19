@@ -97,12 +97,17 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); p
  * viewport, each button too, and the button must be what a tap at its centre hits.
  */
 export function reachProblems(page, box, buttons) {
-  return page.evaluate(([box, buttons]) => {
+  return page.evaluate(async ([box, buttons]) => {
     const W = window.innerWidth, H = window.innerHeight;
     const out = [];
     const inside = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
     const b = document.querySelector(box);
     if (!b) return [`${box} not shown`];
+    // Where it settles: a sheet rises into place (nrl-sheet-up), and beside the rail (#1633) its
+    // foot is 4px from the screen's, so part-way up it is still under the edge.
+    // The rise is on the sheet's region, so wait for the box's and its ancestors'.
+    const rising = document.getAnimations().filter((a) => a.effect?.target?.contains?.(b));
+    await Promise.race([Promise.all(rising.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 1000))]);
     const br = b.getBoundingClientRect();
     if (!inside(br)) out.push(`${box} outside the ${W}×${H} viewport (${Math.round(br.left)},${Math.round(br.top)}–${Math.round(br.right)},${Math.round(br.bottom)})`);
     for (const sel of buttons) {

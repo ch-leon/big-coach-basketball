@@ -89,7 +89,7 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   position: fixed;
   pointer-events: none;
   z-index: 58;
-  left: 50%;
+  left: calc(50% + var(--nrl-rail-w, 0px) / 2); /* centred beside the rail (#1633) */
   top: calc(var(--nrl-safe-t) + var(--nrl-hud-h, 0px) + 18px);
   transform: translateX(-50%);
   padding: 3px 10px;
@@ -134,7 +134,7 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   position: fixed;
   z-index: 59;
   bottom: calc(var(--nrl-nav-h) + 16px);
-  left: 50%;
+  left: calc(50% + var(--nrl-rail-w, 0px) / 2);
   transform: translateX(-50%);
   width: min(400px, calc(100vw - 28px - var(--nrl-safe-l) - var(--nrl-safe-r)));
   box-sizing: border-box;

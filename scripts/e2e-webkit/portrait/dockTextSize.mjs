@@ -56,9 +56,20 @@ function dockProblems(page, marked, safe, cut = false) {
     const mid = (r) => (r.top + r.bottom) / 2;
     const tabMids = items.slice(0, -1).map(([, r]) => mid(r));
     const pr = items[items.length - 1][1];
-    if (Math.max(...tabMids) - Math.min(...tabMids) > 4) out.push('the tabs are not on one row');
-    if (!stacked && Math.abs(mid(pr) - tabMids[0]) > 4) out.push('the tabs and PLAY WEEK are not on one row');
-    if (stacked && Math.abs(mid(pr) - tabMids[0]) < 4 && pr.left < items[tabs.length - 1][1].right) out.push('PLAY WEEK and the tabs share a row in the wrong order');
+    // A phone on its side under 430 tall (#1633): the dock is a rail down the left, the tabs one
+    // column in order and PLAY WEEK under them, nothing scrolled out of it.
+    const rail = getComputedStyle(dockEl).flexDirection === 'column';
+    if (rail) {
+      const lefts = items.slice(0, -1).map(([, r]) => r.left);
+      if (Math.max(...lefts) - Math.min(...lefts) > 4) out.push('the rail\'s tabs are not in one column');
+      for (let i = 1; i < tabs.length; i++) if (items[i][1].top < items[i - 1][1].bottom - 0.5) out.push('the rail\'s tabs are out of order');
+      if (pr.top < items[tabs.length - 1][1].bottom - 0.5) out.push('PLAY WEEK is not under the tabs');
+      if (dockEl.scrollHeight > dockEl.clientHeight + 0.5) out.push(`the rail spills (${dockEl.scrollHeight} in ${dockEl.clientHeight}px)`);
+    } else {
+      if (Math.max(...tabMids) - Math.min(...tabMids) > 4) out.push('the tabs are not on one row');
+      if (!stacked && Math.abs(mid(pr) - tabMids[0]) > 4) out.push('the tabs and PLAY WEEK are not on one row');
+      if (stacked && Math.abs(mid(pr) - tabMids[0]) < 4 && pr.left < items[tabs.length - 1][1].right) out.push('PLAY WEEK and the tabs share a row in the wrong order');
+    }
     // Nothing overlaps, nothing leaves the screen or the safe area, and the dock doesn't spill.
     for (let i = 0; i < items.length; i++) {
       const [n, r] = items[i];
@@ -119,7 +130,8 @@ function dockProblems(page, marked, safe, cut = false) {
       if (contrast < 3) out.push(`${name(b)}'s bar is ${contrast.toFixed(1)}:1 on its fill in greyscale (want 3)`);
     }
     const px = parseFloat(getComputedStyle(tabs[0].querySelector('.nrl-nav-label')).fontSize);
-    const room = stacked ? `two rows, dock ${Math.round(dockEl.getBoundingClientRect().height)}px` : `${Math.round(pr.left - items[tabs.length - 1][1].right)}px to PLAY WEEK`;
+    const room = rail ? `rail ${Math.round(dockEl.getBoundingClientRect().width)}px, ${Math.round(pr.top - items[tabs.length - 1][1].bottom)}px to PLAY WEEK`
+      : stacked ? `two rows, dock ${Math.round(dockEl.getBoundingClientRect().height)}px` : `${Math.round(pr.left - items[tabs.length - 1][1].right)}px to PLAY WEEK`;
     return { problems: out, note: [`labels ${px.toFixed(1)}px`, room, `PLAY WEEK ${Math.round(ab.width)}px`, ...(contrast ? [`bar ${contrast.toFixed(1)}:1`] : []), ...notes].join(', ') };
   }, [marked, safe, cut]);
 }

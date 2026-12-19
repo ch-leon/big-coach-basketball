@@ -42,7 +42,8 @@ async function checkCards(page, inset) {
     const sheetBox = sheet.getBoundingClientRect();
     const dock = document.querySelector('.nrl-nav').getBoundingClientRect();
     return {
-      left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: dock.top - sheetBox.bottom,
+      // Clear of the dock: above it, or right of it when it stands as the rail (#1633).
+      left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: Math.max(dock.top - sheetBox.bottom, sheetBox.left - dock.right),
       horizontalOverflow: document.documentElement.scrollWidth > innerWidth || browser.scrollWidth > browser.clientWidth,
       clipped: cards.filter(card => {
         const body = card.querySelector('.nrl-cardpart-body');

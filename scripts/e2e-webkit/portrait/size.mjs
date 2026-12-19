@@ -148,7 +148,9 @@ export async function runSize(browser, W, H) {
     out.push(...await page.evaluate(() => {
       const box = document.querySelector('.nrl-player-modal').getBoundingClientRect();
       const dock = document.querySelector('.nrl-dock').getBoundingClientRect();
-      const problems = box.bottom > dock.top + 1 ? [`the player page runs into the dock (${Math.round(box.bottom)} > ${Math.round(dock.top)})`] : [];
+      // The dock along the bottom or, on a phone on its side, the rail down the left (#1633).
+      const hits = box.left < dock.right - 1 && box.right > dock.left + 1 && box.top < dock.bottom - 1 && box.bottom > dock.top + 1;
+      const problems = hits ? [`the player page runs into the dock (${Math.round(box.bottom)} > ${Math.round(dock.top)}, ${Math.round(box.left)} < ${Math.round(dock.right)})`] : [];
       if (box.top < -1) problems.push(`the player page runs off the top (${Math.round(box.top)})`);
       for (const b of document.querySelectorAll('.nrl-nav .nrl-btn')) {
         const r = b.getBoundingClientRect();

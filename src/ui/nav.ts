@@ -30,6 +30,7 @@ import {
   onDialogChange,
   sheetLeaving,
   dialogOpen,
+  trackChromeInset,
 } from './dom';
 
 /** A tile's status line in Office: "+$3,240 / week", "3 unread" (attn: yellow). */
@@ -294,7 +295,11 @@ export function createNav(opts: NavOptions = {}): Nav {
   const parts = dock();
   const root = parts.tabs;
   const tray = opts.tray;
-  if (tray) parts.wrap.prepend(tray.el);
+  if (tray) {
+    parts.wrap.prepend(tray.el);
+    // On the rail the tray leaves the dock for the foot of the screen; a sheet stands on it (#1633).
+    trackChromeInset(tray.el, '--nrl-tray-h', { defer: true });
+  }
 
   const registry = new ScreenRegistry();
   const buttons = new Map<string, HTMLButtonElement>();

@@ -820,8 +820,8 @@ button.nrl-finance-contracts.nrl-finance-contracts-due { box-shadow: inset 0 0 0
 /* Keep the right-hand contract actions clear of renewal notices on short phones. */
 @media (min-width: 500px) and (max-height: 340px) {
   #ui-root:has(> [data-screen-key="contracts"]) > .nrl-toast-lane[data-lane="dock"] {
-    left: calc(12px + var(--nrl-safe-l));
-    width: min(24rem, calc(100vw - 10rem - var(--nrl-safe-l) - var(--nrl-safe-r)));
+    left: calc(12px + var(--nrl-safe-l) + var(--nrl-rail-w, 0px));
+    width: min(24rem, calc(100vw - 10rem - var(--nrl-safe-l) - var(--nrl-safe-r) - var(--nrl-rail-w, 0px)));
     transform: none;
     justify-content: flex-start;
   }

@@ -5,7 +5,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // his face, age, traits or what he grows to, stars, fee and cap, and SIGN inline.
 // Built on the DOM UI kit (src/ui/dom.ts). No Phaser imports.
 
-import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, segmented } from '../dom';
+import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented } from '../dom';
 import { getState, stateInstallation, type GameState, type Player } from '../../core/state';
 import { headlineTrait, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
@@ -201,6 +201,13 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A player page over Recruit: the dock comes back and the sign bar waits underneath (Sign is on the page's Deal tab). */
 #ui-root:has(> .nrl-dialog-region) > .nrl-recruit-cards .nrl-recruit-signbar { display: none; }
 @media (max-height: 340px) { .nrl-recruit-signbar { bottom: max(6px, var(--nrl-safe-b)); min-height: 52px; } }
+/* A phone on its side (#1633): the rail stays, and the sign bar is the sheet's own foot, under the
+   cards rather than over them, however many rows it wraps to. */
+@media ${RAIL_QUERY} {
+  html:not([data-text-size]) .nrl-recruit-signbar { position: static; flex: 0 0 auto; max-width: none; min-height: 52px; margin: 6px 0 0; }
+  html:not([data-text-size]) #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap { opacity: 1; visibility: visible; }
+  html:not([data-text-size]) #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap * { pointer-events: auto; }
+}
 .nrl-recruit-signbar-deal { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .nrl-recruit-signbar-name { font: 700 0.875rem/1.2 var(--nrl-f-label); letter-spacing: 0.04em; text-transform: uppercase; }
 .nrl-recruit-signbar-fit { font-size: 0.75rem; line-height: 1.3; font-weight: 600; color: var(--nrl-text-2); }
