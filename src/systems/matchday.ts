@@ -1,5 +1,6 @@
 import { withLastMatch } from './cardWeek';
 import { cardFor } from '../data/rogueliteDeck';
+import { sponsorMatchFacts } from './rogueliteSponsors';
 import { CARD_SPONSOR } from '../data/cards';
 import { applyMatchWeeklyFatigue } from './weeklyFatigue';
 import { applySheetBoosters, coachsOfficeLevel, playerMatchSheet } from './playerMatchSheet';
@@ -255,7 +256,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const applied = applyResult(before, fixture, {
     homeScore: sim.homeScore,
     awayScore: sim.awayScore,
-  }, youngStarters);
+  }, youngStarters, sponsorMatchFacts(before, fixture, ownSheet, sim));
   if (applied === before) return () => {};
   if (missionMatch) {
     const id = ownSheet.mission?.coverId;

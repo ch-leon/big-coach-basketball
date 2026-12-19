@@ -7,6 +7,7 @@ import { bus, type Events } from '../core/events';
 import { ECON, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers } from '../config';
 import { sortLadder } from './fixtures';
 import { isSpecialistTitle } from '../data/rogueliteSpecialists';
+import { ROGUELITE_SPONSOR_CARDS } from '../data/rogueliteSponsors';
 import { CARDS, LEGACY_RARE_SIGNING_TITLES, LEGACY_RIVAL_SIGNING_TITLE, SPONSOR_CARDS } from '../data/cards';
 import { FACILITY_CATALOG, facilityUpkeep } from '../data/facility';
 import { closedGatesFlag, EVENT_CARDS } from '../data/events';
@@ -330,7 +331,7 @@ export function classifyReason(reason: string): FinanceLine {
   if (reason === 'board grant' || reason === BOARD_LOAN || reason === BOARD_LOAN_REPAID) return 'boardGrant';
   if (reason.startsWith('card: ')) {
     const title = reason.slice('card: '.length);
-    if (SPONSOR_CARDS.some(card => card.title === title)) return 'sponsor';
+    if (SPONSOR_CARDS.some(card => card.title === title) || ROGUELITE_SPONSOR_CARDS.some(card => card.title === title)) return 'sponsor';
     return title === LEGACY_RIVAL_SIGNING_TITLE || LEGACY_RARE_SIGNING_TITLES.has(title)
       || CARDS.some(card => card.kind === 'player' && card.title === title) || isSpecialistTitle(title)
       ? 'transfers' : 'events';

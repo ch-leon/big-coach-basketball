@@ -242,14 +242,15 @@ export function openInPlaySheet(): HTMLElement | null {
     if (sponsor && sponsorDef?.kind === 'sponsor') {
       active.unshift(el('div', { attrs: { 'data-active-sponsor': '' } }, cardFace({
         family: sponsorDef.family, type: sponsorDef.type, tier: sponsorDef.tier, title: sponsorDef.title,
-        effect: sponsorProgressLine(state)!, price: { kind: 'pays', amount: sponsor.payout },
+        effect: sponsorProgressLine(state, false)!, price: { kind: 'pays', amount: sponsor.payout },
       })));
     }
     active.push(...inPlayBoosters(state).map(({ title, detail }) => el('p', { class: 'nrl-in-play-boost', attrs: { 'data-active-booster': '' } },
       el('strong', { text: title }), ` · ${detail}`)));
     left.append(el('section', { attrs: { 'data-cards-active': '' } }, el('h3', { text: 'Active' }),
       active.length ? el('div', { class: 'nrl-in-play-active' }, ...active) : el('p', { text: 'No active cards.' }),
-      ...(cw.sponsorResult?.season === state.season ? [el('p', { text: sponsorResultLine(cw.sponsorResult) })] : [])));
+      ...(cw.sponsorResult?.season === state.season && cardFor(state, cw.sponsorResult.cardId)
+        ? [el('p', { text: sponsorResultLine(cw.sponsorResult) })] : [])));
 
     const { count: strikes, log } = cw.strikes;
     const lastStrike = log[log.length - 1];

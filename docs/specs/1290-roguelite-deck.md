@@ -134,3 +134,11 @@ came on. A bye, Cup fixture or forfeit cannot replace that record.
 The previous League game and adopted Decree expire with the season.
 The eight-point limit still applies. Values and exact Nines positions are
 in the [tuning reference](BAK-208-tuning.md).
+
+## Release 9 · Sponsor challenges
+
+[Eight more deals](1300-roguelite-sponsors.md) share the existing weekly
+sponsor weight. The acceptance screen fixes a real fixture window and
+payout. The same terms are checked before saving and on import. Recorded
+match facts determine player challenges. Byes, neutral venues and forfeits
+follow the rules of each contract. One deal may run at a time.

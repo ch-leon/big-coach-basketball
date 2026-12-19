@@ -6,7 +6,9 @@ import { validSpecialistRecruit } from '../systems/rogueliteSpecialists';
 import { validCatalogueId } from '../data/playerCareer';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { validMiniMissions } from '../systems/miniMissions/validation';
-import { validMatchIncome } from '../systems/matchIncome';
+import { matchIncomeTier, validMatchIncome } from '../systems/matchIncome';
+import { isRogueliteSponsor, ROGUELITE_SPONSORS } from '../data/rogueliteSponsors';
+import { validSponsorCalendar } from '../systems/rogueliteSponsors';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
 import { validCareerCompletion } from '../systems/careerScore';
 import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
@@ -302,8 +304,17 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
     const d = v.sponsorDeal;
     const def = record(d) && text(d.cardId) ? deckCardById(deck, d.cardId) : undefined;
     if (version < SPONSOR_CARD_SAVE_VERSION || !record(d) || def?.kind !== 'sponsor'
-      || !integer(d.season, 1) || !integer(d.payout, 1)
-      || !integer(d.matchesLeft, 1, CARD_SPONSOR[def.id].matches) || !integer(d.wins)) return false;
+      || !integer(d.season, 1) || !integer(d.payout, 1) || !integer(d.matchesLeft, 1) || !integer(d.wins)) return false;
+    if (isRogueliteSponsor(def.id)) {
+      const w = d.window;
+      const { matches } = ROGUELITE_SPONSORS[def.id];
+      if (d.matchesLeft > matches || !record(w) || !integer(w.acceptedWeek, 1) || !strings(w.fixtureIds)
+        || w.fixtureIds.length !== matches || !unique(w.fixtureIds)) return false;
+      if (def.id === 'steadyHands' && d.matchesLeft < matches
+        ? !strings(w.halves) || w.halves.length !== 2 || !unique(w.halves) : w.halves !== undefined) return false;
+      if (def.id === 'acrossThePark' && d.matchesLeft < matches
+        ? !integer(w.bestScorers, 0, 2) : w.bestScorers !== undefined) return false;
+    } else if (d.window !== undefined || d.matchesLeft > CARD_SPONSOR[def.id].matches) return false;
     if (def.id === 'winningRun' ? d.wins >= CARD_SPONSOR.winningRun.wins
       || d.wins > CARD_SPONSOR.winningRun.matches - d.matchesLeft
       || d.wins + d.matchesLeft < CARD_SPONSOR.winningRun.wins : d.wins !== 0) return false;
@@ -750,6 +761,14 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
     && state.competitions.leagueCareer.phase === 'initial-choice');
 }
 
+function validRogueliteSponsorTerms(state: GameState): boolean {
+  const deal = state.cardWeek?.sponsorDeal;
+  if (!deal || !isRogueliteSponsor(deal.cardId)) return true;
+  return state.competitions?.leagueCareer?.phase === 'active' && deal.season === state.season
+    && validSponsorCalendar(state, deal, deal.cardId)
+    && deal.payout === Math.round(FINANCE_TIERS[matchIncomeTier(state)].matchBase * ROGUELITE_SPONSORS[deal.cardId].payoutMultiple);
+}
+
 /** Validate deck membership before writing a run as well as on import.
  * Untouched ordinary saves stay on their original write path. */
 export function validDeckForWrite(state: GameState): boolean {
@@ -757,7 +776,8 @@ export function validDeckForWrite(state: GameState): boolean {
   const career = state.roguelite;
   if (career?.deckVersion !== undefined) {
     return validRoguelite(career, state as unknown as Record<string, unknown>, state.version)
-      && isCardWeek(cw, state.version, career.deckVersion) && validLeagueBench(state);
+      && isCardWeek(cw, state.version, career.deckVersion)
+      && validLeagueBench(state) && validRogueliteSponsorTerms(state);
   }
   const base = (c: { cardId: string }): boolean => expansionAllowed(0, c.cardId);
   if (career && (!career.opening.pack.every(base) || !career.opening.library.every(base))) return false;
@@ -921,6 +941,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     const cards = (v as unknown as GameState).cardWeek;
     if (cards?.lastLeagueBench && !validLeagueBench(v as unknown as GameState)) return fail('last League interchange');
     if (cards?.sponsorDeal && (progress.phase !== 'active' || cards.sponsorDeal.season !== v.season)) return fail('sponsor deal season');
+    if (!validRogueliteSponsorTerms(v as unknown as GameState)) return fail('sponsor deal terms');
     const sponsorResult = cards?.sponsorResult;
     if (sponsorResult && (sponsorResult.season > (v.season as number)
       || sponsorResult.season === v.season && sponsorResult.week > (v.week as number))) return fail('sponsor result date');

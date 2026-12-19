@@ -4,7 +4,7 @@ import { bus } from '../core/events';
 import { emptyFinance, getState, setState, type Fixture, type GameState } from '../core/state';
 import { isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId } from '../data/competition';
 import { DEFERRED_TRIAL_PAY_WEEK, isChampionsSeries } from '../data/championsSeries';
-import { cardDefById } from '../data/cards';
+import { cardFor } from '../data/rogueliteDeck';
 import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
 import { clubLoopOn } from './clubLoopRules';
@@ -319,8 +319,9 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   // The league-wins quest is complete: the pizza shop will talk (#1023). A club toast, so it waits for the club while a match is up.
   for (const notice of sponsorUnlockNotices(before, getState())) bus.emit('ui:notify', notice);
   const sponsor = next.cardWeek?.sponsorResult;
-  if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {
-    bus.emit('money:changed', { reason: `card: ${cardDefById(sponsor.cardId)!.title}`, delta: sponsor.payout,
+  const sponsorDef = sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult && cardFor(next, sponsor.cardId);
+  if (sponsorDef) {
+    bus.emit('money:changed', { reason: `card: ${sponsorDef.title}`, delta: sponsor.payout,
       balance: next.money, booked: true, stamp: { season: sponsor.season, week: sponsor.week } });
   }
   for (const r of next.matchIncome) {

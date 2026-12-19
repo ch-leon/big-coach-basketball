@@ -65,7 +65,9 @@ import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
 import { specialRecruitDraw } from './specialRecruitment';
 import { recruitSignature, specialistById } from '../data/rogueliteSpecialists';
 import { specialistPlayer, specialistPreview, validSpecialistRecruit } from './rogueliteSpecialists';
-import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
+import { signSponsorDeal, sponsorCondition, sponsorDealRefusal } from './sponsorDeals';
+import { isRogueliteSponsor, ROGUELITE_SPONSORS } from '../data/rogueliteSponsors';
+import { sponsorFixtureLine } from './rogueliteSponsors';
 export { recoveryCandidates } from './recoveryCards';
 
 // ── Eligibility ──────────────────────────────────────────────────────────────
@@ -860,13 +862,10 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
   }
   if (card.kind === 'sponsor') {
     if (def.kind !== 'sponsor') return 'That card is no longer in the deck.';
-    const running = sponsorProgressLine(state);
-    if (running) return `A deal is already running. ${running}.`;
-    const refusal = sponsorDealRefusal(state, def.id);
-    if (refusal) return refusal;
+    const sponsorDeal = signSponsorDeal(state, def.id, sponsorQuote(state, def.id));
+    if (typeof sponsorDeal === 'string') return sponsorDeal;
     return {
-      state: { ...state, cardWeek: { ...cw, sponsorDeal: { cardId: def.id, season: state.season,
-        matchesLeft: CARD_SPONSOR[def.id].matches, wins: 0, payout: sponsorQuote(state, def.id) },
+      state: { ...state, cardWeek: { ...cw, sponsorDeal,
         history: recordCard(cw, state, def.id, 'play') } },
       money: [], news: [{ kind: 'success', text: `${def.title} deal started. ${sponsorCondition(def.id)}` }],
     };
@@ -1187,7 +1186,8 @@ export function withLastMatch(
 // ── The pick, for the UI ─────────────────────────────────────────────────────
 
 function sponsorQuote(state: GameState, id: Extract<CardDef, { kind: 'sponsor' }>['id']): number {
-  return Math.round(CARD_SPONSOR[id].payoutMultiple * FINANCE_TIERS[matchIncomeTier(state)].matchBase);
+  const terms = isRogueliteSponsor(id) ? ROGUELITE_SPONSORS[id] : CARD_SPONSOR[id];
+  return Math.round(terms.payoutMultiple * FINANCE_TIERS[matchIncomeTier(state)].matchBase);
 }
 
 /** The cash price of playing a card. */
@@ -1341,6 +1341,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
       }));
     }
   }
+  if (def.kind === 'sponsor' && isRogueliteSponsor(def.id)) view.detail = sponsorFixtureLine(state, def.id);
   if (def.kind === 'blueprint') view.buildCost = FACILITY_CATALOG[def.facility].cost;
   if (card.kind === 'staff' && def.kind === 'staff') {
     view.detail = card.name;

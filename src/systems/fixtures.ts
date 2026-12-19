@@ -39,6 +39,7 @@ import { bus } from '../core/events';
 import { strengthChanges, applySeasonReputation } from './league';
 import { fmtSupporters, supporterDelta, supportersText } from './supporters';
 import { rolloverRivalPopulation, withRivalSquads } from './rivals';
+import type { SponsorFacts } from './rogueliteSponsors';
 import { calendarGoldenPoint, calendarKnockout, currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, hasStructuralCalendar, resolveCalendarForfeits, sameFixtureIdentity, type RoundResult } from './competitionCalendar';
 import { closeOpenCupRegistration, resolveOpenCupWithdrawal } from './openCupEntry';
 import { prepareOpenCup } from './openCupCareer';
@@ -235,8 +236,9 @@ export function applyResult(
   fixture: Fixture,
   result: { homeScore: number; awayScore: number },
   youngStarters?: number,
+  sponsorFacts?: SponsorFacts,
 ): GameState {
-  if (hasStructuralCalendar(state)) return finaliseCalendarFixture(state, fixture, result, false, undefined, youngStarters);
+  if (hasStructuralCalendar(state)) return finaliseCalendarFixture(state, fixture, result, false, undefined, youngStarters, sponsorFacts);
   if (state.league.fixtures.some(f => sameFixtureIdentity(f, fixture) && f.result)) return reconcileMatchEffects(state);
   if (!state.league.fixtures.some(f => sameFixtureIdentity(f, fixture))) return state;
   state = freezeMatchEffects(state, fixture);

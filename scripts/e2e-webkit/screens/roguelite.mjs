@@ -8,6 +8,52 @@ import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, openLeaguePa
 
 const PACK = '[data-opening-pack-card]';
 
+// Use the ordinary Local club before the academy fixture replaces its save.
+// The E2E hook resolves each card through the production match-pick gates.
+async function checkSponsorCards(page, out) {
+  await page.locator('.nrl-in-play-screen .nrl-screen-x').tap();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.textSize = 'larger';
+    document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
+  });
+  const fits = async locator => {
+    await locator.scrollIntoViewIfNeeded();
+    assert.ok(await locator.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+    }), 'The deal must fit the phone without horizontal scrolling');
+  };
+  const pick = page.locator('[data-card-pick]');
+  for (const [id, dollars] of [
+    ['cleanSheet', '20,000'], ['travellingFans', '12,000'], ['packedHill', '16,000'], ['keepThemQuiet', '12,000'],
+    ['benchSpark', '16,000'], ['localDerby', '12,000'], ['steadyHands', '12,000'], ['acrossThePark', '16,000'],
+  ]) {
+    assert.equal(await page.evaluate(card => window.__nrlShowCardWeek(card), id), null);
+    const face = pick.locator(`[data-card-id="${id}"]`);
+    await face.tap();
+    const terms = face.locator('.nrl-cardpart-effect');
+    assert.ok((await terms.textContent()).includes(`Pays $${dollars}`), id);
+    assert.match(await face.locator('.nrl-cardpart-facts').textContent(), /W\d+ · (Home|Away) v /);
+    if (id === 'localDerby') assert.match(await face.textContent(), /Broken Hill Brollys/);
+    await fits(face.locator('.nrl-cardpart-facts'));
+    await fits(terms);
+    const play = pick.locator('[data-card-play-now]');
+    assert.ok(await play.isEnabled(), id);
+    assert.ok((await play.boundingBox()).height >= 44);
+    if (id === 'steadyHands') await page.screenshot({ path: join(out, 'sponsor-terms.png'), animations: 'disabled' });
+  }
+  await pick.getByRole('button', { name: 'Play Across the Park now' }).tap();
+  await pick.waitFor({ state: 'detached' });
+  await page.locator('[data-tray-in-play]').tap();
+  const active = page.locator('[data-active-sponsor]');
+  assert.match(await active.textContent(), /Best game 0 of 3 try scorers.*3 matches left/);
+  await page.locator('.nrl-toast').filter({ hasText: 'Across the Park deal started' }).waitFor({ state: 'detached' });
+  await fits(active);
+  await page.screenshot({ path: join(out, 'sponsor-progress.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 844, height: 390 });
+}
+
 export async function runRoguelite(browser) {
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, reducedMotion: 'reduce',
@@ -64,6 +110,9 @@ export async function runRoguelite(browser) {
     await page.locator('[data-cards-screen]').getByRole('button', { name: 'Discard', exact: true }).tap();
     assert.equal(await page.locator('[data-opening-card]').count(), 8);
     const beforeFinal = await page.evaluate(() => JSON.stringify(window.__nrlState()));
+    const out = join(OUT_ROOT, 'webkit', 'roguelite');
+    mkdirSync(out, { recursive: true });
+    await checkSponsorCards(page, out);
     const folder = mkdtempSync(join(tmpdir(), 'nrl-e2e-academy-'));
     let staged;
     try {
@@ -103,8 +152,6 @@ export async function runRoguelite(browser) {
     await award.waitFor();
     assert.match(await award.textContent(), /Academy Club unlocked for new roguelite careers/);
     assert.equal(await page.evaluate(ids => ids.every(id => localStorage.getItem('nrl-sim-roguelite-card:' + id) === '1'), pack), true);
-    const out = join(OUT_ROOT, 'webkit', 'roguelite');
-    mkdirSync(out, { recursive: true });
     await award.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(out, 'academy-unlocked.png'), animations: 'disabled' });
 

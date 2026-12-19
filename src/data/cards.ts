@@ -72,7 +72,7 @@ export const CARD_SPONSOR = {
   youngGuns: { matches: 4, starters: 2, maxAge: 21, payoutMultiple: 2 },
 } as const;
 
-export type SponsorDealId = 'winningRun' | 'cupNight' | 'youngGuns';
+export type SponsorDealId = 'winningRun' | 'cupNight' | 'youngGuns' | import('./rogueliteSponsors').RogueliteSponsorId;
 
 export const CARD_BOOSTER = {
   GAIN: { 1: 10, 2: 15, 3: 20 },

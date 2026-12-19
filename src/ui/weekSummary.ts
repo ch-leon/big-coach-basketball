@@ -1,6 +1,7 @@
 import { crossedFatigueLines } from '../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { strikeText } from '../systems/cardWeek';
+import { cardFor } from '../data/rogueliteDeck';
 import { sponsorProgressLine, sponsorResultLine } from '../systems/sponsorDeals';
 // src/ui/weekSummary.ts — the weekly summary card (#368): what changed since the
 // last card (player development, who got hurt or banned and who is back, the
@@ -71,7 +72,7 @@ export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): W
   return {
     ...(s.cardWeek ? { cardGrants: s.cardWeek.grants, strikes: s.cardWeek.strikes } : {}),
     ...(sponsorProgress ? { sponsorProgress } : {}),
-    ...(s.cardWeek?.sponsorResult ? { sponsorResult: s.cardWeek.sponsorResult } : {}),
+    ...(s.cardWeek?.sponsorResult && cardFor(s, s.cardWeek.sponsorResult.cardId) ? { sponsorResult: s.cardWeek.sponsorResult } : {}),
     season: s.season,
     week: s.week,
     ...(s.competitions?.leagueCareer ? { elapsedIntervals: s.competitions.calendar!.elapsedIntervals } : {}),
