@@ -184,7 +184,7 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
       const face = openingCardView(state, card, index);
       const view = openingMiniView(face);
       const mini = miniCard(view);
-      const tier = mini.getAttribute('data-tier');
+      const tier = face.specialist ? face.tier : mini.getAttribute('data-tier');
       const tierLabel = tier ? tier[0]!.toUpperCase() + tier.slice(1) : undefined;
       list.append(el('li', { attrs: { 'data-opening-pack-card': card.cardId } }, mini,
         el('div', { class: 'nrl-opening-pack-facts' },
@@ -193,6 +193,12 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
             class: 'nrl-opening-pack-kind' }),
           priceBadge({ kind: 'cash', amount: face.price }, 'long'),
           el('p', { text: face.effect }),
+          ...(face.specialist && face.player ? [
+            el('p', { text: `${face.player.position} · ${face.player.age} · ${fmtMoney(face.player.salary)} a year` }),
+            el('p', { text: `${face.specialist.strengths} · Weak spot · ${face.specialist.weakness}` }),
+            el('p', { text: face.specialist.role }),
+            ...(face.floor ? [el('p', { text: face.floor.line })] : []),
+          ] : []),
           ...(face.refusal ? [cardProblem(face.refusal)] : [])),
         ...partnershipHint(pairs, card.cardId)));
     });

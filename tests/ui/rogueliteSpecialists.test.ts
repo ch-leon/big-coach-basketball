@@ -1,0 +1,40 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { SPECIALISTS_ONE } from '../../src/data/rogueliteSpecialists';
+import { TRAITS } from '../../src/data/traits';
+import { cardOfferView, plantCard } from '../../src/systems/cardWeek';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { cardFacts } from '../../src/ui/cardWeek';
+import { POSITION_SHORT } from '../../src/systems/lineup';
+import { fmtMoney } from '../../src/utils/money';
+import { stubDocument } from './stubDom';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('shows the actual signing fee, wage, strengths, weak spot and role on each specialist face', async () => {
+  stubDocument();
+  const waiting = new Set([...SPECIALISTS_ONE]);
+  for (const seed of [7, 30, 60, 574]) {
+    const state = await prepareLeagueCareer({ clubName: 'Local', seed, roguelite: true });
+    state.roguelite!.opening = { ...state.roguelite!.opening, confirmed: true, remaining: [] };
+    for (const def of waiting) {
+      const pick = plantCard(state, def.id);
+      if (typeof pick === 'string') continue;
+      const face = cardOfferView(pick).cards[0]!;
+      const card = cardFacts(face);
+      const { name, position, age } = def.profile;
+      const description = card.querySelector('.nrl-cardpart')?.getAttribute('aria-description');
+      const fee = def.tier[0]!.toUpperCase() + def.tier.slice(1) + ' fee · ' + fmtMoney(face.price);
+      for (const text of [def.title, name, 'Age ' + age, fee, fmtMoney(face.player!.salary) + ' a year',
+        face.specialist!.strengths, 'Weak spot · ' + face.specialist!.weakness, def.role,
+        TRAITS[def.signature].name + ' I', face.floor!.line]) {
+        expect(card.textContent).toContain(text);
+        expect(description).toContain(text);
+      }
+      expect(card.textContent).toContain(POSITION_SHORT[position]);
+      expect(description).toContain(position);
+      waiting.delete(def);
+    }
+    if (!waiting.size) break;
+  }
+  expect([...waiting]).toEqual([]);
+});

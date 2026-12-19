@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Specialist signings.** A fast winger, impact prop, veteran halfback, young centre and utility five-eighth bring visible strengths, weaknesses, wages and signing costs to new Roguelite careers. [#1293](https://github.com/ch-leon/nrl-sim/issues/1293)
+
 - **Six Roguelite traits.** Give a player Offload King, Jets, Brick Wall, Workhorse, Pickpocket or Poacher. Matching copies raise the same player’s trait up to level III. [#1292](https://github.com/ch-leon/nrl-sim/issues/1292)
 
 - **Founding partnerships.** Revealed recruits and traits can show a two-card Cut-out or Offload route before you spend, including any required lineup or playbook change. [#1291](https://github.com/ch-leon/nrl-sim/issues/1291)

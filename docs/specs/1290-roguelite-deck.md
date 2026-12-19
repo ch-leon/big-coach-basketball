@@ -52,3 +52,16 @@ All six use the existing player traits and level I–III effects. A named
 upgrade stays with that player. The target list skips players away or at
 level III. Workhorse lists the actual training XP multipliers. Partnership
 advice explains when the Coach’s Office still gates the Offload call.
+
+## Release 2 · First five specialist recruits
+
+[Five fixed profiles](https://github.com/ch-leon/nrl-sim/issues/1293) enter
+founding packs, library picks and match offers. The Flying Winger and Human
+Wrecking Ball are Rare. The Old General is Gold. The Wonderkid and The Utility
+are Common. The Utility is a natural five-eighth who covers halfback and
+fullback under the normal position penalties.
+
+These people have their own versioned catalogue IDs. An offer reserves a
+specific person. A signing records his admission and charges the displayed
+fee plus any quoted release. A duplicate upgrades that person while he is
+still at the club. A second copy cannot replace him after he leaves.

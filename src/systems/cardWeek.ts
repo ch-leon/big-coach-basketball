@@ -22,7 +22,7 @@ import { recordLeagueMiniMissionTick, registerLeagueRolloverHook, registerTickHo
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { careerNamespace } from '../core/storage/local';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, SIGNATURE_TRAIT, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
+import { BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
 import { FINANCE_TIERS } from '../data/financeRules';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
@@ -61,6 +61,8 @@ import { cardPairingLines, traitPairingLine } from './cardPairings';
 import { traitMult } from './training';
 import { boosterMatch, boosterStatLine, boosterTargets } from './matchBoosters';
 import { specialRecruitDraw } from './specialRecruitment';
+import { recruitSignature, specialistById } from '../data/rogueliteSpecialists';
+import { specialistPlayer, specialistPreview, validSpecialistRecruit } from './rogueliteSpecialists';
 import { sponsorCondition, sponsorDealRefusal, sponsorProgressLine } from './sponsorDeals';
 export { recoveryCandidates } from './recoveryCards';
 
@@ -202,7 +204,7 @@ function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (active?.kind === 'player' || active?.kind === 'dilemma') {
     const player = state.squad.find(p => p.id === active.playerId)!;
     return overallRating(player) < STAT_MAX
-      || (active.kind === 'player' && traitLevel(player.traits, SIGNATURE_TRAIT[player.position]) < 3);
+      || (active.kind === 'player' && traitLevel(player.traits, recruitSignature(def.id, player.position)) < 3);
   }
   if (held || active) {
     return active?.kind !== 'trait' || !awayPlayerIds(state).has(active.playerId);
@@ -261,6 +263,15 @@ function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' 
   const floor = cardFloor(state.squad, position);
   // No card at the position of the club's best player: built on his rating, a gold man there came out in the 90s.
   if (floor >= Math.max(0, ...state.squad.map(overallRating))) return null;
+  const specialist = specialistById(def.id);
+  if (specialist) {
+    if (overallRating(specialist.profile) <= floor) return null;
+    const salary = salaryDemand(specialist.profile);
+    const replaces = replacementFor(state, position, salary);
+    if (replaces === null || !fixed.reserve(specialist.profile.id, specialist.profile.name)) return null;
+    return { cardId: def.id, kind: 'player', player: specialistPlayer(specialist), salary,
+      ...(replaces ? { replacesId: replaces.id, replacesName: replaces.name } : {}) };
+  }
   const target = Math.min(99, floor + def.margin);
   for (let i = 0; i < CARD_WEEK.PLAYER_TRIES; i++) {
     const player = generatePlayerAround(rng, target, {
@@ -271,7 +282,7 @@ function resolvePlayer(state: GameState, def: Extract<CardDef, { kind: 'player' 
     const replaces = replacementFor(state, position, salary);
     if (replaces === null) return null;
     return {
-      cardId: def.id, kind: def.kind, player: fixed(player, 'card-week-offer', target, floor), salary,
+      cardId: def.id, kind: def.kind, player: fixed.draw(player, 'card-week-offer', target, floor), salary,
       ...(replaces ? { replacesId: replaces.id, replacesName: replaces.name } : {}),
     };
   }
@@ -316,9 +327,11 @@ type RecruitCard = Extract<OfferedCard, { kind: 'player' | 'dilemma' }>;
 
 /** An upgrade carries the signed player's old snapshot. A saved steal uses the rival's live roster instead. */
 function recruitUpgradeRefusal(state: GameState, card: OfferedCard): string | null {
-  if ((card.kind !== 'player' && card.kind !== 'dilemma') || card.fromClubId
-    || !card.player.clubHistory?.spells.some(spell => !spell.end)) return null;
-  if (!state.squad.some(player => player.id === card.player.id)) {
+  if (card.kind !== 'player' && card.kind !== 'dilemma') return null;
+  if (!validSpecialistRecruit(card.cardId, card.player, card.salary)) return 'That recruit no longer matches this card.';
+  if (card.fromClubId || !card.player.clubHistory?.spells.some(spell => !spell.end)) return null;
+  const specialist = specialistById(card.cardId);
+  if (!state.squad.some(player => player.id === card.player.id && (!specialist || player.catalogueId === specialist.profile.id))) {
     return `${card.player.name} is no longer at the club. This upgrade can't be played.`;
   }
   const active = activeCard(state, card.cardId);
@@ -539,7 +552,7 @@ function moveStolenPlayer(state: GameState, card: RecruitCard): { state: GameSta
   const rng = makeRng(cw.rng);
   const target = Math.round(overallRating(player));
   const generated = rivalPlayer(rng, club.id, player.position, target);
-  const fixed = specialRecruitDraw(state)(generated, 'card-week-replacement', target);
+  const fixed = specialRecruitDraw(state).draw(generated, 'card-week-replacement', target);
   const admitted = admitGeneratedPeople(state, [fixed], club.id, 'signing');
   if (!admitted) return 'The player register is full.';
   const replacement = signForRestOfSeason(admitted.players[0]!, clock.season, clock.week, clock.duration);
@@ -562,15 +575,15 @@ function withRatingBonus(player: Player, points: number): Player {
   return { ...player, stats, ceilings };
 }
 
-function withRecruitUpgrade(player: Player, levels: number): Player {
-  const trait = SIGNATURE_TRAIT[player.position];
+function withRecruitUpgrade(player: Player, levels: number, cardId: string): Player {
+  const trait = recruitSignature(cardId, player.position);
   const desired = Math.max(1, traitLevel(player.traits, trait)) + levels;
   const withSignature = { ...player, traits: withTrait(player.traits, trait, Math.min(3, desired) as TraitLevel) };
   return withRatingBonus(withSignature, Math.max(0, desired - 3) * CARD_WEEK.RECRUIT_RATING_STEP);
 }
 
-function recruitBenefit(before: Player, after: Player): string {
-  const trait = SIGNATURE_TRAIT[after.position];
+function recruitBenefit(before: Player, after: Player, cardId: string): string {
+  const trait = recruitSignature(cardId, after.position);
   const original = traitLevel(before.traits, trait);
   const improved = traitLevel(after.traits, trait);
   const points = overallRating(after) - overallRating(before);
@@ -581,12 +594,12 @@ function recruitBenefit(before: Player, after: Player): string {
 }
 
 /** The card man as he joins at card `level`: the dilemma's margin step per level above I, or a player card's signature trait (and rating past III). The face reads this too. */
-function recruitAtLevel(player: Player, kind: RecruitCard['kind'], level: TraitLevel): Player {
-  return upgradedRecruit(player, kind, level - 1);
+function recruitAtLevel(player: Player, card: RecruitCard, level: TraitLevel): Player {
+  return upgradedRecruit(player, card, level - 1);
 }
 
-function upgradedRecruit(player: Player, kind: RecruitCard['kind'], levels: number): Player {
-  return kind === 'dilemma' ? withRatingBonus(player, levels * CARD_WEEK.DILEMMA_MARGIN_STEP) : withRecruitUpgrade(player, levels);
+function upgradedRecruit(player: Player, card: RecruitCard, levels: number): Player {
+  return card.kind === 'dilemma' ? withRatingBonus(player, levels * CARD_WEEK.DILEMMA_MARGIN_STEP) : withRecruitUpgrade(player, levels, card.cardId);
 }
 
 /** A held recruit may still be on show in a later pick. Once signed, those
@@ -607,8 +620,24 @@ function bindSignedRecruit(state: GameState, joined: Player): GameState {
     } } } : {}) };
 }
 
+// A waiting specialist can outlive a full squad. Drop an unnecessary payout
+// from both the preview and the deal. Never substitute an unquoted release.
+function currentRecruitQuote(state: GameState, card: RecruitCard): RecruitCard {
+  if (!card.replacesId || !specialistById(card.cardId) || !fits(state, card.salary)) return card;
+  const { replacesId: _id, replacesName: _name, ...withoutRelease } = card;
+  return withoutRelease;
+}
+
 /** The card man joins (pure): any named replacement released first, then signed on for the rest of the season. */
 function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee: number): { state: GameState; money: Applied['money']; joined: Player; released?: string } | string {
+  const specialist = specialistById(card.cardId);
+  if (specialist) {
+    card = currentRecruitQuote(state, card);
+    if (state.playerPopulation.catalogue?.admittedIds.includes(specialist.profile.id))
+      return `${card.player.name} has already joined this career.`;
+    if (overallRating(card.player) <= cardFloor(state.squad, card.player.position))
+      return 'He no longer improves the squad at his position.';
+  }
   const authoredFinn = card.cardId === MICK_CARD && hasFixedRecruitIntake(state) ? finnMarlowV1.id : undefined;
   if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
     return 'Finn Marlow is already in your squad.';
@@ -650,7 +679,7 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee:
     fresh = admitted.players[0]!;
   }
   // The offer's quoted salary still applies if a player develops while the pick waits.
-  const improved = recruitAtLevel(fresh, card.kind, level);
+  const improved = recruitAtLevel(fresh, card, level);
   const signed = signForRestOfSeason({ ...improved, joinedSeason: clock.season }, clock.season, clock.week, clock.duration);
   const joined = openClubSpell({ ...signed, deal: { ...signed.deal!, salary: card.salary } }, s.clubId, clock,
     card.fromClubId ? 'transfer' : 'signing', fee);
@@ -878,8 +907,8 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
       let benefit = '';
       if (upgraded) {
         const levels = level - previous!.level;
-        const player = upgradedRecruit(upgraded, card.kind, levels);
-        benefit = recruitBenefit(upgraded, player);
+        const player = upgradedRecruit(upgraded, card, levels);
+        benefit = recruitBenefit(upgraded, player, card.cardId);
         if (!benefit) {
           const limit = card.kind === 'player' ? 'signature trait and rating' : 'recruit rating';
           return `${player.name} already has the maximum ${limit}.`;
@@ -1151,6 +1180,7 @@ export function cardPlayPrice(state: GameState, def: CardDef, card?: OfferedCard
   if (def.kind !== 'player') return 0;
   const fee = CARD_PLAYER_FEE_MULTIPLE[def.tier] * FINANCE_TIERS[matchIncomeTier(state)].matchBase;
   if (card?.kind !== 'player' || !card.replacesId || activeCard(state, def.id)) return fee;
+  if (!currentRecruitQuote(state, card).replacesId) return fee;
   const replacement = state.squad.find(p => p.id === card.replacesId);
   if (!replacement) return fee;
   const clock = careerActionClock(state);
@@ -1174,6 +1204,7 @@ export interface CardFaceView extends CardFaceDetails {
   effect: string;
   buildCost?: number;
   pairingLines?: string[];
+  specialist?: ReturnType<typeof specialistPreview>;
   /** A player card's man (and the dilemma's). */
   player?: Pick<Player, 'id' | 'appearanceKey' | 'name' | 'position' | 'age'> & {
     overall: number; rating: number; salary: number; replacesName?: string; releaseCost?: number;
@@ -1218,10 +1249,10 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
       const active = activeCard(state, card.cardId);
       const player = active?.kind === 'player' ? state.squad.find(p => p.id === active.playerId)! : card.player;
       const levels = Math.max(0, level - (active?.level ?? 1));
-      const improved = withRecruitUpgrade(player, levels);
-      const benefit = recruitBenefit(player, improved);
+      const improved = withRecruitUpgrade(player, levels, card.cardId);
+      const benefit = recruitBenefit(player, improved, card.cardId);
       if (benefit) return `${benefit}.`;
-      const trait = SIGNATURE_TRAIT[player.position];
+      const trait = recruitSignature(card.cardId, player.position);
       const current = traitLevel(player.traits, trait);
       return levels ? 'Signature trait and rating already at maximum.' : `${TRAITS[trait].name} ${ROMAN[current || 1]}.`;
     }
@@ -1229,7 +1260,7 @@ function effectLine(state: GameState, def: CardDef, card: OfferedCard, level: Tr
       const active = activeCard(state, card.cardId);
       const player = active?.kind === 'dilemma' ? state.squad.find(p => p.id === active.playerId)! : card.player;
       const points = Math.max(0, level - (active?.level ?? 1)) * CARD_WEEK.DILEMMA_MARGIN_STEP;
-      const benefit = recruitBenefit(player, withRatingBonus(player, points));
+      const benefit = recruitBenefit(player, withRatingBonus(player, points), card.cardId);
       return benefit ? `${benefit}. Board patience −1.` : 'Board patience −1.';
     }
     case 'staff': return level === 1 ? 'No hiring fee.' : `Weekly wage −${(1 - CARD_WEEK.STAFF_WAGE_FACTOR[level]) * 100}%.`;
@@ -1276,6 +1307,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   const current = upgrade ? existingCardFace(state, def) : undefined;
   const staffSource = card.staffSource;
   if (current) card = { ...current, ...(card.fromClubId ? { fromClubId: card.fromClubId } : {}) };
+  if (card.kind === 'player') card = currentRecruitQuote(state, card);
   const view: CardFaceView = {
     index, selectionKey, cardId: def.id, kind: def.kind, title: def.title, ...cardFaceDetails(state, def, card), level, upgrade, effect: effectLine(state, def, card, level),
     ...(staffSource ? { source: STAFF_CARD_SOURCE_LABEL[staffSource] }
@@ -1306,15 +1338,22 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     const out = card.replacesId ? state.squad.find((p) => p.id === card.replacesId) : undefined;
     // A man not yet here is rated as he would join at this level; an upgrade's man as he is now.
     const here = state.squad.some(p => p.id === card.player.id);
-    const player = here ? card.player : recruitAtLevel(card.player, card.kind, level);
+    const specialist = specialistById(def.id);
+    const live = specialist && here ? state.squad.find(p => p.id === card.player.id) : undefined;
+    const player = live && previous ? upgradedRecruit(live, card, level - previous.level)
+      : here ? card.player : recruitAtLevel(card.player, card, level);
+    if (specialist) {
+      view.specialist = specialistPreview(specialist, player);
+      view.hint = view.specialist.role;
+    }
     const { id, appearanceKey, name, position, age } = player;
     const overall = overallRating(player);
     const rating = Math.round(overall);
     view.player = {
-      id, name, position, age, overall, rating, salary: card.salary,
+      id, name, position, age, overall, rating, salary: live?.deal?.salary ?? card.salary,
       ...(appearanceKey ? { appearanceKey } : {}),
       ...(card.replacesName ? { replacesName: card.replacesName } : {}),
-      ...(out && card.kind === 'dilemma' ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
+      ...(out && (card.kind === 'dilemma' || specialist) ? { releaseCost: releaseTerms(out, clock.season, clock.week, clock.duration).payout } : {}),
     };
     // A kept card can be inspected before the club can afford to play it.
     // Use the signing's real traits, required release and usual placement, without spending anything.
@@ -1322,8 +1361,8 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
       ? state.squad.find(p => p.id === previous.playerId) : undefined;
     if (['halfback', 'winger', 'fullback', 'prop'].includes(card.player.position)
       && (!card.replacesId || out)) {
-      const candidate = incumbent && previous ? upgradedRecruit(incumbent, card.kind, level - previous.level)
-        : recruitAtLevel(card.player, card.kind, level);
+      const candidate = incumbent && previous ? upgradedRecruit(incumbent, card, level - previous.level)
+        : recruitAtLevel(card.player, card, level);
       const squad = incumbent ? state.squad.map(p => p.id === incumbent.id ? candidate : p)
         : [...state.squad.filter(p => p.id !== card.replacesId), candidate];
       const lineup = incumbent ? state.lineup : placeSigning(state.lineup, squad, candidate, awayPlayerIds(state)).lineup;

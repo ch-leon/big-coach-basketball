@@ -659,7 +659,7 @@ function rolloverRivalPopulationCandidate(state: GameState, rng: Rng, checked = 
   for (const club of [...result.clubs].sort((a, b) => a.id.localeCompare(b.id))) {
     const births = club.squad?.filter(p => p.emergencyDealEndSeason === state.season && !beforeIds.has(p.id)) ?? [];
     if (!births.length) continue;
-    const draw = fixed ??= specialRecruitDraw(next);
+    const { draw } = fixed ??= specialRecruitDraw(next);
     const candidates = births.map(player => draw(player, 'emergency', 34));
     const admitted = admitGeneratedPeople(next, candidates, club.id, 'emergency');
     if (!admitted) return { ok: false, state, notices: [], error: 'Rival emergency birth admission failed' };

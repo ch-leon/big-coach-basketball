@@ -1,0 +1,303 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SQUAD_CAP } from '../../src/config';
+import { OPENING_CATALOGUE, validatePlayerCatalogue } from '../../src/content/career/playerCatalogue';
+import { openingLibrary, reconcileRogueliteLibrary } from '../../src/core/rogueliteProfile';
+import { __setStorage, __unlockSaves, exportSave, importSave, setActiveSlot } from '../../src/core/save';
+import { getState, loadState, type GameState, type OfferedCard, type Player } from '../../src/core/state';
+import { CARD_PLAYER_FEE_MULTIPLE, CARDS, SIGNATURE_TRAIT } from '../../src/data/cards';
+import { FINANCE_TIERS } from '../../src/data/financeRules';
+import { overallRating } from '../../src/data/player';
+import { deckCards, deckVersion } from '../../src/data/rogueliteDeck';
+import { SPECIALISTS_ONE, type SpecialistCardDef } from '../../src/data/rogueliteSpecialists';
+import { TRAITS, traitLevel } from '../../src/data/traits';
+import { drainRate } from '../../src/match/league/fatigue';
+import { salaryDemand } from '../../src/systems/cap';
+import {
+  cardFloor, cardHandView, cardOfferView, drawOffer, drawRogueliteOpening, openingCardAction,
+  openingCardView, plantCard, playCard, playChosenCard, playPickCard, takeCard,
+} from '../../src/systems/cardWeek';
+import { classifyReason } from '../../src/systems/economy';
+import { releasedState } from '../../src/systems/freeagency';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { effectiveRating, LINEUP_SLOTS, resolveLineup } from '../../src/systems/lineup';
+import { validatePlayerPopulation } from '../../src/systems/playerCareer';
+import { stubLocalStorage } from '../commercial/memStorage';
+
+const all = [...SPECIALISTS_ONE];
+const [winger, wreckingBall, general, wonderkid, utility] = SPECIALISTS_ONE;
+const starts: GameState[] = [];
+
+function value<T>(result: T | string): T {
+  if (typeof result === 'string') throw new Error(result);
+  return result;
+}
+
+function recruit(card: OfferedCard) {
+  if (card.kind !== 'player') throw new Error('Expected a recruit');
+  return card;
+}
+
+function reload(state: GameState): GameState {
+  const saved = importSave(exportSave(state));
+  if (!saved.ok) throw new Error(saved.message);
+  return saved.state;
+}
+
+beforeAll(async () => {
+  // The star in each ordinary Local squad keeps his own position out of the draw.
+  for (const seed of [7, 30, 60, 574]) {
+    const state = await prepareLeagueCareer({ clubName: 'The Specialists', roguelite: true, seed });
+    state.roguelite!.opening = { ...state.roguelite!.opening, confirmed: true, remaining: [] };
+    starts.push(state);
+  }
+});
+
+afterEach(() => { __setStorage(null); vi.unstubAllGlobals(); });
+
+function club(def: SpecialistCardDef): GameState {
+  const state = starts.find(state => cardFloor(state.squad, def.position) < overallRating(def.profile));
+  if (!state) throw new Error(`No eligible club for ${def.title}`);
+  return state;
+}
+
+const offered = (def: SpecialistCardDef, state = club(def)) => value(plantCard(state, def.id));
+const signed = (def: SpecialistCardDef, state = club(def)) => value(playPickCard(offered(def, state), 0));
+
+describe('fixed Roguelite recruits', () => {
+  it('uses distinct canonical people and card IDs in the intended sources only', () => {
+    expect(validatePlayerCatalogue([...OPENING_CATALOGUE, ...all.map(def => def.profile)])).toEqual([]);
+    const ids = all.map(def => def.id);
+    expect(new Set(ids).size).toBe(all.length);
+    const deck = deckVersion(starts[0]!);
+    for (const source of ['founding', 'library', 'match'] as const) {
+      expect(deckCards(deck, source).map(def => def.id)).toEqual(expect.arrayContaining(ids));
+    }
+    for (const pool of [CARDS, deckCards(deck, 'decree'), deckCards(0, 'founding')]) {
+      expect(pool.some(def => ids.includes(def.id))).toBe(false);
+    }
+  });
+
+  it('finds every specialist in real eight-card packs, library picks and five-card match offers', () => {
+    const wanted = all.map(def => def.id);
+    const found = new Set<string>();
+    const brought = new Set<string>();
+    const weekly = new Set<string>();
+    for (let stream = 1; stream <= 400 && [found, brought, weekly].some(seen => seen.size < all.length); stream++) {
+      const state = starts[stream % starts.length]!;
+      if (found.size < all.length || brought.size < all.length) {
+        const opening = drawRogueliteOpening(state, stream, wanted);
+        expect(opening.pack).toHaveLength(8);
+        for (const card of opening.pack) if (wanted.includes(card.cardId)) found.add(card.cardId);
+        for (const card of opening.library) {
+          if (brought.has(card.cardId)) continue;
+          const selected = { ...opening, picks: [card.cardId], confirmed: true, remaining: [card.cardId] };
+          const next = { ...state, roguelite: { ...state.roguelite!, opening: selected } };
+          const face = openingCardView(next, card, 0);
+          const result = value(openingCardAction(next, card.cardId, 'play'));
+          expect(result.joined?.name).toBe(face.player!.name);
+          expect(result.state.roguelite!.opening.remaining).toEqual([]);
+          brought.add(card.cardId);
+        }
+      }
+      const draw = drawOffer({ ...state, cardWeek: { ...state.cardWeek!, rng: Math.imul(stream, 7919) } });
+      expect(draw.offer?.cards).toHaveLength(5);
+      for (const card of draw.offer!.cards) if (wanted.includes(card.cardId)) weekly.add(card.cardId);
+    }
+    for (const seen of [found, brought, weekly]) expect(seen).toEqual(new Set(wanted));
+  });
+
+  it.each(all)('quotes, reserves, signs and upgrades $title once under his own ID', def => {
+    const base = club(def);
+    const initial = offered(def);
+    const card = recruit(initial.cardWeek!.offers[0]!.cards[0]!);
+    const { profile } = def;
+    const fee = CARD_PLAYER_FEE_MULTIPLE[def.tier] * FINANCE_TIERS.local.matchBase;
+    expect(classifyReason('card: ' + def.title)).toBe('transfers');
+    expect(card.player.catalogueId).toBe(profile.id);
+    expect(overallRating(card.player)).toBeGreaterThan(cardFloor(base.squad, def.position));
+    expect(card.salary).toBe(salaryDemand(profile));
+    expect(initial.playerPopulation.catalogue!.admittedIds).not.toContain(profile.id);
+    const view = cardOfferView(initial).cards[0]!;
+    expect(view).toMatchObject({ tier: def.tier, title: def.title, price: fee, player: {
+      name: profile.name, position: def.position, age: profile.age, salary: card.salary, rating: Math.round(overallRating(profile)),
+    } });
+    expect(view.effect).toContain(TRAITS[def.signature].name);
+    expect(view.specialist?.role).toContain(def.role);
+    expect(view.floor?.line).toContain(def.position);
+    for (const stat of def.weaknesses) expect(view.specialist?.weakness).toContain(String(profile.stats[stat]));
+    for (const stat of def.strengths) expect(view.specialist?.strengths).toContain(String(profile.stats[stat]));
+
+    const hand = reload(value(takeCard(initial, 0)));
+    expect(hand.cardWeek!.hand[0]!.offered).toEqual(card);
+    const result = value(playCard(hand, 0));
+    const player = result.joined!;
+    expect(player).toMatchObject({ name: profile.name, age: profile.age, catalogueId: profile.id, stats: profile.stats,
+      ceilings: profile.ceilings, traits: profile.traits, deal: { salary: card.salary } });
+    expect(result.state.money).toBe(base.money - fee);
+    expect(result.state.squad).toHaveLength(base.squad.length + 1);
+    expect(result.state.playerPopulation.catalogue!.admittedIds.filter(id => id === profile.id)).toHaveLength(1);
+    const selection = resolveLineup(result.state.lineup, result.state.squad);
+    expect(selection.starters.some((p, i) => p?.id === player.id && LINEUP_SLOTS[i] === def.position)).toBe(true);
+    const after = reload(result.state);
+    const upgrade = value(takeCard(offered(def, after), 0));
+    expect(cardHandView(upgrade)[0]!.effect).toContain(TRAITS[def.signature].name + ' II');
+    const upgraded = value(playCard(upgrade, 0));
+    expect(upgraded.joined).toBeUndefined();
+    expect(upgraded.state.squad).toHaveLength(result.state.squad.length);
+    const better = upgraded.state.squad.find(p => p.id === player.id)!;
+    expect(better.stats).toEqual(profile.stats);
+    expect(better.traits).toHaveLength(profile.traits.length);
+    expect(traitLevel(better.traits, def.signature)).toBe(2);
+    if (def.signature !== SIGNATURE_TRAIT[def.position]) expect(traitLevel(better.traits, SIGNATURE_TRAIT[def.position])).toBe(0);
+    expect(validatePlayerPopulation(upgraded.state)).toBeNull();
+  });
+
+  it.each(all)('omits $title behind a stronger incumbent and checks again before spending', def => {
+    const base = club(def);
+    const star = { speed: 90, kicking: 90, footyIQ: 90, stamina: 90, handling: 90, strength: 90 };
+    const squad = base.squad.map(p => p.position === def.position ? { ...p, stats: star } : p);
+    expect(cardFloor(squad, def.position)).toBeGreaterThan(overallRating(def.profile));
+    expect(plantCard({ ...base, squad }, def.id)).toEqual(expect.any(String));
+    const waiting = { ...offered(def), squad };
+    expect(playPickCard(waiting, 0)).toMatch(/no longer improves/);
+    expect(waiting.money).toBe(base.money);
+    expect(waiting.freeAgents).toBe(base.freeAgents);
+  });
+
+  it('refuses a redirected upgrade and a specialist smuggled into a legacy roster', () => {
+    const { state } = signed(general);
+    const [active] = state.cardWeek!.active;
+    if (active?.kind !== 'player') throw new Error('No recruit');
+    const redirected = { ...state, cardWeek: { ...state.cardWeek!, active: [{ ...active, playerId: state.squad[0]!.id }] } };
+    expect(importSave(exportSave(redirected)).ok).toBe(false);
+    const { roguelite: _career, cardWeek: _cards, ...excluded } = state;
+    expect(validatePlayerPopulation(excluded)).toMatch(/specialist admission/);
+  });
+
+  it('does not regenerate a reserved, previously admitted or released player', () => {
+    const pick = offered(winger);
+    expect(plantCard(pick, winger.id)).toEqual(expect.any(String));
+    const played = value(playPickCard(pick, 0));
+    const waitingUpgrade = offered(winger, played.state);
+    const departure = releasedState(waitingUpgrade, played.joined!.id);
+    if (!('state' in departure)) throw new Error('Cannot release signed winger');
+    expect(playPickCard(departure.state, 0)).toMatch(/no longer at the club/);
+    expect(plantCard(departure.state, winger.id)).toEqual(expect.any(String));
+    expect(departure.state.freeAgents.filter(p => p.catalogueId === winger.profile.id)).toHaveLength(1);
+    expect(validatePlayerPopulation(departure.state)).toBeNull();
+  });
+
+  it('keeps identity and salary intact after a held duplicate, and rejects an edited offer', () => {
+    const first = offered(wonderkid);
+    const held = value(takeCard(first, 0));
+    const duplicate = offered(wonderkid, held);
+    const played = value(playPickCard(duplicate, 0));
+    expect(played.joined?.catalogueId).toBe(wonderkid.profile.id);
+    expect(traitLevel(played.joined?.traits, wonderkid.signature)).toBe(2);
+    const card = recruit(first.cardWeek!.offers[0]!.cards[0]!);
+    card.salary = 1;
+    expect(importSave(exportSave(first)).ok).toBe(false);
+    expect(playPickCard(first, 0)).toEqual(expect.any(String));
+  });
+
+  it('respects a full squad and cap, reveals a named legal swap and keeps a stale signing unpaid', () => {
+    const base = club(utility);
+    const extras = Array.from({ length: SQUAD_CAP - base.squad.length }, (_, i): Player => ({
+      ...base.squad[0]!, id: 'reserve-' + i, position: 'prop', deal: { startSeason: 1, endSeason: 1, salary: 100 },
+    }));
+    const full = { ...base, squad: [...base.squad, ...extras] };
+    const pick = offered(utility, full);
+    const card = recruit(pick.cardWeek!.offers[0]!.cards[0]!);
+    expect(card.replacesId).toBeTruthy();
+    const face = cardOfferView(pick).cards[0]!;
+    expect(face.player?.replacesName).toBe(card.replacesName);
+    const swapped = value(playPickCard(pick, 0));
+    expect(swapped.state.squad).toHaveLength(SQUAD_CAP);
+    expect(swapped.state.money).toBe(base.money - face.price);
+    expect(swapped.state.freeAgents.some(p => p.id === card.replacesId)).toBe(true);
+    const madeRoom = { ...pick, squad: base.squad };
+    const newQuote = cardOfferView(madeRoom).cards[0]!;
+    expect(newQuote.player?.replacesName).toBeUndefined();
+    const noRelease = value(playPickCard(madeRoom, 0));
+    expect(noRelease.state.squad).toHaveLength(base.squad.length + 1);
+    expect(noRelease.state.freeAgents).toEqual(base.freeAgents);
+    expect(noRelease.state.money).toBe(base.money - newQuote.price);
+    const waiting = offered(utility);
+    expect(playPickCard({ ...waiting, squad: full.squad }, 0)).toMatch(/squad is full/);
+    const bloated = base.squad.map(p => ({ ...p, deal: { ...p.deal!, salary: 50_000 } }));
+    expect(plantCard({ ...base, squad: bloated }, utility.id)).toEqual(expect.any(String));
+    expect(playPickCard({ ...waiting, squad: bloated }, 0)).toMatch(/salary-cap/);
+    expect(waiting.money).toBe(base.money);
+  });
+
+  it('banks only after the season and keeps the discovery out of an old profile view', () => {
+    const storage = stubLocalStorage();
+    const state = club(wreckingBall);
+    let opening = drawRogueliteOpening(state, 1, []);
+    for (let seed = 2; seed <= 300 && !opening.pack.some(card => card.cardId === wreckingBall.id); seed++) {
+      opening = drawRogueliteOpening(state, seed, []);
+    }
+    expect(opening.pack).toHaveLength(8);
+    const career = { ...state.roguelite!, opening: { ...opening, confirmed: true } };
+    expect(reconcileRogueliteLibrary(career, storage)).toBe(true);
+    expect(openingLibrary(storage, deckVersion(state))).toEqual([]);
+    expect(reconcileRogueliteLibrary({ ...career, libraryEarned: true }, storage)).toBe(true);
+    expect(openingLibrary(storage, deckVersion(state))).toContain(wreckingBall.id);
+    expect(openingLibrary(storage, 0)).not.toContain(wreckingBall.id);
+  });
+
+  it('does not accept a specialist after changing to an excluded slot', async () => {
+    const storage = stubLocalStorage();
+    __setStorage(storage); __unlockSaves(); setActiveSlot(1);
+    const state = offered(general);
+    loadState(state);
+    const key = cardOfferView(state).cards[0]!.selectionKey;
+    const regular = await prepareLeagueCareer({ clubName: 'Ordinary', cardWeek: true, seed: 7 });
+    setActiveSlot(2); loadState(regular);
+    expect(playChosenCard('pick', 0, undefined, undefined, key).ok).toBe(false);
+    expect(getState()).toBe(regular);
+    expect(plantCard(regular, general.id)).toEqual(expect.any(String));
+    const held = value(takeCard(state, 0));
+    const injected = { ...regular, cardWeek: held.cardWeek! };
+    expect(cardHandView(injected)).toEqual([]);
+    expect(playCard(injected, 0)).toEqual(expect.any(String));
+    expect(importSave(exportSave(injected)).ok).toBe(false);
+  });
+});
+
+describe('first five', () => {
+  it('shows the winger pairing only when a Playmaker can take the halfback role', () => {
+    const base = club(winger);
+    const noMaker = { ...base, squad: base.squad.map(p => ({ ...p, traits: [] })) };
+    expect(cardOfferView(offered(winger, noMaker)).cards[0]!.pairingLines).toBeUndefined();
+    const half = base.lineup.starters[LINEUP_SLOTS.indexOf('halfback')];
+    const withMaker = { ...base, squad: base.squad.map(p => p.id !== half ? p : { ...p, traits: [{ id: 'playmaker', level: 1 } as const] }) };
+    const lines = cardOfferView(offered(winger, withMaker)).cards[0]!.pairingLines;
+    expect(lines?.join(' ')).toContain('Playmaker');
+    expect(lines?.join(' ')).toContain(winger.profile.name + ' (Jets)');
+    const runner = signed(winger).joined!;
+    expect(runner.stats.speed).toBeGreaterThanOrEqual(80);
+    expect(runner.stats.handling).toBeLessThan(35);
+  });
+
+  it('needs rotation, sets different ceilings, and uses normal fit at both cover spots', () => {
+    const prop = signed(wreckingBall).joined!;
+    expect(prop.stats.strength).toBeGreaterThanOrEqual(80);
+    expect(drainRate(prop.stats.stamina, prop.traits)).toBeGreaterThan(drainRate(50));
+    const old = signed(general).joined!;
+    expect(old.age).toBeGreaterThanOrEqual(31);
+    expect(traitLevel(old.traits, 'veteran')).toBe(1);
+    expect(Math.min(old.stats.kicking, old.stats.footyIQ)).toBeGreaterThan(70);
+    expect(old.ceilings.footyIQ! - old.stats.footyIQ).toBeLessThanOrEqual(4);
+    const kid = signed(wonderkid).joined!;
+    expect(kid.age).toBeGreaterThanOrEqual(17);
+    expect(kid.age).toBeLessThanOrEqual(20);
+    expect(kid.ceilings.footyIQ! - kid.stats.footyIQ).toBeGreaterThan(25);
+    expect(kid.stats.speed).toBeGreaterThan(kid.stats.strength + 30);
+    const cover = signed(utility).joined!;
+    const role = cardOfferView(offered(utility)).cards[0]!.specialist?.role;
+    expect(role).toContain('HB ' + effectiveRating(cover, 'halfback'));
+    expect(role).toContain('FB ' + effectiveRating(cover, 'fullback'));
+    expect(effectiveRating(cover, 'halfback')).toBeLessThan(overallRating(cover));
+  });
+});

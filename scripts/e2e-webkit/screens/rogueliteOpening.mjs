@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkRogueliteSpecialists } from './rogueliteSpecialists.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
@@ -92,6 +93,7 @@ async function checkFoundingTurns(page, opening, shot) {
 export async function runRogueliteOpening(browser, url = BASE) {
   const out = join(OUT_ROOT, 'webkit', 'roguelite-opening');
   mkdirSync(out, { recursive: true });
+  await checkRogueliteSpecialists(browser, out);
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
     reducedMotion: 'reduce', hasTouch: true, isMobile: true, userAgent: IPHONE_UA,

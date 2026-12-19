@@ -93,10 +93,15 @@ export interface FaceLine { text: string; tone: 'plain' | 'pos' | 'neg' | 'note'
  * plays. A set play: what it is and any price saved (its name is the detail line).
  * Cash and decrees have none.
  */
-type FaceFacts = Pick<CardFaceView, 'floor' | 'board' | 'trait' | 'staff' | 'play' | 'buildCost' | 'pairingLines'>;
+type FaceFacts = Pick<CardFaceView, 'floor' | 'board' | 'trait' | 'staff' | 'play' | 'buildCost' | 'pairingLines' | 'specialist'>;
 
 export function faceLines(face: FaceFacts): FaceLine[] {
   const out: FaceLine[] = [];
+  if (face.specialist) {
+    out.push({ text: face.specialist.strengths, tone: 'pos' },
+      { text: `Weak spot · ${face.specialist.weakness}`, tone: 'neg' },
+      { text: face.specialist.role, tone: 'plain' });
+  }
   if (face.floor) {
     out.push({ text: face.floor.line, tone: 'plain' });
     if (face.floor.gap !== null && face.floor.gap > 0) out.push({ text: `+${face.floor.gap} better`, tone: 'pos' });
@@ -152,6 +157,7 @@ export function cardWeekFaceView(face: CardFaceView, refusal: string | null = fa
   const { family, type, tier, kind, title, detail, effect, source, player, price } = face;
   const facts: CardFact[][] = [];
   const hasPlayerFrame = kind === 'player' && player;
+  if (face.specialist) facts.push([face.title]);
   if (player) {
     const wage = `${fmtMoney(player.salary)} a year`;
     facts.push(hasPlayerFrame ? [wage] : [player.name, POSITION_SHORT[player.position], String(player.rating), wage]);
@@ -165,7 +171,10 @@ export function cardWeekFaceView(face: CardFaceView, refusal: string | null = fa
   const replacement = replacesLine(face);
   if (replacement) facts.push([{ kind: 'pill', text: replacement, tone: 'caution' }]);
   // The shared short badge can round a release payout included in the total.
-  if (price >= 1000 && (price % 100 !== 0 || price >= 1_000_000)) {
+  if (face.specialist) {
+    // The player's frame follows his stars. Quote the actual card tier and full price separately.
+    facts.push([`${tier[0]!.toUpperCase() + tier.slice(1)} fee · ${fmtMoney(price)}`]);
+  } else if (price >= 1000 && (price % 100 !== 0 || price >= 1_000_000)) {
     facts.push([`${fmtMoney(price)} to play`]);
   }
   const hasLevel = !['decree', 'recovery', 'blueprint', 'capBoost', 'training', 'sponsor'].includes(kind);
@@ -180,7 +189,9 @@ export function cardWeekFaceView(face: CardFaceView, refusal: string | null = fa
       takesSlot: kind === 'player' || kind === 'cash',
     } } : {}),
     facts, effect,
-    promise: CARD_PROMISE[kind],
+    ...(face.specialist && player ? { description: [player.position, effect, ...facts.flat().map(f =>
+      typeof f === 'string' ? f : f.kind === 'pill' ? f.text : '')].join('. ') } : {}),
+    promise: face.specialist && !face.floor ? 'Upgrade' : CARD_PROMISE[kind],
     price: { kind: 'cash', amount: price },
     ...(refusal ? { availability: { kind: 'refused', reason: refusal } } : {}),
   };
