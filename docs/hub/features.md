@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Club names read in full at full time.** The full-time card no longer cuts long club names short ("CAVEHOLE CRUSH…"). Each name wraps onto a second or third line beside the score, a little smaller on a short phone, and the card still fits without scrolling at 844×390 and 568×320, at Larger text too. [#1713](https://github.com/ch-leon/nrl-sim/issues/1713)
 - **Native Settings.** Open the studio privacy policy or support page before starting a career or while playing. The optional native closed test keeps the whole career free and disables analytics and developer settings.
 - **Smoother live matches with the 88 px players.** Running players reuse more of their cached frames, so a live match repaints far fewer of them each second. A planted boot now steps on a 2 px grid and can sit up to a pixel from its exact turf point. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Smoother live matches in the Android and iPhone apps.** The app's code is no longer scrambled in a way that slowed the match screen. On a throttled phone-sized test a live match went from about 40 to about 90 frames a second. Not yet measured on a real phone. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)

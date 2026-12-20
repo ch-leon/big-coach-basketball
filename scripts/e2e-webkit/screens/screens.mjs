@@ -1113,6 +1113,24 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       exit: '.nrl-mo-ft [data-back-to-club]', primary: ['.nrl-mo-ft [data-report]'] }, null)).map((p) => `full time: ${p}`);
     if (!(await page.locator('.nrl-mo-ft .nrl-rp-tag').count())) out.push('full time: no WIN / LOSS / DRAW tag');
     await page.screenshot({ path: join(OUT, 'full-time-card.png') });
+    // #1713: both club names read whole, at the 24-character limit too (one with no space to
+    // break at), and the card still fits unscrolled. The names go back after.
+    out.push(...await page.evaluate(() => {
+      const clubs = [...document.querySelectorAll('.nrl-mo-ft .nrl-ft-club')];
+      const card = document.querySelector('.nrl-mo-ft .nrl-ft-card');
+      const was = clubs.map((c) => c.textContent);
+      const problems = [];
+      for (const names of [was, ['Wollongbar Wanderers RLF\u00a0★', 'Supercalifragilisticexpi']]) {
+        clubs.forEach((c, i) => { c.textContent = names[i]; });
+        for (const c of clubs) {
+          if (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1) problems.push(`full time: "${c.textContent}" is cut`);
+          if (getComputedStyle(c).textOverflow === 'ellipsis') problems.push(`full time: "${c.textContent}" can end in an ellipsis`);
+        }
+        if (card.scrollHeight > card.clientHeight + 1) problems.push(`full time: the card scrolls with "${names.join('" v "')}"`);
+      }
+      clubs.forEach((c, i) => { c.textContent = was[i]; });
+      return problems;
+    }));
     await page.locator('.nrl-mo-ft [data-report]').tap();
     await page.waitForSelector('.nrl-report', { timeout: 5000 });
     out.push(...await check(rec, { box: '.nrl-report-modal', rows: '.nrl-rp-team, .nrl-report-potm', card: '.nrl-rp-head', exit: '.nrl-report-modal [data-back-to-club]' }, null));

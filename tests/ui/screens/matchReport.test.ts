@@ -466,3 +466,26 @@ describe('What won it (#1585)', () => {
     expect(b.won.map((x) => [x.name, x.verdict, x.line])).toEqual(a.won.map((x) => [x.name, x.verdict, x.line]));
   });
 });
+
+// #1713: the full-time card's club names read whole on a phone. The vitest env has no
+// layout, so these pin the CSS text; the WebKit screens run measures long names on the card.
+describe('full-time club names', () => {
+  /** Every declaration block for `.nrl-ft-club` in `css`, media queries included. */
+  const clubRules = (css: string): string[] =>
+    [...css.matchAll(/([^{}]*\.nrl-ft-club[^{}]*)\{([^}]*)\}/g)].map((m) => m[2]!);
+
+  it('wraps a long name rather than ending it in an ellipsis', async () => {
+    const { REPORT_CSS } = await import('../../../src/ui/screens/matchReport');
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const ladder = readFileSync(join(__dirname, '../../../src/ui/screens/fullTimeLadder.css'), 'utf8');
+    const rules = [...clubRules(REPORT_CSS), ...clubRules(ladder)];
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) {
+      expect(rule).not.toMatch(/ellipsis|nowrap|line-clamp|overflow:\s*hidden/);
+    }
+    expect(clubRules(REPORT_CSS).join(' ')).toMatch(/overflow-wrap:\s*anywhere/);
+    // The score keeps its width and each side gets half of what is left.
+    expect(REPORT_CSS).toMatch(/\.nrl-ft-score\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
+  });
+});

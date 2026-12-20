@@ -962,9 +962,11 @@ export const REPORT_CSS = `
 .nrl-rp-tag[data-kind="win"] { background: rgba(20, 195, 142, 0.14); box-shadow: inset 0 0 0 1px rgba(20, 195, 142, 0.5); color: var(--nrl-pos); }
 .nrl-rp-tag-word { display: inline-block; text-transform: lowercase; }
 .nrl-rp-tag-word::first-letter { text-transform: uppercase; }
-.nrl-ft-score { display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0; }
-.nrl-ft-club { flex: 0 1 auto; min-width: 0; font-family: var(--nrl-f-label); font-size: 1.25rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nrl-ft-vs { color: var(--nrl-text-2); }
+/* #1713: the score in the middle, each club given half of what is left. A long name wraps
+   (balanced, breaking inside a word only if it must) rather than end in an ellipsis. */
+.nrl-ft-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; min-width: 0; }
+.nrl-ft-club { min-width: 0; font-family: var(--nrl-f-label); font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: 0.06em; text-transform: uppercase; text-align: right; overflow-wrap: anywhere; text-wrap: balance; }
+.nrl-ft-vs { color: var(--nrl-text-2); text-align: left; }
 .nrl-ft-pts { flex: 0 0 auto; font-family: var(--nrl-f-display); font-size: 3.375rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .nrl-ft-dash { margin: 0 0.25em; color: var(--nrl-star-empty); }
 .nrl-ft-line { margin: 0; text-align: center; font-size: 0.9375rem; line-height: 1.35; color: #e6e9ef; }
@@ -991,11 +993,13 @@ export const REPORT_CSS = `
 @media (max-height: 400px) {
   .nrl-ft-card { gap: 10px; padding: 14px 20px; }
   .nrl-ft-pts { font-size: 3rem; }
+  .nrl-ft-club { font-size: 1.0625rem; }
 }
 /* Under 360px tall (a phone in landscape with Safari's bars): tighter still, so the card fits unscrolled. */
 @media (max-height: 360px) {
   .nrl-ft-card { gap: 7px; padding: 12px 18px; }
   .nrl-ft-pts { font-size: 2.5rem; }
+  .nrl-ft-club { font-size: 0.9375rem; }
   .nrl-ft-line { font-size: 0.8125rem; }
   .nrl-ft-potm { padding: 6px 10px; }
   .nrl-ft-actions .nrl-btn { height: 44px; }

@@ -8,18 +8,8 @@
   }
   .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-title { letter-spacing: .12em; }
   .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-score { gap: 12px; }
-  .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-club {
-    flex: 1 1 0;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    font-size: .9375rem;
-    line-height: 1.2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: end;
-  }
-  .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-vs { text-align: start; }
+  /* Smaller beside the ladder; a long name wraps as on the card alone, never clamped (#1713). */
+  .nrl-mo-ft:has(> .nrl-ft-ladder) .nrl-ft-club { font-size: .9375rem; }
   .nrl-ft-ladder {
     display: block;
     flex: 0 1 306px;
