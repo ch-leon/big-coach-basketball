@@ -262,7 +262,7 @@ import { beforeEach, afterEach, vi } from 'vitest';
 import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
 import { bus, type Events } from '../../src/core/events';
-import { el, openScreen, closeScreen, openModal, closeModal, activeScreen, dialogOpen } from '../../src/ui/dom';
+import { el, openScreen, closeScreen, openModal, closeModal, activeScreen, dialogOpen, trackChromeInset } from '../../src/ui/dom';
 
 describe('Club navigation under a required region dialog', () => {
   beforeEach(() => { stubDocument(); bus.clear(); });
@@ -439,7 +439,27 @@ describe('the ✉ inbox beside ⚙ (#1378)', () => {
     expect(inboxView(2)).toMatchObject({ text: '✉ 2 TO ANSWER', label: 'Inbox, 2 decisions to answer' });
   });
 
-  it('measures the initial width once and publishes later border-box widths in an animation frame', () => {
+  it('mounts the initial tabs once and still replaces a screen immediately after boot', () => {
+    const pick = vi.fn();
+    const nav = createNav({}, initial => {
+      initial.registerScreen('squad', 'Squad', () => {});
+      initial.registerScreen('finance', 'Finance', () => {}, { more: true });
+      initial.registerScreen('news', 'News', () => {}, { inbox: true });
+      initial.registerScreen('settings', 'Settings', () => {}, { gear: true });
+      expect(initial.el.childElementCount).toBe(0);
+    });
+    expect(nav.el.childElementCount).toBe(2);
+    expect(document.querySelector<HTMLElement>('[data-nav-inbox]')!.hidden).toBe(false);
+    const first = nav.el.querySelector('[data-screen="squad"]');
+    nav.registerScreen('squad', 'New squad', pick);
+    const replacement = nav.el.querySelector<HTMLButtonElement>('[data-screen="squad"]')!;
+    expect(replacement).not.toBe(first);
+    replacement.click();
+    expect(pick).toHaveBeenCalledOnce();
+    nav.destroy();
+  });
+
+  it('uses observed border-box widths in an animation frame without forcing layout at startup', () => {
     let reportWidth = (_width: number): void => {};
     const observe = vi.fn();
     const disconnect = vi.fn();
@@ -461,18 +481,22 @@ describe('the ✉ inbox beside ⚙ (#1378)', () => {
     Object.defineProperty(inbox, 'offsetWidth', { get: readWidth });
     const publish = vi.spyOn(document.documentElement.style, 'setProperty');
     nav.registerScreen('news', 'News', () => {}, { inbox: true });
+    reportWidth(40);
+    expect(publish).not.toHaveBeenCalled();
+    frames.shift()!(0);
     expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '48px');
     nav.setBadge('news', 2);
-    expect(readWidth).toHaveBeenCalledTimes(1);
+    expect(readWidth).not.toHaveBeenCalled();
     reportWidth(132);
     expect(publish).toHaveBeenCalledTimes(1);
     frames.shift()!(0);
     expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '140px');
-    expect(readWidth).toHaveBeenCalledTimes(1);
+    expect(readWidth).not.toHaveBeenCalled();
     reportWidth(144);
     nav.destroy();
     expect(disconnect).toHaveBeenCalledOnce();
     expect(cancelFrame).toHaveBeenCalledWith(1);
+    expect(publish).toHaveBeenLastCalledWith('--nrl-inbox-w', '');
   });
 
   it('measures a changed badge when ResizeObserver is unavailable', () => {
@@ -583,5 +607,67 @@ describe('Escape under a full-screen dialog', () => {
     for (const press of keys) press({ key: 'Escape' });
     expect(activeScreen()).toBeNull();
     nav.destroy();
+  });
+});
+
+describe('chrome insets', () => {
+  beforeEach(stubDocument);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    { cssVar: '--nrl-week-receipt-h', options: {}, immediate: true, deferred: false },
+    { cssVar: '--nrl-hud-h', options: { observeFirst: true }, immediate: false, deferred: false },
+    { cssVar: '--nrl-tray-h', options: { defer: true }, immediate: false, deferred: true },
+  ])('measures and clears $cssVar', ({ cssVar, options, immediate, deferred }) => {
+    let reportHeight = (_height: number): void => {};
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const frames: FrameRequestCallback[] = [];
+    const cancelFrame = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      observe = observe;
+      disconnect = disconnect;
+      constructor(callback: (entries: Pick<ResizeObserverEntry, 'borderBoxSize'>[]) => void) {
+        reportHeight = height => callback([{ borderBoxSize: [{ inlineSize: 96, blockSize: height }] }]);
+      }
+    });
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+    const node = el('div');
+    const readHeight = vi.fn(() => 40);
+    Object.defineProperty(node, 'offsetHeight', { get: readHeight });
+    const publish = vi.spyOn(document.documentElement.style, 'setProperty');
+
+    const stop = trackChromeInset(node, cssVar, options);
+    expect(observe.mock.calls[0]?.[0]).toBe(node);
+    expect(observe.mock.calls[0]?.[1]).toEqual({ box: 'border-box' });
+    if (immediate) expect(publish).toHaveBeenLastCalledWith(cssVar, '40px');
+    else expect(publish).not.toHaveBeenCalled();
+    reportHeight(36.6);
+    if (deferred) {
+      expect(publish).not.toHaveBeenCalled();
+      frames.shift()!(0);
+    }
+    expect(publish).toHaveBeenLastCalledWith(cssVar, '37px');
+    expect(readHeight).toHaveBeenCalledTimes(immediate ? 1 : 0);
+
+    reportHeight(54);
+    if (deferred) expect(publish).toHaveBeenLastCalledWith(cssVar, '37px');
+    else expect(publish).toHaveBeenLastCalledWith(cssVar, '54px');
+    stop();
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(cancelFrame).toHaveBeenCalledTimes(deferred ? 1 : 0);
+    expect(publish).toHaveBeenLastCalledWith(cssVar, '0px');
+  });
+
+  it('publishes the initial inset synchronously without an observer', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    const node = el('div');
+    Object.defineProperty(node, 'offsetHeight', { value: 40 });
+    const publish = vi.spyOn(document.documentElement.style, 'setProperty');
+    const stop = trackChromeInset(node, '--nrl-hud-h', { observeFirst: true });
+    expect(publish).toHaveBeenLastCalledWith('--nrl-hud-h', '40px');
+    stop();
+    expect(publish).toHaveBeenLastCalledWith('--nrl-hud-h', '0px');
   });
 });

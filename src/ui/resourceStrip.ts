@@ -37,7 +37,7 @@ export function createResourceStrip(onMoney?: () => void): ResourceStrip {
     strip.append(slot);
   }
   mount(strip);
-  const untrack = trackChromeInset(strip, HUD_INSET_VAR);
+  const untrack = trackChromeInset(strip, HUD_INSET_VAR, { observeFirst: true });
   let settlement: Record<Resource, number> | undefined;
 
   function write(resource: Resource, value: number): void {

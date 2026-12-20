@@ -39,10 +39,11 @@ import { TICK_S, type MatchSim } from '../core/engine';
 import { speedOf } from '../core/body';
 import { CARRY_LIFT, flightAt, landed } from '../core/ball';
 import { BENCH } from './bench';
-import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
+import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type ClockSnap, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
 import type { Vec } from '../core/vec';
 import { clockText } from './rules';
 import { isSpecialsHold } from './calls';
+import type { MatchEventFrame } from './events';
 import { goalStrikeTick } from './goals';
 import { LIVE } from './live/knobs';
 import { LivePositioning } from './live/positioning';
@@ -228,6 +229,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
   }
 
   // ── Snapshot ──────────────────────────────────────────────────────────────
+  get matchClock(): ClockSnap {
+    return { half: this.half, seconds: this.clockTicks * TICK_S, minute: Math.floor(this.matchSeconds / 60), siren: this.siren, finished: this.finished };
+  }
+
+  /** The headless recorder only reads the ball position and the match minute. */
+  eventFrame(): MatchEventFrame {
+    return { ball: this.ballPos(), clock: this.matchClock };
+  }
+
   snapshot(): Snapshot {
     const b = this.ball; const ph = this.phase;
     const sold = this.soldDummy();
@@ -349,7 +359,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       label: `${this.names[this.attacking]} ball · ${state} · ${this.points.home}–${this.points.away} · ${clockText(this.half, this.clockTicks * TICK_S)}${this.siren && (kind === 'play' || kind === 'tackle' || kind === 'ruck') ? ' · siren' : ''} · ${legs}${short}`,
       events: this.events,
       ...(this.sixAgainTick === undefined ? {} : { sixAgainTick: this.sixAgainTick }),
-      clock: { half: this.half, seconds: this.clockTicks * TICK_S, minute: Math.floor(this.matchSeconds / 60), siren: this.siren, finished: this.finished },
+      clock: this.matchClock,
       score: { ...this.points },
       phase: { kind: ph.kind, since: this.phaseSince, ...(this.golden ? { golden: true } : {}) },
     };

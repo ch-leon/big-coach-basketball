@@ -450,12 +450,17 @@ export async function runOpenCupEntry(browser) {
       await page.locator('[data-review-choose-league]').tap();
       await page.locator(CHOOSER).waitFor();
       if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
-      const league = (await state(page)).competitions.leagueCareer.accepted.leagueId;
+      const closed = await state(page);
+      const league = closed.competitions.leagueCareer.accepted.leagueId;
       await page.locator(`[data-nrl-league-choice="${league}"]`).tap();
       await page.locator(CONFIRM).tap();
       await page.locator(CHOOSER).waitFor({ state: 'detached' });
-      const letContractsLapse = page.locator('[data-contract-expiry-continue]');
-      if (await letContractsLapse.count()) await letContractsLapse.tap();
+      const warning = page.locator('[data-contract-expiry]');
+      if (await warning.count()) {
+        await warning.locator('[data-contract-expiry-continue]').tap();
+        await warning.waitFor({ state: 'detached' });
+      }
+      assert((await state(page)).season === closed.season + 1, 'Annual choice did not start the next season');
       assert(!await page.locator(DIALOG).count(), 'Annual choice forced a cup popup');
       await advanceTo(page, 6);
       await openCup(page);

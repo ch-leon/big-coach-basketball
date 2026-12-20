@@ -1,5 +1,4 @@
 import { runningCampContext, runningChallengeContext } from '../core/time';
-import type { RunningCamp } from '../data/playerAssignments';
 import { CompetitionRewardError } from './competitionRewards';
 import { freezeMatchEffects, reconcileMatchEffects } from './matchIncome';
 // Regional calendar and results for League careers and isolated competition prototypes.
@@ -77,12 +76,16 @@ export function structuralPolicyProblem(state: GameState): string | null {
 // Match hooks keep that receipt while applying individual results to the calendar.
 const admitted = new WeakMap<object, {installation: number; world: unknown}>();
 
-function normalLeagueProblem(state: GameState, runningCamp?: RunningCamp): string | null {
+function normalLeagueProblem(state: GameState, wholeSave: boolean): string | null {
   const progress = state.competitions?.leagueCareer;
   if (!progress || typeof progress !== 'object' || careerNamespace() !== null) return 'This League career is unsupported.';
   const cached = admitted.get(progress);
   if (cached?.installation === stateInstallation() && cached.world === state.competitions!.world) return null;
-  const problem = leagueCareerStateProblem(state,runningCamp,runningChallengeContext(state));
+  const camp = runningCampContext(state), challenge = runningChallengeContext(state);
+  const problem = leagueCareerStateProblem(state, camp, challenge, wholeSave ? (runtime => {
+    // A fresh strict admission already ran validateInput for this exact evidence.
+    saveChecked.set(state, {camp, challenge, runtime, ok: true});
+  }) : undefined);
   if (problem) return problem.message;
   admitted.set(progress, {installation: stateInstallation(), world: state.competitions!.world});
   return null;
@@ -96,7 +99,7 @@ export function structuralAdvanceProblem(state: GameState): string | null {
 function advanceProblem(state: GameState, wholeSave: boolean): string | null {
   if (state.competitions && 'leagueCareer' in state.competitions) {
     if (!structuralRuntimeAllowed()) {
-      const problem = normalLeagueProblem(state,runningCampContext(state));
+      const problem = normalLeagueProblem(state, wholeSave);
       if (problem) return problem;
     }
     if (!leagueShape(state) || (wholeSave && !savePasses(state))) return 'The League career progression snapshot is invalid or unsupported.';

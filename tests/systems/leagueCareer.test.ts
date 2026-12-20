@@ -5,7 +5,7 @@ import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { competitionLadder, finaliseCalendarFixture } from '../../src/systems/competitionCalendar';
 import { leagueEntryReceiptId, leagueTitlePrize } from '../../src/data/leagueCareer';
 import { competitions, progress, profile, clubIds } from '../data/leagueCareerFixtures';
-import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, resumeWeek, weekHeld, type WeekRelease } from '../../src/core/time';
+import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerLeagueRolloverHook, registerTickHook, resumeWeek, weekHeld, type WeekRelease } from '../../src/core/time';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
 import { bus } from '../../src/core/events';
@@ -515,6 +515,82 @@ describe('League interval gate', () => {
     expect(finaliseCalendarFixture(closed,bridge,score)).toBe(closed);release();resumeWeek();
     expect(JSON.stringify(getState())).toBe(frozen);expect(ended).toHaveBeenCalledTimes(1);
   });
+  it('keeps a prepared close held and publishes it in save order on the next task', () => {
+    setCareerNamespace(DEV_TEST_PREFIX);
+    const bytes = new Map<string, string>();
+    __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } });
+    __unlockSaves();
+    const start = closingState();
+    loadState(start);
+    expect(saveIfChanged(start)).toBe(true);
+    const saved = exportOriginalSave(1);
+    const prepared = vi.spyOn(leagueSeason, 'closeLeagueSeason');
+    const tasks: (() => void)[] = [];
+    const order: string[] = [];
+    const retire = vi.fn(() => {
+      expect(exportOriginalSave(1)).toBe(JSON.stringify(getState()));
+      order.push('save');
+    });
+    let release!: WeekRelease;
+    registerTickHook('match', 40, ctx => { release = ctx.hold!(); });
+    registerLeagueRolloverHook('rollover', 0, () => { order.push('rollover'); });
+    bus.on('league:fixtures-settled', () => order.push('fixtures'));
+    bus.on('season:ended', () => order.push('season'));
+    bus.on('week:advanced', () => order.push('week'));
+
+    advanceWeek(task => tasks.push(task));
+    tasks[0]!();
+    release(retire);
+    tasks[1]!();
+    expect(prepared).toHaveBeenCalledOnce();
+    expect(tasks).toHaveLength(3);
+    expect(weekHeld()).toBe(true);
+    expect(getState()).toBe(start);
+    expect(saveIfChanged(getState())).toBe(false);
+    expect(exportOriginalSave(1)).toBe(saved);
+    expect(order).toEqual([]);
+    tasks[2]!();
+    tasks[2]!();
+    expect(weekHeld()).toBe(false);
+    expect(getState().competitions!.leagueCareer!.phase).toBe('next-season-choice');
+    expect(prepared).toHaveBeenCalledOnce();
+    expect(retire).toHaveBeenCalledOnce();
+    expect(order).toEqual(['rollover', 'save', 'fixtures', 'season', 'week']);
+  });
+
+  it.each(['edited', 'invalid', 'replaced'] as const)('checks the %s career before publishing a prepared close', change => {
+    setCareerNamespace(DEV_TEST_PREFIX);
+    const start = closingState();
+    loadState(start);
+    const prepared = vi.spyOn(leagueSeason, 'closeLeagueSeason');
+    const blocked = vi.fn(), ended = vi.fn();
+    bus.on('week:blocked', blocked);
+    bus.on('season:ended', ended);
+    const tasks: (() => void)[] = [];
+    advanceWeek(task => tasks.push(task));
+    tasks[0]!();
+    expect(prepared).toHaveBeenCalledOnce();
+    const edited = { ...getState().settings, muted: !getState().settings.muted };
+    if (change === 'edited') setState({ settings: edited });
+    else if (change === 'invalid') setState({ money: NaN });
+    else loadState(structuredClone(start));
+    const before = getState();
+    tasks[1]!();
+    tasks[1]!();
+    expect(weekHeld()).toBe(false);
+    if (change === 'edited') {
+      expect(prepared).toHaveBeenCalledTimes(2);
+      expect(getState().settings).toEqual(edited);
+      expect(ended).toHaveBeenCalledOnce();
+      expect(blocked).not.toHaveBeenCalled();
+    } else {
+      expect(prepared).toHaveBeenCalledOnce();
+      expect(getState()).toBe(before);
+      expect(ended).not.toHaveBeenCalled();
+      expect(blocked).toHaveBeenCalledTimes(change === 'invalid' ? 1 : 0);
+    }
+  });
+
   it('installs the final gate before failed saving, then retries identical bytes without another close/event/reputation change', () => {
     setCareerNamespace(DEV_TEST_PREFIX); __unlockSaves(); let fail = true; const bytes = new Map<string,string>();
     __setStorage({getItem: k => bytes.get(k) ?? null, setItem: (k,v) => {if(fail) throw new Error('quota');bytes.set(k,v);}, removeItem: k => {bytes.delete(k);}});

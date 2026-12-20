@@ -80,6 +80,7 @@ async function confirmAnnualChoice(page, source, shot) {
   assert(!(await reachProblems(page, '[data-contract-expiry]', actions)).length, 'Expiry warning has unreachable actions');
   await shot('contract-expiry');
   await warning.locator(actions[1]).tap();
+  await warning.waitFor({ state: 'detached' });
 }
 async function inspectChoice(page, shot) {
   const source = await state(page);
@@ -167,6 +168,7 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-nrl-start]').tap();
       await page.locator(CHOOSER).waitFor({ timeout: 60000 });
       assert(await page.evaluate(() => window.__leagueLoadingObserved), 'Production League loading transition was not shown');
+      assert(!await page.locator('[data-nrl-league-loading]').count(), 'Loader remained over the initial choice');
       const initial = await state(page);
       assert(initial.pack === pack && progress(initial).phase === 'initial-choice', 'Production setup opened the wrong competition or phase');
       assert(initial.freeAgents.length === 12, 'Missing bounded opening unsigned pool');
@@ -196,6 +198,7 @@ export async function runLeagueSelection(browser) {
       assert(progress(accepted).phase === 'active' && progress(accepted).accepted.leagueId === initial.competitions.world.profile.startingDivisionId,
         'Explicit Local confirmation failed');
       await resume(page); await skipIntro(page);
+      await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
       assert(JSON.stringify(progress(await state(page))) === JSON.stringify(progress(accepted)), 'Accepted entry changed on reload');
       // #1378: the career path lives on SEASON's league sheet (the grounds' shortcut card is gone).
       await openNav(page, 'ladder');

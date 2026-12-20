@@ -284,7 +284,7 @@ describe('browser League interval checkpoints', () => {
     expect(time.weekHeld()).toBe(false);
   });
 
-  it('settles in a separate task without adding a whole-save pass', async () => {
+  it('settles in a separate task without rechecking unchanged evidence', async () => {
     const runWeek = (schedule?: time.TickTaskScheduler): void => {
       time.withFastForward(() => time.advanceWeek(schedule), { holds: true });
     };
@@ -302,7 +302,7 @@ describe('browser League interval checkpoints', () => {
     const walks = vi.spyOn(saveValidation, 'validateInput');
     runWeek();
     const expected = getState();
-    const baseline = walks.mock.calls.length;
+    expect(walks).toHaveBeenCalledTimes(4);
     expect(expected.week).toBe(state.week + 1);
 
     loadState(structuredClone(state));
@@ -314,7 +314,8 @@ describe('browser League interval checkpoints', () => {
     expect(getState().week).toBe(state.week);
     callbacks[1]!();
     expect(getState()).toEqual(expected);
-    expect(walks).toHaveBeenCalledTimes(baseline);
+    // The pause rechecks the advance guard only if the career or validation rules change.
+    expect(walks).toHaveBeenCalledTimes(3);
   });
 
   it('rejects a corrupted career during the Play Week settlement pause and keeps the checkpoint intact', async () => {

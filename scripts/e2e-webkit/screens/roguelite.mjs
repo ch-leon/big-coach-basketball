@@ -150,6 +150,9 @@ export async function runRoguelite(browser) {
     const continueCareer = page.locator('[data-nrl-continue-1]');
     assert.equal(await continueCareer.count(), 1, await slot.textContent());
     await continueCareer.tap();
+    // Continue can paint the loader before the tab registry is mounted.
+    await page.locator('.nrl-dock').waitFor();
+    await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
     // #1378: the academy goal sits atop SEASON ▸ Ladder now (it was a grounds chip).
     await openNav(page, 'ladder');
     await openLeaguePanel(page, 'board'); // the academy goal sits in the board block, behind its chip (#1651)

@@ -174,6 +174,9 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         if (renewedDeal.ok) { renewed++; break; }
       }
       for (let interval = 0; interval < slotCount; interval++) {
+        // These headless seasons otherwise run back-to-back in one task. Give
+        // the test worker a chance to deliver progress between settled weeks.
+        if (interval > 0) await new Promise<void>(resolve => setTimeout(resolve, 0));
         stage = `season ${year}, interval ${interval + 1}`;
         if (control && year === 1 && interval === slotCount - 1) roundTrip('season-1-before-final');
         if (control && year === 1 && interval + 1 === lastRegular) roundTrip('season-1-last-regular-round');

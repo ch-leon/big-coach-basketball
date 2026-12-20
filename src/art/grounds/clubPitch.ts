@@ -10,24 +10,33 @@ export const CLUB_POST_ANCHOR = { x: UNIT * 2 + 10, y: 59 } as const;
 
 /** Paint the large opaque pitch footprint directly, sampling at pixel centres. */
 function paintTurf(buf: PixelBuffer, length: number, width: number, rail: number, goal: number, step: number): void {
-  const turf = [0x488647, 0x549640, 0x599e46, 0x60a346] as const;
+  const turf = [0x488647ff, 0x549640ff, 0x599e46ff, 0x60a346ff] as const;
+  const perimeter = 0x407b3eff;
+  // u advances by half a unit for each x. Cache the stripe at each such
+  // position so painting each turf pixel needs only the grass-speckle hash.
+  const stripes = new Uint8Array(2 * length);
+  for (let i = 0; i < stripes.length; i++) {
+    const u = (i + 0.5) / 2;
+    if (u >= goal && u <= length - goal) stripes[i] = 1 + Math.floor((u - goal) / step) % 2;
+  }
   const rgba = new DataView(buf.data.buffer, buf.data.byteOffset, buf.data.byteLength);
   for (let y = 0; y < buf.h; y++) {
     const sum = 2 * y + 1; // u + v at this row's pixel centres.
     // Project the allowed u/v ranges onto x, then include only pixel centres between the edges.
     const firstX = Math.abs(width - sum);
     const endX = width + Math.min(sum, 2 * length - sum);
-    let u = (firstX + 0.5 - width + sum) / 2;
-    let offset = (y * buf.w + firstX) * 4;
-    for (let x = firstX; x < endX; x++, u += 0.5, offset += 4) {
-      const v = sum - u;
-      let color = 0x407b3e;
-      if (u >= rail && u <= length - rail && v >= rail && v <= width - rail) {
-        const stripe = u < goal || u > length - goal ? 0 : 1 + Math.floor((u - goal) / step) % 2;
-        color = turf[stripe + (noise2(x, y, 11) < 0.14 ? 1 : 0)]!;
-      }
-      rgba.setUint32(offset, color * 256 + 255); // Big-endian write gives RGBA byte order.
+    // Insetting both ground axes projects to a border of 2 * rail pixels
+    // on each side of the row. Near either tip there is only perimeter.
+    const firstTurfX = Math.min(endX, firstX + 2 * rail);
+    const endTurfX = Math.max(firstTurfX, endX - 2 * rail);
+    const row = y * buf.w;
+    for (let x = firstX; x < firstTurfX; x++) rgba.setUint32((row + x) * 4, perimeter);
+    for (let x = firstTurfX; x < endTurfX; x++) {
+      const stripe = stripes[x - width + sum]!;
+      const color = turf[stripe + (noise2(x, y, 11) < 0.14 ? 1 : 0)]!;
+      rgba.setUint32((row + x) * 4, color); // Big-endian write gives RGBA byte order.
     }
+    for (let x = endTurfX; x < endX; x++) rgba.setUint32((row + x) * 4, perimeter);
   }
 }
 

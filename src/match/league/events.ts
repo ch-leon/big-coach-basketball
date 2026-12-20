@@ -4,8 +4,15 @@
 // runMatch (match.ts) builds the MatchResult event log from the same mapping.
 import { TICK_S } from '../core/engine';
 import { toFieldPt } from '../core/field';
-import type { Side, SimEvent, Snapshot } from '../core/snapshot';
+import type { ClockSnap, Side, SimEvent } from '../core/snapshot';
+import type { Vec } from '../core/vec';
 import type { KickKind, MatchEvent, MatchEventKind, MissionEvidence, MissionFixture } from '../../sim/events';
+
+/** The post-tick position and clock fields used to turn sim events into match events. */
+export interface MatchEventFrame {
+  ball: Vec;
+  clock?: Pick<ClockSnap, 'minute'>;
+}
 
 /** Only a player in the signed kick-off list can earn a first use. The match
  * contract drops some of these events, so collect before converting them. */
@@ -76,7 +83,7 @@ export function minuteOf(tick: number): number {
  * contract doesn't know (offload, handover). `teamId` follows the contract:
  * the side the sim named, which for a tackle is the defender who made it.
  */
-export function toMatchEvent(e: SimEvent, snap: Snapshot, ids: Record<Side, string>): MatchEvent | null {
+export function toMatchEvent(e: SimEvent, snap: MatchEventFrame, ids: Record<Side, string>): MatchEvent | null {
   const kind = KIND[e.kind];
   const side = e.side ?? (WHISTLES.has(e.kind) ? 'home' : undefined);
   if (!kind || !side) return null;

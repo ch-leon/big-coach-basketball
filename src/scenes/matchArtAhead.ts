@@ -8,6 +8,7 @@ import { activePack } from '../content';
 // different opponent, paints again (and frees the old one's textures). Node and the
 // tests have no Worker and paint in place; a worker that fails or stays silent is
 // dropped and the art painted here.
+import artWorkerUrl from '../art/match/artWorker.ts?worker&url';
 import { FIELD_LENGTH } from '../match/core/field';
 import { fieldWorkerName } from '../labs/fieldLength';
 import { bus } from '../core/events';
@@ -88,8 +89,7 @@ function canPaintElsewhere(): boolean {
 function artWorker(): Worker | null {
   if (!canPaintElsewhere()) return null;
   try {
-    // Keep the literal URL bundled; skip static evaluation of the runtime name.
-    return (worker ??= new Worker(new URL('../art/match/artWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-art', FIELD_LENGTH) }));
+    return (worker ??= new Worker(artWorkerUrl, { type: 'module', name: fieldWorkerName('match-art', FIELD_LENGTH) }));
   } catch {
     return null;
   }

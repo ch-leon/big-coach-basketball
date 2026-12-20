@@ -621,7 +621,7 @@ describe('the loading screen (SuperCOOKED 10)', () => {
   it('shows the wordmark, a bar with no made-up number, what it is doing and one of the game\'s hints', async () => {
     const { HINTS } = await import('../../src/ui/tutorial');
     const root = new StubNode('div');
-    const overlay = showLeagueLoading(root as unknown as HTMLElement) as unknown as StubNode;
+    const overlay = showLeagueLoading(root as unknown as HTMLElement).element as unknown as StubNode;
     expect(overlay.getAttribute('data-nrl-league-loading')).toBe('');
     expect(overlay.getAttribute('role')).toBe('status');
     expect(overlay.querySelector('[data-nrl-parent-brand]')).not.toBeNull();
@@ -632,6 +632,16 @@ describe('the loading screen (SuperCOOKED 10)', () => {
     const tip = overlay.querySelectorAll('.nrl-title-tip')[0]!.textContent;
     expect(Object.values(HINTS).map((h) => `Tip: ${h}`)).toContain(tip);
     expect(loadingTip(0)).toBe(Object.values(HINTS)[0]);
+  });
+
+  it('updates the saved club status in place and keeps the progress bar labelled', () => {
+    const root = new StubNode('div');
+    const loading = showLeagueLoading(root as unknown as HTMLElement, 'continue');
+    expect(loading.element.textContent).toContain('Opening your club…');
+    loading.grounds();
+    expect(loading.element.textContent).toContain('Preparing your grounds…');
+    expect(root.querySelectorAll('.nrl-title-bar')).toHaveLength(1);
+    expect(root.querySelectorAll('.nrl-title-bar')[0]!.getAttribute('aria-labelledby')).toBe('nrl-loading-stage');
   });
 });
 

@@ -22,7 +22,7 @@ import { kitFromColors, type Kit } from '../art/match/kit';
 import { resolveKits } from '../art/match/kitClash';
 import type { StandCrowd } from '../art/grounds/clubPitch';
 import { drawBall } from '../art/match/props';
-import { toTexture } from '../art/pixel';
+import { paintGroundsTexture } from '../art/grounds/texture';
 import { CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W, CHAR_WALK_FRAMES, idleFigureFrame } from '../art/grounds/figure';
 import {
   LIFE_PROPS,
@@ -90,7 +90,7 @@ export class GroundsLife {
   constructor(private readonly h: Hooks) {
     this.ensureProps();
     this.occasion = new GroundsOccasion({ ...h, atlas: look => this.ensureAtlas(look) });
-    if (!h.scene.textures.exists(TRAINING_BALL)) toTexture(h.scene, TRAINING_BALL, drawBall());
+    if (!h.scene.textures.exists(TRAINING_BALL)) paintGroundsTexture(h.scene, TRAINING_BALL, drawBall());
     this.passingBall = h.scene.add.image(0, 0, TRAINING_BALL).setScale(0.55).setVisible(false);
     // Registered after GroundsScene's own handlers, so walk-grid blocking is up to date.
     this.offs.push(bus.on('facility:placed', () => this.refresh()));
@@ -220,7 +220,7 @@ export class GroundsLife {
   private ensureProps(): void {
     for (const { key, buf } of lifePropTextures()) {
       if (!this.h.scene.textures.exists(key)) {
-        toTexture(this.h.scene, key, buf);
+        paintGroundsTexture(this.h.scene, key, buf);
         this.props.add(key);
       }
     }
@@ -231,18 +231,7 @@ export class GroundsLife {
     const key = personKey(look);
     const tm = this.h.scene.textures;
     if (!tm.exists(key)) {
-      const atlas = personAtlas(look);
-      const canvas = document.createElement('canvas');
-      canvas.width = atlas.w;
-      canvas.height = atlas.h;
-      const context = canvas.getContext('2d')!;
-      const image = context.createImageData(atlas.w, atlas.h);
-      image.data.set(atlas.data);
-      context.putImageData(image, 0, 0);
-      // The strip never changes. Register it after painting so Phaser needs
-      // neither CanvasTexture's pixel readback nor a second WebGL upload.
-      const tex = tm.create(key, canvas)!;
-      tex.add('__BASE', 0, 0, 0, atlas.w, atlas.h);
+      const tex = paintGroundsTexture(this.h.scene, key, personAtlas(look));
       for (const dir of CHAR_DIRS) {
         for (const f of PERSON_FRAMES) tex.add(personFrameName(dir, f), 0, personFrameX(dir, f), 0, CHAR_W, CHAR_H);
       }

@@ -2,7 +2,7 @@
 // clock and the siren, play on to the next dead ball, half-time (ends swapped,
 // legs part-restored, the other side kicks off), full time, points, and
 // runMatch's MatchResult agreeing with what the overlay counts.
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { PENALTY } from '../../../src/match/league/penalties';
@@ -167,6 +167,19 @@ describe('the match clock, halves and full time', () => {
 });
 
 describe('runMatch', () => {
+  it('records events and the final clock without drawing any player snapshots', () => {
+    const snapshots = vi.spyOn(LiveSim.prototype, 'snapshot');
+    try {
+      const result = runMatch(sheet('H'), sheet('A'), {
+        seed: 4, length: { halves: 1, halfMinutes: 1 }, includeFinalClock: true,
+      });
+      expect(result.events[0]?.kind).toBe('kickoff');
+      expect(result.events[result.events.length - 1]?.kind).toBe('full-time');
+      expect(result.finalClock?.seconds).toBeCloseTo(60);
+      expect(snapshots).not.toHaveBeenCalled();
+    } finally { snapshots.mockRestore(); }
+  });
+
   it('is deterministic, starts with a kick-off, ends at full time, and its stats agree with the overlay count', () => {
     const home = sheet('H', 65);
     const away = sheet('A', 55);

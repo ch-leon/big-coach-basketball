@@ -7,12 +7,14 @@
 // crowd), and without what the game never runs: physics (Arcade and Matter),
 // tilemaps, the Phaser sound manager (src/fx/audio.ts plays its own WebAudio),
 // tweens, curves, geometry helpers, the gamepad, the loader's file types and
-// every other game object. Types still come from the package (tsc reads `phaser`'s own .d.ts), so
+// every other game object. The renderer is loaded by Phaser.Game; the public
+// Renderer namespace would pull in every shader effect again. Types still come
+// from the package (tsc reads `phaser`'s own .d.ts), so
 // a scene reaching for something left out here type-checks and then fails in the
 // build: add the namespace below, with what uses it.
 //
 // The compile-time flags in Phaser's source (`typeof WEBGL_RENDERER` and the rest)
-// are set by the nrl-phaser-flags plugin in vite.config.ts. Plain JS, not TS: the
+// are set by the nrl-phaser-build plugin in vite.config.ts. Plain JS, not TS: the
 // imports are Phaser's CommonJS modules, which have no types of their own.
 import 'phaser/src/polyfills/requestVideoFrame';
 import CONST from 'phaser/src/const';
@@ -28,7 +30,6 @@ import Data from 'phaser/src/data';
 import Masks from 'phaser/src/display/mask';
 import DOM from 'phaser/src/dom';
 import Events from 'phaser/src/events';
-import FX from 'phaser/src/fx';
 import Game from 'phaser/src/core/Game';
 import InputConst from 'phaser/src/input/const';
 import CreatePixelPerfectHandler from 'phaser/src/input/CreatePixelPerfectHandler';
@@ -42,7 +43,6 @@ import Mouse from 'phaser/src/input/mouse';
 import Pointer from 'phaser/src/input/Pointer';
 import Touch from 'phaser/src/input/touch';
 import Plugins from 'phaser/src/plugins';
-import Renderer from 'phaser/src/renderer';
 import Scale from 'phaser/src/scale';
 import ScaleModes from 'phaser/src/renderer/ScaleModes';
 import Scene from 'phaser/src/scene/Scene';
@@ -90,7 +90,6 @@ const Phaser = Extend(false, {
   Display: { Masks },
   DOM,
   Events,
-  FX,
   Game,
   // The game draws with add.image, add.sprite, add.graphics, add.text,
   // add.particles and add.blitter; each needs its factory registered.
@@ -128,7 +127,6 @@ const Phaser = Extend(false, {
     Touch,
   }, InputConst),
   Plugins,
-  Renderer,
   Scale,
   ScaleModes,
   Scene,

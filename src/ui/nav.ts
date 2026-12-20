@@ -290,15 +290,16 @@ export function tabText(label: string, open: boolean): string {
  * (placement.gear) an item in the ⚙ menu; re-registering the same id replaces
  * it in place (idempotent).
  */
-export function createNav(opts: NavOptions = {}): Nav {
+export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void): Nav {
   ensureStyles();
   const parts = dock();
   const root = parts.tabs;
   const tray = opts.tray;
+  let stopTrackingTray: (() => void) | undefined;
   if (tray) {
     parts.wrap.prepend(tray.el);
     // On the rail the tray leaves the dock for the foot of the screen; a sheet stands on it (#1633).
-    trackChromeInset(tray.el, '--nrl-tray-h', { defer: true });
+    stopTrackingTray = trackChromeInset(tray.el, '--nrl-tray-h', { defer: true });
   }
 
   const registry = new ScreenRegistry();
@@ -387,13 +388,14 @@ export function createNav(opts: NavOptions = {}): Nav {
   gearBox.hidden = true;
   const gearItems = new Map<string, HTMLButtonElement>();
 
-  function paintInbox(measure = !inboxSize): void {
+  function paintInbox(): void {
     const v = inboxView(inboxId ? counts.get(inboxId) ?? 0 : 0);
     if (inboxBtn.textContent !== v.text) inboxBtn.textContent = v.text;
     inboxBtn.toggleAttribute('data-inbox-pending', v.pending);
     inboxBtn.setAttribute('aria-label', v.label);
     inboxBtn.title = v.label;
-    if (measure) publishInboxWidth();
+    // CSS reserves the plain inbox's space until the observer reports its width.
+    if (!inboxSize) publishInboxWidth();
   }
 
   function setGear(open: boolean): void {
@@ -431,16 +433,16 @@ export function createNav(opts: NavOptions = {}): Nav {
   }
 
   function setSheet(open: boolean): void {
+    if (!open && sheet.hidden) return;
     if (open) paintTiles();
     // A tile's sheet takes the tiles' place, with no entrance (#605).
-    else if (!sheet.hidden) sheetLeaving();
-    const closing = !open && !sheet.hidden;
+    else sheetLeaving();
     sheet.hidden = !open;
     setOfficeBack(open ? () => setSheet(false) : null);
     dim.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
     mark(screenKey());
-    if (closing && !activeScreen()) tray?.refresh();
+    if (!open && !activeScreen()) tray?.refresh();
   }
 
   function pick(id: string, toggle = true): void {
@@ -465,7 +467,11 @@ export function createNav(opts: NavOptions = {}): Nav {
     if (activeScreen() && screenKey() === null) setScreenKey(id);
   }
 
+  // Mount the complete dock once during startup. Individual registrations
+  // after setup still update it immediately, including replacements.
+  let registering = false;
   function layout(): void {
+    if (registering) return;
     const tabs = registry.list().filter((s) => !s.more && !s.hidden);
     const sheeted = registry.list().filter((s) => s.more && !s.hidden);
     root.replaceChildren(...tabs.map((s) => buttons.get(s.id)!));
@@ -477,10 +483,9 @@ export function createNav(opts: NavOptions = {}): Nav {
     }
     gearMenu.replaceChildren(...registry.list().filter((s) => s.gear).map((s) => gearItems.get(s.id)!));
     gearBtn.hidden = gearItems.size === 0;
-    const inboxWasHidden = inboxBtn.hidden;
     inboxBtn.hidden = inboxId === null;
     gearBox.hidden = gearItems.size === 0 && inboxId === null;
-    paintInbox(!inboxSize || inboxWasHidden !== inboxBtn.hidden);
+    paintInbox();
     mark(screenKey());
     paintMoreBadge();
   }
@@ -518,6 +523,11 @@ export function createNav(opts: NavOptions = {}): Nav {
       return;
     }
     gearItems.delete(id);
+    if (placement.hidden) {
+      buttons.delete(id);
+      layout();
+      return;
+    }
     let btn: HTMLButtonElement;
     if (placement.more) {
       btn = button('', () => {
@@ -631,8 +641,8 @@ export function createNav(opts: NavOptions = {}): Nav {
   mount(gearBox);
   const offScreen = onScreenChange((key) => {
     generation++;
-    setSheet(false);
-    mark(key);
+    if (sheet.hidden) mark(key);
+    else setSheet(false);
     // Back on the grounds: the Card Week tray reads the state again, as the CLUB home tab's tap did (#1377).
     if (key === null && !activeScreen()) tray?.refresh();
   });
@@ -656,7 +666,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   document.addEventListener('keydown', onKey);
   mark(screenKey());
 
-  return {
+  const nav: Nav = {
     el: root,
     registerScreen,
     setBadge,
@@ -669,9 +679,11 @@ export function createNav(opts: NavOptions = {}): Nav {
       offDialog();
       offKickoff();
       offWeek();
+      stopTrackingTray?.();
       tray?.destroy();
       inboxSize?.disconnect();
       if (inboxFrame !== null) cancelAnimationFrame(inboxFrame);
+      document.documentElement.style.setProperty('--nrl-inbox-w', '');
       setGear(false);
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();
@@ -680,6 +692,13 @@ export function createNav(opts: NavOptions = {}): Nav {
       gearBox.remove();
     },
   };
+  if (register) {
+    registering = true;
+    register(nav);
+    registering = false;
+    layout();
+  }
+  return nav;
 }
 
 /** The alert on a tab (an 8px dot, for a count or a #369 dot); a tile shows no dot. What it reads out is say()'s. */

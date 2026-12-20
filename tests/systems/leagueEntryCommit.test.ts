@@ -10,7 +10,7 @@ import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedInt
 import { registerAllSystems } from '../../src/qa/soak';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import * as leagueEntry from '../../src/systems/leagueEntry';
-import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
+import { confirmLeagueEntry, confirmLeagueEntryInTasks } from '../../src/systems/leagueEntryCommit';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { commitUndo, currentOffer, offerUndo } from '../../src/systems/undo';
 
@@ -83,6 +83,49 @@ afterEach(() => {
 });
 
 describe('League entry commit', () => {
+  it('builds a detached candidate before the task that saves and publishes it', () => {
+    const { bytes } = storageWithCareer();
+    const source = getState();
+    const candidate = { ...source, season: 2 };
+    vi.spyOn(leagueEntry, 'acceptLeagueEntry').mockReturnValue({ ok: true, state: candidate, notices: [] });
+    const tasks: (() => void)[] = [];
+    const result = vi.fn();
+
+    confirmLeagueEntryInTasks(selection, task => tasks.push(task), () => true, result);
+    tasks.shift()!();
+    expect(getState()).toBe(source);
+    expect(bytes.has(saveKey)).toBe(false);
+    expect(result).not.toHaveBeenCalled();
+
+    tasks.shift()!();
+    expect(getState()).toBe(candidate);
+    expect(bytes.get(saveKey)).toBe(JSON.stringify(candidate));
+    expect(result).toHaveBeenCalledWith({ ok: true, state: candidate });
+  });
+
+  it.each(['closed dialog', 'different slot', 'in-place edit'] as const)('discards staged entry after %s', change => {
+    const { bytes, storage } = storageWithCareer();
+    const source = getState();
+    const candidate = { ...source, season: 2 };
+    vi.spyOn(leagueEntry, 'acceptLeagueEntry').mockReturnValue({ ok: true, state: candidate, notices: [] });
+    const tasks: (() => void)[] = [];
+    const result = vi.fn();
+    let open = true;
+
+    confirmLeagueEntryInTasks(selection, task => tasks.push(task), () => open, result);
+    tasks.shift()!();
+    if (change === 'closed dialog') open = false;
+    else if (change === 'different slot') setActiveSlot(1);
+    else source.rngSeed++;
+    tasks.shift()!();
+
+    expect(getState()).toBe(source);
+    expect(bytes.has(saveKey)).toBe(false);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    if (open) expect(result).toHaveBeenCalledWith(expect.objectContaining({ ok: false, reason: 'stale' }));
+    else expect(result).not.toHaveBeenCalled();
+  });
+
   it('publishes one installation and its notices only after the slot is durable', () => {
     const { bytes, storage } = storageWithCareer();
     const before = getState();

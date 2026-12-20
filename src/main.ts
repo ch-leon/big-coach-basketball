@@ -8,6 +8,8 @@ import './ui/fonts';
 import { BRAND } from './brand';
 import { BootScene } from './scenes/BootScene';
 import { GroundsScene } from './scenes/GroundsScene';
+import { matchSimulationPending } from './systems/matchJobs';
+import { warmInitialGroundsArt } from './art/grounds/initialArt';
 import { MatchScene } from './scenes/MatchScene';
 import { IndividualChallengeScene, bindIndividualChallengeGame } from './scenes/IndividualChallengeScene';
 import { bus, type Events } from './core/events';
@@ -63,7 +65,7 @@ import { openSquadScreen } from './ui/screens/squad';
 import { openLineupScreen, openPlanScreen, openPlaysScreen } from './ui/screens/lineup';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
-import { firstClubBackdrop } from './ui/firstClubBackdrop';
+import { firstClubBackdrop, onFirstGroundsFrame } from './ui/firstClubBackdrop';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
@@ -117,9 +119,10 @@ const config: Phaser.Types.Core.GameConfig = {
   backgroundColor: BRAND.colors.app, // the page's navy (#622)
   pixelArt: true,
   roundPixels: true,
-  // Phaser allocates WebGL render targets and compiles shaders for Pre FX at boot.
-  // Re-enable this pipeline before adding a Phaser Pre FX effect.
+  // The game draws its own effects. The slim production build also leaves these
+  // Phaser shaders out, while these options keep them disabled during development.
   disablePreFX: true,
+  disablePostFX: true,
   // #18: the canvas fills the viewport (no letterboxing); scenes re-clamp
   // their cameras on the 'resize' event. #627: at the screen's pixel density
   // (world/density.ts), so zooms are whole device px, not whole CSS px.
@@ -213,6 +216,7 @@ async function boot(): Promise<void> {
     if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
   }
   const firstTitle = playtest ? null : showTitleFlow(uiRoot);
+  const stopGroundsWarmup = firstTitle ? warmInitialGroundsArt() : undefined;
   // #1663: the title is up, so errors and handled failures from here (the title and slot
   // screens too) reach Error Tracking without waiting for a career, behind the same guard
   // as analytics. Curated events still wait for startAnalytics() below.
@@ -222,13 +226,17 @@ async function boot(): Promise<void> {
     : (playtest?.fresh ? { mode: 'new', careerMode: 'league', ...freshPlaytestLeagueStart(captureSlot(1).raw) } : { mode: 'continue' });
   const playtestOpening = playtest?.fresh ? choice : undefined;
   // Rejection is not an empty career: stay at recovery instead of installing defaults.
-  let loaded = loadCareer();
   let freshGame = false;
+  let loading: ReturnType<typeof showLeagueLoading>;
   for (;;) {
+    loading = showLeagueLoading(uiRoot, choice.mode);
+    // Let the status paint before reading the save or building the new career.
+    if (!document.hidden) await nextFrame();
+    const loaded = loadCareer();
     if ((choice.mode === 'continue' || playtest?.fresh) && loaded.status !== 'ok' && loaded.status !== 'empty') {
+      loading.remove();
       releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot, loaded.message);
-      loaded = loadCareer();
       continue;
     }
     if (choice.mode === 'continue' && loaded.status === 'ok') {
@@ -240,17 +248,15 @@ async function boot(): Promise<void> {
       break;
     }
     if (choice.mode !== 'new') {
+      loading.remove();
       releaseSlotWriterSession();
       choice = await showTitleFlow(uiRoot);
-      loaded = loadCareer();
       continue;
     }
     freshGame = !playtest;
     const clubName = choice.clubName ?? 'Cavehole Crushers';
-    const loading = showLeagueLoading(uiRoot);
     let failure: string | undefined;
     try {
-      await nextFrame();
       const seed = choice.seed ?? (Date.now() >>> 0);
       if (playtest) {
         // startLeagueCareer refuses the playtest namespace. Prepare the same League
@@ -271,12 +277,13 @@ async function boot(): Promise<void> {
       }
     } catch {
       failure = 'The League career could not be opened. Check your storage and try again.';
-    } finally { loading.remove(); }
+    }
     if (!failure) break;
+    loading.remove();
     releaseSlotWriterSession();
     choice = await showTitleFlow(uiRoot, failure);
-    loaded = loadCareer();
   }
+  loading.grounds();
   if (getState().league.clubs.length === 0) initLeague(getState(), choice.colors);
   if (playtest?.fresh) {
     // The preset through the game's own routes; a reload from here resumes it, not a new one.
@@ -297,6 +304,7 @@ async function boot(): Promise<void> {
     for (const text of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2)) {
       bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
     }
+    loading.remove();
     await showExpansionIntro();
   }
   // The demo gate's slot (#362), and the paywall at the demo's end (#364).
@@ -315,15 +323,21 @@ async function boot(): Promise<void> {
   window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
 
+  // Finish installing the career and its save handlers as one operation. Let
+  // the new loading stage paint before Phaser, the dock and the league picker
+  // start competing for the same frame. No controls are live during the gap.
+  if (loading.element.isConnected && !document.hidden) await nextFrame();
+
   registerGameSystems();
   initMatchReport({ onReason: (screen) => nav.open(screen) }); // "Why did I lose?" (#368)
   initBoardUi();
   // The next fixture's match art, painted in a Worker during the week and uploaded in idle slices (N10.5).
   initMatchArtAhead({ textures: () => game?.textures ?? null, busy: () => game?.scene.isActive('Match') ?? false });
 
+  stopGroundsWarmup?.();
   const g = new Phaser.Game(config);
   game = g;
-  const holdFirstClubBackdrop = firstClubBackdrop(g);
+  const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending);
   bindIndividualChallengeGame(g);
   // The iPhone app's lock-screen match ticker (docs/specs/ios.md §3). The build folds the
   // test to false for the web and Android, so their bundles carry none of it.
@@ -440,109 +454,110 @@ async function boot(): Promise<void> {
       const tab = dockTab(id);
       if (tab) track('tab_viewed', { tab });
     },
-  });
-  nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: [...TAB_HOLDS.squad], showPoints: true,
-    badgeLabel: n => `${n} player${n === 1 ? '' : 's'} with stat points to spend`,
-  });
-  // TRAINING ▸ Drills opens in every mode (the weekly focus, then the drills with the club loop on).
-  nav.registerScreen('training', 'Training', () => { openTrainingScreen(); }, { holds: [...TAB_HOLDS.training] });
-  // MATCHDAY ▸ Lineup · Game plan · Plays; Coach calls and the Playbook sit behind their links.
-  nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's nine (#69)
-  // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
-  nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
-  if (getState().cardWeek) {
-    // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
-    // pick (when one is waiting) and the hand, from this one shortcut.
-    const portraitCards = button('Cards', () => {
-      if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
-      if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
-      else openCardHand();
-    }, { class: 'nrl-btn-outline' });
-    portraitCards.setAttribute('data-portrait-cards', '');
-    document.querySelector('.nrl-rotate-card')?.append(portraitCards);
-  }
-  nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
-  nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
-  nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
-  nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
-  nav.registerScreen('plays', 'Plays', () => { openPlaysScreen(); }, { hidden: true });
-  nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
-  nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
-  nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
-  nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
-  // CLUB's tiles: Build first, then the business (club-dock.md).
-  nav.registerScreen('build', 'Build', () => openBuildScreen(), {
-    more: true,
-    status: () => {
-      const n = getState().facilities.length;
-      return { text: n === 0 ? 'Nothing built yet' : `${n} on the grounds` };
-    },
-  });
-  // CLUB ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
-  nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: sponsorsStatus(getState()) }),
-  });
-  // CLUB ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
-  nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
-    more: true,
-    shown: () => clubLoopOn(getState()),
-    status: () => ({ text: supportersStatus(getState()) }),
-  });
-  nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {
-    more: true,
-    status: () => {
-      const net = Math.round(financeSummary(getState()).netWeekly);
-      return { text: `${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))} / week`, attn: net < 0 };
-    },
-  });
-  nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
-    more: true,
-    locked: () => uiScreenLockReason(getState(), 'staff'),
-    // The worst board goal ("Top 4 · at risk"), from the goals block (#1379, club-dock.md rule 3).
-    status: () => staffTileStatus(getState()),
-  });
-  nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
-  // Kit designer (#79), behind the cosmetic-kits flag.
-  if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
-  // The ✉ inbox beside ⚙ (#1378): News, with the decisions waiting on top. No tile.
-  nav.registerScreen('news', 'News', () => openInboxScreen(), { inbox: true });
-  // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
-  nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
-  // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
-  nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
-  // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
-  let guideAttempts = 0;
-  const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
-    if (guideAttempts++ > 0) {
-      // WebKit caches a failed module import for this document. Vite's preload
-      // link names the hashed chunk. Retry only that sibling on a fresh URL.
-      const dir = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1);
-      const links = document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
-      const chunk = Array.from(links).find(({ href }) =>
-        href.startsWith(dir) && /^guide-[\w-]+\.js$/.test(href.slice(dir.length)));
-      if (chunk) return import(/* @vite-ignore */ `${chunk.href}?retry=${guideAttempts}`);
+  }, nav => {
+    nav.registerScreen('squad', 'Squad', () => openSquadScreen(), { holds: [...TAB_HOLDS.squad], showPoints: true,
+      badgeLabel: n => `${n} player${n === 1 ? '' : 's'} with stat points to spend`,
+    });
+    // TRAINING ▸ Drills opens in every mode (the weekly focus, then the drills with the club loop on).
+    nav.registerScreen('training', 'Training', () => { openTrainingScreen(); }, { holds: [...TAB_HOLDS.training] });
+    // MATCHDAY ▸ Lineup · Game plan · Plays; Coach calls and the Playbook sit behind their links.
+    nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's nine (#69)
+    // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
+    nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
+    if (getState().cardWeek) {
+      // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
+      // pick (when one is waiting) and the hand, from this one shortcut.
+      const portraitCards = button('Cards', () => {
+        if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
+        if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
+        else openCardHand();
+      }, { class: 'nrl-btn-outline' });
+      portraitCards.setAttribute('data-portrait-cards', '');
+      document.querySelector('.nrl-rotate-card')?.append(portraitCards);
     }
-    return import('./ui/guide/guide');
-  };
-  const openGuide = lazyOpener(
-    loadGuide,
-    (m) => void m.openGuideScreen(),
-    screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal', generation: () => nav.generation() }),
-    () => {
-      closeLoading('help');
-      bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });
-    },
-  );
-  // The ⚙ menu, top right (#1377).
-  nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
-  nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
-  // Save & quit: write the slot and go back to the title's slots (#34's reload).
-  nav.registerScreen('quit', 'Save & quit', () => {
-    save(getState());
-    reloadApp();
-  }, { gear: true });
+    nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
+    nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
+    nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
+    nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
+    nav.registerScreen('plays', 'Plays', () => { openPlaysScreen(); }, { hidden: true });
+    nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
+    nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
+    nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
+    nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
+    // CLUB's tiles: Build first, then the business (club-dock.md).
+    nav.registerScreen('build', 'Build', () => openBuildScreen(), {
+      more: true,
+      status: () => {
+        const n = getState().facilities.length;
+        return { text: n === 0 ? 'Nothing built yet' : `${n} on the grounds` };
+      },
+    });
+    // CLUB ▸ Sponsors (#1023): sign spaces, sit-downs and the eight named sponsors, club loop careers only.
+    nav.registerScreen('sponsors', SPONSORS_TITLE, () => { openSponsorsScreen(); }, {
+      more: true,
+      shown: () => clubLoopOn(getState()),
+      status: () => ({ text: sponsorsStatus(getState()) }),
+    });
+    // CLUB ▸ Supporters (#987): the count, milestones, Snags and outreach days, club loop careers only.
+    nav.registerScreen('supporters', SUPPORTERS_TITLE, () => { openSupportersScreen(); }, {
+      more: true,
+      shown: () => clubLoopOn(getState()),
+      status: () => ({ text: supportersStatus(getState()) }),
+    });
+    nav.registerScreen('finance', 'Finance', () => openFinanceScreen(), {
+      more: true,
+      status: () => {
+        const net = Math.round(financeSummary(getState()).netWeekly);
+        return { text: `${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))} / week`, attn: net < 0 };
+      },
+    });
+    nav.registerScreen('staff', STAFF_SCREEN_TITLE, () => openStaffScreen(), {
+      more: true,
+      locked: () => uiScreenLockReason(getState(), 'staff'),
+      // The worst board goal ("Top 4 · at risk"), from the goals block (#1379, club-dock.md rule 3).
+      status: () => staffTileStatus(getState()),
+    });
+    nav.registerScreen('contracts', 'Contracts', () => openContractsScreen(), { more: true }); // also from Finance's VIEW ▸
+    // Kit designer (#79), behind the cosmetic-kits flag.
+    if (FEATURES.cosmeticKits) nav.registerScreen('kit', 'Kit & colours', () => openKitDesigner(), { more: true, status: () => ({ text: 'Home / away' }) });
+    // The ✉ inbox beside ⚙ (#1378): News, with the decisions waiting on top. No tile.
+    nav.registerScreen('news', 'News', () => openInboxScreen(), { inbox: true });
+    // Every coach call and what unlocks it (the Coach's Office): MATCHDAY ▸ Game plan's Coach calls ▸.
+    nav.registerScreen('calls', COACH_CALLS_TITLE, () => openCoachCallsScreen(), { hidden: true });
+    // Set plays (#326): your attack coach's plays to buy, MATCHDAY ▸ Plays' Playbook ▸.
+    nav.registerScreen('playbook', PLAYBOOK_TITLE, () => openPlaybookScreen(), { hidden: true });
+    // The Guide (#188); Replay tutorial is in its footer. Its own chunk (#400), fetched on the first open.
+    let guideAttempts = 0;
+    const loadGuide = (): Promise<typeof import('./ui/guide/guide')> => {
+      if (guideAttempts++ > 0) {
+        // WebKit caches a failed module import for this document. Vite's preload
+        // link names the hashed chunk. Retry only that sibling on a fresh URL.
+        const dir = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1);
+        const links = document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
+        const chunk = Array.from(links).find(({ href }) =>
+          href.startsWith(dir) && /^guide-[\w-]+\.js$/.test(href.slice(dir.length)));
+        if (chunk) return import(/* @vite-ignore */ `${chunk.href}?retry=${guideAttempts}`);
+      }
+      return import('./ui/guide/guide');
+    };
+    const openGuide = lazyOpener(
+      loadGuide,
+      (m) => void m.openGuideScreen(),
+      screenDeps('Guide', { key: 'help', class: 'nrl-guide-modal', generation: () => nav.generation() }),
+      () => {
+        closeLoading('help');
+        bus.emit('ui:notify', { text: "Couldn't load the Guide. Check the connection and try again.", kind: 'danger' });
+      },
+    );
+    // The ⚙ menu, top right (#1377).
+    nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
+    nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
+    // Save & quit: write the slot and go back to the title's slots (#34's reload).
+    nav.registerScreen('quit', 'Save & quit', () => {
+      save(getState());
+      reloadApp();
+    }, { gear: true });
+  });
   // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
   const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));
   bus.on('ui:openScreen', ({ id }) => nav.open(id));
@@ -597,14 +612,18 @@ async function boot(): Promise<void> {
   const fixture = getCurrentFixture(getState(), getState().clubId);
   // Identity is deliberately checked by matchday after the week-start path can
   // rebuild the fixture. Do not discard an incompatible sidecar during boot.
-  if (getState().sacked) return;
+  // Hand off immediately to an interactive dialog. An ordinary Continue
+  // keeps the loader over the empty dock until the first grounds render.
+  if (getState().sacked) { loading.remove(); return; }
   if (leagueChoiceRequired(getState())) {
+    loading.remove();
     onChooseLeague();
     return;
   }
   if (pending && fixture && !fixture.result && pending.season === getState().season
     && pending.week === getState().week && pending.round === fixture.round
     && pending.homeId === fixture.homeId && pending.awayId === fixture.awayId) {
+    loading.remove();
     const recover = showAssignmentRecovery(reloadApp);
     // Resuming skips league guidance, so arm the release notes for after this match.
     if (getState().competitions?.leagueCareer) {
@@ -615,6 +634,7 @@ async function boot(): Promise<void> {
     else g.events.once(Phaser.Core.Events.READY, resume);
   } else {
     if (pending) clearLiveMatch();
+    onFirstGroundsFrame(g, loading.remove);
     if (getState().competitions?.leagueCareer) void startLeagueGuidance();
   }
 
@@ -622,11 +642,10 @@ async function boot(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
     if (state.roguelite && !state.roguelite.opening.confirmed) return openRogueliteOpening(onChooseLeague);
-    // Annual selection, normal club play and match simulation stay full-rate.
-    const initial = state.competitions?.leagueCareer?.phase === 'initial-choice';
+    // The chooser and its contracts warning both cover the animated grounds.
     return openLeagueSelection({
       invitationLeagueId,
-      ...(initial ? { onOpen: holdFirstClubBackdrop } : {}),
+      onOpen: holdFirstClubBackdrop,
       onConfirmed: () => { void startLeagueGuidance(); },
     });
   }
@@ -658,6 +677,7 @@ async function boot(): Promise<void> {
 }
 
 void boot().catch((err: unknown) => {
+  uiRoot.querySelector('[data-nrl-league-loading]')?.remove();
   // #1663: the game did not start. A fixed code only, behind the analytics guard; the
   // rejection still goes on as before (the unhandled-error report, the console).
   try {

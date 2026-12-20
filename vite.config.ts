@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
 import { execSync } from 'node:child_process';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -75,6 +76,13 @@ function capacitorChunk(chunk: { name: string; moduleIds: readonly string[] }): 
   return chunk.name === 'capacitorFiles' || chunk.moduleIds.some((id) => /[\\/]node_modules[\\/]@capacitor[\\/]/.test(id));
 }
 
+const WORKER_PREFIX = '\0nrl-worker-url:';
+const sharedWorkers = new Set([
+  'src/systems/matchWorker.ts',
+  'src/art/match/artWorker.ts',
+  'src/labs/art/trial/strideWorker.ts',
+].map(path => fileURLToPath(new URL(path, import.meta.url))));
+
 const PHASER_SLIM = fileURLToPath(new URL('./src/vendor/phaser-slim.js', import.meta.url));
 
 export default defineConfig(({ command }) => ({
@@ -105,35 +113,48 @@ export default defineConfig(({ command }) => ({
     __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
-    // Vite normally bundles workers separately. On the web, emit this one in
-    // the page's graph so Rollup shares the simulation and hashes its URL.
-    // Dev and the obfuscated native build keep Vite's standard worker URL.
+    // Emit these module workers in the page's graph. Rollup then shares the
+    // simulation and painters instead of bundling a copy for each worker.
+    // Dev and the obfuscated native build keep Vite's standard worker URLs.
     !native && {
-      name: 'nrl-shared-match-worker',
+      name: 'nrl-shared-workers',
       apply: 'build',
       enforce: 'pre',
       resolveId(source, importer) {
-        if (source === './matchWorker.ts?worker&url' && importer?.endsWith('/src/systems/matchJobs.ts')) {
-          return '\0nrl-match-worker-url';
-        }
-        return null;
+        if (!importer || !source.endsWith('?worker&url')) return null;
+        const file = resolve(dirname(importer), source.slice(0, -'?worker&url'.length));
+        return sharedWorkers.has(file) ? WORKER_PREFIX + file : null;
       },
       load(id) {
-        if (id !== '\0nrl-match-worker-url') return;
-        const ref = this.emitFile({
-          type: 'chunk', name: 'matchWorker',
-          id: fileURLToPath(new URL('./src/systems/matchWorker.ts', import.meta.url)),
-        });
+        if (!id.startsWith(WORKER_PREFIX)) return;
+        const file = id.slice(WORKER_PREFIX.length);
+        const ref = this.emitFile({ type: 'chunk', name: basename(file, '.ts'), id: file });
         return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
       },
     },
     {
-      name: 'nrl-phaser-flags',
+      name: 'nrl-phaser-build',
       apply: 'build',
       enforce: 'pre',
       transform(code, id) {
-        if (!/[\\/]node_modules[\\/]phaser[\\/](src|plugins)[\\/]/.test(id) || !code.includes('typeof ')) return null;
-        return { code: code.replace(/typeof (\w+)/g, (m, flag: string) => (Object.hasOwn(PHASER_FLAGS, flag) ? String(PHASER_FLAGS[flag]) : m)), map: null };
+        if (!/[\\/]node_modules[\\/]phaser[\\/](src|plugins)[\\/]/.test(id)) return null;
+        let built = code.replace(/typeof (\w+)/g, (m, flag: string) => (Object.hasOwn(PHASER_FLAGS, flag) ? String(PHASER_FLAGS[flag]) : m));
+        if (/[\\/]renderer[\\/]webgl[\\/]PipelineManager\.js$/.test(id)) {
+          // Phaser checks the game config at runtime. Remove the unused effect
+          // pipeline imports and let Rollup discard their disabled setup branches.
+          const edits = [
+            ['var disablePreFX = this.game.config.disablePreFX;', 'var disablePreFX = true;'],
+            ['var disablePostFX = this.game.config.disablePostFX;', 'var disablePostFX = true;'],
+            ["var FX = require('./pipelines/fx');", 'var FX;'],
+            ["var FX_CONST = require('../../fx/const');", 'var FX_CONST;'],
+            ["var FXPipeline = require('./pipelines/FXPipeline');", 'var FXPipeline;'],
+          ];
+          for (const [original, replacement] of edits) {
+            if (!built.includes(original)) this.error(`Update the slim Phaser PipelineManager build. Missing ${original}`);
+            built = built.replace(original, replacement);
+          }
+        }
+        return built === code ? null : { code: built, map: null };
       },
     },
     // The UI's stylesheets without their comments and indents (about 5 KB gzipped);

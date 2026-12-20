@@ -9,7 +9,8 @@ import { LEAF_FRAMES, leafArt } from '../art/grounds/wind';
 import { CHAR_FOOT_Y, CHAR_H, CHAR_WALK_FRAMES, idleFigureFrame } from '../art/grounds/figure';
 import { personFrameName, personLook, type PersonKind } from '../art/grounds/people';
 import type { Kit } from '../art/match/kit';
-import { PixelBuffer, toTexture } from '../art/pixel';
+import { PixelBuffer } from '../art/pixel';
+import { paintGroundsTexture } from '../art/grounds/texture';
 import { depth } from '../world/iso';
 import type { GroundsMatchWeek } from '../world/groundsMatchWeek';
 import type { Dir } from '../world/groundsLife';
@@ -108,7 +109,7 @@ export class GroundsOccasion {
 
   private image(key: string, make: () => PixelBuffer): Phaser.GameObjects.Image {
     if (!this.h.scene.textures.exists(key)) {
-      toTexture(this.h.scene, key, make());
+      paintGroundsTexture(this.h.scene, key, make());
       this.textures.push(key);
     }
     const image = this.h.scene.add.image(0, 0, key);
@@ -123,9 +124,8 @@ export class GroundsOccasion {
       const strip = new PixelBuffer(first.w * frames, first.h);
       strip.blit(first);
       for (let i = 1; i < frames; i++) strip.blit(make(i), i * first.w);
-      toTexture(this.h.scene, key, strip);
+      const texture = paintGroundsTexture(this.h.scene, key, strip);
       this.textures.push(key);
-      const texture = textures.get(key);
       for (let i = 0; i < frames; i++) texture.add(String(i), 0, i * first.w, 0, first.w, first.h);
     }
     const image = this.h.scene.add.image(0, 0, key, '0');

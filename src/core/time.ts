@@ -453,21 +453,27 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
     schedule!(() => release());
   }
 
+  function pauseWithValidation(resume: () => void, changed?: () => void): void {
+    const ready = getState();
+    const runtime = leagueValidationRuntimeKey();
+    const preparedIsCurrent = (): boolean => getState() === ready && leagueValidationRuntimeKey() === runtime;
+    pause(changed ? () => { if (preparedIsCurrent()) resume(); else changed(); } : resume, () => {
+      if (getActiveSlot() !== checkpoint.slot || careerNamespace() !== checkpoint.namespace) return INVALID_SETTLED_INTERVAL;
+      // Settlement already runs its own checks. Only repeat the advance guard
+      // if the career or validation rules change while this task waits.
+      return preparedIsCurrent() ? null : structuralAdvanceProblem(getState());
+    });
+  }
+
   function finish(): void {
     if (interval && !ownsInterval(interval)) return;
     const settle = (): void => finishWeek(week, interval);
-    if (closeThisWeek) pause(settle);
-    else if (schedule) {
-      const ready = getState();
-      const runtime = leagueValidationRuntimeKey();
-      // Settlement already runs its own checks. Only repeat the advance guard
-      // if the career or validation rules change while this task waits.
-      pause(settle, () => {
-        if (getActiveSlot() !== checkpoint.slot || careerNamespace() !== checkpoint.namespace) return INVALID_SETTLED_INTERVAL;
-        const current = getState();
-        return current === ready && leagueValidationRuntimeKey() === runtime ? null : structuralAdvanceProblem(current);
-      });
-    } else settle();
+    if (closeThisWeek) {
+      // Close and validate the season before the task that publishes and saves it.
+      // An edit while held needs a fresh close, including its checks.
+      pause(() => finishWeek(week, interval, publish => pauseWithValidation(publish, settle)));
+    } else if (schedule) pauseWithValidation(settle);
+    else settle();
   }
 
   function runEntries(entries: readonly TickEntry[], start: number): void {
@@ -569,7 +575,7 @@ export function clearHeldWeek(): void {
 
 const INVALID_SETTLED_INTERVAL = 'The settled interval is invalid. Reload the saved interval to recover.';
 
-function finishLeagueInterval(interval: LeagueInterval, settled: GameState): void {
+function finishLeagueInterval(interval: LeagueInterval, settled: GameState, pauseFinalPublication?: TickTaskScheduler): void {
   const week = interval.source.week;
   const trialGrant = deferredTrialGrant(interval.source, settled);
   const competitions = settled.competitions!;
@@ -612,107 +618,113 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState): voi
     return;
   }
   if (!ownsInterval(interval)) return;
-  setState(next);
-  if (!ownsInterval(interval)) return;
-  // Offer the season-end trip before the close is written, so a reload still has it.
-  if (final && getState().competitions?.leagueCareer?.phase === 'next-season-choice') {
-    for (const entry of sortedEntries(leagueRolloverHooks)) {
-      if (!ownsInterval(interval)) return;
-      entry.fn({ season: getState().season });
+  if (final && pauseFinalPublication) pauseFinalPublication(publish);
+  else publish();
+
+  function publish(): void {
+    if (!ownsInterval(interval)) return;
+    setState(next);
+    if (!ownsInterval(interval)) return;
+    // Offer the season-end trip before the close is written, so a reload still has it.
+    if (final && getState().competitions?.leagueCareer?.phase === 'next-season-choice') {
+      for (const entry of sortedEntries(leagueRolloverHooks)) {
+        if (!ownsInterval(interval)) return;
+        entry.fn({ season: getState().season });
+      }
     }
-  }
-  if (!ownsInterval(interval)) return;
-  // Once published, a failed storage write leaves the old checkpoint and its match together.
-  interval.published = true;
-  const current = (): boolean => ownsInterval(interval);
-  const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
-  const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: progressed },
-    () => stateInstallation() === interval.installation);
-  const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval);
-  if (final || verifiedMatch) {
-    try {
-      if (verifiedMatch) saveSettledLeagueMatch(getState(), interval, () => {
-        try { interval.afterSaved?.(); }
-        finally {
-          publishFixtures();
-          if (completion) {
-            const stillCompleted = () => stateInstallation() === interval.installation && getState().careerCompletion === completion;
-            if (stillCompleted()) bus.emitSettled('career:completed', completion, stillCompleted);
+    if (!ownsInterval(interval)) return;
+    // Once published, a failed storage write leaves the old checkpoint and its match together.
+    interval.published = true;
+    const current = (): boolean => ownsInterval(interval);
+    const completion = !interval.source.careerCompletion ? next.careerCompletion : undefined;
+    const publishFixtures = (): void => bus.emitSettled('league:fixtures-settled', { before: interval.source, after: progressed },
+      () => stateInstallation() === interval.installation);
+    const verifiedMatch = !!interval.afterSaved || !!completion || verifiedCupInterval(interval);
+    if (final || verifiedMatch) {
+      try {
+        if (verifiedMatch) saveSettledLeagueMatch(getState(), interval, () => {
+          try { interval.afterSaved?.(); }
+          finally {
+            publishFixtures();
+            if (completion) {
+              const stillCompleted = () => stateInstallation() === interval.installation && getState().careerCompletion === completion;
+              if (stillCompleted()) bus.emitSettled('career:completed', completion, stillCompleted);
+            }
           }
+        });
+        else saveIfChanged(getState());
+      } catch (error) {
+        console.error('nrl-sim: could not persist the settled League interval', error);
+      }
+    }
+    try {
+      if (!verifiedMatch && current()) publishFixtures();
+      if (income) {
+        const { buildings, supporterSnags, sponsors, scarfSnags } = income;
+        const total = { ...income.total };
+        const other = { ...total };
+        for (const currency of CLUB_CURRENCIES) {
+          // Match perks, returned missions and milestone gifts can also land during settlement.
+          const gained = next.clubLoop[currency] - interval.source.clubLoop[currency];
+          total[currency] = Math.max(total[currency], gained);
+          other[currency] = total[currency] - buildings[currency];
         }
-      });
-      else saveIfChanged(getState());
-    } catch (error) {
-      console.error('nrl-sim: could not persist the settled League interval', error);
-    }
-  }
-  try {
-    if (!verifiedMatch && current()) publishFixtures();
-    if (income) {
-      const { buildings, supporterSnags, sponsors, scarfSnags } = income;
-      const total = { ...income.total };
-      const other = { ...total };
-      for (const currency of CLUB_CURRENCIES) {
-        // Match perks, returned missions and milestone gifts can also land during settlement.
-        const gained = next.clubLoop[currency] - interval.source.clubLoop[currency];
-        total[currency] = Math.max(total[currency], gained);
-        other[currency] = total[currency] - buildings[currency];
+        bus.emitSettled('clubLoop:paid', {
+          facilities: weeklyProducers(white.state.facilities).map(({ facility, currency, amount }) => ({ id: facility.id, currency, amount })),
+          other,
+          sources: { supporterSnags, sponsors, scarfSnags },
+          total,
+        }, current);
       }
-      bus.emitSettled('clubLoop:paid', {
-        facilities: weeklyProducers(white.state.facilities).map(({ facility, currency, amount }) => ({ id: facility.id, currency, amount })),
-        other,
-        sources: { supporterSnags, sponsors, scarfSnags },
-        total,
-      }, current);
-    }
-    if (trialGrant && current()) {
-      bus.emit('money:changed', { reason: 'grant', delta: trialGrant, balance: getState().money,
-        booked: true, stamp: { season: settled.season, week } });
-    }
-    if (gear?.bootDeal && boot.amount && current()) {
-      bus.emit('money:changed', { reason: 'Boot deal', delta: boot.amount, balance: getState().money,
-        booked: true, stamp: { season: settled.season, week } });
-      if (current()) bus.emitSettled('ui:notify', {
-        text: `${gear.bootDeal}'s boot deal brought in ${fmtMoney(boot.amount)}.`, kind: 'success',
-      }, current);
-    }
-    if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
-    for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
-    const back = returns.returned;
-    if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
-      balance: getState().money, booked: true, stamp: {season: back.season, week}});
-    for (const notice of missionReturnNotices(back, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
-    for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
-    // A milestone the slot (or the season close) reached: a News line and a toast (#987).
-    for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
-    // A sponsor the slot unlocked: its milestone marked, or the Physio Centre seen (#1023).
-    for (const notice of sponsorUnlockNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
-    if (final && current()) {
-      if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
+      if (trialGrant && current()) {
+        bus.emit('money:changed', { reason: 'grant', delta: trialGrant, balance: getState().money,
+          booked: true, stamp: { season: settled.season, week } });
+      }
+      if (gear?.bootDeal && boot.amount && current()) {
+        bus.emit('money:changed', { reason: 'Boot deal', delta: boot.amount, balance: getState().money,
+          booked: true, stamp: { season: settled.season, week } });
+        if (current()) bus.emitSettled('ui:notify', {
+          text: `${gear.bootDeal}'s boot deal brought in ${fmtMoney(boot.amount)}.`, kind: 'success',
+        }, current);
+      }
+      if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
+      for (const notice of gearRewardNotices(interval.source, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      const back = returns.returned;
+      if (back?.reward?.kind === 'cash' && current()) bus.emit('money:changed', {delta: back.reward.amount, reason: missionIncomeReason(back.missionId),
+        balance: getState().money, booked: true, stamp: {season: back.season, week}});
+      for (const notice of missionReturnNotices(back, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      for (const notice of missionOfferNotices(next, offers)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      // A milestone the slot (or the season close) reached: a News line and a toast (#987).
+      for (const notice of milestoneNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      // A sponsor the slot unlocked: its milestone marked, or the Physio Centre seen (#1023).
+      for (const notice of sponsorUnlockNotices(settled, next)) if (current()) bus.emitSettled('ui:notify', notice, current);
+      if (final && current()) {
+        if (!settled.sacked && next.sacked) bus.emitSettled('board:sacked', next.sacked, current);
+        if (current()) {
+          const unlocked = next.competitions?.leagueCareer?.access.find(a => a.earnedFrom?.season === settled.season);
+          bus.emitSettled('season:ended', {season: settled.season, ...readSeasonOutcome(),
+            ...(unlocked ? {unlockedLeagueId: unlocked.leagueId} : {})}, current);
+        }
+      }
+      if (minor.celebration && current()) bus.emitSettled('season:minorPremier', minor.celebration, current);
+    } finally {
       if (current()) {
-        const unlocked = next.competitions?.leagueCareer?.access.find(a => a.earnedFrom?.season === settled.season);
-        bus.emitSettled('season:ended', {season: settled.season, ...readSeasonOutcome(),
-          ...(unlocked ? {unlockedLeagueId: unlocked.leagueId} : {})}, current);
+        const post = getState();
+        bus.emitSettled('week:advanced', {week: post.week, season: post.season}, current);
+        if (current()) leagueInterval = undefined;
       }
-    }
-    if (minor.celebration && current()) bus.emitSettled('season:minorPremier', minor.celebration, current);
-  } finally {
-    if (current()) {
-      const post = getState();
-      bus.emitSettled('week:advanced', {week: post.week, season: post.season}, current);
-      if (current()) leagueInterval = undefined;
     }
   }
 }
 
-function finishWeek(week: number, interval: LeagueInterval | undefined): void {
+function finishWeek(week: number, interval: LeagueInterval | undefined, pauseFinalPublication?: TickTaskScheduler): void {
   const s = getState();
   if (hasStructuralCalendar(s)) {
     // A result that never landed, or a competition that can never finish, is closed
     // and logged. The interval still ends, so a later advance is not held forever.
     const settled = settleStructuralCalendar(s, week);
     if (interval?.kind === 'league') {
-      finishLeagueInterval(interval, settled);
+      finishLeagueInterval(interval, settled, pauseFinalPublication);
       return;
     }
     if (settled !== s) {

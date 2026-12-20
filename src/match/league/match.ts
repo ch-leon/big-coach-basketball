@@ -8,7 +8,7 @@ import { applyMomentumEvent, decayMomentum } from '../../sim/weather';
 import { MAX_MATCH_TICKS } from '../core/engine';
 import type { Side, SimEvent, Snapshot } from '../core/snapshot';
 import type { CallInput } from './calls';
-import { recordMissionPlay, toMatchEvent } from './events';
+import { recordMissionPlay, toMatchEvent, type MatchEventFrame } from './events';
 import { WhatWonTally } from './whatWon';
 import type { PlanChange } from './breaks';
 import { LiveSim, type PlanInput } from './live';
@@ -79,7 +79,7 @@ export class MatchRecorder {
   constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture) {}
 
   /** A tick's sim events, read off the snapshot taken after it: the contract events they make. */
-  add(es: readonly SimEvent[], snap: Snapshot, matchSeconds?: number): MatchEvent[] {
+  add(es: readonly SimEvent[], snap: MatchEventFrame, matchSeconds?: number): MatchEvent[] {
     const out: MatchEvent[] = [];
     for (const e of es) {
       this.tally.note(e);
@@ -155,11 +155,11 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     sim.step();
     const es = sim.tickEvents;
     const seconds = sim.matchSeconds;
-    if (es.length) rec.add(es, sim.snapshot(), seconds);
+    if (es.length) rec.add(es, sim.eventFrame(), seconds);
     rec.clock(seconds);
   }
   const result = rec.result(sim);
-  const clock = opts.includeFinalClock ? sim.snapshot().clock : undefined;
+  const clock = opts.includeFinalClock ? sim.matchClock : undefined;
   const whatWon = opts.includeWhatWon ? rec.whatWon() : undefined;
   return clock || whatWon
     ? { ...result, ...(clock ? { finalClock: { half: clock.half, seconds: clock.seconds } } : {}), ...(whatWon ? { whatWon } : {}) }

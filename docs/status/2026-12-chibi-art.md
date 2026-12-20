@@ -2,9 +2,41 @@
 
 [Delivery plan](../plans/2026-12-chibi-art-and-animation.md) · [Tracker #1393](https://github.com/ch-leon/nrl-sim/issues/1393) · [Candidate 819cc1bf](https://github.com/ch-leon/nrl-sim/commit/819cc1bf)
 
+## Startup pauses and match processing · 20 December 2026
+
+Use `2c733176` as the baseline for this part of [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671). The loader can repaint between installing the save handlers and building the controls. The resource strip, inbox and card tray use the browser’s size reports where available. Check both dock positions, large text and a pending decision, including a resize. Check that the receipt still reserves space as soon as it appears.
+
+A skipped match records the ball position and clock for its events without building a full player snapshot. During a pending match calculation the idle grounds draw at most once per 150 ms. The next frame can respond to a pointer or scroll, and normal drawing resumes when the job finishes or fails. Try a drag during calculation and check that a live match, an individual challenge and the weekly payout still play normally. Neither the simulation clock nor the match playback rate changes.
+
+Run the Start-to-grounds and Week 14-to-16 checks below in alternating pairs on the same machine, one browser at a time. Compare the textures and the complete settled game state. Report total elapsed time separately from the longest task. The multi-week menu is available in the QA build only. The regular game shares the worker with Skip. See [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) for the measurements and outstanding phone checks.
+
+## Loading feedback and the Week 16 stop · 20 December 2026
+
+Compare [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671) with `a69b2f36` for [#1626](https://github.com/ch-leon/nrl-sim/issues/1626). The Start timing includes the coach confirming a league and dismissing the welcome card. The loading screen covers only preparation. Check the moving footy, the static reduced-motion view, a rejected save returning to recovery, and an ordinary Continue showing real turf when the loader leaves.
+
+For the stop comparison restore the same Week 14 save on each build and use the multi-week QA control to head to finals. Compare the injury stop at Week 16, the full resulting game state and the longest main-thread task. A fresh strict admission supplies the input check only for the same snapshot, runtime and active camp or challenge. The payout reads geometry before writing animation pieces and draws one level-up portrait per task during the lead-in. Check skipping still cancels the remaining work. The contract warning stays open until publication, so browser checks wait for it to close before reading the new season.
+
+## League selection, first grounds visit and playback · 20 December 2026
+
+Compare [PR #1671](https://github.com/ch-leon/nrl-sim/pull/1671) with its earlier build `a223099f`. Use the cold and Week 25 runs described below. Measure the whole league choice, including the expiring contracts warning, separately from the longest main-thread pause. Compare the saved league receipt as well as the first week of Season 2.
+
+- The title gets a half-second head start to check save slots and mount the form before idle artwork preparation can begin. Starting the game during that window cancels the timer. The game prepares shared pitch, stand and tile canvases in idle time. The first scene can reuse a completed floor only if there are no saved path links. A fast start paints missing pieces as usual. The dock lays out its initial set of screens once.
+- The annual chooser and expiry warning reuse the opening chooser’s slower background rendering while they cover the grounds. Closing either dialog releases its hold. The chooser can paint before calculating previews and before committing a choice. The preview keeps its exact canonical key without copying the large string into each structured clone. After preparation, another browser turn lets the coach dismiss the dialog. The save still precedes publication. The game checks for a changed career, save slot, interval, runtime or edited state before writing.
+- At ×4 a conversion can leave the scoreboard on 00:25 while the simulation keeps moving. The 15-second check now compares simulation ticks with elapsed time using the engine’s tick length. It still requires more than two simulated seconds per real second, active controls, a moving runner at ×4 or faster, no pauses and a readable scoreboard that never ends behind its start. The benchmark records both clocks. Gameplay speed and performance budgets are unchanged.
+
+## Cold start, season close and download size · 20 December 2026
+
+Compare the [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) follow-up with `50913880`, which includes [#1628](https://github.com/ch-leon/nrl-sim/pull/1628). The older measurements below used different League and match builds.
+
+- Grounds textures upload after painting. The floor keeps its canvas for path edits. Pitch stripes use a lookup table and the pixel digest still matches.
+- In a scheduled final League week the game prepares the season result, then gives the browser a turn before publishing and saving it. The week stays held during the pause. A changed career or validation setting needs a fresh check and calculation. A replacement career invalidates the callback. Synchronous callers still settle inline.
+- The web build shares the simulation and the fixture and stride painters with their module workers. The regular build keeps the workers in the offline cache. Phaser still supports WebGL and Canvas. Its unused Pre FX and Post FX pipelines are excluded. Check the five PipelineManager replacements in `vite.config.ts` when upgrading Phaser.
+
+For a local comparison use the same Chromium version at 844 × 390, DPR 2 and 4× CPU slowdown. Start each cold run in a fresh profile. For each season close restore the same Week 25 save, measure the final advance and the next league choice separately, then compare the ladder, squad, cash and Season 2 date. These focused timings are separate from the full career performance gate. For the download comparison use two ordinary production builds with the multi-week probe off. Run `node scripts/bundle-size.mjs dist` on both. Initial load counts the entry script, preloads and styles. The warning applies to all JavaScript and CSS, including optional chunks.
+
 ## Grounds, Missions and League settlement · 19 December 2026
 
-[Draft #1628](https://github.com/ch-leon/nrl-sim/pull/1628) builds on the inbox pass. Use `2aaffa66` as the comparison point after bringing the draft up to date with main. [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) records the timing runs and remaining misses.
+[PR #1628](https://github.com/ch-leon/nrl-sim/pull/1628) builds on the inbox pass. Use `2aaffa66` as the comparison point after bringing the draft up to date with main. [#1626](https://github.com/ch-leon/nrl-sim/issues/1626) records the timing runs and remaining misses.
 
 - The pitch painter fills the visible part of each row directly. Each grounds character draws 13 poses and reuses the matching pixels to populate the same 28 frames. Phaser takes the finished strip in one upload. A separate comparison against the previous painter matched every pixel of the pitch and all 28 frames for each of 96 sample looks.
 - SEASON ▸ Events combines intermediate Missions changes within a frame and skips duplicate work for unchanged offers. A published Play Week result updates immediately. Changing screens cancels a queued draw. Send and Call Home check that the offer or player still matches the one shown.

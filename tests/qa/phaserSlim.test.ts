@@ -50,12 +50,13 @@ describe('the slim Phaser (#400)', () => {
     expect(config).toMatch(/PLUGIN_FBINSTANT: false/);
   });
 
-  it('leaves Phaser Pre FX disabled while the game has no callers', () => {
+  it('leaves Phaser Pre and Post FX disabled while the game has no callers', () => {
     const config = readFileSync(join(SRC, 'main.ts'), 'utf8');
     expect(config).toMatch(/\bdisablePreFX:\s*true\b/);
+    expect(config).toMatch(/\bdisablePostFX:\s*true\b/);
 
-    const usesPreFX = /\.\s*preFX\b|\[\s*['"]preFX['"]\s*\]/;
-    const callers = tsFiles(SRC).filter(file => usesPreFX.test(readFileSync(file, 'utf8')));
-    expect(callers, 'Enable Pre FX in main.ts before using it in the game').toEqual([]);
+    const usesFx = /\.\s*(?:pre|post)FX\b|\[\s*['"](?:pre|post)FX['"]\s*\]|\bPhaser\.FX\b/;
+    const callers = tsFiles(SRC).filter(file => usesFx.test(readFileSync(file, 'utf8')));
+    expect(callers, 'Enable Phaser FX in main.ts and the production build before using it').toEqual([]);
   });
 });

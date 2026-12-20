@@ -648,7 +648,8 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
   the surround, the manager (`char-idle-<dir>`, `char-walk-<dir>-<frame>`),
   `facility-<defId>-<level>` for levels 1–3, and decor. Boot paints only the placed
   facilities; any other is painted on first show (`ensureFacilityTexture`) or in idle
-  slices (`paintFacilitiesWhenIdle`).
+  slices (`paintFacilitiesWhenIdle`). Grounds canvases are painted before Phaser
+  registers them. The floor keeps its canvas and updates the texture when paths change.
 - Building uses `src/world/placement.ts` for build, move and upgrade commands.
   `src/world/facilityOperations.ts` handles footprint checks, demolition and refunds.
   `buildFeedback.ts`, `ghostPreview.ts` and `buildFx.ts` handle the tinted ghost,

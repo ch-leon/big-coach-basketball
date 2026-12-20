@@ -456,28 +456,34 @@ function trackDockInset(wrap: HTMLElement): void {
  * Publish `node`'s rendered height into the CSS custom property `cssVar` on
  * <html>, kept live with a ResizeObserver (wrapping, font scaling, and
  * display:none → 0). Returns a disposer that stops observing and resets the
- * property to 0px. No-ops gracefully where ResizeObserver is unavailable.
+ * property to 0px. `observeFirst` also uses the observer for the first size
+ * when available, avoiding a forced layout while the chrome mounts.
  */
-export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { defer?: boolean } = {}): () => void {
+export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { defer?: boolean; observeFirst?: boolean } = {}): () => void {
   const rootStyle = document.documentElement.style;
-  const publish = (): void => {
-    rootStyle.setProperty(cssVar, `${node.offsetHeight}px`);
+  const publish = (height = node.offsetHeight): void => {
+    rootStyle.setProperty(cssVar, `${Math.round(height)}px`);
   };
-  publish();
   if (typeof ResizeObserver === 'undefined') {
+    publish();
     return () => rootStyle.setProperty(cssVar, '0px');
   }
-  // `defer`: a node deeper than the sheet it moves publishes a frame later, or resizing the sheet
-  // inside this callback is a ResizeObserver loop error (the card tray on the rail, #1633).
-  let frame = 0;
-  const onResize = opts.defer && typeof requestAnimationFrame === 'function'
-    ? () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; publish(); }); }
-    : publish;
+  // The rail's card tray can use the observer for its first size. It publishes a frame
+  // later because resizing the sheet from this callback triggers a ResizeObserver loop error (#1633).
+  const defer = opts.defer && typeof requestAnimationFrame === 'function';
+  if (!defer && !opts.observeFirst) publish();
+  let frame: number | undefined;
+  let height: number | undefined;
+  const onResize: ResizeObserverCallback = ([entry]) => {
+    height = entry?.borderBoxSize?.[0]?.blockSize;
+    if (!defer) return publish(height);
+    frame ??= requestAnimationFrame(() => { frame = undefined; publish(height); });
+  };
   const ro = new ResizeObserver(onResize);
-  ro.observe(node);
+  ro.observe(node, { box: 'border-box' });
   return () => {
     ro.disconnect();
-    if (frame) cancelAnimationFrame(frame);
+    if (frame !== undefined) cancelAnimationFrame(frame);
     rootStyle.setProperty(cssVar, '0px');
   };
 }
