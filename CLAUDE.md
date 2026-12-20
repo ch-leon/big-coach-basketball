@@ -22,7 +22,9 @@ npm run build                           # check the game and tests, then bundle
 
 Don't commit screenshots. Use the webkit job's per-shard `e2e-webkit-<group>` artifact
 (kept 7 days), or drag images into the PR description. Only the reference sets in
-`docs/screenshots/18/` and `docs/screenshots/broadcast-quiet/` live in the repo.
+`docs/screenshots/18/` and `docs/screenshots/broadcast-quiet/` live in the repo, plus the
+brand assets in `docs/design/big-coach/assets/` (family icons and the game captures social
+posts and videos are built from; see its README).
 
 ## Where things are decided
 

@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **20 December 2026 · Approved.** [Big Coach brand: wordmark A, and video-first social](big-coach-brand-wordmark-a-and-video-first-social.md). The logo is the app icon plus the type wordmark (A); the game has two player cards (pitch and tier); every social post is a video made from real game footage. [Brand book](../../../design/big-coach/README.md)
+
 - **19 December 2026 · Proposed, in review ([#1663](https://github.com/ch-leon/nrl-sim/issues/1663)).** PostHog's SDK now loads once the title screen is up, for error reports only: unhandled JavaScript errors and handled game failures (a save that could not be written or read, a failed start) as fixed codes with no message, stack or save data. The curated events still wait until the title is done, behind the same guard, read again then. This amends "loaded after the title screen" in [Anonymous cookieless analytics](anonymous-cookieless-analytics-and-presentation-only-flags.md). The prod smoke test happens at the first release tag. [Error reporting](../../../qa/posthog-error-reporting.md)
 
 - **17 December 2026 · Approved.** Use [88 × 84 players and matching portraits by default](../../../plans/2026-12-chibi-art-and-animation.md#integrated-phone-candidate). The owner selected this artwork going forward after reviewing the club and match passes. [QA evidence](../../../status/2026-12-chibi-art.md) covers the integrated build. This supersedes the 16 December rollout condition. Prior saves are outside this playtest’s scope. Phone checks and release approval remain separate.

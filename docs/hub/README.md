@@ -12,6 +12,8 @@ Project documentation and decisions live in this repository.
 - [Marketing](marketing.md): name, store copy, pricing, payments, and the engagement
   and launch plumbing (hosting, push, analytics, pop-ups, email, privacy).
 
+- [Brand book](../design/big-coach/README.md): Big Coach's name, logo, colour, type,
+  UI kit, and the social and video guides for anyone (or any agent) making content.
 - [Tone](tone.md): the game's voice, what's in, what's out (gambling and paid
   chance), and the ratings target.
 - [Project library](../project/README.md) for design history, the decision log,
