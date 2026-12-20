@@ -138,6 +138,8 @@ jobs:
   # CPU throttled x4 at 844x390 (scripts/e2e-perf.mjs); a moment over its budget in
   # scripts/perf-budget.json fails this job. Nightly and on demand, not on PRs. On a
   # failure the artifact also holds failure-<moment>.png and failure-<moment>-modals.html.
+  # #1708: then the same match playback on the native app build (NRL_NATIVE=1, obfuscated
+  # as build:android does), checked against the file's native rows. Both always run.
   perf:
     if: ${{ inputs.only != 'qa' }}
     runs-on: ubuntu-latest
@@ -149,19 +151,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Perf budget (CPU x4, 844x390)
+      - name: Perf budget (CPU x4, 844x390; web, then the native app build)
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
         run: |
           status=0
           npm run e2e:perf -- --budget 2>&1 | tee perf.log || status=1
+          npm run e2e:perf -- --native --budget 2>&1 | tee perf-native.log || status=1
           {
             echo '## Perf budget'
             cat e2e-output/perf/report.md 2>/dev/null || tail -n 30 perf.log
+            echo
+            echo '## Perf budget: native app build (match playback)'
+            cat e2e-output/perf-native/report.md 2>/dev/null || tail -n 30 perf-native.log
             # A moment or the run that broke leaves a screenshot and the open modals' HTML
             # (e2e-perf.mjs, diagnose) in the e2e-perf artifact.
-            for f in e2e-output/perf/failure-*; do
-              if [ -e "$f" ]; then echo "- diagnostics in the e2e-perf artifact: \`${f#e2e-output/perf/}\`"; fi
+            for f in e2e-output/perf/failure-* e2e-output/perf-native/failure-*; do
+              if [ -e "$f" ]; then echo "- diagnostics in the e2e-perf artifact: \`${f#e2e-output/}\`"; fi
             done
           } >> "$GITHUB_STEP_SUMMARY"
           exit $status
@@ -172,5 +178,6 @@ jobs:
           name: e2e-perf
           path: |
             e2e-output/perf
+            e2e-output/perf-native
           retention-days: 7
           if-no-files-found: warn

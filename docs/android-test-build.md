@@ -68,6 +68,32 @@ uninstalls the debug APK during the check, which can erase its app data.
 ./android/gradlew -p android testDebugUnitTest connectedDebugAndroidTest
 ```
 
+### Measure frame times on a phone
+
+`npm run device:perf` (`scripts/android-device-perf.mjs`, #1708) measures the test APK on a
+real phone plugged in over USB, with no CPU throttling: the phone is the load. It starts the
+app, reaches its WebView through Chrome DevTools Protocol (a debuggable build allows it),
+reloads the game with `?e2e`, makes a club, plays the weeks to the first fixture, and samples
+`requestAnimationFrame` intervals on the grounds (10 s idle) and in the live match at ×1 and ×2
+(30 s each). It reports mean fps, p50/p95/max frame interval, frames over 33 and 50 ms and
+long tasks per window, beside the display's refresh mode, the WebGL renderer, the phone,
+Android and WebView versions, the build label, and battery temperature and thermal status.
+
+```bash
+gh release download android-test-latest -R ch-leon/nrl-sim -p nrl-sim-test.apk -D /tmp/apk
+npm run device:perf -- --serial <serial> --apk /tmp/apk/nrl-sim-test.apk   # install, then measure
+npm run device:perf -- --serial <serial> --profile                         # + CPU profiles
+```
+
+The serial comes from `adb devices` (or `ANDROID_SERIAL`); every adb call names it, so an
+emulator plugged in alongside is never touched. The phone must be authorised for USB
+debugging, unlocked with the screen on, and held sideways. The test APK is a commercial build,
+so the script sets the local test store to the full game (what its Buy does; no charge). The
+app's saves are copied out before the run and put back after it with the app stopped, so a
+tester's careers survive. Results go to `e2e-output/device-perf/<serial>-<time>/`
+(`result.json`, `report.md`, screen captures, `*.cpuprofile` with `--profile`). Heat changes
+the numbers: compare runs at a similar battery temperature, and say which.
+
 ## Install it (for a tester)
 
 1. Copy `nrl-sim-test.apk` to the phone (download link, email, cable, or a file share).
@@ -152,6 +178,16 @@ DPR 3, 120 Hz, CPU throttled ×4), the same native build obfuscated with the old
 The APK's JavaScript grows about **+19%** with these settings (4565 → 5415 KiB
 uncompressed over 20 chunks; the index chunk 3872 → 4499 KiB), against +30% (5954 KiB)
 with a string array everywhere. It compresses inside the APK's zip.
+
+The nightly QA `perf` job now measures this build too (#1708). After the web budget it
+runs `npm run e2e:perf -- --native --budget`: the same `NRL_NATIVE=1` build, obfuscated by
+`scripts/obfuscate-dist.mjs` as here, served and played at CPU ×4, 844×390, at ×4, ×2 and ×1.
+It fails when the p95 frame at ×2 or ×1 goes over its row in `scripts/perf-budget.json`
+(`native.budgets`), or when a window's mean frame is too far behind the web build's in the
+same job. On the hosted runner, which draws with software WebGL, main before the fix
+(11e512eaf) was 1.6–2.0 times slower than its web build and went over at least three of the
+five native rows in each of four runs; the build now matches the web build (0.96–1.10).
+`device:perf` (above) is the check on a real phone.
 
 ## Play Store bundle (closed testing)
 

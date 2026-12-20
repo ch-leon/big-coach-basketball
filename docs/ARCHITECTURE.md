@@ -221,7 +221,8 @@ src/
   vendor/phaser-slim.js    # the Phaser the production build ships (#400)
 scripts/
   e2e-season.mjs           # Chromium playthrough of a season (dumps the save corpus)
-  e2e-perf.mjs             # phone performance budget (perf-budget.json)
+  e2e-perf.mjs             # phone performance budget (perf-budget.json); --native: the app build's match playback
+  android-device-perf.mjs  # live-match frame times of the test APK on a USB Android phone (npm run device:perf)
   e2e-webkit.mjs           # WebKit layout/portrait checks; GROUPS maps sections to CI shards
   e2e-webkit/              # the sections, by shard: match/, text/, screens/, portrait/
                            #   (common.mjs: sizes, server, logging)
@@ -685,7 +686,7 @@ CI (`.github/workflows/`):
 | `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group>` for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
 | `apk` | PRs touching the Android side only (`android/**`, `capacitor.config.ts`, the two Android workflows), `main` | Android test APK (`android-apk.yml`), plus an unsigned Play bundle check on PRs; publishes the release only from `main` or a manual run |
 | `aab` | manual run or a `vX.Y.Z` tag only | signed Play Store bundle (`android-aab.yml`), the `nrl-sim-play-aab` artifact |
-| [QA](../.github/workflows/qa.yml) `qa`, `career-agency`, `perf` | nightly and on demand | simulations and browser playthroughs, paired career checks and the [phone budget](../scripts/perf-budget.json) |
+| [QA](../.github/workflows/qa.yml) `qa`, `career-agency`, `perf` | nightly and on demand | simulations and browser playthroughs, paired career checks and the [phone budget](../scripts/perf-budget.json) (the web build, then the native app build's match playback) |
 
 `balance.yml` re-runs the standard balance plan on match-code changes to `main`;
 `pages.yml` deploys `main` to GitHub Pages; `deploy-dev.yml` deploys `main` to the

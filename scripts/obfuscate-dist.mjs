@@ -8,6 +8,8 @@
 // real protection (see docs/android-test-build.md).
 //
 // It is never run for the web or GitHub Pages build: those keep readable bundles.
+// The perf budget's native run (`npm run e2e:perf -- --native`, #1708) runs it over
+// its own build's assets: `node scripts/obfuscate-dist.mjs <assets dir>`.
 //
 // Settings are deliberately moderate. Every chunk gets identifier renaming;
 // control-flow flattening and dead-code injection (which bloat the bundle and cost
@@ -24,12 +26,13 @@
 // a phone-sized screen (#1708; see docs/android-test-build.md).
 
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JavaScriptObfuscator from 'javascript-obfuscator';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ASSETS = join(__dirname, '..', 'dist', 'assets');
+// The assets folder: dist/assets unless another is given.
+const ASSETS = process.argv[2] ? resolve(process.argv[2]) : join(__dirname, '..', 'dist', 'assets');
 
 /** Moderate preset: name mangling, no control-flow/dead-code cost. String hiding is per chunk. */
 const BASE = {
@@ -73,13 +76,13 @@ try {
   process.exit(1);
 }
 if (files.length === 0) {
-  console.error('obfuscate-dist: no .js files in dist/assets — nothing to obfuscate.');
+  console.error(`obfuscate-dist: no .js files in ${ASSETS} — nothing to obfuscate.`);
   process.exit(1);
 }
 
 let before = 0;
 let after = 0;
-console.log('Obfuscating the APK JS (dist/assets):');
+console.log(`Obfuscating the APK JS (${relative(process.cwd(), ASSETS)}):`);
 for (const f of files.sort()) {
   const p = join(ASSETS, f);
   const src = readFileSync(p, 'utf8');
