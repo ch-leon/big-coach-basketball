@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Your first five League games.** A fresh Local or Academy Roguelite club tracks the opening five official League results. Five wins earns Perfect start. The season continues regardless of the result. [#1278](https://github.com/ch-leon/nrl-sim/issues/1278)
+
 - **Clearer Decree requirements.** If squad availability changes before adoption, One Last Dance and Super Sub explain the age or bench requirement before you try to nominate a player. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
 
 - **Start Roguelite from New club.** Choose Roguelite on the Start screen, open eight cards and play a Local or unlocked Academy career. Save slots show which runs are Roguelite. Management stays selected for every fresh setup. [#1313](https://github.com/ch-leon/nrl-sim/issues/1313)

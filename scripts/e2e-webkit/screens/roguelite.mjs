@@ -106,6 +106,12 @@ export async function runRoguelite(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.locator('.nrl-tutorial-skip').tap();
     await toGrounds(page);
+    // #1278: the first-five record sits in "The board wants" on SEASON ▸ Ladder, behind the Board chip (#1378, #1651).
+    await openNav(page, 'ladder');
+    await openLeaguePanel(page, 'board');
+    const firstFive = page.locator('[data-opening-record]');
+    assert.match(await firstFive.textContent(), /League start · 0\/5.*Win your first 5 League games/);
+    await toGrounds(page);
     await page.locator('[data-tray-in-play]').tap();
     await page.locator('[data-opening-card]').first().waitFor();
     assert.equal(await page.locator('[data-opening-card]').count(), 9);
@@ -148,6 +154,10 @@ export async function runRoguelite(browser) {
     await openLeaguePanel(page, 'board'); // the academy goal sits in the board block, behind its chip (#1651)
     const tracker = page.locator('[data-academy-progress]');
     await tracker.waitFor();
+    assert.match(await firstFive.textContent(), /Perfect start · 5–0/);
+    await firstFive.scrollIntoViewIfNeeded();
+    assert.ok(await firstFive.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.screenshot({ path: join(OUT_ROOT, 'webkit', 'roguelite', 'perfect-start.png'), animations: 'disabled' });
     assert.match(await tracker.textContent(), /Qualified for finals.*2\/2 juniors at 6 starts/s);
     await toGrounds(page);
     await page.locator('[data-hud="advance"]').tap();

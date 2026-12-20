@@ -15,6 +15,7 @@ import { strikeText } from '../systems/cardWeek';
 import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
 import { academyProgress } from '../systems/academyClub';
+import { OPENING_GAMES, openingRecord, openingRecordText } from '../systems/perfectStart';
 import { uiScreenLockReason } from '../labs/screenOverride';
 import { fmtMoneyShort } from '../utils/money';
 import { ordinal } from '../utils/ordinal';
@@ -183,6 +184,18 @@ function strikesRow(state: GameState): HTMLElement | null {
   return el('p', { class: 'nrl-board-strikes', text, attrs: { 'data-board-strikes': '' } });
 }
 
+/** The first five League games of a fresh Roguelite career (#1278), under the board's goals; null otherwise. */
+function openingRecordBlock(state: GameState): HTMLElement | null {
+  const record = openingRecord(state);
+  if (!record) return null;
+  const perfect = record.wins === OPENING_GAMES;
+  const title = perfect ? 'Perfect start · 5–0' : `League start · ${record.played}/${OPENING_GAMES}`;
+  const detail = perfect ? 'Won the first 5 League games' : record.played ? openingRecordText(record) : 'Win your first 5 League games';
+  return el('div', { class: 'nrl-board-academy', attrs: { 'data-opening-record': '', role: 'status' } },
+    el('span', { class: 'nrl-board-academy-title', text: title }),
+    el('span', { class: 'nrl-board-academy-line', text: detail }));
+}
+
 /** The Roguelite academy goal (pinned), under the board's goals; null otherwise. */
 function academyGoal(state: GameState): HTMLElement | null {
   const goal = state.roguelite && academyGoalPinned() ? academyProgress(state) : null;
@@ -223,6 +236,8 @@ export function boardWantsBlock(state: GameState, home: BoardWantsHome, runway: 
   box.append(patienceRow(state));
   const strikes = strikesRow(state);
   if (strikes) box.append(strikes);
+  const opening = openingRecordBlock(state);
+  if (opening) box.append(opening);
   const academy = academyGoal(state);
   if (academy) box.append(academy);
   return box;
