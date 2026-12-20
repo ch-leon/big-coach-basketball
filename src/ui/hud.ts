@@ -284,6 +284,8 @@ export function createHud(opts: HudOpts = {}): Hud {
 
   // PLAY WEEK ▸ over who is next (#350 H1: "v Darwin · away").
   const advanceLabel = el('span', { class: 'nrl-dock-advance-label' });
+  const advanceText = el('span');
+  const advanceArrow = el('span', { class: 'nrl-dock-advance-arrow', text: ' ▸', attrs: { 'aria-hidden': 'true' } });
   const advanceSub = el('span', { class: 'nrl-dock-advance-sub', attrs: { 'data-hud': 'next' } });
   const advanceBtn = button('', () => advanceFromClub(opts.onAdvanceWeek, opts.onChooseLeague), { class: 'nrl-dock-advance' });
   advanceBtn.setAttribute('data-hud', 'advance');
@@ -446,6 +448,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     const next = answer ? undefined : nextDockMatch(s);
     advanceSub.textContent = answer ? answer.title : risk || playWeekText(s, next);
     advanceSub.toggleAttribute('data-mini-risk', !answer && !!risk);
+    advanceSub.toggleAttribute('data-rail-fixture', !answer && !risk && !!next?.fixture && !playerMatchPending() && !leagueChoiceRequired(s));
     advanceBtn.title = answer ? answerFirstTitle(answer) : [next && matchChipText(s, next)?.label, risk && mission?.title, risk].filter(Boolean).join(' · ');
   }
 
@@ -459,13 +462,14 @@ export function createHud(opts: HudOpts = {}): Hud {
     // Rule 2: a decision this advance would default turns PLAY WEEK red; RESUME MATCH, CHOOSE
     // LEAGUE and CONTEST keep their place ahead of it.
     const answer = answerFirst(s);
-    advanceLabel.textContent = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
+    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
+    advanceText.textContent = label.replace(/ ▸$/, '');
+    advanceLabel.replaceChildren(advanceText, ...(label.endsWith(' ▸') ? [advanceArrow] : []));
     advanceBtn.classList.toggle('nrl-dock-advance-answer', !!answer);
     advanceBtn.toggleAttribute('data-answer-first', !!answer);
     advanceSub.hidden = on;
     // #350 H1: a decision waiting shows on the button that would take its default; the red
     // label says it already.
-    advanceLabel.querySelector('.nrl-hud-alert')?.remove();
     const waiting = on || answer ? 0 : s.eventDeck.pending.filter(event => eventAvailable(s, event)).length + Number(!!challenge);
     if (waiting > 0) {
       advanceLabel.append(el('span', {

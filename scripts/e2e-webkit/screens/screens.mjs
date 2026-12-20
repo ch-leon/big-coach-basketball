@@ -13,7 +13,7 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 // open sheet's header row. In a match it clears the scoreboard and the controls.
 // WebKit on Linux reports zero safe-area insets, so the iPhone's are simulated
 // through the --nrl-safe-* properties the UI reads env() into (src/ui/dom.ts).
-export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 667x375 956x330').split(/\s+/).filter(Boolean).map((s) => {
+export const SCREEN_RUNS = (process.env.E2E_SCREEN_SIZES ?? '844x390@47,0,47,21 667x375 956x330 956x440@62,0,62,21').split(/\s+/).filter(Boolean).map((s) => {
   const [size, insets] = s.split('@');
   const [w, h] = size.split('x').map(Number);
   const [l, t, r, b] = (insets ?? '0,0,0,0').split(',').map(Number);
@@ -350,11 +350,11 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     for (const b of document.querySelectorAll('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) b.remove();
   }).then(() => page.keyboard.press('Escape'));
 
-  const setInsets = () => page.evaluate((s) => {
+  const setInsets = (insets = safe) => page.evaluate((s) => {
     const st = document.documentElement.style;
     st.setProperty('--nrl-safe-l', `${s.l}px`); st.setProperty('--nrl-safe-t', `${s.t}px`);
     st.setProperty('--nrl-safe-r', `${s.r}px`); st.setProperty('--nrl-safe-b', `${s.b}px`);
-  }, safe);
+  }, insets);
   // Club names and swatches must be reachable on the Club step, with starting
   // options clear of the notch on the Start step.
   await step('title-setup', async () => {
@@ -615,7 +615,13 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       await page.locator(spec.rows).first().scrollIntoViewIfNeeded().catch(() => {});
       // The ⚙ menu's screens (the Guide) belong to no tab (#1377): none is marked.
       const problems = await check(rec, spec, spec.gear ? null : spec.id);
-      if (spec.more) problems.push(...await scrollCueProblems(page, spec.more));
+      if (spec.more) {
+        // The shortest layouts scroll the whole ladder column. When there is a little more
+        // height, only the table scrolls and the heading and footer stay put.
+        const sel = spec.id === 'ladder' && await page.locator(spec.more).evaluate((el) => getComputedStyle(el).overflowY !== 'auto')
+          ? `${spec.more} .nrl-ladder-scroll` : spec.more;
+        problems.push(...await scrollCueProblems(page, sel));
+      }
       return problems;
     });
   }
@@ -757,6 +763,8 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   // #538: the temporary Potential line also fits a phone on its side, without a redesign.
   await step('popup-player-potential-667x375', async () => {
     await page.setViewportSize({ width: 667, height: 375 });
+    // This probe switches to the narrow, non-notched phone used by the 667px suite.
+    await setInsets({ l: 0, r: 0, t: 0, b: 0 });
     await page.waitForTimeout(250);
     await tap('[data-player-tab="record"]'); // Potential is on the Record tab (Leon, 18 Nov)
     return page.evaluate(() => {
@@ -773,6 +781,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     });
   });
   await page.setViewportSize({ width: W, height: H });
+  await setInsets();
   await page.waitForTimeout(250);
   // The kit designer: CLUB's Kit & colours tile (it was a button on Squad).
   await step('popup-kit', async (rec) => {

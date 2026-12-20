@@ -1260,6 +1260,7 @@ export function initAudioUi(): () => void {
         }, { class: 'nrl-settings-import-go nrl-btn-outline' }),
         button('Cancel', importIdle, { class: 'nrl-btn-outline' }),
       );
+      importRow.scrollIntoView?.({ block: 'nearest' });
     }, { class: 'nrl-btn-outline' }), button('Names file…', () => namesAsk(), { class: 'nrl-settings-names nrl-btn-outline' }));
   };
 

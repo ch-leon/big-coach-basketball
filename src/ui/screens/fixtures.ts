@@ -1052,7 +1052,7 @@ button.nrl-fixture-row:focus-visible { outline: 2px solid var(--nrl-accent); out
 /* A narrow phone: the ladder takes a little more of the width. */
 @media (max-width: 700px) { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
 /* Beside the rail (#1633) the sheet is a narrow phone's width too: the ladder's names need the same room. */
-@media ${RAIL_QUERY} { html:not([data-text-size]) .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
+@media ${RAIL_QUERY} { .nrl-screen.nrl-league { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px 12px; } }
 
 /* The next-match preview: a dialog over the League sheet. */
 .nrl-dialog-region .nrl-modal.nrl-next-modal { width: min(100%, 640px); background: var(--nrl-navy); }

@@ -97,7 +97,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A small phone held sideways (667 wide), a notch's safe area or Large text: the same two
    rows, tighter. When the pool changes goes to the All count's title; the scouts' button
    wraps its second line. */
-@container recruit-head (min-width: 500px) and (max-width: 760px) {
+@container recruit-head (max-width: 760px) {
   .nrl-recruit-row { gap: 4px 6px; }
   .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 8px; letter-spacing: 0.04em; }
   .nrl-recruit .nrl-recruit-head .nrl-recruit-which-count { margin-left: 3px; }
@@ -108,6 +108,21 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   .nrl-recruit-tools { gap: 4px 6px; }
   .nrl-recruit-tools > .nrl-btn { padding: 0 8px; }
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 8.5rem; padding: 2px 6px; white-space: normal; text-align: center; }
+}
+@container recruit-head (max-width: 550px) {
+  .nrl-recruit-row { gap: 2px 4px; }
+  .nrl-recruit-gauges { gap: 4px; }
+  .nrl-recruit-gauge { min-width: 3.7rem; }
+  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding-inline: 4px; letter-spacing: 0.02em; }
+  .nrl-recruit-tools { gap: 4px; }
+  .nrl-recruit-tools > .nrl-btn { padding-inline: 4px; }
+  .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 6.5rem; }
+}
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-recruit { --nrl-recruit-cols: 28px minmax(0, 1fr) 36px 3.7rem 3.15rem 3.35rem 5rem; }
+  .nrl-recruit .nrl-grid-head, .nrl-recruit .nrl-row { column-gap: 4px; }
+  .nrl-recruit-name { gap: 3px; }
+  .nrl-recruit-name > .nrl-row-name { min-width: min(3em, 100%); }
 }
 /* The fit line (§3): green when he'd start, gold when he grows, plain for depth, muted when he adds nothing. */
 .nrl-recruit-fit { font-size: 0.6875rem; line-height: 1.25; font-weight: 600; color: var(--nrl-text-2); }
@@ -132,6 +147,15 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 10px; line-height: 1.1; }
 .nrl-recruit-scouts-price { display: inline-flex; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .nrl-recruit-scouts-price[hidden] { display: none; }
+@container recruit-head (max-width: 550px) {
+  .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 4px; max-width: 5.25rem; }
+  .nrl-recruit-scouts-price { min-width: 0; max-width: 100%; }
+  .nrl-recruit-scouts-price .nrl-loop-amount { flex-wrap: wrap; justify-content: center; gap: 1px 3px; max-width: 100%; }
+  .nrl-recruit-scouts-price .nrl-loop-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .nrl-recruit-tools > [data-sort-menu] { min-width: 44px; font-size: 0.75rem; }
+  .nrl-recruit .nrl-recruit-layout > .nrl-btn { padding-inline: 4px; }
+  .nrl-recruit-which > .nrl-btn { font-size: 0.75rem; }
+}
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }
 /* A Bush Bus recruit (#998): who found him, by surname so the name keeps its room. The name gives way
@@ -204,9 +228,9 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A phone on its side (#1633): the rail stays, and the sign bar is the sheet's own foot, under the
    cards rather than over them, however many rows it wraps to. */
 @media ${RAIL_QUERY} {
-  html:not([data-text-size]) .nrl-recruit-signbar { position: static; flex: 0 0 auto; max-width: none; min-height: 52px; margin: 6px 0 0; }
-  html:not([data-text-size]) #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap { opacity: 1; visibility: visible; }
-  html:not([data-text-size]) #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap * { pointer-events: auto; }
+  .nrl-recruit-signbar { position: static; flex: 0 0 auto; max-width: none; min-height: 52px; max-height: 32%; overflow-y: auto; margin: 6px 0 0; }
+  #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap { opacity: 1; visibility: visible; }
+  #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap * { pointer-events: auto; }
 }
 .nrl-recruit-signbar-deal { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .nrl-recruit-signbar-name { font: 700 0.875rem/1.2 var(--nrl-f-label); letter-spacing: 0.04em; text-transform: uppercase; }
@@ -218,6 +242,12 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-amount-under { font-size: 0.6875rem; color: var(--nrl-muted); }
 .nrl-recruit-signbar-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: auto; }
 .nrl-recruit-signbar-actions .nrl-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 14px; }
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  .nrl-recruit-signbar { gap: 4px 6px; padding-inline: 6px; }
+  .nrl-recruit-signbar-deal { flex-basis: 7rem; }
+  .nrl-recruit-signbar-actions { gap: 4px; }
+  .nrl-recruit-signbar-actions .nrl-btn { padding-inline: 6px; }
+}
 .nrl-recruit-signbar-actions .nrl-btn:disabled { background: var(--nrl-raised); color: var(--nrl-neg); opacity: 1; text-transform: none; }
 /* The Recruit tutorial normally docks at the foot. Keep it clear of the selected player's actions. */
 #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])) .nrl-tutorial-bubble[data-step="recruit"] {

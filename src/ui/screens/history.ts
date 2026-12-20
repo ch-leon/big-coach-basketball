@@ -12,7 +12,7 @@ import { initCareerCelebration } from '../seasonCelebration';
 import { retiredPlayerRecords } from '../playerHistory';
 import { miniMissionHistory } from '../miniMission';
 import { getState, type GameState, type SeasonRecord, type Player } from '../../core/state';
-import { el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
+import { RAIL_QUERY, el, button, openScreen, closeScreen, screenHead, segmented, backButton } from '../dom';
 import { seasonTabs } from '../dockTabs';
 import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
@@ -475,7 +475,16 @@ export const HISTORY_CSS = `
   .nrl-history-actions { gap: 4px; }
   .nrl-history-actions .nrl-btn { padding: 0 8px; font-size: 0.75rem; }
 }
+@media ${RAIL_QUERY} and (min-width: 601px) and (max-width: 740px) {
+  .nrl-history-row { grid-template-columns: 34px 50px 50px 20px minmax(0, 1fr) 68px 116px; column-gap: 4px; }
+  .nrl-history-actions .nrl-btn { min-width: 44px; padding-inline: 5px; }
+}
 @media (max-width: 600px) {
+  .nrl-history .nrl-screen-head > .nrl-screen-titles { min-width: 0; max-width: 100%; }
+  .nrl-history .nrl-season-tabs { min-width: 0; overflow-x: auto; }
+  .nrl-history .nrl-season-tabs > .nrl-btn { flex: 0 0 auto; }
+  .nrl-history-tools { gap: 4px; }
+  .nrl-history-tools > .nrl-seg { flex-shrink: 1; max-width: 100%; }
   .nrl-history-row { grid-template-columns: minmax(34px, 0.6fr) minmax(56px, 1fr) minmax(54px, 1fr) minmax(26px, 0.5fr) minmax(0, 1.4fr); row-gap: 4px; }
   .nrl-history-row > :nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
   .nrl-history-row > :nth-child(6) { grid-column: 5; grid-row: 1; text-align: right; }

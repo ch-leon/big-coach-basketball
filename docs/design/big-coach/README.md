@@ -116,7 +116,7 @@ The game talks like the club's football manager, Mick Dorney: a calm, dry Aussie
 ## Layout and space
 
 - Reference size: 844×390 landscape phone; the floor is 667×375. The game never runs upright (component `RotateCard`).
-- Navigation is the dock (component `Dock`): the week, five tabs (SQUAD · TRAINING · MATCHDAY · SEASON · CLUB) and Play Week. On a landscape phone it stands down the left as a rail and sheets open beside it at full height; elsewhere, and at Large and Larger text, it runs along the bottom, 64px tall and 12px off the edges. There is no home tab: the grounds are home.
+- Navigation is the dock (component `Dock`): the week, five tabs (SQUAD · TRAINING · MATCHDAY · SEASON · CLUB) and Play Week. On phones and tablets in landscape it stands down the left as a rail, including at Large and Larger text, and sheets open beside it at full height. This is the same in the browser and native apps. The rail narrows on smaller screens without shrinking the tap targets. On mouse-first screens the dock stays along the bottom. There is no home tab: the grounds are home.
 - Top left: the resource strip (cash and stock). Top right: ✉ (inbox: decisions, then news) and ⚙ (Guide, Settings, Save & quit). Nothing is pinned to the grounds.
 - Sheets sit 12px in from the edges with `radius-card` corners. Spacing steps are `space-1` (4) to `space-6` (24); radii run `radius-chip` (6) to `radius-sheet-top` (22), pills fully round.
 - Shadows only where something floats: `shadow-chip` (dock, strip, ✉ and ⚙), `shadow-tray` (toasts, the calls tray), `shadow-modal` (dialogs).

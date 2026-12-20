@@ -20,7 +20,7 @@ import { roundLabel } from '../../systems/matchday';
 // screens of their own below. Saved at once, so a side picked and then
 // the app closed is not lost. DOM UI kit only; the rules are pure and tested
 // in systems/lineup.ts. No Phaser.
-import { el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
+import { RAIL_QUERY, el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
 import { matchdayTabs } from '../dockTabs';
 import { openCoachCallsScreen } from './coachCalls';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
@@ -218,6 +218,17 @@ const LINEUP_CSS = `
 @media (max-width: 420px) {
   .nrl-lineup-body[data-has-booster] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
   .nrl-lineup-body[data-has-booster] .nrl-pitch-lane-label { flex-basis: 2.9rem; }
+}
+/* With a rail, give the pitch enough width for the 44px starter targets and their badges. */
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  .nrl-lineup-body { grid-template-columns: minmax(0, 1fr) clamp(92px, 27%, 10rem); gap: 6px; }
+  .nrl-pitch-lane-label { flex-basis: 2.9rem; }
+  .nrl-pitch-cards { gap: 4px; }
+  .nrl-pitch-cards > .nrl-pcard, .nrl-btn.nrl-pitch-empty { min-width: 44px; }
+}
+@media ${RAIL_QUERY} and (max-width: 500px) {
+  .nrl-lineup-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
+  .nrl-pitch-cards { flex-wrap: wrap; }
 }
 /* Short sheets (667×375, 956×330): the lanes share less height; the cards keep 44px to tap. */
 @media (max-height: 400px) {

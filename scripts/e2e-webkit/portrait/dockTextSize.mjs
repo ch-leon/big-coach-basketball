@@ -5,7 +5,8 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
 // ── The dock at every text size (#344) ──────────────────────────────────────
 /**
  * The sizes the dock phase runs at: #344's three (844×390 with an iPhone 14's insets, 667×375,
- * 956×330); an iPhone SE on its side (568×320, where Settings scrolls to Coach calls); and three
+ * 956×330); a 956×440 iPhone with browser bars tucked away and simulated safe areas;
+ * an iPhone SE on its side (568×320, where Settings scrolls to Coach calls), a landscape tablet and three
  * narrow upright windows with a mouse (375×667, 320×568, 390×844: fine pointers stay below the
  * rotate prompt), where the dock stacks into two rows.
  */
@@ -13,7 +14,9 @@ const DOCK_RUNS = [
   { w: 844, h: 390, safe: { l: 47, t: 0, r: 47, b: 21 } },
   { w: 667, h: 375, safe: NO_INSETS },
   { w: 956, h: 330, safe: NO_INSETS },
+  { w: 956, h: 440, safe: { l: 62, t: 0, r: 62, b: 21 } },
   { w: 568, h: 320, safe: NO_INSETS, settingsScroll: true },
+  { w: 1024, h: 768, safe: NO_INSETS },
   { w: 375, h: 667, safe: NO_INSETS, mouse: true },
   { w: 320, h: 568, safe: NO_INSETS, mouse: true },
   { w: 390, h: 844, safe: NO_INSETS, mouse: true },
@@ -40,8 +43,8 @@ const DOCK_STATES = [
  * the grounds, where no tab is marked) without its fill and its 2px bar (SuperCOOKED §4), or a bar that doesn't read in greyscale (3:1 against the fill,
  * WCAG 1.4.11). Runs in the page.
  */
-function dockProblems(page, marked, safe, cut = false) {
-  return page.evaluate(([marked, safe, cut]) => {
+function dockProblems(page, marked, safe, cut = false, wantRail = false) {
+  return page.evaluate(([marked, safe, cut, wantRail]) => {
     const W = innerWidth, H = innerHeight;
     const out = [];
     const notes = [];
@@ -56,9 +59,16 @@ function dockProblems(page, marked, safe, cut = false) {
     const mid = (r) => (r.top + r.bottom) / 2;
     const tabMids = items.slice(0, -1).map(([, r]) => mid(r));
     const pr = items[items.length - 1][1];
-    // A phone on its side under 430 tall (#1633): the dock is a rail down the left, the tabs one
+    // A phone or tablet in landscape: the dock is a rail down the left, the tabs one
     // column in order and PLAY WEEK under them, nothing scrolled out of it.
     const rail = getComputedStyle(dockEl).flexDirection === 'column';
+    if (rail !== wantRail) out.push(`expected ${wantRail ? 'a left rail' : 'a bottom dock'}`);
+    const root = getComputedStyle(document.documentElement);
+    const railWidth = parseFloat(root.getPropertyValue('--nrl-rail-w'));
+    const navHeight = parseFloat(root.getPropertyValue('--nrl-nav-h'));
+    const wrap = dockEl.closest('.nrl-dock-wrap');
+    if (railWidth !== (wantRail ? wrap.offsetWidth : 0)) out.push(`wrong rail inset: ${railWidth}px`);
+    if (navHeight !== (wantRail ? Math.max(4, safe.b) : wrap.offsetHeight)) out.push(`wrong bottom inset: ${navHeight}px`);
     if (rail) {
       const lefts = items.slice(0, -1).map(([, r]) => r.left);
       if (Math.max(...lefts) - Math.min(...lefts) > 4) out.push('the rail\'s tabs are not in one column');
@@ -106,6 +116,12 @@ function dockProblems(page, marked, safe, cut = false) {
     const next = [...play.querySelectorAll(':scope > .nrl-btn')].find((b) => b !== advBtn && b.getBoundingClientRect().width > 0);
     const over = next ? adv.getBoundingClientRect().right - next.getBoundingClientRect().left : 0;
     if (over > 0.5) out.push(`the PLAY WEEK label runs ${Math.round(over)}px under ${next.textContent.trim()}`);
+    if (next?.classList.contains('nrl-hud-stop')) {
+      const stop = next.getBoundingClientRect();
+      if (stop.width < 44 || stop.height < 44 || stop.right > pr.right + 0.5 || next.scrollWidth > next.clientWidth + 0.5) {
+        out.push('STOP is clipped or smaller than 44×44px');
+      }
+    }
     // The marker: aria-current (or, for CLUB with its sheet up, aria-expanded), the fill and the bar.
     const lit = tabs.filter((b) => b.getAttribute('aria-current') === 'page' || b.getAttribute('aria-expanded') === 'true');
     const want = tabs.find((b) => b.getAttribute('data-screen') === marked);
@@ -133,7 +149,7 @@ function dockProblems(page, marked, safe, cut = false) {
     const room = rail ? `rail ${Math.round(dockEl.getBoundingClientRect().width)}px, ${Math.round(pr.top - items[tabs.length - 1][1].bottom)}px to PLAY WEEK`
       : stacked ? `two rows, dock ${Math.round(dockEl.getBoundingClientRect().height)}px` : `${Math.round(pr.left - items[tabs.length - 1][1].right)}px to PLAY WEEK`;
     return { problems: out, note: [`labels ${px.toFixed(1)}px`, room, `PLAY WEEK ${Math.round(ab.width)}px`, ...(contrast ? [`bar ${contrast.toFixed(1)}:1`] : []), ...notes].join(', ') };
-  }, [marked, safe, cut]);
+  }, [marked, safe, cut, wantRail]);
 }
 
 /**
@@ -205,13 +221,11 @@ export async function runDockTextSize(browser) {
       await confirmStartingLeague(page, press);
       await press('[data-expansion-work]');
       await page.waitForSelector('.nrl-tutorial-skip');
+      // From here we are measuring HTML controls, not the animating grounds. This also
+      // keeps the tablet's larger software-rendered canvas from starving touch events in CI.
+      await page.evaluate(() => window.__nrlGame?.loop.sleep());
       await press('.nrl-tutorial-skip');
       await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
-      // This phase checks the dock's DOM, not the pitch behind it. In the upright mouse windows the game loop is
-      // awake (only a touch phone in portrait is put to sleep), and on a slow CI runner the software-rendered
-      // portrait canvas starves the page: a click then waits out its 15s for the tab to be "stable" (the 390×844
-      // failures on main after #1146, 7 Dec 2026). Sleep the loop, as the touch portrait game does.
-      if (mouse) await page.evaluate(() => window.__nrlGame?.loop.sleep());
       // A contract inside 4 weeks: Squad's dot (#369) shows on the next state change (the text size, below).
       const who = await page.evaluate(() => {
         const s = window.__nrlState();
@@ -227,6 +241,12 @@ export async function runDockTextSize(browser) {
       rec.notes.push(`${who}'s contract ends in 2 weeks`);
       return [];
     });
+    if (!report.steps[0]?.ok) {
+      writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
+      await ctx.close();
+      failed++;
+      continue;
+    }
 
     for (const size of ['normal', 'large', 'larger']) {
       await step(`${size}-set`, async (rec) => {
@@ -272,7 +292,7 @@ export async function runDockTextSize(browser) {
           } else if (st.open) await press(`.nrl-nav > .nrl-btn[data-screen="${st.open}"]`);
           await page.waitForTimeout(300);
           await page.evaluate(() => document.fonts.ready);
-          const d = await dockProblems(page, st.marked, safe);
+          const d = await dockProblems(page, st.marked, safe, false, !mouse);
           const out = [...d.problems];
           rec.notes.push(d.note);
           // Spoken names (the accessibility tree): each tab's name, and the alerts; aria-current marks the open one.
@@ -296,6 +316,26 @@ export async function runDockTextSize(browser) {
         }
       }
     }
+    if (!mouse) {
+      await step('week-menu-beside-rail', async () => {
+        await home();
+        await press('.nrl-hud-menu-toggle');
+        const menu = page.locator('.nrl-hud-menu');
+        await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
+        const problems = await menu.evaluate((el, safe) => {
+          const rail = document.querySelector('.nrl-dock').getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          const hit = [...el.querySelectorAll('button')].every((b) => {
+            const r = b.getBoundingClientRect();
+            return b.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+          });
+          return box.left >= rail.right && box.right <= innerWidth - safe.r && box.top >= safe.t
+            && box.bottom <= innerHeight - safe.b && hit ? [] : ['Week menu is not fully tappable beside the rail'];
+        }, safe);
+        await press('.nrl-hud-menu-toggle');
+        return problems;
+      });
+    }
     await page.evaluate(() => window.__nrlNotify({ text: 'Dock layout test news', kind: 'info' }));
     // The longest PLAY WEEKs there are, beside CLUB ▴ with its count: a parked match
     // with decisions waiting and a long opponent, and a run of weeks with STOP. The sub-line gives way
@@ -305,13 +345,13 @@ export async function runDockTextSize(browser) {
     // text so the subtitle has to give up room every time.
     // Drawn the way hud.ts draws them; the next state change puts the real one back.
     for (const [name, label, sub, stop, cut, staff = false] of [
-      ['larger-long-opponent', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, false],
-      ['larger-resume', 'RESUME MATCH ▸<span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
+      ['larger-long-opponent', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false],
+      ['larger-resume', 'RESUME MATCH<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span><span class="nrl-hud-alert">3</span>', 'v Wentworthville Wanderers · away', false, true],
       ['larger-advancing', 'WEEK 27 OF 27…', '', true, true],
       // #738 also failed with Staff & Board selected. Keep the same narrow viewport and
       // long opponent regardless of the current career's draw, with no label cuts allowed.
       ...(W === 667 && H === 375
-        ? [['larger-long-opponent-staff', 'PLAY WEEK ▸', 'v Woolloomooloo · away', false, false, true]]
+        ? [['larger-long-opponent-staff', 'PLAY WEEK<span class="nrl-dock-advance-arrow" aria-hidden="true"> ▸</span>', 'v Woolloomooloo · away', false, false, true]]
         : []),
     ]) {
       await step(name, async (rec) => {
@@ -337,12 +377,13 @@ export async function runDockTextSize(browser) {
           const s = document.querySelector('.nrl-dock-advance-sub');
           s.textContent = sub;
           s.hidden = stop;
+          s.toggleAttribute('data-rail-fixture', label.startsWith('PLAY WEEK'));
           document.querySelector('.nrl-hud-menu-toggle').hidden = stop;
           document.querySelector('.nrl-hud-stop').hidden = !stop;
         }, [label, sub, stop]);
         await page.waitForTimeout(300);
         await page.evaluate(() => document.fonts.ready);
-        const d = await dockProblems(page, 'office', safe, cut);
+        const d = await dockProblems(page, 'office', safe, cut, !mouse);
         if (name.startsWith('larger-long-opponent') && W === 667 && H === 375) {
           if (staff && await page.locator('.nrl-nav-sheet [data-screen="staff"]').getAttribute('aria-current') !== 'page') {
             d.problems.push("Staff & Board's tile isn't marked");
@@ -351,9 +392,18 @@ export async function runDockTextSize(browser) {
           if (!menu || Math.round(menu.width * 100) < 4400 || Math.round(menu.height * 100) < 4400) {
             d.problems.push('PLAY WEEK menu is missing or smaller than 44×44px');
           }
-          const elided = await page.locator('.nrl-dock-advance-sub').evaluate((s) =>
-            s.textContent === 'v Woolloomooloo · away' && s.scrollWidth > s.clientWidth && getComputedStyle(s).textOverflow === 'ellipsis');
-          if (!elided) d.problems.push('the long subtitle does not give up space with an ellipsis');
+          const bounded = await page.locator('.nrl-dock-advance-sub').evaluate((s, rail) => {
+            const css = getComputedStyle(s);
+            if (s.textContent !== 'v Woolloomooloo · away') return false;
+            if (!rail) return s.scrollWidth > s.clientWidth && css.textOverflow === 'ellipsis';
+            const box = s.getBoundingClientRect();
+            const play = s.closest('.nrl-dock-play-group');
+            const controls = play.querySelector('.nrl-dock-advance').getBoundingClientRect();
+            return box.top >= controls.bottom - 0.5 && box.bottom <= play.getBoundingClientRect().bottom
+              && box.width > controls.width && box.height <= 2 * parseFloat(css.lineHeight) + 1
+              && css.webkitLineClamp === '2';
+          }, !mouse);
+          if (!bounded) d.problems.push('the long subtitle is not contained within the available fixture space');
           if (!await page.locator('.nrl-nav [data-screen="office"] .nrl-nav-dot').isVisible()) {
             d.problems.push('the CLUB alert is missing');
           }

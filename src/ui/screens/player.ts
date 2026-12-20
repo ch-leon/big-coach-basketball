@@ -38,7 +38,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
-import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
+import { RAIL_QUERY, ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensurePlayerTableStyles } from '../playerTable';
@@ -511,6 +511,18 @@ export const PLAYER_CSS = `
   .nrl-player > * + * { margin-top: 6px; }
   .nrl-player-panel { overflow-y: visible; }
   .nrl-player:has([data-mini-spending]) { padding-inline-end: 8px; }
+}
+/* A narrow rail leaves less space for a long name. Keep the header small enough for the tabs;
+   give the Deal actions one row and let their supporting copy wrap below it. */
+@media ${RAIL_QUERY} and (max-height: 440px) and (max-width: 900px) {
+  .nrl-player-head { gap: 6px; }
+  .nrl-player-id .nrl-player-name { overflow-wrap: anywhere; }
+  .nrl-player-pills { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+  .nrl-player-bar .nrl-seg { min-width: 0; overflow-x: auto; }
+  .nrl-player-bar .nrl-seg > .nrl-btn { flex: 0 0 auto; }
+  .nrl-player-bar .nrl-rename-open { flex: none; padding-inline: 6px; }
+  .nrl-player-actions { flex-wrap: wrap; max-width: 100%; gap: 4px; }
+  .nrl-player-actions .nrl-btn { min-width: 44px; padding-inline: 8px; }
 }
 /* A short Deal sheet at Larger text needs the same fallback when several
    explanations in the footer leave too little room for contract text (#1459). */

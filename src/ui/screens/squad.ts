@@ -5,7 +5,7 @@
 // stats, stars, fitness and where he is in the side; sorted by position, rating, fitness or
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
-import { button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
+import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
 import { getState, type GameState, type Player, type PlayerStats, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { CAMP_WEEK } from '../../data/economySinks';
@@ -507,5 +507,13 @@ html[data-text-size] .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(
 @media (max-width: 760px) {
   html[data-text-size] .nrl-squad-list > .nrl-row, html[data-text-size] .nrl-squad-group { column-gap: 3px; }
   html[data-text-size] .nrl-squad-group { letter-spacing: 0.04em; }
+}
+/* The rail makes the list narrower than the viewport. Keep fitness and availability inside the row. */
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-squad .nrl-squad-list {
+    --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 2rem 3.7rem repeat(4, 1.65rem) 3.4rem 2.5rem;
+  }
+  .nrl-squad-list > .nrl-row, .nrl-squad-group { gap: 3px; }
+  .nrl-squad-fit { gap: 3px; }
 }
 `;
