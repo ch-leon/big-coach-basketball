@@ -17,6 +17,7 @@ import { cardFace, formatCardPrice, priceBadge, type CardPrice, type CardView } 
 import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { supportersText } from '../../systems/supporters';
 import { ordinal } from '../../utils/ordinal';
+import { addDismissalLibrary, focusDismissalLibrary } from './rogueliteLibraryReview';
 
 /**
  * The Board segment (3k; SuperCOOKED 52): BOARD · SEASON N over "The board wants" (#1379), the
@@ -219,6 +220,10 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
   const content = el('div', { class: 'nrl-sacked', attrs: { role: 'alertdialog', 'aria-label': 'You have been sacked' } });
   const head = el('h2', { text: "You're " });
   head.append(el('span', { class: 'nrl-sacked-hot', text: 'cooked.' }));
+  const note = el('p', { class: 'nrl-sacked-note', text: `Your save in slot ${getActiveSlot()} is kept. Start a new club in any slot.` });
+  const actions = el('div', { class: 'nrl-sacked-actions' }, button('New club ▸', () => {
+    if (typeof location !== 'undefined') reloadApp(); // back to the title/slot flow (#34)
+  }, { class: 'nrl-btn-primary' }));
   content.append(
     el('div', { class: 'nrl-sacked-tag nrl-num', text: `Sacked · end of season ${sum.season}` }),
     head,
@@ -228,14 +233,15 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
       tile('Titles', String(sum.premierships)),
       tile('Best', sum.bestFinish ? ordinal(sum.bestFinish) : '—'),
       tile('Supporters', supportersText(sum.reputation))),
-    el('p', { class: 'nrl-sacked-note', text: `Your save in slot ${getActiveSlot()} is kept. Start a new club in any slot.` }),
-    el('div', { class: 'nrl-sacked-actions' }, button('New club ▸', () => {
-      if (typeof location !== 'undefined') reloadApp(); // back to the title/slot flow (#34)
-    }, { class: 'nrl-btn-primary' })),
+    note,
   );
+  addDismissalLibrary(state, content, note, actions);
+  content.append(actions);
   // Not a closable dialog: a tap beside the card does nothing, and the game
   // cannot advance while sacked.
-  const backdrop = openModal(content, { class: 'nrl-sacked-modal' });
+  let releaseFocus: () => void;
+  const backdrop = openModal(content, { class: 'nrl-sacked-modal', onRemove: () => releaseFocus?.() });
+  releaseFocus = focusDismissalLibrary(content);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) e.stopImmediatePropagation(); }, true);
   // System Back leaves it up too; New club is the only way on.
   setBackLayer(backdrop, () => {});
@@ -288,6 +294,29 @@ export const BOARD_CSS = `
 .nrl-sacked-note { font-size: 0.75rem; color: var(--nrl-muted); }
 .nrl-sacked-actions { display: flex; }
 .nrl-sacked-actions .nrl-btn { flex: 1; min-height: 50px; border-radius: 10px; font-size: 1.0625rem; }
+.nrl-modal.nrl-sacked-modal:has([data-sacked-library]) { display: flex; flex-direction: column; max-height: calc(100dvh - 16px); }
+.nrl-sacked:has([data-sacked-library]) { min-height: 0; }
+.nrl-sacked [data-sacked-panel] { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.nrl-sacked [data-sacked-panel]:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
+.nrl-sacked-result { display: flex; flex-direction: column; gap: inherit; }
+.nrl-sacked-result > * { flex-shrink: 0; }
+.nrl-sacked-actions:has([data-sacked-library]) { gap: 8px; flex: none; }
+.nrl-sacked-actions:has([data-sacked-library]) .nrl-btn { min-width: 0; white-space: normal; padding: 4px 8px; }
+.nrl-sacked [data-library-review] { font-size: .8125rem; line-height: 1.3; overflow-wrap: anywhere; background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 12px; padding: 8px 12px; }
+.nrl-sacked [data-library-review] .nrl-label { color: var(--nrl-accent); margin-bottom: 4px; }
+.nrl-sacked [data-library-review] ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr)); gap: 4px 10px; padding: 0; margin: 6px 0 0; list-style: none; }
+.nrl-sacked [data-library-review] li { margin: 0; }
+.nrl-sacked [data-library-retry] { display: block; width: 100%; white-space: normal; margin-top: 6px; }
+.nrl-sacked [data-library-retry][hidden] { display: none; }
+@media (min-width: 560px) and (max-height: 400px) {
+  .nrl-sacked-result { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+  .nrl-sacked-result > :is(p, .nrl-sacked-chips) { grid-column: 1 / -1; }
+  .nrl-sacked-result .nrl-sacked-tag { align-self: center; letter-spacing: .1em; padding: 4px 7px; }
+  .nrl-sacked .nrl-sacked-result h2 { font-size: 1.5rem; text-align: right; }
+  .nrl-sacked-result .nrl-sacked-reason { font-size: .875rem; line-height: 1.3; }
+  .nrl-sacked-result .nrl-sacked-chip { padding: 5px 8px; }
+  .nrl-sacked-result .nrl-sacked-chip b { font-size: 1.125rem; }
+}
 @media (max-height: 420px) {
   .nrl-modal.nrl-sacked-modal { padding: 10px 18px; }
   .nrl-sacked { gap: 6px; }

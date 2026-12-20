@@ -23,6 +23,14 @@ write failed, **Retry saving cards** checks the current slot and refreshes
 both the library and Academy results. History shows the same list for the
 first season, including after promotion. Viewing it never grants a card.
 
+**13 December 2026 · Implemented · [#1466](https://github.com/ch-leon/nrl-sim/issues/1466).**
+Dismissal blocks History. A Local or Academy coach who earned opening
+discoveries can see the confirmed count on the board's final result.
+Choose **Cards** to review the first opening and retry any missing profile
+writes from the saved club. **Back to result** keeps the board decision
+final. **New club** still returns to the title, where the coach can choose
+another slot. Choose Roguelite again to use eligible cards.
+
 Continue uses the mode stored in the selected save. The Roguelite label on a
 save slot comes from the title's existing inspection of those bytes. No global
 mode preference is stored. Card week (test) and the two Silver City presets
@@ -30,6 +38,10 @@ remain in Labs. Silver City applies only to Local.
 
 ## Evidence
 
+- [Library tests](../../tests/ui/rogueliteLibraryReview.test.ts) cover both
+  starts, later dismissal, a partial device write and recovery without
+  changing the slot. A detached control, a new slot or a reloaded club
+  cannot retry the previous receipt.
 - [Setup tests](../../tests/ui/titleRoguelite.test.ts) start Local and earned
   Academy careers, load each again and create a separate Management save.
   They also check obsolete controls, switching modes and the Labs boundary.
