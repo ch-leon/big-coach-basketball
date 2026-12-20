@@ -7,7 +7,8 @@ name: Android test APK
 #   `nrl-sim-test-apk` artifact, and replaces the asset on the `android-test-latest`
 #   GitHub Release so testers always have one stable download link.
 # - On a pull request it runs ONLY when the Android side itself changes (the native
-#   android/ project, capacitor.config.ts, or this file / android-aab.yml): it builds and
+#   android/ project, capacitor.config.ts, scripts/obfuscate-dist.mjs, or this file /
+#   android-aab.yml): it builds and
 #   uploads the APK and checks the unsigned release bundle builds, but does NOT publish a
 #   release. Pull requests that only change the game (src/, Vite, package files) skip it;
 #   the push to main after merging still builds the APK, so a break there shows up on main.
@@ -26,6 +27,7 @@ on:
       - 'capacitor.config.ts'
       - '.github/workflows/android-apk.yml'
       - '.github/workflows/android-aab.yml'
+      - 'scripts/obfuscate-dist.mjs'
 
 # The release job writes a release and its asset; the PR build needs no write.
 permissions:

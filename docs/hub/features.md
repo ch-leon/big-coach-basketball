@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Smoother live matches in the Android and iPhone apps.** The app's code is no longer scrambled in a way that slowed the match screen. On a throttled phone-sized test a live match went from about 40 to about 90 frames a second. Not yet measured on a real phone. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Roguelite after dismissal.** See how many opening cards are safe, inspect the names and retry any missing saves before picking a new club. [#1466](https://github.com/ch-leon/nrl-sim/issues/1466)
 - **Roguelite save imports.** Weekly challenges need their own rules. If you open one here, the game points you back to the challenge build and keeps your club safe. [#1452](https://github.com/ch-leon/nrl-sim/issues/1452)
 - **Roguelite card library.** Your first season review lists opening cards confirmed in your library. Retry any missing saves there or in History, then bring up to three into your next club. [#1416](https://github.com/ch-leon/nrl-sim/issues/1416)

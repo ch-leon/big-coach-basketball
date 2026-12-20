@@ -119,21 +119,39 @@ update, above). There is no cloud save and no account — this is a local-only t
 
 The JavaScript shipped in the APK is run through
 [`javascript-obfuscator`](https://github.com/javascript-obfuscator/javascript-obfuscator)
-(`scripts/obfuscate-dist.mjs`, APK build only — the web and Pages builds keep readable
-bundles). It renames identifiers and hides string literals so the bundle can't be read at
-a glance once it's pulled out of the APK. Combined with Android R8/resource shrinking on
-the native shell, this **deters casual inspection only — it is not real protection.** A
-determined person can still recover the logic. No source maps ship in the APK.
+(`scripts/obfuscate-dist.mjs`, APK and iPhone builds only — the web and Pages builds keep
+readable bundles). It renames identifiers everywhere, and in the off-thread Worker chunks
+it also hides string literals, so the bundle can't be read at a glance once it's pulled
+out of the APK. Combined with Android R8/resource shrinking on the native shell, this
+**deters casual inspection only — it is not real protection.** A determined person can
+still recover the logic. No source maps ship in the APK.
 
-Settings are deliberately moderate (no control-flow flattening or dead-code injection):
-base64 string-array encoding is applied only to the off-thread Worker chunks (the match
-engine and art generator), while the main-thread chunks get a plain string array, so the
-frame rate is unaffected. The main thread is the index chunk plus two loaded on demand
-(#400): the Guide (`guide-*.js`) and the Match Lab (`boot-*.js`); the script picks the
-Workers out by name, so those two take the index chunk's settings. Measured on the grounds and in a live match (software GL, no CPU
-throttle): **60 fps before and after** obfuscation; the APK's JS grows about **+22%**
-(2344 → 2853 KiB uncompressed; it compresses inside the APK's zip). Since the slimmer
-Phaser (#400) it is 1631 → 2056 KiB (+26%) over five chunks.
+Settings are deliberately moderate (no control-flow flattening or dead-code injection).
+Only the Worker chunks (the match engine and art generator, picked out by name:
+`matchWorker-*.js`, `artWorker-*.js`) get a string array, base64-encoded. The main-thread
+chunks (the index chunk with Phaser and the UI, and the chunks loaded on demand such as
+the Guide and the Match Lab) get **no string array** (#1708). A string array turns every
+hot property read in the render loop (Phaser's sprite batching, the player painters) into
+a lookup call; on a phone-sized screen it cost about 2× main-thread CPU in a live match.
+The inline stride worker of the player art (`strideWorker.ts?worker&inline`) is not a
+separate file: it sits in the index chunk as one base64 string literal. That literal now
+stays where the bundler put it; before, it was moved into the plain string array, which
+hid nothing more.
+
+Measured on 20 Dec 2026 on one Mac (Chromium 141, ANGLE Metal on Apple M5, 998×448 at
+DPR 3, 120 Hz, CPU throttled ×4), the same native build obfuscated with the old settings
+(string array on every chunk) and the new ones, two 15 s windows per speed:
+
+| Live match, CPU ×4 | String array everywhere | Workers only (now) |
+|---|---:|---:|
+| Mean fps, ×1 | 36–40 | 84–104 |
+| Mean fps, ×2 | 45–46 | 83–95 |
+| p95 frame (ms), ×1 / ×2 | 59–67 / 59 | 17–25 / 25–26 |
+| Frames over 33 ms in 15 s, ×1 / ×2 | 197–207 / 161–163 | 5–6 / 9–19 |
+
+The APK's JavaScript grows about **+19%** with these settings (4565 → 5415 KiB
+uncompressed over 20 chunks; the index chunk 3872 → 4499 KiB), against +30% (5954 KiB)
+with a string array everywhere. It compresses inside the APK's zip.
 
 ## Play Store bundle (closed testing)
 
@@ -160,8 +178,8 @@ page: download it (a zip), unzip it, and drag the `.aab` into the Play Console r
   tagged one shows `0.1.0` again (Play accepts that; only versionCode must rise). A
   suffixed tag such as `v1.1.0-rc.1` fails the run and builds nothing.
 - **Capacitor or build-config changes.** PRs that only bump `@capacitor/*` in
-  `package.json`, or change `vite.config.ts` / `scripts/obfuscate-dist.mjs`, don't run the
-  Android check. Before merging, check out the PR branch locally and follow [Locally](#locally)
+  `package.json`, or change `vite.config.ts`, don't run the Android check (a PR that changes
+  `scripts/obfuscate-dist.mjs` does, #1708). Before merging, check out the PR branch locally and follow [Locally](#locally)
   to build the debug APK. Then run `./android/gradlew -p android bundleRelease` without
   upload-key environment variables or Gradle signing properties configured to check the
   unsigned bundle. These local checks do not publish either build.

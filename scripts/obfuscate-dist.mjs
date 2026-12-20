@@ -1,25 +1,27 @@
 // scripts/obfuscate-dist.mjs — APK-only hardening (#89).
 //
 // Runs after the native build (`npm run build:android`, with NRL_NATIVE=1) and
-// before `npx cap sync android`, over the JS the APK ships (dist/assets/*.js). It
-// renames identifiers and encodes string literals so the bundle can't be read at a
-// glance once pulled out of the APK. This only deters casual inspection — it is NOT
+// before `npx cap sync android`, over the JS the APK ships (dist/assets/*.js);
+// `npm run build:ios` runs it the same way. It renames identifiers everywhere and
+// encodes the Worker chunks' string literals, so the bundle can't be read at a
+// glance once pulled out of the app. This only deters casual inspection — it is NOT
 // real protection (see docs/android-test-build.md).
 //
 // It is never run for the web or GitHub Pages build: those keep readable bundles.
 //
-// Settings are deliberately moderate. Every chunk gets identifier renaming and a
-// string array; control-flow flattening and dead-code injection (which bloat the
-// bundle and cost real FPS) are OFF, and renameGlobals stays OFF so the Web Worker
-// entry points (self/onmessage/postMessage) keep working. The transform preserves
-// behaviour, so the match sim stays deterministic and its fingerprints are unchanged.
+// Settings are deliberately moderate. Every chunk gets identifier renaming;
+// control-flow flattening and dead-code injection (which bloat the bundle and cost
+// real FPS) are OFF, and renameGlobals stays OFF so the Web Worker entry points
+// (self/onmessage/postMessage) keep working. The transform preserves behaviour, so
+// the match sim stays deterministic and its fingerprints are unchanged.
 //
-// String-array *encoding* (base64) is applied only to the Worker chunks — the match
-// engine and the art generator, which hold the game's own logic and run off the main
-// thread. The big index chunk (Phaser + the UI, on the main thread) gets a plain
-// string array with NO encoding: a per-string base64 decode in the render loop drops
-// the match to ~18 fps under software GL, while this split holds a steady 60 fps for
-// the same ~+22% size (measured; see the PR and docs/android-test-build.md).
+// String hiding (a base64-encoded string array) is applied only to the Worker
+// chunks — the match engine and the art generator, which hold the game's own logic
+// and run off the main thread. The main-thread chunks (the index chunk with Phaser
+// and the UI, plus the Guide and Match Lab chunks) get NO string array: it turns
+// hot property reads in the render loop (Phaser's sprite batching, the player
+// painters) into lookup calls and cost about 2× main-thread CPU in a live match on
+// a phone-sized screen (#1708; see docs/android-test-build.md).
 
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -29,17 +31,14 @@ import JavaScriptObfuscator from 'javascript-obfuscator';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ASSETS = join(__dirname, '..', 'dist', 'assets');
 
-/** Moderate preset: string hiding + name mangling, no control-flow/dead-code cost. */
+/** Moderate preset: name mangling, no control-flow/dead-code cost. String hiding is per chunk. */
 const BASE = {
   compact: true,
   controlFlowFlattening: false,
   deadCodeInjection: false,
   identifierNamesGenerator: 'mangled-shuffled',
   renameGlobals: false,
-  stringArray: true,
-  stringArrayThreshold: 0.75,
-  stringArrayRotate: true,
-  stringArrayShuffle: true,
+  stringArray: false,
   splitStrings: false,
   numbersToExpressions: false,
   simplify: true,
@@ -53,11 +52,16 @@ const BASE = {
 /** Vite names the worker chunks `<name>Worker-<hash>.js` (matchWorker, artWorker). */
 const isWorkerChunk = (file) => /Worker-[^/]*\.js$/.test(file);
 
-/** Base64-encode strings in the off-thread Worker chunks only; plain array elsewhere. */
-const optionsFor = (file) => ({
-  ...BASE,
-  stringArrayEncoding: isWorkerChunk(file) ? ['base64'] : [],
-});
+/** Worker chunks: base64-encoded string array. Main-thread chunks: no string array (#1708). */
+const WORKER_STRINGS = {
+  stringArray: true,
+  stringArrayThreshold: 0.75,
+  stringArrayRotate: true,
+  stringArrayShuffle: true,
+  stringArrayEncoding: ['base64'],
+};
+
+const optionsFor = (file) => (isWorkerChunk(file) ? { ...BASE, ...WORKER_STRINGS } : BASE);
 
 const kib = (n) => (n / 1024).toFixed(1);
 
