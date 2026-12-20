@@ -232,3 +232,125 @@ describe('update prompt (N7, #181)', () => {
     }
   });
 });
+
+describe('service worker update consent', () => {
+  async function openTab(controlled = true) {
+    type RegisterOptions = NonNullable<Parameters<typeof import('virtual:pwa-register').registerSW>[0]>;
+    const workers = Object.assign(new EventTarget(), { controller: (controlled ? {} : null) as object | null });
+    const reload = vi.fn();
+    const activateWaitingWorker = vi.fn(async () => {});
+    const register = vi.fn<(options: RegisterOptions) => typeof activateWaitingWorker>(() => activateWaitingWorker);
+    const matches = new Set<() => void>();
+    let matchActive = false;
+    let promptReload: (() => void) | undefined;
+    vi.stubGlobal('window', { addEventListener() {}, location: { reload } });
+    vi.stubGlobal('navigator', { serviceWorker: workers, userAgent: '' });
+    vi.stubGlobal('location', { search: '' });
+    vi.doMock('virtual:pwa-register', () => ({ registerSW: register }));
+    vi.doMock('../../src/ui/updatePrompt', async (importOriginal) => {
+      const original = await importOriginal<typeof import('../../src/ui/updatePrompt')>();
+      const hooks = (show: () => void) => ({
+        matchActive: () => matchActive,
+        onMatchFlagChange: (cb: () => void) => {
+          matches.add(cb);
+          return () => matches.delete(cb);
+        },
+        show,
+      });
+      return {
+        ...original,
+        domUpdateHooks: (onReload: () => void) => hooks(() => { promptReload = onReload; }),
+        whenNoMatch: (show: () => void) => original.scheduleUpdatePrompt(hooks(show)),
+      };
+    });
+    const pwa = await freshPwa();
+    pwa.initPwa();
+    await vi.waitFor(() => expect(register).toHaveBeenCalledOnce());
+
+    const options = register.mock.calls[0][0];
+    expect(options.onNeedReload).toBeTypeOf('function');
+    return {
+      ...pwa,
+      reload,
+      activateWaitingWorker,
+      notifyWaiting: () => options.onNeedRefresh?.(),
+      notifyControlling: () => options.onNeedReload?.(),
+      activateWorker: (dispatch = true) => {
+        workers.controller = {};
+        if (dispatch) workers.dispatchEvent(new Event('controllerchange'));
+      },
+      get promptReload() { return promptReload; },
+      setMatchActive(active: boolean) {
+        matchActive = active;
+        for (const cb of [...matches]) cb();
+      },
+    };
+  }
+
+  afterEach(() => {
+    vi.doUnmock('virtual:pwa-register');
+    vi.doUnmock('../../src/ui/updatePrompt');
+  });
+
+  it('ignores a first install taking control without an update', async () => {
+    const tab = await openTab(false);
+    tab.activateWorker();
+    expect(tab.updateReady()).toBe(false);
+    expect(tab.promptReload).toBeUndefined();
+    expect(tab.reload).not.toHaveBeenCalled();
+  });
+
+  it('waits for activation after the local Reload button is clicked', async () => {
+    const tab = await openTab();
+    tab.notifyWaiting();
+    expect(tab.promptReload).toBeDefined();
+    expect(tab.activateWaitingWorker).not.toHaveBeenCalled();
+    tab.promptReload?.();
+    expect(tab.activateWaitingWorker).toHaveBeenCalledOnce();
+    expect(tab.reload).not.toHaveBeenCalled();
+
+    tab.activateWorker(false);
+    tab.notifyControlling();
+    expect(tab.reload).toHaveBeenCalledOnce();
+  });
+
+  it('offers an update activated elsewhere only after the local match ends', async () => {
+    const tab = await openTab();
+    tab.setMatchActive(true);
+    tab.notifyWaiting();
+    tab.activateWorker();
+    tab.notifyControlling();
+    expect(tab.promptReload).toBeUndefined();
+    expect(tab.reload).not.toHaveBeenCalled();
+    expect(tab.activateWaitingWorker).not.toHaveBeenCalled();
+
+    tab.setMatchActive(false);
+    expect(tab.promptReload).toBeDefined();
+    expect(tab.reload).not.toHaveBeenCalled();
+    tab.promptReload?.();
+    expect(tab.reload).toHaveBeenCalledOnce();
+    expect(tab.activateWaitingWorker).not.toHaveBeenCalled();
+  });
+
+  it('offers a version activated before the tab received a waiting notification', async () => {
+    const tab = await openTab();
+    tab.activateWorker();
+    expect(tab.updateReady()).toBe(true);
+    expect(tab.reload).not.toHaveBeenCalled();
+    tab.reloadForUpdate(); // The Guide uses the same consent flow.
+    expect(tab.reload).toHaveBeenCalledOnce();
+    expect(tab.activateWaitingWorker).not.toHaveBeenCalled();
+  });
+
+  it('defers a consented reload if a match starts before the worker takes control', async () => {
+    const tab = await openTab();
+    tab.notifyWaiting();
+    tab.promptReload?.();
+    tab.setMatchActive(true);
+    tab.activateWorker();
+    tab.notifyControlling();
+    expect(tab.reload).not.toHaveBeenCalled();
+    tab.setMatchActive(false);
+    expect(tab.reload).toHaveBeenCalledOnce();
+  });
+});

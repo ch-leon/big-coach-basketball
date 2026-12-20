@@ -3,8 +3,9 @@
 // initPwa() is called once by the orchestrator from main.ts. It:
 //   * registers the service worker (plugin's virtual module). Updates are
 //     prompted, not forced (N7, GitHub #181): a new build waits until the player
-//     taps Reload on the "New version ready" bar (src/ui/updatePrompt.ts), and
-//     that bar never appears during a match,
+//     taps Reload on the "New version ready" bar (src/ui/updatePrompt.ts). The
+//     worker may activate across tabs, but each tab needs its own consent to
+//     reload. The bar and reload both wait for any active match to finish,
 //   * checks for a new build every UPDATE_CHECK_MS and whenever the app comes
 //     back to the foreground (main deploys after every merge),
 //   * captures `beforeinstallprompt` so we can offer an Install button
@@ -26,7 +27,7 @@
 declare const __NRL_NATIVE__: boolean | undefined;
 
 import { bus } from '../core/events';
-import { domUpdateHooks, scheduleUpdatePrompt } from '../ui/updatePrompt';
+import { domUpdateHooks, scheduleUpdatePrompt, whenNoMatch } from '../ui/updatePrompt';
 import { browserStorage } from '../core/storage/local';
 import { IOS_INSTALL_HINT_KEY } from '../core/storageKeys';
 import { MATCH_PREVIEW } from '../match/preview';
@@ -46,15 +47,15 @@ export const UPDATE_CHECK_MS = 15 * 60 * 1000;
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let initialised = false;
-/** Applies the waiting build (reloads the page); set once one is waiting. */
+/** Applies a downloaded update in this tab. */
 let applyUpdate: (() => Promise<void>) | null = null;
 
-/** A new build is downloaded and waiting for a reload. */
+/** A new build is available to this tab. */
 export function updateReady(): boolean {
   return applyUpdate !== null;
 }
 
-/** Swap to the waiting build now (the page reloads). No-op when none is waiting. */
+/** Accept the available update in this tab. */
 export function reloadForUpdate(): void {
   void applyUpdate?.();
 }
@@ -150,14 +151,15 @@ export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {})
   // Never in a release build (VITE_RELEASE).
   if (e2eHooksOn(location.search)) {
     const w = window as unknown as { __nrlUpdateReady?: () => void };
-    w.__nrlUpdateReady = () => onNewBuildWaiting(() => Promise.resolve());
+    w.__nrlUpdateReady = () => onUpdateAvailable(() => Promise.resolve());
   }
 }
 
-/** A new build is waiting: remember how to apply it and prompt (after any match). */
-function onNewBuildWaiting(apply: () => Promise<void>): void {
+/** Remember how to apply the update and prompt after any match. */
+function onUpdateAvailable(apply: () => Promise<void>): void {
+  if (applyUpdate === apply) return;
   applyUpdate = apply;
-  scheduleUpdatePrompt(domUpdateHooks(() => void apply()));
+  scheduleUpdatePrompt(domUpdateHooks(reloadForUpdate));
 }
 
 /**
@@ -190,14 +192,44 @@ async function registerServiceWorker(): Promise<void> {
   // #89: never register a SW inside the native Android app.
   if (typeof __NRL_NATIVE__ !== 'undefined' && __NRL_NATIVE__) return;
   try {
+    const workers = navigator.serviceWorker;
+    let controller = workers?.controller;
     const { registerSW } = await import('virtual:pwa-register');
+    let acceptedHere = false;
+    let updateActivated = false;
+    const reloadWhenSafe = () => whenNoMatch(() => window.location.reload());
+
+    const offerUpdate = () => onUpdateAvailable(apply);
+    const onControllerChange = () => {
+      const next = workers?.controller;
+      if (!next || next === controller || updateActivated) return;
+      const initialControl = !controller && applyUpdate !== apply;
+      controller = next;
+      if (initialControl) return;
+      updateActivated = true;
+      if (acceptedHere) reloadWhenSafe();
+      else offerUpdate();
+    };
+    const apply = async () => {
+      if (acceptedHere) return;
+      // Another tab may have activated the update before its event reaches us.
+      onControllerChange();
+      acceptedHere = true;
+      if (updateActivated) reloadWhenSafe();
+      else await update();
+    };
     const update = registerSW({
       immediate: true,
-      onNeedRefresh: () => onNewBuildWaiting(() => update(true)),
+      onNeedRefresh: offerUpdate,
+      // Workbox reports activation across tabs. Suppress its default reload.
+      onNeedReload: onControllerChange,
       onRegisteredSW: (_url, reg) => {
         if (reg) startUpdateChecks(() => reg.update());
       },
     });
+    // Workbox can miss a waiting worker if another tab activates it quickly.
+    workers?.addEventListener('controllerchange', onControllerChange);
+    onControllerChange();
   } catch {
     // Virtual module unavailable (test/unsupported env) — SW simply not registered.
   }
