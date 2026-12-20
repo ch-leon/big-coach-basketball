@@ -40,8 +40,19 @@ The source and save tests use a temporary two-release fixture. They check
 source restrictions, round trips, upgrades, library entitlement, original
 random streams, failed writes and a modal retained across a slot change.
 Run `npx vitest run tests/data/rogueliteSets.test.ts tests/systems/rogueliteDeck.test.ts`.
-For balance evidence, use the same ordinary Local seeds at each wave and
-compare the controls in [#1304](https://github.com/ch-leon/nrl-sim/issues/1304).
+The [draw study](../status/2026-12-roguelite-catalogue.md) follows the same
+Normal Local seeds through five League games with 55, 70, 90 and 120 cards.
+The [card register](../status/2026-12-roguelite-card-proofs.md) gives the
+source and evidence of a legal play for each ID. See the
+[career checks](../status/2026-12-roguelite-career.md) for upgrades over
+14 games, promotion and dismissal, and the
+[phone checks](../status/2026-12-roguelite-card-phones.md) for actions
+that must work or explain why the coach needs to wait.
+
+To check the other modes against the pre-expansion baseline, run
+`npm run qa:roguelite -- --profile controls`. Track any changes to
+eligibility, pacing or the comparison in
+[#1304](https://github.com/ch-leon/nrl-sim/issues/1304).
 
 ## Release 1 · Six traits
 

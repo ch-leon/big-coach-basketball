@@ -20,6 +20,7 @@
     "soak": "vite-node scripts/soak.ts --",
     "qa:progression": "vite-node scripts/qa-progression.ts --",
     "qa:sponsors": "vite-node scripts/qa-sponsors.ts --",
+    "qa:roguelite": "vite-node scripts/qa-roguelite.ts --",
     "e2e:season": "node scripts/e2e-season.mjs",
     "e2e:perf": "node scripts/e2e-perf.mjs",
     "e2e:webkit": "node scripts/e2e-webkit.mjs",

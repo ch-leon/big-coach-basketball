@@ -64,7 +64,7 @@ export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptio
   });
 }
 
-function controlledSportingInterval(win: boolean): void {
+export function controlledSportingInterval(win: boolean): void {
   const kickoff: { match?: Events['match:started'] } = {};
   const off = bus.on('match:started', match => { kickoff.match = match; });
   try { advanceWeek(); } finally { off(); }
