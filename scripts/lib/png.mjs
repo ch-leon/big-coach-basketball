@@ -3,6 +3,8 @@
 // zlib deflate, IEND, CRC32 per chunk) using only Node builtins. Any width x height.
 import { deflateSync, inflateSync } from 'node:zlib';
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 // --- CRC32 (PNG polynomial 0xEDB88320) ---
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -39,8 +41,6 @@ function chunk(type, data) {
  * `opaque` colour type 2 (RGB, the alpha dropped), which the App Store icon needs.
  */
 export function encodePng(width, height, rgba, opaque = false) {
-  const SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0); // width
   ihdr.writeUInt32BE(height, 4); // height
@@ -64,7 +64,7 @@ export function encodePng(width, height, rgba, opaque = false) {
   const idat = deflateSync(raw, { level: 9 });
 
   return Buffer.concat([
-    SIG,
+    PNG_SIGNATURE,
     chunk('IHDR', ihdr),
     chunk('IDAT', idat),
     chunk('IEND', Buffer.alloc(0)),
@@ -77,28 +77,53 @@ export function encodePng(width, height, rgba, opaque = false) {
  * 6 (RGBA), every scanline filter. Enough for the art gen-icons reads; anything else throws.
  */
 export function decodePng(buf) {
-  const SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (!SIG.every((b, i) => buf[i] === b)) throw new Error('not a PNG');
-  let width = 0, height = 0, type = 0;
+  if (!buf.subarray(0, 8).equals(PNG_SIGNATURE)) throw new Error('not a PNG');
+  if (buf.readUInt32BE(8) !== 13 || buf.toString('ascii', 12, 16) !== 'IHDR') {
+    throw new Error('missing or invalid PNG header');
+  }
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  const type = buf[25];
+  if (!width || !height || buf[24] !== 8 || (type !== 2 && type !== 6) ||
+    buf[26] !== 0 || buf[27] !== 0 || buf[28] !== 0) {
+    throw new Error('PNG must be 8-bit RGB or RGBA, non-interlaced');
+  }
+
   const idat = [];
+  let seenPalette = false;
+  let imageDataClosed = false;
+  let ended = false;
   for (let o = 8; o < buf.length;) {
     const len = buf.readUInt32BE(o);
+    const next = o + 12 + len;
     const kind = buf.toString('ascii', o + 4, o + 8);
-    const data = buf.subarray(o + 8, o + 8 + len);
-    if (kind === 'IHDR') {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      type = data[9];
-      if (data[8] !== 8 || (type !== 2 && type !== 6) || data[12] !== 0) {
-        throw new Error(`PNG must be 8-bit RGB or RGBA, non-interlaced (depth ${data[8]}, type ${type}, interlace ${data[12]})`);
+    if (next > buf.length || crc32(buf.subarray(o + 4, next - 4)) !== buf.readUInt32BE(next - 4)) {
+      throw new Error(`invalid PNG chunk ${kind}`);
+    }
+    if (kind === 'IDAT') {
+      if (imageDataClosed) throw new Error('PNG IDAT chunks must be consecutive');
+      idat.push(buf.subarray(o + 8, next - 4));
+    } else if (kind === 'IEND') {
+      ended = len === 0 && next === buf.length;
+      break;
+    } else if (kind === 'PLTE') {
+      if (seenPalette || idat.length || len === 0 || len > 768 || len % 3 !== 0) {
+        throw new Error('invalid PNG palette');
       }
-    } else if (kind === 'IDAT') idat.push(data);
-    else if (kind === 'IEND') break;
-    o += 12 + len;
+      seenPalette = true;
+    } else if (o !== 8 && (/^[A-Z]/.test(kind) || kind === 'tRNS' || kind === 'acTL')) {
+      throw new Error(`unsupported PNG chunk ${kind}`);
+    }
+    if (kind !== 'IDAT' && idat.length) imageDataClosed = true;
+    o = next;
   }
+  if (!ended || !idat.length) throw new Error('incomplete PNG');
+
   const channels = type === 6 ? 4 : 3;
   const stride = width * channels;
-  const raw = inflateSync(Buffer.concat(idat));
+  const rawSize = (stride + 1) * height;
+  const raw = inflateSync(Buffer.concat(idat), { maxOutputLength: rawSize });
+  if (raw.length !== rawSize) throw new Error('incorrect PNG pixel data length');
   const px = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)];

@@ -5,3 +5,5 @@ export function encodePng(
   rgba: Uint8Array | Uint8ClampedArray,
   opaque?: boolean,
 ): Buffer;
+
+export function decodePng(png: Buffer): { width: number; height: number; rgba: Uint8Array };
