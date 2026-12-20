@@ -500,17 +500,20 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       const s = window.__nrlState();
       const { kicker, captain } = s.lineup;
       const id = s.lineup.starters.find((id) => id && id !== kicker && id !== captain
-        && s.squad.some((p) => p.id === id && p.deal?.endSeason > s.season));
+        && s.squad.some((p) => p.id === id && p.deal));
+      const player = s.squad.find((p) => p.id === id);
+      const endSeason = player?.deal?.endSeason;
+      if (player) player.deal.endSeason = s.season + 1;
       const money = s.money;
       s.money = 0; // The long deal blocks Renew and the budget blocks Release.
-      return { id, money, kicker, captain };
+      return { id, money, kicker, captain, endSeason };
     });
     const notice = { kind: 'info', text: 'Mick put The Moon Boot in the kit bag. The wearer can run stat drills while he is injured.' };
     const toast = page.locator('.nrl-toast', { hasText: notice.text });
     const panel = page.locator('.nrl-player-modal .nrl-player-panel');
     const goalKicker = page.locator('[data-player-role="kicker"]');
     try {
-      if (!fixture.id) return ['no starter under a deal that runs past this season'];
+      if (!fixture.id) return ['no non-kicker, non-captain starter with a deal'];
       await page.evaluate((n) => window.__nrlNotify(n), notice);
       await page.locator('.nrl-squad-list.nrl-toast-reserve').waitFor();
       await tap(`.nrl-squad-list [data-player-open="${fixture.id}"] .nrl-row-name`);
@@ -546,8 +549,10 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
       await toast.tap();
       return problems;
     } finally {
-      await page.evaluate(({ money, kicker, captain }) => {
+      await page.evaluate(({ id, money, kicker, captain, endSeason }) => {
         const s = window.__nrlState();
+        const player = s.squad.find((p) => p.id === id);
+        if (player?.deal) player.deal.endSeason = endSeason;
         s.money = money;
         Object.assign(s.lineup, { kicker, captain });
         // Role changes save immediately. Save the restored fixture at the page checkpoint.
