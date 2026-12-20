@@ -199,3 +199,22 @@ a nomination with nobody available. A previously offered One Last Dance or
 Super Sub now explains its age or bench requirement if the squad changes.
 The coach can still pass or choose another Decree. Both cases are covered in
 [the Decree tests](../../tests/systems/rogueliteDecrees.test.ts).
+
+## Weekly trial files
+
+**13 December 2026 · Implemented · [#1452](https://github.com/ch-leon/nrl-sim/issues/1452)**
+
+The weekly trial shares the unversioned Local deck. With its rules absent,
+a weekly identity must stop both import and direct saves before a slot or
+profile changes. Explain where to open the file on the title screen and
+beside the import control in Settings. On an 844 × 390 screen, the Settings
+sheet covered the usual notification after a refused import. Keep this
+message in the sheet until the player makes another choice.
+A compatible challenge build
+validates that identity and can import the club into an empty slot. The name
+of the club, date and draw alone never make an ordinary career a challenge.
+
+A real 7 December trial export (draw `54DC278B`) replaced a personal club on
+the earlier public candidate. The [transfer tests](../../tests/systems/rogueliteChallengeImport.test.ts)
+cover the saved bytes and profile, a mismatched draw and a regular Local save
+on the same seed.

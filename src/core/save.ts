@@ -36,7 +36,7 @@ import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
-import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
+import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
@@ -2052,9 +2052,18 @@ export function importIntoSlot(text: string, slot: number): GameState | null {
   return reportImportedSave(installImportedSave(text, slot), slot);
 }
 
-export function importIntoSlotForPlayer(text: string, slot: number): GameState | null | Promise<GameState | null> {
+export function importIntoSlotForPlayer(text: string, slot: number, showWeeklyNotice?: (message: string) => void): GameState | null | Promise<GameState | null> {
+  const finish = (result: ImportResult) => {
+    // The Settings sheet covers the ordinary notification lane. Keep the
+    // directions for reopening a weekly file in the sheet that chose it.
+    if (!result.ok && result.message === WEEKLY_IMPORT_NOTICE && showWeeklyNotice) {
+      showWeeklyNotice(result.message);
+      return null;
+    }
+    return reportImportedSave(result, slot);
+  };
   const res = installImportedSaveForPlayer(text, slot);
-  return res instanceof Promise ? res.then(result => reportImportedSave(result, slot)) : reportImportedSave(res, slot);
+  return res instanceof Promise ? res.then(finish) : finish(res);
 }
 
 function reportImportedSave(res: ImportResult, slot: number): GameState | null {
