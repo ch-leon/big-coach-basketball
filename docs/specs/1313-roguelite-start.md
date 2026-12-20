@@ -16,6 +16,13 @@ the coach pick up to two cards. Finishing a season adds eligible opening
 discoveries to the library. Up to three library cards can join a later run.
 The [deck rules](1290-roguelite-deck.md) determine which cards can appear.
 
+The [first season review](https://github.com/ch-leon/nrl-sim/issues/1416)
+checks those opening cards against the library on this device. Open **View
+opening cards** to see each one. An already owned card counts once. If a
+write failed, **Retry saving cards** checks the current slot and refreshes
+both the library and Academy results. History shows the same list for the
+first season, including after promotion. Viewing it never grants a card.
+
 Continue uses the mode stored in the selected save. The Roguelite label on a
 save slot comes from the title's existing inspection of those bytes. No global
 mode preference is stored. Card week (test) and the two Silver City presets

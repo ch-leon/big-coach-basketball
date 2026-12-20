@@ -12,7 +12,8 @@
 
 import { EXPANSION_COPY } from '../expansionCopy';
 import { academyClubUnlocked } from '../../core/rogueliteProfile';
-import { retryRogueliteProfile, saveIfChanged } from '../../core/save';
+import { getActiveSlot, retryRogueliteProfile, saveIfChanged } from '../../core/save';
+import { careerNamespace } from '../../core/storage/local';
 import { bus } from '../../core/events';
 import {
   getState, stateInstallation, type GameState, type SeasonRecord, type SeasonReview,
@@ -30,6 +31,7 @@ import { LEAGUE_TITLE_REWARDS, titleRewardsEarnedIn } from '../../systems/league
 import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
 import { honourIcon, premiershipArtwork } from '../honoursArt';
+import { libraryReview } from './rogueliteLibraryReview';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
 
@@ -173,6 +175,20 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   // Two columns on a landscape phone: how the club did, then the club around it.
   const season = el('div', { class: 'nrl-review-col' });
   const club = el('div', { class: 'nrl-review-col' });
+  // Both rewards share one profile write. Either retry can change both verdicts.
+  const slot = getActiveSlot();
+  const namespace = careerNamespace();
+  let showAcademyAward: (() => void) | undefined;
+  const retryAwards = (): void => {
+    if (stateInstallation() !== installation || slot !== getActiveSlot() || namespace !== careerNamespace()) return;
+    // An identical saved career already retries profile writes without changing its revision.
+    saveIfChanged(getState(), true);
+    if (!library) retryRogueliteProfile();
+    library?.refresh(true);
+    showAcademyAward?.();
+  };
+  const library = libraryReview(entry, retryAwards);
+  if (library) club.append(library.node);
   const record = fmtRecord(entry);
   if (record) season.append(line('Season record', record));
   if (entry.league) season.append(line('Format', `${entry.league.regularRounds} regular rounds · ${entry.league.fieldSize} clubs · ${entry.league.finalsSize ? `Top ${entry.league.finalsSize} finals` : 'No finals'} · ${entry.league.slotCount} weeks`));
@@ -213,13 +229,8 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   if (r.academy) {
     const academy = r.academy;
     const verdict = el('span', { attrs: { 'data-academy-review-verdict': '', role: 'status' } });
-    const retry = button('Retry unlock', () => {
-      if (stateInstallation() !== installation) return;
-      saveIfChanged(getState(), true);
-      retryRogueliteProfile();
-      showAcademyAward();
-    }, { class: 'nrl-btn-outline' });
-    const showAcademyAward = (): void => {
+    const retry = button('Retry unlock', retryAwards, { class: 'nrl-btn-outline' });
+    showAcademyAward = (): void => {
       const unlocked = academyClubUnlocked();
       verdict.textContent = academy.met ? unlocked ? 'Academy Club unlocked for new roguelite careers.'
         : 'Goal met. Save the unlock to make Academy Club available.' : 'Academy Club goal missed this season.';
