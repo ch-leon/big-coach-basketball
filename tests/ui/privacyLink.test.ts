@@ -13,7 +13,7 @@ describe('the Settings privacy link', () => {
 
   it('points at the live page in the apps', () => {
     expect(privacyHref(true, '/')).toBe(PRIVACY_URL);
-    expect(PRIVACY_URL).toBe('https://play.straightcooked.com/privacy');
+    expect(PRIVACY_URL).toBe('https://straightcooked.com/privacy');
   });
 });
 

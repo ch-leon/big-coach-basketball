@@ -164,6 +164,12 @@ Console (#940). It does **not** run on every push to `main` any more, only when 
 - **A release tag:** pushing a `vX.Y.Z` tag (the same tags that deploy prod,
   docs/deployment.md) builds a bundle from that tag's exact commit.
 
+- **Closed-test switch.** Tick **closed_test** (and set `version_code`; the run fails
+  without one) for a free build with no analytics and no Developer settings. It sets
+  `NRL_CLOSED_TEST=1` for the web build, which only takes effect together with `NRL_NATIVE=1`:
+  PostHog, the commercial lock and web checkout are off, and a step fails the run if the
+  PostHog client chunk is in `dist`. Unticked, the bundle is the normal one.
+
 Either way it uploads `big-coach-play.aab` as the `nrl-sim-play-aab` artifact on the run
 page: download it (a zip), unzip it, and drag the `.aab` into the Play Console release. The bundle is signed with the **upload key**
 (Play App Signing re-signs it for users).

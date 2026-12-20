@@ -60,7 +60,8 @@ const exceptionKeys = new Set<string>();
 let exceptionWindow = 0;
 let removeListeners: (() => void) | null = null;
 let exceptionAllowed: (() => boolean) | null = null;
-let status: Status = 'idle';
+declare const __NRL_CLOSED_TEST__: boolean;
+let status: Status = __NRL_CLOSED_TEST__ ? 'off' : 'idle';
 /** startAnalytics() (after the title) has passed the guard: curated events may go. */
 let admitted = false;
 let loading: Promise<void> | null = null;
@@ -255,6 +256,8 @@ observeSaveFailures((f) => reportHandledFailure(f.operation, f.code));
 
 /** The SDK, for errors and handled failures; curated events wait for startAnalytics(). */
 function begin(opts: StartOptions, setup: AnalyticsSetup, page: AnalyticsPage): Promise<void> {
+  // Both title error reporting and career analytics load the SDK here.
+  if (__NRL_CLOSED_TEST__) return Promise.resolve();
   installExceptionTracking(opts);
   if (status !== 'idle') return loading ?? Promise.resolve();
   status = 'loading';

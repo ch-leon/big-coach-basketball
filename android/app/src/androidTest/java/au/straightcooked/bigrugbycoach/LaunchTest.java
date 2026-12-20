@@ -101,6 +101,16 @@ public class LaunchTest {
             waitFor(firstView, "Big Coach title", TITLE);
             assertEquals("All three slots must be empty on the disposable emulator", "true",
                     evaluate(firstView, EMPTY_SLOTS));
+            waitFor(firstView, "Settings before any career", "click('[data-nrl-settings]')");
+            waitFor(firstView, "studio links in title Settings", """
+                    ['privacy', 'support'].every(path => {
+                        const link = find('[data-' + path + '-link]');
+                        return visible(link) && link.href === 'https://straightcooked.com/' + path
+                            && link.target === '_blank' && link.relList.contains('noopener');
+                    })
+                    """);
+            waitFor(firstView, "close title Settings", "click('.nrl-settings-modal .nrl-screen-x')");
+            requireEmptyStorage(firstView);
             waitFor(firstView, "open empty slot 1", "click('[data-nrl-slot-1][data-empty] [data-nrl-new-1]')");
             waitFor(firstView, "name the new club", "fill('[data-nrl-form-1] [data-nrl-clubname]', " + club + ")");
             waitFor(firstView, "Next in club setup", "click('[data-nrl-next]')");

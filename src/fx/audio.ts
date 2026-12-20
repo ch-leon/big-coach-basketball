@@ -1460,6 +1460,7 @@ function ensureAudioStyles(): void {
 .nrl-settings-head h2 { flex: 0 0 auto; margin: 0; }
 /* The not-affiliated line (#398) sits under the right column. */
 .nrl-settings-privacy { margin: 8px 0 0; font-size: 0.75rem; }
+.nrl-settings-privacy a + a { margin-left: 12px; }
 .nrl-settings-privacy a { color: var(--nrl-muted); text-decoration: underline; display: inline-block; padding: 8px 0; }
 .nrl-settings-disclaimer { margin: 6px 0 0 calc(50% + 12px); font-size: 0.6875rem; line-height: 1.25; color: var(--nrl-muted); }
 /* Import save and the names file side by side; asking, Export / Import names / Cancel share a row. */

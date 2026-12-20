@@ -28,6 +28,10 @@ name: Android release bundle (Play)
 on:
   workflow_dispatch:
     inputs:
+      closed_test:
+        description: 'Free closed test without analytics or developer settings (set version_code explicitly)'
+        type: boolean
+        default: false
       version_code:
         description: 'versionCode for this bundle (blank = the run number). Must be higher than any already uploaded to Play.'
         required: false
@@ -47,6 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      NRL_CLOSED_TEST: ${{ inputs.closed_test && '1' || '0' }}
       ANDROID_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
       # Empty when the secret does not exist: the game then builds with analytics off.
       VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
@@ -73,6 +78,9 @@ jobs:
           fi
           echo "versionName: $name"
           echo "ANDROID_VERSION_NAME=$name" >> "$GITHUB_ENV"
+      - name: Require an explicit closed-test version
+        if: inputs.closed_test && !inputs.version_code
+        run: exit 1
       - name: Check the version code
         run: |
           if ! [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]; then
@@ -96,6 +104,13 @@ jobs:
       - run: npm ci
       - name: Build the web app for the bundle (native config, no SW, obfuscated)
         run: npm run build:android
+      - name: Check the closed test excludes the analytics SDK
+        if: inputs.closed_test
+        run: |
+          if compgen -G 'dist/assets/posthogClient-*.js' > /dev/null; then
+            echo "::error::PostHog client present in closed test"
+            exit 1
+          fi
       - name: Decode the upload keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}

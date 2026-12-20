@@ -33,7 +33,9 @@ The other builds, and which of them a `vX.Y.Z` tag touches (only the Play bundle
   the `nrl-sim-play-aab` artifact for the Play Console closed test (#940,
   docs/android-test-build.md). It runs only when asked: by hand (Actions → "Android release
   bundle (Play)" → Run workflow) or on a `vX.Y.Z` release tag, which builds the tagged
-  commit with versionName set from the tag. It no longer runs on every push to `main`.
+  commit with versionName set from the tag. It no longer runs on every push to `main`. The
+  `closed_test` input builds the free, no-analytics closed-testing bundle (`NRL_CLOSED_TEST=1`,
+  native builds only; docs/android-test-build.md). Off by default.
 
 ## What a prod build switches off
 

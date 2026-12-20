@@ -26,6 +26,14 @@ const native = process.env.NRL_NATIVE === '1';
 // NRL_PLATFORM without NRL_NATIVE=1 throws, by design: a web build can't be labelled an app.
 const platform = platformFromEnv(process.env);
 const matchPreview = resolveMatchPreview(process.env.NRL_MATCH_PREVIEW_LENGTH);
+// Set before Vite loads .env files and snapshots import.meta.env (including whole-object reads).
+const closedTest = native && process.env.NRL_CLOSED_TEST === '1';
+if (closedTest) {
+  Object.assign(process.env, {
+    VITE_POSTHOG_KEY: '', VITE_COMMERCIAL: '0', VITE_WEB_CHECKOUT_URL: '',
+    VITE_RELEASE: '1', VITE_DEV_SETTINGS: '0',
+  });
+}
 const base = native ? '/' : (process.env.BASE_PATH ?? '/');
 
 // Build label (N7, GitHub #181): the date and the short SHA of the commit being
@@ -82,6 +90,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: { output: { chunkFileNames: (chunk) => capacitorChunk(chunk) ? 'assets/capacitor-[name]-[hash].js' : 'assets/[name]-[hash].js' } },
   },
   define: {
+    __NRL_CLOSED_TEST__: JSON.stringify(closedTest),
     __NRL_BUILD__: JSON.stringify(BUILD_LABEL),
     // #89: src/fx/pwa.ts skips service-worker registration in the native app.
     __NRL_NATIVE__: JSON.stringify(native),
