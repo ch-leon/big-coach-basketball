@@ -1,6 +1,6 @@
 import { crossedFatigueLines } from '../systems/fatiguePreview';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
-import { strikeText } from '../systems/cardWeek';
+import { captureCardSession, preferredCardOffer, strikeText } from '../systems/cardWeek';
 import { cardFor } from '../data/rogueliteDeck';
 import { sponsorProgressLine, sponsorResultLine } from '../systems/sponsorDeals';
 // src/ui/weekSummary.ts — the weekly summary card (#368): what changed since the
@@ -46,6 +46,7 @@ const STAT_KEYS: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina
 /** What the card compares: the club as it stood at one moment. Plain data, kept in memory only. */
 export interface WeekSnapshot {
   cardGrants?: number;
+  rogueliteOffers?: number[];
   strikes?: CardWeekState['strikes'];
   sponsorProgress?: string;
   sponsorResult?: CardWeekState['sponsorResult'];
@@ -71,6 +72,7 @@ export function weekSnapshot(s: GameState, runwayWeeks: number | null = null): W
   const away = awayPlayerIds(s);
   return {
     ...(s.cardWeek ? { cardGrants: s.cardWeek.grants, strikes: s.cardWeek.strikes } : {}),
+    ...(s.roguelite && s.cardWeek ? { rogueliteOffers: s.cardWeek.offers.map(offer => offer.grant ?? 0) } : {}),
     ...(sponsorProgress ? { sponsorProgress } : {}),
     ...(s.cardWeek?.sponsorResult && cardFor(s, s.cardWeek.sponsorResult.cardId) ? { sponsorResult: s.cardWeek.sponsorResult } : {}),
     season: s.season,
@@ -101,6 +103,7 @@ export type BoardMood = 'happy' | 'watching' | 'worried';
 export interface WeekSummary {
   miniMission?: MiniMissionUpdate;
   newCardPicks?: number;
+  rogueliteGrant?: number;
   strikes?: string[];
   sponsor?: string;
   fatigueCrossings?: readonly string[];
@@ -229,7 +232,11 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
     ? `patience ${after.boardPatience}/${BOARD.MAX_PATIENCE}`
     : `patience ${before.boardPatience} → ${after.boardPatience}/${BOARD.MAX_PATIENCE}`;
   const why = after.board ? `${after.board.text} (${RISK_WORD[after.board.risk].toLowerCase()})` : 'every objective on track';
-  const newCardPicks = (after.cardGrants ?? 0) - (before.cardGrants ?? 0);
+  // A coach can spend a pick from the result screen while this summary waits.
+  // Count the surviving offers earned in this interval, including half-used ones.
+  const previous = before.cardGrants ?? 0;
+  const waiting = after.rogueliteOffers?.filter(grant => grant > previous);
+  const newCardPicks = waiting?.length ?? (after.cardGrants ?? 0) - previous;
   const strikes = after.strikes?.log.slice(before.strikes?.season === after.strikes.season ? before.strikes.count : 0).map(strike => strikeText(strike)) ?? [];
   const result = after.sponsorResult;
   const sponsor = result && result !== before.sponsorResult ? sponsorResultLine(result)
@@ -238,6 +245,7 @@ export function weekSummary(before: WeekSnapshot, after: WeekSnapshot): WeekSumm
     ...(strikes.length ? { strikes } : {}),
     ...(sponsor ? { sponsor } : {}),
     ...(newCardPicks > 0 ? { newCardPicks } : {}),
+    ...(waiting?.length ? { rogueliteGrant: waiting[waiting.length - 1]! } : {}),
     ...(xpGain ? { topXp: xpGain } : {}),
     weeks,
     title,
@@ -327,6 +335,7 @@ function section(title: string, lines: readonly HTMLElement[], empty: string): H
 
 /** The card (SuperCOOKED 60): four blocks (Development, Money, Injuries & bans, Board) over Close and Play week. */
 export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; coach?: CoachSuggestion; onPick?: () => void }): HTMLElement {
+  const currentPick = v.rogueliteGrant === undefined ? undefined : captureCardSession();
   const squad = sidelineLines(v);
   const moneyIn = v.money.filter((m) => m.amount > 0).map((m) => `${m.label} ${fmtMoneyShort(m.amount)}`);
   const moneyOut = v.money.filter((m) => m.amount < 0).map((m) => `${m.label} ${fmtMoneyShort(-m.amount)}`);
@@ -379,7 +388,10 @@ export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; c
     cols,
     ...(v.newCardPicks && opts.onPick ? [el('div', { class: 'nrl-summary-pick' },
       el('p', { text: v.newCardPicks === 1 ? 'New card pick' : `${v.newCardPicks} new card picks` }),
-      button('Pick', opts.onPick, { class: 'nrl-btn-outline' }))] : []),
+      button('Pick', () => {
+        if (currentPick && (!currentPick() || preferredCardOffer(getState())?.grant !== v.rogueliteGrant)) return;
+        opts.onPick?.();
+      }, { class: 'nrl-btn-outline' }))] : []),
     el('div', { class: 'nrl-decisions-actions' }, close, advance));
   return openModal(content, { class: 'nrl-summary-modal', region: true, closeButton: true });
 }
