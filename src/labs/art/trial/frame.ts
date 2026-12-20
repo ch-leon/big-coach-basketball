@@ -17,11 +17,21 @@ export interface Uniform {
   kit: Kit;
   look: ChibiLook;
   id: string;
+  /** A short stand-in for id in frame keys. Equal ids share a tag; different ids never do. */
+  tag: string;
 }
+
+// One tag per art identity for the life of the page: a season of fixtures adds a
+// few hundred, and each previewed strip one more.
+// The worker receives the tag with the uniform, so its keys match the main thread's.
+const tags = new Map<string, string>();
 
 /** Freeze the fixture's art identity independently on each side, including the bench numbers. */
 export function uniform(side: Side, who: string, kit: Kit, look: ChibiLook): Uniform {
-  return { kit, look, id: JSON.stringify(['chibi/1', side, who, kit, look]) };
+  const id = JSON.stringify(['chibi/1', side, who, kit, look]);
+  let tag = tags.get(id);
+  if (tag === undefined) tags.set(id, tag = '#' + tags.size.toString(36));
+  return { kit, look, id, tag };
 }
 
 export interface ClubCast {
@@ -54,7 +64,7 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
 
 /** Both the CPU frame and the per-slot last upload use this exact comparison. Lift is a transform. */
 export function frameKey(person: Uniform, p: PitchPicture, half: number, size: Size) {
-  return person.id + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, p.left,
+  return person.tag + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, p.left,
     p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
     p.blink, p.breathe, p.jump, p.stop, p.jink, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.scoreEntry, p.reducedDive, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }

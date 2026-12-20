@@ -35,7 +35,9 @@ export interface TrialOptions {
   bytes: number;
 }
 
-export const DEFAULTS: TrialOptions = { direct: false, warm: false, items: 2048, bytes: 768 * WIDTH * HEIGHT * 4 };
+// A live match's encoded 88 px frames average about 2.3 KB. Leave room so the
+// item count binds before the bytes (#1708).
+export const DEFAULTS: TrialOptions = { direct: false, warm: false, items: 8192, bytes: 3072 * WIDTH * HEIGHT * 4 };
 
 /** One canvas and its staging buffer for each used slot. Paused frames upload nothing. */
 export class Tiles {

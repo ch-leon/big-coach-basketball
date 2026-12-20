@@ -287,7 +287,7 @@ For a repeatable comparison, open `/?artTrial=88#lab?seed=1&home=rival-reapers&a
 
 The drawing uses the fixture's kits and numbered roster, including the bench. The coach's squad supplies each player's usual build even when he plays out of position. Shared tackles follow the participants and grip supplied by the game. The ball belongs to the holder, the shared tackle or the flight. Unknown identities and drawing failures restore the ordinary figures for the whole scene.
 
-Each active player and the shared contact layer have one reusable texture. The CPU cache holds at most 2,048 frames and 5,677,056 bytes of encoded pixel data. Texture memory, staging buffers, keys and scratch space are additional. Background preparation is available only in the lab. The service worker skips the optional match renderer when downloading the game for offline play.
+Each active player and the shared contact layer have one reusable texture. The CPU cache holds at most 8,192 frames and 22,708,224 bytes of encoded pixel data, with up to 48 of those frames given to reused heads ([#1708](https://github.com/ch-leon/nrl-sim/issues/1708)). A planted boot steps on a 2 px grid so that consecutive strides reuse cached frames. It can sit up to 1 px from its exact turf point. Texture memory, staging buffers, keys and scratch space are additional. Background preparation is available only in the lab. The service worker skips the optional match renderer when downloading the game for offline play.
 
 ### Repeat the League check
 

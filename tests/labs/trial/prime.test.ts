@@ -9,7 +9,7 @@ const picture = (overrides: Partial<GaitJob['picture']> = {}): GaitJob['picture'
 });
 const job = (overrides: Partial<GaitJob> = {}): GaitJob => ({
   epoch: 0,
-  person: { id: 'person-1', kit: {} as GaitJob['person']['kit'], look: {} as GaitJob['person']['look'] },
+  person: { id: 'person-1', tag: '#p1', kit: {} as GaitJob['person']['kit'], look: {} as GaitJob['person']['look'] },
   picture: picture(), half: 0, size: 44, ...overrides,
 });
 

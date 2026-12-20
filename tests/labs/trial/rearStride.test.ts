@@ -12,6 +12,7 @@ import type { PlayerSnap } from '../../../src/match/core/snapshot';
 import { STRIDE_METRES, strideFor } from '../../../src/match/view/playerPicture';
 import { screenPlayerFacing } from '../../../src/match/view/screenFacing';
 import { fieldToWorldPoint } from '../../../src/scenes/matchField';
+import { expectSameTurf } from './turf';
 
 const look = referenceLook('demo-978', 'prop');
 const kit = buildKit(0x263f73, 0xe43146, 'v');
@@ -149,7 +150,7 @@ describe('rear running stride', () => {
         return { picture, pose, half, ground };
       }
 
-      const marks: string[] = [];
+      const marks: number[][] = [];
       const frames = beats.map(beat => {
         const { picture, pose, half, ground } = sample(beat);
         expect(pose.facing).toBe('back');
@@ -165,13 +166,13 @@ describe('rear running stride', () => {
           const [x, y] = planted[support].ankle;
           expect(planted[support].angle).toBe(0);
           expect(planted[recovering].ankle).toEqual(free[recovering].ankle);
-          marks.push(`${ground.x + (x / 4 - CENTRE) * (pose.left ? -1 : 1)},${ground.y + y / 4 - FOOT}`);
+          marks.push([ground.x + (x / 4 - CENTRE) * (pose.left ? -1 : 1), ground.y + y / 4 - FOOT]);
         }
         return drawFrame(player, pose, half, 88).data;
       });
-      expect(new Set(marks.slice(0, 3)).size).toBe(1);
-      expect(new Set(marks.slice(3)).size).toBe(1);
-      expect(marks[0]).not.toBe(marks[3]);
+      expectSameTurf(marks.slice(0, 3));
+      expectSameTurf(marks.slice(3));
+      expect(marks[0]).not.toEqual(marks[3]);
 
       for (const beat of [...beats].reverse()) {
         const { pose, half } = sample(beat);
