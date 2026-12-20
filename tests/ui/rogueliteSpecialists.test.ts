@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SPECIALISTS_EDGES, SPECIALISTS_MIDDLE, SPECIALISTS_ONE } from '../../src/data/rogueliteSpecialists';
 import { TRAITS } from '../../src/data/traits';
-import { cardOfferView, plantCard } from '../../src/systems/cardWeek';
+import { cardFloorMan, cardOfferView, openingCardView, plantCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { cardFacts } from '../../src/ui/cardWeek';
 import { POSITION_SHORT } from '../../src/systems/lineup';
@@ -37,4 +37,21 @@ it('shows the actual signing fee, wage, strengths, weak spot and role on each sp
     if (!waiting.size) break;
   }
   expect([...waiting]).toEqual([]);
+});
+
+it('shows and announces why the Academy can hold a shared founding centre', async () => {
+  stubDocument();
+  const state = await prepareLeagueCareer({
+    clubName: 'Academy', seed: 3, startingClub: 'academy', roguelite: true, deckVersionForQA: 3, difficulty: 'normal',
+  });
+  const pack = state.roguelite!.opening.pack;
+  const index = pack.findIndex(card => card.cardId === 'specialist:wonderkid');
+  const face = openingCardView(state, pack[index]!, index);
+  const incumbent = cardFloorMan(state.squad, 'centre');
+  const card = cardFacts(face);
+  const description = card.querySelector('.nrl-cardpart')?.getAttribute('aria-description');
+  for (const text of [`${incumbent.man!.name} ${incumbent.rating}`, 'Kobi Berrigan (47)', 'Hold for a squad change']) {
+    expect(card.textContent).toContain(text);
+    expect(description).toContain(text);
+  }
 });

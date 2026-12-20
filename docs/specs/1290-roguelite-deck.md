@@ -109,6 +109,13 @@ Specialist previews show two distinct ratings, their actual signature,
 weak point, role and costs. The comparison uses the incumbent, and the
 normal signing floor and cap can still rule a player out.
 
+Local and Academy share the same seeded opening card IDs. On Normal, the
+Wonderkid and Footwork Kid can clear Local's centre rating but start below
+Academy's best centre. The card shows both ratings and names the player to beat.
+Keep the card for a later squad change or leave it unused. A separate sale
+to a willing rival can open the position. Moving the incumbent to the bench
+leaves the squad comparison unchanged.
+
 ## Release 7 · Middle, dummy-half and bench
 
 [Seven specialists](https://github.com/ch-leon/nrl-sim/issues/1298) bring

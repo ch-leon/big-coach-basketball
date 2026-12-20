@@ -20,7 +20,7 @@ import { bootMult, contestTraits, interceptTraits, speedMult, stepTraits } from 
 import { cardPairingLines } from '../../src/systems/cardPairings';
 import { salaryDemand } from '../../src/systems/cap';
 import {
-  cardFloor, cardHandView, cardOfferView, drawOffer, drawRogueliteOpening, openingCardAction,
+  cardFloor, cardFloorMan, cardHandView, cardOfferView, drawOffer, drawRogueliteOpening, openingCardAction,
   openingCardView, plantCard, playCard, playChosenCard, playPickCard, takeCard,
 } from '../../src/systems/cardWeek';
 import { classifyReason } from '../../src/systems/economy';
@@ -29,6 +29,7 @@ import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { effectiveRating, LINEUP_SLOTS, placeAt, resolveLineup, statsAt } from '../../src/systems/lineup';
 import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
+import { applyPlayerSale, quotePlayerSale } from '../../src/systems/playerTransfers';
 import { buyRefusal, ownedPlays, togglePlay } from '../../src/systems/playbook';
 import { newStaffMember } from '../../src/systems/staff';
 import { trainWeek, traitMult } from '../../src/systems/training';
@@ -177,9 +178,57 @@ describe('fixed Roguelite recruits', () => {
     expect(cardFloor(squad, def.position)).toBeGreaterThan(overallRating(def.profile));
     expect(plantCard({ ...base, squad }, def.id)).toEqual(expect.any(String));
     const waiting = { ...offered(def), squad };
-    expect(playPickCard(waiting, 0)).toMatch(/no longer improves/);
+    expect(playPickCard(waiting, 0)).toMatch(/must beat .*Hold for a squad change/);
     expect(waiting.money).toBe(base.money);
     expect(waiting.freeAgents).toBe(base.freeAgents);
+  });
+
+  it.each([
+    { def: wonderkid, seed: 3, deckVersionForQA: 3 },
+    { def: feet, seed: 4, deckVersionForQA: 7 },
+  ])('keeps $def.title in the shared opening and lets Academy hold him through a sale', async ({ def, seed, deckVersionForQA }) => {
+    const options = { clubName: 'Study', seed, roguelite: true, difficulty: 'normal' as const, deckVersionForQA };
+    const local = await prepareLeagueCareer(options);
+    const academy = await prepareLeagueCareer({ ...options, startingClub: 'academy' });
+    const { opening } = academy.roguelite!;
+    expect(opening).toEqual(local.roguelite!.opening);
+    const index = opening.pack.findIndex(c => c.cardId === def.id);
+    const card = recruit(opening.pack[index]!);
+    expect(openingCardView(local, card, index).refusal).toBeNull();
+    const incumbent = cardFloorMan(academy.squad, def.position);
+    const face = openingCardView(academy, card, index);
+    expect(face.refusal).toContain(`${def.profile.name} (${overallRating(def.profile)})`);
+    expect(face.refusal).toContain(`${incumbent.man!.name} (${incumbent.rating} at centre)`);
+    expect(face.refusal).toContain('Hold for a squad change');
+    expect(face.price).toBe(8000);
+    expect(card.replacesId).toBeUndefined();
+
+    opening.confirmed = true;
+    opening.remaining = opening.pack.map(c => c.cardId);
+    const before = exportSave(academy);
+    expect(openingCardAction(academy, def.id, 'play')).toBe(face.refusal);
+    expect(exportSave(academy)).toEqual(before);
+    const held = reload(value(openingCardAction(academy, def.id, 'take')).state);
+    expect(held.cardWeek!.hand[0]!.offered).toEqual(card);
+    expect(cardHandView(held)[0]!.refusal).toBe(face.refusal);
+    expect(playCard(held, 0)).toBe(face.refusal);
+    const lineup = placeAt(held.lineup, { kind: 'bench', index: 0 }, incumbent.man!.id);
+    expect(lineup.bench).toContain(incumbent.man!.id);
+    expect(playCard({ ...held, lineup }, 0)).toBe(face.refusal);
+    expect(held.money).toBe(academy.money);
+
+    // A separate, funded transfer changes the squad. The card never releases anybody.
+    const quote = quotePlayerSale(held, incumbent.man!.id);
+    if (!quote.ok) throw new Error(quote.message);
+    const sale = applyPlayerSale(held, quote.offer);
+    if (!sale.ok) throw new Error(sale.message);
+    expect(cardHandView(sale.state)[0]!.refusal).toBeNull();
+    const result = value(playCard(sale.state, 0));
+    expect(result.state.money).toBe(held.money + quote.offer.fee - face.price);
+    expect(result.state.squad).toHaveLength(academy.squad.length);
+    expect(result.joined).toMatchObject({ catalogueId: def.profile.id, stats: def.profile.stats,
+      ceilings: def.profile.ceilings, deal: { salary: card.salary } });
+    expect(reload(result.state).squad.filter(p => p.catalogueId === def.profile.id)).toEqual([result.joined]);
   });
 
   it('refuses a redirected upgrade and a specialist smuggled into a legacy roster', () => {

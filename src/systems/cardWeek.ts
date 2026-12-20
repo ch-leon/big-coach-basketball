@@ -649,8 +649,11 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee:
     card = currentRecruitQuote(state, card);
     if (state.playerPopulation.catalogue?.admittedIds.includes(specialist.profile.id))
       return `${card.player.name} has already joined this career.`;
-    if (overallRating(card.player) <= cardFloor(state.squad, card.player.position))
-      return 'He no longer improves the squad at his position.';
+    // A shared founding pack can fit Local before it fits Academy.
+    const floor = cardFloorMan(state.squad, card.player.position);
+    const rating = overallRating(card.player);
+    if (rating <= floor.rating)
+      return `${card.player.name} (${rating}) must beat ${floor.man?.name ?? 'your cover'} (${floor.rating} at ${card.player.position}). Hold for a squad change.`;
   }
   const authoredFinn = card.cardId === MICK_CARD && hasFixedRecruitIntake(state) ? finnMarlowV1.id : undefined;
   if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
@@ -1274,12 +1277,13 @@ export interface CardFaceView extends CardFaceDetails {
 /**
  * "Your best five-eighth now: Jai Smith 41" and the card man's gap over him; or "Nobody
  * plays there now" with no gap (null), since the floor then comes from an unnamed man
- * at another position.
+ * at another position. Specialists show the exact comparison used at signing.
  */
-export function floorLine(squad: readonly Player[], position: Position, rating: number): { line: string; gap: number | null } {
+export function floorLine(squad: readonly Player[], position: Position, rating: number, exact = false): { line: string; gap: number | null } {
   const floor = cardFloorMan(squad, position);
+  const best = exact ? floor.rating : Math.round(floor.rating);
   return floor.natural && floor.man
-    ? { line: `Your best ${position} now: ${floor.man.name} ${Math.round(floor.rating)}`, gap: rating - Math.round(floor.rating) }
+    ? { line: `Your best ${position} now: ${floor.man.name} ${best}`, gap: rating - best }
     : { line: 'Nobody plays there now', gap: null };
 }
 
@@ -1439,7 +1443,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
       if (pairingLines.length) view.pairingLines = pairingLines;
     }
     // An upgrade's man is already here: the floor would set him against himself.
-    if (!here) view.floor = floorLine(state.squad, card.player.position, rating);
+    if (!here) view.floor = floorLine(state.squad, card.player.position, specialist ? overall : rating, !!specialist);
     if (def.kind === 'dilemma') {
       // Every play of the dilemma, an upgrade too, costs its patience (applyCard).
       const to = Math.max(0, Math.min(BOARD.MAX_PATIENCE, state.boardPatience + def.patience));
