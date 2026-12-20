@@ -5,6 +5,7 @@ import { cardFor } from '../data/rogueliteDeck';
 import { PREPARATION, type PreparationId } from '../data/roguelitePreparations';
 import type { RosterEntry, TeamSheet } from '../sim/events';
 import type { CardSheetBonuses } from './cardBonuses';
+import { cardStatChange } from './cardStatText';
 
 const labels: Record<keyof PlayerStats, string> = {
   speed: 'Speed', strength: 'Strength', handling: 'Handling', stamina: 'Stamina', footyIQ: 'Footy IQ', kicking: 'Kicking',
@@ -84,7 +85,7 @@ export function preparationRows(
       room -= Math.max(0, amount);
       benefit ||= stats[stat] > before;
       cost ||= stats[stat] < before;
-      lines.push(`${labels[stat]} ${before} → ${stats[stat]}`);
+      lines.push(`${labels[stat]} ${cardStatChange(state, before, stats[stat])}`);
     }
     if (id === 'chaseSquad') {
       lines.push(`+${PREPARATION.chaseSquad.fatigue} fatigue after starting`);

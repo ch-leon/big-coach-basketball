@@ -9,6 +9,7 @@ import { cardFor } from '../data/rogueliteDeck';
 import { FIT, LINEUP_SLOTS, positionFit } from './lineup';
 import { awayPlayerIds } from './playerAvailability';
 import { weeklyFatigueOf } from './weeklyFatigue';
+import { rogueliteStat } from './cardStatText';
 
 export interface DrillPartner {
   playerId: string;
@@ -92,7 +93,8 @@ export function partnerDrillPairs(state: GameState, cardId: string, firstOnly = 
 
 export function drillChangeLine(change: DrillPartner['changes'][number]): string {
   const label = change.stat === 'fatigue' ? 'Fatigue' : SHOWN_STAT_LABELS[change.stat];
-  return `${label} ${change.before} → ${change.after} · ${change.stat === 'fatigue' ? 'max' : 'ceiling'} ${change.ceiling}`;
+  const limit = change.stat === 'fatigue' ? 'max' : 'ceiling';
+  return `${label} ${rogueliteStat(change.before)} → ${rogueliteStat(change.after)} · ${limit} ${rogueliteStat(change.ceiling)}`;
 }
 
 export function applyPartnerDrill(state: GameState, cardId: string, key?: string): { state: GameState; outcome: string } | string {

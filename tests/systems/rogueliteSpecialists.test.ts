@@ -171,6 +171,23 @@ describe('fixed Roguelite recruits', () => {
     expect(validatePlayerPopulation(upgraded.state)).toBeNull();
   });
 
+  it('shows the actual fractional advantage after training without printing arithmetic noise', () => {
+    const waiting = offered(wonderkid);
+    const at = (value: number) => ({ ...waiting, squad: waiting.squad.map(p => p.position !== 'centre' ? p : {
+      ...p, stats: { speed: value, kicking: value, footyIQ: value, stamina: value, handling: value, strength: value },
+    }) });
+    const eligible = at(39.875000000000014);
+    const preview = cardOfferView(eligible).cards[0]!;
+    expect(preview.floor?.line).toMatch(/ 39\.875$/);
+    expect(preview.floor?.gap).toBe(7.125);
+    expect(preview.refusal).toBeNull();
+    expect(cardFloor(eligible.squad, 'centre')).toBe(39.875000000000014);
+    const refused = at(47.01250000000002);
+    expect(cardOfferView(refused).cards[0]!.refusal).toContain('(47.0125 at centre)');
+    expect(playPickCard(refused, 0)).toContain('(47.0125 at centre)');
+    expect(playPickCard(at(47), 0)).toMatch(/must beat/);
+  });
+
   it.each(all)('omits $title behind a stronger incumbent and checks again before spending', def => {
     const base = club(def);
     const star = { speed: 90, kicking: 90, footyIQ: 90, stamina: 90, handling: 90, strength: 90 };

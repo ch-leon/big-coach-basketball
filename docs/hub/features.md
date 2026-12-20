@@ -71,6 +71,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Shorter Roguelite stat labels.** Cards show 46.1 → 56.1 instead of long decimal tails. Saves and matches keep their full precision. [#1388](https://github.com/ch-leon/nrl-sim/issues/1388)
+
 - **Roguelite week summary.** Pick appears only while a new offer still has a choice left. Taking both cards, adopting a Decree or passing from the match result clears the reminder. A partially used offer stays available. [#1383](https://github.com/ch-leon/nrl-sim/issues/1383)
 
 - **Holding a specialist for later.** If a Roguelite recruit falls short of the current squad, the card names the player to beat and shows both ratings. You can keep the offer for a later squad change. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)

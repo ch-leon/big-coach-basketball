@@ -4,6 +4,7 @@ import { CARD_BOOSTER, cardDefById, type BoosterCardDef } from '../data/cards';
 import { cardFor } from '../data/rogueliteDeck';
 import type { PreparationId } from '../data/roguelitePreparations';
 import { preparationRows } from './roguelitePreparations';
+import { cardStatChange } from './cardStatText';
 import { applySheetBoosters, playerMatchSheet } from './playerMatchSheet';
 import type { TraitLevel } from '../data/traits';
 import { cardSheetBonuses, withCardAttackBonus, withCardPlayerBonuses } from './cardBonuses';
@@ -92,8 +93,9 @@ export function boosterTargets(state: GameState, match: NonNullable<ReturnType<t
     boosted.has(player.id) ? [] : [{ player, starter, before: stats[stat] }]);
 }
 
-export function boosterStatLine(before: number, def: BoosterCardDef, level: TraitLevel, match: string): string {
-  return `${def.statLabel} ${before} → ${Math.min(STAT_MAX, before + CARD_BOOSTER.GAIN[level])} for ${match}`;
+export function boosterStatLine(state: GameState, before: number, def: BoosterCardDef, level: TraitLevel, match: string): string {
+  const after = Math.min(STAT_MAX, before + CARD_BOOSTER.GAIN[level]);
+  return `${def.statLabel} ${cardStatChange(state, before, after)} for ${match}`;
 }
 
 export function lineupBoosterLabels(state: GameState): ReadonlyMap<string, string> {
@@ -108,7 +110,7 @@ export function lineupBoosterLabels(state: GameState): ReadonlyMap<string, strin
     if (player && def?.kind === 'booster') {
       const stats = statsByPlayer.get(player.id);
       labels.set(player.id, match && !stats ? `${def.statLabel} booster · unavailable for ${match.label}`
-        : boosterStatLine((stats ?? player.stats)[def.stat], def, boost.level, match?.label ?? 'the next match'));
+        : boosterStatLine(state, (stats ?? player.stats)[def.stat], def, boost.level, match?.label ?? 'the next match'));
     }
   }
   return labels;

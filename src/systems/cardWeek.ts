@@ -64,6 +64,7 @@ import { matchIncomeTier } from './matchIncome';
 import { cardPairingLines, traitPairingLine } from './cardPairings';
 import { traitMult } from './training';
 import { boosterMatch, boosterStatLine, boosterTargets, preparationPreview, type PreparationPreview } from './matchBoosters';
+import { cardStatChange, displayedRating, rogueliteStat } from './cardStatText';
 import { specialRecruitDraw } from './specialRecruitment';
 import { recruitSignature, specialistById } from '../data/rogueliteSpecialists';
 import { specialistPlayer, specialistPreview, validSpecialistRecruit } from './rogueliteSpecialists';
@@ -653,7 +654,7 @@ function joinPlayer(state: GameState, card: RecruitCard, level: TraitLevel, fee:
     const floor = cardFloorMan(state.squad, card.player.position);
     const rating = overallRating(card.player);
     if (rating <= floor.rating)
-      return `${card.player.name} (${rating}) must beat ${floor.man?.name ?? 'your cover'} (${floor.rating} at ${card.player.position}). Hold for a squad change.`;
+      return `${card.player.name} (${displayedRating(rating)}) must beat ${floor.man?.name ?? 'your cover'} (${displayedRating(floor.rating)} at ${card.player.position}). Hold for a squad change.`;
   }
   const authoredFinn = card.cardId === MICK_CARD && hasFixedRecruitIntake(state) ? finnMarlowV1.id : undefined;
   if (card.cardId === MICK_CARD && state.squad.some(p => p.id === state.roguelite?.mick?.participantId || p.id === card.player.id))
@@ -872,7 +873,7 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     return {
       state: { ...state, squad: state.squad.map(p => p === player ? { ...p, stats: { ...p.stats, [def.stat]: after } } : p),
         cardWeek: { ...cw, history: recordCard(cw, state, def.id, 'play') } },
-      money: [], news: [{ kind: 'success', text: `${player.name}: ${def.statLabel} ${player.stats[def.stat]} → ${after}.` }],
+      money: [], news: [{ kind: 'success', text: `${player.name}: ${def.statLabel} ${cardStatChange(state, player.stats[def.stat], after)}.` }],
     };
   }
   if (card.kind === 'sponsor') {
@@ -909,7 +910,7 @@ function applyCard(state: GameState, card: OfferedCard, level: TraitLevel, targe
     if (!target) return 'That player is unavailable for this match.';
     const { player, before } = target;
     if (before >= STAT_MAX) return `That player is already at maximum ${def.statLabel} for this match.`;
-    const line = boosterStatLine(before, def, level, match.label);
+    const line = boosterStatLine(state, before, def, level, match.label);
     return {
       state: { ...state, cardWeek: { ...cw, matchBoosters: [...(cw.matchBoosters ?? []), { cardId: def.id, level, playerId: player.id }],
         history: recordCard(cw, state, def.id, 'play') } },
@@ -1277,14 +1278,14 @@ export interface CardFaceView extends CardFaceDetails {
 /**
  * "Your best five-eighth now: Jai Smith 41" and the card man's gap over him; or "Nobody
  * plays there now" with no gap (null), since the floor then comes from an unnamed man
- * at another position. Specialists show the exact comparison used at signing.
+ * at another position. Keep fractional ratings on specialist comparisons.
  */
 export function floorLine(squad: readonly Player[], position: Position, rating: number, exact = false): { line: string; gap: number | null } {
   const floor = cardFloorMan(squad, position);
-  const best = exact ? floor.rating : Math.round(floor.rating);
-  return floor.natural && floor.man
-    ? { line: `Your best ${position} now: ${floor.man.name} ${best}`, gap: rating - best }
-    : { line: 'Nobody plays there now', gap: null };
+  if (!floor.natural || !floor.man) return { line: 'Nobody plays there now', gap: null };
+  const best = exact ? displayedRating(floor.rating) : Math.round(floor.rating);
+  const gap = exact ? displayedRating(rating - floor.rating) : rating - best;
+  return { line: `Your best ${position} now: ${floor.man.name} ${best}`, gap };
 }
 
 /** The effect line on the face; the specific hire, recruit or play is also named. */
@@ -1462,7 +1463,10 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
         .filter(p => p.position === 'halfback' || p.position === 'five-eighth');
       const kicker = halves.find(p => p.id === state.lineup.kicker)
         ?? halves.sort((a, b) => b.stats.kicking - a.stats.kicking)[0];
-      if (kicker) view.pairingLines = [`Try ${kicker.name} (${kicker.stats.kicking} kicking) for a longer kick chase.`];
+      if (kicker) {
+        const stat = state.roguelite ? rogueliteStat(kicker.stats.kicking) : kicker.stats.kicking;
+        view.pairingLines = [`Try ${kicker.name} (${stat} kicking) for a longer kick chase.`];
+      }
     }
     if (def.trait === 'workhorse') {
       const gains = ([1, 2, 3] as const).map(l => ROMAN[l] + ' ×' + Number(traitMult({ traits: [{ id: 'workhorse', level: l }] }).toFixed(2)));
@@ -1493,7 +1497,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
     if (match) {
       const targets = boosterTargets(state, match, def.stat).filter(({ before }) => before < STAT_MAX)
         .map(({ player, starter, before }) => ({
-          playerId: player.id, name: player.name, starter, label: boosterStatLine(before, def, level, match.label),
+          playerId: player.id, name: player.name, starter, label: boosterStatLine(state, before, def, level, match.label),
         }));
       view.targets = targets;
       const first = targets[0];
@@ -1510,7 +1514,7 @@ function cardFaceView(state: GameState, card: OfferedCard, index: number, level:
   }
   if (def.kind === 'partnerDrill') view.drillPairs = partnerDrillPairs(state, def.id);
   if (def.kind === 'training') view.targets = trainingTargets(state, def.stat).map(({ player, after }) => ({
-    playerId: player.id, name: player.name, label: `${def.statLabel} ${player.stats[def.stat]} → ${after}`,
+    playerId: player.id, name: player.name, label: `${def.statLabel} ${cardStatChange(state, player.stats[def.stat], after)}`,
   }));
   return [view];
 }
