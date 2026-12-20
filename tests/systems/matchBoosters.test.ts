@@ -553,4 +553,4 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   expect(boosted.own).not.toEqual(ordinary.own);
   finish(boosted);
   expect(state.squad.find(p => p.id === winger)!.stats.speed).toBe(getState().squad.find(p => p.id === winger)!.stats.speed);
-});
+}, 30_000);

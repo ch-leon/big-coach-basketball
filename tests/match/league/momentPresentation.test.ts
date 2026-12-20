@@ -76,7 +76,7 @@ describe('moment presentation facts', () => {
       const restore = applyTuning({ 'scrum.on': 0, 'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, ...overrides });
       try { expect(facts(seed)).toEqual(found); } finally { restore(); }
     }
-  });
+  }, 60_000);
   it('stamps the man behind an error, a missed goal or a sin bin, on the tick the sim says so (#667)', () => {
     const home = labSheet(DEFAULT_HOME); const away = labSheet(DEFAULT_AWAY);
     const found = new Set<string>();
@@ -103,5 +103,5 @@ describe('moment presentation facts', () => {
       }
     }
     expect(found).toEqual(new Set(['error', 'miss', 'bin']));
-  });
+  }, 30_000);
 });

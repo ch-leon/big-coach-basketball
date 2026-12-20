@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { bus } from '../../src/core/events';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
+import { bus, type Events } from '../../src/core/events';
 import { createNewGame, emptyFinance, getState, setMatchSettings, setState } from '../../src/core/state';
 import * as saves from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -24,9 +24,9 @@ import { WEEKS_PER_SEASON } from '../../src/config';
 let store: Map<string, string>;
 let payloadWrites: string[];
 let saveSpy: MockInstance<typeof saves.save>;
-let changed: ReturnType<typeof vi.fn>;
-let notify: ReturnType<typeof vi.fn>;
-let movement: ReturnType<typeof vi.fn>;
+let changed: Mock<(event: Events['state:changed']) => void>;
+let notify: Mock<(event: Events['ui:notify']) => void>;
+let movement: Mock<(event: Events['money:changed']) => void>;
 
 beforeEach(() => {
   bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); commitUndo();

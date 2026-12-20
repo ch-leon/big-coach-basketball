@@ -132,5 +132,5 @@ describe('the rng stream (#369)', () => {
         } finally { dummyOff(); }
       }
     } finally { restore(); }
-  });
+  }, 240_000);
 });

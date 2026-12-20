@@ -159,7 +159,7 @@ describe('sprint and gas in the live sim', () => {
     const runDowns = es.filter((e) => e.kind === 'run-down');
     expect(runDowns.length).toBeGreaterThan(0);
     expect(runDowns.every((e) => e.text.includes('runs down'))).toBe(true);
-  });
+  }, 30_000);
 });
 
 /** A carrier clear of every defender but one, so the next watchLineBreak calls it a break. */

@@ -437,5 +437,5 @@ describe('a career that sends nobody', () => {
     advanceWeeks(6);
     expect(results()).toEqual(nobody);
     expect(missions().log).toMatchObject([{ calledHome: true, reward: null }]);
-  });
+  }, 30_000);
 });

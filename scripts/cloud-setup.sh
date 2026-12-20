@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/cloud-setup.sh — make a cloud session ready to work.
 #
-# Idempotent. Ensures Node 22 (the version CI uses), runs `npm ci` when
+# Idempotent. Ensures Node 22.12+ on the 22.x line used by CI, runs `npm ci` when
 # node_modules is missing or package-lock.json has changed, and installs the
 # Chromium build that matches this repo's playwright-core, linked where the
 # e2e scripts look: /opt/pw-browsers/chromium (CHROMIUM_PATH overrides it).
@@ -44,19 +44,16 @@ as_root() {
   fi
 }
 
-node_major() {
-  if ! command -v node >/dev/null 2>&1; then
-    echo none
-    return 0
-  fi
-  node -p "process.versions.node.split('.')[0]"
+# Vite and vite-node need at least Node 22.12 on the line CI uses.
+has_supported_node() {
+  command -v node >/dev/null 2>&1 && node -e '
+    const [major, minor] = process.versions.node.split(".").map(Number);
+    process.exitCode = major === 22 && minor >= 12 ? 0 : 1;
+  '
 }
 
-# The default image already has Node 22. Install the current 22.x into
-# /usr/local only when the `node` on PATH is missing or a different major,
-# so login shells find it without a version manager's rc file.
-if [[ "$(node_major)" != "22" ]]; then
-  log "installing Node 22 (found $(command -v node 2>/dev/null || echo none) $(node -v 2>/dev/null || true))"
+if ! has_supported_node; then
+  log "installing current Node 22 (found $(command -v node 2>/dev/null || echo none) $(node -v 2>/dev/null || true))"
   tmp="$(mktemp -d)"
   curl -fsSL "https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
   name="$(awk '/node-v22\.[0-9]+\.[0-9]+-linux-x64\.tar\.xz$/ { print $2; exit }' "$tmp/SHASUMS256.txt")"
@@ -69,8 +66,9 @@ if [[ "$(node_major)" != "22" ]]; then
   as_root tar -xJf "$tmp/$name" -C /usr/local --strip-components=1 --no-same-owner
   rm -rf "$tmp"
   hash -r
-  if [[ "$(node_major)" != "22" ]]; then
+  if ! has_supported_node; then
     log "Node on PATH is still $(command -v node) $(node -v 2>/dev/null || true) after installing 22.x to /usr/local"
+    log "Put /usr/local/bin before the older Node or version-manager shim in your shell PATH, then rerun setup."
     exit 1
   fi
 fi

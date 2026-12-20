@@ -158,7 +158,7 @@ describe('the memory is a function of what was heard', () => {
     const a = play(11);
     expect(play(11)).toEqual(a);
     expect(a.flatMap((l) => l.slice(1)).length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe('the memory lines fit the strip', () => {

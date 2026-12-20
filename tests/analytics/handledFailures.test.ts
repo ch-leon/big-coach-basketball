@@ -1,9 +1,9 @@
 // #1663: handled game failures (save write / load, startup) as fixed codes through Error Tracking.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { CaptureResult } from 'posthog-js/dist/module.slim';
 import {
   __analyticsStatus, __resetAnalytics, gameAnalyticsEnabled, installExceptionTracking, reportHandledFailure,
-  startAnalytics, startErrorReporting, track, type AnalyticsClient,
+  startAnalytics, startErrorReporting, track, type AnalyticsClient, type ClientLoader,
 } from '../../src/analytics';
 import { beforeSend } from '../../src/analytics/clientConfig';
 import { sanitizeExceptionProperties } from '../../src/analytics/exceptions';
@@ -127,7 +127,7 @@ describe('reportHandledFailure and the early start (index.ts)', () => {
   let failures: { failure: { operation: string; code: string }; props: Record<string, unknown> }[];
   let events: string[];
   let exceptions: number;
-  let load: ReturnType<typeof vi.fn>;
+  let load: Mock<ClientLoader>;
   const client = (): AnalyticsClient => ({
     capture: (name) => void events.push(name),
     captureException: () => void exceptions++,
@@ -139,7 +139,7 @@ describe('reportHandledFailure and the early start (index.ts)', () => {
     failures = [];
     events = [];
     exceptions = 0;
-    load = vi.fn(async () => ({ createClient: client }));
+    load = vi.fn<ClientLoader>(async () => ({ createClient: client }));
   });
   afterEach(() => { __resetAnalytics(); });
 

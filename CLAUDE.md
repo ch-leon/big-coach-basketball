@@ -77,5 +77,5 @@ To write scenarios or run an experiment, follow the `balance-experiments` skill
 ## Cloud environment
 
 Cursor cloud agents and Claude Code on the web both bootstrap from
-`scripts/cloud-setup.sh` (idempotent; details in AGENTS.md). It pins Node 22, the
-version CI uses; nothing else in the repo pins one.
+`scripts/cloud-setup.sh` (idempotent; details in AGENTS.md). It uses the Node 22
+line from CI. Vite and vite-node require at least Node 22.12 on that line.

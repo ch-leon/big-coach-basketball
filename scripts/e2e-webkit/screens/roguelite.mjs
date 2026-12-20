@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, openLeaguePanel, setupStep, toGrounds } from '../common.mjs';
 
 const PACK = '[data-opening-pack-card]';
@@ -129,7 +130,7 @@ export async function runRoguelite(browser) {
       const destination = join(folder, 'finals.json');
       writeFileSync(source, beforeFinal);
       const scenario = spawnSync(process.execPath,
-        ['node_modules/vite-node/vite-node.mjs', '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination],
+        [fileURLToPath(import.meta.resolve('vite-node/cli')), '--script', 'scripts/e2e-webkit/fixtures/academy.ts', source, destination],
         { encoding: 'utf8' });
       assert.equal(scenario.status, 0, scenario.stderr);
       staged = readFileSync(destination, 'utf8');

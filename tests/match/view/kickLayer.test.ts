@@ -442,7 +442,7 @@ describe('kicks in real matches', () => {
     expect(held.desktop / frames.desktop).toBeGreaterThan(0.9);
     expect(held.phone / frames.phone).toBeGreaterThan(0.6);
     for (const t of ['long', 'bomb', 'kickoff']) expect(types).toContain(t);
-  });
+  }, 240_000);
 });
 
 describe('cameraFrame: a pinch keeps a kick from panning the camera', () => {

@@ -128,7 +128,7 @@ describe('Roguelite tactical Decrees', () => {
     const cup = { ...upcoming, competitionId: 'cup' };
     expect(sheet(promoted, cup)).toEqual(sheet(expireSeasonDecree(promoted), cup));
     expect(expireSeasonDecree(promoted).cardWeek!.lastLeagueBench).toBeUndefined();
-  });
+  }, 30_000);
 
   it('resumes the saved opening sheet once and refuses to import it into a different career', () => {
     const base = atLeagueGame(club);

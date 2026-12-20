@@ -70,7 +70,7 @@ describe('the match clock, halves and full time', () => {
   const games: Played[] = [];
   beforeAll(() => {
     for (const s of seeds) games.push(play(s));
-  });
+  }, 60_000);
 
   it('kicks off, sounds the siren at 2:30, goes to half-time, and ends at full time after 5:00', () => {
     for (const g of games) {

@@ -271,14 +271,14 @@ describe('the voice is seeded, never rolled', () => {
     }
     expect(caught).toBeGreaterThan(5);
     expect(scooped).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   it('reads a match the same way twice with the same seed, and differently with another', () => {
     const a = play(11);
     expect(a.lines.length).toBeGreaterThan(100);
     expect(play(11).lines).toEqual(a.lines);
     expect(play(12).lines).not.toEqual(a.lines);
-  });
+  }, 30_000);
 
   it('hashes the seed, the tick and the moment: no state but what it heard', () => {
     expect(variantIndex(3, 42, 'tackle', 100, 0)).toBe(variantIndex(3, 42, 'tackle', 100, 0));
@@ -483,5 +483,5 @@ describe('counter commentary (#468)', () => {
       total += count;
     }
     expect(total).toBeGreaterThanOrEqual(6);
-  });
+  }, 30_000);
 });

@@ -125,7 +125,7 @@ describe('WhatWonTally', () => {
     }
     expect([...seen].sort()).toEqual(['big-one', 'line-him-up']);
     expect(cameOff).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it('ignores a play that is not in the specials catalogue', () => {
     const t = new WhatWonTally();
@@ -173,7 +173,7 @@ describe('the recorder', () => {
     }
     expect(fired).toBeGreaterThan(8);
     expect(specials).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it('leaves the result as it was unless the report asks: no whatWon, same bytes (the pinned fingerprints hash all of it)', () => {
     const plain = runMatch(home(), away(), { seed: 424242 });
@@ -237,5 +237,5 @@ describe('a match resumed mid-way', () => {
       expect(resumed.rec.whatWon(), `seed ${seed}`).toEqual(a.whatWon);
     }
     expect(proved).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

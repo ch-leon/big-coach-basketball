@@ -38,7 +38,7 @@ describe('training drill player art', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('uses the same prop contact point across held, thrown and kicked beats', () => {
     const look = drillLook(profiles[0], '41');

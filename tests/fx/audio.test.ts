@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import {
   clampVolume,
   masterGainFor,
@@ -710,7 +710,7 @@ describe('audio unlock and re-arm (#636)', () => {
   let engine: AudioEngine;
   let win: FakeTarget;
   let doc: FakeTarget;
-  let unlocked: ReturnType<typeof vi.fn>;
+  let unlocked: Mock<() => void>;
 
   beforeEach(() => {
     createNewGame('Test FC', 42);

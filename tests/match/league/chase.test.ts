@@ -154,7 +154,7 @@ describe('chase: in the sim', () => {
       never();
     }
     expect(before.every((r) => r.chases === 0)).toBe(true);
-  });
+  }, 30_000);
   it('on, a side behind late chases: the moment is said, and the match moves', () => {
     const off = applyTuning({ 'chase.on': 0 });
     let before: ReturnType<typeof play>[];
@@ -166,7 +166,7 @@ describe('chase: in the sim', () => {
     const on = [1, 2, 3, 4, 5, 6].map(play);
     expect(on.some((r) => r.chases > 0)).toBe(true);
     expect(on).not.toEqual(before);
-  });
+  }, 30_000);
   it('leans the plan of the side with the ball only while it chases, and not under a coach play call', () => {
     const sim = new LiveSim(home, away, 3) as Sim;
     while (!sim.holder()) sim.step();

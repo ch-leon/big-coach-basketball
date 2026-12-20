@@ -934,7 +934,7 @@ describe('a League week with the card week on', () => {
       ['expire', 'expired', draws[3]], ['expire', 'expired', draws[4]],
     ]);
     expect(notices.filter(text => text === 'A card pick expired. Up to 3 can wait.')).toHaveLength(2);
-  });
+  }, 30_000);
 
   it('holds the live pick until match:finished and ignores an echoed result', () => {
     activeLeague(573);

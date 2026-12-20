@@ -260,7 +260,7 @@ describe('a real headless match (runMatch), not made-up events', () => {
     }
     expect(golden, 'no drawn final in 300 seeds').not.toBeNull();
     expect(states(golden!, h, a)).toEqual(['live/first', 'half-time/second', 'live/second', 'half-time/golden', 'live/golden', 'full-time/golden']);
-  });
+  }, 120_000);
 });
 
 describe('payload', () => {

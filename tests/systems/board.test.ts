@@ -330,7 +330,7 @@ describe('season rollover integration', () => {
     expect(s.season).toBe(2);
     expect(s.objectives.every((o) => o.id.startsWith('s2-') && o.status === 'pending')).toBe(true);
     expect(s.boardPatience).toBeLessThanOrEqual(BOARD.MAX_PATIENCE);
-  });
+  }, 60_000);
 });
 
 

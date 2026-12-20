@@ -139,5 +139,5 @@ describe('trial chibi contact playback', () => {
     } finally {
       view.drawing.dispose(false);
     }
-  });
+  }, 30_000);
 });

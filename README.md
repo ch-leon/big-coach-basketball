@@ -12,6 +12,8 @@ current features, decisions and project library.
 
 ## Develop
 
+Use Node 22.12 or later in the 22.x series, matching the cloud setup and CI.
+
 ```bash
 npm install
 npm run dev      # http://localhost:5173 (add `-- --host` to open it on a phone on the same Wi-Fi)

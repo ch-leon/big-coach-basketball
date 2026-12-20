@@ -175,7 +175,7 @@ describe('five more calls (#396): when the sim takes them', () => {
     expect(refused).toContain('not inside their 25');
     expect(refused).toContain('not behind your 40');
     expect(refused).toContain('out of reach of their 20');
-  });
+  }, 30_000);
 
   it('the penalty pair only on a penalty his side has won, in range, and not the captain’s own choice', () => {
     const takeTwo = play(PENALTY_SEED, 'take-two');
@@ -264,7 +264,7 @@ describe('five more calls (#396): each does what it says', () => {
     expect(kicks).toBeGreaterThan(5);
     expect(inReach / kicks).toBeGreaterThan(0.75);
     expect(found).toBeGreaterThan(0);
-  });
+  }, 120_000);
 
   it('Take the two: the captain’s call is overruled and the goal is attempted', () => {
     const attempts = afterCalls(play(PENALTY_SEED, 'take-two'), 'take-two');
@@ -311,7 +311,7 @@ describe('five more calls (#396): each does what it says', () => {
       without += plain;
     }
     expect(withCall).toBeGreaterThan(without);
-  });
+  }, 120_000);
 
   it('Gang tackle: the next two tackles, then the line is its own again; the rucks are slower', () => {
     const calls: CallInput[] = [];

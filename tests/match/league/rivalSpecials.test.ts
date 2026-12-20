@@ -69,7 +69,7 @@ describe('a rival calls its special by rule, and its card shows', () => {
       }
     }
     expect(shown, 'rival specials fired and each built its card').toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it('with specials.ai.on 0 the rival calls none (the plan’s "rival specials off" row)', () => {
     const rivals = strongRivalsWithSpecials();

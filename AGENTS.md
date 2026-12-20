@@ -56,7 +56,7 @@ npm run build  # checks the game and tests before bundling
 
 ## Cursor Cloud specific instructions
 
-`scripts/cloud-setup.sh` installs Node 22 if the image does not already have it,
+`scripts/cloud-setup.sh` installs current Node 22 if the image lacks Node 22.12+ on the 22.x line,
 runs `npm ci` when `node_modules` is missing or stale, and links a Chromium that
 matches `playwright-core` at `/opt/pw-browsers/chromium`.
 

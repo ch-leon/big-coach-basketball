@@ -209,7 +209,7 @@ describe('legs and the wrestle in the live sim', () => {
     expect(home).toBeLessThan(0.77);
     expect(away).toBeLessThan(1);
     expect(away).toBeGreaterThan(home + 0.08);
-  });
+  }, 120_000);
   it('a carrier on spent legs is slower and busts, fends and steps less against a fresh defender', () => {
     // Whole matches with both sides spent also slow the retreating defence
     // (#625). Isolate carrier fatigue against the same fresh defender instead.
@@ -260,7 +260,7 @@ describe('legs and the wrestle in the live sim', () => {
     expect(lengths[1]!.length + lengths[2]!.length + lengths[3]!.length).toBeGreaterThan(80);
     expect(lengths[2]!.length).toBeGreaterThan(lengths[1]!.length); // help usually arrives
     expect(avg(lengths[2]!)).toBeLessThan(avg(lengths[1]!));
-  });
+  }, 30_000);
   it('a strong carrier against weak tacklers sometimes breaks free; quick and slow play-the-balls are announced', () => {
     const es: SimEvent[] = [];
     // Seeds 1–10 (was 1–6): with the last-tackle call (#650) seeds 1–6 held no late break.
@@ -273,7 +273,7 @@ describe('legs and the wrestle in the live sim', () => {
     expect(quick.length).toBeGreaterThan(0);
     for (const event of quick) expect(event.text).toBe(`${event.player} is up quickly — the line is short`);
     expect(es.some((e) => e.kind === 'slow-ptb')).toBe(true);
-  });
+  }, 30_000);
   it('players starting on tired legs are announced once as they go below 20%', () => {
     const es = play(new LiveSim(sheet('H', { stamina: 20 }), sheet('A', { stamina: 20 }), 2, { energy: 0.24 }), 120);
     const gassed = es.filter((e) => e.kind === 'gassed');

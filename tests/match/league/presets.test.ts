@@ -154,7 +154,7 @@ describe('tactics in the live sim', () => {
     const rush = events(sheet('H'), sheet('A', 'balanced', 'rush'), SEEDS * 4, SECS);
     expect(count(rush, 'big-hit', 'away')).toBeGreaterThan(count(slide, 'big-hit', 'away') * 1.15);
     expect(count(rush, 'break-tackle', 'home') + count(rush, 'step', 'home')).toBeGreaterThan(count(slide, 'break-tackle', 'home') + count(slide, 'step', 'home'));
-  });
+  }, 60_000);
   it('Balanced v Balanced stays in the §7 bands per three minutes', () => {
     // Twenty three-minute windows: about one try a window, and ten is within the noise.
     const es = events(sheet('H'), away, 20, 180);

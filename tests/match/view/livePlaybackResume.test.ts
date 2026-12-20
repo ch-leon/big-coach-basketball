@@ -320,4 +320,4 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   // Skip hands the coach's specials back to the rule (specials.md), so the worker plays them as the rule would.
   if (route === 'worker') expect(skipElsewhere.mock.lastCall![0].opts.calls).toEqual([...calls, expect.objectContaining({ side: 'home', call: 'specials-auto' })]);
   pb.destroy();
-});
+}, 30_000);

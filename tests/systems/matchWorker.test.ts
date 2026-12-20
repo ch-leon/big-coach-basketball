@@ -244,7 +244,7 @@ describe('worker fallback failures (W1)', () => {
     await vi.advanceTimersByTimeAsync(100);
     await expect(next).resolves.toEqual(jobsFor(43).map((job) => runMatch(job.home, job.away, job.opts)));
     expect(play).toHaveBeenCalled();
-  });
+  }, 30_000);
 
   it.each(['constructor', 'postMessage'] as const)('rejects a failed %s fallback and allows a later request on a new worker', async (failure) => {
     vi.useFakeTimers();

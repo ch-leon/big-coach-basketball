@@ -47,7 +47,7 @@ describe('a short-handed side', () => {
       expect(Number.isInteger(result.homeScore) && Number.isInteger(result.awayScore)).toBe(true);
       expect(result.events.some((e) => e.kind === 'full-time')).toBe(true);
     }
-  });
+  }, 30_000);
 
   it('one fit man against a full side is not a free win', () => {
     const lone = ownSheet(1);

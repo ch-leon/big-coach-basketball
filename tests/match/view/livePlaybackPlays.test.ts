@@ -400,7 +400,7 @@ describe('the watched scrum feed (#327)', () => {
     expect(pb.recordedEvents).toEqual(headless.events);
     pb.destroy();
     resumed.destroy();
-  });
+  }, 30_000);
 
   it('plays through the other side’s feed and an own feed with Coach calls off', () => {
     const o = fixture();

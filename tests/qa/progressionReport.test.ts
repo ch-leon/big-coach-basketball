@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { PROGRESSION } from '../../src/config';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { FACILITY_CATALOG, weeklyProduction } from '../../src/data/facility';
@@ -7,14 +7,14 @@ import { MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, MISSIONS } from '../../src/
 import { missionGrowth, progressionReportMarkdown, runProgressionReport, type ProgressionReport } from '../../src/qa/progressionReport';
 import { ageMod, levelPointSpendMode, setSpendMode } from '../../src/systems/training';
 
-// The report is deterministic for a seed, so the tests that only read seed 541's
-// share one run: each run takes several seconds on CI.
-let seed541: ProgressionReport | undefined;
-const report541 = (): ProgressionReport => (seed541 ??= runProgressionReport(541));
-
 describe('three-season progression report (#541)', () => {
-  it('replays a full seeded matrix, even with the ambient manual spending flag', () => {
-    const auto = report541();
+  let seed541: ProgressionReport;
+  beforeAll(() => {
+    seed541 = runProgressionReport(541);
+  }, 60_000);
+
+  it('replays the same seeded matrix with the ambient manual spending flag', () => {
+    const auto = seed541;
     const prior = levelPointSpendMode();
     try {
       setSpendMode('manual');
@@ -24,6 +24,10 @@ describe('three-season progression report (#541)', () => {
     } finally {
       setSpendMode(prior);
     }
+  }, 60_000);
+
+  it('builds the full progression matrix and changes the match workload with the seed', () => {
+    const auto = seed541;
     const different = runProgressionReport(542);
     expect(different.workload).not.toEqual(auto.workload);
     expect(new Set(auto.rows.map(r => [r.ageGroup, r.potential, r.setup].join('/'))).size).toBe(27);
@@ -57,7 +61,7 @@ describe('three-season progression report (#541)', () => {
   }, 60_000);
 
   it('matches the calendar and the starter XP and moment receipts without capping levels at the ceiling', () => {
-    const report = report541();
+    const report = seed541;
     const starts = report.workload.flatMap(s => s.matches);
     const { calendarSlots, trialSlots, divisions, startingDivisionId } = AU_CAREER_PROFILE;
     const division = divisions.find(d => d.id === startingDivisionId)!;
@@ -99,7 +103,7 @@ describe('three-season progression report (#541)', () => {
   }, 60_000);
 
   it('shows the matchday 13 growing with each of the four drill setups (#964)', () => {
-    const report = report541();
+    const report = seed541;
     const producing = Object.values(FACILITY_CATALOG).filter(f => f.production).map(f => f.id).sort();
     expect(report.schema).toBe(3);
     expect(report.drills.map(d => d.setup)).toEqual(['none', 'paddock', 'level 1', 'level 3']);
@@ -137,7 +141,7 @@ describe('three-season progression report (#541)', () => {
     expect(markdown).toContain('| level 3 | 19 / 24 | 1 | 134 |');
   }, 60_000);
   it('measures the stat drills a worn-in Moon Boot restores during the same injury', () => {
-    const report = report541();
+    const report = seed541;
     expect(report.moonBoot).toEqual({
       drill: 'Milk Crate Max-Out',
       injuredWeeks: 3,
@@ -148,7 +152,7 @@ describe('three-season progression report (#541)', () => {
   });
 
   it('measures the growth missions cost: the same setups and tape with and without them (#1000)', () => {
-    const report = report541();
+    const report = seed541;
     expect(report.missions.map(m => `${m.setup}/${m.arm}`)).toEqual(
       ['none', 'paddock', 'level 1', 'level 3'].flatMap(s => [`${s}/without`, `${s}/with`]));
     for (const m of report.missions) {

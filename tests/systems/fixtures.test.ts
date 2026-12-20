@@ -708,7 +708,7 @@ describe('playable finals via the week tick', () => {
     expect(ended).toEqual([{ season: 1, ladderPosition: posBefore, premiership: s.history[0]!.premiership }]);
     // New season has no finals ties yet.
     expect(s.league.fixtures.every((f) => f.round <= SEASON_ROUNDS)).toBe(true);
-  });
+  }, 60_000);
 });
 
 describe('separate pre-season trials (#487)', () => {

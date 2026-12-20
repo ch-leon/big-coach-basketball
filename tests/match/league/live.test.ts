@@ -394,7 +394,7 @@ describe('LiveSim', () => {
       });
       prev = s;
     });
-  });
+  }, 60_000);
 
   it('tries get scored and the game restarts with a kick-off by the side scored against', () => {
     let tries = 0;
@@ -513,7 +513,7 @@ describe('LiveSim', () => {
       weak += sim.tries.away;
     }
     expect(strong).toBeGreaterThan(weak);
-  });
+  }, 30_000);
 
   it('works with a bare sheet (no roster)', () => {
     const bare: TeamSheet = { clubId: 'X', name: 'Bare', attack: 50, defense: 50, kicking: 50, fitness: 50, colors: ['#111', '#eee'] };

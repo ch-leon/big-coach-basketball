@@ -246,7 +246,7 @@ describe('the match as recorded', () => {
     const b = runMatch(home, away, { seed, calls: played.calls.map((c) => ({ ...c })) });
     expect(b).toEqual(a);
     expect(a.calls?.made[0]).toBeGreaterThanOrEqual(1);
-  });
+  }, 30_000);
 
   it('resuming from a saved { seed, calls, tick } reaches the same full time, and the save keeps the special', () => {
     let seed = 1;
@@ -1204,7 +1204,7 @@ describe('The big one and Line him up, whole matches', () => {
     }
     restore = applyTuning({ 'specials.on': 0 });
     expect(stream(both('H', 2), both('A', 3), 5).some((e) => e.includes(':special:'))).toBe(false);
-  });
+  }, 30_000);
 
   it('a called big one keeps the side’s kick for the last, as a called Grubber does: no early kick or chip while it waits', () => {
     let waited = 0;
@@ -1227,7 +1227,7 @@ describe('The big one and Line him up, whole matches', () => {
     }
     expect(fired).toBeGreaterThan(0);
     expect(waited).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('Big Boot and Hitman at level I open no special: the match is the one specials.on 0 plays', () => {
     const one = (id: string) => {

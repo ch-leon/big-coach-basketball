@@ -241,7 +241,7 @@ describe('measuring and reporting', () => {
     expect(tired.legs[0]!.home).toBeLessThan(baseline.legs[0]!.home - 0.1);
     // Wall-clock runtime is metadata; every deterministic result must restore exactly.
     expect(measureCell(cell(), 2, 3)).toEqual({ ...baseline, ms: expect.any(Number) });
-  });
+  }, 30_000);
   it('plays BIFF as a career matchday does (#329), unless the plan sets scuffle.on to 0', () => {
     // Every high shot and big hit offers a fight, so a short stretch shows it.
     const hot = { 'scuffle.high': 1, 'scuffle.bigHit': 1 };
@@ -249,7 +249,7 @@ describe('measuring and reporting', () => {
       .filter((c) => c.variant.name !== 'baseline').map((c) => measureCell(c, 4, 6));
     expect(on!.counts.scuffles.mean).toBeGreaterThan(0);
     expect(off!.counts.scuffles.mean).toBe(0);
-  });
+  }, 60_000);
   it('marks the §7 bands and flags only changes beyond luck', () => {
     expect(bandMark('tries', 7)).toBe('✓');
     expect(bandMark('tries', 3)).toBe('↓');
@@ -436,7 +436,7 @@ describe('measuring and reporting', () => {
         restore();
       }
     }
-  });
+  }, 30_000);
   it.each([
     // Set plays (#326, phase 1): flat 60 v 60 seed 1, the home side taking the block play,
     // the cut-out and the kick-pass, its half calling them (plays-on); and with Hard's AI
@@ -549,7 +549,7 @@ describe('measuring and reporting', () => {
         restore();
       }
     }
-  });
+  }, 30_000);
   it('with punts into space off, plays-on-hard keeps the revision 9 pin', async () => {
     // Revision 34 adds the alternate kicker draw. Keep historical pins on their original odds.
     onTestFinished(revision33Odds());

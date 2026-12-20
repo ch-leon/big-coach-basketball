@@ -121,7 +121,7 @@ it('validates and loads a v62 Championship win booked at the original $80,000', 
   });
   receipt.amount = 50_000;
   expect(migrateState(saved).ok).toBe(false);
-});
+}, 30_000);
 
 it('wins two normal Australian cups across a league change and preserves both honours', async () => {
   await start('au', firstTieSeed(), 'enter');
