@@ -73,10 +73,13 @@ export class MatchRecorder {
   private readonly momentumTimeline = [{ t: 0, value: 0 }];
   private minute = 0;
   /** What the traits and specials did (#1585): read off the same sim events, kept off the recorded ones. */
-  private readonly tally = new WhatWonTally();
+  private readonly tally: WhatWonTally;
 
   readonly missionEvidence: MissionEvidence[] = [];
-  constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture) {}
+  constructor(private readonly ids: Record<Side, string>, private readonly mission?: MissionFixture,
+    sheets?: Readonly<Record<Side, TeamSheet>>) {
+    this.tally = new WhatWonTally(sheets);
+  }
 
   /** A tick's sim events, read off the snapshot taken after it: the contract events they make. */
   add(es: readonly SimEvent[], snap: MatchEventFrame, matchSeconds?: number): MatchEvent[] {
@@ -149,7 +152,7 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions
     ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}),
     ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}),
   });
-  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId },home.mission ?? away.mission);
+  const rec = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
   while (!sim.finished) {
     if (sim.tick >= MAX_MATCH_TICKS) throw new Error(`runMatch: seed ${opts.seed} did not finish in ${MAX_MATCH_TICKS} ticks`);
     sim.step();

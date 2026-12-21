@@ -86,6 +86,24 @@ describe('buildWhatWonIt', () => {
     expect(r.won.map((x) => `${x.kind}:${x.name}`)).toEqual(['special:Sione Taufa', 'trait:Ben Rowe']);
   });
 
+  it('reads the special player’s level and keeps the same trait credit for his namesake', () => {
+    const roster = home.roster!;
+    const name = roster[0]!.name;
+    const namesakes: TeamSheet = { ...home, roster: [
+      { ...roster[0]!, id: 'a' },
+      { ...roster[0]!, id: 'b', traits: [{ id: 'wreckingBall', level: 3 }] },
+      roster[1]!,
+    ] };
+    const r = buildWhatWonIt({
+      traits: [{ ...credit(name, 'Wrecking Ball II', 2), playerId: 'a' }],
+      specials: [special({ player: name, playerId: 'b' })],
+    }, { ...ctx, sheets: { home: namesakes, away } })!;
+    expect(r.won).toMatchObject([
+      { kind: 'special', name, level: 3 },
+      { kind: 'trait', name, level: 2, verdict: 'Fired 2 times' },
+    ]);
+  });
+
   it('takes the trait with the most events, the earlier one on a tie', () => {
     const r = buildWhatWonIt({ traits: [credit('Ben Rowe', 'Dancing Feet I', 2), credit('Sione Taufa', 'Wrecking Ball II', 5), credit('Sione Taufa', 'Offload King I', 5)], specials: [] }, ctx)!;
     expect(r.won).toHaveLength(1);

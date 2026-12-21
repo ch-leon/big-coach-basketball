@@ -91,6 +91,28 @@ describe('XP progression', () => {
     expect(unchanged).toBe(absent);
     expect(rewarded!.xp).toBe(PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP + PROGRESSION.POTM_XP);
   });
+  it('gives performance XP only to the scorer when a starter and unused reserve share a name', () => {
+    const scorer = mkPlayer({ id: 'scorer' });
+    const starter = mkPlayer({ id: 'other-starter' });
+    const bench = mkPlayer({ id: 'unused-bench' });
+    const sheet = { ...teamSheetFromSquad([scorer, starter], 'player', 'XP', ['#000000', '#ffffff']), bench: [bench] };
+    const result: MatchResult = {
+      homeScore: 4, awayScore: 0, weather: 'clear', momentumTimeline: [], injuries: [], benchPlayed: [],
+      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [1, 0] },
+      events: [
+        { t: 1, kind: 'try', teamId: 'player', player: scorer.name, playerId: scorer.id },
+        { t: 2, kind: 'break', teamId: 'player', player: scorer.name, playerId: scorer.id },
+        { t: 3, kind: 'try', teamId: 'player', player: scorer.name },
+      ],
+    };
+    const after = applyMatchXp([scorer, starter, bench], sheet, result, 'player', 'rival', []);
+    expect(after.map(p => p.xp)).toEqual([
+      PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP + PROGRESSION.LINE_BREAK_XP + PROGRESSION.POTM_XP,
+      PROGRESSION.STARTER_XP,
+      PROGRESSION.BENCH_XP,
+    ]);
+  });
+
 });
 describe('spendByFocus', () => {
   it('spends on an eligible focus before the stat with most room', () => {

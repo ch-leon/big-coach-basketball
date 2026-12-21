@@ -178,9 +178,7 @@ export function applyRivalResults(
     clubs = clubs.map((c) => {
       const sheet = c.id === job.homeId ? job.home : c.id === job.awayId ? job.away : null;
       if (!sheet || !c.squad) return c;
-      const played = (sheet.roster ?? []).flatMap((p) => (p.id ? [p.id] : []));
-      const participantIds = new Set([...played, ...(sheet.bench ?? []).flatMap((p) => (p.id ? [p.id] : []))]);
-      return { ...c, squad: applyMatchStats(c.squad, r.events, c.id, played, next.season, participantIds) };
+      return { ...c, squad: applyMatchStats(c.squad, r.events, sheet, next.season) };
     });
     next = { ...next, league: { ...next.league, clubs } };
   });

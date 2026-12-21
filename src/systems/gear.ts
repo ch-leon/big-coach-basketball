@@ -118,7 +118,7 @@ export function readLeagueMatchGear(state: GameState, sheet: TeamSheet, events: 
   const bootDeal = bootDealId ? starters.find(p => p.id === bootDealId)?.name : undefined;
   const whiteBootsId = home ? activeWearer('whiteBoots') : undefined;
   const wearer = whiteBootsId ? [...starters, ...(sheet.bench ?? [])].find(p => p.id === whiteBootsId) : undefined;
-  const whiteBoots = wearer && (foldEvents(events, sheet.clubId).get(wearer.name)?.tries ?? 0) > 0 ? wearer.name : undefined;
+  const whiteBoots = wearer?.id && (foldEvents(events, sheet).get(wearer.id)?.tries ?? 0) > 0 ? wearer.name : undefined;
   return { ...(bootDeal ? { bootDeal } : {}), ...(whiteBoots ? { whiteBoots } : {}) };
 }
 

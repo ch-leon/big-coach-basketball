@@ -394,8 +394,13 @@ export interface SeasonRecord {
   league?: import('../data/leagueCareer').LeagueHistoryFacts;
 }
 
-/** Player-of-the-match awards to the club's players this season, by name (#190). */
-export interface PotmTally { season: number; counts: Record<string, number> }
+/** Player-of-the-match awards to the club's players this season (#190). */
+export interface PotmTally {
+  season: number;
+  /** Legacy awards recorded before player IDs were available. */
+  counts: Record<string, number>;
+  byPlayer?: Record<string, { name: string; count: number }>;
+}
 
 /** A season goal set by the board (GitHub #47). `target`'s meaning depends on `kind`. */
 export type ObjectiveKind = 'finals' | 'solvent' | 'beatRival' | 'build';

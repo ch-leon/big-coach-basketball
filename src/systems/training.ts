@@ -250,16 +250,17 @@ export function awardAppearanceXp(p: Player, starter: boolean, facilities: Place
 
 /** Match XP uses the sheets and recorded moments, never the simulation RNG. */
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
-  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false): Player[] {
+  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, opponent?: TeamSheet): Player[] {
   const starters = new Set((own.roster ?? []).map(p => p.id));
   const bench = new Set((own.bench ?? []).map(p => p.id));
-  const moments = foldEvents(result.events, own.clubId);
-  const potm = playerOfTheMatch(result, homeId, awayId);
+  const moments = foldEvents(result.events, own);
+  const potm = playerOfTheMatch(result, own.clubId === homeId ? own : (opponent ?? homeId),
+    own.clubId === awayId ? own : (opponent ?? awayId));
   return squad.map(p => {
     if (!starters.has(p.id) && !bench.has(p.id)) return p;
-    const tally = moments.get(p.name);
+    const tally = moments.get(p.id);
     const performanceXp = (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
-      + (potm && potm.teamId === own.clubId && potm.name === p.name ? PROGRESSION.POTM_XP : 0);
+      + (potm && potm.teamId === own.clubId && potm.playerId === p.id ? PROGRESSION.POTM_XP : 0);
     return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp);
   });
 }

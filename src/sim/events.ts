@@ -131,6 +131,7 @@ export type MatchEventKind =
   | 'card-week-play';
 
 export interface MatchEvent {
+  /** Stable acting player ID, when present on the match sheet. */
   playerId?: string;
   cardWeekPlay?: import('../match/league/cardWeekPlay').CardWeekPlay;
   t: number; // match minute 0-80
@@ -182,6 +183,7 @@ export interface TraitCredit {
   side: 'home' | 'away';
   /** The player's name as the sheet has it. */
   player: string;
+  playerId?: string;
   trait: string;
   count: number;
 }
@@ -190,6 +192,7 @@ export interface TraitCredit {
 export interface SpecialRecord {
   side: 'home' | 'away';
   player: string;
+  playerId?: string;
   special: import('../data/specials').SpecialId;
   /** The coach called it; else the player called it himself, or a rival's rule did. */
   byCoach: boolean;
@@ -209,11 +212,12 @@ export function mkEvent(
   t: number,
   kind: MatchEventKind,
   teamId: string,
-  extra?: Partial<Pick<MatchEvent, 'player' | 'x' | 'y' | 'detail'>>,
+  extra?: Partial<Pick<MatchEvent, 'player' | 'playerId' | 'x' | 'y' | 'detail'>>,
 ): MatchEvent {
   const ev: MatchEvent = { t: Math.round(t), kind, teamId };
   if (extra) {
     if (extra.player !== undefined) ev.player = extra.player;
+    if (extra.playerId !== undefined) ev.playerId = extra.playerId;
     if (extra.x !== undefined) ev.x = extra.x;
     if (extra.y !== undefined) ev.y = extra.y;
     if (extra.detail !== undefined) ev.detail = extra.detail;

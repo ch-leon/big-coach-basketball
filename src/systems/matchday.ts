@@ -37,6 +37,7 @@ import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorke
 import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
 import { applyMatchStats, emptyTally, foldEvents, recordMatchAward } from './stats';
+import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
 import { playerRivalContext, rivalSheet } from './rivalRound';
 import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
@@ -155,16 +156,16 @@ export function resumePlayerMatch(): boolean {
  * be held until playback reaches full-time (same no-spoiler rule as the result).
  * Does not touch forfeit / bankruptcy flows.
  */
-function applyMatchInjuries(injuries: readonly MatchInjury[], participantIds: ReadonlySet<string>): string[] {
+function applyMatchInjuries(injuries: readonly MatchInjury[], sheet: TeamSheet): string[] {
   const own = injuries.filter((inj) => inj.teamId === PLAYER_ID);
   if (own.length === 0) return [];
   const state = getState();
   let squad = state.squad;
   const toasts: string[] = [];
+  const actor = matchActors(sheet);
   for (const inj of own) {
-    const idx = squad.findIndex((p) =>
-      participantIds.has(p.id) && (inj.playerId !== undefined ? p.id === inj.playerId : p.name === inj.playerName),
-    );
+    const id = actor({ teamId: inj.teamId, ...(inj.playerId === undefined ? {} : { playerId: inj.playerId }), player: inj.playerName })?.id;
+    const idx = squad.findIndex(p => p.id === id);
     if (idx < 0) continue;
     const cur = squad[idx]!;
     const worn = wornGear(state, cur.id);
@@ -244,7 +245,6 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   // Finals draws still stamp as-is; knockoutWinner favours home (higher seed).
   const ownSheet = fixture.homeId === PLAYER_ID ? home : away;
   const playedIds = (ownSheet.roster ?? []).flatMap((r) => (r.id ? [r.id] : []));
-  const participantIds = new Set([...playedIds, ...(ownSheet.bench ?? []).flatMap((r) => (r.id ? [r.id] : []))]);
   const before = getState();
   const accepted = fixture.competitionId
     ? before.competitions?.instances.find(i => i.id === fixture.competitionId)?.fixtures.find(f => f.id === fixture.id)?.result
@@ -265,8 +265,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     const id = ownSheet.mission?.coverId;
     const cover = id && ownSheet.roster?.find(p => p.id === id);
     if (id && cover) {
-      // A name is not unique, and a substitute can take over his slot.
-      const {tries,tackles,lineBreaks} = foldEvents(sim.events.filter(e => e.playerId === id),ownSheet.clubId).get(cover.name) ?? emptyTally();
+      const {tries,tackles,lineBreaks} = foldEvents(sim.events, ownSheet).get(id) ?? emptyTally();
       missionMatch = {...missionMatch,replacement:{id,name:cover.name,tries,tackles,lineBreaks}};
     }
     recordLeagueMiniMissionMatch(applied, missionMatch);
@@ -277,7 +276,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
   }
   const withAcademy = recordAcademyStart(before, applied, fixture, playedIds);
-  const squad = applyMatchStats(before.squad, sim.events, PLAYER_ID, playedIds, before.season, participantIds);
+  const squad = applyMatchStats(before.squad, sim.events, ownSheet, before.season);
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   // The first actual result carries the receipt through the normal interval
   // checkpoint. A rollback, walkover or forfeit doesn't spend the reunion.
@@ -288,7 +287,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     ...(withAcademy.roguelite !== before.roguelite ? { roguelite: withAcademy.roguelite! } : {}),
     ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before)),
+      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), ownSheet === home ? away : home),
   });
   if (withGrant.money !== withAcademy.money) bus.emit('money:changed', {
     delta: withGrant.money - withAcademy.money, reason: 'Old Boys’ Day wage grant', booked: true, balance: withGrant.money,
@@ -301,7 +300,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     const preparation = ownSheet.rogueliteCards?.preparation;
     const fatigued = applyMatchWeeklyFatigue(getState(), league, playedIds, interchange, preparation);
     // Track actual appearances only once the result has landed. A walkover never comes through this path.
-    const cardWeek = withLastMatch(fatigued, fixture, sim.events, playedIds, participantIds, { season: before.season, week: before.week }).cardWeek!;
+    const cardWeek = withLastMatch(fatigued, fixture, sim.events, ownSheet, { season: before.season, week: before.week }).cardWeek!;
     if (preparation && preparation.season === before.season && cardFor(before, preparation.cardId)
       && samePreparation(preparation, cardWeek.preparation)) {
       cardWeek.history = recordCard(cardWeek, before, preparation.cardId, 'play');
@@ -314,7 +313,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   }
 
   // GitHub #7: engine emits injuries; matchday owns squad mutation + notify.
-  const injuryToasts = applyMatchInjuries(sim.injuries, participantIds);
+  const injuryToasts = applyMatchInjuries(sim.injuries, ownSheet);
   // The rival's injuries land on its own squad (#74), silently.
   const rivalHurt = sim.injuries.filter((i) => i.teamId !== PLAYER_ID && i.playerId);
   if (rivalHurt.length > 0) {
@@ -322,7 +321,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     setState({ league: { ...lg, clubs: injureRivalPlayers(lg.clubs, rivalHurt) } });
   }
   if (structural) {
-    recordMatchAward(sim, fixture.homeId, fixture.awayId);
+    recordMatchAward(sim, home, away);
     if (presentation) bus.emit('match:committed', { fixture, result: sim });
   }
 

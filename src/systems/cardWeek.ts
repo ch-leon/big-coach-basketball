@@ -50,7 +50,8 @@ import { rosterIntervalProblem } from './playerAssignmentCommit';
 import { admitGeneratedPeople, bookPlayerMovement, closeClubSpell, hasFixedRecruitIntake, openClubSpell } from './playerCareer';
 import { buyRefusal, ownsPlay } from './playbook';
 import { appointFeeWaived, ATTACK_COACHES, hireRefusal, newStaffMember, STAFF, STAFF_APPOINTMENT_PRICES, staffWages, type StaffHire } from './staff';
-import { emptyTally, foldEvents } from './stats';
+import { emptyTally, foldEvents } from './matchEventStats';
+import type { MatchSide } from '../sim/matchActors';
 import { PLAYER_ID } from './fixtures';
 import { currentDecree } from './cardBonuses';
 import { needsNominee } from '../data/rogueliteDecrees';
@@ -1179,20 +1180,18 @@ export function expireSeasonDecree(state: GameState): GameState {
 }
 
 /**
- * The last match's impact (#846): a line per player who played (and any bench
- * man who got on the sheet), with his tries, tackles and line breaks. The
- * events name players, so names are matched to ids through the squad.
+ * The last match's impact (#846): tries, tackles and line breaks for starters
+ * and any bench player who recorded one of those events.
  */
 export function lastMatchImpact(
-  squad: readonly Player[], events: readonly MatchEvent[], playedIds: readonly string[], participantIds: ReadonlySet<string>,
+  squad: readonly Player[], events: readonly MatchEvent[], sheet: MatchSide,
   when: { season: number; week: number; opponentName: string },
 ): LastMatchImpact {
-  const byName = foldEvents(events, PLAYER_ID);
-  const played = new Set(playedIds);
+  const byId = foldEvents(events, sheet);
+  const starters = new Set(sheet.roster?.map(p => p.id));
   const rows = squad.flatMap((p) => {
-    if (!participantIds.has(p.id) && !played.has(p.id)) return [];
-    const t = byName.get(p.name) ?? emptyTally();
-    if (!played.has(p.id) && t.tries + t.tackles + t.lineBreaks === 0) return [];
+    const t = byId.get(p.id) ?? emptyTally();
+    if (!starters.has(p.id) && t.tries + t.tackles + t.lineBreaks === 0) return [];
     return [{ playerId: p.id, name: p.name, tries: t.tries, tackles: t.tackles, lineBreaks: t.lineBreaks }];
   });
   return { ...when, rows };
@@ -1201,12 +1200,12 @@ export function lastMatchImpact(
 /** Record the player's match on a card-week career (pure); any other career comes back as it was. */
 export function withLastMatch(
   state: GameState, fixture: Pick<Fixture, 'homeId' | 'awayId'>, events: readonly MatchEvent[],
-  playedIds: readonly string[], participantIds: ReadonlySet<string>, when: { season: number; week: number },
+  sheet: MatchSide, when: { season: number; week: number },
 ): GameState {
   if (!state.cardWeek) return state;
   const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
   const opponentName = state.league.clubs.find((c) => c.id === rivalId)?.name ?? '';
-  const lastMatch = lastMatchImpact(state.squad, events, playedIds, participantIds, { ...when, opponentName });
+  const lastMatch = lastMatchImpact(state.squad, events, sheet, { ...when, opponentName });
   return { ...state, cardWeek: { ...state.cardWeek, lastMatch } };
 }
 

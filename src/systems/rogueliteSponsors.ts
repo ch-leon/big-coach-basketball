@@ -5,6 +5,7 @@ import type { CompetitionFixture, CompetitionInstance } from '../data/competitio
 import { cardFor } from '../data/rogueliteDeck';
 import { LOCAL_DERBY_RIVAL, ROGUELITE_SPONSORS, type RogueliteSponsorId, type SponsorWindow } from '../data/rogueliteSponsors';
 import type { MatchResult, TeamSheet } from '../sim/events';
+import { foldEvents } from './matchEventStats';
 import { isLeagueMatch, ownLeague, ownsFixture, playedResult } from './sponsorFixture';
 
 function qualifies(clubId: string, id: RogueliteSponsorId, f: CompetitionFixture): boolean {
@@ -96,17 +97,12 @@ export function sponsorMatchFacts(state: GameState, fixture: Fixture, sheet: Tea
   }
   if (cardId !== 'acrossThePark' && cardId !== 'benchSpark') return;
   const bench = (sheet.bench ?? []).filter(p => p.id && result.benchPlayed?.includes(p.id));
-  const players = [...(sheet.roster ?? []), ...bench];
-  const scorers = new Set<string>();
-  for (const e of result.events) {
-    if (e.teamId !== state.clubId || e.kind !== 'try' || !e.player) continue;
-    // Event names are the match contract. An ambiguous name proves no scorer.
-    const named = players.filter(p => p.name === e.player);
-    if (named.length === 1 && named[0]!.id) scorers.add(named[0]!.id);
-  }
+  const tally = foldEvents(result.events, sheet);
+  const scorers = new Set([...(sheet.roster ?? []), ...bench].flatMap(p =>
+    p.id !== undefined && (tally.get(p.id)?.tries ?? 0) > 0 ? [p.id] : []));
   return cardId === 'acrossThePark'
     ? { fixtureId, cardId, scorers: scorers.size }
-    : { fixtureId, cardId, benchTry: bench.some(p => scorers.has(p.id!)) };
+    : { fixtureId, cardId, benchTry: bench.some(p => p.id !== undefined && scorers.has(p.id)) };
 }
 
 export function sponsorWindowPossible(state: GameState, deal: SponsorDeal, id: RogueliteSponsorId): boolean {

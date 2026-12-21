@@ -89,6 +89,16 @@ interface PlayedMatch {
   result: MatchResult;
 }
 
+/**
+ * Replay a fixed starting slot's appearance and moments for another player.
+ * Keep the recorded names so a tied player-of-the-match decision reads the same.
+ */
+function replayStarter(home: TeamSheet, result: MatchResult, fromId: string, toId: string): { own: TeamSheet; result: MatchResult } {
+  const roster = home.roster!.map(p => p.id === fromId ? { ...p, id: toId } : p);
+  const events = result.events.map(e => e.teamId === home.clubId && e.playerId === fromId ? { ...e, playerId: toId } : e);
+  return { own: { ...home, roster }, result: { ...result, events } };
+}
+
 interface Year {
   season: number;
   age: number;
@@ -190,14 +200,14 @@ function commonWorkload(seed: number, base: Player): {
       // A controlled healthy starter load. Results are real, but replayed
       // across all cells so development doesn't rewrite match opportunities.
       const result = runMatch(home, away, { seed: matchSeed, injuryRate: 0 });
-      const tally = foldEvents(result.events, home.clubId).get(base.name);
-      const potm = playerOfTheMatch(result, home.clubId, away.clubId);
+      const tally = foldEvents(result.events, home).get(base.id);
+      const potm = playerOfTheMatch(result, home, away);
       played.set(slot, {
         result,
         receipt: {
           slot, seed: matchSeed, kind: trialSlots.has(slot) ? 'trial' : 'regular',
           tries: tally?.tries ?? 0, lineBreaks: tally?.lineBreaks ?? 0,
-          playerOfMatch: potm?.teamId === home.clubId && potm.name === base.name,
+          playerOfMatch: potm?.teamId === home.clubId && potm.playerId === base.id,
         },
       });
     }
@@ -349,15 +359,11 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
         let squad = career.squad.map(p => spendByFocus(trainWeek(p, [], 'balanced', true, { skipXp: awayIds.has(p.id) })));
         const played = matches.get(slot);
         if (played) {
-          // The stand-in takes the away man's place and, for the tape's moments, his name.
           const trip = away?.trip;
-          const awayName = trip ? squad.find(p => p.id === trip.playerId)!.name : '';
-          const swap = <T extends { id?: string }>(p: T): T => (trip && p.id === trip.playerId ? { ...p, id: trip.standIn } : p);
-          const own: TeamSheet = trip ? { ...sheet, roster: sheet.roster!.map(swap), bench: sheet.bench!.map(swap) } : sheet;
-          const named = squad.map(p => (trip && p.id === trip.standIn ? { ...p, name: awayName } : p));
-          const names = new Map(squad.map(p => [p.id, p.name]));
-          squad = applyMatchXp(named, own, played.result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true)
-            .map(p => spendByFocus({ ...p, name: names.get(p.id)! }));
+          const { own, result } = trip
+            ? replayStarter(sheet, played.result, trip.playerId, trip.standIn)
+            : { own: sheet, result: played.result };
+          squad = applyMatchXp(squad, own, result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true).map(p => spendByFocus(p));
         }
         out.xpPoints += shownTotal(squad) - before;
         if (away) out.awayWeeks++;
@@ -456,9 +462,6 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
   const initialOverall = overallRating(base);
   const rows: ProgressionRow[] = [];
   for (const age of AGE_GROUPS) for (const { potential, player: initial } of potentialPlayers(base, age.age, ids)) {
-    // Match XP keys appearance on id and moments on name. Only the focal id
-    // differs in this replay; the result's match names remain a perfect match.
-    const ownSheet = { ...fixture.home, roster: fixture.home.roster!.map(p => p.id === base.id ? { ...p, id: initial.id } : p) };
     for (const { setup, facilities } of setups) {
       let player = initial;
       let weeks = 0;
@@ -475,8 +478,9 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
           checkCeilings(player, initial);
           const played = matches.get(slot);
           if (played) {
-            player = spendByFocus(applyMatchXp([player], ownSheet, played.result,
-              ownSheet.clubId, fixture.away.clubId, facilities, 'balanced', true)[0]!);
+            const { own, result } = replayStarter(fixture.home, played.result, base.id, player.id);
+            player = spendByFocus(applyMatchXp([player], own, result,
+              own.clubId, fixture.away.clubId, facilities, 'balanced', true)[0]!);
             checkCeilings(player, initial);
           }
           if (weeksToFirstLevel === null && (player.level ?? 1) > 1) weeksToFirstLevel = weeks;

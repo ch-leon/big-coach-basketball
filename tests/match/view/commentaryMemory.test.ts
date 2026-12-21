@@ -43,6 +43,35 @@ describe('the match memory', () => {
     expect(isLine(fourth[0], 'memory:many-tries', { player: 'Jarrah Kavanagh', n: 'four' })).toBe(true);
   });
 
+  it('calls a team streak for three namesakes and a double when one actually scores twice', () => {
+    const name = 'Alex King';
+    const c = new Commentator(5, NAMES);
+    expect(extras(c, ev('try', { player: name, playerId: 'a' }), score(4, 0), 1)).toEqual([]);
+    const second = extras(c, ev('try', { player: name, playerId: 'b' }), score(8, 0), 2);
+    expect(isLine(second[0], 'memory:in-a-row', { team: 'Larrikins', n: 'two' })).toBe(true);
+    const third = extras(c, ev('try', { player: name, playerId: 'c' }), score(12, 0), 3);
+    expect(isLine(third[0], 'memory:in-a-row', { team: 'Larrikins', n: 'three' })).toBe(true);
+    const fourth = extras(c, ev('try', { player: name, playerId: 'a' }), score(16, 0), 4);
+    expect(isLine(fourth[0], 'memory:second-try', { player: name })).toBe(true);
+  });
+
+  it('remembers mixed legacy and ID-backed tries only when the match sheet resolves the name', () => {
+    const home = sideSheet('H', { rating: 62 });
+    const away = sideSheet('A', { rating: 58 });
+    const name = 'Alex King';
+    home.roster![0] = { ...home.roster![0]!, id: 'a', name };
+    const c = new Commentator(5, NAMES, { home, away });
+    c.said(ev('try', { player: name }), score(4, 0), 1);
+    const second = extras(c, ev('try', { player: name, playerId: 'a' }), score(8, 0), 2);
+    expect(isLine(second[0], 'memory:second-try', { player: name })).toBe(true);
+
+    home.bench = [{ ...home.roster![0]!, id: 'b' }];
+    const ambiguous = new Commentator(5, NAMES, { home, away });
+    ambiguous.said(ev('try', { player: name }), score(4, 0), 1);
+    const run = extras(ambiguous, ev('try', { player: name, playerId: 'a' }), score(8, 0), 2);
+    expect(isLine(run[0], 'memory:in-a-row', { team: 'Larrikins', n: 'two' })).toBe(true);
+  });
+
   it("does not count another side's player of the same name, or a first try", () => {
     const c = new Commentator(5, NAMES);
     expect(extras(c, ev('try', { player: 'Pat Smith' }), score(4, 0), 1)).toEqual([]);

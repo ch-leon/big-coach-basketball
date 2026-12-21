@@ -852,7 +852,7 @@ describe('last match impact', () => {
       { kind: 'break', teamId: 'player', player: b.name } as MatchEvent,
       { kind: 'try', teamId: 'rival', player: c.name } as MatchEvent,
     ];
-    const impact = lastMatchImpact(s.squad, events, [a.id, b.id, c.id], new Set([a.id, b.id, c.id]), { season: 1, week: 5, opponentName: 'Them' });
+    const impact = lastMatchImpact(s.squad, events, { clubId: 'player', roster: [a, b, c] }, { season: 1, week: 5, opponentName: 'Them' });
     expect(impact.rows).toEqual([
       { playerId: a.id, name: a.name, tries: 1, tackles: 1, lineBreaks: 0 },
       { playerId: b.id, name: b.name, tries: 0, tackles: 1, lineBreaks: 1 },
@@ -1170,10 +1170,18 @@ describe('a League week with the card week on', () => {
       if (hook) registerCardWeekSystem();
       const weeks: string[] = [];
       const matches: string[] = [];
+      const originalMatchShape: string[] = [];
       const original = matchEngine.runMatch;
       const spy = vi.spyOn(matchEngine, 'runMatch').mockImplementation((home, away, options) => {
         const result = original(home, away, options);
-        if (home.clubId === 'player' || away.clubId === 'player') matches.push(JSON.stringify({ home, away, options, result }));
+        if (home.clubId === 'player' || away.clubId === 'player') {
+          matches.push(JSON.stringify({ home, away, options, result }));
+          // Check the historical gameplay hash with only the new actor metadata removed.
+          if (!hook) {
+            const events = result.events.map(({ playerId: _actorId, ...event }) => event);
+            originalMatchShape.push(JSON.stringify({ home, away, options, result: { ...result, events } }));
+          }
+        }
         return result;
       });
       bus.on('week:advanced', () => {
@@ -1187,7 +1195,7 @@ describe('a League week with the card week on', () => {
       expect(weeks).toHaveLength(getState().competitions!.calendar!.slots.length);
       expect(getState().cardWeek).toBeUndefined();
       expect(matches.length).toBeGreaterThan(0);
-      if (!hook) fingerprint = gameplayDigest(matches);
+      if (!hook) fingerprint = gameplayDigest(originalMatchShape);
       const closed = getState();
       if (closed.sacked) return [...weeks, ...matches];
       const leagueId = closed.competitions!.leagueCareer!.accepted!.leagueId;

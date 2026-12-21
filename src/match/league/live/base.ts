@@ -305,7 +305,6 @@ export abstract class LiveBase {
   protected interceptTrait: string | undefined;
   protected events: SimEvent[] = [];
   protected readonly observing: Side | undefined;
-  private readonly coverId: string | undefined;
   /** The exact flight must reach this teammate before an offload counts. */
   protected lessonPass?: {ball:BallState; actorId:string; receiverId:string; side:Side};
   readonly tries: Record<Side, number> = { home: 0, away: 0 };
@@ -365,7 +364,6 @@ export abstract class LiveBase {
 
   constructor(home: TeamSheet, away: TeamSheet, seed: number, opts: LiveOptions = {}) {
     this.observing = home.mission ? 'home' : away.mission ? 'away' : undefined;
-    this.coverId = (home.mission ?? away.mission)?.coverId;
     this.squadFit = { home: styleFit(home.roster ?? []), away: styleFit(away.roster ?? []) };
     this.tightFit = { home: this.squadFit.home.grind, away: this.squadFit.away.grind };
     this.sheetPlays = { home: sheetPlays(home.plays), away: sheetPlays(away.plays) };
@@ -716,9 +714,11 @@ export abstract class LiveBase {
     return this.tick < p.lockUntil;
   }
   protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name' | 'id'>, trait?: string): void {
-    this.events.push({ tick: this.tick, kind, text, ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}), ...(trait ? { trait } : {}) });
-    if (this.coverId && p?.id === this.coverId && p.side === this.observing)
-      this.events[this.events.length-1]!.playerId = p.id;
+    this.events.push({ tick: this.tick, kind, text,
+      ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}),
+      ...(trait ? { trait } : {}),
+      ...(p?.id ? { playerId: p.id } : {}),
+    });
   }
   /** Preserve the approach before lock() zeroes velocity. No contest or random draws here. */
   protected recordMiss(move: 'step' | 'fend', c: Player, d: Player): void {

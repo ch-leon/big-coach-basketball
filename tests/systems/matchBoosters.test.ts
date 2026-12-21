@@ -528,13 +528,21 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   // The club loop and decision track are outside the pinned version's gameplay.
   const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
-  const legacyCareer = { ...career, settings: legacySettings };
+  // Reconstruct the old name-keyed award and event shape for the historical snapshot.
+  const tally = career.potmTally;
+  const counts = { ...tally?.counts };
+  for (const { name, count } of Object.values(tally?.byPlayer ?? {})) counts[name] = (counts[name] ?? 0) + count;
+  const legacyCareer = { ...career, settings: legacySettings,
+    ...(tally ? { potmTally: { season: tally.season, counts } } : {}),
+  };
+  const events = result.events.map(({ playerId: _actorId, ...event }) => event);
+  const legacyMatch = { home: plain.home, away: plain.away, live: plain.live, result: { ...result, events } };
   // Revision 37 combines the on-field separation fix with projected runs and early fullback cover.
   // Revision 41's bigger tank and line-break second wind change both careers and their opening matches.
   // Revision 43 changes both again through goal-line defence.
   // Revision 46 (quick play-the-ball edge, #1630) changes both again (was the revision 43 / BIFF snapshots).
   // Revision 45's rival Gold stars (#1584) change the careers; the opening matches are unchanged.
-  expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
+  expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest(legacyMatch) }).toMatchSnapshot('no cards');
 
   clearMatch();
   const state = await beforeLeagueMatch(seed);

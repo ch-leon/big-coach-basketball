@@ -20,7 +20,8 @@
 import { showCardWeekPlay } from '../league/cardWeekPlay';
 import type { Side, SimEvent } from '../core/snapshot';
 import { TRAITS } from '../../data/traits';
-import type { MatchEvent, MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
+import type { MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
+import { matchActorIdentity, matchActors, matchSideActors } from '../../sim/matchActors';
 import { CALL_LABEL, callIsPenalty, isCoachCall } from '../league/calls';
 import { PLAYS, POSTS_CHARGE_PLAY, playOfDetail, playShortTitle } from '../league/plays';
 import type { Play } from '../../data/plays';
@@ -619,7 +620,7 @@ export class Commentator {
   private readonly memo = {
     score: { home: 0, away: 0 } as Record<Side, number>,
     hasLed: { home: false, away: false } as Record<Side, boolean>,
-    tries: new Map<string, number>(),
+    tries: { home: new Map<string, number>(), away: new Map<string, number>() },
     run: { side: null as Side | null, n: 0 },
     scoredAt: { home: null as number | null, away: null as number | null },
     spellSaid: { home: false, away: false },
@@ -627,6 +628,7 @@ export class Commentator {
     close: null as { margin: number; minute: number } | null,
     minute: NaN,
   };
+  private readonly tryActors: Record<Side, ReturnType<typeof matchSideActors>>;
   private readonly knockout: boolean;
   private readonly matchMinutes: number;
 
@@ -637,6 +639,7 @@ export class Commentator {
     /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
+    this.tryActors = { home: matchSideActors(sheets?.home), away: matchSideActors(sheets?.away) };
     this.knockout = !!opts.knockout;
     this.matchMinutes = opts.matchMinutes ?? 2 * NINES.halfMinutes;
     this.plans = { home: { ...(sheets?.home.tactics ?? DEFAULT_TACTICS) }, away: { ...(sheets?.away.tactics ?? DEFAULT_TACTICS) } };
@@ -737,15 +740,19 @@ export class Commentator {
     // A try: its scorer's count, and the run of tries one side has put together.
     let tryLine: string | null = null;
     if (e.kind === 'try' && e.side) {
-      const n = e.player ? (m.tries.set(`${e.side}:${e.player}`, (m.tries.get(`${e.side}:${e.player}`) ?? 0) + 1), m.tries.get(`${e.side}:${e.player}`)!) : 0;
+      const actor = this.tryActors[e.side](e);
+      const tries = m.tries[e.side];
+      const n = actor ? (tries.get(actor.key) ?? 0) + 1 : 0;
+      if (actor) tries.set(actor.key, n);
       m.run = m.run.side === e.side ? { side: e.side, n: m.run.n + 1 } : { side: e.side, n: 1 };
       const team = this.words[e.side];
-      if (n >= 4) tryLine = 'memory:many-tries';
-      else if (n === 3) tryLine = 'memory:hat-trick';
+      const player = actor?.player;
+      if (player && n >= 4) tryLine = 'memory:many-tries';
+      else if (player && n === 3) tryLine = 'memory:hat-trick';
       else if (lead) tryLine = null;
-      else if (n === 2) tryLine = 'memory:second-try';
+      else if (player && n === 2) tryLine = 'memory:second-try';
       else if (m.run.n >= 2) tryLine = 'memory:in-a-row';
-      if (tryLine) return say(tryLine, { ...(e.player ? { player: e.player } : {}), team, n: countWord(tryLine === 'memory:in-a-row' ? m.run.n : n) });
+      if (tryLine) return say(tryLine, { ...(player ? { player } : {}), team, n: countWord(tryLine === 'memory:in-a-row' ? m.run.n : n) });
     }
     if (lead) {
       const key = this.knockout ? 'memory:lead-final' : lead.back ? 'memory:back-in-front' : 'memory:take-lead';
@@ -920,15 +927,25 @@ export class Commentator {
  * log) so a match always reads the same. First lines first: the report shows as
  * many as fit its card.
  */
-export function summaryLines(result: MatchResult, home: { id: string; name: string }, away: { id: string; name: string }): string[] {
+export function summaryLines(result: MatchResult, home: { id: string; name: string }, away: { id: string; name: string },
+  sheets?: Readonly<Record<Side, TeamSheet>>): string[] {
   const seed = ((result.homeScore + 1) * 73856093) ^ ((result.awayScore + 1) * 19349663) ^ result.events.length;
   const c = new Commentator(seed, { home: home.name, away: away.name });
   const golden = result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
   const out = [c.fullTime({ home: result.homeScore, away: result.awayScore }, golden)];
-  const tries = result.events.filter((e: MatchEvent) => e.kind === 'try');
-  const byPlayer = new Map<string, number>();
-  for (const t of tries) if (t.player) byPlayer.set(t.player, (byPlayer.get(t.player) ?? 0) + 1);
-  const [top, most] = [...byPlayer].reduce<[string, number]>((a, b) => (b[1] > a[1] ? b : a), ['', 0]);
+  const tries = result.events.filter((e) => e.kind === 'try');
+  const actors = sheets && new Map([[home.id, matchActors(sheets.home)], [away.id, matchActors(sheets.away)]]);
+  const byPlayer = new Map<string, { player: string; count: number }>();
+  for (const t of tries) {
+    if (t.teamId !== home.id && t.teamId !== away.id) continue;
+    const actor = matchActorIdentity(t, actors?.get(t.teamId));
+    if (!actor?.player) continue;
+    const key = JSON.stringify([t.teamId, actor.key]);
+    const entry = byPlayer.get(key) ?? { player: actor.player, count: 0 };
+    entry.count++;
+    byPlayer.set(key, entry);
+  }
+  const { player: top, count: most } = [...byPlayer.values()].reduce((a, b) => b.count > a.count ? b : a, { player: '', count: 0 });
   const th = tries.filter((t) => t.teamId === home.id).length;
   const ta = tries.length - th;
   const pick = (key: string, f: LineFill): string | null => fillLine(LINES[key]![variantIndex(LINES[key]!.length, seed, key, 0, 0)]!, f);

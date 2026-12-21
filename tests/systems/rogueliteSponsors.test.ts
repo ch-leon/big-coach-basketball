@@ -168,6 +168,32 @@ describe('Roguelite League sponsor deals', () => {
     expect(settleSponsorFixture(clean, ownLeague(clean)!, { ...first!, status: 'completed' })).toBe(clean);
   });
 
+  it('counts same-name starters and a bench scorer by ID for the match pick', async () => {
+    const state = await career({ startingClub: 'academy' });
+    const across = sign(state, 'acrossThePark');
+    const benchSpark = sign(state, 'benchSpark');
+    const sheet = playerMatchSheet(state, resolveLineup(state.lineup, state.squad), new Set());
+    const [first, second] = sheet.roster!;
+    const [bench] = sheet.bench!;
+    second!.name = first!.name;
+    bench!.name = first!.name;
+    const events = [
+      mkEvent(1, 'try', state.clubId, { player: first!.name, playerId: first!.id! }),
+      mkEvent(2, 'try', state.clubId, { player: first!.name, playerId: first!.id! }),
+      mkEvent(3, 'try', state.clubId, { player: second!.name, playerId: second!.id! }),
+      mkEvent(4, 'try', state.clubId, { player: bench!.name }),
+    ];
+    expect(sponsorMatchFacts(across, games(across)[0]!, sheet, { events, benchPlayed: [bench!.id!] }))
+      .toMatchObject({ scorers: 2 });
+    expect(sponsorMatchFacts(benchSpark, games(benchSpark)[0]!, sheet, { events, benchPlayed: [bench!.id!] }))
+      .toMatchObject({ benchTry: false });
+    events.push(mkEvent(5, 'try', state.clubId, { player: bench!.name, playerId: bench!.id! }));
+    expect(sponsorMatchFacts(benchSpark, games(benchSpark)[0]!, sheet, { events, benchPlayed: [bench!.id!] }))
+      .toMatchObject({ benchTry: true });
+    expect(sponsorMatchFacts(benchSpark, games(benchSpark)[0]!, sheet, { events, benchPlayed: [] }))
+      .toMatchObject({ benchTry: false });
+  });
+
   it('locks the first pair at kick-off, then ends unpaid when an injured half is covered', async () => {
     const signed = sign(await career(), 'steadyHands');
     const [first, second] = games(signed);

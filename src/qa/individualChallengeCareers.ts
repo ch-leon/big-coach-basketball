@@ -296,12 +296,14 @@ function branchReport(run: WeekRun, playerId: string, awardXp: number) {
 
 function checkStayXp(run: WeekRun, stay: ReturnType<typeof branchReport>, player: Player) {
   const { role } = stay.match;
-  const { result, fixture } = run.finished!;
-  const tally = foldEvents(result.events, run.start.clubId).get(player.name);
-  const potm = playerOfTheMatch(result, fixture.homeId, fixture.awayId);
+  const { result } = run.finished!;
+  const { home, away } = run.kickoff!.event;
+  const own = home.clubId === run.start.clubId ? home : away;
+  const tally = foldEvents(result.events, own).get(player.id);
+  const potm = playerOfTheMatch(result, home, away);
   const baseMatchXp = role === 'reserve' ? 0 : (role === 'starter' ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
     + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
-    + (potm?.teamId === run.start.clubId && potm.name === player.name ? PROGRESSION.POTM_XP : 0);
+    + (potm?.teamId === run.start.clubId && potm.playerId === player.id ? PROGRESSION.POTM_XP : 0);
   const multiplier = ageMod(player.age) * traitMult(player) * facilityXpMultiplier(xpBonusFacilities(run.start));
   requireThat(close(stay.development.weeklyXp, PROGRESSION.WEEKLY_XP * injuryMult(player) * multiplier)
     && close(stay.development.matchXp, baseMatchXp * multiplier), 'stay XP did not match weekly training and actual participation');

@@ -204,8 +204,9 @@ describe('what the rest of the game sees', () => {
     expect(commentary.line(back)).toContain('Rhys Vaughan');
     expect(popupFor(bin)).toMatchObject({ word: 'SIN BIN!', big: true, sub: 'VAUGHAN' });
     expect(popupFor(back)).toMatchObject({ word: 'BACK ON' });
-    const tally = foldEvents([ev, { ...ev, kind: 'tackle' }], 'A');
-    expect(tally.get('Rhys Vaughan')).toEqual({ games: 0, tries: 0, tackles: 1, lineBreaks: 0, sinBins: 1 });
+    const sheet = { clubId: 'A', roster: [{ id: 'rhys', name: 'Rhys Vaughan', position: 'prop' as const }] };
+    const tally = foldEvents([ev, { ...ev, kind: 'tackle' }], sheet);
+    expect(tally.get('rhys')).toEqual({ games: 0, tries: 0, tackles: 1, lineBreaks: 0, sinBins: 1 });
     // A binned man is marked down for Player of the Match.
     const tryEv = { ...ev, kind: 'try' as const, player: 'Someone Else' };
     const potm = playerOfTheMatch({ homeScore: 0, awayScore: 4, events: [tryEv, { ...ev, kind: 'try' }, ev] }, 'H', 'A');

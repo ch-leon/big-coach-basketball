@@ -301,7 +301,7 @@ describe('one interval and one canonical fixture finalisation', () => {
     bus.emit('match:finished',{fixture:{...first.fixture,id:'foreign'},result});
     expect(getState().potmTally).toBeUndefined();
     bus.emit('match:finished',{fixture:first.fixture,result}); const watched=structuredClone(getState().potmTally);
-    expect(Object.keys(watched!.counts).length).toBeGreaterThan(0);
+    expect(Object.keys(watched!.byPlayer!).length).toBeGreaterThan(0);
     bus.emit('match:finished',{fixture:first.fixture,result}); expect(getState().potmTally).toEqual(watched); off();
     bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); activate(strong());
     const offHeadless=initMatchReport(); systems(); advanceWeeks(1);

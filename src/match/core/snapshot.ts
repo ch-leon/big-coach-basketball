@@ -244,6 +244,7 @@ export const GROUND_PICKUP_TICKS = 6;
 
 /** Something that happened on this tick, for the lab log / commentary. */
 export interface SimEvent {
+  /** The actor's sheet ID as it was when the event happened. */
   playerId?: string;
   /** Resolved at the contest or actual catch, before a substitute can take the slot. */
   missionPlay?: import('../../sim/events').MissionPlay;

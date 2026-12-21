@@ -59,6 +59,31 @@ describe('match report (N9.5)', () => {
     expect(line.match(/\d+'/g)).toHaveLength(4);
   });
 
+  it('joins a legacy try to its player’s ID only with a unique same-side sheet match', () => {
+    const home = sheet(fixture.homeId, 'Home');
+    const away = sheet(fixture.awayId, 'Away');
+    const name = 'Alex King';
+    home.roster![0] = { ...home.roster![0]!, id: 'a', name };
+    away.roster![0] = { ...away.roster![0]!, id: 'a', name };
+    const played: MatchResult = { ...result, homeScore: 8, awayScore: 4, events: [
+      { t: 2, kind: 'try', teamId: home.clubId, player: name },
+      { t: 3, kind: 'try', teamId: away.clubId, player: name, playerId: 'a' },
+      { t: 4, kind: 'try', teamId: home.clubId, player: name, playerId: 'a' },
+    ] };
+    const historical = buildMatchReport(played, fixture, names, null);
+    expect(historical.home.tries).toEqual([{ name, marks: ["2'"] }, { name, marks: ["4'"] }]);
+    expect(historical.summary.join(' ')).not.toContain(name);
+    const resolved = buildMatchReport(played, fixture, names, null, [], undefined, undefined, { home, away });
+    expect(resolved.home.tries).toEqual([{ name, marks: ["2'", "4'"] }]);
+    expect(resolved.away.tries).toEqual([{ name, marks: ["3'"] }]);
+    expect(resolved.summary.join(' ')).toContain(name);
+
+    home.bench = [{ ...home.roster![0]!, id: 'b' }];
+    const ambiguous = buildMatchReport(played, fixture, names, null, [], undefined, undefined, { home, away });
+    expect(ambiguous.home.tries).toEqual(historical.home.tries);
+    expect(ambiguous.summary.join(' ')).not.toContain(name);
+  });
+
   it('isolates right-to-left try-scorer names from their minutes and the goal tally (#624)', () => {
     const name = 'محمد بن عبد الرحمن';
     const evt = (t: number, kind: MatchEvent['kind'], player: string, detail?: string): MatchEvent =>

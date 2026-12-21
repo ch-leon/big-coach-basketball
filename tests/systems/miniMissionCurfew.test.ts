@@ -245,23 +245,28 @@ describe('Earn the jumper back (#1361)', () => {
     expect(migrateState(clone(next.state)).ok).toBe(true);
   },15000);
 
-  it('saves only the actual replacement’s match when the bench step lands', async () => {
+  it.each([false, true])('saves only the actual replacement’s match on the bench step (namesake: %s)', async (namesake) => {
     await drawCurfew();
     startCurfew();
     const {slot} = active().curfew!;
     playSlot();
     pick({kind:'bench',index:0});
-    const id = getState().lineup.starters[slot]!;
+    const { lineup, squad } = getState();
+    const id = lineup.starters[slot]!;
+    const name = squad.find(p => p.id === id)!.name;
+    const otherId = lineup.starters.find(p => p && p !== id)!;
+    if (namesake) setState({ squad: squad.map(p => p.id === otherId ? { ...p, name } : p) });
     const {home,away,fixture,live,own} = kickOff();
-    const name = own.roster!.find(p => p.id === id)!.name;
+    expect(own.mission?.coverId).toBe(id);
     const result = runMatch(home,away,live);
     const moment = {t:1,player:name,teamId:own.clubId};
-    result.events = [{...moment,kind:'try',playerId:id},{...moment,kind:'tackle',playerId:id},
-      {...moment,kind:'big-hit',playerId:id},{...moment,kind:'break',playerId:'someone-else'},
-      {...moment,kind:'break',teamId:'opponents',playerId:id}];
+    result.events = [{...moment,kind:'try',playerId:id},{...moment,kind:'try'},
+      {...moment,kind:'tackle',playerId:id},{...moment,kind:'big-hit',playerId:id},
+      {...moment,kind:'break',playerId:otherId},{...moment,kind:'break',playerId:'someone-else'},
+      {...moment,kind:'break',teamId:'opponents',playerId:id},{...moment,kind:'break',teamId:'opponents'}];
     bus.emit('match:finished',{fixture,result});
     const s = reload();
-    expect(active().curfew!.replacement).toEqual({id,name,tackles:2,tries:1,lineBreaks:0});
+    expect(active().curfew!.replacement).toEqual({id,name,tackles:2,tries:namesake ? 1 : 2,lineBreaks:0});
     const bad = clone(s);
     bad.miniMissions.active!.curfew!.replacement!.id = kid().id;
     expect(migrateState(bad).ok).toBe(false);

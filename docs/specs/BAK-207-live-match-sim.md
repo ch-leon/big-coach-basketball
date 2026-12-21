@@ -105,7 +105,11 @@ Every transition is a thing that physically happens on the field; nothing is imp
 - `runMatch(home, away, opts): MatchResult` — the **same `MatchResult` shape** as today
   (score, events, stats, weather, momentum, injuries), so season, ladder, player stats,
   overlay and score banners keep working unchanged. `MatchEvent`s are emitted from the
-  sim as they happen (with real `x`/`y`).
+  sim as they happen (with real `x`/`y`). Player events carry the acting team's
+  ID and the player's sheet ID when available. Career stats and rewards resolve
+  legacy name-only events against a unique name on that team's kickoff sheet.
+  Interchange players earn their event stats, and only starters add a game to
+  their career and season tallies. [#1682](https://github.com/ch-leon/nrl-sim/issues/1682)
 - **Headless mode:** the same sim run to completion without a view, for AI-vs-AI fixtures
   and balancing. Target **< 100 ms per match** (≈ 7,000 ticks × 18 agents). *A real
   2 × 9:00 match is 21,600 ticks, about 650 ms today; see §5.1 decision 5.* *Phase 3, first

@@ -9,8 +9,9 @@
 import { SPECIALS_BY_ID, TRAIT_LINES, specialLine } from '../../data/specials';
 import { TRAITS, ROMAN, traitOfLabel, type TraitLevel } from '../../data/traits';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
-import type { MatchResult, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
-import { sheetEntry, sheetPortrait } from '../../match/view/specialCard';
+import type { MatchResult, RosterEntry, SpecialRecord, TeamSheet, TraitCredit, WhatWon } from '../../sim/events';
+import { matchActors, matchSideActors } from '../../sim/matchActors';
+import { sheetPortrait } from '../../match/view/specialCard';
 import { surnameOf } from '../../match/view/popups';
 import { cyrb53 } from '../../utils/hash';
 import { PLAYER_ID } from '../../systems/fixtures';
@@ -26,6 +27,7 @@ export interface WonRow {
   side: Side;
   /** The player's name as the sheet has it. */
   name: string;
+  playerId?: string;
   /** "Posts charge", for a special. */
   move?: string;
   /** The trait and its level as the sim announced it: "Wrecking Ball II". */
@@ -61,12 +63,17 @@ const NEUTRAL: readonly [string, string] = ['#3a4660', '#1d2538'];
 /** A stable number for choosing Mick's line: the same record picks the same line on every build of the report. */
 const pickOf = (...parts: string[]): number => parseInt(cyrb53(parts.join('|')).slice(0, 8), 16);
 
-function look(ctx: WonItContext, side: Side, mine: Side, name: string): Pick<WonRow, 'colors' | 'face'> {
+function look(ctx: WonItContext, side: Side, mine: Side, actor: RosterEntry | undefined): Pick<WonRow, 'colors' | 'face'> {
   const sheet = ctx.sheets?.[side];
   return {
     colors: sheet?.colors ?? (side === mine ? DEFAULT_PLAYER_COLORS : NEUTRAL),
-    face: sheet ? sheetPortrait(sheet, undefined, name) : '',
+    face: sheet && actor ? sheetPortrait(sheet, actor.id, actor.name) : '',
   };
+}
+
+function sheetActor(ctx: WonItContext, side: Side, event: Pick<SpecialRecord, 'player' | 'playerId'>): RosterEntry | undefined {
+  const sheet = ctx.sheets?.[side];
+  return sheet && matchActors(sheet)({ ...event, teamId: ctx.ids[side] });
 }
 
 /** One special that came off for `side`: the coach's call first, then whichever fired first. One row, not one per firing. */
@@ -75,23 +82,31 @@ function specialRow(w: WhatWon, side: Side, mine: Side, ctx: WonItContext, cost:
   const s: SpecialRecord | undefined = off.find((x) => x.byCoach) ?? off[0];
   if (!s) return null;
   const def = SPECIALS_BY_ID[s.special];
-  const level = (ctx.sheets && sheetEntry(ctx.sheets[side], undefined, s.player)?.traits?.find((t) => t.id === def.trait)?.level) || def.minLevel;
+  const actor = sheetActor(ctx, side, s);
+  const playerId = s.playerId ?? actor?.id;
+  const level = actor?.traits?.find((t) => t.id === def.trait)?.level ?? def.minLevel;
   const who = cost ? 'Came off' : s.byCoach ? 'Came off · your call' : 'Came off · called it himself';
   return {
-    kind: 'special', side, name: s.player, move: def.name,
+    kind: 'special', side, name: s.player, ...(playerId === undefined ? {} : { playerId }), move: def.name,
     trait: `${TRAITS[def.trait].name} ${ROMAN[level as TraitLevel]}`, level: level as TraitLevel,
     verdict: who,
     line: specialLine(cost ? def.lines.cost : def.lines.cameOff, surnameOf(s.player), pickOf(side, s.player, s.special)),
-    ...look(ctx, side, mine, s.player),
+    ...look(ctx, side, mine, actor),
   };
 }
 
 /** The player's side's trait with the most credited events; the earlier on a tie. Not one already shown as a special. */
 const topTrait: Source = (w, mine, ctx, shown) => {
-  const taken = new Set(shown.filter((r) => r.kind === 'special').map((r) => `${r.name}|${traitOfLabel(r.trait)?.id}`));
+  const identify = matchSideActors(ctx.sheets?.[mine]);
+  const taken = new Set(shown.flatMap(r => {
+    const actor = identify({ player: r.name, playerId: r.playerId });
+    return r.kind === 'special' && actor ? [JSON.stringify([actor.key, traitOfLabel(r.trait)?.id])] : [];
+  }));
   let best: TraitCredit | null = null;
   for (const c of w.traits) {
-    if (c.side !== mine || taken.has(`${c.player}|${traitOfLabel(c.trait)?.id}`)) continue;
+    if (c.side !== mine) continue;
+    const actor = identify(c);
+    if (actor && taken.has(JSON.stringify([actor.key, traitOfLabel(c.trait)?.id]))) continue;
     if (!best || c.count > best.count) best = c;
   }
   const t = best && traitOfLabel(best.trait);
@@ -101,7 +116,7 @@ const topTrait: Source = (w, mine, ctx, shown) => {
     kind: 'trait', side: mine, name: best.player, trait: best.trait, level: t.level,
     verdict: best.count === 1 ? 'Fired once' : `Fired ${best.count} times`,
     line: pool?.length ? specialLine(pool, surnameOf(best.player), pickOf(mine, best.player, best.trait)) : '',
-    ...look(ctx, mine, mine, best.player),
+    ...look(ctx, mine, mine, sheetActor(ctx, mine, best)),
   };
 };
 

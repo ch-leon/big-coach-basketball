@@ -33,6 +33,22 @@ describe('WhatWonTally', () => {
     });
   });
 
+  it('keeps same-side namesakes’ traits and special outcomes with their exact player IDs', () => {
+    const t = new WhatWonTally();
+    t.note(ev('signature-play', { playerId: 'a', detail: 'posts-charge:coach' }));
+    t.note(ev('signature-play', { playerId: 'b', detail: 'posts-charge' }));
+    t.note({ tick: 2, kind: 'signature-success', text: '', side: 'home', playerId: 'a', detail: 'posts-charge' });
+    t.note(ev('break-tackle', { playerId: 'a', trait: 'Wrecking Ball II' }));
+    t.note(ev('break-tackle', { playerId: 'b', trait: 'Wrecking Ball II' }));
+    t.note(ev('break-tackle', { playerId: 'b', trait: 'Wrecking Ball II' }));
+    expect(t.result()!.specials.map(({ playerId, cameOff }) => [playerId, cameOff])).toEqual([
+      ['a', true], ['b', false],
+    ]);
+    expect(t.result()!.traits.map(({ playerId, count }) => [playerId, count])).toEqual([
+      ['a', 1], ['b', 2],
+    ]);
+  });
+
   it('is absent when nothing fired', () => {
     const t = new WhatWonTally();
     t.note(ev('tackle'));
