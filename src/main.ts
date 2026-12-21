@@ -240,7 +240,18 @@ async function boot(): Promise<void> {
       continue;
     }
     if (choice.mode === 'continue' && loaded.status === 'ok') {
-      await preparePack(loaded.state.pack ?? 'au');
+      if (loaded.state.pack === 'uk') {
+        try { await preparePack('uk'); }
+        catch {
+          loading.remove();
+          releaseSlotWriterSession();
+          choice = await showTitleFlow(uiRoot, {
+            retrySlot: getActiveSlot(),
+            message: 'The UK league pack could not load. Reconnect to the internet, reload, then choose this career again.',
+          });
+          continue;
+        }
+      }
       // #1014: a gear sponsor signed before its item existed hands it over now, with a News line.
       const kitted = handOverSignedSponsorGear(loaded.state);
       loadState(kitted.state);

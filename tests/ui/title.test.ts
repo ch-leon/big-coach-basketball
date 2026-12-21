@@ -23,7 +23,7 @@ import { leagueSlotState } from '../helpers/leagueSlot';
 import * as board from '../../src/systems/board';
 import { __setLabs, setExperiment } from '../../src/labs/flags';
 import { closeModal, getRoot } from '../../src/ui/dom';
-import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { unlockDevSettings } from '../labs/unlock';
 
 describe('the build label (#350 T1)', () => {
@@ -614,6 +614,64 @@ describe('the save slots (SuperCOOKED 11)', () => {
     void showTitleFlow(root as unknown as HTMLElement);
     expect(root.querySelector('[data-nrl-slot-1]')!.hasAttribute('data-last')).toBe(true);
     expect(root.querySelector('[data-nrl-continue-1]')!.textContent).toBe('Continue ▸');
+  });
+});
+
+describe('retry after a missing UK pack (#1690)', () => {
+  const message = 'Reconnect to the internet, reload, then choose this career again.';
+  const recovery = { retrySlot: 1, message };
+  const ukCareer = () => prepareLeagueCareer({ pack: 'uk', clubName: 'UK career', seed: 819 });
+
+  beforeEach(() => { stubLocalStorage(); stubDocument(); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('offers a reload on the affected slot and keeps Continue available elsewhere', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    writeSlot(1, await ukCareer());
+    writeSlot(2, await leagueSlotState('Other career'));
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
+    const notice = root.querySelector('[data-nrl-slot-1]')!.querySelector('[role="alert"]')!;
+    expect(notice.textContent).toBe(message);
+    expect(root.querySelector('[data-nrl-slot-2]')!.querySelector('[role="alert"]')).toBeNull();
+    const retry = root.querySelector('[data-nrl-continue-1]')!;
+    expect(retry.textContent).toBe('Reload to retry');
+    retry.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    root.querySelector('[data-nrl-continue-2]')!.click();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'Other career' } });
+  });
+
+  it('omits the retry notice if the slot holds an AU career when the title renders', async () => {
+    writeSlot(1, await leagueSlotState('AU replacement'));
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
+    expect(root.querySelector('[data-nrl-slot-1]')!.querySelector('[role="alert"]')).toBeNull();
+    root.querySelector('[data-nrl-continue-1]')!.click();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'AU replacement' } });
+  });
+
+  it('continues a replacement saved while the retry card is visible', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    const replacement = await leagueSlotState('AU replacement');
+    writeSlot(1, await ukCareer());
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
+    const retry = root.querySelector('[data-nrl-continue-1]')!;
+    expect(retry.textContent).toBe('Reload to retry');
+    localStorage.setItem(slotKey(1), JSON.stringify(replacement));
+    const reads = vi.spyOn(localStorage, 'getItem');
+    retry.click();
+    expect(reload).not.toHaveBeenCalled();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(reads).toHaveBeenCalledWith(slotKey(1));
+    expect(reads).not.toHaveBeenCalledWith(slotKey(2));
+    expect(reads).not.toHaveBeenCalledWith(slotKey(3));
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'AU replacement' } });
   });
 });
 

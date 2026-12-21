@@ -194,6 +194,25 @@ export default defineConfig(({ command }) => ({
         // The iOS app's Capacitor chunks (named in build.rollupOptions above) load only
         // in the iOS app, which has no service worker, so the web precache stays as it was.
         globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],
+        runtimeCaching: [{
+          // Keep the URL hash so a new build can only load its own pack.
+          urlPattern: ({ sameOrigin, url, request }) => {
+            const assets = new URL('assets/', self.location.href).pathname;
+            return sameOrigin && !url.search && (!request.destination || request.destination === 'script')
+              && url.pathname.startsWith(assets) && /^uk-[\w-]+\.js$/.test(url.pathname.slice(assets.length));
+          },
+          handler: 'CacheFirst',
+          options: {
+            cacheName: `nrl-uk-pack-${base}`,
+            expiration: { maxEntries: 4 },
+            plugins: [{
+              // Some hosts answer a missing chunk with the HTML shell and a 200.
+              cacheWillUpdate: async ({ response }) => response.status === 200 && !response.redirected
+                && /^(?:text|application)\/(?:java|ecma)script\b/i.test(response.headers.get('content-type') ?? '')
+                ? response : null,
+            }],
+          },
+        }],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },
       devOptions: { enabled: false },
