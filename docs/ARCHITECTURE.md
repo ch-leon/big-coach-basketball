@@ -512,9 +512,10 @@ tick) lets a match killed mid-way resume within 2 seconds of match time; Save & 
 parks the match. Tap [**Resume match**](../src/ui/hud.ts) to continue. A held week is never written to the save.
 Export during a hold writes this week's week-start save plus the live-match record,
 never the half-ticked week, and refuses when that save is missing or from another week
-(`downloadSave`). Deleting the slot, starting a new game in it, or importing over it
-drops the record (`deleteSlot`, `main.ts`, `installImportedSave`), so the next game
-never resumes the old match.
+(`downloadSave`). Deleting the slot or starting a new game in it drops the record.
+A successful import installs the file's record or clears the slot's record when
+the file has no match. The outgoing career loses permission to write to that slot,
+including during a queued kick-off. The page keeps its slot lease until it exits.
 
 Live-match compatibility (#524) is separate from career `SAVE_VERSION`
 and the build SHA. `systems/matchEngineIdentity.ts` owns the explicit revision:

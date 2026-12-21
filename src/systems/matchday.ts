@@ -19,11 +19,11 @@ import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training'
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
-import { getState, setState, stateInstallation, type Fixture, type GameState, type RivalClub } from '../core/state';
+import { getState, setState, type Fixture, type GameState, type RivalClub } from '../core/state';
 import { miniMissionKickoff, type MiniMissionMatch } from './miniMissions/facts';
 import { firstLessonUses, lessonFixture } from './miniMissions/evidence';
 import { recordLeagueLessonUses, recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
-import { belongsToFixture, clearLiveMatch, liveMatchSameRules, readLiveMatch, writeLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
+import { belongsToFixture, liveMatchSameRules, openLiveMatchWriter, readLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
 import { NINES } from '../match/league/rules';
 import { FORFEIT_SCORE, SEASON_ROUNDS, difficultyMultipliers } from '../config';
@@ -72,6 +72,7 @@ interface ParkedMatch {
   away: TeamSheet;
   live: LiveMatchData;
   record: LiveMatchRecord;
+  writer: ReturnType<typeof openLiveMatchWriter>;
   restartExplained: boolean;
 }
 let parked: ParkedMatch | null = null;
@@ -86,7 +87,7 @@ function emitMatchStarted({ fixture, home, away, live, release }: ParkedMatch, r
  * and leave the held week with nothing that will release it.
  */
 export function playerMatchPending(): boolean {
-  return parked !== null && weekHeld() && parked.release.current();
+  return parked !== null && parked.writer.current() && weekHeld() && parked.release.current();
 }
 
 /** Said once per incompatible fixture, through the existing match toast lane. */
@@ -103,7 +104,7 @@ function explainRestart(): void {
  * An incompatible record starts again at kick-off.
  */
 export function resumePlayerMatch(): boolean {
-  if (!parked || !weekHeld() || !parked.release.current()) return false;
+  if (!parked || !playerMatchPending()) return false;
   const rec = readLiveMatch();
   const live = parked.live;
   // Prefer the stored record (a kill, or a write newer than this page). A missing
@@ -127,7 +128,7 @@ export function resumePlayerMatch(): boolean {
       Object.assign(parked.record, restarted);
       delete parked.record.controls;
       delete parked.record.playbackSpeed;
-      writeLiveMatch(restarted);
+      parked.writer.write(restarted);
       if (!parked.restartExplained) explainRestart();
       parked.restartExplained = true;
     } else {
@@ -459,6 +460,7 @@ export function registerPlayerMatchSystem(): void {
     // what the player watched (and called).
     if (!ctx.fastForward && ctx.hold) {
       const release = ctx.hold();
+      const writer = openLiveMatchWriter();
       const record: LiveMatchRecord = {
         season: state.season, week: state.week, round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, seed,
         calls: resumed ? [...resumed.calls] : [],
@@ -472,11 +474,9 @@ export function registerPlayerMatchSystem(): void {
       if (scuffles) record.scuffles = structuredClone(scuffles);
       if (state.cardWeek) record.sheets = { home, away };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
-      if (release.checkpointed) {
-        const installation = stateInstallation();
-        bus.bindLeaguePlayback(fixture, () => stateInstallation() === installation);
-      }
+      if (release.checkpointed) bus.bindLeaguePlayback(fixture, writer.current);
       const off = bus.on('match:finished', ({ fixture: done, result }) => {
+        if (!writer.current()) { off(); return; }
         if (!release.current()) {off(); release(); return;}
         // This is an in-process playback handoff: echo the actual kick-off
         // object. Durable IDs can repeat after a fresh same-profile career.
@@ -488,9 +488,9 @@ export function registerPlayerMatchSystem(): void {
           catch (error) { release.fail(error); return; }
           // A grouped rival hold may still fail. Retire the match only after the
           // complete interval for this installation reaches durable storage.
-          release(() => clearLiveMatch());
+          release(writer.clear);
         } else {
-          clearLiveMatch();
+          writer.clear();
           applyPlayerResult(fixture, home, away, result, missionMatch, true)();
           release();
         }
@@ -517,7 +517,7 @@ export function registerPlayerMatchSystem(): void {
       // Keep the tick on the parked match too, so Resume still has it if the
       // stored record is later missing or unreadable.
       live.onProgress = (calls, tick, plans, controls = [], playbackSpeed = live.playbackSpeed) => {
-        if (!release.current()) return false;
+        if (!writer.current() || !release.current()) return false;
         const progress = { ...record, calls: [...calls], plans: [...plans], tick };
         if (playbackSpeed !== undefined) progress.playbackSpeed = playbackSpeed;
         if (controls.length) {
@@ -527,15 +527,15 @@ export function registerPlayerMatchSystem(): void {
           delete progress.controls;
           delete live.controls;
         }
-        const wrote = writeLiveMatch(progress);
+        const wrote = writer.write(progress);
         if (wrote) {
           if (tick > 0) live.resumeAt = tick;
           if (playbackSpeed !== undefined) live.playbackSpeed = playbackSpeed;
         }
         return wrote;
       };
-      parked = { release, fixture, home, away, live, record, restartExplained: stale };
-      writeLiveMatch(record);
+      parked = { release, fixture, home, away, live, record, writer, restartExplained: stale };
+      writer.write(record);
       // Replacing the sidecar is safe only after construction and the hold above.
       if (stale) explainRestart();
       // The saved live record also identifies a restart at tick zero.
