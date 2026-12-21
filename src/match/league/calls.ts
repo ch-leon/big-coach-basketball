@@ -52,11 +52,6 @@ export function isSpecialsHold(v: unknown): v is SpecialsHold {
   return v === 'specials-held' || v === 'specials-auto';
 }
 
-/** A player's special (specials.md): its own channel, neither of the set's calls; it takes the set's play. */
-export function callIsSpecial(c: CoachCall): boolean {
-  return c === 'special';
-}
-
 /** A call made at a tick: a match is { seed, sheets, calls[] }. */
 export interface CallInput {
   tick: number;

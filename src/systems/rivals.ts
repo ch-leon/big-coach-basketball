@@ -73,8 +73,6 @@ export const RIVAL_NOTABLE_ABOVE_TARGET = 6;
 export const RIVAL_NOTABLE_SHARE = 0.2;
 /** First-graders are generated around the club strength; depth players this far below. */
 export const RIVAL_DEPTH_GAP = 8;
-/** Juniors arrive this far below their anchor, then develop (about +14 by their mid-twenties). */
-export const RIVAL_JUNIOR_GAP = 14;
 /**
  * League level juniors are anchored to: halfway between the club's strength and
  * this, so each generation pulls a club back toward the middle of the league.

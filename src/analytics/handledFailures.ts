@@ -28,7 +28,6 @@ export const HANDLED_CODES = {
   probe: ['synthetic_probe'],
 } as const satisfies Record<string, readonly string[]>;
 export type HandledOperation = keyof typeof HANDLED_CODES;
-export type HandledCode<O extends HandledOperation = HandledOperation> = (typeof HANDLED_CODES)[O][number];
 export interface HandledFailure { operation: HandledOperation; code: string }
 
 export function isHandledFailure(operation: unknown, code: unknown): operation is HandledOperation {

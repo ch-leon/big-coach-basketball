@@ -34,7 +34,6 @@ export const CROWD_FRAMES: readonly CrowdFrame[] = [0, 1, 2, 3, 4, 5];
  * clap, 8 standing.
  */
 export type CrowdPose = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-export const CROWD_POSES: readonly CrowdPose[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 /** The frame each pose shows. */
 export const POSE_FRAME: Record<CrowdPose, CrowdFrame> = { 0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 0 };
 /** Pixels a pose lifts the whole figure off its seat (negative: slumped into it). */

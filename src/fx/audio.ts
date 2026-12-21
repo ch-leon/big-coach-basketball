@@ -1406,11 +1406,6 @@ export function openTitleSettings(onRemove?: () => void, onArchiveDelete?: () =>
   openModal(content, { ...SETTINGS_MODAL, ...(onRemove ? { onRemove } : {}) });
 }
 
-/** A Settings status line: "Sound on", "Muted". */
-export function soundStatus(settings: Pick<GameState['settings'], 'muted' | 'volume'>): string {
-  return settings.muted || clampVolume(settings.volume) === 0 ? 'Muted' : 'Sound on';
-}
-
 /** Inject the small popup-specific stylesheet once. */
 function ensureAudioStyles(): void {
   if (typeof document === 'undefined') return;
