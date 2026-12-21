@@ -2,7 +2,7 @@ import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
+import { BASE, enableCardWeek, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -191,10 +191,7 @@ async function startMickPreset(page, preset) {
   // preset roster remains comparable when the coach returns from a fixture.
   const matchPick = page.locator('[data-card-pick]');
   await page.addLocatorHandler(matchPick, () => matchPick.locator('.nrl-screen-x').tap());
-  await page.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-  });
+  await page.addInitScript(enableCardWeek);
   await page.goto(BASE);
   await setupStep(page);
   await page.locator('[data-nrl-roguelite]').check();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, setupStep } from '../common.mjs';
+import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, confirmStartingLeague, log, openNav, setupStep } from '../common.mjs';
 
 const REVIEW = '.nrl-card-play-review';
 const CONFIRM = '[data-card-confirm]';
@@ -54,10 +54,7 @@ export async function runCardPlayReview(browser, url = BASE) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
-    await context.addInitScript(() => {
-      localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-      localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-    });
+    await context.addInitScript(enableCardWeek);
     await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
     await page.goto(url);
     await setupStep(page);

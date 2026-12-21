@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep, toGrounds } from '../common.mjs';
+import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep, toGrounds } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
 const IN_PLAY = '[data-cards-screen]';
@@ -599,10 +599,7 @@ export async function runCardWeek(browser) {
   const ctx = await browser.newContext({
     viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, reducedMotion: 'reduce', hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
-  await ctx.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-  });
+  await ctx.addInitScript(enableCardWeek);
   await ctx.addInitScript(buildListView); // the blueprint check reads the List rows
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  BASE, IPHONE_UA, OUT_ROOT, advanceToMatch, confirmStartingLeague,
+  BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, advanceToMatch, confirmStartingLeague,
   leaveFullTimeForClub, log, openNav, setupStep, skipFromPill,
 } from '../common.mjs';
 
@@ -62,10 +62,7 @@ export async function runLastMatchImpact(browser) {
     viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
     userAgent: IPHONE_UA, reducedMotion: 'reduce',
   });
-  await context.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-  });
+  await context.addInitScript(enableCardWeek);
   const page = await context.newPage();
   try {
     await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep, toGrounds } from '../common.mjs';
+import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, confirmStartingLeague, openNav, setupStep, toGrounds } from '../common.mjs';
 
 export async function runCardTray(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-tray');
@@ -10,10 +10,7 @@ export async function runCardTray(browser) {
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
     isMobile: true, hasTouch: true, userAgent: IPHONE_UA, reducedMotion: 'reduce',
   });
-  await context.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-  });
+  await context.addInitScript(enableCardWeek);
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   const tray = page.locator('[data-card-tray]');

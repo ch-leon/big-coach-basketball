@@ -2,6 +2,12 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
 
+// Playwright serializes this function into a fresh page, so keep it self-contained.
+export function enableCardWeek() {
+  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+  localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+}
+
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
  * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
