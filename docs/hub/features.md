@@ -91,6 +91,7 @@ What's in the game, with the PR that added each.
 - **Reachable building goals.** The board now counts buildings you can afford and fit on the grounds. A full club won’t be asked to build a thirteenth facility. ([PR #1687](https://github.com/ch-leon/nrl-sim/pull/1687))
 - **Your first five League games.** A fresh Local or Academy Roguelite club tracks the opening five official League results. Five wins earns Perfect start. The season continues regardless of the result. [#1278](https://github.com/ch-leon/nrl-sim/issues/1278)
 
+- **Advancing with an injured squad.** If a player will recover by kickoff, advancing several weeks now counts them before warning you about a forfeit. ([PR #1688](https://github.com/ch-leon/nrl-sim/pull/1688))
 - **Clearer Decree requirements.** If squad availability changes before adoption, One Last Dance and Super Sub explain the age or bench requirement before you try to nominate a player. [#1304](https://github.com/ch-leon/nrl-sim/issues/1304)
 
 - **Updating with two clubs open.** Reloading a new version in one tab leaves the other tab’s match running. You can update that tab after full time. ([PR #1694](https://github.com/ch-leon/nrl-sim/pull/1694))

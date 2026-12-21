@@ -19,7 +19,8 @@ import { getState, stateInstallation, type GameState } from './state';
 import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward, type TickTaskScheduler } from './time';
 import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { projectCampDeparture } from '../systems/playerAssignments';
+import { departForCamp } from '../systems/playerAssignments';
+import { kickoffSquad } from '../systems/kickoffFitness';
 import { lineupAbsences } from '../systems/playerAvailability';
 import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
 import { getCurrentFixture, PLAYER_ID } from '../systems/fixtures';
@@ -189,11 +190,11 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
       const closing = closingEventOpportunities(before, 1, acknowledgedEvents);
       if (closing.length) return { weeksPlayed, stop: { kind: 'event-deadline', text: closingText(closing) } };
 
-      // Forfeit risk is checked before the tick, the only point it can be avoided.
-      const camp = before.competitions?.assignments?.find(r => r.season === before.season && r.clubId === before.clubId && r.status === 'booked' && r.rules.departureWeek === before.week);
-      const absent = lineupAbsences(before);
+      // Project departure and medical recovery in tick order. Suspensions still apply at kickoff.
+      const projected = departForCamp(before);
+      const absent = lineupAbsences(projected);
       const pre = forfeitRisk({
-        fitCount: camp?.booking ? projectCampDeparture(before,camp.booking).fitCount : fitSquadCount(before.squad.filter(p=>!absent.has(p.id))),
+        fitCount: fitSquadCount(kickoffSquad(projected).filter(p => !absent.has(p.id))),
         playerFixturePending: playerFixturePending(),
       });
       if (pre) return { weeksPlayed, stop: pre };
