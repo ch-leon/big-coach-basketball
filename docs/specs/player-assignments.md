@@ -215,6 +215,6 @@ that evidence with the actual new assignment paths before enabling the offer.
 - Native and hosted phone/desktop flows and enlarged text; actual club play while
   the participant is absent, then visible return and an unchanged saved reward
   after reopening/reload. Label controlled outcomes separately.
-- Different-tool Claude review at the design and implementation checkpoints,
+- Independent review under [AGENTS.md](../../AGENTS.md#development-process) at the design and implementation checkpoints,
   required PR CI/WebKit and full QA, then public-build verification and maintained
   evidence in the repository under the existing delivery process.

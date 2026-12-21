@@ -351,7 +351,7 @@ npm run build
 
 - [ ] Run the existing appropriate WebKit groups and QA workflow on the PR. CI must show `check`, all required `webkit (<group>)` shards and the `webkit` aggregate green. Capture gameplay evidence at 667×375 and 844×390, and verify the existing orientation gate at 390×844; screenshots belong in PR/CI artifacts, not commits.
 - [ ] Update Recently added with the actual funded transfer/continuity behavior and link the implementation PR. Explicitly state that injuries/bans no longer manufacture Academy replacements. Leave league choice/unlocks and assignments pending. Report population/save-size measurements and any QA balance limitation instead of silently changing annual intake or fees to make a test pass.
-- [ ] Request a **different-tool** checker against #572's done-when and the final diff. A second Codex agent is useful implementation review but does not satisfy the repository's independent-tool approval. Address findings, rerun affected checks and obtain the exact checker verdict required by AGENTS.md.
+- [ ] Request independent review under [AGENTS.md](../../AGENTS.md#development-process) against #572's done-when and the final diff. Address findings, rerun affected checks and obtain the exact checker verdict required by AGENTS.md.
 - [ ] Follow the repository merge workflow only after its CI/checker gates. Playtest instruction: “Sell a player, find him at the named buyer, then open his club history and try recruiting an older unsigned player after the market refresh.” Provide the actual live build link only when that build is deployed; do not present a branch as live.
 
 ## Risks and bounded exclusions

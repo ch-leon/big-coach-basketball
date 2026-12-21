@@ -119,7 +119,7 @@ Local results on 11 November 2026: typecheck and production build passed; all
 and 844×390, including actual catches, pickup and passes, per-player pause/seek
 consistency, a career match and stable 59-texture scene restarts. The offline
 comparison passed play/pause, synchronized seeking, half speed and 390-pixel
-stacked layout checks. Safari/device review, different-tool review and the
+stacked layout checks. Safari/device review, independent review under [AGENTS.md](../../AGENTS.md#development-process) and the
 repository's CI/QA gates remain release work.
 
 ## Source isolation and continuation
@@ -133,8 +133,7 @@ The original `/workspace/nrl-sim` and its release bundle are untouched.
 Apply only the transition diff after the approved art has been integrated. Do
 not replace the release session's subsequent fixes with this entire worktree.
 Resolve any overlap against its reviewed code, particularly the art sampler and
-contact painter. A new model/session does not count as the required independent
-different-tool review.
+contact painter. Follow the independent review rules in [AGENTS.md](../../AGENTS.md#development-process).
 
 Item 4 is complete and included in the same release candidate: see
 [kicks, aerial catches, tries and celebrations](match-big-moments.md).

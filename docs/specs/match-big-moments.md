@@ -263,7 +263,7 @@ including actual moments, per-player pause/seek consistency, grounded shadows,
 one ball, phone layouts and a real career match. Scene restart kept 59 textures.
 The offline comparison passed all six clips, shared seeking, play/pause, half
 speed and 390-pixel stacked layout checks. This is not a deployed build.
-Safari/device testing, different-tool review and the repository's CI/QA gates
+Safari/device testing, independent review under [AGENTS.md](../../AGENTS.md#development-process) and the repository's CI/QA gates
 remain release work.
 
 ## Integration

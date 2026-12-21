@@ -129,7 +129,7 @@ fix and remeasure the same declared cohort after review.
 - [x] Implement the reviewed test/harness change with red/green coverage, then
   run `npx tsc --noEmit`, `npx vitest run`, and `npm run build`.
 - [ ] Prepare a separate follow-up PR based on the feature only when requested;
-  obtain independent different-tool checking and CI/QA receipts before merge.
+  obtain independent review under [AGENTS.md](../../AGENTS.md#development-process) and CI/QA receipts before merge.
 
 No merge, publication, cherry-pick or push is authorised by this plan. The user's
 hold on merging the feature remains in effect.
@@ -215,8 +215,7 @@ pipeline/finance/reload check stays in the unit suite.
 Local verification on 2026-11-13: `npx tsc --noEmit`, `npx vitest run` (289 files,
 3,912 tests), `npm run build` and `git diff --check` pass. The full report keeps
 baseline and postguard cash/forced-sale tradeoffs, review flags and output hashes.
-No runtime tuning follows from the near-zero baseline. Independent different-tool
-checking, CI/QA and the user's release decision remain outstanding.
+No runtime tuning follows from the near-zero baseline. Independent review under [AGENTS.md](../../AGENTS.md#development-process), CI/QA and the user's release decision remain outstanding.
 
 Independent-review follow-up: the default gate now rejects `--tune`; duration
 controls remain ordinary soak experiments rather than default-gate runs. Its QA
