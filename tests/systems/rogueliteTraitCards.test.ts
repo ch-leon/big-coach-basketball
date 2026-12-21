@@ -7,7 +7,7 @@ import { TRAITS, traitLevel, withTrait } from '../../src/data/traits';
 import { cardOfferView, drawOffer, drawRogueliteOpening, openingCardAction, plantCard, playPickCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { traitMult } from '../../src/systems/training';
-import { cardTargetRows } from '../../src/ui/cardWeek';
+import { cardTargetRows } from '../../src/ui/cardWeekPresentation';
 
 function value<T>(out: T | string): T {
   if (typeof out === 'string') throw new Error(out);

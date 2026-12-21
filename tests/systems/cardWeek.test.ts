@@ -55,7 +55,7 @@ import { registerPlayerMatchSystem, rivalMatchSheet } from '../../src/systems/ma
 import { ATTACK_COACHES, STAFF, STAFF_APPOINTMENT_PRICES, STAFF_ROLES, attackCoachWage, hireStaff, newStaffMember, releaseStaff, staffWage } from '../../src/systems/staff';
 import { classifyReason, weeklyWages } from '../../src/systems/economy';
 import type { MatchEvent } from '../../src/sim/events';
-import { cardTargetRows } from '../../src/ui/cardWeek';
+import { cardTargetRows } from '../../src/ui/cardWeekPresentation';
 import { FinanceLedger, financeSummary, initFinanceLedger, seasonBooks } from '../../src/ui/screens/finance';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';

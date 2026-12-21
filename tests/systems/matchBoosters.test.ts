@@ -28,7 +28,7 @@ import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { clubReservations } from '../../src/systems/playerAvailability';
 import { newStaffMember } from '../../src/systems/staff';
-import { cardTargetRows } from '../../src/ui/cardWeek';
+import { cardTargetRows } from '../../src/ui/cardWeekPresentation';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 import { gameplayDigest } from '../helpers/gameplayDigest';

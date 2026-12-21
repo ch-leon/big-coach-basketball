@@ -74,7 +74,10 @@ export async function runCardPlayReview(browser, url = BASE) {
     });
     assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('fatigueWipe')), null);
     await page.locator('[data-card-id="fatigueWipe"]').tap();
-    await page.getByRole('button', { name: 'Play Fatigue wipe now' }).tap();
+    const playFatigueWipe = page.getByRole('button', { name: 'Play Fatigue wipe now' });
+    await playFatigueWipe.focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await page.locator(`${REVIEW} h2`).evaluate(heading => document.activeElement === heading));
     // The wide pitch exposes the starter faces. The phone checks below cover the compact pitch.
     await page.setViewportSize({ width: 960, height: 440 });
     const reviewPortrait = page.locator(`[data-card-target="${targetId}"] .nrl-pcard-face img`);
@@ -96,7 +99,10 @@ export async function runCardPlayReview(browser, url = BASE) {
     await checkPhones(page, out, 'target', target);
     await page.locator(`[data-card-target="${fullbackId}"]`).tap();
     assert.match(await page.locator(`${REVIEW} .nrl-card-review-message`).textContent(), /Fatigue 30 → 0/);
-    await page.locator(CANCEL).tap();
+    await page.locator(CANCEL).focus();
+    await page.keyboard.press('Escape');
+    await page.locator(REVIEW).waitFor({ state: 'detached' });
+    assert.ok(await playFatigueWipe.evaluate(button => document.activeElement === button));
     assert.equal(await page.evaluate(id => window.__nrlState().cardWeek.weeklyFatigue[id], targetId), 72);
     await page.locator('[data-card-pick] .nrl-screen-x').tap();
     await openNav(page, 'lineup');

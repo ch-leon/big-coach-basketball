@@ -3,7 +3,7 @@ import { SPECIALISTS_EDGES, SPECIALISTS_MIDDLE, SPECIALISTS_ONE } from '../../sr
 import { TRAITS } from '../../src/data/traits';
 import { cardFloorMan, cardOfferView, openingCardView, plantCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
-import { cardFacts } from '../../src/ui/cardWeek';
+import { cardFacts } from '../../src/ui/cardWeekPresentation';
 import { POSITION_SHORT } from '../../src/systems/lineup';
 import { fmtMoney } from '../../src/utils/money';
 import { stubDocument } from './stubDom';

@@ -11,7 +11,7 @@ import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
 import { animateCardUi, cardMotionAvailable, cardSnapshot, duplicateCardMotion, playCardMotion } from './cardMotion';
 import { CARD_MOTION } from './tokens';
-import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeek';
+import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeekPresentation';
 import { CARD_FAMILY_COLOURS, priceBadge } from './cards';
 import { setBackLayer } from './back';
 import { closeModal, el, openModal } from './dom';

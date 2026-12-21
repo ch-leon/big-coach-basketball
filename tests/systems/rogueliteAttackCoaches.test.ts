@@ -9,7 +9,7 @@ import { cardOfferView, drawOffer, drawRogueliteOpening, plantCard, playPickCard
 import { advanceStaffCardCadence, coachedPlayCandidates, supplyStaffPick } from '../../src/systems/cardWeekStaff';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { attackCoach, attackCoachWage, STAFF_APPOINTMENT_PRICES } from '../../src/systems/staff';
-import { faceLines } from '../../src/ui/cardWeek';
+import { faceLines } from '../../src/ui/cardWeekPresentation';
 
 function ok<T>(out: T | string): T {
   if (typeof out === 'string') throw new Error(out);

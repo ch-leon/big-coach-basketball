@@ -9,7 +9,8 @@ import { captureCardSession, openingCardView, type CardFaceView } from '../../sy
 import { foundingPartnerships } from '../../systems/foundingPartnerships';
 import { partnershipHint } from '../foundingPartnerships';
 import { fmtMoney } from '../../utils/money';
-import { cardAction, cardFacts, cardProblem, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { ensureCardStyles } from '../cardWeek';
+import { cardAction, cardFacts, cardProblem, cardWeekPlayer } from '../cardWeekPresentation';
 import { revealCards } from '../cardMotion';
 import { CARD_FAMILY_COLOURS, cardBack, miniCard, priceBadge, type CardView } from '../cards';
 import { button, closeModal, el, openModal } from '../dom';
