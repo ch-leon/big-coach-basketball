@@ -112,6 +112,33 @@ export async function runCardTray(browser) {
         await inPlay.locator('.nrl-screen-x').tap();
       }
     }
+    assert.equal(await page.evaluate(() => window.__nrlShowCardWeek('cashInjection')), null);
+    await pick.getByRole('button', { name: 'Close', exact: true }).tap();
+    const prompt = page.locator('.nrl-rotate');
+    const lostFocus = [];
+    for (const [name, selector, screen] of [
+      ['In play', '[data-tray-in-play]', inPlay],
+      ['Hand', '[data-tray-hand]', hand],
+      ['Pick cards', '[data-tray-picks]', pick],
+    ]) {
+      const opener = tray.locator(selector);
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      await screen.waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForSelector('html.nrl-rotate-on');
+      await screen.getByRole('button', { name: 'Close', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      await prompt.waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches('.nrl-rotate'), null, { timeout: 2000 });
+      await opener.evaluate(button => button.focus());
+      assert.equal(await prompt.evaluate(node => node === document.activeElement), true, name);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await prompt.waitFor({ state: 'hidden' });
+      if (!(await opener.evaluate(node => node === document.activeElement))) lostFocus.push(name);
+    }
+    assert.deepEqual(lostFocus, [], 'keyboard focus returns to each card tray opener when turned sideways');
+    console.log('ok rotate prompt takes focus on closing In play, Hand and Picks and returns it to their tray buttons in landscape');
     console.log('ok Card Week tray clears the dock and lineup at both landscape phone sizes and all three text sizes');
     return 0;
   } catch (error) {

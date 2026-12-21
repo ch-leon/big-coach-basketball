@@ -76,6 +76,29 @@ export async function runGrandFinalWeek(browser) {
     };
     const nrl = name => tap('[data-nrl-' + name + ']');
     const gf = name => nrl('gf-' + name);
+    const rotateDialog = async (selector, whileCovered) => {
+      const button = page.locator(selector);
+      const prompt = page.getByRole('alertdialog', { name: 'Turn your phone sideways' });
+      const save = await run();
+      await button.focus();
+      await page.setViewportSize({ width: height, height: width });
+      await prompt.waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches('.nrl-rotate'));
+      await prompt.locator('.nrl-rotate-card').tap();
+      assert.equal(await page.locator('dialog:modal').count(), 0, 'covered match dialog is still modal');
+      assert.ok(await button.isHidden(), 'covered match control is visible');
+      await button.evaluate(el => el.focus());
+      assert.equal(await button.evaluate(el => el === document.activeElement), false);
+      for (const key of ['Escape', 'Tab', 'Enter', 'Space']) await page.keyboard.press(key);
+      assert.deepEqual(await run(), save, 'covered input changed the Grand Final');
+      await whileCovered?.();
+      await page.setViewportSize({ width, height });
+      await prompt.waitFor({ state: 'hidden' });
+      await button.waitFor();
+      assert.equal(await button.evaluate(el => !!el.closest('dialog:modal') && el === document.activeElement), true,
+        'landscape did not restore the focused match control');
+      mark('rotated ' + selector);
+    };
     const size = async () => {
       if (option) await page.evaluate(() => {
         document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
@@ -148,6 +171,7 @@ export async function runGrandFinalWeek(browser) {
       await gf('kickoff');
       await visible('[data-nrl-gf-call]', 90000);
       await snap('05-move');
+      if (path === 'fast') await rotateDialog('[data-nrl-gf-play-on]');
       await gf(path === 'normal' ? 'play-on' : 'call');
       if (path === 'skip') {
         // The first tap arms Skip. WebKit can send two taps inside the
@@ -160,10 +184,17 @@ export async function runGrandFinalWeek(browser) {
         await gf(option ? 'stick' : 'switch');
         await visible('[data-hb-start]', 90000);
         await snap('07-surprise');
+        if (path === 'fast') await rotateDialog('[data-hb-start]');
         const clock = await page.locator('.nrl-mo-clock').first().textContent();
         if (path === 'normal') {
           await tap('[data-hb-start]');
           await visible('.biff[data-mode=fight]');
+          const fightClock = page.locator('.biff .clock');
+          await rotateDialog('.biff .clock', async () => {
+            const time = await fightClock.textContent();
+            await page.waitForTimeout(1100);
+            assert.equal(await fightClock.textContent(), time, 'BIFF advanced while covered');
+          });
           await tap('[data-biff-punch]');
           await page.waitForFunction(() => {
             const bar = document.querySelector('.biff .player .legs i');

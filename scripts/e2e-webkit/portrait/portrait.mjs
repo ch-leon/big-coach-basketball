@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep, topRightProblems } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, reachProblems, setupStep, setupStepNow, topRightProblems } from '../common.mjs';
 
 // A phone that opens already upright (390×844, the portrait pair of 844×390).
 // The rotate card covers the title, the menus, the grounds and the match, and
@@ -88,18 +89,49 @@ export async function runPortrait(browser) {
   /** PLAY WEEK's label (uppercase in the DOM) while a match is parked. */
   const RESUME = 'RESUME MATCH ▸';
 
-  await step('portrait-boot', async (rec) => {
+  const prompt = page.locator('.nrl-rotate');
+  const next = page.locator('[data-nrl-next]');
+  const coveredSetup = async () => {
+    await next.evaluate(node => node.focus());
+    assert.equal(await next.evaluate(node => node === document.activeElement), false);
+    for (const key of ['Tab', 'Enter', 'Tab', 'Space', 'Shift+Tab', 'Enter']) {
+      await page.keyboard.press(key);
+      assert.equal(await page.evaluate(() => !!document.activeElement?.closest('#ui-root')), false,
+        `${key} left focus in the covered UI`);
+      assert.equal(await setupStepNow(page), 1, `${key} advanced the covered setup`);
+    }
+  };
+  await step('portrait-startup-keyboard', async () => {
     await page.goto(BASE);
-    await page.waitForSelector('[data-nrl-clubname]');
+    await page.waitForSelector('[data-nrl-clubname]', { state: 'attached' });
     await page.waitForFunction(() => !document.querySelector('[data-nrl-start]')?.disabled);
-    const title = await state();
-    if (!title.coarse) throw new Error('WebKit did not report a coarse pointer, so this is not a phone');
-    if (!title.card) throw new Error('the rotate card is not over the title');
+    await prompt.waitFor();
+    assert.equal((await state()).coarse, true, 'touch browser did not report a coarse pointer');
+    assert.equal(await prompt.evaluate(node => node === document.activeElement), true, 'prompt did not take focus');
+    await coveredSetup();
+  });
+  await step('setup-rotation-keyboard', async () => {
+    await turn(844, 390);
+    await next.waitFor();
+    await next.focus();
+    assert.equal(await next.evaluate(node => node === document.activeElement), true);
+    await turn(390, 844);
+    await prompt.waitFor();
+    await coveredSetup();
+    await turn(844, 390);
+    await prompt.waitFor({ state: 'hidden' });
+    assert.equal(await next.evaluate(node => node === document.activeElement), true, 'rotation lost focus on Next');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('[data-nrl-setup-step]')?.getAttribute('data-nrl-setup-step') === '2');
+  });
+  await step('portrait-boot', async (rec) => {
+    await turn(390, 844);
+    await prompt.waitFor();
     await setupStep(page, 2, { dom: true });
     await press('[data-nrl-start]');
     await confirmStartingLeague(page, press);
     await press('[data-expansion-work]');
-    await page.waitForSelector('.nrl-dock');
+    await page.waitForSelector('.nrl-dock', { state: 'attached' });
     await asleep('opened upright');
     const o = await state();
     rec.notes.push(`card over the title and the club, loop asleep, canvas ${o.canvas} in ${o.viewport}`);
@@ -121,24 +153,34 @@ export async function runPortrait(browser) {
     await page.waitForSelector('.nrl-screen-region', { state: 'detached', timeout: 5000 }).catch(() => {});
     if (await page.locator('.nrl-screen-region').count()) throw new Error('Build stayed open after the tour was skipped');
   });
+  // SQUAD opens its Lineup or its list, whichever was last used (SuperCOOKED 30–31).
+  const squadSheet = page.locator(':is([data-screen-key="squad"], [data-screen-key="lineup"])');
+  let squadView;
   await step('menu-portrait', async (rec) => {
-    // SQUAD opens its pitch (the Lineup, keyed 'lineup') or its list ('squad'), whichever was last used (SuperCOOKED 30–31).
-    const squadSheet = ':is([data-screen-key="squad"], [data-screen-key="lineup"])';
     await page.locator('.nrl-nav > .nrl-btn[data-screen="squad"]').tap();
-    await page.waitForSelector(squadSheet);
+    await squadSheet.waitFor();
+    squadView = await squadSheet.getAttribute('data-screen-key');
+    await page.waitForFunction(() => location.hash === '#nrl-back');
     await turn(390, 844);
     await asleep('squad upright');
-    const covered = await page.evaluate((squadSheet) => {
-      const card = document.querySelector('.nrl-rotate');
-      return !!document.querySelector(squadSheet) && !!card && getComputedStyle(card).display !== 'none';
-    }, squadSheet);
-    if (!covered) throw new Error('the rotate card is not over Squad');
-    rec.notes.push('card over Squad, loop asleep');
+    assert.equal(await squadSheet.isHidden(), true, 'the rotate card is not covering Squad');
+    // Browser Back is a same-document navigation. Wait for the departure from
+    // the game's marker so the assertion runs after its Back handler.
+    await page.evaluate(() => new Promise((resolve) => {
+      window.addEventListener('hashchange', () => resolve(), { once: true });
+      history.back();
+    }));
+    assert.equal(await squadSheet.getAttribute('data-screen-key', { timeout: 3000 }), squadView,
+      'browser Back dismissed Squad behind the rotate card');
+    assert.equal(await page.evaluate(() => location.hash), '#nrl-back');
+    rec.notes.push('card over Squad, loop asleep, browser Back kept Squad open');
   });
   await step('menu-landscape', async () => {
     await turn(844, 390);
     await awake('squad sideways');
-    await page.keyboard.press('Escape');
+    await squadSheet.waitFor();
+    assert.equal(await squadSheet.getAttribute('data-screen-key'), squadView);
+    await page.evaluate(() => history.back());
     await page.waitForSelector('.nrl-screen-region', { state: 'detached' });
   });
   await step('grounds-portrait', async (rec) => {
@@ -265,10 +307,10 @@ export async function runPortrait(browser) {
   await step('reopen-portrait', async (rec) => {
     await turn(390, 844);
     await page.reload();
-    await page.waitForSelector('[data-nrl-continue-1]');
+    await page.waitForSelector('[data-nrl-continue-1]', { state: 'attached' });
     await press('[data-nrl-continue-1]');
     await asleep('reopened upright');
-    await page.waitForSelector('.nrl-mo-controls').catch(() => {});
+    await page.waitForSelector('.nrl-mo-controls', { state: 'attached' }).catch(() => {});
     const held = await state();
     await page.waitForTimeout(1200);
     const o = await state();

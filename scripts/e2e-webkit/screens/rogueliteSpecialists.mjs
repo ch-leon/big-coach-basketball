@@ -30,18 +30,20 @@ async function checkFace(page, card, face) {
 
 async function signAndReload(page, card, out) {
   await page.locator('[data-opening-confirm]').tap();
+  await phone(page, 844, 390, 1);
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
   await page.locator('.nrl-tutorial-skip').tap();
   await toGrounds(page);
   await page.locator('[data-tray-in-play]').tap();
+  await phone(page, 375, 667, 1.3);
   await page.locator(`[data-opening-card="${card.cardId}"]`).tap();
   await page.locator('[data-opening-play]').tap();
   const review = page.locator('[data-card-signing]');
   const copy = await review.textContent();
   assert.match(copy, /Weak spot · .*Card fee.*Cash.*Wage on the cap.*Contract.*Lineup/s);
   assert.ok(copy.includes(card.player.name));
-  for (const [width, height] of [[375, 667], [667, 375]]) {
+  for (const [width, height] of [[667, 375], [375, 667]]) {
     await phone(page, width, height, 1.3);
     const scroll = page.locator('.nrl-card-review-content');
     assert.ok(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.clientHeight >= 86));
@@ -58,6 +60,7 @@ async function signAndReload(page, card, out) {
   const [player] = await signed();
   assert.equal(player?.deal?.salary, card.salary);
   assert.deepEqual(player?.traits, card.player.traits);
+  await phone(page, 844, 390, 1);
   await page.reload();
   await page.locator('[data-nrl-continue-1]').tap();
   await page.waitForFunction(() => !!window.__nrlState?.()?.roguelite?.opening?.confirmed);
@@ -110,7 +113,6 @@ export async function checkRogueliteSpecialists(browser, out) {
       if (!signed && chosen) {
         await preview.scrollIntoViewIfNeeded();
         await page.screenshot({ path: join(out, 'specialist-library.png'), animations: 'disabled' });
-        await phone(page, 844, 390, 1);
         await screen.locator('[data-opening-library-card]').tap();
         await signAndReload(page, chosen, out);
         signed = true;
@@ -121,5 +123,5 @@ export async function checkRogueliteSpecialists(browser, out) {
   }
   assert.deepEqual([...unseen], []);
   assert.ok(signed);
-  console.log(`ok ${specialists.length} specialist previews, signing and reload on phone`);
+  console.log(`ok ${specialists.length} specialist previews and signing in portrait, then reload`);
 }

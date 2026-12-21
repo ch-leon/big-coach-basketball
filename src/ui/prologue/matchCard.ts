@@ -1,5 +1,6 @@
 import { coachLine } from '../coachVoice';
 import { el } from '../dom';
+import { showLandscapeDialog } from '../orientation';
 import { COLOR_TOKENS as C } from '../tokens';
 
 const RULES = `
@@ -53,9 +54,9 @@ export function matchCard(name:string, clock:string, title:string, text:string, 
   }
   dialog.oncancel = e => e.preventDefault();
   document.body.append(dialog);
-  dialog.showModal();
+  const closeDialog = showLandscapeDialog(dialog);
   return {
     error:message => { alert.textContent = message; },
-    close:() => { dialog.close(); dialog.remove(); },
+    close:() => { closeDialog(); dialog.remove(); },
   };
 }

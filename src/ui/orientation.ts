@@ -1,24 +1,20 @@
-// src/ui/orientation.ts — a phone held upright is blocked, everywhere.
+// src/ui/orientation.ts — a phone held upright is blocked outside supported card screens.
 //
-// On a touch device in portrait the whole game is covered: the title, every
-// menu and sheet, the match report, the grounds and the live match. The Phaser
-// loop sleeps until the phone is sideways again. iOS Safari will not let a page
-// lock orientation, so the card asks, and where the browser allows it (an
-// installed app, mostly Android) we also ask for a landscape lock. Desktop
-// windows are never blocked, however narrow: the gate and the CSS both need a
-// coarse (touch) pointer.
+// On a touch device in portrait the rotate prompt covers the title, club menus,
+// grounds and live match. Supported card screens can stay open while the Phaser
+// loop sleeps. The card asks the coach to rotate on iOS Safari. Installed apps
+// can also request a landscape lock where the browser allows it. The guard
+// requires a coarse pointer, so narrow desktop windows can still play.
 
 import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
 import { fillWordmark } from './wordmark';
 
-/** A touch device held upright. Shared by the CSS and the JS. */
+/** Media query for a touch device held upright. */
 export const PORTRAIT_QUERY = '(orientation: portrait) and (pointer: coarse)';
 
 /**
- * Whether the game shows ('play') or the rotate card covers it ('rotate').
- * Only a touch device held upright is ever blocked, and then the whole game is.
- * Pure.
+ * Whether a touch device held upright uses the portrait guard ('rotate').
  */
 export function orientationGate(g: { portrait: boolean; coarse: boolean }): 'play' | 'rotate' {
   return g.portrait && g.coarse ? 'rotate' : 'play';
@@ -32,7 +28,7 @@ export function rotateText(brand: Brand = BRAND): string {
   return `In ${brand.name}, the game plays in landscape. Turn your phone sideways to carry on.`;
 }
 
-/** <html> carries this while the rotate card is up. */
+/** <html> carries this while the portrait guard is active. */
 export const ROTATE_ON_CLASS = 'nrl-rotate-on';
 
 type MatchMediaFn = (query: string) => Pick<MediaQueryList, 'matches' | 'addEventListener'>;
@@ -64,21 +60,33 @@ export function watchOrientation(hooks: LandscapeGuardHooks, matchMedia: MatchMe
 }
 
 const STYLE_ID = 'nrl-rotate-styles';
+const ROOT = `html.${ROTATE_ON_CLASS} body`;
+const PORTRAIT_MODAL = ':is(.nrl-card-pick, .nrl-opening, .nrl-impact, .nrl-impact-report)';
+const IN_PLAY = '.nrl-in-play-screen';
+const CARD_MOTION = '.nrl-card-motion-layer[inert][aria-hidden="true"]';
+const MODAL_OPEN = `:has(#ui-root > ${PORTRAIT_MODAL})`;
+const IN_PLAY_OPEN = `:not(.nrl-match-active):has(#ui-root > ${IN_PLAY})`;
+const PROMPT_OPEN = `${ROOT}:not(${MODAL_OPEN}, ${IN_PLAY_OPEN})`;
 
 function ensureRotateStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  // Shown by the gate's class on <html>, and only while upright on a touch device.
   style.textContent = `
 .nrl-rotate { display: none; }
-@media ${PORTRAIT_QUERY} {
-  html.${ROTATE_ON_CLASS} .nrl-rotate {
-    display: flex; position: fixed; inset: 0; z-index: 10000;
-    align-items: center; justify-content: center; padding: 1.5rem;
-    background: ${C.ink}; font-family: "Inter", system-ui, sans-serif;
-  }
+${PROMPT_OPEN} > .nrl-rotate {
+  display: flex; position: fixed; inset: 0; z-index: 10000;
+  align-items: center; justify-content: center; padding: 1.5rem;
+  background: ${C.ink}; font-family: "Inter", system-ui, sans-serif;
 }
+/* Visibility removes covered UI from pointer hit testing, focus and the accessibility tree.
+   Use the same selectors for the prompt and the existing portrait card exceptions so the
+   exposed screen can receive focus as soon as it mounts. Modal-owned inert stays independent. */
+${ROOT} > :not(.nrl-rotate, #ui-root),
+${PROMPT_OPEN} > #ui-root,
+${PROMPT_OPEN} > #ui-root > *,
+${ROOT}${MODAL_OPEN} > #ui-root > :not(${PORTRAIT_MODAL}, ${CARD_MOTION}),
+${ROOT}${IN_PLAY_OPEN}:not(${MODAL_OPEN}) > #ui-root > :not(${IN_PLAY}, ${CARD_MOTION}) { visibility: hidden !important; }
 /* SuperCOOKED's rotate card (01-more-shared-parts): ink, a 1px edge, the phone outline in white,
    the title in Oswald, the line, and the wordmark at its foot. */
 .nrl-rotate-card {
@@ -120,11 +128,34 @@ export interface LandscapeGuard {
   upright(): boolean;
 }
 
+let landscapeFocus: HTMLElement | null = null;
+const landscapeDialogs = new Map<HTMLDialogElement, (() => void) | undefined>();
+
+/** Keep a match dialog's contents and state while removing its native modal block in portrait. */
+export function showLandscapeDialog(dialog: HTMLDialogElement, onSuspend?: () => void): () => void {
+  const opener = document.activeElement;
+  landscapeDialogs.set(dialog, onSuspend);
+  if (!document.documentElement.classList.contains(ROTATE_ON_CLASS)) dialog.showModal();
+  return () => {
+    if (!landscapeDialogs.delete(dialog)) return;
+    dialog.close();
+    if (opener instanceof HTMLElement && opener.isConnected) restoreFocusWhenUncovered(opener);
+  };
+}
+
+/** Return focus to an opener after closing its screen, waiting for landscape if covered. */
+export function restoreFocusWhenUncovered(opener: HTMLElement): void {
+  if (document.documentElement.classList.contains(ROTATE_ON_CLASS) && getComputedStyle(opener).visibility === 'hidden') {
+    landscapeFocus = opener;
+    return;
+  }
+  opener.focus({ preventScroll: true });
+}
+
 /**
- * Mount the rotate card and pause / resume through the hooks. The loop sleeps,
- * and the card covers the game, whenever a touch device is held upright. Call
- * once at boot, before the title screen. A coarse-pointer device is also asked
- * to lock landscape; that fails on iOS Safari and the failure is ignored.
+ * Mount the rotate card and pause / resume through the hooks. The loop sleeps
+ * whenever a touch device is held upright. Call once at boot, before the title
+ * screen. The landscape lock on coarse-pointer devices is best effort.
  */
 export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
   ensureRotateStyles();
@@ -132,11 +163,15 @@ export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
   card.className = 'nrl-rotate';
   card.setAttribute('role', 'alertdialog');
   card.setAttribute('aria-label', ROTATE_TITLE);
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-describedby', 'nrl-rotate-description');
+  card.tabIndex = -1;
   card.innerHTML =
     '<div class="nrl-rotate-card"><div class="nrl-rotate-phone" aria-hidden="true"></div>' +
     `<p class="nrl-rotate-title">${ROTATE_TITLE}</p></div>`;
   const text = document.createElement('p');
   text.className = 'nrl-rotate-text';
+  text.id = 'nrl-rotate-description';
   text.textContent = rotateText();
   card.firstElementChild?.append(text);
   // The wordmark at the card's foot (SuperCOOKED §4); the card's label already names it.
@@ -149,10 +184,49 @@ export function initLandscapeGuard(opts: LandscapeGuardOpts): LandscapeGuard {
   const coarse = window.matchMedia('(pointer: coarse)');
   let upright = false;
   let locked = false;
+  let promptVisible = false;
+  const focusPromptOnShow = (): void => {
+    const shown = card.getClientRects().length > 0;
+    if (shown && !promptVisible && !card.contains(document.activeElement)) card.focus({ preventScroll: true });
+    promptVisible = shown;
+  };
+  // Closing an upright card screen can expose the prompt without a rotation.
+  new ResizeObserver(focusPromptOnShow).observe(card);
+
+  // Global shortcuts (including Escape) must not reach a covered screen.
+  // Keep the browser's normal Tab and button activation within the prompt.
+  window.addEventListener('keydown', (event) => {
+    if (!upright || !card.getClientRects().length) return;
+    event.stopPropagation();
+    if (event.key === 'Tab' || card.contains(document.activeElement)) return;
+    event.preventDefault();
+  }, true);
 
   const refresh = (): void => {
     const gate = orientationGate({ portrait: upright, coarse: coarse.matches });
-    document.documentElement.classList.toggle(ROTATE_ON_CLASS, gate === 'rotate');
+    const blocked = gate === 'rotate';
+    const html = document.documentElement;
+    if (blocked !== html.classList.contains(ROTATE_ON_CLASS)) {
+      const active = document.activeElement;
+      if (blocked) landscapeFocus = active instanceof HTMLElement ? active : null;
+      html.classList.toggle(ROTATE_ON_CLASS, blocked);
+      for (const [dialog, onSuspend] of landscapeDialogs) {
+        if (blocked) {
+          // Hiding a native modal leaves the rest of the document inert until it closes.
+          dialog.close();
+          onSuspend?.();
+        } else {
+          dialog.showModal();
+        }
+      }
+      if (!blocked) {
+        if (landscapeFocus?.isConnected && (card.contains(active) || active === document.body)) {
+          landscapeFocus.focus({ preventScroll: true });
+        }
+        landscapeFocus = null;
+      }
+      focusPromptOnShow();
+    }
     // Best effort, touch only. Real locks work installed / fullscreen (mainly Android).
     if (!coarse.matches || locked) return;
     locked = true;

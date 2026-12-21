@@ -58,9 +58,34 @@ async function checkFoundingTurns(page, opening, shot) {
 
   const portraits = new Map();
   for (const [index, card] of pack.slice(0, 3).entries()) {
-    if (index === 0) await opening.getByRole('button', { name: 'Turn the first card' }).tap();
-    else await opening.locator('[data-opening-reveal-next]').tap();
-    await checkBacks(index + 1);
+    if (index === 0) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForSelector('html.nrl-rotate-on');
+      const first = opening.getByRole('button', { name: 'Turn the first card' });
+      await first.evaluate(button => button.addEventListener('click', () => {
+        for (const animation of document.getAnimations().filter(animation => /^card-(turn|reveal)/.test(animation.id))) {
+          animation.pause();
+          animation.currentTime = 50;
+        }
+      }, { once: true }));
+      await first.tap();
+      const motion = page.locator('#ui-root > .nrl-card-motion-reveal');
+      assert.deepEqual(await motion.evaluateAll(nodes => nodes.map(node => ({
+        visibility: getComputedStyle(node).visibility,
+        inert: node.inert,
+        ariaHidden: node.getAttribute('aria-hidden'),
+      }))), [{ visibility: 'visible', inert: true, ariaHidden: 'true' }]);
+      assert.equal(await stage.locator('.nrl-cardpart-face').evaluate(node => getComputedStyle(node).opacity), '0');
+      await checkBacks(1);
+      await stage.tap();
+      assert.equal(await motion.count(), 0);
+      await checkBacks(1);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.waitForFunction(() => !document.documentElement.classList.contains('nrl-rotate-on'));
+    } else {
+      await opening.locator('[data-opening-reveal-next]').tap();
+      await checkBacks(index + 1);
+    }
     if (card.kind === 'player') {
       const src = await readPortrait(stage.locator('.nrl-cardpart-face'), card.player);
       assert.equal(await readPortrait(minis.nth(index), card.player), src);
@@ -71,10 +96,6 @@ async function checkFoundingTurns(page, opening, shot) {
         await opening.locator('.nrl-opening-minis').scrollIntoViewIfNeeded();
         await shot('founding-first-player-and-backs');
       }
-    }
-    if (index === 0) {
-      await stage.tap();
-      await checkBacks(1);
     }
   }
   assert.ok(portraits.size > 0, 'The fixed deal has a player among the first three cards');

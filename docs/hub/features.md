@@ -107,6 +107,7 @@ What's in the game, with the PR that added each.
 - **Back from a menu.** On Squad, Back or Escape closes the gear or Sort menu first. Press Back again to leave Squad. ([PR #1697](https://github.com/ch-leon/nrl-sim/pull/1697))
 - **Train a pair.** Choose two eligible players, check their ceilings and see the cost to a mentor before training. Six partner drills can appear in a weekly pick. [#1301](https://github.com/ch-leon/nrl-sim/issues/1301)
 
+- **Turning your phone.** While the rotate message is up, the keyboard can’t change your setup behind it. Turn back to landscape to continue where you were, including during a Grand Final choice or BIFF. You can still use the opening pack and library, Card Week picks and hand, In play and signing reviews, and Last match impact and its report while holding the phone upright. ([PR #1698](https://github.com/ch-leon/nrl-sim/pull/1698))
 - **Eight new sponsor challenges.** Use a clean sheet, away win, home run, defensive record, spread of try scorers, bench try, real local derby or settled halves to earn club cash. The offer names the actual fixtures. [#1300](https://github.com/ch-leon/nrl-sim/issues/1300)
 
 - **Four tactical Decrees.** After five League matches, build around the kick chase, compress the middle, promote a used substitute or back your sliding defence. A change after kick-off cannot stack the effect. [#1299](https://github.com/ch-leon/nrl-sim/issues/1299)

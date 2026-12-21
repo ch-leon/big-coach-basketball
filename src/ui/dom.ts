@@ -7,7 +7,7 @@
 // so only real buttons/panels capture input and taps fall through the gaps.
 
 import { COLOR_TOKENS as T } from './tokens';
-import { ROTATE_ON_CLASS } from './orientation';
+import { restoreFocusWhenUncovered, ROTATE_ON_CLASS } from './orientation';
 
 const STYLE_ID = 'nrl-ui-styles';
 const ROOT_ID = 'ui-root';
@@ -726,7 +726,7 @@ export function openModal(
     const uncover = coverModalBackground(root, content, true);
     releaseModalFocus = () => {
       uncover();
-      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+      if (previousFocus && previousFocus.isConnected) restoreFocusWhenUncovered(previousFocus);
     };
     emitDialogChange();
     return content;

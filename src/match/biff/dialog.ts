@@ -1,6 +1,7 @@
 import { AudioEngine, type SfxName } from '../../fx/audio';
 import { drawBust } from '../../labs/art/chibi/portrait';
 import { makeRng } from '../../utils/rng';
+import { showLandscapeDialog } from '../../ui/orientation';
 import { hashString } from '../../art/match/kit';
 import type { ScuffleWinner } from '../league/scuffle';
 import { attack, blocking, chargeTime, step, type Move } from './fight';
@@ -21,7 +22,6 @@ export function showBiff(opts: Options): BiffHandle {
   const {prompt} = opts;
   const {fight, kits, winner, result} = bout(opts);
   const random = makeRng(prompt.tick ^ hashString(prompt.home.key + '/' + prompt.away.key)).next;
-  const previousFocus = document.activeElement;
   const ring = document.createElement('dialog');
   ring.className = 'biff';
   ring.setAttribute('aria-label', 'BIFF! Match paused');
@@ -84,8 +84,6 @@ export function showBiff(opts: Options): BiffHandle {
   document.body.append(ring);
   ring.oncancel = e => { e.preventDefault(); pause(!paused); };
   ring.oncontextmenu = e => e.preventDefault();
-  ring.showModal();
-  const view = pitch(ring.querySelector<HTMLCanvasElement>('.ground')!, kits);
   let mode:Mode = 'intro';
   let paused = false, closed = false;
   let elapsed = 0, ending = 0, freeze = 0;
@@ -117,16 +115,15 @@ export function showBiff(opts: Options): BiffHandle {
     document.removeEventListener('visibilitychange', visibility);
     localAudio?.dispose();
     view.close();
-    ring.close();
+    closeDialog();
     ring.remove();
-    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({preventScroll:true});
   }
   function notice(text:string, seconds = .36) {
     message = text;
     messageTime = seconds;
   }
   function pause(value:boolean) {
-    if (mode !== 'fight' && mode !== 'ready') return;
+    if (!ring.open || (mode !== 'fight' && mode !== 'ready')) return;
     paused = value;
     resetInput();
     get('pause').hidden = !value;
@@ -141,7 +138,7 @@ export function showBiff(opts: Options): BiffHandle {
   get('clock').onclick = () => pause(true);
   get('pause button').onclick = () => pause(false);
   start.onclick = () => {
-    if (mode !== 'intro') return;
+    if (mode !== 'intro' || !ring.open) return;
     unlock();
     elapsed = 0;
     setMode('ready');
@@ -149,7 +146,7 @@ export function showBiff(opts: Options): BiffHandle {
     get('clock').focus();
   };
   skip.onclick = () => {
-    if (mode !== 'intro') return;
+    if (mode !== 'intro' || !ring.open) return;
     unlock();
     fight.result = result(prompt.automatic);
     finish(prompt.automatic);
@@ -180,11 +177,15 @@ export function showBiff(opts: Options): BiffHandle {
     };
     save();
   }
-  const live = () => mode === 'fight' && !paused && !closed;
+  const live = () => mode === 'fight' && !paused && !closed && ring.open;
   const pointers = new Map<string,Touch>();
   const keys = new Set<string>();
   function resetInput() {
     queuedFollowUp = null;
+    for (const [id, pointer] of pointers) {
+      const target = get(id);
+      if (target.hasPointerCapture(pointer.id)) target.releasePointerCapture(pointer.id);
+    }
     pointers.clear();
     keys.clear();
     chargingSince = null;
@@ -323,7 +324,7 @@ export function showBiff(opts: Options): BiffHandle {
     if (closed) return;
     const dt = Math.min(.065, (now - previous) / 1000);
     previous = now;
-    if (!paused && !document.hidden) {
+    if (!paused && !document.hidden && ring.open) {
       elapsed += dt;
       messageTime -= dt;
       if (mode === 'ready' && elapsed >= .91) {
@@ -363,7 +364,9 @@ export function showBiff(opts: Options): BiffHandle {
     frame = requestAnimationFrame(loop);
   }
   setMode('intro');
-  start.focus();
+  start.autofocus = true;
+  const closeDialog = showLandscapeDialog(ring, resetInput);
+  const view = pitch(ring.querySelector<HTMLCanvasElement>('.ground')!, kits);
   frame = requestAnimationFrame(loop);
   return {close};
 }

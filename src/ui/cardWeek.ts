@@ -585,7 +585,6 @@ export const CARD_CSS = `
 .nrl-card-hint { color: var(--nrl-muted); font-size: 0.8125rem; }
 @media (orientation: portrait) {
   .nrl-cards-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html.nrl-rotate-on body:has(.nrl-cards-screen, .nrl-card-pick) .nrl-rotate { display: none; }
   /* A canvas paused by the rotate guard can retain its previous width. */
   body:has(.nrl-card-pick) #game-root { overflow: hidden; }
 }

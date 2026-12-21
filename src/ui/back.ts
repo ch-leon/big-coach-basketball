@@ -72,6 +72,8 @@ function topAction(): Action | null {
 export function closeTopMost(): boolean {
   const action = topAction();
   if (!action) return false;
+  // Consume Back at the rotate prompt while preserving the covered layer and its history entry.
+  if (document.querySelector('.nrl-rotate')?.getClientRects().length) return true;
   action();
   return true;
 }

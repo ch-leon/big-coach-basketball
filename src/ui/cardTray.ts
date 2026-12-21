@@ -172,7 +172,4 @@ ${Object.entries(CARD_FAMILY_COLOURS).map(([family, colour]) =>
 @media (max-height: 450px) {
   #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) .nrl-lineup:not([data-cup-lineup]) > .nrl-weekly-fatigue-heading { order: 1; }
 }
-@media (orientation: portrait) {
-  html.nrl-rotate-on body:not(.nrl-match-active):has(.nrl-in-play-screen) > .nrl-rotate { display: none; }
-}
 `;

@@ -213,7 +213,6 @@ function ensureImpactStyles(): void {
 .nrl-impact-stack > * { transform: rotate(-7deg) scale(.6); transform-origin: top left; }
 .nrl-impact-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-inline-start: auto; }
 .nrl-impact .nrl-btn { min-width: 44px; min-height: 44px; height: auto; white-space: normal; }
-body:has(.nrl-impact) .nrl-rotate { display: none; }
 @media (min-width: 620px) {
   .nrl-impact-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
   .nrl-impact header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
