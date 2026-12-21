@@ -14,6 +14,7 @@
 // its colour (#344).
 
 import { setOfficeBack } from './back';
+import { activateMenu } from './anchoredMenu';
 import { bus } from '../core/events';
 import {
   button,
@@ -343,7 +344,7 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
   // ⚙, top right: Guide, Settings and Save & quit (#1377). Shown once an item is registered.
   const gearMenu = el('div', { class: 'nrl-gear-menu', attrs: { id: 'nrl-gear-menu', role: 'menu', 'aria-label': 'Game menu' } });
   gearMenu.hidden = true;
-  const gearBtn = button('⚙', () => setGear(gearMenu.hidden), { class: 'nrl-gear-btn' });
+  const gearBtn = button('⚙', () => setGear(gearMenu.hidden, true), { class: 'nrl-gear-btn' });
   gearBtn.setAttribute('data-nav-gear', '');
   gearBtn.setAttribute('aria-label', 'Game menu');
   gearBtn.setAttribute('aria-haspopup', 'menu');
@@ -387,6 +388,7 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
   const gearBox = el('div', { class: 'nrl-gear' }, inboxBtn, gearBtn, gearMenu);
   gearBox.hidden = true;
   const gearItems = new Map<string, HTMLButtonElement>();
+  let releaseGearMenu: (() => void) | null = null;
 
   function paintInbox(): void {
     const v = inboxView(inboxId ? counts.get(inboxId) ?? 0 : 0);
@@ -398,14 +400,19 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
     if (!inboxSize) publishInboxWidth();
   }
 
-  function setGear(open: boolean): void {
+  function setGear(open: boolean, restoreFocus = false): void {
     if (open === !gearMenu.hidden) return;
     gearMenu.hidden = !open;
     gearBtn.setAttribute('aria-expanded', String(open));
     if (open) {
       document.addEventListener('pointerdown', outsideGear, true);
-      gearMenu.querySelector<HTMLElement>('.nrl-btn:not([hidden])')?.focus();
-    } else document.removeEventListener('pointerdown', outsideGear, true);
+      releaseGearMenu = activateMenu(gearMenu, (restore) => setGear(false, restore));
+    } else {
+      document.removeEventListener('pointerdown', outsideGear, true);
+      releaseGearMenu?.();
+      releaseGearMenu = null;
+      if (restoreFocus && gearBtn.isConnected) gearBtn.focus();
+    }
   }
   function outsideGear(e: Event): void {
     if (!gearBox.contains(e.target as Node)) setGear(false);
@@ -481,6 +488,7 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
       more.setAttribute('data-nav-holds', sheeted.flatMap((s) => [s.id, ...s.holds]).join(' '));
       root.append(more);
     }
+    setGear(false, gearItems.size > 0);
     gearMenu.replaceChildren(...registry.list().filter((s) => s.gear).map((s) => gearItems.get(s.id)!));
     gearBtn.hidden = gearItems.size === 0;
     inboxBtn.hidden = inboxId === null;
@@ -514,7 +522,10 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
       return;
     }
     if (placement.gear) {
-      const item = button(label, () => pick(id, false), { class: 'nrl-gear-item' });
+      const item = button(label, () => {
+        setGear(false, true);
+        pick(id, false);
+      }, { class: 'nrl-gear-item' });
       item.setAttribute('role', 'menuitem');
       item.setAttribute('data-screen', id);
       gearItems.set(id, item);
@@ -640,6 +651,7 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
   mount(sheet);
   mount(gearBox);
   const offScreen = onScreenChange((key) => {
+    setGear(false);
     generation++;
     if (sheet.hidden) mark(key);
     else setSheet(false);
@@ -652,15 +664,13 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
   const offDialog = onDialogChange(moved);
   const offKickoff = bus.on('match:started', () => {
     moved();
+    setGear(false);
     if (!sheet.hidden) setSheet(false);
   });
   const offWeek = bus.on('week:advanced', moved);
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape') return;
-    if (!gearMenu.hidden) {
-      setGear(false);
-      gearBtn.focus();
-    } else if (!sheet.hidden) setSheet(false);
+    if (e.key !== 'Escape' || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!sheet.hidden) setSheet(false);
     else if (activeScreen() && !dialogOpen() && !document.querySelector('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) closeScreen();
   };
   document.addEventListener('keydown', onKey);

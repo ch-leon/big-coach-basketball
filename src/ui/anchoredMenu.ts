@@ -1,4 +1,52 @@
-import { button, el } from './dom';
+import { isTopBackLayer, setBackLayer } from './back';
+import { button, dialogOpen, el, onDialogChange } from './dom';
+
+/** Give a visible button menu first refusal of Back and keep keyboard focus inside it. */
+export function activateMenu(menu: HTMLElement, dismiss: (restoreFocus: boolean) => void): () => void {
+  const buttons = () => Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
+    .filter((button) => !button.hidden && !button.disabled);
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey || !isTopBackLayer(menu)) return;
+
+    const key = event.key === 'Tab' ? (event.shiftKey ? 'ArrowUp' : 'ArrowDown') : event.key;
+    if (key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss(true);
+      return;
+    }
+
+    const items = buttons();
+    const index = items.findIndex((item) => item === document.activeElement);
+    let next: number;
+    switch (key) {
+      case 'Home': next = 0; break;
+      case 'End': next = items.length - 1; break;
+      case 'ArrowDown':
+      case 'ArrowRight':
+        next = index === items.length - 1 ? 0 : index + 1;
+        break;
+      case 'ArrowUp':
+      case 'ArrowLeft':
+        next = index <= 0 ? items.length - 1 : index - 1;
+        break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    items[next]?.focus();
+  };
+
+  const unregisterBack = setBackLayer(menu, () => dismiss(true));
+  const offDialog = onDialogChange(() => { if (dialogOpen()) dismiss(false); });
+  document.addEventListener('keydown', onKey, true);
+  buttons()[0]?.focus();
+  return () => {
+    document.removeEventListener('keydown', onKey, true);
+    unregisterBack();
+    offDialog();
+  };
+}
 
 /** Shared positioning and document-listener lifetime for menus attached to screen controls. */
 export interface AnchoredMenu {
@@ -11,7 +59,7 @@ export interface AnchoredMenu {
 export function anchoredMenu(trigger: HTMLElement): AnchoredMenu {
   let menu: HTMLElement | null = null;
   let disposed = false;
-  let listening = false;
+  let releaseMenu: (() => void) | null = null;
   let observer: MutationObserver | null = null;
 
   const position = (): boolean => {
@@ -27,10 +75,10 @@ export function anchoredMenu(trigger: HTMLElement): AnchoredMenu {
   };
 
   const cleanupListeners = (): void => {
-    if (!listening) return;
-    listening = false;
+    if (!releaseMenu) return;
+    releaseMenu();
+    releaseMenu = null;
     document.removeEventListener('pointerdown', outside, true);
-    document.removeEventListener('keydown', onKey, true);
     if (typeof window !== 'undefined') window.removeEventListener('resize', onResize);
     observer?.disconnect();
     observer = null;
@@ -52,13 +100,6 @@ export function anchoredMenu(trigger: HTMLElement): AnchoredMenu {
     if (target && !trigger.contains(target) && !open.contains(target)) close();
   };
 
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || !menu) return;
-    event.preventDefault();
-    event.stopPropagation();
-    close(true);
-  };
-
   const onResize = (): void => {
     if (!trigger.isConnected || !menu?.isConnected || !position()) close();
   };
@@ -75,9 +116,8 @@ export function anchoredMenu(trigger: HTMLElement): AnchoredMenu {
       host.append(next);
       trigger.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', outside, true);
-      document.addEventListener('keydown', onKey, true);
+      releaseMenu = activateMenu(next, close);
       if (typeof window !== 'undefined') window.addEventListener('resize', onResize);
-      listening = true;
       if (typeof MutationObserver !== 'undefined' && document.documentElement) {
         observer = new MutationObserver(() => {
           if (!trigger.isConnected || !menu?.isConnected) close();
@@ -113,7 +153,7 @@ export function popMenu<T extends string>(opts: {
   itemAttr?: string;
   title?: string;
 }): { button: HTMLButtonElement; refresh: () => void; dispose: () => void } {
-  const btn = button('', () => (lifetime.isOpen ? lifetime.close() : open()));
+  const btn = button('', () => (lifetime.isOpen ? lifetime.close(true) : open()));
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
   if (opts.title) btn.title = opts.title;

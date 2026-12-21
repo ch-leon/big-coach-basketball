@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ScreenRegistry, tabText } from '../../src/ui/nav';
+import { closeTopMost } from '../../src/ui/back';
 
 // DOM tests (createNav / button rendering) are skipped: jsdom is not installed
 // and the vitest environment is 'node' (see vite.config.ts). The registry that
@@ -408,6 +409,24 @@ describe('the ⚙ menu and open() for CLUB and the grounds (#1377)', () => {
     expect(opened).toEqual(['settings', 'help']);
     nav.destroy();
     expect(body.querySelector('[data-nav-gear]')).toBeNull();
+  });
+
+  it('consumes Back over Squad, restores gear focus, and lets the second Back close Squad', () => {
+    const nav = createNav();
+    nav.registerScreen('squad', 'Squad', () => openScreen(el('div'), undefined, 'squad'));
+    nav.registerScreen('help', 'Guide', () => {}, { gear: true });
+    nav.open('squad');
+    const body = document.body as unknown as StubNode;
+    const gear = body.querySelector('[data-nav-gear]')!;
+    const focus = vi.spyOn(gear, 'focus');
+    gear.click();
+    expect(closeTopMost()).toBe(true);
+    expect(gear.getAttribute('aria-expanded')).toBe('false');
+    expect(focus).toHaveBeenCalledOnce();
+    expect(activeScreen()).not.toBeNull();
+    expect(closeTopMost()).toBe(true);
+    expect(activeScreen()).toBeNull();
+    nav.destroy();
   });
 
   it("opens CLUB's tiles with open('office'), and the grounds with open('club')", () => {

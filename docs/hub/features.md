@@ -104,6 +104,7 @@ What's in the game, with the PR that added each.
 - **After a dismissal.** Keyboard focus starts on New club. You can no longer open Squad or another screen behind the dismissal notice. ([PR #1696](https://github.com/ch-leon/nrl-sim/pull/1696))
 - **Prepare for a single match.** Inspect both sides of six new tactical trades, then stage one for the next eligible kick-off. A lost starter or changed tactic can put it on hold. [#1302](https://github.com/ch-leon/nrl-sim/issues/1302)
 
+- **Back from a menu.** On Squad, Back or Escape closes the gear or Sort menu first. Press Back again to leave Squad. ([PR #1697](https://github.com/ch-leon/nrl-sim/pull/1697))
 - **Train a pair.** Choose two eligible players, check their ceilings and see the cost to a mentor before training. Six partner drills can appear in a weekly pick. [#1301](https://github.com/ch-leon/nrl-sim/issues/1301)
 
 - **Eight new sponsor challenges.** Use a clean sheet, away win, home run, defensive record, spread of try scorers, bench try, real local derby or settled halves to earn club cash. The offer names the actual fixtures. [#1300](https://github.com/ch-leon/nrl-sim/issues/1300)

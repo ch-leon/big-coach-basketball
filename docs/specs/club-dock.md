@@ -29,7 +29,7 @@ dock:      week · SQUAD · TRAINING · MATCHDAY · SEASON · CLUB      [PLAY WE
 
 There is no new top bar. The resource strip stays top left (`src/ui/resourceStrip.ts`) and the week stays in the dock's status block; only the ✉ and ⚙ buttons are added, top right. The prototype's club name and week line in the top bar are mock-up only.
 
-There is no home tab. The grounds are home: tapping the open tab again closes its sheet, as tapping the owning tab does today (`pick()`, `src/ui/nav.ts:328`). Escape still closes.
+There is no home tab. The grounds are home: tapping the open tab again closes its sheet, as tapping the owning tab does today (`pick()`, `src/ui/nav.ts:328`). Back or Escape closes the current sheet. If the ⚙ menu or a Sort menu is open, the first Back or Escape closes that menu and returns focus to its opener. Tab, Shift+Tab and the arrow keys stay within the open menu. [#1692](https://github.com/ch-leon/nrl-sim/issues/1692)
 
 | Tab | Segments at the top of the sheet | Comes from today |
 |---|---|---|

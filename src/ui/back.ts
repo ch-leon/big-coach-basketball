@@ -30,27 +30,40 @@ export function setMatchBack(action: Action | null): void {
 
 /**
  * Give Back a custom action while the owner element stays in the page. The newest
- * attached, visible layer wins. Pass a no-op to keep a dialog that must not be dismissed.
+ * attached, visible layer wins. Remove it explicitly if its element will remain
+ * attached. Pass a no-op to keep a dialog that must not be dismissed.
  */
-export function setBackLayer(owner: Element, action: Action): void {
-  layers.push({ owner, action });
+export function setBackLayer(owner: Element, action: Action): Action {
+  const layer = { owner, action };
+  layers.push(layer);
   changed();
+  return () => {
+    const index = layers.indexOf(layer);
+    if (index === -1) return;
+    layers.splice(index, 1);
+    changed();
+  };
 }
 
-function topLayer(): Action | null {
+function topLayer(): (typeof layers)[number] | null {
   for (let i = layers.length - 1; i >= 0; i--) {
-    const { owner, action } = layers[i]!;
+    const layer = layers[i]!;
+    const { owner } = layer;
     if (!owner.isConnected) layers.splice(i, 1);
     else if (owner.closest('[inert]')) continue;
     // A hidden overlay (such as challenge help) stays registered but waits.
-    else if (!owner.hasAttribute('hidden')) return action;
+    else if (!owner.hasAttribute('hidden')) return layer;
   }
   return null;
 }
 
+export function isTopBackLayer(owner: Element): boolean {
+  return topLayer()?.owner === owner;
+}
+
 function topAction(): Action | null {
   const layer = topLayer();
-  if (layer) return layer;
+  if (layer) return layer.action;
   if (dialogOpen()) return closeModal;
   if (activeScreen()) return closeScreen;
   return officeBack ?? matchBack;
