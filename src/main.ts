@@ -32,6 +32,7 @@ import { createWeekStart } from './ui/weekStart';
 import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { installBack, reloadApp } from './ui/back';
+import { registerSaveAndQuit } from './ui/saveAndQuit';
 import { createNav, TAB_HOLDS } from './ui/nav';
 import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
@@ -563,11 +564,7 @@ async function boot(): Promise<void> {
     // The ⚙ menu, top right (#1377).
     nav.registerScreen('help', 'Guide', () => void openGuide(), { gear: true });
     nav.registerScreen('settings', 'Settings', openSettings, { gear: true });
-    // Save & quit: write the slot and go back to the title's slots (#34's reload).
-    nav.registerScreen('quit', 'Save & quit', () => {
-      save(getState());
-      reloadApp();
-    }, { gear: true });
+    registerSaveAndQuit(nav);
   });
   // The ✉ pill: the decisions waiting (#1378). Unread news alone shows no badge.
   const refreshNewsBadge = (): void => nav.setBadge('news', pendingDecisionCount(getState()));

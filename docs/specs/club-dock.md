@@ -44,7 +44,12 @@ OFFICE's other tiles leave it: Coach calls and Playbook go behind their MATCHDAY
 Top right:
 
 - **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER`; otherwise it is a plain ✉. Unread news alone shows no badge.
-- **⚙** opens a small menu: Guide, Settings, Save & quit.
+- **⚙** opens a small menu: Guide, Settings, Save & quit. Save & quit returns to the title after the current career
+  is safely stored. If saving is blocked or fails, the career stays open with **Retry save & quit**
+  and **Keep playing**. A held week must finish before it can be saved. If a failed interval can
+  only recover from the last saved checkpoint, the player can confirm **Reopen saved career**
+  and discard unsaved changes.
+  [#1680](https://github.com/ch-leon/nrl-sim/issues/1680)
 
 Each tab can show the existing dot (`setDot`) when something there wants a look: SQUAD for contracts ending (as today), MATCHDAY when fewer plays are picked than allowed, SEASON when an event or mission is on offer or finals start, CLUB when a sponsor is ready to sign. Dots don't roll up into counts.
 

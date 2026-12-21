@@ -989,7 +989,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     const facts = { saveVersion: state.version, club: String(state.clubName), season: state.season, week: state.week };
     const meta = nextMeta(store.storedMeta(slot), payload, facts, store.deviceId(), Date.now());
     if (options.current && !options.current()) return false;
-    store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
+    store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, original);
     setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state)});
     if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
@@ -1118,15 +1118,24 @@ export function retryPendingAdvanceSave(): { kind: 'stopped' | 'career-complete'
   return completesCareer ? { kind: 'career-complete', text: 'Champions Series won.' } : null;
 }
 
+function activeSaveProblem(): string | null {
+  if (weekHeld() || leagueIntervalSaveHeld()) return 'Finish the current week, then try again.';
+  const failed = failedIntervalProblem();
+  if (failed) return failed;
+  if (careerReplacedInSlot()) return 'Saving is paused while the imported career opens.';
+  if (savesLocked) return 'Saving is locked for this career.';
+  if (stateInstallation() && awaitingCampReplay(getState())) return 'Resume the saved match before saving.';
+  return null;
+}
+
 /**
  * Save the game being played unless the active slot already holds exactly these
  * bytes, so a career with nothing new to save is not written at all (#519: going
  * to the playtest career leaves an unchanged career's keys untouched). False when
  * a save was needed and did not land.
  */
-export function saveIfChanged(state: GameState, verifyPayload = false): boolean {
-  if (weekHeld() || leagueIntervalSaveHeld() || failedIntervalProblem() || careerReplacedInSlot() || savesLocked) return false;
-  if (stateInstallation() && awaitingCampReplay(getState())) return false;
+export function saveIfChanged(state: GameState, verifyPayload = true): boolean {
+  if (activeSaveProblem()) return false;
   const pending = currentPendingSave();
   if (pending) {
     if (pending.saving || !sameDestination(pending)) return false;
@@ -1142,7 +1151,48 @@ export function saveIfChanged(state: GameState, verifyPayload = false): boolean 
   return persistIfChanged(state, verifyPayload);
 }
 
-function persistIfChanged(state: GameState, verifyPayload = false): boolean {
+type QuitSaveResult =
+  | { kind: 'saved' }
+  | { kind: 'blocked'; message: string }
+  | { kind: 'reopen'; canReopen: () => boolean };
+
+/** Checkpoint the open career, or offer recovery if its week has been quarantined. */
+export function saveForQuit(): QuitSaveResult {
+  const slot = activeSlot;
+  const namespace = careerNamespace();
+  const installation = stateInstallation();
+  if (!canWriteSlot(slot, namespace))
+    return { kind: 'blocked', message: 'Close the other tab using this career, then try again.' };
+  const current = (): boolean => activeSlot === slot && careerNamespace() === namespace &&
+    stateInstallation() === installation && !careerReplacedInSlot(slot, namespace) && !savesLocked && canWriteSlot(slot, namespace);
+  const failure = { kind: 'blocked', message: 'Your changes are still open. Check your storage, then try again.' } as const;
+  const blocked = activeSaveProblem();
+  try {
+    if (blocked) {
+      const checkpoint = failedIntervalCheckpoint();
+      if (checkpoint) {
+        const store = getStore();
+        const approved = store && approvedOriginals.get(store)?.get(slot);
+        const canReopen = (): boolean => {
+          if (!store || !approved || !current() || weekHeld() || leagueIntervalSaveHeld() || currentPendingSave() ||
+            failedIntervalCheckpoint() !== checkpoint || !sameDestination(checkpoint) || getStore() !== store) return false;
+          try { return store.read(slot) === approved.raw && current(); }
+          catch { return false; }
+        };
+        if (canReopen()) return { kind: 'reopen', canReopen };
+      }
+      return { kind: 'blocked', message: blocked };
+    }
+    // Settle the parked match first. Its completion handlers can change what needs saving.
+    if (retryPendingLeagueSave() || !current()) return failure;
+    return saveIfChanged(getState()) && current() ? { kind: 'saved' } : failure;
+  } catch (error) {
+    console.warn('nrl-sim: quit checkpoint failed', error);
+    return failure;
+  }
+}
+
+function persistIfChanged(state: GameState, verifyPayload: boolean): boolean {
   const store = getStore();
   if (!store) return false;
   try {
@@ -1179,10 +1229,10 @@ export function save(state: GameState): void {
 }
 
 function saveActiveSlot(state: GameState, skipIdentical: boolean): void {
-  if (weekHeld() || leagueIntervalSaveHeld() || failedIntervalProblem() || careerReplacedInSlot() || savesLocked) return;
-  if (stateInstallation() && awaitingCampReplay(getState())) return;
+  if (activeSaveProblem()) return;
   if (currentPendingSave()) { saveIfChanged(state); return; }
-  if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical })) lastSaved = state;
+  // A write that says it succeeded without changing the slot must not advance our approval.
+  if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical, verifyPayload: true })) lastSaved = state;
 }
 
 export type LoadResult =
