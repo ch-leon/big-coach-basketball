@@ -405,9 +405,14 @@ or two points rather than three. Five points is still several poor seasons. The
 next season starts from whatever patience the title season left, including zero.
 
 The building goal asks for up to two facilities beyond the count already built
-(`BOARD.BUILD_TARGET_EXTRA`). It asks only for as many as the cash can pay for
-at the cheapest catalog build when the goals are set, and it is left off when
-the cash cannot buy one. The private draw that chooses rival or building is
+(`BOARD.BUILD_TARGET_EXTRA`). Each must be open, unbuilt and fit on an available
+plot. Price the cheapest distinct options together with any active building
+discount. If no purchase fits the club's cash and grounds, omit the goal.
+Upgrades do not increase the count. At review, ignore legacy goals that exceed
+the number of buildings possible, counting any older duplicates already on
+the ground. A new target above the catalogue size records the capacity when
+assigned, so demolishing a duplicate cannot cancel a valid goal. Use the new
+season's sponsor renewals when pricing annual entry. The private draw that chooses rival or building is
 still consumed, so later seasons stay on the same sequence. Cash itself is not
 judged.
 

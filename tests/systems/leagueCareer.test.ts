@@ -287,7 +287,7 @@ describe('League interval gate', () => {
     const league=s.competitions!.instances[0]!;const other=league.entrantIds.find(id=>id!=='player')!;const final=league.fixtures[2]!;
     final.result={homeScore:final.homeId===other?12:0,awayScore:final.awayId===other?12:0,winnerId:other,decider:'score'};league.winnerId=other;
     s.boardPatience=1;
-    s.objectives=[{id:'impossible',kind:'build',text:'Build 100 facilities',target:100,status:'pending'}];
+    s.objectives=[{id:'s1-build',kind:'build',text:'Build one more facility',target:s.facilities.length + 1,status:'pending'}];
     setState(s);const sacked=vi.fn();bus.on('board:sacked',sacked);advanceWeek();
     expect(getState().sacked).toMatchObject({season:1});expect(getState().money).toBe(s.money);expect(sacked).toHaveBeenCalledTimes(1);
     const closed=getState();advanceWeek();advanceWeeks(2);expect(getState()).toBe(closed);expect(sacked).toHaveBeenCalledTimes(1);
@@ -296,7 +296,7 @@ describe('League interval gate', () => {
     const won = closingState(); won.boardPatience = 1;
     won.objectives = [
       { id: 's1-finals', kind: 'finals', text: 'Finish in the top 0', target: 0, status: 'pending' },
-      { id: 's1-build', kind: 'build', text: 'Build 100 facilities', target: 100, status: 'pending' },
+      { id: 's1-build', kind: 'build', text: 'Build one more facility', target: won.facilities.length + 1, status: 'pending' },
     ];
     const titled = closeLeagueSeason(won);
     expect(titled.history[0]!.premiership).toBe(true);

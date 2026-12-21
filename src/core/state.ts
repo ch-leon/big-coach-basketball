@@ -406,6 +406,8 @@ export interface Objective {
   /** finals: ladder position to reach; solvent: minimum cash; build: facility count; beatRival: unused (0). */
   target: number;
   rivalId?: string;
+  /** A legitimate target above the catalogue size relied on older duplicate buildings at issue. */
+  buildCapacity?: number;
   status: 'pending' | 'met' | 'missed';
 }
 

@@ -1,8 +1,9 @@
+import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
 import { FACILITY_CATALOG } from '../../src/data/facility';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   generateObjectives, generateLeagueObjectives, evaluateObjective, reviewObjectives, finalsPrize, finalsTarget,
-  buildsTheCashCovers, everyFacilityMaxed, finalsObjectiveText,
+  finalsObjectiveText,
   applyBoardReview, ensureObjectives, registerBoardSystem, sackedSummary, type SeasonOutcome,
 } from '../../src/systems/board';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
@@ -98,35 +99,64 @@ describe('generateObjectives', () => {
     expect(at('normal')).toBeGreaterThan(at('hard'));
   });
 
-  it('asks the build goal only for facilities the cash can pay for', () => {
-    expect(buildsTheCashCovers(0)).toBe(0);
-    expect(buildsTheCashCovers(7_999)).toBe(0);
-    expect(buildsTheCashCovers(8_000)).toBe(1);
-    expect(buildsTheCashCovers(15_999)).toBe(1);
-    expect(buildsTheCashCovers(16_000)).toBe(2);
-    expect(buildsTheCashCovers(200_000)).toBe(BOARD.BUILD_TARGET_EXTRA);
-  });
-
-  it('sets no building goal once every facility is built at level 3 (#836)', () => {
+  it('prices two different builds instead of charging twice for the cheapest one', () => {
     const s = fresh();
-    const buildSeason = Array.from({ length: 20 }, (_, i) => i + 1)
-      .find(season => generateObjectives({ ...s, season, money: 500_000 }).some(o => o.kind === 'build'))!;
-    expect(buildSeason).toBeDefined();
-    const maxed = Object.keys(FACILITY_CATALOG).map((defId, i) => ({ id: `f${i}`, defId: defId as keyof typeof FACILITY_CATALOG, level: 3 as const, x: i * 4, y: 0 }));
-    expect(everyFacilityMaxed(maxed)).toBe(true);
-    expect(everyFacilityMaxed(maxed.map((f, i) => i === 0 ? { ...f, level: 2 as const } : f))).toBe(false);
-    expect(generateObjectives({ ...s, season: buildSeason, money: 500_000, facilities: maxed }).some(o => o.kind === 'build')).toBe(false);
-  });
-
-  it('sizes the build goal to what the cash covers', () => {
-    const s = fresh();
-    const buildSeason = Array.from({ length: 20 }, (_, i) => i + 1)
+    const season = Array.from({ length: 20 }, (_, i) => i + 1)
       .find(season => generateObjectives({ ...s, season }).some(o => o.kind === 'build'))!;
-    expect(generateObjectives({ ...s, season: buildSeason, money: 0 }).some(o => o.kind === 'build')).toBe(false);
-    expect(generateObjectives({ ...s, season: buildSeason, money: 8_000 }).find(o => o.kind === 'build')!.target)
-      .toBe(s.facilities.length + 1);
-    expect(generateObjectives({ ...s, season: buildSeason, money: 16_000 }).find(o => o.kind === 'build')!.target)
-      .toBe(s.facilities.length + 2);
+    expect(season).toBeDefined();
+    const target = (money: number) => generateObjectives({ ...s, season, money }).find(o => o.kind === 'build')?.target;
+    expect(target(7_999)).toBeUndefined();
+    expect(target(8_000)).toBe(1);
+    expect(target(16_000)).toBe(1);
+    expect(target(17_999)).toBe(1);
+    expect(target(18_000)).toBe(2);
+    expect(target(500_000)).toBe(BOARD.BUILD_TARGET_EXTRA);
+  });
+
+  it('never asks a League club to build duplicates or counts upgrades as new facilities (#836)', () => {
+    const s = fresh();
+    const field = s.league.clubs.slice(0, 8).map(c => c.id);
+    const facilities = Object.values(FACILITY_CATALOG).map(({ id }, i) => ({
+      id: `f${i}`, defId: id, level: 2 as const,
+      ...(id === 'grandstand' ? STADIUM_SITE : FACILITY_PLOTS[i]!),
+    }));
+    const full = { ...s, facilities, money: 500_000, unlocks: undefined };
+    const short = { ...full, facilities: facilities.filter(f => f.defId !== 'academy') };
+    const season = Array.from({ length: 20 }, (_, i) => i + 1)
+      .find(season => generateLeagueObjectives({ ...short, season }, field).some(o => o.kind === 'build'))!;
+    expect(season).toBeDefined();
+    const build = (state: typeof s) => generateLeagueObjectives({ ...state, season }, field).find(o => o.kind === 'build');
+    expect(build(short)?.target).toBe(facilities.length);
+    expect(build({ ...short, money: FACILITY_CATALOG.academy.cost - 1 })).toBeUndefined();
+    expect(build({ ...short, unlocks: { facilities: ['canteen'] } })).toBeUndefined();
+    expect(build(full)).toBeUndefined();
+    expect(build({ ...full, facilities: facilities.map(f => ({ ...f, level: 3 })) })).toBeUndefined();
+
+    const objectives = generateLeagueObjectives({ ...full, season }, field);
+    const review = reviewObjectives({ ...full, objectives, boardPatience: 1 }, outcome({ ladderPosition: 1 }));
+    expect(review).toMatchObject({ missed: 0, patience: 2, sacked: false });
+
+    // A legacy duplicate can make a thirteenth building possible at assignment.
+    // Demolishing it later must not erase a genuine miss.
+    const duplicate = { ...short.facilities.find(f => f.defId === 'canteen')!, ...FACILITY_PLOTS[15]!, id: 'legacy' };
+    const valid = build({ ...short, facilities: [...short.facilities, duplicate] })!;
+    expect(valid.target).toBe(facilities.length + 1);
+    expect(reviewObjectives({ ...full, objectives: [valid] }, outcome()).missed).toBe(1);
+
+    // Existing careers can already have last version's impossible demand.
+    const stale: Objective = { id: 'old-build', kind: 'build', text: 'Have 14 facilities built', target: 14, status: 'pending' };
+    expect(reviewObjectives({ ...full, objectives: [...objectives, stale], boardPatience: 1 },
+      outcome({ ladderPosition: 1 }))).toEqual(review);
+  });
+
+  it('leaves out a building with no legal site even with enough money', () => {
+    const s = fresh();
+    const season = Array.from({ length: 20 }, (_, i) => i + 1)
+      .find(season => generateObjectives({ ...s, season, money: 500_000 }).some(o => o.kind === 'build'))!;
+    const state = { ...s, season, money: 500_000, unlocks: { facilities: ['grandstand' as const] } };
+    expect(generateObjectives(state).find(o => o.kind === 'build')?.target).toBe(1);
+    const blocked = { ...state, facilities: [{ ...STADIUM_SITE, defId: 'canteen' as const, level: 1 as const, id: 'legacy' }] };
+    expect(generateObjectives(blocked).some(o => o.kind === 'build')).toBe(false);
   });
 
   it('may name a rival that exists in the league', () => {

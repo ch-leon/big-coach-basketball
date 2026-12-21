@@ -16,6 +16,7 @@ import { sponsorPerkOn } from './sponsors';
 
 /** The slice of the career the price reads; every part optional so a bare test state still prices. */
 export interface BuildPriceState {
+  season?: number | undefined;
   clubLoop?: GameState['clubLoop'] | undefined;
   competitions?: GameState['competitions'] | undefined;
   cardWeek?: GameState['cardWeek'] | undefined;
@@ -27,7 +28,7 @@ export function buildDiscountPercent(state: BuildPriceState): number {
   if (!state.clubLoop || !state.facilities || !clubLoopOn({ competitions: state.competitions, cardWeek: state.cardWeek } as Pick<GameState, 'competitions' | 'cardWeek'>)) return 0;
   const perk = SPONSORS.boltsAndAll.perk;
   if (perk.kind !== 'buildDiscount') return 0;
-  return sponsorPerkOn({ clubLoop: state.clubLoop, facilities: state.facilities as GameState['facilities'] }, 'boltsAndAll') ? perk.percent : 0;
+  return sponsorPerkOn({ season: state.season, clubLoop: state.clubLoop, facilities: state.facilities as GameState['facilities'] }, 'boltsAndAll') ? perk.percent : 0;
 }
 
 /** The usual price into `level`, less the discount, rounded to the nearest $100 when there is one. */
