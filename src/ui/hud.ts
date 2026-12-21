@@ -304,6 +304,8 @@ export function createHud(opts: HudOpts = {}): Hud {
     ...ADVANCE_MENU.map(({ label, target }) => {
       const item = button(label, () => {
         setMenuOpen(false);
+        // The selected item is now hidden. Give any confirmation a stable return point.
+        menuToggle.focus({ preventScroll: true });
         const choice = clubMenuChoice(playerMatchPending(), weekHeld());
         if (choice === 'match') {
           bus.emit('ui:notify', { text: MATCH_STILL_ON_TEXT, kind: 'info' });

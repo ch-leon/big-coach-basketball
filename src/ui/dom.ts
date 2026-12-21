@@ -7,6 +7,7 @@
 // so only real buttons/panels capture input and taps fall through the gaps.
 
 import { COLOR_TOKENS as T } from './tokens';
+import { ROTATE_ON_CLASS } from './orientation';
 
 const STYLE_ID = 'nrl-ui-styles';
 const ROOT_ID = 'ui-root';
@@ -593,6 +594,7 @@ export function hintScroll(box: HTMLElement): () => void {
 let openModalEl: HTMLElement | null = null;
 /** The open dialog's `onRemove` (#617): runs when closeModal takes it down, by any route. */
 let openModalRemoved: (() => void) | null = null;
+let releaseModalFocus: (() => void) | null = null;
 const dialogListeners = new Set<() => void>();
 function emitDialogChange(): void {
   for (const fn of dialogListeners) fn();
@@ -604,10 +606,87 @@ function emitDialogChange(): void {
  */
 let closedThisFrame = false;
 
+interface ModalOptions {
+  class?: string;
+  screen?: boolean;
+  fullScreen?: boolean;
+  closeButton?: boolean;
+  region?: boolean;
+  key?: string;
+  cut?: boolean;
+  onRemove?: () => void;
+  /** A floating card that intentionally keeps the grounds usable. */
+  floating?: boolean;
+  /** A blocking dialog that can only be left through its own actions. */
+  dismissible?: boolean;
+  closeOnEscape?: boolean;
+  initialFocus?: HTMLElement;
+  /** Return to this opener, or the active element by default. Use false if onRemove owns focus. */
+  restoreFocus?: HTMLElement | false | undefined;
+}
+
+const TAB_STOPS = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+/** Inert the game and covered UI, including chrome mounted after a save resumes. */
+function coverModalBackground(root: HTMLElement, modal: HTMLElement, allowToasts: boolean): () => void {
+  const game = document.getElementById('game-root');
+  const covered = new Set<Element>();
+  const cover = (node: Element): void => {
+    if (node === modal || (allowToasts && node.classList.contains('nrl-toast-lane')) || node.hasAttribute('inert')) return;
+    covered.add(node);
+    node.setAttribute('inert', '');
+  };
+  const uncover = (node: Element): void => {
+    if (covered.delete(node)) node.removeAttribute('inert');
+  };
+  if (game) cover(game);
+  for (const node of Array.from(root.children)) cover(node);
+  const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+    for (const node of covered) if (node !== game && node.parentNode !== root) uncover(node);
+    for (const node of Array.from(root.children)) cover(node);
+  });
+  observer?.observe(root, { childList: true });
+  return () => {
+    observer?.disconnect();
+    for (const node of covered) uncover(node);
+  };
+}
+
+function containModalKeyboard(box: HTMLElement, opts: ModalOptions): () => void {
+  box.setAttribute('tabindex', '-1');
+  (opts.initialFocus ?? box).focus({ preventScroll: true });
+  const onTab = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey
+      || document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
+    // Walk the current controls so swapping a panel or disabling a button leaves no stale stops.
+    const stops = Array.from(box.querySelectorAll<HTMLElement>(TAB_STOPS)).filter(node =>
+      node.tabIndex >= 0 && !node.matches(':disabled') && !node.closest('[hidden], [inert]')
+      && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible');
+    const index = stops.findIndex(node => node === document.activeElement);
+    const next = index < 0 ? (event.shiftKey ? stops.length - 1 : 0)
+      : (index + (event.shiftKey ? -1 : 1) + stops.length) % stops.length;
+    event.preventDefault();
+    (stops[next] ?? box).focus();
+  };
+  const onEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (opts.dismissible !== false) closeModal();
+  };
+  document.addEventListener('keydown', onTab);
+  if (opts.closeOnEscape || opts.dismissible === false) document.addEventListener('keydown', onEscape, true);
+  return () => {
+    document.removeEventListener('keydown', onTab);
+    document.removeEventListener('keydown', onEscape, true);
+  };
+}
+
 /**
- * Open a centred modal containing `content`. Clicking the dimmed backdrop closes
- * it. Returns the backdrop element. Only one modal is open at a time — opening a
- * second closes the first.
+ * Open a centred modal containing `content` and return the backdrop. The dialog
+ * blocks the covered game controls and keeps focus inside. Tapping the dimmed
+ * backdrop closes it unless `dismissible: false`. Opening a new dialog closes the
+ * first. `floating: true` leaves the grounds usable beside click-through cards.
  *
  * `onRemove` runs when closeModal takes the dialog down, whoever called it: a dock tab or
  * another dialog opening close it without telling the page (#617).
@@ -634,22 +713,21 @@ let closedThisFrame = false;
  */
 export function openModal(
   content: HTMLElement,
-  opts: { class?: string; screen?: boolean; fullScreen?: boolean; closeButton?: boolean; region?: boolean; key?: string; cut?: boolean; onRemove?: () => void } = {},
+  opts: ModalOptions = {},
 ): HTMLElement {
   ensureStyles();
   if (opts.fullScreen) {
     closeModal();
     const root = getRoot();
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const obscured = Array.from(root.children).filter(node => !node.classList.contains('nrl-toast-lane') && !node.hasAttribute('inert'));
-    for (const node of obscured) node.setAttribute('inert', '');
+    const previousFocus = opts.restoreFocus ?? (document.activeElement as HTMLElement | null);
     openModalEl = content;
-    openModalRemoved = () => {
-      for (const node of obscured) node.removeAttribute('inert');
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-      opts.onRemove?.();
-    };
+    openModalRemoved = opts.onRemove ?? null;
     root.appendChild(content);
+    const uncover = coverModalBackground(root, content, true);
+    releaseModalFocus = () => {
+      uncover();
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+    };
     emitDialogChange();
     return content;
   }
@@ -685,14 +763,26 @@ export function openModal(
   closeModal();
   const backdrop = el(
     'div',
-    { class: opts.region ? 'nrl-modal-backdrop nrl-dialog-region' : 'nrl-modal-backdrop', onClick: () => closeModal() },
+    { class: opts.region ? 'nrl-modal-backdrop nrl-dialog-region' : 'nrl-modal-backdrop' },
     box,
   );
+  if (opts.dismissible !== false) backdrop.addEventListener('click', closeModal);
   if (swap) backdrop.setAttribute('data-swap', '');
   if (opts.cut) backdrop.setAttribute('data-cut', '');
   openModalEl = backdrop;
   openModalRemoved = opts.onRemove ?? null;
-  getRoot().appendChild(backdrop);
+  const root = getRoot();
+  const previousFocus = opts.restoreFocus ?? (document.activeElement as HTMLElement | null);
+  root.appendChild(backdrop);
+  if (!opts.region && !opts.floating) {
+    const uncover = coverModalBackground(root, backdrop, false);
+    const stopKeys = containModalKeyboard(box, opts);
+    releaseModalFocus = () => {
+      stopKeys();
+      uncover();
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }
   emitDialogChange();
   return backdrop;
 }
@@ -719,6 +809,9 @@ export function closeModal(): void {
     openModalEl = null;
     const removed = openModalRemoved;
     openModalRemoved = null;
+    const release = releaseModalFocus;
+    releaseModalFocus = null;
+    release?.();
     emitDialogChange();
     removed?.();
   }

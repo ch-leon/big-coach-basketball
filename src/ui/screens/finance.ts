@@ -613,6 +613,7 @@ function capUpgradeRow(): HTMLElement {
 
   const p = quote.preview;
   const buy = button('Buy', () => confirmDialog({
+    returnFocus: buy,
     title: `Raise the salary cap to ${fmtMoney(p.nextCap)}?`,
     line: `Pay ${fmtMoney(p.price)} once. Club cash ${fmtMoney(p.cash)} → ${fmtMoney(p.cashAfter)}.`,
     cancel: 'Cancel', confirm: 'Buy',

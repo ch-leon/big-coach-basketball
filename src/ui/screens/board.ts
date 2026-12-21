@@ -17,7 +17,7 @@ import { cardFace, formatCardPrice, priceBadge, type CardPrice, type CardView } 
 import { ensureCardShopStyles, markShopCard } from '../cards/shop';
 import { supportersText } from '../../systems/supporters';
 import { ordinal } from '../../utils/ordinal';
-import { addDismissalLibrary, focusDismissalLibrary } from './rogueliteLibraryReview';
+import { addDismissalLibrary } from './rogueliteLibraryReview';
 
 /**
  * The Board segment (3k; SuperCOOKED 52): BOARD · SEASON N over "The board wants" (#1379), the
@@ -217,13 +217,14 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
   // SuperCOOKED 63: four career tiles, each from sackedSummary (state.history, reputation).
   const tile = (label: string, value: string): HTMLElement =>
     el('div', { class: 'nrl-sacked-chip' }, el('span', { class: 'nrl-label', text: label }), el('b', { class: 'nrl-display', text: value }));
-  const content = el('div', { class: 'nrl-sacked', attrs: { role: 'alertdialog', 'aria-label': 'You have been sacked' } });
+  const content = el('div', { class: 'nrl-sacked', attrs: { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'You have been sacked' } });
   const head = el('h2', { text: "You're " });
   head.append(el('span', { class: 'nrl-sacked-hot', text: 'cooked.' }));
   const note = el('p', { class: 'nrl-sacked-note', text: `Your save in slot ${getActiveSlot()} is kept. Start a new club in any slot.` });
-  const actions = el('div', { class: 'nrl-sacked-actions' }, button('New club ▸', () => {
+  const newClub = button('New club ▸', () => {
     if (typeof location !== 'undefined') reloadApp(); // back to the title/slot flow (#34)
-  }, { class: 'nrl-btn-primary' }));
+  }, { class: 'nrl-btn-primary' });
+  const actions = el('div', { class: 'nrl-sacked-actions' }, newClub);
   content.append(
     el('div', { class: 'nrl-sacked-tag nrl-num', text: `Sacked · end of season ${sum.season}` }),
     head,
@@ -239,10 +240,7 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
   content.append(actions);
   // Not a closable dialog: a tap beside the card does nothing, and the game
   // cannot advance while sacked.
-  let releaseFocus: () => void;
-  const backdrop = openModal(content, { class: 'nrl-sacked-modal', onRemove: () => releaseFocus?.() });
-  releaseFocus = focusDismissalLibrary(content);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) e.stopImmediatePropagation(); }, true);
+  const backdrop = openModal(content, { class: 'nrl-sacked-modal', dismissible: false, initialFocus: newClub });
   // System Back leaves it up too; New club is the only way on.
   setBackLayer(backdrop, () => {});
   return backdrop;

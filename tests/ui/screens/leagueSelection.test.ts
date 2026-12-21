@@ -5,7 +5,7 @@ import { confirmLeagueEntry } from '../../../src/systems/leagueEntryCommit';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openLeagueSelection } from '../../../src/ui/screens/leagueSelection';
 import { competitions, progress } from '../../data/leagueCareerFixtures';
-import { stubDocument, type StubNode } from '../stubDom';
+import { stubDocument, StubNode } from '../stubDom';
 
 // Exercise the dialog's actual DOM and events with independently controlled
 // quotes and commit outcomes. The entry engine and store own their own tests.
@@ -273,6 +273,30 @@ describe('League selection dialog', () => {
     part(dialog, 'confirm').click();
     expect(onConfirmed).toHaveBeenCalledTimes(1);
     expect(onConfirmed).toHaveBeenCalledWith(state);
+  });
+
+  it('returns to the grounds control when the contract warning replaces League selection', () => {
+    local = { ...local, phase: 'next-season-choice', targetSeason: 2 };
+    const career = state.competitions!;
+    state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } },
+      squad: state.squad.map(p => ({ ...p, deal: { salary: 1_000, startSeason: 1, endSeason: 1 } })) };
+    loadState(state);
+    vi.stubGlobal('HTMLElement', StubNode);
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    let focused: StubNode | null = null;
+    Object.defineProperty(document, 'activeElement', { get: () => focused });
+    const focus = vi.spyOn(StubNode.prototype, 'focus').mockImplementation(function (this: StubNode) { focused = this; });
+    try {
+      opener.focus();
+      const accept = part(open(), 'confirm');
+      accept.focus();
+      accept.click();
+      expect(accept.isConnected).toBe(false);
+      expect(document.activeElement === document.querySelector('[data-contract-expiry-review]')).toBe(true);
+      closeModal();
+      expect(document.activeElement === opener).toBe(true);
+    } finally { focus.mockRestore(); }
   });
 
   it('pauses a two-player rollover for contract review and recounts the remaining expiring deals', () => {

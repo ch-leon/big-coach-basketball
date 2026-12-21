@@ -310,7 +310,7 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
     }
   });
   render();
-  const modal = openModal(content, { class: 'nrl-camp-modal', onRemove: () => {
+  const modal = openModal(content, { class: 'nrl-camp-modal', restoreFocus: false, onRemove: () => {
     const current = findOpener();
     const opener = current?.isConnected ? current : originalOpener;
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();

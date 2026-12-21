@@ -205,6 +205,8 @@ export function disableWithReason(b: HTMLButtonElement, why: string, line?: HTML
 
 /** A confirm dialog's words and what its buttons do. */
 export interface ConfirmIn {
+  /** Some browsers leave focus on the page when a button is tapped. */
+  returnFocus?: HTMLElement;
   title: string;
   /** One line under the title. */
   line: string;
@@ -234,11 +236,14 @@ export function confirmDialog(c: ConfirmIn): HTMLElement {
   const yes = button(c.confirm, () => answer(c.onConfirm), { class: c.destructive ? 'nrl-btn-danger' : 'nrl-btn-primary' });
   no.setAttribute('data-confirm', 'no');
   yes.setAttribute('data-confirm', 'yes');
-  const body = el('div', { class: 'nrl-confirm', attrs: { role: 'alertdialog', 'aria-label': c.title } },
+  const body = el('div', { class: 'nrl-confirm', attrs: { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': c.title } },
     el('h2', { class: 'nrl-confirm-title', text: c.title }),
     el('p', { class: 'nrl-confirm-line', text: c.line }),
     el('div', { class: 'nrl-confirm-actions' }, no, yes));
-  return openModal(body, { class: 'nrl-confirm-modal', onRemove: () => { if (!answered) { answered = true; c.onCancel?.(); } } });
+  return openModal(body, {
+    class: 'nrl-confirm-modal', initialFocus: no, closeOnEscape: true, restoreFocus: c.returnFocus,
+    onRemove: () => { if (!answered) { answered = true; c.onCancel?.(); } },
+  });
 }
 
 // ── Empty state, locked tile ──────────────────────────────────────────────────────────

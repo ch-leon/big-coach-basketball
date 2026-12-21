@@ -5,7 +5,6 @@ import { careerNamespace } from '../../core/storage/local';
 import { OPENING_LIBRARY_PICKS } from '../../data/roguelite';
 import { cardFor, deckVersion, hasVersionedDeck } from '../../data/rogueliteDeck';
 import { button, el } from '../dom';
-import { ROTATE_ON_CLASS } from '../orientation';
 
 /** A season close earns the pack. Its individual profile writes may still be pending. */
 export function libraryReview(entry: SeasonRecord, retryAwards: () => void, view: 'season' | 'dismissal' = 'season') {
@@ -67,7 +66,6 @@ export function addDismissalLibrary(state: GameState, content: HTMLElement, note
     panel.setAttribute('data-sacked-panel', '');
     panel.tabIndex = 0;
   }
-  content.setAttribute('aria-modal', 'true');
   content.replaceChildren(result);
   const label = (count: number) => `Cards · ${count}/${library.total} saved`;
   const toggle = button(label(library.saved), () => {
@@ -84,21 +82,4 @@ export function addDismissalLibrary(state: GameState, content: HTMLElement, note
   toggle.setAttribute('data-sacked-library', '');
   toggle.setAttribute('aria-expanded', 'false');
   actions.prepend(toggle);
-}
-
-/** When resuming a dismissed club, the dock mounts after the dialog. Keep Tab inside either panel. */
-export function focusDismissalLibrary(content: HTMLElement): () => void {
-  const panel = content.querySelector<HTMLElement>('[data-sacked-panel]');
-  if (!panel) return () => {};
-  const trap = (event: KeyboardEvent) => {
-    if (event.key !== 'Tab' || !content.isConnected || document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
-    const order = Array.from(content.querySelectorAll<HTMLElement>('[data-sacked-panel], button:not([hidden]):enabled'));
-    const i = order.findIndex(item => item === document.activeElement);
-    const next = i < 0 ? (event.shiftKey ? order.length - 1 : 0) : (i + (event.shiftKey ? -1 : 1) + order.length) % order.length;
-    event.preventDefault();
-    order[next]?.focus();
-  };
-  document.addEventListener('keydown', trap, true);
-  panel.focus();
-  return () => document.removeEventListener('keydown', trap, true);
 }

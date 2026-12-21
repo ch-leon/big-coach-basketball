@@ -288,6 +288,7 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
   let releaseBackdrop: (() => void) | undefined;
   const backdrop = openModal(content, {
     class: 'nrl-league-selection-modal',
+    restoreFocus: false,
     onRemove: () => {
       releaseBackdrop?.();
       stopScrollHint();

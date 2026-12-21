@@ -136,7 +136,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     el('section', { class: 'duel-help-card' },
       el('h3', { text: 'How to play', attrs: { id: 'duel-help-title' } }), guideBody,
       el('div', { class: 'duel-help-actions' }, understood)));
-  const modal = openModal(el('div', { class: 'duel-shell' }, content, helpLayer),{class:'duel-modal',cut:true,onRemove:()=>{
+  const modal = openModal(el('div', { class: 'duel-shell' }, content, helpLayer),{class:'duel-modal',cut:true,restoreFocus:false,onRemove:()=>{
     lane?.close(); lane=null; disposeState?.();
     document.removeEventListener('keydown', dialogKeys, true);
     const opener = findOpener?.() ?? (originalOpener?.isConnected && originalOpener !== document.body

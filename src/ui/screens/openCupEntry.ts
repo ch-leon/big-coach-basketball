@@ -250,7 +250,7 @@ export function openOpenCupEntry(findOpener?: () => HTMLElement | null): HTMLEle
     }
   });
   render();
-  const modal = openModal(content, { class: 'nrl-cup-modal', onRemove: () => {
+  const modal = openModal(content, { class: 'nrl-cup-modal', restoreFocus: false, onRemove: () => {
     const current = findOpener?.();
     if (current?.isConnected) current.focus();
     else if (opener?.isConnected && opener instanceof HTMLElement) opener.focus();

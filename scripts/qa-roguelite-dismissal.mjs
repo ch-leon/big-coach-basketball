@@ -45,6 +45,24 @@ export async function checkDismissal(browser, base, exportPath) {
     const newClub = dialog.getByRole('button', { name: /new club/i });
     const panel = dialog.locator('[data-sacked-panel]:visible');
     await toggle.waitFor();
+    assert.ok(await newClub.evaluate(node => node === document.activeElement), 'New club should have initial focus');
+    const dock = page.locator('[data-screen="events"]');
+    await dock.waitFor({ state: 'attached' });
+    assert.ok(await dock.evaluate(node => !!node.closest('[inert]')), 'The dock mounted behind dismissal must be inert');
+    await dock.evaluate(node => node.focus());
+    assert.ok(await newClub.evaluate(node => node === document.activeElement), 'The covered dock must not take focus');
+    const bounds = await dock.boundingBox();
+    assert.ok(bounds, 'Expected a dock control behind dismissal');
+    await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.keyboard.press('Escape');
+    await page.waitForURL(url => url.hash === '#nrl-back');
+    await page.evaluate(() => new Promise(resolve => {
+      window.addEventListener('hashchange', () => resolve(), { once: true });
+      history.back();
+    }));
+    await page.waitForURL(url => url.hash === '#nrl-back');
+    assert.equal(await dialog.isVisible(), true, 'Tap, Escape, and system Back must leave dismissal open');
+    assert.ok((await slot()) === original, 'Covered input changed the dismissed career');
     // Office Settings is inaccessible after dismissal. Apply its Larger display scale without changing the save.
     await page.evaluate(async () => {
       document.documentElement.dataset.textSize = 'larger';
@@ -101,7 +119,8 @@ export async function checkDismissal(browser, base, exportPath) {
     await toggle.press('Enter');
     assert.match(await toggle.innerText(), /8\/8/);
     await checkControls(false);
-    await newClub.press('Enter');
+    await newClub.focus();
+    await page.keyboard.press('Enter');
     await page.locator('[data-nrl-new-2]').tap();
     await page.locator('[data-nrl-next]').tap();
     assert.ok(await page.locator('[data-nrl-management]').isChecked(), 'New club should default to Management');

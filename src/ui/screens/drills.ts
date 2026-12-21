@@ -223,7 +223,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     if (captured.ok && s.miniMissions.active?.terms.kind === 'specialistCoach') {
       const warning = drillSpendWarning(s,captured.preview.players);
       if (warning) {
-        confirmDialog({title:'Run the drill for a smaller bonus?',line:warning,cancel:'Cancel',confirm:'Run drill',
+        confirmDialog({returnFocus:run,title:'Run the drill for a smaller bonus?',line:warning,cancel:'Cancel',confirm:'Run drill',
           onConfirm:() => { if (run.isConnected && getState() === s) applySession(captured); }});
         return;
       }
