@@ -143,6 +143,26 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
 .nrl-cardpart[data-state="locked"] .nrl-cardpart-art > .nrl-gear-icon { opacity: .45; }
 .nrl-cardpart-icon { align-self: center; width: 38px; height: 38px; color: var(--nrl-cardpart-family); }
 .nrl-cardpart-portrait { inset-block-end: 0; width: 56px; height: 54px; object-fit: contain; object-position: bottom; image-rendering: pixelated; }
+/* Finished art. The frame's height is fixed, so a picture that is still being painted moves nothing. */
+.nrl-cardpart-art[data-has-picture] { display: block; flex: none; block-size: var(--nrl-cardpart-picture, 78px); min-block-size: 0; padding: 0; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .nrl-cardpart-art[data-has-picture] { block-size: var(--nrl-cardpart-picture, 64px); }
+}
+.nrl-cardpart-picture {
+  display: block; box-sizing: border-box; inline-size: 100%; block-size: 100%; padding: 3px 4px 2px;
+  object-fit: contain; object-position: 50% 100%;
+  opacity: 0; transition: opacity var(--nrl-dur-fast) var(--nrl-ease-out);
+}
+.nrl-cardpart-picture[data-fill] { padding: 0; object-fit: cover; }
+.nrl-cardpart-picture[data-painted] { opacity: 1; }
+.nrl-cardpart[data-state] .nrl-cardpart-picture { filter: saturate(.75) brightness(.85); }
+.nrl-cardpart:is([data-state="locked"], [data-locked-art]) .nrl-cardpart-picture { filter: grayscale(1) brightness(.72); }
+.nrl-cardpart-caption {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px;
+  padding: 2px 8px; background: var(--nrl-ink); border-bottom: 1px solid var(--nrl-line);
+}
+.nrl-cardpart-caption > .nrl-cardpart-tag { order: -1; margin-inline-end: auto; padding-inline: 0; }
+.nrl-cardpart-caption > .nrl-cardpart-pips { margin: 2px 0; }
 .nrl-cardpart[data-tier="gold"] .nrl-cardpart-art::before {
   content: "";
   position: absolute;
@@ -373,6 +393,7 @@ ${Object.entries(CARD_TIER_FRAMES).map(([tier, frame]) =>
     --nrl-cardpart-pulse: none;
     transition-duration: 0s;
   }
+  .nrl-cardpart-picture { transition-duration: 0s; }
   .nrl-cardpart-foil { display: none; }
 }
 `;

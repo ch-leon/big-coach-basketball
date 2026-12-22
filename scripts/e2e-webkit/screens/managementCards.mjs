@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, reachProblems } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, log, openNav, pictureProblems, reachProblems } from '../common.mjs';
 
 const SAVE = readFileSync(new URL('../../../tests/fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
 
@@ -87,6 +87,7 @@ export async function runManagementCards(browser) {
       const drill = page.locator('[data-drill="chaseTheUte"]');
       assert.equal(await drill.getAttribute('data-family'), 'Matchday');
       assert.equal(await page.locator('[data-drill]').count(), 7);
+      assert.deepEqual(await pictureProblems(page, drills), []);
       assert.equal(await drill.locator('s').textContent(), '8');
       assert.equal(await page.locator('[data-drill="hotPotato"] [data-price-form="short"] [data-currency]').count(), 2);
       await page.locator('[data-drill="milkCrateMaxOut"]').tap({ force: true });

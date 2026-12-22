@@ -84,7 +84,7 @@ export function personKey(look: PersonLook): string {
   ] : [])].join('-');
 }
 
-function personHead(look: PersonLook, front: boolean, blink: boolean): PixelBuffer {
+export function personHead(look: PersonLook, front: boolean, blink: boolean): PixelBuffer {
   if (look.role === 'coach') return managerHead(front, blink, look.skin);
   if (look.player) {
     return groundsPlayerHead({ ...look.player, skin: look.skin, hair: look.hair }, front, look.trim, blink);

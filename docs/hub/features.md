@@ -95,6 +95,7 @@ What's in the game, with the PR that added each.
 - **Roguelite after dismissal.** See how many opening cards are safe, inspect the names and retry any missing saves before picking a new club. [#1466](https://github.com/ch-leon/nrl-sim/issues/1466)
 - **Roguelite save imports.** Weekly challenges need their own rules. If you open one here, the game points you back to the challenge build and keeps your club safe. [#1452](https://github.com/ch-leon/nrl-sim/issues/1452)
 - **Roguelite card library.** Your first season review lists opening cards confirmed in your library. Retry any missing saves there or in History, then bring up to three into your next club. [#1416](https://github.com/ch-leon/nrl-sim/issues/1416)
+- **Real pictures on the club's cards.** Build cards show the building at its level, drills show your own players at it, and every sponsor and outreach day has its own scene. Tags, levels and prices sit clear of the picture, and anything still locked is grey. [#1722](https://github.com/ch-leon/nrl-sim/issues/1722)
 
 - **Save & quit.** If the game can’t save, your club stays open. Retry the save or keep playing. ([PR #1685](https://github.com/ch-leon/nrl-sim/pull/1685))
 - **Shorter Roguelite stat labels.** Cards show 46.1 → 56.1 instead of long decimal tails. Saves and matches keep their full precision. [#1388](https://github.com/ch-leon/nrl-sim/issues/1388)

@@ -19,6 +19,7 @@ import { outreachBlockText, outreachGain, outreachNow, outreachOptions, type Out
 import { captureOutreachPreview, confirmOutreach, outreachHeldProblem } from '../../systems/outreachCommit';
 import { fmtSupporters, supporterCount, supportersText } from '../../systems/supporters';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardPrice } from '../cards';
+import { outreachPicture } from '../cards/clubPictures';
 import { ensureClubOfferStyles } from '../cards/clubOffers';
 import { currencyAmount } from '../clubLoop';
 import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
@@ -122,14 +123,6 @@ export function outreachMissionForecast(state: Pick<GameState, 'week' | 'facilit
   return `${timing}${!placed ? ' No Canteen is placed.' : ''} The visit itself costs ${cost} Snags. ${bank}${gear ? ` The first completed visit brings back ${gearDef(gear).name}.` : ''}`;
 }
 
-const OUTREACH_ICONS: Readonly<Record<OutreachDayId, string>> = {
-  chaosHour: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9 10h.01M15 10h.01M9 15c2 2 4 2 6 0',
-  sausageSizzle: 'M3 12h18M5 12c0 4 3 7 7 7s7-3 7-7M8 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4',
-  autographs: 'M4 20l12-12 4 4L8 24M14 6l4 4',
-  nanDay: 'M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z',
-  karaoke: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
-};
-
 function outreachPrice(day: OutreachDayDef): CardPrice {
   return { kind: 'currency', currency: 'snags', amount: day.cost };
 }
@@ -163,7 +156,7 @@ export function openSupportersScreen(): HTMLElement | null {
     const boost = gain.was === null ? undefined : `${SPONSORS.shedsFm.name} gave it a plug`;
     const why = block ? outreachBlockText(day, block) : held;
     const card = cardFace({
-      family: 'Club', type: 'Outreach day', title: day.name, iconPath: OUTREACH_ICONS[day.id],
+      family: 'Club', type: 'Outreach day', title: day.name, picture: outreachPicture(day.id, s),
       ...(day.unlock.kind === 'building' ? { artTag: FACILITY_CATALOG[day.unlock.building].name } : {}),
       effect, ...(boost ? { hint: boost } : {}), promise: 'Book day', price: outreachPrice(day),
       ...(why ? { availability: { kind: 'refused', reason: why } } : {}),
@@ -179,6 +172,7 @@ export function openSupportersScreen(): HTMLElement | null {
     });
     card.setAttribute('data-outreach-day', day.id);
     if (block) card.setAttribute('data-outreach-block', block.reason);
+    if (block?.reason === 'locked') card.setAttribute('data-locked-art', '');
     card.querySelector('.nrl-cardpart-reason')?.setAttribute('data-outreach-why', '');
     const gainLine = card.querySelector('.nrl-cardpart-effect')!;
     gainLine.setAttribute('data-outreach-gain', String(gain.supporters));

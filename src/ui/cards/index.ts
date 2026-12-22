@@ -11,11 +11,11 @@
  * Staff — facts: [[weeklyWage]], price: appointmentFee
  * Attack coach — type: 'Attack coach', facts: [[weeklyWage]], hint: unlock
  * Set play — facts: [[{ kind: 'pill', text: iq }]], hint: when
- * Facility — level: { current }, artTag: footprint, facts: [[currencyOutput]], hint: drillsOpened
- * Sponsor — facts: [[condition]], price: { kind: 'pays', amount }
+ * Facility — picture, level: { current }, artTag: footprint, facts: [[currencyOutput]], hint: drillsOpened
+ * Sponsor — picture, facts: [[condition]], price: { kind: 'pays', amount }
  * Mission — artTag: timeAway, effect: reward, hint: requirement
- * Outreach day — effect: supporterGain, promise: 'Book day', price: mixedCost
- * Drill — artTag: venue, effect: gain, price: currencyCost
+ * Outreach day — picture, effect: supporterGain, promise: 'Book day', price: mixedCost
+ * Drill — picture, bandWord: venue, effect: gain, price: currencyCost
  * Choice — bandWord: 'Default', facts: [[surePill, riskPill]], effect: outcome
  * Decree — tier, effect, promise: 'Rest of season'
  * Cash — tier, price: { kind: 'gain', amount }
@@ -29,11 +29,13 @@ import { playerCardTier, starsForOverall } from '../../data/player';
 import { currencyAmount, gearIcon } from '../clubLoop';
 import { el } from '../dom';
 import { starsEl, starsLabel } from '../parts';
+import { pictureCanvas } from './picture';
 import { formatCardPrice, priceBadge } from './price';
 import type { CardFact, CardOptions, CardView } from './view';
 
 export { cardPartStyles, CARD_FAMILY_COLOURS, CARD_TIER_FRAMES, ensureCardPartStyles } from './styles';
 export { formatCardPrice, priceBadge, type CardCurrencyAmount, type CardPrice } from './price';
+export type { CardPicture } from './picture';
 export type { CardAvailability, CardFact, CardOptions, CardView } from './view';
 
 const TIER_WORD = { common: 'Common', rare: 'Rare', gold: 'Gold' } as const;
@@ -115,11 +117,17 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
     ...(options.onSelect ? { onClick: options.onSelect } : {}),
   });
 
+  const picture = unknown ? undefined : view.picture;
   const art = el('span', { class: 'nrl-cardpart-art' });
+  // Nothing sits over finished art. Its level, tag and chip go in a row underneath.
+  const marks = picture ? el('span', { class: 'nrl-cardpart-caption' }) : art;
   if (unknown) {
     art.append(el('span', { class: 'nrl-cardpart-question', text: '?', attrs: { 'aria-hidden': 'true' } }));
   } else {
-    if (player?.portraitSrc && state !== 'locked') {
+    if (picture) {
+      art.setAttribute('data-has-picture', '');
+      art.append(pictureCanvas(picture));
+    } else if (player?.portraitSrc && state !== 'locked') {
       art.append(el('img', { class: 'nrl-cardpart-portrait', attrs: { alt: '', src: player.portraitSrc } }));
     } else if (view.gearId) {
       art.append(gearIcon(view.gearId, { size: 48, locked: state === 'locked' }));
@@ -128,9 +136,9 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
     }
     const tag = tierWord ?? view.artTag;
     if (player?.position && !mini) art.append(el('span', { class: 'nrl-cardpart-position', text: player.position }));
-    if (level) art.append(pips(level, next));
-    if (tag && !mini) art.append(el('span', { class: 'nrl-cardpart-tag', text: tag }));
-    if (chip) art.append(el('span', {
+    if (level) marks.append(pips(level, next));
+    if (tag && !mini) marks.append(el('span', { class: 'nrl-cardpart-tag', text: tag }));
+    if (chip) marks.append(el('span', {
       class: 'nrl-cardpart-chip',
       text: chip.text,
       attrs: { 'data-tone': chip.tone ?? 'plain' },
@@ -142,7 +150,8 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
       el('span', { class: 'nrl-cardpart-type' }, icon(FAMILY_PATH[view.family], 'nrl-cardpart-glyph'), view.type),
       ...(!unknown && view.bandWord && !mini ? [el('span', { class: 'nrl-cardpart-band-word', text: view.bandWord })] : [])),
     ...(!unknown && view.ribbon && !mini ? [el('span', { class: 'nrl-cardpart-ribbon', text: view.ribbon })] : []),
-    art);
+    art,
+    ...(picture && marks.children.length ? [marks] : []));
   card.append(inner);
   if (unknown) return card;
 

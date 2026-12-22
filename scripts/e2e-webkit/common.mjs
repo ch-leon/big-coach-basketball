@@ -495,3 +495,28 @@ export async function playTrials(page, onResult) {
   while (await page.evaluate(() => [1, 2].includes(window.__nrlState().preseason))) await playPhoneWeek(page, onResult);
   if (size.width < size.height) await page.setViewportSize(size);
 }
+
+/** Every card on a screen has its picture painted, with none of the card's own text, tags or prices over it (#1722). */
+export async function pictureProblems(page, screen) {
+  await page.waitForFunction((sel) => {
+    const cards = [...document.querySelectorAll(`${sel} .nrl-cardpart`)];
+    return cards.length && cards.every((card) => card.querySelector('.nrl-cardpart-picture[data-painted]'));
+  }, screen, { timeout: 10_000 });
+  return page.locator(screen).evaluate((sheet) => [...sheet.querySelectorAll('.nrl-cardpart')].flatMap((card) => {
+    const picture = card.querySelector('.nrl-cardpart-picture');
+    const box = picture.getBoundingClientRect();
+    const name = card.getAttribute('aria-label');
+    const pixels = picture.getContext('2d').getImageData(0, 0, picture.width, picture.height).data;
+    let inked = 0;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) inked++;
+    return [
+      ...(inked < pixels.length / 4 * 0.2 ? [`blank picture on ${name}`] : []),
+      ...(box.width < 100 || box.height < 48 ? [`small picture on ${name}: ${box.width}x${box.height}`] : []),
+      ...[...card.querySelectorAll('*')].filter((node) => {
+        if (node.contains(picture)) return false;
+        const other = node.getBoundingClientRect();
+        return other.width && other.height && other.left < box.right - 1 && other.right > box.left + 1 && other.top < box.bottom - 1 && other.bottom > box.top + 1;
+      }).map((node) => `${node.className} over the picture on ${name}`),
+    ];
+  }));
+}
