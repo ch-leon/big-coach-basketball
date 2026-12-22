@@ -11,6 +11,7 @@ import { sum, type P } from '../chibi/ink';
 import { carryStride } from '../chibi/stride';
 import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
+import { standPose, type Stand } from './standing';
 
 export interface PitchPicture extends PlayerPicture {
   jump?: 'receive' | 'chase';
@@ -28,6 +29,8 @@ export interface PitchPicture extends PlayerPicture {
   jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;
+  /** A small movement by a man standing out of the play (standing.ts). */
+  stand?: Stand;
   turn?: true;
   release?: { x: number; y: number };
 }
@@ -423,6 +426,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   }
   fatigue(q, p, running);
   expression(q, p);
+  standPose(q, p);
   return q;
 }
 

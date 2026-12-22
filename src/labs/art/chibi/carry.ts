@@ -72,6 +72,8 @@ export type CarryPose = ReturnType<typeof stance> & {
   tilt?: number;
   face?: P;
   headAngle?: number;
+  /** Head turned to profile on square shoulders, toward or away from the sprite's own right. */
+  look?: 'ahead' | 'behind';
 };
 
 export interface CarryOptions {
@@ -211,12 +213,15 @@ export function drawCarry(a: ChibiLook, {
   if (pose?.freeArmOverShirt) freeArm(c);
   if (!tucked) upperArm(out, carry.shoulder, carry.elbow, c, a);
 
-  const gaze = facing === 'side' ? -23 : facing === 'back' ? -28 : -26;
-  const face = resolution === 44 ? littleHead(a, c, facing, blink) : preparedFace ?? head(a, c, facing, pose?.hairSway, blink, false, pose?.mouth);
+  const turned = pose?.look ? 'side' : facing;
+  const behind = pose?.look === 'behind';
+  const gaze = behind ? -37 : turned === 'side' ? -23 : turned === 'back' ? -28 : -26;
+  const straight = resolution === 44 ? littleHead(a, c, turned, blink) : preparedFace ?? head(a, c, turned, pose?.hairSway, blink, false, pose?.mouth);
+  const face = behind ? reflected(straight) : straight;
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
   else {
     const at = mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);
-    if (pose?.effort && facing !== 'back') showEffort(out, at, c, facing, pose.effort, blink, resolution === 44);
+    if (pose?.effort && facing !== 'back' && !pose.look) showEffort(out, at, c, facing, pose.effort, blink, resolution === 44);
   }
 
   pose?.equipment?.(out);

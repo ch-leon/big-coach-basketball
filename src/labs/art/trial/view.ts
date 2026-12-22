@@ -29,6 +29,7 @@ import { aim } from './passing';
 import { movement, travelView } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
 import { substep, type PitchPicture } from './pose';
+import { standing } from './standing';
 import type { Sight } from './sight';
 import { DEFAULTS, Tiles, type TrialOptions } from './tiles';
 
@@ -184,6 +185,10 @@ class Drawing {
     }
   }
 
+  private earlier({ side, slot, who }: PlayerSnap) {
+    return this.previous.players.find(p => p.side === side && p.slot === slot && p.who === who);
+  }
+
   private restorePair() {
     const s = this.scene.contact?.sprite;
     if (s && this.originalPair && s.texture.key !== this.originalPair) s.setTexture(this.originalPair).setScale(1);
@@ -254,6 +259,7 @@ class Drawing {
       const watching = watchKick(handling, player, this.snapshot, this.screenDir, !this.reduced);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
+      r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
       r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir, this.reduced, this.visualTime);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
