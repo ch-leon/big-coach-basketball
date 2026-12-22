@@ -71,7 +71,9 @@ export function finishPicture(
     } };
   }
   if (age >= CHEER_START && isCheer(p.action)) {
-    return { ...p, ...reducedDive, left, scoreAge: Math.min(age, CHEER_START + CHEER_END), lift: 0 };
+    // Half ticks here too: the reaction plays slowed down, close in (#1568).
+    const sample = reduced ? age : Math.max(CHEER_START, Math.min(age, Math.floor((visualTime - player.tryTick) * 2) / 2));
+    return { ...p, ...reducedDive, left, scoreAge: Math.min(sample, CHEER_START + CHEER_END), lift: 0 };
   }
   return p;
 }

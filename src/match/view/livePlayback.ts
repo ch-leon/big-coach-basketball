@@ -47,6 +47,7 @@ import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
+import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
 import { FRAME_MARGIN, KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
 import { ContestLayer } from './contestLayer';
@@ -882,7 +883,31 @@ export class LivePlayback {
       if (cap === null && this.keySpeed > free * 0.99) this.keySpeed = null;
     }
     const attacking = this.opts.controlsSide && this.sim.inPossession === this.opts.controlsSide;
-    this.runner.setSpeed(attacking ? Math.min(1, this.keySpeed ?? free) : this.keySpeed ?? free);
+    this.runner.setSpeed((attacking ? Math.min(1, this.keySpeed ?? free) : this.keySpeed ?? free) * this.tryStretch(cap));
+  }
+
+  /** At ×1 the scorer's reaction is given time to be read (#1568). Not at a faster speed, nor with key moments off or waived. */
+  private tryStretch(cap: number | null): number {
+    if (this.speed !== 1 || cap !== KEY_MOMENT_SPEED) return 1;
+    const shot = tryShot(this.runner.cur);
+    return shot ? shotPace(shot.age) : 1;
+  }
+
+  /** The celebration can be played past now: a try on screen, long enough to tap at, with nothing else holding the match. */
+  get canPlayOn(): boolean {
+    return this.controlsAvailable && this.replayGate === 'off' && this.runner.speed <= SHOT_MAX_SPEED + 0.01 && tryShot(this.runner.cur) !== null;
+  }
+
+  /** "Play on" (#1568): straight to the conversion. Every tick between is still played and its events still go out. */
+  playOn(): void {
+    if (!this.canPlayOn) return;
+    while (this.sim.phaseKind === 'try' && this.holds === 0 && !this.runner.finished) this.runner.step();
+    this.runner.endBeat();
+    if (this.closeupUntil) {
+      this.closeupUntil = 0;
+      this.opts.closeUpDone();
+    }
+    this.playWhenReady();
   }
 
   /** The calls judged since the last tick go to the screen; a skipped or resumed stretch shows none. */
@@ -1060,8 +1085,11 @@ export class LivePlayback {
       this.closeupUntil = 0;
       this.opts.closeUpDone();
     }
+    this.opts.overlay?.setPlayOn?.(this.canPlayOn ? this.playOnTap : null);
     if (r.finished) this.finish();
   }
+
+  private readonly playOnTap = (): void => this.playOn();
 
   /** The overlay's clock off a snapshot: match seconds and the half. */
   private showClockFrom(c: MatchClock | undefined): void {
@@ -1163,6 +1191,13 @@ export class LivePlayback {
     const k = this.kicks.kick;
     if (!k || !this.kickLayer.active || !framingHeld(this.kickLayer.msSinceDown)) return null;
     return kickFrame(kickPoints(k, (fx, fy) => this.scene.fieldToWorld(fx, fy)), view, base);
+  }
+
+  /** The try scorer the camera closes in on now (#1568), or null: not in a replay, once Skip or full time has the match, or under reduced motion. */
+  get celebration(): TryShot | null {
+    if (this.replay || this.awaitingSkip || this.finishEmitted || reducedMotion()) return null;
+    const shot = tryShot(this.runner.cur);
+    return shotHeld(shot, this.runner.speed) ? shot : null;
   }
 
   /**
@@ -1333,6 +1368,7 @@ export class LivePlayback {
     this.replay = { snaps, index: 0, acc: 0 };
     this.feedReplay(snaps[0]!);
     this.replayGate = 'playing';
+    this.opts.overlay?.setPlayOn?.(null);
     this.opts.overlay?.setReplaying(true);
     this.showReplayPicture();
   }

@@ -170,6 +170,13 @@ export class Runner<S extends EngineSnapshot = Snapshot> {
     this.freezeMs = Math.max(this.freezeMs, ms);
   }
 
+  /** Drop what is left of a slow-motion beat or a freeze: its moment has been skipped past. */
+  endBeat(): void {
+    this.slowMs = 0;
+    this.slowRamp = 0;
+    this.freezeMs = 0;
+  }
+
   /** Feed real elapsed time; steps every tick that has fallen due. */
   update(realMs: number): void {
     if (!this._playing || this.sim.finished) return;

@@ -1296,6 +1296,8 @@ export interface MatchOverlayHandle {
   setCalls?(made: Readonly<Record<'home' | 'away', number>>, paid: Readonly<Record<'home' | 'away', number>>): void;
   /** Show Replay for eight seconds after a highlight (N15.5). Tapping hides it and calls `onTap`. */
   offerReplay(onTap: () => void, call?: ReplayCall): void;
+  /** "Play on" (#1568), up while a try is celebrated: a tap goes straight to the conversion. Null takes it down. */
+  setPlayOn?(onTap: (() => void) | null): void;
   /** How long the re-sim blocked the main thread, in ms. The page's perf read. */
   noteReplayBlock(ms: number): void;
   /** The picture is the replay: a REPLAY tag, cleared when the live view returns. */
@@ -1535,6 +1537,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   let replayTimer: ReturnType<typeof setInterval> | null = null;
   let replayBtn: HTMLButtonElement | null = null;
   let replayCount: HeldText | null = null;
+  let playOnBtn: HTMLButtonElement | null = null;
   let replayOffer: ReplayOffer = newReplayOffer();
   let replayAt = 0;
   let replayTag: HTMLElement | null = null;
@@ -1801,6 +1804,17 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       replayAt = performance.now();
       tickReplay();
       replayTimer = setInterval(tickReplay, 250);
+    },
+    setPlayOn(onTap): void {
+      if (!onTap) {
+        playOnBtn?.remove();
+        playOnBtn = null;
+        return;
+      }
+      if (playOnBtn) return;
+      playOnBtn = button('Play on ▸', onTap, { class: 'nrl-mo-playon' });
+      playOnBtn.setAttribute('aria-label', 'Play on past the celebration');
+      root.append(playOnBtn);
     },
     noteReplayBlock(ms: number): void {
       root.setAttribute('data-replay-block', String(Math.max(0, Math.round(ms))));
@@ -2338,6 +2352,11 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   display: grid; place-items: center; box-sizing: border-box; pointer-events: none; padding: 0 14px; border-radius: 12px;
   background: var(--nrl-accent); color: var(--nrl-on-accent); box-shadow: var(--nrl-shadow-chip);
   font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.08em;
+}
+/* Play on (#1568): under the thumb, over the speed pill, while a try is celebrated. */
+.nrl-btn.nrl-mo-playon {
+  position: fixed; right: calc(12px + var(--nrl-safe-r)); bottom: calc(80px + var(--nrl-safe-b)); z-index: 26; pointer-events: auto;
+  min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--nrl-ink); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip);
 }
 /* The full-time card (matchReport.ts) takes over from the match controls. */
 .nrl-mo-final .nrl-mo-bar, .nrl-mo-final .nrl-mo-tackle { display: none; }

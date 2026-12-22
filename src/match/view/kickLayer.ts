@@ -57,6 +57,7 @@ const CLEAR_TRAIL_MIN_SCALE = 0.12;
 const WIN_POP_MS = 400;
 /** Screen px kept clear: the scoreboard above, the ticker and the speed buttons below, the Stats panel on the right, the edges. */
 export const FRAME_MARGIN = { top: 76, bottom: 120, left: 40, right: 160 } as const;
+export interface FrameMargin { top: number; bottom: number; left: number; right: number }
 /** Screen px the landing keeps inside that band when the rest cannot all be held: room for the men under it and their rings. */
 export const LANDING_INSET = 40;
 
@@ -271,17 +272,17 @@ export function cameraFrame(replay: Frame | null, kick: Frame | null, handHeld: 
  * come in order of need: when they cannot all fit even at ×1, the first stays inside
  * the band (and LANDING_INSET in from its edges), then each next one as far as it still can.
  * `view` and the zooms are in canvas px, which are `density` to a CSS px (#627); the
- * margins are CSS px, so they are scaled by it.
+ * margins (the overlay's, unless a caller has its own) are CSS px, so they are scaled by it.
  */
-export function kickFrame(points: readonly WorldPt[], view: { width: number; height: number }, base: number, density = screenDensity()): Frame {
+export function kickFrame(points: readonly WorldPt[], view: { width: number; height: number }, base: number, density = screenDensity(), margin: FrameMargin = FRAME_MARGIN): Frame {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const x0 = Math.min(...xs);
   const x1 = Math.max(...xs);
   const y0 = Math.min(...ys);
   const y1 = Math.max(...ys);
-  const availW = Math.max(1, view.width - (FRAME_MARGIN.left + FRAME_MARGIN.right) * density);
-  const availH = Math.max(1, view.height - (FRAME_MARGIN.top + FRAME_MARGIN.bottom) * density);
+  const availW = Math.max(1, view.width - (margin.left + margin.right) * density);
+  const availH = Math.max(1, view.height - (margin.top + margin.bottom) * density);
   const widest = Math.max(1, Math.round(density));
   let zoom = Math.max(widest, Math.round(base));
   while (zoom > widest && ((x1 - x0) * zoom > availW || (y1 - y0) * zoom > availH)) zoom -= 1;
@@ -303,8 +304,8 @@ export function kickFrame(points: readonly WorldPt[], view: { width: number; hei
   const by = Math.min(hi.y, Math.max(lo.y, (y0 + y1) / 2));
   // The band sits off the screen's middle: the scoreboard above is shorter than the ticker
   // and buttons below, and the Stats panel wider than the left edge's margin.
-  const shiftX = ((FRAME_MARGIN.left - FRAME_MARGIN.right) * density) / 2;
-  const shiftY = ((FRAME_MARGIN.top - FRAME_MARGIN.bottom) * density) / 2;
+  const shiftX = ((margin.left - margin.right) * density) / 2;
+  const shiftY = ((margin.top - margin.bottom) * density) / 2;
   return { cx: bx - shiftX / zoom, cy: by - shiftY / zoom, zoom };
 }
 

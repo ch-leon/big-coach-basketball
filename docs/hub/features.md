@@ -71,6 +71,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **See who scored, and what he does about it.** After a try the camera moves in on the scorer as he gets up and stays with him through his celebration, about four seconds in all at 1×. His mates pull up beside and behind him instead of standing in front, and a goal post in the way fades. Tap Play on to go straight to the conversion. Faster speeds take no extra time, and with reduced motion on the camera stays back. [#1568](https://github.com/ch-leon/nrl-sim/issues/1568)
 - **Cleaner tries.** A defender beaten on the way to the line now finishes his fall, stumble or empty wrap and gets up in view instead of snapping upright as the try is given. The scorer keeps one ring under his feet from the dive to the end of the celebration. [#1720](https://github.com/ch-leon/nrl-sim/issues/1720)
 - **Import during a match.** Replace a career from the pause menu and the incoming club keeps its own match progress. ([PR #1684](https://github.com/ch-leon/nrl-sim/pull/1684))
 - **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.

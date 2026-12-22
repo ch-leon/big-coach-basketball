@@ -21,7 +21,8 @@ import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor } from '../view/popups';
 import { cardFactsFor, sheetPortrait, specialCardView, specialFired } from '../view/specialCard';
-import { impactTier, playImpact, saveKind } from '../view/impact';
+import { impactTier, playImpact, reducedMotion, saveKind } from '../view/impact';
+import { shotHeld, tryShot, type TryShot } from '../view/tryShot';
 import { WrestleBar } from '../view/wrestleBar';
 import { GroundMarks, SprintLayer } from '../view/sprintLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from '../view/traitLayer';
@@ -213,6 +214,13 @@ export class LabScene extends MatchScene {
 
   protected override stadiumWind(): WindDirection {
     return (this.controller.runner.current as LiveSim).wind;
+  }
+
+  /** The lab reads its own runner, wherever it has been scrubbed to. */
+  protected override get celebration(): TryShot | null {
+    const r = this.controller.runner;
+    const shot = reducedMotion() ? null : tryShot(r.cur);
+    return shotHeld(shot, r.speed) ? shot : null;
   }
 
   /** The lab's own clock: its runner's speed. */
