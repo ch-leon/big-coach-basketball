@@ -74,6 +74,7 @@ describe('Mick keeps the next decision available', () => {
     __setCommercial(true);
     const storage = stubLocalStorage();
     stubDocument();
+    const faces: (string | null)[][] = [[], []]; // Mick's, over each question and each answer (#1726)
     for (let day = 0; day <= 5; day++) {
       const root = new StubNode('div');
       void showTitleFlow(root as unknown as HTMLElement);
@@ -92,13 +93,20 @@ describe('Mick keeps the next decision available', () => {
         expect(readPrologue()).toEqual(before);
       }
       expect(root.querySelector('[data-nrl-gf-day]')!.getAttribute('data-nrl-gf-day')).toBe(String(day));
+      const face = () => root.all().find(n => n.className === 'nrl-coach-face')!.getAttribute('data-mood');
+      faces[0]!.push(face());
       if (day < 5) {
         click('gf-choice-' + side);
+        faces[1]!.push(face());
         expect(readPrologue()).toMatchObject({ok:true,run:{choices:Array(day+1).fill(side)}});
         expect(root.querySelector('[data-nrl-gf-next]')).toBeTruthy();
         click('back');
       }
     }
+    expect(faces[0]).toEqual(['worried','worried','pleased','straight','straight','pleased']);
+    const w = reapersWeek((readPrologue() as { run: Prologue }).run);
+    const calf = side ? 'straight' : w.passed ? 'pleased' : 'worried';
+    expect(faces[1]).toEqual(['straight',calf,side ? 'straight' : 'pleased','straight','straight']);
     expect([1,2,3].some(slot => storage.map.has(slotKey(slot)))).toBe(false);
   });
 });

@@ -10,6 +10,8 @@ export interface Reunion {
   contest: string;
   fixture: string;
   line: string;
+  /** They won it together before they left. */
+  champion: boolean;
 }
 
 export function firstReunion(s: GameState, f: Fixture | undefined): Reunion | undefined {
@@ -25,6 +27,7 @@ export function firstReunion(s: GameState, f: Fixture | undefined): Reunion | un
     id: JSON.stringify([s.season, f.competitionId, f.id]),
     contest: ref.instance.definition.name,
     fixture: f.homeId === s.clubId ? `${s.clubName} vs ${name}` : `${name} vs ${s.clubName}`,
+    champion: story.ending === 'champion',
     line: story.ending === 'champion'
       ? 'Well, Coach. Look who we’ve got. You won them a premiership and walked away. Now let’s give them a game.'
       : 'Well, Coach. Look who we’ve got. Reckon the board that sacked you will be watching this one.',
@@ -43,6 +46,7 @@ export function followReunionNews(): () => void {
     shown = reunion.id;
     bus.emit('ui:notify', {
       text: `${reunion.contest} · ${reunion.fixture}. ${reunion.line}`, from: 'coach', kind: 'info', quiet: true,
+      ...(reunion.champion ? { mood: 'pleased' as const } : {}),
     });
   };
   check();

@@ -146,6 +146,24 @@ it('coach News shows the shared portrait and name; ordinary News stays plain (#4
   } finally { closeScreen(); off(); vi.unstubAllGlobals(); }
 });
 
+it('the coach’s face in News goes with the message (#1726)', async () => {
+  const { openInboxScreen, initNewsInbox } = await import('../../src/ui/inbox');
+  const { bus } = await import('../../src/core/events');
+  createNewGame('Test Club', 1);
+  stubDocument();
+  const inbox = new NewsInbox();
+  const off = initNewsInbox(inbox);
+  try {
+    bus.emit('ui:notify', { text: 'Plain', kind: 'info', from: 'coach' });
+    bus.emit('ui:notify', { text: 'Good', kind: 'success', from: 'coach' });
+    bus.emit('ui:notify', { text: 'Bad', kind: 'danger', from: 'coach' });
+    bus.emit('ui:notify', { text: 'Glad', kind: 'info', from: 'coach', mood: 'pleased' });
+    const screen = openInboxScreen(inbox) as unknown as StubNode;
+    expect(screen.all().filter((n) => n.className === 'nrl-coach-face').map((n) => n.getAttribute('data-mood')))
+      .toEqual(['pleased', 'worried', 'pleased', 'straight']);
+  } finally { closeScreen(); off(); vi.unstubAllGlobals(); }
+});
+
 it('keeps the guide portrait and a contract warning route together in News (#482, #476)', async () => {
   const { openInboxScreen, initNewsInbox } = await import('../../src/ui/inbox');
   const { bus } = await import('../../src/core/events');

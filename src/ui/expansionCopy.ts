@@ -13,6 +13,9 @@ export const EXPANSION_COPY = {
   review: "First season in the league done. Let's see how we pulled up.",
 } as const;
 
+/** Mick is glad to be in the league. The bank and the goals he says straight. */
+export const expansionIntroMood = (line: number): { mood?: 'pleased' } => (line === 0 ? { mood: 'pleased' } : {});
+
 export function expansionIntroLines(state: GameState, objectives: readonly Objective[]): string[] {
   return [EXPANSION_COPY.admitted(state.clubName), EXPANSION_COPY.bank(state.money), EXPANSION_COPY.objectives(objectives, coachAddress(state))];
 }

@@ -1,5 +1,6 @@
 // One practical next step, derived from the club as it stands. Never saved.
 import type { GameState } from '../core/state';
+import type { CoachMood } from '../art/coachFace';
 import { FACILITY_CATALOG } from '../data/facility';
 import { worstObjective } from '../systems/board';
 import { isFieldable, LINEUP_SLOTS } from '../systems/lineup';
@@ -16,6 +17,8 @@ export interface CoachContext {
 export interface CoachSuggestion {
   text: string;
   screen: string | null;
+  /** His face when it is a worry (#1726). A straight one otherwise. */
+  mood?: CoachMood;
 }
 
 /** First match wins; slot order breaks ties, with no state writes or dice. */
@@ -33,14 +36,14 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
   for (const spot of spots) {
     const player = state.squad.find((p) => p.id === spot.id);
     if (!player) return { text: `Fill that empty ${spot.position} spot in Lineup, coach.`, screen: 'lineup' };
-    if (!isFieldable(player)) return { text: `${player.name} can't play. Get someone else in the lineup.`, screen: 'lineup' };
+    if (!isFieldable(player)) return { text: `${player.name} can't play. Get someone else in the lineup.`, screen: 'lineup', mood: 'worried' };
   }
   if (isScreenOpen(state, 'finance') && runwayLevel(ctx.runwayWeeks) !== 'ok') {
     const weeks = Math.max(0, Math.floor(ctx.runwayWeeks!));
-    return { text: `${weeks} weeks of cash in the tin. Put the building plans away till that's sorted.`, screen: 'finance' };
+    return { text: `${weeks} weeks of cash in the tin. Put the building plans away till that's sorted.`, screen: 'finance', mood: 'worried' };
   }
   const board = worstObjective(state, ctx.runwayWeeks);
-  if (board && isScreenOpen(state, 'staff')) return { text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'staff' };
+  if (board && isScreenOpen(state, 'staff')) return { text: `The board's getting twitchy about this one. ${board.objective.text}.`, screen: 'staff', mood: 'worried' };
   for (const position of new Set(LINEUP_SLOTS)) {
     const needed = LINEUP_SLOTS.filter((p) => p === position).length;
     if (state.squad.filter((p) => p.position === position && isFieldable(p)).length < needed) {

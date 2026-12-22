@@ -11,7 +11,8 @@ import { PRESET_LABEL } from '../../match/league/presets';
 import { chooseDay, FINALS_DAYS, type Decision, type Prologue } from '../../prologue/session';
 import { REAPERS, RADIO, reapersWeek, type ReapersWeek } from '../../prologue/week';
 import { POSITION_SHORT } from '../../systems/lineup';
-import { coachLine, EVENT_COMMENTS } from '../coachVoice';
+import { coachLine, EVENT_COMMENTS, EVENT_MOODS } from '../coachVoice';
+import type { CoachMood } from '../../art/coachFace';
 import { el } from '../dom';
 import { ENTRY_CSS, type ProloguePage, titleButton } from './entry';
 import { showEnding } from './ending';
@@ -92,13 +93,14 @@ interface Briefing {
   title: string;
   story: string;
   mick: string;
+  mood: CoachMood;
   options: [Pick, Pick];
 }
 
 function briefing(day: number, w: ReapersWeek): Briefing {
   switch (day) {
     case 0: return {
-      title:RADIO.title, story:RADIO.text, mick:EVENT_COMMENTS.pressSpray!,
+      title:RADIO.title, story:RADIO.text, mick:EVENT_COMMENTS.pressSpray!, mood:EVENT_MOODS.pressSpray!,
       options:[
         {label:RADIO.choices[0]!.label, note:'Fans love it. +2 reputation.'},
         {label:RADIO.choices[1]!.label, note:'Squad morale +7. Might upset the board.'},
@@ -107,7 +109,7 @@ function briefing(day: number, w: ReapersWeek): Briefing {
     case 1: return {
       title:'Ken’s pulled up sore',
       story:`Our halfback ${w.ken.name} has a tight calf. The physio gives him two chances in three of getting through a fitness test.`,
-      mick:`If he misses out, ${w.cover.name} runs the show and ${w.link.name} kicks.`,
+      mick:`If he misses out, ${w.cover.name} runs the show and ${w.link.name} kicks.`, mood:'worried',
       options:[
         {label:'Try to get him fit', note:'Ken starts at 74% if cleared. More injury risk.', player:w.ken},
         {label:'Rest Ken', note:'Give Deakin the week at halfback. Fresh legs.', player:w.cover},
@@ -116,7 +118,7 @@ function briefing(day: number, w: ReapersWeek): Briefing {
     case 2: return {
       title:'A debut in the final?',
       story:`The Academy’s ${w.junior.name} has stopped everything at training. He wants the centre spot outside ${w.link.name}.`,
-      mick:`First game in front of a full house. His mum’s already asked for twelve tickets.`,
+      mick:`First game in front of a full house. His mum’s already asked for twelve tickets.`, mood:'pleased',
       options:[
         {label:w.junior.name, note:'Young Gun · Brick Wall in defence.', player:w.junior},
         {label:w.senior.name, note:'Experienced cover · Jets in space.', player:w.senior},
@@ -125,7 +127,7 @@ function briefing(day: number, w: ReapersWeek): Briefing {
     case 3: return {
       title:'A gap on the wing',
       story:`The analyst’s found it. Southport squeeze in and leave ${w.marker.name} on his own. He’s got ${w.marker.stats.speed} speed. Our skipper’s got ${w.wing.stats.speed}.`,
-      mick:`${w.half.name} wants to know which way we’re going.`,
+      mick:`${w.half.name} wants to know which way we’re going.`, mood:'straight',
       options:[
         {label:'Go wide', note:`Expansive · Give ${w.wing.name} room to burn him.`, player:w.wing},
         {label:'Keep it tight', note:`Tight · Use ${w.prop.name} to draw him in first.`, player:w.prop},
@@ -144,7 +146,7 @@ function briefing(day: number, w: ReapersWeek): Briefing {
       return {
         title:'One last session',
         story:`The attack coach has two moves for our ${PRESET_LABEL[w.plan.attack]} plan. ${w.matchUp}`,
-        mick:`${w.half.name} will call it. Pick one and we’ll run it till the lights go out.`,
+        mick:`${w.half.name} will call it. Pick one and we’ll run it till the lights go out.`, mood:'straight',
         options:[pick(0), pick(1)],
       };
     }
@@ -161,11 +163,11 @@ function report(day: number, w: ReapersWeek): HTMLElement[] {
     case 1: return [
       heading(w.passed ? 'Ken’s cleared' : w.rested ? 'Ken gets a rest' : 'The calf’s no good'),
       playerLine(w.half, w.energy + '% fit'), outcome(w.kicker.name + ' to kick goals'),
-      coachLine(w.passed ? 'He can start. Keep an eye on those legs.' : 'Deakin’s got the seven. Ken’s up in the box with me.')];
+      coachLine(w.passed ? 'He can start. Keep an eye on those legs.' : 'Deakin’s got the seven. Ken’s up in the box with me.', { mood:w.passed ? 'pleased' : w.rested ? 'straight' : 'worried' })];
     case 2: return [heading(w.centre === w.junior ? 'Get those tickets' : 'Experience wins out'),
       playerLine(w.centre, 'Starting centre'),
       line(`${w.centre.name} lines up between ${w.link.name} and ${w.wing.name}.`),
-      coachLine(w.centre === w.junior ? 'We’ve given him his first jersey. He won’t take it off.' : 'Hunter’s been here before. The kid’ll get his turn.')];
+      coachLine(w.centre === w.junior ? 'We’ve given him his first jersey. He won’t take it off.' : 'Hunter’s been here before. The kid’ll get his turn.', { mood:w.centre === w.junior ? 'pleased' : 'straight' })];
     case 3: return [heading(PRESET_LABEL[w.plan.attack] + ' attack'), line(w.matchUp),
       coachLine('I’ll have the numbers at half-time. We can change it then.')];
     default: return [heading(w.drill.play.name), outcome('Rehearsed  ✓  Left edge'),
@@ -179,7 +181,7 @@ function teamTalk(w: ReapersWeek): HTMLElement[] {
   return [heading('Grand Final night'), caption('Redcliffe v Southport  /  Nines'),
     line(`${w.half.name} starts at ${w.energy}%${kicks}. ${w.centre.name} at centre.`),
     line(`${PRESET_LABEL[w.plan.attack]} attack · ${w.drill.play.name}. ${w.matchUp}`),
-    coachLine('Have a look at the nine if you want. They’ve been waiting all week for this.')];
+    coachLine('Have a look at the nine if you want. They’ve been waiting all week for this.', { mood:'pleased' })];
 }
 
 export function showWeek(page: ProloguePage, run: Prologue, showResult = false, tab?: Tab): void {
@@ -242,7 +244,7 @@ export function showWeek(page: ProloguePage, run: Prologue, showResult = false, 
     desk.append(go);
   } else {
     const scene = briefing(day, w);
-    story.append(heading(scene.title), line(scene.story), coachLine(scene.mick));
+    story.append(heading(scene.title), line(scene.story), coachLine(scene.mick, { mood:scene.mood }));
     const options = el('div', {class:'gf-picks'});
     for (const i of [0, 1] as const) {
       const pick = scene.options[i];

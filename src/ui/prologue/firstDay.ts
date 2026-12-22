@@ -142,7 +142,7 @@ export function showFirstDay(): Promise<void> {
     const buttons = el('div', { class: 'gf-local-actions' });
     if (!built) buttons.append(action('Build a facility', 'build', () => list('build'), true));
     if (!signed) buttons.append(action('Sign a player', 'sign', () => list('sign'), !!built));
-    const controls = el('div', { class: 'gf-local-controls' }, coachLine(line), buttons);
+    const controls = el('div', { class: 'gf-local-controls' }, coachLine(line, { mood: built || signed ? 'pleased' : 'straight' }), buttons);
     if (!built && !signed) controls.classList.add('gf-local-arrival');
     area.replaceChildren(el('div', { class: 'gf-local-ground' },
       el('div', { class: 'gf-local-strip' },

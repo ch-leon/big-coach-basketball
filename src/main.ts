@@ -22,7 +22,7 @@ import { showLeagueLoading, showPlaytestRetry, showTitleFlow, type TitleChoice }
 import { setTitleArt } from './ui/titleArt';
 import { mountTitleScene } from './scenes/titleScene';
 import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
-import { expansionIntroLines } from './ui/expansionCopy';
+import { expansionIntroLines, expansionIntroMood } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
 import { advanceWeek, weekHeld } from './core/time';
 import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
@@ -316,8 +316,8 @@ async function boot(): Promise<void> {
   initGameAnalytics(getState(), freshGame);
   if (getState().prologue) followReunionNews();
   if (freshGame && !getState().competitions?.leagueCareer) {
-    for (const text of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2)) {
-      bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
+    for (const [i, text] of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2).entries()) {
+      bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach', ...expansionIntroMood(i) });
     }
     loading.remove();
     await showExpansionIntro();
@@ -678,8 +678,8 @@ async function boot(): Promise<void> {
     const installation = stateInstallation();
     // The hint is what gates it, including Continue of a career that has not seen it yet.
     if (!state.prologue && state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
-      for (const text of expansionIntroLines(state, state.objectives))
-        bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
+      for (const [i, text] of expansionIntroLines(state, state.objectives).entries())
+        bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach', ...expansionIntroMood(i) });
       const release = holdFirstClubBackdrop();
       try { await showExpansionIntro(); } finally { release(); }
     }
