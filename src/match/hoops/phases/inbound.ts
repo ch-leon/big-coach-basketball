@@ -1,83 +1,82 @@
-// src/match/hoops/phases/inbound.ts — after a made basket the other side takes the ball
-// out under the hoop it defends: the nearest big man picks it up from under the net,
-// steps behind the baseline, and inbounds it to the point guard (spec §4). The first
-// possession starts the same way, already set (M1 has no tip-off).
-import { dist } from '../../core/vec';
-import { attackDir, fromBaseline, hoopAt, otherSide, type Dir, type Side } from '../court';
+// src/match/hoops/phases/inbound.ts — putting the ball in play (spec §4). After a made
+// basket the nearest big man picks it up from under the net, steps behind the baseline
+// and inbounds it to the point guard. After a whistle, and to start a quarter, the ball
+// goes to the sideline and is inbounded from there. The clocks start when it is caught.
+import { dist, type Vec } from '../../core/vec';
+import { attackDir, fromBaseline, hoopAt, type Dir, type Side } from '../court';
+import { ballPlace } from '../ball';
+import { touchedIn } from '../clock';
 import { HOOPS } from '../knobs';
-import { send, setShape } from '../positions';
+import { paceTo, send, setShape } from '../positions';
 import { giveBall, inSlot, nearest, sideOf, ticks, type HoopsState } from '../state';
 import { launchPass, stepPass } from './pass';
 import { startBringUp } from './bringUp';
 
 const PG = 0;
-const C = 4;
 
-/** Where `side` takes the ball out, and where the point guard meets it. */
-function inboundSpots(side: Side): { out: ReturnType<typeof fromBaseline>; receive: ReturnType<typeof fromBaseline> } {
-  const own = (-attackDir(side)) as Dir;
-  const i = HOOPS.inbound;
-  return { out: fromBaseline(own, i.outDepth, i.outAcross), receive: fromBaseline(own, i.receiveDepth, i.receiveAcross) };
+function startInbound(st: HoopsState, side: Side, ball: { from: Vec; to: Vec; fromLift: number; time: number }, out: Vec, receive: Vec): void {
+  const inbounder = nearest(sideOf(st, side).filter((p) => p.slot !== PG), ball.to)!.p;
+  st.ball = { kind: 'loose', from: { ...ball.from }, to: { ...ball.to }, t0: st.tick, ticks: ticks(ball.time), fromLift: ball.fromLift, chaser: inbounder.id };
+  st.phase = { kind: 'inbound', start: st.tick, stage: 'fetch', inbounder: inbounder.id, receiver: inSlot(st, side, PG).id, setAt: st.tick, out, receive };
+  send(inbounder, ball.to, HOOPS.move.run, 'chase');
 }
 
 /** `side` inbounds after the other side scored: the ball drops through the net and lies under it. */
-export function startInbound(st: HoopsState, side: Side): void {
-  st.offence = side;
-  st.passes = 0;
-  const own = (-attackDir(side)) as Dir;
+export function baselineInbound(st: HoopsState, side: Side): void {
+  const own = -attackDir(side) as Dir;
+  const i = HOOPS.inbound;
   const under = hoopAt(own);
-  const bigs = sideOf(st, side).filter((p) => p.slot !== PG);
-  const inbounder = nearest(bigs, under)!.p;
-  st.ball = { kind: 'loose', from: { ...under }, to: { ...under }, t0: st.tick, ticks: ticks(HOOPS.inbound.netDrop), fromLift: HOOPS.court.rimHeight, chaser: inbounder.id };
-  st.phase = { kind: 'inbound', start: st.tick, stage: 'fetch', inbounder: inbounder.id, receiver: inSlot(st, side, PG).id, setAt: st.tick };
-  send(inbounder, under, HOOPS.move.jog, 'chase');
+  startInbound(st, side, { from: under, to: under, fromLift: HOOPS.court.rimHeight, time: i.netDrop }, fromBaseline(own, i.outDepth, i.outAcross), fromBaseline(own, i.receiveDepth, i.receiveAcross));
 }
 
-/** The first possession: everyone placed, the home centre already behind the baseline with the ball. */
-export function openingInbound(st: HoopsState, side: Side): void {
-  st.offence = side;
-  const own = (-attackDir(side)) as Dir;
-  const s = HOOPS.start;
-  const spots = inboundSpots(side);
-  for (const p of sideOf(st, side)) {
-    p.body.pos = p.slot === C ? { ...spots.out } : p.slot === PG ? { ...spots.receive } : fromBaseline(own, s.depth + s.step * p.slot, p.slot % 2 ? s.across : -s.across);
-  }
-  for (const d of sideOf(st, otherSide(side))) {
-    const man = inSlot(st, side, d.slot).body.pos;
-    d.body.pos = { x: man.x + attackDir(side) * s.markGap, y: man.y };
-  }
-  for (const p of st.players) p.target = { ...p.body.pos };
-  const inb = inSlot(st, side, C);
-  giveBall(st, inb);
-  st.phase = { kind: 'inbound', start: st.tick, stage: 'set', inbounder: inb.id, receiver: inSlot(st, side, PG).id, setAt: st.tick };
+/** The sideline spot nearest `at`, and where the point guard meets the ball: infield, toward his own end. */
+export function sidelineSpots(side: Side, at: Vec): { out: Vec; receive: Vec } {
+  const i = HOOPS.inbound;
+  const c = HOOPS.court;
+  const x = Math.max(i.sideMin, Math.min(c.length - i.sideMin, at.x));
+  const top = at.y < c.width / 2;
+  return {
+    out: { x, y: top ? -i.sideOut : c.width + i.sideOut },
+    receive: { x: Math.max(i.sideMin / 2, Math.min(c.length - i.sideMin / 2, x - attackDir(side) * Math.abs(i.receiveAcross))), y: top ? i.sideIn : c.width - i.sideIn },
+  };
 }
 
-export function stepInbound(st: HoopsState, ballAt: { x: number; y: number }): void {
+/** `side` inbounds from the sideline nearest `at`: the official takes the ball there. */
+export function sidelineInbound(st: HoopsState, side: Side, at: Vec): void {
+  const { out, receive } = sidelineSpots(side, at);
+  const now = ballPlace(st.ball, st.tick, (id) => st.players[id]!.body);
+  startInbound(st, side, { from: now.at, to: out, fromLift: now.lift, time: HOOPS.inbound.whistle }, out, receive);
+}
+
+export function stepInbound(st: HoopsState, ballAt: Vec): void {
   const ph = st.phase;
   if (ph.kind !== 'inbound') return;
   const i = HOOPS.inbound;
-  const m = HOOPS.move;
   const inb = st.players[ph.inbounder]!;
   const rec = st.players[ph.receiver]!;
-  const spots = inboundSpots(st.offence);
   setShape(st, ballAt, new Set([inb.id, rec.id]));
   if (st.ball.kind === 'pass') {
-    if (stepPass(st)) startBringUp(st);
+    // He is back in play once it leaves his hands.
+    send(inb, ph.receive, HOOPS.move.jog, 'space');
+    if (stepPass(st)) {
+      touchedIn(st);
+      startBringUp(st);
+    }
     return;
   }
-  if (ph.stage === 'fetch') {
-    send(inb, ballAt, m.jog, 'chase');
-    send(rec, spots.receive, m.jog, 'receive');
-    const b = st.ball;
-    if (b.kind === 'loose' && st.tick >= b.t0 + b.ticks && dist(inb.body.pos, ballAt) <= i.reach) {
+  send(rec, ph.receive, paceTo(rec, ph.receive), 'receive');
+  const b = st.ball;
+  if (ph.stage === 'fetch' && b.kind === 'loose') {
+    send(inb, b.to, HOOPS.move.run, 'chase');
+    const got = st.tick >= b.t0 + b.ticks && dist(inb.body.pos, b.to) <= i.reach;
+    if (got || st.tick - ph.start >= ticks(i.fetchBy)) {
       giveBall(st, inb);
       st.phase = { ...ph, stage: 'set', setAt: st.tick };
     }
     return;
   }
-  send(inb, spots.out, m.jog, 'inbound');
-  send(rec, spots.receive, m.jog, 'receive');
-  const there = dist(inb.body.pos, spots.out) < i.arrive && dist(rec.body.pos, spots.receive) < i.arrive;
+  send(inb, ph.out, HOOPS.move.jog, 'inbound');
+  const there = dist(inb.body.pos, ph.out) < i.arrive && dist(rec.body.pos, ph.receive) < i.arrive;
   const waited = st.tick - ph.setAt;
-  if ((there && waited >= ticks(i.passAfter)) || waited >= ticks(i.setBy)) launchPass(st, inb, rec, false, 'inbound');
+  if ((there && waited >= ticks(i.passAfter)) || waited >= ticks(i.setBy)) launchPass(st, inb, rec, 'inbound');
 }

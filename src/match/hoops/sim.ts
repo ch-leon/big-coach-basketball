@@ -1,41 +1,30 @@
 // src/match/hoops/sim.ts — the basketball match as a MatchSim for the shared engine:
-// one tick steps the current phase (phases/), moves every body, and the snapshot is a
-// plain-data copy. Deterministic: every roll comes from the one Rng made from the seed.
-import type { MatchSim } from '../core/engine';
+// one tick runs the clocks, steps the current phase (phases/) and moves every body, and
+// the snapshot is a plain-data copy. Deterministic: every roll comes from the one Rng made from the seed.
+import { TICK_S, type MatchSim } from '../core/engine';
+import type { Vec } from '../core/vec';
 import { makeRng } from '../../utils/rng';
 import { attackDir, type Side } from './court';
-import { HOOPS } from './knobs';
+import { makeClocks, runClocks } from './clock';
 import { ballPlace } from './ball';
 import { moveBodies } from './positions';
 import { makePlayers, type HoopsState } from './state';
 import type { HoopsTeamSheet } from './sheets';
-import type { HoopsSnapshot, PhaseKind } from './snapshot';
-import { openingInbound, stepInbound } from './phases/inbound';
+import type { ClockView, HoopsSnapshot } from './snapshot';
+import { startTip, stepInterval, stepTip, endQuarter } from './phases/quarter';
+import { stepInbound } from './phases/inbound';
 import { stepBringUp } from './phases/bringUp';
+import { stepFastBreak } from './phases/fastBreak';
 import { stepHalfCourt } from './phases/halfCourt';
 import { stepShot } from './phases/shot';
 import { stepRebound } from './phases/rebound';
-import { possessionWords } from './phases/possession';
-import { emit } from './state';
-
-export interface HoopsSimOptions {
-  /** Possessions before the lab match stops; the `match.possessions` knob when absent. */
-  possessions?: number;
-}
-
-const PHASE_KIND: Readonly<Record<HoopsState['phase']['kind'], PhaseKind>> = {
-  inbound: 'inbound',
-  'bring-up': 'bring-up',
-  'half-court': 'half-court',
-  shot: 'shot',
-  rebound: 'rebound',
-  over: 'over',
-};
+import { stepLoose } from './phases/loose';
+import { violation } from './phases/turnover';
 
 export class HoopsSim implements MatchSim<HoopsSnapshot> {
   readonly state: HoopsState;
 
-  constructor(home: HoopsTeamSheet, away: HoopsTeamSheet, seed: number, opts: HoopsSimOptions = {}) {
+  constructor(home: HoopsTeamSheet, away: HoopsTeamSheet, seed: number) {
     const teams: Record<Side, HoopsTeamSheet> = { home, away };
     this.state = {
       tick: 0,
@@ -45,16 +34,20 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       ball: { kind: 'held', by: 0, dribbling: false },
       offence: 'home',
       score: { home: 0, away: 0 },
-      possession: 1,
-      possessions: Math.max(1, Math.round(opts.possessions ?? HOOPS.match.possessions)),
+      periods: { home: [0], away: [0] },
+      clock: makeClocks(),
+      tipWinner: 'home',
+      possession: 0,
+      tripAt: null,
       phase: { kind: 'over', start: 0 },
       events: [],
       finished: false,
       passes: 0,
-      caughtAt: 0,
       drove: false,
+      fast: false,
+      caught: null,
     };
-    openingInbound(this.state, 'home');
+    startTip(this.state);
   }
 
   get tick(): number {
@@ -64,7 +57,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     return this.state.finished;
   }
 
-  private ballAt(): { x: number; y: number } {
+  private ballAt(): Vec {
     const st = this.state;
     return ballPlace(st.ball, st.tick, (id) => st.players[id]!.body).at;
   }
@@ -74,28 +67,53 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     if (st.finished) return;
     st.events = [];
     st.tick++;
-    if (st.tick === 1) emit(st, 'possession', st.offence, possessionWords(st, st.offence));
-    const at = this.ballAt();
-    switch (st.phase.kind) {
-      case 'inbound':
-        stepInbound(st, at);
-        break;
-      case 'bring-up':
-        stepBringUp(st, at);
-        break;
-      case 'half-court':
-        stepHalfCourt(st, at);
-        break;
-      case 'shot':
-        stepShot(st, at);
-        break;
-      case 'rebound':
-        stepRebound(st);
-        break;
-      case 'over':
-        break;
-    }
+    const buzzer = runClocks(st);
+    // A shot already in the air plays out; the shot's phase ends the quarter when it comes down.
+    if (buzzer === 'quarter' && st.ball.kind !== 'shot') endQuarter(st);
+    else if (buzzer === 'shot') this.shotClockOut();
+    else this.stepPhase(this.ballAt());
     moveBodies(st);
+  }
+
+  /** Still in the offence's hands (or loose, or between them) when the shot clock runs out. */
+  private shotClockOut(): void {
+    const st = this.state;
+    const b = st.ball;
+    const last = b.kind === 'held' ? b.by : b.kind === 'pass' ? b.passer : st.phase.kind === 'loose' ? st.phase.passer : null;
+    if (last !== null) violation(st, st.players[last]!, 'shot-clock', this.ballAt());
+  }
+
+  private stepPhase(at: Vec): void {
+    const st = this.state;
+    switch (st.phase.kind) {
+      case 'tip':
+        return stepTip(st);
+      case 'inbound':
+        return stepInbound(st, at);
+      case 'bring-up':
+        return stepBringUp(st, at);
+      case 'fast-break':
+        return stepFastBreak(st, at);
+      case 'half-court':
+        return stepHalfCourt(st, at);
+      case 'shot':
+        return stepShot(st, at);
+      case 'rebound':
+        return stepRebound(st);
+      case 'loose':
+        return stepLoose(st, at);
+      case 'interval':
+        return stepInterval(st, at);
+      case 'over':
+        return;
+    }
+  }
+
+  private clockView(): ClockView {
+    const st = this.state;
+    const c = st.clock;
+    const off = st.phase.kind === 'tip' || st.phase.kind === 'interval' || st.phase.kind === 'over' || c.game < c.shot;
+    return { quarter: c.quarter, quarters: c.quarters, game: c.game * TICK_S, running: c.running, shot: off ? null : c.shot * TICK_S };
   }
 
   snapshot(): HoopsSnapshot {
@@ -119,11 +137,12 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       ballAt: place.at,
       ballLift: place.lift,
       score: { ...st.score },
+      periods: { home: [...st.periods.home], away: [...st.periods.away] },
+      clock: this.clockView(),
       offence: st.offence,
       dir: attackDir(st.offence),
       possession: st.possession,
-      possessions: st.possessions,
-      phase: PHASE_KIND[st.phase.kind],
+      phase: st.phase.kind,
       finished: st.finished,
       teams: { home: st.teams.home.name, away: st.teams.away.name },
     };
@@ -131,6 +150,6 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
 }
 
 /** The factory the Runner rebuilds from (seek, reseed, a Flag code). */
-export function hoopsFactory(home: HoopsTeamSheet, away: HoopsTeamSheet, opts: HoopsSimOptions = {}): (seed: number) => HoopsSim {
-  return (seed) => new HoopsSim(home, away, seed, opts);
+export function hoopsFactory(home: HoopsTeamSheet, away: HoopsTeamSheet): (seed: number) => HoopsSim {
+  return (seed) => new HoopsSim(home, away, seed);
 }

@@ -1,0 +1,10 @@
+{
+  "name": "hoops m2",
+  "description": "Slice M2 against spec §12: even sides (a fresh pair of 60-rated teams every seed) and the lab's own Red v Blue, at 2:00 quarters and at 3:00 (open decision O1).",
+  "seeds": 400,
+  "scenarios": [
+    { "name": "even 60 v 60", "pairs": { "home": 60, "away": 60 } },
+    { "name": "red v blue", "home": "red", "away": "blue" }
+  ],
+  "variants": [{ "name": "3:00 quarters (O1)", "tuning": { "clock.quarter": 180 } }]
+}

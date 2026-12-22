@@ -1,5 +1,6 @@
-// src/match/hoops/view/popups.ts — the short pop-up at the moments M1 must make
-// followable (spec §10): a shot, a make, a miss and a rebound, each naming the player.
+// src/match/hoops/view/popups.ts — the short pop-up at the moments a coach must be able
+// to follow (spec §10): a shot, a make, a miss, a rebound, a steal, a turnover and the
+// tip, each naming the player.
 // Pure: an event and the players in, a line out.
 import type { HoopsEvent, HoopsPlayerView } from '../snapshot';
 
@@ -7,7 +8,7 @@ export interface Popup {
   text: string;
   /** The player it sits over. */
   player: number;
-  /** Bigger and gold for a make. */
+  /** Bigger and gold, for a make or a steal. */
   big: boolean;
 }
 
@@ -25,6 +26,15 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[]): Po
       return { text: `MISS ${who}`, player: p.id, big: false };
     case 'rebound':
       return { text: `REBOUND ${who}`, player: p.id, big: false };
+    case 'tip-off':
+      return { text: `TIP ${who}`, player: p.id, big: false };
+    case 'steal':
+      return { text: `STEAL! ${who}`, player: p.id, big: true };
+    case 'turnover':
+      // A stolen ball is called over the man who stole it.
+      if (e.detail === 'shot-clock') return { text: 'SHOT CLOCK!', player: p.id, big: false };
+      if (e.detail === 'charge') return { text: `CHARGE ${who}`, player: p.id, big: false };
+      return e.detail === 'handling' ? { text: `LOSES IT ${who}`, player: p.id, big: false } : null;
     default:
       return null;
   }

@@ -1,0 +1,116 @@
+// src/match/hoops/phases/quarter.ts — the shape of the match (spec §2): the tip-off, the
+// buzzer at the end of each quarter, the break between, and full time. The side that
+// lost the tip has the ball to open the second quarter, and they alternate from there.
+// Both sides attack the same way all match. Overtime is M7: until then a level match
+// at full time is a tie.
+import type { Vec } from '../../core/vec';
+import { ballPlace } from '../ball';
+import { attackDir, otherSide, type Side } from '../court';
+import { tipChance } from '../contests';
+import { stopClocks, touchedIn } from '../clock';
+import { HOOPS } from '../knobs';
+import { send, setShape } from '../positions';
+import { reboundingRating } from '../sheets';
+import { emit, inSlot, nearest, scoreLine, sideOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
+import { startBringUp } from './bringUp';
+import { sidelineInbound, sidelineSpots } from './inbound';
+import { launchPass } from './pass';
+import { newPossession } from './possession';
+
+const PG = 0;
+const C = 4;
+
+/** Everyone placed for the tip: the centres either side of the ball, the rest around the circle, each beside his man. */
+export function startTip(st: HoopsState): void {
+  const c = HOOPS.court;
+  const t = HOOPS.tip;
+  const mid = { x: c.length / 2, y: c.width / 2 };
+  for (const p of st.players) {
+    const back = -attackDir(p.side);
+    if (p.slot === C) p.body.pos = { x: mid.x + back * t.gap, y: mid.y };
+    else {
+      // Four men a side, from one end of their half of the ring to the other.
+      const a = ((p.slot - 1.5) / 3) * Math.PI * 0.8;
+      p.body.pos = { x: mid.x + back * Math.cos(a) * t.ring, y: mid.y + Math.sin(a) * t.ring };
+    }
+    p.target = { ...p.body.pos };
+  }
+  const men = (['home', 'away'] as const).map((s) => inSlot(st, s, C).sheet).map((s) => ({ rating: reboundingRating(s.stats), heightCm: s.heightCm }));
+  const winner = inSlot(st, st.rng.next() < tipChance(men[0]!, men[1]!) ? 'home' : 'away', C);
+  st.ball = { kind: 'toss', at: mid, t0: st.tick, ticks: ticks(t.toss) };
+  st.phase = { kind: 'tip', start: st.tick, winner: winner.id };
+}
+
+export function stepTip(st: HoopsState): void {
+  const ph = st.phase;
+  const b = st.ball;
+  if (ph.kind !== 'tip' || b.kind !== 'toss') return;
+  for (const p of st.players) send(p, p.target, HOOPS.move.jog, p.slot === C ? 'jump' : 'space');
+  if (st.tick < b.t0 + b.ticks) return;
+  const winner = st.players[ph.winner]!;
+  st.tipWinner = winner.side;
+  emit(st, 'tip-off', winner.side, `Tip-off: ${tag(winner)} wins it for ${st.teams[winner.side].name}`, { player: winner.id, quarter: 1 });
+  newPossession(st, winner.side);
+  touchedIn(st);
+  startBringUp(st);
+  launchPass(st, winner, inSlot(st, winner.side, PG), 'tap');
+}
+
+/** Who opens quarter `q` (from the second): the side that lost the tip, then turn about. */
+export const opensQuarter = (tipWinner: Side, q: number): Side => (q % 2 === 0 ? otherSide(tipWinner) : tipWinner);
+
+const quarterWords = (st: HoopsState): string => {
+  const { quarter: q, quarters: n } = st.clock;
+  return n % 2 === 0 && q === n / 2 ? 'Half-time' : `End of Q${q}`;
+};
+
+/** The side due the ball goes to get it from where it is. */
+function dropBall(st: HoopsState, chaser: HoopsPlayer, to: Vec, time: number): void {
+  const now = ballPlace(st.ball, st.tick, (id) => st.players[id]!.body);
+  st.ball = { kind: 'loose', from: now.at, to: { ...to }, t0: st.tick, ticks: ticks(time), fromLift: now.lift, chaser: chaser.id };
+  send(chaser, to, HOOPS.move.jog, 'chase');
+}
+
+/** The buzzer, with no shot in the air. */
+export function endQuarter(st: HoopsState): void {
+  const c = st.clock;
+  stopClocks(st);
+  st.fast = false;
+  st.tripAt = null;
+  const last = c.quarter >= c.quarters;
+  const words = quarterWords(st);
+  emit(st, 'quarter-end', st.offence, `${last ? `End of Q${c.quarter}` : words}: ${scoreLine(st)}`, { quarter: c.quarter, ...(words === 'Half-time' && !last ? { detail: 'half-time' } : {}) });
+  if (last) {
+    st.finished = true;
+    if (st.ball.kind === 'shot') dropBall(st, nearest(sideOf(st, otherSide(st.offence)), st.ball.to)!.p, st.ball.to, HOOPS.inbound.netDrop);
+    st.phase = { kind: 'over', start: st.tick };
+    const { home, away } = st.score;
+    emit(st, 'end', home >= away ? 'home' : 'away', home === away ? `Full time, all square: ${scoreLine(st)}` : `Full time: ${scoreLine(st)}`, { quarter: c.quarter });
+    return;
+  }
+  const next = opensQuarter(st.tipWinner, c.quarter + 1);
+  st.offence = next;
+  const { out } = sidelineSpots(next, halfWay());
+  dropBall(st, nearest(sideOf(st, next).filter((p) => p.slot !== PG), out)!.p, out, HOOPS.clock.interval);
+  st.phase = { kind: 'interval', start: st.tick };
+}
+
+const halfWay = (): Vec => ({ x: HOOPS.court.length / 2, y: 0 });
+
+/** The break: both sides walk to where the next quarter starts. */
+export function stepInterval(st: HoopsState, ballAt: Vec): void {
+  const ph = st.phase;
+  const b = st.ball;
+  if (ph.kind !== 'interval' || b.kind !== 'loose') return;
+  setShape(st, ballAt, new Set([b.chaser]));
+  send(st.players[b.chaser]!, b.to, HOOPS.move.jog, 'chase');
+  if (st.tick - ph.start < ticks(HOOPS.clock.interval)) return;
+  const c = st.clock;
+  c.quarter++;
+  c.game = ticks(HOOPS.clock.quarter);
+  st.periods.home.push(0);
+  st.periods.away.push(0);
+  emit(st, 'quarter-start', st.offence, `Q${c.quarter} starts`, { quarter: c.quarter });
+  newPossession(st, st.offence);
+  sidelineInbound(st, st.offence, halfWay());
+}

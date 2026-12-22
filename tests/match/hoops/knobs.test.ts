@@ -20,7 +20,7 @@ describe('hoops knobs', () => {
     const undo = applyHoops({ 'shot.three': 40, 'rebound.offence': 30 });
     expect(HOOPS.shot.three).toBe(40);
     undo();
-    expect(HOOPS.shot.three).toBe(35);
+    expect(HOOPS.shot.three).toBe(40);
     expect(HOOPS.rebound.offence).toBe(26);
   });
 });

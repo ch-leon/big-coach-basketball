@@ -77,12 +77,12 @@ function makePlayer(rng: Rng, pos: Position, rating: number, num: number, name: 
 
 /**
  * A lab side: the same id and rating always make the same five. Shirt numbers come
- * from 1 to `sheet.numberPool`, never one in `avoid` (the other side's), so no two
- * men on court wear the same number.
+ * from 1 to `sheet.numberPool` (ten or more, or two sides could not differ), never one
+ * in `avoid` (the other side's), so no two men on court wear the same number.
  */
 export function labTeam(id: string, rating = HOOPS.stat.baseline, name = labTeamName(id), avoid: ReadonlySet<number> = new Set()): HoopsTeamSheet {
   const rng = makeRng(hashId(`${id}:${rating}`));
-  const pool = Array.from({ length: Math.max(10, Math.round(HOOPS.sheet.numberPool)) }, (_, i) => i + 1);
+  const pool = Array.from({ length: Math.round(HOOPS.sheet.numberPool) }, (_, i) => i + 1);
   const nums = rng.shuffle(pool).filter((n) => !avoid.has(n)).slice(0, 5);
   const used = new Set<string>();
   const players = POSITIONS.map((pos, i) => {
@@ -116,10 +116,17 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>): HoopsTeamSh
   return labTeam(t.id, t.rating, labTeamName(t.id), avoid);
 }
 
-/** Both lab sides from their ids: the away side's numbers keep clear of the home side's. */
+/**
+ * Both lab sides from their ids: the away side's numbers keep clear of the home side's.
+ * The same team twice (`red` v `red`, or `red` v `red72`) plays its second string: the
+ * away side is `Red B`, five other men, so the two can be told apart.
+ */
 export function labSides(home: string, away: string): { home: HoopsTeamSheet; away: HoopsTeamSheet } {
   const h = sheetForId(home);
-  return { home: h, away: sheetForId(away, new Set(h.players.map((p) => p.num))) };
+  const avoid = new Set(h.players.map((p) => p.num));
+  const a = parseTeamId(away);
+  if (a.id !== h.id) return { home: h, away: sheetForId(away, avoid) };
+  return { home: h, away: labTeam(`${a.id}-b`, a.rating, `${labTeamName(a.id)} B`, avoid) };
 }
 
 // Derived ratings (§3.2), without height: height is a difference between two players, applied in the contest.

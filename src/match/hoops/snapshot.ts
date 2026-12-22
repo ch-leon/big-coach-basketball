@@ -2,25 +2,47 @@
 // its events. It satisfies the engine's EngineSnapshot (an `events` list), so the shared
 // Runner, replayTo, replayRange and RunControl drive it as they drive rugby league.
 import type { Vec } from '../core/vec';
-import type { Contest } from './contests';
+import type { Contest, PassOutcome } from './contests';
 import type { Side, Zone } from './court';
 import type { Position } from './sheets';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
-export type Job = 'handle' | 'space' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive';
+export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump';
 
 /**
  * The ball always has a state: held (and maybe dribbled), a pass in the air, a shot
- * on its way to the rim, or loose (off the rim, or through the net) with a named
- * player going for it. Flights are fixed at launch so they replay identically.
+ * on its way to the rim, tossed up at the tip-off, or loose (off the rim, through the
+ * net, deflected, or on its way to the sideline) with a named player going for it.
+ * Flights are fixed at launch so they replay identically. A pass knows how it will end:
+ * `by` is the defender who gets a hand to it, and `to` is where that happens.
  */
 export type HoopsBall =
   | { kind: 'held'; by: number; dribbling: boolean }
-  | { kind: 'pass'; from: Vec; to: Vec; t0: number; ticks: number; passer: number; receiver: number; tipped: boolean }
-  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 2 | 3 }
+  | { kind: 'pass'; from: Vec; to: Vec; t0: number; ticks: number; passer: number; receiver: number; fate: PassOutcome; by: number | null; setup: boolean }
+  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 2 | 3; assist: number | null; fast: boolean }
+  | { kind: 'toss'; at: Vec; t0: number; ticks: number }
   | { kind: 'loose'; from: Vec; to: Vec; t0: number; ticks: number; fromLift: number; chaser: number };
 
-export type HoopsEventKind = 'possession' | 'inbound' | 'pass' | 'drive' | 'shot' | 'make' | 'miss' | 'rebound' | 'end';
+export type HoopsEventKind =
+  | 'tip-off'
+  | 'quarter-start'
+  | 'quarter-end'
+  | 'possession'
+  | 'inbound'
+  | 'pass'
+  | 'drive'
+  | 'fast-break'
+  | 'shot'
+  | 'make'
+  | 'miss'
+  | 'rebound'
+  | 'loose-ball'
+  | 'turnover'
+  | 'steal'
+  | 'end';
+
+/** How the ball was lost (spec §4). A `bad-pass` and a `stripped` may also be a steal, which is its own event. */
+export type TurnoverKind = 'stripped' | 'bad-pass' | 'handling' | 'shot-clock' | 'charge';
 
 export interface HoopsEvent {
   tick: number;
@@ -31,13 +53,21 @@ export interface HoopsEvent {
   player?: number;
   /** The pass's receiver. */
   to?: number;
-  /** pass: tipped on its way (M1's stand-in for a failed pass). drive: the outcome. */
+  /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. quarter-end: `half-time` at half-time. */
   detail?: string;
+  /** The quarter it happened in, from 1, on the tip-off, the quarters and the end. */
+  quarter?: number;
   zone?: Zone;
   points?: 2 | 3;
   contest?: Contest;
   /** A shot's make chance, 0..1 (for the lab). */
   chance?: number;
+  /** A shot taken late in the clock (it carries the late penalty). */
+  late?: boolean;
+  /** A shot, make or miss on a fast break. */
+  fast?: boolean;
+  /** A make: the player who set it up. */
+  assist?: number;
   offensive?: boolean;
   /** One line in words, for the running feed. */
   text: string;
@@ -56,7 +86,19 @@ export interface HoopsPlayerView {
   job: Job;
 }
 
-export type PhaseKind = 'inbound' | 'bring-up' | 'half-court' | 'shot' | 'rebound' | 'over';
+export type PhaseKind = 'tip' | 'inbound' | 'bring-up' | 'fast-break' | 'half-court' | 'shot' | 'rebound' | 'loose' | 'interval' | 'over';
+
+/** What the scoreboard needs of the clocks. */
+export interface ClockView {
+  /** 1 to `quarters`. */
+  quarter: number;
+  quarters: number;
+  /** Seconds left in the quarter. */
+  game: number;
+  running: boolean;
+  /** Seconds on the shot clock; null when it is off (less time than that is left, or nobody has the ball). */
+  shot: number | null;
+}
 
 export interface HoopsSnapshot {
   tick: number;
@@ -67,12 +109,14 @@ export interface HoopsSnapshot {
   ballAt: Vec;
   ballLift: number;
   score: Record<Side, number>;
+  /** Points by quarter, first to last; the last entry is the quarter being played. */
+  periods: Record<Side, number[]>;
+  clock: ClockView;
   /** The side with the ball, and the way it attacks (+1 toward x = length). */
   offence: Side;
   dir: 1 | -1;
-  /** Which possession this is, from 1, and how many the match runs. */
+  /** Which possession this is, from 1, both sides together (0 before the tip). */
   possession: number;
-  possessions: number;
   phase: PhaseKind;
   finished: boolean;
   teams: Record<Side, string>;

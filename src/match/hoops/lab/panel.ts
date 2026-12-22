@@ -4,8 +4,9 @@
 // rectangle the layout gives it, below the court upright and beside it on its side.
 import { button, el, mount } from '../../../ui/dom';
 import { RUN_SPEEDS, TICK_S } from '../../core/engine';
-import { decodeFlag } from '../../core/flag';
-import type { HoopLabController, HoopLabParams } from './controller';
+import { clockText } from '../view/scoreboard';
+import { HOOPS } from '../knobs';
+import { flagParams, type HoopLabController, type HoopLabParams } from './controller';
 import type { HoopsLayout } from '../view/layout';
 
 export interface HoopLabPanelHooks {
@@ -75,9 +76,9 @@ export class HoopLabPanel {
     }, { class: 'hl-btn' });
     const codeIn = el('input', { class: 'hl-input hl-code', attrs: { type: 'text', placeholder: 'paste nrl1:… code', spellcheck: 'false' } });
     const load = button('Load', () => {
-      const f = decodeFlag(codeIn.value);
+      const f = flagParams(codeIn.value);
       if (!f) return hooks.notify('Not a valid Flag code');
-      hooks.restart({ ...p, seed: f.seed, home: f.home, away: f.away, tick: f.tick, note: f.note });
+      hooks.restart(f);
     }, { class: 'hl-btn' });
 
     this.root = el(
@@ -88,7 +89,7 @@ export class HoopLabPanel {
       this.scrub,
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row' }, codeIn, load),
-      (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M1 · ${ctrl.runner.cur.possessions} possessions · ⚑ what you can't follow` })),
+      (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
     );
     mount(this.root);
     this.sync();
@@ -105,8 +106,8 @@ export class HoopLabPanel {
     this.hint.style.fontSize = `${l.hintPx}px`;
   }
 
-  /** Refresh readouts (every frame). */
-  sync(): void {
+  /** Refresh readouts (every frame). Returns the runner it shows, for the scoreboard beside it. */
+  sync(): HoopLabController['runner'] {
     const r = this.ctrl.runner;
     const label = r.playing ? '❚❚' : '▶';
     if (this.playBtn.textContent !== label) this.playBtn.textContent = label;
@@ -125,6 +126,7 @@ export class HoopLabPanel {
       // Each line carries its side's colour, so "#13" on either side reads apart.
       this.feed.replaceChildren(...lines.map((l, i) => el('div', { class: `hl-line hl-${l.side}${i === 0 ? ' hl-new' : ''}`, text: l.text })));
     }
+    return r;
   }
 
   destroy(): void {
@@ -148,7 +150,7 @@ function ensureStyles(): void {
   style.textContent = `
 .hl-panel {
   position: fixed; box-sizing: border-box; z-index: 30; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 6px; padding: 8px calc(10px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) 10px;
   background: #141a2c; color: #fff; font-family: sans-serif; line-height: 1.25;
 }
 .hl-feed { display: flex; flex-direction: column; gap: 2px; min-height: 5.2em; }

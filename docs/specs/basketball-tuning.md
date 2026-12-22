@@ -38,7 +38,45 @@ obvious mistakes rather than tuning: `defence.offBall` 1.8 → 3 (an off-ball de
 arrived), `decide.firstLook` 0.5 → 0.15 (every close-out landed before the shot), and
 `decide.drive` 0.45 → 1 (drives were too rare to produce any rim attempts).
 
-## What M1 folds
+## Measured (M2, 22 December 2026)
+
+Whole games, 200 seeds a cell, with the basketball balance harness
+(`npx vite-node src/match/hoops/balance/cli.ts -- --plan src/match/hoops/balance/m2.json`).
+Baseline is four 2:00 quarters (the default); the variant is 3:00 quarters (O1).
+
+| Measure | Spec §12 band | Even 60 v 60, 2:00 | Red v Blue, 2:00 | Even 60 v 60, 3:00 | Red v Blue, 3:00 |
+|---|---|---|---|---|---|
+| Possessions, each side | 26–32 | 30.0 | 29.8 | 43.9 | 43.7 |
+| Points, each side | 26–36 | 28.8 | 29.1 | 42.3 | 42.7 |
+| Field goals made | 43–49% | 44.8% | 44.7% | 44.6% | 44.9% |
+| Threes, share of shots | 30–40% | 35.2% | 37.4% | 34.9% | 36.5% |
+| Threes made | 32–38% | 33.1% | 33.1% | 32.6% | 34.5% |
+| Shot mix: rim / short + mid / three | 30–40 / 20–30 / 30–40% | 34.0 / 30.9 / 35.2 | 32.2 / 30.4 / 37.4 | 34.4 / 30.7 / 34.9 | 32.2 / 31.3 / 36.5 |
+| Turnovers, share of possessions | 12–16% | 15.8% | 15.0% | 15.7% | 15.6% |
+| Steals, both sides | 4–7 | 6.2 | 6.3 | 9.5 | 9.3 |
+| Offensive rebounds, share of misses | 22–30% | 25.2% | 24.9% | 25.2% | 24.3% |
+
+Before M2 tuning the same M2 engine gave 35.0% field goals, 44.6% threes and 24.4%
+turnovers on even sides. What moved, and why:
+
+- **Shots.** Open make % raised across the board (`shot.rim` 62 → 74, `shot.short` 44 → 53,
+  `shot.mid` 40 → 48, `shot.three` 35 → 40, `shot.corner` 37 → 42): most shots in a game are
+  contested, so the open rates sit above the real game's overall rates.
+- **Shot choice.** The offence's taste for each zone (`decide.rim` 1 → 1.45, `decide.short` 1 → 0.75,
+  `decide.mid` 1 → 0.7, `decide.three` 1 → 0.55) brings the three-point share down from about 45%
+  into the band and lifts rim attempts.
+- **Turnovers.** Passes complete more often (`pass.short` 97 → 99, `pass.medium` 93 → 98,
+  `pass.long` 85 → 95, lane −8 → −4, pressure −5 → −2), and strips and handling errors are rarer
+  (`drive.stripped` 6 → 4, `steal.reachRate` 6 → 3, `handle.error` 2.5 → 1.5). Lost passes were most
+  of the turnovers.
+- **Still out of band at 2:00:** short and mid-range shots are about 30–31% of shots
+  (band 20–30), and the share of close games is a little under its band on even sides.
+- **Quarter length (O1):** at 2:00 possessions and points a side sit inside the §12 bands.
+  At 3:00 each side has about 44 possessions and scores about 42 points, well past both
+  bands, and a match is about 12.6 minutes to watch against about 8.6. 2:00 stays the
+  default; O1 stays open for Leon to decide after watching.
+
+## What M1 folded
 
 The spec's contests are played with all their outcomes; where M1 does not have an
 outcome yet, the sim shows the nearest one it has.
@@ -52,12 +90,11 @@ outcome yet, the sim shows the nearest one it has.
 | Shot clock | Running out | `decide.forceShot`: after that long in the half court the handler shoots, with the late-clock penalty | M2 |
 | Tip-off | | Home inbounds from its own baseline | M2 |
 
-## The stat baseline and the length of a lab match
+## The stat baseline and the length of a match
 
 | Knob | Value | Effect |
 |---|---|---|
 | `stat.baseline` | 60 | The stat every "± per point" is measured from: the spec's numbers are for two 60s. |
-| `match.possessions` | 20 | The M1 lab match stops after this many possessions (ten a side). More gives longer watches and steadier rates. |
 
 ## Court (§2)
 
@@ -92,6 +129,8 @@ outcome yet, the sim shows the nearest one it has.
 | `move.jog` | 0.55 | Fraction of top speed for spacing, inbounding and getting back. |
 | `move.dribble` | 0.6 | Bringing the ball up, and a drive before it is decided. |
 | `move.guard` | 0.85 | Defenders staying with their men and closing out. Higher: fewer open looks. |
+| `move.run` | 0.85 | Getting up or down the court, when a man is more than move.runFrom metres from his spot. |
+| `move.runFrom` | 5 | A man this far from his spot runs rather than jogs. |
 | `move.drive` | 0.95 | A blow-by to the rim. |
 | `move.crash` | 0.9 | Crashing the glass and chasing a loose ball. |
 | `move.bodyRadius` | 0.8 | Two bodies closer than this are pushed apart. Also keeps markers apart on screen. |
@@ -103,7 +142,7 @@ outcome yet, the sim shows the nearest one it has.
 | `sheet.spread` | 8 | A shown stat is the side's rating ± up to this. |
 | `sheet.hiddenLow` | 35 | Hidden stats are rolled from this … |
 | `sheet.hiddenHigh` | 50 | … to this (open decision O7's recommendation). |
-| `sheet.numberPool` | 55 | Shirt numbers are drawn from 1 to this. The away side never takes a number the home side wears, so all ten on court differ. |
+| `sheet.numberPool` | 55 | Shirt numbers are drawn from 1 to this (never under 10, or two sides could not have five numbers each: checkHoops refuses less). The away side never takes a number the home side wears, so all ten on court differ. |
 | `heights.pg.low` | 178 | Point guard height band, cm (§3.1) … |
 | `heights.pg.high` | 191 | … to this. |
 | `heights.sg.low` | 185 | Shooting guard. |
@@ -121,11 +160,11 @@ outcome yet, the sim shows the nearest one it has.
 
 | Knob | Value | Effect |
 |---|---|---|
-| `shot.rim` | 62 | Open make %, at the rim, for a 60. |
-| `shot.short` | 44 | Short range. |
-| `shot.mid` | 40 | Mid-range. |
-| `shot.three` | 35 | Three. |
-| `shot.corner` | 37 | Corner three. |
+| `shot.rim` | 74 | Open make %, at the rim, for a 60. |
+| `shot.short` | 53 | Short range. |
+| `shot.mid` | 48 | Mid-range. |
+| `shot.three` | 40 | Three. |
+| `shot.corner` | 42 | Corner three. |
 | `shot.heave` | 12 | Heave. |
 | `shot.perSkill` | 0.4 | Points of make % per point of Shooting (Finish at the rim) from 60; also the rate a contesting defender's height edge is taken at. |
 | `shot.near` | 2 | A defender within this many m contests the shot … |
@@ -136,6 +175,7 @@ outcome yet, the sim shows the nearest one it has.
 | `shot.catchBonus` | 3 | Catch and shoot (within `shot.catchWindow` of the catch, no drive). |
 | `shot.dribblePenalty` | 3 | Off the dribble (a pull-up). A layup after a blow-by takes neither. |
 | `shot.latePenalty` | 5 | Late in the clock (M1: the forced shot). |
+| `shot.lateUnder` | 2 | Late: released with less than this left on the shot clock (or in the quarter), s. |
 | `shot.catchWindow` | 1.2 | Seconds after a catch that still count as catch and shoot. |
 | `shot.floor` | 2 | No shot is below this make %. |
 | `shot.ceiling` | 95 | No shot is above it. |
@@ -153,7 +193,7 @@ outcome yet, the sim shows the nearest one it has.
 | `drive.blowBy` | 22 | Blow-by share at 60 v 60, %. |
 | `drive.contained` | 53 | Contained. |
 | `drive.pullUp` | 10 | Pull-up jumper off the dribble. |
-| `drive.stripped` | 6 | Stripped (M1 shows contained). |
+| `drive.stripped` | 4 | Stripped (M1 shows contained). |
 | `drive.foul` | 7 | Foul on the defender (M1 shows contained). |
 | `drive.charge` | 2 | Charge (M1 shows contained). |
 | `drive.perPoint` | 0.5 | Points of blow-by share per point of Drive over Perimeter defence, taken from contained. |
@@ -174,22 +214,29 @@ outcome yet, the sim shows the nearest one it has.
 
 | Knob | Value | Effect |
 |---|---|---|
-| `pass.short` | 97 | Completion %, under `pass.shortM`. |
-| `pass.medium` | 93 | Up to `pass.longM`. |
-| `pass.long` | 85 | Over it. |
+| `pass.short` | 99 | Completion %, under `pass.shortM`. |
+| `pass.medium` | 98 | Up to `pass.longM`. |
+| `pass.long` | 95 | Over it. |
 | `pass.shortM` | 5 | Short pass length, m. |
 | `pass.longM` | 10 | Long pass length, m. |
 | `pass.laneM` | 1 | A defender this close to the line of the pass (and away from both ends) is in the lane … |
-| `pass.lanePenalty` | 8 | … for −8. |
+| `pass.endM` | 1.5 | The men this close to either end are guarding it, not the lane. |
+| `pass.lanePenalty` | 4 | … for −8. |
 | `pass.pressureM` | 1.2 | The passer's man this close pressures him … |
-| `pass.pressurePenalty` | 5 | … for −5. |
+| `pass.pressurePenalty` | 2 | … for −5. |
 | `pass.perPassing` | 0.2 | Points of completion per point of Passing from 60. |
+| `pass.clear` | 99.5 | Nobody within clearM of either man and nobody in the lane (an outlet, most inbounds): completion %. |
+| `pass.clearM` | 2 | See pass.clear. |
+| `pass.backCourt` | 99 | An inbound or an outlet: Man does not press the back court, so it is nearly always caught, %. |
 | `pass.deflected` | 50 | A failed pass's split: deflected … |
 | `pass.intercepted` | 35 | … intercepted … |
 | `pass.thrownAway` | 15 | … thrown away. M1 shows all three as tipped. |
+| `pass.assistWithin` | 2 | A basket within this long of the catch, with no drive, is assisted, s. |
 | `pass.speed` | 12 | Ball speed, m/s. |
 | `pass.arc` | 0.5 | Arc of a pass, m (drawn). |
-| `pass.tipDelay` | 0.5 | A tipped pass arrives this much later; it also loses the catch's timing. |
+| `pass.touchFrom` | 0.35 | A deflected pass is touched this far along its way (0 to 1) ... |
+| `pass.touchTo` | 0.85 | ... to this far. |
+| `pass.overthrow` | 6 | A thrown-away pass flies at most this far past its man, m. |
 
 ## The rebound (§5.6)
 
@@ -229,8 +276,13 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
 | `decide.evPower` | 3 | How sharply a better shot is preferred. |
+| `decide.rim` | 1.45 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
+| `decide.short` | 0.75 | ... short range ... |
+| `decide.mid` | 0.7 | ... mid-range ... |
+| `decide.three` | 0.55 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
-| `decide.forceShot` | 10 | M1's stand-in for the shot clock: after this long in the half court he shoots, late. When no option has any weight he holds the ball and looks again until then. |
+| `decide.forceAt` | 1.4 | With this long or less on the shot clock (or in the quarter), he shoots. |
+| `decide.again` | 0.3 | Set down with nothing on, he looks again after this, s. |
 
 ## Spots and defence
 
@@ -263,6 +315,7 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `ball.catchLift` | 1.2 | A pass is thrown and caught this high. |
 | `ball.floor` | 0.12 | A ball on the floor. |
 | `ball.hop` | 0.6 | The hop of a ball coming off the rim. |
+| `bringUp.pace` | 0.75 | The ball handler's pace bringing it up, as a fraction of his top speed. |
 | `bringUp.arrive` | 1.5 | The half-court set starts when the point guard is this close to his spot … |
 | `bringUp.maxTime` | 7 | … or after this long, once over half-way. |
 | `bringUp.outletAfter` | 0.6 | After a defensive rebound the outlet goes this long later … |
@@ -276,10 +329,87 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `inbound.outAcross` | 1.5 | … this far across. |
 | `inbound.receiveDepth` | 4 | The point guard meets it this far in … |
 | `inbound.receiveAcross` | -1.5 | … this far across. |
-| `start.depth` | 6 | The first possession: the offence spread up its back court from this depth … |
-| `start.step` | 2 | … this far apart … |
-| `start.across` | 3 | … alternating this far either side … |
-| `start.markGap` | 2 | … each defender this far goal-side of his man. |
+| `inbound.whistle` | 1 | After a whistle the ball goes to the sideline: the official has it there in this long, s. |
+| `inbound.sideMin` | 3 | The sideline spot is never nearer a baseline than this, m ... |
+| `inbound.sideOut` | 0.6 | ... and this far out ... |
+| `inbound.sideIn` | 3.5 | ... the man meets it this far in. |
+| `inbound.fetchBy` | 4 | Fetching the ball never takes longer than this, s. |
+
+## The match and its clocks
+
+| Knob | Value | Effect |
+|---|---|---|
+| `match.quarters` | 4 | Quarters in a match. |
+| `match.possessionCap` | 30 | Safety net: a man who still holds the ball this many seconds after his side won it must shoot, whatever the clocks say. |
+| `clock.quarter` | 120 | Seconds in a quarter. Open decision O1: 120 or 180; 2:00 is the default (see the spec, section 16 O1). |
+| `clock.shot` | 12 | Shot clock, seconds (the spec halves the 24 s rule). |
+| `clock.shotAgain` | 7 | What an offensive rebound sets the shot clock to. |
+| `clock.stopLast` | 60 | In the last quarter a made basket stops the clock with this long or less to go. |
+| `clock.interval` | 3 | The break between quarters, seconds. |
+
+## The tip-off
+
+| Knob | Value | Effect |
+|---|---|---|
+| `tip.perPoint` | 0.5 | Added in M2. |
+| `tip.maxShare` | 85 | Added in M2. |
+| `tip.toss` | 0.9 | Added in M2. |
+| `tip.peak` | 3.4 | Added in M2. |
+| `tip.gap` | 0.6 | Added in M2. |
+| `tip.ring` | 3.6 | Added in M2. |
+
+## Steals and loose balls
+
+| Knob | Value | Effect |
+|---|---|---|
+| `handle.error` | 1.5 | Added in M2. |
+| `handle.perHandling` | 0.06 | Added in M2. |
+| `steal.reachRate` | 3 | Added in M2. |
+| `steal.reachPerIq` | 0.1 | Added in M2. |
+| `steal.reachM` | 1.2 | Added in M2. |
+| `steal.reachWin` | 6 | Added in M2. |
+| `steal.reachFoul` | 15 | Added in M2. |
+| `steal.reachPerPoint` | 0.1 | Added in M2. |
+| `steal.jumpRate` | 3 | Added in M2. |
+| `steal.jumpWin` | 18 | Added in M2. |
+| `steal.jumpPerPoint` | 0.2 | Added in M2. |
+| `steal.outFor` | 1.2 | Added in M2. |
+| `loose.tie` | 0.2 | Added in M2. |
+| `loose.bounceMin` | 1 | Added in M2. |
+| `loose.bounceMax` | 3 | Added in M2. |
+| `loose.time` | 0.6 | Added in M2. |
+| `loose.reach` | 0.8 | Added in M2. |
+| `loose.gatherBy` | 1.5 | Added in M2. |
+
+## The fast break
+
+| Knob | Value | Effect |
+|---|---|---|
+| `fastBreak.longM` | 2.4 | Added in M2. |
+| `fastBreak.push` | 90 | Added in M2. |
+| `fastBreak.caught` | 50 | Added in M2. |
+| `fastBreak.perSpeed` | 0.5 | Added in M2. |
+| `fastBreak.caughtFor` | 1 | Added in M2. |
+| `fastBreak.trail` | 0.8 | Added in M2. |
+| `fastBreak.runners` | 3 | Added in M2. |
+| `fastBreak.pace` | 0.95 | Added in M2. |
+| `fastBreak.chase` | 1 | Added in M2. |
+| `fastBreak.laneM` | 3.5 | Added in M2. |
+| `fastBreak.dump` | 65 | Added in M2. |
+| `fastBreak.giveUp` | 5 | Added in M2. |
+
+## The basket cut
+
+| Knob | Value | Effect |
+|---|---|---|
+| `cut.chance` | 45 | Added in M2. |
+| `cut.caught` | 40 | Added in M2. |
+| `cut.perPoint` | 0.5 | Added in M2. |
+| `cut.lag` | 0.8 | Added in M2. |
+| `cut.pace` | 0.95 | Added in M2. |
+| `cut.toM` | 1 | Added in M2. |
+| `cut.hold` | 0.5 | Added in M2. |
+| `cut.wait` | 1.5 | Added in M2. |
 
 ## The view (not knobs)
 

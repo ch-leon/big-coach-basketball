@@ -1,0 +1,133 @@
+// src/match/hoops/balance/measure.ts — the basketball half of the balance harness
+// (spec §12, §14): its plan, what a match is measured on with the bands it should land
+// in, and the report. The sweep, the statistics and the run loop are the shared ones in
+// src/match/balance/. M8 grows this into the standard plan; M2 needs it to tune by.
+import type { SweepPlan, Cell } from '../../balance/sweep';
+import { expandVariants } from '../../balance/sweep';
+import { delta, MIN_SEEDS_TO_FLAG, stat, type Stat } from '../../balance/stats';
+import { applyHoops, checkHoops } from '../knobs';
+import { runMatch, type HoopsResult } from '../runMatch';
+import { labSides } from '../sheets';
+import { shooting, THREES, type TeamTotals } from '../totals';
+
+/** Who plays whom: two lab team ids (`red`, `blue72`), or `pairs` of generated even sides, a new pair each seed. */
+export interface HoopsScenario {
+  name: string;
+  home?: string;
+  away?: string;
+  /** Ratings for a fresh pair of teams on every seed, so one line-up's quirks do not set the numbers. */
+  pairs?: { home: number; away: number };
+}
+export interface HoopsPlan extends SweepPlan<HoopsScenario> {
+  seedStart?: number;
+}
+
+export const checkHoopsPlan = (p: HoopsPlan): string[] => [
+  ...(Number.isInteger(p.seeds) && p.seeds > 0 ? [] : ['seeds: a whole number of matches']),
+  ...(p.scenarios?.length ? [] : ['scenarios: at least one']),
+  ...expandVariants(p).flatMap((v) => checkHoops(v.tuning ?? {}).map((e) => `${v.name}: ${e}`)),
+];
+
+/** The two sheets a scenario puts out on a seed. */
+export function sidesFor(sc: HoopsScenario, seed: number): ReturnType<typeof labSides> {
+  if (sc.pairs) return labSides(`h${seed}x${sc.pairs.home}`, `a${seed}x${sc.pairs.away}`);
+  return labSides(sc.home ?? 'red', sc.away ?? 'blue');
+}
+
+interface Measure {
+  key: string;
+  label: string;
+  /** Spec §12's band, or null when it has none (or the match cannot reach it yet). */
+  band: readonly [number, number] | null;
+  /** A share is summed over all the matches, top and bottom, not averaged match by match. */
+  of(r: HoopsResult): { n: number; per: number };
+}
+const both = (r: HoopsResult, f: (t: TeamTotals) => number): number => f(r.totals.home) + f(r.totals.away);
+const taken = (t: TeamTotals): number => shooting(t).taken;
+const share = (r: HoopsResult, top: (t: TeamTotals) => number, bottom: (t: TeamTotals) => number): { n: number; per: number } => ({ n: 100 * both(r, top), per: both(r, bottom) });
+
+export const MEASURES: readonly Measure[] = [
+  { key: 'poss', label: 'Possessions, each side', band: [26, 32], of: (r) => ({ n: both(r, (t) => t.possessions), per: 2 }) },
+  { key: 'points', label: 'Points, each side', band: [26, 36], of: (r) => ({ n: both(r, (t) => t.points), per: 2 }) },
+  { key: 'fg', label: 'Field goals made, %', band: [43, 49], of: (r) => share(r, (t) => shooting(t).made, taken) },
+  { key: 'rim', label: 'Shots at the rim, %', band: [30, 40], of: (r) => share(r, (t) => t.shots.rim, taken) },
+  { key: 'mid', label: 'Short and mid-range, %', band: [20, 30], of: (r) => share(r, (t) => t.shots.short + t.shots.mid, taken) },
+  { key: 'three', label: 'Threes, share of shots, %', band: [30, 40], of: (r) => share(r, (t) => shooting(t, THREES).taken, taken) },
+  { key: 'threePct', label: 'Threes made, %', band: [32, 38], of: (r) => share(r, (t) => shooting(t, THREES).made, (t) => shooting(t, THREES).taken) },
+  { key: 'rimPct', label: 'Made at the rim, %', band: null, of: (r) => share(r, (t) => t.makes.rim, (t) => t.shots.rim) },
+  { key: 'tov', label: 'Turnovers, % of possessions', band: [12, 16], of: (r) => share(r, (t) => t.turnovers, (t) => t.possessions) },
+  { key: 'steals', label: 'Steals, both sides', band: [4, 7], of: (r) => ({ n: both(r, (t) => t.steals), per: 1 }) },
+  { key: 'badPass', label: 'Lost on a pass, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lost['bad-pass']), per: 1 }) },
+  { key: 'stripped', label: 'Stripped, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lost.stripped), per: 1 }) },
+  { key: 'passes', label: 'Passes, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.passes), per: 1 }) },
+  { key: 'open', label: 'Shots with nobody near, %', band: null, of: (r) => share(r, (t) => t.open, taken) },
+  { key: 'late', label: 'Shots late in the clock, %', band: null, of: (r) => share(r, (t) => t.late, taken) },
+  { key: 'clock', label: 'Shot-clock violations, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lost['shot-clock']), per: 1 }) },
+  { key: 'oreb', label: 'Offensive rebounds, % of misses', band: [22, 30], of: (r) => share(r, (t) => t.offReb, (t) => t.offReb + t.defReb) },
+  { key: 'assisted', label: 'Makes assisted, %', band: [50, 65], of: (r) => share(r, (t) => t.assists, (t) => shooting(t).made) },
+  { key: 'breaks', label: 'Points from fast breaks, %', band: [10, 18], of: (r) => share(r, (t) => t.breakPoints, (t) => t.points) },
+  { key: 'drives', label: 'Drives, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.drives), per: 1 }) },
+  { key: 'close', label: 'Margin of 5 or fewer, % of matches', band: [45, 55], of: (r) => ({ n: Math.abs(r.score.home - r.score.away) <= 5 ? 100 : 0, per: 1 }) },
+  { key: 'level', label: 'Level at full time, % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away ? 100 : 0, per: 1 }) },
+  { key: 'home', label: 'Home wins, % of matches', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: 1 }) },
+  { key: 'real', label: 'Seconds to watch, stoppages in', band: null, of: (r) => ({ n: r.ticks / 20, per: 1 }) },
+];
+
+/** A ratio's value over all the matches, and its standard error from how far each match sits off it. */
+function ratio(xs: readonly { n: number; per: number }[]): Stat {
+  const per = xs.reduce((a, x) => a + x.per, 0);
+  const mean = per ? xs.reduce((a, x) => a + x.n, 0) / per : 0;
+  const each = per / xs.length;
+  return { mean, se: each ? stat(xs.map((x) => (x.n - mean * x.per) / each)).se : 0 };
+}
+
+export interface HoopsCell {
+  variant: string;
+  scenario: string;
+  ms: number;
+  seeds: number;
+  stats: Record<string, Stat>;
+}
+
+export function measureMatches(results: readonly HoopsResult[]): Record<string, Stat> {
+  return Object.fromEntries(MEASURES.map((m) => [m.key, ratio(results.map((r) => m.of(r)))]));
+}
+
+export function measureHoopsCell(cell: Cell<HoopsScenario>, plan: HoopsPlan): HoopsCell {
+  const t0 = Date.now();
+  const undo = applyHoops(cell.variant.tuning ?? {});
+  try {
+    const first = plan.seedStart ?? 1;
+    const results = Array.from({ length: plan.seeds }, (_, i) => {
+      const s = sidesFor(cell.scenario, first + i);
+      return runMatch(s.home, s.away, { seed: first + i });
+    });
+    return { variant: cell.variant.name, scenario: cell.scenario.name, ms: Date.now() - t0, seeds: plan.seeds, stats: measureMatches(results) };
+  } finally {
+    undo();
+  }
+}
+
+export const inBand = (v: number, band: readonly [number, number] | null): boolean | null => (band ? v >= band[0] && v <= band[1] : null);
+
+export function hoopsReport(input: { plan: HoopsPlan; meta: Record<string, string>; results: readonly HoopsCell[] }): string {
+  const { plan, meta, results } = input;
+  const out = [`# ${plan.name}`, '', ...(plan.description ? [plan.description, ''] : []), `${plan.seeds} matches a cell. ${Object.entries(meta).map(([k, v]) => `${k}: ${v}`).join(' · ')}`, ''];
+  for (const sc of plan.scenarios) {
+    const rows = results.filter((r) => r.scenario === sc.name);
+    const base = rows.find((r) => r.variant === 'baseline');
+    if (!rows.length) continue;
+    out.push(`## ${sc.name}`, '', `| Measure | Band | ${rows.map((r) => r.variant).join(' | ')} |`, `|---|---|${rows.map(() => '---').join('|')}|`);
+    for (const m of MEASURES) {
+      const cells = rows.map((r) => {
+        const s = r.stats[m.key]!;
+        const ok = inBand(s.mean, m.band);
+        const d = base && r !== base ? ` (${delta(s, base.stats[m.key]!, r.seeds >= MIN_SEEDS_TO_FLAG)})` : ` ±${s.se.toFixed(1)}`;
+        return `${s.mean.toFixed(1)}${d}${ok === null ? '' : ok ? ' ✓' : ' ✗'}`;
+      });
+      out.push(`| ${m.label} | ${m.band ? `${m.band[0]}–${m.band[1]}` : ''} | ${cells.join(' | ')} |`);
+    }
+    out.push('');
+  }
+  return out.join('\n');
+}

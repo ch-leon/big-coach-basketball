@@ -21,6 +21,15 @@ export interface Viewport {
   h: number;
 }
 
+/** What the notch and the home bar cover, px. */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 export interface HoopsLayout {
   vp: Viewport;
   orientation: 'portrait' | 'landscape';
@@ -58,24 +67,26 @@ const MARKER_M = 0.45;
 
 export const MIN_TEXT_PX = 12;
 
-export function hoopsLayout(vp: Viewport): HoopsLayout {
+/** The panel runs under the insets on its own edges and pads itself clear of them; the board and court stay out of them. */
+export function hoopsLayout(vp: Viewport, safe: Insets = NO_INSETS): HoopsLayout {
   const c = HOOPS.court;
   const across = c.width + 2 * MARGIN_M;
   const full = c.length + 2 * MARGIN_M;
   if (vp.h >= vp.w) {
-    const board: Rect = { x: 0, y: 0, w: vp.w, h: BOARD_PORTRAIT };
+    const board: Rect = { x: 0, y: safe.top, w: vp.w, h: BOARD_PORTRAIT };
+    const top = board.y + board.h;
     const scale = vp.w / across;
-    const room = Math.max(0, vp.h - BOARD_PORTRAIT - PANEL_MIN_PORTRAIT);
+    const room = Math.max(0, vp.h - top - PANEL_MIN_PORTRAIT - safe.bottom);
     const windowM = Math.min(full, room / scale);
-    const court: Rect = { x: 0, y: BOARD_PORTRAIT, w: vp.w, h: windowM * scale };
+    const court: Rect = { x: 0, y: top, w: vp.w, h: windowM * scale };
     const panel: Rect = { x: 0, y: court.y + court.h, w: vp.w, h: vp.h - court.y - court.h };
     return finish({ vp, orientation: 'portrait', scale, board, court, panel, windowM, pans: windowM < full });
   }
-  const side = Math.min(PANEL_SIDE_MAX, Math.round(vp.w * PANEL_SIDE_FRACTION));
-  const board: Rect = { x: 0, y: 0, w: vp.w - side, h: BOARD_LANDSCAPE };
-  const avail = { w: vp.w - side, h: vp.h - BOARD_LANDSCAPE };
+  const side = Math.min(PANEL_SIDE_MAX, Math.round((vp.w - safe.left - safe.right) * PANEL_SIDE_FRACTION)) + safe.right;
+  const avail = { w: vp.w - side - safe.left, h: vp.h - BOARD_LANDSCAPE - safe.top - safe.bottom };
+  const board: Rect = { x: safe.left, y: safe.top, w: avail.w, h: BOARD_LANDSCAPE };
   const scale = Math.min(avail.w / full, avail.h / across);
-  const court: Rect = { x: (avail.w - full * scale) / 2, y: BOARD_LANDSCAPE + (avail.h - across * scale) / 2, w: full * scale, h: across * scale };
+  const court: Rect = { x: safe.left + (avail.w - full * scale) / 2, y: safe.top + BOARD_LANDSCAPE + (avail.h - across * scale) / 2, w: full * scale, h: across * scale };
   const panel: Rect = { x: vp.w - side, y: 0, w: side, h: vp.h };
   return finish({ vp, orientation: 'landscape', scale, board, court, panel, windowM: full, pans: false });
 }

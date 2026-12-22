@@ -49,20 +49,27 @@ export function send(p: HoopsPlayer, target: Vec, pace: number, job: HoopsPlayer
   p.job = job;
 }
 
+/** A jog near his spot, a run when he has the court to cover. */
+export function paceTo(p: HoopsPlayer, target: Vec): number {
+  const m = HOOPS.move;
+  return dist(p.body.pos, target) > m.runFrom ? Math.max(m.run, m.jog) : m.jog;
+}
+
 /** Every attacker not on the ball to his spot; every defender to his man. */
 export function setShape(st: HoopsState, ballAt: Vec, skip: ReadonlySet<number> = new Set()): void {
   const m = HOOPS.move;
   for (const p of st.players) {
     if (skip.has(p.id)) continue;
-    if (p.side === st.offence) send(p, spotOf(p.side, p.slot), m.jog, 'space');
+    const spot = spotOf(p.side, p.slot);
+    if (p.side === st.offence) send(p, spot, paceTo(p, spot), 'space');
     else send(p, guardSpot(st, p, ballAt), m.guard, 'guard');
   }
 }
 
-/** Steer, move and separate every body one tick; nobody leaves the floor's margin. */
+/** Steer, move and separate every body one tick; a man caught flat stands; nobody leaves the floor's margin. */
 export function moveBodies(st: HoopsState): void {
   for (const p of st.players) {
-    arrive(p.body, p.target, TICK_S, { maxSpeed: p.body.maxSpeed * p.pace });
+    arrive(p.body, st.tick < p.flatUntil ? p.body.pos : p.target, TICK_S, { maxSpeed: p.body.maxSpeed * p.pace });
     integrate(p.body, TICK_S);
   }
   separate(st.players.map((p) => p.body), HOOPS.move.bodyRadius);
