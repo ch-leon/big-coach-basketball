@@ -105,8 +105,10 @@ export interface SpecialFacts {
   fit: boolean;
   /** The half he last used it in, when he has used up this half's (perHalf); null when he has one left. */
   spentIn: number | null;
-  /** His coach has called it and it is waiting for the play-the-ball. */
+  /** His coach has called it and it is waiting for the play-the-ball; for a defending special, his own call is waiting or his run is live. */
   called: boolean;
+  /** Line him up: a team-mate's call is waiting or his run is live (one live run a side, #1661). */
+  mateCalled?: boolean;
   /** His side has had or called its play this set (rule 4: a special takes the set's play). */
   playTaken: boolean;
   /** Where the ball will be played from (the next play-the-ball while it is carried). */
@@ -134,8 +136,11 @@ export function specialRefusal(id: SpecialId, f: SpecialFacts): string | null {
   if (def.way === 'defence' && f.attacking) return 'not while you have the ball';
   if (!f.fielded) return 'not on the field';
   if (!f.fit) return 'he’s down';
+  // A defending special is spent as it fires and runs on for the half: his tile says so until it is over.
+  if (def.way === 'defence' && f.called) return 'called';
   if (f.spentIn !== null) return f.spentIn === 1 ? '2nd half' : 'used';
   if (f.called) return 'called';
+  if (f.mateCalled) return 'one at a time';
   if (f.playTaken) return 'one play a set';
   if (id === 'posts-charge') {
     const why = playWhen(POSTS_CHARGE_PLAY, f.play);

@@ -2056,9 +2056,10 @@ It replaced Pick his pocket (Pickpocket) on Leon's decision, 18 Dec 2026. Callab
 defending (or before their set, at a turnover or a kick), never with the ball. A call
 arms it; it fires at the start of their next set (at once if their set is at tackle 0)
 and runs to the end of the half, or until he goes off. It does not take a coach call.
-One live run a side at a time (a design choice, kept): while it runs, another Hitman's
-call waits; once it has come off it is cleared, so another Hitman on the sheet may be
-called or fired by the rule. Nothing fires or arms at the break, by either path
+One live run a side at a time (a design choice, kept): while his call is waiting or his
+run is live, another Hitman can't be called (his tile says "one at a time", and the live
+man's says "called"; #1661). Once it has come off it is cleared, so another Hitman on
+the sheet may be called or fired by the rule. Nothing fires or arms at the break, by either path
 (`endHalf`, then the same tick's `expireCalls`).
 While it runs and has not come off, on a square tackle where he is the tackler, his
 Hitman big-hit bonus (`traits.hitman` 0.12 × his level's `LEVEL_MULT`) is added again

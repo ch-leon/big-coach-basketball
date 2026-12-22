@@ -1,6 +1,7 @@
 // #1744: Sign stays whole and tappable in Recruit's sign bar when the picked player's lines are long
 // and a notice has lifted the sheet. Every name on the list, and every man he could start ahead of,
 // is made long here, so the check never waits on a generated pool to have one.
+// #1747: the same with the Undo toast up, for the next player picked after a signing.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -127,8 +128,52 @@ export async function runRecruitSignBar(browser) {
         assert.match(await page.locator(SIGN).textContent(), /^OVER CAP · .* short of room$/, 'the long refusal is on the button');
         assert.deepEqual(await barProblems(page), []);
         await page.evaluate((wage) => { window.__nrlState().squad[0].deal.salary = wage; }, wage);
+        // #1747: sign one, then pick the next with the Undo still up. Room and cash for both.
+        const was = await page.evaluate(() => {
+          const s = window.__nrlState();
+          const was = { money: s.money, wages: s.squad.map((p) => p.deal.salary) };
+          s.money += 5000000;
+          for (const p of s.squad) p.deal.salary = 1000;
+          return was;
+        });
+        await page.locator(`${SCREEN} [data-recruit-which="canSign"]`).tap();
+        const [one, two] = await cards.evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute('data-recruit-card')));
+        assert.ok(one && two, 'two players the club can sign');
+        const cardOf = (id) => page.locator(`${SCREEN} [data-recruit-card="${id}"]`);
+        await cardOf(one).scrollIntoViewIfNeeded();
+        await cardOf(one).tap();
+        await page.locator(`${SIGN}:enabled`).tap();
+        const undo = page.locator('.nrl-toast:first-child .nrl-toast-btn', { hasText: 'Undo' });
+        await undo.waitFor();
+        // Hold its five seconds, so a slow runner still checks with the Undo up.
+        await page.evaluate(() => {
+          const [now, perf] = [Date.now(), performance.now()];
+          const real = [Date.now, performance.now];
+          Date.now = () => now;
+          performance.now = () => perf;
+          window.__releaseUndo = () => { [Date.now, performance.now] = real; };
+        });
+        await cardOf(two).tap();
+        await page.locator(`${BAR}:not([hidden])`).waitFor();
+        await page.waitForTimeout(300); // the lane places itself on its next tick (200ms); the bar's fade
+        const problems = [...await barProblems(page), ...await reachProblems(page, BAR, [PAGE, SIGN])];
+        assert.ok(await undo.isVisible(), 'the Undo is still up for the check');
+        assert.deepEqual(problems, []);
+        await page.screenshot({ path: join(out, `${w}x${h}-${size}-undo.png`), animations: 'disabled' });
+        await page.locator(PAGE).tap();
+        await page.locator('.nrl-player-modal.nrl-player-free .nrl-back').tap();
+        await page.locator(SIGN).tap();
+        await page.waitForFunction((ids) => ids.every((id) => window.__nrlState().squad.some((p) => p.id === id)), [one, two]);
+        await page.waitForFunction((id) => !document.querySelector(`[data-recruit-card="${id}"]`), two);
+        await undo.tap(); // the second man goes back; the first stays, and has a wage of his own
+        await page.evaluate((was) => {
+          window.__releaseUndo();
+          const s = window.__nrlState();
+          s.money = was.money;
+          was.wages.forEach((w, i) => { s.squad[i].deal.salary = w; });
+        }, was);
       }
-      console.log(`ok Recruit sign bar ${w}x${h}: Sign whole beside long lines, a notice up, at Normal, Large and Larger`);
+      console.log(`ok Recruit sign bar ${w}x${h}: Sign whole beside long lines, a notice or the Undo up, at Normal, Large and Larger`);
     } catch (error) {
       failures++;
       console.log(`FAIL Recruit sign bar ${w}x${h} ${at} — ${error.message}`);

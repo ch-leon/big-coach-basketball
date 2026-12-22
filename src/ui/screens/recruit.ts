@@ -582,12 +582,18 @@ export function openRecruitScreen(): void {
     return tile;
   };
 
+  /** The sign bar up or away. While it is up the sheet has a bar at its foot, so a toast lifts it clear (toasts.ts, #1747). */
+  const showSignBar = (on: boolean): void => {
+    signBar.hidden = !on;
+    screen.toggleAttribute('data-screen-action-bar', on);
+  };
+
   const deselect = (): void => {
     selectedCard?.removeAttribute('data-selected');
     selectedCard?.setAttribute('aria-pressed', 'false');
     selectedCard = null;
     selectedId = null;
-    signBar.hidden = true;
+    showSignBar(false);
     signBar.replaceChildren();
   };
 
@@ -705,7 +711,7 @@ export function openRecruitScreen(): void {
     if (motion && s.freeAgents.some((p) => p.id === motion.id)) cancelSigningMotion();
     list.replaceChildren();
     selectedCard = null;
-    signBar.hidden = true;
+    showSignBar(false);
     signBar.replaceChildren();
     const scouting = scoutsButtonState(s);
     scouts.style.display = scouting ? '' : 'none';
@@ -838,7 +844,7 @@ export function openRecruitScreen(): void {
             signInfo,
             el('div', { class: 'nrl-recruit-signbar-actions' }, button('Player page', openAgent, { class: 'nrl-btn-outline' }), sign),
           );
-          signBar.hidden = false;
+          showSignBar(true);
           signInfo.scrollTop = 0; // the last man's place in it is not this one's
         };
         const card = cardFace({
