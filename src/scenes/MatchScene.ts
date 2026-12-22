@@ -26,7 +26,8 @@ import { CameraController } from '../world/camera';
 import { cssZoom, screenDensity } from '../world/viewport';
 import { toFieldPt } from '../match/core/field';
 import { bus } from '../core/events';
-import { button, getRoot, mount, tapBuzz } from '../ui/dom';
+import { button, getRoot, mount } from '../ui/dom';
+import { haptic } from '../ui/haptics';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
 import { getState, type Fixture } from '../core/state';
@@ -1741,7 +1742,7 @@ export class MatchScene extends Phaser.Scene {
     if (!(pb instanceof LivePlayback) || !sp || this.trayTapWaits()) return;
     if (pb.callSpecial(this.callSide, sp.id, sp.slot) === null) {
       this.madeSpecial = sp.id;
-      tapBuzz();
+      haptic('press');
       this.shutTrayCalled(`[data-special="${sp.id}"][data-slot="${sp.slot}"]`);
     }
     this.refreshCallChips();
@@ -1785,7 +1786,7 @@ export class MatchScene extends Phaser.Scene {
       this.overlay?.flashCalled?.(name, scrum ? 'scrum' : 'ptb');
       const at = toFieldPt(pb.controlPicture.ball);
       bus.emit('match:play-called', { x: at.fx, y: at.fy });
-      tapBuzz();
+      haptic('press');
       this.shutTrayCalled(`[data-play="${play}"]`);
     }
     this.refreshCallChips();

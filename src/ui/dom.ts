@@ -8,6 +8,7 @@
 
 import { COLOR_TOKENS as T } from './tokens';
 import { restoreFocusWhenUncovered, ROTATE_ON_CLASS } from './orientation';
+import { listenForHaptics } from './haptics';
 
 const STYLE_ID = 'nrl-ui-styles';
 const ROOT_ID = 'ui-root';
@@ -160,6 +161,12 @@ export const SCREEN_KEY_ATTR = 'data-screen-key';
  * nothing, so between two sheets the grounds showed through for its first frames.
  */
 export const SCREEN_SWAP_ATTR = 'data-swap';
+/**
+ * On a sheet that took a different screen's place, until its content has settled: the sheet and
+ * its header are there at once (#605) and what is under the header fades up. Taken off when the
+ * fade ends, so a screen that redraws itself later does not blink.
+ */
+export const SCREEN_SETTLE_ATTR = 'data-settle';
 
 // The turn a sheet last came down in (#605). A sheet opened in that same turn takes its
 // place: nothing was drawn between the two. For a screen that closes before it opens the
@@ -189,6 +196,17 @@ function emitScreenChange(): void {
   for (const fn of screenListeners) fn(key);
 }
 
+/** Fade a swapped-in sheet's content up once. Opacity only: nothing moves and every tap lands. */
+function settle(node: HTMLElement): void {
+  node.setAttribute(SCREEN_SETTLE_ATTR, '');
+  const done = (e: AnimationEvent): void => {
+    if (e.animationName !== 'nrl-settle') return;
+    node.removeAttribute(SCREEN_SETTLE_ATTR);
+    node.removeEventListener('animationend', done);
+  };
+  node.addEventListener('animationend', done);
+}
+
 /**
  * Show `node` as THE open screen in the screen region (between HUD and nav).
  * Any previously open screen and any open dialog are closed first. `onClose`
@@ -205,7 +223,10 @@ export function openScreen(node: HTMLElement, onClose?: () => void, key?: string
   if (key) node.setAttribute(SCREEN_KEY_ATTR, key);
   // Read before the slot closes the sheet that is up; a sheet opened on the bare grounds keeps its rise.
   const turn = turnClock();
-  node.toggleAttribute(SCREEN_SWAP_ATTR, screenSlot.active !== null || (turn !== null && turn === sheetLeftAt));
+  const swap = screenSlot.active !== null || (turn !== null && turn === sheetLeftAt);
+  node.toggleAttribute(SCREEN_SWAP_ATTR, swap);
+  // The same screen drawn again (a lazy screen's "Loading…" giving way) is not a move: no fade.
+  if (swap && (!key || key !== screenKey())) settle(node);
   screenSlot.open(node, () => {
     node.remove();
     sheetLeaving();
@@ -834,26 +855,13 @@ let pressListening = false;
 /**
  * iOS Safari applies :active on a touch only once something listens for touchstart (#604).
  * One passive listener on the document, from here and from the title, which is up first.
+ * The buzz under a tap (haptics.ts) starts listening with it.
  */
 export function listenForPress(): void {
   if (pressListening || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
   pressListening = true;
+  listenForHaptics();
   document.addEventListener('touchstart', () => {}, { passive: true });
-}
-
-/**
- * A short buzz for a set-play tap (#825). `navigator.vibrate` where the browser has it
- * (some Android Chrome); everywhere else, including iPhone Safari, this does nothing.
- * It never throws, and it is not a match event.
- */
-export function tapBuzz(ms = 12): boolean {
-  try {
-    const vibrate = typeof navigator !== 'undefined' ? navigator.vibrate : undefined;
-    if (typeof vibrate !== 'function') return false;
-    return vibrate(ms) !== false;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -1018,9 +1026,18 @@ ${REDUCED_MOTION}
 }
 /* Tiles and chips that are not .nrl-btn shrink like one; full-width rows only take their fill. */
 :is(.nrl-lineup-tile, .nrl-lineup-play, button.nrl-club-home-row, .nrl-kit-swatch, button.nrl-finance-contracts,
+  button.nrl-league-chip, .nrl-tray-picks:not(:disabled), .nrl-tray-hand, .nrl-tray-in-play,
   .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-scoreboard):active {
   transform: scale(var(--nrl-press));
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out);
+}
+/* Rows that had no press at all: the players in Drills and the Kit bag, a drill, a board goal. */
+:is(.nrl-drills-drill, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row):active:not(:disabled, [aria-disabled="true"]) { background: var(--nrl-raised-hover); }
+/* A row's fill lets go over --nrl-dur-press, as a button's does, instead of blinking off. Only the
+   fill: a scale still snaps back, so a box measured just after a tap is whole. */
+:where(.nrl-lineup-row, .nrl-next-card, button.nrl-fixture-row, .nrl-ladder-rival td, .nrl-rival-row, .nrl-row.nrl-card-open,
+  button.nrl-finance-contracts, .nrl-drills-drill, .nrl-drills-player, .nrl-kit-player, .nrl-board-goal-row) {
+  transition: background-color var(--nrl-dur-press) ease;
 }
 .nrl-btn:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
 .nrl-btn.nrl-btn-primary { background: var(--nrl-accent); color: var(--nrl-on-accent); }
@@ -1217,6 +1234,12 @@ ${REDUCED_MOTION}
   border-radius: 1px;
   background: var(--nrl-accent);
 }
+/* The bar draws out from the middle of the tab just opened. The fill and the label still change in
+   one frame (#604), and the bar is laid out whole from the start: only its paint grows. */
+@media (prefers-reduced-motion: no-preference) {
+  .nrl-dock-tabs > .nrl-btn:is([aria-current="page"], [aria-expanded="true"]) .nrl-nav-label::after { animation: nrl-nav-bar var(--nrl-dur-sheet) var(--nrl-ease-out); }
+}
+@keyframes nrl-nav-bar { from { transform: scaleX(0.3); } }
 /* ▴'s room (#607): a closed tab holds the width its label gains with ▴, so opening a sheet never
    moves the next tab. It sits after the alert dot (the dot stays by its label) and takes the tab's
    6px gap back; an open tab's own ▴ takes its place. Large and Larger have no room to spare for it
@@ -1613,6 +1636,15 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
 /* #605: a sheet taking another's place is there at once. Rising from nothing, it let the
    grounds flash through on every tab and segment switch. */
 .nrl-screen-region[data-swap] { animation: none; }
+/* What is under its header fades up instead, on a sheet that is already solid, so the switch reads
+   as one move. Opacity only, from part-way: no box moves and nothing waits for it. Under reduced
+   motion it stays a cut. :where() so a part with an entrance of its own keeps it. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(.nrl-screen-region[data-settle] > :not(.nrl-screen-head, .nrl-modal), .nrl-screen-region[data-settle] > .nrl-modal > .nrl-modal-scroll) {
+    animation: nrl-settle var(--nrl-dur-fast) var(--nrl-ease-out);
+  }
+}
+@keyframes nrl-settle { from { opacity: 0.35; } }
 .nrl-screen-backdrop { background: transparent; padding: 0; display: flex; align-items: stretch; justify-content: stretch; }
 .nrl-screen-backdrop .nrl-modal {
   width: 100%;
