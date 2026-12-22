@@ -22,7 +22,7 @@ import { applyTuning } from '../../../src/match/league/tuning';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
 import type { Snapshot } from '../../../src/match/core/snapshot';
 import seed15Whistle from '../../fixtures/seed15-whistle.json';
-import { BreakClock, CAPTAIN_SLOT, FT_GONE, FT_FADE, RESTART_FADE, HT_FADE, TUNNEL, breakMan, breakScene } from '../../../src/match/view/walkOff';
+import { BreakClock, CAPTAIN_SLOT, FT_BEAT, FT_BEAT_MIN_MS, FT_GONE, FT_FADE, FT_REACT, RESTART_FADE, HT_FADE, TUNNEL, breakMan, breakScene, fullTimeBeat, whistleFrame, whistlePicture } from '../../../src/match/view/walkOff';
 
 interface Drawn { x: number; y: number; alpha: number; visible: boolean }
 function surface() {
@@ -313,6 +313,65 @@ describe('a binned man at the whistle (#688)', () => {
     expect(participants.every(p => !s.players[p.side][p.slot]!.visible)).toBe(true);
     view.draw(snap, snap, 1);
     for (const p of snap.players) expect(s.players[p.side][p.slot]!.alpha).toBe(1);
+  });
+});
+
+describe('the beat before the full-time card (#1728)', () => {
+  const WON = ['celebrate', 'fistPump', 'point'], LOST = ['handsOnHead', 'handsOnHips', 'armsFolded'];
+  const [open] = (seed15Whistle as unknown as { contactPair: Snapshot[] }).contactPair;
+  const [, whistle] = (seed15Whistle as unknown as { finalPair: Snapshot[] }).finalPair;
+  const reactions = (snap: Snapshot): Map<string, string> => {
+    const s = surface(), seen = new Map<string, string>();
+    for (const side of ['home', 'away'] as const) s.players[side].forEach((a, slot) => { a.paint = p => { seen.set(`${side}/${slot}`, p.action); }; });
+    // Once only, on the whistle's own tick: a finished match draws that tick from then on.
+    new LiveView(s).draw(snap, snap, 1);
+    return seen;
+  };
+  const expectReactions = (snap: Snapshot, winner: 'home' | 'away' | null) => {
+    const seen = reactions(snap);
+    for (const p of snap.players) {
+      if (p.binned || p.absent) continue;
+      expect(winner === null ? ['idle'] : winner === p.side ? WON : LOST, `${p.side}/${p.slot}`).toContain(seen.get(`${p.side}/${p.slot}`));
+    }
+  };
+
+  it('has every man reacting on the very tick of the whistle', () => {
+    expectReactions(whistle!, whistle!.score!.home > whistle!.score!.away ? 'home' : 'away');
+  });
+
+  it('gives a Skip the same reactions from the middle of a tackle, with nothing of the play left on', () => {
+    expect(open!.phase?.kind).not.toBe('full-time');
+    for (const [score, winner] of [[{ home: 12, away: 4 }, 'home'], [{ home: 4, away: 12 }, 'away'], [{ home: 8, away: 8 }, null]] as const) {
+      const snap = whistlePicture(open!, score);
+      expect(snap).toMatchObject({ score, phase: { kind: 'full-time', since: open!.tick }, ball: { holder: null, lift: 0 } });
+      expect(snap.contact).toBeUndefined();
+      expect(snap.players.map(p => [p.side, p.slot, p.x, p.y])).toEqual(open!.players.map(p => [p.side, p.slot, p.x, p.y]));
+      expectReactions(snap, winner);
+    }
+  });
+
+  it('ends well inside the reactions at the speed being watched, never under the shortest beat', () => {
+    expect(FT_REACT).toBeGreaterThanOrEqual(FT_BEAT * 1.5);
+    expect(fullTimeBeat(1)).toBe(2000);
+    expect(fullTimeBeat(2)).toBe(1000);
+    expect(fullTimeBeat(8)).toBe(FT_BEAT_MIN_MS);
+  });
+
+  it('frames winners and losers when the ball is with the losers alone, and steps out only when they are far apart', () => {
+    const world = (p: { x: number; y: number }) => ({ x: p.x * 10, y: p.y * 10 });
+    const at = (winnersX: number): Snapshot => {
+      const base = whistlePicture(open!, { home: 20, away: 6 });
+      return { ...base, ball: { ...base.ball, x: 90, y: 30 }, players: base.players.map(({ binned: _binned, ...p }) => ({ ...p, x: (p.side === 'home' ? winnersX : 90) + p.slot % 3, y: 28 + p.slot })) };
+    };
+    const seen = (snap: Snapshot) => {
+      const f = whistleFrame(snap, world, { width: 1334, height: 750 }, 3, 2)!;
+      const inShot = (side: string) => snap.players.filter(p => p.side === side && Math.abs(world(p).x - f.cx) * f.zoom <= 667 && Math.abs(world(p).y - f.cy) * f.zoom <= 375).length;
+      return { zoom: f.zoom, won: inShot('home'), lost: inShot('away') };
+    };
+    const near = seen(at(65)), far = seen(at(42));
+    expect(near.zoom).toBe(3);
+    expect(far.zoom).toBe(2);
+    for (const s of [near, far]) { expect(s.won).toBeGreaterThanOrEqual(3); expect(s.lost).toBeGreaterThanOrEqual(2); }
   });
 });
 

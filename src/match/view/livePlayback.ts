@@ -36,7 +36,7 @@ import type { TeamTactics } from '../league/presets';
 import { NINES } from '../league/rules';
 import { LiveView, type ViewSurface } from './liveView';
 import { heldUpCarrier } from './contactAnimation';
-import { BreakClock } from './walkOff';
+import { BreakClock, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, popupFor } from './popups';
 import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
@@ -59,7 +59,7 @@ import { replayFrame, replayFrom, REPLAY_WORKER_MS } from './replay';
 import { toFieldPt } from '../core/field';
 import { canUseWorker, playReplayInWorker } from '../../systems/matchJobs';
 import { liveMatchSaveDue } from '../../systems/liveMatchRecord';
-import { cssZoom } from '../../world/viewport';
+import { cssZoom, screenDensity } from '../../world/viewport';
 
 export type PlaybackSpeed = 1 | 2 | 4 | 8;
 
@@ -330,6 +330,11 @@ export class LivePlayback {
   get largePlayers(): boolean { return this.view.largePlayers; }
   /** Ticks a break has stood still on screen (#675): the walk-off goes on behind the card and after full time. */
   private readonly breakClock = new BreakClock();
+  /** The whistle's own picture (#1728): after a Skip played elsewhere this match stopped where it was, and a man still holding the ball puts it down to react. */
+  private whistle: Snapshot | null = null;
+  /** The speed the reactions play at: the one chosen, or the key moments' if they had slowed it. Dead time's own quicker pace (a late conversion) is not carried into them. */
+  private whistleSpeed = 1;
+  private whistleShot: { view: { width: number; height: number }; frame: Frame | null } | null = null;
   private readonly popups: PopupLayer;
   private readonly wrestleBar: WrestleBar;
   private readonly sprintLayer: SprintLayer;
@@ -1046,6 +1051,7 @@ export class LivePlayback {
     this.awaitingSkip = false;
     this.skipping = false;
     this.finishEmitted = true;
+    this.whistle = whistlePicture(this.runner.cur, { home: result.homeScore, away: result.awayScore });
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
   }
 
@@ -1079,7 +1085,8 @@ export class LivePlayback {
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
-    this.view.draw(r.prev, r.cur, this.heldScrum ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(r.cur, deltaMs, r.speed, behindCard || r.finished));
+    const cur = this.whistle ?? r.cur;
+    this.view.draw(this.whistle ?? r.prev, cur, this.heldScrum || this.whistle ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(cur, deltaMs, this.finishEmitted ? this.whistleSpeed : r.speed, behindCard || r.finished || cur === this.whistle));
     this.showClock();
     if (this.closeupUntil && this.now > this.closeupUntil) {
       this.closeupUntil = 0;
@@ -1146,7 +1153,7 @@ export class LivePlayback {
     this.traits.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet, this.replay ? 1 : this.runner.speed, ground);
     this.contest.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet);
     // The picture on screen is the replay's tick, not the live match still paused underneath.
-    const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.runner.cur;
+    const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.whistle ?? this.runner.cur;
     this.setPlayInk.update(shown, zoom, (side, slot) => {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.groundY ?? a.sprite.y } : null;
@@ -1191,6 +1198,15 @@ export class LivePlayback {
     const k = this.kicks.kick;
     if (!k || !this.kickLayer.active || !framingHeld(this.kickLayer.msSinceDown)) return null;
     return kickFrame(kickPoints(k, (fx, fy) => this.scene.fieldToWorld(fx, fy)), view, base);
+  }
+
+  /** The camera on the reactions at full time (#1728), or null before it. The men stand still for them, so it is worked out once for a screen. */
+  whistleFraming(view: { width: number; height: number }, zoom: number): Frame | null {
+    if (!this.finishEmitted || this.replay) return null;
+    if (this.whistleShot?.view.width === view.width && this.whistleShot.view.height === view.height) return this.whistleShot.frame;
+    const world = (p: { x: number; y: number }) => { const f = toFieldPt(p); return this.scene.fieldToWorld(f.fx, f.fy); };
+    this.whistleShot = { view: { ...view }, frame: whistleFrame(this.whistle ?? this.runner.cur, world, view, zoom, screenDensity()) };
+    return this.whistleShot.frame;
   }
 
   /** The try scorer the camera closes in on now (#1568), or null: not in a replay, once Skip or full time has the match, or under reduced motion. */
@@ -1449,9 +1465,14 @@ export class LivePlayback {
 
   private finish(skipped = false): void {
     if (this.finishEmitted) return;
+    const clock = this.runner.cur.clock;
+    const late = this.opts.keyMoments?.() && clock ? this.keyMoments.cap({ ...clock, finished: false }, NINES.halfMinutes) : null;
     this.finishEmitted = true;
+    const cur = this.runner.cur;
+    if (cur.ball.holder && cur.score) this.whistle = whistlePicture(cur, cur.score);
+    if (!skipped) this.whistleSpeed = Math.min(this.speed, late ?? this.speed);
     const result = this.recorder.result(this.sim);
     const whatWon = this.recorder.whatWon();
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}), ...(whatWon ? { whatWon } : {}) });
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : { beatMs: fullTimeBeat(this.whistleSpeed) }), ...(whatWon ? { whatWon } : {}) });
   }
 }

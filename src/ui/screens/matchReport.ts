@@ -52,6 +52,7 @@ import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { honourIcon, honourStage, premiershipArtwork, type HonourCaptain } from '../honoursArt';
 import { revealSeasonMoment } from '../seasonCelebration';
+import { setBackLayer } from '../back';
 import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
 import { WON_IT_CSS, buildWhatWonIt, whatWonItEl, type WhatWonIt } from './whatWonIt';
 
@@ -487,13 +488,52 @@ function closeWithMatch(node: HTMLElement, also?: () => void): void {
   if (node.parentNode) watch.observe(node.parentNode, { childList: true });
 }
 
+/** For this long (ms) after the beat a tap, a key or Back still does nothing: the second of a quick double tap, or one meant to end the beat just as it ended. */
+const THROUGH_TAIL_MS = 400;
+
+/** Keep the full-time card out of sight for `ms`, or until a tap, a key or Back asks for it (#1728). Returns the way to end it; `gone` when the match has closed with it. */
+function holdForBeat(wrap: HTMLElement, ms: number, open: () => void): (gone?: boolean) => void {
+  wrap.setAttribute('data-beat', '');
+  // It takes the whole screen, so the tap that ends the beat cannot land on the card's own buttons.
+  // Not an .nrl-btn: that fills on hover and press, and would hide the pitch behind it.
+  const through = el('button', { class: 'nrl-ft-through', onClick: open, attrs: { type: 'button', 'aria-label': 'See the result' } });
+  wrap.append(through);
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Escape') return;
+    e.preventDefault();
+    open();
+  };
+  document.addEventListener('keydown', onKey);
+  const offBack = setBackLayer(wrap, open);
+  const timer = setTimeout(open, ms);
+  let tail: ReturnType<typeof setTimeout> | undefined;
+  return (gone = false) => {
+    clearTimeout(timer);
+    clearTimeout(tail);
+    const letGo = (): void => {
+      offBack();
+      document.removeEventListener('keydown', onKey);
+      through.remove();
+    };
+    wrap.removeAttribute('data-beat');
+    if (gone) { letGo(); return; }
+    through.setAttribute('aria-hidden', 'true');
+    through.tabIndex = -1;
+    tail = setTimeout(letGo, THROUGH_TAIL_MS);
+  };
+}
+
 /**
  * The full-time card over the dimmed pitch. Show the score first, then the
  * ladder once the rest of the round settles. The gate uses the booked receipt.
+ *
+ * `beatMs` (#1728): a watched match shows the pitch this long first, the winners celebrating and
+ * the losers not. The card is up behind it from the whistle, so nothing that looks for one has to
+ * wait. A tap, a key or Back goes straight to it. The result was final before this was called.
  */
 export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixture, opts: ReportOpts = {},
   readIncome?: () => MatchReportIncome | undefined,
-  ladderBefore?: ReturnType<typeof readFullTimeLadder>): HTMLElement {
+  ladderBefore?: ReturnType<typeof readFullTimeLadder>, beatMs = 0): HTMLElement {
   injectOverlayStyles();
   ensurePartsStyles();
   ensureReportStyles();
@@ -505,7 +545,6 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   const fullTimeLabel = r.finals ? (fixture.slot ? `Full time · Week ${fixture.slot}` : 'Full time') : `Full time · ${r.round}`;
   const head = el('div', { class: 'nrl-ft-head' }, el('span', { class: 'nrl-ft-title', text: fullTimeLabel }), ...(r.headline ? [resultTag(r.headline)] : []));
   const pts = el('span', { class: 'nrl-ft-pts', attrs: { 'aria-label': `${first.score} to ${second.score}` } });
-  countUpScore(pts, first.score, second.score);
   // 43: your club (★) on the left, the score between, theirs on the right.
   const score = el('div', { class: 'nrl-ft-score' },
     el('span', { class: 'nrl-ft-club', text: mine ? `${first.name}\u00a0★` : first.name }),
@@ -602,23 +641,21 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     ...(!finals && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
-  if (finals) revealSeasonMoment(finals);
 
   let offWeek: (() => void) | undefined;
+  let opened = false;
+  let leadsLadder = false;
   let scoreLeadTimer: ReturnType<typeof setTimeout> | undefined;
   let revealLadder: (() => void) | undefined;
   let ladderPlayback: ReturnType<typeof showFullTimeLadder>;
   function revealLadderWhenReady(): void {
-    if (scoreLeadTimer !== undefined || wrap.hidden || !wrap.isConnected) return;
+    if (!opened || scoreLeadTimer !== undefined || wrap.hidden || !wrap.isConnected) return;
     revealLadder?.();
     revealLadder = undefined;
   }
   if (mine && ladderBefore && ladderBefore.place > 0
     && (r.regularLeagueMatch ?? (fixture.round > 0 && fixture.round <= SEASON_ROUNDS))) {
-    scoreLeadTimer = setTimeout(() => {
-      scoreLeadTimer = undefined;
-      revealLadderWhenReady();
-    }, CARD_MOTION.fullTimeLadder.scoreLead);
+    leadsLadder = true;
     // Capture the round as it settles, even if the reveal has to wait.
     offWeek = bus.on('week:advanced', () => {
       offWeek?.();
@@ -640,7 +677,25 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
       revealLadderWhenReady();
     });
   }
+  // The card's own entrance: its score counts up, a final's moment plays and the ladder follows.
+  let endBeat: ((gone?: boolean) => void) | undefined;
+  const open = (): void => {
+    if (opened) return;
+    opened = true;
+    endBeat?.();
+    countUpScore(pts, first.score, second.score);
+    if (finals) revealSeasonMoment(finals);
+    if (!leadsLadder) return;
+    scoreLeadTimer = setTimeout(() => {
+      scoreLeadTimer = undefined;
+      revealLadderWhenReady();
+    }, CARD_MOTION.fullTimeLadder.scoreLead);
+  };
+  if (beatMs > 0) endBeat = holdForBeat(wrap, beatMs, open);
+  else open();
   closeWithMatch(wrap, () => {
+    opened = true;
+    endBeat?.(true);
     mission?.off();
     offWeek?.();
     offState?.();
@@ -861,11 +916,11 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const ladder = readFullTimeLadder(leagueIntervalStart() ?? getState(), weekStartLadder);
     kickOff = { fixture, home, away, ladder };
   });
-  // The trait and special tally comes with 'match:finished'; a calendar career's report waits for 'match:committed', so keep it for then (#1585).
-  let tally: { fixture: Fixture; whatWon: WhatWon } | null = null;
+  // The trait and special tally, and the beat before the card (#1728), come with 'match:finished'; a calendar career's report waits for 'match:committed', so keep them for then (#1585).
+  let tally: { fixture: Fixture; whatWon?: WhatWon; beatMs?: number } | null = null;
   const reportFinished = ({ fixture, result: played }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
-    const kept = tally && sameFixtureIdentity(tally.fixture, fixture) ? tally.whatWon : undefined;
-    const result: MatchResult = kept ? { ...played, whatWon: kept } : played;
+    const kept = tally && sameFixtureIdentity(tally.fixture, fixture) ? tally : undefined;
+    const result: MatchResult = kept?.whatWon ? { ...played, whatWon: kept.whatWon } : played;
     const sheets = kickOff && sameFixtureIdentity(kickOff.fixture, fixture) ? kickOff : null;
     const home = sheets?.home ?? fixture.homeId;
     const away = sheets?.away ?? fixture.awayId;
@@ -917,11 +972,12 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
       const intervalStart = structural && !sheets ? leagueIntervalStart() : undefined;
       const ladderBefore = sheets?.ladder ?? (intervalStart && intervalStart.week === fixture.slot
         ? readFullTimeLadder(intervalStart) : undefined);
-      showFullTime(report, result, fixture, opts, readIncome, ladderBefore);
+      showFullTime(report, result, fixture, opts, readIncome, ladderBefore, kept?.beatMs);
     } else openMatchReport(report, opts, readIncome);
   };
   const offFinished = bus.on('match:finished', value => {
-    tally = value.whatWon ? { fixture: value.fixture, whatWon: value.whatWon } : null;
+    const { fixture, whatWon, beatMs } = value;
+    tally = { fixture, ...(whatWon ? { whatWon } : {}), ...(beatMs ? { beatMs } : {}) };
     if (!hasStructuralCalendar(getState())) reportFinished(value, false);
   });
   const offCommitted = bus.on('match:committed', value => reportFinished(value, true));
@@ -952,6 +1008,10 @@ export const REPORT_CSS = `
   background: rgba(5, 7, 13, 0.62); box-sizing: border-box;
 }
 .nrl-mo-ft[hidden] { display: none; }
+/* The beat before the card (#1728): the pitch in full view, the whole of it a way through. */
+.nrl-mo-ft[data-beat] { background: none; }
+.nrl-mo-ft[data-beat] .nrl-ft-card { display: none; }
+.nrl-ft-through { position: absolute; inset: 0; padding: 0; border: 0; background: none; pointer-events: auto; }
 .nrl-ft-card {
   width: min(560px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px;
   padding: 18px 22px; border-radius: 18px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 12px 40px rgba(0, 0, 0, 0.45);

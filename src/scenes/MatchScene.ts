@@ -758,8 +758,8 @@ export class MatchScene extends Phaser.Scene {
     const replayFrame = replay && { ...replay, zoom: Math.max(1, Math.round(replay.zoom * screenDensity())) };
     const viewport = { width: cam0.width, height: cam0.height };
     const judges = this.officials?.conversionFocus;
-    const kick = judges ? kickFrame(judges, viewport, this.zoomTarget)
-      : this.playback?.kickFraming(viewport, this.zoomTarget) ?? null;
+    const kick = (this.playback instanceof LivePlayback && this.playback.whistleFraming(viewport, this.viewZoom(ZOOM_DEFAULT))) || (judges ? kickFrame(judges, viewport, this.zoomTarget)
+      : this.playback?.kickFraming(viewport, this.zoomTarget) ?? null);
     // A pinch or a wheel has the camera: a kick does not pan it off the ball (note 10).
     // A try's celebration (#1568): in on the scorer where he is drawn. It steps in and out like a close-up (#627), with no slow drift back.
     const scored = this.celebration;

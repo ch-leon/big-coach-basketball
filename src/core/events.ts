@@ -96,7 +96,8 @@ export interface Events {
   /** The coach's set play came off, or broke down (#825). Presentation only. */
   'match:play-hit': { how: 'bust' | 'break' | 'try' | 'miss'; x: number; y: number };
   // `whatWon` (#1585) is the trait and special tally for the report, beside the result so the result keeps its bytes.
-  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean; whatWon?: import('../sim/events').WhatWon };
+  // `beatMs` (#1728): how long the full-time card leaves the pitch in view first. The result itself is final, and saved, now.
+  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean; whatWon?: import('../sim/events').WhatWon; beatMs?: number };
   /** The coached club has just won a Grand Final (#977): the full-time report's premiership. Presentation only (the anthem). */
   'match:premiership': { fixture: Fixture };
   /** Structural fixture accepted once; report subscribers are presentation-only. */
