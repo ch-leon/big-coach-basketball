@@ -14,6 +14,7 @@ import { goalKickPicture } from './goalKick';
 import { callingPass, receivingPass, type ReceivePicture } from './handling';
 import { playerMotion, movementStride, type MotionContext } from './playerMotion';
 import { highCatch, type HighCatchLift, type HighCatchPicture } from './bombContest';
+import { CHEER_BASE, scorerCheer, type TryCheer } from './tryCheer';
 
 export interface PlayerPicture {
   /** Terminal tee-kick body can turn while the empty tee stays on its original posts side. */
@@ -28,6 +29,8 @@ export interface PlayerPicture {
   tired?: 1 | 2;
   /** Head tipped back at a bomb in the air (#671): 1 a glance, 2 right back; absent otherwise. Part of the frame. */
   lookUp?: 1 | 2;
+  /** The try scorer's twist on his reaction (#1615, tryCheer.ts): drawn by the match art over `action`. */
+  cheer?: TryCheer;
   who: string; action: LivePlayerAction; frame: number; facing: Facing; left: boolean; possession: boolean;
 }
 
@@ -226,13 +229,16 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     action = catchAge < 4 ? 'catch' : 'carry'; frame = catchAge < 4 ? clampFrame(catchAge * 5 / 3) : Math.max(0, stride) % 6;
   }
   const tryAge = p.tryTick === undefined ? -1 : tick - p.tryTick;
+  let cheer: TryCheer | undefined;
   if (['dive', 'celebrate'].includes(p.pose) && tryAge >= 0 && tryAge < 20) {
     action = tryAge < 10 ? 'dive' : 'tryRise';
     frame = clampFrame((tryAge % 10) * 6 / 10);
   } else if (p.celebrationTick !== undefined && tick >= p.celebrationTick && (p.pose === 'celebrate' || (p.pose === 'dive' && tryAge >= 20))) {
     // Stable personal reactions, only after the engine has awarded the try. chestBump stays out:
     // it needs a partner, and big moments invent no paired interaction (match-big-moments.md).
-    action = (['fistPump', 'point', 'celebrate', 'kneeSlide'] as const)[hashString(`${p.who ?? p.slot}/${p.celebrationTick}`) % 4]!;
+    const pick = scorerCheer(`${p.who ?? p.slot}`, p.celebrationTick);
+    action = pick.action;
+    if (pick.cheer && p.tryTick !== undefined) cheer = pick.cheer;
     frame = tryAge >= 20 ? Math.floor((tryAge - 20) / 3) % 6 : Math.floor((tick - p.celebrationTick) / 3 + p.slot) % 6;
     // A slide drops once and stays on its knees; looping would replay the standing entry.
     if (action === 'kneeSlide') frame = Math.min(5, Math.floor((tick - p.celebrationTick - (tryAge >= 20 ? 20 : 0)) / 3));
@@ -359,5 +365,7 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     const laneLeft = screenHeading(take.fromX, take.fromY, screenDir).x < 0;
     action = 'intercept'; frame = Math.min(2, catchAge) + (laneLeft !== facing.left ? 3 : 0);
   }
-  return { who: p.who ?? `${p.side}/${p.slot}`, action, frame, lift, ...(strideFrame === undefined ? {} : { strideFrame }), ...(movement ? { movement } : {}), ...(teeFlip ? { teeFlip: true as const } : {}), ...(tired ? { tired } : {}), ...(lookUp ? { lookUp } : {}), ...facing, possession };
+  // Only while nothing later has taken the picture over (a walk-off, a shot at goal).
+  const twist = cheer && CHEER_BASE[cheer] === action ? { cheer } : {};
+  return { who: p.who ?? `${p.side}/${p.slot}`, action, frame, lift, ...twist, ...(strideFrame === undefined ? {} : { strideFrame }), ...(movement ? { movement } : {}), ...(teeFlip ? { teeFlip: true as const } : {}), ...(tired ? { tired } : {}), ...(lookUp ? { lookUp } : {}), ...facing, possession };
 }
