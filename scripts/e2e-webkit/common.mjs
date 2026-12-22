@@ -291,6 +291,8 @@ export async function openDecisionsFromInbox(page) {
 }
 
 export async function openNav(page, id) {
+  // Just turned back to landscape: the rotate prompt hides the dock until it clears (#1740).
+  await page.waitForFunction(() => innerWidth < innerHeight || !document.documentElement.classList.contains('nrl-rotate-on'));
   if (id === 'club') { await toGrounds(page); return; }
   if (id === 'news') { await openInbox(page); return; }
   if (id === 'office') {
