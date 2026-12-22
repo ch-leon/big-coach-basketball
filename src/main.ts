@@ -19,6 +19,8 @@ import {
 } from './core/save';
 import { openRogueliteOpening } from './ui/screens/rogueliteOpening';
 import { showLeagueLoading, showPlaytestRetry, showTitleFlow, type TitleChoice } from './ui/title';
+import { setTitleArt } from './ui/titleArt';
+import { mountTitleScene } from './scenes/titleScene';
 import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
 import { expansionIntroLines } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
@@ -187,6 +189,7 @@ async function boot(): Promise<void> {
   initMinorPremiershipCelebration();
   initFinanceLedger();
   initNewsInbox();
+  setTitleArt(mountTitleScene);
   warmMatchArt(); // the match ground painted in the art worker while the title is up (N10.5)
   // Developer settings' playtest career (#519): its keys under their own prefix
   // before any save is read, and straight into it, past the title.
