@@ -1,7 +1,8 @@
 // src/art/match/ground.ts — which ground a fixture is played on (#824).
 //
-// Home matches use the club's saved buildings and that fixture's gate
-// (economy.homeGate, read only). Away matches use the home club's league:
+// Home matches use the club's saved buildings (economy.facilityLevel, the
+// level the gate's capacity reads) and that fixture's gate (economy.homeGate,
+// read only). Away matches use the home club's league:
 // a small stand in Local, the full ground in the Premier League. A save with
 // no league ladder (Classic) treats every away ground as Premier, the one
 // league that mode has. The art worker never imports this: it receives the
@@ -9,9 +10,9 @@
 import { divisionForClub } from '../../data/competitionDivisions';
 import { tierForRank, type FinanceTier } from '../../data/financeRules';
 import type { Fixture, GameState } from '../../core/state';
-import { homeGate } from '../../systems/economy';
+import { facilityLevel, homeGate } from '../../systems/economy';
 import { leagueTitleRewards } from '../../systems/leagueTitleRewards';
-import { CLASSIC_GROUND, type GroundLevel, type GroundLook } from './stadium';
+import { CLASSIC_GROUND, type GroundLook } from './stadium';
 
 /** How an away ground reads, by the home club's league. Fill is the picture, not the gate. */
 const AWAY_GROUND: Record<FinanceTier, GroundLook> = {
@@ -19,11 +20,6 @@ const AWAY_GROUND: Record<FinanceTier, GroundLook> = {
   championship: { stand: 2, sponsor: 2, canteen: 2, fill: 0.86 },
   premier: { stand: 3, sponsor: 3, canteen: 3, fill: 1 },
 };
-
-function builtLevel(state: GameState, defId: 'grandstand' | 'sponsorBoard' | 'canteen'): GroundLevel {
-  const n = state.facilities.reduce((m, f) => (f.defId === defId ? Math.max(m, f.level) : m), 0);
-  return n >= 3 ? 3 : n === 2 ? 2 : n === 1 ? 1 : 0;
-}
 
 function hostTier(state: GameState, hostId: string): FinanceTier {
   const world = state.competitions?.world;
@@ -59,9 +55,9 @@ export function groundForMatch(state: GameState, fixture: Fixture | undefined): 
   const gate = homeGate(state, fixture);
   const fill = gate.capacity > 0 ? gate.attendance / gate.capacity : 0;
   return {
-    stand: builtLevel(state, 'grandstand'),
-    sponsor: builtLevel(state, 'sponsorBoard'),
-    canteen: builtLevel(state, 'canteen'),
+    stand: facilityLevel(state, 'grandstand'),
+    sponsor: facilityLevel(state, 'sponsorBoard'),
+    canteen: facilityLevel(state, 'canteen'),
     fill,
   };
 }
