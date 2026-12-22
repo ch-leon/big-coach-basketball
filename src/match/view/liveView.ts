@@ -195,6 +195,11 @@ export class LiveView {
         const from = toFieldPt({ x: p.x + was.dx, y: p.y + was.dy }); const to = toFieldPt({ x: c.x + on.dx, y: c.y + on.dy });
         member.left = this.s.fieldToWorld(to.fx, to.fy).x < this.s.fieldToWorld(from.fx, from.fy).x;
       }
+      if (bm && ctx.walkOff) {
+        // Before his picture is made: it is what tells him to celebrate, slump or walk.
+        const at = { x: c.x + bm.dx, y: c.y + bm.dy };
+        ctx.walkOff.set(`${c.side}/${c.slot}`, { ...bm, ...(bm.toward ? { left: project({ x: at.x + bm.toward.x, y: at.y + bm.toward.y }).x < project(at).x } : {}) });
+      }
       // A sin-binned man sits in his side's bin (#642); everyone else is where the sim (and a try's mob) has him.
       const picture = actor.paint ? playerPicture(c, p, cur.tick, cur.ball.holder, this.screenDir, ctx) : undefined;
       const ground = this.s.officials?.spot(c, cur) ?? { x: p.x + was.dx + (c.x + on.dx - p.x - was.dx) * a + (bm?.dx ?? 0), y: p.y + was.dy + (c.y + on.dy - p.y - was.dy) * a + (bm?.dy ?? 0) };
@@ -244,10 +249,6 @@ export class LiveView {
         && (picture?.action === 'highReach' || picture?.action === 'airCatch' || picture?.action === 'catch')) {
         const hand = actor.ballAnchor?.(picture);
         if (hand) frontReach = { actor, feet: w, hand: { x: w.x + hand.x, y: w.y + hand.y - (picture.lift ?? 0) } };
-      }
-      if (bm && ctx.walkOff) {
-        const ahead = bm.toward && toFieldPt({ x: c.x + bm.dx + bm.toward.x, y: c.y + bm.dy + bm.toward.y });
-        ctx.walkOff.set(`${c.side}/${c.slot}`, { ...bm, ...(ahead ? { left: this.s.fieldToWorld(ahead.fx, ahead.fy).x < this.s.fieldToWorld(f.fx, f.fy).x } : {}) });
       }
       // Feet y is the iso sort key; a tiny per-slot bias stops z-fighting flicker.
       actor.place(w.x, w.y, w.y + 1 + c.slot * 0.001 + (c.side === 'away' ? 0.0005 : 0));
