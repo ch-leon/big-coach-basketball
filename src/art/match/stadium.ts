@@ -29,6 +29,7 @@ import { mix, noise2, shade } from '../pixel';
 import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, TEN_METRES, bonusZoneGrid } from '../../scenes/matchField';
 import { Canvas3D, isoProject, isoUnproject, noiseTile, sampleTile, whiteTile, type NoiseTile, type P3 } from './iso3d';
 import { drawText, textWidth } from './font';
+import { layParkland, paintSurrounds, surroundGround, type StadiumFootprint } from './surrounds';
 import type { Kit } from './kit';
 import type { StadiumSigns } from '../../content/pack';
 import { activeVocab, onPackChange } from '../../content';
@@ -223,9 +224,6 @@ export const PAL = {
   hillA: 0x58a845,
   hillB: 0x4c993e,
   earth: 0x8a6a46,
-  treeDark: 0x214a2a,
-  treeMid: 0x2d6434,
-  treeLight: 0x3f8240,
   board: 0x23202e,
   pole: 0x8d929c,
   poleShade: 0x60656f,
@@ -322,7 +320,7 @@ function tones(base: number): [number, number, number, number, number] {
 
 interface GroundTex {
   clump: NoiseTile;
-  tree: NoiseTile;
+  outside: NoiseTile;
   speck: NoiseTile;
   turfClump: NoiseTile;
   turfGrain: NoiseTile;
@@ -333,7 +331,7 @@ let groundTexCache: GroundTex | null = null;
 function groundTex(): GroundTex {
   groundTexCache ??= {
     clump: noiseTile(128, 8, 11),
-    tree: noiseTile(256, 16, 41),
+    outside: noiseTile(256, 32, 41),
     speck: whiteTile(256, 7),
     turfClump: noiseTile(256, 16, 19),
     turfGrain: noiseTile(128, 4, 31),
@@ -402,27 +400,24 @@ function concourseColor(gx: number, gy: number): number {
   return sx < 0.05 || sy < 0.05 ? PAL.concreteSeam : PAL.concrete;
 }
 
-function outsideColor(x: number, y: number, tex: GroundTex): number {
-  // Tree canopy: soft blobs lit from the top-left (sample offset toward the
-  // light: brighter there → lit rim), with sparse leaf speckle.
-  const v = sampleTile(tex.tree, x, y);
-  if (v < 0.36) return PAL.treeDark;
-  if (sampleTile(tex.tree, x - 4, y - 4) > v + 0.035) return PAL.treeLight;
-  const n = sampleTile(tex.speck, x + 101, y + 37);
-  if (n < 0.05) return PAL.treeLight;
-  return n > 0.95 ? PAL.treeDark : PAL.treeMid;
-}
+/** The stadium's footprint, for what is painted round it (surrounds.ts). */
+const FOOTPRINT: StadiumFootprint = { x0: X0, x1: X1, y0: Y0, y1: Y1, hillFar: HILL_FAR, backFar: BACK_FAR };
 
 function paintGround(cv: Canvas3D): void {
   const { buf } = cv;
   const d = buf.data;
   const tex = groundTex();
+  const outside = surroundGround(FOOTPRINT, tex.outside);
   const shadowMix = (c: number): number => mix(c, PAL.shadow, 0.28);
   const hw = 32;
   const hh = 16;
+  layParkland(buf, tex.outside);
   for (let y = 0; y < buf.h; y++) {
     const b = (y + cv.oy + 0.5) / hh;
-    for (let x = 0; x < buf.w; x++) {
+    // Beyond the two streets there is only the grass laid above: gy falls as x grows.
+    const xAt = (gy: number): number => Math.floor((b - 2 * gy) * hw - 0.5 - cv.ox + cv.offsetX);
+    const end = Math.min(buf.w, xAt(outside.far) + 2);
+    for (let x = Math.max(0, xAt(outside.near)); x < end; x++) {
       const a = (x + cv.ox + 0.5 - cv.offsetX) / hw;
       const gx = (a + b) / 2;
       const gy = (b - a) / 2;
@@ -441,7 +436,8 @@ function paintGround(cv: Canvas3D): void {
       } else if (gx >= X0 && gx <= X1 && gy >= Y0 && gy <= Y1) {
         c = concourseColor(gx, gy);
       } else {
-        c = outsideColor(x, y, tex);
+        c = outside.color(gx, gy, x, y);
+        if (c < 0) continue;
       }
       const i = (y * buf.w + x) * 4;
       d[i] = (c >> 16) & 0xff;
@@ -450,6 +446,7 @@ function paintGround(cv: Canvas3D): void {
       d[i + 3] = 255;
     }
   }
+  paintSurrounds(cv, FOOTPRINT);
 }
 
 // ── Hoardings ───────────────────────────────────────────────────────────────
@@ -929,7 +926,7 @@ function paintFrontTerraces(cv: Canvas3D, away: Kit, tiers = FRONT_TIERS): void 
 // ── Public painters ─────────────────────────────────────────────────────────
 
 /**
- * The ground alone: grass, lines and the trees outside (about 90% of the background's
+ * The ground alone: grass, lines and the streets, car park and trees outside (about 90% of the background's
  * cost, and the same for every fixture). Painted once and kept (N10.5), so each
  * fixture's background starts from a copy of it.
  */

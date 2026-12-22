@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 What's in the game, with the PR that added each.
 
@@ -76,6 +76,7 @@ What's in the game, with the PR that added each.
 - **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.
 - **Club names read in full at full time.** The full-time card no longer cuts long club names short ("CAVEHOLE CRUSH…"). Each name wraps onto a second or third line beside the score, a little smaller on a short phone, and the card still fits without scrolling at 844×390 and 568×320, at Larger text too. [#1713](https://github.com/ch-leon/nrl-sim/issues/1713)
 - **Native Settings.** Open the studio privacy policy or support page before starting a career or while playing. The optional native closed test keeps the whole career free and disables analytics and developer settings.
+- **A town outside the match-day ground.** Past the terraces there is now a street, a full car park and parkland with the club grounds' own trees, in place of the flat green blobs. It stays duller than the crowd and the pitch in every light, and a small ground shows more of it. [#1725](https://github.com/ch-leon/nrl-sim/issues/1725)
 - **Smoother live matches with the 88 px players.** Running players reuse more of their cached frames, so a live match repaints far fewer of them each second. A planted boot now steps on a 2 px grid and can sit up to a pixel from its exact turf point. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Smoother live matches in the Android and iPhone apps.** The app's code is no longer scrambled in a way that slowed the match screen. On a throttled phone-sized test a live match went from about 40 to about 90 frames a second. Not yet measured on a real phone. [#1708](https://github.com/ch-leon/nrl-sim/issues/1708)
 - **Roguelite after dismissal.** See how many opening cards are safe, inspect the names and retry any missing saves before picking a new club. [#1466](https://github.com/ch-leon/nrl-sim/issues/1466)
