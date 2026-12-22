@@ -816,8 +816,9 @@ function upgradeBuilding(lot: Lot, id: FacilityDefId, up: Upgrade, level: Facili
       l.box(48, 40, 58, 50, 12, 14, { top: WHITE, left: accent, right: RED.dark });
     });
   }
+  // On the lot's side corners: a pole on the front corner crosses the building's face (#1721).
   lot.layer((l) => mast(l, 5, V - 5, 44));
-  lot.layer((l) => mast(l, U - 5, V - 5, 44));
+  lot.layer((l) => mast(l, U - 5, 5, 44));
   lot.layer((l) => flag(l, b.u0 + 4, V - 8, 30));
 }
 
@@ -838,7 +839,6 @@ function upgradePaddock(lot: Lot, level: FacilityLevel): void {
     l.box(4, 10, 22, 26, 14, 17, { top: CLUB.navy, left: CLUB.navy, right: CLUB.navyDark });
   });
   lot.layer((l) => mast(l, 6, V - 6, 48));
-  lot.layer((l) => mast(l, U - 6, V - 6, 48));
   lot.layer((l) => mast(l, U - 6, 10, 48));
 }
 

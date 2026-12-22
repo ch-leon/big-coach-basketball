@@ -17,6 +17,7 @@ import { runCounterText } from './e2e-webkit/match/counterText.mjs';
 import { runTrials } from './e2e-webkit/screens/trials.mjs';
 import { runPlayerSales } from './e2e-webkit/screens/playerSales.mjs';
 import { runExpansionIntro } from './e2e-webkit/screens/expansionIntro.mjs';
+import { runGrounds } from './e2e-webkit/screens/grounds.mjs';
 import { runKitBag } from './e2e-webkit/screens/kitBag.mjs';
 import { runWeekStart } from './e2e-webkit/screens/weekStart.mjs';
 import { runDrills } from './e2e-webkit/screens/drills.mjs';
@@ -81,6 +82,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --missions-only          (#999 the Missions screen: offers, reasons, send, reload, call home)
 //   npm run e2e:webkit -- --sponsors-only          (#1023 Club ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors; #1062 taking a sign down)
 //   npm run e2e:webkit -- --lab-replay-only        (#1406 seed-1 wrap and restart)
+//   npm run e2e:webkit -- --grounds-only            (#1721 grandstand levels, with pictures)
 //   npm run e2e:webkit -- --try-shot-only          (#1568 the camera on a try scorer, Play on; saves a clip)
 //   npm run e2e:webkit -- --recruit-sign-bar-only (#1744 Sign whole with long player lines and a notice up)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
@@ -175,6 +177,7 @@ const SECTIONS = [
   ['runUnlocks', (b) => runUnlocks(b)],
   ['runSize', async (b) => { let f = 0; for (const [W, H] of SIZES) f += await runSize(b, W, H); return f; }],
   ['runPortrait', (b) => runPortrait(b)],
+  ['runGrounds', (b) => runGrounds(b)],
   ['runPlaytest', async (b) => (await runPlaytest(b)) + (await runPlaytest(b, 844, 390))],
   ['runPauseSettings', (b) => runPauseSettings(b)],
   ['runScrums', (b) => runScrums(b)],
@@ -237,7 +240,7 @@ const GROUPS = {
   ],
   portrait: [
     'runCardParts', 'runChibiLineup', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
-    'runPortrait', 'runSquadCards', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
+    'runPortrait', 'runGrounds', 'runSquadCards', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
     'runCoachVoice', 'runDevSettings', 'runDevUnlock', 'runStaffPlaybookCards', 'runLongNames',
   ],
 };
@@ -288,13 +291,14 @@ const TRY_SHOT_ONLY = argv.includes('--try-shot-only');
 const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
 const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
+const GROUNDS_ONLY = argv.includes('--grounds-only');
 const SIGN_BAR_ONLY = argv.includes('--recruit-sign-bar-only');
 const GROUP = argv.includes('--group') ? argv[argv.indexOf('--group') + 1] : null;
 if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || LAB_REPLAY_ONLY || TRY_SHOT_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || LAB_REPLAY_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -303,6 +307,8 @@ const plan = PROLOGUE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runGrandFinalWeek')
   : ROGUELITE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
+  : GROUNDS_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runGrounds')
   : SQUAD_DIALOG_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSquadDialog')
   : SIGN_BAR_ONLY

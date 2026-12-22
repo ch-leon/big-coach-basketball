@@ -4,7 +4,7 @@ import { gridToScreen, screenToGrid, depth, inBounds } from '../world/iso';
 import { CameraController, fitZoom } from '../world/camera';
 import { WalkGrid, autoPaths, findPath, nearestWalkable, type PathNode } from '../world/path';
 import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
-import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
+import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, CLUB_STAND_DEPTH, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
 import { plotMarkerArt, stadiumMarkerArt } from '../art/grounds/markers';
 import { clearInitialGroundsArt, takeInitialGroundsFloor, uploadInitialGroundsTexture } from '../art/grounds/initialArt';
 import { entranceStamps, floorContext, floorStamps, FLOOR_HEIGHT, FLOOR_LEFT, FLOOR_TOP, FLOOR_WIDTH, paintFloorStamp } from '../art/grounds/floor';
@@ -27,6 +27,7 @@ import { CHAR_H, CHAR_FOOT_Y, facesCamera, idleFigureFrame } from '../art/ground
 import { facilityOrigin } from '../art/grounds/facilities';
 import { ensureFacilityTexture } from '../art/grounds';
 import {
+  decorDepth,
   decorLayout,
   gateArch,
   SURROUND_DEPTH,
@@ -566,7 +567,7 @@ export class GroundsScene extends Phaser.Scene {
     const mid = CLUB_PITCH.x + CLUB_PITCH.w / 2;
     const anchor = this.cellToWorld(mid, CLUB_PITCH.y);
     this.stand = this.add.image(anchor.x - CLUB_STAND_ANCHOR.x, anchor.y - CLUB_STAND_ANCHOR.y, '__WHITE')
-      .setOrigin(0).setDepth(depth(mid, CLUB_PITCH.y - 1, 1));
+      .setOrigin(0).setDepth(CLUB_STAND_DEPTH);
     this.refreshStand();
     if (!this.textures.exists(STADIUM_MARKER)) paintGroundsTexture(this, STADIUM_MARKER, stadiumMarkerArt());
     const marker = this.cellToWorld(mid + 3, CLUB_PITCH.y - 1);
@@ -743,7 +744,7 @@ export class GroundsScene extends Phaser.Scene {
       const img = this.add.image(w.x, w.y, d.key);
       // Decor textures' bottom TILE_H rows are the cell diamond (decor.ts convention).
       img.setOrigin(0.5, (img.height - TILE_H) / img.height);
-      img.setDepth(depth(d.gx, d.gy, 1));
+      img.setDepth(decorDepth(d.gx, d.gy));
       if (d.key === 'decor-gate') this.entrance = img;
     }
     this.refreshPennant();

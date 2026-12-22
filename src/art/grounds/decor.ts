@@ -10,10 +10,12 @@
 // rows are the cell's diamond (top vertex at (TILE_W/2, h − TILE_H)), so the
 // scene places it at cellToWorld(gx, gy) with origin (0.5, (h − TILE_H) / h).
 import { TILE_W, TILE_H } from '../../config';
+import { depth } from '../../world/iso';
 import { PixelBuffer, noise2, shade, mix } from '../pixel';
 import { drawText, textWidth } from '../match/font';
 import { IsoPainter, UNIT, ramp, setUnder, stamp, valueNoise } from './iso3d';
 import type { Side } from './tiles';
+import { CLUB_STAND_DEPTH } from './clubPitch';
 import { OUTLINE, WOOD, WHITE, CLUB, METAL, STONE } from './palette';
 
 /** Fresh decor canvas with `lift` px above the cell's top vertex. */
@@ -339,6 +341,18 @@ export interface DecorItem {
   key: string;
   gx: number;
   gy: number;
+}
+
+/**
+ * Sort depth for a decor item. The grandstand covers about twenty cells at one
+ * depth, so by their own cells the fence and trees past its middle would draw
+ * over its roof. Everything beyond the far edge of the grid stays below it,
+ * squeezed into the last step so those items keep their order (#1721).
+ */
+export function decorDepth(gx: number, gy: number): number {
+  const d = depth(gx, gy, 1);
+  const ceiling = CLUB_STAND_DEPTH - 1;
+  return gy < 0 && d > ceiling ? ceiling + (d - ceiling) / 10_000 : d;
 }
 
 /** How many cells of scenery to lay out beyond the grid on each side. */
