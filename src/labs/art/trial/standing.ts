@@ -89,8 +89,8 @@ export function standing(p: PitchPicture, player: PlayerSnap, previous: PlayerSn
   const who = `${player.side}/${player.slot}/${p.who}`;
   const own = hashString(who) >>> 7;
   const every = STANDING.every + own % STANDING.spread;
-  // A dead ball starts everyone's clock, each man a little after the last, so nobody
-  // joins a gesture halfway. Live phases come and go too fast for that: he keeps his own time.
+  // A dead ball starts everyone's clock, each man a little after the last, so men already
+  // standing begin a gesture at its start. Live phases come and go too fast for that: he keeps his own time.
   const clock = dead ? s.tick - s.phase!.since - (own >>> 5) % STANDING.settle : s.tick + (own >>> 5) % every;
   if (clock < 0) return p;
   const age = clock % every;

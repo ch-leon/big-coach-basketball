@@ -58,6 +58,10 @@ and big-moment animation work follow that release and phone play-test.
   Its visual offset returns to zero within four ticks. Ground position,
   lift, spin, camera and outcome still come from the match. Rebuild the
   contact point from the recorded kick when seeking straight into it.
+- Every kick shares one swing (`src/labs/art/trial/swing.ts`, #1618): gather,
+  load, drop, contact, drive, extend and step down. The support boot is fixed and
+  the hips stay just ahead of it, within 6 px, throughout. Punt, grubber, drop kick and
+  goal kick differ only in their key poses; the strike points stay in `strike.ts`.
 - Only an awarded scorer who still holds the ball uses the trial finish
   (#1424). At the award, replay the last carry or catch using the stored
   distance and catch tick. Turn into the in-goal, roll the oval flat under
