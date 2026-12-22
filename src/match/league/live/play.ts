@@ -38,10 +38,10 @@ export abstract class LivePlay extends LiveKicks {
       && this.phase.kind === 'play' && h.side === this.attacking && !this.pendingGoal && !this.pendingKick && !this.locked(h) ? dummy : null;
   }
 
-  /** The failed wrap can outlast the carrier's pass fake. It never prolongs steering. */
+  /** The failed wrap can outlast the carrier's pass fake, and the try he scores from it. It never prolongs steering. */
   protected soldDummy() {
     const d = this.dummyPass;
-    if (!d?.snap.bit || this.tick - d.snap.startedTick >= 18 || this.phase.kind !== 'play'
+    if (!d?.snap.bit || this.tick - d.snap.startedTick >= 18 || (this.phase.kind !== 'play' && this.phase.kind !== 'try')
       || this.holder() !== d.carrier || d.carrier.catchTick !== d.catchTick || this.locked(d.defender)
       || d.defender.subFor !== null || !this.onField(d.defender) || d.defender.key !== d.snap.defender.who) return;
     return d;

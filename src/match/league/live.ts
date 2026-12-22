@@ -243,6 +243,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
     const sold = this.soldDummy();
     const live = ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck';
     const scorer = ph.kind === 'try' ? this.players[ph.scorer] : undefined;
+    // A defender beaten on the way to the line still has to land and get up after the award (#1720).
+    const settling = live || ph.kind === 'try';
     // The kick-off flag can outlive its flight. Only the kick that opened
     // this play inherits the restart direction after the pending kick clears.
     const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
@@ -261,7 +263,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const step = p.visualStep;
       const miss = p.visualMiss;
       // The last few frames return to the moving player. Never cover a new assignment.
-      const showingMiss = live && miss && this.tick - miss.tick < 24 && this.onField(p)
+      const showingMiss = settling && miss && this.tick - miss.tick < 24 && this.onField(p)
         && p.subFor === null && !(b.kind === 'held' && this.players[b.by] === p)
         && (this.locked(p) ? p.pose === 'tackled' && p.slide?.t0 === miss.tick : p.pose === 'run' || p.pose === 'idle');
       const stepping = live && step && this.tick < step.untilTick && this.onField(p) && (step.role === 'carrier'
@@ -288,7 +290,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
         ...(sold?.defender === p ? { dummyBite: { startedTick: sold.snap.startedTick, towardY: sold.snap.towardY } } : {}),
         ...(stepping ? { step: { ...step } } : {}),
         ...(showingMiss ? { miss } : {}),
-        ...(live && p.pose === 'down' && this.locked(p) && p.slide?.fall ? { fall: p.slide.fall } : {}),
+        ...(settling && p.pose === 'down' && this.locked(p) && p.slide?.fall ? { fall: p.slide.fall } : {}),
         ...(kick ? { kick } : {}),
         // A shot at goal (#669): from his spot to the end of the conversion, for the routine and the tee.
         ...(ph.kind === 'conversion' && ph.readyAt > 0 && this.players[ph.kicker] === p

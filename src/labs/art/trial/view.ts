@@ -270,11 +270,11 @@ class Drawing {
           { x: r.actor.sprite.x, y: r.actor.groundY }, (x, y) => this.scene.fieldToWorld(x, y),
           runner ? shoulderAdvantage(runner.look, who.look) : 0);
       } else if (player.dummyBite && !this.reduced && !r.hidden && !picture.possession &&
-          ['guard', 'run', 'idle'].includes(picture.action)) {
+          ['guard', 'run', 'idle', 'handsOnHips'].includes(picture.action)) {
         const m = emptyTackle(player.dummyBite, this.visualTime, this.screenDir, { x: r.actor.sprite.x, y: r.actor.groundY });
         if (m) r.miss = { ...m, highlight: highlight('dummy', player.dummyBite.startedTick, player) };
       } else if (player.miss && !this.reduced && !r.hidden && !picture.possession &&
-          ['wrongFoot', 'tackled', 'down', 'idle', 'run', 'guard'].includes(picture.action)) {
+          ['wrongFoot', 'tackled', 'down', 'idle', 'run', 'guard', 'handsOnHips'].includes(picture.action)) {
         const m = missFrame(player.miss, Math.max(this.visualTime, player.miss.tick), this.screenDir,
           { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
         if (m) {
@@ -353,6 +353,13 @@ class Drawing {
       }
     }
     this.ordinary();
+  }
+
+  /** The dive draws the scorer ahead of his simulated spot. The carrier's ring stays
+   * with his own under his feet, from the grounding until the conversion. */
+  ringAt(t: { side: Side; x: number; y: number } | null) {
+    const scorer = t && this.candidate && this.order.find(r => !r.hidden && r.picture?.scoreAge !== undefined);
+    return scorer ? { side: scorer.person!.side, x: scorer.actor.sprite.x, y: scorer.actor.groundY } : t;
   }
 
   /** Keep the original ground anchor and velocity for the match camera. */
@@ -508,7 +515,7 @@ export class TrialView extends LiveView {
     const drawing = new Drawing(scene, sheets, club);
     const officials = scene.officials;
     super({
-      players: drawing.players, ball: drawing.ball, focus: scene.focus,
+      players: drawing.players, ball: drawing.ball, focus: { carrier: t => scene.focus.carrier(drawing.ringAt(t)) },
       // preparing is true exactly while this frame is being painted with the trial players (pending draws);
       // a frame that falls back to the ordinary players keeps the plain flight path.
       approachKick: (point, above, t) => drawing.preparing || drawing.usingTrial ? approachKick(point, above, t, !drawing.reduced) : point,
