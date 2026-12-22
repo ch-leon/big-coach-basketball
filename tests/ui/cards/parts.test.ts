@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STAR_BANDS } from '../../../src/config';
 import { CARDS, cardDefById, type CardKind } from '../../../src/data/cards';
+import { ROGUELITE_SETS } from '../../../src/data/rogueliteSets';
 import { MICK_CARD } from '../../../src/data/mickDerby';
 import { playerCardTier } from '../../../src/data/player';
 import {
@@ -59,14 +60,15 @@ describe('shared card faces', () => {
       player: 'Squad', dilemma: 'Special', staff: 'Club', setPlay: 'Club',
       trait: 'Squad', cash: 'Special', decree: 'Special', recovery: 'Matchday',
       blueprint: 'Club', capBoost: 'Special', training: 'Matchday',
-      booster: 'Matchday', sponsor: 'Club',
+      booster: 'Matchday', sponsor: 'Club', partnerDrill: 'Matchday', preparation: 'Matchday', clubExpense: 'Club',
     } satisfies Record<CardKind, keyof typeof CARD_FAMILY_COLOURS>;
 
-    for (const def of CARDS) {
+    const all = [...CARDS, ...ROGUELITE_SETS.flatMap(set => set.cards)];
+    for (const def of all) {
       expect(def.family, def.id).toBe(kinds[def.kind]);
       expect(def.type.trim(), def.id).not.toBe('');
     }
-    expect(new Set(CARDS.map(def => def.kind))).toEqual(new Set(Object.keys(kinds)));
+    expect(new Set(all.map(def => def.kind))).toEqual(new Set(Object.keys(kinds)));
   });
 
   it('renders the deck and dynamically defined cards from plain data', () => {
@@ -96,6 +98,24 @@ describe('shared card faces', () => {
     }
     expect(stub(cardFace(view)).querySelector('.nrl-cardpart-facts')?.textContent).toContain('Overall 82');
     expect(stub(cardFace(club)).getAttribute('aria-label')).toBe('Staff, Welfare Manager');
+  });
+
+  it('keeps player art out of locked and uncollected faces and minis', () => {
+    const player: CardView = { family: 'Squad', type: 'Player', title: 'Kade Moana', price: mixed,
+      player: { overall: 82, position: 'CE', portraitSrc: 'private.png' } };
+    for (const build of [cardFace, miniCard]) {
+      const locked = stub(build({ ...player, availability: { kind: 'locked', reason: 'Opens Round 4' } }));
+      const unknown = stub(build({ ...player, availability: { kind: 'uncollected' } }));
+      for (const card of [locked, unknown]) {
+        expect(card.querySelector('.nrl-cardpart-portrait')).toBeNull();
+        expect(card.querySelector('[src="private.png"]')).toBeNull();
+      }
+      expect(locked.getAttribute('aria-description')).toContain('Opens Round 4');
+      expect(locked.getAttribute('aria-label')).not.toContain('$24,500');
+      expect(unknown.getAttribute('aria-label')).toBe('Player, Not collected yet');
+      expect(unknown.words()).not.toContain(player.title);
+      expect(unknown.getAttribute('aria-description')).toBeNull();
+    }
   });
 
   it('selects with a single button and keeps unavailable cards visible with reasons', () => {

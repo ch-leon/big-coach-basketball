@@ -66,6 +66,30 @@ export type StepSnap = {
   reachY: number;
 });
 
+/** Presentation facts captured before a won duel stops the defender's body. */
+export interface MissSnap {
+  move: 'step' | 'fend';
+  tick: number;
+  x: number; y: number;
+  approachX: number; approachY: number;
+  runX: number; runY: number;
+  carrier: ContactPlayer;
+  speed: number;
+  special: boolean;
+  consecutive: boolean;
+}
+
+/** Presentation anchor for a tackler going down after a shoulder bump or a wrestle. */
+export interface FallSnap {
+  tick: number;
+  x: number; y: number;
+  runX: number; runY: number;
+  carrier: ContactPlayer;
+  wrestle: boolean;
+  index: number;
+  behind: boolean;
+}
+
 export interface PlayerSnap {
   side: Side;
   slot: number;
@@ -87,6 +111,10 @@ export interface PlayerSnap {
   caughtTick?: number;
   /** Presentation facts only; deadlines and outcomes still belong to the sim. */
   step?: StepSnap;
+  /** Only the defender drawn out of the line by a successful dummy. */
+  dummyBite?: Pick<DummyPassSnap, 'startedTick' | 'towardY'>;
+  miss?: MissSnap;
+  fall?: FallSnap;
   kick?: {
     startedTick: number; strikeTick: number; untilTick: number; kind: 'punt' | 'grubber' | 'drop';
     /** On kick-offs and goal-line drop-outs the approach heading can still point back at the mark. */
@@ -216,6 +244,7 @@ export const GROUND_PICKUP_TICKS = 6;
 
 /** Something that happened on this tick, for the lab log / commentary. */
 export interface SimEvent {
+  /** The actor's sheet ID as it was when the event happened. */
   playerId?: string;
   /** Resolved at the contest or actual catch, before a substitute can take the slot. */
   missionPlay?: import('../../sim/events').MissionPlay;

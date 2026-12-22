@@ -1,37 +1,30 @@
 import { discoveredFreeAgents } from '../systems/playerCareer';
 // src/qa/soak.ts — headless multi-season soak of the club/league systems (QA pass).
-// Plays whole seasons through the real tick pipeline (every system main.ts
-// registers, with matches auto-simmed) and checks invariants every week: no NaN
-// or Infinity anywhere in GameState, no player in two places, rival squads never
-// empty, the events deck within its limits, saves that round-trip through
-// migrateState. It also builds old-version saves (v1–v8) from a live game and
-// plays on from them, and plays on from any real save handed to it (the corpus in
-// tests/fixtures/saves, tests/qa/corpus.test.ts). Used by scripts/soak.ts (npm run
-// soak) and, at a smaller size, by tests/qa/soak.test.ts. Never imported by the
-// game. No Phaser.
+// Plays whole seasons through the game's tick pipeline with matches auto-simmed
+// and checks invariants every week: no NaN or Infinity anywhere in GameState,
+// no player in two places, rival squads never empty, the events deck within its
+// limits, and saves that round-trip through migrateState. It also builds
+// old-version saves (v1–v8) from a live game and plays on from them, and plays on
+// from any real save handed to it (tests/fixtures/saves, tests/qa/corpus.test.ts).
+// Used by scripts/soak.ts (npm run soak) and, at a smaller size, by
+// tests/qa/soak.test.ts. Never imported by the game. No Phaser.
 import { createNewGame, FINANCE_LINES, getState, loadState, setState, type FinanceLine, type Fixture, type GameState, type PendingEvent, type Player } from '../core/state';
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
 import { migrateState, MIGRATIONS } from '../core/save';
 import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION } from '../core/saveVersions';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
-import { finalsSeeds, initLeague, isFinalsRound, registerFixturesSystem } from '../systems/fixtures';
-import { registerUnlockSystem, isFacilityOpen } from '../systems/unlocks';
-import { isTrainingFocus, registerTrainingSystem, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
+import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
+import { registerGameSystems } from '../systems/registerGameSystems';
+import { isFacilityOpen } from '../systems/unlocks';
+import { isTrainingFocus, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
 import { hasStaff, hireStaff, type HireRole } from '../systems/staff';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
-import { classifyReason, homeGate, registerEconomySystem, registerFinanceSystem, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../systems/economy';
-import { registerFreeAgencySystem, signPlayer, signingFee } from '../systems/freeagency';
+import { classifyReason, homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../systems/economy';
+import { signPlayer, signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
-import { registerPlayerMatchSystem } from '../systems/matchday';
-import { registerMoraleSystem } from '../systems/morale';
-import { registerAgingSystem } from '../systems/aging';
-import { registerYouthSystem } from '../systems/youth';
-import { registerStatsSystem } from '../systems/stats';
-import { registerBoardSystem } from '../systems/board';
-import { chooseEvent, eventAvailable, eventChoiceProblem, registerEventsSystem, signRivalPlayer } from '../systems/events';
-import { registerCardWeekSystem } from '../systems/cardWeek';
-import { registerRivalsSystem, RIVAL_SQUAD_MIN } from '../systems/rivals';
+import { chooseEvent, eventAvailable, eventChoiceProblem, signRivalPlayer } from '../systems/events';
+import { RIVAL_SQUAD_MIN } from '../systems/rivals';
 import { STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
 import { BENCH } from '../match/league/bench';
 import { onRivalPlanChanges, rivalSheet } from '../systems/rivalRound';
@@ -287,25 +280,14 @@ export interface SoakResult {
   match?: { fieldLength: number; halfMinutes: number; halves: number; totalMinutes: number };
 }
 
-/** Register every system main.ts registers (the UI-only ones aside). */
+let unregisterFinance: (() => void) | undefined;
+
+/** Reset the game systems for a headless QA run. */
 export function registerAllSystems(): void {
   clearTickHooks();
   clearSeasonHooks();
-  registerTrainingSystem();
-  registerEconomySystem();
-  registerFinanceSystem();
-  registerFixturesSystem();
-  registerPlayerMatchSystem();
-  registerFreeAgencySystem();
-  registerMoraleSystem();
-  registerAgingSystem();
-  registerYouthSystem();
-  registerStatsSystem();
-  registerBoardSystem();
-  registerEventsSystem();
-  registerCardWeekSystem();
-  registerRivalsSystem();
-  registerUnlockSystem();
+  unregisterFinance?.();
+  unregisterFinance = registerGameSystems();
 }
 
 /** Paths of every number in `v` that is NaN or ±Infinity. */
@@ -732,6 +714,7 @@ export function advanceWeekAsTapped(opts: { playerAiCoach?: boolean } = {}): voi
   const length = fullMatch();
   const result = runMatch(m.home, m.away, {
     seed, weather, length,
+    ...(m.live.scuffles ? {scuffles:m.live.scuffles} : {}),
     ...(injuryRate !== undefined ? { injuryRate } : {}),
     // The rival's difficulty edge (N12.2): Hard and Easy play him up or down, as matchday does.
     ...(difficultyEdge ? { difficultyEdge } : {}),

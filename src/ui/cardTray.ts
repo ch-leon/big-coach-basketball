@@ -8,7 +8,8 @@ import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { boosterMatch } from '../systems/matchBoosters';
 import { sponsorProgressLine } from '../systems/sponsorDeals';
 import { fmtMoney } from '../utils/money';
-import { cardWeekFaceView, ensureCardStyles, handCountText, openCardPick, picksWaitingText } from './cardWeek';
+import { ensureCardStyles, handCountText, openCardPick, picksWaitingText } from './cardWeek';
+import { cardWeekFaceView } from './cardWeekPresentation';
 import { CARD_FAMILY_COLOURS, cardBack, miniCard } from './cards';
 import { el } from './dom';
 import { openCardHand } from './screens/cardHand';
@@ -75,6 +76,7 @@ export function createCardWeekTray(): { el: HTMLElement; refresh(): void; destro
     const deal = cw.sponsorDeal;
     const sponsor = deal && cardFor(state, deal.cardId);
     const boosts = cw.matchBoosters?.length ?? 0;
+    const prep = cw.preparation?.season === state.season && cardFor(state, cw.preparation.cardId);
     const match = boosterMatch(state);
     const opening = state.roguelite?.opening;
     const chip = (family: CardFamily, text: string) =>
@@ -85,6 +87,7 @@ export function createCardWeekTray(): { el: HTMLElement; refresh(): void; destro
       chip('Club', deal && sponsor ? `${sponsor.title} · ${fmtMoney(deal.payout)}` : 'No deal'),
       chip('Matchday', boosts ? `${boosts} ${boosts === 1 ? 'booster' : 'boosters'} for the next match`
         : match ? 'No boosters for the next match' : 'No boosters'),
+      ...(prep && prep.kind === 'preparation' ? [chip('Matchday', prep.title)] : []),
       ...(opening?.confirmed && opening.remaining.length ? [chip('Club', `${opening.remaining.length} opening cards`)] : []),
     );
     inPlay.title = [sponsorProgressLine(state), match?.label].filter(Boolean).join(' · ');
@@ -168,8 +171,5 @@ ${Object.entries(CARD_FAMILY_COLOURS).map(([family, colour]) =>
 }
 @media (max-height: 450px) {
   #ui-root:has(.nrl-card-tray[data-card-career]:not([hidden])) .nrl-lineup:not([data-cup-lineup]) > .nrl-weekly-fatigue-heading { order: 1; }
-}
-@media (orientation: portrait) {
-  html.nrl-rotate-on body:not(.nrl-match-active):has(.nrl-in-play-screen) > .nrl-rotate { display: none; }
 }
 `;

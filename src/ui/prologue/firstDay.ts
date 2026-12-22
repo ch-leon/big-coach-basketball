@@ -1,5 +1,7 @@
 import { track } from '../../analytics';
 import { facilityArt } from '../../art/grounds/facilities';
+import { kitPreviewArt } from '../../art/kitPreview';
+import { appearanceFor } from '../../art/prototype/player';
 import { kitFromColors } from '../../art/match/kit';
 import { LOOKS, drawPlayerFrame } from '../../art/match/players';
 import { encodeCanvas, portraitDataUrl } from '../../art/portrait';
@@ -14,6 +16,7 @@ import { commitFirstChoice, firstChoices, type FirstBuild, type FirstChoice } fr
 import { salaryDemand } from '../../systems/cap';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { fmtMoney } from '../../utils/money';
+import { reloadApp, setBackLayer } from '../back';
 import { coachLine } from '../coachVoice';
 import { button, closeModal, el, openModal } from '../dom';
 import { buildPaywall, ensurePaywallStyles } from '../screens/paywall';
@@ -39,7 +42,11 @@ export function showFirstDay(): Promise<void> {
   const id = initial.prologue?.runId;
   if (!id || !demoBlocked(initial)) return Promise.resolve();
   const kit = kitFromColors(initial.league.clubs.find(c => c.id === initial.clubId)?.colors ?? DEFAULT_PLAYER_COLORS, initial.clubId);
-  const jersey = encodeCanvas(drawPlayerFrame(kit, LOOKS[0]!, 'idle', 0));
+  const model = initial.squad[0];
+  const preview = kitPreviewArt();
+  const jersey = preview && model
+    ? preview(appearanceFor(model.appearanceKey ?? model.id, model.position), kit, 1, 'front')
+    : encodeCanvas(drawPlayerFrame(kit, LOOKS[0]!, 'idle', 0));
   const name = initial.clubName;
   const ground = initial.groundName || name + ' Oval';
   const root = el('section', { class: 'gf-local', attrs: {
@@ -47,18 +54,27 @@ export function showFirstDay(): Promise<void> {
   }});
   const area = el('div', { class: 'gf-local-area' });
   root.append(el('style', { text: LOCAL_CSS }), area);
-  const later = () => location.reload();
+  const later = () => reloadApp();
   const replay = () => {
     history.replaceState(null, '', location.pathname + location.search + '#replay-prologue');
-    location.reload();
+    reloadApp();
   };
+  // System Back steps out of a list, otherwise it is "‹ Careers" / "Later".
+  let stepBack = later;
   const back = () => action('‹ Careers', 'exit', later);
   const done = new Promise<void>(resolve => {
     const release = getEntitlementService().onChange(() => {
       if (!demoBlocked() && root.isConnected) closeModal();
     });
-    openModal(root, { fullScreen: true, onRemove: () => { release(); resolve(); } });
+    openModal(root, { fullScreen: true, onRemove: () => {
+      release();
+      // Only ownership may reveal the club. Any other close (a dialog that
+      // replaced this one, say) would leave a locked career playable.
+      if (demoBlocked()) later();
+      resolve();
+    } });
   });
+  setBackLayer(root, () => stepBack());
   const error = el('div', { class: 'gf-local-error', attrs: { role: 'alert' } });
   const choose = (quote: FirstChoice) => {
     if (!root.isConnected || getState().prologue?.runId !== id) return;
@@ -87,6 +103,7 @@ export function showFirstDay(): Promise<void> {
     const choices = firstChoices(s);
     const building = mode === 'build';
     const options = building ? choices.builds : choices.signings;
+    stepBack = showGround;
     error.textContent = options.length ? '' : 'No affordable choices. Reopen your club to try again.';
     const panel = el('div', { class: 'gf-local-panel' },
       el('div', { class: 'gf-local-title' }, action('‹ Grounds', 'back', showGround),
@@ -102,6 +119,7 @@ export function showFirstDay(): Promise<void> {
   }
 
   function showGround() {
+    stepBack = later;
     const s = getState();
     if (clubReady(s)) {
       // Includes reloads at the boundary. The analytics milestone belongs to

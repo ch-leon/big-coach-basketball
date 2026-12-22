@@ -1,7 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { ensureFacilityTexture, groundsTextures, paintFacilitiesWhenIdle, registerGroundsArt } from '../../../src/art/grounds';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
 import type Phaser from 'phaser';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('grounds art registration', () => {
   it('texture keys are unique and cover every key other modules use', () => {
@@ -21,45 +23,44 @@ describe('grounds art registration', () => {
   });
 
   it('uploads every texture and registers walk-<dir> anims', () => {
-    const created: string[] = [];
-    const anims: { key: string; frames: { key: string }[] }[] = [];
-    const ctx = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() };
-    const scene = {
-      textures: {
-        exists: () => false,
-        remove: vi.fn(),
-        createCanvas: (key: string) => {
-          created.push(key);
-          return { getContext: () => ctx, refresh: vi.fn() };
-        },
-      },
-      anims: { create: (cfg: { key: string; frames: { key: string }[] }) => anims.push(cfg) },
-    } as unknown as Phaser.Scene;
+    const { scene, painted, anims } = fakeScene();
     registerGroundsArt(scene);
-    expect(created).toEqual(groundsTextures().map((t) => t.key));
+    expect(painted).toEqual(groundsTextures().map((t) => t.key));
     expect(anims.map((a) => a.key)).toEqual(['walk-n', 'walk-e', 'walk-s', 'walk-w']);
     expect(anims[1]!.frames.map((f) => f.key)).toEqual(['char-walk-e-0', 'char-walk-e-1', 'char-walk-e-2', 'char-walk-e-3']);
   });
 });
 
-/** A texture manager that remembers what was painted (no canvas). */
-function fakeScene(): { scene: Phaser.Scene; painted: string[] } {
+/** A texture manager that verifies each canvas is painted before registration. */
+function fakeScene() {
   const painted: string[] = [];
+  const anims: { key: string; frames: { key: string }[] }[] = [];
   const have = new Set<string>();
-  const ctx = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() };
+  const ready = new Set<object>();
+  vi.stubGlobal('document', { createElement: () => {
+    const canvas = { getContext: () => ({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: ({ data }: ImageData) => {
+        expect(data.some((value, i) => i % 4 === 3 && value !== 0)).toBe(true);
+        ready.add(canvas);
+      },
+    }) };
+    return canvas;
+  } });
   const scene = {
     textures: {
       exists: (k: string) => have.has(k),
       remove: (k: string) => have.delete(k),
-      createCanvas: (key: string) => {
+      create: (key: string, canvas: HTMLCanvasElement) => {
+        expect(ready.delete(canvas)).toBe(true);
         painted.push(key);
         have.add(key);
-        return { getContext: () => ctx, refresh: vi.fn() };
+        return { add: vi.fn() };
       },
     },
-    anims: { create: vi.fn() },
+    anims: { create: (cfg: { key: string; frames: { key: string }[] }) => anims.push(cfg) },
   } as unknown as Phaser.Scene;
-  return { scene, painted };
+  return { scene, painted, anims };
 }
 
 // N10.6: the boot paints only the facilities placed; the rest on demand or when idle.

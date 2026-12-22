@@ -1,12 +1,18 @@
 import Phaser from 'phaser';
 import { drawText } from '../art/match/font';
 import { drawSpectator } from '../art/match/crowd';
+import { FAN_PX, FANS } from '../art/match/fans';
 import { resolveKits } from '../art/match/kitClash';
 import { drawPlayerShadow } from '../art/match/props';
-import { appearanceFor } from '../art/prototype/player';
+import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X } from '../art/prototype/contact';
+import { CENTRE, FOOT, HEIGHT, WIDTH, appearanceFor } from '../art/prototype/player';
 import { mix, noise2 } from '../art/pixel';
 import { initAudio, type SfxName } from '../fx/audio';
-import { contactLayout } from '../match/view/contactLayout';
+import { uniform, type Uniform } from '../labs/art/trial/frame';
+import { DEFAULTS, Tiles } from '../labs/art/trial/tiles';
+import { requestedPlayerArt } from '../labs/playerArt';
+import type { Side } from '../match/core/snapshot';
+import { contactLayout, type ContactLayout } from '../match/view/contactLayout';
 import { reducedMotion } from '../match/view/impact';
 import { bindChallengeLane, type ChallengeLane } from '../ui/challengeLane';
 import { CLASH_DURATION, LANE_MARKER, clashFrame, waitingFrame, type LaneBurst, type LaneFrame } from './individualChallengePresentation';
@@ -19,6 +25,50 @@ const SCORE_LINE_WIDTH = 4;
 interface Playback { lane: ChallengeLane; paused: boolean; revealed: boolean; finished: boolean }
 interface Fan { sprite: Phaser.GameObjects.Image; y: number; idle: string; cheer: string }
 const SOUNDS: Record<LaneBurst['kind'], SfxName> = { step: 'whoosh', wrap: 'tackle', hit: 'tackleBig' };
+
+/** The lane shares the match's player and tackle tiles and keeps its own choreography. */
+function laneArt(scene: Phaser.Scene, pair: MatchContactLayer, actors: readonly [MatchActor, MatchActor], cast: Record<Side, Uniform>, role: ChallengeLane['role']) {
+  const size = requestedPlayerArt(location.search, false);
+  if (size !== 44 && size !== 88) return;
+  const tiles = new Tiles(scene, size, DEFAULTS);
+  const sides = role === 'carry' ? ['home', 'away'] as const : ['away', 'home'] as const;
+  const sprites = [pair.sprite, ...actors.map(actor => actor.sprite)].map(sprite => ({ sprite, original: sprite.texture.key }));
+  const scale = WIDTH / size;
+  let failed = false;
+  return {
+    close() { tiles.close(true); },
+    paint({ carrier, defender }: LaneFrame, layout: ContactLayout | null): boolean {
+      if (failed) return false;
+      try {
+        if (layout) {
+          const sprite = pair.sprite;
+          const key = tiles.pair(layout, player => cast[player.side], 'front');
+          if (sprite.texture.key !== key) sprite.setTexture(key).setScale(scale);
+          sprite.setOrigin((layout.left ? CONTACT_W - CONTACT_X : CONTACT_X) / CONTACT_W, CONTACT_FOOT / CONTACT_H)
+            .setFlipX(layout.left).setPosition(layout.x, layout.y)
+            .setDepth(Math.max(...layout.feet.map(point => point.y)) + 1.02).setVisible(true);
+        } else {
+          pair.sprite.setVisible(false);
+          for (const [index, { picture }] of [carrier, defender].entries()) {
+            const actor = actors[index]!;
+            const side = sides[index]!;
+            const key = tiles.prepare(side, cast[side], picture, 0);
+            const sprite = actor.sprite;
+            if (sprite.texture.key !== key) sprite.setTexture(key).setScale(scale);
+            sprite.setOrigin((picture.left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT)
+              .setFlipX(picture.left).setY(actor.groundY - (picture.lift ?? 0));
+          }
+        }
+        return true;
+      } catch {
+        failed = true;
+        for (const { sprite, original } of sprites) sprite.setTexture(original).setScale(1);
+        tiles.close(true);
+        return false;
+      }
+    },
+  };
+}
 
 /** A mounted dialog owns one scene. Closing it, including during a queued Phaser
  * start, revokes that ownership before any completion can reach the next screen. */
@@ -48,6 +98,7 @@ export class IndividualChallengeScene extends Phaser.Scene {
     carrier: MatchActor;
     defender: MatchActor;
     contact: MatchContactLayer;
+    artwork: ReturnType<typeof laneArt>;
     fans: Fan[];
     dust: Phaser.GameObjects.Graphics;
     line: Phaser.GameObjects.Graphics;
@@ -74,6 +125,7 @@ export class IndividualChallengeScene extends Phaser.Scene {
       : appearanceFor(who, who === 'danny' ? 'winger' : 'prop');
     const cache = new PlayerFrameCache(kits, look, 80);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.active?.artwork?.close();
       this.active = null;
       cache.clear();
       // MatchScene's registry also outlives display-list shutdown by a tick.
@@ -84,11 +136,15 @@ export class IndividualChallengeScene extends Phaser.Scene {
     const shadow = art.texture('duel-shadow', drawPlayerShadow(late ? 'night' : 'day'));
     const club = new MatchActor(this, art, cache, 'home', 0, lane.playerId, shadow, kits.rings.home, 'solid');
     const rival = new MatchActor(this, art, cache, 'away', 0, lane.opponentId, shadow, kits.rings.away, 'dashed');
+    const carrier = lane.role === 'carry' ? club : rival;
+    const defender = lane.role === 'carry' ? rival : club;
+    const contact = new MatchContactLayer(this, art, kits, look);
+    const artwork = laneArt(this, contact, [carrier, defender], {
+      home: uniform('home', lane.playerId, kits.home, look(lane.playerId)),
+      away: uniform('away', lane.opponentId, kits.away, look(lane.opponentId)),
+    }, lane.role);
     this.active = {
-      playback, current,
-      carrier: lane.role === 'carry' ? club : rival,
-      defender: lane.role === 'carry' ? rival : club,
-      contact: new MatchContactLayer(this, art, kits, look),
+      playback, current, carrier, defender, contact, artwork,
       fans, dust: this.add.graphics().setDepth(115),
       line: this.add.graphics().setDepth(-99_000).fillStyle(0xffffc8, .46)
         .fillRect(LANE_MARKER - SCORE_LINE_WIDTH / 2, 56, SCORE_LINE_WIDTH, 53).setVisible(false),
@@ -128,9 +184,9 @@ export class IndividualChallengeScene extends Phaser.Scene {
       const x = i * 16 - 130 + (i % 4);
       const y = 52 - (i % 3);
       const shirt = shirts[i % shirts.length]!;
-      const idle = art.texture('duel-fan-' + i, drawSpectator(shirt, i % 6, 'front', i % 5 === 0 ? 2 : 0));
-      const cheer = art.texture('duel-cheer-' + i, drawSpectator(shirt, i % 6, 'front', i % 3 === 0 ? 5 : 1));
-      return { sprite: this.add.image(x, y, idle).setOrigin(.5, 1).setDepth(-99_900), idle, cheer, y };
+      const idle = art.texture('duel-fan-' + i, drawSpectator(shirt, i % FANS.length, 'front', i % 5 === 0 ? 2 : 0));
+      const cheer = art.texture('duel-cheer-' + i, drawSpectator(shirt, i % FANS.length, 'front', i % 3 === 0 ? 5 : 1));
+      return { sprite: this.add.image(x, y, idle).setOrigin(.5, 1).setScale(1 / FAN_PX).setDepth(-99_900), idle, cheer, y };
     });
     rect(mix(grass, 0x273d36, .45), -1200, 53, 2600, 650);
     rect(grass, -1200, 57, 2600, 51);
@@ -240,13 +296,15 @@ export class IndividualChallengeScene extends Phaser.Scene {
       { player: contact.contact.carrier, x:carrier.x,y:carrier.y },
       { player: contact.contact.defenders[0]!, x:defender.x,y:defender.y },
     ],false) : null;
-    active.contact.paint(contact, layout, 'side');
     const athletes = [[active.carrier, carrier], [active.defender, defender]] as const;
     for (const [i, [actor, pose]] of athletes.entries()) {
       const feet = layout?.feet[i] ?? pose;
       actor.place(Math.round(feet.x), Math.round(feet.y), feet.y);
       actor.setSpriteVisible(layout === null);
-      if (!layout) actor.paint(pose.picture);
+    }
+    if (!active.artwork?.paint(frame, layout)) {
+      active.contact.paint(contact, layout, 'side');
+      if (!layout) for (const [actor, pose] of athletes) actor.paint(pose.picture);
     }
     if (lane.clash) this.paintEffects(frame, active);
     if (frame.settled && !playback.revealed) {

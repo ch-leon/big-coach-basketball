@@ -61,11 +61,15 @@ it is and asks before swapping itself.
    until Back to Club.
    Headless check: with `?e2e` in the URL, `window.__nrlUpdateReady()` raises the bar
    as a new build would (the playthrough can call it mid-match and after full time).
+5. Open two different careers in separate tabs. Start a match in A, publish a
+   new version and choose **Reload** in B. B should return to the title while
+   A keeps playing, even after its service worker changes. Finish the match
+   in A. After **Back to Club**, choose **Reload** there and confirm the saved
+   career can resume offline. Repeat with just one tab and a new version.
 
 ## Notes
-- `registerType: 'prompt'` (was `autoUpdate` until #181): the service worker never
-  swaps itself in mid-session; the update bar above asks first and waits for any
-  match to end. The save is in localStorage, so a reload loses nothing.
+- A single tab can activate the new service worker for the whole origin. Each
+  tab controls its own navigation and waits for its own match to end.
 - Icons are generated at build time (no binaries in repo, per ARCHITECTURE §4).
 
 ## Layout QA (#18)

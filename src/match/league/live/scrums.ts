@@ -17,7 +17,8 @@ export abstract class LiveScrums extends LiveContact {
     const spot = scrumMark(mark);
     if (this.goalLineRun && this.goalLineRun.side !== side) this.endGoalLineStand('error');
     this.goalLineSetPending = false;
-    this.expirePlays(true);
+    // Line him up waits for the feeding side below: until then `attacking` is still the side that lost the ball.
+    this.expirePlays(true, false, false);
     this.scripted = null;
     this.playKick = null;
     this.tucked = -1;
@@ -33,6 +34,8 @@ export abstract class LiveScrums extends LiveContact {
     this.markers = [];
     this.attacking = side;
     this.dir = this.dirOf(side);
+    // Their set starts here: the defending side's Line him up fires now, and the feeding side's doesn't.
+    this.watchLineUp(true, false);
     this.tackles = 0;
     this.lastPlay = false;
     this.mark = { ...spot };

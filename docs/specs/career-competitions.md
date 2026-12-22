@@ -447,9 +447,9 @@ difficulties. Test losing/average/recruitment-first/academy-first/cap-first club
 with entrants and decliners. Add youth substitution and early-series termination
 checks when those formats are enabled.
 
-Run repository-required TypeScript/Vitest/build, PR CI/WebKit and QA gates. A
-reviewer using a different tool checks the issue's completion criteria and diff;
-a same-tool subagent inspection is useful but does not replace that requirement.
+Run repository-required TypeScript/Vitest/build, PR CI/WebKit and QA gates. An
+independent checker reviews the issue's completion criteria and diff under
+[AGENTS.md](../../AGENTS.md#development-process).
 Observe losing seasons, cup runs, league unlocks and deliberate next-season choices
 on a phone. Initial Open Cup release proof does not replace wider #582 balance
 acceptance or enable overlapping player assignments. Merge follows AGENTS.md.

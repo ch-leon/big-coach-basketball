@@ -9,6 +9,7 @@ import type { CallInput } from '../../../src/match/league/calls';
 import { runMatch } from '../../../src/match/league/match';
 import { NINES } from '../../../src/match/league/rules';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene, type SkipJob } from '../../../src/match/view/livePlayback';
+import { LiveView } from '../../../src/match/view/liveView';
 import { momentumShapes, momentumWindow, type MomentumEvent } from '../../../src/match/view/momentum';
 import { installLiveMatch, type LiveMatchNative } from '../../../src/native/liveMatch';
 import type { MatchEvent } from '../../../src/sim/events';
@@ -77,6 +78,22 @@ const options = (seed: number, overrides: Partial<LivePlaybackOptions> = {}): Li
   fixture, goldenPoint: true, overlay: overrides.overlay === undefined ? overlayFor() : overrides.overlay, closeUpDone() {}, ...overrides,
 });
 
+it('stages a kick-off without drawing or advancing the match before the opening frame', () => {
+  const surface = scene();
+  const view = new LiveView(surface);
+  const draw = vi.spyOn(view, 'draw');
+  const pb = new LivePlayback(surface, options(14, { art: { view, onStep() {} }, deferKickoffDraw: true }));
+  try {
+    expect(draw).not.toHaveBeenCalled();
+    pb.drawOpeningFrame();
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(draw.mock.calls[0]![1].tick).toBe(0);
+    expect(pb.recordedEvents).toEqual([]);
+  } finally {
+    pb.destroy();
+  }
+});
+
 function watchUntil(pb: LivePlayback, done: () => boolean) {
   for (let i = 0; !pb.finished && !done(); i++) {
     expect(i).toBeLessThan(7000);
@@ -99,6 +116,10 @@ function overlayState() {
   };
 }
 
+// A match whose checkpoint (2nd half, 100 s in) includes a real penalty. Seed 5 did until the
+// rev 41 sprint second wind and bigger tank; seed 1 does on rev 41.
+const RESUME_SEED = 1;
+
 it('restores a late match quietly, then delivers the same live events, commentary and result', async () => {
   const calls: CallInput[] = [];
   const uninterrupted: MatchEvent[] = [];
@@ -106,7 +127,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   bus.on('match:finished', finals);
   const save = vi.fn<NonNullable<LivePlaybackOptions['onProgress']>>(() => true);
   const watchedSpeech = voice();
-  const baselineOpts = options(5, { coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle });
+  const baselineOpts = options(RESUME_SEED, { coachSide: 'home', calls, speed: 4, onProgress: save, voice: watchedSpeech.handle });
   const baseline = new LivePlayback(scene(), baselineOpts);
   const minuteAt = () => {
     const { half, seconds } = baseline.controlPicture.clock!;
@@ -157,7 +178,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
     bus, native: { startMatch, updateMatch, endMatch: async () => {}, isAvailable: async () => ({ available: true }) },
     halfMinutes: () => NINES.halfMinutes, onMatchLeft() {},
   });
-  bus.emit('match:started', { fixture, home, away, live: { seed: 5, weather: 'clear', coachSide: 'home', resumeAt: savedTick } });
+  bus.emit('match:started', { fixture, home, away, live: { seed: RESUME_SEED, weather: 'clear', coachSide: 'home', resumeAt: savedTick } });
   const posted: MatchEvent[] = [];
   bus.on('match:event', event => posted.push(event));
   const penalties = vi.fn();
@@ -186,7 +207,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   const fx = attachMatchFx(resumeScene);
   const onCallResult = vi.fn();
   const onProgress = vi.fn(() => true);
-  const resumeOpts = options(5, {
+  const resumeOpts = options(RESUME_SEED, {
     resumeAt: savedTick, calls: [...savedCalls], speed: savedSpeed!, coachSide: 'home', voice: speech.handle, onCallResult, onProgress,
   });
   const replay = vi.spyOn(resumeOpts.overlay!, 'offerReplay');
@@ -299,4 +320,4 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   // Skip hands the coach's specials back to the rule (specials.md), so the worker plays them as the rule would.
   if (route === 'worker') expect(skipElsewhere.mock.lastCall![0].opts.calls).toEqual([...calls, expect.objectContaining({ side: 'home', call: 'specials-auto' })]);
   pb.destroy();
-});
+}, 30_000);

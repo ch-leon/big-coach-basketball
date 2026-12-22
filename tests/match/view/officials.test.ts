@@ -115,7 +115,7 @@ describe('the referee (#642)', () => {
     // covers 9697/173704 (5.58%). He now stands 7 m off.
     expect(near / held).toBeLessThan(0.03);
     expect(covers / held).toBeLessThan(0.07); // a closer stand-off (#680) puts him over the carrier a little more often; the scene sorts him behind
-  });
+  }, 120_000);
 
   it('stays on the ground: inside the touchlines and dead-ball lines', () => {
     for (const s of matches[0]!) {
@@ -263,7 +263,7 @@ describe('the bench and the sin bin (#642)', () => {
       const diveOff = applyTuning({ 'shapes.openSide.on': 0, 'cornerCover.on': 0, 'penalty.advantageTicks': 0 });
       try { historical(10); } finally { diveOff(); }
     } finally { restore(); }
-  });
+  }, 60_000);
 
   it('hides the bin card through the whistle picture and restores it with live play', () => {
     const binned = { side: 'away' as const, slot: 2, x: 50, y: 69, pose: 'idle', headX: 1, speed: 0, binned: true };

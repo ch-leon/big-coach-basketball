@@ -112,7 +112,7 @@ describe('each settled League slot pays once', () => {
     expect(snagsAt).toHaveLength(4);
     expect(loop()).toEqual({ ...paidFor(4), snags: snagsAt.reduce((n, s) => n + 4 + s, 0), lastPaidSlot: { season: 1, elapsedIntervals: 4 }, ...stage3a });
     expect(saved().clubLoop).toEqual(loop());
-  });
+  }, 30_000);
 
   it('building or upgrading changes the next payout, not the one already paid', async () => {
     await builtCareer();

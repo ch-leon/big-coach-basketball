@@ -210,7 +210,7 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     const sell = button(offer.ok ? `SELL +${fmtShort(offer.offer.fee)}` : 'NO BUYER', () => {
       arm(null);
       saleHost?.replaceChildren(saleConfirmation(p.id, {
-        back: backButton('Finance', () => openFinanceScreen()),
+        back: backButton(returnTo.label, returnTo.run),
         onCancel: () => {
           saleHost.replaceChildren();
           Array.from(tbody.querySelectorAll<HTMLButtonElement>('[data-contract-sell]')).find(b => b.getAttribute('data-contract-sell') === p.id)?.focus();
@@ -254,8 +254,14 @@ function endsCell(weeks: number, endSeason: number | undefined, canLapse: boolea
   return el('td', { class: `nrl-num${soon ? ' nrl-contract-soon' : ''}`, text, attrs: { title } });
 }
 
+/** Where the sheet's back button goes: Finance, or the screen that sent the coach here. */
+export interface ContractsReturn { label: string; run: () => void }
+const FINANCE_RETURN: ContractsReturn = { label: 'Finance', run: () => openFinanceScreen() };
+let returnTo: ContractsReturn = FINANCE_RETURN;
+
 /** Open the Contracts sheet (lights Finance, which holds it). Re-renders on state changes until closed. */
-export function openContractsScreen(): HTMLElement {
+export function openContractsScreen(back: ContractsReturn = FINANCE_RETURN): HTMLElement {
+  returnTo = back;
   ensureFinanceStyles();
   ensureContractsStyles();
   arm(null);
@@ -274,7 +280,7 @@ export function openContractsScreen(): HTMLElement {
     tbody);
   render(sub, tbody, saleHost);
   const sheet = el('div', { class: 'nrl-screen nrl-finance-sheet nrl-contracts' },
-    screenHead('Contracts', { lead: [backButton('Finance', () => openFinanceScreen())], sub }),
+    screenHead('Contracts', { lead: [backButton(back.label, back.run)], sub }),
     saleHost,
     el('div', { class: 'nrl-contracts-scroll' }, table));
   const off = bus.on('state:changed', () => {

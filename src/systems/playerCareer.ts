@@ -1,4 +1,6 @@
 import { validCatalogueId } from '../data/playerCareer';
+import { cardFor } from '../data/rogueliteDeck';
+import { isSpecialistProfile, specialistById, specialistByProfile } from '../data/rogueliteSpecialists';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
@@ -223,6 +225,11 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     return 'Invalid player catalogue admissions';
   }
   const admitted = catalogue ? new Set(catalogue.admittedIds) : undefined;
+  for (const id of admitted ?? []) {
+    if (!isSpecialistProfile(id)) continue;
+    const specialist = specialistByProfile(id);
+    if (!specialist || !cardFor(state, specialist.id)) return 'Invalid specialist admission';
+  }
   const encountered = new Set<string>();
   function recordCatalogue(player: Pick<Player, 'catalogueId'>): boolean {
     const key = player.catalogueId;
@@ -269,6 +276,13 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
   }
   const scholarshipReceipts = new Set<string>();
   const known = [...live.map(x => x.player), ...population.retired];
+  for (const active of state.cardWeek?.active ?? []) {
+    const specialist = specialistById(active.cardId);
+    if (specialist && (active.kind !== 'player'
+      || !known.some(p => p.id === active.playerId && p.catalogueId === specialist.profile.id))) {
+      return 'Invalid specialist upgrade target';
+    }
+  }
   for (const { player, owner } of live) {
     if (player.emergencyDealEndSeason === undefined) continue;
     const receipt = `${owner}:${player.emergencyDealEndSeason}:${player.emergencyForPlayerId}`;

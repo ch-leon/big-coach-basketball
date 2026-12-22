@@ -28,6 +28,15 @@ export class MatchArtRegistry {
     this.serial = ++registrySerial;
   }
 
+  /** Reserve a canvas that its owner will paint before showing it. Uploading a
+   * transparent image first would duplicate every actor's first texture update. */
+  canvas(key: string, w: number, h: number): string {
+    const real = `${key}~${this.serial}`;
+    if (!this.scene.textures.createCanvas(real, w, h)) throw new Error(`Cannot allocate ${real}`);
+    this.textureKeys.push(real);
+    return real;
+  }
+
   /** Upload a buffer under `key` (tracked for cleanup); returns the real key. */
   texture(key: string, buf: PixelBuffer): string {
     const real = `${key}~${this.serial}`;

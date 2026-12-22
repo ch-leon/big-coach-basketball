@@ -95,7 +95,10 @@ export interface Events {
   'match:play-called': { x: number; y: number };
   /** The coach's set play came off, or broke down (#825). Presentation only. */
   'match:play-hit': { how: 'bust' | 'break' | 'try' | 'miss'; x: number; y: number };
-  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean };
+  // `whatWon` (#1585) is the trait and special tally for the report, beside the result so the result keeps its bytes.
+  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean; whatWon?: import('../sim/events').WhatWon };
+  /** The coached club has just won a Grand Final (#977): the full-time report's premiership. Presentation only (the anthem). */
+  'match:premiership': { fixture: Fixture };
   /** Structural fixture accepted once; report subscribers are presentation-only. */
   'match:committed': { fixture: Fixture; result: MatchResult };
   /** Save & exit left a live match parked: the week stays held and the club's Advance Week resumes it. */
@@ -124,6 +127,8 @@ export interface Events {
    * rest. `ms`: how long its toast stays in view, when not the default for its length.
    * `action` (#370): a button in the toast (the 5-second Undo). Such a toast jumps the
    * queue, keeps its `ms` and closes only on its ✕ or its timer; `enabled` false hides the button.
+   * `id` (#1645): the message's own id; the toast lane shows one toast per id, once.
+   * `about` (#1645): what it is about, so a toast still queued goes once that is settled.
    */
   'ui:openScreen': { id: string };
   'ui:notify': {
@@ -132,12 +137,21 @@ export interface Events {
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;
     miniMissionKey?: string;
+    id?: string;
+    about?: NoticeSubject;
   };
   /** Local licence has both durable receipts (#1327). */
   'commercial:clubReady': undefined;
   /** A demo blocked an advance (#362). */
   'commercial:demoEnded': { season: number; week: number };
 }
+
+/**
+ * What a notice is about (#1645): a decision card (its pending id) or a player's ban
+ * (his id). Plain data, so it rides in a system's news; the toast lane asks whether
+ * it is settled (answered or gone, ban served) before it shows the toast.
+ */
+export type NoticeSubject = { decision: string } | { ban: string };
 
 export type EventName = keyof Events;
 

@@ -89,7 +89,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     text:reviewed ? '' : 'Couldn’t save the review. The result will stay on the grounds.'});
   let ending = false;
 
-  function askEnd(v: MiniMissionView) {
+  function askEnd(v: MiniMissionView, returnFocus: HTMLElement) {
     if (!current()) return;
     const captured = captureMiniMissionAbandon(key);
     if (!captured.ok) { notice.textContent = captured.message; return; }
@@ -98,7 +98,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       : v.run.terms.kind === 'specialistCoach' ? `The ${fmtMoney(v.cost)} stays spent. He keeps the paid Workhorse level and ordinary XP. No further upgrade or Stamina bonus.`
       : v.run.terms.kind === 'missedCurfew' ? 'The ruling stands. Any voluntary omission ends and he keeps his trait.'
       : v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
-    confirmDialog({ title:`End ${v.title}?`, line:`This stops the mission at ${miniMissionCount(v)}. ${cost}`,
+    confirmDialog({ returnFocus, title:`End ${v.title}?`, line:`This stops the mission at ${miniMissionCount(v)}. ${cost}`,
       cancel:'Keep going', confirm:'End mission', destructive:true, onConfirm:() => {
         if (!current()) return;
         // Confirm installs one new state. Only that exact write in the same
@@ -211,7 +211,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
           el('span',{ text:`${i < v.earned ? '✓' : '○'} ${label}`, attrs:{'data-mini-step':i < v.earned ? 'done' : 'open'} })))));
     const record = el('div',{class:'nrl-mini-stack'}, ...(v.dates.length ? [miniDates(s,v.dates,v.unit)] : []), missionLog(v));
     if (active) {
-      const end = button('End mission', () => askEnd(v), {class:'nrl-btn-outline'});
+      const end = button('End mission', () => askEnd(v, end), {class:'nrl-btn-outline'});
       end.setAttribute('data-mini-end','');
       record.append(end);
     }

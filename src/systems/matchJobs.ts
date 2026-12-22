@@ -77,6 +77,11 @@ interface Lane {
  */
 const lanes = new Map<MatchLane, Lane>();
 
+/** Only outstanding results count. Idle workers stay alive between weeks. */
+export function matchSimulationPending(): boolean {
+  return !!(lanes.get('skip')?.queue.length || lanes.get('background')?.queue.length);
+}
+
 /** Drop a lane's worker and play everything it still owes here (it failed or hung). */
 function abandonWorker(name: MatchLane, s: Lane): void {
   if (lanes.get(name) !== s) return;

@@ -1,5 +1,6 @@
 import { PixelBuffer, type Colour, ink, chalk, cloth, dye, mix, studyBand, studyPearl } from './ink';
 import type { ChibiLook } from './identity';
+import { rearColour } from './rearHair';
 import type { Facing } from '../../../art/prototype/player';
 
 // Native 15 × 16 drawings. Each crown has eight rows above the shared eye line.
@@ -163,6 +164,44 @@ const nape = [
   '..dbbddbbddsd..',
   '...dbdddsLsd...',
 ];
+// Rows 6–13 for cuts with their own neckline. The rest keep the plain tapered nape.
+const rearCut: Partial<Record<ChibiLook['head'], readonly string[]>> = {
+  buzz: [
+    '.dbbBBBbbBBbbd.', '.dbbBbbbBBbbbd.',
+    '.dSbbbSbbbSbSs.', '.dSsSsssSssSLs.', '.dSssssssssSLs.',
+    '.dSsssLLsssSSd.', '..dSssLLssSd...', '...dSsLLsSd....',
+  ],
+  mohawk: [
+    '.dSSSkKKkSSSSd.', '.dSssdKKdssssd.',
+    '.dSssdKkdsssSs.', '.dSssdKKdssSLs.', '.dSsssdkdssSLs.',
+    '.dSsssdkdssSSd.', '..dSsssdssSd...', '...dSsLLsSd....',
+  ],
+  flatTop: [
+    '.dkKkKkKkKkKkd.', '.dkkdkkdkkdkkd.',
+    '.dkkkkkkkkkkSs.', '.dkkkkkkkkkSLs.', '.dSdddddddsSLs.',
+    '.dSsssLLsssSSd.', '..dSssLLssSd...', '...dSsLLsSd....',
+  ],
+  headband: [
+    '.dtttTTTTTTTtd.', '.TdkKkdKkdKkkd.',
+    '.TdkKkdKkdKkSs.', '.ddkKkdKkdKSLs.', '.ddkKkdKkdkSLs.',
+    '.dSdkdSdkdSSSd.', '..dSdssSdsSd...', '...dSsLLsSd....',
+  ],
+  ponytail: [
+    'dkkdkKKKKKKkkd.', 'dkkkddkkkkkkkd.',
+    '.dkkKKKkkkddSs.', '.dkddddddsSSLs.', '.dSssssssssSLs.',
+    '.dSsssLLsssSSd.', '..dSssLLssSd...', '...dSsLLsSd....',
+  ],
+  curls: [
+    '.dkKdkKdkKdkkd.', '.dKkkdKkkdKkkd.',
+    '.dkdKkdKkdkdSs.', '.dkKkdkKkdkSLs.', '.ddkdKkdKkdSLs.',
+    '.dkkKkdkKkdSSd.', '..dkdkkdkdSd...', '...dddddsSd....',
+  ],
+  braids: [
+    'dkkdkKKdkKKkkd.', 'dkdkKKdkKKdkkd.',
+    '.ddkKdkKKdkKSs.', '.dkKdkKdkKdSLs.', '.dTTTdkddsSSLs.',
+    '.dkKkdSsssSSSd.', '.dKkKdLLssSd...', '.dkKkdsLsSd....',
+  ],
+};
 const lowerNape: Record<NonNullable<ChibiLook['jaw']>, readonly [string, string]> = {
   round:  ['....dssLLsd....', '......ddd......'],
   square: ['....dSsLLssd...', '.....dddddd....'],
@@ -201,7 +240,12 @@ export function littleHead(a: ChibiLook, c: Colour, facing: Facing = 'front', bl
     };
     const back = rearCrown[cut];
     if (back) b.sprite([back], neck, 0, 5);
-    if (bare) {
+    const cutRows = a.reference ? undefined : rearCut[cut];
+    if (cutRows) {
+      // k and K stay hair-coloured where b and B are clippered down to the scalp.
+      const lifted = rearColour(c).hair;
+      b.sprite(cutRows, { ...neck, k: lifted[1], K: lifted[2] }, 0, 6);
+    } else if (bare) {
       b.sprite([
         '.dSsLLLLLLLLLd.', '.dSsLLLLLLLLsd.',
         '.dSssLLLLLssSs.', '.dSsssLLsssSLs.',
@@ -213,10 +257,11 @@ export function littleHead(a: ChibiLook, c: Colour, facing: Facing = 'front', bl
       b.sprite(nape, neck, 0, 8);
     }
     b.sprite(lowerNape[a.jaw ?? 'round'], neck, 0, 14);
-    if (cut === 'braids' || cut === 'mullet') {
+    if (cut === 'mullet' || cut === 'braids' && a.reference) {
       b.sprite(['dbBbbBbbBbbd','dbdbBbbdbBbd','.bbdbbbBbbd.','.dbbdbbdbbd.', '..dbbdbdbd..'], palette, 1, 9);
       if (cut === 'braids') for (const x of [3,6,9]) b.set(x, 11, a.hairTie ?? cloth[2]);
     }
+    if (cut === 'braids' && !a.reference) b.fillRect(2, 10, 3, 1, a.hairTie ?? cloth[2]);
     if (cut === 'headgear') b.sprite(['dbBdbBdbBdbBd','dbBdbBdbBdbhd','dbBdbBdbBdbBd','.dbdbbdbbdbd.', '..ddddddddd..'], palette, 1, 8);
     if (a.beard) b.sprite(['bbd', 'bd.'], { b: c.hair[1], d: c.hair[0] }, 10, 12);
     else if (a.facialHair === 'stubble') {

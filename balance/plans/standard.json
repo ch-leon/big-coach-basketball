@@ -1,7 +1,10 @@
 {
   "name": "standard",
-  "description": "The always-on suite: run on every change to the match code. Even sides, a stamina gap, the defence presets, attacking styles, a 20-point rating gap, fast low-stamina fliers against slower stayers (sprint and gas), and late-game legs, all at the current knobs. The six preset rows (100 seeds, both ways) are the 45–55% check against Balanced or Slide.",
+  "description": "The always-on suite: run on every change to the match code. Even sides, a stamina gap, the defence presets, attacking styles, a 20-point rating gap, fast low-stamina fliers against slower stayers (sprint and gas), and late-game legs, all at the current knobs. The six preset rows (100 seeds, both ways) are the 45–55% check against Balanced or Slide. Rival specials (#1584): two rows of generated rival squads, whose rolled traits at level II or III call their specials by rule, at strength 72 so each best man carries a Gold (level III) trait; the 'rival specials off' variant plays everything with specials.ai.on 0, so those rows show what rival specials do (the flat rows have no traits and repeat the baseline).",
   "seeds": 20,
+  "variants": [
+    { "name": "rival specials off", "tuning": { "specials.ai.on": 0 } }
+  ],
   "scenarios": [
     { "name": "even 60 v 60", "home": { "rating": 60 }, "away": { "rating": 60 } },
     { "name": "stamina 30 v 80", "home": { "rating": 60, "stats": { "stamina": 30 } }, "away": { "rating": 60, "stats": { "stamina": 80 } } },
@@ -15,6 +18,8 @@
     { "name": "compressed v slide", "seeds": 100, "track": "home", "bothWays": true, "home": { "rating": 60, "tactics": { "defence": "compressed" } }, "away": { "rating": 60 } },
     { "name": "70 v 50", "home": { "rating": 70 }, "away": { "rating": 50 } },
     { "name": "fliers v stayers", "home": { "rating": 60, "stats": { "speed": 85, "stamina": 30 } }, "away": { "rating": 60, "stats": { "speed": 65, "stamina": 80 } } },
-    { "name": "last 6 min on late legs", "home": { "rating": 60 }, "away": { "rating": 60 }, "legs": "late", "minutes": 6 }
+    { "name": "last 6 min on late legs", "home": { "rating": 60 }, "away": { "rating": 60 }, "legs": "late", "minutes": 6 },
+    { "name": "rival 72 (Gold star) v rival 60", "seeds": 100, "track": "home", "bothWays": true, "home": { "squad": "rival", "rating": 72 }, "away": { "squad": "rival", "rating": 60 } },
+    { "name": "rival 72 v rival 72, both Gold stars", "seeds": 100, "track": "home", "bothWays": true, "home": { "squad": "rival", "rating": 72 }, "away": { "squad": "rival", "rating": 72 } }
   ]
 }

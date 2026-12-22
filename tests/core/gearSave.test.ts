@@ -158,11 +158,11 @@ describe('save validation', () => {
 
   type Case = [string, (s: GameState) => Loose, string];
   const cases: Case[] = [
-    ['an unknown gear id', s => withGear(s, { owned: [item({ gearId: 'kevsLastPair' })] }), 'gear owned'],
+    ['an unknown gear id', s => withGear(s, { owned: [item({ gearId: 'mysteryBoots' })] }), 'gear owned'],
     ['an unknown source', s => withGear(s, { owned: [item({ source: 'bootShop' })] }), 'gear owned'],
     ['an item owned twice', s => withGear(s, { owned: [item(), item({ source: 'leagueTitle' })] }), 'gear owned twice'],
     ['an unknown key on an owned item', s => withGear(s, { owned: [item({ wornBy: 'p1' })] }), 'gear owned'],
-    ['an unknown gear id worn', s => withGear(s, { owned: [item()], worn: { kevsLastPair: wearer(s) } }), 'gear worn'],
+    ['an unknown gear id worn', s => withGear(s, { owned: [item()], worn: { mysteryBoots: wearer(s) } }), 'gear worn'],
     ['a worn item that is not owned', s => withGear(s, { owned: [item()], worn: { whiteBoots: wearer(s) } }), 'gear worn not owned'],
     ['a wearer not in the squad', s => withGear(s, { owned: [item()], worn: { nogginBucket: { ...wearer(s), playerId: 'nobody' } } }), 'gear wearer'],
     ['a wearer who is an Academy junior waiting to be signed', s => {

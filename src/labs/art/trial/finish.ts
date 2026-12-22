@@ -7,6 +7,8 @@ import { CENTRE } from '../../../art/prototype/player';
 import { MID_X } from '../../../match/core/field';
 import type { PitchPicture } from './pose';
 import type { Sight } from './sight';
+import { tryDivePose, tryDiveLift } from './tryDive';
+export { TRY_LANDING, tryDiveTravel } from './tryDive';
 
 const CHEER_START = 20;
 const CHEER_END = 29;
@@ -40,15 +42,21 @@ export class CornerView {
 
 /** Only the awarded scorer gets this sequence. A held-up carrier or a dive
  * in open play keeps the action supplied by the game. No looking ahead. */
-export function finishPicture(p: PitchPicture, player: PlayerSnap, s: Snapshot, screenDir = 1): PitchPicture {
+export function finishPicture(
+  p: PitchPicture, player: PlayerSnap, s: Snapshot, screenDir = 1, reduced = false, visualTime = s.tick,
+): PitchPicture {
   if (player.tryTick === undefined || s.phase?.kind !== 'try' || !p.possession) return p;
   const age = s.tick - player.tryTick;
   if (age < 0 || s.ball.holder?.side !== player.side || s.ball.holder.slot !== player.slot) return p;
   // A chip regathered in goal can leave the catcher looking across
   // the field. His slide follows the try line he has actually crossed.
   const left = (player.x < MID_X ? -1 : 1) * screenDir < 0;
+  const reducedDive = reduced ? { reducedDive: true as const } : undefined;
   if (age < CHEER_START && (p.action === 'dive' || p.action === 'tryRise')) {
-    if (age > 2) return { ...p, left, scoreAge: age };
+    // Half ticks make the launch legible between snapshots and bound texture reuse.
+    const sample = Math.floor((visualTime - player.tryTick) * 2) / 2;
+    const scoreAge = reduced ? age : Math.max(0, age - 1, Math.min(age, sample));
+    if (scoreAge >= (reduced ? 3 : 2)) return { ...p, ...reducedDive, left, scoreAge, lift: reduced ? 0 : tryDiveLift(scoreAge) };
     // A cold seek has the runner's final distance and the recorded take.
     // Start in that grip, even when there was no stride between the two.
     const beat = player.odometer === undefined ? -1 : Math.floor((player.odometer / STRIDE_METRES + player.slot * .37) * 12) % 12;
@@ -56,14 +64,16 @@ export function finishPicture(p: PitchPicture, player: PlayerSnap, s: Snapshot, 
     const high = since >= 0 && since <= 5 && player.aerialCatchTick === player.caughtTick;
     const taking = since >= 0 && since <= 3;
     const frame = Math.max(0, since - 1);
-    return { ...p, left: age === 0 ? p.left : left, scoreAge: age, scoreEntry: {
+    return { ...p, ...reducedDive, left: scoreAge === 0 ? p.left : left, scoreAge, scoreEntry: {
       beat, action: high ? 'airCatch' : taking ? 'catch' : 'carry',
       frame: high ? frame : taking ? Math.floor(frame * 5 / 3) : 0,
-      turn: age > 0 && left !== p.left,
+      turn: scoreAge > 0 && left !== p.left,
     } };
   }
   if (age >= CHEER_START && isCheer(p.action)) {
-    return { ...p, left, scoreAge: Math.min(age, CHEER_START + CHEER_END), lift: 0 };
+    // Half ticks here too: the reaction plays slowed down, close in (#1568).
+    const sample = reduced ? age : Math.max(CHEER_START, Math.min(age, Math.floor((visualTime - player.tryTick) * 2) / 2));
+    return { ...p, ...reducedDive, left, scoreAge: Math.min(sample, CHEER_START + CHEER_END), lift: 0 };
   }
   return p;
 }
@@ -86,13 +96,13 @@ const reach: readonly P[] = [
   [99, 119], [89, 110],
 ];
 
-/** The game supplies the knee and boot poses, including the actual slide.
- * Match both seams exactly. The scorer is still down on the first rise
- * tick and has already tucked the oval at the first celebration tick. */
+/** Keep the recorded handoff into the existing celebrations. Reduced motion
+ * uses the original compact grounding and rise over the simulation pose. */
 export function finishPose(a: ChibiLook, p: PitchPicture, q: CarryPose, entry?: CarryPose): CarryPose {
   const age = p.scoreAge!;
   const upright = stance(a, false, p.facing);
   if (age >= 19) return age > CHEER_START ? celebrate(upright, p, age - CHEER_START) : upright;
+  if (!p.reducedDive) return tryDivePose(age, upright, p.facing === 'back', entry, p.scoreEntry?.turn);
   if (age === 0) return entry ?? upright;
   const start = entry ?? upright;
   if (entry && p.scoreEntry?.turn) start.centre[0] = 8 * CENTRE - start.centre[0];
@@ -194,7 +204,7 @@ const posedCheer = {
   ],
 } satisfies Record<Cheer, readonly CheerBeat[]>;
 
-function isCheer(action: PitchPicture['action']): action is Cheer {
+export function isCheer(action: PitchPicture['action']): action is Cheer {
   return Object.prototype.hasOwnProperty.call(posedCheer, action);
 }
 

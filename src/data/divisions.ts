@@ -7,7 +7,7 @@ import type { Player, Position, RivalClub } from '../core/state';
 import { difficultyMultipliers, type Difficulty } from '../config';
 import { generatePlayer, generatePlayerAround, POSITIONS } from './player';
 import { createCompetitionInstance, competitionFixtureId, type CompetitionDefinition, type CompetitionInstance } from './competition';
-import { generateRivalSquad, hashString, rivalSquadSeed, squadStrength } from '../systems/rivals';
+import { generateRivalSquad, hashString, rivalSquadSeed, squadStrength, withGoldStar } from '../systems/rivals';
 import { admitOpeningSquad, AI_OPENING_CASH, freshCapAccount, publishedCap, tierCap, tierForRank, type CapAccount } from '../systems/cap';
 import { BIG_THREE_CAP, BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from '../content/career/bigThree';
 import { LINEUP_SLOTS } from '../systems/lineup';
@@ -220,7 +220,9 @@ export function createDivisionWorld(
       generateRivalSquad({ id: identity.id, strength: target }, rivalSquadSeed(streamSeed(seed, profile.id, 'rivals'), identity.id),
         ...(big ? [BIG_THREE_SQUAD_SIZE] : [])), big ? publishedCap(capAccount) : tierCap(tier), 1);
     if (!players) throw new Error(`Opening squad for ${identity.id} does not fit the ${tier} cap`);
-    clubs.push({ id: identity.id, name: opening?.clubNames[identity.id] ?? identity.name, colors: [...identity.colors], strength: squadStrength(players), squad: players.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
+    // A dealt squad gets its Gold star here, as a generated one does (Specials, #1584).
+    const dealt = withGoldStar(players, { id: identity.id, strength: squadStrength(players) });
+    clubs.push({ id: identity.id, name: opening?.clubNames[identity.id] ?? identity.name, colors: [...identity.colors], strength: squadStrength(dealt), squad: dealt.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
   }
   const schedule = buildDivisionSchedule(profile, pack, 1,
     Object.fromEntries(profile.divisions.map(d => [d.id, d.entrants.map(e => e.clubId)])), seed);

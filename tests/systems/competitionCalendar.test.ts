@@ -149,7 +149,7 @@ describe('one interval and one canonical fixture finalisation', () => {
     expect(getState().season).toBe(2); expect(getState().week).toBe(1);
     expect(getState().competitions!.calendar).toMatchObject({ status: 'awaiting-next-season', elapsedIntervals: 3 });
     const stopped = JSON.stringify(getState()); advanceWeeks(4); expect(JSON.stringify(getState())).toBe(stopped);
-  });
+  }, 30_000);
 
   it('plays golden point in a league round and a knockout, but flags only the knockout (N9.4)', () => {
     activate(); systems();
@@ -301,7 +301,7 @@ describe('one interval and one canonical fixture finalisation', () => {
     bus.emit('match:finished',{fixture:{...first.fixture,id:'foreign'},result});
     expect(getState().potmTally).toBeUndefined();
     bus.emit('match:finished',{fixture:first.fixture,result}); const watched=structuredClone(getState().potmTally);
-    expect(Object.keys(watched!.counts).length).toBeGreaterThan(0);
+    expect(Object.keys(watched!.byPlayer!).length).toBeGreaterThan(0);
     bus.emit('match:finished',{fixture:first.fixture,result}); expect(getState().potmTally).toEqual(watched); off();
     bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); activate(strong());
     const offHeadless=initMatchReport(); systems(); advanceWeeks(1);

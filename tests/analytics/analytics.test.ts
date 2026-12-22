@@ -380,11 +380,14 @@ describe('the SDK stays out of the first load (static guard)', () => {
     }
   });
 
-  it('main.ts starts analytics only after the title screen', () => {
+  it('main.ts starts error reporting once the title is up, and analytics only after it is done', () => {
     const main = src.find(([p]) => p === 'src/main.ts')![1];
-    const title = main.indexOf('await showTitleFlow(');
-    expect(title).toBeGreaterThan(0);
-    expect(main.indexOf('startAnalytics(')).toBeGreaterThan(title);
+    const shown = main.indexOf('showTitleFlow(uiRoot)');
+    const title = main.indexOf('await firstTitle');
+    expect(shown).toBeGreaterThan(0);
+    expect(main.indexOf('void startErrorReporting(')).toBeGreaterThan(shown);
+    expect(main.indexOf('void startErrorReporting(')).toBeLessThan(title);
+    expect(main.indexOf('void startAnalytics(')).toBeGreaterThan(title);
     expect(main.indexOf('initGameAnalytics(')).toBeGreaterThan(title);
   });
 });

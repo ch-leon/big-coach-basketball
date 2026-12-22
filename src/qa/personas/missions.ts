@@ -93,7 +93,7 @@ export interface MissionSeasonStats {
   failures: string[];
 }
 
-const perMission = <T>(make: () => T): Record<MissionId, T> => ({ roundabout: make(), bushBus: make(), longLunch: make(), showAndTell: make() });
+const perMission = <T>(make: () => T): Record<MissionId, T> => ({ roundabout: make(), bushBus: make(), longLunch: make(), showAndTell: make(), kevSession: make() });
 
 export function emptyMissionStats(smarts = 0): MissionSeasonStats {
   return {

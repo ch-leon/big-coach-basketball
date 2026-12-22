@@ -20,7 +20,8 @@
 import { showCardWeekPlay } from '../league/cardWeekPlay';
 import type { Side, SimEvent } from '../core/snapshot';
 import { TRAITS } from '../../data/traits';
-import type { MatchEvent, MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
+import type { MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
+import { matchActorIdentity, matchActors, matchSideActors } from '../../sim/matchActors';
 import { CALL_LABEL, callIsPenalty, isCoachCall } from '../league/calls';
 import { PLAYS, POSTS_CHARGE_PLAY, playOfDetail, playShortTitle } from '../league/plays';
 import type { Play } from '../../data/plays';
@@ -205,7 +206,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'advantage-over:tackle-zero': ['Tackle zero. Full set for {team}.', '{team} start on tackle zero.', 'Tackle zero for {team}.'],
   'penalty:recalled': ['No advantage. Back for the penalty.', 'We’ll come back for the offside.', '{other} go back to the penalty mark.'],
   'penalty:offside': ['Penalty to {other} — offside.', 'Offside! {player} gives away a penalty.', 'The ref pings {team} for offside.'],
-  scuffle: ['Handbags! They’ve got hold of each other.', 'The jumpers are stretching here!', 'The ref’s got a pair to sort out.'],
+  scuffle: ['Biff! They’ve got hold of each other.', 'The jumpers are stretching here!', 'The ref’s got a pair to sort out.'],
   'scuffle-win': ['{player} gets the better of it!', 'The {team} bench is on its feet!', '{team} get a boost from {player}.'],
   'scuffle-draw': ['Nothing in that one. The ref steps in.', 'The ref pulls them apart. Honours even.', 'Call it a draw. The ref’s had enough.'],
   'penalty:scuffle': ['Penalty! {player} started it.', 'Penalty to {other} for the scuffle.', 'The ref picks out {player} for starting it.'],
@@ -243,16 +244,65 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'coach-call:play': ['{team} coach calls {play}.', 'From the {team} box: {play}.', 'A play from the box: {play}.'],
   'set-play': ['{player} calls {play}.', '{team} go to {play}.', 'Here comes {play}.'],
   'play-breaks-down': ['It breaks down: {player} tucks it.', 'Nobody there: {play} breaks down.', '{play} goes wrong for {team}.'],
-  // Specials (specials.md): the coach sends for his man's own move, and it pays off. One special yet: Posts charge.
+  // Specials (specials.md): the coach sends for his man's own move, and it pays off. Posts charge by default; Flat chat its own.
   'coach-call:special': [
     `{team} coach wants the ${POSTS_CHARGE_PLAY.name}.`,
     `From the {team} box: ${POSTS_CHARGE_PLAY.name}.`,
     'The {team} box sends for the big fella.',
   ],
+  'coach-call:special:flat-chat': [
+    'From the {team} box: Flat chat.',
+    '{team} box: find the quick fella.',
+    'The {team} box says: find the flyer.',
+  ],
+  'coach-call:special:big-one': [
+    'From the {team} box: The big one.',
+    '{team} box: give the boot the last.',
+    'The {team} box wants it kicked long and high.',
+  ],
+  'coach-call:special:line-him-up': [
+    'From the {team} box: Line him up.',
+    '{team} box: pick a man and wait.',
+    'The {team} box wants a big hit.',
+  ],
+  // A paid-off special names no move (the call-paid event carries only the call); the moment before it did.
   'call-paid:special': [
-    `The ${POSTS_CHARGE_PLAY.name} pays off for {team}.`,
-    `That's what the box wanted: ${POSTS_CHARGE_PLAY.name}.`,
-    `{team} get their ${POSTS_CHARGE_PLAY.name}. It came off.`,
+    'That\'s what the box wanted.',
+    '{team} called it, and it came off.',
+    'The special pays off for {team}.',
+  ],
+  // Flat chat fired (its card), and came off: his line break, a long carry or his try.
+  'special:flat-chat': [
+    '{player} goes flat chat!',
+    'Fresh legs for {player}. Flat chat!',
+    '{player} has found another gear.',
+  ],
+  'special-success:flat-chat': [
+    '{player}\'s Flat chat comes off!',
+    'Flat chat, and {player} is gone!',
+    'Nobody is catching {player} today.',
+  ],
+  // The big one fired (its card), and came off: touch deep, a long gain, a drop-out or the ball won back.
+  'special:big-one': [
+    '{player} lines up the big one!',
+    'Last tackle, and it\'s {player}\'s kick.',
+    '{player} wants this one.',
+  ],
+  'special-success:big-one': [
+    '{player}\'s big one comes off!',
+    'What a kick from {player}!',
+    '{player} has turned the paddock around.',
+  ],
+  // Line him up fired (its card), and came off: a big hit of his.
+  'special:line-him-up': [
+    '{player} lines them up!',
+    '{player} has picked his man.',
+    '{player} is lining up the big hit.',
+  ],
+  'special-success:line-him-up': [
+    '{player} lines him up!',
+    'Squared up and dropped by {player}!',
+    '{player} lines him up and puts him down!',
   ],
   'signature-play': [
     `{player} calls ${POSTS_CHARGE_PLAY.name}!`,
@@ -316,7 +366,8 @@ const ENDS_KICK: ReadonlySet<string> = new Set([
 /** Lines that matter: a try, a sin bin, a clean break, a penalty, a kick that wins it, the whistles. The strip holds one a moment before any other line replaces it. */
 const IMPORTANT_KEYS: ReadonlySet<string> = new Set([
   'scrum-win:steal',
-  'signature-play', 'signature-success',
+  'signature-play', 'signature-success', 'special:flat-chat', 'special-success:flat-chat',
+  'special:big-one', 'special-success:big-one', 'special:line-him-up', 'special-success:line-him-up',
   'try', 'try:bonus', 'line-break', 'fresh-impact:carry', 'fresh-impact:tackle', '40-20', 'field-goal:good', 'held-up', 'goal-line-stand', 'dead-ball:forced', 'tackle:ankle-tap', 'tackle:try-saver', 'penalty', 'penalty:offside', 'penalty:high', 'penalty:recalled',
   'scuffle', 'scuffle-win', 'scuffle-draw', 'penalty:scuffle', 'sin-bin:scuffle',
   'sin-bin', 'sin-bin:high', 'sin-bin:professional', 'sin-bin:repeat', 'sin-bin:offside', 'chase',
@@ -436,11 +487,17 @@ export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record
       return `penalty-choice:${d === 'goal' || d === 'touch' ? d : 'tap'}`;
     case 'coach-call':
       if (d?.startsWith('set-play:')) return 'coach-call:play';
-      if (d?.startsWith('special:')) return 'coach-call:special';
+      if (d?.startsWith('special:')) return LINES[`coach-call:${d}`] ? `coach-call:${d}` : 'coach-call:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
     case 'call-paid':
       if (d === 'special') return 'call-paid:special';
       return isCoachCall(d) && callIsPenalty(d) ? `${e.kind}:penalty` : e.kind;
+    case 'special':
+    case 'special-success': {
+      // `flat-chat` or `flat-chat:coach`: the special's own lines.
+      const id = d?.split(':')[0];
+      return id && LINES[`${e.kind}:${id}`] ? `${e.kind}:${id}` : e.kind;
+    }
     case 'try':
       return d === 'bonus' ? 'try:bonus' : 'try';
     case 'conversion':
@@ -563,7 +620,7 @@ export class Commentator {
   private readonly memo = {
     score: { home: 0, away: 0 } as Record<Side, number>,
     hasLed: { home: false, away: false } as Record<Side, boolean>,
-    tries: new Map<string, number>(),
+    tries: { home: new Map<string, number>(), away: new Map<string, number>() },
     run: { side: null as Side | null, n: 0 },
     scoredAt: { home: null as number | null, away: null as number | null },
     spellSaid: { home: false, away: false },
@@ -571,6 +628,7 @@ export class Commentator {
     close: null as { margin: number; minute: number } | null,
     minute: NaN,
   };
+  private readonly tryActors: Record<Side, ReturnType<typeof matchSideActors>>;
   private readonly knockout: boolean;
   private readonly matchMinutes: number;
 
@@ -581,6 +639,7 @@ export class Commentator {
     /** `knockout`: a final (finals lines; golden point is the sim's, not this); `matchMinutes`: its length, for "n to play". */
     opts: { knockout?: boolean; matchMinutes?: number } = {},
   ) {
+    this.tryActors = { home: matchSideActors(sheets?.home), away: matchSideActors(sheets?.away) };
     this.knockout = !!opts.knockout;
     this.matchMinutes = opts.matchMinutes ?? 2 * NINES.halfMinutes;
     this.plans = { home: { ...(sheets?.home.tactics ?? DEFAULT_TACTICS) }, away: { ...(sheets?.away.tactics ?? DEFAULT_TACTICS) } };
@@ -681,15 +740,19 @@ export class Commentator {
     // A try: its scorer's count, and the run of tries one side has put together.
     let tryLine: string | null = null;
     if (e.kind === 'try' && e.side) {
-      const n = e.player ? (m.tries.set(`${e.side}:${e.player}`, (m.tries.get(`${e.side}:${e.player}`) ?? 0) + 1), m.tries.get(`${e.side}:${e.player}`)!) : 0;
+      const actor = this.tryActors[e.side](e);
+      const tries = m.tries[e.side];
+      const n = actor ? (tries.get(actor.key) ?? 0) + 1 : 0;
+      if (actor) tries.set(actor.key, n);
       m.run = m.run.side === e.side ? { side: e.side, n: m.run.n + 1 } : { side: e.side, n: 1 };
       const team = this.words[e.side];
-      if (n >= 4) tryLine = 'memory:many-tries';
-      else if (n === 3) tryLine = 'memory:hat-trick';
+      const player = actor?.player;
+      if (player && n >= 4) tryLine = 'memory:many-tries';
+      else if (player && n === 3) tryLine = 'memory:hat-trick';
       else if (lead) tryLine = null;
-      else if (n === 2) tryLine = 'memory:second-try';
+      else if (player && n === 2) tryLine = 'memory:second-try';
       else if (m.run.n >= 2) tryLine = 'memory:in-a-row';
-      if (tryLine) return say(tryLine, { ...(e.player ? { player: e.player } : {}), team, n: countWord(tryLine === 'memory:in-a-row' ? m.run.n : n) });
+      if (tryLine) return say(tryLine, { ...(player ? { player } : {}), team, n: countWord(tryLine === 'memory:in-a-row' ? m.run.n : n) });
     }
     if (lead) {
       const key = this.knockout ? 'memory:lead-final' : lead.back ? 'memory:back-in-front' : 'memory:take-lead';
@@ -864,15 +927,25 @@ export class Commentator {
  * log) so a match always reads the same. First lines first: the report shows as
  * many as fit its card.
  */
-export function summaryLines(result: MatchResult, home: { id: string; name: string }, away: { id: string; name: string }): string[] {
+export function summaryLines(result: MatchResult, home: { id: string; name: string }, away: { id: string; name: string },
+  sheets?: Readonly<Record<Side, TeamSheet>>): string[] {
   const seed = ((result.homeScore + 1) * 73856093) ^ ((result.awayScore + 1) * 19349663) ^ result.events.length;
   const c = new Commentator(seed, { home: home.name, away: away.name });
   const golden = result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
   const out = [c.fullTime({ home: result.homeScore, away: result.awayScore }, golden)];
-  const tries = result.events.filter((e: MatchEvent) => e.kind === 'try');
-  const byPlayer = new Map<string, number>();
-  for (const t of tries) if (t.player) byPlayer.set(t.player, (byPlayer.get(t.player) ?? 0) + 1);
-  const [top, most] = [...byPlayer].reduce<[string, number]>((a, b) => (b[1] > a[1] ? b : a), ['', 0]);
+  const tries = result.events.filter((e) => e.kind === 'try');
+  const actors = sheets && new Map([[home.id, matchActors(sheets.home)], [away.id, matchActors(sheets.away)]]);
+  const byPlayer = new Map<string, { player: string; count: number }>();
+  for (const t of tries) {
+    if (t.teamId !== home.id && t.teamId !== away.id) continue;
+    const actor = matchActorIdentity(t, actors?.get(t.teamId));
+    if (!actor?.player) continue;
+    const key = JSON.stringify([t.teamId, actor.key]);
+    const entry = byPlayer.get(key) ?? { player: actor.player, count: 0 };
+    entry.count++;
+    byPlayer.set(key, entry);
+  }
+  const { player: top, count: most } = [...byPlayer.values()].reduce((a, b) => b.count > a.count ? b : a, { player: '', count: 0 });
   const th = tries.filter((t) => t.teamId === home.id).length;
   const ta = tries.length - th;
   const pick = (key: string, f: LineFill): string | null => fillLine(LINES[key]![variantIndex(LINES[key]!.length, seed, key, 0, 0)]!, f);

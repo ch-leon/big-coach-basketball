@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { migrateState } from '../../src/core/save';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { MATCH_ACTIVE_CLASS } from '../../src/ui/screens/matchOverlay';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { getState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -88,6 +89,9 @@ it('changes the named subject before reviewing a different mentor’s offer', as
 });
 
 it('records the first verified match once, including report and player history after reload', async () => {
+  // Revision 41's gas moved Toby's seeded offload in this trial; the test is about the evidence, so it plays on
+  // the original gas and defensive line (no goal-line hold, no quick play-the-ball edge).
+  onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0 }));
   await drawLesson();
   startLesson();
   playSlot();

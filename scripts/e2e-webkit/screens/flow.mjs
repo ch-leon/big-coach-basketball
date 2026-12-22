@@ -167,7 +167,8 @@ export async function runFlow(browser, { w: W, h: H, text }) {
     const out = /^v .+ · (home|away)$/.test(sub) ? [] : [`PLAY WEEK's line reads "${sub}"`];
     out.push(...await page.evaluate(() => {
       const s = document.querySelector('[data-hud="next"]');
-      return s && s.scrollWidth > s.clientWidth + 1 ? ['the next-match line is cut off'] : [];
+      return s && (s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1)
+        ? ['the next-match line is cut off'] : [];
     }));
     await page.evaluate(() => window.__nrlShowCard('fanDay'));
     await page.waitForSelector('[data-hud="decisions"]');

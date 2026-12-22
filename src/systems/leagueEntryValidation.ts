@@ -110,13 +110,16 @@ interface LeagueStateProblem { reason: 'invalid' | 'unsupported'; message: strin
 const admissions = new WeakMap<GameState, {runningCamp: RunningCamp | undefined; runningChallenge: IndividualChallengeRecord | undefined; runtime: string; problem: LeagueStateProblem | null}>();
 
 /** Strict admission of an already marked League save. Does not select a pack,
- * install the state, recover prototypes or grant entry to a storage namespace. */
-export function leagueCareerStateProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): LeagueStateProblem | null {
+ * install the state, recover prototypes or grant entry to a storage namespace.
+ * Notify the caller of the validated runtime only after a fresh successful pass. */
+export function leagueCareerStateProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord,
+  onFreshAdmission?: (runtime: string) => void): LeagueStateProblem | null {
   const runtime = leagueValidationRuntimeKey();
   const seen = admissions.get(state);
   if (seen && seen.runningCamp === runningCamp && seen.runningChallenge === runningChallenge && seen.runtime === runtime) return seen.problem;
   const problem = admissionProblem(state, runningCamp, runningChallenge);
   admissions.set(state, {runningCamp, runningChallenge, runtime, problem});
+  if (!problem) onFreshAdmission?.(runtime);
   return problem;
 }
 

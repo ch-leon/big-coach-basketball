@@ -94,10 +94,9 @@ these boundaries; neither is a prerequisite or implemented by this contract.
   and page-lifecycle helpers. `src/commercial/entitlements.ts` accesses browser
   storage and exposes a dev-only window hook. Do not describe all core/commercial
   modules as DOM-free or all persistence as already routed through one adapter.
-- `src/world/placement.ts` mixes pure placement validation, money/state operations,
-  a scene registry and Phaser `PlacementController` glue. `src/systems/undo.ts`
-  imports its placement helpers, so that dependency is not fully separated.
-  Keep rules in the existing operations rather than copying them into screens.
+- `src/world/placement.ts` owns the placement controls, scene registry and player
+  build command. It and `src/systems/undo.ts` use the site validation and demolition
+  operations in `src/world/facilityOperations.ts`. Undo owns the open offer.
 - `src/match/view/livePlayback.ts` currently drives `LiveSim`, records events and
   publishes completion as well as drawing (§6.1). These are real orchestration
   responsibilities in a view module; drawing itself is never result authority.
@@ -222,7 +221,8 @@ src/
   vendor/phaser-slim.js    # the Phaser the production build ships (#400)
 scripts/
   e2e-season.mjs           # Chromium playthrough of a season (dumps the save corpus)
-  e2e-perf.mjs             # phone performance budget (perf-budget.json)
+  e2e-perf.mjs             # phone performance budget (perf-budget.json); --native: the app build's match playback
+  android-device-perf.mjs  # live-match frame times of the test APK on a USB Android phone (npm run device:perf)
   e2e-webkit.mjs           # WebKit layout/portrait checks; GROUPS maps sections to CI shards
   e2e-webkit/              # the sections, by shard: match/, text/, screens/, portrait/
                            #   (common.mjs: sizes, server, logging)
@@ -512,9 +512,10 @@ tick) lets a match killed mid-way resume within 2 seconds of match time; Save & 
 parks the match. Tap [**Resume match**](../src/ui/hud.ts) to continue. A held week is never written to the save.
 Export during a hold writes this week's week-start save plus the live-match record,
 never the half-ticked week, and refuses when that save is missing or from another week
-(`downloadSave`). Deleting the slot, starting a new game in it, or importing over it
-drops the record (`deleteSlot`, `main.ts`, `installImportedSave`), so the next game
-never resumes the old match.
+(`downloadSave`). Deleting the slot or starting a new game in it drops the record.
+A successful import installs the file's record or clears the slot's record when
+the file has no match. The outgoing career loses permission to write to that slot,
+including during a queued kick-off. The page keeps its slot lease until it exits.
 
 Live-match compatibility (#524) is separate from career `SAVE_VERSION`
 and the build SHA. `systems/matchEngineIdentity.ts` owns the explicit revision:
@@ -648,10 +649,12 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
   the surround, the manager (`char-idle-<dir>`, `char-walk-<dir>-<frame>`),
   `facility-<defId>-<level>` for levels 1–3, and decor. Boot paints only the placed
   facilities; any other is painted on first show (`ensureFacilityTexture`) or in idle
-  slices (`paintFacilitiesWhenIdle`).
-- Building (`src/world/placement.ts`, `buildFeedback.ts`, `ghostPreview.ts`, `buildFx.ts`):
-  rules and money for build, move and demolish live in `placement.ts`; the rest is
-  presentation (tinted ghost, scaffolding, pop-in), skipped under `prefers-reduced-motion`.
+  slices (`paintFacilitiesWhenIdle`). Grounds canvases are painted before Phaser
+  registers them. The floor keeps its canvas and updates the texture when paths change.
+- Building uses `src/world/placement.ts` for build, move and upgrade commands.
+  `src/world/facilityOperations.ts` handles footprint checks, demolition and refunds.
+  `buildFeedback.ts`, `ghostPreview.ts` and `buildFx.ts` handle the tinted ghost,
+  scaffolding and pop-in. The animations respect `prefers-reduced-motion`.
 - Grounds life (`src/world/groundsLife.ts` plans, `src/scenes/groundsLife.ts` draws):
   a capped, seeded cast of players, staff and fans walking the grounds. Presentation only.
 - Kits (`src/art/match/kit.ts`, `kitClash.ts`): `GameState.kit` registers with
@@ -685,7 +688,7 @@ CI (`.github/workflows/`):
 | `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group>` for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
 | `apk` | PRs touching the Android side only (`android/**`, `capacitor.config.ts`, the two Android workflows), `main` | Android test APK (`android-apk.yml`), plus an unsigned Play bundle check on PRs; publishes the release only from `main` or a manual run |
 | `aab` | manual run or a `vX.Y.Z` tag only | signed Play Store bundle (`android-aab.yml`), the `nrl-sim-play-aab` artifact |
-| [QA](../.github/workflows/qa.yml) `qa`, `career-agency`, `perf` | nightly and on demand | simulations and browser playthroughs, paired career checks and the [phone budget](../scripts/perf-budget.json) |
+| [QA](../.github/workflows/qa.yml) `qa`, `career-agency`, `perf` | nightly and on demand | simulations and browser playthroughs, paired career checks and the [phone budget](../scripts/perf-budget.json) (the web build, then the native app build's match playback) |
 
 `balance.yml` re-runs the standard balance plan on match-code changes to `main`;
 `pages.yml` deploys `main` to GitHub Pages; `deploy-dev.yml` deploys `main` to the

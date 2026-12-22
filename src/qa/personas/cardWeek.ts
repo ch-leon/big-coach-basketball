@@ -5,7 +5,7 @@ import { cardDefById, CARD_WEEK, WEEKLY_FATIGUE } from '../../data/cards';
 import { TRAITS } from '../../data/traits';
 import { overallRating } from '../../data/player';
 import {
-  cardFloor, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, playChosenCard,
+  cardFloor, firstCardTarget, cardHandView, cardOfferView, chooseCard, discardHeldCard, passPick, playChosenCard,
   preferredCardOffer, type CardFaceView,
 } from '../../systems/cardWeek';
 import { autoPickKeepingPlan, commitLineup, effectiveRating, isSelectable, placeAt, resolveLineup, LINEUP_SLOTS } from '../../systems/lineup';
@@ -78,7 +78,7 @@ function value(face: CardFaceView, state: GameState): number {
 }
 
 function targetFor(face: CardFaceView, state: GameState, useFirst: boolean): string | undefined {
-  if (!face.targets?.length) return undefined;
+  if (!face.targets?.length) return firstCardTarget(face);
   if (useFirst && !RECOVERY_CARDS.has(face.cardId)) return face.targets[0]?.playerId;
   const starters = new Set(openingLineup(state).starters.map(p => p?.id));
   const score = (t: typeof face.targets[number]): number => {

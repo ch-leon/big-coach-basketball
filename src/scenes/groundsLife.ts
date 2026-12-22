@@ -13,6 +13,7 @@ import { PITCH_COACH, PITCH_DRILL_LANES, PITCH_PASS_PAIR } from '../data/grounds
 import { depth } from '../world/iso';
 import { findPath, type PathNode, type WalkGrid } from '../world/path';
 import { bus } from '../core/events';
+import { advanceInProgress } from '../core/advance';
 import { getState, type Fixture, type GameState, type Player, type RivalClub } from '../core/state';
 import { getCurrentFixture } from '../systems/fixtures';
 import { awayPlayerIds } from '../systems/playerAvailability';
@@ -21,17 +22,17 @@ import { kitFromColors, type Kit } from '../art/match/kit';
 import { resolveKits } from '../art/match/kitClash';
 import type { StandCrowd } from '../art/grounds/clubPitch';
 import { drawBall } from '../art/match/props';
-import { toTexture } from '../art/pixel';
-import { CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W } from '../art/grounds/manager';
+import { paintGroundsTexture } from '../art/grounds/texture';
+import { CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W, CHAR_WALK_FRAMES, idleFigureFrame } from '../art/grounds/figure';
 import {
   LIFE_PROPS,
+  PERSON_FRAMES,
   lifePropTextures,
   personAtlas,
   personFrameName,
   personFrameX,
   personKey,
   personLook,
-  type PersonKind,
 } from '../art/grounds/people';
 import { lifePlayerLookKey, planLife, type Dir, type LifeAgent, type Stop } from '../world/groundsLife';
 import { groundsMatchWeek, type GroundsMatchWeek } from '../world/groundsMatchWeek';
@@ -54,7 +55,6 @@ interface Hooks {
 
 interface Live {
   agent: LifeAgent;
-  atlas: string;
   sprite: Phaser.GameObjects.Sprite;
   emote?: Phaser.GameObjects.Image | undefined;
   prop?: Phaser.GameObjects.Image | undefined;
@@ -62,7 +62,7 @@ interface Live {
   stopIdx: number;
   mode: 'act' | 'walk';
   path: PathNode[];
-  /** True foot position; the sprite is drawn at this plus the pose offset. */
+  /** True foot position, also used to place props. */
   px: number;
   py: number;
   cell: { x: number; y: number };
@@ -71,14 +71,13 @@ interface Live {
   clock: number;
 }
 
-const kindOf = (a: LifeAgent): PersonKind => a.role;
-
 export class GroundsLife {
   private live: Live[] = [];
   private atlases = new Set<string>();
   private usedAtlases = new Set<string>();
   private props = new Set<string>();
   private signature = '';
+  private refreshPending = false;
   private offs: (() => void)[] = [];
   private passers: Live[] = [];
   private passingBall: Phaser.GameObjects.Image;
@@ -86,15 +85,22 @@ export class GroundsLife {
   private occasion: GroundsOccasion;
   private occasionKey = '';
   private preview: GroundsMatchWeek | undefined;
+  private readonly motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
 
   constructor(private readonly h: Hooks) {
     this.ensureProps();
     this.occasion = new GroundsOccasion({ ...h, atlas: look => this.ensureAtlas(look) });
-    if (!h.scene.textures.exists(TRAINING_BALL)) toTexture(h.scene, TRAINING_BALL, drawBall());
+    if (!h.scene.textures.exists(TRAINING_BALL)) paintGroundsTexture(h.scene, TRAINING_BALL, drawBall());
     this.passingBall = h.scene.add.image(0, 0, TRAINING_BALL).setScale(0.55).setVisible(false);
     // Registered after GroundsScene's own handlers, so walk-grid blocking is up to date.
     this.offs.push(bus.on('facility:placed', () => this.refresh()));
-    this.offs.push(bus.on('state:changed', () => this.refresh()));
+    this.offs.push(bus.on('state:changed', () => {
+      // Fast-forward publishes several provisional lineups and fixtures. Keep
+      // animating the current cast, then paint the settled week once, outside
+      // the save task. A stopped run follows the same path as a completed one.
+      if (advanceInProgress()) this.refreshPending = true;
+      else if (!this.refreshPending) this.refresh();
+    }));
     this.refresh();
   }
 
@@ -144,6 +150,7 @@ export class GroundsLife {
   }
 
   private refresh(): void {
+    this.refreshPending = false;
     const s = getState();
     const away = awayPlayerIds(s);
     const fixture = getCurrentFixture(s, s.clubId);
@@ -213,7 +220,7 @@ export class GroundsLife {
   private ensureProps(): void {
     for (const { key, buf } of lifePropTextures()) {
       if (!this.h.scene.textures.exists(key)) {
-        toTexture(this.h.scene, key, buf);
+        paintGroundsTexture(this.h.scene, key, buf);
         this.props.add(key);
       }
     }
@@ -224,10 +231,9 @@ export class GroundsLife {
     const key = personKey(look);
     const tm = this.h.scene.textures;
     if (!tm.exists(key)) {
-      toTexture(this.h.scene, key, personAtlas(look));
-      const tex = tm.get(key);
+      const tex = paintGroundsTexture(this.h.scene, key, personAtlas(look));
       for (const dir of CHAR_DIRS) {
-        for (const f of [null, 0, 1, 2, 3]) tex.add(personFrameName(dir, f), 0, personFrameX(dir, f), 0, CHAR_W, CHAR_H);
+        for (const f of PERSON_FRAMES) tex.add(personFrameName(dir, f), 0, personFrameX(dir, f), 0, CHAR_W, CHAR_H);
       }
       this.atlases.add(key);
     }
@@ -240,13 +246,12 @@ export class GroundsLife {
   private spawn(agent: LifeAgent, kit: Kit): void {
     const { scene } = this.h;
     const first = agent.stops[0]!;
-    const atlas = this.ensureAtlas(personLook(kindOf(agent), agent.lookKey, kit));
+    const atlas = this.ensureAtlas(personLook(agent.role, agent.lookKey, kit));
     const w = this.h.cellToWorld(first.cell.x, first.cell.y);
     const sprite = scene.add.sprite(w.x, w.y + TILE_H / 2, atlas, personFrameName(first.face, null));
     sprite.setOrigin(0.5, (CHAR_FOOT_Y + 1) / CHAR_H);
     const live: Live = {
       agent,
-      atlas,
       sprite,
       stopIdx: 0,
       mode: 'act',
@@ -265,17 +270,22 @@ export class GroundsLife {
     this.live.push(live);
     if (first.kind === 'pass') this.passers.push(live);
     this.beginStop(live);
-    this.place(live);
+    this.place(live, !!this.motion?.matches);
   }
 
   update(deltaMs: number, timeMs: number): void {
+    if (this.refreshPending && !advanceInProgress()) this.refresh();
+    const reduced = !!this.motion?.matches;
     for (const l of this.live) {
-      l.clock += deltaMs;
-      if (l.mode === 'walk') this.stepWalk(l, deltaMs);
-      else this.stepAct(l, deltaMs);
-      this.place(l);
+      if (!reduced) {
+        l.clock += deltaMs;
+        if (l.mode === 'walk') this.stepWalk(l, deltaMs);
+        else this.stepAct(l, deltaMs);
+      }
+      this.place(l, reduced);
     }
-    this.updatePass(deltaMs);
+    if (reduced) this.passingBall.setVisible(false);
+    else this.updatePass(deltaMs);
     this.occasion.update(timeMs);
   }
 
@@ -382,31 +392,28 @@ export class GroundsLife {
     l.emote?.setVisible(true);
   }
 
-  /** Per-frame look: frame, bounce/limp/pose offsets and depth. */
-  private place(l: Live): void {
+  /** Draw the current animation cell at the route's existing foot position. */
+  private place(l: Live, reduced: boolean): void {
     const s = l.sprite;
-    const { mood } = l.agent;
+    const { mood, role } = l.agent;
     const stop = this.stop(l);
     const walking = l.mode === 'walk';
-    const step = Math.floor(l.clock / (mood.limp ? FRAME_MS * 2 : FRAME_MS)) % 4;
     const d = this.depthAt(l);
     let yOff = 0;
-    s.setAngle(0);
 
     if (walking) {
-      s.setFrame(personFrameName(l.dir, step));
-      if (mood.bounce && step % 2 === 1) yOff = -mood.bounce;
-      if (mood.limp) {
-        s.setAngle(step % 2 === 0 ? -5 : 4);
-        yOff = step % 2 === 0 ? 1 : 0;
-      }
+      const stepMs = mood.limp ? FRAME_MS * 2 : FRAME_MS - mood.bounce * 10;
+      const step = Math.floor(l.clock / stepMs) % CHAR_WALK_FRAMES;
+      s.setFrame(personFrameName(l.dir, reduced ? null : step));
     } else {
-      s.setFrame(personFrameName(l.dir, null));
-      const beat = Math.floor(l.clock / 450) % 2;
+      const working = stop.kind === 'lift' || stop.kind === 'pass' || stop.kind === 'cheer' ||
+        (stop.kind === 'drill' && mood.bounce > 0) || role === 'groundskeeper' ||
+        ((role === 'coach' || role === 'physio') && stop.kind === 'meet');
+      const frame = idleFigureFrame(l.clock, working, reduced);
+      s.setFrame(personFrameName(l.dir, frame));
       switch (stop.kind) {
         case 'lift':
-          yOff = beat ? 0 : 1;
-          l.prop?.setPosition(l.px, l.py - 22 - (beat ? 5 : 0)).setDepth(d + 0.1);
+          l.prop?.setPosition(l.px, l.py - (frame === 'work' ? 14 : 6)).setDepth(d + 0.1);
           break;
         case 'sit':
           yOff = 3;
@@ -418,13 +425,6 @@ export class GroundsLife {
           yOff = -(CHAR_FOOT_Y - CHAR_H / 2) - 4;
           l.bed?.setPosition(l.px, l.py - 2).setDepth(d - 0.1);
           break;
-        case 'cheer':
-          yOff = -Math.abs(Math.sin((l.clock + l.agent.phase * 900) / 190)) * 3;
-          break;
-        case 'drill':
-        case 'meet':
-          yOff = mood.bounce && beat ? -1 : 0;
-          break;
         default:
           break;
       }
@@ -432,7 +432,7 @@ export class GroundsLife {
 
     s.setPosition(l.px, l.py + yOff);
     s.setDepth(d);
-    l.emote?.setPosition(l.px, l.py - CHAR_H + 6 + (walking ? 0 : Math.min(0, yOff))).setDepth(d + 0.2);
+    l.emote?.setPosition(l.px, l.py - CHAR_H + 6 + Math.min(0, yOff)).setDepth(d + 0.2);
   }
 
   private depthAt(l: Live): number {

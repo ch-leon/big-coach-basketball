@@ -8,6 +8,8 @@
 // the week he is back for; and the Scout Office's and the Guide's lines.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as time from '../../../src/core/time';
+import * as advance from '../../../src/core/advance';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
 import { getState, loadState, newCardWeek, setState, type GameState, type MissionReceipt } from '../../../src/core/state';
@@ -109,6 +111,7 @@ afterEach(() => {
   clearTickHooks();
   bus.clear();
   __setStorage(null);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -141,6 +144,155 @@ describe('Season ▸ Events: the Missions (#1377)', () => {
     expect(screen()).toBeNull();
     expect(q('[data-mission-offer]')).toBeNull();
     expect(missionEventRows(getState())).toEqual([]);
+  });
+});
+
+describe('mission refreshes during an advance', () => {
+  function advancingFrames(multiWeek = true) {
+    let advancing = multiWeek;
+    vi.spyOn(advance, 'advanceInProgress').mockImplementation(() => advancing);
+    const frames = new Map<number, FrameRequestCallback>();
+    let frameId = 0;
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
+      frames.set(++frameId, draw);
+      return frameId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    return {
+      frames,
+      draw: () => {
+        const pending = [...frames.values()];
+        frames.clear();
+        pending.forEach(draw => draw(0));
+      },
+      end: () => {
+        advancing = false;
+        bus.emit('state:changed', getState());
+      },
+    };
+  }
+
+  it('paints the latest frame once, restores offer focus and flushes the final balance synchronously', () => {
+    install();
+    const run = advancingFrames();
+    const top = vi.fn(() => []);
+    openMissionsScreen(undefined, undefined, { key: 'events', label: 'Events', lead: () => [], top });
+    const original = offerCard('bushBus');
+    select('bushBus');
+    Object.defineProperty(document, 'activeElement', { value: original });
+    const focus = vi.spyOn(StubNode.prototype, 'focus');
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 9 } });
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 15 } });
+    bus.emit('league:fixtures-settled', { before: getState(), after: getState() });
+    expect(top).toHaveBeenCalledTimes(1);
+    expect(run.frames.size).toBe(1);
+    run.draw();
+    expect(top).toHaveBeenCalledTimes(2);
+    expect(offerCard('bushBus').querySelector('[data-mission-why]')!.textContent).toBe('Need 1 more Electrolytes.');
+    expect(focus.mock.contexts).toEqual([offerCard('bushBus')]);
+    expect(q('[data-mission-send="bushBus"]')!.disabled).toBe(true);
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 20 } });
+    run.end();
+    expect(run.frames.size).toBe(0);
+    expect(top).toHaveBeenCalledTimes(3);
+    expect(q('[data-mission-send="bushBus"]')!.disabled).toBe(false);
+    bus.emit('league:fixtures-settled', { before: getState(), after: getState() });
+    expect(top).toHaveBeenCalledTimes(3);
+  });
+
+  it('paints published Play Week results immediately and drops the queued intermediate frame', () => {
+    install();
+    const run = advancingFrames(false);
+    const before = getState();
+    const interval = vi.spyOn(time, 'leagueIntervalStart').mockReturnValue(before);
+    const top = vi.fn(() => []);
+    openMissionsScreen(undefined, undefined, { key: 'events', label: 'Events', lead: () => [], top });
+    setState({ clubLoop: { ...before.clubLoop, smarts: 9 } });
+    setState({ clubLoop: { ...getState().clubLoop, smarts: 15 } });
+    expect(top).toHaveBeenCalledTimes(1);
+    expect(run.frames.size).toBe(1);
+    interval.mockReturnValue(undefined);
+    bus.emit('league:fixtures-settled', { before, after: getState() });
+    expect(top).toHaveBeenCalledTimes(2);
+    expect(run.frames.size).toBe(0);
+    expect(offerCard('bushBus').querySelector('[data-mission-why]')!.textContent).toBe('Need 1 more Electrolytes.');
+  });
+
+  it('discards a pending paint and a late settlement notification on navigation', async () => {
+    install();
+    const run = advancingFrames();
+    const top = vi.fn(() => []);
+    openMissionsScreen(undefined, undefined, { key: 'events', label: 'Events', lead: () => [], top });
+    const competitions = getState().competitions!;
+    setState({ week: 7, competitions: { ...competitions,
+      calendar: { ...competitions.calendar!, elapsedIntervals: count() + 1 },
+    } });
+    const late = [...run.frames.values()][0]!;
+    bus.emit('week:advanced', { week: 7, season: getState().season });
+    open();
+    expect(run.frames.size).toBe(0);
+    late(0);
+    await Promise.resolve();
+    expect(top).toHaveBeenCalledTimes(1);
+    expect(run.frames.size).toBe(0);
+    expect(offerCard('roundabout').querySelector('[data-term-by]')!.words()).toContain('2 weeks left');
+  });
+
+  it('refreshes a stale Send action before opening a replacement offer with the same name', () => {
+    install();
+    advancingFrames();
+    open();
+    const send = select('roundabout');
+    const state = getState();
+    const missions = state.clubLoop.missions;
+    setState({
+      week: 7,
+      competitions: { ...state.competitions!, calendar: { ...state.competitions!.calendar!, elapsedIntervals: count() + 1 } },
+      clubLoop: { ...state.clubLoop, missions: { ...missions,
+        offers: [{ ...missions.offers[0]!, offeredAt: count() + 1, lapsesAfter: count() + 4 }],
+      } },
+    });
+    send.click();
+    expect(q('[data-mission-pick]')).toBeNull();
+    expect(offerCard('roundabout').querySelector('[data-term-by]')!.words()).toContain('4 weeks left');
+    send.click();
+    expect(q('[data-mission-pick]')).not.toBeNull();
+  });
+
+  it('refreshes a stale Call home action when the player away has changed', () => {
+    install();
+    open();
+    send('roundabout');
+    const player = ace();
+    pick(player.id);
+    confirm()!.querySelector('[data-mission-confirm]')!.click();
+    advancingFrames();
+    const before = q('[data-mission-call-home]')!;
+    const { clubLoop } = getState();
+    const replacement = reserve();
+    setState({ clubLoop: { ...clubLoop, missions: { ...clubLoop.missions,
+      out: { ...clubLoop.missions.out!, playerId: replacement.id, playerName: replacement.name },
+    } } });
+    before.click();
+    expect(q('[data-mission-call-dialog]')).toBeNull();
+    expect(q('[data-mission-away]')!.getAttribute('data-mission-away')).toBe(replacement.id);
+    q('[data-mission-call-home]')!.click();
+    expect(q('[data-mission-call-dialog]')!.words()).toContain(replacement.name);
+  });
+
+  it('responds to a hold change on settlement even when the game state is the same', () => {
+    install();
+    open();
+    const state = getState();
+    const original = offerCard('roundabout');
+    bus.emit('state:changed', state);
+    expect(offerCard('roundabout')).toBe(original);
+    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bus.emit('league:fixtures-settled', { before: state, after: state });
+    expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(true);
+    bytes.delete(liveMatchKey(1));
+    bus.emit('league:fixtures-settled', { before: state, after: state });
+    expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(false);
   });
 });
 

@@ -19,9 +19,8 @@ export async function runDifficulty(browser) {
     const record = { size: `${width}x${height}`, layouts: [], problems: [] };
     page.on('pageerror', (e) => record.problems.push(e.message));
     try {
+      // Each viewport starts in a fresh context with empty storage.
       await page.goto(BASE);
-      await page.evaluate(() => localStorage.clear());
-      await page.reload();
       for (const saved of [false, true]) {
         // Difficulty, its guidance and Start are the new club's third step (SuperCOOKED 14).
         await setupStep(page);

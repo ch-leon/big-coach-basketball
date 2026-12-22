@@ -1,13 +1,13 @@
 // src/art/match/fixtureArt.ts — everything a fixture's match scene paints for its
 // colours, painted in one go (N10.5): the stadium's background and foreground
-// layers and the crowd atlas (the players are drawn live, matchPlayers.ts). Pure and Phaser-free,
+// layers and the crowd's atlases (the players are drawn live, matchPlayers.ts). Pure and Phaser-free,
 // so the art worker (artWorker.ts) can paint the next fixture during the week and
 // MatchScene only uploads it (or finds it uploaded ahead). The same pixels as
 // painting them in the scene.
 import { PixelBuffer } from '../pixel';
 import type { Kit } from './kit';
 import { CLASSIC_GROUND, normalizeGround, paintBackground, paintForeground, type GroundLook } from './stadium';
-import { buildCrowdAtlas, crowdShirts, type CrowdAtlasFrame } from './crowd';
+import { buildCrowdAtlas, crowdShirts, type CrowdAtlasFrame, type CrowdView } from './crowd';
 
 /**
  * Largest texture edge of a layer's chunk (N10.5: was 1024). A ×4 phone in software GL
@@ -48,7 +48,8 @@ export interface FixtureArt {
   key: string;
   bg: LayerChunk[];
   fg: LayerChunk[];
-  crowd: AtlasPixels;
+  /** The spectators, by which way we see them: each stand layer draws from one. */
+  crowd: Record<CrowdView, AtlasPixels>;
 }
 
 /**
@@ -88,17 +89,18 @@ export function chunkLayer(prefix: string, cv: { buf: PixelBuffer; ox: number; o
 /** Paint a fixture's art (about 0.4 s headless, most of it the background). */
 export function paintFixtureArt(offsetX: number, kits: FixtureKits, ground: GroundLook = CLASSIC_GROUND): FixtureArt {
   const look = normalizeGround(ground);
+  const shirts = crowdShirts(kits.home, kits.away);
   return {
     key: fixtureArtKey(offsetX, kits, look),
     bg: chunkLayer('match-bg', paintBackground(offsetX, kits.home, kits.away, look)),
     fg: chunkLayer('match-fg', paintForeground(offsetX, kits.home, kits.away, look)),
-    crowd: buildCrowdAtlas(crowdShirts(kits.home, kits.away)),
+    crowd: { front: buildCrowdAtlas(shirts, 'front'), back: buildCrowdAtlas(shirts, 'back') },
   };
 }
 
-/** Every texture in the art: the layers' chunks, then the crowd atlas. */
+/** Every texture in the art: the layers' chunks, then the crowd's atlases. */
 export function fixtureArtPieces(art: FixtureArt): TexturePiece[] {
-  return [...art.bg, ...art.fg, art.crowd];
+  return [...art.bg, ...art.fg, art.crowd.front, art.crowd.back];
 }
 
 /** Every pixel buffer in the art, for a Worker's transfer list. */
@@ -114,5 +116,5 @@ export function reviveFixtureArt(raw: FixtureArt): FixtureArt {
   const buf = (b: PixelBuffer): PixelBuffer => new PixelBuffer(b.w, b.h, b.data);
   const layer = (l: LayerChunk[]): LayerChunk[] => l.map((c) => ({ name: c.name, buf: buf(c.buf), x: c.x, y: c.y }));
   const atlas = (a: AtlasPixels): AtlasPixels => ({ buf: buf(a.buf), frames: a.frames });
-  return { key: raw.key, bg: layer(raw.bg), fg: layer(raw.fg), crowd: atlas(raw.crowd) };
+  return { key: raw.key, bg: layer(raw.bg), fg: layer(raw.fg), crowd: { front: atlas(raw.crowd.front), back: atlas(raw.crowd.back) } };
 }

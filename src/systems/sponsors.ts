@@ -6,16 +6,17 @@
 // works the same way with previewSignDown. sponsorCommit.ts saves both through the
 // active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
 import type { Events } from '../core/events';
-import { getState, hasCareer, type CalendarSlot, type GameState } from '../core/state';
+import type { CalendarSlot, GameState } from '../core/state';
+import { getState, hasCareer } from '../core/stateStore';
 import { SPONSOR_RENEWAL_RATE } from '../data/economySinks';
 import type { FinanceTier } from '../data/financeRules';
-import { matchIncomeTier } from './matchIncome';
+import { matchIncomeTier } from './matchIncomeTier';
 import type { DrillId } from '../data/drills';
 import type { ClubCurrency } from '../data/facility';
 import { SIGN_DOWN_COPY, SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
 import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
 import { gearDef, type GearId } from '../data/gear';
-import { clubLoopOn, slotAfter } from './clubLoop';
+import { clubLoopOn, slotAfter } from './clubLoopRules';
 import { gearRewardNotices, grantGear } from './gear';
 import { sponsorQuestDone, sponsorQuestProgress, type SponsorQuestProgress } from './sponsorQuests';
 import { fmtSupporters, supporterCount, supporterMilestoneReached } from './supporters';

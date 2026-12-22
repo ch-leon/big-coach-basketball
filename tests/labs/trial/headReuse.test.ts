@@ -42,7 +42,9 @@ describe('optional trial head reuse', () => {
     expect(heads!.peakItems + cache.peakItems).toBeLessThanOrEqual(options.items);
     tiles.close(false);
     expect(tiles.report()).toMatchObject({ heads: { bytes: 0 }, cache: { bytes: 0 }, textures: 0 });
-    for (const [size, setting] of [[44, options], [88, DEFAULTS], [88, { ...options, direct: true }]] as const) {
+    for (const [size, setting] of [
+      [44, options], [88, DEFAULTS], [88, { ...options, direct: true }], [88, { ...options, bytes: options.bytes - 1 }],
+    ] as const) {
       const plain = new Tiles(scene().surface, size, setting);
       expect(plain.report().heads).toBeUndefined();
       plain.close(false);

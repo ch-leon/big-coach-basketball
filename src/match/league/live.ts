@@ -39,10 +39,11 @@ import { TICK_S, type MatchSim } from '../core/engine';
 import { speedOf } from '../core/body';
 import { CARRY_LIFT, flightAt, landed } from '../core/ball';
 import { BENCH } from './bench';
-import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
+import { GROUND_PICKUP_TICKS, INTERCEPT_TICKS, INTERCHANGE_EXIT_TICKS, QUICK_TAP_PICTURE_TICKS, REACT_SNAP_TICKS, type ClockSnap, type GroundPickupSnap, type PlayerSnap, type Snapshot } from '../core/snapshot';
 import type { Vec } from '../core/vec';
 import { clockText } from './rules';
 import { isSpecialsHold } from './calls';
+import type { MatchEventFrame } from './events';
 import { goalStrikeTick } from './goals';
 import { LIVE } from './live/knobs';
 import { LivePositioning } from './live/positioning';
@@ -228,10 +229,22 @@ export class LiveSim extends LivePositioning implements MatchSim {
   }
 
   // ── Snapshot ──────────────────────────────────────────────────────────────
+  get matchClock(): ClockSnap {
+    return { half: this.half, seconds: this.clockTicks * TICK_S, minute: Math.floor(this.matchSeconds / 60), siren: this.siren, finished: this.finished };
+  }
+
+  /** The headless recorder only reads the ball position and the match minute. */
+  eventFrame(): MatchEventFrame {
+    return { ball: this.ballPos(), clock: this.matchClock };
+  }
+
   snapshot(): Snapshot {
     const b = this.ball; const ph = this.phase;
+    const sold = this.soldDummy();
     const live = ph.kind === 'play' || ph.kind === 'tackle' || ph.kind === 'ruck';
     const scorer = ph.kind === 'try' ? this.players[ph.scorer] : undefined;
+    // A defender beaten on the way to the line still has to land and get up after the award (#1720).
+    const settling = live || ph.kind === 'try';
     // The kick-off flag can outlive its flight. Only the kick that opened
     // this play inherits the restart direction after the pending kick clears.
     const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
@@ -248,6 +261,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
         ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
       const step = p.visualStep;
+      const miss = p.visualMiss;
+      // The last few frames return to the moving player. Never cover a new assignment.
+      const showingMiss = settling && miss && this.tick - miss.tick < 24 && this.onField(p)
+        && p.subFor === null && !(b.kind === 'held' && this.players[b.by] === p)
+        && (this.locked(p) ? p.pose === 'tackled' && p.slide?.t0 === miss.tick : p.pose === 'run' || p.pose === 'idle');
       const stepping = live && step && this.tick < step.untilTick && this.onField(p) && (step.role === 'carrier'
         ? ph.kind === 'play' && b.kind === 'held' && this.players[b.by] === p && p.catchTick <= step.startedTick && !this.locked(p)
         : p.pose === 'tackled' && p.slide?.t0 === step.startedTick && p.lockUntil === step.untilTick);
@@ -269,7 +287,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
         who: p.key,
         poseUntil: p.poseUntil,
         caughtTick: p.catchTick,
+        ...(sold?.defender === p ? { dummyBite: { startedTick: sold.snap.startedTick, towardY: sold.snap.towardY } } : {}),
         ...(stepping ? { step: { ...step } } : {}),
+        ...(showingMiss ? { miss } : {}),
+        ...(settling && p.pose === 'down' && this.locked(p) && p.slide?.fall ? { fall: p.slide.fall } : {}),
         ...(kick ? { kick } : {}),
         // A shot at goal (#669): from his spot to the end of the conversion, for the routine and the tee.
         ...(ph.kind === 'conversion' && ph.readyAt > 0 && this.players[ph.kicker] === p
@@ -340,7 +361,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       label: `${this.names[this.attacking]} ball · ${state} · ${this.points.home}–${this.points.away} · ${clockText(this.half, this.clockTicks * TICK_S)}${this.siren && (kind === 'play' || kind === 'tackle' || kind === 'ruck') ? ' · siren' : ''} · ${legs}${short}`,
       events: this.events,
       ...(this.sixAgainTick === undefined ? {} : { sixAgainTick: this.sixAgainTick }),
-      clock: { half: this.half, seconds: this.clockTicks * TICK_S, minute: Math.floor(this.matchSeconds / 60), siren: this.siren, finished: this.finished },
+      clock: this.matchClock,
       score: { ...this.points },
       phase: { kind: ph.kind, since: this.phaseSince, ...(this.golden ? { golden: true } : {}) },
     };

@@ -10,8 +10,8 @@
 //     fixture (season, round, home, away). Finals are always under lights;
 //     regular rounds hash to roughly 45% day / 30% dusk / 25% night.
 //   • atmosphereGrade() — the colour grade for a weather × lighting pair: the
-//     multiply colour on the pitch ("pool") and far from it ("edge"), a grey
-//     haze (rain desaturation), and floodlight / stand glow strengths.
+//     multiply colours for the brightest parts of the pitch and the surrounds,
+//     grey rain haze, and floodlight / stand glow strengths.
 //   • buildLightmap() — a low-res RGB buffer over the stadium extent, sampled
 //     from lightAt(); the scene uploads it with LINEAR filtering and draws it
 //     with MULTIPLY blend above every world layer.
@@ -21,7 +21,7 @@
 //     (tinted at runtime).
 import { PixelBuffer, mix, noise2 } from '../pixel';
 import { isoUnproject } from './iso3d';
-import { stadiumWorldBounds, type WorldRect } from './stadium';
+import { FLOODLIGHT_TOWERS, stadiumWorldBounds, type WorldRect } from './stadium';
 import { FIELD_LONG, FIELD_WIDE } from '../../scenes/matchField';
 import { SEASON_ROUNDS } from '../../config';
 import type { WeatherKind } from '../../core/state';
@@ -68,7 +68,7 @@ export function lightingForFixture(fixture: FixtureKey | undefined, season = 1):
 export interface AtmosphereGrade {
   lighting: Lighting;
   weather: WeatherKind;
-  /** Multiply colour on the pitch (white = untouched). */
+  /** Multiply colour in the brightest areas on the pitch (white = untouched). */
   pool: number;
   /** Multiply colour far from the pitch (stands, trees, roof). */
   edge: number;
@@ -101,8 +101,8 @@ export function luma(c: number): number {
 
 const BASE: Record<Lighting, Omit<AtmosphereGrade, 'lighting' | 'weather' | 'haze'>> = {
   day: { pool: WHITE, edge: WHITE, falloff: 8, glow: 0, standGlow: 0, lampColor: 0xfff4d0 },
-  dusk: { pool: 0xffcfa2, edge: 0x6e5888, falloff: 7, glow: 0.65, standGlow: 0.5, lampColor: 0xffe2a8 },
-  night: { pool: 0xaeb9e4, edge: 0x1e2448, falloff: 5, glow: 1, standGlow: 0.9, lampColor: 0xfff2cc },
+  dusk: { pool: 0xffd2a7, edge: 0x826e94, falloff: 7, glow: 0.62, standGlow: 0.5, lampColor: 0xffdea5 },
+  night: { pool: 0xc1cde8, edge: 0x303e65, falloff: 5, glow: 1, standGlow: 0.9, lampColor: 0xe4efff },
 };
 
 /**
@@ -118,7 +118,9 @@ export function atmosphereGrade(weather: WeatherKind, lighting: Lighting): Atmos
     ...b,
     lighting,
     weather,
-    pool: mulColor(b.pool, RAIN_TINT),
+    // Floodlights still reach the wet pitch. Applying the full daylight rain
+    // tint on top of the night grade crushes the detail in dark strips.
+    pool: mulColor(b.pool, lighting === 'night' ? mix(RAIN_TINT, WHITE, 0.6) : RAIN_TINT),
     edge: mulColor(b.edge, mix(RAIN_TINT, 0x8a92a0, 0.5)),
     haze: { color: lighting === 'night' ? 0x4a5468 : 0x8e98a6, alpha: lighting === 'day' ? 0.16 : 0.12 },
     glow: Math.max(b.glow, 0.35),
@@ -135,11 +137,17 @@ function smoothstep(e0: number, e1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+// Aim each tower inward so its pool lands on the playing surface. Keep a broad
+// fill around midfield where the banks overlap, with a softer wash between them.
+const NIGHT_POOLS = FLOODLIGHT_TOWERS.map(({ gx, gy }) => ({
+  gx: gx * 0.54 + FIELD_LONG * 0.23,
+  gy: gy * 0.54 + FIELD_WIDE * 0.23,
+}));
+
 /**
  * Multiply colour at a world point. Distance is measured on the ground plane
  * (z = 0 unprojection), so raised structures — whose pixels unproject to points
- * further "behind" — fall off naturally toward the edge colour, while the pitch
- * sits in the pool.
+ * further "behind" — fall off naturally toward the edge colour.
  */
 export function lightAt(wx: number, wy: number, offsetX: number, g: AtmosphereGrade): number {
   if (g.pool === g.edge) return g.pool;
@@ -147,7 +155,28 @@ export function lightAt(wx: number, wy: number, offsetX: number, g: AtmosphereGr
   const dx = gx < 0 ? -gx : gx > FIELD_LONG ? gx - FIELD_LONG : 0;
   const dy = gy < 0 ? -gy : gy > FIELD_WIDE ? gy - FIELD_WIDE : 0;
   const d = Math.hypot(dx, dy);
-  return mix(g.pool, g.edge, smoothstep(0.5, g.falloff, d));
+  if (d >= g.falloff) return g.edge;
+
+  let pitch = g.pool;
+  let falloff = g.falloff;
+  if (g.lighting === 'dusk') {
+    // Low sun from the left, warming that end of the pitch and reaching further
+    // into its surrounds. The opposite end falls into the cooler sky fill.
+    const shade = smoothstep(-0.55, 0.56, gx / FIELD_LONG - gy / FIELD_WIDE);
+    pitch = mix(g.pool, mulColor(g.pool, 0xc2c9ed), shade);
+    falloff *= 1 - 0.24 * shade;
+  } else if (g.lighting === 'night') {
+    const mx = (gx - FIELD_LONG / 2) / 12;
+    const my = (gy - FIELD_WIDE / 2) / 9;
+    let lit = 1 - smoothstep(0.07, 1, mx * mx + my * my);
+    for (const pool of NIGHT_POOLS) {
+      const lx = (gx - pool.gx) / 13;
+      const ly = (gy - pool.gy) / 9;
+      lit = Math.max(lit, 1 - smoothstep(0.05, 1, lx * lx + ly * ly));
+    }
+    pitch = mix(mulColor(g.pool, 0xb5c1db), g.pool, lit);
+  }
+  return mix(pitch, g.edge, smoothstep(0.5, falloff, d));
 }
 
 export interface Lightmap {
@@ -181,7 +210,7 @@ const lightmaps = new Map<string, Lightmap>();
  * (matchArtAhead.ts), so the match's start only uploads one. Read-only: never write into it.
  */
 export function cachedLightmap(offsetX: number, g: AtmosphereGrade, scale = 8): Lightmap {
-  const key = `${offsetX}|${scale}|${g.pool}|${g.edge}|${g.falloff}`;
+  const key = `${offsetX}|${scale}|${g.lighting}|${g.pool}|${g.edge}|${g.falloff}`;
   let lm = lightmaps.get(key);
   if (lm) {
     lightmaps.delete(key);
@@ -240,7 +269,7 @@ export const RAIN_ANGLE = 90 + 18;
 
 // ── Textures (white; tinted per emitter) ─────────────────────────────────────
 
-/** Soft radial glow, alpha (1 - r)² — drawn additively, scaled up. */
+/** Soft radial glow with a bright core and a wide, faint halo. */
 export function drawGlow(size = 64): PixelBuffer {
   const b = new PixelBuffer(size, size);
   const c = (size - 1) / 2;
@@ -248,7 +277,9 @@ export function drawGlow(size = 64): PixelBuffer {
     for (let x = 0; x < size; x++) {
       const r = Math.hypot(x - c, y - c) / (size / 2);
       if (r >= 1) continue;
-      const a = (1 - r) * (1 - r);
+      const core = 1 - r;
+      const halo = 1 - r * r;
+      const a = 0.62 * core ** 3 + 0.38 * halo ** 2;
       const i = (y * size + x) * 4;
       b.data[i] = 255;
       b.data[i + 1] = 255;
@@ -264,36 +295,59 @@ export function drawGlow(size = 64): PixelBuffer {
  * particle draws three drops. Slope matches RAIN_ANGLE (≈1px left per 3px down).
  */
 export function drawRainStreaks(): PixelBuffer {
-  const b = new PixelBuffer(16, 18);
+  const b = new PixelBuffer(48, 44);
   const streak = (x0: number, y0: number, len: number, alpha: number): void => {
-    for (let i = 0; i < len; i++) b.set(x0 - Math.floor(i / 3), y0 + i, 0xffffff, alpha * (0.55 + (0.45 * i) / len));
+    for (let i = 0; i < len; i++) {
+      const x = x0 - i / 3;
+      const left = Math.floor(x);
+      const frac = x - left;
+      const a = alpha * (0.28 + (0.72 * i) / (len - 1));
+      b.set(left, y0 + i, 0xffffff, a * (1 - frac));
+      b.set(left + 1, y0 + i, 0xffffff, a * frac);
+    }
   };
-  streak(5, 0, 9, 0.9);
-  streak(14, 4, 12, 0.75);
-  streak(9, 10, 7, 0.65);
+  // Space the two faint drops away from the foreground streak so they
+  // blend with neighbouring particles instead of falling in tight triplets.
+  streak(5, 28, 11, 0.66);
+  streak(27, 9, 16, 1);
+  streak(46, 0, 8, 0.54);
   return b;
 }
 
-/** A 4×3 leaf / grass clipping / chip wrapper, outlined dark so it reads on grass. */
+/** Droplets around a flattened impact ring. The emitter spreads it across the turf. */
+export function drawRainSplash(): PixelBuffer {
+  const b = new PixelBuffer(11, 7);
+  b.set(2, 1, 0xffffff, 0.62);
+  b.set(8, 0, 0xffffff, 0.72);
+  b.set(5, 2, 0xffffff, 0.7);
+  b.set(3, 3, 0xffffff, 0.45);
+  b.set(7, 3, 0xffffff, 0.45);
+  b.line(0, 5, 2, 4, 0xffffff, 0.64);
+  b.line(8, 4, 10, 5, 0xffffff, 0.64);
+  b.line(2, 6, 8, 6, 0xffffff, 0.8);
+  b.set(5, 5, 0xffffff);
+  return b;
+}
+
+/** A pointed leaf, with a bright midrib and a darker underside. */
 export function drawLeaf(): PixelBuffer {
-  const b = new PixelBuffer(4, 3);
-  b.set(0, 0, 0xffffff);
-  b.set(1, 0, 0xffffff);
-  b.set(1, 1, 0xffffff);
-  b.set(2, 1, 0xffffff);
-  b.set(3, 2, 0xb0b0b0);
-  b.set(2, 2, 0x8a8a8a);
-  b.set(0, 1, 0x8a8a8a);
+  const b = new PixelBuffer(7, 4);
+  b.line(1, 0, 3, 0, 0xd0d0d0);
+  b.line(0, 1, 5, 1, 0xffffff);
+  b.line(1, 2, 5, 2, 0xa0a0a0);
+  b.line(2, 3, 3, 3, 0x777777);
+  b.set(6, 3, 0xa0a0a0);
   return b;
 }
 
-/** A long wind-gust streak (2px: bright core over a faint trail), fading at both ends. */
+/** A tapering gust with a lighter, shorter streak alongside its core. */
 export function drawGust(len = 40): PixelBuffer {
-  const b = new PixelBuffer(len, 2);
+  const b = new PixelBuffer(len, 5);
   for (let x = 0; x < len; x++) {
     const a = Math.sin((Math.PI * (x + 0.5)) / len);
     b.set(x, 0, 0xffffff, a);
-    b.set(x, 1, 0xffffff, a * 0.35);
+    b.set(x, 1, 0xffffff, a * 0.38);
+    b.set(x, 4, 0xffffff, a ** 5 * 0.32);
   }
   return b;
 }

@@ -1,0 +1,98 @@
+dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; }
+.biff .ground, .biff section { position:absolute; inset:0; width:100%; height:100% }
+.biff section { display:none }
+.biff[data-mode=intro] .intro, .biff[data-mode=fight] .match, .biff[data-mode=ready] .match, .biff[data-mode=result] .result { display:block }
+.biff button:focus-visible { outline:2px solid white }
+.biff .pick b { display:block; margin:.38em .2em .25em; font-size:1.35em; line-height:1.15; overflow-wrap:anywhere }
+.biff .pick small { color:var(--nrl-text-2); letter-spacing:.04em }
+.biff .caption b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.biff .pause:not([hidden]) { display:flex; flex-direction:column; align-items:center; justify-content:center; background:#05070df5; padding:3vh 5vw; text-align:center }
+.biff .pause p { font:600 clamp(13px,4vh,18px)/1.3 Inter,sans-serif; margin:.3em 0; text-transform:none }
+.biff .pause h2 { margin:0 0 .2em }
+.biff .pause button { margin-top:2vh }
+@media (pointer: coarse) { .biff .keys { display:none } }
+.biff * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
+.biff { --ink: var(--nrl-ink); --paper: var(--nrl-text); --gold: #ffcf34; --cyan: #55e9e4; --red: #ff7769; --unit: min(1vh, .62vw); --side: max(2.5vw, env(safe-area-inset-left), env(safe-area-inset-right)); --foot: max(4vh, env(safe-area-inset-bottom)) }
+.biff { margin: 0; background: var(--ink); color: var(--paper); font: 700 18px/1.1 oswald, Impact, sans-serif; text-transform: uppercase; overflow: hidden; overscroll-behavior: none }
+.biff .ground { image-rendering: pixelated }
+.biff button { border: 0; font: inherit; text-transform: uppercase; color: inherit; padding: 0; cursor: pointer; background: none; outline-offset: 3px; -webkit-appearance: none }
+.biff button:active { filter: brightness(1.2); translate: 0 2px }
+.biff h1, .biff .verdict, .biff .feedback { position: absolute; top: 4%; left: 50%; margin: 0; color: var(--paper); font: 400 calc(24 * var(--unit))/.96 'Archivo Black', sans-serif; letter-spacing: -.055em; transform: translateX(-50%) skew(-9deg) rotate(-4deg); -webkit-text-stroke: .08em var(--ink); paint-order: stroke fill; text-shadow: 0 .055em var(--nrl-accent), 0 .105em var(--ink), -.025em .085em var(--ink), .025em .085em var(--ink); white-space: nowrap }
+.biff h1 span { color: var(--nrl-accent); text-shadow: 0 .09em var(--ink) }
+.biff h1:before, .biff h1:after { content: ''; position: absolute; width: .43em; height: .45em; left: -.55em; top: .27em; background: var(--nrl-accent); clip-path: polygon(0 0,100% 46%,53% 46%,100% 100%,0 45%,43% 45%); transform: rotate(-9deg) }
+.biff h1:after { left: auto; right: -.55em; transform: scaleX(-1) rotate(-9deg) }
+.biff .pick { position: absolute; left: max(var(--side), 6%); top: 53%; width: clamp(148px, 23vw, 360px); transform: translateY(-50%); background: var(--nrl-panel); text-align: center; border-radius: 16px; border: 2px solid var(--nrl-ink); box-shadow: 0 4px #05070daa; padding: .65em 0 .9em; font-size: clamp(13px, calc(3.85 * var(--unit)), 27px) }
+.biff .pick canvas { display: block; margin: .55em auto 0; width: min(18vh, 44%); image-rendering: pixelated; border-radius: 12px; background: linear-gradient(155deg, var(--team) -70%, var(--nrl-raised) 75%); border-bottom: 3px solid var(--team) }
+.biff .pick.rival canvas { transform: scaleX(-1) }
+.biff .player { --team: var(--cyan) }
+.biff .rival { --team: var(--red) }
+.biff .pick.rival { left: auto; right: max(var(--side), 6%) }
+.biff .tag { background: var(--team); color: var(--nrl-navy); position: absolute; top: -.75em; left: 50%; padding: .29em 1em; transform: translateX(-50%); letter-spacing: .09em; border-radius: 6px; font-size: .89em }
+.biff footer { display: flex; gap: 13px; align-items: center; justify-content: center }
+.biff footer { position: absolute; bottom: calc(var(--foot) + 1.2vh); left: 0; right: 0 }
+.biff .primary, .biff [data-hb-skip] { background: var(--nrl-accent); color: var(--nrl-on-accent); min-height: 44px; font-size: clamp(21px, calc(5.4 * var(--unit)), 42px); padding: .52em 1.5em .56em; border: 2px solid var(--ink); border-radius: 10px; box-shadow: inset 0 2px #fff4, 0 4px var(--ink); letter-spacing: .05em }
+.biff [data-hb-skip] { background: var(--nrl-raised); color: var(--paper); padding-inline: 1em }
+.biff .hud { position: absolute; inset: max(2vh, env(safe-area-inset-top)) var(--side) auto; display: flex; justify-content: space-between; gap: 2vw; align-items: center }
+.biff .meter { flex: 1; min-width: 0; filter: drop-shadow(0 2px 0 #05070d80) }
+.biff .caption { font-size: clamp(21px, calc(5.6 * var(--unit)), 48px); display: flex; gap: .35em; align-items: center; margin: 0 .05em .13em; text-shadow: 0 2px var(--ink) }
+.biff .caption span { color: var(--team); font-size: .59em; letter-spacing: .05em }
+.biff .rival .caption { flex-direction: row-reverse }
+.biff .balance, .biff .legs { padding: 2px; background: var(--ink); height: clamp(13px, 4.5vh, 28px); border-radius: 4px }
+.biff .legs { height: clamp(8px, 2.3vh, 15px); width: 72% }
+.biff .meter i { display: block; height: 100%; background: var(--team); border-radius: 2px; transform-origin: left; box-shadow: inset 0 2px #ffffff4d }
+.biff .legs i { background: var(--gold) }
+.biff .rival .legs { margin-left: auto }
+.biff .rival i { transform-origin: right }
+.biff .clock { font: 700 clamp(29px, 8.6vh, 67px)/1.15 'JetBrains Mono', monospace; min-width: 1.75em; min-height: 44px; background: var(--ink); padding: .1em .1em .15em; border-radius: 10px; color: var(--paper); box-shadow: 0 3px 0 var(--nrl-accent) }
+.biff .feedback { top: 19%; font-size: clamp(25px, 7.6vh, 72px); color: var(--paper); pointer-events: none }
+.biff .pad, .biff .actions { position: absolute; bottom: var(--foot); text-align: center }
+.biff .pad { left: var(--side); width: clamp(115px, 21vw, 230px); padding: 8px 0 0 }
+.biff .pad.recovering b { opacity: .4 }
+.biff .pad.break b { background: var(--gold); color: var(--ink); text-shadow: none; padding: .1em .55em; border-radius: 3px }
+.biff .actions .punch.counter { outline: 4px solid var(--cyan); box-shadow: 0 0 24px var(--cyan), inset 0 -5px #b74012 }
+.biff .pad b, .biff .hint { font-size: clamp(14px, 3.6vh, 23px); text-shadow: 0 2px 1px #10172b; letter-spacing: .045em }
+.biff .stick { display: grid; place-items: center; margin: 0 auto 5px; position: relative; width: clamp(82px, 23vh, 142px); aspect-ratio: 1; background: #0b1220bb; border: 2px solid #fff6d78c; border-radius: 50% }
+.biff .stick span { position: absolute; width: 100%; font-size: clamp(14px, 4vh, 25px); white-space: pre; letter-spacing: .2em; padding-left: .2em }
+.biff .stick i { width: 52%; aspect-ratio: 1; border-radius: 50%; background: #f0f4ff; border: 3px solid var(--ink); box-shadow: inset 0 -5px #b0bad5, 0 2px var(--ink) }
+.biff .actions { right: var(--side); display: flex; align-items: flex-end; gap: 1.4vw; padding: 0 .75vw 4px 0 }
+.biff .actions button { border-radius: 50%; border: 3px solid var(--ink); aspect-ratio: 1; width: clamp(84px, 25vh, 160px); font-size: clamp(20px, 5.2vh, 39px); color: var(--ink); background: var(--nrl-accent); box-shadow: inset 0 4px #fff6, inset 0 -6px #b74012, 0 4px var(--ink); margin-bottom: 4vh }
+.biff .actions .block { background: var(--cyan); box-shadow: inset 0 4px #fff8, inset 0 -6px #31b5c2, 0 4px var(--ink); width: clamp(68px, 19vh, 129px); margin: 0; font-size: clamp(17px, 4.5vh, 31px) }
+.biff .actions small { font-size: .51em; display: block; margin-top: .3em }
+.biff .actions .punch.charged { background: var(--gold); box-shadow: 0 0 0 4px #fff1ac, 0 0 28px #ffe651 }
+.biff .actions .block.active { background: #25c8cd; translate: 0 3px }
+.biff .hint, .biff .outcome { position: absolute; bottom: var(--foot); left: 50%; transform: translateX(-50%); white-space: nowrap }
+.biff .verdict { font-size: min(16vh, 15vw); top: 3% }
+.biff .outcome { top: 24%; bottom: auto; max-width:95%; width:max-content; white-space:normal; background: var(--ink); border-radius: 6px; padding: .4em .8em; font-size: clamp(14px, 3.9vh, 30px); text-align: center; color: var(--paper) }
+@media (min-aspect-ratio: 23/20) and (max-aspect-ratio: 3/2) {
+.biff .pick { left: 2%; width: 25%; min-width: 132px }
+.biff .pick.rival { right: 2% }
+.biff .actions button { width: 16vw; font-size: 3.6vw }
+.biff .actions .block { width: 12vw; font-size: 3vw }
+}
+@media (max-aspect-ratio: 23/20) {
+.biff { --unit: min(.71vw, .8vh); --side: 4vw }
+.biff .pick { top: 28%; width: 44%; left: 4%; padding: .68em 0 .55em; font-size: clamp(12px, min(3.5vw, 2.5vh), 21px) }
+.biff .pick.rival { right: 4% }
+.biff h1 { top: max(4.5%, env(safe-area-inset-top)); font-size: min(19vw, 10vh); pointer-events: none }
+.biff h1:before, .biff h1:after { display: none }
+.biff .pick canvas { width: min(7vh, 40%) }
+.biff footer { bottom: 12% }
+.biff .actions button { width: min(25vw, 128px); font-size: 5.5vw }
+.biff .actions .block { width: min(19vw, 112px); font-size: 4.3vw }
+.biff .pad { width: 30vw }
+.biff .stick { width: min(25vw, 136px) }
+.biff .stick span { font-size: 4vw }
+.biff .pad b, .biff .hint { font-size: 3.6vw }
+.biff .hint { bottom: 27% }
+.biff .clock { font-size: 9vw }
+.biff .feedback { top: 21%; font-size: 9vw }
+.biff .verdict { top: 8%; font-size: min(14vw, 12vh) }
+.biff .outcome { top: max(22%, 10% + 18vw); font-size: 4.2vw }
+.biff .primary, .biff [data-hb-skip] { font-size: min(6vw, 32px); padding-inline: .93em }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+.biff { --foot: max(2vh, env(safe-area-inset-bottom)) }
+.biff footer { bottom: max(4vh, env(safe-area-inset-bottom)) }
+.biff .primary, .biff [data-hb-skip] { font-size: 21px; padding-block: .28em .36em }
+.biff .feedback { top: 22% }
+}

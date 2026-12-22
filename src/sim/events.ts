@@ -73,6 +73,9 @@ export interface TeamSheet {
   colors: [string, string];
   /** Enables the coach’s Card Week partner plays for this side, including on replay. */
   cardWeekPairings?: true;
+  /** Only applied expansion cards. Saved with the kick-off sheet for replay and settlement. */
+  rogueliteCards?: { version: number; decreeId?: string; nomineeId?: string;
+    preparation?: import('../data/roguelitePreparations').Preparation };
   /** The ON_FIELD players, if known (rivals get a generated roster). */
   roster?: RosterEntry[];
   /**
@@ -128,6 +131,7 @@ export type MatchEventKind =
   | 'card-week-play';
 
 export interface MatchEvent {
+  /** Stable acting player ID, when present on the match sheet. */
   playerId?: string;
   cardWeekPlay?: import('../match/league/cardWeekPlay').CardWeekPlay;
   t: number; // match minute 0-80
@@ -165,6 +169,39 @@ export interface MatchResult {
    * match with no rule still compares equal.
    */
   planChanges?: { minute: number; side: 'home' | 'away'; attack: string; defence: string; at: 'half-time' | 'try' | 'kickoff' }[];
+  /**
+   * What the match's traits and specials did, for the report's "What won it" (#1585): a tally off the sim's
+   * own events. Never on a result the sim hands out (the pinned fingerprints hash all of it): it travels
+   * beside the result (`MatchRecorder.whatWon()`, `MatchRunReply`, 'match:finished') and the report puts it
+   * here to build its rows. In memory only; nothing saves it.
+   */
+  whatWon?: WhatWon;
+}
+
+/** A trait credited on a sim event: whose, the label the sim announced ("Dancing Feet II"), and how many times. */
+export interface TraitCredit {
+  side: 'home' | 'away';
+  /** The player's name as the sheet has it. */
+  player: string;
+  playerId?: string;
+  trait: string;
+  count: number;
+}
+
+/** A special that fired (docs/specs/specials.md): who, which, who called it, and whether it came off. */
+export interface SpecialRecord {
+  side: 'home' | 'away';
+  player: string;
+  playerId?: string;
+  special: import('../data/specials').SpecialId;
+  /** The coach called it; else the player called it himself, or a rival's rule did. */
+  byCoach: boolean;
+  cameOff: boolean;
+}
+
+export interface WhatWon {
+  traits: TraitCredit[];
+  specials: SpecialRecord[];
 }
 
 /**
@@ -175,11 +212,12 @@ export function mkEvent(
   t: number,
   kind: MatchEventKind,
   teamId: string,
-  extra?: Partial<Pick<MatchEvent, 'player' | 'x' | 'y' | 'detail'>>,
+  extra?: Partial<Pick<MatchEvent, 'player' | 'playerId' | 'x' | 'y' | 'detail'>>,
 ): MatchEvent {
   const ev: MatchEvent = { t: Math.round(t), kind, teamId };
   if (extra) {
     if (extra.player !== undefined) ev.player = extra.player;
+    if (extra.playerId !== undefined) ev.playerId = extra.playerId;
     if (extra.x !== undefined) ev.x = extra.x;
     if (extra.y !== undefined) ev.y = extra.y;
     if (extra.detail !== undefined) ev.detail = extra.detail;

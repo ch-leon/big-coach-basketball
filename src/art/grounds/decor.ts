@@ -10,11 +10,11 @@
 // rows are the cell's diamond (top vertex at (TILE_W/2, h − TILE_H)), so the
 // scene places it at cellToWorld(gx, gy) with origin (0.5, (h − TILE_H) / h).
 import { TILE_W, TILE_H } from '../../config';
-import { PixelBuffer, noise2, bayer, shade, mix } from '../pixel';
+import { PixelBuffer, noise2, shade, mix } from '../pixel';
 import { drawText, textWidth } from '../match/font';
-import { IsoPainter, UNIT, setUnder, stamp } from './iso3d';
+import { IsoPainter, UNIT, ramp, setUnder, stamp, valueNoise } from './iso3d';
 import type { Side } from './tiles';
-import { OUTLINE, LEAF, WOOD, WHITE, CLUB, METAL, STONE, RED } from './palette';
+import { OUTLINE, WOOD, WHITE, CLUB, METAL, STONE } from './palette';
 
 /** Fresh decor canvas with `lift` px above the cell's top vertex. */
 function canvas(lift: number): { buf: PixelBuffer; iso: IsoPainter } {
@@ -31,117 +31,150 @@ function groundShadow(buf: PixelBuffer, cx: number, cy: number, rx: number, ry: 
   }
 }
 
-/**
- * Paint a lumpy foliage mass from overlapping discs, lit from the top-left.
- * Each pixel takes its shading from the front-most disc covering it.
- */
-function foliage(buf: PixelBuffer, discs: readonly [number, number, number][], seed: number): void {
-  const tones = [LEAF.dark, LEAF.mid, LEAF.light, LEAF.hi] as const;
-  for (let y = 0; y < buf.h; y++) {
-    for (let x = 0; x < buf.w; x++) {
-      let hit: [number, number, number] | undefined;
-      for (const d of discs) {
-        if ((x + 0.5 - d[0]) ** 2 + (y + 0.5 - d[1]) ** 2 <= d[2] * d[2]) hit = d;
+type Crown = readonly [x: number, y: number, rx: number, ry: number, light: number];
+
+const BROADLEAF = [0x235332, 0x327341, 0x478a43, 0x67a84b, 0x8fbe56] as const;
+const EUCALYPT = [0x224f41, 0x336e52, 0x488961, 0x68a073, 0x8ebe83] as const;
+const PINE = [0x1c4c3e, 0x2c6549, 0x3b8057, 0x589460, 0x76a36b] as const;
+
+/** Paint overlapping foliage clusters with coherent leaf patches and shaded undersides. */
+function foliage(buf: PixelBuffer, crowns: readonly Crown[], tones: readonly number[], seed: number): void {
+  for (const [cx, cy, rx, ry, light] of crowns) {
+    for (let y = Math.floor(cy - ry); y < cy + ry; y++) {
+      for (let x = Math.floor(cx - rx); x < cx + rx; x++) {
+        const nx = (x + 0.5 - cx) / rx;
+        const ny = (y + 0.5 - cy) / ry;
+        const patch = valueNoise(x, y, 3, seed) - 0.5;
+        const distance = nx * nx + ny * ny;
+        if (distance > 0.92 + patch * 0.57) continue;
+        const lit = light - 0.27 * nx - 0.36 * ny + patch * 0.38;
+        const tucked = distance > 0.69 && ny + nx * 0.3 > 0.36;
+        buf.set(x, y, ramp(tones, lit - (tucked ? 0.13 : 0)));
       }
-      if (!hit) continue;
-      const nx = (x + 0.5 - hit[0]) / hit[2];
-      const ny = (y + 0.5 - hit[1]) / hit[2];
-      const lit = -0.6 * nx - 0.8 * ny; // light from top-left
-      let t = 0.45 + lit * 0.45 + (bayer(x, y) - 0.5) * 0.3;
-      if (noise2(x, y, seed) < 0.12) t -= 0.25; // leaf clumps
-      buf.set(x, y, tones[Math.max(0, Math.min(3, Math.floor(t * 4)))]!);
     }
   }
 }
 
 // ── Trees & shrubs ──────────────────────────────────────────────────────────
 
-/** Round deciduous tree. `variant` changes the canopy shape. */
+/** Broad gum canopy or taller, open-crowned gum, with exposed branches. */
 export function treeRound(variant: 0 | 1 = 0): PixelBuffer {
   const lift = 52;
   const { buf } = canvas(lift);
-  const gy = lift + TILE_H / 2; // cell centre (trunk base)
+  const gy = lift + TILE_H / 2;
   const layer = new PixelBuffer(buf.w, buf.h);
-  layer.fillRect(30, gy - 12, 4, 12, WOOD.mid);
-  layer.fillRect(30, gy - 12, 1, 12, WOOD.light);
-  layer.fillRect(33, gy - 12, 1, 12, WOOD.dark);
-  layer.set(29, gy - 1, WOOD.mid);
-  layer.set(34, gy - 1, WOOD.dark);
-  const discs: [number, number, number][] =
-    variant === 0
-      ? [[24, gy - 24, 9], [40, gy - 24, 9], [32, gy - 33, 11], [32, gy - 22, 10], [26, gy - 31, 8]]
-      : [[25, gy - 20, 8], [39, gy - 21, 8], [32, gy - 28, 10], [30, gy - 38, 8], [36, gy - 34, 8]];
-  foliage(layer, discs, 81 + variant);
-  layer.outline(OUTLINE);
-  buf.blit(layer);
-  groundShadow(buf, 35, gy, 13, 5);
+  const pale = variant === 1;
+  const bark = pale ? 0xa68b6f : WOOD.mid;
+  const barkLight = pale ? 0xd1b798 : 0xc59158;
+  layer.fillPoly([
+    { x: 27, y: gy }, { x: 30, y: gy - 5 }, { x: 30, y: gy - 17 },
+    { x: 24, y: gy - 26 }, { x: 27, y: gy - 27 }, { x: 33, y: gy - 21 },
+    { x: 35, y: gy - 34 }, { x: 38, y: gy - 33 }, { x: 36, y: gy - 19 },
+    { x: 43, y: gy - 24 }, { x: 45, y: gy - 22 }, { x: 35, y: gy - 12 },
+    { x: 35, y: gy - 4 }, { x: 38, y: gy },
+  ], WOOD.dark);
+  layer.line(29, gy - 1, 32, gy - 6, bark);
+  layer.line(32, gy - 6, 32, gy - 19, barkLight);
+  layer.line(32, gy - 19, 26, gy - 26, bark);
+  layer.line(33, gy - 16, 41, gy - 22, bark);
+  layer.line(33, gy - 19, 36, gy - 30, barkLight);
+  layer.set(33, gy - 8, bark);
+
+  const crowns: readonly Crown[] = pale
+    ? [[38, gy - 38, 10, 8, 0.48], [41, gy - 22, 11, 7, 0.38], [23, gy - 23, 10, 7, 0.51],
+      [32, gy - 34, 10, 9, 0.45], [28, gy - 42, 9, 7, 0.65], [19, gy - 27, 6, 5, 0.60], [37, gy - 25, 6, 5, 0.51]]
+    : [[42, gy - 29, 10, 10, 0.38], [34, gy - 39, 11, 8, 0.55], [20, gy - 27, 9, 9, 0.51],
+      [34, gy - 25, 12, 10, 0.42], [25, gy - 35, 10, 9, 0.68], [34, gy - 31, 8, 7, 0.61], [20, gy - 23, 7, 5, 0.49]];
+  foliage(layer, crowns, pale ? EUCALYPT : BROADLEAF, 81 + variant);
+  stamp(buf, layer, 0x244638);
+  groundShadow(buf, 32, gy, 7, 3, 0.28);
+  groundShadow(buf, 36, gy, 17, 5, 0.18);
   return buf;
 }
 
-/** Conical pine in three tiers. */
+/** Pine with staggered boughs, a lit ridge, and deep shadows below each tier. */
 export function treePine(): PixelBuffer {
   const lift = 56;
   const { buf } = canvas(lift);
   const gy = lift + TILE_H / 2;
   const layer = new PixelBuffer(buf.w, buf.h);
-  layer.fillRect(31, gy - 8, 3, 8, WOOD.dark);
-  layer.fillRect(31, gy - 8, 1, 8, WOOD.mid);
-  const tiers: [number, number, number][] = [
-    [gy - 6, 13, 16], // [base y, half-width, height]
-    [gy - 16, 11, 15],
-    [gy - 26, 8, 16],
+  layer.fillRect(30, gy - 12, 5, 12, WOOD.dark);
+  layer.fillRect(30, gy - 12, 2, 11, WOOD.mid);
+  layer.set(30, gy - 2, WOOD.light);
+  const tiers = [
+    { base: gy - 6, peak: gy - 31, left: 17, right: 47 },
+    { base: gy - 17, peak: gy - 40, left: 21, right: 43 },
+    { base: gy - 27, peak: gy - 50, left: 25, right: 39 },
   ];
-  for (const [by, hw, ht] of tiers) {
-    for (let y = by - ht; y <= by; y++) {
-      const w = Math.round(((y - (by - ht)) / ht) * hw);
-      for (let x = 32 - w; x <= 32 + w - 1; x++) {
-        const left = x < 32;
-        const edge = y === by || noise2(x, y, 91) < 0.1;
-        const c = edge ? 0x1f5130 : left ? (bayer(x, y) < 0.5 ? 0x3d8a4c : 0x34794a) : 0x285f39;
-        layer.set(x, y, c);
-      }
-    }
+  for (const { base, peak, left, right } of tiers) {
+    layer.fillPoly([
+      { x: 32, y: peak }, { x: right - 3, y: base - 7 }, { x: right, y: base - 5 },
+      { x: right - 1, y: base - 2 }, { x: right - 6, y: base - 2 }, { x: 34, y: base + 1 },
+      { x: 26, y: base - 1 }, { x: left + 4, y: base + 1 }, { x: left, y: base - 2 },
+      { x: left + 1, y: base - 5 }, { x: left + 4, y: base - 6 },
+    ], PINE[0], (x, y) => {
+      const ridge = 32 - (y - peak) * 0.11;
+      const shadow = (y - base > -4) ? 0.22 : 0;
+      const patch = valueNoise(x, y, 3, 91) - 0.5;
+      return ramp(PINE, (x < ridge ? 0.64 : 0.4) + patch * 0.45 - shadow);
+    });
   }
-  layer.outline(OUTLINE);
-  buf.blit(layer);
-  groundShadow(buf, 35, gy, 11, 4);
+  stamp(buf, layer, 0x223e37);
+  groundShadow(buf, 32, gy, 6, 3, 0.26);
+  groundShadow(buf, 36, gy, 13, 4, 0.19);
   return buf;
 }
 
-/** Low round bush, optionally flowering. */
+const PETALS = [0xe889a4, 0xf4ca66, 0xf5ece0, 0xc390cf, 0xea9b76] as const;
+
+function blossom(buf: PixelBuffer, x: number, y: number, petal: number): void {
+  buf.set(x, y - 1, petal);
+  buf.set(x - 1, y, petal);
+  buf.set(x + 1, y, petal);
+  buf.set(x, y + 1, mix(petal, OUTLINE, 0.31));
+  buf.set(x, y, 0xffde85);
+}
+
+/** Low mixed shrub, with flowers grouped along the outer branches. */
 export function bush(flowers = false): PixelBuffer {
   const lift = 8;
   const { buf } = canvas(lift);
   const gy = lift + TILE_H / 2;
   const layer = new PixelBuffer(buf.w, buf.h);
-  foliage(layer, [[27, gy - 5, 6], [37, gy - 5, 6], [32, gy - 9, 7]], flowers ? 97 : 95);
+  foliage(layer, [[38, gy - 6, 8, 6, 0.42], [32, gy - 10, 8, 7, 0.59],
+    [25, gy - 6, 8, 6, 0.58], [34, gy - 4, 7, 4, 0.44]], flowers ? EUCALYPT : BROADLEAF, flowers ? 97 : 95);
   if (flowers) {
-    for (let i = 0; i < 7; i++) {
-      const x = 24 + Math.floor(noise2(i, 1, 99) * 16);
-      const y = gy - 13 + Math.floor(noise2(i, 2, 99) * 9);
-      if (layer.get(x, y).alpha > 0) layer.set(x, y, i % 2 ? 0xf7a8c8 : WHITE);
-    }
+    blossom(layer, 23, gy - 8, PETALS[0]);
+    blossom(layer, 29, gy - 13, PETALS[2]);
+    blossom(layer, 35, gy - 10, PETALS[0]);
+    blossom(layer, 40, gy - 6, PETALS[3]);
+    layer.set(27, gy - 7, PETALS[3]);
+    layer.set(37, gy - 6, PETALS[2]);
   }
-  layer.outline(OUTLINE);
-  buf.blit(layer);
-  groundShadow(buf, 34, gy, 12, 4);
+  stamp(buf, layer, 0x244638);
+  groundShadow(buf, 35, gy, 15, 4, 0.22);
   return buf;
 }
 
-/** Raised timber flower bed inset in the cell. */
+/** Timber-edged flower bed with mulch showing between flowering clumps. */
 export function flowerBed(): PixelBuffer {
   const lift = 8;
   const { buf, iso } = canvas(lift);
   const layer = new PixelBuffer(buf.w, buf.h);
   const l = new IsoPainter(layer, iso.ox, iso.oy);
-  l.box(6, 6, 26, 26, 0, 3, { top: 0x5a3d26, left: WOOD.mid, right: WOOD.dark });
-  const petals = [RED.light, 0xffe36b, WHITE, 0xf7a8c8, 0xb57bf0] as const;
-  l.top(7, 7, 25, 25, 3, LEAF.mid, (u, v, x, y) => {
-    const n = noise2(x, y, 103);
-    if (n < 0.22) return petals[Math.floor(noise2(Math.floor(u / 3), Math.floor(v / 3), 104) * petals.length)]!;
-    return n < 0.6 ? LEAF.mid : n < 0.85 ? LEAF.light : LEAF.dark;
+  l.box(6, 6, 26, 26, 0, 3, { top: 0xc48d55, left: WOOD.mid, right: WOOD.dark }, {
+    left: (a, z) => z < 1 || Math.floor(a) % 7 === 0 ? WOOD.dark : WOOD.mid,
+    right: (_a, z) => z < 1 ? 0x543729 : WOOD.dark,
   });
-  stamp(buf, layer, OUTLINE);
+  l.top(8, 8, 24, 24, 3, 0x5e4430, (_u, _v, x, y) => noise2(x, y, 103) < 0.33 ? 0x775039 : 0x5e4430);
+  const planting = [[10, 10], [16, 10], [10, 16], [21, 11], [16, 16], [11, 21], [21, 17], [17, 21], [22, 22]] as const;
+  for (const [i, [u, v]] of planting.entries()) {
+    const { x, y } = l.p(u, v, 4);
+    foliage(layer, [[x, Math.floor(y), 4, 2.5, 0.55]], BROADLEAF, 104 + i);
+    blossom(layer, x, Math.floor(y) - 1, PETALS[i % PETALS.length]!);
+  }
+  stamp(buf, layer, 0x49362e);
+  groundShadow(buf, 35, lift + TILE_H / 2 + 3, 16, 6, 0.19);
   return buf;
 }
 
@@ -161,88 +194,120 @@ function sideEnds(side: Side): [[number, number], [number, number]] {
   }
 }
 
-/** White picket fence running along one side of a cell. */
+/** Painted timber fence with open gaps between pickets and heavier end posts. */
 export function fence(side: Side): PixelBuffer {
   const lift = 12;
   const { buf, iso } = canvas(lift);
   const [[ua, va], [ub, vb]] = sideEnds(side);
-  // Inset slightly so the fence sits on the cell, not on its neighbour.
   const inset = 1.5;
   const du = side === 'e' ? -inset : side === 'w' ? inset : 0;
   const dv = side === 's' ? -inset : side === 'n' ? inset : 0;
   const at = (t: number, z: number): [number, number, number] => [ua + (ub - ua) * t + du, va + (vb - va) * t + dv, z];
-  const shadeSide = side === 'e' || side === 'w'; // runs along v → faces ±u
-  const rail = shadeSide ? 0xc9c4b8 : 0xe4dfd3;
-  iso.line(at(0, 3), at(1, 3), rail);
-  iso.line(at(0, 6), at(1, 6), rail);
-  const pickets = 8;
-  for (let i = 0; i <= pickets; i++) {
-    const t = i / pickets;
-    const post = i === 0 || i === pickets;
+  const shaded = side === 'e' || side === 'w';
+  const shadeRail = shaded ? 0x807f75 : 0x9a8e7b;
+  const rail = shaded ? 0xbabbb0 : 0xddd1b8;
+  iso.line(at(0, -1), at(1, -1), 0x25352a, 0.22);
+  for (const z of [3, 6]) {
+    iso.line(at(0, z), at(1, z), shadeRail);
+    iso.line(at(0, z + 1), at(1, z + 1), rail);
+  }
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    const post = i === 0 || i === 8;
     const top = post ? 10 : 8;
-    iso.line(at(t, 0), at(t, top), post ? 0xd9d3c5 : WHITE);
-    iso.line(at(t, 0), at(t, 1), STONE.dark);
-    iso.dot(...at(t, top + 1), mix(WHITE, OUTLINE, 0.25));
+    const [u, v] = at(t, top);
+    const p = iso.p(u, v);
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const face = shaded ? 0xd8d7c7 : WHITE;
+    buf.line(x + 1, y, x + 1, y - top + 1, shadeRail);
+    buf.line(x, y - 1, x, y - top, face);
+    buf.set(x, y, rail);
+    if (post) {
+      buf.line(x - 1, y, x - 1, y - top + 1, rail);
+      buf.set(x - 1, y - top, face);
+      buf.set(x + 1, y - top, face);
+      buf.set(x, y - top - 1, WHITE);
+    }
   }
   return buf;
 }
 
-/** Club entrance arch across the cell's 'n' side: brick pillars + banner. */
+const SANDSTONE = { top: 0xe3bf81, left: 0xc29a62, right: 0x966b47 } as const;
+
+/** Brick entrance with sandstone caps, a club sign and any league pennant. */
 export function gateArch(pennantSeason?: number): PixelBuffer {
   const lift = 40;
   const { buf, iso } = canvas(lift);
   const layer = new PixelBuffer(buf.w, buf.h);
-  const l = new IsoPainter(layer, iso.ox, iso.oy);
-  const brickC = { top: 0xd0705a, left: 0xb9523a, right: 0x8c3d2b };
+  // The entrance faces the south fence. Move its footings onto the outer
+  // edge of the walkway tile, with room for the outline at either end.
+  const offset = UNIT - 6;
+  const l = new IsoPainter(layer, iso.ox - offset, iso.oy + offset / 2);
+  const brick = { top: 0xc78265, left: 0xae614b, right: 0x803f37 };
   for (const u of [1, 27]) {
-    l.box(u, 1, u + 4, 5, 0, 24, brickC, {
-      left: (_a, z) => (Math.floor(z) % 3 === 0 ? 0xd9b8a0 : 0xb9523a),
-      right: (_a, z) => (Math.floor(z) % 3 === 0 ? 0xa88a76 : 0x8c3d2b),
+    l.box(u - 0.75, 0, u + 4.75, 6, 0, 4, SANDSTONE);
+    l.box(u, 1, u + 4, 5, 4, 27, brick, {
+      left: (a, z) => {
+        const row = Math.floor(z / 4);
+        if (Math.floor(z) % 4 === 0) return 0xcc9c7a;
+        const col = Math.floor(a - u + row % 2);
+        return col === 2 ? 0x97503e : row % 2 ? 0xb97055 : brick.left;
+      },
+      right: (_a, z) => Math.floor(z) % 4 === 0 ? 0x9e7059 : brick.right,
     });
-    l.box(u - 0.5, 0.5, u + 4.5, 5.5, 24, 26, { top: CLUB.gold, left: CLUB.gold, right: CLUB.goldDark });
+    l.box(u - 0.75, 0, u + 4.75, 6, 24, 27, SANDSTONE);
   }
-  // Banner between the pillars.
-  l.wallV(4, 5, 27, 26, 34, CLUB.navy, (a, z) =>
-    z < 27 || z > 33 || a < 6 || a > 26 ? CLUB.gold : Math.abs(a - 16) < 4 && z > 28 && z < 32 ? WHITE : CLUB.navy,
-  );
-  l.top(5, 3, 27, 4, 34, CLUB.goldDark);
+
   if (pennantSeason !== undefined) {
-    // The league pennant hangs from the existing entrance arch.
-    l.poly([[5, 6, 28], [27, 6, 28], [27, 6, 14], [16, 6, 7], [5, 6, 14]], CLUB.goldDark);
-    l.poly([[6, 6, 27], [26, 6, 27], [26, 6, 15], [16, 6, 8], [6, 6, 15]], 0x843644);
+    l.poly([[6, 5, 29], [26, 5, 29], [26, 5, 16], [16, 5, 11], [6, 5, 16]], CLUB.goldDark);
+    l.poly([[7, 5, 28], [25, 5, 28], [25, 5, 17], [16, 5, 12], [7, 5, 17]], 0x843644);
+    l.line([16, 5, 13], [16, 5, 25], 0x954452);
     const mark = `S${pennantSeason}`;
-    const centre = l.p(16, 6, 23);
-    const left = Math.floor(centre.x - textWidth(mark) / 2);
-    drawText(mark, (x, y) => layer.set(left + x, Math.round(centre.y) + y, WHITE));
+    const start = 16 - Math.floor(textWidth(mark) / 2);
+    drawText(mark, (x, y) => l.dot(start + x, 5, 24 - y, WHITE));
   }
-  stamp(buf, layer, OUTLINE);
+
+  l.box(2, 1, 30, 5, 27, 36, { top: 0xffdc75, left: CLUB.gold, right: CLUB.goldDark });
+  l.wallV(5, 3, 29, 28, 35, CLUB.navy, (_u, z) => z < 30 ? CLUB.navyDark : CLUB.navy);
+  drawText('CLUB', (x, y) => l.dot(9 + x, 5, 34 - y, 0xffefbc));
+  for (const u of [6, 26]) l.dot(u, 5, 32, CLUB.gold);
+  stamp(buf, layer, 0x44302f);
+  for (const u of [3, 29]) {
+    const p = l.p(u, 4);
+    groundShadow(buf, p.x + 2, p.y + 1, 6, 2, 0.22);
+  }
   return buf;
 }
 
-/** Floodlight tower: lattice mast with a lamp bank facing the grounds. */
+/** Steel lattice floodlight with a reinforced foot and recessed lamps. */
 export function floodlight(): PixelBuffer {
   const lift = 104;
   const { buf, iso } = canvas(lift);
   const layer = new PixelBuffer(buf.w, buf.h);
   const l = new IsoPainter(layer, iso.ox, iso.oy);
   const c = UNIT / 2;
-  l.box(c - 4, c - 4, c + 4, c + 4, 0, 4, { top: STONE.light, left: STONE.mid, right: STONE.dark });
+  l.box(c - 5, c - 5, c + 5, c + 5, 0, 2, { top: STONE.light, left: STONE.mid, right: STONE.dark });
+  l.box(c - 4, c - 4, c + 4, c + 4, 2, 5, { top: STONE.hi, left: STONE.mid, right: STONE.dark });
   const top = 96;
-  l.line([c - 2, c, 4], [c - 1, c, top], METAL.mid);
-  l.line([c + 2, c, 4], [c + 1, c, top], METAL.dark);
-  for (let z = 8; z < top - 4; z += 8) {
-    l.line([c - 2, c, z], [c + 2, c, z + 4], METAL.light);
-    l.line([c + 2, c, z + 4], [c - 2, c, z + 8], METAL.mid);
+  l.line([c - 3, c, 5], [c - 1, c, top], METAL.light);
+  l.line([c + 3, c, 5], [c + 1, c, top], METAL.dark);
+  for (let z = 6; z < top - 6; z += 8) {
+    const span = 3 - z / 48;
+    l.line([c - span, c, z], [c + span, c, z + 4], METAL.mid);
+    l.line([c + span, c, z + 4], [c - span, c, z + 8], METAL.mid);
   }
-  // Lamp bank facing +v (toward the camera / grounds).
-  l.box(c - 8, c - 1, c + 8, c + 1, top - 2, top + 8, { top: METAL.light, left: METAL.dark, right: shade(METAL.dark, 0.8) });
-  for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 2; j++) {
-      l.wallV(c + 1, c - 7 + i * 4, c - 4 + i * 4, top + j * 4, top + 3 + j * 4, 0xfff3b0);
+  l.box(c - 10, c - 2, c + 10, c + 2, top - 2, top + 9, { top: METAL.light, left: METAL.dark, right: shade(METAL.dark, 0.7) });
+  l.wallV(c + 2, c - 9, c + 9, top - 1, top + 8, 0x384251);
+  for (let col = 0; col < 4; col++) {
+    for (let row = 0; row < 2; row++) {
+      const u = c - 8 + col * 4.5;
+      const z = top + row * 4;
+      l.wallV(c + 2, u, u + 3, z, z + 3, 0xe7ce96, (_u, h) => h - z > 1 ? 0xfff1c9 : 0xc7ae81);
     }
   }
-  stamp(buf, layer, OUTLINE);
-  groundShadow(buf, 34, lift + TILE_H / 2 + 2, 9, 3);
+  stamp(buf, layer, 0x373843);
+  groundShadow(buf, 35, lift + TILE_H / 2 + 2, 11, 4, 0.23);
   return buf;
 }
 

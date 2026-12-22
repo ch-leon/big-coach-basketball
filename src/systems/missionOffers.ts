@@ -45,6 +45,9 @@ export function missionOfferProblem(state: GameState, missionId: MissionId): str
   const m = state.clubLoop.missions;
   if (m.offers.some(o => o.missionId === missionId)) return 'already on offer';
   if (m.out?.missionId === missionId) return 'out';
+  // Kev's Specialist Session (#1583) only turns up for a club that doesn't have the boots it hands out.
+  const { reward } = mission;
+  if (reward.kind === 'gear' && state.clubLoop.gear.owned.some(o => o.gearId === reward.gearId)) return 'owned';
   // The gap counts within one season, as save validation reads calendar counts.
   const last = m.lastOffered[missionId];
   if (last && last.season === state.season && calendarCount(state) - last.elapsedIntervals < MISSION_OFFER_RULES[missionId].gapWeeks)
@@ -151,12 +154,14 @@ const OFFER_LINES: Readonly<Record<MissionId, string>> = {
   bushBus: 'A bush club wants one of ours on the bus for a fortnight. They reckon he won\'t come home alone.',
   longLunch: 'A sponsor wants lunch with the star. Just him, a long table and the good tablecloth.',
   showAndTell: 'Word got round after the outreach day. The local primary wants a first-grader for Show and Tell.',
+  kevSession: "Kev's running a specialist session out the back of the servo. He's got one pair left and he'll give it to a first-grader who turns up.",
 };
 const LAPSE_LINES: Readonly<Record<MissionId, string>> = {
   roundabout: 'The roundabout opened itself. Nobody noticed.',
   bushBus: 'The bush bus left without us. Someone else\'s bloke gets the casserole.',
   longLunch: 'The booking went to someone else. The sponsor ate at their desk.',
   showAndTell: 'The school got a fireman instead. He brought the truck.',
+  kevSession: "Kev's session ran without us. The last pair went to a bloke from the Under 18s.",
 };
 
 /** Mick's line for an open offer, as its News line says it (the Missions screen, #999, repeats it). */
@@ -173,17 +178,31 @@ export function missionOfferText(state: GameState, offer: MissionOffer): string 
   return `${MISSIONS[offer.missionId].name}: ${missionOfferLine(offer)} Take it by Week ${offerLastWeek(state, offer)}.`;
 }
 
-/** The News line and toast for an offer that lapsed untaken. */
-export function missionLapseText(offer: MissionOffer): string {
-  return `${MISSIONS[offer.missionId].name} has lapsed. ${LAPSE_LINES[offer.missionId]}`;
+/**
+ * The week `offer` turned up in, with the career on `state`. The season's own start
+ * on the calendar count, not the week the career is on: at the season's close the
+ * count moves to the end and the week does not.
+ */
+export function offerWeek(state: GameState, offer: Pick<MissionOffer, 'offeredAt'>): number {
+  const start = state.competitions?.leagueCareer?.accepted?.startInterval;
+  return start === undefined ? state.week + offer.offeredAt - calendarCount(state) : offer.offeredAt - start + 1;
+}
+
+/**
+ * The News line and toast for an offer that lapsed untaken. It names the week it
+ * turned up, so two lapses of one mission in a season don't read the same (#1669).
+ */
+export function missionLapseText(offer: MissionOffer, week: number): string {
+  return `${MISSIONS[offer.missionId].name}, offered in Week ${week}, has lapsed. ${LAPSE_LINES[offer.missionId]}`;
 }
 
 /** One News line and toast for each offer that turned up or lapsed, with the career on `state`. */
 export function missionOfferNotices(state: GameState, changes: Pick<MissionOfferChanges, 'posted' | 'lapsed'>): Events['ui:notify'][] {
   return [
-    ...changes.lapsed.map(o => ({ text: missionLapseText(o), kind: 'info' as const })),
+    // An id per offer (#1645): one lapse toast however often it is said; a fresh offer is a fresh id.
+    ...changes.lapsed.map(o => ({ text: missionLapseText(o, offerWeek(state, o)), kind: 'info' as const, id: `mission-lapse:${o.missionId}:${o.offeredAt}` })),
     ...changes.posted.map(o => ({
-      text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const,
+      text: missionOfferText(state, o), kind: 'info' as const, from: 'coach' as const, id: `mission-offer:${o.missionId}:${o.offeredAt}`,
       missionOffer: { missionId: o.missionId, offeredAt: o.offeredAt },
     })),
   ];

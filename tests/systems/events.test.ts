@@ -368,13 +368,13 @@ describe('two-season headless run', () => {
     fresh(seed);
     registerFixturesSystem();
     registerEventsSystem();
-    const draws: { cardId: string; at: number }[] = [];
+    const draws: { cardId: string; at: number; season: number }[] = [];
     withFastForward(() => {
       for (let i = 0; i < 2 * WEEKS_PER_SEASON; i++) {
         const before = new Set(getState().eventDeck.pending.map((p) => p.id));
         const at = absWeek(getState().season, getState().week);
         advanceWeek();
-        for (const p of getState().eventDeck.pending) if (!before.has(p.id)) draws.push({ cardId: p.cardId, at });
+        for (const p of getState().eventDeck.pending) if (!before.has(p.id)) draws.push({ cardId: p.cardId, at, season: p.season });
       }
     });
     return draws;
@@ -404,6 +404,14 @@ describe('two-season headless run', () => {
 
   it('is deterministic: same seed, same cards', () => {
     expect(run(11)).toEqual(run(11));
+  });
+
+  it('never deals a weekly card in season 2 that season 1 already dealt (#1646)', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+      const weekly = run(seed).filter((d) => card(d.cardId).when?.offer !== 'rollover');
+      const first = new Set(weekly.filter((d) => d.season === 1).map((d) => d.cardId));
+      expect(weekly.filter((d) => d.season === 2 && first.has(d.cardId)).map((d) => d.cardId), `seed ${seed}`).toEqual([]);
+    }
   });
 });
 

@@ -7,7 +7,7 @@ import { rotateText } from '../src/ui/orientation';
 import { brandSign, panelsFor } from '../src/art/match/stadium';
 import { kitFromColors } from '../src/art/match/kit';
 import { textWidth } from '../src/art/match/font';
-import { renderIcon } from '../src/art/appIcon';
+import { keyArt, placeArt, type Rgba } from '../src/art/appIcon';
 import { exportFilename, exportSave, importSave, pickSaveFile } from '../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../src/core/state';
 import config from '../capacitor.config';
@@ -24,12 +24,6 @@ const INDEX_HTML = Object.values(import.meta.glob('../index.html', { query: '?ra
 const IOS_LAUNCH_COLOR = Object.values(import.meta.glob('../ios/App/App/Assets.xcassets/LaunchBackground.colorset/Contents.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
 const IOS_INFO_PLIST = Object.values(import.meta.glob('../ios/App/App/Info.plist', { query: '?raw', import: 'default', eager: true }))[0] as string;
 const OLD_SAVE = Object.values(import.meta.glob('./fixtures/saves/v19-mid-season.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
-
-/** Hex SHA-256 of some bytes (Web Crypto: no Node types needed). */
-async function sha256(bytes: Uint8Array): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)));
-  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 /** Just enough of a DOM element for the title heading and the save picker. */
 class StubEl {
@@ -77,11 +71,10 @@ describe('BRAND today (Big Coach, SuperCOOKED §2)', () => {
     expect(BRAND.colors.primary).toBe(COLOR_TOKENS.accent);
     expect(BRAND.colors.onPrimary).toBe(COLOR_TOKENS.onAccent);
     expect(BRAND.colors.text).toBe(COLOR_TOKENS.text);
-    // Only what the theme has no token for is the brand's own: the ball's colour. The
-    // installed app's colour is ink, the title's and the loading screen's (#622, SuperCOOKED §2).
+    // The installed app's colour is ink, the title's and the loading screen's (#622,
+    // SuperCOOKED §2), and the icon's art sits on it.
     expect(BRAND.colors.app).toBe(COLOR_TOKENS.ink);
     expect(BRAND.colors.app).toBe('#05070d');
-    expect(BRAND.colors.iconBall).toBe('#e8e4d8');
   });
 
   it("the UI stylesheet's tokens are SuperCOOKED's values (§2)", () => {
@@ -229,29 +222,48 @@ describe('export file name and import', () => {
 });
 
 /**
- * SHA-256 of the RGBA pixels scripts/gen-icons.mjs draws. Until #622 these were the
- * pre-#363 bytes on the old navy-black field (eef08fbf…, c13d4c91…); then the page's
- * navy (9775c3f3…, 12b94087…). The ball and its shape are unchanged; SuperCOOKED (§2)
- * moved only the field colour, to ink.
+ * A stand-in for src/art/appIcon.png: a 20 x 10 near-black field (#010208, as the art's
+ * is) with an 8 x 4 green block, an orange pixel at its top left, from (4, 3).
  */
-const MAIN_ICON_SHA = {
-  192: 'b19c4b640d2ef79d7124fb6cf28a6ccd52a3466a4ffd1a0fb88ea19e346a646f',
-  512: '48022b62a351e42fe5cb11155522589aa5592281e4dc7a15cd247f09722d65e5',
-} as const;
+function fakeArt(): Rgba {
+  const width = 20, height = 10, rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) rgba.set([1, 2, 8, 255], i * 4);
+  for (let y = 3; y < 7; y++) for (let x = 4; x < 12; x++) rgba.set([40, 140, 30, 255], (y * width + x) * 4);
+  rgba.set([255, 100, 0, 255], (3 * width + 4) * 4);
+  return { width, height, rgba };
+}
 
 describe('icons', () => {
-  it("are today's icons, pixel for pixel", async () => {
-    expect(await sha256(renderIcon(192, BRAND))).toBe(MAIN_ICON_SHA[192]);
-    expect(await sha256(renderIcon(512, BRAND))).toBe(MAIN_ICON_SHA[512]);
+  const at = (px: Uint8Array, size: number, x: number, y: number): number[] => [...px.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)];
+
+  it("key out the art's near-black field and crop to the pitch", () => {
+    const keyed = keyArt(fakeArt());
+    expect([keyed.width, keyed.height]).toEqual([8, 4]);
+    expect(at(keyed.rgba, 8, 0, 0)).toEqual([255, 100, 0, 255]);
+    expect(at(keyed.rgba, 8, 5, 2)).toEqual([40, 140, 30, 255]);
   });
 
-  it("draw the brand's colours and letters", () => {
-    const at = (px: Uint8Array, size: number, x: number, y: number): number[] => [...px.subarray((y * size + x) * 4, (y * size + x) * 4 + 3)];
-    const plain = renderIcon(192, BRAND);
-    expect(at(plain, 192, 0, 0)).toEqual([0x05, 0x07, 0x0d]); // field (ink)
-    expect(at(plain, 192, 70, 96)).toEqual([0xe8, 0xe4, 0xd8]); // ball
-    const lettered = renderIcon(192, withBrand({ iconLetters: 'FM', colors: { ...BRAND.colors, app: '#102030' } }));
-    expect(at(lettered, 192, 0, 0)).toEqual([0x10, 0x20, 0x30]);
-    expect(lettered).not.toEqual(plain);
+  it("lay the pitch on the brand's app colour, centred at the width asked for", () => {
+    const icon = placeArt(keyArt(fakeArt()), 100, 0.5, BRAND.colors.app);
+    expect(at(icon, 100, 0, 0)).toEqual([0x05, 0x07, 0x0d, 255]); // ink, not the art's own black
+    expect(at(icon, 100, 50, 50)).toEqual([40, 140, 30, 255]);
+    expect(at(icon, 100, 24, 50)).toEqual([0x05, 0x07, 0x0d, 255]); // the pitch is 50 wide: 25..74
+    expect(at(icon, 100, 25, 50)).toEqual([40, 140, 30, 255]);
+    expect(at(icon, 100, 74, 50)).toEqual([40, 140, 30, 255]);
+    expect(at(icon, 100, 75, 50)).toEqual([0x05, 0x07, 0x0d, 255]);
+  });
+
+  it('leave the field transparent for an adaptive foreground or a launch image', () => {
+    const fg = placeArt(keyArt(fakeArt()), 100, 0.5, null);
+    expect(at(fg, 100, 0, 0)).toEqual([0, 0, 0, 0]);
+    expect(at(fg, 100, 50, 50)).toEqual([40, 140, 30, 255]);
+  });
+
+  it('average a downscale so small launcher sizes stay smooth', () => {
+    // 8 x 4 into 4 x 2 from (3, 4): each output pixel is a 2 x 2 box, the corner's one orange and three green.
+    const small = placeArt(keyArt(fakeArt()), 10, 0.4, null);
+    expect(at(small, 10, 3, 4)).toEqual([94, 130, 23, 255]);
+    expect(at(small, 10, 4, 4)).toEqual([40, 140, 30, 255]);
+    expect(at(small, 10, 2, 4)).toEqual([0, 0, 0, 0]);
   });
 });

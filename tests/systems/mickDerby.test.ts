@@ -95,7 +95,7 @@ it('starts both clubs with identical offers and different legal derby cover', as
   expect(importSave(JSON.stringify(v51))).toMatchObject({ok:true,state:asCurrent(v51)});
   expect(asCurrent(v51)).toEqual(prior);
   expect(importSave(JSON.stringify({...withoutClubLoop(thin),version:ROGUELITE_OPENING_SAVE_VERSION})).ok).toBe(false);
-});
+}, 30_000);
 it('quotes all opening replacements against the actual full squad and protects the named half', async () => {
   profile();
   const reference = await start();

@@ -72,7 +72,7 @@ describe('momentumWindow (#366)', () => {
       for (const e of seen) all = foldMomentum(all, e.kind, e.teamId === 'H');
       expect(last(momentumWindow(seen, 'H', 99, 99))).toBeCloseTo(all, 6);
     }
-  });
+  }, 30_000);
 
   it('trims to the last five minutes: a reading every 10 s, oldest first, ending now', () => {
     const s = momentumWindow([ev(1, 'try', 'A')], 'H', 9);

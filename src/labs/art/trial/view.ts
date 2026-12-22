@@ -1,9 +1,16 @@
+import { reducedMotionQuery } from '../../../match/view/impact';
+import { shoulderAdvantage } from './collisions';
+import { emptyTackle, fallenTackler, lowEscape, missFrame, type MissFrame } from './miss';
+import { MISS_FOOT } from './missEffects';
 import Phaser from 'phaser';
 import { rollSource, turfRoll } from './heel';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
-import { CornerView, finishPicture } from './finish';
+import { defaultHighCatchLift } from '../../../match/view/bombContest';
+import { highlight } from './highlights';
+import { ImpactTurf } from './impactTurf';
+import { CornerView, finishPicture, tryDiveTravel } from './finish';
 import { bootRelease, kickBeat } from './strike';
-import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, offloadBallCentre, standContact } from '../../../art/prototype/contact';
+import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, offloadBallCentre } from '../../../art/prototype/contact';
 import type { ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
 import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
@@ -15,12 +22,14 @@ import type { MatchScene } from '../../../scenes/MatchScene';
 import type { MatchActor } from '../../../scenes/matchPlayers';
 import type { TeamSheet } from '../../../sim/events';
 import { hand, matchCast, type ClubCast, type Size, type Uniform } from './frame';
-import { approachKick, watchKick } from './aerial';
+import { approachKick, chibiHighCatchLift, watchKick } from './aerial';
+import { pairPose } from './duo';
 import { hold } from './hold';
 import { aim } from './passing';
 import { movement, travelView } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
 import { substep, type PitchPicture } from './pose';
+import { standing } from './standing';
 import type { Sight } from './sight';
 import { DEFAULTS, Tiles, type TrialOptions } from './tiles';
 
@@ -36,6 +45,7 @@ interface Request {
   picture?: PitchPicture;
   texture?: string;
   hidden?: boolean;
+  miss?: MissFrame;
 }
 
 function restore(r: Request) {
@@ -45,6 +55,13 @@ function restore(r: Request) {
 
 function show(r: Request, size: Size) {
   const p = r.picture!, s = r.actor.sprite;
+  if (r.miss) {
+    const m = r.miss;
+    r.actor.place(m.x, m.y, m.ground ? -79_998 : m.y + 1);
+    if (m.ground) r.actor.setAbsent(true);
+    s.setTexture(r.texture!).setScale(.5).setOrigin(.5, MISS_FOOT).setFlipX(m.left).setY(m.y);
+    return;
+  }
   if (s.texture.key !== r.texture) s.setTexture(r.texture!).setScale(WIDTH / size);
   s.setOrigin((p.left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT)
     .setFlipX(p.left).setY(r.actor.groundY - (p.lift ?? 0));
@@ -58,11 +75,15 @@ function show(r: Request, size: Size) {
 class Drawing {
   private readonly cast: ReturnType<typeof matchCast>;
   private readonly corner = new CornerView();
+  private readonly turf: ImpactTurf;
   private readonly requests = new Map<string, Request>();
   private readonly order: Request[] = [];
   private snapshot!: Snapshot;
   private previous!: Snapshot;
   private readonly screenDir: number;
+  private visualTime = 0;
+  private readonly motionQuery = reducedMotionQuery();
+  reduced = !!this.motionQuery?.matches;
   private pending = 0;
   private failure = '';
   private candidate = false;
@@ -78,11 +99,13 @@ class Drawing {
   private trials = 0;
   private unavailable = 0;
   private reason = 'game';
+  get renderReason(): string { return this.reason; }
   tiles: Tiles | null = null;
   readonly players: Record<Side, ActorView[]>;
 
   constructor(private readonly scene: MatchScene, sheets: Record<Side, TeamSheet>, club?: ClubCast) {
     this.cast = matchCast(sheets, club);
+    this.turf = new ImpactTurf(scene);
     this.originalPair = scene.contact?.sprite.texture.key;
     this.screenDir = Math.sign(scene.fieldToWorld(60, 50).x - scene.fieldToWorld(40, 50).x) || 1;
     const wrap = (side: Side) => scene.players[side].map((actor, slot): ActorView => {
@@ -118,8 +141,11 @@ class Drawing {
   }
 
   begin(prev: Snapshot, s: Snapshot, alpha: number) {
+    this.reduced = !!this.motionQuery?.matches;
     this.corner.restore();
+    this.turf.clear();
     this.previous = prev;
+    this.visualTime = prev.tick + 1 === s.tick ? prev.tick + alpha : s.tick;
     this.draws++;
     this.candidate = false;
     this.snapshot = s;
@@ -159,6 +185,10 @@ class Drawing {
     }
   }
 
+  private earlier({ side, slot, who }: PlayerSnap) {
+    return this.previous.players.find(p => p.side === side && p.slot === slot && p.who === who);
+  }
+
   private restorePair() {
     const s = this.scene.contact?.sprite;
     if (s && this.originalPair && s.texture.key !== this.originalPair) s.setTexture(this.originalPair).setScale(1);
@@ -182,9 +212,31 @@ class Drawing {
     layer.paint(state, layout, facing);
   }
 
+  /** Wait until both pictures exist. A previous defender can still be getting up
+   * while the same carrier steps another man. Only pair the current contest. */
+  private pairEscapes() {
+    for (const r of this.order) {
+      const miss = r.person!.miss;
+      if (!r.miss || !miss || !lowEscape(r.miss.reaction)) continue;
+      const runner = this.requests.get(miss.carrier.side + '-' + miss.carrier.slot);
+      const p = runner?.picture;
+      if (!runner || !p?.possession || p.who !== miss.carrier.who || runner.hidden) continue;
+      const current = miss.move === 'step'
+        ? p.jink !== undefined && runner.person?.step?.startedTick === miss.tick
+        : p.action === 'fend' && runner.person?.poseUntil === miss.tick + 6;
+      if (current) runner.picture = { ...p, lowEscape: true };
+    }
+  }
+
   private finish(layout?: ContactLayout, facing: 'front' | 'back' = 'front', state?: ContactAnimation) {
     const tiles = this.tiles!;
+    let hasMiss = false;
+    // LiveView has grouped the bodies for contact. Give the falling tacklers
+    // their own sprites and shadows all the way through their recovery.
+    const separate = !!layout && !this.reduced && tiles.size === 88 && state?.kind === 'break' &&
+      state.joined.every(({ player }) => this.requests.get(player.side + '-' + player.slot)?.person?.fall?.tick === state.resolvedTick);
     for (const r of this.order) {
+      delete r.miss;
       const picture = r.picture!;
       const player = r.person!;
       // Short-handed teams have a real slot with no team-sheet entry. LiveView
@@ -204,33 +256,91 @@ class Drawing {
       if (this.roll?.pickup && picture.possession && picture.action !== 'dummyHalf') this.roll = undefined;
       const catching = this.roll?.pickup && picture.possession;
       const handling = aim(catching ? { ...picture, possession: false } : picture, who, this.previous, this.snapshot, this.screenDir);
-      const watching = watchKick(handling, player, this.snapshot, this.screenDir);
+      const watching = watchKick(handling, player, this.snapshot, this.screenDir, !this.reduced);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
-      r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir);
+      r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
+      r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir, this.reduced, this.visualTime);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
+      const dummy = this.snapshot.dummyPass;
+      if (!this.reduced && dummy && picture.action === 'dummyPass' && picture.frame % 3 === 1) {
+        const age = this.snapshot.tick - dummy.startedTick;
+        r.picture = { ...r.picture, showBall: age === 2 ? 2 : 1 };
+      }
+      if (player.fall && player.pose === 'down' && !this.reduced && tiles.size === 88 && (!r.hidden || separate) && !picture.possession) {
+        const f = player.fall;
+        const runner = this.cast[f.carrier.side].get(f.carrier.who);
+        r.hidden = false;
+        r.miss = fallenTackler(f, this.visualTime, this.screenDir,
+          { x: r.actor.sprite.x, y: r.actor.groundY }, (x, y) => this.scene.fieldToWorld(x, y),
+          runner ? shoulderAdvantage(runner.look, who.look) : 0);
+      } else if (player.dummyBite && !this.reduced && !r.hidden && !picture.possession &&
+          ['guard', 'run', 'idle', 'handsOnHips'].includes(picture.action)) {
+        const m = emptyTackle(player.dummyBite, this.visualTime, this.screenDir, { x: r.actor.sprite.x, y: r.actor.groundY });
+        if (m) r.miss = { ...m, highlight: highlight('dummy', player.dummyBite.startedTick, player) };
+      } else if (player.miss && !this.reduced && !r.hidden && !picture.possession &&
+          ['wrongFoot', 'tackled', 'down', 'idle', 'run', 'guard', 'handsOnHips'].includes(picture.action)) {
+        const m = missFrame(player.miss, Math.max(this.visualTime, player.miss.tick), this.screenDir,
+          { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
+        if (m) {
+          r.miss = m;
+          hasMiss = true;
+        }
+      }
     }
     if (!this.reason) {
       try {
+        if (hasMiss) this.pairEscapes();
+        let misses = 0;
         for (const r of this.order) {
-          if (!r.hidden) r.texture = tiles.prepare(r.slot, r.who!, r.picture!, substep(r.person!, r.picture!));
+          if (!r.hidden) r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
+            : tiles.prepare(r.slot, r.who!, r.picture!, substep(r.person!, r.picture!));
         }
         if (layout && state) layout = hold(layout, state, p => {
           const entry = this.requests.get(p.side + '-' + p.slot)!;
           return { player: entry.person!, person: entry.who!, picture: entry.picture! };
-        }, this.screenDir);
+        }, this.screenDir, this.reduced);
+        if (separate && layout) {
+          layout = { ...layout, feet: layout.feet.slice(0, 1), pose: { ...layout.pose, defenders: [] } };
+        }
         const pair = layout && tiles.pair(layout, p => this.cast[p.side].get(p.who)!, facing);
         for (const r of this.order) {
-          if (!r.hidden) show(r, tiles.size);
+          if (r.hidden) continue;
+          const age = r.picture!.scoreAge;
+          if (age !== undefined && !this.reduced) {
+            const dir = r.picture!.left ? -1 : 1;
+            const travel = tryDiveTravel(age);
+            const x = r.actor.sprite.x + dir * travel;
+            const y = r.actor.groundY + dir * this.screenDir * travel * .5;
+            r.actor.place(x, y, y + 1);
+            if (age < 19 && tiles.size === 88 && highlight('dive', r.person!.tryTick!, r.person!)) {
+              const lift = (r.picture!.lift ?? 0) * 2;
+              r.picture = { ...r.picture!, lift };
+              this.turf.comet(x, y, dir, age, lift);
+            }
+            this.turf.slide(x, y, dir, age);
+          }
+          if (!this.reduced && tiles.size === 88 && r.picture!.jump) {
+            const cue = this.snapshot.highCatch ?? this.snapshot.bombContest;
+            const receiver = cue?.players[cue.players.length - 1];
+            if (cue && receiver && receiver.who === r.picture!.who && receiver.side === r.person!.side &&
+                receiver.slot === r.person!.slot && cue.releasedTick === undefined &&
+                highlight(cue.players.length === 2 ? 'contest' : 'catch', cue.arrivesTick, receiver)) {
+              this.turf.wings(r.actor.sprite.x, r.actor.groundY, this.visualTime - cue.arrivesTick, r.picture!.lift ?? 0);
+            }
+          }
+          if (separate && r.miss && r.person?.fall) r.actor.setSpriteVisible(true);
+          show(r, tiles.size);
         }
         if (pair && layout) {
+          if (state && !this.reduced) this.turf.contact(state, layout, this.visualTime);
           const s = this.scene.contact!.sprite;
           if (s.texture.key !== pair) s.setTexture(pair).setScale(WIDTH / tiles.size);
           s.setOrigin((layout.left ? CONTACT_W - CONTACT_X : CONTACT_X) / CONTACT_W, CONTACT_FOOT / CONTACT_H)
             .setFlipX(layout.left).setPosition(layout.x, layout.y)
             .setDepth(Math.max(...layout.feet.map(p => p.y)) + 1.02).setVisible(true);
-          const { ball } = standContact(layout.pose, p => this.cast[p.side].get(p.who)!.look);
+          const { ball } = pairPose(layout.pose, p => this.cast[p.side].get(p.who)!, tiles.size);
           if (!layout.pose.offloadRelease) this.grip = {
             x: layout.x + (ball[0] + 4 - CONTACT_X) * (layout.left ? -1 : 1),
             y: layout.y + ball[1] + 3 - CONTACT_FOOT, depth: s.depth,
@@ -249,6 +359,13 @@ class Drawing {
       }
     }
     this.ordinary();
+  }
+
+  /** The dive draws the scorer ahead of his simulated spot. The carrier's ring stays
+   * with his own under his feet, from the grounding until the conversion. */
+  ringAt(t: { side: Side; x: number; y: number } | null) {
+    const scorer = t && this.candidate && this.order.find(r => !r.hidden && r.picture?.scoreAge !== undefined);
+    return scorer ? { side: scorer.person!.side, x: scorer.actor.sprite.x, y: scorer.actor.groundY } : t;
   }
 
   /** Keep the original ground anchor and velocity for the match camera. */
@@ -358,7 +475,13 @@ class Drawing {
         scoring: active.picture?.scoreAge !== undefined } : undefined;
       if (clear?.scoring && this.scene.officials) this.corner.show(clear.sprite, this.scene.officials.sideline);
       for (const r of this.order) {
-        if (!r.hidden) this.tiles.protect(r.slot, r.actor.sprite, point, clear);
+        if (r.hidden) continue;
+        const s = r.actor.sprite;
+        if (!r.miss) this.tiles.protect(r.slot, s, point, clear);
+        else if (s.depth >= point.depth && Math.abs(s.x - point.x) < 37 && Math.abs(s.y - point.y) < 42) {
+          // Never let the wider dive or debris cover the ball.
+          s.setDepth(point.depth - .01);
+        }
       }
       return true;
     } catch (e) {
@@ -383,6 +506,7 @@ class Drawing {
       for (const r of this.requests.values()) restore(r);
       this.restorePair();
     }
+    this.turf.destroy();
     this.tiles?.close(shutdown);
     this.tiles = null;
     this.failure = '';
@@ -397,10 +521,12 @@ export class TrialView extends LiveView {
     const drawing = new Drawing(scene, sheets, club);
     const officials = scene.officials;
     super({
-      players: drawing.players, ball: drawing.ball, focus: scene.focus,
+      players: drawing.players, ball: drawing.ball, focus: { carrier: t => scene.focus.carrier(drawing.ringAt(t)) },
       // preparing is true exactly while this frame is being painted with the trial players (pending draws);
       // a frame that falls back to the ordinary players keeps the plain flight path.
-      approachKick: (point, above, t) => drawing.preparing ? approachKick(point, above, t) : point,
+      approachKick: (point, above, t) => drawing.preparing || drawing.usingTrial ? approachKick(point, above, t, !drawing.reduced) : point,
+      highCatchLift: (action, frame, contested) => drawing.reduced || !(drawing.preparing || drawing.usingTrial)
+        ? defaultHighCatchLift(action, frame, contested) : chibiHighCatchLift(action, frame, contested),
       fieldToWorld: (x, y) => scene.fieldToWorld(x, y), cut: () => scene.cut(),
       ...(scene.contact ? { contact: {
         paint: (state, layout, facing) => drawing.contact(state, layout, facing),

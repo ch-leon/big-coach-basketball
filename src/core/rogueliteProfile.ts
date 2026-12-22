@@ -13,13 +13,19 @@ export function openingLibrary(storage = browserStorage(), deck = 0): string[] {
   } catch { return []; }
 }
 
+/** Only definitions in the original pack can become opening discoveries. */
+export function openingDiscoveries(career: RogueliteCareer): string[] {
+  if (!career.libraryEarned) return [];
+  const deck = deckVersion({ roguelite: career });
+  return career.opening.pack.map(card => card.cardId)
+    .filter(id => openingIdFor(deck, id) && openingIdFor(deck, id, true));
+}
+
 /** Each discovery has its own key, so two careers can bank without replacing each other's discoveries. */
 export function reconcileRogueliteLibrary(career: RogueliteCareer | undefined, storage: StorageLike | null,
   records?: readonly IndividualChallengeRecord[]): boolean {
   if (!career || careerNamespace() !== null) return true;
-  const deck = deckVersion({ roguelite: career });
-  const earned = career.libraryEarned ? career.opening.pack.map(card => card.cardId)
-    .filter(id => openingIdFor(deck, id) && openingIdFor(deck, id, true)) : [];
+  const earned = openingDiscoveries(career);
   if (mickCardEarned(career.mick, records)) earned.push(MICK_CARD);
   if (!earned.length) return true;
   if (!storage) return false;

@@ -549,7 +549,8 @@ export function callForRole(call: CoachCall, attacking: boolean): boolean {
  * this moment (the captain already chose it, the siren has gone). Pure: no dice.
  */
 export function trayRows(calls: readonly TrayButton[], attacking: boolean, cap: TrayCap = TRAY_CAP): TrayRow[] {
-  const mine = calls.filter((c) => callForRole(c.call, attacking));
+  // A special goes by its own way (specials.md): an attacking one with the ball, a defending one (Line him up) without.
+  const mine = calls.filter((c) => (c.special ? (SPECIALS_BY_ID[c.special.id].way === 'attack') === attacking : callForRole(c.call, attacking)));
   const paired = new Set<CoachCall>(TRAY_PAIRS.flatMap(([, a, b]) => [a, b]));
   const rows: TrayRow[] = [];
   for (const [id, a, b] of TRAY_PAIRS) {
@@ -1272,6 +1273,8 @@ export interface TimedMatchEvents {
 }
 
 export interface MatchOverlayHandle {
+  /** Keep the scoreboard measured while the scene prepares the opening frame. */
+  setVisible?(visible: boolean): void;
   /** First credited use of a taught skill. Keep scoring and replay controls free. */
   lesson?(line: string): void;
   /** Populate a freshly mounted overlay at the saved tick in one render. */
@@ -1293,6 +1296,8 @@ export interface MatchOverlayHandle {
   setCalls?(made: Readonly<Record<'home' | 'away', number>>, paid: Readonly<Record<'home' | 'away', number>>): void;
   /** Show Replay for eight seconds after a highlight (N15.5). Tapping hides it and calls `onTap`. */
   offerReplay(onTap: () => void, call?: ReplayCall): void;
+  /** "Play on" (#1568), up while a try is celebrated: a tap goes straight to the conversion. Null takes it down. */
+  setPlayOn?(onTap: (() => void) | null): void;
   /** How long the re-sim blocked the main thread, in ms. The page's perf read. */
   noteReplayBlock(ms: number): void;
   /** The picture is the replay: a REPLAY tag, cleared when the live view returns. */
@@ -1528,10 +1533,11 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
 
   // The replay offer runs down only while nothing is open over the field: under the
   // half-time sheet, the pause sheet or the full-time card it hides and waits (#341).
-  // Under the open coach tray it hides and waits too, for a while (#348, stepReplayOffer).
+  // Under the open coach tray it hides and waits too (#348, stepReplayOffer).
   let replayTimer: ReturnType<typeof setInterval> | null = null;
   let replayBtn: HTMLButtonElement | null = null;
   let replayCount: HeldText | null = null;
+  let playOnBtn: HTMLButtonElement | null = null;
   let replayOffer: ReplayOffer = newReplayOffer();
   let replayAt = 0;
   let replayTag: HTMLElement | null = null;
@@ -1606,6 +1612,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     bannerWho.textContent = t.who;
     bannerSub.textContent = t.sub;
     banner.dataset.tone = t.tone;
+    banner.classList.toggle('nrl-mo-banner-try', t.head === 'TRY');
     banner.classList.toggle('nrl-mo-banner-long', t.head.length > 6);
     // Restart the slide-in.
     banner.classList.remove('nrl-mo-banner-in');
@@ -1716,6 +1723,7 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   };
 
   const handle: MatchOverlayHandle = {
+    setVisible(visible) { root.style.visibility = visible ? '' : 'hidden'; },
     destroy(): void {
       offEvent();
       offStand();
@@ -1796,6 +1804,17 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
       replayAt = performance.now();
       tickReplay();
       replayTimer = setInterval(tickReplay, 250);
+    },
+    setPlayOn(onTap): void {
+      if (!onTap) {
+        playOnBtn?.remove();
+        playOnBtn = null;
+        return;
+      }
+      if (playOnBtn) return;
+      playOnBtn = button('Play on ▸', onTap, { class: 'nrl-mo-playon' });
+      playOnBtn.setAttribute('aria-label', 'Play on past the celebration');
+      root.append(playOnBtn);
     },
     noteReplayBlock(ms: number): void {
       root.setAttribute('data-replay-block', String(Math.max(0, Math.round(ms))));
@@ -2086,7 +2105,7 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-coach[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--nrl-on-accent), 0 0 0 2px var(--nrl-accent); }
 .nrl-mo-coach[aria-expanded="true"] .nrl-mo-coach-badge { visibility: hidden; }
 .nrl-mo-coach[aria-expanded="true"] .nrl-mo-coach-label::after { content: '▾'; position: absolute; left: 100%; margin-left: 0.3em; }
-/* The coach tray (41): only the calls on now; the match keeps playing. #396: at most five rows
+/* The coach tray (41): only the calls on now; the match is paused. #396: at most five rows
    (six buttons), as tiles two a line (three on a short wide phone), so it never scrolls. Open, it says
    whose ball and the tackle in its own head, and the ball chip steps aside (41 has none), so the tray
    has the room down to the score bar. */
@@ -2286,6 +2305,11 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mo-banner-extra { color: var(--nrl-accent); }
 /* A stand happens in open play. Leave the contest in the middle of the pitch visible. */
 @media (orientation: landscape) and (min-width: 540px) {
+  /* Keep takeoff and grounding in view even on a short landscape phone. */
+  .nrl-mo-banner-try {
+    top: calc(12px + var(--nrl-safe-t)); left: auto; right: calc(12px + var(--nrl-safe-r));
+    max-width: calc(100vw - var(--nrl-mo-score-right, 55vw) - var(--nrl-safe-r) - 20px);
+  }
   .nrl-mo-banner[data-tone="stand"] {
     top: calc(12px + var(--nrl-safe-t)); left: auto; right: calc(12px + var(--nrl-safe-r)); height: auto; min-height: 56px; padding: 2px 0;
     max-width: calc(100vw - var(--nrl-mo-score-right, 55vw) - var(--nrl-safe-r) - 20px);
@@ -2328,6 +2352,11 @@ body.nrl-match-active .nrl-dock-wrap { display: none; }
   display: grid; place-items: center; box-sizing: border-box; pointer-events: none; padding: 0 14px; border-radius: 12px;
   background: var(--nrl-accent); color: var(--nrl-on-accent); box-shadow: var(--nrl-shadow-chip);
   font-family: var(--nrl-f-label); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.08em;
+}
+/* Play on (#1568): under the thumb, over the speed pill, while a try is celebrated. */
+.nrl-btn.nrl-mo-playon {
+  position: fixed; right: calc(12px + var(--nrl-safe-r)); bottom: calc(80px + var(--nrl-safe-b)); z-index: 26; pointer-events: auto;
+  min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--nrl-ink); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip);
 }
 /* The full-time card (matchReport.ts) takes over from the match controls. */
 .nrl-mo-final .nrl-mo-bar, .nrl-mo-final .nrl-mo-tackle { display: none; }

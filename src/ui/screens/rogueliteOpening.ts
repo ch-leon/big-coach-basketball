@@ -1,3 +1,4 @@
+import { bus } from '../../core/events';
 import { saveIfChanged } from '../../core/save';
 import { getState, setState, type GameState } from '../../core/state';
 import type { CardFamily } from '../../data/cards';
@@ -5,8 +6,11 @@ import { MICK_CARD } from '../../data/mickDerby';
 import { OPENING_LIBRARY_PICKS } from '../../data/roguelite';
 import { commitment, publishedCap } from '../../systems/cap';
 import { captureCardSession, openingCardView, type CardFaceView } from '../../systems/cardWeek';
+import { foundingPartnerships } from '../../systems/foundingPartnerships';
+import { partnershipHint } from '../foundingPartnerships';
 import { fmtMoney } from '../../utils/money';
-import { cardAction, cardFacts, cardProblem, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { ensureCardStyles } from '../cardWeek';
+import { cardAction, cardFacts, cardProblem, cardWeekPlayer } from '../cardWeekPresentation';
 import { revealCards } from '../cardMotion';
 import { CARD_FAMILY_COLOURS, cardBack, miniCard, priceBadge, type CardView } from '../cards';
 import { button, closeModal, el, openModal } from '../dom';
@@ -98,9 +102,9 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
       render(cardId ? '[data-opening-library-card]' : '[data-opening-confirm]');
       return;
     }
-    setState({ roguelite });
     error = '';
-    if (cardId) render('[data-opening-library-card]');
+    setState({ roguelite });
+    if (cardId) content.querySelector<HTMLElement>('[data-opening-library-card]')?.focus({ preventScroll: true });
     else {
       closeModal();
       onContinue();
@@ -155,7 +159,10 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
         ? miniCard(openingMiniView(openingCardView(state, card, index)))
         : cardBack('mini'));
     });
-    scroll.append(el('div', { class: 'nrl-opening-reveal' }, progress, stage), slots);
+    const pairs = foundingPartnerships(state, revealed);
+    const relevant = pairs.filter(route => route.steps.some(s => s.cardId === pack[revealed - 1]?.cardId));
+    scroll.append(el('div', { class: 'nrl-opening-reveal' }, progress, stage,
+      ...partnershipHint(all ? [...relevant, ...pairs.filter(pair => !relevant.includes(pair))] : relevant)), slots);
     const next = cardAction(all ? 'View opening pack' : 'Reveal next card', () => {
       if (all) show('pack');
       else flip();
@@ -173,11 +180,12 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
       text: 'All cards in this pack are yours to play or move into your hand from Cards.',
     }));
     const list = el('ul', { class: 'nrl-opening-pack' });
+    const pairs = foundingPartnerships(state, pack.length);
     pack.forEach((card, index) => {
       const face = openingCardView(state, card, index);
       const view = openingMiniView(face);
       const mini = miniCard(view);
-      const tier = mini.getAttribute('data-tier');
+      const tier = face.specialist ? face.tier : mini.getAttribute('data-tier');
       const tierLabel = tier ? tier[0]!.toUpperCase() + tier.slice(1) : undefined;
       list.append(el('li', { attrs: { 'data-opening-pack-card': card.cardId } }, mini,
         el('div', { class: 'nrl-opening-pack-facts' },
@@ -186,7 +194,14 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
             class: 'nrl-opening-pack-kind' }),
           priceBadge({ kind: 'cash', amount: face.price }, 'long'),
           el('p', { text: face.effect }),
-          ...(face.refusal ? [cardProblem(face.refusal)] : []))));
+          ...(face.specialist && face.player ? [
+            el('p', { text: `${face.player.position} · ${face.player.age} · ${fmtMoney(face.player.salary)} a year` }),
+            el('p', { text: `${face.specialist.strengths} · Weak spot · ${face.specialist.weakness}` }),
+            el('p', { text: face.specialist.role }),
+            ...(face.floor ? [el('p', { text: face.floor.line })] : []),
+          ] : []),
+          ...(face.refusal ? [cardProblem(face.refusal)] : [])),
+        ...partnershipHint(pairs, card.cardId)));
     });
     scroll.append(list);
     const library = cardAction('Bring cards from your library', () => show('library'), null, true);
@@ -251,7 +266,8 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
         el('section', { class: 'nrl-opening-picks' },
           el('h3', { text: count, attrs: { role: 'status' } }), pickedList),
         grid,
-        el('div', { class: 'nrl-opening-preview' }, cardFacts(face))));
+        el('div', { class: 'nrl-opening-preview' }, cardFacts(face),
+          ...partnershipHint(foundingPartnerships(state, revealed, selected), selected))));
       const picked = picks.includes(face.cardId);
       const refusal = libraryRefusal(state, face.cardId);
       const pick = cardAction(picked ? 'Remove pick' : 'Bring card', () => update(face.cardId), refusal);
@@ -299,7 +315,14 @@ export function openRogueliteOpening(onContinue: () => HTMLElement): HTMLElement
   }
 
   render();
-  const screen = openModal(content, { fullScreen: true, onRemove: skipMotion });
+  const unsubscribe = bus.on('state:changed', state => {
+    if (!currentSession() || !state.roguelite) {
+      if (content.isConnected) closeModal();
+      return;
+    }
+    if (!state.roguelite.opening.confirmed) render();
+  });
+  const screen = openModal(content, { fullScreen: true, onRemove: () => { unsubscribe(); skipMotion(); } });
   const backs = Array.from(scroll.querySelectorAll<HTMLElement>('.nrl-opening-minis .nrl-cardpart-back'));
   deal = revealCards(backs.map(face => ({ face })), scroll, 'backs');
   heading.focus({ preventScroll: true });

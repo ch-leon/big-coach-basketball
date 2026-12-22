@@ -60,8 +60,9 @@ export async function runCardParts(browser) {
   const out = join(OUT_ROOT, 'webkit', 'card-parts');
   mkdirSync(out, { recursive: true });
   // Compare skills and all current Kit bag items at both rendered sizes.
-  execFileSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', 'scripts/skill-icon-sheet.ts', join(out, 'skill-icons.png')]);
-  execFileSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', 'scripts/skill-icon-sheet.ts', join(out, 'gear-icons.png'), '--gear']);
+  const viteNode = fileURLToPath(import.meta.resolve('vite-node/cli'));
+  execFileSync(process.execPath, [viteNode, 'scripts/skill-icon-sheet.ts', join(out, 'skill-icons.png')]);
+  execFileSync(process.execPath, [viteNode, 'scripts/skill-icon-sheet.ts', join(out, 'gear-icons.png'), '--gear']);
   // Bundle only for the browser probe so the production game needs no fixture route.
   const { outputFiles } = await build({
     stdin: { contents: FIXTURE, resolveDir: fileURLToPath(new URL('.', import.meta.url)) },

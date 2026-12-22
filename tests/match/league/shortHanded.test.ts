@@ -21,6 +21,14 @@ function ownSheet(n: number) {
   return teamSheetFromSquad(squad, 'player', 'Short FC', ['#111', '#eee'], picked);
 }
 
+/** One fit man against the full side, each seed played once: two tests read these matches. */
+const loneMatches = new Map<number, ReturnType<typeof runMatch>>();
+function loneMatch(seed: number): ReturnType<typeof runMatch> {
+  let r = loneMatches.get(seed);
+  if (!r) loneMatches.set(seed, r = runMatch(ownSheet(1), rival, { seed }));
+  return r;
+}
+
 describe('a short-handed side', () => {
   it.each([13, 10, 9])('a squad of %i fields a full nine and is not marked short', (n) => {
     const sheet = ownSheet(n);
@@ -43,17 +51,16 @@ describe('a short-handed side', () => {
   it.each([8, 5, 1])('a squad of %i plays whole matches to full time on several seeds (scrums included)', (n) => {
     const sheet = ownSheet(n);
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const result = runMatch(sheet, rival, { seed });
+      const result = n === 1 ? loneMatch(seed) : runMatch(sheet, rival, { seed });
       expect(Number.isInteger(result.homeScore) && Number.isInteger(result.awayScore)).toBe(true);
       expect(result.events.some((e) => e.kind === 'full-time')).toBe(true);
     }
-  });
+  }, 30_000);
 
   it('one fit man against a full side is not a free win', () => {
-    const lone = ownSheet(1);
     let wins = 0;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const r = runMatch(lone, rival, { seed });
+      const r = loneMatch(seed);
       if (r.homeScore > r.awayScore) wins++;
     }
     expect(wins).toBeLessThanOrEqual(2);

@@ -5,7 +5,7 @@ import type { ControlInput } from '../controls';
 import type { RosterEntry, TeamSheet } from '../../../sim/events';
 import type { Position } from '../../../core/state';
 import type { Body } from '../../core/body';
-import type { ContactPlayer, Side, StepSnap } from '../../core/snapshot';
+import type { ContactPlayer, Side, StepSnap, MissSnap, FallSnap } from '../../core/snapshot';
 import type { Vec } from '../../core/vec';
 import { AVERAGE, type ContestStats } from '../contest';
 import { FULLBACK, HOOKER, KICKER } from '../roles';
@@ -55,7 +55,7 @@ export interface Player {
   poseUntil: number;
   /** No steering until then (in a tackle, on the ground, kicking). */
   lockUntil: number;
-  slide: { from: Vec; to: Vec; t0: number; t1: number } | null;
+  slide: { from: Vec; to: Vec; t0: number; t1: number; fall?: FallSnap } | null;
   /** Not a pass option until then. */
   busyUntil: number;
   /** Won't commit to a tackle until then (just beaten). */
@@ -70,6 +70,8 @@ export interface Player {
   gas: GasState;
   tankS: number;
   refillS: number;
+  /** Share of the usual drain his sprint takes from the tank: 1, or less while his Flat chat runs (specials.flatChat.drain). */
+  sprintDrain: number;
   wantsSprint: boolean;
   sprinting: boolean;
   /** Tick he last gained the ball. */
@@ -90,6 +92,7 @@ export interface Player {
   jink: { dy: number; ticks: number } | null;
   /** Render-only timing for a successful step. */
   visualStep: StepSnap | null;
+  visualMiss: MissSnap | null;
   target: Vec;
   through: boolean;
   /** Coming off for this bench man (2b): he jogs to `subSpot` on the touchline first. */
@@ -137,6 +140,8 @@ export interface RuckDecision {
   tiredMarker?: true;
   /** The pass is the next man in an open-side shift, not a fresh receiver draw. */
   openSide?: true;
+  /** The pass finds the man on Flat chat (specials.md), not a fresh receiver draw. */
+  flatChat?: true;
 }
 
 export type Phase =

@@ -1,5 +1,4 @@
 [
-  "src/art/match/handbags.ts -> scuffle",
   "src/core/events.ts -> calls",
   "src/core/events.ts -> controls",
   "src/core/events.ts -> live",
@@ -55,6 +54,9 @@
   "src/systems/competitionCalendar.ts -> bench",
   "src/systems/competitionCalendar.ts -> rules",
   "src/systems/fixtures.ts -> rules",
+  "src/systems/foundingPartnerships.ts -> calls",
+  "src/systems/foundingPartnerships.ts -> plays",
+  "src/systems/foundingPartnerships.ts -> roles",
   "src/systems/lineup.ts -> bench",
   "src/systems/lineup.ts -> presets",
   "src/systems/liveMatchRecord.ts -> bench",
@@ -99,7 +101,6 @@
   "src/ui/guide/pages.ts -> plays",
   "src/ui/guide/pages.ts -> presets",
   "src/ui/guide/pages.ts -> rules",
-  "src/ui/handbags.ts -> scuffle",
   "src/ui/matchupRead.ts -> fit",
   "src/ui/matchupRead.ts -> presets",
   "src/ui/planFit.ts -> presets",

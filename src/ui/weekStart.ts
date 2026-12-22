@@ -78,7 +78,7 @@ export function createWeekStart(
     let closed = false;
     const startWidth = innerWidth;
     const startHeight = innerHeight;
-    const startLandscape = innerWidth > innerHeight;
+    const startLandscape = startWidth > startHeight;
 
     const later = (ms: number, action: () => void): void => { timers.push(setTimeout(action, ms)); };
     const animate = (node: HTMLElement, name: string, frames: Keyframe[], ms: number,
@@ -179,16 +179,33 @@ export function createWeekStart(
     }
 
     strip.stage(state, resources);
+    // Stage the counters before taking one geometry snapshot. Adding pieces or
+    // starting their animations between reads can force a layout for each flight.
     const grounds = activeGroundsScene();
-    const fallback: Point = { x: innerWidth / 2, y: innerHeight / 2 };
+    const fallback: Point = { x: startWidth / 2, y: startHeight / 2 };
+    const cashBottom = strip.slots.cash.getBoundingClientRect().bottom;
     const fromBuilding = (id?: string): Point => {
       const p = id ? grounds?.payoutPoint?.(id) : undefined;
-      return p ? { x: Math.max(24, Math.min(innerWidth - 24, p.x)),
-        y: Math.max(strip.slots.cash.getBoundingClientRect().bottom + 42, Math.min(innerHeight - 96, p.y)) } : fallback;
+      return p ? { x: Math.max(24, Math.min(startWidth - 24, p.x)),
+        y: Math.max(cashBottom + 42, Math.min(startHeight - 96, p.y)) } : fallback;
     };
     const facility = (type: GameState['facilities'][number]['defId']): string | undefined =>
       state.facilities.find(f => f.defId === type)?.id;
-    const slotPoint = (key: Resource): Point => centre(strip.slots[key].querySelector('.nrl-loop-icon')!.getBoundingClientRect());
+    const buildingPoints = buildings.map(f => fromBuilding(f.id));
+    const sponsorBoard = week.net ? facility('sponsorBoard') : undefined;
+    const cashPoint = fromBuilding(sponsorBoard);
+    const paddock = fromBuilding(week.levelUps.length ? facility('trainingPaddock') : undefined);
+    const destinations = new Map<Resource, Point>();
+    const landingSlots = new Set<Resource>(buildings.map(f => f.currency));
+    for (const key of LOOP_CURRENCIES) if (other[key]) landingSlots.add(key);
+    if (week.net) landingSlots.add('cash');
+    for (const key of landingSlots) {
+      destinations.set(key, centre(strip.slots[key].querySelector('.nrl-loop-icon')!.getBoundingClientRect()));
+    }
+    const tab = week.levelUps.length ? document.querySelector<HTMLElement>('.nrl-dock [data-screen="squad"]') : null;
+    const tabBox = tab?.getBoundingClientRect();
+    const target = tabBox ? centre(tabBox) : fallback;
+    const badge = tab?.querySelector<HTMLElement>('[data-squad-points]');
 
     chip = el('span', { class: 'nrl-week-chip', text: week.title, attrs: { 'aria-hidden': 'true' } });
     layer.append(chip);
@@ -239,7 +256,7 @@ export function createWeekStart(
 
     function payout(key: Resource, value: number, position: Point, at: number, id?: string): number {
       const end = at + timing.launch + timing.flight + timing.coinGap * 2;
-      const to = slotPoint(key);
+      const to = destinations.get(key)!;
       if (id) later(at, () => { const stop = grounds?.bumpPayout?.(id, timing.pop * 2); if (stop) stops.push(stop); });
       labelAt(value < 0 ? to : position, key === 'cash' ? signed(value) : `+${value}`, at);
       for (let index = 0; index < 3; index++) fly(key, value < 0 ? to : position, value < 0 ? position : to,
@@ -251,31 +268,26 @@ export function createWeekStart(
 
     let lastLand: number = timing.productionAt;
     for (const [index, f] of buildings.entries()) {
-      lastLand = payout(f.currency, f.amount, fromBuilding(f.id), timing.productionAt + timing.gap * index, f.id);
+      lastLand = payout(f.currency, f.amount, buildingPoints[index]!, timing.productionAt + timing.gap * index, f.id);
     }
     const otherAt = Math.max(timing.productionAt, lastLand);
     for (const key of LOOP_CURRENCIES) {
       if (!other[key]) continue;
-      const target = slotPoint(key);
-      labelAt({ x: target.x, y: target.y + 20 }, `+${other[key]}`, otherAt);
+      const to = destinations.get(key)!;
+      labelAt({ x: to.x, y: to.y + 20 }, `+${other[key]}`, otherAt);
       land(key, other[key], otherAt);
     }
     if (week.net) {
-      const id = facility('sponsorBoard');
       const hasResourceIncome = buildings.length > 0 || LOOP_CURRENCIES.some(key => other[key] > 0);
       const cashAt = hasResourceIncome ? lastLand + timing.count + timing.cashGap : timing.productionAt;
-      lastLand = payout('cash', week.net, fromBuilding(id), cashAt, id);
+      lastLand = payout('cash', week.net, cashPoint, cashAt, sponsorBoard);
     }
 
     const levelAt = Math.max(timing.levelAt, lastLand + timing.count);
-    const tab = document.querySelector<HTMLElement>('.nrl-dock [data-screen="squad"]');
-    const target = tab ? centre(tab.getBoundingClientRect()) : fallback;
-    const paddock = fromBuilding(facility('trainingPaddock'));
-    const badge = tab?.querySelector<HTMLElement>('[data-squad-points]');
-    if (badge && week.levelUps.some(p => p.unspentPoints)) {
+    if (tabBox && badge && week.levelUps.some(p => p.unspentPoints)) {
       const arrival = levelAt + timing.squadAt + timing.squadFlight;
       animate(badge, 'week-squad-points-wait', [{ opacity: 0 }, { opacity: 0 }], arrival);
-      const ring = placeCardMotionPiece(layer, el('span', { class: 'nrl-card-motion-ring' }), tab!.getBoundingClientRect());
+      const ring = placeCardMotionPiece(layer, el('span', { class: 'nrl-card-motion-ring' }), tabBox);
       ring.style.setProperty('--card-motion-colour', 'var(--nrl-accent)');
       animate(ring, 'week-squad-ring', [{ opacity: 0, transform: 'scale(.9)' }, { opacity: .85, offset: .2 },
         { opacity: 0, transform: 'scale(1.2)' }], CARD_MOTION.slotRing, { delay: arrival, fill: 'backwards' });
@@ -283,20 +295,19 @@ export function createWeekStart(
         { transform: 'scale(1)' }], timing.glow * .75, { delay: arrival });
     }
 
-    if (week.levelUps.length) ensureCardPartStyles();
+    const paintLevelCards: (() => void)[] = [];
     const kit = kitFromColors(state.league.clubs.find(c => c.id === state.clubId)?.colors ?? DEFAULT_PLAYER_COLORS, state.clubId);
     for (const [index, player] of week.levelUps.entries()) {
       const at = levelAt + index * timing.gap;
       const row = Math.floor(index / 5);
       const cardX = paddock.x + (index % 5 - (Math.min(5, week.levelUps.length) - 1) / 2) * 56;
-      const cardPosition = { x: Math.max(36, Math.min(innerWidth - 36, cardX)), y: Math.max(96, paddock.y - 42 - row * 28) };
+      const cardPosition = { x: Math.max(36, Math.min(startWidth - 36, cardX)), y: Math.max(96, paddock.y - 42 - row * 28) };
       const live = state.squad.find(p => p.id === player.id);
       if (!live) continue;
-      const card = miniCard({ family: 'Squad', type: 'Player', title: surname(player.name),
-        player: { overall: overallRating(live), portraitSrc: portraitDataUrl(live, kit) } });
       const stamp = el('span', { class: 'nrl-week-stamp', text: `LV ${player.level}` });
-      const piece = placeCardMotionPiece(layer, card, boxAt(cardPosition, 53, 73));
-      piece.append(stamp);
+      const piece = placeCardMotionPiece(layer, stamp, boxAt(cardPosition, 53, 73));
+      paintLevelCards.push(() => piece.prepend(miniCard({ family: 'Squad', type: 'Player', title: surname(player.name),
+        player: { overall: overallRating(live), portraitSrc: portraitDataUrl(live, kit) } })));
       animate(piece, 'week-level-rise', [{ opacity: 0, transform: travel(cardPosition, paddock, .6) },
         { opacity: 1, transform: 'none' }], timing.rise, { delay: at, fill: 'backwards' });
       animate(stamp, 'week-level-stamp', [{ opacity: 0, transform: 'rotate(-8deg) scale(1.75)' },
@@ -307,6 +318,16 @@ export function createWeekStart(
         { opacity: 0, transform: travel(cardPosition, target, .4) }], timing.squadFlight,
       { delay: at + timing.squadAt, easing: CARD_MOTION.takeCurve, fill: 'forwards' });
     }
+    // Paint during the payout lead-in, one card per task. The existing timer
+    // cleanup also cancels unfinished cards if the coach skips the animation.
+    const paintNextCard = (): void => {
+      const paint = paintLevelCards.shift();
+      if (!paint) return;
+      ensureCardPartStyles();
+      paint();
+      if (paintLevelCards.length) later(0, paintNextCard);
+    };
+    if (paintLevelCards.length) later(0, paintNextCard);
     const lastCard = week.levelUps.length ? levelAt + timing.squadAt + timing.squadFlight + (week.levelUps.length - 1) * timing.gap : 0;
     later(Math.max(timing.receiptAt, lastLand + timing.count, lastCard + timing.gap), showReceipt);
   };

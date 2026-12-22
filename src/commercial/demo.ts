@@ -14,6 +14,7 @@ import { getState, type GameState } from '../core/state';
 import type { SlotSummary } from '../core/save';
 import { commercialEnabled } from './flags';
 import { COMMERCIAL_FIRST_RUN_KEY } from '../core/storageKeys';
+import { careerNamespace } from '../core/storage/local';
 import { type Entitlements, PLATFORM, commercialStorage, entitlementsFor, getEntitlementService, hasFullGame } from './entitlements';
 
 /**
@@ -112,9 +113,13 @@ export function slotEntitlements(state: Pick<GameState, 'clubName' | 'prologue'>
 
 // ── The gate ────────────────────────────────────────────────────────────────
 
-/** True when the demo stops the week `state` is on. False with the flag off, before anything is read. */
+/**
+ * True when the demo stops the week `state` is on. False with the flag off, before anything is read,
+ * and inside Developer settings' playtest career (its own key namespace, never grandfathered), as in
+ * prologue/session.ts needsDemo.
+ */
 export function demoBlocked(state: GameState = getState()): boolean {
-  return commercialEnabled() && !demoAllowsAdvance(state, slotEntitlements(state));
+  return commercialEnabled() && !careerNamespace() && !demoAllowsAdvance(state, slotEntitlements(state));
 }
 
 /** advanceWeek's check: blocked, it says so (commercial:demoEnded) and the week isn't played. */

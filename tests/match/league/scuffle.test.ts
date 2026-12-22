@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
-import { Handbags, WHISTLE_MS, autoScuffle, isScuffleRecord, scuffleChance, type ScuffleRecord } from '../../../src/match/league/scuffle';
+import { autoScuffle, isScuffleRecord, scuffleChance, type ScuffleRecord } from '../../../src/match/league/scuffle';
 import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -10,53 +10,7 @@ const home = sideSheet('H', {rating:60});
 const away = sideSheet('A', {rating:60});
 const knobs = { 'scuffle.high':1, 'scuffle.bigHit':1, 'scuffle.ruck':1 };
 
-describe('Handbags on its own six-second clock (#329)', () => {
-  it('shows a wind-up, follows the drag, and awards two clean swings before the whistle', () => {
-    const fight = new Handbags();
-    fight.advance(680);
-    expect(fight.windingUp).toBe(true);
-    fight.move(1);
-    fight.advance(160);
-    expect(fight.me).toBeGreaterThan(0);
-    fight.swing();
-    fight.advance(140);
-    expect(fight.mine).toBe(1);
-    expect(fight.them).toBeGreaterThan(1);
-    fight.advance(720);
-    fight.swing();
-    fight.advance(200);
-    expect(fight.result).toBe('me');
-    expect(fight.over).toBe(true);
-    expect(fight.elapsed).toBeLessThan(WHISTLE_MS);
-  });
-
-  it('the rival scores on an idle player, but a drag can dodge and a brace can hold a draw', () => {
-    const idle = new Handbags();
-    idle.advance(WHISTLE_MS);
-    expect(idle.theirs).toBe(2);
-    expect(idle.result).toBe('them');
-    const game = new Handbags();
-    game.advance(850);
-    game.move(-1);
-    game.advance(360);
-    expect(game.impact).toBe('MISSED!');
-    game.move(0);
-    game.brace(true);
-    game.swing();
-    game.advance(WHISTLE_MS);
-    expect(game.impact).toBe('BRACED!');
-    expect(game.result).toBe('draw');
-    expect(game.elapsed).toBe(WHISTLE_MS);
-  });
-
-  it('does not let spam bypass the cooldown and resolves the same actions at different frame rates', () => {
-    const a = new Handbags(), b = new Handbags();
-    a.swing(); b.swing();
-    for (let i = 0; i < 30; i++) { a.swing(); a.advance(17); }
-    b.advance(510);
-    expect(a).toEqual(b);
-  });
-
+describe('Automatic BIFF decisions (#329)', () => {
   it('automatic decisions repeat, take strength and legs into account and can draw', () => {
     const strong = {name:'Strong', key:'A', strength:90, energy:1};
     const tired = {name:'Tired', key:'B', strength:30, energy:.15};

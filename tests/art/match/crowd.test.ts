@@ -1,15 +1,18 @@
 // The terrace seat counts were set on the 100m stadium (a shorter field has shorter stands).
 import '../../helpers/onField100';
 import { describe, it, expect } from 'vitest';
-import { kitFromColors } from '../../../src/art/match/kit';
+import { kitFromColors, luminance } from '../../../src/art/match/kit';
 import {
+  CAST,
   CROWD_BASE,
   CROWD_FH,
   CROWD_FRAMES,
-  CROWD_LOOKS,
   FLAG_FRAMES,
   POSE_FRAME,
   POSE_LIFT,
+  fanSpot,
+  flagSpot,
+  poseLift,
   WAVE_BAND,
   drawFlag,
   cheerShare,
@@ -18,9 +21,11 @@ import {
   crowdPose,
   crowdShirts,
   drawSpectator,
+  memberForSeat,
   shirtForSeat,
   shirtSide,
 } from '../../../src/art/match/crowd';
+import { FANS, FAN_H, FAN_PX, FAN_W } from '../../../src/art/match/fans';
 import { drawPrototypePlayer, appearanceFor } from '../../../src/art/prototype/player';
 import { drawHead } from '../../../src/art/prototype/head';
 import { crowdSeats } from '../../../src/art/match/stadium';
@@ -33,6 +38,17 @@ const home = kitFromColors(['#f4d03f', '#1a1a2e'], 'player');
 const away = kitFromColors(['#8e1c1c', '#f2c14e'], 'rival-reapers');
 
 describe('crowd', () => {
+  it('seats, lifts and flags are placed in the finer texels, waist on the seat and pole in the hand', () => {
+    const at = fanSpot({ x: 100, y: 60 });
+    expect(at).toEqual({ x: 92 * FAN_PX, y: 35 * FAN_PX });
+    // Seats 10 world pixels apart are 10 world pixels apart on the ground, whatever the art's detail.
+    const next = fanSpot({ x: 110, y: 70 });
+    expect([(next.x - at.x) / FAN_PX, (next.y - at.y) / FAN_PX]).toEqual([10, 10]);
+    for (const [pose, lift] of Object.entries(POSE_LIFT)) expect(poseLift(Number(pose) as 0) / FAN_PX).toBe(lift);
+    const pole = flagSpot(at);
+    expect([(pole.x - at.x) / FAN_PX, (pole.y - at.y) / FAN_PX]).toEqual([9, -33]);
+  });
+
   it('shirts include both teams’ jersey and trim colours', () => {
     const s = crowdShirts(home, away);
     expect(s.slice(0, 4)).toEqual([home.jersey, home.trim, away.jersey, away.trim]);
@@ -47,16 +63,74 @@ describe('crowd', () => {
     expect(cheer.y0).toBeLessThan(sit.y0);
   });
 
-  it('atlas holds every frame with unique names, and stays small', () => {
-    const { buf, frames } = buildCrowdAtlas(crowdShirts(home, away));
-    expect(new Set(frames.map((f) => f.name)).size).toBe(frames.length);
-    const fans = frames.filter((f) => !f.name.startsWith('flag-'));
-    expect(fans.every((f) => f.w === CROWD_FW && f.h === CROWD_FH)).toBe(true);
-    expect(fans.length).toBe(8 * 2 * CROWD_LOOKS * CROWD_FRAMES.length);
-    expect(frames.filter((f) => f.name.startsWith('flag-')).length).toBe(FLAG_FRAMES.length);
-    // Near a 512² texture's worth of pixels: one idle slice to upload on a phone (N10.5).
-    expect(buf.w * buf.h).toBeLessThan(512 * 512 * 1.05);
-    expect(buf.w).toBeLessThanOrEqual(1024);
+  it('each view has every frame of the cast under its own name, and stays one small upload', () => {
+    for (const view of ['front', 'back'] as const) {
+      const { buf, frames } = buildCrowdAtlas(crowdShirts(home, away), view);
+      expect(new Set(frames.map((f) => f.name)).size).toBe(frames.length);
+      const fans = frames.filter((f) => !f.name.startsWith('flag-'));
+      expect(fans.every((f) => f.w === CROWD_FW * FAN_PX && f.h === CROWD_FH * FAN_PX)).toBe(true);
+      expect(fans.length).toBe(CAST.length * CROWD_FRAMES.length);
+      // The flags are only ever held on the hill and in the grandstand, which face the camera.
+      expect(frames.length - fans.length).toBe(view === 'front' ? FLAG_FRAMES.length : 0);
+      expect(frames.every((f) => f.x + f.w <= buf.w && f.y + f.h <= buf.h)).toBe(true);
+      // Near a 512² texture's worth of pixels each: an idle slice to upload on a phone (N10.5).
+      expect(buf.w * buf.h).toBeLessThan(512 * 512 * 1.25);
+      expect(buf.w).toBeLessThanOrEqual(1024);
+    }
+  });
+
+  it('every flag is in the stands that face the camera', () => {
+    expect(crowdSeats().filter((s) => s.flag).every((s) => s.view === 'front')).toBe(true);
+  });
+
+  it('a seat keeps its shirt whichever face it gets, and the jerseys show the most faces', () => {
+    const shown = new Set<number>();
+    for (const seat of crowdSeats()) {
+      const member = memberForSeat(seat);
+      expect(CAST[member]!.shirt).toBe(shirtForSeat(seat));
+      shown.add(member);
+    }
+    expect(shown.size).toBe(CAST.length); // no one painted for nothing
+    const faces = (shirt: number): number => CAST.filter((m) => m.shirt === shirt).length;
+    for (let shirt = 1; shirt < 8; shirt++) expect(faces(0)).toBeGreaterThan(faces(shirt));
+    for (const { who } of CAST) expect(FANS[who]).toBeDefined();
+  });
+
+  it('no two faces share an outline, from the front or from behind', () => {
+    for (const view of ['front', 'back'] as const) {
+      const shape = (who: number): string => {
+        const fan = drawSpectator(home.jersey, who, view, 0);
+        let s = '';
+        for (let y = 0; y < fan.h; y++) for (let x = 0; x < fan.w; x++) s += fan.get(x, y).alpha ? '#' : '.';
+        return s;
+      };
+      const shapes = FANS.map((_, who) => shape(who));
+      for (let i = 0; i < shapes.length; i++) {
+        for (let j = 0; j < i; j++) {
+          let differs = 0;
+          for (let k = 0; k < shapes[i]!.length; k++) if (shapes[i]![k] !== shapes[j]![k]) differs++;
+          expect(differs, `${view} ${i} and ${j}`).toBeGreaterThan(8);
+        }
+      }
+    }
+  });
+
+  it('is drawn in the players\' ink but quieter: no black outline, no white brighter than a dull one', () => {
+    for (let who = 0; who < FANS.length; who++) {
+      for (const frame of CROWD_FRAMES) {
+        const fan = drawSpectator(0xffffff, who, 'front', frame, 0xffffff);
+        expect([fan.w, fan.h]).toEqual([FAN_W, FAN_H]);
+        for (let y = 0; y < fan.h; y++) {
+          for (let x = 0; x < fan.w; x++) {
+            const p = fan.get(x, y);
+            if (!p.alpha) continue;
+            expect(p.alpha).toBe(255);
+            expect(luminance(p.color)).toBeGreaterThan(30);
+            expect(luminance(p.color)).toBeLessThan(236);
+          }
+        }
+      }
+    }
   });
 
   it('bays bias shirt colours toward their team', () => {
@@ -107,7 +181,7 @@ describe('crowd liveliness (GitHub #16)', () => {
     expect(cheer.y0).toBeGreaterThanOrEqual(0); // headroom: the arms never clip
     expect(wave.y0).toBeLessThan(sit.y0);
     // The waist on CROWD_BASE, the frame's last row (the row in front hides it).
-    expect(sit.y1).toBe(CROWD_BASE);
+    expect(sit.y1).toBe((CROWD_BASE + 1) * FAN_PX - 1);
   });
 
   it('an idle crowd keeps moving: every tick some fans shift, but nobody cheers', () => {
@@ -163,13 +237,14 @@ describe('crowd scale and reactions (#641)', () => {
   const calm = { home: 0, away: 0 };
 
   it("a fan's head is close to a player's head in size", () => {
-    // The fan's head: the widest run of his face rows that is not outline.
+    // The first fan's head: his widest row above the shoulders, less its outline, in world pixels.
     const fan = drawSpectator(home.jersey, 0, 'front', 0);
     let fanHead = 0;
-    for (let y = 6; y < 13; y++) {
-      let n = 0;
-      for (let x = 0; x < fan.w; x++) if (fan.get(x, y).alpha && fan.get(x, y).color !== 0x1c1424) n++;
-      fanHead = Math.max(fanHead, n);
+    for (let y = 0; y < 30; y++) {
+      let x0 = fan.w;
+      let x1 = -1;
+      for (let x = 0; x < fan.w; x++) if (fan.get(x, y).alpha) { x0 = Math.min(x0, x); x1 = x; }
+      fanHead = Math.max(fanHead, (x1 - x0 - 1) / FAN_PX);
     }
     const head = opaqueBounds(drawHead(appearanceFor('scale-test'), home, 'front'))!;
     const playerHead = head.x1 - head.x0 - 1; // less its outline
@@ -178,7 +253,7 @@ describe('crowd scale and reactions (#641)', () => {
     // ...on a figure still shorter than a player (waist-up).
     const f = opaqueBounds(fan)!;
     const p = opaqueBounds(drawPrototypePlayer(appearanceFor('scale-test'), home, 'idle', 0))!;
-    expect(f.y1 - f.y0).toBeLessThan(p.y1 - p.y0);
+    expect((f.y1 - f.y0) / FAN_PX).toBeLessThan(p.y1 - p.y0);
   });
 
   it('a try against a side and a missed kick at goal put its fans’ hands on their heads, not in the air', () => {
@@ -212,16 +287,17 @@ describe('crowd scale and reactions (#641)', () => {
   it('rear spectators have a recognizable clap with hands above their shoulders', () => {
     const seated = drawSpectator(home.jersey, 0, 'back', 0);
     const clap = drawSpectator(home.jersey, 0, 'back', POSE_FRAME[7]);
-    for (const x of [1, 14]) {
-      expect(seated.get(x, 12).alpha).toBe(0);
-      expect(clap.get(x, 12).alpha).toBe(255);
+    // A hand each side of the neck, where a seated fan has nothing.
+    for (const x of [4, 27]) {
+      expect(seated.get(x, 28).alpha).toBe(0);
+      expect(clap.get(x, 28).alpha).toBe(255);
     }
   });
 
   it('the home flags fly when waved and hang furled otherwise', () => {
     const furled = opaqueBounds(drawFlag(home.jersey, home.trim, 0))!;
     const flying = opaqueBounds(drawFlag(home.jersey, home.trim, 2))!;
-    expect(flying.x1 - flying.x0).toBeGreaterThan(furled.x1 - furled.x0 + 20);
+    expect(flying.x1 - flying.x0).toBeGreaterThan(furled.x1 - furled.x0 + 20 * FAN_PX);
   });
 
   it('the near terraces read as full: few empty places, shoulder to shoulder; six flags in the home end', () => {

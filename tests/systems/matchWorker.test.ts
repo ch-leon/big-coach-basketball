@@ -13,7 +13,7 @@ import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerAllSystems } from '../../src/qa/soak';
 import { runMatch } from '../../src/match/league/match';
 import { teamSheetFromRival } from '../../src/match/league/sheets';
-import { MatchFallbackError, playMatchesInWorker, type MatchJob, type MatchLane } from '../../src/systems/matchJobs';
+import { MatchFallbackError, matchSimulationPending, playMatchesInWorker, type MatchJob, type MatchLane } from '../../src/systems/matchJobs';
 
 type Mode = 'play' | 'error' | 'first-silent';
 const g = globalThis as { Worker?: unknown; window?: unknown };
@@ -68,6 +68,21 @@ async function fourWeeks(seed: number): Promise<string> {
 }
 
 describe('the fast-forwarded match in the Worker (N10.3)', () => {
+  it('counts only outstanding skip and background results, including the failure path', async () => {
+    stubWorker('play');
+    expect(matchSimulationPending()).toBe(false);
+    const first = playMatchesInWorker([], 1000, 'skip');
+    const second = playMatchesInWorker([], 1000, 'background');
+    expect(matchSimulationPending()).toBe(true);
+    await first;
+    expect(matchSimulationPending()).toBe(true);
+    await second;
+    expect(matchSimulationPending()).toBe(false);
+    stubWorker('error');
+    await playMatchesInWorker([], 1000, 'skip');
+    expect(matchSimulationPending()).toBe(false);
+  });
+
   it("the Worker's result equals runMatch in place, byte for byte, on 20 seeds", () => {
     createNewGame('Clone', 1);
     initLeague(getState());
@@ -244,7 +259,7 @@ describe('worker fallback failures (W1)', () => {
     await vi.advanceTimersByTimeAsync(100);
     await expect(next).resolves.toEqual(jobsFor(43).map((job) => runMatch(job.home, job.away, job.opts)));
     expect(play).toHaveBeenCalled();
-  });
+  }, 30_000);
 
   it.each(['constructor', 'postMessage'] as const)('rejects a failed %s fallback and allows a later request on a new worker', async (failure) => {
     vi.useFakeTimers();

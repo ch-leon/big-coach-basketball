@@ -102,16 +102,17 @@ function buildLeagueEntryPreview(state: GameState, leagueId: string, canonicalSt
     const quote = entryQuote(state, targetSeason, leagueId, fields, movements);
     const strengths = quote.opponents.map(o => o.strength);
     const invitation = league.rank === 2 ? championsSeriesInvitation(state) : undefined;
-    const preview: LeagueEntryPreview = {
+    const preview: Omit<LeagueEntryPreview, 'previewKey'> = {
       ...(invitation ? { championsSeries: invitation } : {}),
-      leagueId, previewKey: `["league-entry-v1",${JSON.stringify(leagueId)},${canonicalState()}]`, phase: progress.phase, eligible: !!access,
+      leagueId, phase: progress.phase, eligible: !!access,
       sourceSeason: state.season, targetSeason, sourceCloseId: progress.close?.id ?? null, currentLeagueId: current.division.id,
       leagueName: league.name, rank: league.rank, requirement: requirement ? { leagueId: requirement.id, leagueName: requirement.name } : null,
       evidence: access?.earnedFrom ?? null, fieldIds: [...fields[leagueId]!], movements, definition: leagues[league.rank]!.definition,
       slots: c.calendar!.slots, trialSlots: trials.map(d => d.stages[0]!.slotIds![0]!),
       strength: { min: Math.min(...strengths), max: Math.max(...strengths), mean: strengths.reduce((n, v) => n + v, 0) / strengths.length }, quote
     };
-    return { ok: true, preview: structuredClone(preview) };
+    const previewKey = `["league-entry-v1",${JSON.stringify(leagueId)},${canonicalState()}]`;
+    return { ok: true, preview: { ...structuredClone(preview), previewKey } };
   } catch (error) {
     return refusal('invalid', error instanceof Error ? error.message : 'Invalid League entry source.');
   }

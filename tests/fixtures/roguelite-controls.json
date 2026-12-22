@@ -1,0 +1,111 @@
+{
+  "revision": "9f8693aaf8a9c6682827790f9ac574591e5249f4",
+  "groups": {
+    "management": {
+      "count": 500,
+      "sha256": "5ef4e82ae43e9a18567da4e4029236ca5946c3c14e1baa574ab7167e1ee68944"
+    },
+    "cardWeek": {
+      "count": 500,
+      "sha256": "7a3a7100ba499ee8fe21457ea2c2d84f983b9b3839679b98f87b434b72c479ef"
+    },
+    "classic": {
+      "count": 500,
+      "sha256": "2c267d4be5b5f362c60fb0b9e77d90bc6d8e45b6fecbe58f6f483acbe38f4edf"
+    },
+    "legacy": {
+      "count": 500,
+      "sha256": "8e1884806b07b2c3ab7ceb1b5b7ad95ad531d86572255429f230f3be3c423307"
+    },
+    "thin": {
+      "count": 2,
+      "sha256": "0c049cc5b97a4032526287b5e970d0761313977a56800c87b01ad964aec75d5a"
+    },
+    "ready": {
+      "count": 2,
+      "sha256": "7259f39d8b4b67ba7d6ca1bd42bba3d8cef42a9cf92625da5905c424a2dafe99"
+    },
+    "pinned": {
+      "count": 2,
+      "sha256": "24ce74974021037218ec9595cf131ac26bcb0e763fdec6ccb56e2506dcfb66af"
+    },
+    "imports": {
+      "count": 13,
+      "sha256": "4d7da9ed330d96837557188e352c5dbf40170f06aeb56a29f230102585a38aa1"
+    },
+    "weeks": {
+      "count": 72,
+      "sha256": "7f6646e045b3bdacbcef84b164c081e5d8cb509cecab4ac7b67fefcf647d1c6e"
+    },
+    "derbies": {
+      "count": 4,
+      "sha256": "6848c52db12b0d281d289d8d245199f48cd218ca91738b7f10d36a8b8b11f2e2"
+    },
+    "derby": [
+      {
+        "mickPreset": "thin",
+        "send": false,
+        "halfback": "Finn Marlow",
+        "cover": "Reg Tie-Up",
+        "pack": [
+          "hookerSigning",
+          "propSigning",
+          "blueprint:coachsOffice",
+          "cashInjection",
+          "training:stamina",
+          "assistantCoach",
+          "rare-signing:fullback",
+          "analyst"
+        ]
+      },
+      {
+        "mickPreset": "thin",
+        "send": true,
+        "halfback": "Reg Tie-Up",
+        "cover": "Reg Tie-Up",
+        "pack": [
+          "hookerSigning",
+          "propSigning",
+          "blueprint:coachsOffice",
+          "cashInjection",
+          "training:stamina",
+          "assistantCoach",
+          "rare-signing:fullback",
+          "analyst"
+        ]
+      },
+      {
+        "mickPreset": "ready",
+        "send": false,
+        "halfback": "Finn Marlow",
+        "cover": "Clancy Tacklebox",
+        "pack": [
+          "hookerSigning",
+          "propSigning",
+          "blueprint:coachsOffice",
+          "cashInjection",
+          "training:stamina",
+          "assistantCoach",
+          "rare-signing:fullback",
+          "analyst"
+        ]
+      },
+      {
+        "mickPreset": "ready",
+        "send": true,
+        "halfback": "Clancy Tacklebox",
+        "cover": "Clancy Tacklebox",
+        "pack": [
+          "hookerSigning",
+          "propSigning",
+          "blueprint:coachsOffice",
+          "cashInjection",
+          "training:stamina",
+          "assistantCoach",
+          "rare-signing:fullback",
+          "analyst"
+        ]
+      }
+    ]
+  }
+}

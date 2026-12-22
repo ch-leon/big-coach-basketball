@@ -6,9 +6,11 @@
 //   advance (the hand-off to the match scene, then Skip to full time and Back to
 //   Club); ×4 advances (the tick pipeline, per week); "to finals" and "to season
 //   end" (the rollover); the frame rate on the grounds; and the bundle size.
-//   Between the hand-off and Skip, the driver selects and verifies ×4 playback for MATCH_WATCH_MS
-//   and the longest frame is read (N15.3: kicks going wide, the trail, the view's layers;
-//   the plan's goal is no frame over 100 ms).
+//   Between the hand-off and Skip, the driver plays the match at ×4 for 15 s, then ×2 and
+//   ×1 for 10 s each, checks each window is real play at that speed (the sim's ticks, not the
+//   scoreboard clock, which stops for a try), and reads every frame interval: the longest
+//   (N15.3: the plan's goal is no frame over 100 ms), the p95, the mean and how many went
+//   over 100 ms (#1708, #646: sustained playback, not just pauses).
 // Clicks are dispatched from inside the page and timed with performance.now(), so
 // a synchronous handler (the week tick) is measured on its own, without the test
 // driver's overhead; the async moments (scene hand-offs, the first paint, and since
@@ -42,8 +44,24 @@
 //   npm run e2e:perf -- --dpr 3               (a 3× screen; the default is a 2× phone, #627)
 //   CHROMIUM_PATH=/path/to/chrome npm run e2e:perf
 //   E2E_URL=http://localhost:5173/ npm run e2e:perf
-import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+//
+// --native (#1708) measures the build the Android and iPhone apps ship instead: built
+// with NRL_NATIVE=1 and obfuscated by scripts/obfuscate-dist.mjs, as `build:android`
+// does, then served the same way. It stops after the match playback windows (the app's
+// frame rate is what the web build never showed) and checks the budget file's
+// `native.budgets`; its output goes to e2e-output/perf-native. When a web run of the
+// same commit has left e2e-output/perf/report.json (the QA job runs it first), the
+// native run also reports each window's mean frame interval against the web build's
+// (`match2xMeanVsWeb`, …): the same runner, minutes apart, so a cost only the native
+// build carries shows however fast or slow the runner is. A Capacitor plugin that
+// has no web version ("Not implemented on web.") and the app icon the native build
+// leaves out are expected in a desktop browser: they are counted in the report, not
+// errors. Every other console error still fails the run.
+//
+//   npm run e2e:perf -- --native --budget
+//   E2E_URL=http://localhost:4199/ npm run e2e:perf -- --native   (a native build served elsewhere)
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -51,8 +69,8 @@ import { bundleSize, reportBundle } from './bundle-size.mjs';
 import { ADVANCE_PROMPTS, clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
 import { advanceProfileMarkdown, installAdvanceProfile } from './e2e-perf-advance.mjs';
-import { playbackSample } from './e2e-perf-playback.mjs';
-import { setMatchSpeed } from './e2e-webkit/common.mjs';
+import { frameStats, playbackSample } from './e2e-perf-playback.mjs';
+import { openInbox, toGrounds } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
 
 const argv = process.argv.slice(2);
@@ -67,9 +85,10 @@ const BUDGET = argv.includes('--budget')
   : null;
 // Read it now, so a bad path or bad JSON fails before the ten-minute run, not after it.
 const budgetFile = BUDGET ? JSON.parse(readFileSync(BUDGET, 'utf8')) : null;
+const NATIVE = argv.includes('--native');
 const OUT_ROOT = process.env.E2E_OUT ?? 'e2e-output';
-const OUT = join(OUT_ROOT, 'perf');
-const DIST = join(OUT_ROOT, 'dist');
+const OUT = join(OUT_ROOT, NATIVE ? 'perf-native' : 'perf');
+const DIST = join(OUT_ROOT, NATIVE ? 'dist-native' : 'dist');
 const PORT = Number(process.env.E2E_PORT ?? 4198);
 const EXTERNAL = process.env.E2E_URL;
 const BASE = `${EXTERNAL ?? `http://localhost:${PORT}/`}?e2e`;
@@ -78,9 +97,31 @@ const W = 844, H = 390;
 // Title derives the career seed from Date.now(). Pin Date only; browser timers,
 // performance.now() and the simulation run normally.
 const CAREER_DATE = Date.parse('2026-11-27T00:00:00Z');
-/** The match plays this long between the hand-off and Skip while its frames are read (N15.3). */
-const MATCH_WATCH_MS = 15000;
-const MATCH_FRAME_MOMENT = `match play at ×4 (${MATCH_WATCH_MS / 1000} s): longest frame`;
+/**
+ * The match playback windows between the hand-off and Skip, in order: ×4 from kick-off
+ * (N15.3's window), then ×2 (#646 asks for its p95) and ×1, the speed a match starts at (#1708).
+ */
+const PLAY_WINDOWS = [
+  { speed: 4, ms: 15000, key: 'match' },
+  { speed: 2, ms: 10000, key: 'match2x' },
+  { speed: 1, ms: 10000, key: 'match1x' },
+].map((w) => ({ ...w, moment: `match play at ×${w.speed} (${w.ms / 1000} s): longest frame` }));
+/**
+ * Console errors a native build is expected to raise in a desktop browser (--native).
+ * Each is matched on its text or the failing resource's URL, and counted in the report.
+ */
+/**
+ * How long the hand-off may take to show the match controls. The native build's is far
+ * slower here (3-15 s on the hosted runner against under 1 s for the web build; its
+ * Worker chunks keep their string array and each Worker reply is held back ×throttle),
+ * and it has no budget row, so the native run waits longer rather than fail before the
+ * playback it is for.
+ */
+const HANDOFF_TIMEOUT_MS = NATIVE ? 60000 : 15000;
+const NATIVE_EXPECTED_ERRORS = [
+  { why: 'a Capacitor plugin with no web version', test: (text) => text.includes('Not implemented on web.') },
+  { why: 'the app icon the native build does not ship (/icons/icon-192.png)', test: (_text, url) => /\/icons\/icon-192\.png$/.test(url ?? '') },
+];
 
 mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log(...a);
@@ -89,13 +130,15 @@ const log = (...a) => console.log(...a);
 let server = null;
 async function startServer() {
   if (EXTERNAL) return;
-  log('building…');
-  await new Promise((res, rej) => {
-    const b = spawn('npx', ['vite', 'build', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], {
-      stdio: 'inherit', env: { ...process.env, VITE_E2E_ADVANCE_PROBE: '1' },
-    });
-    b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
+  const step = (what, cmd, args, env = {}) => new Promise((res, rej) => {
+    const b = spawn(cmd, args, { stdio: 'inherit', env: { ...process.env, ...env } });
+    b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`${what} failed (${code})`))));
   });
+  log(NATIVE ? 'building the native app bundle (NRL_NATIVE=1, obfuscated)…' : 'building…');
+  await step('vite build', 'npx', ['vite', 'build', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'],
+    { VITE_E2E_ADVANCE_PROBE: '1', ...(NATIVE ? { NRL_NATIVE: '1' } : {}) });
+  // The same obfuscation build:android and build:ios run, over this build's assets.
+  if (NATIVE) await step('obfuscate-dist', 'node', [fileURLToPath(new URL('./obfuscate-dist.mjs', import.meta.url)), join(DIST, 'assets')]);
   server = spawn('npx', ['vite', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });
   for (let i = 0; i < 60; i++) {
     try { if ((await fetch(BASE.replace('?e2e', ''))).ok) return; } catch { /* not up yet */ }
@@ -108,7 +151,18 @@ function stopServer() {
 }
 
 // ── Measurements ───────────────────────────────────────────────────────────────
-const result = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, timings: {}, advanceDiagnostics: [], errors: [], bundle: null };
+/** The commit measured, so the native run only compares itself with a web run of the same code. */
+const COMMIT = (() => {
+  try { return execFileSync('git', ['rev-parse', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || null; }
+  catch { return null; }
+})();
+const result = { build: NATIVE ? 'native' : 'web', commit: COMMIT, throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, timings: {}, playback: {}, advanceDiagnostics: [], errors: [], expectedErrors: {}, bundle: null };
+/** A console or page error: an expected one (--native) is counted, any other fails the run. */
+function pageError(text, url) {
+  const expected = NATIVE && NATIVE_EXPECTED_ERRORS.find((e) => e.test(text, url));
+  if (expected) result.expectedErrors[expected.why] = (result.expectedErrors[expected.why] ?? 0) + 1;
+  else result.errors.push(text);
+}
 let page;
 // Return only the fields the driver checks. CDP's serialization of a whole
 // career was itself a renderer long task inside the measured advance window.
@@ -302,26 +356,36 @@ async function clearDialogs() {
 /** Answer every waiting decision card (choice 0) so a multi-week advance can run. */
 async function answerCards() {
   await clearDialogs();
-  const s = await state();
-  if (!s?.pendingDecisions) return 0;
-  // #1378: the ✉ inbox beside ⚙ opens News with Needs you on top; its Review opens the cards.
-  // An advance stopped for a card may have opened them already.
-  if (!(await page.locator('.nrl-event-card').count())) {
-    await page.locator('[data-nav-inbox]').tap();
-    await page.locator('[data-news-needs] [data-decisions-open]').tap();
+  const card = page.locator('[data-decisions] [data-event-id]').first();
+  if (!(await card.count()) && (await state())?.pendingDecisions) {
+    // The inbox button toggles. Opening it twice used to close News at week 12.
+    await openInbox(page);
+    const needs = page.locator('[data-news-needs]');
+    await needs.waitFor();
+    // Expired events can still be in the deck without an actionable choice.
+    if (await needs.getAttribute('data-news-needs-none') === null) {
+      await needs.locator('[data-decisions-open]').tap();
+      await card.waitFor({ timeout: 10000 });
+    }
   }
-  await page.waitForSelector('.nrl-event-card');
   let n = 0;
-  while (await page.locator('.nrl-event-card').count()) {
+  while (await card.count()) {
     if (n >= 50) throw new Error('Decision prompts did not clear after 50 choices');
-    await page.locator('.nrl-event-card >> nth=0 >> [data-event-choice="0"]').tap();
+    const id = await card.getAttribute('data-event-id');
+    await card.locator('[data-event-choice="0"]').tap();
+    // A choice can queue a follow-up immediately, leaving the count unchanged.
+    await page.waitForFunction(answered => {
+      const deck = window.__nrlState?.()?.eventDeck;
+      return deck && !deck.pending.some(ev => ev.id === answered);
+    }, id, { timeout: 10000 });
     n++;
-    await wait(100);
   }
-  await page.evaluate(() => { for (const b of document.querySelectorAll('.nrl-modal .nrl-btn')) if (/^(close|✕)$/i.test(b.textContent?.trim() ?? '')) { b.click(); break; } });
-  await wait(150);
-  // The weekly summary waited behind the cards: it opens now.
   await clearDialogs();
+  // Return to the bare grounds so a weekly receipt can appear before timing.
+  if (await page.locator('.nrl-screen-region[data-screen-key="news"]').count()) {
+    await toGrounds(page);
+    await clearDialogs();
+  }
   return n;
 }
 
@@ -386,7 +450,8 @@ async function run() {
   await ctx.addInitScript(() => {
     new MutationObserver(() => {
       document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
-    }).observe(document, { childList: true, subtree: true });
+      document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+    }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
     window.__nrlLongTasks = [];
     try {
       if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) return;
@@ -402,8 +467,8 @@ async function run() {
     window.__nrlRestoreClock = () => { Date.now = now; delete window.__nrlRestoreClock; };
   }, CAREER_DATE);
   page.setDefaultTimeout(60000);
-  page.on('pageerror', (e) => result.errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') result.errors.push(`console: ${m.text()}`); });
+  page.on('pageerror', (e) => pageError(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') pageError(`console: ${m.text()}`, m.location()?.url); });
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 
@@ -461,14 +526,14 @@ async function run() {
     let selector = '.nrl-dock [data-hud="advance"]';
     for (let i = 0; i < 5; i++) {
       const driverStart = performance.now();
-      const read = await page.evaluate(({ selector, prompts }) => {
+      const read = await page.evaluate(({ selector, prompts, timeoutMs }) => {
         const button = document.querySelector(selector);
         if (!button) throw new Error(`no advance control: ${selector}`);
         const start = performance.now();
         button.click();
         const handler = Math.round(performance.now() - start);
         return new Promise((resolve, reject) => {
-          const timeout = setTimeout(() => reject(new Error('no interactive match controls after the advance')), 15000);
+          const timeout = setTimeout(() => reject(new Error('no interactive match controls after the advance')), timeoutMs);
           function tick() {
             const next = document.querySelector(prompts);
             if (next) {
@@ -487,7 +552,7 @@ async function run() {
           }
           requestAnimationFrame(tick);
         });
-      }, { selector, prompts: ADVANCE_PROMPTS });
+      }, { selector, prompts: ADVANCE_PROMPTS, timeoutMs: HANDOFF_TIMEOUT_MS });
       handlerMax = Math.max(handlerMax, read.handler);
       if (read.prompt) { selector = read.prompt; continue; }
       ready = true;
@@ -500,44 +565,59 @@ async function run() {
   result.fixture.weather = (await state()).weather ?? 'clear';
   log(`  (fixture ${at.fixture.id}, S${at.season} W${at.week}, ${at.opponent}, ${result.fixture.weather}, seed ${at.seed})`);
   await page.screenshot({ path: join(OUT, 'match.png') });
-  // Playback rate is independent of CPU throttling. Select and verify the requested
-  // match rate before measuring, then make a paused or clock-stalled window a failure.
-  await setMatchSpeed(page, 4);
-  const selectedSpeed = await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed');
-  if (selectedSpeed !== '4') throw new Error(`match speed reads ×${selectedSpeed} before frame measurement, expected ×4`);
-  // N15.3: longest frame gap and over-100 ms count during real ×4 playback. Before
-  // skipping to full time from the point reached by the sample.
-  await timed(MATCH_FRAME_MOMENT, async () => {
-    const r = await page.evaluate((ms) => new Promise((res) => {
-      const t0 = performance.now();
-      let last = t0, longest = 0, frames = 0, over = 0;
-      const clock = () => document.querySelector('.nrl-mo-clock')?.textContent?.trim() ?? '';
-      const speed = () => document.querySelector('.nrl-mo-controls .nrl-mo-speed')?.getAttribute('data-speed') ?? '';
-      const blocked = () => [...document.querySelectorAll('.nrl-mo-plan, .nrl-mo-sheet, .nrl-mo-ft, .nrl-modal, .nrl-event-card, [data-contract-expiry-continue]')]
-        .some(el => el.getClientRects().length > 0);
-      const startClock = clock(), startSpeed = speed();
-      const playback = window.__nrlGame.scene.getScene('Match').playback;
-      let peakRunnerSpeed = playback.runSpeed;
-      let paused = document.hidden || blocked() || startSpeed !== '4' || playback.getSpeed() !== 4;
-      const tick = (t) => {
-        const d = t - last;
-        last = t;
-        frames++;
-        peakRunnerSpeed = Math.max(peakRunnerSpeed, playback.runSpeed);
-        if (document.hidden || blocked() || speed() !== '4' || playback.getSpeed() !== 4) paused = true;
-        if (d > longest) longest = d;
-        if (d > 100) over++;
-        if (t - t0 < ms) requestAnimationFrame(tick);
-        else res({ longest: Math.round(longest), frames, over, startClock, endClock: clock(),
-          startSpeed, endSpeed: speed(), elapsedMs: t - t0, peakRunnerSpeed, paused });
-      };
-      requestAnimationFrame(tick);
-    }), MATCH_WATCH_MS);
-    const sample = result.matchPlayback = playbackSample(r);
-    if (!sample.valid) throw new Error(`invalid match playback sample ${JSON.stringify(sample)}`);
-    return { ms: r.longest, notes: `${r.frames} frames, ${r.over} over 100 ms, ×4, clock ${r.startClock} → ${r.endClock} (+${sample.clockSeconds}s)` };
-  });
+  // Each window starts in the same task as its speed change, through the real speed
+  // control, so no play is spent between the two (the ×4 window starts at kick-off).
+  // The sampler checks the button and the runner, pauses and the sim's own ticks.
+  for (const w of PLAY_WINDOWS) {
+    await timed(w.moment, async () => {
+      const r = await page.evaluate(({ speed, ms }) => {
+        const control = document.querySelector('.nrl-mo-controls .nrl-mo-speed');
+        if (!control?.getClientRects().length || control.disabled) throw new Error('match speed control unavailable');
+        for (let i = 0; i < 4 && control.dataset.speed !== String(speed); i++) control.click();
+        if (control.dataset.speed !== String(speed)) throw new Error(`match speed control did not reach ×${speed}`);
+        return new Promise((res) => {
+          const t0 = performance.now();
+          let last = t0;
+          const intervals = [];
+          const clock = () => document.querySelector('.nrl-mo-clock')?.textContent?.trim() ?? '';
+          const shown = () => document.querySelector('.nrl-mo-controls .nrl-mo-speed')?.getAttribute('data-speed') ?? '';
+          const blocked = () => [...document.querySelectorAll('.nrl-mo-plan, .nrl-mo-sheet, .nrl-mo-ft, .nrl-modal, .nrl-event-card, [data-contract-expiry-continue]')]
+            .some(el => el.getClientRects().length > 0);
+          const match = window.__nrlGame.scene.getScene('Match');
+          const playback = match.playback;
+          const suspended = () => document.hidden || blocked() || match.playback !== playback || shown() !== String(speed) || playback.getSpeed() !== speed;
+          const startClock = clock(), startSpeed = shown(), startTick = playback.tick;
+          // The runner's speed counts only on frames that played a tick.
+          let lastTick = startTick, peakRunnerSpeed = 0, paused = suspended();
+          const tick = (t) => {
+            intervals.push(t - last);
+            last = t;
+            const now = playback.tick;
+            if (now > lastTick) peakRunnerSpeed = Math.max(peakRunnerSpeed, playback.runSpeed);
+            lastTick = now;
+            if (suspended()) paused = true;
+            if (t - t0 < ms) requestAnimationFrame(tick);
+            else res({ intervals, startClock, endClock: clock(), startTick, endTick: now,
+              startSpeed, endSpeed: shown(), elapsedMs: t - t0, peakRunnerSpeed, paused });
+          };
+          requestAnimationFrame(tick);
+        });
+      }, { speed: w.speed, ms: w.ms });
+      const { intervals, ...window } = r;
+      const sample = playbackSample({ requestedSpeed: w.speed, ...window });
+      const frames = frameStats(intervals);
+      result.playback[w.key] = { ...sample, ...frames };
+      // An invalid window is not a measurement: the moment fails and its budget rows read "not measured".
+      if (!sample.valid) throw new Error(`invalid ×${w.speed} playback sample (${sample.reasons.join('; ')}) ${JSON.stringify({ ...sample, ...frames })}`);
+      return { ms: frames.longestMs, notes: `${frames.frames} frames, ${frames.fps} fps, p95 ${frames.p95Ms} ms, ${frames.over100} over 100 ms, clock ${r.startClock} → ${r.endClock}, ${sample.simSeconds} s simulated` };
+    });
+  }
   await page.screenshot({ path: join(OUT, 'match-play.png') });
+  // The native run is for the app's frame rate: it ends with the playback windows.
+  if (NATIVE) {
+    await browser.close();
+    return;
+  }
   // Skip is in the pause sheet (#348 M3); the timing starts at the sheet's Skip.
   await clickTimed('.nrl-mo-controls [data-pause]');
   await page.waitForSelector('.nrl-mo-sheet [data-skip]');
@@ -656,7 +736,11 @@ const metrics = {
   groundsMs: pick('Start → grounds (textures painted, HUD up)'),
   handoffMs: pick('Advance Week → match scene (hand-off)'),
   handoffBlockMs: pick('Advance Week → match scene (hand-off)', 'blockMs'),
-  matchFrameMs: result.matchPlayback?.valid ? pick(MATCH_FRAME_MOMENT) : null,
+  // Match playback (#1708): null, "not measured", unless the window was real play at its speed.
+  ...Object.fromEntries(PLAY_WINDOWS.flatMap(({ key }) => {
+    const p = result.playback[key]?.valid ? result.playback[key] : null;
+    return [[`${key}FrameMs`, p?.longestMs ?? null], [`${key}P95Ms`, p?.p95Ms ?? null], [`${key}MeanMs`, p?.meanMs ?? null], [`${key}Over100`, p ? p.over100 : null]];
+  })),
   skipMs: pick('Skip → full time'),
   skipBlockMs: pick('Skip → full time', 'blockMs'),
   backToClubMs: pick('Back to Club → grounds'),
@@ -667,20 +751,37 @@ const metrics = {
   longestBlockMs: maxOf(Object.values(t).map((v) => v.blockMs)),
   bundleGzKb: result.bundle?.gzKb ?? null,
 };
+// --native: each window's mean frame against the web run of the same commit (1 = as fast).
+let webComparison = null;
+if (NATIVE) {
+  const file = join(OUT_ROOT, 'perf', 'report.json');
+  const web = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  webComparison = !web ? { used: false, why: `no web report at ${file}` }
+    : web.build !== 'web' || !COMMIT || web.commit !== COMMIT ? { used: false, why: `${file} is not a web run of this commit (${web.commit ?? 'unknown'})` }
+    : { used: true, file };
+  for (const { key } of PLAY_WINDOWS) {
+    const mine = metrics[`${key}MeanMs`], theirs = webComparison.used ? web.metrics?.[`${key}MeanMs`] : null;
+    metrics[`${key}MeanVsWeb`] = typeof mine === 'number' && typeof theirs === 'number' && theirs > 0 ? Math.round((mine / theirs) * 100) / 100 : null;
+  }
+}
 
 // ── Budget ────────────────────────────────────────────────────────────────────
 let verdicts = [];
+// The native run checks the file's native rows; the web run the rest.
+const budgetRows = NATIVE ? budgetFile?.native?.budgets : budgetFile?.budgets;
+const warnRows = NATIVE ? budgetFile?.native?.warn : budgetFile?.warn;
+if (budgetFile && !budgetRows) result.errors.push(`budget: ${relative(process.cwd(), BUDGET)} has no ${NATIVE ? 'native.budgets' : 'budgets'}`);
 if (budgetFile) {
   if (budgetFile.throttle !== undefined && budgetFile.throttle !== THROTTLE) {
     result.errors.push(`budget: ${relative(process.cwd(), BUDGET)} is for CPU ×${budgetFile.throttle}, this run is ×${THROTTLE}`);
   }
-  verdicts = Object.entries(budgetFile.budgets).map(([metric, max]) => {
+  verdicts = Object.entries(budgetRows ?? {}).map(([metric, max]) => {
     const value = metrics[metric] ?? null;
     // A metric the run never reached (the game broke first) fails its budget.
     return { metric, value, max, ok: value !== null && value <= max };
   });
   // Warn rows (the bundle): reported beside the budgets, never failing the run.
-  for (const [metric, max] of Object.entries(budgetFile.warn ?? {})) {
+  for (const [metric, max] of Object.entries(warnRows ?? {})) {
     const value = metrics[metric] ?? null;
     verdicts.push({ metric, value, max, ok: value === null || value <= max, warn: true });
   }
@@ -688,25 +789,32 @@ if (budgetFile) {
 const missed = verdicts.filter((v) => !v.ok && !v.warn);
 const warned = verdicts.filter((v) => !v.ok && v.warn);
 const budgetName = BUDGET ? relative(process.cwd(), BUDGET) : null;
-const report = { throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, matchPlayback: result.matchPlayback, end: result.end, metrics, advanceDiagnostics: result.advanceDiagnostics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
+const report = { build: result.build, commit: COMMIT, ...(webComparison ? { webComparison } : {}), throttle: THROTTLE, size: `${W}x${H}`, dpr: DPR, matchPlayback: result.playback, end: result.end, expectedErrors: result.expectedErrors, metrics, advanceDiagnostics: result.advanceDiagnostics, budget: budgetName, verdicts, ok: !result.errors.length && !missed.length, errors: result.errors };
 writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 
 // Markdown for the log and the job summary.
 const rows = Object.entries(t).map(([k, v]) => `| ${k} | ${v.fps !== undefined ? `${v.fps} fps` : `${v.ms} ms`} | ${v.blockMs ?? ''}${v.blockMs !== undefined ? ' ms' : ''} | ${v.notes ?? ''} |`);
 const b = result.bundle;
-const md = [`| Moment (CPU ×${THROTTLE}, ${W}×${H} at ${DPR}×) | Time | Longest block | Notes |`, '|---|---|---|---|', ...rows];
+const md = [`| Moment (${NATIVE ? 'native app build, ' : ''}CPU ×${THROTTLE}, ${W}×${H} at ${DPR}×) | Time | Longest block | Notes |`, '|---|---|---|---|', ...rows];
 if (b) md.push(`| bundle (${b.files} js/css files) | ${b.rawKb} KB raw, ${b.gzKb} KB gzipped | | ${b.biggest.map((x) => `${x.file} ${x.kb} KB`).join(', ')} |`);
 md.push(...advanceProfileMarkdown(result.advanceDiagnostics));
 if (BUDGET) {
   md.push('', `| Budget (${budgetName}) | Value | Max | |`, '|---|---|---|---|');
-  for (const v of verdicts) md.push(`| ${v.metric}${v.warn ? ' (warning)' : ''} | ${v.value ?? 'not reached'} | ${v.max} | ${v.ok ? 'ok' : v.warn ? '**over** (warning only)' : '**over**'} |`);
+  for (const v of verdicts) {
+    // A match row with no value: the run got there but the window was not real play.
+    const playKey = PLAY_WINDOWS.find(({ key }) => v.metric.startsWith(key) && /^(FrameMs|P95Ms|MeanMs|Over100|MeanVsWeb)$/.test(v.metric.slice(key.length)))?.key;
+    const missing = v.metric.endsWith('VsWeb') && !webComparison?.used ? `not measured (${webComparison?.why})`
+      : playKey && result.playback[playKey] ? (result.playback[playKey].valid ? 'not measured (no valid web window)' : 'not measured (invalid sample)') : 'not reached';
+    md.push(`| ${v.metric}${v.warn ? ' (warning)' : ''} | ${v.value ?? missing} | ${v.max} | ${v.ok ? 'ok' : v.warn ? '**over** (warning only)' : v.value === null ? '**fail**' : '**over**'} |`);
+  }
   if (result.errors.length) md.push('', '**Invalid run.** Resolve the errors below before comparing timings.');
   if (missed.length || !result.errors.length) md.push('', missed.length ? `**${missed.length} budget(s) missed:** ${missed.map((v) => v.metric).join(', ')}` : 'Every budget met.');
   if (warned.length) md.push('', `Over a warning line (not a failure): ${warned.map((v) => `${v.metric} ${v.value} > ${v.max}`).join(', ')}`);
 }
 for (const e of result.errors) md.push(`- error: ${e}`);
+for (const [why, n] of Object.entries(result.expectedErrors)) md.push(`- expected in a desktop browser, not an error: ${why} (${n}×)`);
 writeFileSync(join(OUT, 'report.md'), `${md.join('\n')}\n`);
 log(`\n${md.join('\n')}`);
 // The size line and, over the warn row, a GitHub warning annotation (scripts/bundle-size.mjs).
-if (b) reportBundle(b, budgetFile?.warn?.bundleGzKb ?? null);
+if (b) reportBundle(b, warnRows?.bundleGzKb ?? null);
 process.exit(report.ok ? 0 : 1);

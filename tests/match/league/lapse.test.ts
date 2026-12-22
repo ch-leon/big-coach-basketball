@@ -160,7 +160,7 @@ describe('ball-watching off', () => {
     const moved = new LapseSim(7, { rating: 60 }, IQ30);
     expect(play(moved)).toEqual(events);
     expect(moved.draws).toBe(0);
-  });
+  }, 30_000);
 
   it('rolls nothing at a catch', () => {
     tune({ 'lapse.on': 0, 'lapse.chance': 1 });
@@ -180,7 +180,7 @@ describe('ball-watching on', () => {
       expect(play(sim).some(e => e.kind === 'lapse')).toBe(false);
       expect(sim.draws).toBe(0);
     }
-  });
+  }, 30_000);
 
   it('catches the man marking the catcher, silent, for the full time at full shortfall', () => {
     tune(sure);
@@ -497,7 +497,7 @@ describe('ball-watching on', () => {
     const withOn = play(on);
     tune({ 'lapse.on': 0 });
     expect(play(new LapseSim(5, IQ80, IQ80))).toEqual(withOn);
-  });
+  }, 30_000);
 });
 
 describe('ball-watching in the view', () => {

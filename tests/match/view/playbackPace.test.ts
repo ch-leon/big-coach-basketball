@@ -4,19 +4,20 @@ import { describe, it, expect } from 'vitest';
 import { blendPace, playbackPace, playbackSpeedOf, PACE_BLEND_MS } from '../../../src/match/view/livePlayback';
 
 describe('smart playback pace', () => {
-  it('doubles rucks, restarts, conversions and try celebrations, and leaves open play and contact', () => {
-    for (const phase of ['ruck', 'restart', 'set-piece', 'conversion', 'try', 'penalty', 'goal']) {
+  it('doubles restarts, conversions and try celebrations, and leaves open play and contact', () => {
+    for (const phase of ['restart', 'set-piece', 'conversion', 'try', 'penalty', 'goal']) {
       expect(playbackPace(phase), phase).toBe(2);
     }
+    expect(playbackPace('ruck')).toBe(1);
     expect(playbackPace('play')).toBe(1);
     expect(playbackPace('tackle')).toBe(1);
     expect(playbackPace('half-time')).toBe(1);
     expect(playbackPace('full-time')).toBe(1);
   });
 
-  it('plays contact at the chosen speed, and caps the ruck at x2 real speed (#628)', () => {
+  it('keeps contact at the chosen speed and only doubles rucks in fast-forward', () => {
     for (const speed of [1, 2, 4, 8]) expect(playbackPace('tackle', speed), `tackle x${speed}`).toBe(1);
-    expect(playbackPace('ruck', 1)).toBe(2);
+    expect(playbackPace('ruck', 1)).toBe(1);
     expect(playbackPace('ruck', 2)).toBe(1);
     // x4 and x8 are no slower than before: still doubled.
     expect(playbackPace('ruck', 4)).toBe(2);

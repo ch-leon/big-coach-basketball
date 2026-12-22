@@ -4,15 +4,17 @@ import { bus } from '../core/events';
 import { emptyFinance, getState, setState, type Fixture, type GameState } from '../core/state';
 import { isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId } from '../data/competition';
 import { DEFERRED_TRIAL_PAY_WEEK, isChampionsSeries } from '../data/championsSeries';
-import { cardDefById } from '../data/cards';
-import { divisionForClub } from '../data/competitionDivisions';
-import { FINANCE_TIERS, matchCashQuote, tierForRank, type FinanceLevel, type FinanceTier, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
+import { cardFor } from '../data/rogueliteDeck';
+import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
-import { clubLoopOn } from './clubLoop';
+import { clubLoopOn } from './clubLoopRules';
+import { matchIncomeTier } from './matchIncomeTier';
 import { isCashSponsorId, payingSponsors, sponsorMatchElectrolytes, sponsorPayments, sponsorUnlockNotices, type SponsorPayment } from './sponsors';
 import { SPONSOR_IDS, type SponsorId } from '../data/sponsors';
 import { BOOT_DEAL_RATE } from '../data/gear';
 import { CompetitionRewardError, freezeCompetitionRewards, pruneCompetitionRewards, reconcileCompetitionRewards } from './competitionRewards';
+
+export { matchIncomeTier };
 
 export function hasExecutableCupRewards(state: GameState): boolean {
   return !!state.competitions?.instances.some(instance => isOpenCupDefinitionId(instance.definition.id)
@@ -90,18 +92,6 @@ export function payBootDeal(state: GameState, fixture: Fixture): { state: GameSt
 
 function level(state: GameState, club: string, def: 'sponsorBoard' | 'grandstand'): FinanceLevel {
   return (club === state.clubId ? Math.max(0, ...state.facilities.filter(f => f.defId === def).map(f => f.level)) : 0) as FinanceLevel;
-}
-
-/** Selectable League careers may retain a higher salary cap after moving divisions. */
-export function matchIncomeTier(state: GameState, clubId: string = state.clubId): FinanceTier {
-  const competitions = state.competitions;
-  if (competitions?.leagueCareer) {
-    const membership = competitions.world && divisionForClub(competitions.world, competitions.instances, clubId);
-    if (!membership || membership.instance.season !== state.season) throw new Error('Missing current division for match income');
-    return tierForRank(membership.division.rank);
-  }
-  const account = clubId === state.clubId ? state.capAccount : state.league.clubs.find(c => c.id === clubId)?.capAccount;
-  return account?.tier ?? 'premier';
 }
 
 /** Shared by kickoff promises and hypothetical gate projections. */
@@ -329,8 +319,9 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   // The league-wins quest is complete: the pizza shop will talk (#1023). A club toast, so it waits for the club while a match is up.
   for (const notice of sponsorUnlockNotices(before, getState())) bus.emit('ui:notify', notice);
   const sponsor = next.cardWeek?.sponsorResult;
-  if (sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult) {
-    bus.emit('money:changed', { reason: `card: ${cardDefById(sponsor.cardId)!.title}`, delta: sponsor.payout,
+  const sponsorDef = sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult && cardFor(next, sponsor.cardId);
+  if (sponsorDef) {
+    bus.emit('money:changed', { reason: `card: ${sponsorDef.title}`, delta: sponsor.payout,
       balance: next.money, booked: true, stamp: { season: sponsor.season, week: sponsor.week } });
   }
   for (const r of next.matchIncome) {

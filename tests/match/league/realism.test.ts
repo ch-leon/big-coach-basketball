@@ -63,6 +63,13 @@ class Finish extends LiveSim {
     this.landings();
     return this.phase;
   }
+
+  finishTackle() {
+    this.tick += LIVE.contactTicks;
+    this.stepTackle({ kind: 'tackle', carrier: this.indexOf(this.holder()!), tackler: this.lastKicker,
+      t0: this.tick - LIVE.contactTicks, big: false, wrestle: null, wreck: 0 });
+    return this.phase;
+  }
 }
 
 describe('desperate defence on the default field', () => {
@@ -130,14 +137,23 @@ describe('desperate defence on the default field', () => {
     expect(advanceContactAnimation(null, snap)).toBeNull();
   });
 
-  it('awards the attack a drop-out when the defence wins a grubber race', () => {
+  it('lets the defender run a grubber out of the in-goal', () => {
     const sim = new Finish();
-    expect(sim.race()).toMatchObject({ kind: 'restart', from: 'goal-line', kicking: 'away' });
+    expect(sim.race().kind).toBe('play');
+    expect(sim.snapshot().ball.holder).toMatchObject({ side: 'away', slot: FULLBACK });
+    for (let i = 0; i < 60 && sim.snapshot().ball.x >= FIELD_LENGTH; i++) sim.step();
+    expect(sim.snapshot().ball.x).toBeLessThan(FIELD_LENGTH);
+    expect(sim.finishTackle().kind).toBe('ruck');
+  });
+
+  it('awards a drop-out only once the chase tackles the race winner in-goal', () => {
+    const sim = new Finish();
+    expect(sim.race().kind).toBe('play');
+    expect(sim.tickEvents.some(e => e.kind === 'dead-ball')).toBe(false);
+    expect(sim.finishTackle()).toMatchObject({ kind: 'restart', from: 'goal-line', kicking: 'away' });
     const forced = sim.tickEvents[sim.tickEvents.length - 1]!;
-    expect(forced).toMatchObject({ kind: 'dead-ball', detail: 'drop-out' });
-    expect(lineKey(forced, false)).toBe('dead-ball:forced');
-    expect(new Commentator(1, { home: 'H', away: 'A' }).said(forced)[0])
-      .toMatchObject({ important: true, text: expect.stringMatching(/drop-out/i) });
+    expect(forced).toMatchObject({ kind: 'dead-ball', detail: 'held' });
+    expect(lineKey(forced, false)).toBe('dead-ball:held');
     expect(popupFor(forced)).toMatchObject({ word: 'DROP-OUT!', sub: 'FORCED IN-GOAL' });
     expect(lineKey({ tick: 1, kind: 'dead-ball', detail: 'drop-out', text: '' }, false)).toBe('dead-ball:drop-out');
     expect(countEvents([{ kind: 'kick', detail: 'grubber', side: 'home', tick: 1, text: '' }, ...sim.tickEvents]))

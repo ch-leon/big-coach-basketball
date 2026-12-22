@@ -20,8 +20,9 @@ import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor } from '../view/popups';
-import { cardFactsFor, sheetPortrait, specialCardView, specialOfEvent } from '../view/specialCard';
-import { impactTier, playImpact, saveKind } from '../view/impact';
+import { cardFactsFor, sheetPortrait, specialCardView, specialFired } from '../view/specialCard';
+import { impactTier, playImpact, reducedMotion, saveKind } from '../view/impact';
+import { shotHeld, tryShot, type TryShot } from '../view/tryShot';
 import { WrestleBar } from '../view/wrestleBar';
 import { GroundMarks, SprintLayer } from '../view/sprintLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from '../view/traitLayer';
@@ -31,13 +32,11 @@ import type { LabController } from './controller';
 import { MATCH_PREVIEW } from '../preview';
 import { blendPace, KeyMoments, playbackPace } from '../view/livePlayback';
 import { NINES } from '../league/rules';
-import { showHandbags, type HandbagsHandle } from '../../ui/handbags';
-import type { ScuffleRecord } from '../league/scuffle';
+import { showBiff, type BiffHandle } from '../biff/dialog';
 import type { LiveSim } from '../league/live';
 import type { WindDirection } from '../league/weather';
 
 export interface LabSceneData {
-  scuffles?: ScuffleRecord;
   home: TeamSheet;
   away: TeamSheet;
   controller: LabController;
@@ -71,7 +70,6 @@ export class LabScene extends MatchScene {
   private closeupUntil = 0;
   /** The walk-off plays on after the full-time whistle stops the sim (#675). */
   private readonly breakClock = new BreakClock();
-  private labScuffles: ScuffleRecord | undefined;
   private previewPace = 1;
   private previewMoments = new KeyMoments();
   private previewTick = 0;
@@ -85,7 +83,6 @@ export class LabScene extends MatchScene {
 
   override init(data: LabSceneData): void {
     super.init({ home: data.home, away: data.away, ...(data.weather ? { weather: data.weather } : {}) });
-    this.labScuffles = data.scuffles;
     this.controller = data.controller;
     this.createView = data.createView;
     this.ids = { home: data.home.clubId, away: data.away.clubId };
@@ -110,15 +107,17 @@ export class LabScene extends MatchScene {
     this.legsLayer = new LegsLayer(this, DEPTH_POPUP - 2, FATIGUE);
     const r = this.controller.runner;
     this.duelSim = r.current;
-    r.onEvents = (events) => this.onSimEvents(events);
-    const record = this.labScuffles;
-    let scuffle: HandbagsHandle | undefined;
-    if (record) r.onStep = () => {
+    const record = this.controller.scuffles;
+    let scuffle: BiffHandle | undefined;
+    // Only live events open a dialog. Seeking and skipping leave onStep for the art observer.
+    r.onEvents = events => {
+      this.onSimEvents(events);
+      if (!record) return;
       const prompt = (r.current as LiveSim).pendingScuffle;
       if (!prompt || scuffle || record.decision?.tick === prompt.tick) return;
       const playing = r.playing;
       r.pause();
-      scuffle = showHandbags({
+      scuffle = showBiff({
         ...this.sheets, side:'home', prompt,
         save:winner => { record.decision = {tick:prompt.tick, winner}; return true; },
         resume:() => { scuffle = undefined; if (playing) r.play(); },
@@ -187,7 +186,7 @@ export class LabScene extends MatchScene {
       if (cue && !cue.ordinary && r.speed >= TRAIT_FAST_FROM) r.slowMo(TRAIT_SLOW_MS, TRAIT_SLOW_FACTOR);
       if (cue?.tier && playImpact(cue.tier, { runner: r, camera: this.cameras.main })) this.closeupUntil = this.time.now + CLOSEUP_MS;
       // A special fired (specials.md): the player's card, as a real match shows it. The home side is the lab's own.
-      const special = e.kind === 'signature-play' ? specialOfEvent(e.detail) : null;
+      const special = specialFired(e);
       if (special && e.side !== undefined && e.slot !== undefined) {
         const sheet = this.sheets[e.side];
         const who = r.cur.players.find((q) => q.side === e.side && q.slot === e.slot)?.who;
@@ -215,6 +214,13 @@ export class LabScene extends MatchScene {
 
   protected override stadiumWind(): WindDirection {
     return (this.controller.runner.current as LiveSim).wind;
+  }
+
+  /** The lab reads its own runner, wherever it has been scrubbed to. */
+  protected override get celebration(): TryShot | null {
+    const r = this.controller.runner;
+    const shot = reducedMotion() ? null : tryShot(r.cur);
+    return shotHeld(shot, r.speed) ? shot : null;
   }
 
   /** The lab's own clock: its runner's speed. */

@@ -1,0 +1,17 @@
+.nrl-founding-pairs {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border-inline-start: 2px solid var(--nrl-accent);
+  background: var(--nrl-navy);
+  font: 400 .8125rem/1.35 var(--nrl-f-body);
+  overflow-wrap: anywhere;
+}
+.nrl-founding-pairs summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--nrl-text);
+}
+.nrl-founding-pairs p { margin: 4px 0 8px; color: var(--nrl-text-2); }

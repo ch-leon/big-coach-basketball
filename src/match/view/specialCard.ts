@@ -8,8 +8,10 @@
 // the right in his club's colours, each moving to the other edge when the ball
 // is under it. The DOM part is thin; the choices are pure and tested.
 import { SPECIALS_BY_ID, specialLine, type SpecialId } from '../../data/specials';
-import { TRAITS } from '../../data/traits';
+import { TRAITS, traitTier, traitTierLabel, type TraitLevel } from '../../data/traits';
+import type { CardTier } from '../../data/cards';
 import { mount } from '../../ui/dom';
+import { tierFrameImage } from '../../ui/cards/tierFrames';
 import { reducedMotion } from './impact';
 import { surnameOf } from './popups';
 import { portraitDataUrl } from '../../art/portrait';
@@ -49,8 +51,10 @@ export interface SpecialCardView {
   kicker: string;
   /** His surname, as the card shows it. */
   name: string;
-  /** "Posts charge · Wrecking Ball II". */
+  /** "Posts charge · Wrecking Ball II · Rare". */
   move: string;
+  /** His trait's tier (specials.md, Tiers): the frame round his face. */
+  tier: CardTier;
   /** One of Mick's card lines. */
   line: string;
   colors: readonly [string, string];
@@ -75,11 +79,13 @@ export function specialCardEdge(mine: boolean, ballX: number): CardEdge {
 export function specialCardView(f: SpecialCardFacts, ballX: number): SpecialCardView {
   const def = SPECIALS_BY_ID[f.id];
   const surname = surnameOf(f.name);
+  const level = Math.min(3, Math.max(1, Math.round(f.level))) as TraitLevel;
   return {
     edge: specialCardEdge(f.mine, ballX),
     kicker: f.byCoach ? 'Coach’s call' : `${surname} calls it himself`,
     name: surname,
-    move: `${def.name} · ${TRAITS[def.trait].name} ${ROMAN[f.level] ?? ''}`.trim(),
+    move: `${def.name} · ${TRAITS[def.trait].name} ${ROMAN[level]} · ${traitTierLabel(level)}`,
+    tier: traitTier(level),
     line: specialLine(def.lines.card, surname, f.pick),
     colors: f.colors,
   };
@@ -108,6 +114,14 @@ export function cardFactsFor(sheet: TeamSheet, ev: { id: SpecialId; byCoach: boo
   return { id: ev.id, mine, byCoach: ev.byCoach, name: ev.name, level, colors: sheet.colors, pick: ev.tick };
 }
 
+/**
+ * The special a sim event fired, or null: Posts charge's launch (`signature-play`) or a
+ * special with no script of its own (`special`, Flat chat). The card shows for either.
+ */
+export function specialFired(e: { kind: string; detail?: string | undefined }): { id: SpecialId; byCoach: boolean } | null {
+  return e.kind === 'signature-play' || e.kind === 'special' ? specialOfEvent(e.detail) : null;
+}
+
 /** A special event's detail (`posts-charge` or `posts-charge:coach`, live/setPlays.ts): which special, and whether the coach called it. */
 export function specialOfEvent(detail: string | undefined): { id: SpecialId; byCoach: boolean } | null {
   if (!detail) return null;
@@ -129,6 +143,11 @@ const CSS = `
 .nrl-special-card[data-edge="left"] { left: calc(12px + var(--nrl-safe-l, 0px)); --sc-from: -120%; }
 .nrl-special-card[data-edge="right"] { right: calc(12px + var(--nrl-safe-r, 0px)); --sc-from: 120%; flex-direction: row-reverse; text-align: right; padding: 8px 8px 8px 12px; }
 .nrl-special-face { flex: 0 0 auto; width: 48px; height: 52px; image-rendering: pixelated; border-radius: 8px; background: var(--sc-a); }
+/* His tier's frame round his face (specials.md, Tiers): the card design's Rare and Gold. */
+.nrl-special-card[data-tier] .nrl-special-face { box-sizing: content-box; border: 2px solid transparent;
+  background: linear-gradient(var(--sc-a), var(--sc-a)) padding-box, var(--sc-tier) border-box; }
+${(['common', 'rare', 'gold'] as const).map((t) => `.nrl-special-card[data-tier="${t}"] { --sc-tier: ${tierFrameImage(t)}; }`).join('\n')}
+.nrl-special-card[data-tier="gold"] .nrl-special-move { color: #f2c14e; }
 .nrl-special-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .nrl-special-kicker { font-family: var(--nrl-f-label, sans-serif); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nrl-accent, #ffd23f); }
 .nrl-special-name { font-family: var(--nrl-f-label, sans-serif); font-size: 1.125rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.1; }
@@ -155,6 +174,7 @@ export function specialCardEl(v: SpecialCardView, portrait: string): HTMLElement
   const card = document.createElement('div');
   card.className = 'nrl-special-card';
   card.dataset.edge = v.edge;
+  card.dataset.tier = v.tier;
   card.setAttribute('role', 'status');
   card.setAttribute('aria-live', 'polite');
   card.style.setProperty('--sc-a', v.colors[0]);

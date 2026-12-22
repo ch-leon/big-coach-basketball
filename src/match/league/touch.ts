@@ -40,6 +40,8 @@ export const TOUCH = {
   bundleNearM: 1.2,
   bundle: 0.4,
   bundleBigHit: 0.7,
+  /** Replay pre-revision 47 automatic grounding for historical balance comparisons. */
+  autoGround: 0,
   /** A defender who gathers a kick in his own in-goal grounds it (20 m restart) if an attacker is this close or he is this deep; else he runs it out. */
   groundNearM: 8,
   groundDeepM: 3,

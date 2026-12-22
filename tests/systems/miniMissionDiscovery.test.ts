@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { applyTuning } from '../../src/match/league/tuning';
 import { advanceUntil } from '../../src/core/advance';
 import { migrateState } from '../../src/core/save';
 import { getState, setState, type GameState } from '../../src/core/state';
@@ -309,6 +310,8 @@ describe('discovery protection', () => {
   });
 
   it('waives only the reviewed match and stops again at the next risk after a bye', async () => {
+    // Keep the original seeded match and its uninterrupted path to the bye.
+    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0 }));
     await draw();
     const s = accept();
     const approval = miniMissionRisk(s,true);

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
+import { advanceUntil } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
 import {
   __setStorage,
@@ -22,6 +23,7 @@ import {
   weekHeld,
   withFastForward
 } from '../../src/core/time';
+import { closingEventOpportunities } from '../../src/systems/eventOpportunities';
 import { captureCampAction } from '../../src/systems/playerAssignmentCommit';
 import { currentSkillsCamp, changeCampBooking } from '../../src/systems/playerAssignments';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
@@ -102,6 +104,16 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+it('stops before a forfeit if the only fit player will depart for camp', async () => {
+  const { start, player } = setup();
+  setState({ squad: start.squad.map(p => ({ ...p, injuredWeeks: p.id === player.id ? 0 : 5 })) });
+  const before = getState();
+  const acknowledged = new Set(closingEventOpportunities(before, 1).map(e => e.key));
+  const run = await advanceUntil({ kind: 'weeks', weeks: 1 }, async () => {}, acknowledged);
+  expect(run).toMatchObject({ weeksPlayed: 0, stop: { kind: 'forfeit' } });
+  expect(getState()).toBe(before);
+});
+
 it('confirms the Week 5 checkpoint before departure and refuses a missing required marker', () => {
   const { storage, start } = setup();
   storage.setItem.mockImplementation(() => {});

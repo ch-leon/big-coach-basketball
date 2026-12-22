@@ -15,6 +15,7 @@ import { strikeText } from '../systems/cardWeek';
 import { academyGoalPinned } from '../core/rogueliteProfile';
 import { ACADEMY_GOAL } from '../data/roguelite';
 import { academyProgress } from '../systems/academyClub';
+import { OPENING_GAMES, openingRecord, openingRecordText } from '../systems/perfectStart';
 import { uiScreenLockReason } from '../labs/screenOverride';
 import { fmtMoneyShort } from '../utils/money';
 import { ordinal } from '../utils/ordinal';
@@ -111,6 +112,24 @@ export function staffTileStatus(state: GameState, runway: number | null = runway
   return { text: `Board patience ${p}/${BOARD.MAX_PATIENCE}`, attn: p <= 2 };
 }
 
+/**
+ * The board in a few words for the League sheet's strip: the worst goal's state ("On track",
+ * "1 at risk", "1 off track"), patience as a count for its pips, and the tone of the worst of the two.
+ */
+export function boardSummary(state: GameState, runway: number | null = runwayWeeks(state)): { text: string; tone: 'pos' | 'warn' | 'neg' | 'quiet'; patience: number; max: number } {
+  const goals = boardGoals(state, runway);
+  const p = state.boardPatience;
+  const base = { patience: p, max: BOARD.MAX_PATIENCE };
+  const count = (...s: BoardGoalState[]): number => goals.filter((g) => s.includes(g.state)).length;
+  const bad = count('off-track', 'missed');
+  const risky = count('at-risk');
+  const low = p <= 2;
+  if (bad) return { ...base, text: `${bad} off track`, tone: 'neg' };
+  if (risky) return { ...base, text: `${risky} at risk`, tone: low ? 'neg' : 'warn' };
+  if (goals.length) return { ...base, text: 'On track', tone: low ? 'neg' : 'pos' };
+  return { ...base, text: 'No goals yet', tone: low ? 'neg' : 'quiet' };
+}
+
 /** The goals opened by a tap, by objective id: kept while the block is drawn again (a week, a hire). */
 const opened = new Set<string>();
 
@@ -165,6 +184,18 @@ function strikesRow(state: GameState): HTMLElement | null {
   return el('p', { class: 'nrl-board-strikes', text, attrs: { 'data-board-strikes': '' } });
 }
 
+/** The first five League games of a fresh Roguelite career (#1278), under the board's goals; null otherwise. */
+function openingRecordBlock(state: GameState): HTMLElement | null {
+  const record = openingRecord(state);
+  if (!record) return null;
+  const perfect = record.wins === OPENING_GAMES;
+  const title = perfect ? 'Perfect start · 5–0' : `League start · ${record.played}/${OPENING_GAMES}`;
+  const detail = perfect ? 'Won the first 5 League games' : record.played ? openingRecordText(record) : 'Win your first 5 League games';
+  return el('div', { class: 'nrl-board-academy', attrs: { 'data-opening-record': '', role: 'status' } },
+    el('span', { class: 'nrl-board-academy-title', text: title }),
+    el('span', { class: 'nrl-board-academy-line', text: detail }));
+}
+
 /** The Roguelite academy goal (pinned), under the board's goals; null otherwise. */
 function academyGoal(state: GameState): HTMLElement | null {
   const goal = state.roguelite && academyGoalPinned() ? academyProgress(state) : null;
@@ -205,6 +236,8 @@ export function boardWantsBlock(state: GameState, home: BoardWantsHome, runway: 
   box.append(patienceRow(state));
   const strikes = strikesRow(state);
   if (strikes) box.append(strikes);
+  const opening = openingRecordBlock(state);
+  if (opening) box.append(opening);
   const academy = academyGoal(state);
   if (academy) box.append(academy);
   return box;

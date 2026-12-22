@@ -90,7 +90,7 @@ Every transition is a thing that physically happens on the field; nothing is imp
   receiver or dart from the ruck.
 - **Support:** two runners hold lines either side of the carrier; wingers stay wide;
   fullback trails.
-- **Defence:** line holds 10 m back from the ruck and re-forms each tackle; two markers
+- **Defence:** the line re-forms 10 m back from the ruck or on its own try line, whichever is closer to the mark. The fullback can cover deeper. Two markers stand
   at the ruck, square with the play-the-ball and one behind the other toward their
   own goal line (1.8 m from the mark, then 1.8 m between markers); line slides with
   the ball; defenders inside `RUSH_M` of the carrier commit;
@@ -105,7 +105,11 @@ Every transition is a thing that physically happens on the field; nothing is imp
 - `runMatch(home, away, opts): MatchResult` — the **same `MatchResult` shape** as today
   (score, events, stats, weather, momentum, injuries), so season, ladder, player stats,
   overlay and score banners keep working unchanged. `MatchEvent`s are emitted from the
-  sim as they happen (with real `x`/`y`).
+  sim as they happen (with real `x`/`y`). Player events carry the acting team's
+  ID and the player's sheet ID when available. Career stats and rewards resolve
+  legacy name-only events against a unique name on that team's kickoff sheet.
+  Interchange players earn their event stats, and only starters add a game to
+  their career and season tallies. [#1682](https://github.com/ch-leon/nrl-sim/issues/1682)
 - **Headless mode:** the same sim run to completion without a view, for AI-vs-AI fixtures
   and balancing. Target **< 100 ms per match** (≈ 7,000 ticks × 18 agents). *A real
   2 × 9:00 match is 21,600 ticks, about 650 ms today; see §5.1 decision 5.* *Phase 3, first
@@ -253,7 +257,7 @@ or Playmaker); grubbers can roll dead. Restarts: a **set piece** phase (a stoppa
 stopped, interchanges allowed) in which a player walks the ball to the spot and both sides set,
 then a play-the-ball (touch, on the full) or a tap (20 m restart, 40/20); a goal-line drop-out
 is a kick-off from the try line. Bundled into touch on the touchline; held in his own in-goal
-→ drop-out; a defender grounding a kick in his own in-goal → 20 m restart. The missed field goal
+→ drop-out; a defender collecting a kick in his own in-goal can run it out. The missed field goal
 now uses the real 20 m restart. Pop-ups TOUCH, INTO TOUCH!, 40/20!, ON THE FULL!, DEAD BALL,
 DROP-OUT. Report columns `touchFinds`, `fortyTwenties`, `deadBalls`, `kickMetres`. Measured:
 tuning reference §16 (tries between even sides drop about one a match; for Phase 3).

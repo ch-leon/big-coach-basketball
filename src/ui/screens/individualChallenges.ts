@@ -136,7 +136,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     el('section', { class: 'duel-help-card' },
       el('h3', { text: 'How to play', attrs: { id: 'duel-help-title' } }), guideBody,
       el('div', { class: 'duel-help-actions' }, understood)));
-  const modal = openModal(el('div', { class: 'duel-shell' }, content, helpLayer),{class:'duel-modal',cut:true,onRemove:()=>{
+  const modal = openModal(el('div', { class: 'duel-shell' }, content, helpLayer),{class:'duel-modal',cut:true,restoreFocus:false,onRemove:()=>{
     lane?.close(); lane=null; disposeState?.();
     document.removeEventListener('keydown', dialogKeys, true);
     const opener = findOpener?.() ?? (originalOpener?.isConnected && originalOpener !== document.body
@@ -322,6 +322,7 @@ export function openIndividualChallenge(editionId: ChallengeEditionId, findOpene
     const gear = gearPrizeText(s, gearId, 'Win the contest');
     body.append(paragraph(`Free entry · Away Week ${edition.eventWeek} · Back Week ${edition.returnWeek}`),
       ...(gear ? [el('p', { class: 'duel-gear-prize' }, gearIcon(gearId), gear)] : []),
+      // Scripted opponents have an ID and no playing position. Use their ID-only build.
       el('div',{class:'duel-crew'},...edition.opponents.map(r=>el('div',{},
         el('img',{attrs:{src:portraitDataUrl(r.id,crewKit),alt:'',width:'28',height:'32'}}),el('strong',{text:r.name})))));
     const eligible = s.squad.filter(p => branch ? p.id === branch.participantId : isSelectable(p));

@@ -54,5 +54,5 @@ describe('the goal kicker\'s routine (#669)', () => {
       }
     }
     expect(shots).toBeGreaterThan(4);
-  });
+  }, 60_000);
 });

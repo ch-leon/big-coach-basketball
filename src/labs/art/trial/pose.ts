@@ -11,6 +11,7 @@ import { sum, type P } from '../chibi/ink';
 import { carryStride } from '../chibi/stride';
 import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
+import { standPose, type Stand } from './standing';
 
 export interface PitchPicture extends PlayerPicture {
   jump?: 'receive' | 'chase';
@@ -21,10 +22,15 @@ export interface PitchPicture extends PlayerPicture {
   kickLanding?: true;
   runUp?: 1 | 2;
   scoreAge?: number;
+  reducedDive?: true;
+  showBall?: 1 | 2;
   scoreEntry?: { action: 'carry' | 'airCatch' | 'catch'; frame: number; beat: number; turn: boolean };
+  lowEscape?: boolean;
   jink?: 0 | 1 | 2 | 3;
   blink?: true;
   breathe?: true;
+  /** A small movement by a man standing out of the play (standing.ts). */
+  stand?: Stand;
   turn?: true;
   release?: { x: number; y: number };
 }
@@ -62,7 +68,7 @@ function arm(q: CarryPose, a: ChibiLook, p: PlayerPicture, beat: number, running
   if (running) {
     const opposite = carryStride(a, p.facing, beat + 6, buildMotion).free;
     const project = (end: P, dy: number): P => sum(s,
-      (end[0] - opposite.shoulder[0]) * pace - (p.facing === 'side' ? 0 : 3),
+      (end[0] - opposite.shoulder[0]) * pace * (p.facing === 'back' ? -1 : 1) - (p.facing === 'front' ? 3 : 0),
       (end[1] - opposite.shoulder[1]) * pace + (1 - pace) * dy);
     q.carry = { shoulder: s, elbow: project(opposite.elbow, 17), wrist: project(opposite.wrist, 29) };
   } else {
@@ -164,16 +170,17 @@ function dummyPass(q: CarryPose, p: PitchPicture) {
   if (!p.possession) return;
   const showing = beat === 1;
   if (showing) {
-    q.centre = sum(q.hip, 42, -21);
-    turnShoulders(q, p.facing, 13, 2, 15);
-    q.ballAngle = -10;
+    const stretch = p.showBall === 2 ? 1 : p.showBall === 1 ? .5 : 0;
+    q.centre = sum(q.hip, 42 + 10 * stretch, -21 - 5 * stretch);
+    turnShoulders(q, p.facing, 13 + 7 * stretch, 2 + 5 * stretch, 15 + 8 * stretch);
+    q.ballAngle = -10 + 14 * stretch;
   } else if (beat === 0) {
     q.centre = sum(q.centre, p.frame < 3 ? 10 : 2, -10);
     turnShoulders(q, p.facing, -5, 4, -7);
     q.ballAngle = -49;
   } else {
     turnShoulders(q, p.facing, -4, 1, -5);
-    q.carry.elbow = sum(q.carry.elbow, -3, 5);
+    q.carry.elbow = sum(q.carry.elbow, p.facing === 'back' ? 0 : -3, 5);
     q.free.elbow = blend(q.free.elbow, sum(q.centre, 16, -1), .31);
     q.free.wrist = blend(q.free.wrist, sum(q.centre, 8, -4), .31);
     q.freeAngle = handAngle(q.free);
@@ -220,10 +227,10 @@ function intercept(q: CarryPose, p: PitchPicture) {
 }
 
 /** Sell the first lane with the shoulders, then push off the planted boot. */
-function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1) {
-  const drop = [4, 11, 5, 0][phase]!;
+function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1, low = false) {
+  const drop = (low ? [7, 17, 10, 1] : [4, 11, 5, 0])[phase]!;
   const shift = side * [-3, -5, 5, 2][phase]!;
-  const spine = side * [-8, -15, 19, 7][phase]!;
+  const spine = side * (low ? [-4, -11, 24, 12] : [-8, -15, 19, 7])[phase]!;
   const weight = [1, 1, 1, .55][phase]!;
   const lean = shift + (spine - (q.neck[0] - q.hip[0])) * weight;
   const roll = side * [-8, -14, 12, 4][phase]!;
@@ -263,7 +270,15 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
     const q = matchPose(a, { ...p, action: p.possession ? 'carry' : 'run' }, half);
     if (p.action === 'dummyPass') dummyPass(q, p);
     else if (p.action === 'intercept') intercept(q, p);
-    else palmOff(q, p);
+    else {
+      palmOff(q, p);
+      if (p.lowEscape && (p.frame === 3 || p.frame === 4)) {
+        const down = p.frame === 3 ? 16 : 8;
+        q.free.elbow = sum(q.free.elbow, -2, down * .45);
+        q.free.wrist = sum(q.free.wrist, -5, down);
+        q.freeAngle = (q.freeAngle ?? 0) + 22;
+      }
+    }
     return q;
   }
   if (isMoment(p.action)) {
@@ -304,12 +319,13 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   groundLeg(q, p, beat);
   // A jog has a shorter arm swing as well as a shorter leg swing.
   if (running && pace < 1) {
+    if (q.backswing) q.backswing *= pace;
     const arm = q.free;
     arm.elbow = blend(sum(arm.shoulder, 3, 17), arm.elbow, pace);
     arm.wrist = blend(sum(arm.shoulder, 5, 29), arm.wrist, pace);
     q.freeAngle = handAngle(arm);
   }
-  if (p.jink !== undefined) sidestep(q, p.jink, move === 'cutBack' ? -1 : 1);
+  if (p.jink !== undefined) sidestep(q, p.jink, move === 'cutBack' ? -1 : 1, p.lowEscape);
   if (p.stop) {
     // Sink into the last support before straightening into the idle stance.
     q.hip[1] += 4;
@@ -410,6 +426,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   }
   fatigue(q, p, running);
   expression(q, p);
+  standPose(q, p);
   return q;
 }
 
@@ -421,6 +438,7 @@ function fatigue(q: CarryPose, p: PitchPicture, running: boolean) {
       p.movement === 'cutBack' || (!blowing && p.action !== 'idle' && p.action !== 'run' && p.action !== 'carry')) return;
 
   const spent = level === 2;
+  if (q.backswing) q.backswing *= spent ? .65 : .85;
   const breath = running ? 0 : (blowing || p.action === 'idle' ? p.frame % 2 : Number(!!p.breathe));
   q.effort = !spent ? 'tired' : blowing && breath ? 'exhale' : 'spent';
   const side = p.facing === 'side';

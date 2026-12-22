@@ -36,7 +36,7 @@ import { milestonesPassed } from '../data/supporters';
 import { savedSupporterCount } from '../systems/supporters';
 import { backfillCareerCompletion } from '../systems/careerScore';
 import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
-import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, type SaveRepair } from './saveValidation';
+import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
 import { emptyFinance, getState, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
 import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
 import { withRivalSquads } from '../systems/rivals';
@@ -44,7 +44,7 @@ import { autoPick } from '../systems/lineup';
 import { DEFAULT_TACTICS } from '../match/league/presets';
 import { bus } from './events';
 import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
-import { clearLiveMatch, isLiveMatchRecord, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
+import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
 import { BRAND } from '../brand';
@@ -57,6 +57,7 @@ import { deliverFile } from './storage/native';
 import { confirmNativeClassicArchive, nativeCheckpointRequired } from './storage/nativeCheckpoint';
 import { canWriteSlot, releaseAllSlotWriterLeases, withSlotWriter } from './storage/writerSession';
 import type { SaveMeta, SlotListing } from './storage/types';
+import { noteSaveFailure, writeFailureCode } from './saveFailures';
 
 export { slotKey } from './storageKeys';
 export type { StorageLike } from './storage/local';
@@ -74,6 +75,7 @@ export const SLOT_COUNT = 3;
 
 let injectedStorage: StorageLike | null = null;
 let activeStore: LocalSaveStore | null = null;
+const replacedCareers = new Map<string | null, Map<number, number>>();
 // Boundary approvals are scoped to the actual namespaced store and exact bytes.
 // Autosave never validates nested input during a tick. An externally changed
 // occupied slot must be reopened through load/import before it can be written.
@@ -92,7 +94,7 @@ export function __setStorage(s: StorageLike | null): void {
   injectedStorage = s;
   approvedOriginals = new WeakMap();
   pendingLeagueSave = undefined;
-  slotImported = false; // a fresh storage is a fresh page
+  replacedCareers.clear();
 }
 
 /**
@@ -755,9 +757,16 @@ function parseSave(text: string): MigrateResult { return decodeSave(text).result
 
 let activeSlot = 1;
 
-/** Set when an import replaces the active slot: save() writes nothing after it until
- *  enableAutosave starts a game again (in the browser, after the reload). */
-let slotImported = false;
+/** An outgoing installation cannot save or start a new match writer for a slot an import owns. */
+export function careerReplacedInSlot(slot = activeSlot, namespace = careerNamespace()): boolean {
+  return replacedCareers.get(namespace)?.get(slot) === stateInstallation();
+}
+
+function recordCareerReplacement(slot: number, namespace: string | null, installation: number): void {
+  let slots = replacedCareers.get(namespace);
+  if (!slots) replacedCareers.set(namespace, slots = new Map());
+  slots.set(slot, installation);
+}
 
 export function getActiveSlot(): number {
   return activeSlot;
@@ -783,6 +792,10 @@ export interface SlotSummary {
   week?: number;
   /** The club's place on the ladder (1 = top), when the caller asked for it; left out before a round is in. */
   ladder?: number;
+  /** A title label only. Continue resolves the mode from the freshly loaded bytes. */
+  roguelite?: true;
+  /** The optional pack required by this playable slot. */
+  pack?: 'uk';
   /** A retired Classic career that shares its slot with League data (#819): occupied, never continued. */
   classic?: true;
   /** Human-readable reason for 'future' / 'corrupt'. */
@@ -852,6 +865,8 @@ function summariesFromSources(sources: readonly InspectedSource[], place?: (stat
       ...(result.state.careerCompletion ? { careerScore: result.state.careerCompletion.score } : {}),
       ...(result.state.prologue ? { prologueId: result.state.prologue.runId } : {}),
       ...(classic ? {} : slotPlace(result.state, place)),
+      ...(!classic && result.state.roguelite ? { roguelite: true as const } : {}),
+      ...(!classic && result.state.pack === 'uk' ? { pack: 'uk' as const } : {}),
       ...(classic ? { classic: true, message: CLASSIC_RETIRED_TEXT }
         : result.repairs.length ? { message: result.repairs[0]!.notification } : {}),
     });
@@ -930,6 +945,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
   if (!store) {
     console.warn('nrl-sim: no storage available, save skipped');
     bus.emit('ui:notify', { text: 'Save failed: storage unavailable', kind: 'danger' });
+    noteSaveFailure({ operation: 'save_write', code: 'unavailable' });
     return false;
   }
   try {
@@ -973,7 +989,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     const facts = { saveVersion: state.version, club: String(state.clubName), season: state.season, week: state.week };
     const meta = nextMeta(store.storedMeta(slot), payload, facts, store.deviceId(), Date.now());
     if (options.current && !options.current()) return false;
-    store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, expectedOriginal);
+    store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, original);
     setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state)});
     if (state.roguelite && store.read(slot) === payload) reconcileRogueliteProfile(state, store.storage);
   } catch (err) {
@@ -983,10 +999,21 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
       bus.emit('ui:notify', { text: err.message, kind: 'danger' });
       return false;
     }
+    // #1663: what actually failed, as a code; a refusal the player can retry is not a failure.
+    if (!expectedWriteRefusal(err)) noteSaveFailure({ operation: 'save_write', code: writeFailureCode(err) });
     bus.emit('ui:notify', { text: 'Save failed: storage full', kind: 'danger' });
     return false;
   }
   return true;
+}
+
+/** Thrown on purpose when the destination moved or an archive was not confirmed: not a storage failure. */
+const EXPECTED_WRITE_REFUSALS = new Set(['The destination changed before saving', 'The saved career changed during verification']);
+function expectedWriteRefusal(err: unknown): boolean {
+  try {
+    if (!(err instanceof Error) || err.name !== 'Error') return false;
+    return err.message === CLASSIC_ARCHIVE_UNCONFIRMED || EXPECTED_WRITE_REFUSALS.has(err.message);
+  } catch { return false; }
 }
 
 /**
@@ -1091,15 +1118,24 @@ export function retryPendingAdvanceSave(): { kind: 'stopped' | 'career-complete'
   return completesCareer ? { kind: 'career-complete', text: 'Champions Series won.' } : null;
 }
 
+function activeSaveProblem(): string | null {
+  if (weekHeld() || leagueIntervalSaveHeld()) return 'Finish the current week, then try again.';
+  const failed = failedIntervalProblem();
+  if (failed) return failed;
+  if (careerReplacedInSlot()) return 'Saving is paused while the imported career opens.';
+  if (savesLocked) return 'Saving is locked for this career.';
+  if (stateInstallation() && awaitingCampReplay(getState())) return 'Resume the saved match before saving.';
+  return null;
+}
+
 /**
  * Save the game being played unless the active slot already holds exactly these
  * bytes, so a career with nothing new to save is not written at all (#519: going
  * to the playtest career leaves an unchanged career's keys untouched). False when
  * a save was needed and did not land.
  */
-export function saveIfChanged(state: GameState, verifyPayload = false): boolean {
-  if (weekHeld() || leagueIntervalSaveHeld() || failedIntervalProblem() || slotImported || savesLocked) return false;
-  if (stateInstallation() && awaitingCampReplay(getState())) return false;
+export function saveIfChanged(state: GameState, verifyPayload = true): boolean {
+  if (activeSaveProblem()) return false;
   const pending = currentPendingSave();
   if (pending) {
     if (pending.saving || !sameDestination(pending)) return false;
@@ -1115,7 +1151,48 @@ export function saveIfChanged(state: GameState, verifyPayload = false): boolean 
   return persistIfChanged(state, verifyPayload);
 }
 
-function persistIfChanged(state: GameState, verifyPayload = false): boolean {
+type QuitSaveResult =
+  | { kind: 'saved' }
+  | { kind: 'blocked'; message: string }
+  | { kind: 'reopen'; canReopen: () => boolean };
+
+/** Checkpoint the open career, or offer recovery if its week has been quarantined. */
+export function saveForQuit(): QuitSaveResult {
+  const slot = activeSlot;
+  const namespace = careerNamespace();
+  const installation = stateInstallation();
+  if (!canWriteSlot(slot, namespace))
+    return { kind: 'blocked', message: 'Close the other tab using this career, then try again.' };
+  const current = (): boolean => activeSlot === slot && careerNamespace() === namespace &&
+    stateInstallation() === installation && !careerReplacedInSlot(slot, namespace) && !savesLocked && canWriteSlot(slot, namespace);
+  const failure = { kind: 'blocked', message: 'Your changes are still open. Check your storage, then try again.' } as const;
+  const blocked = activeSaveProblem();
+  try {
+    if (blocked) {
+      const checkpoint = failedIntervalCheckpoint();
+      if (checkpoint) {
+        const store = getStore();
+        const approved = store && approvedOriginals.get(store)?.get(slot);
+        const canReopen = (): boolean => {
+          if (!store || !approved || !current() || weekHeld() || leagueIntervalSaveHeld() || currentPendingSave() ||
+            failedIntervalCheckpoint() !== checkpoint || !sameDestination(checkpoint) || getStore() !== store) return false;
+          try { return store.read(slot) === approved.raw && current(); }
+          catch { return false; }
+        };
+        if (canReopen()) return { kind: 'reopen', canReopen };
+      }
+      return { kind: 'blocked', message: blocked };
+    }
+    // Settle the parked match first. Its completion handlers can change what needs saving.
+    if (retryPendingLeagueSave() || !current()) return failure;
+    return saveIfChanged(getState()) && current() ? { kind: 'saved' } : failure;
+  } catch (error) {
+    console.warn('nrl-sim: quit checkpoint failed', error);
+    return failure;
+  }
+}
+
+function persistIfChanged(state: GameState, verifyPayload: boolean): boolean {
   const store = getStore();
   if (!store) return false;
   try {
@@ -1152,10 +1229,10 @@ export function save(state: GameState): void {
 }
 
 function saveActiveSlot(state: GameState, skipIdentical: boolean): void {
-  if (weekHeld() || leagueIntervalSaveHeld() || failedIntervalProblem() || slotImported || savesLocked) return;
-  if (stateInstallation() && awaitingCampReplay(getState())) return;
+  if (activeSaveProblem()) return;
   if (currentPendingSave()) { saveIfChanged(state); return; }
-  if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical })) lastSaved = state;
+  // A write that says it succeeded without changing the slot must not advance our approval.
+  if (persistSlot(getStore(), activeSlot, state, undefined, { skipIdentical, verifyPayload: true })) lastSaved = state;
 }
 
 export type LoadResult =
@@ -1278,8 +1355,13 @@ function captureSlotDetailed(slot: number, original?: string | null): InspectedS
     const raw = original === undefined ? store.read(slot) : original;
     if (raw === null) return { raw, result: { status: 'empty' } };
     const decoded = decodeSave(raw);
-    return { raw, source: decoded.source, result: classifySlot(store, slot, raw, decoded) };
+    const result = classifySlot(store, slot, raw, decoded);
+    // #1663: a save that is there but cannot be used. Empty and repaired-and-loaded are not failures.
+    if (result.status === 'corrupt' || result.status === 'future')
+      noteSaveFailure({ operation: 'save_load', code: result.status === 'future' ? 'unsupported' : 'corrupt' });
+    return { raw, source: decoded.source, result };
   } catch {
+    noteSaveFailure({ operation: 'save_load', code: 'unreadable' });
     return { raw: null, result: { status: 'corrupt', outcome: 'unrecoverable', message: 'Storage could not be read. Your career has been kept.' } };
   }
 }
@@ -1953,6 +2035,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
   const res = importSave(peeled.text);
   if (!res.ok) return res;
   if (isClassicSave(peeled.text)) return { ok: false, message: CLASSIC_RETIRED_TEXT };
+  if (peeled.live && !savedCardsBelong(peeled.live, res.state)) return { ok: false, message: 'This match uses cards from a different career.' };
   if (inconsistentChallengeReplay(res.state,peeled.live)) return {ok:false,message:CHALLENGE_REPLAY_PROBLEM};
   if (!res.state.competitions?.leagueCareer && hasStructuralCalendar(res.state) && careerNamespace() !== DEV_TEST_PREFIX) return { ok: false, message: 'Competition prototypes can only be imported into the isolated developer career.' };
   if (hasStructuralCalendar(res.state)) {
@@ -1993,6 +2076,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
         const options = {verifyPayload: true, current, replace: true, classicArchive, parkedMatch: peeled.live ? JSON.stringify(peeled.live) : null};
         if (!persistSlot(store,slot,installed.state,expectedOriginal,options))
           return {ok: false, message: 'Could not save the career and its match. Check storage and retry the import.'};
+        recordCareerReplacement(slot, namespace, installation);
         forgetCoachMilestones(store, slot);
         return installed;
       }
@@ -2002,6 +2086,7 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
       } else {
         clearLiveMatch(slot);
       }
+      recordCareerReplacement(slot, namespace, installation);
       return installed;
     },
   };
@@ -2030,9 +2115,18 @@ export function importIntoSlot(text: string, slot: number): GameState | null {
   return reportImportedSave(installImportedSave(text, slot), slot);
 }
 
-export function importIntoSlotForPlayer(text: string, slot: number): GameState | null | Promise<GameState | null> {
+export function importIntoSlotForPlayer(text: string, slot: number, showWeeklyNotice?: (message: string) => void): GameState | null | Promise<GameState | null> {
+  const finish = (result: ImportResult) => {
+    // The Settings sheet covers the ordinary notification lane. Keep the
+    // directions for reopening a weekly file in the sheet that chose it.
+    if (!result.ok && result.message === WEEKLY_IMPORT_NOTICE && showWeeklyNotice) {
+      showWeeklyNotice(result.message);
+      return null;
+    }
+    return reportImportedSave(result, slot);
+  };
   const res = installImportedSaveForPlayer(text, slot);
-  return res instanceof Promise ? res.then(result => reportImportedSave(result, slot)) : reportImportedSave(res, slot);
+  return res instanceof Promise ? res.then(finish) : finish(res);
 }
 
 function reportImportedSave(res: ImportResult, slot: number): GameState | null {
@@ -2040,9 +2134,6 @@ function reportImportedSave(res: ImportResult, slot: number): GameState | null {
     if (res.message) bus.emit('ui:notify', { text: res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : `Import failed: ${res.message}`, kind: 'danger' });
     return null;
   }
-  // The import now owns the active slot: this page's game must not save over it on
-  // the way to the title screen (Settings → Import save reloads; #295's checker).
-  if (slot === activeSlot) slotImported = true;
   bus.emit('ui:notify', { text: res.repairs.length ? res.repairs[0]!.notification : `Save imported into slot ${slot}`, kind: 'success' });
   return res.state;
 }
@@ -2077,7 +2168,6 @@ export function enableAutosave(page: PageEvents = {
   ...(typeof document !== 'undefined' ? { doc: document } : {}),
   ...(typeof window !== 'undefined' ? { win: window } : {}),
 }): () => void {
-  slotImported = false;
   // A protected settlement may already have saved the week. Phones can also send
   // both hidden and pagehide. Check ownership before skipping identical bytes.
   const saveIfDifferent = (): void => saveActiveSlot(getState(), true);

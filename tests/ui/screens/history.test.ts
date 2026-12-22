@@ -34,7 +34,8 @@ describe('fmtSeasonSummary', () => {
     expect(at(4, { round: 25, won: false })).toBe('Season 1 — finished 4th · out in the Qualifying Final');
     expect(at(2, { round: 26, won: false })).toBe('Season 1 — finished 2nd · out in the Semi Final');
     expect(at(1, { round: 27, won: false })).toBe('Season 1 — finished 1st · lost the Grand Final');
-    expect(at(11)).toBe('Season 1 — finished 11th · missed the finals');
+    expect(at(8)).toBe('Season 1 — finished 8th');
+    expect(at(9)).toBe('Season 1 — finished 9th · missed the finals');
     // A run cut short (headless catch-up) and a pre-v12 record say only the ladder.
     expect(at(6, { round: 25, won: true })).toBe('Season 1 — finished 6th');
     expect(fmtFinalsOutcome({ season: 1, ladderPosition: 11, premiership: false })).toBe('');
@@ -205,6 +206,8 @@ it('shows the saved champion and whole registered title squad under Trophies wit
       const history = openHistoryScreen() as unknown as StubNode;
       history.querySelector('[data-seg="trophies"]')?.click();
       const title = history.querySelector('[data-competition-honour]');
+      expect(title?.querySelector('[data-honour-art="cup"]')).not.toBeNull();
+      expect(title?.querySelector('[data-season-revealed]')).toBeNull();
       expect(title?.words()).toMatch(/Open Cup.*Season 2.*Original Name.*Sam Left.*Lee Reserve/);
       expect(title?.querySelector('[data-trophy-player-id="left-player"]')).not.toBeNull();
       expect(title?.words()).not.toContain('Renamed Club');

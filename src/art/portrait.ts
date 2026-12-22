@@ -1,11 +1,12 @@
 // Head-and-shoulders portraits for the cards, using the match's face and kit.
 import { PixelBuffer, shade } from './pixel';
-import { hashString, kitFromColors, type Kit } from './match/kit';
-import { drawPortraitHead, MOUTHS, type Mouth } from './portraitHead';
+import { kitFromColors, type Kit } from './match/kit';
+import { drawPortraitHead, type Mouth } from './portraitHead';
 import type { HeadLook } from './prototype/head';
 import type { Position } from '../core/state';
 import { appearanceFor, type Appearance } from './prototype/player';
 import type { PlayerAppearanceIdentity } from '../data/playerAppearance';
+export { mouthForPlayer } from './playerExpression';
 
 export const PORTRAIT_W = 48;
 export const PORTRAIT_H = 52;
@@ -33,10 +34,6 @@ export function portraitKey(look: HeadLook, kit: Kit, mouth: Mouth): string {
   const headwear = look.headwear ? `${look.headwear.kind}.${look.headwear.color}` : '';
   const face = `${look.skin}.${look.hair}.${look.hairTie ?? ''}.${look.head}.${look.jaw ?? 'round'}.${facialHair}.${look.features ?? 'soft'}`;
   return `${face}.${mouth}.${headwear}|${kitKey(kit)}`;
-}
-
-export function mouthForPlayer(playerKey: string): Mouth {
-  return MOUTHS[(hashString(`${playerKey}/portrait-mouth`) >>> 8) % MOUTHS.length]!;
 }
 
 /** Put the match head in a forward-facing pose with enough jersey to identify the club. */
@@ -108,9 +105,9 @@ export function portraitDataUrl(player: string | PortraitPlayer, kit: Kit, encod
   const playerKey = typeof player === 'string' ? player : player.appearanceKey ?? player.id;
   const original = renderer === buildPortrait;
   const look = appearanceFor(playerKey, original || typeof player === 'string' ? undefined : player.position);
-  const mouth = mouthForPlayer(playerKey);
+  const mouth = look.restingMouth;
   // The study also paints build-dependent cheeks and the kit's resolved shades.
-  const key = original ? portraitKey(look, kit, mouth) : JSON.stringify([look, kit, mouth]);
+  const key = original ? portraitKey(look, kit, mouth) : JSON.stringify([look, kit]);
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const url = encode(renderer(look, kit, mouth));

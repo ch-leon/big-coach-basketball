@@ -16,6 +16,8 @@ export type Project = (fx: number, fy: number) => Vec;
  * Target the middle of this support on the field, then subtract the actor's
  * actual interpolated, rounded foot point. One boot stays over the same turf
  * as the body passes over it. No previous render or future snapshot is needed.
+ * The offset steps on a 2 px grid so consecutive renders share a cached frame.
+ * The boot may sit up to 1 px from its exact turf point (Leon, 20 Dec 2026, #1708).
  */
 export function plant(player: PlayerSnap, p: PitchPicture, tick: number, ground: Vec, project: Project): P | undefined {
   const gait = p.strideFrame ?? -1;
@@ -41,8 +43,8 @@ export function plant(player: PlayerSnap, p: PitchPicture, tick: number, ground:
   }
   const at = toFieldPt({ x: player.x + headX * advance, y: player.y + headY * advance + across });
   const mark = project(at.fx, at.fy);
-  const dx = (Math.round(mark.x) - ground.x) * (p.left ? -1 : 1);
-  const dy = Math.round(mark.y) - ground.y;
+  const dx = 2 * Math.round((mark.x - ground.x) / 2) * (p.left ? -1 : 1);
+  const dy = 2 * Math.round((mark.y - ground.y) / 2);
   // A hard reset or a scripted displacement can put the body out of reach.
   if (Math.abs(dx) > 9 || Math.abs(dy) > 4) return;
   return [4 * dx, 4 * dy];

@@ -243,6 +243,9 @@ export function keepAdvancingLabel(rest: AdvanceTarget): string {
 
 // ── DOM ───────────────────────────────────────────────────────────────────────
 
+/** The one line on a choice card while next season's league is still to be confirmed. */
+export const LOCKED_REASON = 'Choose a league first';
+
 /** One decision: the story and deadline beside the choice cards. */
 export function decisionCard(view: DecisionView, onChoose: (id: string, index: number) => void, count = 'Decision',
   reviewOffer?: () => void, refresh?: () => void): HTMLElement {
@@ -300,7 +303,9 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
         ? 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2'
         : 'M12 3v18M6 6h12M6 6l-4 8h8L6 6M18 6l-4 8h8l-4-8M8 21h8',
       ...(c.isDefault ? { bandWord: 'Default' } : {}),
-      ...(c.problem ? { availability: { kind: 'refused', reason: c.problem } } : {}),
+      // Locked until next season's league is confirmed (#1644): greyed, with the reason on the card.
+      ...(view.waiting ? { availability: { kind: 'locked', reason: LOCKED_REASON } }
+        : c.problem ? { availability: { kind: 'refused', reason: c.problem } } : {}),
       description: [
         c.isDefault ? 'Default' : '',
         c.spendWarning,
@@ -321,7 +326,7 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
     b.setAttribute('data-event-choice', String(c.index));
     b.removeAttribute('aria-pressed');
     // The closed season's review is frozen: the choices open in the new season (#837).
-    if (view.waiting) b.setAttribute('disabled', '');
+    // The card stays focusable (aria-disabled, from the card part) so its reason is read out.
     choices.append(b);
   }
   card.append(story, choices);

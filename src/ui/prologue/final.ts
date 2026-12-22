@@ -1,8 +1,11 @@
 // A single MatchScene before any career is installed. The title stays mounted
 // until Mick calls, so a failure cannot boot, hold or advance a league week.
 import Phaser from 'phaser';
+import { requestedPlayerArt } from '../../labs/playerArt';
+import { fixtureArt } from '../../labs/art/trial/playerArtTrial';
 import { bus } from '../../core/events';
 import { AudioEngine } from '../../fx/audio';
+import { stopTitleMusic } from '../../fx/titleMusic';
 import { callResultText } from '../../match/league/calls';
 import { NINES } from '../../match/league/rules';
 import { PRESET_LABEL } from '../../match/league/presets';
@@ -13,7 +16,7 @@ import type { FinalChoices, Prologue } from '../../prologue/session';
 import { MatchScene } from '../../scenes/MatchScene';
 import { densityScaleConfig, trackDensity } from '../../world/density';
 import { PORTRAIT_QUERY } from '../orientation';
-import { showHandbags, type HandbagsHandle } from '../handbags';
+import { showBiff, type BiffHandle } from '../../match/biff/dialog';
 import { showEnding } from './ending';
 import type { ProloguePage } from './entry';
 import { matchCard, type MatchCard } from './matchCard';
@@ -24,6 +27,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
   const broadcast = new Broadcast(run);
   const stale = !compatibleFinal(run);
   if (!broadcast.start()) { failed(broadcast.error); return; }
+  stopTitleMusic(); // the final has its own crowd and calls
   const title = page.main.closest<HTMLElement>('[data-nrl-title]')!;
   const w = broadcast.week;
   const portrait = matchMedia(PORTRAIT_QUERY);
@@ -37,7 +41,7 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
   class FinalScene extends MatchScene {
     private match!:LivePlayback;
     private card:MatchCard | undefined;
-    private biff:HandbagsHandle | undefined;
+    private biff:BiffHandle | undefined;
     private leaving = false;
     private underReview = false;
     private portrait = false;
@@ -48,7 +52,16 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       super.create();
       this.backBtn?.remove();
       this.backBtn = null;
-      this.match = this.watchScenario(broadcast.options(),w.calls,() => this.pauseGame());
+      const size = requestedPlayerArt(location.search, false);
+      const renderer = typeof size === 'number' ? fixtureArt(size, false) : undefined;
+      const opts = broadcast.options();
+      this.match = this.watchScenario({
+        ...opts,
+        ...(renderer ? { art: {
+          view: renderer.createView(this, { home: w.home, away: w.away }),
+          onStep: renderer.onStep,
+        } } : {}),
+      }, w.calls, () => this.pauseGame());
       const offSound = bus.on('match:event', ev => audio?.onMatchEvent(ev));
       const offPenalty = bus.on('match:penalty', () => audio?.onPenalty());
       const offBreak = bus.on('match:clean-break', () => audio?.onCleanBreak());
@@ -90,9 +103,9 @@ export function showGrandFinal(page:ProloguePage, run:Prologue, failed:(message:
       this.toggleTray(false);
       this.match.hold();
       if (moment === 'fight') {
-        this.biff = showHandbags({
+        this.biff = showBiff({
           prompt:sim.pendingScuffle!, home:w.home, away:w.away, side:'home',
-          whistle:() => audio?.playSfx('whistle'),
+          sound:kind => audio?.playSfx(kind),
           save:winner => this.match.recordScuffle(winner),
           resume:() => { this.biff = undefined; this.match.release(); },
         });

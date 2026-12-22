@@ -1,6 +1,8 @@
 // The title's layout is checked in WebKit by scripts/e2e-webkit.mjs (runFlow's T1 at 568×320);
 // this pins the CSS, since vitest has no layout.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { setKitPreviewArt } from '../../src/art/kitPreview';
+import { kitDesignFor, setKitDesign } from '../../src/art/match/kit';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
 import { DIFFICULTY_BLURB, TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
@@ -21,7 +23,7 @@ import { leagueSlotState } from '../helpers/leagueSlot';
 import * as board from '../../src/systems/board';
 import { __setLabs, setExperiment } from '../../src/labs/flags';
 import { closeModal, getRoot } from '../../src/ui/dom';
-import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { unlockDevSettings } from '../labs/unlock';
 
 describe('the build label (#350 T1)', () => {
@@ -290,6 +292,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('editable club setup defaults', () => {
+  it('shows the opening prop from both sides without borrowing a previous club’s strip', () => {
+    const old = { pattern: 'stripes', trim: '#00ff00', alt: { jersey: '#ffffff', trim: '#000000', pattern: 'v' } } as const;
+    setKitDesign('player', old);
+    setKitPreviewArt((_, kit, number, facing) => [number, facing, kit.trim.toString(16)].join('/'));
+    try {
+      const root = new StubNode('div');
+      void showTitleFlow(root as unknown as HTMLElement);
+      const views = () => root.querySelectorAll('.nrl-title-jersey').map(img => img.attrs.src);
+      expect(views()).toEqual(['8/front/1a1a2e', '8/back/1a1a2e']);
+      root.querySelector('[data-nrl-secondary="#ffffff"]')!.click();
+      expect(views()).toEqual(['8/front/ffffff', '8/back/ffffff']);
+      root.querySelector('[data-nrl-next]')!.click();
+      expect(root.querySelector('.nrl-title-summary-kit-trial')?.attrs.src).toBe('8/front/ffffff');
+      expect(kitDesignFor('player')).toEqual(old);
+    } finally {
+      setKitDesign('player', null);
+      setKitPreviewArt();
+    }
+  });
+
   it('keeps club and ground edits and starts without geographic metadata', async () => {
     const root = new StubNode('div');
     const choice = showTitleFlow(root as unknown as HTMLElement);
@@ -595,11 +617,69 @@ describe('the save slots (SuperCOOKED 11)', () => {
   });
 });
 
+describe('retry after a missing UK pack (#1690)', () => {
+  const message = 'Reconnect to the internet, reload, then choose this career again.';
+  const recovery = { retrySlot: 1, message };
+  const ukCareer = () => prepareLeagueCareer({ pack: 'uk', clubName: 'UK career', seed: 819 });
+
+  beforeEach(() => { stubLocalStorage(); stubDocument(); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('offers a reload on the affected slot and keeps Continue available elsewhere', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    writeSlot(1, await ukCareer());
+    writeSlot(2, await leagueSlotState('Other career'));
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
+    const notice = root.querySelector('[data-nrl-slot-1]')!.querySelector('[role="alert"]')!;
+    expect(notice.textContent).toBe(message);
+    expect(root.querySelector('[data-nrl-slot-2]')!.querySelector('[role="alert"]')).toBeNull();
+    const retry = root.querySelector('[data-nrl-continue-1]')!;
+    expect(retry.textContent).toBe('Reload to retry');
+    retry.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    root.querySelector('[data-nrl-continue-2]')!.click();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'Other career' } });
+  });
+
+  it('omits the retry notice if the slot holds an AU career when the title renders', async () => {
+    writeSlot(1, await leagueSlotState('AU replacement'));
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
+    expect(root.querySelector('[data-nrl-slot-1]')!.querySelector('[role="alert"]')).toBeNull();
+    root.querySelector('[data-nrl-continue-1]')!.click();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'AU replacement' } });
+  });
+
+  it('continues a replacement saved while the retry card is visible', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    const replacement = await leagueSlotState('AU replacement');
+    writeSlot(1, await ukCareer());
+    const root = new StubNode('div');
+    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
+    const retry = root.querySelector('[data-nrl-continue-1]')!;
+    expect(retry.textContent).toBe('Reload to retry');
+    localStorage.setItem(slotKey(1), JSON.stringify(replacement));
+    const reads = vi.spyOn(localStorage, 'getItem');
+    retry.click();
+    expect(reload).not.toHaveBeenCalled();
+    expect(await choice).toEqual({ mode: 'continue' });
+    expect(reads).toHaveBeenCalledWith(slotKey(1));
+    expect(reads).not.toHaveBeenCalledWith(slotKey(2));
+    expect(reads).not.toHaveBeenCalledWith(slotKey(3));
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'AU replacement' } });
+  });
+});
+
 describe('the loading screen (SuperCOOKED 10)', () => {
   it('shows the wordmark, a bar with no made-up number, what it is doing and one of the game\'s hints', async () => {
     const { HINTS } = await import('../../src/ui/tutorial');
     const root = new StubNode('div');
-    const overlay = showLeagueLoading(root as unknown as HTMLElement) as unknown as StubNode;
+    const overlay = showLeagueLoading(root as unknown as HTMLElement).element as unknown as StubNode;
     expect(overlay.getAttribute('data-nrl-league-loading')).toBe('');
     expect(overlay.getAttribute('role')).toBe('status');
     expect(overlay.querySelector('[data-nrl-parent-brand]')).not.toBeNull();
@@ -610,6 +690,16 @@ describe('the loading screen (SuperCOOKED 10)', () => {
     const tip = overlay.querySelectorAll('.nrl-title-tip')[0]!.textContent;
     expect(Object.values(HINTS).map((h) => `Tip: ${h}`)).toContain(tip);
     expect(loadingTip(0)).toBe(Object.values(HINTS)[0]);
+  });
+
+  it('updates the saved club status in place and keeps the progress bar labelled', () => {
+    const root = new StubNode('div');
+    const loading = showLeagueLoading(root as unknown as HTMLElement, 'continue');
+    expect(loading.element.textContent).toContain('Opening your club…');
+    loading.grounds();
+    expect(loading.element.textContent).toContain('Preparing your grounds…');
+    expect(root.querySelectorAll('.nrl-title-bar')).toHaveLength(1);
+    expect(root.querySelectorAll('.nrl-title-bar')[0]!.getAttribute('aria-labelledby')).toBe('nrl-loading-stage');
   });
 });
 

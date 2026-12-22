@@ -31,30 +31,20 @@ export function offerOpen(ageMs: number): boolean {
 /** What covers the Replay chip: a card over the field (#341), the coach tray (#348), or nothing. */
 export type ReplayCover = 'card' | 'tray' | null;
 
-/** The Replay offer: its countdown, and how long the coach tray may still hide it. */
 export interface ReplayOffer {
   leftMs: number;
-  trayMs: number;
 }
 
-/** A fresh offer after a highlight: eight seconds on the chip, and eight more the coach tray may hold it for. */
 export function newReplayOffer(): ReplayOffer {
-  return { leftMs: REPLAY_OFFER_MS, trayMs: REPLAY_OFFER_MS };
+  return { leftMs: REPLAY_OFFER_MS };
 }
 
-/**
- * The offer `ms` of real time on (#348). A card holds the match and the
- * countdown both (#341). The coach tray hides the chip and holds its countdown,
- * so closing the tray brings it back with the time it had; the match plays on
- * under the tray, though, so the tray may hold it for only REPLAY_OFFER_MS in
- * all, and past that the offer is gone. `show` is whether the chip is up.
- */
+/** Cards and the coach tray both pause the match and hide the chip. Count down only while visible. */
 export function stepReplayOffer(offer: ReplayOffer, ms: number, cover: ReplayCover): ReplayOffer & { show: boolean; gone: boolean } {
   const dt = Math.max(0, ms);
   const leftMs = cover === null ? offer.leftMs - dt : offer.leftMs;
-  const trayMs = cover === 'tray' ? offer.trayMs - dt : offer.trayMs;
-  const gone = leftMs <= 0 || trayMs <= 0;
-  return { leftMs, trayMs, show: !gone && cover === null, gone };
+  const gone = leftMs <= 0;
+  return { leftMs, show: !gone && cover === null, gone };
 }
 
 /**

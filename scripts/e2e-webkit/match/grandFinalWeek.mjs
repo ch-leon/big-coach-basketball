@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, playSkippedWeek, skipFromPill, startServer,
+  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
 } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
@@ -16,7 +16,9 @@ export async function runGrandFinalWeek(browser) {
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
     : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
-       { width: 568, height: 320, seed: 2, option: 1, path: 'skip' }];
+       // Revision 46 (quick play-the-ball edge, #1630) turned seed 2's skip into a 33–4 win; seed 4
+       // still loses this route (14–22, and 8–16 with the edge off), so the loss board stays covered.
+       { width: 568, height: 320, seed: 4, option: 1, path: 'skip' }];
   let failures = 0;
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
@@ -54,7 +56,7 @@ export async function runGrandFinalWeek(browser) {
         const r = button.getBoundingClientRect();
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
-        const prologue = button.closest('.gf-entry, .gf-stop, .gf-local, .gf-reunion, .hb-ring');
+        const prologue = button.closest('.gf-entry, .gf-stop, .gf-local, .gf-reunion, .biff');
         const minimum = prologue ? 44 : 35;
         if (r.left < -1 || r.right > innerWidth + 1 || r.width < minimum || r.height < minimum) {
           return 'bounds ' + JSON.stringify(r);
@@ -74,6 +76,29 @@ export async function runGrandFinalWeek(browser) {
     };
     const nrl = name => tap('[data-nrl-' + name + ']');
     const gf = name => nrl('gf-' + name);
+    const rotateDialog = async (selector, whileCovered) => {
+      const button = page.locator(selector);
+      const prompt = page.getByRole('alertdialog', { name: 'Turn your phone sideways' });
+      const save = await run();
+      await button.focus();
+      await page.setViewportSize({ width: height, height: width });
+      await prompt.waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches('.nrl-rotate'));
+      await prompt.locator('.nrl-rotate-card').tap();
+      assert.equal(await page.locator('dialog:modal').count(), 0, 'covered match dialog is still modal');
+      assert.ok(await button.isHidden(), 'covered match control is visible');
+      await button.evaluate(el => el.focus());
+      assert.equal(await button.evaluate(el => el === document.activeElement), false);
+      for (const key of ['Escape', 'Tab', 'Enter', 'Space']) await page.keyboard.press(key);
+      assert.deepEqual(await run(), save, 'covered input changed the Grand Final');
+      await whileCovered?.();
+      await page.setViewportSize({ width, height });
+      await prompt.waitFor({ state: 'hidden' });
+      await button.waitFor();
+      assert.equal(await button.evaluate(el => !!el.closest('dialog:modal') && el === document.activeElement), true,
+        'landscape did not restore the focused match control');
+      mark('rotated ' + selector);
+    };
     const size = async () => {
       if (option) await page.evaluate(() => {
         document.documentElement.style.setProperty('--nrl-text-scale', '1.3');
@@ -146,6 +171,7 @@ export async function runGrandFinalWeek(browser) {
       await gf('kickoff');
       await visible('[data-nrl-gf-call]', 90000);
       await snap('05-move');
+      if (path === 'fast') await rotateDialog('[data-nrl-gf-play-on]');
       await gf(path === 'normal' ? 'play-on' : 'call');
       if (path === 'skip') {
         // The first tap arms Skip. WebKit can send two taps inside the
@@ -158,11 +184,23 @@ export async function runGrandFinalWeek(browser) {
         await gf(option ? 'stick' : 'switch');
         await visible('[data-hb-start]', 90000);
         await snap('07-surprise');
+        if (path === 'fast') await rotateDialog('[data-hb-start]');
         const clock = await page.locator('.nrl-mo-clock').first().textContent();
         if (path === 'normal') {
           await tap('[data-hb-start]');
-          await tap('[data-hb-swing]');
-          await tap('[data-hb-brace]');
+          await visible('.biff[data-mode=fight]');
+          const fightClock = page.locator('.biff .clock');
+          await rotateDialog('.biff .clock', async () => {
+            const time = await fightClock.textContent();
+            await page.waitForTimeout(1100);
+            assert.equal(await fightClock.textContent(), time, 'BIFF advanced while covered');
+          });
+          await tap('[data-biff-punch]');
+          await page.waitForFunction(() => {
+            const bar = document.querySelector('.biff .player .legs i');
+            return bar && bar.style.transform.startsWith('scaleX(0.');
+          });
+          await tap('[data-biff-block]');
         } else {
           await page.waitForTimeout(1200);
           await tap('[data-hb-skip]');
@@ -188,8 +226,12 @@ export async function runGrandFinalWeek(browser) {
       const result = (await run()).result;
       assert.ok(result);
       evidence.result = result;
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [8, 9]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [20, 6]);
+      // Fast wins and skip loses, so both the trophy and the loss board stay covered. Revision 46
+      // (quick play-the-ball edge, #1630): fast was 15–10, skip was seed 2 at 8–10. Revision 44
+      // (goal-line hold, #1629): fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 10]);
+      // Revision 47 (live in-goal kick returns) moves the skip route to 8-24; it still loses.
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [8, 24]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
@@ -287,6 +329,7 @@ export async function runGrandFinalWeek(browser) {
         for (let i = 2; i < 6; i++) await playSkippedWeek(page);
         assert.equal((await club()).week, 6);
         await openNav(page, 'fixtures');
+        await openLeaguePanel(page, 'extras');
         await tap('[data-open-cup-details]');
         await tap('[data-open-cup-action="enter"]');
         await page.locator('.nrl-cup-dialog button').filter({ hasText: 'Close' }).tap();

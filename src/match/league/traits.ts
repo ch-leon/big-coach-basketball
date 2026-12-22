@@ -159,9 +159,9 @@ export function speedMult(traits: readonly TraitInstance[], id: 'jets' | 'lastLi
   return b === 0 ? 1 : 1 + (id === 'jets' ? TRAIT_PTS.jetsSpeed : TRAIT_PTS.lastLineSpeed) * b;
 }
 
-/** Big Boot: distance and accuracy multipliers for a kick (1, 1 without it). */
-export function bootMult(traits: readonly TraitInstance[]): { dist: number; acc: number } {
-  const b = traitBoost(traits, 'bigBoot');
+/** Big Boot: distance and accuracy multipliers for a kick (1, 1 without it). `times` scales his Big Boot for one kick (The big one, specials.md; 1 otherwise). */
+export function bootMult(traits: readonly TraitInstance[], times = 1): { dist: number; acc: number } {
+  const b = traitBoost(traits, 'bigBoot') * times;
   return b === 0 ? { dist: 1, acc: 1 } : { dist: 1 + TRAIT_PTS.bigBootDist * b, acc: Math.max(0.2, 1 - TRAIT_PTS.bigBootAcc * b) };
 }
 

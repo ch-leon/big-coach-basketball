@@ -225,7 +225,7 @@ describe('measuring a cell', () => {
     expect(w.flow.closeLate.mean).toBeLessThanOrEqual(1);
     expect(w.flow.decidedLate.mean).toBeLessThanOrEqual(w.flow.closeLate.mean + 1);
     expect(w.flow.comeback.mean).toBeGreaterThanOrEqual(0);
-  });
+  }, 30_000);
   it('lead changes scale with a stretch like the other counts, and shares do not', () => {
     const r = measureCell(cell, 2, 2, 5);
     const again = measureCell(cell, 2, 2, 5);

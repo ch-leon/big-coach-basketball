@@ -2,6 +2,7 @@
 // wide, weighed by zone, style, score and clock and who is on the field; and
 // the early kick on the second-last, called at the play-the-ball.
 // The 'off' fingerprint (pinned from a65edf9) was recorded on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../../helpers/runningLines';

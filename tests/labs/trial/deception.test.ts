@@ -4,6 +4,8 @@ import { appearanceFor, CENTRE, FOOT } from '../../../src/art/prototype/player';
 import type { Snapshot } from '../../../src/match/core/snapshot';
 import type { P } from '../../../src/labs/art/chibi/ink';
 import { drawFrame, hand, uniform } from '../../../src/labs/art/trial/frame';
+import { emptyTackle } from '../../../src/labs/art/trial/miss';
+import { launchHeight, missedPose } from '../../../src/labs/art/trial/missPose';
 import { aim } from '../../../src/labs/art/trial/passing';
 import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
 
@@ -40,6 +42,37 @@ describe('chibi dummy pass and interception', () => {
     }
   });
 
+  it('opens up, tackles empty air in the passing lane and lands on the correct side', () => {
+    const at = { x: 100, y: 80 };
+    for (const towardY of [-1, 1] as const) for (const mirror of [-1, 1]) {
+      const frame = (age: number) => emptyTackle({ startedTick: 18, towardY }, 18 + age, mirror, at);
+      expect(frame(1)).toBeUndefined();
+      const jump = frame(7)!;
+      expect(jump.left).toBe(towardY * mirror > 0);
+      expect(jump.back).toBe(towardY < 0);
+      expect(Math.sign(jump.x - at.x)).toBe(-towardY * mirror);
+      expect(Math.sign(jump.y - at.y)).toBe(towardY);
+      const reach = (age: number) => {
+        const { carry, free } = missedPose(frame(age)!).pose;
+        return distance(carry.wrist, free.wrist);
+      };
+      expect(reach(5.6)).toBeGreaterThan(reach(8.8));
+      expect(launchHeight(jump)).toBeGreaterThan(0);
+      expect(launchHeight(frame(12)!)).toBe(0);
+      expect(frame(17.9)).toMatchObject(at);
+      expect(frame(18)).toBeUndefined();
+    }
+  });
+
+  it('shows a convincing fake with both wrists still on the ball', () => {
+    const common: PitchPicture = { ...picture, frame: 1, action: 'dummyPass', strideFrame: 4 };
+    const easy = pose(common), sold = pose({ ...common, showBall: 2 });
+    expect(sold.centre[0]).toBeGreaterThan(easy.centre[0]);
+    for (const arm of [sold.free, sold.carry]) expect(distance(arm.wrist, sold.centre)).toBeLessThan(16);
+    expect(sold.near.ankle).toEqual(easy.near.ankle);
+    expect(sold.far.ankle).toEqual(easy.far.ankle);
+  });
+
   it('reaches with one arm, supports the take with both hands, then resumes the return', () => {
     for (const facing of ['front', 'side', 'back'] as const) for (const left of [true, false]) {
       const carry = { ...picture, facing, left, strideFrame: 5 };
@@ -62,7 +95,7 @@ describe('chibi dummy pass and interception', () => {
     }
   });
 
-  it('keeps both directions inside the tile and paints the oval only for the recorded holder', () => {
+  it('shows the oval on the reach and hides it when the returner tucks it out of sight', () => {
     const ballGreen = 0x309960;
     for (const facing of ['front', 'side', 'back'] as const) for (const action of ['dummyPass', 'intercept'] as const) {
       for (const opposite of [true, false]) for (const size of [44, 88] as const) {
@@ -82,7 +115,8 @@ describe('chibi dummy pass and interception', () => {
             withBall ||= held.get(col, row).color === ballGreen;
             withoutBall ||= empty.get(col, row).color === ballGreen;
           }
-          expect(withBall, `${action} ${facing} ${p.frame} ${size}`).toBe(true);
+          const hidden = facing === 'back' && p.frame % 3 === 2;
+          expect(withBall, `${action} ${facing} ${p.frame} ${size}`).toBe(!hidden);
           expect(withoutBall).toBe(false);
           for (let row = 0; row < held.h; row++) {
             expect(held.get(0, row).alpha).toBe(0);

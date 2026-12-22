@@ -1,8 +1,7 @@
-import { momentLift } from '../../art/match/moments';
 import { toFieldPt } from '../core/field';
 import type { PlayerSnap, Snapshot } from '../core/snapshot';
 import { clamp, lerp, type Vec } from '../core/vec';
-import { highCatch, type HighCatchPicture } from './bombContest';
+import { defaultHighCatchLift, highCatch, type HighCatchPicture } from './bombContest';
 import { flightPlayer } from './handling';
 import type { ViewSurface } from './liveView';
 import { pictureContext, playerPicture, type PictureContext } from './playerPicture';
@@ -17,7 +16,7 @@ export function plantWeight(cue: HighCatchPicture, tick: number): number {
 }
 
 /** Screen centre of a high kick near the hands. The field trajectory still drives the shadow and camera. */
-export function aerialBallPoint(surface: ViewSurface, dir: number, s: Snapshot, previous = s, cue = highCatch(s), context?: PictureContext): Vec | undefined {
+export function aerialBallPoint(surface: ViewSurface, dir: number, s: Snapshot, previous = s, cue = highCatch(s, surface.highCatchLift), context?: PictureContext): Vec | undefined {
   const flight = s.ball.flight;
   const spill = flight?.spill;
   if ((!cue && !spill) || (s.phase && s.phase.kind !== 'play')) return;
@@ -28,6 +27,7 @@ export function aerialBallPoint(surface: ViewSurface, dir: number, s: Snapshot, 
   };
   const free = world(s.ball);
   free.y += BALL_CENTRE_Y - Math.round(s.ball.lift * LIFT_PX_PER_M);
+  const liftAtTouch = surface.highCatchLift ?? defaultHighCatchLift;
 
   // The knock-on carries the actual touch point so a seek halfway into its bounce also draws the same drop.
   if (spill && flight?.via === 'bounce') {
@@ -39,7 +39,7 @@ export function aerialBallPoint(surface: ViewSurface, dir: number, s: Snapshot, 
     });
     if (!anchor) return;
     const feet = world(spill);
-    const from = { x: feet.x + anchor.x, y: feet.y + anchor.y - (spill.contested ? momentLift('airCatch', 0) : 0) };
+    const from = { x: feet.x + anchor.x, y: feet.y + anchor.y - liftAtTouch('airCatch', 0, spill.contested) };
     return lerp(from, free, age / 4);
   }
 
@@ -50,14 +50,15 @@ export function aerialBallPoint(surface: ViewSurface, dir: number, s: Snapshot, 
   if (!p || (take && (s.ball.holder!.side !== p.side || s.ball.holder!.slot !== p.slot))) return;
   if (s.contact && [s.contact.carrier, ...s.contact.defenders].some(v => v.side === p.side && v.slot === p.slot && v.who === p.who)) return;
   const before: PlayerSnap = flightPlayer(previous, cue.primary) ?? p;
-  const picture = playerPicture(p, before, s.tick, s.ball.holder, dir, context ?? (take ? pictureContext(s, previous) : { highCatch: cue }));
+  const picture = playerPicture(p, before, s.tick, s.ball.holder, dir,
+    context ?? (take ? pictureContext(s, previous, surface.highCatchLift) : { highCatch: cue }));
   if (picture.action !== 'highReach' && picture.action !== 'airCatch' && !(take && picture.action === 'catch')) return;
   const late = picture.action === 'catch';
   const anchor = surface.players[p.side][p.slot]?.ballAnchor?.({ ...picture, action: late ? 'catch' : 'airCatch', frame: 0 });
   if (!anchor) return;
   const plant = cue.contenders.find(c => c.side === p.side && c.slot === p.slot && c.who === p.who);
   const feet = world(plant ? lerp(p, plant, plantWeight(cue, s.tick)) : p);
-  const lift = !late && cue.contenders.length > 1 ? momentLift('airCatch', 0) : 0;
+  const lift = take ? picture.lift ?? 0 : liftAtTouch('airCatch', 0, cue.contenders.length > 1);
   const hand = { x: feet.x + anchor.x, y: feet.y + anchor.y - lift };
   if (take) return hand;
 

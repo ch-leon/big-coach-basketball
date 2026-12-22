@@ -21,6 +21,7 @@ function facts(over: Partial<BreakFacts> = {}): BreakFacts {
   return {
     score: { home: 0, away: 0 },
     minute: 9,
+    elapsed: 0.5,
     plan: { ...BAL },
     side: 'home',
     at: 'half-time',
@@ -38,11 +39,11 @@ describe('the break rule’s table (N13.5)', () => {
   });
 
   it('opens after two tries conceded in a row, even in front, and a late lead tightens when the run has not', () => {
-    expect(defaultBreakRule(facts({ at: 'try', minute: 16, score: { home: 18, away: 6 }, concededInARow: 2 }))).toEqual({ attack: 'expansive', defence: 'rush' });
-    expect(defaultBreakRule(facts({ at: 'try', minute: 16, score: { home: 18, away: 6 }, concededInARow: 1 }))).toEqual({ attack: 'grind', defence: 'compressed' });
-    expect(defaultBreakRule(facts({ at: 'try', minute: 11, score: { home: 18, away: 0 }, concededInARow: 0 }))).toBeNull();
-    expect(defaultBreakRule(facts({ at: 'try', minute: 12, score: { home: 18, away: 0 }, concededInARow: 0 }))).toEqual({ attack: 'grind', defence: 'compressed' });
-    expect(defaultBreakRule(facts({ at: 'half-time', minute: 9, score: { home: 18, away: 0 } }))).toBeNull();
+    expect(defaultBreakRule(facts({ at: 'try', minute: 4, elapsed: 0.95, score: { home: 18, away: 6 }, concededInARow: 2 }))).toEqual({ attack: 'expansive', defence: 'rush' });
+    expect(defaultBreakRule(facts({ at: 'try', minute: 4, elapsed: 0.95, score: { home: 18, away: 6 }, concededInARow: 1 }))).toEqual({ attack: 'grind', defence: 'compressed' });
+    expect(defaultBreakRule(facts({ at: 'try', minute: 4, elapsed: 0.8, score: { home: 18, away: 0 }, concededInARow: 0 }))).toBeNull();
+    expect(defaultBreakRule(facts({ at: 'try', minute: 4, elapsed: BREAKS.tightenFromShare, score: { home: 18, away: 0 }, concededInARow: 0 }))).toEqual({ attack: 'grind', defence: 'compressed' });
+    expect(defaultBreakRule(facts({ at: 'half-time', minute: 2, elapsed: 0.5, score: { home: 18, away: 0 } }))).toBeNull();
   });
 
   it('steps the presets, and stops at the ends', () => {
@@ -60,8 +61,38 @@ describe('the break rule’s table (N13.5)', () => {
   });
 
   it('the thresholds are knobs', () => {
-    expect(checkTuning({ 'breaks.downBy': 4, 'breaks.concededRun': 3, 'breaks.upBy': 6, 'breaks.tightenFromMinute': 12 })).toEqual([]);
+    expect(checkTuning({ 'breaks.downBy': 4, 'breaks.concededRun': 3, 'breaks.upBy': 6, 'breaks.tightenFromShare': 0.85 })).toEqual([]);
     expect(checkTuning({ 'breaks.missing': 1 }).join('\n')).toMatch(/no such knob/);
+  });
+});
+
+describe('the late lead is reachable at every match length', () => {
+  // A minute knob of 12 never fired once halves went to 2:30 (a33f879e): the
+  // match ends near minute 5. `elapsed` is a share of regulation time instead.
+  it.each([2.5, 7])('tells the rule how far through regulation time the break is (2 × %d minutes)', (halfMinutes) => {
+    const length: MatchLength = { halves: 2, halfMinutes };
+    const seen: { at: string; minute: number; elapsed: number }[] = [];
+    for (let seed = 1; seed < 40 && !seen.some((f) => f.elapsed >= BREAKS.tightenFromShare); seed++) {
+      const sim = new LiveSim(H, A, seed, { length, breakRuleSides: ['home'], breakRule: (f) => { seen.push(f); return null; } });
+      while (!sim.finished) sim.step();
+    }
+    const half = seen.find((f) => f.at === 'half-time')!;
+    expect(half.elapsed).toBeCloseTo(0.5, 1);
+    expect(seen.some((f) => f.at === 'try' && f.elapsed >= BREAKS.tightenFromShare && f.elapsed <= 1.2)).toBe(true);
+    for (const f of seen) expect(f.elapsed).toBeCloseTo(f.minute / (length.halves * length.halfMinutes), 0);
+  });
+
+  it('a big lead tightens a rival late in a 2 × 2:30 match', () => {
+    const length: MatchLength = { halves: 2, halfMinutes: 2.5 };
+    const strong = sideSheet('S', { rating: 85 });
+    const weak = sideSheet('W', { rating: 35 });
+    let tightened = false;
+    for (let seed = 1; seed < 60 && !tightened; seed++) {
+      const sim = new LiveSim(strong, weak, seed, { length, breakRuleSides: ['home'], breakRule: defaultBreakRule });
+      while (!sim.finished) sim.step();
+      tightened = sim.planChanges.some((c) => c.side === 'home' && c.at === 'try' && c.attack === 'grind');
+    }
+    expect(tightened).toBe(true);
   });
 });
 

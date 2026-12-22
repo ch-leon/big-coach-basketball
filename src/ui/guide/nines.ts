@@ -78,7 +78,7 @@ export const NINES_PAGE: GuidePage = {
       bullets: [
         'For ordinary touch, the other side plays the ball 10 m in. A ball kicked dead gives the defence a tap on the 20.',
         'A 40/20 (a last-tackle kick from inside your own 40 that bounces into touch inside their 20) wins the ball back with a tap.',
-        'A defender who gathers a kick in his own in-goal grounds it for a 20 m restart when an attacker is close, or runs it out; a ball forced in-goal brings a goal-line drop-out.',
+        'A defender who gathers a kick in his own in-goal can run it out. If the chase tackles him in-goal, his team takes a goal-line drop-out.',
       ],
     },
     {
@@ -118,7 +118,7 @@ export const NINES_PAGE: GuidePage = {
       bullets: [
         'Each side plays an attack preset (Tight, Balanced, Expansive, Kick-chase, All-out) and a defence preset (Slide, Rush, Compressed) by zone of the field.',
         'Traits fire in their moment and are announced when they do: a step, a fend, an offload, a big hit, a strip, an intercept.',
-        'In a live match COACH, bottom left, opens the coach calls for the next play (only the ones you can make now, five at most; the match keeps playing): with the ball Hit-up, Shift left or right, Offload (the next two carries look for it, tackles 1–4), Kick early, Run it, Bomb, Grubber (inside their 25), 40/20 (from behind your 40, in reach of their 20) and Field goal; defending Rush, Hold or Gang tackle (an extra man in the next two tackles, but more room out wide). One call a set; the stats (tap the score) count the calls that paid off. Fresh legs (your most tired man off for the freshest on the bench) is any time, once a half, and doesn’t use up the set’s call.',
+        'Tap COACH at the bottom left to pause the match and see the calls available for the next play. Make a call or tap COACH again to resume at your chosen speed. With the ball you can call Hit-up, Shift left or right, Offload (the next two carries look for it, tackles 1–4), Kick early, Run it, Bomb, Grubber (inside their 25), 40/20 (from behind your 40, in reach of their 20) and Field goal. In defence you can call Rush, Hold or Gang tackle (an extra man in the next two tackles, but more room out wide). You get one call a set. Tap the score to see how many paid off. Fresh legs (your most tired man off for the freshest on the bench) is any time, once a half, and doesn’t use up the set’s call.',
         'Win a penalty within kicking range and the tray offers Take the two or Tap and go, over your captain’s choice (his own shows greyed). It doesn’t use up the set’s call.',
         `With no Coach’s Office you have ${andList(callNames(CALLS.unlocks[0]!))}; each level of it adds calls: ${CALLS.unlocks.slice(1).map((tier, i) => `level ${i + 1}, ${andList(callNames(tier))}`).join('; ')}. A locked call that would fit the moment shows greyed in the tray, tagged with the level that unlocks it. Matchday ▸ Game plan ▸ Coach calls lists every call, what it does and when you can make it.`,
         'The match waits at your kick-offs and goal-line drop-outs. Choose Short Left, Short Right, Long Left, Long Middle or Long Right. Short kicks give your chasers a chance to win it back. At halfway, Long Middle is the standard deep kick and a long kick to either side can go dead on the full. On a drop-out, Long pushes play away from your line.',

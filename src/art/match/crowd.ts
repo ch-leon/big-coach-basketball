@@ -1,23 +1,26 @@
-// src/art/match/crowd.ts — the spectators in the stands (#641).
+// src/art/match/crowd.ts — the spectators in the stands (#641, #1617).
 //
-// Each spectator is drawn waist-up at the players' chibi scale: a 10 px head (a
-// player's is 13) on a 12 px torso, in a 16×26 frame with the waist on the bottom
-// row (the row in front hides the rest). Six looks (short hair, long hair, a cap in
-// the other team colour, a beanie, curls, bald) in eight shirts (both teams' jersey
-// and trim plus four neutrals), seen from the front (the stands facing the camera)
-// or from behind (the near terraces). Frames: seated, both arms up, one arm up, hands
-// on head (the groan), looking up (a bomb in the air) and clapping; a pose is a frame
-// plus a lift, so a jump or standing up costs no frame. A few oversized flags in the
-// home colours are painted in the same atlas, furled or waving.
+// Each spectator is a waist-up supporter in the players' own style (fans.ts), drawn at
+// FAN_PX texels to a world pixel: a 16×26 world-pixel figure with the waist on the
+// bottom row (the row in front hides the rest). A fixture seats CAST: each shirt (both
+// teams' jersey and trim plus four neutrals) on its own few faces, seen from the front
+// (the stands facing the camera) or from behind (the near terraces), one atlas a view.
+// Frames: seated, both arms up, one arm up, hands on head (the groan), looking up (a
+// bomb in the air) and clapping; a pose is a frame plus a lift, so a jump or standing up
+// costs no frame. A few oversized flags in the home colours, furled or waving, are in
+// the front atlas (the hill holds them).
 //
-// Pure + deterministic: shirt, look and phase come from the seat's stable hash, and
+// Pure + deterministic: shirt, face and phase come from the seat's stable hash, and
 // crowdPose() is a pure function of (seat, tick, mood).
-import { PixelBuffer, mix, noise2, shade } from '../pixel';
+import { mix, noise2, shade } from '../pixel';
+import { PixelBuffer } from '../../labs/art/chibi/ink';
+import { FAN_H, FAN_PX, FAN_W, FANS, drawFan, type Heads } from './fans';
 import { OUTLINE, type Kit } from './kit';
 import type { CrowdBay, CrowdSeat } from './stadium';
 
-export const CROWD_FW = 16;
-export const CROWD_FH = 26;
+/** A spectator in world pixels. */
+export const CROWD_FW = FAN_W / FAN_PX;
+export const CROWD_FH = FAN_H / FAN_PX;
 /** Waist row inside a frame: the sprite stands on its seat at this row. */
 export const CROWD_BASE = 25;
 
@@ -34,11 +37,13 @@ export const CROWD_FRAMES: readonly CrowdFrame[] = [0, 1, 2, 3, 4, 5];
  * clap, 8 standing.
  */
 export type CrowdPose = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-export const CROWD_POSES: readonly CrowdPose[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 /** The frame each pose shows. */
 export const POSE_FRAME: Record<CrowdPose, CrowdFrame> = { 0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 0 };
 /** Pixels a pose lifts the whole figure off its seat (negative: slumped into it). */
 export const POSE_LIFT: Record<CrowdPose, number> = { 0: 0, 1: 1, 2: 3, 3: 6, 4: 3, 5: -1, 6: 0, 7: 4, 8: 4 };
+
+/** How far a pose lifts a fan off his seat, in the atlas's texels (FAN_PX to a world pixel). */
+export const poseLift = (pose: CrowdPose): number => POSE_LIFT[pose] * FAN_PX;
 
 const NEUTRALS = [0xf2f0ea, 0x8c8a96, 0x3d5d9c, 0x2c2a33] as const;
 
@@ -54,279 +59,91 @@ export function shirtSide(shirt: number): 'home' | 'away' | null {
   return null;
 }
 
-/** A spectator's look: skin, hair and what is on his head. */
-interface Fan {
-  skin: number;
-  hair: number;
-  top: 'short' | 'long' | 'cap' | 'beanie' | 'curls' | 'bald';
-}
-const FANS: readonly Fan[] = [
-  { skin: 0xf3c9a0, hair: 0x3a2416, top: 'short' },
-  { skin: 0xf0c49a, hair: 0xd9b04c, top: 'long' },
-  { skin: 0xd59a68, hair: 0x16141c, top: 'cap' },
-  { skin: 0x8a5636, hair: 0x16141c, top: 'beanie' },
-  { skin: 0x6e4128, hair: 0x16141c, top: 'curls' },
-  { skin: 0xe0ac80, hair: 0x9a9690, top: 'bald' },
+/**
+ * Who sits in the stands: for each shirt, the faces (fans.ts) that wear it. The two
+ * jerseys fill most seats, so they get the most faces; the whole cast is 26, which keeps
+ * a view's atlas near one 512² upload.
+ */
+const FACES: readonly (readonly number[])[] = [
+  [0, 1, 2, 3, 4, 5, 6, 8], // home jersey
+  [7, 9, 10, 11], // home trim
+  [0, 2, 3, 7, 9, 10], // away jersey
+  [1, 4, 8], // away trim
+  [6, 7], // white
+  [9], // grey
+  [4], // denim
+  [3], // black
 ];
-export const CROWD_LOOKS = FANS.length;
+export const CAST: readonly { shirt: number; who: number }[] = FACES.flatMap((faces, shirt) => faces.map((who) => ({ shirt, who })));
+
+/** Shirts are toned down so a bay of them does not compete with the jerseys on the field. */
+const FABRIC = 0x686273;
+
+/** The colour of a shirt's trim, scarf and hat: the other colour of its side, a navy for neutrals. */
+function gearFor(shirts: readonly number[], si: number): number {
+  if (si < 4) return shirts[si ^ 1]!;
+  return 0x23263a;
+}
 
 /**
- * One spectator frame. `shirt` is his shirt; `gear` the colour of a cap or beanie
- * (the other colour of his side, so a bay reads in two team colours).
+ * One spectator frame, FAN_W × FAN_H texels: `shirt` is his shirt, `who` his face,
+ * `gear` the colour of his trim, scarf and hat.
  */
-export function drawSpectator(shirt: number, look: number, view: CrowdView, frame: CrowdFrame, gear = 0x2c2a33): PixelBuffer {
-  const f = FANS[look % FANS.length]!;
-  const b = new PixelBuffer(CROWD_FW, CROWD_FH);
-  const px = (x: number, y: number, c: number): void => b.set(x, y, c);
-  const rect = (x: number, y: number, w: number, h: number, c: number): void => b.fillRect(x, y, w, h, c);
-  // Keep team colours recognizable while reducing the high-contrast shirt blocks
-  // that compete with the match at small screen sizes.
-  const fabric = mix(shirt, 0x686273, 0.19);
-  const shirtShade = shade(fabric, 0.78);
-  const shirtLight = mix(fabric, 0xd8c9bc, 0.16);
-  const trim = mix(gear, fabric, 0.58);
-  const skinShade = shade(f.skin, 0.78);
-  const skinLight = mix(f.skin, 0xffe2bf, 0.2);
-  const faceInk = mix(OUTLINE, skinShade, 0.24);
-  const front = view === 'front';
-  // The groan hunches the head down into the shoulders; looking up tips it back a row.
-  const hy = frame === 3 ? 8 : frame === 4 ? 4 : 5; // head top
-  const ty = 16; // shoulders
-
-  // Tapered shoulders, fabric folds and different necklines.
-  rect(3, ty, 10, CROWD_BASE - ty + 1, fabric);
-  rect(2, ty + 2, 12, CROWD_BASE - ty - 1, fabric);
-  rect(4, ty, 8, 1, shirtLight);
-  rect(12, ty + 2, 2, CROWD_BASE - ty - 1, shirtShade);
-  rect(3, CROWD_BASE, 10, 1, shirtShade);
-  rect(6, Math.min(hy + 9, ty - 2), 4, 3, skinShade);
-  rect(6, ty + 1, 4, 1, trim);
-  if (front && f.top === 'long') {
-    rect(5, ty + 3, 6, 1, trim);
-    rect(5, ty + 5, 6, 1, trim);
-  } else if (f.top === 'cap' || f.top === 'short') {
-    rect(4, ty + 3, 8, 2, trim);
-  } else if (f.top === 'beanie') {
-    rect(5, ty + 2, 1, 6, trim);
-    rect(10, ty + 2, 1, 6, trim);
-  } else if (front) {
-    rect(9, ty + 3, 2, 2, shirtLight);
-  }
-  px(6, ty + 7, shirtShade);
-  px(10, ty + 8, shirtShade);
-
-  // Head: 10 wide, 10 tall, rounded.
-  const headY = hy;
-  rect(3, headY + 1, 10, 8, f.skin);
-  rect(4, headY, 8, 10, f.skin);
-  rect(12, headY + 2, 1, 6, skinShade);
-  rect(5, headY + 9, 6, 1, skinShade);
-  const glasses = mix(OUTLINE, skinShade, 0.42);
-  if (front) {
-    const ey = headY + (frame === 4 ? 4 : 5);
-    if (frame === 3) {
-      rect(5, ey + 1, 2, 1, faceInk);
-      rect(9, ey + 1, 2, 1, faceInk);
-    } else {
-      px(5, ey, faceInk);
-      px(10, ey, faceInk);
-      px(7, ey + 1, skinLight);
-      px(4, ey + 2, skinShade);
-      px(11, ey + 2, skinShade);
-      if (f.top === 'bald') {
-        rect(4, ey - 1, 3, 1, glasses);
-        rect(9, ey - 1, 3, 1, glasses);
-        rect(7, ey, 2, 1, glasses);
-      }
-    }
-    if (frame === 1 || frame === 2 || frame === 4) {
-      rect(7, headY + 7, 2, 2, faceInk);
-    } else {
-      rect(7, headY + 8, 2, 1, skinShade);
-    }
-  }
-  // Hair and headwear.
-  const hairShade = shade(f.hair, 0.7);
-  const hairLight = mix(f.hair, 0xf6dcc2, 0.25);
-  const back = !front;
-  const gearFabric = mix(gear, 0x686273, 0.2);
-  const gearLight = mix(gearFabric, 0xd8c9bc, 0.24);
-  switch (f.top) {
-    case 'short':
-      rect(4, headY - 1, 8, 3, f.hair);
-      rect(3, headY, 10, 2, f.hair);
-      rect(3, headY + 2, 1, 3, f.hair);
-      rect(12, headY + 2, 1, 2, hairShade);
-      rect(5, headY - 1, 3, 1, hairLight);
-      px(6, headY + 1, hairLight);
-      if (back) {
-        rect(3, headY, 10, 8, f.hair);
-        rect(4, headY + 8, 8, 1, hairShade);
-      }
-      break;
-    case 'long':
-      rect(4, headY - 1, 8, 3, f.hair);
-      rect(3, headY, 10, 2, f.hair);
-      rect(2, headY + 1, 2, 11, f.hair);
-      rect(12, headY + 1, 2, 11, hairShade);
-      rect(5, headY - 1, 3, 1, hairLight);
-      if (back) {
-        rect(3, headY, 10, 12, f.hair);
-        rect(4, headY + 2, 1, 8, hairLight);
-        rect(10, headY + 5, 1, 6, hairShade);
-      }
-      break;
-    case 'cap':
-      rect(3, headY - 1, 10, 4, gearFabric);
-      rect(4, headY - 2, 8, 1, gearFabric);
-      rect(5, headY - 2, 3, 1, gearLight);
-      rect(12, headY, 1, 3, shade(gearFabric, 0.7));
-      if (front) {
-        rect(4, headY + 3, 10, 1, shade(gearFabric, 0.6));
-        rect(7, headY, 2, 2, gearLight);
-      } else { // strap
-        rect(3, headY + 3, 10, 5, f.hair);
-        rect(6, headY + 2, 4, 1, shade(gearFabric, 0.6));
-      }
-      break;
-    case 'beanie':
-      rect(3, headY - 2, 10, 5, gearFabric);
-      rect(4, headY - 3, 8, 1, gearFabric);
-      rect(7, headY - 4, 2, 1, gearLight); // pom-pom
-      rect(3, headY + 2, 10, 1, shade(gearFabric, 0.7)); // the fold
-      px(5, headY, gearLight);
-      px(8, headY, gearLight);
-      if (back) rect(3, headY + 3, 10, 5, f.hair);
-      break;
-    case 'curls':
-      for (let x = 2; x <= 13; x += 2) rect(x, headY - 1 - ((x >> 1) % 2), 2, 3, f.hair);
-      rect(2, headY + 1, 2, 4, f.hair);
-      rect(12, headY + 1, 2, 4, hairShade);
-      rect(5, headY - 1, 2, 1, hairLight);
-      if (back) {
-        rect(2, headY, 12, 9, f.hair);
-        rect(4, headY + 2, 2, 1, hairLight);
-        rect(9, headY + 5, 2, 1, hairLight);
-      }
-      break;
-    case 'bald':
-      rect(5, headY, 3, 1, mix(f.skin, 0xffffff, 0.35));
-      rect(3, headY + 3, 1, 3, f.hair);
-      rect(12, headY + 3, 1, 3, f.hair);
-      if (back) rect(3, headY + 5, 10, 3, f.hair);
-      break;
-  }
-  if (frame === 3 && front) {
-    // Head bowed: the crown to the camera, the face down out of sight but for the shut eyes.
-    const crown = f.top === 'cap' || f.top === 'beanie' ? gearFabric : f.top === 'bald' ? mix(f.skin, 0xffffff, 0.12) : f.hair;
-    rect(3, headY - 1, 10, 5, crown);
-    rect(4, headY - 2, 8, 1, crown);
-    rect(5, headY - 1, 3, 1, mix(crown, 0xffffff, 0.2));
-  }
-  if (back) {
-    // Ears either side of the back of the head.
-    px(2, headY + 5, f.skin);
-    px(13, headY + 5, skinShade);
-  }
-
-  // Sleeves join the torso; bent elbows and broad hands carry the gesture.
-  const sleeve = (x: number, y: number, h: number): void => rect(x, y, 3, h, shirtShade);
-  const hand = (x: number, y: number): void => {
-    rect(x, y, 2, 2, f.skin);
-    px(x, y, skinLight);
-  };
-  const upArm = (left: boolean, fistY: number): void => {
-    const shoulder = left ? 2 : 11;
-    const elbow = left ? 1 : 13;
-    sleeve(shoulder, ty - 2, 5);
-    rect(elbow, fistY + 2, 2, ty - fistY - 3, skinShade);
-    rect(elbow, fistY + 2, 1, ty - fistY - 4, f.skin);
-    rect(elbow - (left ? 0 : 1), fistY, 3, 3, f.skin);
-    px(elbow, fistY, skinLight);
-  };
-  switch (frame) {
-    case 1:
-      upArm(true, 2);
-      upArm(false, 3);
-      break;
-    case 2:
-      upArm(false, 2);
-      sleeve(1, ty + 1, 6);
-      hand(3, ty + 7);
-      break;
-    case 3:
-      sleeve(1, ty - 1, 5);
-      sleeve(12, ty - 1, 5);
-      rect(1, headY + 3, 2, ty - headY - 2, skinShade);
-      rect(13, headY + 3, 2, ty - headY - 2, skinShade);
-      rect(2, headY + 1, 4, 3, f.skin);
-      rect(10, headY + 1, 4, 3, f.skin);
-      px(4, headY, skinLight);
-      px(11, headY, skinLight);
-      break;
-    case 5:
-      sleeve(1, ty + 1, 4);
-      sleeve(12, ty + 1, 4);
-      if (front) {
-        rect(3, ty + 4, 10, 2, skinShade);
-        rect(6, ty + 2, 4, 3, f.skin);
-        px(7, ty + 2, skinLight);
-        px(9, ty + 3, skinLight);
-      } else {
-        // Fingers peek past the shoulders. The contact point is beyond the body.
-        rect(1, ty - 3, 2, 6, skinShade);
-        rect(13, ty - 3, 2, 6, skinShade);
-        hand(1, ty - 4);
-        hand(13, ty - 4);
-      }
-      break;
-    default:
-      sleeve(1, ty + 1, 6);
-      sleeve(12, ty + 1, 6);
-      if (front) {
-        hand(3, ty + 7);
-        hand(11, ty + 7);
-      }
-  }
-  b.outline(OUTLINE);
-  return b;
+export function drawSpectator(shirt: number, who: number, view: CrowdView, frame: CrowdFrame, gear = 0x2c2a33, heads?: Heads): PixelBuffer {
+  return drawFan(mix(shirt, FABRIC, 0.19), who % FANS.length, view, frame, mix(gear, FABRIC, 0.2), heads);
 }
 
 // ── Flags ───────────────────────────────────────────────────────────────────
 
-/** A home flag frame: furled on its pole (0) or flying in one of three waves (1–3). */
+/** A home flag frame, in world pixels: furled on its pole (0) or flying in one of three waves (1–3). */
 export const FLAG_W = 38;
 export const FLAG_H = 50;
 /** The pole's foot (where the fan's hand holds it) inside a flag frame. */
-export const FLAG_HAND_X = 3;
-export const FLAG_HAND_Y = 48;
+const FLAG_HAND_X = 3;
+const FLAG_HAND_Y = 48;
+
+/** Where the top left of a fan's frame goes, in texels, for a seat at world (x, y): his waist on the seat. */
+export function fanSpot(seat: { x: number; y: number }): { x: number; y: number } {
+  return { x: Math.round(seat.x - CROWD_FW / 2) * FAN_PX, y: Math.round(seat.y - CROWD_BASE) * FAN_PX };
+}
+
+/** Where the flag of a fan at `spot` goes, in texels: its pole in his hand. */
+export function flagSpot(spot: { x: number; y: number }): { x: number; y: number } {
+  return { x: spot.x + (CROWD_FW - 4 - FLAG_HAND_X) * FAN_PX, y: spot.y + (CROWD_BASE - 10 - FLAG_HAND_Y) * FAN_PX };
+}
 /** The cloth flying: twice a fan's width. */
 const CLOTH_W = 32;
 const CLOTH_H = 19;
 export const FLAG_FRAMES = [0, 1, 2, 3] as const;
 
+/** A flag, drawn as finely as the fans. */
 export function drawFlag(jersey: number, trim: number, frame: number): PixelBuffer {
-  const b = new PixelBuffer(FLAG_W, FLAG_H);
+  const k = FAN_PX;
+  const b = new PixelBuffer(FLAG_W * k, FLAG_H * k);
   const pole = 0x8d929c;
-  for (let y = 1; y <= FLAG_HAND_Y; y++) b.set(FLAG_HAND_X, y, pole);
-  b.set(FLAG_HAND_X, 0, 0xf2f0ea);
+  const px = FLAG_HAND_X * k;
+  b.fillRect(px, k, k, FLAG_HAND_Y * k, pole);
+  b.fillRect(px, 0, k, k, 0xf2f0ea);
   if (frame === 0) {
-    // Furled: the cloth hangs down the pole.
-    for (let y = 2; y < 22; y++) {
-      b.set(FLAG_HAND_X + 1, y, y % 5 < 3 ? jersey : trim);
-      if (y < 17) b.set(FLAG_HAND_X + 2, y, shade(jersey, 0.8));
-      if (y < 11) b.set(FLAG_HAND_X + 3, y, shade(jersey, 0.7));
+    // Furled: the cloth hangs down the pole, tapering.
+    for (let y = 2 * k; y < 22 * k; y++) {
+      const w = Math.round((3.4 - y / (9 * k)) * k);
+      for (let x = 0; x < w; x++) {
+        const c = Math.floor((y + x) / k) % 5 < 3 ? jersey : trim;
+        b.set(px + k + x, y, x < k ? c : shade(c, 0.76));
+      }
     }
   } else {
     // Flying: a big cloth, jersey with a trim band, rippling along its length.
     const phase = (frame - 1) * ((2 * Math.PI) / 3);
-    for (let x = 0; x < CLOTH_W; x++) {
-      const dy = Math.round(Math.sin(x / 4.5 - phase) * 2.2 * (x / CLOTH_W + 0.15));
-      const lit = Math.cos(x / 4.5 - phase) > 0.35;
-      for (let y = 0; y < CLOTH_H; y++) {
-        const band = y >= 7 && y <= 11;
+    for (let x = 0; x < CLOTH_W * k; x++) {
+      const along = x / k;
+      const dy = Math.round(Math.sin(along / 4.5 - phase) * 2.2 * k * (along / CLOTH_W + 0.15));
+      const light = Math.cos(along / 4.5 - phase);
+      for (let y = 0; y < CLOTH_H * k; y++) {
+        const band = y >= 7 * k && y < 12 * k;
         const c = band ? trim : jersey;
-        b.set(FLAG_HAND_X + 1 + x, 2 + y + dy, lit ? mix(c, 0xffffff, 0.18) : y > CLOTH_H - 3 ? shade(c, 0.8) : c);
+        b.set(px + k + x, 2 * k + y + dy, light > 0.35 ? mix(c, 0xffffff, 0.18) : light < -0.6 || y >= (CLOTH_H - 2) * k ? shade(c, 0.82) : c);
       }
     }
   }
@@ -334,8 +151,9 @@ export function drawFlag(jersey: number, trim: number, frame: number): PixelBuff
   return b;
 }
 
-export function crowdFrameName(shirt: number, look: number, view: CrowdView, frame: CrowdFrame): string {
-  return `c${shirt}-${look}-${view}-${frame}`;
+/** A cast member's frame, in the atlas of the view he is seen from. */
+export function crowdFrameName(member: number, frame: CrowdFrame): string {
+  return `c${member}-${frame}`;
 }
 export function flagFrameName(frame: number): string {
   return `flag-${frame}`;
@@ -349,39 +167,36 @@ export interface CrowdAtlasFrame {
   h: number;
 }
 
-/** The cap or beanie colour for a shirt: the other colour of its side, a navy for neutrals. */
-function gearFor(shirts: readonly number[], si: number): number {
-  if (si < 4) return shirts[si ^ 1]!;
-  return 0x23263a;
-}
+/** Frames to a row of an atlas: 512 texels. */
+const ATLAS_COLS = 16;
 
 /**
- * Every shirt × view × look × frame (a row per shirt and view), then a row of the
- * home flag's frames. 576×466 px at eight shirts.
+ * One view of the whole cast, a frame after another, then (facing the camera) a row of
+ * the home flag's frames. 512×520 texels, 512×620 with the flags. The stands facing the
+ * camera and the near terraces are separate layers, so each needs only its own atlas and
+ * each uploads in its own slice.
  */
-export function buildCrowdAtlas(shirts: readonly number[]): { buf: PixelBuffer; frames: CrowdAtlasFrame[] } {
-  const cols = CROWD_LOOKS * CROWD_FRAMES.length;
-  const rows = shirts.length * CROWD_VIEWS.length;
-  const buf = new PixelBuffer(cols * CROWD_FW, rows * CROWD_FH + FLAG_H);
+export function buildCrowdAtlas(shirts: readonly number[], view: CrowdView): { buf: PixelBuffer; frames: CrowdAtlasFrame[] } {
+  const rows = Math.ceil((CAST.length * CROWD_FRAMES.length) / ATLAS_COLS);
+  const flags = view === 'front';
+  const buf = new PixelBuffer(ATLAS_COLS * FAN_W, rows * FAN_H + (flags ? FLAG_H * FAN_PX : 0));
   const frames: CrowdAtlasFrame[] = [];
-  shirts.forEach((shirt, si) => {
-    CROWD_VIEWS.forEach((view, vi) => {
-      const y = (si * CROWD_VIEWS.length + vi) * CROWD_FH;
-      let col = 0;
-      for (let look = 0; look < CROWD_LOOKS; look++) {
-        for (const frame of CROWD_FRAMES) {
-          const x = col * CROWD_FW;
-          buf.blit(drawSpectator(shirt, look, view, frame, gearFor(shirts, si)), x, y);
-          frames.push({ name: crowdFrameName(si, look, view, frame), x, y, w: CROWD_FW, h: CROWD_FH });
-          col++;
-        }
-      }
-    });
+  const heads: Heads = new Map();
+  CAST.forEach(({ shirt, who }, member) => {
+    for (const frame of CROWD_FRAMES) {
+      const i = frames.length;
+      const x = (i % ATLAS_COLS) * FAN_W;
+      const y = Math.floor(i / ATLAS_COLS) * FAN_H;
+      buf.blit(drawSpectator(shirts[shirt]!, who, view, frame, gearFor(shirts, shirt), heads), x, y);
+      frames.push({ name: crowdFrameName(member, frame), x, y, w: FAN_W, h: FAN_H });
+    }
   });
-  const fy = rows * CROWD_FH;
-  for (const f of FLAG_FRAMES) {
-    buf.blit(drawFlag(shirts[0] ?? 0xffffff, shirts[1] ?? 0x000000, f), f * FLAG_W, fy);
-    frames.push({ name: flagFrameName(f), x: f * FLAG_W, y: fy, w: FLAG_W, h: FLAG_H });
+  if (flags) {
+    const w = FLAG_W * FAN_PX;
+    for (const f of FLAG_FRAMES) {
+      buf.blit(drawFlag(shirts[0] ?? 0xffffff, shirts[1] ?? 0x000000, f), f * w, rows * FAN_H);
+      frames.push({ name: flagFrameName(f), x: f * w, y: rows * FAN_H, w, h: FLAG_H * FAN_PX });
+    }
   }
   return { buf, frames };
 }
@@ -403,9 +218,12 @@ export function shirtForSeat(seat: Pick<CrowdSeat, 'r' | 'bay'>): number {
   return 0;
 }
 
-/** Deterministic look for a seat (independent of its shirt). */
-export function lookForSeat(seat: Pick<CrowdSeat, 'r'>): number {
-  return Math.floor(noise2(Math.floor(seat.r * 1e6), 5, 17) * CROWD_LOOKS);
+/** Deterministic cast member for a seat: its shirt, on one of the faces that wear it. */
+export function memberForSeat(seat: Pick<CrowdSeat, 'r' | 'bay'>): number {
+  const shirt = shirtForSeat(seat);
+  const faces = FACES[shirt]!.length;
+  const first = CAST.findIndex((m) => m.shirt === shirt);
+  return first + Math.floor(noise2(Math.floor(seat.r * 1e6), 5, 17) * faces);
 }
 
 /** Whether a seat's spectator is drawn mirrored (twice the faces for no frames). */

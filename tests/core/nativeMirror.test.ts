@@ -84,7 +84,7 @@ function killAfter(native: ReturnType<typeof fakeFiles>, n: number): void {
   native.failWhen((c) => (c.op === 'write' || c.op === 'rename' || c.op === 'remove') && seen++ >= n);
 }
 
-const quiet = (): ReturnType<typeof vi.fn> => vi.fn();
+const quiet = () => vi.fn<NonNullable<ConstructorParameters<typeof NativeMirror>[1]>>();
 const F = fileForKey;
 
 /** What a launch after the web view was wiped would put back. */
@@ -773,8 +773,8 @@ describe('the iOS plugin chunks stay out of the web precache', () => {
     expect(vite).toMatch(/node_modules\[[^\]]*\]@capacitor\[[^\]]*\]\/\.test\(id\)/);
   });
 
-  it('limits the PWA exclusions to optional chunks and the player trial', () => {
-    expect(vite).toContain("globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js', '**/playerArtTrial-*.js'],");
+  it('limits the PWA exclusions to optional chunks and precaches the default player art', () => {
+    expect(vite).toContain("globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],");
   });
 });
 

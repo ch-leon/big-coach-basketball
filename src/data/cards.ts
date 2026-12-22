@@ -72,7 +72,7 @@ export const CARD_SPONSOR = {
   youngGuns: { matches: 4, starters: 2, maxAge: 21, payoutMultiple: 2 },
 } as const;
 
-export type SponsorDealId = 'winningRun' | 'cupNight' | 'youngGuns';
+export type SponsorDealId = 'winningRun' | 'cupNight' | 'youngGuns' | import('./rogueliteSponsors').RogueliteSponsorId;
 
 export const CARD_BOOSTER = {
   GAIN: { 1: 10, 2: 15, 3: 20 },
@@ -84,7 +84,7 @@ export const CARD_TRAINING = {
   WEIGHT: { strength: 3, speed: 3, stamina: 3, footyIQ: 3 },
 } as const;
 
-const SHOWN_STAT_LABELS = {
+export const SHOWN_STAT_LABELS = {
   strength: 'Strength', speed: 'Speed', stamina: 'Stamina', footyIQ: 'Footy IQ',
 } as const;
 
@@ -146,7 +146,7 @@ export const SIGNATURE_TRAIT: Record<Position, TraitId> = {
   prop: 'wreckingBall', 'second-row': 'wreckingBall', lock: 'wreckingBall',
 };
 
-interface CardBase {
+export interface CardBase {
   id: string;
   title: string;
   family: CardFamily;
@@ -172,7 +172,8 @@ export type RecoveryCardId = keyof typeof CARD_RECOVERY.WEIGHT;
 /** Free, one-shot effects: no active copy or card level after playing. */
 export interface RecoveryCardDef extends CardBase { kind: 'recovery'; id: RecoveryCardId }
 
-export type DecreeId = 'width' | 'throughTheMiddle' | 'youthFirst' | 'tightShip' | 'fortress' | 'nextManUp';
+export type DecreeId = 'width' | 'throughTheMiddle' | 'youthFirst' | 'tightShip' | 'fortress' | 'nextManUp'
+  | import('./rogueliteDecrees').StrategyId;
 export interface DecreeCardDef extends CardBase { kind: 'decree'; id: DecreeId; effect: string }
 
 export const DECREES: readonly DecreeCardDef[] = [
@@ -213,6 +214,12 @@ export interface BoosterCardDef extends CardBase {
   statLabel: string;
 }
 
+export interface PreparationCardDef extends CardBase {
+  id: import('./roguelitePreparations').PreparationId;
+  kind: 'preparation';
+  effect: string;
+}
+
 export interface SponsorCardDef extends CardBase { id: SponsorDealId; kind: 'sponsor' }
 
 export const SPONSOR_CARDS: readonly SponsorCardDef[] = ([
@@ -223,8 +230,15 @@ export const SPONSOR_CARDS: readonly SponsorCardDef[] = ([
   ...def, kind: 'sponsor', family: 'Club', type: 'Sponsor', tier: 'common', weight: CARD_SPONSOR.WEIGHT,
 }));
 
-export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef | SponsorCardDef;
+export type CardDef = PlayerCardDef | DilemmaCardDef | StaffCardDef | SetPlayCardDef | TraitCardDef | CashCardDef | DecreeCardDef | RecoveryCardDef | BlueprintCardDef | CapBoostCardDef | TrainingCardDef | BoosterCardDef | SponsorCardDef
+  | import('./partnerDrills').PartnerDrillCardDef | PreparationCardDef | import('./clubExpenses').ClubExpenseCardDef;
 export type CardKind = CardDef['kind'];
+
+/** Keep hand stacking, saved levels and the upgrade marks on a face consistent. */
+export function holdsSeparateCopies(kind: unknown): boolean {
+  return kind === 'recovery' || kind === 'capBoost' || kind === 'training' || kind === 'sponsor'
+    || kind === 'partnerDrill' || kind === 'preparation' || kind === 'clubExpense';
+}
 
 export const RECOVERY_CARDS: readonly RecoveryCardDef[] = [
   { id: 'fatigueWipe', kind: 'recovery', family: 'Matchday', type: 'Fatigue relief', title: 'Fatigue wipe', tier: 'common', weight: CARD_RECOVERY.WEIGHT.fatigueWipe },

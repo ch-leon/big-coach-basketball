@@ -150,7 +150,7 @@ describe('kick contests in the live sim (#99)', () => {
     expect(sawScramble).toBe(true);
   });
 
-  it('a grubber into the in-goal is a race: the attacker can score it and the defender can ground it', () => {
+  it('legacy replay of a grubber race: the attacker can score it and the defender can ground it', () => {
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the grubber race these seeds contain, so it plays without it.
     onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'kickContest.grubber.forceDropOut': 1 }));
     /** After LOOSE BALL! in the in-goal: who got it (a regather is the attacker, a set-start the defender), then what came of it. */
@@ -239,6 +239,7 @@ describe('a grubber in-goal with no attacker in the race (#99)', () => {
   };
 
   it('an attacker just outside raceM cannot take it; the defender gathers it', () => {
+    onTestFinished(applyTuning({ 'touch.autoGround': 0 }));
     const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 1);
     while (!sim.tickEvents.some((e) => e.kind === 'set-start')) sim.step();
     const s = sim as unknown as Inside;
@@ -266,8 +267,8 @@ describe('a grubber in-goal with no attacker in the race (#99)', () => {
     }
     expect(said.some((e) => e.kind === 'loose-ball')).toBe(false); // no race was run
     expect(said.some((e) => e.kind === 'try')).toBe(false);
-    const grounded = said.find((e) => e.kind === 'dead-ball');
-    expect(grounded?.side).toBe(def);
-    expect(grounded?.detail).toBe('20m');
+    expect(said.some(e => e.kind === 'dead-ball')).toBe(false);
+    expect(sim.snapshot().ball.holder?.side).toBe(def);
+    expect(sim.phaseKind).toBe('play');
   });
 });

@@ -20,8 +20,10 @@
     "soak": "vite-node scripts/soak.ts --",
     "qa:progression": "vite-node scripts/qa-progression.ts --",
     "qa:sponsors": "vite-node scripts/qa-sponsors.ts --",
+    "qa:roguelite": "vite-node scripts/qa-roguelite.ts --",
     "e2e:season": "node scripts/e2e-season.mjs",
     "e2e:perf": "node scripts/e2e-perf.mjs",
+    "device:perf": "node scripts/android-device-perf.mjs",
     "e2e:webkit": "node scripts/e2e-webkit.mjs",
     "e2e:analytics": "node scripts/e2e-analytics.mjs",
     "soak:personas": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard --career-mode league",
@@ -51,9 +53,9 @@
     "javascript-obfuscator": "^4.1.1",
     "playwright-core": "^1.56.1",
     "typescript": "^5.5.0",
-    "vite": "^5.4.0",
-    "vite-node": "2.1.9",
+    "vite": "^7.3.8",
+    "vite-node": "5.3.0",
     "vite-plugin-pwa": "^1.3.0",
-    "vitest": "^2.1.0"
+    "vitest": "^4.1.12"
   }
 }

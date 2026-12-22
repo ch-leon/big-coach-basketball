@@ -153,6 +153,33 @@ const small: Record<GearId, readonly string[]> = {
     '.f.......wy.',
     '..........f.',
   ],
+  // Kev's Last Pair: two dark boots, a gold stripe along each sole, the shafts up on the left.
+  kevsLastPair: [
+    'nn....nn....',
+    'nd....nd....',
+    'nd....nd....',
+    'ndnnn.ndnnn.',
+    'nddddnnddddn',
+    'nyyyynnyyyyn',
+    '.dddd..dddd.',
+    '.s.s...s.s..',
+  ],
+  // The Go-Fasters: a red high-cut speed boot side on, toe to the left (the other way from the
+  // Sports Store Specials), two white stripes slanting down the side, gold sole.
+  goFasters: [
+    '.......rrrr.',
+    '.......rRRr.',
+    '.......rrrr.',
+    '......wrrwr.',
+    '.....wrrwrr.',
+    '...rwrrwrrr.',
+    '.rrwrrwrrrr.',
+    'rrrrrrrrrrr.',
+    'yyyyyyyyyyy.',
+    '.s.s...s..s.',
+    '............',
+    '............',
+  ],
 };
 
 const chalk = 0xfff9e7;
@@ -344,6 +371,48 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     fill(stripe, 11, 32, 13, 29, 22, 33, 20, 36);
     line(chalk, 11, 32, 14, 29);
     for (let x = 7; x <= 15; x += 3) line(light, x, 37 + (x - 7) / 2, x - 2, 41 + (x - 7) / 2);
+  },
+
+  // Kev's Last Pair: two tall boots standing side by side, shafts up, a gold stripe on each. Not the White Boots' tilted pair.
+  kevsLastPair(b) {
+    const boot = (x: number, shade: number, light: number) => {
+      const { shape, fill, line, rect } = brushes(b, x, 4);
+      shape(navy, ink, 0, 2, 4, 0, 14, 0, 16, 3, 16, 22, 24, 25, 28, 30, 28, 36, 0, 36);
+      fill(shade, 1, 3, 4, 1, 13, 1, 15, 4, 15, 22, 23, 26, 27, 30, 27, 35, 1, 35);
+      fill(light, 2, 4, 4, 2, 7, 2, 7, 21, 2, 21);
+      line(gold[3], 1, 30, 27, 30);
+      line(gold[2], 1, 31, 27, 31);
+      line(chalk, 3, 9, 13, 9);
+      line(chalk, 3, 14, 13, 14);
+      line(chalk, 3, 19, 13, 19);
+      rect(ink, 0, 37, 28, 2);
+      for (const stud of [3, 11, 19, 25]) rect(steel, stud, 37, 2, 3);
+    };
+    boot(3, 0x2a3550, 0x4b5f8f);
+    boot(17, 0x1f2740, 0x3a4a73);
+  },
+
+  // The Go-Fasters: a red high-cut speed boot side on, toe to the left and the heel up (the
+  // Sports Store Specials sits low, toe to the right), two white stripes slanting down the
+  // side from the laces to the sole. Gold tier, so the sole is gold.
+  goFasters(b) {
+    const { shape, fill, line, rect } = brushes(b, 24, 23, -8, true);
+    const deep = 0xac3058, base = 0xee456d, light = 0xff8caa;
+    shape(deep, ink, -19, -17, -10, -17, -9, -9, -1, -7, 8, -4, 16, -2, 21, 2, 20, 7,
+      17, 7, 17, 11, 14, 11, 14, 7, 5, 7, 5, 11, 2, 11, 2, 7, -7, 7, -7, 11, -10, 11, -10, 7,
+      -15, 7, -15, 11, -18, 11, -19, 7, -21, -2);
+    fill(base, -18, -15, -12, -15, -11, -7, -1, -5, 8, -2, 15, 0, 19, 3, 18, 5, -18, 5, -19, -2);
+    fill(light, -17, -14, -14, -14, -14, -3, -17, -3);
+    line(light, 0, -4, 8, -1, 15, 1);
+    line(chalk, -12, -16, -11, -14);
+    // The stripes do the work.
+    for (const dx of [0, 7]) {
+      line(chalk, -4 + dx, -6, -9 + dx, 5);
+      line(chalk, -3 + dx, -6, -8 + dx, 5);
+    }
+    line(gold[3], -19, 6, 20, 6);
+    line(gold[2], -19, 7, 19, 7);
+    for (const x of [-17, -9, 3, 15]) rect(ice, x, 9, 2, 2);
   },
 
   goldLaces(b) {

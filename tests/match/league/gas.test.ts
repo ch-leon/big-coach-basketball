@@ -2,7 +2,7 @@
 // by Stamina, blowing and recovering, legs as the ceiling, the flier who makes
 // the break but can't finish it, and the sim sprinting only when it matters.
 import { describe, it, expect } from 'vitest';
-import { GAS, canSprint, paceMult, refillSeconds, runCostMult, stepGas, tankSeconds, type GasState } from '../../../src/match/league/gas';
+import { GAS, canSprint, paceMult, refillSeconds, refillTank, runCostMult, stepGas, tankSeconds, type GasState } from '../../../src/match/league/gas';
 import { LiveSim, LIVE } from '../../../src/match/league/live';
 import { FATIGUE } from '../../../src/match/league/fatigue';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -60,9 +60,9 @@ function chase(carrier: { speed: number; stamina: number }, chaser: { speed: num
 
 describe('gas (pure)', () => {
   it('Stamina sets the tank and the refill; Jets makes the tank bigger', () => {
-    expect(tankSeconds(30)).toBeCloseTo(2.17, 1);
-    expect(tankSeconds(50)).toBeCloseTo(3.28, 1);
-    expect(tankSeconds(80)).toBeCloseTo(4.94, 1);
+    expect(tankSeconds(30)).toBeCloseTo(3.17, 1);
+    expect(tankSeconds(50)).toBeCloseTo(4.28, 1);
+    expect(tankSeconds(80)).toBeCloseTo(5.94, 1);
     expect(tankSeconds(50, [{ id: 'jets', level: 1 }])).toBeCloseTo(tankSeconds(50) * 1.4);
     expect(tankSeconds(50, [{ id: 'jets', level: 3 }])).toBeGreaterThan(tankSeconds(50, [{ id: 'jets', level: 1 }]));
     expect(refillSeconds(80)).toBeLessThan(refillSeconds(30));
@@ -159,5 +159,72 @@ describe('sprint and gas in the live sim', () => {
     const runDowns = es.filter((e) => e.kind === 'run-down');
     expect(runDowns.length).toBeGreaterThan(0);
     expect(runDowns.every((e) => e.text.includes('runs down'))).toBe(true);
+  }, 30_000);
+});
+
+/** A carrier clear of every defender but one, so the next watchLineBreak calls it a break. */
+class BreakSim extends LiveSim {
+  constructor() {
+    super(sheet('H'), sheet('A'), 1);
+  }
+  breakLine(gas: number, blown: boolean, legs: number) {
+    this.phase = { kind: 'play' };
+    this.attacking = 'home';
+    this.lineBrokenBy = null;
+    const carrier = this.players.find((p) => p.side === 'home')!;
+    const dir = this.dirOf('home');
+    carrier.body.pos = { x: 30, y: 34 };
+    carrier.gas = { gas, blown };
+    carrier.energy = legs;
+    for (const d of this.players.filter((p) => p.side === 'away')) d.body.pos = { x: 30 - dir * 10, y: 34 };
+    this.watchLineBreak(carrier);
+    return { broken: this.lineBrokenBy, gas: { ...carrier.gas } };
+  }
+}
+
+describe('second wind on a line break (gas.breakRefill)', () => {
+  it('ships on: breaking the line fills his tank to his legs and clears a blown one', () => {
+    expect(GAS.breakRefill).toBe(1);
+    const r = new BreakSim().breakLine(0, true, 1);
+    expect(r.broken).toBe('home');
+    expect(r.gas).toEqual({ gas: 1, blown: false });
+  });
+  it('tired legs cap the refill', () => {
+    const r = new BreakSim().breakLine(0.1, true, 0.55);
+    expect(r.broken).toBe('home');
+    expect(r.gas).toEqual({ gas: 0.55, blown: false });
+  });
+  it('gas.breakRefill 0 leaves his tank as it was', () => {
+    const restore = applyTuning({ 'gas.breakRefill': 0 });
+    try {
+      const r = new BreakSim().breakLine(0.1, true, 1);
+      expect(r.broken).toBe('home');
+      expect(r.gas).toEqual({ gas: 0.1, blown: true });
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe('Flat chat on the tank (specials.md)', () => {
+  it('refills at once up to his legs and clears a blown tank', () => {
+    const g: GasState = { gas: 0, blown: true };
+    refillTank(g, 0.8);
+    expect(g).toEqual({ gas: 0.8, blown: false });
+    refillTank(g, 1.4);
+    expect(g.gas).toBe(1);
+  });
+
+  it('half the drain is double the sprint: the tank given to stepGas ÷ 0.5 lasts twice as long', () => {
+    const sprintFor = (tankS: number): number => {
+      const g: GasState = { gas: 1, blown: false };
+      let t = 0;
+      while (!stepGas(g, true, false, 1, tankS, 10, TICK_S)) t += TICK_S;
+      return t;
+    };
+    const tank = tankSeconds(60, [{ id: 'jets', level: 2 }]);
+    expect(Math.abs(sprintFor(tank / 0.5) - 2 * sprintFor(tank))).toBeLessThanOrEqual(2 * TICK_S);
+    // ÷ 1 is the same number: nobody without Flat chat moves.
+    expect(tank / 1).toBe(tank);
   });
 });

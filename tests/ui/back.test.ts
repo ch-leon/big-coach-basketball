@@ -46,6 +46,18 @@ it('closes a review nested in a dialog before the dialog itself', () => {
   expect(dialogOpen()).toBe(false);
 });
 
+it('leaves the Back action of a covered screen alone until its dialog closes', () => {
+  const sheet = openScreen(el('div'));
+  const sheetBack = vi.fn();
+  setBackLayer(sheet, sheetBack);
+  openModal(el('div'));
+  expect(closeTopMost()).toBe(true);
+  expect(dialogOpen()).toBe(false);
+  expect(sheetBack).not.toHaveBeenCalled();
+  expect(closeTopMost()).toBe(true);
+  expect(sheetBack).toHaveBeenCalledOnce();
+});
+
 it('keeps a dialog that Back must not dismiss', () => {
   const backdrop = openModal(el('div'));
   setBackLayer(backdrop, () => {});
@@ -80,6 +92,23 @@ it('forgets a layer once its element leaves the page', () => {
 
 it('leaves Back to the system on the bare grounds', () => {
   expect(closeTopMost()).toBe(false);
+});
+
+it('consumes Back only when the visible rotation prompt covers an open layer', () => {
+  const prompt = el('div', { class: 'nrl-rotate' });
+  const rects = vi.fn().mockReturnValue([{}]);
+  Object.assign(prompt, { getClientRects: rects });
+  document.body.append(prompt);
+  expect(closeTopMost()).toBe(false);
+  expect(rects).not.toHaveBeenCalled();
+
+  const squad = openScreen(el('div'));
+  expect(closeTopMost()).toBe(true);
+  expect(activeScreen()).toBe(squad);
+
+  rects.mockReturnValue([]);
+  expect(closeTopMost()).toBe(true);
+  expect(activeScreen()).toBeNull();
 });
 
 it('pauses a live match only after dismissing the dialog above it', () => {

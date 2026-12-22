@@ -29,7 +29,9 @@ and [Android test builds](../android-test-build.md) for the sideloadable APK.
    the club details and select **Next**, then **Start season**.
 2. Review the eligible League entry and choose **Confirm league**. The regular
    new career starts in Local. Select **Carry on** at the expansion introduction
-   to reach the grounds. The dock has Club, Squad, League, Build and Office.
+   to reach the grounds. The dock has SQUAD, TRAINING, MATCHDAY, SEASON and
+   CLUB (Build and the club's business); ✉ News and ⚙ (Guide, Settings, Save &
+   quit) sit top right.
 3. Use **Continue** on the same site to reopen a career. With browser locking,
    a second tab stays at the title for an occupied career. Close the owning
    tab and retry, or open another slot. Retired Classic careers do not offer

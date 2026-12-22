@@ -1,14 +1,15 @@
 // tests/ui/toasts.test.ts — the toast lane (#339): one toast at a time with a
 // counter, how long each stays, and which colour each kind wears. The lane's
 // placement is checked in WebKit (scripts/e2e-webkit.mjs, `toast-lane`); the
-// vitest env has no DOM, so these pin the pure helpers and the CSS.
-import { describe, it, expect } from 'vitest';
+// vitest env uses a stub DOM to check when placement is requested.
+import { describe, it, expect, vi } from 'vitest';
 import {
   ACTION_LANE_PX, DOCK_GAP_PX, TOAST_CAP, TRIM_KEEP, MIN_LANE_PX, RESERVE_CLASS, RESERVE_GAP_PX, RESERVE_VAR,
   TOAST_BUSY_MS, TOAST_LIFT_GAP, TOAST_LIFT_VAR, TOAST_MAX_MS, TOAST_MIN_MS,
-  dismissOnBodyTap, dockLane, timeLeftScale, moreInNews, trimQueue, trimmable, holdReserve, isActionToast, isLongInfo, laneIndex, laneMinPx, listReserve, queueBadge, toastLiftPx, toastMs,
+  dismissOnBodyTap, dockLane, timeLeftScale, moreInNews, trimQueue, trimmable, holdReserve, initToasts, isActionToast, isLongInfo, laneIndex, laneMinPx, listReserve, queueBadge, toastLiftPx, toastMs,
   type ReserveList,
 } from '../../src/ui/toasts';
+import { bus, type Events } from '../../src/core/events';
 import { UNDO_MS } from '../../src/systems/undo';
 import { stopToastKind } from '../../src/core/advanceRules';
 import { CSS } from '../../src/ui/dom';
@@ -16,6 +17,7 @@ import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 import { CLUB_PAGES } from '../../src/ui/guide/pages';
 import { NINES_PAGE } from '../../src/ui/guide/nines';
 import { IOS_HINT_MS } from '../../src/fx/pwa';
+import { StubNode, stubDocument } from './stubDom';
 
 /** The declarations of the rule whose selector list is exactly `selector`. */
 function rule(css: string, selector: string): string {
@@ -328,4 +330,69 @@ describe('a long run leaves a short tail, not minutes of stale toasts (#411)', (
     expect(moreInNews(43)).toEqual({ text: '+43 more in the inbox', kind: 'info' });
     expect(TOAST_CAP).toBeGreaterThan(TRIM_KEEP + 1);
   });
+});
+
+it('places the final queue once before paint when an advance stops', async () => {
+  class ToastNode extends StubNode {
+    dataset: Record<string, string> = {};
+    get firstElementChild(): StubNode | null { return this.children[0] ?? null; }
+    get nextElementSibling(): StubNode | null {
+      const siblings = this.parentNode?.children ?? [];
+      return siblings[siblings.indexOf(this) + 1] ?? null;
+    }
+    override insertBefore(node: StubNode, before: StubNode | null): StubNode {
+      return before ? super.insertBefore(node, before) : this.appendChild(node);
+    }
+  }
+  const measure = vi.fn(() => ({ width: 0 }));
+  const frames = new Map<number, FrameRequestCallback>();
+  let frameId = 0;
+  let advancing = true;
+  vi.useFakeTimers();
+  stubDocument();
+  Object.assign(document.documentElement.style, { getPropertyValue: () => '' });
+  Object.assign(document, {
+    createElement: (tag: string) => new ToastNode(tag),
+    querySelector: (sel: string) => sel === '.nrl-modal' ? { getBoundingClientRect: measure } : null,
+  });
+  vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => { frames.set(++frameId, draw); return frameId; });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  vi.stubGlobal('MutationObserver', class { observe(): void {} });
+  // The lane listens for a turned phone (#1633).
+  vi.stubGlobal('window', new EventTarget());
+  const root = new ToastNode('div');
+  const state = {} as Events['state:changed'];
+  // The real UI can release a hold before the toast listener sees the final state.
+  const off = bus.on('state:changed', () => { if (!advancing) hold('receipt', false); });
+  const hold = initToasts(root as unknown as HTMLElement, { advancing: () => advancing });
+  try {
+    hold('receipt', true);
+    bus.emit('state:changed', state);
+    bus.emit('ui:notify', { text: 'Built the gym', kind: 'success', action: { label: 'Undo', run: () => {} } });
+    for (let i = 1; i <= 7; i++) bus.emit('ui:notify', { text: `Round ${i}`, kind: 'info' });
+    const lane = root.children[0]!;
+    const undo = lane.children[0]!;
+    const removed = vi.spyOn(lane, 'removeChild');
+
+    advancing = false;
+    bus.emit('state:changed', state);
+    bus.emit('ui:notify', { text: 'Advanced to finals.', kind: 'info' });
+    await Promise.resolve(); // The stop notice joins before the queued trim.
+
+    expect(measure).not.toHaveBeenCalled();
+    expect(frames.size).toBe(1);
+    expect(lane.hidden).toBe(false);
+    expect(lane.children.map((t) => t.querySelector('.nrl-toast-text')?.textContent)).toEqual([
+      'Built the gym', '+5 more in the inbox', 'Round 6', 'Round 7', 'Advanced to finals.',
+    ]);
+    expect(lane.children[0]).toBe(undo);
+    expect(removed).not.toHaveBeenCalledWith(undo);
+    frames.values().next().value?.(0);
+    expect(measure).toHaveBeenCalledTimes(1);
+  } finally {
+    off();
+    bus.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

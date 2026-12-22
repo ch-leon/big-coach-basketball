@@ -46,6 +46,19 @@ describe('trial RGBA frame codec', () => {
     }
   });
 
+  it('decodes to nonaligned staging data without touching the surrounding bytes', () => {
+    const size = 16 * 8 * 4;
+    const source = new PixelBuffer(16, 8, new Uint8ClampedArray(new ArrayBuffer(size + 1), 1));
+    source.fillRect(2, 1, 9, 6, 0x5a4321);
+    const frame = storeFrame(source);
+    expect(frame.format).toBe('indexed');
+    const backing = new Uint8ClampedArray(size + 2).fill(255);
+    const target = new PixelBuffer(16, 8, backing.subarray(1, -1));
+    readFrame(frame, target);
+    expect(target.data).toEqual(source.data);
+    expect([backing[0], backing[backing.length - 1]]).toEqual([255, 255]);
+  });
+
   it('keeps 255 nonzero colours plus transparent zero indexed, and falls back at 256', () => {
     const source = new PixelBuffer(255, 11);
     for (let p = 1; p < source.w * source.h; p++) {

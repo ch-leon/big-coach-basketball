@@ -1,6 +1,6 @@
 # Marketing
 
-Last updated: 2026-11-06 (status as of 6 Nov 2026)
+Last updated: 2026-12-20 (status as of 20 Dec 2026)
 
 Sources: `src/brand.ts`, `src/commercial/`, `docs/specs/commercial-*.md` and the
 issues on [apps](https://github.com/ch-leon/nrl-sim/issues/335),
@@ -9,14 +9,19 @@ issues on [apps](https://github.com/ch-leon/nrl-sim/issues/335),
 [paywall](https://github.com/ch-leon/nrl-sim/issues/364) and
 [commercial foundations](https://github.com/ch-leon/nrl-sim/issues/365).
 
-## Name
+## Name and brand
 
-**Open.** The game is still "NRL Sim". A league-neutral name is to come, shown with
-"a SuperCOOKED game" once it's chosen (the line is built but hidden). Renaming is a
-change to `src/brand.ts` and a rebuild; storage keys never change, so no career is
-lost. Naming and trademarks are the apps roadmap's biggest risk: stores often
-reject "NRL" and real club names (source: [issue #335](https://github.com/ch-leon/nrl-sim/issues/335)). Players and clubs
-in the game are already fictional.
+**Decided.** The game is **Big Coach: Rugby League**, the first of the Big Coach
+games, made by the studio **Straight Cooked**. The logo is the app icon plus wordmark
+A (the type wordmark), chosen by Leon on 20 Dec 2026. The brand book, design system,
+social and video guides are in [docs/design/big-coach](../design/big-coach/README.md).
+
+- **Parent line.** "A STRAIGHT COOKED GAME", COOKED in the accent. The title screen
+  moves to it from SuperCOOKED in its own PR (`parentBrand` in `src/brand.ts`).
+- Renaming is a change to `src/brand.ts` and a rebuild; storage keys never change, so
+  no career is lost. Stores often reject "NRL" and real club names (source:
+  [issue #335](https://github.com/ch-leon/nrl-sim/issues/335)). Players and clubs in
+  the game are fictional.
 
 ## Disclaimer
 
@@ -26,8 +31,11 @@ From `src/brand.ts`, shown in Settings and meant for the store listing:
 
 ## Store copy and screenshots
 
-- **Store copy: Open.**
+- **Store copy: Open.** Store art follows `StoreListing` in the [brand book](../design/big-coach/components.md).
 - **Screenshots: Open.**
+- **Social: video first.** Every post is a video made from real game footage, with the
+  templates as covers and end cards: [social guide](../design/big-coach/social.md),
+  [video guide](../design/big-coach/video.md).
 
 ## Pricing
 

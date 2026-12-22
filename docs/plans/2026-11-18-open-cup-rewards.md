@@ -195,7 +195,7 @@ below remain required.
 - [ ] Document the foundation as implemented but inactive for normal optional cup offers. Record the confirmed entry window and initial test amounts; keep normal entry activation and #577 capacity effects in their own checkpoints. Existing guide/season-review “No extra title cash” copy remains accurate; update it only in the later activation PR. Do not label broader competition rewards or five-season balance complete.
 - [ ] Run `npx tsc --noEmit`, `npx vitest run`, and `npm run build`; fix failures within the issue scope.
 - [ ] Deliver the reviewed foundation and its subsequent normal-entry/UI checkpoint together in one focused optional Open Cup PR. Share save version 33 as described in the companion entry plan; no intermediate save format is released. Supply the actual green check output and the foundation's test-policy demonstration alongside the playable entry journey; do not publish screenshots in the commit.
-- [ ] Obtain implementation checker review from a tool different from the builder. Require `check`, all `webkit (<group>)` jobs, the `webkit` aggregate and QA workflow evidence under `AGENTS.md`. A local unit pass is not completion proof.
+- [ ] Obtain independent implementation review under [AGENTS.md](../../AGENTS.md#development-process). Require `check`, all `webkit (<group>)` jobs, the `webkit` aggregate and QA workflow evidence under `AGENTS.md`. A local unit pass is not completion proof.
 
 ## Completion boundary
 

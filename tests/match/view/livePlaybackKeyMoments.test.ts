@@ -165,18 +165,35 @@ describe('LivePlayback key moments (#366)', () => {
     }
   });
 
-  it('an open coach tray holds the match at ×1 whatever the setting, and the chosen speed returns when it closes (#639)', () => {
-    const pb = playback(false, 8, 5);
-    frames(pb, () => sim(pb).matchSeconds > 30);
+  it.each([1, 8] as const)('pauses at ×%i until the coach tray closes, even after a speed change (#1631)', (speed) => {
+    const pb = playback(false, speed, 5);
+    frames(pb, () => sim(pb).matchSeconds > 5);
+    const tick = pb.tick;
     pb.setCallsOpen(true);
-    frames(pb, () => pb.runSpeed < 1.05, 400);
-    expect(pb.runSpeed).toBeLessThan(1.05);
-    expect(pb.slowedTo).toBe(1);
-    expect(pb.getSpeed()).toBe(8);
-    pb.setCallsOpen(false);
-    frames(pb, () => pb.runSpeed > 7.9, 400);
-    expect(pb.runSpeed).toBeGreaterThan(7.9);
+    pb.setCallsOpen(true);
+    pb.update(500);
+    pb.setSpeed(4);
+    pb.update(500);
+    expect(pb.tick).toBe(tick);
     expect(pb.slowedTo).toBeNull();
+    pb.setCallsOpen(false);
+    pb.update(100);
+    expect(pb.tick).toBeGreaterThan(tick);
+    expect(pb.getSpeed()).toBe(4);
+  });
+
+  it('closing the tray releases only its own hold', () => {
+    const pb = playback(false, 8, 5);
+    const tick = pb.tick;
+    pb.setCallsOpen(true);
+    pb.hold();
+    pb.setCallsOpen(false);
+    pb.setCallsOpen(false);
+    pb.update(200);
+    expect(pb.tick).toBe(tick);
+    pb.release();
+    pb.update(200);
+    expect(pb.tick).toBeGreaterThan(tick);
   });
 
   it('is ignored on Skip: the match runs to full time with no moment held', () => {

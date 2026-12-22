@@ -1,6 +1,7 @@
 // tests/match/view/liveView.test.ts — snapshots → sprite placement with
 // interpolation (BAK-207 view/). Fake actors, real field projection.
 // Screen positions and the pinned seed-1 passes were recorded on the 100m field.
+import '../../helpers/beforeGoldStars';
 import '../../helpers/stagedReplay';
 import '../../helpers/onField100';
 import { replayBeforeRunningLines } from '../../helpers/runningLines';

@@ -44,9 +44,16 @@ export async function runRecruitCards(browser) {
       // The sign bar takes the dock's place (docs/specs/recruit-redesign.md §5): the dock is hidden under it.
       const actions = await page.locator(bar).boundingBox();
       assert.ok(actions && actions.y + actions.height <= height + 1 && actions.y >= height / 2, `sign bar ${JSON.stringify(actions)} is not at the foot`);
-      // The dock fades out; its visibility turns hidden at the end of the fade.
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.nrl-dock-wrap')).visibility === 'hidden', null, { timeout: 2000 })
-        .catch(() => assert.fail('the dock shows under the sign bar'));
+      // The dock fades out; its visibility turns hidden at the end of the fade. On the rail (#1633) the
+      // rail stays and the bar is the sheet's foot, beside it.
+      const onRail = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-rail-w')) > 0);
+      if (onRail) {
+        const rail = await page.locator('.nrl-dock').boundingBox();
+        assert.ok(rail && actions.x >= rail.x + rail.width - 1, `sign bar ${JSON.stringify(actions)} is under the rail`);
+      } else {
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.nrl-dock-wrap')).visibility === 'hidden', null, { timeout: 2000 })
+          .catch(() => assert.fail('the dock shows under the sign bar'));
+      }
     };
     try {
       await page.goto(BASE);

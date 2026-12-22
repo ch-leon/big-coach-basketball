@@ -166,8 +166,18 @@ export function leagueHistoryFacts(close: LeagueCloseFacts, instance: Competitio
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const keys = (v: Record<string, unknown>, allowed: readonly string[]): boolean => Object.keys(v).every(k => allowed.includes(k));
 const integer = (v: unknown, min = 1): v is number => Number.isSafeInteger(v) && (v as number) >= min;
-const canonical = (v: unknown): unknown => Array.isArray(v) ? v.map(canonical) : record(v)
-  ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (!record(v)) return v;
+  const ordered: Record<string, unknown> = {};
+  for (const key of Object.keys(v).sort()) {
+    const value = canonical(v[key]);
+    // Keep prototype-named JSON properties as ordinary own properties.
+    if (key === '__proto__') Object.defineProperty(ordered, key, { value, enumerable: true, writable: true, configurable: true });
+    else ordered[key] = value;
+  }
+  return ordered;
+}
 export const canonicalLeagueJson = (v: unknown): string => JSON.stringify(canonical(v));
 const equal = (a: unknown, b: unknown): boolean => canonicalLeagueJson(a) === canonicalLeagueJson(b);
 

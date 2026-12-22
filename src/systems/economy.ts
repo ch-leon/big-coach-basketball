@@ -6,6 +6,8 @@ import { emptyFinance, getState, setState, type FinanceLine, type Fixture, type 
 import { bus, type Events } from '../core/events';
 import { ECON, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers } from '../config';
 import { sortLadder } from './fixtures';
+import { isSpecialistTitle } from '../data/rogueliteSpecialists';
+import { ROGUELITE_SPONSOR_CARDS } from '../data/rogueliteSponsors';
 import { CARDS, LEGACY_RARE_SIGNING_TITLES, LEGACY_RIVAL_SIGNING_TITLE, SPONSOR_CARDS } from '../data/cards';
 import { FACILITY_CATALOG, facilityUpkeep } from '../data/facility';
 import { closedGatesFlag, EVENT_CARDS } from '../data/events';
@@ -15,7 +17,7 @@ import { leagueClubResults, leagueSeasonView } from './leagueSeasonView';
 import { competitionLadder, hasStructuralCalendar } from './competitionCalendar';
 import { staffWages } from './staff';
 import { BOARD_LOAN, BOARD_LOAN_REPAID, warnForWeeks, notifyContractWarning } from './contracts';
-import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier } from '../data/financeRules';
+import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type FinanceTier, type MatchCashQuote } from '../data/financeRules';
 import { expireEndedDeals, reconcileClubProtection } from './cap';
 import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
@@ -161,15 +163,27 @@ export function homeGate(state: GameState, fixture: Fixture): GateEstimate {
   const attendance = closed ? 0 : Math.min(capacity, demand);
   // Crowd presentation is independent of the fixed venue payment. Never multiply
   // attendance by ticket prices or apply a hidden difficulty modifier to cash.
+  const receipts = fixtureCashQuote(state, fixture).home;
+  return { capacity, demand, attendance, receipts, soldOut: !closed && demand > capacity };
+}
+
+/**
+ * What the player club would be paid for `fixture` (matchIncome's kickoff quote,
+ * #1643): the match payment (`base`), the home gate (`home`) and the Sponsor
+ * Board's share. Quoted as a loss, so no performance bonus; named sponsors and
+ * the boot deal are left out. A projection only: the receipt is what pays.
+ */
+export function fixtureCashQuote(state: GameState, fixture: Fixture): MatchCashQuote {
   const context = state.competitions?.instances.find(i => i.id === fixture.competitionId);
   const actual = context?.fixtures.find(f => f.id === fixture.id);
   const matchBase = fixtureMatchBase(state, fixture, actual?.neutral ?? false);
-  const receipts = matchCashQuote({ matchBase,
+  const home = fixture.homeId === state.clubId;
+  return matchCashQuote({ matchBase,
     kind: fixture.unplayed || actual?.status === 'cancelled' || actual?.result?.decider === 'forfeit' ? 'unplayed' : fixtureIncomeKind(context, fixture),
-    venue: actual?.neutral ? 'neutral' : fixture.homeId === state.clubId ? 'home' : 'away', result: 'loss',
-    grandstandLevel: facilityLevel(state, 'grandstand') as FinanceLevel,
-  }).home;
-  return { capacity, demand, attendance, receipts, soldOut: !closed && demand > capacity };
+    venue: actual?.neutral ? 'neutral' : home ? 'home' : 'away', result: 'loss',
+    sponsorLevel: facilityLevel(state, 'sponsorBoard') as FinanceLevel,
+    grandstandLevel: (home ? facilityLevel(state, 'grandstand') : 0) as FinanceLevel,
+  });
 }
 
 /** What the next Grandstand level would draw and pay at a sold-out fixture's demand. */
@@ -307,7 +321,7 @@ const MODIFIER_LABELS = new Set(EVENT_CARDS.flatMap((c) => c.choices.flatMap((ch
 export function classifyReason(reason: string): FinanceLine {
   // An Undo (#370) books against the line it reverses, so the season nets to zero.
   if (reason.startsWith('undo:')) return classifyReason(reason.slice(5));
-  if (reason === 'wages' || reason === 'Tight ship wage saving') return 'wages';
+  if (reason === 'wages' || reason === 'Tight ship wage saving' || reason === 'Old Boys’ Day wage grant') return 'wages';
   if (reason === 'upkeep') return 'upkeep';
   if (reason === 'overhead') return 'overhead';
   if (reason === 'sponsor') return 'sponsor';
@@ -317,9 +331,9 @@ export function classifyReason(reason: string): FinanceLine {
   if (reason === 'board grant' || reason === BOARD_LOAN || reason === BOARD_LOAN_REPAID) return 'boardGrant';
   if (reason.startsWith('card: ')) {
     const title = reason.slice('card: '.length);
-    if (SPONSOR_CARDS.some(card => card.title === title)) return 'sponsor';
+    if (SPONSOR_CARDS.some(card => card.title === title) || ROGUELITE_SPONSOR_CARDS.some(card => card.title === title)) return 'sponsor';
     return title === LEGACY_RIVAL_SIGNING_TITLE || LEGACY_RARE_SIGNING_TITLES.has(title)
-      || CARDS.some(card => card.kind === 'player' && card.title === title)
+      || CARDS.some(card => card.kind === 'player' && card.title === title) || isSpecialistTitle(title)
       ? 'transfers' : 'events';
   }
   if (reason.startsWith('event: ') || MODIFIER_LABELS.has(reason)) return 'events';

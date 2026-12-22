@@ -12,6 +12,10 @@ import { hasStructuralCalendar } from './competitionCalendar';
 import { leagueSeasonView, remainingLeagueFixtures, type LeagueReadState } from './leagueSeasonView';
 import { earnMoney } from '../data/club';
 import { FACILITY_CATALOG } from '../data/facility';
+import { groundSites } from '../data/grounds';
+import { validatePlacement } from '../world/facilityOperations';
+import { buildPrice } from './buildPrice';
+import { isFacilityOpen } from './unlocks';
 import { makeRng } from '../utils/rng';
 import { fmtMoney } from '../utils/money';
 import { BOARD, PRIZE, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers, scaledMoney } from '../config';
@@ -50,21 +54,30 @@ export function finalsObjectiveText(top: number): string {
   return `Finish in the top ${top} (${FINALS_OBJECTIVE_CLAUSE})`;
 }
 
-/**
- * How many new facilities a building goal may demand. Priced at the cheapest
- * catalog build, capped at `BUILD_TARGET_EXTRA`. Zero when the cash cannot
- * buy one: that goal is left off, because a club cannot go into the red to meet it.
- */
-/** Every catalog facility built and at level 3: anything more would only be a duplicate. */
-export function everyFacilityMaxed(facilities: GameState['facilities']): boolean {
-  return (Object.keys(FACILITY_CATALOG) as (keyof typeof FACILITY_CATALOG)[])
-    .every(id => facilities.some(f => f.defId === id && f.level === 3));
+function buildCapacity(state: GameState): number {
+  const duplicates = state.facilities.length - new Set(state.facilities.map(f => f.defId)).size;
+  return Object.keys(FACILITY_CATALOG).length + duplicates;
 }
 
-export function buildsTheCashCovers(money: number): number {
-  const cheapest = Math.min(...Object.values(FACILITY_CATALOG).map((f) => f.cost));
-  if (cheapest <= 0) return BOARD.BUILD_TARGET_EXTRA;
-  return Math.max(0, Math.min(BOARD.BUILD_TARGET_EXTRA, Math.floor(Math.max(0, money) / cheapest)));
+/** Count distinct purchases on open plots at today's prices. Upgrades do not add a building. */
+function affordableBuilds(state: GameState): number {
+  const options = Object.values(FACILITY_CATALOG)
+    .filter(def => isFacilityOpen(state, def.id) && !state.facilities.some(f => f.defId === def.id))
+    .map(def => ({ id: def.id, price: buildPrice(state, def) }))
+    .sort((a, b) => a.price - b.price);
+
+  // Each plot fits one facility. Reserve it only in this forecast, including on older grounds.
+  const plots = new Set<string>();
+  let cash = state.money;
+  for (const { id, price } of options) {
+    if (price > cash || plots.size >= BOARD.BUILD_TARGET_EXTRA) break;
+    const site = groundSites(id).find(({ x, y }) =>
+      !plots.has(`${x},${y}`) && validatePlacement(state, id, x, y, { cost: price }).ok);
+    if (!site) continue;
+    plots.add(`${site.x},${site.y}`);
+    cash -= price;
+  }
+  return plots.size;
 }
 
 /**
@@ -131,12 +144,13 @@ function objectivesForField(state: GameState, top: number): Objective[] {
       text: `Finish above ${rival.name}`,
     });
   } else {
-    // The draw is already consumed. A goal the cash cannot pay for is not set,
-    // and neither is one for a club with every facility already at its top level (#836).
-    const extra = buildsTheCashCovers(state.money);
-    if (extra > 0 && !everyFacilityMaxed(state.facilities)) {
+    const extra = affordableBuilds(state);
+    if (extra > 0) {
       const target = state.facilities.length + extra;
-      out.push({ id: `s${season}-build`, kind: 'build', target, status: 'pending', text: `Have ${target} facilities built` });
+      const goal: Objective = { id: `s${season}-build`, kind: 'build', target, status: 'pending', text: `Have ${target} facilities built` };
+      // A later demolition must not erase an achievable goal on older grounds.
+      if (target > Object.keys(FACILITY_CATALOG).length) goal.buildCapacity = buildCapacity(state);
+      out.push(goal);
     }
   }
   return out;
@@ -178,8 +192,11 @@ export interface BoardReview {
  * starts from that patience.
  */
 export function reviewObjectives(state: GameState, outcome: SeasonOutcome): BoardReview {
-  const objectives = state.objectives.map((o): Objective =>
-    ({ ...o, status: evaluateObjective(o, state, outcome) ? 'met' : 'missed' }));
+  // Old saves can already ask for a thirteenth building. Keep any legacy duplicates
+  // in the count, but never award a grant or take patience for an impossible target.
+  const objectives = state.objectives
+    .filter(o => o.kind !== 'build' || o.target <= (o.buildCapacity ?? buildCapacity(state)))
+    .map((o): Objective => ({ ...o, status: evaluateObjective(o, state, outcome) ? 'met' : 'missed' }));
   const met = objectives.filter((o) => o.status === 'met').length;
   const missed = objectives.length - met;
   let patience = state.boardPatience - missed;

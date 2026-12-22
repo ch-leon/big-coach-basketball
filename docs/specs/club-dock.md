@@ -29,7 +29,7 @@ dock:      week · SQUAD · TRAINING · MATCHDAY · SEASON · CLUB      [PLAY WE
 
 There is no new top bar. The resource strip stays top left (`src/ui/resourceStrip.ts`) and the week stays in the dock's status block; only the ✉ and ⚙ buttons are added, top right. The prototype's club name and week line in the top bar are mock-up only.
 
-There is no home tab. The grounds are home: tapping the open tab again closes its sheet, as tapping the owning tab does today (`pick()`, `src/ui/nav.ts:328`). Escape still closes.
+There is no home tab. The grounds are home: tapping the open tab again closes its sheet, as tapping the owning tab does today (`pick()`, `src/ui/nav.ts:328`). Back or Escape closes the current sheet. If the ⚙ menu or a Sort menu is open, the first Back or Escape closes that menu and returns focus to its opener. Tab, Shift+Tab and the arrow keys stay within the open menu. [#1692](https://github.com/ch-leon/nrl-sim/issues/1692)
 
 | Tab | Segments at the top of the sheet | Comes from today |
 |---|---|---|
@@ -44,7 +44,12 @@ OFFICE's other tiles leave it: Coach calls and Playbook go behind their MATCHDAY
 Top right:
 
 - **✉ Inbox** opens News with the decisions waiting at its top ("Needs you", then the news list). It replaces the News tile. While a decision is pending, the button becomes a red pill reading `✉ 1 TO ANSWER`; otherwise it is a plain ✉. Unread news alone shows no badge.
-- **⚙** opens a small menu: Guide, Settings, Save & quit.
+- **⚙** opens a small menu: Guide, Settings, Save & quit. Save & quit returns to the title after the current career
+  is safely stored. If saving is blocked or fails, the career stays open with **Retry save & quit**
+  and **Keep playing**. A held week must finish before it can be saved. If a failed interval can
+  only recover from the last saved checkpoint, the player can confirm **Reopen saved career**
+  and discard unsaved changes.
+  [#1680](https://github.com/ch-leon/nrl-sim/issues/1680)
 
 Each tab can show the existing dot (`setDot`) when something there wants a look: SQUAD for contracts ending (as today), MATCHDAY when fewer plays are picked than allowed, SEASON when an event or mission is on offer or finals start, CLUB when a sponsor is ready to sign. Dots don't roll up into counts.
 
@@ -61,7 +66,7 @@ Each tab can show the existing dot (`setDot`) when something there wants a look:
    - A decision with weeks left does not turn the button red. The button keeps today's small red count and today's ask on tap ("Advance, answer later"), and the ✉ pill shows it.
    - Contests and the derby are not decisions here: RESUME MATCH, CHOOSE LEAGUE and CONTEST keep priority over the red state and behave as today. The closing-events reminder still runs first.
    - The prototype opens the Inbox from the red button. The game opens the decisions popup instead, because it is the existing answer screen and saves a tap.
-3. **The board's goals sit where you'd look for them.** A "The board wants" block lists every objective that `boardChip` draws from, with its state (On track / At risk / Off track) and its detail line on tap. It sits at the top of SEASON ▸ Ladder (always open) and in CLUB ▸ Staff & Board. Card Week strikes and patience, and the Roguelite academy goal, go in the same block. The Staff & Board tile's status line names the worst goal ("Top 4 · at risk", attention style when at risk or off track) instead of board patience. While Staff & Board is locked (until round 4, `src/systems/screenUnlocks.ts:10`), the tile shows its lock reason as today, and the Ladder is the place to see the goals.
+3. **The board's goals sit where you'd look for them.** A "The board wants" block lists every objective that `boardChip` draws from, with its state (On track / At risk / Off track) and its detail line on tap. It sits at the top of SEASON ▸ Ladder, behind the Board chip of the line over the ladder since #1651 (the chip says the worst state and shows patience as pips), and in CLUB ▸ Staff & Board. Card Week strikes and patience, and the Roguelite academy goal, go in the same block. The Staff & Board tile's status line names the worst goal ("Top 4 · at risk", attention style when at risk or off track) instead of board patience. While Staff & Board is locked (until round 4, `src/systems/screenUnlocks.ts:10`), the tile shows its lock reason as today, and the Ladder is the place to see the goals.
 4. **Every screen gets its own key, and one home.**
    - Drills, Kit bag and Missions open today under the key `'squad'` (`drills.ts:245`, `kitBag.ts:175`, `missions.ts:533`). They get their own hidden keys, `drills`, `kitbag` and `missions`, so TRAINING and SEASON can claim them with `holds`. Game plan and Plays get `plan` and `plays`, SEASON ▸ Events gets `events`, and TRAINING ▸ Drills, the screen that opens in every mode, gets `training`.
    - Each tab registers under its first segment's key and holds the rest: `squad` (holds `recruit`), `training` (holds `drills`, `kitbag`), `lineup` labelled MATCHDAY (holds `plan`, `plays`), `events` labelled SEASON (holds `missions`, `fixtures`, `ladder`, `history`), and the tile sheet `office` labelled CLUB.
@@ -147,6 +152,7 @@ None of these block the build, and each is easy to change after a play-test:
 - **#1379: Staff & Board shows On track before a ball is kicked**, as the Ladder does, where it used to say Pending; a judged goal reads Met or Missed.
 - **#1379: patience is in the block as pips, with Card Week's strikes under it** ("1 strike this season · last: lost by 24", or "No strikes this season") and the Roguelite academy goal last.
 - **#1379: the Ladder links to Staff & Board ("Staff & Board ▸") only once it is open.** While it is locked the tile keeps its lock reason and the Ladder is the place for the goals, so there is no door to a locked screen. Staff & Board still opens on its Staff segment.
+- **#1651: on the Ladder the block opens from a chip.** A line over the ladder holds the league's name and a chip each for the board ("On track", "1 at risk" or "1 off track", then patience as pips, red at two or less), the career path, and the season's cups and camps. A tap opens that block under the line and another closes it; one is open at a time and it stays open between visits. At 914×411 the ladder's rows now show without scrolling. A league still to choose keeps its heading and Choose button in view.
 - **#1379: the tile's wording.** The worst goal at risk or worse reads "Top 4 · at risk" (also "Rival", "Cash", "Build") in the attention style. With every goal on track it reads "Top 8 · on track" for one goal or "All goals on track", and with no goals yet it keeps "Board patience 3/5".
 - **#1378: the career path and the mini mission each have one home.** The career path was the grounds' finals card before the season ended; it is already on SEASON's league sheet beside the ladder (`buildCareerPath`), so the card goes without a copy. The mini mission on the go (the grounds' mission card) heads SEASON ▸ Events, in the club loop and Card Week, above the event list; its detail's Back returns there.
 - **#1378: the finals card heads SEASON ▸ Fixtures only once the regular season is over,** as the grounds card did (finals, missed finals, eliminated, or minor premiers). SEASON's dot lights for finals only while a final is still to play.

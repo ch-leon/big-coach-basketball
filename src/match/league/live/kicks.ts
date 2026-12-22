@@ -150,7 +150,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       if (nearerWing) continue;
       // Budget the hang time at sprint pace until his gas goes, allowing for the turn onto the target.
       const seconds = Math.max(0, Math.max(hangTime(peak), dist(from, to) / KICK_SPEED) - WING_BOMB.turnS);
-      const sprintS = canSprint(wing.gas) ? Math.min(seconds, wing.gas.gas * wing.tankS) : 0;
+      const sprintS = canSprint(wing.gas) ? Math.min(seconds, (wing.gas.gas * wing.tankS) / wing.sprintDrain) : 0;
       const pace = body.maxSpeed * legsSpeed(wing.energy) * speedMult(wing.traits, 'jets') * (wing.hurt ? WEATHER.hurtSpeed : 1);
       const restPace = sprintS > 0 ? GAS.blown : paceMult(wing.gas, false);
       const runM = pace * (sprintS + (seconds - sprintS) * restPace);
@@ -204,6 +204,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       this.emit('kick', (k.aim ? AIM_TEXT[k.aim] : KICK_TEXT[k.kind])(kicker.name), kicker, k.trait);
       const event = this.events[this.events.length - 1]!;
       event.detail = k.kind;
+      this.bigOneStruck(kicker);
       // Only a long punt with the actual distance modifier. A high bomb has a different benefit.
       if (k.kind === 'long' && kicker.id && kicker.id === k.bootActorId)
         event.missionPlay = {kind:'kick',skill:'bigBoot',actorId:kicker.id};
@@ -616,7 +617,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
    * and the defender quickest to it race for it. Speed decides it (each man's
    * time to the ball), the bounce adds a little luck (kickContest.ts), and only
    * the winner's side can take it: the attacker grounding it is a try, the
-   * defender grounds it for a goal-line drop-out. With no attacker near, it is the
+   * defender can run it out. With no attacker near, it is the
    * defender's to gather. A grubber that runs dead never gets here.
    */
   private raceForGrubber(at: Vec): void {
@@ -631,7 +632,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
     const a = first(kicking);
     const d = first(this.attacking);
     if (!a || dist(a.body.pos, at) > KICK_CONTEST.grubber.raceM) {
-      // No race: the defence's to gather (grounded, or run out, as for any kick in-goal).
+      // No race: the defence's to gather.
       this.looseFor = this.attacking;
       return;
     }

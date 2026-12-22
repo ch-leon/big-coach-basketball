@@ -8,7 +8,7 @@ import { stubDocument, type StubNode } from '../stubDom';
 import { TRAY_MAX_BUTTONS, TRAY_MAX_ROWS, coachBadge, specialCaption, trayRowEls, trayRows, type TrayButton } from '../../../src/ui/screens/matchOverlay';
 import type { CoachCall } from '../../../src/match/league/calls';
 import { callResultText } from '../../../src/match/league/calls';
-import { SPECIAL_CARD_SHARE, specialCardEdge, specialCardView, specialOfEvent, type SpecialCardFacts } from '../../../src/match/view/specialCard';
+import { SPECIAL_CARD_SHARE, specialCardEdge, specialCardView, specialFired, specialOfEvent, type SpecialCardFacts } from '../../../src/match/view/specialCard';
 import { SPECIALS_CATALOGUE } from '../../../src/data/specials';
 
 const on = (...calls: CoachCall[]): TrayButton[] => calls.map((call) => ({ call, why: null }));
@@ -45,6 +45,14 @@ describe('the Specials row in the coach tray', () => {
 
   it('no row without the ball: specials are an attacking call', () => {
     expect(trayRows([...on('rush'), special(7, null)], false).map((r) => r.id)).toEqual(['rush']);
+  });
+
+  it('Line him up is a defending special: its row shows without the ball, not with it (#1582)', () => {
+    const lineUp: TrayButton = { call: 'special', why: null, special: { id: 'line-him-up', slot: 6, name: 'Mo Kali', portrait: '', level: 2, pending: false } };
+    expect(trayRows([...on('rush'), lineUp], false).map((r) => r.id)).toEqual(['special', 'rush']);
+    expect(trayRows([...on('hit-up'), lineUp], true).map((r) => r.id)).toEqual(['hit-up']);
+    expect(callResultText({ side: 'home', call: 'special', special: 'line-him-up', paid: true, metres: 0, how: 'big-hit' })).toBe('Line him up: big hit!');
+    expect(callResultText({ side: 'home', call: 'special', special: 'big-one', paid: true, metres: 0, how: 'touch' })).toBe('The big one: touch in their 20');
   });
 
   it('tiles carry the man, the move or why not, and a tap calls his special', () => {
@@ -90,7 +98,8 @@ describe('the special card', () => {
     const coach = specialCardView(facts(), 0.5);
     expect(coach.kicker).toBe('Coach’s call');
     expect(coach.name).toBe('Taufa');
-    expect(coach.move).toBe('Posts charge · Wrecking Ball II');
+    expect(coach.move).toBe('Posts charge · Wrecking Ball II · Rare');
+    expect(coach.tier).toBe('rare');
     const lines = SPECIALS_CATALOGUE[0]!.lines.card.map((l) => l.replace('{player}', 'Taufa'));
     expect(lines).toContain(coach.line);
     const himself = specialCardView(facts({ byCoach: false, mine: false, colors: ['#ff0000', '#000000'] }), 0.5);
@@ -99,10 +108,21 @@ describe('the special card', () => {
     expect(himself.colors).toEqual(['#ff0000', '#000000']);
   });
 
+  it('names his tier and frames him in it: Rare for II, Gold for III (specials.md, Tiers)', () => {
+    const gold = specialCardView(facts({ id: 'flat-chat', level: 3, mine: false }), 0.5);
+    expect(gold.move).toBe('Flat chat · Jets III · Gold');
+    expect(gold.tier).toBe('gold');
+  });
+
   it('reads the special off the event detail', () => {
     expect(specialOfEvent('posts-charge')).toEqual({ id: 'posts-charge', byCoach: false });
     expect(specialOfEvent('posts-charge:coach')).toEqual({ id: 'posts-charge', byCoach: true });
     expect(specialOfEvent(undefined)).toBeNull();
-    expect(specialOfEvent('flat-chat')).toBeNull();
+    expect(specialOfEvent('flat-chat:coach')).toEqual({ id: 'flat-chat', byCoach: true });
+    expect(specialOfEvent('nope')).toBeNull();
+    // The card shows for Posts charge's launch and for a special with no script (Flat chat), nothing else.
+    expect(specialFired({ kind: 'special', detail: 'flat-chat' })).toEqual({ id: 'flat-chat', byCoach: false });
+    expect(specialFired({ kind: 'signature-play', detail: 'posts-charge:coach' })).toEqual({ id: 'posts-charge', byCoach: true });
+    expect(specialFired({ kind: 'special-success', detail: 'flat-chat' })).toBeNull();
   });
 });

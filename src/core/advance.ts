@@ -19,7 +19,8 @@ import { getState, stateInstallation, type GameState } from './state';
 import { advanceWeek, failedIntervalProblem, weekHeld, withFastForward, type TickTaskScheduler } from './time';
 import { miniMissionRisk, type MiniMissionRisk } from '../systems/miniMissions/advance';
 import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { projectCampDeparture } from '../systems/playerAssignments';
+import { departForCamp } from '../systems/playerAssignments';
+import { kickoffSquad } from '../systems/kickoffFitness';
 import { lineupAbsences } from '../systems/playerAvailability';
 import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../systems/competitionCalendar';
 import { getCurrentFixture, PLAYER_ID } from '../systems/fixtures';
@@ -71,12 +72,10 @@ function playerFixturePending(): boolean {
   return fixture !== undefined && !fixture.result;
 }
 
-/** Titles of event cards that appeared during the week (#75). */
-function newCards(before: GameState, after: GameState): string[] {
+/** Event cards that appeared during the week (#75). */
+function newCards(before: GameState, after: GameState): GameState['eventDeck']['pending'] {
   const had = new Set(before.eventDeck.pending.map((e) => e.id));
-  return after.eventDeck.pending
-    .filter((e) => !had.has(e.id))
-    .map((e) => cardById(e.cardId)?.title ?? 'club event');
+  return after.eventDeck.pending.filter((e) => !had.has(e.id));
 }
 
 /**
@@ -135,6 +134,7 @@ export async function advanceUntil(target: AdvanceTarget, frame: () => Promise<v
     bus.emit('ui:notify', {
       text: `Stopped after ${weeks}: ${run.stop.text}`,
       kind: stopToastKind(run.stop.kind),
+      ...('about' in run.stop && run.stop.about ? { about: run.stop.about } : {}),
     });
   }
   return run;
@@ -190,11 +190,11 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
       const closing = closingEventOpportunities(before, 1, acknowledgedEvents);
       if (closing.length) return { weeksPlayed, stop: { kind: 'event-deadline', text: closingText(closing) } };
 
-      // Forfeit risk is checked before the tick, the only point it can be avoided.
-      const camp = before.competitions?.assignments?.find(r => r.season === before.season && r.clubId === before.clubId && r.status === 'booked' && r.rules.departureWeek === before.week);
-      const absent = lineupAbsences(before);
+      // Project departure and medical recovery in tick order. Suspensions still apply at kickoff.
+      const projected = departForCamp(before);
+      const absent = lineupAbsences(projected);
       const pre = forfeitRisk({
-        fitCount: camp?.booking ? projectCampDeparture(before,camp.booking).fitCount : fitSquadCount(before.squad.filter(p=>!absent.has(p.id))),
+        fitCount: fitSquadCount(kickoffSquad(projected).filter(p => !absent.has(p.id))),
         playerFixturePending: playerFixturePending(),
       });
       if (pre) return { weeksPlayed, stop: pre };
@@ -240,15 +240,16 @@ async function runUntil(target: AdvanceTarget, frame: () => Promise<void>, ackno
           return {weeksPlayed, stop: {kind: 'target', text: `Advanced ${targetLabel(target)}.`}};
         return {weeksPlayed, stop: {kind: 'choice-required', text: 'Choose a league for next season before advancing.'}};
       }
+      const drawn = newCards(before, after);
       const post = postWeekStop({
         injuredStarters: newlyInjuredStarters(before.squad, after.squad, overallRating, new Set(before.lineup.starters.filter((id): id is string => id !== null))),
         contractAlerts: contractAlerts(before.squad.map(p => contractActionView(before, p)), after.squad.map(p => contractActionView(after, p))),
         moneyBefore: before.money,
         moneyAfter: after.money,
         forcedSales,
-        newDecisions: newCards(before, after),
+        newDecisions: drawn.map((e) => cardById(e.cardId)?.title ?? 'club event'),
       });
-      if (post) return { weeksPlayed, stop: post };
+      if (post) return { weeksPlayed, stop: post.kind === 'decision' && drawn[0] ? { ...post, about: { decision: drawn[0].id } } : post };
 
       if (targetReached(target, {
         weeksPlayed,

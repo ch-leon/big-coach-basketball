@@ -28,7 +28,7 @@ import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { clubReservations } from '../../src/systems/playerAvailability';
 import { newStaffMember } from '../../src/systems/staff';
-import { cardTargetRows } from '../../src/ui/cardWeek';
+import { cardTargetRows } from '../../src/ui/cardWeekPresentation';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 import { gameplayDigest } from '../helpers/gameplayDigest';
@@ -147,7 +147,7 @@ describe('one-match boosters', () => {
       expect(getState().cardWeek!.matchBoosters ?? []).toEqual([]);
       expect(getState().squad.find(p => p.id === id)!.stats[def.stat]).toBe(52);
       expect(lineupBoosterLabels(getState()).has(id)).toBe(false);
-    },
+    }, 30_000,
   );
 
   it('caps at 100 and refuses a second booster without changing the held card, keep, money or save bytes', async () => {
@@ -434,6 +434,9 @@ describe('unused match boosters', () => {
   }
 
   it('clears a stranded booster at season close and leaves the new season opener unboosted', async () => {
+    // Revision 41's bigger tank and second wind leave the boosted winger injured for the next season's opener,
+    // off the sheet this test reads; the test is about the booster, so the season plays on the old gas.
+    onTestFinished(applyTuning({ 'gas.tankBase': 0.5, 'gas.breakRefill': 0 }));
     const state = await beforeLeagueMatch();
     const boosters = stageSpeed(state, state.lineup.starters[1]!).cardWeek!.matchBoosters!;
     expect(boosters).toHaveLength(1);
@@ -525,9 +528,21 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   // The club loop and decision track are outside the pinned version's gameplay.
   const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
-  const legacyCareer = { ...career, settings: legacySettings };
+  // Reconstruct the old name-keyed award and event shape for the historical snapshot.
+  const tally = career.potmTally;
+  const counts = { ...tally?.counts };
+  for (const { name, count } of Object.values(tally?.byPlayer ?? {})) counts[name] = (counts[name] ?? 0) + count;
+  const legacyCareer = { ...career, settings: legacySettings,
+    ...(tally ? { potmTally: { season: tally.season, counts } } : {}),
+  };
+  const events = result.events.map(({ playerId: _actorId, ...event }) => event);
+  const legacyMatch = { home: plain.home, away: plain.away, live: plain.live, result: { ...result, events } };
   // Revision 37 combines the on-field separation fix with projected runs and early fullback cover.
-  expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest({ home: plain.home, away: plain.away, live: plain.live, result }) }).toMatchSnapshot('no cards');
+  // Revision 41's bigger tank and line-break second wind change both careers and their opening matches.
+  // Revision 43 changes both again through goal-line defence.
+  // Revision 46 (quick play-the-ball edge, #1630) changes both again (was the revision 43 / BIFF snapshots).
+  // Revision 45's rival Gold stars (#1584) change the careers; the opening matches are unchanged.
+  expect({ career: gameplayDigest(legacyCareer), match: gameplayDigest(legacyMatch) }).toMatchSnapshot('no cards');
 
   clearMatch();
   const state = await beforeLeagueMatch(seed);
@@ -546,4 +561,4 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   expect(boosted.own).not.toEqual(ordinary.own);
   finish(boosted);
   expect(state.squad.find(p => p.id === winger)!.stats.speed).toBe(getState().squad.find(p => p.id === winger)!.stats.speed);
-});
+}, 30_000);

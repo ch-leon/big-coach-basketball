@@ -22,7 +22,9 @@ import { bus } from '../../core/events';
 import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
-import { ROMAN, TRAITS, headlineTrait, traitTip, type TraitLevel } from '../../data/traits';
+import { gearDef, type GearId } from '../../data/gear';
+import { ROMAN, TRAITS, headlineTrait, traitTier, traitTip, type TraitLevel } from '../../data/traits';
+import { traitsWithGear } from '../../systems/gear';
 import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionPending } from '../miniMission';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
@@ -36,7 +38,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { PORTRAIT_H, PORTRAIT_W, TRAINING_KIT, portraitDataUrl } from '../../art/portrait';
-import { ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
+import { RAIL_QUERY, ARMED_CLASS, activeScreen, armGuard, armedTap, backButton, button, closeModal, dialogOpen, el, onScreenChange, openModal, segmented, type SegItem } from '../dom';
 import { cardFace, ensureCardPartStyles } from '../cards';
 import { ensurePartsStyles, fitnessTone, skillIcon, starsEl, statTile, statusPill, type Tone } from '../parts';
 import { ensurePlayerTableStyles } from '../playerTable';
@@ -99,7 +101,7 @@ export interface PlayerPageModel {
   stats: { label: string; value: number; gain?: number; key: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
   /** The squad's training focus in words, for your own players (N11). */
   trainingFocus: string | null;
-  traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean }[];
+  traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean; lentBy?: GearId }[];
   /** His rating in half stars (SuperCOOKED §3.5: no number on the page). */
   stars?: number;
   /** Level points banked for the coach to spend (your own players only; §7 #1). */
@@ -315,11 +317,13 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       focus: squad && focus === key,
     })),
     trainingFocus: squad ? focusLabel(focus) : null,
-    traits: p.traits
-      .filter((t) => t.id in TRAITS)
-      .map((t) => ({
-        label: `${TRAITS[t.id].name} ${ROMAN[t.level]}`, tip: `${t === headline ? 'Headline trait. ' : ''}${traitTip(t.id)}`, bad: TRAITS[t.id].bad ?? false,
-        name: TRAITS[t.id].name, level: t.level, blurb: TRAITS[t.id].blurb, seen: TRAITS[t.id].seen, headline: t === headline,
+    // Worn-in gear can lend a trait for the match (Specials, #1583): shown here with the item that lends it.
+    traits: traitsWithGear(state, p)
+      .filter(({ trait: t }) => t.id in TRAITS)
+      .map(({ trait: t, lentBy }) => ({
+        label: `${TRAITS[t.id].name} ${ROMAN[t.level]}`, tip: `${t.id === headline?.id ? 'Headline trait. ' : ''}${traitTip(t.id)}${lentBy ? ` Lent by ${gearDef(lentBy).name}.` : ''}`, bad: TRAITS[t.id].bad ?? false,
+        name: TRAITS[t.id].name, level: t.level, blurb: TRAITS[t.id].blurb, seen: TRAITS[t.id].seen, headline: t.id === headline?.id,
+        ...(lentBy ? { lentBy } : {}),
       })),
     stars: playerStars(p),
     unspent: squad ? p.unspentPoints ?? 0 : 0,
@@ -508,6 +512,18 @@ export const PLAYER_CSS = `
   .nrl-player-panel { overflow-y: visible; }
   .nrl-player:has([data-mini-spending]) { padding-inline-end: 8px; }
 }
+/* A narrow rail leaves less space for a long name. Keep the header small enough for the tabs;
+   give the Deal actions one row and let their supporting copy wrap below it. */
+@media ${RAIL_QUERY} and (max-height: 440px) and (max-width: 900px) {
+  .nrl-player-head { gap: 6px; }
+  .nrl-player-id .nrl-player-name { overflow-wrap: anywhere; }
+  .nrl-player-pills { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+  .nrl-player-bar .nrl-seg { min-width: 0; overflow-x: auto; }
+  .nrl-player-bar .nrl-seg > .nrl-btn { flex: 0 0 auto; }
+  .nrl-player-bar .nrl-rename-open { flex: none; padding-inline: 6px; }
+  .nrl-player-actions { flex-wrap: wrap; max-width: 100%; gap: 4px; }
+  .nrl-player-actions .nrl-btn { min-width: 44px; padding-inline: 8px; }
+}
 /* A short Deal sheet at Larger text needs the same fallback when several
    explanations in the footer leave too little room for contract text (#1459). */
 @media (max-height: 400px) {
@@ -558,9 +574,7 @@ function kitFor(ctx: PlayerContext, state: GameState): Kit {
 
 /** Where the player is now, by id, or null once he has moved on. */
 function findPlayer(id: string, ctx: PlayerContext, state: GameState): Player | null {
-  // A rival's club as the league has it now: a rename (#398) replaces the object the page opened with.
-  const club = ctx.kind === 'rival' ? state.league.clubs.find((c) => c.id === ctx.club.id) ?? ctx.club : null;
-  const list = ctx.kind === 'squad' ? state.squad : ctx.kind === 'freeAgent' ? discoveredFreeAgents(state) : (club?.squad ?? []);
+  const list = ctx.kind === 'squad' ? state.squad : ctx.kind === 'freeAgent' ? discoveredFreeAgents(state) : (ctx.club.squad ?? []);
   return list.find((p) => p.id === id) ?? null;
 }
 
@@ -591,17 +605,17 @@ function fitnessPill(p: Player, pct: number): HTMLElement {
 }
 
 /**
- * Open the page for `player` as found in `ctx`. It follows the player through
+ * Open the page for `player` as found in `opened`. It follows the player through
  * state changes (a renewal updates the contract card; a sale, release or
  * signing closes it). `onClose` runs once. Back and backdrop taps can return
  * to the rival squad, while navigation and replacement keep the new destination.
  */
-export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
+export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
   onClose?: (returnToOwner: boolean) => void; spend?: boolean; restoreSquad?: () => void;
 } = {}): HTMLElement {
   ensurePlayerStyles();
   ensurePartsStyles();
-  const content = el('div', { class: `nrl-player${ctx.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
+  const content = el('div', { class: `nrl-player${opened.kind === 'rival' ? ' nrl-player-rival' : ''}`, attrs: { 'data-player-page': player.id } });
   let tab: PlayerTab = 'stats';
   // Spending level points by hand (§7 #1): the tiles take a + while it is open.
   let spending = opts.spend === true;
@@ -648,7 +662,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
   };
   // Rename (#398): the field's open, and what's typed survives a re-render.
   let renaming: string | null = null;
-  const back = backButton(backLabel(ctx), finish);
+  const back = backButton(backLabel(opened), finish);
 
   /** The deals (Sign / Renew / Sell / Release) as buttons, with the two-tap Release and the sale review. */
   const dealButtons = (p: Player, m: PlayerPageModel): HTMLElement | null => {
@@ -690,6 +704,10 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
 
   const render = (): void => {
     const state = getState();
+    // A club edit replaces the object. Resolve the roster, name and strip together.
+    const ctx: PlayerContext = opened.kind === 'rival'
+      ? { kind: 'rival', club: state.league.clubs.find(c => c.id === opened.club.id) ?? opened.club }
+      : opened;
     const p = findPlayer(player.id, ctx, state);
     if (!p) { finish(); return; }
     content.classList.toggle('nrl-player-sale', saleReview !== null);
@@ -697,6 +715,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
       content.replaceChildren(saleReview);
       return;
     }
+    if (ctx.kind === 'rival') back.textContent = `◂ ${ctx.club.name}`;
     const m = playerPageModel(p, ctx, state);
     const lessons = state.miniMissions?.lessons?.filter(l => l.pupil.id === p.id) ?? [];
     const exchanges = state.miniMissions?.exchanges?.filter(e => e.player.id === p.id) ?? [];
@@ -848,9 +867,13 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
           const trait = cardFace({
             family: 'Squad', type: t.bad ? 'Trait · bad' : 'Trait', title: t.label,
             level: { current: t.level ?? 1 }, badTrait: t.bad, effect: t.blurb ?? t.tip,
-            ...(t.headline ? { bandWord: 'Headline trait' } : {}),
-            ...(t.seen ? { hint: `On the pitch: ${t.seen}` } : {}),
+            // Its tier's frame and word (specials.md, Tiers): Common, Rare or Gold for I, II or III.
+            tier: traitTier(t.level ?? 1),
+            ...(t.lentBy ? { gearId: t.lentBy, bandWord: 'Lent' } : t.headline ? { bandWord: 'Headline trait' } : {}),
+            ...(t.lentBy ? { hint: `Lent by ${gearDef(t.lentBy).name} for the match${t.seen ? `. On the pitch: ${t.seen}` : ''}` }
+              : t.seen ? { hint: `On the pitch: ${t.seen}` } : {}),
           });
+          if (t.lentBy) trait.setAttribute('data-lent-by', t.lentBy);
           trait.classList.add('nrl-player-trait');
           if (t.headline) trait.setAttribute('data-headline', '');
           return trait;
@@ -981,7 +1004,7 @@ export function openPlayerPage(player: Player, ctx: PlayerContext, opts: {
   // A full sheet in the band above the dock (#203); ◂ back is the one close (#349 A5).
   // A drill-in from a list: it cuts in, with no dialog's entrance (#606).
   // nrl-player-free: a free agent's page (Sign on its Deal tab), the one the tutorial's signing step rings (#838).
-  const backdrop = openModal(content, { class: `nrl-player-modal${ctx.kind === 'freeAgent' ? ' nrl-player-free' : ''}`, region: true, cut: true, onRemove: removed });
+  const backdrop = openModal(content, { class: `nrl-player-modal${opened.kind === 'freeAgent' ? ' nrl-player-free' : ''}`, region: true, cut: true, onRemove: removed });
   backdrop.addEventListener('click', event => {
     if (event.target === backdrop) returnToOwner = true;
   }, true);

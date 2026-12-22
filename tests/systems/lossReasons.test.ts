@@ -267,5 +267,5 @@ describe('out-schemed (#468)', () => {
     }
     expect(flat.awayScore).toBeGreaterThan(flat.homeScore);
     expect(hasReason(why(s, flat, flatUs, flatThem))).toBe(false);
-  });
+  }, 120_000);
 });

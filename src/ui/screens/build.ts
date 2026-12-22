@@ -455,7 +455,7 @@ export function openFacilityPopup(facility: PlacedFacility): void {
   // An upgrade redraws the card with the next level's Upgrade in the same spot, and has no Undo (#598).
   guardDoubleTap(card);
   // cut: the card rises by itself (nrl-sheet-up below), so it takes no dialog's entrance as well (#606).
-  openModal(card, { class: 'nrl-facility-modal', cut: true }).classList.add('nrl-facility-backdrop');
+  openModal(card, { class: 'nrl-facility-modal', cut: true, floating: true }).classList.add('nrl-facility-backdrop');
 }
 
 /** The stadium grows in its own place. The saved Grandstand still owns the gate. */
@@ -510,7 +510,7 @@ export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsS
       ...(blocked ? [el('p', { class: 'nrl-facility-why', text: blocked })] : []));
   };
   openModal(card, {
-    class: 'nrl-facility-modal', cut: true, onRemove: () => scene?.previewStadium?.(null),
+    class: 'nrl-facility-modal', cut: true, floating: true, onRemove: () => scene?.previewStadium?.(null),
   }).classList.add('nrl-facility-backdrop');
   draw();
 }

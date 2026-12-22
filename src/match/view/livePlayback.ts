@@ -28,7 +28,7 @@ import type { PlayId } from '../../data/plays';
 import type { SpecialId } from '../../data/specials';
 import { SPECIALS } from '../league/specials';
 import type { SpecialTile } from '../league/live/setPlays';
-import { SPECIAL_CARD_MS, specialOfEvent } from './specialCard';
+import { SPECIAL_CARD_MS, specialFired } from './specialCard';
 import type { KickoffCall, RestartLane } from '../league/kickoff';
 import type { PlayFit } from '../league/plays';
 import type { DifficultyEdge } from '../league/spread';
@@ -47,6 +47,7 @@ import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
+import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
 import { FRAME_MARGIN, KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
 import { ContestLayer } from './contestLayer';
@@ -92,16 +93,11 @@ export const LIVE_DEFAULT_SPEED: PlaybackSpeed = 1;
  * to see. A ruck includes the play-the-ball. A set piece is a tap restart,
  * a penalty the kick being lined up, a goal the field-goal celebration.
  */
-const FAST_PHASES: ReadonlySet<string> = new Set(['ruck', 'restart', 'set-piece', 'conversion', 'try', 'penalty', 'goal']);
+const FAST_PHASES: ReadonlySet<string> = new Set(['restart', 'set-piece', 'conversion', 'try', 'penalty', 'goal']);
 
-/**
- * 2 during dead time, 1 while the ball is in play or in contact (and through the
- * half-time break, which the card holds). The ruck is capped at ×2 real speed
- * (#628): doubled at ×1, left at the chosen speed at ×2. ×4 and ×8 keep the
- * doubling, as they always did, so they are no slower than before.
- */
+/** Keep the play-the-ball readable at ×1 and ×2. Fast-forward still skips through rucks. */
 export function playbackPace(phase: string, speed: number = 1): 1 | 2 {
-  if (phase === 'ruck' && speed === 2) return 1;
+  if (phase === 'ruck') return speed <= 2 ? 1 : 2;
   return FAST_PHASES.has(phase) ? 2 : 1;
 }
 
@@ -311,6 +307,8 @@ export interface LivePlaybackOptions {
    * screen (not a skipped or resumed stretch). The scene shows the player's card.
    */
   onSpecial?: (s: { side: Side; slot: number; name: string; who?: string; id: SpecialId; byCoach: boolean; tick: number }) => void;
+  /** A live scene can draw kick-off in its next task before it starts the clock. */
+  deferKickoffDraw?: boolean;
   /** A resumed match: reconstruct the current view at this tick before the player takes over. */
   resumeAt?: number;
   /** A call, a plan change, the periodic write, Save & exit, or the app going to the background. False when the write did not land. */
@@ -403,7 +401,7 @@ export class LivePlayback {
     const { home, away } = opts;
     this.plans = opts.plans ?? [];
     this.controls = opts.controls ?? [];
-    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission);
+    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
     this.highlights = new HighlightCalls(opts.seed);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
@@ -479,13 +477,17 @@ export class LivePlayback {
     this.sprintLayer.setRoster(new TraitRoster({ home, away }));
     this.zone = new ZoneLayer(scene, DEPTH_ZONE, (fx, fy) => scene.fieldToWorld(fx, fy));
     this.kickLayer = new KickLayer(scene, { air: DEPTH_KICK_AIR, ground: DEPTH_KICK_GROUND }, () => scene.sideColors ?? { home: 0xffffff, away: 0xffffff });
-    this.view.draw(this.runner.prev, this.runner.cur, this.heldScrum ? 1 : 0, 1);
+    if (!opts.deferKickoffDraw || opts.resumeAt) this.drawOpeningFrame();
     const clock = this.runner.cur.clock;
     if (opts.resumeAt && clock) {
       this.showTackle();
       opts.overlay?.restore?.(restored, clock, this.calls);
       if (opts.fixture) bus.emit('match:resumed', { fixture: opts.fixture, events: this.recordedEvents, clock });
     }
+  }
+
+  drawOpeningFrame(): void {
+    this.view.draw(this.runner.prev, this.runner.cur, this.heldScrum ? 1 : 0, 1);
   }
 
   /** Events already recorded, for UI readouts only. */
@@ -851,16 +853,19 @@ export class LivePlayback {
     return cap !== null && cap < this.speed * playbackPace(this.sim.phaseKind, this.speed) ? cap : null;
   }
 
-  /** The coach's tray is open (#639): the match plays at ×1 at most while a call is chosen, then back to the chosen speed. */
+  /** The tray owns one presentation hold, independent of cards and other pauses (#1631). */
   private callsOpen = false;
   setCallsOpen(open: boolean): void {
+    if (open === this.callsOpen) return;
     this.callsOpen = open;
+    if (open) this.hold();
+    else this.release();
   }
 
-  /** The key moment's cap (or the open tray's), when the match is playing on screen. */
+  /** The key moment or special's cap, when the match is playing on screen. */
   private keyCap(): number | null {
     if (this.skipping || this.awaitingSkip || this.finishEmitted) return null;
-    if (this.callsOpen || this.specialHoldMs > 0) return KEY_MOMENT_SPEED;
+    if (this.specialHoldMs > 0) return KEY_MOMENT_SPEED;
     if (!this.opts.keyMoments?.()) return null;
     return this.keyMoments.cap(this.runner.cur.clock, NINES.halfMinutes);
   }
@@ -878,7 +883,31 @@ export class LivePlayback {
       if (cap === null && this.keySpeed > free * 0.99) this.keySpeed = null;
     }
     const attacking = this.opts.controlsSide && this.sim.inPossession === this.opts.controlsSide;
-    this.runner.setSpeed(attacking ? Math.min(1, this.keySpeed ?? free) : this.keySpeed ?? free);
+    this.runner.setSpeed((attacking ? Math.min(1, this.keySpeed ?? free) : this.keySpeed ?? free) * this.tryStretch(cap));
+  }
+
+  /** At ×1 the scorer's reaction is given time to be read (#1568). Not at a faster speed, nor with key moments off or waived. */
+  private tryStretch(cap: number | null): number {
+    if (this.speed !== 1 || cap !== KEY_MOMENT_SPEED) return 1;
+    const shot = tryShot(this.runner.cur);
+    return shot ? shotPace(shot.age) : 1;
+  }
+
+  /** The celebration can be played past now: a try on screen, long enough to tap at, with nothing else holding the match. */
+  get canPlayOn(): boolean {
+    return this.controlsAvailable && this.replayGate === 'off' && this.runner.speed <= SHOT_MAX_SPEED + 0.01 && tryShot(this.runner.cur) !== null;
+  }
+
+  /** "Play on" (#1568): straight to the conversion. Every tick between is still played and its events still go out. */
+  playOn(): void {
+    if (!this.canPlayOn) return;
+    while (this.sim.phaseKind === 'try' && this.holds === 0 && !this.runner.finished) this.runner.step();
+    this.runner.endBeat();
+    if (this.closeupUntil) {
+      this.closeupUntil = 0;
+      this.opts.closeUpDone();
+    }
+    this.playWhenReady();
   }
 
   /** The calls judged since the last tick go to the screen; a skipped or resumed stretch shows none. */
@@ -970,6 +999,7 @@ export class LivePlayback {
       seed: o.seed,
       weather: o.weather,
       includeFinalClock: true,
+      includeWhatWon: true,
       calls: [...o.calls],
       ...(o.scuffles ? { scuffles:structuredClone(o.scuffles) } : {}),
       ...(this.controls.length ? { controls: [...this.controls] } : {}),
@@ -988,7 +1018,7 @@ export class LivePlayback {
    * overlay (the score, the full-time whistle) in order, the call tallies are set,
    * and the result goes out with 'match:finished'.
    */
-  private finishFrom({ finalClock, ...result }: MatchRunReply): void {
+  private finishFrom({ finalClock, whatWon, ...result }: MatchRunReply): void {
     if (this.finishEmitted) return;
     // The score is final. A failed display observer must not rewind to the
     // parked tick and deliver part of this event stream a second time.
@@ -1016,7 +1046,7 @@ export class LivePlayback {
     this.awaitingSkip = false;
     this.skipping = false;
     this.finishEmitted = true;
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true });
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
   }
 
   /** Skip on the main thread: step the sim to full time. */
@@ -1034,7 +1064,8 @@ export class LivePlayback {
   update(deltaMs: number): void {
     this.now += deltaMs;
     if (this.replay) {
-      this.stepReplay(deltaMs);
+      // Replays advance on their own clock while the live runner is paused.
+      if (!this.callsOpen) this.stepReplay(deltaMs);
       return;
     }
     const r = this.runner;
@@ -1054,8 +1085,11 @@ export class LivePlayback {
       this.closeupUntil = 0;
       this.opts.closeUpDone();
     }
+    this.opts.overlay?.setPlayOn?.(this.canPlayOn ? this.playOnTap : null);
     if (r.finished) this.finish();
   }
+
+  private readonly playOnTap = (): void => this.playOn();
 
   /** The overlay's clock off a snapshot: match seconds and the half. */
   private showClockFrom(c: MatchClock | undefined): void {
@@ -1159,6 +1193,13 @@ export class LivePlayback {
     return kickFrame(kickPoints(k, (fx, fy) => this.scene.fieldToWorld(fx, fy)), view, base);
   }
 
+  /** The try scorer the camera closes in on now (#1568), or null: not in a replay, once Skip or full time has the match, or under reduced motion. */
+  get celebration(): TryShot | null {
+    if (this.replay || this.awaitingSkip || this.finishEmitted || reducedMotion()) return null;
+    const shot = tryShot(this.runner.cur);
+    return shotHeld(shot, this.runner.speed) ? shot : null;
+  }
+
   /**
    * The replay's wider framing, centred on the ball it is showing (N15.5).
    * Null while the live match is on screen. The live kick watch is not rewound.
@@ -1208,7 +1249,7 @@ export class LivePlayback {
         this.contest.note(e, cur);
         if (this.opts.keyMoments?.()) this.keyMoments.note(e);
         // A special fired: the player's card, whoever called it, and the match eased to ×1 while it is up.
-        const special = e.kind === 'signature-play' && !restoring ? specialOfEvent(e.detail) : null;
+        const special = !restoring ? specialFired(e) : null;
         if (special && e.side !== undefined && e.slot !== undefined && SPECIALS.on > 0) {
           this.specialHoldMs = SPECIAL_CARD_MS;
           const who = cur.players.find((q) => q.side === e.side && q.slot === e.slot)?.who;
@@ -1327,6 +1368,7 @@ export class LivePlayback {
     this.replay = { snaps, index: 0, acc: 0 };
     this.feedReplay(snaps[0]!);
     this.replayGate = 'playing';
+    this.opts.overlay?.setPlayOn?.(null);
     this.opts.overlay?.setReplaying(true);
     this.showReplayPicture();
   }
@@ -1409,6 +1451,7 @@ export class LivePlayback {
     if (this.finishEmitted) return;
     this.finishEmitted = true;
     const result = this.recorder.result(this.sim);
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}) });
+    const whatWon = this.recorder.whatWon();
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}), ...(whatWon ? { whatWon } : {}) });
   }
 }

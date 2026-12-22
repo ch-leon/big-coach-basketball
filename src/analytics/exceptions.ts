@@ -1,6 +1,7 @@
 // #548: error text, object values, causes and function names can contain career
 // data. Keep only standard types and locations in known production JS chunks.
 import { sanitize } from './events';
+import { HANDLED_SOURCE, sanitizeHandledProperties } from './handledFailures';
 
 export const EXCEPTION_MAX_FRAMES = 20;
 export const EXCEPTION_WINDOW_MS = 60_000;
@@ -56,6 +57,8 @@ export function sanitizeException(error: unknown, fallback?: { filename: string;
 
 /** Last gate on the official SDK's $exception event: rebuild, never spread it. */
 export function sanitizeExceptionProperties(props: Record<string, unknown>): Record<string, unknown> | null {
+  // #1663: a handled game failure has its own allowlist; the unhandled path below is unchanged.
+  if (props.exception_source === HANDLED_SOURCE) return sanitizeHandledProperties(props);
   const context = sanitize('season_finished', props);
   if (!context || !Array.isArray(props.$exception_list) || !props.$exception_list.length) return null;
   const original = props.$exception_list[0];

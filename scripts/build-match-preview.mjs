@@ -13,7 +13,7 @@ function run(script, args, env = {}) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 run('node_modules/typescript/bin/tsc', ['--noEmit']);
-run('node_modules/vite-node/vite-node.mjs', ['scripts/gen-icons.mjs']);
+run(fileURLToPath(import.meta.resolve('vite-node/cli')), ['scripts/gen-icons.mjs']);
 for (const length of [100, 80, 60]) {
   run('node_modules/vitest/vitest.mjs', ['run', 'tests/match/preview.test.ts', 'tests/match/previewRules.test.ts'], {
     NRL_MATCH_PREVIEW_LENGTH: String(length),

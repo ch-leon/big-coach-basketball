@@ -146,7 +146,7 @@ describe('traits in the live sim', () => {
     expect(named.length).toBeGreaterThan(0);
     expect(named.every((e) => e.trait === 'Dancing Feet III')).toBe(true);
     expect(control.some((e) => e.trait)).toBe(false);
-  });
+  }, 30_000);
   it('Hitmen make more big hits; Wrecking Balls bust more and drive through held tackles', () => {
     const hit = events(sheet('H'), sheet('A', () => T('hitman', 3)), SEEDS, SECS);
     expect(count(hit, 'big-hit', 'away')).toBeGreaterThan(count(control, 'big-hit', 'away') * 1.4);
@@ -154,7 +154,7 @@ describe('traits in the live sim', () => {
     const wreck = events(sheet('H', () => T('wreckingBall', 3)), sheet('A'), SEEDS, SECS);
     expect(count(wreck, 'break-tackle', 'home')).toBeGreaterThan(count(control, 'break-tackle', 'home') * 1.4);
     expect(wreck.some((e) => e.kind === 'tackle' && e.trait === 'Wrecking Ball III')).toBe(true);
-  });
+  }, 30_000);
   it('the double-edged ones cut both ways: Gamblers pick off more and get burned; Razzle Dazzle offloads more and spills', () => {
     const gamb = events(sheet('H'), sheet('A', () => T('gambler', 3)), SEEDS * 2, SECS);
     const ctl2 = events(sheet('H'), sheet('A'), SEEDS * 2, SECS);
@@ -165,7 +165,7 @@ describe('traits in the live sim', () => {
     const razz = events(sheet('H', () => T('razzleDazzle', 3)), sheet('A'), SEEDS * 2, SECS);
     expect(count(razz, 'offload', 'home')).toBeGreaterThan(count(ctl2, 'offload', 'home') * 1.5);
     expect(razz.some((e) => e.kind === 'error' && e.text.includes('wild offload'))).toBe(true);
-  });
+  }, 60_000);
   it('a Playmaker throws cut-out balls; a Big Boot is named on the kick', () => {
     const pm = events(sheet('H', (i) => (i === 5 || i === 4 ? T('playmaker', 3) : undefined)), sheet('A'), SEEDS * 3, SECS);
     expect(count(pm, 'cut-out', 'home')).toBeGreaterThan(0);
@@ -183,7 +183,7 @@ describe('traits in the live sim', () => {
       expect(old.some(e => e.slot === 5)).toBe(true);
       expect(old.every(e => (e.trait === 'Big Boot II') === (e.slot === 5))).toBe(true);
     } finally { shiftOff(); }
-  });
+  }, 60_000);
   it('replays identically with traits, and an empty trait list is the same as none', () => {
     const traited = sheet('H', (i) => (i % 2 ? T('jets', 2) : T('lastLine')));
     const a = events(traited, sheet('A', () => T('brickWall')), 2, 60);

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
-import type { MatchInjury } from '../../src/sim/events';
+import { mkEvent, type MatchInjury } from '../../src/sim/events';
 import { installImportedSave, loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
 import { SUPPORTERS_SAVE_VERSION } from '../../src/core/saveVersions';
 import { getState, loadState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
@@ -12,7 +12,7 @@ import { advanceWeek, registerTickHook, TICK_ORDER, weekHeld, type WeekRelease }
 import { registerAllSystems } from '../../src/qa/soak';
 import { calendarFixtureContext } from '../../src/systems/competitionCalendar';
 import { getCurrentFixture } from '../../src/systems/fixtures';
-import { applyGear, grantGear, previewGear } from '../../src/systems/gear';
+import { applyGear, grantGear, previewGear, readLeagueMatchGear } from '../../src/systems/gear';
 import { REP_MAX } from '../../src/systems/league';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -111,6 +111,21 @@ describe('gear payouts in the League interval', () => {
     ]);
     expect(getState().squad.find(p => p.id === wearer!.id)?.injuredWeeks).toBe(2);
     expect(getState().clubLoop.gear.owned.map(item => item.gearId)).toEqual(['nogginBucket']);
+  });
+
+  it('recognises only the White Boots wearer when two starters share a name', async () => {
+    await leagueCareer();
+    toFixture('league', true);
+    const [wearer, namesake] = starters();
+    equip('whiteBoots', wearer!.id);
+    setState({ squad: getState().squad.map(p => p.id === namesake!.id ? { ...p, name: wearer!.name } : p) });
+    const sheet = own(kickoff());
+    const gear = (playerId?: string) => readLeagueMatchGear(getState(), sheet, [
+      mkEvent(1, 'try', sheet.clubId, { player: wearer!.name, ...(playerId === undefined ? {} : { playerId }) }),
+    ], true);
+    expect(gear(namesake!.id).whiteBoots).toBeUndefined();
+    expect(gear().whiteBoots).toBeUndefined();
+    expect(gear(wearer!.id).whiteBoots).toBe(wearer!.name);
   });
 
   it('holds both payments until settlement, then saves the match receipt, cash and supporters together', async () => {

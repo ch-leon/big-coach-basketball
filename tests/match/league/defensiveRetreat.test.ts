@@ -40,9 +40,7 @@ class RetreatSim extends LiveSim {
     this.players[index]!.body.pos = { x: this.spot + this.direction * metres, y: 34 };
   }
   release(dummyHalf = false) {
-    if (this.phase.kind !== 'ruck') throw Error('expected ruck');
-    this.phase.stage = 'ptb'; this.phase.t0 = this.tick - LIVE.ptbTicks;
-    this.stepRuck(this.phase);
+    this.heel();
     this.phase = { kind: 'play' };
     const h = dummyHalf ? this.dummyHalf('home') : this.players[5]!;
     h.body.pos = { x: this.spot, y: 34 };
@@ -82,7 +80,7 @@ class RetreatSim extends LiveSim {
   advanceHandover() {
     this.players[4]!.body.pos = { x: this.spot - this.direction * 4, y: 24 };
   }
-  heelHandover() {
+  heel() {
     if (this.phase.kind !== 'ruck') throw Error('expected ruck');
     this.phase.stage = 'ptb'; this.phase.t0 = this.tick - LIVE.ptbTicks;
     this.stepRuck(this.phase);
@@ -176,6 +174,23 @@ describe('defensive retreat', () => {
       expect(sim.eligible(16)).toBe(true);
       expect(sim.eligible(17)).toBe(true);
     });
+    it(`holds the line after retreat and through the rush in direction ${dir}`, () => {
+      const goal = dir > 0 ? FIELD_LENGTH : 0;
+      const sim = new RetreatSim(dir, goal - dir * 2);
+      sim.position(2, 10);
+      expect(sim.target(10)).toBe(goal);
+      sim.release();
+      expect((sim.target(10) - goal) * dir).toBeLessThanOrEqual(0);
+    });
+    it(`comes up from goal as the ball is heeled in direction ${dir}`, () => {
+      const goal = dir > 0 ? FIELD_LENGTH : 0;
+      const sim = new RetreatSim(dir, goal - dir * 5);
+      sim.position(5, 10);
+      expect(sim.target(10)).toBe(goal);
+      sim.heel();
+      expect((sim.target(10) - goal) * dir).toBeLessThan(0);
+      expect((sim.target(14) - goal) * dir).toBeGreaterThan(0); // still owes the retreat
+    });
     it(`uses the goal line when ten metres would enter in-goal in direction ${dir}`, () => {
       const sim = new RetreatSim(dir, dir > 0 ? FIELD_LENGTH - 5 : 5);
       sim.position(4); sim.release(); expect(sim.eligible()).toBe(false);
@@ -194,7 +209,7 @@ describe('defensive retreat', () => {
     it(`appoints the new defence's two nearest markers at handover in direction ${dir}`, () => {
       const sim = new RetreatSim(dir, undefined, true);
       expect(sim.handoverMarkers()).toEqual([1, 2]);
-      sim.heelHandover();
+      sim.heel();
       expect(sim.handoverMarkers()).toEqual([1, 2]);
       expect(sim.markerExempt(7)).toBe(false);
       expect(sim.markerExempt(1)).toBe(true); expect(sim.markerExempt(2)).toBe(true);
@@ -212,7 +227,7 @@ describe('defensive retreat', () => {
         sim.moveRetreat();
         expect((sim.x(4) - sim.spot) * -dir).toBeGreaterThanOrEqual(LIVE.onsideM);
       }
-      sim.advanceHandover(); sim.heelHandover();
+      sim.advanceHandover(); sim.heel();
       expect(sim.shortHandover()).toBeNull();
     });
     it(`keeps a deep handover defender at his current depth before release in direction ${dir}`, () => {
@@ -262,7 +277,7 @@ describe('defensive retreat', () => {
       } finally { GOALS.chargeDown = before; }
     });
     it(`starts fresh obligations at a handover in direction ${dir}`, () => {
-      const sim = new RetreatSim(dir, undefined, true); sim.heelHandover(); expect(sim.shortHandover()).not.toBeNull();
+      const sim = new RetreatSim(dir, undefined, true); sim.heel(); expect(sim.shortHandover()).not.toBeNull();
     });
     it(`clears retreat history at the half-time whistle in direction ${dir}`, () => {
       const sim = new RetreatSim(dir); sim.release(); sim.halfEnds(); expect(sim.eligible()).toBe(true);

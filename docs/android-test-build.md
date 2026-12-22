@@ -68,6 +68,32 @@ uninstalls the debug APK during the check, which can erase its app data.
 ./android/gradlew -p android testDebugUnitTest connectedDebugAndroidTest
 ```
 
+### Measure frame times on a phone
+
+`npm run device:perf` (`scripts/android-device-perf.mjs`, #1708) measures the test APK on a
+real phone plugged in over USB, with no CPU throttling: the phone is the load. It starts the
+app, reaches its WebView through Chrome DevTools Protocol (a debuggable build allows it),
+reloads the game with `?e2e`, makes a club, plays the weeks to the first fixture, and samples
+`requestAnimationFrame` intervals on the grounds (10 s idle) and in the live match at ×1 and ×2
+(30 s each). It reports mean fps, p50/p95/max frame interval, frames over 33 and 50 ms and
+long tasks per window, beside the display's refresh mode, the WebGL renderer, the phone,
+Android and WebView versions, the build label, and battery temperature and thermal status.
+
+```bash
+gh release download android-test-latest -R ch-leon/nrl-sim -p nrl-sim-test.apk -D /tmp/apk
+npm run device:perf -- --serial <serial> --apk /tmp/apk/nrl-sim-test.apk   # install, then measure
+npm run device:perf -- --serial <serial> --profile                         # + CPU profiles
+```
+
+The serial comes from `adb devices` (or `ANDROID_SERIAL`); every adb call names it, so an
+emulator plugged in alongside is never touched. The phone must be authorised for USB
+debugging, unlocked with the screen on, and held sideways. The test APK is a commercial build,
+so the script sets the local test store to the full game (what its Buy does; no charge). The
+app's saves are copied out before the run and put back after it with the app stopped, so a
+tester's careers survive. Results go to `e2e-output/device-perf/<serial>-<time>/`
+(`result.json`, `report.md`, screen captures, `*.cpuprofile` with `--profile`). Heat changes
+the numbers: compare runs at a similar battery temperature, and say which.
+
 ## Install it (for a tester)
 
 1. Copy `nrl-sim-test.apk` to the phone (download link, email, cable, or a file share).
@@ -101,8 +127,15 @@ update, above). There is no cloud save and no account — this is a local-only t
 - **No service worker.** The PWA service worker is turned off inside the app
   (`vite.config.ts`, and `src/fx/pwa.ts` skips registration), so a stale web cache can
   never shadow the bundled build.
-- **Not commercial.** `VITE_COMMERCIAL` is not set, so the paywall stays off, same as the
-  web build.
+- **Commercial, with a test store.** The APK workflow sets `VITE_COMMERCIAL=1` (Leon,
+  18 Dec 2026), so a fresh install plays as a player's will: Grand Final Week, the demo
+  and the paywall. Buying goes through the local test store and charges nothing; Developer
+  settings' "Reset prologue & test purchase" undoes it. A local `npm run build:android`
+  without the variable, the launch check (`android-launch.yml`) and the Play bundle
+  (`android-aab.yml`) stay non-commercial.
+- **Icon and splash** come from Leon's pitch art (`src/art/appIcon.png`), fitted by
+  `scripts/gen-icons.mjs`: the launcher icons, and Android 12's splash, which is the app
+  colour with the adaptive icon's pitch.
 - **Developer settings is in Settings**, same as the web build, until
   `VITE_DEV_SETTINGS=0`. Nothing on that page is on until a tester turns it on,
   and a normal career is unchanged. Before launch, set the switch off or remove
@@ -112,21 +145,49 @@ update, above). There is no cloud save and no account — this is a local-only t
 
 The JavaScript shipped in the APK is run through
 [`javascript-obfuscator`](https://github.com/javascript-obfuscator/javascript-obfuscator)
-(`scripts/obfuscate-dist.mjs`, APK build only — the web and Pages builds keep readable
-bundles). It renames identifiers and hides string literals so the bundle can't be read at
-a glance once it's pulled out of the APK. Combined with Android R8/resource shrinking on
-the native shell, this **deters casual inspection only — it is not real protection.** A
-determined person can still recover the logic. No source maps ship in the APK.
+(`scripts/obfuscate-dist.mjs`, APK and iPhone builds only — the web and Pages builds keep
+readable bundles). It renames identifiers everywhere, and in the off-thread Worker chunks
+it also hides string literals, so the bundle can't be read at a glance once it's pulled
+out of the APK. Combined with Android R8/resource shrinking on the native shell, this
+**deters casual inspection only — it is not real protection.** A determined person can
+still recover the logic. No source maps ship in the APK.
 
-Settings are deliberately moderate (no control-flow flattening or dead-code injection):
-base64 string-array encoding is applied only to the off-thread Worker chunks (the match
-engine and art generator), while the main-thread chunks get a plain string array, so the
-frame rate is unaffected. The main thread is the index chunk plus two loaded on demand
-(#400): the Guide (`guide-*.js`) and the Match Lab (`boot-*.js`); the script picks the
-Workers out by name, so those two take the index chunk's settings. Measured on the grounds and in a live match (software GL, no CPU
-throttle): **60 fps before and after** obfuscation; the APK's JS grows about **+22%**
-(2344 → 2853 KiB uncompressed; it compresses inside the APK's zip). Since the slimmer
-Phaser (#400) it is 1631 → 2056 KiB (+26%) over five chunks.
+Settings are deliberately moderate (no control-flow flattening or dead-code injection).
+Only the Worker chunks (the match engine and art generator, picked out by name:
+`matchWorker-*.js`, `artWorker-*.js`) get a string array, base64-encoded. The main-thread
+chunks (the index chunk with Phaser and the UI, and the chunks loaded on demand such as
+the Guide and the Match Lab) get **no string array** (#1708). A string array turns every
+hot property read in the render loop (Phaser's sprite batching, the player painters) into
+a lookup call; on a phone-sized screen it cost about 2× main-thread CPU in a live match.
+The inline stride worker of the player art (`strideWorker.ts?worker&inline`) is not a
+separate file: it sits in the index chunk as one base64 string literal. That literal now
+stays where the bundler put it; before, it was moved into the plain string array, which
+hid nothing more.
+
+Measured on 20 Dec 2026 on one Mac (Chromium 141, ANGLE Metal on Apple M5, 998×448 at
+DPR 3, 120 Hz, CPU throttled ×4), the same native build obfuscated with the old settings
+(string array on every chunk) and the new ones, two 15 s windows per speed:
+
+| Live match, CPU ×4 | String array everywhere | Workers only (now) |
+|---|---:|---:|
+| Mean fps, ×1 | 36–40 | 84–104 |
+| Mean fps, ×2 | 45–46 | 83–95 |
+| p95 frame (ms), ×1 / ×2 | 59–67 / 59 | 17–25 / 25–26 |
+| Frames over 33 ms in 15 s, ×1 / ×2 | 197–207 / 161–163 | 5–6 / 9–19 |
+
+The APK's JavaScript grows about **+19%** with these settings (4565 → 5415 KiB
+uncompressed over 20 chunks; the index chunk 3872 → 4499 KiB), against +30% (5954 KiB)
+with a string array everywhere. It compresses inside the APK's zip.
+
+The nightly QA `perf` job now measures this build too (#1708). After the web budget it
+runs `npm run e2e:perf -- --native --budget`: the same `NRL_NATIVE=1` build, obfuscated by
+`scripts/obfuscate-dist.mjs` as here, served and played at CPU ×4, 844×390, at ×4, ×2 and ×1.
+It fails when the p95 frame at ×2 or ×1 goes over its row in `scripts/perf-budget.json`
+(`native.budgets`), or when a window's mean frame is too far behind the web build's in the
+same job. On the hosted runner, which draws with software WebGL, main before the fix
+(11e512eaf) was 1.6–2.0 times slower than its web build and went over at least three of the
+five native rows in each of four runs; the build now matches the web build (0.96–1.10).
+`device:perf` (above) is the check on a real phone.
 
 ## Play Store bundle (closed testing)
 
@@ -138,6 +199,12 @@ Console (#940). It does **not** run on every push to `main` any more, only when 
   bundle for the closed test.
 - **A release tag:** pushing a `vX.Y.Z` tag (the same tags that deploy prod,
   docs/deployment.md) builds a bundle from that tag's exact commit.
+
+- **Closed-test switch.** Tick **closed_test** (and set `version_code`; the run fails
+  without one) for a free build with no analytics and no Developer settings. It sets
+  `NRL_CLOSED_TEST=1` for the web build, which only takes effect together with `NRL_NATIVE=1`:
+  PostHog, the commercial lock and web checkout are off, and a step fails the run if the
+  PostHog client chunk is in `dist`. Unticked, the bundle is the normal one.
 
 Either way it uploads `big-coach-play.aab` as the `nrl-sim-play-aab` artifact on the run
 page: download it (a zip), unzip it, and drag the `.aab` into the Play Console release. The bundle is signed with the **upload key**
@@ -153,8 +220,8 @@ page: download it (a zip), unzip it, and drag the `.aab` into the Play Console r
   tagged one shows `0.1.0` again (Play accepts that; only versionCode must rise). A
   suffixed tag such as `v1.1.0-rc.1` fails the run and builds nothing.
 - **Capacitor or build-config changes.** PRs that only bump `@capacitor/*` in
-  `package.json`, or change `vite.config.ts` / `scripts/obfuscate-dist.mjs`, don't run the
-  Android check. Before merging, check out the PR branch locally and follow [Locally](#locally)
+  `package.json`, or change `vite.config.ts`, don't run the Android check (a PR that changes
+  `scripts/obfuscate-dist.mjs` does, #1708). Before merging, check out the PR branch locally and follow [Locally](#locally)
   to build the debug APK. Then run `./android/gradlew -p android bundleRelease` without
   upload-key environment variables or Gradle signing properties configured to check the
   unsigned bundle. These local checks do not publish either build.

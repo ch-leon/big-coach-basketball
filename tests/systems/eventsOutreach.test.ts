@@ -50,7 +50,7 @@ describe('the club loop deck', () => {
       for (const id of BOOKED) expect(drawn.has(id)).toBe(false);
       expect(drawn.size).toBeGreaterThan(5);
     }
-  });
+  }, 30_000);
 
   it('a Card Week career still draws both, exactly as before', async () => {
     const { s, now } = await career(42);

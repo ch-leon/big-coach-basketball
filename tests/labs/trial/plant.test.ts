@@ -10,6 +10,7 @@ import type { PlayerSnap } from '../../../src/match/core/snapshot';
 import { strideFor } from '../../../src/match/view/playerPicture';
 import { screenPlayerFacing } from '../../../src/match/view/screenFacing';
 import { fieldToWorldPoint } from '../../../src/scenes/matchField';
+import { expectSameTurf } from './turf';
 
 const kit = buildKit(0x19304d, 0xef3146, 'v');
 const prop = CARRIERS[1], winger = CARRIERS[2];
@@ -20,6 +21,9 @@ const base: PlayerSnap = { side: 'home', slot: 0, who: prop.id, pose: 'carry',
 const held: PitchPicture = { who: prop.id, facing: 'front', left: false, action: 'carry', possession: true,
   strideFrame: -1, frame: 0 };
 const project = (fx: number, fy: number) => fieldToWorldPoint(fx, fy, 431);
+// Remembers the exact turf point plant() aimed at last.
+let aimed = { x: NaN, y: NaN };
+const aiming = (fx: number, fy: number) => (aimed = project(fx, fy));
 const feet = (c: PlayerSnap) => {
   const { fx, fy } = toFieldPt(c), at = project(fx, fy);
   return { x: Math.round(at.x), y: Math.round(at.y) };
@@ -48,44 +52,80 @@ describe('grounding the local pose in the recorded pitch', () => {
     }
   });
 
-  it('keeps the same planted studs on the same turf through each contact, including the loop seam', () => {
+  it('keeps the same planted studs within a pixel of the same turf through each contact, including the loop seam', () => {
     const views = new Set<string>();
     for (const a of [prop, winger]) for (const speed of [2, 7]) for (let direction = 0; direction < 16; direction++) {
       const who = referenceLook(a.id, a.position);
       for (const possession of [true, false]) for (const start of [0, 2, 4]) {
-        const marks = new Set<string>();
+        const marks: number[][] = [];
         for (let i = 0; i < (speed < 3 ? 16 : 12); i++) {
           const c = at(direction * Math.PI / 8, start + i / 12, speed);
           const stride = strideFor(c, c, 100);
           const p: PitchPicture = { ...held, ...screenPlayerFacing(c, c), possession, action: possession ? 'carry' : 'run',
             strideFrame: stride, frame: stride % 6 };
           const ground = feet(c);
-          const pose = movement(p, c, 100, ground, project);
+          const pose = movement(p, c, 100, ground, aiming);
           if (!pose.sole) throw new Error('Missing support during a ground sample');
+          // The offset steps on the 2 px grid, never more than 1 px from the exact turf point.
+          const [sx, sy] = pose.sole;
+          if (!Number.isInteger(sx / 8) || !Number.isInteger(sy / 8)) throw new Error('Planted boot off the 2 px grid');
+          expect(Math.abs(sx / 4 * (p.left ? -1 : 1) - (aimed.x - ground.x))).toBeLessThanOrEqual(1);
+          expect(Math.abs(sy / 4 - (aimed.y - ground.y))).toBeLessThanOrEqual(1);
           const q = matchPose(who, pose, substep(c, p));
           const foot = start === 2 ? q.far : q.near;
           if (foot.angle !== 0) throw new Error('Rotating a planted boot');
           views.add(p.facing + (p.left ? '-left' : '-right'));
-          marks.add([ground.x + (foot.ankle[0] / 4 - CENTRE) * (p.left ? -1 : 1),
-            ground.y + foot.ankle[1] / 4 - FOOT].join(','));
+          marks.push([ground.x + (foot.ankle[0] / 4 - CENTRE) * (p.left ? -1 : 1),
+            ground.y + foot.ankle[1] / 4 - FOOT]);
         }
-        expect(marks.size).toBe(1);
+        expectSameTurf(marks);
       }
     }
     expect(views.size).toBe(6);
   });
 
-  it('keeps a planted foot fixed when a shorter frame interpolates the actor before the snapshot', () => {
+  it('keeps a planted foot on its turf when a shorter frame interpolates the actor before the snapshot', () => {
     const c = at(0, .6, 7), ground = feet(c);
     const p = { ...held, strideFrame: 0 };
+    const fixed = matchPose(look, movement(p, c, 3, ground, project), substep(c, p));
+    const marks: number[][] = [];
     for (const dx of [0, 1, 2, 3]) {
-      const a = movement(p, c, 3, { x: ground.x - dx, y: ground.y }, project);
+      const a = movement(p, c, 3, { x: ground.x - dx, y: ground.y }, aiming);
       const q = matchPose(look, a, substep(c, p));
-      const fixed = matchPose(look, movement(p, c, 3, ground, project), substep(c, p));
-      expect(q.near.ankle[0] - 4 * dx).toBe(fixed.near.ankle[0]);
+      // Only the planted ankle follows the offset, in whole 2 px steps.
+      expect(Number.isInteger(a.sole![0] / 8)).toBe(true);
+      expect(Math.abs(a.sole![0] / 4 - (aimed.x - ground.x + dx))).toBeLessThanOrEqual(1);
+      expect(q.near.ankle[0] - a.sole![0]).toBe(fixed.near.ankle[0] - movement(p, c, 3, ground, project).sole![0]);
       expect(q.centre).toEqual(fixed.centre);
       expect(q.carry.wrist).toEqual(fixed.carry.wrist);
+      marks.push([ground.x - dx + q.near.ankle[0] / 4, 0]);
     }
+    expectSameTurf(marks);
+  });
+
+  it('snaps the planted offset to a 2 px grid, bounding the distinct frames a run can ask for', () => {
+    const soles = new Set<string>(), exact = new Set<string>();
+    for (let direction = 0; direction < 32; direction++) for (const speed of [2, 4.5, 7]) {
+      for (let i = 0; i < 96; i++) {
+        const c = at(direction * Math.PI / 16, .05 * i, speed);
+        const stride = strideFor(c, c, 100);
+        const p: PitchPicture = { ...held, ...screenPlayerFacing(c, c), strideFrame: stride, frame: stride % 6 };
+        // A sub-pixel world offset stands in for the interpolated actor between snapshots.
+        for (const nudge of [0, .3, .7]) {
+          const ground = { x: feet(c).x + nudge, y: feet(c).y - nudge };
+          const sole = movement(p, c, 100, ground, aiming).sole;
+          if (!sole) continue;
+          expect(Number.isInteger(sole[0] / 8) && Number.isInteger(sole[1] / 8)).toBe(true);
+          expect(Math.abs(sole[0])).toBeLessThanOrEqual(32);
+          expect(Math.abs(sole[1])).toBeLessThanOrEqual(16);
+          soles.add(sole.join());
+          exact.add([Math.round(aimed.x - ground.x), Math.round(aimed.y - ground.y)].join());
+        }
+      }
+    }
+    // Nine across by five down at most. Rounding to the nearest pixel gave over three times as many.
+    expect(soles.size).toBeLessThanOrEqual(45);
+    expect(soles.size * 2).toBeLessThan(exact.size);
   });
 
   it('keeps legacy six-beat pictures and never stretches a leg across a jump', () => {
@@ -117,10 +157,10 @@ describe('grounding the local pose in the recorded pitch', () => {
     }
   });
 
-  it('honours both signs of a live jink, with separate keys and the same boot through each half', () => {
+  it('honours both signs of a live jink, with separate keys and the same boot turf through each half', () => {
     const keys = new Set<string>();
     for (const lateral of [-1.6, 1.6]) for (const first of [true, false]) {
-      const marks = new Set<string>();
+      const marks: number[][] = [];
       for (let i = first ? 0 : 4; i < (first ? 4 : 8); i++) {
         const c: PlayerSnap = { ...at(0, .18 * i, 3.6), y: base.y + lateral * i / 8,
           step: { startedTick: 200, untilTick: 208, role: 'carrier', lateral } };
@@ -129,9 +169,9 @@ describe('grounding the local pose in the recorded pitch', () => {
         const p = movement(state, c, 200 + i, ground, project), q = matchPose(look, p, 0);
         const boot = first ? q.near : q.far;
         if (i === 0) keys.add(frameKey(person, p, 0, 88));
-        marks.add([ground.x + boot.ankle[0] / 4, ground.y + boot.ankle[1] / 4].join(','));
+        marks.push([ground.x + boot.ankle[0] / 4, ground.y + boot.ankle[1] / 4]);
       }
-      expect(marks.size).toBe(1);
+      expectSameTurf(marks);
     }
     expect(keys.size).toBe(2);
   });

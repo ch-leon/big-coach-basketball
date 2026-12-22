@@ -1,12 +1,44 @@
 import { CLUB_PITCH, PITCH_DRILL_LANES } from '../../data/grounds';
 import { PixelBuffer, mix, noise2 } from '../pixel';
-import { IsoPainter, UNIT } from './iso3d';
+import { IsoPainter, pmod, UNIT } from './iso3d';
 
 const WHITE = 0xf2efcf;
 const MARKING = 0xd6e1b0;
 const BLUE = 0x253956;
 const GOLD = 0xe7b84a;
-export const CLUB_POST_ANCHOR = { x: UNIT * 2 + 5, y: 59 } as const;
+export const CLUB_POST_ANCHOR = { x: UNIT * 2 + 10, y: 59 } as const;
+
+/** Paint the large opaque pitch footprint directly, sampling at pixel centres. */
+function paintTurf(buf: PixelBuffer, length: number, width: number, rail: number, goal: number, step: number): void {
+  const turf = [0x488647ff, 0x549640ff, 0x599e46ff, 0x60a346ff] as const;
+  const perimeter = 0x407b3eff;
+  // u advances by half a unit for each x. Cache the stripe at each such
+  // position so painting each turf pixel needs only the grass-speckle hash.
+  const stripes = new Uint8Array(2 * length);
+  for (let i = 0; i < stripes.length; i++) {
+    const u = (i + 0.5) / 2;
+    if (u >= goal && u <= length - goal) stripes[i] = 1 + Math.floor((u - goal) / step) % 2;
+  }
+  const rgba = new DataView(buf.data.buffer, buf.data.byteOffset, buf.data.byteLength);
+  for (let y = 0; y < buf.h; y++) {
+    const sum = 2 * y + 1; // u + v at this row's pixel centres.
+    // Project the allowed u/v ranges onto x, then include only pixel centres between the edges.
+    const firstX = Math.abs(width - sum);
+    const endX = width + Math.min(sum, 2 * length - sum);
+    // Insetting both ground axes projects to a border of 2 * rail pixels
+    // on each side of the row. Near either tip there is only perimeter.
+    const firstTurfX = Math.min(endX, firstX + 2 * rail);
+    const endTurfX = Math.max(firstTurfX, endX - 2 * rail);
+    const row = y * buf.w;
+    for (let x = firstX; x < firstTurfX; x++) rgba.setUint32((row + x) * 4, perimeter);
+    for (let x = firstTurfX; x < endTurfX; x++) {
+      const stripe = stripes[x - width + sum]!;
+      const color = turf[stripe + (noise2(x, y, 11) < 0.14 ? 1 : 0)]!;
+      rgba.setUint32((row + x) * 4, color); // Big-endian write gives RGBA byte order.
+    }
+    for (let x = endTurfX; x < endX; x++) rgba.setUint32((row + x) * 4, perimeter);
+  }
+}
 
 /** Turf under the cast. Goalposts and the stand have separate depth-sorted sprites. */
 export function clubPitchArt(): PixelBuffer {
@@ -14,31 +46,31 @@ export function clubPitchArt(): PixelBuffer {
   const width = CLUB_PITCH.h * UNIT;
   const buf = new PixelBuffer(length + width, (length + width) / 2);
   const iso = new IsoPainter(buf, width, 0);
-  iso.top(0, 0, length, width, 0, 0x609341, (u, _v, x, y) => {
-    const stripe = Math.floor(u / (UNIT * 2)) % 2;
-    return noise2(x, y, 11) < 0.12
-      ? (stripe ? 0x61974a : 0x6aa14c)
-      : (stripe ? 0x568841 : 0x5d9344);
-  });
-  const rail = 4;
+  const rail = 5;
   const goal = UNIT * 2;
-  const line = (a: number, b: number, x: number, y: number, colour = MARKING) => {
-    iso.line([a, b, 0], [x, y, 0], colour);
-    iso.line([a + 1, b, 0], [x + 1, y, 0], colour);
-  };
-  for (const v of [rail, width - rail]) line(rail, v, length - rail, v, WHITE);
-  for (const u of [rail, length - rail, goal, length / 2, length - goal]) line(u, rail, u, width - rail, WHITE);
+  const step = (length - goal * 2) / 10;
+  // Mow along the ten-metre lines, leaving the in-goals and perimeter darker.
+  paintTurf(buf, length, width, rail, goal, step);
+  // Paint bands on the turf plane. Single-pixel diagonal lines break up at overview zoom.
+  for (const v of [rail, width - rail]) iso.top(rail, v - 1, length - rail, v + 1, 0, WHITE);
+  for (const u of [rail, length - rail, goal, length / 2, length - goal]) {
+    iso.top(u - 1.5, rail, u + 1.5, width - rail, 0, WHITE);
+  }
   for (let i = 1; i < 10; i++) {
     if (i === 5) continue;
-    const u = goal + (length - goal * 2) * i / 10;
-    for (const v of [width * 0.21, width * 0.5, width * 0.79]) line(u, v - 6, u, v + 6);
+    const u = goal + step * i;
+    for (const v of [rail + 8, width * 0.21, width * 0.5, width * 0.79, width - rail - 8]) {
+      iso.top(u - 1, v - 8, u + 1, v + 8, 0, MARKING);
+    }
   }
   for (const lane of PITCH_DRILL_LANES) {
     for (const cell of lane) {
       const u = (cell.x - CLUB_PITCH.x + 0.25) * UNIT;
       const v = (cell.y - CLUB_PITCH.y + 0.25) * UNIT;
-      iso.top(u - 3, v - 3, u + 3, v + 3, 0, 0xe1913b);
-      iso.wallV(v + 2, u - 2, u + 2, 0, 4, GOLD);
+      iso.top(u - 3, v - 3, u + 5, v + 3, 0, 0x42673c);
+      iso.box(u - 3, v - 3, u + 3, v + 3, 0, 1, { left: 0xfe983c, right: 0xbb4a22, top: 0xffaf39 });
+      iso.poly([[u - 3, v, 1], [u, v, 8], [u + 3, v, 1]], 0xf5692b);
+      iso.line([u - 1, v, 4], [u + 1, v, 4], WHITE);
     }
   }
   return buf;
@@ -47,16 +79,19 @@ export function clubPitchArt(): PixelBuffer {
 export function clubPostArt(): PixelBuffer {
   const spread = UNIT * 2;
   const rise = 57;
-  const buf = new PixelBuffer(spread + 10, rise + spread / 2 + 10);
+  const buf = new PixelBuffer(spread + 20, rise + spread / 2 + 10);
   const iso = new IsoPainter(buf, CLUB_POST_ANCHOR.x, CLUB_POST_ANCHOR.y);
   const crossbar = 27;
   for (let u = -1; u <= 1; u++) {
     iso.line([u, 0, crossbar], [u, spread, crossbar], WHITE);
     for (const v of [0, spread]) {
       iso.line([u, v, 0], [u, v, rise], WHITE);
-      iso.line([u, v, 0], [u, v, 11], BLUE);
-      iso.line([u, v, 8], [u, v, 12], GOLD);
     }
+  }
+  for (const v of [0, spread]) {
+    iso.box(-4, v - 4, 4, v + 4, 0, 14, { left: BLUE, right: 0x192c46, top: GOLD });
+    iso.wallV(v + 4, -4, 4, 9, 12, GOLD);
+    iso.wallU(4, v - 4, v + 4, 9, 12, 0xc89033);
   }
   return buf;
 }
@@ -112,23 +147,50 @@ export function clubStandArt(level: 0 | 1 | 2 | 3, crowd?: StandCrowd): PixelBuf
     }
     if (crowd) paintCrowd(iso, crowd, extent, i, head - 5, z + 1);
   }
+  // Low kickboards leave the front row visible above the rail.
+  for (let u = -extent; u < extent - 10; u += 48) {
+    const end = Math.min(u + 46, extent);
+    const panel = (u + extent) % 96 === 0 ? BLUE : 0x326f78;
+    iso.wallV(-6, u, end, 0, 7, panel);
+    iso.line([u, -6, 7], [end, -6, 7], WHITE);
+    for (let x = u + 3; x < end - 5; x += 6) {
+      iso.line([x, -6, 1], [x + 4, -6, 5], GOLD);
+    }
+  }
   if (level === 1) return buf;
   const roof = 69 + (level - 2) * 8;
   const rear = -rows * 13 - 14;
   for (let u = -extent + 5; u <= extent; u += Math.floor(extent / 2)) {
-    iso.line([u, -9, 3], [u, -9, roof], BLUE);
-    iso.line([u + 1, -9, 3], [u + 1, -9, roof], 0x52667a);
+    iso.wallV(-9, u - 1, u + 2, 3, roof, BLUE);
+    iso.line([u + 2, -9, 3], [u + 2, -9, roof], 0x8695a0);
+    for (const sign of [-1, 1]) {
+      iso.line([u, -9, roof - 23], [u + sign * 19, -9, roof - 2], BLUE);
+    }
   }
-  iso.top(-extent - 6, rear, extent + 6, -4, roof, 0x95a7b0,
-    (u) => Math.floor(u) % 7 < 2 ? 0x748998 : 0x95a7b0);
-  iso.wallV(-4, -extent - 6, extent + 6, roof - 6, roof, BLUE);
-  iso.line([-extent - 6, -4, roof], [extent + 6, -4, roof], GOLD);
+  const edge = extent + 6;
+  const metal = [0x637e91, 0xbfd2d5, 0x9fb4bc, 0x9fb4bc, 0x9fb4bc, 0x9fb4bc, 0x94a9b5];
+  iso.box(-edge, rear, edge, -4, roof - 7, roof,
+    { left: BLUE, right: 0x1a2a44, top: 0x95a7b0 },
+    { top: u => metal[pmod(Math.floor(u), metal.length)]! });
+  for (const v of [rear, rear + 4, -5]) iso.line([-edge, v, roof], [edge, v, roof], 0xdfded0);
+  iso.wallV(-4, -edge, edge, roof - 3, roof - 1, GOLD);
+  // Rows of hooded downlights under the eaves.
+  for (let u = -edge + 16; u < edge - 16; u += 48) {
+    iso.wallV(-4, u, u + 13, roof - 9, roof - 5, 0x18283b);
+    iso.wallV(-4, u + 1, u + 12, roof - 8, roof - 6, 0xffebad);
+  }
   if (level === 3) {
-    iso.wallV(-33, -42, 42, roof, roof + 23, BLUE);
-    iso.wallU(42, -68, -33, roof, roof + 23, 0x51667b);
-    iso.top(-44, -69, 44, -31, roof + 23, 0x9baeb8);
-    for (let u = -35; u < 31; u += 16) {
-      iso.wallV(-32, u, u + 12, roof + 9, roof + 17, 0x92bdd5);
+    iso.box(-43, -68, 43, -33, roof, roof + 23, { left: BLUE, right: 0x33455b, top: 0x9baeb8 });
+    iso.wallV(-33, -43, 43, roof + 4, roof + 6, GOLD);
+    for (let u = -38; u < 34; u += 16) {
+      iso.wallV(-33, u, u + 14, roof + 8, roof + 20, 0x142338);
+      iso.wallV(-33, u + 1, u + 13, roof + 9, roof + 19, 0x6096ab,
+        (a, z) => a - u + z - roof < 18 ? 0xbde1db : 0x6096ab);
+    }
+    iso.box(-46, -71, 46, -30, roof + 22, roof + 25, { left: 0x82949e, right: 0x5e7a88, top: 0xd1d9ce });
+    for (const u of [-32, 14]) {
+      iso.box(u, -62, u + 18, -46, roof + 25, roof + 30, { left: 0x7b8b9a, right: BLUE, top: 0xb4c1c3 });
+      for (let i = 2; i < 18; i += 3) iso.line([u + i, -60, roof + 30], [u + i, -48, roof + 30], 0x536b7d);
     }
   }
   return buf;

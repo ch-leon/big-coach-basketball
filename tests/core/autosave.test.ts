@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, load, loadCareer, retryRogueliteProfile, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
+import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, importSave, load, loadCareer, retryRogueliteProfile, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
 import { installLocks } from '../helpers/writerLocks';
 import { acquireSlotWriterSession, canWriteSlot } from '../../src/core/storage/writerSession';
-import { bus } from '../../src/core/events';
+import { bus, type Events } from '../../src/core/events';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { liveMatchKey, saveMetaKey, ROGUELITE_CARD_PREFIX } from '../../src/core/storageKeys';
 import { getState, loadState, setState } from '../../src/core/state';
@@ -13,6 +13,7 @@ import { academySeasonFixture } from '../helpers/academyCareer';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { playerMatchPending, registerPlayerMatchSystem } from '../../src/systems/matchday';
 
 // The careers these imports install are League ones: a Classic file is refused on import (#819).
 const leagueCareer = await leagueSlotState('Autosave');
@@ -472,6 +473,120 @@ function shareLocalStorage(): void {
 describe('export and import during a held week', () => {
   afterEach(() => {
     Reflect.deleteProperty(globalThis, 'localStorage');
+  });
+
+  function loadLeagueMatchWeek(): void {
+    const raw = readFileSync('tests/fixtures/saves/league-career/v32-au-week-6.json', 'utf8');
+    const loaded = importSave(raw);
+    if (!loaded.ok) throw new Error(loaded.message);
+    loadState(loaded.state);
+    registerPlayerMatchSystem();
+  }
+
+  function watchLeagueMatch(kickoff: () => void = advanceWeek): Events['match:started'] {
+    let watched: Events['match:started'] | undefined;
+    const stop = bus.on('match:started', match => { watched = match; });
+    try { kickoff(); }
+    finally { stop(); }
+    if (!watched) throw new Error('Expected a watched League match');
+    return watched;
+  }
+
+  it('keeps a queued kickoff from taking over the imported match before reload', async () => {
+    shareLocalStorage();
+    loadLeagueMatchWeek();
+    let kickoff: (() => void) | undefined;
+    advanceWeek(resume => { kickoff = resume; });
+    expect(kickoff).toBeTypeOf('function');
+    expect(store.get(liveMatchKey(1))).toBeUndefined();
+
+    const original = JSON.parse(store.get(slotKey(1))!);
+    const nrlLiveMatch = { season: original.season, week: original.week, round: 1, homeId: 'imported', awayId: 'rival', seed: 7, calls: [], tick: 800 };
+    const incoming = { ...original, clubName: 'Imported FC', nrlLiveMatch };
+    const installed = await importIntoSlotForPlayer(JSON.stringify(incoming), 1);
+    expect(installed?.clubName).toBe('Imported FC');
+    const outgoing = watchLeagueMatch(kickoff!);
+    expect(store.get(liveMatchKey(1))).toBe(JSON.stringify(nrlLiveMatch));
+    expect(outgoing.live.onProgress!([], 481, [])).toBe(false);
+
+    const loaded = loadCareer(1);
+    if (loaded.status !== 'ok') throw new Error(loaded.status);
+    loadState(loaded.state);
+    const current = watchLeagueMatch();
+    expect(current.live.onProgress!([], 833, [])).toBe(true);
+    expect(readLiveMatch()?.tick).toBe(833);
+  });
+
+  it.each([true, false])('retires outgoing writes from a watched match when the replacement has a match: %s', async hasMatch => {
+    shareLocalStorage();
+    installLocks();
+    expect(await acquireSlotWriterSession(1, null)).toBe('acquired');
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    loadLeagueMatchWeek();
+    const watched = watchLeagueMatch();
+    const progress = watched.live.onProgress!;
+    expect(progress([], 25, [])).toBe(true);
+    const saved = JSON.parse(store.get(slotKey(1))!);
+    const incomingMatch = { ...readLiveMatch()!, tick: 800, playbackSpeed: 4 };
+    const incoming = { ...saved, clubName: 'Imported FC', ...(hasMatch ? { nrlLiveMatch: incomingMatch } : {}) };
+    const expectedMatch = hasMatch ? JSON.stringify(incomingMatch) : undefined;
+    const checkpoint = bus.on('match:save-progress', () => progress([], 61, []));
+    try {
+      expect((await importIntoSlotForPlayer(JSON.stringify(incoming), 1))?.clubName).toBe('Imported FC');
+      expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
+      expect(canWriteSlot(1, null)).toBe(true);
+
+      expect(progress([], 49, [])).toBe(false);
+      expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
+      page.doc.visibilityState = 'hidden';
+      page.fire('visibilitychange');
+      expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
+
+      const result: Events['match:finished']['result'] = {
+        homeScore: 12, awayScore: 6, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
+        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+      };
+      const outgoing = getState();
+      bus.emit('match:finished', { fixture: watched.fixture, result });
+      expect(getState()).toBe(outgoing);
+      expect(playerMatchPending()).toBe(false);
+      expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
+      page.fire('pagehide', { isTrusted: true });
+      expect(canWriteSlot(1, null)).toBe(false);
+      expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
+      expect(load()?.clubName).toBe('Imported FC');
+    } finally { checkpoint(); }
+  });
+
+  it('keeps the watched match writable after refusal, rollback and import into another slot', async () => {
+    shareLocalStorage();
+    const page = fakePage();
+    off = enableAutosave({ doc: page.doc, win: page.win });
+    loadLeagueMatchWeek();
+    const progress = watchLeagueMatch().live.onProgress!;
+    expect(progress([], 25, [])).toBe(true);
+    const original = store.get(slotKey(1))!;
+    const originalMatch = store.get(liveMatchKey(1));
+    const incoming = JSON.stringify({ ...JSON.parse(original), clubName: 'Imported FC' });
+    expect(await importIntoSlotForPlayer('{invalid', 1)).toBeNull();
+    const setItem = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === slotKey(1)) throw new Error('quota');
+      setItem(key, value);
+    };
+    expect(await importIntoSlotForPlayer(incoming, 1)).toBeNull();
+    storage.setItem = setItem;
+    expect(store.get(slotKey(1))).toBe(original);
+    expect(store.get(liveMatchKey(1))).toBe(originalMatch);
+
+    expect((await importIntoSlotForPlayer(incoming, 2))?.clubName).toBe('Imported FC');
+    expect(progress([], 49, [])).toBe(true);
+    const checkpoint = bus.on('match:save-progress', () => expect(progress([], 61, [])).toBe(true));
+    try { page.fire('pagehide'); }
+    finally { checkpoint(); }
+    expect(readLiveMatch()?.tick).toBe(61);
+    expect(store.get(liveMatchKey(2))).toBeUndefined();
   });
 
   it('exports the week-start save and the match, not the half-ticked week', () => {
