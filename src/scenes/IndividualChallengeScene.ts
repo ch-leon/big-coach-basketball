@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { drawText } from '../art/match/font';
 import { drawSpectator } from '../art/match/crowd';
+import { FAN_PX, FANS } from '../art/match/fans';
 import { resolveKits } from '../art/match/kitClash';
 import { drawPlayerShadow } from '../art/match/props';
 import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X } from '../art/prototype/contact';
@@ -183,9 +184,9 @@ export class IndividualChallengeScene extends Phaser.Scene {
       const x = i * 16 - 130 + (i % 4);
       const y = 52 - (i % 3);
       const shirt = shirts[i % shirts.length]!;
-      const idle = art.texture('duel-fan-' + i, drawSpectator(shirt, i % 6, 'front', i % 5 === 0 ? 2 : 0));
-      const cheer = art.texture('duel-cheer-' + i, drawSpectator(shirt, i % 6, 'front', i % 3 === 0 ? 5 : 1));
-      return { sprite: this.add.image(x, y, idle).setOrigin(.5, 1).setDepth(-99_900), idle, cheer, y };
+      const idle = art.texture('duel-fan-' + i, drawSpectator(shirt, i % FANS.length, 'front', i % 5 === 0 ? 2 : 0));
+      const cheer = art.texture('duel-cheer-' + i, drawSpectator(shirt, i % FANS.length, 'front', i % 3 === 0 ? 5 : 1));
+      return { sprite: this.add.image(x, y, idle).setOrigin(.5, 1).setScale(1 / FAN_PX).setDepth(-99_900), idle, cheer, y };
     });
     rect(mix(grass, 0x273d36, .45), -1200, 53, 2600, 650);
     rect(grass, -1200, 57, 2600, 51);

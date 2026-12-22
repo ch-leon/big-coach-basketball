@@ -76,8 +76,10 @@ describe('the next fixture painted ahead (N10.5)', () => {
     const art = await fixtureArtFor(offsetX, kitsA);
     const here = paintFixtureArt(offsetX, kitsA);
     expect(art.bg.every((c, i) => sameBytes(c.buf.data, here.bg[i]!.buf.data))).toBe(true);
-    expect(sameBytes(art.crowd.buf.data, here.crowd.buf.data)).toBe(true);
-    expect(art.crowd.frames).toEqual(here.crowd.frames);
+    for (const view of ['front', 'back'] as const) {
+      expect(sameBytes(art.crowd[view].buf.data, here.crowd[view].buf.data)).toBe(true);
+      expect(art.crowd[view].frames).toEqual(here.crowd[view].frames);
+    }
   }, 30_000);
 
   it('a different opponent paints again, after the first, on the same worker', async () => {
