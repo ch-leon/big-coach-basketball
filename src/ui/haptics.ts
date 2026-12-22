@@ -67,7 +67,9 @@ export function hapticsAvailable(): boolean {
   }
 }
 
-let enabled = true;
+// Off until main.ts hands over the save's setting (wireHaptics), so the title screen, which is up
+// before then, never buzzes against a saved Vibration off.
+let enabled = false;
 
 /** Settings ▸ Vibration: on unless the save says off (absent in every save from before it). */
 export function setHapticsEnabled(saved: unknown): void {

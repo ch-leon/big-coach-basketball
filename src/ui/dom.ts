@@ -1640,7 +1640,8 @@ body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100
    as one move. Opacity only, from part-way: no box moves and nothing waits for it. Under reduced
    motion it stays a cut. :where() so a part with an entrance of its own keeps it. */
 @media (prefers-reduced-motion: no-preference) {
-  :where(.nrl-screen-region[data-settle] > :not(.nrl-screen-head, .nrl-modal), .nrl-screen-region[data-settle] > .nrl-modal > .nrl-modal-scroll) {
+  :where(.nrl-screen-region[data-settle] > :not(.nrl-screen-head, .nrl-modal), .nrl-screen-region[data-settle] > .nrl-modal > .nrl-modal-scroll > :not(.nrl-screen-head, .nrl-news-head, .nrl-kit-head, :has(> :is(.nrl-screen-head, .nrl-news-head, .nrl-kit-head))),
+    .nrl-screen-region[data-settle] > .nrl-modal > .nrl-modal-scroll > :has(> :is(.nrl-screen-head, .nrl-news-head, .nrl-kit-head)) > :not(.nrl-screen-head, .nrl-news-head, .nrl-kit-head)) {
     animation: nrl-settle var(--nrl-dur-fast) var(--nrl-ease-out);
   }
 }

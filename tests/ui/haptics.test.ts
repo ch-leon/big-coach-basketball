@@ -213,6 +213,10 @@ describe('listenForHaptics(): one capturing listener', () => {
     expect(added).toHaveLength(1);
     expect(added[0]).toMatchObject({ type: 'click', opts: { capture: true, passive: true } });
     const target = new Fake('button', 'nrl-pcard');
+    // Before the save's setting is handed over (the title screen), nothing buzzes.
+    added[0]!.fn({ target, detail: 1, pointerType: 'touch' });
+    expect(nav.calls).toHaveLength(0);
+    fresh.setHapticsEnabled(undefined);
     added[0]!.fn({ target, detail: 1, pointerType: 'touch' });
     added[0]!.fn({ target, detail: 1 }); // a browser whose click carries no pointerType
     expect(nav.calls).toHaveLength(2);
