@@ -57,6 +57,13 @@ gather round the scorer to do it, each on his own.
   reactions from player identity and try time. No extra RNG, invented chest-bump
   partner or opponent celebration is introduced: `chestBump` stays drawn but
   unpicked, as it needs a partner. The holder keeps the only rendered ball.
+- The scorer's reaction has a twin for each of those four (#1615, `tryCheer.ts`):
+  fist pump or flex, point or cupped ear, arms up or jet ski, knee slide or bow.
+  The same hash of who and try time picks the base action (unchanged, so the
+  original renderer draws what it always did) and, from its next bit, the twin,
+  which the match art draws. Twins keep both boots planted and the oval tucked,
+  are drawn in the scorer's own frame and mirrored whole for either end, and in
+  reduced motion hold the jet ski's chop and the ear's nod still.
 
 ## Snapshot contract and compatibility
 

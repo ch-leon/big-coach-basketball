@@ -66,7 +66,7 @@ export function matchCast(sheets: Record<Side, TeamSheet>, club?: ClubCast) {
 export function frameKey(person: Uniform, p: PitchPicture, half: number, size: Size) {
   return person.tag + JSON.stringify([size, p.who, p.action, p.frame, p.strideFrame, p.facing, p.left,
     p.possession, p.movement, p.tired, p.lookUp, p.teeFlip, half, p.turn, p.release?.x, p.release?.y,
-    p.blink, p.breathe, p.stand, p.jump, p.stop, p.jink, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.scoreEntry, p.reducedDive, p.showBall, p.sole?.[0], p.sole?.[1]]);
+    p.blink, p.breathe, p.stand, p.jump, p.stop, p.jink, p.lowEscape, p.followThrough, p.restartKick, p.kickLanding, p.runUp, p.scoreAge, p.scoreEntry, p.reducedDive, p.cheer, p.showBall, p.sole?.[0], p.sole?.[1]]);
 }
 
 export function hand(person: Uniform, p: PitchPicture, half: number) {
@@ -91,7 +91,7 @@ export function drawFrame(person: Uniform, p: PitchPicture, half: number, size: 
   const mirrorPrint = p.facing === 'back' && p.left;
   const pose = matchPose(person.look, p, half);
   // Keep the card expression between reactions, including on a direct seek.
-  if (isCheer(p.action) || p.action === 'chestBump') pose.mouth = 'smile';
+  if (isCheer(p.action) || p.action === 'chestBump') pose.mouth = p.cheer === 'cupEar' ? 'parted' : 'smile';
   else if (p.action === 'handsOnHead' || p.action === 'call') pose.mouth = 'parted';
   else if (p.action === 'armsFolded' || p.action === 'handsOnHips') pose.mouth = 'closed';
   const { pixels } = drawCarry(person.look, {
