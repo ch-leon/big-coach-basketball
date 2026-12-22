@@ -83,6 +83,7 @@ import { trackedMiniMissionView } from './ui/miniMission';
 import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
+import { wireHaptics } from './ui/haptics';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
@@ -334,6 +335,7 @@ async function boot(): Promise<void> {
   const syncTextSize = textSizeSync();
   syncTextSize(getState().settings);
   bus.on('state:changed', (s) => syncTextSize(s.settings));
+  wireHaptics(bus, getState().settings);
   window.removeEventListener('pagehide', leaveTitle);
   window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
