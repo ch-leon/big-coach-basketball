@@ -16,7 +16,7 @@ import { sponsorProgressLine, sponsorResultLine } from '../systems/sponsorDeals'
 // screen and the tutorial. The Settings popup can switch it off
 // (settings.weekSummary; absent = on). No Phaser.
 
-import { coachLine, summaryRemark } from './coachVoice';
+import { coachLine, summaryRemark, summaryRemarkKey, SUMMARY_MOODS } from './coachVoice';
 import { coachSays, type CoachSuggestion } from './coachSays';
 import { ROTATE_ON_CLASS } from './orientation';
 import { pendingDecisionCount } from './decisions';
@@ -384,7 +384,7 @@ export function openWeekSummary(v: WeekSummary, opts: { onAdvance: () => void; c
   const content = el('div', { class: 'nrl-summary', attrs: { 'data-week-summary': '', 'aria-label': `${v.title} summary` } },
     el('div', { class: 'nrl-summary-head' },
       el('h2', { text: v.title }),
-      coachLine(opts.coach?.screen ? opts.coach.text : summaryRemark(v))),
+      opts.coach?.screen ? coachLine(opts.coach.text, { mood: opts.coach.mood }) : coachLine(summaryRemark(v), { mood: SUMMARY_MOODS[summaryRemarkKey(v)] })),
     cols,
     ...(v.newCardPicks && opts.onPick ? [el('div', { class: 'nrl-summary-pick' },
       el('p', { text: v.newCardPicks === 1 ? 'New card pick' : `${v.newCardPicks} new card picks` }),

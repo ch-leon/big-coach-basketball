@@ -208,6 +208,36 @@ describe('resolveEvent', () => {
     expect(lvl).toBe(Math.min(3, before + 2));
   });
 
+  it('still grants a trait when an earlier effect in the same choice fails, and skips only a conflicting trait (#1536)', () => {
+    const s = fresh();
+    const who = s.squad[0]!;
+    const level = (st: GameState) => traitLevel(st.squad.find((p) => p.id === who.id)!.traits, 'workhorse');
+    const ctx = { cardId: 'x', reason: 'x', subjectId: who.id, now: 1 };
+    const effects: EventEffect[] = [{ kind: 'signSubject' }, { kind: 'playerTrait', trait: 'workhorse' }];
+
+    // The signing falls through (no quoted fee); the trait still lands and the failure is kept.
+    const earlier = applyEffects(s, effects, ctx);
+    expect(earlier.failed).toBe('the offer has no quoted transfer fee');
+    expect(level(earlier.state)).toBe(Math.min(3, level(s) + 1));
+
+    // A lesson in this trait blocks the trait step itself.
+    const lesson = { ...s, miniMissions: { ...s.miniMissions, active: { terms: {
+      kind: 'veteranMentor', skill: 'workhorse', people: [{ id: 'teacher' }, { id: who.id }],
+    } } } } as unknown as GameState;
+    const taught = applyEffects(lesson, [{ kind: 'playerTrait', trait: 'workhorse' }], ctx);
+    expect(taught.failed).toMatch(/Already learning/);
+    expect(level(taught.state)).toBe(level(s));
+
+    // So does a trait exchanged in Earn the jumper back; the earlier failure is reported first.
+    const swapped = { ...s, miniMissions: { ...s.miniMissions,
+      exchanges: [{ player: { id: who.id }, from: 'workhorse' }] } } as unknown as GameState;
+    const both = applyEffects(swapped, effects, ctx);
+    expect(both.failed).toBe('the offer has no quoted transfer fee');
+    expect(level(both.state)).toBe(level(s));
+    expect(applyEffects(swapped, [{ kind: 'playerTrait', trait: 'workhorse' }], ctx).failed)
+      .toBe('This trait was exchanged in Earn the jumper back.');
+  });
+
   it('checks cash and subject availability when accepting a paid choice, while keeping the cheaper answer open', () => {
     const base = fresh();
     const who = base.squad[0]!;

@@ -134,6 +134,8 @@ export interface Events {
   'ui:openScreen': { id: string };
   'ui:notify': {
     from?: 'coach';
+    /** `from` the coach: his face in the inbox, where `kind` doesn't already say it (#1726). */
+    mood?: 'pleased' | 'worried';
     text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;

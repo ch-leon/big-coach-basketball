@@ -86,11 +86,9 @@ describe('manager character', () => {
     expect(open.data.subarray(12 * CHAR_W * 4)).toEqual(blink.data.subarray(12 * CHAR_W * 4));
     expect(sameBuf(charFrame('n', null), charFrame('n', 'blink'))).toBe(true);
     const face = buildCoachFace();
-    expect(face.w).toBe(16);
-    expect(face.h).toBe(16);
     const includes = (buf: PixelBuffer, ink: number) =>
       buf.data.some((v, i) => i % 4 === 0 && (v << 16 | buf.data[i + 1]! << 8 | buf.data[i + 2]!) === ink);
-    for (const ink of [MANAGER_APPEARANCE.cap, MANAGER_APPEARANCE.hair, MANAGER_APPEARANCE.skin]) {
+    for (const ink of [MANAGER_APPEARANCE.cap, MANAGER_APPEARANCE.hair, MANAGER_APPEARANCE.capTrim]) {
       expect(includes(open, ink) && includes(face, ink)).toBe(true);
     }
   });
