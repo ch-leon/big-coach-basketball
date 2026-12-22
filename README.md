@@ -32,6 +32,23 @@ GitHub Pages and to the dev site (https://nrl-sim-dev.pages.dev) automatically; 
 a release: [docs/deployment.md](docs/deployment.md). Architecture notes live in `docs/ARCHITECTURE.md`
 and feature specs in `docs/specs/`.
 
+### Starting a fresh Codex Cloud chat
+
+Even when `HEAD` and `origin/main` match, both can be behind GitHub. Paste this
+before your task in a new chat. See [AGENTS.md](AGENTS.md) for the full workflow.
+
+```text
+Check git status first. If there are uncommitted changes or untracked files,
+leave them untouched and ask before continuing. Resume ongoing work on its
+agreed branch. For a review, use the exact PR, branch or commit I named.
+
+For a new change in a clean checkout, run git fetch origin main and verify
+that origin/main matches FETCH_HEAD. If the fetch fails or the commits differ,
+stop and tell me why. Create a new branch from the verified origin/main.
+Read AGENTS.md and docs/hub/README.md. Use Node 22.12 or later in the 22.x
+series and run npm ci if dependencies are missing or outdated.
+```
+
 ## Progression report
 
 Run `npm run qa:progression -- --seed 541 --out e2e-output/progression` to compare
