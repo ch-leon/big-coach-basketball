@@ -122,7 +122,7 @@ export function facialHair(b: PixelBuffer, a: ChibiLook, c: Colour, side: boolea
 
 export function finishHead(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Facing) {
   if (a.reference) return;
-  const { g, f, l, r } = tools(b);
+  const { g, f, l } = tools(b);
   const rear = facing === 'back';
   const side = facing === 'side';
   if (a.head === 'braids') {
@@ -134,18 +134,9 @@ export function finishHead(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Faci
     if (a.hairTie !== undefined) {
       const tie = dye(a.hairTie);
       if (rear) {
-        for (const [x, y] of [
-          [9, 38],
-          [15, 43],
-          [22, 46],
-          [27, 45],
-          [34, 46],
-          [38, 40],
-        ]) {
-          r(tie[0], x - 1, y, 4, 3);
-          r(tie[2], x - 1, y, 4, 2);
-          r(tie[4], x, y, 2);
-        }
+        // One tie on the end of the outside braid. In the middle it reads as a mouth.
+        g(tie[2], tie[0], 7, 48, 13, 48, 13, 52, 8, 52);
+        l(tie[4], 9, 49, 11, 49);
       } else {
         g(tie[2], tie[0], 3, 27, 9, 25, 10, 28, 4, 30);
         l(tie[4], 5, 27, 8, 26);

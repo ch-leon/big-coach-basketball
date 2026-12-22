@@ -4,11 +4,13 @@ import type { Facing } from '../../../art/prototype/player';
 import type { ChibiLook } from './identity';
 import { jawTools, drawBrows, finishHead, facialHair, capColours } from './features';
 import { PixelBuffer, tools, ink, chalk, cloth, mix, studyBand, type Colour } from './ink';
+import { rearColour } from './rearHair';
 import { otherHair, profile, rear, rearCap } from './turns';
 
-export function head(look: ChibiLook, col: Colour, facing: Facing = 'front', sway = 0, blink = false, brace = false, mouth?: Mouth): PixelBuffer {
+export function head(look: ChibiLook, colour: Colour, facing: Facing = 'front', sway = 0, blink = false, brace = false, mouth?: Mouth): PixelBuffer {
   const b = new PixelBuffer(60, 64);
   const a: ChibiLook = look.headwear?.kind === 'cap' ? { ...look, head: 'headgear' } : look;
+  const col = facing === 'back' && !a.reference ? rearColour(colour) : colour;
   const resting = mouth ?? (a.reference || brace ? undefined : a.restingMouth);
   if (facing === 'front') front(b, a, col, blink, brace, a.reference ? 0 : sway, resting);
   else if (facing === 'side') profile(b, a, col, blink, resting, brace);
@@ -282,11 +284,12 @@ function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, facing: 
           [23, 41, 5], [28, 34, 6], [36, 35, 6], [40, 31, 4], [30, 43, 4]]
         : [[13, 27, 4], [21, 23, 4], [30, 21, 4], [38, 21, 4], [side ? 51 : 47, 22, 4]]),
     ];
+    const coil = back ? mix(brown, base, 0.62) : brown;
     for (const [x, y, radius] of coils) {
       oval(d, x, y, radius, radius - 1);
-      oval(brown, x, y - 1, radius - 1, radius - 2);
-      l(base, x - radius + 2, y - 1, x - 1, y - radius + 2, x + 2, y - radius + 2, x + 3, y - 1);
-      l(light, x - 1, y - radius + 2, x + 1, y - radius + 2);
+      oval(coil, x, y - 1, radius - 1, radius - 2);
+      l(back ? light : base, x - radius + 2, y - 1, x - 1, y - radius + 2, x + 2, y - radius + 2, x + 3, y - 1);
+      l(back ? tip : light, x - 1, y - radius + 2, x + 1, y - radius + 2);
       if (radius > 4) r(d, x + 1, y + 1);
     }
   } else if (short) {

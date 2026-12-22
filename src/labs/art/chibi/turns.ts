@@ -2,6 +2,7 @@ import type { ChibiLook } from './identity';
 import type { Facing } from '../../../art/prototype/player';
 import { drawBrows, facialHair, capColours, jawTools } from './features';
 import { type Colour, PixelBuffer, ink, chalk, cloth, tools, mix } from './ink';
+import { hasRearCut, isWholeRearCut, rearHair, rearScalp } from './rearHair';
 
 export function otherHair(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number, facing: Facing) {
   const { f, g, l, r } = tools(b);
@@ -10,30 +11,19 @@ export function otherHair(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number,
   const style = a.head;
   if (['mullet', 'headgear', 'curls', 'braids'].includes(style)) return false;
   const rearView = facing === 'back';
+  if (rearView && isWholeRearCut(a)) return true;
   if (!a.reference && style === 'short') {
-    if (rearView) {
-      g(lo, edge, 4, 27, 5, 17, 10, 11, 18, 7, 30, 5, 42, 7, 50, 13, 53, 23, 48, 32, 43, 34, 40, 42,
-        33, 47, 26, 49, 18, 47, 12, 43, 6, 35);
-      f(mid, 8, 20, 17, 11, 31, 7, 43, 11, 49, 17, 46, 21, 36, 15, 24, 16, 15, 23, 11, 31);
-      l(hi, 11, 18, 17, 13, 25, 10);
-      l(hi, 18, 21, 26, 16, 34, 15, 41, 18);
-      l(mid, 10, 29, 16, 26, 22, 25);
-      l(mid, 15, 36, 20, 31, 29, 27, 38, 27);
-      l(mid, 22, 42, 27, 37, 35, 34, 40, 32);
-      l(edge, 22, 46, 27, 47, 34, 44, 38, 40);
-    } else {
-      // The raised part and stepped fringe follow the same sweep in both turns.
-      const quiff = facing === 'side' ? 3 : 0;
-      g(lo, edge, 4, 29, 4, 20, 8, 14, 17, 10, 25, 5, 35, 4, 44 + quiff, 2, 43 + quiff, 6, 50, 5, 49, 10,
-        54, 12, 52, 19, 49, 23, 43, 21, 36, 20, 29, 23, 24, 25, 25, 21, 18, 23, 14, 29, 13, 34, 9, 33);
-      f(mid, 7, 20, 12, 15, 24, 10, 34, 6, 43 + quiff, 5, 39, 9, 48, 8, 51, 12, 47, 16, 38, 14, 29, 15,
-        19, 20, 14, 21, 17, 17);
-      f(hi, 20, 14, 29, 9, 38, 7, 35, 10, 44, 9, 40, 12, 31, 12);
-      l(tip, 28, 9, 34, 7, 39, 6);
-      l(mid, 6, 27, 10, 24, 16, 22);
-      l(mid, 25, 21, 31, 18, 38, 17, 47, 19);
-      l(edge, 12, 29, 14, 26, 21, 24);
-    }
+    // The raised part and stepped fringe follow the same sweep in both turns.
+    const quiff = facing === 'side' ? 3 : 0;
+    g(lo, edge, 4, 29, 4, 20, 8, 14, 17, 10, 25, 5, 35, 4, 44 + quiff, 2, 43 + quiff, 6, 50, 5, 49, 10,
+      54, 12, 52, 19, 49, 23, 43, 21, 36, 20, 29, 23, 24, 25, 25, 21, 18, 23, 14, 29, 13, 34, 9, 33);
+    f(mid, 7, 20, 12, 15, 24, 10, 34, 6, 43 + quiff, 5, 39, 9, 48, 8, 51, 12, 47, 16, 38, 14, 29, 15,
+      19, 20, 14, 21, 17, 17);
+    f(hi, 20, 14, 29, 9, 38, 7, 35, 10, 44, 9, 40, 12, 31, 12);
+    l(tip, 28, 9, 34, 7, 39, 6);
+    l(mid, 6, 27, 10, 24, 16, 22);
+    l(mid, 25, 21, 31, 18, 38, 17, 47, 19);
+    l(edge, 12, 29, 14, 26, 21, 24);
     return true;
   }
   if (!a.reference && style === 'flatTop') {
@@ -42,15 +32,7 @@ export function otherHair(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number,
     f(mid, 6, 12, 8, 7, 18, 5, 35, 5, 46, 6, 50, 9, 49, 13, 39, 12, 27, 12, 15, 13, 9, 17);
     l(hi, 9, 8, 18, 6, 34, 6, 46, 7);
     l(tip, 12, 7, 18, 6, 26, 6);
-    if (rearView) {
-      f(lo, 7, 17, 27, 15, 47, 17, 50, 23, 48, 29, 43, 34, 38, 42, 30, 46, 22, 47, 14, 43, 9, 36, 6, 28);
-      f(mix(m, lo, 0.88), 8, 29, 14, 35, 23, 39, 34, 38, 42, 34, 37, 43, 30, 46, 22, 46, 14, 42, 10, 36);
-      l(mid, 8, 24, 14, 28, 22, 30);
-      l(mid, 30, 30, 38, 28, 44, 24);
-      l(edge, 14, 42, 22, 46, 34, 44, 40, 39);
-    } else {
-      f(mix(m, lo, 0.88), 7, 22, 12, 18, 25, 16, 39, 15, 50, 17, 50, 22, 40, 20, 26, 20, 15, 23, 9, 30, 7, 28);
-    }
+    f(mix(m, lo, 0.88), 7, 22, 12, 18, 25, 16, 39, 15, 50, 17, 50, 22, 40, 20, 26, 20, 15, 23, 9, 30, 7, 28);
     for (const [x, y] of [[10, 20], [13, 19], [17, 20], [21, 18], [25, 17], [29, 18], [34, 17], [38, 18], [43, 17], [47, 19]])
       r(edge, x, y);
     return true;
@@ -233,33 +215,29 @@ export function rear(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number) {
   const { g, f, l, r } = jawTools(b, a, 'back');
   const [d, s, m, h, u] = c.skin,
     [ed, lo, mid, hi] = c.hair;
-  const bare = a.head === 'bald',
-    faded = ['buzz', 'mohawk'].includes(a.head);
-  const shadow = bare ? s : faded ? mix(m, ed, 0.59) : ed;
-  const base = bare ? m : faded ? mix(s, lo, 0.57) : lo;
-  const raised = bare ? h : faded ? mix(s, mid, 0.48) : mid;
-  g(shadow, ink, 5, 23, 12, 15, 33, 10, 47, 15, 51, 21, 53, 38, 50, 47, 39, 54, 34, 59, 22, 58, 12, 51, 6, 42, 4, 33);
-  f(base, 6, 26, 12, 16, 30, 13, 45, 15, 50, 25, 49, 34, 45, 37, 43, 47, 34, 54, 20, 53, 11, 46, 6, 35);
-  f(raised, 8, 22, 16, 15, 37, 15, 47, 19, 46, 27, 38, 23, 24, 26, 13, 35, 10, 31);
-  if (!bare && !faded) {
-    l(mid, 8, 31, 14, 35, 17, 43);
-    l(mid, 20, 34, 27, 29, 33, 30);
-    l(mid, 30, 42, 41, 32);
-    l(ed, 14, 39, 21, 47, 31, 51);
-    l(ed, 28, 49, 34, 44, 38, 44);
-    l(hi, 11, 25, 15, 24);
-    l(hi, 22, 24, 28, 22);
-  }
-  f(s, 17, 52, 26, 54, 36, 52, 41, 48, 46, 48, 39, 55, 34, 58, 25, 58, 21, 56);
-  f(m, 29, 55, 36, 53, 41, 49, 44, 49, 37, 55, 33, 57, 27, 57);
-  if (!a.reference && a.head === 'buzz') {
-    // Small, broken steps soften the fade before it reaches the bare nape.
-    f(mix(s, lo, 0.25), 12, 39, 17, 43, 25, 46, 35, 45, 43, 40, 43, 46, 37, 52, 27, 54, 19, 51, 14, 47);
-    l(mix(s, ed, 0.37), 16, 45, 20, 47, 23, 48);
-    l(mix(s, ed, 0.37), 27, 48, 31, 48, 36, 46);
-    for (const [x, y] of [[12, 35], [15, 37], [17, 40], [19, 36], [22, 42], [23, 38], [26, 44], [27, 40],
-      [30, 42], [33, 45], [35, 41], [38, 42], [40, 37], [42, 39]])
-      r(shadow, x, y);
+  if (hasRearCut(a)) {
+    rearScalp(b, a, c);
+    rearHair(b, a, c, sway);
+  } else {
+    const bare = a.head === 'bald',
+      faded = ['buzz', 'mohawk'].includes(a.head);
+    const shadow = bare ? s : faded ? mix(m, ed, 0.59) : ed;
+    const base = bare ? m : faded ? mix(s, lo, 0.57) : lo;
+    const raised = bare ? h : faded ? mix(s, mid, 0.48) : mid;
+    g(shadow, ink, 5, 23, 12, 15, 33, 10, 47, 15, 51, 21, 53, 38, 50, 47, 39, 54, 34, 59, 22, 58, 12, 51, 6, 42, 4, 33);
+    f(base, 6, 26, 12, 16, 30, 13, 45, 15, 50, 25, 49, 34, 45, 37, 43, 47, 34, 54, 20, 53, 11, 46, 6, 35);
+    f(raised, 8, 22, 16, 15, 37, 15, 47, 19, 46, 27, 38, 23, 24, 26, 13, 35, 10, 31);
+    if (!bare && !faded) {
+      l(mid, 8, 31, 14, 35, 17, 43);
+      l(mid, 20, 34, 27, 29, 33, 30);
+      l(mid, 30, 42, 41, 32);
+      l(ed, 14, 39, 21, 47, 31, 51);
+      l(ed, 28, 49, 34, 44, 38, 44);
+      l(hi, 11, 25, 15, 24);
+      l(hi, 22, 24, 28, 22);
+    }
+    f(s, 17, 52, 26, 54, 36, 52, 41, 48, 46, 48, 39, 55, 34, 58, 25, 58, 21, 56);
+    f(m, 29, 55, 36, 53, 41, 49, 44, 49, 37, 55, 33, 57, 27, 57);
   }
   // The near ear hides most of the cheek on this turn. Leave the sideburn
   // and the outside edge of the jaw visible just below it.
@@ -291,7 +269,7 @@ export function rear(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number) {
     l(hi, 27, 42, 27, 46, 31 + drift, 50);
     l(ed, 22, 39, 21, 44, 22 + drift, 50, 20 + drift, 53);
     l(ed, 33, 37, 33, 42, 37 + drift, 48);
-  } else if (a.head === 'mullet' || a.head === 'braids') {
+  } else if (a.reference && (a.head === 'mullet' || a.head === 'braids')) {
     const fall = a.head === 'braids' ? 0 : 3;
     f(lo, 7, 29, 16, 28, 42, 28, 43, 36, 40, 43, 44, 50, 40, 49, 36, 54 + fall, 34, 51, 27, 55 + fall, 18, 54,
       12, 49, 9, 42, 6, 36);
