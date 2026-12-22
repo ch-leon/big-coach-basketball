@@ -225,10 +225,16 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A player page over Recruit: the dock comes back and the sign bar waits underneath (Sign is on the page's Deal tab). */
 #ui-root:has(> .nrl-dialog-region) > .nrl-recruit-cards .nrl-recruit-signbar { display: none; }
 @media (max-height: 340px) { .nrl-recruit-signbar { bottom: max(6px, var(--nrl-safe-b)); min-height: 52px; } }
+/* The words and the amounts: loose in the bar, so they wrap with its buttons; a box of their own beside the rail. */
+.nrl-recruit-signbar-info { display: contents; }
 /* A phone on its side (#1633): the rail stays, and the sign bar is the sheet's own foot, under the
-   cards rather than over them, however many rows it wraps to. */
+   cards rather than over them. Its share of the sheet is capped, so its text wraps and scrolls on the
+   left while Player page and Sign keep their place on the right, whole however long the lines are (#1744). */
 @media ${RAIL_QUERY} {
-  .nrl-recruit-signbar { position: static; flex: 0 0 auto; max-width: none; min-height: 52px; max-height: 32%; overflow-y: auto; margin: 6px 0 0; }
+  .nrl-recruit-signbar { position: static; flex: 0 0 auto; flex-wrap: nowrap; max-width: none; min-height: 52px; max-height: max(52px, 32%); overflow: hidden; margin: 6px 0 0; }
+  .nrl-recruit-signbar-info { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; align-content: safe center; gap: inherit; flex: 1 1 0; align-self: stretch; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; --nrl-scroll-fade: 14px; }
+  /* What he costs comes first, so it is on show before the words wrap or scroll. */
+  .nrl-recruit-signbar-deal { order: 1; }
   #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap { opacity: 1; visibility: visible; }
   #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap * { pointer-events: auto; }
 }
@@ -242,6 +248,13 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-amount-under { font-size: 0.6875rem; color: var(--nrl-muted); }
 .nrl-recruit-signbar-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: auto; }
 .nrl-recruit-signbar-actions .nrl-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 14px; }
+@media ${RAIL_QUERY} {
+  .nrl-recruit-amount { padding: 0 12px 0 0; border-left: 0; border-right: 1px solid var(--nrl-line); }
+  .nrl-recruit-amount-under { max-width: 8rem; } /* "cap room after $158,900" on one line */
+  .nrl-recruit-signbar-actions { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; }
+  /* A refusal ("OVER CAP · $500 short of room") wraps in its button rather than squeeze the words out. */
+  .nrl-recruit-signbar-actions .nrl-recruit-sign { max-width: 11rem; padding-block: 4px; white-space: normal; }
+}
 @media ${RAIL_QUERY} and (max-width: 740px) {
   .nrl-recruit-signbar { gap: 4px 6px; padding-inline: 6px; }
   .nrl-recruit-signbar-deal { flex-basis: 7rem; }
@@ -435,6 +448,8 @@ export function openRecruitScreen(): void {
   const catalog = el('div', { class: 'nrl-recruit-browser' });
   const signBar = el('div', { class: 'nrl-recruit-signbar', attrs: { role: 'group', 'aria-label': 'Selected free agent' } });
   signBar.hidden = true;
+  const signInfo = el('div', { class: 'nrl-recruit-signbar-info' });
+  hintScroll(signInfo); // beside the rail long lines scroll in it, and its foot fades while there is more (#1744)
   const layoutSwitch = cardsListSwitch({
     pref: recruitLayoutPref, current: layout, label: 'Recruit view', dataAttr: 'data-recruit-layout', class: 'nrl-recruit-layout',
     onPick: (id) => {
@@ -811,16 +826,20 @@ export function openRecruitScreen(): void {
               el('strong', { class: 'nrl-num', text: value }),
               ...(under ? [el('span', { class: 'nrl-recruit-amount-under', text: under })] : []));
           const roomAfter = cap - committed - salary;
-          signBar.replaceChildren(
+          signInfo.replaceChildren(
             el('div', { class: 'nrl-recruit-signbar-deal', attrs: { 'aria-live': 'polite' } },
               el('div', { class: 'nrl-recruit-signbar-name', text: [agent.name, positionWord(agent.position), headline ? traitLabel(headline) : null].filter(Boolean).join(' · ') }),
               el('div', { class: 'nrl-recruit-signbar-fit', text: fitBarText(fit), attrs: { 'data-fit': fit.kind, 'data-signbar-fit': '' } })),
             amount('Fee · from cash', 'data-signbar-fee', fmtMoney(fee), discount),
             amount('Wage · on the cap', 'data-signbar-wage', fmtMoney(salary),
               roomAfter >= 0 ? `cap room after ${fmtMoney(roomAfter)}` : `${fmtMoney(-roomAfter)} over the cap`),
+          );
+          signBar.replaceChildren(
+            signInfo,
             el('div', { class: 'nrl-recruit-signbar-actions' }, button('Player page', openAgent, { class: 'nrl-btn-outline' }), sign),
           );
           signBar.hidden = false;
+          signInfo.scrollTop = 0; // the last man's place in it is not this one's
         };
         const card = cardFace({
           family: 'Squad', type: 'Player', title: agent.name,
