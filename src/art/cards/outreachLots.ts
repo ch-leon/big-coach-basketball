@@ -31,7 +31,8 @@ function kid(lot: Lot, kit: Kit, key: string, u: number, v: number, pose: Pose =
   const look = personLook('player', key, kit);
   const { facialHair: _shaved, ...face } = look.player!;
   const tall = figure({ ...look, player: { ...face, head: key.length % 2 ? 'ponytail' : 'short', beard: false } }, pose);
-  const cut = [15, 16, 19, 20, 21];
+  // Two torso rows and three leg rows of the 16x32 body, so the whole head stays.
+  const cut = [19, 20, 23, 24, 25];
   const small = new PixelBuffer(CHAR_W, CHAR_H - cut.length);
   let row = 0;
   for (let y = 0; y < CHAR_H; y++) {

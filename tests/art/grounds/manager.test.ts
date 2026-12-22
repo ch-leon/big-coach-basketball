@@ -9,6 +9,7 @@ import {
   CHAR_FOOT_Y,
 } from '../../../src/art/grounds/manager';
 import { PixelBuffer } from '../../../src/art/pixel';
+import { complexion } from '../../../src/labs/art/chibi/ink';
 import { buildCoachFace } from '../../../src/art/coachFace';
 import { MANAGER_APPEARANCE } from '../../../src/art/grounds/manager';
 
@@ -83,23 +84,27 @@ describe('manager character', () => {
     const open = charFrame('e', null);
     const blink = charFrame('e', 'blink');
     expect(sameBuf(open, blink)).toBe(false);
-    expect(open.data.subarray(12 * CHAR_W * 4)).toEqual(blink.data.subarray(12 * CHAR_W * 4));
+    expect(open.data.subarray(17 * CHAR_W * 4)).toEqual(blink.data.subarray(17 * CHAR_W * 4));
     expect(sameBuf(charFrame('n', null), charFrame('n', 'blink'))).toBe(true);
     const face = buildCoachFace();
     const includes = (buf: PixelBuffer, ink: number) =>
       buf.data.some((v, i) => i % 4 === 0 && (v << 16 | buf.data[i + 1]! << 8 | buf.data[i + 2]!) === ink);
-    for (const ink of [MANAGER_APPEARANCE.cap, MANAGER_APPEARANCE.hair, MANAGER_APPEARANCE.capTrim]) {
+    for (const ink of [MANAGER_APPEARANCE.cap, MANAGER_APPEARANCE.capTrim]) {
       expect(includes(open, ink) && includes(face, ink)).toBe(true);
     }
+    // The cap covers all but his temple, which takes a shade of the same grey.
+    expect(includes(face, MANAGER_APPEARANCE.hair)).toBe(true);
+    expect(complexion({ ...MANAGER_APPEARANCE, head: 'short' }).hair.some(ink => includes(open, ink))).toBe(true);
   });
 
   it('front views (e/s) show the face; back views (n/w) do not', () => {
-    // Count skin-ish pixels in the head rows: the face makes front views far richer.
-    const skin = (buf: PixelBuffer) => {
+    // Only a face has the bright whites of the eyes.
+    const eyes = (buf: PixelBuffer) => {
       let n = 0;
-      for (let y = 2; y < 12; y++) for (let x = 0; x < CHAR_W; x++) if (buf.get(x, y).color === 0xf7cfa6) n++;
+      for (let y = 7; y < 14; y++) for (let x = 0; x < CHAR_W; x++) if (buf.get(x, y).color === 0xfffef9) n++;
       return n;
     };
-    expect(skin(charFrame('e', null))).toBeGreaterThan(skin(charFrame('n', null)) + 15);
+    for (const d of ['e', 's'] as const) expect(eyes(charFrame(d, null))).toBeGreaterThan(2);
+    for (const d of ['n', 'w'] as const) expect(eyes(charFrame(d, null))).toBe(0);
   });
 });

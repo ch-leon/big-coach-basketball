@@ -3,8 +3,12 @@ import { GRID_W, GRID_H, TILE_W, TILE_H } from '../config';
 import { gridToScreen, screenToGrid, depth, inBounds } from '../world/iso';
 import { CameraController, fitZoom } from '../world/camera';
 import { WalkGrid, autoPaths, findPath, nearestWalkable, type PathNode } from '../world/path';
-import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
+import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, TRAINING_KIT, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
 import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, CLUB_STAND_DEPTH, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
+import { ballBagArt, eskyArt, hurdlesArt, tackleBagsArt } from '../art/grounds/trainingKit';
+import { openingFocus, openingZoom } from '../world/groundsView';
+import { screenDensity } from '../world/viewport';
+import { HUD_INSET_VAR, NAV_INSET_VAR, RAIL_INSET_VAR, publishInsets } from '../ui/dom';
 import { plotMarkerArt, stadiumMarkerArt } from '../art/grounds/markers';
 import { clearInitialGroundsArt, takeInitialGroundsFloor, uploadInitialGroundsTexture } from '../art/grounds/initialArt';
 import { entranceStamps, floorContext, floorStamps, FLOOR_HEIGHT, FLOOR_LEFT, FLOOR_TOP, FLOOR_WIDTH, paintFloorStamp } from '../art/grounds/floor';
@@ -22,6 +26,7 @@ import { bus } from '../core/events';
 import { openBuildScreen, openFacilityPopup, openStadiumPopup } from '../ui/screens/build';
 import { attachGroundsFx } from '../fx/particles';
 import { BuildFx } from '../world/buildFx';
+import { groundsMatchWeek } from '../world/groundsMatchWeek';
 import { SURROUND_KEY, SURROUND_SIZE } from '../art/grounds/tiles';
 import { CHAR_H, CHAR_FOOT_Y, facesCamera, idleFigureFrame } from '../art/grounds/figure';
 import { facilityOrigin } from '../art/grounds/facilities';
@@ -32,7 +37,7 @@ import {
   gateArch,
   SURROUND_DEPTH,
 } from '../art/grounds/decor';
-import { ROUGH } from '../art/grounds/palette';
+import { CLUB, ROUGH } from '../art/grounds/palette';
 import { leagueTitleRewards } from '../systems/leagueTitleRewards';
 import { GroundsLife } from './groundsLife';
 
@@ -241,12 +246,21 @@ export class GroundsScene extends Phaser.Scene {
     const top = this.cellToWorld(gx, gy);
     const centre = { x: top.x + ((fp.w - fp.h) * TILE_W) / 4, y: top.y + ((fp.w + fp.h) * TILE_H) / 4 };
     const view = cam.worldView;
-    // Keep clear of the placement bar on top and the dock along the bottom.
+    // Keep clear of the navigation down the side, the placement bar on top and the dock along the bottom.
+    const { rail } = this.hudInsets(cam.zoom);
     const mx = view.width * 0.15;
     const my = view.height * 0.25;
+    const left = view.x + Math.max(mx, rail + ((fp.w + fp.h) * TILE_W) / 4);
     const inside =
-      centre.x > view.x + mx && centre.x < view.right - mx && centre.y > view.y + my && centre.y < view.bottom - my;
-    if (!inside) cam.pan(centre.x, centre.y, 350, 'Sine.easeInOut');
+      centre.x > left && centre.x < view.right - mx && centre.y > view.y + my && centre.y < view.bottom - my;
+    if (!inside) cam.pan(centre.x - rail / 2, centre.y, 350, 'Sine.easeInOut');
+  }
+
+  /** What the HUD covers of each edge, in art px at `zoom` (ui/dom.ts publishes the sizes in CSS px). */
+  private hudInsets(zoom: number): { rail: number; hud: number; nav: number } {
+    const style = typeof document === 'undefined' ? undefined : document.documentElement?.style;
+    const art = (name: string) => (parseFloat(style?.getPropertyValue(name) ?? '') || 0) * screenDensity() / zoom;
+    return { rail: art(RAIL_INSET_VAR), hud: art(HUD_INSET_VAR), nav: art(NAV_INSET_VAR) };
   }
 
   /** Pick up a placed facility to move it (#78): the original fades until it lands. */
@@ -323,8 +337,9 @@ export class GroundsScene extends Phaser.Scene {
     this.walkGrid = new WalkGrid(GRID_W, GRID_H);
     this.walkGridFor = undefined;
 
+    // On the entrance path between the plots and the pitch, in view when the grounds open.
     const startGx = Math.floor(GRID_W / 2);
-    const startGy = GRID_H - 1;
+    const startGy = 14;
     this.charCell = { gx: startGx, gy: startGy };
     const w = this.cellToWorld(startGx, startGy);
     this.char = this.add.sprite(w.x, w.y + CHAR_FOOT_DY, 'char-idle-s');
@@ -564,6 +579,16 @@ export class GroundsScene extends Phaser.Scene {
       this.add.image(p.x - CLUB_POST_ANCHOR.x, p.y - CLUB_POST_ANCHOR.y, 'club-pitch-posts')
         .setOrigin(0).setDepth(depth(x, postY + 2, 1));
     }
+    const kitArt = {
+      bags: () => tackleBagsArt(CLUB.navy, CLUB.gold, CLUB.navyDark), balls: ballBagArt, esky: eskyArt, hurdles: hurdlesArt,
+    };
+    for (const { kind, x, y } of TRAINING_KIT) {
+      const key = `club-kit-${kind}`;
+      if (!this.textures.exists(key)) paintGroundsTexture(this, key, kitArt[kind]());
+      const p = this.cellToWorld(x, y);
+      const gear = this.add.image(p.x, p.y + TILE_H / 2 + 3, key);
+      gear.setOrigin(0.5, 1).setDepth(depth(x, y, 1));
+    }
     const mid = CLUB_PITCH.x + CLUB_PITCH.w / 2;
     const anchor = this.cellToWorld(mid, CLUB_PITCH.y);
     this.stand = this.add.image(anchor.x - CLUB_STAND_ANCHOR.x, anchor.y - CLUB_STAND_ANCHOR.y, '__WHITE')
@@ -575,7 +600,7 @@ export class GroundsScene extends Phaser.Scene {
   }
 
   /**
-   * Block exactly the tiles under facilities (moves and demolitions free tiles),
+   * Block the tiles under facilities (moves and demolitions free tiles) and training gear,
    * then step the manager out of any footprint and re-route a path that now
    * crosses one. Grounds life re-plans on the same state change (#78).
    */
@@ -588,7 +613,7 @@ export class GroundsScene extends Phaser.Scene {
 
     // A partially written grid must retry even if state reverts to the previous layout.
     this.walkGridFor = undefined;
-    const blocked = new Set<string>();
+    const blocked = new Set<string>(TRAINING_KIT.map(k => `${k.x},${k.y}`));
     for (const f of facilities) {
       for (const t of footprintTiles(FACILITY_CATALOG[f.defId], f.x, f.y)) blocked.add(`${t.x},${t.y}`);
     }
@@ -713,15 +738,26 @@ export class GroundsScene extends Phaser.Scene {
       fitView: true,
     });
 
-    // Open on the whole club before the player pans or zooms in.
     const cam = this.cameras.main;
     cam.setBackgroundColor(ROUGH.mid);
     const left = this.cellToWorld(0, GRID_H), right = this.cellToWorld(GRID_W, -3);
     const top = this.cellToWorld(0, -3), bottom = this.cellToWorld(GRID_W, GRID_H);
     const floor = fitZoom(cam, { width: maxX - minX, height: maxY - minY });
-    const zoom = Math.max(floor, Math.min(cam.width * 0.95 / (right.x - left.x), cam.height * 0.79 / (bottom.y - top.y)));
+    const whole = Math.min(cam.width * 0.95 / (right.x - left.x), cam.height * 0.79 / (bottom.y - top.y));
+    const zoom = openingZoom(whole, floor, screenDensity());
     cam.setZoom(zoom);
-    cam.centerOn((left.x + right.x) / 2, (top.y + bottom.y) / 2 + cam.height * 0.035 / zoom);
+
+    // Centre on what the coach should see first, in the part of the screen the HUD leaves clear.
+    // Back from a match, the HUD has only just reappeared.
+    publishInsets();
+    const { rail, hud, nav } = this.hudInsets(zoom);
+    const state = getState();
+    const focus = openingFocus(
+      { width: cam.width / zoom - rail, height: cam.height / zoom - hud - nav },
+      state.facilities.filter(f => f.defId !== 'grandstand'),
+      groundsMatchWeek(state).kind === 'away',
+    );
+    cam.centerOn(Math.round(focus.x + this.offsetX - rail / 2), Math.round(focus.y + (nav - hud) / 2));
   }
 
   /**

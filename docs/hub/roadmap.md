@@ -29,7 +29,7 @@ live gameplay change; work still open below has not shipped.
 
 - **League career only.** New clubs start a League career in Local. Classic saves are no longer loadable; one is overwritten when you start a League career in that slot ([#819](https://github.com/ch-leon/nrl-sim/issues/819)). Removing the Classic-only season code and moving the old test harnesses across is the follow-up.
 
-- **A ground that grows.** The Club tab shows the training pitch, fixed facility plots and four stadium tiers. The fixture changes what happens at Club, from supporters arriving to the away bus leaving and floodlights on for home finals. Home matches use the saved stadium level, Sponsor Board and Canteen, and the crowd fills with the gate. Away grounds follow the league, small in Local and full in the Premier League. [Match-day stadium PR](https://github.com/ch-leon/nrl-sim/pull/827)
+- **A ground that grows.** The Club tab shows the training pitch, fixed facility plots and four stadium tiers. On a phone the grounds open close in, on training or the away bus ([#1727](https://github.com/ch-leon/nrl-sim/issues/1727)). The fixture changes what happens at Club, from supporters arriving to the away bus leaving and floodlights on for home finals. Home matches use the saved stadium level, Sponsor Board and Canteen, and the crowd fills with the gate. Away grounds follow the league, small in Local and full in the Premier League. [Match-day stadium PR](https://github.com/ch-leon/nrl-sim/pull/827)
 
 - **Open-side shifts through hands.** A wide ruck can move the ball to the far winger through ordinary catches and passes. Cover, a missing link or a coach call ends it. Lab sign-off remains open. Ported from [draft PR #799](https://github.com/ch-leon/nrl-sim/pull/799).
 

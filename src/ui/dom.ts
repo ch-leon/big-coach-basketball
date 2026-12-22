@@ -436,6 +436,19 @@ export function dock(): DockParts {
   return dockParts;
 }
 
+/** Every size published into a CSS property, the dock's first: its rail narrows the strip. */
+const insetPublishers = new Set<() => void>();
+let publishDockInset: (() => void) | undefined;
+
+/**
+ * Publish those sizes now. The observers do it a frame or more after chrome comes back (a match
+ * has just ended), which is too late for a scene that frames its camera as it is created.
+ */
+export function publishInsets(): void {
+  publishDockInset?.();
+  for (const publish of insetPublishers) publish();
+}
+
 /**
  * The dock's room, kept live: its height as --nrl-nav-h when it lies along the bottom, or its
  * width as --nrl-rail-w when it stands as the rail (RAIL_QUERY), with --nrl-nav-h only its foot.
@@ -453,6 +466,7 @@ function trackDockInset(wrap: HTMLElement): void {
     root.setProperty(NAV_INSET_VAR, on ? `${foot}px` : `${wrap.offsetHeight}px`);
     root.setProperty(RAIL_INSET_VAR, on ? `${wrap.offsetWidth}px` : '0px');
   };
+  publishDockInset = publish;
   publish();
   // The rail's width from the observer goes a frame later: it moves the strip, which has its own
   // observer, and resizing that inside this callback is a ResizeObserver loop error. The bottom
@@ -495,8 +509,11 @@ export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { defe
   };
   const ro = new ResizeObserver(onResize);
   ro.observe(node, { box: 'border-box' });
+  const publishNow = (): void => publish();
+  insetPublishers.add(publishNow);
   return () => {
     ro.disconnect();
+    insetPublishers.delete(publishNow);
     if (frame !== undefined) cancelAnimationFrame(frame);
     rootStyle.setProperty(cssVar, '0px');
   };

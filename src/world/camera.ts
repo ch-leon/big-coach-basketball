@@ -122,6 +122,8 @@ export class CameraController {
   private fitView: boolean;
   /** The density the camera's zoom was last set for: a change rescales it. */
   private density: number;
+  /** The canvas size the scroll was last set for: a change keeps the middle of the view where it was. */
+  private view: { width: number; height: number };
 
   // Single-pointer pan state.
   private pointerDown = false;
@@ -158,6 +160,7 @@ export class CameraController {
     this.threshold = opts.dragThreshold ?? 8;
     this.fitView = opts.fitView ?? false;
     this.density = screenDensity();
+    this.view = { width: this.cam.width, height: this.cam.height };
     this.cam.setZoom(this.cam.zoom * this.density);
 
     this.cam.setBounds(this.world.x, this.world.y, this.world.width, this.world.height);
@@ -226,6 +229,10 @@ export class CameraController {
    * phone) cannot leave the camera zoomed out past the world edge.
    */
   private handleResize(): void {
+    const { width, height } = this.cam;
+    const middle = { x: this.cam.scrollX + this.view.width / 2, y: this.cam.scrollY + this.view.height / 2 };
+    this.view = { width, height };
+    this.cam.setScroll(middle.x - width / 2, middle.y - height / 2);
     const density = screenDensity();
     if (density !== this.density) {
       // Another screen: the same CSS size of art px as before.

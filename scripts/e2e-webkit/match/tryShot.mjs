@@ -5,6 +5,12 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
 
+/**
+ * The new career's seed. Its first match has a try at the left, then two at the right. About one match in
+ * a hundred has no try at all, so a career left to the clock fails this check by luck.
+ */
+const CAREER = 552345057;
+
 /** In the page: find the next try with a second copy of the match (at the end wanted, if given), and play up to just before it. */
 function toNextTry({ before, end }) {
   const pb = window.__nrlGame.scene.getScene('Match').playback;
@@ -72,6 +78,7 @@ export async function runTryShot(browser) {
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     const check = (ok, what) => { if (!ok) problems.push(what); };
     try {
+      await page.clock.setFixedTime(new Date(CAREER)); // the same club and the same match every run
       await page.goto(BASE);
       await setupStep(page);
       await page.locator('[data-nrl-start]').tap();

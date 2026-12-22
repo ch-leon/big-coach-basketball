@@ -1,5 +1,7 @@
+import { EventEmitter } from 'node:events';
 import { describe, it, expect } from 'vitest';
 import {
+  CameraController,
   clampZoom,
   clampScroll,
   fitZoom,
@@ -94,6 +96,29 @@ describe('camera.clampZoom', () => {
     expect(clampZoom(3, 1, 4)).toBe(3);
     expect(clampZoom(0.2, 1, 4)).toBe(1);
     expect(clampZoom(10, 1, 4)).toBe(4);
+  });
+});
+
+describe('a window that changes size (#1727)', () => {
+  it('keeps the middle of the view where it was', () => {
+    const cam = {
+      width: 844, height: 390, zoom: 1, scrollX: 0, scrollY: 0,
+      setZoom(zoom: number) { this.zoom = zoom; return this; },
+      setScroll(x: number, y: number) { this.scrollX = x; this.scrollY = y; return this; },
+      setBounds() {},
+    };
+    const scale = new EventEmitter();
+    const input = Object.assign(new EventEmitter(), { addPointer() {} });
+    const world = { x: -2000, y: -2000, width: 6000, height: 6000 };
+    const scene = { cameras: { main: cam }, scale, input } as unknown as ConstructorParameters<typeof CameraController>[0];
+    new CameraController(scene, { world, fitView: true });
+    const middle = () => [cam.scrollX + cam.width / 2, cam.scrollY + cam.height / 2];
+    cam.setScroll(300 - 422, 500 - 195);
+    for (const [width, height] of [[390, 844], [1280, 800], [667, 375]] as const) {
+      Object.assign(cam, { width, height });
+      scale.emit('resize');
+      expect(middle()).toEqual([300, 500]);
+    }
   });
 });
 

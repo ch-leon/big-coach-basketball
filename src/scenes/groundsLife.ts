@@ -9,7 +9,7 @@
 // the squad's injury/morale bands change.
 import Phaser from 'phaser';
 import { DEFAULT_PLAYER_COLORS, TILE_H } from '../config';
-import { PITCH_COACH, PITCH_DRILL_LANES, PITCH_PASS_PAIR } from '../data/grounds';
+import { PITCH_COACH, PITCH_DRILL_LANES, PITCH_KEEPER, PITCH_PASS_PAIR, PITCH_PHYSIO } from '../data/grounds';
 import { depth } from '../world/iso';
 import { findPath, type PathNode, type WalkGrid } from '../world/path';
 import { bus } from '../core/events';
@@ -171,28 +171,29 @@ export class GroundsLife {
     const week = this.preview ?? groundsMatchWeek(s, fixture);
     const travelling = week.kind === 'away';
     const kit = kitFromColors(homeColours, s.clubId);
+    // Anyone left out of the travelling side trains at home.
+    const selected = travelling ? resolveLineup(s.lineup, s.squad, away) : undefined;
+    const travellers = selected ? [...selected.starters, ...selected.bench].flatMap(p => p ? [p] : []) : [];
     const agents = planLife({
       season: s.season,
       week: s.week,
       grid: this.h.walkGrid(),
       facilities: s.facilities.map((f) => ({ id: f.id, defId: f.defId, x: f.x, y: f.y })),
-      squad: travelling ? available.filter(p => p.injuredWeeks > 0) : available,
+      squad: available.filter(p => !travellers.includes(p)),
       matchWeek: false,
-      ...(!travelling && {
-        fieldLanes: week.kind === 'final' ? PITCH_DRILL_LANES.slice(0, 2) : PITCH_DRILL_LANES,
-        passPair: PITCH_PASS_PAIR,
-        pitchCoach: PITCH_COACH,
-      }),
+      fieldLanes: week.kind === 'final' ? PITCH_DRILL_LANES.slice(0, 2) : PITCH_DRILL_LANES,
+      passPair: PITCH_PASS_PAIR,
+      pitchCoach: PITCH_COACH,
+      pitchPhysio: PITCH_PHYSIO,
+      pitchKeeper: PITCH_KEEPER,
     });
     for (const a of agents) this.spawn(a, kit);
 
     const visitor = opponent && week.kind !== 'training'
       ? resolveKits({ clubId: s.clubId, colors: homeColours }, { clubId: opponent.id, colors: opponent.colors }).away
       : kitFromColors(['#942446', '#ead5b9'], 'visitor');
-    const selected = travelling ? resolveLineup(s.lineup, s.squad, away) : undefined;
-    const travellers = selected ? [...selected.starters, ...selected.bench].flatMap(p => p ? [lifePlayerLookKey(p)] : []) : [];
     const key = `${s.season}/${s.week}/${week.kind}/${week.kind === 'training' ? '' : week.opponentId}`;
-    this.occasion.show(week, kit, visitor, travellers, visitors, this.occasionKey !== key);
+    this.occasion.show(week, kit, visitor, travellers.map(lifePlayerLookKey), visitors, this.occasionKey !== key);
     this.occasionKey = key;
     // Both casts have released their old sprites. Keep only textures still in use.
     for (const atlas of this.atlases) {

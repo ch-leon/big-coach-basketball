@@ -10,6 +10,11 @@ import { EXPANSION_COPY, expansionIntroLines, expansionIntroMood } from './expan
 
 export const EXPANSION_INTRO_HINT = 'expansion-intro';
 
+/** The welcome screen covers the grounds while it is up. */
+export function expansionIntroOpen(): boolean {
+  return typeof document !== 'undefined' && !!document.querySelector?.('[data-expansion-intro]');
+}
+
 export function showExpansionIntro(): Promise<void> {
   const state = getState();
   if (state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) return Promise.resolve();
