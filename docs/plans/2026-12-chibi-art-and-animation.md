@@ -99,7 +99,9 @@ Review the lineup and icons in the respective PR’s **e2e-webkit-portrait** art
 
 Use Reapers v Wolves, seed 1, with the same camera and tuning on both builds. Compare tick 2194 in clear weather, tick 354 in rain and tick 165 in wind. The lab defaults to daylight. For dusk and night, use a fixture with that lighting or select the lighting in a capture harness. Keep the same time of day for each pair.
 
-On a small phone, track the ball through the rain and check for shimmering grass during pans. Repeat with reduced motion. Splashes and leaf spin should stop, with fewer and slower airborne particles. WebKit, device performance and the wider crowd pass remain open.
+On a small phone, track the ball through the rain and check for shimmering grass during pans. Repeat with reduced motion. Splashes and leaf spin should stop, with fewer and slower airborne particles. Device performance and the wider crowd pass remain open.
+
+**22 December.** Rechecked on main in Chromium against the same build without #1614. A pass on a wet night (ticks 356 to 364) stays readable at 568 × 320 with motion on and reduced. Panning adds no shimmer: at the normal zoom the grass moves in whole pixels, and at an in-between zoom the average brightness change between frames is 0.22 out of 255 with and without the new turf. The weather used to keep its kick-off Reduce Motion setting for the whole match; it now follows a change straight away. WebKit runs the same check on every PR (`--match-weather-only`). A pass in the rain on a real small phone is still to be watched.
 
 ### Squad portrait review
 
