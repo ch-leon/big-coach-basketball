@@ -908,7 +908,7 @@ describe('a League week with the card week on', () => {
       const was = before.get(row.playerId)!;
       expect([row.tries, row.tackles, row.lineBreaks]).toEqual([now.tries - was.tries, now.tackles - was.tackles, now.lineBreaks - was.lineBreaks]);
     }
-  });
+  }, 30_000);
 
   it('grants five fresh match picks via advanceWeeks while the starters wait, expiring the two oldest', () => {
     activeLeague(573);

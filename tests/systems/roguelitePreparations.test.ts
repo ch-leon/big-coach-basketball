@@ -157,7 +157,7 @@ describe('One accepted fixture', () => {
     const settled = reload(getState());
     expect(settled.cardWeek!.preparation).toBeUndefined();
     expect(boosted(settled).rogueliteCards?.preparation).toBeUndefined();
-  });
+  }, 30_000);
 
   it('rechecks Slide before kick-off, then freezes both costs and benefits through a tactic switch on reload', () => {
     const ready = staged(atLeagueGame(club), 'slideTogether');

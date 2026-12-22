@@ -79,6 +79,15 @@ function play(seed: number, call: CoachCall | null, minutes = 6, side: 'home' | 
   return { sim, events, calls, legal, refusals };
 }
 
+/** The same match on the usual knobs, played once however many tests read it. Never call this inside applyTuning. */
+const onUsualKnobs = new Map<string, Played>();
+function played(seed: number, call: CoachCall): Played {
+  const key = `${seed} ${call}`;
+  let p = onUsualKnobs.get(key);
+  if (!p) onUsualKnobs.set(key, p = play(seed, call));
+  return p;
+}
+
 /** The events after each of the home coach's calls of `call`, up to the end of that set (a handover, a kick, a turnover, a score or a restart), the next call or `span` events. */
 function afterCalls(p: Played, call: CoachCall, span = 80): SimEvent[][] {
   const at = p.events.flatMap((e, i) => (e.kind === 'coach-call' && e.detail === call && e.side === 'home' ? [i] : []));
@@ -151,7 +160,7 @@ describe('five more calls (#396): when the sim takes them', () => {
     let ftw = 0;
     const refused = new Set<string>();
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const g = play(seed, 'grubber');
+      const g = played(seed, 'grubber');
       const f = play(seed, 'forty-twenty');
       for (const l of g.legal) {
         expect(l.tackles).toBeGreaterThanOrEqual(CALLS.lastFrom);
@@ -178,7 +187,7 @@ describe('five more calls (#396): when the sim takes them', () => {
   }, 30_000);
 
   it('the penalty pair only on a penalty his side has won, in range, and not the captain’s own choice', () => {
-    const takeTwo = play(PENALTY_SEED, 'take-two');
+    const takeTwo = played(PENALTY_SEED, 'take-two');
     expect(takeTwo.legal.length).toBeGreaterThan(0);
     expect(takeTwo.refusals).toContain('no penalty');
     for (const refusal of takeTwo.refusals) expect(callCaption(refusal, false).length, refusal).toBeGreaterThan(0);
@@ -190,11 +199,9 @@ describe('five more calls (#396): when the sim takes them', () => {
     expect(tap.callRefusal('home', 'tap-go')).toBeNull();
     const restore = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
-      let old = 0;
-      for (const seed of BEFORE_DUMMY_PENALTY_SEEDS) {
-        for (const c of ['take-two', 'tap-go'] as const) old += play(seed, c).legal.length;
-      }
-      expect(old).toBeGreaterThan(0);
+      // One offer is enough, so stop at the first match that has it.
+      const offered = BEFORE_DUMMY_PENALTY_SEEDS.some((seed) => (['take-two', 'tap-go'] as const).some((c) => play(seed, c).legal.length > 0));
+      expect(offered).toBe(true);
     } finally { restore(); }
   });
 });
@@ -204,7 +211,7 @@ describe('five more calls (#396): each does what it says', () => {
     let kicks = 0;
     let grubbers = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const p = play(seed, 'grubber');
+      const p = played(seed, 'grubber');
       for (const after of afterCalls(p, 'grubber')) {
         const k = after.find((e) => e.kind === 'kick' && e.side === 'home');
         if (!k) continue;
@@ -267,7 +274,7 @@ describe('five more calls (#396): each does what it says', () => {
   }, 120_000);
 
   it('Take the two: the captain’s call is overruled and the goal is attempted', () => {
-    const attempts = afterCalls(play(PENALTY_SEED, 'take-two'), 'take-two');
+    const attempts = afterCalls(played(PENALTY_SEED, 'take-two'), 'take-two');
     expect(attempts.length).toBeGreaterThan(0);
     for (const after of attempts) {
       expect(after.find((e) => e.kind === 'penalty-choice')?.detail).toBe('goal');
@@ -275,9 +282,7 @@ describe('five more calls (#396): each does what it says', () => {
     }
     const restore = applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
     try {
-      let old = 0;
-      for (const seed of BEFORE_DUMMY_PENALTY_SEEDS) old += afterCalls(play(seed, 'take-two'), 'take-two').length;
-      expect(old).toBeGreaterThan(0);
+      expect(BEFORE_DUMMY_PENALTY_SEEDS.some((seed) => afterCalls(play(seed, 'take-two'), 'take-two').length > 0)).toBe(true);
     } finally { restore(); }
   });
 

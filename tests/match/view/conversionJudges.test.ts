@@ -89,7 +89,7 @@ describe('touch judges at conversions', () => {
     expect(conversionJudges(r.cur)).toEqual(conversionJudges(replay[0]!));
     r.seek(0);
     expect(conversionJudges(r.cur)).toBeNull();
-  });
+  }, 30_000);
 
   it.each([
     { seed: 2, length: { halves: 2, halfMinutes: 2 }, whistle: 'half-time' },

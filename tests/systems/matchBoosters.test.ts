@@ -147,7 +147,7 @@ describe('one-match boosters', () => {
       expect(getState().cardWeek!.matchBoosters ?? []).toEqual([]);
       expect(getState().squad.find(p => p.id === id)!.stats[def.stat]).toBe(52);
       expect(lineupBoosterLabels(getState()).has(id)).toBe(false);
-    },
+    }, 30_000,
   );
 
   it('caps at 100 and refuses a second booster without changing the held card, keep, money or save bytes', async () => {

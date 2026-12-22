@@ -147,7 +147,8 @@ describe('tactics in the live sim', () => {
     const allOut = events(sheet('H', 'all-out'), away, SEEDS * 6, SECS);
     const balShort = events(sheet('H'), away, SEEDS * 6, SECS);
     expect(count(allOut, 'offload', 'home')).toBeGreaterThan(count(balShort, 'offload', 'home'));
-  }, 240_000);
+    // 544 matches or parts of one: 120 to 229 s on a GitHub runner.
+  }, 480_000);
   it('a Rush defence makes more big hits but concedes more busts and steps than Slide', () => {
     // Four times the seeds: busts and steps are rarer than big hits, and every new dice roll (2e's penalties) reshuffles a small sample.
     const slide = events(sheet('H'), sheet('A', 'balanced', 'slide'), SEEDS * 4, SECS);

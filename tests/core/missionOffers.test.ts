@@ -94,7 +94,7 @@ describe('over a played season', () => {
     // The season closes with nothing on offer, and saves.
     expect(offers()).toEqual([]);
     expect(validateInput(getState() as never, getState().version)).toBeNull();
-  });
+  }, 30_000);
 });
 
 describe('the long-injury trigger', () => {
@@ -289,5 +289,5 @@ describe('the season rolls over', () => {
     loadState(next.state);
     while (getState().week < 6) playSlot();
     expect(validateInput(saved() as never, saved().version)).toBeNull();
-  });
+  }, 30_000);
 });

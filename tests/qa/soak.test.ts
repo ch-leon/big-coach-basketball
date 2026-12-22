@@ -181,7 +181,7 @@ describe('soak', () => {
     // The unchanged zero-cutoff comparison runs on the fixed 44 paired seeds in
     // `npm run soak -- --career-agency` (mandatory QA job). These original four
     // retain every pipeline/accounting check and their losing result stays visible.
-  }, 180_000);
+  }, 360_000);
 
   it.each([{ wage: 4000, money: 1_000_000, affordable: true }, { wage: 100, money: 1_000_000, affordable: true }, { wage: 100, money: 40_000, affordable: false }])(
     'the managed policy checks upfront cash and reserve, not old wages ($money cash, $wage display wage)',

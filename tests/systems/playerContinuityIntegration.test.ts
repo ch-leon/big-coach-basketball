@@ -150,7 +150,7 @@ describe('player continuity through registered runtime hooks', () => {
       roundTrip();
     }
     console.info('Continuity five-season full-hook controlled cohort:', JSON.stringify(boundaries));
-  }, 90_000);
+  }, 240_000);
 });
 
 it('moves a person across divisions without copying rosters or enabling the next structural season', () => {

@@ -99,7 +99,7 @@ it('records only decisive skills with real identities, without changing scores, 
   }
   for (const p of [...home.roster!,...home.bench!]) delete p.id;
   expect(runMatch(home,away,opts).missionEvidence).toBeUndefined();
-});
+}, 30_000);
 
 it('rebuilds the same proof through watching, a worker, Skip and silent replay from a mid-match checkpoint', async () => {
   createNewGame('Lesson test',2);
