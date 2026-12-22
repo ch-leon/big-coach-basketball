@@ -82,6 +82,43 @@ describe('hoops lab layout', () => {
     });
   }
 
+  it('on a notched iPhone (safe-area insets) at its real density, nothing overlaps and the art stays crisp', () => {
+    const cases = [
+      { vp: { w: 844, h: 390 }, safe: { top: 0, right: 47, bottom: 21, left: 47 } },
+      { vp: { w: 390, h: 844 }, safe: { top: 47, right: 0, bottom: 34, left: 0 } },
+    ];
+    for (const { vp, safe } of cases) {
+      const l = hoopsLayout(vp, safe, 1.5);
+      for (const r of [l.board, l.court, l.panel]) expect(inside(r, vp)).toBe(true);
+      expect(overlap(l.court, l.panel)).toBe(false);
+      expect(overlap(l.board, l.court)).toBe(false);
+      expect(overlap(l.board, l.panel)).toBe(false);
+      // The board and court keep out of the notch and the home bar.
+      expect(l.board.y).toBeGreaterThanOrEqual(safe.top);
+      expect(l.court.x).toBeGreaterThanOrEqual(safe.left);
+      expect(l.court.y + l.court.h).toBeLessThanOrEqual(vp.h - safe.bottom + 0.01);
+      expect(l.scale).toBeGreaterThan(16);
+      expect(Number.isInteger(Math.round(l.artPx * l.density * 1e9) / 1e9)).toBe(true);
+      // Upright there is still the attacked half and then some in the window.
+      if (l.orientation === 'portrait') expect(l.windowM).toBeGreaterThan(14 + 1.2 + 5);
+    }
+  });
+
+  it('upright, attacking the far hoop, its backboard (drawn up the screen from its spot) stays inside the window', () => {
+    for (const [safe, density] of [[undefined, 1], [undefined, 1.5], [{ top: 47, right: 0, bottom: 34, left: 0 }, 1.5], [undefined, 2]] as const) {
+      const l = hoopsLayout({ w: 390, h: 844 }, safe, density);
+      expect(l.headroomM).toBeGreaterThan(0);
+      for (const ballX of [19, 24, 26.5]) {
+        const c = cameraTarget(l, ballX, 1);
+        const board = toScreen(l, c, { x: 28 - (1.575 - 0.375), y: 7.5 });
+        expect(board.y - 3.95 * l.liftPx, `density ${density}, ball at ${ballX}`).toBeGreaterThanOrEqual(l.court.y);
+        // The near end's baseline is not needed then, but half-way still is.
+        expect(inCourt(l, toScreen(l, c, { x: 14, y: 7.5 }))).toBe(true);
+      }
+    }
+    expect(hoopsLayout({ w: 844, h: 390 }).headroomM).toBe(0);
+  });
+
   it('upright, the window pans with the ball; on its side, it shows the whole court', () => {
     const up = hoopsLayout({ w: 390, h: 844 });
     const side = hoopsLayout({ w: 844, h: 390 });

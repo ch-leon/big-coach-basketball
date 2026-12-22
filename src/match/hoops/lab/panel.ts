@@ -43,6 +43,8 @@ export class HoopLabPanel {
       this.sync();
     }, { class: 'hl-btn' });
     step.title = 'Step one tick';
+    this.playBtn.title = 'Play or pause';
+    for (const b of [this.playBtn, step]) b.setAttribute('aria-label', b.title);
     this.speedBtns = RUN_SPEEDS.map((s) =>
       button(s < 1 ? (s === 0.25 ? '×¼' : '×½') : `×${s}`, () => {
         ctrl.setSpeed(s);
@@ -64,11 +66,17 @@ export class HoopLabPanel {
       const s = Math.max(1, Math.floor(Number(seed.value) || 1));
       hooks.restart({ ...p, seed: s, tick: 0, note: '' });
     }, { class: 'hl-btn' });
-    const dice = button('🎲', () => {
+    const dice = button('🎲 New', () => {
       seed.value = String(1 + Math.floor(Math.random() * 999_999));
       go.click();
     }, { class: 'hl-btn' });
-    dice.title = 'A random seed';
+    dice.title = 'A new match on a random seed';
+    const again = button('⟲', () => {
+      ctrl.seek(0);
+      ctrl.play();
+      this.sync();
+    }, { class: 'hl-btn' });
+    again.title = 'Restart this match from the tip';
     const flag = button('⚑ Flag', () => {
       const note = window.prompt('What did you see? (one line)', '') ?? '';
       const code = ctrl.flag(note);
@@ -85,8 +93,8 @@ export class HoopLabPanel {
       'div',
       { class: 'hl-panel' },
       this.feed,
-      el('div', { class: 'hl-row' }, this.playBtn, step, ...this.speedBtns, this.readout),
-      this.scrub,
+      el('div', { class: 'hl-row' }, this.playBtn, step, again, ...this.speedBtns),
+      el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout),
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row' }, codeIn, load),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
@@ -103,6 +111,7 @@ export class HoopLabPanel {
     s.width = `${l.panel.w}px`;
     s.height = `${l.panel.h}px`;
     s.fontSize = `${l.panelPx}px`;
+    this.root.setAttribute('data-orient', l.orientation);
     this.hint.style.fontSize = `${l.hintPx}px`;
   }
 
@@ -148,6 +157,9 @@ function ensureStyles(): void {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
+/* The lab owns the page: no rubber-band scroll, no double-tap zoom, no text selection off a long press. */
+html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+#game-root canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hl-panel {
   position: fixed; box-sizing: border-box; z-index: 30; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 6px; padding: 8px calc(10px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) 10px;
@@ -159,11 +171,18 @@ function ensureStyles(): void {
 .hl-line.hl-away { border-left-color: #1e4fa8; box-shadow: inset 2px 0 0 #fff; }
 .hl-line.hl-new { color: #fff; font-weight: 700; }
 .hl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.hl-panel .hl-btn { font: inherit; font-weight: 700; min-height: 34px; min-width: 34px; padding: 2px 8px; border-radius: 8px; }
+.hl-panel .hl-btn {
+  font: inherit; font-weight: 700; min-height: 40px; min-width: 40px; padding: 2px 9px; border-radius: 9px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.hl-panel .hl-btn:active { transform: translateY(1px); filter: brightness(0.9); }
 .hl-panel .hl-btn[data-active] { outline: 2px solid #ffe14d; }
-.hl-readout { margin-left: auto; font-variant-numeric: tabular-nums; color: #c9d1ea; }
-.hl-scrub { width: 100%; margin: 0; accent-color: #ffe14d; min-height: 24px; }
-.hl-input { font: inherit; border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }
+.hl-readout { flex: 0 0 auto; min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; color: #c9d1ea; }
+.hl-scrub { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; accent-color: #ffe14d; min-height: 28px; touch-action: pan-x; }
+.hl-scrubrow { flex-wrap: nowrap; }
+.hl-panel[data-orient='landscape'] .hl-btn { min-height: 36px; min-width: 36px; padding: 2px 7px; }
+/* 16px or more: iOS Safari zooms the page into any smaller field it focuses. */
+.hl-input { font: inherit; font-size: max(16px, 1em); border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }
 .hl-seed { width: 6em; }
 .hl-code { flex: 1 1 8em; }
 .hl-hint { color: #8a96b8; }`;

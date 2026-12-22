@@ -58,7 +58,9 @@ export function bootHoopLab(): void {
         type: Phaser.AUTO,
         parent: 'game-root',
         backgroundColor: '#22283a',
-        antialias: true,
+        // The art is pixel art at whole canvas pixels: sampled nearest, never smoothed.
+        pixelArt: true,
+        roundPixels: true,
         scale: densityScaleConfig(),
         scene: [],
       });

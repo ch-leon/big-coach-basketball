@@ -415,6 +415,9 @@ The week's fatigue from the club game feeds the starting legs exactly as it does
 - **Scoreboard:** score, quarter, game clock, shot clock, team fouls, timeouts left.
 - **Foul trouble and legs** show on the bench strip, where substitutions are made.
 
+The lab's art (players, ball, court, hoops, crowd and their animations), brought forward
+from M9, is described in [basketball-art.md](basketball-art.md).
+
 **The readability risk.** Ten bodies share half a court on a phone. Slice M1 exists to
 answer this before anything else is built. If it does not read, the fallbacks are a
 court drawn larger than scale, and wider spacing in the offence's shapes.
