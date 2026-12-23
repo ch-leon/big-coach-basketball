@@ -52,7 +52,7 @@ export type HoopsEventKind =
   | 'end';
 
 /** Which contest a foul came out of (spec §5.8). Every kind but the charge is on the defence. */
-export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge';
+export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge' | 'late';
 
 /** Why a man came off (spec §6.3). `rotation` is the plan: a rest, or a starter back from one. */
 export type SubReason = 'fouled-out' | 'foul-trouble' | 'legs' | 'rotation' | 'blowout';

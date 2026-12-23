@@ -327,6 +327,23 @@ A steal or a long rebound with numbers (two on one, three on two) gives a rim at
 with the contest reduced or gone. Who gets back is decided by the defence's plan and the
 legs of the nearest two.
 
+### 5.10 Playing the clock
+
+Both sides know the time and the score. This is the default play until a coach's call
+([§8](#8-coach-calls)) says otherwise.
+
+- **Last shot.** With one possession left in a quarter the offence holds the ball and plays with five
+  seconds to go. At the end of the match a side three or more behind does not wait.
+- **A lead.** Ahead in the last 45 seconds, it runs the shot clock down before it plays. Once the shot
+  clock outlasts the match it does not shoot.
+- **Behind.** It brings the ball up faster and takes the first good shot; three or more behind in the
+  last 30 seconds, it hunts a three.
+- **Foul to stop the clock.** Up to eight behind, with too little time to get the ball back by
+  waiting, the man on the ball fouls. He does not if it would be his last.
+
+**Overtime (built).** Level after four quarters, they play 1:00 periods until one ends with a side ahead.
+The side that opened Q1 opens the first. Team fouls carry over from the second half.
+
 ## 6. Tactics
 
 ### 6.1 Offence

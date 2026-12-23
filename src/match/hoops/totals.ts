@@ -72,7 +72,7 @@ const empty = (): TeamTotals => ({
   fouls: 0,
   fouledOut: 0,
   subs: 0,
-  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0 },
+  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0, late: 0 },
   freeMade: 0,
   freeTaken: 0,
   andOnes: 0,

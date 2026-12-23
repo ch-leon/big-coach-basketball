@@ -9,13 +9,14 @@ import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
 import { driveContest, handleContest, passChance, reachContest, scoreChance, type ShotSituation } from '../contests';
 import { defenceNow, tiredness } from '../fatigue';
 import { pow } from '../exact';
+import { holds, hurries, lateTaste, runsItOut } from '../endgame';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating } from '../sheets';
 import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { launchPass, passSituation, stepPass, throwsLob } from './pass';
 import { atRim, shotSituationFor, shotStyle, startShot } from './shot';
-import { floorFoul } from './foul';
+import { floorFoul, stopsClock } from './foul';
 import { charge, stolen, violation } from './turnover';
 
 /** Start (or restart) the half-court set: the first look comes after `firstLook` seconds. */
@@ -43,6 +44,7 @@ export function stepHalfCourt(st: HoopsState, ballAt: Vec): void {
   }
   const h = holder(st);
   if (!h) return;
+  if (stopsClock(st, h)) return;
   if (ph.drive) {
     stepDrive(st, h, ph.drive, ballAt);
     return;
@@ -104,7 +106,7 @@ const taste = (z: Zone): number => {
   return z === 'rim' ? d.rim : z === 'short' ? d.short : z === 'mid' ? d.mid : d.three;
 };
 /** What a shot is worth to the offence: its points, sharpened, times the taste for its zone. */
-const worth = (sit: ShotSituation): number => pow(scoreChance(sit) * zonePoints(sit.zone), HOOPS.decide.evPower) * taste(sit.zone);
+const worth = (st: HoopsState, sit: ShotSituation): number => pow(scoreChance(sit) * zonePoints(sit.zone), HOOPS.decide.evPower) * taste(sit.zone) * lateTaste(st, sit.zone);
 
 /** The handler's choice: weights from what each option is worth now, then one roll. */
 function decide(st: HoopsState, h: HoopsPlayer): void {
@@ -112,19 +114,23 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
   if (ph.kind !== 'half-court') return;
   const d = HOOPS.decide;
   const style = shotStyle(st);
-  if (mustShoot(st)) return startShot(st, h, style);
+  if (mustShoot(st) && !runsItOut(st)) return startShot(st, h, style);
   if (reached(st, h)) return;
+  if (holds(st)) {
+    st.phase = { ...ph, nextLook: st.tick + ticks(HOOPS.endgame.look) };
+    return;
+  }
   const own = shotSituationFor(st, h, h.body.pos, style, false);
   // Early in the set he passes up a jump shot for a better one, but never a layup.
-  const wShoot = d.shoot * worth(own) * (st.passes < d.passesWanted && own.zone !== 'rim' ? d.early : 1);
+  const wShoot = d.shoot * worth(st, own) * (st.passes < d.passesWanted && own.zone !== 'rim' && !hurries(st) ? d.early : 1);
   const mates = offenceOf(st)
     .filter((p) => p.id !== h.id)
     .map((p) => {
       const at = { ...meetAt(st, h, p) };
-      return { p, at, w: worth(shotSituationFor(st, p, at, 'catch', false)) * passChance(passSituation(st, h, p, at)) };
+      return { p, at, w: worth(st, shotSituationFor(st, p, at, 'catch', false)) * passChance(passSituation(st, h, p, at)) };
     });
   const wPass = d.pass * Math.max(...mates.map((m) => m.w));
-  const wDrive = distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) : 0;
+  const wDrive = distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) * lateTaste(st, 'rim') : 0;
   const wWait = ph.cut && ph.cut.there === null && ph.cut.id !== h.id ? HOOPS.cut.wait : 0;
   const total = wShoot + wPass + wDrive + wWait;
   // Nothing worth doing, or waiting on the cut: hold it and look again (the clocks end this).

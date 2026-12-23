@@ -5,7 +5,7 @@
 import type { SweepPlan, Cell } from '../../balance/sweep';
 import { expandVariants } from '../../balance/sweep';
 import { delta, MIN_SEEDS_TO_FLAG, stat, type Stat } from '../../balance/stats';
-import { applyHoops, checkHoops } from '../knobs';
+import { applyHoops, checkHoops, HOOPS } from '../knobs';
 import { runMatch, type HoopsResult } from '../runMatch';
 import { labSides, POSITIONS, type Position } from '../sheets';
 import { shooting, THREES, type TeamTotals } from '../totals';
@@ -96,7 +96,7 @@ export const MEASURES: readonly Measure[] = [
   { key: 'homeEdge', label: 'Home margin, points', band: null, of: (r) => ({ n: r.score.home - r.score.away, per: 1 }) },
   { key: 'gap', label: 'Final margin, average, points', band: null, of: (r) => ({ n: Math.abs(r.score.home - r.score.away), per: 1 }) },
   { key: 'close', label: 'Margin of 5 or fewer, % of matches', band: [45, 55], of: (r) => ({ n: Math.abs(r.score.home - r.score.away) <= 5 ? 100 : 0, per: 1 }) },
-  { key: 'level', label: 'Level at full time, % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away ? 100 : 0, per: 1 }) },
+  { key: 'level', label: 'Level after four quarters (overtime), % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away || r.periods.home.length > HOOPS.match.quarters ? 100 : 0, per: 1 }) },
   { key: 'decided', label: 'Home wins, % of matches not level', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: r.score.home === r.score.away ? 0 : 1 }) },
   { key: 'home', label: 'Home wins, % of matches', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: 1 }) },
   { key: 'real', label: 'Seconds to watch, stoppages in', band: null, of: (r) => ({ n: r.ticks / 20, per: 1 }) },

@@ -6,6 +6,7 @@
 import { dist, type Vec } from '../../core/vec';
 import { mustShoot } from '../clock';
 import { attackDir, distToHoop } from '../court';
+import { holds } from '../endgame';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, spotOf, toward } from '../positions';
 import { attackHoop, catchFlat, defenceOf, emit, holder, nearest, offenceOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
@@ -17,7 +18,7 @@ import { atRim, startShot } from './shot';
 export function tryFastBreak(st: HoopsState): boolean {
   const f = HOOPS.fastBreak;
   const h = holder(st);
-  if (!h) return false;
+  if (!h || holds(st)) return false;
   const hoop = attackHoop(st);
   const eta = (p: HoopsPlayer): number => dist(p.body.pos, hoop) / p.body.maxSpeed;
   const ball = eta(h) / f.pace;

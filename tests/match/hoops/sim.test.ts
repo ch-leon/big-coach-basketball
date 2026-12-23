@@ -37,7 +37,7 @@ describe('hoops sim: determinism and a whole game', () => {
   });
 
   it('plays four quarters and finishes at full time, with the score by quarter adding up', () => {
-    const { events, last } = play(5);
+    const { events, last } = play(3);
     expect(last.finished).toBe(true);
     expect(last.phase).toBe('over');
     expect(events.filter((e) => e.kind === 'quarter-start').map((e) => e.quarter)).toEqual([2, 3, 4]);
@@ -46,13 +46,13 @@ describe('hoops sim: determinism and a whole game', () => {
     expect(last.periods.home).toHaveLength(HOOPS.match.quarters);
     expect(last.periods.home.reduce((a, b) => a + b, 0)).toBe(last.score.home);
     expect(last.periods.away.reduce((a, b) => a + b, 0)).toBe(last.score.away);
-    const r = runMatch(RED, BLUE, { seed: 5 });
+    const r = runMatch(RED, BLUE, { seed: 3 });
     expect(r.score).toEqual(last.score);
     expect(r.events).toEqual(events);
   });
 
   it('a match of one quarter, or of 3:00 quarters, finishes too', () => {
-    for (const over of [{ 'match.quarters': 1 }, { 'clock.quarter': 180 }]) {
+    for (const over of [{ 'match.quarters': 1, 'clock.overtime': 0 }, { 'clock.quarter': 180, 'clock.overtime': 0 }]) {
       const undo = applyHoops(over);
       try {
         const { last } = play(8);

@@ -5,6 +5,7 @@
 // The words come from a pure model of the snapshot, so they are tested without a browser;
 // the DOM strip sits in the layout's board rectangle. Timeouts (M5) join it later.
 import { el, mount } from '../../../ui/dom';
+import { periodName } from '../clock';
 import type { Side } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopsSnapshot } from '../snapshot';
@@ -31,7 +32,7 @@ export interface BoardSide {
 export interface BoardModel {
   home: BoardSide;
   away: BoardSide;
-  /** `Q2`, `Tip-off`, `End Q1`, `Half-time`, `Full time`. */
+  /** `Q2`, `Tip-off`, `End Q1`, `Half-time`, `Full time`, `OT`. */
   period: string;
   time: string;
   /** The shot clock's number, or an empty string when it is off. */
@@ -57,7 +58,7 @@ function five(s: HoopsSnapshot, k: Side): BoardSide['five'] {
 export function boardModel(s: HoopsSnapshot): BoardModel {
   const c = s.clock;
   const half = c.quarters % 2 === 0 && c.quarter === c.quarters / 2;
-  const period = s.phase === 'over' ? 'Full time' : s.phase === 'interval' ? (half ? 'Half-time' : `End Q${c.quarter}`) : s.phase === 'tip' ? 'Tip-off' : `Q${c.quarter}`;
+  const period = s.phase === 'over' ? 'Full time' : s.phase === 'interval' ? (half ? 'Half-time' : `End ${periodName(c, c.quarter)}`) : s.phase === 'tip' ? 'Tip-off' : periodName(c, c.quarter);
   const live = s.phase !== 'over' && s.phase !== 'interval' && s.phase !== 'tip';
   const side = (k: Side): BoardSide => ({ name: s.teams[k], score: String(s.score[k]), ball: live && s.offence === k, fouls: String(s.teamFouls[k]), penalty: s.penalty[k], five: five(s, k) });
   return { home: side('home'), away: side('away'), period, time: clockText(c.game), shot: c.shot === null ? '' : String(Math.ceil(c.shot - 1e-9)), urgent: c.shot !== null && c.shot <= URGENT_S };

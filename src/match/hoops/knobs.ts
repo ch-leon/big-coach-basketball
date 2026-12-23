@@ -30,6 +30,8 @@ export const HOOPS = {
     stopLast: 60,
     /** The break between quarters, on no clock. */
     interval: 3,
+    /** A level match plays periods of this long, s, until one ends with somebody ahead. 0: it stays level. */
+    overtime: 60,
   },
   /** The tip-off (§2). The jump is each centre's Rebounding and height. */
   tip: {
@@ -458,9 +460,9 @@ export const HOOPS = {
     /** A shot's appeal grows with expected points to this power … */
     evPower: 3,
     /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
-    rim: 1.7,
-    short: 0.5,
-    mid: 0.45,
+    rim: 1.75,
+    short: 0.48,
+    mid: 0.42,
     three: 0.42,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
@@ -468,6 +470,33 @@ export const HOOPS = {
     forceAt: 1.4,
     /** Set down with nothing on, he looks again after this. */
     again: 0.3,
+  },
+  /** Playing the clock (§5.10), seconds and points. */
+  endgame: {
+    /** With no more on the game clock than the shot clock and this, the last shot is theirs, and they hold it … */
+    spare: 2,
+    /** … until this long is left, unless they are more than this far behind in the last quarter. */
+    lastShot: 5,
+    holdBehind: 2,
+    /** Ahead in the last this-many seconds of the match they run the shot clock down to `leadShot`. */
+    leadFrom: 45,
+    leadShot: 4,
+    /** Holding it, he looks up this often. */
+    look: 1,
+    /** Behind in the last this-many seconds they take the first good shot, and bring it up at this pace. */
+    hurryFrom: 45,
+    hurryPace: 0.9,
+    /** Three or more behind in the last this-many seconds, the taste for a three, and for anything else, is times this. */
+    threeFrom: 30,
+    three: 3,
+    two: 0.35,
+    /** Behind by no more than `foulBehind` in the last this-many seconds, the defence fouls, if waiting would leave it less than `foulSpare` after the shot clock. */
+    foulFrom: 24,
+    foulBehind: 8,
+    foulSpare: 4,
+    /** He has to be this close, m, and the man to have had the ball this long, s. */
+    foulM: 1.6,
+    foulAfter: 0.5,
   },
   /** The basket cut: off the ball, a man runs to the rim and is hit if he is open (§4). */
   cut: {

@@ -4,15 +4,17 @@
 // back from the side with at least 7 s on the shot clock, or two free throws once the side
 // is in the penalty.
 import type { Side } from '../court';
+import { dist } from '../../core/vec';
+import { foulsLate } from '../endgame';
 import { HOOPS } from '../knobs';
-import { emit, tag, type HoopsPlayer, type HoopsState } from '../state';
+import { emit, markOf, onLast, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import type { FoulKind } from '../snapshot';
 import { startFreeThrows } from './freeThrows';
 import { keepsIt } from './possession';
 
 const ORDINAL = ['', '1st', '2nd', '3rd'];
 const nth = (n: number): string => ORDINAL[n] ?? `${n}th`;
-const FOUL_WORDS: Readonly<Record<FoulKind, string>> = { shooting: 'fouls the shooter,', drive: 'blocks off', reach: 'reaches on', rebound: 'goes over the back of', charge: 'charges into' };
+const FOUL_WORDS: Readonly<Record<FoulKind, string>> = { shooting: 'fouls the shooter,', drive: 'blocks off', reach: 'reaches on', rebound: 'goes over the back of', charge: 'charges into', late: 'stops the clock on' };
 
 /** Will `side`'s next defensive foul give the other side free throws? */
 export const inPenalty = (st: HoopsState, side: Side): boolean => st.teamFouls[side] + 1 >= HOOPS.foul.bonusAt;
@@ -41,9 +43,20 @@ export function callOut(st: HoopsState, by: HoopsPlayer): void {
 }
 
 /** A foul by a defender on `on`, who has the ball and is not shooting. */
-export function floorFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind: 'drive' | 'reach' | 'rebound'): void {
+export function floorFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind: 'drive' | 'reach' | 'rebound' | 'late'): void {
   const shots = inPenalty(st, by.side) ? Math.max(1, Math.round(HOOPS.foul.bonusShots)) : 0;
   callFoul(st, by, on, kind, shots);
   if (shots) startFreeThrows(st, on, shots);
   else keepsIt(st, on.body.pos);
+}
+
+/** Behind with the time going, the man on the ball fouls whoever has it (§5.10). True when he has. */
+export function stopsClock(st: HoopsState, h: HoopsPlayer): boolean {
+  const e = HOOPS.endgame;
+  if (!foulsLate(st) || (st.caught && st.tick - st.caught.at < ticks(e.foulAfter))) return false;
+  const d = markOf(st, h);
+  // A man on his last foul leaves it: it would cost them a player as well.
+  if (onLast(d) || dist(d.body.pos, h.body.pos) > e.foulM) return false;
+  floorFoul(st, d, h, 'late');
+  return true;
 }

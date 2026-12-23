@@ -544,9 +544,9 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
 | `decide.evPower` | 3 | How sharply a better shot is preferred. |
-| `decide.rim` | 1.7 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
-| `decide.short` | 0.5 | ... short range ... |
-| `decide.mid` | 0.45 | ... mid-range ... |
+| `decide.rim` | 1.75 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
+| `decide.short` | 0.48 | ... short range ... |
+| `decide.mid` | 0.42 | ... mid-range ... |
 | `decide.three` | 0.42 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
 | `decide.forceAt` | 1.4 | With this long or less on the shot clock (or in the quarter), he shoots. |
@@ -614,6 +614,30 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `clock.shotAgain` | 7 | What an offensive rebound sets the shot clock to. |
 | `clock.stopLast` | 60 | In the last quarter a made basket stops the clock with this long or less to go. |
 | `clock.interval` | 3 | The break between quarters, seconds. |
+| `clock.overtime` | 60 | A match level after its quarters plays periods of this long, s, until one ends with a side ahead. 0: it stays level. |
+
+## Playing the clock (§5.10)
+
+`src/match/hoops/endgame.ts`. "The match" is the last quarter or an overtime.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `endgame.spare` | 2 | With no more on the game clock than the shot clock and this, s, the last shot is theirs and they hold the ball … |
+| `endgame.lastShot` | 5 | … until this long is left, s … |
+| `endgame.holdBehind` | 2 | … unless it is the end of the match and they are more than this far behind. |
+| `endgame.leadFrom` | 45 | Ahead in the last this-many seconds of the match, they run the shot clock down … |
+| `endgame.leadShot` | 4 | … to this, s. With less on the game clock than the shot clock they do not shoot at all. |
+| `endgame.look` | 1 | Holding it, the handler looks up this often, s (his man may reach each time). |
+| `endgame.hurryFrom` | 45 | Behind in the last this-many seconds, they take the first good shot … |
+| `endgame.hurryPace` | 0.9 | … and bring the ball up at this share of top speed. |
+| `endgame.threeFrom` | 30 | Three or more behind in the last this-many seconds … |
+| `endgame.three` | 3 | … the taste for a three is times this … |
+| `endgame.two` | 0.35 | … and for anything else, and for a drive, times this. |
+| `endgame.foulFrom` | 24 | Behind in the last this-many seconds, the man on the ball fouls to stop the clock … |
+| `endgame.foulBehind` | 8 | … if they are no more than this far behind … |
+| `endgame.foulSpare` | 4 | … and would have less than this left after a full shot clock, s. Never on his last foul. |
+| `endgame.foulM` | 1.6 | He has to be this close, m … |
+| `endgame.foulAfter` | 0.5 | … and the ball to have been caught this long ago, s. |
 
 ## The tip-off
 
