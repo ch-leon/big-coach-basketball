@@ -891,7 +891,13 @@ export abstract class LiveBase {
     return best;
   }
 
+  /** The man filling in at this ruck when the hooker can't (dummyHalfCover.ts), by side; null: the hooker. */
+  protected readonly dhCover: Record<Side, { player: Player; key: string } | null> = { home: null, away: null };
+
+  /** The hooker (or his sin-bin stand-in), unless a teammate has jumped in for this ruck. */
   protected dummyHalf(side: Side): Player {
+    const cover = this.dhCover[side];
+    if (cover && cover.player.key === cover.key && this.onField(cover.player)) return cover.player;
     return this.roleMan(side, HOOKER);
   }
   protected fullback(side: Side): Player {
@@ -944,6 +950,7 @@ export abstract class LiveBase {
   protected abstract candidates(passer: Player, plan?: AttackPlan): Candidate[];
   protected abstract currentMarkers(): Player[];
   protected abstract dummyHalfSpot(): Vec;
+  protected abstract readyDummyHalf(side: Side, ticks: number): void;
   protected abstract currentAttackShape(): AttackingShape | null;
   protected abstract assignTargets(): void;
 }

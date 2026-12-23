@@ -724,6 +724,7 @@ export abstract class LivePlay extends LiveKicks {
       ...(sixAgain ? { freshSet: true } : {}),
       ...(!handover && ph.shape !== undefined ? { shape: ph.shape } : {}) };
     this.startRetreat();
+    this.readyDummyHalf(handover ? other(c.side) : c.side, down + LIVE.ptbTicks);
     if (this.siren) this.endHalf(); // the tackle is made: the ball is dead
   }
 }

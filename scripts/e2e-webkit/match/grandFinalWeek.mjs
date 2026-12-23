@@ -16,9 +16,9 @@ export async function runGrandFinalWeek(browser) {
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
     : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
-       // Revision 46 (quick play-the-ball edge, #1630) turned seed 2's skip into a 33–4 win; seed 4
-       // still loses this route (14–22, and 8–16 with the edge off), so the loss board stays covered.
-       { width: 568, height: 320, seed: 4, option: 1, path: 'skip' }];
+       // The skip has to lose, so the loss board stays covered. Revision 48 (dummy-half cover, #1762)
+       // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's; seed 10 loses.
+       { width: 568, height: 320, seed: 10, option: 1, path: 'skip' }];
   let failures = 0;
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
@@ -271,9 +271,9 @@ export async function runGrandFinalWeek(browser) {
       // Fast wins and skip loses, so both the trophy and the loss board stay covered. Revision 46
       // (quick play-the-ball edge, #1630): fast was 15–10, skip was seed 2 at 8–10. Revision 44
       // (goal-line hold, #1629): fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 10]);
-      // Revision 47 (live in-goal kick returns) moves the skip route to 8-24; it still loses.
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [8, 24]);
+      // Revision 48 (dummy-half cover, #1762): fast was 22–10, skip was seed 4 at 8–24.
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [23, 14]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [12, 22]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
