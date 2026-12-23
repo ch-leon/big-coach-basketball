@@ -59,7 +59,7 @@ export function showFirstDay(): Promise<void> {
     history.replaceState(null, '', location.pathname + location.search + '#replay-prologue');
     reloadApp();
   };
-  // System Back steps out of a list, otherwise it is "‹ Careers" / "Later".
+  // System Back steps out of a list or the offer, otherwise it is "‹ Careers".
   let stepBack = later;
   const back = () => action('‹ Careers', 'exit', later);
   const done = new Promise<void>(resolve => {
@@ -118,30 +118,32 @@ export function showFirstDay(): Promise<void> {
     panel.querySelector('button')?.focus({ preventScroll: true });
   }
 
+  // Only the coach asking to play on brings the offer up (#1321).
+  function showOffer() {
+    stepBack = showGround;
+    ensurePaywallStyles();
+    const offer = buildPaywall({
+      reason: 'demo', club: { name, ground, jersey, later: showGround, replay },
+      devLogin: import.meta.env.DEV, webCheckoutUrl: import.meta.env.VITE_WEB_CHECKOUT_URL || undefined,
+    }, () => { if (root.isConnected && !demoBlocked()) closeModal(); });
+    area.replaceChildren(el('div', { class: 'gf-local-panel gf-local-offer' }, offer));
+    track('unlock_offer_viewed', { entry: 'demo' });
+  }
+
   function showGround() {
     stepBack = later;
     const s = getState();
-    if (clubReady(s)) {
-      // Includes reloads at the boundary. The analytics milestone belongs to
-      // the same saved career and deduplicates completion across those visits.
-      if (s === initial) bus.emit('commercial:clubReady', undefined);
-      ensurePaywallStyles();
-      const offer = buildPaywall({
-        reason: 'demo', club: { name, ground, jersey, later, replay },
-        devLogin: import.meta.env.DEV, webCheckoutUrl: import.meta.env.VITE_WEB_CHECKOUT_URL || undefined,
-      }, () => { if (root.isConnected && !demoBlocked()) closeModal(); });
-      area.replaceChildren(el('div', { class: 'gf-local-panel gf-local-offer' }, offer));
-      track('unlock_offer_viewed', { entry: 'demo' });
-      return;
-    }
     const built = s.facilities.find(f => f.id === s.prologue?.firstFacility);
     const signed = s.squad.find(p => p.id === s.prologue?.firstSigning);
-    const line = built ? `${FACILITY_CATALOG[built.defId].name}’s up. Now, who gets the first jersey?`
+    const ready = clubReady(s);
+    const line = ready ? 'One up and one signed. That’ll do for a first day. Week 1’s there when you want it.'
+      : built ? `${FACILITY_CATALOG[built.defId].name}’s up. Now, who gets the first jersey?`
       : signed ? `${signed.name}’s signed. Best give the new bloke somewhere to train or grab a feed.`
       : 'Bit quieter than Reapers Park. Reckon the Academy and the Coach’s Office will fit here one day.';
     const buttons = el('div', { class: 'gf-local-actions' });
     if (!built) buttons.append(action('Build a facility', 'build', () => list('build'), true));
     if (!signed) buttons.append(action('Sign a player', 'sign', () => list('sign'), !!built));
+    if (ready) buttons.append(action('Play Week 1 ▸', 'play-on', showOffer, true));
     const controls = el('div', { class: 'gf-local-controls' }, coachLine(line, { mood: built || signed ? 'pleased' : 'straight' }), buttons);
     if (!built && !signed) controls.classList.add('gf-local-arrival');
     area.replaceChildren(el('div', { class: 'gf-local-ground' },
@@ -150,9 +152,13 @@ export function showFirstDay(): Promise<void> {
         el('div', {}, el('h2', { text: name }), el('span', { text: ground + ' · Local League' })),
         el('b', { class: 'nrl-num', text: fmtMoney(s.money) }), back()),
       el('div', { class: 'gf-local-bottom' }, controls,
-        el('div', { class: 'gf-local-caption', text: 'Free today · Build once and sign once. Unlock to play Week 1.' }))));
+        el('div', { class: 'gf-local-caption', text: ready
+          ? 'Your club is saved. Playing on needs the full game.' : 'Free today · Build once and sign once. Unlock to play Week 1.' }))));
   }
 
+  // A reload at the boundary counts too. The analytics milestone belongs to the
+  // same saved career and deduplicates completion across those visits.
+  if (clubReady(initial)) bus.emit('commercial:clubReady', undefined);
   showGround();
   return done;
 }

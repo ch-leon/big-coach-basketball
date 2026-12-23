@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
+  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer, watchPage,
 } from '../common.mjs';
 import { playFinalsTrial } from './finalsTrial.mjs';
 
@@ -31,6 +31,7 @@ export async function runGrandFinalWeek(browser) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true,
       isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
     const page = await context.newPage();
+    const pageState = watchPage(browser, page);
     const errors = [];
     const timeline = [];
     const evidence = { ...route, timeline, errors };
@@ -263,7 +264,7 @@ export async function runGrandFinalWeek(browser) {
         await snap('09-penalty');
         await gf(option ? 'goal' : 'tap');
       }
-      await visible('[data-nrl-gf-answer]', path === 'skip' ? 90000 : 420000);
+      await visible('[data-nrl-gf-board]', path === 'skip' ? 90000 : 420000);
       assert.equal(await club(), null);
       const result = (await run()).result;
       assert.ok(result);
@@ -284,6 +285,8 @@ export async function runGrandFinalWeek(browser) {
       await snap('10-board');
       await resume();
       assert.deepEqual((await run()).result, result);
+      await gf('board');
+      await snap('10-kev');
       await gf('answer');
       await snap('11-mick');
       // As in openCupEntry.mjs. Both seeds draw the Reapers in Week 7,
@@ -319,6 +322,11 @@ export async function runGrandFinalWeek(browser) {
           assert.deepEqual(await club(), saved);
         }
       }
+      // Nothing is offered until the coach asks to play on, straight away or after a reload.
+      await visible('[data-nrl-local-play-on]');
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      await snap('14-ready');
+      await nrl('local-play-on');
       await visible('[data-nrl-paywall]');
       const waiting = await club();
       assert.equal(waiting.club, 'Toowoomba Bandits');
@@ -333,9 +341,13 @@ export async function runGrandFinalWeek(browser) {
       assert.ok(await later.evaluate(el => {
         const r = el.getBoundingClientRect();
         return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
-      }), 'Later should be visible without a scroll');
+      }), 'Not now should be visible without a scroll');
       await nrl('paywall-later');
+      await visible('[data-nrl-local-play-on]');
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      await nrl('local-exit');
       await nrl('continue-1');
+      await nrl('local-play-on');
       await visible('[data-nrl-paywall]');
       assert.deepEqual(await club(), waiting);
       await nrl('paywall-replay');
@@ -344,6 +356,7 @@ export async function runGrandFinalWeek(browser) {
       assert.equal((await run()).replay, true);
       await loadClub();
       assert.deepEqual(await club(), waiting);
+      await nrl('local-play-on');
       await nrl('paywall-restore');
       await visible('.nrl-paywall-status:not(:empty)');
       assert.deepEqual(await club(), waiting);
@@ -380,7 +393,7 @@ export async function runGrandFinalWeek(browser) {
         await playSkippedWeek(page);
         assert.equal((await club()).week, 7);
         await openNav(page, 'news');
-        const line = result.won ? 'won them a premiership' : 'board that sacked you';
+        const line = result.won ? 'won them a premiership' : 'old board will be watching';
         const news = page.locator('.nrl-news-item').filter({ hasText: line });
         await news.first().waitFor({ state: 'visible' });
         assert.equal(await news.count(), 1);
@@ -417,9 +430,10 @@ export async function runGrandFinalWeek(browser) {
       log(`ok Grand Final Week ${path} ${width}×${height}, seed ${seed}, ${result.scored}–${result.conceded}, ${waiting.story.ending}, saved Week ${(await club()).week}`);
     } catch (error) {
       failures++;
-      evidence.failure = String(error);
+      const state = await pageState();
+      evidence.failure = `${error} ${state}`;
       await snap('error').catch(() => {});
-      log(`FAIL Grand Final Week ${path} after ${timeline.at(-2)?.stage || 'start'}`, error, errors);
+      log(`FAIL Grand Final Week ${path} after ${timeline.at(-2)?.stage || 'start'} ${state}`, error, errors);
     } finally {
       writeFileSync(join(dir, 'journey.json'), JSON.stringify(evidence, null, 2));
       await context.close();

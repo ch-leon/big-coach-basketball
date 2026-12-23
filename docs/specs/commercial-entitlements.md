@@ -122,7 +122,7 @@ It covers every way a week moves on:
 Blocked, the gate emits `commercial:demoEnded { season, week }` on the bus (the ▾
 run emits it in place of its "Stopped after…" toast). Legacy demos open the
 paywall on that event. The Local screen opens its own offer once both actions
-are durable. The same save resumes after ownership changes.
+are durable and the coach taps Play Week 1. The same save resumes after ownership changes.
 
 ### Grandfathering
 

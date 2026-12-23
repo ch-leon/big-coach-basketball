@@ -92,6 +92,17 @@ export function stopServer() {
 }
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); process.exit(130); });
 
+// ── A page that goes away ────────────────────────────────────────────────────
+/** What took a page away, for a failure line: Playwright says "has been closed" for a crash, a close and a lost browser alike (#1343). */
+export function watchPage(browser, page) {
+  const gone = [];
+  for (const event of ['crash', 'close']) page.on(event, () => gone.push(event));
+  return async () => {
+    await new Promise((r) => setTimeout(r, 250)); // The error can land before its event.
+    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}]`;
+  };
+}
+
 // ── In-page probes ───────────────────────────────────────────────────────────
 /**
  * Problems with `box` and `buttons` (selectors): the box must lie inside the

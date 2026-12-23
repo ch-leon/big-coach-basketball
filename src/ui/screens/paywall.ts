@@ -237,9 +237,9 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
 
     const club = opts.club;
     if (club) {
-      const replay = button('Replay prologue', club.replay);
+      const replay = button('Replay the finals', club.replay);
       replay.setAttribute('data-nrl-paywall-replay', '');
-      const later = button('Later', club.later);
+      const later = button('Not now', club.later);
       later.setAttribute('data-nrl-paywall-later', '');
       foot.append(replay);
       root.replaceChildren(
