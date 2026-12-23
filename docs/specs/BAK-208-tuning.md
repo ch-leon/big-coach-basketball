@@ -1123,6 +1123,9 @@ stays 0: it only decides bare simulations without a fixture log.
   340 ms and release for a heavy, lean back to dodge, or swipe down to tug
   a jumper and break a guard. A well-timed block opens a counter. Repeated
   punches invite a parry. Stamina recovers at rest.
+- The intro names whose foul set it off and what a win is worth. The first time
+  a coach squares up on a device, the controls show before the clock runs. The
+  intro's ? button and a paused fight open the same screen (#1764).
 - The whistle goes at zero balance or after ten seconds on the fight clock.
   More balance wins and equal balance draws. The match clock remains stopped
   until the coach returns to play. Skipping uses the match seed, incident

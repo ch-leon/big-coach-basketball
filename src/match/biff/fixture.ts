@@ -33,3 +33,10 @@ export function bout(opts: Fixture) {
   const result = (team: ScuffleWinner): Result => team === 'draw' ? 'draw' : team === side ? 'win' : 'loss';
   return {fight:createFight(player(side), player(rival)), kits:[kits[side], kits[rival]], winner, result};
 }
+
+/** What set it off, for the intro. Short, with no names, so it fits between the two cards. */
+export function spark({cause, offender}: Scuffle, side: Side): string {
+  const mine = offender === side;
+  if (cause === 'ruck') return (mine ? 'You' : 'They') + ' started it at the ruck';
+  return (mine ? 'Your ' : 'Their ') + (cause === 'high' ? 'high shot' : 'big hit') + ' set it off';
+}

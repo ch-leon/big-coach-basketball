@@ -105,6 +105,42 @@ export async function runGrandFinalWeek(browser) {
         document.documentElement.setAttribute('data-text-size', 'larger');
       });
     };
+    const biffGuideFits = async () => {
+      const [content, room, top] = await page.locator('.biff .guide').evaluate(g => [g.scrollHeight, g.clientHeight, g.scrollTop]);
+      assert.ok(content <= room && top === 0, 'BIFF controls overflow: ' + content + ' in ' + room);
+    };
+    // The first Square up opens the controls. Neither a double tap nor Escape counts as reading them.
+    const checkBiffGuide = async () => {
+      const seen = () => page.evaluate(() => localStorage.getItem('nrl-sim-biff-guide-seen'));
+      const guide = page.locator('.biff .guide');
+      // At Larger text the controls' own button opens under this tap, so only the guard stops the second one.
+      const scale = await page.evaluate(() => {
+        const {style} = document.documentElement;
+        const old = style.getPropertyValue('--nrl-text-scale');
+        style.setProperty('--nrl-text-scale', '1.3');
+        return old;
+      });
+      const box = await page.locator('[data-hb-start]').boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await Promise.all([page.touchscreen.tap(x, y), page.touchscreen.tap(x, y)]);
+      await page.waitForTimeout(500);
+      assert.ok(await guide.isVisible(), 'a double tap went through the BIFF controls');
+      assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-biff-guide]'), [x, y]),
+        'the double tap no longer lands on the BIFF controls button');
+      await biffGuideFits();
+      await snap('07-controls-larger');
+      await page.evaluate(old => document.documentElement.style.setProperty('--nrl-text-scale', old), scale);
+      await biffGuideFits();
+      await page.keyboard.press('Escape');
+      await guide.waitFor({ state: 'hidden' });
+      assert.equal(await seen(), null, 'Escape marked the BIFF controls as read');
+      await page.waitForTimeout(400);
+      await tap('[data-biff-help]');
+      await page.waitForTimeout(400);
+      await tap('[data-biff-guide]');
+      assert.equal(await seen(), '1');
+      await page.waitForTimeout(1200);
+    };
     const resume = async () => {
       await page.reload();
       await visible('[data-nrl-prologue-start]');
@@ -187,7 +223,13 @@ export async function runGrandFinalWeek(browser) {
         if (path === 'fast') await rotateDialog('[data-hb-start]');
         const clock = await page.locator('.nrl-mo-clock').first().textContent();
         if (path === 'normal') {
+          // A coach's first BIFF stops on the controls before the clock runs (#1764).
           await tap('[data-hb-start]');
+          await visible('.biff[data-mode=intro] [data-biff-guide]');
+          await page.waitForTimeout(400); // The guide ignores a double tap's second tap.
+          await biffGuideFits();
+          await snap('07-controls');
+          await tap('[data-biff-guide]');
           await visible('.biff[data-mode=fight]');
           const fightClock = page.locator('.biff .clock');
           await rotateDialog('.biff .clock', async () => {
@@ -202,7 +244,7 @@ export async function runGrandFinalWeek(browser) {
           });
           await tap('[data-biff-block]');
         } else {
-          await page.waitForTimeout(1200);
+          await checkBiffGuide();
           await tap('[data-hb-skip]');
         }
         await visible('[data-hb-continue]');
