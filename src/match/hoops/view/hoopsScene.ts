@@ -195,7 +195,7 @@ export class HoopsScene extends Phaser.Scene {
     this.ball = this.add.image(0, 0, BALL_TEX, 0).setScale(HOOPER_SCALE);
     this.ring = this.add.image(0, 0, RING_TEX).setDepth(DEPTH.ring);
     this.boundRing = this.add.image(0, 0, RING_THIN_TEX).setDepth(DEPTH.ring).setTint(HOOPS_COLOURS.bound).setAlpha(0.75);
-    this.fx = new ShowFx(this, this.fans.map((f) => ({ x: f.bob.x, y: f.y })));
+    this.fx = new ShowFx(this, this.fans.map((f) => ({ x: f.bob.x / FAN_PX, y: f.y / FAN_PX })));
     this.relayout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
     const r = this.ctrl.runner;
