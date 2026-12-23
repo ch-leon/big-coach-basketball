@@ -169,20 +169,23 @@ nobody blocked a shot.
 
 | Measure | Band | Even, Standard | Red v Blue | 70 v 50 | 65 v 55 |
 |---|---|---|---|---|---|
-| Better side wins, of games not level | 70–75% at a 20-point gap | | | 73.7% ±1.0 | 62.5% ±1.1 |
-| Its average margin, points | | | | 5.6 | 2.8 |
-| Field goals made | 43–49% | 44.3% | 44.5% | 44.6% | 44.4% |
-| Threes made | 32–38% | 33.6% | 33.8% | 33.7% | 33.6% |
-| Shot mix: rim / short + mid / three | 30–40 / 20–30 / 30–40% | 34.3 / 29.5 / 36.2 | 34.1 / 29.4 / 36.4 | 34.1 / 29.8 / 36.2 | 34.3 / 29.4 / 36.3 |
-| Turnovers, share of possessions | 12–16% | 15.2% | 14.9% | 15.1% | 15.1% |
-| Blocks, both sides | 2–4 | 2.8 | 2.7 | 2.7 | 2.7 |
-| Offensive rebounds, share of misses | 22–30% | 26.0% | 25.8% | 25.7% | 25.9% |
-| Margin of 5 or fewer | 45–55%, even sides | 45.5% ±1.1 | **44.3%** ±1.1 | 37.5% | 43.6% |
-| Level at full time | 4–7%, even sides | 4.3% ±0.5 | 4.5% ±0.5 | 4.3% | 3.9% |
+| Better side wins, of games not level | 70–75% at a 20-point gap | | | 74.9% ±1.0 | 62.2% ±1.1 |
+| Its average margin, points | | | | 5.9 | 2.6 |
+| Field goals made | 43–49% | 44.3% | 44.1% | 44.2% | 44.4% |
+| Threes made | 32–38% | 33.9% | 33.5% | 33.6% | 34.1% |
+| Shot mix: rim / short + mid / three | 30–40 / 20–30 / 30–40% | 33.8 / 29.7 / 36.4 | 33.5 / 29.5 / 36.9 | 33.4 / 30.0 / 36.6 | 33.9 / 29.7 / 36.5 |
+| Turnovers, share of possessions | 12–16% | 15.2% | 14.9% | 15.2% | 15.2% |
+| Blocks, both sides | 2–4 | 2.7 | 2.6 | 2.6 | 2.7 |
+| Offensive rebounds, share of misses | 22–30% | 25.9% | 25.7% | 25.9% | 25.8% |
+| Margin of 5 or fewer | 45–55%, even sides | 45.5% ±1.1 | **44.5%** ±1.1 | 37.0% | 42.6% |
+| Level at full time | 4–7%, even sides | **3.8%** ±0.4 | 4.0% ±0.4 | 3.6% | 4.2% |
 
-Rebounds by position, even sides: 12.0 / 12.3 / 17.0 / 22.7 / 35.9% from point guard to centre. On Tight and
-Deep, and for a side on 30 legs, close games and the short and mid-range share sit up to 3 points outside
-their bands, as they did in M3. A side starting on 30 legs loses by 4.0 (M3: 3.3).
+Point guards take 11.8% of their side's rebounds and centres 36.3% on even sides.
+
+The rest of the plan was measured just before one last change to who contests at the rim, which moved no
+figure above by more than its error. There, rebounds by position were 12.0 / 12.3 / 17.0 / 22.7 / 35.9% from point
+guard to centre; on Tight and Deep, and for a side on 30 legs, close games and the short and mid-range share sat
+up to 3 points outside their bands, as they did in M3; and a side starting on 30 legs lost by 4.0 (M3: 3.3).
 
 **What each thing is worth.** A whole side 15 points better at one stat, or 10 cm taller, against its equal.
 Margins are over the even game's (−0.4, ±0.2 on every figure):
@@ -193,7 +196,7 @@ Margins are over the even game's (−0.4, ±0.2 on every figure):
 
 Stamina is worth the least, because the bench covers for tired men.
 
-**Open:** two even sides should split their games, and the home side wins 48.0% ±1.1 of them. It was there
+**Open:** two even sides should split their games, and the home side wins about 48% ±1 of them. It was there
 before this change and is not explained yet.
 
 What moved, and why:
