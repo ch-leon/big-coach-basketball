@@ -336,6 +336,30 @@ export const HOOPS = {
     /** … and a thrown-away one flies at most this far past its man. */
     overthrow: 6,
   },
+  /**
+   * The alley-oop (§5.3): a pass thrown up at the rim for a man on his way in, who finishes it in the
+   * air. Thrown instead of a plain pass this often, %, when he can meet it within `within` m of the hoop,
+   * at least `from` m from the passer, with nobody waiting within `room` m of there; more for a taller man and a better
+   * finisher, and less for a poorer passer.
+   */
+  lob: {
+    chance: 75,
+    perCm: 0.8,
+    perFinish: 1,
+    perPassing: 1,
+    within: 1.5,
+    from: 3,
+    room: 1,
+    /** He can be there in time at this share of his top speed. */
+    pace: 0.75,
+    /** It goes over the defence, so nobody jumps it, but it is harder to throw: this much off its completion, %. */
+    penalty: 8,
+    /** Its speed over the floor, m/s, and its arc, m. */
+    speed: 8,
+    arc: 1.4,
+    /** He is above everyone when he catches it: this much on the make %. */
+    finish: 8,
+  },
   /** Steals (§5.7): reaching on the ball and jumping a passing lane. */
   steal: {
     /** At each look the handler takes, his man reaches this often, %, plus per point of Hoops IQ under 60. */

@@ -237,6 +237,11 @@ Passing from 60 adds or takes 0.2. A pass that fails is deflected to a loose bal
 intercepted (35%) or thrown away (15%). A basket within two seconds of the catch and no
 more than one dribble credits an assist.
 
+**The alley-oop (added).** With a man cutting to the rim, or a runner on a break, and nobody waiting
+there, the passer may throw it up at the hoop instead. Tall men and good finishers are thrown it most.
+It goes over the defence but is harder to complete (−8), and the man who catches it is already on his
+way up: he shoots on that tick, +8, and it can still be fouled or blocked. Target: 1 to 2 made a match.
+
 ### 5.4 The screen
 
 A screener sets; the ball-handler's defender does one of four things, chosen by the
@@ -516,6 +521,7 @@ ties. They move with O1.
 | Offensive rebounds, share of misses | 22–30% |
 | Made shots that were assisted | 50–65% |
 | Steals / blocks, both sides | 4–7 / 2–4 |
+| Alley-oops made, both sides | 1–2 |
 | Share of a side's rebounds, PG / SG / SF / PF / C | 5–12 / 6–14 / 13–22 / 20–30 / 30–45% |
 | Fouls, both sides | 9–14 |
 | A player fouls out | Fewer than 0.15 a match |

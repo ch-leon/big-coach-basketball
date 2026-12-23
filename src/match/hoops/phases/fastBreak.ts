@@ -10,8 +10,8 @@ import { HOOPS } from '../knobs';
 import { guardSpot, send, spotOf, toward } from '../positions';
 import { attackHoop, catchFlat, defenceOf, emit, holder, nearest, offenceOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { startBringUp } from './bringUp';
-import { launchPass, stepPass } from './pass';
-import { startShot } from './shot';
+import { launchPass, stepPass, throwsLob } from './pass';
+import { atRim, startShot } from './shot';
 
 /** Is there a break on for the man with the ball? Starts it if so. */
 export function tryFastBreak(st: HoopsState): boolean {
@@ -79,7 +79,10 @@ export function stepFastBreak(st: HoopsState, ballAt: Vec): void {
   const f = HOOPS.fastBreak;
   if (st.ball.kind === 'pass') {
     runLanes(st, ph, st.players[st.ball.receiver]!, ballAt);
-    if (stepPass(st)) st.passes++;
+    const lob = st.ball.lob === true;
+    const caught = stepPass(st);
+    if (caught) st.passes++;
+    if (caught && lob && atRim(st, caught)) startShot(st, caught, 'catch', true);
     return;
   }
   const h = holder(st);
@@ -104,7 +107,8 @@ export function stepFastBreak(st: HoopsState, ballAt: Vec): void {
       .filter((p) => p !== h && distToHoop(p.body.pos, dir) < HOOPS.zones.short && nearest(defenceOf(st), p.body.pos)!.d > HOOPS.shot.tight);
     if (open.length && st.rng.next() * 100 < f.dump) {
       st.phase = { ...ph, dumped: true };
-      return launchPass(st, h, nearest(open, hoop)!.p);
+      const to = nearest(open, hoop)!.p;
+      return launchPass(st, h, to, 'pass', to.body.pos, throwsLob(st, h, to, to.body.pos));
     }
   }
   startShot(st, h, 'set');

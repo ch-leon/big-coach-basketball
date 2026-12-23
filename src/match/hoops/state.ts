@@ -96,7 +96,7 @@ export type Phase =
   | { kind: 'bring-up'; start: number; outletAt: number | null }
   | { kind: 'fast-break'; start: number; runners: number[]; back: number[]; dumped: boolean }
   | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null; cut: CutState | null }
-  | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; forced: boolean }
+  | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; forced: boolean; oop?: true }
   | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean; fouled: boolean; blocked?: number }
   | { kind: 'loose'; start: number; winner: number; passer: number }
   | FreeThrows

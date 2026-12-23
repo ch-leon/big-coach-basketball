@@ -26,6 +26,8 @@ export interface ShotSituation {
   /** The nearest defender: how far, how tall, and whether he is set. Null when nobody is near. */
   defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean; interior?: number } | null;
   style: ShotStyle;
+  /** The finish of an alley-oop. */
+  oop?: boolean;
   /** Late in the clock: under `shot.lateUnder` left, or forced by the possession cap. */
   late: boolean;
   /** How tired his legs are, 0 to 1 (§9); the defender's take some of his contest away. */
@@ -52,6 +54,7 @@ export function shotChance(sit: ShotSituation): number {
     p -= s.perSkill * ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
     if (inside(sit.zone)) p -= HOOPS.block.interior * ((sit.defender.interior ?? HOOPS.stat.baseline) - HOOPS.stat.baseline);
   }
+  if (sit.oop) p += HOOPS.lob.finish;
   if (sit.style === 'catch') p += s.catchBonus;
   if (sit.style === 'dribble') p -= s.dribblePenalty;
   if (sit.late) p -= s.latePenalty;
@@ -168,6 +171,8 @@ export interface PassSituation {
   pressure: boolean;
   /** Nobody near either man or the lane: an outlet, most inbounds. */
   clear?: boolean;
+  /** Thrown up at the rim (§5.3): over the lane, and harder to throw. */
+  lob?: boolean;
   /** An inbound or an outlet, which Man does not press. */
   backCourt?: boolean;
 }
@@ -175,9 +180,10 @@ export interface PassSituation {
 export function passChance(sit: PassSituation): number {
   const p = HOOPS.pass;
   if (sit.backCourt) return clamp01(pct(p.backCourt));
-  if (sit.clear) return clamp01(pct(p.clear));
+  if (sit.clear && !sit.lob) return clamp01(pct(p.clear));
   let c = sit.length < p.shortM ? p.short : sit.length <= p.longM ? p.medium : p.long;
-  if (sit.lane) c -= p.lanePenalty;
+  if (sit.lob) c -= HOOPS.lob.penalty;
+  else if (sit.lane) c -= p.lanePenalty;
   if (sit.pressure) c -= p.pressurePenalty;
   c += p.perPassing * (sit.passing - HOOPS.stat.baseline);
   return clamp01(pct(c));
@@ -193,6 +199,13 @@ export function passContest(roll: number, sit: PassSituation): PassOutcome {
   if (u < p.deflected / total) return 'deflected';
   if (u < (p.deflected + p.intercepted) / total) return 'intercepted';
   return 'thrown-away';
+}
+
+/** How often a man on his way to the rim is thrown a lob, 0..1: his size and finishing, and the passer's eye. */
+export function lobChance(sit: { finish: number; heightCm: number; passing: number }): number {
+  const l = HOOPS.lob;
+  const b = HOOPS.stat.baseline;
+  return clamp01(pct(l.chance + l.perFinish * (sit.finish - b) + l.perCm * (sit.heightCm - HOOPS.height.reference) + l.perPassing * (sit.passing - b)));
 }
 
 // ── Steals and loose balls (§5.7) ────────────────────────────────────────────

@@ -13,8 +13,8 @@ import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating } from '../sheets';
 import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
-import { launchPass, passSituation, stepPass } from './pass';
-import { shotSituationFor, shotStyle, startShot } from './shot';
+import { launchPass, passSituation, stepPass, throwsLob } from './pass';
+import { atRim, shotSituationFor, shotStyle, startShot } from './shot';
 import { floorFoul } from './foul';
 import { charge, stolen, violation } from './turnover';
 
@@ -30,9 +30,11 @@ export function stepHalfCourt(st: HoopsState, ballAt: Vec): void {
   if (st.ball.kind === 'pass') {
     setShape(st, ballAt, new Set([st.ball.receiver]));
     stepCut(st);
+    const lob = st.ball.lob === true;
     const caught = stepPass(st);
     if (caught) {
       st.passes++;
+      if (lob && atRim(st, caught)) return startShot(st, caught, 'catch', true);
       const cut = ph.cut?.id === caught.id ? null : ph.cut;
       st.phase = { ...ph, cut, nextLook: st.tick + ticks(HOOPS.decide.firstLook) };
       maybeCut(st);
@@ -135,6 +137,10 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
   if (roll < wShoot + wPass) {
     let pick = st.rng.next() * mates.reduce((a, m) => a + m.w, 0);
     const to = mates.find((m) => (pick -= m.w) < 0) ?? mates[mates.length - 1]!;
+    if (ph.cut?.id === to.p.id) {
+      const up = cutSpot(st, to.p);
+      if (throwsLob(st, h, to.p, up)) return launchPass(st, h, to.p, 'pass', up, true);
+    }
     return launchPass(st, h, to.p, 'pass', to.at);
   }
   if (roll < wShoot + wPass + wDrive) return startDrive(st, h);

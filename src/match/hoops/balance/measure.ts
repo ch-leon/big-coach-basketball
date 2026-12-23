@@ -65,6 +65,8 @@ export const MEASURES: readonly Measure[] = [
   { key: 'tov', label: 'Turnovers, % of possessions', band: [12, 16], of: (r) => share(r, (t) => t.turnovers, (t) => t.possessions) },
   { key: 'steals', label: 'Steals, both sides', band: [4, 7], of: (r) => ({ n: both(r, (t) => t.steals), per: 1 }) },
   { key: 'blocks', label: 'Blocks, both sides', band: [2, 4], of: (r) => ({ n: both(r, (t) => t.blocks), per: 1 }) },
+  { key: 'lobs', label: 'Lobs thrown, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lobs), per: 1 }) },
+  { key: 'oops', label: 'Alley-oops, both sides', band: [1, 2], of: (r) => ({ n: both(r, (t) => t.oops), per: 1 }) },
   { key: 'badPass', label: 'Lost on a pass, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lost['bad-pass']), per: 1 }) },
   { key: 'stripped', label: 'Stripped, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lost.stripped), per: 1 }) },
   { key: 'passes', label: 'Passes, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.passes), per: 1 }) },

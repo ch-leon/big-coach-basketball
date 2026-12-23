@@ -486,6 +486,26 @@ are under `legs.fresh`: 0 at that or more, 1 with none left.
 | `pass.touchTo` | 0.85 | ... to this far. |
 | `pass.overthrow` | 6 | A thrown-away pass flies at most this far past its man, m. |
 
+### The alley-oop
+
+A lob is weighed when the handler has already chosen to pass to a man cutting to the rim, or to a
+runner on a break. The man who catches it at the rim shoots on that tick.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `lob.chance` | 75 | With a lob on, it is thrown instead of a plain pass this often, % (a 200 cm man rated 60, from a 60 passer) … |
+| `lob.perCm` | 0.8 | … plus this per cm of his height over 200 … |
+| `lob.perFinish` | 1 | … plus this per point of Finish from 60, as played … |
+| `lob.perPassing` | 1 | … and per point of the passer's Passing. |
+| `lob.within` | 1.5 | It is on only when he will meet it this close to the hoop, m … |
+| `lob.from` | 3 | … at least this far from the passer, m … |
+| `lob.room` | 1 | … with no defender waiting this close to there, m … |
+| `lob.pace` | 0.75 | … and he can be there in time at this share of his top speed. |
+| `lob.penalty` | 8 | Off the completion %, in place of the lane's penalty: it goes over them, but it is hard to throw. Nobody jumps it. |
+| `lob.speed` | 8 | Its speed over the floor, m/s. |
+| `lob.arc` | 1.4 | Its arc, m (drawn). |
+| `lob.finish` | 8 | On the make % of the finish. |
+
 ## The rebound (§5.6)
 
 | Knob | Value | Effect |

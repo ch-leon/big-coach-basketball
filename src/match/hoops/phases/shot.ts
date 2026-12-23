@@ -45,8 +45,11 @@ export function contesterOf(st: HoopsState, p: HoopsPlayer, at: Vec): { p: Hoops
   return { p: best, d: dist(best.body.pos, at) };
 }
 
+/** Is `p` close enough in to finish a lob in the air? */
+export const atRim = (st: HoopsState, p: HoopsPlayer): boolean => zoneOf(p.body.pos, attackDir(st.offence)) === 'rim';
+
 /** The shot contest's situation for `p` shooting from `at`. */
-export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style: ShotStyle, late: boolean): ShotSituation {
+export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style: ShotStyle, late: boolean, oop = false): ShotSituation {
   const zone = zoneOf(at, attackDir(p.side));
   const near = contesterOf(st, p, at);
   const s = p.sheet.stats;
@@ -56,14 +59,15 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     heightCm: p.sheet.heightCm,
     defender: near ? { dist: near.d, heightCm: near.p.sheet.heightCm, set: st.tick >= near.p.flatUntil && speedOf(near.p.body) < HOOPS.shot.setSpeed, tired: tiredness(near.p.man.legs), careful: onLast(near.p), interior: interiorNow(near.p) } : null,
     style,
+    ...(oop ? { oop } : {}),
     late,
     tired: tiredness(p.man.legs),
   };
 }
 
-/** `h` goes up. Whether it is a late one is read off the clocks at the release, unless the possession cap forced it. */
-export function startShot(st: HoopsState, h: HoopsPlayer, style: ShotStyle): void {
-  st.phase = { kind: 'shot', start: st.tick, shooter: h.id, releaseAt: st.tick + ticks(HOOPS.shot.gather), style, forced: capReached(st) };
+/** `h` goes up (`oop`: he already is, with a lob in his hands). Whether it is a late one is read off the clocks at the release, unless the possession cap forced it. */
+export function startShot(st: HoopsState, h: HoopsPlayer, style: ShotStyle, oop = false): void {
+  st.phase = { kind: 'shot', start: st.tick, shooter: h.id, releaseAt: st.tick + ticks(HOOPS.shot.gather), style, forced: capReached(st), ...(oop ? { oop: true } : {}) };
 }
 
 /** Bigs crash, the shooter follows a short shot, the rest get back; defenders box out. */
@@ -93,7 +97,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     if (st.tick < ph.releaseAt) return;
     const s = HOOPS.shot;
     const late = ph.forced || timeLeft(st) < ticks(s.lateUnder);
-    const sit = shotSituationFor(st, shooter, shooter.body.pos, ph.style, late);
+    const sit = shotSituationFor(st, shooter, shooter.body.pos, ph.style, late, ph.oop);
     const res = shotContest(st.rng.next(), sit);
     const by = contesterOf(st, shooter, shooter.body.pos)?.p;
     const from = ballPlace(b, st.tick, (id) => st.players[id]!.body).at;
@@ -102,9 +106,9 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     // Assisted if it goes in: a pass, then a shot within two seconds with no drive (§5.3).
     const assist = st.caught && !st.drove && st.tick - st.caught.at <= ticks(HOOPS.pass.assistWithin) ? st.caught.from : null;
     st.clock.shotRunning = false;
-    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast, at: { ...shooter.body.pos }, ...(res.fouled ? { fouled: true } : {}) };
+    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast, at: { ...shooter.body.pos }, ...(ph.oop ? { oop: true } : {}), ...(res.fouled ? { fouled: true } : {}) };
     const contest = contestOf(sit.defender);
-    emit(st, 'shot', shooter.side, `${tag(shooter)} shoots ${ZONE_WORDS[sit.zone]}, ${CONTEST_WORDS[contest]}${late ? ', late' : ''}`, {
+    emit(st, 'shot', shooter.side, `${tag(shooter)} ${ph.oop ? 'finishes the lob' : `shoots ${ZONE_WORDS[sit.zone]}`}, ${CONTEST_WORDS[contest]}${late ? ', late' : ''}`, {
       player: shooter.id,
       zone: sit.zone,
       at: { ...shooter.body.pos },
@@ -113,6 +117,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
       chance: res.chance,
       late,
       fast: st.fast,
+      ...(ph.oop ? { oop: true } : {}),
       ...(res.fouled ? { fouled: true } : {}),
     });
     if (res.fouled) {
@@ -137,6 +142,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
       ...(b.at ? { at: { ...b.at } } : {}),
       points: b.points,
       fast: b.fast,
+      ...(b.oop ? { oop: true } : {}),
       ...(b.assist === null ? {} : { assist: b.assist }),
       ...(b.fouled ? { fouled: true } : {}),
     });
@@ -145,7 +151,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     else afterBasket(st, otherSide(st.offence));
     return;
   }
-  emit(st, 'miss', shooter.side, `${tag(shooter)} misses`, { player: shooter.id, zone: b.zone, ...(b.at ? { at: { ...b.at } } : {}), points: b.points, fast: b.fast, ...(b.fouled ? { fouled: true } : {}) });
+  emit(st, 'miss', shooter.side, `${tag(shooter)} misses`, { player: shooter.id, zone: b.zone, ...(b.at ? { at: { ...b.at } } : {}), points: b.points, fast: b.fast, ...(b.oop ? { oop: true } : {}), ...(b.fouled ? { fouled: true } : {}) });
   if (b.fouled) return startFreeThrows(st, shooter, b.points);
   if (quarterOver(st)) endQuarter(st);
   else startRebound(st, b.from);
