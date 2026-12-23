@@ -9,6 +9,7 @@ import { attackDir, otherSide, type Side } from '../court';
 import { tipChance } from '../contests';
 import { stopClocks, touchedIn } from '../clock';
 import { restAtBreak } from '../fatigue';
+import { sinCos } from '../exact';
 import { HOOPS } from '../knobs';
 import { send, setShape } from '../positions';
 import { callSubs, leaving } from '../rotation';
@@ -33,7 +34,8 @@ export function startTip(st: HoopsState): void {
     else {
       // Four men a side, from one end of their half of the ring to the other.
       const a = ((p.slot - 1.5) / 3) * Math.PI * 0.8;
-      p.body.pos = { x: mid.x + back * Math.cos(a) * t.ring, y: mid.y + Math.sin(a) * t.ring };
+      const { sin, cos } = sinCos(a);
+      p.body.pos = { x: mid.x + back * cos * t.ring, y: mid.y + sin * t.ring };
     }
     p.target = { ...p.body.pos };
   }

@@ -581,7 +581,7 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 - **Events:** tip-off, period start and end, half-time, full time, overtime; made two,
   made three, dunk, miss, free throw made or missed, and one; block, steal, turnover;
   foul, foul-out; timeout, substitution; scoring run; set play; coach call; injury.
-  Every shot carries its zone and whether it came on a fast break.
+  Every shot carries its zone, where it was taken from (`at`) and whether it came on a fast break.
 - **Player of the match:** the highest game score on the winning side, where game score
   is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers.
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
@@ -625,6 +625,10 @@ Three engineering notes for whoever builds M1:
 3. Flag codes from `core/flag.ts` start `nrl1`, in both games, until the cutover gives
    the fork its own prefix. `core/ball.ts` has kick and grubber flights beside
    `passFlight`, which a pass or a shot can use; the extra ones are unused, not in the way.
+
+**The same match on every device (23 December 2026).** Browsers may round `Math.sin`, `exp`, `pow`, `hypot`
+and the like in their own way, and one bit is enough to turn a roll. The sim uses `hoops/exact.ts`
+(and `Math.sqrt`, which is exact) instead, and `exact.test.ts` fails if a sim file calls one of the others.
 
 Every knob is registered by name from the first slice, as the tuning reference requires,
 and the fork starts its own tuning reference with M1.
