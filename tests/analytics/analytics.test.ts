@@ -5,11 +5,13 @@ import { analyticsSetup, POSTHOG_EU_HOST, type AnalyticsEnv, type AnalyticsPage 
 import { dockTab, EVENT_NAMES, sanitize } from '../../src/analytics/events';
 import { beforeSend, clientConfig } from '../../src/analytics/clientConfig';
 import {
-  __analyticsStatus, __resetAnalytics, QUEUE_MAX, startAnalytics, track, type AnalyticsClient, type ClientLoader,
+  __analyticsStatus, __resetAnalytics, gameAnalyticsEnabled, QUEUE_MAX, reportHandledFailure, startAnalytics, startErrorReporting, track, type AnalyticsClient, type ClientLoader,
 } from '../../src/analytics/index';
 import { initGameAnalytics, newResults, playerOutcome } from '../../src/analytics/gameEvents';
 import { bus } from '../../src/core/events';
 import type { Fixture, GameState } from '../../src/core/state';
+import { setCareerNamespace } from '../../src/core/storage/local';
+import { FINALS_PREFIX } from '../../src/core/storageKeys';
 import type { CaptureResult } from 'posthog-js/dist/module.slim';
 
 // #450: anonymous analytics. The SDK itself never loads here: every test hands
@@ -210,6 +212,27 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
     expect(sent[0]!.props).toMatchObject({ difficulty: 'easy', platform: 'web' });
     track('season_finished', {}, '1');
     expect(sent.map((e) => e.name)).toEqual(['career_started', 'tab_viewed', 'season_finished']);
+  });
+
+  it('sends no events from a namespaced career such as the finals trial, and still does from a normal one', async () => {
+    const reported: unknown[] = [];
+    client = { ...client, captureHandledFailure: failure => void reported.push(failure) };
+    const opts = { env: PROD, page: PAGE, load: loader(), defer: (run: () => void) => run() };
+    await startErrorReporting(opts);
+    setCareerNamespace(FINALS_PREFIX);
+    try {
+      await startAnalytics(opts);
+      track('tab_viewed', { tab: 'squad' });
+      track('season_finished', {}, '1');
+      expect(sent).toEqual([]);
+      expect(gameAnalyticsEnabled()).toBe(false);
+      reportHandledFailure('save_load', 'corrupt');
+      expect(reported).toHaveLength(1);
+    } finally { setCareerNamespace(null); }
+    __resetAnalytics();
+    await startAnalytics(opts);
+    track('tab_viewed', { tab: 'squad' });
+    expect(sent.map(e => e.name)).toEqual(['tab_viewed']);
   });
 
   it('drops everything, and never loads, when analytics is off', async () => {

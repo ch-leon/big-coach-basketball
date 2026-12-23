@@ -1,5 +1,7 @@
 // Launch acceptance (#1328). Fix only the prologue and Local seeds. No score,
 // draw, transfer, building, eligibility or save edits. Use the test store.
+// Nobody starts the five days any more (#1321, finalsTrial.mjs). These routes play
+// a week an older version left behind, which still has to work to its end.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,6 +9,7 @@ import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
   log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
 } from '../common.mjs';
+import { playFinalsTrial } from './finalsTrial.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
 const SLOT = 'nrl-sim-save-slot-1';
@@ -20,7 +23,7 @@ export async function runGrandFinalWeek(browser) {
        // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's. Revision 50 (morale on match
        // day: this route goes on the radio, so the Reapers play at 57) did the same to seed 10's; seed 12 loses.
        { width: 568, height: 320, seed: 12, option: 1, path: 'skip' }];
-  let failures = 0;
+  let failures = await playFinalsTrial(browser, url);
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
     const dir = join(OUT_ROOT, 'webkit', 'grand-final-week', path);
@@ -163,13 +166,9 @@ export async function runGrandFinalWeek(browser) {
       assert.match(await free.innerText(), /free.*pay once/i);
       assert.ok(await free.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
       await page.fill('[data-nrl-prologue-name]', 'Sam');
-      await nrl('prologue-start');
-      await visible('[data-nrl-radio-0]');
-      await page.evaluate(([key, seed]) => {
-        const s = JSON.parse(localStorage.getItem(key));
-        s.id = seed.toString(16).padStart(8, '0').padEnd(32, '0');
-        localStorage.setItem(key, JSON.stringify(s));
-      }, [RUN, seed]);
+      await page.evaluate(([key, seed]) => localStorage.setItem(key, JSON.stringify({
+        version: 1, id: seed.toString(16).padStart(8, '0').padEnd(32, '0'), coachName: 'Sam', replay: false, choices: [],
+      })), [RUN, seed]);
       await resume();
       for (let day = 0; day < 5; day++) {
         await visible('[data-nrl-gf-day="' + day + '"]');
@@ -341,7 +340,7 @@ export async function runGrandFinalWeek(browser) {
       assert.deepEqual(await club(), waiting);
       await nrl('paywall-replay');
       await nrl('prologue-start');
-      await gf('choice-' + (1 - option));
+      await visible('[data-nrl-finals-guide]:not([hidden])');
       assert.equal((await run()).replay, true);
       await loadClub();
       assert.deepEqual(await club(), waiting);

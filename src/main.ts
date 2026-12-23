@@ -98,6 +98,8 @@ import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
 import { followReunionNews } from './prologue/reunion';
 import { introduceReunion } from './ui/prologue/reunion';
 import { showFirstDay } from './ui/prologue/firstDay';
+import { inFinalsTrial, openFinalsCareer, trialOver } from './prologue/finalsTrial';
+import { initFinalsGuide, openTrialOver } from './ui/prologue/finalsGuide';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
@@ -109,7 +111,7 @@ import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
 import { isIosNative } from './core/storage/platform';
-import { careerNamespace } from './core/storage/local';
+import { careerNamespace, setCareerNamespace } from './core/storage/local';
 import { acquireSlotWriterSession, releaseAllSlotWriterLeases, releaseSlotWriterSession, slotWriterLocksSupported } from './core/storage/writerSession';
 
 /** web, android or ios: vite.config.ts's define (src/platform.ts). Absent under vite-node. */
@@ -234,9 +236,19 @@ async function boot(): Promise<void> {
   let freshGame = false;
   let loading: ReturnType<typeof showLeagueLoading>;
   for (;;) {
-    loading = showLeagueLoading(uiRoot, choice.mode);
+    loading = showLeagueLoading(uiRoot, choice.mode === 'new' ? 'new' : 'continue');
     // Let the status paint before reading the save or building the new career.
     if (!document.hidden) await nextFrame();
+    if (choice.mode === 'finals') {
+      // The launch demo's two club weeks (#1321): the same boot, on a save of their own.
+      const club = COMMERCIAL_AVAILABLE ? await openFinalsCareer(choice.prologue) : undefined;
+      if (club?.ok) { loadState(club.state); break; }
+      loading.remove();
+      releaseSlotWriterSession();
+      setCareerNamespace(null);
+      choice = await showTitleFlow(uiRoot, club?.message);
+      continue;
+    }
     const loaded = loadCareer();
     if ((choice.mode === 'continue' || playtest?.fresh) && loaded.status !== 'ok' && loaded.status !== 'empty') {
       loading.remove();
@@ -410,6 +422,7 @@ async function boot(): Promise<void> {
   const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };
   const advanceOneWeek = (): void => {
     commitUndo();
+    if (trialOver(getState())) { openTrialOver(); return; }
     askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
   };
   const hud = createHud({
@@ -607,6 +620,7 @@ async function boot(): Promise<void> {
   });
   refreshBadges();
 
+  if (COMMERCIAL_AVAILABLE && inFinalsTrial()) initFinalsGuide(id => nav.open(id));
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
   initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
@@ -614,6 +628,7 @@ async function boot(): Promise<void> {
   // tutorial only begins after unlock, so hold the install hint until then.
   let firstDayHint: (() => void) | undefined;
   initPwa({ holdIosHint: show => {
+    if (inFinalsTrial()) return; // The club to install the game for comes after the finals.
     if (getState().prologue && demoBlocked()) firstDayHint = show;
     else whenTutorialDone(show);
   } });
@@ -627,6 +642,7 @@ async function boot(): Promise<void> {
   // rebuild the fixture. Do not discard an incompatible sidecar during boot.
   // Hand off immediately to an interactive dialog. An ordinary Continue
   // keeps the loader over the empty dock until the first grounds render.
+  if (trialOver(getState())) { loading.remove(); openTrialOver(); return; }
   if (getState().sacked) { loading.remove(); return; }
   if (leagueChoiceRequired(getState())) {
     loading.remove();
@@ -653,6 +669,7 @@ async function boot(): Promise<void> {
 
   function onChooseLeague(invitationLeagueId?: string): HTMLElement {
     const state = getState();
+    if (trialOver(state)) { openTrialOver(); return uiRoot; }
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
     if (state.roguelite && !state.roguelite.opening.confirmed) return openRogueliteOpening(onChooseLeague);
     // The chooser and its contracts warning both cover the animated grounds.

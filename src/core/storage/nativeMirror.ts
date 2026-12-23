@@ -30,7 +30,7 @@
 //    file before the next write goes on, never deleted.
 
 import {
-  COMMERCIAL_FIRST_RUN_KEY, PROLOGUE_KEY, DEV_SETTINGS_UNLOCK_KEY, DEVICE_ID_KEY, ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY,
+  COMMERCIAL_FIRST_RUN_KEY, PROLOGUE_KEY, FINALS_PREFIX, FINALS_RUN_KEY, DEV_SETTINGS_UNLOCK_KEY, DEVICE_ID_KEY, ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY,
   LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX, RETIRED_NOTICE_PREFIX, RETIRED_SAVE_PREFIX, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, recoveryKey,
 } from '../storageKeys';
 import type { StorageLike } from './local';
@@ -81,7 +81,7 @@ export function keyForFile(name: string): { key: string; part: Part } | null {
 
 const MIRRORED_KEYS: ReadonlySet<string> = new Set([
   LEGACY_SAVE_KEY, DEVICE_ID_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, IOS_INSTALL_HINT_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY,
-  ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, COMMERCIAL_FIRST_RUN_KEY, PROLOGUE_KEY,
+  ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, COMMERCIAL_FIRST_RUN_KEY, PROLOGUE_KEY, FINALS_RUN_KEY,
 ]);
 const RECOVERY_PREFIX = recoveryKey(0).slice(0, -1);
 const MIRRORED_PER_SLOT = [SAVE_SLOT_PREFIX, SAVE_META_PREFIX, LIVE_MATCH_PREFIX, RECOVERY_PREFIX, RETIRED_NOTICE_PREFIX, RETIRED_SAVE_PREFIX];
@@ -90,8 +90,10 @@ const MIRRORED_PER_SLOT = [SAVE_SLOT_PREFIX, SAVE_META_PREFIX, LIVE_MATCH_PREFIX
 export function isMirroredKey(key: string): boolean {
   if (MIRRORED_KEYS.has(key)) return true;
   if (key.startsWith(ROGUELITE_CARD_PREFIX)) return /^[a-zA-Z:-]+$/.test(key.slice(ROGUELITE_CARD_PREFIX.length));
-  const prefix = MIRRORED_PER_SLOT.find((p) => key.startsWith(p));
-  return prefix !== undefined && /^[1-9]\d*$/.test(key.slice(prefix.length));
+  // The launch demo's finals club (#1321) keeps the same per-slot keys under its own prefix.
+  const own = key.startsWith(FINALS_PREFIX) ? key.slice(FINALS_PREFIX.length) : key;
+  const prefix = MIRRORED_PER_SLOT.find((p) => own.startsWith(p));
+  return prefix !== undefined && /^[1-9]\d*$/.test(own.slice(prefix.length));
 }
 
 type Op = { kind: 'set'; value: string } | { kind: 'remove' };

@@ -4,7 +4,7 @@ import { freezeMatchEffects, reconcileMatchEffects } from './matchIncome';
 // Regional calendar and results for League careers and isolated competition prototypes.
 import { stateInstallation, type Fixture, type GameState, type LadderRow } from '../core/state';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
-import { careerNamespace } from '../core/storage/local';
+import { careerNamespace, playerCareer } from '../core/storage/local';
 import { DEV_TEST_PREFIX } from '../core/storageKeys';
 import { NINES } from '../match/league/rules';
 import { FORFEIT_SCORE, ON_FIELD, SQUAD_CAP, SQUAD_MIN } from '../config';
@@ -78,7 +78,7 @@ const admitted = new WeakMap<object, {installation: number; world: unknown}>();
 
 function normalLeagueProblem(state: GameState, wholeSave: boolean): string | null {
   const progress = state.competitions?.leagueCareer;
-  if (!progress || typeof progress !== 'object' || careerNamespace() !== null) return 'This League career is unsupported.';
+  if (!progress || typeof progress !== 'object' || !playerCareer()) return 'This League career is unsupported.';
   const cached = admitted.get(progress);
   if (cached?.installation === stateInstallation() && cached.world === state.competitions!.world) return null;
   const camp = runningCampContext(state), challenge = runningChallengeContext(state);

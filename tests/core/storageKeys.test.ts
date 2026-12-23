@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEV_PROLOGUE_MODE_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys';
+import { DEV_PROLOGUE_MODE_KEY, FINALS_PREFIX, FINALS_RUN_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys';
 import {
   LAST_SEEN_VERSION_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
   coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
@@ -17,6 +17,8 @@ describe('frozen storage keys (#360)', () => {
     expect(LAST_SEEN_VERSION_KEY).toBe('nrlsim.lastSeenVersion');
 
     expect(PROLOGUE_KEY).toBe('nrl-sim-grand-final-week');
+    expect(FINALS_PREFIX).toBe('nrl-sim-finals:');
+    expect(FINALS_RUN_KEY).toBe('nrl-sim-finals:run');
     expect(DEV_PROLOGUE_MODE_KEY).toBe('nrl-sim-dev-prologue-mode');
     expect(LABS_KEY).toBe('nrl-sim-labs');
     expect(BIFF_GUIDE_KEY).toBe('nrl-sim-biff-guide-seen');

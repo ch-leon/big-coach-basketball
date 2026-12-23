@@ -1,5 +1,9 @@
 // Grand Final Week (#1323). One small, local checkpoint, never an active career.
 // All choices are committed before the next screen. Replay cannot claim a club.
+// Version 2 (#1321) is the launch demo's two club weeks: the club itself is an
+// ordinary save of its own (finalsTrial.ts), and only its last result lands here.
+// Version 1 is the five scripted days. Nobody starts one now, but one already
+// under way is still played out and its licence still counts.
 import { PROLOGUE_KEY } from '../core/storageKeys';
 import { browserStorage, careerNamespace } from '../core/storage/local';
 import { newDeviceId } from '../core/storage/meta';
@@ -17,6 +21,9 @@ export interface GrandFinalResult {
   conceded: number;
   centreTries?: number;
   won: boolean; // The finals decider can award a match with scores level.
+  /** Version 2: who it was against, and whether it was the semi that ended the run. */
+  opponent?: string;
+  semi?: true;
 }
 
 export interface FinalChoices {
@@ -27,7 +34,7 @@ export interface FinalChoices {
 export type FinalCheckpoint = LiveMatchRecord & { final?: FinalChoices };
 
 export interface Prologue {
-  version: 1;
+  version: 1 | 2;
   id: string;
   coachName: string;
   replay: boolean;
@@ -49,11 +56,12 @@ export function needsDemo(): boolean {
 }
 
 function valid(run: Prologue): boolean {
-  if (!run || run.version !== 1 || typeof run.id !== 'string' || !/^[a-f0-9]{32}$/.test(run.id)
+  if (!run || (run.version !== 1 && run.version !== 2) || typeof run.id !== 'string' || !/^[a-f0-9]{32}$/.test(run.id)
     || typeof run.coachName !== 'string' || (run.coachName !== '' && !cleanName(run.coachName).ok)
     || typeof run.replay !== 'boolean' || !Array.isArray(run.choices)
     || run.choices.length > FINALS_DAYS.length || !run.choices.every(c => c === 0 || c === 1)) return false;
-  const played = run.choices.length === FINALS_DAYS.length;
+  if (run.version === 2 && (run.choices.length || run.parked !== undefined)) return false;
+  const played = run.version === 2 || run.choices.length === FINALS_DAYS.length;
   if (run.parked !== undefined && (!played || !isLiveMatchRecord(run.parked))) return false;
   const final = run.parked?.final;
   if (final !== undefined && (!final || typeof final !== 'object' || Array.isArray(final)
@@ -62,7 +70,9 @@ function valid(run: Prologue): boolean {
     || (final.penalty !== undefined && (!run.parked?.scuffles?.decision || !['goal', 'tap'].includes(final.penalty))))) return false;
   if (run.result !== undefined) {
     if (!played || run.parked || !run.result) return false;
-    const { scored, conceded, won } = run.result;
+    const { scored, conceded, won, opponent, semi } = run.result;
+    if (run.version === 2 ? typeof opponent !== 'string' || !opponent || (semi !== undefined && (semi !== true || won))
+      : opponent !== undefined || semi !== undefined) return false;
     if (![scored, conceded].every(x => Number.isSafeInteger(x) && x >= 0)
       || (run.result.centreTries !== undefined && (!Number.isSafeInteger(run.result.centreTries) || run.result.centreTries < 0))
       || typeof won !== 'boolean' || (scored !== conceded && won !== (scored > conceded))) return false;
@@ -107,8 +117,14 @@ export function startPrologue(previous: Prologue | null, name: string, replay: b
   const coach = cleanName(name);
   if (name.trim() && !coach.ok) return { ok: false, message: coach.why };
   return commit(previous, {
-    version: 1, id: newDeviceId(), coachName: coach.ok ? coach.name : '', replay, choices: [],
+    version: 2, id: newDeviceId(), coachName: coach.ok ? coach.name : '', replay, choices: [],
   });
+}
+
+/** Another crack at the semi. A fresh attempt: the old club goes when the new one is opened. */
+export function retryFinals(run: Prologue): Saved {
+  if (run.version !== 2 || run.result) return busy;
+  return commit(run, { ...run, id: newDeviceId() });
 }
 
 export function chooseDay(run: Prologue, decision: Decision): Saved {

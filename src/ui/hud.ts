@@ -1,3 +1,4 @@
+import { trialOver } from '../prologue/finalsTrial';
 import { inTrials, seasonWeekLabel } from '../core/season';
 // src/ui/hud.ts — the dock's status block (money, week) and PLAY WEEK. See
 // ARCHITECTURE §4 (store), §5 (events), §7 (DOM persists across scenes), BAK-163,
@@ -163,6 +164,7 @@ export function advanceFromClub(onAdvanceWeek?: () => void, onChooseLeague?: () 
     return;
   }
   const state = getState();
+  if (trialOver(state)) { onChooseLeague?.(); return; }
   if (state.sacked) return;
   if (leagueChoiceRequired(state)) { onChooseLeague?.(); return; }
   onAdvanceWeek?.();
@@ -174,6 +176,7 @@ export function playWeekSub(s: DockMatchState): string {
 }
 
 function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>): string {
+  if (trialOver(s as GameState)) return 'Season over';
   if (leagueChoiceRequired(s)) return 'Choose a league before playing';
   const { view, clubId, fixture: f, dated } = next ?? nextDockMatch(s);
   if (!f) return view ? view.currentLabel : '';
@@ -438,7 +441,7 @@ export function createHud(opts: HudOpts = {}): Hud {
    * them (a run, a parked match, a held week, the league choice, a contest) and one falls due.
    */
   function answerFirst(s: GameState): { due: number; title: string } | null {
-    if (advanceInProgress() || s.sacked || playerMatchPending() || weekHeld() || leagueChoiceRequired(s) || challengeAdvanceProblem(s)) return null;
+    if (advanceInProgress() || s.sacked || trialOver(s) || playerMatchPending() || weekHeld() || leagueChoiceRequired(s) || challengeAdvanceProblem(s)) return null;
     const due = opts.decisionDue?.(s) ?? null;
     return due && due.due > 0 ? due : null;
   }
@@ -464,7 +467,8 @@ export function createHud(opts: HudOpts = {}): Hud {
     // Rule 2: a decision this advance would default turns PLAY WEEK red; RESUME MATCH, CHOOSE
     // LEAGUE and CONTEST keep their place ahead of it.
     const answer = answerFirst(s);
-    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
+    const over = !weekHeld() && !!trialOver(s);
+    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : over ? 'Full time ▸' : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
     advanceText.textContent = label.replace(/ ▸$/, '');
     advanceLabel.replaceChildren(advanceText, ...(label.endsWith(' ▸') ? [advanceArrow] : []));
     advanceBtn.classList.toggle('nrl-dock-advance-answer', !!answer);
@@ -478,7 +482,7 @@ export function createHud(opts: HudOpts = {}): Hud {
         class: 'nrl-hud-alert', text: String(waiting), attrs: { 'aria-label': decisionsBadgeLabel(waiting), 'data-hud': 'decisions' },
       }));
     }
-    advanceBtn.disabled = on || !!s.sacked || (leagueChoiceRequired(s) && !playerMatchPending() && !weekHeld() ? !opts.onChooseLeague : !opts.onAdvanceWeek);
+    advanceBtn.disabled = on || (!!s.sacked && !over) || (leagueChoiceRequired(s) && !playerMatchPending() && !weekHeld() ? !opts.onChooseLeague : !opts.onAdvanceWeek);
     menuToggle.disabled = !!s.sacked || leagueChoiceRequired(s) || !opts.onAdvanceUntil;
     advanceBtn.classList.toggle('nrl-hud-progress', on);
     menuToggle.hidden = on;
