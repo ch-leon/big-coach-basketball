@@ -19,17 +19,19 @@ export const inPenalty = (st: HoopsState, side: Side): boolean => st.teamFouls[s
 
 /** Put a foul on `by`, against `on`, that gives `shots` free throws, and say so. */
 export function callFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind: FoulKind, shots: number): void {
-  by.fouls++;
+  const { man } = by;
+  man.fouls++;
   // An offensive foul is his own, not one of his side's count (§5.8: it never gives free throws).
   if (kind !== 'charge') st.teamFouls[by.side]++;
-  emit(st, 'foul', by.side, `Foul: ${tag(by)} ${FOUL_WORDS[kind]} ${tag(on)} (his ${nth(by.fouls)})`, {
+  emit(st, 'foul', by.side, `Foul: ${tag(by)} ${FOUL_WORDS[kind]} ${tag(on)} (his ${nth(man.fouls)})`, {
     player: by.id,
     to: on.id,
     detail: kind,
     shots,
-    personal: by.fouls,
+    personal: man.fouls,
     team: st.teamFouls[by.side],
   });
+  if (man.fouls === Math.round(HOOPS.foul.out)) emit(st, 'foul-out', by.side, `${tag(by)} has fouled out`, { player: by.id });
 }
 
 /** A foul by a defender on `on`, who has the ball and is not shooting. */

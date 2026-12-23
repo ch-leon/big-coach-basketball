@@ -12,6 +12,7 @@ import { attackDir, fromBaseline, hoopOf, otherSide } from '../court';
 import { HOOPS } from '../knobs';
 import { paceTo, send, toward } from '../positions';
 import { defenceOf, emit, giveBall, offenceOf, scoreLine, tag, ticks, type FreeThrows, type HoopsPlayer, type HoopsState } from '../state';
+import { callSubs } from '../rotation';
 import { launchPass, stepPass } from './pass';
 import { afterBasket } from './possession';
 import { endQuarter } from './quarter';
@@ -25,6 +26,7 @@ export function startFreeThrows(st: HoopsState, p: HoopsPlayer, shots: number): 
   st.ball = { kind: 'loose', from: now.at, to: laneSpots(st, p).get(p.id)!, t0: st.tick, ticks: ticks(HOOPS.inbound.whistle), fromLift: now.lift, chaser: p.id };
   st.phase = { kind: 'free-throws', start: st.tick, shooter: p.id, n: 1, of: shots, stage: 'line-up', at: st.tick };
   emit(st, 'free-throws', p.side, `${tag(p)} goes to the line for ${shots}`, { player: p.id, shots });
+  callSubs(st, p.id);
   placeAll(st, p);
   send(p, st.ball.to, paceTo(p, st.ball.to), 'chase');
 }
@@ -88,13 +90,15 @@ export function stepFreeThrows(st: HoopsState): void {
   };
   switch (ph.stage) {
     case 'line-up':
+      // The changes are made first; the wait for the rest starts after them.
+      if (st.subs.length) st.phase = { ...ph, at: st.tick };
       if (b.kind === 'loose') {
         send(shooter, b.to, paceTo(shooter, b.to), 'chase');
         const got = st.tick >= b.t0 + b.ticks && dist(shooter.body.pos, b.to) <= HOOPS.inbound.reach;
         if (got || waited >= ticks(f.lineUpBy)) giveBall(st, shooter);
         return;
       }
-      if (set || waited >= ticks(f.lineUpBy)) next('settle');
+      if (!st.subs.length && (set || waited >= ticks(f.lineUpBy))) next('settle');
       return;
     case 'settle':
       // A few bounces, then up.

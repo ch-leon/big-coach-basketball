@@ -75,8 +75,8 @@ export const HOOPS = {
     untangle: 3,
   },
   /** The lab's generated players (spec §3, O7's recommendation for hidden stats). */
-  /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. */
-  sheet: { spread: 8, hiddenLow: 35, hiddenHigh: 50, numberPool: 55 },
+  /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. `benchDrop`: a lab bench is rated this far below its starters. */
+  sheet: { spread: 8, hiddenLow: 35, hiddenHigh: 50, numberPool: 55, benchDrop: 5 },
   /** Height bands by position, cm (§3.1). */
   heights: {
     pg: { low: 178, high: 191 },
@@ -138,6 +138,8 @@ export const HOOPS = {
     /** From a side's this-many-th defensive foul in a half, each one is `bonusShots` free throws. */
     bonusAt: 4,
     bonusShots: 2,
+    /** A man is out of the match on this many (O2). */
+    out: 4,
   },
   /** Free throws (§5.8): made `base` + `perShooting` × Shooting, %. */
   free: {
@@ -166,6 +168,76 @@ export const HOOPS = {
     backOffence: 2.2,
     backDefence: 4,
   },
+  /**
+   * Legs (§9), 0 to 100. What they cost, a second of game clock, for a man of 60 Stamina:
+   * being out there, running (× the square of his speed over his top speed), guarding
+   * the ball, and crashing the glass or boxing out.
+   */
+  legs: {
+    stand: 0.1,
+    run: 0.6,
+    guardBall: 0.15,
+    crash: 0.3,
+    /** Each point of Stamina under 60 costs this much more (0.01 is 1%), between these. */
+    perStamina: 0.01,
+    minRate: 0.6,
+    maxRate: 1.5,
+    /** Back, a second of game clock on the bench; and for everyone at a quarter break and at half-time. */
+    bench: 0.6,
+    quarterBreak: 4,
+    halfTime: 12,
+    /** Tired starts below this, and is complete at 0. */
+    fresh: 75,
+  },
+  /** What a man with no legs left loses; one half way there loses half. */
+  tired: {
+    /** Top speed, %. */
+    speed: 18,
+    /** Points of make %, by zone. */
+    rim: 6,
+    two: 10,
+    three: 16,
+    /** Points of Perimeter defence, and how much of his contest on a shot, %. */
+    defence: 20,
+    contest: 40,
+    /** Reaches at a look, and fouls at a reach, points of % more. */
+    reachRate: 6,
+    reachFoul: 15,
+  },
+  /** Gas (§9), 0 to 100: a sprint's worth. */
+  gas: {
+    /** Running faster than this fraction of his top speed empties it by `drain` a second; slower fills it by up to `refill`. */
+    sprintAt: 0.75,
+    drain: 11,
+    refill: 10,
+    /** Below this he slows, by up to `slow` % with none left. */
+    lowAt: 40,
+    slow: 12,
+  },
+  /** The rotation (§6.3). Seconds are game clock. */
+  rotation: {
+    /** The three presets: a starter's planned stint, and his rest. */
+    tight: { stint: 170, rest: 30 },
+    standard: { stint: 100, rest: 45 },
+    deep: { stint: 60, rest: 60 },
+    /** At most this many planned rests start on one whistle. */
+    atOnce: 2,
+    /** Off with legs below `off` when a man `fresher` points fresher is there; a starter is back once his are over `back`. */
+    off: 45,
+    back: 75,
+    fresher: 15,
+    /** This many fouls in the first half sits a man until the break. */
+    halfFouls: 2,
+    /** This far ahead or behind with this long left, the bench finishes it. */
+    blowoutMargin: 13,
+    blowoutTime: 60,
+    /** Otherwise the starters are on for the last of the match, from here. */
+    finish: 60,
+    /** Choosing a replacement, each position away from his own counts as this many points of overall. */
+    perPosition: 6,
+  },
+  /** Making a change: at the scorer's table, `fromHalf` m from half-way and `out` m past the line, `apart` m between men. */
+  subs: { fromHalf: 2.4, apart: 1.1, out: 0.7, reach: 0.8, by: 6 },
   /** The drive (§5.2). Outcome shares, %. */
   drive: {
     blowBy: 22,
@@ -431,8 +503,10 @@ const registry = knobRegistry(HOOPS, { hint: 'docs/specs/basketball-tuning.md' }
 
 /** The least a knob may be, where a smaller number would break the match rather than bend it. */
 export const KNOB_MIN: Readonly<Record<string, number>> = {
-  // Two sides of five who share no number.
-  'sheet.numberPool': 10,
+  // Two sides of ten who share no number.
+  'sheet.numberPool': 20,
+  'foul.out': 1,
+  'legs.fresh': 1,
   'move.untangle': 1,
   'match.quarters': 1,
   'match.possessionCap': 1,

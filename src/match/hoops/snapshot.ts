@@ -7,7 +7,7 @@ import type { Side, Zone } from './court';
 import type { Position } from './sheets';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
-export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump';
+export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub';
 
 /**
  * The ball always has a state: held (and maybe dribbled), a pass in the air, a shot
@@ -41,10 +41,15 @@ export type HoopsEventKind =
   | 'steal'
   | 'foul'
   | 'free-throws'
+  | 'foul-out'
+  | 'substitution'
   | 'end';
 
 /** Which contest a foul came out of (spec §5.8). Every kind but the charge is on the defence. */
 export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge';
+
+/** Why a man came off (spec §6.3). `rotation` is the plan: a rest, or a starter back from one. */
+export type SubReason = 'fouled-out' | 'foul-trouble' | 'legs' | 'rotation' | 'blowout';
 
 /** How the ball was lost (spec §4). A `bad-pass` and a `stripped` may also be a steal, which is its own event. */
 export type TurnoverKind = 'stripped' | 'bad-pass' | 'handling' | 'shot-clock' | 'charge';
@@ -56,9 +61,12 @@ export interface HoopsEvent {
   side: Side;
   /** The player who did it (an index into the snapshot's players). */
   player?: number;
+  /** Which of the twenty that is (a `ManView`'s id); on a substitution, the man coming on, and `off` the one he replaces. */
+  man?: number;
+  off?: number;
   /** The pass's receiver; the man a foul was on. */
   to?: number;
-  /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. quarter-end: `half-time` at half-time. */
+  /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. quarter-end: `half-time` at half-time. */
   detail?: string;
   /** The quarter it happened in, from 1, on the tip-off, the quarters and the end. */
   quarter?: number;
@@ -73,6 +81,7 @@ export interface HoopsEvent {
   fast?: boolean;
   /** A make: the player who set it up. */
   assist?: number;
+  assistMan?: number;
   offensive?: boolean;
   /** A shot, make or miss on which the shooter was fouled: a make is an "and one", a miss is not a shot taken. */
   fouled?: boolean;
@@ -85,6 +94,27 @@ export interface HoopsEvent {
   team?: number;
   /** One line in words, for the running feed. */
   text: string;
+}
+
+/** One of the twenty: what a coach needs to know of him. */
+export interface ManView {
+  /** Home 0..9, away 10..19: five starters, then the bench. */
+  id: number;
+  side: Side;
+  pos: Position;
+  num: number;
+  name: string;
+  /** Personal fouls; in foul trouble now (he would sit); fouled out. */
+  fouls: number;
+  trouble: boolean;
+  out: boolean;
+  /** The two tanks, 0 to 100. */
+  legs: number;
+  gas: number;
+  /** Seconds of game clock played. */
+  played: number;
+  /** His place on the floor (an index into the snapshot's players); null on the bench. */
+  place: number | null;
 }
 
 export interface HoopsPlayerView {
@@ -100,6 +130,8 @@ export interface HoopsPlayerView {
   job: Job;
   /** Personal fouls. */
   fouls: number;
+  /** Which of the twenty he is. A substitution changes this, the name, the number and the position; the place stays. */
+  man: number;
 }
 
 /**
@@ -124,6 +156,8 @@ export interface HoopsSnapshot {
   tick: number;
   events: HoopsEvent[];
   players: HoopsPlayerView[];
+  /** All twenty, by id. */
+  men: ManView[];
   ball: HoopsBall;
   /** Where the ball is on the floor plan, and how high, metres. */
   ballAt: Vec;

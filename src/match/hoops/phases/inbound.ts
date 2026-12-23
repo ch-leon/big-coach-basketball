@@ -8,6 +8,7 @@ import { ballPlace } from '../ball';
 import { touchedIn } from '../clock';
 import { HOOPS } from '../knobs';
 import { paceTo, send, setShape } from '../positions';
+import { leaving } from '../rotation';
 import { giveBall, inSlot, nearest, sideOf, ticks, type HoopsState } from '../state';
 import { launchPass, stepPass } from './pass';
 import { startBringUp } from './bringUp';
@@ -15,7 +16,9 @@ import { startBringUp } from './bringUp';
 const PG = 0;
 
 function startInbound(st: HoopsState, side: Side, ball: { from: Vec; to: Vec; fromLift: number; time: number }, out: Vec, receive: Vec): void {
-  const inbounder = nearest(sideOf(st, side).filter((p) => p.slot !== PG), ball.to)!.p;
+  const men = sideOf(st, side).filter((p) => p.slot !== PG);
+  const staying = men.filter((p) => !leaving(st, p.id));
+  const inbounder = nearest(staying.length ? staying : men, ball.to)!.p;
   st.ball = { kind: 'loose', from: { ...ball.from }, to: { ...ball.to }, t0: st.tick, ticks: ticks(ball.time), fromLift: ball.fromLift, chaser: inbounder.id };
   st.phase = { kind: 'inbound', start: st.tick, stage: 'fetch', inbounder: inbounder.id, receiver: inSlot(st, side, PG).id, setAt: st.tick, out, receive };
   send(inbounder, ball.to, HOOPS.move.run, 'chase');
@@ -65,6 +68,8 @@ export function stepInbound(st: HoopsState, ballAt: Vec): void {
     return;
   }
   send(rec, ph.receive, paceTo(rec, ph.receive), 'receive');
+  // While a change is being made the ball stays where it is: every wait here starts again after it.
+  if (st.subs.length) st.phase = leaving(st, inb.id) ? { ...ph, start: st.tick, setAt: st.tick } : { ...ph, setAt: st.tick };
   const b = st.ball;
   if (ph.stage === 'fetch' && b.kind === 'loose') {
     send(inb, b.to, HOOPS.move.run, 'chase');
@@ -77,6 +82,7 @@ export function stepInbound(st: HoopsState, ballAt: Vec): void {
   }
   send(inb, ph.out, HOOPS.move.jog, 'inbound');
   const there = dist(inb.body.pos, ph.out) < i.arrive && dist(rec.body.pos, ph.receive) < i.arrive;
+  if (st.subs.length) return;
   const waited = st.tick - ph.setAt;
   if ((there && waited >= ticks(i.passAfter)) || waited >= ticks(i.setBy)) launchPass(st, inb, rec, 'inbound');
 }

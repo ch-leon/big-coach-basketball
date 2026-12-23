@@ -1,0 +1,133 @@
+// src/match/hoops/rotation.ts — who is on the floor (spec §6.3): Tight, Standard and Deep are
+// how long a starter plays before a planned rest and how long he rests. On top of the plan
+// a man comes off for tired legs or foul trouble, a blowout is finished by the bench, and
+// the starters are back for a close finish. It decides on a whistle, from the state alone:
+// no rolls. The man coming off runs to the scorer's table, the new man takes his place
+// there and runs on; play waits for them.
+import { dist, type Vec } from '../core/vec';
+import type { Side } from './court';
+import { HOOPS } from './knobs';
+import { send } from './positions';
+import { overall, type Rotation } from './sheets';
+import type { SubReason } from './snapshot';
+import { emit, sideOf, ticks, type HoopsPlayer, type HoopsState, type Man } from './state';
+
+export const planOf = (r: Rotation): { stint: number; rest: number } => HOOPS.rotation[r];
+
+/** The moment a five is picked for: the quarter it will play in and the time left in that quarter, ticks. */
+interface When {
+  quarter: number;
+  left: number;
+}
+const isLast = (st: HoopsState, w: When): boolean => w.quarter >= st.clock.quarters;
+
+export const fouledOut = (m: { fouls: number }): boolean => m.fouls >= HOOPS.foul.out;
+
+/** Too many fouls for now: two in the first half until the break, one short of out until the last quarter. */
+export function inTrouble(fouls: number, quarter: number, quarters: number): boolean {
+  if (quarter <= quarters / 2 && fouls >= HOOPS.rotation.halfFouls) return true;
+  return quarter < quarters && fouls >= HOOPS.foul.out - 1;
+}
+
+/** Is it settled: a big margin late in the last quarter? */
+export function blowout(st: HoopsState, w: When): boolean {
+  const r = HOOPS.rotation;
+  return isLast(st, w) && w.left <= ticks(r.blowoutTime) && Math.abs(st.score.home - st.score.away) >= r.blowoutMargin;
+}
+
+const isStarter = (m: Man): boolean => m.place < 5;
+const sits = (st: HoopsState, m: Man, w: When): boolean => fouledOut(m) || inTrouble(m.fouls, w.quarter, st.clock.quarters);
+
+/** The best man on `bench` for `slot`: his own position first, then the nearest one, then the better player. */
+function pickFor(slot: number, bench: readonly Man[]): Man | undefined {
+  const cost = (m: Man): number => Math.abs((m.place % 5) - slot) * HOOPS.rotation.perPosition - overall(m.sheet);
+  return [...bench].sort((a, b) => cost(a) - cost(b) || a.id - b.id)[0];
+}
+
+interface Change {
+  p: HoopsPlayer;
+  on: Man;
+  reason: SubReason;
+}
+
+/** The changes `side` wants now. `keep` stays on whatever happens (he is going to the line). */
+export function wanted(st: HoopsState, side: Side, w: When, keep: number | null = null): Change[] {
+  const r = HOOPS.rotation;
+  const plan = planOf(st.teams[side].rotation);
+  const on = sideOf(st, side);
+  const bench = st.men.filter((m) => m.side === side && !on.some((p) => p.man === m) && !fouledOut(m));
+  const out: Change[] = [];
+  const change = (p: HoopsPlayer, m: Man | undefined, reason: SubReason): boolean => {
+    if (!m) return false;
+    out.push({ p, on: m, reason });
+    bench.splice(bench.indexOf(m), 1);
+    return true;
+  };
+  const settled = blowout(st, w);
+  const closing = !settled && isLast(st, w) && w.left <= ticks(r.finish);
+  // The longest on the floor first, so the plan's rests are taken in turn.
+  const order = on.filter((p) => p.id !== keep).sort((a, b) => b.man.since - a.man.since || a.slot - b.slot);
+  // First the men who cannot stay.
+  for (const p of order) {
+    const m = p.man;
+    const able = bench.filter((b) => !sits(st, b, w));
+    if (fouledOut(m)) change(p, pickFor(p.slot, able.length ? able : bench), 'fouled-out');
+    else if (sits(st, m, w)) change(p, pickFor(p.slot, able.filter((b) => b.legs >= r.off)), 'foul-trouble');
+  }
+  let rests = 0;
+  for (const p of order) {
+    const m = p.man;
+    if (out.some((c) => c.p === p)) continue;
+    const able = bench.filter((b) => !sits(st, b, w));
+    if (settled) {
+      if (isStarter(m)) change(p, pickFor(p.slot, able.filter((b) => !isStarter(b))), 'blowout');
+      continue;
+    }
+    if (m.legs < r.off && change(p, pickFor(p.slot, able.filter((b) => b.legs >= m.legs + r.fresher)), 'legs')) continue;
+    if (!isStarter(m)) {
+      // His place's starter comes back once he has had his rest, or for a close finish.
+      const s = able.find((b) => b.place === p.slot);
+      if (s && (closing ? s.legs >= r.off : s.legs >= r.back && s.since >= ticks(plan.rest))) change(p, s, 'rotation');
+    } else if (!closing && rests < Math.round(r.atOnce) && m.since >= ticks(plan.stint)) {
+      if (change(p, pickFor(p.slot, able.filter((b) => !isStarter(b) && b.legs >= r.back)), 'rotation')) rests++;
+    }
+  }
+  return out;
+}
+
+/** A whistle: both sides send for their changes. */
+export function callSubs(st: HoopsState, keep: number | null = null, w: When = { quarter: st.clock.quarter, left: st.clock.game }): void {
+  for (const side of ['home', 'away'] as const) {
+    wanted(st, side, w, keep).forEach((c, k) => st.subs.push({ player: c.p.id, on: c.on.id, reason: c.reason, start: st.tick, at: tableSpot(side, k) }));
+  }
+}
+
+/** Where a side's `k`th change is made: beside the scorer's table, on its own bench's side. */
+function tableSpot(side: Side, k: number): Vec {
+  const c = HOOPS.court;
+  const s = HOOPS.subs;
+  return { x: c.length / 2 + (side === 'home' ? -1 : 1) * (s.fromHalf + k * s.apart), y: c.width + s.out };
+}
+
+export const leaving = (st: HoopsState, id: number): boolean => st.subs.some((s) => s.player === id);
+
+/** Run the changes on their way; play waits while there are any. After the phase has said where everyone goes. */
+export function stepSubs(st: HoopsState): void {
+  if (!st.subs.length) return;
+  const s = HOOPS.subs;
+  st.subs = st.subs.filter((c) => {
+    const p = st.players[c.player]!;
+    send(p, c.at, HOOPS.move.run, 'sub');
+    if (dist(p.body.pos, c.at) > s.reach && st.tick - c.start < ticks(s.by)) return true;
+    const off = p.man;
+    const on = st.men[c.on]!;
+    off.since = 0;
+    on.since = 0;
+    p.man = on;
+    p.flatUntil = 0;
+    emit(st, 'substitution', p.side, `${st.teams[p.side].name}: #${on.sheet.num} ${on.sheet.name} on for #${off.sheet.num} ${off.sheet.name}${SUB_WORDS[c.reason]}`, { player: p.id, off: off.id, detail: c.reason });
+    return false;
+  });
+}
+
+const SUB_WORDS: Readonly<Record<SubReason, string>> = { 'fouled-out': ' (fouled out)', 'foul-trouble': ' (foul trouble)', legs: ' (tired legs)', rotation: '', blowout: '' };

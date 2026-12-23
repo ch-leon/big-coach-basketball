@@ -17,6 +17,8 @@ export interface HoopsScenario {
   away?: string;
   /** Ratings for a fresh pair of teams on every seed, so one line-up's quirks do not set the numbers. */
   pairs?: { home: number; away: number };
+  /** Each side's rotation and starting legs, on top of either (`deep`, `legs30`, `tight.legs40`: a lab team id's options). */
+  with?: { home?: string; away?: string };
 }
 export interface HoopsPlan extends SweepPlan<HoopsScenario> {
   seedStart?: number;
@@ -30,8 +32,9 @@ export const checkHoopsPlan = (p: HoopsPlan): string[] => [
 
 /** The two sheets a scenario puts out on a seed. */
 export function sidesFor(sc: HoopsScenario, seed: number): ReturnType<typeof labSides> {
-  if (sc.pairs) return labSides(`h${seed}x${sc.pairs.home}`, `a${seed}x${sc.pairs.away}`);
-  return labSides(sc.home ?? 'red', sc.away ?? 'blue');
+  const opt = (side: 'home' | 'away'): string => (sc.with?.[side] ? `.${sc.with[side]}` : '');
+  if (sc.pairs) return labSides(`h${seed}x${sc.pairs.home}${opt('home')}`, `a${seed}x${sc.pairs.away}${opt('away')}`);
+  return labSides(`${sc.home ?? 'red'}${opt('home')}`, `${sc.away ?? 'blue'}${opt('away')}`);
 }
 
 interface Measure {
@@ -43,6 +46,7 @@ interface Measure {
   of(r: HoopsResult): { n: number; per: number };
 }
 const both = (r: HoopsResult, f: (t: TeamTotals) => number): number => f(r.totals.home) + f(r.totals.away);
+const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
 const taken = (t: TeamTotals): number => shooting(t).taken;
 const share = (r: HoopsResult, top: (t: TeamTotals) => number, bottom: (t: TeamTotals) => number): { n: number; per: number } => ({ n: 100 * both(r, top), per: both(r, bottom) });
 
@@ -74,6 +78,15 @@ export const MEASURES: readonly Measure[] = [
   { key: 'fta', label: 'Free throws attempted, both sides', band: [7, 12], of: (r) => ({ n: both(r, (t) => t.freeTaken), per: 1 }) },
   { key: 'ftPct', label: 'Free throws made, %', band: [68, 78], of: (r) => share(r, (t) => t.freeMade, (t) => t.freeTaken) },
   { key: 'andOnes', label: 'And ones, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.andOnes), per: 1 }) },
+  { key: 'foulOuts', label: 'Men fouled out, both sides', band: [0, 0.15], of: (r) => ({ n: both(r, (t) => t.fouledOut), per: 1 }) },
+  { key: 'subs', label: 'Substitutions, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.subs), per: 1 }) },
+  { key: 'starters', label: 'Starters\' share of the minutes, %', band: null, of: (r) => ({ n: 100 * sum(r.men.filter((m) => m.starter).map((m) => m.played)), per: sum(r.men.map((m) => m.played)) }) },
+  { key: 'legs', label: 'Legs on the floor, average', band: null, of: (r) => ({ n: r.legs.home + r.legs.away, per: 2 }) },
+  { key: 'legsEnd', label: 'Starters\' legs at full time', band: null, of: (r) => ({ n: sum(r.men.filter((m) => m.starter).map((m) => m.legs)), per: 10 }) },
+  { key: 'homeFg', label: 'Field goals made, home, %', band: null, of: (r) => ({ n: 100 * shooting(r.totals.home).made, per: taken(r.totals.home) }) },
+  { key: 'awayFg', label: 'Field goals made, away, %', band: null, of: (r) => ({ n: 100 * shooting(r.totals.away).made, per: taken(r.totals.away) }) },
+  { key: 'homeThree', label: 'Threes made, home, %', band: null, of: (r) => ({ n: 100 * shooting(r.totals.home, THREES).made, per: shooting(r.totals.home, THREES).taken }) },
+  { key: 'homeEdge', label: 'Home margin, points', band: null, of: (r) => ({ n: r.score.home - r.score.away, per: 1 }) },
   { key: 'close', label: 'Margin of 5 or fewer, % of matches', band: [45, 55], of: (r) => ({ n: Math.abs(r.score.home - r.score.away) <= 5 ? 100 : 0, per: 1 }) },
   { key: 'level', label: 'Level at full time, % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away ? 100 : 0, per: 1 }) },
   { key: 'home', label: 'Home wins, % of matches', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: 1 }) },
@@ -130,7 +143,7 @@ export function hoopsReport(input: { plan: HoopsPlan; meta: Record<string, strin
         const s = r.stats[m.key]!;
         const ok = inBand(s.mean, m.band);
         const d = base && r !== base ? ` (${delta(s, base.stats[m.key]!, r.seeds >= MIN_SEEDS_TO_FLAG)})` : ` ±${s.se.toFixed(1)}`;
-        return `${s.mean.toFixed(1)}${d}${ok === null ? '' : ok ? ' ✓' : ' ✗'}`;
+        return `${s.mean.toFixed(m.key === 'foulOuts' ? 2 : 1)}${d}${ok === null ? '' : ok ? ' ✓' : ' ✗'}`;
       });
       out.push(`| ${m.label} | ${m.band ? `${m.band[0]}–${m.band[1]}` : ''} | ${cells.join(' | ')} |`);
     }

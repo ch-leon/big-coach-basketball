@@ -7,9 +7,10 @@ import { add, dist, scale, type Vec } from '../../core/vec';
 import { mustShoot } from '../clock';
 import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
 import { driveContest, handleContest, passChance, reachContest, shotChance, type ShotSituation } from '../contests';
+import { defenceNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
-import { driveRating, passingRating, perimeterDefence } from '../sheets';
+import { driveRating, passingRating } from '../sheets';
 import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { launchPass, passSituation, stepPass } from './pass';
 import { shotSituationFor, shotStyle, startShot } from './shot';
@@ -64,7 +65,7 @@ function maybeCut(st: HoopsState): void {
   if (st.rng.next() * 100 >= c.chance) return;
   const man = st.rng.pick(offenceOf(st).filter((p) => p.id !== h.id));
   const d = markOf(st, man);
-  const edge = (man.sheet.stats.speed + man.sheet.stats.iq) / 2 - perimeterDefence(d.sheet.stats);
+  const edge = (man.sheet.stats.speed + man.sheet.stats.iq) / 2 - defenceNow(d);
   if (st.rng.next() * 100 < c.caught + c.perPoint * edge) catchFlat(st, d, c.lag);
   st.phase = { ...ph, cut: { id: man.id, there: null } };
 }
@@ -144,9 +145,10 @@ function reached(st: HoopsState, h: HoopsPlayer): boolean {
   const s = HOOPS.steal;
   const d = markOf(st, h);
   if (st.tick < d.flatUntil || dist(d.body.pos, h.body.pos) > s.reachM) return false;
-  // The smarter defender picks his moments.
-  if (st.rng.next() * 100 >= s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline)) return false;
-  const got = reachContest(st.rng.next(), { defence: perimeterDefence(d.sheet.stats), handling: h.sheet.stats.handling });
+  // The smarter defender picks his moments; the tired one reaches instead of moving his feet.
+  const tired = tiredness(d.man.legs);
+  if (st.rng.next() * 100 >= s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline) + HOOPS.tired.reachRate * tired) return false;
+  const got = reachContest(st.rng.next(), { defence: defenceNow(d), handling: h.sheet.stats.handling, tired });
   if (got === 'miss') return false;
   if (got === 'foul') floorFoul(st, d, h, 'reach');
   else stolen(st, d, h, 'stripped');
@@ -162,7 +164,7 @@ function startDrive(st: HoopsState, h: HoopsPlayer): void {
   const hoop = hoopOf(st.offence);
   const outcome = handleContest(st.rng.next(), h.sheet.stats.handling)
     ? ('handling' as const)
-    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: perimeterDefence(markOf(st, h).sheet.stats) });
+    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: defenceNow(markOf(st, h)) });
   const target = outcome === 'blow-by' ? toward(hoop, h.body.pos, dr.layupAt) : toward(h.body.pos, hoop, Math.min(dr.containedStep, dist(h.body.pos, hoop) - dr.layupAt));
   st.drove = true;
   // The lane is his: a cutter on his way clears out.

@@ -9,6 +9,7 @@ import { dist, type Vec } from '../../core/vec';
 import { attackDir, distToHoop, hoopOf, otherSide, zoneOf, zonePoints } from '../court';
 import { capReached, quarterOver, timeLeft } from '../clock';
 import { contestOf, shotContest, type ShotSituation, type ShotStyle } from '../contests';
+import { tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
@@ -40,9 +41,10 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,
     heightCm: p.sheet.heightCm,
-    defender: near ? { dist: near.d, heightCm: near.p.sheet.heightCm, set: st.tick >= near.p.flatUntil && speedOf(near.p.body) < HOOPS.shot.setSpeed } : null,
+    defender: near ? { dist: near.d, heightCm: near.p.sheet.heightCm, set: st.tick >= near.p.flatUntil && speedOf(near.p.body) < HOOPS.shot.setSpeed, tired: tiredness(near.p.man.legs) } : null,
     style,
     late,
+    tired: tiredness(p.man.legs),
   };
 }
 
