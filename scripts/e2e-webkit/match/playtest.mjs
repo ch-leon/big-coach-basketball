@@ -50,7 +50,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.shortLineBust:0,dhCover.on:0,touch.autoGround:1';
+    lab.hash = 'lab?seed=4&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     labSheets = await page.evaluate(() => {
@@ -253,7 +253,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     // pre-rev-44 goal line, pre-rev-46 short line) again.
     await page.evaluate(() => window.__nrlTune({
       'runningLines.on': 0, 'live.fullbackEarlyPull': 0.6, 'gas.tankBase': 0.5, 'gas.breakRefill': 0,
-      'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'touch.autoGround': 1,
+      'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0, 'touch.autoGround': 1,
     }));
     await page.setViewportSize({ width: 568, height: 320 });
     await page.evaluate(() => {
@@ -316,7 +316,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
   if (W === 844) await step('grubber-pickup', async () => {
     const lab = new URL(BASE);
     lab.search = '';
-    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.shortLineBust:0,dhCover.on:0,touch.autoGround:1';
+    lab.hash = 'lab?seed=3&home=rival-reapers&away=rival-wolves&knobs=runningLines.on:0,live.fullbackEarlyPull:0.6,gas.tankBase:0.5,gas.breakRefill:0,live.holdGoalLine:0,live.shortLineBust:0,dhCover.on:0,live.restartChaseOn:0,touch.autoGround:1';
     await page.goto(lab.href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view);
     return page.evaluate(() => {

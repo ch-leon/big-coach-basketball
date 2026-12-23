@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { bus, type Events } from '../../src/core/events';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { lessonCommentary } from '../../src/match/view/commentary';
 import { slotKey } from '../../src/core/storageKeys';
 import { CURFEW_EXCHANGES, miniMissionRunKey, type CurfewSource, type LessonTerms } from '../../src/data/miniMissions';
@@ -273,6 +274,8 @@ describe('Earn the jumper back (#1361)', () => {
   });
 
   it('records an actual team tackle after the exchange and rejects a solo claim',async () => {
+    // The kick-off chase (engine revision 51) changed who joins Lachie's team tackle; the test is about the credit.
+    onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
     const s = await earnCurfew();
     expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
     nextRegular();

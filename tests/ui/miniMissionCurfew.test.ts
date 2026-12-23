@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { signPlayer } from '../../src/systems/freeagency';
 import { effectiveRating } from '../../src/systems/lineup';
 import { miniMissionSelectionView } from '../../src/systems/miniMissions/selection';
@@ -250,6 +251,8 @@ it('reviews a timed choice before advancing and saves Keep without starting the 
 });
 
 it('replays the same team tackle after a restart and credits both men in the report and player record',async () => {
+    // The kick-off chase (engine revision 51) changed who joins Lachie's team tackle; the test is about the credit.
+    onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
   const s = await earnCurfew();
   expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
   nextRegular();

@@ -225,6 +225,16 @@ made during a conversion lapses unpaid if the siren ends the half. Restart
 choices use up neither of the set's calls and are available from the start.
 The tuning knobs are in `src/match/league/kickoff.ts` (tuning reference §6).
 
+**The chase (23 Dec 2026).** On every kick-off and goal-line drop-out (Short, Long or
+neither), the kicking side chases while the ball is in the air. Everyone except the
+fullback and a locked kicker runs to the line 10 m (`live.onsideM`) short of where
+it comes down. As it falls they close in across the field from their defensive lanes,
+by up to `live.restartChaseNarrow` of the gap. They cruise, and sprint only when cruise
+would not get them there in time. They arrive at the catch without contesting it. A
+Short's three chasers still go to the ball and contest it as above. The catcher's two
+nearest teammates come in to the support spots 3 m behind him and 6 m either side,
+instead of waiting in shape (`live/positioning.ts`).
+
 The judge settles a kick-off call where its kick comes down: "Short kick: regathered!",
 "Short kick: they took it", "Long kick: pinned them deep", "Long kick: dead on the full".
 They count in "Calls paid off" like any call. On screen and in the commentary the calls are

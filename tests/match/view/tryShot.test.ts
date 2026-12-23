@@ -22,7 +22,7 @@ const home = labSheet(DEFAULT_HOME), away = labSheet(DEFAULT_AWAY);
 const FIRST = 1221, LEFT = 4911;
 // Found with the hooker always at dummy-half (before engine revision 48).
 let restore = (): void => {};
-beforeAll(() => { restore = applyTuning({ 'dhCover.on': 0 }); });
+beforeAll(() => { restore = applyTuning({ 'dhCover.on': 0, 'live.restartChaseOn': 0 }); });
 afterAll(() => restore());
 
 const snap = (kind: string, scorer?: Partial<PlayerSnap>, tick = 130): Snapshot => ({

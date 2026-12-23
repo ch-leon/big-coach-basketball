@@ -513,6 +513,33 @@ export abstract class LivePositioning extends LiveScrums {
       const cover = this.side(other(kickingSide)).filter((p) => p !== receiver && !this.locked(p)).sort((a, b) => dist(a.body.pos, kickUp.to) - dist(b.body.pos, kickUp.to))[0];
       if (cover) kickChasers.add(cover);
     }
+    // A kick-off or drop-out in the air (Short, Long or neither): the kicking side
+    // chases it up to the 10 m line short of the catch, closing in across the field
+    // as it comes down (the fullback stays back); the catcher's two nearest teammates
+    // come in behind him in support. A Short's chasers keep their contest above.
+    const restartUp = LIVE.restartChaseOn > 0 && flight && flight.via === 'kick' && !looseAt && this.kickoffUp ? flight : null;
+    const restartSpots = new Map<Player, { to: Vec; sprint: boolean }>();
+    if (restartUp) {
+      const free = (p: Player) => this.onField(p) && !this.locked(p) && p.subFor === null && p !== receiver && !kickChasers.has(p);
+      const left = Math.max(0, restartUp.t0 + restartUp.ticks - this.tick) * TICK_S;
+      const closing = LIVE.restartChaseNarrow * clamp((this.tick - restartUp.t0) / restartUp.ticks, 0, 1);
+      const send = (p: Player, to: Vec) => {
+        const at = clampToGround(to, 1);
+        // Cruise when that gets him there as it lands; flat out when it would not.
+        restartSpots.set(p, { to: at, sprint: dist(p.body.pos, at) > p.body.maxSpeed * GAS.cruise * left });
+      };
+      const chaseFrom = this.fullback(def);
+      for (const p of this.side(def)) {
+        if (p === chaseFrom || !free(p)) continue;
+        const lane = formationTarget(ROLES[p.slot]!, restartUp.to, this.dir, false).y;
+        send(p, { x: restartUp.to.x + this.dir * LIVE.onsideM, y: lane + (restartUp.to.y - lane) * closing });
+      }
+      const near = this.side(atk).filter(free).sort((a, b) => dist(a.body.pos, restartUp.to) - dist(b.body.pos, restartUp.to)).slice(0, 2);
+      const spots = supportSpots(restartUp.to, this.dir);
+      // Each takes the side he is already on, the nearer man choosing first.
+      const first = near[0] && (near[0].body.pos.y < restartUp.to.y) === (spots[0].y < restartUp.to.y) ? 0 : 1;
+      near.forEach((p, k) => send(p, spots[k === 0 ? first : 1 - first]!));
+    }
 
     // Attack.
     const attackers = this.side(atk);
@@ -581,6 +608,10 @@ export abstract class LivePositioning extends LiveScrums {
         p.target = { ...kickUp.to };
         p.through = dist(p.body.pos, kickUp.to) > LIVE.chaseThroughM;
         p.wantsSprint = p.side !== kickingSide || chaseSprint;
+      } else if (restartSpots.has(p)) {
+        const r = restartSpots.get(p)!;
+        p.target = r.to;
+        p.wantsSprint = r.sprint;
       } else if (p === carrier) {
         if (ph.kind === 'play' && this.overLineAt >= 0) {
           // Over the line and clear: round under the posts for the bonus zone.
@@ -732,6 +763,10 @@ export abstract class LivePositioning extends LiveScrums {
       } else if (p === receiver) {
         p.target = { ...flight!.to };
         p.wantsSprint = true;
+      } else if (restartSpots.has(p)) {
+        const r = restartSpots.get(p)!;
+        p.target = r.to;
+        p.wantsSprint = r.sprint;
       } else if (dummy?.snap.bit && p === dummy.defender && !this.locked(p)) {
         // Follow the runner for a beat. He can still tackle if the carrier is within reach.
         p.target = dummy.target;
