@@ -5,8 +5,8 @@ name: Fork CI
 # repository had while it was private, and most of it checks the rugby league game,
 # which Stage 1 does not change. This runs what a basketball change can break:
 # both typechecks, the production build, the basketball tests, the shared match code's
-# tests and the two boundary tests. Run the whole suite (`npx vitest run`) locally
-# before merging a PR and after merging nrl-sim.
+# tests and the two boundary tests. The whole suite runs beside it, in
+# fork-full-suite.yml.
 
 on:
   pull_request:
