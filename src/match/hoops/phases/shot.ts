@@ -88,11 +88,12 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     // Assisted if it goes in: a pass, then a shot within two seconds with no drive (§5.3).
     const assist = st.caught && !st.drove && st.tick - st.caught.at <= ticks(HOOPS.pass.assistWithin) ? st.caught.from : null;
     st.clock.shotRunning = false;
-    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast, ...(res.fouled ? { fouled: true } : {}) };
+    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast, at: { ...shooter.body.pos }, ...(res.fouled ? { fouled: true } : {}) };
     const contest = contestOf(sit.defender);
     emit(st, 'shot', shooter.side, `${tag(shooter)} shoots ${ZONE_WORDS[sit.zone]}, ${CONTEST_WORDS[contest]}${late ? ', late' : ''}`, {
       player: shooter.id,
       zone: sit.zone,
+      at: { ...shooter.body.pos },
       points,
       contest,
       chance: res.chance,
@@ -118,6 +119,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     emit(st, 'make', shooter.side, `${tag(shooter)} scores ${b.points}${b.fouled ? ' and the foul' : ''}${from}. ${scoreLine(st)}`, {
       player: shooter.id,
       zone: b.zone,
+      ...(b.at ? { at: { ...b.at } } : {}),
       points: b.points,
       fast: b.fast,
       ...(b.assist === null ? {} : { assist: b.assist }),
@@ -128,7 +130,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     else afterBasket(st, otherSide(st.offence));
     return;
   }
-  emit(st, 'miss', shooter.side, `${tag(shooter)} misses`, { player: shooter.id, zone: b.zone, points: b.points, fast: b.fast, ...(b.fouled ? { fouled: true } : {}) });
+  emit(st, 'miss', shooter.side, `${tag(shooter)} misses`, { player: shooter.id, zone: b.zone, ...(b.at ? { at: { ...b.at } } : {}), points: b.points, fast: b.fast, ...(b.fouled ? { fouled: true } : {}) });
   if (b.fouled) return startFreeThrows(st, shooter, b.points);
   if (quarterOver(st)) endQuarter(st);
   else startRebound(st, b.from);

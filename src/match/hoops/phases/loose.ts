@@ -5,6 +5,7 @@ import { dist, type Vec } from '../../core/vec';
 import { attackDir, depthFrom } from '../court';
 import { looseContest } from '../contests';
 import { touchedIn } from '../clock';
+import { sinCos } from '../exact';
 import { HOOPS } from '../knobs';
 import { send, setShape } from '../positions';
 import { emit, giveBall, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
@@ -20,8 +21,9 @@ export function startLoose(st: HoopsState, from: Vec, passer: HoopsPlayer, only:
   let to = { ...from };
   if (!only) {
     const angle = st.rng.next() * 2 * Math.PI;
+    const { sin, cos } = sinCos(angle);
     const far = l.bounceMin + st.rng.next() * (l.bounceMax - l.bounceMin);
-    to = { x: Math.max(m, Math.min(c.length - m, from.x + Math.cos(angle) * far)), y: Math.max(m, Math.min(c.width - m, from.y + Math.sin(angle) * far)) };
+    to = { x: Math.max(m, Math.min(c.length - m, from.x + cos * far)), y: Math.max(m, Math.min(c.width - m, from.y + sin * far)) };
   }
   const men = st.players.map((p) => ({ eta: Math.max(l.time, dist(p.body.pos, to) / (p.body.maxSpeed * HOOPS.move.crash)), speed: p.sheet.stats.speed }));
   const winner = only ?? st.players[looseContest(st.rng.next(), men)]!;

@@ -5,6 +5,7 @@
 // traits come in M6).
 //
 // Fouls come out of these contests (§5.8), never from a separate roll over the top.
+import { exp } from './exact';
 import { HOOPS } from './knobs';
 import type { Zone } from './court';
 import { shotPenalty } from './fatigue';
@@ -255,7 +256,7 @@ export function reboundContest(roll: number, cands: readonly ReboundCandidate[])
   const pool = cands.map((c, i) => ({ c, i })).filter((x) => x.c.offence === off);
   const top = Math.max(...pool.map((x) => reboundClaim(x.c)));
   // Weight falls off by e for each `falloff` points behind the best claim.
-  const w = pool.map((x) => Math.exp((reboundClaim(x.c) - top) / HOOPS.rebound.falloff));
+  const w = pool.map((x) => exp((reboundClaim(x.c) - top) / HOOPS.rebound.falloff));
   const total = w.reduce((a, b) => a + b, 0);
   let acc = 0;
   for (let k = 0; k < pool.length; k++) {
