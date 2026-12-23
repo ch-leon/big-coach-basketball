@@ -4,9 +4,10 @@
 // played match), and a close match is called close.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Side, Zone } from '../../../src/match/hoops/court';
-import { reasons, splitMargin, type PartKey, type Played, type ReasonKey } from '../../../src/match/hoops/insight/reasons';
+import { reasons, splitMargin, type PartKey, type Played, type ReasonKey, type Split } from '../../../src/match/hoops/insight/reasons';
+import { applyHoops, checkHoops } from '../../../src/match/hoops/knobs';
 import { runMatch, type HoopsResult } from '../../../src/match/hoops/runMatch';
-import { labSides, type HoopsPlayerSheet, type HoopsStats } from '../../../src/match/hoops/sheets';
+import { labSides, type HoopsTeamSheet } from '../../../src/match/hoops/sheets';
 import type { HoopsEvent } from '../../../src/match/hoops/snapshot';
 import { splitRows, worth, worthWords } from '../../../src/match/hoops/view/reasonsTab';
 
@@ -172,30 +173,46 @@ describe('close matches and even ones', () => {
 
 // ── Matches played ───────────────────────────────────────────────────────────
 
-const SEEDS = 12;
-type Push = 'even' | 'shooting' | 'handling' | 'strength' | 'bench';
-const games = {} as Record<Push, HoopsResult[]>;
+/** What is pushed and on whom. Each seed is played twice, the push one way and then the other; the fainter its mark, the more seeds. */
+const PUSHES = {
+  shooting: { who: ['players', 'bench'], stats: ['shooting'], seeds: 8 },
+  handling: { who: ['players', 'bench'], stats: ['handling'], seeds: 8 },
+  strength: { who: ['players', 'bench'], stats: ['strength'], seeds: 20 },
+  bench: { who: ['bench'], stats: ['shooting', 'strength', 'speed'], seeds: 4 },
+} as const;
+type Push = keyof typeof PUSHES;
+/** Red has the better of it in `red`, Blue in `blue`, on the same seeds. */
+const games = {} as Record<Push, { red: HoopsResult[]; blue: HoopsResult[] }>;
+const everyGame = (): HoopsResult[] => Object.values(games).flatMap((g) => [...g.red, ...g.blue]);
 
-/** Red against Blue, with one thing about Red's sheet changed. */
-function playedWith(push: Push): HoopsResult[] {
+/** One side at 95 in what is pushed and the other at 25, everyone else as he was. */
+function playedWith(push: Push, better: Side): HoopsResult[] {
+  const { who, stats, seeds } = PUSHES[push];
   const t = labSides('red', 'blue');
-  const set = (p: HoopsPlayerSheet, s: Partial<HoopsStats>): HoopsPlayerSheet => ({ ...p, stats: { ...p.stats, ...s } });
-  const all = (s: Partial<HoopsStats>): typeof t.home => ({ ...t.home, players: t.home.players.map((p) => set(p, s)), bench: t.home.bench.map((p) => set(p, s)) });
-  const home =
-    push === 'shooting' ? all({ shooting: 95 })
-    : push === 'handling' ? all({ handling: 95 })
-    : push === 'strength' ? all({ strength: 95 })
-    : push === 'bench' ? { ...t.home, bench: t.home.bench.map((p) => set(p, { shooting: 95, strength: 95, speed: 95 })) }
-    : t.home;
-  return Array.from({ length: SEEDS }, (_, i) => runMatch(home, t.away, { seed: i + 1 }));
+  const at = (sheet: HoopsTeamSheet, v: number): HoopsTeamSheet => {
+    const set = Object.fromEntries(stats.map((k) => [k, v]));
+    const out = { ...sheet };
+    for (const list of who) out[list] = sheet[list].map((p) => ({ ...p, stats: { ...p.stats, ...set } }));
+    return out;
+  };
+  const [home, away] = better === 'home' ? [95, 25] : [25, 95];
+  return Array.from({ length: seeds }, (_, i) => runMatch(at(t.home, home), at(t.away, away), { seed: i + 1 }));
 }
 beforeAll(() => {
-  for (const push of ['even', 'shooting', 'handling', 'strength', 'bench'] as const) games[push] = playedWith(push);
+  // This asks where the points are put, not how much a stat is worth: with the knob that
+  // shrinks stats (when the engine has it) the pushes would drown in luck, so they count in full.
+  const full = { 'stat.effect': 1 };
+  const undo = checkHoops(full).length ? (): void => {} : applyHoops(full);
+  try {
+    for (const push of Object.keys(PUSHES) as Push[]) games[push] = { red: playedWith(push, 'home'), blue: playedWith(push, 'away') };
+  } finally {
+    undo();
+  }
 }, 90_000);
 
 describe('in played matches', () => {
   it('the parts add up to the final margin, the counts to the totals, and the bench is kept out of the sum', () => {
-    for (const g of Object.values(games).flat()) {
+    for (const g of everyGame()) {
       const s = splitMargin(g);
       expect(s.margin).toBe(g.score.home - g.score.away);
       expect(sum(Object.values(s.parts))).toBeCloseTo(s.margin, 9);
@@ -215,7 +232,7 @@ describe('in played matches', () => {
   });
 
   it('names no more than three, each worth a basket or more, biggest first, and for the winner unless it was close', () => {
-    for (const g of Object.values(games).flat()) {
+    for (const g of everyGame()) {
       const r = reasons(g, names);
       expect(r.close).toBe(Math.abs(r.split.margin) <= 3);
       expect(r.top.length).toBeLessThanOrEqual(3);
@@ -233,20 +250,25 @@ describe('in played matches', () => {
     }
   });
 
-  it('a side made better at one thing gains most in the part that thing belongs to', () => {
-    const mean = (push: Push, of: (g: HoopsResult) => number): number => sum(games[push].map(of)) / SEEDS;
-    const gain = (push: Push): Record<PartKey | 'bench', number> => {
-      const keys: PartKey[] = ['twos', 'threes', 'breaks', 'line', 'turnovers', 'rebounds', 'rest'];
-      const parts = Object.fromEntries(keys.map((k) => [k, mean(push, (g) => splitMargin(g).parts[k]) - mean('even', (g) => splitMargin(g).parts[k])]));
-      return { ...parts, bench: mean(push, (g) => splitMargin(g).bench) - mean('even', (g) => splitMargin(g).bench) } as Record<PartKey | 'bench', number>;
+  it('a side made better at one thing gains in the part that thing belongs to', () => {
+    const KEYS: PartKey[] = ['twos', 'threes', 'breaks', 'line', 'turnovers', 'rebounds', 'rest'];
+    // Half the gap between the push going Red's way and going Blue's: what the two sides are otherwise cancels out.
+    const gain = (push: Push, of: (s: Split) => number): number => {
+      const { red, blue } = games[push];
+      const total = (list: HoopsResult[]): number => sum(list.map((g) => of(splitMargin(g))));
+      return (total(red) - total(blue)) / 2 / red.length;
     };
-    const all = Object.fromEntries((['shooting', 'handling', 'strength', 'bench'] as const).map((p) => [p, gain(p)]));
-    console.log(Object.entries(all).map(([p, g]) => `${p}: ${Object.entries(g).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`).join('\n'));
-    const g = all as Record<Exclude<Push, 'even'>, Record<PartKey | 'bench', number>>;
-    expect(g.shooting.twos + g.shooting.threes).toBeGreaterThan(3);
-    expect(g.handling.turnovers).toBeGreaterThan(1);
-    expect(g.strength.rebounds).toBeGreaterThan(1);
-    expect(g.bench.bench).toBeGreaterThan(2);
+    const parts = (push: Push): Record<PartKey, number> => Object.fromEntries(KEYS.map((k) => [k, gain(push, (s) => s.parts[k])])) as Record<PartKey, number>;
+    // The floors are three standard errors or so under what 60 seeds and more gave, so another roll of the dice does not cross them.
+    const shooting = parts('shooting');
+    expect(shooting.twos + shooting.threes, JSON.stringify(shooting)).toBeGreaterThan(5);
+    const [handling, strength] = [parts('handling'), parts('strength')];
+    expect(handling.turnovers, JSON.stringify(handling)).toBeGreaterThan(1);
+    // Strength wins shots inside too, and a side that misses less has less to rebound, so this one is faint.
+    expect(strength.rebounds, JSON.stringify(strength)).toBeGreaterThan(0);
+    // Each to its own part, and not to the other's.
+    expect(handling.turnovers + strength.rebounds - handling.rebounds - strength.turnovers).toBeGreaterThan(2);
+    expect(gain('bench', (s) => s.bench)).toBeGreaterThan(5);
   });
 });
 
