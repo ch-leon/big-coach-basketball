@@ -53,7 +53,7 @@ export function floorFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind
 /** Behind with the time going, the man on the ball fouls whoever has it (§5.10). True when he has. */
 export function stopsClock(st: HoopsState, h: HoopsPlayer): boolean {
   const e = HOOPS.endgame;
-  if (!foulsLate(st) || (st.caught && st.tick - st.caught.at < ticks(e.foulAfter))) return false;
+  if (!foulsLate(st) || st.tick - Math.max(st.caught?.at ?? 0, st.phase.start) < ticks(e.foulAfter)) return false;
   const d = markOf(st, h);
   // A man on his last foul leaves it: it would cost them a player as well.
   if (onLast(d) || dist(d.body.pos, h.body.pos) > e.foulM) return false;

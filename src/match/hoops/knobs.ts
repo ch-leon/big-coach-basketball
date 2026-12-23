@@ -268,6 +268,8 @@ export const HOOPS = {
   subs: { fromHalf: 2.4, apart: 1.1, out: 0.7, reach: 0.8, by: 6 },
   /** The drive (§5.2). Outcome shares, %. */
   drive: {
+    /** No drive with less than this on the clock, s: it takes that long to come to anything. */
+    leaves: 2.2,
     blowBy: 22,
     contained: 53,
     pullUp: 10,
@@ -438,6 +440,8 @@ export const HOOPS = {
     /** The winner gathers within this reach. If he has not got there `gatherBy` seconds after it lands, a team-mate who has takes it. */
     reach: 1,
     gatherBy: 1.5,
+    /** Nobody of his side there after this long, s: the nearest of them has it anyway. */
+    giveUp: 4.5,
     /** A defender boxing out stands this far from his man, toward the hoop. */
     boxOut: 0.7,
     /** Crashers head for a point this far from the hoop, on their own side of it. */
@@ -482,7 +486,7 @@ export const HOOPS = {
     holdBehind: 2,
     /** Ahead in the last this-many seconds of the match they run the shot clock down to `leadShot`. */
     leadFrom: 45,
-    leadShot: 4,
+    leadShot: 6,
     /** Holding it, he looks up this often. */
     look: 1,
     /** Behind in the last this-many seconds they take the first good shot, and bring it up at this pace. */

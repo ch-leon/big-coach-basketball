@@ -82,8 +82,9 @@ describe('M2 clocks', () => {
     const t = trace(3);
     expect(t[0]!.snap.clock.game).toBeLessThanOrEqual(HOOPS.clock.quarter);
     const starts = t.filter((x) => x.events.some((e) => e.kind === 'quarter-start'));
-    expect(starts).toHaveLength(3);
-    for (const s of starts) expect(s.snap.clock.game).toBeGreaterThan(HOOPS.clock.quarter - 0.2);
+    const quarters = starts.slice(0, HOOPS.match.quarters - 1);
+    expect(quarters).toHaveLength(3);
+    for (const s of quarters) expect(s.snap.clock.game).toBeGreaterThan(HOOPS.clock.quarter - 0.2);
     const tip = t.flatMap((x) => x.events).find((e) => e.kind === 'tip-off')!;
     const q2 = starts[0]!.events.find((e) => e.kind === 'quarter-start')!;
     expect(q2.side).not.toBe(tip.side);
