@@ -62,12 +62,14 @@ here. Run the three checks after a merge.
   the production build, and the basketball, shared match code and boundary tests. The
   inherited `CI` workflow is switched off with the deploy, Pages, Android, balance and
   nightly QA workflows, in the repository's settings, not by editing their files. Do
-  not switch them on: the repository is private, its runners are too slow for the
-  inherited unit shards' 15-minute cap, and the inherited `deploy-dev.yml` and
-  `deploy-prod.yml` publish over the rugby league sites.
-- Every merge to `main` deploys https://big-coach-basketball-dev.pages.dev/#hooplab, by
-  `.github/workflows/fork-deploy-dev.yml` (`docs/basketball-deployment.md`).
+  not switch them on: the inherited unit shards were too slow for their 15-minute cap,
+  `deploy-dev.yml` and `deploy-prod.yml` name the rugby league game's sites, and
+  `pages.yml` would publish the whole game over the lab's.
+- The repository is public, so nothing private goes in code, issues or pull requests.
+- Every merge to `main` deploys https://ch-leon.github.io/big-coach-basketball/, by
+  `.github/workflows/fork-pages.yml`. It opens the match lab only, on purpose
+  (`docs/basketball-deployment.md`).
 - `fork check` does not run the rugby league and club tests. Run the whole suite
   locally (`npx vitest run`, exit 0) before merging a PR and after merging nrl-sim,
   and say so in the PR.
-- CI uses the account's Actions minutes. Push when the work is ready, not to test.
+- Push when the work is ready, not to test.

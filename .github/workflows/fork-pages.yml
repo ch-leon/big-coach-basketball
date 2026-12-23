@@ -1,0 +1,61 @@
+name: Fork deploy to GitHub Pages
+
+# The basketball fork's dev site: every push to main builds the game and publishes it to
+# https://ch-leon.github.io/big-coach-basketball/, which opens the basketball match lab.
+#
+# The same steps as nrl-sim's pages.yml (inherited, and switched off here) but for one: this
+# site opens nothing but the lab. It shares its web address, so its browser storage, with
+# https://ch-leon.github.io/nrl-sim/, and the save keys are still the inherited ones: the
+# rugby league game opened from here would write over the careers saved there.
+# See docs/basketball-deployment.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fork-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # By hand, only main: another branch must not replace the site.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # No analytics token: the fork has no analytics project of its own yet, and its
+      # testers must not be counted in the rugby league game's.
+      - name: Build for the /big-coach-basketball/ sub-path
+        run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_APP_ENV: pages
+      - name: Open the match lab at any address
+        run: node scripts/fork-lab-only.mjs dist/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
