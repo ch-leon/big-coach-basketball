@@ -73,7 +73,7 @@ describe('one factor pushed by hand', () => {
     ['breaks', { breaks: [8, 9], twos: [5, 10] }, /^Red made the fast break pay: 8\/9 on twos, Blue 2\/3\.$/],
     ['line', { trips: 8, free: 16, twos: [5, 11] }, /^Red made the free throw line pay: 16\/16, Blue 4\/6\.$/],
     ['turnovers', { turnovers: 0, twos: [10, 20] }, /^Red looked after the ball: 0 lost, Blue 4\.$/],
-    ['rebounds', { offReb: 9, twos: [11, 22] }, /^Red got more second goes: 9 offensive rebounds, Blue 3\.$/],
+    ['rebounds', { offReb: 9, twos: [11, 22] }, /^Red got more second goes: 9 offensive rebounds after missing 20 shots, Blue 3 after missing 17\.$/],
   ];
   for (const [key, push, text] of cases) {
     it(`${key}: named first, for the side that did it, whichever side that is`, () => {
@@ -131,6 +131,9 @@ describe('one factor pushed by hand', () => {
   it('says who got little from the break or the line when that is how it was won', () => {
     const none: Did = { breaks: [0, 0], trips: 0, free: 0 };
     const text = (d: Did, key: ReasonKey): string => reasons(played(none, { ...none, ...d }), names).top.find((r) => r.key === key)!.text;
+    // Both a little: Red's one from one was worth less than Blue's three misses cost.
+    const both = reasons(played({ breaks: [1, 1] }, { breaks: [1, 5] }), names);
+    expect([...both.top, both.against].find((r) => r?.key === 'breaks')!.text).toBe('Blue got little from their fast breaks: 1/5 on twos, Red 1/1.');
     expect(text({ breaks: [0, 5] }, 'breaks')).toBe('Blue got little from their fast breaks: 0/5 on twos, Red none.');
     expect(text({ trips: 5, free: 1 }, 'line')).toBe('Blue got little from the free throw line: 1/10, Red none.');
   });
@@ -248,10 +251,11 @@ describe('in played matches', () => {
 });
 
 describe('the tab', () => {
-  it('says beside the bench that its points are counted already, and in a close match whose they were', () => {
+  it('says the bench is a rate over the same minutes and counted already, and in a close match whose the points were', () => {
     const r = { side: 'away' as const, points: 9.6, text: '' };
     expect(worthWords({ ...r, key: 'twos' }, false, names)).toBe('Worth about 10 points.');
-    expect(worthWords({ ...r, key: 'bench' }, true, names)).toBe('Worth about 10 points to Blue, all of them counted in the parts already.');
+    expect(worthWords({ ...r, key: 'twos' }, true, names)).toBe('Worth about 10 points to Blue.');
+    expect(worthWords({ ...r, key: 'bench' }, true, names)).toBe('Over the same minutes that is about 10 points more. What the benches scored is in the parts already.');
   });
 
   it('writes who a part helped and by how much', () => {

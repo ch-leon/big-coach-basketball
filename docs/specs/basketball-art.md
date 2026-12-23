@@ -195,7 +195,8 @@ what both sides scored from the floor over the shots they took.
 These add up to the margin exactly. The **bench** is not one of them: its points are already
 in the parts, scored by other men. It is measured on its own (points a minute against the
 other bench, over the average bench time, and not what it let in), it is never one of the
-reasons, and its line on the tab says its points are counted in the parts already. The parts say where the points came from, not
+reasons, and its line on the tab says that the figure is over the
+same minutes and that its points are counted in the parts already. The parts say where the points came from, not
 what caused them: a steal that ends in a lay-up is a turnover for one side and a fast break
 for the other.
 

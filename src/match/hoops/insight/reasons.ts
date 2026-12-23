@@ -66,6 +66,7 @@ export interface Split {
 }
 
 const taken = (t: Tally): number => t.twos.taken + t.threes.taken + t.breaks.taken;
+const missed = (t: Tally): number => taken(t) - t.twos.made - t.threes.made - t.breaks.made;
 const fromFloor = (t: Tally): number => 2 * (t.twos.made + t.breaks.made) + 3 * t.threes.made;
 
 function count({ events, men }: Played): Record<Side, Tally> {
@@ -180,19 +181,20 @@ function words(key: ReasonKey, side: Side, s: Split, names: Readonly<Record<Side
       return `${us} shot their twos better: ${of(t.twos)}, ${them} ${of(o.twos)} (not counting fast breaks).`;
     case 'threes':
       return `${us} shot the three better: ${of(t.threes)}, ${them} ${of(o.threes)}.`;
-    // These two can be won by doing well or by the other side doing badly: say which it was.
+    // These two can be won by doing well or by the other side doing badly: say whichever was more of it.
     case 'breaks':
-      return breakWorth(t, s.perShot) > 0
+      return breakWorth(t, s.perShot) >= -breakWorth(o, s.perShot)
         ? `${us} made the fast break pay: ${of(t.breaks)} on twos, ${them} ${of(o.breaks)}.`
         : `${them} got little from their fast breaks: ${of(o.breaks)} on twos, ${us} ${of(t.breaks)}.`;
     case 'line':
-      return lineWorth(t, s.perShot) > 0
+      return lineWorth(t, s.perShot) >= -lineWorth(o, s.perShot)
         ? `${us} made the free throw line pay: ${of(t.free)}, ${them} ${of(o.free)}.`
         : `${them} got little from the free throw line: ${of(o.free)}, ${us} ${of(t.free)}.`;
     case 'turnovers':
       return `${us} looked after the ball: ${t.turnovers} lost, ${them} ${o.turnovers}.`;
+    // A side that misses more has more to get back, so its misses go beside them.
     case 'rebounds':
-      return `${us} got more second goes: ${t.offReb} offensive rebounds, ${them} ${o.offReb}.`;
+      return `${us} got more second goes: ${t.offReb} offensive rebounds after missing ${missed(t)} shots, ${them} ${o.offReb} after missing ${missed(o)}.`;
     case 'bench':
       return `${us}'s bench scored faster: ${minutes(t)} minutes between them, ${them}'s ${minutes(o)}.`;
   }
