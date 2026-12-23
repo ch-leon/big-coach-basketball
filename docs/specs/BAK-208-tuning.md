@@ -2352,6 +2352,71 @@ See `tests/systems/roguelitePreparations.test.ts`.
 | `CARD_BOOSTER.GAIN` (`src/data/cards.ts`) | 10 / 15 / 20 | Level I / II / III gain to one stat on the selected player's saved team-sheet entry, up to the stat maximum. |
 | `balanceFixture.wingerSpeed` | 0 | Harness-only speed gain on the first starting winger on the written home sheet. The game uses the played card's level. |
 
+## Morale in the match
+
+A happy player has surer hands and a sharper head; a cranky one drops it and gets caught
+ball-watching. Each man's own morale at kick-off moves his Handling and Footy IQ, starters
+and bench, by up to `morale.swing` at 0 and 100. Morale 50 changes nothing. Speed, Strength,
+Stamina and Kicking never move. There is no new rule and no dice: the sim already reads those
+two stats for knock-ons, spilt kicks, ball lost in contact, dummies, intercepts and
+ball-watching.
+
+Until this change morale moved only the team sheet's attack and defence totals (`sheets.ts`),
+which the live sim never reads, so a squad at morale 1 and one at 100 played the same match on
+the same seed (12 of 12). The totals are now ability alone, so a loss on low morale no longer
+tells the coach to find a strike player; it says heads weren't in it (`lossReasons.ts`).
+
+It is applied **after** the rating spread (§19), like the difficulty's edge: the spread keeps a
+fifth of the gap between two sides' averages and would all but cancel a whole squad's mood.
+`playerMatchSheet` writes `morale` beside each man's stats, which stay as they are, so Lineup,
+style fit, set plays, the captain and the rival's read of the nine are unchanged. Rival players
+sit at 50. **Card Week leaves morale out**, because its cards were balanced without it.
+Engine revision 49 → 50.
+
+The prologue's Grand Final reads it too (`src/prologue/week.ts`): going on the radio puts the
+Reapers at 57, and without that choice they stay at 50 and play as before.
+
+| Knob | File | Value | Effect |
+|---|---|---|---|
+| `morale.swing` | `src/data/morale.ts` | 0.15 | Share of Handling and Footy IQ gained at morale 100 and lost at 0. At 70, a 60 plays as 64; at 30, as 56. 0 turns it off. |
+
+**Target (Leon, 22 December 2026):** a happy squad (70) wins about 3 or 4 more matches in 100
+than a neutral one. 1200 matches a row, both ways round, ±1.4 on each win rate; the tracked
+side's win rate, a draw not a win:
+
+| Swing | Morale 30 | 50 | 70 | 90 |
+|---|---:|---:|---:|---:|
+| 0.1, flat 60 v 60 | 45.6% | 47.2% | 49.3% | 53.4% |
+| **0.15**, flat 60 v 60 (fresh seeds) | 42.2% | 47.2% | 52.2% | 55.8% |
+| 0.2, flat 60 v 60 | 40.8% | 47.2% | 53.4% | 57.2% |
+| **0.15**, a new career's squad v a level rival | 44.6% | 50.2% | 52.2% | not run |
+| **0.15 with dummy-half cover (#1762)**, flat 60 v 60 | 43.9% | 47.7% | 48.3% | 54.5% |
+| **0.15 with dummy-half cover (#1762)**, career squad v a level rival | 42.1% | 46.2% | 52.0% | not run |
+
+**The last two rows are the match as it ships.** The others were played before dummy-half cover
+merged. In the shipped match 20 points of morale are worth about 3.6 wins in 100, the average of
+the four steps from 50 (flat −3.8 and +0.6, career −4.1 and +5.8). One step is only good to about
+±2, so 0.15 stays.
+
+Before dummy-half cover, at 0.15 a career squad loses 5.6 points at 30 and gains 2.0 at 70, about 3.8 either way. On the
+flat sides at 70 the difference is in tries (2.4 v 2.2 a match) more than errors (2.0 v 2.1).
+Sizing seeds 1 to 600, fresh seeds 5001 to 5600, on 22 December 2026; the dummy-half cover rows
+are seeds 5001 to 5600 on 23 December. `balance/plans/morale.json`
+reruns every row.
+
+**Watch for:** a new squad starts at morale 55 to 85, so a career opens with a small lift that
+fades as morale drifts to 50, and winning feeds morale (+4 a win, a fifth of the way back to 50
+each week). A long winning run settles near 68, or near 90 with a level III Canteen and Coach's
+Office.
+
+**Over whole careers**, before dummy-half cover (`npm run soak -- --managed-only --difficulties normal --seasons 3 --seeds 10`,
+with and without `--tune morale.swing=0`, 720 matches each): the club won 61.5% with morale on and
+61.9% with it off, ±2.6 on the difference. By season, on v off: 61.7% v 57.5%, 62.5% v 70.8%,
+60.4% v 57.5%. No sign of winning feeding on itself; an edge of a point or two would not show here.
+
+Watch it in the lab: `#lab?hmor=30&amor=70`, or the mood pickers. Tests:
+`tests/match/league/morale.test.ts`, `tests/systems/lossReasons.test.ts`.
+
 ## Ball-watching (#1203)
 
 A low footy IQ or tired line defender can be caught watching the ball when it goes

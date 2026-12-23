@@ -6,8 +6,9 @@
 //         + Canteen / Coach's Office bonus (SPECIAL_MAGNITUDE.morale × levelMult)
 //         + unhappiness (low pay, expiring contract)
 //         + drift back toward NEUTRAL
-// then clamped to 1..100. The engine reads morale as a ±10% team modifier over
-// ±50 points, so the small steps here keep strength changes modest.
+// then clamped to 1..100. A match reads each man's own morale: up to ±15% on his
+// Handling and Footy IQ over ±50 points (match/league/morale.ts), so the small
+// steps here keep the swing modest.
 import { getState, setState, type GameState, type Player } from '../core/state';
 import { registerTickHook, TICK_ORDER } from '../core/time';
 import { MORALE } from '../config';

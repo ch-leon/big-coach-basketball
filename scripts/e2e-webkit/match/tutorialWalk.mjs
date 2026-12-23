@@ -49,13 +49,15 @@ export async function runTutorialWalk(browser, { w: W, h: H, safe }) {
   /** The step's target (the first on show, with `text` if given): whole on screen, clear of the bubble, and the one a tap at its middle hits. Then tap it. */
   const tapTarget = async (sel, rec, text = '') => {
     if (sel === RECRUIT_SIGN) {
-      // Sign can be tappable while the ring still frames the list. Use the existing page timeout for both.
+      // Sign can be tappable while the ring still frames the list, which can reach round Sign too: wait
+      // for the ring round the sign bar (3px out). Use the existing page timeout for both.
       try {
         await page.waitForFunction((sel) => {
           const sign = document.querySelector(sel);
           const r = sign?.getBoundingClientRect();
           const c = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
-          return r?.width > 0 && r.height > 0 && getComputedStyle(sign).visibility === 'visible' && c
+          const bar = sign?.closest('.nrl-recruit-signbar').getBoundingClientRect();
+          return r?.width > 0 && r.height > 0 && getComputedStyle(sign).visibility === 'visible' && c && c.top >= bar.top - 4
             && r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom;
         }, sel);
       } catch (err) {
