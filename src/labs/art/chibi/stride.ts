@@ -37,6 +37,8 @@ const swing = [
 ] as const;
 // The loose ends trail the two foot plants. Keep three positions for head reuse.
 const hairSway = [-2, -2, 0, 2, 2, 0] as const;
+/** Long hair swings with the stride, including what hangs out from under a scrum cap. */
+const swings = (a: ChibiLook) => a.head === 'ponytail' || a.head === 'mullet' || a.cut === 'locs' || !!a.capHair;
 const hipY = [101, 104, 103, 100, 98, 98];
 const rotation = [1, 0, -1, -2, -2, -2, -2, -1, 0, 1, 2, 2];
 // The recovery grows after toe-off and eases out before the next plant.
@@ -86,7 +88,7 @@ export function carryStride(a: ChibiLook, facing: Facing, frame: number, buildMo
   return {
     hip, neck, centre, near: leg(true), far: leg(false), twist,
     ...(back && { backswing: backswing[k] }),
-    ...(!a.reference && (a.head === 'ponytail' || a.head === 'mullet') && { hairSway: hairSway[u] }),
+    ...(!a.reference && swings(a) && { hairSway: hairSway[u] }),
     carry: back ? rearGrip(carryingShoulder, centre) : {
       shoulder: carryingShoulder,
       elbow: sum(centre, side ? -22 : -16, side ? -1 : -6),

@@ -1,8 +1,13 @@
 import type { ChibiLook } from './identity';
 import type { Facing } from '../../../art/prototype/player';
-import { drawBrows, facialHair, capColours, jawTools } from './features';
-import { type Colour, PixelBuffer, ink, chalk, cloth, tools, mix } from './ink';
+import { drawBrows, facialHair, capColours, capPattern, jawTools } from './features';
+import { type Colour, PixelBuffer, ink, chalk, cloth, dye as ramp, tools, mix } from './ink';
+import { newCut, rearCut, underCap } from './cuts';
+import { eyelids, finishFace, noseSide, partBeard, swollenEar } from './face';
 import { hasRearCut, isWholeRearCut, rearHair, rearScalp } from './rearHair';
+
+/** Clippered at the temple, so the profile's sideburn stays close to the skin. */
+const FADED = new Set(['crop', 'curlFade', 'topknot', 'cornrows', 'perm']);
 
 export function otherHair(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number, facing: Facing) {
   const { f, g, l, r } = tools(b);
@@ -135,26 +140,28 @@ export function otherHair(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number,
 
 // A turned face has one big eye. The brow and the point of the nose carry
 // the same expression as the three-quarter portrait.
-export function profile(b: PixelBuffer, a: ChibiLook, c: Colour, blink = false, mouth?: ChibiLook['restingMouth'], brace = false) {
+export function profile(b: PixelBuffer, a: ChibiLook, c: Colour, blink = false, mouth?: ChibiLook['restingMouth'], brace = false, sway = 0) {
   const { g, f, l, r } = jawTools(b, a, 'side');
   const [d, s, m, h, u] = c.skin,
     [ed, lo, mid, hi] = c.hair;
   const wide = a.build === 'stocky' ? 2 : 0;
-  g(s, ink, 7, 30, 9, 19, 22, 12, 38, 12, 49, 19, 53, 27, 52, 37, 57, 42, 56, 44, 52, 45, 52, 52, 48, 57, 42, 59,
+  underCap(b, a, c, sway, 'side');
+  g(s, ink, 7, 30, 9, 19, 22, 12, 38, 12, 49, 19, 53, 27, 52, 37, ...noseSide(a), 52, 52, 48, 57, 42, 59,
     30, 57, 24 - wide, 53, 17, 48, 10, 44, 6, 36);
   f(m, 16, 23, 31, 16, 44, 17, 51, 26, 50, 37, 54, 42, 51, 43, 50, 50, 48, 55, 42, 57, 30, 54, 21, 48, 16, 40);
   f(h, 24, 24, 36, 16, 44, 19, 50, 25, 50, 37, 55, 42, 51, 43, 48, 50, 43, 55, 34, 53, 28, 49, 26, 43, 31, 41, 28, 35);
   l(u, 47, 24, 49, 28);
   l(s, 50, 42, 52, 44, 55, 43);
   r(u, 53, 41, 2);
-  if (a.beard) {
+  if (a.beard && !partBeard(b, a, c, true)) {
     g(lo, ed, 20, 32, 27, 30, 27, 42, 34, 47, 43, 47, 47, 46, 52, 46, 52, 53, 47, 59, 41, 60, 29, 56, 24, 51, 19, 42);
     f(mid, 26, 41, 31, 46, 41, 51, 50, 49, 49, 55, 44, 57, 37, 56, 27, 50);
     l(hi, 28, 47, 31, 50);
     l(hi, 35, 54, 40, 56);
   }
-  if (a.head !== 'bald' && a.head !== 'headgear') {
-    const hair = a.head === 'buzz' || a.head === 'mohawk' ? mix(lo, s, 0.46) : lo;
+  const cut = newCut(a);
+  if (a.head !== 'bald' && a.head !== 'headgear' && cut !== 'curtains') {
+    const hair = a.head === 'buzz' || a.head === 'mohawk' || cut && FADED.has(cut) ? mix(lo, s, 0.46) : lo;
     f(hair, 6, 22, 14, 16, 30, 17, 24, 26, 24, 36, 17, 37, 15, 47, 10, 44, 6, 39, 5, 32);
     l(ed, 7, 27, 10, 30, 11, 37);
     l(mid, 9, 21, 14, 19, 20, 19);
@@ -173,9 +180,11 @@ export function profile(b: PixelBuffer, a: ChibiLook, c: Colour, blink = false, 
     g(0xfffcf2, dark, 35, 36, 37, 33, 44, 32, 48, 35, 48, 39, 46, 42, 40, 42, 36, 40);
     f(0xb3b3c7, 36, 36, 40, 34, 46, 34, 47, 36, 40, 35, 36, 38);
     f(dark, 41, 34, 46, 34, 48, 37, 47, 40, 44, 42, 41, 40);
-    r(0x995537, 43, 39, 4, 2);
-    r(0xe68d52, 45, 40, 1);
+    const iris = a.reference ? undefined : a.iris;
+    r(iris?.[0] ?? 0x995537, 43, 39, 4, 2);
+    r(iris?.[1] ?? 0xe68d52, 45, 40, 1);
     r(chalk, 43, 35, 2, 2);
+    eyelids(b, a, c, true);
   }
   if (!a.reference && a.features) drawBrows(b, a, c, true);
   else f(ed, 32, 30, 35, 27, 39, 27, 47, 30, 49, 29, 48, 33, 44, 33, 37, 29);
@@ -200,6 +209,7 @@ export function profile(b: PixelBuffer, a: ChibiLook, c: Colour, blink = false, 
     r(0xf36c6b, 46, 52, 3);
   } else l(d, 39, 49, 46, 48, 51, 48);
   facialHair(b, a, c, true);
+  finishFace(b, a, c, true, mouth);
   if (a.noseTape) {
     g(cloth[3], cloth[0], 46, 40, 51, 38, 53, 40, 48, 43);
     r(cloth[4], 49, 40, 2);
@@ -215,9 +225,11 @@ export function rear(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number) {
   const { g, f, l, r } = jawTools(b, a, 'back');
   const [d, s, m, h, u] = c.skin,
     [ed, lo, mid, hi] = c.hair;
-  if (hasRearCut(a)) {
+  const cut = newCut(a);
+  if (cut || hasRearCut(a)) {
     rearScalp(b, a, c);
-    rearHair(b, a, c, sway);
+    if (cut) rearCut(b, a, c, sway);
+    else rearHair(b, a, c, sway);
   } else {
     const bare = a.head === 'bald',
       faded = ['buzz', 'mohawk'].includes(a.head);
@@ -241,7 +253,7 @@ export function rear(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number) {
   }
   // The near ear hides most of the cheek on this turn. Leave the sideburn
   // and the outside edge of the jaw visible just below it.
-  if (a.beard) {
+  if (a.beard && (a.reference || a.whiskers !== 'goatee')) {
     g(lo, ed, 45, 40, 52, 40, 52, 46, 49, 50, 42, 55, 37, 56, 42, 51, 45, 46);
     f(mid, 49, 44, 51, 44, 48, 49, 42, 53, 45, 49);
     l(hi, 48, 46, 46, 49);
@@ -256,6 +268,8 @@ export function rear(b: PixelBuffer, a: ChibiLook, c: Colour, sway: number) {
   f(h, 46, 36, 50, 33, 53, 34, 52, 40, 49, 44, 46, 44, 49, 40);
   l(s, 46, 40, 48, 36, 51, 36, 50, 39);
   r(u, 50, 33, 2);
+  if (a.mark === 'ear' && !a.reference) swollenEar(b, c, 49, 38);
+  if (cut) return;
   if (a.head === 'mullet' && !a.reference) {
     const drift = Math.min(3, Math.max(-3, sway));
     g(lo, ed, 7, 27, 16, 26, 36, 23, 43, 29, 40, 36, 37, 41, 41, 49, 45 + drift, 53, 38 + drift, 52,
@@ -315,9 +329,11 @@ export function rearCap(b: PixelBuffer, a: ChibiLook) {
     g(mid, d, x, 30, x + 9, 28, x + 10, 44, x + 7, 50, x + 2, 49, x, 43);
     f(hi, x + 1, 31, x + 4, 30, x + 3, 38, x + 1, 41);
   }
+  const accent = a.reference || a.capAccent === undefined ? undefined : ramp(a.capAccent);
+  if (accent) capPattern(b, a, accent, true);
   const ear = !a.reference && a.capPanel === 'ear';
-  g(ear ? 0xdbe5ea : mid, d, 41, 25, 50, 24, 54, 30, 54, 42, 49, 47, 43, 46, 41, 39);
-  l(ear ? 0xffffff : hi, 43, 32, 46, 28, 50, 28);
+  g(ear ? accent?.[2] ?? 0xdbe5ea : mid, d, 41, 25, 50, 24, 54, 30, 54, 42, 49, 47, 43, 46, 41, 39);
+  l(ear ? accent?.[4] ?? 0xffffff : hi, 43, 32, 46, 28, 50, 28);
   r(d, 46, 34, 2, 2);
   r(d, 50, 36, 2, 2);
   r(d, 46, 39, 2, 2);

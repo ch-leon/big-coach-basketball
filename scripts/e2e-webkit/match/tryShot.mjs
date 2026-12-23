@@ -85,6 +85,7 @@ export async function runTryShot(browser) {
       await confirmStartingLeague(page);
       await page.locator('[data-expansion-work]').tap();
       await page.locator('.nrl-tutorial-skip').tap();
+      await page.clock.setSystemTime(Date.now());
       // No prompts: this is about the picture, whoever scores.
       await page.evaluate(() => { const s = window.__nrlState().settings; s.coachCalls = false; });
       await page.locator('.nrl-dock [data-hud="advance"]').tap();
@@ -100,7 +101,7 @@ export async function runTryShot(browser) {
       let end = null;
       for (const nth of ['first', 'other-end']) {
         const next = await page.evaluate(toNextTry, { before: 40, end: end && (end === 'left' ? 'right' : 'left') });
-        if (next === null) { check(nth !== 'first', 'no try in this match'); log(`try-shot ${W}x${H}: no later try at the other end in this match`); break; }
+        if (next === null) { check(nth !== 'first', `no try in the match on career seed ${CAREER}`); log(`try-shot ${W}x${H}: no later try at the other end in this match`); break; }
         end = next.end;
         for (const age of [6, 18, 26, 34, 42]) {
           await page.waitForFunction((t) => window.__shot.at(-1)?.tick >= t, next.award + age);
@@ -129,8 +130,10 @@ export async function runTryShot(browser) {
         const after = await page.evaluate(() => ({ row: window.__shot.at(-1), playing: window.__nrlGame.scene.getScene('Match').playback.runner.playing }));
         check(after.row.phase === 'conversion' && after.playing, `Play on left the match at ${after.row.phase}, ${after.playing ? 'playing' : 'stopped'}`);
         check(!(await page.locator('.nrl-mo-playon').count()), 'Play on is still up at the conversion');
-        await page.waitForTimeout(1200);
-        check(await page.evaluate((b) => window.__shot.at(-1).zoom <= b, base), 'the camera stayed in after Play on');
+        // At 844×390 the kick is framed at the base zoom itself, so the camera eases right onto it. That takes
+        // about a second, and longer when frames are late. Wait for it to land; one that stays in never does.
+        const out = await page.waitForFunction((b) => window.__shot.at(-1).zoom <= b, base, { timeout: 4000 }).then(() => true, () => false);
+        check(out, 'the camera stayed in after Play on');
       }
     } catch (err) {
       problems.push(`threw: ${err.message.split('\n')[0]}`);

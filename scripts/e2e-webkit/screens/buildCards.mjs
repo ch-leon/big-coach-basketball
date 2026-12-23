@@ -46,13 +46,16 @@ export async function runBuildCards(browser) {
       assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
       assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.buildView')), null);
 
+      // The ring moves from the menu's tile to the card on the tutorial's next poll, and its bubble is drawn
+      // again with it. A tap on Skip that spans that is lost, so wait for the ring to arrive.
+      await page.waitForFunction((selector) => {
+        const face = document.querySelector(selector)?.getBoundingClientRect();
+        const ring = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
+        return face && ring && Math.abs(face.left - ring.left) < 6 && Math.abs(face.top - ring.top) < 6;
+      }, card('trainingPaddock'));
+
       if (width === 667) {
         const before = await page.evaluate(() => window.__nrlState().money);
-        await page.waitForFunction((selector) => {
-          const face = document.querySelector(selector)?.getBoundingClientRect();
-          const ring = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
-          return face && ring && Math.abs(face.left - ring.left) < 6 && Math.abs(face.top - ring.top) < 6;
-        }, card('trainingPaddock'));
         await press(card('trainingPaddock'));
         assert.equal(await page.locator(placement).count(), 0, 'selecting a face does not enter placement');
         assert.equal(await page.evaluate(() => window.__nrlState().money), before);

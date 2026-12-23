@@ -9,6 +9,7 @@ import {
 } from './figure';
 import { managerHead } from './manager';
 import type { HeadLook } from '../prototype/head';
+import { cutOf, type FaceDetails } from '../prototype/details';
 import { groundsHead } from './playerHead';
 
 export type PersonKind = Exclude<FigureLook['role'], 'manager'>;
@@ -16,7 +17,7 @@ export type PersonKind = Exclude<FigureLook['role'], 'manager'>;
 export interface PersonLook extends FigureLook {
   role: PersonKind;
   hair: number;
-  player?: Omit<HeadLook, 'skin' | 'hair'> & NonNullable<FigureLook['player']>;
+  player?: Omit<HeadLook, 'skin' | 'hair'> & FaceDetails & NonNullable<FigureLook['player']>;
 }
 
 /** One standing frame, four walk frames, a blink and one working gesture. */
@@ -32,7 +33,10 @@ const STAFF = {
 /** Stable player appearance or one of a bounded set of staff and fan looks. */
 export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook {
   if (role === 'player') {
-    const { skin, hair, hairTie, head, beard, jaw, facialHair, features, headwear, boots } = appearanceFor(key);
+    const {
+      skin, hair, hairTie, head, beard, jaw, facialHair, features, headwear, boots,
+      cut, eyes, iris, nose, mark, whiskers, capPanel, capAccent, capHair, bandStripe,
+    } = appearanceFor(key);
     return {
       role, skin, hair,
       shirt: kit.jersey,
@@ -43,6 +47,11 @@ export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook 
       player: {
         head, beard, boots, ...(jaw ? { jaw } : {}), ...(facialHair ? { facialHair } : {}),
         ...(features ? { features } : {}), ...(headwear ? { headwear } : {}), ...(hairTie === undefined ? {} : { hairTie }),
+        // The finer face, hair and headwear details (#1616) travel with the player to the grounds.
+        ...(cut ? { cut } : {}), ...(eyes ? { eyes } : {}), ...(iris ? { iris } : {}), ...(nose ? { nose } : {}),
+        ...(mark ? { mark } : {}), ...(whiskers ? { whiskers } : {}), ...(capPanel ? { capPanel } : {}),
+        ...(capAccent === undefined ? {} : { capAccent }), ...(capHair ? { capHair } : {}),
+        ...(bandStripe ? { bandStripe } : {}),
         pattern: kit.pattern, sock: kit.sock, sockHoop: kit.sockHoop,
       },
     };
@@ -83,7 +92,8 @@ export function personKey(look: PersonLook): string {
   return ['life', look.role, look.supporter ?? '', ...palette, ...(p ? [
     p.head, p.jaw ?? 'demo', p.beard ? 'beard' : 'shaven', p.facialHair ?? 'clean', p.features ?? 'even',
     p.hairTie === undefined ? 'none' : h(p.hairTie), p.headwear?.kind ?? 'bare',
-    p.headwear ? h(p.headwear.color) : 'none', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
+    p.headwear ? h(p.headwear.color) : 'none', p.headwear?.kind === 'cap' ? 'plain' : cutOf(p) ?? 'plain', p.whiskers ?? 'full',
+    p.headwear?.kind === 'cap' ? p.capHair ?? 'tucked' : 'tucked', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
   ] : [])].join('-');
 }
 

@@ -72,7 +72,7 @@ Start a fresh club with no query parameters. Existing save compatibility is outs
 
 The integrated build also draws Individual Challenge athletes and tackles from the match tiles and uses the same player art in the prologue final. The main game preloads both art modules together and includes them in its offline cache. The developer Match Lab keeps its reference view for repeatable comparisons.
 
-Review [QA and open checks](../status/2026-12-chibi-art.md) before release. Keep [faces and headwear #1616](https://github.com/ch-leon/nrl-sim/issues/1616), [crowds #1617](https://github.com/ch-leon/nrl-sim/issues/1617), [kicks #1618](https://github.com/ch-leon/nrl-sim/issues/1618), [the scorer camera #1568](https://github.com/ch-leon/nrl-sim/issues/1568) and [more celebrations #1615](https://github.com/ch-leon/nrl-sim/issues/1615) for later.
+Review [QA and open checks](../status/2026-12-chibi-art.md) before release. [Faces and headwear #1616](#squad-portrait-review) is open for review. Keep [crowds #1617](https://github.com/ch-leon/nrl-sim/issues/1617), [kicks #1618](https://github.com/ch-leon/nrl-sim/issues/1618), [the scorer camera #1568](https://github.com/ch-leon/nrl-sim/issues/1568) and [more celebrations #1615](https://github.com/ch-leon/nrl-sim/issues/1615) for later.
 
 ### Historical delivery checkpoints
 
@@ -109,7 +109,11 @@ On a small phone, track the ball through the rain and check for shimmering grass
 
 **Rear view · [#1612](https://github.com/ch-leon/nrl-sim/pull/1612).** Watch a carrier and a support runner turn upfield. The advancing knee should shorten under the shorts, the lifted sole should face the camera and the arms should clear the shirt number. From behind, the carrying elbow should come into view as the free hand drives up. It slips behind the ribs on the opposite step. The swing shortens at a jog and with fatigue. Keep the ball and hand hidden against the chest throughout the stride. Check that the ball comes into view on the turn and during a dummy pass, then disappears again as the runner tucks it away. Check both directions and seek back through the plant. Confirm the heel stays on the same patch of turf.
 
-**Later in #1401.** Expand the range of faces, hairstyles and headwear combinations. Review groups in the same strip at phone size, including players with matching scrum caps. Pixel uniqueness alone is a poor measure of how many different players you can recognise.
+**Faces, hair and headwear · [#1616](https://github.com/ch-leon/nrl-sim/issues/1616) · open for review.** Each haircut family has gained one to three finer cuts: crop, side part and curtains (short), bleached (buzz), perm (mullet), afro and curl fade (curls), locs and cornrows (braids), curly mohawk, balding with sides, topknot (ponytail) and slanted flat top. Eyes, noses, moustaches and part beards vary, and a few players have freckles, a scar, a missing tooth or a swollen ear. Scrum caps have five panel layouts, and some let long hair out at the back.
+
+The [details](../../src/art/prototype/details.ts) come from a player's art key with separate hashes. Skin, hair colour, haircut family, jaw, build, saves and match rolls do not change, but players in existing careers pick up their finer cut once, on update. Captain Mick Barrow keeps the face in the title and brand captures. The original 44 px prototype renderer ignores the new details; the grounds figures show the cuts and whiskers.
+
+Compare a full squad in the same strip at phone size with names hidden. Include matching scrum caps, both directions and the view from behind. Under a headband, a clippered nape should read as short hair and never as a blank face. Pixel uniqueness alone is a poor measure of how many different players you can recognise, so a person still needs to sign this off on a phone.
 
 In Chromium, 816 PNG portraits in one Harbour strip remained distinct in a 28 × 32 row. Deakin and Rocco differed at 33 pixels, up from 16. Kade and Mitch differed at 85, up from 19. The closest pair now is Bodhi Ballantry and Rhys Bombscombe at 26 pixels. All 816 standing carries were distinct in each direction at 88 × 84. Check recognition with names hidden on a phone before changing the default.
 
