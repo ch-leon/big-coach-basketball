@@ -542,7 +542,7 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 - **Events:** tip-off, period start and end, half-time, full time, overtime; made two,
   made three, dunk, miss, free throw made or missed, and one; block, steal, turnover;
   foul, foul-out; timeout, substitution; scoring run; set play; coach call; injury.
-  Every shot carries its zone and whether it came on a fast break.
+  Every shot carries its zone, where it was taken from (`at`) and whether it came on a fast break.
 - **Player of the match:** the highest game score on the winning side, where game score
   is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers.
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
