@@ -8,7 +8,7 @@ import { reasons, splitMargin, type PartKey, type Played, type ReasonKey } from 
 import { runMatch, type HoopsResult } from '../../../src/match/hoops/runMatch';
 import { labSides, type HoopsPlayerSheet, type HoopsStats } from '../../../src/match/hoops/sheets';
 import type { HoopsEvent } from '../../../src/match/hoops/snapshot';
-import { splitRows, worth } from '../../../src/match/hoops/view/reasonsTab';
+import { splitRows, worth, worthWords } from '../../../src/match/hoops/view/reasonsTab';
 
 const names = { home: 'Red', away: 'Blue' };
 const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
@@ -198,13 +198,13 @@ describe('in played matches', () => {
     }
   });
 
-  it('names no more than three, each worth a point or more, biggest first, and for the winner unless it was close', () => {
+  it('names no more than three, each worth a basket or more, biggest first, and for the winner unless it was close', () => {
     for (const g of Object.values(games).flat()) {
       const r = reasons(g, names);
       expect(r.close).toBe(Math.abs(r.split.margin) <= 3);
       expect(r.top.length).toBeLessThanOrEqual(3);
       r.top.forEach((x, i) => {
-        expect(x.points).toBeGreaterThanOrEqual(1);
+        expect(x.points).toBeGreaterThanOrEqual(2);
         expect(x.points).toBeLessThanOrEqual(r.top[i - 1]?.points ?? Infinity);
         if (!r.close) expect(x.side).toBe(r.split.margin > 0 ? 'home' : 'away');
       });
@@ -229,6 +229,12 @@ describe('in played matches', () => {
 });
 
 describe('the tab', () => {
+  it('says beside the bench that its points are counted elsewhere too, and in a close match whose they were', () => {
+    const r = { side: 'away' as const, points: 9.6, text: '' };
+    expect(worthWords({ ...r, key: 'twos' }, false, names)).toBe('Worth about 10 points.');
+    expect(worthWords({ ...r, key: 'bench' }, true, names)).toBe('Worth about 10 points to Blue, which are in the other parts too.');
+  });
+
   it('writes who a part helped and by how much', () => {
     expect([worth(4.24, names), worth(-0.96, names), worth(0.04, names), worth(-7, names, 0)]).toEqual(['Red +4.2', 'Blue +1.0', 'level', 'Blue +7']);
   });

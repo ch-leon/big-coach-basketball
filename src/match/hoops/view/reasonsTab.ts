@@ -33,16 +33,17 @@ export const splitRows = (r: Reasons, names: Names): [string, string][] => [
 
 /** What a reader has to know to take the numbers for what they are. */
 export const splitNote = (r: Reasons, names: Names): string =>
-  `A shot from the floor brought ${r.split.perShot.toFixed(2)} points on average, and each line is measured against that. The lines add up to the margin, give or take rounding. ` +
+  `A shot from the floor brought ${r.split.perShot.toFixed(2)} points on average: fast breaks, free throws, turnovers and rebounds are measured against that. The lines add up to the margin, give or take rounding. ` +
   'Everything else is the mix of twos and threes, extra possessions and those with no shot. ' +
   `The bench is a second look at the same points, so it is not in the sum: ${worth(r.split.bench, names)}.`;
 
-/** `about 4 points`. */
-export const about = (points: number): string => `about ${Math.round(points)} ${Math.round(points) === 1 ? 'point' : 'points'}`;
+/** What a reason was worth, in words. The bench's says there and then that its points are in the other parts too. */
+export const worthWords = (x: Reason, close: boolean, names: Names): string =>
+  `Worth about ${Math.round(x.points)} points${close ? ` to ${names[x.side]}` : ''}${x.key === 'bench' ? ', which are in the other parts too' : ''}.`;
 
 function draw(r: Reasons, names: Names): HTMLElement {
   const line = (x: Reason, lead = ''): HTMLElement =>
-    el('li', { class: `hy-${x.side}` }, `${lead}${x.text} `, el('b', { text: `Worth ${about(x.points)}${r.close ? ` to ${names[x.side]}` : ''}.` }));
+    el('li', { class: `hy-${x.side}` }, `${lead}${x.text} `, el('b', { text: worthWords(x, r.close, names) }));
   return el(
     'div',
     { class: 'hy' },

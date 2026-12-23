@@ -162,8 +162,8 @@ export interface Reasons {
 
 /** Won by this or less, one more shot would have levelled it. */
 const CLOSE = 3;
-/** Under a point is not a reason. */
-const WORTH_SAYING = 1;
+/** Under a basket is not a reason. */
+const WORTH_SAYING = 2;
 
 /** One reason in words. Each says only what the counts show, whichever way the result went. */
 function words(key: ReasonKey, side: Side, s: Split, names: Readonly<Record<Side, string>>): string {
