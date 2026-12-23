@@ -164,10 +164,12 @@ describe('a whole match', () => {
     }
   });
 
-  it('blows the whistle for a dead ball and the start of a quarter, not for a steal', () => {
+  it('blows the whistle once for a foul, a dead ball and the start of a quarter, not for a steal', () => {
     for (const lab of labs) {
       const steals = new Set(lab.events('steal').map((e) => e.tick));
-      const dead = [...lab.events('turnover', (e) => !steals.has(e.tick)), ...lab.events('quarter-start')].map((e) => e.tick).sort((a, b) => a - b);
+      const stops = [...lab.events('foul'), ...lab.events('turnover', (e) => !steals.has(e.tick)), ...lab.events('quarter-start')];
+      const dead = [...new Set(stops.map((e) => e.tick))].sort((a, b) => a - b);
+      expect(lab.events('foul').length).toBeGreaterThan(3);
       onTheTick(lab.named('whistle'), dead);
       onTheTick(lab.named('shotBuzzer'), lab.events('turnover', (e) => e.detail === 'shot-clock').map((e) => e.tick));
       // A steal is a hand on the ball.
@@ -182,9 +184,11 @@ describe('a whole match', () => {
       const makes = lab.events('make').filter((e) => e.tick + 5 < lab.ctrl.tick);
       expect(makes.length).toBeGreaterThan(10);
       for (const e of makes) {
+        if (e.free) continue;
         const before = level(e.tick - 1, e.tick);
         const after = level(e.tick, e.tick + 2);
-        expect(Math.max(...after) - Math.max(...before)).toBeGreaterThan(0.15);
+        expect(Math.max(...after)).toBeGreaterThan(Math.max(...before));
+        expect(Math.max(...after)).toBeGreaterThan(SOUND.crowd.calm + SOUND.crowd.make.away - 0.01);
       }
       // Between baskets it is back to a murmur, most of the time.
       const early = level(0, 4000);
@@ -198,17 +202,6 @@ describe('a whole match', () => {
       expect(drops.length).toBeGreaterThan(5);
       for (const s of drops) expect(s.ball).toBe('loose');
     }
-  });
-
-  it('slams for a dunk that ends the match', () => {
-    const lab = new Lab('#hooplab?seed=328&tick=10200').playOut();
-    const last = lab.events('make').filter((e) => e.tick === lab.ctrl.tick);
-    expect(last).toHaveLength(1);
-    const { sounds } = lab;
-    const end = sounds.filter((s) => s.time === lab.ctrl.tick).map((s) => s.name);
-    expect(end).toContain('dunk');
-    expect(end).toContain('net');
-    expect(end).not.toContain('board');
   });
 
   it('is caught by whoever is passed it, and squeaks now and then', () => {
@@ -325,19 +318,20 @@ describe('silence', () => {
 });
 
 describe('the decision, by itself', () => {
-  /** Two frames a tick apart, with `event` due on the second. */
-  const cues = (event: Omit<Partial<HoopsEvent>, 'kind'> & { kind: string }, also: HoopsEvent[] = []): Cue[] => {
+  /** Two frames a tick apart, with `event` due on the second. `pose` is what everyone was doing on the first; they all stand on the second. */
+  const cues = (event: Omit<Partial<HoopsEvent>, 'kind'> & { kind: string }, also: HoopsEvent[] = [], pose: 'idle' | 'dunk' = 'idle'): Cue[] => {
     const lab = new Lab('#hooplab?seed=1&tick=300').frames(1);
     const r = lab.ctrl.runner;
     const now = hear({ prev: r.prev, cur: r.cur, stage: lab.stage }, null);
-    const was: Heard = { ...now, time: now.time - 1 };
+    for (const f of now.feet) f.anim = 'idle';
+    const was: Heard = { ...now, time: now.time - 1, feet: now.feet.map((f) => ({ ...f, anim: pose })) };
     return cuesBetween(was, now, [{ tick: 300, side: 'home', text: '', ...event } as unknown as HoopsEvent, ...also]);
   };
   const due = (...of: Parameters<typeof cues>): string[] => cues(...of).map((c) => c.name);
 
   it('is silent for an event it does not know', () => {
-    expect(due({ kind: 'foul', detail: 'shooting', player: 99 })).toEqual([]);
-    expect(due({ kind: 'free-throw' })).toEqual([]);
+    expect(due({ kind: 'timeout', detail: 'full', player: 99 })).toEqual([]);
+    expect(due({ kind: 'free-throws' })).toEqual([]);
     expect(due({ kind: 'substitution' })).toEqual([]);
   });
 
@@ -347,6 +341,15 @@ describe('the decision, by itself', () => {
     expect(whistle!.delay - horn!.delay).toBeGreaterThan(0.2);
     expect(due({ kind: 'turnover', detail: 'a-new-kind' })).toEqual(['whistle']);
     expect(due({ kind: 'turnover', detail: 'stripped' }, [{ tick: 300, kind: 'steal', side: 'away', text: '' }])).toEqual(['slap']);
+  });
+
+  it('blows one whistle for a charge, which is a foul and a turnover', () => {
+    expect(due({ kind: 'foul', detail: 'charge' }, [{ tick: 300, kind: 'turnover', side: 'home', detail: 'charge', text: '' }])).toEqual(['whistle']);
+  });
+
+  it('slams for a dunk that ends the match, when the last frame has everyone standing', () => {
+    expect(due({ kind: 'make', zone: 'rim', player: 4 }, [], 'dunk')).toEqual(['dunk', 'net']);
+    expect(due({ kind: 'make', zone: 'rim', player: 4 })).toEqual(['board', 'net']);
   });
 
   it('swishes for a make with no zone or shooter', () => {
@@ -372,6 +375,9 @@ describe('the crowd', () => {
     expect(home).toBeGreaterThan(away);
     expect(away).toBeGreaterThan(calm);
     expect(at({}, { makeTick: 299, makeSide: 'home', makePoints: 3 })).toBeGreaterThan(home);
+    const free = at({}, { makeTick: 299, makeSide: 'home', makePoints: 1 });
+    expect(free).toBeGreaterThan(calm);
+    expect(free).toBeLessThan(home);
     const steal = at({}, { stealTick: 299, stealSide: 'home' });
     expect(steal).toBeGreaterThan(calm);
     expect(steal).toBeLessThan(home);

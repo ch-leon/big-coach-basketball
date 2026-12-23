@@ -25,9 +25,9 @@ export interface Cue {
 
 /**
  * The events the officials blow a whistle for as they happen. A new kind of stoppage goes
- * here (a foul, a timeout). A turnover is its own case below: a steal is played on.
+ * here (a timeout). A turnover is its own case below: a steal is played on.
  */
-export const WHISTLED: ReadonlySet<string> = new Set(['quarter-start']);
+export const WHISTLED: ReadonlySet<string> = new Set(['quarter-start', 'foul']);
 
 /** What decides when a sound is made and how loud. The sounds themselves are in presets.ts. */
 export const SOUND = {
@@ -54,6 +54,8 @@ export const SOUND = {
     steal: { home: 0.36, away: 0.18 },
     /** More for a three, and for a basket on a fast break. */
     three: 0.1,
+    /** A free throw going in is this much of a basket. */
+    free: 0.4,
     fast: 0.1,
     /** A close finish: within `margin` points in the last `last` seconds of the match, up to this much more as the time goes. */
     close: 0.3,
@@ -135,7 +137,10 @@ export function hear(p: Picture, was: Heard | null): Heard {
 export function cuesBetween(was: Heard, now: Heard, history: readonly HoopsEvent[], out: Cue[] = []): Cue[] {
   out.length = 0;
   if (now.time <= was.time) return out;
-  const add = (name: SoundName, gain = 1, delay = 0): void => void out.push({ name, gain, delay });
+  const add = (name: SoundName, gain = 1, delay = 0): void => {
+    // One blast a frame: a charge is a foul and a turnover on the same tick.
+    if (name !== 'whistle' || !out.some((c) => c.name === 'whistle')) out.push({ name, gain, delay });
+  };
 
   let first = history.length;
   while (first > 0 && history[first - 1]!.tick > was.time) first--;
@@ -235,7 +240,7 @@ export function crowdLevel(s: HoopsSnapshot, m: Moments, time: number): number {
     const t = (time - tick) * TICK_S;
     return t >= 0 && t < s ? up * (1 - (t / s) ** 2) : 0;
   };
-  const make = c.make[m.makeSide] + (m.makePoints === 3 ? c.three : 0) + (m.makeFast ? c.fast : 0);
+  const make = m.makePoints === 1 ? c.make[m.makeSide] * c.free : c.make[m.makeSide] + (m.makePoints === 3 ? c.three : 0) + (m.makeFast ? c.fast : 0);
   level += Math.max(cheer(m.makeTick, ANIM.cheerMake, make), cheer(m.stealTick, ANIM.cheerSteal, c.steal[m.stealSide]));
   return clamp01(level);
 }

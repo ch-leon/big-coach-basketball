@@ -177,10 +177,10 @@ Tests: `tests/match/hoops/sound.test.ts`.
 | Backboard | A layup going in, and a miss from close in or a heave |
 | Dunk | A make by a man drawn dunking |
 | Squeak | A man at a run brakes or turns hard, about once every two and a half seconds of a match |
-| Whistle | A dead-ball turnover and the start of a quarter. A steal is played on |
+| Whistle | A foul, a dead-ball turnover and the start of a quarter. A steal is played on |
 | Shot-clock buzzer | A shot-clock turnover, then the whistle |
 | Horn | The game clock reaches nothing, even with a shot still in the air |
-| Crowd | A murmur; up for a basket (more for the home side, a three or a fast break) and a steal; a little for a shot in the air; rising through the last 45 seconds of a match within five points; the winner's roar at full time |
+| Crowd | A murmur; up for a basket (more for the home side, a three or a fast break; less for a free throw) and a steal; a little for a shot in the air; rising through the last 45 seconds of a match within five points; the winner's roar at full time |
 
 - **Heard with the picture.** The dribble, the hands and the shoes are read from the
   scene's own `Stage`, and an event sounds when the time on screen reaches its tick, not
@@ -192,5 +192,5 @@ Tests: `tests/match/hoops/sound.test.ts`.
   before it may repeat, in real time. From ×2 the squeaks and passes go, and at ×4 the
   catches and drops too.
 - **New events.** A kind `cues.ts` doesn't know is silent. A stoppage the officials
-  whistle (a foul, a timeout) is added to `WHISTLED` there.
+  whistle (a timeout, say) is added to `WHISTLED` there.
 - It only reads the match: nothing in it reaches the sim or its dice.
