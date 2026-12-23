@@ -11,7 +11,7 @@ import { defenceNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating } from '../sheets';
-import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
+import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { launchPass, passSituation, stepPass } from './pass';
 import { shotSituationFor, shotStyle, startShot } from './shot';
 import { floorFoul } from './foul';
@@ -148,7 +148,7 @@ function reached(st: HoopsState, h: HoopsPlayer): boolean {
   // The smarter defender picks his moments; the tired one reaches instead of moving his feet.
   const tired = tiredness(d.man.legs);
   if (st.rng.next() * 100 >= s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline) + HOOPS.tired.reachRate * tired) return false;
-  const got = reachContest(st.rng.next(), { defence: defenceNow(d), handling: h.sheet.stats.handling, tired });
+  const got = reachContest(st.rng.next(), { defence: defenceNow(d), handling: h.sheet.stats.handling, tired, careful: onLast(d) });
   if (got === 'miss') return false;
   if (got === 'foul') floorFoul(st, d, h, 'reach');
   else stolen(st, d, h, 'stripped');
@@ -164,7 +164,7 @@ function startDrive(st: HoopsState, h: HoopsPlayer): void {
   const hoop = hoopOf(st.offence);
   const outcome = handleContest(st.rng.next(), h.sheet.stats.handling)
     ? ('handling' as const)
-    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: defenceNow(markOf(st, h)) });
+    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: defenceNow(markOf(st, h)), careful: onLast(markOf(st, h)) });
   const target = outcome === 'blow-by' ? toward(hoop, h.body.pos, dr.layupAt) : toward(h.body.pos, hoop, Math.min(dr.containedStep, dist(h.body.pos, hoop) - dr.layupAt));
   st.drove = true;
   // The lane is his: a cutter on his way clears out.

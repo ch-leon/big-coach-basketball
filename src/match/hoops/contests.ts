@@ -23,7 +23,7 @@ export interface ShotSituation {
   skill: number;
   heightCm: number;
   /** The nearest defender: how far, how tall, and whether he is set. Null when nobody is near. */
-  defender: { dist: number; heightCm: number; set: boolean; tired?: number } | null;
+  defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean } | null;
   style: ShotStyle;
   /** Late in the clock: under `shot.lateUnder` left, or forced by the possession cap. */
   late: boolean;
@@ -54,10 +54,13 @@ export function shotChance(sit: ShotSituation): number {
   return pct(Math.max(s.floor, Math.min(s.ceiling, p)));
 }
 
+/** What is left of a man's foul chance when one more puts him out of the match. */
+const safe = (careful: boolean | undefined): number => (careful ? 1 - pct(HOOPS.foul.careful) : 1);
+
 /** How often a shot is fouled, 0..1 (§5.8): only a contested one, and far more at the rim. */
 export function shotFoulChance(sit: ShotSituation): number {
   if (contestOf(sit.defender) === 'open') return 0;
-  return clamp01(pct(sit.zone === 'rim' ? HOOPS.foul.rim : HOOPS.foul.jumper));
+  return clamp01(pct(sit.zone === 'rim' ? HOOPS.foul.rim : HOOPS.foul.jumper) * safe(sit.defender?.careful));
 }
 
 /**
@@ -98,13 +101,15 @@ export interface DriveSituation {
   /** Driver's Drive rating, defender's Perimeter defence. */
   drive: number;
   defence: number;
+  /** The defender is one foul short of out. */
+  careful?: boolean;
 }
 
 /** The outcome shares, 0..1, in DRIVE_OUTCOMES order. A better driver moves share from contained to blow-by. */
 export function driveShares(sit: DriveSituation): number[] {
   const d = HOOPS.drive;
   const shift = Math.max(-d.blowBy + 1, Math.min(d.contained - 1, d.perPoint * (sit.drive - sit.defence)));
-  const raw = [d.blowBy + shift, d.contained - shift, d.pullUp, d.stripped, d.foul, d.charge];
+  const raw = [d.blowBy + shift, d.contained - shift, d.pullUp, d.stripped, d.foul * safe(sit.careful), d.charge];
   const total = raw.reduce((a, b) => a + b, 0);
   return raw.map((v) => v / total);
 }
@@ -170,11 +175,11 @@ export function passContest(roll: number, sit: PassSituation): PassOutcome {
 export type ReachOutcome = 'steal' | 'foul' | 'miss';
 
 /** A reach on the ball: the defender's Perimeter defence against the handler's Handling. */
-export function reachContest(roll: number, sit: { defence: number; handling: number; tired?: number }): ReachOutcome {
+export function reachContest(roll: number, sit: { defence: number; handling: number; tired?: number; careful?: boolean }): ReachOutcome {
   const s = HOOPS.steal;
   const win = clamp01(pct(s.reachWin + s.reachPerPoint * (sit.defence - sit.handling)));
   if (roll < win) return 'steal';
-  return roll < win + pct(s.reachFoul + HOOPS.tired.reachFoul * (sit.tired ?? 0)) ? 'foul' : 'miss';
+  return roll < win + pct(s.reachFoul + HOOPS.tired.reachFoul * (sit.tired ?? 0)) * safe(sit.careful) ? 'foul' : 'miss';
 }
 
 /** Jumping the lane: does he get there? His Perimeter defence against the passer's Passing. */

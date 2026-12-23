@@ -46,12 +46,12 @@ export function clockText(s: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** The five's bars. Tired is where legs start to cost him; spent is where the rotation wants him off. */
+/** The five's bars. Tired is where a man on the bench would not be sent back yet; spent is where the rotation wants him off. */
 function five(s: HoopsSnapshot, k: Side): BoardSide['five'] {
   return s.players
     .filter((p) => p.side === k)
     .map((p) => s.men[p.man]!)
-    .map((m) => ({ num: m.num, legs: Math.round(m.legs), state: m.legs < HOOPS.rotation.off ? 'spent' : m.legs < HOOPS.legs.fresh ? 'tired' : 'fresh', trouble: m.trouble || m.out }));
+    .map((m) => ({ num: m.num, legs: Math.round(m.legs), state: m.legs < HOOPS.rotation.off ? 'spent' : m.legs < HOOPS.rotation.back ? 'tired' : 'fresh', trouble: m.trouble || m.out }));
 }
 
 export function boardModel(s: HoopsSnapshot): BoardModel {

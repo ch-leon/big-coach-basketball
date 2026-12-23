@@ -74,7 +74,9 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
     if (fouledOut(m)) change(p, pickFor(p.slot, able.length ? able : bench), 'fouled-out');
     else if (sits(st, m, w)) change(p, pickFor(p.slot, able.filter((b) => b.legs >= r.off)), 'foul-trouble');
   }
-  let rests = 0;
+  // The plan makes a few changes at a time, rests and returns together; a close finish brings everyone back.
+  let planned = 0;
+  const room = (): boolean => planned < Math.round(r.atOnce);
   for (const p of order) {
     const m = p.man;
     if (out.some((c) => c.p === p)) continue;
@@ -87,9 +89,9 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
     if (!isStarter(m)) {
       // His place's starter comes back once he has had his rest, or for a close finish.
       const s = able.find((b) => b.place === p.slot);
-      if (s && (closing ? s.legs >= r.off : s.legs >= r.back && s.since >= ticks(plan.rest))) change(p, s, 'rotation');
-    } else if (!closing && rests < Math.round(r.atOnce) && m.since >= ticks(plan.stint)) {
-      if (change(p, pickFor(p.slot, able.filter((b) => !isStarter(b) && b.legs >= r.back)), 'rotation')) rests++;
+      if (s && (closing ? s.legs >= r.off : room() && s.legs >= r.back && s.since >= ticks(plan.rest)) && change(p, s, 'rotation')) planned++;
+    } else if (!closing && room() && m.since >= ticks(plan.stint)) {
+      if (change(p, pickFor(p.slot, able.filter((b) => !isStarter(b) && b.legs >= r.back)), 'rotation')) planned++;
     }
   }
   return out;

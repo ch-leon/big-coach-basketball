@@ -87,6 +87,7 @@ export const MEASURES: readonly Measure[] = [
   { key: 'awayFg', label: 'Field goals made, away, %', band: null, of: (r) => ({ n: 100 * shooting(r.totals.away).made, per: taken(r.totals.away) }) },
   { key: 'homeThree', label: 'Threes made, home, %', band: null, of: (r) => ({ n: 100 * shooting(r.totals.home, THREES).made, per: shooting(r.totals.home, THREES).taken }) },
   { key: 'homeEdge', label: 'Home margin, points', band: null, of: (r) => ({ n: r.score.home - r.score.away, per: 1 }) },
+  { key: 'gap', label: 'Final margin, average, points', band: null, of: (r) => ({ n: Math.abs(r.score.home - r.score.away), per: 1 }) },
   { key: 'close', label: 'Margin of 5 or fewer, % of matches', band: [45, 55], of: (r) => ({ n: Math.abs(r.score.home - r.score.away) <= 5 ? 100 : 0, per: 1 }) },
   { key: 'level', label: 'Level at full time, % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away ? 100 : 0, per: 1 }) },
   { key: 'home', label: 'Home wins, % of matches', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: 1 }) },

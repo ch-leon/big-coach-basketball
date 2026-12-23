@@ -13,7 +13,7 @@ import { tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
-import { defenceOf, emit, nearest, offenceOf, scoreLine, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
+import { defenceOf, emit, onLast, nearest, offenceOf, scoreLine, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { ballPlace } from '../ball';
 import { callFoul } from './foul';
 import { startFreeThrows } from './freeThrows';
@@ -41,7 +41,7 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,
     heightCm: p.sheet.heightCm,
-    defender: near ? { dist: near.d, heightCm: near.p.sheet.heightCm, set: st.tick >= near.p.flatUntil && speedOf(near.p.body) < HOOPS.shot.setSpeed, tired: tiredness(near.p.man.legs) } : null,
+    defender: near ? { dist: near.d, heightCm: near.p.sheet.heightCm, set: st.tick >= near.p.flatUntil && speedOf(near.p.body) < HOOPS.shot.setSpeed, tired: tiredness(near.p.man.legs), careful: onLast(near.p) } : null,
     style,
     late,
     tired: tiredness(p.man.legs),

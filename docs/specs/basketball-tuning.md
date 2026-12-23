@@ -178,10 +178,10 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 
 | Knob | Value | Effect |
 |---|---|---|
-| `sheet.spread` | 8 | A shown stat is the side's rating ± up to this. |
+| `sheet.spread` | 5 | A shown stat is the side's rating ± up to this. |
 | `sheet.hiddenLow` | 35 | Hidden stats are rolled from this … |
 | `sheet.hiddenHigh` | 50 | … to this (open decision O7's recommendation). |
-| `sheet.numberPool` | 55 | Shirt numbers are drawn from 1 to this (never under 10, or two sides could not have five numbers each: checkHoops refuses less). The away side never takes a number the home side wears, so all ten on court differ. |
+| `sheet.numberPool` | 55 | Shirt numbers are drawn from 1 to this (never under 20, or two sides could not have ten numbers each: checkHoops refuses less). The away side never takes a number the home side wears, so all twenty differ. |
 | `heights.pg.low` | 178 | Point guard height band, cm (§3.1) … |
 | `heights.pg.high` | 191 | … to this. |
 | `heights.sg.low` | 185 | Shooting guard. |
@@ -202,8 +202,8 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `shot.rim` | 74 | Open make %, at the rim, for a 60. |
 | `shot.short` | 53 | Short range. |
 | `shot.mid` | 48 | Mid-range. |
-| `shot.three` | 40 | Three. |
-| `shot.corner` | 42 | Corner three. |
+| `shot.three` | 43 | Three. |
+| `shot.corner` | 45 | Corner three. |
 | `shot.heave` | 12 | Heave. |
 | `shot.perSkill` | 0.4 | Points of make % per point of Shooting (Finish at the rim) from 60; also the rate a contesting defender's height edge is taken at. |
 | `shot.near` | 2 | A defender within this many m contests the shot … |
@@ -232,7 +232,7 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `drive.blowBy` | 22 | Blow-by share at 60 v 60, %. |
 | `drive.contained` | 53 | Contained. |
 | `drive.pullUp` | 10 | Pull-up jumper off the dribble. |
-| `drive.stripped` | 4 | Stripped: a steal. |
+| `drive.stripped` | 3.6 | Stripped: a steal. |
 | `drive.foul` | 7 | Foul on the defender: the ball from the side, or free throws in the penalty. |
 | `drive.charge` | 2 | Charge: an offensive foul and a turnover. |
 | `drive.perPoint` | 0.5 | Points of blow-by share per point of Drive over Perimeter defence, taken from contained. |
@@ -282,6 +282,69 @@ A drive's foul and charge, and a reach's foul, are shares of those contests: `dr
 | `free.backDepth` | 9.2 | The rest stand this far in, beyond the arc … |
 | `free.backOffence` | 2.2 | … the offence this far either side of the middle … |
 | `free.backDefence` | 4 | … the defence this far. |
+
+## Fouling out and the rotation (§2, §6.3)
+
+A change is made on a whistle, a trip to the line or a break, never while the clock runs, and
+is decided from the state alone: no roll. Times are game clock.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `foul.out` | 4 | A man is out of the match on this many fouls (O2). |
+| `foul.careful` | 40 | One foul short of that he plays it safe: he fouls a shot, a drive or on a reach this much less often, %. |
+| `sheet.benchDrop` | 5 | A lab side's bench is rated this far below its starters. |
+| `rotation.tight.stint` | 240 | Tight: a starter's planned stint, s … |
+| `rotation.tight.rest` | 30 | … and the least he then rests, s. Longer stints and shorter rests put better, more tired men on the floor. |
+| `rotation.standard.stint` | 130 | Standard: stint … |
+| `rotation.standard.rest` | 55 | … and rest. |
+| `rotation.deep.stint` | 80 | Deep: stint … |
+| `rotation.deep.rest` | 70 | … and rest. |
+| `rotation.atOnce` | 2 | At most this many planned changes a side on one whistle, rests and returns together. A close finish, foul trouble and tired legs are on top. |
+| `rotation.off` | 45 | A man with legs below this comes off … |
+| `rotation.fresher` | 15 | … when a man on the bench has this many points more. |
+| `rotation.back` | 75 | A starter is back once his legs are over this and he has had his rest. |
+| `rotation.halfFouls` | 2 | This many fouls in the first half sits a man until the break. One short of `foul.out` sits him until the last quarter. |
+| `rotation.blowoutMargin` | 13 | This far apart … |
+| `rotation.blowoutTime` | 60 | … with this long or less left, s, the bench finishes the match, on both sides. |
+| `rotation.finish` | 60 | Any closer, and the starters come back for this much of the end, s. |
+| `rotation.perPosition` | 6 | Choosing who covers, each position away from a man's own counts as this many points of his overall. |
+| `subs.fromHalf` | 2.4 | The change is made at the scorer's table, this far from half-way on the side's own bench's side, m … |
+| `subs.apart` | 1.1 | … this far apart when there are several … |
+| `subs.out` | 0.7 | … and this far past the line. |
+| `subs.reach` | 0.8 | He is there within this, m. |
+| `subs.by` | 6 | If he is held up, the change is made after this long, s. |
+
+## Legs and gas (§9)
+
+Both run from 0 to 100. Legs are for the match, gas for a sprint. "Tired" below is how far legs
+are under `legs.fresh`: 0 at that or more, 1 with none left.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `legs.stand` | 0.06 | Legs a man on the floor loses in a second of game clock, whatever he does … |
+| `legs.run` | 0.36 | … plus this times the square of his speed over his top speed … |
+| `legs.guardBall` | 0.1 | … plus this guarding the man with the ball … |
+| `legs.crash` | 0.18 | … plus this crashing the glass, boxing out or chasing a ball. |
+| `legs.perStamina` | 0.01 | Each point of Stamina under 60 costs this much more (0.01 is 1%), over 60 this much less … |
+| `legs.minRate` | 0.6 | … never less than this many times … |
+| `legs.maxRate` | 1.5 | … nor more than this. |
+| `legs.bench` | 0.5 | Legs back in a second of game clock on the bench. |
+| `legs.quarterBreak` | 4 | Legs back for everyone at the end of the first and third quarters … |
+| `legs.halfTime` | 10 | … and at half-time. |
+| `legs.fresh` | 85 | Tired starts below this. |
+| `tired.speed` | 20 | A man with no legs left loses this much of his top speed, % … |
+| `tired.rim` | 7 | … this many points of make % at the rim … |
+| `tired.two` | 12 | … on any other two … |
+| `tired.three` | 18 | … on a three … |
+| `tired.defence` | 20 | … this many points of Perimeter defence … |
+| `tired.contest` | 40 | … this much of what his contest takes off a shot, % … |
+| `tired.reachRate` | 6 | … and reaches this many points of % more often at each look … |
+| `tired.reachFoul` | 15 | … and fouls this many points of % more of them. |
+| `gas.sprintAt` | 0.75 | Running faster than this fraction of his top speed empties the tank … |
+| `gas.drain` | 11 | … by this a second (times his Stamina rate). |
+| `gas.refill` | 10 | Slower than that it fills by up to this a second, most standing still. The bench and a break fill it. |
+| `gas.lowAt` | 40 | Below this he slows … |
+| `gas.slow` | 12 | … by up to this, %, with none left. |
 
 ## The pass (§5.3)
 
@@ -345,14 +408,14 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.putBackLook` | 0.35 | After an offensive rebound. |
 | `decide.shoot` | 1 | Weight on shooting. |
 | `decide.pass` | 1 | Weight on passing. |
-| `decide.drive` | 1 | Weight on driving (times Drive / 60). Higher: more rim attempts and pull-ups. |
+| `decide.drive` | 0.93 | Weight on driving (times Drive / 60). Higher: more rim attempts and pull-ups. |
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
 | `decide.evPower` | 3 | How sharply a better shot is preferred. |
 | `decide.rim` | 1.7 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
-| `decide.short` | 0.63 | ... short range ... |
-| `decide.mid` | 0.58 | ... mid-range ... |
-| `decide.three` | 0.52 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
+| `decide.short` | 0.5 | ... short range ... |
+| `decide.mid` | 0.45 | ... mid-range ... |
+| `decide.three` | 0.42 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
 | `decide.forceAt` | 1.4 | With this long or less on the shot clock (or in the quarter), he shoots. |
 | `decide.again` | 0.3 | Set down with nothing on, he looks again after this, s. |
@@ -460,7 +523,7 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 |---|---|---|
 | `fastBreak.longM` | 2.4 | Added in M2. |
 | `fastBreak.push` | 90 | Added in M2. |
-| `fastBreak.caught` | 55 | Each man who lost the ball is caught flat this often, %, less `fastBreak.perSpeed` a point of Speed over 60. 50 until M3. |
+| `fastBreak.caught` | 58 | Each man who lost the ball is caught flat this often, %, less `fastBreak.perSpeed` a point of Speed over 60. 50 until M3. |
 | `fastBreak.perSpeed` | 0.5 | Added in M2. |
 | `fastBreak.caughtFor` | 1 | Added in M2. |
 | `fastBreak.trail` | 0.8 | Added in M2. |

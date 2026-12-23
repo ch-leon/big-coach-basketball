@@ -76,7 +76,7 @@ export const HOOPS = {
   },
   /** The lab's generated players (spec §3, O7's recommendation for hidden stats). */
   /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. `benchDrop`: a lab bench is rated this far below its starters. */
-  sheet: { spread: 8, hiddenLow: 35, hiddenHigh: 50, numberPool: 55, benchDrop: 5 },
+  sheet: { spread: 5, hiddenLow: 35, hiddenHigh: 50, numberPool: 55, benchDrop: 5 },
   /** Height bands by position, cm (§3.1). */
   heights: {
     pg: { low: 178, high: 191 },
@@ -92,8 +92,8 @@ export const HOOPS = {
     rim: 74,
     short: 53,
     mid: 48,
-    three: 40,
-    corner: 42,
+    three: 43,
+    corner: 45,
     heave: 12,
     /** Points of make % per point of Shooting (Finish at the rim) from 60. */
     perSkill: 0.4,
@@ -140,6 +140,8 @@ export const HOOPS = {
     bonusShots: 2,
     /** A man is out of the match on this many (O2). */
     out: 4,
+    /** One foul short of out he plays it safe: this much less often does he foul a shot, a drive or on a reach, %. */
+    careful: 40,
   },
   /** Free throws (§5.8): made `base` + `perShooting` × Shooting, %. */
   free: {
@@ -174,29 +176,29 @@ export const HOOPS = {
    * the ball, and crashing the glass or boxing out.
    */
   legs: {
-    stand: 0.1,
-    run: 0.6,
-    guardBall: 0.15,
-    crash: 0.3,
+    stand: 0.06,
+    run: 0.36,
+    guardBall: 0.1,
+    crash: 0.18,
     /** Each point of Stamina under 60 costs this much more (0.01 is 1%), between these. */
     perStamina: 0.01,
     minRate: 0.6,
     maxRate: 1.5,
     /** Back, a second of game clock on the bench; and for everyone at a quarter break and at half-time. */
-    bench: 0.6,
+    bench: 0.5,
     quarterBreak: 4,
-    halfTime: 12,
+    halfTime: 10,
     /** Tired starts below this, and is complete at 0. */
-    fresh: 75,
+    fresh: 85,
   },
   /** What a man with no legs left loses; one half way there loses half. */
   tired: {
     /** Top speed, %. */
-    speed: 18,
+    speed: 20,
     /** Points of make %, by zone. */
-    rim: 6,
-    two: 10,
-    three: 16,
+    rim: 7,
+    two: 12,
+    three: 18,
     /** Points of Perimeter defence, and how much of his contest on a shot, %. */
     defence: 20,
     contest: 40,
@@ -217,10 +219,10 @@ export const HOOPS = {
   /** The rotation (§6.3). Seconds are game clock. */
   rotation: {
     /** The three presets: a starter's planned stint, and his rest. */
-    tight: { stint: 170, rest: 30 },
-    standard: { stint: 100, rest: 45 },
-    deep: { stint: 60, rest: 60 },
-    /** At most this many planned rests start on one whistle. */
+    tight: { stint: 240, rest: 30 },
+    standard: { stint: 130, rest: 55 },
+    deep: { stint: 80, rest: 70 },
+    /** At most this many planned changes (rests and returns) a side on one whistle. */
     atOnce: 2,
     /** Off with legs below `off` when a man `fresher` points fresher is there; a starter is back once his are over `back`. */
     off: 45,
@@ -243,7 +245,7 @@ export const HOOPS = {
     blowBy: 22,
     contained: 53,
     pullUp: 10,
-    stripped: 4,
+    stripped: 3.6,
     foul: 7,
     charge: 2,
     /** Points of blow-by share per point of Drive over Perimeter defence (taken from contained). */
@@ -343,7 +345,7 @@ export const HOOPS = {
     /** With numbers, how often they run, %. */
     push: 90,
     /** Each man who lost the ball is caught flat this often, %, less per point of Speed over 60 … */
-    caught: 55,
+    caught: 58,
     perSpeed: 0.5,
     /** … and then stands this long, s. */
     caughtFor: 1,
@@ -399,7 +401,7 @@ export const HOOPS = {
     putBackLook: 0.35,
     shoot: 1,
     pass: 1,
-    drive: 1,
+    drive: 0.93,
     /** Passes the offence wants before a shot; below it shooting is scaled by `early`. */
     passesWanted: 2,
     early: 0.35,
@@ -407,9 +409,9 @@ export const HOOPS = {
     evPower: 3,
     /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
     rim: 1.7,
-    short: 0.63,
-    mid: 0.58,
-    three: 0.52,
+    short: 0.5,
+    mid: 0.45,
+    three: 0.42,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
     /** With this long or less on the shot clock (or in the quarter), he shoots. */

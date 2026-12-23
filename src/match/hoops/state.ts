@@ -212,6 +212,9 @@ export function catchFlat(st: HoopsState, p: HoopsPlayer, s: number): void {
   p.flatUntil = Math.max(p.flatUntil, st.tick + ticks(s));
 }
 
+/** Is he one foul short of out? */
+export const onLast = (p: HoopsPlayer): boolean => p.man.fouls === HOOPS.foul.out - 1;
+
 /** `#7 Kelton`. */
 export const tag = (p: HoopsPlayer): string => `#${p.sheet.num} ${p.sheet.name}`;
 

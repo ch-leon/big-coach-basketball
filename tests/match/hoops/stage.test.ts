@@ -98,8 +98,8 @@ describe('whole matches on the stage', () => {
       prev = cur;
     }
   };
-  // Seed 8 has passes stolen out of the air, and passes tipped by a man who can't get to them.
-  beforeAll(() => [7, 8].forEach(follow));
+  // Seed 4 has passes stolen out of the air, and passes tipped by a man who can't get to them.
+  beforeAll(() => [4, 6].forEach(follow));
 
   /** How far the ball moves on screen between two frames running, where `when` holds. */
   const jumps = (when: (a: Shown, b: Shown) => boolean): number[] => {
