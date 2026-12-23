@@ -73,7 +73,7 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     style,
     ...(oop ? { oop } : {}),
     // The zone packs the key; it has nobody back on a break.
-    plan: (zone === 'rim' || zone === 'short') && !st.fast ? -cover(st).inside : 0,
+    plan: (zone === 'rim' || zone === 'short') && !st.fast ? -cover(st).inside : style === 'catch' ? cover(st).shift * Math.max(0, st.passes - 2) : 0,
     late,
     tired: tiredness(p.man.legs),
   };
