@@ -34,7 +34,7 @@ export function callScreen(st: HoopsState, h: HoopsPlayer): void {
   const ph = st.phase;
   const by = screenerFor(st, h);
   if (ph.kind !== 'half-court' || !by) return;
-  st.phase = { ...ph, screen: { by: by.id, start: st.tick, choice: null, until: 0 }, nextLook: st.tick + ticks(HOOPS.screen.by) + 1 };
+  st.phase = { ...ph, screen: { by: by.id, user: h.id, start: st.tick, choice: null, until: 0 }, nextLook: st.tick + ticks(HOOPS.screen.by) + 1 };
 }
 
 /**
@@ -50,7 +50,7 @@ export function stepScreen(st: HoopsState, h: HoopsPlayer): ScreenChoice | null 
   const by = st.players[sc.by]!;
   const hoop = attackHoop(st);
   if (sc.choice !== null) {
-    if (st.tick >= sc.until) return null;
+    if (st.tick >= sc.until || h.id !== sc.user) return null;
     if (sc.choice === 'under') send(markOf(st, h), toward(h.body.pos, hoop, s.underM), HOOPS.move.guard, 'guard');
     else if (sc.choice === 'hedge') send(markOf(st, by), toward(h.body.pos, markOf(st, by).body.pos, s.hedgeM), HOOPS.move.guard, 'help');
     return null;

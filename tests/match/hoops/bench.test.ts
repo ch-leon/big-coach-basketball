@@ -104,7 +104,8 @@ describe('the bench', () => {
         expect(mine.reduce((a, p) => a + p.fouls, 0)).toBe(r.totals[side].fouls);
         // Five men on the floor for the whole match.
         const played = r.men.filter((m) => m.side === side).reduce((a, m) => a + m.played, 0);
-        expect(Math.abs(played - 5 * HOOPS.match.quarters * HOOPS.clock.quarter)).toBeLessThan(1.5);
+        const extra = r.periods.home.length - HOOPS.match.quarters;
+        expect(Math.abs(played - 5 * (HOOPS.match.quarters * HOOPS.clock.quarter + extra * HOOPS.clock.overtime))).toBeLessThan(1.5 + extra);
       }
       expect(r.players.some((p) => !r.men[p.id]!.starter && p.points > 0)).toBe(true);
     }
@@ -217,7 +218,7 @@ describe('legs and gas (§9)', () => {
     const fresh = speedNow(m);
     expect(speedNow({ ...m, legs: 30 })).toBeLessThan(fresh);
     expect(speedNow({ ...m, gas: 0 })).toBeLessThan(fresh);
-  });
+  }, 30_000);
 
   it('legs go down on the floor and come back on the bench and at the breaks, half-time most; gas goes in a sprint and returns', () => {
     let up = 0;

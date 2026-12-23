@@ -4,7 +4,7 @@
 // defender off his man, and the driver then finishes or kicks it out to the man left
 // open. With the clock nearly gone he shoots.
 import { add, dist, scale, type Vec } from '../../core/vec';
-import { mustShoot } from '../clock';
+import { mustShoot, timeLeft } from '../clock';
 import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
 import { driveContest, handleContest, passChance, reachContest, scoreChance, type ShotSituation } from '../contests';
 import { defenceNow, tiredness } from '../fatigue';
@@ -138,7 +138,7 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
       return { p, at, w: worth(st, shotSituationFor(st, p, at, 'catch', false)) * passChance(passSituation(st, h, p, at)) };
     });
   const wPass = d.pass * Math.max(...mates.map((m) => m.w));
-  const wDrive = distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? lead * d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) * lateTaste(st, 'rim') : 0;
+  const wDrive = timeLeft(st) >= ticks(HOOPS.drive.leaves) && distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? lead * d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) * lateTaste(st, 'rim') : 0;
   const wWait = ph.cut && ph.cut.there === null && ph.cut.id !== h.id ? HOOPS.cut.wait : 0;
   const wScreen = hurries(st) ? 0 : wantsScreen(st, h);
   const wPost = wantsPost(st, h) * lateTaste(st, 'short');
@@ -251,6 +251,7 @@ function stepDrive(st: HoopsState, h: HoopsPlayer, drive: DriveState, ballAt: Ve
   }
   if (!revealed) return;
   if (drive.outcome !== 'blow-by') {
+    if (mustShoot(st)) return startShot(st, h, 'dribble');
     if (dist(h.body.pos, drive.target) < dr.arrive || st.tick - drive.revealAt >= ticks(dr.stall)) {
       st.phase = { ...ph, drive: null, nextLook: st.tick + ticks(dr.stall) };
     }
