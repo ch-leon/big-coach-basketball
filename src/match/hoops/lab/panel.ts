@@ -71,6 +71,16 @@ export class HoopLabPanel {
     });
     this.scrub.addEventListener('change', () => (this.scrubbing = false));
 
+    // Who plays whom: a new match of the same seed, each side keeping its rating and options.
+    const team = (side: 'home' | 'away'): HTMLSelectElement => {
+      const now = parseTeamId(p[side]).id;
+      const known = LAB_TEAMS.some((t) => t.id === now) ? LAB_TEAMS : [{ id: now, name: now }, ...LAB_TEAMS];
+      const pick = el('select', { class: 'hl-input hl-team', attrs: { 'aria-label': side === 'home' ? 'Home side' : 'Away side' } }, ...known.map((t) => el('option', { text: t.name, attrs: { value: t.id } })));
+      pick.value = now;
+      pick.addEventListener('change', () => hooks.restart({ ...p, [side]: withTeam(p[side], pick.value), tick: 0, note: '' }));
+      return pick;
+    };
+
     const seed = el('input', { class: 'hl-input hl-seed', attrs: { type: 'number', min: '1', step: '1', value: String(p.seed), title: 'Seed', inputmode: 'numeric' } });
     const go = button('Go', () => {
       const s = Math.max(1, Math.floor(Number(seed.value) || 1));
@@ -101,25 +111,15 @@ export class HoopLabPanel {
       hooks.restart(f);
     }, { class: 'hl-btn' });
 
-    // Who plays whom: a new match of the same seed, each side keeping its rating and options.
-    const team = (side: 'home' | 'away'): HTMLSelectElement => {
-      const now = parseTeamId(p[side]).id;
-      const known = LAB_TEAMS.some((t) => t.id === now) ? LAB_TEAMS : [{ id: now, name: now }, ...LAB_TEAMS];
-      const pick = el('select', { class: 'hl-input hl-team', attrs: { 'aria-label': side === 'home' ? 'Home side' : 'Away side' } }, ...known.map((t) => el('option', { text: t.name, attrs: { value: t.id } })));
-      pick.value = now;
-      pick.addEventListener('change', () => hooks.restart({ ...p, [side]: withTeam(p[side], pick.value), tick: 0, note: '' }));
-      return pick;
-    };
-
     this.root = el(
       'div',
       { class: 'hl-panel' },
       this.feed,
       el('div', { class: 'hl-row' }, this.playBtn, step, again, ...this.speedBtns),
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
+      el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away')),
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row' }, codeIn, load),
-      el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away')),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
     );
     mount(this.root);
