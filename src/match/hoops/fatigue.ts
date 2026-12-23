@@ -7,8 +7,8 @@ import { TICK_S } from '../core/engine';
 import { speedOf } from '../core/body';
 import type { Zone } from './court';
 import { HOOPS } from './knobs';
-import { perimeterDefence, topSpeed } from './sheets';
-import type { HoopsPlayer, HoopsState, Man } from './state';
+import { interiorDefence, perimeterDefence, topSpeed } from './sheets';
+import { markOf, type HoopsPlayer, type HoopsState, type Man } from './state';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
@@ -29,6 +29,9 @@ export function shotPenalty(tired: number, zone: Zone): number {
 
 /** Perimeter defence as his legs leave it. */
 export const defenceNow = (p: HoopsPlayer): number => perimeterDefence(p.man.sheet.stats) - HOOPS.tired.defence * tiredness(p.man.legs);
+
+/** Interior defence as his legs leave it. */
+export const interiorNow = (p: HoopsPlayer): number => interiorDefence(p.man.sheet.stats) - HOOPS.tired.defence * tiredness(p.man.legs);
 
 /** His top speed now, m/s: his Speed, less for tired legs, less again when the tank is nearly dry. */
 export function speedNow(m: Man): number {
@@ -59,7 +62,7 @@ export function stepFatigue(st: HoopsState): void {
     if (live) {
       m.played++;
       m.since++;
-      const onBall = p.job === 'guard' && st.ball.kind === 'held' && st.players[st.ball.by]!.slot === p.slot && st.players[st.ball.by]!.side !== p.side;
+      const onBall = p.job === 'guard' && st.ball.kind === 'held' && markOf(st, p).id === st.ball.by;
       const crash = p.job === 'crash' || p.job === 'box-out' || p.job === 'chase';
       const cost = l.stand + l.run * effort * effort + (onBall ? l.guardBall : 0) + (crash ? l.crash : 0);
       m.legs = Math.max(0, m.legs - cost * drainRate(m.sheet.stats.stamina) * TICK_S);

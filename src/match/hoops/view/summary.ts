@@ -4,6 +4,7 @@
 //
 // The first tab is here: the score by quarter and the two sides' totals beside each other.
 // Every other tab is a `CardTab` in its own file. To add one, import it and put it in TABS.
+import { periodName } from '../clock';
 import { button, el, mount } from '../../../ui/dom';
 import type { Side } from '../court';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
@@ -43,7 +44,7 @@ export function summaryModel(s: HoopsSnapshot, events: readonly HoopsEvent[]): S
   const legs = (k: Side): string => `${Math.round(s.men.filter((m) => m.side === k).slice(0, 5).reduce((a, m) => a + m.legs, 0) / 5)}%`;
   return {
     title: home === away ? `All square, ${home}–${away}` : `${s.teams[home > away ? 'home' : 'away']} win ${Math.max(home, away)}–${Math.min(home, away)}`,
-    periods: [['', ...s.periods.home.map((_, i) => `Q${i + 1}`), 'T'], ...(['home', 'away'] as const).map((k) => [s.teams[k], ...s.periods[k].map(String), String(s.score[k])])],
+    periods: [['', ...s.periods.home.map((_, i) => periodName(s.clock, i + 1)), 'T'], ...(['home', 'away'] as const).map((k) => [s.teams[k], ...s.periods[k].map(String), String(s.score[k])])],
     rows: [
       row('Shots', (x) => of(shooting(x))),
       row('Threes', (x) => of(shooting(x, THREES))),
@@ -51,6 +52,7 @@ export function summaryModel(s: HoopsSnapshot, events: readonly HoopsEvent[]): S
       row('Rebounds (off.)', (x) => `${x.offReb + x.defReb} (${x.offReb})`),
       row('Assists', (x) => x.assists),
       row('Steals', (x) => x.steals),
+      row('Blocks', (x) => x.blocks),
       row('Turnovers', (x) => x.turnovers),
       row('Fouls', (x) => x.fouls),
       ['Most fouls', most('home'), most('away')],

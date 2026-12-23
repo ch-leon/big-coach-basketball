@@ -1,13 +1,13 @@
 // src/match/hoops/phases/quarter.ts — the shape of the match (spec §2): the tip-off, the
 // buzzer at the end of each quarter, the break between, and full time. The side that
 // lost the tip has the ball to open the second quarter, and they alternate from there.
-// Both sides attack the same way all match. Overtime is M7: until then a level match
-// at full time is a tie.
+// Both sides attack the same way all match. Level at full time, they play overtimes, each a
+// quarter in all but its length, until one ends with a side ahead.
 import type { Vec } from '../../core/vec';
 import { ballPlace } from '../ball';
 import { attackDir, otherSide, type Side } from '../court';
 import { tipChance } from '../contests';
-import { stopClocks, touchedIn } from '../clock';
+import { lastPeriod, periodName, periodTicks, stopClocks, touchedIn } from '../clock';
 import { restAtBreak } from '../fatigue';
 import { sinCos } from '../exact';
 import { HOOPS } from '../knobs';
@@ -65,7 +65,7 @@ export const opensQuarter = (tipWinner: Side, q: number): Side => (q % 2 === 0 ?
 
 const quarterWords = (st: HoopsState): string => {
   const { quarter: q, quarters: n } = st.clock;
-  return n % 2 === 0 && q === n / 2 ? 'Half-time' : `End of Q${q}`;
+  return n % 2 === 0 && q === n / 2 ? 'Half-time' : `End of ${periodName(st.clock, q)}`;
 };
 
 /** The side due the ball goes to get it from where it is. */
@@ -81,9 +81,9 @@ export function endQuarter(st: HoopsState): void {
   stopClocks(st);
   st.fast = false;
   st.tripAt = null;
-  const last = c.quarter >= c.quarters;
+  const last = lastPeriod(c) && (st.score.home !== st.score.away || HOOPS.clock.overtime <= 0);
   const words = quarterWords(st);
-  emit(st, 'quarter-end', st.offence, `${last ? `End of Q${c.quarter}` : words}: ${scoreLine(st)}`, { quarter: c.quarter, ...(words === 'Half-time' && !last ? { detail: 'half-time' } : {}) });
+  emit(st, 'quarter-end', st.offence, `${last ? `End of ${periodName(c, c.quarter)}` : words}: ${scoreLine(st)}`, { quarter: c.quarter, ...(words === 'Half-time' && !last ? { detail: 'half-time' } : {}) });
   if (last) {
     st.finished = true;
     if (st.ball.kind === 'shot') dropBall(st, nearest(sideOf(st, otherSide(st.offence)), st.ball.to)!.p, st.ball.to, HOOPS.inbound.netDrop);
@@ -93,7 +93,7 @@ export function endQuarter(st: HoopsState): void {
     return;
   }
   restAtBreak(st, c.quarters % 2 === 0 && c.quarter === c.quarters / 2);
-  callSubs(st, null, { quarter: c.quarter + 1, left: ticks(HOOPS.clock.quarter) });
+  callSubs(st, null, { quarter: c.quarter + 1, left: periodTicks(c, c.quarter + 1) });
   const next = opensQuarter(st.tipWinner, c.quarter + 1);
   st.offence = next;
   const { out } = sidelineSpots(next, halfWay());
@@ -120,12 +120,12 @@ export function stepInterval(st: HoopsState, ballAt: Vec): void {
   if (st.subs.length || st.tick - ph.start < ticks(HOOPS.clock.interval)) return;
   const c = st.clock;
   c.quarter++;
-  c.game = ticks(HOOPS.clock.quarter);
+  c.game = periodTicks(c, c.quarter);
   // The team fouls start again with the second half.
   if (c.quarters % 2 === 0 && c.quarter === c.quarters / 2 + 1) st.teamFouls = { home: 0, away: 0 };
   st.periods.home.push(0);
   st.periods.away.push(0);
-  emit(st, 'quarter-start', st.offence, `Q${c.quarter} starts`, { quarter: c.quarter });
+  emit(st, 'quarter-start', st.offence, `${c.quarter > c.quarters ? 'Overtime' : periodName(c, c.quarter)} starts`, { quarter: c.quarter });
   newPossession(st, st.offence);
   sidelineInbound(st, st.offence, halfWay());
 }

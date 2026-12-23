@@ -7,7 +7,7 @@ import type { Side, Zone } from './court';
 import type { Position } from './sheets';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
-export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub';
+export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub' | 'screen' | 'post';
 
 /**
  * The ball always has a state: held (and maybe dribbled), a pass in the air, a shot
@@ -17,7 +17,7 @@ export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-
  * `by` is the defender who gets a hand to it, and `to` is where that happens. A shot's `at`
  * is where the shooter stood (its `from` is his hand): the spot its zone was read from.
  *
- * For the picture, and not sent by the sim yet: a pass that is a `lob` is caught in the air
+ * A pass that is a `lob` is caught in the air
  * at the rim, and the man who catches it begins his shot on that tick; that shot is an
  * `oop`. `dunk` says whether a shot is one (left out, the view decides), and `style` names
  * the dunk (the lab's reel: view/show/styles.ts).
@@ -37,10 +37,13 @@ export type HoopsEventKind =
   | 'inbound'
   | 'pass'
   | 'drive'
+  | 'screen'
+  | 'post'
   | 'fast-break'
   | 'shot'
   | 'make'
   | 'miss'
+  | 'block'
   | 'rebound'
   | 'loose-ball'
   | 'turnover'
@@ -52,7 +55,7 @@ export type HoopsEventKind =
   | 'end';
 
 /** Which contest a foul came out of (spec §5.8). Every kind but the charge is on the defence. */
-export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge';
+export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge' | 'late' | 'post';
 
 /** Why a man came off (spec §6.3). `rotation` is the plan: a rest, or a starter back from one. */
 export type SubReason = 'fouled-out' | 'foul-trouble' | 'legs' | 'rotation' | 'blowout';
@@ -70,7 +73,7 @@ export interface HoopsEvent {
   /** Which of the twenty that is (a `ManView`'s id); on a substitution, the man coming on, and `off` the one he replaces. */
   man?: number;
   off?: number;
-  /** The pass's receiver; the man a foul was on. */
+  /** The pass's receiver; the man a foul was on; the shooter who was blocked. */
   to?: number;
   /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. quarter-end: `half-time` at half-time. */
   detail?: string;

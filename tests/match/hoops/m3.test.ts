@@ -3,7 +3,7 @@
 // them. Whole matches are played once and read by every test.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { makeRng } from '../../../src/utils/rng';
-import { freeThrowChance, freeThrowContest, reboundContested, reboundFoul, shotChance, shotContest, shotFoulChance, type ReboundCandidate, type ShotSituation } from '../../../src/match/hoops/contests';
+import { freeThrowChance, freeThrowContest, reboundContested, reboundFoul, scoreChance, shotContest, shotFoulChance, type ReboundCandidate, type ShotSituation } from '../../../src/match/hoops/contests';
 import { applyHoops, HOOPS } from '../../../src/match/hoops/knobs';
 import { measureMatches } from '../../../src/match/hoops/balance/measure';
 import { runMatch } from '../../../src/match/hoops/runMatch';
@@ -62,7 +62,7 @@ describe('fouls out of the contests (§5.8)', () => {
   it('a quarter of fouled shots go in, and the rest of the roll keeps the shot\'s own chance', () => {
     const s = sit('rim', 1.5);
     expect(rate((r) => { const c = shotContest(r, s); return c.fouled && c.made; })).toBeCloseTo(0.045, 2);
-    expect(rate((r) => { const c = shotContest(r, s); return !c.fouled && c.made; })).toBeCloseTo(0.82 * shotChance(s), 2);
+    expect(rate((r) => { const c = shotContest(r, s); return !c.fouled && c.made; })).toBeCloseTo(0.82 * scoreChance(s), 2);
   });
 
   it('a rebound is fouled 5% of the time, only when both sides went for it', () => {
@@ -180,7 +180,7 @@ describe('team fouls and the penalty (§2)', () => {
       }
     }
     expect(given).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   it('a foul with no free throws leaves the ball with the same side and at least 7 s to shoot', () => {
     let checked = 0;

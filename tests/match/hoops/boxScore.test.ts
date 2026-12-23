@@ -44,7 +44,7 @@ describe('the box score over many seeds', () => {
         expect(s.points, why).toBe(g.snap.score[side]);
         expect(s, why).toMatchObject({
           points: t.points, shotsMade: all.made, shotsTaken: all.taken, threesMade: threes.made, threesTaken: threes.taken, freeMade: t.freeMade, freeTaken: t.freeTaken,
-          rebounds: t.offReb + t.defReb, assists: t.assists, steals: t.steals, turnovers: t.turnovers, fouls: t.fouls,
+          rebounds: t.offReb + t.defReb, assists: t.assists, steals: t.steals, blocks: t.blocks, turnovers: t.turnovers, fouls: t.fouls,
         });
         const box = boxScore(g).find((b) => b.side === side)!;
         expect(box.total[BOX_HEADS.indexOf('PTS')], why).toBe(String(g.snap.score[side]));
@@ -63,12 +63,13 @@ describe('the box score over many seeds', () => {
   });
 
   it('has ten rows a side, starters first, the minutes adding up to five men for the whole match', () => {
-    const match = 5 * HOOPS.match.quarters * HOOPS.clock.quarter;
     for (const g of games) for (const b of boxScore(g)) {
       expect(b.rows.map((r) => r.starter)).toEqual([...Array(5).fill(true), ...Array(5).fill(false)]);
       for (const r of b.rows) expect([0, BOX_HEADS.length]).toContain(r.cells.length);
+      const extra = g.snap.periods.home.length - HOOPS.match.quarters;
+      const match = 5 * (HOOPS.match.quarters * HOOPS.clock.quarter + extra * HOOPS.clock.overtime);
       const played = g.snap.men.filter((m) => m.side === b.side).reduce((a, m) => a + m.played, 0);
-      expect(Math.abs(played - match)).toBeLessThanOrEqual(5 * HOOPS.match.quarters * TICK_S + 1e-6);
+      expect(Math.abs(played - match)).toBeLessThanOrEqual(5 * g.snap.periods.home.length * TICK_S + 1e-6);
     }
   });
 
@@ -86,8 +87,8 @@ describe('the box score over many seeds', () => {
 });
 
 describe('the player of the match', () => {
-  it('is points, rebounds, assists and twice the steals, less the turnovers', () => {
-    expect(gameScore(line(0, { points: 10, rebounds: 4, assists: 3, steals: 2, turnovers: 5, fouls: 4 }))).toBe(16);
+  it('is points, rebounds, assists and twice the steals and blocks, less the turnovers', () => {
+    expect(gameScore(line(0, { points: 10, rebounds: 4, assists: 3, steals: 2, blocks: 1, turnovers: 5, fouls: 4 }))).toBe(18);
   });
 
   it('comes from the winners, whatever a loser did; from either side in a draw', () => {

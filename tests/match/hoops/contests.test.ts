@@ -5,12 +5,15 @@ import { HOOPS } from '../../../src/match/hoops/knobs';
 import { makeRng } from '../../../src/utils/rng';
 import {
   DRIVE_OUTCOMES,
+  blockChance,
   driveContest,
+  driveShares,
   offenceReboundShare,
   passChance,
   passContest,
   reboundContest,
   shotChance,
+  scoreChance,
   shotContest,
   type ReboundCandidate,
   type ShotSituation,
@@ -27,7 +30,7 @@ const open = (zone: ShotSituation['zone']): ShotSituation => ({ zone, skill: 60,
 
 describe('the shot (§5.1)', () => {
   it('open shots by two 60s make at the tuned table rates (raised in M2 from the spec starts)', () => {
-    const table = { rim: 0.74, short: 0.53, mid: 0.48, three: 0.43, corner: 0.45, heave: 0.12 } as const;
+    const table = { rim: 0.76, short: 0.53, mid: 0.48, three: 0.43, corner: 0.45, heave: 0.12 } as const;
     for (const [zone, p] of Object.entries(table)) {
       expect(shotChance(open(zone as ShotSituation['zone']))).toBeCloseTo(p, 6);
       expect(rate((r) => shotContest(r, open(zone as ShotSituation['zone'])), (v) => v.made)).toBeCloseTo(p, 1);
@@ -44,9 +47,41 @@ describe('the shot (§5.1)', () => {
     expect(shotChance({ ...base, style: 'catch' })).toBeCloseTo(p + 0.03, 6);
     expect(shotChance({ ...base, style: 'dribble' })).toBeCloseTo(p - 0.03, 6);
     expect(shotChance({ ...base, late: true })).toBeCloseTo(p - 0.05, 6);
-    expect(shotChance({ ...base, skill: 70 })).toBeCloseTo(p + 0.04, 6);
-    // 5 cm of height on the contesting defender is 4 stat points: −1.6.
-    expect(shotChance({ ...near, defender: { dist: 1.5, heightCm: 200, set: true } })).toBeCloseTo(p - 0.096, 6);
+    expect(shotChance({ ...base, skill: 70 })).toBeCloseTo(p + 0.05, 6);
+    // 5 cm of height on the contesting defender is 0.8 of a point as played: −0.4.
+    expect(shotChance({ ...near, defender: { dist: 1.5, heightCm: 200, set: true } })).toBeCloseTo(p - 0.084, 6);
+  });
+
+  it('a big man near the rim takes points off a shot inside, and none off a jumper (§5.7)', () => {
+    const by = (zone: ShotSituation['zone'], interior: number): ShotSituation => ({ ...open(zone), defender: { dist: 1.5, heightCm: 195, set: true, interior } });
+    for (const zone of ['rim', 'short'] as const) expect(shotChance(by(zone, 70))).toBeCloseTo(shotChance(by(zone, 60)) - 0.04, 6);
+    expect(shotChance(by('three', 70))).toBeCloseTo(shotChance(by('three', 60)), 6);
+  });
+});
+
+describe('the block (§5.7)', () => {
+  const sit = (zone: ShotSituation['zone'], extra: Partial<NonNullable<ShotSituation['defender']>> = {}): ShotSituation => ({ ...open(zone), defender: { dist: 1.5, heightCm: 195, set: true, interior: 60, ...extra } });
+
+  it('takes 12% of contested shots at the rim, 6% in close and 1% of jumpers; never an open one or a heave', () => {
+    const table = { rim: 0.12, short: 0.06, mid: 0.01, three: 0.01, corner: 0.01, heave: 0 } as const;
+    for (const [zone, p] of Object.entries(table)) expect(blockChance(sit(zone as ShotSituation['zone']))).toBeCloseTo(p, 6);
+    expect(blockChance(open('rim'))).toBe(0);
+    expect(blockChance(sit('rim', { dist: 3 }))).toBe(0);
+  });
+
+  it('a better or a taller rim protector blocks more, up to a cap', () => {
+    expect(blockChance(sit('rim', { interior: 70 }))).toBeCloseTo(0.145, 6);
+    expect(blockChance(sit('rim', { heightCm: 215 }))).toBeGreaterThan(blockChance(sit('rim')));
+    expect(blockChance(sit('rim', { interior: 1000 }))).toBeCloseTo(HOOPS.block.max / 100, 6);
+  });
+
+  it('one roll is fouled, blocked or shot, and the rest keeps the shot\'s own chance', () => {
+    const s = sit('rim');
+    const foul = HOOPS.foul.rim / 100;
+    expect(rate((r) => shotContest(r, s), (v) => v.fouled)).toBeCloseTo(foul, 2);
+    expect(rate((r) => shotContest(r, s), (v) => v.blocked)).toBeCloseTo((1 - foul) * 0.12, 2);
+    expect(rate((r) => shotContest(r, s), (v) => v.made && !v.fouled)).toBeCloseTo((1 - foul) * scoreChance(s), 2);
+    expect(rate((r) => shotContest(r, s), (v) => v.blocked && (v.made || v.fouled))).toBe(0);
   });
 });
 
@@ -55,6 +90,12 @@ describe('the drive (§5.2)', () => {
     const sit = { drive: 60, defence: 60 };
     const table = { 'blow-by': 0.22, contained: 0.53, 'pull-up': 0.1, stripped: 0.04, foul: 0.07, charge: 0.02 } as const;
     for (const o of DRIVE_OUTCOMES) expect(rate((r) => driveContest(r, sit), (v) => v === o)).toBeCloseTo(table[o], 1);
+  });
+
+  it('a loose dribble is stripped more, and sure hands less', () => {
+    const stripped = (handling: number): number => driveShares({ drive: 60, defence: 60, handling })[DRIVE_OUTCOMES.indexOf('stripped')]!;
+    expect(stripped(50)).toBeGreaterThan(stripped(60) + 0.01);
+    expect(stripped(70)).toBeLessThan(stripped(60) - 0.01);
   });
 
   it('a better driver gets more blow-bys', () => {

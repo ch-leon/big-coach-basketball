@@ -16,7 +16,7 @@ const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 // ── The shot (§5.1) ──────────────────────────────────────────────────────────
 
 export type Contest = 'open' | 'contested' | 'tight';
-export type ShotStyle = 'catch' | 'dribble' | 'set';
+export type ShotStyle = 'catch' | 'dribble' | 'set' | 'post';
 
 export interface ShotSituation {
   zone: Zone;
@@ -24,8 +24,10 @@ export interface ShotSituation {
   skill: number;
   heightCm: number;
   /** The nearest defender: how far, how tall, and whether he is set. Null when nobody is near. */
-  defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean } | null;
+  defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean; interior?: number } | null;
   style: ShotStyle;
+  /** The finish of an alley-oop. */
+  oop?: boolean;
   /** Late in the clock: under `shot.lateUnder` left, or forced by the possession cap. */
   late: boolean;
   /** How tired his legs are, 0 to 1 (§9); the defender's take some of his contest away. */
@@ -38,7 +40,10 @@ export function contestOf(def: ShotSituation['defender']): Contest {
   return def.dist <= s.tight && def.set ? 'tight' : 'contested';
 }
 
-/** The make chance of a shot, 0..1. */
+/** Inside short range: where a big man's Interior defence counts. */
+const inside = (z: Zone): boolean => z === 'rim' || z === 'short';
+
+/** The make chance of a shot that is not blocked, 0..1. */
 export function shotChance(sit: ShotSituation): number {
   const s = HOOPS.shot;
   let p = s[sit.zone] + s.perSkill * (sit.skill - HOOPS.stat.baseline);
@@ -47,7 +52,10 @@ export function shotChance(sit: ShotSituation): number {
     p -= (c === 'tight' ? s.tightPenalty : s.nearPenalty) * (1 - pct(HOOPS.tired.contest) * (sit.defender.tired ?? 0));
     // Height applies on top of a contest: the defender's edge in stat points, at the shooter's rate.
     p -= s.perSkill * ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
+    if (inside(sit.zone)) p -= HOOPS.block.interior * ((sit.defender.interior ?? HOOPS.stat.baseline) - HOOPS.stat.baseline);
   }
+  if (sit.style === 'post') p += HOOPS.post.bonus;
+  if (sit.oop) p += HOOPS.lob.finish;
   if (sit.style === 'catch') p += s.catchBonus;
   if (sit.style === 'dribble') p -= s.dribblePenalty;
   if (sit.late) p -= s.latePenalty;
@@ -64,17 +72,34 @@ export function shotFoulChance(sit: ShotSituation): number {
   return clamp01(pct(sit.zone === 'rim' ? HOOPS.foul.rim : HOOPS.foul.jumper) * safe(sit.defender?.careful));
 }
 
+/** How often a shot nobody fouls is blocked, 0..1 (§5.7): only a contested one, and far more at the rim. */
+export function blockChance(sit: ShotSituation): number {
+  const b = HOOPS.block;
+  if (!sit.defender || contestOf(sit.defender) === 'open' || sit.zone === 'heave') return 0;
+  const edge = (sit.defender.interior ?? HOOPS.stat.baseline) - sit.skill + ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
+  const base = sit.zone === 'rim' ? b.rim : sit.zone === 'short' ? b.short : b.jumper;
+  // The edge is a share of the base, so a jump shot is rarely blocked by anyone.
+  return pct(Math.max(0, Math.min(b.max, base * (1 + (b.perPoint * edge) / Math.max(1e-9, b.rim)))));
+}
+
+/** The chance it goes in when nobody fouls him, a block counted: what the shot is worth to a man choosing. */
+export const scoreChance = (sit: ShotSituation): number => (1 - blockChance(sit)) * shotChance(sit);
+
 /**
- * One roll: is he fouled, and does it go in? The bottom of the roll is the foul's share
- * (a part of it goes in all the same, "and one"); what is left is the shot as it stood.
- * `chance` is the make chance of the shot nobody fouled.
+ * One roll: is he fouled, is it blocked, and does it go in? The bottom of the roll is the foul's share
+ * (a part of it goes in all the same, "and one"), the next is the block's; what is left is
+ * the shot as it stood.
+ * `chance` is the make chance of the shot nobody fouled or blocked.
  */
-export function shotContest(roll: number, sit: ShotSituation): { made: boolean; fouled: boolean; chance: number; contest: Contest } {
+export function shotContest(roll: number, sit: ShotSituation): { made: boolean; fouled: boolean; blocked: boolean; chance: number; contest: Contest } {
   const chance = shotChance(sit);
   const contest = contestOf(sit.defender);
   const foul = shotFoulChance(sit);
-  if (roll < foul) return { made: roll < foul * pct(HOOPS.foul.andOne), fouled: true, chance, contest };
-  return { made: (roll - foul) / (1 - foul) < chance, fouled: false, chance, contest };
+  if (roll < foul) return { made: roll < foul * pct(HOOPS.foul.andOne), fouled: true, blocked: false, chance, contest };
+  const u = (roll - foul) / (1 - foul);
+  const block = blockChance(sit);
+  if (u < block) return { made: false, fouled: false, blocked: true, chance, contest };
+  return { made: (u - block) / (1 - block) < chance, fouled: false, blocked: false, chance, contest };
 }
 
 // ── The free throw (§5.8) ────────────────────────────────────────────────────
@@ -102,6 +127,8 @@ export interface DriveSituation {
   /** Driver's Drive rating, defender's Perimeter defence. */
   drive: number;
   defence: number;
+  /** The driver's Handling: a loose dribble is stripped. Left out, even with the defence. */
+  handling?: number;
   /** The defender is one foul short of out. */
   careful?: boolean;
 }
@@ -110,7 +137,8 @@ export interface DriveSituation {
 export function driveShares(sit: DriveSituation): number[] {
   const d = HOOPS.drive;
   const shift = Math.max(-d.blowBy + 1, Math.min(d.contained - 1, d.perPoint * (sit.drive - sit.defence)));
-  const raw = [d.blowBy + shift, d.contained - shift, d.pullUp, d.stripped, d.foul * safe(sit.careful), d.charge];
+  const stripped = Math.max(0, d.stripped - d.strippedPerPoint * ((sit.handling ?? sit.defence) - sit.defence));
+  const raw = [d.blowBy + shift, d.contained - shift, d.pullUp, stripped, d.foul * safe(sit.careful), d.charge];
   const total = raw.reduce((a, b) => a + b, 0);
   return raw.map((v) => v / total);
 }
@@ -131,6 +159,42 @@ export function handleContest(roll: number, handling: number): boolean {
   return roll < clamp01(pct(h.error - h.perHandling * (handling - HOOPS.stat.baseline)));
 }
 
+// ── The screen (§5.4) and the post-up (§5.5) ─────────────────────────────────
+
+/** What a screened defender does. */
+export type ScreenChoice = 'over' | 'under' | 'switch' | 'hedge';
+
+/** One roll: what the defence does about a screen on a man guarding a shooter of `shooting`; `iq` is the screened man's. */
+export function screenContest(roll: number, sit: { shooting: number; iq: number }): ScreenChoice {
+  const s = HOOPS.screen;
+  // The smarter man does not go under a shooter.
+  const shift = sit.shooting < s.shooter ? 0 : Math.max(-s.iqMax, Math.min(s.iqMax, s.perIq * (sit.iq - HOOPS.stat.baseline)));
+  const under = Math.max(0, s.under - shift);
+  const shares: [ScreenChoice, number][] = [['over', s.over + s.under - under], ['under', under], ['switch', s.switch], ['hedge', s.hedge]];
+  return pick(roll, shares);
+}
+
+export type PostOutcome = 'shoots' | 'passes' | 'resets' | 'fouled' | 'loses';
+
+/** A post man's edge: Post against Interior defence, height counted. */
+export const postEdge = (sit: { post: number; heightCm: number; interior: number; defHeightCm: number }): number =>
+  sit.post - sit.interior + ((sit.heightCm - sit.defHeightCm) / 5) * HOOPS.height.pointsPer5cm;
+
+/** One roll: how a post-up ends. */
+export function postContest(roll: number, edge: number, careful = false): PostOutcome {
+  const p = HOOPS.post;
+  const shift = Math.max(-p.shoots, Math.min(p.resets + p.loses, p.edge * edge));
+  const left = 1 - shift / Math.max(1e-9, p.resets + p.loses);
+  return pick(roll, [['shoots', p.shoots + shift], ['passes', p.passes], ['resets', p.resets * left], ['fouled', p.fouled * safe(careful)], ['loses', p.loses * left]]);
+}
+
+/** Which share of the total `roll` falls in. */
+function pick<T>(roll: number, shares: readonly (readonly [T, number])[]): T {
+  let u = roll * shares.reduce((a, [, w]) => a + w, 0);
+  for (const [v, w] of shares) if ((u -= w) < 0) return v;
+  return shares[0]![0];
+}
+
 // ── The pass (§5.3) ──────────────────────────────────────────────────────────
 
 export type PassOutcome = 'complete' | 'deflected' | 'intercepted' | 'thrown-away';
@@ -144,6 +208,8 @@ export interface PassSituation {
   pressure: boolean;
   /** Nobody near either man or the lane: an outlet, most inbounds. */
   clear?: boolean;
+  /** Thrown up at the rim (§5.3): over the lane, and harder to throw. */
+  lob?: boolean;
   /** An inbound or an outlet, which Man does not press. */
   backCourt?: boolean;
 }
@@ -151,9 +217,10 @@ export interface PassSituation {
 export function passChance(sit: PassSituation): number {
   const p = HOOPS.pass;
   if (sit.backCourt) return clamp01(pct(p.backCourt));
-  if (sit.clear) return clamp01(pct(p.clear));
+  if (sit.clear && !sit.lob) return clamp01(pct(p.clear));
   let c = sit.length < p.shortM ? p.short : sit.length <= p.longM ? p.medium : p.long;
-  if (sit.lane) c -= p.lanePenalty;
+  if (sit.lob) c -= HOOPS.lob.penalty;
+  else if (sit.lane) c -= p.lanePenalty;
   if (sit.pressure) c -= p.pressurePenalty;
   c += p.perPassing * (sit.passing - HOOPS.stat.baseline);
   return clamp01(pct(c));
@@ -169,6 +236,13 @@ export function passContest(roll: number, sit: PassSituation): PassOutcome {
   if (u < p.deflected / total) return 'deflected';
   if (u < (p.deflected + p.intercepted) / total) return 'intercepted';
   return 'thrown-away';
+}
+
+/** How often a man on his way to the rim is thrown a lob, 0..1: his size and finishing, and the passer's eye. */
+export function lobChance(sit: { finish: number; heightCm: number; passing: number }): number {
+  const l = HOOPS.lob;
+  const b = HOOPS.stat.baseline;
+  return clamp01(pct(l.chance + l.perFinish * (sit.finish - b) + l.perCm * (sit.heightCm - HOOPS.height.reference) + l.perPassing * (sit.passing - b)));
 }
 
 // ── Steals and loose balls (§5.7) ────────────────────────────────────────────
