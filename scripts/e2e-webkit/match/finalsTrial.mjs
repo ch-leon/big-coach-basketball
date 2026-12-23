@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { IPHONE_UA, OUT_ROOT, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill } from '../common.mjs';
+import { IPHONE_UA, OUT_ROOT, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
 const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
@@ -18,6 +18,7 @@ export async function playFinalsTrial(browser, url) {
     mkdirSync(dir, { recursive: true });
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
     const page = await context.newPage();
+    const pageState = watchPage(browser, page);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     page.setDefaultTimeout(45000);
@@ -172,8 +173,9 @@ export async function playFinalsTrial(browser, url) {
       log(`ok finals trial ${width}×${height}, seed ${seed}: semi ${won ? 'won, final played' : 'lost, replayed'}`);
     } catch (error) {
       failures++;
+      const state = await pageState();
       await snap('error').catch(() => {});
-      log(`FAIL finals trial ${width}×${height}`, error, errors);
+      log(`FAIL finals trial ${width}×${height} ${state}`, error, errors);
     } finally { await context.close(); }
   }
   return failures;

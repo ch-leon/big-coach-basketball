@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
+  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer, watchPage,
 } from '../common.mjs';
 import { playFinalsTrial } from './finalsTrial.mjs';
 
@@ -30,6 +30,7 @@ export async function runGrandFinalWeek(browser) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true,
       isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
     const page = await context.newPage();
+    const pageState = watchPage(browser, page);
     const errors = [];
     const timeline = [];
     const evidence = { ...route, timeline, errors };
@@ -427,9 +428,10 @@ export async function runGrandFinalWeek(browser) {
       log(`ok Grand Final Week ${path} ${width}×${height}, seed ${seed}, ${result.scored}–${result.conceded}, ${waiting.story.ending}, saved Week ${(await club()).week}`);
     } catch (error) {
       failures++;
-      evidence.failure = String(error);
+      const state = await pageState();
+      evidence.failure = `${error} ${state}`;
       await snap('error').catch(() => {});
-      log(`FAIL Grand Final Week ${path} after ${timeline.at(-2)?.stage || 'start'}`, error, errors);
+      log(`FAIL Grand Final Week ${path} after ${timeline.at(-2)?.stage || 'start'} ${state}`, error, errors);
     } finally {
       writeFileSync(join(dir, 'journey.json'), JSON.stringify(evidence, null, 2));
       await context.close();
