@@ -286,12 +286,20 @@ Fouls come out of the contests above. They are not a separate dice roll over the
 | A post-up | 12% ([§5.5](#55-the-post-up)) |
 | A contested rebound | 5% |
 
+**As built (M3).** The shot's foul is part of the shot's one roll, called at the release:
+the clocks stop, the ball flies on, and the shot counts if it drops. A rebound's foul is
+by the side that lost it, on the man who won it, and is called as he takes it. The penalty
+starts with the 4th defensive foul itself. A charge goes on the man but not on his side's
+count. A player shoots his own free throws; the defence has three men along the key, the
+offence two, and the rest stand beyond the arc.
+
 An offensive foul is a turnover and never free throws. These rates are sized to reach
 the foul band in [§12](#12-balance-targets) at about thirty drives, twelve reaches and
-eight post-ups a match, both sides together. That count is an estimate; M3 measures it and tunes the rates.
+eight post-ups a match, both sides together. That count was an estimate. Measured in M3 there are about fifty drives and three
+reaches, and no post-ups yet, and the rates as written give 10.4 fouls and 9.1 free throws a match.
 
 A free throw goes in at `50% + 0.4 × Shooting` (74% at 60). In the last minute of a game
-within one score, Hoops IQ adjusts it.
+within one score, Hoops IQ adjusts it (0.2 points for each point from 60).
 
 ### 5.9 The fast break
 

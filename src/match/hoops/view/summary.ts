@@ -33,10 +33,12 @@ export function summaryModel(s: HoopsSnapshot, events: readonly HoopsEvent[]): S
     rows: [
       row('Shots', (x) => of(shooting(x))),
       row('Threes', (x) => of(shooting(x, THREES))),
+      row('Free throws', (x) => of({ made: x.freeMade, taken: x.freeTaken })),
       row('Rebounds (off.)', (x) => `${x.offReb + x.defReb} (${x.offReb})`),
       row('Assists', (x) => x.assists),
       row('Steals', (x) => x.steals),
       row('Turnovers', (x) => x.turnovers),
+      row('Fouls', (x) => x.fouls),
       row('Fast-break points', (x) => x.breakPoints),
       row('Possessions', (x) => x.possessions),
       ['Top scorer', top('home'), top('away')],

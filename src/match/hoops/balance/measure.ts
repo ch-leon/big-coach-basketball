@@ -67,6 +67,13 @@ export const MEASURES: readonly Measure[] = [
   { key: 'assisted', label: 'Makes assisted, %', band: [50, 65], of: (r) => share(r, (t) => t.assists, (t) => shooting(t).made) },
   { key: 'breaks', label: 'Points from fast breaks, %', band: [10, 18], of: (r) => share(r, (t) => t.breakPoints, (t) => t.points) },
   { key: 'drives', label: 'Drives, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.drives), per: 1 }) },
+  { key: 'fouls', label: 'Fouls, both sides', band: [9, 14], of: (r) => ({ n: both(r, (t) => t.fouls), per: 1 }) },
+  ...(['shooting', 'drive', 'reach', 'rebound', 'charge'] as const).map(
+    (k): Measure => ({ key: `foul-${k}`, label: `Fouls: ${k}, both sides`, band: null, of: (r) => ({ n: both(r, (t) => t.foulsBy[k]), per: 1 }) }),
+  ),
+  { key: 'fta', label: 'Free throws attempted, both sides', band: [7, 12], of: (r) => ({ n: both(r, (t) => t.freeTaken), per: 1 }) },
+  { key: 'ftPct', label: 'Free throws made, %', band: [68, 78], of: (r) => share(r, (t) => t.freeMade, (t) => t.freeTaken) },
+  { key: 'andOnes', label: 'And ones, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.andOnes), per: 1 }) },
   { key: 'close', label: 'Margin of 5 or fewer, % of matches', band: [45, 55], of: (r) => ({ n: Math.abs(r.score.home - r.score.away) <= 5 ? 100 : 0, per: 1 }) },
   { key: 'level', label: 'Level at full time, % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away ? 100 : 0, per: 1 }) },
   { key: 'home', label: 'Home wins, % of matches', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: 1 }) },

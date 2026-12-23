@@ -48,8 +48,16 @@ export function resetShotClock(st: HoopsState): void {
   st.tripAt = null;
 }
 
-/** An offensive rebound: seven seconds more. */
+/** A defensive foul: the offence keeps it, with at least `clock.shotFoul` on the shot clock. */
+export function afterFoul(st: HoopsState): void {
+  stopClocks(st);
+  st.clock.shot = Math.max(st.clock.shot, ticks(HOOPS.clock.shotFoul));
+  st.tripAt = null;
+}
+
+/** An offensive rebound: seven seconds more. (Off a free throw, the touch starts the game clock too.) */
 export function goAgain(st: HoopsState): void {
+  st.clock.running = true;
   st.clock.shot = ticks(HOOPS.clock.shotAgain);
   st.clock.shotRunning = true;
   st.tripAt = st.tick;

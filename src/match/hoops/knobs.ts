@@ -20,6 +20,8 @@ export const HOOPS = {
     shot: 12,
     /** What an offensive rebound sets the shot clock to. */
     shotAgain: 7,
+    /** After a defensive foul the shot clock goes up to this if it was lower. */
+    shotFoul: 7,
     /** In the last quarter a made basket stops the clock with this long or less to go. */
     stopLast: 60,
     /** The break between quarters, on no clock. */
@@ -69,6 +71,8 @@ export const HOOPS = {
     crash: 0.9,
     /** Two bodies closer than this are pushed apart. */
     bodyRadius: 0.8,
+    /** … this many times over each tick, so a man squeezed off one is not left inside another. */
+    untangle: 3,
   },
   /** The lab's generated players (spec §3, O7's recommendation for hidden stats). */
   /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. */
@@ -118,7 +122,51 @@ export const HOOPS = {
     arcBase: 0.8,
     arcPerM: 0.18,
   },
-  /** The drive (§5.2). Outcome shares, %. Until M3 the foul on the defender is shown as contained. */
+  /**
+   * Fouls (§5.8). The drive's and the reach's are shares of their own contests
+   * (`drive.foul`, `drive.charge`, `steal.reachFoul`); the rest are here.
+   */
+  foul: {
+    /** A contested shot at the rim, or a contested jump shot, is fouled this often, % … */
+    rim: 18,
+    jumper: 2,
+    /** … and a fouled shot still goes in this often, % ("and one"). */
+    andOne: 25,
+    /** A contested rebound: the side that lost it fouls the man who won it this often, %; men of both sides within this of it, m. */
+    rebound: 5,
+    reboundM: 3,
+    /** From a side's this-many-th defensive foul in a half, each one is `bonusShots` free throws. */
+    bonusAt: 4,
+    bonusShots: 2,
+  },
+  /** Free throws (§5.8): made `base` + `perShooting` × Shooting, %. */
+  free: {
+    base: 50,
+    perShooting: 0.4,
+    /** In the last `clutchTime` s of the match, within `clutchMargin` points, plus this per point of Hoops IQ from 60. */
+    clutchPerIq: 0.2,
+    clutchTime: 60,
+    clutchMargin: 3,
+    /** He shoots once everyone is on his spot, or after `lineUpBy` s; then he bounces it for `settle` s. */
+    lineUpBy: 5,
+    arrive: 0.5,
+    settle: 1,
+    /** After one that is not his last, the ball comes back off the rim to a team-mate at the lane in this long, s, this far from his spot, m. */
+    returnTime: 0.7,
+    returnM: 0.8,
+    /** Where they stand, metres in from the baseline and across from the middle: the shooter, behind the line … */
+    shooterDepth: 6,
+    /** … the two low men (defence), the two beside them (offence) and the third defender, along the key … */
+    laneAcross: 2.95,
+    lowDepth: 2.1,
+    midDepth: 3.5,
+    highDepth: 4.9,
+    /** … and the rest beyond the three-point line, the offence nearer the middle. */
+    backDepth: 9.2,
+    backOffence: 2.2,
+    backDefence: 4,
+  },
+  /** The drive (§5.2). Outcome shares, %. */
   drive: {
     blowBy: 22,
     contained: 53,
@@ -195,7 +243,7 @@ export const HOOPS = {
     reachPerIq: 0.1,
     /** Only from this close, m. */
     reachM: 1.2,
-    /** A reach wins the ball, or fouls (M3; until then a foul is a miss); per point of Perimeter defence over Handling. */
+    /** A reach wins the ball, or fouls; per point of Perimeter defence over Handling. */
     reachWin: 6,
     reachFoul: 15,
     reachPerPoint: 0.1,
@@ -223,7 +271,7 @@ export const HOOPS = {
     /** With numbers, how often they run, %. */
     push: 90,
     /** Each man who lost the ball is caught flat this often, %, less per point of Speed over 60 … */
-    caught: 50,
+    caught: 55,
     perSpeed: 0.5,
     /** … and then stands this long, s. */
     caughtFor: 1,
@@ -286,10 +334,10 @@ export const HOOPS = {
     /** A shot's appeal grows with expected points to this power … */
     evPower: 3,
     /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
-    rim: 1.45,
-    short: 0.75,
-    mid: 0.7,
-    three: 0.55,
+    rim: 1.7,
+    short: 0.63,
+    mid: 0.58,
+    three: 0.52,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
     /** With this long or less on the shot clock (or in the quarter), he shoots. */
@@ -385,6 +433,7 @@ const registry = knobRegistry(HOOPS, { hint: 'docs/specs/basketball-tuning.md' }
 export const KNOB_MIN: Readonly<Record<string, number>> = {
   // Two sides of five who share no number.
   'sheet.numberPool': 10,
+  'move.untangle': 1,
   'match.quarters': 1,
   'match.possessionCap': 1,
   'clock.quarter': 1,

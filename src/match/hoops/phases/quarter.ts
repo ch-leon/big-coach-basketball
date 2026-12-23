@@ -108,6 +108,8 @@ export function stepInterval(st: HoopsState, ballAt: Vec): void {
   const c = st.clock;
   c.quarter++;
   c.game = ticks(HOOPS.clock.quarter);
+  // The team fouls start again with the second half.
+  if (c.quarters % 2 === 0 && c.quarter === c.quarters / 2 + 1) st.teamFouls = { home: 0, away: 0 };
   st.periods.home.push(0);
   st.periods.away.push(0);
   emit(st, 'quarter-start', st.offence, `Q${c.quarter} starts`, { quarter: c.quarter });

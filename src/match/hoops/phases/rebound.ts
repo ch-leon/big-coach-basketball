@@ -5,13 +5,14 @@
 // again with 7 s on the shot clock; the defence takes it the other way.
 import { dist, norm, sub, type Vec } from '../../core/vec';
 import { hoopOf, otherSide } from '../court';
-import { reboundContest, type ReboundCandidate } from '../contests';
+import { reboundContest, reboundContested, reboundFoul, type ReboundCandidate } from '../contests';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, spotOf, toward } from '../positions';
 import { reboundingRating } from '../sheets';
-import { defenceOf, emit, giveBall, markOf, offenceOf, tag, ticks, type HoopsState } from '../state';
+import { defenceOf, emit, giveBall, markOf, nearest, offenceOf, sideOf, tag, ticks, type HoopsState } from '../state';
+import { floorFoul } from './foul';
 import { enterHalfCourt } from './halfCourt';
-import { liveChange } from './possession';
+import { liveChange, newPossession } from './possession';
 import { goAgain } from '../clock';
 
 const PF = 3;
@@ -51,9 +52,12 @@ export function startRebound(st: HoopsState, shotFrom: Vec): void {
   const r = HOOPS.rebound;
   const hoop = hoopOf(st.offence);
   const landing = caromLanding(st, shotFrom);
-  const winner = st.players[reboundContest(st.rng.next(), candidates(st, landing))]!;
+  const men = candidates(st, landing);
+  const winner = st.players[reboundContest(st.rng.next(), men)]!;
+  // Under a crowd the side that lost it may foul him (§5.8); the whistle goes when he has it.
+  const fouled = reboundContested(men) && reboundFoul(st.rng.next());
   st.ball = { kind: 'loose', from: { ...hoop }, to: landing, t0: st.tick, ticks: ticks(r.caromTime), fromLift: HOOPS.court.rimHeight, chaser: winner.id };
-  st.phase = { kind: 'rebound', start: st.tick, winner: winner.id, offensive: winner.side === st.offence, long: dist(landing, hoop) >= HOOPS.fastBreak.longM };
+  st.phase = { kind: 'rebound', start: st.tick, winner: winner.id, offensive: winner.side === st.offence, long: dist(landing, hoop) >= HOOPS.fastBreak.longM, fouled };
   send(winner, landing, HOOPS.move.crash, 'chase');
 }
 
@@ -75,13 +79,19 @@ export function stepRebound(st: HoopsState): void {
   const reached = dist(winner.body.pos, b.to) <= r.reach;
   if (!(landed && reached) && st.tick - ph.start < ticks(r.caromTime + r.gatherBy)) return;
   giveBall(st, winner);
+  const fouler = ph.fouled ? nearest(sideOf(st, otherSide(winner.side)), winner.body.pos)!.p : null;
   if (ph.offensive) {
     emit(st, 'rebound', winner.side, `${tag(winner)} offensive rebound`, { player: winner.id, offensive: true });
     st.fast = false;
     goAgain(st);
+    if (fouler) return floorFoul(st, fouler, winner, 'rebound');
     enterHalfCourt(st, HOOPS.decide.putBackLook);
     return;
   }
   emit(st, 'rebound', winner.side, `${tag(winner)} defensive rebound`, { player: winner.id, offensive: false });
+  if (fouler) {
+    newPossession(st, winner.side);
+    return floorFoul(st, fouler, winner, 'rebound');
+  }
   liveChange(st, otherSide(st.offence), ph.long ? 'long-rebound' : 'rebound');
 }

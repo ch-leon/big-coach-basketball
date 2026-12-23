@@ -72,6 +72,7 @@ export function moveBodies(st: HoopsState): void {
     arrive(p.body, st.tick < p.flatUntil ? p.body.pos : p.target, TICK_S, { maxSpeed: p.body.maxSpeed * p.pace });
     integrate(p.body, TICK_S);
   }
-  separate(st.players.map((p) => p.body), HOOPS.move.bodyRadius);
+  const bodies = st.players.map((p) => p.body);
+  for (let k = 0; k < Math.round(HOOPS.move.untangle); k++) separate(bodies, HOOPS.move.bodyRadius);
   for (const p of st.players) p.body.pos = clampToFloor(p.body.pos);
 }
