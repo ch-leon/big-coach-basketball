@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Basketball players: every action, every view</title>
+    <style>
+      body { margin: 0; padding: 12px; background: #22283a; color: #fff6df; font: 14px/1.4 system-ui, sans-serif; }
+      form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+      label { display: flex; gap: 6px; align-items: center; }
+      select, input, button { font: inherit; min-height: 32px; }
+      canvas { display: block; image-rendering: pixelated; margin-bottom: 12px; max-width: none; }
+      #sheet-box { overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <form id="controls"></form>
+    <canvas id="cast"></canvas>
+    <div id="sheet-box"><canvas id="sheet"></canvas></div>
+    <script type="module" src="./review.ts"></script>
+  </body>
+</html>
