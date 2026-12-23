@@ -47,7 +47,7 @@ describe('picking the moments', () => {
     expect(at(reel, 1500)!.why).toEqual(['lead', 'and-one']);
     expect(at(reel, 1960)!.why).toEqual(['lead', 'steal', 'dunk', 'fast-break']);
     expect(at(reel, 5200)!.why).toEqual(['lead', 'last-basket']);
-    expect(reel.at(-1)!.why).toEqual(['full-time']);
+    expect(reel.slice(-1)[0]!.why).toEqual(['full-time']);
   });
 
   it('shows a basket from its possession, five and a half seconds at most, and a steal from just before it', () => {
@@ -105,10 +105,10 @@ describe('real matches', () => {
         expect(c.to).toBeGreaterThan(c.from);
         if (i) expect(c.from - reel[i - 1]!.to).toBeGreaterThan(REEL.join * 20);
       });
-      const last = m.events.filter((e) => e.kind === 'make' && !e.free).at(-1)!;
+      const last = m.events.filter((e) => e.kind === 'make' && !e.free).slice(-1)[0]!;
       expect(at(reel, last.tick)!.why).toContain('last-basket');
-      expect(reel.at(-1)!.to).toBe(m.ticks);
-      expect(new Set(reel.map((c) => m.marks.filter((k) => k.tick <= c.to).at(-1)!.quarter)).size).toBe(4);
+      expect(reel.slice(-1)[0]!.to).toBe(m.ticks);
+      expect(new Set(reel.map((c) => m.marks.filter((k) => k.tick <= c.to).slice(-1)[0]!.quarter)).size).toBe(4);
       expect(pickMoments(m)).toEqual(reel);
     }
   }, 20_000);
@@ -199,7 +199,7 @@ describe('watching the highlights', () => {
     const other = lab(4);
     other.runner.onStep = null;
     const w = new Watch(() => {
-      const mark = record.marks.filter((k) => k.tick <= other.tick).at(-1)!;
+      const mark = record.marks.filter((k) => k.tick <= other.tick).slice(-1)[0]!;
       expect(other.runner.cur.score).toEqual(mark.score);
     });
     w.open(other);
@@ -226,7 +226,7 @@ describe('watching the highlights', () => {
     const makes = record.events.filter((e) => e.kind === 'make' && clips.some((c) => e.tick > c.from && e.tick <= c.to));
     expect(room.heard.filter((h) => h.what === 'net')).toHaveLength(makes.length);
     // The horn at full time is heard, as in the full match.
-    expect(room.heard.at(-1)!.tick).toBe(record.ticks);
+    expect(room.heard.slice(-1)[0]!.tick).toBe(record.ticks);
   });
 });
 
