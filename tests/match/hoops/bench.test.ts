@@ -4,6 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { shotChance, type ShotSituation } from '../../../src/match/hoops/contests';
 import { drainRate, shotPenalty, speedNow, tiredness } from '../../../src/match/hoops/fatigue';
 import { HOOPS } from '../../../src/match/hoops/knobs';
+import { floorFoul } from '../../../src/match/hoops/phases/foul';
+import { charge } from '../../../src/match/hoops/phases/turnover';
 import { callSubs, inTrouble, wanted } from '../../../src/match/hoops/rotation';
 import { runMatch, type HoopsResult } from '../../../src/match/hoops/runMatch';
 import { labSides, labTeam, overall, parseTeamId, type Rotation } from '../../../src/match/hoops/sheets';
@@ -282,21 +284,20 @@ describe('what the coach is shown (§10)', () => {
   });
 
   it('FOULED OUT! is what is left over him once the tick is drawn, on a charge too: the scene keeps the newest pop-up a man', () => {
-    const kinds = new Set<string>();
-    // Seed 49 has a man out on a charge, 82 one out on a foul in defence.
-    for (const seed of [49, 82]) {
-      const sim = new HoopsSim(RED, BLUE, seed);
-      while (!sim.finished) {
-        sim.step();
-        const out = sim.state.events.find((e) => e.kind === 'foul-out');
-        if (!out) continue;
-        kinds.add(sim.state.events.find((e) => e.kind === 'foul')!.detail === 'charge' ? 'charge' : 'defence');
-        const s = sim.snapshot();
-        const over = s.events.map((e) => popupFor(e, s.players)).filter((p) => p?.player === out.player);
-        expect(over[over.length - 1]!.text).toMatch(/^FOULED OUT!/);
-      }
+    for (const by of ['charge', 'defence'] as const) {
+      const sim = new HoopsSim(RED, BLUE, 5);
+      while (sim.state.phase.kind !== 'half-court') sim.step();
+      const st = sim.state;
+      const off = st.players.filter((p) => p.side === st.offence);
+      const [att, def] = [off[1]!, st.players.find((p) => p.side !== st.offence && p.slot === 1)!];
+      const last = by === 'charge' ? att : def;
+      last.man.fouls = HOOPS.foul.out - 1;
+      st.events = [];
+      if (by === 'charge') charge(st, att, def);
+      else floorFoul(st, def, att, 'drive');
+      const over = st.events.map((e) => popupFor(e, sim.snapshot().players)).filter((p) => p?.player === last.id);
+      expect(over[over.length - 1]!.text, by).toMatch(/^FOULED OUT!/);
     }
-    expect([...kinds].sort()).toEqual(['charge', 'defence']);
   });
 
   it('the scoreboard has a bar for each man on the floor: his legs, and a mark in foul trouble', () => {
