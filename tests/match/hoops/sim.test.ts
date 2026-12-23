@@ -1,6 +1,6 @@
 // tests/match/hoops/sim.test.ts — the M2 sim, a whole game: deterministic per seed,
 // replayable to any tick, finished at the final buzzer, every possession ending in a
-// make or a change of possession, the ball never lost, and the forced shot late.
+// make or a change of possession, the ball never lost, the late shot's penalty, and the forced shot late.
 import { describe, expect, it } from 'vitest';
 import { replayRange, replayTo } from '../../../src/match/core/engine';
 import { HoopsSim, hoopsFactory } from '../../../src/match/hoops/sim';
@@ -144,6 +144,30 @@ describe('hoops sim: a snapshot is a copy', () => {
     expect(sim.snapshot()).toEqual(clean);
     for (let i = 0; i < 200; i++) sim.step();
     expect(sim.snapshot()).toEqual(replayTo(factory, 31, n + 200));
+  });
+});
+
+describe('hoops sim: the late shot', () => {
+  // The same seed with and without the penalty is the same match up to the first late
+  // shot, so that shot's two chances differ by the penalty and nothing else.
+  it('a late shot in a match carries shot.latePenalty, and the shots before it do not', () => {
+    const shotsWith = (seed: number, latePenalty: number): HoopsEvent[] => {
+      const undo = applyHoops({ 'shot.latePenalty': latePenalty, 'shot.floor': 0 });
+      try {
+        return play(seed).events.filter((e) => e.kind === 'shot');
+      } finally {
+        undo();
+      }
+    };
+    for (const seed of [1, 2, 3]) {
+      const off = shotsWith(seed, 0);
+      const on = shotsWith(seed, 5);
+      const first = off.findIndex((s) => s.late);
+      expect(first, `seed ${seed} has a late shot`).toBeGreaterThanOrEqual(0);
+      expect(on.slice(0, first)).toEqual(off.slice(0, first));
+      expect(on[first]).toMatchObject({ tick: off[first]!.tick, player: off[first]!.player, late: true });
+      expect(off[first]!.chance! - on[first]!.chance!).toBeCloseTo(0.05, 6);
+    }
   });
 });
 
