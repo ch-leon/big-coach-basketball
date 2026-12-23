@@ -20,8 +20,9 @@ export interface MatchRecord {
   events: readonly HoopsEvent[];
   /** One for each tick with an event, in order. */
   marks: readonly Mark[];
-  /** Quarters in the match, and the tick it ended on. */
+  /** Quarters in the match, how many periods were played (more, with overtime), and the tick it ended on. */
   quarters: number;
+  periods: number;
   ticks: number;
   /** Each of the twenty's position, by `man`. */
   pos: readonly Position[];
@@ -40,5 +41,5 @@ export function recordMatch(factory: SimFactory<HoopsSnapshot>, seed: number): M
     events.push(...s.events);
     marks.push({ tick: s.tick, quarter: s.clock.quarter, game: s.clock.game, score: s.score });
   }
-  return { events, marks, quarters: s.clock.quarters, ticks: s.tick, pos: s.men.map((m) => m.pos) };
+  return { events, marks, quarters: s.clock.quarters, periods: s.clock.quarter, ticks: s.tick, pos: s.men.map((m) => m.pos) };
 }

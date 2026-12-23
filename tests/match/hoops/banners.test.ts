@@ -96,6 +96,17 @@ describe('the closing half-minute', () => {
     expect(played([], 700, (t) => closing(t, q - 1))).toEqual([]);
   });
 
+  it('is called again in an overtime, once in each', () => {
+    const two: Snap = (t) => (t <= 800 ? closing(t) : at(t, q + 1, Math.max(0, 40 - (t - 800) * TICK_S)));
+    expect(played([], 1590, two)).toMatchObject([{ from: crossed }, { from: 800 + crossed, b: { title: 'ALL SQUARE' } }]);
+  });
+
+  it('that was still waiting at the horn never goes up', () => {
+    // The foul banner has the screen when the last basket makes it a one-score game.
+    const events: HoopsEvent[] = [make(5, 'home', 3), make(6, 'home', 1), foul(760, 13, HOOPS.foul.out - 1), make(770, 'away', 2), { tick: 800, kind: 'quarter-end', side: 'home', text: '' }];
+    expect(played(events, 1000, closing).map((x) => x.b.kind)).toEqual(['foul']);
+  });
+
   it('is called when a basket makes it one later, and only the once', () => {
     const events = [make(5, 'home', 3), make(6, 'home', 1), make(300, 'away', 2), make(420, 'home', 2), make(500, 'away', 2)];
     expect(played(events, 790, closing)).toMatchObject([{ from: 300, b: { title: '2-POINT GAME' } }]);
@@ -162,10 +173,14 @@ describe('whole matches', () => {
       let closed = false;
       let out = false;
       let back = 0;
+      let period = 0;
       while (!c.runner.finished) {
         c.step();
         const { tick, clock, score, phase } = c.runner.cur;
         const now = up[tick];
+        // Each overtime has a closing half-minute of its own.
+        if (clock.quarter !== period) closed = out = false;
+        period = clock.quarter;
         if (now && /GAME|SQUARE/.test(now)) closed = true;
         else if (closed && phase !== 'over' && clock.game > 0) {
           const near = Math.abs(score.home - score.away) <= BANNER.close;
@@ -175,7 +190,7 @@ describe('whole matches', () => {
       }
       const first = [...up];
       const ups = [...new Set(first.filter((x): x is string => !!x))];
-      expect(ups.filter((x) => /GAME|SQUARE/.test(x)).length, `seed ${seed}`).toBeLessThanOrEqual(1);
+      expect(ups.filter((x) => /GAME|SQUARE/.test(x)).length, `seed ${seed}`).toBeLessThanOrEqual(1 + Math.max(0, period - HOOPS.match.quarters));
       for (const x of ups) expect(KINDS, x).toContain(kindOf(x));
       const fresh = ups.filter((x) => missing.delete(kindOf(x)));
       const cameBack = back > 0 && missing.delete('the lead out past a score and back after the closing banner');

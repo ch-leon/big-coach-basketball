@@ -45,7 +45,7 @@ beforeAll(() => {
 });
 
 /** What a fresh commentator says of `events`, all on one tick, with the score after them. */
-function told(events: (Omit<HoopsEvent, 'tick' | 'text' | 'kind'> & { kind: string; oop?: boolean })[], over: { home?: number; away?: number; quarter?: number; game?: number; finished?: boolean } = {}): Call | null {
+function told(events: (Omit<HoopsEvent, 'tick' | 'text' | 'kind'> & { kind: string })[], over: { home?: number; away?: number; quarter?: number; game?: number; finished?: boolean } = {}): Call | null {
   const c = new Commentary(3);
   c.hear({
     ...start,
@@ -117,16 +117,49 @@ describe('the lines', () => {
 describe('the right moment', () => {
   it('has something to say of every kind of event the match sends', () => {
     // On its own, each event the matches had gets a line, but for those another call covers (a strip is always a steal).
-    const covered = new Set(['foul:charge', 'free-throws:1', 'substitution:fouled-out', 'pass:thrown-away', 'inbound:thrown-away', 'drive:foul', 'drive:charge', 'drive:stripped', 'drive:handling', 'turnover:stripped']);
+    const covered = new Set(['foul:charge', 'free-throws:1', 'substitution:fouled-out', 'pass:thrown-away', 'inbound:thrown-away', 'drive:foul', 'drive:charge', 'drive:stripped', 'drive:handling', 'post:fouled', 'post:loses', 'shot:lob', 'turnover:stripped']);
     const kinds = new Set<string>();
     for (const e of played.flatMap((p) => p.events)) {
-      const what = e.kind === 'free-throws' ? `${e.kind}:${e.shots}` : `${e.kind}:${e.detail ?? ''}`;
+      const what = e.kind === 'free-throws' ? `${e.kind}:${e.shots}` : `${e.kind}:${e.detail ?? (e.lob || e.oop ? 'lob' : '')}`;
       if (kinds.has(what) || e.fouled || (e.kind === 'foul' && e.personal === HOOPS.foul.out)) continue;
       kinds.add(what);
       if (covered.has(what)) expect(told([e]), what).toBeNull();
       else expect(told([e], { finished: e.kind === 'end' }), what).not.toBeNull();
     }
     expect(kinds.size).toBeGreaterThan(30);
+    // Those the matches above may not have had, by name.
+    for (const [kind, details] of [['screen', ['over', 'under', 'switch', 'hedge']], ['post', ['shoots', 'passes', 'resets']], ['foul', ['late', 'post']]] as const)
+      for (const detail of details) expect(told([{ kind, side: 'home', player: 1, to: 6, detail }])?.key).toBe(`${kind}:${detail}`);
+  });
+
+  it('calls a lob on its way up, and one that is tipped as a touched pass', () => {
+    const lob = { kind: 'pass', side: 'home', player: 0, to: 4, lob: true } as const;
+    expect(told([lob])?.key).toBe('pass:lob');
+    expect(told([{ ...lob, detail: 'deflected' }])?.key).toBe('pass:touched');
+  });
+
+  it('says a side is holding the ball for the clock once a trip, when a man has stood there with it', () => {
+    /** Eight seconds of a man with the ball, `game` s left at the start of them, and what is said. */
+    const stand = (over: { quarter: number; game: number; shot: number | null; home?: number; away?: number; job?: 'handle' | 'drive' }): string[] => {
+      const c = new Commentary(3);
+      for (let t = 1; t <= 160; t++) {
+        const gone = t / 20;
+        c.hear({
+          ...start, tick: t, events: [], phase: 'half-court', offence: 'home', ball: { kind: 'held', by: 0, dribbling: true },
+          players: start.players.map((p) => (p.id === 0 ? { ...p, job: over.job ?? 'handle' } : p)),
+          score: { home: over.home ?? 20, away: over.away ?? 20 },
+          clock: { ...start.clock, quarter: over.quarter, game: over.game - gone, running: true, shot: over.shot === null ? null : over.shot - gone },
+        });
+      }
+      return c.calls.map((x) => x.key);
+    };
+    expect(stand({ quarter: 1, game: 15, shot: null })).toEqual(['hold:last-shot']);
+    expect(stand({ quarter: 1, game: 60, shot: 14 })).toEqual([]);
+    expect(stand({ quarter: 1, game: 15, shot: null, job: 'drive' })).toEqual([]);
+    expect(stand({ quarter: 4, game: 40, shot: 14, home: 24 })).toEqual(['hold:lead']);
+    expect(stand({ quarter: 5, game: 40, shot: 14, home: 24 })).toEqual(['hold:lead']);
+    // Too far behind to wait for one shot.
+    expect(stand({ quarter: 4, game: 15, shot: null, away: 25 })).toEqual([]);
   });
 
   it('reads the score', () => {
@@ -198,7 +231,7 @@ describe('the right moment', () => {
     expect(keys.filter((k) => k === 'make:run')).toHaveLength(2);
   });
 
-  it('has its lines ready for blocks, lobs and overtime, and never says them until the match has them', () => {
+  it('calls blocks, finished lobs and overtime, and speaks of overtime only when there is one', () => {
     expect(told([{ kind: 'block', side: 'away', player: 7, man: 12, to: 1 }])?.text).toContain(start.men[12]!.name);
     expect(told([{ ...two, zone: 'rim', oop: true }])?.key).toBe('make:alley-oop');
     expect(told([{ ...two, kind: 'miss', zone: 'rim', oop: true }])?.key).toBe('miss:alley-oop');
@@ -210,14 +243,35 @@ describe('the right moment', () => {
     // A kind it has never heard of is passed over.
     expect(told([{ kind: 'timeout', side: 'home' }])).toBeNull();
     for (const p of played) {
-      const sent = (kind: string): boolean => p.events.some((e) => (e.kind as string) === kind);
-      if (!sent('block')) expect(p.calls.some((c) => c.key === 'block')).toBe(false);
-      if (p.end.clock.quarter <= HOOPS.match.quarters) expect(p.calls.some((c) => c.key.includes('overtime'))).toBe(false);
+      const extra = p.end.clock.quarter - HOOPS.match.quarters;
+      const said = p.calls.filter((c) => c.key.startsWith('overtime')).map((c) => c.key);
+      if (extra <= 0) expect(said).toEqual([]);
     }
   });
 });
 
 describe('a whole match', () => {
+  it('that goes to overtime is told so: coming, begun and over', () => {
+    let found = played.find((p) => p.end.clock.quarter > HOOPS.match.quarters);
+    for (let seed = SEEDS + 1; !found && seed <= 300; seed++) {
+      const p = play(seed);
+      if (p.end.clock.quarter > HOOPS.match.quarters) found = p;
+    }
+    if (!found) throw new Error('No overtime in 300 matches');
+    const keys = found.calls.map((c) => c.key);
+    expect(keys).toEqual(expect.arrayContaining(['overtime:coming', 'overtime:start']));
+    expect(keys[keys.length - 1]).toMatch(/^end:(overtime|buzzer)$/);
+  }, 120_000);
+
+  it('does not chatter about the screens', () => {
+    const count = (of: (p: Played) => number): number => played.reduce((a, p) => a + of(p), 0) / SEEDS;
+    expect(count((p) => p.events.filter((e) => e.kind === 'screen').length)).toBeGreaterThan(8);
+    for (const p of played) expect(p.calls.filter((c) => c.key.startsWith('screen')).length).toBeLessThanOrEqual(6);
+    // Nor is it silent on them, or on the post.
+    expect(count((p) => p.calls.filter((c) => c.key.startsWith('screen')).length)).toBeGreaterThan(0.5);
+    expect(count((p) => p.calls.filter((c) => c.key.startsWith('post')).length)).toBeGreaterThan(0.5);
+  });
+
   it('is talked through from the tip to full time, every line filled and time to read each', () => {
     for (const { calls, end } of played) {
       expect(calls[0]!.key).toBe('tip-off');
@@ -255,7 +309,7 @@ describe('a whole match', () => {
   it('does not talk of the pass or the drive once the shot is up', () => {
     for (const { calls, events } of played) {
       const shots = events.filter((e) => e.kind === 'shot').map((e) => e.tick);
-      for (const c of calls) if (/^(pass|drive|inbound|possession)\b/.test(c.key)) expect(shots.some((t) => t > c.of && t <= c.tick), c.text).toBe(false);
+      for (const c of calls) if (/^(pass|drive|screen|hold|inbound|possession)\b/.test(c.key)) expect(shots.some((t) => t > c.of && t <= c.tick), c.text).toBe(false);
     }
   });
 

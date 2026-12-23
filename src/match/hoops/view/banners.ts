@@ -5,6 +5,7 @@
 // tested without a browser; the DOM strip at the end only draws what they say.
 import { TICK_S } from '../../core/engine';
 import { el, mount } from '../../../ui/dom';
+import { lastPeriod } from '../clock';
 import type { Side } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
@@ -18,7 +19,7 @@ export const BANNER = {
   runMore: 6,
   /** Points for one man worth a banner. */
   milestones: [10, 20, 30, 40],
-  /** A one-score game: this many points or fewer in it, with this long or less on the last quarter's clock, seconds. */
+  /** A one-score game: this many points or fewer in it, with this long or less on the clock of the last quarter or an overtime, seconds. */
   close: 3,
   closeFrom: 30,
   /** How long one stays up, and how long one waits for the screen before it is old news, seconds of match time. */
@@ -53,11 +54,11 @@ export interface BannerDesk {
   up: Banner | null;
   /** The first tick the screen is free again. */
   free: number;
-  /** The closing banner has been called. */
-  closing: boolean;
+  /** The last quarter or overtime the closing banner was called in; 0 for none. */
+  closing: number;
 }
 
-export const newDesk = (): BannerDesk => ({ tick: 0, lead: 0, points: [], run: { side: null, points: 0, next: BANNER.run }, waiting: [], up: null, free: 0, closing: false });
+export const newDesk = (): BannerDesk => ({ tick: 0, lead: 0, points: [], run: { side: null, points: 0, next: BANNER.run }, waiting: [], up: null, free: 0, closing: 0 });
 
 const inTicks = (s: number): number => Math.round(s / TICK_S);
 /** One of a few lines, by the moment, so a replay reads the same. */
@@ -82,6 +83,8 @@ const drop = (d: BannerDesk, gone: (b: Banner) => boolean): void => void (d.wait
 function readEvent(d: BannerDesk, e: HoopsEvent, s: HoopsSnapshot): void {
   const man = e.man === undefined ? undefined : s.men[e.man];
   const who = man ? `#${man.num} ${man.name}` : '';
+  // The horn: no longer the last anything.
+  if (e.kind === 'quarter-end') drop(d, (b) => b.kind === 'closing');
   if (e.kind === 'foul-out') drop(d, (b) => b.kind === 'foul' && b.man === e.man);
   if (e.kind === 'foul' && man && e.personal === HOOPS.foul.out - 1) {
     d.waiting.push({ kind: 'foul', side: man.side, title: `FOUL TROUBLE: ${who}`, line: oneOf(FOUL_LINES, e.tick), tick: e.tick, man: man.id });
@@ -92,7 +95,7 @@ function readEvent(d: BannerDesk, e: HoopsEvent, s: HoopsSnapshot): void {
   // Out of reach before it was said: it may be said yet.
   if (Math.abs(d.lead) > BANNER.close && d.waiting.some((b) => b.kind === 'closing')) {
     drop(d, (b) => b.kind === 'closing');
-    d.closing = false;
+    d.closing = 0;
   }
   if (d.run.side !== e.side) {
     d.run = { side: e.side, points: 0, next: BANNER.run };
@@ -123,7 +126,7 @@ export function readBanners(d: BannerDesk, s: HoopsSnapshot, seen = true): Banne
   for (const e of s.events) readEvent(d, e, s);
   if (!seen) {
     // A close finish nobody has seen called is called at the cut, if it is still close.
-    if (d.waiting.some((b) => b.kind === 'closing')) d.closing = false;
+    if (d.waiting.some((b) => b.kind === 'closing')) d.closing = 0;
     d.waiting = [];
     d.up = null;
     d.free = 0;
@@ -131,8 +134,8 @@ export function readBanners(d: BannerDesk, s: HoopsSnapshot, seen = true): Banne
   }
   const c = s.clock;
   const gap = Math.abs(d.lead);
-  if (!d.closing && c.quarter === c.quarters && s.phase !== 'over' && c.game > 0 && c.game <= BANNER.closeFrom && gap <= BANNER.close) {
-    d.closing = true;
+  if (d.closing !== c.quarter && lastPeriod(c) && s.phase !== 'over' && c.game > 0 && c.game <= BANNER.closeFrom && gap <= BANNER.close) {
+    d.closing = c.quarter;
     d.waiting.push({ kind: 'closing', side: null, title: gap ? `${gap}-POINT GAME` : 'ALL SQUARE', line: `Inside the last ${BANNER.closeFrom} seconds. Nobody sit down`, tick: s.tick });
   }
   settle(d, s.tick);

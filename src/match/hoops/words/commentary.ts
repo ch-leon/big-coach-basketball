@@ -56,13 +56,6 @@ export interface Call {
   text: string;
 }
 
-/**
- * An event, with what the match may come to send: a finished lob (`oop`) and its overtime.
- * Both are read as the match engine's own fields are named, and until it sends them those
- * lines are never reached.
- */
-type Told = HoopsEvent & { oop?: boolean };
-
 /** When a thing is worth saying. */
 export const CALLS = {
   /** A line stays at least this long, seconds, before a bigger one, an equal or a smaller one takes over. */
@@ -88,6 +81,10 @@ export const CALLS = {
   close: 3,
   /** Passes in one trip before anybody counts them. */
   passes: 6,
+  /** Screens are most of a set: one is spoken of at most this often, seconds. */
+  screenGap: 120,
+  /** A man has stood with the ball this long, seconds, before he is said to be holding it for the clock. */
+  holding: 1.5,
 } as const;
 
 const ticksIn = (s: number): number => Math.round(s / TICK_S);
@@ -119,8 +116,12 @@ interface Memory {
   /** Passes this trip, and free throws made this trip to the line. */
   passes: number;
   freeMade: number;
+  /** The tick of the last screen offered a line. */
+  screen: number;
+  /** Who is standing with the ball letting the clock go, since when, and whether this trip has been told of it. */
+  hold: { by: number; since: number; told: boolean };
 }
-const freshMemory = (): Memory => ({ run: { side: null, points: 0, told: 0 }, led: null, points: new Map(), shot: { contest: undefined, late: false, dunk: false }, passes: 0, freeMade: 0 });
+const freshMemory = (): Memory => ({ run: { side: null, points: 0, told: 0 }, led: null, points: new Map(), shot: { contest: undefined, late: false, dunk: false }, passes: 0, freeMade: 0, screen: -Infinity, hold: { by: -1, since: 0, told: false } });
 
 const otherOf = (side: Side): Side => (side === 'home' ? 'away' : 'home');
 const has = (key: string): boolean => key in LINES;
@@ -169,16 +170,19 @@ export class Commentary {
     this.tallied = tallied;
     if (!seen) {
       for (const e of s.events) this.moment(e, s);
+      this.holding(s);
       this.waiting = [];
       this.calls.length = 0;
       return;
     }
     for (const e of s.events) {
       // The ball is up: a word on how it got there is old news.
-      if (e.kind === 'shot') this.waiting = this.waiting.filter((w) => !/^(pass|drive|inbound|possession)\b/.test(w.key));
+      if (e.kind === 'shot') this.waiting = this.waiting.filter((w) => !/^(pass|drive|screen|post|hold|inbound|possession)\b/.test(w.key) || w.key === 'post:shoots');
       const m = this.moment(e, s);
       if (m) this.waiting.push({ ...m, tick: s.tick });
     }
+    const held = this.holding(s);
+    if (held) this.waiting.push({ ...held, tick: s.tick });
     this.speak(s.tick);
   }
 
@@ -220,9 +224,36 @@ export class Commentary {
     return makeRng(hashId(`${this.seed}@${tick}`)).pick(keys);
   }
 
+  /**
+   * The match sends nothing when a side plays the clock, so it is read off the clocks, the score
+   * and the man standing there with the ball, by the rules he does it by (endgame.ts). Once a trip.
+   */
+  private holding(s: HoopsSnapshot): Moment | null {
+    const { hold } = this.memory;
+    const e = HOOPS.endgame;
+    const { quarter, quarters, game, running } = s.clock;
+    const by = s.ball.kind === 'held' && s.phase === 'half-court' && running && s.players[s.ball.by]!.job === 'handle' ? s.ball.by : -1;
+    // No shot clock on the board: there is less than that left in the quarter.
+    const shot = s.clock.shot ?? Infinity;
+    const last = quarter >= quarters;
+    const up = s.score[s.offence] - s.score[otherOf(s.offence)];
+    const sitting = last && up > 0 && (game <= shot || (game <= e.leadFrom && shot > e.leadShot));
+    const waiting = game <= shot + e.spare && game > e.lastShot && (!last || up >= -e.holdBehind);
+    if (by < 0 || (!sitting && !waiting)) {
+      hold.by = -1;
+      return null;
+    }
+    if (hold.by !== by) {
+      hold.by = by;
+      hold.since = s.tick;
+    }
+    if (hold.told || s.tick - hold.since < ticksIn(CALLS.holding)) return null;
+    hold.told = true;
+    return { key: sitting ? 'hold:lead' : 'hold:last-shot', weight: 1, fill: { player: s.players[by]!.name, team: s.teams[s.offence], other: s.teams[otherOf(s.offence)] } };
+  }
+
   /** What an event is worth saying, given the score and the time; null for nothing. */
-  private moment(event: HoopsEvent, s: HoopsSnapshot): Moment | null {
-    const e: Told = event;
+  private moment(e: HoopsEvent, s: HoopsSnapshot): Moment | null {
     const { memory } = this;
     const nameOf = (man: number | undefined, place: number | undefined): string | undefined => (man === undefined ? undefined : s.men[man]?.name) ?? (place === undefined ? undefined : s.players[place]?.name);
     const { home, away } = s.score;
@@ -242,8 +273,7 @@ export class Commentary {
     const overtime = quarter > HOOPS.match.quarters;
     const late = quarter >= quarters && s.clock.game <= CALLS.lateS;
 
-    // As text, so a kind the match gains later (a block) needs nothing from its type.
-    switch (e.kind as string) {
+    switch (e.kind) {
       case 'tip-off':
         return say('tip-off', 3);
       case 'quarter-start':
@@ -262,22 +292,32 @@ export class Commentary {
       }
       case 'possession':
         memory.passes = 0;
+        memory.hold.told = false;
         return say('possession', 0);
       case 'inbound':
         return e.detail === 'deflected' || e.detail === 'intercepted' ? say('inbound:touched', 1) : e.detail ? null : say('inbound', 0);
       case 'pass':
         memory.passes++;
         if (e.detail) return e.detail === 'thrown-away' ? null : say('pass:touched', 1);
+        if (e.lob) return say('pass:lob', 1);
         return memory.passes >= CALLS.passes ? say('pass:swing', 1, { n: countWord(memory.passes) }) : say('pass', 0);
       case 'drive':
         // The rest are called as what they turned into: a foul, a charge, a steal.
         return has(`drive:${e.detail}`) ? say(`drive:${e.detail}`, e.detail === 'blow-by' ? 1 : 0) : null;
+      case 'screen':
+        if (s.tick - memory.screen < ticksIn(CALLS.screenGap)) return null;
+        memory.screen = s.tick;
+        return say(`screen:${e.detail}`, 0);
+      case 'post':
+        // Fouled, or stripped: that is the call.
+        return has(`post:${e.detail}`) ? say(`post:${e.detail}`, 1) : null;
       case 'fast-break':
         return say('fast-break', 1);
       case 'shot': {
         const shotLate = s.clock.shot !== null && s.clock.shot <= CALLS.shotLateS;
         memory.shot = { contest: e.contest, late: shotLate, dunk: isDunk(s) };
-        if (e.fouled) return null;
+        // The lob has been called on its way up.
+        if (e.fouled || e.oop) return null;
         return e.zone === 'heave' ? say('shot:heave', 1) : shotLate ? say('shot:late', 1) : say(e.contest === 'open' ? 'shot:open' : 'shot', 0);
       }
       case 'make':
@@ -314,7 +354,7 @@ export class Commentary {
         // The one that puts him out, and a charge, are called as those.
         if (e.detail === 'charge' || e.personal === HOOPS.foul.out) return null;
         if (e.personal === HOOPS.foul.out - 1) return say('foul:last', 1, { n: countWord(e.personal) });
-        return has(`foul:${e.detail}`) ? say(`foul:${e.detail}`, 1) : null;
+        return has(`foul:${e.detail}`) ? say(`foul:${e.detail}`, e.detail === 'late' ? 2 : 1) : null;
       }
       case 'foul-out':
         return say('foul-out', 3);
@@ -333,7 +373,7 @@ export class Commentary {
   }
 
   /** A basket: the biggest true thing to say of it. */
-  private make(e: Told, s: HoopsSnapshot, say: (key: string, weight: Weight, more?: Fill) => Moment, late: boolean): Moment {
+  private make(e: HoopsEvent, s: HoopsSnapshot, say: (key: string, weight: Weight, more?: Fill) => Moment, late: boolean): Moment {
     const { memory } = this;
     const points = e.points ?? 1;
     const us = s.score[e.side];

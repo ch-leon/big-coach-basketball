@@ -103,7 +103,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{leader} outlast them in overtime, {hi}–{lo}!',
   ],
 
-  // ── Overtime: silent until the match plays it ──
+  // ── Overtime ──
   'overtime:coming': [
     "Level at {hi}! We're going to overtime!",
     'Overtime! Ring home. Dinner can wait.',
@@ -115,6 +115,8 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Overtime. Whoever has legs left wins.',
     'Extra time. The babysitter is on double.',
     'Overtime. {team} get first go at it.',
+    'Overtime. A short one, and nobody wants another.',
+    'Overtime. {team} ball, and heavy legs all round.',
   ],
   'overtime:again': [
     'Still level! Go again! Has anyone got a sandwich?',
@@ -276,11 +278,15 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Oh, {player}! {team} lead, and time is short!',
     '{team} lead it late! {player}, take a bow!',
     '{player}! In the last minute! {team} are up!',
+    '{team} lead, {hi}–{lo}! {player}, you beauty!',
+    'Ice in the veins! {player} puts {team} ahead!',
   ],
   'make:level-late': [
     '{player} ties it! Inside the last minute!',
     'Level! In the last minute! {player}! My heart!',
     '{hi} all, and hardly any clock! {player}!',
+    '{player} drags {team} level! Nobody breathe!',
+    'All square again! {player}, of all people!',
   ],
   'make:buzzer': [
     'On the horn! {player}! It counts!',
@@ -386,6 +392,11 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} misses! Last minute! Oh, that hurts!',
     'It stays out! {player} cannot believe it!',
     '{player} for the big one... no! Agony!',
+    'No good! {player} wants that one back!',
+    'Off it comes! {player} has his head in his hands!',
+    '{player} lets it go... and it will not drop!',
+    'Not this time, {player}! Not with this clock!',
+    'Short of time and short of luck! {player} misses!',
   ],
 
   // ── Shots worth a word on the way up ──
@@ -412,7 +423,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Here is {player}...',
   ],
 
-  // ── Blocks: silent until the match has them ──
+  // ── Blocks ──
   block: [
     '{player} blocks it! Go home, {on}!',
     'Denied! {player} swats {on}!',
@@ -539,6 +550,13 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Over to {on}.',
     '{team} working it around.',
   ],
+  'pass:lob': [
+    '{player} lobs it up for {on}!',
+    'Up goes the lob! {on} is after it!',
+    '{player} throws it at the ring! {on} is coming!',
+    'Lob from {player}! Mind the lights!',
+    '{player} tosses it up there for {on}!',
+  ],
   'pass:touched': [
     '{other} get a hand to it!',
     'Hands everywhere! {other} tip the pass!',
@@ -560,6 +578,60 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Over to {team}.',
     '{team} have a go now.',
     'Your turn, {team}.',
+  ],
+
+  // ── Screens and the post ──
+  'screen:over': [
+    '{player} screens. {on} goes off his shoulder.',
+    '{player} plants himself. {on} uses the wall.',
+    'Good solid screen, {player}. Built like a fridge.',
+  ],
+  'screen:under': [
+    '{player} screens. {other} duck under it.',
+    '{other} go under it. {on} has a think.',
+    "Screen from {player}. {on}'s man goes under.",
+  ],
+  'screen:switch': [
+    '{player} screens and {other} swap men.',
+    '{other} switch on the screen. New dance partners.',
+    'Screen, switch. {on} has a new friend.',
+  ],
+  'screen:hedge': [
+    'Screen. {other} jump out at {on}.',
+    '{on} comes off the screen and meets a big fella.',
+    '{other} step out at {on}. Boo.',
+  ],
+  'post:shoots': [
+    '{player} backs in, turns, shoots.',
+    'Backside first from {player}. Turns and shoots.',
+    '{player} shifts some furniture, then lets it go.',
+    '{player} leans, turns, up it goes.',
+  ],
+  'post:passes': [
+    '{player} posts up and gets two men for his trouble.',
+    '{other} send help. {player} gives it up.',
+    'Two on {player} in the post. Out it goes.',
+    '{player} draws a crowd down low. Smart pass.',
+  ],
+  'post:resets': [
+    '{player} backs in, thinks again, sends it out.',
+    'Nothing doing in the post. {player} gives it back.',
+    '{player} knocks. Door stays shut. Back out it goes.',
+  ],
+
+  // ── Playing the clock ──
+  'hold:last-shot': [
+    '{team} are holding for the last shot.',
+    '{player} has the ball and one eye on the clock.',
+    '{player} waits. {team} want the last word.',
+    'No rush from {player}. Last shot, this.',
+    '{player} lets it tick. Everybody lean forward.',
+  ],
+  'hold:lead': [
+    '{team} are in no hurry. Funny, that.',
+    '{player} sits on it. {other} are fuming.',
+    '{player} lets the clock do the work.',
+    '{player} minds it like Nan minds her purse.',
   ],
 
   // ── Fouls and free throws ──
@@ -587,6 +659,19 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} climbs {on} like a ladder. Foul.',
     'Over the back. {player} knows it.',
     '{player} shoves under the ring. Whistle.',
+  ],
+  'foul:post': [
+    '{player} wrestles {on} down low. Foul.',
+    '{player} shoves {on} in the post. Whistle.',
+    '{player} tries to move {on} by hand. Foul.',
+    'Elbows out in the post. {player} gets the foul.',
+  ],
+  'foul:late': [
+    '{player} fouls on purpose. Stops the clock.',
+    '{player} grabs {on}. All about the clock, that.',
+    '{team} have to foul. {player} volunteers.',
+    '{player} gives {on} a hug. A tactical one.',
+    'Clock stopped, courtesy of {player}. On purpose.',
   ],
   'foul:last': [
     '{player} is one foul from an early shower.',

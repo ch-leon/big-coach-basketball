@@ -146,9 +146,8 @@ of it is played slowly.
   has no banners, commentary, scout report or highlights, and the row for how to watch is
   greyed out; the choice made there is kept for the match after it.
 
-**Alley-oops are not in the sim yet.** The picture is ready for them. The sim has to send
-a pass with `lob: true`, begin the shot on the tick it is caught, and mark that shot and
-its events `oop: true`. Until then they are only in the reel.
+**Alley-oops in a match.** The sim sends a pass with `lob: true`, begins the shot on the tick
+it is caught, and marks that shot and its events `oop: true`. One that goes in is a dunk.
 
 ## Court and arena (`art/arena.ts`, `art/hoop.ts`, `art/crowd.ts`)
 
@@ -189,7 +188,7 @@ A strip in the bottom left corner of the court window, above the
 
 | In order of importance | When |
 | --- | --- |
-| Closing | Three points or fewer in it with 30 seconds or less on the last quarter's clock; once a match |
+| Closing | Three points or fewer in it with 30 seconds or less on the clock of the last quarter or an overtime; once in each |
 | Foul trouble | A man picks up the foul that leaves him one from fouling out |
 | Run | 8 points without reply, and again each time the same run grows by 6 more |
 | Milestone | A man reaches 10, 20, 30 or 40 points |
@@ -199,7 +198,7 @@ A strip in the bottom left corner of the court window, above the
   that ends, or a man who fouls out, while his banner waits never gets it.
 - **Seeking.** `readBanners` reads every tick in turn, through the controller's `onStep`,
   which runs in a seek's replay too. So a seek shows what playing to that tick shows.
-- **How often.** 3.2 a match over 60 lab matches (red v blue, seeds 1 to 60), 8 at most.
+- **How often.** 3.1 a match over 60 lab matches (red v blue, seeds 1 to 60), 10 at most.
 - **The numbers** are `BANNER` in `banners.ts`. None of them is a match knob.
 
 ## On a phone
@@ -225,12 +224,13 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
 | `bar.ts` | The panel's row of buttons; the Highlights one counts the clips while they play |
 | `measure.ts` | How long the reels take, over many seeds |
 
-- **What is picked.** Full time and the last basket from open play always; then, when the
-  last minute starts with the sides within six points, its baskets, free throws, steals
-  and late misses that mattered; then the best basket of each quarter; then the best of
+- **What is picked.** Full time and the last basket from open play always, and the points
+  that forced an overtime; then, when the last minute (after an overtime, the last
+  overtime's) starts with the sides within six points, its baskets, free throws, steals
+  and late misses that mattered; then the best basket of each quarter and overtime; then the best of
   the rest until the reel is full (97 seconds). A basket is worth more for capping a run
-  of eight or more, taking the lead, drawing level, coming off a steal, a dunk, an and
-  one, a three, a fast break or beating the buzzer, and a little more each quarter.
+  of eight or more, taking the lead, drawing level, coming off a steal, finishing
+  a lob (nearly always enough to put it in: 345 of 351 over the 200 matches below), a dunk, an and one, a three, a fast break or beating the buzzer, and a little more each quarter.
 - **A clip** starts with the possession, 5.5 seconds before the basket at most, or just
   before the steal, and ends 1.6 seconds after. Two that nearly touch play as one.
 - **Same match.** Every tick is still played, in order, by the same sim; between clips it
@@ -243,7 +243,8 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
   the cut if it is still close. Result only shows neither. Tests:
   `tests/match/hoops/reel.test.ts`.
 - **Length.** Red against Blue, seeds 1 to 200, at ×1: median 94 s, 10th percentile 91 s,
-  90th 97 s, about 12 clips; the full match's median is 593 s.
+  90th 97 s, about 13 clips; the full match's median is 594 s. The twelve of them that went to
+  overtime are no longer: 91 to 97 s.
 - **Changing over.** Highlights and Full match carry on from where the match is, or from
   the tip once it is over. The choice holds for the next match, which then opens straight
   into it, past the scout report; but a link or Flag to a moment opens in full.
@@ -369,9 +370,14 @@ Built for [#36](https://github.com/ch-leon/big-coach-basketball/issues/36), unde
   has used its pack says nothing; only a big one deals again.
 - **The same match, the same words**, played, stepped, scrubbed or opened from a Flag. The
   pack is shuffled from the match seed by its own generator, never the match's dice.
-- **Ready and waiting.** Blocks (`block`), finished lobs (`oop`) and overtime (a quarter past
-  `match.quarters`) have lines that are not reached until the match sends them. A kind the
-  bank doesn't know is passed over.
+- **Screens.** There are about 14 a match. At most one every two minutes of match time is
+  offered a line, and only when nothing bigger is going on: about four a match are spoken of.
+- **Playing the clock.** The match sends no event when a side holds the ball for the last shot
+  or sits on a lead, so `Commentary.holding` reads it off the clocks, the score and the man
+  standing there with the ball, by the rules in `endgame.ts`, once a possession. A rule that
+  changes there has to change here.
+- **A kind of event** the bank doesn't know is passed over; the tests fail when the match
+  sends one with nothing to say of it.
 - **A new line** has to be true every time its moment comes up (a word on how open a shot was
   belongs under an `open` key), and fit `TICKER_FIT_CHARS`
   with the longest names.

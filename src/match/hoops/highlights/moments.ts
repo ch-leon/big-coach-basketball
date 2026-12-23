@@ -23,7 +23,7 @@ export const REEL = {
   freeLead: 2.4,
   /** Two clips closer than this play as one: a cut would save nothing. */
   join: 2,
-  /** The end of the last quarter is `closing` when it starts with the sides within `close` points; its plays may take this much of the reel. */
+  /** The end of the last quarter, or of the last overtime, is `closing` when it starts with the sides within `close` points; its plays may take this much of the reel. */
   closing: 60,
   close: 6,
   closingShare: 48,
@@ -38,9 +38,9 @@ export const REEL = {
 } as const;
 
 /** What each thing about a basket is worth in the edit; `quarter` is added for each quarter gone. */
-export const WORTH = { basket: 1, run: 4, inRun: 1.5, lead: 3, level: 1.5, steal: 2.5, dunk: 2, andOne: 1.5, three: 1.2, fast: 0.8, buzzer: 3.5, quarter: 0.35 } as const;
+export const WORTH = { basket: 1, run: 4, inRun: 1.5, lead: 3, level: 1.5, steal: 2.5, oop: 4, dunk: 2, andOne: 1.5, three: 1.2, fast: 0.8, buzzer: 3.5, quarter: 0.35 } as const;
 
-export type Reason = 'run' | 'lead' | 'level' | 'steal' | 'dunk' | 'and-one' | 'three' | 'fast-break' | 'buzzer' | 'closing' | 'last-basket' | 'full-time' | 'basket';
+export type Reason = 'run' | 'lead' | 'level' | 'steal' | 'alley-oop' | 'dunk' | 'and-one' | 'three' | 'fast-break' | 'buzzer' | 'closing' | 'overtime' | 'last-basket' | 'full-time' | 'basket';
 
 /** Ticks `from` up to and including `to`, and why it is in. */
 export interface Clip {
@@ -73,8 +73,8 @@ export function joinClips(clips: readonly Clip[]): Clip[] {
 /** How long a reel takes to watch at ×1, seconds. */
 export const reelSeconds = (clips: readonly Clip[]): number => clips.reduce((a, c) => a + (c.to - c.from), 0) * TICK_S;
 
-/** A dunk, as the picture has it (view/anim.ts): a basket at the rim by a big man, or by anyone on a break. */
-const isDunk = (e: HoopsEvent, m: MatchRecord): boolean => e.zone === 'rim' && (e.fast === true || (e.man !== undefined && (m.pos[e.man] === 'C' || m.pos[e.man] === 'PF')));
+/** A dunk, as the picture has it (view/anim.ts): the finish of a lob, or a basket at the rim by a big man, or by anyone on a break. */
+const isDunk = (e: HoopsEvent, m: MatchRecord): boolean => e.zone === 'rim' && (e.dunk ?? (e.oop === true || e.fast === true || (e.man !== undefined && (m.pos[e.man] === 'C' || m.pos[e.man] === 'PF'))));
 
 const leader = (s: Record<Side, number>): Side | null => (s.home === s.away ? null : s.home > s.away ? 'home' : 'away');
 
@@ -111,6 +111,8 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
   const { inRun, top } = runsOf(m.events);
   const closing: Take[] = [];
   const rest: Take[] = [];
+  /** The points each overtime was forced by: the last of the period before it. */
+  const forced = new Map<number, Take>();
   let lastBasket: Take | null = null;
   /** Where what is on now began: the possession, the quarter, the last steal. */
   let trip = 0;
@@ -119,9 +121,9 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
   let held: Side | null = null;
   let score: Record<Side, number> = { home: 0, away: 0 };
   // Close as its last minute began: judged once, so a late gap doesn't cut the finish off.
-  const before = m.marks.filter((k) => k.quarter < m.quarters || k.game > REEL.closing).pop();
+  const before = m.marks.filter((k) => k.quarter < m.periods || k.game > REEL.closing).pop();
   const tight = !before || Math.abs(before.score.home - before.score.away) <= REEL.close;
-  const isClosing = (k: Mark): boolean => tight && k.quarter === m.quarters && k.game <= REEL.closing;
+  const isClosing = (k: Mark): boolean => tight && k.quarter === m.periods && k.game <= REEL.closing;
 
   for (const e of m.events) {
     const k = marks.get(e.tick)!;
@@ -144,7 +146,9 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
       const led = held;
       held = leader(score) ?? held;
       if (e.free) {
-        if (isClosing(k)) closing.push(take(REEL.freeLead, ['closing'], 0, 0));
+        const t = take(REEL.freeLead, ['closing'], 0, 0);
+        if (isClosing(k)) closing.push(t);
+        forced.set(k.quarter, t);
         continue;
       }
       const why: Reason[] = [];
@@ -160,6 +164,7 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
       also(led === otherSide(e.side) && held === e.side, 'lead', WORTH.lead);
       also(score.home === score.away, 'level', WORTH.level);
       also(stole, 'steal', WORTH.steal);
+      also(e.oop === true, 'alley-oop', WORTH.oop);
       also(isDunk(e, m), 'dunk', WORTH.dunk);
       also(e.fouled === true, 'and-one', WORTH.andOne);
       also(e.points === 3, 'three', WORTH.three);
@@ -172,6 +177,7 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
         : take(REEL.lead, why, worth, e.fast ? trip - ticks(REEL.turn) : trip);
       rest.push(t);
       lastBasket = t;
+      forced.set(k.quarter, t);
       if (isClosing(k)) closing.push({ ...t, why: [...why, 'closing'] });
     } else if (isClosing(k)) {
       const behind = score[otherSide(e.side)] - score[e.side];
@@ -179,8 +185,9 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
       else if (e.kind === 'miss' && !e.free && !e.fouled && k.game <= REEL.lastShots && behind >= 0 && behind <= 3) closing.push(take(REEL.lead, ['closing'], 0));
     }
   }
-  const must: Take[] = [{ from: Math.max(0, m.ticks - ticks(REEL.finish)), to: m.ticks, why: ['full-time'], worth: 0, quarter: m.quarters }];
+  const must: Take[] = [{ from: Math.max(0, m.ticks - ticks(REEL.finish)), to: m.ticks, why: ['full-time'], worth: 0, quarter: m.periods }];
   if (lastBasket) must.push({ ...lastBasket, why: [...lastBasket.why, 'last-basket'] });
+  for (const [q, t] of forced) if (q >= m.quarters && q < m.periods) must.push({ ...t, why: [...t.why.filter((w) => w !== 'closing'), 'overtime'] });
   return { must, closing, rest };
 }
 
@@ -197,7 +204,7 @@ export function pickMoments(m: MatchRecord): Clip[] {
   // The finish, from the end back, in case there is more of it than there is room for.
   for (const t of [...closing].reverse()) add(t, REEL.closingShare);
   const best = [...rest].sort((a, b) => b.worth - a.worth || b.from - a.from);
-  for (let q = 1; q <= m.quarters; q++) {
+  for (let q = 1; q <= m.periods; q++) {
     const t = best.find((x) => x.quarter === q);
     if (t) add(t, REEL.target);
   }

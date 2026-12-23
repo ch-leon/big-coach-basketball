@@ -23,17 +23,22 @@ function cutting(seed: number): number {
 const SEED = cutting(4);
 const NEXT = cutting(SEED + 1);
 
-/** A made-up match: four quarters of 2400 ticks with the clock always running, and only the events given. */
+/** A made-up match: four quarters of 2400 ticks with the clock always running, `over` overtimes of 1200, and only the events given. */
 const QUARTER = 2400;
-function match(...events: (Partial<HoopsEvent> & Pick<HoopsEvent, 'tick' | 'kind' | 'side'>)[]): MatchRecord {
+type Given = Partial<HoopsEvent> & Pick<HoopsEvent, 'tick' | 'kind' | 'side'>;
+const match = (...events: Given[]): MatchRecord => overtimes(0, ...events);
+function overtimes(over: number, ...events: Given[]): MatchRecord {
+  const end = QUARTER * 4 + 1200 * over;
   const score: Record<Side, number> = { home: 0, away: 0 };
-  const all: HoopsEvent[] = [...events, { tick: QUARTER * 4, kind: 'end' as const, side: 'home' as const }].map((e) => ({ text: '', ...e }));
+  const all: HoopsEvent[] = [...events, { tick: end, kind: 'end' as const, side: 'home' as const }].map((e) => ({ text: '', ...e }));
   const marks = all.map((e) => {
     if (e.kind === 'make') score[e.side] += e.points!;
-    const quarter = Math.min(4, Math.floor(e.tick / QUARTER) + 1);
-    return { tick: e.tick, quarter, game: (quarter * QUARTER - e.tick) / 20, score: { ...score } };
+    const extra = Math.min(over, Math.floor((e.tick - QUARTER * 4) / 1200) + 1);
+    const quarter = e.tick < QUARTER * 4 ? Math.floor(e.tick / QUARTER) + 1 : 4 + extra;
+    const horn = quarter <= 4 ? quarter * QUARTER : QUARTER * 4 + 1200 * extra;
+    return { tick: e.tick, quarter, game: (horn - e.tick) / 20, score: { ...score } };
   });
-  return { events: all, marks, quarters: 4, ticks: QUARTER * 4, pos: Array.from({ length: 20 }, (_, i) => (['PG', 'SG', 'SF', 'PF', 'C'] as const)[i % 5]!) };
+  return { events: all, marks, quarters: 4, periods: 4 + over, ticks: end, pos: Array.from({ length: 20 }, (_, i) => (['PG', 'SG', 'SF', 'PF', 'C'] as const)[i % 5]!) };
 }
 const ball = (tick: number, side: Side) => ({ tick, kind: 'possession' as const, side });
 const make = (tick: number, side: Side, more: Partial<HoopsEvent> = {}) => ({ tick, kind: 'make' as const, side, points: 2 as const, zone: 'mid' as const, man: 0, ...more });
@@ -88,6 +93,29 @@ describe('picking the moments', () => {
     for (const e of finish) expect(at(settled, e.tick), String(e.tick)).toBeUndefined();
   });
 
+  it('puts a finished lob above any other dunk', () => {
+    const lob = pickMoments(match(make(300, 'home'), make(900, 'home', { zone: 'rim', oop: true }), make(5200, 'away')));
+    expect(at(lob, 900)!.why).toEqual(['alley-oop', 'dunk']);
+    // Among more three-point and ones than the reel has room for, it is in.
+    const busy = Array.from({ length: 28 }, (_, i) => make(300 + i * 330, i % 2 ? 'home' : 'away', { points: 3, fouled: true }));
+    const reel = pickMoments(match(...busy, make(465, 'home', { zone: 'rim', oop: true })));
+    expect(at(reel, 465)!.why).toContain('alley-oop');
+  });
+
+  it('in overtime shows the points that forced it, and closes on the overtime and not on the fourth', () => {
+    const late = 4 * QUARTER;
+    const events = [make(300, 'home'), { tick: late - 700, kind: 'steal' as const, side: 'home' as const }, make(late - 400, 'away'), make(late + 300, 'home', { points: 1, free: { n: 1, of: 1 } }), { tick: late + 700, kind: 'steal' as const, side: 'home' as const }];
+    const reel = pickMoments(overtimes(1, ...events));
+    expect(at(reel, late - 400)!.why).toContain('overtime');
+    expect(at(reel, late - 700)).toBeUndefined();
+    for (const t of [late + 300, late + 700]) expect(at(reel, t)?.why, String(t)).toContain('closing');
+    // A second one: each is accounted for, and only the last is the finish.
+    const again = pickMoments(overtimes(2, ...events, make(late + 900, 'away', { points: 1, free: { n: 1, of: 1 } }), make(late + 1500, 'home')));
+    expect(at(again, late + 900)!.why).toEqual(['overtime']);
+    expect(at(again, late + 700)).toBeUndefined();
+    expect(at(again, late + 1500)!.why).toContain('closing');
+  });
+
   it('joins clips that nearly touch, in order, and changes none it was given', () => {
     const clips: Clip[] = [{ from: 500, to: 600, why: ['three'] }, { from: 100, to: 200, why: ['dunk'] }, { from: 220, to: 300, why: ['dunk', 'lead'] }];
     expect(joinClips(clips)).toEqual([{ from: 100, to: 300, why: ['dunk', 'lead'] }, { from: 500, to: 600, why: ['three'] }]);
@@ -102,6 +130,26 @@ describe('picking the moments', () => {
 });
 
 describe('real matches', () => {
+  it('that go to overtime show every period and what forced it, and finished lobs are shown', () => {
+    let lobs = 0;
+    let shown = 0;
+    let over = 0;
+    for (let seed = 1; over < 2 || lobs < 20; seed++) {
+      if (seed > 300) throw new Error(`In 300 matches: ${over} overtimes, ${lobs} finished lobs`);
+      const m = lab(seed).record();
+      const reel = pickMoments(m);
+      const oops = m.events.filter((e) => e.kind === 'make' && e.oop);
+      lobs += oops.length;
+      shown += oops.filter((e) => at(reel, e.tick)).length;
+      if (m.periods === m.quarters) continue;
+      over++;
+      expect(reelSeconds(reel), `seed ${seed}`).toBeLessThan(120);
+      expect(reel.some((c) => c.why.includes('overtime')), `seed ${seed}`).toBe(true);
+      for (let q = 1; q <= m.periods; q++) expect(reel.some((c) => m.marks.some((k) => k.quarter === q && c.from <= k.tick && k.tick <= c.to)), `seed ${seed} period ${q}`).toBe(true);
+    }
+    expect(shown / lobs).toBeGreaterThan(0.85);
+  }, 120_000);
+
   it('take 75 to 120 seconds, in order, with the last basket and full time in every one', () => {
     for (let seed = 1; seed <= 8; seed++) {
       const m = lab(seed).record();
