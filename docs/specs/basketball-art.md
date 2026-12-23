@@ -8,8 +8,8 @@ Sound is not part of it yet.
 
 Everything is under `src/match/hoops/view/` (Stage 1 of the fork: no existing art file
 is touched), painted in code into pixel buffers, as the rest of the game's art is
-(`src/art/pixel.ts`; no image files). Tests: `tests/match/hoops/art.test.ts` and
-`tests/match/hoops/anim.test.ts`.
+(`src/art/pixel.ts`; no image files). Tests: `tests/match/hoops/art.test.ts`,
+`tests/match/hoops/anim.test.ts` and `tests/match/hoops/hoopers.test.ts`.
 
 ## How it is drawn
 
@@ -30,6 +30,43 @@ is touched), painted in code into pixel buffers, as the rest of the game's art i
 - **Read, never written.** `anim.ts` reads the snapshot and the event history; it never
   touches the match or its dice. The same snapshot gives the same picture, after a seek
   too.
+
+## The rugby match's players in basketball kit (`art/hooper/`)
+
+**Status, 23 December 2026: painted and tested, not yet in the lab.** Leon's call on the
+lab's first players was that they are too far from the rugby game's. These replace them
+once the isometric court is in ([#7](https://github.com/ch-leon/big-coach-basketball/issues/7));
+until then the lab still shows the players described in the next section.
+
+They are drawn by the rugby match's own chibi painters (`src/labs/art/chibi/`, imported,
+never edited, so a merge from nrl-sim brings its improvements here): the same heads, faces
+and cuts, skin and cloth ramps, three builds, forearms and hands, outline, and the same
+reduction from a drawing at four texels to a match pixel down to two. The run is the rugby
+runner's twelve-beat stride (`carryStride`).
+
+| File | What it does |
+| --- | --- |
+| `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number, the ball |
+| `poses.ts` | Every action as a few key poses, solved into joints from where the hands and feet are, with frames blended between them |
+| `body.ts` | Puts one frame together, and says where the ball, hands, chest and crown are in it (`hooperAnchors`) |
+| `cast.ts` | Who looks like whom: a hash of the player's identity, no two cuts alike on a side; guards lean and short, bigs broad and tall |
+| `picture.ts` | What a frame shows (action, frame, view, left, moving, ball), the frames in each action, when the ball leaves or reaches the hands |
+| `frames.ts` | Paints a frame when it is first asked for and keeps it in the rugby match's bounded store |
+
+- **Size.** A frame is 112 × 120 px, drawn at half scale like the rugby match's 88 × 84
+  frame, with the same body in it; the extra room is for a ball held over the tallest
+  head. The floor point is (56, 110), in the middle, so turning a player doesn't move him.
+- **Views.** Front, side and back, each facing right and left. A left-facing frame is the
+  mirror of the right-facing one with the number lettered backwards first.
+- **The ball is in the frame** whenever he has it, between the body and the fingers, the
+  dribble's bounce included: one bounce to a stride, so hand, ball and feet keep time.
+  In the air it is the same drawing on its own (`paintBasketball`).
+- **Cost.** About half a millisecond to paint a frame and 2.5 KB to keep it. The store
+  holds 4,096 frames or 16 MB, whichever comes first.
+
+To review them, run the dev server and open `/src/match/hoops/view/review.html`: both
+sides, then one player doing every action in all six views. Pick the player, slow it down
+or step it. `?player=4&frame=4` opens it paused.
 
 ## Players (`art/players.ts`, `art/look.ts`)
 

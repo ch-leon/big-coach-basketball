@@ -1,0 +1,52 @@
+// src/match/hoops/view/art/hooper/picture.ts — what one drawn frame of a basketball
+// player shows: his action, the frame of it, which way he is turned, whether his feet
+// are moving and whether the ball is in his hands. The scene chooses it (anim.ts), the
+// store keys on it and the pose is built from it.
+import type { HoopsAnim } from '../players';
+
+/** Toward the camera (three-quarter), in profile, and away from it (three-quarter). */
+export type View = 'front' | 'side' | 'back';
+export const VIEWS: readonly View[] = ['front', 'side', 'back'];
+
+export interface HooperPicture {
+  anim: HoopsAnim;
+  frame: number;
+  view: View;
+  /** Drawn facing left: mirrored, with the number lettered to read forwards. */
+  left: boolean;
+  /** Running legs under a dribble, sliding feet under a defensive stance. */
+  moving: boolean;
+  /** The ball is in his hands: painted between them, never on top of the fingers. */
+  ball: boolean;
+  /** Eyes shut for a moment. */
+  blink?: boolean;
+}
+
+/**
+ * Frames in each action. Loops wrap; the rest play through once and hold their last.
+ * The run and the dribble take the rugby stride's twelve beats: a dribble bounces once
+ * in the twelve, so the hand, the ball and the feet keep time.
+ */
+export const FRAMES: Readonly<Record<HoopsAnim, number>> = {
+  idle: 4, defend: 8, run: 12, dribble: 12, hold: 4, pass: 6, jumpShot: 8, layup: 8, dunk: 9, rebound: 7, contest: 6, steal: 6, celebrate: 8,
+};
+export const LOOPS: ReadonlySet<HoopsAnim> = new Set(['idle', 'defend', 'run', 'dribble', 'hold', 'celebrate']);
+
+/** The first frame with the ball gone from the hands (none: he keeps it, or never has it). */
+export const RELEASED: Readonly<Partial<Record<HoopsAnim, number>>> = { pass: 3, jumpShot: 5, layup: 5, dunk: 6 };
+/** The first frame a rebounder has his hands on the ball. */
+export const GATHERED: Readonly<Partial<Record<HoopsAnim, number>>> = { rebound: 3 };
+
+/** A frame number on the action's own reel. */
+export function reel(anim: HoopsAnim, frame: number): number {
+  const n = FRAMES[anim];
+  const f = Math.floor(frame);
+  return LOOPS.has(anim) ? ((f % n) + n) % n : Math.max(0, Math.min(n - 1, f));
+}
+
+/** Is the ball drawn in his hands in this frame? */
+export function holding(p: HooperPicture): boolean {
+  if (!p.ball || p.anim === 'idle' || p.anim === 'defend' || p.anim === 'run' || p.anim === 'contest' || p.anim === 'steal' || p.anim === 'celebrate') return false;
+  const f = reel(p.anim, p.frame);
+  return f < (RELEASED[p.anim] ?? Infinity) && f >= (GATHERED[p.anim] ?? 0);
+}
