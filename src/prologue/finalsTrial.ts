@@ -60,15 +60,17 @@ export function trialOver(state: GameState): GrandFinalResult | null {
   return stage?.at === 'over' ? stage.result : null;
 }
 
-/** Read an attempt from the title. `fresh`: its club is not built yet. */
-export function readFinals(run: Prologue): FinalsStage | { at: 'fresh' | 'unreadable' } {
+/** Read an attempt from the title. `fresh`: its club is not built yet. `newer`: a later version of
+ * the game saved it, so it is sound and must be left alone. `unreadable`: it is damaged. */
+export function readFinals(run: Prologue): FinalsStage | { at: 'fresh' | 'unreadable' } | { at: 'newer'; message: string } {
   try {
     const storage = browserStorage();
     if (storage?.getItem(FINALS_RUN_KEY) !== run.id) return { at: 'fresh' };
     const raw = prefixedStorage(storage, FINALS_PREFIX).getItem(slotKey(FINALS_SLOT));
     if (raw === null) return { at: 'fresh' };
     const saved = importSave(raw);
-    return (saved.ok && finalsStage(saved.state)) || { at: 'unreadable' };
+    if (!saved.ok) return saved.reason === 'future' ? { at: 'newer', message: saved.message } : { at: 'unreadable' };
+    return finalsStage(saved.state) ?? { at: 'unreadable' };
   } catch { return { at: 'unreadable' }; }
 }
 
@@ -98,6 +100,7 @@ export async function openFinalsCareer(run: Prologue): Promise<{ ok: true; state
     }
     const loaded = loadCareer(FINALS_SLOT);
     if (loaded.status === 'ok') return { ok: true, state: loaded.state };
+    if (loaded.status === 'future') return { ok: false, message: loaded.message };
   } catch { /* The message below covers a full or blocked store and a chunk that did not load. */ }
   return failed;
 }
