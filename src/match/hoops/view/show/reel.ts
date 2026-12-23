@@ -16,7 +16,7 @@ export interface ReelItem {
   style: DunkStyle;
   oop: boolean;
 }
-const LOBS: readonly DunkStyle[] = ['hammer', 'spin', 'windmill', 'flip'];
+const LOBS: readonly DunkStyle[] = ['hammer', 'twirl', 'windmill', 'flip'];
 const OOPS: readonly ReelItem[] = LOBS.map((style) => ({ style, oop: true }));
 /** Everything there is, the lobs spread through it. */
 const ALL: readonly ReelItem[] = DUNK_STYLES.flatMap((style, k) => [{ style, oop: false }, ...(k % 2 ? [OOPS[(k - 1) / 2]!] : [])]);

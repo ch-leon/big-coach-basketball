@@ -7,7 +7,7 @@ import type { HoopsEvent, HoopsSnapshot } from '../../snapshot';
 import type { HoopsAnim } from '../art/hooper/picture';
 import { hashKey } from '../art/look';
 
-export type DunkStyle = 'tomahawk' | 'hammer' | 'windmill' | 'legs' | 'spin' | 'reverse' | 'flip' | 'star';
+export type DunkStyle = 'tomahawk' | 'hammer' | 'windmill' | 'legs' | 'twirl' | 'reverse' | 'flip' | 'star';
 
 export interface StyleSpec {
   /** His pictures in the air. The last frame is the slam: the ball over the ring. */
@@ -32,7 +32,7 @@ export const STYLES: Readonly<Record<DunkStyle, StyleSpec>> = {
   star: { anim: 'dunkOne', reel: [[0, 0], [0.22, 2], [0.74, 3], [0.84, 4]], apex: 5, big: 2, calls: ['STAR JUMP!', 'NOW BOARDING!'] },
   windmill: { anim: 'dunkMill', reel: [[0, 0], [0.24, 1], [0.32, 2], [0.4, 3], [0.48, 4], [0.56, 5], [0.65, 6], [0.76, 7], [0.85, 8]], apex: 4.8, big: 2, calls: ['WINDMILL!', 'FREE POWER!'] },
   legs: { anim: 'dunkLegs', reel: [[0, 0], [0.24, 1], [0.34, 2], [0.48, 3], [0.6, 4], [0.7, 5], [0.78, 6], [0.86, 7]], apex: 5, big: 3, calls: ['THROUGH THE LEGS!', 'NUTMEGGED HIMSELF!'] },
-  spin: { anim: 'dunkTwo', reel: [[0, 0], [0.18, 1], [0.62, 2], [0.76, 3], [0.85, 4]], apex: 5, yaw: 6, turn: [0.16, 0.7], big: 3, calls: ['FULL SPIN!', 'DIZZY YET?'] },
+  twirl: { anim: 'dunkTwo', reel: [[0, 0], [0.18, 1], [0.62, 2], [0.76, 3], [0.85, 4]], apex: 5, yaw: 6, turn: [0.16, 0.7], big: 3, calls: ['FULL SPIN!', 'DIZZY YET?'] },
   reverse: { anim: 'dunkBack', reel: [[0, 0], [0.24, 1], [0.5, 2], [0.76, 3], [0.85, 4]], apex: 4.6, yaw: 3, turn: [0.12, 0.42], big: 2, calls: ['BACKWARDS!', 'DIDN\'T EVEN LOOK!'] },
   flip: { anim: 'dunkTwo', reel: [[0, 0], [0.14, 1], [0.64, 2], [0.76, 3], [0.85, 4]], apex: 5.4, roll: 1, turn: [0.12, 0.7], big: 3, calls: ['HEAD OVER HEELS!', 'WHO DOES THAT?!'] },
 };
@@ -41,8 +41,8 @@ export const DUNK_STYLES = Object.keys(STYLES) as DunkStyle[];
 /** What a man goes to with someone in his way, with the floor to himself, and off a lob. */
 const POOLS = {
   crowd: ['tomahawk', 'hammer', 'star', 'reverse', 'windmill'],
-  open: ['windmill', 'legs', 'spin', 'flip', 'star', 'reverse', 'hammer'],
-  lob: ['hammer', 'windmill', 'spin', 'tomahawk', 'star', 'flip'],
+  open: ['windmill', 'legs', 'twirl', 'flip', 'star', 'reverse', 'hammer'],
+  lob: ['hammer', 'windmill', 'twirl', 'tomahawk', 'star', 'flip'],
 } as const satisfies Record<string, readonly DunkStyle[]>;
 
 const isStyle = (v: string | undefined): v is DunkStyle => v !== undefined && v in STYLES;
