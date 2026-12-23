@@ -4,7 +4,7 @@ import { FIELD_LENGTH, IN_GOAL, MID_X, MID_Y } from '../../../src/match/core/fie
 import type { Side, SimEvent } from '../../../src/match/core/snapshot';
 import { dist } from '../../../src/match/core/vec';
 import { CALL_LABEL, callIsKickoff, callResultText, chipState, type CallInput, type CallVerdict } from '../../../src/match/league/calls';
-import { KICKOFF, kickoffLanding, kickoffLineM, pinnedDeep, regatherChance, type RestartLane } from '../../../src/match/league/kickoff';
+import { KICKOFF, kickoffLanding, kickoffLineM, pinnedDeep, regatherChance, restartAim, type RestartLane } from '../../../src/match/league/kickoff';
 import { LiveSim } from '../../../src/match/league/live';
 import { LIVE } from '../../../src/match/league/live/knobs';
 import { kickoffTarget } from '../../../src/match/league/tactics';
@@ -217,6 +217,15 @@ describe('the Long kick-off (#397)', () => {
 });
 
 describe('kick-off calls in the match (#397)', () => {
+  it('aims Left and Right as the kicking side sees them, facing the receivers', () => {
+    expect(restartAim('left', 1)).toBe(0);
+    expect(restartAim('right', 1)).toBe(1);
+    expect(restartAim('left', -1)).toBe(1);
+    expect(restartAim('right', -1)).toBe(0);
+    expect(restartAim('middle', 1)).toBe(0.5);
+    expect(restartAim('middle', -1)).toBe(0.5);
+  });
+
   it.each(['kickoff', 'drop-out'] as const)('aims all five %s choices in the kicking team’s direction', (kind) => {
     class RestartSim extends LiveSim {
       arrange(side: Side): void {
@@ -240,7 +249,7 @@ describe('kick-off calls in the match (#397)', () => {
         const flight = sim.snapshot().ball.flight!;
         const dir = side === 'home' ? 1 : -1;
         const origin = kind === 'kickoff' ? MID_X : dir > 0 ? 0 : FIELD_LENGTH;
-        expect(Math.sign(flight.to.y - MID_Y)).toBe(restartLane === 'middle' ? 0 : restartLane === 'left' ? dir : -dir);
+        expect(Math.sign(flight.to.y - MID_Y)).toBe(restartLane === 'middle' ? 0 : restartLane === 'left' ? -dir : dir);
         if (call === 'kickoff-short') {
           expect((flight.to.x - origin) * dir).toBe(KICKOFF.short.pastHalfwayM);
           expect(flight.receiver?.side).toBe(other(side));

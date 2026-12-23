@@ -19,6 +19,7 @@ What's in the game, with the PR that added each.
 - Hit-up, shifts, kicks, Rush, Hold ([PR](https://github.com/ch-leon/nrl-sim/pull/159))
 - Offload, Gang tackle, Grubber, 40/20, penalty choice ([PR](https://github.com/ch-leon/nrl-sim/pull/405)); Fresh legs ([PR](https://github.com/ch-leon/nrl-sim/pull/379))
 - Unlocks explained, Coach calls page ([PR](https://github.com/ch-leon/nrl-sim/pull/441))
+- **Left means your left on restarts.** Short Left, Long Left and their Right partners on kick-offs and goal-line drop-outs now aim to the kicking side's own left or right as they face the receivers, not the opposition's. A match parked or replayed from before this change aims those calls to the other side.
 
 ## Club and grounds
 
