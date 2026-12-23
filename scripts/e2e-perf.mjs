@@ -72,6 +72,7 @@ import { advanceProfileMarkdown, installAdvanceProfile } from './e2e-perf-advanc
 import { frameStats, playbackSample } from './e2e-perf-playback.mjs';
 import { openInbox, toGrounds } from './e2e-webkit/common.mjs';
 import { confirmStartingLeague, setupStep } from './e2e-webkit/newClub.mjs';
+import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => (argv.includes(`--${name}`) ? argv[argv.indexOf(`--${name}`) + 1] : dflt);
@@ -91,7 +92,7 @@ const OUT = join(OUT_ROOT, NATIVE ? 'perf-native' : 'perf');
 const DIST = join(OUT_ROOT, NATIVE ? 'dist-native' : 'dist');
 const PORT = Number(process.env.E2E_PORT ?? 4198);
 const EXTERNAL = process.env.E2E_URL;
-const BASE = `${EXTERNAL ?? `http://localhost:${PORT}/`}?e2e`;
+const BASE = `${EXTERNAL ?? `http://${HOST}:${PORT}/`}?e2e`;
 const CHROMIUM = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
 const W = 844, H = 390;
 // Title derives the career seed from Date.now(). Pin Date only; browser timers,
@@ -123,6 +124,8 @@ const NATIVE_EXPECTED_ERRORS = [
   { why: 'the app icon the native build does not ship (/icons/icon-192.png)', test: (_text, url) => /\/icons\/icon-192\.png$/.test(url ?? '') },
 ];
 
+// Before writing anything: the run that has the port may be this checkout's, using the same folders (#1773).
+if (!EXTERNAL) await requireFreePort(PORT).catch((err) => { console.error(err.message); process.exit(1); });
 mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log(...a);
 
@@ -139,16 +142,16 @@ async function startServer() {
     { VITE_E2E_ADVANCE_PROBE: '1', ...(NATIVE ? { NRL_NATIVE: '1' } : {}) });
   // The same obfuscation build:android and build:ios run, over this build's assets.
   if (NATIVE) await step('obfuscate-dist', 'node', [fileURLToPath(new URL('./obfuscate-dist.mjs', import.meta.url)), join(DIST, 'assets')]);
-  server = spawn('npx', ['vite', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });
-  for (let i = 0; i < 60; i++) {
-    try { if ((await fetch(BASE.replace('?e2e', ''))).ok) return; } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('preview server did not start');
+  const preview = startPreview({ dist: DIST, port: PORT });
+  server = preview.server;
+  await preview.ready;
 }
 function stopServer() {
   if (server) try { process.kill(-server.pid); } catch { /* gone */ }
 }
+// The preview is detached, so an interrupt does not reach it: stop it on any exit.
+// (common.mjs, imported above, turns SIGINT and SIGTERM into an exit.)
+process.on('exit', stopServer);
 
 // ── Measurements ───────────────────────────────────────────────────────────────
 /** The commit measured, so the native run only compares itself with a web run of the same code. */

@@ -31,11 +31,12 @@ import { join } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { skipFromPill, toGrounds } from './e2e-webkit/common.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
+import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 const argv = process.argv.slice(2);
 const WEBKIT = argv.includes('--webkit');
 const PORT = Number(process.env.E2E_PORT ?? 4199);
-const ROOT = `http://localhost:${PORT}/`;
+const ROOT = `http://${HOST}:${PORT}/`;
 const DIST = join(process.env.E2E_OUT ?? 'e2e-output', 'dist-analytics');
 const FAKE_TOKEN = 'phc_e2eFakeTokenNotReal0000000000';
 const EU = 'https://eu.i.posthog.com';
@@ -49,6 +50,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let server = null;
 async function build() {
+  await requireFreePort(PORT);
   console.log('building with a made-up token…');
   await new Promise((res, rej) => {
     const b = spawn('npx', ['vite', 'build', '--outDir', DIST, '--emptyOutDir', '--logLevel', 'warn'], {
@@ -56,15 +58,14 @@ async function build() {
     });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
-  server = spawn('npx', ['vite', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
-  for (let i = 0; i < 60; i++) {
-    if (server.exitCode !== null) throw new Error(`vite preview exited (${server.exitCode}); is port ${PORT} taken? Set E2E_PORT.`);
-    try { if ((await fetch(ROOT)).ok) return; } catch { /* not up yet */ }
-    await wait(500);
-  }
-  throw new Error('preview server did not start');
+  const preview = startPreview({ dist: DIST, port: PORT });
+  server = preview.server;
+  await preview.ready;
 }
 const stop = () => { if (server) try { process.kill(-server.pid); } catch { /* gone */ } };
+// The preview is detached, so an interrupt does not reach it: stop it on any exit.
+// (common.mjs, imported above, turns SIGINT and SIGTERM into an exit.)
+process.on('exit', stop);
 
 /** The events in one capture request, whatever its encoding. */
 function decode(req) {
