@@ -15,6 +15,7 @@ import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsS
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
 import { FullTimeCard } from '../view/summary';
 import { Scoreboard } from '../view/scoreboard';
+import { BannerStrip } from '../view/banners';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
 import { readMuted, writeMuted } from '../sound/mute';
@@ -28,6 +29,7 @@ export function bootHoopLab(): void {
   let panel: HoopLabPanel | null = null;
   let board: Scoreboard | null = null;
   let card: FullTimeCard | null = null;
+  let strip: BannerStrip | null = null;
   let undoKnobs: (() => void) | null = null;
   const sound = new SoundPlayer(readMuted());
   const booth = new SoundBooth(sound);
@@ -74,9 +76,11 @@ export function bootHoopLab(): void {
     const b = (board = new Scoreboard());
     card?.destroy();
     const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
+    strip?.destroy();
+    const n = (strip = new BannerStrip());
     booth.reset();
     history.replaceState(null, '', ctrl.address());
-    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c].forEach((x) => x.place(l)) };
+    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c, n].forEach((x) => x.place(l)) };
     if (!game) {
       game = new Phaser.Game({
         type: Phaser.AUTO,
@@ -96,6 +100,7 @@ export function bootHoopLab(): void {
         booth.frame(r, (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null)?.['stage'], delta / 1000);
         board?.sync(r.cur);
         card?.sync(r.cur, r.history);
+        strip?.sync(r.cur, r.history);
       });
       game.scene.add(HOOPS_SCENE_KEY, HoopsScene, true, data);
     } else {
