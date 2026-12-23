@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { resolveKits } from '../../../src/art/match/kitClash';
 import { appearanceFor } from '../../../src/art/prototype/player';
-import { bout } from '../../../src/match/biff/fixture';
+import { bout, spark } from '../../../src/match/biff/fixture';
 import { sideSheet } from '../../../src/match/balance/measure';
 import type { Scuffle } from '../../../src/match/league/scuffle';
 
@@ -36,4 +36,11 @@ it('uses the incident identity even on a sheet without a roster', () => {
   const {fight,winner,result} = bout({home,away,side:'home',prompt});
   expect(fight.you.profile.name).toBe('Interchange');
   for (const team of ['home','away','draw'] as const) expect(winner(result(team))).toBe(team);
+});
+
+it('tells the coach whose foul set it off, from either side', () => {
+  expect(spark(prompt,'home')).toBe('You started it at the ruck');
+  expect(spark(prompt,'away')).toBe('They started it at the ruck');
+  expect(spark({...prompt, cause:'high'},'home')).toBe('Your high shot set it off');
+  expect(spark({...prompt, cause:'big-hit'},'away')).toBe('Their big hit set it off');
 });

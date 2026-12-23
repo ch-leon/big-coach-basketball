@@ -83,7 +83,7 @@ it.each([
 
 it('records only decisive skills with real identities, without changing scores, events or RNG', () => {
   const home = sheet('H',true), away = sheet('A');
-  const opts = {seed:1};
+  const opts = {seed:2}; // Seed 1 has no decisive Big Boot since dummy-half cover (engine revision 48).
   const {missionEvidence,...ordinary} = runMatch(home,away,opts);
   expect(ordinary).toEqual(runMatch(sheet('H'),away,opts));
   expect(missionEvidence?.length).toBeGreaterThan(0);

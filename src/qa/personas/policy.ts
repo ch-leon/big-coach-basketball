@@ -3,12 +3,14 @@ import { kickoffSquad } from '../../systems/kickoffFitness';
 import { discoveredFreeAgents } from '../../systems/playerCareer';
 // QA only. Decisions call the same system operations as the club screens and soak manager.
 import { getState, setState, type Fixture, type GameState, type Player, type PlayerStats } from '../../core/state';
-import { ON_FIELD, SQUAD_CAP, WEEKS_PER_SEASON } from '../../config';
+import { ON_FIELD, SQUAD_CAP } from '../../config';
 import { makeRng } from '../../utils/rng';
 import { overallRating, POSITION_GROUPS, shownStats, type PositionGroup } from '../../data/player';
 import { cardById, type EventEffect } from '../../data/events';
-import { FACILITY_CATALOG, upgradeCost, type FacilityDefId } from '../../data/facility';
-import { spendMoney } from '../../data/club';
+import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
+import { buildPrice } from '../../systems/buildPrice';
+import { upgradeFacility } from '../../world/placement';
+import { isFacilityOpen } from '../../systems/unlocks';
 import { homeGate } from '../../systems/economy';
 import { PLAY_LIST, PLAYS_BY_ID, type Play } from '../../data/plays';
 import { hasTrait } from '../../data/traits';
@@ -17,16 +19,17 @@ import { setTrainingFocus, spendByFocus, TRAINING_FOCI, weakestStat } from '../.
 import { releasePlayer, signPlayer, signingFee } from '../../systems/freeagency';
 import { renewEarly } from '../../systems/contracts';
 import { capRoomFor, contractActionView, salaryDemand } from '../../systems/cap';
-import { attackCoach, attackCoachWage, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen, staffWage } from '../../systems/staff';
+import { attackCoach, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen } from '../../systems/staff';
+import { STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 import { buyPlay, ownedPlays, takePlay } from '../../systems/playbook';
-import { autoPickKeepingPlan, commitLineup, isFieldable, isSelectable, setTactics } from '../../systems/lineup';
+import { autoPick, autoPickKeepingPlan, commitLineup, effectiveRating, isFieldable, isSelectable, LINEUP_SLOTS, setTactics } from '../../systems/lineup';
 import { rivalMatchSheet } from '../../systems/matchday';
 import { kickoffRoster, playerRivalContext } from '../../systems/rivalRound';
 import { styleFit } from '../../match/league/fit';
 import { COUNTER_MATRIX } from '../../match/league/counterMatrix';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
 import { playFit, playOdds, PLAYS } from '../../match/league/plays';
-import { emptyWeekLog, type PersonaConfig, type SigningTally, type WeekLog } from './types';
+import { emptyWeekLog, type PersonaConfig, type SigningTally, type SkippedSpend, type SpendingWeek, type SpendKind, type WeekLog } from './types';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { cheapestOutreach } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach } from '../../systems/outreachCommit';
@@ -152,12 +155,23 @@ export function sitDownWithCheapest(): { sponsor: SponsorId; signed: boolean } |
   return done.ok ? { sponsor: sponsor.id, signed: captured.preview.signs !== null } : { refused: `${sponsor.id} confirm: ${done.message}` };
 }
 
+/** Rating points a signing must add to the whole nine before he is worth a fee. */
+const MIN_GAIN = 2;
+
 /** A private decision RNG. Never consumes or replaces the game's random stream. */
 export function createPersonaManager(config: PersonaConfig, seed: number, ops: SoakOperations) {
   const rng = makeRng(seed ^ 0x534a1);
+  /** The nine and a full bench of four. */
+  const MATCH_DAY = 13;
   const decisions = { considered: 0, mistakes: 0 };
   let log = emptyWeekLog();
   let callThisWeek = false;
+  /** The spending diary for the week. Written as decisions are made, never read by one. */
+  let spending: SpendingWeek = { week: 0, cashBefore: 0, cashAfter: 0, bought: [], skipped: [] };
+  const bought = (kind: SpendKind, name: string, cost: number): void => { spending.bought.push({ kind, name, cost }); };
+  const skipped = (kind: SpendKind, reason: SkippedSpend['reason'], target?: string, price?: number): void => {
+    spending.skipped.push({ kind, reason, ...(target === undefined ? {} : { target }), ...(price === undefined ? {} : { price }) });
+  };
   const slip = (): boolean => {
     decisions.considered++;
     const bad = rng.next() < config.mistakeRate;
@@ -180,9 +194,107 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
   const rankPlays = (plays: readonly Play[], poor = false): Play[] => [...plays].sort((a, b) =>
     (poor ? 1 : -1) * (fitScore(a) - fitScore(b)) || a.id.localeCompare(b.id));
 
+  /** Over the cash in hand, or only over what the coach is willing to spend. */
+  const shortOf = (price: number): SkippedSpend['reason'] => (price > getState().money ? 'cannot afford' : 'saving');
+
+  /** Build or upgrade the first thing on the coach's list that is open, wanted and within the reserve. */
+  function build(missed: boolean): void {
+    // Neglect deliberately leaves facilities as they are; the API has no upkeep toggle.
+    if (config.facilities.policy === 'none' || config.facilities.policy === 'neglect') return skipped('building', 'never buys');
+    if (missed) return skipped('building', 'missed');
+    // Cash explains a week with nothing built whenever something open was in reach of more of it;
+    // locked, no room and hill not full only when nothing else was left to buy.
+    let held: Omit<SkippedSpend, 'kind'> | null = null;
+    let short: Omit<SkippedSpend, 'kind'> | null = null;
+    // One of everything first, then the lowest level up; the list's order settles ties.
+    const levelOf = (id: FacilityDefId): number => getState().facilities.find(f => f.defId === id)?.level ?? 0;
+    const targets = [...config.facilities.builds].sort((a, b) => levelOf(a) - levelOf(b));
+    for (const id of targets) {
+      const s = getState();
+      const def = FACILITY_CATALOG[id];
+      const built = s.facilities.find(f => f.defId === id);
+      if (built && (config.facilities.policy !== 'invest' || built.level >= 3)) continue;
+      const level = built ? (built.level + 1) as 2 | 3 : 1;
+      const target = built ? `${def.name} L${level}` : def.name;
+      if (!built && !isFacilityOpen(s, id)) { held ??= { reason: 'locked', target }; continue; }
+      if (id === 'grandstand') {
+        // Same sold-out gate trigger as the existing soak manager, supplied in the weekly net budget.
+        const home = ops.nextMatch ? ops.nextMatch(s, true) : s.league.fixtures.find(f => f.homeId === s.clubId && !f.result);
+        if (!home || !homeGate(s, home).soldOut) { held ??= { reason: 'hill not full', target }; continue; }
+      }
+      const price = buildPrice(s, def, level);
+      if (s.money - price < config.facilities.reserve) { short ??= { reason: shortOf(price), target, price }; continue; }
+      if (!(built ? upgradeFacility(built.id) : ops.buildFirstFree(id))) { held ??= { reason: built ? 'refused' : 'no room', target }; continue; }
+      log.facilities.push(built ? `upgraded ${def.name} to L${level}` : `built ${def.name}`);
+      return bought('building', target, s.money - getState().money);
+    }
+    const why = short ?? held ?? { reason: 'nothing left' as const };
+    skipped('building', why.reason, why.target, why.price);
+  }
+
+  /** Effective rating the club's best nine would gain, each man in his slot, with everyone fit. */
+  function gainToNine(squad: readonly Player[]): (p: Player) => number {
+    const fit = (p: Player): Player => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 });
+    const strength = (men: readonly Player[]): number => {
+      const byId = new Map(men.map(p => [p.id, p]));
+      return autoPick(men).starters.reduce((n, id, slot) => n + (id ? effectiveRating(byId.get(id)!, LINEUP_SLOTS[slot]!) : 0), 0);
+    };
+    const club = squad.map(fit);
+    const now = strength(club);
+    return p => strength([...club, fit(p)]) - now;
+  }
+
+  function recruit(missed: boolean): SigningTally {
+    const out: SigningTally = { count: 0, fees: 0, overall: 0 };
+    if (missed) { skipped('signing', 'missed'); return out; }
+    if (config.recruits.renewStars) {
+      for (const p of [...getState().squad].sort(byRating).slice(0, ON_FIELD)) {
+        const s = getState();
+        const view = contractActionView(s, p);
+        if (view.contractWeeks <= 4 && !view.deal?.renewal) renewEarly(s, p.id);
+      }
+    }
+    let held: Omit<SkippedSpend, 'kind'> | null = null;
+    // One star a week, or enough affordable players to reach the shallow squad floor.
+    for (let n = 0; n < SQUAD_CAP; n++) {
+      const s = getState();
+      if (s.squad.length >= SQUAD_CAP) { held = { reason: 'squad full' }; break; }
+      const short = s.squad.length < config.recruits.floor || s.squad.filter(isFieldable).length < MATCH_DAY;
+      if (!short && !['improve', 'stars'].includes(config.recruits.policy)) { held = { reason: 'enough players' }; break; }
+      const pool = discoveredFreeAgents(s).filter(p => !p.junior && isFieldable(p));
+      let wanted = pool.sort(config.recruits.policy === 'minimum' ? (a, b) => a.wage - b.wage || byRating(a, b) : byRating);
+      if (config.recruits.policy === 'improve') {
+        // The man who lifts the nine most, in his position. Short of numbers, then the cheapest cover.
+        const gain = gainToNine(s.squad);
+        const worth = new Map(pool.map(p => [p.id, gain(p)]));
+        const starts = (p: Player): number => (worth.get(p.id)! >= MIN_GAIN ? worth.get(p.id)! : 0);
+        wanted = pool.filter(p => short || starts(p) > 0)
+          .sort((a, b) => starts(b) - starts(a) || signingFee(s, a) - signingFee(s, b) || byRating(a, b));
+      }
+      const underCap = wanted.filter(p => capRoomFor(s.squad, s.capAccount, s.season, salaryDemand(p)));
+      const p = underCap.find(p => s.money - signingFee(s, p) >= config.recruits.reserve);
+      if (!p) {
+        const first = underCap[0] ?? wanted[0];
+        held = !first ? { reason: 'no better player' }
+          : { reason: underCap.length ? shortOf(signingFee(s, first)) : 'over the cap', target: first.name, price: signingFee(s, first) };
+        break;
+      }
+      const before = s.money;
+      if (!signPlayer(s, p.id).ok) { held = { reason: 'refused', target: p.name }; break; }
+      const fee = before - getState().money;
+      out.count++; out.fees += fee; out.overall += overallRating(p);
+      log.signings.push(`${p.name} ${Math.round(overallRating(p))} ${fmtMoney(fee)}`);
+      bought('signing', p.name, fee);
+      if (!short || config.recruits.policy === 'stars') break;
+    }
+    if (!out.count && held) skipped('signing', held.reason, held.target, held.price);
+    return out;
+  }
+
   function weekly(): SigningTally {
     log = emptyWeekLog();
     callThisWeek = false;
+    spending = { week: getState().week, cashBefore: getState().money, cashAfter: 0, bought: [], skipped: [] };
     for (const ev of [...getState().eventDeck.pending]) {
       const state = getState();
       const card = cardById(ev.cardId);
@@ -202,63 +314,14 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
         : config.training === 'random' ? rng.pick(TRAINING_FOCI.filter(f => f !== 'balanced')) : 'balanced');
     }
     log.focus = getState().training?.focus ?? 'balanced';
-    if (!slip() && config.facilities.policy !== 'none' && config.facilities.policy !== 'neglect') {
-      for (const id of config.facilities.builds) {
-        const s = getState();
-        const built = s.facilities.find(f => f.defId === id);
-        if (id === 'grandstand') {
-          // Same sold-out gate trigger as the existing soak manager, supplied in the weekly net budget.
-          const home = ops.nextMatch ? ops.nextMatch(s, true) : s.league.fixtures.find(f => f.homeId === s.clubId && !f.result);
-          if (!home || !homeGate(s, home).soldOut) continue;
-        }
-        if (s.money - FACILITY_CATALOG[id].cost < config.facilities.reserve) continue;
-        if (!built) {
-          if (ops.buildFirstFree(id)) log.facilities.push(`built ${FACILITY_CATALOG[id].name}`);
-          break;
-        }
-        if (config.facilities.policy === 'invest' && built.level < 3) {
-          const level = (built.level + 1) as 2 | 3;
-          const cost = upgradeCost(FACILITY_CATALOG[id], level);
-          if (s.money - cost >= config.facilities.reserve && spendMoney(cost, `upgrade:${id}`)) {
-            setState({ facilities: getState().facilities.map(f => f.id === built.id ? { ...f, level } : f) });
-            log.facilities.push(`upgraded ${FACILITY_CATALOG[id].name} to L${level}`);
-            break;
-          }
-        }
-      }
-    }
-    // Neglect deliberately leaves facilities as they are; the API has no upkeep toggle.
-    const out: SigningTally = { count: 0, fees: 0, overall: 0 };
-    if (!slip() || config.recruits.policy === 'stars') {
-      if (config.recruits.renewStars) {
-        for (const p of [...getState().squad].sort(byRating).slice(0, ON_FIELD)) {
-          const s = getState();
-          const view = contractActionView(s, p);
-          if (view.contractWeeks <= 4 && !view.deal?.renewal) renewEarly(s, p.id);
-        }
-      }
-      // One star a week, or enough affordable players to reach the shallow squad floor.
-      for (let n = 0; n < SQUAD_CAP; n++) {
-        const s = getState();
-        if (s.squad.length >= SQUAD_CAP) break;
-        const short = s.squad.length < config.recruits.floor || s.squad.filter(isFieldable).length < 13;
-        if (!short && !['improve', 'stars'].includes(config.recruits.policy)) break;
-        const ninth = [...s.squad].sort(byRating)[ON_FIELD - 1];
-        const candidates = discoveredFreeAgents(s).filter(p => !p.junior && isFieldable(p)
-          && s.money - signingFee(s, p) >= config.recruits.reserve
-          && capRoomFor(s.squad, s.capAccount, s.season, salaryDemand(p))
-          && (short || config.recruits.policy === 'stars' || overallRating(p) > (ninth ? overallRating(ninth) : 0)))
-          .sort(config.recruits.policy === 'minimum' ? (a, b) => a.wage - b.wage || byRating(a, b) : byRating);
-        const p = candidates[0];
-        if (!p) break;
-        const before = s.money;
-        if (!signPlayer(s, p.id).ok) break;
-        const fee = before - getState().money;
-        out.count++; out.fees += fee; out.overall += overallRating(p);
-        log.signings.push(`${p.name} ${Math.round(overallRating(p))} ${fmtMoney(fee)}`);
-        if (!short || config.recruits.policy === 'stars') break;
-      }
-    }
+    // Both slips roll before either job runs, in a fixed order, so the order of the jobs costs no dice.
+    const buildMissed = slip();
+    const signingMissed = slip() && config.recruits.policy !== 'stars';
+    // A coach out to improve the side, and short of a match-day squad, gets first use of the cash for players.
+    const shortHanded = config.recruits.policy === 'improve' && getState().squad.filter(isFieldable).length < MATCH_DAY;
+    if (!shortHanded) build(buildMissed);
+    const out = recruit(signingMissed);
+    if (shortHanded) build(buildMissed);
     if (config.releases === 'depth' && !slip()) {
       const s = getState();
       const depth = [...s.squad].sort(byRating).slice(13);
@@ -268,10 +331,26 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
         if (releasePlayer(s, worst.id).ok) log.releases.push(`${worst.name} ${rating}`);
       }
     }
-    if (!slip()) for (const role of config.staff.roles) {
-      const s = getState();
-      if ((s.season > 1 || s.week >= config.staff.fromWeek) && !hasStaff(s, role)
-        && s.money - staffWage(s, role) * WEEKS_PER_SEASON >= config.staff.reserve && hireStaff(role)) log.staff.push(role);
+    const staffMissed = slip();
+    // An attack coach is hired in match preparation, which settles that reason.
+    const nobodyLeft = config.attackCoach !== 'none' && !attackCoach(getState()) ? 'waits for match day' : 'nothing left';
+    if (!config.staff.roles.length) skipped('staff', config.attackCoach === 'none' ? 'never buys' : nobodyLeft);
+    else if (staffMissed) skipped('staff', 'missed');
+    else {
+      let held: Omit<SkippedSpend, 'kind'> | null = null;
+      let hired = false;
+      for (const role of config.staff.roles) {
+        const s = getState();
+        if (hasStaff(s, role)) continue;
+        if (s.season === 1 && s.week < config.staff.fromWeek) { held ??= { reason: 'too early', target: role }; continue; }
+        const price = STAFF_APPOINTMENT_PRICES[role]; // The one charge a hire makes: no wage bill follows.
+        if (s.money - price < config.staff.reserve) { held ??= { reason: shortOf(price), target: role, price }; continue; }
+        if (!hireStaff(role)) { held ??= { reason: 'refused', target: role }; continue; }
+        log.staff.push(role);
+        bought('staff', role, s.money - getState().money);
+        hired = true;
+      }
+      if (!hired) { const why = held ?? { reason: nobodyLeft as SkippedSpend['reason'] }; skipped('staff', why.reason, why.target, why.price); }
     }
     // Club loop careers: the week's sit-down first (#1025), with the cheapest sponsor one
     // can run with, then the cheapest outreach day that can run (#989) on the Snags left.
@@ -313,11 +392,17 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       commitLineup(setTactics(getState().lineup, DEFAULT_TACTICS));
       log.tactics = `${DEFAULT_TACTICS.attack}/${DEFAULT_TACTICS.defence}`;
     } else log.tactics = 'unchanged';
-    if (!slip() && config.attackCoach !== 'none' && !attackCoach(getState())) {
+    const coachMissed = slip();
+    const waiting = spending.skipped.find(x => x.kind === 'staff' && x.reason === 'waits for match day');
+    if (coachMissed && waiting) waiting.reason = 'missed';
+    if (!coachMissed && config.attackCoach !== 'none' && !attackCoach(getState())) {
       const ranked = rankPlays(PLAY_LIST, config.attackCoach === 'mismatch');
       const family = ranked.find(p => ATTACK_SPECIALITIES.includes(p.family) && (p.family !== 'razzle' || razzleCoachOpen(getState())))?.family;
       const s = getState();
-      if (family && s.money - attackCoachWage(s, family) * WEEKS_PER_SEASON >= config.staff.reserve && hireAttackCoach(family)) log.staff.push(`attack coach ${family}`);
+      if (family && s.money - STAFF_APPOINTMENT_PRICES[family] >= config.staff.reserve && hireAttackCoach(family)) {
+        log.staff.push(`attack coach ${family}`);
+        bought('staff', `attack coach ${family}`, s.money - getState().money);
+      } else if (waiting && family) Object.assign(waiting, { reason: shortOf(STAFF_APPOINTMENT_PRICES[family]), target: `attack coach ${family}`, price: STAFF_APPOINTMENT_PRICES[family] });
     }
     if (!slip() && config.setPlays !== 'none') {
       const coach = attackCoach(getState());
@@ -325,7 +410,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       const max = config.setPlays === 'one' ? 1 : PLAYS.takeMax;
       const offers = rankPlays(PLAY_LIST.filter(p => p.family === coach?.speciality), poor);
       for (const p of offers.slice(0, max)) {
-        if (getState().money - p.price >= config.facilities.reserve) buyPlay(p.id);
+        if (getState().money - p.price >= config.facilities.reserve && buyPlay(p.id)) bought('play', p.name, p.price);
       }
       if (!(config.setPlays === 'one' && getState().lineup.plays.length)) {
         const wanted = rankPlays(ownedPlays(getState()).map(id => PLAYS_BY_ID[id]), poor).slice(0, max).map(p => p.id);
@@ -353,5 +438,11 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     const out: WeekLog = { ...log, signings: [...log.signings], releases: [...log.releases], facilities: [...log.facilities], staff: [...log.staff], events: [...log.events], setPlays: [...log.setPlays] };
     return out;
   }
-  return { weekly, prepareMatch, spendPoints, takeLog, wantsLiveCalls: () => callThisWeek, decisions };
+  /** The week's spending diary, once any match preparation is done. */
+  function takeSpending(): SpendingWeek {
+    // A hire in match preparation answers the week's earlier reason for no hire.
+    const hired = spending.bought.some(b => b.kind === 'staff');
+    return structuredClone({ ...spending, cashAfter: getState().money, skipped: spending.skipped.filter(x => !(hired && x.kind === 'staff')) });
+  }
+  return { weekly, prepareMatch, spendPoints, takeLog, takeSpending, wantsLiveCalls: () => callThisWeek, decisions };
 }

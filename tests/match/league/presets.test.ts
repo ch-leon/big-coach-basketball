@@ -157,16 +157,16 @@ describe('tactics in the live sim', () => {
     expect(count(rush, 'break-tackle', 'home') + count(rush, 'step', 'home')).toBeGreaterThan(count(slide, 'break-tackle', 'home') + count(slide, 'step', 'home'));
   }, 60_000);
   it('Balanced v Balanced stays in the §7 bands per three minutes', () => {
-    // Twenty three-minute windows: about one try a window, and ten is within the noise.
-    const es = events(sheet('H'), away, 20, 180);
-    const perMatch = (kind: string): number => count(es, kind) / 20;
+    // Sixty three-minute windows: about one try a window. Twenty left the kicks on the edge of the band by luck (#1762).
+    const es = events(sheet('H'), away, 60, 180);
+    const perMatch = (kind: string): number => count(es, kind) / 60;
     expect(perMatch('tackle') + perMatch('big-hit')).toBeGreaterThan(18);
     expect(perMatch('tackle') + perMatch('big-hit')).toBeLessThan(45);
     expect(perMatch('try')).toBeGreaterThan(0.4);
     expect(perMatch('try')).toBeLessThan(3);
     expect(perMatch('kick')).toBeGreaterThan(1.5);
     expect(perMatch('error')).toBeLessThan(5);
-  });
+  }, 60_000);
   it('sheets without tactics play Balanced / Slide and the sim exposes what each side is playing', () => {
     const { tactics: _drop, ...bare } = sheet('H');
     const sim = new LiveSim(bare, sheet('A', 'grind', 'rush'), 1);

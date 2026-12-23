@@ -5,7 +5,7 @@ import type { ChibiLook } from './identity';
 import { ink, mix, tools, type Colour, type PixelBuffer } from './ink';
 
 /** Black and dark brown strands need more light when the whole view is hair. Fair hair keeps its ramp. */
-export function rearColour(c: Colour): Colour {
+export function rearColour<C extends Pick<Colour, 'hair'>>(c: C): C {
   const [edge, lo, mid] = c.hair;
   if (luminance(mid) >= 75) return c;
   const lit = (t: number) => mix(mid, 0xffe6dc, t);

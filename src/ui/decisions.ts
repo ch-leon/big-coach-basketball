@@ -13,7 +13,7 @@
 // The cards live in GameState (systems/events.ts); this module renders them and
 // passes the tapped choice back through chooseEvent(). No Phaser.
 
-import { coachLine, EVENT_COMMENTS } from './coachVoice';
+import { coachLine, EVENT_COMMENTS, EVENT_MOODS } from './coachVoice';
 import { bus } from '../core/events';
 import { retryPendingAdvanceSave } from '../core/save';
 import { getState, type GameState, type PendingEvent } from '../core/state';
@@ -261,7 +261,7 @@ export function decisionCard(view: DecisionView, onChoose: (id: string, index: n
   );
   const cardId = getState().eventDeck.pending.find((ev) => ev.id === view.id)?.cardId;
   const comment = cardId ? EVENT_COMMENTS[cardId] : undefined;
-  if (comment) story.append(coachLine(comment));
+  if (comment) story.append(coachLine(comment, { mood: EVENT_MOODS[cardId!] }));
   story.append(button('Later', closeModal, { class: 'nrl-event-later nrl-btn-outline' }));
   const choices = el('div', { class: 'nrl-event-choices' });
   if (reviewOffer && !view.waiting && getState().miniMissions?.invitation?.terms.eventId === view.id) {

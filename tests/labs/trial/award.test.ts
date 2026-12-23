@@ -5,6 +5,7 @@ import { toFieldPt } from '../../../src/match/core/field';
 import type { PlayerSnap, Side, Snapshot } from '../../../src/match/core/snapshot';
 import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
 import { LiveSim } from '../../../src/match/league/live';
+import { applyTuning } from '../../../src/match/league/tuning';
 import { scene } from './scene';
 
 const sheets = { home: labSheet(DEFAULT_HOME), away: labSheet(DEFAULT_AWAY) };
@@ -21,6 +22,8 @@ const recorded = new Map<number, Snapshot[]>();
 function record({ seed, tick }: { seed: number; tick: number }) {
   let ticks = recorded.get(seed);
   if (!ticks) {
+    // The tries were found with the hooker always at dummy-half (before engine revision 48).
+    const restore = applyTuning({ 'dhCover.on': 0 });
     const sim = new LiveSim(sheets.home, sheets.away, seed, { touchJudges: true, scuffles: { mode: 'occasional' } });
     ticks = [];
     while (sim.snapshot().tick < tick + 52) {
@@ -28,6 +31,7 @@ function record({ seed, tick }: { seed: number; tick: number }) {
       const s = sim.snapshot();
       if (s.tick >= tick - 3) ticks.push(s);
     }
+    restore();
     recorded.set(seed, ticks);
   }
   return ticks;

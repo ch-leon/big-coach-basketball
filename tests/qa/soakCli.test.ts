@@ -24,6 +24,13 @@ it('takes --buildings on any club loop persona run, and refuses it with Card Wee
   expect(run().stderr).toContain('--buildings requires --career-mode league without --card-week');
 }, 40_000);
 
+it('takes --climb only on a League persona run (#1769)', () => {
+  const run = (...extra: string[]) => spawnSync(process.execPath, [realpathSync('node_modules/.bin/vite-node'), 'scripts/soak.ts', '--',
+    '--climb', '--jobs', '0', ...extra], { encoding: 'utf8', timeout: 10_000 });
+  expect(run('--personas', 'min-maxer').stderr).toContain('--climb requires a League persona run');
+  expect(run('--personas', 'min-maxer', '--career-mode', 'league').stderr).toContain('--jobs must be a positive integer');
+}, 30_000);
+
 it('routes the named persona command to League without changing the Classic or generic soak commands', () => {
   const { scripts } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   const classic = 'vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard';

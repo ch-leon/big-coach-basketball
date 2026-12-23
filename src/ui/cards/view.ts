@@ -1,5 +1,6 @@
 import type { CardFamily, CardTier } from '../../data/cards';
 import type { GearId } from '../../data/gear';
+import type { CardPicture } from './picture';
 import type { CardCurrencyAmount, CardPrice } from './price';
 
 /** Facts can wrap in a row. Use a new row for wages, currency output or wearer. */
@@ -22,6 +23,8 @@ export interface CardView {
   iconPath?: string;
   /** For a Kit bag item, use its pixel art and the matching locked outline. */
   gearId?: GearId;
+  /** Finished art in place of the icon. The level and tag then sit below it. */
+  picture?: CardPicture;
   artTag?: string;
   chip?: { text: string; tone?: 'plain' | 'new' | 'upgrade' };
   /** `takesSlot`: the duplicate still goes to the hand, so keep the card's own promise instead of "No hand slot". */

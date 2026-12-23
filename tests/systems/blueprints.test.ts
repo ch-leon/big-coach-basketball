@@ -91,7 +91,8 @@ it('keeps the no-Card Week production unlock ladder and the seeded career rival 
   // Revision 43 changes rival results with the goal-line fix (previously 33d4ece4…).
   // BIFF (#329) turns the occasional incident on in rival sheets (previously 28e86865…).
   // Revision 46 (quick play-the-ball edge, #1630) moves rival results again; was f712f33d….
-  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"33d4ece428d3c485b48fa80bc5e7cce8bbd0d894c34585925f0897f2ca472cfe"`);
+  // Revision 48 (dummy-half cover, #1762) moves rival results again; was 33d4ece4….
+  expect(gameplayDigest(rounds)).toMatchInlineSnapshot(`"a78af2eb787dc840089a8ead8e6633280c991a5e390108d57da5c8ec22103c54"`);
 }, 30_000);
 
 it('refuses real placement until the free card is played, then charges the unchanged build price', async () => {

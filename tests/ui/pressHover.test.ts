@@ -125,6 +125,14 @@ describe('a press under the finger (#604)', () => {
     }
   });
 
+  it('a row lets its fill go over the press time, and never eases a scale (a box after a tap is whole)', () => {
+    const release = CSS.slice(CSS.indexOf(':where(.nrl-lineup-row'), CSS.indexOf('}', CSS.indexOf(':where(.nrl-lineup-row')));
+    for (const row of ['.nrl-fixture-row', '.nrl-card-open', '.nrl-drills-player', '.nrl-kit-player', '.nrl-board-goal-row']) expect(release).toContain(row);
+    expect(release).toContain('transition: background-color var(--nrl-dur-press) ease;');
+    expect(release).not.toContain('transform');
+    expect(CSS).toContain('.nrl-board-goal-row):active:not(:disabled, [aria-disabled="true"]) { background: var(--nrl-raised-hover); }');
+  });
+
   it('a segmented pill and the speed circle change with their label, in one frame', () => {
     expect(rule(CSS, '.nrl-seg > .nrl-btn')).toContain('transition-property: none;');
     expect(rule(CSS, '.nrl-seg > .nrl-btn:active:not(:disabled)')).toContain('transition-property: transform;');

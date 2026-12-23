@@ -20,8 +20,14 @@ describe('player expressions and running hair', () => {
       const a = head(half, c, view);
       const b = head(prop, c, view);
       expect(a.data.some((v, i) => v !== b.data[i])).toBe(true);
-      const impact = head(half, c, view, 0, false, true);
-      expect(impact.data).toEqual(head(prop, c, view, 0, false, true).data);
+      // Impact sets the jaw whatever the resting mouth. The rest of each face stays his own (#1616).
+      for (const look of [half, prop]) {
+        const impact = head(look, c, view, 0, false, true);
+        for (const restingMouth of ['closed', 'smirk'] as const) {
+          expect(impact.data).toEqual(head({ ...look, restingMouth }, c, view, 0, false, true).data);
+        }
+      }
+      expect(head(half, c, view, 0, false, true).data).not.toEqual(head(prop, c, view, 0, false, true).data);
     }
   });
 

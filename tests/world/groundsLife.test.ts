@@ -72,6 +72,15 @@ describe('planLife', () => {
     expect(agents.find(a => a.injured)?.stops.some(s => s.kind === 'pass' || s.kind === 'drill')).toBe(false);
   });
 
+  it('keeps staff at work on the pitch when the whole squad is away and nothing is built (#1727)', () => {
+    const pitchKeeper = [{ x: 5, y: 11 }, { x: 7, y: 11 }];
+    const pitchPhysio = { x: 10, y: 11 };
+    const agents = planLife(input({ pitchCoach: { x: 8, y: 11 }, pitchPhysio, pitchKeeper, fieldLanes: [[{ x: 4, y: 8 }, { x: 5, y: 8 }]], squad: [] }, []));
+    expect(agents.map(a => a.role).sort()).toEqual(['coach', 'groundskeeper', 'physio']);
+    expect(agents.find(a => a.role === 'physio')?.stops[0]?.cell).toEqual(pitchPhysio);
+    expect(agents.find(a => a.role === 'groundskeeper')?.stops.slice(0, 2).map(s => s.cell)).toEqual(pitchKeeper);
+  });
+
   it('is deterministic for the same week and differs between weeks', () => {
     const a = planLife(input());
     expect(planLife(input())).toEqual(a);

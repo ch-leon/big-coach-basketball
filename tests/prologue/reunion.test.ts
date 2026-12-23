@@ -59,6 +59,8 @@ async function cupWeek(won: boolean) {
   expect(story.fixture).toContain('Redcliffe Reapers');
   expect(story.fixture).toContain('Bandits');
   expect(inbox.items().filter(item => item.text.includes(story.line))).toHaveLength(1);
+  expect(story.champion).toBe(won);
+  expect(inbox.items().find(item => item.text.includes(story.line))!.mood).toBe(won ? 'pleased' : undefined);
   return { story, fixture };
 }
 

@@ -11,8 +11,8 @@ import { clubLoopOn } from '../systems/clubLoop';
 //  - The pure math (volume clamp, master gain, sfx preset tables, crowd levels) is
 //    exported as free functions and unit-tested without any audio at all.
 //  - There is no background music under play or on the club screens (the old
-//    chiptune loops went on 7 Dec 2026). Leon's anthem plays only at the big
-//    moments (#977): the walk-out, a full-time win and a premiership (MUSIC_CUES,
+//    chiptune loops went on 7 Dec 2026). Leon's music plays only at the big
+//    moments (#977): the match intros, a full-time win and a premiership (MUSIC_CUES,
 //    files in public/audio/music), and the title song (titleMusic.ts).
 //  - The context starts suspended; initAudio() registers a one-time, self-removing
 //    pointer/key listener that resume()s it on the first user gesture.
@@ -22,12 +22,13 @@ import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { commentaryMode, devSettingsEntryVisible } from '../labs/flags';
 import { unlockPhoneVoice } from './voiceCommentary';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
-import { bus } from '../core/events';
+import { bus, type Events } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
 import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
+import { haptic, hapticsAvailable } from '../ui/haptics';
 import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
@@ -325,7 +326,7 @@ export function stingForResult(own: number, theirs: number): SfxName {
 // never under the play itself, where the crowd and the commentary are the sound.
 // The title song is separate (titleMusic.ts): it comes before the engine exists.
 
-export type MusicCue = 'walkout' | 'win' | 'premiership';
+export type MusicCue = 'walkout' | 'runout' | 'restart' | 'win' | 'premiership';
 
 export interface MusicCueSpec {
   /** File under public/audio/music/. */
@@ -334,11 +335,17 @@ export interface MusicCueSpec {
   gain: number;
   /** A higher rank cuts a lower one off; a lower one never interrupts a higher. */
   rank: number;
+  /** An intro's cue: seconds into the file where the band comes in, played as the teams run out. */
+  hit?: number;
 }
 
 export const MUSIC_CUES: Readonly<Record<MusicCue, MusicCueSpec>> = {
-  // The teams run out: 15 s of the hook riff over the kick-off, fading into the crowd.
-  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1 },
+  // A final's intro: the anthem's build under the cards, the hook riff as the teams run out, fading into the crowd.
+  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1, hit: 8.86 },
+  // Every other match's: Scrum Call, the same way.
+  runout: { file: 'runout.m4a', gain: 0.5, rank: 1, hit: 11.86 },
+  // The second half: Scrum Call's breakdown, dropping as they run back on.
+  restart: { file: 'restart.m4a', gain: 0.5, rank: 1, hit: 3.67 },
   // A win at full time: the song's last bar and final hit, in place of the synth sting.
   win: { file: 'win.m4a', gain: 0.65, rank: 2 },
   // A Grand Final won: the vocal final chorus to the end.
@@ -350,9 +357,12 @@ export const MUSIC_DUCK = 0.4;
 /** Seconds a cut music cue fades over. */
 export const MUSIC_FADE = 0.6;
 
-/** Does this match:started get the walk-out? The coached club's fresh kick-off only: not a resumed match or the prologue's reunion. */
-export function walkoutFor(coaching: boolean, start: { live?: { resumeAt?: number }; reunion?: unknown }): boolean {
-  return coaching && !start.live?.resumeAt && !start.reunion;
+/** The run-out may be this far (s) off the cue's hit before the music jumps to it: a skip, or a slow load. */
+export const MUSIC_HIT_SLACK = 0.25;
+
+/** The cue an intro plays: Scrum Call, with the anthem's riff kept for the finals. */
+export function introCue(intro: { half: 1 | 2; final?: boolean }): MusicCue {
+  return intro.half === 2 ? 'restart' : intro.final ? 'walkout' : 'runout';
 }
 
 /**
@@ -479,7 +489,7 @@ export class AudioEngine {
   /** The music cues' own gain under the master, ducked under commentary like the crowd. */
   private musicBus: GainNode | null = null;
   /** The cue sounding now, or pending its file or its delay. */
-  private music: { cue: MusicCue; token: number; src?: AudioBufferSourceNode; gain?: GainNode } | null = null;
+  private music: { cue: MusicCue; token: number; hitAt?: number; src?: AudioBufferSourceNode; gain?: GainNode } | null = null;
   private musicToken = 0;
   private musicBuffers = new Map<MusicCue, Promise<AudioBuffer | null>>();
 
@@ -611,15 +621,20 @@ export class AudioEngine {
    * Play a music cue after `delay` seconds. A lower-ranked cue never cuts a higher one off; an
    * equal or higher one fades it out. Resolves false when nothing played (muted, asleep, no file,
    * or cut off before it started), so the caller can fall back to a synth sting.
+   *
+   * `hitIn` is for an intro's cue instead of `delay`: the band comes in that many seconds from now. The
+   * file starts part-way through, or after a wait, to land it, and a file slow to load still lands it.
    */
-  async playMusic(cue: MusicCue, delay = 0): Promise<boolean> {
+  async playMusic(cue: MusicCue, delay = 0, hitIn?: number): Promise<boolean> {
     if (!this.ctx || !this.master || !this.running || !musicAllowed()) return false;
     if ((this.preview ?? getState().settings).muted) return false;
     if (this.music && MUSIC_CUES[this.music.cue].rank > MUSIC_CUES[cue].rank) return false;
     this.stopMusic();
     const token = ++this.musicToken;
-    this.music = { cue, token };
-    const startAt = this.ctx.currentTime + delay;
+    const lead = hitIn === undefined ? undefined : hitIn - (MUSIC_CUES[cue].hit ?? 0);
+    const startAt = this.ctx.currentTime + (lead ?? delay);
+    const timed = hitIn === undefined ? {} : { hitAt: this.ctx.currentTime + hitIn };
+    this.music = { cue, token, ...timed };
     const buffer = await this.loadMusic(cue);
     if (this.music?.token !== token) return false;
     if (!buffer || !this.ctx || !this.master || !this.running) {
@@ -641,9 +656,25 @@ export class AudioEngine {
       gain.disconnect();
       if (this.music?.token === token) this.music = null;
     };
-    src.start(Math.max(startAt, this.ctx.currentTime));
-    this.music = { cue, token, src, gain };
+    const now = this.ctx.currentTime;
+    if (lead === undefined) src.start(Math.max(startAt, now));
+    else src.start(Math.max(startAt, now), Math.max(0, now - startAt));
+    this.music = { cue, token, ...timed, src, gain };
     return true;
+  }
+
+  /** A half's intro (docs/specs/match-intros.md): the build under the cards, then the band as the teams run out. */
+  onIntro(intro: Events['match:intro']): void {
+    if (!musicAllowed()) return;
+    const cue = introCue(intro);
+    if (intro.beat === 'cards') {
+      void this.playMusic(cue, 0, (intro.leadMs ?? 0) / 1000);
+      return;
+    }
+    // On time, the cards' own music is landing its hit now; skipped to (or early), it jumps there.
+    const due = this.music?.cue === cue ? this.music.hitAt : undefined;
+    if (due !== undefined && this.ctx && Math.abs(due - this.ctx.currentTime) <= MUSIC_HIT_SLACK) return;
+    void this.playMusic(cue, 0, 0);
   }
 
   /** Fade the music cue out (or forget a pending one). */
@@ -849,7 +880,7 @@ export class AudioEngine {
     this.ballX = null;
     this.crowdBase = CROWD_BASE;
     this.stopCrowd(2.5);
-    if (this.music?.cue === 'walkout') this.stopMusic(); // a match skipped straight away
+    if (this.music && MUSIC_CUES[this.music.cue].hit !== undefined) this.stopMusic(); // an intro's music, in a match skipped straight away
     if (own === null) return;
     const sting = stingForResult(own, theirs);
     if (sting !== 'stingWin' || !this.ctx) {
@@ -921,12 +952,13 @@ export class AudioEngine {
         this.ballX = null;
         this.crowdStandUntil = 0;
         this.startCrowd();
-        if (walkoutFor(this.coaching, start) && musicAllowed()) {
-          void this.playMusic('walkout');
-          void this.loadMusic('win'); // ready for full time
+        if (this.coaching && musicAllowed()) {
+          void this.loadMusic('restart'); // ready for the second half
+          void this.loadMusic('win'); // …and full time
         }
       }),
     );
+    this.unsubs.push(bus.on('match:intro', (intro) => this.onIntro(intro)));
     this.unsubs.push(bus.on('match:finished', ({ fixture, result }) => this.onFinished(fixture, result)));
     this.unsubs.push(bus.on('match:premiership', () => void this.playMusic('premiership', 1.4)));
     this.unsubs.push(
@@ -1145,7 +1177,7 @@ export function initAudioUi(): () => void {
       box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
     return { row, sync: () => { box.checked = get(); } };
   };
-  const setSetting = (patch: Partial<Pick<GameState['settings'], 'keyMoments' | 'weekSummary' | 'teamLetters' | 'textSize'>>): void => {
+  const setSetting = (patch: Partial<Pick<GameState['settings'], 'keyMoments' | 'weekSummary' | 'teamLetters' | 'textSize' | 'haptics'>>): void => {
     setState({ settings: { ...getState().settings, ...patch } });
     save(getState());
   };
@@ -1166,6 +1198,11 @@ export function initAudioUi(): () => void {
   // #371: a letter over each side's players, so the sides read apart without their colours; off when absent.
   const teamLetters = toggle('Team letters on players', 'Each side’s letter over its players in a match.',
     () => getState().settings.teamLetters === true, (on) => setSetting({ teamLetters: on }), 'nrl-letters-toggle');
+  // Only on a phone that can buzz: anywhere else the switch would do nothing. Switching it on buzzes once.
+  const vibration = hapticsAvailable()
+    ? toggle('Vibration', 'A short buzz when you tap.',
+      () => getState().settings.haptics !== false, (on) => { setSetting({ haptics: on }); if (on) haptic('press'); }, 'nrl-haptics-toggle')
+    : null;
   // Standard League banks points by default. The setting overrides the career default.
   const spendPoints = toggle('Spend points myself', 'Spend stat points on the player’s Stats tab. Off, your training focus spends them.',
     () => spendsPointsMyself(getState()), (on) => { setSpendPointsMyself(on); save(getState()); }, 'nrl-points-toggle');
@@ -1292,7 +1329,7 @@ export function initAudioUi(): () => void {
     el('div', { class: 'nrl-settings-cols' },
       el('div', { class: 'nrl-settings-col' },
         el('label', { class: 'nrl-audio-row nrl-audio-volume' }, el('b', { text: 'Volume' }), slider, volumeNum),
-        mute.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row),
+        mute.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
       el('div', { class: 'nrl-settings-col' },
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
@@ -1316,7 +1353,7 @@ export function initAudioUi(): () => void {
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();
-    for (const t of [mute, coachCalls, keyMoments, liveRivals, weekSummary, teamLetters, spendPoints]) t.sync();
+    for (const t of [mute, coachCalls, keyMoments, liveRivals, weekSummary, teamLetters, spendPoints, ...(vibration ? [vibration] : [])]) t.sync();
     textSize.set(textSizeOf(getState().settings.textSize));
     slider.value = String(Math.round(clampVolume(getState().settings.volume) * 100));
     showVolume();

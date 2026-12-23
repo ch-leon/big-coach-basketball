@@ -114,14 +114,15 @@ export function warmMatchArt(): void {
   }
 }
 
-function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook): Promise<FixtureArt> {
+/** Ask the art worker for a painting. `instead` stands in when there is no worker, or it fails or stays silent. */
+function askWorker<T>(request: object, revive: (raw: T) => T, instead: () => T): Promise<T> {
   return new Promise((resolve) => {
     const w = artWorker();
     if (!w) {
-      resolve(paintFixtureArt(offsetX, kits, ground));
+      resolve(instead());
       return;
     }
-    const done = (art: FixtureArt): void => {
+    const done = (art: T): void => {
       clearTimeout(timer);
       w.onmessage = null;
       w.onerror = null;
@@ -130,17 +131,33 @@ function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook):
     const fail = (): void => {
       if (worker === w) worker = null;
       w.terminate();
-      done(paintFixtureArt(offsetX, kits, ground));
+      done(instead());
     };
     const timer = setTimeout(fail, ART_WORKER_TIMEOUT_MS);
-    w.onmessage = (e: MessageEvent<FixtureArt>) => done(reviveFixtureArt(e.data));
+    w.onmessage = (e: MessageEvent<T>) => done(revive(e.data));
     w.onerror = fail;
     try {
-      w.postMessage({ offsetX, kits, ground, signs: activePack().vocab.stadiumSigns });
+      w.postMessage(request);
     } catch {
       fail();
     }
   });
+}
+
+function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook): Promise<FixtureArt> {
+  return askWorker<FixtureArt>({ offsetX, kits, ground, signs: activePack().vocab.stadiumSigns }, reviveFixtureArt, () => paintFixtureArt(offsetX, kits, ground));
+}
+
+/**
+ * The still behind the title screen (#1723), in its turn with the match paintings. Null when it
+ * is no longer `wanted` or the worker can't paint it: a picture is not worth holding up the title for.
+ */
+export function titleGround(kits: FixtureKits, wanted: () => boolean): Promise<PixelBuffer | null> {
+  const still = tail.then(() => (wanted()
+    ? askWorker<PixelBuffer | null>({ title: fieldOffsetX(), kits }, (raw) => raw && new PixelBuffer(raw.w, raw.h, raw.data), () => null)
+    : null));
+  tail = still.catch(() => undefined);
+  return still;
 }
 
 /** The art for these kits and this ground: the one painted ahead, the one being painted, or a new painting. */

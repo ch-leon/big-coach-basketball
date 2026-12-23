@@ -52,6 +52,7 @@ import { MISSIONS } from '../../data/missions';
 import { SIGN_SPACES } from '../../data/sponsors';
 import { focusLabel } from '../../systems/training';
 import { currencyAmount, ensureLoopStyles } from '../clubLoop';
+import { facilityPicture } from '../cards/clubPictures';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardPrice, type CardView } from '../cards';
 import {
   activeGroundsScene, buildFacility, demolishRefund, moveFee, upgradeFacility, type GroundsSceneLike,
@@ -219,21 +220,6 @@ function buildCostEl(view: { price: number; was: number | null } | null): HTMLEl
     ' ', fmtMoney(view.price));
 }
 
-const FACILITY_ICONS: Record<FacilityDefId, string> = {
-  trainingPaddock: 'M3 18h18M5 18c2-5 4-7 7-7s5 2 7 7M12 11V5M9 7l3-2 3 2',
-  weightsRoom: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
-  videoRoom: 'M3 5h18v12H3zM8 21h8M12 17v4M10 8l5 3-5 3z',
-  physioCentre: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 8v8M8 12h8',
-  canteen: 'M4 10h16l-1 10H5zM8 10V7a4 4 0 0 1 8 0v3',
-  sponsorBoard: 'M3 5h18v9H3zM7 14v6M17 14v6M7 9h10',
-  grandstand: 'M3 20h18M5 20v-4h5v-4h5V8h5v12M3 9l9-5 9 2',
-  academy: 'M2 9l10-5 10 5-10 5zM6 11v6c3 4 9 4 12 0v-6M22 9v7',
-  coachsOffice: 'M6 5h12v16H6zM9 3h6v4H9zM9 11h6M9 15h6',
-  scoutOffice: 'M4 9l2-4h3l2 4m2 0 2-4h3l2 4M11 12h2M11 14a4 4 0 1 1-8 0v-2a4 4 0 1 1 8 0zm10 0a4 4 0 1 1-8 0v-2a4 4 0 1 1 8 0z',
-  medicalBay: 'M3 8h18v12H3zM8 8V4h8v4M12 11v6M9 14h6',
-  teamGym: 'M3 20h18M5 20V8l7-4 7 4v12M8 14h8M8 12v4M16 12v4',
-};
-
 function footprint(def: FacilityDef): string {
   return `${def.footprint.w}×${def.footprint.h}`;
 }
@@ -258,7 +244,7 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
     : facilityBlurb(def, ctx);
   const cash: CardPrice | undefined = built || locked ? undefined : { kind: 'cash', amount: price, ...(was === null ? {} : { was }) };
   const face: CardView = {
-    family: 'Club', type: 'Facility', title: def.name, iconPath: FACILITY_ICONS[def.id],
+    family: 'Club', type: 'Facility', title: def.name, picture: facilityPicture(def.id, level),
     artTag: 'One only', level: { current: placed?.level ?? 0 },
     facts, hint: [hint, details].filter(Boolean).join(' '),
     ...(!locked || built ? { promise: built ? 'Built' : 'Build' } : {}),
@@ -712,16 +698,26 @@ export const BUILD_CSS = `
 .nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-amount { max-width: 100%; align-items: baseline; }
 .nrl-build-card-slot .nrl-cardpart-facts .nrl-loop-label { min-width: 0; white-space: normal; }
 .nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-band { background: var(--nrl-cardpart-band-fill); color: var(--nrl-ink); }
-.nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-icon { opacity: 1; }
+.nrl-build-card-slot .nrl-cardpart[data-built] .nrl-cardpart-picture { filter: none; }
 .nrl-build-card-slot [data-built] .nrl-cardpart-promise,
 .nrl-build-card-slot [data-built] .nrl-cardpart-reason { color: var(--nrl-pos); }
 @media (max-height: 450px) {
   .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 188px; }
 }
 @media (max-height: 400px) {
-  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 164px; }
-  .nrl-build-card-slot .nrl-cardpart-art { min-block-size: 40px; }
-  .nrl-build-card-slot .nrl-cardpart-icon { width: 30px; height: 30px; }
+  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-height: 164px; --nrl-cardpart-picture: 70px; }
+  /* At Normal text a whole card has to fit while the "Add to Home Screen" notice lifts the sheet,
+     or the tutorial can't ring it. The level goes on the band, and "One only" is dropped: every
+     building is, and the description says so. */
+  .nrl-build-card-slot .nrl-cardpart-caption {
+    position: absolute; inset-block-start: 0; inset-inline-end: 0; block-size: 22px; padding: 0 8px; background: none; border: 0;
+  }
+  .nrl-build-card-slot .nrl-cardpart-caption > .nrl-cardpart-tag { display: none; }
+  .nrl-build-card-slot .nrl-cardpart:is([data-built], :not([data-state])) .nrl-cardpart-pips > span { border-color: var(--nrl-ink); background: none; }
+  .nrl-build-card-slot .nrl-cardpart:is([data-built], :not([data-state])) .nrl-cardpart-pips > [data-pip="on"] { background: var(--nrl-ink); }
+}
+@media (max-height: 350px) {
+  .nrl-build-card-slot .nrl-cardpart { --nrl-cardpart-picture: 52px; }
 }
 .nrl-build-bar[hidden] { display: none; }
 .nrl-build-bar {

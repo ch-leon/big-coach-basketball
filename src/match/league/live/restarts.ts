@@ -53,6 +53,7 @@ export abstract class LiveRestarts extends LivePlay {
         const culprit = [...this.side(defSide)].sort((a, b) => dist(a.body.pos, this.mark) - dist(b.body.pos, this.mark))[1] ?? this.side(defSide)[0]!;
         if (this.penalize(this.mark, `${culprit.name} is offside`, culprit, 'offside')) return;
       }
+      this.readyDummyHalf(this.attacking, 0);
       const dh = this.dummyHalf(this.attacking);
       if (ph.handover || ph.freshSet) this.beginGoalLineSet(dh.side, this.mark, dh);
       const spot = this.dummyHalfSpot();
@@ -118,7 +119,7 @@ export abstract class LiveRestarts extends LivePlay {
     const big = this.lastPlay ? this.bigOneKicker(this.attacking) : null;
     const calledKick = this.lastPlay && (big !== null || ['grubber', 'forty-twenty'].includes(this.callState[this.attacking].attack ?? ''));
     const kicker = calledKick || (decision.secondKicker && this.directedLastPlay()) ? big ?? this.kicker(this.attacking) : null;
-    const override = kicker && !this.locked(kicker) && this.tick >= kicker.busyUntil ? kicker : null;
+    const override = kicker && kicker !== h && !this.locked(kicker) && this.tick >= kicker.busyUntil ? kicker : null;
     const receiver = decision.cancelled ? override : ph.decision ? this.ruckReceiver(ph)
       : decision.to ? this.at(decision.to.side, decision.to.slot) : null;
     if (!receiver) {
@@ -222,6 +223,8 @@ export abstract class LiveRestarts extends LivePlay {
       kicker = true;
     } else if (last) {
       const k = this.kicker(this.attacking);
+      // The kicker has jumped into dummy-half himself: he keeps it, and the kick is his from there.
+      if (k === h) return { from: { side: h.side, slot: h.slot, who: h.key }, to: null, decidedAt: this.tick, until, kicker: false };
       if (!this.locked(k) && this.tick >= k.busyUntil) {
         const alternate = this.secondKicker(h, k) ?? this.rotateKicker(h, k);
         receiver = this.indexOf(alternate ?? k);
@@ -468,6 +471,7 @@ export abstract class LiveRestarts extends LivePlay {
     this.goalLineSetPending = false;
     if (this.goalLineRun && this.goalLineRun.side !== side) this.endGoalLineStand('turnover');
     this.callSwaps();
+    this.dhCover.home = this.dhCover.away = null;
     const free = this.side(side).filter((p) => p.subFor === null && p !== this.dummyHalf(side));
     const pick = (prefer !== undefined ? free.find((p) => p.slot === prefer) : undefined) ?? [...free].sort((a, b) => dist(a.body.pos, spot) - dist(b.body.pos, spot))[0] ?? this.fullback(side);
     this.ball = { kind: 'held', by: this.indexOf(pick) };
@@ -521,6 +525,7 @@ export abstract class LiveRestarts extends LivePlay {
     this.phase = { kind: 'ruck', t0: this.tick, carrier: ph.player, tackler: this.indexOf(marker), stage: 'ptb', handover: false,
       ...(this.tackles === 0 ? { freshSet: true } : {}), heldAt: 0, down: 0, pace: null };
     this.startRetreat();
+    this.readyDummyHalf(ph.side, LIVE.ptbTicks);
   }
 
   private readQuickTap(ph: Extract<Phase, { kind: 'set-piece' }>, p: Player): boolean {

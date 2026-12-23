@@ -162,7 +162,7 @@ it('every event card shows Mick’s portrait and comment', async () => {
   const { coachDocument } = await import('./coachDom');
   const { decisionCard } = await import('../../src/ui/decisions');
   const { EVENT_CARDS } = await import('../../src/data/events');
-  const { EVENT_COMMENTS, COACH_NAME } = await import('../../src/ui/coachVoice');
+  const { EVENT_COMMENTS, EVENT_MOODS, COACH_NAME } = await import('../../src/ui/coachVoice');
   const state = await prepareLeagueCareer({ clubName: 'Test Club', seed: 7 });
   loadState({ ...state, facilities: [...state.facilities, { id: 'board', defId: 'sponsorBoard', x: 1, y: 1, level: 1 }],
     clubLoop: { ...state.clubLoop, sponsors: { ...state.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: state.season } } } });
@@ -186,7 +186,7 @@ it('every event card shows Mick’s portrait and comment', async () => {
       expect(blocks.length, cardId).toBe(1);
       expect(blocks[0]!.textContent).toContain(COACH_NAME);
       expect(blocks[0]!.textContent).toContain(comment);
-      expect(blocks[0]!.all().some((n) => n.tagName === 'IMG')).toBe(true);
+      expect(blocks[0]!.all().find((n) => n.tagName === 'IMG')?.getAttribute('data-mood'), cardId).toBe(EVENT_MOODS[cardId] ?? 'straight');
     }
   } finally { vi.unstubAllGlobals(); }
 });

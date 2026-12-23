@@ -28,8 +28,8 @@ import { reconcileMatchEffects, commitMatchState, fixtureIncomeKind, fixtureMatc
  * Level of the built facility with `defId`, or 0 if none is built. Placement
  * blocks duplicates of these, but older saves may hold two: the best one counts.
  */
-function facilityLevel(state: GameState, defId: 'sponsorBoard' | 'grandstand'): number {
-  return state.facilities.reduce((m, pf) => (pf.defId === defId ? Math.max(m, pf.level) : m), 0);
+export function facilityLevel(state: GameState, defId: 'sponsorBoard' | 'grandstand' | 'canteen'): 0 | 1 | 2 | 3 {
+  return state.facilities.reduce<0 | 1 | 2 | 3>((m, pf) => (pf.defId === defId ? Math.max(m, pf.level) as 1 | 2 | 3 : m), 0);
 }
 
 /** Σ of every squad player's weekly wage, scaled by the difficulty's wage multiplier. */

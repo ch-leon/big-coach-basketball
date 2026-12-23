@@ -19,8 +19,10 @@ import {
 } from './core/save';
 import { openRogueliteOpening } from './ui/screens/rogueliteOpening';
 import { showLeagueLoading, showPlaytestRetry, showTitleFlow, type TitleChoice } from './ui/title';
+import { setTitleArt } from './ui/titleArt';
+import { mountTitleScene } from './scenes/titleScene';
 import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
-import { expansionIntroLines } from './ui/expansionCopy';
+import { expansionIntroLines, expansionIntroMood } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
 import { advanceWeek, weekHeld } from './core/time';
 import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
@@ -81,6 +83,7 @@ import { trackedMiniMissionView } from './ui/miniMission';
 import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
+import { wireHaptics } from './ui/haptics';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
@@ -193,6 +196,7 @@ async function boot(): Promise<void> {
   initMinorPremiershipCelebration();
   initFinanceLedger();
   initNewsInbox();
+  setTitleArt(mountTitleScene);
   warmMatchArt(); // the match ground painted in the art worker while the title is up (N10.5)
   // Developer settings' playtest career (#519): its keys under their own prefix
   // before any save is read, and straight into it, past the title.
@@ -319,8 +323,8 @@ async function boot(): Promise<void> {
   initGameAnalytics(getState(), freshGame);
   if (getState().prologue) followReunionNews();
   if (freshGame && !getState().competitions?.leagueCareer) {
-    for (const text of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2)) {
-      bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
+    for (const [i, text] of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2).entries()) {
+      bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach', ...expansionIntroMood(i) });
     }
     loading.remove();
     await showExpansionIntro();
@@ -337,6 +341,7 @@ async function boot(): Promise<void> {
   const syncTextSize = textSizeSync();
   syncTextSize(getState().settings);
   bus.on('state:changed', (s) => syncTextSize(s.settings));
+  wireHaptics(bus, getState().settings);
   window.removeEventListener('pagehide', leaveTitle);
   window.removeEventListener('pageshow', restoreTitle);
   enableAutosave();
@@ -449,7 +454,7 @@ async function boot(): Promise<void> {
     g.scene.stop('IndividualChallenge');
     const play = () => {
       g.scene.stop('Grounds');
-      g.scene.start('Match', { home, away, fixture, live, ...(playerArt ? { playerArt } : {}) });
+      g.scene.start('Match', { home, away, fixture, live, intro: !reunion, ...(playerArt ? { playerArt } : {}) });
     };
     if (reunion) {
       holdClubNotices('prologue', true);
@@ -681,8 +686,8 @@ async function boot(): Promise<void> {
     const installation = stateInstallation();
     // The hint is what gates it, including Continue of a career that has not seen it yet.
     if (!state.prologue && state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
-      for (const text of expansionIntroLines(state, state.objectives))
-        bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach' });
+      for (const [i, text] of expansionIntroLines(state, state.objectives).entries())
+        bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach', ...expansionIntroMood(i) });
       const release = holdFirstClubBackdrop();
       try { await showExpansionIntro(); } finally { release(); }
     }

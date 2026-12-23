@@ -6,9 +6,14 @@ import { generateObjectives } from '../systems/board';
 import { coachLine } from './coachVoice';
 import { button, el, mount } from './dom';
 import { fmtMoney } from '../utils/money';
-import { EXPANSION_COPY, expansionIntroLines } from './expansionCopy';
+import { EXPANSION_COPY, expansionIntroLines, expansionIntroMood } from './expansionCopy';
 
 export const EXPANSION_INTRO_HINT = 'expansion-intro';
+
+/** The welcome screen covers the grounds while it is up. */
+export function expansionIntroOpen(): boolean {
+  return typeof document !== 'undefined' && !!document.querySelector?.('[data-expansion-intro]');
+}
 
 export function showExpansionIntro(): Promise<void> {
   const state = getState();
@@ -33,7 +38,7 @@ export function showExpansionIntro(): Promise<void> {
             el('h1', { text: EXPANSION_COPY.title, attrs: { id: 'nrl-expansion-title' } }),
             el('span', { class: 'nrl-expansion-club nrl-name-wrap', text: state.clubName })),
           el('div', { class: 'nrl-expansion-actions' }, skip, work)),
-        el('div', { class: 'nrl-expansion-lines' }, ...expansionIntroLines(state, goals).map((text) => coachLine(text)))));
+        el('div', { class: 'nrl-expansion-lines' }, ...expansionIntroLines(state, goals).map((text, i) => coachLine(text, expansionIntroMood(i))))));
     mount(card);
     work.focus();
   });

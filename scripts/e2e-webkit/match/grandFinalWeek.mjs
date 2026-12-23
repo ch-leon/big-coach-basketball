@@ -16,9 +16,9 @@ export async function runGrandFinalWeek(browser) {
   const runs = process.env.E2E_PROLOGUE_NORMAL === '1'
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
     : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
-       // Revision 46 (quick play-the-ball edge, #1630) turned seed 2's skip into a 33–4 win; seed 4
-       // still loses this route (14–22, and 8–16 with the edge off), so the loss board stays covered.
-       { width: 568, height: 320, seed: 4, option: 1, path: 'skip' }];
+       // The skip has to lose, so the loss board stays covered. Revision 48 (dummy-half cover, #1762)
+       // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's; seed 10 loses.
+       { width: 568, height: 320, seed: 10, option: 1, path: 'skip' }];
   let failures = 0;
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
@@ -105,6 +105,42 @@ export async function runGrandFinalWeek(browser) {
         document.documentElement.setAttribute('data-text-size', 'larger');
       });
     };
+    const biffGuideFits = async () => {
+      const [content, room, top] = await page.locator('.biff .guide').evaluate(g => [g.scrollHeight, g.clientHeight, g.scrollTop]);
+      assert.ok(content <= room && top === 0, 'BIFF controls overflow: ' + content + ' in ' + room);
+    };
+    // The first Square up opens the controls. Neither a double tap nor Escape counts as reading them.
+    const checkBiffGuide = async () => {
+      const seen = () => page.evaluate(() => localStorage.getItem('nrl-sim-biff-guide-seen'));
+      const guide = page.locator('.biff .guide');
+      // At Larger text the controls' own button opens under this tap, so only the guard stops the second one.
+      const scale = await page.evaluate(() => {
+        const {style} = document.documentElement;
+        const old = style.getPropertyValue('--nrl-text-scale');
+        style.setProperty('--nrl-text-scale', '1.3');
+        return old;
+      });
+      const box = await page.locator('[data-hb-start]').boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await Promise.all([page.touchscreen.tap(x, y), page.touchscreen.tap(x, y)]);
+      await page.waitForTimeout(500);
+      assert.ok(await guide.isVisible(), 'a double tap went through the BIFF controls');
+      assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-biff-guide]'), [x, y]),
+        'the double tap no longer lands on the BIFF controls button');
+      await biffGuideFits();
+      await snap('07-controls-larger');
+      await page.evaluate(old => document.documentElement.style.setProperty('--nrl-text-scale', old), scale);
+      await biffGuideFits();
+      await page.keyboard.press('Escape');
+      await guide.waitFor({ state: 'hidden' });
+      assert.equal(await seen(), null, 'Escape marked the BIFF controls as read');
+      await page.waitForTimeout(400);
+      await tap('[data-biff-help]');
+      await page.waitForTimeout(400);
+      await tap('[data-biff-guide]');
+      assert.equal(await seen(), '1');
+      await page.waitForTimeout(1200);
+    };
     const resume = async () => {
       await page.reload();
       await visible('[data-nrl-prologue-start]');
@@ -187,7 +223,13 @@ export async function runGrandFinalWeek(browser) {
         if (path === 'fast') await rotateDialog('[data-hb-start]');
         const clock = await page.locator('.nrl-mo-clock').first().textContent();
         if (path === 'normal') {
+          // A coach's first BIFF stops on the controls before the clock runs (#1764).
           await tap('[data-hb-start]');
+          await visible('.biff[data-mode=intro] [data-biff-guide]');
+          await page.waitForTimeout(400); // The guide ignores a double tap's second tap.
+          await biffGuideFits();
+          await snap('07-controls');
+          await tap('[data-biff-guide]');
           await visible('.biff[data-mode=fight]');
           const fightClock = page.locator('.biff .clock');
           await rotateDialog('.biff .clock', async () => {
@@ -202,7 +244,7 @@ export async function runGrandFinalWeek(browser) {
           });
           await tap('[data-biff-block]');
         } else {
-          await page.waitForTimeout(1200);
+          await checkBiffGuide();
           await tap('[data-hb-skip]');
         }
         await visible('[data-hb-continue]');
@@ -229,9 +271,9 @@ export async function runGrandFinalWeek(browser) {
       // Fast wins and skip loses, so both the trophy and the loss board stay covered. Revision 46
       // (quick play-the-ball edge, #1630): fast was 15–10, skip was seed 2 at 8–10. Revision 44
       // (goal-line hold, #1629): fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [22, 10]);
-      // Revision 47 (live in-goal kick returns) moves the skip route to 8-24; it still loses.
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [8, 24]);
+      // Revision 48 (dummy-half cover, #1762): fast was 22–10, skip was seed 4 at 8–24.
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [23, 14]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [12, 22]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');

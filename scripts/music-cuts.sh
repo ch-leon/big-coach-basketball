@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-# Cut the game's music from Leon's two masters of the anthem (#977).
+# Cut the game's music from Leon's masters: the anthem (#977) and Scrum Call (match intros).
 #
-#   scripts/music-cuts.sh <instrumental.wav> <vocal.wav>
+#   scripts/music-cuts.sh <instrumental.wav> <vocal.wav> <scrum-call.wav>
 #
 # The masters are "Powerplay" (instrumental) and "Big Coach" (the same song with
 # vocals), 2:48 each, made by Leon in Gemini. They are not in the repo (32 MB each).
 # Cut points sit on the song's bar lines: about 108 BPM, a bar every 2.228 s, the
-# band coming in at 0:08.85. Move a cut by changing its numbers below and re-run.
+# band coming in at 0:08.86. Move a cut by changing its numbers below and re-run.
+#
+# "Scrum Call" is 3:14 at about the same tempo: a quiet build, the band in at 0:11.86, and a
+# breakdown that drops back in at 1:46.67. MUSIC_CUES in src/fx/audio.ts holds each cut's `hit`,
+# the second of the FILE where the band comes in: move a cut's start and move its hit with it.
 #
 # Needs macOS ffmpeg with the AudioToolbox AAC encoder (aac_at).
 set -euo pipefail
 inst=${1:?instrumental wav}
 vocal=${2:?vocal wav}
+scrum=${3:?scrum call wav}
 out=$(cd "$(dirname "$0")/.." && pwd)/public/audio/music
 mkdir -p "$out"
 
@@ -26,8 +31,13 @@ cut() { # name source start end bitrate extra-filters
 
 # Title: the whole vocal song, looped on the title screen. Streamed, not decoded.
 cut title "$vocal" 0 168.28 112k
-# Walk-out: two bars of intro, then the hook riff, fading as the crowd takes over.
-cut walkout "$inst" 4.40 19.30 128k "afade=t=in:d=0.05,afade=t=out:st=13.36:d=1.54"
+# Walk-out (finals): the whole build under the intro's cards, then the hook riff (hit at 8.86) as the
+# teams run out, fading as the crowd takes over.
+cut walkout "$inst" 0 19.30 128k "afade=t=in:d=0.05,afade=t=out:st=17.76:d=1.54"
+# Run-out (every other match): Scrum Call's build, the band in at 11.86, faded before its first stop.
+cut runout "$scrum" 0 22.40 128k "afade=t=in:d=0.05,afade=t=out:st=19.90:d=2.50"
+# Second half: Scrum Call's breakdown, the drop 3.67 s in.
+cut restart "$scrum" 103.00 116.60 128k "afade=t=in:d=0.30,afade=t=out:st=11.00:d=2.60"
 # Full-time win: the last bar and the final hit, ringing out.
 cut win "$inst" 162.55 168.28 128k "afade=t=in:d=0.03"
 # Premiership: the vocal final chorus to the end.

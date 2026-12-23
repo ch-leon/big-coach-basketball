@@ -6,11 +6,20 @@ dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; 
 .biff .pick b { display:block; margin:.38em .2em .25em; font-size:1.35em; line-height:1.15; overflow-wrap:anywhere }
 .biff .pick small { color:var(--nrl-text-2); letter-spacing:.04em }
 .biff .caption b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.biff .pause:not([hidden]) { display:flex; flex-direction:column; align-items:center; justify-content:center; background:#05070df5; padding:3vh 5vw; text-align:center }
-.biff .pause p { font:600 clamp(13px,4vh,18px)/1.3 Inter,sans-serif; margin:.3em 0; text-transform:none }
-.biff .pause h2 { margin:0 0 .2em }
-.biff .pause button { margin-top:2vh }
-@media (pointer: coarse) { .biff .keys { display:none } }
+.biff .guide:not([hidden]) { display:flex; flex-direction:column; align-items:center; background:#05070df5; padding:max(2vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-left), env(safe-area-inset-right)) max(2vh, env(safe-area-inset-bottom)); text-align:center; overflow-y:auto }
+.biff .guide, .biff .guide * { touch-action:pan-y }
+.biff .guide h2 { margin:auto 0 0; font-size:clamp(18px, 6vh, 30px) }
+.biff .guide p, .biff .guide li { font:600 calc(clamp(12px, 3.7vh, 18px) * var(--nrl-text-scale, 1))/1.3 Inter,sans-serif; text-transform:none }
+.biff .guide p { margin:.5em 0; max-width:46em }
+.biff .guide ul { display:grid; grid-template-columns:1fr 1fr; gap:.5em .7em; width:100%; max-width:860px; margin:0; padding:0; list-style:none; text-align:left }
+.biff .guide li { padding:.55em .8em; background:var(--nrl-panel); border-radius:10px }
+.biff .guide li b { display:block; color:var(--cyan); font:700 1.15em/1.25 oswald, sans-serif; letter-spacing:.03em; text-transform:uppercase }
+.biff .guide kbd { padding:0 .4em; color:var(--nrl-text-2); font:700 .8em/1.4 'JetBrains Mono', monospace; border:1px solid; border-radius:4px }
+.biff .guide button { flex:none; margin:.2em 0 auto }
+.biff .stakes { position:absolute; left:50%; top:25.6%; transform:translate(-50%); width:max-content; max-width:37vw; margin:0; padding:.25em .4em; background:var(--ink); border-radius:6px; font-size:clamp(11px, 3.5vh, 26px); line-height:1.25; text-align:center }
+.biff .stakes b { display:block; color:var(--gold) }
+.biff .help { position:absolute; top:max(4vh, env(safe-area-inset-top)); left:var(--side); width:clamp(44px, 10vh, 64px); aspect-ratio:1; background:#0b1220e8; border:1px solid #ffffff55; border-radius:12px; font-size:clamp(24px, 6vh, 35px) }
+@media (pointer: coarse) { .biff .guide kbd { display:none } }
 .biff * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
 .biff { --ink: var(--nrl-ink); --paper: var(--nrl-text); --gold: #ffcf34; --cyan: #55e9e4; --red: #ff7769; --unit: min(1vh, .62vw); --side: max(2.5vw, env(safe-area-inset-left), env(safe-area-inset-right)); --foot: max(4vh, env(safe-area-inset-bottom)) }
 .biff { margin: 0; background: var(--ink); color: var(--paper); font: 700 18px/1.1 oswald, Impact, sans-serif; text-transform: uppercase; overflow: hidden; overscroll-behavior: none }
@@ -18,6 +27,7 @@ dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; 
 .biff button { border: 0; font: inherit; text-transform: uppercase; color: inherit; padding: 0; cursor: pointer; background: none; outline-offset: 3px; -webkit-appearance: none }
 .biff button:active { filter: brightness(1.2); translate: 0 2px }
 .biff h1, .biff .verdict, .biff .feedback { position: absolute; top: 4%; left: 50%; margin: 0; color: var(--paper); font: 400 calc(24 * var(--unit))/.96 'Archivo Black', sans-serif; letter-spacing: -.055em; transform: translateX(-50%) skew(-9deg) rotate(-4deg); -webkit-text-stroke: .08em var(--ink); paint-order: stroke fill; text-shadow: 0 .055em var(--nrl-accent), 0 .105em var(--ink), -.025em .085em var(--ink), .025em .085em var(--ink); white-space: nowrap }
+.biff h1 { font-size:calc(21 * var(--unit)) }
 .biff h1 span { color: var(--nrl-accent); text-shadow: 0 .09em var(--ink) }
 .biff h1:before, .biff h1:after { content: ''; position: absolute; width: .43em; height: .45em; left: -.55em; top: .27em; background: var(--nrl-accent); clip-path: polygon(0 0,100% 46%,53% 46%,100% 100%,0 45%,43% 45%); transform: rotate(-9deg) }
 .biff h1:after { left: auto; right: -.55em; transform: scaleX(-1) rotate(-9deg) }
@@ -75,6 +85,7 @@ dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; 
 .biff .pick.rival { right: 4% }
 .biff h1 { top: max(4.5%, env(safe-area-inset-top)); font-size: min(19vw, 10vh); pointer-events: none }
 .biff h1:before, .biff h1:after { display: none }
+.biff .stakes { top: auto; bottom: max(2%, env(safe-area-inset-bottom)); max-width: 92vw; font-size: min(2.6vh, 3.4vw) }
 .biff .pick canvas { width: min(7vh, 40%) }
 .biff footer { bottom: 12% }
 .biff .actions button { width: min(25vw, 128px); font-size: 5.5vw }
@@ -95,4 +106,9 @@ dialog.biff { position:fixed; inset:0; width:100%; height:100%; max-width:none; 
 .biff footer { bottom: max(4vh, env(safe-area-inset-bottom)) }
 .biff .primary, .biff [data-hb-skip] { font-size: 21px; padding-block: .28em .36em }
 .biff .feedback { top: 22% }
+}
+@media (max-height: 440px) {
+.biff .guide p { margin: .25em 0 }
+.biff .guide ul { gap: .35em .7em }
+.biff .guide li { padding: .35em .8em }
 }

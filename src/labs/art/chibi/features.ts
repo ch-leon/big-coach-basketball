@@ -1,9 +1,34 @@
 import type { Facing } from '../../../art/prototype/player';
 import type { ChibiLook } from './identity';
-import { dye, mix, tools, type Colour, type PixelBuffer } from './ink';
+import { newCut } from './cuts';
+import { dye, mix, tools, type Colour, type PixelBuffer, type Ramp } from './ink';
 
 export function capColours(a: ChibiLook) {
   return a.headwear?.kind === 'cap' ? dye(a.headwear.color) : undefined;
+}
+
+/** A stripe over the crown, or a whole back half in the second colour. The rim is painted next. */
+export function capPattern(b: PixelBuffer, a: ChibiLook, [edge, shade, colour, , bright]: Ramp, rear: boolean) {
+  const { f, g, l } = tools(b);
+  if (a.capPanel === 'stripe') {
+    if (rear) {
+      g(colour, edge, 23, 23, 32, 23, 33, 51, 24, 52);
+      l(bright, 25, 25, 25, 40);
+    } else {
+      g(colour, edge, 27, 18, 27, 5, 34, 5, 37, 17);
+      l(bright, 29, 7, 29, 15);
+    }
+  } else if (a.capPanel === 'halves') {
+    if (rear) {
+      g(shade, edge, 5, 29, 16, 24, 28, 23, 28, 53, 20, 53, 11, 50, 6, 43);
+      f(colour, 7, 30, 17, 26, 26, 25, 26, 48, 18, 50, 11, 46);
+      l(bright, 9, 31, 17, 28, 24, 27);
+    } else {
+      g(shade, edge, 5, 22, 7, 13, 13, 8, 21, 6, 23, 18, 14, 20);
+      f(colour, 8, 19, 10, 13, 15, 10, 20, 9, 20, 17);
+      l(bright, 10, 15, 14, 11, 19, 10);
+    }
+  }
 }
 
 // Jaw width at the cheeks and corners, and the chin's baseline shift.
@@ -125,7 +150,7 @@ export function finishHead(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Faci
   const { g, f, l } = tools(b);
   const rear = facing === 'back';
   const side = facing === 'side';
-  if (a.head === 'braids') {
+  if (a.head === 'braids' && !newCut(a)) {
     if (!rear) {
       // One short tied end at the temple. This is separate from a cloth band.
       g(c.hair[1], c.hair[0], 4, 22, 10, 20, 10, 28, 7, 33, 4, 34, 3, 31);
@@ -143,7 +168,7 @@ export function finishHead(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Faci
       }
     }
   }
-  if (a.head === 'ponytail' && a.hairTie !== undefined) {
+  if (a.head === 'ponytail' && a.hairTie !== undefined && !newCut(a)) {
     const tie = dye(a.hairTie);
     if (rear) {
       g(tie[2], tie[0], 11, 34, 19, 36, 18, 40, 10, 38);
@@ -163,6 +188,7 @@ export function finishHead(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Faci
     f(colour, 5, 28, 17, 25, 34, 24, 48, 26, 53, 29, 52, 29 + ht, 47, 27 + ht, 33, 26 + ht, 17, 28 + ht, 6, 30 + ht);
     l(light, 8, 28, 18, 25, 33, 24, 47, 26, 51, 28);
     l(bright, 18, 26, 26, 25);
+    if (a.bandStripe) l(0xfff6df, 6, 31, 17, 28, 33, 27, 48, 29, 52, 31);
     if (pad) l(shade, 38, 24, 36, 28);
     else l(shade, 14, 32, 28, 30, 39, 30, 49, 32);
   } else {
@@ -194,6 +220,7 @@ export function finishHead(b: PixelBuffer, a: ChibiLook, c: Colour, facing: Faci
     f(colour, 5, 26 + dip, 16, 21 + dip, 32, 18, 47, 18, 51, 20, 52, 20 + ht, 45, 19 + ht, 32, 19 + ht, 19, 22 + ht, 6, 29 + dip + ht);
     l(light, 7, 26 + dip, 19, 20 + dip, 32, 18, 46, 18, 51, 20);
     l(bright, 27, 20, 36, 18, 41, 18);
+    if (a.bandStripe) l(0xfff6df, 6, 29 + dip, 19, 23 + dip, 32, 20, 46, 20, 51, 22);
     if (pad) l(shade, 38, 18, 36, 21);
     else l(shade, 10, 31 + dip, 20, 26 + dip, 32, 23, 44, 23, 51, 24);
   }

@@ -1,4 +1,4 @@
-// Shared body rig for the 16×28 grounds sprites. All poses keep a planted shoe
+// Shared body rig for the 16×32 grounds sprites. All poses keep a planted shoe
 // on the same contact row. Only the upper body rises during a passing step.
 import { PixelBuffer, mix, shade, type Palette } from '../pixel';
 import type { Kit } from '../match/kit';
@@ -8,9 +8,11 @@ export const CHAR_DIRS = ['n', 'e', 's', 'w'] as const;
 export type CharDir = (typeof CHAR_DIRS)[number];
 export const CHAR_WALK_FRAMES = 4;
 export const CHAR_W = 16;
-export const CHAR_H = 28;
+export const CHAR_H = 32;
 /** Outline row under the planted shoes. */
-export const CHAR_FOOT_Y = 24;
+export const CHAR_FOOT_Y = 28;
+/** The collar: every head's last row sits here on a standing figure. */
+const CHIN_Y = 17;
 
 export type FigureFrame = number | null | 'blink' | 'work';
 
@@ -139,6 +141,14 @@ function staffProp(buf: PixelBuffer, role: FigureLook['role'], y: number, work: 
   }
 }
 
+/** Copy a head's pixels whole: they are all opaque, and every walk frame takes one. */
+function drawHead(buf: PixelBuffer, head: PixelBuffer, top: number): void {
+  const from = new Uint32Array(head.data.buffer);
+  const to = new Uint32Array(buf.data.buffer);
+  const start = top * CHAR_W;
+  for (let i = 0; i < from.length; i++) if (from[i]) to[start + i] = from[i]!;
+}
+
 export function figureFrame(look: FigureLook, dir: CharDir, frame: FigureFrame, head: PixelBuffer): PixelBuffer {
   const buf = new PixelBuffer(CHAR_W, CHAR_H);
   const pose = typeof frame === 'number' ? ((frame % CHAR_WALK_FRAMES) + CHAR_WALK_FRAMES) % CHAR_WALK_FRAMES : -1;
@@ -146,7 +156,7 @@ export function figureFrame(look: FigureLook, dir: CharDir, frame: FigureFrame, 
   const work = frame === 'work';
   const bob = passing ? -1 : 0;
   const swing = pose === 0 || pose === 3 ? 1 : pose === 1 || pose === 2 ? -1 : 0;
-  const hipY = 17 + bob;
+  const hipY = 21 + bob;
   const foot = CHAR_FOOT_Y - 1;
 
   // Far foot plants on the first contact. Near foot plants on the opposite
@@ -160,15 +170,16 @@ export function figureFrame(look: FigureLook, dir: CharDir, frame: FigureFrame, 
   if (activeHands) {
     const armShade = shade(look.skin, 0.82);
     buf.sprite(['s..........s', 'ss........ss', '.ss......ss.', '..hh....hh..', '...hh..hh...'],
-      { s: armShade, h: look.shirt }, 2, 9);
+      { s: armShade, h: look.shirt }, 2, 13);
   } else {
-    arm(buf, look, 2, 13 + bob - swing, -1, true);
+    arm(buf, look, 2, 17 + bob - swing, -1, true);
   }
-  torso(buf, look, 12 + bob, facesCamera(dir));
-  if (!activeHands) arm(buf, look, 11, 13 + bob + swing, 1, false);
-  staffProp(buf, look.role, 12 + bob, work);
-  buf.blit(head, 0, bob);
+  torso(buf, look, 16 + bob, facesCamera(dir));
+  if (!activeHands) arm(buf, look, 11, 17 + bob + swing, 1, false);
+  staffProp(buf, look.role, 16 + bob, work);
   buf.outline(OUTLINE);
+  // The head art carries its own outline, as it does in a match.
+  drawHead(buf, head, CHIN_Y - head.h + bob);
 
   // Ground shadow uses the same anchor in every direction and pose.
   buf.fillRect(4, CHAR_FOOT_Y + 1, 8, 1, 0x162621, 0.27);

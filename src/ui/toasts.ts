@@ -417,7 +417,8 @@ export function initToasts(root: HTMLElement, opts: { advancing?: () => boolean;
     setLane('dock', g.left === null ? '' : `left: ${g.left}px; width: ${g.width}px; transform: none; justify-content: flex-start;`);
     const toastRect = shown?.getBoundingClientRect();
     const toastH = toastRect?.height ?? 0;
-    // Bottom action bars can't scroll around the toast. Lift those sheets as we do for the install hint.
+    // Bottom action bars can't scroll around the toast. Lift those sheets as we do for the install hint
+    // (Recruit is one while its sign bar is up, #1747).
     const needsLift = activeScreen()?.hasAttribute('data-screen-action-bar') || long;
     setLift(needsLift ? toastLiftPx(toastH) : 0);
     reserve(toastRect, g.top - toastH);

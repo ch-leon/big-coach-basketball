@@ -13,15 +13,20 @@ import type { PlayerSnap, Side, Snapshot } from '../core/snapshot';
 import type { LivePlayerAction } from '../../art/match/livePlayer';
 import { hashString } from '../../art/match/kit';
 import { NINES } from '../league/rules';
+import type { Frame } from './kickLayer';
 
 /** The tunnel: off the near touchline on halfway, behind the benches (officials.ts). Each side heads for its own half of it. */
 export const TUNNEL = { x: FIELD_LENGTH / 2, y: FIELD_WIDTH + 6, sideM: 3 } as const;
 /** Walking pace off the field, metres a tick (2.4 m/s). */
 export const WALK_M = 0.12;
 /** Full time: ticks of celebration or dejection on the spot before they walk; when they start to fade, and are gone. */
-export const FT_REACT = 24;
-export const FT_FADE = 100;
-export const FT_GONE = 140;
+export const FT_REACT = 60;
+export const FT_FADE = 136;
+export const FT_GONE = 176;
+/** Ticks of the reactions the full-time card waits for (`fullTimeBeat`). Well inside them: a slow device's frame clock runs ahead of the real time the card keeps. */
+export const FT_BEAT = 40;
+/** The card never opens sooner than this after a watched whistle (real ms), however fast the match was playing. */
+export const FT_BEAT_MIN_MS = 500;
 /** Half-time: they walk from the whistle and are gone by the end of the sim's break; this many ticks of fade. */
 export const HT_FADE = 20;
 /** The huddle before golden point: ticks to gather, its radius and how far (m) a man is drawn from where the sim has him. */
@@ -40,6 +45,95 @@ export const CAPTAIN_SLOT = 5;
 const STEP_TICKS = 1.6;
 const NOD_TICKS = 8;
 
+/** How far (screen px in the middle of a man) the whistle's frame keeps clear: the score bug above, and the edges. */
+const WHISTLE_MARGIN = { top: 110, bottom: 24, side: 40 } as const;
+/** More than this many of a side in shot adds nothing: enough to read as winners, and as losers. */
+const WHISTLE_WINNERS = 5;
+const WHISTLE_LOSERS = 3;
+
+/**
+ * Where the camera stands for the reactions, and whether both sides are in it. The ball
+ * is often nowhere near them: after a late conversion only the beaten side is under the posts. Of the
+ * frames round the men it takes the one with the most winners and some of the losers in it (after
+ * a draw, the most men), the nearest to the ball when they are level. `view` is in world px.
+ */
+function whistleSpot(s: Snapshot, world: (p: { x: number; y: number }) => { x: number; y: number }, view: { width: number; height: number }, density: number, zoom: number): { x: number; y: number; both: boolean } | null {
+  const score = s.score ?? { home: 0, away: 0 };
+  const winner: Side | null = score.home === score.away ? null : score.home > score.away ? 'home' : 'away';
+  const men = s.players.filter((p) => !p.binned && !p.absent).map((p) => ({ ...world(p), won: p.side === winner }));
+  const ball = world(s.ball);
+  const px = density / zoom;
+  const shift = (WHISTLE_MARGIN.top - WHISTLE_MARGIN.bottom) / 2 * px;
+  const halfW = view.width / 2 - WHISTLE_MARGIN.side * px;
+  const halfH = view.height / 2 - (WHISTLE_MARGIN.top + WHISTLE_MARGIN.bottom) / 2 * px;
+  const inShot = (c: { x: number; y: number }) => men.filter((m) => Math.abs(m.x - c.x) <= halfW && Math.abs(m.y - c.y) <= halfH);
+  let best: { x: number; y: number; both: boolean; value: number; far: number } | null = null;
+  // Every man, and halfway between every two: two groups at the edges of one frame are only found from between them.
+  for (const [i, m] of men.entries()) for (const n of men.slice(i)) {
+    const spot = { x: (m.x + n.x) / 2, y: (m.y + n.y) / 2 };
+    const held = inShot(spot);
+    if (!held.length) continue;
+    // Centred on the men it holds, if that loses none of them.
+    const mid = {
+      x: (Math.min(...held.map((h) => h.x)) + Math.max(...held.map((h) => h.x))) / 2,
+      y: (Math.min(...held.map((h) => h.y)) + Math.max(...held.map((h) => h.y))) / 2,
+    };
+    for (const c of [spot, mid]) {
+      const shot = inShot(c);
+      const won = shot.filter((h) => h.won).length;
+      const value = winner ? 2 * Math.min(WHISTLE_WINNERS, won) + 2 * Math.min(WHISTLE_LOSERS, shot.length - won) : shot.length;
+      const far = Math.hypot(c.x - ball.x, c.y - ball.y);
+      if (!best || value > best.value || (value === best.value && far < best.far)) best = { x: c.x, y: c.y - shift, both: !winner || (won >= 3 && shot.length - won >= 2), value, far };
+    }
+  }
+  return best;
+}
+
+/**
+ * The camera on the reactions at full time (#1728), or null with nobody to show. `view` and the zooms
+ * are canvas px, `density` to a CSS px. At the match's own zoom it nearly always holds both sides; when
+ * they are too far apart (a conversion on the siren) it stands one step further out, as for a kick.
+ */
+export function whistleFrame(s: Snapshot, world: (p: { x: number; y: number }) => { x: number; y: number }, view: { width: number; height: number }, zoom: number, density: number): Frame | null {
+  const at = (z: number): (Frame & { both: boolean }) | null => {
+    const spot = whistleSpot(s, world, { width: view.width / z, height: view.height / z }, density, z);
+    return spot && { cx: spot.x, cy: spot.y, zoom: z, both: spot.both };
+  };
+  const near = at(zoom);
+  const out = near && !near.both && zoom - 1 >= Math.round(density) ? at(zoom - 1) : null;
+  const pick = out?.both ? out : near;
+  return pick && { cx: pick.cx, cy: pick.cy, zoom: pick.zoom };
+}
+
+/** Real ms the full-time card leaves the pitch in view at this playing speed (#1728): the reactions, two seconds at ×1. */
+export function fullTimeBeat(speed: number): number {
+  return Math.max(FT_BEAT_MIN_MS, FT_BEAT * TICK_MS / Math.max(1, speed));
+}
+
+/**
+ * The whistle's picture when the last snapshot is not one to react in: a match finished off screen (Skip
+ * in the Worker), or a man left holding the ball. The men are where that snapshot has them, on their feet,
+ * the ball on the ground, at full time with the final score. Nothing of the play they were
+ * in is left on them, so nobody celebrates mid-tackle.
+ */
+export function whistlePicture(s: Snapshot, score: Record<Side, number>): Snapshot {
+  return {
+    tick: s.tick, label: '', events: [], score: { ...score },
+    ...(s.clock ? { clock: { ...s.clock, finished: true } } : {}),
+    ...(s.touchJudges ? { touchJudges: s.touchJudges } : {}),
+    phase: { kind: 'full-time', since: s.tick, ...(s.phase?.golden ? { golden: true } : {}) },
+    ball: { x: s.ball.x, y: s.ball.y, lift: 0, holder: null },
+    players: s.players.map((p) => ({
+      side: p.side, slot: p.slot, x: p.x, y: p.y, pose: 'idle', headX: p.headX, speed: 0,
+      ...(p.headY !== undefined ? { headY: p.headY } : {}),
+      ...(p.who !== undefined ? { who: p.who } : {}),
+      ...(p.odometer !== undefined ? { odometer: p.odometer } : {}),
+      ...(p.binned ? { binned: true } : {}),
+      ...(p.absent ? { absent: true } : {}),
+    })),
+  };
+}
+
 export interface BreakMan {
   side: Side; slot: number;
   /** Field-metre offset from where the sim has him, and how opaque he is drawn (0..1). */
@@ -49,12 +143,13 @@ export interface BreakMan {
   /** Walking: the field direction he is going (for his facing on screen). */
   toward?: { x: number; y: number };
 }
-export interface BreakScene { kind: 'walk-off' | 'huddle' | 'walk-on' | 'spread'; men: BreakMan[] }
+/** `run-on`: the sides running out for a half (runOn.ts), which no snapshot asks for by itself. */
+export interface BreakScene { kind: 'walk-off' | 'huddle' | 'walk-on' | 'spread' | 'run-on'; men: BreakMan[] }
 
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
 /** Has this snapshot a break picture: the whistle's phase, or the first ticks of the kick-off after one. */
-export function breakKind(s: Snapshot): BreakScene['kind'] | null {
+export function breakKind(s: Snapshot): Exclude<BreakScene['kind'], 'run-on'> | null {
   const ph = s.phase;
   if (!ph) return null;
   if (ph.kind === 'full-time') return 'walk-off';

@@ -612,13 +612,15 @@ export function applyEffects(state: GameState, effects: readonly EventEffect[], 
       case 'playerMorale': updateSubject((p) => ({ ...p, morale: clampMorale(p.morale + e.amount) })); break;
       case 'playerWage': updateSubject((p) => ({ ...p, wage: Math.round(p.wage * (1 + e.pct)) })); break;
       case 'trainingXp': s = { ...s, squad:s.squad.map(trainingSession(s,e)) }; break;
-      case 'playerTrait':
-        failed ??= lessonConflict(s,ctx.subjectId,e.trait) ?? curfewTraitConflict(s,ctx.subjectId,e.trait);
-        if (failed) break;
+      case 'playerTrait': {
+        // Only this trait's own conflict skips it; an earlier failure in the choice does not.
+        const conflict = lessonConflict(s,ctx.subjectId,e.trait) ?? curfewTraitConflict(s,ctx.subjectId,e.trait);
+        if (conflict) { failed ??= conflict; break; }
         updateSubject((p) => ({
           ...p, traits: withTrait(p.traits, e.trait, Math.min(3, traitLevel(p.traits, e.trait) + 1) as TraitLevel),
         }));
         break;
+      }
       case 'signSubject': {
         if (ctx.fee === undefined) { failed = 'the offer has no quoted transfer fee'; break; }
         const r = signRivalPlayer(s, ctx.rivalId, ctx.subjectId, ctx.fee);

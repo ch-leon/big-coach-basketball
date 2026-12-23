@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, closeWeekSummary, confirmStartingLeague, IPHONE_UA, log, openNav, pictureProblems, reachProblems, setupStep } from '../common.mjs';
 
 // Landscape phones only: upright phones stay on the rotate screen (#690), so the catalogues open from the nav.
 const SIZES = [[844, 390], [667, 375]];
@@ -113,6 +113,7 @@ export async function runClubOfferCards(browser) {
           const tag = `${name}-${width}x${height}-${size}`;
           await page.evaluate(() => document.fonts.ready);
           const fit = await reachProblems(page, screen, [`${screen} ${action}`]);
+          if (name === 'outreach') fit.push(...await pictureProblems(page, screen));
           const layout = await page.locator(screen).evaluate((sheet, action) => {
             const problems = [];
             const grid = sheet.querySelector('.nrl-club-offers-grid');

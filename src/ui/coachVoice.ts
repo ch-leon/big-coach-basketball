@@ -1,5 +1,5 @@
 // The same speaker in the existing channels; presentation only, never saved.
-import { coachFaceDataUrl } from '../art/coachFace';
+import { coachFaceDataUrl, type CoachMood } from '../art/coachFace';
 import { el } from './dom';
 import type { WeekSummary } from './weekSummary';
 
@@ -16,13 +16,26 @@ export const SUMMARY_REMARKS = {
 } as const;
 
 /** A heavy loss costs at least as much as all the week's income (minimum $5k). */
+export function summaryRemarkKey(v: WeekSummary): keyof typeof SUMMARY_REMARKS {
+  if (v.net <= -Math.max(5_000, v.moneyIn)) return 'loss';
+  if (v.injuries.length) return 'injury';
+  if (v.board.mood === 'worried') return 'worried';
+  if (v.board.mood === 'watching') return 'watching';
+  return v.net > 0 ? 'good' : 'quiet';
+}
+
 export function summaryRemark(v: WeekSummary): string {
-  if (v.net <= -Math.max(5_000, v.moneyIn)) return SUMMARY_REMARKS.loss;
-  if (v.injuries.length) return SUMMARY_REMARKS.injury;
-  if (v.board.mood === 'worried') return SUMMARY_REMARKS.worried;
-  if (v.board.mood === 'watching') return SUMMARY_REMARKS.watching;
-  if (v.net > 0) return SUMMARY_REMARKS.good;
-  return SUMMARY_REMARKS.quiet;
+  return SUMMARY_REMARKS[summaryRemarkKey(v)];
+}
+
+/** His face for each remark (#1726). */
+export const SUMMARY_MOODS: Readonly<Record<keyof typeof SUMMARY_REMARKS, CoachMood>> = {
+  loss: 'worried', injury: 'worried', worried: 'worried', watching: 'straight', good: 'pleased', quiet: 'straight',
+};
+
+/** His face for a News line: glad of a win, worried by a real problem. */
+export function newsMood(kind: 'info' | 'success' | 'danger'): CoachMood {
+  return kind === 'success' ? 'pleased' : kind === 'danger' ? 'worried' : 'straight';
 }
 
 export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
@@ -55,11 +68,19 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   baliHangover: 'They asked if the receipt was itemised. I reckon they\'ve seen the video twice.',
 };
 
+/** His face for a card (#1726). He says the rest of them with a straight one. */
+export const EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
+  billboardSponsor: 'pleased', fanDay: 'pleased', veteranMentor: 'pleased', merchDeal: 'pleased',
+  councilClinics: 'pleased', shortsSponsor: 'pleased', foodTruck: 'pleased',
+  homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',
+  sponsorJitters: 'worried', captainFuming: 'worried', missedCurfew: 'worried', baliTrip: 'worried', baliHangover: 'worried',
+};
+
 /** Compact enough for a tutorial bar, with the role available to assistive tools. */
-export function coachLine(text: string, opts: { class?: string } = {}): HTMLElement {
+export function coachLine(text: string, opts: { class?: string; mood?: CoachMood | undefined } = {}): HTMLElement {
   ensureCoachStyles();
   return el('div', { class: `nrl-coach-line${opts.class ? ` ${opts.class}` : ''}`, attrs: { 'data-coach-line': '' } },
-    el('img', { class: 'nrl-coach-face', attrs: { src: coachFaceDataUrl(), alt: '', width: '32', height: '32' } }),
+    el('img', { class: 'nrl-coach-face', attrs: { src: coachFaceDataUrl(opts.mood), alt: '', width: '36', height: '39', 'data-mood': opts.mood ?? 'straight' } }),
     el('div', { class: 'nrl-coach-copy' },
       el('b', { class: 'nrl-coach-name', text: COACH_NAME, attrs: { title: COACH_ROLE } }),
       el('span', { class: 'nrl-coach-text', text })));
@@ -71,7 +92,9 @@ function ensureCoachStyles(): void {
   style.id = 'nrl-coach-styles';
   style.textContent = `
 .nrl-coach-line { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.8125rem; line-height: 1.3; }
-.nrl-coach-face { width: 32px; height: 32px; flex: 0 0 32px; image-rendering: pixelated; }
+/* Smoothed when it shrinks, as the players' faces are in a list. */
+.nrl-coach-face { width: 36px; height: 39px; flex: 0 0 36px; border-radius: 6px; image-rendering: auto; }
+@media (max-height: 340px) { .nrl-coach-face { width: 32px; height: 35px; flex-basis: 32px; } }
 .nrl-coach-copy { min-width: 0; overflow-wrap: anywhere; }
 .nrl-coach-name { color: var(--nrl-accent, #ff6b1a); margin-right: 0.5em; }
 .nrl-coach-text { color: var(--nrl-text-2, #c8cdd8); }
@@ -79,7 +102,7 @@ function ensureCoachStyles(): void {
 /* The existing summary body scrolls; its two actions stay outside that scroll. */
 .nrl-summary-modal .nrl-modal-scroll:has(.nrl-summary) { display: flex; flex-direction: column; overflow: hidden; }
 .nrl-summary { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.nrl-summary > h2, .nrl-summary > .nrl-coach-line, .nrl-summary > .nrl-decisions-actions { flex-shrink: 0; }
+.nrl-summary > .nrl-summary-head, .nrl-summary > .nrl-decisions-actions { flex-shrink: 0; }
 .nrl-summary > .nrl-coach-line { margin-bottom: 4px; }
 .nrl-summary-cols { min-height: 0; overflow-y: auto; }
 /* 956×330 (#610): the title and his line share a row, clear of the ✕. The 36px that frees is what an

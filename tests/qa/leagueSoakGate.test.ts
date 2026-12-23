@@ -7,12 +7,15 @@ import { expect, it } from 'vitest';
 
 function report(cardWeek = false) {
   return {
-    careerMode: 'league', cardWeek, pack: 'au', seasons: 2, seeds: 1,
+    careerMode: 'league', cardWeek, pack: 'au', seasons: 2, seeds: 1, climb: true,
     results: [{
       careerMode: 'league', cardWeek, pack: 'au', difficulty: 'normal', seed: 7919,
       persona: cardWeek ? 'min-maxer' : 'casual-weekly',
       saves: ['season-1-entry', 'season-1-complete', 'season-2-entry', 'season-2-complete'],
-      seasons: [{ season: 1, status: 'complete' }, { season: 2, status: 'complete' }],
+      seasons: [
+        { season: 1, status: 'complete', spending: [{ bought: [{ kind: 'signing' }] }] },
+        { season: 2, status: 'complete', spending: [{ bought: [{ kind: 'building' }] }] },
+      ],
       problems: [] as string[],
     }],
   };
@@ -64,10 +67,14 @@ it.each([
   ['dismissed career', (payload) => { payload.results[0]!.seasons[1]!.status = 'sacked'; }, '2 sacked'],
   ['missing endpoint', (payload) => { payload.results[0]!.seasons.pop(); }, '1 complete'],
   ['duplicate season', (payload) => { payload.results[0]!.seasons[1]!.season = 1; }, '1 complete, 1 complete'],
-  ['too many endpoints', (payload) => { payload.results[0]!.seasons.push({ season: 3, status: 'complete' }); }, '3 complete'],
+  ['too many endpoints', (payload) => { payload.results[0]!.seasons.push({ season: 3, status: 'complete', spending: [] }); }, '3 complete'],
   ['missing season-two admission', (payload) => { payload.results[0]!.saves.splice(2, 1); }, 'season-two admission'],
   ['missing problems list', (payload) => { Reflect.deleteProperty(payload.results[0]!, 'problems'); }, 'Missing career problems list'],
   ['reported problem', (payload) => { payload.results[0]!.problems.push('save refused'); }, 'save refused'],
+  // #1769: a career that never spends proves nothing about signings or buildings.
+  ['no climbing', (payload) => { payload.climb = false; }, 'climbing Standard'],
+  ['no signing', (payload) => { payload.results[0]!.seasons[0]!.spending = []; }, 'Saw 0 signings and 1 buildings'],
+  ['no building', (payload) => { payload.results[0]!.seasons[1]!.spending = []; }, 'Saw 1 signings and 0 buildings'],
 ] satisfies [string, (payload: ReturnType<typeof report>) => void, string][])('rejects %s', (_, change, message) => {
   const standard = report();
   change(standard);

@@ -630,11 +630,12 @@ async function play() {
   // plot aims the ghost; Build here / Move here commits (#395).
   const plots = [24, 13, 20, 9].map(x => ({ x, y: 13 }));
   const facility = (defId) => page.evaluate((id) => window.__nrlState().facilities.find(f => f.defId === id), defId);
-  /** Screen point over a plot or footprint centre, using the camera's current position. */
+  /** Bring a plot or footprint centre to the middle of the screen, clear of the HUD, and return the point to tap. */
   const groundAt = (x, y) => page.evaluate(([gx, gy]) => {
     const sc = window.__nrlGame.scene.getScene('Grounds');
     const cam = sc.cameras.main;
     const w = sc.cellToWorld(gx, gy);
+    cam.centerOn(w.x, w.y + 16);
     return [Math.round((w.x - cam.scrollX - cam.width / 2) * cam.zoom + cam.width / 2),
       Math.round((w.y + 16 - cam.scrollY - cam.height / 2) * cam.zoom + cam.height / 2)];
   }, [x, y]);

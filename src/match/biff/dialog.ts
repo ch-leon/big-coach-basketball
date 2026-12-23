@@ -1,11 +1,12 @@
 import { AudioEngine, type SfxName } from '../../fx/audio';
 import { drawBust } from '../../labs/art/chibi/portrait';
 import { makeRng } from '../../utils/rng';
-import { showLandscapeDialog } from '../../ui/orientation';
+import { ROTATE_ON_CLASS, showLandscapeDialog } from '../../ui/orientation';
 import { hashString } from '../../art/match/kit';
+import { BIFF_GUIDE_KEY } from '../../core/storageKeys';
 import type { ScuffleWinner } from '../league/scuffle';
 import { attack, blocking, chargeTime, step, type Move } from './fight';
-import { bout, type Fixture } from './fixture';
+import { bout, spark, type Fixture } from './fixture';
 import { pitch } from './pitch';
 import styles from './dialog.css?inline';
 
@@ -18,6 +19,15 @@ export interface BiffHandle { close: () => void }
 type Mode = 'intro' | 'ready' | 'fight' | 'ending' | 'result';
 interface Touch { id:number; x:number; y:number; tugged:boolean }
 
+function guideSeen() {
+  try { return localStorage.getItem(BIFF_GUIDE_KEY) === '1'; }
+  catch { return false; }
+}
+function rememberGuide() {
+  try { localStorage.setItem(BIFF_GUIDE_KEY, '1'); }
+  catch { /* The controls show again next time. */ }
+}
+
 export function showBiff(opts: Options): BiffHandle {
   const {prompt} = opts;
   const {fight, kits, winner, result} = bout(opts);
@@ -29,6 +39,8 @@ export function showBiff(opts: Options): BiffHandle {
     <canvas class="ground" aria-hidden="true"></canvas>
     <section class="intro">
       <h1>BIFF<span>!</span></h1>
+      <button class="help" data-biff-help aria-label="How to fight">?</button>
+      <p class="stakes"><b></b><span>Win it and your side lifts. Both get binned.</span></p>
       <article class="pick player"><span class="tag">You</span><canvas></canvas><b></b><small></small></article>
       <article class="pick rival"><span class="tag">Rival</span><canvas></canvas><b></b><small></small></article>
       <footer><button data-hb-skip>Skip</button><button class="primary" data-hb-start>Square up ▸</button></footer>
@@ -50,13 +62,17 @@ export function showBiff(opts: Options): BiffHandle {
       <h2 class="verdict"></h2><div class="outcome" role="status"></div>
       <footer><button class="primary" data-hb-continue>Back to footy ▸</button></footer>
     </section>
-    <section class="pause" hidden>
-      <h2>Time off</h2>
-      <p>Break their balance or lead after 10 seconds. Rest to refill the yellow bar.</p>
-      <p>Lean back to dodge. Swipe down to tug their jersey. Block late for a counter.</p>
-      <p>Tap Punch to jab. Hold and release for a heavy swing.</p>
-      <p class="keys">A/D lean · S tug · J punch · K block</p>
-      <button class="primary">Resume</button>
+    <section class="guide" aria-labelledby="biff-guide" hidden>
+      <h2 id="biff-guide"></h2>
+      <p>Watch for the call above your rival’s head. That’s your cue.</p>
+      <ul>
+        <li><b>Block <kbd>K</kbd></b> Hold it just before it lands. On “Open!” punch back.</li>
+        <li><b>Lean back <kbd>A</kbd></b> Drag left to dodge a swing. On “Open!” punch back.</li>
+        <li><b>Punch <kbd>J</kbd></b> Tap to jab. Hold and let go for a heavy.</li>
+        <li><b>Tug <kbd>S</kbd></b> Swipe down to drag them out of a block.</li>
+      </ul>
+      <p>Mashing drains the yellow bar. Rest to refill it. Be in front after ten seconds, or put them on the deck.</p>
+      <button class="primary" data-biff-guide></button>
     </section>`;
   const css = document.createElement('style');
   css.textContent = styles;
@@ -65,6 +81,10 @@ export function showBiff(opts: Options): BiffHandle {
   const start = ring.querySelector<HTMLButtonElement>('[data-hb-start]')!;
   const skip = ring.querySelector<HTMLButtonElement>('[data-hb-skip]')!;
   const back = ring.querySelector<HTMLButtonElement>('[data-hb-continue]')!;
+  const help = ring.querySelector<HTMLButtonElement>('[data-biff-help]')!;
+  const guide = get('guide');
+  const guideDone = ring.querySelector<HTMLButtonElement>('[data-biff-guide]')!;
+  get('stakes b').textContent = spark(prompt, opts.side);
   const meters = ['player','rival'].map((id,i) => {
     const p = i ? fight.cpu : fight.you;
     const card = get('pick.' + id);
@@ -82,7 +102,15 @@ export function showBiff(opts: Options): BiffHandle {
     return {balance:meter.querySelector('i')!, legs:meter.querySelector<HTMLElement>('.legs i')!};
   });
   document.body.append(ring);
-  ring.oncancel = e => { e.preventDefault(); pause(!paused); };
+  ring.oncancel = e => {
+    e.preventDefault();
+    if (mode === 'intro') { if (!guide.hidden) closeGuide(guideOpener); }
+    else pause(!paused);
+  };
+  // Chromium closes a dialog on a second Escape whatever oncancel says. Without this the match would wait for good.
+  ring.onclose = () => {
+    if (!closed && !document.documentElement.classList.contains(ROTATE_ON_CLASS)) ring.showModal();
+  };
   ring.oncontextmenu = e => e.preventDefault();
   let mode:Mode = 'intro';
   let paused = false, closed = false;
@@ -122,31 +150,60 @@ export function showBiff(opts: Options): BiffHandle {
     message = text;
     messageTime = seconds;
   }
+  // The guide's button opens where Square up was, so a double tap would go straight through it.
+  let guideMoved = -Infinity;
+  let guideOpener:HTMLElement = start;
+  const settled = () => performance.now() - guideMoved > 350;
+  function openGuide(title:string, label:string, done:() => void) {
+    guideMoved = performance.now();
+    guide.querySelector('h2')!.textContent = title;
+    guideDone.textContent = label;
+    guideDone.onclick = () => { if (settled()) done(); };
+    guide.hidden = false;
+    get('intro').inert = get('match').inert = true;
+    guide.scrollTop = 0;
+    guideDone.focus({preventScroll:true});
+  }
+  function closeGuide(focus:HTMLElement) {
+    guideMoved = performance.now();
+    guide.hidden = true;
+    get('intro').inert = get('match').inert = false;
+    focus.focus();
+  }
   function pause(value:boolean) {
     if (!ring.open || (mode !== 'fight' && mode !== 'ready')) return;
     paused = value;
     resetInput();
-    get('pause').hidden = !value;
-    get('match').inert = value;
-    if (value) get('pause button').focus();
-    else get('clock').focus();
+    if (value) openGuide('Time off', 'Resume', () => pause(false));
+    else closeGuide(get('clock'));
   }
   function autoPause() { pause(true); }
   function visibility() { if (document.hidden) autoPause(); }
   window.addEventListener('blur', autoPause);
   document.addEventListener('visibilitychange', visibility);
   get('clock').onclick = () => pause(true);
-  get('pause button').onclick = () => pause(false);
-  start.onclick = () => {
+  function begin() {
     if (mode !== 'intro' || !ring.open) return;
     unlock();
     elapsed = 0;
     setMode('ready');
     renderHUD();
-    get('clock').focus();
+    closeGuide(get('clock'));
+  }
+  help.onclick = () => {
+    if (mode !== 'intro' || !ring.open || !settled()) return;
+    guideOpener = help;
+    openGuide('How to fight', 'Got it', () => { rememberGuide(); closeGuide(help); });
+  };
+  // BIFF is rare, so a coach's first one stops on the controls before the clock runs.
+  start.onclick = () => {
+    if (mode !== 'intro' || !ring.open || !settled()) return;
+    guideOpener = start;
+    if (guideSeen()) begin();
+    else openGuide('How to fight', 'Square up ▸', () => { rememberGuide(); begin(); });
   };
   skip.onclick = () => {
-    if (mode !== 'intro' || !ring.open) return;
+    if (mode !== 'intro' || !ring.open || !settled()) return;
     unlock();
     fight.result = result(prompt.automatic);
     finish(prompt.automatic);
@@ -277,7 +334,11 @@ export function showBiff(opts: Options): BiffHandle {
 
   ring.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.repeat) return;
+    if (e.repeat) {
+      // A held Enter must not press each button as it appears.
+      if (e.key === 'Enter') e.preventDefault();
+      return;
+    }
     const key = e.key.toLowerCase();
     if (!live()) return;
     keys.add(key);

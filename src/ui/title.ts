@@ -37,6 +37,7 @@ import { encodeCanvas } from '../art/portrait';
 import { PLAYER_ID } from '../systems/fixtures';
 import { BRAND, type Brand } from '../brand';
 import { COLOR_TOKENS as C } from './tokens';
+import { titleArt } from './titleArt';
 import { fillParentLine, fillWordmark } from './wordmark';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
 import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
@@ -122,6 +123,23 @@ ${MOTION_CSS}
   /* dom.ts's hover fills, under the names its sheet gives them (the title is up before that sheet). */
   --nrl-raised-hover: ${HOVER_FILL.raised}; --nrl-accent-hover: ${HOVER_FILL.accent}; }
 .nrl-title * { box-sizing: border-box; }
+/* The picture behind the title (#1723, src/scenes/titleScene.ts): a corner of the ground under lights, its foot
+   on the screen's foot and wide enough to cover, with the captain and his mates in front. New Club leaves the
+   players out, so the kit is the one to look at. The shade over it keeps the words readable. */
+.nrl-title { isolation: isolate; }
+.nrl-title-scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; container-type: size; opacity: 0; }
+.nrl-title-scene[data-ready] { opacity: 1; }
+.nrl-title-scene canvas { position: absolute; left: 0; bottom: 0; width: max(100cqw, calc(100cqh * 480 / 440)); image-rendering: pixelated; }
+.nrl-title-scene .nrl-title-team { z-index: 1; }
+.nrl-title-scene:not([data-view="slots"]) .nrl-title-team { display: none; }
+.nrl-title-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(5, 8, 16, 0.62), rgba(5, 8, 16, 0.48) 55%, rgba(5, 8, 16, 0.58)); }
+.nrl-title-scene[data-view="setup"]::after { background: rgba(5, 8, 16, 0.8); }
+/* Words straight on the picture: a step brighter, on their own dark edge. */
+.nrl-title-scene[data-ready] ~ .nrl-title-main :is(.nrl-title-parent, .nrl-title-label, .nrl-title-slottag, .nrl-title-swatch-why, .nrl-title-build),
+.nrl-title-scene[data-ready] ~ .nrl-title-build { color: ${C.text2}; }
+.nrl-title-scene[data-ready] ~ .nrl-title-main :is(h1, h2, .nrl-title-parent, .nrl-title-label, .nrl-title-slottag, .nrl-title-swatch-why, .nrl-title-btn-text, .nrl-title-veteran, .nrl-title-build),
+.nrl-title-scene[data-ready] ~ .nrl-title-build { text-shadow: 0 0 2px ${C.ink}, 0 0 4px ${C.ink}, 0 0 8px ${C.ink}; }
+@media (prefers-reduced-motion: no-preference) { .nrl-title-scene { transition: opacity var(--nrl-dur-sheet) var(--nrl-ease-out); } }
 /* Controls, as in the game's sheet (#604): no browser tap box, no long-press selection or callout, no double-tap zoom. */
 .nrl-title, .nrl-title * { -webkit-tap-highlight-color: transparent; }
 .nrl-title :is(button, label) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
@@ -579,6 +597,9 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
     style.textContent = commercialEnabled() ? TITLE_CSS + TITLE_COMMERCIAL_CSS : TITLE_CSS;
     overlay.appendChild(style);
 
+    // The picture behind it all (#1723) comes in once it is painted. Nothing here waits for it.
+    const scene = titleArt()?.(overlay);
+
     const main = mk('div', 'nrl-title-main');
     overlay.appendChild(main);
 
@@ -821,6 +842,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       const replay = !!finished || !!(previous?.replay && previous.answered) || (!previous && (waiting || !needsDemo()));
       const generation = ++slotScreenGeneration;
       const current = () => !settled && generation === slotScreenGeneration;
+      scene?.clear();
       showPrologueEntry({
         main, current,
         leave: () => { if (current()) showSlots(); },
@@ -851,6 +873,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       const side = mk('div', 'nrl-title-side');
       const slots = mk('div', 'nrl-title-slots');
       const primary = primarySlot(inspection);
+      scene?.slots(primary === undefined ? undefined : inspection.careers.get(primary));
       for (const s of inspection.summaries) slots.appendChild(slotCard(s, s.slot === primary, inspection.deleteTargets.get(s.slot) ?? null));
       side.appendChild(slots);
 
@@ -1335,6 +1358,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
           const back = previewArt(sample.look, newKit, sample.number, 'back');
           if (back) jerseyBack.setAttribute('src', back);
         }
+        scene?.setup([primary, secondary]);
         showNames();
       };
 
