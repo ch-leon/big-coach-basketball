@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applyPrologueMode, PROLOGUE_RESET_KEYS, prologueModeModel, prologueModeOn, resetPrologueAndPurchase, type PrologueModeDeps,
 } from '../../src/labs/prologueMode';
+import { FINALS_KEYS } from '../../src/prologue/finalsTrial';
 import { commercialEnabled, setDevPrologueModeStored, __setCommercial } from '../../src/commercial/flags';
 import { getEntitlementService, __resetEntitlementService } from '../../src/commercial/entitlements';
 import type { MatchProbe } from '../../src/labs/devCareer';
@@ -146,8 +147,8 @@ describe('Reset prologue & test purchase', () => {
     [COMMERCIAL_FIRST_RUN_KEY]: '{"slots":[]}', [DEVICE_ID_KEY]: 'abc', [DEV_PROLOGUE_MODE_KEY]: '1',
   };
 
-  it('removes exactly the prologue checkpoint, the stub tier and the entitlement cache', () => {
-    expect([...PROLOGUE_RESET_KEYS].sort()).toEqual([ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, PROLOGUE_KEY].sort());
+  it('removes exactly the prologue checkpoint, its finals club, the stub tier and the entitlement cache', () => {
+    expect([...PROLOGUE_RESET_KEYS].sort()).toEqual([ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, PROLOGUE_KEY, ...FINALS_KEYS].sort());
     const storage = stubLocalStorage({
       ...others, [PROLOGUE_KEY]: '{"step":3}', [ENTITLEMENTS_STUB_KEY]: 'standard', [ENTITLEMENTS_CACHE_KEY]: '{"tier":"standard"}',
     });

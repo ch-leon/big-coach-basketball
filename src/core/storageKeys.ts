@@ -79,6 +79,10 @@ export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';
 /** Grand Final Week is playable even with three full career slots. */
 export const PROLOGUE_KEY = 'nrl-sim-grand-final-week';
+/** The launch demo's finals club (#1321): its save, meta and live match, under this prefix so no career slot is touched. */
+export const FINALS_PREFIX = 'nrl-sim-finals:';
+/** Which attempt the finals club belongs to, written after the club itself. */
+export const FINALS_RUN_KEY = 'nrl-sim-finals:run';
 /**
  * Developer settings' "Prologue & free-trial mode" override on this device: `'1'` on, `'0'` off,
  * absent for the build's default (on for the dev site, off in local dev).

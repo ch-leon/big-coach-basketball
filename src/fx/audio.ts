@@ -1,3 +1,4 @@
+import { inFinalsTrial } from '../prologue/finalsTrial';
 import { changesRow } from '../ui/whatsNew';
 import { clubLoopOn } from '../systems/clubLoop';
 // src/fx/audio.ts — WebAudio-synthesised SFX and the match crowd. See BAK-200 (WU-13)
@@ -1334,9 +1335,9 @@ export function initAudioUi(): () => void {
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
         weekSummary.row,
-        label('Your save', 'nrl-settings-save-label'),
-        el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn),
-        importRow,
+        // The launch demo's club is not a career to take away or swap out (#1321).
+        ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
+          el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
         installRow, openAllRow, changesRow(), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.

@@ -29,10 +29,10 @@ export function showEnding(page:ProloguePage,run:Prologue) {
   const result = run.result!;
   const {won,scored,conceded} = result;
   const poster = nightPoster();
-  const score = el('div',{class:'gf-board-score'}, el('small',{text:'REDCLIFFE   /   SOUTHPORT'}),
+  const score = el('div',{class:'gf-board-score'}, el('small',{text:'REDCLIFFE   /   '+(result.opponent ?? 'Southport').toUpperCase()}),
     el('div',{text:scored+' – '+conceded}));
   poster.querySelector('.gf-poster-copy')!.replaceChildren(
-    el('div',{class:'gf-kicker',text:'Premier   /   Full time'}),score);
+    el('div',{class:'gf-kicker',text:result.semi ? 'Semi-final   /   Full time' : 'Premier   /   Full time'}),score);
   if (won) {
     poster.append(el('img',{class:'gf-cup',attrs:{src:encodeCanvas(drawPremierTrophy()),alt:'The premiership trophy'}}));
     for (let i=0; i<36; i++) {
@@ -58,7 +58,7 @@ export function showEnding(page:ProloguePage,run:Prologue) {
       el('div',{class:'gf-kicker',text:won ? 'Board objective met  /  Premiers' : 'Board objective failed  /  Sacked'}),
       el('h2',{text:won ? 'Redcliffe reign!' : 'Reapers axe coach'}),
     );
-    if (scored === conceded) story.append(el('p',{class:'gf-small',text:'Still level after golden point. Redcliffe take it as the higher seed.'}));
+    if (scored === conceded) story.append(el('p',{class:'gf-small',text:'Still level after golden point. ' + (won ? 'Redcliffe' : result.opponent ?? 'Southport') + ' take it as the higher seed.'}));
     if (result.centreTries) {
       const w = reapersWeek(run);
       story.append(el('p',{class:'gf-small',text:w.centre.name + (w.centre === w.junior ? ' scores on debut' : ' gets over the line') + ' in a Grand Final.'}));

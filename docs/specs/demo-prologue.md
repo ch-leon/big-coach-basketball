@@ -1,11 +1,58 @@
 # Grand Final Week
 
-[Launch demo #1321](https://github.com/ch-leon/nrl-sim/issues/1321) · Decision of 12 December 2026
+[Launch demo #1321](https://github.com/ch-leon/nrl-sim/issues/1321) · Decision of 12 December 2026, rescoped 20 December 2026
 
 A coach gets a week at the Redcliffe Reapers and a shot at a premiership. Decisions
 and incidents are guaranteed. The match result is earned. After the final Mick
 offers a Local licence. The player gets to see their own ground, build a facility
 and sign a player before the first paid week. The guided route aims for 8–12 minutes.
+
+## Two club weeks (#1321, 20 December 2026)
+
+The launch demo is now two real weeks at the Reapers: a semi-final and, if it is
+won, the grand final. New attempts play this. The five scripted days below stay
+only so a week saved by an older version can still be finished and claimed.
+
+| Slice | Status |
+| --- | --- |
+| 1. The club, the semi, the final, reload and replay | Built |
+| 2. One authored club event with a real effect, and BIFF at a valid moment | Open. Until then any event is an ordinary draw from the deck |
+| 3. The two new endings, Mick's new call, the offer only at career continuation | Open. Until then an attempt ends on the older board verdict and Mick call |
+
+**The club.** `finalsCareer.ts` builds an ordinary League career in season 3, Week
+24: the authored Reapers squad, nine buildings and a grandstand, two coaches,
+three set plays and two titles behind them. They host Toowoomba Thunder. The other
+semi is Southport against Woolloomooloo. The earlier rounds are authored scores
+that produce that ladder under the real rules. No finals score exists until it is
+played. The Reapers' old seat as a rival goes to a stand-in, the Wagga Wobblers,
+in this save only. Everything after that is the game's own: Squad, Matchday,
+Play Week, coach calls, the report, the gate and the weekly settlement.
+
+**Its own save.** The club lives under `FINALS_PREFIX` with its own writer lock, so
+no career slot, purchase or live match can be written by it. It is mirrored on iOS
+and cleared by Developer settings' reset. Export, import and Replay tutorial are
+hidden in it. Analytics and the demo gate are off in it, as in any namespace.
+
+**Where the coach is up to** is always read from that save's accepted fixtures
+(`finalsStage`), never stored twice, so a reload cannot apply a result again. The
+checkpoint is now version 2 and holds only the attempt's ID, name and last result.
+A mid-match reload resumes the same match.
+
+**Results.** Nothing forces either one. A win opens the final in Week 25. A lost
+semi stands: Play Week stops, and the title offers a free replay with the same club
+and a fresh match, or to leave it there and take Mick's call. There is no offer
+between the weeks. A first-time coach can still claim a Local club after replaying
+a semi or leaving a loss there; an owner's or repeat player's replay cannot.
+Whether a semi-final loser should reach the licence is **open** and settled with
+the endings in slice 3.
+
+**Prompts.** One line at a time above the dock points at Squad, then Matchday, then
+Play Week. It never blocks a screen.
+
+**Difficulty on 23 December 2026.** With the squad as it comes and the AI coach
+making the calls, 60 attempts won 33 semis and 16 of those 33 finals. This is a
+small sample, and [#1756](https://github.com/ch-leon/nrl-sim/issues/1756) (morale on
+match day) would change it, so no test pins a seed or a score.
 
 ## Entry and recovery (#1323)
 
@@ -33,7 +80,7 @@ start a career normally. Developer Playtest uses its own namespace.
   setup again. A reservation without a receipt can be retried. Unreadable reserved
   slots need recovery first. Replays write a fresh checkpoint and cannot claim a club.
 
-## Preparing the Reapers (#1325)
+## Preparing the Reapers (#1325, older saves only)
 
 The opening uses the pinned AU Reapers and Southport Stingrays squads. The
 selection is rebuilt from the run ID and five ordered choices on every return.
@@ -53,7 +100,7 @@ response and the chosen play. Southport's preparation uses existing single-match
 boosts for handling and strength (+5 each). Check the difficulty on a phone before
 sign-off. The optional club views are read-only and never advance a week.
 
-## Saturday under lights (#1326)
+## Saturday under lights (#1326, older saves only)
 
 Play Grand Final loads one temporary stadium with its own audio, clock and
 record. There is no active career during this match. The crowd, kit colours,
@@ -133,7 +180,8 @@ spent exploring separately. Try the other selection on a free replay, then
 return to the club you saved. The [playtest record](../status/2026-12-grand-final-week.md)
 includes a blind prompt, automated timings, decisions and actual results.
 
-Run `npm run e2e:webkit -- --prologue-only` for the two automated routes.
+Run `npm run e2e:webkit -- --prologue-only` for the two club weeks at two phone
+sizes, then the two older five-day routes from a planted version 1 checkpoint.
 The match shard builds a separate commercial copy and leaves ordinary tests
 on their usual settings. It saves screenshots and a timed `journey.json` in
 `e2e-output/webkit/grand-final-week/`. The test fixes each Saturday seed and

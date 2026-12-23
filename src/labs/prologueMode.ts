@@ -2,7 +2,8 @@
 // Week and the paywall (test store, no charge) without a commercial build, and to start it
 // again. On by default on the dev site, off by default in local dev. Only where commercial/flags.ts devPrologueToggleBuild says so (local dev, the dev
 // site), never in a release build. DOM-free, like fieldSelection.ts; panel.ts draws it.
-import { saveIfChanged } from '../core/save';
+import { lockSaves, saveIfChanged } from '../core/save';
+import { FINALS_KEYS, inFinalsTrial } from '../prologue/finalsTrial';
 import { getState, hasCareer } from '../core/state';
 import { browserStorage, type StorageLike } from '../core/storage/local';
 import { ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, PROLOGUE_KEY } from '../core/storageKeys';
@@ -11,8 +12,8 @@ import { devPrologueDefaultOn, devPrologueModeOn, devPrologueToggleBuild, setDev
 import { currentProbe, transitionRefusal, type MatchProbe, type SwitchResult } from './devCareer';
 import { releaseFrom } from './flags';
 
-/** The keys Reset removes: the prologue checkpoint and the test store's purchase. Nothing else. */
-export const PROLOGUE_RESET_KEYS: readonly string[] = [PROLOGUE_KEY, ENTITLEMENTS_STUB_KEY, ENTITLEMENTS_CACHE_KEY];
+/** The keys Reset removes: the prologue checkpoint, its finals club and the test store's purchase. Nothing else. */
+export const PROLOGUE_RESET_KEYS: readonly string[] = [PROLOGUE_KEY, ...FINALS_KEYS, ENTITLEMENTS_STUB_KEY, ENTITLEMENTS_CACHE_KEY];
 
 /** The block's words, or null when this build has no block (release, Pages, prod, ordinary builds). */
 export function prologueModeModel(env: FlagEnv, on: boolean, wait: string | null = null) {
@@ -75,6 +76,8 @@ export function resetPrologueAndPurchase(deps: PrologueModeDeps = pageDeps()): S
   } catch {
     return { ok: false, why: "This browser's storage refused the change. Try again." };
   }
+  // Leaving the page would write the finals club straight back.
+  if (inFinalsTrial()) lockSaves();
   deps.forgetEntitlements();
   deps.reload();
   return { ok: true };

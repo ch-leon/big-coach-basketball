@@ -1,7 +1,8 @@
 // A title page, before any career is opened or autosave is enabled.
 import { BRAND } from '../../brand';
 import { encodeCanvas } from '../../art/portrait';
-import { FINALS_DAYS, startPrologue, type Prologue } from '../../prologue/session';
+import { FINALS_DAYS, finishFinal, readPrologue, retryFinals, startPrologue, type GrandFinalResult, type Prologue } from '../../prologue/session';
+import { readFinals } from '../../prologue/finalsTrial';
 import { NAME_MAX } from '../../data/names';
 import { el } from '../dom';
 import { fillWordmark } from '../wordmark';
@@ -85,10 +86,21 @@ export interface ProloguePage {
   leave: () => void;
   current: () => boolean;
   setup: (run: Prologue) => void;
+  /** Into the finals club. `refused` says why it stayed on the title. */
+  open: (run: Prologue, refused: (message: string) => void) => void;
+}
+
+/** An attempt played to its end whose result the checkpoint does not have yet. */
+export function finalsJustEnded(): boolean {
+  const saved = readPrologue();
+  return saved.ok && saved.run?.version === 2 && !saved.run.result && readFinals(saved.run).at === 'over';
 }
 
 export function showPrologueEntry(page: ProloguePage, previous: Prologue | null, replay: boolean): void {
   const { main, leave } = page;
+  const resume = previous && !replay ? previous : null;
+  const stage = resume?.version === 2 && !resume.result ? readFinals(resume) : null;
+  if (stage?.at === 'over') return showFullTime(page, resume!, stage.result);
   main.className = 'nrl-title-main gf-entry';
   const copy = el('section', {class:'gf-copy', attrs:{'data-nrl-prologue':''}});
   main.replaceChildren(el('style',{text:ENTRY_CSS}), nightPoster(), copy);
@@ -97,32 +109,34 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
     titleButton('‹ Careers', 'data-nrl-back', leave),
     titleButton('Full game', 'data-nrl-full-game', () => openPaywall({reason:'title'})),
     titleButton('Log in', 'data-nrl-login', () => openLoginDialog()));
-  const resume = previous && !replay ? previous : null;
   const name = el('input', {class:'nrl-title-input',attrs:{
     type:'text', maxlength:String(NAME_MAX), placeholder:'Coach', 'data-nrl-prologue-name':'',
     autocapitalize:'words', autocomplete:'off', enterkeyhint:'go',
   }});
   name.value = previous?.coachName ?? '';
+  let run = resume; // Kept once started: a club that would not open is tried again, not started again.
   const play = () => {
     if (!page.current()) return;
-    const saved = resume ? {ok:true as const, run:resume} : startPrologue(previous, name.value, replay);
+    const saved = run ? {ok:true as const, run} : startPrologue(previous, name.value, replay);
     if (!saved.ok) { error.textContent = saved.message; return; }
+    run = saved.run;
     showRun(page, saved.run);
   };
   const when = resume?.accepted ? 'Start your club' : resume?.result ? 'Full time'
+    : stage ? stage.at === 'final' ? 'Grand Final' : 'Semi-final'
     : FINALS_DAYS[resume?.choices.length ?? 0] ?? 'Grand Final';
   copy.append(
-    el('div', {class:'gf-kicker', text: resume ? 'Saved game  /  ' + when : 'Free prologue  /  8–12 min'}),
+    el('div', {class:'gf-kicker', text: resume ? 'Saved game  /  ' + when : 'Free finals trial  /  Two club weeks'}),
     el('h2',{text:resume ? 'Back in the sheds' : 'Win it or walk.'}),
     el('p',{class:'gf-pitch',text: resume
       ? `Welcome back, ${resume.coachName || 'Coach'}. Your spot with the Reapers is saved.`
-      : 'Years with the Redcliffe Reapers. One Grand Final to save your job.'}),
+      : 'You run the Redcliffe Reapers. Win the semi and the Grand Final’s yours to play for.'}),
     el('p',{class:'gf-small',text:replay || resume?.replay
       ? 'Replay for free. Your saved club stays as you left it.'
-      : 'Play the final and set up your club for free. Pay once to keep playing.'}),
+      : 'Both matches are free, with no account. Pay once to keep the club you start after.'}),
   );
   if (!resume) copy.append(el('label',{text:'Your name (optional)'}, name));
-  const cta = titleButton(resume ? 'Continue ▸' : replay ? 'Replay prologue ▸' : 'Start the week ▸', 'data-nrl-prologue-start', play, true);
+  const cta = titleButton(resume ? 'Continue ▸' : replay ? 'Replay the finals ▸' : 'Play the semi ▸', 'data-nrl-prologue-start', play, true);
   name.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) play(); });
   copy.append(error, cta, links);
 }
@@ -130,9 +144,55 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
 function showRun(page: ProloguePage, run: Prologue): void {
   if (run.accepted) return page.setup(run);
   const error = page.main.querySelector('.gf-error')!;
-  void import('./week').then(({showWeek}) => {
-    if (page.current() && page.main.querySelector('.gf-error') === error) showWeek(page, run);
+  if (run.version === 2 && !run.result) {
+    if (readFinals(run).at !== 'unreadable') return page.open(run, message => { error.textContent = message; });
+    // Nothing in it can be played or trusted. The checkpoint is sound, so start this one over.
+    const again = retryFinals(run);
+    if (!again.ok) { error.textContent = again.message; return; }
+    return page.open(again.run, message => { error.textContent = message; });
+  }
+  const screen = run.result ? import('./ending').then(m => m.showEnding) : import('./week').then(m => m.showWeek);
+  void screen.then(show => {
+    if (page.current() && page.main.querySelector('.gf-error') === error) show(page, run);
   }).catch(() => {
     error.textContent = 'Couldn’t load the club. Return to Careers and try again.';
   });
+}
+
+/** The attempt is over. A final goes straight to the board. A lost semi stands until the coach
+ * has another crack at it or takes the call. */
+function showFullTime(page: ProloguePage, run: Prologue, result: GrandFinalResult): void {
+  const { main } = page;
+  const error = el('p', {class:'gf-error', attrs:{role:'alert'}});
+  const verdict = () => {
+    if (!page.current()) return;
+    const saved = finishFinal(next ?? run, result);
+    if (!saved.ok) { error.textContent = saved.message; return; }
+    showRun(page, saved.run);
+  };
+  let next: Prologue | undefined;
+  const again = () => {
+    if (!page.current()) return;
+    const saved = next ? {ok:true as const, run:next} : retryFinals(run);
+    if (!saved.ok) { error.textContent = saved.message; return; }
+    next = saved.run;
+    page.open(saved.run, message => { error.textContent = message; });
+  };
+  const copy = el('section', {class:'gf-copy', attrs:{'data-nrl-finals-over': result.semi ? 'semi' : result.won ? 'champion' : 'final'}});
+  main.className = 'nrl-title-main gf-entry';
+  main.replaceChildren(el('style',{text:ENTRY_CSS}), nightPoster(), copy);
+  const score = `Redcliffe ${result.scored}–${result.conceded} ${result.opponent}`;
+  const links = el('div', {class:'gf-links'}, titleButton('‹ Careers', 'data-nrl-back', page.leave));
+  if (!result.semi) {
+    copy.append(el('div', {class:'gf-kicker', text:'Grand Final  /  Full time'}), el('h2', {text:score}),
+      el('p', {class:'gf-pitch', text:'The board would like a word.'}), error,
+      titleButton('See the board ▸', 'data-nrl-finals-verdict', verdict, true), links);
+    verdict();
+    return;
+  }
+  links.append(titleButton(run.replay ? 'Finish here' : 'Leave it there', 'data-nrl-finals-verdict', verdict));
+  copy.append(el('div', {class:'gf-kicker', text:'Semi-final  /  Knocked out'}), el('h2', {text:score}),
+    el('p', {class:'gf-pitch', text:'Season over. The result stands, and so does the bloke at the servo who saw it coming.'}),
+    el('p', {class:'gf-small', text:'Play the semi again for free with the same club and a fresh match. Your careers aren’t touched.'}),
+    error, titleButton('Replay the semi ▸', 'data-nrl-finals-again', again, true), links);
 }

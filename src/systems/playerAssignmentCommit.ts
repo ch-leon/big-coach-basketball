@@ -1,7 +1,7 @@
 import { bus } from '../core/events';
 import { getActiveSlot, pendingLeagueSaveProblem, saveIfChanged } from '../core/save';
 import { getState, loadState, stateInstallation, type GameState } from '../core/state';
-import { careerNamespace } from '../core/storage/local';
+import { careerNamespace, playerCareer } from '../core/storage/local';
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
 import { parkedLeagueFixture } from './parkedLeagueFixture';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
@@ -34,7 +34,7 @@ function blocked(): CampRefusal | null {
     return { ok: false, reason: 'held', message: 'Finish the current week before changing Skills Camp.' };
   const problem = failedIntervalProblem() ?? pendingLeagueSaveProblem();
   if (problem) return { ok: false, reason: 'storage', message: problem };
-  if (careerNamespace() !== null)
+  if (!playerCareer())
     return { ok: false, reason: 'unsupported', message: 'Skills Camp requires a normal League career.' };
   return null;
 }

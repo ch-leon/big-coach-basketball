@@ -10,6 +10,7 @@
 // screen. History reopens the review of any season that has one. The
 // builders are pure and unit-tested; the DOM renders them. No Phaser.
 
+import { inFinalsTrial } from '../../prologue/finalsTrial';
 import { EXPANSION_COPY } from '../expansionCopy';
 import { academyClubUnlocked } from '../../core/rogueliteProfile';
 import { getActiveSlot, retryRogueliteProfile, saveIfChanged } from '../../core/save';
@@ -67,6 +68,7 @@ export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: 
   registerSeasonReview();
   let lastReview: string | undefined;
   return bus.on('season:ended', ({ season, ladderPosition, premiership, unlockedLeagueId }) => {
+    if (inFinalsTrial()) return; // The launch demo ends on its own screen (#1321).
     // The event carries enough for the toast on its own (a listener must not throw).
     let state: GameState | null = null;
     try { state = getState(); } catch { /* no game loaded */ }

@@ -42,7 +42,7 @@ import { fillParentLine, fillWordmark } from './wordmark';
 import { COMMERCIAL_AVAILABLE, commercialEnabled } from '../commercial/flags';
 import { claimedClub, needsDemo, readPrologue, type Prologue } from '../prologue/session';
 import { getEntitlementService } from '../commercial/entitlements';
-import { showPrologueEntry } from './prologue/entry';
+import { finalsJustEnded, showPrologueEntry } from './prologue/entry';
 import { openLoginDialog, openPaywall } from './screens/paywall';
 import { HOVER_FILL, listenForPress, MOTION_CSS } from './dom';
 import { HINTS } from './tutorial';
@@ -55,7 +55,9 @@ import { ACADEMY_REQUIREMENT, OPENING_PACK_SIZE, OPENING_LIBRARY_PICKS, type Sta
 import { experimentOn } from '../labs/flags';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { watchLogoTaps } from '../labs/logoUnlock';
-import { careerNamespace } from '../core/storage/local';
+import { careerNamespace, setCareerNamespace } from '../core/storage/local';
+import { FINALS_PREFIX } from '../core/storageKeys';
+import { FINALS_SLOT } from '../prologue/finalsTrial';
 import { acquireSlotWriterSession, releaseSlotWriterSession, slotWriterLocksSupported, withSlotWriter } from '../core/storage/writerSession';
 import { reloadApp } from './back';
 
@@ -76,6 +78,8 @@ export type TitleChoice = {
 } & (
   | { mode: 'continue' }
   | { mode: 'new'; careerMode: 'league'; destination: LeagueCareerDestination }
+  /** The launch demo's club weeks (#1321), in their own namespace. */
+  | { mode: 'finals'; prologue: Prologue }
 );
 
 const DEFAULT_CLUB_NAME = 'Cavehole Crushers';
@@ -623,13 +627,14 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
     let slotScreenGeneration = 0;
     let opening = false;
     let unsubscribe: (() => void) | undefined;
-    const finish = async (slot: number, choice: TitleChoice): Promise<void> => {
+    const finish = async (slot: number, choice: TitleChoice, refused?: (message: string) => void): Promise<void> => {
       if (settled || opening) return;
+      const namespace = choice.mode === 'finals' ? FINALS_PREFIX : careerNamespace();
       if (slotWriterLocksSupported()) {
         const generation = slotScreenGeneration;
         opening = true;
         overlay.inert = true;
-        const result = await acquireSlotWriterSession(slot, careerNamespace());
+        const result = await acquireSlotWriterSession(slot, namespace);
         overlay.inert = false;
         opening = false;
         const stale = generation !== slotScreenGeneration;
@@ -639,11 +644,16 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
           return;
         }
         if (result === 'cancelled') return;
-        if (result !== 'acquired') return showWriterProblem(slot, result);
+        if (result !== 'acquired') {
+          if (!refused) return showWriterProblem(slot, result);
+          return refused(result === 'busy' ? 'The Reapers are open in another tab. Close that tab, then try again.'
+            : 'Couldn’t open the Reapers. Check your storage and try again.');
+        }
       }
       settled = true;
       unsubscribe?.();
       slotScreenGeneration++;
+      setCareerNamespace(namespace);
       setActiveSlot(slot);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
       stopTitleMusic();
@@ -846,6 +856,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       showPrologueEntry({
         main, current,
         leave: () => { if (current()) showSlots(); },
+        open: (run, refused) => { if (current()) void finish(FINALS_SLOT, { mode: 'finals', prologue: run }, refused); },
         setup: run => {
           if (!current()) return;
           const free = getSlotSummaries().find(s => s.status === 'empty');
@@ -1475,6 +1486,8 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         history.replaceState(null, '', location.pathname + location.search);
         showPrologue(summaries);
       }
+      // Back from the finals club at full time: straight to how it ended (#1321).
+      else if (commercialEnabled() && finalsJustEnded()) showPrologue(summaries);
       else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
       else showSlots(undefined, 'danger', inspection);
     };
