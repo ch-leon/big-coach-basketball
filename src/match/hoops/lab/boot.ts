@@ -5,6 +5,7 @@
 // it does not ask for landscape: M1's question is whether it reads upright on a phone.
 import Phaser from 'phaser';
 import { bus } from '../../../core/events';
+import { installAudioUnlock, type AudioEngine } from '../../../fx/audio';
 import { ensureStyles, getRoot } from '../../../ui/dom';
 import { initToasts } from '../../../ui/toasts';
 import { densityScaleConfig, trackDensity } from '../../../world/density';
@@ -15,6 +16,9 @@ import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './contr
 import { FullTimeCard } from '../view/summary';
 import { Scoreboard } from '../view/scoreboard';
 import { HoopLabPanel } from './panel';
+import { SoundBooth } from '../sound/booth';
+import { readMuted, writeMuted } from '../sound/mute';
+import { SoundPlayer } from '../sound/player';
 
 export function bootHoopLab(): void {
   ensureStyles();
@@ -25,6 +29,24 @@ export function bootHoopLab(): void {
   let board: Scoreboard | null = null;
   let card: FullTimeCard | null = null;
   let undoKnobs: (() => void) | null = null;
+  const sound = new SoundPlayer(readMuted());
+  const booth = new SoundBooth(sound);
+  // The rugby match's unlock: the first tap opens it, and it wakes again after a call or the lock screen.
+  // It is typed for the AudioEngine but asks only for resume, running and onStalled.
+  installAudioUnlock(sound as unknown as Pick<AudioEngine, 'resume' | 'running' | 'onStalled'> as AudioEngine, window, document);
+  // No frames run behind another tab, so nothing would tell the crowd to stop.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) sound.hush();
+  });
+  const mute = {
+    get muted(): boolean {
+      return sound.muted;
+    },
+    toggle(): void {
+      sound.setMuted(!sound.muted);
+      writeMuted(sound.muted);
+    },
+  };
 
   const start = (asked: HoopLabParams): void => {
     const { knobs, ...rest } = asked;
@@ -45,12 +67,13 @@ export function bootHoopLab(): void {
     }
     const ctrl = new HoopLabController(params);
     panel?.destroy();
-    const p = new HoopLabPanel(ctrl, { restart: start, notify });
+    const p = new HoopLabPanel(ctrl, { restart: start, notify, sound: mute });
     panel = p;
     board?.destroy();
     const b = (board = new Scoreboard());
     card?.destroy();
     const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
+    booth.reset();
     history.replaceState(null, '', ctrl.address());
     const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c].forEach((x) => x.place(l)) };
     if (!game) {
@@ -65,9 +88,11 @@ export function bootHoopLab(): void {
         scene: [],
       });
       trackDensity(game);
-      game.events.on(Phaser.Core.Events.POST_STEP, () => {
+      game.events.on(Phaser.Core.Events.POST_STEP, (_time: number, delta: number) => {
         const r = panel?.sync();
         if (!r) return;
+        // Heard from the scene's own stage, so a bounce sounds on the frame that shows it.
+        booth.frame(r, (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null)?.['stage'], delta / 1000);
         board?.sync(r.cur);
         card?.sync(r.cur, r.history);
       });
