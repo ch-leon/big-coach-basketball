@@ -1149,6 +1149,98 @@ stays 0: it only decides bare simulations without a fixture log.
   big-hit trigger gave 33 scuffles in even 60 v 60 games and 39 in Reapers v
   Stingrays. Check the penalty and scoring trade-off before any wider rollout.
 
+#### The fight's own numbers (#1807)
+
+These live in the code, not the balance harness: only the verdict enters the match,
+so no knob name reaches them. Times are in seconds. Balance and
+stamina are bars of 100. Everything is in `src/match/biff/fight.ts` unless the row
+says `dialog.ts` (`src/match/biff/dialog.ts`). Most are written where they are used,
+so the first column names the function or field to look for.
+
+**The bout and the two fighters**
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `duration` | `fight.ts` | 10 s | Length of the fight. Longer favours whoever manages stamina and gives more time for a knockdown. |
+| `player()` balance / stamina | `fight.ts` | 100 / 100 | Where both men start. More balance means fewer knockdowns; more stamina means more early swinging. |
+| `profile()` lean speed / power | `fight.ts` | 1.16 / 0.89 | Quick hands. Speed divides his wind-up and recovery, power multiplies his damage. |
+| `profile()` stocky speed / power | `fight.ts` | 0.91 / 1.17 | Big hitter: slower and harder. |
+| `profile()` athletic speed / power | `fight.ts` | 1 / 1.04 | All-rounder. |
+
+**Damage, stamina costs, wind-up and recovery** (`moves`)
+
+| Move | File | Damage | Stamina cost | Wind-up | Recovery |
+|---|---|---|---|---|---|
+| Jab | `fight.ts` | 14 | 18 | 0.145 s | 0.27 s |
+| Heavy | `fight.ts` | 30 | 31 | 0.32 s | 0.48 s |
+| Tug | `fight.ts` | 7 | 20 | 0.18 s | 0.29 s |
+
+More damage ends fights sooner. A higher cost means fewer in a row and more resting.
+A longer wind-up is easier to read, block and dodge. A longer recovery leaves him open
+after he swings. The costs are repeated as plain numbers in `opponent()` and in `dialog.ts`
+("Catch breath" and the rest hint), so change those with them.
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `chargeTime` | `fight.ts` | 0.34 s | How long Punch is held before it becomes a heavy. Lower makes heavies easier to throw and jabs easier to spoil. |
+| `attack()` counter wind-up | `fight.ts` | 0.13 s | Replaces the punch's own wind-up on a counter (still divided by speed). Lower is harder to answer. |
+| `resolve()` counter bonus | `fight.ts` | ×1.35 | Damage on a counter. Higher pays more for a good block or dodge. |
+| `resolve()` lean-in bonus | `fight.ts` | ×1.12 past 0.5 lean | Damage when leaning forward, if it isn't a counter. Higher rewards crowding the rival. |
+| `attack()` `tugCooldown` | `fight.ts` | 1.45 s | Wait between tugs. Lower lets a tug be spammed. |
+| `attack()` `repeatWindow` | `fight.ts` | 0.94 s, 1.55 s after a heavy | Throwing the same move again inside this, counted from when the last one was thrown, is a repeat the rival can read. Longer punishes mashing more. |
+| `attack()` `rest` | `fight.ts` | 0.42 s | Pause after any attack before stamina starts to refill. Longer makes mashing cost more. |
+| `advance()` stamina refill | `fight.ts` | 24 a second, 10 while blocking, 0 while holding a punch | Higher means less waiting between attacks. |
+| `attempt()` follow-up | `dialog.ts` | last 0.24 s | After a move lands, a tug pressed this close to its end is held and thrown next. So is any move while "Open!" is up. Longer forgives early presses. |
+
+**Stuns, dodges and blocks**
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `resolve()` `stun` | `fight.ts` | jab 0.15 s, heavy 0.35 s, tug 0.51 s | How long a man hit can't act. Longer makes follow-ups surer. A jab doesn't stun or stop a man throwing a heavy or a counter. |
+| `advance()` `dodge` | `fight.ts` | 0.38 s | Leaning back makes punches miss for this long. A tug still lands. Longer makes dodging easier. |
+| `attack()` dodge cancel | `fight.ts` | last 0.13 s | How early in the end of a dodge a man can attack. Higher answers sooner. |
+| `advance()` `dodgeCooldown` | `fight.ts` | 0.68 s | From the start of one dodge to the next. Lower allows near-constant dodging. |
+| `advance()` dodge cost | `fight.ts` | 10 stamina | Also the least needed to dodge. Higher limits how often. |
+| `advance()` dodge trigger | `fight.ts` | past 0.5 back | How far the lean must go. Lower dodges on a smaller drag. |
+| `advance()` lean speed | `fight.ts` | 17 | How fast the body follows the stick. Higher is snappier and reaches the lean-in bonus sooner. |
+| `resolve()` late block | `fight.ts` | 0.2 s | A guard raised no longer than this before contact parries and opens a counter. Longer makes parries easier. |
+| `resolve()` block cost | `fight.ts` | 16 stamina, 33 for a heavy | Taken off the blocker. Higher breaks a held guard sooner. |
+| `resolve()` guard down | `fight.ts` | 0.85 s no guard, 0.35 s stun | When a block empties the stamina bar. Longer punishes turtling more. |
+| `resolve()` tugged guard | `fight.ts` | 0.86 s | No guard after a tug. Longer leaves more time to cash in. |
+| `opening()` `counter` | `fight.ts` | 0.74 s | How long "Open!" lasts after a parry, a dodge or tugging a guard down. Longer is easier to use. |
+| `opening()` stamina | `fight.ts` | +12 | Given back with the opening. Higher rewards patience. |
+
+**The rival**
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `createFight()` `nextAI` | `fight.ts` | 0.48 s | Before his first move. Higher gives a calmer start. |
+| `opponent()` tell | `fight.ts` | 0.19 s, 0.29 s for a heavy | Added to his wind-up so it can be seen; a counter always gets 0.19 s. Not scaled by speed. Lower makes him harder to read. |
+| `opponent()` gap | `fight.ts` | 0.12 s + up to 0.38 s, 0.3 s after a counter | Wait after his move ends. Lower is more pressure. |
+| `opponent()` heavy chance | `fight.ts` | 0.72 with power over 1.1, 0.28 with speed over 1.1, otherwise 0.5 | Share of his punches that are heavies when he has the 31 stamina. |
+| `opponent()` tug chance | `fight.ts` | 0.8 | When you're blocking, his tug is ready and he has 20 stamina. Higher makes holding block riskier. |
+| `opponent()` guard chance | `fight.ts` | 0.23, or always under 18 stamina | He covers up instead of swinging. The roll only happens when you aren't blocking. Higher is more passive. |
+| `opponent()` guard time | `fight.ts` | 0.38 s, next move at 0.43 s | How long that cover lasts. |
+| `resolve()` read guard | `fight.ts` | 0.72 s, 0.91 s after a heavy, plus his stun | After a repeated move, or any heavy that isn't a counter, he guards for this long and parries whatever punch comes. A tug beats it. Longer punishes predictable punching more. |
+| `resolve()` read stamina | `fight.ts` | over 16 | What he needs left to make that read. Higher makes a tired rival easier to mash. |
+| `opponent()` second heavy | `fight.ts` | 0.42 s, 10 stamina | He leans back from a heavy he was already expecting. |
+| `resolve()` counter delay | `fight.ts` | 0.055 s | From earning an opening to starting his counter, a heavy if he has 31 stamina. Higher gives you time to cover. |
+
+**Feel** (screen and controls; these don't change a hit's damage)
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `loop()` ready | `dialog.ts` | 0.91 s | "Ready?" before the clock starts. |
+| `loop()` `freeze` | `dialog.ts` | 0.045 s, 0.083 s on a counter or heavy, 0 on a miss | The fight stops on contact. Longer feels heavier and adds real time to the fight. |
+| `loop()` longest frame | `dialog.ts` | 0.065 s | A slower frame counts as this much, so a hitch can't skip a wind-up. |
+| `loop()` step rate | `dialog.ts` | 60 a second | Longer frames are split so contact isn't skipped. |
+| `loop()` ending | `dialog.ts` | 0.57 s | From the whistle to the result. |
+| `notice()` | `dialog.ts` | 0.36 s, "Biff!" 0.42 s, "Catch breath" 0.3 s, "Counter!" 0.28 s | How long a call stays up. |
+| `attack()` `charged` | `fight.ts` | 0.2 s | A heavy held longer than this swings from the loaded pose. Looks only. |
+| `drag()` | `dialog.ts` | full lean at 0.33 of the pad's width, tug at 0.81 of that | Drag distances. Lower the second for easier tugs and more accidental ones. |
+
+Tests: `tests/match/biff/fight.test.ts`, `tests/match/biff/dialog.test.ts`.
+
 ### Grand Final Week only (#1326)
 
 The live prologue subclass reserves the first return of each half for a
