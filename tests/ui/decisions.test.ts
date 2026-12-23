@@ -211,8 +211,17 @@ it('renders choice buttons with their price, default and Welfare Manager risk', 
     expect(choose).toHaveBeenCalledTimes(1);
     expect(choose).toHaveBeenCalledWith(view!.id, 0);
 
+    // #1644: locked until next season's league is chosen, and it looks it, with the reason on each card.
     const waiting = decisionCard({ ...view!, waiting: true }, choose) as unknown as StubNode;
-    expect(waiting.querySelectorAll('[disabled]')).toHaveLength(2);
+    const locked = waiting.querySelectorAll('[data-event-choice]');
+    expect(locked).toHaveLength(2);
+    for (const card of locked) {
+      expect(card.getAttribute('data-state')).toBe('locked');
+      expect(card.getAttribute('aria-disabled')).toBe('true');
+      expect(card.querySelector('.nrl-cardpart-reason')?.textContent).toBe('Choose a league first');
+      card.click();
+    }
+    expect(choose).toHaveBeenCalledTimes(1);
     expect(waiting.textContent).toContain("Confirm next season's league");
   } finally { vi.unstubAllGlobals(); }
 });

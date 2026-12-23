@@ -4,6 +4,7 @@
 // data + helpers, shared by generation, the save migration, the squad UI, the
 // old event-log engine and the live sim. No Phaser, no store.
 import type { Position } from '../core/state';
+import type { CardTier } from './cards';
 import type { Rng } from '../utils/rng';
 
 export type TraitId =
@@ -112,6 +113,44 @@ export function traitLabel(t: TraitInstance): string {
 }
 
 /**
+ * The card design's tier a trait level shows as (specials.md, Tiers; ui-cards.md):
+ * I is Common, II is Rare, III is Gold. Display only: no rule reads it, it is the level, shown.
+ */
+export const TRAIT_TIERS: Readonly<Record<TraitLevel, CardTier>> = { 1: 'common', 2: 'rare', 3: 'gold' };
+export const TIER_NAMES: Readonly<Record<CardTier, 'Common' | 'Rare' | 'Gold'>> = { common: 'Common', rare: 'Rare', gold: 'Gold' };
+
+/** The tier a level shows as: 'common', 'rare' or 'gold'. */
+export function traitTier(level: TraitLevel): CardTier {
+  return TRAIT_TIERS[level];
+}
+
+/** "Common", "Rare" or "Gold", for a label or a tooltip. */
+export function traitTierLabel(level: TraitLevel): 'Common' | 'Rare' | 'Gold' {
+  return TIER_NAMES[traitTier(level)];
+}
+
+/**
+ * A player card's tier (specials.md, Tiers): his best trait's, counting only traits with no
+ * downside, so a Hothead III is not a Gold frame. Undefined when he has none to count.
+ */
+export function playerTraitTier(traits: readonly TraitInstance[]): CardTier | undefined {
+  const levels = traits.filter((t) => isTraitId(t.id) && !TRAITS[t.id].bad).map((t) => t.level);
+  return levels.length > 0 ? traitTier(Math.max(...levels) as TraitLevel) : undefined;
+}
+
+/** "Wrecking Ball II" → the trait and its level; a bare name ("Big Boot") is level I. Null for anything else. */
+export function traitOfLabel(label: string): TraitInstance | null {
+  for (const id of TRAIT_IDS) {
+    const name = TRAITS[id].name;
+    if (label === name) return { id, level: 1 };
+    if (!label.startsWith(`${name} `)) continue;
+    const level = ([1, 2, 3] as const).find((l) => ROMAN[l] === label.slice(name.length + 1));
+    if (level) return { id, level };
+  }
+  return null;
+}
+
+/**
  * One existing trait to lead with: Offload King for the forward position group,
  * otherwise the highest level, with catalogue order breaking ties. Traitless
  * players have no headline. Pure derived copy: no mutation, saved field or dice.
@@ -193,6 +232,38 @@ export function rollTraits(rng: Rng, position: Position, quality: TraitQuality):
     out.push({ id, level: rng.next() < LEVEL_TWO_CHANCE ? 2 : 1 });
   }
   return out;
+}
+
+// ── Rival stars (specials.md, Tiers; D3) ──────────────────────────────────────
+
+/** A rival club this strong or stronger has a Gold star: its best player holds one trait at III. */
+export const GOLD_STAR_STRENGTH = 70;
+
+/** A trait worth raising to Gold on a rival star: one that plays on the field and has no downside. */
+const goldWorthy = (id: TraitId): boolean => TRAITS[id].pool && !TRAITS[id].bad && TRAITS[id].group !== 'meta';
+
+/**
+ * A rival star's traits with one raised to III (specials.md, Tiers; D3). His best trait that plays
+ * on the field and has no downside is raised (the highest level; a tie drawn from `seed`). With none,
+ * he is given one that fits his position, drawn from `seed`, at III. No dice: the same seed (the
+ * club's) gives the same trait every time. A new list.
+ */
+export function withGoldStarTrait(position: Position, traits: readonly TraitInstance[], seed: number): TraitInstance[] {
+  const own = traits.filter((t) => isTraitId(t.id) && goldWorthy(t.id));
+  const pick = <T>(xs: readonly T[]): T => xs[(seed >>> 0) % xs.length]!;
+  if (own.length > 0) {
+    const top = Math.max(...own.map((t) => t.level));
+    return withTrait(traits, pick(own.filter((t) => t.level === top)).id, 3);
+  }
+  const fits = POOL_IDS.filter((id) => goldWorthy(id) && (TRAITS[id].fit === null || TRAITS[id].fit!.includes(position)));
+  return withTrait(traits, pick(fits.length > 0 ? fits : POOL_IDS.filter(goldWorthy)), 3);
+}
+
+/** The index of a side's best man (`score`, the first on a tie), or -1 for nobody. */
+export function goldStarIndex<T>(men: readonly T[], score: (m: T) => number): number {
+  let best = -1;
+  men.forEach((m, i) => { if (best < 0 || score(m) > score(men[best]!)) best = i; });
+  return best;
 }
 
 // ── Migration from the pre-level string traits (save v5 and earlier) ─────────

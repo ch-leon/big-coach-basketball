@@ -108,21 +108,33 @@ function lawn(lot: Lot): void {
 function slab(lot: Lot, u0: number, v0: number, u1: number, v1: number, concrete = false): void {
   const { iso } = lot;
   iso.top(u0, v0, u1, v1, 0, STONE.mid, (u, v, x, y) => {
-    const edge = u < u0 + 1 || v < v0 + 1 || u > u1 - 1 || v > v1 - 1;
-    if (edge) return STONE.dark;
-    if (concrete) return noise2(x, y, 61) < 0.1 ? STONE.mid : pmod(u, 16) < 0.7 || pmod(v, 16) < 0.7 ? STONE.mid : STONE.light;
+    if (u > u1 - 1 || v > v1 - 1) return STONE.dark;
+    if (u < u0 + 1 || v < v0 + 1) return STONE.hi;
+    if (u > u1 - 3 || v > v1 - 3) return STONE.hi;
+    if (concrete) {
+      if (pmod(u - u0, 16) < 0.7 || pmod(v - v0, 16) < 0.7) return STONE.mid;
+      return noise2(x, y, 61) < 0.1 ? mix(STONE.light, STONE.mid, 0.3) : STONE.light;
+    }
     return paverShade(iso, x, y);
   });
 }
 
-/** Soft cast shadow to the building's lower-right (light from top-left). */
-function castShadow(lot: Lot, b: Block, len = b.h * 0.5): void {
-  const { iso } = lot;
+/** Cast shadow with a cool outer edge and a darker contact strip. */
+function castShadow(lot: Lot, b: Block, len = b.h * 0.58): void {
+  const { iso, U, V } = lot;
+  const tailU = Math.min(b.u1 + len, U);
+  const tailV = Math.min(b.v1 + len * 0.25, V);
   tintPoly(
     lot.buf,
-    [iso.p(b.u1, b.v0), iso.p(b.u1 + len, b.v0 - len * 0.3), iso.p(b.u1 + len, b.v1 - len * 0.3), iso.p(b.u1, b.v1)],
-    0x1d2b1a,
-    0.35,
+    [iso.p(b.u1, b.v0), iso.p(tailU, Math.max(0, b.v0 - len * 0.3)), iso.p(tailU, tailV), iso.p(b.u0, tailV), iso.p(b.u0, b.v1), iso.p(b.u1, b.v1)],
+    0x334454,
+    0.26,
+  );
+  tintPoly(
+    lot.buf,
+    [iso.p(b.u1, b.v0), iso.p(Math.min(b.u1 + 3, U), b.v0), iso.p(Math.min(b.u1 + 3, U), Math.min(b.v1 + 2, V)), iso.p(b.u0, Math.min(b.v1 + 2, V)), iso.p(b.u0, b.v1), iso.p(b.u1, b.v1)],
+    0x262e3d,
+    0.26,
   );
 }
 
@@ -143,29 +155,37 @@ function pole(iso: IsoPainter, u: number, v: number, z0: number, z1: number, c: 
 const SHRUB = ['.lLl.', 'lLHLl', 'lLLLd', '.ddd.'];
 const SHRUB_PAL: Palette = { l: LEAF.mid, L: LEAF.light, H: LEAF.hi, d: LEAF.dark };
 
+function planter(iso: IsoPainter, u: number, v: number, pot = 0xb76548): void {
+  iso.box(u - 3, v - 3, u + 3, v + 3, 0, 3, { top: 0x5c4534, left: pot, right: shade(pot, 0.75) });
+  prop(iso, SHRUB, SHRUB_PAL, u, v, 3);
+}
+
 // ── Recipes ─────────────────────────────────────────────────────────────────
 
 function trainingPaddock(lot: Lot): void {
   const { iso, U, V } = lot;
   // Mown stripes + painted lines.
   iso.top(0, 0, U, V, 0, 0, (u, v, x, y) => {
-    const line =
-      (Math.abs(u - 5) < 0.6 || Math.abs(u - (U - 5)) < 0.6 || Math.abs(u - U / 2) < 0.6) && v > 5 && v < V - 5;
-    const lineV = (Math.abs(v - 5) < 0.6 || Math.abs(v - (V - 5)) < 0.6) && u > 5 && u < U - 5;
-    if (line || lineV) return WHITE;
+    const touchline = (Math.abs(u - 8) < 0.8 || Math.abs(u - (U - 8)) < 0.8) && v > 7 && v < V - 7;
+    const goalLine = (Math.abs(v - 8) < 0.8 || Math.abs(v - (V - 8)) < 0.8) && u > 7 && u < U - 7;
+    const halfway = Math.abs(v - V / 2) < 0.7 && u > 8 && u < U - 8;
+    const dash = Math.abs(Math.abs(v - V / 2) - 9) < 0.6 && u > 10 && u < U - 10 && pmod(u, 8) < 3;
+    if (touchline || goalLine || halfway) return WHITE;
     const g = grassBase(u, v, x, y);
-    return pmod(Math.floor(u / 8), 2) ? mix(g, GRASS.hi, 0.25) : g;
+    if (dash) return mix(g, WHITE, 0.72);
+    return pmod(Math.floor(v / 8), 2) ? mix(g, GRASS.hi, 0.25) : mix(g, GRASS.dark, 0.2);
   });
   seam(lot.buf, GRASS.seam, SEAM_T);
 
-  // Rugby posts at the back.
+  // Rugby posts straddle the far goal line, with gold bands on the post pads.
   lot.layer((l) => {
-    for (const u of [22, 42]) {
-      pole(l, u, 7, 0, 34, WHITE, true);
-      l.wallV(8, u - 1, u + 2, 0, 6, CLUB.navy); // post pad
+    for (const u of [23, 41]) {
+      pole(l, u, 8, 0, 35, WHITE, true);
+      l.box(u - 2, 6, u + 2, 10, 0, 7, { top: CLUB.gold, left: CLUB.navy, right: CLUB.navyDark });
+      l.wallV(10, u - 2, u + 2, 4, 5, CLUB.gold);
     }
-    l.line([22, 7, 12], [42, 7, 12], WHITE);
-    l.line([22, 7, 11], [42, 7, 11], shade(WHITE, 0.85));
+    l.line([23, 8, 13], [41, 8, 13], WHITE);
+    l.line([23, 8, 12], [41, 8, 12], METAL.light);
   });
   // Scrum machine: low sled with two red pads.
   lot.layer((l) => {
@@ -214,37 +234,55 @@ function trainingPaddock(lot: Lot): void {
   });
 }
 
-function weightsRoom(lot: Lot): void {
+function gymSign(l: IsoPainter, v: number, z: number): void {
+  l.box(13, v - 3, 50, v, z, z + 18, { top: 0xffdb76, left: CLUB.navy, right: CLUB.navyDark });
+  l.wallV(v, 14, 49, z + 1, z + 17, CLUB.gold);
+  l.wallV(v, 15, 48, z + 3, z + 15, CLUB.navy);
+  decalV(l, ICON.dumbbell, iconPal(WHITE), 17, v, z + 12);
+  decalV(l, ['xxx.x.x.x...x', 'x...x.x.xx.xx', 'x.x..x..x.x.x', 'x.x..x..x...x', 'xxx..x..x...x'], { x: WHITE }, 32, v, z + 12);
+  l.dot(15, v, z + 16, WHITE);
+}
+
+function weightsRoom(lot: Lot, level: FacilityLevel): void {
   lawn(lot);
   slab(lot, 5, 4, 60, 58);
   const b: Block = { u0: 10, v0: 8, u1: 54, v1: 48, h: 26 };
   castShadow(lot, b);
-  const redBrick = 0xb9523a;
+  const redBrick = 0xbd6048;
   lot.layer((l) => {
-    walls(l, b, redBrick, (c) => brick(c, mix(c, 0xe8d2bc, 0.55)));
-    flatRoof(l, b, 0xa3a3a3, 0x737b86);
-    doorV(l, b.v1, 26, 38, 15, CLUB.navy, 0xdedede);
-    l.wallV(b.v1, 27, 37, 0, 14, CLUB.navy, (a) => (Math.abs(a - 32) < 0.6 ? CLUB.navyDark : CLUB.navy));
+    walls(l, b, redBrick, (c) => brick(c, mix(c, 0xf2c999, 0.33)));
+    flatRoof(l, b, 0x62758f, 0x7c889b);
+    l.wallV(b.v1, b.u0, b.u1, 22, 24, 0xf0b56b);
+    l.wallU(b.u1, b.v0, b.v1, 22, 24, 0xb77d4f);
+    glassDoorV(l, b.v1, 26, 38, 15, CLUB.navy);
     windowV(l, b.v1, 13, 22, 8, 18);
     windowV(l, b.v1, 42, 51, 8, 18);
     windowU(l, b.u1, 14, 24, 9, 19);
     windowU(l, b.u1, 32, 42, 9, 19);
-    // Rooftop AC unit.
-    l.box(16, 14, 26, 22, b.h, b.h + 6, { top: METAL.light, left: METAL.mid, right: METAL.dark }, {
-      left: (a) => (pmod(a, 2) < 1 ? METAL.dark : METAL.mid),
+    // Rooftop AC housing with a dark vent and sunlit top louvers.
+    l.box(16, 14, 28, 23, b.h, b.h + 6, { top: METAL.light, left: METAL.mid, right: METAL.dark }, {
+      left: (a, z) => (a > 17 && a < 26 && z < b.h + 5 && pmod(z, 2) < 1 ? CLUB.navy : METAL.mid),
+      top: (u, v) => (u > 17 && u < 26 && v > 15 && v < 22 && pmod(u, 2) < 1 ? METAL.dark : METAL.light),
     });
+    l.box(25, b.v1, 39, b.v1 + 4, 0, 1, { top: STONE.hi, left: STONE.light, right: STONE.mid });
+    l.box(24, b.v1, 40, b.v1 + 3, 16, 18, { top: CLUB.gold, left: CLUB.navy, right: CLUB.navyDark });
   });
-  // Big rooftop sign: gold board with a dumbbell, on two legs.
-  lot.layer((l) => {
-    pole(l, 24, b.v1 - 6, b.h, b.h + 4, METAL.dark);
-    pole(l, 44, b.v1 - 6, b.h, b.h + 4, METAL.dark);
-    signV(l, b.v1 - 5, 20, b.h + 3, 28, 13, CLUB.gold, ICON.dumbbell, PAL.dark);
-  });
+  // Painted rooftop sign on two legs, with a barbell and the gym name.
+  if (level < 3) {
+    lot.layer((l) => {
+      const v = b.v1 - 5;
+      for (const u of [17, 45]) pole(l, u, v, b.h, b.h + 5, METAL.dark, true);
+      gymSign(l, v, b.h + 4);
+    });
+  }
   // Weight plates stacked by the door.
   lot.layer((l) => {
-    l.box(42, 52, 48, 56, 0, 2, { top: 0x4a4a52, left: 0x3a3a40, right: 0x2a2a30 });
-    l.box(43, 53, 47, 55, 2, 4, { top: 0x4a4a52, left: 0x3a3a40, right: 0x2a2a30 });
+    for (const [u, z, c] of [[44, 2, RED.mid], [50, 3, CLUB.navy]] as const) {
+      l.box(u - 3, 51, u + 3, 55, 0, z, { top: c, left: shade(c, 0.76), right: OUTLINE });
+      l.dot(u, 53, z, METAL.mid);
+    }
   });
+  lot.layer((l) => planter(l, 17, 53));
 }
 
 function videoRoom(lot: Lot): void {
@@ -325,45 +363,76 @@ function canteen(lot: Lot): void {
   lawn(lot);
   slab(lot, 4, 3, 60, 61);
   const b: Block = { u0: 8, v0: 6, u1: 50, v1: 36, h: 20 };
-  const cream = 0xf3dca0;
+  const cream = 0xffe4b2;
+  const tomato = 0xde523f;
   castShadow(lot, b);
   lot.layer((l) => {
     walls(l, b, cream, boards);
     // Serving hatch with a counter.
-    l.wallV(b.v1, 18, 40, 7, 15, 0x5b3b25);
-    l.wallV(b.v1, 19, 39, 8, 14, 0x3a2618, (a, z) => (z < 10 && pmod(a, 5) < 3 ? 0xd98b3a : 0x3a2618));
-    l.box(17, b.v1, 41, b.v1 + 3, 6, 7, { top: WOOD.light, left: WOOD.mid, right: WOOD.dark });
+    l.wallV(b.v1, 17, 41, 6, 16, WOOD.dark);
+    l.wallV(b.v1, 19, 39, 7, 15, 0x4d3335);
+    l.wallV(b.v1, 19, 39, 8, 11, 0x654640);
+    l.wallV(b.v1, 21, 37, 11, 12, WOOD.light);
+    for (const [u, c] of [[22, tomato], [25, CLUB.gold], [32, WHITE], [35, 0x75bbad]] as const) {
+      l.wallV(b.v1, u, u + 2, 8, 11, c);
+    }
+    l.box(16, b.v1, 42, b.v1 + 4, 6, 8, { top: 0xffd9a1, left: WOOD.mid, right: WOOD.dark });
     doorU(l, b.u1, 12, 20, 14, RED.mid);
     windowU(l, b.u1, 24, 31, 8, 15);
-    gableU(l, b, 12, 0xd2493c, cream);
+    gableU(l, b, 12, tomato, cream);
     decalU(l, ICON.cup, iconPal(0x5b3b25, WHITE), b.u1, 17, b.h + 9);
   });
   // Striped awning over the hatch.
   lot.layer((l) => {
-    slope(l, [[16, b.v1, 17], [42, b.v1, 17], [42, b.v1 + 8, 13], [16, b.v1 + 8, 13]], RED.mid, (_u, _v, _z, a) =>
-      pmod(Math.floor(a / 3), 2) ? WHITE : RED.mid,
+    slope(l, [[15, b.v1, 20], [43, b.v1, 20], [43, b.v1 + 7, 17], [15, b.v1 + 7, 17]], tomato, (_u, v, _z, a) => {
+      const cloth = pmod(Math.floor((a - 15) / 4), 2) ? cream : tomato;
+      return v < b.v1 + 2 ? mix(cloth, WHITE, 0.25) : cloth;
+    },
     'u');
-    l.wallV(b.v1 + 8, 16, 42, 11, 13, RED.mid, (a) => (pmod(Math.floor(a / 3), 2) ? WHITE : RED.mid));
+    l.wallV(b.v1 + 7, 15, 43, 15, 17, tomato, (a) =>
+      pmod(Math.floor((a - 15) / 4), 2) ? 0xdcbf93 : RED.dark);
+  });
+  // A timber sign above the roofline reads as a takeaway stand from across the grounds.
+  lot.layer((l) => {
+    const v = 23;
+    const z = b.h + 12;
+    for (const u of [15, 41]) pole(l, u, v, z - 1, z + 5, WOOD.dark, true);
+    l.box(10, v - 3, 46, v, z + 4, z + 19, { top: 0xffd798, left: 0x703b32, right: 0x4e302c });
+    l.wallV(v, 12, 44, z + 6, z + 17, 0xffe8b8);
+    decalV(l, ['..bbb..', '.bBBbb.', 'bbbBBBB', 'gggyggg', '.rrrrr.', 'mmmmmmm', '.bbbbb.'], {
+      b: 0xda8542, B: 0xf6b862, g: 0x629834, y: CLUB.gold, r: RED.mid, m: 0x824332,
+    }, 14, v, z + 15);
+    decalV(l, ['xxx.xxx.xxx.xxx', 'x...x.x.x.x.x.x', 'xx..x.x.x.x.x.x', 'x...x.x.x.x.x.x', 'x...xxx.xxx.xxx'], { x: 0x8f4337 }, 24, v, z + 14);
   });
   // Two outdoor tables with umbrellas.
-  for (const [u, v, umb] of [[16, 50, CLUB.gold], [40, 50, 0x3f9ad6]] as const) {
+  for (const [u, v, umb] of [[15, 49, CLUB.gold], [41, 50, 0x388fc1]] as const) {
+    lot.iso.top(u - 7, v - 5, u + 8, v + 8, 0, 0x9e907b, (a, b, x, y) =>
+      mix(paverShade(lot.iso, x, y), 0x685a61, (a - u) ** 2 + (b - v) ** 2 < 44 ? 0.35 : 0.2));
     lot.layer((l) => {
-      l.box(u - 3, v - 3, u + 3, v + 3, 5, 6, { top: WHITE, left: 0xd9d4c8, right: 0xbdb7aa });
+      for (const x of [u - 6, u + 5]) {
+        l.box(x, v + 2, x + 3, v + 6, 2, 3, { top: WOOD.light, left: WOOD.mid, right: WOOD.dark });
+        l.line([x + 2, v + 5, 0], [x + 2, v + 5, 2], WOOD.dark);
+      }
+      l.box(u - 4, v - 4, u + 4, v + 4, 5, 6, { top: WHITE, left: 0xd9d4c8, right: 0xbdb7aa });
       pole(l, u, v, 0, 5, METAL.dark);
       pole(l, u, v, 6, 13, METAL.dark);
-      hipRoof(l, { u0: u - 6, v0: v - 6, u1: u + 6, v1: v + 6, h: 12 }, 4, umb, (c) => () => c, 0);
+      hipRoof(l, { u0: u - 7, v0: v - 7, u1: u + 7, v1: v + 7, h: 13 }, 5, umb, (c) => (_u, _v, z) =>
+        z < 14 ? mix(c, WHITE, 0.22) : c, 0);
+      l.dot(u, v, 19, WHITE);
     });
   }
+  lot.layer((l) => planter(l, 55, 45, 0x429b99));
 }
 
 function sponsorBoard(lot: Lot): void {
   const { U } = lot;
   lawn(lot);
   const v = 18;
+  castShadow(lot, { u0: 8, v0: v - 4, u1: U - 8, v1: v + 4, h: 39 }, 15);
   // Low planter strip under the board.
   lot.layer((l) => {
     l.box(8, v - 4, U - 8, v + 4, 0, 3, { top: LEAF.mid, left: WOOD.mid, right: WOOD.dark }, {
-      top: (_u, _v, x, y) => (noise2(x, y, 71) < 0.3 ? LEAF.light : noise2(x, y, 72) < 0.08 ? RED.light : LEAF.mid),
+      top: (u, v, x, y) => (noise2(x, y, 71) < 0.3 ? LEAF.light : pmod(u + v * 2, 7) < 1.5 ? RED.light : LEAF.mid),
     });
   });
   lot.layer((l) => {
@@ -371,18 +440,20 @@ function sponsorBoard(lot: Lot): void {
       l.box(u - 1, v - 2, u + 1, v, 0, 14, { top: METAL.light, left: METAL.mid, right: METAL.dark });
     }
     // The board: thin box whose lit face is the advert.
-    l.box(4, v - 2, U - 4, v, 13, 39, { top: METAL.light, left: CLUB.gold, right: METAL.dark }, {
-      left: (a, z) => {
-        if (a < 5 || a > U - 5 || z < 14 || z > 38) return CLUB.navy; // frame
-        const band = Math.abs(z - 26 - (a - 32) * 0.3) < 3;
-        if (band) return CLUB.navy;
-        if (Math.abs(z - 26 - (a - 32) * 0.3) < 4) return WHITE;
-        if (z > 31 && z < 33 && a > 26 && a < 54) return CLUB.navy; // "text"
-        if (z > 18 && z < 20 && a > 10 && a < 36) return CLUB.navy;
-        return CLUB.gold;
+    l.box(4, v - 3, U - 4, v, 13, 39, { top: METAL.light, left: CLUB.gold, right: CLUB.navyDark }, {
+      left: (u, z) => {
+        if (u < 6 || u > U - 6 || z < 15 || z > 37) return CLUB.navy;
+        const disc = (u - 19) ** 2 + (z - 26) ** 2;
+        if (disc < 55) return WHITE;
+        if (disc < 77) return CLUB.navy;
+        if (u > 33 && u < 55 && z >= 27 && z < 32) return pmod(u - 33, 6) > 4 ? CLUB.gold : CLUB.navy;
+        if (u > 33 && u < 53 && z > 23 && z < 25) return CLUB.navy;
+        if (u > 33 && u < 46 && z > 19 && z < 21) return 0x9e641f;
+        return z > 34 ? 0xffdf6d : CLUB.gold;
       },
     });
-    decalV(l, ICON.ball, iconPal(0x8a4b22, WHITE), 44, v, 22);
+    decalV(l, ICON.ball, iconPal(0x95472e), 15, v, 29);
+    l.line([6, v, 38], [U - 6, v, 38], 0x66779b);
     // Floodlamps on arms.
     for (const u of [18, 46]) {
       l.line([u, v, 39], [u, v + 3, 42], METAL.dark);
@@ -402,7 +473,7 @@ function grandstand(lot: Lot): void {
   const rise = 6;
   const tiers = 5;
   const back = front - depth * tiers;
-  const concrete = 0xc8c3b8;
+  const concrete = 0xbcc1c6;
   castShadow(lot, { u0, v0: back, u1, v1: front, h: rise * tiers + 14 }, 16);
   lot.layer((l) => {
     // Back screen wall above the top tier.
@@ -415,11 +486,15 @@ function grandstand(lot: Lot): void {
       const z = rise * (i + 1);
       l.wallU(u1, vb, vf, 0, z, shade(concrete, 0.74));
       l.wallV(vf, u0, u1, rise * i, z, concrete, (_a, zz) => (zz > z - 1 ? shade(concrete, 1.08) : concrete));
-      l.top(u0, vb, u1, vf, z, shade(concrete, 1.05));
+      l.top(u0, vb, u1, vf, z, shade(concrete, 1.05), (_u, v) =>
+        v > vf - 1.5 ? WHITE : v < vb + 4 ? shade(concrete, 0.86) : concrete);
       // A row of seat backs at the rear of each tread; centre aisle left clear.
-      const seat = i % 2 ? CLUB.navy : CLUB.gold;
+      const seat = i % 2 ? 0x426aaf : CLUB.gold;
       for (const [a0, a1] of [[u0 + 2, U / 2 - 4], [U / 2 + 4, u1 - 2]] as const) {
-        l.wallV(vb + 5, a0, a1, z, z + 3, seat, (a) => (pmod(a, 5) < 1 ? shade(seat, 0.7) : seat));
+        for (let u = a0; u + 4 <= a1; u += 6) {
+          l.box(u, vb + 4, u + 4, vb + 8, z, z + 1, { top: seat, left: shade(seat, 0.75), right: shade(seat, 0.65) });
+          l.box(u, vb + 3, u + 4, vb + 5, z + 1, z + 4, { top: mix(seat, WHITE, 0.25), left: seat, right: shade(seat, 0.65) });
+        }
       }
     }
     // Centre aisle steps.
@@ -438,6 +513,8 @@ function grandstand(lot: Lot): void {
       0xdfe3e8, (_u, _v, _z, a) => (pmod(a, 8) < 1 ? 0xbfc5cd : 0xdfe3e8), 'u');
     l.wallV(back + 34, u0 - 2, u1 + 2, zr - 4, zr - 2, CLUB.navy);
     l.wallU(u1 + 2, back - 6, back + 34, zr - 4, zr - 2, CLUB.navyDark);
+    l.wallV(back + 34, u0 - 2, u1 + 2, zr - 7, zr - 4, CLUB.gold, (u) =>
+      u < u0 + 7 || u > u1 - 7 ? CLUB.navy : CLUB.gold);
     // Club flags on the roof corners.
     for (const u of [u0, u1]) {
       pole(l, u, back - 4, zr + 4, zr + 16, METAL.dark);
@@ -603,7 +680,7 @@ function teamGym(lot: Lot): void {
   }
 }
 
-const RECIPES: Record<FacilityDefId, (lot: Lot) => void> = {
+const RECIPES: Record<FacilityDefId, (lot: Lot, level: FacilityLevel) => void> = {
   trainingPaddock,
   weightsRoom,
   videoRoom,
@@ -634,6 +711,7 @@ const LAMP = 0xfff3b0;
 interface Upgrade {
   b: Block;
   accent: number;
+  icon: readonly string[];
   /** Flat roofs get an extra storey at L3; pitched roofs get a lit sign. */
   flat: boolean;
   /** Pitched roof rise, for placing the L3 rooftop sign. */
@@ -641,21 +719,22 @@ interface Upgrade {
 }
 
 const UPGRADES: Partial<Record<FacilityDefId, Upgrade>> = {
-  weightsRoom: { b: { u0: 10, v0: 8, u1: 54, v1: 48, h: 26 }, accent: CLUB.gold, flat: true },
-  videoRoom: { b: { u0: 10, v0: 10, u1: 54, v1: 50, h: 28 }, accent: 0x7fb2ea, flat: true },
-  physioCentre: { b: { u0: 10, v0: 8, u1: 54, v1: 48, h: 26 }, accent: 0x2fa59a, flat: true },
-  canteen: { b: { u0: 8, v0: 6, u1: 50, v1: 36, h: 20 }, accent: RED.mid, flat: false, rise: 12 },
-  academy: { b: { u0: 12, v0: 10, u1: 84, v1: 60, h: 36 }, accent: CLUB.gold, flat: false, rise: 18 },
-  coachsOffice: { b: { u0: 12, v0: 10, u1: 48, v1: 44, h: 20 }, accent: 0x3f8a4d, flat: false, rise: 14 },
-  scoutOffice: { b: { u0: 10, v0: 12, u1: 46, v1: 48, h: 22 }, accent: 0xd9a441, flat: false, rise: 14 },
-  medicalBay: { b: { u0: 10, v0: 8, u1: 52, v1: 46, h: 24 }, accent: RED.mid, flat: false, rise: 12 },
-  teamGym: { b: { u0: 8, v0: 10, u1: 84, v1: 72, h: 32 }, accent: CLUB.gold, flat: false, rise: 14 },
+  weightsRoom: { b: { u0: 10, v0: 8, u1: 54, v1: 48, h: 26 }, accent: CLUB.gold, flat: true, icon: ICON.dumbbell },
+  videoRoom: { b: { u0: 10, v0: 10, u1: 54, v1: 50, h: 28 }, accent: 0x7fb2ea, flat: true, icon: ICON.play },
+  physioCentre: { b: { u0: 10, v0: 8, u1: 54, v1: 48, h: 26 }, accent: 0x2fa59a, flat: true, icon: ICON.cross },
+  canteen: { b: { u0: 8, v0: 6, u1: 50, v1: 36, h: 20 }, accent: RED.mid, flat: false, rise: 12, icon: ICON.cup },
+  academy: { b: { u0: 12, v0: 10, u1: 84, v1: 60, h: 36 }, accent: CLUB.gold, flat: false, rise: 18, icon: ICON.cap },
+  coachsOffice: { b: { u0: 12, v0: 10, u1: 48, v1: 44, h: 20 }, accent: 0x3f8a4d, flat: false, rise: 14, icon: ICON.clipboard },
+  scoutOffice: { b: { u0: 10, v0: 12, u1: 46, v1: 48, h: 22 }, accent: 0xd9a441, flat: false, rise: 14, icon: ICON.binoculars },
+  medicalBay: { b: { u0: 10, v0: 8, u1: 52, v1: 46, h: 24 }, accent: RED.mid, flat: false, rise: 12, icon: ICON.cross },
+  teamGym: { b: { u0: 8, v0: 10, u1: 84, v1: 72, h: 32 }, accent: CLUB.gold, flat: false, rise: 14, icon: ICON.kettlebell },
 };
 
 /** Floodlight mast with a lamp head. */
 function mast(l: IsoPainter, u: number, v: number, z: number): void {
   pole(l, u, v, 0, z, METAL.dark, true);
-  l.box(u - 3, v - 1, u + 3, v + 1, z, z + 3, { top: LAMP, left: METAL.mid, right: METAL.dark });
+  l.box(u - 5, v - 2, u + 5, v + 1, z - 1, z + 4, { top: METAL.light, left: CLUB.navyDark, right: METAL.dark });
+  for (const a of [u - 4, u - 1, u + 2]) l.wallV(v + 1, a, a + 2, z, z + 3, LAMP);
 }
 
 /** Club flag on a pole. */
@@ -675,33 +754,36 @@ function pips(lot: Lot, level: FacilityLevel): void {
   });
 }
 
-function upgradeBuilding(lot: Lot, up: Upgrade, level: FacilityLevel): void {
-  const { b, accent } = up;
+function upgradeBuilding(lot: Lot, id: FacilityDefId, up: Upgrade, level: FacilityLevel): void {
+  const { b, accent, icon } = up;
   const { U, V } = lot;
   const cx = (b.u0 + b.u1) / 2;
   const front = Math.min(b.v1 + 8, V - 4);
-  // L2: striped awning over the entrance, accent trim, side annex, props, flag.
+  // The canteen already has a striped service awning and the video room faces east.
   lot.layer((l) => {
-    const u0 = cx - 14;
-    const u1 = cx + 14;
-    const zA = Math.min(b.h * 0.6, 18);
-    slope(l, [[u0, b.v1, zA], [u1, b.v1, zA], [u1, b.v1 + 8, zA - 4], [u0, b.v1 + 8, zA - 4]], accent, (_u, _v, _z, a) =>
-      pmod(Math.floor(a / 3), 2) ? WHITE : accent,
-    'u');
-    l.wallV(b.v1 + 8, u0, u1, zA - 6, zA - 4, accent, (a) => (pmod(Math.floor(a / 3), 2) ? WHITE : accent));
     l.wallV(b.v1, b.u0, b.u1, b.h - 3, b.h - 1, accent);
     l.wallU(b.u1, b.v0, b.v1, b.h - 3, b.h - 1, shade(accent, 0.76));
+    if (id === 'canteen') return;
+    if (id === 'videoRoom') {
+      l.box(b.u1, 29, b.u1 + 5, 43, 16, 19, { top: accent, left: METAL.mid, right: CLUB.navy });
+      return;
+    }
+    const centre = id === 'coachsOffice' ? 22 : id === 'scoutOffice' ? 36 : cx;
+    const u0 = centre - 9;
+    const u1 = centre + 9;
+    const z = id === 'teamGym' ? 22 : id === 'physioCentre' ? 19 : 16;
+    l.box(u0, b.v1, u1, b.v1 + 6, z, z + 2, { top: mix(accent, WHITE, 0.4), left: accent, right: shade(accent, 0.72) });
+    l.wallV(b.v1 + 6, u0 + 2, u1 - 2, z, z + 1, LAMP);
   });
   lot.layer((l) => {
     const a = { u0: b.u0, v0: b.v1, u1: b.u0 + 10, v1: b.v1 + 8, h: 9 };
     l.box(a.u0, a.v0, a.u1, a.v1, 0, a.h, { top: shade(accent, 1.1), left: mix(accent, WHITE, 0.5), right: shade(accent, 0.7) });
-    l.wallV(a.v1, a.u0 + 2, a.u1 - 2, 2, 7, 0xbfe6f5);
+    windowV(l, a.v1, a.u0 + 2, a.u1 - 2, 3, 7, WHITE);
   });
   lot.layer((l) => {
-    l.box(b.u1 - 12, front, b.u1 - 6, front + 4, 0, 4, { top: WOOD.light, left: WOOD.mid, right: WOOD.dark });
-    l.box(b.u1 - 5, front, b.u1 - 1, front + 4, 0, 6, { top: WOOD.light, left: WOOD.mid, right: WOOD.dark });
+    planter(l, b.u1 - 9, front + 1, accent);
+    if (id !== 'canteen') planter(l, b.u0 + 13, front + 1, accent);
   });
-  lot.layer((l) => prop(l, SHRUB, SHRUB_PAL, b.u0 + 16, front + 2));
   lot.layer((l) => flag(l, Math.min(b.u1 + 3, U - 4), b.v1 - 2, b.h + 12));
   if (level < 3) return;
 
@@ -710,26 +792,30 @@ function upgradeBuilding(lot: Lot, up: Upgrade, level: FacilityLevel): void {
     lot.layer((l) => {
       const s: Block = { u0: b.u0 + 8, v0: b.v0 + 8, u1: b.u1 - 8, v1: b.v1 - 8, h: 14 };
       l.box(s.u0, s.v0, s.u1, s.v1, b.h, b.h + s.h, { top: shade(accent, 1.15), left: 0xe9edf2, right: 0xc2c8d0 });
-      l.wallV(s.v1, s.u0 + 3, s.u1 - 3, b.h + 4, b.h + 11, 0xbfe6f5);
-      l.wallV(s.v1, s.u0 + 3, s.u1 - 3, b.h + 7, b.h + 8, WHITE);
-      l.wallU(s.u1, s.v0 + 3, s.v1 - 3, b.h + 4, b.h + 11, 0x8cc3de);
-      l.wallV(s.v1, s.u0, s.u1, b.h + 12, b.h + 14, accent);
+      windowV(l, s.v1, s.u0 + 3, s.u0 + 10, b.h + 4, b.h + 12, accent);
+      windowV(l, s.v1, s.u1 - 10, s.u1 - 3, b.h + 4, b.h + 12, accent);
+      windowU(l, s.u1, s.v0 + 3, s.v1 - 3, b.h + 4, b.h + 12, accent);
+      l.box(s.u0 - 1, s.v0 - 1, s.u1 + 1, s.v1 + 1, b.h + 13, b.h + 16, { top: mix(accent, WHITE, 0.33), left: accent, right: shade(accent, 0.73) });
+      if (id === 'weightsRoom') gymSign(l, s.v1 + 1, b.h + 7);
+      else signV(l, s.v1, cx - 6, b.h + 6, 12, 11, WHITE, icon, iconPal(shade(accent, 0.66), RED.mid));
     });
-  } else {
+  } else if (id !== 'canteen') {
     lot.layer((l) => {
       const vm = (b.v0 + b.v1) / 2;
       const z = b.h + (up.rise ?? 12);
       pole(l, cx - 10, vm, z - 2, z + 4, METAL.dark);
       pole(l, cx + 10, vm, z - 2, z + 4, METAL.dark);
-      l.box(cx - 14, vm - 1, cx + 14, vm + 1, z + 4, z + 14, { top: LAMP, left: LAMP, right: shade(accent, 0.8) }, {
-        left: (a, zz) => (a < 2 || a > 26 || zz < 5 || zz > 12 ? accent : mix(LAMP, WHITE, 0.4)),
-      });
+      l.box(cx - 14, vm - 1, cx + 14, vm + 1, z + 4, z + 17, { top: LAMP, left: shade(accent, 0.66), right: shade(accent, 0.8) });
+      signV(l, vm + 1, cx - 13, z + 5, 26, 11, LAMP, icon, iconPal(CLUB.navy, RED.mid));
     });
   }
-  lot.layer((l) => {
-    l.wallV(b.v1, cx - 11, cx + 11, 0, 3, accent); // lit threshold strip
-    l.wallV(b.v1, cx - 10, cx + 10, 3, 4, LAMP);
-  });
+  if (id === 'canteen') {
+    lot.layer((l) => {
+      l.box(49, 41, 57, 49, 0, 13, { top: mix(accent, WHITE, 0.46), left: accent, right: RED.dark });
+      windowV(l, 49, 50, 56, 3, 10, WHITE);
+      l.box(48, 40, 58, 50, 12, 14, { top: WHITE, left: accent, right: RED.dark });
+    });
+  }
   lot.layer((l) => mast(l, 5, V - 5, 44));
   lot.layer((l) => mast(l, U - 5, V - 5, 44));
   lot.layer((l) => flag(l, b.u0 + 4, V - 8, 30));
@@ -740,9 +826,9 @@ function upgradePaddock(lot: Lot, level: FacilityLevel): void {
   lot.layer((l) => {
     l.box(10, 54, 24, 57, 0, 3, { top: WOOD.light, left: WOOD.mid, right: WOOD.dark }); // bench
     l.box(40, 52, 50, 56, 0, 5, { top: WHITE, left: 0xd8dde3, right: 0xb7bec7 }); // water cooler
-    l.wallV(8, 14, 50, 14, 22, CLUB.navy, (a, z) => (z > 19 || a < 17 ? CLUB.gold : CLUB.navy)); // banner
-    pole(l, 14, 8, 0, 14, METAL.dark);
-    pole(l, 50, 8, 0, 14, METAL.dark);
+    l.wallV(4, 12, 49, 15, 23, CLUB.navy, (a, z) => (z > 21 || a < 15 ? CLUB.gold : CLUB.navy)); // banner
+    pole(l, 12, 4, 0, 15, METAL.dark);
+    pole(l, 49, 4, 0, 15, METAL.dark);
   });
   lot.layer((l) => flag(l, U - 6, 8, 40));
   if (level < 3) return;
@@ -793,18 +879,21 @@ function upgradeGrandstand(lot: Lot, level: FacilityLevel): void {
   lot.layer((l) => flag(l, U - 12, 88, 24));
   lot.layer((l) => flag(l, U - 6, 90, 20));
   if (level < 3) return;
-  for (const [u, v] of [[4, 8], [U - 4, 8], [4, 90], [U - 4, 90]] as const) lot.layer((l) => mast(l, u, v, 84));
+  for (const [u, v] of [[U - 4, 8], [4, 90]] as const) lot.layer((l) => mast(l, u, v, 84));
   lot.layer((l) => {
-    // Lit scoreboard on the back wall.
-    l.wallV(24, 20, U - 20, 36, 52, CLUB.navyDark);
-    l.wallV(24, 22, U - 22, 38, 50, 0x1b2a1e, (a, z) => (z > 43 && z < 46 && pmod(a, 5) < 3 ? LAMP : 0x1b2a1e));
+    // The scoreboard hangs from the front edge of the canopy.
+    l.box(27, 58, U - 27, 60, 37, 48, { top: METAL.dark, left: CLUB.navyDark, right: OUTLINE });
+    l.wallV(60, 29, U - 29, 39, 46, 0x273743);
+    const digit = ['.xx..xx.', 'x..xx..x', 'x..xx..x', 'x..xx..x', '.xx..xx.'];
+    for (const u of [33, U - 41]) decalV(l, digit, { x: LAMP }, u, 60, 45);
+    l.dot(U / 2, 60, 42, RED.light);
   });
 }
 
 function upgradeLot(defId: FacilityDefId, lot: Lot, level: FacilityLevel): void {
   if (level >= 2) {
     const up = UPGRADES[defId];
-    if (up) upgradeBuilding(lot, up, level);
+    if (up) upgradeBuilding(lot, defId, up, level);
     else if (defId === 'trainingPaddock') upgradePaddock(lot, level);
     else if (defId === 'sponsorBoard') upgradeSponsorBoard(lot, level);
     else upgradeGrandstand(lot, level);
@@ -847,7 +936,7 @@ export const FACILITY_DOOR: Record<FacilityDefId, 's' | 'e'> = {
 export function facilityArt(defId: FacilityDefId, level: FacilityLevel = 1): FacilityArt {
   const { w, h } = FACILITY_CATALOG[defId].footprint;
   const lot = makeLot(w, h);
-  RECIPES[defId](lot);
+  RECIPES[defId](lot, level);
   upgradeLot(defId, lot, level);
   return finish(lot, w, h);
 }

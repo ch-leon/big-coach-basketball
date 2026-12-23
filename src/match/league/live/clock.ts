@@ -40,7 +40,7 @@ export abstract class LiveClock extends LiveSetPlays {
     this.endGoalLineStand('clock');
     this.goalLineSetPending = false;
     this.retreat = null;
-    this.expirePlays(true);
+    this.expirePlays(true, true);
     this.visualExits = [];
     const score = `${this.names.home} ${this.points.home} – ${this.points.away} ${this.names.away}`;
     this.pendingKick = null;
@@ -67,7 +67,7 @@ export abstract class LiveClock extends LiveSetPlays {
   protected endGoldenPoint(winner: Side): void {
     this.endGoalLineStand('clock');
     this.retreat = null;
-    this.expirePlays(true);
+    this.expirePlays(true, true);
     this.pendingKick = null;
     this.outPending = null;
     this.penaltyKickUp = null;
@@ -208,6 +208,7 @@ export abstract class LiveClock extends LiveSetPlays {
     p.name = b.name;
     p.key = b.key;
     p.visualStep = null;
+    p.visualMiss = null;
     if (b.id) {
       p.id = b.id;
       this.benchPlayed[p.side]?.add(b.id);
@@ -223,6 +224,7 @@ export abstract class LiveClock extends LiveSetPlays {
     p.gas = { gas: b.energy, blown: false };
     p.tankS = tankSeconds(b.stamina, b.traits);
     p.refillS = refillSeconds(b.stamina);
+    p.sprintDrain = 1;
     p.body.maxSpeed = maxSpeedFor(b.stats.speed);
     p.busyUntil = p.cooldownUntil = p.immuneUntil = p.burstUntil = 0;
     p.brokeAt = -1000;

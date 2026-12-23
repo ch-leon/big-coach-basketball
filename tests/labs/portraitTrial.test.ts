@@ -26,23 +26,25 @@ describe('squad portrait preview', () => {
     vi.unstubAllEnvs();
   });
 
-  it('only loads on an explicit request in a developer build', () => {
+  it('loads by default and allows the old portraits only for developer comparisons', async () => {
+    const original = '?portraitTrial=game';
+    expect(loadPortraitArt(original)).toBeUndefined();
     for (const query of ['', '?artTrial=88', '?portraitTrial', '?portraitTrial=other']) {
-      expect(loadPortraitArt(query)).toBeUndefined();
+      await expect(loadPortraitArt(query)).resolves.toBeUndefined();
     }
     vi.stubEnv('VITE_DEV_SETTINGS', 'off');
-    expect(loadPortraitArt(trial)).toBeUndefined();
+    await expect(loadPortraitArt(original)).resolves.toBeUndefined();
     vi.stubEnv('VITE_DEV_SETTINGS', '1');
     for (const release of ['1', 'true', 'YES']) {
       vi.stubEnv('VITE_RELEASE', release);
-      expect(loadPortraitArt(trial + '&labs=1')).toBeUndefined();
+      await expect(loadPortraitArt(original + '&labs=1')).resolves.toBeUndefined();
     }
   });
 
   it('replaces cached images, preserving the image ratio and unkeyed identity', async () => {
     const player = { id: 'legacy-free-agent', position: 'hooker' } as const;
     const original = portraitDataUrl(player, TRAINING_KIT, digest);
-    await loadPortraitArt(trial);
+    await loadPortraitArt('');
     expect(portraitCacheSize()).toBe(0);
     const image = framedBust(appearanceFor(player.id, player.position), TRAINING_KIT, mouthForPlayer(player.id));
     expect(image.w * 52).toBe(image.h * 48);

@@ -48,7 +48,7 @@ function cutOutRead(state: GameState, selected: Resolved, away: ReadonlySet<stri
   const rivalId = fixture?.homeId === state.clubId ? fixture.awayId : fixture?.homeId;
   const rival = state.league.clubs.find(c => c.id === rivalId);
   const opposition = rival && rivalSheet(rival, playerRivalContext(state, sheet.roster ?? []));
-  applySheetBoosters(sheet, state);
+  applySheetBoosters(sheet, state, fixture, selected);
   const effective = opposition ? spreadSheets(sheet, opposition)[0] : sheet;
   const equipped = sheet.plays?.find(id => id.split(':')[0] === CUT_OUT);
   const ownedLevel = Math.max(1, ...state.cardWeek!.active.flatMap(c => c.kind === 'setPlay' && c.playId === CUT_OUT ? [c.level] : []));
@@ -122,4 +122,28 @@ export function cardPairingLines(state: GameState, candidate?: Player): string[]
     else lines.push(`Call Offload on tackles 1–${CALLS.offload.beforeTackle}. The Jets fullback supports the Offload King during the next ${CALLS.offload.plays} carries.`);
   }
   return note && lines.length ? [note, ...lines] : lines;
+}
+
+/** Advice for a trait still to be assigned. A named combination is a selection
+ * suggestion. It grants neither a coach call nor a set play. */
+export function traitPairingLine(state: GameState, trait: 'jets' | 'offloadKing', ownerId?: string): string {
+  const away = awayPlayerIds(state);
+  const players = state.squad.filter(player => isSelectable(player, away));
+  const at = (position: Position, test: (p: Player) => boolean) => players.find(p => p.position === position && test(p));
+  const target = (p: Player) => (!ownerId || p.id === ownerId) && traitLevel(p.traits, trait) < 3;
+  const prop = at('prop', trait === 'offloadKing' ? target : offloader);
+  const back = at('fullback', trait === 'jets' ? target : mobile);
+  if (prop && back) {
+    const level = unlockLevel('offload');
+    const call = coachsOfficeLevel(state) < level ? `Offload needs Coach’s Office level ${level}.`
+      : state.settings.coachCalls === false ? 'Turn on coach calls for Offload.' : 'Call Offload for support.';
+    return `Start ${prop.name} at prop and ${back.name} at fullback. ${call}`;
+  }
+  if (trait === 'offloadKing') return 'Pair a prop with a Jets fullback on the Offload call.';
+  const half = at('halfback', playmaker);
+  const wing = at('winger', target);
+  if (wing && half) {
+    return `Try ${half.name} at halfback and ${wing.name} on the wing for Cut-out. ${ownsPlay(state, CUT_OUT) ? 'Bring it in Lineup.' : 'Learn it in the Playbook.'}`;
+  }
+  return 'A Jets fullback can support an Offload King prop. A Jets winger can finish a Playmaker’s Cut-out.';
 }

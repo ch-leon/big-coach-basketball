@@ -73,4 +73,4 @@ it('joins opt-in projections to real Cup and League kickoff without changing any
   const level = seasons[0]!.fatigueDiagnostics!.levelIII;
   expect(level.activated.length).toBeGreaterThan(0);
   expect(new Set([...level.held,...level.activated].map(l=>l.cardId))).toEqual(new Set(seasons[0]!.levelIII.map(l=>l.cardId)));
-}, 30_000);
+}, 90_000);

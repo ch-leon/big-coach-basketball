@@ -12,7 +12,7 @@ import { bus, type Events } from '../../../src/core/events';
 import { earnMoney, spendMoney } from '../../../src/data/club';
 import {
   weeklyWages, weeklyUpkeep, weeklyOverhead, weeklyIncome, gateReceipts, applyEconomy, nextStandGate, registerFinanceSystem,
-  registerEconomySystem,
+  registerEconomySystem, fixtureCashQuote,
 } from '../../../src/systems/economy';
 import { clearTickHooks, clearSeasonHooks, registerSeasonHook, advanceWeek } from '../../../src/core/time';
 import { ECON, WEEKS_PER_SEASON } from '../../../src/config';
@@ -65,12 +65,12 @@ describe('financeSummary — weekly P&L', () => {
     const f = financeSummary(s);
     // sponsor (150 + 10×30) × 1.6 = 720 (N12) ; grant 40×30 = 1200 ; income 1920 ; wages 3500
     expect(f.sponsorWeekly).toBe(0);
-    expect(f.grantWeekly).toBe(0);
+    expect(f.incomeWeekly).toBe(0);
     expect(f.incomeWeekly).toBe(0);
     expect(f.incomeWeekly).toBe(weeklyIncome(s));
     expect(f.wagesWeekly).toBe(3500);
     expect(f.wagesWeekly).toBe(weeklyWages(s));
-    expect(f.sponsorWeekly + f.grantWeekly).toBe(f.incomeWeekly);
+    expect(f.sponsorWeekly).toBe(0);
     // upkeep: a Sponsor Board at L2 runs at 100 × 1.5 = 150 a week (#164); running costs 1500 (N12.3)
     expect(f.upkeepWeekly).toBe(150);
     expect(f.overheadWeekly).toBe(ECON.OVERHEAD_WEEKLY);
@@ -110,7 +110,7 @@ describe('financeSummary — weekly P&L', () => {
     const s = setup({ reputation: 10, facilities: [pf('grandstand', 3)] });
     const f = financeSummary(s);
     expect(f.sponsorWeekly).toBe(0);
-    expect(f.grantWeekly).toBe(0);
+    expect(f.incomeWeekly).toBe(0);
   });
 
   it('net is income − wages − running costs and burn is the shortfall, with runway = money ÷ burn', () => {
@@ -520,7 +520,9 @@ describe('financeSummary — average home gate in the run-rate (QA)', () => {
     const gate = gateReceipts({ ...s, week: 21 });
     // 2 home games left (R21, R23) over 4 weeks (R21–R24)
     expect(f.gateWeekly).toBe(Math.round((gate * 2) / 4));
-    expect(f.netWeekly).toBe(f.incomeWeekly + f.gateWeekly);
+    // 4 matches left (R21–R24) over the same 4 weeks: one match payment a week (#1643)
+    expect(f.matchPaymentWeekly).toBe(fixtureCashQuote(s, homeFixture(21)).base);
+    expect(f.netWeekly).toBe(f.incomeWeekly + f.matchPaymentWeekly + f.gateWeekly);
     expect(f.burnWeekly).toBe(0);
   });
 
@@ -537,6 +539,28 @@ describe('financeSummary — average home gate in the run-rate (QA)', () => {
   it('no home games left means no gate in the average', () => {
     const s = setup({ week: 24, facilities: [], league: { clubs: [], fixtures: [homeFixture(23), awayFixture(24)], ladder: [] } });
     expect(financeSummary(s).gateWeekly).toBe(0);
+  });
+});
+
+describe('financeSummary — match payments in the run-rate (#1643)', () => {
+  it('spreads the remaining match payments, home and away, over the weeks left, byes included', () => {
+    // R21 home, R22 bye, R23 away, R24 home: 3 matches over 4 weeks; R20 is behind us
+    const s = setup({ week: 21, facilities: [], league: { clubs: [], fixtures: [homeFixture(20), homeFixture(21), awayFixture(23), homeFixture(24)], ladder: [] } });
+    const base = fixtureCashQuote(s, homeFixture(21)).base;
+    expect(base).toBeGreaterThan(0);
+    expect(fixtureCashQuote(s, awayFixture(23)).base).toBe(base);
+    const f = financeSummary(s);
+    expect(f.matchPaymentWeekly).toBe(Math.round((base * 3) / 4));
+    expect(f.netWeekly).toBe(f.matchPaymentWeekly + f.gateWeekly);
+  });
+
+  it('no matches left means no match payment', () => {
+    const s = setup({ week: 24, facilities: [], league: { clubs: [], fixtures: [homeFixture(23)], ladder: [] } });
+    expect(financeSummary(s).matchPaymentWeekly).toBe(0);
+  });
+
+  it('the season P&L names the books\' grant line as This week does', () => {
+    expect(FINANCE_LINE_LABELS.grant).toBe('Match payments');
   });
 });
 

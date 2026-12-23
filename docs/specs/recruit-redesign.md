@@ -59,7 +59,7 @@ Recruit today packs six controls into one header row and hides cap room and bank
 - **The card's money is labelled:**
   - The foot says `Fee $22k`.
   - The facts say `Wage $24.5k/season`.
-- **Badges** keep one slot on the art, in this order: Found by, New, Coach's pick, Academy. Extra badges sit with the facts, as today.
+- **Badges** leave the portrait clear. Coach’s Pick sits beside Player in the card header. Found by, New and Academy sit with the facts. Keep the reasons and the price in the card’s accessible description ([#1414](https://github.com/ch-leon/nrl-sim/issues/1414)).
 - The headline trait moves off the card face into the sign bar (below).
 
 **4. Can't sign: say how far**
@@ -70,13 +70,14 @@ Recruit today packs six controls into one header row and hides cap room and bank
 - These cards only appear in All.
 
 **5. The sign bar**
-When a card is selected, the bar replaces the dock (as today's Cards view does):
+When a card is selected, the bar replaces the dock (as today's Cards view does). On a landscape phone where the dock stands down the left as a rail (#1633), the rail stays and the bar is the sheet's own foot, under the cards:
 - **Line 1:** `Tom Faleolo · centre · Dancing Feet I` (position label and headline trait).
 - **Line 2** (green when he'd start): `Starts ahead of Brady: 62 vs 55 at centre`, or the card's fit line otherwise.
 - **Two labelled amounts:**
   - `Fee · from cash` `$22,050`, with the Scout Office discount under it.
   - `Wage · on the cap` `$24,500`, with `cap room after $7,000` under it.
 - **Buttons:** `Player page`, then `Sign ▸` (primary).
+- **Beside the rail** the bar takes at most about a third of the sheet. The buttons stay whole on the right, whatever the text length, text size or notice at the foot. On the left the amounts come before the two lines, so at 667×375, 844×390 and 956×330 the price is on show without scrolling whenever he can be signed. At Larger text with a notice up, his name can start below them; the picked card above names him. What doesn't fit scrolls, and the box fades at its foot while there is more ([#1744](https://github.com/ch-leon/nrl-sim/issues/1744)).
 
 **6. The signing motion** (`docs/design/cards/69-motion-recruit-sign.html`)
 - Sign ▸ rechecks and signs on the tap in every motion setting, with Undo available immediately. Leaving Recruit or reloading during the animation keeps the signing. [#1439](https://github.com/ch-leon/nrl-sim/issues/1439)

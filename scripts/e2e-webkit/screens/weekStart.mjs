@@ -28,12 +28,21 @@ export async function runWeekStart(browser) {
       localStorage.setItem('nrlsim.iosInstallHintShown', '1');
       const animate = Element.prototype.animate;
       window.weekAnimations = [];
+      window.weekPortraits = [];
       Element.prototype.animate = function (...args) {
         const effect = animate.apply(this, args);
         const counters = [...document.querySelectorAll('.nrl-resource-number')].map(node => node.textContent);
         window.weekAnimations.push({ effect, counters, at: performance.now() });
         return effect;
       };
+      document.addEventListener('load', ({ target }) => {
+        if (!(target instanceof HTMLImageElement) || !target.matches('.nrl-week-effects .nrl-cardpart-portrait')) return;
+        const piece = target.closest('.nrl-card-motion-piece');
+        const rise = window.weekAnimations.find(({ effect }) => effect.id === 'week-level-rise' && effect.effect.target === piece)?.effect;
+        if (rise) {
+          window.weekPortraits.push({ width: target.naturalWidth, loadedAt: rise.currentTime ?? 0, riseAt: rise.effect.getTiming().delay });
+        }
+      }, true);
     });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
@@ -135,7 +144,11 @@ export async function runWeekStart(browser) {
         assert.ok(countAt >= 1500 && countAt < 1840, 'Protein starts counting with the leading icon (got ' + countAt + ' ms)');
       }
       await page.locator(report).waitFor();
+      // The four-second hold starts with the receipt, before the checks below.
+      const receiptSeen = await page.evaluate(() => performance.now());
       if (reducedMotion === 'no-preference') {
+        const portrait = await page.evaluate(() => window.weekPortraits[0]);
+        assert.ok(portrait?.width > 0 && portrait.loadedAt < portrait.riseAt, 'The player portrait is ready before the level card rises');
         const payoutFinished = await page.evaluate(() => {
           const flight = window.weekAnimations.find(({ effect }) => effect.id === 'week-level-flight');
           const receipt = window.weekAnimations.find(({ effect }) => effect.id === 'week-receipt');
@@ -171,7 +184,7 @@ export async function runWeekStart(browser) {
         const animations = await page.evaluate(() => window.weekAnimations.map(({ effect: a }) => a).filter(a => a.id.startsWith('week-')).map(a => a.effect.getKeyframes()));
         assert.ok(animations.flat().every(frame => !frame.transform && !frame.offsetPath), 'Reduced motion uses opacity only');
       }
-      await page.waitForTimeout(3000);
+      await page.waitForFunction(seen => performance.now() - seen >= 3000, receiptSeen);
       assert.equal(await page.locator(report).isVisible(), true, 'The receipt stays readable past the old timeout');
       assert.equal(await notices.isVisible(), false);
       if (video) await page.waitForTimeout(500); // Keep the receipt readable in the recording.
@@ -257,6 +270,8 @@ export async function runWeekStart(browser) {
       });
       await page.reload();
       await page.locator('[data-nrl-continue-1]').tap();
+      await page.locator('.nrl-dock').waitFor();
+      await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
       assert.deepEqual(await page.evaluate(() => {
         const { electrolytes, smarts, snags } = window.__nrlState().clubLoop;
         return { electrolytes, smarts, snags };

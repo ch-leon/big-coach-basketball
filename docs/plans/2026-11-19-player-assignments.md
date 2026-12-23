@@ -16,7 +16,7 @@ No new clock, match format, currency, gear or direct stat grant.
 
 Use focused tests before each behavior change. Root owns integration, commits
 and delivery. Delegate bounded implementation and independent spec review;
-Claude Code provides different-tool read-only review of immutable snapshots.
+use independent read-only review of immutable snapshots under [AGENTS.md](../../AGENTS.md#development-process).
 
 ## 1. Temporary availability foundation
 
@@ -30,7 +30,7 @@ supplied selections against eligible players. In `systems/stats.ts` and
 starters, bench and roles, manual changes, undersized squads and namesakes.
 
 Validate focused lineup/sheets/stats/matchday/training tests and typecheck. Obtain
-spec review and Claude review before building the lifecycle on this foundation.
+spec review and independent review before building the lifecycle on this foundation.
 
 ## 2. Annual records, progression and lifecycle
 
@@ -80,7 +80,7 @@ spending. Compare actual receipts, appearance/training XP, legal cover, finances
 clock counts and ceilings. Label controlled terminal outcomes separately.
 
 Update `docs/hub/features.md`, roadmap, competition plan, issue and career spec with verified status. Broader #582 balance remains open. Run typecheck,
-full Vitest and production build. Resolve independent Claude findings, open one
+full Vitest and production build. Resolve independent review findings, open one
 PR with evidence and checker verdict, and run required CI/WebKit and full QA.
 Merge only after all required checks and independent approval; verify deployed
 commit and the live journey before reporting the feature as available.

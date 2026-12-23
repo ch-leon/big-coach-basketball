@@ -5,7 +5,7 @@ import { missionFinds } from '../../systems/playerCareer';
 // his face, age, traits or what he grows to, stars, fee and cap, and SIGN inline.
 // Built on the DOM UI kit (src/ui/dom.ts). No Phaser imports.
 
-import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, segmented } from '../dom';
+import { el, button, closeModal, guardDoubleTap, hintScroll, openModal, openScreen, RAIL_QUERY, segmented } from '../dom';
 import { getState, stateInstallation, type GameState, type Player } from '../../core/state';
 import { headlineTrait, traitLabel } from '../../data/traits';
 import { bus } from '../../core/events';
@@ -97,7 +97,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A small phone held sideways (667 wide), a notch's safe area or Large text: the same two
    rows, tighter. When the pool changes goes to the All count's title; the scouts' button
    wraps its second line. */
-@container recruit-head (min-width: 500px) and (max-width: 760px) {
+@container recruit-head (max-width: 760px) {
   .nrl-recruit-row { gap: 4px 6px; }
   .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 8px; letter-spacing: 0.04em; }
   .nrl-recruit .nrl-recruit-head .nrl-recruit-which-count { margin-left: 3px; }
@@ -108,6 +108,21 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   .nrl-recruit-tools { gap: 4px 6px; }
   .nrl-recruit-tools > .nrl-btn { padding: 0 8px; }
   .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 8.5rem; padding: 2px 6px; white-space: normal; text-align: center; }
+}
+@container recruit-head (max-width: 550px) {
+  .nrl-recruit-row { gap: 2px 4px; }
+  .nrl-recruit-gauges { gap: 4px; }
+  .nrl-recruit-gauge { min-width: 3.7rem; }
+  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding-inline: 4px; letter-spacing: 0.02em; }
+  .nrl-recruit-tools { gap: 4px; }
+  .nrl-recruit-tools > .nrl-btn { padding-inline: 4px; }
+  .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { max-width: 6.5rem; }
+}
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-recruit { --nrl-recruit-cols: 28px minmax(0, 1fr) 36px 3.7rem 3.15rem 3.35rem 5rem; }
+  .nrl-recruit .nrl-grid-head, .nrl-recruit .nrl-row { column-gap: 4px; }
+  .nrl-recruit-name { gap: 3px; }
+  .nrl-recruit-name > .nrl-row-name { min-width: min(3em, 100%); }
 }
 /* The fit line (§3): green when he'd start, gold when he grows, plain for depth, muted when he adds nothing. */
 .nrl-recruit-fit { font-size: 0.6875rem; line-height: 1.25; font-weight: 600; color: var(--nrl-text-2); }
@@ -132,6 +147,15 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 10px; line-height: 1.1; }
 .nrl-recruit-scouts-price { display: inline-flex; font-family: var(--nrl-f-body); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .nrl-recruit-scouts-price[hidden] { display: none; }
+@container recruit-head (max-width: 550px) {
+  .nrl-recruit-tools > .nrl-btn.nrl-recruit-scouts { padding-inline: 4px; max-width: 5.25rem; }
+  .nrl-recruit-scouts-price { min-width: 0; max-width: 100%; }
+  .nrl-recruit-scouts-price .nrl-loop-amount { flex-wrap: wrap; justify-content: center; gap: 1px 3px; max-width: 100%; }
+  .nrl-recruit-scouts-price .nrl-loop-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .nrl-recruit-tools > [data-sort-menu] { min-width: 44px; font-size: 0.75rem; }
+  .nrl-recruit .nrl-recruit-layout > .nrl-btn { padding-inline: 4px; }
+  .nrl-recruit-which > .nrl-btn { font-size: 0.75rem; }
+}
 /* A face the scouts just brought: marked until the screen closes. */
 .nrl-chip-new { color: var(--nrl-pos); }
 /* A Bush Bus recruit (#998): who found him, by surname so the name keeps its room. The name gives way
@@ -164,7 +188,11 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
   overflow: visible; -webkit-mask-image: none; mask-image: none;
 }
 .nrl-recruit-card-grid .nrl-screen-empty { grid-column: 1 / -1; }
-.nrl-recruit-card-grid .nrl-recruit-art-label { padding: 0; background: none; color: inherit; font: inherit; }
+.nrl-recruit-card-grid .nrl-cardpart-band:has([data-coach-pick]) { padding-inline: 5px; column-gap: 2px; }
+.nrl-recruit-card-grid .nrl-cardpart-band [data-coach-pick] {
+  min-width: 0; padding: 0; background: none; color: inherit;
+  font: inherit; font-size: .625rem; letter-spacing: .02em;
+}
 .nrl-recruit-card-badges .nrl-chip { max-width: 100%; white-space: normal; }
 .nrl-recruit-card-grid .nrl-cardpart-promise { color: var(--nrl-cardpart-family); }
 /* Out of reach (All only, §4): the face dims under how far off he is. */
@@ -197,6 +225,19 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 /* A player page over Recruit: the dock comes back and the sign bar waits underneath (Sign is on the page's Deal tab). */
 #ui-root:has(> .nrl-dialog-region) > .nrl-recruit-cards .nrl-recruit-signbar { display: none; }
 @media (max-height: 340px) { .nrl-recruit-signbar { bottom: max(6px, var(--nrl-safe-b)); min-height: 52px; } }
+/* The words and the amounts: loose in the bar, so they wrap with its buttons; a box of their own beside the rail. */
+.nrl-recruit-signbar-info { display: contents; }
+/* A phone on its side (#1633): the rail stays, and the sign bar is the sheet's own foot, under the
+   cards rather than over them. Its share of the sheet is capped, so its text wraps and scrolls on the
+   left while Player page and Sign keep their place on the right, whole however long the lines are (#1744). */
+@media ${RAIL_QUERY} {
+  .nrl-recruit-signbar { position: static; flex: 0 0 auto; flex-wrap: nowrap; max-width: none; min-height: 52px; max-height: max(52px, 32%); overflow: hidden; margin: 6px 0 0; }
+  .nrl-recruit-signbar-info { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; align-content: safe center; gap: inherit; flex: 1 1 0; align-self: stretch; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; --nrl-scroll-fade: 14px; }
+  /* What he costs comes first, so it is on show before the words wrap or scroll. */
+  .nrl-recruit-signbar-deal { order: 1; }
+  #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap { opacity: 1; visibility: visible; }
+  #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has(> .nrl-dialog-region)) > .nrl-dock-wrap * { pointer-events: auto; }
+}
 .nrl-recruit-signbar-deal { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .nrl-recruit-signbar-name { font: 700 0.875rem/1.2 var(--nrl-f-label); letter-spacing: 0.04em; text-transform: uppercase; }
 .nrl-recruit-signbar-fit { font-size: 0.75rem; line-height: 1.3; font-weight: 600; color: var(--nrl-text-2); }
@@ -207,6 +248,19 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-amount-under { font-size: 0.6875rem; color: var(--nrl-muted); }
 .nrl-recruit-signbar-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: auto; }
 .nrl-recruit-signbar-actions .nrl-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 14px; }
+@media ${RAIL_QUERY} {
+  .nrl-recruit-amount { padding: 0 12px 0 0; border-left: 0; border-right: 1px solid var(--nrl-line); }
+  .nrl-recruit-amount-under { max-width: 8rem; } /* "cap room after $158,900" on one line */
+  .nrl-recruit-signbar-actions { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; }
+  /* A refusal ("OVER CAP · $500 short of room") wraps in its button rather than squeeze the words out. */
+  .nrl-recruit-signbar-actions .nrl-recruit-sign { max-width: 11rem; padding-block: 4px; white-space: normal; }
+}
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  .nrl-recruit-signbar { gap: 4px 6px; padding-inline: 6px; }
+  .nrl-recruit-signbar-deal { flex-basis: 7rem; }
+  .nrl-recruit-signbar-actions { gap: 4px; }
+  .nrl-recruit-signbar-actions .nrl-btn { padding-inline: 6px; }
+}
 .nrl-recruit-signbar-actions .nrl-btn:disabled { background: var(--nrl-raised); color: var(--nrl-neg); opacity: 1; text-transform: none; }
 /* The Recruit tutorial normally docks at the foot. Keep it clear of the selected player's actions. */
 #ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])) .nrl-tutorial-bubble[data-step="recruit"] {
@@ -394,6 +448,8 @@ export function openRecruitScreen(): void {
   const catalog = el('div', { class: 'nrl-recruit-browser' });
   const signBar = el('div', { class: 'nrl-recruit-signbar', attrs: { role: 'group', 'aria-label': 'Selected free agent' } });
   signBar.hidden = true;
+  const signInfo = el('div', { class: 'nrl-recruit-signbar-info' });
+  hintScroll(signInfo); // beside the rail long lines scroll in it, and its foot fades while there is more (#1744)
   const layoutSwitch = cardsListSwitch({
     pref: recruitLayoutPref, current: layout, label: 'Recruit view', dataAttr: 'data-recruit-layout', class: 'nrl-recruit-layout',
     onPick: (id) => {
@@ -597,7 +653,7 @@ export function openRecruitScreen(): void {
       const end = takeCardMotion(snapshot, document.querySelector<HTMLElement>('.nrl-nav > [data-screen="squad"]'), 'var(--nrl-pos)', {
         wait: afterPress + RECRUIT_SIGN_MOTION.liftAt,
         stamp: { text: 'Signed', at: afterPress + RECRUIT_SIGN_MOTION.stampAt },
-        minScale: .2, signal: playback.signal,
+        minScale: .2, signal: playback.signal, layerClass: 'nrl-card-motion-under-toasts', // the Undo toast stays on top (#1656)
       }) ?? 0;
       gapTimer = setTimeout(() => {
         if (signingMotion !== motion) return;
@@ -737,7 +793,7 @@ export function openRecruitScreen(): void {
             ? `The ${fmtMoney(fee)} fee is ${fmtMoney(cashShort)} more than the bank`
             : `Signing fee ${fmtMoney(fee)} (${basis}), then ${fmtMoney(salary)} a season on the cap`;
       const openAgent = (): void => { openPlayerPage(agent, { kind: 'freeAgent' }); };
-      // Badges: Found by, New, Coach's pick, Academy. The first rides on the art; the rest by the facts.
+      // Keep discovery and Academy badges with the facts, and highlight the pick in the header.
       const badges: HTMLElement[] = [];
       const finder = finds.get(agent.id);
       if (finder) badges.push(el('span', { class: 'nrl-chip nrl-chip-found', text: `Found by ${finder.split(' ').pop()}`,
@@ -770,22 +826,24 @@ export function openRecruitScreen(): void {
               el('strong', { class: 'nrl-num', text: value }),
               ...(under ? [el('span', { class: 'nrl-recruit-amount-under', text: under })] : []));
           const roomAfter = cap - committed - salary;
-          signBar.replaceChildren(
+          signInfo.replaceChildren(
             el('div', { class: 'nrl-recruit-signbar-deal', attrs: { 'aria-live': 'polite' } },
               el('div', { class: 'nrl-recruit-signbar-name', text: [agent.name, positionWord(agent.position), headline ? traitLabel(headline) : null].filter(Boolean).join(' · ') }),
               el('div', { class: 'nrl-recruit-signbar-fit', text: fitBarText(fit), attrs: { 'data-fit': fit.kind, 'data-signbar-fit': '' } })),
             amount('Fee · from cash', 'data-signbar-fee', fmtMoney(fee), discount),
             amount('Wage · on the cap', 'data-signbar-wage', fmtMoney(salary),
               roomAfter >= 0 ? `cap room after ${fmtMoney(roomAfter)}` : `${fmtMoney(-roomAfter)} over the cap`),
+          );
+          signBar.replaceChildren(
+            signInfo,
             el('div', { class: 'nrl-recruit-signbar-actions' }, button('Player page', openAgent, { class: 'nrl-btn-outline' }), sign),
           );
           signBar.hidden = false;
+          signInfo.scrollTop = 0; // the last man's place in it is not this one's
         };
-        const [chip, ...moreBadges] = badges;
         const card = cardFace({
           family: 'Squad', type: 'Player', title: agent.name,
           player: { overall: ovr, position: posShort(agent.position), age: agent.age, portraitSrc: portrait },
-          ...(chip ? { chip: { text: chip.textContent ?? '', tone: 'new' } } : {}),
           facts: [[`Wage ${fmtMoneyShort(salary, { places: 1 })}/season`]],
           promise: 'Fee', price,
           ...(refusal ? { availability: { kind: 'refused', reason: refusal.long } } : {}),
@@ -793,17 +851,14 @@ export function openRecruitScreen(): void {
             `Fee ${fmtMoney(fee)}`, `Wage ${fmtMoney(salary)} a season on the cap`].filter(Boolean).join('. '),
         }, { onSelect: showDeal });
         card.setAttribute('data-recruit-card', agent.id);
-        // Keep the shared art chip, with any other badges beside the player's facts.
-        const artChip = card.querySelector('.nrl-cardpart-chip');
-        if (artChip && chip) {
-          artChip.replaceChildren(chip);
-          chip.classList.add('nrl-recruit-art-label');
-        }
+        const pickBadge = badges.find((badge) => badge.hasAttribute('data-coach-pick'));
+        if (pickBadge) card.querySelector('.nrl-cardpart-band')?.append(pickBadge);
         const body = card.querySelector('.nrl-cardpart-body');
         // The fit line sits under his stars and age, above the wage (§3).
         const wage = body?.querySelectorAll('.nrl-cardpart-facts')[1];
         if (body && wage) body.insertBefore(fitLine(), wage);
-        if (moreBadges.length) body?.append(el('span', { class: 'nrl-cardpart-facts nrl-recruit-card-badges' }, ...moreBadges));
+        const factBadges = badges.filter((badge) => badge !== pickBadge);
+        if (factBadges.length) body?.append(el('span', { class: 'nrl-cardpart-facts nrl-recruit-card-badges' }, ...factBadges));
         list.append(card);
         if (agent.id === selectedId) showDeal();
         continue;

@@ -2,7 +2,8 @@
 import { bus } from '../core/events';
 import type { Player, TraitInstance } from '../core/state';
 import { POSITION_SHORT, positionLabel } from '../data/player';
-import { TRAITS, traitLabel } from '../data/traits';
+import { TRAITS, traitLabel, traitTier, traitTierLabel } from '../data/traits';
+import { tierFrameImage } from './cards/tierFrames';
 import { el, ensureStyles } from './dom';
 
 const STYLE_ID = 'nrl-player-table-styles';
@@ -92,6 +93,12 @@ const PLAYER_TABLE_CSS = `
   cursor: help;
 }
 .nrl-chip-bad { color: var(--nrl-neg); }
+/* A trait chip wears its tier's frame (specials.md, Tiers): Common, Rare or Gold, the card design's tiers. */
+.nrl-chip[data-tier] { border: 1px solid transparent; line-height: 14px; padding: 0 4px;
+  background: linear-gradient(var(--nrl-button), var(--nrl-button)) padding-box, var(--nrl-chip-frame) border-box; }
+${(['common', 'rare', 'gold'] as const).map((tier) =>
+    `.nrl-chip[data-tier="${tier}"] { --nrl-chip-frame: ${tierFrameImage(tier)}; }`).join('\n')}
+.nrl-chip[data-tier="gold"]:not(.nrl-chip-bad) { color: #f2c14e; }
 .nrl-row-pos { font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 600; }
 .nrl-row .nrl-num { font-weight: 500; }
 .nrl-row .nrl-row-ovr { font-weight: 600; }
@@ -122,10 +129,13 @@ const PLAYER_TABLE_CSS = `
 
 // ── Formatting helpers ──────────────────────────────────────────────────────
 
-/** Badge label + tooltip for a levelled trait (BAK-208 §3): its full name (#349 S3). Traits with a downside render in a warning tint. */
-function traitBadge(t: TraitInstance): { label: string; tip: string; bad: boolean } {
+/**
+ * Badge label + tooltip for a levelled trait (BAK-208 §3): its full name (#349 S3) and its tier
+ * (specials.md, Tiers: "Jets III · Gold"). Traits with a downside render in a warning tint.
+ */
+export function traitBadge(t: TraitInstance): { label: string; tip: string; bad: boolean; tier: 'common' | 'rare' | 'gold' } {
   const def = TRAITS[t.id];
-  return { label: traitLabel(t), tip: `${traitLabel(t)}: ${def.blurb}`, bad: def.bad ?? false };
+  return { label: traitLabel(t), tip: `${traitLabel(t)} · ${traitTierLabel(t.level)}: ${def.blurb}`, bad: def.bad ?? false, tier: traitTier(t.level) };
 }
 
 /** The most trait chips a row shows (#614); the rest fold into a "+n" chip. */
@@ -169,7 +179,7 @@ export function traitChips(p: Player): HTMLElement[] {
     const b = traitBadge(t);
     // Not a button: Chrome on Android snaps a tap near a button onto it, so a tap on
     // the name would read out the trait. The row's click handler tells them apart.
-    return el('span', { class: `nrl-chip${b.bad ? ' nrl-chip-bad' : ''}`, text: b.label, attrs: { title: b.tip, 'data-trait': t.id } });
+    return el('span', { class: `nrl-chip${b.bad ? ' nrl-chip-bad' : ''}`, text: b.label, attrs: { title: b.tip, 'data-trait': t.id, 'data-tier': b.tier } });
   });
   if (chips.length === 0) return chips;
   const more = el('span', { class: 'nrl-chip', attrs: { 'data-trait-more': '' } });

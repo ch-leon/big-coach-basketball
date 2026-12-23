@@ -53,6 +53,11 @@ absence, cover, calendar and saved-outcome requirements.
 
 ## Confirmation and cover
 
+Show eligible squad members as player cards in alphabetical order. Tapping a
+card opens the preview. Change player returns to the cards before booking.
+With automatic spending, show Balanced and each uncapped focus as buttons
+and highlight the current choice. Manual spending hides these controls.
+
 Show dates, the missing fixture, participant, current role, named proposed cover,
 rewards and cancellation terms before confirmation. The saved League definition supplies the minimum (currently nine starters and
 four bench players). Required cover must remain legally selectable at kickoff. Include existing/provisional competitive
@@ -210,6 +215,6 @@ that evidence with the actual new assignment paths before enabling the offer.
 - Native and hosted phone/desktop flows and enlarged text; actual club play while
   the participant is absent, then visible return and an unchanged saved reward
   after reopening/reload. Label controlled outcomes separately.
-- Different-tool Claude review at the design and implementation checkpoints,
+- Independent review under [AGENTS.md](../../AGENTS.md#development-process) at the design and implementation checkpoints,
   required PR CI/WebKit and full QA, then public-build verification and maintained
   evidence in the repository under the existing delivery process.

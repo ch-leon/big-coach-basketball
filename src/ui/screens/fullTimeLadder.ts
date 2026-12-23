@@ -1,12 +1,11 @@
 import type { GameState, LadderRow } from '../../core/state';
 import { shortName } from '../../match/view/commentary';
-import { PLAYER_ID, sortLadder } from '../../systems/fixtures';
+import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID, sortLadder } from '../../systems/fixtures';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { animateCardUi, cardMotionAvailable } from '../cardMotion';
 import { el } from '../dom';
 import { infoPill } from '../parts';
 import { CARD_MOTION } from '../tokens';
-import { FINALS_PLACES } from './fixtures';
 import './fullTimeLadder.css';
 
 export interface FullTimeLadderRow {
@@ -30,7 +29,7 @@ export function readFullTimeLadder(state: GameState, weekStartLadder: readonly L
   return {
     rows,
     place: rows.find(row => row.clubId === PLAYER_ID)?.position ?? 0,
-    cut: Math.min(view?.finalsSize ?? FINALS_PLACES, rows.length),
+    cut: Math.min(view?.finalsSize ?? CONVENTIONAL_FINALS_SIZE, rows.length),
   };
 }
 

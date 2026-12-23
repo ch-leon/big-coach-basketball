@@ -1,7 +1,7 @@
 // src/match/hoops/view/hoopsScene.ts — the basketball lab's Phaser scene, placeholder art
 // drawn in code (spec §10): the court and its lines, ten numbered discs in two colours,
 // the ball (a ring on the holder; a shadow and a lift in flight), a pop-up at each shot,
-// make, miss and rebound, and the scoreboard. It is told the frame and draws: the
+// make, miss, rebound and steal. The scoreboard is DOM (scoreboard.ts). It is told the frame and draws: the
 // sim, the Runner and the controls live elsewhere. World units are CSS px (the camera
 // is zoomed by the screen's density), so layout.ts's numbers are what is drawn.
 import Phaser from 'phaser';
@@ -11,7 +11,7 @@ import { HOOPS } from '../knobs';
 import { cornerDepth, fromBaseline, hoopAt } from '../court';
 import type { HoopLabController } from '../lab/controller';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
-import { cameraTarget, clampPopup, hoopsLayout, toScreen, type HoopsLayout } from './layout';
+import { cameraTarget, clampPopup, hoopsLayout, toScreen, type HoopsLayout, type Insets } from './layout';
 import { popupFor } from './popups';
 
 export interface HoopsSceneData {
@@ -49,6 +49,19 @@ interface LivePopup {
   age: number;
 }
 
+/** The notch and home-bar insets the browser reports (`viewport-fit=cover` puts the page under them). */
+function safeInsets(): Insets {
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+  document.body.appendChild(probe);
+  const c = getComputedStyle(probe);
+  const px = (v: string): number => parseFloat(v) || 0;
+  const out = { top: px(c.paddingTop), right: px(c.paddingRight), bottom: px(c.paddingBottom), left: px(c.paddingLeft) };
+  probe.remove();
+  return out;
+}
+
 export class HoopsScene extends Phaser.Scene {
   private ctrl!: HoopLabController;
   private onLayout!: (l: HoopsLayout) => void;
@@ -57,7 +70,6 @@ export class HoopsScene extends Phaser.Scene {
   private ink!: Phaser.GameObjects.Graphics;
   private cover!: Phaser.GameObjects.Graphics;
   private nums: Phaser.GameObjects.Text[] = [];
-  private board!: Phaser.GameObjects.Text;
   private popups: LivePopup[] = [];
   private centreX = HOOPS.court.length / 2;
   private lastTick = -1;
@@ -79,7 +91,6 @@ export class HoopsScene extends Phaser.Scene {
     this.floor = this.add.graphics();
     this.ink = this.add.graphics().setDepth(4);
     this.cover = this.add.graphics().setDepth(6);
-    this.board = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5, 0.5);
     for (let i = 0; i < 10; i++) this.nums.push(this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontStyle: 'bold', color: HOOPS_COLOURS.number }).setOrigin(0.5, 0.5));
     this.relayout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
@@ -98,9 +109,8 @@ export class HoopsScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setOrigin(0, 0);
     cam.setZoom(this.density);
-    this.layout = hoopsLayout({ w: this.scale.gameSize.width / this.density, h: this.scale.gameSize.height / this.density });
+    this.layout = hoopsLayout({ w: this.scale.gameSize.width / this.density, h: this.scale.gameSize.height / this.density }, safeInsets());
     const l = this.layout;
-    this.board.setFontSize(l.boardPx).setResolution(this.density);
     for (const t of this.nums) t.setFontSize(l.numberPx).setResolution(this.density);
     this.onLayout(l);
   }
@@ -136,7 +146,6 @@ export class HoopsScene extends Phaser.Scene {
     this.lastTick = cur.tick;
     this.drawCourt();
     this.drawPlay(prev, cur, alpha, ballAt);
-    this.drawBoard(cur);
     this.drawPopups(delta, prev, cur, alpha);
   }
 
@@ -240,18 +249,6 @@ export class HoopsScene extends Phaser.Scene {
     g.fillCircle(ground.x, ground.y - up, br);
     g.lineStyle(2, HOOPS_COLOURS.ballEdge, 1);
     g.strokeCircle(ground.x, ground.y - up, br);
-  }
-
-  private drawBoard(cur: HoopsSnapshot): void {
-    const l = this.layout;
-    // A dot beside the side with the ball.
-    const arrowH = cur.offence === 'home' ? '● ' : '';
-    const arrowA = cur.offence === 'away' ? ' ●' : '';
-    this.board
-      .setText(`${arrowH}${cur.teams.home} ${cur.score.home} – ${cur.score.away} ${cur.teams.away}${arrowA}   ·   ${Math.min(cur.possession, cur.possessions)}/${cur.possessions}`)
-      .setPosition(l.board.x + l.board.w / 2, l.board.y + l.board.h / 2)
-      .setColor('#ffffff')
-      .setDepth(20);
   }
 
   private drawPopups(delta: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number): void {

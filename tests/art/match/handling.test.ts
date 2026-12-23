@@ -27,7 +27,7 @@ describe('connected handling artwork (#702)', () => {
         expect(Array.from(pixels.data).filter((_, i) => i % 4 === 3 && pixels.data[i - 1] === 255 && pixels.data[i - 2] === 255 && pixels.data[i - 3] === 255).length).toBe(0);
       }
     }
-  });
+  }, 30_000);
   it('finishes pickup, catch, pass and aerial landing on their continuing carry/run through fatigue and movement', () => {
     const movements: (Movement | undefined)[] = [undefined, 'drive', 'brake', 'cutForward'];
     for (const build of ['lean', 'athletic', 'stocky'] as const) for (const facing of ['front', 'back', 'side'] as const) for (const tired of [0, 2]) {

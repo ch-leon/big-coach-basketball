@@ -6,15 +6,20 @@
 // needed. The automation guard (navigator.webdriver, src/analytics/config.ts)
 // keeps analytics off in every other e2e run; this one alone reads as a person's
 // browser, to check the path a player takes:
-//   1. the title screen: no request to PostHog, the SDK chunk not fetched, and no
-//      PostHog cookie or storage key;
+//   1. the title screen (#1663): errors on the title reach Error Tracking before any
+//      career (the SDK chunk fetched once, when the page is idle), but no curated
+//      event, and no PostHog cookie or storage key;
 //   2. a new career and a tap on SQUAD: career_started and tab_viewed reach the EU
 //      host, cookieless (no person, the cookieless flag), with only the agreed
 //      properties and the address without its query;
 //   3. still no PostHog cookie, localStorage or sessionStorage key after sending;
+//   H. handled failures (#1663): a corrupt save on the title and a full store on
+//      saving each send one fixed-code $exception (handled, no stack, no message),
+//      deduped, and leave the saved bytes exactly as they were; ?analytics-probe=handled
+//      sends one synthetic report;
 //   4. fail-open: PostHog unreachable, and the SDK chunk itself failing to load:
 //      the game still reaches the club and its tabs work, with no page error;
-//   5. off: the match lab (#lab), Labs (?labs=1) and ?e2e send nothing.
+//   5. off: the match lab (#lab), Labs (?labs=1) and ?e2e send nothing, the probe included.
 // Exits 1 on any failure.
 //
 //   npm run e2e:analytics                 (Chromium at CHROMIUM_PATH or /opt/pw-browsers/chromium)
@@ -35,7 +40,8 @@ const DIST = join(process.env.E2E_OUT ?? 'e2e-output', 'dist-analytics');
 const FAKE_TOKEN = 'phc_e2eFakeTokenNotReal0000000000';
 const EU = 'https://eu.i.posthog.com';
 const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
-const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'fixture_type', 'time_to_kickoff', 'finish_method', 'app_build', 'platform', 'app_env']);
+const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'fixture_type', 'time_to_kickoff', 'finish_method', 'app_build', 'platform', 'app_env', 'failure_operation', 'failure_code']);
+const SLOT_1 = 'nrl-sim-save-slot-1'; // src/core/storageKeys.ts
 const failures = [];
 const fail = (m) => { failures.push(m); console.log(`  ✗ ${m}`); };
 const ok = (m) => console.log(`  ✓ ${m}`);
@@ -124,6 +130,20 @@ async function newCareer(page) {
   if (await skip.count()) await skip.first().click();
 }
 
+/** A handled failure's $exception (#1663): only the allowlist, handled, no stack or message. */
+function checkHandled(e) {
+  const p = e.properties ?? {};
+  const value = `${p.failure_operation}_${p.failure_code}`;
+  const own = Object.keys(p).filter((k) => !k.startsWith('$') && k !== 'token' && k !== 'distinct_id').sort();
+  if (JSON.stringify(own) !== JSON.stringify(['app_build', 'app_env', 'failure_code', 'failure_operation', 'platform'])) fail(`${value}: carries ${own.join(', ')}`);
+  const ex = p.$exception_list?.[0];
+  if (p.$exception_list?.length !== 1 || ex?.type !== 'GameFailure' || ex?.value !== value) fail(`${value}: not a fixed GameFailure`);
+  if (ex?.mechanism?.handled !== true || ex?.stacktrace) fail(`${value}: not handled, or carries a stack`);
+  if (p.$exception_fingerprint !== value) fail(`${value}: fingerprint ${p.$exception_fingerprint}`);
+  if (p.$process_person_profile !== false || p.$cookieless_mode !== true || p.token !== FAKE_TOKEN) fail(`${value}: not cookieless`);
+  if (/Leon|@|quota has been|broken|[?#]|nrl-sim-save/.test(JSON.stringify(e))) fail(`${value}: contains private data`);
+}
+
 async function main() {
   await build();
   const browser = WEBKIT
@@ -146,16 +166,19 @@ async function main() {
         rejection.stack = `RangeError: private\n    at privateName (${url}?email=me@example.com#private:123:11)`;
         void Promise.reject(rejection);
       });
-      await wait(4000); // longer than the idle wait: nothing may start on the title
-      if (seen.posthog.length) fail(`requests to PostHog on the title: ${seen.posthog.join(', ')}`); else ok('no request to PostHog on the title');
-      if (seen.chunk) fail('the SDK chunk was fetched on the title'); else ok('SDK chunk not fetched on the title');
+      // #1663: longer than the idle wait: the SDK starts on the title for errors only.
+      for (let i = 0; i < 20 && seen.events.filter((e) => e.event === '$exception').length < 2; i++) await wait(500);
+      if (seen.chunk !== 1) fail(`SDK chunk fetched ${seen.chunk} times on the title`); else ok('SDK chunk fetched once, on the title');
+      const titleEvents = seen.events.map((e) => e.event);
+      if (titleEvents.some((n) => n !== '$exception')) fail(`curated events on the title: ${titleEvents.join(', ')}`); else ok('no curated event on the title');
+      if (titleEvents.length !== 2) fail(`expected the 2 title errors before any career, saw ${titleEvents.length}`); else ok('title errors reach Error Tracking before a career is chosen');
       const early = await phStorage(page);
       if (early.length) fail(`PostHog storage on the title: ${early}`); else ok('no PostHog cookie or storage on the title');
 
       await newCareer(page);
       await page.click('.nrl-nav [data-screen="squad"]');
       for (let i = 0; i < 40 && !(seen.events.some((e) => e.event === 'tab_viewed') && seen.events.some((e) => e.event === 'career_started')); i++) await wait(500);
-      if (seen.chunk !== 1) fail(`SDK chunk fetched ${seen.chunk} times after the title`); else ok('SDK chunk fetched once, after the title');
+      if (seen.chunk !== 1) fail(`SDK chunk fetched ${seen.chunk} times in all`); else ok('SDK chunk fetched once in all');
       await toGrounds(page); // the grounds send no tab_viewed (#1377)
       await page.click('.nrl-dock [data-hud="advance"]');
       const prompts = page.locator('[data-skip-events]:visible, [data-ask-proceed]:visible, [data-confirm-advance]:visible');
@@ -181,7 +204,7 @@ async function main() {
       if (extra.length) fail(`events that are not on the list: ${extra.join(', ')}`); else ok('no events beyond curated events and $exception');
       const exceptions = seen.events.filter((e) => e.event === '$exception');
       if (exceptions.length !== 2) fail(`expected 2 queued exceptions, saw ${exceptions.length}`);
-      else ok('uncaught error and unhandled rejection queued on title, sent after start');
+      else ok('uncaught error and unhandled rejection on the title sent once each');
       for (const e of exceptions) {
         const p = e.properties ?? {};
         if (!p.app_build || p.platform !== 'web') fail('exception missing build/platform');
@@ -207,6 +230,66 @@ async function main() {
       if (argv.includes('--dump')) console.log(JSON.stringify(seen.events, null, 1));
       const after = await phStorage(page);
       if (after.length) fail(`PostHog storage after sending: ${after}`); else ok('no PostHog cookie, localStorage or sessionStorage key after sending');
+      if (seen.errors.length) fail(seen.errors.join('; '));
+      await ctx.close();
+    }
+
+    console.log('H. handled failures');
+    {
+      // A corrupt save in slot 1, there before the page: the title reads it and reports save_load corrupt.
+      const { ctx, page, seen } = await open(browser);
+      const corrupt = '{"version": 1, "clubName": "Coach Leon me@example.com", broken';
+      await ctx.addInitScript(([key, raw]) => { if (!sessionStorage.getItem('h-seeded')) { localStorage.setItem(key, raw); sessionStorage.setItem('h-seeded', '1'); } }, [SLOT_1, corrupt]);
+      await page.goto(`${ROOT}?analytics-probe=handled`);
+      await page.waitForSelector('[data-nrl-title]');
+      const handled = () => seen.events.filter((e) => e.event === '$exception' && e.properties?.failure_operation);
+      for (let i = 0; i < 20 && handled().length < 2; i++) await wait(500);
+      const load = handled().filter((e) => e.properties.failure_operation === 'save_load');
+      const probe = handled().filter((e) => e.properties.failure_operation === 'probe');
+      if (load.length !== 1 || load[0].properties.failure_code !== 'corrupt') fail(`forced load failure: ${JSON.stringify(load.map((e) => e.properties.failure_code))}`);
+      else ok('a corrupt save on the title sends one save_load corrupt');
+      if (probe.length !== 1 || probe[0].properties.failure_code !== 'synthetic_probe') fail('?analytics-probe=handled did not send one probe'); else ok('?analytics-probe=handled sends one synthetic report');
+      handled().forEach(checkHandled);
+      const kept = await page.evaluate((key) => localStorage.getItem(key), SLOT_1);
+      if (kept !== corrupt) fail('the corrupt save changed on the title'); else ok('the corrupt save is untouched');
+      if (seen.errors.length) fail(seen.errors.join('; '));
+      await ctx.close();
+    }
+    {
+      // A full store as the career saves: one save_write quota however many saves fail, the save as it was.
+      const { ctx, page, seen } = await open(browser);
+      await page.goto(ROOT);
+      await page.waitForSelector('[data-nrl-clubname]');
+      await newCareer(page);
+      await wait(1000);
+      const before = await page.evaluate((key) => localStorage.getItem(key), SLOT_1);
+      await page.evaluate(() => {
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (String(key).startsWith('nrl-sim-save-slot-')) throw new DOMException('The quota has been exceeded. Coach Leon', 'QuotaExceededError');
+          return setItem.call(this, key, value);
+        };
+      });
+      // Play Week opens the match; the career saves when the skipped match is settled.
+      await page.click('.nrl-dock [data-hud="advance"]');
+      const prompts = page.locator('[data-skip-events]:visible, [data-ask-proceed]:visible, [data-confirm-advance]:visible');
+      const match = page.locator('.nrl-mo-controls [data-skip-pill]');
+      for (let i = 0; i < 5; i++) {
+        await match.or(prompts).first().waitFor({ timeout: 30_000 });
+        if (await match.isVisible()) break;
+        await prompts.first().click();
+      }
+      await skipFromPill(page);
+      await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 }).catch(() => null);
+      const writes = () => seen.events.filter((e) => e.event === '$exception' && e.properties?.failure_operation === 'save_write');
+      for (let i = 0; i < 30 && !writes().length; i++) await wait(500);
+      await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); });
+      await wait(3000);
+      if (writes().length !== 1 || writes()[0].properties.failure_code !== 'quota') fail(`forced save failure: ${JSON.stringify(writes().map((e) => e.properties.failure_code))}`);
+      else ok('a full store sends one save_write quota, deduped');
+      writes().forEach(checkHandled);
+      const after = await page.evaluate((key) => localStorage.getItem(key), SLOT_1);
+      if (!before || after !== before) fail('the existing save changed after the failed write'); else ok('the existing save bytes are unchanged');
       if (seen.errors.length) fail(seen.errors.join('; '));
       await ctx.close();
     }
@@ -241,7 +324,7 @@ async function main() {
     }
 
     console.log('5. off');
-    for (const [label, url] of [['match lab', `${ROOT}#lab`], ['Labs', `${ROOT}?labs=1`], ['?e2e', `${ROOT}?e2e`]]) {
+    for (const [label, url] of [['match lab', `${ROOT}#lab`], ['Labs', `${ROOT}?labs=1&analytics-probe=handled`], ['?e2e', `${ROOT}?e2e&analytics-probe=handled`]]) {
       const { ctx, page, seen } = await open(browser);
       await page.goto(url);
       if (label === 'match lab') await wait(6000);

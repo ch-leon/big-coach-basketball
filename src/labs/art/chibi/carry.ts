@@ -3,13 +3,13 @@ import { drawText, textWidth } from '../../../art/match/font';
 import { buildKit, luminance, type Kit } from '../../../art/match/kit';
 import { drawLivePlayer } from '../../../art/match/livePlayer';
 import { appearanceFor, CENTRE, FOOT, HEIGHT, WIDTH, type Appearance, type Facing } from '../../../art/prototype/player';
-import { ball, grasp } from './ball';
+import { ball, grasp, rearGrip } from './ball';
 import { showEffort, type Effort } from './effort';
 import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
 import { referenceLook, type Carrier, type ChibiLook } from './identity';
 import { jersey } from './jersey';
-import { callingHand, distant, fist, forearm, leg, pointingHand, turn, upperArm, type Leg } from './limbs';
+import { callingHand, distant, fist, forearm, leg, pointingHand, tuckedArm, turn, upperArm, type Leg } from './limbs';
 import { littleHead } from './mini';
 import { reduce } from './scale';
 
@@ -30,18 +30,20 @@ export function stance(a: Appearance, crouch: boolean, facing: Facing) {
   const hip: P = [X, 98 + dip - 2 * a.stature];
   const neck = sum(hip, lean, -39);
   const limb = (side: -1 | 1): Leg => ({
+    ...(facing === 'back' && { rear: true as const }),
     hip: sum(hip, side * (8 + 0.5 * w), 1),
-    knee: [X + side * (14 + w) + 5, hip[1] + 20 + a.stature - dip * 0.28],
+    knee: [X + side * (14 + w) + (facing === 'back' ? 1 : 5), hip[1] + 20 + a.stature - dip * 0.28],
     ankle: [X + side * (16 + w), Y - (side === -1 ? 11 : 13)],
     angle: 0,
   });
   // Keep the front hand on the same part of the oval as the chest turns.
   const side = facing === 'side';
-  const centre = sum(hip, side ? 12 : facing === 'back' ? -30 - w : -19 - w + lean * 0.5, -11);
+  const centre = sum(hip, side ? 12 : facing === 'back' ? -20 - w : -19 - w + lean * 0.5, -11);
   const farShoulder = sum(neck, side ? 8 : 18 + w, 9);
+  const shoulder = sum(neck, side ? -8 : -20 - w, 9);
   return {
     hip, neck, centre, near: limb(-1), far: limb(1),
-    carry: { shoulder: sum(neck, side ? -8 : -20 - w, 9), elbow: sum(centre, side ? -22 : -13, -4), wrist: sum(centre, -8, 8) },
+    carry: facing === 'back' ? rearGrip(shoulder, centre) : { shoulder, elbow: sum(centre, side ? -22 : -13, -4), wrist: sum(centre, -8, 8) },
     free: { shoulder: farShoulder, elbow: sum(farShoulder, 7, 18), wrist: sum(farShoulder, 9, 32) },
   };
 }
@@ -54,6 +56,7 @@ export type CarryPose = ReturnType<typeof stance> & {
   /** Accessories sit above the jersey and under the gripping hand. */
   equipment?: (out: PixelBuffer) => void;
   twist?: number;
+  backswing?: number;
   freeAngle?: number;
   nearAngle?: number;
   nearHand?: 'fist' | 'palm';
@@ -62,11 +65,15 @@ export type CarryPose = ReturnType<typeof stance> & {
   /** Keep both arms visible for two-handed gathers and the touch judge's flag carry. */
   freeArmOverShirt?: boolean;
   headLift?: number;
+  hairSway?: number;
+  mouth?: ChibiLook['restingMouth'];
   effort?: Effort;
   /** A lean or fall rotates the collar and the face as independent rigid pieces. */
   tilt?: number;
   face?: P;
   headAngle?: number;
+  /** Head turned to profile on square shoulders, toward or away from the sprite's own right. */
+  look?: 'ahead' | 'behind';
 };
 
 export interface CarryOptions {
@@ -93,7 +100,9 @@ export interface CarryOptions {
 export function mountHead(out: PixelBuffer, face: PixelBuffer, at: P, resolution: Resolution) {
   const step = out.w / resolution;
   const block = face.w === 15 ? 4 : 1;
-  const first = face.data.findIndex((byte, i) => i % 4 === 3 && byte !== 0);
+  let pixel = 3;
+  while (pixel < face.data.length && !face.data[pixel]) pixel += 4;
+  const first = pixel < face.data.length ? pixel : -1;
   const top = Math.floor(first / (4 * face.w)) * block;
   const x = Math.round(at[0] / step) * step;
   const safeRow = Math.ceil((2 * step - top) / step);
@@ -112,10 +121,11 @@ export function mountHead(out: PixelBuffer, face: PixelBuffer, at: P, resolution
 
 export function reflected(b: PixelBuffer) {
   const out = new PixelBuffer(b.w, b.h);
-  const from = new Uint32Array(b.data.buffer);
-  const to = new Uint32Array(out.data.buffer);
-  for (let y = 0; y < b.h; y++) {
-    for (let x = 0; x < b.w; x++) to[y * b.w + x] = from[(y + 1) * b.w - 1 - x];
+  const from = b.words ?? new Uint32Array(b.data.slice().buffer);
+  const to = out.words!;
+  for (let row = 0; row < from.length; row += b.w) {
+    let source = row + b.w - 1;
+    for (let i = row; source >= row; i++, source--) to[i] = from[source];
   }
   return out;
 }
@@ -193,26 +203,34 @@ export function drawCarry(a: ChibiLook, {
   f(c.pants[2], -w + 5, -4, w - 3, -4, w - 2, 5, 9, 9, -9, 8);
   leg(lower, near, c, a, true);
   if (reverseLegs) out.blit(reflected(lower), 2 * X - out.w, 0);
+  // Keep the grip behind the shirt. Only the returning elbow clears the ribs.
+  const tucked = facing === 'back' && possession && !pose?.nearHand;
+  if (tucked) tuckedArm(out, carry, c, a, pose?.backswing);
   jersey(out, hip, neck, c, a, facing, pose?.twist, pose?.tilt);
   if (pose?.tilt && facing === 'back' && a.number !== undefined) {
     tiltedNumber(out, [(neck[0] + hip[0]) / 2, (neck[1] + hip[1]) / 2], a.number, c.top[2], left, pose.tilt);
   }
   if (pose?.freeArmOverShirt) freeArm(c);
-  upperArm(out, carry.shoulder, carry.elbow, c, a);
+  if (!tucked) upperArm(out, carry.shoulder, carry.elbow, c, a);
 
-  const gaze = facing === 'side' ? -23 : facing === 'back' ? -28 : -26;
-  const face = resolution === 44 ? littleHead(a, c, facing, blink) : preparedFace ?? head(a, c, facing, 0, blink);
+  const turned = pose?.look ? 'side' : facing;
+  const behind = pose?.look === 'behind';
+  const gaze = behind ? -37 : turned === 'side' ? -23 : turned === 'back' ? -28 : -26;
+  const straight = resolution === 44 ? littleHead(a, c, turned, blink) : preparedFace ?? head(a, c, turned, pose?.hairSway, blink, false, pose?.mouth);
+  const face = behind ? reflected(straight) : straight;
   if (pose?.face) tiltedFace(out, face, pose.face, false, pose.headAngle ?? pose.tilt ?? 0);
   else {
     const at = mountHead(out, face, sum(neck, gaze, -54 + (pose?.headLift ?? 0)), resolution);
-    if (pose?.effort && facing !== 'back') showEffort(out, at, c, facing, pose.effort, blink, resolution === 44);
+    if (pose?.effort && facing !== 'back' && !pose.look) showEffort(out, at, c, facing, pose.effort, blink, resolution === 44);
   }
 
   pose?.equipment?.(out);
-  if (possession) ball(out, centre, pose?.ballAngle ?? -43);
-  forearm(out, carry.elbow, carry.wrist, c, a);
-  if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
-  else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
+  if (!tucked) {
+    if (possession) ball(out, centre, pose?.ballAngle ?? -43);
+    forearm(out, carry.elbow, carry.wrist, c, a);
+    if (pose?.nearHand === 'fist') fist(out, carry.wrist, pose.nearAngle ?? 176, c);
+    else grasp(out, carry.wrist, c, pose?.nearAngle ?? -6);
+  }
   // Turn about the foot point before reduction. Otherwise equally close shades
   // break ties in reverse order and the planted boot shimmers during a pass.
   const drawing = reverseLegs ? new PixelBuffer(out.w, out.h) : out;

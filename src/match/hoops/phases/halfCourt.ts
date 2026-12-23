@@ -1,31 +1,38 @@
 // src/match/hoops/phases/halfCourt.ts — the half-court possession (spec §4's action
-// loop, M1's part of it): the ball handler looks, then passes, drives or shoots. A
-// drive is the drive contest (§5.2); a blow-by may pull a help defender off his man,
-// and the driver then finishes or kicks it out to the man left open.
-import { dist } from '../../core/vec';
-import { attackDir, distToHoop, hoopOf, zonePoints } from '../court';
-import { driveContest, m1Drive, passChance, shotChance } from '../contests';
+// loop): the ball handler looks, then passes, drives or shoots, while a man off the ball
+// may cut to the rim. A drive is the drive contest (§5.2); a blow-by may pull a help
+// defender off his man, and the driver then finishes or kicks it out to the man left
+// open. With the clock nearly gone he shoots.
+import { add, dist, scale, type Vec } from '../../core/vec';
+import { mustShoot } from '../clock';
+import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
+import { driveContest, handleContest, passChance, playedDrive, playedReach, reachContest, shotChance, type ShotSituation } from '../contests';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating, perimeterDefence } from '../sheets';
-import { defenceOf, emit, holder, inSlot, markOf, offenceOf, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
+import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { launchPass, passSituation, stepPass } from './pass';
 import { shotSituationFor, shotStyle, startShot } from './shot';
+import { stolen, violation } from './turnover';
 
 /** Start (or restart) the half-court set: the first look comes after `firstLook` seconds. */
 export function enterHalfCourt(st: HoopsState, firstLook: number): void {
-  st.phase = { kind: 'half-court', start: st.tick, nextLook: st.tick + ticks(firstLook), drive: null };
+  st.phase = { kind: 'half-court', start: st.tick, nextLook: st.tick + ticks(firstLook), drive: null, cut: null };
+  maybeCut(st);
 }
 
-export function stepHalfCourt(st: HoopsState, ballAt: { x: number; y: number }): void {
+export function stepHalfCourt(st: HoopsState, ballAt: Vec): void {
   const ph = st.phase;
   if (ph.kind !== 'half-court') return;
   if (st.ball.kind === 'pass') {
     setShape(st, ballAt, new Set([st.ball.receiver]));
+    stepCut(st);
     const caught = stepPass(st);
     if (caught) {
       st.passes++;
-      st.phase = { ...ph, nextLook: st.tick + ticks(HOOPS.decide.firstLook) };
+      const cut = ph.cut?.id === caught.id ? null : ph.cut;
+      st.phase = { ...ph, cut, nextLook: st.tick + ticks(HOOPS.decide.firstLook) };
+      maybeCut(st);
     }
     return;
   }
@@ -36,63 +43,139 @@ export function stepHalfCourt(st: HoopsState, ballAt: { x: number; y: number }):
     return;
   }
   setShape(st, ballAt, new Set([h.id]));
+  stepCut(st);
   send(h, h.body.pos, HOOPS.move.jog, 'handle');
   if (st.ball.kind === 'held') st.ball.dribbling = false;
   if (st.tick >= ph.nextLook) decide(st, h);
 }
+
+// ── The cut ──────────────────────────────────────────────────────────────────
+
+/** Where a cutter is heading: just short of the rim, on his own side of it. */
+const cutSpot = (st: HoopsState, p: HoopsPlayer): Vec => toward(hoopOf(st.offence), p.body.pos, HOOPS.cut.toM);
+
+/** At the start of a set and at each catch: does somebody off the ball cut, and is his man watching the ball? */
+function maybeCut(st: HoopsState): void {
+  const ph = st.phase;
+  const h = holder(st);
+  if (ph.kind !== 'half-court' || ph.cut || !h) return;
+  const c = HOOPS.cut;
+  if (st.rng.next() * 100 >= c.chance) return;
+  const man = st.rng.pick(offenceOf(st).filter((p) => p.id !== h.id));
+  const d = markOf(st, man);
+  const edge = (man.sheet.stats.speed + man.sheet.stats.iq) / 2 - perimeterDefence(d.sheet.stats);
+  if (st.rng.next() * 100 < c.caught + c.perPoint * edge) catchFlat(st, d, c.lag);
+  st.phase = { ...ph, cut: { id: man.id, there: null } };
+}
+
+/** Run the cut: in to the rim, a moment there, and back out to his spot. */
+function stepCut(st: HoopsState): void {
+  const ph = st.phase;
+  if (ph.kind !== 'half-court' || !ph.cut) return;
+  const c = HOOPS.cut;
+  const man = st.players[ph.cut.id]!;
+  const spot = cutSpot(st, man);
+  send(man, spot, c.pace, 'cut');
+  const there = ph.cut.there ?? (distToHoop(man.body.pos, attackDir(st.offence)) < HOOPS.zones.rim ? st.tick : null);
+  if (there !== null && st.tick - there >= ticks(c.hold)) st.phase = { ...ph, cut: null };
+  else if (there !== ph.cut.there) st.phase = { ...ph, cut: { ...ph.cut, there } };
+}
+
+/** Where a pass to `to` meets him: on the run if he is cutting, else where he stands. */
+function meetAt(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer): Vec {
+  const ph = st.phase;
+  if (ph.kind !== 'half-court' || ph.cut?.id !== to.id) return to.body.pos;
+  const spot = cutSpot(st, to);
+  const left = dist(to.body.pos, spot);
+  if (left < 1e-6) return to.body.pos;
+  const far = Math.min(left, to.body.maxSpeed * HOOPS.cut.pace * (dist(from.body.pos, to.body.pos) / HOOPS.pass.speed));
+  return add(to.body.pos, scale({ x: (spot.x - to.body.pos.x) / left, y: (spot.y - to.body.pos.y) / left }, far));
+}
+
+// ── The handler's choice ─────────────────────────────────────────────────────
+
+const taste = (z: Zone): number => {
+  const d = HOOPS.decide;
+  return z === 'rim' ? d.rim : z === 'short' ? d.short : z === 'mid' ? d.mid : d.three;
+};
+/** What a shot is worth to the offence: its points, sharpened, times the taste for its zone. */
+const worth = (sit: ShotSituation): number => (shotChance(sit) * zonePoints(sit.zone)) ** HOOPS.decide.evPower * taste(sit.zone);
 
 /** The handler's choice: weights from what each option is worth now, then one roll. */
 function decide(st: HoopsState, h: HoopsPlayer): void {
   const ph = st.phase;
   if (ph.kind !== 'half-court') return;
   const d = HOOPS.decide;
-  const forced = st.tick - ph.start >= ticks(d.forceShot);
   const style = shotStyle(st);
-  if (forced) return startShot(st, h, style, true);
+  if (mustShoot(st)) return startShot(st, h, style);
+  if (reached(st, h)) return;
   const own = shotSituationFor(st, h, h.body.pos, style, false);
-  const ev = shotChance(own) * zonePoints(own.zone);
-  const wShoot = d.shoot * ev ** d.evPower * (st.passes < d.passesWanted ? d.early : 1);
+  // Early in the set he passes up a jump shot for a better one, but never a layup.
+  const wShoot = d.shoot * worth(own) * (st.passes < d.passesWanted && own.zone !== 'rim' ? d.early : 1);
   const mates = offenceOf(st)
     .filter((p) => p.id !== h.id)
     .map((p) => {
-      const sit = shotSituationFor(st, p, p.body.pos, 'catch', false);
-      return { p, w: (shotChance(sit) * zonePoints(sit.zone)) ** d.evPower * passChance(passSituation(st, h, p)) };
+      const at = { ...meetAt(st, h, p) };
+      return { p, at, w: worth(shotSituationFor(st, p, at, 'catch', false)) * passChance(passSituation(st, h, p, at)) };
     });
   const wPass = d.pass * Math.max(...mates.map((m) => m.w));
-  const dir = attackDir(st.offence);
-  const wDrive = distToHoop(h.body.pos, dir) > d.driveFrom ? d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) : 0;
-  const total = wShoot + wPass + wDrive;
-  if (total <= 0) {
-    // Nothing is worth doing: hold it and look again (the forced shot ends this).
-    st.phase = { ...ph, nextLook: st.tick + ticks(d.firstLook) };
-    return;
-  }
+  const wDrive = distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) : 0;
+  const wWait = ph.cut && ph.cut.there === null && ph.cut.id !== h.id ? HOOPS.cut.wait : 0;
+  const total = wShoot + wPass + wDrive + wWait;
+  // Nothing worth doing, or waiting on the cut: hold it and look again (the clocks end this).
+  const again = (): void => {
+    st.phase = { ...ph, nextLook: st.tick + ticks(d.again) };
+  };
+  if (total <= 0) return again();
   const roll = st.rng.next() * total;
-  if (roll < wShoot) return startShot(st, h, style, false);
+  if (roll < wShoot) return startShot(st, h, style);
   if (roll < wShoot + wPass) {
-    const total = mates.reduce((a, m) => a + m.w, 0);
-    let pick = st.rng.next() * total;
-    const to = mates.find((m) => (pick -= m.w) < 0)?.p ?? mates[mates.length - 1]!.p;
-    launchPass(st, h, to, true);
-    return;
+    let pick = st.rng.next() * mates.reduce((a, m) => a + m.w, 0);
+    const to = mates.find((m) => (pick -= m.w) < 0) ?? mates[mates.length - 1]!;
+    return launchPass(st, h, to.p, 'pass', to.at);
   }
-  startDrive(st, h);
+  if (roll < wShoot + wPass + wDrive) return startDrive(st, h);
+  again();
 }
+
+/** His man may reach on the ball (§5.7). True when he has it away. */
+function reached(st: HoopsState, h: HoopsPlayer): boolean {
+  const s = HOOPS.steal;
+  const d = markOf(st, h);
+  if (st.tick < d.flatUntil || dist(d.body.pos, h.body.pos) > s.reachM) return false;
+  // The smarter defender picks his moments.
+  if (st.rng.next() * 100 >= s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline)) return false;
+  if (playedReach(reachContest(st.rng.next(), { defence: perimeterDefence(d.sheet.stats), handling: h.sheet.stats.handling })) !== 'steal') return false;
+  stolen(st, d, h, 'stripped');
+  return true;
+}
+
+// ── The drive ────────────────────────────────────────────────────────────────
 
 function startDrive(st: HoopsState, h: HoopsPlayer): void {
   const ph = st.phase;
   if (ph.kind !== 'half-court') return;
   const dr = HOOPS.drive;
   const hoop = hoopOf(st.offence);
-  const outcome = m1Drive(driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: perimeterDefence(markOf(st, h).sheet.stats) }));
+  const outcome = handleContest(st.rng.next(), h.sheet.stats.handling)
+    ? ('handling' as const)
+    : playedDrive(driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: perimeterDefence(markOf(st, h).sheet.stats) }));
   const target = outcome === 'blow-by' ? toward(hoop, h.body.pos, dr.layupAt) : toward(h.body.pos, hoop, Math.min(dr.containedStep, dist(h.body.pos, hoop) - dr.layupAt));
   st.drove = true;
-  st.phase = { ...ph, drive: { start: st.tick, outcome, revealAt: st.tick + ticks(dr.reveal), target, helper: null } };
+  // The lane is his: a cutter on his way clears out.
+  st.phase = { ...ph, cut: null, drive: { start: st.tick, outcome, revealAt: st.tick + ticks(dr.reveal), target, helper: null } };
 }
 
-const DRIVE_WORDS = { 'blow-by': 'blows by his man', contained: 'is cut off', 'pull-up': 'pulls up' } as const;
+const DRIVE_WORDS = {
+  'blow-by': 'blows by his man',
+  contained: 'is cut off',
+  'pull-up': 'pulls up',
+  stripped: 'puts it on the floor',
+  charge: 'runs into his man',
+  handling: 'puts it on the floor',
+} as const;
 
-function stepDrive(st: HoopsState, h: HoopsPlayer, drive: DriveState, ballAt: { x: number; y: number }): void {
+function stepDrive(st: HoopsState, h: HoopsPlayer, drive: DriveState, ballAt: Vec): void {
   const ph = st.phase;
   if (ph.kind !== 'half-court') return;
   const dr = HOOPS.drive;
@@ -111,35 +194,39 @@ function stepDrive(st: HoopsState, h: HoopsPlayer, drive: DriveState, ballAt: { 
 
   if (st.tick === drive.revealAt) {
     emit(st, 'drive', h.side, `${tag(h)} drives, ${DRIVE_WORDS[drive.outcome]}`, { player: h.id, detail: drive.outcome });
-    if (drive.outcome === 'pull-up') {
-      st.phase = { ...ph, drive: null };
-      return startShot(st, h, 'dribble', false);
+    switch (drive.outcome) {
+      case 'stripped':
+        return stolen(st, onBall, h, 'stripped');
+      case 'charge':
+      case 'handling':
+        return violation(st, h, drive.outcome, h.body.pos);
+      case 'pull-up':
+        return startShot(st, h, 'dribble');
+      case 'blow-by': {
+        // Does the nearest other defender leave his man to stop the ball? A Hoops IQ roll.
+        const others = defenceOf(st).filter((p) => p.id !== onBall.id);
+        const near = others.reduce((a, b) => (dist(a.body.pos, hoop) < dist(b.body.pos, hoop) ? a : b));
+        const pHelp = (dr.helpBase + dr.helpPerIq * (near.sheet.stats.iq - HOOPS.stat.baseline)) / 100;
+        if (st.rng.next() < pHelp) st.phase = { ...ph, drive: { ...drive, helper: near.id } };
+        return;
+      }
+      case 'contained':
+        return;
     }
-    if (drive.outcome === 'blow-by') {
-      // Does the nearest other defender leave his man to stop the ball? A Hoops IQ roll.
-      const others = defenceOf(st).filter((p) => p.id !== onBall.id);
-      const near = others.reduce((a, b) => (dist(a.body.pos, hoop) < dist(b.body.pos, hoop) ? a : b));
-      const pHelp = (dr.helpBase + dr.helpPerIq * (near.sheet.stats.iq - HOOPS.stat.baseline)) / 100;
-      if (st.rng.next() < pHelp) st.phase = { ...ph, drive: { ...drive, helper: near.id } };
-    }
-    return;
   }
   if (!revealed) return;
-  if (drive.outcome === 'contained') {
+  if (drive.outcome !== 'blow-by') {
     if (dist(h.body.pos, drive.target) < dr.arrive || st.tick - drive.revealAt >= ticks(dr.stall)) {
       st.phase = { ...ph, drive: null, nextLook: st.tick + ticks(dr.stall) };
     }
     return;
   }
   // A blow-by: at the rim (or out of time), finish, or kick it out to the man the helper left.
-  if (dist(h.body.pos, hoop) > dr.finishAt && st.tick - drive.start < ticks(dr.finishBy)) return;
+  if (dist(h.body.pos, hoop) > dr.finishAt && st.tick - drive.start < ticks(dr.finishBy) && !mustShoot(st)) return;
   st.phase = { ...ph, drive: null };
-  if (helper) {
+  if (helper && !mustShoot(st)) {
     const pKick = (dr.kickBase + dr.kickPerPassing * (passingRating(h.sheet.stats) - HOOPS.stat.baseline)) / 100;
-    if (st.rng.next() < pKick) {
-      launchPass(st, h, inSlot(st, st.offence, helper.slot), true);
-      return;
-    }
+    if (st.rng.next() < pKick) return launchPass(st, h, inSlot(st, st.offence, helper.slot));
   }
-  startShot(st, h, 'set', false);
+  startShot(st, h, 'set');
 }

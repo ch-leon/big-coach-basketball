@@ -21,7 +21,8 @@ import { competitionRewardPromiseId } from '../../data/competitionRewards';
 import { SPONSORS } from '../../data/sponsors';
 import { sponsorMatchElectrolytes, type SponsorPayment } from '../../systems/sponsors';
 import { CURRENCY_LABEL } from '../../data/facility';
-import type { MatchEvent, MatchResult, TeamSheet } from '../../sim/events';
+import type { MatchEvent, MatchResult, TeamSheet, WhatWon } from '../../sim/events';
+import { matchActorIdentity, matchActors } from '../../sim/matchActors';
 import { SEASON_ROUNDS } from '../../config';
 import { FINALS_ROUNDS, PLAYER_ID, isFinalsRound, knockoutWinner } from '../../systems/fixtures';
 import { gateReceipts } from '../../systems/economy';
@@ -41,16 +42,18 @@ import { fmtPotmShort } from './potm';
 import { ensurePartsStyles, infoPill, starsEl } from '../parts';
 import { playerStars } from '../../data/player';
 import { portraitDataUrl } from '../../art/portrait';
+import type { HonourArt } from '../../art/honours';
+import { resolveKits } from '../../art/match/kitClash';
 import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName, summaryLines } from '../../match/view/commentary';
 import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/league/presets';
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
+import { honourIcon, honourStage, premiershipArtwork, type HonourCaptain } from '../honoursArt';
 import { revealSeasonMoment } from '../seasonCelebration';
 import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../miniMissionReceipt';
-
-export { shortName };
+import { WON_IT_CSS, buildWhatWonIt, whatWonItEl, type WhatWonIt } from './whatWonIt';
 
 /** The mark after a bonus-zone try's minute (#423). */
 export const BONUS_TRY_MARK = '(bonus)';
@@ -81,9 +84,12 @@ export interface MatchReport {
   miniMission?: MissionFixture;
   lessons?: string[];
   walls?: string[];
+  /** "What won it" and "What cost it" (#1585): absent when nothing credited or came off. */
+  whatWon?: WhatWonIt;
   /** Saved stage decides whether this result can move the regular ladder. */
   regularLeagueMatch?: boolean;
   finals?: { round: string; outcome: string; won: boolean; endsSeason: boolean };
+  premiership?: { season: number; league: string; art: HonourArt; captain?: HonourCaptain };
   title: string;
   payments?: MatchReportIncome;
   /** "Round 3", "Grand Final": the full-time card's head. */
@@ -100,7 +106,7 @@ export interface MatchReport {
   /** Plan changes the restart actually played (N14.1): "Half-time: Larrikins went Expansive · Rush." */
   changes: string[];
   rows: ReportRow[];
-  potm: { line: string; who: string; name: string; teamId: string; short: string } | null;
+  potm: { line: string; who: string; name: string; teamId: string; playerId?: string; short: string } | null;
   /** "Why did I lose?" (#368): on a loss only, most telling first. */
   reasons: LossReason[];
 }
@@ -108,16 +114,22 @@ export interface MatchReport {
 const minute = (e: MatchEvent): string => `${Math.max(1, Math.ceil(e.t))}'`;
 
 /** Group each player's event marks, in order of his first event. */
-function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string): ReportSide['tries'] {
-  const out = new Map<string, string[]>();
+function byPlayer(events: readonly MatchEvent[], mark: (e: MatchEvent) => string,
+  resolve?: ReturnType<typeof matchActors>): ReportSide['tries'] {
+  const out = new Map<string | symbol, { name: string; marks: string[] }>();
   for (const e of events) {
-    const who = e.player ?? '—';
-    out.set(who, [...(out.get(who) ?? []), mark(e)]);
+    const identity = matchActorIdentity(e, resolve);
+    const name = identity?.player ?? e.player ?? '—';
+    const key = identity?.key ?? Symbol();
+    const row = out.get(key) ?? { name, marks: [] };
+    row.marks.push(mark(e));
+    out.set(key, row);
   }
-  return [...out].map(([name, marks]) => ({ name, marks }));
+  return [...out.values()];
 }
 
-function side(result: MatchResult, id: string, name: string, score: number): ReportSide {
+function side(result: MatchResult, id: string, name: string, score: number, sheet?: TeamSheet): ReportSide {
+  const actors = sheet && matchActors(sheet);
   const mine = result.events.filter((e) => e.teamId === id);
   const goals = mine.filter((e) => e.kind === 'conversion' || e.kind === 'penalty-goal');
   return {
@@ -125,10 +137,10 @@ function side(result: MatchResult, id: string, name: string, score: number): Rep
     name,
     short: shortName(name),
     score,
-    tries: byPlayer(mine.filter((e) => e.kind === 'try'), (e) => `${minute(e)}${e.detail === 'bonus' ? ` ${BONUS_TRY_MARK}` : ''}`),
+    tries: byPlayer(mine.filter((e) => e.kind === 'try'), (e) => `${minute(e)}${e.detail === 'bonus' ? ` ${BONUS_TRY_MARK}` : ''}`, actors),
     goals: { made: goals.filter((e) => e.detail === 'good').length, taken: goals.length },
     fieldGoals: mine.filter((e) => e.kind === 'field-goal' && e.detail === 'good').length,
-    sinBins: byPlayer(mine.filter((e) => e.kind === 'sin-bin'), minute).map(({ name, marks }) => `${name} ${marks.join(', ')}`),
+    sinBins: byPlayer(mine.filter((e) => e.kind === 'sin-bin'), minute, actors).map(({ name, marks }) => `${name} ${marks.join(', ')}`),
     injuries: result.injuries.filter((i) => i.teamId === id).map((i) => `${i.playerName} (${i.weeks} week${i.weeks === 1 ? '' : 's'})`),
   };
 }
@@ -188,10 +200,12 @@ export function buildMatchReport(
   reasons: readonly LossReason[] = [],
   saved?: LeagueFixtureView,
   payments?: MatchReportIncome,
+  /** Kick-off sheets resolve legacy names and supply the "What won it" artwork and levels. */
+  sheets?: { home: TeamSheet; away: TeamSheet },
 ): MatchReport {
   const official = saved?.status === 'completed' ? saved.fixture.result : undefined;
-  const home = side(result, fixture.homeId, names[fixture.homeId] ?? fixture.homeId, official?.homeScore ?? result.homeScore);
-  const away = side(result, fixture.awayId, names[fixture.awayId] ?? fixture.awayId, official?.awayScore ?? result.awayScore);
+  const home = side(result, fixture.homeId, names[fixture.homeId] ?? fixture.homeId, official?.homeScore ?? result.homeScore, sheets?.home);
+  const away = side(result, fixture.awayId, names[fixture.awayId] ?? fixture.awayId, official?.awayScore ?? result.awayScore, sheets?.away);
   // Two clubs with the same last word ("Brisbane Larrikins" v "Launceston Larrikins"): full names.
   if (home.short === away.short) {
     home.short = home.name;
@@ -241,21 +255,23 @@ export function buildMatchReport(
   } : undefined;
   const label = saved ? `${saved.dateLabel} · ${saved.stageLabel}` : roundLabel(fixture.round);
   const potmShort = potm ? (potm.teamId === home.id ? home.short : potm.teamId === away.id ? away.short : names[potm.teamId] ?? potm.teamId) : '';
+  const whatWon = buildWhatWonIt(result.whatWon, { ids: { home: home.id, away: away.id }, ...(sheets ? { sheets } : {}) });
   return {
     title: `${label} · Full time`,
     round: label,
     ...(payments ? { payments } : {}),
+    ...(whatWon ? { whatWon } : {}),
     ...(saved ? { regularLeagueMatch: regularLeagueResult(saved) } : {}),
     ...(finals ? { finals } : {}),
     headline,
     home,
     away,
     note,
-    summary: summaryLines(result, { id: home.id, name: home.name }, { id: away.id, name: away.name }),
+    summary: summaryLines(result, { id: home.id, name: home.name }, { id: away.id, name: away.name }, sheets),
     cardWeekPlays: result.events.flatMap(e => e.cardWeekPlay && showCardWeekPlay(e.cardWeekPlay) ? [`${minute(e)} ${cardWeekPlayLine(e.cardWeekPlay)}`] : []),
     changes: planChangeLines(result.planChanges, { home: home.short, away: away.short }),
     rows,
-    potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, short: potmShort } : null,
+    potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, ...(potm.playerId === undefined ? {} : { playerId: potm.playerId }), short: potmShort } : null,
     reasons: [...reasons],
   };
 }
@@ -434,14 +450,14 @@ export function ladderPill(m: ReturnType<typeof ladderMove>): { tone: 'pos' | 'n
 }
 
 /**
- * Your Player of the Match from the squad, for his face and stars: only when his name is
- * one of yours and no other's. A rival, or a name two of yours share, keeps the initials.
+ * Your Player of the Match from the squad, for his face and stars. On an older
+ * report a unique name on your side can still supply a portrait.
  */
 function potmPlayer(potm: NonNullable<MatchReport['potm']>): { face: string; stars: number } | null {
   if (potm.teamId !== PLAYER_ID) return null;
   try {
     const s = getState();
-    const men = s.squad.filter((p) => p.name === potm.name);
+    const men = s.squad.filter(p => potm.playerId === undefined ? p.name === potm.name : p.id === potm.playerId);
     if (men.length !== 1) return null;
     const kit = kitFromColors(s.league.clubs.find((c) => c.id === PLAYER_ID)?.colors ?? DEFAULT_PLAYER_COLORS, PLAYER_ID);
     return { face: portraitDataUrl(men[0]!, kit), stars: playerStars(men[0]!) };
@@ -580,7 +596,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     ? bus.on('state:changed', () => { back.textContent = exitLabel(); })
     : undefined;
   back.setAttribute('data-back-to-club', '');
-  const finals = r.finals ? finalsReceipt(r.finals) : undefined;
+  const finals = r.finals ? finalsReceipt(r.finals, r.premiership) : undefined;
   const mission = miniMissionReport(r.miniMission, backToClubThen);
   const card = el('div', { class: 'nrl-ft-card nrl-potm-modal' }, head, score, ...(finals ? [finals] : []),
     ...(!finals && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
@@ -639,11 +655,16 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
 /** "The numbers" shows these first (SuperCOOKED 44, §7 #4: the five the match records); All stats ▸ the rest. */
 export const REPORT_FIRST_STATS: readonly string[] = ['Possession', 'Line breaks', 'Tackles', 'Errors', 'Big hits'];
 
-function finalsReceipt(finals: NonNullable<MatchReport['finals']>): HTMLElement {
+function finalsReceipt(finals: NonNullable<MatchReport['finals']>, win?: MatchReport['premiership']): HTMLElement {
+  const title = finals.won && finals.round === 'Grand Final';
+  const captain = win?.captain;
   return el('section', { class: 'nrl-season-moment', attrs: { 'data-finals-result': '', ...(finals.won ? { 'data-won': '' } : {}) } },
-    ...(finals.won ? [el('div', { class: 'nrl-ft-confetti', attrs: { 'aria-hidden': 'true' } },
+    ...(finals.won && !title ? [el('div', { class: 'nrl-ft-confetti', attrs: { 'aria-hidden': 'true' } },
       el('div', { class: 'nrl-season-confetti', attrs: { 'data-season-confetti': '' } }))] : []),
-    el('p', { class: 'nrl-season-moment-kicker', text: finals.round }), el('h2', { text: finals.outcome }));
+    el('p', { class: 'nrl-season-moment-kicker', text: win ? `${win.league} · Season ${win.season}` : finals.round }),
+    el('h2', { text: finals.outcome }),
+    ...(title ? [honourStage(win?.art ?? 'cup', captain)] : []),
+    ...(captain ? [el('p', { class: 'nrl-season-honour-caption' }, el('span', {}, 'Captain ', el('bdi', { text: captain.player.name })))] : []));
 }
 
 /** The report's rows in two: the five first, in that order, and the rest in the report's order. Pure. */
@@ -686,8 +707,8 @@ export interface ReportOpts {
 }
 
 function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportIncome): HTMLElement[] {
-  const line = (label: string, value: string) => el('li', {}, el('span', { text: label }),
-    el('strong', { class: 'nrl-num', text: value }));
+  const line = (label: string, value: string, art?: HTMLElement) => el('li', {},
+    el('span', {}, ...(art ? [art, ' '] : []), label), el('strong', { class: 'nrl-num', text: value }));
   const section = (title: string, kind: string, ...rows: HTMLElement[]) =>
     el('section', { class: 'nrl-report-payments', attrs: { 'data-match-payment': kind } },
       el('h3', { text: title }), el('ul', {}, ...rows));
@@ -704,7 +725,7 @@ function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportI
   if (cup) result.push(section('Extra Open Cup prize', 'cup',
     line('Cash received', fmtMoney(cup.cash)),
     ...(cup.advertisedReputation ? [line('Supporters gained', `${supporterChangeText(cup.reputation)}${cup.reputation < cup.advertisedReputation ? ` (capped at ${supportersText(REP_MAX)})` : ''}`)] : []),
-    ...(cup.title ? [line('Trophy', cup.title)] : []),
+    ...(cup.title ? [line('Trophy', cup.title, honourIcon('cup'))] : []),
     line('Base payment for this match', fmtMoney(cup.matchBase)),
     line('Win prize offered', fmtMoney(cup.quotedCash))));
   return result;
@@ -735,15 +756,18 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ? { label: 'Last match', back: () => { closeScreen(); returnToImpact(); },
       afterEnd: owns => { if (r.miniMission) r.miniMission = { ...r.miniMission, owns }; } }
     : backToClubThen);
+  const wonIt = whatWonItEl(r.whatWon);
   const scroll = el(
     'div',
     { class: 'nrl-rp-scroll' },
     ...(r.lessons ?? []).map(text => el('p', { class: 'nrl-report-lesson', text, attrs: { 'data-lesson-report': '' } })),
     ...(r.walls ?? []).map(text => el('p', { class:'nrl-report-lesson', text, attrs:{'data-curfew-credit':''} })),
     ...(mission ? [mission.row] : []),
+    // What won it sits after the lessons and before the two sides: the coach's reward for a call comes first, the scorers after.
+    ...(wonIt ? [wonIt] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
-    ...(r.finals ? [finalsReceipt(r.finals)] : []),
+    ...(r.finals ? [finalsReceipt(r.finals, r.premiership)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(payments ? paymentSections(payments) : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
@@ -837,9 +861,15 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const ladder = readFullTimeLadder(leagueIntervalStart() ?? getState(), weekStartLadder);
     kickOff = { fixture, home, away, ladder };
   });
-  const reportFinished = ({ fixture, result }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
-    const p = structural ? playerOfTheMatch(result, fixture.homeId, fixture.awayId) : recordMatchAward(result, fixture.homeId, fixture.awayId);
+  // The trait and special tally comes with 'match:finished'; a calendar career's report waits for 'match:committed', so keep it for then (#1585).
+  let tally: { fixture: Fixture; whatWon: WhatWon } | null = null;
+  const reportFinished = ({ fixture, result: played }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
+    const kept = tally && sameFixtureIdentity(tally.fixture, fixture) ? tally.whatWon : undefined;
+    const result: MatchResult = kept ? { ...played, whatWon: kept } : played;
     const sheets = kickOff && sameFixtureIdentity(kickOff.fixture, fixture) ? kickOff : null;
+    const home = sheets?.home ?? fixture.homeId;
+    const away = sheets?.away ?? fixture.awayId;
+    const p = structural ? playerOfTheMatch(result, home, away) : recordMatchAward(result, home, away);
     const reasons = sheets ? lossReasons(result, fixture, sheets, getState()) : [];
     // Committed fixtures are no longer returned by the scheduled-match query.
     const state = getState();
@@ -851,7 +881,7 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const accepted = competitions?.leagueCareer ? matching : undefined;
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
-      readIncome?.());
+      readIncome?.(), sheets ? { home: sheets.home, away: sheets.away } : undefined);
     if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
       const mission = miniMissionFixture(state, fixture);
       if (mission) report.miniMission = mission;
@@ -864,6 +894,25 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
     if (matching && !accepted) report.regularLeagueMatch = regularLeagueResult(matching);
+    if (report.finals?.won && report.finals.round === 'Grand Final') {
+      const league = competitions?.world?.divisions.find(division => division.instanceId === fixture.competitionId);
+      let captain: HonourCaptain | undefined;
+      if (sheets) {
+        const which = sheets.home.clubId === state.clubId ? 'home' : 'away';
+        const { roster, captain: captainId } = sheets[which];
+        const starter = captainId && roster?.find(player => player.id === captainId);
+        if (starter) {
+          const player = state.squad.find(p => p.id === starter.id) ?? starter;
+          const kit = resolveKits(sheets.home, sheets.away)[which];
+          captain = { player, kit };
+        }
+      }
+      report.premiership = {
+        season: accepted?.instance.season ?? state.season, league: league?.name ?? report.finals.round,
+        art: premiershipArtwork(state, league?.id), ...(captain ? { captain } : {}),
+      };
+      bus.emit('match:premiership', { fixture });
+    }
     if (typeof document !== 'undefined' && document.body?.classList.contains(MATCH_ACTIVE_CLASS)) {
       const intervalStart = structural && !sheets ? leagueIntervalStart() : undefined;
       const ladderBefore = sheets?.ladder ?? (intervalStart && intervalStart.week === fixture.slot
@@ -871,7 +920,10 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
       showFullTime(report, result, fixture, opts, readIncome, ladderBefore);
     } else openMatchReport(report, opts, readIncome);
   };
-  const offFinished = bus.on('match:finished', value => { if (!hasStructuralCalendar(getState())) reportFinished(value, false); });
+  const offFinished = bus.on('match:finished', value => {
+    tally = value.whatWon ? { fixture: value.fixture, whatWon: value.whatWon } : null;
+    if (!hasStructuralCalendar(getState())) reportFinished(value, false);
+  });
   const offCommitted = bus.on('match:committed', value => reportFinished(value, true));
   return () => {
     offStarted();
@@ -886,7 +938,7 @@ function ensureReportStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(REPORT_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = REPORT_STYLE_ID;
-  style.textContent = REPORT_CSS;
+  style.textContent = REPORT_CSS + WON_IT_CSS;
   document.head.appendChild(style);
 }
 
@@ -905,6 +957,7 @@ export const REPORT_CSS = `
   padding: 18px 22px; border-radius: 18px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line), 0 12px 40px rgba(0, 0, 0, 0.45);
   color: var(--nrl-text); font-family: var(--nrl-f-body); animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out);
 }
+.nrl-report-payments .nrl-honour-icon { width: 24px; height: auto; vertical-align: middle; }
 /* Clip the moving confetti separately so the full-time result keeps its text bounds throughout the burst. */
 .nrl-ft-confetti { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
 .nrl-ft-head, .nrl-rp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -918,9 +971,11 @@ export const REPORT_CSS = `
 .nrl-rp-tag[data-kind="win"] { background: rgba(20, 195, 142, 0.14); box-shadow: inset 0 0 0 1px rgba(20, 195, 142, 0.5); color: var(--nrl-pos); }
 .nrl-rp-tag-word { display: inline-block; text-transform: lowercase; }
 .nrl-rp-tag-word::first-letter { text-transform: uppercase; }
-.nrl-ft-score { display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0; }
-.nrl-ft-club { flex: 0 1 auto; min-width: 0; font-family: var(--nrl-f-label); font-size: 1.25rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nrl-ft-vs { color: var(--nrl-text-2); }
+/* #1713: the score in the middle, each club given half of what is left. A long name wraps
+   (balanced, breaking inside a word only if it must) rather than end in an ellipsis. */
+.nrl-ft-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; min-width: 0; }
+.nrl-ft-club { min-width: 0; font-family: var(--nrl-f-label); font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: 0.06em; text-transform: uppercase; text-align: right; overflow-wrap: anywhere; text-wrap: balance; }
+.nrl-ft-vs { color: var(--nrl-text-2); text-align: left; }
 .nrl-ft-pts { flex: 0 0 auto; font-family: var(--nrl-f-display); font-size: 3.375rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .nrl-ft-dash { margin: 0 0.25em; color: var(--nrl-star-empty); }
 .nrl-ft-line { margin: 0; text-align: center; font-size: 0.9375rem; line-height: 1.35; color: #e6e9ef; }
@@ -947,11 +1002,13 @@ export const REPORT_CSS = `
 @media (max-height: 400px) {
   .nrl-ft-card { gap: 10px; padding: 14px 20px; }
   .nrl-ft-pts { font-size: 3rem; }
+  .nrl-ft-club { font-size: 1.0625rem; }
 }
 /* Under 360px tall (a phone in landscape with Safari's bars): tighter still, so the card fits unscrolled. */
 @media (max-height: 360px) {
   .nrl-ft-card { gap: 7px; padding: 12px 18px; }
   .nrl-ft-pts { font-size: 2.5rem; }
+  .nrl-ft-club { font-size: 0.9375rem; }
   .nrl-ft-line { font-size: 0.8125rem; }
   .nrl-ft-potm { padding: 6px 10px; }
   .nrl-ft-actions .nrl-btn { height: 44px; }
@@ -1018,7 +1075,6 @@ export const REPORT_CSS = `
 .nrl-btn.nrl-rp-all { margin-top: auto; align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 0.875rem; }
 @media (max-height: 340px) { .nrl-rp-stats, .nrl-rp-stats .nrl-mo-stattable { gap: 8px; } }
 @media (max-width: 720px) { .nrl-report { grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; } .nrl-rp-stats { padding-left: 14px; } }
-body:has(.nrl-impact-report) .nrl-rotate { display: none; }
 @media (max-width: 560px) {
   .nrl-impact-report .nrl-rp-head { flex-wrap: wrap; }
   .nrl-impact-report .nrl-btn.nrl-rp-back { max-width: 100%; height: auto; min-height: 44px; white-space: normal; }

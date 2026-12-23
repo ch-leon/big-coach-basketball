@@ -1,11 +1,16 @@
-// src/art/appIcon.ts — the PWA icon's pixels, drawn from the brand (BAK-204, #363).
-// scripts/gen-icons.mjs encodes them as PNGs at build time; nothing in the game
-// imports this file. A navy-black field with a light rugby ball, its seam and lace
-// rungs down the middle; with brand.iconLetters set, the letters stand on the ball in
-// the pixel font in place of the seam. Pure: RGBA bytes in, no Node or DOM.
+// src/art/appIcon.ts — the app icon's pixels (BAK-204, #363; Leon's pitch art, 18 Dec 2026).
+// The art is src/art/appIcon.png: an isometric pitch with goalposts on a near-black field.
+// scripts/gen-icons.mjs decodes it and these functions fit it to every icon and launch
+// screen: the near-black is keyed out, the pitch is cropped to its edges and scaled into
+// the size asked for, on the brand's app colour or on nothing. Nothing in the game imports
+// this file. Pure: RGBA bytes in and out, no Node or DOM.
 
-import type { Brand } from '../brand';
-import { GLYPH_H, drawText, textWidth } from './match/font';
+/** An RGBA image. */
+export interface Rgba {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
 
 /** '#rrggbb' → [r, g, b]. */
 export function hexRgb(hex: string): [number, number, number] {
@@ -15,68 +20,80 @@ export function hexRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
 }
 
+/** The art's field is near-black (#010208, give or take the compression); nothing in the pitch is that dark. */
+const FIELD_MAX = 24;
+
 /**
- * A size × size RGBA icon: the brand's field colour with a centred rugby-ball
- * ellipse (tall, narrow), then either the central seam and lace rungs (no letters)
- * or the brand's icon letters, both drawn in the field colour for contrast.
+ * The art with its near-black field made transparent, cropped to what is left. Icons then
+ * lay it on the brand's own app colour, so the launcher, the launch screen and the
+ * loading screen are one colour.
  */
-export function renderIcon(size: number, brand: Brand): Uint8Array {
-  const BG = hexRgb(brand.colors.app);
-  const BALL = hexRgb(brand.colors.iconBall);
-  const SEAM = BG;
-  const letters = brand.iconLetters.toUpperCase();
-  const px = new Uint8Array(size * size * 4);
-  const cx = size / 2;
-  const cy = size / 2;
-  // Ellipse radii: tall/narrow oval (rugby ball on its point-ish).
-  const rx = size * 0.24;
-  const ry = size * 0.40;
+export function keyArt(art: Rgba): Rgba {
+  const { width, height, rgba } = art;
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  const keep = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (rgba[i + 3]! === 0 || Math.max(rgba[i]!, rgba[i + 1]!, rgba[i + 2]!) <= FIELD_MAX) continue;
+      keep[y * width + x] = 1;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  }
+  if (x1 < 0) throw new Error('icon art is all field');
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!keep[(y + y0) * width + x + x0]) continue;
+      const i = ((y + y0) * width + x + x0) * 4;
+      out.set(rgba.subarray(i, i + 4), (y * w + x) * 4);
+    }
+  }
+  return { width: w, height: h, rgba: out };
+}
 
-  const set = (x: number, y: number, rgb: readonly number[]): void => {
-    const o = (y * size + x) * 4;
-    px[o] = rgb[0]!;
-    px[o + 1] = rgb[1]!;
-    px[o + 2] = rgb[2]!;
-    px[o + 3] = 255;
-  };
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      set(x, y, BG); // fill background
-      const nx = (x - cx) / rx;
-      const ny = (y - cy) / ry;
-      const d = nx * nx + ny * ny;
-      if (d <= 1) {
-        set(x, y, BALL);
-        if (letters) continue;
-        // Vertical central seam (a couple px wide).
-        if (Math.abs(x - cx) <= Math.max(1, size * 0.012)) {
-          set(x, y, SEAM);
+/**
+ * A size × size icon: the keyed art scaled to `widthFrac` of the size and centred, over
+ * `background` ('#rrggbb', opaque) or over nothing (transparent). Downscaling averages
+ * each output pixel's whole box of source pixels, weighted by their alpha, so small
+ * launcher sizes stay smooth.
+ */
+export function placeArt(art: Rgba, size: number, widthFrac: number, background: string | null): Uint8Array {
+  const out = new Uint8Array(size * size * 4);
+  const bg = background ? hexRgb(background) : null;
+  if (bg) for (let i = 0; i < size * size; i++) out.set([bg[0], bg[1], bg[2], 255], i * 4);
+  const scale = (size * widthFrac) / art.width;
+  const w = art.width * scale, h = art.height * scale;
+  const left = (size - w) / 2, top = (size - h) / 2;
+  for (let y = Math.max(0, Math.floor(top)); y < Math.min(size, Math.ceil(top + h)); y++) {
+    const sy0 = Math.max(0, Math.floor((y - top) / scale));
+    const sy1 = Math.min(art.height, Math.max(sy0 + 1, Math.ceil((y + 1 - top) / scale)));
+    for (let x = Math.max(0, Math.floor(left)); x < Math.min(size, Math.ceil(left + w)); x++) {
+      const sx0 = Math.max(0, Math.floor((x - left) / scale));
+      const sx1 = Math.min(art.width, Math.max(sx0 + 1, Math.ceil((x + 1 - left) / scale)));
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (let sy = sy0; sy < sy1; sy++) {
+        for (let sx = sx0; sx < sx1; sx++) {
+          const i = (sy * art.width + sx) * 4;
+          const al = art.rgba[i + 3]!;
+          r += art.rgba[i]! * al; g += art.rgba[i + 1]! * al; b += art.rgba[i + 2]! * al; a += al; n++;
         }
-        // Horizontal lace rungs across the seam near the centre.
-        const rung = Math.abs(y - cy) % Math.max(6, Math.round(size * 0.06));
-        if (rung < Math.max(1, size * 0.012) && Math.abs(x - cx) <= size * 0.05) {
-          set(x, y, SEAM);
-        }
+      }
+      if (a === 0) continue;
+      const cover = a / (n * 255);
+      const o = (y * size + x) * 4;
+      const cr = r / a, cg = g / a, cb = b / a;
+      if (bg) {
+        out[o] = Math.round(cr * cover + bg[0] * (1 - cover));
+        out[o + 1] = Math.round(cg * cover + bg[1] * (1 - cover));
+        out[o + 2] = Math.round(cb * cover + bg[2] * (1 - cover));
+      } else {
+        out[o] = Math.round(cr); out[o + 1] = Math.round(cg); out[o + 2] = Math.round(cb);
+        out[o + 3] = Math.round(cover * 255);
       }
     }
   }
-
-  if (letters) {
-    // Scaled up to fill about 80% of the ball's width, centred on it.
-    const w = textWidth(letters);
-    const scale = Math.max(1, Math.floor((rx * 2 * 0.8) / w));
-    const ox = Math.round(cx - (w * scale) / 2);
-    const oy = Math.round(cy - (GLYPH_H * scale) / 2);
-    drawText(letters, (gx, gy) => {
-      for (let y = 0; y < scale; y++) {
-        for (let x = 0; x < scale; x++) {
-          const X = ox + gx * scale + x;
-          const Y = oy + gy * scale + y;
-          if (X >= 0 && X < size && Y >= 0 && Y < size) set(X, Y, SEAM);
-        }
-      }
-    });
-  }
-  return px;
+  return out;
 }

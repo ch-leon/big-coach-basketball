@@ -289,6 +289,13 @@ export abstract class LiveBase {
   /** The last ruck's markers and the tick its ball was played (they hold until released). */
   protected markers: number[] = [];
   protected ruckPlayedAt = -1000;
+  /**
+   * The short line (#1630): after a quick play-the-ball, each defender still
+   * owing his retreat as the ball was played, and how far short he was (a
+   * share of LIVE.onsideM). It belongs to that ruck's retreat, so it lasts the
+   * play straight after the ruck and lapses at the next tackle, kick or restart.
+   */
+  protected shortLine: { retreat: NonNullable<LiveBase['retreat']>; short: Map<Player, number> } | null = null;
   /** Extra spill chance on the pass in the air (a Razzle Dazzle offload). */
   protected spillExtra = 0;
   /** The latest offload receiver, while the drifting line is still recovering. */
@@ -298,7 +305,6 @@ export abstract class LiveBase {
   protected interceptTrait: string | undefined;
   protected events: SimEvent[] = [];
   protected readonly observing: Side | undefined;
-  private readonly coverId: string | undefined;
   /** The exact flight must reach this teammate before an offload counts. */
   protected lessonPass?: {ball:BallState; actorId:string; receiverId:string; side:Side};
   readonly tries: Record<Side, number> = { home: 0, away: 0 };
@@ -358,7 +364,6 @@ export abstract class LiveBase {
 
   constructor(home: TeamSheet, away: TeamSheet, seed: number, opts: LiveOptions = {}) {
     this.observing = home.mission ? 'home' : away.mission ? 'away' : undefined;
-    this.coverId = (home.mission ?? away.mission)?.coverId;
     this.squadFit = { home: styleFit(home.roster ?? []), away: styleFit(away.roster ?? []) };
     this.tightFit = { home: this.squadFit.home.grind, away: this.squadFit.away.grind };
     this.sheetPlays = { home: sheetPlays(home.plays), away: sheetPlays(away.plays) };
@@ -518,6 +523,7 @@ export abstract class LiveBase {
         gas: { gas: energy, blown: false },
         tankS: tankSeconds(stamina, traits),
         refillS: refillSeconds(stamina),
+        sprintDrain: 1,
         wantsSprint: false,
         sprinting: false,
         catchTick: 0,
@@ -525,6 +531,7 @@ export abstract class LiveBase {
         steppedOn: -1,
         jink: null,
         visualStep: null,
+        visualMiss: null,
         target: { x: MID_X, y: MID_Y },
         through: false,
         subFor: null,
@@ -536,6 +543,11 @@ export abstract class LiveBase {
         binSpot: absent ? { x: MID_X + (slot - 4) * 2, y: slot % 2 === 0 ? 1 : FIELD_WIDTH - 1 } : { x: MID_X, y: 1 },
       };
     });
+  }
+
+  protected defensiveLineX(x: number): number {
+    if (!LIVE.holdGoalLine) return x;
+    return this.dir > 0 ? Math.min(x, FIELD_LENGTH) : Math.max(x, 0);
   }
 
   protected startRetreat(tap = false): void {
@@ -565,6 +577,26 @@ export abstract class LiveBase {
       return null;
     }
     return r.line;
+  }
+
+  /** After a quick play-the-ball, note who is still short of the onside line as the ball is played (#1630). */
+  protected noteShortLine(quick: boolean): void {
+    this.shortLine = null;
+    const r = this.retreat;
+    if (!quick || !r || LIVE.shortLineBust <= 0) return;
+    const short = new Map<Player, number>();
+    for (const p of this.side(r.side)) {
+      const line = this.retreatLine(p);
+      if (line === null) continue;
+      short.set(p, Math.min(1, Math.max(0, (line - p.body.pos.x) * r.dir) / LIVE.onsideM));
+    }
+    if (short.size) this.shortLine = { retreat: r, short };
+  }
+
+  /** How far short of the line this defender was as the ball was played (0–1), while that play lasts. */
+  protected shortOf(d: Player): number {
+    const s = this.shortLine;
+    return s && s.retreat === this.retreat ? s.short.get(d) ?? 0 : 0;
   }
 
   /**
@@ -682,10 +714,31 @@ export abstract class LiveBase {
     return this.tick < p.lockUntil;
   }
   protected emit(kind: string, text: string, p?: Pick<Player, 'side' | 'slot' | 'name' | 'id'>, trait?: string): void {
-    this.events.push({ tick: this.tick, kind, text, ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}), ...(trait ? { trait } : {}) });
-    if (this.coverId && p?.id === this.coverId && p.side === this.observing)
-      this.events[this.events.length-1]!.playerId = p.id;
+    this.events.push({ tick: this.tick, kind, text,
+      ...(p ? { side: p.side, slot: p.slot, player: p.name } : {}),
+      ...(trait ? { trait } : {}),
+      ...(p?.id ? { playerId: p.id } : {}),
+    });
   }
+  /** Preserve the approach before lock() zeroes velocity. No contest or random draws here. */
+  protected recordMiss(move: 'step' | 'fend', c: Player, d: Player): void {
+    const v = d.body.vel;
+    const approach = Math.hypot(v.x, v.y) > .3 ? v : d.body.heading;
+    const consecutive = this.players.some(p => {
+      const last = p.visualMiss;
+      return last && last.carrier.side === c.side && last.carrier.who === c.key &&
+        last.tick >= c.catchTick && this.tick - last.tick <= 40;
+    });
+    d.visualMiss = {
+      move, tick: this.tick, x: d.body.pos.x, y: d.body.pos.y,
+      approachX: approach.x, approachY: approach.y,
+      runX: c.body.heading.x, runY: c.body.heading.y,
+      carrier: { side: c.side, slot: c.slot, who: c.key },
+      speed: Math.hypot(c.body.vel.x, c.body.vel.y),
+      special: !!this.events[this.events.length - 1]?.trait, consecutive,
+    };
+  }
+
   protected tagFinish(kind: 'step' | 'fend' | 'break-tackle', c: Player, t: Player): void {
     if (c.side === this.observing && c.id && t.id)
       this.events[this.events.length - 1]!.missionPlay = {skill:'finisher',kind,actorId:c.id,defenderId:t.id};
@@ -707,6 +760,8 @@ export abstract class LiveBase {
     const call = this.playCall();
     const toLine = this.toLine(h);
     let plan = withAttackCall(attackPlan(this.tactics[this.attacking].attack, zoneOf(toLine), this.tightFit[this.attacking], ROLES[h.slot]!.name), call);
+    // Flat chat's next play (specials.md) widens as Shift does, toward his edge (candidates); a coach's play call is his to make.
+    if (!call && this.flatChatEdge(h) !== 0) plan = withAttackCall(plan, 'shift-left');
     // Chasing late (#651): more passes, offloads and width. A coach's play call is his to make.
     const chase = call ? 0 : this.chaseOf(this.attacking, toLine);
     if (chase > 0) plan = { ...plan, pass: plan.pass + CHASE.pass * chase, offload: plan.offload + CHASE.offload * chase, width: plan.width + CHASE.width * chase };
@@ -868,12 +923,15 @@ export abstract class LiveBase {
   protected abstract pass(from: Player, to: Player, spillExtra?: number, read?: number): void;
   protected abstract interceptThrow(from: Player, toward: Player): boolean;
   protected abstract overlapSide(passer: Player): 0 | 1 | -1;
+  protected abstract flatChatEdge(passer: Player): 0 | 1 | -1;
+  /** The Big Boot the side's last-tackle kick will have (live/setPlays.ts, The big one). */
+  protected abstract lastKickBoot(side: Side): { traits: Player['traits']; times: number };
   protected abstract setPlayRefusal(side: Side, play: PlayId | undefined): string | null;
   protected abstract callSetPlay(side: Side, play: PlayId): void;
   abstract specialRefusalFor(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot?: number): string | null;
   protected abstract callSpecial(side: Side, id: import('../../../data/specials').SpecialId | undefined, slot: number | undefined): string | null;
   protected abstract aiCallPlay(side: Side): boolean;
-  protected abstract expirePlays(newSet: boolean): void;
+  protected abstract expirePlays(newSet: boolean, atBreak?: boolean): void;
   protected abstract breakDown(h: Player): void;
   protected abstract contest(c: Player, t: Player, committed: readonly Player[]): void;
   protected abstract cornerCover(c: Player, defenders: readonly Player[]): Player | null;

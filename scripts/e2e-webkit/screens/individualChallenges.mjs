@@ -2,7 +2,7 @@ import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 // Production contest commands, saved clash playback and the club's real weekly clock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
+import { BASE, enableCardWeek, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -35,6 +35,7 @@ async function open(page, edition = 'showground') {
   // (a tap on League then waits out the 30s). Use it as it is.
   if (await page.locator('[data-challenge-start]').waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
   await openNav(page, 'fixtures');
+  await openLeaguePanel(page, 'extras');
   const opener = page.locator(`[data-challenge-open="${edition}"]`);
   await opener.evaluate(el => el.scrollIntoView({block:'center'}));
   await opener.click();
@@ -190,14 +191,11 @@ async function startMickPreset(page, preset) {
   // preset roster remains comparable when the coach returns from a fixture.
   const matchPick = page.locator('[data-card-pick]');
   await page.addLocatorHandler(matchPick, () => matchPick.locator('.nrl-screen-x').tap());
-  await page.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-  });
+  await page.addInitScript(enableCardWeek);
   await page.goto(BASE);
   await setupStep(page);
   await page.locator('[data-nrl-roguelite]').check();
-  await page.locator('[data-nrl-mick-preset]').selectOption(preset);
+  await page.locator(`[data-nrl-mick-preset="${preset}"]`).click();
   await page.locator('[data-nrl-start]').tap();
   await skipOpeningReveal(page);
   await showOpeningLibrary(page);

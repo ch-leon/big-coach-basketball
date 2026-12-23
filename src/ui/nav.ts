@@ -14,6 +14,7 @@
 // its colour (#344).
 
 import { setOfficeBack } from './back';
+import { activateMenu } from './anchoredMenu';
 import { bus } from '../core/events';
 import {
   button,
@@ -30,6 +31,7 @@ import {
   onDialogChange,
   sheetLeaving,
   dialogOpen,
+  trackChromeInset,
 } from './dom';
 
 /** A tile's status line in Office: "+$3,240 / week", "3 unread" (attn: yellow). */
@@ -289,12 +291,17 @@ export function tabText(label: string, open: boolean): string {
  * (placement.gear) an item in the ⚙ menu; re-registering the same id replaces
  * it in place (idempotent).
  */
-export function createNav(opts: NavOptions = {}): Nav {
+export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void): Nav {
   ensureStyles();
   const parts = dock();
   const root = parts.tabs;
   const tray = opts.tray;
-  if (tray) parts.wrap.prepend(tray.el);
+  let stopTrackingTray: (() => void) | undefined;
+  if (tray) {
+    parts.wrap.prepend(tray.el);
+    // On the rail the tray leaves the dock for the foot of the screen; a sheet stands on it (#1633).
+    stopTrackingTray = trackChromeInset(tray.el, '--nrl-tray-h', { defer: true });
+  }
 
   const registry = new ScreenRegistry();
   const buttons = new Map<string, HTMLButtonElement>();
@@ -337,7 +344,7 @@ export function createNav(opts: NavOptions = {}): Nav {
   // ⚙, top right: Guide, Settings and Save & quit (#1377). Shown once an item is registered.
   const gearMenu = el('div', { class: 'nrl-gear-menu', attrs: { id: 'nrl-gear-menu', role: 'menu', 'aria-label': 'Game menu' } });
   gearMenu.hidden = true;
-  const gearBtn = button('⚙', () => setGear(gearMenu.hidden), { class: 'nrl-gear-btn' });
+  const gearBtn = button('⚙', () => setGear(gearMenu.hidden, true), { class: 'nrl-gear-btn' });
   gearBtn.setAttribute('data-nav-gear', '');
   gearBtn.setAttribute('aria-label', 'Game menu');
   gearBtn.setAttribute('aria-haspopup', 'menu');
@@ -359,19 +366,29 @@ export function createNav(opts: NavOptions = {}): Nav {
   // callback re-lays out the strip (and its own observer) in the same frame, which WebKit
   // reports as a ResizeObserver loop.
   let inboxWidth = '';
-  const publishInboxWidth = (): void => {
+  let inboxFrame: number | null = null;
+  const publishInboxWidth = (width?: number): void => {
     if (typeof document === 'undefined') return;
-    const w = `${inboxBtn.hidden ? 0 : (inboxBtn.offsetWidth || 0) + 8}px`;
+    const w = `${inboxBtn.hidden ? 0 : Math.round(width ?? (inboxBtn.offsetWidth || 0)) + 8}px`;
     if (w === inboxWidth) return;
     inboxWidth = w;
     document.documentElement.style.setProperty('--nrl-inbox-w', w);
   };
   const inboxSize = typeof ResizeObserver === 'undefined' ? null
-    : new ResizeObserver(() => requestAnimationFrame(publishInboxWidth));
-  inboxSize?.observe(inboxBtn);
+    : new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const width = entry.borderBoxSize?.[0]?.inlineSize;
+      if (inboxFrame !== null) cancelAnimationFrame(inboxFrame);
+      inboxFrame = requestAnimationFrame(() => {
+        inboxFrame = null;
+        publishInboxWidth(width);
+      });
+    });
+  inboxSize?.observe(inboxBtn, { box: 'border-box' });
   const gearBox = el('div', { class: 'nrl-gear' }, inboxBtn, gearBtn, gearMenu);
   gearBox.hidden = true;
   const gearItems = new Map<string, HTMLButtonElement>();
+  let releaseGearMenu: (() => void) | null = null;
 
   function paintInbox(): void {
     const v = inboxView(inboxId ? counts.get(inboxId) ?? 0 : 0);
@@ -379,17 +396,23 @@ export function createNav(opts: NavOptions = {}): Nav {
     inboxBtn.toggleAttribute('data-inbox-pending', v.pending);
     inboxBtn.setAttribute('aria-label', v.label);
     inboxBtn.title = v.label;
-    publishInboxWidth();
+    // CSS reserves the plain inbox's space until the observer reports its width.
+    if (!inboxSize) publishInboxWidth();
   }
 
-  function setGear(open: boolean): void {
+  function setGear(open: boolean, restoreFocus = false): void {
     if (open === !gearMenu.hidden) return;
     gearMenu.hidden = !open;
     gearBtn.setAttribute('aria-expanded', String(open));
     if (open) {
       document.addEventListener('pointerdown', outsideGear, true);
-      gearMenu.querySelector<HTMLElement>('.nrl-btn:not([hidden])')?.focus();
-    } else document.removeEventListener('pointerdown', outsideGear, true);
+      releaseGearMenu = activateMenu(gearMenu, (restore) => setGear(false, restore));
+    } else {
+      document.removeEventListener('pointerdown', outsideGear, true);
+      releaseGearMenu?.();
+      releaseGearMenu = null;
+      if (restoreFocus && gearBtn.isConnected) gearBtn.focus();
+    }
   }
   function outsideGear(e: Event): void {
     if (!gearBox.contains(e.target as Node)) setGear(false);
@@ -417,16 +440,16 @@ export function createNav(opts: NavOptions = {}): Nav {
   }
 
   function setSheet(open: boolean): void {
+    if (!open && sheet.hidden) return;
     if (open) paintTiles();
     // A tile's sheet takes the tiles' place, with no entrance (#605).
-    else if (!sheet.hidden) sheetLeaving();
-    const closing = !open && !sheet.hidden;
+    else sheetLeaving();
     sheet.hidden = !open;
     setOfficeBack(open ? () => setSheet(false) : null);
     dim.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
     mark(screenKey());
-    if (closing && !activeScreen()) tray?.refresh();
+    if (!open && !activeScreen()) tray?.refresh();
   }
 
   function pick(id: string, toggle = true): void {
@@ -451,7 +474,11 @@ export function createNav(opts: NavOptions = {}): Nav {
     if (activeScreen() && screenKey() === null) setScreenKey(id);
   }
 
+  // Mount the complete dock once during startup. Individual registrations
+  // after setup still update it immediately, including replacements.
+  let registering = false;
   function layout(): void {
+    if (registering) return;
     const tabs = registry.list().filter((s) => !s.more && !s.hidden);
     const sheeted = registry.list().filter((s) => s.more && !s.hidden);
     root.replaceChildren(...tabs.map((s) => buttons.get(s.id)!));
@@ -461,6 +488,7 @@ export function createNav(opts: NavOptions = {}): Nav {
       more.setAttribute('data-nav-holds', sheeted.flatMap((s) => [s.id, ...s.holds]).join(' '));
       root.append(more);
     }
+    setGear(false, gearItems.size > 0);
     gearMenu.replaceChildren(...registry.list().filter((s) => s.gear).map((s) => gearItems.get(s.id)!));
     gearBtn.hidden = gearItems.size === 0;
     inboxBtn.hidden = inboxId === null;
@@ -494,7 +522,10 @@ export function createNav(opts: NavOptions = {}): Nav {
       return;
     }
     if (placement.gear) {
-      const item = button(label, () => pick(id, false), { class: 'nrl-gear-item' });
+      const item = button(label, () => {
+        setGear(false, true);
+        pick(id, false);
+      }, { class: 'nrl-gear-item' });
       item.setAttribute('role', 'menuitem');
       item.setAttribute('data-screen', id);
       gearItems.set(id, item);
@@ -503,6 +534,11 @@ export function createNav(opts: NavOptions = {}): Nav {
       return;
     }
     gearItems.delete(id);
+    if (placement.hidden) {
+      buttons.delete(id);
+      layout();
+      return;
+    }
     let btn: HTMLButtonElement;
     if (placement.more) {
       btn = button('', () => {
@@ -591,6 +627,8 @@ export function createNav(opts: NavOptions = {}): Nav {
   }
 
   function setBadge(id: string, count: number): void {
+    // Repeated state publications can leave the inbox button as it is.
+    if (id === inboxId && counts.get(id) === count) return;
     counts.set(id, count);
     if (id === inboxId) { paintInbox(); return; }
     paintBadge(id);
@@ -613,9 +651,10 @@ export function createNav(opts: NavOptions = {}): Nav {
   mount(sheet);
   mount(gearBox);
   const offScreen = onScreenChange((key) => {
+    setGear(false);
     generation++;
-    setSheet(false);
-    mark(key);
+    if (sheet.hidden) mark(key);
+    else setSheet(false);
     // Back on the grounds: the Card Week tray reads the state again, as the CLUB home tab's tap did (#1377).
     if (key === null && !activeScreen()) tray?.refresh();
   });
@@ -625,21 +664,19 @@ export function createNav(opts: NavOptions = {}): Nav {
   const offDialog = onDialogChange(moved);
   const offKickoff = bus.on('match:started', () => {
     moved();
+    setGear(false);
     if (!sheet.hidden) setSheet(false);
   });
   const offWeek = bus.on('week:advanced', moved);
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape') return;
-    if (!gearMenu.hidden) {
-      setGear(false);
-      gearBtn.focus();
-    } else if (!sheet.hidden) setSheet(false);
+    if (e.key !== 'Escape' || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!sheet.hidden) setSheet(false);
     else if (activeScreen() && !dialogOpen() && !document.querySelector('.nrl-modal-backdrop:not(.nrl-screen-backdrop)')) closeScreen();
   };
   document.addEventListener('keydown', onKey);
   mark(screenKey());
 
-  return {
+  const nav: Nav = {
     el: root,
     registerScreen,
     setBadge,
@@ -652,8 +689,11 @@ export function createNav(opts: NavOptions = {}): Nav {
       offDialog();
       offKickoff();
       offWeek();
+      stopTrackingTray?.();
       tray?.destroy();
       inboxSize?.disconnect();
+      if (inboxFrame !== null) cancelAnimationFrame(inboxFrame);
+      document.documentElement.style.setProperty('--nrl-inbox-w', '');
       setGear(false);
       document.removeEventListener('keydown', onKey);
       root.replaceChildren();
@@ -662,6 +702,13 @@ export function createNav(opts: NavOptions = {}): Nav {
       gearBox.remove();
     },
   };
+  if (register) {
+    registering = true;
+    register(nav);
+    registering = false;
+    layout();
+  }
+  return nav;
 }
 
 /** The alert on a tab (an 8px dot, for a count or a #369 dot); a tile shows no dot. What it reads out is say()'s. */

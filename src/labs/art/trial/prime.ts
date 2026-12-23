@@ -1,6 +1,6 @@
-// A standalone Worker URL is emitted into the ordinary offline cache before
-// Rollup drops the disabled lab. Keep the worker inside the optional chunk.
-import StrideWorker from './strideWorker.ts?worker&inline';
+// Share the frame painter with the page in web builds. Only a warm-up
+// request starts the module worker.
+import strideWorkerUrl from './strideWorker.ts?worker&url';
 import type { StoredFrame } from './codec';
 import type { GaitJob, Prepared } from './gait';
 import type { FrameStore } from './store';
@@ -22,7 +22,7 @@ export class Primer {
       (p.strideFrame ?? -1) < 0 || this.started.has(job.person.id)) return;
     try {
       if (!this.worker) {
-        const w = new StrideWorker({ name: 'chibi-stride' });
+        const w = new Worker(strideWorkerUrl, { type: 'module', name: 'chibi-stride' });
         w.onerror = e => { e.preventDefault(); this.close(); };
         w.onmessage = ({ data }: MessageEvent<Prepared>) => this.take(data);
         this.worker = w;

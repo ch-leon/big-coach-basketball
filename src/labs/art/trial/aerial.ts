@@ -2,31 +2,41 @@ import { highBallAnchor } from '../../../art/match/moments';
 import { CENTRE, FOOT } from '../../../art/prototype/player';
 import { BOMB_PLANT_TICKS, type PlayerSnap, type Snapshot } from '../../../match/core/snapshot';
 import { clamp, type Vec } from '../../../match/core/vec';
+import type { HighCatchLift } from '../../../match/view/bombContest';
 import { screenPlayerFacing } from '../../../match/view/screenFacing';
 import { stance, type CarryPose } from '../chibi/carry';
 import type { ChibiLook } from '../chibi/identity';
 import { sum, type P } from '../chibi/ink';
 import type { PitchPicture } from './pose';
 
-/** Clear the larger face with the last free samples. Ease towards the hands a
- * fraction sooner and approach from above, even when the projected kick would
- * undershoot them. At most a ball radius, never on the plant, take or bounce. */
-export function approachKick(point: Vec, above: Vec, progress: number): Vec {
+const rise = [0, 4, 11, 18] as const;
+const fall = [18, 15, 9, 2, 0, 0] as const;
+
+/** World pixels above the ground shadow. Stretch into the take, then land
+ * under control before returning to the runner's gait. */
+export const chibiHighCatchLift: HighCatchLift = (action, frame) => action === 'highReach'
+  ? rise[Math.min(frame, rise.length - 1)]! : fall[Math.min(frame, fall.length - 1)]!;
+
+/** Clear the larger face on the last free samples and bring the ball down
+ * into the palms even if the projected kick would pass below the leap. */
+export function approachKick(point: Vec, above: Vec, progress: number, bigLeap = false): Vec {
   if (progress <= 0 || progress >= 1) return point;
+  const eased = progress * (2 - progress);
+  const y = point.y + clamp(above.y - point.y, -4, 0) * eased;
   return {
-    x: point.x + clamp((above.x - point.x) * progress * (2 - progress), -4, 4),
-    y: point.y + clamp(above.y - point.y, -4, 0) * progress * (2 - progress),
+    x: point.x + clamp((above.x - point.x) * eased, -4, 4),
+    y: bigLeap ? y + Math.min(0, above.y - y) * Math.min(1, 2 * progress) : y,
   };
 }
 
 /** Only the flight's named fielder anticipates a kick. A contest is known at the plant,
  * its winner only when possession actually changes. Neither relies on a previous draw. */
-export function watchKick(p: PitchPicture, player: PlayerSnap, s: Snapshot, dir: number): PitchPicture {
+export function watchKick(p: PitchPicture, player: PlayerSnap, s: Snapshot, dir: number, bigLeap = true): PitchPicture {
   if (p.action === 'highReach' || p.action === 'airCatch') {
     const cue = s.highCatch ?? s.bombContest;
-    if (cue?.players.length !== 2 || p.frame === 5) return p;
+    if (!cue || (!bigLeap && cue.players.length !== 2) || p.frame === 5) return p;
     const i = cue.players.findIndex(c => c.side === player.side && c.slot === player.slot && c.who === p.who);
-    return i < 0 ? p : { ...p, jump: i === 0 ? 'chase' : 'receive' };
+    return i < 0 ? p : { ...p, jump: i === 0 && cue.players.length === 2 ? 'chase' : 'receive' };
   }
   const f = s.ball.flight;
   if (f?.via !== 'kick' || f.grubber || s.phase?.kind !== 'play' || s.ball.holder ||

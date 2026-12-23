@@ -30,6 +30,8 @@ export function ballPlace(ball: HoopsBall, tick: number, holderAt: (id: number) 
       const len = Math.hypot(ball.to.x - ball.from.x, ball.to.y - ball.from.y);
       return { at: lerp(ball.from, ball.to, u), lift: arcLift(s.releaseLift, HOOPS.court.rimHeight, s.arcBase + s.arcPerM * len, u) };
     }
+    case 'toss':
+      return { at: { ...ball.at }, lift: arcLift(b.catchLift, HOOPS.shot.releaseLift, HOOPS.tip.peak - HOOPS.shot.releaseLift, progress(ball, tick)) };
     case 'loose': {
       const u = progress(ball, tick);
       // Off the rim (or through the net) and down to the floor with one hop on the way.

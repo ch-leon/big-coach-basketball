@@ -6,6 +6,7 @@ import { head } from '../../src/labs/art/chibi/head';
 import { palette, type PixelBuffer } from '../../src/labs/art/chibi/ink';
 import type { ChibiLook } from '../../src/labs/art/chibi/identity';
 import { littleHead } from '../../src/labs/art/chibi/mini';
+import { reduce } from '../../src/labs/art/chibi/scale';
 
 const seed: ChibiLook = { ...appearanceFor('demo-792', 'halfback'), head: 'short', beard: false };
 const home = palette(seed, buildKit(0x263f73, 0xe43146, 'v'), 0xf6f5fd);
@@ -21,6 +22,53 @@ describe('60 × 64 player heads (#1401)', () => {
         && view.data.filter((n, i) => i % 4 === 3 && n).length > 500)).toBe(true);
       expect(distinct(views)).toBe(HEAD_OPTIONS.length);
     }
+  });
+
+  it('tells all eleven hairstyles apart from behind at match size, on light and dark skin and hair (#1719)', () => {
+    const kit = buildKit(0x263f73, 0xe43146, 'v');
+    for (const skin of [0xf3c9a0, 0x6d4334]) for (const hair of [0x211b20, 0xdcca9a, 0x85828e]) {
+      const views = HEAD_OPTIONS.map(option => {
+        const look: ChibiLook = { ...seed, head: option, skin, hair, jaw: 'round' };
+        delete look.headwear;
+        delete look.facialHair;
+        return reduce(head(look, palette(look, kit), 'back'), 2);
+      });
+      views.forEach((one, i) => views.slice(i + 1).forEach((two, j) => {
+        let changed = 0;
+        for (let y = 0; y < one.h; y++) for (let x = 0; x < one.w; x++) {
+          const p = one.get(x, y), q = two.get(x, y);
+          const step = [16, 8, 0].reduce((sum, bits) => sum + Math.abs((p.color >> bits & 255) - (q.color >> bits & 255)), 0);
+          if (p.alpha !== q.alpha || step > 36) changed++;
+        }
+        const pair = `${HEAD_OPTIONS[i]} and ${HEAD_OPTIONS[i + j + 1]}, skin ${skin.toString(16)}, hair ${hair.toString(16)}`;
+        // The head covers about 700 of the 960 pixels.
+        expect(changed, pair).toBeGreaterThan(100);
+      }));
+    }
+  });
+
+  it('leaves nothing on the back of a braided head that reads as a mouth or a chin (#1719)', () => {
+    const tie = 0x3f908d;
+    for (const draw of [head, littleHead]) {
+      const b = draw({ ...seed, head: 'braids', hairTie: tie }, home, 'back');
+      const xs: number[] = [];
+      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.get(x, y).color === tie) xs.push(x);
+      expect(xs.length).toBeGreaterThan(2);
+      // One tie on the outside braid. A row of beads was teeth, and a tie in the middle was a mouth.
+      expect(Math.max(...xs)).toBeLessThan(b.w * .35);
+    }
+    // The ropes cover the neck: no skin shows between the tie and the ear.
+    const bare = (cut: ChibiLook['head']) => {
+      const [pale, dark] = [0xf3c9a0, 0x6d4334].map(skin => {
+        const look: ChibiLook = { ...seed, skin, head: cut, hairTie: tie };
+        return head(look, palette(look, buildKit(0x263f73, 0xe43146, 'v')), 'back');
+      });
+      let n = 0;
+      for (let y = 26; y < 58; y++) for (let x = 10; x < 38; x++) if (pale.get(x, y).color !== dark.get(x, y).color) n++;
+      return n;
+    };
+    expect(bare('bald')).toBeGreaterThan(400); // the count does see skin
+    expect(bare('braids')).toBe(0);
   });
 
   it('keeps the wearer’s cap, band, ear wrap or hair ties when the shirt changes', () => {

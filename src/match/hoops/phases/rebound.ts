@@ -2,7 +2,7 @@
 // rim and lands where the shot says it should (long shots miss long). Everyone near
 // the landing has a claim from Rebounding, height, distance and inside position; one
 // roll picks the winner, who goes and gets it. The offence keeps the ball and goes
-// again; the defence takes it the other way.
+// again with 7 s on the shot clock; the defence takes it the other way.
 import { dist, norm, sub, type Vec } from '../../core/vec';
 import { hoopOf, otherSide } from '../court';
 import { reboundContest, type ReboundCandidate } from '../contests';
@@ -11,7 +11,8 @@ import { boxOutSpot, send, spotOf, toward } from '../positions';
 import { reboundingRating } from '../sheets';
 import { defenceOf, emit, giveBall, markOf, offenceOf, tag, ticks, type HoopsState } from '../state';
 import { enterHalfCourt } from './halfCourt';
-import { changePossession } from './possession';
+import { liveChange } from './possession';
+import { goAgain } from '../clock';
 
 const PF = 3;
 const C = 4;
@@ -52,7 +53,7 @@ export function startRebound(st: HoopsState, shotFrom: Vec): void {
   const landing = caromLanding(st, shotFrom);
   const winner = st.players[reboundContest(st.rng.next(), candidates(st, landing))]!;
   st.ball = { kind: 'loose', from: { ...hoop }, to: landing, t0: st.tick, ticks: ticks(r.caromTime), fromLift: HOOPS.court.rimHeight, chaser: winner.id };
-  st.phase = { kind: 'rebound', start: st.tick, winner: winner.id, offensive: winner.side === st.offence };
+  st.phase = { kind: 'rebound', start: st.tick, winner: winner.id, offensive: winner.side === st.offence, long: dist(landing, hoop) >= HOOPS.fastBreak.longM };
   send(winner, landing, HOOPS.move.crash, 'chase');
 }
 
@@ -76,10 +77,11 @@ export function stepRebound(st: HoopsState): void {
   giveBall(st, winner);
   if (ph.offensive) {
     emit(st, 'rebound', winner.side, `${tag(winner)} offensive rebound`, { player: winner.id, offensive: true });
-    st.drove = false;
+    st.fast = false;
+    goAgain(st);
     enterHalfCourt(st, HOOPS.decide.putBackLook);
     return;
   }
   emit(st, 'rebound', winner.side, `${tag(winner)} defensive rebound`, { player: winner.id, offensive: false });
-  changePossession(st, otherSide(st.offence), 'bring-up');
+  liveChange(st, otherSide(st.offence), ph.long ? 'long-rebound' : 'rebound');
 }

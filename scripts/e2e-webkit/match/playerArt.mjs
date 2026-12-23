@@ -118,4 +118,27 @@ export async function checkPlayerArt(page, open, reference, out) {
   await select('game');
   await check(510, 0);
   assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
+
+  // A cold chibi view only needs the prototype atlases when it falls back.
+  await open(510, '?artTrial=44');
+  const cold = await page.evaluate(readFrame, { tick: 510 });
+  assert.equal(cold.reason, 'trial', cold.failure);
+  const judgeAtlases = () => page.evaluate(() => window.__lab.game.textures.getTextureKeys()
+    .filter(key => /^touch-judge-[01]~/.test(key)));
+  assert.deepEqual(await judgeAtlases(), []);
+  const fallback = await page.evaluate(readFrame, { tick: 510, breakDraw: 'official' });
+  assert.equal(fallback.reason, 'unavailable', fallback.failure);
+  assert.match(fallback.failure, /test upload failure/);
+  const atlases = await judgeAtlases();
+  assert.ok(atlases.length > 0);
+  for (const i of [1, 2]) {
+    const judge = fallback.officials[i];
+    const original = originalOfficials.get(510)[i];
+    assert.equal(judge.placement.visible, original.placement.visible, officialNames[i]);
+    if (!original.placement.visible) continue;
+    assert.ok(atlases.includes(judge.texture));
+    assert.equal(judge.frame, original.frame);
+    assert.deepEqual(judge.scale, [1, 1]);
+  }
+  assert.deepEqual(await page.evaluate(() => window.saveAccess), []);
 }

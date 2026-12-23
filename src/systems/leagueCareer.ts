@@ -12,6 +12,7 @@ import { reviewObjectives, sackingReason } from './board';
 import { buildCompletedSeasonReview } from './stats';
 import { validateInput } from '../core/saveValidation';
 import { academySeasonReview } from './academyClub';
+import { expireOldBoysDay } from './oldBoysDay';
 import { expireSponsorDeal } from './sponsorDeals';
 import { championsSeriesResult, isChampionsSeries } from '../data/championsSeries';
 import { grantClubGear } from './gear';
@@ -48,7 +49,7 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
   const outcome = {ladderPosition: position, positions: Object.fromEntries(own.standings.map(r => [r.clubId, r.position])),
     finalsPlayed: played.length, playedGrandFinal, premiership: own.championId === state.clubId};
   // Every saved source-year promise settles before books and sporting facts freeze.
-  let next = expireSponsorDeal(reconcileMatchIncome(state));
+  let next = expireOldBoysDay(expireSponsorDeal(reconcileMatchIncome(state)));
   if (next.cardWeek?.matchBoosters?.length) next = { ...next, cardWeek: { ...next.cardWeek, matchBoosters: [] } };
   if (next.matchIncome.some(r => r.season === state.season && !r.receipt)) return state;
   next = recordSeasonHonours({...next, league: {...next.league, ladder}}, {season: state.season, clubId: state.clubId, ladderPosition: position, championId: own.championId,

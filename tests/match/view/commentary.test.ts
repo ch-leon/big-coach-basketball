@@ -91,6 +91,8 @@ const SAMPLES: SimEvent[] = [
   ev('coach-call', { detail: 'set-play:block-play' }), ev('set-play', { detail: 'block-play' }), ev('set-play', { detail: 'tap-rambo' }),
   ev('play-breaks-down', { detail: 'cut-out-winger' }), nobody('call-paid', { detail: 'set-play', side: 'home' }),
   ...['signature-play', 'signature-breakdown', 'signature-success'].map(kind => ev(kind, { detail: 'posts-charge' })),
+  // Flat chat (#1581): fired (the coach's or his own) and came off.
+  ev('special', { detail: 'flat-chat' }), ev('special', { detail: 'flat-chat:coach' }), ev('special-success', { detail: 'flat-chat' }),
   nobody('siren'),
   nobody('half-time', { side: 'home' }), nobody('golden-point', { side: 'home' }),
   nobody('full-time', { side: 'home' }), nobody('full-time', { side: 'home', detail: 'golden-point' }),
@@ -256,7 +258,7 @@ describe('the voice is seeded, never rolled', () => {
     const said = (key: string, p: { line: string; player: string }): boolean => LINES[key]!.some((t) => fillLine(t, { player: p.player }) === p.line);
     let caught = 0;
     let scooped = 0;
-    for (const seed of [22, 26, 34, 40, 41, 42, 43, 44, 45, 46]) {
+    for (const seed of [22, 26, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]) {
       for (const p of play(seed).pickups) {
         if (p.text.includes('takes the kick')) {
           caught++;
@@ -269,14 +271,14 @@ describe('the voice is seeded, never rolled', () => {
     }
     expect(caught).toBeGreaterThan(5);
     expect(scooped).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   it('reads a match the same way twice with the same seed, and differently with another', () => {
     const a = play(11);
     expect(a.lines.length).toBeGreaterThan(100);
     expect(play(11).lines).toEqual(a.lines);
     expect(play(12).lines).not.toEqual(a.lines);
-  });
+  }, 30_000);
 
   it('hashes the seed, the tick and the moment: no state but what it heard', () => {
     expect(variantIndex(3, 42, 'tackle', 100, 0)).toBe(variantIndex(3, 42, 'tackle', 100, 0));
@@ -481,5 +483,5 @@ describe('counter commentary (#468)', () => {
       total += count;
     }
     expect(total).toBeGreaterThanOrEqual(6);
-  });
+  }, 30_000);
 });

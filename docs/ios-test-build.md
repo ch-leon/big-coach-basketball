@@ -163,12 +163,18 @@ is intended, not observed.
   the app itself *not yet checked*).
 - **Reports itself as `ios`.** Analytics context, the entitlement platform and the
   paywall's storefront (the App Store) follow `src/platform.ts`.
-- **Icon and launch screen** come from the brand (`scripts/gen-icons.mjs`): the 1024px
-  icon with no alpha channel, and a launch screen in the app colour with the ball, like
-  Android's splash. `tests/brand.test.ts` pins the launch colour and the app name.
-- **Not commercial**, and **Developer settings is in Settings**, the same as the
-  Android test build.
-- **Obfuscated** the same way as the APK's JavaScript (see
+- **Icon and launch screen** come from Leon's pitch art (`src/art/appIcon.png`), fitted
+  by `scripts/gen-icons.mjs`: the 1024px icon with no alpha channel, and a launch screen
+  in the app colour with the pitch, like Android's splash. `tests/brand.test.ts` pins the
+  launch colour and the app name.
+- **Commercial only when asked.** `npm run build:ios` alone leaves the paywall off. Build
+  with `VITE_COMMERCIAL=1 npm run build:ios` to play as a player's install will (Grand
+  Final Week, the demo and the paywall, buying through the local test store at no
+  charge), as the Android test APK does. **Developer settings is in Settings**, the same
+  as the Android test build.
+- **Obfuscated** the same way as the APK's JavaScript: names renamed everywhere, string
+  literals hidden in the Worker chunks only, so the main-thread render loop runs at full
+  speed (#1708; see
   [the Android doc's note](android-test-build.md#a-note-on-obfuscation-not-real-protection)).
 - **60 frames a second, expected.** The spec notes iOS web views cap drawing at 60 even
   on 120Hz phones; the sim steps at 20Hz, so that would be fine. *Not yet checked.*

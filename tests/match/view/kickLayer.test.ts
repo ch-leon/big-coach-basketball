@@ -442,7 +442,7 @@ describe('kicks in real matches', () => {
     expect(held.desktop / frames.desktop).toBeGreaterThan(0.9);
     expect(held.phone / frames.phone).toBeGreaterThan(0.6);
     for (const t of ['long', 'bomb', 'kickoff']) expect(types).toContain(t);
-  });
+  }, 240_000);
 });
 
 describe('cameraFrame: a pinch keeps a kick from panning the camera', () => {
@@ -459,21 +459,33 @@ describe('cameraFrame: a pinch keeps a kick from panning the camera', () => {
 
 describe('the perf probe', () => {
   const PROBE = Object.values(import.meta.glob('../../../scripts/e2e-perf.mjs', { query: '?raw', import: 'default', eager: true }))[0] as string;
-  it('reads the longest frame while the match plays, under its own label, before Skip', () => {
-    expect(PROBE).toContain('const MATCH_FRAME_MOMENT = `match play at ×4 (${MATCH_WATCH_MS / 1000} s): longest frame`;');
-    expect(PROBE).toContain('matchFrameMs: result.matchPlayback?.valid ? pick(MATCH_FRAME_MOMENT) : null');
-    expect(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT')).toBeGreaterThan(PROBE.indexOf("'Advance Week → match scene (hand-off)'"));
-    expect(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT')).toBeLessThan(PROBE.indexOf("await timed('Skip → full time'"));
+  it('reads each playback window while the match plays, under its own label, before Skip', () => {
+    expect(PROBE).toContain("{ speed: 4, ms: 15000, key: 'match' },");
+    expect(PROBE).toContain('moment: `match play at ×${w.speed} (${w.ms / 1000} s): longest frame`');
+    expect(PROBE).toContain("[`${key}FrameMs`, p?.longestMs ?? null]");
+    const sample = PROBE.indexOf('await timed(w.moment');
+    expect(PROBE.indexOf('for (const w of PLAY_WINDOWS)')).toBeLessThan(sample);
+    expect(sample).toBeGreaterThan(PROBE.indexOf("'Advance Week → match scene (hand-off)'"));
+    expect(sample).toBeLessThan(PROBE.indexOf("await timed('Skip → full time'"));
   });
 
-  it('selects ×4 before the sample and checks the measured window', () => {
-    const select = PROBE.indexOf('await setMatchSpeed(page, 4)');
-    expect(select).toBeGreaterThan(PROBE.indexOf("'Advance Week → match scene (hand-off)'"));
-    expect(select).toBeLessThan(PROBE.indexOf('await timed(MATCH_FRAME_MOMENT'));
-    expect(PROBE).toContain('playback.getSpeed() !== 4');
-    expect(PROBE).toContain('playback.runSpeed');
-    expect(PROBE).toContain('playbackSample(r)');
-    expect(PROBE).toContain('if (!sample.valid) throw');
+  it("selects each window's speed in the sampling task and checks the measured window", () => {
+    const start = PROBE.indexOf('await timed(w.moment');
+    const end = PROBE.indexOf('playbackSample({ requestedSpeed: w.speed', start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    // The probe cycles the real speed button in the same browser task that starts the sample.
+    const setup = PROBE.slice(start, end);
+    const button = setup.indexOf("document.querySelector('.nrl-mo-controls .nrl-mo-speed')");
+    const click = setup.indexOf('control.click()');
+    expect(button).toBeGreaterThanOrEqual(0);
+    expect(click).toBeGreaterThan(button);
+    expect(setup.indexOf('if (control.dataset.speed !== String(speed)) throw')).toBeGreaterThan(click);
+    expect(setup.indexOf('requestAnimationFrame(tick)')).toBeGreaterThan(click);
+    expect(setup).toContain('playback.getSpeed() !== speed');
+    expect(setup).toContain('playback.runSpeed');
+    expect(setup).toContain('playback.tick');
+    expect(PROBE.slice(end)).toMatch(/^[^]*?if \(!sample\.valid\) throw/);
   });
 
   it('handles Week Start and Card Week independently of disabled or held notices', () => {

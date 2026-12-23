@@ -1,13 +1,22 @@
 // src/analytics/index.ts — anonymous analytics, fail-open (#450).
 //
 // The game calls track() and nothing else. Nothing here imports the SDK: it is
-// fetched as its own chunk by startAnalytics(), which main.ts calls only once the
-// title screen is done, and only after the page goes idle, so neither the first
-// load nor the title waits on it, and nothing reaches PostHog (or the browser's
-// storage) before the player has left the title. Until it arrives, events wait
-// in a short queue; when analytics is off (no token, dev, tests, the lab, an
-// active Labs session, an automated run: config.ts) or the SDK fails to load or start, every call is
-// a no-op and the queue is dropped. No call here throws into the game.
+// fetched as its own chunk once the page goes idle, so neither the first load nor
+// the title waits on it. Two starts, both behind the same guard (config.ts):
+//  - startErrorReporting(), once the title screen is up (#1663): fetches the SDK so
+//    errors and handled failures on the title and slot screens reach Error Tracking
+//    before a career is chosen. Curated events still wait.
+//  - startAnalytics(), once the title is done (main.ts): checks the guard again (Labs
+//    may have been switched on at the title) and only then sends the curated events.
+// Until then, events wait in a short queue; when analytics is off (no token, dev,
+// tests, the lab, an active Labs session, an automated run, DNT/GPC) or the SDK fails
+// to load or start, every call is a no-op and the queue is dropped. No call here
+// throws into the game, and nothing here reads or writes a save.
+//
+// Handled failures (#1663, handledFailures.ts): the save layer reports a failed write or
+// read as a fixed code (core/saveFailures.ts), main.ts a failed start. Each operation and
+// code goes once per page, at most HANDLED_MAX in all, queued like exceptions until the
+// SDK is up.
 //
 // What may be sent is events.ts's list. Dedup:
 //  - once per page: a career start, an email sign-up, and each pop-up's shown,
@@ -24,16 +33,19 @@ import { sanitizeException, EXCEPTION_BURST_MAX, EXCEPTION_WINDOW_MS, type SafeE
 import { sanitize, type EventContext, type EventName, type EventProps } from './events';
 import { APP_PLATFORM } from '../platform';
 import { appEnvFrom } from './appEnv';
+import { HANDLED_MAX, handledValue, isHandledFailure, type HandledFailure, type HandledOperation } from './handledFailures';
+import { observeSaveFailures } from '../core/saveFailures';
 
 /** The post-title guard has admitted this page. No local milestone writes on excluded boots. */
 export function gameAnalyticsEnabled(): boolean {
-  return status === 'loading' || status === 'ready';
+  return admitted && (status === 'loading' || status === 'ready');
 }
 
 /** What the SDK chunk hands back (posthogClient.ts). */
 export interface AnalyticsClient {
   capture(name: EventName, props: Record<string, string | boolean>): void;
   captureException?(error: SafeException, props: EventContext & { exception_source: ExceptionSource }): void;
+  captureHandledFailure?(failure: HandledFailure, props: EventContext): void;
 }
 export type ClientLoader = () => Promise<{ createClient(setup: AnalyticsSetup): AnalyticsClient }>;
 
@@ -48,8 +60,15 @@ const exceptionKeys = new Set<string>();
 let exceptionWindow = 0;
 let removeListeners: (() => void) | null = null;
 let exceptionAllowed: (() => boolean) | null = null;
-let status: Status = 'idle';
+declare const __NRL_CLOSED_TEST__: boolean;
+let status: Status = __NRL_CLOSED_TEST__ ? 'off' : 'idle';
+/** startAnalytics() (after the title) has passed the guard: curated events may go. */
+let admitted = false;
+let loading: Promise<void> | null = null;
 let client: AnalyticsClient | null = null;
+type QueuedFailure = { failure: HandledFailure; props: EventContext };
+let failures: QueuedFailure[] = [];
+const failureKeys = new Set<string>();
 let queue: { name: EventName; props: Record<string, string | boolean> }[] = [];
 const sentKeys = new Set<string>();
 let lastPush: boolean | null = null;
@@ -61,7 +80,7 @@ function context(): EventContext {
 
 function send(name: EventName, props: Record<string, string | boolean>): void {
   if (status === 'off') return;
-  if (status === 'ready' && client) {
+  if (status === 'ready' && client && admitted) {
     try {
       client.capture(name, props);
     } catch {
@@ -78,6 +97,7 @@ function stop(): void {
   queue = [];
   exceptions = [];
   exceptionKeys.clear();
+  failures = [];
   const remove = removeListeners;
   removeListeners = null;
   exceptionAllowed = null;
@@ -126,7 +146,7 @@ export interface StartOptions {
   env?: AnalyticsEnv;
   page?: AnalyticsPage;
   load?: ClientLoader;
-  /** When to fetch the SDK: by default once the page is idle (at most a few seconds after the title). */
+  /** When to fetch the SDK: by default once the page is idle (at most a few seconds after the title is up). */
   defer?: (run: () => void) => void;
 }
 
@@ -157,13 +177,15 @@ function whenIdle(run: () => void): void {
   else setTimeout(run, 2000);
 }
 
-/** Tiny listeners only: no SDK/network before the existing post-title start. */
+/** Tiny listeners only: no SDK/network until the title is up (startErrorReporting). */
 export function installExceptionTracking(opts: Pick<StartOptions, 'env' | 'page'> = {}, target: Pick<Window, 'addEventListener' | 'removeEventListener'> | undefined = typeof window === 'undefined' ? undefined : window): void {
   try {
-    if (removeListeners || status === 'off' || !target) return;
+    if (removeListeners || status === 'off') return;
     const allowed = (): boolean => !('off' in analyticsSetup(opts.env ?? (import.meta.env as AnalyticsEnv), opts.page ?? readPage()));
     if (!allowed()) return;
+    // Handled failures (#1663) use the same live guard, with or without a window to listen on.
     exceptionAllowed = allowed;
+    if (!target) return;
     const onError = (event: ErrorEvent): void => {
       try { captureException(event.error, 'error', event); } catch { /* Fail-open. */ }
     };
@@ -205,44 +227,121 @@ function captureException(error: unknown, source: ExceptionSource, fallback?: Er
   } catch { /* Analytics never stops the game. */ }
 }
 
+function sendFailure(event: QueuedFailure): void {
+  try {
+    if (!exceptionAllowed?.()) { failures = []; return; }
+    client?.captureHandledFailure?.(event.failure, event.props);
+  } catch { stop(); }
+}
+
+/**
+ * A failure the game handled (#1663): a fixed operation and code, nothing else. Each one
+ * once per page, at most HANDLED_MAX in all; queued until the SDK is up, dropped when
+ * analytics is off on this page. Never throws.
+ */
+export function reportHandledFailure<O extends HandledOperation>(operation: O, code: HandledFailure['code']): void {
+  try {
+    if (status === 'off' || !exceptionAllowed?.() || !isHandledFailure(operation, code)) return;
+    const key = handledValue(operation, code);
+    if (failureKeys.has(key) || failureKeys.size >= HANDLED_MAX) return;
+    failureKeys.add(key);
+    const event = { failure: { operation, code }, props: context() };
+    if (status === 'ready') sendFailure(event);
+    else failures.push(event);
+  } catch { /* Analytics never stops the game. */ }
+}
+
+// The save layer's failures, as codes; the gates above decide whether any goes.
+observeSaveFailures((f) => reportHandledFailure(f.operation, f.code));
+
+/** The SDK, for errors and handled failures; curated events wait for startAnalytics(). */
+function begin(opts: StartOptions, setup: AnalyticsSetup, page: AnalyticsPage): Promise<void> {
+  // Both title error reporting and career analytics load the SDK here.
+  if (__NRL_CLOSED_TEST__) return Promise.resolve();
+  installExceptionTracking(opts);
+  if (status !== 'idle') return loading ?? Promise.resolve();
+  status = 'loading';
+  // A person checking the pipeline (docs/qa/posthog-error-reporting.md); only on a page the guard admitted.
+  if (new URLSearchParams(page.search).get('analytics-probe') === 'handled') reportHandledFailure('probe', 'synthetic_probe');
+  const load: ClientLoader = opts.load ?? (() => import('./posthogClient'));
+  loading = new Promise<void>((resolve) => {
+    (opts.defer ?? whenIdle)(() => {
+      Promise.resolve()
+        .then(load)
+        .then((m) => {
+          if (status !== 'loading') return;
+          client = m.createClient(setup);
+          status = 'ready';
+          flush();
+        })
+        .catch(() => stop())
+        .finally(resolve);
+    });
+  });
+  return loading;
+}
+
+function flush(): void {
+  if (status !== 'ready') return;
+  if (admitted) {
+    const waiting = queue;
+    queue = [];
+    for (const e of waiting) send(e.name, e.props);
+  }
+  const waitingExceptions = exceptions;
+  exceptions = [];
+  for (const e of waitingExceptions) {
+    if (status !== 'ready') break;
+    sendException(e);
+  }
+  const waitingFailures = failures;
+  failures = [];
+  for (const e of waitingFailures) {
+    if (status !== 'ready') break;
+    sendFailure(e);
+  }
+}
+
+/**
+ * Start error reporting once the title screen is up (#1663), if this page may send
+ * analytics at all: errors and handled failures on the title and slot screens then
+ * reach PostHog without waiting for a career. A page the guard refuses is left as it
+ * was (startAnalytics() asks again after the title). Never rejects.
+ */
+export function startErrorReporting(opts: StartOptions = {}): Promise<void> {
+  if (status !== 'idle') return loading ?? Promise.resolve();
+  try {
+    const page = opts.page ?? readPage();
+    const setup = analyticsSetup(opts.env ?? (import.meta.env as AnalyticsEnv), page);
+    if ('off' in setup) return Promise.resolve();
+    return begin(opts, setup, page);
+  } catch {
+    stop();
+    return Promise.resolve();
+  }
+}
+
 /**
  * Start analytics if this page may send it: after the title screen (main.ts), never
- * before. Resolves once the SDK is up, or analytics is off; never rejects.
+ * before. The guard is read again here, so a page that started error reporting on the
+ * title but is now excluded (Labs switched on) stops. Resolves once the SDK is up, or
+ * analytics is off; never rejects. Safe to call more than once.
  */
 export function startAnalytics(opts: StartOptions = {}): Promise<void> {
-  if (status !== 'idle') return Promise.resolve();
+  if (status === 'off') return Promise.resolve();
   try {
-    const setup = analyticsSetup(opts.env ?? (import.meta.env as AnalyticsEnv), opts.page ?? readPage());
+    const page = opts.page ?? readPage();
+    const setup = analyticsSetup(opts.env ?? (import.meta.env as AnalyticsEnv), page);
     if ('off' in setup) {
       stop();
       return Promise.resolve();
     }
-    installExceptionTracking(opts);
-    if (status !== 'idle') return Promise.resolve();
-    status = 'loading';
-    const load: ClientLoader = opts.load ?? (() => import('./posthogClient'));
-    return new Promise<void>((resolve) => {
-      (opts.defer ?? whenIdle)(() => {
-        Promise.resolve()
-          .then(load)
-          .then((m) => {
-            if (status !== 'loading') return;
-            client = m.createClient(setup);
-            status = 'ready';
-            const waiting = queue;
-            queue = [];
-            for (const e of waiting) send(e.name, e.props);
-            const waitingExceptions = exceptions;
-            exceptions = [];
-            for (const e of waitingExceptions) {
-              if (status !== 'ready') break;
-              sendException(e);
-            }
-          })
-          .catch(() => stop())
-          .finally(resolve);
-      });
-    });
+    admitted = true;
+    if (status === 'ready') {
+      flush();
+      return Promise.resolve();
+    }
+    return begin(opts, setup, page);
   } catch {
     stop();
     return Promise.resolve();
@@ -254,6 +353,9 @@ export function __resetAnalytics(): void {
   stop();
   exceptionWindow = 0;
   status = 'idle';
+  admitted = false;
+  loading = null;
+  failureKeys.clear();
   client = null;
   queue = [];
   sentKeys.clear();
@@ -266,5 +368,5 @@ export function __analyticsStatus(): { status: Status; queued: number } {
   return { status, queued: queue.length };
 }
 
-// Installed on module evaluation; off sessions install nothing. Start still waits for the title.
+// Installed on module evaluation; off sessions install nothing. The SDK still waits for the title.
 installExceptionTracking();

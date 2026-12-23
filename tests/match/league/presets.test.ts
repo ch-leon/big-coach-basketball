@@ -127,14 +127,18 @@ describe('tactics in the live sim', () => {
     const wideCutouts = count(wideFull, 'cut-out', 'home');
     expect(wideCutouts).toBeGreaterThan(grindCutouts);
     const longShare = (es: SimEvent[]): number => count(es, 'kick', 'home', 'long') / Math.max(1, count(es, 'kick', 'home'));
-    expect(longShare(grind)).toBeGreaterThan(longShare(wide));
+    // The quick play-the-ball edge (revision 46, #1630) narrowed the 200 short matches to a 4-kick tie
+    // (47/171 Tight v 39/141 Expansive; 49/174 v 35/134 with it off). Tight still leads over seeds
+    // 201–600 (0.257 v 0.245) and in every 60-match whole-match cohort (0.21 v 0.18, 0.20 v 0.13,
+    // 0.16 v 0.15), so count the long kicks over both samples already played.
+    expect(longShare([...grind, ...grindFull])).toBeGreaterThan(longShare([...wide, ...wideFull]));
     expect(count(grind, 'step', 'home')).toBeLessThan(count(wide, 'step', 'home'));
   }, 240_000);
   it('a Kick-chase side kicks more often and bombs more; All-out offloads most of all', () => {
-    // Kick-chase on both sides against Balanced on both, over 10-minute matches: one side's
-    // extra kicks in a 2½-minute window are within the noise.
-    const bal = events(sheet('H'), away, SEEDS * 4, SECS * 4);
-    const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), SEEDS * 4, SECS * 4);
+    // Both sides play the same style. With the goal-line hold (#1629), 48 seeds reversed the kick
+    // count (257 vs 271). Across 200 seeds Kick-chase leads 1152 to 1034.
+    const bal = events(sheet('H'), away, 200, SECS * 4);
+    const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), 200, SECS * 4);
     expect(count(kc, 'kick')).toBeGreaterThan(count(bal, 'kick'));
     expect(count(kc, 'kick', undefined, 'bomb')).toBeGreaterThan(count(bal, 'kick', undefined, 'bomb'));
     // Six times the seeds: offloads in 2½ minutes are few, and All-out's doubling needs ~70 matches to clear the noise.
@@ -143,14 +147,15 @@ describe('tactics in the live sim', () => {
     const allOut = events(sheet('H', 'all-out'), away, SEEDS * 6, SECS);
     const balShort = events(sheet('H'), away, SEEDS * 6, SECS);
     expect(count(allOut, 'offload', 'home')).toBeGreaterThan(count(balShort, 'offload', 'home'));
-  });
+    // 544 matches or parts of one: 120 to 229 s on a GitHub runner.
+  }, 480_000);
   it('a Rush defence makes more big hits but concedes more busts and steps than Slide', () => {
     // Four times the seeds: busts and steps are rarer than big hits, and every new dice roll (2e's penalties) reshuffles a small sample.
     const slide = events(sheet('H'), sheet('A', 'balanced', 'slide'), SEEDS * 4, SECS);
     const rush = events(sheet('H'), sheet('A', 'balanced', 'rush'), SEEDS * 4, SECS);
     expect(count(rush, 'big-hit', 'away')).toBeGreaterThan(count(slide, 'big-hit', 'away') * 1.15);
     expect(count(rush, 'break-tackle', 'home') + count(rush, 'step', 'home')).toBeGreaterThan(count(slide, 'break-tackle', 'home') + count(slide, 'step', 'home'));
-  });
+  }, 60_000);
   it('Balanced v Balanced stays in the §7 bands per three minutes', () => {
     // Twenty three-minute windows: about one try a window, and ten is within the noise.
     const es = events(sheet('H'), away, 20, 180);

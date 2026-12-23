@@ -89,9 +89,15 @@ export async function checkWriterBoundaries(page, report) {
       const blocked = (await attempt)?.status;
       const before = read();
       writer.releaseSlotWriterSession();
-      // Wait for the browser to acknowledge the release before simulating a
-      // new user action. The actual game requests always use ifAvailable.
-      await navigator.locks.request(writer.slotWriterLockName(slot, null), () => {});
+      // Observe release without taking a second lock. In Chromium the peer
+      // can race that extra lock's release even after its request resolves.
+      // The real retry below still has to succeed on its first attempt.
+      const name = writer.slotWriterLockName(slot, null);
+      const deadline = performance.now() + 2000;
+      while ((await navigator.locks.query()).held.some(lock => lock.name === name)) {
+        if (performance.now() > deadline) throw Error('Owner did not release the save slot');
+        await new Promise(resolve => setTimeout(resolve, 16));
+      }
       const retry = await window.peer.writer.withSlotWriter(slot, null, () => window.peer.commit('peer'));
       return { blocked, before, retried: retry.status, committed: retry.value, after: read() };
     }, operation);

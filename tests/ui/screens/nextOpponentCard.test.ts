@@ -7,7 +7,7 @@ import { bus } from '../../../src/core/events';
 import { initLeague } from '../../../src/systems/fixtures';
 import { nextMatchPreview } from '../../../src/systems/league';
 import { closeModal, dialogOpen } from '../../../src/ui/dom';
-import { nextOpponentCard } from '../../../src/ui/screens/fixtures';
+import { clubLabels, nextOpponentCard } from '../../../src/ui/screens/fixtures';
 import { ordinal } from '../../../src/utils/ordinal';
 
 const node = (n: unknown): StubNode => n as StubNode;
@@ -29,7 +29,8 @@ const nextFixture = () => {
   const p = nextMatchPreview(s)!;
   const f = s.league.fixtures.filter((x) => !x.result && (x.round >= s.week || s.week === 1 && x.round <= 0)
     && (x.homeId === 'player' || x.awayId === 'player')).sort((a, b) => a.round - b.round)[0]!;
-  return { f, opp: p.opponent.id, name: p.opponent.name };
+  // The card shows the name the ladder and fixtures under it use (#1651); the aria-label the whole name.
+  return { f, opp: p.opponent.id, name: p.opponent.name, short: clubLabels(s.league.clubs)[p.opponent.id]! };
 };
 /** Make the next fixture a home or away one. */
 function placeNext(home: boolean) {
@@ -42,26 +43,26 @@ const row = (id: string) => getState().league.ladder.find((r) => r.clubId === id
 
 describe('nextOpponentCard', () => {
   it('is a tap target marked data-next-card, with the stage, where, stars, name, stripe and line', () => {
-    const { name } = placeNext(true);
+    const { name, short } = placeNext(true);
     const c = node(nextOpponentCard(getState()));
     expect(c.tagName).toBe('BUTTON');
     expect('data-next-card' in c.attrs).toBe(true);
     expect(c.querySelector('.nrl-next-card-stripe')).not.toBeNull();
-    expect(cls(c, 'nrl-next-card-name')).toBe(`v ${name}`);
+    expect(cls(c, 'nrl-next-card-name')).toBe(`v ${short}`);
     expect(c.attrs['aria-label']).toContain(`v ${name}`);
   });
 
   it('says "v" and Home for a home game', () => {
-    const { name } = placeNext(true);
+    const { short } = placeNext(true);
     const c = node(nextOpponentCard(getState()));
-    expect(cls(c, 'nrl-next-card-name')).toBe(`v ${name}`);
+    expect(cls(c, 'nrl-next-card-name')).toBe(`v ${short}`);
     expect(cls(c, 'nrl-next-card-when')).toMatch(/ · Home$/);
   });
 
   it('says "@" and Away for an away game', () => {
-    const { name } = placeNext(false);
+    const { name, short } = placeNext(false);
     const c = node(nextOpponentCard(getState()));
-    expect(cls(c, 'nrl-next-card-name')).toBe(`@ ${name}`);
+    expect(cls(c, 'nrl-next-card-name')).toBe(`@ ${short}`);
     expect(cls(c, 'nrl-next-card-when')).toMatch(/ · Away$/);
     expect(c.attrs['aria-label']).toContain(`at ${name}`);
   });

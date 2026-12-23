@@ -2,7 +2,7 @@ import { SET_TACKLES } from '../../../config';
 import { hasWingFinish, traitLevel } from '../../../data/traits';
 import { TICK_S } from '../../core/engine';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y, clampToGround } from '../../core/field';
-import { BODY_RADIUS, arrive, integrate, separate, speedOf, type Body } from '../../core/body';
+import { BODY_RADIUS, STOP_DIST, arrive, integrate, separate, speedOf, type Body } from '../../core/body';
 import type { Side } from '../../core/snapshot';
 import { add, clamp, dist, type Vec } from '../../core/vec';
 import { FIVE_EIGHTH, KICKER, ROLES, formationTarget } from '../roles';
@@ -15,6 +15,7 @@ import { GAS, canSprint, paceMult, runCostMult, stepGas } from '../gas';
 import { WRESTLE } from '../wrestle';
 import { postsFor } from '../goals';
 import { CALLS } from '../calls';
+import { SPECIALS } from '../specials';
 import { PLAYS, livePlay, roleSlot } from '../plays';
 import { WEATHER } from '../weather';
 import { ownLineX } from '../touch';
@@ -189,6 +190,8 @@ export abstract class LivePositioning extends LiveScrums {
     // A shift call (#73): receivers on the called side, as the attacker faces the line (left is +y going +x).
     const c = this.playCall();
     const shift = c === 'shift-left' ? this.dir : c === 'shift-right' ? -this.dir : 0;
+    // Flat chat's next play (specials.md): receivers on his side of the passer, by his live y.
+    const flat = this.flatChatEdge(passer);
     return this.side(passer.side)
       .filter((p) => p !== passer)
       .map((p) => ({
@@ -198,7 +201,8 @@ export abstract class LivePositioning extends LiveScrums {
         prefer:
           this.rolePreference(p, passer, plan) +
           (overlap !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === overlap ? LIVE.overlapPrefer * (1 + plan.width) : 0) +
-          (shift !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === shift ? CALLS.shift.sidePrefer : 0),
+          (shift !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === shift ? CALLS.shift.sidePrefer : 0) +
+          (flat !== 0 && Math.sign(p.body.pos.y - passer.body.pos.y) === flat ? SPECIALS.flatChat.edge : 0),
       }));
   }
 
@@ -646,7 +650,8 @@ export abstract class LivePositioning extends LiveScrums {
     const rushDepth = this.tactics[atk].attack === 'kick-chase' ? Math.min(1, this.rushEffect()) : 0;
     const compressed = this.tactics[atk].attack === 'expansive' ? Math.min(1, this.compressedEffect()) : 0;
     const coverDepth = Math.min(1, kickCover);
-    const heelLive = splitSpot && ph.kind === 'ruck' && ph.stage === 'dh';
+    const onGoalLine = LIVE.holdGoalLine && this.retreat?.line === (this.dir > 0 ? FIELD_LENGTH : 0);
+    const heelLive = ph.kind === 'ruck' && ph.stage === 'dh' && (splitSpot || onGoalLine);
     // A wrestle on: the free defenders close by come in to help finish it.
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     const wrestling = w && ph.kind === 'tackle' ? this.players[ph.carrier]! : null;
@@ -665,12 +670,13 @@ export abstract class LivePositioning extends LiveScrums {
         : [];
     if ((ph.kind === 'play' && carrier) || heelLive) {
       // The heel puts the ball in play; only defenders who completed their retreat can come up.
-      const want = (carrier?.body.pos.x ?? splitSpot!.x) + this.dir * 2.5;
+      const want = (carrier?.body.pos.x ?? (splitSpot ?? this.behindRuck(this.mark)).x) + this.dir * 2.5;
       const pace = this.lineSpeedFromLegs(defenders, markers, committed, def);
       const stepM = dplan.lineSpeed * pace * (GAS.cruise / LIVE.lineCruiseRef) * TICK_S;
       // Rush up toward the carrier, never past him.
       if (this.dir > 0) this.lineX = Math.max(want, this.lineX - stepM);
       else this.lineX = Math.min(want, this.lineX + stepM);
+      if (this.retreat) this.lineX = this.defensiveLineX(this.lineX);
     }
     const leadRead = ph.kind === 'play' && carrier && shape
       ? this.readLead(shape, carrier, defenders, committed, markers, broken) : null;
@@ -736,7 +742,8 @@ export abstract class LivePositioning extends LiveScrums {
         }
         const depth = role.name === 'winger'
           ? (this.lastPlay ? LIVE.fullbackLastM : LIVE.fullbackDeepM) * coverDepth - LIVE.fullbackDeepM * rushDepth : 0;
-        p.target = { x: clamp(this.lineX + this.dir * depth, -8, FIELD_LENGTH + 8), y };
+        const x = clamp(this.lineX + this.dir * depth, -8, FIELD_LENGTH + 8);
+        p.target = { x: this.retreat ? this.defensiveLineX(x) : x, y };
       }
     }
     if (this.scripted && ph.kind === 'play') this.scriptTargets();
@@ -831,8 +838,9 @@ export abstract class LivePositioning extends LiveScrums {
       && r.markers.get(p) !== p.key;
     if (pending === null && !hold) return false;
     // Pending men cross the legal line; eligible men keep their current depth.
-    // Arrive steering stops short, so aim a body radius beyond the legal line.
-    p.target = { x: pending === null ? p.body.pos.x : pending + r.dir * BODY_RADIUS, y: p.body.pos.y };
+    // At goal, start braking early. Aim just past the steering tolerance so he still crosses.
+    const beyond = LIVE.holdGoalLine && (pending === 0 || pending === FIELD_LENGTH) ? STOP_DIST : BODY_RADIUS;
+    p.target = { x: pending === null ? p.body.pos.x : pending + r.dir * beyond, y: p.body.pos.y };
     p.through = false;
     // Once back, hold the line until the handover heel without burning gas.
     p.wantsSprint = pending !== null;
@@ -886,7 +894,8 @@ export abstract class LivePositioning extends LiveScrums {
       const from = p.body.pos;
       integrate(p.body, dt);
       const standing = stopped || speedOf(p.body) < FATIGUE.walkSpeed;
-      if (stepGas(p.gas, p.sprinting, standing, p.energy, p.tankS, p.refillS, dt) && p === h) {
+      // Flat chat (specials.md) halves the drain: the same tank lasts twice as long (÷ 1 otherwise).
+      if (stepGas(p.gas, p.sprinting, standing, p.energy, p.tankS / p.sprintDrain, p.refillS, dt) && p === h) {
         this.emit('blown', `${p.name} has nothing left in the tank`, p);
       }
       // Sprinting costs the legs more per metre than cruising.

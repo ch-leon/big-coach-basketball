@@ -68,9 +68,6 @@ export const PLAYER_ANIMS: Record<PlayerAnim, AnimSpec> = {
   chestBump: { frames: 2, frameRate: 4, repeat: -1 },
 };
 
-/** Celebration anims a try scorer / his teammates / winners pick from (#21). */
-export const CELEBRATIONS: readonly PlayerAnim[] = ['celebrate', 'fistPump', 'point', 'kneeSlide', 'chestBump'];
-
 export const ANIM_ORDER: readonly PlayerAnim[] = [
   'idle',
   'run',

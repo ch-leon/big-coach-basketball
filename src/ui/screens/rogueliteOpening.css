@@ -12,8 +12,6 @@
   font: 400 .8125rem/1.35 var(--nrl-f-body);
   pointer-events: auto;
 }
-html.nrl-rotate-on:has(.nrl-opening) .nrl-rotate { display: none; }
-
 .nrl-opening h2, .nrl-opening h3, .nrl-opening p { margin: 0; }
 .nrl-opening h2 {
   font: 400 1.375rem/1.15 var(--nrl-f-display);
@@ -214,3 +212,6 @@ html.nrl-rotate-on:has(.nrl-opening) .nrl-rotate { display: none; }
   .nrl-opening[data-opening-step="library"] .nrl-opening-label { font-size: .75rem; }
   .nrl-opening-filters { justify-content: flex-end; }
 }
+.nrl-opening-pack li:has(.nrl-founding-pairs) { flex-wrap: wrap; }
+.nrl-opening-pack li:has(.nrl-founding-pairs) .nrl-opening-pack-facts { flex: 1 1 72px; }
+.nrl-opening-preview .nrl-founding-pairs { margin-top: 8px; }

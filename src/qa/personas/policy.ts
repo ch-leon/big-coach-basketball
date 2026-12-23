@@ -16,7 +16,7 @@ import { chooseEvent, eventAvailable, eventChoiceProblem } from '../../systems/e
 import { setTrainingFocus, spendByFocus, TRAINING_FOCI, weakestStat } from '../../systems/training';
 import { releasePlayer, signPlayer, signingFee } from '../../systems/freeagency';
 import { renewEarly } from '../../systems/contracts';
-import { capRoomFor, salaryDemand } from '../../systems/cap';
+import { capRoomFor, contractActionView, salaryDemand } from '../../systems/cap';
 import { attackCoach, attackCoachWage, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen, staffWage } from '../../systems/staff';
 import { buyPlay, ownedPlays, takePlay } from '../../systems/playbook';
 import { autoPickKeepingPlan, commitLineup, isFieldable, isSelectable, setTactics } from '../../systems/lineup';
@@ -233,7 +233,8 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       if (config.recruits.renewStars) {
         for (const p of [...getState().squad].sort(byRating).slice(0, ON_FIELD)) {
           const s = getState();
-          if (p.contractWeeks <= 4 && !p.deal?.renewal) renewEarly(s, p.id);
+          const view = contractActionView(s, p);
+          if (view.contractWeeks <= 4 && !view.deal?.renewal) renewEarly(s, p.id);
         }
       }
       // One star a week, or enough affordable players to reach the shallow squad floor.

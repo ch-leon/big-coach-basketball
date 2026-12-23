@@ -312,11 +312,13 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     requireThat(declineMatch.role === role && !declineOpen.after.competitions!.assignments?.length, 'decline branch role changed or received a camp record');
     const appearanceBase = role === 'starter' ? PROGRESSION.STARTER_XP : role === 'bench' ? PROGRESSION.BENCH_XP : 0;
     const match = declineOpen.finished;
-    const tally = foldEvents(match.result.events, declineStart.clubId).get(name);
-    const potm = playerOfTheMatch(match.result, match.fixture.homeId, match.fixture.awayId);
+    const { home, away } = declineOpen.kickoff;
+    const own = home.clubId === declineStart.clubId ? home : away;
+    const tally = foldEvents(match.result.events, own).get(id);
+    const potm = playerOfTheMatch(match.result, home, away);
     const momentsBase = role === 'reserve' ? 0 : (tally?.tries ?? 0) * PROGRESSION.TRY_XP
       + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
-      + (potm?.teamId === declineStart.clubId && potm.name === name ? PROGRESSION.POTM_XP : 0);
+      + (potm?.teamId === declineStart.clubId && potm.playerId === id ? PROGRESSION.POTM_XP : 0);
     const clubMultiplier = ageMod(age) * traitMult(player) * result.facilitiesXpMultiplier;
     requireThat(close(result.decline.development.weeklyXp, PROGRESSION.WEEKLY_XP * injuryMult(player) * clubMultiplier)
       && close(result.decline.development.matchXp, (appearanceBase + momentsBase) * clubMultiplier),

@@ -69,18 +69,16 @@ describe('score totals (the overlay reducer)', () => {
     expect([t.content.homeScore, t.content.awayScore]).toEqual([7, 7]);
   });
 
-  it('lands on the result exactly over whole matches, and Skip collapses to one final update with the alert', () => {
-    for (let seed = 0; seed < 4; seed++) {
-      const h = sideSheet('H', { rating: 45 + seed * 9 });
-      const a = sideSheet('A', { rating: 70 - seed * 7 });
-      const res = runMatch(h, a, { seed, weather: 'clear' });
-      const t = startTicker({ home: h, away: a, mine: 'home' }, NINES.halfMinutes)!;
-      const { ticker: end, update } = foldBurst(t, res.events);
-      expect(update, `seed ${seed}`).not.toBeNull();
-      expect(update!.content).toMatchObject({ homeScore: res.homeScore, awayScore: res.awayScore, state: 'full-time', pose: 'fulltime', clock: 'Full time' });
-      expect(update!.alert?.title).toBe('Full time');
-      expect(end.alerted).toBe(true);
-    }
+  it.each([0, 1, 2, 3])('lands on the result exactly over a whole match, and Skip collapses to one final update with the alert (seed %i)', (seed) => {
+    const h = sideSheet('H', { rating: 45 + seed * 9 });
+    const a = sideSheet('A', { rating: 70 - seed * 7 });
+    const res = runMatch(h, a, { seed, weather: 'clear' });
+    const t = startTicker({ home: h, away: a, mine: 'home' }, NINES.halfMinutes)!;
+    const { ticker: end, update } = foldBurst(t, res.events);
+    expect(update).not.toBeNull();
+    expect(update!.content).toMatchObject({ homeScore: res.homeScore, awayScore: res.awayScore, state: 'full-time', pose: 'fulltime', clock: 'Full time' });
+    expect(update!.alert?.title).toBe('Full time');
+    expect(end.alerted).toBe(true);
   });
 });
 
@@ -260,7 +258,7 @@ describe('a real headless match (runMatch), not made-up events', () => {
     }
     expect(golden, 'no drawn final in 300 seeds').not.toBeNull();
     expect(states(golden!, h, a)).toEqual(['live/first', 'half-time/second', 'live/second', 'half-time/golden', 'live/golden', 'full-time/golden']);
-  });
+  }, 120_000);
 });
 
 describe('payload', () => {

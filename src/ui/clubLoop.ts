@@ -11,7 +11,6 @@ import { el } from './dom';
 
 /** The currencies drills spend, shown in the bank beside them. Snags show on the Supporters screen. */
 export const SHOWN_CURRENCIES = ['electrolytes', 'smarts'] as const satisfies readonly ClubCurrency[];
-export type ShownCurrency = typeof SHOWN_CURRENCIES[number];
 /** Every club loop currency, each with its icon. */
 export const LOOP_CURRENCIES = ['electrolytes', 'smarts', 'snags'] as const satisfies readonly ClubCurrency[];
 

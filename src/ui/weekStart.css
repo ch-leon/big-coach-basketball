@@ -89,7 +89,7 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   position: fixed;
   pointer-events: none;
   z-index: 58;
-  left: 50%;
+  left: calc(50% + var(--nrl-rail-w, 0px) / 2); /* centred beside the rail (#1633) */
   top: calc(var(--nrl-safe-t) + var(--nrl-hud-h, 0px) + 18px);
   transform: translateX(-50%);
   padding: 3px 10px;
@@ -107,10 +107,21 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   font: 700 .875rem var(--nrl-f-num);
   text-shadow: 0 1px 3px #000, 0 0 4px #000;
 }
+/* A flying card is 53 × 73. Keep the family stripe and the player's name. */
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-band {
+  flex: 0 0 4px;
+  overflow: hidden;
+  padding: 0;
+  color: transparent;
+}
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-body { padding: 1px 2px; align-content: center; }
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-title { text-align: center; text-transform: none; letter-spacing: 0; }
 .nrl-week-stamp {
   position: absolute;
-  right: -8px;
-  bottom: 10px;
+  /* Grow away from the surname as the stamp lands. */
+  right: 0;
+  top: 100%;
+  transform-origin: top right;
   border-radius: 4px;
   padding: 2px 4px;
   background: var(--nrl-accent);
@@ -123,7 +134,7 @@ button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); o
   position: fixed;
   z-index: 59;
   bottom: calc(var(--nrl-nav-h) + 16px);
-  left: 50%;
+  left: calc(50% + var(--nrl-rail-w, 0px) / 2);
   transform: translateX(-50%);
   width: min(400px, calc(100vw - 28px - var(--nrl-safe-l) - var(--nrl-safe-r)));
   box-sizing: border-box;

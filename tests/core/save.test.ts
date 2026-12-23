@@ -226,7 +226,10 @@ interface StubEl {
   type: string;
   value: string;
   _listeners: Record<string, Array<() => void>>;
+  append(...children: StubEl[]): void;
   appendChild(c: StubEl): StubEl;
+  insertBefore(c: StubEl, before: StubEl | null): StubEl;
+  remove(): void;
   removeChild(c: StubEl): StubEl;
   addEventListener(ev: string, fn: () => void): void;
   setAttribute(k: string, v: string): void;
@@ -252,7 +255,18 @@ function makeStubEl(tagName: string): StubEl {
     type: '',
     value: '',
     _listeners: {},
-    appendChild(c) { c.parentNode = el; el.children.push(c); return c; },
+    append(...children) { for (const c of children) el.appendChild(c); },
+    appendChild(c) { c.remove(); c.parentNode = el; el.children.push(c); return c; },
+    insertBefore(c, before) {
+      if (!before) return el.appendChild(c);
+      if (before.parentNode !== el) throw Error('Missing reference child');
+      if (before === c) return c;
+      c.remove();
+      c.parentNode = el;
+      el.children.splice(el.children.indexOf(before), 0, c);
+      return c;
+    },
+    remove() { el.parentNode?.removeChild(el); },
     removeChild(c) {
       const i = el.children.indexOf(c);
       if (i >= 0) el.children.splice(i, 1);

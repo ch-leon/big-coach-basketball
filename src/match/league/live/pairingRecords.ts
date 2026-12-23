@@ -15,6 +15,7 @@ type Stage =
   | { kind: 'carry'; startX: number; lastX: number };
 
 interface Attempt {
+  playerId: string | undefined;
   side: Side;
   dir: number;
   play: CardWeekPlay;
@@ -27,7 +28,7 @@ export abstract class LivePairingRecords extends LiveCalls {
 
   protected recordCutOutLaunch(id: string, passer: Player, wing: Player, edge: 'left' | 'right'): void {
     if (!this.cardWeekPairings[passer.side] || id.split(':')[0] !== 'cut-out-winger') return;
-    this.attempts.push({ side: passer.side, dir: this.dir, stage: { kind: 'waiting' },
+    this.attempts.push({ playerId: passer.id, side: passer.side, dir: this.dir, stage: { kind: 'waiting' },
       play: { play: 'cut-out-winger', passer: participant(passer), target: participant(wing), edge,
         matched: traitLevel(passer.traits, 'playmaker') > 0 && hasWingFinish(wing.traits),
         outcome: 'no-release', turnover: false } });
@@ -48,7 +49,7 @@ export abstract class LivePairingRecords extends LiveCalls {
     const fullback = this.at(p.side, FULLBACK);
     const support = traitLevel(p.traits, 'offloadKing') && traitLevel(fullback.traits, 'jets')
       ? participant(fullback) : undefined;
-    this.attempts.push({ side: p.side, dir: this.dir, stage: { kind: 'waiting' },
+    this.attempts.push({ playerId: p.id, side: p.side, dir: this.dir, stage: { kind: 'waiting' },
       play: { play: 'offload', passer: participant(p), ...(support ? { support } : {}), matched: false, outcome: 'no-release', turnover: false } });
   }
 
@@ -93,7 +94,7 @@ export abstract class LivePairingRecords extends LiveCalls {
     this.attempts.splice(this.attempts.indexOf(a), 1);
     const play = { ...a.play, outcome, turnover };
     this.events.push({ tick: this.tick, kind: 'card-week-play', side: a.side, slot: play.passer.slot,
-      player: play.passer.name, text: cardWeekPlayLine(play), cardWeekPlay: play });
+      player: play.passer.name, ...(a.playerId ? { playerId: a.playerId } : {}), text: cardWeekPlayLine(play), cardWeekPlay: play });
   }
 
   protected resolvePairings(): void {

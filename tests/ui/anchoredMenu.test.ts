@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anchoredMenu } from '../../src/ui/anchoredMenu';
+import { closeTopMost } from '../../src/ui/back';
 
 type Listener = (event: Event) => void;
 function surface() {
@@ -10,11 +11,14 @@ function surface() {
   });
   const remove = vi.fn((name: string, fn: Listener, _capture?: boolean) => listeners.get(name)?.delete(fn));
   const dispatch = (name: string, event: Event): void => { for (const fn of listeners.get(name) ?? []) fn(event); };
-  const doc = { addEventListener: add, removeEventListener: remove, documentElement: {} };
+  const doc = {
+    addEventListener: add, removeEventListener: remove, documentElement: {}, activeElement: null as unknown,
+    querySelector: () => null, // No rotation prompt covers the menu in these cases.
+  };
   const win = { addEventListener: add, removeEventListener: remove };
   vi.stubGlobal('document', doc);
   vi.stubGlobal('window', win);
-  return { add, remove, dispatch };
+  return { add, remove, dispatch, doc };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -61,6 +65,46 @@ describe('anchored menu lifetime', () => {
     expect(key.stopPropagation).toHaveBeenCalledOnce();
     expect(add.mock.calls.find(([name]) => name === 'keydown')?.[2]).toBe(true);
     expect(remove.mock.calls.find(([name]) => name === 'keydown')?.[2]).toBe(true);
+    lifetime.dispose();
+  });
+
+  it('focuses a choice, keeps forward and reverse Tab in the menu, and handles System Back', () => {
+    const { dispatch, doc } = surface();
+    const trigger = makeNode();
+    const menu = makeNode();
+    const first = makeNode();
+    const last = makeNode();
+    menu.querySelectorAll.mockReturnValue([first, last]);
+    first.focus.mockImplementation(() => { doc.activeElement = first; });
+    last.focus.mockImplementation(() => { doc.activeElement = last; });
+    trigger.closest.mockReturnValue(makeHost());
+    const lifetime = anchoredMenu(trigger as unknown as HTMLElement);
+    lifetime.open(menu as unknown as HTMLElement);
+    expect(doc.activeElement).toBe(first);
+
+    const press = (key: string, shiftKey = false): void => {
+      const event = { key, shiftKey, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+      dispatch('keydown', event as unknown as KeyboardEvent);
+      expect(event.preventDefault).toHaveBeenCalledOnce();
+    };
+    press('Tab', true);
+    expect(doc.activeElement).toBe(last);
+    press('Tab');
+    expect(doc.activeElement).toBe(first);
+    press('ArrowDown');
+    expect(doc.activeElement).toBe(last);
+    press('Home');
+    expect(doc.activeElement).toBe(first);
+    press('End');
+    expect(doc.activeElement).toBe(last);
+    const backShortcut = { key: 'ArrowLeft', altKey: true, preventDefault: vi.fn() };
+    dispatch('keydown', backShortcut as unknown as KeyboardEvent);
+    expect(backShortcut.preventDefault).not.toHaveBeenCalled();
+
+    expect(closeTopMost()).toBe(true);
+    expect(lifetime.isOpen).toBe(false);
+    expect(trigger.focus).toHaveBeenCalledOnce();
+    expect(closeTopMost()).toBe(false);
     lifetime.dispose();
   });
 
@@ -111,10 +155,12 @@ function makeNode() {
     attrs: {} as Record<string, string>,
     box: { left: 10, right: 80, top: 20, bottom: 40 },
     closest: vi.fn(),
+    hasAttribute: (key: string) => key in result.attrs,
+    querySelectorAll: vi.fn((): unknown[] => []),
     contains: vi.fn((other: unknown) => other === result),
     getBoundingClientRect: () => result.box,
     setAttribute: (key: string, value: string) => { result.attrs[key] = value; },
-    focus: vi.fn(),
+    focus: vi.fn<() => void>(),
     remove: () => { result.parentNode = null; result.isConnected = false; },
   };
   return result;

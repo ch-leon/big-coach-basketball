@@ -7,6 +7,7 @@ import { makeBody, type Body } from '../core/body';
 import { dist, type Vec } from '../core/vec';
 import type { Rng } from '../../utils/rng';
 import { attackDir, hoopOf, otherSide, type Side } from './court';
+import type { PlayedDrive } from './contests';
 import { HOOPS } from './knobs';
 import { topSpeed, type HoopsPlayerSheet, type HoopsTeamSheet } from './sheets';
 import type { HoopsBall, HoopsEvent, HoopsEventKind, Job } from './snapshot';
@@ -22,25 +23,48 @@ export interface HoopsPlayer {
   /** Where he is heading this tick, and at what fraction of his top speed. */
   target: Vec;
   pace: number;
+  /** Caught flat (ball-watching, a missed lunge, heads down after a turnover): he stands until this tick. */
+  flatUntil: number;
 }
 
 export interface DriveState {
   start: number;
-  outcome: 'blow-by' | 'contained' | 'pull-up';
+  outcome: PlayedDrive | 'handling';
   revealAt: number;
-  /** Where the drive is going: the rim, or where a contained drive stalls. */
+  /** Where the drive is going: the rim, or where a stopped drive stalls. */
   target: Vec;
   /** The help defender, once one has left his man; null when nobody came. */
   helper: number | null;
 }
 
+/** A cut on its way: who, and when he got there (null while he runs). */
+export interface CutState {
+  id: number;
+  there: number | null;
+}
+
 export type Phase =
-  | { kind: 'inbound'; start: number; stage: 'fetch' | 'set'; inbounder: number; receiver: number; setAt: number }
+  | { kind: 'tip'; start: number; winner: number }
+  | { kind: 'inbound'; start: number; stage: 'fetch' | 'set'; inbounder: number; receiver: number; setAt: number; out: Vec; receive: Vec }
   | { kind: 'bring-up'; start: number; outletAt: number | null }
-  | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null }
-  | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; late: boolean }
-  | { kind: 'rebound'; start: number; winner: number; offensive: boolean }
+  | { kind: 'fast-break'; start: number; runners: number[]; back: number[]; dumped: boolean }
+  | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null; cut: CutState | null }
+  | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; forced: boolean }
+  | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean }
+  | { kind: 'loose'; start: number; winner: number; passer: number }
+  | { kind: 'interval'; start: number }
   | { kind: 'over'; start: number };
+
+/** The clocks, in ticks. */
+export interface Clocks {
+  /** 1 to `match.quarters`. */
+  quarter: number;
+  quarters: number;
+  game: number;
+  running: boolean;
+  shot: number;
+  shotRunning: boolean;
+}
 
 export interface HoopsState {
   tick: number;
@@ -51,16 +75,25 @@ export interface HoopsState {
   ball: HoopsBall;
   offence: Side;
   score: Record<Side, number>;
+  /** Points by quarter, first to last. */
+  periods: Record<Side, number[]>;
+  clock: Clocks;
+  /** Who won the tip: the other side opens the second quarter, and they alternate from there (§2). */
+  tipWinner: Side;
+  /** Possessions so far, both sides together. */
   possession: number;
-  possessions: number;
+  /** When this side last got the ball in play; null until an inbound is caught. `match.possessionCap` counts from it. */
+  tripAt: number | null;
   phase: Phase;
   /** This tick's events (replaced every step). */
   events: HoopsEvent[];
   finished: boolean;
-  /** This trip: passes completed, when the handler caught it, whether he has put it on the floor. */
+  /** This trip: passes completed, whether the handler has put it on the floor, whether it is a fast break. */
   passes: number;
-  caughtAt: number;
   drove: boolean;
+  fast: boolean;
+  /** The pass the holder caught, and when; null when he got it any other way. */
+  caught: { from: number; at: number } | null;
 }
 
 /** Whole ticks in `s` seconds (at least one). */
@@ -71,7 +104,7 @@ export function makePlayers(teams: Record<Side, HoopsTeamSheet>): HoopsPlayer[] 
   for (const side of ['home', 'away'] as const) {
     teams[side].players.forEach((sheet, slot) => {
       const body = makeBody({ x: HOOPS.court.length / 2, y: HOOPS.court.width / 2 }, topSpeed(sheet.stats.speed), { x: attackDir(side), y: 0 }, HOOPS.move.accel);
-      out.push({ id: out.length, side, slot, sheet, body, job: 'space', target: { ...body.pos }, pace: HOOPS.move.jog });
+      out.push({ id: out.length, side, slot, sheet, body, job: 'space', target: { ...body.pos }, pace: HOOPS.move.jog, flatUntil: 0 });
     });
   }
   return out;
@@ -102,6 +135,11 @@ export function nearest(among: readonly HoopsPlayer[], at: Vec): { p: HoopsPlaye
   return best;
 }
 
+/** He stands where he is for `s` seconds. */
+export function catchFlat(st: HoopsState, p: HoopsPlayer, s: number): void {
+  p.flatUntil = Math.max(p.flatUntil, st.tick + ticks(s));
+}
+
 /** `#7 Kelton`. */
 export const tag = (p: HoopsPlayer): string => `#${p.sheet.num} ${p.sheet.name}`;
 
@@ -109,10 +147,10 @@ export function emit(st: HoopsState, kind: HoopsEventKind, side: Side, text: str
   st.events.push({ tick: st.tick, kind, side, text, ...extra });
 }
 
-/** Give `p` the ball (a catch, a rebound, picking it up). */
-export function giveBall(st: HoopsState, p: HoopsPlayer): void {
+/** Give `p` the ball; `passer` when it came to him by a pass. */
+export function giveBall(st: HoopsState, p: HoopsPlayer, passer: number | null = null): void {
   st.ball = { kind: 'held', by: p.id, dribbling: false };
-  st.caughtAt = st.tick;
+  st.caught = passer === null ? null : { from: passer, at: st.tick };
   st.drove = false;
 }
 

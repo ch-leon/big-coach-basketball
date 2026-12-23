@@ -7,7 +7,7 @@
 import type { GameState } from '../core/state';
 import type { CompetitionFixture, CompetitionInstance } from '../data/competition';
 import { SPONSOR_QUESTS, sponsorQuestFull, type SponsorQuestId } from '../data/sponsors';
-import { clubLoopOn } from './clubLoop';
+import { clubLoopOn } from './clubLoopRules';
 import { isLeagueMatch, ownLeague, ownsFixture, playedResult } from './sponsorFixture';
 
 type QuestState = Pick<GameState, 'clubLoop'>;

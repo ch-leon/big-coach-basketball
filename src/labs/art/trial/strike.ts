@@ -39,10 +39,10 @@ export function kickBeat(p: PitchPicture, player: PlayerSnap, tick: number, scre
       const heading = { headX: kick.restartDir, headY: 0 };
       p = { ...p, ...screenFacing(heading, heading, screenDir), restartKick: true };
     }
-    // Lower the boot on the last recovery tick before the normal stride resumes.
-    if (p.frame === 4 && tick === kick.untilTick - 2) return { ...p, kickLanding: true };
   }
-  if (player.kick && p.frame === 3 && p.action in STRIKE && tick > player.kick.strikeTick) {
+  // Lower the boot on the last recovery tick before the normal stride resumes.
+  if (kick && p.frame === 4 && p.action in STRIKE && tick === kick.untilTick - 2) return { ...p, kickLanding: true };
+  if (kick && p.frame === 3 && p.action in STRIKE && tick > kick.strikeTick) {
     return { ...p, followThrough: true };
   }
   return p;

@@ -1,7 +1,7 @@
 // Public career UI, durable settlement, and presentation at phone and desktop sizes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
 
 const SAVE = 'nrl-sim-save-slot-1';
 const SIDECAR = 'nrl-live-match-1';
@@ -68,6 +68,7 @@ async function startCareer(page) {
 
 async function openCup(page) {
   await openNav(page, 'fixtures');
+  await openLeaguePanel(page, 'extras');
   await page.locator(DETAILS).tap();
   await page.locator(DIALOG).waitFor();
 }
@@ -112,6 +113,7 @@ async function inspectOffer(page) {
 async function inspectKeyboard(page) {
   const button = page.locator(DETAILS);
   await openNav(page, 'fixtures');
+  await openLeaguePanel(page, 'extras');
   await button.focus();
   await page.keyboard.press('Enter');
   const dialog = page.locator(DIALOG);
@@ -448,12 +450,17 @@ export async function runOpenCupEntry(browser) {
       await page.locator('[data-review-choose-league]').tap();
       await page.locator(CHOOSER).waitFor();
       if (await invitation.count()) await invitation.getByRole('button', { name: 'Not yet' }).tap();
-      const league = (await state(page)).competitions.leagueCareer.accepted.leagueId;
+      const closed = await state(page);
+      const league = closed.competitions.leagueCareer.accepted.leagueId;
       await page.locator(`[data-nrl-league-choice="${league}"]`).tap();
       await page.locator(CONFIRM).tap();
       await page.locator(CHOOSER).waitFor({ state: 'detached' });
-      const letContractsLapse = page.locator('[data-contract-expiry-continue]');
-      if (await letContractsLapse.count()) await letContractsLapse.tap();
+      const warning = page.locator('[data-contract-expiry]');
+      if (await warning.count()) {
+        await warning.locator('[data-contract-expiry-continue]').tap();
+        await warning.waitFor({ state: 'detached' });
+      }
+      assert((await state(page)).season === closed.season + 1, 'Annual choice did not start the next season');
       assert(!await page.locator(DIALOG).count(), 'Annual choice forced a cup popup');
       await advanceTo(page, 6);
       await openCup(page);
@@ -567,6 +574,7 @@ export async function runOpenCupEntry(browser) {
       await installSave(page, openAu, 'click');
       await page.locator('.nrl-nav [data-screen="events"]').click(); // SEASON, then its Fixtures (#1377)
       await page.locator('[data-dock-seg="fixtures"]').click();
+      await openLeaguePanel(page, 'extras'); // the Cup card, behind the strip's Cups & camps chip (#1651)
       await page.locator(DETAILS).click();
       await inspectOffer(page);
       await shot('offer');

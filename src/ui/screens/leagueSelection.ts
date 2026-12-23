@@ -1,21 +1,22 @@
-import { getState, type GameState } from '../../core/state';
+import { getState, stateInstallation, type GameState } from '../../core/state';
 import { annualCapQuote, FINANCE_TIERS, tierForRank } from '../../data/financeRules';
 import type { CompetitionDefinition } from '../../data/competition';
 import { LEAGUE_TITLE_CASH, type LeagueMovement } from '../../data/leagueCareer';
 import type { ClubCommitmentQuote } from '../../data/leagueEntryReceipt';
 import { previewLeagueEntries, type LeagueEntryPreview, type LeaguePreviewResult } from '../../systems/leagueEntry';
-import { confirmLeagueEntry } from '../../systems/leagueEntryCommit';
+import { confirmLeagueEntry, confirmLeagueEntryInTasks, type LeagueEntryConfirmationResult } from '../../systems/leagueEntryCommit';
 import { expiringPlayers } from '../../systems/cap';
 import { squadStrength } from '../../systems/rivals';
 import { fmtMoney } from '../../utils/money';
 import { reviewContractExpiry } from '../contractExpiry';
-import { button, closeModal, el, hintScroll, openModal } from '../dom';
+import { button, closeModal, closeScreen, el, hintScroll, openModal } from '../dom';
+import { openContractsScreen } from './contracts';
 import { leagueTitleRewardPreview, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 
 export interface LeagueSelectionOptions {
   onConfirmed?: (state: GameState) => void;
   invitationLeagueId?: string | undefined;
-  /** Optional first-run backdrop lease; released on every exit, including Escape. */
+  /** Hold the grounds behind the chooser and warning until each dialog closes. */
   onOpen?: () => () => void;
 }
 
@@ -24,9 +25,44 @@ const DETAIL_ID = 'nrl-league-selection-detail';
 const STATUS_ID = 'nrl-league-selection-status';
 const STYLE_ID = 'nrl-league-selection-style';
 
+function afterPaint(task: () => void): void {
+  if (document.hidden) setTimeout(task, 0);
+  else requestAnimationFrame(() => { setTimeout(task, 0); });
+}
+
+/**
+ * The league the coach confirmed before taking Review contracts from the
+ * leaving-players warning (#1644). Coming back from Contracts, or reopening the
+ * sheet from the dock, keeps that league selected, and Confirm starts the season
+ * without asking again about the players the coach already saw leaving.
+ */
+interface KeptChoice {
+  installation: number;
+  season: number;
+  leagueId: string;
+  reviewed: ReadonlySet<string>;
+}
+let kept: KeptChoice | undefined;
+
+/** The kept choice, while it still belongs to this career's open league choice. */
+function keptChoice(state: GameState): KeptChoice | undefined {
+  if (kept && (kept.installation !== stateInstallation() || kept.season !== state.season
+    || state.competitions?.leagueCareer?.phase !== 'next-season-choice')) kept = undefined;
+  return kept;
+}
+
 /** One preview dialog for the first entry and every annual entry. */
 export function openLeagueSelection(options: LeagueSelectionOptions = {}): HTMLElement {
-  return showLeagueSelection(options);
+  const choice = keptChoice(getState());
+  return choice ? showLeagueSelection(options, choice.leagueId, reviewedMessage(choice)) : showLeagueSelection(options);
+}
+
+/** The status line on the way back from Contracts: what is still leaving, and what Confirm does now. */
+function reviewedMessage(choice: KeptChoice): string {
+  const state = getState();
+  const leaving = expiringPlayers(state.squad, state.season + 1).length;
+  const who = leaving === 0 ? 'Nobody is leaving' : `${leaving} ${leaving === 1 ? 'player' : 'players'} will leave`;
+  return `Contracts reviewed. ${who}. Confirm to start Season ${choice.season + 1}.`;
 }
 
 function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: string, openingMessage = ''): HTMLElement {
@@ -41,7 +77,7 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
   const status = el('p', { attrs: { id: STATUS_ID, role: 'status', 'data-nrl-league-selection-status': '' } });
   const footer = el('footer', { class: 'nrl-league-footer' }, status);
   const content = el('div', { class: 'nrl-league-selection', attrs: {
-    role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': TITLE_ID, 'data-nrl-league-selection': '',
+    role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': TITLE_ID,
   } }, el('header', { class: 'nrl-league-head' }, title, dismiss), choices, detail, footer);
 
   let snapshot = getState();
@@ -55,29 +91,56 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
   const confirm = button('Confirm league', () => {
     if (!content.isConnected || !selected?.eligible || confirming) return;
     const { leagueId, previewKey, phase, targetSeason } = selected;
-    const commit = (): void => {
+    const commit = (warning?: HTMLElement): void => {
+      const dialog = warning ?? content;
+      const installation = stateInstallation();
       confirming = true;
-      const result = confirmLeagueEntry({ leagueId, previewKey });
-      confirming = false;
-      if (result.ok) {
-        if (content.isConnected) closeModal();
-        options.onConfirmed?.(result.state);
-        return;
-      }
-      const message = result.reason === 'stale' ? `${result.message} Review the updated preview and confirm again.` : result.message;
-      if (!content.isConnected) {
-        showLeagueSelection(options, leagueId, message);
-      } else if (result.reason === 'stale' || result.reason === 'unavailable' || result.reason === 'locked') {
-        refresh(message);
-        if (!confirm.isConnected) dismiss.focus();
+      const completed = (result: LeagueEntryConfirmationResult): void => {
+        confirming = false;
+        if (result.ok) {
+          kept = undefined;
+          if (dialog.isConnected) closeModal();
+          options.onConfirmed?.(result.state);
+          return;
+        }
+        if (!dialog.isConnected) return;
+        if (installation !== stateInstallation()) { closeModal(); return; }
+        const message = result.reason === 'stale' ? `${result.message} Review the updated preview and confirm again.` : result.message;
+        if (warning) {
+          showLeagueSelection(options, leagueId, message);
+        } else if (result.reason === 'stale' || result.reason === 'unavailable' || result.reason === 'locked') {
+          refresh(message);
+          if (!confirm.isConnected) dismiss.focus();
+        } else {
+          confirm.setAttribute('aria-disabled', 'false');
+          status.textContent = message;
+        }
+      };
+      const selection = { leagueId, previewKey };
+      if (phase === 'next-season-choice' && typeof requestAnimationFrame === 'function') {
+        if (!warning) {
+          status.textContent = `Starting Season ${targetSeason}…`;
+          confirm.setAttribute('aria-disabled', 'true');
+        }
+        confirmLeagueEntryInTasks(selection, afterPaint, () => dialog.isConnected, completed);
       } else {
-        status.textContent = message;
+        completed(confirmLeagueEntry(selection));
       }
     };
     const leaving = phase === 'next-season-choice' ? expiringPlayers(snapshot.squad, targetSeason) : [];
-    if (leaving.length) {
+    const reviewed = keptChoice(snapshot)?.reviewed;
+    if (leaving.some(p => !reviewed?.has(p.id))) {
       reviewContractExpiry(snapshot, leaving, commit,
-        () => showLeagueSelection(options, leagueId, 'The career changed. Review the updated preview and confirm again.'));
+        () => showLeagueSelection(options, leagueId, 'The career changed. Review the updated preview and confirm again.'),
+        () => {
+          const choice: KeptChoice = { installation: stateInstallation(), season: snapshot.season, leagueId,
+            reviewed: new Set([...(reviewed ?? []), ...leaving.map(p => p.id)]) };
+          kept = choice;
+          openContractsScreen({ label: 'League', run: () => {
+            closeScreen();
+            if (keptChoice(getState()) === choice) showLeagueSelection(options, leagueId, reviewedMessage(choice));
+          } });
+        }, options.onOpen);
       return;
     }
     commit();
@@ -121,6 +184,7 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
         let card = cards.get(division.id);
         if (!card) {
           card = button('', () => {
+            if (confirming) return;
             selectedId = division.id;
             showSelection();
           }, { class: 'nrl-league-choice' });
@@ -193,24 +257,38 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
     }
   });
 
-  refresh(openingMessage);
-  const target = previews.find(p => p.leagueId === options.invitationLeagueId && p.eligible
-    && p.phase === 'next-season-choice' && p.evidence?.season === snapshot.season);
-  const current = previews.find(p => p.leagueId === target?.currentLeagueId);
-  const prize = snapshot.history.find(h => h.season === snapshot.season)?.league?.titlePrize;
-  if (!openingMessage && target && current && prize) {
-    inviting = true;
-    content.setAttribute('data-nrl-league-invitation', '');
-    title.textContent = `The ${target.leagueName} would like you to join us next season`;
-    choices.hidden = dismiss.hidden = true;
-    detail.setAttribute('aria-label', 'Title invitation');
-    renderInvitation(detail, current, target, snapshot, prize.amount);
-    footer.replaceChildren(notYet, accept);
+  function openPreview(): void {
+    refresh(openingMessage);
+    const target = previews.find(p => p.leagueId === options.invitationLeagueId && p.eligible
+      && p.phase === 'next-season-choice' && p.evidence?.season === snapshot.season);
+    const current = previews.find(p => p.leagueId === target?.currentLeagueId);
+    const prize = snapshot.history.find(h => h.season === snapshot.season)?.league?.titlePrize;
+    if (!openingMessage && target && current && prize) {
+      inviting = true;
+      content.setAttribute('data-nrl-league-invitation', '');
+      title.textContent = `The ${target.leagueName} would like you to join us next season`;
+      choices.hidden = dismiss.hidden = true;
+      detail.setAttribute('aria-label', 'Title invitation');
+      renderInvitation(detail, current, target, snapshot, prize.amount);
+      footer.replaceChildren(notYet, accept);
+    }
+    choices.removeAttribute('aria-busy');
+    content.setAttribute('data-nrl-league-selection', '');
+  }
+  const deferOpening = snapshot.competitions?.leagueCareer?.phase === 'next-season-choice' && typeof requestAnimationFrame === 'function';
+  if (deferOpening) {
+    choices.hidden = detail.hidden = true;
+    choices.setAttribute('aria-busy', 'true');
+    title.textContent = `Choose your league · Season ${snapshot.season + 1}`;
+    status.textContent = 'Loading league options…';
+  } else {
+    openPreview();
   }
   const stopScrollHint = hintScroll(detail);
   let releaseBackdrop: (() => void) | undefined;
   const backdrop = openModal(content, {
     class: 'nrl-league-selection-modal',
+    restoreFocus: false,
     onRemove: () => {
       releaseBackdrop?.();
       stopScrollHint();
@@ -220,6 +298,16 @@ function showLeagueSelection(options: LeagueSelectionOptions, selectedId?: strin
   releaseBackdrop = options.onOpen?.();
   if (inviting) detail.focus();
   else focusSelection();
+  if (deferOpening) {
+    const installation = stateInstallation();
+    afterPaint(() => {
+      if (!content.isConnected) return;
+      if (stateInstallation() !== installation) { closeModal(); return; }
+      openPreview();
+      if (inviting) detail.focus();
+      else if (document.activeElement === dismiss) focusSelection();
+    });
+  }
   return backdrop;
 }
 

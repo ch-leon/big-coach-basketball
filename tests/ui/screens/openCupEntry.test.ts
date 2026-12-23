@@ -4,6 +4,7 @@ import { bus } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
 import { getState, loadState, type GameState } from '../../../src/core/state';
 import { slotKey } from '../../../src/core/storageKeys';
+import { grantClubGear } from '../../../src/systems/gear';
 import { leagueSeasonView } from '../../../src/systems/leagueSeasonView';
 import { drawOpenCup, isOpenCupInstance } from '../../../src/systems/openCup';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward } from '../../../src/core/time';
@@ -89,6 +90,19 @@ describe('Open Cup entry', () => {
       closeModal();
     }
     expect(getState()).toEqual(original);
+  });
+
+  it("lists the gear prizes still to win: a tie's Noggin Bucket and the title's Go-Fasters (#1584)", () => {
+    const prizes = () => dialog().querySelectorAll('[data-open-cup-gear]');
+    const shown = prizes();
+    expect(shown.map(p => p.attrs['data-open-cup-gear'])).toEqual(['nogginBucket', 'goFasters']);
+    expect(shown[1]!.words()).toContain('Win a played final to earn The Go-Fasters. Lends the wearer Jets III');
+    expect(shown[1]!.querySelector('[data-gear-icon="goFasters"]')).not.toBeNull();
+    closeModal();
+    // Won once, a prize drops off the list.
+    loadState(grantClubGear(getState(), 'goFasters'));
+    expect(prizes().map(p => p.attrs['data-open-cup-gear'])).toEqual(['nogginBucket']);
+    closeModal();
   });
 
   it('returns focus to Cup details even if another control had browser focus at open', () => {

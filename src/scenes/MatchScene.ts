@@ -33,9 +33,10 @@ import { getState, type Fixture } from '../core/state';
 import { setMatchBack } from '../ui/back';
 import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayButton, type TrayPlay } from '../ui/screens/matchOverlay';
 import { SpecialCards, cardFactsFor, sheetPortrait, specialCardView } from '../match/view/specialCard';
-import type { SpecialId } from '../data/specials';
+import { SPECIALS_BY_ID, type SpecialId } from '../data/specials';
 import { PLAYS_BY_ID, type PlayId } from '../data/plays';
-import { setFullTimeExit, shortName } from '../ui/screens/matchReport';
+import { setFullTimeExit } from '../ui/screens/matchReport';
+import { shortName } from '../match/view/commentary';
 import { styleLine, whenBehindLine } from '../ui/tacticsBlurbs';
 import { hasStaff } from '../systems/staff';
 import { halfTimePlaysLine } from '../ui/playbookText';
@@ -49,6 +50,7 @@ import {
   type PlaybackBall,
   type PlaybackSpeed,
 } from '../match/view/livePlayback';
+import { SHOT_HALF_W, SHOT_UP, shotFrame, type TryShot } from '../match/view/tryShot';
 import { KICK_BACK_PER_S, KICK_OUT_PER_S, KICK_PAN_MAX_PX_PER_MS, KICK_RETURN_MS, FRAME_MARGIN, cameraFrame, kickFrame, type Frame } from '../match/view/kickLayer';
 import { NINES } from '../match/league/rules';
 import { ON_FIELD, SET_TACKLES } from '../config';
@@ -57,7 +59,7 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
-import { showHandbags, type HandbagsHandle } from '../ui/handbags';
+import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
@@ -83,21 +85,21 @@ import { lightingForFixture, type Lighting } from '../art/match/atmosphere';
 import type { BallMotion, LiveView } from '../match/view/liveView';
 import type { Runner } from '../match/core/engine';
 import {
-  CROWD_BASE,
-  CROWD_FW,
-  FLAG_HAND_X,
-  FLAG_HAND_Y,
+  CAST,
   POSE_FRAME,
-  POSE_LIFT,
+  poseLift,
+  fanSpot,
+  flagSpot,
   crowdFrameName,
   crowdPose,
   flagFrameName,
   flipForSeat,
-  lookForSeat,
-  shirtForSeat,
+  memberForSeat,
   shirtSide,
   type CrowdMood,
 } from '../art/match/crowd';
+import { FAN_PX } from '../art/match/fans';
+import { fineBlitter } from './fineBlitter';
 import { reducedMotion } from '../match/view/impact';
 import { isoProject } from '../art/match/iso3d';
 import { MatchArtRegistry } from './matchArt';
@@ -149,6 +151,9 @@ const DEPTH_FG = 50_000;
 const DEPTH_TAG = 73_000;
 const DEPTH_CROWD_FRONT = 60_000;
 
+/** How thin a post goes while it stands across a celebrating scorer (#1568), and how long it takes to (a full fade, ms). */
+const POST_CLEAR_ALPHA = 0.3;
+const POST_CLEAR_MS = 300;
 /** Default match zoom (#17), as authored; viewZoom turns a beat's zoom into a whole
  *  number of canvas px per art px for the screen (see world/readability). */
 const MATCH_ZOOM = ZOOM_DEFAULT;
@@ -331,15 +336,15 @@ export class MatchScene extends Phaser.Scene {
   /** The ground this match paints: the club's buildings at home, the league's ground away. */
   private ground: GroundLook = CLASSIC_GROUND;
   private art!: MatchArtRegistry;
-  /** The stadium and players are up (N10.5: a live match may wait a moment for its art). */
-  private built = false;
+  /** Staged scenes own the camera but must not tick or reveal a partial first frame. */
+  private buildPhase: 'waiting' | 'staged' | 'ready' = 'waiting';
   /** Bumped on each wait and on shutdown (teardown), so art that arrives late builds nothing. */
   private buildToken = 0;
   private camController!: CameraController;
   protected backBtn: HTMLButtonElement | null = null;
 
   // Crowd.
-  private crowdBobs: { bob: Phaser.GameObjects.Bob; seat: CrowdSeat; shirt: number; look: number; side: 'home' | 'away' | null; y: number; flag?: Phaser.GameObjects.Bob; flagY?: number }[] = [];
+  private crowdBobs: { bob: Phaser.GameObjects.Bob; seat: CrowdSeat; member: number; side: 'home' | 'away' | null; y: number; flag?: Phaser.GameObjects.Bob; flagY?: number }[] = [];
   private crowdTick = 0;
   private mood: CrowdMood = { home: 0, away: 0 };
   private moodUntil = { home: 0, away: 0 };
@@ -379,6 +384,10 @@ export class MatchScene extends Phaser.Scene {
   private autoZoom: number | null = MATCH_ZOOM;
   /** A kick in the air: where the camera holds and at what zoom (N15.3), or null to follow the ball. */
   private kickFrame: Frame | null = null;
+  /** The frame is a try scorer's celebration (#1568). */
+  private shotOn = false;
+  /** The uprights and crossbars. */
+  private posts: Phaser.GameObjects.Image[] = [];
   /** Until this loop time the camera eases back from a kick's framing at the quick rate; whether it is doing so this frame. */
   private kickBackUntil = 0;
   private kickBack = false;
@@ -425,7 +434,7 @@ export class MatchScene extends Phaser.Scene {
     this.riseMood = this.riseUntil = this.upMood = this.crowdBusyAt = this.waveNext = 0;
     this.waveFrom = null;
     this.finished = false;
-    this.built = false;
+    this.buildPhase = 'waiting';
     // Phaser keeps this scene between matches: the last match's half-time sheet must
     // not count for this one, or no half-time card shows after a session's first match (#408).
     this.planCardHalf = 0;
@@ -521,17 +530,18 @@ export class MatchScene extends Phaser.Scene {
     const lighting = lightingForFixture(this.fixture, season);
     const props = this.art.props('match', kits.home, lighting);
     this.spawnPosts(props.upright, props.crossbar);
-    this.spawnCrowd(this.art.crowd('match-crowd', art.crowd));
+    this.spawnCrowd(this.art.crowd('match-crowd-front', art.crowd.front), this.art.crowd('match-crowd-back', art.crowd.back));
 
     // Players + ball.
     // The live actors use small reusable textures and a bounded cache of approved character frames.
     const looks = castLooks([this.home, this.away]); // each man's build and height by his own position (#643)
     this.playerFrames = new PlayerFrameCache({ home: kits.home, away: kits.away }, looks);
     this.contact = new MatchContactLayer(this, this.art, { home: kits.home, away: kits.away }, looks);
+    const deferPaint = !!this.live && !!this.playerArt;
     for (let i = 0; i < ON_FIELD; i++) {
       const h = this.home.roster?.[i]; const a = this.away.roster?.[i];
-      this.players.home.push(new MatchActor(this, this.art, this.playerFrames, 'home', i, h?.id ?? h?.name ?? `home/${i}`, props.shadow, kits.rings.home, kits.ringStyles.home));
-      this.players.away.push(new MatchActor(this, this.art, this.playerFrames, 'away', i, a?.id ?? a?.name ?? `away/${i}`, props.shadow, kits.rings.away, kits.ringStyles.away));
+      this.players.home.push(new MatchActor(this, this.art, this.playerFrames, 'home', i, h?.id ?? h?.name ?? `home/${i}`, props.shadow, kits.rings.home, kits.ringStyles.home, deferPaint));
+      this.players.away.push(new MatchActor(this, this.art, this.playerFrames, 'away', i, a?.id ?? a?.name ?? `away/${i}`, props.shadow, kits.rings.away, kits.ringStyles.away, deferPaint));
     }
     this.ball = new MatchBall(this, props.ball, props.ballShadow, lighting);
     this.officials = new MatchOfficials(this, this.art, {
@@ -570,29 +580,11 @@ export class MatchScene extends Phaser.Scene {
     this.ball.place(centre.x, centre.y, 0, centre.y + 2);
 
     this.setupCamera();
+    this.buildPhase = 'staged';
     this.mountBackButton();
     if (ownTeardown) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
-    this.built = true;
-    // A live match starts its effects and playback in a task of its own (N10.5), so the
-    // task that placed the stadium stays short on a phone; the lab starts at once. Not a
-    // frame later: on a 2× screen the stadium's first frame blocks for 200 ms (#627), and
-    // the controls and the players' first draw were waiting behind it.
-    if (!this.live) {
-      this.startMatch();
-      return;
-    }
-    // Shown by startMatch: a frame drawn before it would paint the whole stadium at the
-    // screen's density with no players on it, the costliest frame of the hand-off.
-    this.cameras.main.setVisible(false);
-    const token = this.buildToken;
-    setTimeout(() => {
-      if (token === this.buildToken) this.startMatch();
-    }, 0);
-  }
-
-  /** The effects, atmosphere and playback, over the stadium build() placed. */
-  private startMatch(): void {
-    this.cameras.main.setVisible(true);
+    // Prepare the stadium lighting and emitters here so they don't compete
+    // with the first player draw in the playback task (#1626).
     // Publish sheets for the crowd emitters' kit tints (read by attachMatchFx).
     this.data.set('home', this.home);
     this.data.set('away', this.away);
@@ -600,9 +592,35 @@ export class MatchScene extends Phaser.Scene {
     // GitHub #16: rain/wind, dusk/night lighting (per fixture), stand reactions.
     attachMatchAtmosphere(this, { weather: this.weather, fixture: this.fixture, wind: () => this.stadiumWind(), ground: this.ground });
 
-    // WU-12: overlay first (subscribes to 'match:event'/'match:finished'), then
-    // the live playback, which plays the match and emits its events as they happen.
-    this.startPlayback();
+    // Keep the clock stopped and the camera hidden until a complete team is ready.
+    // Prepare the fresh fixture here. Resumes restore their own image and HUD together.
+    if (!this.live) {
+      this.startMatch();
+      return;
+    }
+    // Shown by startMatch: a frame drawn before it would paint the whole stadium at the
+    // screen's density with no players on it, the costliest frame of the hand-off.
+    this.cameras.main.setVisible(false);
+    if (!this.live.resumeAt) {
+      this.preparePlayback();
+      this.overlay?.setVisible?.(false);
+    }
+    const token = this.buildToken;
+    setTimeout(() => {
+      if (token === this.buildToken) this.startMatch();
+    }, 0);
+  }
+
+  /** Start playback after the stadium and atmosphere are ready. */
+  private startMatch(): void {
+    if (this.live) {
+      if (this.playback) this.playback.drawOpeningFrame();
+      else this.preparePlayback();
+      this.connectPlayback();
+    }
+    this.cameras.main.setVisible(true);
+    this.overlay?.setVisible?.(true);
+    this.buildPhase = 'ready';
     this.offZoom = bus.on('match:event', (ev) => {
       const beat = zoomForEvent(ev.kind);
       // The close-up holds until the moment ends (#627): the tackle and play-the-ball
@@ -641,7 +659,7 @@ export class MatchScene extends Phaser.Scene {
     });
   }
 
-  private startPlayback(): void {
+  private preparePlayback(): void {
     if (this.live) {
       // The overlay reads Nines halves and the sim's running clock.
       const live = this.live;
@@ -649,6 +667,7 @@ export class MatchScene extends Phaser.Scene {
       this.overlay = this.makeOverlay(live.weather, mine, live.knockout);
       const voiceMode = commentaryMode();
       this.playback = new LivePlayback(this, {
+        deferKickoffDraw: !live.resumeAt,
         ...(this.playerArt ? { art: {
           view: this.playerArt.createView(this, { home: this.home, away: this.away }),
           onStep: this.playerArt.onStep,
@@ -687,6 +706,12 @@ export class MatchScene extends Phaser.Scene {
         onSpecial: (sp) => this.showSpecialCard(sp),
         ...(mine ? { coachSide: mine, coachCallsOn: () => getState().settings.coachCalls !== false } : {}),
       });
+    }
+  }
+
+  private connectPlayback(): void {
+    const live = this.live;
+    if (live && this.playback) {
       this.mountPlaybackControls(this.playback.getSpeed());
       setMatchBack(() => {
         if (this.sheet) this.sheet.close();
@@ -719,7 +744,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    if (!this.built) return; // "Kick-off…": the art is still being painted (N10.5)
+    if (this.buildPhase !== 'ready') return; // "Kick-off…": the art is still being painted (N10.5)
     // Advance playback (fires due events, steps sprites) before panning so the
     // camera follows the freshly-moved ball this frame.
     if (this.playback) this.playback.update(delta);
@@ -736,8 +761,16 @@ export class MatchScene extends Phaser.Scene {
     const kick = judges ? kickFrame(judges, viewport, this.zoomTarget)
       : this.playback?.kickFraming(viewport, this.zoomTarget) ?? null;
     // A pinch or a wheel has the camera: a kick does not pan it off the ball (note 10).
-    this.kickFrame = cameraFrame(replayFrame, kick, this.autoZoom === null);
-    if (this.kickFrame) this.kickBackUntil = time + KICK_RETURN_MS;
+    // A try's celebration (#1568): in on the scorer where he is drawn. It steps in and out like a close-up (#627), with no slow drift back.
+    const scored = this.celebration;
+    const scorer = scored && this.players[scored.side][scored.slot];
+    const feet = scorer ? { x: scorer.sprite.x, y: scorer.groundY } : null;
+    const shot = feet && shotFrame(feet, viewport, this.viewZoom(ZOOM_DEFAULT));
+    this.kickFrame = cameraFrame(replayFrame, shot ?? kick, this.autoZoom === null);
+    this.shotOn = shot !== null && this.kickFrame === shot;
+    this.clearPosts(this.shotOn ? feet : null, delta);
+    if (this.shotOn) this.kickBackUntil = 0;
+    else if (this.kickFrame) this.kickBackUntil = time + KICK_RETURN_MS;
     this.kickBack = !this.kickFrame && time < this.kickBackUntil;
     // The coach's badge and tray follow the play a few times a second (#73), and at once
     // when the ball changes hands on screen (#348): at ×8 a sixth of a second is two seconds of play.
@@ -811,6 +844,11 @@ export class MatchScene extends Phaser.Scene {
     const bandTop = FRAME_MARGIN.top * screenDensity();
     if (trayTop <= bandTop) return null;
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, shiftY: (bandTop + trayTop) / 2 - cam.height / 2 };
+  }
+
+  /** The try scorer to close in on, when the match on screen has one (#1568). */
+  protected get celebration(): TryShot | null {
+    return this.playback?.celebration ?? null;
   }
 
   /** How fast the match is playing (1, 2, 4…): the follow keeps pace with it. */
@@ -928,7 +966,7 @@ export class MatchScene extends Phaser.Scene {
     const cam = this.cameras.main;
     // Team letters follow the Settings switch, the pause sheet's included; off in the lab, which has no save.
     const lettersOn = teamLettersOn(() => getState().settings);
-    if (this.built && lettersOn !== this.letters.length > 0) this.setLetters(lettersOn);
+    if (this.buildPhase === 'ready' && lettersOn !== this.letters.length > 0) this.setLetters(lettersOn);
     for (const { actor, text } of this.letters) {
       // The name tag takes the letter's place over its man while it shows.
       const show = actor.sprite.visible && actor !== this.tagActor;
@@ -958,7 +996,8 @@ export class MatchScene extends Phaser.Scene {
         this.handZoomAt = this.time.now;
       } else {
         const kf = this.kickFrame;
-        if (kf || this.kickBack) cam.setZoom(easeZoom(cam.zoom, kf ? kf.zoom : this.zoomTarget, delta, kf ? KICK_OUT_PER_S : KICK_BACK_PER_S));
+        if (kf && this.shotOn) cam.setZoom(stepZoom(cam.zoom, kf.zoom, delta));
+        else if (kf || this.kickBack) cam.setZoom(easeZoom(cam.zoom, kf ? kf.zoom : this.zoomTarget, delta, kf ? KICK_OUT_PER_S : KICK_BACK_PER_S));
         else cam.setZoom(stepZoom(cam.zoom, this.zoomTarget, delta));
         this.autoZoom = cam.zoom;
       }
@@ -974,41 +1013,52 @@ export class MatchScene extends Phaser.Scene {
 
   // ── Stadium pieces ─────────────────────────────────────────────────────────
   private spawnPosts(uprightKey: string, crossbarKey: string): void {
+    this.posts = [];
     for (const gx of POST_GX) {
       const a = isoProject(gx, POST_GY[0], 0, this.offsetX);
       const b = isoProject(gx, POST_GY[1], 0, this.offsetX);
       for (const p of [a, b]) {
-        this.add
+        this.posts.push(this.add
           .image(p.x, p.y, uprightKey)
           .setOrigin((Math.floor(UPRIGHT_W / 2) + 0.5) / UPRIGHT_W, (UPRIGHT_H - 1) / UPRIGHT_H)
-          .setDepth(p.y + 1);
+          .setDepth(p.y + 1));
       }
       // Crossbar: its A end pinned to upright A at crossbar height; sorts at the
       // midpoint between the two uprights' bases.
-      this.add
+      this.posts.push(this.add
         .image(a.x - CROSSBAR_AX + 0.5, a.y - CROSSBAR_Z - CROSSBAR_AY, crossbarKey)
         .setOrigin(0, 0)
-        .setDepth((a.y + b.y) / 2 + 1);
+        .setDepth((a.y + b.y) / 2 + 1));
     }
   }
 
-  private spawnCrowd(atlas: string): void {
-    const back = this.add.blitter(0, 0, atlas).setDepth(DEPTH_CROWD_BACK);
-    const front = this.add.blitter(0, 0, atlas).setDepth(DEPTH_CROWD_FRONT);
+  /** A try under the posts (#1568): an upright or crossbar standing across the scorer thins out while the camera is on him, then comes back. */
+  private clearPosts(him: { x: number; y: number } | null, delta: number): void {
+    for (const post of this.posts) {
+      const { left, right, top, bottom } = post.getBounds();
+      const over = him !== null && post.depth > him.y && left < him.x + SHOT_HALF_W / 2 && right > him.x - SHOT_HALF_W / 2 && top < him.y && bottom > him.y - SHOT_UP;
+      const to = over ? POST_CLEAR_ALPHA : 1;
+      if (post.alpha !== to) post.setAlpha(stepZoom(post.alpha, to, delta, POST_CLEAR_MS));
+    }
+  }
+
+  /** Seat the crowd: faces in the stands beyond the field, backs on the terraces in front of it. */
+  private spawnCrowd(faces: string, backs: string): void {
+    const far = fineBlitter(this, faces, FAN_PX).setDepth(DEPTH_CROWD_BACK);
+    const near = fineBlitter(this, backs, FAN_PX).setDepth(DEPTH_CROWD_FRONT);
     const seats = crowdSeats(this.ground)
       .map((seat) => ({ seat, w: isoProject(seat.gx, seat.gy, seat.z, this.offsetX) }))
       .sort((p, q) => p.w.y - q.w.y); // bobs draw in insertion order → y-sorted
     for (const { seat, w } of seats) {
-      const shirt = shirtForSeat(seat);
-      const look = lookForSeat(seat);
-      const blitter = seat.layer === 'back' ? back : front;
-      const x = Math.round(w.x - Math.floor(CROWD_FW / 2));
-      const y = Math.round(w.y - CROWD_BASE);
-      const bob = blitter.create(x, y, crowdFrameName(shirt, look, seat.view, 0));
+      const member = memberForSeat(seat);
+      const blitter = seat.view === 'front' ? far : near;
+      const spot = fanSpot(w);
+      const bob = blitter.create(spot.x, spot.y, crowdFrameName(member, 0));
       bob.setFlipX(flipForSeat(seat));
       // A flag is held up from his hand, in front of him and behind the row in front.
-      const flag = seat.flag ? blitter.create(x + CROWD_FW - 4 - FLAG_HAND_X, y + CROWD_BASE - 10 - FLAG_HAND_Y, flagFrameName(0)) : undefined;
-      this.crowdBobs.push({ bob, seat, shirt, look, side: shirtSide(shirt), y, ...(flag ? { flag, flagY: flag.y } : {}) });
+      const pole = flagSpot(spot);
+      const flag = seat.flag ? blitter.create(pole.x, pole.y, flagFrameName(0)) : undefined;
+      this.crowdBobs.push({ bob, seat, member, side: shirtSide(CAST[member]!.shirt), y: bob.y, ...(flag ? { flag, flagY: flag.y } : {}) });
     }
     this.crowdReduced = reducedMotion();
     this.time.addEvent({ delay: CROWD_TICK_MS, loop: true, callback: () => this.animateCrowd() });
@@ -1100,15 +1150,15 @@ export class MatchScene extends Phaser.Scene {
     const homeFlags = this.mood.home >= 0.5;
     for (const c of this.crowdBobs) {
       const pose = crowdPose(c.seat.r, c.side, this.crowdTick, this.mood, c.seat.along ?? -1);
-      const lift = POSE_LIFT[pose];
-      c.bob.setFrame(crowdFrameName(c.shirt, c.look, c.seat.view, POSE_FRAME[pose]));
+      const lift = poseLift(pose);
+      c.bob.setFrame(crowdFrameName(c.member, POSE_FRAME[pose]));
       c.bob.y = c.y - lift;
       if (c.flag) {
         // Furled until the home side scores; then flown, the fan on his feet.
         const waving = homeFlags || (this.mood.wave !== undefined && pose === 3);
         const frame = waving ? (this.crowdReduced ? 2 : 1 + ((this.crowdTick + Math.floor(c.seat.r * 7)) % 3)) : 0;
         c.flag.setFrame(flagFrameName(frame));
-        c.flag.y = c.flagY! - (waving ? Math.max(lift, POSE_LIFT[2]) : lift);
+        c.flag.y = c.flagY! - (waving ? Math.max(lift, poseLift(2)) : lift);
       }
     }
   }
@@ -1379,7 +1429,7 @@ export class MatchScene extends Phaser.Scene {
     title.className = 'nrl-mo-tray-title';
     const note = document.createElement('span');
     note.className = 'nrl-mo-tray-note';
-    note.textContent = 'One call a set · match keeps playing';
+    note.textContent = 'One call a set · match paused';
     // 41: a dot, whose ball (the title the checks read) and the tackle, kept apart so a new tackle never rebuilds the tiles.
     const tackle = document.createElement('span');
     tackle.className = 'nrl-mo-tray-tackle';
@@ -1489,7 +1539,7 @@ export class MatchScene extends Phaser.Scene {
     if (focused && !this.sheet && !this.finished) this.coachBtn?.focus({ preventScroll: true });
   }
 
-  /** Open or close the tray. The match does not pause for it. */
+  /** Keep the match paused through the call confirmation until the tray shuts. */
   protected toggleTray(open = !this.trayOpen()): void {
     if (!this.callsEl || !this.coachBtn) return;
     if (open && this.playback?.scrumDecision) {
@@ -1504,7 +1554,6 @@ export class MatchScene extends Phaser.Scene {
     this.callsEl.removeAttribute('data-changed');
     this.coachBtn.setAttribute('aria-expanded', String(open));
     this.overlay?.setTrayOpen?.(open);
-    // The match plays at ×1 at most while a call is chosen (#639).
     if (this.playback instanceof LivePlayback) this.playback.setCallsOpen(open);
     this.trayKey = '';
     this.trayPlaysKeyNow = '';
@@ -1671,10 +1720,9 @@ export class MatchScene extends Phaser.Scene {
     this.refreshCallChips();
   }
 
-  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball. */
+  /** His side's specials as tray tiles (specials.md): attack specials while his side has the ball, defending ones (Line him up) while it hasn't. */
   private specialButtons(pb: LivePlayback, side: 'home' | 'away', attacking: boolean): TrayButton[] {
-    if (!attacking) return [];
-    return pb.specialsOf(side).map((t) => ({
+    return pb.specialsOf(side).filter((t) => (SPECIALS_BY_ID[t.id].way === 'attack') === attacking).map((t) => ({
       call: 'special' as const,
       why: t.pending ? 'called' : t.why,
       special: { id: t.id, slot: t.slot, name: t.name, portrait: this.portraitOf(side, t.key), level: t.level, pending: t.pending },
@@ -1833,7 +1881,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── Restart kick selection ────────────────────────────────────────────────
-  private scuffleCard: HandbagsHandle | null = null;
+  private scuffleCard: BiffHandle | null = null;
 
   private refreshScuffle(): void {
     const pb = this.playback;
@@ -1842,10 +1890,10 @@ export class MatchScene extends Phaser.Scene {
     if (!prompt) return;
     pb.hold();
     this.toggleTray(false);
-    this.scuffleCard = showHandbags({
+    this.scuffleCard = showBiff({
       prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
       save:winner => pb.recordScuffle(winner),
-      whistle:() => initAudio().playSfx('whistle'),
+      club:getState(), sound:kind => initAudio().playSfx(kind),
       resume:() => { this.scuffleCard = null; pb.release(); },
     });
   }
@@ -2070,7 +2118,7 @@ export class MatchScene extends Phaser.Scene {
     this.buildToken++;
     bus.off('match:save-progress', this.saveProgress);
     this.scale.off('resize', this.onResize);
-    if (this.built) this.camController.destroy();
+    if (this.buildPhase !== 'waiting') this.camController.destroy();
     bus.off('match:finished', this.onFinished);
     this.offCrowd?.();
     this.offCrowd = null;

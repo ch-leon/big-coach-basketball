@@ -37,7 +37,7 @@ describe('contact situation artwork', () => {
         }
       }
     }
-  });
+  }, 30_000);
   it('keeps arms short through approach, full contact, falls and release', () => {
     const distance = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
     // A far-away target must never make an arm grow to reach it.

@@ -8,8 +8,35 @@ import { knobRegistry, type Overrides } from '../core/knobs';
 export const HOOPS = {
   /** The stat every contest is measured from: the spec's numbers are for two 60-rated players. */
   stat: { baseline: 60 },
-  /** How long a lab match runs (M1 has no clock: a number of possessions). */
-  match: { possessions: 20 },
+  /**
+   * The match (§2): how many quarters, and the safety net. Whoever holds the ball this
+   * many seconds after his side last won it must shoot, whatever the clocks and the
+   * weights say, so no set of knobs can make a possession that never ends.
+   */
+  match: { quarters: 4, possessionCap: 30 },
+  /** The clocks (§2), seconds. O1 decides `quarter`: 120 or 180. */
+  clock: {
+    quarter: 120,
+    shot: 12,
+    /** What an offensive rebound sets the shot clock to. */
+    shotAgain: 7,
+    /** In the last quarter a made basket stops the clock with this long or less to go. */
+    stopLast: 60,
+    /** The break between quarters, on no clock. */
+    interval: 3,
+  },
+  /** The tip-off (§2). The jump is each centre's Rebounding and height. */
+  tip: {
+    /** Points of the jump, %, per stat point of edge; it never passes `maxShare`. */
+    perPoint: 0.5,
+    maxShare: 85,
+    /** Seconds the ball is in the air before it is tapped, and how high it goes. */
+    toss: 0.9,
+    peak: 3.4,
+    /** The centres stand this far either side of it; the rest ring the circle this far out. */
+    gap: 0.6,
+    ring: 3.6,
+  },
   /** The court (spec §2). x runs along the length, y across; home attacks +x. */
   court: {
     length: 28,
@@ -35,6 +62,9 @@ export const HOOPS = {
     jog: 0.55,
     dribble: 0.6,
     guard: 0.85,
+    /** Getting up or down the court, when a man is more than `runFrom` metres from his spot. */
+    run: 0.85,
+    runFrom: 5,
     drive: 0.95,
     crash: 0.9,
     /** Two bodies closer than this are pushed apart. */
@@ -55,11 +85,11 @@ export const HOOPS = {
   height: { pointsPer5cm: 4, reference: 200 },
   /** The shot (§5.1). Open make %, by zone, for two 60s of equal height. */
   shot: {
-    rim: 62,
-    short: 44,
-    mid: 40,
-    three: 35,
-    corner: 37,
+    rim: 74,
+    short: 53,
+    mid: 48,
+    three: 40,
+    corner: 42,
     heave: 12,
     /** Points of make % per point of Shooting (Finish at the rim) from 60. */
     perSkill: 0.4,
@@ -73,6 +103,8 @@ export const HOOPS = {
     catchBonus: 3,
     dribblePenalty: 3,
     latePenalty: 5,
+    /** Late: released with less than this left on the shot clock (or in the quarter), s. */
+    lateUnder: 2,
     /** A shot within this long of the catch, with no drive, is catch-and-shoot. */
     catchWindow: 1.2,
     floor: 2,
@@ -86,12 +118,12 @@ export const HOOPS = {
     arcBase: 0.8,
     arcPerM: 0.18,
   },
-  /** The drive (§5.2). Outcome shares, %; M1 folds stripped, foul and charge into contained. */
+  /** The drive (§5.2). Outcome shares, %. Until M3 the foul on the defender is shown as contained. */
   drive: {
     blowBy: 22,
     contained: 53,
     pullUp: 10,
-    stripped: 6,
+    stripped: 4,
     foul: 7,
     charge: 2,
     /** Points of blow-by share per point of Drive over Perimeter defence (taken from contained). */
@@ -116,28 +148,97 @@ export const HOOPS = {
     kickBase: 55,
     kickPerPassing: 0.5,
   },
+  /**
+   * The ball-handling error (§2: travelling, a double dribble or a lost dribble, one
+   * turnover). Rolled as a drive starts: base %, less per point of Handling over 60.
+   */
+  handle: { error: 1.5, perHandling: 0.06 },
   /** The pass (§5.3). Completion % by length; failures split deflected / intercepted / thrown away. */
   pass: {
-    short: 97,
-    medium: 93,
-    long: 85,
+    short: 99,
+    medium: 98,
+    long: 95,
     shortM: 5,
     longM: 10,
     /** A defender this close to the line of the pass is in the lane. */
     laneM: 1,
-    lanePenalty: 8,
+    /** The men this close to either end are guarding it, not the lane. */
+    endM: 1.5,
+    lanePenalty: 4,
     /** An on-ball defender this close pressures the passer. */
     pressureM: 1.2,
-    pressurePenalty: 5,
+    pressurePenalty: 2,
     perPassing: 0.2,
+    /** Nobody within `clearM` of either man and nobody in the lane (an outlet, most inbounds): this %. */
+    clear: 99.5,
+    clearM: 2,
+    /** An inbound or an outlet: Man does not press the back court (M4's Press will), so it is nearly always caught, %. */
+    backCourt: 99,
     deflected: 50,
     intercepted: 35,
     thrownAway: 15,
+    /** A basket within this long of the catch, with no drive, is assisted, s. */
+    assistWithin: 2,
     /** Ball speed m/s and the arc in metres. */
     speed: 12,
     arc: 0.5,
-    /** A tipped pass (M1's stand-in for every failed pass) reaches its man this much later, s. */
-    tipDelay: 0.5,
+    /** A deflected pass is touched this far along its way (0 to 1) … */
+    touchFrom: 0.35,
+    touchTo: 0.85,
+    /** … and a thrown-away one flies at most this far past its man. */
+    overthrow: 6,
+  },
+  /** Steals (§5.7): reaching on the ball and jumping a passing lane. */
+  steal: {
+    /** At each look the handler takes, his man reaches this often, %, plus per point of Hoops IQ under 60. */
+    reachRate: 3,
+    reachPerIq: 0.1,
+    /** Only from this close, m. */
+    reachM: 1.2,
+    /** A reach wins the ball, or fouls (M3; until then a foul is a miss); per point of Perimeter defence over Handling. */
+    reachWin: 6,
+    reachFoul: 15,
+    reachPerPoint: 0.1,
+    /** How often a receiver's man jumps the lane, %, and how often that wins it. */
+    jumpRate: 3,
+    jumpWin: 18,
+    jumpPerPoint: 0.2,
+    /** After a miss he is out of the play this long, s: his man is open. */
+    outFor: 1.2,
+  },
+  /** A ball nobody has (§5.7): the first man there takes it; a near tie is one roll by Speed. */
+  loose: {
+    tie: 0.2,
+    /** How far a deflected ball bounces, m, and how long it takes. */
+    bounceMin: 1,
+    bounceMax: 3,
+    time: 0.6,
+    reach: 0.8,
+    gatherBy: 1.5,
+  },
+  /** The fast break (§5.9): after a steal, or a rebound that comes off long. */
+  fastBreak: {
+    /** A defensive rebound this far from the hoop is a long one, m. */
+    longM: 2.4,
+    /** With numbers, how often they run, %. */
+    push: 90,
+    /** Each man who lost the ball is caught flat this often, %, less per point of Speed over 60 … */
+    caught: 50,
+    perSpeed: 0.5,
+    /** … and then stands this long, s. */
+    caughtFor: 1,
+    /** A runner reaches the hoop within this of the ball, s; at most this many run. */
+    trail: 0.8,
+    runners: 3,
+    /** The pace of the ball, and of everyone else, as fractions of top speed. */
+    pace: 0.95,
+    chase: 1,
+    /** The lanes: runners this far either side of the hoop line, and the finish as a drive's. */
+    laneM: 3.5,
+    /** With a defender in the way and a runner open, he gives it up this often, %. */
+    dump: 65,
+    /** Not finished after this long, they pull it out and set up. */
+    giveUp: 5,
   },
   /** The rebound (§5.6). */
   rebound: {
@@ -182,12 +283,35 @@ export const HOOPS = {
     /** Passes the offence wants before a shot; below it shooting is scaled by `early`. */
     passesWanted: 2,
     early: 0.35,
-    /** A shot's appeal grows with expected points to this power. */
+    /** A shot's appeal grows with expected points to this power … */
     evPower: 3,
+    /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
+    rim: 1.45,
+    short: 0.75,
+    mid: 0.7,
+    three: 0.55,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
-    /** M1 has no shot clock: the handler shoots, late in the clock, after this long in the half court. */
-    forceShot: 10,
+    /** With this long or less on the shot clock (or in the quarter), he shoots. */
+    forceAt: 1.4,
+    /** Set down with nothing on, he looks again after this. */
+    again: 0.3,
+  },
+  /** The basket cut: off the ball, a man runs to the rim and is hit if he is open (§4). */
+  cut: {
+    /** At the start of a set and at each catch, one goes this often, %. */
+    chance: 45,
+    /** His man is caught watching the ball this often, %, plus per point of (Speed and Hoops IQ) over Perimeter defence … */
+    caught: 40,
+    perPoint: 0.5,
+    /** … and stands this long, s. */
+    lag: 0.8,
+    pace: 0.95,
+    /** He cuts to this far from the hoop, waits there this long, and clears out. */
+    toM: 1,
+    hold: 0.5,
+    /** How often the handler waits for a cut that is on its way, as a weight beside his other choices. */
+    wait: 1.5,
   },
   /**
    * The offence's spots in the half court, metres in from the attacked baseline and
@@ -218,6 +342,8 @@ export const HOOPS = {
   },
   /** Bringing it up. */
   bringUp: {
+    /** The ball handler's pace, as a fraction of his top speed. */
+    pace: 0.75,
     /** The half-court set starts when the handler is this close to his spot, or after `maxTime`. */
     arrive: 1.5,
     maxTime: 7,
@@ -240,18 +366,42 @@ export const HOOPS = {
     outAcross: 1.5,
     receiveDepth: 4,
     receiveAcross: -1.5,
+    /** After a whistle the ball goes to the sideline: the official has it there in this long. */
+    whistle: 1,
+    /** The sideline spot is never nearer a baseline than this, and this far out; the man meets it this far in. */
+    sideMin: 3,
+    sideOut: 0.6,
+    sideIn: 3.5,
+    /** Fetching the ball never takes longer than this. */
+    fetchBy: 4,
   },
-  /** Where the first possession starts: the offence spread up its back court, each defender a step goal-side. */
-  start: { depth: 6, step: 2, across: 3, markGap: 2 },
 };
 
 export type HoopsKnobs = typeof HOOPS;
 
 const registry = knobRegistry(HOOPS, { hint: 'docs/specs/basketball-tuning.md' });
 
-/** Problems with a set of overrides, one line each. */
-export const checkHoops = (over: Overrides): string[] => registry.check(over);
-/** Apply overrides; returns the way back. */
-export const applyHoops = (over: Overrides): (() => void) => registry.apply(over);
+/** The least a knob may be, where a smaller number would break the match rather than bend it. */
+export const KNOB_MIN: Readonly<Record<string, number>> = {
+  // Two sides of five who share no number.
+  'sheet.numberPool': 10,
+  'match.quarters': 1,
+  'match.possessionCap': 1,
+  'clock.quarter': 1,
+  'clock.shot': 1,
+  'clock.shotAgain': 1,
+};
+
+/** Problems with a set of overrides, one line each: unknown names, and values under a knob's least. */
+export const checkHoops = (over: Overrides): string[] => [
+  ...registry.check(over),
+  ...Object.entries(KNOB_MIN).flatMap(([path, min]) => (over[path] !== undefined && over[path]! < min ? [`${path}: at least ${min}`] : [])),
+];
+/** Apply overrides; returns the way back. Throws, changing nothing, when `checkHoops` finds a problem. */
+export const applyHoops = (over: Overrides): (() => void) => {
+  const errors = checkHoops(over);
+  if (errors.length) throw new Error(`Bad tuning:\n  ${errors.join('\n  ')}`);
+  return registry.apply(over);
+};
 /** Every knob and its current value. */
 export const listHoops = (): { path: string; value: number }[] => registry.list();

@@ -5,7 +5,7 @@
 // stats, stars, fitness and where he is in the side; sorted by position, rating, fitness or
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
-import { button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
+import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
 import { getState, type GameState, type Player, type PlayerStats, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { CAMP_WEEK } from '../../data/economySinks';
@@ -18,7 +18,8 @@ import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
 import { openRecruitScreen } from './recruit';
 import { fitnessPct, openPlayerPage, positionLabel, squadNumbers } from './player';
-import { contractActionView } from '../../systems/cap';
+import { capTotals, contractActionView } from '../../systems/cap';
+import { careerActionClock } from '../../core/season';
 import { contractsEndingSoon, endsInTag } from '../../systems/contracts';
 import { fmtMoney } from '../../utils/money';
 import { PLAYER_ID } from '../../systems/fixtures';
@@ -45,6 +46,11 @@ const SQUAD_TABS: readonly { id: SquadTab; label: string; title: string }[] = [
   { id: 'squad', label: 'Players', title: 'Your players: Cards or List' },
   { id: 'recruit', label: 'Recruit', title: 'Free agents' },
 ];
+
+/** The summary's wage line (#1647): the salary cap used, as Finance puts it. Wages never touch the cash. */
+export function squadCapText(used: number, cap: number): string {
+  return `cap used ${fmtMoney(used)} of ${fmtMoney(cap)}`;
+}
 
 /**
  * PLAYERS / RECRUIT: the segmented control at the left of the sheets' header row. Players
@@ -273,12 +279,13 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
       showSquadPoints(points, eligible.length);
       const fit = s.squad.filter((p) => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
       const out = s.squad.length - fit;
-      const wageBill = s.squad.reduce((sum, p) => sum + p.wage, 0);
+      // Wages sit on the salary cap, not the cash (as Finance says), so the line is the cap used (#1647).
+      const cap = capTotals(s.squad, s.capAccount, careerActionClock(s).season);
       summary.replaceChildren(`${s.squad.length} players · `,
         el('span', { class: 'nrl-pos', text: `${fit} fit` }),
         ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
-        ` · wages ${fmtMoney(wageBill)}/wk`);
-      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · wages ${fmtMoney(wageBill)}/wk`;
+        ` · ${squadCapText(cap.current, cap.cap)}`);
+      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
     }
 
     const players = pointsOnly ? eligible : s.squad;
@@ -500,5 +507,13 @@ html[data-text-size] .nrl-squad .nrl-squad-list { --nrl-squad-cols: 30px minmax(
 @media (max-width: 760px) {
   html[data-text-size] .nrl-squad-list > .nrl-row, html[data-text-size] .nrl-squad-group { column-gap: 3px; }
   html[data-text-size] .nrl-squad-group { letter-spacing: 0.04em; }
+}
+/* The rail makes the list narrower than the viewport. Keep fitness and availability inside the row. */
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-squad .nrl-squad-list {
+    --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 2rem 3.7rem repeat(4, 1.65rem) 3.4rem 2.5rem;
+  }
+  .nrl-squad-list > .nrl-row, .nrl-squad-group { gap: 3px; }
+  .nrl-squad-fit { gap: 3px; }
 }
 `;

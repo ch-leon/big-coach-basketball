@@ -12,7 +12,8 @@
 
 import { EXPANSION_COPY } from '../expansionCopy';
 import { academyClubUnlocked } from '../../core/rogueliteProfile';
-import { retryRogueliteProfile, saveIfChanged } from '../../core/save';
+import { getActiveSlot, retryRogueliteProfile, saveIfChanged } from '../../core/save';
+import { careerNamespace } from '../../core/storage/local';
 import { bus } from '../../core/events';
 import {
   getState, stateInstallation, type GameState, type SeasonRecord, type SeasonReview,
@@ -26,9 +27,11 @@ import { fmtMoney, seasonBooks } from './finance';
 import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistoryScreen, seasonEndToastKind } from './history';
 import { signedSupporters, supportersText } from '../../systems/supporters';
 import { championsSeriesInvitation } from '../../systems/championsSeries';
-import { titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
+import { LEAGUE_TITLE_REWARDS, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
+import { honourIcon, premiershipArtwork } from '../honoursArt';
+import { libraryReview } from './rogueliteLibraryReview';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
 
@@ -91,9 +94,12 @@ export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: 
 
 const tick = (met: boolean): string => (met ? '✓' : '✗');
 
-/** "6 awards in matches you watched · most: Jack Taufa (3)": awards are given at the full-time report. */
+/**
+ * "6 awards this season · most: Jack Taufa (3)". Every club match gives one, watched
+ * or simulated (#1647), so the count is the season's, not the matches watched.
+ */
 export function fmtPotmTotal(p: NonNullable<SeasonReview['potm']>): string {
-  return `${p.total} award${p.total === 1 ? '' : 's'} in matches you watched${p.best ? ` · most: ${p.best.name} (${p.best.count})` : ''}`;
+  return `${p.total} award${p.total === 1 ? '' : 's'} this season${p.best ? ` · most: ${p.best.name} (${p.best.count})` : ''}`;
 }
 
 /** The money line is a warning only when the season closed in debt, not whenever more went out than came in. */
@@ -149,7 +155,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
 
   // The finish banner: the big finish, how the season ended, History and the one primary beside it.
   const pos = entry.ladderPosition > 0 ? ordinal(entry.ladderPosition) : 'unranked';
-  const minor = entry.league ? entry.league.minorPremierId === getState().clubId : entry.ladderPosition === 1;
+  const minor = entry.league ? entry.league.minorPremierId === state.clubId : entry.ladderPosition === 1;
   const ended = entry.premiership ? 'Premiership won!' : fmtFinalsOutcome(entry);
   const what = el('div', { class: 'nrl-review-what' },
     el('span', { class: 'nrl-review-kicker', text: `Season ${entry.season} review` }),
@@ -158,12 +164,31 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     el('span', { class: 'nrl-review-place', text: minor ? 'Minor premiers · 1st on the regular-season ladder' : `${pos} on the regular-season ladder`,
       attrs: minor ? { 'data-season-honour': 'minor-premiership' } : {} }),
     ...(choosing ? [el('span', { class: 'nrl-review-place', attrs: { 'data-review-career-next': '' }, text: decision })] : []));
+  const medals = [
+    ...(entry.premiership ? [honourIcon(premiershipArtwork(state, entry.league?.leagueId))] : []),
+    ...(minor ? [honourIcon('shield')] : []),
+  ];
   const head = el('div', { class: `nrl-review-head${entry.premiership ? ' nrl-review-premiers' : ''}` },
+    ...(medals.length ? [el('div', { class: 'nrl-review-medals', attrs: { 'aria-hidden': 'true' } }, ...medals)] : []),
     what,
     el('div', { class: 'nrl-review-tools' }, history, ...(opts.back ? [] : [done])));
   // Two columns on a landscape phone: how the club did, then the club around it.
   const season = el('div', { class: 'nrl-review-col' });
   const club = el('div', { class: 'nrl-review-col' });
+  // Both rewards share one profile write. Either retry can change both verdicts.
+  const slot = getActiveSlot();
+  const namespace = careerNamespace();
+  let showAcademyAward: (() => void) | undefined;
+  const retryAwards = (): void => {
+    if (stateInstallation() !== installation || slot !== getActiveSlot() || namespace !== careerNamespace()) return;
+    // An identical saved career already retries profile writes without changing its revision.
+    saveIfChanged(getState(), true);
+    if (!library) retryRogueliteProfile();
+    library?.refresh(true);
+    showAcademyAward?.();
+  };
+  const library = libraryReview(entry, retryAwards);
+  if (library) club.append(library.node);
   const record = fmtRecord(entry);
   if (record) season.append(line('Season record', record));
   if (entry.league) season.append(line('Format', `${entry.league.regularRounds} regular rounds · ${entry.league.fieldSize} clubs · ${entry.league.finalsSize ? `Top ${entry.league.finalsSize} finals` : 'No finals'} · ${entry.league.slotCount} weeks`));
@@ -189,25 +214,23 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     if (prize) club.append(line('League title prize',
       `+${fmtMoney(prize.amount)}${prize.reason === 'repeat-title' ? ' · repeat title (25%)' : prize.reason === 'lower-title' ? ' · below a title already won (50%)' : ''}`));
   }
-  for (const reward of titleRewardsEarnedIn(getState(), entry.season)) {
-    const row = line('Title reward', `${reward.name}. ${reward.earned}`);
+  for (const reward of titleRewardsEarnedIn(state, entry.season)) {
+    const art = reward === LEAGUE_TITLE_REWARDS[0] ? gearIcon('scrumCap')
+      : honourIcon(reward === LEAGUE_TITLE_REWARDS[1] ? 'pennant' : 'lid');
+    const row = line('Title reward', [el('span', { class: 'nrl-review-reward' }, art, `${reward.name}. ${reward.earned}`)]);
     row.setAttribute('data-nrl-title-reward-earned', '');
     club.append(row);
   }
-  if (getState().clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
+  if (state.clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
     const laces = gearDef('goldLaces');
-    club.append(line('Minor premiership reward', [gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`]));
+    club.append(line('Minor premiership reward', [el('span', { class: 'nrl-review-reward' },
+      gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`)]));
   }
   if (r.academy) {
     const academy = r.academy;
     const verdict = el('span', { attrs: { 'data-academy-review-verdict': '', role: 'status' } });
-    const retry = button('Retry unlock', () => {
-      if (stateInstallation() !== installation) return;
-      saveIfChanged(getState(), true);
-      retryRogueliteProfile();
-      showAcademyAward();
-    }, { class: 'nrl-btn-outline' });
-    const showAcademyAward = (): void => {
+    const retry = button('Retry unlock', retryAwards, { class: 'nrl-btn-outline' });
+    showAcademyAward = (): void => {
       const unlocked = academyClubUnlocked();
       verdict.textContent = academy.met ? unlocked ? 'Academy Club unlocked for new roguelite careers.'
         : 'Goal met. Save the unlock to make Academy Club available.' : 'Academy Club goal missed this season.';

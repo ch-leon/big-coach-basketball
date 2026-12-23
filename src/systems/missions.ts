@@ -100,7 +100,9 @@ export type MissionRewardPreview =
    * count reaches with the supporters' club's Snags for it. `gear` is Nan's Scarf
    * while the club doesn't own it (#1013), otherwise null.
    */
-  | ({ kind: 'supporters'; gear: GearId | null } & SupporterGain);
+  | ({ kind: 'supporters'; gear: GearId | null } & SupporterGain)
+  /** Kev's Specialist Session (#1583): the item it brings home, which lends a trait in a match. */
+  | { kind: 'gear'; gearId: GearId };
 
 /** What `amount` supporters do to the club now, by Stage 2's rules: the count capped at the top, any milestone reached, its gift. */
 export interface SupporterGain {
@@ -310,7 +312,8 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
     const gain = supporterGain(state, mission.reward.amount);
     reward = { kind: 'supporters', amount: gain.amount, supportersBefore: gain.supportersBefore, supportersAfter: gain.supportersAfter,
       milestones: gain.milestones, gift: gain.gift, gear: missionGearOnOffer(state, missionId) };
-  } else if (mission.reward.kind === 'recruit')
+  } else if (mission.reward.kind === 'gear') reward = { kind: 'gear', gearId: mission.reward.gearId };
+  else if (mission.reward.kind === 'recruit')
     reward = { kind: 'recruit', group: ask!, rating: { target: Math.round(poolTarget(state)), ...freeAgentRange(poolTarget(state)) }, maxAge: bushBusMaxAge(state) };
   else {
     // The sponsor the offer is for; an offer with no sponsor in its reason can't be one the game posted.
@@ -478,6 +481,14 @@ export function settleMissions(state: GameState): MissionReturn {
     const scarfed = out.missionId === 'showAndTell' ? grantGear(lifted, 'nansScarf', 'showAndTell').state : lifted;
     return { state: { ...scarfed, clubLoop: { ...scarfed.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } }, returned: receipt };
   }
+  if (mission.reward.kind === 'gear') {
+    // Kev's Specialist Session (#1583): the item goes in the kit bag, unworn, in this same change. A club owns one of
+    // each, so a second trip (an offer that was open when the boots arrived some other way) brings nothing twice.
+    const { gearId } = mission.reward;
+    const receipt: MissionReceipt = { ...back, reward: { kind: 'gear', gearId } };
+    const granted = grantGear(state, gearId, gearDef(gearId).source).state;
+    return { state: { ...granted, clubLoop: { ...granted.clubLoop, missions: { ...m, out: null, log: [...m.log, receipt] } } }, returned: receipt };
+  }
   const amount = mission.reward.amount;
   const receipt: MissionReceipt = { ...back, reward: { kind: 'cash', amount } };
   // Booked once, as income on this season's books (`mission: roundabout` falls on the Other line).
@@ -531,12 +542,14 @@ const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) 
     + `who just kept getting on the bus. He's on the Recruit list.`,
   longLunch: (player, reward) => `${player} is back from lunch with a doggy bag and a new nickname. ${reward}`,
   showAndTell: (player, reward) => `${player} is back from the school. He signed a pile of lunchboxes and lost a handball contest to a Year 2. ${reward}`,
+  kevSession: (player, reward) => `${player} is back from Kev's session with a sore instep and ${reward}. Kev says they're the last pair he'll ever make. He said that about the last pair.`,
 };
 const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>> = {
   roundabout: player => `${player} is back before the ribbon's cut. The council keeps its fee and its sausage roll.`,
   bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Electrolytes stay spent.`,
   longLunch: player => `${player} left before the mains. No progress, the Snags stay spent, and that sponsor won't book lunch twice.`,
   showAndTell: player => `${player} left before the bell. No new supporters, and the Snags stay spent.`,
+  kevSession: player => `${player} left Kev's session at the first drop kick. No boots, and the Snags stay spent. Kev kept the pair.`,
 };
 
 /** What Show and Tell did, as its return line says it: "+90 supporters." */
@@ -545,7 +558,7 @@ function supportersRewardText(amount: number): string {
 }
 
 /** The gear a mission can bring home (Stage 4): Show and Tell, Nan's Scarf (#1013). */
-const MISSION_GEAR: Readonly<Partial<Record<MissionId, GearId>>> = { showAndTell: 'nansScarf' };
+const MISSION_GEAR: Readonly<Partial<Record<MissionId, GearId>>> = { showAndTell: 'nansScarf', kevSession: 'kevsLastPair' };
 
 /** The gear a mission sent now would bring home: its item while the club doesn't own it, otherwise null. */
 export function missionGearOnOffer(state: Pick<GameState, 'clubLoop'>, missionId: MissionId): GearId | null {
@@ -589,6 +602,7 @@ export function missionReturnText(receipt: MissionReceipt, state?: Pick<GameStat
   if (r?.kind === 'cash') reward = fmtMoney(r.amount);
   else if (r?.kind === 'sponsorProgress') reward = lunchRewardText(r, state);
   else if (r?.kind === 'supporters') reward = supportersRewardText(r.amount);
+  else if (r?.kind === 'gear') reward = gearDef(r.gearId).name;
   else if (r?.kind === 'recruit') {
     const found = [...(state?.freeAgents ?? []), ...(state?.squad ?? [])].find(p => p.id === r.playerId);
     reward = `${found ? GROUP_ONE[POSITION_GROUPS[found.position]] : 'a recruit'} called ${r.playerName}`;

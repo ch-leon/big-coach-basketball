@@ -27,6 +27,7 @@ import { NINES, fullMatch, type MatchLength } from '../league/rules';
 import { DEFAULT_TACTICS } from '../league/presets';
 import { GOAL_LINE_STAND, STAND_OUTCOMES, type StandOutcome } from '../league/goalLineStand';
 import { applyTuning, BALANCE_FIXTURE } from '../league/tuning';
+import type { ScuffleRecord } from '../league/scuffle';
 import type { TapOrigin } from '../league/touch';
 import { labSheet, starTraits } from '../lab/sheets';
 import { breakCover } from '../view/lineBreak';
@@ -209,6 +210,7 @@ export const COUNTS = [
   'scrambles', 'heldUp', 'heldUpMatches', 'trySavers', 'coverMisses', 'dummyPasses', 'dummyBites', 'dummyBreaks', 'dummyTries',
   'lapses', 'lapsesCaught', 'lapseBreaks', 'lapseTries',
   'scrumsKnockOn', 'scrumsForwardPass', 'scrumRetains', 'scrumSteals', 'elapsedSeconds',
+  'specials', 'specialsCameOff',
 ] as const;
 export type CountKey = (typeof COUNTS)[number];
 
@@ -452,8 +454,8 @@ const KICK_TRY_TICKS = 240;
 const DUMMY_BREAK_TICKS = 40;
 const DUMMY_TRY_TICKS = 80;
 
-/** What ends the play a ball-watching lapse was caught in (#1203): a tackle, a turnover, a kick or a stoppage. */
-const LAPSE_PLAY_ENDS: ReadonlySet<string> = new Set([
+/** What ends a kick return or a play with a ball-watching lapse (#1203): a tackle, a turnover, a kick or a stoppage. */
+const PLAY_ENDS: ReadonlySet<string> = new Set([
   'tackle', 'big-hit', 'held-up', 'error', 'drop', 'intercept', 'strip', 'kick', 'touch', 'dead-ball', 'on-full', 'penalty',
   'handover', 'set-start', 'scrum', 'half-time', 'full-time', 'golden-point', 'lapse',
 ]);
@@ -469,7 +471,7 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   let dummy: { side: string; slot: number; tick: number; broke: boolean; scored: boolean } | null = null;
   // A man caught ball-watching (#1203): the attack's line break or try in the same play, before the next tackle or stoppage.
   let lapse: { attack: Side; broke: boolean } | null = null;
-  let grubber: { side: string; tick: number; ours: boolean } | null = null;
+  let grubber: { side: string; tick: number; ours: boolean; returned?: boolean } | null = null;
   const closeGrubber = (kind: 'grubberTries' | 'grubberRepeats' | 'grubberDropouts' | 'grubberTurnovers'): void => {
     if (!grubber) return;
     if (!side || grubber.side === side) counts[kind]++;
@@ -480,7 +482,12 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
   const ignored = { ...counts };
   for (const [index, e] of es.entries()) {
     const c = !side || e.side === side ? counts : ignored;
-    if (lapse && LAPSE_PLAY_ENDS.has(e.kind)) lapse = null;
+    if (grubber?.returned && e.kind !== 'dead-ball' && PLAY_ENDS.has(e.kind)) {
+      const next = es[index + 1];
+      // A completed wrap and its in-goal ruling are emitted together.
+      if (next?.tick !== e.tick || next.kind !== 'dead-ball' || next.detail !== 'held') closeGrubber('grubberTurnovers');
+    }
+    if (lapse && PLAY_ENDS.has(e.kind)) lapse = null;
     switch (e.kind) {
       case 'lapse':
         if (e.detail === 'caught') {
@@ -544,6 +551,15 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
       case 'coach-call':
         c.coachCalls++;
         break;
+      // Specials (specials.md): each that fired (its card), however it was called, and each that came off.
+      case 'special':
+      case 'signature-play':
+        c.specials++;
+        break;
+      case 'special-success':
+      case 'signature-success':
+        c.specialsCameOff++;
+        break;
       case 'call-paid':
         c.callsPaid++;
         break;
@@ -573,16 +589,13 @@ export function countEvents(es: readonly SimEvent[], side?: Side): Record<CountK
         if (e.detail === 'scramble') c.scrambles++;
         if (grubber && e.side) {
           if (e.side === grubber.side) grubber.ours = true;
-          // The defending race winner can ground it on this same tick.
-          else {
-            const next = es[index + 1];
-            if (next?.tick !== e.tick || next.kind !== 'dead-ball' || next.detail !== 'drop-out') closeGrubber('grubberTurnovers');
-          }
+          // Wait for the first tackle, which may force a drop-out in-goal.
+          else grubber.returned = true;
         }
         break;
       case 'dead-ball':
         c.deadBalls++;
-        if (grubber) closeGrubber(e.detail === 'drop-out' ? 'grubberDropouts' : 'grubberTurnovers');
+        if (grubber) closeGrubber(e.detail === 'drop-out' || e.detail === 'held' ? 'grubberDropouts' : 'grubberTurnovers');
         break;
       case 'try':
         c.tries++;
@@ -761,6 +774,7 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
   const t0 = Date.now();
   const stretch = cell.scenario.minutes ?? planMinutes;
   const restore = applyTuning(cell.variant.tuning ?? {});
+  const fightsOff = cell.variant.tuning?.['scuffle.on'] === 0;
   try {
     const length: MatchLength = stretch ? { halves: 1, halfMinutes: stretch } : fullMatch();
     const minutes = length.halves * length.halfMinutes;
@@ -829,7 +843,9 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
       const planDone = planRules.map(() => false);
       const simEdge = edge && flip ? { ...edge, side: flipSide(edge.side) } : edge;
       const ruleSides = (cell.scenario.breakRule ?? []).map(onSim);
-      const sim = new BalanceSim(homeSheet, awaySheet, seed, { energy: legsAt, length, ...(cell.scenario.weather ? { weather: cell.scenario.weather } : {}), ...(rules ? { calls: callList } : {}), ...(aiSides.length ? { aiCoach: aiSides } : {}), ...(cell.scenario.finals ? { goldenPoint: true } : {}), ...(planRules.length ? { plans: planList } : {}), ...(ruleSides.length ? { breakRuleSides: ruleSides } : {}), ...(simEdge ? { difficultyEdge: simEdge } : {}) }, {
+      // BIFF is on as a career's matchday plays it (#329), a fresh record each match; `scuffle.on: 0` turns it off, as in the lab.
+      const scuffles: ScuffleRecord | undefined = fightsOff ? undefined : { mode: 'occasional' };
+      const sim = new BalanceSim(homeSheet, awaySheet, seed, { energy: legsAt, length, ...(scuffles ? { scuffles } : {}), ...(cell.scenario.weather ? { weather: cell.scenario.weather } : {}), ...(rules ? { calls: callList } : {}), ...(aiSides.length ? { aiCoach: aiSides } : {}), ...(cell.scenario.finals ? { goldenPoint: true } : {}), ...(planRules.length ? { plans: planList } : {}), ...(ruleSides.length ? { breakRuleSides: ruleSides } : {}), ...(simEdge ? { difficultyEdge: simEdge } : {}) }, {
         home: cell.scenario[flip ? 'away' : 'home'].fit,
         away: cell.scenario[flip ? 'home' : 'away'].fit,
       });

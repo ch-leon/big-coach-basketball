@@ -28,7 +28,7 @@ describe('line breaks in the live sim', () => {
       const seen = play(seed);
       let open = false;
       for (const { e, snap } of seen) {
-        if (e.kind === 'tackle' || e.kind === 'big-hit' || e.kind === 'set-start' || e.kind === 'try' || e.kind === 'kick' || e.kind === 'scrum-win') open = false;
+        if (e.kind === 'tackle' || e.kind === 'big-hit' || e.kind === 'held-up' || e.kind === 'set-start' || e.kind === 'try' || e.kind === 'kick' || e.kind === 'scrum-win') open = false;
         if (e.kind !== 'line-break') continue;
         n++;
         expect(open).toBe(false); // not twice in one stretch

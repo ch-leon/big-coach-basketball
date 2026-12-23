@@ -391,7 +391,7 @@ current approved contracts when implementing; older audit tables are not current
 
 ## 11. Delivery slices and acceptance
 
-Deliver as focused issues/PRs under #323, with the existing different-tool checker,
+Deliver as focused issues/PRs under #323, with independent review under [AGENTS.md](../../AGENTS.md#development-process),
 CI/WebKit, QA and phone playtest process. The sequence below was proposed in this
 revision and mapped to the tickets in the 17 November execution update above.
 No delivery dates or owners are invented.

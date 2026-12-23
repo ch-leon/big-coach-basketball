@@ -88,7 +88,7 @@ describe('the club loop deck after sponsors', () => {
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);
     }
     expect(weekly).toHaveLength(19);
-  });
+  }, 30_000);
 
   it('a Card Week career draws all three at the same rate as before', async () => {
     const { s } = await career(42);
@@ -122,7 +122,7 @@ describe('the club loop deck after sponsors', () => {
       expect(drawn.get(id)! / draws).toBeLessThan(share * 1.2);
     }
     expect(SIGNED.map(id => [cardById(id)!.weight, cardById(id)!.cooldown])).toEqual([[10, 20], [7, 20], [6, 30]]);
-  });
+  }, 60_000);
 });
 
 describe('a sponsor card already waiting', () => {

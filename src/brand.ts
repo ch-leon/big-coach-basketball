@@ -39,12 +39,8 @@ export interface Brand {
     text: string;
     /** The installed app's chrome (manifest theme_color/background_color) and the icon's field. */
     app: string;
-    /** The rugby ball on the icon. */
-    iconBall: string;
   };
   logo: BrandLogo;
-  /** Up to three letters drawn on the icon's ball; '' draws today's seam and laces. */
-  iconLetters: string;
   /** The front of an exported save's file name. Never a storage key. */
   exportSlug: string;
   /** Where a player asks for help, once there is somewhere. */
@@ -69,13 +65,11 @@ export const BRAND: Brand = {
     onPrimary: COLOR_TOKENS.onAccent,
     text: COLOR_TOKENS.text,
     // The installed app is ink, the title's and the loading screen's field (SuperCOOKED
-    // §2), so the launcher's colour runs on into the first frame (#622). The theme has
-    // no token for the ball's leather, so that one is the brand's own.
+    // §2), so the launcher's colour runs on into the first frame (#622). The icon's art
+    // (src/art/appIcon.png) sits on it.
     app: COLOR_TOKENS.ink,
-    iconBall: '#e8e4d8',
   },
   logo: { kind: 'text' }, // the wordmark is text: BIG in white, COACH in the accent (ui/parts.ts wordmark)
-  iconLetters: '', // DECISION (Leon): game name
   exportSlug: 'big-coach',
   supportUrl: undefined,
   disclaimer: 'Not affiliated with or endorsed by the NRL, its clubs or players.',

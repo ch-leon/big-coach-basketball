@@ -6,8 +6,11 @@
 
 import type { Fixture, GameState, Player, Position, RivalClub, WeatherKind } from '../core/state';
 import { overallRating } from '../data/player';
+import { REP_MAX, REP_MIN } from '../data/reputation';
 import { ON_FIELD, SEASON_ROUNDS } from '../config';
 import { leagueSeasonView, leagueClubResults, nextSeasonFixture, type LeagueReadState } from './leagueSeasonView';
+
+export { REP_MAX, REP_MIN };
 
 // ── Rival strength band ──────────────────────────────────────────────────────
 
@@ -36,8 +39,6 @@ export function strengthChanges(
 
 // ── Reputation tuning ────────────────────────────────────────────────────────
 
-export const REP_MIN = 1;
-export const REP_MAX = 100;
 /** Baseline reputation decays toward. */
 export const REP_BASELINE = 30;
 /** Fraction of the gap to the baseline lost each season. */

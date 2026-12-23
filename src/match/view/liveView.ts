@@ -17,7 +17,7 @@ import { advanceContactAnimation, heldUpCarrier, type ContactAnimation } from '.
 import { flightPlayer, passSpriteOffset } from './handling';
 import { screenPlayerFacing } from './screenFacing';
 import { contactLayout, type ContactLayout, type ContactPoint } from './contactLayout';
-import { highCatch } from './bombContest';
+import { highCatch, type HighCatchLift } from './bombContest';
 import { aerialBallPoint, BALL_CENTRE_Y, LIFT_PX_PER_M, plantWeight } from './aerialBall';
 
 export interface ActorView {
@@ -55,8 +55,10 @@ export interface BallView {
 export interface ViewSurface {
   players: Record<Side, readonly ActorView[]>;
   ball: BallView;
-  /** Optional adjustment to the last few screen pixels between a high kick and a different-sized actor. */
+  /** Optional screen-space adjustment for the final approach of a kick into the hands. */
   approachKick?(point: Vec, aboveHands: Vec, progress: number): Vec;
+  /** Height of the catch animation above the actor's ground position. */
+  highCatchLift?: HighCatchLift;
   fieldToWorld(fx: number, fy: number): { x: number; y: number };
   /** Bodies were put somewhere new in one tick (a half's restart): the camera goes with them instead of panning. */
   cut?(): void;
@@ -133,8 +135,8 @@ export class LiveView {
     let placed = 0;
     const heldUp = this.s.contact && heldUpCarrier(cur, heldTicks);
     if (heldUp) cur = { ...cur, ball: { x: heldUp.x, y: heldUp.y, lift: 0, holder: cur.contact!.carrier } };
-    const ctx = pictureContext(cur, prev);
-    const beforeCatch = prev === cur ? ctx.highCatch : highCatch(prev);
+    const ctx = pictureContext(cur, prev, this.s.highCatchLift);
+    const beforeCatch = prev === cur ? ctx.highCatch : highCatch(prev, this.s.highCatchLift);
     const consecutive = prev.tick + 1 === cur.tick;
     const toHand = aerialBallPoint(this.s, this.screenDir, cur, prev, ctx.highCatch, ctx);
     const fromHand = consecutive && !prev.ball.holder ? aerialBallPoint(this.s, this.screenDir, prev, prev, beforeCatch) : undefined;

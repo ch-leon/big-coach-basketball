@@ -140,28 +140,51 @@ export const SHADOW_LENGTH: Record<Lighting, number> = { day: 0.45, dusk: 0.9, n
 /** A player's height (px, feet to crown) for casting his shadow. */
 const PLAYER_SHADOW_H = 34;
 
+/** The floodlights fill in the cast shadow and soften its perimeter. */
+const PLAYER_CAST: Record<Lighting, { opacity: number; penumbra: number }> = {
+  day: { opacity: 0.72, penumbra: 0.34 },
+  dusk: { opacity: 0.76, penumbra: 0.46 },
+  night: { opacity: 0.58, penumbra: 0.58 },
+};
+
+/** Discrete alpha steps keep a soft boundary readable in a pixel texture. */
+function shadowCoverage(distance: number, penumbra: number): number {
+  const coverage = Math.max(0, Math.min(1, (1.1 - distance) / penumbra));
+  return Math.round(coverage * 4) / 4;
+}
+
 /**
- * A player's shadow, skewed along the light: a squashed foot ellipse and a tapering
- * body streak running to the head's shadow. The feet sit at the centre of the
- * buffer, so it is placed at the feet like the round dot it replaces.
+ * A tight contact patch under the feet and a cast silhouette along the ground.
+ * Both share one centred texture, placed at the player's ground position.
  */
-export function drawPlayerShadow(lighting: Lighting, alpha = 0.28): PixelBuffer {
+export function drawPlayerShadow(lighting: Lighting, alpha = 0.36): PixelBuffer {
   const len = PLAYER_SHADOW_H * SHADOW_LENGTH[lighting];
   const ex = len * LIGHT_DX;
   const ey = len * LIGHT_DY;
   const halfW = Math.ceil(ex) + 8;
   const halfH = Math.ceil(ey) + 5;
   const b = new PixelBuffer(halfW * 2, halfH * 2);
+  // Double y to measure along and across the light in ground space.
+  const reach = Math.hypot(ex, ey * 2);
+  const ux = ex / reach;
+  const uy = ey * 2 / reach;
+  const { opacity, penumbra } = PLAYER_CAST[lighting];
   for (let y = 0; y < b.h; y++) {
     for (let x = 0; x < b.w; x++) {
-      // Ground space: y doubled, so a circle there is the 2:1 ellipse on screen.
       const px = x + 0.5 - halfW;
       const py = (y + 0.5 - halfH) * 2;
-      const sx = ex;
-      const sy = ey * 2;
-      const t = Math.max(0, Math.min(1, (px * sx + py * sy) / (sx * sx + sy * sy)));
-      const r = 5.6 - 2.8 * t;
-      if (Math.hypot(px - sx * t, py - sy * t) <= r) b.set(x, y, 0x000000, alpha);
+      const along = (px * ux + py * uy) / reach;
+      const across = py * ux - px * uy;
+
+      // The legs merge into the contact patch, the shoulders widen the middle,
+      // and a small offset at the head breaks the symmetry of the silhouette.
+      const legs = Math.hypot((along - 0.27) / 0.36, (across + 0.4) / 3.2);
+      const body = Math.hypot((along - 0.62) / 0.26, across / 4.6);
+      const head = Math.hypot((along - 0.89) / 0.15, (across - 0.65) / 2.8);
+      const cast = opacity * shadowCoverage(Math.min(legs, body, head), penumbra);
+      const contact = shadowCoverage(Math.hypot(px / 6.2, py / 3.9), 0.24);
+      const coverage = Math.max(contact, cast);
+      if (coverage > 0) b.set(x, y, 0x000000, alpha * coverage);
     }
   }
   return b;

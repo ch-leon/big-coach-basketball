@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNewGame, getState, loadState, type GameState } from '../../../src/core/state';
+import { createNewGame, getState, loadState, setState, type GameState } from '../../../src/core/state';
 import { previewLeagueEntry, type LeagueEntryPreview } from '../../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../../src/systems/leagueEntryCommit';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openLeagueSelection } from '../../../src/ui/screens/leagueSelection';
 import { competitions, progress } from '../../data/leagueCareerFixtures';
-import { stubDocument, type StubNode } from '../stubDom';
+import { stubDocument, StubNode } from '../stubDom';
 
 // Exercise the dialog's actual DOM and events with independently controlled
 // quotes and commit outcomes. The entry engine and store own their own tests.
@@ -88,10 +88,39 @@ beforeEach(() => {
 afterEach(() => {
   closeModal();
   closeScreen();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('League selection dialog', () => {
+  it('opens a dismissible annual loading shell and skips the preview when it closes', () => {
+    vi.useFakeTimers();
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    const career = state.competitions!;
+    state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } } };
+    loadState(state);
+
+    const release = vi.fn();
+    const onOpen = vi.fn(() => release);
+    const cancelled = openLeagueSelection({ onOpen }) as unknown as StubNode;
+    expect(part(cancelled, 'selection-status').textContent).toBe('Loading league options…');
+    expect(part(cancelled, 'selection')).toBeNull();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+    closeModal();
+    frames.splice(0).forEach(frame => frame());
+    vi.runOnlyPendingTimers();
+    expect(preview).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(1);
+
+    const ready = open();
+    frames.splice(0).forEach(frame => frame());
+    vi.runOnlyPendingTimers();
+    expect(part(ready, 'selection')).toBeTruthy();
+    expect(choice(ready, local.leagueId).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('shows the field, saved calendar, cap and all signed seasons for the current preview', () => {
     const dialog = open();
     const detail = part(dialog, 'detail');
@@ -246,6 +275,30 @@ describe('League selection dialog', () => {
     expect(onConfirmed).toHaveBeenCalledWith(state);
   });
 
+  it('returns to the grounds control when the contract warning replaces League selection', () => {
+    local = { ...local, phase: 'next-season-choice', targetSeason: 2 };
+    const career = state.competitions!;
+    state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } },
+      squad: state.squad.map(p => ({ ...p, deal: { salary: 1_000, startSeason: 1, endSeason: 1 } })) };
+    loadState(state);
+    vi.stubGlobal('HTMLElement', StubNode);
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    let focused: StubNode | null = null;
+    Object.defineProperty(document, 'activeElement', { get: () => focused });
+    const focus = vi.spyOn(StubNode.prototype, 'focus').mockImplementation(function (this: StubNode) { focused = this; });
+    try {
+      opener.focus();
+      const accept = part(open(), 'confirm');
+      accept.focus();
+      accept.click();
+      expect(accept.isConnected).toBe(false);
+      expect(document.activeElement === document.querySelector('[data-contract-expiry-review]')).toBe(true);
+      closeModal();
+      expect(document.activeElement === opener).toBe(true);
+    } finally { focus.mockRestore(); }
+  });
+
   it('pauses a two-player rollover for contract review and recounts the remaining expiring deals', () => {
     local = { ...local, phase: 'next-season-choice', targetSeason: 2 };
     const career = state.competitions!;
@@ -275,6 +328,8 @@ describe('League selection dialog', () => {
     expect(confirm).not.toHaveBeenCalled();
 
     confirm.mockReturnValue({ ok: true, state: { ...getState(), season: 2 } });
+    // A reloaded career has no kept choice (#1644), so the warning asks again, recounted.
+    loadState({ ...getState() });
     part(open(), 'confirm').click();
     const updated = body.querySelector('[data-contract-expiry]')!;
     expect(updated.getAttribute('aria-label')).toBe('10 of 13 players will leave');
@@ -284,6 +339,112 @@ describe('League selection dialog', () => {
     continueAnyway.click();
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledWith({ leagueId: local.leagueId, previewKey: local.previewKey });
+  });
+
+  describe('Review contracts from the leaving-players warning keeps the league choice (#1644)', () => {
+    let expiring: GameState['squad'][number];
+    beforeEach(() => {
+      local = { ...local, phase: 'next-season-choice', targetSeason: 2 };
+      championship = { ...championship, eligible: true, phase: 'next-season-choice', targetSeason: 2 };
+      const career = state.competitions!;
+      state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } },
+        squad: state.squad.slice(0, 13).map((p, i) => ({ ...p, deal: { salary: 1_000, startSeason: 1, endSeason: i < 10 ? 2 : 1 } })) };
+      loadState(state);
+      expiring = state.squad[10]!;
+    });
+    const body = (): StubNode => document.body as unknown as StubNode;
+    const reviewFromWarning = (): void => {
+      const dialog = open();
+      choice(dialog, championship.leagueId).click();
+      part(dialog, 'confirm').click();
+      const warning = body().querySelector('[data-contract-expiry]')!;
+      expect(warning.getAttribute('aria-label')).toBe('3 of 13 players will leave');
+      warning.querySelector('[data-contract-expiry-review]')!.click();
+      expect(body().querySelector('[data-nrl-league-selection]')).toBeNull();
+      body().querySelector(`[data-contract-renew="${expiring.id}"]`)!.click();
+      expect(confirm).not.toHaveBeenCalled();
+    };
+
+    it.each(['dismiss', 'review', 'confirm'] as const)('releases the backdrop hold after using %s on the warning', action => {
+      const releases: ReturnType<typeof vi.fn>[] = [];
+      const onOpen = vi.fn(() => {
+        const release = vi.fn();
+        releases.push(release);
+        return release;
+      });
+      const onConfirmed = vi.fn();
+      const held = (): number => releases.filter(release => !release.mock.calls.length).length;
+      const dialog = openLeagueSelection({ onOpen, onConfirmed }) as unknown as StubNode;
+      expect(held()).toBe(1);
+
+      part(dialog, 'confirm').click();
+      const warning = body().querySelector('[data-contract-expiry]')!;
+      expect(dialog.isConnected).toBe(false);
+      expect(warning.isConnected).toBe(true);
+      expect(held()).toBe(1);
+
+      if (action === 'dismiss') closeModal();
+      else if (action === 'review') warning.querySelector('[data-contract-expiry-review]')!.click();
+      else {
+        confirm.mockReturnValue({ ok: true, state: { ...getState(), season: 2 } });
+        warning.querySelector('[data-contract-expiry-continue]')!.click();
+      }
+      expect(warning.isConnected).toBe(false);
+      expect(held()).toBe(0);
+      for (const release of releases) expect(release).toHaveBeenCalledTimes(1);
+      expect(onConfirmed).toHaveBeenCalledTimes(action === 'confirm' ? 1 : 0);
+      if (action === 'review') expect(body().querySelector('.nrl-contracts')).toBeTruthy();
+    });
+
+    it('comes back from Contracts on the same league, and the next tap starts the season', () => {
+      reviewFromWarning();
+      const back = body().querySelector('[data-back]')!;
+      expect(back.textContent).toContain('League');
+      back.click();
+      expect(body().querySelector('.nrl-contracts')).toBeNull();
+      const dialog = body().querySelector('[data-nrl-league-selection]')!;
+      expect(choice(dialog, championship.leagueId).getAttribute('aria-pressed')).toBe('true');
+      expect(part(dialog, 'selection-status').textContent)
+        .toBe('Contracts reviewed. 2 players will leave. Confirm to start Season 2.');
+
+      confirm.mockReturnValue({ ok: true, state: { ...getState(), season: 2 } });
+      part(dialog, 'confirm').click();
+      expect(body().querySelector('[data-contract-expiry]')).toBeNull();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(confirm).toHaveBeenCalledWith({ leagueId: championship.leagueId, previewKey: championship.previewKey });
+    });
+
+    it('keeps the choice when the sheet is reopened from the dock instead', () => {
+      reviewFromWarning();
+      closeScreen();
+      const dialog = open();
+      expect(choice(dialog, championship.leagueId).getAttribute('aria-pressed')).toBe('true');
+      expect(part(dialog, 'selection-status').textContent).toContain('Contracts reviewed.');
+      confirm.mockReturnValue({ ok: true, state: { ...getState(), season: 2 } });
+      part(dialog, 'confirm').click();
+      expect(confirm).toHaveBeenCalledWith({ leagueId: championship.leagueId, previewKey: championship.previewKey });
+    });
+
+    it('still warns about a player the coach has not seen leaving', () => {
+      reviewFromWarning();
+      closeScreen();
+      // A deal that now ends this season (here, edited in) was not on the reviewed list.
+      const late = getState().squad[0]!;
+      setState({ squad: getState().squad.map(p => p.id === late.id ? { ...p, deal: { ...p.deal!, endSeason: 1 } } : p) });
+      part(open(), 'confirm').click();
+      const warning = body().querySelector('[data-contract-expiry]')!;
+      expect(warning.words()).toContain(late.name);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('forgets the choice once another career is loaded', () => {
+      reviewFromWarning();
+      closeScreen();
+      loadState({ ...getState() });
+      const dialog = open();
+      expect(choice(dialog, local.leagueId).getAttribute('aria-pressed')).toBe('true');
+      expect(part(dialog, 'selection-status').textContent).not.toContain('Contracts reviewed');
+    });
   });
 
   it('keeps a financial refusal reachable while another league preview is available', () => {

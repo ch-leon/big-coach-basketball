@@ -7,10 +7,12 @@ import { isFinalsRound, knockoutWinner, PLAYER_ID } from './fixtures';
 import { registerSeasonHook } from '../core/time';
 import type { MatchEvent, MatchResult } from '../sim/events';
 import { hasTrait, withTrait } from '../data/traits';
+import { emptyTally, foldEvents } from './matchEventStats';
+import { matchActors, type MatchSide } from '../sim/matchActors';
+
+export { emptyTally, foldEvents };
 
 export const LEGEND_SEASONS = 3;
-
-export const emptyTally = (): StatTally => ({ games: 0, tries: 0, tackles: 0, lineBreaks: 0 });
 
 /** Player-of-the-match weight per event kind (error is negative). */
 const POTM_WEIGHT: Partial<Record<MatchEvent['kind'], number>> = {
@@ -18,24 +20,8 @@ const POTM_WEIGHT: Partial<Record<MatchEvent['kind'], number>> = {
   conversion: 1, 'penalty-goal': 1, 'field-goal': 1.5, error: -1, 'sin-bin': -2,
 };
 
-/** Per-name tallies for one team's events (games left at 0; callers add them). */
-export function foldEvents(events: readonly MatchEvent[], teamId: string): Map<string, StatTally> {
-  const out = new Map<string, StatTally>();
-  for (const e of events) {
-    if (e.teamId !== teamId || !e.player) continue;
-    const t = out.get(e.player) ?? emptyTally();
-    if (e.kind === 'try') t.tries++;
-    else if (e.kind === 'tackle' || e.kind === 'big-hit') t.tackles++;
-    else if (e.kind === 'break') t.lineBreaks++;
-    else if (e.kind === 'sin-bin') t.sinBins = (t.sinBins ?? 0) + 1; // #71
-    else continue;
-    out.set(e.player, t);
-  }
-  return out;
-}
-
 export interface PlayerOfMatch {
-  name: string; teamId: string; score: number; tries: number; tackles: number; lineBreaks: number;
+  name: string; teamId: string; playerId?: string; score: number; tries: number; tackles: number; lineBreaks: number;
 }
 
 /**
@@ -43,16 +29,27 @@ export interface PlayerOfMatch {
  * draw). Ties go to the alphabetically first name. Null when nobody acted.
  */
 export function playerOfTheMatch(result: Pick<MatchResult, 'homeScore' | 'awayScore' | 'events'>,
-  homeId: string, awayId: string): PlayerOfMatch | null {
+  home: MatchSide | string, away: MatchSide | string): PlayerOfMatch | null {
+  const homeId = typeof home === 'string' ? home : home.clubId;
+  const awayId = typeof away === 'string' ? away : away.clubId;
   const winner = result.homeScore > result.awayScore ? homeId
     : result.awayScore > result.homeScore ? awayId : null;
+  const actors = new Map([home, away].flatMap(side =>
+    typeof side === 'string' ? [] : [[side.clubId, matchActors(side)] as const]));
   const scores = new Map<string, PlayerOfMatch>();
   for (const e of result.events) {
-    if (!e.player || (winner && e.teamId !== winner)) continue;
+    if ((e.teamId !== homeId && e.teamId !== awayId) || (winner && e.teamId !== winner)) continue;
     const w = POTM_WEIGHT[e.kind];
     if (w === undefined) continue;
-    const key = `${e.teamId}|${e.player}`;
-    const p = scores.get(key) ?? { name: e.player, teamId: e.teamId, score: 0, tries: 0, tackles: 0, lineBreaks: 0 };
+    const resolve = actors.get(e.teamId);
+    const actor = resolve?.(e);
+    if (resolve && !actor) continue;
+    const name = e.player ?? actor?.name;
+    if (!name) continue;
+    const playerId = actor?.id ?? e.playerId;
+    const key = JSON.stringify([e.teamId, playerId ?? null, playerId === undefined ? name : null]);
+    const p = scores.get(key) ?? { name, teamId: e.teamId, ...(playerId === undefined ? {} : { playerId }),
+      score: 0, tries: 0, tackles: 0, lineBreaks: 0 };
     p.score += w;
     if (e.kind === 'try') p.tries++;
     else if (e.kind === 'tackle' || e.kind === 'big-hit') p.tackles++;
@@ -74,17 +71,18 @@ const add = (a: StatTally, b: StatTally): StatTally => ({
 });
 
 /**
- * Apply one match to the squad: every player in `playedIds` gets a game,
- * while named events count for any player on the frozen sheet, including the bench.
+ * Apply one match to the squad: only starters get a game,
+ * while events count for any player on the frozen sheet, including the bench.
  */
 export function applyMatchStats(squad: readonly Player[], events: readonly MatchEvent[],
-  teamId: string, playedIds: readonly string[], season: number, participantIds: ReadonlySet<string>): Player[] {
-  const byName = foldEvents(events, teamId);
-  const played = new Set(playedIds);
+  sheet: MatchSide, season: number): Player[] {
+  const byId = foldEvents(events, sheet);
+  const starters = new Set(sheet.roster?.map(p => p.id));
   return squad.map((p) => {
-    if (!participantIds.has(p.id)) return p;
-    const delta = { ...(byName.get(p.name) ?? emptyTally()), games: played.has(p.id) ? 1 : 0 };
-    if (delta.games === 0 && delta.tries + delta.tackles + delta.lineBreaks + (delta.sinBins ?? 0) === 0) return p;
+    const tally = byId.get(p.id);
+    const games = Number(starters.has(p.id));
+    if (!games && !tally) return p;
+    const delta = { ...(tally ?? emptyTally()), games };
     const cur = p.seasonStats && p.seasonStats.season === season ? p.seasonStats : { ...emptyTally(), season };
     return {
       ...p,
@@ -160,11 +158,16 @@ export function finalsRun(fixtures: readonly Fixture[], clubId: string): SeasonR
 /** How many movers the review names. */
 export const MOVERS_SHOWN = 3;
 
-/** The tally with one more award for `name` in `season` (a new season starts it over). */
-export function addPotm(tally: PotmTally | undefined, season: number, name: string): PotmTally {
-  const counts = tally && tally.season === season ? { ...tally.counts } : {};
-  counts[name] = (counts[name] ?? 0) + 1;
-  return { season, counts };
+/** The tally with one more award in this season. Old awards may only have a display name. */
+export function addPotm(tally: PotmTally | undefined, season: number, name: string, playerId?: string): PotmTally {
+  const current = tally?.season === season ? tally : { season, counts: {} };
+  if (playerId === undefined) {
+    const oldCount = Object.prototype.hasOwnProperty.call(current.counts, name) ? current.counts[name]! : 0;
+    return { ...current, counts: { ...current.counts, [name]: oldCount + 1 } };
+  }
+  const byPlayer = current.byPlayer ?? {};
+  const oldCount = Object.prototype.hasOwnProperty.call(byPlayer, playerId) ? byPlayer[playerId]!.count : 0;
+  return { ...current, byPlayer: { ...byPlayer, [playerId]: { name, count: oldCount + 1 } } };
 }
 
 /** The season's awards: how many, and who took most (ties to the first name). */
@@ -172,7 +175,8 @@ export function potmSummary(tally: PotmTally | undefined, season: number): Seaso
   if (!tally || tally.season !== season) return undefined;
   let total = 0;
   let best: { name: string; count: number } | undefined;
-  for (const [name, count] of Object.entries(tally.counts)) {
+  const legacy = Object.entries(tally.counts).map(([name, count]) => ({ name, count }));
+  for (const { name, count } of [...legacy, ...Object.values(tally.byPlayer ?? {})]) {
     total += count;
     if (!best || count > best.count || (count === best.count && name < best.name)) best = { name, count };
   }
@@ -268,9 +272,9 @@ export function registerSeasonReview(): void {
 
 /** Full-time award and its season tally. Called at the report's existing event position, before rollover. */
 export function recordMatchAward(result: Pick<MatchResult, 'homeScore' | 'awayScore' | 'events'>,
-  homeId: string, awayId: string): PlayerOfMatch | null {
-  const p = playerOfTheMatch(result, homeId, awayId);
+  home: MatchSide | string, away: MatchSide | string): PlayerOfMatch | null {
+  const p = playerOfTheMatch(result, home, away);
   const s = getState();
-  if (p && p.teamId === PLAYER_ID) setState({ potmTally: addPotm(s.potmTally, s.season, p.name) });
+  if (p && p.teamId === PLAYER_ID) setState({ potmTally: addPotm(s.potmTally, s.season, p.name, p.playerId) });
   return p;
 }

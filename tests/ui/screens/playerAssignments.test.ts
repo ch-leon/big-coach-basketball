@@ -37,9 +37,9 @@ function book(dialog: StubNode): string {
 
 function choosePlayer(dialog: StubNode): string {
   const player = getState().squad[0]!;
-  const select = dialog.querySelector('[data-camp-player]') as StubNode & { onchange: () => void };
-  select.value = player.id;
-  select.onchange();
+  const card = dialog.querySelector(`[data-player-choice="${player.id}"]`)!;
+  expect(card.querySelector('.nrl-pcard-name')?.textContent).toBe(player.name);
+  card.click();
   return player.id;
 }
 
@@ -60,6 +60,20 @@ afterEach(() => {
   bus.clear();
   __setStorage(null);
   vi.unstubAllGlobals();
+});
+
+it('lets the coach change the camp player before review and leaves injured players out', () => {
+  const state = getState();
+  const [, second, injured] = state.squad;
+  injured!.injuredWeeks = 2;
+  const dialog = openCamp();
+  expect(dialog.querySelector(`[data-player-choice="${injured!.id}"]`)).toBeNull();
+  choosePlayer(dialog);
+  expect(dialog.querySelector('.nrl-player-choices')).toBeNull();
+  dialog.querySelector('[data-camp-change]')!.click();
+  expect(dialog.querySelector('[data-camp-review]')!.disabled).toBe(true);
+  dialog.querySelector(`[data-player-choice="${second!.id}"]`)!.click();
+  expect(dialog.querySelector('[data-camp-preview]')!.words()).toContain(second!.name);
 });
 
 it('reviews the named cover, fixture and development before committing a camp booking', () => {
@@ -199,7 +213,14 @@ it('previews the player’s current values and ceilings for the four shown stats
     .toEqual(['strength', 'stamina', 'speed', 'footyIQ']);
   expect(limits!.querySelector('[data-camp-limit="strength"]')?.words()).toMatch(/Strength.*67\.25.*80\.5/);
   expect(limits!.querySelector('[data-camp-limit="stamina"]')?.words()).toMatch(/Stamina.*74.*74.*At ceiling/i);
-  expect(dialog.querySelector('[data-camp-focus]')?.querySelector('[value="stamina"]')).toBeNull();
+  const picker = dialog.querySelector('[data-camp-focus]')!;
+  expect(picker.querySelector('[data-seg="stamina"]')).toBeNull();
+  expect(picker.querySelector('[data-seg="balanced"]')?.getAttribute('aria-pressed')).toBe('true');
+  picker.querySelector('[data-seg="strength"]')!.click();
+  expect(dialog.querySelector('[data-seg="strength"]')?.getAttribute('aria-pressed')).toBe('true');
+  dialog.querySelector('[data-camp-review]')!.click();
+  dialog.querySelector('[data-camp-confirm]')!.click();
+  expect(getState().competitions?.assignments?.[0]?.booking?.focus).toBe('strength');
 });
 
 it('explains that an all-capped player can earn points without immediate stat gains', () => {

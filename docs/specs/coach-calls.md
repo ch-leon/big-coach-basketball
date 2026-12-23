@@ -283,6 +283,8 @@ Presentation only; a call is still made by the player and nothing here makes or 
   Grubber, 40/20). Never at another time, never while the tray is open or a call is made, and
   not again until the moment has passed. The pulse is a ring that spreads and fades on the
   motion tokens (#597); nothing moves or scales, so reduced motion keeps it.
-- **The open tray caps playback at ×1** (`LivePlayback.setCallsOpen`, through `keyCap`: eased
-  down and back like a key moment, whatever the Key moments setting). The chosen speed is never
-  rewritten and returns when the tray closes.
+- **The open tray pauses playback** (accepted 2026-12-18 after Leon’s phone test,
+  [#1631](https://github.com/ch-leon/nrl-sim/issues/1631), replacing the ×1 cap in #639).
+  COACH holds the match until the tray closes, including the brief confirmation after a
+  call. Pause and speed remain available. Closing releases only the tray’s hold. Calls
+  still enter the simulation on the next tick. The tray is never saved.

@@ -13,6 +13,6 @@
     { "name": "higher bin odds", "tuning": { "penalty.highShot": 0.010, "bin.base": 0.22, "bin.redZone": 0.48, "bin.highShot": 0.60 } },
     { "name": "old 40/20 odds", "tuning": { "lastTackle.ownFortyLong": 0, "touch.fortyTwenty": 0.08, "touch.fortyTwentyLandM": 26 } },
     { "name": "fewer long kicks", "tuning": { "lastTackle.ownFortyLong": 1, "touch.fortyTwenty": 0.45, "touch.fortyTwentyLandM": 23 } },
-    { "name": "grubber restart at 20", "tuning": { "kickContest.grubber.forceDropOut": 0 } }
+    { "name": "grubber restart at 20", "tuning": { "touch.autoGround": 1, "kickContest.grubber.forceDropOut": 0 } }
   ]
 }

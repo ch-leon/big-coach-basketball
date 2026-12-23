@@ -8,6 +8,7 @@ import { createNewGame, getState, setState, type GameState, type PlacedFacility 
 import { FACILITY_CATALOG, upgradeCost, type FacilityDef, type FacilityDefId } from '../../src/data/facility';
 import type { SponsorId } from '../../src/data/sponsors';
 import { GROUNDS } from '../../src/config';
+import { generateObjectives } from '../../src/systems/board';
 import { buildDiscountPercent, buildPrice, buildPriceView } from '../../src/systems/buildPrice';
 import { commitUndo, undoNow } from '../../src/systems/undo';
 import { buildFacility, demolishFacility, demolishRefund, moveFee, upgradeFacility, validatePlacement, validCells } from '../../src/world/placement';
@@ -46,6 +47,18 @@ beforeEach(() => { bus.clear(); commitUndo(); stubDocument(); });
 afterEach(() => { closeModal(); closeScreen(); commitUndo(); bus.clear(); vi.unstubAllGlobals(); });
 
 describe('the read model', () => {
+  it('uses the signed discount when the board prices a new building', () => {
+    const goal = (s: GameState) => generateObjectives({ ...s, reputation: 40, money: 36_000,
+      unlocks: { facilities: ['teamGym'] } }).find(o => o.kind === 'build');
+    expect(goal(career([]))).toBeUndefined();
+    const discounted = career(['boltsAndAll']);
+    expect(goal(discounted)?.target).toBe(2);
+    // Annual entry prices a detached candidate before its first payout.
+    const next = { ...discounted, season: discounted.season + 1 };
+    expect(buildPrice(next, gym)).toBe(40_000);
+    expect(goal(next)).toBeUndefined();
+  });
+
   it('a level-1 Team Gym is $36,000 with the perk on and $40,000 with it off', () => {
     expect(buildPrice(career(['boltsAndAll']), gym, 1)).toBe(36_000);
     expect(buildPrice(career([]), gym, 1)).toBe(40_000);

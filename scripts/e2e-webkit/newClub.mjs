@@ -34,7 +34,7 @@ export async function setupStep(page, n = 2, { dom = false } = {}) {
  * and only a DOM click lands.
  */
 export async function confirmStartingLeague(page, press) {
-  await page.locator('[data-nrl-league-selection]').waitFor({ timeout: 60000 });
+  await page.locator('[data-nrl-league-selection]').waitFor({ state: press ? 'attached' : 'visible', timeout: 60000 });
   await page.waitForFunction(() => document.querySelector('[data-nrl-league-confirm]')?.getAttribute('aria-disabled') !== 'true');
   if (press) await press('[data-nrl-league-confirm]');
   else await page.locator('[data-nrl-league-confirm]').tap();

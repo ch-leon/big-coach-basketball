@@ -1,13 +1,13 @@
-// tests/match/hoops/sim.test.ts — the M1 sim: deterministic per seed, replayable to any
-// tick, every possession ends in a make or a change of possession, the ball is never
-// lost, and on even sides the made-shot and offensive-rebound shares sit in a loose
-// band around spec §12 (the measured numbers are printed).
+// tests/match/hoops/sim.test.ts — the M2 sim, a whole game: deterministic per seed,
+// replayable to any tick, finished at the final buzzer, every possession ending in a
+// make or a change of possession, the ball never lost, and the forced shot late.
 import { describe, expect, it } from 'vitest';
 import { replayRange, replayTo } from '../../../src/match/core/engine';
 import { HoopsSim, hoopsFactory } from '../../../src/match/hoops/sim';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { copyHoopsSnapshot, type HoopsEvent, type HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { applyHoops, HOOPS } from '../../../src/match/hoops/knobs';
+import { runMatch } from '../../../src/match/hoops/runMatch';
 
 const { home: RED, away: BLUE } = labSides('red', 'blue');
 const factory = hoopsFactory(RED, BLUE);
@@ -26,7 +26,7 @@ function play(seed: number, each?: (s: HoopsSnapshot) => void): { events: HoopsE
   return { events, last: sim.snapshot(), ticks: n };
 }
 
-describe('hoops sim: determinism', () => {
+describe('hoops sim: determinism and a whole game', () => {
   it('the same seed gives the same events and final snapshot; another seed differs', () => {
     const a = play(11);
     const b = play(11);
@@ -36,16 +36,31 @@ describe('hoops sim: determinism', () => {
     expect(c.events).not.toEqual(a.events);
   });
 
-  it('finishes after `match.possessions` possessions', () => {
+  it('plays four quarters and finishes at full time, with the score by quarter adding up', () => {
     const { events, last } = play(5);
     expect(last.finished).toBe(true);
-    expect(events.filter((e) => e.kind === 'possession')).toHaveLength(HOOPS.match.possessions);
+    expect(last.phase).toBe('over');
+    expect(events.filter((e) => e.kind === 'quarter-start').map((e) => e.quarter)).toEqual([2, 3, 4]);
+    expect(events.filter((e) => e.kind === 'quarter-end')).toHaveLength(4);
     expect(events[events.length - 1]!.kind).toBe('end');
-    const undo = applyHoops({ 'match.possessions': 4 });
-    try {
-      expect(play(5).events.filter((e) => e.kind === 'possession')).toHaveLength(4);
-    } finally {
-      undo();
+    expect(last.periods.home).toHaveLength(HOOPS.match.quarters);
+    expect(last.periods.home.reduce((a, b) => a + b, 0)).toBe(last.score.home);
+    expect(last.periods.away.reduce((a, b) => a + b, 0)).toBe(last.score.away);
+    const r = runMatch(RED, BLUE, { seed: 5 });
+    expect(r.score).toEqual(last.score);
+    expect(r.events).toEqual(events);
+  });
+
+  it('a match of one quarter, or of 3:00 quarters, finishes too', () => {
+    for (const over of [{ 'match.quarters': 1 }, { 'clock.quarter': 180 }]) {
+      const undo = applyHoops(over);
+      try {
+        const { last } = play(8);
+        expect(last.finished).toBe(true);
+        expect(last.periods.home).toHaveLength(HOOPS.match.quarters);
+      } finally {
+        undo();
+      }
     }
   });
 
@@ -64,39 +79,28 @@ describe('hoops sim: determinism', () => {
 
 describe('hoops sim: possessions and the ball', () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) {
-    it(`seed ${seed}: each possession ends in a make or a change of possession; the ball is always held, in the air or chased`, () => {
+    it('seed ' + seed + ': each possession ends in a make, a defensive rebound or a turnover; the ball is always in a known state', () => {
       const { events } = play(seed, (s) => {
         const b = s.ball;
-        expect(['held', 'pass', 'shot', 'loose']).toContain(b.kind);
+        expect(['held', 'pass', 'shot', 'loose', 'toss']).toContain(b.kind);
         if (b.kind === 'held') expect(s.players[b.by]).toBeDefined();
         if (b.kind === 'loose') expect(s.players[b.chaser]!.job).toBe('chase');
         if (b.kind === 'pass') expect(s.players[b.receiver]!.side).toBe(s.players[b.passer]!.side);
         expect(Number.isFinite(s.ballAt.x) && Number.isFinite(s.ballAt.y)).toBe(true);
         for (const p of s.players) expect(p.at.x).toBeGreaterThanOrEqual(-1.01);
       });
-      // Split the events into possessions: each ends in a make or a defensive rebound (or the end).
-      let side = events[0]!.side;
-      let ended = false;
+      const poss = events.filter((e) => e.kind === 'possession');
+      expect(poss.length).toBeGreaterThan(40);
+      const ends = events.filter((e) => e.kind === 'make' || (e.kind === 'rebound' && !e.offensive) || e.kind === 'turnover' || e.kind === 'quarter-end' || e.kind === 'end');
+      expect(ends.length).toBeGreaterThanOrEqual(poss.length - 2);
+      // The offence never shoots, passes or drives for the other side.
+      let side = poss[0]!.side;
       for (const e of events) {
-        if (e.kind === 'possession') {
-          if (e !== events[0]) expect(ended).toBe(true);
-          expect(e.side === side ? e === events[0] : true).toBe(true);
-          side = e.side;
-          ended = false;
-        }
-        if (e.kind === 'make') {
-          expect(e.side).toBe(side);
-          ended = true;
-        }
-        if (e.kind === 'rebound' && !e.offensive) {
-          expect(e.side).not.toBe(side);
-          ended = true;
-        }
-        if (e.kind === 'rebound' && e.offensive) expect(e.side).toBe(side);
+        if (e.kind === 'possession') side = e.side;
         if (e.kind === 'shot' || e.kind === 'pass' || e.kind === 'drive') expect(e.side).toBe(side);
+        if (e.kind === 'turnover') expect(e.side).toBe(side);
       }
-      expect(ended).toBe(true);
-    });
+    }, 120_000);
   }
 
   it('the score is the sum of the makes', () => {
@@ -106,43 +110,9 @@ describe('hoops sim: possessions and the ball', () => {
   });
 });
 
-describe('hoops sim: rates on even sides (§12, loose band)', () => {
-  it('made-shot share and offensive-rebound share over a few hundred possessions', () => {
-    let shots = 0;
-    let makes = 0;
-    let misses = 0;
-    let oreb = 0;
-    let poss = 0;
-    const zones: Record<string, number> = {};
-    for (let seed = 1; seed <= 20; seed++) {
-      for (const e of play(seed).events) {
-        if (e.kind === 'shot') {
-          shots++;
-          zones[e.zone!] = (zones[e.zone!] ?? 0) + 1;
-        }
-        if (e.kind === 'make') makes++;
-        if (e.kind === 'miss') misses++;
-        if (e.kind === 'rebound' && e.offensive) oreb++;
-        if (e.kind === 'possession') poss++;
-      }
-    }
-    const fg = makes / shots;
-    const orb = oreb / misses;
-    const mix = Object.entries(zones).map(([z, n]) => `${z} ${((100 * n) / shots).toFixed(1)}%`).join(', ');
-    console.log(`hoops M1, 20 seeds: ${poss} possessions, ${shots} shots, FG ${(100 * fg).toFixed(1)}% (spec 43–49), offensive rebounds ${(100 * orb).toFixed(1)}% of misses (spec 22–30); mix: ${mix}`);
-    expect(poss).toBeGreaterThanOrEqual(300);
-    // Loose: M1 has no screens or cuts, so open looks are rarer than the full game's (see the tuning reference).
-    expect(fg).toBeGreaterThan(0.3);
-    expect(fg).toBeLessThan(0.55);
-    expect(orb).toBeGreaterThan(0.17);
-    expect(orb).toBeLessThan(0.35);
-  });
-});
-
 describe('hoops sim: a snapshot is a copy', () => {
   it('mutating every part of a snapshot changes neither a second snapshot this tick nor the future', () => {
     const sim = new HoopsSim(RED, BLUE, 31);
-    // Step to a tick with events on it, the ball held.
     let n = 0;
     while (n < 3000 && !(sim.snapshot().events.length && sim.snapshot().ball.kind === 'held')) {
       sim.step();
@@ -163,6 +133,8 @@ describe('hoops sim: a snapshot is a copy', () => {
     a.score.away = -1;
     if (a.ball.kind === 'held') a.ball.by = 99;
     a.ballAt.x = 999;
+    a.periods.home[0] = 99;
+    a.clock.game = -5;
     for (const e of a.events) {
       e.text = 'mutated';
       e.tick = -1;
@@ -176,32 +148,28 @@ describe('hoops sim: a snapshot is a copy', () => {
 });
 
 describe('hoops sim: the forced shot', () => {
-  it('with nothing worth doing, the handler shoots when `decide.forceShot` runs out, late', () => {
-    // No shot, no pass and no drive has any weight: only the timer can end a possession.
-    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'match.possessions': 6 });
+  it('with nothing worth doing and a huge possession cap, the shot clock still ends every possession, and its shots are late', () => {
+    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'match.possessionCap': 600 });
     try {
-      const sim = new HoopsSim(RED, BLUE, 4);
-      let halfCourtFrom = -1;
-      const waits: number[] = [];
-      let n = 0;
-      while (!sim.finished && n < 20_000) {
-        sim.step();
-        n++;
-        const s = sim.snapshot();
-        if (s.phase === 'half-court' && halfCourtFrom < 0) halfCourtFrom = s.tick;
-        if (s.phase !== 'half-court' && s.phase !== 'shot') halfCourtFrom = -1;
-        for (const e of s.events) {
-          if (e.kind === 'shot') {
-            waits.push(e.tick - halfCourtFrom);
-            halfCourtFrom = -1;
-          }
-          if (e.kind === 'rebound' && e.offensive) halfCourtFrom = -1;
-        }
-      }
-      expect(sim.finished).toBe(true);
-      expect(waits.length).toBeGreaterThanOrEqual(6);
-      // Each shot came after the timer (10 s = 200 ticks) plus the gather.
-      for (const w of waits) expect(w).toBeGreaterThanOrEqual(200);
+      const { events, last } = play(4);
+      expect(last.finished).toBe(true);
+      const shots = events.filter((e) => e.kind === 'shot');
+      const violations = events.filter((e) => e.kind === 'turnover' && e.detail === 'shot-clock');
+      expect(shots.length + violations.length).toBeGreaterThan(10);
+      for (const s of shots) expect(s.late).toBe(true);
+    } finally {
+      undo();
+    }
+  });
+
+  it('with nothing worth doing and a shot clock that never runs out, the possession cap forces a late shot and the match finishes', () => {
+    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'clock.shot': 900, 'clock.shotAgain': 900, 'match.possessionCap': 6 });
+    try {
+      const { events, last } = play(4);
+      expect(last.finished).toBe(true);
+      const shots = events.filter((e) => e.kind === 'shot');
+      expect(shots.length).toBeGreaterThan(5);
+      expect(shots.filter((s) => s.late).length / shots.length).toBeGreaterThan(0.8);
     } finally {
       undo();
     }

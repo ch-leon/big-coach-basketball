@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { CaptureResult } from 'posthog-js/dist/module.slim';
 import { beforeSend } from '../../src/analytics/clientConfig';
-import { __resetAnalytics, installExceptionTracking, startAnalytics, type AnalyticsClient } from '../../src/analytics';
+import { __resetAnalytics, installExceptionTracking, startAnalytics, type AnalyticsClient, type ClientLoader } from '../../src/analytics';
 import { EXCEPTION_BURST_MAX, EXCEPTION_MAX_FRAMES, EXCEPTION_MESSAGE, EXCEPTION_WINDOW_MS, sanitizeException } from '../../src/analytics/exceptions';
 import { __setLabs } from '../../src/labs/flags';
 import type { AnalyticsEnv, AnalyticsPage } from '../../src/analytics/config';
@@ -23,17 +23,17 @@ const sdkEvent = (props: Record<string, unknown>): CaptureResult => ({ event: '$
 
 describe('JavaScript error tracking (#548)', () => {
   let target: EventTarget;
-  let capture: ReturnType<typeof vi.fn>;
-  let load: ReturnType<typeof vi.fn>;
+  let capture: Mock<NonNullable<AnalyticsClient['captureException']>>;
+  let load: Mock<ClientLoader>;
   beforeEach(() => {
     __resetAnalytics();
     target = new EventTarget();
     capture = vi.fn();
     const client: AnalyticsClient = { capture: vi.fn(), captureException: capture };
-    load = vi.fn(async () => ({ createClient: () => client }));
+    load = vi.fn<ClientLoader>(async () => ({ createClient: () => client }));
   });
   afterEach(() => { __resetAnalytics(); __setLabs(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
-  const start = (load: ReturnType<typeof vi.fn>, env = PROD, page = PAGE) => startAnalytics({ env, page, load, defer: (run) => run() });
+  const start = (load: ClientLoader, env = PROD, page = PAGE) => startAnalytics({ env, page, load, defer: (run) => run() });
 
   it('queues uncaught errors and unhandled rejections before title/start without fetching the SDK, then sends with build and platform', async () => {
     installExceptionTracking({ env: PROD, page: PAGE }, target);

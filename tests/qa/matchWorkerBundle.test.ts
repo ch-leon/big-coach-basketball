@@ -29,3 +29,43 @@ it('shares the match simulation between the page and its web worker', async () =
   expect(page?.imports).toContain(sims[0].fileName);
   expect(page?.code).toContain(worker!.fileName.split('/').pop());
 }, 30_000);
+
+// The animation primer used to inline a second copy of the entire chibi painter.
+// Follow static imports so an extra chunk boundary doesn't break the assertion.
+it('shares fixture and stride painters with their worker clients', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'nrl-art-workers-'));
+  onTestFinished(() => rmSync(outDir, { recursive: true, force: true }));
+  const result = await build({
+    logLevel: 'silent',
+    build: {
+      outDir, write: false, minify: false,
+      rollupOptions: {
+        input: ['src/scenes/matchArtAhead.ts', 'src/labs/art/trial/tiles.ts'],
+        preserveEntrySignatures: 'strict',
+      },
+    },
+  });
+  if (!('output' in result)) throw new Error('Expected a single web build');
+  const chunks = result.output.filter(part => part.type === 'chunk');
+  const modules = (entry: string) => {
+    const root = chunks.find(chunk => chunk.facadeModuleId?.endsWith('/' + entry));
+    if (!root) throw new Error('No module entry for ' + entry);
+    const files = new Set([root.fileName]);
+    const ids = new Set<string>();
+    for (const file of files) {
+      const chunk = chunks.find(part => part.fileName === file);
+      for (const id of chunk?.moduleIds ?? []) ids.add(id);
+      for (const name of chunk?.imports ?? []) files.add(name);
+    }
+    return ids;
+  };
+  for (const [client, worker, painter] of [
+    ['matchArtAhead.ts', 'artWorker.ts', '/art/match/fixtureArt.ts'],
+    ['tiles.ts', 'strideWorker.ts', '/labs/art/trial/frame.ts'],
+  ]) {
+    const page = modules(client);
+    const thread = modules(worker);
+    expect([...thread].some(id => id.endsWith(painter) && page.has(id))).toBe(true);
+    expect([...thread].some(id => id.includes('/node_modules/phaser/'))).toBe(false);
+  }
+}, 30_000);

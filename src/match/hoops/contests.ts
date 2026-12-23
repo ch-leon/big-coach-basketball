@@ -1,11 +1,12 @@
-// src/match/hoops/contests.ts — the contests of spec §5 that M1 plays: the shot, the
-// drive, the pass and the rebound. Each is a pure function of one seeded roll in
-// [0, 1) and a situation, so it can be tested without a match: baseline(situation)
-// → ± attributes → one roll (BAK-208's recipe; traits come in M6).
+// src/match/hoops/contests.ts — the contests of spec §5 the match plays: the shot, the
+// drive, the pass, the steal, the loose ball, the rebound and the tip-off. Each is a
+// pure function of one seeded roll in [0, 1) and a situation, so it can be tested
+// without a match: baseline(situation) → ± attributes → one roll (BAK-208's recipe;
+// traits come in M6).
 //
-// Where a contest has outcomes M1 does not play yet (fouls, steals, turnovers), the
-// contest still returns them at the spec's rates, and `m1Drive` / `m1Pass` say what the
-// M1 sim shows instead (docs/specs/basketball-tuning.md lists each fold).
+// Where a contest has an outcome the match does not play yet (a foul on the defender,
+// M3), the contest still returns it at the spec's rate, and `playedDrive` /
+// `playedReach` say what is shown instead (docs/specs/basketball-tuning.md lists each fold).
 import { HOOPS } from './knobs';
 import type { Zone } from './court';
 
@@ -25,7 +26,7 @@ export interface ShotSituation {
   /** The nearest defender: how far, how tall, and whether he is set. Null when nobody is near. */
   defender: { dist: number; heightCm: number; set: boolean } | null;
   style: ShotStyle;
-  /** Late in the clock (M1: the forced shot). */
+  /** Late in the clock: under `shot.lateUnder` left, or forced by the possession cap. */
   late: boolean;
 }
 
@@ -87,9 +88,14 @@ export function driveContest(roll: number, sit: DriveSituation): DriveOutcome {
   return 'contained';
 }
 
-/** What M1 shows: a strip (M2), a foul (M3) or a charge (M2) stops the drive, as contained does. */
-export function m1Drive(o: DriveOutcome): 'blow-by' | 'contained' | 'pull-up' {
-  return o === 'blow-by' || o === 'pull-up' ? o : 'contained';
+/** What is played: fouls come in M3, so until then a foul on the defender stops the drive, as contained does. */
+export type PlayedDrive = Exclude<DriveOutcome, 'foul'>;
+export const playedDrive = (o: DriveOutcome): PlayedDrive => (o === 'foul' ? 'contained' : o);
+
+/** One roll as a drive starts: does he lose it himself (travel, double dribble, off his foot)? */
+export function handleContest(roll: number, handling: number): boolean {
+  const h = HOOPS.handle;
+  return roll < clamp01(pct(h.error - h.perHandling * (handling - HOOPS.stat.baseline)));
 }
 
 // ── The pass (§5.3) ──────────────────────────────────────────────────────────
@@ -103,10 +109,16 @@ export interface PassSituation {
   /** A defender in the lane; an on-ball defender pressuring the passer. */
   lane: boolean;
   pressure: boolean;
+  /** Nobody near either man or the lane: an outlet, most inbounds. */
+  clear?: boolean;
+  /** An inbound or an outlet, which Man does not press. */
+  backCourt?: boolean;
 }
 
 export function passChance(sit: PassSituation): number {
   const p = HOOPS.pass;
+  if (sit.backCourt) return clamp01(pct(p.backCourt));
+  if (sit.clear) return clamp01(pct(p.clear));
   let c = sit.length < p.shortM ? p.short : sit.length <= p.longM ? p.medium : p.long;
   if (sit.lane) c -= p.lanePenalty;
   if (sit.pressure) c -= p.pressurePenalty;
@@ -126,9 +138,50 @@ export function passContest(roll: number, sit: PassSituation): PassOutcome {
   return 'thrown-away';
 }
 
-/** What M1 shows: every failed pass is tipped and reaches its man late (steals and turnovers are M2). */
-export function m1Pass(o: PassOutcome): 'complete' | 'tipped' {
-  return o === 'complete' ? 'complete' : 'tipped';
+// ── Steals and loose balls (§5.7) ────────────────────────────────────────────
+
+export type ReachOutcome = 'steal' | 'foul' | 'miss';
+
+/** A reach on the ball: the defender's Perimeter defence against the handler's Handling. */
+export function reachContest(roll: number, sit: { defence: number; handling: number }): ReachOutcome {
+  const s = HOOPS.steal;
+  const win = clamp01(pct(s.reachWin + s.reachPerPoint * (sit.defence - sit.handling)));
+  if (roll < win) return 'steal';
+  return roll < win + pct(s.reachFoul) ? 'foul' : 'miss';
+}
+
+/** What is played: a reaching foul (M3) is a miss until then. */
+export const playedReach = (o: ReachOutcome): 'steal' | 'miss' => (o === 'steal' ? 'steal' : 'miss');
+
+/** Jumping the lane: does he get there? His Perimeter defence against the passer's Passing. */
+export function jumpContest(roll: number, sit: { defence: number; passing: number }): boolean {
+  const s = HOOPS.steal;
+  return roll < clamp01(pct(s.jumpWin + s.jumpPerPoint * (sit.defence - sit.passing)));
+}
+
+/**
+ * Who gets a loose ball: the first man there; everyone within `loose.tie` seconds of
+ * him is in it too, and one roll weighted by Speed decides. Returns an index into `men`.
+ */
+export function looseContest(roll: number, men: readonly { eta: number; speed: number }[]): number {
+  const first = Math.min(...men.map((m) => m.eta));
+  const near = men.map((m, i) => ({ m, i })).filter((x) => x.m.eta <= first + HOOPS.loose.tie);
+  const total = near.reduce((a, x) => a + x.m.speed, 0);
+  let acc = 0;
+  for (const x of near) {
+    acc += x.m.speed / total;
+    if (roll < acc) return x.i;
+  }
+  return near[near.length - 1]!.i;
+}
+
+// ── The tip-off (§2) ─────────────────────────────────────────────────────────
+
+/** The home centre's chance of winning the jump: even, moved by Rebounding and height. */
+export function tipChance(home: { rating: number; heightCm: number }, away: { rating: number; heightCm: number }): number {
+  const t = HOOPS.tip;
+  const edge = home.rating - away.rating + ((home.heightCm - away.heightCm) / 5) * HOOPS.height.pointsPer5cm;
+  return pct(Math.max(100 - t.maxShare, Math.min(t.maxShare, 50 + t.perPoint * edge)));
 }
 
 // ── The rebound (§5.6) ───────────────────────────────────────────────────────

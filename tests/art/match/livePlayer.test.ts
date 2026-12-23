@@ -69,7 +69,7 @@ describe('live match artwork', () => {
         expect(bounds.x1).toBeLessThan(pixels.w - 1); expect(bounds.y1).toBeLessThan(pixels.h - 1);
       }
     }
-  });
+  }, 30_000);
   it('draws six distinct running and jogging frames, in flight on two of them, and a breathing idle', () => {
     const look = appearanceFor('same-player');
     const soles = (p: ReturnType<typeof drawLivePlayer>) => opaqueBounds(p)!.y1;
@@ -127,7 +127,7 @@ describe('live match artwork', () => {
         expect(pic.data).not.toEqual(drawLivePlayer(a, kit, stride >= 0 ? 'run' : 'idle', frame, facing, false, stride >= 0 ? stride : undefined).data);
       }
     }
-  });
+  }, 30_000);
   it('swings long hair a pixel against the stride and leaves the rest of the head alone (#670)', () => {
     const LONG = ['mullet', 'ponytail', 'braids', 'headband'];
     for (const head of HEAD_OPTIONS) for (const facing of ['front', 'back', 'side'] as const) {

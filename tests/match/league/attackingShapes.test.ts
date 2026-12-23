@@ -162,5 +162,5 @@ describe('ordinary attacking structures (#649)', () => {
     expect(seen).toEqual(new Set(['spread','pod','edge']));
     expect(settled.has('pod')).toBe(true); expect(settled.has('edge')).toBe(true);
     expect(preservedReceptions).toBe(1);
-  });
+  }, 30_000);
 });

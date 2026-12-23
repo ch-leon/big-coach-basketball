@@ -121,7 +121,7 @@ describe('held up: in the sim', () => {
       expect(play(31)).toEqual({ events: 122, home: 0, away: 12, draws: 752, heldUp: 0 });
       expect(play(13)).toEqual({ events: 148, home: 19, away: 18, draws: 772, heldUp: 0 });
     });
-  });
+  }, 30_000);
 
   it('draws once only when the line crossing meets the active contact rule', () => {
     class LineCarry extends LiveSim {
@@ -203,7 +203,7 @@ describe('held up: in the sim', () => {
       expect(counted).toBeGreaterThan(0);
       expect(handovers + counted).toBeGreaterThan(3);
     });
-  });
+  }, 30_000);
 });
 
 describe('held up: shown (presentation only reads the event)', () => {

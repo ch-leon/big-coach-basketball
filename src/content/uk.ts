@@ -3,6 +3,9 @@ import { AU_LEAGUE, AU_RULES } from './au';
 import type { ContentPack } from './pack';
 import { UK_NAMES } from './ukNames';
 
+/** The built chunk URL, including the base path and content hash. */
+export const UK_PACK_URL = import.meta.url;
+
 export const UK_PACK: ContentPack = {
   id: 'uk',
   league: { ...AU_LEAGUE, seasonRounds: 22, finalsWeeks: 3, rating: { ...AU_LEAGUE.rating } },

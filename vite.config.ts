@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
 import { execSync } from 'node:child_process';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -26,6 +27,14 @@ const native = process.env.NRL_NATIVE === '1';
 // NRL_PLATFORM without NRL_NATIVE=1 throws, by design: a web build can't be labelled an app.
 const platform = platformFromEnv(process.env);
 const matchPreview = resolveMatchPreview(process.env.NRL_MATCH_PREVIEW_LENGTH);
+// Set before Vite loads .env files and snapshots import.meta.env (including whole-object reads).
+const closedTest = native && process.env.NRL_CLOSED_TEST === '1';
+if (closedTest) {
+  Object.assign(process.env, {
+    VITE_POSTHOG_KEY: '', VITE_COMMERCIAL: '0', VITE_WEB_CHECKOUT_URL: '',
+    VITE_RELEASE: '1', VITE_DEV_SETTINGS: '0',
+  });
+}
 const base = native ? '/' : (process.env.BASE_PATH ?? '/');
 
 // Build label (N7, GitHub #181): the date and the short SHA of the commit being
@@ -67,6 +76,13 @@ function capacitorChunk(chunk: { name: string; moduleIds: readonly string[] }): 
   return chunk.name === 'capacitorFiles' || chunk.moduleIds.some((id) => /[\\/]node_modules[\\/]@capacitor[\\/]/.test(id));
 }
 
+const WORKER_PREFIX = '\0nrl-worker-url:';
+const sharedWorkers = new Set([
+  'src/systems/matchWorker.ts',
+  'src/art/match/artWorker.ts',
+  'src/labs/art/trial/strideWorker.ts',
+].map(path => fileURLToPath(new URL(path, import.meta.url))));
+
 const PHASER_SLIM = fileURLToPath(new URL('./src/vendor/phaser-slim.js', import.meta.url));
 
 export default defineConfig(({ command }) => ({
@@ -75,6 +91,12 @@ export default defineConfig(({ command }) => ({
   // No source maps in any build (the APK must not ship them, #89); this is Vite's
   // default, set here so the native build can never regress it.
   build: {
+    // Keep the browser targets previously used by both web and native builds.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    // Retain the previous Rollup handling of Phaser's conditional requires.
+    commonjsOptions: { strictRequires: 'auto' },
+    // Vite 7 strips inline notices by default; distribute dependency notices with every build.
+    license: { fileName: 'licenses.md' },
     sourcemap: false,
     // The iOS app's Capacitor plugins (src/core/storage/capacitorFiles.ts and the
     // plugins' web fallbacks it pulls in) get a `capacitor-` name, so the PWA precache
@@ -82,6 +104,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: { output: { chunkFileNames: (chunk) => capacitorChunk(chunk) ? 'assets/capacitor-[name]-[hash].js' : 'assets/[name]-[hash].js' } },
   },
   define: {
+    __NRL_CLOSED_TEST__: JSON.stringify(closedTest),
     __NRL_BUILD__: JSON.stringify(BUILD_LABEL),
     // #89: src/fx/pwa.ts skips service-worker registration in the native app.
     __NRL_NATIVE__: JSON.stringify(native),
@@ -90,35 +113,48 @@ export default defineConfig(({ command }) => ({
     __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
-    // Vite normally bundles workers separately. On the web, emit this one in
-    // the page's graph so Rollup shares the simulation and hashes its URL.
-    // Dev and the obfuscated native build keep Vite's standard worker URL.
+    // Emit these module workers in the page's graph. Rollup then shares the
+    // simulation and painters instead of bundling a copy for each worker.
+    // Dev and the obfuscated native build keep Vite's standard worker URLs.
     !native && {
-      name: 'nrl-shared-match-worker',
+      name: 'nrl-shared-workers',
       apply: 'build',
       enforce: 'pre',
       resolveId(source, importer) {
-        if (source === './matchWorker.ts?worker&url' && importer?.endsWith('/src/systems/matchJobs.ts')) {
-          return '\0nrl-match-worker-url';
-        }
-        return null;
+        if (!importer || !source.endsWith('?worker&url')) return null;
+        const file = resolve(dirname(importer), source.slice(0, -'?worker&url'.length));
+        return sharedWorkers.has(file) ? WORKER_PREFIX + file : null;
       },
       load(id) {
-        if (id !== '\0nrl-match-worker-url') return;
-        const ref = this.emitFile({
-          type: 'chunk', name: 'matchWorker',
-          id: fileURLToPath(new URL('./src/systems/matchWorker.ts', import.meta.url)),
-        });
+        if (!id.startsWith(WORKER_PREFIX)) return;
+        const file = id.slice(WORKER_PREFIX.length);
+        const ref = this.emitFile({ type: 'chunk', name: basename(file, '.ts'), id: file });
         return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
       },
     },
     {
-      name: 'nrl-phaser-flags',
+      name: 'nrl-phaser-build',
       apply: 'build',
       enforce: 'pre',
       transform(code, id) {
-        if (!/[\\/]node_modules[\\/]phaser[\\/](src|plugins)[\\/]/.test(id) || !code.includes('typeof ')) return null;
-        return { code: code.replace(/typeof (\w+)/g, (m, flag: string) => (Object.hasOwn(PHASER_FLAGS, flag) ? String(PHASER_FLAGS[flag]) : m)), map: null };
+        if (!/[\\/]node_modules[\\/]phaser[\\/](src|plugins)[\\/]/.test(id)) return null;
+        let built = code.replace(/typeof (\w+)/g, (m, flag: string) => (Object.hasOwn(PHASER_FLAGS, flag) ? String(PHASER_FLAGS[flag]) : m));
+        if (/[\\/]renderer[\\/]webgl[\\/]PipelineManager\.js$/.test(id)) {
+          // Phaser checks the game config at runtime. Remove the unused effect
+          // pipeline imports and let Rollup discard their disabled setup branches.
+          const edits = [
+            ['var disablePreFX = this.game.config.disablePreFX;', 'var disablePreFX = true;'],
+            ['var disablePostFX = this.game.config.disablePostFX;', 'var disablePostFX = true;'],
+            ["var FX = require('./pipelines/fx');", 'var FX;'],
+            ["var FX_CONST = require('../../fx/const');", 'var FX_CONST;'],
+            ["var FXPipeline = require('./pipelines/FXPipeline');", 'var FXPipeline;'],
+          ];
+          for (const [original, replacement] of edits) {
+            if (!built.includes(original)) this.error(`Update the slim Phaser PipelineManager build. Missing ${original}`);
+            built = built.replace(original, replacement);
+          }
+        }
+        return built === code ? null : { code: built, map: null };
       },
     },
     // The UI's stylesheets without their comments and indents (about 5 KB gzipped);
@@ -157,8 +193,26 @@ export default defineConfig(({ command }) => ({
         // offline it simply stays off.
         // The iOS app's Capacitor chunks (named in build.rollupOptions above) load only
         // in the iOS app, which has no service worker, so the web precache stays as it was.
-        // Only a tester selecting ?artTrial needs the optional match renderer.
-        globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js', '**/playerArtTrial-*.js'],
+        globIgnores: ['**/uk-*.js', '**/posthogClient-*.js', '**/capacitor-*.js'],
+        runtimeCaching: [{
+          // Keep the URL hash so a new build can only load its own pack.
+          urlPattern: ({ sameOrigin, url, request }) => {
+            const assets = new URL('assets/', self.location.href).pathname;
+            return sameOrigin && !url.search && (!request.destination || request.destination === 'script')
+              && url.pathname.startsWith(assets) && /^uk-[\w-]+\.js$/.test(url.pathname.slice(assets.length));
+          },
+          handler: 'CacheFirst',
+          options: {
+            cacheName: `nrl-uk-pack-${base}`,
+            expiration: { maxEntries: 4 },
+            plugins: [{
+              // Some hosts answer a missing chunk with the HTML shell and a 200.
+              cacheWillUpdate: async ({ response }) => response.status === 200 && !response.redirected
+                && /^(?:text|application)\/(?:java|ecma)script\b/i.test(response.headers.get('content-type') ?? '')
+                ? response : null,
+            }],
+          },
+        }],
         maximumFileSizeToCacheInBytes: 6_000_000,
       },
       devOptions: { enabled: false },

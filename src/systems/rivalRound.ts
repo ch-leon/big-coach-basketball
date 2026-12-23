@@ -17,6 +17,7 @@ import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match
 import type { RivalPlanContext } from '../match/league/ai';
 import type { StyleEntry, TeamTactics } from '../match/league/presets';
 import { kickoffSquad } from './kickoffFitness';
+import { withLentGear } from './gear';
 import { weekHeld } from '../core/time';
 import { lineupAbsences } from './playerAvailability';
 import { autoPick, isFieldable, isSelectable, learningProp, resolveLineup, type LineupAvailability } from './lineup';
@@ -61,12 +62,18 @@ export function rivalSheet(club: RivalClub, context?: RivalPlanContext): TeamShe
 // A held week has already run recovery, so use the squad as it is (same as Lineup).
 // A curfew omission sits out and a signed trainee uses the kick-off precision (#1360, #1361).
 export function kickoffRoster(state: GameState, absent?: LineupAvailability) {
+  return kickoffSheet(state, absent)?.roster ?? [];
+}
+
+/** The whole side kickoffRoster reads (the nine and the bench, lent gear included), or null with nobody fit. */
+export function kickoffSheet(state: GameState, absent?: LineupAvailability): TeamSheet | null {
   const away = lineupAbsences(state, absent);
   const squad = weekHeld() ? state.squad : kickoffSquad(state);
-  if (!squad.some(p => isSelectable(p, away))) return [];
+  if (!squad.some(p => isSelectable(p, away))) return null;
   const side = resolveLineup(state.lineup ?? autoPick(squad), squad, away);
-  return teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away,
-    undefined, learningProp(state)).roster ?? [];
+  // The same nine the match will field, lent gear included (Specials, #1583), so scouting and kick-off agree.
+  return withLentGear(state, teamSheetFromSquad(squad, state.clubId, state.clubName, DEFAULT_PLAYER_COLORS, side, away,
+    undefined, learningProp(state)));
 }
 
 /** Shared fixed inputs for player-match scouting and kick-off; never includes upcoming tactics. */
@@ -171,9 +178,7 @@ export function applyRivalResults(
     clubs = clubs.map((c) => {
       const sheet = c.id === job.homeId ? job.home : c.id === job.awayId ? job.away : null;
       if (!sheet || !c.squad) return c;
-      const played = (sheet.roster ?? []).flatMap((p) => (p.id ? [p.id] : []));
-      const participantIds = new Set([...played, ...(sheet.bench ?? []).flatMap((p) => (p.id ? [p.id] : []))]);
-      return { ...c, squad: applyMatchStats(c.squad, r.events, c.id, played, next.season, participantIds) };
+      return { ...c, squad: applyMatchStats(c.squad, r.events, sheet, next.season) };
     });
     next = { ...next, league: { ...next.league, clubs } };
   });
@@ -184,7 +189,7 @@ export function applyRivalResults(
 
 /** A rival job as a match job for the shared worker (matchJobs.ts, N10.3). */
 export function rivalMatchJob(job: RivalJob): MatchJob {
-  return { home: job.home, away: job.away, opts: { seed: job.seed, weather: job.weather, aiCoach: job.aiCoach, breakRuleSides: job.breakRuleSides, goldenPoint: job.goldenPoint } };
+  return { home: job.home, away: job.away, opts: { seed: job.seed, scuffles: { mode: 'occasional' }, weather: job.weather, aiCoach: job.aiCoach, breakRuleSides: job.breakRuleSides, goldenPoint: job.goldenPoint } };
 }
 
 /** How long the worker gets before the round is played on the main thread instead (ms): a phone-speed worker needs about 30 s for the round (#216), so this only catches one that has hung. */

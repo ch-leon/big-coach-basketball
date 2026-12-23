@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
+import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openDecisionsFromInbox, openNav, openLeaguePanel, reachProblems, skipFromPill, log, setupStep, toGrounds } from '../common.mjs';
 
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
@@ -80,6 +80,7 @@ async function confirmAnnualChoice(page, source, shot) {
   assert(!(await reachProblems(page, '[data-contract-expiry]', actions)).length, 'Expiry warning has unreachable actions');
   await shot('contract-expiry');
   await warning.locator(actions[1]).tap();
+  await warning.waitFor({ state: 'detached' });
 }
 async function inspectChoice(page, shot) {
   const source = await state(page);
@@ -167,6 +168,7 @@ export async function runLeagueSelection(browser) {
       await page.locator('[data-nrl-start]').tap();
       await page.locator(CHOOSER).waitFor({ timeout: 60000 });
       assert(await page.evaluate(() => window.__leagueLoadingObserved), 'Production League loading transition was not shown');
+      assert(!await page.locator('[data-nrl-league-loading]').count(), 'Loader remained over the initial choice');
       const initial = await state(page);
       assert(initial.pack === pack && progress(initial).phase === 'initial-choice', 'Production setup opened the wrong competition or phase');
       assert(initial.freeAgents.length === 12, 'Missing bounded opening unsigned pool');
@@ -196,9 +198,11 @@ export async function runLeagueSelection(browser) {
       assert(progress(accepted).phase === 'active' && progress(accepted).accepted.leagueId === initial.competitions.world.profile.startingDivisionId,
         'Explicit Local confirmation failed');
       await resume(page); await skipIntro(page);
+      await page.locator('[data-nrl-league-loading]').waitFor({ state: 'detached' });
       assert(JSON.stringify(progress(await state(page))) === JSON.stringify(progress(accepted)), 'Accepted entry changed on reload');
       // #1378: the career path lives on SEASON's league sheet (the grounds' shortcut card is gone).
       await openNav(page, 'ladder');
+      await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       const path = page.locator('[data-league-career-path]');
       assert((await path.innerText()).includes('unlock Championship'), 'The career path omits the Local title goal');
       assert(await path.getByRole('listitem').count() === 4, 'The career path is missing a step');
@@ -252,6 +256,7 @@ export async function runLeagueSelection(browser) {
       if (!(await page.locator(CHOOSER).isVisible())) await openChoice(page);
       await closeChoice(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
+      await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       const path = page.locator('[data-league-career-path]');
       assert((await path.innerText()).includes('Invitation ready'), 'League omits the earned Series invitation');
       await page.locator('[data-choose-league]').tap();
@@ -295,6 +300,7 @@ export async function runLeagueSelection(browser) {
       await page.waitForFunction(() => !!window.__nrlState?.()?.competitions?.leagueCareer);
       await skipIntro(page);
       await openNav(page, 'ladder'); // the career path, on SEASON's league sheet (#1378)
+      await openLeaguePanel(page, 'about'); // behind the strip's Career path chip (#1651)
       await page.getByRole('button', { name: 'View first Series win' }).tap();
       const banner = page.locator('[data-champions-series-banner="4"]');
       await banner.waitFor();
@@ -484,6 +490,91 @@ export async function runLeagueSelection(browser) {
       await shot('review-cta-accepted');
       report.fixtureId = expectedFixture.id; report.closeId = close.id; report.entryId = receipt.receiptId;
       report.money = restored.money; report.actualFinalResult = closed.competitions.instances.flatMap(i => i.fixtures).find(f => f.id === expectedFixture.id).result;
+    });
+    // #1644: Review contracts from the leaving-players warning keeps the league, and one more tap
+    // starts the season. Meanwhile the waiting decision cards look locked and say why on the card.
+    await record('au-review-contracts-keeps-league', { width: 844, height: 390 }, async (page, report, shot) => {
+      report.evidence = 'controlled-sporting-results';
+      const source = JSON.parse(readFileSync(join(controlledOut, 'au-season-1-closed.json'), 'utf8'));
+      source.settings.tutorialDone = true;
+      source.money += 500_000;
+      const leaving = source.squad.slice(0, 3);
+      for (const p of leaving) { p.deal.endSeason = source.season; delete p.deal.renewal; }
+      await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw); }, [SAVE, JSON.stringify(source)]);
+      await page.goto(BASE); await page.locator('[data-nrl-continue-1]').tap(); await page.locator(CHOOSER).waitFor();
+      await closeChoice(page);
+
+      assert(await page.evaluate(() => window.__nrlShowCard('fanDay')), 'Could not plant a decision');
+      await openDecisionsFromInbox(page);
+      const cards = page.locator('[data-event-choice]');
+      assert(await cards.count() === 2, 'Waiting decision has no choice cards');
+      for (const card of await cards.all()) {
+        assert(await card.getAttribute('data-state') === 'locked', 'Waiting choice card is not marked locked');
+        const look = await card.evaluate(node => {
+          const reason = node.querySelector('.nrl-cardpart-reason');
+          const art = node.querySelector('.nrl-cardpart-art');
+          const r = reason?.getBoundingClientRect();
+          const line = reason && parseFloat(getComputedStyle(reason).lineHeight || '0');
+          return { text: reason?.textContent, filter: art && getComputedStyle(art).filter,
+            visible: !!r && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight,
+            lines: r && line ? Math.round((r.height - 6) / line) : 0 };
+        });
+        assert(look.text === 'Choose a league first' && look.visible, `Locked reason is not on the card: ${JSON.stringify(look)}`);
+        assert(look.lines <= 1, `Locked reason wraps to ${look.lines} lines`);
+        assert(/grayscale/.test(look.filter ?? ''), `Locked card is not greyed out: ${look.filter}`);
+      }
+      await shot('locked-decision-cards');
+      const pending = () => page.evaluate(() => window.__nrlState().eventDeck.pending.map(p => p.id).join());
+      const waiting = await pending();
+      await cards.first().tap({ force: true }); // aria-disabled: Playwright would not tap it unforced
+      assert(await pending() === waiting, 'A locked card answered the decision');
+      await page.getByRole('button', { name: 'Later', exact: true }).tap();
+
+      await openChoice(page);
+      const before = await state(page);
+      const current = progress(before).accepted.leagueId;
+      const other = before.competitions.world.divisions.find(d => d.id !== current
+        && before.competitions.world.divisions.length > 1);
+      let leagueId = current;
+      if (other && await page.locator(`[data-nrl-league-choice="${other.id}"]`).getAttribute('data-eligibility') === 'eligible') leagueId = other.id;
+      report.keptLeague = leagueId; report.nonDefault = leagueId !== current;
+      await page.locator(`[data-nrl-league-choice="${leagueId}"]`).tap();
+      await page.locator(CONFIRM).tap();
+      const warning = page.locator('[data-contract-expiry]');
+      await warning.waitFor();
+      const due = before.squad.filter(({ deal }) => deal && deal.endSeason <= before.season
+        && !(deal.renewal && deal.renewal.startSeason <= before.season + 1 && deal.renewal.endSeason > before.season));
+      assert(await warning.getAttribute('aria-label') === `${due.length} of ${before.squad.length} players will leave`, 'Warning has the wrong count');
+      await shot('warning');
+      await warning.locator('[data-contract-expiry-review]').tap();
+      const sheet = page.locator('.nrl-screen-region[data-screen-key="contracts"]');
+      await sheet.waitFor();
+      const back = sheet.locator('[data-back]').first();
+      assert((await back.textContent()).includes('League'), 'Contracts does not lead back to the league');
+      await sheet.locator(`[data-contract-renew="${leaving[0].id}"]`).tap();
+      // A deal in its last season is replaced on the spot (no queued renewal): it now ends after this season.
+      await page.waitForFunction(([id, season]) => {
+        const deal = window.__nrlState().squad.find(p => p.id === id)?.deal;
+        return !!deal && (deal.endSeason > season || !!deal.renewal);
+      }, [leaving[0].id, before.season]);
+      await shot('contracts-renewed');
+      await back.tap();
+      await page.locator(CHOOSER).waitFor();
+      assert(await page.locator(`[data-nrl-league-choice="${leagueId}"]`).getAttribute('aria-pressed') === 'true', 'League choice was not kept');
+      const status = await page.locator(STATUS).innerText();
+      assert(status.includes('Contracts reviewed') && status.includes(`Season ${before.season + 1}`), `Status does not explain the next tap: ${status}`);
+      assert((await state(page)).season === before.season, 'Coming back started the season on its own');
+      await shot('league-kept');
+
+      await page.locator(CONFIRM).tap();
+      await page.locator(CHOOSER).waitFor({ state: 'detached' });
+      assert(!(await warning.count()), 'The warning asked again about players already reviewed');
+      const entered = await state(page);
+      assert(entered.season === before.season + 1 && progress(entered).accepted.leagueId === leagueId,
+        `The next tap did not start Season ${before.season + 1} in the kept league`);
+      assert(entered.squad.some(p => p.id === leaving[0].id) && !entered.squad.some(p => p.id === leaving[1].id),
+        'Rollover kept the wrong players');
+      report.season = entered.season;
     });
     for (const pack of ['au', 'uk']) {
       for (const [season, rank, name] of [[1, 0, 'title-stay'], [2, 1, 'title-up'], [3, 0, 'retained-cap-down'],

@@ -1,36 +1,42 @@
-// src/match/hoops/phases/possession.ts — a possession ends in a make (the other side
-// inbounds) or a defensive rebound (the rebounder's side brings it up). M1 runs a set
-// number of possessions (`match.possessions`) and then stops.
+// src/match/hoops/phases/possession.ts — the ball changes hands (spec §4): after a make the
+// other side inbounds from under the hoop; after a rebound or a steal it is live, and
+// goes on a fast break or is brought up; after a whistle it is inbounded from the side.
+import type { Vec } from '../../core/vec';
 import type { Side } from '../court';
-import { HOOPS } from '../knobs';
-import { emit, nearest, scoreLine, sideOf, ticks, type HoopsState } from '../state';
-import { send } from '../positions';
-import { startInbound } from './inbound';
+import { afterMake, resetShotClock, stopClocks, touchedIn } from '../clock';
+import { emit, type HoopsState } from '../state';
+import { baselineInbound, sidelineInbound } from './inbound';
 import { startBringUp } from './bringUp';
+import { tryFastBreak } from './fastBreak';
 
-export function possessionWords(st: HoopsState, side: Side): string {
-  return `Possession ${st.possession} of ${st.possessions}: ${st.teams[side].name} ball`;
-}
-
-/** The ball goes to `side`, by an inbound after a make or straight into the bring-up after a rebound. */
-export function changePossession(st: HoopsState, side: Side, how: 'inbound' | 'bring-up'): void {
-  if (st.possession >= st.possessions) {
-    st.finished = true;
-    // The last make drops through the net; the side due the ball goes to get it.
-    const b = st.ball;
-    if (b.kind === 'shot') {
-      const chaser = nearest(sideOf(st, side), b.to)!.p;
-      st.ball = { kind: 'loose', from: { ...b.to }, to: { ...b.to }, t0: st.tick, ticks: ticks(HOOPS.inbound.netDrop), fromLift: HOOPS.court.rimHeight, chaser: chaser.id };
-      send(chaser, b.to, HOOPS.move.jog, 'chase');
-    }
-    st.phase = { kind: 'over', start: st.tick };
-    emit(st, 'end', side, `End of the lab: ${scoreLine(st)}`);
-    return;
-  }
+/** Count and announce a new possession for `side`, with a full shot clock. */
+export function newPossession(st: HoopsState, side: Side): void {
   st.possession++;
   st.offence = side;
   st.passes = 0;
-  emit(st, 'possession', side, possessionWords(st, side));
-  if (how === 'inbound') startInbound(st, side);
-  else startBringUp(st);
+  st.drove = false;
+  st.fast = false;
+  resetShotClock(st);
+  emit(st, 'possession', side, `${st.teams[side].name} ball`);
+}
+
+/** A made basket: `side` inbounds from under the hoop. */
+export function afterBasket(st: HoopsState, side: Side): void {
+  afterMake(st);
+  newPossession(st, side);
+  baselineInbound(st, side);
+}
+
+/** `side` has it live, in a man's hands, off a steal or a rebound (`long` when it came off long). */
+export function liveChange(st: HoopsState, side: Side, how: 'steal' | 'rebound' | 'long-rebound'): void {
+  newPossession(st, side);
+  touchedIn(st);
+  if (how === 'rebound' || !tryFastBreak(st)) startBringUp(st);
+}
+
+/** A whistle: the clocks stop and `side` inbounds from the side nearest `at`. */
+export function whistle(st: HoopsState, side: Side, at: Vec): void {
+  stopClocks(st);
+  newPossession(st, side);
+  sidelineInbound(st, side, at);
 }

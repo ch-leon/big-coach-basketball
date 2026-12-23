@@ -7,7 +7,7 @@ const BAG = '[data-kit-bag]';
 const DIALOG = '.nrl-kit-dialog';
 const ITEM = '[data-kit-item="nogginBucket"]';
 const BADGE = '[data-worn-gear="nogginBucket"]';
-const CATALOGUE_SIZE = 9;
+const CATALOGUE_SIZE = 11;
 
 /** TRAINING ▸ Kit bag (#1377; it was Squad's ⋯), its count in the header. */
 async function openBag(page, owned = 1) {
@@ -154,7 +154,7 @@ async function checkFullBag(page, shot) {
     const title = tile.querySelector('.nrl-cardpart-title');
     return title.scrollHeight <= title.clientHeight + 1 && tile.scrollWidth <= tile.clientWidth + 1
       && tile.querySelector('[data-gear-icon]')?.dataset.gearIcon === tile.dataset.kitItem ? [] : [tile.dataset.kitItem];
-  })), [], 'all nine items keep their names and art at large type');
+  })), [], 'every item keeps their names and art at large type');
   await shot('full');
   await cards.last().evaluate(tile => tile.scrollIntoView({ block: 'start' }));
   await shot('full-last');

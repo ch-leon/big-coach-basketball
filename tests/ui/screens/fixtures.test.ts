@@ -147,7 +147,7 @@ describe('guardTap', () => {
 });
 
 // Broadcast Quiet 3h: the League sheet's ladder heading and the club's fixtures.
-import { FINALS_PLACES, ladderHasDraws, ladderHeading, myFixtureRows, roundShort } from '../../../src/ui/screens/fixtures';
+import { ladderHasDraws, ladderHeading, myFixtureRows, roundShort } from '../../../src/ui/screens/fixtures';
 import { SEASON_ROUNDS } from '../../../src/config';
 
 describe('the League sheet (3h)', () => {
@@ -159,10 +159,9 @@ describe('the League sheet (3h)', () => {
     expect(ladderHeading({ week: SEASON_ROUNDS + 1, league: { ladder: [row(SEASON_ROUNDS)] } } as never)).toBe('Ladder · final');
   });
 
-  it('shows the draws column only once a club has drawn; the top eight make the finals', () => {
+  it('shows the draws column only once a club has drawn', () => {
     expect(ladderHasDraws([{ draws: 0 }, { draws: 0 }])).toBe(false);
     expect(ladderHasDraws([{ draws: 0 }, { draws: 1 }])).toBe(true);
-    expect(FINALS_PLACES).toBe(8);
   });
 
   it('shortens the finals rounds for the fixtures column', () => {

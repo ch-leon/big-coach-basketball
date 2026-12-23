@@ -112,7 +112,7 @@ describe('interchanges in the live sim', () => {
   beforeAll(revision33Odds);
   beforeAll(() => {
     ({ on, off } = compareRotation());
-  });
+  }, 180_000);
 
   it('preserves the five-point rotation advantage on the revision 33 fixtures', () => {
     replayBeforeRunningLines();

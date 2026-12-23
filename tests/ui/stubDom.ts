@@ -53,6 +53,7 @@ export class StubNode {
   addEventListener(ev: string, fn: () => void): void { (this.listeners[ev] ||= []).push(fn); }
   removeEventListener(ev: string, fn: () => void): void { this.listeners[ev] = (this.listeners[ev] ?? []).filter((f) => f !== fn); }
   click(): void { if (!this.disabled) for (const fn of this.listeners.click ?? []) fn({target:this}); }
+  change(): void { if (!this.disabled) for (const fn of this.listeners.change ?? []) fn({target:this}); }
   focus(): void {}
   scrollIntoView(): void {}
 
@@ -96,8 +97,9 @@ export class StubNode {
   all(): StubNode[] {
     return this.childNodes.flatMap((c) => [c, ...c.all()]);
   }
-  /** `[data-x]` or `[data-x="v"]` only. */
+  /** A tag (`button`), `.class`, `[data-x]` or `[data-x="v"]` only. */
   querySelectorAll(sel: string): StubNode[] {
+    if (/^[a-z][a-z0-9]*$/.test(sel)) return this.all().filter((n) => n.tagName === sel.toUpperCase());
     if (sel.startsWith('.')) return this.all().filter((n) => n.className.split(' ').includes(sel.slice(1)));
     const m = sel.match(/^\[([^\]=]+)(?:="([^"]*)")?\]$/);
     if (!m) throw new Error(`stub DOM: unsupported selector ${sel}`);

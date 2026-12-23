@@ -7,6 +7,7 @@
 // so only real buttons/panels capture input and taps fall through the gaps.
 
 import { COLOR_TOKENS as T } from './tokens';
+import { restoreFocusWhenUncovered, ROTATE_ON_CLASS } from './orientation';
 
 const STYLE_ID = 'nrl-ui-styles';
 const ROOT_ID = 'ui-root';
@@ -115,6 +116,10 @@ export function mount(node: HTMLElement): HTMLElement {
 export const HUD_INSET_VAR = '--nrl-hud-h';
 /** CSS custom property holding the nav bar's current height. */
 export const NAV_INSET_VAR = '--nrl-nav-h';
+/** CSS custom property holding the rail's width (the dock down the left, RAIL_QUERY); 0 otherwise. */
+export const RAIL_INSET_VAR = '--nrl-rail-w';
+/** Touch devices use the same side navigation in the browser and native apps. */
+export const RAIL_QUERY = '(orientation: landscape) and (pointer: coarse)';
 
 /**
  * Pure single-slot registry for "the open screen". Opening a new entry runs the
@@ -405,30 +410,73 @@ export function dock(): DockParts {
   const d = el('div', { class: 'nrl-dock' }, status, tabs, el('div', { class: 'nrl-dock-spacer' }), play);
   const wrap = el('div', { class: 'nrl-dock-wrap' }, d);
   mount(wrap);
-  trackChromeInset(wrap, NAV_INSET_VAR);
+  trackDockInset(wrap);
   dockParts = { wrap, dock: d, status, tabs, play };
   return dockParts;
+}
+
+/**
+ * The dock's room, kept live: its height as --nrl-nav-h when it lies along the bottom, or its
+ * width as --nrl-rail-w when it stands as the rail (RAIL_QUERY), with --nrl-nav-h only its foot.
+ * Hidden (a live match) both are 0.
+ */
+function trackDockInset(wrap: HTMLElement): void {
+  const root = document.documentElement.style;
+  const rail = typeof matchMedia === 'function' ? matchMedia(RAIL_QUERY) : null;
+  const railOn = (): boolean => !!rail?.matches;
+  const publish = (): void => {
+    const on = railOn();
+    // On the rail what lies under everything is only its foot (the home bar's inset), so a dialog,
+    // a toast or the tutorial clears that as it clears the dock.
+    const foot = on && wrap.offsetWidth > 0 ? parseFloat(getComputedStyle(wrap).paddingBottom) || 0 : 0;
+    root.setProperty(NAV_INSET_VAR, on ? `${foot}px` : `${wrap.offsetHeight}px`);
+    root.setProperty(RAIL_INSET_VAR, on ? `${wrap.offsetWidth}px` : '0px');
+  };
+  publish();
+  // The rail's width from the observer goes a frame later: it moves the strip, which has its own
+  // observer, and resizing that inside this callback is a ResizeObserver loop error. The bottom
+  // dock's height goes at once, as it always has.
+  let frame = 0;
+  const later = (): void => {
+    if (!railOn() || typeof requestAnimationFrame !== 'function') return publish();
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; publish(); });
+  };
+  rail?.addEventListener?.('change', later);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(later).observe(wrap);
 }
 
 /**
  * Publish `node`'s rendered height into the CSS custom property `cssVar` on
  * <html>, kept live with a ResizeObserver (wrapping, font scaling, and
  * display:none → 0). Returns a disposer that stops observing and resets the
- * property to 0px. No-ops gracefully where ResizeObserver is unavailable.
+ * property to 0px. `observeFirst` also uses the observer for the first size
+ * when available, avoiding a forced layout while the chrome mounts.
  */
-export function trackChromeInset(node: HTMLElement, cssVar: string): () => void {
+export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { defer?: boolean; observeFirst?: boolean } = {}): () => void {
   const rootStyle = document.documentElement.style;
-  const publish = (): void => {
-    rootStyle.setProperty(cssVar, `${node.offsetHeight}px`);
+  const publish = (height = node.offsetHeight): void => {
+    rootStyle.setProperty(cssVar, `${Math.round(height)}px`);
   };
-  publish();
   if (typeof ResizeObserver === 'undefined') {
+    publish();
     return () => rootStyle.setProperty(cssVar, '0px');
   }
-  const ro = new ResizeObserver(publish);
-  ro.observe(node);
+  // The rail's card tray can use the observer for its first size. It publishes a frame
+  // later because resizing the sheet from this callback triggers a ResizeObserver loop error (#1633).
+  const defer = opts.defer && typeof requestAnimationFrame === 'function';
+  if (!defer && !opts.observeFirst) publish();
+  let frame: number | undefined;
+  let height: number | undefined;
+  const onResize: ResizeObserverCallback = ([entry]) => {
+    height = entry?.borderBoxSize?.[0]?.blockSize;
+    if (!defer) return publish(height);
+    frame ??= requestAnimationFrame(() => { frame = undefined; publish(height); });
+  };
+  const ro = new ResizeObserver(onResize);
+  ro.observe(node, { box: 'border-box' });
   return () => {
     ro.disconnect();
+    if (frame !== undefined) cancelAnimationFrame(frame);
     rootStyle.setProperty(cssVar, '0px');
   };
 }
@@ -546,6 +594,7 @@ export function hintScroll(box: HTMLElement): () => void {
 let openModalEl: HTMLElement | null = null;
 /** The open dialog's `onRemove` (#617): runs when closeModal takes it down, by any route. */
 let openModalRemoved: (() => void) | null = null;
+let releaseModalFocus: (() => void) | null = null;
 const dialogListeners = new Set<() => void>();
 function emitDialogChange(): void {
   for (const fn of dialogListeners) fn();
@@ -557,10 +606,87 @@ function emitDialogChange(): void {
  */
 let closedThisFrame = false;
 
+interface ModalOptions {
+  class?: string;
+  screen?: boolean;
+  fullScreen?: boolean;
+  closeButton?: boolean;
+  region?: boolean;
+  key?: string;
+  cut?: boolean;
+  onRemove?: () => void;
+  /** A floating card that intentionally keeps the grounds usable. */
+  floating?: boolean;
+  /** A blocking dialog that can only be left through its own actions. */
+  dismissible?: boolean;
+  closeOnEscape?: boolean;
+  initialFocus?: HTMLElement;
+  /** Return to this opener, or the active element by default. Use false if onRemove owns focus. */
+  restoreFocus?: HTMLElement | false | undefined;
+}
+
+const TAB_STOPS = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+/** Inert the game and covered UI, including chrome mounted after a save resumes. */
+function coverModalBackground(root: HTMLElement, modal: HTMLElement, allowToasts: boolean): () => void {
+  const game = document.getElementById('game-root');
+  const covered = new Set<Element>();
+  const cover = (node: Element): void => {
+    if (node === modal || (allowToasts && node.classList.contains('nrl-toast-lane')) || node.hasAttribute('inert')) return;
+    covered.add(node);
+    node.setAttribute('inert', '');
+  };
+  const uncover = (node: Element): void => {
+    if (covered.delete(node)) node.removeAttribute('inert');
+  };
+  if (game) cover(game);
+  for (const node of Array.from(root.children)) cover(node);
+  const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+    for (const node of covered) if (node !== game && node.parentNode !== root) uncover(node);
+    for (const node of Array.from(root.children)) cover(node);
+  });
+  observer?.observe(root, { childList: true });
+  return () => {
+    observer?.disconnect();
+    for (const node of covered) uncover(node);
+  };
+}
+
+function containModalKeyboard(box: HTMLElement, opts: ModalOptions): () => void {
+  box.setAttribute('tabindex', '-1');
+  (opts.initialFocus ?? box).focus({ preventScroll: true });
+  const onTab = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey
+      || document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
+    // Walk the current controls so swapping a panel or disabling a button leaves no stale stops.
+    const stops = Array.from(box.querySelectorAll<HTMLElement>(TAB_STOPS)).filter(node =>
+      node.tabIndex >= 0 && !node.matches(':disabled') && !node.closest('[hidden], [inert]')
+      && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible');
+    const index = stops.findIndex(node => node === document.activeElement);
+    const next = index < 0 ? (event.shiftKey ? stops.length - 1 : 0)
+      : (index + (event.shiftKey ? -1 : 1) + stops.length) % stops.length;
+    event.preventDefault();
+    (stops[next] ?? box).focus();
+  };
+  const onEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || document.documentElement.classList.contains(ROTATE_ON_CLASS)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (opts.dismissible !== false) closeModal();
+  };
+  document.addEventListener('keydown', onTab);
+  if (opts.closeOnEscape || opts.dismissible === false) document.addEventListener('keydown', onEscape, true);
+  return () => {
+    document.removeEventListener('keydown', onTab);
+    document.removeEventListener('keydown', onEscape, true);
+  };
+}
+
 /**
- * Open a centred modal containing `content`. Clicking the dimmed backdrop closes
- * it. Returns the backdrop element. Only one modal is open at a time — opening a
- * second closes the first.
+ * Open a centred modal containing `content` and return the backdrop. The dialog
+ * blocks the covered game controls and keeps focus inside. Tapping the dimmed
+ * backdrop closes it unless `dismissible: false`. Opening a new dialog closes the
+ * first. `floating: true` leaves the grounds usable beside click-through cards.
  *
  * `onRemove` runs when closeModal takes the dialog down, whoever called it: a dock tab or
  * another dialog opening close it without telling the page (#617).
@@ -587,22 +713,21 @@ let closedThisFrame = false;
  */
 export function openModal(
   content: HTMLElement,
-  opts: { class?: string; screen?: boolean; fullScreen?: boolean; closeButton?: boolean; region?: boolean; key?: string; cut?: boolean; onRemove?: () => void } = {},
+  opts: ModalOptions = {},
 ): HTMLElement {
   ensureStyles();
   if (opts.fullScreen) {
     closeModal();
     const root = getRoot();
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const obscured = Array.from(root.children).filter(node => !node.classList.contains('nrl-toast-lane') && !node.hasAttribute('inert'));
-    for (const node of obscured) node.setAttribute('inert', '');
+    const previousFocus = opts.restoreFocus ?? (document.activeElement as HTMLElement | null);
     openModalEl = content;
-    openModalRemoved = () => {
-      for (const node of obscured) node.removeAttribute('inert');
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-      opts.onRemove?.();
-    };
+    openModalRemoved = opts.onRemove ?? null;
     root.appendChild(content);
+    const uncover = coverModalBackground(root, content, true);
+    releaseModalFocus = () => {
+      uncover();
+      if (previousFocus && previousFocus.isConnected) restoreFocusWhenUncovered(previousFocus);
+    };
     emitDialogChange();
     return content;
   }
@@ -638,14 +763,26 @@ export function openModal(
   closeModal();
   const backdrop = el(
     'div',
-    { class: opts.region ? 'nrl-modal-backdrop nrl-dialog-region' : 'nrl-modal-backdrop', onClick: () => closeModal() },
+    { class: opts.region ? 'nrl-modal-backdrop nrl-dialog-region' : 'nrl-modal-backdrop' },
     box,
   );
+  if (opts.dismissible !== false) backdrop.addEventListener('click', closeModal);
   if (swap) backdrop.setAttribute('data-swap', '');
   if (opts.cut) backdrop.setAttribute('data-cut', '');
   openModalEl = backdrop;
   openModalRemoved = opts.onRemove ?? null;
-  getRoot().appendChild(backdrop);
+  const root = getRoot();
+  const previousFocus = opts.restoreFocus ?? (document.activeElement as HTMLElement | null);
+  root.appendChild(backdrop);
+  if (!opts.region && !opts.floating) {
+    const uncover = coverModalBackground(root, backdrop, false);
+    const stopKeys = containModalKeyboard(box, opts);
+    releaseModalFocus = () => {
+      stopKeys();
+      uncover();
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }
   emitDialogChange();
   return backdrop;
 }
@@ -672,6 +809,9 @@ export function closeModal(): void {
     openModalEl = null;
     const removed = openModalRemoved;
     openModalRemoved = null;
+    const release = releaseModalFocus;
+    releaseModalFocus = null;
+    release?.();
     emitDialogChange();
     removed?.();
   }
@@ -1784,6 +1924,113 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   .nrl-table th { padding-top: 2px; padding-bottom: 2px; }
 }
 
+/* ── The rail: a phone on its side (RAIL_QUERY) ───────────────────────────
+   The dock stands down the left: the week, the tabs, then PLAY WEEK at the foot. Its width is
+   published as --nrl-rail-w (--nrl-nav-h is just its foot: the home bar's inset), so the strip, the sheets, the Club sheet and the
+   toasts start right of it and a sheet runs from under the strip to the foot of the screen. */
+:root { --nrl-rail-w: 0px; --nrl-tray-h: 0px; }
+@media ${RAIL_QUERY} {
+  html:root .nrl-dock-wrap { top: 0; right: auto; bottom: 0; padding: calc(4px + var(--nrl-safe-t)) 0 max(4px, var(--nrl-safe-b)) calc(4px + var(--nrl-safe-l)); }
+  html:root .nrl-dock { height: 100%; width: clamp(118px, 18vw, 9.5rem); flex-flow: column nowrap; align-items: stretch; gap: 2px; padding: 6px; }
+  html:root .nrl-dock-status { justify-content: center; }
+  html:root .nrl-dock-statusbox { min-height: 0; padding: 2px 4px 4px; align-items: center; }
+  html:root .nrl-dock-divider { display: none; }
+  html:root .nrl-dock-tabs { flex-direction: column; align-items: stretch; order: 0; flex: 0 1 auto; min-height: 0; gap: 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  html:root .nrl-dock-tabs::-webkit-scrollbar { display: none; }
+  html:root .nrl-dock-tabs > .nrl-btn { flex: 0 0 auto; height: 44px; min-height: 44px; justify-content: flex-start; padding: 0 6px; font-size: 1rem; letter-spacing: 0.02em; }
+  html:root .nrl-dock-tabs > .nrl-btn > .nrl-nav-dot { position: absolute; top: 6px; right: 6px; }
+  /* Its sheet opens beside the tab, not above it: no ▴ and no room held for one. */
+  html:root .nrl-nav-caret, html:root .nrl-nav-room { display: none; }
+  html:root .nrl-dock-spacer { flex: 1 1 auto; min-height: 0; }
+  html:root .nrl-dock-play { height: auto; flex: 0 0 auto; }
+  html:root .nrl-dock-play-group { flex: 1 1 auto; }
+  html:root .nrl-dock-play-group > .nrl-btn { min-height: 46px; }
+  html:root .nrl-btn.nrl-hud-stop { flex: 0 0 max(44px, 2.65rem); min-width: 44px; padding: 0 3px; font-size: 0.875rem; letter-spacing: 0.02em; }
+  html:root .nrl-dock-advance { flex: 1 1 auto; min-width: 44px; max-width: none; padding: 4px 6px; }
+  /* The rail takes a bounded slice of the view. Long Play Week labels wrap instead of widening it. */
+  html:root .nrl-dock-advance-label { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; line-height: 1.05; }
+  /* The sub-line takes PLAY WEEK's width without widening the rail. */
+  html:root .nrl-dock-advance-sub { width: 0; min-width: 100%; max-width: none; }
+  /* Where the room beside the rail starts (less its 6px gap). With no rail up (the title, a live
+     match) it is the usual 12px in from the left inset. */
+  html:root { --nrl-rail-x: max(var(--nrl-rail-w), calc(6px + var(--nrl-safe-l))); }
+  /* The week menu opens in the space beside the rail, not over its tabs. */
+  html:root .nrl-hud-menu {
+    position: fixed; left: calc(var(--nrl-rail-x) + 6px); right: auto;
+    bottom: max(4px, var(--nrl-safe-b)); max-width: calc(100vw - var(--nrl-rail-x) - 12px - var(--nrl-safe-r));
+    max-height: calc(100dvh - 8px - var(--nrl-safe-t) - var(--nrl-safe-b)); overflow-y: auto;
+    box-sizing: border-box; transform-origin: bottom left;
+  }
+  html:root .nrl-resource-strip { left: calc(var(--nrl-rail-x) + 6px); max-width: calc(100vw - 70px - var(--nrl-rail-w) - var(--nrl-safe-r)); }
+  html:root body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100vw - 70px - var(--nrl-inbox-w, 48px) - var(--nrl-rail-w) - var(--nrl-safe-r)); }
+  /* A card career's tray (cardTray.ts) lies along the foot beside the rail, not on top of it. */
+  html:root .nrl-dock-wrap > .nrl-card-tray { position: fixed; left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(2px, var(--nrl-safe-b)); padding: 0; }
+  html:root .nrl-screen-region { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-tray-h, 0px) + var(--nrl-toast-lift, 0px)); max-width: none; }
+  html:root .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: calc(var(--nrl-rail-x) - var(--nrl-rail-w) + 6px); }
+  html:root .nrl-nav-sheet { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
+  html:root .nrl-placebar {
+    top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t));
+    left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r));
+    transform: none; width: auto; max-width: 600px; margin-inline: auto;
+    gap: 6px; flex-wrap: wrap;
+  }
+  html:root .nrl-toast-lane:is([data-lane="dock"], [data-lane="top"]) {
+    left: calc(50% + (var(--nrl-rail-x) - var(--nrl-safe-r)) / 2);
+    width: min(30rem, calc(100vw - 1rem - var(--nrl-rail-x) - var(--nrl-safe-r)));
+  }
+  /* The rail inset only tracks the bottom safe area. Clear the separately mounted
+     Card Week tray as well as any week receipt so a toast cannot take a tray tap. */
+  html:root .nrl-toast-lane[data-lane="dock"] {
+    bottom: calc(max(4px, var(--nrl-nav-h, 0px)) + 20px + max(var(--nrl-tray-h, 0px), var(--nrl-week-receipt-h, 0px)));
+  }
+  html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
+}
+/* With little height, keep the ordinary Play Week label to two lines. The tabs can scroll
+   independently on an exceptionally short viewport without pushing Play Week off screen. */
+@media ${RAIL_QUERY} and (max-height: 340px) {
+  html:root .nrl-dock { padding: 2px 4px; gap: 1px; }
+  html:root .nrl-dock-tabs { gap: 0; }
+  html:root .nrl-dock-statusbox { padding-block: 1px 2px; }
+  html:root .nrl-dock-advance { padding-inline: 4px; }
+  html:root .nrl-dock-advance-label { font-size: 0.875rem; }
+  html:root .nrl-dock-advance-arrow { display: none; }
+}
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  html:root .nrl-dock-advance-label { font-size: 0.875rem; }
+  html:root .nrl-dock-advance-sub { white-space: nowrap; text-overflow: ellipsis; }
+  html:root .nrl-dock-advance-arrow { display: none; }
+  html:root .nrl-btn.nrl-hud-stop { flex: 0 0 44px; min-width: 44px; padding: 0; font-size: 0.875rem; letter-spacing: 0.02em; }
+  html:root .nrl-nav-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:root .nrl-nav-sheet > .nrl-btn { padding: 4px 8px; }
+  html:root .nrl-office-name { font-size: 1rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
+  /* The Inbox already shows the same alert; keep its spoken count on Play Week too. */
+  html:root .nrl-dock-advance-label .nrl-hud-alert {
+    position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; margin: 0;
+    overflow: hidden; clip-path: inset(50%);
+  }
+}
+@media ${RAIL_QUERY} and (min-width: 621px) and (max-width: 740px) {
+  /* Give the fixture the full rail below the two 44px targets, rather than
+     splitting the opponent's name in the narrow half beside the arrow. */
+  html:root .nrl-dock-play-group:has([data-rail-fixture]:not([hidden], :empty)) {
+    position: relative;
+    padding-bottom: calc(1.95rem + 4px);
+  }
+  html:root .nrl-dock-play-group .nrl-dock-advance > .nrl-dock-advance-sub[data-rail-fixture]:not([hidden], :empty) {
+    position: absolute;
+    inset-inline: 6px;
+    bottom: 4px;
+    width: auto;
+    min-width: 0;
+    max-height: 2.6em;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    pointer-events: none;
+  }
+}
+
 /* ── News (#45): the ✉ inbox, Needs you then the news (#1378) ─────────────── */
 .nrl-news { font-size: 0.8125rem; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .nrl-news-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -1858,23 +2105,37 @@ body.nrl-match-active .nrl-update-toast { display: none; }
 .nrl-event-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 10px; align-self: start; }
 .nrl-event-choice .nrl-cardpart-title { display: block; overflow: visible; }
 .nrl-event-choice .nrl-cardpart-pill { padding: 2px 5px; border-radius: 6px; font-family: var(--nrl-f-body); }
-.nrl-event-choice:not(:disabled):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
-button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
+.nrl-event-choice:not(:disabled, [aria-disabled="true"]):active { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
+button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default; }
+/* Locked until next season's league is confirmed (#1644): greyed out, the reason left readable. */
+.nrl-event-choice[data-state="locked"] .nrl-cardpart-inner > :not(.nrl-cardpart-reason) { filter: grayscale(1); opacity: 0.55; }
 @media (hover: hover) and (pointer: fine) {
-  .nrl-event-choice:not(:disabled):hover { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
+  .nrl-event-choice:not(:disabled, [aria-disabled="true"]):hover { box-shadow: 0 0 0 2px var(--nrl-cardpart-family); }
 }
 @media (max-width: 560px) {
   .nrl-event-card { grid-template-columns: minmax(0, 1fr); padding-right: 4px; }
   .nrl-event-story { padding-right: 44px; }
 }
+/* A full-screen results surface owns the controls until it closes. */
+#ui-root:has(> [data-last-match-impact]) > .nrl-toast-lane { display: none; }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
+@media ${RAIL_QUERY} and (max-width: 740px) {
+  /* The rail takes some of the dialog's width. Share the remainder between the story
+     and the two choices so the story's last action doesn't get pushed off the foot. */
+  .nrl-decisions-modal .nrl-event-card { grid-template-columns: minmax(0, 1fr) minmax(0, 52%); }
+  .nrl-decisions-modal .nrl-event-story { padding-right: 0; }
+  .nrl-decisions-modal .nrl-event-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+}
 @media (max-height: 400px) {
   .nrl-dialog-region .nrl-choice-modal { padding: 6px 12px; }
   .nrl-event-card { padding-top: 2px; }
   .nrl-event-choices .nrl-event-choice { --nrl-cardpart-height: 174px; }
   .nrl-event-choice .nrl-cardpart-art { min-block-size: 28px; }
   .nrl-event-choice .nrl-cardpart-icon { width: 28px; height: 28px; }
+}
+@media ${RAIL_QUERY} and (max-height: 340px) {
+  .nrl-decisions-modal .nrl-event-choice .nrl-cardpart-art { display: none; }
 }
 .nrl-decisions h2, .nrl-ask h2 { margin: 0 0 8px; padding-right: 44px; min-height: 36px; display: flex; align-items: center; }
 .nrl-decisions-count { font-family: var(--nrl-f-num); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nrl-muted); margin: 0 0 6px; min-height: 20px; display: flex; align-items: center; }
@@ -2046,6 +2307,50 @@ button.nrl-event-choice:disabled { cursor: default; opacity: 0.72; }
   .nrl-kit-preview { padding: 4px 8px; }
   .nrl-kit-sprite { width: 48px; height: 52px; }
   .nrl-kit-portrait { width: 42px; image-rendering: auto; }
+}
+/* Crop the transparent sides of the square match tiles. Leave boots and hair in view. */
+.nrl-kit-art-trial .nrl-kit-row .nrl-seg { box-sizing: border-box; }
+.nrl-kit-art-trial .nrl-seg > .nrl-kit-pattern { padding-inline: 4px; min-width: 44px; font-size: 0.875rem; letter-spacing: 0.02em; }
+.nrl-kit-art-trial .nrl-kit-controls { padding-inline: 4px; }
+.nrl-kit-art-trial .nrl-kit-preview figure { justify-content: flex-start; gap: 2px; padding: 4px; }
+.nrl-kit-art-trial .nrl-kit-preview figcaption { color: var(--nrl-text); }
+.nrl-kit-views { display: flex; border-radius: 10px; overflow: hidden; }
+.nrl-kit-view { display: flex; flex-direction: column; align-items: center; }
+.nrl-kit-chibi { display: block; width: 80px; height: clamp(114px, 35vh, 134px); object-fit: cover; image-rendering: pixelated; background: linear-gradient(#407950 86%, #326541 86%); }
+.nrl-kit-view-label { margin-top: 4px; }
+.nrl-kit-art-trial .nrl-kit-portrait { width: 76px; image-rendering: pixelated; }
+.nrl-kit-card .nrl-kit-portrait { margin-block: auto; }
+.nrl-kit-art-trial .nrl-kit-facing { display: none; }
+@media (max-width: 740px) {
+  .nrl-kit-art-trial .nrl-kit-body { gap: 10px; }
+  .nrl-kit-chibi { height: clamp(98px, 33vh, 134px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 58px; }
+  .nrl-kit-art-trial .nrl-kit-facing { display: flex; }
+  .nrl-kit-facing .nrl-btn { flex: 1; min-height: 44px; }
+  .nrl-kit-preview[data-facing="front"] [data-kit-view="back"],
+  .nrl-kit-preview[data-facing="back"] [data-kit-view="front"],
+  .nrl-kit-view-label { display: none; }
+}
+@media (max-width: 540px) {
+  .nrl-kit-art-trial .nrl-kit-body { flex-direction: column; }
+  .nrl-kit-art-trial .nrl-kit-head { padding-inline-end: 44px; }
+  .nrl-kit-art-trial .nrl-kit-controls { flex: 1 1 auto; }
+}
+@media (max-height: 430px) {
+  .nrl-kit-art-trial .nrl-kit-head { min-height: 36px; margin-bottom: 4px; }
+  .nrl-kit-art-trial .nrl-kit-side { gap: 6px; min-height: 0; }
+  .nrl-kit-chibi { height: clamp(82px, 26vh, 108px); }
+}
+@media (max-width: 740px) and (max-height: 430px) {
+  .nrl-kit-chibi { height: clamp(68px, 20vh, 84px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 48px; }
+}
+@media (max-height: 340px) {
+  .nrl-kit-art-trial .nrl-kit-preview { padding: 0; }
+  .nrl-kit-art-trial .nrl-kit-preview figure { padding-block: 2px; }
+  .nrl-kit-art-trial .nrl-kit-head { min-height: 36px; }
+  .nrl-kit-chibi { width: 64px; height: clamp(64px, 22vh, 80px); }
+  .nrl-kit-art-trial .nrl-kit-portrait { width: 46px; }
 }
 /* ── Guide, under Office (N7, #188, #344) ─────────────────────────────────── */
 /* SuperCOOKED Phase 6: a screen header (title, topic count, Replay at the right), then the topics as News-style rows

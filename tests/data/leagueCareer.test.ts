@@ -1,13 +1,20 @@
 import { entrySnapshots } from './leagueCareerFixtures';
 import { describe, expect, it } from 'vitest';
 import { validateCompetitions } from '../../src/data/competition';
-import { leagueCloseFacts, leagueEntryReceiptId, leagueTitleEvidence, validateLeagueCareer } from '../../src/data/leagueCareer';
+import { canonicalLeagueJson, leagueCloseFacts, leagueEntryReceiptId, leagueTitleEvidence, validateLeagueCareer } from '../../src/data/leagueCareer';
 import { allocateLeagueFields } from '../../src/data/leagueAllocation';
 import { buildDivisionSchedule } from '../../src/data/divisions';
 import { AU_PACK } from '../../src/content/au';
 import { competitions, progress, clubIds, profile } from './leagueCareerFixtures';
 
 const context = { pack: 'au', season: 1, week: 5, clubIds, clubId: 'player' };
+
+it('keeps canonical JSON ordering and treats prototype-named keys as data', () => {
+  const value = JSON.parse('{"z":[{"b":2,"a":1}],"__proto__":{"b":4,"a":3},"10":10,"2":2,"a":null}');
+  expect(canonicalLeagueJson(value)).toBe('{"2":2,"10":10,"__proto__":{"a":3,"b":4},"a":null,"z":[{"a":1,"b":2}]}');
+  expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+});
+
 // These miniature five-slot calendars isolate League progression from the full
 // regional cup. Their active snapshots cannot be published as current careers.
 function validProgress(c: ReturnType<typeof competitions>, cursor: typeof context) {

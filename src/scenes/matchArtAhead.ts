@@ -8,6 +8,7 @@ import { activePack } from '../content';
 // different opponent, paints again (and frees the old one's textures). Node and the
 // tests have no Worker and paint in place; a worker that fails or stays silent is
 // dropped and the art painted here.
+import artWorkerUrl from '../art/match/artWorker.ts?worker&url';
 import { FIELD_LENGTH } from '../match/core/field';
 import { fieldWorkerName } from '../labs/fieldLength';
 import { bus } from '../core/events';
@@ -88,8 +89,7 @@ function canPaintElsewhere(): boolean {
 function artWorker(): Worker | null {
   if (!canPaintElsewhere()) return null;
   try {
-    // Keep the literal URL bundled; skip static evaluation of the runtime name.
-    return (worker ??= new Worker(new URL('../art/match/artWorker.ts', import.meta.url), { /* @vite-ignore */ type: 'module', name: fieldWorkerName('match-art', FIELD_LENGTH) }));
+    return (worker ??= new Worker(artWorkerUrl, { type: 'module', name: fieldWorkerName('match-art', FIELD_LENGTH) }));
   } catch {
     return null;
   }
@@ -146,10 +146,17 @@ function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook):
 /** The art for these kits and this ground: the one painted ahead, the one being painted, or a new painting. */
 export function fixtureArtFor(offsetX: number, kits: FixtureKits, ground: GroundLook = CLASSIC_GROUND): Promise<FixtureArt> {
   const key = fixtureArtKey(offsetX, kits, ground);
-  if (ready?.key === key) return Promise.resolve(ready);
+  if (ready?.key === key) {
+    // Reverting to the prepared kit also supersedes any replacement in flight.
+    pending = null;
+    return Promise.resolve(ready);
+  }
   if (pending?.key === key) return pending.promise;
   const promise = tail.then(() => paintElsewhere(offsetX, kits, ground)).then((art) => {
-    if (pending?.promise === promise) pending = null;
+    // A superseded request still delivers its pixels to its caller, but only
+    // the latest request can publish art for pickup or schedule texture uploads.
+    if (pending?.promise !== promise) return art;
+    pending = null;
     if (ready && ready !== art) dropUploads?.(ready);
     ready = art;
     uploadAhead?.(art);

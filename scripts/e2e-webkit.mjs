@@ -81,6 +81,8 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --missions-only          (#999 the Missions screen: offers, reasons, send, reload, call home)
 //   npm run e2e:webkit -- --sponsors-only          (#1023 Club ▸ Sponsors: no board, two sit-downs, signed, reload, match report; #1014 the two gear sponsors; #1062 taking a sign down)
 //   npm run e2e:webkit -- --lab-replay-only        (#1406 seed-1 wrap and restart)
+//   npm run e2e:webkit -- --try-shot-only          (#1568 the camera on a try scorer, Play on; saves a clip)
+//   npm run e2e:webkit -- --recruit-sign-bar-only (#1744 Sign whole with long player lines and a notice up)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
@@ -103,10 +105,12 @@ import { runPortrait } from './e2e-webkit/portrait/portrait.mjs';
 import { runPauseSettings } from './e2e-webkit/match/pauseSettings.mjs';
 import { runScrums } from './e2e-webkit/match/scrums.mjs';
 import { runLabReplay } from './e2e-webkit/match/labReplay.mjs';
+import { runTryShot } from './e2e-webkit/match/tryShot.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
 import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
 import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
+import { runRecruitSignBar } from './e2e-webkit/screens/recruitSignBar.mjs';
 import { runSquadCards, runSquadDialog } from './e2e-webkit/screens/squadCards.mjs';
 import { SCREEN_RUNS, runScreens, runLongNames } from './e2e-webkit/screens/screens.mjs';
 import { WALK_RUNS, runTutorialWalk } from './e2e-webkit/match/tutorialWalk.mjs';
@@ -175,11 +179,13 @@ const SECTIONS = [
   ['runPauseSettings', (b) => runPauseSettings(b)],
   ['runScrums', (b) => runScrums(b)],
   ['runLabReplay', (b) => runLabReplay(b)],
+  ['runTryShot', (b) => runTryShot(b)],
   ['runCornerScrumLab', (b) => runCornerScrumLab(b)],
   ['runTutorialWalk', async (b) => { let f = 0; for (const run of WALK_RUNS) f += await runTutorialWalk(b, run); return f; }],
   ['runRecruit', (b) => runRecruit(b)],
   ['runRecruitTutorial', (b) => runRecruitTutorial(b)],
   ['runRecruitCards', (b) => runRecruitCards(b)],
+  ['runRecruitSignBar', (b) => runRecruitSignBar(b)],
   ['runSquadCards', (b) => runSquadCards(b)],
   ['runSquadDialog', (b) => runSquadDialog(b)],
   ['runBuildCards', (b) => runBuildCards(b)],
@@ -213,7 +219,7 @@ const SECTIONS = [
 const GROUPS = {
   match: [
     'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
-    'runPauseSettings', 'runScrums', 'runLabReplay', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
+    'runPauseSettings', 'runScrums', 'runLabReplay', 'runTryShot', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
     'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
     'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
   ],
@@ -226,7 +232,7 @@ const GROUPS = {
     'runWhatsNew',
     'runCardMotion', 'runCardWeek', 'runCardPlayReview', 'runRogueliteOpening', 'runLeagueSelection',
     'runOpenCupEntry', 'runWeekStart', 'runDrills', 'runKitBag', 'runSupporters',
-    'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runFlow',
+    'runSponsors', 'runRecruit', 'runRecruitTutorial', 'runRecruitCards', 'runRecruitSignBar', 'runFlow',
     'runDifficulty',
   ],
   portrait: [
@@ -278,15 +284,17 @@ const CALLS_ONLY = argv.includes('--coach-calls-only');
 const PLAYBOOK_ONLY = argv.includes('--playbook-only');
 const PLAYS_ONLY = argv.includes('--match-plays-only');
 const LAB_REPLAY_ONLY = argv.includes('--lab-replay-only');
+const TRY_SHOT_ONLY = argv.includes('--try-shot-only');
 const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
 const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
+const SIGN_BAR_ONLY = argv.includes('--recruit-sign-bar-only');
 const GROUP = argv.includes('--group') ? argv[argv.indexOf('--group') + 1] : null;
 if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || LAB_REPLAY_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || LAB_REPLAY_ONLY || TRY_SHOT_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -297,6 +305,8 @@ const plan = PROLOGUE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRoguelite')
   : SQUAD_DIALOG_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSquadDialog')
+  : SIGN_BAR_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runRecruitSignBar')
   : CARDS_ONLY
   ? SECTIONS.filter(([n]) => ['runCardWeek', 'runCardTray', 'runCardPlayReview'].includes(n))
   : EVENTS_ONLY
@@ -327,6 +337,8 @@ const plan = PROLOGUE_ONLY
   ? [['runCoachCalls', (b) => runCoachCalls(b, [[667, 375], [844, 390]])]]
   : LAB_REPLAY_ONLY
   ? SECTIONS.filter(([n]) => n === 'runLabReplay')
+  : TRY_SHOT_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runTryShot')
   : SCRUMS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runScrums' || n === 'runCornerScrumLab')
   : DEV_ONLY

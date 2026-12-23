@@ -952,7 +952,7 @@ body.nrl-match-active .nrl-tutorial, .nrl-tutorial[hidden] { display: none; }
   .nrl-tutorial-bubble, .nrl-tutorial-centered {
     top: auto;
     bottom: calc(var(--nrl-nav-h, 4.5rem) + 12px);
-    left: calc(12px + var(--nrl-safe-l, 0px));
+    left: calc(12px + var(--nrl-safe-l, 0px) + var(--nrl-rail-w, 0px)); /* right of the rail (#1633) */
     right: auto;
     transform: none;
     /* 300px with border-box is ~265px of copy: every step fits unscrolled at
@@ -970,7 +970,7 @@ body.nrl-match-active .nrl-tutorial, .nrl-tutorial[hidden] { display: none; }
     flex-direction: row;
     align-items: center;
     gap: 0.6rem;
-    left: calc(0.75rem + var(--nrl-safe-l, 0px));
+    left: calc(0.75rem + var(--nrl-safe-l, 0px) + var(--nrl-rail-w, 0px));
     right: calc(0.75rem + var(--nrl-safe-r, 0px));
     bottom: calc(var(--nrl-nav-h, 3.5rem) + 4px);
     max-width: 640px;

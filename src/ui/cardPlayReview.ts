@@ -5,19 +5,21 @@ import { careerActionClock } from '../core/season';
 import { getState, type GameState, type Player } from '../core/state';
 import { playerStars } from '../data/player';
 import { commitment, publishedCap } from '../systems/cap';
-import type { CardFaceView, CardTake } from '../systems/cardWeek';
+import { captureCardSession, type CardFaceView, type CardTake } from '../systems/cardWeek';
 import { POSITION_SHORT, signingNote, spotOf } from '../systems/lineup';
 import { weeklyFatigueOf } from '../systems/weeklyFatigue';
 import { fmtMoney } from '../utils/money';
 import { animateCardUi, cardMotionAvailable, cardSnapshot, duplicateCardMotion, playCardMotion } from './cardMotion';
 import { CARD_MOTION } from './tokens';
-import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeek';
+import { cardAction, cardFacts, cardProblem, cardTargetRows } from './cardWeekPresentation';
 import { CARD_FAMILY_COLOURS, priceBadge } from './cards';
 import { setBackLayer } from './back';
 import { closeModal, el, openModal } from './dom';
 import { ensurePartsStyles, playerCard } from './parts';
 import { ensureLineupStyles, pitchLanes, shortName } from './screens/lineup';
 import { appendFatigueBar } from './weeklyFatigue';
+import { partnerDrillReview } from './partnerDrillReview';
+import { clubExpenseReview } from './clubExpenseReview';
 import styles from './cardPlayReview.css?inline';
 
 type PlayPreview = (targetId?: string) => CardTake | string;
@@ -26,17 +28,20 @@ type PlayPreview = (targetId?: string) => CardTake | string;
 export function openCardPlayReview(
   state: GameState, face: CardFaceView, preview: PlayPreview, play: (targetId?: string) => boolean, parent?: HTMLElement, source?: HTMLElement,
 ): void {
+  const currentSession = face.drillPairs || face.expenses ? captureCardSession() : undefined;
   const card = cardSnapshot(source);
   const colour = CARD_FAMILY_COLOURS[face.family];
   const opener = document.activeElement as HTMLElement | null;
   if (!document.getElementById('nrl-card-review-styles')) {
     document.head.append(el('style', { attrs: { id: 'nrl-card-review-styles' }, text: styles }));
   }
-  const targeting = !!face.targets;
-  const signing = targeting ? null : preview();
+  const targeting = !!(face.targets || face.drillPairs || face.expenses);
+  const preparing = face.preparation;
+  const signing = targeting || preparing ? null : preview();
   const upgrading = signing !== null && typeof signing !== 'string' && !signing.joined;
   const playerName = face.player?.name ?? face.title;
-  const title = targeting ? `Play ${face.title}` : upgrading ? `Upgrade ${playerName}` : `Sign ${playerName}`;
+  const adopting = face.kind === 'decree';
+  const title = preparing ? `Prepare · ${face.title}` : adopting ? `Adopt ${face.title}` : targeting ? `Play ${face.title}` : upgrading ? `Upgrade ${playerName}` : `Sign ${playerName}`;
   const heading = el('h2', { text: title, attrs: { id: 'nrl-card-review-title', tabindex: '-1' } });
   const content = el('div', { class: 'nrl-pick-scroll nrl-card-review-content' });
   const message = el('div', { class: 'nrl-card-review-message', attrs: { role: 'status' } });
@@ -46,7 +51,7 @@ export function openCardPlayReview(
   });
   cancel.setAttribute('data-card-back', '');
   const confirm = cardAction('', () => {
-    if (getState() !== state) {
+    if (getState() !== state || currentSession && !currentSession()) {
       confirm.disabled = true;
       message.replaceChildren(cardProblem('The club has changed. Go back and review the card again.'));
       return;
@@ -75,20 +80,46 @@ export function openCardPlayReview(
   let selectedId: string | undefined;
   const controls = new Map<string, HTMLButtonElement>();
 
-  if (targeting) {
-    const prompt = 'Tap a player to see what the card does.';
+  if (face.expenses) {
+    content.append(clubExpenseReview(face.expenses, state.money, face.effect, option => {
+      selectedId = option?.key;
+      confirm.disabled = !option;
+      confirm.textContent = option ? option.due ? `${option.action} ${fmtMoney(option.due)}` : option.action : 'Confirm';
+      message.textContent = option ? `${option.label} · Tap again to change.` : 'Choose an expense to review.';
+      content.scrollTop = 0;
+    }));
+  } else if (face.drillPairs) {
+    confirm.textContent = 'Train pair';
+    content.append(partnerDrillReview(face.drillPairs, face.effect, (key, prompt) => {
+      selectedId = key;
+      confirm.disabled = !key;
+      message.textContent = prompt;
+      content.scrollTop = 0;
+    }));
+  } else if (targeting) {
+    const prompt = adopting ? 'Nominate one player for the rest of the season.' : 'Tap a player to see what the card does.';
+    if (adopting) content.append(el('p', { class: 'nrl-card-review-note', text: face.effect }));
     const select = (id: string, label: string, refusal: string | null, name: string): void => {
       selectedId = refusal ? undefined : id;
       for (const [key, tile] of controls) tile.setAttribute('aria-pressed', String(key === id));
       confirm.disabled = !!refusal;
-      confirm.textContent = refusal ? 'Play card' : `Play on ${name}`;
+      confirm.textContent = adopting ? refusal ? 'Adopt' : `Nominate ${name}` : refusal ? 'Play card' : `Play on ${name}`;
       message.replaceChildren(refusal ? cardProblem(refusal) : el('span', { text: label }));
     };
-    confirm.textContent = 'Play card';
+    confirm.textContent = adopting ? 'Adopt' : 'Play card';
     confirm.disabled = true;
     message.textContent = prompt;
     if (face.trait) content.append(el('p', { class: 'nrl-card-review-note', text: face.trait.blurb }));
     content.append(targetPitch(state, face, preview, controls, select));
+  } else if (preparing) {
+    confirm.textContent = 'Prepare for match';
+    message.textContent = 'One game only. Cancel from In play before kick-off.';
+    content.append(el('div', { class: 'nrl-card-signing', attrs: { 'data-card-preparation': '' } },
+      cardFacts(face),
+      el('dl', {}, el('div', {}, el('dt', { text: 'Next match' }), el('dd', { text: preparing.match })),
+        ...preparing.rows.map(row => el('div', {}, el('dt', { text: row.name }), el('dd', { text: row.label }))))),
+      el('p', { class: 'nrl-card-review-note',
+        text: 'If the named line-up no longer qualifies or the game is a walkover, this waits for the next eligible game this season.' }));
   } else {
     confirm.textContent = upgrading ? 'Upgrade player' : 'Sign player';
     if (typeof signing === 'string') {

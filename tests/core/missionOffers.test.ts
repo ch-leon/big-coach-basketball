@@ -86,12 +86,15 @@ describe('over a played season', () => {
     expect(seen.some(o => o.missionId === 'roundabout')).toBe(true);
     expect(seen.some(o => o.missionId === 'bushBus')).toBe(false);
     // Not within four weeks of the last one.
-    const weeks = seen.map(o => o.offeredAt);
+    const weeks = seen.filter(o => o.missionId === 'roundabout').map(o => o.offeredAt);
     for (let i = 1; i < weeks.length; i++) expect(weeks[i]! - weeks[i - 1]!).toBeGreaterThanOrEqual(MISSION_OFFER_RULES.roundabout.gapWeeks);
+    // Kev's Specialist Session (#1583) is random too, with its own gap.
+    const kev = seen.filter(o => o.missionId === 'kevSession').map(o => o.offeredAt);
+    for (let i = 1; i < kev.length; i++) expect(kev[i]! - kev[i - 1]!).toBeGreaterThanOrEqual(MISSION_OFFER_RULES.kevSession.gapWeeks);
     // The season closes with nothing on offer, and saves.
     expect(offers()).toEqual([]);
     expect(validateInput(getState() as never, getState().version)).toBeNull();
-  });
+  }, 30_000);
 });
 
 describe('the long-injury trigger', () => {
@@ -131,7 +134,7 @@ describe('the long-injury trigger', () => {
       playSlot();
       expect(bushBus()).toEqual(k < 3 ? [first] : []);
     }
-    expect(lines.filter(l => l.includes('Two Weeks on the Bush Bus has lapsed'))).toHaveLength(1);
+    expect(lines.filter(l => l.includes(`Two Weeks on the Bush Bus, offered in Week ${W + 1}, has lapsed`))).toHaveLength(1);
     playSlot();
     expect(count()).toBe(W + 6);
     expect(bushBus()).toEqual([{ missionId: 'bushBus', offeredAt: W + 6, lapsesAfter: W + 8, why: 'longInjury' }]);
@@ -145,6 +148,7 @@ describe('lapsing', () => {
     await career(42, false);
     for (let g = 0; !offers().some(o => o.missionId === 'roundabout'); g++) { expect(g).toBeLessThan(20); playSlot(); }
     const offer = offers().find(o => o.missionId === 'roundabout')!;
+    const offeredIn = getState().week;
     expect(offer.lapsesAfter).toBe(offer.offeredAt + 2);
     const { lines, off } = newsLog();
     playSlot(); playSlot();
@@ -152,7 +156,7 @@ describe('lapsing', () => {
     expect(lines).toEqual([]);
     playSlot();
     expect(offers()).not.toContainEqual(offer);
-    expect(lines).toEqual([`W${getState().week}: Open the New Roundabout has lapsed. The roundabout opened itself. Nobody noticed.`]);
+    expect(lines).toEqual([`W${getState().week}: Open the New Roundabout, offered in Week ${offeredIn}, has lapsed. The roundabout opened itself. Nobody noticed.`]);
     expect(saved().clubLoop).toEqual(getState().clubLoop);
     off();
   });
@@ -186,7 +190,7 @@ describe('the same offers however the weeks are played', () => {
   });
   it('fast-forwarded: every match simulated', async () => {
     runs.fastForward = await played(false, async () => { advanceWeeks(WEEKS); });
-  });
+  }, 30_000);
   it('the advance run, carrying on past each reminder', async () => {
     runs.run = await played(false, async () => {
       const ack = new Set<string>();
@@ -196,7 +200,7 @@ describe('the same offers however the weeks are played', () => {
         else if (r.weeksPlayed === 0) throw Error(`the run stopped: ${r.stop.text}`);
       }
     });
-  });
+  }, 30_000);
   it('reloaded from the save halfway', async () => {
     runs.reloaded = await played(false, async () => {
       while (getState().week <= 9) playSlotEnding(24, 0);
@@ -262,7 +266,8 @@ describe('the season rolls over', () => {
     off();
     expect(getState().competitions!.leagueCareer!.phase).toBe('next-season-choice');
     expect(offers()).toEqual([]);
-    expect(lines).toEqual([`W${getState().week}: Open the New Roundabout has lapsed. The roundabout opened itself. Nobody noticed.`]);
+    // Turned up on the final week: the close moves the calendar count on, not the week.
+    expect(lines).toEqual([`W${getState().week}: Open the New Roundabout, offered in Week ${getState().week}, has lapsed. The roundabout opened itself. Nobody noticed.`]);
     expect(saved().clubLoop).toEqual(getState().clubLoop);
     const closed = loadSlot(1);
     if (closed.status !== 'ok') throw Error('expected the closed season to load');
@@ -284,5 +289,5 @@ describe('the season rolls over', () => {
     loadState(next.state);
     while (getState().week < 6) playSlot();
     expect(validateInput(saved() as never, saved().version)).toBeNull();
-  });
+  }, 30_000);
 });

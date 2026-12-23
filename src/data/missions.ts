@@ -4,10 +4,11 @@
 // who can go and preview a trip live in systems/missions.ts. Playtest defaults:
 // #547 owns tuning.
 import type { ClubCurrency, FacilityDefId } from './facility';
+import type { GearId } from './gear';
 import { LUNCH_SPONSOR_IDS, SPONSORS } from './sponsors';
 
-/** The missions a save may name. The Long Lunch is Stage 3b's (#1002); Show and Tell is Stage 2's (#1001). */
-export const MISSION_IDS = ['roundabout', 'bushBus', 'longLunch', 'showAndTell'] as const;
+/** The missions a save may name. The Long Lunch is Stage 3b's (#1002); Show and Tell is Stage 2's (#1001); Kev's Specialist Session hands out Kev's Last Pair (#1583). */
+export const MISSION_IDS = ['roundabout', 'bushBus', 'longLunch', 'showAndTell', 'kevSession'] as const;
 export type MissionId = typeof MISSION_IDS[number];
 
 /** A sponsor that can ask for a Long Lunch, and the offer reason that names it: `lunch:bigRegs`. */
@@ -31,8 +32,8 @@ export function lunchOfferSponsor(why: unknown): LunchSponsorId | null {
   return LUNCH_SPONSOR_IDS.find(id => why === `lunch:${id}`) ?? null;
 }
 
-/** What a mission can bring back. `sponsorProgress` is The Long Lunch's (#1002); `supporters` is Show and Tell's (#1001). */
-export const MISSION_REWARD_KINDS = ['cash', 'recruit', 'sponsorProgress', 'supporters'] as const;
+/** What a mission can bring back. `sponsorProgress` is The Long Lunch's (#1002); `supporters` is Show and Tell's (#1001); `gear` is Kev's session's (#1583). */
+export const MISSION_REWARD_KINDS = ['cash', 'recruit', 'sponsorProgress', 'supporters', 'gear'] as const;
 
 /** The first week a mission can leave: Round 1. */
 export const MISSION_FIRST_WEEK = 5;
@@ -68,12 +69,14 @@ export const MISSION_OFFER_RULES: Readonly<Record<MissionId, MissionOfferRule>> 
   bushBus: { chance: 1 / 8, gapWeeks: 6 },
   longLunch: { chance: 0, gapWeeks: 4 },
   showAndTell: { chance: 0, gapWeeks: 0 },
+  // Kev's Specialist Session (#1583) turns up at random like the Roundabout, but never once the club has Kev's Last Pair.
+  kevSession: { chance: 1 / 10, gapWeeks: 6 },
 };
 
 /** What a mission brings back: a fixed sum, one recruit in the position group the coach
- *  asks for, steps of a sponsor's bar (the sponsor its offer is for), or supporters. */
+ *  asks for, steps of a sponsor's bar (the sponsor its offer is for), supporters, or a kit-bag item. */
 export type MissionRewardDef = { kind: 'cash'; amount: number } | { kind: 'recruit' } | { kind: 'sponsorProgress'; steps: number }
-  | { kind: 'supporters'; amount: number };
+  | { kind: 'supporters'; amount: number } | { kind: 'gear'; gearId: GearId };
 
 export interface MissionDef {
   id: MissionId;
@@ -98,6 +101,9 @@ export const MISSIONS: Readonly<Record<MissionId, MissionDef>> = {
   longLunch: { id: 'longLunch', name: 'The Long Lunch', short: 'Long Lunch', weeks: 1, who: 'best', cost: {}, reward: { kind: 'sponsorProgress', steps: 2 }, building: 'sponsorBoard' },
   // Stage 2 (docs/specs/club-loop-stage-2.md, Show and Tell; Leon, 4 December 2026): a school visit, the week after an outreach day.
   showAndTell: { id: 'showAndTell', name: 'Show and Tell', short: 'Show & Tell', weeks: 1, who: 'first-grade', cost: { snags: 45 }, reward: { kind: 'supporters', amount: 90 }, building: 'canteen' },
+  // Specials 4/6 (docs/specs/specials.md, Gear lends a trait): one of the best nine goes for a week to Kev's specialist
+  // session and comes back with Kev's Last Pair, which lends Big Boot II. It never turns up once the club has the boots.
+  kevSession: { id: 'kevSession', name: "Kev's Specialist Session", short: "Kev's session", weeks: 1, who: 'first-grade', cost: { snags: 60 }, reward: { kind: 'gear', gearId: 'kevsLastPair' }, building: null },
 };
 
 /** What `missionId` costs. A Long Lunch costs one sit-down with the sponsor it is for (25, 30, 40 or 50 Snags); with no sponsor named, nothing. */

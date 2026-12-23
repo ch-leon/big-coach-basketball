@@ -46,8 +46,8 @@ function enter(state: GameState): GameState {
   return entered.state;
 }
 
-async function active(country = 'AU'): Promise<GameState> {
-  const state = await prepareLeagueCareer({ ...options, pack: country === 'GB' ? 'uk' as const : 'au' as const });
+async function active(country = 'AU', legacy = false): Promise<GameState> {
+  const state = await prepareLeagueCareer({ ...options, ...(legacy ? { deckVersionForQA: 0 } : {}), pack: country === 'GB' ? 'uk' as const : 'au' as const });
   selectPack(country === 'GB' ? 'uk' : 'au');
   const opening = state.roguelite!.opening;
   state.roguelite!.opening = { ...opening, confirmed: true, remaining: opening.pack.map(card => card.cardId) };
@@ -143,7 +143,8 @@ it('awards a successfully saved close once and admits Academy into another slot 
 });
 
 it('migrates a pre-Academy save without inventing starts for league games already played', async () => {
-  const state = await active();
+  // A v51 or v54 career predates the versioned catalogue.
+  const state = await active('AU', true);
   const { opening } = state.roguelite!;
   const legacy = { version: MICK_DERBY_SAVE_VERSION, roguelite: { opening } };
   expect(migrateState({ ...withStage1ClubLoop(state), ...legacy })).toMatchObject({ ok: true, state: { version: SAVE_VERSION, roguelite: {
@@ -195,7 +196,7 @@ it('counts accepted kickoff starters through fast-forward and watched match comm
   expect(getState().roguelite!.academyStarts).toHaveLength(2);
   bus.emit('match:finished', delivery!);
   expect(getState().roguelite!.academyStarts).toHaveLength(2);
-});
+}, 30_000);
 
 it('uses the real tiebreak, skips forfeits and rejects a repeated fixture receipt', async () => {
   await preparePack('au');

@@ -1,5 +1,4 @@
 import { runningCampContext, runningChallengeContext } from '../core/time';
-import type { RunningCamp } from '../data/playerAssignments';
 import { CompetitionRewardError } from './competitionRewards';
 import { freezeMatchEffects, reconcileMatchEffects } from './matchIncome';
 // Regional calendar and results for League careers and isolated competition prototypes.
@@ -15,6 +14,7 @@ import { standingsOrder, completedCompetition, validateCompetitions, type Compet
 import type { CompetitionCalendarSlot } from '../data/competitionCalendar';
 import { isOpenCupInstance, openCupProblem } from './openCup';
 import { validateInput } from '../core/saveValidation';
+import type { SponsorFacts } from './rogueliteSponsors';
 import { expireImpossibleSponsorDeal, settleSponsorFixture } from './sponsorDeals';
 import { countSponsorQuestFixture } from './sponsorQuests';
 import { bus } from '../core/events';
@@ -76,12 +76,16 @@ export function structuralPolicyProblem(state: GameState): string | null {
 // Match hooks keep that receipt while applying individual results to the calendar.
 const admitted = new WeakMap<object, {installation: number; world: unknown}>();
 
-function normalLeagueProblem(state: GameState, runningCamp?: RunningCamp): string | null {
+function normalLeagueProblem(state: GameState, wholeSave: boolean): string | null {
   const progress = state.competitions?.leagueCareer;
   if (!progress || typeof progress !== 'object' || careerNamespace() !== null) return 'This League career is unsupported.';
   const cached = admitted.get(progress);
   if (cached?.installation === stateInstallation() && cached.world === state.competitions!.world) return null;
-  const problem = leagueCareerStateProblem(state,runningCamp,runningChallengeContext(state));
+  const camp = runningCampContext(state), challenge = runningChallengeContext(state);
+  const problem = leagueCareerStateProblem(state, camp, challenge, wholeSave ? (runtime => {
+    // A fresh strict admission already ran validateInput for this exact evidence.
+    saveChecked.set(state, {camp, challenge, runtime, ok: true});
+  }) : undefined);
   if (problem) return problem.message;
   admitted.set(progress, {installation: stateInstallation(), world: state.competitions!.world});
   return null;
@@ -95,7 +99,7 @@ export function structuralAdvanceProblem(state: GameState): string | null {
 function advanceProblem(state: GameState, wholeSave: boolean): string | null {
   if (state.competitions && 'leagueCareer' in state.competitions) {
     if (!structuralRuntimeAllowed()) {
-      const problem = normalLeagueProblem(state,runningCampContext(state));
+      const problem = normalLeagueProblem(state, wholeSave);
       if (problem) return problem;
     }
     if (!leagueShape(state) || (wholeSave && !savePasses(state))) return 'The League career progression snapshot is invalid or unsupported.';
@@ -217,10 +221,10 @@ export function __blockCalendarResults(block: boolean): void {
 }
 
 /** The sole structural result commit. Duplicate/stale/cancelled deliveries are no-ops. */
-export function finaliseCalendarFixture(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit = false, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number): GameState {
+export function finaliseCalendarFixture(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit = false, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number, sponsorFacts?: SponsorFacts): GameState {
   if (blockCalendarResults) throw new Error('Invalid result transition: result commit failed');
   if (!hasStructuralCalendar(state) || structuralAdvanceProblem(state)) return state;
-  return commitFixtureResult(state, bridge, score, forfeit, fulfilment, youngStarters);
+  return commitFixtureResult(state, bridge, score, forfeit, fulfilment, youngStarters, sponsorFacts);
 }
 
 export interface RoundResult { bridge: Fixture; score: { homeScore: number; awayScore: number } }
@@ -245,7 +249,7 @@ export function finaliseCalendarRound(state: GameState, results: readonly RoundR
   return results.reduce((s, { bridge, score }) => finaliseCalendarFixture(s, bridge, score), state);
 }
 
-function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit: boolean, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number): GameState {
+function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit: boolean, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number, sponsorFacts?: SponsorFacts): GameState {
   if (![score.homeScore, score.awayScore].every(n => Number.isSafeInteger(n) && n >= 0)) return state;
   const context = calendarFixtureContext(state, bridge);
   if (!context) {
@@ -283,10 +287,12 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
     ...(spentBoosters ? { cardWeek: { ...cardWeek, matchBoosters: [] } } : {}),
   });
   // Card Week's deal or the club loop's league-wins quest (#1018): a career has one or the other.
-  const sponsored = countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters), updated, played);
+  const sponsored = countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters, sponsorFacts), updated, played);
   // Earlier careers can still have a live Cup with no cash reward policies.
-  return !forfeit && isOpenCupInstance(instance) && result.winnerId === state.clubId
-    ? grantClubGear(sponsored, 'nogginBucket') : sponsored;
+  if (forfeit || !isOpenCupInstance(instance)) return sponsored;
+  const tie = result.winnerId === state.clubId ? grantClubGear(sponsored, 'nogginBucket') : sponsored;
+  // The Go-Fasters (Specials, #1584): a played final won, so the Open Cup is the club's.
+  return updated.status === 'completed' && updated.winnerId === state.clubId ? grantClubGear(tie, 'goFasters') : tie;
 }
 
 export function competitionLadder(instance: CompetitionInstance): LadderRow[] {

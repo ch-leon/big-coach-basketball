@@ -232,7 +232,7 @@ The read-only UI test snapshots state before opening entry, report and trophy sc
 - [ ] Winning the Open Cup grants its published rewards only; it must not create the main-league title evidence used for permanent league unlocks.
 - [ ] Include typed financial failure, repeated watched/worker delivery, grouped rival failure, quota/readback retry and reload replay. No repair/forfeit recovery should mask a failed normal result transaction.
 - [ ] Update `docs/specs/career-competitions.md`, `docs/specs/career-opportunities.md`, `docs/plans/2026-11-career-competitions.md`, `docs/hub/features.md` Recently added and `docs/hub/roadmap.md`. Replace “no cup registration”/“pending offer values” only where this feature actually ships; retain wider balance and other-event work as open.
-- [ ] Run `npx tsc --noEmit`, `npx vitest run`, `npm run build`; require all pass. Obtain independent-tool review against this done-when contract, green `check`, every `webkit (<group>)` shard, `webkit` aggregate and full QA before merge.
+- [ ] Run `npx tsc --noEmit`, `npx vitest run`, `npm run build`; require all pass. Obtain independent review under [AGENTS.md](../../AGENTS.md#development-process) against this done-when contract, green `check`, every `webkit (<group>)` shard, `webkit` aggregate and full QA before merge.
 - [ ] Give Leon the live build link and one line: “Enter or decline the Open Cup before Week 7, then check its draw, rewards and trophy history.” Record deployment/play-test separately from code/test completion.
 
 ## Done when

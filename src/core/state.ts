@@ -10,6 +10,7 @@ import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
+import { getState, hasCareer, peekState, putState } from './stateStore';
 import { ECONOMY_SINKS_SAVE_VERSION } from './saveVersions';
 import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
@@ -114,9 +115,11 @@ export interface MissionOut {
 
 /** What a returned mission brought. The Long Lunch (#1002) brings steps of a sponsor's
  *  bar: the steps it filled, which can be fewer than it promised. Show and Tell (#1001)
- *  brings supporters: those it added, fewer than promised only at the 3,300 top. */
+ *  brings supporters: those it added, fewer than promised only at the 3,300 top. Kev's
+ *  Specialist Session (#1583) brings a kit-bag item, named here. */
 export type MissionReward = { kind: 'cash'; amount: number } | { kind: 'recruit'; playerId: string; playerName: string }
-  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number } | { kind: 'supporters'; amount: number };
+  | { kind: 'sponsorProgress'; sponsorId: SponsorId; steps: number } | { kind: 'supporters'; amount: number }
+  | { kind: 'gear'; gearId: GearId };
 
 /** A receipt for a mission that has ended. A mission called home brings nothing (`reward: null`). */
 export interface MissionReceipt {
@@ -391,8 +394,13 @@ export interface SeasonRecord {
   league?: import('../data/leagueCareer').LeagueHistoryFacts;
 }
 
-/** Player-of-the-match awards to the club's players this season, by name (#190). */
-export interface PotmTally { season: number; counts: Record<string, number> }
+/** Player-of-the-match awards to the club's players this season (#190). */
+export interface PotmTally {
+  season: number;
+  /** Legacy awards recorded before player IDs were available. */
+  counts: Record<string, number>;
+  byPlayer?: Record<string, { name: string; count: number }>;
+}
 
 /** A season goal set by the board (GitHub #47). `target`'s meaning depends on `kind`. */
 export type ObjectiveKind = 'finals' | 'solvent' | 'beatRival' | 'build';
@@ -403,6 +411,8 @@ export interface Objective {
   /** finals: ladder position to reach; solvent: minimum cash; build: facility count; beatRival: unused (0). */
   target: number;
   rivalId?: string;
+  /** A legitimate target above the catalogue size relied on older duplicate buildings at issue. */
+  buildCapacity?: number;
   status: 'pending' | 'met' | 'missed';
 }
 
@@ -441,6 +451,8 @@ export interface EventDeckState {
   pending: PendingEvent[];
   cooldowns: Record<string, number>; // cardId → absolute week it may be drawn again
   lastDrawn: number; // absolute week of the latest card (0 = never)
+  /** cardId → the season it was last drawn (#1646); absent: not drawn since this was kept. */
+  drawnSeason?: Record<string, number>;
   modifiers: ActiveModifier[];
   /** Date-bound ground closures and legacy incident markers. */
   flags: string[];
@@ -457,7 +469,7 @@ export type OfferedCard = { fromClubId?: string; staffSource?: StaffCardSource }
   | { cardId: string; kind: 'player' | 'dilemma'; player: Player; salary: number; replacesId?: string; replacesName?: string }
   | { cardId: string; kind: 'staff'; name: string }
   | { cardId: string; kind: 'setPlay'; playId: import('../data/plays').PlayId }
-  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' }
+  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' | 'partnerDrill' | 'preparation' | 'clubExpense' }
   | { cardId: string; kind: 'recovery' });
 
 /** The remaining cards in a pick and when they were drawn. */
@@ -493,6 +505,7 @@ export type ActiveCard =
   | { cardId: string; kind: 'decree'; level: 1; season: number; week: number };
 
 export interface CardHistoryEntry {
+  expense?: import('../data/clubExpenses').ExpenseReceipt;
   cardId: string;
   season: number;
   week: number;
@@ -515,6 +528,7 @@ export interface SponsorDeal {
   cardId: import('../data/cards').SponsorDealId;
   season: number;
   matchesLeft: number;
+  window?: import('../data/rogueliteSponsors').SponsorWindow;
   wins: number;
   payout: number;
 }
@@ -537,6 +551,7 @@ export interface CardWeekState {
   sponsorResult?: SponsorResult;
   /** Played cards waiting for the club's next match, including reserves. */
   matchBoosters?: MatchBooster[];
+  preparation?: import('../data/roguelitePreparations').Preparation;
   /** Fatigue carried to the next week. Squad players absent from this map start at zero. */
   weeklyFatigue: Record<string, number>;
   /** Its own seeded stream: drawing cards never moves rngSeed or the events deck. */
@@ -554,7 +569,9 @@ export interface CardWeekState {
   strikes: { season: number; count: number; lossRun: number; log: CardStrike[] };
   /** Last interval whose card effects were settled. */
   lastSettled?: { season: number; week: number };
-  decree: { season: number; id: string } | null;
+  decree: { season: number; id: string; playerId?: string } | null;
+  /** Only the substitutes who got on in the last completed, played League fixture. */
+  lastLeagueBench?: { season: number; competitionId: string; fixtureId: string; playerIds: string[] };
   history: CardHistoryEntry[];
   /** Ids of the players who joined from a card. */
   cardPlayers: string[];
@@ -663,24 +680,11 @@ export interface GameState {
 
 // ── Store (module-singleton around one GameState) ──────────────────────────
 
-let state: GameState | null = null;
-
-export function hasCareer(): boolean {
-  return state !== null;
-}
+// The GameState itself lives in stateStore.ts; this module is its only writer.
+export { getState, hasCareer };
 let installation = 0;
 /** In-memory installation identity; async work never crosses a career replacement. */
 export const stateInstallation = (): number => installation;
-
-/** Throws if the game has not been initialised (prevents silent undefined). */
-export function getState(): GameState {
-  if (state === null) {
-    throw new Error(
-      'getState() called before initialisation — call createNewGame()/loadState() first',
-    );
-  }
-  return state;
-}
 
 /**
  * Shallow-merge `patch` into state and emit 'state:changed'. Nested objects
@@ -690,20 +694,22 @@ export function setState(patch: Partial<GameState>): void {
   const current = getState();
   if (awaitingCampReplay(current)) return;
   if ('pack' in patch) selectPack(patch.pack);
-  state = { ...current, ...patch };
-  bus.emit('state:changed', state);
+  const next = { ...current, ...patch };
+  putState(next);
+  bus.emit('state:changed', next);
 }
 
 /** Replace the whole state (used by save.ts / tests). Emits 'state:changed'. */
 export function loadState(next: GameState): void {
+  const state = peekState();
   const startingSeason = state?.competitions?.leagueCareer?.phase === 'next-season-choice'
     && next.season === state.season + 1 && next.competitions?.leagueCareer?.phase === 'active'
     && next.competitions.leagueCareer.close?.id === state.competitions.leagueCareer.close?.id;
   installation++;
   selectPack(next.pack);
-  state = next;
-  bus.emit('state:changed', state);
-  if (startingSeason && state === next && !next.cardWeek && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
+  putState(next);
+  bus.emit('state:changed', next);
+  if (startingSeason && peekState() === next && !next.cardWeek && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
     bus.emit('ui:notify', { text: 'Sponsor deals are up for renewal.', kind: 'info' });
 }
 

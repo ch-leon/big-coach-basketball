@@ -10,6 +10,7 @@ import type { PlayerSnap, Side } from '../../../src/match/core/snapshot';
 import { playerPicture } from '../../../src/match/view/playerPicture';
 import { toFieldPt } from '../../../src/match/core/field';
 import { fieldOffsetX, fieldToWorldPoint } from '../../../src/scenes/matchField';
+import { expectSameTurf } from './turf';
 
 const prop = CARRIERS[1];
 const kit = buildKit(0x19304d, 0xef3146, 'v');
@@ -59,18 +60,19 @@ describe('stopping a carrying runner', () => {
       expect(stopFoot.angle).toBe(0);
 
       // A fractional actor position changes the local offset by the opposite amount,
-      // leaving the same boot on the same projected pitch point.
+      // leaving the same boot within a pixel of the same projected pitch point.
       const mark = (feet: { x: number; y: number }, pose: typeof stoppedPose) => {
         const boot = pose[supported];
         return [feet.x + (boot.ankle[0] / 4 - CENTRE) * (stop.left ? -1 : 1), feet.y + boot.ankle[1] / 4 - FOOT];
       };
-      const fixed = mark(ground(current), stoppedPose);
+      const marks = [mark(ground(current), stoppedPose)];
       for (const [dx, dy] of [[.25, .5], [1.5, -.25], [-2.75, 1.25]]) {
         const feet = { x: ground(current).x + dx, y: ground(current).y + dy };
         const fractional = movement(braking, current, tick, feet, project);
         expect(fractional.stop).toBe(stop.stop);
-        expect(mark(feet, matchPose(cast.look, fractional, substep(current, fractional)))).toEqual(fixed);
+        marks.push(mark(feet, matchPose(cast.look, fractional, substep(current, fractional))));
       }
+      expectSameTurf(marks);
 
       const stopArt = drawCarry(cast.look, {
         resolution: 44, pose: stoppedPose, kit, facing: stop.facing, left: stop.left, possession: stop.possession,

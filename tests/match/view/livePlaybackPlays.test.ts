@@ -39,7 +39,7 @@ function fakeScene(): LivePlaybackScene & Phaser.Scene {
   return new Proxy(base, { get: (t, p) => (p in t ? (t as Record<string | symbol, unknown>)[p] : noop) }) as unknown as LivePlaybackScene & Phaser.Scene;
 }
 
-it('stops even at ×8 for Handbags and restores either side of the whistle (#329)', () => {
+it('stops even at ×8 for BIFF and restores either side of the whistle (#329)', () => {
   const undo = applyTuning({ 'scuffle.high': 1, 'scuffle.bigHit': 1, 'scuffle.ruck': 1 });
   const scuffles: ScuffleRecord = { mode: 'occasional' };
   const save = vi.fn(() => true);
@@ -77,6 +77,28 @@ it('stops even at ×8 for Handbags and restores either side of the whistle (#329
     active.destroy();
     undo();
   }
+});
+
+it('resumes a match saved under COACH without restoring the tray hold (#1631)', () => {
+  const options: LivePlaybackOptions = {
+    home: sideSheet('H', { rating: 60 }), away: sideSheet('A', { rating: 60 }),
+    seed: 5, weather: 'clear', speed: 4, calls: [], fixture: undefined, overlay: null,
+    closeUpDone: () => {},
+  };
+  let savedTick = -1;
+  const live = new LivePlayback(fakeScene(), {
+    ...options, onProgress: (_, tick) => { savedTick = tick; return true; },
+  });
+  live.update(200);
+  live.setCallsOpen(true);
+  expect(live.saveProgress()).toBe(true);
+  expect(savedTick).toBe(live.tick);
+  live.destroy();
+
+  const resumed = new LivePlayback(fakeScene(), { ...options, resumeAt: savedTick });
+  resumed.update(200);
+  expect(resumed.tick).toBeGreaterThan(savedTick);
+  resumed.destroy();
 });
 
 describe('Skip while a worker is away', () => {
@@ -262,7 +284,9 @@ describe('a set play from the tray (#326, phase 3)', () => {
     // Defending, the other side can't call one of ours; nor a play not taken in.
     expect(pb.callRefusal('away', 'set-play', 'second-man')).not.toBeNull();
     expect(pb.callRefusal('home', 'set-play', 'kick-pass')).toBe('not in your three');
+    pb.setCallsOpen(true);
     expect(pb.call('home', 'set-play', 'second-man')).toBeNull();
+    pb.update(500);
     const all = opts(pb).calls;
     const rec = all[all.length - 1]!;
     expect(rec).toMatchObject({ side: 'home', call: 'set-play', play: 'second-man' });
@@ -272,6 +296,7 @@ describe('a set play from the tray (#326, phase 3)', () => {
     expect(pb.callRefusal('home', 'set-play', 'block-play')).toBe('one play a set');
     expect(pb.call('home', 'set-play', 'block-play')).toBe('one play a set');
     const tackleAtCall = sim(pb).tackleCount;
+    pb.setCallsOpen(false);
     // The sim takes it on the next tick and holds it for the play-the-ball.
     frames(pb, () => pb.tick > rec.tick);
     const launch = () => events.find((e) => e.kind === 'set-play' && e.side === 'home' && e.tick >= rec.tick);
@@ -375,7 +400,7 @@ describe('the watched scrum feed (#327)', () => {
     expect(pb.recordedEvents).toEqual(headless.events);
     pb.destroy();
     resumed.destroy();
-  });
+  }, 30_000);
 
   it('plays through the other side’s feed and an own feed with Coach calls off', () => {
     const o = fixture();

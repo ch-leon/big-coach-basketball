@@ -8,7 +8,7 @@ import { cardFace, ensureCardPartStyles } from '../cards';
 import { gearIcon } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { trainingTabs } from '../dockTabs';
-import { gearReviewCopy, gearSourceText } from '../gearCopy';
+import { gearReviewCopy, gearSourceText, gearTier } from '../gearCopy';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
 
 interface KitBagOptions {
@@ -63,7 +63,9 @@ export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }:
         ? `Worn by ${wearer.name}${worn?.wornIn ? '' : ' · Still wearing in'}`
         : 'In the kit bag';
       const card = cardFace({
-        family: 'Squad', type: 'Gear', title: item.name, effect: item.effect, gearId: item.id,
+        family: 'Squad', type: 'Gear', title: item.name, effect: item.line ? `${item.effect} ${item.line}` : item.effect, gearId: item.id,
+        // Its tier's frame and word (specials.md, Tiers): Common, or the lent trait's Rare or Gold.
+        tier: gearTier(item),
         description: owned ? `${item.effect} ${wearerText}. ${source}.` : item.effect,
         ...(owned ? {
           hint: source,
@@ -153,6 +155,7 @@ export function openKitBagScreen({ back, backLabel = 'Back', gearId, playerId }:
     openModal(el('div', { class: 'nrl-kit-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': title } },
       el('h2', { text: title }),
       ...(copy.current ? [el('p', { text: copy.current })] : []),
+      ...(copy.lend ? [el('p', { text: copy.lend, attrs: { 'data-kit-lend': '' } })] : []),
       el('ul', {}, ...copy.moves.map((text, i) => el('li', {}, gearIcon(preview.moves[i]!.item.id), text))),
       note,
       el('div', { class: 'nrl-kit-actions' }, cancel, confirm)),

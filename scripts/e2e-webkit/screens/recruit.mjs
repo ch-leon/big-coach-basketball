@@ -240,9 +240,13 @@ export async function runRecruit(browser) {
         check(/^Fee · from cash/.test(await page.locator(`${bar} [data-signbar-fee]`).textContent()), 'fee labelled in the sign bar');
         check(/^Wage · on the cap/.test(await page.locator(`${bar} [data-signbar-wage]`).textContent()), 'wage labelled in the sign bar');
         check(/cap room after \$/.test(await page.locator(`${bar} [data-signbar-wage]`).textContent()), 'cap room after shown');
-        // The dock fades out; its visibility turns hidden at the end of the fade.
-        const dockGone = await page.waitForFunction(() => getComputedStyle(document.querySelector('.nrl-dock-wrap')).visibility === 'hidden', null, { timeout: 2000 }).then(() => true, () => false);
-        check(dockGone, 'the sign bar replaces the dock');
+        // The dock fades out; its visibility turns hidden at the end of the fade. On the rail (#1633)
+        // the rail stays and the bar is the sheet's foot, beside it.
+        const onRail = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nrl-rail-w')) > 0);
+        const dockGone = onRail
+          ? await page.evaluate((b) => document.querySelector(b).getBoundingClientRect().left >= document.querySelector('.nrl-dock').getBoundingClientRect().right - 1, bar)
+          : await page.waitForFunction(() => getComputedStyle(document.querySelector('.nrl-dock-wrap')).visibility === 'hidden', null, { timeout: 2000 }).then(() => true, () => false);
+        check(dockGone, onRail ? 'the sign bar sits beside the rail' : 'the sign bar replaces the dock');
         await shot('selected');
         const before = await page.evaluate(() => ({ bank: window.__nrlState().money, squad: window.__nrlState().squad.length }));
         await page.locator(`${bar} .nrl-recruit-sign`).tap();

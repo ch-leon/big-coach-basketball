@@ -121,7 +121,7 @@ it('validates and loads a v62 Championship win booked at the original $80,000', 
   });
   receipt.amount = 50_000;
   expect(migrateState(saved).ok).toBe(false);
-});
+}, 30_000);
 
 it('wins two normal Australian cups across a league change and preserves both honours', async () => {
   await start('au', firstTieSeed(), 'enter');
@@ -169,6 +169,8 @@ it('wins two normal Australian cups across a league change and preserves both ho
     expect(notices.filter(r => r.reason === 'prize').map(r => r.delta)).toEqual([5 * ordinary.matchBase]);
     expect(award.status === 'settled' && award.receipts.find(r => r.kind === 'honour')?.squad.players).toEqual(squad);
     expect(cup().winnerId).toBe(state.clubId);
+    // The title's prize (#1584): The Go-Fasters, once, from the first Cup won.
+    expect(state.clubLoop.gear.owned.filter(o => o.gearId === 'goFasters')).toMatchObject([{ source: 'openCupTitle', season: 1 }]);
     expect(offer().canWithdraw).toBe(false);
     expect(confirmOpenCupWithdrawal(offer())).toMatchObject({ ok: false, reason: 'unavailable' });
     expect(state.competitions!.leagueCareer!.access).toEqual(unlocks);
@@ -204,11 +206,13 @@ it('wins two normal Australian cups across a league change and preserves both ho
   expect(new Set(ids).size).toBe(2);
   expect(gearNotices).toEqual([
     'Mick put The Noggin Bucket in the kit bag. A match injury to the wearer is one week shorter, never less than one.',
+    // The first title brings The Go-Fasters (#1584); the second brings no second pair.
+    'Mick put The Go-Fasters in the kit bag. Lends the wearer Jets III, or one level above his own if that is higher (never above III). That opens Flat chat.',
     'Mick put Gold Laces in the kit bag. +1 Snag a week while the wearer is fit and at the club.',
     "Mick put Old Bluey's Scrum Cap in the kit bag. The wearer does not retire this off-season, until he is 38.",
   ]);
   expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source, o.season])).toEqual([
-    ['nogginBucket', 'openCupTie', 1], ['goldLaces', 'minorPremiership', 1], ['scrumCap', 'leagueTitle', 1],
+    ['nogginBucket', 'openCupTie', 1], ['goFasters', 'openCupTitle', 1], ['goldLaces', 'minorPremiership', 1], ['scrumCap', 'leagueTitle', 1],
   ]);
   expect(competitionHonours(getState(), getState().clubId)).toHaveLength(2);
   expect(getState().competitions!.openCupEntry!.retained.map(o => o.instanceId)).toEqual(ids.slice(-1));

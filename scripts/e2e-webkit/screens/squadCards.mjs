@@ -42,7 +42,8 @@ async function checkCards(page, inset) {
     const sheetBox = sheet.getBoundingClientRect();
     const dock = document.querySelector('.nrl-nav').getBoundingClientRect();
     return {
-      left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: dock.top - sheetBox.bottom,
+      // Clear of the dock: above it, or right of it when it stands as the rail (#1633).
+      left: sheetBox.left, right: innerWidth - sheetBox.right, dockGap: Math.max(dock.top - sheetBox.bottom, sheetBox.left - dock.right),
       horizontalOverflow: document.documentElement.scrollWidth > innerWidth || browser.scrollWidth > browser.clientWidth,
       clipped: cards.filter(card => {
         const body = card.querySelector('.nrl-cardpart-body');
@@ -160,13 +161,13 @@ export async function compareSquadPortraits(browser, out) {
       assert.ok(detail[0] === rows[0], 'first row opens the same portrait');
       return page.evaluate(() => window.__nrlState().squad.map(p => p.id));
     };
-    const original = await capture('original', 48);
+    const current = await capture('chibi', 84);
     await page.locator('.nrl-player-modal .nrl-back').tap();
     await toGrounds(page);
-    await page.goto(BASE + '&portraitTrial=chibi');
+    await page.goto(BASE + '&portraitTrial=game');
     await page.locator('[data-nrl-continue-1]').tap();
     await page.locator(dockSquad).waitFor();
-    assert.deepEqual(await capture('chibi', 84), original);
+    assert.deepEqual(await capture('original', 48), current);
   } finally {
     await context.close();
   }

@@ -431,8 +431,8 @@ export const CLUB_LOOP_GUIDE = {
   scouts: `Send the scouts (Recruit, beside Sort) for new names mid-season. It needs a Scout Office and costs ${REFRESH_PRICE_STEP} Electrolytes the first time in a season and ${REFRESH_PRICE_STEP} more each time after; the count starts again each season. They bring ${REFRESH_NEW_FACES.join(' / ')} new faces by Scout Office level, as good as the usual list, and the list is rebuilt with them first. The confirm shows the price, the Electrolytes left and how many; who they are, you see once they’re back.`,
   /** The squad page's Missions (#999): what a mission is and where they live. */
   get missions(): GuideSection {
-    const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch, t = MISSIONS.showAndTell;
-    const SCARF = gearDef('nansScarf');
+    const r = MISSIONS.roundabout, b = MISSIONS.bushBus, l = MISSIONS.longLunch, t = MISSIONS.showAndTell, k = MISSIONS.kevSession;
+    const SCARF = gearDef('nansScarf'), BOOTS = gearDef('kevsLastPair');
     const tellSupporters = t.reward.kind === 'supporters' ? t.reward.amount : 0;
     const lunchNames = LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name.replace(/'/g, '’')).join(', ');
     const lunchSteps = l.reward.kind === 'sponsorProgress' ? l.reward.steps : 0;
@@ -445,6 +445,7 @@ export const CLUB_LOOP_GUIDE = {
         `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
         'The confirm shows every match he misses, the week he’s back for, the price and the Electrolytes (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
         `The first ${t.name} back while the kit bag hasn’t got ${SCARF.name.replace(/'/g, '’')} brings it home too: ${SCARF.effect} One scarf a club; called home, he brings none.`,
+        `${k.name.replace(/'/g, '’')} turns up now and then until you have the boots it hands out. One of your best nine goes for ${k.weeks} week for ${k.cost.snags ?? 0} Snags and comes home with ${BOOTS.name.replace(/'/g, '’')}. ${BOOTS.effect} Put them on a player in the Kit bag and, a week later, his team sheet carries that trait for the match. Take them off and the next sheet doesn’t.`,
       ],
     };
   },

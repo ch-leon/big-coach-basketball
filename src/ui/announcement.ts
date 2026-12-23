@@ -140,6 +140,7 @@ export function createAnnouncementPresenter(options: PresenterOptions): {
     const locked: HTMLElement[] = [];
     const backdrop = openModal(content, {
       class: 'nrl-announcement-modal',
+      restoreFocus: false,
       onRemove: () => {
         current = null;
         portrait?.removeEventListener('change', surfaceChanged);

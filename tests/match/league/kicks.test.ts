@@ -154,7 +154,7 @@ describe('kicks in the live sim', () => {
       expect(old.tries).toBeGreaterThan(1);
       expect(old.tries).toBeLessThan(old.grubbers * 0.45);
     } finally { shiftOff(); }
-  }, 60_000);
+  }, 180_000);
   it('kicks get chased: the kicking side regathers some, and catchers spill some under pressure', () => {
     expect(esOpening.filter((e) => e.kind === 'regather').length).toBeGreaterThan(0);
     expect(esOpening.filter((e) => e.kind === 'drop').length).toBeGreaterThan(0);

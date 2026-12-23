@@ -13,7 +13,7 @@ import { eyesUp, type EyesUp } from './eyesUp';
 import { goalKickPicture } from './goalKick';
 import { callingPass, receivingPass, type ReceivePicture } from './handling';
 import { playerMotion, movementStride, type MotionContext } from './playerMotion';
-import { highCatch, type HighCatchPicture } from './bombContest';
+import { highCatch, type HighCatchLift, type HighCatchPicture } from './bombContest';
 
 export interface PlayerPicture {
   /** Terminal tee-kick body can turn while the empty tee stays on its original posts side. */
@@ -114,7 +114,7 @@ export function tiredLevel(p: PlayerSnap): 0 | 1 | 2 {
   return band === 'spent' ? 2 : band === 'tired' ? 1 : 0;
 }
 
-export function pictureContext(s: Snapshot, prev?: Snapshot): PictureContext {
+export function pictureContext(s: Snapshot, prev?: Snapshot, highCatchLift?: HighCatchLift): PictureContext {
   const r = s.players.find(p => p.pose === 'ptb' || p.pose === 'dummyHalf');
   const ctx: PictureContext = {
     ball: { x: s.ball.x, y: s.ball.y, previousX: prev?.ball.x ?? s.ball.x, previousY: prev?.ball.y ?? s.ball.y, side: s.ball.holder?.side ?? s.attacking ?? prev?.ball.holder?.side ?? r?.side ?? null },
@@ -134,7 +134,7 @@ export function pictureContext(s: Snapshot, prev?: Snapshot): PictureContext {
   if (s.contact) ctx.contactPlayers = new Set([s.contact.carrier, ...s.contact.defenders].map(p => `${p.side}/${p.slot}/${p.who}`));
   const up = prev && eyesUp(prev, s);
   if (up) ctx.eyesUp = up;
-  const reach = highCatch(s);
+  const reach = highCatch(s, highCatchLift);
   if (reach) ctx.highCatch = reach;
   if (s.quickTap) ctx.quickTap = s.quickTap;
   const h = s.ball.holder && s.players.find(p => p.side === s.ball.holder!.side && p.slot === s.ball.holder!.slot);
@@ -315,10 +315,13 @@ export function playerPicture(p: PlayerSnap, previous: PlayerSnap, tick: number,
     } else if (step.role === 'defender' && !possession && action === 'tackled') {
       action = 'wrongFoot';
       frame = clampFrame(progress * 6);
-      // Reach where the runner was at the contest, then turn back onto his own heading.
-      if (frame < 4) {
-        const reach = { headX: step.reachX, headY: step.reachY };
-        facing = screenPlayerFacing(reach, p, screenDir);
+      // Keep the incoming direction even in the simpler reduced-motion picture.
+      // Older snapshots only recorded the direction to the runner.
+      if (p.miss?.move === 'step' && p.miss.tick === step.startedTick) {
+        const approach = { headX: p.miss.approachX, headY: p.miss.approachY };
+        facing = screenPlayerFacing(approach, approach, screenDir);
+      } else if (frame < 4) {
+        facing = screenPlayerFacing({ headX: step.reachX, headY: step.reachY }, p, screenDir);
       }
     }
   }

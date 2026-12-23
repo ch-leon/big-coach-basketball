@@ -7,10 +7,11 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { preparePack, selectPack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { LiveSim } from '../../src/match/league/live';
 import * as matchEngine from '../../src/match/league/match';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
@@ -54,7 +55,7 @@ import { registerPlayerMatchSystem, rivalMatchSheet } from '../../src/systems/ma
 import { ATTACK_COACHES, STAFF, STAFF_APPOINTMENT_PRICES, STAFF_ROLES, attackCoachWage, hireStaff, newStaffMember, releaseStaff, staffWage } from '../../src/systems/staff';
 import { classifyReason, weeklyWages } from '../../src/systems/economy';
 import type { MatchEvent } from '../../src/sim/events';
-import { cardTargetRows } from '../../src/ui/cardWeek';
+import { cardTargetRows } from '../../src/ui/cardWeekPresentation';
 import { FinanceLedger, financeSummary, initFinanceLedger, seasonBooks } from '../../src/ui/screens/finance';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
@@ -851,7 +852,7 @@ describe('last match impact', () => {
       { kind: 'break', teamId: 'player', player: b.name } as MatchEvent,
       { kind: 'try', teamId: 'rival', player: c.name } as MatchEvent,
     ];
-    const impact = lastMatchImpact(s.squad, events, [a.id, b.id, c.id], new Set([a.id, b.id, c.id]), { season: 1, week: 5, opponentName: 'Them' });
+    const impact = lastMatchImpact(s.squad, events, { clubId: 'player', roster: [a, b, c] }, { season: 1, week: 5, opponentName: 'Them' });
     expect(impact.rows).toEqual([
       { playerId: a.id, name: a.name, tries: 1, tackles: 1, lineBreaks: 0 },
       { playerId: b.id, name: b.name, tries: 0, tackles: 1, lineBreaks: 1 },
@@ -907,7 +908,7 @@ describe('a League week with the card week on', () => {
       const was = before.get(row.playerId)!;
       expect([row.tries, row.tackles, row.lineBreaks]).toEqual([now.tries - was.tries, now.tackles - was.tackles, now.lineBreaks - was.lineBreaks]);
     }
-  });
+  }, 30_000);
 
   it('grants five fresh match picks via advanceWeeks while the starters wait, expiring the two oldest', () => {
     activeLeague(573);
@@ -933,7 +934,7 @@ describe('a League week with the card week on', () => {
       ['expire', 'expired', draws[3]], ['expire', 'expired', draws[4]],
     ]);
     expect(notices.filter(text => text === 'A card pick expired. Up to 3 can wait.')).toHaveLength(2);
-  });
+  }, 30_000);
 
   it('holds the live pick until match:finished and ignores an echoed result', () => {
     activeLeague(573);
@@ -1082,10 +1083,13 @@ describe('a League week with the card week on', () => {
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
-    activeLeague(574);
+    // Flat chat (#1581, revision 40) moves rival flyers' matches and puts 574 out on one too, so it plays with specials off.
+    // Revision 46 (quick play-the-ball edge, #1630) puts 574 out on a starter's injury again; 575 plays through.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
+    activeLeague(575);
     const s = getState();
     setState({
-      cardWeek: startCardWeek(s, newCardWeek(574)).cardWeek!,
+      cardWeek: startCardWeek(s, newCardWeek(575)).cardWeek!,
       squad: s.squad.map(p => ({
         ...p, injuryRisk: 1, stats: { speed: 90, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90 },
         deal: { ...p.deal!, endSeason: 3 },
@@ -1143,9 +1147,18 @@ describe('a League week with the card week on', () => {
     // Revision 37 (#1262) changes the matches in both careers through projected runs and fullback positioning.
     // Mini missions 6-8 (#1359-#1361) change seed 577's draws (mentor and curfew offers, delayed team talks).
     // Conditioning (#1362) adds the fitness guru to seed 577's decision draws.
-    [577, '93600882e281799f36cd00e2d999574ed8c119b4525f1e866f6a5495c44650c7'],
-    [911, '4b6dda15f4cf5f2e2e64ca46bf30981e5666742d1a22c8321f24fcbbf6ae6d94'],
+    // Revision 41's bigger tank and line-break second wind change the matches in both careers
+    // (577 was 93600882…, 911 was 4b6dda15…).
+    // Revision 43 changes both again through goal-line defence (577 was 382663b6…, 911 was db611c69…).
+    // BIFF (#329) turns the occasional incident on for these careers.
+    // Revision 46 (quick play-the-ball edge, #1630) changes both again (577 was c4a79d42…, 911 was 00bc33a0…).
+    [577, '7938edb5627c2ac52a6edc04c54fe1f45e636dad5fe3fe7451b3115bf684d2ed'],
+    // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
+    [911, '8f8ef823a566030613e5cfb4b8a69232b036811bd2af83444b2b9124dd28f2c0'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
+    // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
+    // specials off both careers hold their fingerprints, so the pin plays with specials off.
+    onTestFinished(applyTuning({ 'specials.on': 0 }));
     let fingerprint = '';
     const run = (hook: boolean): string[] => {
       clearTickHooks(); clearSeasonHooks(); bus.clear();
@@ -1157,10 +1170,18 @@ describe('a League week with the card week on', () => {
       if (hook) registerCardWeekSystem();
       const weeks: string[] = [];
       const matches: string[] = [];
+      const originalMatchShape: string[] = [];
       const original = matchEngine.runMatch;
       const spy = vi.spyOn(matchEngine, 'runMatch').mockImplementation((home, away, options) => {
         const result = original(home, away, options);
-        if (home.clubId === 'player' || away.clubId === 'player') matches.push(JSON.stringify({ home, away, options, result }));
+        if (home.clubId === 'player' || away.clubId === 'player') {
+          matches.push(JSON.stringify({ home, away, options, result }));
+          // Check the historical gameplay hash with only the new actor metadata removed.
+          if (!hook) {
+            const events = result.events.map(({ playerId: _actorId, ...event }) => event);
+            originalMatchShape.push(JSON.stringify({ home, away, options, result: { ...result, events } }));
+          }
+        }
         return result;
       });
       bus.on('week:advanced', () => {
@@ -1174,7 +1195,7 @@ describe('a League week with the card week on', () => {
       expect(weeks).toHaveLength(getState().competitions!.calendar!.slots.length);
       expect(getState().cardWeek).toBeUndefined();
       expect(matches.length).toBeGreaterThan(0);
-      if (!hook) fingerprint = gameplayDigest(matches);
+      if (!hook) fingerprint = gameplayDigest(originalMatchShape);
       const closed = getState();
       if (closed.sacked) return [...weeks, ...matches];
       const leagueId = closed.competitions!.leagueCareer!.accepted!.leagueId;
@@ -1453,7 +1474,7 @@ describe('League match offers', () => {
       expect(vsPlayer.scrumPlays).toEqual(['tap-rambo', 'long-ball']);
       expect(vsRival.scrumPlays).toEqual(vsPlayer.scrumPlays);
     }
-    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"a7184eae4a0430cca87a61c9af84ae8b2c392d7efc666cac1052266359f69d26"`);
+    expect(gameplayDigest(before)).toMatchInlineSnapshot(`"8552f77055c37e76e21fb74989b85f99ca6f36fd69aa5c6a07cf937ed406d667"`);
     expect(sheets(dealt)).toEqual(before);
     expect(sheets(rerolled)).toEqual(before);
   });

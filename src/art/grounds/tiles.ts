@@ -403,17 +403,22 @@ export function surroundTexture(): PixelBuffer {
 
 /** Every tile texture as { key, buf } (§7 keys plus lawn variants and overlays). */
 export function tileTextures(): { key: string; buf: PixelBuffer }[] {
+  return tilePainters().map(({ key, paint }) => ({ key, buf: paint() }));
+}
+
+/** Keep generators lazy when some textures were already painted on the title. */
+export function tilePainters(): { key: string; paint: () => PixelBuffer }[] {
   return [
-    { key: GRASS_KEYS[0], buf: grassTile(0) },
-    { key: GRASS_KEYS[1], buf: grassTile(1) },
-    { key: GRASS_KEYS[2], buf: grassTile(2) },
-    { key: 'tile-dirt', buf: dirtTile() },
-    { key: 'tile-path', buf: pathTile() },
-    { key: 'tile-highlight-ok', buf: highlightTile(true) },
-    { key: 'tile-highlight-bad', buf: highlightTile(false) },
-    { key: 'tile-valid', buf: validTile() },
-    { key: SURROUND_KEY, buf: surroundTexture() },
-    ...SIDES.map((s) => ({ key: pathEdgeKey(s), buf: pathEdge(s) })),
-    ...SIDES.map((s) => ({ key: dirtEdgeKey(s), buf: dirtEdge(s) })),
+    { key: GRASS_KEYS[0], paint: () => grassTile(0) },
+    { key: GRASS_KEYS[1], paint: () => grassTile(1) },
+    { key: GRASS_KEYS[2], paint: () => grassTile(2) },
+    { key: 'tile-dirt', paint: dirtTile },
+    { key: 'tile-path', paint: pathTile },
+    { key: 'tile-highlight-ok', paint: () => highlightTile(true) },
+    { key: 'tile-highlight-bad', paint: () => highlightTile(false) },
+    { key: 'tile-valid', paint: validTile },
+    { key: SURROUND_KEY, paint: surroundTexture },
+    ...SIDES.map((s) => ({ key: pathEdgeKey(s), paint: () => pathEdge(s) })),
+    ...SIDES.map((s) => ({ key: dirtEdgeKey(s), paint: () => dirtEdge(s) })),
   ];
 }

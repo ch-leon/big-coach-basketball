@@ -13,11 +13,13 @@ afterEach(() => { setCareerNamespace(null); selectPack('au'); });
 // re-captured once when the Premier Big Three changed the authored world (#840), and again on 4 Dec 2026
 // when a new career's own club started with 10 players (au was 54aa6992…, uk was 7ee60842…).
 // The AU digest was recomputed on main at 544b2bf with retired rival coordinates removed.
+// Re-captured on 19 Dec 2026 when strong rivals' best men got their Gold star trait (Specials 5/6, #1584;
+// au was 562bcb58…, uk was 48909775…).
 // Includes people, fixture IDs/pairings, frozen tie orders, trials, cup and RNG.
 // Check the save format separately. New reward, club and mission records must start empty.
 const baseline = {
-  au: '562bcb58487136006cb1b1a66c00f18b1fedd679bfbb6a335042befe28a6f632',
-  uk: '489097758958db9ada0d96d512549e34ba34d21566eebadd3dd5f6b5e5f3b44c',
+  au: '685a0cb10bbe443489a0ebab831853e73f05d0a9a57303f314e4be0c778117df',
+  uk: 'cdc482f25437400c5d3c2a02f87e9c6846a390d2a842e5512e91c1d49ea5b09f',
 };
 it.each(['au', 'uk'] as const)('preserves the complete %s developer world during schedule extraction', pack => {
   selectPack(pack); setCareerNamespace(DEV_TEST_PREFIX);

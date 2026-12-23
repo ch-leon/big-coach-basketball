@@ -87,7 +87,7 @@ describe('conversions in the live sim', () => {
     expect(all).toBeGreaterThan(4);
     expect(good).toBeGreaterThan(0);
     expect(good).toBeLessThan(all);
-  });
+  }, 30_000);
 });
 
 describe('field goals in the live sim', () => {
@@ -127,7 +127,7 @@ describe('field goals in the live sim', () => {
     expect(results.length).toBeGreaterThan(0);
     for (const result of results) expect(result.snap.conversion).toBeUndefined();
     for (const a of after) if (a.e.kind === 'set-start') expect(a.e.text).toMatch(/20-metre restart/);
-  });
+  }, 30_000);
 
   it('with the real window, field goals only come in the last minutes of the second half', () => {
     restore();

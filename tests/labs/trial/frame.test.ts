@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildKit } from '../../../src/art/match/kit';
+import { buildKit, setKitDesign } from '../../../src/art/match/kit';
 import { appearanceFor } from '../../../src/art/prototype/player';
 import type { PlayerPicture } from '../../../src/match/view/playerPicture';
 import { drawFrame, frameKey, matchCast, uniform } from '../../../src/labs/art/trial/frame';
 import type { ChibiLook } from '../../../src/labs/art/chibi/identity';
+import type { PitchPicture } from '../../../src/labs/art/trial/pose';
 import type { TeamSheet } from '../../../src/sim/events';
 
 const kit = buildKit(0x165b91, 0xf2c230, 'hoops');
@@ -24,12 +25,34 @@ describe('trial frame identity and cache key', () => {
     expect(frameKey(uniform('home', 'trial-halfback', kit, { ...look, tape: !look.tape }), picture, 0, 44)).not.toBe(key);
   });
 
+  it('uses fresh trial frame identities after a club registers a different strip', () => {
+    const home = {
+      clubId: 'trial-home-edit', name: 'Home', attack: 65, defense: 62, kicking: 60, fitness: 70,
+      colors: ['#165b91', '#f2c230'],
+      roster: [{ name: 'Halfback', id: picture.who, position: 'halfback' }],
+    } satisfies TeamSheet;
+    const away: TeamSheet = { ...home, clubId: 'trial-away-edit', colors: ['#9e272b', '#ffffff'] };
+    const sheets = { home, away };
+    const original = matchCast(sheets).home.get(picture.who)!;
+    try {
+      setKitDesign(home.clubId, {
+        pattern: 'stripes', trim: '#78cef0', alt: { jersey: '#ffffff', trim: '#165b91', pattern: 'v' },
+      });
+      const edited = matchCast(sheets).home.get(picture.who)!;
+      expect(edited.kit.pattern).toBe('stripes');
+      expect(edited.kit.trim).toBe(0x78cef0);
+      expect(frameKey(edited, picture, 0, 88)).not.toBe(frameKey(original, picture, 0, 88));
+    } finally {
+      setKitDesign(home.clubId, null);
+    }
+  });
+
   it('keys every picture input that changes the painted pose, plus half and resolution', () => {
     const key = frameKey(person, picture, 0, 44);
-    const changes: Partial<PlayerPicture>[] = [
+    const changes: Partial<PitchPicture>[] = [
       { who: 'replacement' }, { action: 'pass' }, { frame: 3 }, { strideFrame: 4 },
       { facing: 'back' }, { left: true }, { possession: false }, { movement: 'brake' },
-      { tired: 1 }, { lookUp: 1 }, { teeFlip: true },
+      { tired: 1 }, { lookUp: 1 }, { teeFlip: true }, { sole: [8, 0] }, { sole: [0, -8] },
     ];
     for (const change of changes) {
       expect(frameKey(person, { ...picture, ...change }, 0, 44), JSON.stringify(change)).not.toBe(key);
@@ -38,6 +61,18 @@ describe('trial frame identity and cache key', () => {
     expect(frameKey(person, picture, 0, 88)).not.toBe(key);
     // Lift is applied by the scene as a transform and does not alter cached pixels.
     expect(frameKey(person, { ...picture, lift: 4 }, 0, 44)).toBe(key);
+  });
+
+  it('keys a person by a short tag that equal identities share and different ones never do', () => {
+    const key = frameKey(person, picture, 0, 88);
+    expect(key).not.toContain(person.id);
+    expect(key.length).toBeLessThan(person.id.length);
+    expect(frameKey(uniform('home', 'trial-halfback', kit, look), picture, 0, 88)).toBe(key);
+    const others = [uniform('away', 'trial-halfback', kit, look), uniform('home', 'replacement', kit, look),
+      uniform('home', 'trial-halfback', kit, { ...look, number: 8 })];
+    expect(new Set([person, ...others].map(p => p.tag)).size).toBe(4);
+    // A tag never contains the bracket that opens the picture, so no two people can share a key.
+    for (const p of [person, ...others]) expect(p.tag).toMatch(/^#[0-9a-z]+$/);
   });
 
   it('draws the shirt number and look into the pixels represented by the identity', () => {

@@ -195,7 +195,7 @@ describe('admitted League cancellations', () => {
     expect(playWeekSub(s)).toContain('No club fixture · Week 6:');
     expect(playWeekSub(s)).not.toContain('round 1');
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)?.res).toBe('Cancelled');
-  });
+  }, 30_000);
 
   it.each(['au', 'uk'] as const)('keeps an admitted undated pending %s fixture out of current activity', async region => {
     await preparePack(region);

@@ -765,7 +765,47 @@ in the match's call list (a `specials-held` or `specials-auto` marker), so repla
 Skip, saves and flag codes replay the same match. With `specials.on` 0 the rule
 above runs untouched. Knobs: Tuning, Specials.
 
+**Flat chat (#1581).** The Jets special, on Jets II or III, works through the same
+path: the tray row, the card, the verdict and the rule. With the ball on tackles 1 to
+4 and him out of the ruck, it fires at the next play-the-ball before the dummy-half
+moves it: his tank fills at once, a blown tank clears, and his sprint drains it at
+half rate for the rest of the set. The next play prefers his edge as Shift does, and
+the dummy-half's pass on it goes to him (as a called Grubber finds the kicker). His
+contacts for the rest of the set add 0.8 to the bust odds on their own roll: the first
+one for Jets II, every one for Jets III (Leon, 17 Dec 2026: split by tier). It
+came off on his line break, his try or 20 m on one carry ("Flat chat: gone, 42 m";
+else "no room"). The rule calls it with the overlap on his edge or nobody within
+12 m goal-side of him. Knobs: Tuning, Specials, Flat chat; the drain is also in §10a.
+
+**The big one (#1582).** The Big Boot special, on Big Boot II or III. Called with the
+ball from tackle 4 (as 40/20 is) until the kick is struck: the last-tackle kick is his,
+the dummy-half's pass finding him as a called Grubber or 40/20 finds the kicker, and his
+Big Boot counts double for that kick, the 40/20 reach included. It does not use the
+set's coach call, so with a 40/20 call the kick reaches from deeper. It came off on
+touch inside their 20, 45 m gained, a 40/20, a drop-out won or the ball regathered
+("The big one: +50m"; else "their ball" or "no kick"). The rule calls it on the last
+tackle from 40 m out or further. Knobs: Tuning, Specials, The big one.
+
+**Line him up (#1582).** The Hitman special, on Hitman II or III, and the first called
+in defence: the tray shows its row while the other side has the ball. It replaced Pick
+his pocket (Pickpocket) on Leon's decision, 18 Dec 2026. Called before their set, it runs
+from their next set to the end of the half; on his own square tackles his Hitman big-hit
+bonus counts double at Hitman II and at Hitman III (Leon, 19 Dec 2026), on the contest's own roll. It
+came off on a big hit of his ("Line him up: big hit!"; else "no big hit" at the break).
+The rule calls it at the start of their set, never at the break. One live run a side:
+once his has come off, another Hitman on the sheet may go. Knobs: Tuning, Specials, Line him up.
+
+**The big one, calls inside 40 m (Leon, 18 Dec 2026).** The coach can't call The big one
+closer than 40 m from their line, the distance the rule waits for; the tray says
+"from 40 m out".
+
 ## 6. Readability (how it is shown)
+
+**Play-the-ball (#1630, 2026-12-18, pending phone sign-off).** At ×1 the ruck
+plays in real time. That gives a normal play-the-ball about 1.52 seconds from
+tackle to release, up from 0.76 seconds. The other speeds are unchanged.
+Sim timing stays the same. The quick play-the-ball's attacking edge (caught
+short, revision 46) is in §8.1; its call is "up quickly — the line is short".
 
 | Event | Pop-up | Extra |
 |---|---|---|
@@ -886,6 +926,23 @@ for one / two / three men. The defenders have **grip**: the first man 1.3 s, eac
   old fixed 10 sits at ~0.65 s, the average). **QUICK PTB!** at ≤ 0.35 s, a "slow
   play-the-ball" line at ≥ 1.2 s. The big hit still resolves at contact (no wrestle, the
   old 10 ticks down).
+- **Caught short** (#1630, Leon 18 Dec 2026: "give the attack a real edge after a quick
+  play-the-ball while defenders are still retreating"; revision 46, *awaiting Leon's
+  sign-off on the numbers*). After a quick play-the-ball, each defender still short of
+  the 10 m line as the ball is played is noted with how far short he was (0–1 of the
+  10 m). Until the next tackle, kick or restart, a tackle he makes adds
+  `live.shortLineBust` (0.6) × that share to the break chance: he is still on his heels.
+  No new dice. Normal and slow rucks are untouched (their men are a step short, if at all).
+  400 seeds, even 60 v 60, 60 m field, the play straight after the ruck:
+
+  | Ruck | Share | Middle defender back | Not yet 10 m back | Metres (off → on) | Line break (off → on) | Try (off → on) |
+  |---|---|---|---|---|---|---|
+  | Quick | 4% | 5.8 m | 74% | 6.19 → 7.93 m | 7.7% → 15.2% | 6.4% → 11.9% |
+  | Normal | 91% | 7.6 m | 68% | 5.16 → 5.17 m | 9.0% → 9.0% | 6.8% → 6.7% |
+  | Slow | 5% | 9.3 m | 42% | 5.18 → 5.05 m | 11.0% → 10.4% | 9.8% → 9.6% |
+
+  A match: 4.15 → 4.21 tries, 21.4 → 21.8 points, 7.3 → 7.4 line breaks. Slow rucks
+  already out-break normal ones by a little (a later, deeper ruck), before and after.
 - **Legs**: carrier 1.03% per second per man on him, each tackler 0.77% a second (the 9:00-half rates × 9/7).
 - Never longer than 3 s.
 
@@ -1016,6 +1073,10 @@ is **blown**: 75% of top speed until gas is back to a quarter, then cruise again
 old break burst (×1.15 for 0.8 s) is retired: after beating a man the carrier simply
 sprints (`gas.breakBurst` keeps the old burst for experiments; it made no difference).
 
+**Second wind** (Leon, 18 Dec 2026): the moment he breaks the line his tank fills to his
+legs and a blown tank clears (`gas.breakRefill`), and the base tank is 1.5 s, not 0.5 s.
+Over 60 matches, breaks that ran dry fell from 25% to 8% and tries rose 4.22 → 4.50 a match.
+
 **Who sprints.** Only when it matters, so the burst reads on screen:
 - the carrier with space (nobody in his lane for 15 m), after a break, step or fend, or
   through the line;
@@ -1030,7 +1091,8 @@ cruise and keeps his gas for the line.
 | | Shipped | At Stamina 30 / 50 / 80 |
 |---|---|---|
 | Cruise | 94% of top speed | — |
-| Gas tank | 0.5 + Stamina/18 seconds of sprint | 2.2 / 3.3 / 4.9 s |
+| Gas tank | 1.5 + Stamina/18 seconds of sprint | 3.2 / 4.3 / 5.9 s |
+| Second wind | a line break fills the carrier's tank to his legs and clears a blown one | — |
 | Gas refill (cruising; ×1.5 standing) | full in 12 − Stamina/25 seconds | 10.8 / 10 / 8.8 s |
 | Blown | 75% of top speed until gas is back to 25% | — |
 | Legs as ceiling | gas max = legs; refill × (0.5 + 0.5 × legs) | — |
@@ -1122,9 +1184,15 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #653 | An open-play carry can shape a pass and go itself. The nearest defender may bite or stay square. The ordinary tackle contest still applies — *awaiting lab sign-off*. Tuning §5 | §4.2 |
 | #651 | Chasing late: a side behind in the last 90 s chips and chases from anywhere, passes, offloads and goes wide more, never kicks long on the last, kicks off short and taps instead of a goal that can't win it — *on (`chase.on` 1, engine revision 30); runs `20261210-045805-651-chasing-late-final`, `20261210-050228-standard`*. Tuning §6 | §4.4 |
 | #1203 | A low footy IQ or tired line defender can be caught ball-watching when the ball goes to his man and leave a gap — *awaiting lab sign-off* (lapse.on). Tuning: Ball-watching | §5.2 |
-| #329 | Handbags after a high shot, big hit or slow ruck. Both players serve the usual bin and the original penalty stands. An outright winner earns a momentum lift and one set of stronger carries. Labs only, awaiting phone sign-off. Tuning §22 | §8.1 |
+| #329 | BIFF after a high shot, big hit or multi-defender wrestle. Both players serve the usual bin and the original penalty stands. An outright winner earns a momentum lift and one set of stronger carries. On for new career fixtures. The match clock pauses for up to ten seconds of play. Tuning §22 | §8.1 |
 | #1326 | Grand Final Week reserves two opening returns for the prologue only. Live Nines scoring, golden point and seeded finals decider. Awaiting phone sign-off. Tuning §22 | §8.1 |
 | #1580 | Specials 1/6: the coach calls Posts charge from the COACH tray's Specials row; uncalled, the prop calls it himself in the last quarter of a half, and rivals call theirs by rule. The player's card shows whenever one fires and a coach's call gets a verdict on the COACH tag. Match lab chips for both sides. Awaiting lab sign-off. Tuning: Specials | §5 Signature play |
+| #1581 | Specials 2/6: Flat chat. A Jets II or III man's special fills his tank, clears a blown one and halves its drain for the rest of the set, and the next play prefers his edge. Came off: his line break, his try or 20 m on a carry. The rule calls it with room on his edge. Lab trait modes `jets2` / `jets3`. The dummy-half's pass finds him on that play, and his contacts add 0.8 to the bust odds: the first for Jets II, every one for Jets III (Leon, 17 Dec 2026: split by tier). Against a flat side Jets II comes off on 27% of coach calls and wins 63.5% (46.2% with specials off); Jets III comes off on 42% and wins 78.2%. 2% as first built. Strength signed off by Leon, 17 Dec 2026; awaiting lab sign-off. Tuning: Specials, Flat chat; §10a | §5 Signature play, §8.2 |
+| #1582 | Specials 3/6: The big one (Big Boot II or III: the last-tackle kick is his with his Big Boot doubled; a 40/20 call goes with it) and Line him up (Hitman II or III, the first defending special: from their next set to the end of the half his Hitman big-hit bonus on his own square tackles counts ×2 at II and at III (Hitman III ×2 on Leon's decision, 19 Dec 2026; it was 1.1), and it comes off on a big hit of his; it replaced Pick his pocket on Leon's decision, 18 Dec 2026, and The big one refuses calls inside 40 m). Tray's defending row, cards, verdicts, What won it, lab trait modes `boot2` / `boot3` / `hitman2` / `hitman3`. Engine revision 42 → 43. With calls inside 40 m refused and a called one dropped and handed back if the last play-the-ball is inside 40 m, the big one comes off on 63.0% of firings at II and 72.3% at III when coach-called; rule-timed from 40 m, 60%. Line him up comes off on 57.1% (Hitman II prop), 63.2% (II hooker), 64.7% (III prop) and 71.3% (III hooker; the Hitman III figures are the ×2 row of the published sweep), over the 60% top and accepted; it neither fires nor arms at the break, and one live run a side at a time. Tuning: Specials, The big one, Line him up | §5 Signature play |
+| #1583 | Specials 4/6: gear lends a trait. A gear item may carry `lend: { trait, level }`; while it is worn and worn in the wearer holds that trait at the gear's level, or one level above his own if higher, never above III. Applied in club code when the coach's sheet is built (`playerMatchSheet`, `kickoffRoster`), so the sheet carries the trait and no file under `src/match` imports gear. Kev's Last Pair (Rare) lends Big Boot II and comes from Kev's Specialist Session, a Stage 3a mission. A match with no lending gear worn is byte-for-byte the same sheet. No new dice, no new knob. Engine revision 41 → 42, because the coach's sheet now derives differently when lending gear is worn (#1582 may also bump from 41; whichever merges second takes the next number). No balance row yet (the passive Big Boot II is measured by the trait's own rows; the harness plan waits on #1582). The boots open The big one once #1582 merges | §3 Traits, §5 Signature play |
+| #1584 | Specials 5/6: tiers on screen, Gold rival stars, The Go-Fasters. Trait levels I, II and III show as Common, Rare and Gold (the card design's frames) on trait chips, player cards, gear cards, the rival squad table and the special's card; no rule reads the tier. A rival club of strength 70 or more gives its best player one trait at III, from the club seed, saved with him. Rivals call their specials by rule (specials.ai.on 1). The Lineup lists both sheets' specials. The Go-Fasters (Gold, lends Jets III) is won with a played Open Cup final. Engine revision 44 to 45. Runs 20261219-094300-standard, 20261219-094905-specials-rival-rows: rival specials add about +3 points of win rate to a strong rival against a weaker side. Tuning: Specials | §3 Traits, §5 Signature play |
+| #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
+| #1630 | Caught short: after a quick play-the-ball, a defender still short of the 10 m line as the ball is played is easier to bust (`live.shortLineBust` 0.6 × how far short) until the next tackle. The play after a quick ruck: 6.2 → 7.9 m, 7.7% → 15.2% line breaks; 4.15 → 4.21 tries a match. Engine revision 44 → 45. Awaiting Leon's sign-off on the numbers. Tuning §3 | §8.1 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

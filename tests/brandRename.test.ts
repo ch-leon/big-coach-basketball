@@ -13,28 +13,18 @@ vi.mock('../src/brand', async (importOriginal) => {
       name: 'Footy Manager',
       shortName: 'FootyMgr',
       titleText: 'FOOTY MANAGER',
-      iconLetters: 'FM',
       exportSlug: 'footy-manager',
     },
   };
 });
 
 const INDEX_HTML = Object.values(import.meta.glob('../index.html', { query: '?raw', import: 'default', eager: true }))[0] as string;
-const MAIN_ICON_SHA = {
-  192: 'eef08fbfdec71735d4fa6bf062923339cb94eabf879eaeef47de32b5792e1440',
-  512: 'c13d4c9110283a6ea435389aaae7427ac33ce5d9f19eac109ff194daa50d5883',
-};
-async function sha256(bytes: Uint8Array): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)));
-  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 const { BRAND } = await import('../src/brand');
 const { titleHeading } = await import('../src/ui/title');
 const { rotateText } = await import('../src/ui/orientation');
 const { brandSign, panelsFor } = await import('../src/art/match/stadium');
 const { kitFromColors } = await import('../src/art/match/kit');
-const { renderIcon } = await import('../src/art/appIcon');
 const { exportFilename, importSave } = await import('../src/core/save');
 const { createNewGame, SAVE_VERSION } = await import('../src/core/state');
 const { PWA_MANIFEST, brandIndexHtml } = await import('../src/brandBuild');
@@ -91,12 +81,6 @@ describe('renaming the game is one file (dry run)', () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.message).toContain('newer version of Footy Manager');
     expect(exportFilename(createNewGame('Crushers', 1))).toMatch(/^footy-manager-crushers-s\d+w\d+\.json$/);
-  });
-
-  it('the icons (what scripts/gen-icons.mjs encodes) change with it', async () => {
-    // main's icons, as pinned in tests/brand.test.ts.
-    expect(await sha256(renderIcon(192, BRAND))).not.toBe(MAIN_ICON_SHA[192]);
-    expect(await sha256(renderIcon(512, BRAND))).not.toBe(MAIN_ICON_SHA[512]);
   });
 
   it('the storage keys do not move: no key is derived from the brand', () => {

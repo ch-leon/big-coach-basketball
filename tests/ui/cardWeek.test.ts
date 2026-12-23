@@ -20,7 +20,8 @@ import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { RIVAL_POSITION_MIN } from '../../src/systems/rivals';
 import { cardOfferView, cardWeekTick, chooseCard, plantCard, playChosenCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
 import { closeModal, closeScreen, dialogOpen, el, openModal } from '../../src/ui/dom';
-import { cardFacts, faceLines, initCardWeekPick, lastMatchView, openCardPick, picksWaitingText, replacesLine, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeek';
+import { initCardWeekPick, lastMatchView, openCardPick, picksWaitingText } from '../../src/ui/cardWeek';
+import { cardFacts, faceLines, replacesLine, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeekPresentation';
 import { TRAITS } from '../../src/data/traits';
 import { STAFF, staffWage } from '../../src/systems/staff';
 import { fmtMoney } from '../../src/utils/money';
@@ -113,7 +114,8 @@ it('shares the card face and ordered screen reader label across pick, hand and a
 });
 
 it('keeps Grey out of player-readable card text', () => {
-  for (const path of ['src/data/cards.ts', 'src/systems/cardWeek.ts', 'src/ui/cardWeek.ts', 'src/ui/screens/cards.ts',
+  for (const path of ['src/data/cards.ts', 'src/systems/cardWeek.ts', 'src/ui/cardWeek.ts',
+    'src/ui/cardWeekPresentation.ts', 'src/ui/screens/cards.ts',
     'docs/specs/846-card-week.md']) {
     const source = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
     expect(source, path).not.toMatch(/\bgrey\b/i);

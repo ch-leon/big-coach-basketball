@@ -65,6 +65,12 @@ has about 18 possessions a side and ends about 19–18, which does not read as b
 is arithmetic, not a measurement: slice M2 measures it, and O1 decides between 2:00 and
 3:00 quarters once it has been watched.
 
+**Measured in M2 (22 December 2026, 200 seeds a cell).** At 2:00 quarters each side has
+about 30 possessions and scores about 29 points, both inside the [§12](#12-balance-targets)
+bands. At 3:00 quarters each side has about 44 possessions and scores about 42 points,
+past both bands, and a match takes about 12.6 minutes to watch against about 8.6. The
+default stays 2:00; O1 stays open until Leon has watched M2.
+
 **Changed on purpose from the international game.** Its shot clock is 24 s and 14 s;
 this one is half of each. Its team-foul count is by quarter, from the 5th; here it is by
 half, from the 4th, because a 2:00 quarter has about two fouls in it. Its clock stops on

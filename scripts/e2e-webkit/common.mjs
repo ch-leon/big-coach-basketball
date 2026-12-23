@@ -2,15 +2,22 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
 
+// Playwright serializes this function into a fresh page, so keep it self-contained.
+export function enableCardWeek() {
+  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+  localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+}
+
 /**
  * The weekly summary card (#368) opens after each advance once the club is back.
- * Probes using this helper close that card and take the default kick at restarts.
+ * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
  */
 export function closeWeekSummary() {
   new MutationObserver(() => {
     document.querySelector('[data-week-summary] [data-summary-close]')?.click();
     document.querySelector('.nrl-mo-restart [data-restart-lane="middle"]')?.click();
-  }).observe(document, { childList: true, subtree: true });
+    document.querySelector('.biff[data-mode=intro] [data-hb-skip], .biff[data-mode=result] [data-hb-continue]')?.click();
+  }).observe(document, { childList: true, subtree: true, attributeFilter: ['data-mode'] });
 }
 
 /**
@@ -97,12 +104,17 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); p
  * viewport, each button too, and the button must be what a tap at its centre hits.
  */
 export function reachProblems(page, box, buttons) {
-  return page.evaluate(([box, buttons]) => {
+  return page.evaluate(async ([box, buttons]) => {
     const W = window.innerWidth, H = window.innerHeight;
     const out = [];
     const inside = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
     const b = document.querySelector(box);
     if (!b) return [`${box} not shown`];
+    // Where it settles: a sheet rises into place (nrl-sheet-up), and beside the rail (#1633) its
+    // foot is 4px from the screen's, so part-way up it is still under the edge.
+    // The rise is on the sheet's region, so wait for the box's and its ancestors'.
+    const rising = document.getAnimations().filter((a) => a.effect?.target?.contains?.(b));
+    await Promise.race([Promise.all(rising.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 1000))]);
     const br = b.getBoundingClientRect();
     if (!inside(br)) out.push(`${box} outside the ${W}×${H} viewport (${Math.round(br.left)},${Math.round(br.top)}–${Math.round(br.right)},${Math.round(br.bottom)})`);
     for (const sel of buttons) {
@@ -257,6 +269,18 @@ export async function openInbox(page) {
   if (await page.locator('.nrl-screen-region[data-screen-key="news"]').count()) return;
   await page.locator('[data-nav-inbox]').tap();
   await page.locator('.nrl-screen-region[data-screen-key="news"]').waitFor();
+}
+
+/**
+ * Open one of the blocks under the League sheet's strip (#1651): 'board' (The board wants),
+ * 'about' (the league and its career path) or 'extras' (the season's cups, camps and challenges).
+ * Left open if it already is: a second tap would close it.
+ */
+export async function openLeaguePanel(page, id) {
+  const chip = page.locator(`[data-league-chip="${id}"]`);
+  await chip.waitFor();
+  if (await chip.getAttribute('aria-expanded') !== 'true') await chip.click();
+  await page.locator(`[data-league-panel="${id}"]:not([hidden])`).waitFor();
 }
 
 /** The decisions popup from the inbox's Needs you (#1378; it was the grounds' decisions card). */

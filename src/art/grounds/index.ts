@@ -2,7 +2,7 @@
 //
 // groundsTextures() is the pure list of every generated grounds texture
 // (tiles, manager frames, facilities, decor); registerGroundsArt() uploads them
-// with toTexture and registers the manager's walk-<dir> animations. BootScene
+// with paintGroundsTexture and registers the manager's walk-<dir> animations. BootScene
 // calls registerGroundsArt once at boot (ARCHITECTURE §1.4/§7: no binary art).
 //
 // N10.6: facility art is most of the boot's painting (36 textures, every defId at
@@ -10,12 +10,14 @@
 // ensureFacilityTexture() paints any other one the moment it is first shown, and
 // paintFacilitiesWhenIdle() fills in the rest in idle slices after the first frame.
 import type Phaser from 'phaser';
-import { toTexture, type PixelBuffer } from '../pixel';
-import { tileTextures } from './tiles';
+import type { PixelBuffer } from '../pixel';
+import { tilePainters, tileTextures } from './tiles';
 import { charTextures, CHAR_DIRS, CHAR_WALK_FRAMES } from './manager';
 import { facilityArt, facilityTextureKey, facilityTextures, FACILITY_LEVELS, type FacilityLevel } from './facilities';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { decorTextures } from './decor';
+import { paintGroundsTexture } from './texture';
+import { uploadInitialGroundsTexture } from './initialArt';
 
 /** Walk animation frame rate (frames/sec). */
 const WALK_FPS = 8;
@@ -32,10 +34,11 @@ export function groundsTextures(): { key: string; buf: PixelBuffer }[] {
  */
 export function registerGroundsArt(scene: Phaser.Scene, facilities?: readonly { defId: FacilityDefId; level: number }[]): void {
   if (facilities) {
-    for (const { key, buf } of [...tileTextures(), ...charTextures(), ...decorTextures()]) toTexture(scene, key, buf);
+    for (const { key, paint } of tilePainters()) uploadInitialGroundsTexture(scene, key, paint);
+    for (const { key, buf } of [...charTextures(), ...decorTextures()]) paintGroundsTexture(scene, key, buf);
     for (const f of facilities) ensureFacilityTexture(scene, f.defId, f.level);
   } else {
-    for (const { key, buf } of groundsTextures()) toTexture(scene, key, buf);
+    for (const { key, buf } of groundsTextures()) paintGroundsTexture(scene, key, buf);
   }
   for (const dir of CHAR_DIRS) {
     const frames: Phaser.Types.Animations.AnimationFrame[] = [];
@@ -49,7 +52,7 @@ export function ensureFacilityTexture(scene: Phaser.Scene, defId: FacilityDefId,
   const key = facilityTextureKey(defId, level);
   if (!scene.textures.exists(key)) {
     const lvl = Number(key.slice(key.lastIndexOf('-') + 1)) as FacilityLevel;
-    toTexture(scene, key, facilityArt(defId, lvl).buf);
+    paintGroundsTexture(scene, key, facilityArt(defId, lvl).buf);
   }
   return key;
 }

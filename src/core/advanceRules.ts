@@ -23,6 +23,8 @@ export type StopKind = 'forfeit' | 'injury' | 'contract' | 'bankruptcy' | 'decis
 export interface StopReason {
   kind: StopKind;
   text: string;
+  /** A decision stop's card (its pending id), so its toast goes once the card is answered (#1645). */
+  about?: { decision: string };
 }
 
 /** Minimal player shape the rules need — keeps this module independent of state.ts. */

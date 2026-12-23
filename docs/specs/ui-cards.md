@@ -96,14 +96,67 @@ screens the Squad header scrolls with the cards. The facts spell out the rating
 as `Overall 40`, and the position badge uses `5/8` for five-eighth.
 
 **Portrait comparison ([#1413](https://github.com/ch-leon/nrl-sim/issues/1413), 16 December 2026).**
-In developer builds, `?portraitTrial=chibi` draws an 80 × 80 bust in an 84 × 91
+The game draws an 80 × 80 bust in an 84 × 91
 frame. This preserves the original 48 × 52 aspect ratio in player details.
 Use the same drawing at 28 × 32 in Squad and in the existing card slots.
 The profile key or legacy ID sets the face and mouth. Natural position sets
 build when available. The screen still chooses the club or training shirt
 and whether to reveal the player. Keep names visible in play. Only the
-comparison screenshots hide names. The option expires on leaving the URL
-and release builds ignore it. Phone recognition and rollout remain open.
+comparison screenshots hide names. Developer builds can compare the old portraits with
+`?portraitTrial=game`. Release builds always use the new portraits.
+
+**Player identity ([#1414](https://github.com/ch-leon/nrl-sim/issues/1414)).**
+Recruit and Card Week offers use the training shirt. After signing, Squad,
+Contracts, Lineup, the Card Week target picker, week-start level cards and
+the full-time award use the club shirt. After a transfer, the rival squad and
+details use the buyer’s colours. A rival club edit refreshes both the name
+and the strip. The kit designer passes the selected player's natural position
+to its card preview. Scripted challenge opponents without positions keep their
+ID-based build. The full-time award uses initials for rivals, missing players
+and ambiguous names. Uncollected and locked cards never show the portrait.
+
+**Kit previews ([#1415](https://github.com/ch-leon/nrl-sim/issues/1415)).**
+New Club models the default strip on the
+opening captain. Kit & colours uses the highest-rated numbered player on
+the current team sheet. Show both strips front and back, with one shared
+Front/Back control on small screens. The card wears the draft home kit
+and shares the same player profile as both kit previews.
+Keep drafts out of the club registry. The fixture can select an alternate
+or a temporary clash strip without changing the saved design.
+
+Keep the captain, kicker and unspent points together in the Lineup card body.
+On narrow cards with a portrait and role or points badges, put worn gear
+above the portrait to leave room for the surname. Preserve the buttons,
+accessible labels and existing compact Card Week layouts. On the 53 × 73
+week-start mini card, keep the colour stripe, centre the surname and stamp
+the level just below the card so the text stays clear during the animation.
+
+**Player identity ([#1414](https://github.com/ch-leon/nrl-sim/issues/1414)).**
+Recruit and Card Week offers use the training shirt. After signing, Squad,
+Contracts, Lineup, the Card Week target picker, week-start level cards and
+the full-time award use the club shirt. After a transfer, the rival squad and
+details use the buyer’s colours. A rival club edit refreshes both the name
+and the strip. The kit designer passes the selected player's natural position
+to its card preview. Scripted challenge opponents without positions keep their
+ID-based build. The full-time award uses initials for rivals, missing players
+and ambiguous names. Uncollected and locked cards never show the portrait.
+
+**Kit previews ([#1415](https://github.com/ch-leon/nrl-sim/issues/1415)).**
+In the developer match trial, New Club models the default strip on the
+opening captain. Kit & colours uses the highest-rated numbered player on
+the current team sheet. Show both strips front and back, with one shared
+Front/Back control on small screens. The card wears the draft home kit
+and follows the independent portrait option. Use
+`?artTrial=88&portraitTrial=chibi` to compare all three together.
+Keep drafts out of the club registry. The fixture can select an alternate
+or a temporary clash strip without changing the saved design.
+
+Keep the captain, kicker and unspent points together in the Lineup card body.
+On narrow cards with a portrait and role or points badges, put worn gear
+above the portrait to leave room for the surname. Preserve the buttons,
+accessible labels and existing compact Card Week layouts. On the 53 × 73
+week-start mini card, keep the colour stripe, centre the surname and stamp
+the level just below the card so the text stays clear during the animation.
 
 **Promise words** say what the action does: Sign, Build, Hire, Buy, Book day,
 Joins now, Hires now, Unlocks build, Deal, Next match, Rest of season, Any week,
@@ -147,7 +200,7 @@ the bar's action), and disabled stays visible and says why.
 
 | Screen | Mockup | What changes | Keep |
 | --- | --- | --- | --- |
-| Recruit | `11-recruit` | A Cards / List switch; List stays the default with today's DOM. Cards: a player card per free agent, tier by band, chips (Coach's pick, Found by, New, Academy), the trait or "Grows to", the fee after the Scout Office, the code's refusals (SQUAD FULL, OVER CAP, NEED $X). Bar: name, fee, cap; Player page; Sign. | Groups All / Halves / Hooker / Forwards / Backs, Shortlist switch, Sort, Send the scouts, the summary line, the reach line, one-tap Sign with Undo, every `data-*` hook and tutorial anchor. |
+| Recruit | `11-recruit` | Cards open first and remember the coach’s List preference. Each free agent has a player card with Coach’s Pick in the header, Found by, New and Academy with the facts, the trait or "Grows to", the fee after the Scout Office, the code's refusals (SQUAD FULL, OVER CAP, NEED $X). Bar: name, fee, cap; Player page; Sign. | Groups All / Halves / Hooker / Forwards / Backs, Shortlist switch, Sort, Send the scouts, the summary line, the reach line, one-tap Sign with Undo, every `data-*` hook and tutorial anchor. |
 | Build | `12-build` | A Cards / List switch. Facility card: level pips, footprint tag, what it makes (currency icon), the drills it opens. Locked: the unlock reason. One-only and built: "Built · L1 · tap it on the grounds", price "—". Bar: Place it, straight into today's placement bar. | Upgrade, Move and Demolish stay on the grounds; the struck price under Bolts & All; "See coach calls ▸". The tutorial's first step must follow the select step. |
 | Staff & board | `13-staff` | Staff cards: hired (name · appointed, wage a week, Release in the bar) or not (fee once, wage a week, Hire). Attack coaches as a row, one at a time, locked reasons as today. | The Board tab, objectives and chips, patience. Names roll on hire, as today. |
 | Playbook | `14-playbook` | Play cards by family (Width / Direct / Kicking / Razzle play), style tag, IQ pill, When line, "Taken · n". Bar: Take into the match or Buy, with the full Needs line. Locked: "Hire the {coach} to buy". | Three taken at most; the coach card and the no-coach state; Other coaches' plays. |

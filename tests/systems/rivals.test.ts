@@ -590,5 +590,6 @@ describe('five-season headless league', () => {
     // A final week the club does not play: the rival grand final, rollover and every season hook.
     expect(rolloverMs).toBeGreaterThan(0);
     expect(rolloverMs).toBeLessThan(100);
-  }, 60_000);
+    // About 120 of the club's own matches, played in full: 38 to 83 s on a GitHub runner.
+  }, 240_000);
 });

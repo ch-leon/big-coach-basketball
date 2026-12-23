@@ -10,7 +10,7 @@ import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, resolveLineup, val
 // come from pure view-models that are unit-tested without the DOM. No Phaser.
 import type { RivalClub } from '../../core/state';
 import { overallRating, playerStars, ratingText } from '../../data/player';
-import { traitLabel } from '../../data/traits';
+import { playerTraitTier, traitLabel, traitTierLabel, type TraitInstance } from '../../data/traits';
 import { button, el, ensureStyles, hintScroll, openModal, segmented } from '../dom';
 import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
 import { hasStaff } from '../../systems/staff';
@@ -30,7 +30,7 @@ import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
 import { BENCH } from '../../match/league/bench';
 import type { Player } from '../../core/state';
-import { ensurePlayerTableStyles, posShort } from '../playerTable';
+import { ensurePlayerTableStyles, posShort, traitBadge } from '../playerTable';
 
 export interface RivalSquadRow {
   id: string;
@@ -39,6 +39,8 @@ export interface RivalSquadRow {
   age: number;
   overall: number;
   traits: string; // e.g. "Hitman II · Finisher I"
+  /** Each trait with its tier (specials.md, Tiers): "Hitman II, Rare", for the chips' labels. */
+  tiers: { trait: TraitInstance; label: string }[];
   injuredWeeks: number;
 }
 
@@ -52,6 +54,7 @@ export function rivalSquadRows(club: RivalClub): RivalSquadRow[] {
       age: p.age,
       overall: overallRating(p),
       traits: p.traits.map(traitLabel).join(' · '),
+      tiers: p.traits.map((t) => ({ trait: t, label: `${traitLabel(t)}, ${traitTierLabel(t.level)}` })),
       injuredWeeks: p.injuredWeeks,
     }))
     .sort((a, b) => b.overall - a.overall || a.name.localeCompare(b.name));
@@ -121,6 +124,7 @@ const RIVAL_CSS = `
 .nrl-rival-table .nrl-row-pos { font-size: 0.9375rem; }
 /* Full trait names (#349 S3) wrap inside the row rather than push the table past its box. */
 .nrl-rival-table td.nrl-rival-traits { white-space: normal; line-height: 1.25; font-size: 0.75rem; color: var(--nrl-text-2); min-width: 8rem; }
+.nrl-rival-table td.nrl-rival-traits > .nrl-chip { display: inline-block; margin: 1px 4px 1px 0; }
 /* Edit club (#398): beside the lines, and the editor in the table's place: the name, then the colours. */
 .nrl-btn.nrl-rival-edit { flex: 0 0 auto; min-height: 44px; padding: 0 12px; font-size: 0.875rem; }
 .nrl-rival-editor { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 4px 16px; align-content: start; }
@@ -255,7 +259,12 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         el('td', { class: 'nrl-row-pos', text: posShort(r.position), attrs: { title: positionLabel(r.position) } }),
         el('td', { class: 'nrl-num', text: String(r.age) }),
         el('td', { class: 'nrl-num', text: ratingText(r.overall) }),
-        el('td', { class: 'nrl-rival-traits', text: r.traits }),
+        // Each trait in its tier's frame (Common, Rare, Gold), so the Gold star stands out.
+        el('td', { class: 'nrl-rival-traits' }, ...r.tiers.map(({ trait, label }) => {
+          const b = traitBadge(trait);
+          return el('span', { class: `nrl-chip${b.bad ? ' nrl-chip-bad' : ''}`, text: b.label,
+            attrs: { title: b.tip, 'aria-label': label, 'data-trait': trait.id, 'data-tier': b.tier } });
+        })),
       );
       body.append(tr);
     }
@@ -273,12 +282,15 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
       const injured = p.injuredWeeks > 0;
       const banned = (p.suspendedWeeks ?? 0) > 0;
       const pct = fitnessPct(p);
+      // His traits' tier frame (specials.md, Tiers), so the Gold star stands out on the pitch too.
+      const tier = playerTraitTier(p.traits);
       const c = playerCard({
         portrait: portraitDataUrl(p, kit),
         name: shortName(p.name),
         stars: playerStars(p),
         position: code,
         fitness: { tone: injured || banned ? 'alert' : fitnessTone(pct), word: injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%` },
+        ...(tier ? { tier } : {}),
         onClick: () => { openPlayerPage(p, { kind: 'rival', club }, { onClose: returnToPlayer(p.id) }); },
       });
       c.setAttribute('data-player-open', p.id);

@@ -16,12 +16,6 @@ import { coachCallsPageData, type CallGroup, type CoachCallsPage } from '../coac
 /** The page's name, in the nav's Office sheet. */
 export const COACH_CALLS_TITLE = 'Coach calls';
 
-/** The Office tile's line: "10 of 18 unlocked". */
-export function coachCallsStatus(level: number): string {
-  const d = coachCallsPageData(level);
-  return d.unlockedCount === d.total ? 'All unlocked' : `${d.unlockedCount} of ${d.total} unlocked`;
-}
-
 /** A group: its Coach's Office level and state, what opens it when locked (amber), then one Build-style tile per call. */
 function groupEl(g: CallGroup): HTMLElement {
   const state = statusPill(g.unlocked ? 'Unlocked' : 'Locked', g.unlocked ? 'pos' : 'neg');

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep, toGrounds } from '../common.mjs';
+import { BASE, enableCardWeek, IPHONE_UA, OUT_ROOT, buildListView, confirmStartingLeague, log, openNav, playPhoneWeek, setupStep, toGrounds } from '../common.mjs';
 
 const PICK = '[data-card-pick]';
 const IN_PLAY = '[data-cards-screen]';
 const HAND = '[data-card-hand-open]';
 const TRAY_PICK = '[data-tray-picks]';
+const PORTRAIT_CARDS = '[data-portrait-cards]';
 
 // Upright phones only get the rotate card's Cards shortcut (#690): the pick when one is waiting, else the hand.
 const upright = (page) => page.evaluate(() => innerWidth < innerHeight);
@@ -23,7 +24,7 @@ async function groundsAfresh(page) {
 }
 
 async function openTrayPick(page) {
-  if (await upright(page)) { await page.locator('[data-portrait-cards]').tap(); return; }
+  if (await upright(page)) { await page.locator(PORTRAIT_CARDS).tap(); return; }
   await groundsAfresh(page);
   await page.locator(TRAY_PICK).tap();
 }
@@ -34,7 +35,7 @@ async function openInPlay(page) {
 }
 
 async function openHand(page) {
-  if (await upright(page)) { await page.locator('[data-portrait-cards]').tap(); return; }
+  if (await upright(page)) { await page.locator(PORTRAIT_CARDS).tap(); return; }
   await openNav(page, 'club');
   await page.locator('[data-tray-hand]').tap();
 }
@@ -150,7 +151,7 @@ async function checkCampFatigueScreens(page, out) {
   });
   await openNav(page, 'events'); // SEASON ▸ Events (#1378: the grounds' Events card is gone)
   await page.locator('[data-open-opportunity="skills-camp"]').tap();
-  await page.locator('[data-camp-player]').selectOption(expected.id);
+  await page.locator(`[data-camp-dialog] [data-player-choice="${expected.id}"]`).click();
   await page.locator('[data-camp-review]').tap();
   const preview = page.locator(`[data-fatigue-event-preview="${expected.id}"]`);
   assert.equal(await preview.textContent(), `Fatigue 0 → 20 at the event. Kicks off ${expected.fixture} on 0, at 100% energy.`);
@@ -599,10 +600,7 @@ export async function runCardWeek(browser) {
   const ctx = await browser.newContext({
     viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, reducedMotion: 'reduce', hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
-  await ctx.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-  });
+  await ctx.addInitScript(enableCardWeek);
   await ctx.addInitScript(buildListView); // the blueprint check reads the List rows
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
@@ -694,7 +692,11 @@ export async function runCardWeek(browser) {
       state.cardWeek.owed = 1;
       return club.name;
     });
-    await openTrayPick(page);
+    const portraitCards = page.locator(PORTRAIT_CARDS);
+    await portraitCards.waitFor();
+    await portraitCards.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await portraitCards.isHidden(), true);
     await checkPick(page, true, 3);
     assert.equal(await page.locator(`${PICK} .nrl-cardpart-ribbon`).textContent(), `From ${source}`);
     const cash = page.locator(`${PICK} .nrl-cardpart-face`).first();
@@ -705,7 +707,10 @@ export async function runCardWeek(browser) {
     await reroll.tap();
     assert.match(await reroll.textContent(), /Reroll \(\$4,500\)/);
     assert.equal(await page.locator(`${PICK} .nrl-cardpart-ribbon`).count(), 0);
-    await page.locator(`${PICK} .nrl-screen-x`).tap();
+    await page.locator(`${PICK} .nrl-screen-x`).focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await portraitCards.evaluate(node => node === document.activeElement), true,
+      'dismissing the portrait pick returns focus to Cards');
 
     // Use known faces to exercise both keeps and a reload on an iPhone-width screen.
     await page.evaluate(() => {

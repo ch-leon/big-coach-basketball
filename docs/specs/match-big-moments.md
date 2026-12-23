@@ -80,7 +80,7 @@ nearest team-mates gathering round him: up to four, those within 10 m, the pull
 fading out by 14 m and as a fifth man closes on the fourth, so nobody joins or
 leaves in a single tick. Each comes in from his own side of the scorer and stops
 2.6 m short, drawn at most 6 m from where the sim has him. They gather over 18
-ticks, hold to 28, and are eased back by 48, two ticks before the try phase ends
+ticks, hold to 31 (28 before #1568), and are eased back by 48, two ticks before the try phase ends
 (`live.tryTicks`, 50) and the conversion's positions take over. They run while
 the view carries them and cheer on the spot otherwise, each on his own
 (`fistPump` or `celebrate`, from his identity): still no hugs, handshakes or
@@ -90,9 +90,45 @@ more than 4 m in a tick), are untouched, and the offsets are interpolated
 between ticks like any position. The worst drawn step through a try is about
 10 world px a tick, under a sprinter's and far under a snap.
 
+At the left end infield is towards the camera, so mates who stopped on their own side
+of the scorer stood over his celebration: over 78 tries (lab seeds 1–12) a mate covered him
+in about 41 at any tick of his reaction. Since #1568 each slot has its own place round him
+there, at least 65° round from the camera's side (`MOB_OPEN`), on the side the sim walks that
+slot to, and he comes round the scorer rather than through him. That leaves about 3 in 78
+through the middle of the reaction, with the worst drawn step 2.0 m a tick (1.4 m before).
+The right end, where infield is behind the scorer, is unchanged. The conceding side is not
+moved: a beaten defender can still be in front for part of it.
+
 The side that conceded slumps 8 ticks after the try: standing, hands on hips
 with the head down (the pose painted for #667); on the move back to their
 positions, the spent trudge (#666's level 2: hunched, head down, no spring).
+
+## The scorer's shot (#1568)
+
+The award's close-up let go just as the scorer began his reaction, so the celebration played
+in the wide view. `src/match/view/tryShot.ts` holds the camera on him instead. It is worked out
+from the snapshot on screen alone (the try phase and the man with `tryTick`), so a pause, a
+seek, Skip or the end of a half cannot leave the camera behind, and a held-up carrier or a dive
+that scores nothing never has a shot.
+
+| | Value | Why |
+| --- | --- | --- |
+| On him | ticks 13 to 46 after the award | the grounding (0–10) keeps its framing; back out before the conversion at 50 |
+| Zoom | two whole steps in from the match's (`SHOT_ZOOM_STEPS`), one fewer where he would not fit | he is held whole, hands up, in the band the overlay leaves clear |
+| Across | on a short landscape phone, between the Replay chip at its widest and Play on (`shotMargin`) | the chip sits at his height there, and covered him at 667 × 375 |
+| Pace | ×0.6 through the reaction (`SHOT_PACE`), at 1× with key moments on | about 4 seconds from award to conversion, up from 2.9 |
+| Speeds | no extra time above 1×; no shot above ×2 on screen | fast-forward stays fast |
+| Reduced motion | no shot; the reaction still gets its extra time | |
+
+**Timing.** Four seconds is the preferred length. The whole reaction plays once, in about 2.3
+seconds, with nothing held or looped. Five would need the reaction at under half speed. It has
+not been compared on a physical phone or with a first-time viewer yet; `SHOT_PACE` is the one number to move.
+
+**Play on** sits over the speed control while a try is on screen. It steps the match to the
+conversion: every tick is still played and every event still goes out. A post or crossbar
+standing across him fades to 30% while the camera is on him. Only the view changes: over
+full matches on lab seeds 1–12, every position, pose, event and score is the same as before.
+`npm run e2e:webkit -- --try-shot-only` checks a career try at both phone sizes and saves a clip.
 
 ## Reactions (#667)
 
@@ -263,7 +299,7 @@ including actual moments, per-player pause/seek consistency, grounded shadows,
 one ball, phone layouts and a real career match. Scene restart kept 59 textures.
 The offline comparison passed all six clips, shared seeking, play/pause, half
 speed and 390-pixel stacked layout checks. This is not a deployed build.
-Safari/device testing, different-tool review and the repository's CI/QA gates
+Safari/device testing, independent review under [AGENTS.md](../../AGENTS.md#development-process) and the repository's CI/QA gates
 remain release work.
 
 ## Integration

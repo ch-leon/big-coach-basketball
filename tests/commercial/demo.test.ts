@@ -9,6 +9,8 @@ import { __setCommercial } from '../../src/commercial/flags';
 import { advanceUntil } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
+import { setCareerNamespace } from '../../src/core/storage/local';
+import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
 import { firstRunSlotSummaries, slotKey, SAVE_KEY, CORRUPT_KEY } from '../../src/core/save';
 import {
   advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, resumeWeek, weekHeld, TICK_ORDER,
@@ -200,6 +202,22 @@ describe('grandfathered saves (#362)', () => {
     expect(isGrandfathered(1, { clubName: 'Old Club' })).toBe(true);
     expect(isGrandfathered(2, { clubName: 'Old Club' })).toBe(false);
     expect(demoBlocked({ ...getState(), week: FIRST_LOCKED })).toBe(true);
+  });
+});
+
+describe('the playtest career is never gated', () => {
+  afterEach(() => setCareerNamespace(null));
+
+  it('plays past the demo inside the dev-test career namespace, and the gate returns outside it', () => {
+    const past = { ...getState(), week: FIRST_LOCKED };
+    expect(demoBlocked(past)).toBe(true);
+    setCareerNamespace(DEV_TEST_PREFIX);
+    expect(demoBlocked(past)).toBe(false);
+    advanceWeeks(10);
+    expect(getState().week).toBe(11);
+    expect(ended).toEqual([]);
+    setCareerNamespace(null);
+    expect(demoBlocked(getState())).toBe(true);
   });
 });
 

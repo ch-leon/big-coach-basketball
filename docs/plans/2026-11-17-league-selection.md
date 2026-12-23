@@ -1,6 +1,6 @@
 # League selection and permanent unlocks implementation plan
 
-> **For agentic workers:** Use the subagent-driven-development skill (approved agent workflow), with the three ownership stages below executed sequentially. Steps use checkboxes. Codex implements; Claude independently checks the issue and diff. A Codex subagent review does not replace the different-tool checker.
+> **For agentic workers:** Use the subagent-driven-development skill (approved agent workflow), with the three ownership stages below executed sequentially. Steps use checkboxes. Codex implements. Obtain independent review of the issue and diff under [AGENTS.md](../../AGENTS.md#development-process).
 
 **Goal:** Complete #574 as an explicitly selected new-game League career: choose the first league, play real seasons, earn permanent access by winning a finals title, and deliberately stay, move up or move down each year without losing the club's people or contracts.
 

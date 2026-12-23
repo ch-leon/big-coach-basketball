@@ -1,23 +1,33 @@
+import { getActiveSlot } from '../../core/save';
 import { BOARD } from '../../config';
 import { bus } from '../../core/events';
 import { getState, type CardHistoryEntry, type GameState } from '../../core/state';
 import { cardFor, deckCards, deckVersion } from '../../data/rogueliteDeck';
-import { CARD_WEEK, SIGNATURE_TRAIT, type CardDef } from '../../data/cards';
+import { CARD_WEEK, type CardDef } from '../../data/cards';
 import { PLAYS_BY_ID } from '../../data/plays';
-import { lineupBoosterLabels } from '../../systems/matchBoosters';
+import { recruitSignature } from '../../data/rogueliteSpecialists';
+import { decreeDetail } from '../../systems/rogueliteDecrees';
+import { lineupBoosterLabels, preparationPreview } from '../../systems/matchBoosters';
 import { STAFF_CARD_SOURCE_LABEL } from '../../systems/cardWeekStaff';
 import { overallRating } from '../../data/player';
 import { ROMAN, TRAITS, traitLevel, type TraitLevel } from '../../data/traits';
-import { captureCardSession, activeCard, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
+import { captureCardSession, activeCard, cancelPreparation, pickBlocked, strikeText, openingCardAction, openingCardView, useOpeningCard } from '../../systems/cardWeek';
+import { foundingPartnerships } from '../../systems/foundingPartnerships';
+import { partnershipHint } from '../foundingPartnerships';
+import { expenseSummary } from '../../systems/clubExpenses';
+import { nextWageQuote, pendingOldBoysDay } from '../../systems/oldBoysDay';
+import { fmtMoney } from '../../utils/money';
 import { POSITION_SHORT } from '../../systems/lineup';
 import { staffTitle } from '../../systems/staff';
 import { sponsorProgressLine, sponsorResultLine } from '../../systems/sponsorDeals';
-import { cardAction, cardFacts, cardProblem, cardWeekFaceView, cardWeekPlayer, ensureCardStyles } from '../cardWeek';
+import { ensureCardStyles } from '../cardWeek';
+import { cardAction, cardFacts, cardProblem, cardWeekFaceView, cardWeekPlayer } from '../cardWeekPresentation';
 import { cardSnapshot, duplicateCardMotion, takeCardMotion } from '../cardMotion';
 import { iceBathsMotion } from '../weeklyFatigue';
 import { openCardPlayReview } from '../cardPlayReview';
 import { CARD_FAMILY_COLOURS, cardFace, miniCard, type CardView } from '../cards';
 import { button, closeScreen, el, hintScroll, openScreen } from '../dom';
+import { restoreFocusWhenUncovered } from '../orientation';
 
 interface ActiveFace {
   def: CardDef | undefined;
@@ -35,7 +45,7 @@ function activeFaces(state: GameState): ActiveFace[] {
       const player = players.get(id);
       if (!player) return [];
       const recruit = newestFirst.find(c => (c.kind === 'player' || c.kind === 'dilemma') && c.playerId === id);
-      const signature = SIGNATURE_TRAIT[player.position];
+      const signature = recruitSignature(recruit?.cardId ?? '', player.position);
       const trait = recruit?.kind === 'player' && traitLevel(player.traits, signature) ? ` · ${TRAITS[signature].name}` : '';
       const spells = player.clubHistory?.spells ?? [];
       const origin = spells[spells.length - 2];
@@ -69,7 +79,10 @@ function activeFaces(state: GameState): ActiveFace[] {
         const discount = (1 - CARD_WEEK.STAFF_WAGE_FACTOR[card.level]) * 100;
         return [{ def, level, text: `${card.member.name} · ${staffTitle(card.member)}${discount ? ` · Wage −${discount}%` : ''}` }];
       }
-      if (def?.kind === 'decree') return [{ def, level, text: def.effect }];
+      if (def?.kind === 'decree') {
+        const detail = decreeDetail(state, def.id, cw.decree?.playerId);
+        return [{ def, level, text: detail ? `${def.effect} ${detail}` : def.effect }];
+      }
       if (card.kind === 'setPlay') return [{ def, level, text: PLAYS_BY_ID[card.playId].name }];
       return [];
     }),
@@ -90,7 +103,10 @@ function historyLine(state: GameState, entry: CardHistoryEntry): string {
     : `Week ${entry.week}`;
   const action = entry.action ?? (entry.cardId === 'pass' ? 'pass' : 'take');
   const card = ['take', 'play', 'discard'].includes(action) ? ` ${cardFor(state, entry.cardId)?.title ?? entry.cardId}` : '';
-  return `Season ${entry.season} · ${date} · ${entry.cardId === 'decree-pick' ? 'Decree pick expired' : HISTORY_ACTION[action]}${card}`;
+  const r = entry.expense;
+  const receipt = r && cardFor(state, entry.cardId)?.kind === 'clubExpense'
+    ? ` · ${expenseSummary(r)} · Normal ${fmtMoney(r.normal)} · Other discounts ${fmtMoney(r.otherDiscount)} · Max ${fmtMoney(r.limit)}` : '';
+  return `Season ${entry.season} · ${date} · ${entry.cardId === 'decree-pick' ? 'Decree pick expired' : HISTORY_ACTION[action]}${card}${receipt}`;
 }
 
 function inPlayBoosters(state: GameState): { title: string; detail: string }[] {
@@ -216,6 +232,7 @@ export function openInPlaySheet(): HTMLElement | null {
             el('div', { class: 'nrl-card-buttons' }, play,
               cardAction('Move to hand', () => act('take'), cannotTake),
               cardAction('Discard', () => act('discard'), blocked)),
+            ...partnershipHint(foundingPartnerships(state, opening.pack.length), face.cardId),
             ...(cannotTake && cannotTake !== refusal ? [cardProblem(cannotTake)] : []))));
       }
       left.append(section);
@@ -229,19 +246,47 @@ export function openInPlaySheet(): HTMLElement | null {
         ...(def.kind === 'decree' ? { promise: 'Rest of season' } : { level: { current: level } }),
       })
       : el('p', { text }));
+    const pending = cw.preparation;
+    const prep = pending && cardFor(state, pending.cardId);
+    if (prep?.kind === 'preparation' && pending?.season === state.season) {
+      const slot = getActiveSlot();
+      const plan = preparationPreview(state, prep.id, true);
+      const reason = blocked ?? (cw.hand.length >= CARD_WEEK.HAND_CAP ? 'Free a hand slot to cancel.' : null);
+      const back = cardAction('Cancel preparation', () => {
+        if (!currentSession()) return;
+        const result = cancelPreparation(state, slot);
+        if (!result.ok) { problem = result.reason; render(); }
+      }, reason);
+      back.setAttribute('data-cancel-preparation', '');
+      const names = pending.playerIds.map(id => state.squad.find(p => p.id === id)?.name ?? 'Left the club');
+      left.append(el('section', { class: 'nrl-in-play-panel', attrs: { 'data-active-preparation': '' } },
+        el('h3', { text: `${prep.title} · One game` }), el('p', { text: prep.effect }),
+        ...(typeof plan === 'string' ? [el('p', { text: names.join(' · ') }), cardProblem(plan)] : [
+          el('strong', { text: plan.match }), ...plan.rows.map(row => el('p', { text: `${row.name} · ${row.label}` })),
+        ]),
+        el('p', { text: 'Waits for an eligible match this season.' }), back, ...(reason ? [cardProblem(reason)] : [])));
+    }
     const sponsor = cw.sponsorDeal;
     const sponsorDef = sponsor && cardFor(state, sponsor.cardId);
     if (sponsor && sponsorDef?.kind === 'sponsor') {
       active.unshift(el('div', { attrs: { 'data-active-sponsor': '' } }, cardFace({
         family: sponsorDef.family, type: sponsorDef.type, tier: sponsorDef.tier, title: sponsorDef.title,
-        effect: sponsorProgressLine(state)!, price: { kind: 'pays', amount: sponsor.payout },
+        effect: sponsorProgressLine(state, false)!, price: { kind: 'pays', amount: sponsor.payout },
       })));
+    }
+    if (pendingOldBoysDay(state)) {
+      const next = nextWageQuote(state);
+      active.push(el('p', { class: 'nrl-in-play-boost', attrs: { 'data-active-old-boys': '' } },
+        el('strong', { text: 'Old Boys’ Day' }), next
+          ? ` · ${expenseSummary(next)} Estimated grant ${fmtMoney(next.saving)}.`
+          : ' · Waiting for your next played League fixture. Expires this season.'));
     }
     active.push(...inPlayBoosters(state).map(({ title, detail }) => el('p', { class: 'nrl-in-play-boost', attrs: { 'data-active-booster': '' } },
       el('strong', { text: title }), ` · ${detail}`)));
     left.append(el('section', { attrs: { 'data-cards-active': '' } }, el('h3', { text: 'Active' }),
       active.length ? el('div', { class: 'nrl-in-play-active' }, ...active) : el('p', { text: 'No active cards.' }),
-      ...(cw.sponsorResult?.season === state.season ? [el('p', { text: sponsorResultLine(cw.sponsorResult) })] : [])));
+      ...(cw.sponsorResult?.season === state.season && cardFor(state, cw.sponsorResult.cardId)
+        ? [el('p', { text: sponsorResultLine(cw.sponsorResult) })] : [])));
 
     const { count: strikes, log } = cw.strikes;
     const lastStrike = log[log.length - 1];
@@ -264,7 +309,7 @@ export function openInPlaySheet(): HTMLElement | null {
   openScreen(screen, () => {
     unsubscribe();
     queueMicrotask(() => {
-      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+      if (opener?.isConnected && document.activeElement === document.body) restoreFocusWhenUncovered(opener);
     });
   }, 'in-play');
   render();

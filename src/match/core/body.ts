@@ -26,7 +26,7 @@ export const ACCEL = 9;
 /** Two bodies closer than this are pushed apart. */
 export const BODY_RADIUS = 0.9;
 /** Inside this distance with (nearly) no speed a body is considered stopped on its target. */
-const STOP_DIST = 0.05;
+export const STOP_DIST = 0.05;
 const STOP_SPEED = 0.3;
 /** In `through` mode, this close to the target the body stops steering at it. */
 const PASS_THROUGH_DIST = 1.0;

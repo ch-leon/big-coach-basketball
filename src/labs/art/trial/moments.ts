@@ -7,10 +7,10 @@ import { sum, type PixelBuffer, type P } from '../chibi/ink';
 import { turn } from '../chibi/limbs';
 import { profileTuck } from './plant';
 import type { PitchPicture } from './pose';
-import { puntPose } from './punt';
 import { restartPose } from './restart';
 import { scrumPose } from './scrum';
-import { STRIKE, type Strike } from './strike';
+import { STRIKE } from './strike';
+import { swingPose } from './swing';
 
 const moments: ReadonlySet<string> = new Set(MOMENT_ACTIONS);
 export function isMoment(action: PlayerPicture['action']): action is MomentAction {
@@ -87,57 +87,6 @@ export function palmOff(q: CarryPose, p: PlayerPicture) {
   q.freeAngle = angle;
 }
 
-/**
- * The point (18, 3) is the toe of the boot drawing, in four-times pixels.
- * Plant the far foot. Swing the toe into the lower rear edge of the oval
- * before the leg rises. A grubber follows through low along the grass.
- */
-function strike(q: CarryPose, kind: Exclude<Strike, 'kick'>, frame: number, through: boolean) {
-  const low = kind === 'grubberKick';
-  const leg = q.near;
-  const contact = STRIKE[kind];
-  const at: P = [4 * (CENTRE + contact.x), 4 * (FOOT + contact.y)];
-  q.far.ankle = [62, 4 * FOOT - 10];
-  q.far.angle = 0;
-  if (frame < 3) {
-    // Draw across from the carrying arm. Open both palms on the drop.
-    // Drop the shoulder into the kick. The tilted shirt also places the
-    // number in its own layer, under the forearm crossing the chest.
-    q.tilt = [4, 10, 7][frame]!;
-    q.centre = frame === 0 ? [60, 91] : frame === 1 ? [94, 103] : sum(at, -3, -7);
-    q.ballAngle = [-42, -60, -77][frame]!;
-    const released = frame === 2;
-    const near = released ? sum(q.carry.shoulder, 20, 20) : sum(q.centre, 8, 5);
-    const far = released ? sum(q.free.shoulder, -9, 17) : sum(q.centre, -10, 4);
-    q.carry = reach(q.carry.shoulder, near, -1);
-    q.free = reach(q.free.shoulder, far, 1);
-    q.nearAngle = released ? 36 : 142;
-    q.freeAngle = released ? 134 : 28;
-    q.headAngle = frame * 6;
-    leg.ankle = frame === 0 ? [60, 133] : frame === 1 ? [50, 117] : [66, 130];
-    leg.angle = [12, 48, 25][frame]!;
-    leg.knee = [84 + 3 * frame, 118];
-    return;
-  }
-  q.centre = at;
-  if (frame === 3 && !through) {
-    leg.angle = low ? -5 : -14;
-    const toe = turn([0, 0], leg.angle)(18, 3);
-    leg.ankle = sum(at, -11 - toe[0], 4 - toe[1]);
-    leg.knee = [95, low ? 119 : 114];
-    q.headAngle = 8;
-  } else if (frame === 3) {
-    leg.ankle = low ? [110, 128] : [115, 112];
-    leg.angle = low ? -9 : -29;
-    leg.knee = [101, low ? 116 : 106];
-    q.headAngle = -8;
-  } else if (frame === 4) {
-    leg.ankle = [101, low ? 135 : 123];
-    leg.angle = low ? -4 : -14;
-    leg.knee = [94, 113];
-  }
-}
-
 /** The tee is fixed in the texture. Move the body over the support as
  * the backswing begins, then land on the same studs used on the strike. */
 function runUp(q: CarryPose, beat: 1 | 2) {
@@ -169,7 +118,7 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
   const { action, frame, possession } = p;
   if (action === 'scrumBind' || action === 'scrumHook') return scrumPose(look, p);
   if (action === 'quickTap') return restartPose(look, p);
-  if (action === 'kick') return puntPose(look, p);
+  if (action === 'kick' || action === 'grubberKick' || action === 'dropKick' || action === 'teeKick') return swingPose(look, p, action);
   const down = action === 'down';
   const sample = down ? momentPoseAt('dive', 5, possession) : isMoment(action) ? momentPoseAt(action, frame, possession) : null;
   if (!sample) return;
@@ -187,13 +136,12 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
   const shoulder = turn(neck, tilt);
   const near = shoulder(15, 8), far = shoulder(-15, 8);
   const centre = sum(point(sample.ball, stature), 18, 14);
-  const goal = action === 'goalRoutine' || action === 'teeKick';
+  const goal = action === 'goalRoutine';
   if (goal) {
     centre[0] = 4 * (CENTRE + STRIKE.teeKick.x);
     centre[1] = 4 * (FOOT + STRIKE.teeKick.y);
   }
   const diving = down || action === 'dive' || action === 'tryRise';
-  const kicking = action === 'grubberKick' || action === 'dropKick' || action === 'teeKick';
   const frontFoot = point(body.foot), backFoot = point(body.farFoot);
   const nearHand = point(sample.near, stature);
   const farHand = point(sample.far, stature);
@@ -240,7 +188,6 @@ export function momentPose(look: ChibiLook, p: PitchPicture): CarryPose | undefi
     face[1] += beat;
   }
   if (action === 'goalRoutine' && p.runUp) runUp(q, p.runUp);
-  if (kicking) strike(q, action, frame, !!p.followThrough);
   return q;
 }
 

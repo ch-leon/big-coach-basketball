@@ -52,11 +52,6 @@ export function isSpecialsHold(v: unknown): v is SpecialsHold {
   return v === 'specials-held' || v === 'specials-auto';
 }
 
-/** A player's special (specials.md): its own channel, neither of the set's calls; it takes the set's play. */
-export function callIsSpecial(c: CoachCall): boolean {
-  return c === 'special';
-}
-
 /** A call made at a tick: a match is { seed, sheets, calls[] }. */
 export interface CallInput {
   tick: number;
@@ -281,10 +276,24 @@ const playResult = (v: CallVerdict): string => {
   return gain(v.metres) ?? 'no gain';
 };
 
-/** A special (specials.md): what came of it, "Posts charge: held up". */
+/** A special (specials.md): what came of it, "Posts charge: held up", "Flat chat: gone, 42 m". */
 const specialResult = (v: CallVerdict): string => {
   if (v.how === 'lapsed') return 'not run';
   if (v.how === 'try') return v.paid ? 'try!' : 'try against';
+  // Flat chat: his line break or a long carry, with his best carry's metres; else no room.
+  if (v.how === 'break' || v.how === 'run') return v.metres > 0 ? `gone, ${v.metres} m` : 'gone';
+  if (v.special === 'flat-chat') return 'no room';
+  // The big one: where his kick ended up.
+  if (v.how === '40-20') return '40/20!';
+  if (v.how === 'touch') return 'touch in their 20';
+  if (v.how === 'gain') return gain(v.metres) ?? 'long';
+  if (v.how === 'drop-out') return 'won a drop-out';
+  if (v.how === 'regather') return 'regathered';
+  if (v.how === 'on-full') return 'out on the full';
+  if (v.how === 'no-kick') return 'no kick';
+  if (v.special === 'big-one') return v.metres > 0 ? `${v.metres} m, their ball` : 'their ball';
+  // Line him up: a big hit of his, or none by the end of the half.
+  if (v.special === 'line-him-up') return v.paid ? 'big hit!' : 'no big hit';
   if (v.how === 'bust') return 'busted through';
   if (v.how === 'fend') return 'fended him off';
   if (v.how === 'breakdown') return 'broke down';
@@ -459,10 +468,10 @@ export class CallJudge {
    * or a try) or not (held up, broke down, the ball lost, or never run). Settled by the
    * sim as it happens, not watched: made and paid are counted here.
    */
-  special(side: Side, id: SpecialId, paid: boolean, how: CallHow): CallVerdict[] {
+  special(side: Side, id: SpecialId, paid: boolean, how: CallHow, metres = 0): CallVerdict[] {
     this.made[side]++;
     if (paid) this.paid[side]++;
-    return [{ side, call: 'special', paid, metres: 0, how, special: id }];
+    return [{ side, call: 'special', paid, metres, how, special: id }];
   }
 
   /** `side`'s kick in play was taken by the other side `gainM` metres on from where it was kicked (a grubber or 40/20 that did it has missed, #396). */

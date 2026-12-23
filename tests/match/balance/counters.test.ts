@@ -114,8 +114,8 @@ describe('tracked counter measurements', () => {
     // Before it, seed 8 was a draw (#722). The five-eighth option draws both, so the
     // loss/win pair is seeds 11 and 12. Seed 3 supplies a neutral one-minute draw
     // (seed 2 before #649). This two-sample fixture checks aggregation mechanics, not match balance.
-    // Keep the known outcomes for the arithmetic check when the new dummy changes those matches.
-    const tiny = { ...cell, variant: { ...cell.variant, tuning: { ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0 } } };
+    // Keep the known outcomes for the arithmetic check when the new dummy, or BIFF (#329), changes those matches.
+    const tiny = { ...cell, variant: { ...cell.variant, tuning: { ...BEFORE_RUNNING_LINES, 'lapse.on': 0, 'scrum.on': 0, 'live.dummyChance': 0, 'scuffle.on': 0 } } };
     const first = measureCell(tiny, 1, 4, 11);
     const second = measureCell(tiny, 1, 4, 12);
     const both = measureCell(tiny, 2, 4, 11);

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { assertEdgeRacePart, type EdgeRacePart } from './edgeRace';
 
-const viteNode = createRequire(import.meta.url).resolve('vite-node/vite-node.mjs');
+const viteNode = createRequire(import.meta.url).resolve('vite-node/cli');
 const entry = fileURLToPath(new URL('./edgeRaceWorker.ts', import.meta.url));
 
 /** Each process reports one range to its caller over Node's IPC channel. */

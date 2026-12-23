@@ -103,6 +103,14 @@ const WORDS: Readonly<Record<string, { word: string; tone: PopupTone; big?: bool
   // that breaks down over the man who tucks it. Neither is a big moment: a play's line break or try is.
   'set-play': { word: 'PLAY!', tone: 'attack' },
   'signature-play': { word: `${POSTS_CHARGE_PLAY.short.toUpperCase()}!`, tone: 'attack' },
+  // Flat chat (specials.md): over the man as his tank fills, whoever called it.
+  'special:flat-chat': { word: 'FLAT CHAT!', tone: 'attack' },
+  'special:flat-chat:coach': { word: 'FLAT CHAT!', tone: 'attack' },
+  // The big one and Line him up (specials.md): over the man as it fires.
+  'special:big-one': { word: 'THE BIG ONE!', tone: 'attack' },
+  'special:big-one:coach': { word: 'THE BIG ONE!', tone: 'attack' },
+  'special:line-him-up': { word: 'LINE HIM UP!', tone: 'defence' },
+  'special:line-him-up:coach': { word: 'LINE HIM UP!', tone: 'defence' },
   'play-breaks-down': { word: 'BROKE DOWN', tone: 'neutral' },
   // Chasing late (#651): over the half of the side that has to chase it.
   chase: { word: 'CHASING!', tone: 'attack' },
@@ -150,7 +158,7 @@ export function popupFor(e: SimEvent, sameTick?: readonly SimEvent[]): Popup | n
   if (e.kind === 'handover' && sameTick?.some(a => a.kind === 'held-up' && a.tick === e.tick)) return null;
   if (e.kind === 'line-break' && e.detail === 'half') return null;
   if (e.kind === 'goal-line-stand') return { word: 'REPEAT SET', sub: 'ON THE LINE', tone: 'attack', big: true, ms: 2400 };
-  if (e.kind === 'dead-ball' && e.detail === 'drop-out') return { word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', tone: 'attack', big: true, ms: POPUP_BIG_MS };
+  if (e.kind === 'dead-ball' && (e.detail === 'drop-out' || e.detail === 'held')) return { word: 'DROP-OUT!', sub: 'FORCED IN-GOAL', tone: 'attack', big: true, ms: POPUP_BIG_MS };
   const w = WORDS[`${e.kind}:${e.detail}`] ?? WORDS[e.kind] ?? (e.trait && e.kind === 'tackle' ? { word: 'DRIVE!', tone: 'attack' as const } : undefined);
   if (!w) return null;
   // A kick at goal that misses reads as a miss, whichever kind it was.

@@ -29,6 +29,7 @@ import { mix, noise2, shade } from '../pixel';
 import { FIELD_LONG, FIELD_WIDE, IN_GOAL_DEPTH, TEN_METRES, bonusZoneGrid } from '../../scenes/matchField';
 import { Canvas3D, isoProject, isoUnproject, noiseTile, sampleTile, whiteTile, type NoiseTile, type P3 } from './iso3d';
 import { drawText, textWidth } from './font';
+import { layParkland, paintSurrounds, surroundGround, type StadiumFootprint } from './surrounds';
 import type { Kit } from './kit';
 import type { StadiumSigns } from '../../content/pack';
 import { activeVocab, onPackChange } from '../../content';
@@ -203,10 +204,10 @@ export function cameraWorldBounds(offsetX: number): WorldRect {
 // ── Palette ─────────────────────────────────────────────────────────────────
 
 export const PAL = {
-  grassA: 0x5fb24a,
-  grassB: 0x4fa03f,
-  inGoalA: 0x4b9a44,
-  inGoalB: 0x43903e,
+  grassA: 0x60ad4c,
+  grassB: 0x4c9744,
+  inGoalA: 0x4f9a49,
+  inGoalB: 0x448b43,
   apron: 0x3f8a37,
   line: 0xf3f5ec,
   concrete: 0xc4baa6,
@@ -223,9 +224,6 @@ export const PAL = {
   hillA: 0x58a845,
   hillB: 0x4c993e,
   earth: 0x8a6a46,
-  treeDark: 0x214a2a,
-  treeMid: 0x2d6434,
-  treeLight: 0x3f8240,
   board: 0x23202e,
   pole: 0x8d929c,
   poleShade: 0x60656f,
@@ -322,21 +320,25 @@ function tones(base: number): [number, number, number, number, number] {
 
 interface GroundTex {
   clump: NoiseTile;
-  tree: NoiseTile;
+  outside: NoiseTile;
   speck: NoiseTile;
+  turfClump: NoiseTile;
+  turfGrain: NoiseTile;
 }
 
 let groundTexCache: GroundTex | null = null;
 /** Shared noise tiles (built once per session; deterministic). */
 function groundTex(): GroundTex {
-  groundTexCache ??= { clump: noiseTile(128, 8, 11), tree: noiseTile(256, 16, 41), speck: whiteTile(256, 7) };
+  groundTexCache ??= {
+    clump: noiseTile(128, 8, 11),
+    outside: noiseTile(256, 32, 41),
+    speck: whiteTile(256, 7),
+    turfClump: noiseTile(256, 16, 19),
+    turfGrain: noiseTile(128, 4, 31),
+  };
   return groundTexCache;
 }
 
-const T_GRASS_A = tones(PAL.grassA);
-const T_GRASS_B = tones(PAL.grassB);
-const T_INGOAL_A = tones(PAL.inGoalA);
-const T_INGOAL_B = tones(PAL.inGoalB);
 const T_APRON = tones(PAL.apron);
 
 function textured(t: readonly number[], clump: number, n: number): number {
@@ -346,14 +348,49 @@ function textured(t: readonly number[], clump: number, n: number): number {
   return clump > 0.66 ? t[1]! : clump < 0.3 ? t[2]! : t[0]!;
 }
 
-function grassColor(gx: number, x: number, y: number, tex: GroundTex): number {
-  let t: readonly number[];
-  if (gx < TRY_A || gx > TRY_B) {
-    t = Math.floor(gx * 2) % 2 === 0 ? T_INGOAL_A : T_INGOAL_B;
-  } else {
-    t = Math.floor((gx - TRY_A) / TEN_METRES) % 2 === 0 ? T_GRASS_A : T_GRASS_B;
-  }
-  return textured(t, sampleTile(tex.clump, x, y), sampleTile(tex.speck, x, y));
+const MOW_STEPS = 16;
+const TURF_GRAIN = [0.9, 0.95, 1, 1.045, 1.09];
+const TURF_WEAR = [0, 0.12, 0.24, 0.38];
+const WORN_GRASS = 0x968f52;
+
+/** Colour lookup so the cached ground pass only samples textures and indexes palettes. */
+function turfPalette(base: number, raised: boolean): readonly number[] {
+  return Array.from({ length: MOW_STEPS }, (_, i) => {
+    const across = (i + 0.5) / MOW_STEPS;
+    const leadingEdge = Math.max(0, 1 - across / 0.18);
+    const laidGrass = raised ? 1.035 - 0.08 * across + 0.055 * leadingEdge : 0.965 + 0.06 * across - 0.035 * leadingEdge;
+    return TURF_GRAIN.flatMap((grain) => TURF_WEAR.map((wear) => mix(shade(base, laidGrass * grain), WORN_GRASS, wear)));
+  }).flat();
+}
+
+const T_GRASS = [turfPalette(PAL.grassA, true), turfPalette(PAL.grassB, false)];
+const T_INGOAL = [turfPalette(PAL.inGoalA, true), turfPalette(PAL.inGoalB, false)];
+
+function grassColor(gx: number, gy: number, tex: GroundTex): number {
+  const fieldDepth = Math.min(gx - TRY_A, TRY_B - gx);
+  const inGoal = fieldDepth < 0;
+  const pass = inGoal ? -fieldDepth / (IN_GOAL_DEPTH / 2) : (gx - TRY_A) / TEN_METRES;
+  const band = Math.floor(pass);
+  const mowing = Math.floor((pass - band) * MOW_STEPS);
+
+  // Elongate the grass grain along the mower's direction. Each layer samples
+  // the pitch grid, so the pattern follows the field when the canvas moves.
+  const u = gx * 32;
+  const v = gy * 18;
+  const clump = sampleTile(tex.turfClump, u, v);
+  const grain = sampleTile(tex.turfGrain, u, v);
+  const blade = clump * 0.55 + grain * 0.45;
+  const texture = Math.min(TURF_GRAIN.length - 1, Math.floor(blade * TURF_GRAIN.length));
+
+  // Use mottled wear where boots collect around the try lines and restart spot.
+  const offCentre = Math.abs(gy - FIELD_WIDE / 2);
+  const goalMouth = 1 - Math.abs(fieldDepth - 0.28) / 1.25 - offCentre / 3.5;
+  const restart = 0.76 - Math.abs(gx - HALFWAY) / (TEN_METRES * 1.55) - offCentre / 4.5;
+  const traffic = Math.max(goalMouth, restart);
+  const wear = traffic > 0 ? Math.max(0, Math.min(TURF_WEAR.length - 1, Math.floor(traffic * 3.7 + (blade - 0.58) * 4))) : 0;
+
+  const palette = (inGoal ? T_INGOAL : T_GRASS)[band % 2]!;
+  return palette[(mowing * TURF_GRAIN.length + texture) * TURF_WEAR.length + wear]!;
 }
 
 function concourseColor(gx: number, gy: number): number {
@@ -363,27 +400,24 @@ function concourseColor(gx: number, gy: number): number {
   return sx < 0.05 || sy < 0.05 ? PAL.concreteSeam : PAL.concrete;
 }
 
-function outsideColor(x: number, y: number, tex: GroundTex): number {
-  // Tree canopy: soft blobs lit from the top-left (sample offset toward the
-  // light: brighter there → lit rim), with sparse leaf speckle.
-  const v = sampleTile(tex.tree, x, y);
-  if (v < 0.36) return PAL.treeDark;
-  if (sampleTile(tex.tree, x - 4, y - 4) > v + 0.035) return PAL.treeLight;
-  const n = sampleTile(tex.speck, x + 101, y + 37);
-  if (n < 0.05) return PAL.treeLight;
-  return n > 0.95 ? PAL.treeDark : PAL.treeMid;
-}
+/** The stadium's footprint, for what is painted round it (surrounds.ts). */
+const FOOTPRINT: StadiumFootprint = { x0: X0, x1: X1, y0: Y0, y1: Y1, hillFar: HILL_FAR, backFar: BACK_FAR };
 
 function paintGround(cv: Canvas3D): void {
   const { buf } = cv;
   const d = buf.data;
   const tex = groundTex();
+  const outside = surroundGround(FOOTPRINT, tex.outside);
   const shadowMix = (c: number): number => mix(c, PAL.shadow, 0.28);
   const hw = 32;
   const hh = 16;
+  layParkland(buf, tex.outside);
   for (let y = 0; y < buf.h; y++) {
     const b = (y + cv.oy + 0.5) / hh;
-    for (let x = 0; x < buf.w; x++) {
+    // Beyond the two streets there is only the grass laid above: gy falls as x grows.
+    const xAt = (gy: number): number => Math.floor((b - 2 * gy) * hw - 0.5 - cv.ox + cv.offsetX);
+    const end = Math.min(buf.w, xAt(outside.far) + 2);
+    for (let x = Math.max(0, xAt(outside.near)); x < end; x++) {
       const a = (x + cv.ox + 0.5 - cv.offsetX) / hw;
       const gx = (a + b) / 2;
       const gy = (b - a) / 2;
@@ -391,7 +425,7 @@ function paintGround(cv: Canvas3D): void {
       if (gx >= 0 && gx <= FIELD_LONG && gy >= 0 && gy <= FIELD_WIDE) {
         if (onMarking(gx, gy)) c = PAL.line;
         else {
-          c = grassColor(gx, x, y, tex);
+          c = grassColor(gx, gy, tex);
           const z = zoneMark(gx, gy);
           if (z === ZONE_EDGE) c = mix(c, PAL.line, 0.6);
           else if (z === ZONE_IN) c = mix(c, PAL.zone, 0.24);
@@ -402,7 +436,8 @@ function paintGround(cv: Canvas3D): void {
       } else if (gx >= X0 && gx <= X1 && gy >= Y0 && gy <= Y1) {
         c = concourseColor(gx, gy);
       } else {
-        c = outsideColor(x, y, tex);
+        c = outside.color(gx, gy, x, y);
+        if (c < 0) continue;
       }
       const i = (y * buf.w + x) * 4;
       d[i] = (c >> 16) & 0xff;
@@ -411,6 +446,7 @@ function paintGround(cv: Canvas3D): void {
       d[i + 3] = 255;
     }
   }
+  paintSurrounds(cv, FOOTPRINT);
 }
 
 // ── Hoardings ───────────────────────────────────────────────────────────────
@@ -890,7 +926,7 @@ function paintFrontTerraces(cv: Canvas3D, away: Kit, tiers = FRONT_TIERS): void 
 // ── Public painters ─────────────────────────────────────────────────────────
 
 /**
- * The ground alone: grass, lines and the trees outside (about 90% of the background's
+ * The ground alone: grass, lines and the streets, car park and trees outside (about 90% of the background's
  * cost, and the same for every fixture). Painted once and kept (N10.5), so each
  * fixture's background starts from a copy of it.
  */

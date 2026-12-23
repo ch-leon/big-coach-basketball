@@ -60,3 +60,14 @@
   .nrl-card-signing { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .nrl-card-signing dl { width: 100%; box-sizing: border-box; }
 }
+.nrl-card-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 8px; padding: 3px; }
+.nrl-card-choice {
+  display: grid; align-content: start; gap: 3px; padding: 10px; min-height: 44px; text-align: start; min-width: 0;
+  border: 1px solid var(--nrl-outline); border-radius: 8px; background: var(--nrl-panel); color: var(--nrl-text);
+  font: inherit; font-size: .875rem; overflow-wrap: anywhere; cursor: pointer;
+}
+.nrl-card-choice span { color: var(--nrl-text-2); }
+.nrl-card-choice .nrl-card-cost { color: var(--nrl-neg); }
+.nrl-card-choice[aria-pressed="true"] { border-color: var(--nrl-review-family); box-shadow: inset 0 0 0 1px var(--nrl-review-family); }
+.nrl-card-choice[aria-pressed="true"] strong::before { content: "✓ "; color: var(--nrl-review-family); }
+.nrl-card-choice:focus-visible { outline: 2px solid var(--nrl-text); outline-offset: 1px; }

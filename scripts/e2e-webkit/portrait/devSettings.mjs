@@ -195,20 +195,18 @@ export async function runDevSettings(browser) {
     await advanceToMatch(page);
     await page.locator('.nrl-mo-bar [data-coach]').waitFor({ timeout: 30000 });
     if ((await page.locator('.nrl-mo-controls .nrl-mo-speed').getAttribute('data-speed')) !== '1') throw new Error('the match did not open at ×1');
-    let called = false;
-    for (let tries = 0; tries < 6 && !called; tries++) {
-      if (await page.locator('.nrl-mo-calls[hidden]').count()) await page.locator('.nrl-mo-bar [data-coach]').tap();
-      await page.waitForFunction(() => document.querySelector('.nrl-mo-tray-title')?.textContent === 'Your ball', null, { timeout: 120000 });
-      called = await page.waitForFunction(() => {
-        const b = document.querySelector('[data-tray-plays]:not([hidden]) [data-play="block-play"]');
-        if (!b) return document.querySelector('.nrl-mo-tray-title')?.textContent !== 'Your ball' ? 'lost' : null;
-        if (b.disabled) return document.querySelector('.nrl-mo-tray-title')?.textContent !== 'Your ball' ? 'lost' : null;
-        // A tap inside 300ms of the tiles changing makes no call (#608): tap until the tile lights.
+    // Let play run between looks at the tray until Block play is available.
+    await page.waitForFunction(() => {
+      const coach = document.querySelector('.nrl-mo-bar [data-coach]');
+      coach.click();
+      const b = document.querySelector('.nrl-mo-calls:not([hidden]) [data-play="block-play"]:not(:disabled)');
+      if (b) {
         b.click();
-        return b.hasAttribute('data-called') ? 'called' : null;
-      }, null, { timeout: 120000 }).then((hdl) => hdl.jsonValue()) === 'called';
-    }
-    if (!called) throw new Error('Block play never came on to call');
+        if (b.hasAttribute('data-called')) return true;
+      }
+      if (document.querySelector('.nrl-mo-calls:not([hidden])')) coach.click();
+      return false;
+    }, null, { timeout: 120000, polling: 200 });
     const record = await page.evaluate(() => {
       const sc = window.__nrlGame.scene.getScene('Match');
       return {

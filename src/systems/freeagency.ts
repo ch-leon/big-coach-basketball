@@ -185,6 +185,17 @@ export function prepareSigning(s: GameState, playerId: string, intoLineup = fals
   return { ok: true as const, next, signed, fee, clock, placed };
 }
 
+/** Pure signing candidate, shared by the Recruit screen and a confirmed
+ * Junior Scholarship (#1303). Same checks as prepareSigning; the full salary
+ * and the normal fee are always checked. */
+export function signedState(s: GameState, playerId: string, intoLineup = false):
+  { state: GameState; signed: Player; fee: number; placed?: SigningPlacement } | SignResult {
+  const prepared = prepareSigning(s, playerId, intoLineup);
+  if (!prepared.ok) return prepared;
+  const { next, signed, fee, placed } = prepared;
+  return { state: next, signed, fee, ...(placed ? { placed } : {}) };
+}
+
 // ── Release ─────────────────────────────────────────────────────────────────
 
 /**
