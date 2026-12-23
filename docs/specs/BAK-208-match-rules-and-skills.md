@@ -60,6 +60,11 @@ poses.
 Derived (not stored): **Footwork** = (Speed + Skill) / 2 for steps; **Defence** =
 (Strength + Footy IQ) / 2 for tackles; **Boot** = (Skill + Footy IQ) / 2 for kicks.
 
+**Morale moves two of them.** Each man's own morale at kick-off raises or lowers his Handling
+and Footy IQ for that match, by up to 15% either way and by nothing at 50. His Speed, Strength,
+Stamina and Kicking are his own. Card Week leaves it out. The numbers and evidence are in
+[Morale in the match](BAK-208-tuning.md#morale-in-the-match).
+
 ## 3. Traits (special skills) — rare, levelled — *implemented in C (#97)*
 
 A trait is a special skill with a level **I, II or III**. Traits are rare: of generated
@@ -1211,6 +1216,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
 | #1630 | Caught short: after a quick play-the-ball, a defender still short of the 10 m line as the ball is played is easier to bust (`live.shortLineBust` 0.6 × how far short) until the next tackle. The play after a quick ruck: 6.2 → 7.9 m, 7.7% → 15.2% line breaks; 4.15 → 4.21 tries a match. Engine revision 44 → 45. Awaiting Leon's sign-off on the numbers. Tuning §3 | §8.1 |
 | #1762 | Dummy-half cover: the nearest free teammate, forwards first, jumps in when the hooker has been tackled or won't be at the ruck in time — *awaiting lab sign-off* (`dhCover.on`). Tuning §3 | §4.2 |
+| Morale | Each player's own morale moves his Handling and Footy IQ by up to 15% either way, after the rating spread. Nothing at 50. Card Week leaves it out. Engine revision 49 → 50. 15% signed off by Leon, 23 December 2026 (`#lab?hmor=30`). Tuning: Morale in the match | §2 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

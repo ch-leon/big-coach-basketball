@@ -26,6 +26,7 @@ import { aiCoachSides, type CallInput } from '../league/calls';
 import { NINES, fullMatch, type MatchLength } from '../league/rules';
 import { DEFAULT_TACTICS } from '../league/presets';
 import { GOAL_LINE_STAND, STAND_OUTCOMES, type StandOutcome } from '../league/goalLineStand';
+import { withMorale } from '../../data/morale';
 import { applyTuning, BALANCE_FIXTURE } from '../league/tuning';
 import type { ScuffleRecord } from '../league/scuffle';
 import type { TapOrigin } from '../league/touch';
@@ -436,8 +437,8 @@ export function scenarioSides(home: SideSpec, away: SideSpec, seed: number): { h
     }
   }
   return {
-    home: fatigueSheet(h.sheet, home),
-    away: fatigueSheet(a.sheet, away),
+    home: withMorale(fatigueSheet(h.sheet, home), () => home.morale),
+    away: withMorale(fatigueSheet(a.sheet, away), () => away.morale),
     nine: { ...(h.nine !== undefined ? { home: h.nine } : {}), ...(a.nine !== undefined ? { away: a.nine } : {}) },
   };
 }

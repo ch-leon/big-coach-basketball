@@ -8,6 +8,7 @@ import { PLAYS_BY_ID, PLAY_IDS, type BasePlayId } from '../data/plays';
 import { unlockedCalls } from '../match/league/calls';
 import { playFit, playWhenLine } from '../match/league/plays';
 import { teamSheetFromSquad, withWeeklyFatigue, withMatchStatBoost } from '../match/league/sheets';
+import { withSquadMorale } from '../data/morale';
 import { type TeamTactics } from '../match/league/presets';
 import { validPlays } from '../systems/playbook';
 import { makeRng } from '../utils/rng';
@@ -87,10 +88,10 @@ export function reapersWeek(run: Prologue) {
     return { play, roles:fit.roles, when:playWhenLine(play) };
   });
   const drill = drills[friday ?? 0]!;
-  const home = teamSheetFromSquad(squad, REAPERS.id, REAPERS.name, [...REAPERS.colors], {
+  const home = withSquadMorale(teamSheetFromSquad(squad, REAPERS.id, REAPERS.name, [...REAPERS.colors], {
     starters:nine, bench, rotation:'standard', tactics:plan, captain:wing.id, kicker:kicker.id,
     plays: friday === undefined ? [] : validPlays([drill.play.id], PLAY_IDS),
-  });
+  }), squad);
   home.roster = home.roster!.map(p => p.id === ken.id ? withWeeklyFatigue(p, 65) : p);
   const away = teamSheetFromSquad(opposition, RIVALS.id, RIVALS.name, [...RIVALS.colors], {
     starters:[138, 122, 105, 101, 107, 146, 111, 132, 133].map(rival),
