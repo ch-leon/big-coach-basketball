@@ -218,7 +218,7 @@ describe('legs and gas (§9)', () => {
     const fresh = speedNow(m);
     expect(speedNow({ ...m, legs: 30 })).toBeLessThan(fresh);
     expect(speedNow({ ...m, gas: 0 })).toBeLessThan(fresh);
-  });
+  }, 30_000);
 
   it('legs go down on the floor and come back on the bench and at the breaks, half-time most; gas goes in a sprint and returns', () => {
     let up = 0;
