@@ -16,7 +16,7 @@ only so a week saved by an older version can still be finished and claimed.
 | Slice | Status |
 | --- | --- |
 | 1. The club, the semi, the final, reload and replay | Built |
-| 2. One authored club event with a real effect, and BIFF at a valid moment | Open. Until then any event is an ordinary draw from the deck |
+| 2. One authored club event with a real effect, and BIFF at a valid moment | Built |
 | 3. The two new endings, Mick's new call, the offer only at career continuation | Open. Until then an attempt ends on the older board verdict and Mick call |
 
 **The club.** `finalsCareer.ts` builds an ordinary League career in season 3, Week
@@ -50,8 +50,25 @@ short of it.
 **Prompts.** One line at a time above the dock points at Squad, then Matchday, then
 Play Week. It never blocks a screen.
 
-**Difficulty on 23 December 2026.** With the squad as it comes and the AI coach
-making the calls, 60 attempts won 33 semis and 16 of those 33 finals. This is a
+**The club event.** The rival coach's go at the captain (`pressSpray`, "A fight over
+the tongs") is waiting in the inbox when the coach walks in. It is the ordinary
+[club decision](club-decisions.md) with its ordinary effects: a snag for 60
+supporters, or the radio for 7 squad morale and a 20% risk to board patience. No
+answer by the semi takes the snag. It resolves once and cannot trail into the final.
+No other card is drawn in the trial. Morale does not change a match until
+[#1756](https://github.com/ch-leon/nrl-sim/issues/1756) lands, so no text says it does.
+
+**BIFF.** In the semi only, the match record's `certain` rule drops the dice. After
+40 match seconds the first high shot or big hit goes up, and after half-time a gang
+tackle counts too. The other limits stay: one a match, bins, sirens, advantage and golden point. The
+fight, Skip, the bins, the penalty and the winner's lift are the career ones, so it
+can swing momentum but never sets the result. A page closed mid-fight meets the same fight again. Once
+there is a verdict, no reload offers another. The final and every career keep the
+ordinary odds. In 180 simulated semis on 23 December 2026, 176 had a BIFF, and 104
+were won (58%).
+
+**Difficulty on 23 December 2026.** Before BIFF was added, with the squad as it
+comes and the AI coach making the calls, 60 attempts won 33 semis and 16 of those 33 finals. This is a
 small sample, and [#1756](https://github.com/ch-leon/nrl-sim/issues/1756) (morale on
 match day) would change it, so no test pins a seed or a score.
 

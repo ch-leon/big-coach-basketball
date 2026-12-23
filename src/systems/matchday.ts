@@ -14,6 +14,7 @@ import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchE
 // the seed, and the result — what the player watched and called — lands with
 // the rest of the week at 'match:finished'. Fast-forward plays it headless.
 import { firstReunion, type Reunion } from '../prologue/reunion';
+import { finalsStage, inFinalsTrial } from '../prologue/finalsTrial';
 import { isChampionsSeries } from '../data/championsSeries';
 import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
 import { DEFAULT_TACTICS } from '../match/league/presets';
@@ -98,6 +99,10 @@ function explainRestart(): void {
   bus.emit('ui:notify', { text: MATCH_RESTARTED_TEXT, kind: 'info', match: true, ms: 16000 });
 }
 
+/** BIFF is on the ordinary odds, except that the launch demo's semi takes the first real opening (#1321). */
+const freshScuffles = (state: GameState): NonNullable<LiveMatchData['scuffles']> =>
+  ({ mode: inFinalsTrial() && finalsStage(state)?.at === 'semi' ? 'certain' : 'occasional' });
+
 /**
  * Back at the club with the match still on: start the Match scene again from
  * the record. The week stays held (one hold, from kick-off), so the result
@@ -119,7 +124,7 @@ export function resumePlayerMatch(): boolean {
       live.plans = [];
       delete live.controls;
       // A restart replays the match from kick-off: forget the old scuffle result on both copies.
-      live.scuffles = parked.record.scuffles = { mode: 'occasional' };
+      live.scuffles = parked.record.scuffles = freshScuffles(getState());
       delete live.resumeAt;
       delete live.playbackSpeed;
       const restarted = { ...parked.record, calls: [], plans: [], tick: 0 };
@@ -421,7 +426,7 @@ export function registerPlayerMatchSystem(): void {
     const knockout = structural ? calendarKnockout(state, fixture) : isFinalsRound(fixture.round);
     const matchOpts = {
       seed,
-      scuffles: { mode:'occasional' as const },
+      scuffles: freshScuffles(state),
       injuryRate: difficultyMultipliers(state.settings.difficulty).injuryRate,
       ...(edge ? { difficultyEdge: edge } : {}),
       ...(state.weather ? { weather: state.weather } : {}),

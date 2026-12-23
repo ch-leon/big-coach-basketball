@@ -11,7 +11,9 @@ import { BIG_THREE_CAP } from '../content/career/bigThree';
 import {
   emptyFinance, openClubLoop, openMiniMissions, type GameState, type PlacedFacility, type Player, type SeasonFinance,
 } from '../core/state';
+import { elapsedInterval } from '../core/season';
 import { standingsOrder, type CompetitionFixture, type CompetitionInstance, type CompetitionResult } from '../data/competition';
+import { cardById, EVENT_CARDS } from '../data/events';
 import type { FacilityDefId } from '../data/facility';
 import { FACILITY_PLOTS, STADIUM_SITE } from '../data/grounds';
 import { leagueCloseFacts, leagueEntryReceiptId, leagueHistoryFacts, leagueTitlePrize, type LeagueEntryReceipt } from '../data/leagueCareer';
@@ -29,7 +31,7 @@ import { createOpenCupOffer } from '../systems/openCupEntry';
 import { autoPick, setCaptain, setKicker } from '../systems/lineup';
 import { newStaffMember } from '../systems/staff';
 import { makeRng, type Rng } from '../utils/rng';
-import { FINAL_WEEK, SEMI_WEEK, TRIAL_SEASON } from './finalsTrial';
+import { FINAL_WEEK, FINALS_EVENT, SEMI_WEEK, TRIAL_SEASON } from './finalsTrial';
 
 const PLAYER = 'player';
 const REAPERS = AU_PACK.clubs.find(c => c.id === 'rival-reapers')!;
@@ -212,6 +214,19 @@ function establishedClub(state: GameState, rng: Rng): GameState {
   return { ...club, staff: [newStaffMember(club, 'assistantCoach', name()), newStaffMember(club, { attackCoach: 'width' }, name())] };
 }
 
+/** The demo's one club event: the rival coach's go at the captain, waiting when the coach walks in.
+ * It is an ordinary card from the deck. No answer by the semi takes its default, so it cannot trail
+ * into the final. The deck's own gap between cards keeps a second one out of the trial, and the
+ * season-end trip is off: there is no next season here to take it into. */
+function radioSpray(state: GameState): GameState {
+  const now = elapsedInterval(state), { eventDeck: deck, season, week } = state;
+  const off = [cardById(FINALS_EVENT)!, ...EVENT_CARDS.filter(c => c.when?.offer === 'rollover')];
+  return { ...state, eventDeck: { ...deck, lastDrawn: now,
+    pending: [{ id: `${FINALS_EVENT}-s${season}w${week}`, cardId: FINALS_EVENT, season, week, expiresAt: now }],
+    cooldowns: { ...deck.cooldowns, ...Object.fromEntries(off.map(c => [c.id, now + c.cooldown])) },
+    drawnSeason: { ...deck.drawnSeason, [FINALS_EVENT]: season } } };
+}
+
 /** `runSeed` is the attempt's own: a replay meets the same club and a fresh match. */
 export async function buildFinalsCareer(coachName: string, runSeed: number): Promise<GameState> {
   const base = await prepareLeagueCareer({ clubName: REAPERS.name, colors: [...REAPERS.colors], groundName: 'Reaper Park',
@@ -230,6 +245,7 @@ export async function buildFinalsCareer(coachName: string, runSeed: number): Pro
   state = { ...state, rngSeed: runSeed >>> 0, eventDeck: { ...state.eventDeck, rng: (runSeed ^ 0x9e3779b9) >>> 0 },
     objectives: generateLeagueObjectives(state, own.entrantIds),
     league: { ...state.league, fixtures: [], ladder: competitionLadder(own) } };
+  state = radioSpray(state);
   const problem = leagueCareerStateProblem(state);
   if (problem) throw new Error(problem.message);
   return state;

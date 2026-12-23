@@ -11,11 +11,13 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { FINALS_PREFIX, FINALS_RUN_KEY, liveMatchKey, PROLOGUE_KEY, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import {
-  clearFinals, FINAL_WEEK, FINALS_KEYS, finalsStage, openFinalsCareer, readFinals, SEMI_WEEK, TRIAL_SEASON, trialOver,
+  clearFinals, FINAL_WEEK, FINALS_EVENT, FINALS_KEYS, finalsStage, openFinalsCareer, readFinals, SEMI_WEEK, TRIAL_SEASON, trialOver,
 } from '../../src/prologue/finalsTrial';
 import { finishFinal, readPrologue, retryFinals, startPrologue, type Prologue } from '../../src/prologue/session';
 import { controlledSportingInterval } from '../../src/qa/leagueCareer';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
+import { cardById } from '../../src/data/events';
+import { chooseEvent } from '../../src/systems/events';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { finalsPrompt } from '../../src/ui/prologue/finalsGuide';
@@ -161,6 +163,63 @@ describe('the finals club (#1321)', () => {
     setCareerNamespace(null);
     expect(readFinals(run).at).toBe('unreadable');
   });
+
+  it.each([0, 1])('has one club event waiting, and its answer counts once (choice %s)', async index => {
+    const run = start(), before = await open(run);
+    expect(before.eventDeck.pending.map(e => e.cardId)).toEqual([FINALS_EVENT]);
+    const { id } = before.eventDeck.pending[0]!;
+    const marked = { ...before.settings, hintsSeen: ['finals-squad', 'finals-side'] };
+    expect(finalsPrompt({ ...before, settings: marked })!.decision).toBe(true);
+    expect(chooseEvent(id, index)).toBe(true);
+    const facts = () => { const s = getState(); return [s.reputation, s.boardPatience, s.squad.map(p => p.morale), s.eventDeck]; };
+    const after = facts();
+    if (index === 0) expect(getState().reputation).toBe(before.reputation + 2);
+    else expect(getState().squad.map(p => p.morale)).toEqual(before.squad.map(p => p.morale + 7));
+    expect(finalsPrompt({ ...getState(), settings: marked })!.decision).toBeUndefined();
+    expect(chooseEvent(id, index)).toBe(false);
+    await reload(run);
+    expect(chooseEvent(id, 1 - index)).toBe(false);
+    expect(facts()).toEqual(after);
+  });
+
+  it('takes the default for an unanswered event by the semi, and draws no other', async () => {
+    const run = start(), { reputation } = await open(run);
+    const news: string[] = [];
+    bus.on('ui:notify', n => { news.push(n.text); });
+    controlledSportingInterval(true);
+    expect(getState().eventDeck.pending).toEqual([]);
+    expect(news.filter(n => n.includes('No answer, so:'))).toHaveLength(1);
+    expect(cardById(FINALS_EVENT)!.defaultChoice).toBe(0);
+    expect(getState().reputation).toBeGreaterThanOrEqual(reputation);
+    controlledSportingInterval(true);
+    expect(getState().eventDeck.pending).toEqual([]);
+  });
+
+  it('promises BIFF in the semi, leaves the final and every career on the ordinary odds', async () => {
+    const mode = () => {
+      let seen: string | undefined;
+      const off = bus.on('match:started', m => { seen = m.live.scuffles?.mode; });
+      advanceWeek();
+      off();
+      return seen;
+    };
+    const run = start();
+    await open(run);
+    expect(mode()).toBe('certain');
+    clearHeldWeek();
+    setCareerNamespace(null);
+    await open(run);
+    controlledSportingInterval(true);
+    expect(mode()).toBe('occasional');
+    // The same club in an ordinary slot gets no special treatment.
+    clearHeldWeek();
+    setCareerNamespace(null);
+    const semi = await open(ok(retryFinals(run)).run);
+    setCareerNamespace(null);
+    __setCommercial(false); // An unowned career would stop at the demo gate instead of kicking off.
+    loadState(semi);
+    expect(mode()).toBe('occasional');
+  }, 30_000);
 
   it('plays the semi on the real match engine and resumes a held week as the same match', async () => {
     const run = start();

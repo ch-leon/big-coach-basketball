@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sideSheet } from '../../../src/match/balance/measure';
-import { autoScuffle, isScuffleRecord, scuffleChance, type ScuffleRecord } from '../../../src/match/league/scuffle';
+import { SCUFFLE, autoScuffle, isScuffleRecord, scuffleChance, type ScuffleRecord } from '../../../src/match/league/scuffle';
 import { LiveSim } from '../../../src/match/league/live';
 import { runMatch } from '../../../src/match/league/match';
 import { applyTuning } from '../../../src/match/league/tuning';
@@ -76,4 +76,26 @@ describe('the referee, the two bins and the original restart', () => {
     expect(foldMomentum(0,'scuffle-win',false)).toBeLessThan(0);
     expect(foldMomentum(0,'scuffle-draw',true)).toBe(0);
   });
+});
+
+describe('the launch demo\'s semi (#1321)', () => {
+  it('finds one real opening after the match settles, then plays by the ordinary verdict', () => {
+    let found = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const log: ScuffleRecord = {mode:'certain'};
+      const sim = new LiveSim(home,away,seed,{scuffles:log});
+      let half = 1;
+      while (!sim.finished && !sim.pendingScuffle) { sim.step(); if (sim.tickEvents.some(e => e.kind === 'half-time')) half = 2; }
+      const prompt = sim.pendingScuffle;
+      if (!prompt) continue;
+      found++;
+      expect(sim.matchSeconds).toBeGreaterThanOrEqual(SCUFFLE.settle);
+      if (prompt.cause === 'ruck') expect(half).toBe(2);
+      const played = runMatch(home,away,{seed,scuffles:{mode:'certain'}});
+      expect(played.events.filter(e => e.kind === 'scuffle')).toHaveLength(1);
+      expect(runMatch(home,away,{seed,scuffles:{mode:'certain'}})).toEqual(played);
+    }
+    expect(found).toBe(4);
+    expect(isScuffleRecord({mode:'certain'})).toBe(true);
+  }, 30_000);
 });

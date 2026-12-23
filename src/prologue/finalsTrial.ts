@@ -19,6 +19,8 @@ export const FINALS_SLOT = 1;
 export const TRIAL_SEASON = 3;
 export const SEMI_WEEK = 24;
 export const FINAL_WEEK = 25;
+/** The trial's one club event: the rival coach's go at the captain on breakfast radio. */
+export const FINALS_EVENT = 'pressSpray';
 
 /** Every key the finals club can write. Clearing them forgets the attempt and nothing else. */
 export const FINALS_KEYS: readonly string[] = [FINALS_RUN_KEY,
