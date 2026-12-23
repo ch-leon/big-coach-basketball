@@ -290,15 +290,10 @@ What's in the game, with the PR that added each.
 - **League team sheets.** The club keeps its last two regular-season starting nines, benches and captains. A trial, Cup game, final or walkover leaves those records alone. Card Week restarts a parked League match if its saved team sheet is incomplete. [Mini mission progress](../specs/club-mini-missions.md) uses the settled week and accounts for suspensions by games served. [#1355](https://github.com/ch-leon/nrl-sim/issues/1355)
 - **Club mini missions.** Save version 64 makes room for [decision stories](../specs/club-mini-missions.md) in League and Card Week. Older careers start with an empty record. [#1353](https://github.com/ch-leon/nrl-sim/issues/1353)
 - **Earn the jumper back.** After a missed curfew in standard League, [leave the youngster out, bench him, then start him](../specs/club-mini-missions.md#earn-the-jumper-back). The preview accounts for trips and recovery. If an injury pulls him off the bench, Swap suggests cover for the vacant spot. Compare his replacement’s match figures before picking the side. Keep his risky trait or trade it at the same level before advancing. Watch for his first Brick Wall tackle with a teammate. [#1361](https://github.com/ch-leon/nrl-sim/issues/1361)
-
 - **Escape the tackle.** The ball carrier drives out as the tackler loses his grip. On an offload, watch the flick of the elbow and the other arm swing out for balance. [#1421](https://github.com/ch-leon/nrl-sim/issues/1421)
-
 - **Make me a prop.** In standard League, [sign a rival forward](../specs/club-mini-missions.md#make-me-a-prop) and pick a starter to teach him. Start the recruit in the second row beside his teacher, then twice at prop in four available games. He earns full fit at prop and up to +4 each in Strength and Stamina. Swap, scouting and rival tactics use the rating he takes into the match. Advance warns before automatic spending cuts the reward. [#1360](https://github.com/ch-leon/nrl-sim/issues/1360)
-
 - **A livelier crowd.** Look for caps, beanies and glasses in the stands. The fans clap and jump at different times, and you can still spot the hands on heads after a costly mistake.
-
 - **Pass it on.** Choose a veteran, pupil and skill in standard League. [Two training weeks](../specs/club-mini-missions.md#pass-it-on) cost $3,000 and the pupil’s usual weekly XP. Traits names the teacher. Watch for the first credited offload, long kick or finish in commentary, the match report and the player’s Record. [#1359](https://github.com/ch-leon/nrl-sim/issues/1359)
-
 
 - **Grounds startup.** Phaser skips creating the unused Pre FX render targets and shaders when the game starts in WebGL. [#1468](https://github.com/ch-leon/nrl-sim/issues/1468)
 

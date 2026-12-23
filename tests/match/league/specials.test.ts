@@ -865,8 +865,12 @@ describe('The big one in the live sim', () => {
     expect(fired(sim)).toBeUndefined();
     expect(sim.pendingSpecialOf('home')).toBeNull();
     expect(sim.verdicts.find((x) => x.call === 'special')).toMatchObject({ side: 'home', special: 'big-one', paid: false, how: 'lapsed' });
-    // Handed back: not spent, so it can be called again.
-    expect(sim.specialRefusalFor('home', 'big-one', FIVE)).not.toBe('2nd half');
+    // Handed back: not spent. The set's play stays taken, so next set, outside 40 m in the same half, it can be called again.
+    sim.stageRuck('away', { tackles: 1 });
+    sim.step();
+    sim.stageRuck('home', { tackles: 3, toLineM: 50 });
+    sim.step();
+    expect(sim.specialRefusalFor('home', 'big-one', FIVE)).toBeNull();
   });
 
   it('the coach calls it at the last ruck: the card says Coach’s call, the set’s play is taken, and he is spent', () => {
