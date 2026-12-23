@@ -78,7 +78,7 @@ Never: crossfades over pixel art, glitch or VHS effects, 3D flips, spins, shakes
 
 - **The game's own sound** first: the crowd bed, the tackle and try effects, the whistle and the full-time stings. Record them from the game, in sync with the capture.
 - **Music:** the anthem Le made for the game, "Powerplay" (instrumental) and "Big Coach" (with vocals). It is the only music. Cut it on the beat; the hook of "Powerplay" suits 10–20 s reels.
-  - **The anthem's licence is still open.** It was made with Google's Gemini music tool, and commercial use hasn't been confirmed yet (the game's decision log, "Anthem music plays only at the big moments"). Until it is, ask Le before any video uses it, and never use it in a paid ad.
+  - **Ask Le before any video uses it, and never use it in a paid ad.** It was made with Google's Flow Music. Le cleared it for the game on 23 Dec 2026, but not yet for videos or ads (the game's decision log, "Anthem music plays only at the big moments").
   - Without the anthem, use the game's sound alone. That is always allowed.
 - **Voiceover:** none by default. If a dev log has one, it is a real person from Straight Cooked in their own voice. No synthetic voices.
 - Music sits about 8 dB under any speech. The crowd sits under the music except on the moment itself.
@@ -226,7 +226,7 @@ Agents make the files. A person at Straight Cooked does these:
 
 - Posts and schedules, and answers comments.
 - Says yes to anything about dates, prices, platforms or launch timing.
-- Clears music use until the anthem's licence is settled.
+- Clears each use of the music in a video.
 - Signs a dev log.
 
 ## Other Big Coach games

@@ -4,7 +4,7 @@
 #   scripts/music-cuts.sh <instrumental.wav> <vocal.wav> <scrum-call.wav>
 #
 # The masters are "Powerplay" (instrumental) and "Big Coach" (the same song with
-# vocals), 2:48 each, made by Leon in Gemini. They are not in the repo (32 MB each).
+# vocals), 2:48 each, made by Leon in Google's Flow Music. They are not in the repo (32 MB each).
 # Cut points sit on the song's bar lines: about 108 BPM, a bar every 2.228 s, the
 # band coming in at 0:08.86. Move a cut by changing its numbers below and re-run.
 #
