@@ -9,7 +9,7 @@ import type { Runner } from '../../core/engine';
 import { decodeFlag } from '../../core/flag';
 import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams, type RunPoint } from '../../lab/runControl';
 import { hoopsFactory } from '../sim';
-import { labSides } from '../sheets';
+import { clubSides as labSides } from '../words/clubs';
 import type { HoopsSnapshot } from '../snapshot';
 
 export const HOOPLAB_HASH = '#hooplab';

@@ -8,6 +8,8 @@ import { clockText } from '../view/scoreboard';
 import { HOOPS } from '../knobs';
 import { flagParams, type HoopLabController, type HoopLabParams } from './controller';
 import type { HoopsLayout } from '../view/layout';
+import { parseTeamId } from '../sheets';
+import { LAB_TEAMS, withTeam } from '../words/clubs';
 
 export interface HoopLabPanelHooks {
   restart(params: HoopLabParams): void;
@@ -99,6 +101,16 @@ export class HoopLabPanel {
       hooks.restart(f);
     }, { class: 'hl-btn' });
 
+    // Who plays whom: a new match of the same seed, each side keeping its rating and options.
+    const team = (side: 'home' | 'away'): HTMLSelectElement => {
+      const now = parseTeamId(p[side]).id;
+      const known = LAB_TEAMS.some((t) => t.id === now) ? LAB_TEAMS : [{ id: now, name: now }, ...LAB_TEAMS];
+      const pick = el('select', { class: 'hl-input hl-team', attrs: { 'aria-label': side === 'home' ? 'Home side' : 'Away side' } }, ...known.map((t) => el('option', { text: t.name, attrs: { value: t.id } })));
+      pick.value = now;
+      pick.addEventListener('change', () => hooks.restart({ ...p, [side]: withTeam(p[side], pick.value), tick: 0, note: '' }));
+      return pick;
+    };
+
     this.root = el(
       'div',
       { class: 'hl-panel' },
@@ -107,6 +119,7 @@ export class HoopLabPanel {
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row' }, codeIn, load),
+      el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away')),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
     );
     mount(this.root);
@@ -202,6 +215,8 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .hl-input { font: inherit; font-size: max(16px, 1em); border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }
 .hl-seed { width: 6em; }
 .hl-code { flex: 1 1 8em; }
+.hl-teams { flex-wrap: nowrap; }
+.hl-team { flex: 1 1 0; min-height: 40px; text-overflow: ellipsis; }
 .hl-hint { color: #8a96b8; }`;
   document.head.appendChild(style);
 }
