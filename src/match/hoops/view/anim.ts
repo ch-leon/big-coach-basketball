@@ -36,8 +36,9 @@ export const ANIM = {
   celebrate: 1.6,
   steal: 0.5,
   reboundCatch: 0.2,
-  /** A rebounder this near where a miss comes down goes up for it, and takes it this far into its fall. */
-  reboundM: 1.6,
+  /** A rebounder this near where a miss comes down goes up for it, if he is there by `reboundBy` of its fall, and takes it at `reboundTake`. */
+  reboundM: 2.2,
+  reboundBy: 0.25,
   reboundTake: 0.45,
   /** The passer draws the ball in for this long (or this share of a short pass) before it leaves his hands, then follows through. */
   passWind: 0.1,
@@ -49,6 +50,8 @@ export const ANIM = {
   contestM: 2.2,
   /** A shooter's gather: crouched, then rising for the last `rise` of it. */
   gather: 0.35,
+  /** He slows by this much as he gathers, m/s each second: where he will let go says whether it is a layup. */
+  gatherBrake: 13,
   rise: 0.2,
   /** Jump heights, metres, and how long each takes to come down. */
   jumpShot: 0.55,
@@ -168,6 +171,10 @@ export interface Motion {
   cycle: number;
   /** Seconds he has been gathering a shot, or -1 when he isn't. */
   gather: number;
+  /** The shot he is gathering will be at the rim: settled as the gather begins, so he doesn't change his mind. */
+  atRim: boolean;
+  /** He is going up for the miss coming down to him. Settled early in its fall: one who gets there late picks it up instead. */
+  boarding: boolean;
   /** How high he is off the floor as shown, metres, on its way to his pick's. */
   lift: number;
   /** His feet were moving in the last picture: he keeps going until he is well under the pace that started him. */
@@ -211,6 +218,13 @@ export function cycleRate(anim: HoopsAnim, speed: number): number {
 export function easeLift(lift: number, target: number, dt: number): number {
   const most = ANIM.riseRate * dt;
   return lift + Math.max(-most, Math.min(most, target - lift));
+}
+
+/** Whether a man starting his gather at `speed` will let go at the rim: he runs on as he slows. */
+export function gathersAtRim(p: HoopsSnapshot['players'][number], speed: number): boolean {
+  const t = Math.min(ANIM.gather, speed / ANIM.gatherBrake);
+  const on = speed * t - (ANIM.gatherBrake * t * t) / 2;
+  return zoneOf({ x: p.at.x + p.heading.x * on, y: p.at.y + p.heading.y * on }, attackDir(p.side)) === 'rim';
 }
 
 /** The defender nearest a shooter (gathering or just released), if one is within `contestM`; else -1. */
@@ -309,8 +323,8 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
 
   // The shooter: the gather with the ball, then the flight.
   if (s.phase === 'shot' && b.kind === 'held' && b.by === i) {
-    const rim = zoneOf(p.at, attackDir(p.side)) === 'rim';
     const g = clamp01((motion.gather < 0 ? 0 : motion.gather) / ANIM.gather);
+    const rim = motion.atRim;
     const rising = clamp01((g * ANIM.gather - (ANIM.gather - ANIM.rise)) / ANIM.rise);
     // A big man gathers to go up strong.
     if (rim && dunks(s, i, false)) return set(out, 'dunk', play(g, 0, 2), ANIM.layup * 0.5 * rising, true);
@@ -348,14 +362,13 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   if (b.kind === 'pass' && b.by === i && (t - b.t0) / b.ticks > 0.55) return set(out, 'steal', play(((t - b.t0) / b.ticks - 0.55) / 0.45, 0, 2), 0, false);
 
   // The sim gives him the ball when it has come down; when he is under it he is seen to take it out of the air and bring it down.
-  if (b.kind === 'loose' && b.chaser === i && s.phase === 'rebound') {
+  // It is his from then on, as it will be the sim's: the chaser of a miss always ends up with it.
+  if (b.kind === 'loose' && b.chaser === i && s.phase === 'rebound' && motion.boarding) {
     const u = (t - b.t0) / b.ticks;
-    if (u < 1 && Math.hypot(b.to.x - p.at.x, b.to.y - p.at.y) < ANIM.reboundM) {
-      const got = u >= ANIM.reboundTake;
-      out.ball = got;
-      const f = got ? play((u - ANIM.reboundTake) / (1 - ANIM.reboundTake), GATHERED.rebound!, 6) : play(u / ANIM.reboundTake, 0, GATHERED.rebound! - 1);
-      return set(out, 'rebound', f, ANIM.rebound * arc(u - 0.15, 2 * (ANIM.reboundTake - 0.15)), false);
-    }
+    const got = u >= ANIM.reboundTake;
+    out.ball = got;
+    const f = got ? play((u - ANIM.reboundTake) / (1 - ANIM.reboundTake), GATHERED.rebound!, 6) : play(u / ANIM.reboundTake, 0, GATHERED.rebound! - 1);
+    return set(out, 'rebound', f, ANIM.rebound * arc(u - 0.15, 2 * (ANIM.reboundTake - 0.15)), false);
   }
   const sr = since(t, m.reboundTick);
   if (sr >= 0 && sr < ANIM.reboundCatch && i === m.reboundPlayer) return set(out, 'rebound', FRAMES.rebound - 1, 0, false);

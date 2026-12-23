@@ -3,7 +3,7 @@
 // drawn in and arrives in the hands that catch it, a dunk meets the ring, nobody's feet
 // leave his spot except to dunk, and none of it touches the match.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { TICK_S } from '../../../src/match/core/engine';
+import { Runner, TICK_S } from '../../../src/match/core/engine';
 import { hoopOf } from '../../../src/match/hoops/court';
 import { HOOPS } from '../../../src/match/hoops/knobs';
 import { labSides } from '../../../src/match/hoops/sheets';
@@ -21,6 +21,13 @@ const PER_TICK = Math.round(TICK_S * 60);
 const stageFor = (s: HoopsSnapshot): Stage =>
   new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(s.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
 
+function tipped(s: HoopsSnapshot): number {
+  const b = s.ball;
+  if (b.kind !== 'pass' || b.fate !== 'intercepted' || b.by === null) return -1;
+  const at = s.players[b.by]!.at;
+  return Math.hypot(at.x - b.to.x, at.y - b.to.y);
+}
+
 /** One frame of the match as shown. */
 interface Shown {
   tick: number;
@@ -32,17 +39,20 @@ interface Shown {
   views: string[];
   x: number;
   y: number;
+  /** An intercepted pass: how far the man who gets a hand to it is from where that happens. */
+  short: number;
 }
 
-describe('a whole match on the stage', () => {
+describe('whole matches on the stage', () => {
   const shown: Shown[] = [];
   const dunks: { gap: number; first: boolean }[] = [];
   let sideways = 0;
   let highest = 0;
 
-  beforeAll(() => {
+  const follow = (seed: number): void => {
     const t = labSides('red', 'blue');
-    const sim = new HoopsSim(t.home, t.away, 7);
+    const sim = new HoopsSim(t.home, t.away, seed);
+    const first = shown.length;
     const history: HoopsSnapshot['events'] = [];
     let prev = sim.snapshot();
     const stage = stageFor(prev);
@@ -54,10 +64,10 @@ describe('a whole match on the stage', () => {
       readMoments(history, cur.tick, stage.moments);
       for (let k = 0; k < PER_TICK; k++) {
         const alpha = k / PER_TICK;
-        stage.update(prev, cur, alpha, 1 / 60, shown.length === 0);
+        stage.update(prev, cur, alpha, 1 / 60, shown.length === first);
         const b = stage.ball;
         const who = b.by < 0 ? null : stage.bodies[b.by]!.picture;
-        shown.push({ tick: prev.tick, kind: prev.ball.kind, loose: b.loose, by: b.by, anim: who?.anim ?? null, views: stage.bodies.map((q) => q.facing.view + q.facing.left), x: b.x, y: b.ground - b.height });
+        shown.push({ tick: prev.tick, kind: prev.ball.kind, loose: b.loose, by: b.by, anim: who?.anim ?? null, views: stage.bodies.map((q) => q.facing.view + q.facing.left), x: b.x, y: b.ground - b.height, short: tipped(prev) });
         stage.bodies.forEach((body, i) => {
           expect(Number.isFinite(body.x + body.ground + body.up)).toBe(true);
           expect(body.up).toBeGreaterThanOrEqual(0);
@@ -76,18 +86,46 @@ describe('a whole match on the stage', () => {
       }
       prev = cur;
     }
-  });
+  };
+  // Seed 4 has passes tipped by a man who can't get to them.
+  beforeAll(() => [7, 4].forEach(follow));
 
   /** How far the ball moves on screen between two frames running, where `when` holds. */
   const jumps = (when: (a: Shown, b: Shown) => boolean): number[] => {
     const out: number[] = [];
-    for (let i = 1; i < shown.length; i++) if (when(shown[i - 1]!, shown[i]!)) out.push(Math.hypot(shown[i]!.x - shown[i - 1]!.x, shown[i]!.y - shown[i - 1]!.y));
+    for (let i = 1; i < shown.length; i++) if (shown[i]!.tick >= shown[i - 1]!.tick && when(shown[i - 1]!, shown[i]!)) out.push(Math.hypot(shown[i]!.x - shown[i - 1]!.x, shown[i]!.y - shown[i - 1]!.y));
     return out;
   };
   const mean = (a: number[]): number => a.reduce((n, v) => n + v, 0) / a.length;
 
   it('a body is drawn where he stands, unless he is on his way to the ring', () => {
     expect(sideways).toBeLessThan(1e-6);
+  });
+
+  it('a ball in the air never jumps: not as it is let go, tipped, comes off the rim or lands, nor when a man turns under it', () => {
+    const free = jumps((a, b) => a.by < 0 && b.by < 0 && a.kind !== 'held' && b.kind !== 'held');
+    expect(free.length).toBeGreaterThan(5000);
+    expect(Math.max(...free)).toBeLessThan(16);
+    const letGo = jumps((a, b) => a.by >= 0 && !a.loose && b.by < 0 && b.kind !== 'held');
+    expect(letGo.length).toBeGreaterThan(100);
+    expect(Math.max(...letGo)).toBeLessThan(14);
+  });
+
+  it('a tipped pass its man can\'t reach goes to the floor where the sim has it, not to him and back', () => {
+    const missed = jumps((a, b) => a.short > HOOPS.loose.reach && b.kind === 'loose');
+    expect(missed.length).toBeGreaterThan(0);
+    expect(Math.max(...missed)).toBeLessThan(8);
+  });
+
+  it('a rebounder who has it keeps it until the sim gives it to him', () => {
+    let taken = 0;
+    for (let i = 1; i < shown.length; i++) {
+      const [a, b] = [shown[i - 1]!, shown[i]!];
+      if (a.anim !== 'rebound' || a.loose || a.kind !== 'loose') continue;
+      taken++;
+      expect(b.by, `tick ${b.tick}`).toBe(a.by);
+    }
+    expect(taken).toBeGreaterThan(200);
   });
 
   it('a pass leaves the passer\'s hands: no gap between the ball he holds and the ball in flight', () => {
@@ -97,10 +135,11 @@ describe('a whole match on the stage', () => {
   });
 
   it('and is caught: the ball in flight ends in the hands that take it', () => {
-    const caught = jumps((a, b) => a.kind === 'pass' && a.by < 0 && b.anim === 'hold' && !b.loose && a.views[b.by] === b.views[b.by]);
-    // (Not counting the ones who turn to the hoop as they take it.)
-    expect(caught.length).toBeGreaterThan(20);
-    expect(mean(caught)).toBeLessThan(5);
+    // Most turn to the hoop as they take it; the ball is on its way to where their hands will be.
+    const caught = jumps((a, b) => a.kind === 'pass' && a.by < 0 && b.anim === 'hold' && !b.loose);
+    expect(caught.length).toBeGreaterThan(100);
+    expect(mean(caught)).toBeLessThan(6.5);
+    expect(Math.max(...caught)).toBeLessThan(20);
   });
 
   it('a shot leaves the hands over his head, at the top of his jump', () => {
@@ -114,7 +153,7 @@ describe('a whole match on the stage', () => {
   it('a rebound is taken out of the air', () => {
     const taken = jumps((a, b) => a.kind === 'loose' && a.by < 0 && b.anim === 'rebound' && b.kind === 'loose');
     expect(taken.length).toBeGreaterThan(10);
-    expect(mean(taken)).toBeLessThan(8);
+    expect(Math.max(...taken)).toBeLessThan(12);
   });
 
   it('a dribble moves smoothly between turns', () => {
@@ -157,7 +196,6 @@ describe('the stage only watches', () => {
         // The strides so far and the side he last turned to are his own history; a seek keeps them.
         st.bodies.forEach((x) => {
           x.motion.cycle = 0.4;
-          x.motion.moving = false;
           x.facing = { view: 'front', left: false };
         });
         Object.assign(st.moments, readMoments(history, shots[k]!.tick, emptyMoments()));
@@ -167,5 +205,40 @@ describe('the stage only watches', () => {
       expect(b.bodies.map((x) => [x.picture, x.x, x.ground, x.up])).toEqual(a.bodies.map((x) => [x.picture, x.x, x.ground, x.up]));
     }
     expect(shots).toEqual(copy);
+  });
+
+  it('played to the end, the winners celebrate, though the play stops part of the way to the last tick', () => {
+    const t = labSides('red', 'blue');
+    const runner = new Runner<HoopsSnapshot>((seed) => new HoopsSim(t.home, t.away, seed), 7);
+    const stage = stageFor(runner.cur);
+    runner.play();
+    runner.setSpeed(4);
+    for (let i = 0; i < 100_000 && !runner.cur.finished; i++) runner.update(16.7);
+    const { cur } = runner;
+    expect(cur.finished).toBe(true);
+    expect(cur.score.home).not.toBe(cur.score.away);
+    readMoments(runner.history, cur.tick, stage.moments);
+    runner.update(16.7);
+    stage.update(runner.prev, cur, runner.alpha, 1 / 60, false);
+    const won = cur.score.home > cur.score.away ? 'home' : 'away';
+    cur.players.forEach((p, i) => expect(stage.bodies[i]!.picture.anim === 'celebrate').toBe(p.side === won));
+  });
+
+  it('stepped through a tick at a time, a shooter still winds up', () => {
+    const t = labSides('red', 'blue');
+    const sim = new HoopsSim(t.home, t.away, 1);
+    let prev = sim.snapshot();
+    const stage = stageFor(prev);
+    const wound: number[] = [];
+    while (!sim.finished && wound.length < 7) {
+      sim.step();
+      const cur = structuredClone(sim.snapshot());
+      stage.update(prev, cur, 1, 0, true);
+      if (cur.phase === 'shot' && cur.ball.kind === 'held') wound.push(stage.bodies[cur.ball.by]!.picture.frame);
+      prev = cur;
+    }
+    expect(wound[0]).toBe(0);
+    expect(wound[6]).toBeGreaterThan(1);
+    expect(wound).toEqual([...wound].sort((a, b) => a - b));
   });
 });

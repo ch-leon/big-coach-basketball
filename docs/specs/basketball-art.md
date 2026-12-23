@@ -27,15 +27,18 @@ is touched), painted in code into pixel buffers, as the rest of the game's art i
   the screen they stand on the floor.
 - **Crisp at any devicePixelRatio.** One art pixel is a whole number of canvas pixels
   (`layout.zoom`, the camera's), images sit on the canvas pixel grid, and the game
-  samples textures nearest (`pixelArt`). On a 3× iPhone the canvas runs at 1.5 and an art
+  samples textures nearest (`pixelArt`). The players and the ball are finer, two painted
+  pixels to an art pixel like the rugby match's, so at an odd zoom theirs are a pixel and a
+  half each and sample a little unevenly. On a 3× iPhone the canvas runs at 1.5 and an art
   pixel is two or three canvas pixels.
 - **Painted once.** The floor, the hoops and the crowd are one painting for every layout, as
   only the camera depends on the viewport. They are repainted when a Flag's knobs change the
   court. A player's frame is painted the first time it is shown and kept across restarts, in
   a bounded store; each player has one small texture, written only when his frame changes.
 - **Read, never written.** `anim.ts` reads the snapshot and the event history; it never
-  touches the match or its dice. The same snapshot gives the same picture, after a seek
-  too.
+  touches the match or its dice. The same snapshot gives the same picture after a seek
+  too, but for what is a player's own history: which foot is forward and the side he last
+  turned to.
 
 ## The rugby match's players in basketball kit (`art/hooper/`)
 
@@ -90,12 +93,16 @@ gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in i
   off his shadow, which shrinks.
 - **Hand to hand.** The sim flies the ball from chest height to chest height. In the picture
   a pass is drawn in first, then leaves the passer's fingers and ends in the catcher's
-  hands, arriving on the sim's tick. A shot leaves over the head at the top of the jump.
+  hands, arriving on the sim's tick. Where its path is cut (tipped, off the rim, a man
+  turning under it) the gap closes over a few frames instead of jumping. A shot leaves over the head at the top of the jump.
 - **Dunk.** A made shot at the rim by a big man, or by anyone on a break. He keeps the ball
   all the way up and is carried to the ring, so his hand is on it when the sim scores. A
   shot that will miss is a layup.
+- **Gathering.** Layup or jump shot is settled as he gathers, from where his run will have
+  taken him by the release (`gathersAtRim`), so he rarely changes his mind on the way up.
 - **Rebound.** A man under the miss goes up, takes it out of the air and brings it down while
-  the sim's ball is still falling to him. One further off runs to it.
+  the sim's ball is still falling to him, and keeps it. One further off, or late, runs to it
+  and picks it up.
 - **At a rim** the ball is drawn between the back of the ring and the front, so a make goes
   through the net.
 - **The knobs of the picture** are `ANIM` in `anim.ts`. None of them is a match knob: nothing

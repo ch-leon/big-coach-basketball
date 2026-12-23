@@ -21,6 +21,7 @@ import {
   emptyMoments,
   faceToward,
   netFrame,
+  gathersAtRim,
   newPick,
   passShown,
   passWind,
@@ -46,7 +47,7 @@ function base(): HoopsSnapshot {
   }
 }
 
-const still = (): Motion => ({ speed: 0, cycle: 0, gather: -1, lift: 0, moving: false });
+const still = (): Motion => ({ speed: 0, cycle: 0, gather: -1, atRim: false, boarding: false, lift: 0, moving: false });
 const pick = (i: number, s: HoopsSnapshot, opts: { time?: number; motion?: Partial<Motion>; moments?: Moments } = {}): AnimPick =>
   pickAnim(i, { ...still(), ...opts.motion }, { snap: s, time: opts.time ?? s.tick, moments: opts.moments ?? emptyMoments() }, newPick());
 
@@ -125,8 +126,8 @@ describe('pickAnim: one state at a time', () => {
     clearAround(s, 0);
     standOff(s, 0, 0.8);
     s.ball = { kind: 'held', by: 0, dribbling: false };
-    expect(pick(0, s, { motion: { gather: 0.01 } })).toMatchObject({ anim: 'layup', frame: 0, ball: true });
-    expect(pick(0, s, { motion: { gather: ANIM.gather } })).toMatchObject({ anim: 'layup', frame: 4, ball: true });
+    expect(pick(0, s, { motion: { gather: 0.01, atRim: true } })).toMatchObject({ anim: 'layup', frame: 0, ball: true });
+    expect(pick(0, s, { motion: { gather: ANIM.gather, atRim: true } })).toMatchObject({ anim: 'layup', frame: 4, ball: true });
     // A guard's made layup in the half court is a layup; on a break he dunks it.
     s.ball = at(0, true);
     const finish = pick(0, s, { time: s.tick + 0.1 * T });
@@ -139,7 +140,7 @@ describe('pickAnim: one state at a time', () => {
     standOff(s, 4, 0.8);
     expect(s.players[4]!.pos).toBe('C');
     s.ball = { kind: 'held', by: 4, dribbling: false };
-    expect(pick(4, s, { motion: { gather: 0.01 } })).toMatchObject({ anim: 'dunk', frame: 0, ball: true });
+    expect(pick(4, s, { motion: { gather: 0.01, atRim: true } })).toMatchObject({ anim: 'dunk', frame: 0, ball: true });
     s.ball = at(4, false);
     expect(pick(4, s)).toMatchObject({ anim: 'layup', frame: 4, ball: true });
     expect(pick(4, s, { time: s.tick + 0.1 * T })).toMatchObject({ anim: 'layup', frame: 5, ball: false });
@@ -207,13 +208,15 @@ describe('pickAnim: one state at a time', () => {
     const p = s.players[9]!;
     s.phase = 'rebound';
     s.ball = { kind: 'loose', from: p.at, to: { x: p.at.x + 0.5, y: p.at.y }, t0: s.tick, ticks: 14, fromLift: 3.05, chaser: 9 };
-    expect(pick(9, s, { time: s.tick + 1 })).toMatchObject({ anim: 'rebound', frame: 0, ball: false, lift: 0 });
-    const top = pick(9, s, { time: s.tick + 6.4 });
+    expect(pick(9, s, { time: s.tick + 1, motion: { boarding: true } })).toMatchObject({ anim: 'rebound', frame: 0, ball: false, lift: 0 });
+    const top = pick(9, s, { time: s.tick + 6.4, motion: { boarding: true } });
     expect(top).toMatchObject({ anim: 'rebound', frame: 3, ball: true });
     expect(top.lift).toBeCloseTo(ANIM.rebound, 1);
-    const down = pick(9, s, { time: s.tick + 13.5 });
+    const down = pick(9, s, { time: s.tick + 13.5, motion: { boarding: true } });
     expect(down).toMatchObject({ anim: 'rebound', frame: 6, ball: true });
     expect(down.lift).toBeCloseTo(0);
+    // Short of the sim's reach when it lands, he still has it: it will be his.
+    expect(pick(9, s, { time: s.tick + 17, motion: { boarding: true } })).toMatchObject({ anim: 'rebound', frame: 6, ball: true });
     // The sim gives it to him: he is still crouched over it.
     const m = emptyMoments();
     m.reboundTick = s.tick + 14;
@@ -325,6 +328,18 @@ describe('moments, the ball, facing, the net, the rim and the crowd', () => {
     expect(readMoments(history, make.tick - 1, emptyMoments()).makeTick).toBe(-Infinity);
     // Long after, it has gone out of the window.
     expect(readMoments(history, make.tick + 10_000, emptyMoments()).makeTick).toBe(-Infinity);
+  });
+
+  it('a man running in gathers for the layup he will take, not the jump shot from where he starts', () => {
+    const s = base();
+    const p = s.players[0]!;
+    const hoop = hoopOf(p.side);
+    p.at = { x: hoop.x - 2.2, y: hoop.y };
+    p.heading = { x: 1, y: 0 };
+    expect(gathersAtRim(p, 5)).toBe(true);
+    expect(gathersAtRim(p, 0)).toBe(false);
+    p.heading = { x: -1, y: 0 };
+    expect(gathersAtRim(p, 5)).toBe(false);
   });
 
   it('feet keep pace with the floor, and a bounce goes with a stride', () => {

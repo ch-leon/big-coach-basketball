@@ -25,9 +25,9 @@ export function ramp(c: number): Ramp {
 }
 
 /** The two sides' kits. Home is red with gold trim, away deep blue with white: far apart in hue and in lightness. */
-export const KIT_BASE: Readonly<Record<Side, { jersey: number; trim: number; shorts: number; number: number }>> = {
-  home: { jersey: 0xc62828, trim: 0xffc83d, shorts: 0xb02222, number: CHALK },
-  away: { jersey: 0x1e4fa8, trim: 0xf4f6ff, shorts: 0x1a4594, number: CHALK },
+export const KIT_BASE: Readonly<Record<Side, { jersey: number; trim: number; shorts: number }>> = {
+  home: { jersey: 0xc62828, trim: 0xffc83d, shorts: 0xb02222 },
+  away: { jersey: 0x1e4fa8, trim: 0xf4f6ff, shorts: 0x1a4594 },
 };
 
 /** FNV-1a: the same string, the same number, everywhere. */
