@@ -6,7 +6,7 @@ import type { Vec } from '../../core/vec';
 import { otherSide, type Side } from '../court';
 import { emit, giveBall, tag, type HoopsPlayer, type HoopsState } from '../state';
 import type { TurnoverKind } from '../snapshot';
-import { callFoul } from './foul';
+import { callFoul, callOut } from './foul';
 import { liveChange, whistle } from './possession';
 
 const LOST_WORDS: Readonly<Record<TurnoverKind, string>> = {
@@ -39,6 +39,7 @@ export function thrownAway(st: HoopsState, passer: HoopsPlayer, to: Side, at: Ve
 export function charge(st: HoopsState, p: HoopsPlayer, d: HoopsPlayer): void {
   callFoul(st, p, d, 'charge', 0);
   lost(st, p, 'charge');
+  callOut(st, p);
   whistle(st, d.side, p.body.pos);
 }
 

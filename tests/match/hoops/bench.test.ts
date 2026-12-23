@@ -281,6 +281,24 @@ describe('what the coach is shown (§10)', () => {
     expect(popupFor({ ...e, kind: 'foul-out' }, s.players)!.text).toMatch(/^FOULED OUT! #/);
   });
 
+  it('FOULED OUT! is what is left over him once the tick is drawn, on a charge too: the scene keeps the newest pop-up a man', () => {
+    const kinds = new Set<string>();
+    // Seed 49 has a man out on a charge, 82 one out on a foul in defence.
+    for (const seed of [49, 82]) {
+      const sim = new HoopsSim(RED, BLUE, seed);
+      while (!sim.finished) {
+        sim.step();
+        const out = sim.state.events.find((e) => e.kind === 'foul-out');
+        if (!out) continue;
+        kinds.add(sim.state.events.find((e) => e.kind === 'foul')!.detail === 'charge' ? 'charge' : 'defence');
+        const s = sim.snapshot();
+        const over = s.events.map((e) => popupFor(e, s.players)).filter((p) => p?.player === out.player);
+        expect(over[over.length - 1]!.text).toMatch(/^FOULED OUT!/);
+      }
+    }
+    expect([...kinds].sort()).toEqual(['charge', 'defence']);
+  });
+
   it('the scoreboard has a bar for each man on the floor: his legs, and a mark in foul trouble', () => {
     const { snaps } = games[0]!;
     const b = boardModel(snaps[0]!);

@@ -31,7 +31,13 @@ export function callFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind:
     personal: man.fouls,
     team: st.teamFouls[by.side],
   });
-  if (man.fouls === Math.round(HOOPS.foul.out)) emit(st, 'foul-out', by.side, `${tag(by)} has fouled out`, { player: by.id });
+  // A charge is a turnover too, and says this after it (turnover.ts).
+  if (kind !== 'charge') callOut(st, by);
+}
+
+/** Say so if that foul was `by`'s last. It is the last word over him on the tick: the scene keeps the newest. */
+export function callOut(st: HoopsState, by: HoopsPlayer): void {
+  if (by.man.fouls === Math.round(HOOPS.foul.out)) emit(st, 'foul-out', by.side, `${tag(by)} has fouled out`, { player: by.id });
 }
 
 /** A foul by a defender on `on`, who has the ball and is not shooting. */

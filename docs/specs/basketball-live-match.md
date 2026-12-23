@@ -368,8 +368,9 @@ timeout.
 rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. A side makes at
 most two planned changes on one whistle. A blowout is 13 or more with a minute left, and both benches
 finish it; in any closer last minute the starters come back. One foul short of out, a player plays it
-safe and fouls 40% less often. The man coming off runs to the scorer's table, the new man takes his
-place there, and play waits for him. No change uses a dice roll. The coach's own changes at a break
+safe: he fouls a shot, a drive or on a reach 40% less often. The man coming off runs to the scorer's table, the new man takes his
+place there, and play waits for him. No change uses a dice roll. If a side ever has fewer than
+five men who have not fouled out, a man who has plays on. The coach's own changes at a break
 come with M7.
 
 ## 7. Set plays
