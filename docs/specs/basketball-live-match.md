@@ -284,8 +284,8 @@ defender between his man and the hoop has boxed out). One roll picks the winner.
 - **Reach on the ball.** Wins it 6%, misses 79%, fouls 15%. Defenders reach rarely;
   Hoops IQ picks the moment.
 - **Jump a passing lane.** Wins it 18%; otherwise his man is open.
-- **Rim protection.** At the rim the best rim protector within 2 m contests the shot, not the
-  nearest man. Inside short range each point of his Interior defence from 60 takes 0.4 off the make.
+- **Rim protection.** At the rim the man within 2 m who leaves the shooter the least chance contests the
+  shot: the best rim protector, unless somebody else is all over him. Inside short range each point of his Interior defence from 60 takes 0.4 off the make.
 - **Block.** A contested shot that is not fouled is blocked 12% of the time at the rim, 6% from short
   range and 1% beyond, moved by his Interior defence and height against the shooter's skill. The ball
   goes loose where it is knocked; the defence recovers 60%. It never reached the rim, so the shot
