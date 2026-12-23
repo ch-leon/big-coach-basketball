@@ -103,7 +103,7 @@ export function stepRebound(st: HoopsState): void {
     // Too long getting there: a team-mate who is there takes it.
     const since = st.tick - b.t0 - b.ticks;
     const mate = nearest(sideOf(st, winner.side), b.to)!;
-    if (since < ticks(r.gatherBy) || (mate.d > r.reach && since < 3 * ticks(r.gatherBy))) return;
+    if (since < ticks(r.gatherBy) || (mate.d > r.reach && since < ticks(r.giveUp))) return;
     winner = mate.p;
   }
   giveBall(st, winner);

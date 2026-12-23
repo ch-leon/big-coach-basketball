@@ -268,6 +268,8 @@ export const HOOPS = {
   subs: { fromHalf: 2.4, apart: 1.1, out: 0.7, reach: 0.8, by: 6 },
   /** The drive (§5.2). Outcome shares, %. */
   drive: {
+    /** No drive with less than this on the clock, s: it takes that long to come to anything. */
+    leaves: 2.2,
     blowBy: 22,
     contained: 53,
     pullUp: 10,
@@ -438,6 +440,8 @@ export const HOOPS = {
     /** The winner gathers within this reach. If he has not got there `gatherBy` seconds after it lands, a team-mate who has takes it. */
     reach: 1,
     gatherBy: 1.5,
+    /** Nobody of his side there after this long, s: the nearest of them has it anyway. */
+    giveUp: 4.5,
     /** A defender boxing out stands this far from his man, toward the hoop. */
     boxOut: 0.7,
     /** Crashers head for a point this far from the hoop, on their own side of it. */
@@ -482,7 +486,7 @@ export const HOOPS = {
     holdBehind: 2,
     /** Ahead in the last this-many seconds of the match they run the shot clock down to `leadShot`. */
     leadFrom: 45,
-    leadShot: 4,
+    leadShot: 6,
     /** Holding it, he looks up this often. */
     look: 1,
     /** Behind in the last this-many seconds they take the first good shot, and bring it up at this pace. */
@@ -512,7 +516,7 @@ export const HOOPS = {
     /** The reference. */
     balanced: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0 },
     /** Drive and pass out for threes. */
-    perimeter: { rim: 0.9, short: 0.7, mid: 0.7, three: 1.8, drive: 1, post: 0.4, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: -2 },
+    perimeter: { rim: 0.9, short: 0.7, mid: 0.7, three: 1.55, drive: 1, post: 0.4, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: -2 },
     /** Runs every rebound and shoots early. */
     gun: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 0.6, cut: 1, caught: 0, passes: 0, early: 1.6, push: 10, boards: 60, pace: 1.25, loose: 3.5, glass: 0 },
     /** Passes, cuts and screens until somebody is free. */
@@ -532,9 +536,9 @@ export const HOOPS = {
     /** Each has a man. */
     man: { onBall: 1, offBall: 1, sag: 1, zone: 0, drive: 0, help: 0, caught: 0, pass: 0, read: 0, shift: 0, inside: 0, post: 0, flat: 0, glass: 0, over: 50, under: 20, switch: 20, hedge: 10, reads: 1, reach: 1, pickUp: 3, trap: 0, beaten: 0, legs: 1 },
     /** Packs the key: two up top, three across the back. */
-    zone: { onBall: 1.1, offBall: 1, sag: 1, zone: 0.6, drive: 12, help: 20, caught: -15, pass: 0, read: 0, shift: 1.5, inside: 5, post: 25, flat: 30, glass: 2, over: 0, under: 100, switch: 0, hedge: 0, reads: 0, reach: 0.7, pickUp: 3, trap: 0, beaten: 0, legs: 0.85 },
+    zone: { onBall: 1, offBall: 1, sag: 1, zone: 0.5, drive: 12, help: 20, caught: -15, pass: 0, read: 0, shift: 1.5, inside: 4, post: 25, flat: 30, glass: 1.5, over: 0, under: 100, switch: 0, hedge: 0, reads: 0, reach: 0.7, pickUp: 3, trap: 0, beaten: 0, legs: 0.85 },
     /** Picks up the whole floor. */
-    press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: 0, inside: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 25, legs: 1.2 },
+    press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: 0, inside: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 27, legs: 1.2 },
   },
   /** The zone's five places, m from the baseline and across, by position; it slides across by this share of how far the ball is from the middle. */
   zoneSpots: {

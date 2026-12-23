@@ -4,7 +4,7 @@
 // alone: no rolls.
 import { lastPeriod } from './clock';
 import type { Zone } from './court';
-import { otherSide } from './court';
+import { otherSide, zonePoints } from './court';
 import { HOOPS } from './knobs';
 import { ticks, type HoopsState } from './state';
 
@@ -32,7 +32,7 @@ export const hurries = (st: HoopsState): boolean => late(st, HOOPS.endgame.hurry
 /** What the state of the match does to the offence's taste for a shot from `zone`. */
 export function lateTaste(st: HoopsState, zone: Zone): number {
   const e = HOOPS.endgame;
-  if (!late(st, e.threeFrom) || margin(st) > -3) return 1;
+  if (!late(st, e.threeFrom) || margin(st) > -zonePoints('three')) return 1;
   return zone === 'three' || zone === 'corner' || zone === 'heave' ? e.three : e.two;
 }
 

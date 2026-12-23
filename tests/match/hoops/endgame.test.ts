@@ -90,6 +90,11 @@ describe('whole matches', () => {
     expect(n).toBeGreaterThan(0);
   });
 
+  it('a side sitting on a lead rarely lets the shot clock beat it', () => {
+    const lost = all.flatMap((r) => r.events).filter((e) => e.kind === 'turnover' && e.detail === 'shot-clock' && e.quarter! >= HOOPS.match.quarters);
+    expect(lost.length / N).toBeLessThan(0.1);
+  });
+
   it('with overtime off, a level match is a tie as it was', () => {
     const undo = applyHoops({ 'clock.overtime': 0 });
     try {

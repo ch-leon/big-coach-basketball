@@ -159,7 +159,7 @@ describe('a whole match', () => {
         left = game;
       };
       c.seek(1e6);
-      expect(zero).toHaveLength(4);
+      expect(zero).toHaveLength(c.runner.cur.periods.home.length);
       onTheTick(lab.named('buzzer'), zero);
     }
   });

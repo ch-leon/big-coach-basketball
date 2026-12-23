@@ -72,6 +72,8 @@ export interface DriveState {
 /** This set's screen: who sets it, and, once it is used, what the defence did. A set has one at most. */
 export interface ScreenState {
   by: number;
+  /** The man it is for. */
+  user: number;
   start: number;
   choice: ScreenChoice | null;
   /** The screened man is going under it, or the screener's man is out at the ball, until this tick. */

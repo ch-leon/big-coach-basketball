@@ -344,6 +344,7 @@ rim protector, unless somebody else is all over him.
 
 | Knob | Value | Effect |
 |---|---|---|
+| `drive.leaves` | 2.2 | No drive with less than this on the clock, s: it takes that long to come to anything. |
 | `drive.blowBy` | 22 | Blow-by share at 60 v 60, %. |
 | `drive.contained` | 53 | Contained. |
 | `drive.pullUp` | 10 | Pull-up jumper off the dribble. |
@@ -528,6 +529,7 @@ runner on a break. The man who catches it at the rim shoots on that tick.
 | `rebound.caromTime` | 0.7 | Seconds from the rim to the floor. |
 | `rebound.reach` | 1 | The winner gathers it within this reach of where it lands … |
 | `rebound.gatherBy` | 1.5 | … and if he has not got there this long after it lands, s, a team-mate who has takes it. |
+| `rebound.giveUp` | 4.5 | Nobody of his side there after this long, s: the nearest of them has it anyway. |
 | `rebound.boxOut` | 0.7 | A defender boxing out stands this far from his man, hoop side. |
 | `rebound.crashAt` | 1.8 | Crashers head for a point this far from the hoop. |
 | `rebound.inBounds` | 0.3 | A carom never lands nearer a line than this. |
@@ -746,7 +748,7 @@ Interior defence.
 | `endgame.lastShot` | 5 | … until this long is left, s … |
 | `endgame.holdBehind` | 2 | … unless it is the end of the match and they are more than this far behind. |
 | `endgame.leadFrom` | 45 | Ahead in the last this-many seconds of the match, they run the shot clock down … |
-| `endgame.leadShot` | 4 | … to this, s. With less on the game clock than the shot clock they do not shoot at all. |
+| `endgame.leadShot` | 6 | … to this, s. With less on the game clock than the shot clock they do not shoot at all. |
 | `endgame.look` | 1 | Holding it, the handler looks up this often, s (his man may reach each time). |
 | `endgame.hurryFrom` | 45 | Behind in the last this-many seconds, they take the first good shot … |
 | `endgame.hurryPace` | 0.9 | … and bring the ball up at this share of top speed. |
