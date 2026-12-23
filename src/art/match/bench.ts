@@ -5,7 +5,7 @@
 import { PixelBuffer, mix, shade } from '../pixel';
 import { OUTLINE, buildKit, colorDistance, type Kit } from './kit';
 import { kitContrast } from './kitClash';
-import { CENTRE, FOOT, HEIGHT, PAINT_H, WIDTH, appearanceFor, drawPrototypePlayer, stand, type Appearance, type ArmPose, type Facing } from '../prototype/player';
+import { CENTRE, FOOT, HEIGHT, PAINT_H, WIDTH, drawPrototypePlayer, plainAppearance, stand, type Appearance, type ArmPose, type Facing } from '../prototype/player';
 import { body, contactPainter } from '../prototype/tackle';
 import { tiltedHead } from '../prototype/contact';
 import { bentContactArm } from './limbs';
@@ -43,7 +43,7 @@ export function refereeKit(...worn: readonly Kit[]): Kit {
 
 /** The referee: an ordinary man (no number), the same one every match. */
 export function refereeLook(): Appearance {
-  return { ...appearanceFor('match-referee'), head: 'short', build: 'athletic', stature: 0, tape: false, boots: 0x1b1d22 };
+  return { ...plainAppearance('match-referee'), head: 'short', build: 'athletic', stature: 0, tape: false, boots: 0x1b1d22 };
 }
 
 /** Lift, circle the forearm around the high elbow, then lower it. */

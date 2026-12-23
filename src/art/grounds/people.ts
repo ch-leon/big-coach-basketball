@@ -10,6 +10,7 @@ import {
 import { managerHead } from './manager';
 import type { HeadLook } from '../prototype/head';
 import { cutOf, type FaceDetails } from '../prototype/details';
+import type { Flair } from '../prototype/flair';
 import { groundsHead } from './playerHead';
 
 export type PersonKind = Exclude<FigureLook['role'], 'manager'>;
@@ -17,7 +18,7 @@ export type PersonKind = Exclude<FigureLook['role'], 'manager'>;
 export interface PersonLook extends FigureLook {
   role: PersonKind;
   hair: number;
-  player?: Omit<HeadLook, 'skin' | 'hair'> & FaceDetails & NonNullable<FigureLook['player']>;
+  player?: Omit<HeadLook, 'skin' | 'hair'> & FaceDetails & { flair?: Flair } & NonNullable<FigureLook['player']>;
 }
 
 /** One standing frame, four walk frames, a blink and one working gesture. */
@@ -35,7 +36,7 @@ export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook 
   if (role === 'player') {
     const {
       skin, hair, hairTie, head, beard, jaw, facialHair, features, headwear, boots,
-      cut, eyes, iris, nose, mark, whiskers, capPanel, capAccent, capHair, bandStripe,
+      cut, eyes, iris, nose, mark, whiskers, capPanel, capAccent, capHair, bandStripe, flair,
     } = appearanceFor(key);
     return {
       role, skin, hair,
@@ -51,7 +52,7 @@ export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook 
         ...(cut ? { cut } : {}), ...(eyes ? { eyes } : {}), ...(iris ? { iris } : {}), ...(nose ? { nose } : {}),
         ...(mark ? { mark } : {}), ...(whiskers ? { whiskers } : {}), ...(capPanel ? { capPanel } : {}),
         ...(capAccent === undefined ? {} : { capAccent }), ...(capHair ? { capHair } : {}),
-        ...(bandStripe ? { bandStripe } : {}),
+        ...(bandStripe ? { bandStripe } : {}), ...(flair ? { flair } : {}),
         pattern: kit.pattern, sock: kit.sock, sockHoop: kit.sockHoop,
       },
     };
@@ -94,13 +95,14 @@ export function personKey(look: PersonLook): string {
     p.hairTie === undefined ? 'none' : h(p.hairTie), p.headwear?.kind ?? 'bare',
     p.headwear ? h(p.headwear.color) : 'none', p.headwear?.kind === 'cap' ? 'plain' : cutOf(p) ?? 'plain', p.whiskers ?? 'full',
     p.headwear?.kind === 'cap' ? p.capHair ?? 'tucked' : 'tucked', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
+    p.flair ? Object.values(p.flair).flat().join('+') : 'plain',
   ] : [])].join('-');
 }
 
 export function personHead(look: PersonLook, front: boolean, blink: boolean): PixelBuffer {
   if (look.role === 'coach') return managerHead(front, blink, look.skin);
   const { skin, hair } = look;
-  if (look.player) return groundsHead({ ...look.player, skin, hair }, front, blink);
+  if (look.player) return groundsHead({ ...look.player, skin, hair }, front, blink, undefined, { jersey: look.shirt, trim: look.trim });
   const cap = look.role === 'groundskeeper' ? 0x696b38 :
     look.supporter === 'cap' ? mix(look.trim, 0x344451, 0.3) : undefined;
   const head = look.role === 'physio' ? 'ponytail' : 'short';

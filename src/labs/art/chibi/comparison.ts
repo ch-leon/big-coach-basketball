@@ -1,7 +1,9 @@
-import { CENTRE, FOOT, WIDTH, HEIGHT } from '../../../art/prototype/player';
+import { appearanceFor, CENTRE, FOOT, WIDTH, HEIGHT } from '../../../art/prototype/player';
 import { noise2, PixelBuffer } from '../../../art/pixel';
 import { showBusts } from './bust';
+import { showLookbook } from './lookbook';
 import { CARRIERS, chibiCarry, releasedCarry, type Resolution } from './carry';
+import { STUDY_STRIPS } from './strips';
 
 type Texture = (buf: PixelBuffer) => HTMLCanvasElement;
 
@@ -61,11 +63,21 @@ export function setupComparison(root: HTMLElement, texture: Texture) {
       <summary>Compare squad and card portraits</summary>
       <p>Compare the existing 48 × 52 face and the 80 × 80 study in the same row and card slots. The pitch shows the 88 px carry at half scale. Look for the different jaws, mouths and ear tape in the first two rows.</p>
       <div class="bust-grid"></div>
+    </details>
+    <details class="busts lookbook">
+      <summary>Lookbook: hats, glasses, piercings and paint</summary>
+      <p>About eight players in ten wear one of these. The art key decides which.</p>
+      <div class="look-grid"></div>
     </details>`;
 
   const busts = root.querySelector<HTMLDetailsElement>('.busts')!;
   busts.ontoggle = () => {
     if (busts.open) showBusts(busts.querySelector<HTMLElement>('.bust-grid')!, texture);
+  };
+
+  const looks = root.querySelector<HTMLDetailsElement>('.lookbook')!;
+  looks.ontoggle = () => {
+    if (looks.open) showLookbook(looks.querySelector<HTMLElement>('.look-grid')!, appearanceFor('demo-978', 'prop'), STUDY_STRIPS[0]!.kit, texture);
   };
 
   root.style.setProperty('--centre', `${CENTRE}px`);

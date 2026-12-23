@@ -156,6 +156,8 @@ describe('face, hair and headwear details (#1616)', () => {
   describe('the grounds heads after the club grounds took the match head', () => {
     const head = (key: string, front: boolean, edit: (p: NonNullable<PersonLook['player']>) => void = () => {}) => {
       const look = personLook('player', key, kit);
+      // These check the haircut itself. Hats and earrings over it are checked in flair.test.ts.
+      delete look.player!.flair;
       edit(look.player!);
       return personHead(look, front, false);
     };
