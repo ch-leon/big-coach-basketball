@@ -13,6 +13,7 @@ import { holds, hurries, lateTaste, runsItOut } from '../endgame';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating } from '../sheets';
+import { attack, cover } from '../tactics';
 import { catchFlat, defenceOf, emit, holder, markOf, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { startPost, stepPost, wantsPost } from './post';
 import { callScreen, stepScreen, wantsScreen } from './screen';
@@ -74,11 +75,11 @@ function maybeCut(st: HoopsState): void {
   const h = holder(st);
   if (ph.kind !== 'half-court' || ph.cut || !h) return;
   const c = HOOPS.cut;
-  if (st.rng.next() * 100 >= c.chance) return;
+  if (st.rng.next() * 100 >= c.chance * attack(st).cut) return;
   const man = st.rng.pick(offenceOf(st).filter((p) => p.id !== h.id));
   const d = markOf(st, man);
   const edge = (man.sheet.stats.speed + man.sheet.stats.iq) / 2 - defenceNow(d);
-  if (st.rng.next() * 100 < c.caught + c.perPoint * edge) catchFlat(st, d, c.lag);
+  if (st.rng.next() * 100 < c.caught + attack(st).caught + cover(st).caught + c.perPoint * edge) catchFlat(st, d, c.lag);
   st.phase = { ...ph, cut: { id: man.id, there: null } };
 }
 
@@ -108,12 +109,13 @@ function meetAt(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer): Vec {
 
 // ── The handler's choice ─────────────────────────────────────────────────────
 
-const taste = (z: Zone): number => {
+const taste = (st: HoopsState, z: Zone): number => {
   const d = HOOPS.decide;
-  return z === 'rim' ? d.rim : z === 'short' ? d.short : z === 'mid' ? d.mid : d.three;
+  const a = attack(st);
+  return z === 'rim' ? d.rim * a.rim : z === 'short' ? d.short * a.short : z === 'mid' ? d.mid * a.mid : d.three * a.three;
 };
 /** What a shot is worth to the offence: its points, sharpened, times the taste for its zone. */
-const worth = (st: HoopsState, sit: ShotSituation): number => pow(scoreChance(sit) * zonePoints(sit.zone), HOOPS.decide.evPower) * taste(sit.zone) * lateTaste(st, sit.zone);
+const worth = (st: HoopsState, sit: ShotSituation): number => pow(scoreChance(sit) * zonePoints(sit.zone), HOOPS.decide.evPower) * taste(st, sit.zone) * lateTaste(st, sit.zone);
 
 /** The handler's choice: weights from what each option is worth now, then one roll. */
 function decide(st: HoopsState, h: HoopsPlayer): void {
@@ -129,8 +131,9 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
   }
   const own = shotSituationFor(st, h, h.body.pos, style, false);
   // Early in the set he passes up a jump shot for a better one, but never a layup.
+  const a = attack(st);
   const lead = h.slot === PG && !hurries(st) ? d.lead : 1;
-  const wShoot = (own.zone === 'rim' ? 1 : lead) * d.shoot * worth(st, own) * (st.passes < d.passesWanted && !ph.screen?.choice && own.zone !== 'rim' && !hurries(st) ? d.early : 1);
+  const wShoot = (own.zone === 'rim' ? 1 : lead) * d.shoot * worth(st, own) * (st.passes < d.passesWanted + a.passes && !ph.screen?.choice && own.zone !== 'rim' && !hurries(st) ? Math.min(1, d.early * a.early) : 1);
   const mates = offenceOf(st)
     .filter((p) => p.id !== h.id)
     .map((p) => {
@@ -138,7 +141,7 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
       return { p, at, w: worth(st, shotSituationFor(st, p, at, 'catch', false)) * passChance(passSituation(st, h, p, at)) };
     });
   const wPass = d.pass * Math.max(...mates.map((m) => m.w));
-  const wDrive = distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? lead * d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) * lateTaste(st, 'rim') : 0;
+  const wDrive = distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? lead * a.drive * d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) * lateTaste(st, 'rim') : 0;
   const wWait = ph.cut && ph.cut.there === null && ph.cut.id !== h.id ? HOOPS.cut.wait : 0;
   const wScreen = hurries(st) ? 0 : wantsScreen(st, h);
   const wPost = wantsPost(st, h) * lateTaste(st, 'short');
@@ -166,13 +169,13 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
 }
 
 /** His man may reach on the ball (§5.7). True when he has it away, or fouls. */
-function reached(st: HoopsState, h: HoopsPlayer): boolean {
+export function reached(st: HoopsState, h: HoopsPlayer): boolean {
   const s = HOOPS.steal;
   const d = markOf(st, h);
   if (st.tick < d.flatUntil || dist(d.body.pos, h.body.pos) > s.reachM) return false;
   // The smarter defender picks his moments; the tired one reaches instead of moving his feet.
   const tired = tiredness(d.man.legs);
-  if (st.rng.next() * 100 >= s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline) + HOOPS.tired.reachRate * tired) return false;
+  if (st.rng.next() * 100 >= (s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline) + HOOPS.tired.reachRate * tired) * cover(st).reach) return false;
   const got = reachContest(st.rng.next(), { defence: defenceNow(d), handling: h.sheet.stats.handling, tired, careful: onLast(d) });
   if (got === 'miss') return false;
   if (got === 'foul') floorFoul(st, d, h, 'reach');
@@ -188,9 +191,9 @@ function startDrive(st: HoopsState, h: HoopsPlayer, step = 0): void {
   if (ph.kind !== 'half-court') return;
   const dr = HOOPS.drive;
   const hoop = hoopOf(st.offence);
-  const outcome = handleContest(st.rng.next(), h.sheet.stats.handling)
+  const outcome = handleContest(st.rng.next(), h.sheet.stats.handling, attack(st).loose)
     ? ('handling' as const)
-    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats) + step, handling: h.sheet.stats.handling, defence: defenceNow(markOf(st, h)), careful: onLast(markOf(st, h)) });
+    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats) + step, handling: h.sheet.stats.handling, defence: defenceNow(markOf(st, h)) + cover(st).drive, careful: onLast(markOf(st, h)) });
   const target = outcome === 'blow-by' ? toward(hoop, h.body.pos, dr.layupAt) : toward(h.body.pos, hoop, Math.min(dr.containedStep, dist(h.body.pos, hoop) - dr.layupAt));
   st.drove = true;
   // The lane is his: a cutter on his way clears out.
@@ -241,7 +244,7 @@ function stepDrive(st: HoopsState, h: HoopsPlayer, drive: DriveState, ballAt: Ve
         // Does the nearest other defender leave his man to stop the ball? A Hoops IQ roll.
         const others = defenceOf(st).filter((p) => p.id !== onBall.id);
         const near = others.reduce((a, b) => (dist(a.body.pos, hoop) < dist(b.body.pos, hoop) ? a : b));
-        const pHelp = (dr.helpBase + dr.helpPerIq * (near.sheet.stats.iq - HOOPS.stat.baseline)) / 100;
+        const pHelp = (dr.helpBase + cover(st).help + dr.helpPerIq * (near.sheet.stats.iq - HOOPS.stat.baseline)) / 100;
         if (st.rng.next() < pHelp) st.phase = { ...ph, drive: { ...drive, helper: near.id } };
         return;
       }

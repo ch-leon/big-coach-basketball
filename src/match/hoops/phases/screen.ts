@@ -6,6 +6,7 @@ import { screenContest, type ScreenChoice } from '../contests';
 import { attackDir, distToHoop } from '../court';
 import { HOOPS } from '../knobs';
 import { send, toward } from '../positions';
+import { attack, cover } from '../tactics';
 import { attackHoop, catchFlat, emit, markOf, offenceOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 
 const WORDS: Readonly<Record<ScreenChoice, string>> = {
@@ -27,7 +28,7 @@ export function wantsScreen(st: HoopsState, h: HoopsPlayer): number {
   const s = HOOPS.screen;
   if (ph.kind !== 'half-court' || ph.screen || ph.cut || st.swap) return 0;
   if (Math.min(st.clock.shot, st.clock.game) < ticks(s.by + s.leaves) || distToHoop(h.body.pos, attackDir(st.offence)) < s.from) return 0;
-  return Math.max(0, s.weight);
+  return Math.max(0, s.weight * attack(st).screen);
 }
 
 export function callScreen(st: HoopsState, h: HoopsPlayer): void {
@@ -60,7 +61,7 @@ export function stepScreen(st: HoopsState, h: HoopsPlayer): ScreenChoice | null 
   send(by, spot, s.pace, 'screen');
   if (dist(by.body.pos, spot) > s.near && st.tick - sc.start < ticks(s.by)) return null;
 
-  const choice = screenContest(st.rng.next(), { shooting: h.sheet.stats.shooting, iq: d.sheet.stats.iq });
+  const choice = screenContest(st.rng.next(), { shooting: h.sheet.stats.shooting, iq: d.sheet.stats.iq }, cover(st));
   emit(st, 'screen', by.side, `${tag(by)} screens for ${tag(h)}, ${WORDS[choice]}`, { player: by.id, to: h.id, detail: choice });
   const big = markOf(st, by);
   const lasts = choice === 'under' ? s.underFor : choice === 'hedge' ? s.hedgeFor : 0;

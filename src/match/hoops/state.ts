@@ -11,6 +11,7 @@ import type { DriveOutcome, PostOutcome, ScreenChoice, ShotStyle } from './conte
 import { speedNow } from './fatigue';
 import { HOOPS } from './knobs';
 import { type HoopsPlayerSheet, type HoopsStats, type HoopsTeamSheet } from './sheets';
+import type { Plan } from './tactics';
 import type { HoopsBall, HoopsEvent, HoopsEventKind, Job, SubReason } from './snapshot';
 
 export interface HoopsPlayer {
@@ -151,6 +152,11 @@ export interface HoopsState {
   clock: Clocks;
   /** Two defenders who have swapped men on a screen (their places), until the ball changes hands. */
   swap: [number, number] | null;
+  /** What each side is running (§6). */
+  plan: Record<Side, Plan>;
+  /** The next time the press reaches at the ball in the back court, and whether this trip has got past it. */
+  pressAt: number;
+  pressed: boolean;
   /** Who won the tip: the other side opens the second quarter, and they alternate from there (§2). */
   tipWinner: Side;
   /** Possessions so far, both sides together. */

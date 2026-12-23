@@ -13,6 +13,7 @@ import { interiorNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
+import { cover } from '../tactics';
 import { defenceOf, emit, onLast, nearest, offenceOf, scoreLine, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { ballPlace } from '../ball';
 import { callFoul } from './foul';
@@ -71,6 +72,8 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     defender: near ? contesting(st, near.p, near.d) : null,
     style,
     ...(oop ? { oop } : {}),
+    // The zone packs the key; it has nobody back on a break.
+    plan: (zone === 'rim' || zone === 'short') && !st.fast ? -cover(st).inside : 0,
     late,
     tired: tiredness(p.man.legs),
   };

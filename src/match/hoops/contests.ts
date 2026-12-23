@@ -26,6 +26,8 @@ export interface ShotSituation {
   /** The nearest defender: how far, how tall, and whether he is set. Null when nobody is near. */
   defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean; interior?: number } | null;
   style: ShotStyle;
+  /** Points of make % for the defence's plan (§6.2). */
+  plan?: number;
   /** The finish of an alley-oop. */
   oop?: boolean;
   /** Late in the clock: under `shot.lateUnder` left, or forced by the possession cap. */
@@ -54,6 +56,7 @@ export function shotChance(sit: ShotSituation): number {
     p -= s.perSkill * ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
     if (inside(sit.zone)) p -= HOOPS.block.interior * ((sit.defender.interior ?? HOOPS.stat.baseline) - HOOPS.stat.baseline);
   }
+  p += sit.plan ?? 0;
   if (sit.style === 'post') p += HOOPS.post.bonus;
   if (sit.oop) p += HOOPS.lob.finish;
   if (sit.style === 'catch') p += s.catchBonus;
@@ -154,9 +157,9 @@ export function driveContest(roll: number, sit: DriveSituation): DriveOutcome {
 }
 
 /** One roll as a drive starts: does he lose it himself (travel, double dribble, off his foot)? */
-export function handleContest(roll: number, handling: number): boolean {
+export function handleContest(roll: number, handling: number, loose = 0): boolean {
   const h = HOOPS.handle;
-  return roll < clamp01(pct(h.error - h.perHandling * (handling - HOOPS.stat.baseline)));
+  return roll < clamp01(pct(h.error + loose - h.perHandling * (handling - HOOPS.stat.baseline)));
 }
 
 // ── The screen (§5.4) and the post-up (§5.5) ─────────────────────────────────
@@ -165,12 +168,12 @@ export function handleContest(roll: number, handling: number): boolean {
 export type ScreenChoice = 'over' | 'under' | 'switch' | 'hedge';
 
 /** One roll: what the defence does about a screen on a man guarding a shooter of `shooting`; `iq` is the screened man's. */
-export function screenContest(roll: number, sit: { shooting: number; iq: number }): ScreenChoice {
+export function screenContest(roll: number, sit: { shooting: number; iq: number }, plan: { over: number; under: number; switch: number; hedge: number; reads: number } = HOOPS.cover.man): ScreenChoice {
   const s = HOOPS.screen;
   // The smarter man does not go under a shooter.
-  const shift = sit.shooting < s.shooter ? 0 : Math.max(-s.iqMax, Math.min(s.iqMax, s.perIq * (sit.iq - HOOPS.stat.baseline)));
-  const under = Math.max(0, s.under - shift);
-  const shares: [ScreenChoice, number][] = [['over', s.over + s.under - under], ['under', under], ['switch', s.switch], ['hedge', s.hedge]];
+  const shift = !plan.reads || sit.shooting < s.shooter ? 0 : Math.max(-s.iqMax, Math.min(s.iqMax, s.perIq * (sit.iq - HOOPS.stat.baseline)));
+  const under = Math.max(0, plan.under - shift);
+  const shares: [ScreenChoice, number][] = [['over', plan.over + plan.under - under], ['under', under], ['switch', plan.switch], ['hedge', plan.hedge]];
   return pick(roll, shares);
 }
 
@@ -210,6 +213,8 @@ export interface PassSituation {
   clear?: boolean;
   /** Thrown up at the rim (§5.3): over the lane, and harder to throw. */
   lob?: boolean;
+  /** Points of % for the defence's plan (§6.2). */
+  plan?: number;
   /** An inbound or an outlet, which Man does not press. */
   backCourt?: boolean;
 }
@@ -222,7 +227,7 @@ export function passChance(sit: PassSituation): number {
   if (sit.lob) c -= HOOPS.lob.penalty;
   else if (sit.lane) c -= p.lanePenalty;
   if (sit.pressure) c -= p.pressurePenalty;
-  c += p.perPassing * (sit.passing - HOOPS.stat.baseline);
+  c += p.perPassing * (sit.passing - HOOPS.stat.baseline) + (sit.plan ?? 0);
   return clamp01(pct(c));
 }
 
@@ -323,8 +328,8 @@ export function offenceReboundShare(cands: readonly ReboundCandidate[]): number 
  * One roll picks the winner: first which side (the offence's share), then the man on
  * that side, weighted by his claim. Returns an index into `cands`.
  */
-export function reboundContest(roll: number, cands: readonly ReboundCandidate[]): number {
-  const share = offenceReboundShare(cands);
+export function reboundContest(roll: number, cands: readonly ReboundCandidate[], glass = 0): number {
+  const share = clamp01(offenceReboundShare(cands) + glass / 100);
   const off = roll < share;
   const u = off ? roll / Math.max(1e-9, share) : (roll - share) / Math.max(1e-9, 1 - share);
   const pool = cands.map((c, i) => ({ c, i })).filter((x) => x.c.offence === off);

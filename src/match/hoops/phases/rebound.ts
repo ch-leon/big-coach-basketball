@@ -10,6 +10,7 @@ import { sinCos } from '../exact';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, spotOf, toward } from '../positions';
 import { reboundingRating } from '../sheets';
+import { attack, cover } from '../tactics';
 import { defenceOf, emit, giveBall, markOf, nearest, offenceOf, sideOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { floorFoul } from './foul';
 import { enterHalfCourt } from './halfCourt';
@@ -55,7 +56,7 @@ export function startRebound(st: HoopsState, shotFrom: Vec): void {
   const hoop = hoopOf(st.offence);
   const landing = caromLanding(st, shotFrom);
   const men = candidates(st, landing);
-  const winner = st.players[reboundContest(st.rng.next(), men)]!;
+  const winner = st.players[reboundContest(st.rng.next(), men, attack(st).glass + cover(st).glass)]!;
   // Under a crowd the side that lost it may foul him (§5.8); the whistle goes when he has it.
   const fouled = reboundContested(men) && reboundFoul(st.rng.next());
   st.ball = { kind: 'loose', from: { ...hoop }, to: landing, t0: st.tick, ticks: ticks(r.caromTime), fromLift: HOOPS.court.rimHeight, chaser: winner.id };

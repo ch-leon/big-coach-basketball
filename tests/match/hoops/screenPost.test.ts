@@ -24,18 +24,18 @@ describe('the screen contest', () => {
 
   it('comes in the shares of §5.4', () => {
     const s = at(60, 60);
-    expect(s.over).toBeCloseTo(HOOPS.screen.over, 0);
-    expect(s.under).toBeCloseTo(HOOPS.screen.under, 0);
-    expect(s.switch).toBeCloseTo(HOOPS.screen.switch, 0);
-    expect(s.hedge).toBeCloseTo(HOOPS.screen.hedge, 0);
+    expect(s.over).toBeCloseTo(HOOPS.cover.man.over, 0);
+    expect(s.under).toBeCloseTo(HOOPS.cover.man.under, 0);
+    expect(s.switch).toBeCloseTo(HOOPS.cover.man.switch, 0);
+    expect(s.hedge).toBeCloseTo(HOOPS.cover.man.hedge, 0);
   });
 
   it('a smart man goes over against a shooter, not under; it makes no odds against one who cannot shoot', () => {
-    expect(at(65, 70).under).toBeCloseTo(HOOPS.screen.under - 10, 0);
-    expect(at(65, 70).over).toBeCloseTo(HOOPS.screen.over + 10, 0);
-    expect(at(65, 99).under).toBeCloseTo(HOOPS.screen.under - HOOPS.screen.iqMax, 0);
-    expect(at(65, 50).under).toBeGreaterThan(HOOPS.screen.under);
-    expect(at(55, 70).under).toBeCloseTo(HOOPS.screen.under, 0);
+    expect(at(65, 70).under).toBeCloseTo(HOOPS.cover.man.under - 10, 0);
+    expect(at(65, 70).over).toBeCloseTo(HOOPS.cover.man.over + 10, 0);
+    expect(at(65, 99).under).toBeCloseTo(HOOPS.cover.man.under - HOOPS.screen.iqMax, 0);
+    expect(at(65, 50).under).toBeGreaterThan(HOOPS.cover.man.under);
+    expect(at(55, 70).under).toBeCloseTo(HOOPS.cover.man.under, 0);
   });
 });
 

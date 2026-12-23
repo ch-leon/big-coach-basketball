@@ -8,6 +8,7 @@ import { interiorNow } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { postRating } from '../sheets';
+import { attack, cover } from '../tactics';
 import { attackHoop, defenceOf, emit, markOf, nearest, offenceOf, onLast, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { floorFoul } from './foul';
 import { launchPass } from './pass';
@@ -25,7 +26,7 @@ const WORDS: Readonly<Record<PostOutcome, string>> = {
 
 function edgeOf(st: HoopsState, h: HoopsPlayer): number {
   const d = markOf(st, h);
-  return postEdge({ post: postRating(h.sheet.stats), heightCm: h.sheet.heightCm, interior: interiorNow(d), defHeightCm: d.sheet.heightCm });
+  return postEdge({ post: postRating(h.sheet.stats), heightCm: h.sheet.heightCm, interior: interiorNow(d) + cover(st).post, defHeightCm: d.sheet.heightCm });
 }
 
 /** How much `h` wants to post his man up from here: more the better he matches up. */
@@ -33,7 +34,7 @@ export function wantsPost(st: HoopsState, h: HoopsPlayer): number {
   const p = HOOPS.post;
   const out = distToHoop(h.body.pos, attackDir(st.offence));
   if (out > p.from || out < HOOPS.zones.rim || Math.min(st.clock.shot, st.clock.game) < ticks(p.time + p.leaves)) return 0;
-  return Math.max(0, p.weight * (1 + (p.perPoint * edgeOf(st, h)) / 100));
+  return Math.max(0, p.weight * attack(st).post * (1 + (p.perPoint * edgeOf(st, h)) / 100));
 }
 
 export function startPost(st: HoopsState, h: HoopsPlayer): void {

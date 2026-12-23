@@ -3,12 +3,14 @@
 // flat; whoever is still ahead of the ball is back. With more runners than men back
 // they go: the ball down the middle, a runner either side. The finish is a shot at the
 // rim against whoever got there, or a pass to the open runner; no numbers, no break.
+import { TICK_S } from '../../core/engine';
 import { dist, type Vec } from '../../core/vec';
 import { mustShoot } from '../clock';
 import { attackDir, distToHoop } from '../court';
 import { holds } from '../endgame';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, spotOf, toward } from '../positions';
+import { attack, cover } from '../tactics';
 import { attackHoop, catchFlat, defenceOf, emit, holder, nearest, offenceOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { startBringUp } from './bringUp';
 import { launchPass, stepPass, throwsLob } from './pass';
@@ -24,15 +26,15 @@ export function tryFastBreak(st: HoopsState): boolean {
   const ball = eta(h) / f.pace;
   const back: number[] = [];
   for (const d of defenceOf(st)) {
-    const flat = st.rng.next() * 100 < f.caught - f.perSpeed * (d.sheet.stats.speed - HOOPS.stat.baseline);
+    const flat = st.rng.next() * 100 < f.caught + cover(st).flat - f.perSpeed * (d.sheet.stats.speed - HOOPS.stat.baseline);
     if (flat) catchFlat(st, d, f.caughtFor);
-    if (eta(d) + (flat ? f.caughtFor : 0) < ball) back.push(d.id);
+    if (eta(d) + Math.max(0, d.flatUntil - st.tick) * TICK_S < ball) back.push(d.id);
   }
   const runners = offenceOf(st)
     .filter((p) => p.id === h.id || eta(p) <= ball + f.trail)
     .sort((a, b) => (a.id === h.id ? -1 : b.id === h.id ? 1 : eta(a) - eta(b)))
     .slice(0, Math.max(1, Math.round(f.runners)));
-  const go = st.rng.next() * 100 < f.push;
+  const go = st.rng.next() * 100 < f.push + attack(st).push;
   if (!go || runners.length <= back.length) return false;
   st.fast = true;
   back.sort((a, b) => eta(st.players[a]!) - eta(st.players[b]!));
