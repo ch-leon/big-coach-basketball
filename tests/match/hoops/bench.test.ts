@@ -40,6 +40,11 @@ function at(quarter: number, left: number): HoopsState {
   st.clock.game = ticks(left);
   return st;
 }
+/** Runs over every tick of six matches: what is wrong is collected and looked at once, because calling `expect` for every man on every tick is slow enough to time out in CI. */
+const wrong: string[] = [];
+const must = (ok: boolean, what: () => string): void => void (ok || wrong.length > 9 || wrong.push(what()));
+const none = (): void => expect(wrong.splice(0)).toEqual([]);
+
 const asks = (st: HoopsState, keep: number | null = null): [number, number, string][] =>
   wanted(st, 'home', { quarter: st.clock.quarter, left: st.clock.game }, keep).map((c) => [c.p.id, c.on.id, c.reason]);
 
@@ -65,11 +70,11 @@ describe('the bench', () => {
     for (const { snaps } of games)
       for (let i = 1; i < snaps.length; i++) {
         const [a, b] = [snaps[i - 1]!, snaps[i]!];
-        expect(new Set(b.players.map((p) => p.man)).size).toBe(10);
+        must(new Set(b.players.map((p) => p.man)).size === 10, () => `tick ${b.tick}: a man in two places`);
         for (const p of b.players) {
           const q = a.players[p.id]!;
           const m = b.men[p.man]!;
-          expect([m.side, m.place, m.num, m.name, m.fouls]).toEqual([p.side, p.id, p.num, p.name, p.fouls]);
+          must(m.side === p.side && m.place === p.id && m.num === p.num && m.name === p.name && m.fouls === p.fouls, () => `tick ${b.tick}: place ${p.id} is not man ${p.man}`);
           if (p.man === q.man) continue;
           changes++;
           expect(b.clock.running).toBe(false);
@@ -78,11 +83,13 @@ describe('the bench', () => {
           expect(b.men[q.man]!.fouls).toBe(a.men[q.man]!.fouls);
         }
       }
+    none();
     expect(changes).toBeGreaterThan(40);
   });
 
   it('play waits for the change: nobody is on his way off once the clock runs', () => {
-    for (const { snaps } of games) for (const s of snaps) if (s.clock.running) expect(s.players.some((p) => p.job === 'sub')).toBe(false);
+    for (const { snaps } of games) for (const s of snaps) must(!s.clock.running || !s.players.some((p) => p.job === 'sub'), () => `tick ${s.tick}`);
+    none();
   });
 
   it('points, fouls and the rest go to the man, not to his place', () => {
@@ -183,9 +190,10 @@ describe('who comes off, and for whom (§6.3)', () => {
         sim.step();
         if (sim.state.events.some((e) => e.kind === 'foul-out')) gone++;
         // A shot already up when he fouled is still in the air; the clock is stopped for that too.
-        if (sim.state.clock.running) expect(sim.state.players.every((p) => p.man.fouls < HOOPS.foul.out)).toBe(true);
+        must(!sim.state.clock.running || sim.state.players.every((p) => p.man.fouls < HOOPS.foul.out), () => `seed ${seed}, tick ${sim.tick}`);
       }
     }
+    none();
     expect(gone).toBeGreaterThan(0);
   }, 60_000);
 });
@@ -219,17 +227,17 @@ describe('legs and gas (§9)', () => {
         const end = b.events.find((e) => e.kind === 'quarter-end');
         b.men.forEach((m, k) => {
           const was = a.men[k]!;
-          expect(m.legs).toBeGreaterThanOrEqual(0);
-          expect(m.legs).toBeLessThanOrEqual(100);
+          must(m.legs >= 0 && m.legs <= 100, () => `tick ${b.tick}: man ${k} on ${m.legs} legs`);
           lowGas = Math.min(lowGas, m.gas);
           if (end) {
             if (end.quarter! < 4 && was.legs < 80) rests[end.quarter!]!.push(m.legs - was.legs);
           } else if (m.place !== null && was.place !== null) {
-            expect(m.legs).toBeLessThanOrEqual(was.legs);
+            must(m.legs <= was.legs, () => `tick ${b.tick}: man ${k} gains legs on the floor`);
             if (m.legs < was.legs) down++;
           } else if (m.legs > was.legs) up++;
         });
       }
+    none();
     expect(up).toBeGreaterThan(1000);
     expect(down).toBeGreaterThan(1000);
     expect(lowGas).toBeLessThan(60);
