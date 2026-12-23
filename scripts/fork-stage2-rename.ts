@@ -11,7 +11,7 @@
 //   --allow-repo-src     needed as well as --write to change a checkout of the game
 //
 // It writes nothing without --write. Exit codes: 0 done, 1 refused or bad arguments.
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { renamePatch, renameText, type Hit, type HoldReason, type RenameResult } from './lib/stage2Rename';
 
@@ -19,6 +19,8 @@ const EXTENSIONS = /\.(?:ts|tsx|mts|js|mjs|json)$/;
 const SKIPPED = new Set(['node_modules', 'dist', 'vendor', '.git', '.claude']);
 /** Saves captured from real play are frozen: they are evidence of the old format. */
 const FROZEN = /(?:^|\/)tests\/fixtures\/saves(?:\/|$)/;
+/** This script, its rules and its test hold the old names on purpose: renamed, they would find nothing. */
+const OWN_FILES = new Set(['fork-stage2-rename.ts', 'stage2Rename.ts', 'forkStage2Rename.test.ts']);
 
 const REASONS: Readonly<Record<HoldReason, string>> = {
   ambiguous: 'nothing beside it says it is the stat',
@@ -31,26 +33,32 @@ const REASONS: Readonly<Record<HoldReason, string>> = {
   'patch-context': 'the two sides of the patch read differently here',
 };
 
-const inside = (child: string, parent: string): boolean => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
-
-/** A checkout of the game (this one, another worktree, or nrl-sim), or null. */
-function gameCheckout(path: string): string | null {
-  for (let dir = path; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, '.git'))) return existsSync(join(dir, 'src', 'main.ts')) ? dir : null;
-    if (dirname(dir) === dir) return null;
-  }
+/** Is it the same folder on disk? Names cannot say: macOS reads `SRC` and `src` as one. */
+function sameFolder(a: string, b: string): boolean {
+  const x = statSync(a, { bigint: true, throwIfNoEntry: false });
+  const y = statSync(b, { bigint: true, throwIfNoEntry: false });
+  return x !== undefined && y !== undefined && x.ino === y.ino && x.dev === y.dev;
 }
 
-/** The game source a write to `target` would reach, or null. */
+/**
+ * The game source a write to `target` (a real path) would reach, or null. Any checkout of the
+ * game counts: this one, another worktree, or nrl-sim. Every folder above is tried, so another
+ * `.git` on the way up hides nothing.
+ */
 export function protectedSource(target: string): string | null {
-  const root = gameCheckout(target);
-  if (!root) return null;
-  const src = join(root, 'src');
-  return inside(target, src) || inside(src, target) ? src : null;
+  const above = [target];
+  while (dirname(above[above.length - 1]!) !== above[above.length - 1]) above.push(dirname(above[above.length - 1]!));
+  for (const root of above) {
+    const src = join(root, 'src');
+    if (!existsSync(join(root, '.git')) || !existsSync(join(src, 'main.ts'))) continue;
+    if (root === target || above.some((dir) => sameFolder(dir, src))) return src;
+  }
+  return null;
 }
 
-function filesUnder(dir: string): { files: string[]; checkouts: string[] } {
+function filesUnder(dir: string): { files: string[]; checkouts: string[]; own: string[] } {
   const files: string[] = [];
+  const own: string[] = [];
   const checkouts: string[] = [];
   const walk = (d: string): void => {
     if (d !== dir && existsSync(join(d, '.git'))) { checkouts.push(d); return; }
@@ -58,11 +66,11 @@ function filesUnder(dir: string): { files: string[]; checkouts: string[] } {
       const p = join(d, e.name);
       // Symbolic links are neither, so nothing outside the directory is reached.
       if (e.isDirectory()) { if (!SKIPPED.has(e.name)) walk(p); }
-      else if (e.isFile() && EXTENSIONS.test(e.name) && !FROZEN.test(p.split(sep).join('/'))) files.push(p);
+      else if (e.isFile() && EXTENSIONS.test(e.name) && !FROZEN.test(p.split(sep).join('/'))) (OWN_FILES.has(e.name) ? own : files).push(p);
     }
   };
   walk(dir);
-  return { files, checkouts };
+  return { files, checkouts, own };
 }
 
 export interface RunResult { code: 0 | 1; lines: string[]; written: string[] }
@@ -101,19 +109,22 @@ export function run(argv: readonly string[]): RunResult {
       if (!out) return refuse('--write with --patch needs --out <file>; the patch itself is never overwritten.');
       const at = resolve(out);
       if (!existsSync(dirname(at))) return refuse(`${dirname(at)} does not exist.`);
-      if (existsSync(at)) return refuse(`${out} already exists.`);
-      const src = protectedSource(join(realpathSync(dirname(at)), basename(at)));
+      // lstat, not exists: a link to a file that is not there yet is still something in the way.
+      if (lstatSync(at, { throwIfNoEntry: false })) return refuse(`${out} already exists.`);
+      const src = protectedSource(join(realpathSync.native(dirname(at)), basename(at)));
       if (src && !flags.has('--allow-repo-src')) return refuse(`${out} is inside ${src}.`);
       pending.push({ path: at, text: r.text });
     }
   } else {
     if (values.has('--out')) return refuse('--out goes with --patch.');
     if (!existsSync(targets[0]!) || !statSync(targets[0]!).isDirectory()) return refuse(`${targets[0]} is not a directory.`);
-    const dir = realpathSync(targets[0]!);
+    // The name as it is on disk: the frozen and save-format lists are matched by name.
+    const dir = realpathSync.native(targets[0]!);
     const src = protectedSource(dir);
     if (write && src && !flags.has('--allow-repo-src')) return refuse(`${src} is the game's own source. Stage 2 has to have begun; then add --allow-repo-src.`);
-    const { files, checkouts } = filesUnder(dir);
+    const { files, checkouts, own } = filesUnder(dir);
     for (const c of checkouts) lines.push(`Skipped ${c}: another checkout.`);
+    for (const f of own) lines.push(`Skipped ${f}: part of this script.`);
     for (const f of files) {
       const before = readFileSync(f, 'utf8');
       const r = renameText(before, f, opts);
@@ -134,7 +145,11 @@ export function run(argv: readonly string[]): RunResult {
     lines.push('', `Left for a person, ${reason} (${REASONS[reason]}): ${some.length}`);
     for (const { name, hit } of some) lines.push(`  ${name}:${hit.line}  ${clip(hit.text)}`);
   }
-  if (write) for (const p of pending) { writeFileSync(p.path, p.text); written.push(p.path); }
+  if (write) for (const p of pending) {
+    // `wx` makes a new file or fails. It never follows a link.
+    writeFileSync(p.path, p.text, { flag: patch ? 'wx' : 'w' });
+    written.push(p.path);
+  }
   const files = results.filter(({ r }) => r.changed.length > 0).length;
   lines.push('', `${write ? 'Changed' : 'Would change'} ${changed.length} names in ${files} ${files === 1 ? 'file' : 'files'}; ${held.length} left for a person.`);
   if (held.some((h) => h.hit.reason === 'save-format'))

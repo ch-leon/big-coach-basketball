@@ -36,7 +36,8 @@ in 18 legacy-only places in the file. A two-season AU League career
 |---|---|
 | `PLAYER_ID`, `sortLadder`, `knockoutWinner`, `getCurrentFixture`, `cheapSimScore`, `simulateRivalRound`, `applyResult` and `stampFixtureResult` (the structural-calendar branch of each), `recordSeasonHonours`, the reputation bonuses, the rival and finals hooks | `generateFixtures`, `generateTrialFixtures`, `initLeague`, `emptyLadder`, `finalsSeeds`, the quarter, semi and grand final builders, `runFinals`, `recordPremiership`, the body of the season hook, the ladder hook, and the second half of each function on the left that has two |
 
-What still calls the old path: the classic soak (`src/qa/soak.ts`, `npm run soak`), the fallback at `src/main.ts:309`,
+What still calls the old path: the classic soak (`src/qa/soak.ts`, `npm run soak`) and its measures
+(`src/qa/personas/metrics.ts` reads `finalsSeeds`), the fallback at `src/main.ts:309`,
 `scripts/roguelite-controls.ts`, and many tests, which use `initLeague` as a quick way to get a league. Those tests need a
 League career helper first (`tests/helpers/` has a start), so this is its own slice.
 
@@ -65,12 +66,12 @@ pinned import list (`tests/qa/sportBoundary.pinned.json`), which most slices sho
 | **S1** Web identity | 1 | Name, last nrl-sim merge | S2 | No browser key, Flag code or engine id starts with a rugby league prefix; a career saved by nrl-sim on the same origin is not seen or changed |
 | **S2** App identity | 1 | Name | S1 | Android and iPhone builds install beside the rugby league app under their own name |
 | **S3** Save reset | 2 | S1 | S2 | `SAVE_VERSION` is 1, `MIGRATIONS` is empty, the old corpus is gone, and a new career saves, reloads and recovers |
-| **S4** Old season out | 2 | S3 | | `initLeague` and the "Remove" list above are gone; the soak and tests use a League career |
+| **S4** Old season out | 2 | S3 | | `initLeague` and the "Remove" list above are gone; the soak, `src/qa/personas/metrics.ts` and tests use a League career |
 | **S5** UK pack out | 3 | S4 | | No `uk` pack id in `src/`; a new career starts |
 | **S6** Challenges out | 3 | S5 | | No individual challenge file, screen or saved field |
 | **S7** Grand Final Week and BIFF out | 3 | S6 | | No `src/prologue/`, `src/ui/prologue/` or `src/match/biff/`; the title opens a League career |
 | **S8** Roguelite, then Card Week out | 3 | S7 | | Neither is offered, saved or drawn. Two pull requests if one is too big to check |
-| **S9** Stat rename | 4 | S3, S8 | S2 | The script has run on `src`, `tests`, `scripts` and `balance`, with `--save-format`; both typechecks and the whole suite pass; its report is settled line by line |
+| **S9** Stat rename | 4 | S3, S8 | S2 | The script has run on `src`, `tests`, `scripts` and `balance`, with `--save-format` (it skips its own three files); both typechecks and the whole suite pass; its report is settled line by line |
 | **S10** Match contract | 5 | S9, M7 | | Matchday, the worker and rival rounds play basketball without a screen; a season finishes; a parked match resumes to the same score |
 | **S11** Player model | 4 | S10 | | Five positions, height, squad sizes, tallies and a new catalogue; every generated squad can fill five and a bench |
 | **S12** Live match screen | 7 | S11 | S13, S14 | A fixture is watched from the club, with calls and timeouts, to full time |
@@ -79,7 +80,7 @@ pinned import list (`tests/qa/sportBoundary.pinned.json`), which most slices sho
 | **S15** Words, grounds art and sound | 8, 9, 12 | S14 | S16, words only | No rugby league word, prop or sound is left in play. Three pull requests, side by side |
 | **S16** Season rules and economy | 10, 11 | S13 | S15's words | No draw is possible, there is no weather, the ladder is by wins, and the soak holds the money and cap bands |
 | **S17** Delete rugby league | 6 | S12 to S16 | | `src/match/league/` and the files listed in step 6 are gone and the pinned list is empty |
-| **S18** Tests, workflows, documents | 13 | All | | CI runs the whole suite, the season playthrough passes, and the agent instructions describe basketball |
+| **S18** Tests, workflows, documents | 13 | All | | The `full suite` check covers every test that is left, the season playthrough passes, and the agent instructions describe basketball |
 
 Between S10 and S12 the club has no match to watch: fixtures are played without a screen. That is safe
 because the public site opens the match lab only.
@@ -114,7 +115,7 @@ so this is the only time it is free.
 | `src/core/saveValidation.ts` (1,084), `saveVersions.ts`, `state.ts` | Version 1; drop every "since version N" test |
 | `src/core/classicSave.ts`, `src/core/groundsMigration.ts` | Delete, with their callers in `title.ts` and `audio.ts` |
 | `tests/fixtures/saves/` (103 files, 20 MB) | Delete. 68 test and script files mention the folder |
-| `src/systems/fixtures.ts`, `src/qa/soak.ts`, `src/main.ts` | S4, above |
+| `src/systems/fixtures.ts`, `src/qa/soak.ts`, `src/qa/personas/metrics.ts`, `src/main.ts` | S4, above |
 
 Keep the slot, recovery, writer-lock and conflict code: it has nothing to do with the sport.
 
@@ -181,7 +182,9 @@ calls, plan changes, momentum or player of the match.
 | `src/labs/art/chibi/` (17) | `ball`, `carry`, `cuts`, `effort`, `face`, `features`, `head`, `identity`, `ink`, `jersey`, `limbs`, `mini`, `paint`, `rearHair`, `scale`, `stride`, `turns` |
 | `src/labs/art/trial/` (2) | `codec`, `store` |
 
-The club's own screens use more of `src/art/match/` and `chibi/` than this (portraits, for one), so check each file's other users before deleting it.
+**Keep: the club's coach is drawn with it.** `src/labs/art/chibi/portrait.ts`, which `src/art/coachFace.ts` imports.
+
+The club's own screens use more of `src/art/match/` than this, so check each file's other users before deleting it.
 
 One line ties that art to the match being deleted: `src/art/prototype/contact.ts` imports
 `src/match/view/contactAnimation.ts`. Cut it first.
@@ -243,7 +246,7 @@ npx vite-node scripts/fork-stage2-rename.ts --patch fix.patch --write --out fixe
 
 `kicking` becomes `shooting` and `footyIQ` becomes `hoopsIQ`, with the labels "Kicking" and "Footy IQ".
 It prints unless given `--write`, and refuses to write to a checkout of the game without
-`--allow-repo-src` as well.
+`--allow-repo-src` as well. It leaves its own rules and test alone.
 
 `footyIQ` only ever means the stat. `kicking` also means the side kicking off, a kind of attack coach and a team rating, so it
 changes only beside the other stats or when read from a stats object. In `src` today it leaves 225 uses for a person:

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,6 +110,80 @@ describe('stage 2 rename: the command', () => {
     expect(readFileSync(f, 'utf8')).toBe('x.stats.shooting;\n');
   });
 
+  /** A pretend checkout of the game, and whether this disk reads `SRC` as `src`. */
+  const game = (): { file: string; anyCase: boolean } => {
+    put('game/.git', 'gitdir: elsewhere\n');
+    put('game/src/main.ts', '');
+    return { file: put('game/src/ui/a.ts', STAT), anyCase: existsSync(join(dir, 'game/SRC')) };
+  };
+
+  it('is not fooled by the letter case of the folder', (ctx) => {
+    const { file, anyCase } = game();
+    if (!anyCase) ctx.skip(); // On a disk that tells them apart, SRC is not the game's source.
+    for (const target of ['game/SRC', 'game/Src/ui', 'GAME/src', 'Game/SRC/UI']) {
+      expect(run([join(dir, target), '--write']), target).toMatchObject({ code: 1, written: [] });
+    }
+    expect(readFileSync(file, 'utf8')).toBe(STAT);
+  });
+
+  it('is not fooled by another .git inside src', () => {
+    const { file } = game();
+    put('game/src/ui/.git', 'gitdir: elsewhere\n');
+    expect(run([join(dir, 'game/src/ui'), '--write'])).toMatchObject({ code: 1, written: [] });
+    expect(readFileSync(file, 'utf8')).toBe(STAT);
+  });
+
+  it('knows captured saves and save checks by any letter case', (ctx) => {
+    const { anyCase } = game();
+    if (!anyCase) ctx.skip();
+    const save = put('copy/tests/fixtures/saves/v1.json', '{"stats":{"speed":1,"kicking":2}}');
+    const check = put('copy/core/saveValidation.ts', STAT);
+    for (const target of ['copy/tests/Fixtures/SAVES', 'copy/CORE']) {
+      expect(run([join(dir, target), '--write']), target).toMatchObject({ code: 0, written: [] });
+    }
+    expect(readFileSync(save, 'utf8')).toContain('kicking');
+    expect(readFileSync(check, 'utf8')).toBe(STAT);
+  });
+
+  const PATCH = '--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-a;\n+x.stats.kicking;\n';
+
+  it('does not put a rewritten patch in src, by any letter case', () => {
+    const { anyCase } = game();
+    const patch = put('fix.patch', PATCH);
+    for (const to of ['game/src/out.ts', 'game/src/ui/out.ts', ...(anyCase ? ['game/SRC/out.ts', 'game/Src/UI/out.ts'] : [])]) {
+      expect(run(['--patch', patch, '--write', '--out', join(dir, to)]), to).toMatchObject({ code: 1, written: [] });
+      expect(existsSync(join(dir, to)), to).toBe(false);
+    }
+    expect(run(['--patch', patch, '--write', '--out', join(dir, 'game/out.patch')]).code).toBe(0);
+  });
+
+  it('does not follow a link to a file that is not there yet', () => {
+    game();
+    const patch = put('fix.patch', PATCH);
+    const link = join(dir, 'link.patch');
+    symlinkSync(join(dir, 'game/src/out.ts'), link);
+    for (const more of [[], ['--allow-repo-src']]) {
+      expect(run(['--patch', patch, '--write', '--out', link, ...more])).toMatchObject({ code: 1, written: [] });
+    }
+    expect(existsSync(join(dir, 'game/src/out.ts'))).toBe(false);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  });
+
+  it('leaves its own script, rules and test alone, as they hold the old names', () => {
+    const own = ['scripts/fork-stage2-rename.ts', 'scripts/lib/stage2Rename.ts', 'tests/scripts/forkStage2Rename.test.ts'];
+    const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
+    for (const p of own) put(`copy/${p}`, read(p));
+    const other = put('copy/scripts/soak.ts', STAT);
+    const r = run([join(dir, 'copy'), '--write', '--save-format']);
+    expect(r.code).toBe(0);
+    expect(r.written.map((p) => p.endsWith('soak.ts'))).toEqual([true]);
+    expect(readFileSync(other, 'utf8')).toBe('x.stats.shooting;\n');
+    for (const p of own) {
+      expect(readFileSync(join(dir, 'copy', p), 'utf8') === read(p), p).toBe(true);
+      expect(r.lines.some((l) => l.startsWith('Skipped') && l.includes(p.split('/').pop()!)), p).toBe(true);
+    }
+  });
+
   it('skips a checkout inside the folder, node_modules and captured saves', () => {
     put('all/game/.git/HEAD', '');
     const inner = put('all/game/src/a.ts', STAT);
@@ -160,7 +234,7 @@ describe('stage 2 rename: the command', () => {
     expect(r.held).toMatchObject([{ line: 7, reason: 'patch-context' }]);
   });
 
-  it('dry runs over the real src without writing a byte, and refuses to write there', () => {
+  it('dry runs over the real src without writing a byte, and knows it is protected', () => {
     const src = join(ROOT, 'src');
     const read = (d: string): Map<string, string> => {
       const all = new Map<string, string>();
@@ -175,10 +249,8 @@ describe('stage 2 rename: the command', () => {
     const dry = run([src]);
     expect(dry).toMatchObject({ code: 0, written: [] });
     expect(dry.lines[dry.lines.length - 1]).toMatch(/^Dry run/);
-    if (existsSync(join(ROOT, '.git'))) {
-      expect(protectedSource(src)).toBe(join(ROOT, 'src'));
-      expect(run([src, '--write'])).toMatchObject({ code: 1, written: [] });
-    }
+    // Asked, not tried: no test passes --write for a real checkout.
+    if (existsSync(join(ROOT, '.git'))) expect(protectedSource(src)).toBe(src);
     const after = read(src);
     expect([...after.keys()]).toEqual([...before.keys()]);
     expect([...after].filter(([p, body]) => before.get(p) !== body).map(([p]) => p)).toEqual([]);
