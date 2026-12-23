@@ -26,6 +26,7 @@ import { whenNoMatch } from '../updatePrompt';
 import { fmtMoney, seasonBooks } from './finance';
 import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistoryScreen, seasonEndToastKind } from './history';
 import { signedSupporters, supportersText } from '../../systems/supporters';
+import { boardVerdictReason } from '../../systems/board';
 import { championsSeriesInvitation } from '../../systems/championsSeries';
 import { LEAGUE_TITLE_REWARDS, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 import { gearIcon } from '../clubLoop';
@@ -255,6 +256,8 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     const b = r.board;
     const verdict = b.sacked ? 'sacked' : b.missed === 0 ? 'all met' : `${b.met} met, ${b.missed} missed`;
     season.append(line('Board', `${verdict} · patience ${b.patience}/${BOARD.MAX_PATIENCE}`, b.missed === 0 ? 'nrl-review-good' : 'nrl-review-bad'));
+    const why = boardVerdictReason(entry);
+    if (why) season.append(el('p', { class: 'nrl-review-why', text: why, attrs: { 'data-review-board-why': '' } }));
     season.append(el('ul', { class: 'nrl-review-objectives' }, ...b.objectives.map((o) => el('li', { class: o.met ? 'nrl-review-good' : 'nrl-review-bad', text: `${tick(o.met)} ${o.text}` }))));
   }
   if (r.reputation) {

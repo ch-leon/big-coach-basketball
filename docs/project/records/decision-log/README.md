@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **23 December 2026 · Approved (Leon).** The [season review](../../../specs/ui-supercooked.md) says in one sentence why the board feels the way it does, with no change to goals, patience, sackings, grants or money. It came from the Living League brief; board-funded grandstands and cap increases from the same brief are left for later. The sentence is read from the season's saved record, not stored, so there is no save change. [#1776](https://github.com/ch-leon/nrl-sim/issues/1776)
+
 - **21 December 2026 · Approved (Leon).** [Independent review when only one provider is available](independent-session-review.md).
 
 - **20 December 2026 · Approved.** Native closed-testing builds are cut from `main` with a build switch (`NRL_CLOSED_TEST=1`, the `closed_test` input of the Play bundle workflow). The switch keeps the game free and turns off analytics, error reporting and Developer settings, and the run fails if the analytics client is in the bundle. Normal builds are unchanged with it off. Build 8 was cut from an unmerged branch; this puts the switch on `main`. [Play bundle](../../../android-test-build.md#play-store-bundle-closed-testing)

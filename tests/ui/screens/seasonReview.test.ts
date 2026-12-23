@@ -297,3 +297,21 @@ it('never opens a queued old review after a same-seed installation replacement',
     expect((document.body as unknown as StubNode).querySelector('[data-season-review]')).toBeNull();
   } finally { off(); wait.mockRestore(); vi.unstubAllGlobals(); }
 });
+
+it('reopens a season with that season’s board reason, whatever the club looks like today (#1776)', () => {
+  stubDocument(); closeScreen();
+  setState(createNewGame('Board Club', 1776));
+  const entry = { season: 1, ladderPosition: 9, premiership: false, review: { board: {
+    met: 0, missed: 1, patience: 4, sacked: false, objectives: [{ text: 'Finish in the top 6 (the grand final or the title counts)', met: false }],
+  } } };
+  const why = (e: Parameters<typeof openSeasonReview>[0]) =>
+    (openSeasonReview(e, { back: vi.fn() }) as unknown as StubNode).querySelector('[data-review-board-why]')?.textContent;
+  try {
+    const said = 'You finished 9th, 3 places short of the top 6, which cost you a point of patience.';
+    expect(why(entry)).toBe(said);
+    setState({ season: 4, boardPatience: 1, reputation: 90, objectives: [{ id: 'x', kind: 'build', text: 'Have 9 facilities built', target: 9, status: 'met' }] });
+    expect(why(entry)).toBe(said);
+    // A season saved before the review, or one the board set no goals for, has no line.
+    expect(why({ season: 2, ladderPosition: 9, premiership: false })).toBeUndefined();
+  } finally { vi.unstubAllGlobals(); }
+});

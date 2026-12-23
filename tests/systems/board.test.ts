@@ -4,10 +4,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   generateObjectives, generateLeagueObjectives, evaluateObjective, reviewObjectives, finalsPrize, finalsTarget,
   finalsObjectiveText,
-  applyBoardReview, ensureObjectives, registerBoardSystem, sackedSummary, type SeasonOutcome,
+  applyBoardReview, boardVerdictReason, ensureObjectives, registerBoardSystem, sackedSummary, sackingReason, type SeasonOutcome,
 } from '../../src/systems/board';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
-import { createNewGame, getState, setState, type Objective } from '../../src/core/state';
+import { createNewGame, getState, setState, type GameState, type Objective } from '../../src/core/state';
+import { repairClosedSeasonTrip } from '../../src/systems/leagueTripRepair';
+import { buildCompletedSeasonReview } from '../../src/systems/stats';
 import { bus } from '../../src/core/events';
 import { clearSeasonHooks, clearTickHooks, advanceWeeks } from '../../src/core/time';
 import * as rngUtils from '../../src/utils/rng';
@@ -381,5 +383,99 @@ describe('board objectives address (#475)', () => {
     expect(lines.some((line) => line.startsWith(`${address}, the board's objectives for season 2:`))).toBe(true);
     expect(quiet).toEqual([true, false]);
     clearSeasonHooks(); clearTickHooks();
+  });
+});
+
+describe('boardVerdictReason (#1776)', () => {
+  const FINALS: Objective = { id: 'f', kind: 'finals', text: finalsObjectiveText(6), target: 6, status: 'pending' };
+  const BUILD: Objective = { id: 'b', kind: 'build', text: 'Have 99 facilities built', target: 99, buildCapacity: 99, status: 'pending' };
+  const RIVAL: Objective = { id: 'r', kind: 'beatRival', text: 'Finish above Redcliffe Reapers', target: 0, rivalId: 'rival-reapers', status: 'pending' };
+
+  /** Judge a season through the real rules, then read the reason off the record the review saves. */
+  const judge = (objectives: Objective[], patience: number, over: Partial<SeasonOutcome> = {}) => {
+    const s = { ...fresh(), objectives, boardPatience: patience };
+    const o = outcome(over);
+    const board = reviewObjectives(s, o);
+    const after = { ...s, objectives: board.objectives, boardPatience: board.patience,
+      ...(board.sacked ? { sacked: { season: s.season, reason: sackingReason(board) } } : {}) };
+    const review = buildCompletedSeasonReview({ season: s.season, reputation: s.reputation }, after);
+    return { board, after, entry: { season: s.season, ladderPosition: o.ladderPosition, premiership: o.premiership, review } };
+  };
+
+  it('says so when every goal is met', () => {
+    const { entry } = judge([FINALS], 3);
+    expect(entry.review.board).toMatchObject({ missed: 0, patience: 4 });
+    expect(boardVerdictReason(entry)).toBe("You met every goal the board set, so they've got nothing to grumble about.");
+  });
+
+  it('names one missed goal, how far off it was and what it cost', () => {
+    expect(boardVerdictReason(judge([FINALS], 5, { ladderPosition: 9 }).entry))
+      .toBe('You finished 9th, 3 places short of the top 6, which cost you a point of patience.');
+    expect(boardVerdictReason(judge([FINALS], 5, { ladderPosition: 7 }).entry)).toContain('7th, 1 place short of the top 6');
+    expect(boardVerdictReason(judge([{ ...FINALS, text: finalsObjectiveText(1), target: 1 }], 5, { ladderPosition: 2 }).entry)).toContain('2nd, 1 place short of top spot');
+    expect(boardVerdictReason(judge([FINALS, RIVAL], 5).entry)).toBe('You ended up below Redcliffe Reapers, which cost you a point of patience.');
+    expect(boardVerdictReason(judge([FINALS, BUILD], 5).entry)).toBe('You stopped short of 99 facilities, which cost you a point of patience.');
+  });
+
+  it('names every goal when several are missed', () => {
+    const { board, entry } = judge([FINALS, BUILD], 5, { ladderPosition: 9 });
+    expect(board.patience).toBe(3);
+    expect(boardVerdictReason(entry))
+      .toBe('You finished 9th, 3 places short of the top 6, and stopped short of 99 facilities, which cost you 2 points of patience.');
+  });
+
+  const SAVED = 'You stopped short of 99 facilities and the board has no patience left, but nobody sacks a premiership coach.';
+  it('credits the premiership only when the board is out of patience', () => {
+    const title = { ladderPosition: 7, playedGrandFinal: true, premiership: true };
+    const saved = judge([FINALS, BUILD], 1, title);
+    expect(saved.board).toMatchObject({ patience: 0, sacked: false });
+    expect(boardVerdictReason(saved.entry)).toBe(SAVED);
+    expect(boardVerdictReason(judge([FINALS, BUILD], 4, title).entry)).toBe('You stopped short of 99 facilities, which cost you a point of patience.');
+  });
+
+  it('stays true when the trip repair (#837) takes the last patience after the board judged a title season', () => {
+    const { after, entry } = judge([FINALS, BUILD], 2, { ladderPosition: 7, playedGrandFinal: true, premiership: true });
+    expect(boardVerdictReason(entry)).toBe('You stopped short of 99 facilities, which cost you a point of patience.');
+    const repaired = repairClosedSeasonTrip({ ...after, boardPatience: 0, history: [entry],
+      eventDeck: { ...after.eventDeck, pending: [], flags: ['baliIncident'], cooldowns: { baliTrip: 9_999 } },
+      competitions: { leagueCareer: { phase: 'next-season-choice' } } } as unknown as GameState);
+    expect(repaired!.state.history[0]!.review!.board!.patience).toBe(0);
+    expect(boardVerdictReason(repaired!.state.history[0]!)).toBe(SAVED);
+  });
+
+  it('gives a sacking the goals the sacked screen gives', () => {
+    const { board, after, entry } = judge([FINALS, RIVAL, BUILD], 1, { ladderPosition: 9 });
+    expect(board.sacked).toBe(true);
+    expect(boardVerdictReason(entry)).toBe("The board's patience ran out after you finished 9th, 3 places short of the top 6, ended up below Redcliffe Reapers, and stopped short of 99 facilities.");
+    expect(sackedSummary(after).reason).toBe("The board's patience ran out after you failed to: finish in the top 6 (the grand final or the title counts); finish above redcliffe reapers; have 99 facilities built.");
+    // A goal that was met is in neither.
+    const one = judge([FINALS, BUILD], 1);
+    expect(boardVerdictReason(one.entry)).not.toContain('top 6');
+    expect(sackedSummary(one.after).reason).not.toContain('top 6');
+  });
+
+  it('reads old wordings, falls back to the goal itself, and stays quiet with nothing to say', () => {
+    const old = (text: string, ladderPosition = 10) => boardVerdictReason({ ladderPosition, premiership: false,
+      review: { board: { met: 0, missed: 1, patience: 2, sacked: false, objectives: [{ text, met: false }] } } });
+    expect(old('Finish in the top 8')).toContain('10th, 2 places short of the top 8');
+    expect(old('Finish above Bendigo Blow-Ins, our derby rival')).toBe('You ended up below Bendigo Blow-Ins, which cost you a point of patience.');
+    expect(old('Finish in the top 8', 0)).toContain("didn't finish in the top 8");
+    expect(old('Finish the season with cash in the bank')).toBe("You didn't finish the season with cash in the bank, which cost you a point of patience.");
+    expect(boardVerdictReason({ ladderPosition: 4, premiership: false })).toBe('');
+    expect(boardVerdictReason({ ladderPosition: 4, premiership: false, review: { reputation: { from: 30, to: 31 } } })).toBe('');
+  });
+
+  it('reads the wording the board writes today', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) for (const rep of [20, 45, 80]) {
+      const s = { ...fresh(seed, rep), season: seed, money: 5_000_000 };
+      for (const o of generateObjectives(s)) {
+        seen.add(o.kind);
+        const said = boardVerdictReason({ ladderPosition: 16, premiership: false,
+          review: { board: { met: 0, missed: 1, patience: 2, sacked: false, objectives: [{ text: o.text, met: false }] } } });
+        expect(said, o.text).not.toContain("didn't");
+      }
+    }
+    expect([...seen].sort()).toEqual(['beatRival', 'build', 'finals']);
   });
 });
