@@ -2,6 +2,7 @@
 // player has, chosen from the rugby players' own options (labs/art/chibi/head.ts). A look
 // is a pure function of who he is, so he is the same in every match, on every seed and
 // after every seek, and it never touches the match's dice.
+import { faceDetails } from '../../../../../art/prototype/details';
 import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
 import type { Position } from '../../../sheets';
 import { KIT_BASE, hashKey, type Identity } from '../look';
@@ -42,7 +43,7 @@ export function hooperLook(p: Identity, cut: Cut = ownCut(p)): ChibiLook {
   const whiskers = roll('whiskers') % 6;
   const band = cut !== 'headband' && cut !== 'curls' && cut !== 'ponytail' && roll('band') % 5 === 0;
   const skin = pick(SKIN, roll('skin'));
-  return {
+  const look: ChibiLook = {
     skin, hair: pick(skin === SKIN[0] || skin === SKIN[1] ? FAIR_HAIR : DARK_HAIR, roll('hair')), head: cut, jaw: pick(JAW, roll('jaw')), features: pick(FEATURES, roll('features')),
     beard, restingMouth: pick(MOUTH, roll('mouth')), build: pick(builds, roll('build')), tape: roll('wrist') % 3 === 0,
     boots: pick(SHOES, roll('shoes')), stature: stature[0] + (roll('stature') % (stature[1] - stature[0] + 1)), number: p.num,
@@ -50,6 +51,13 @@ export function hooperLook(p: Identity, cut: Cut = ownCut(p)): ChibiLook {
     ...(band && { headwear: { kind: 'band' as const, color: KIT_BASE[p.side].trim } }),
     ...((cut === 'braids' || cut === 'ponytail') && { hairTie: KIT_BASE[p.side].trim }),
   };
+  return { ...look, ...finer(p, look) };
+}
+
+/** The rugby players' finer details (the cut within a haircut, eyes, nose, a scar or freckles), less the ear that twenty seasons of scrums leave. */
+function finer(p: Identity, look: ChibiLook): ReturnType<typeof faceDetails> {
+  const { mark, ...rest } = faceDetails(`${p.side}|${p.name}|${p.num}`, look);
+  return mark === undefined || mark === 'ear' ? rest : { ...rest, mark };
 }
 
 /**
