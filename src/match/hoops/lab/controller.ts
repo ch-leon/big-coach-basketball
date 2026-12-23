@@ -11,6 +11,7 @@ import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointPa
 import { hoopsFactory } from '../sim';
 import { clubSides as labSides } from '../words/clubs';
 import type { HoopsSnapshot } from '../snapshot';
+import { reelFactory, reelItems } from '../view/show/reel';
 
 export const HOOPLAB_HASH = '#hooplab';
 export const DEFAULT_HOME = 'red';
@@ -19,6 +20,8 @@ export const DEFAULT_AWAY = 'blue';
 export interface HoopLabParams extends RunPoint {
   /** Knob overrides by name (`knobs=shot.three:40,rebound.offence:30`), as the tuning reference names them. */
   knobs?: Record<string, number>;
+  /** Not a match but the dunk reel: `all`, `oop` or one dunk's name (view/show/reel.ts). */
+  reel?: string;
 }
 
 /** A note that opens with this carries knobs: `knobs=shot.three:40;what I saw`. */
@@ -56,12 +59,14 @@ export function parseHoopLabHash(hash: string): HoopLabParams {
   if (flagged) return flagged;
   const point = parseRunPoint(sp, { home: DEFAULT_HOME, away: DEFAULT_AWAY });
   const knobs = parseKnobs(sp.get('knobs'));
-  return { ...point, ...(knobs ? { knobs } : {}) };
+  const reel = sp.get('reel');
+  return { ...point, ...(knobs ? { knobs } : {}), ...(reel && reelItems(reel) ? { reel } : {}) };
 }
 
-export function hoopLabHash(p: { seed: number; home: string; away: string; tick?: number; knobs?: Record<string, number> | undefined }): string {
+export function hoopLabHash(p: { seed: number; home: string; away: string; tick?: number; knobs?: Record<string, number> | undefined; reel?: string | undefined }): string {
   const sp = runPointParams(p);
   if (p.knobs && Object.keys(p.knobs).length) sp.set('knobs', knobsText(p.knobs));
+  if (p.reel) sp.set('reel', p.reel);
   return `${HOOPLAB_HASH}?${sp.toString()}`;
 }
 
@@ -70,7 +75,8 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
 
   constructor(params: HoopLabParams, onStep?: (runner: Runner<HoopsSnapshot>) => void) {
     const sides = labSides(params.home, params.away);
-    super(hoopsFactory(sides.home, sides.away), params.seed, params, onStep);
+    const reel = reelItems(params.reel);
+    super(reel ? reelFactory(sides.home, sides.away, reel) : hoopsFactory(sides.home, sides.away), params.seed, params, onStep);
     this.params = { ...params };
     if (params.tick > 0) this.runner.seek(params.tick);
   }

@@ -111,6 +111,14 @@ export class HoopLabPanel {
       hooks.restart(f);
     }, { class: 'hl-btn' });
 
+    // A Flag is a moment of a match; the reel isn't one.
+    if (p.reel) (flag as HTMLButtonElement).disabled = true;
+    const reel = button(p.reel ? 'Match' : 'Dunks', () => {
+      const { reel: on, ...match } = p;
+      hooks.restart({ ...match, ...(on ? {} : { reel: 'all' }), tick: 0, note: '' });
+    }, { class: 'hl-btn' });
+    reel.title = p.reel ? 'Back to the match' : 'Every dunk and alley-oop, one after another';
+
     this.root = el(
       'div',
       { class: 'hl-panel' },
@@ -119,7 +127,7 @@ export class HoopLabPanel {
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
       el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away')),
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
-      el('div', { class: 'hl-row' }, codeIn, load),
+      el('div', { class: 'hl-row' }, codeIn, load, reel),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
     );
     mount(this.root);

@@ -2,7 +2,12 @@
 // player shows: his action, the frame of it, which way he is turned, whether his feet
 // are moving and whether the ball is in his hands. The scene chooses it (anim.ts), the
 // store keys on it and the pose is built from it.
-export type HoopsAnim = 'idle' | 'defend' | 'run' | 'dribble' | 'hold' | 'pass' | 'jumpShot' | 'layup' | 'dunk' | 'rebound' | 'contest' | 'steal' | 'celebrate';
+export type HoopsAnim = 'idle' | 'defend' | 'run' | 'dribble' | 'hold' | 'pass' | 'jumpShot' | 'layup' | 'dunk' | 'rebound' | 'contest' | 'steal' | 'celebrate'
+  // The show (view/show/): dunks in the air, on the ring after, going up for a lob, what it does to the man underneath, and strutting.
+  | 'dunkOne' | 'dunkTwo' | 'dunkMill' | 'dunkLegs' | 'dunkBack' | 'dunkHang' | 'lob' | 'cower' | 'floored' | 'swagger';
+
+/** Is he dunking: on his way up with it, throwing it down or hanging off the ring? */
+export const dunking = (anim: HoopsAnim): boolean => anim.startsWith('dunk');
 
 /** Toward the camera (three-quarter), in profile, and away from it (three-quarter). */
 export type View = 'front' | 'side' | 'back';
@@ -29,13 +34,14 @@ export interface HooperPicture {
  */
 export const FRAMES: Readonly<Record<HoopsAnim, number>> = {
   idle: 4, defend: 8, run: 12, dribble: 12, hold: 4, pass: 6, jumpShot: 8, layup: 8, dunk: 9, rebound: 7, contest: 6, steal: 6, celebrate: 8,
+  dunkOne: 5, dunkTwo: 5, dunkMill: 9, dunkLegs: 8, dunkBack: 5, dunkHang: 8, lob: 4, cower: 2, floored: 4, swagger: 8,
 };
-export const LOOPS: ReadonlySet<HoopsAnim> = new Set(['idle', 'defend', 'run', 'dribble', 'hold', 'celebrate']);
+export const LOOPS: ReadonlySet<HoopsAnim> = new Set(['idle', 'defend', 'run', 'dribble', 'hold', 'celebrate', 'cower']);
 
 /** The first frame with the ball gone from the hands (none: he keeps it, or never has it). */
 export const RELEASED: Readonly<Partial<Record<HoopsAnim, number>>> = { pass: 3, jumpShot: 5, layup: 5, dunk: 6 };
-/** The first frame a rebounder has his hands on the ball. */
-export const GATHERED: Readonly<Partial<Record<HoopsAnim, number>>> = { rebound: 3 };
+/** The first frame a rebounder, or a man going up for a lob, has his hands on the ball. */
+export const GATHERED: Readonly<Partial<Record<HoopsAnim, number>>> = { rebound: 3, lob: 2 };
 
 /** A frame number on the action's own reel. */
 export function reel(anim: HoopsAnim, frame: number): number {
@@ -44,9 +50,12 @@ export function reel(anim: HoopsAnim, frame: number): number {
   return LOOPS.has(anim) ? ((f % n) + n) % n : Math.max(0, Math.min(n - 1, f));
 }
 
+/** The actions that never have the ball in them. */
+const EMPTY: ReadonlySet<HoopsAnim> = new Set(['idle', 'defend', 'run', 'contest', 'steal', 'celebrate', 'dunkHang', 'cower', 'floored', 'swagger']);
+
 /** Is the ball drawn in his hands in this frame? */
 export function holding(p: HooperPicture): boolean {
-  if (!p.ball || p.anim === 'idle' || p.anim === 'defend' || p.anim === 'run' || p.anim === 'contest' || p.anim === 'steal' || p.anim === 'celebrate') return false;
+  if (!p.ball || EMPTY.has(p.anim)) return false;
   const f = reel(p.anim, p.frame);
   return f < (RELEASED[p.anim] ?? Infinity) && f >= (GATHERED[p.anim] ?? 0);
 }
