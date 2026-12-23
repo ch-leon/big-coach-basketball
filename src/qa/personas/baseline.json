@@ -93,12 +93,12 @@
       "repairs": 0
     },
     {
-      "key": "{\"config\":{\"id\":\"min-maxer\",\"label\":\"Min-maxer\",\"goals\":[\"Win\",\"Grow the best nine\",\"Keep spending reserves\"],\"difficulties\":[\"easy\",\"normal\",\"hard\"],\"mistakeRate\":0.03,\"events\":\"value\",\"training\":\"weakest\",\"facilities\":{\"policy\":\"invest\",\"builds\":[\"trainingPaddock\",\"weightsRoom\",\"videoRoom\",\"teamGym\",\"scoutOffice\",\"coachsOffice\",\"academy\",\"grandstand\"],\"reserve\":40000},\"recruits\":{\"policy\":\"improve\",\"floor\":17,\"reserve\":50000,\"wageWeeks\":8,\"renewStars\":true},\"staff\":{\"roles\":[\"assistantCoach\",\"analyst\",\"welfare\"],\"fromWeek\":1,\"reserve\":40000},\"tactics\":\"counter-fit\",\"attackCoach\":\"fit\",\"setPlays\":\"strongest\",\"points\":{\"policy\":\"optimal\",\"hold\":0},\"calling\":\"ai\",\"releases\":\"none\"},\"seed\":7919,\"difficulty\":\"easy\",\"pack\":\"au\",\"liveRivals\":false,\"fromVersion\":null,\"fieldLength\":100,\"halfMinutes\":2.5}",
+      "key": "{\"config\":{\"id\":\"min-maxer\",\"label\":\"Min-maxer\",\"goals\":[\"Win\",\"Grow the best nine\",\"Keep spending reserves\"],\"difficulties\":[\"easy\",\"normal\",\"hard\"],\"mistakeRate\":0.03,\"events\":\"value\",\"training\":\"weakest\",\"facilities\":{\"policy\":\"invest\",\"builds\":[\"trainingPaddock\",\"weightsRoom\",\"videoRoom\",\"teamGym\",\"scoutOffice\",\"coachsOffice\",\"academy\",\"grandstand\"],\"reserve\":15000},\"recruits\":{\"policy\":\"improve\",\"floor\":17,\"reserve\":10000,\"cardReserve\":30000,\"wageWeeks\":8,\"renewStars\":true},\"staff\":{\"roles\":[\"assistantCoach\",\"analyst\",\"welfare\"],\"fromWeek\":1,\"reserve\":15000},\"tactics\":\"counter-fit\",\"attackCoach\":\"fit\",\"setPlays\":\"strongest\",\"points\":{\"policy\":\"optimal\",\"hold\":0},\"calling\":\"ai\",\"releases\":\"none\"},\"seed\":7919,\"difficulty\":\"easy\",\"pack\":\"au\",\"liveRivals\":false,\"fromVersion\":null,\"fieldLength\":100,\"halfMinutes\":2.5}",
       "endpoint": "season:1",
-      "regularWinRate": 0.5833333333333334,
-      "minMoney": -144169,
-      "endMoney": 32649,
-      "broke": true,
+      "regularWinRate": 0.8333333333333334,
+      "minMoney": 15350,
+      "endMoney": 229000,
+      "broke": false,
       "weeksToOverall": {
         "70": null,
         "80": null,
@@ -108,12 +108,12 @@
       "repairs": 0
     },
     {
-      "key": "{\"config\":{\"id\":\"min-maxer\",\"label\":\"Min-maxer\",\"goals\":[\"Win\",\"Grow the best nine\",\"Keep spending reserves\"],\"difficulties\":[\"easy\",\"normal\",\"hard\"],\"mistakeRate\":0.03,\"events\":\"value\",\"training\":\"weakest\",\"facilities\":{\"policy\":\"invest\",\"builds\":[\"trainingPaddock\",\"weightsRoom\",\"videoRoom\",\"teamGym\",\"scoutOffice\",\"coachsOffice\",\"academy\",\"grandstand\"],\"reserve\":40000},\"recruits\":{\"policy\":\"improve\",\"floor\":17,\"reserve\":50000,\"wageWeeks\":8,\"renewStars\":true},\"staff\":{\"roles\":[\"assistantCoach\",\"analyst\",\"welfare\"],\"fromWeek\":1,\"reserve\":40000},\"tactics\":\"counter-fit\",\"attackCoach\":\"fit\",\"setPlays\":\"strongest\",\"points\":{\"policy\":\"optimal\",\"hold\":0},\"calling\":\"ai\",\"releases\":\"none\"},\"seed\":7919,\"difficulty\":\"normal\",\"pack\":\"au\",\"liveRivals\":false,\"fromVersion\":null,\"fieldLength\":100,\"halfMinutes\":2.5}",
+      "key": "{\"config\":{\"id\":\"min-maxer\",\"label\":\"Min-maxer\",\"goals\":[\"Win\",\"Grow the best nine\",\"Keep spending reserves\"],\"difficulties\":[\"easy\",\"normal\",\"hard\"],\"mistakeRate\":0.03,\"events\":\"value\",\"training\":\"weakest\",\"facilities\":{\"policy\":\"invest\",\"builds\":[\"trainingPaddock\",\"weightsRoom\",\"videoRoom\",\"teamGym\",\"scoutOffice\",\"coachsOffice\",\"academy\",\"grandstand\"],\"reserve\":15000},\"recruits\":{\"policy\":\"improve\",\"floor\":17,\"reserve\":10000,\"cardReserve\":30000,\"wageWeeks\":8,\"renewStars\":true},\"staff\":{\"roles\":[\"assistantCoach\",\"analyst\",\"welfare\"],\"fromWeek\":1,\"reserve\":15000},\"tactics\":\"counter-fit\",\"attackCoach\":\"fit\",\"setPlays\":\"strongest\",\"points\":{\"policy\":\"optimal\",\"hold\":0},\"calling\":\"ai\",\"releases\":\"none\"},\"seed\":7919,\"difficulty\":\"normal\",\"pack\":\"au\",\"liveRivals\":false,\"fromVersion\":null,\"fieldLength\":100,\"halfMinutes\":2.5}",
       "endpoint": "season:1",
-      "regularWinRate": 0.5,
-      "minMoney": -140410,
-      "endMoney": -98569,
-      "broke": true,
+      "regularWinRate": 0.7916666666666666,
+      "minMoney": 11150,
+      "endMoney": 243330,
+      "broke": false,
       "weeksToOverall": {
         "70": null,
         "80": null,
@@ -123,12 +123,12 @@
       "repairs": 0
     },
     {
-      "key": "{\"config\":{\"id\":\"min-maxer\",\"label\":\"Min-maxer\",\"goals\":[\"Win\",\"Grow the best nine\",\"Keep spending reserves\"],\"difficulties\":[\"easy\",\"normal\",\"hard\"],\"mistakeRate\":0.03,\"events\":\"value\",\"training\":\"weakest\",\"facilities\":{\"policy\":\"invest\",\"builds\":[\"trainingPaddock\",\"weightsRoom\",\"videoRoom\",\"teamGym\",\"scoutOffice\",\"coachsOffice\",\"academy\",\"grandstand\"],\"reserve\":40000},\"recruits\":{\"policy\":\"improve\",\"floor\":17,\"reserve\":50000,\"wageWeeks\":8,\"renewStars\":true},\"staff\":{\"roles\":[\"assistantCoach\",\"analyst\",\"welfare\"],\"fromWeek\":1,\"reserve\":40000},\"tactics\":\"counter-fit\",\"attackCoach\":\"fit\",\"setPlays\":\"strongest\",\"points\":{\"policy\":\"optimal\",\"hold\":0},\"calling\":\"ai\",\"releases\":\"none\"},\"seed\":7919,\"difficulty\":\"hard\",\"pack\":\"au\",\"liveRivals\":false,\"fromVersion\":null,\"fieldLength\":100,\"halfMinutes\":2.5}",
+      "key": "{\"config\":{\"id\":\"min-maxer\",\"label\":\"Min-maxer\",\"goals\":[\"Win\",\"Grow the best nine\",\"Keep spending reserves\"],\"difficulties\":[\"easy\",\"normal\",\"hard\"],\"mistakeRate\":0.03,\"events\":\"value\",\"training\":\"weakest\",\"facilities\":{\"policy\":\"invest\",\"builds\":[\"trainingPaddock\",\"weightsRoom\",\"videoRoom\",\"teamGym\",\"scoutOffice\",\"coachsOffice\",\"academy\",\"grandstand\"],\"reserve\":15000},\"recruits\":{\"policy\":\"improve\",\"floor\":17,\"reserve\":10000,\"cardReserve\":30000,\"wageWeeks\":8,\"renewStars\":true},\"staff\":{\"roles\":[\"assistantCoach\",\"analyst\",\"welfare\"],\"fromWeek\":1,\"reserve\":15000},\"tactics\":\"counter-fit\",\"attackCoach\":\"fit\",\"setPlays\":\"strongest\",\"points\":{\"policy\":\"optimal\",\"hold\":0},\"calling\":\"ai\",\"releases\":\"none\"},\"seed\":7919,\"difficulty\":\"hard\",\"pack\":\"au\",\"liveRivals\":false,\"fromVersion\":null,\"fieldLength\":100,\"halfMinutes\":2.5}",
       "endpoint": "season:1",
-      "regularWinRate": 0.5833333333333334,
-      "minMoney": -145274,
-      "endMoney": -77732,
-      "broke": true,
+      "regularWinRate": 0.8333333333333334,
+      "minMoney": 15200,
+      "endMoney": 115890,
+      "broke": false,
       "weeksToOverall": {
         "70": null,
         "80": null,

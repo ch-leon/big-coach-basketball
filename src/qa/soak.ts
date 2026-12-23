@@ -38,6 +38,7 @@ import { DEFAULT_FIELD_LENGTH } from '../labs/fieldLength';
 import { overallRating } from '../data/player';
 import { cardById } from '../data/events';
 import { FACILITY_CATALOG, upgradeCost, type FacilityDefId } from '../data/facility';
+import { buildPrice } from '../systems/buildPrice';
 import { upgradeFacility, validCells } from '../world/placement';
 import { addFacility } from '../data/club';
 import { personaById, type PersonaConfig } from './personas';
@@ -70,6 +71,8 @@ export interface SoakOptions {
    * sends the scouts (src/qa/personas/missions.ts). Omitted, no persona touches either.
    */
   missions?: boolean;
+  /** League personas (#1769): each season, enter the highest league the club has opened. Omitted, it stays in its first. */
+  climb?: boolean;
   /** League personas (#1000): buildings placed free before season 1, for a fixed club setup. */
   buildings?: { defId: FacilityDefId; level: 1 | 2 | 3 }[];
   /** Persona id (or a supplied config for policy experiments). Required in persona mode. */
@@ -588,7 +591,7 @@ export function buildFirstFree(defId: FacilityDefId): boolean {
   if (!isFacilityOpen(s, defId)) return false;
   const spot = firstFreeSpot(s, defId);
   // The same order as placement.ts: place, then pay.
-  return !!spot && !!addFacility(defId, spot.x, spot.y, 1, FACILITY_CATALOG[defId].cost);
+  return !!spot && !!addFacility(defId, spot.x, spot.y, 1, buildPrice(s, FACILITY_CATALOG[defId]));
 }
 
 /** The first available plot, or null when no site is open. */

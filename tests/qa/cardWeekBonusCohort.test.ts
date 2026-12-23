@@ -24,8 +24,8 @@ it('runs the same lawful Open Cup and Showground gates in both matched arms', as
     expect(eventMatch.kind).toBe('regular');
     expect(awayId).toEqual(expect.any(String));
     expect(eventMatch.starters).toHaveLength(9);
-    // A 10-17 player club with the camper away has a thin bench: at most one man (4 Dec 2026; was exactly 4).
-    expect(eventMatch.benchIds!.length).toBeLessThanOrEqual(1);
+    // The min-maxer covers a match-day side now (#1769), so the bench is no longer empty with the camper away.
+    expect(eventMatch.benchIds!.length).toBeGreaterThan(0);
     expect([...eventMatch.starters.map(p=>p.id),...eventMatch.benchIds!]).not.toContain(awayId);
     expect(season.bonusEventsEntered).toBe(3); // Skills Camp, showground, one Cup tie.
     expect(bonus.showground.fatigueAfterReturn).toBe(r.cardWeek ? 20 : 0);
