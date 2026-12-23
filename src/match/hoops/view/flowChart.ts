@@ -131,7 +131,7 @@ function draw(f: MatchFlow, names: Names, room: Room): HTMLElement {
 
   // A finger or a mouse on the chart reads the score off it; the key is there until then.
   const key = (cls: string, text: string): HTMLElement => el('span', {}, el('i', { class: cls }), text);
-  const reading = el('div', { class: 'hf-reading' }, key('hf-k-home', `${names.home} ahead`), key('hf-k-away', `${names.away} ahead`), key('hf-k-run', 'Biggest run'), ...(turn ? [key('hf-k-turn', 'Last lead change')] : []));
+  const reading = el('div', { class: 'hf-reading' }, key('hf-k-home', names.home), key('hf-k-away', names.away), key('hf-k-run', 'Biggest run'), ...(turn ? [key('hf-k-turn', 'Last lead change')] : []));
   const keys = [...reading.childNodes];
   const read = (e: PointerEvent): void => {
     const x = e.clientX - root.getBoundingClientRect().left;
@@ -155,7 +155,10 @@ export const flowTab: CardTab = {
   label: 'Flow',
   draw: (ft, room) => draw(matchFlow(ft.events), ft.snap.teams, room),
   css: `
-.hf-reading { display: flex; flex-wrap: wrap; gap: 0 10px; height: 18px; overflow: hidden; font-size: 12px; line-height: 18px; color: #c9d1ea; }
+.hf-reading { display: flex; gap: 0 10px; height: 18px; white-space: nowrap; font-size: 12px; line-height: 18px; color: #c9d1ea; }
+/* One line at any width: a long team name is cut before the run or the lead change is. */
+.hf-reading span { flex: 0 0 auto; }
+.hf-reading span:nth-child(-n + 2) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hf-reading i { display: inline-block; box-sizing: border-box; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 .hf-k-home { background: ${SIDE_CSS.home}; }
 .hf-k-away { background: ${SIDE_CSS.away}; }
