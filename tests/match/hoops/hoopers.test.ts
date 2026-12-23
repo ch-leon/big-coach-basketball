@@ -10,7 +10,7 @@ import { labSides } from '../../../src/match/hoops/sheets';
 import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, hooperAnchors, ORIGIN_X, ORIGIN_Y, paintBasketball, paintHooper, type Hooper } from '../../../src/match/hoops/view/art/hooper/body';
 import { CUTS, hooperLook, hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import { HooperFrames, pictureKey } from '../../../src/match/hoops/view/art/hooper/frames';
-import { FRAMES, GATHERED, holding, reel, RELEASED, VIEWS, type HooperPicture, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
+import { dunking, FRAMES, GATHERED, holding, reel, RELEASED, VIEWS, type HooperPicture, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
 import { bounce } from '../../../src/match/hoops/view/art/hooper/poses';
 import type { Identity } from '../../../src/match/hoops/view/art/look';
 
@@ -214,7 +214,8 @@ describe('the ball', () => {
               for (let y = -8; y < 8; y++)
                 for (let x = -8; x < 8; x++) if (leather(rgb(b, Math.round(ORIGIN_X + at.ball.x) + x, Math.round(ORIGIN_Y + at.ball.y) + y))) seen++;
               const name = `${h.number} ${pictureKey(p)}`;
-              expect(seen, name).toBeGreaterThan(24);
+              // (Going up to dunk with his back to us, some of it is behind his head.)
+              expect(seen, name).toBeGreaterThan(dunking(anim) ? 8 : 24);
               // A hand on it, except while a dribble is on its way to the floor and back.
               const reach = Math.min(...[at.nearHand, at.farHand].map((q) => Math.hypot(q.x - at.ball.x, q.y - at.ball.y)));
               if (anim !== 'dribble' || bounce(f) === 0) expect(reach, name).toBeLessThan(11);

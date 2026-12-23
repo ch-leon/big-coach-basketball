@@ -29,6 +29,7 @@ const ROWS: readonly { name: string; anim: HoopsAnim; moving: boolean }[] = [
   { name: 'contest', anim: 'contest', moving: false },
   { name: 'steal', anim: 'steal', moving: false },
   { name: 'celebrate', anim: 'celebrate', moving: false },
+  ...(['dunkOne', 'dunkTwo', 'dunkMill', 'dunkLegs', 'dunkBack', 'dunkHang', 'lob', 'cower', 'floored', 'swagger'] as const).map((anim) => ({ name: anim, anim, moving: false })),
 ];
 const COLUMNS = VIEWS.flatMap((view) => [false, true].map((left) => ({ view, left })));
 /** Rows share a line in blocks, so the whole sheet fits a laptop screen. */

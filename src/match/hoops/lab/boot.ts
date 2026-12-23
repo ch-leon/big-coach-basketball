@@ -15,6 +15,9 @@ import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsS
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
 import { FullTimeCard } from '../view/summary';
 import { Scoreboard } from '../view/scoreboard';
+import { ScoutCard } from '../view/scoutCard';
+import { scoutReport } from '../insight/scout';
+import { labSides } from '../sheets';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
 import { readMuted, writeMuted } from '../sound/mute';
@@ -28,6 +31,7 @@ export function bootHoopLab(): void {
   let panel: HoopLabPanel | null = null;
   let board: Scoreboard | null = null;
   let card: FullTimeCard | null = null;
+  let scout: ScoutCard | null = null;
   let undoKnobs: (() => void) | null = null;
   const sound = new SoundPlayer(readMuted());
   const booth = new SoundBooth(sound);
@@ -74,9 +78,12 @@ export function bootHoopLab(): void {
     const b = (board = new Scoreboard());
     card?.destroy();
     const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
+    scout?.destroy();
+    const { home, away } = labSides(params.home, params.away);
+    const q = (scout = new ScoutCard(away.name, scoutReport(home, away), () => ctrl.play()));
     booth.reset();
     history.replaceState(null, '', ctrl.address());
-    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c].forEach((x) => x.place(l)) };
+    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c, q].forEach((x) => x.place(l)) };
     if (!game) {
       game = new Phaser.Game({
         type: Phaser.AUTO,
@@ -96,6 +103,7 @@ export function bootHoopLab(): void {
         booth.frame(r, (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null)?.['stage'], delta / 1000);
         board?.sync(r.cur);
         card?.sync(r.cur, r.history);
+        scout?.sync(r);
       });
       game.scene.add(HOOPS_SCENE_KEY, HoopsScene, true, data);
     } else {

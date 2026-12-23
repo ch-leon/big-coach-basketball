@@ -65,6 +65,8 @@ interface Hand {
   layer?: Arm['layer'];
 }
 interface Key {
+  /** Sat on the floor, whatever his height. */
+  sat?: boolean;
   /** Hips down (+) and along, the collar ahead of the hips, the spine's stretch. */
   dip?: number;
   shift?: number;
@@ -110,7 +112,7 @@ function solve(a: ChibiLook, view: View, k: Key): Pose {
   const w = girth(a);
   const back = view === 'back';
   const side = view === 'side';
-  const hip: P = [CENTRE + (k.shift ?? 0), FLOOR - 50 - 2 * a.stature + (k.dip ?? 0)];
+  const hip: P = [CENTRE + (k.shift ?? 0), k.sat ? FLOOR - 15 : FLOOR - 50 - 2 * a.stature + (k.dip ?? 0)];
   const neck = sum(hip, k.lean ?? 3, -39 - (k.stretch ?? 0));
   const roll = k.tilt ?? 0;
   const shoulder = (near: boolean): P => sum(neck, near ? (side ? -8 : -19 - w) : side ? 9 : 18 + w, 10 + (near ? -1 : 1) * roll * 0.3);
@@ -169,6 +171,16 @@ const TIMING: Readonly<Partial<Record<HoopsAnim, readonly number[]>>> = {
   contest: [0, 0.6, 1, 2, 2.6, 3],
   steal: [0, 0.6, 1, 2, 2.6, 3],
   celebrate: [0, 0.5, 1, 0.5, 2, 2.5, 3, 2.5],
+  dunkOne: [0, 1, 2, 2.5, 3],
+  dunkTwo: [0, 1, 2, 2.5, 3],
+  dunkMill: [0, 1, 2, 3, 4, 5, 6, 6.5, 7],
+  dunkLegs: [0, 1, 2, 3, 4, 5, 5.5, 6],
+  dunkBack: [0, 1, 2, 2.5, 3],
+  dunkHang: [0, 1, 1.5, 2, 2.5, 3, 4, 4.5],
+  lob: [0, 1, 2, 3],
+  cower: [0, 1],
+  floored: [0, 1, 2, 3],
+  swagger: [0, 1, 2, 3, 4, 5, 6, 7],
 };
 
 /** The key poses of each action, for one view. `v` picks a number by view: front, side, back. */
@@ -185,6 +197,8 @@ function keys(anim: HoopsAnim, view: View): readonly Key[] {
   const farUp = (to: P, hand: HandShape = 'open'): Hand => ({ to, hand, bend: [1, 0.1], layer: behind });
   const nearHigh: Hand = { to: 'ball', grip: [-13, 12], bend: [-1, 0.1], aim: -66 };
   const farHigh: Hand = { to: 'ball', grip: [15, 11], bend: [1, 0.1], aim: -112, layer: behind };
+  /** Over the top of the ring with the arm driving down through it. */
+  const slam = (k: Key): Key => ({ dip: -1, lean: 15, tilt: v(9, 10, 0), head: v(6, 6, 0), ball: [v(50, 54, 50), -26], spin: 1.8, mouth: 'smile', ...k });
   switch (anim) {
     case 'idle':
       return [
@@ -261,6 +275,111 @@ function keys(anim: HoopsAnim, view: View): readonly Key[] {
         { dip: 3, lean: 4, near: [-19, 0, 0], far: [20, 0, 0], nearArm: { to: [-15, 22], hand: 'fist', ...(back && { layer: 'over' as const }) }, farArm: farUp([25, -46], 'fist'), mouth: 'smile' },
         { dip: 11, lean: 8, tilt: v(5, 5, 0), near: [-21, 0, 0], far: [22, 0, 0], nearArm: { to: [-19, 16], hand: 'fist', ...(back && { layer: 'over' as const }) }, farArm: { to: [27, 6], hand: 'fist', bend: [0.6, 1] }, mouth: 'smile' },
       ];
+    // ── The show ──
+    // Up with it in one hand: rising, cocked behind the ear, spread like a star, and slammed from above the ring.
+    case 'dunkOne':
+      return [
+        { dip: -2, lean: 5, near: [13, 24, 0], far: [-10, 8, 48], ball: [v(-34, -28, -40), v(14, 14, 12)], nearArm: { to: 'ball', grip: [v(2, 2, 6), -12], bend: [-1, 0.3], ...(back && { layer: 'over' as const }) }, farArm: { to: [27, -12], hand: 'open', ...(back && { layer: behind }) }, mouth: 'parted' },
+        { dip: -4, lean: -4, stretch: 3, tilt: v(-9, -10, 0), head: v(-6, -6, 0), near: [16, 30, 14], far: [-18, 24, 70], ball: [v(-40, -38, -40), v(-50, -52, -50)], spin: 1.3, nearArm: { to: 'ball', grip: [5, 12], bend: [-1, 0.2] }, farArm: { to: [v(32, 38, 32), -26], hand: 'open', bend: [1, 0.2], layer: behind }, mouth: 'smile' },
+        { dip: -4, lean: 1, stretch: 3, near: [-37, 24, 40], far: [37, 26, -24], ball: [v(-26, -22, -26), -71], spin: 1.1, nearArm: { to: 'ball', grip: [4, 13], bend: [-1, 0.1] }, farArm: { to: [42, -22], hand: 'open', bend: [1, 0.1], ...(back && { layer: behind }) }, mouth: 'smile' },
+        slam({ near: [-8, 22, 48], far: [-20, 16, 66], nearArm: { to: 'ball', grip: [-11, -9], bend: [-0.3, -1], aim: 48, ...(back && { layer: behind }) }, farArm: { to: [16, 24], hand: 'fist', ...(back && { layer: behind }) } }),
+      ];
+    // Two hands: rising, balled up (for a spin or a flip), cocked right behind the head, slammed.
+    case 'dunkTwo':
+      return [
+        { dip: -2, lean: 4, near: [13, 24, 0], far: [-10, 8, 48], ball: [v(20, 30, 32), v(14, 12, 10)], nearArm: nearBall, farArm: farBall, mouth: 'parted' },
+        { dip: 4, lean: 10, near: [6, 38, 14], far: [-8, 36, 30], ball: [v(16, 26, 32), v(24, 22, 20)], nearArm: nearBall, farArm: farBall, mouth: 'smile' },
+        { dip: -4, lean: -9, stretch: 3, tilt: v(-5, -6, 0), head: v(-5, -5, 0), near: [-6, 28, 66], far: [-20, 26, 76], ball: [v(-12, -22, -12), v(-68, -67, -68)], spin: 1.2, nearArm: { ...nearHigh, grip: [-13, 10] }, farArm: { ...farHigh, grip: [14, 9] }, mouth: 'parted' },
+        slam({ near: [4, 26, 30], far: [-10, 22, 52], nearArm: { to: 'ball', grip: [-13, -6], bend: [-0.3, -1], aim: 40, ...(back && { layer: behind }) }, farArm: { to: 'ball', grip: [2, -13], bend: [0.4, -1], aim: 60, layer: behind } }),
+      ];
+    // A whole circle of the arm: down in front, past the hip, up behind and over.
+    case 'dunkMill': {
+      const wheel = (x: number, y: number, grip: P, bend: P, over: boolean): Key => ({
+        dip: -4, lean: 2, stretch: 2, tilt: v(-5, -6, 0), near: [14, 28, 10], far: [-17, 20, 64], ball: [x, y],
+        nearArm: { to: 'ball', grip, bend, ...(back && { layer: over ? ('over' as const) : behind }) }, farArm: { to: [v(32, 38, 32), -20], hand: 'open', bend: [1, 0.2], layer: behind }, mouth: 'smile',
+      });
+      return [
+        { ...wheel(v(26, 34, -30), v(20, 20, 26), [-12, -4], [-0.4, 1], true), dip: -2, mouth: 'parted' },
+        wheel(v(4, 16, -30), 44, [-7, -11], [-1, 0.3], true),
+        wheel(-28, 52, [2, -13], [-1, 0.2], true),
+        wheel(-56, 36, [10, -9], [-1, -0.2], true),
+        wheel(-64, 2, [13, 1], [-0.4, -1], true),
+        wheel(-52, -36, [9, 10], [-1, -0.4], false),
+        wheel(v(-24, -20, -24), -68, [3, 13], [-1, 0.1], false),
+        slam({ near: [-8, 22, 48], far: [-20, 16, 66], nearArm: { to: 'ball', grip: [-11, -9], bend: [-0.3, -1], aim: 48, ...(back && { layer: behind }) }, farArm: { to: [16, 24], hand: 'fist', ...(back && { layer: behind }) } }),
+      ];
+    }
+    // From one hand, under a raised knee, to the other.
+    case 'dunkLegs': {
+      const over = back ? { layer: 'over' as const } : { layer: 'top' as const };
+      return [
+        { dip: -2, lean: 5, near: [15, 26, -4], far: [-12, 10, 50], ball: [v(-32, -24, -36), 26], nearArm: { to: 'ball', grip: [4, -12], bend: [-1, 0.3], ...over }, farArm: { to: [28, 0], hand: 'open', ...(back && { layer: behind }) }, mouth: 'parted' },
+        { dip: -2, lean: 12, near: [26, 42, -10], far: [-18, 12, 58], ball: [v(-22, -14, -26), 54], nearArm: { to: 'ball', grip: [2, -13], bend: [-1, 0.3], ...over }, farArm: { to: [26, 22], hand: 'open', ...(back && { layer: behind }) }, mouth: 'parted' },
+        { dip: -2, lean: 16, near: [30, 44, -10], far: [-18, 12, 60], ball: [v(8, 12, 8), 62], nearArm: { to: 'ball', grip: [-12, -8], bend: [-1, 0.3], ...over }, farArm: { to: 'ball', grip: [12, -8], bend: [1, 0.3], ...over }, mouth: 'parted' },
+        { dip: -2, lean: 10, near: [22, 40, -4], far: [-18, 14, 60], ball: [46, 44], nearArm: { to: [-22, 14], hand: 'open', ...(back && { layer: 'over' as const }) }, farArm: { to: 'ball', grip: [-3, -13], bend: [1, 0.2], ...over }, mouth: 'smile' },
+        { dip: -4, lean: 4, stretch: 2, near: [14, 32, 4], far: [-18, 18, 62], ball: [v(60, 60, 60), 4], nearArm: { to: [-26, 4], hand: 'open', ...(back && { layer: 'over' as const }) }, farArm: { to: 'ball', grip: [-13, 2], bend: [0.4, 1], ...over }, mouth: 'smile' },
+        { dip: -4, lean: 0, stretch: 3, near: [6, 26, 20], far: [-18, 20, 64], ball: [v(30, 30, 30), -70], nearArm: { to: [-28, -8], hand: 'open', ...(back && { layer: 'over' as const }) }, farArm: { to: 'ball', grip: [2, 13], bend: [1, 0.1], ...over }, mouth: 'smile' },
+        slam({ near: [-6, 22, 44], far: [-20, 18, 64], nearArm: { to: [-24, 12], hand: 'fist', ...(back && { layer: 'over' as const }) }, farArm: { to: 'ball', grip: [-6, -13], bend: [0.2, -1], aim: 55, ...(back ? { layer: behind } : { layer: 'top' as const }) } }),
+      ];
+    }
+    // Turned away from the ring: swung up from the knees and thrown down behind him.
+    case 'dunkBack':
+      return [
+        { dip: -2, lean: 4, near: [13, 24, 0], far: [-10, 8, 48], ball: [v(20, 30, 32), 16], nearArm: nearBall, farArm: farBall, mouth: 'parted' },
+        { dip: 2, lean: 14, near: [10, 32, 6], far: [-14, 26, 50], ball: [v(18, 26, 34), 42], nearArm: { ...nearBall, grip: [-15, -6] }, farArm: { ...farBall, grip: [15, -8] }, mouth: 'smile' },
+        { dip: -4, lean: -2, stretch: 3, near: [8, 24, 24], far: [-14, 18, 58], ball: [2, -73], nearArm: nearHigh, farArm: farHigh, mouth: 'smile' },
+        { dip: -2, lean: -14, stretch: 2, tilt: v(-8, -9, 0), head: v(-8, -8, 0), near: [16, 24, -8], far: [4, 18, 18], ball: [v(-50, -52, -50), -32], nearArm: { to: 'ball', grip: [11, -9], bend: [0.3, -1], aim: 132, ...(back && { layer: behind }) }, farArm: { to: [28, -14], hand: 'open', bend: [1, 0.2], ...(back && { layer: behind }) }, mouth: 'smile' },
+      ];
+    // The ball gone and the ring in his hands: legs kicked out in front, then behind, then let go.
+    case 'dunkHang': {
+      const near = { ...nearUp([v(16, 20, 16), -62], 'palm'), aim: -70, layer: behind };
+      const far = { ...farUp([v(4, 8, 4), -62], 'palm'), aim: -100 };
+      return [
+        { ...slam({ near: [4, 26, 30], far: [-10, 22, 52], nearArm: { to: [v(58, 62, 58), -44], bend: [-0.3, -1], flex: 50, layer: behind }, farArm: { to: [26, 4], hand: 'fist', ...(back && { layer: behind }) } }) },
+        { dip: -2, lean: -7, stretch: 4, tilt: v(-4, -5, 0), near: [34, 34, -34], far: [28, 22, -22], nearArm: near, farArm: far, mouth: 'smile' },
+        { dip: -3, lean: 9, stretch: 4, tilt: v(4, 5, 0), near: [-24, 26, 74], far: [-16, 16, 60], nearArm: near, farArm: far, mouth: 'smile' },
+        { dip: -2, lean: 3, near: [-10, 8, 34], far: [10, 11, 30], nearArm: nearUp([-22, -40]), farArm: farUp([24, -40]), mouth: 'smile' },
+        { dip: 20, lean: 12, near: [-24, 0, 0], far: [25, 0, 0], nearArm: { to: [v(-18, 12, -18), 22], hand: 'fist', ...(back && { layer: 'over' as const }) }, farArm: { to: [26, 20], hand: 'fist' }, mouth: 'smile' },
+        { dip: 2, lean: 4, near: [-19, 0, 0], far: [20, 0, 0], nearArm: { to: [-15, 26], hand: 'fist', ...(back && { layer: 'over' as const }) }, farArm: { to: [20, 26], hand: 'fist' }, mouth: 'smile' },
+      ];
+    }
+    // Going up to meet a lob, and taking it out of the air over his head.
+    case 'lob':
+      return [
+        { dip: 2, lean: 5, near: [12, 18, 6], far: [-10, 6, 44], nearArm: nearUp([-14, -34]), farArm: farUp([20, -38]), mouth: 'parted' },
+        { dip: -4, lean: 2, stretch: 3, near: [10, 26, 16], far: [-14, 16, 60], ball: [v(6, 12, 6), -76], nearArm: nearUp([v(9, 12, 9), -70]), farArm: farUp([v(5, 10, 5), -70]), mouth: 'parted' },
+        { dip: -4, lean: 2, stretch: 3, near: [12, 28, 14], far: [-15, 18, 62], ball: [v(6, 12, 6), -74], nearArm: nearHigh, farArm: farHigh, mouth: 'parted' },
+        { dip: -4, lean: -3, stretch: 3, near: [15, 30, 10], far: [-17, 22, 66], ball: [v(-4, -4, -4), -74], nearArm: nearHigh, farArm: farHigh, mouth: 'smile' },
+      ];
+    // Under it all, with his arms over his head.
+    case 'cower':
+      return [-2, 2].map((shift): Key => ({
+        dip: 24, shift, lean: 9, nod: 5, near: [-24, 0, 0], far: [24, 0, 0], mouth: 'parted',
+        nearArm: { to: [v(6, 8, 6), -46], hand: 'open', bend: [-1, -0.2], aim: -30, layer: 'top' }, farArm: { to: [v(-2, 6, -2), -48], hand: 'open', bend: [1, -0.2], aim: -150, layer: 'top' },
+      }));
+    // Knocked off his feet, sat there wondering what happened, and getting up again.
+    case 'floored':
+      return [
+        { dip: 14, lean: -20, near: [30, 26, -40], far: [36, 12, -30], tilt: v(-8, -8, 0), nearArm: { to: [-34, -8], hand: 'open', bend: [-0.4, 1], ...(back && { layer: 'over' as const }) }, farArm: farUp([30, -26]), mouth: 'parted' },
+        { sat: true, lean: -11, near: [30, 1, -55], far: [40, 3, -60], head: v(6, 6, 0), nearArm: { to: [-24, 32], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { to: [14, 34], hand: 'palm' }, mouth: 'parted' },
+        { sat: true, lean: -9, near: [30, 1, -55], far: [40, 3, -60], head: v(-6, -6, 0), nearArm: { to: [-24, 32], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { ...farUp([v(12, 14, 12), -26]) }, mouth: 'parted' },
+        { dip: 24, lean: 18, near: [-24, 0, 14], far: [26, 0, 0], nearArm: { to: [-10, 36], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { to: [18, 32], hand: 'palm' }, mouth: 'parted' },
+      ];
+    // Two frames each of flexing, thumping his chest, pointing, and a hand to his ear for the crowd.
+    case 'swagger': {
+      const stance = { near: [-22, 0, 0] as Foot, far: [23, 0, 0] as Foot, mouth: 'smile' as const };
+      const hip: Hand = { to: [-13, 25], hand: 'fist', bend: [-1, 0.2], ...(back && { layer: 'over' as const }) };
+      return [
+        { ...stance, dip: 6, lean: 2, nearArm: { to: [-19, -24], hand: 'fist', bend: [-1, 0.9], half: 21 }, farArm: { to: [21, -24], hand: 'fist', bend: [1, 0.9], half: 21, layer: behind } },
+        { ...stance, dip: 10, lean: 5, tilt: v(4, 4, 0), nearArm: { to: [-15, -21], hand: 'fist', bend: [-1, 0.7], half: 22 }, farArm: { to: [17, -21], hand: 'fist', bend: [1, 0.7], half: 22, layer: behind } },
+        { ...stance, dip: 7, lean: 1, head: v(-4, -4, 0), nearArm: { to: [v(16, 14, 8), 14], hand: 'fist', bend: [-1, 0.6] }, farArm: { to: [30, 10], hand: 'open' } },
+        { ...stance, dip: 9, lean: 4, nearArm: { to: [v(-8, 4, -10), 6], hand: 'fist', bend: [-1, 0.4] }, farArm: { to: [30, 6], hand: 'open' } },
+        { ...stance, dip: 5, lean: 7, nearArm: hip, farArm: { to: [46, -16], hand: 'fist', bend: [0.1, 1], ...(back && { layer: behind }) } },
+        { ...stance, dip: 8, lean: 9, tilt: v(4, 4, 0), nearArm: hip, farArm: { to: [48, -10], hand: 'fist', bend: [0.1, 1], ...(back && { layer: behind }) } },
+        { ...stance, dip: 8, lean: 9, head: v(8, 8, 0), nearArm: hip, farArm: { ...farUp([v(18, 20, 18), -28]), bend: [1, 0.4] } },
+        { ...stance, dip: 11, lean: 12, head: v(12, 12, 0), nearArm: hip, farArm: { ...farUp([v(17, 19, 17), -30]), bend: [1, 0.4] } },
+      ];
+    }
     default:
       return [{ nearArm: HANG_NEAR, farArm: HANG_FAR }];
   }
