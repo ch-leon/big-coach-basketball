@@ -19,7 +19,7 @@ function onSegment(p: Vec, a: Vec, b: Vec): { t: number; d: number } {
   const aby = b.y - a.y;
   const l2 = abx * abx + aby * aby;
   const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2)) : 0;
-  return { t, d: Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t)) };
+  return { t, d: dist(p, { x: a.x + abx * t, y: a.y + aby * t }) };
 }
 
 const defendersOf = (st: HoopsState, p: HoopsPlayer): HoopsPlayer[] => st.players.filter((q) => q.side !== p.side);
