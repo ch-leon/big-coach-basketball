@@ -563,6 +563,7 @@ export const HISTORY_CSS = `
 .nrl-review-line { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--nrl-button); font-size: 0.8125rem; color: var(--nrl-text); overflow-wrap: anywhere; }
 .nrl-review-col > .nrl-review-line:last-child { border-bottom: 0; }
 .nrl-review-line > .nrl-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; color: var(--nrl-muted); overflow-wrap: normal; }
+.nrl-review-why { margin: 4px 0 4px calc(6.25rem + 10px); font-size: 0.8125rem; line-height: 1.4; color: var(--nrl-text); overflow-wrap: anywhere; }
 .nrl-review-objectives { list-style: none; margin: 0 0 4px calc(6.25rem + 10px); padding: 0; font-size: 0.75rem; }
 .nrl-review-objectives li { padding: 1px 0; }
 .nrl-review-good, .nrl-review-line.nrl-review-good > span:last-child { color: var(--nrl-pos); }
