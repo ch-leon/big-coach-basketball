@@ -447,7 +447,7 @@ would keep him resting, orange once it wants him off.
 - **Foul trouble and legs** show on the bench strip, where substitutions are made.
 
 The lab's art (players, ball, court, hoops, crowd and their animations), brought forward
-from M9, is described in [basketball-art.md](basketball-art.md).
+from M9, is described in [basketball-art.md](basketball-art.md), and so is its sound.
 
 **The readability risk.** Ten bodies share half a court on a phone. Slice M1 exists to
 answer this before anything else is built. If it does not read, the fallbacks are a

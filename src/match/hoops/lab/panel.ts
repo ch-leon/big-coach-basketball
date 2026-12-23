@@ -1,6 +1,6 @@
 // src/match/hoops/lab/panel.ts — the basketball lab's DOM: the running feed of what just
 // happened, in words, and the controls (seed and Go, play/pause, step, speeds, scrub,
-// Flag and load a code). Thin: the state is HoopLabController's. It takes the panel
+// Flag and load a code, sound on or off). Thin: the state is HoopLabController's. It takes the panel
 // rectangle the layout gives it, below the court upright and beside it on its side.
 import { button, el, mount } from '../../../ui/dom';
 import { RUN_SPEEDS, TICK_S } from '../../core/engine';
@@ -12,6 +12,7 @@ import type { HoopsLayout } from '../view/layout';
 export interface HoopLabPanelHooks {
   restart(params: HoopLabParams): void;
   notify(text: string): void;
+  sound: { readonly muted: boolean; toggle(): void; hush(): void };
 }
 
 const STYLE_ID = 'hoops-lab-styles';
@@ -23,6 +24,7 @@ export class HoopLabPanel {
   private readonly feed: HTMLElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly readout: HTMLElement;
+  private readonly muteBtn: HTMLButtonElement;
   private readonly scrub: HTMLInputElement;
   private readonly speedBtns: HTMLButtonElement[];
   private readonly hint: HTMLElement;
@@ -30,7 +32,7 @@ export class HoopLabPanel {
   private lastLen = -1;
   private lastTick = -1;
 
-  constructor(private readonly ctrl: HoopLabController, hooks: HoopLabPanelHooks) {
+  constructor(private readonly ctrl: HoopLabController, private readonly hooks: HoopLabPanelHooks) {
     ensureStyles();
     const p = ctrl.params;
     this.feed = el('div', { class: 'hl-feed', attrs: { 'aria-live': 'polite' } });
@@ -53,6 +55,12 @@ export class HoopLabPanel {
     );
     this.speedBtns.forEach((b, i) => b.setAttribute('data-speed', String(RUN_SPEEDS[i])));
     this.readout = el('span', { class: 'hl-readout' });
+    this.muteBtn = button('', () => {
+      hooks.sound.toggle();
+      this.showMute();
+    }, { class: 'hl-btn' });
+    this.muteBtn.setAttribute('aria-label', 'Mute');
+    this.showMute();
     this.scrub = el('input', { class: 'hl-scrub', attrs: { type: 'range', min: '0', max: '1', value: '0', step: '1', title: 'Scrub' } });
     this.scrub.addEventListener('pointerdown', () => (this.scrubbing = true));
     this.scrub.addEventListener('input', () => {
@@ -78,6 +86,8 @@ export class HoopLabPanel {
     }, { class: 'hl-btn' });
     again.title = 'Restart this match from the tip';
     const flag = button('⚑ Flag', () => {
+      // The prompt stops the page, and with it whatever would tell the crowd to stop.
+      hooks.sound.hush();
       const note = window.prompt('What did you see? (one line)', '') ?? '';
       const code = ctrl.flag(note);
       void copyText(code).then((ok) => hooks.notify(ok ? `Flag copied: ${code.slice(0, 28)}…` : `Flag: ${code}`));
@@ -94,7 +104,7 @@ export class HoopLabPanel {
       { class: 'hl-panel' },
       this.feed,
       el('div', { class: 'hl-row' }, this.playBtn, step, again, ...this.speedBtns),
-      el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout),
+      el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row' }, codeIn, load),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
@@ -136,6 +146,13 @@ export class HoopLabPanel {
       this.feed.replaceChildren(...lines.map((l, i) => el('div', { class: `hl-line hl-${l.side}${i === 0 ? ' hl-new' : ''}`, text: l.text })));
     }
     return r;
+  }
+
+  private showMute(): void {
+    const { muted } = this.hooks.sound;
+    this.muteBtn.textContent = muted ? '🔇' : '🔊';
+    this.muteBtn.title = muted ? 'Sound is off' : 'Sound is on';
+    this.muteBtn.setAttribute('aria-pressed', String(muted));
   }
 
   destroy(): void {

@@ -4,9 +4,9 @@
 is shown) and §15's slice M9 (art and sound). This page says what the lab's art is, where
 it lives and how it is drawn. It is brought forward from M9 so the match is watched with
 real bodies, not discs; M9's sign-off (Leon watching a full match) still decides it.
-Sound is not part of it yet.
+Its [sound](#sound) is at the end.
 
-Everything is under `src/match/hoops/view/` (Stage 1 of the fork: no existing art file
+The art is under `src/match/hoops/view/` (Stage 1 of the fork: no existing art file
 is touched), painted in code into pixel buffers, as the rest of the game's art is
 (`src/art/pixel.ts`; no image files). Tests: `tests/match/hoops/art.test.ts`,
 `tests/match/hoops/hoopers.test.ts`, `tests/match/hoops/anim.test.ts` and
@@ -154,3 +154,45 @@ player's head, clear of the ring (`popupClearOf`), and stay inside the court win
 The panel's buttons are at least 40 px (36 px on its side), the play, step, restart and
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
+
+## Sound
+
+Built for [#9](https://github.com/ch-leon/big-coach-basketball/issues/9), under
+`src/match/hoops/sound/`. Every sound is made in code, as the rugby match's are; there are
+no recordings. How it sounds has not been signed off: only a person can hear it.
+Tests: `tests/match/hoops/sound.test.ts`.
+
+| File | What it does |
+| --- | --- |
+| `cues.ts` | Decides, without making a sound: what falls due between one frame and the next, and how loud the crowd is. Its numbers are `SOUND` |
+| `presets.ts` | The sounds as tones and bursts of noise, how often each may repeat, and the mix (`PRESETS`, `MIX`) |
+| `player.ts` | Makes them with WebAudio. Opens on the first tap; what is asked for before that, or while muted, is dropped |
+| `booth.ts` | Listens to each frame while the match is played, and hushes everything when it isn't |
+| `mute.ts` | Remembers the lab's mute button on this device, apart from the club game's sound settings |
+
+| Sound | When |
+| --- | --- |
+| Bounce | The dribble's picture reaches the floor; softer standing still. A ball left to drop sounds its own, longer bounce |
+| Pass, catch, slap | The ball leaves a hand, reaches one, or is knocked away or stolen, as drawn |
+| Net | A make, on the frame the net swishes |
+| Rim | A miss, on the frame the rim rattles |
+| Backboard | A layup going in, and a miss from close in or a heave |
+| Dunk | A make by a man drawn dunking |
+| Squeak | A man at a run brakes or turns hard, about once every two and a half seconds of a match |
+| Whistle | A foul, a dead-ball turnover and the start of a quarter. A steal is played on |
+| Shot-clock buzzer | A shot-clock turnover, then the whistle |
+| Horn | The game clock reaches nothing, even with a shot still in the air |
+| Crowd | A murmur; up for a basket (more for the home side, a three or a fast break; less for a free throw) and a steal; a little for a shot in the air; rising through the last 45 seconds of a match within five points; the winner's roar at full time |
+
+- **Heard with the picture.** The dribble, the hands and the shoes are read from the
+  scene's own `Stage`, and an event sounds when the time on screen reaches its tick, not
+  when the sim steps to it.
+- **Silence.** A pause, a step, a seek, a scrub or another browser tab stops everything
+  within a tenth of a second, and so does the Flag prompt. What a seek passes over is
+  never played.
+- **Speed.** Sounds keep their own length and pitch at any speed. Each has a shortest gap
+  before it may repeat, in real time. From ×2 the squeaks and passes go, and at ×4 the
+  catches and drops too.
+- **New events.** A kind `cues.ts` doesn't know is silent. A stoppage the officials
+  whistle (a timeout, say) is added to `WHISTLED` there.
+- It only reads the match: nothing in it reaches the sim or its dice.
