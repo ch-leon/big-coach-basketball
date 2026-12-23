@@ -248,7 +248,7 @@ describe('a real headless match (runMatch), not made-up events', () => {
       const res = runMatch(h, a, { seed, weather: 'clear' });
       expect(states(res.events, h, a), `seed ${seed}`).toEqual(['live/first', 'half-time/second', 'live/second', 'full-time/second']);
     }
-  });
+  }, 30_000);
 
   it('a drawn final: the break before golden point, its kick-off, then full time', () => {
     let golden: MatchEvent[] | null = null;

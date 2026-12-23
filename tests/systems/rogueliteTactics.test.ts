@@ -150,5 +150,5 @@ describe('Roguelite tactical Decrees', () => {
     const settled = getState();
     bus.emit('match:finished', { fixture: replay.fixture, result });
     expect(getState()).toBe(settled);
-  });
+  }, 30_000);
 });

@@ -90,6 +90,20 @@ Only the qualifying settlement awards the upgrade. Skills Camp and individual ch
 
 In the [Australian example](../../tests/systems/miniMissionDiscovery.test.ts), Ezra Goalby at second row goes from 35 to 43 and potential from 3½ to 4½ stars with no ordinary points spent. Strength rises from 40 to 46 with a 68 to 76 ceiling, Stamina from 35 to 47 with a 54 to 66 ceiling and Footy IQ from 35 to 53 with a 58 to 78 ceiling. Speed stays at 43. Cash Trylingham starts at 43 and is rated 42 by the Week 9 invitation. The next League dates are Weeks 9, 11, 12 and 14.
 
+### What he says at renewal
+
+[Issue #1777](https://github.com/ch-leon/nrl-sim/issues/1777) adds one line on 23 December 2026. While a player's renewal is open, he mentions his latest finished *Give me three games*. The full line sits beside **Renew** on the Deal tab with the season and week it ended. A phone held sideways at Larger text shows the short version there, so **Renew** stays on screen. Contracts has a short version under his name. The line goes once the renewal is queued, and is hidden while the renewal is shut.
+
+| He remembers it as | When | Deal tab | Contracts |
+| --- | --- | --- | --- |
+| Kept | Three starts | “You gave me the three games you promised. I haven't forgotten.” | You kept your word |
+| Broken | A second missed game, a missed start with no game left to make it up, or the coach ended the mission | “You promised me three games in my spot. Didn't happen.” | You broke your word |
+| Cut short | Anything else: an injury, a ban or too few games | “Those three games you promised got cut short. That's footy. No hard feelings.” | Three games, cut short |
+
+The mission's own ending decides which one applies. When a benched game leaves too few dates, the saved reason now says why. If he came out of that week hurt or banned and would otherwise have had the games, it is an enforced absence. If not, it is a missed start. Results saved before this only say that too few dates remained, so they read as cut short. A coach who ends the mission while there are still enough games left has called it off, even if the player is hurt. If an absence had already made three starts impossible, it reads as cut short. A run that ended because he left the club, a run still going and a player with no promise show nothing.
+
+The [reader](../../src/systems/miniMissions/promises.ts) uses the twelve saved results, which carry over between seasons, so there is no new save field. At four offers a season a promise stays on file for about three seasons. This is words only: asks, morale, ratings, refusals, rewards and dice are untouched. It is a trial. If testers do not notice the line, remove it.
+
 ## Pass it on
 
 [Issue #1359](https://github.com/ch-leon/nrl-sim/issues/1359) adds the second standard League story on 13 December 2026.

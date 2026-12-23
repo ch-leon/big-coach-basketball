@@ -114,7 +114,9 @@ live gameplay change; work still open below has not shipped.
   appointments cost cash upfront; construction records its paid cost for refunds.
   Cap upgrades ([#560](https://github.com/ch-leon/nrl-sim/issues/560)), the complete
   finance-screen cleanup ([#561](https://github.com/ch-leon/nrl-sim/issues/561)),
-  and integrated multi-season balance acceptance (#562) remain open.
+  and integrated multi-season balance acceptance (#562) remain open. A first comparison of
+  five ways to spend on AU Normal found [no clear winner on titles, with the cautious coach
+  ahead on every average](../status/2026-12-spending-strategies.md) ([#1783](https://github.com/ch-leon/nrl-sim/issues/1783)).
   Funded sales and durable player histories merged through
   [PR #716](https://github.com/ch-leon/nrl-sim/pull/716), with final
   independent-tool/CI/QA gates recorded in its
