@@ -414,7 +414,14 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 ## The view (not knobs)
 
 The lab's framing and sizes are presentation, in `src/match/hoops/view/layout.ts`, tested
-by `tests/match/hoops/layout.test.ts`: upright the court's width fills the phone's width
-(about 22 px a metre at 390 px) and the window shows about 24 m of length, travelling with
-the ball; on its side the whole court is shown (about 19 px a metre at 844 × 390) with the
-panel beside it. Markers are drawn at least 10 px in radius, numbers at least 12 px.
+by `tests/match/hoops/layout.test.ts`: upright the court's width and its two aprons fill
+the phone's width (about 20 px a metre at 390 px) and the window shows about 25 m of
+length, travelling with the ball; on its side the whole court is shown (about 18.5 px a
+metre at 844 × 390) with the panel beside it. The aprons beyond the sidelines (2.1 m) hold
+the courtside crowd and the benches; widening them took about 8% off the scale upright
+and 5% on its side. Markers are drawn at least 10 px in radius, numbers at least 12 px.
+
+The art's timings and jump heights (how long a scorer celebrates, how high a rebounder
+goes, how fast a dribble bounces) are `ANIM` in `src/match/hoops/view/anim.ts`. They move
+the picture only, never the match, so they are not knobs; [basketball-art.md](basketball-art.md)
+describes the art.

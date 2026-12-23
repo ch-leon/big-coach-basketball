@@ -123,6 +123,6 @@ function ensureStyles(): void {
 .hs-rows td { width: 33%; border-top: 1px solid #26304f; }
 .hs-rows td:nth-child(2) { color: #aab4d0; }
 .hs-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
-.hs-card .hl-btn { font: inherit; font-weight: 700; min-height: 34px; padding: 2px 12px; border-radius: 8px; }`;
+.hs-card .hl-btn { font: inherit; font-weight: 700; min-height: 40px; padding: 2px 14px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }`;
   document.head.appendChild(style);
 }

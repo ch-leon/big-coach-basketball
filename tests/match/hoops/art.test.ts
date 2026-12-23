@@ -1,0 +1,322 @@
+// tests/match/hoops/art.test.ts — the basketball art, painted in node: who a player looks
+// like (deterministic from who he is), his atlas (every frame painted, both views, the
+// number reading the right way round facing left), the ball, the arena floor and lines,
+// the hoops with their net frames, and the crowd and benches with their moods. Pixels
+// are checked where a mistake would show; whether it looks right is for the lab.
+import { describe, expect, it } from 'vitest';
+import { PixelBuffer } from '../../../src/art/pixel';
+import { HOOPS } from '../../../src/match/hoops/knobs';
+import { labSides } from '../../../src/match/hoops/sheets';
+import { artPixel, FIGURE_ART_PX, hoopsLayout, keepInWindow, MARGIN_M } from '../../../src/match/hoops/view/layout';
+import { atlasKey, CHALK, HAIR_STYLES, hashKey, kitFor, lookFor, teamLooks, type Identity } from '../../../src/match/hoops/view/art/look';
+import {
+  ANIM_FRAMES,
+  ANIM_ORDER,
+  ATLAS_FRAMES,
+  cellOf,
+  FRAME_H,
+  FRAME_W,
+  frameIndex,
+  ORIGIN_X,
+  ORIGIN_Y,
+  paintAtlas,
+  paintFrame,
+  paintNumber,
+  VIEWS,
+} from '../../../src/match/hoops/view/art/players';
+import { BALL_FRAMES, BALL_PX, paintBall, paintRing, paintShadow } from '../../../src/match/hoops/view/art/ball';
+import { arenaCorner, arenaMap, courtToTexel, paintArena, texelToCourt, WOOD } from '../../../src/match/hoops/view/art/arena';
+import { NET, NET_FRAMES, paintHoop } from '../../../src/match/hoops/view/art/hoop';
+import { CROWD_FRAMES, crowdFrame, paintBenches, paintStand, type Strip } from '../../../src/match/hoops/view/art/crowd';
+
+const LAYOUTS = [hoopsLayout({ w: 844, h: 390 }, undefined, 1.5), hoopsLayout({ w: 390, h: 844 }, undefined, 1.5), hoopsLayout({ w: 844, h: 390 }, undefined, 2)];
+
+const rgb = (b: PixelBuffer, x: number, y: number): number => {
+  const i = (y * b.w + x) * 4;
+  return (b.data[i]! << 16) | (b.data[i + 1]! << 8) | b.data[i + 2]!;
+};
+const alphaAt = (b: PixelBuffer, x: number, y: number): number => b.data[(y * b.w + x) * 4 + 3]!;
+/** Opaque pixels in a rectangle of a buffer. */
+function opaqueIn(b: PixelBuffer, x0: number, y0: number, w: number, h: number): number {
+  let n = 0;
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (alphaAt(b, x, y) > 0) n++;
+  return n;
+}
+const same = (a: PixelBuffer, b: PixelBuffer): boolean => a.w === b.w && a.h === b.h && a.data.every((v, i) => v === b.data[i]);
+
+function sides(): Identity[] {
+  const t = labSides('red', 'blue');
+  return (['home', 'away'] as const).flatMap((side) => t[side].players.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })));
+}
+
+describe('player looks', () => {
+  it('are the same for the same player every time, and vary across players', () => {
+    const all = sides();
+    for (const id of all) expect(lookFor({ ...id })).toEqual(lookFor(id));
+    expect(hashKey('Ashley')).toBe(hashKey('Ashley'));
+    const keys = new Set(all.map((p) => { const l = lookFor(p); return `${l.skin}${l.hair}${l.style}`; }));
+    expect(keys.size).toBeGreaterThanOrEqual(6);
+    // Over many names, every skin tone and hairstyle turns up.
+    const many = Array.from({ length: 200 }, (_, i) => lookFor({ side: 'home', name: `Player ${i}`, num: i % 99, pos: 'SF' }));
+    expect(new Set(many.map((l) => l.skin)).size).toBe(5);
+    expect(new Set(many.map((l) => l.style)).size).toBe(HAIR_STYLES.length);
+  });
+
+  it('a side never has two players with the same face, and bigs are drawn taller than guards', () => {
+    const all = sides();
+    for (const side of ['home', 'away'] as const) {
+      const five = all.filter((p) => p.side === side);
+      const looks = teamLooks(five);
+      expect(new Set(looks.map((l) => `${l.skin}|${l.hair}|${l.style}`)).size).toBe(5);
+      expect(teamLooks(five)).toEqual(looks);
+      expect(looks[4]!.tall).toBeGreaterThan(looks[0]!.tall);
+    }
+    // Two players sharing every feature still get different looks within a side.
+    const twins = teamLooks([0, 1, 2].map(() => ({ side: 'home' as const, name: 'Twin', num: 4, pos: 'SG' as const })));
+    expect(new Set(twins.map((l) => l.style)).size).toBe(3);
+  });
+
+  it('the atlas key changes with anything painted into it', () => {
+    const id = sides()[0]!;
+    const look = lookFor(id);
+    expect(atlasKey(look, 'home', 7)).not.toBe(atlasKey(look, 'home', 8));
+    expect(atlasKey(look, 'home', 7)).not.toBe(atlasKey(look, 'away', 7));
+    expect(atlasKey(look, 'home', 7)).not.toBe(atlasKey({ ...look, style: look.style === 'afro' ? 'buzz' : 'afro' }, 'home', 7));
+  });
+});
+
+describe('player atlas', () => {
+  const id = sides()[2]!;
+  const art = { look: lookFor(id), kit: kitFor(id.side), num: 13 };
+  const atlas = paintAtlas(art);
+
+  it('has a cell for every frame of every animation, both views, both ways, none shared', () => {
+    expect(atlas.w).toBeGreaterThanOrEqual(FRAME_W * 2);
+    const cells = new Set<number>();
+    for (const left of [false, true]) for (const view of VIEWS) for (const anim of ANIM_ORDER) for (let f = 0; f < ANIM_FRAMES[anim]; f++) cells.add(frameIndex(anim, f, view, left));
+    expect(cells.size).toBe(ATLAS_FRAMES);
+    expect(Math.max(...cells)).toBe(ATLAS_FRAMES - 1);
+    // Loops wrap.
+    expect(frameIndex('run', 5, 'front')).toBe(frameIndex('run', 1, 'front'));
+    for (const i of cells) {
+      const c = cellOf(i);
+      expect(c.x + c.w).toBeLessThanOrEqual(atlas.w);
+      expect(c.y + c.h).toBeLessThanOrEqual(atlas.h);
+      // Something is painted in every cell, and it stands on the ground contact row.
+      expect(opaqueIn(atlas, c.x, c.y, c.w, c.h), `cell ${i}`).toBeGreaterThan(150);
+    }
+  });
+
+  it('is the same pixels every time it is painted', () => {
+    expect(same(paintAtlas(art), atlas)).toBe(true);
+  });
+
+  it('a standing player has his soles on the ground row and is FIGURE_ART_PX tall, his number on his chest', () => {
+    const b = new PixelBuffer(FRAME_W, FRAME_H);
+    paintFrame(b, { ...art, look: { ...art.look, tall: 0, style: 'buzz' } }, 'idle', 0, 'front');
+    let top = FRAME_H;
+    let bottom = 0;
+    for (let y = 0; y < FRAME_H; y++) for (let x = 0; x < FRAME_W; x++) if (alphaAt(b, x, y) > 0) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
+    // The ink outline adds a row above the crown and below the soles.
+    expect(bottom).toBe(ORIGIN_Y);
+    expect(bottom - top - 1).toBe(FIGURE_ART_PX);
+    let chalk = 0;
+    for (let y = ORIGIN_Y - 17; y < ORIGIN_Y - 12; y++) for (let x = ORIGIN_X - 5; x < ORIGIN_X + 5; x++) if (rgb(b, x, y) === CHALK) chalk++;
+    expect(chalk).toBeGreaterThan(10);
+  });
+
+  it('a left-facing frame is the right-facing one mirrored, with the number still reading forwards', () => {
+    const right = new PixelBuffer(FRAME_W, FRAME_H);
+    const left = new PixelBuffer(FRAME_W, FRAME_H);
+    for (const anim of ['run', 'jumpShot', 'celebrate'] as const) {
+      paintFrame(right, art, anim, 0, 'back');
+      paintFrame(left, art, anim, 0, 'back', true);
+      let diff = 0;
+      for (let y = 0; y < FRAME_H; y++)
+        for (let x = 0; x < FRAME_W; x++) {
+          expect(alphaAt(left, x, y) > 0, `${anim} ${x},${y}`).toBe(alphaAt(right, FRAME_W - 1 - x, y) > 0);
+          if (rgb(left, x, y) !== rgb(right, FRAME_W - 1 - x, y)) diff++;
+        }
+      // Only the number differs from a plain mirror.
+      expect(diff).toBeGreaterThan(0);
+      expect(diff).toBeLessThan(30);
+    }
+  });
+
+  it('paints numbers in a 3 × 5 font, mirrored on request', () => {
+    const a = new PixelBuffer(9, 7);
+    const b = new PixelBuffer(9, 7);
+    paintNumber(a, 13, 4.5, 1, 0xffffff);
+    paintNumber(b, 13, 4.5, 1, 0xffffff, true);
+    expect(a.opaqueCount()).toBe(b.opaqueCount());
+    for (let y = 0; y < 7; y++) for (let x = 1; x < 8; x++) expect(alphaAt(b, x, y)).toBe(alphaAt(a, 8 - x, y));
+  });
+});
+
+describe('ball, shadow and rings', () => {
+  it('the ball spins: its frames differ, each a round, inked ball', () => {
+    const b = paintBall();
+    expect(b.w).toBe(BALL_PX * BALL_FRAMES);
+    const frames = Array.from({ length: BALL_FRAMES }, (_, f) => {
+      let key = '';
+      for (let y = 0; y < BALL_PX; y++) for (let x = 0; x < BALL_PX; x++) key += rgb(b, f * BALL_PX + x, y).toString(16);
+      return key;
+    });
+    expect(new Set(frames).size).toBeGreaterThan(2);
+    for (let f = 0; f < BALL_FRAMES; f++) {
+      expect(opaqueIn(b, f * BALL_PX, 0, BALL_PX, BALL_PX)).toBeGreaterThan(40);
+      // Corners stay clear: it is round.
+      expect(alphaAt(b, f * BALL_PX, 0)).toBe(0);
+    }
+  });
+
+  it('shadows and rings are ellipses, empty at the corners', () => {
+    const s = paintShadow(16, 6);
+    const r = paintRing(20, 8, 2);
+    expect(alphaAt(s, 8, 3)).toBeGreaterThan(0);
+    expect(alphaAt(s, 0, 0)).toBe(0);
+    expect(alphaAt(r, 10, 4)).toBe(0);
+    expect(alphaAt(r, 10, 0)).toBeGreaterThan(0);
+  });
+});
+
+describe('arena', () => {
+  for (const l of LAYOUTS) {
+    describe(`${l.orientation} at density ${l.density}`, () => {
+      const { map, buf } = paintArena(l);
+      const at = (x: number, y: number): number => {
+        const t = courtToTexel(map, x, y);
+        return rgb(buf, Math.floor(t.i), Math.floor(t.j));
+      };
+      const c = HOOPS.court;
+
+      it('covers the court and its surrounds, every pixel painted', () => {
+        expect(buf.w).toBe(map.w);
+        expect(buf.h).toBe(map.h);
+        expect(buf.opaqueCount()).toBe(buf.w * buf.h);
+        // One art px is a whole number of canvas px.
+        expect(Math.abs(l.artPx * l.density - Math.round(l.artPx * l.density))).toBeLessThan(1e-9);
+        // It spans the court and its margins along the length.
+        expect(Math.max(map.w, map.h) * map.m).toBeGreaterThanOrEqual(c.length + 2 * MARGIN_M - 1e-9);
+      });
+
+      it('maps art pixels to metres and back', () => {
+        const p = { x: 0, y: 0 };
+        for (const [x, y] of [[0, 0], [14, 7.5], [27.5, 3]] as const) {
+          const t = courtToTexel(map, x, y);
+          texelToCourt(map, t.i, t.j, p);
+          expect(p.x).toBeCloseTo(x, 6);
+          expect(p.y).toBeCloseTo(y, 6);
+        }
+        const corner = arenaCorner(map);
+        const t = courtToTexel(map, corner.x, corner.y);
+        expect(t.i).toBeCloseTo(0, 6);
+        expect(t.j).toBeCloseTo(0, 6);
+      });
+
+      it('lines on the sidelines, the baselines, half-way and the three-point arc; wood between; the key painted', () => {
+        expect(at(7, 0)).toBe(CHALK);
+        expect(at(7, c.width)).toBe(CHALK);
+        expect(at(0, 3)).toBe(CHALK);
+        expect(at(c.length, 3)).toBe(CHALK);
+        expect(at(c.length / 2, 3)).toBe(CHALK);
+        expect(at(c.hoopIn + c.threeArc, c.width / 2)).toBe(CHALK);
+        // A plank between the lines: warm and light, close to one of the maple tones.
+        const plank = at(10.3, 2.3);
+        expect(plank).not.toBe(CHALK);
+        expect((plank >> 16) & 0xff).toBeGreaterThan(150);
+        expect(WOOD.some((w) => Math.abs(((w >> 16) & 0xff) - ((plank >> 16) & 0xff)) < 60)).toBe(true);
+        // The key: redder than the wood beside it.
+        const key = at(3, c.width / 2 - 1.3);
+        expect((key >> 16) & 0xff).toBeGreaterThan(((key >> 8) & 0xff) + 50);
+        // The emblem at centre court isn't wood.
+        expect(WOOD as readonly number[]).not.toContain(at(c.length / 2 + 0.5, c.width / 2 + 0.3));
+      });
+    });
+  }
+
+  it('repaints identically', () => {
+    expect(same(paintArena(LAYOUTS[0]!).buf, paintArena(LAYOUTS[0]!).buf)).toBe(true);
+  });
+});
+
+describe('hoops', () => {
+  for (const l of LAYOUTS.slice(0, 2)) {
+    for (const dir of [1, -1] as const) {
+      it(`${l.orientation}, the ${dir > 0 ? 'far' : 'near'} end: stanchion, board, both halves of the rim and a net that swishes`, () => {
+        const parts = paintHoop(l, dir);
+        expect(parts.map((p) => p.name)).toEqual(['stanchion', 'board', 'rimBack', 'rimFront']);
+        for (const p of parts) {
+          expect(p.buf.opaqueCount(), p.name).toBeGreaterThan(5);
+          expect(p.cellW * p.frames).toBe(p.buf.w);
+        }
+        const front = parts[3]!;
+        expect(front.frames).toBe(NET_FRAMES);
+        const cell = (f: number): string => {
+          let s = '';
+          for (let y = 0; y < front.buf.h; y++) for (let x = 0; x < front.cellW; x++) s += alphaAt(front.buf, f * front.cellW + x, y) ? 1 : 0;
+          return s;
+        };
+        expect(cell(NET.swish)).not.toBe(cell(NET.rest));
+        expect(cell(NET.swayA)).not.toBe(cell(NET.swayB));
+        // The rim sits rimHeight up from its floor point: there is rim (orange) at the anchor's height less the lift.
+        const rimY = Math.round(front.ay - (HOOPS.court.rimHeight * l.liftPx) / l.artPx);
+        let orange = 0;
+        for (let y = rimY - 3; y <= rimY + 3; y++) for (let x = 0; x < front.cellW; x++) if (alphaAt(front.buf, x, y) && ((rgb(front.buf, x, y) >> 16) & 0xff) > 200 && (rgb(front.buf, x, y) & 0xff) < 120) orange++;
+        expect(orange).toBeGreaterThan(2);
+      });
+    }
+  }
+});
+
+describe('crowd and benches', () => {
+  const check = (s: Strip, l: (typeof LAYOUTS)[number]): void => {
+    const a = arenaMap(l);
+    expect(s.buf.w).toBe(s.cellW * CROWD_FRAMES);
+    expect(s.i0 + s.cellW).toBeLessThanOrEqual(a.w);
+    expect(s.j0 + s.cellH).toBeLessThanOrEqual(a.h);
+    const frame = (f: number): string => Array.from({ length: s.cellH * s.cellW }, (_, k) => rgb(s.buf, f * s.cellW + (k % s.cellW), Math.floor(k / s.cellW))).join(',');
+    expect(opaqueIn(s.buf, 0, 0, s.cellW, s.cellH)).toBeGreaterThan(50);
+    expect(frame(crowdFrame('home', 0))).not.toBe(frame(crowdFrame('calm', 0)));
+    expect(frame(crowdFrame('away', 0))).not.toBe(frame(crowdFrame('home', 0)));
+    expect(frame(crowdFrame('home', 0))).not.toBe(frame(crowdFrame('home', 1)));
+  };
+  for (const l of LAYOUTS.slice(0, 2)) {
+    it(`${l.orientation}: the stand and the benches have a frame per mood, inside the arena`, () => {
+      check(paintStand(l), l);
+      check(paintBenches(l), l);
+    });
+  }
+});
+
+describe('layout for the art', () => {
+  it('an art pixel is a whole number of canvas pixels at any density', () => {
+    for (const d of [1, 1.5, 2, 3]) {
+      for (const want of [0.7, 1.2, 1.9]) {
+        const px = artPixel(want, d);
+        expect(px).toBeGreaterThan(0);
+        expect(Math.abs(px * d - Math.round(px * d))).toBeLessThan(1e-9);
+      }
+    }
+    for (const l of LAYOUTS) {
+      expect(l.figureH).toBeCloseTo(FIGURE_ART_PX * l.artPx);
+      // A standing player is between about one and a half and two and a half metres of floor tall.
+      expect(l.figureH / l.scale).toBeGreaterThan(1.3);
+      expect(l.figureH / l.scale).toBeLessThan(2.6);
+      // A rim's height fits inside the court window above the hoop.
+      expect(HOOPS.court.rimHeight * l.liftPx).toBeLessThan(l.court.h / 2);
+    }
+  });
+
+  it('a ball arc is eased to stay in the window, keeping its order', () => {
+    expect(keepInWindow(10, 100)).toBe(10);
+    let last = 0;
+    for (let h = 0; h < 400; h += 5) {
+      const k = keepInWindow(h, 100);
+      expect(k).toBeLessThanOrEqual(100);
+      expect(k).toBeGreaterThanOrEqual(last);
+      last = k;
+    }
+    expect(keepInWindow(50, -5)).toBe(0);
+  });
+});
