@@ -146,6 +146,27 @@ number of canvas pixels per art pixel at which 260 × 150 world px (`SET_VIEW`, 
 set) still fits: a standing player is about 74 CSS px at 844 × 390. Upright the window is
 capped at 350 world px high, and the panel takes the rest.
 
+## Banners (`banners.ts`)
+
+A strip in the bottom left corner of the court window, above the
+[commentary](#commentary), in the side's colour, for what a pop-up over one player can't say. Built for
+[#29](https://github.com/ch-leon/big-coach-basketball/issues/29).
+
+| In order of importance | When |
+| --- | --- |
+| Closing | Three points or fewer in it with 30 seconds or less on the last quarter's clock; once a match |
+| Foul trouble | A man picks up the foul that leaves him one from fouling out |
+| Run | 8 points without reply, and again each time the same run grows by 6 more |
+| Milestone | A man reaches 10, 20, 30 or 40 points |
+
+- **One at a time.** Each stays up 3.5 seconds of match time and nothing cuts it short. The
+  most important one waiting goes next, and one that has waited 6 seconds is dropped. A run
+  that ends, or a man who fouls out, while his banner waits never gets it.
+- **Seeking.** `readBanners` reads every tick in turn, through the controller's `onStep`,
+  which runs in a seek's replay too. So a seek shows what playing to that tick shows.
+- **How often.** 3.2 a match over 60 lab matches (red v blue, seeds 1 to 60), 8 at most.
+- **The numbers** are `BANNER` in `banners.ts`. None of them is a match knob.
+
 ## On a phone
 
 `layout.ts` keeps the scoreboard, the court window and the panel apart at 390 × 844 and
@@ -181,7 +202,11 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
   is run ahead unseen. So the score, fouls and legs are right at each cut, and the result
   is the full match's.
 - **At a cut** the picture comes up from black, what was sounding stops, and nothing
-  skipped is heard or pops up.
+  skipped is heard or pops up. The banner and the commentary line are cleared: both read
+  the skipped ticks (`Watch.skipping`), so they have the runs, the fouls and each man's
+  points right, but neither says anything from them. A close finish is still called after
+  the cut if it is still close. Result only shows neither. Tests:
+  `tests/match/hoops/reel.test.ts`.
 - **Length.** Red against Blue, seeds 1 to 200, at ×1: median 94 s, 10th percentile 91 s,
   90th 97 s, about 12 clips; the full match's median is 593 s.
 - **Changing over.** Highlights and Full match carry on from where the match is, or from
@@ -240,7 +265,7 @@ Built for [#36](https://github.com/ch-leon/big-coach-basketball/issues/36), unde
 | --- | --- |
 | `words/commentaryLines.ts` | The bank: every line, by moment |
 | `words/commentary.ts` | Decides which moment an event is, which line it gets and whether there is time to say it. Its numbers are `CALLS` |
-| `view/ticker.ts` | One row along the foot of the court window; gold for the big ones. Whatever else sits at the foot of the court window is placed with `aboveTicker(l)`, as the full-time card is |
+| `view/ticker.ts` | One row along the foot of the court window; gold for the big ones. Whatever else sits at the foot of the court window is placed with `aboveTicker(l)`, as the full-time card and the banners are |
 
 - **Which moment.** Read off the event, the score and the clock: a basket can be the lead
   changing hands, a run, one on the horn, one in the last minute, or just a corner three.
@@ -248,6 +273,8 @@ Built for [#36](https://github.com/ch-leon/big-coach-basketball/issues/36), unde
 - **What gets said.** Each moment has a weight. A line keeps the strip long enough to read,
   a bigger moment may cut in sooner, and what is still waiting goes stale. From ×2 the
   strip shows only baskets, steals and bigger.
+- **Beside a banner.** While a man's points are up on a [banner](#banners-bannersts), the
+  call of that basket is of something else.
 - **No repeats.** The lines of a moment are dealt like a shuffled pack. A routine moment that
   has used its pack says nothing; only a big one deals again.
 - **The same match, the same words**, played, stepped, scrubbed or opened from a Flag. The

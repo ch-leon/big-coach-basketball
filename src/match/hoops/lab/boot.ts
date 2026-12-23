@@ -18,6 +18,7 @@ import { FullTimeCard } from '../view/summary';
 import { Scoreboard } from '../view/scoreboard';
 import { aboveTicker, Ticker } from '../view/ticker';
 import { Commentary } from '../words/commentary';
+import { BannerStrip } from '../view/banners';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
 import { readMuted, writeMuted } from '../sound/mute';
@@ -36,6 +37,7 @@ export function bootHoopLab(): void {
   let card: FullTimeCard | null = null;
   let ticker: Ticker | null = null;
   let words: Commentary | null = null;
+  let strip: BannerStrip | null = null;
   let undoKnobs: (() => void) | null = null;
   const sound = new SoundPlayer(readMuted());
   const booth = new SoundBooth(sound);
@@ -78,8 +80,14 @@ export function bootHoopLab(): void {
         notify(`Knobs: ${knobsText(knobs)}`);
       }
     }
+    // Before the controller, which plays its way to a tick in the address.
+    strip?.destroy();
+    const n = (strip = new BannerStrip());
     const said = (words = new Commentary(params.seed));
-    const ctrl = new HoopLabController(params, (r) => said.hear(r.cur));
+    const ctrl = new HoopLabController(params, (r) => {
+      n.read(r.cur, !watch.skipping);
+      said.hear(r.cur, !watch.skipping, n.tallied);
+    });
     panel?.destroy();
     const p = new HoopLabPanel(ctrl, { restart: start, notify, sound: mute, watch });
     panel = p;
@@ -94,8 +102,8 @@ export function bootHoopLab(): void {
     history.replaceState(null, '', ctrl.address());
     const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => {
       for (const x of [p, b, t]) x.place(l);
-      // The card stops short of the ticker: the last line is the one to read.
-      c.place(aboveTicker(l));
+      // The card and the banners stop short of the ticker.
+      for (const x of [c, n]) x.place(aboveTicker(l));
     } };
     if (!game) {
       game = new Phaser.Game({
@@ -119,6 +127,7 @@ export function bootHoopLab(): void {
         // Back at the tip, where no tick is stepped: nothing has been said.
         if (r.tick === 0) words?.reset();
         ticker?.sync(words?.calls ?? [], r.speed);
+        strip?.sync(r.cur);
         watch.frame();
       });
       game.scene.add(HOOPS_SCENE_KEY, HoopsScene, true, data);

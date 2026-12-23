@@ -19,9 +19,15 @@ export class Watch {
   private _mode: WatchMode = 'full';
   private on: Watched | null = null;
   private clips: Clip[] | null = null;
+  private _skipping = false;
 
   /** `onCut` is called as the picture jumps from one clip to another. */
   constructor(private readonly onCut: () => void = () => {}) {}
+
+  /** The tick being played is one nobody sees: whatever talks over the match reads it and says nothing. */
+  get skipping(): boolean {
+    return this._skipping;
+  }
 
   get mode(): WatchMode {
     return this._mode;
@@ -78,7 +84,9 @@ export class Watch {
   /** Forward to `tick` unseen: no pop-ups, no sound, and no slow motion left over. */
   private runTo(tick: number): void {
     const r = this.on!.runner;
+    this._skipping = true;
     if (!r.finished && r.tick < tick) r.skipUntil((s) => s.tick >= tick);
+    this._skipping = false;
     r.endBeat();
   }
 }

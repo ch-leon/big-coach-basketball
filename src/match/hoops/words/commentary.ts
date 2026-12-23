@@ -130,7 +130,7 @@ interface Waiting extends Moment {
 }
 
 export class Commentary {
-  /** Everything said so far, oldest first. */
+  /** Everything said so far, or since a reel's last cut, oldest first. */
   readonly calls: Call[] = [];
   private tick = -1;
   private memory = freshMemory();
@@ -138,6 +138,7 @@ export class Commentary {
   /** The lines left for each moment, next one last. */
   private piles = new Map<string, string[]>();
   private deals = 0;
+  private tallied: number | undefined;
 
   constructor(private readonly seed: number) {}
 
@@ -156,11 +157,22 @@ export class Commentary {
     this.deals = 0;
   }
 
-  /** The next tick of the match. An earlier tick than the last one is the match begun again. */
-  hear(s: HoopsSnapshot): void {
+  /**
+   * The next tick of the match. An earlier tick than the last one is the match begun again.
+   * One a reel skips (not `seen`) is remembered and not spoken of, and what was said before
+   * it is wiped. `tallied` is the man whose points are up on a banner.
+   */
+  hear(s: HoopsSnapshot, seen = true, tallied?: number): void {
     if (s.tick === this.tick) return;
     if (s.tick < this.tick) this.reset();
     this.tick = s.tick;
+    this.tallied = tallied;
+    if (!seen) {
+      for (const e of s.events) this.moment(e, s);
+      this.waiting = [];
+      this.calls.length = 0;
+      return;
+    }
     for (const e of s.events) {
       // The ball is up: a word on how it got there is old news.
       if (e.kind === 'shot') this.waiting = this.waiting.filter((w) => !/^(pass|drive|inbound|possession)\b/.test(w.key));
@@ -336,7 +348,8 @@ export class Commentary {
     memory.points.set(man, tally);
 
     const step = (p: number): number => (p < CALLS.tally ? 0 : 1 + Math.floor((p - CALLS.tally) / CALLS.tallyStep));
-    const milestone = step(tally) > step(had);
+    // Already up on a banner: say something else of it.
+    const milestone = step(tally) > step(had) && man !== this.tallied;
     const ledBefore = memory.led;
     if (us > them) memory.led = e.side;
 
