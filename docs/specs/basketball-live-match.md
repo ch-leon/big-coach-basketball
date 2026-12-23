@@ -583,7 +583,10 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
   foul, foul-out; timeout, substitution; scoring run; set play; coach call; injury.
   Every shot carries its zone, where it was taken from (`at`) and whether it came on a fast break.
 - **Player of the match:** the highest game score on the winning side, where game score
-  is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers.
+  is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers. In a drawn match it
+  is the highest on either side. Level on game score: more points, then fewer missed shots
+  from the floor, then the order of the team sheets, home first. The lab's full-time card
+  shows it; blocks count once the match has them.
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
 - **Experience:** from points, assists, rebounds and player of the match.
 - **Deterministic:** a match is its seed, sheets, calls and plans.
