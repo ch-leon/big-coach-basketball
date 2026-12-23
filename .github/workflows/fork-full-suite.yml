@@ -68,7 +68,9 @@ jobs:
             args=("--shard=$SHARD")
             for file in $NAMED; do args+=(--exclude "$file"); done
           fi
-          npx vitest run "${args[@]}" --reporter=default --reporter=json --outputFile.json="$REPORT"
+          # vitest's 5 s limit is about a broken test, not a busy runner: a whole basketball
+          # match simulated in one test takes 5 to 6 s on a slow one.
+          npx vitest run "${args[@]}" --testTimeout=30000 --reporter=default --reporter=json --outputFile.json="$REPORT"
       - name: Keep the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -76,6 +78,8 @@ jobs:
           name: full-suite-${{ matrix.part }}
           path: results
           retention-days: 7
+          # So "Re-run failed jobs" can replace the report of the failed attempt.
+          overwrite: true
 
   # The verdict: every part passed, and between them they ran every test file once.
   verdict:
