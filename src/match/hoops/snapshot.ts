@@ -7,24 +7,24 @@ import type { Side, Zone } from './court';
 import type { Position } from './sheets';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
-export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub';
+export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub' | 'screen' | 'post';
 
 /**
  * The ball always has a state: held (and maybe dribbled), a pass in the air, a shot
  * on its way to the rim, tossed up at the tip-off, or loose (off the rim, through the
  * net, deflected, or on its way to the sideline) with a named player going for it.
  * Flights are fixed at launch so they replay identically. A pass knows how it will end:
- * `by` is the defender who gets a hand to it, and `to` is where that happens.
+ * `by` is the defender who gets a hand to it, and `to` is where that happens. A shot's `at`
+ * is where the shooter stood (its `from` is his hand): the spot its zone was read from.
  *
- * For the picture, and not sent by the sim yet: a pass that is a `lob` is caught in the air
- * at the rim, and the man who catches it begins his shot on that tick; that shot is an
- * `oop`. `dunk` says whether a shot is one (left out, the view decides), and `style` names
- * the dunk (the lab's reel: view/show/styles.ts).
+ * A pass that is a `lob` is caught in the air at the rim, and the man who catches it begins
+ * his shot on that tick; that shot is an `oop`. `dunk` says whether a shot is one (left out,
+ * the view decides), and `style` names the dunk (only the lab's reel does: view/show/styles.ts).
  */
 export type HoopsBall =
   | { kind: 'held'; by: number; dribbling: boolean }
   | { kind: 'pass'; from: Vec; to: Vec; t0: number; ticks: number; passer: number; receiver: number; fate: PassOutcome; by: number | null; setup: boolean; lob?: true }
-  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; oop?: true; dunk?: boolean; style?: string }
+  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; at?: Vec; oop?: true; dunk?: boolean; style?: string }
   | { kind: 'toss'; at: Vec; t0: number; ticks: number }
   | { kind: 'loose'; from: Vec; to: Vec; t0: number; ticks: number; fromLift: number; chaser: number };
 
@@ -36,10 +36,13 @@ export type HoopsEventKind =
   | 'inbound'
   | 'pass'
   | 'drive'
+  | 'screen'
+  | 'post'
   | 'fast-break'
   | 'shot'
   | 'make'
   | 'miss'
+  | 'block'
   | 'rebound'
   | 'loose-ball'
   | 'turnover'
@@ -51,7 +54,7 @@ export type HoopsEventKind =
   | 'end';
 
 /** Which contest a foul came out of (spec §5.8). Every kind but the charge is on the defence. */
-export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge';
+export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge' | 'late' | 'post';
 
 /** Why a man came off (spec §6.3). `rotation` is the plan: a rest, or a starter back from one. */
 export type SubReason = 'fouled-out' | 'foul-trouble' | 'legs' | 'rotation' | 'blowout';
@@ -69,13 +72,15 @@ export interface HoopsEvent {
   /** Which of the twenty that is (a `ManView`'s id); on a substitution, the man coming on, and `off` the one he replaces. */
   man?: number;
   off?: number;
-  /** The pass's receiver; the man a foul was on. */
+  /** The pass's receiver; the man a foul was on; the shooter who was blocked. */
   to?: number;
   /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. quarter-end: `half-time` at half-time. */
   detail?: string;
   /** The quarter it happened in, from 1, on the tip-off, the quarters and the end. */
   quarter?: number;
   zone?: Zone;
+  /** A shot, and the make or miss it became: where the shooter stood, metres (`court.ts`; not on a free throw). */
+  at?: Vec;
   points?: 1 | 2 | 3;
   contest?: Contest;
   /** A shot's make chance, 0..1 (for the lab). */
@@ -88,7 +93,7 @@ export interface HoopsEvent {
   assist?: number;
   assistMan?: number;
   offensive?: boolean;
-  /** As on the ball (HoopsBall): a lob; and on a shot, make or miss, the finish of one, a dunk or not, and which dunk. */
+  /** As on the ball (HoopsBall): a lob; and on a shot, make or miss, the finish of one, and a dunk or not. */
   lob?: true;
   oop?: true;
   dunk?: boolean;

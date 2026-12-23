@@ -1,0 +1,21 @@
+{
+  "name": "Hoops believable results",
+  "description": "Who should win and by how much: even sides against every band, 70 v 50 and 65 v 55, ten centimetres of height, and each base stat raised by 15 for a whole side. The favourite's share of the games not level is the number to watch.",
+  "seeds": 2000,
+  "scenarios": [
+    { "name": "60 v 60", "pairs": { "home": 60, "away": 60 } },
+    { "name": "red v blue", "home": "red", "away": "blue" },
+    { "name": "70 v 50", "pairs": { "home": 70, "away": 50 } },
+    { "name": "65 v 55", "pairs": { "home": 65, "away": 55 } },
+    { "name": "+10 cm", "pairs": { "home": 60, "away": 60 }, "with": { "home": "tall10" } },
+    { "name": "+15 speed", "pairs": { "home": 60, "away": 60 }, "with": { "home": "speed15" } },
+    { "name": "+15 strength", "pairs": { "home": 60, "away": 60 }, "with": { "home": "strength15" } },
+    { "name": "+15 stamina", "pairs": { "home": 60, "away": 60 }, "with": { "home": "stamina15" } },
+    { "name": "+15 handling", "pairs": { "home": 60, "away": 60 }, "with": { "home": "handling15" } },
+    { "name": "+15 shooting", "pairs": { "home": 60, "away": 60 }, "with": { "home": "shooting15" } },
+    { "name": "+15 iq", "pairs": { "home": 60, "away": 60 }, "with": { "home": "iq15" } },
+    { "name": "tight v tight", "pairs": { "home": 60, "away": 60 }, "with": { "home": "tight", "away": "tight" } },
+    { "name": "deep v deep", "pairs": { "home": 60, "away": 60 }, "with": { "home": "deep", "away": "deep" } },
+    { "name": "30 legs v fresh", "pairs": { "home": 60, "away": 60 }, "with": { "home": "legs30" } }
+  ]
+}

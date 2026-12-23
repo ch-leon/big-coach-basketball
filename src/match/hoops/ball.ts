@@ -2,7 +2,7 @@
 // flights end on the ground (a kick, a pass to the hands of a rugby player running
 // onto it); a basketball pass is caught at chest height and a shot ends at a rim
 // 3.05 m up, so the lift curves live here. The planar path is the same straight line.
-import { lerp, type Vec } from '../core/vec';
+import { dist, lerp, type Vec } from '../core/vec';
 import { HOOPS } from './knobs';
 import type { HoopsBall } from './snapshot';
 
@@ -22,12 +22,12 @@ export function ballPlace(ball: HoopsBall, tick: number, holderAt: (id: number) 
     }
     case 'pass': {
       const u = progress(ball, tick);
-      return { at: lerp(ball.from, ball.to, u), lift: arcLift(b.catchLift, b.catchLift, HOOPS.pass.arc, u) };
+      return { at: lerp(ball.from, ball.to, u), lift: ball.lob ? arcLift(b.catchLift, HOOPS.court.rimHeight, HOOPS.lob.arc, u) : arcLift(b.catchLift, b.catchLift, HOOPS.pass.arc, u) };
     }
     case 'shot': {
       const u = progress(ball, tick);
       const s = HOOPS.shot;
-      const len = Math.hypot(ball.to.x - ball.from.x, ball.to.y - ball.from.y);
+      const len = dist(ball.from, ball.to);
       return { at: lerp(ball.from, ball.to, u), lift: arcLift(s.releaseLift, HOOPS.court.rimHeight, s.arcBase + s.arcPerM * len, u) };
     }
     case 'toss':

@@ -7,7 +7,7 @@ import { arrive, integrate, separate } from '../core/body';
 import { add, dist, lerp, norm, scale, sub, type Vec } from '../core/vec';
 import { attackDir, clampToFloor, fromBaseline, type Side } from './court';
 import { HOOPS } from './knobs';
-import { attackHoop, inSlot, type HoopsPlayer, type HoopsState } from './state';
+import { attackHoop, markOf, type HoopsPlayer, type HoopsState } from './state';
 
 const SPOT_KEYS = ['pg', 'sg', 'sf', 'pf', 'c'] as const;
 
@@ -26,7 +26,7 @@ export const toward = (from: Vec, to: Vec, d: number): Vec => add(from, scale(no
  * when his man has it (the pick-up in the back court).
  */
 export function guardSpot(st: HoopsState, d: HoopsPlayer, ballAt: Vec, onBall = HOOPS.defence.onBall): Vec {
-  const man = inSlot(st, st.offence, d.slot);
+  const man = markOf(st, d);
   const hoop = attackHoop(st);
   const df = HOOPS.defence;
   const hasBall = st.ball.kind === 'held' && st.ball.by === man.id;
@@ -38,7 +38,7 @@ export function guardSpot(st: HoopsState, d: HoopsPlayer, ballAt: Vec, onBall = 
 
 /** A defender boxing out: tight on his man, on the hoop side. */
 export function boxOutSpot(st: HoopsState, d: HoopsPlayer): Vec {
-  const man = inSlot(st, st.offence, d.slot);
+  const man = markOf(st, d);
   return toward(man.body.pos, attackHoop(st), HOOPS.rebound.boxOut);
 }
 

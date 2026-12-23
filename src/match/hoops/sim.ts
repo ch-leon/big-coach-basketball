@@ -43,6 +43,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       score: { home: 0, away: 0 },
       periods: { home: [0], away: [0] },
       clock: makeClocks(),
+      swap: null,
       tipWinner: 'home',
       possession: 0,
       tripAt: null,
@@ -89,7 +90,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
   private shotClockOut(): void {
     const st = this.state;
     const b = st.ball;
-    const last = b.kind === 'held' ? b.by : b.kind === 'pass' ? b.passer : st.phase.kind === 'loose' ? st.phase.passer : null;
+    const last = b.kind === 'held' ? b.by : b.kind === 'pass' ? b.passer : st.phase.kind === 'loose' ? st.phase.passer : st.phase.kind === 'rebound' ? (st.phase.blocked ?? null) : null;
     if (last !== null) violation(st, st.players[last]!, 'shot-clock', this.ballAt());
   }
 
@@ -151,7 +152,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     const place = ballPlace(st.ball, st.tick, (id) => st.players[id]!.body);
     return {
       tick: st.tick,
-      events: st.events.map((e) => ({ ...e })),
+      events: st.events.map((e) => (e.at ? { ...e, at: { ...e.at } } : { ...e })),
       players: st.players.map((p) => ({
         id: p.id,
         side: p.side,

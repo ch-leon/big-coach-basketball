@@ -15,9 +15,13 @@ export interface TeamTotals {
   late: number;
   passes: number;
   assists: number;
+  /** Passes thrown up at the rim, and the baskets that came of them (alley-oops). */
+  lobs: number;
+  oops: number;
   offReb: number;
   defReb: number;
   steals: number;
+  blocks: number;
   turnovers: number;
   lost: Record<TurnoverKind, number>;
   /** Personal fouls (a charge included), which contest each came from, and the free throws they gave the other side. */
@@ -30,6 +34,8 @@ export interface TeamTotals {
   /** Baskets made while fouled. */
   andOnes: number;
   drives: number;
+  screens: number;
+  posts: number;
   breaks: number;
   breakPoints: number;
 }
@@ -41,6 +47,7 @@ export interface PlayerLine {
   rebounds: number;
   assists: number;
   steals: number;
+  blocks: number;
   turnovers: number;
   fouls: number;
 }
@@ -56,19 +63,24 @@ const empty = (): TeamTotals => ({
   late: 0,
   passes: 0,
   assists: 0,
+  lobs: 0,
+  oops: 0,
   offReb: 0,
   defReb: 0,
   steals: 0,
+  blocks: 0,
   turnovers: 0,
   lost: { stripped: 0, 'bad-pass': 0, handling: 0, 'shot-clock': 0, charge: 0 },
   fouls: 0,
   fouledOut: 0,
   subs: 0,
-  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0 },
+  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0, late: 0, post: 0 },
   freeMade: 0,
   freeTaken: 0,
   andOnes: 0,
   drives: 0,
+  screens: 0,
+  posts: 0,
   breaks: 0,
   breakPoints: 0,
 });
@@ -112,6 +124,7 @@ export function teamTotals(events: readonly HoopsEvent[]): Record<Side, TeamTota
           t.andOnes++;
         }
         if (e.assist !== undefined) t.assists++;
+        if (e.oop) t.oops++;
         if (e.fast) t.breakPoints += e.points!;
         break;
       case 'rebound':
@@ -121,15 +134,25 @@ export function teamTotals(events: readonly HoopsEvent[]): Record<Side, TeamTota
       case 'steal':
         t.steals++;
         break;
+      case 'block':
+        t.blocks++;
+        break;
       case 'turnover':
         t.turnovers++;
         t.lost[e.detail as TurnoverKind]++;
         break;
       case 'pass':
         t.passes++;
+        if (e.lob) t.lobs++;
         break;
       case 'drive':
         t.drives++;
+        break;
+      case 'screen':
+        t.screens++;
+        break;
+      case 'post':
+        t.posts++;
         break;
       case 'fast-break':
         t.breaks++;
@@ -148,7 +171,7 @@ export const THREES: readonly Zone[] = ZONES.filter((z) => zonePoints(z) === 3);
 
 /** One line for each of the twenty, by id. */
 export function playerLines(events: readonly HoopsEvent[], players: readonly { id: number; side: Side }[]): PlayerLine[] {
-  const lines = players.map((p) => ({ id: p.id, side: p.side, points: 0, rebounds: 0, assists: 0, steals: 0, turnovers: 0, fouls: 0 }));
+  const lines = players.map((p) => ({ id: p.id, side: p.side, points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0 }));
   for (const e of events) {
     const l = e.man === undefined ? undefined : lines[e.man];
     if (!l) continue;
@@ -157,6 +180,7 @@ export function playerLines(events: readonly HoopsEvent[], players: readonly { i
       if (e.assist !== undefined) lines[e.assistMan!]!.assists++;
     } else if (e.kind === 'rebound') l.rebounds++;
     else if (e.kind === 'steal') l.steals++;
+    else if (e.kind === 'block') l.blocks++;
     else if (e.kind === 'turnover') l.turnovers++;
     else if (e.kind === 'foul') l.fouls++;
   }

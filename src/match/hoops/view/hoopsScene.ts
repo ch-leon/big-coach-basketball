@@ -397,6 +397,8 @@ export class HoopsScene extends Phaser.Scene {
     // In at the buzzer: nobody hangs about on the ring, but it still counts.
     const last = this.lastShow;
     if (!show && cur.finished && last?.part === 'air' && stage.moments.makeTick === cur.tick) show = { ...last, part: 'after', a: 1, s: 0 };
+    // Stepped past the end of it: nothing plays while paused, so the camera is put back at once.
+    if (jumped && !show && !cur.finished) fx.clear();
     this.lastShow = show && { ...show };
     sight.show = show;
     if (show) {

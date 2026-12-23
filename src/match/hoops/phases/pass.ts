@@ -3,11 +3,11 @@
 // defender's hand on the way (deflected to a loose ball, or picked off), or out of
 // bounds. An outlet or an inbound nobody is near is a pass like any other, but a safe one.
 import { dist, lerp, type Vec } from '../../core/vec';
-import { jumpContest, passContest, type PassOutcome, type PassSituation } from '../contests';
-import { otherSide } from '../court';
+import { jumpContest, lobChance, passContest, type PassOutcome, type PassSituation } from '../contests';
+import { attackDir, distToHoop, otherSide } from '../court';
 import { defenceNow } from '../fatigue';
 import { HOOPS } from '../knobs';
-import { passingRating } from '../sheets';
+import { finishRating, passingRating } from '../sheets';
 import { catchFlat, emit, giveBall, markOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { send } from '../positions';
 import { startLoose } from './loose';
@@ -19,7 +19,7 @@ function onSegment(p: Vec, a: Vec, b: Vec): { t: number; d: number } {
   const aby = b.y - a.y;
   const l2 = abx * abx + aby * aby;
   const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2)) : 0;
-  return { t, d: Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t)) };
+  return { t, d: dist(p, { x: a.x + abx * t, y: a.y + aby * t }) };
 }
 
 const defendersOf = (st: HoopsState, p: HoopsPlayer): HoopsPlayer[] => st.players.filter((q) => q.side !== p.side);
@@ -34,6 +34,20 @@ export function passSituation(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer
   const pressure = dist(markOf(st, from).body.pos, a) < p.pressureM;
   const clear = !lane && defenders.every((d) => dist(d.body.pos, a) > p.clearM && dist(d.body.pos, at) > p.clearM);
   return { length: dist(a, at), passing: passingRating(from.sheet.stats), lane, pressure, clear };
+}
+
+/**
+ * Does `from` throw it up at the rim for `to`, who would meet it at `at` (§5.3)? One roll, and only when
+ * that is close enough in and far enough from the passer, he can be there in time, and nobody is waiting there.
+ */
+export function throwsLob(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, at: Vec): boolean {
+  const l = HOOPS.lob;
+  const long = dist(from.body.pos, at);
+  if (distToHoop(at, attackDir(from.side)) > l.within || long < l.from) return false;
+  // He has to be there when it is.
+  if (dist(to.body.pos, at) > to.body.maxSpeed * l.pace * (long / l.speed)) return false;
+  if (defendersOf(st, from).some((d) => st.tick >= d.flatUntil && dist(d.body.pos, at) < l.room)) return false;
+  return st.rng.next() < lobChance({ finish: finishRating(to.sheet.stats), heightCm: to.sheet.heightCm, passing: passingRating(from.sheet.stats) });
 }
 
 /** Where a ball thrown past `to` crosses the line, or comes down if it never does. */
@@ -52,8 +66,9 @@ function overthrown(a: Vec, b: Vec): Vec {
  * Put the ball in the air from `from` to `to`. `lead` is where a man on the move will
  * catch it; left out, he waits where he is. A half-court pass may also be jumped by the
  * receiver's man (§5.7): he picks it off, or he is out of the play and his man is open.
+ * A `lob` goes over them all; the man who catches it is already on his way up (`isLob`).
  */
-export function launchPass(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, kind: 'pass' | 'inbound' | 'tap' = 'pass', lead?: Vec): void {
+export function launchPass(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, kind: 'pass' | 'inbound' | 'tap' = 'pass', lead?: Vec, lob = false): void {
   const p = HOOPS.pass;
   const a = { ...from.body.pos };
   const at = { ...(lead ?? to.body.pos) };
@@ -61,9 +76,9 @@ export function launchPass(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, k
   let fate: PassOutcome = 'complete';
   let by: HoopsPlayer | null = null;
   if (kind !== 'tap') {
-    const sit = { ...passSituation(st, from, to, at), backCourt: st.phase.kind === 'inbound' || st.phase.kind === 'bring-up' };
+    const sit = { ...passSituation(st, from, to, at), backCourt: st.phase.kind === 'inbound' || st.phase.kind === 'bring-up', lob };
     fate = passContest(st.rng.next(), sit);
-    if (kind === 'pass' && !sit.clear && st.phase.kind === 'half-court' && st.tick >= man.flatUntil && st.rng.next() * 100 < HOOPS.steal.jumpRate) {
+    if (kind === 'pass' && !lob && !sit.clear && st.phase.kind === 'half-court' && st.tick >= man.flatUntil && st.rng.next() * 100 < HOOPS.steal.jumpRate) {
       if (jumpContest(st.rng.next(), { defence: defenceNow(man), passing: sit.passing })) {
         fate = 'intercepted';
         by = man;
@@ -77,10 +92,10 @@ export function launchPass(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, k
     by ??= defendersOf(st, from).reduce((x, y) => (seg(x).d <= seg(y).d ? x : y));
     end = lerp(a, at, Math.max(p.touchFrom, Math.min(p.touchTo, seg(by).t)));
   } else if (fate === 'thrown-away') end = overthrown(a, at);
-  st.ball = { kind: 'pass', from: a, to: end, t0: st.tick, ticks: ticks(dist(a, end) / p.speed), passer: from.id, receiver: to.id, fate, by: by?.id ?? null, setup: kind === 'pass' };
+  st.ball = { kind: 'pass', from: a, to: end, t0: st.tick, ticks: ticks(dist(a, end) / (lob ? HOOPS.lob.speed : p.speed)), passer: from.id, receiver: to.id, fate, by: by?.id ?? null, setup: kind === 'pass', ...(lob ? { lob: true } : {}) };
   if (kind === 'tap') return;
-  const words = kind === 'inbound' ? `${tag(from)} inbounds to ${tag(to)}` : `${tag(from)} passes to ${tag(to)}`;
-  emit(st, kind, from.side, words, { player: from.id, to: to.id, ...(fate === 'complete' ? {} : { detail: fate }) });
+  const words = kind === 'inbound' ? `${tag(from)} inbounds to ${tag(to)}` : lob ? `${tag(from)} lobs it up for ${tag(to)}` : `${tag(from)} passes to ${tag(to)}`;
+  emit(st, kind, from.side, words, { player: from.id, to: to.id, ...(lob ? { lob: true } : {}), ...(fate === 'complete' ? {} : { detail: fate }) });
 }
 
 /**

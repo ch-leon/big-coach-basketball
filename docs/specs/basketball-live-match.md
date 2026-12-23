@@ -125,7 +125,12 @@ becomes a field on the player at the cutover.
 | Rebounding | (Strength + Hoops IQ) / 2, plus height | Winning a miss |
 
 Height counts as a difference between the two players in a contest: each 5 cm is worth
-about as much as 4 stat points.
+about as much as 3 stat points.
+
+**How much a rating shows (as built).** Played at face value, a 20-point gap was a certainty: a 70
+side beat a 50 in 94% of the games not level. So a player's stats are drawn toward 60 as a match
+starts, by `stat.effect` (0.3: an 80 plays as a 66). The order of players and every contest's rule
+stay as they are; the size of a gap is one number.
 
 ### 3.3 Positions and groups
 
@@ -191,10 +196,10 @@ Baselines below are for two 60-rated players of equal height with fresh legs.
 | Heave (beyond 9 m, or at the buzzer) | 12% |
 
 **As built (M3).** Most shots are contested, so the open rates had to sit above the table for
-the makes to reach the [§12](#12-balance-targets) bands: 74, 53, 48, 43, 45 and 12%. The
+the makes to reach the [§12](#12-balance-targets) bands: 76, 53, 48, 43, 45 and 12%. The
 [tuning reference](basketball-tuning.md) has each step.
 
-- **Shooter.** ±0.4 points for each point of Shooting (Finish at the rim) from 60.
+- **Shooter.** ±0.5 points for each point of Shooting (Finish at the rim) from 60.
 - **Contest.** Nearest defender within 2 m: −8. Within 1 m and set: −16. Height
   difference applies on top.
 - **How it was taken.** Catch and shoot off a pass: +3. Off the dribble: −3. Late in the
@@ -232,6 +237,11 @@ Passing from 60 adds or takes 0.2. A pass that fails is deflected to a loose bal
 intercepted (35%) or thrown away (15%). A basket within two seconds of the catch and no
 more than one dribble credits an assist.
 
+**The alley-oop (added).** With a man cutting to the rim, or a runner on a break, and nobody waiting
+there, the passer may throw it up at the hoop instead. Tall men and good finishers are thrown it most.
+It goes over the defence but is harder to complete (−8), and the man who catches it is already on his
+way up: he shoots on that tick, +8, and it can still be fouled or blocked. Target: 1 to 2 made a match.
+
 ### 5.4 The screen
 
 A screener sets; the ball-handler's defender does one of four things, chosen by the
@@ -249,6 +259,9 @@ moves up to 15 points from that choice to fighting over. A Zone does not chase o
 screens: it holds its shape and gives up the shot from the top, so it makes no choice
 here. A Press fights over 40%, hedges 40%, switches 10% and goes under 10%.
 
+**Built, for Man.** A big man comes up to screen for the handler, once a set at most, and then rolls to
+the rim. A switch lasts until the ball changes hands. The Zone and Press rows come with the presets (§6.2).
+
 ### 5.5 The post-up
 
 Post against Interior defence.
@@ -261,19 +274,28 @@ Post against Interior defence.
 | Is fouled | 12% |
 | Loses the ball | 8% |
 
+**Built.** Anyone with the ball between the rim and 5.5 m may post up, keener the better he matches up:
+a guard left on a big man by a switch is posted. A better post man shoots more, and loses it less.
+
 ### 5.6 The rebound
 
 A miss lands where the shot says it should: long shots miss long. Every player near the
 landing gets a weight from Rebounding, distance, and whether he has inside position (a
 defender between his man and the hoop has boxed out). One roll picks the winner. At
-60 v 60 the offence wins 26%.
+60 v 60 the offence wins 26%. Every position gets its share (the bands are in
+[§12](#12-balance-targets)): the winner is a lean toward the best claim, not the best claim itself.
 
 ### 5.7 Steals, blocks and loose balls
 
 - **Reach on the ball.** Wins it 6%, misses 79%, fouls 15%. Defenders reach rarely;
   Hoops IQ picks the moment.
 - **Jump a passing lane.** Wins it 18%; otherwise his man is open.
-- **Block.** The ball goes loose; the defence recovers 60%.
+- **Rim protection.** At the rim the man within 2 m who leaves the shooter the least chance contests the
+  shot: the best rim protector, unless somebody else is all over him. Inside short range each point of his Interior defence from 60 takes 0.4 off the make.
+- **Block.** A contested shot that is not fouled is blocked 12% of the time at the rim, 6% from short
+  range and 1% beyond, moved by his Interior defence and height against the shooter's skill. The ball
+  goes loose where it is knocked; the defence recovers 60%. It never reached the rim, so the shot
+  clock runs on. The recovery counts as a rebound.
 - **Loose ball.** Whoever can reach it first takes it. Within 0.2 s of each other it is
   one roll, weighted by Speed.
 
@@ -310,6 +332,23 @@ within one score, Hoops IQ adjusts it (0.2 points for each point from 60).
 A steal or a long rebound with numbers (two on one, three on two) gives a rim attempt
 with the contest reduced or gone. Who gets back is decided by the defence's plan and the
 legs of the nearest two.
+
+### 5.10 Playing the clock
+
+Both sides know the time and the score. This is the default play until a coach's call
+([§8](#8-coach-calls)) says otherwise.
+
+- **Last shot.** With one possession left in a quarter the offence holds the ball and plays with five
+  seconds to go. At the end of the match a side three or more behind does not wait.
+- **A lead.** Ahead in the last 45 seconds, it runs the shot clock down before it plays. Once the shot
+  clock outlasts the match it does not shoot.
+- **Behind.** It brings the ball up faster and takes the first good shot; three or more behind in the
+  last 30 seconds, it hunts a three.
+- **Foul to stop the clock.** Up to eight behind, with too little time to get the ball back by
+  waiting, the man on the ball fouls. He does not if it would be his last.
+
+**Overtime (built).** Level after four quarters, they play 1:00 periods until one ends with a side ahead.
+The side that opened Q1 opens the first. Team fouls carry over from the second half.
 
 ## 6. Tactics
 
@@ -505,12 +544,14 @@ ties. They move with O1.
 | Offensive rebounds, share of misses | 22–30% |
 | Made shots that were assisted | 50–65% |
 | Steals / blocks, both sides | 4–7 / 2–4 |
+| Alley-oops made, both sides | 1–2 |
+| Share of a side's rebounds, PG / SG / SF / PF / C | 5–12 / 6–14 / 13–22 / 20–30 / 30–45% |
 | Fouls, both sides | 9–14 |
 | A player fouls out | Fewer than 0.15 a match |
 | Points from fast breaks | 10–18% |
 | Final margin of 5 or fewer, even sides | 45–55% of matches |
 | Overtime, even sides | 4–7% of matches |
-| Stronger side wins at a 20-point rating gap | 70–75% |
+| Stronger side wins at a 20-point rating gap, of games not level | 70–75% |
 | Starters' share of the minutes, Tight / Standard / Deep | 76–82% / 70–76% / 55–62% |
 | Starters' legs at full time, Tight / Standard / Deep | 63–73% / 70–80% / 82–92% |
 | A side that starts on 30 legs, against its equal on 100 | Field goals 3–6 points lower; loses by 2–5 on average |
@@ -542,7 +583,7 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 - **Events:** tip-off, period start and end, half-time, full time, overtime; made two,
   made three, dunk, miss, free throw made or missed, and one; block, steal, turnover;
   foul, foul-out; timeout, substitution; scoring run; set play; coach call; injury.
-  Every shot carries its zone and whether it came on a fast break.
+  Every shot carries its zone, where it was taken from (`at`) and whether it came on a fast break.
 - **Player of the match:** the highest game score on the winning side, where game score
   is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers.
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
@@ -586,6 +627,10 @@ Three engineering notes for whoever builds M1:
 3. Flag codes from `core/flag.ts` start `nrl1`, in both games, until the cutover gives
    the fork its own prefix. `core/ball.ts` has kick and grubber flights beside
    `passFlight`, which a pass or a shot can use; the extra ones are unused, not in the way.
+
+**The same match on every device (23 December 2026).** Browsers may round `Math.sin`, `exp`, `pow`, `hypot`
+and the like in their own way, and one bit is enough to turn a roll. The sim uses `hoops/exact.ts`
+(and `Math.sqrt`, which is exact) instead, and `exact.test.ts` fails if a sim file calls one of the others.
 
 Every knob is registered by name from the first slice, as the tuning reference requires,
 and the fork starts its own tuning reference with M1.

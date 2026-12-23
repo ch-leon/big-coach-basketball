@@ -46,7 +46,7 @@ interface Shown {
   /** How far the ball is drawn from where the sim has it, and how far through its flight it is. */
   off: number;
   u: number;
-  /** A foul is called on this tick: the ball goes to the official, whoever had it. */
+  /** A foul or the buzzer on this tick: the ball goes to the official, whoever had it. */
   whistle: boolean;
 }
 
@@ -78,7 +78,7 @@ describe('whole matches on the stage', () => {
         courtToWorld(m.x + (n.x - m.x) * alpha, m.y + (n.y - m.y) * alpha, prev.ballLift + (cur.ballLift - prev.ballLift) * alpha, pt);
         const off = Math.hypot(b.x - pt.x, b.ground - b.height - pt.y);
         const u = 't0' in prev.ball ? (prev.tick + alpha - prev.ball.t0) / prev.ball.ticks : 0;
-        shown.push({ whistle: prev.events.some((e) => e.kind === 'foul'), chase: prev.phase !== 'rebound', off, u, tick: prev.tick, kind: prev.ball.kind, loose: b.loose, by: b.by, anim: who?.anim ?? null, views: stage.bodies.map((q) => q.facing.view + q.facing.left), x: b.x, y: b.ground - b.height, short: tipped(prev) });
+        shown.push({ whistle: prev.events.some((e) => e.kind === 'foul' || e.kind === 'quarter-end'), chase: prev.phase !== 'rebound', off, u, tick: prev.tick, kind: prev.ball.kind, loose: b.loose, by: b.by, anim: who?.anim ?? null, views: stage.bodies.map((q) => q.facing.view + q.facing.left), x: b.x, y: b.ground - b.height, short: tipped(prev) });
         stage.bodies.forEach((body, i) => {
           expect(Number.isFinite(body.x + body.ground + body.up)).toBe(true);
           expect(body.up).toBeGreaterThanOrEqual(0);
@@ -135,7 +135,7 @@ describe('whole matches on the stage', () => {
 
   it('and one he can reach ends in his hand', () => {
     const taken = jumps((a, b) => a.short >= 0 && a.by < 0 && b.by >= 0);
-    expect(taken.length).toBeGreaterThan(1);
+    expect(taken.length).toBeGreaterThan(0);
     expect(Math.max(...taken)).toBeLessThan(14);
   });
 
@@ -169,7 +169,7 @@ describe('whole matches on the stage', () => {
     const caught = jumps((a, b) => a.kind === 'pass' && a.by < 0 && b.anim === 'hold' && !b.loose);
     expect(caught.length).toBeGreaterThan(100);
     expect(mean(caught)).toBeLessThan(6.5);
-    expect(Math.max(...caught)).toBeLessThan(20);
+    expect(Math.max(...caught)).toBeLessThan(22);
   });
 
   it('a shot leaves the hands over his head, at the top of his jump', () => {

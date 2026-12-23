@@ -6,9 +6,11 @@
 import { dist, type Vec } from '../../core/vec';
 import { mustShoot } from '../clock';
 import { attackDir, depthFrom } from '../court';
+import { foulsLate, hurries, runsItOut } from '../endgame';
 import { HOOPS } from '../knobs';
 import { guardSpot, paceTo, send, setShape, spotOf, toward } from '../positions';
 import { holder, inSlot, markOf, ticks, type HoopsState } from '../state';
+import { stopsClock } from './foul';
 import { launchPass, stepPass } from './pass';
 import { enterHalfCourt } from './halfCourt';
 import { shotStyle, startShot } from './shot';
@@ -35,11 +37,12 @@ export function stepBringUp(st: HoopsState, ballAt: Vec): void {
   const h = holder(st);
   if (!h) return;
   setShape(st, ballAt, new Set([h.id, pg.id]));
-  if (mustShoot(st)) return startShot(st, h, shotStyle(st));
+  if (stopsClock(st, h)) return;
+  if (mustShoot(st) && !runsItOut(st)) return startShot(st, h, shotStyle(st));
   // The ball handler's man picks him up loosely in the back court, tight once over half-way.
   const backCourt = depthFrom(h.body.pos, attackDir(st.offence)) > HOOPS.court.length / 2;
   const d = markOf(st, h);
-  send(d, guardSpot(st, d, ballAt, backCourt ? HOOPS.defence.pickUp : HOOPS.defence.onBall), m.guard, 'guard');
+  send(d, guardSpot(st, d, ballAt, backCourt && !foulsLate(st) ? HOOPS.defence.pickUp : HOOPS.defence.onBall), m.guard, 'guard');
   if (h.id !== pg.id) {
     // The outlet: the rebounder holds, the point guard comes back toward him.
     send(h, h.body.pos, m.jog, 'handle');
@@ -52,7 +55,7 @@ export function stepBringUp(st: HoopsState, ballAt: Vec): void {
     return;
   }
   const spot = spotOf(st.offence, PG);
-  send(h, spot, b.pace, 'handle');
+  send(h, spot, hurries(st) ? HOOPS.endgame.hurryPace : b.pace, 'handle');
   if (st.ball.kind === 'held') st.ball.dribbling = true;
   if (dist(h.body.pos, spot) < b.arrive || (!backCourt && st.tick - ph.start >= ticks(b.maxTime))) enterHalfCourt(st, HOOPS.decide.firstLook);
 }
