@@ -1,9 +1,13 @@
 {
-  "name": "hoops m3",
-  "description": "Slice M3 against spec §12: even sides (a fresh pair of 60-rated teams every seed) and the lab's own Red v Blue.",
+  "name": "Hoops M3",
+  "description": "Fouls, free throws, the bench and tired legs, with M2's bands beside them: even sides, the lab's two, each rotation against itself, Tight against Deep, and a side that starts on 30 legs.",
   "seeds": 400,
   "scenarios": [
-    { "name": "even 60 v 60", "pairs": { "home": 60, "away": 60 } },
-    { "name": "red v blue", "home": "red", "away": "blue" }
+    { "name": "60 v 60", "pairs": { "home": 60, "away": 60 } },
+    { "name": "red v blue", "home": "red", "away": "blue" },
+    { "name": "tight v tight", "pairs": { "home": 60, "away": 60 }, "with": { "home": "tight", "away": "tight" } },
+    { "name": "deep v deep", "pairs": { "home": 60, "away": 60 }, "with": { "home": "deep", "away": "deep" } },
+    { "name": "tight v deep", "pairs": { "home": 60, "away": 60 }, "with": { "home": "tight", "away": "deep" } },
+    { "name": "30 legs v fresh", "pairs": { "home": 60, "away": 60 }, "with": { "home": "legs30" } }
   ]
 }

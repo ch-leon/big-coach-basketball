@@ -152,9 +152,9 @@ describe('M2 balance over seeded multi-game runs (§12)', () => {
 });
 
 describe('issue #3 follow-ups', () => {
-  it('sheet.numberPool under 10 is refused', () => {
-    expect(checkHoops({ 'sheet.numberPool': 9 }).length).toBeGreaterThan(0);
-    expect(checkHoops({ 'sheet.numberPool': 10 })).toEqual([]);
+  it('sheet.numberPool under 20 is refused', () => {
+    expect(checkHoops({ 'sheet.numberPool': 19 }).length).toBeGreaterThan(0);
+    expect(checkHoops({ 'sheet.numberPool': 20 })).toEqual([]);
   });
 
   it('the same team twice in the lab gives two different fives', () => {

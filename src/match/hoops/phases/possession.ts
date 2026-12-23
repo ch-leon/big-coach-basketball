@@ -4,6 +4,7 @@
 import type { Vec } from '../../core/vec';
 import type { Side } from '../court';
 import { afterFoul, afterMake, resetShotClock, stopClocks, touchedIn } from '../clock';
+import { callSubs } from '../rotation';
 import { emit, type HoopsState } from '../state';
 import { baselineInbound, sidelineInbound } from './inbound';
 import { startBringUp } from './bringUp';
@@ -39,6 +40,7 @@ export function keepsIt(st: HoopsState, at: Vec): void {
   afterFoul(st);
   st.fast = false;
   st.drove = false;
+  callSubs(st);
   sidelineInbound(st, st.offence, at);
 }
 
@@ -46,5 +48,6 @@ export function keepsIt(st: HoopsState, at: Vec): void {
 export function whistle(st: HoopsState, side: Side, at: Vec): void {
   stopClocks(st);
   newPossession(st, side);
+  callSubs(st);
   sidelineInbound(st, side, at);
 }

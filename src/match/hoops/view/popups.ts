@@ -1,6 +1,6 @@
 // src/match/hoops/view/popups.ts — the short pop-up at the moments a coach must be able
 // to follow (spec §10): a shot, a make, a miss, a rebound, a steal, a turnover, a foul,
-// a trip to the line, each free throw and the tip, each naming the player.
+// a man fouled out, a change, a trip to the line, each free throw and the tip, each naming the player.
 // Pure: an event and the players in, a line out.
 import type { HoopsEvent, HoopsPlayerView } from '../snapshot';
 
@@ -25,6 +25,10 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[]): Po
     case 'foul':
       // A charge is called as the turnover it is.
       return e.detail === 'charge' ? null : { text: `FOUL ${who}`, player: p.id, big: false };
+    case 'foul-out':
+      return { text: `FOULED OUT! ${who}`, player: p.id, big: true };
+    case 'substitution':
+      return { text: `ON: ${who}`, player: p.id, big: false };
     case 'free-throws':
       // The one after a basket comes with AND ONE!, over the same man on the same tick: that is the call to read.
       if (e.shots === 1) return null;

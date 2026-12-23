@@ -8,9 +8,11 @@ import { attackDir, type Side } from './court';
 import { makeClocks, runClocks } from './clock';
 import { ballPlace } from './ball';
 import { moveBodies } from './positions';
-import { makePlayers, type HoopsState } from './state';
+import { makeMen, makePlayers, type HoopsState, type Man } from './state';
+import { stepFatigue } from './fatigue';
+import { fouledOut, inTrouble, stepSubs } from './rotation';
 import type { HoopsTeamSheet } from './sheets';
-import type { ClockView, HoopsSnapshot } from './snapshot';
+import type { ClockView, HoopsSnapshot, ManView } from './snapshot';
 import { startTip, stepInterval, stepTip, endQuarter } from './phases/quarter';
 import { stepInbound } from './phases/inbound';
 import { stepBringUp } from './phases/bringUp';
@@ -28,11 +30,14 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
 
   constructor(home: HoopsTeamSheet, away: HoopsTeamSheet, seed: number) {
     const teams: Record<Side, HoopsTeamSheet> = { home, away };
+    const men = makeMen(teams);
     this.state = {
       tick: 0,
       rng: makeRng(seed),
       teams,
-      players: makePlayers(teams),
+      players: makePlayers(men),
+      men,
+      subs: [],
       ball: { kind: 'held', by: 0, dribbling: false },
       offence: 'home',
       score: { home: 0, away: 0 },
@@ -75,7 +80,9 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     if (buzzer === 'quarter' && st.ball.kind !== 'shot') endQuarter(st);
     else if (buzzer === 'shot') this.shotClockOut();
     else this.stepPhase(this.ballAt());
+    stepSubs(st);
     moveBodies(st);
+    stepFatigue(st);
   }
 
   /** Still in the offence's hands (or loose, or between them) when the shot clock runs out. */
@@ -121,6 +128,24 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     return { quarter: c.quarter, quarters: c.quarters, game: c.game * TICK_S, running: c.running, shot: off ? null : c.shot * TICK_S };
   }
 
+  private manView(m: Man): ManView {
+    const { quarter, quarters } = this.state.clock;
+    return {
+      id: m.id,
+      side: m.side,
+      pos: m.sheet.pos,
+      num: m.sheet.num,
+      name: m.sheet.name,
+      fouls: m.fouls,
+      trouble: inTrouble(m.fouls, quarter, quarters),
+      out: fouledOut(m),
+      legs: m.legs,
+      gas: m.gas,
+      played: m.played * TICK_S,
+      place: this.state.players.find((p) => p.man === m)?.id ?? null,
+    };
+  }
+
   snapshot(): HoopsSnapshot {
     const st = this.state;
     const place = ballPlace(st.ball, st.tick, (id) => st.players[id]!.body);
@@ -137,8 +162,10 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
         at: { ...p.body.pos },
         heading: { ...p.body.heading },
         job: p.job,
-        fouls: p.fouls,
+        fouls: p.man.fouls,
+        man: p.man.id,
       })),
+      men: st.men.map((m) => this.manView(m)),
       ball: structuredClone(st.ball),
       ballAt: place.at,
       ballLift: place.lift,
