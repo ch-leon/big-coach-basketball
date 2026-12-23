@@ -30,7 +30,7 @@ export function firstReunion(s: GameState, f: Fixture | undefined): Reunion | un
     champion: story.ending === 'champion',
     line: story.ending === 'champion'
       ? 'Well, Coach. Look who we’ve got. You won them a premiership. Now let’s give them a game.'
-      : 'Well, Coach. Look who we’ve got. Reckon the board that sacked you will be watching this one.',
+      : 'Well, Coach. Look who we’ve got. Your old board will be watching this one.',
   };
 }
 

@@ -393,7 +393,7 @@ export async function runGrandFinalWeek(browser) {
         await playSkippedWeek(page);
         assert.equal((await club()).week, 7);
         await openNav(page, 'news');
-        const line = result.won ? 'won them a premiership' : 'board that sacked you';
+        const line = result.won ? 'won them a premiership' : 'old board will be watching';
         const news = page.locator('.nrl-news-item').filter({ hasText: line });
         await news.first().waitFor({ state: 'visible' });
         assert.equal(await news.count(), 1);
