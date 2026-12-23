@@ -5,9 +5,10 @@
 import { TICK_S } from '../core/engine';
 import { arrive, integrate, separate } from '../core/body';
 import { add, dist, lerp, norm, scale, sub, type Vec } from '../core/vec';
-import { attackDir, clampToFloor, fromBaseline, type Side } from './court';
+import { attackDir, clampToFloor, depthFrom, fromBaseline, type Side } from './court';
 import { HOOPS } from './knobs';
-import { attackHoop, markOf, type HoopsPlayer, type HoopsState } from './state';
+import { cover, zoneSpot } from './tactics';
+import { attackHoop, inSlot, markOf, type HoopsPlayer, type HoopsState } from './state';
 
 const SPOT_KEYS = ['pg', 'sg', 'sf', 'pf', 'c'] as const;
 
@@ -25,15 +26,17 @@ export const toward = (from: Vec, to: Vec, d: number): Vec => add(from, scale(no
  * toward the hoop the further his man is from the ball. `onBall` overrides the distance
  * when his man has it (the pick-up in the back court).
  */
-export function guardSpot(st: HoopsState, d: HoopsPlayer, ballAt: Vec, onBall = HOOPS.defence.onBall): Vec {
+export function guardSpot(st: HoopsState, d: HoopsPlayer, ballAt: Vec, onBall = HOOPS.defence.onBall * cover(st).onBall): Vec {
+  const c = cover(st);
   const man = markOf(st, d);
   const hoop = attackHoop(st);
   const df = HOOPS.defence;
   const hasBall = st.ball.kind === 'held' && st.ball.by === man.id;
   if (hasBall) return toward(man.body.pos, hoop, Math.min(onBall, dist(man.body.pos, hoop)));
-  const base = toward(man.body.pos, hoop, Math.min(df.offBall, dist(man.body.pos, hoop) * df.halfWay));
-  const sag = Math.min(df.sagMax, df.sagPerM * dist(man.body.pos, ballAt));
-  return lerp(base, hoop, sag);
+  const base = toward(man.body.pos, hoop, Math.min(df.offBall * c.offBall, dist(man.body.pos, hoop) * df.halfWay));
+  const sag = Math.min(df.sagMax, df.sagPerM * dist(man.body.pos, ballAt)) * c.sag;
+  const spot = lerp(base, hoop, sag);
+  return c.zone > 0 ? lerp(spot, zoneSpot(st.offence, d.slot, ballAt), c.zone) : spot;
 }
 
 /** A defender boxing out: tight on his man, on the hoop side. */
@@ -55,13 +58,22 @@ export function paceTo(p: HoopsPlayer, target: Vec): number {
   return dist(p.body.pos, target) > m.runFrom ? Math.max(m.run, m.jog) : m.jog;
 }
 
+/** The press's second man: the shooting guard's, who stays up the floor with the ball while it is in the back court. */
+export function trapper(st: HoopsState, ballAt: Vec): HoopsPlayer | null {
+  const kind = st.phase.kind;
+  if (!cover(st).trap || st.pressed || (kind !== 'inbound' && kind !== 'bring-up') || depthFrom(ballAt, attackDir(st.offence)) < HOOPS.court.length / 2) return null;
+  return markOf(st, inSlot(st, st.offence, 1));
+}
+
 /** Every attacker not on the ball to his spot; every defender to his man. */
 export function setShape(st: HoopsState, ballAt: Vec, skip: ReadonlySet<number> = new Set()): void {
   const m = HOOPS.move;
+  const second = trapper(st, ballAt);
   for (const p of st.players) {
     if (skip.has(p.id)) continue;
     const spot = spotOf(p.side, p.slot);
     if (p.side === st.offence) send(p, spot, paceTo(p, spot), 'space');
+    else if (p === second) send(p, toward(ballAt, p.body.pos, HOOPS.press.wait), m.guard, 'help');
     else send(p, guardSpot(st, p, ballAt), m.guard, 'guard');
   }
 }

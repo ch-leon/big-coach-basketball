@@ -62,6 +62,11 @@ export const ANIM = {
   contest: 0.4,
   hop: 0.22,
   fall: 0.45,
+  /** A blocked shot: how long until the hand gets to it, how long the shooter takes to come down, and how high the blocker goes for a shot and for a lob, metres. */
+  blockHit: 0.12,
+  blockDown: 0.45,
+  block: 0.7,
+  blockLob: 1.9,
   /** The most a body rises or falls in a second as shown, metres: no jump starts half way up. */
   riseRate: 6,
   /** The crowd stays up this long after a basket, and after a steal. */
@@ -97,25 +102,31 @@ export interface Moments {
   stealSide: Side;
   reboundTick: number;
   reboundPlayer: number;
+  /** The last block: who got it, whose shot it was, where from, and whether that was the finish of a lob. */
+  blockTick: number;
+  blockPlayer: number;
+  blockOn: number;
+  blockRim: boolean;
+  blockOop: boolean;
 }
 
 export function emptyMoments(): Moments {
-  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1 };
+  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1, blockTick: -Infinity, blockPlayer: -1, blockOn: -1, blockRim: false, blockOop: false };
 }
 
 /** How far back the moments look, ticks. */
 const LOOK_BACK = Math.ceil(4 / TICK_S);
 
-/** Fill `out` from the event history: the newest make, miss, steal and rebound at or before `upTo`. */
+/** Fill `out` from the event history: the newest make, miss, steal, rebound and block at or before `upTo`. */
 export function readMoments(history: readonly HoopsEvent[], upTo: number, out: Moments, men?: HoopsSnapshot['men']): Moments {
-  out.makeTick = out.missTick = out.stealTick = out.reboundTick = -Infinity;
-  out.makePlayer = out.makeAssist = out.stealPlayer = out.reboundPlayer = -1;
+  out.makeTick = out.missTick = out.stealTick = out.reboundTick = out.blockTick = -Infinity;
+  out.makePlayer = out.makeAssist = out.stealPlayer = out.reboundPlayer = out.blockPlayer = out.blockOn = -1;
   out.makePoints = 0;
-  out.makeRim = out.makeFast = out.makeOop = false;
+  out.makeRim = out.makeFast = out.makeOop = out.blockRim = out.blockOop = false;
   out.makeDunk = undefined;
   out.lobTick = -Infinity;
   out.lobTo = -1;
-  let need = 6;
+  let need = 7;
   let shot = false;
   let pass = false;
   for (let k = history.length - 1; k >= 0 && need > 0; k--) {
@@ -145,6 +156,15 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
     } else if (e.kind === 'rebound' && out.reboundTick === -Infinity) {
       out.reboundTick = e.tick;
       out.reboundPlayer = e.player ?? -1;
+      need--;
+    } else if (e.kind === 'block' && out.blockTick === -Infinity) {
+      out.blockTick = e.tick;
+      out.blockPlayer = e.player ?? -1;
+      out.blockOn = e.to ?? -1;
+      // The shot is the event before it.
+      const on = history[k - 1];
+      out.blockRim = on?.kind === 'shot' && on.zone === 'rim';
+      out.blockOop = on?.kind === 'shot' && on.oop === true;
       need--;
     } else if (e.kind === 'shot' && !shot && e.zone === 'rim') {
       shot = true;
@@ -339,6 +359,12 @@ export function pickAnim(i: number, motion: Motion, ctx: AnimContext, out: AnimP
   return act(i, motion, ctx, out);
 }
 
+/** Player `i` is coming down from a shot that was blocked. */
+export function beaten(s: HoopsSnapshot, m: Moments, i: number, time: number): boolean {
+  const sb = since(time, m.blockTick);
+  return i === m.blockOn && sb >= 0 && sb < ANIM.blockDown && s.phase === 'rebound' && s.ball.kind === 'loose';
+}
+
 function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPick {
   const s = ctx.snap;
   const p = s.players[i]!;
@@ -375,8 +401,26 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
     return set(out, 'celebrate', Math.floor(sm * ANIM.party + (i === m.makePlayer ? 0 : 4)) % FRAMES.celebrate);
   }
 
+  // A blocked shot: a hand gets to it on its way up, and he comes down without it.
+  const sb = since(t, m.blockTick);
+  if (sb >= 0 && s.phase === 'rebound' && b.kind === 'loose') {
+    if (beaten(s, m, i, t)) {
+      const hit = sb >= ANIM.blockHit;
+      const down = Math.cos((Math.PI / 2) * clamp01((sb - ANIM.blockHit) / (ANIM.blockDown - ANIM.blockHit)));
+      out.ball = !hit;
+      if (m.blockOop) {
+        out.toRim = SHOW.lobOver * down;
+        return hit ? set(out, 'layup', sb < 0.3 ? 5 : 6, SHOW.lob * down, true) : set(out, 'lob', 3, SHOW.lob, true);
+      }
+      if (m.blockRim) return set(out, 'layup', hit ? (sb < 0.3 ? 5 : 6) : RELEASED.layup! - 1, ANIM.layup * down, true);
+      return set(out, 'jumpShot', hit ? (sb < 0.3 ? 5 : 6) : RELEASED.jumpShot! - 1, ANIM.jumpShot * down, true);
+    }
+    if (i === m.blockPlayer && sb < 0.55) return set(out, 'contest', sb < 0.05 ? 2 : sb < 0.38 ? 3 : sb < 0.48 ? 4 : 5, (m.blockOop ? ANIM.blockLob : ANIM.block) * arc(sb, 0.55), false);
+  }
+
   // The shooter: the gather with the ball, then the flight.
-  const lobbed = i === m.lobTo && since(t, m.lobTick) < 3;
+  // (A man who comes down with a lob, or shoots again after one, has the ball to handle: only one still in the air is on his way in.)
+  const lobbed = i === m.lobTo && since(t, m.lobTick) < 3 && p.job !== 'handle';
   if (s.phase === 'shot' && b.kind === 'held' && b.by === i) {
     if (lobbed) {
       // He has it in the air, and hasn't come down.

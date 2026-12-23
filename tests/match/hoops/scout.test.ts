@@ -14,7 +14,7 @@ function team(name: string, changes: Readonly<Record<number, Change>> = {}): Hoo
     const { heightCm = HEIGHTS[i]!, ...stats } = c;
     return { name: `${name}${num}`, num, pos: POSITIONS[i]!, heightCm, stats: { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, iq: 60, ...stats } };
   };
-  return { id: name, name, rating: 60, rotation: 'standard', players: HEIGHTS.map((_, i) => man(i, i + 1, changes[i])), bench: HEIGHTS.map((_, i) => man(i, i + 6)) };
+  return { id: name, name, rating: 60, rotation: 'standard', offence: 'balanced', defence: 'man', players: HEIGHTS.map((_, i) => man(i, i + 1, changes[i])), bench: HEIGHTS.map((_, i) => man(i, i + 6)) };
 }
 const all = (c: Change): Record<number, Change> => ({ 0: c, 1: c, 2: c, 3: c, 4: c });
 const us = team('Us');
