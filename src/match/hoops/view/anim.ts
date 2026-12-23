@@ -359,6 +359,12 @@ export function pickAnim(i: number, motion: Motion, ctx: AnimContext, out: AnimP
   return act(i, motion, ctx, out);
 }
 
+/** Player `i` is coming down from a shot that was blocked. */
+export function beaten(s: HoopsSnapshot, m: Moments, i: number, time: number): boolean {
+  const sb = since(time, m.blockTick);
+  return i === m.blockOn && sb >= 0 && sb < ANIM.blockDown && s.phase === 'rebound' && s.ball.kind === 'loose';
+}
+
 function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPick {
   const s = ctx.snap;
   const p = s.players[i]!;
@@ -398,7 +404,7 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   // A blocked shot: a hand gets to it on its way up, and he comes down without it.
   const sb = since(t, m.blockTick);
   if (sb >= 0 && s.phase === 'rebound' && b.kind === 'loose') {
-    if (i === m.blockOn && sb < ANIM.blockDown) {
+    if (beaten(s, m, i, t)) {
       const hit = sb >= ANIM.blockHit;
       const down = Math.cos((Math.PI / 2) * clamp01((sb - ANIM.blockHit) / (ANIM.blockDown - ANIM.blockHit)));
       out.ball = !hit;
@@ -413,7 +419,8 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   }
 
   // The shooter: the gather with the ball, then the flight.
-  const lobbed = i === m.lobTo && since(t, m.lobTick) < 3;
+  // (A man who comes down with a lob, or shoots again after one, has the ball to handle: only one still in the air is on his way in.)
+  const lobbed = i === m.lobTo && since(t, m.lobTick) < 3 && p.job !== 'handle';
   if (s.phase === 'shot' && b.kind === 'held' && b.by === i) {
     if (lobbed) {
       // He has it in the air, and hasn't come down.

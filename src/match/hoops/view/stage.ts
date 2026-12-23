@@ -13,7 +13,7 @@ import { attackDir, hoopAt, hoopOf } from '../court';
 import { HOOPS } from '../knobs';
 import { hooperMen } from './art/hooper/cast';
 import type { HoopsSnapshot } from '../snapshot';
-import { ANIM, contester, cycleRate, isDunk, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type AnimPick, type Facing, type Moments, type Motion } from './anim';
+import { ANIM, beaten, contester, cycleRate, isDunk, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type AnimPick, type Facing, type Moments, type Motion } from './anim';
 import { hooperAnchors, type Anchors, type Hooper } from './art/hooper/body';
 import { FRAMES, GATHERED, holding, RELEASED, type HoopsAnim, type HooperPicture, type View } from './art/hooper/picture';
 import { courtToWorld, headingToScreen, LIFT_PX } from './layout';
@@ -128,8 +128,6 @@ export class Stage {
   /** The dunk being watched, or null. */
   show: Show | null = null;
   private readonly pick = newPick();
-  /** Where a blocked shot was as the hand got to it, and the tick of the block. */
-  private readonly swat = { x: 0, ground: 0, height: 0, tick: NaN };
   /** What is going on in the picture: the snapshot its state comes from, and the time. */
   readonly ctx: AnimContext = { snap: null as unknown as HoopsSnapshot, time: 0, moments: this.moments };
   private readonly vec = { x: 0, y: 0 };
@@ -231,7 +229,7 @@ export class Stage {
     // (Time stops at full time, so nobody is left on his way down.)
     b.motion.lift = jumped || now.phase === 'over' || pick.show ? pick.lift : easeLift(b.motion.lift, pick.lift, dt);
     // In the air he is turned the way he took off.
-    const airborne = !!pick.show && pick.show.s < SHOW.land;
+    const airborne = (!!pick.show && pick.show.s < SHOW.land) || beaten(now, ctx.moments, i, ctx.time);
     if (!(airborne && b.airborne && !jumped) && lookAt(now, i, pick, vec)) {
       headingToScreen(vec.x, vec.y, vec);
       faceToward(vec.x, vec.y, b.facing);
@@ -442,13 +440,6 @@ export class Stage {
       }
       o.depth = b.ground + 0.01;
       this.path = NaN;
-      // Where it is as a hand gets to it.
-      if (o.by === this.moments.blockOn) {
-        this.swat.x = o.x;
-        this.swat.ground = o.ground;
-        this.swat.height = o.height;
-        this.swat.tick = this.moments.blockTick;
-      }
       return;
     }
     o.loose = true;
@@ -494,13 +485,19 @@ export class Stage {
       o.x = this.pt.x;
       o.ground = this.pt.y;
       o.height = mix(prev.ballLift, cur.ballLift, alpha) * LIFT_PX;
-      if (flight.kind === 'loose' && !jumped && this.swat.tick === flight.t0) {
-        // Blocked: away from the hand that got to it.
+      const m = this.moments;
+      if (flight.kind === 'loose' && m.blockTick === flight.t0 && m.blockOn >= 0) {
+        // Blocked: away from the hands it was in as the blocker got to it.
         const hit = ANIM.blockHit / TICK_S;
         const w = (1 - clamp01((time - flight.t0 - hit) / (flight.ticks - hit))) ** 2;
-        o.x = mix(o.x, this.swat.x, w);
-        o.ground = mix(o.ground, this.swat.ground, w);
-        o.height = mix(o.height, this.swat.height, w);
+        const h = m.blockOop
+          ? this.inHands(m.blockOn, 'lob', 3, SHOW.lob * LIFT_PX)
+          : m.blockRim
+            ? this.inHands(m.blockOn, 'layup', RELEASED.layup! - 1, ANIM.layup * LIFT_PX)
+            : this.inHands(m.blockOn, 'jumpShot', RELEASED.jumpShot! - 1, ANIM.jumpShot * LIFT_PX);
+        o.x = mix(o.x, h.x, w);
+        o.ground = mix(o.ground, h.ground, w);
+        o.height = mix(o.height, h.height, w);
       }
       if (flight.kind === 'loose') {
         // Into the hands going up for it, or down to it on the floor.

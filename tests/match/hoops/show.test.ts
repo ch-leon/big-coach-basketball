@@ -171,6 +171,63 @@ describe('lobs and blocks in whole matches', () => {
     expect(blockedLobs).toBeGreaterThan(0);
     expect(most).toBeLessThan(24);
   });
+
+  it('a man whose lob is blocked keeps the way he was turned until he is down, and the ball leaves his hands when stepped through too', () => {
+    for (const seed of [2, 9]) {
+      const sim = new HoopsSim(sides.home, sides.away, seed);
+      let prev = structuredClone(sim.snapshot());
+      const [played, stepped] = [new Stage(prev), new Stage(prev)];
+      const history: HoopsEvent[] = [];
+      let [left, seen, first] = [false, 0, true];
+      while (!sim.finished) {
+        sim.step();
+        const cur = structuredClone(sim.snapshot());
+        history.push(...cur.events);
+        for (const stage of [played, stepped]) readMoments(history, cur.tick, stage.moments, cur.men);
+        for (let k = 0; k < 3; k++) {
+          played.update(prev, cur, k / 3, 1 / 60, first);
+          first = false;
+          const m = played.moments;
+          const since = prev.tick + k / 3 - m.blockTick;
+          const now = played.bodies[m.blockOn]?.facing.left ?? false;
+          if (m.blockOop && since >= 0 && since < 8) expect(now, `seed ${seed} t${prev.tick}`).toBe(left);
+          left = played.bodies[cur.ball.kind === 'held' ? cur.ball.by : Math.max(0, m.blockOn)]!.facing.left;
+        }
+        stepped.update(prev, cur, 1, 0, true);
+        const m = stepped.moments;
+        if (m.blockOop && cur.tick === m.blockTick + 3) {
+          seen++;
+          // Still up where he had it, not down at the sim's own height for it.
+          expect(stepped.ball.height, `seed ${seed} t${cur.tick}`).toBeGreaterThan(SHOW.lob * 16 * 0.7);
+        }
+        prev = cur;
+      }
+      expect(seen).toBeGreaterThan(0);
+    }
+  });
+
+  it('a man who shoots again soon after a lob is not drawn catching another', () => {
+    const sim = new HoopsSim(sides.home, sides.away, 46);
+    let prev = structuredClone(sim.snapshot());
+    const stage = new Stage(prev);
+    const history: HoopsEvent[] = [];
+    let gathers = 0;
+    while (!sim.finished) {
+      sim.step();
+      const cur = structuredClone(sim.snapshot());
+      history.push(...cur.events);
+      readMoments(history, cur.tick, stage.moments, cur.men);
+      stage.update(prev, cur, 1, 0, true);
+      const lastShot = history.filter((e) => e.kind === 'shot').pop();
+      const again = cur.phase === 'shot' && cur.ball.kind === 'held' && cur.ball.by === stage.moments.lobTo && lastShot !== undefined && lastShot.tick > stage.moments.lobTick;
+      if (again) {
+        gathers++;
+        expect(stage.bodies[stage.moments.lobTo]!.picture.anim, `t${cur.tick}`).not.toBe('lob');
+      }
+      prev = cur;
+    }
+    expect(gathers).toBeGreaterThan(0);
+  });
 });
 
 describe('the reel', () => {
