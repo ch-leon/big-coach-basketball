@@ -152,6 +152,17 @@ describe('the right moment', () => {
     expect(told([...end], { ...over, home: 20, away: 20 })?.key).toBe('end:level');
   });
 
+  it('tells a lead that changes hands from one taken back after a tie', () => {
+    const c = new Commentary(3);
+    const score = { home: 0, away: 0 };
+    const keys = ([['home', 2], ['away', 3], ['home', 2], ['away', 1], ['home', 2]] as const).map(([side, points], i) => {
+      score[side] += points;
+      c.hear({ ...start, tick: (i + 1) * 200, score: { ...score }, clock: { ...start.clock, quarter: 2, game: 70 }, events: [{ ...two, tick: (i + 1) * 200, side, points, man: i, text: '' }] });
+      return c.now!.key;
+    });
+    expect([keys[1], keys[2], keys[3], keys[4]]).toEqual(['make:lead', 'make:lead', 'make:level', 'make:lead-again']);
+  });
+
   it('gives a basket on the horn the match from level as well as from behind', () => {
     const end = [{ kind: 'quarter-end', side: 'home', quarter: 4 }, { kind: 'end', side: 'home', quarter: 4 }] as const;
     const over = { quarter: 4, game: 0, finished: true };
@@ -223,8 +234,6 @@ describe('a whole match', () => {
   });
 
   it('says the lead has changed hands only when it has', () => {
-    let changes = 0;
-    let again = 0;
     for (const { calls, events } of played) {
       const score = { home: 0, away: 0 };
       let last: 'home' | 'away' | null = null;
@@ -237,12 +246,10 @@ describe('a whole match', () => {
         if (ahead) last = ahead;
       }
       for (const c of calls) {
-        if (c.key === 'make:lead') changes++, expect(kept.get(c.of), c.text).toBe(false);
-        if (c.key === 'make:lead-again') again++, expect(kept.get(c.of), c.text).toBe(true);
+        if (c.key === 'make:lead') expect(kept.get(c.of), c.text).toBe(false);
+        if (c.key === 'make:lead-again') expect(kept.get(c.of), c.text).toBe(true);
       }
     }
-    expect(changes).toBeGreaterThan(0);
-    expect(again).toBeGreaterThan(0);
   });
 
   it('does not talk of the pass or the drive once the shot is up', () => {

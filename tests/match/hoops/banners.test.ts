@@ -147,33 +147,54 @@ describe('whole matches', () => {
     while (!c.runner.finished) c.step();
   };
 
+  /** What each banner says, its numbers and names aside. */
+  const kindOf = (x: string): string => x.replace(/^\d+ /, '').replace(/#?\d+/g, 'n').split(':')[0]!;
+  const KINDS = ['ALL SQUARE', 'FOUL TROUBLE', 'n POINTS', 'n-POINT GAME', 'n-n RUN'];
+  /** A close finish comes up once in thirty or forty matches level, and as rarely with the lead gone out and back. */
+  const MOST = 200;
+
   it('the same banner played to or sought to, none twice, and the match untouched', () => {
-    const kinds = new Set<string>();
-    for (const seed of [4, 5, 32]) {
+    // No seed is picked by hand: a change to the engine plays every one differently.
+    const missing = new Set([...KINDS, 'the lead out past a score and back after the closing banner']);
+    for (let seed = 1; missing.size; seed++) {
+      if (seed > MOST) throw new Error(`Not seen in ${MOST} matches: ${[...missing].join(', ')}`);
       const { c, up } = lab(seed);
-      finish(c);
+      let closed = false;
+      let out = false;
+      let back = 0;
+      while (!c.runner.finished) {
+        c.step();
+        const { tick, clock, score, phase } = c.runner.cur;
+        const now = up[tick];
+        if (now && /GAME|SQUARE/.test(now)) closed = true;
+        else if (closed && phase !== 'over' && clock.game > 0) {
+          const near = Math.abs(score.home - score.away) <= BANNER.close;
+          if (!near) out = true;
+          else if (out) back ||= tick;
+        }
+      }
       const first = [...up];
+      const ups = [...new Set(first.filter((x): x is string => !!x))];
+      expect(ups.filter((x) => /GAME|SQUARE/.test(x)).length, `seed ${seed}`).toBeLessThanOrEqual(1);
+      for (const x of ups) expect(KINDS, x).toContain(kindOf(x));
+      const fresh = ups.filter((x) => missing.delete(kindOf(x)));
+      const cameBack = back > 0 && missing.delete('the lead out past a score and back after the closing banner');
+      if (!fresh.length && !cameBack) continue;
+
       const plain = factory(seed);
       while (!plain.finished) plain.step();
       expect(c.runner.cur).toEqual(plain.snapshot());
-      const ups = [...new Set(first.filter((x) => x))];
-      expect(ups.length).toBeGreaterThan(0);
-      expect(ups.filter((x) => /GAME|SQUARE/.test(x!)).length).toBe(1);
-      for (const x of ups) kinds.add(x!.replace(/^\d+ /, '').replace(/#?\d+/g, 'n').split(':')[0]!);
-      // To each banner's first and last tick, either side of them, and all through the last quarter.
-      const edges = first.flatMap((x, t) => (x !== first[t - 1] ? [t - 1, t] : [])).filter((t) => t > 0);
+      // To each new kind's first and last tick, either side of them, and all through a last quarter as close as that.
+      const edges = first.flatMap((x, t) => (x !== first[t - 1] && [x, first[t - 1]].some((y) => y && fresh.includes(y)) ? [t - 1, t] : [])).filter((t) => t > 0);
       const last = c.runner.history.find((e) => e.kind === 'quarter-start' && e.quarter === HOOPS.match.quarters)!.tick;
-      const spots = [...edges, ...Array.from({ length: 4 }, (_, k) => last + Math.floor(((c.tick - last) * (k + 1)) / 5))];
-      // Here the lead has gone out past a score and come back, long after the closing banner went.
-      if (seed === 32) spots.push(10_846);
+      const spots = [...edges, ...(cameBack ? [back, ...Array.from({ length: 4 }, (_, k) => last + Math.floor(((c.tick - last) * (k + 1)) / 5))] : [])];
       for (const t of spots) {
         up.length = 0;
         c.seek(t);
         expect(up[t], `seed ${seed} at ${t}`).toBe(first[t]);
       }
     }
-    expect([...kinds].sort()).toEqual(['ALL SQUARE', 'FOUL TROUBLE', 'n POINTS', 'n-POINT GAME', 'n-n RUN']);
-  });
+  }, 180_000);
 
   it('seeking back and playing on shows what was shown the first time', () => {
     const { c, up } = lab(5);

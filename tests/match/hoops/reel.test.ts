@@ -48,24 +48,30 @@ class Box {
 }
 
 describe('a reel', () => {
-  const SEEDS = [1, 4, 7, 11, 32];
+  /** Five reels, and on until one has a banner in it: which seed that is changes with the engine. */
+  const FEWEST = 5;
+  const MOST = 40;
   const reels = new Map<number, Box>();
   beforeAll(() => {
-    for (const seed of SEEDS) reels.set(seed, new Box(seed, 'highlights').playOut());
+    let banner = false;
+    for (let seed = 1; seed <= FEWEST || !banner; seed++) {
+      if (seed > MOST) throw new Error(`No banner in ${MOST} reels`);
+      const box = new Box(seed, 'highlights').playOut();
+      banner ||= box.shown.some((x) => x.banner);
+      reels.set(seed, box);
+    }
   }, 60_000);
 
   it('clears both at every cut, and shows nothing from before it', () => {
-    let banners = 0;
     for (const { cuts, shown } of reels.values()) {
       expect(cuts.length).toBeGreaterThan(5);
       for (const cut of cuts) expect(shown.find((x) => x.tick === cut && x.cut === cut)).toMatchObject({ banner: null, call: null, line: null });
       for (const { cut, tick, banner, call } of shown) {
-        if (banner) banners++, expect(banner.tick, banner.title).toBeGreaterThan(cut);
+        if (banner) expect(banner.tick, banner.title).toBeGreaterThan(cut);
         if (call) expect(call.of, call.text).toBeGreaterThan(cut);
         if (call) expect(call.tick).toBeLessThanOrEqual(tick);
       }
     }
-    expect(banners).toBeGreaterThan(0);
   });
 
   it('says something in nearly every clip, and has the score right', () => {

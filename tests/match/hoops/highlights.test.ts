@@ -16,6 +16,14 @@ import { Stage } from '../../../src/match/hoops/view/stage';
 
 const lab = (seed: number): HoopLabController => new HoopLabController(parseHoopLabHash(`#hooplab?seed=${seed}`));
 
+/** The first seed from `seed` on whose reel starts with a cut: in a few, the first clip is all but at the tip. */
+function cutting(seed: number): number {
+  for (let s = seed; s < seed + 50; s++) if (cutFrom(pickMoments(lab(s).record()), 0) !== null) return s;
+  throw new Error(`No reel that starts with a cut in 50 seeds from ${seed}`);
+}
+const SEED = cutting(4);
+const NEXT = cutting(SEED + 1);
+
 /** A made-up match: four quarters of 2400 ticks with the clock always running, and only the events given. */
 const QUARTER = 2400;
 function match(...events: (Partial<HoopsEvent> & Pick<HoopsEvent, 'tick' | 'kind' | 'side'>)[]): MatchRecord {
@@ -108,7 +116,7 @@ describe('real matches', () => {
       const last = m.events.filter((e) => e.kind === 'make' && !e.free).slice(-1)[0]!;
       expect(at(reel, last.tick)!.why).toContain('last-basket');
       expect(reel.slice(-1)[0]!.to).toBe(m.ticks);
-      expect(new Set(reel.map((c) => m.marks.filter((k) => k.tick <= c.to).slice(-1)[0]!.quarter)).size).toBe(4);
+      expect(reel.map((c) => m.marks.filter((k) => k.tick <= c.to).slice(-1)[0]!.quarter)).toEqual(expect.arrayContaining([1, 2, 3, 4]));
       expect(pickMoments(m)).toEqual(reel);
     }
   }, 20_000);
@@ -173,7 +181,7 @@ describe('watching the highlights', () => {
   let clips: Clip[];
   let record: MatchRecord;
   beforeAll(() => {
-    room = new Room(4);
+    room = new Room(SEED);
     record = room.ctrl.record();
     clips = pickMoments(record);
     room.frame();
@@ -188,7 +196,7 @@ describe('watching the highlights', () => {
   });
 
   it('ends on the very match the full one is', () => {
-    const full = lab(4);
+    const full = lab(SEED);
     full.seek(Infinity);
     expect(room.ctrl.runner.cur).toEqual(full.runner.cur);
     expect(room.ctrl.runner.history).toEqual(full.runner.history);
@@ -196,7 +204,7 @@ describe('watching the highlights', () => {
   });
 
   it('has the right score wherever it cuts to', () => {
-    const other = lab(4);
+    const other = lab(SEED);
     other.runner.onStep = null;
     const w = new Watch(() => {
       const mark = record.marks.filter((k) => k.tick <= other.tick).slice(-1)[0]!;
@@ -253,7 +261,7 @@ describe('choosing how to watch', () => {
   });
 
   it('starts again from the tip when the match is over, and carries on from where it is when it isn\'t', () => {
-    const c = lab(4);
+    const c = lab(SEED);
     const w = new Watch();
     w.open(c);
     c.seek(6000);
@@ -266,7 +274,7 @@ describe('choosing how to watch', () => {
   });
 
   it('keeps its pause, a scrub and the speed: only play cuts', () => {
-    const c = lab(4);
+    const c = lab(SEED);
     const w = new Watch();
     w.open(c);
     c.setSpeed(2);
@@ -282,10 +290,10 @@ describe('choosing how to watch', () => {
 
   it('carries over to the next match, but a Flag\'s moment is shown as it was', () => {
     const w = new Watch();
-    w.open(lab(4));
+    w.open(lab(SEED));
     expect(w.mode).toBe('full');
     w.choose('highlights');
-    const next = lab(5);
+    const next = lab(NEXT);
     w.open(next);
     expect([w.mode, next.runner.playing, next.tick]).toEqual(['highlights', true, pickMoments(next.record())[0]!.from]);
     const flagged = new HoopLabController(parseHoopLabHash('#hooplab?seed=4&tick=700'));
