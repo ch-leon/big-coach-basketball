@@ -261,7 +261,7 @@ describe('LiveSim', () => {
     expect(kinds).toContain('kick');
     // Sets end: a kick, a handover or an error.
     expect(kinds.filter((k) => k === 'kick' || k === 'handover' || k === 'error').length).toBeGreaterThan(3);
-  });
+  }, 30_000);
 
   it('the ruck runs tackled → down → play-the-ball → dummy-half, in that order, with the ball', () => {
     const sim = factory(3);

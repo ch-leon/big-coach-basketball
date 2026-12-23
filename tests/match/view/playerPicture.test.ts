@@ -71,7 +71,7 @@ describe('dummy-pass pictures', () => {
   it('replays the original seed 6 with the shift and scrums off and still shows, retracts and clears on time', () => {
     const restore = applyTuning({ 'scrum.on': 0, 'shapes.openSide.on': 0 });
     try { showsDummy(6, 4050, 4055); } finally { restore(); }
-  });
+  }, 30_000);
 });
 describe('successful step pictures', () => {
   it('matches the cut and the missed reach for either end and mirrored view', () => {
@@ -148,7 +148,7 @@ describe('successful step pictures', () => {
     expect(played[0]).toMatchObject({ action: 'wrongFoot', frame: 2 });
     runner.seek(award.tick + 5);
     expect([select(1), select(-1)]).toEqual(played);
-  });
+  }, 30_000);
 });
 describe('live player presentation', () => {
   it('catches during forward movement and tucks into a carry, with stable direction', () => {

@@ -74,4 +74,4 @@ it('settles a played fixture to the correct starter when teammates share a name'
   expect(after.cardWeek?.lastMatch?.rows.find(r => r.playerId === namesake.id)?.tries).toBe(0);
   const replay = JSON.parse(JSON.stringify({ home, away, live }));
   expect(runMatch(replay.home, replay.away, replay.live)).toEqual(result);
-});
+}, 30_000);

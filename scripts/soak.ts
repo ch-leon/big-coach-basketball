@@ -48,7 +48,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { PERSONAS, personaById } from '../src/qa/personas';
+import { PERSONAS, personaById, STRATEGIES } from '../src/qa/personas';
 import { compareBaseline, makeBaseline, personaDiaryFiles, personaReport, summarisePersonas, type PersonaBaseline } from '../src/qa/personas/report';
 import { attackVsDefence, fieldedTable, levelWinRates, measuredMatch, shapeTable, offTheLevelMean, runSoak, styleTable, summariseSeasons, tallyNet, LEVEL_OFF_MEAN, STYLE_GAP_BAND, type FinanceLine, type SoakOptions, type SoakResult } from '../src/qa/soak';
 import { DIFFICULTIES, type Difficulty } from '../src/config';
@@ -76,7 +76,7 @@ const str = (name: string): string | undefined => {
 };
 const personaIds = str('personas');
 if (args.includes('--personas') && !personaIds) throw new Error('--personas requires all or comma-separated ids');
-const personaConfigs = personaIds ? (personaIds === 'all' ? PERSONAS : personaIds.split(',').map(personaById)) : undefined;
+const personaConfigs = personaIds ? (personaIds === 'all' ? PERSONAS : personaIds === 'strategies' ? STRATEGIES : personaIds.split(',').map(personaById)) : undefined;
 const careerMode = str('career-mode');
 const cardWeek = args.includes('--card-week');
 if (args.includes('--career-mode') && careerMode !== 'league') throw new Error('--career-mode currently accepts league; omit it for Classic');

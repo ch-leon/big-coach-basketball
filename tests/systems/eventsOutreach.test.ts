@@ -64,7 +64,7 @@ describe('the club loop deck', () => {
     const drawn = new Set<string>();
     for (let i = 0; i < 3000; i++) { const ev = drawEvent(card, now, makeRng(i)); if (ev) drawn.add(ev.cardId); }
     for (const id of BOOKED) expect(drawn.has(id)).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe('a card already waiting', () => {

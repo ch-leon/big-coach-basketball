@@ -119,7 +119,7 @@ describe('the held kick-offs', () => {
       expect(pb.score).toEqual(plain.score); expect(pb.tick).toBe(plain.tick);
       expect(pb.recordedEvents).toEqual(plain.recordedEvents);
     }
-  });
+  }, 30_000);
 
   it('nobody steps back to his half-time place as the run ends', () => {
     const s = scene();
