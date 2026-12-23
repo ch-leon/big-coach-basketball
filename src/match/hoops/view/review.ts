@@ -7,11 +7,10 @@
 // ?player=0..9 picks the player, ?frame=n opens it paused on that frame, ?zoom=1..4.
 import { PixelBuffer } from '../../../art/pixel';
 import { labSides } from '../sheets';
-import type { HoopsAnim } from './art/players';
 import { FRAME_H, FRAME_W, ORIGIN_Y } from './art/hooper/body';
 import { hooperTeam } from './art/hooper/cast';
 import { HooperFrames } from './art/hooper/frames';
-import { FRAMES, LOOPS, VIEWS, type HooperPicture } from './art/hooper/picture';
+import { FRAMES, LOOPS, VIEWS, type HooperPicture, type HoopsAnim } from './art/hooper/picture';
 
 /** A row of the sheet: an action, with feet still or moving. */
 const ROWS: readonly { name: string; anim: HoopsAnim; moving: boolean }[] = [

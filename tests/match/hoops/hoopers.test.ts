@@ -4,12 +4,12 @@
 // Whether they look right is for the review page (src/match/hoops/view/review.html).
 import { describe, expect, it, vi } from 'vitest';
 import { PixelBuffer } from '../../../src/art/pixel';
+import { FIGURE_ART_PX } from '../../../src/match/hoops/view/layout';
 import { labSides } from '../../../src/match/hoops/sheets';
-import type { HoopsAnim } from '../../../src/match/hoops/view/art/players';
 import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, hooperAnchors, ORIGIN_X, ORIGIN_Y, paintBasketball, paintHooper, type Hooper } from '../../../src/match/hoops/view/art/hooper/body';
 import { CUTS, hooperLook, hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import { HooperFrames, pictureKey } from '../../../src/match/hoops/view/art/hooper/frames';
-import { FRAMES, GATHERED, holding, reel, RELEASED, VIEWS, type HooperPicture } from '../../../src/match/hoops/view/art/hooper/picture';
+import { FRAMES, GATHERED, holding, reel, RELEASED, VIEWS, type HooperPicture, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
 import { bounce } from '../../../src/match/hoops/view/art/hooper/poses';
 import type { Identity } from '../../../src/match/hoops/view/art/look';
 
@@ -85,6 +85,8 @@ describe('who they are', () => {
     for (const side of [home, away]) {
       expect(tall(side[4]!)).toBeGreaterThan(tall(side[2]!));
       expect(tall(side[2]!)).toBeGreaterThan(tall(side[0]!));
+      // The size the camera and the pop-ups are set for (two painted pixels to a world px).
+      for (const h of side) expect(Math.abs(tall(h) / 2 - FIGURE_ART_PX)).toBeLessThanOrEqual(4);
     }
   });
 });

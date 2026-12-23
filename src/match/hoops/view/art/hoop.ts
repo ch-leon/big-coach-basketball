@@ -15,7 +15,7 @@ import { PixelBuffer, shade } from '../../../../art/pixel';
 import { HOOPS } from '../../knobs';
 import { fromBaseline, hoopAt, type Dir } from '../../court';
 import { courtToWorld, LIFT_PX } from '../layout';
-import { outlineFast } from './players';
+import { outlineFast } from './outline';
 import { CHALK, INK, ramp } from './look';
 
 export type HoopPartName = 'stanchion' | 'board' | 'rimBack' | 'rimFront';

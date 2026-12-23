@@ -2,7 +2,7 @@
 // player shows: his action, the frame of it, which way he is turned, whether his feet
 // are moving and whether the ball is in his hands. The scene chooses it (anim.ts), the
 // store keys on it and the pose is built from it.
-import type { HoopsAnim } from '../players';
+export type HoopsAnim = 'idle' | 'defend' | 'run' | 'dribble' | 'hold' | 'pass' | 'jumpShot' | 'layup' | 'dunk' | 'rebound' | 'contest' | 'steal' | 'celebrate';
 
 /** Toward the camera (three-quarter), in profile, and away from it (three-quarter). */
 export type View = 'front' | 'side' | 'back';

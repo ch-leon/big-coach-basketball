@@ -97,8 +97,8 @@ export interface HoopsLayout {
 }
 
 export const MIN_TEXT_PX = 12;
-/** A standing player, art px from soles to crown (art/players.ts paints to it), and half the room a body takes sideways. */
-export const FIGURE_ART_PX = 28;
+/** A standing player, art px from soles to crown (guards a little under, centres a little over: art/hooper/), and half the room a body takes sideways. */
+export const FIGURE_ART_PX = 37;
 export const FIGURE_HALF_W = 13;
 
 const BOARD_PORTRAIT = 44;
@@ -170,6 +170,8 @@ export interface Framed {
 const UP_COURT_M = 16;
 /** The ball never comes closer to the window's edge than this share of it, or this many world px. */
 const BALL_ROOM = { share: 0.2, px: 56 } as const;
+/** The ball at a man's chest, world px over the floor. */
+const BALL_UP = 14;
 /** Top of the hoop, metres. */
 const HOOP_TOP_M = 4.2;
 /** World px of air over a head, and of floor under a pair of feet. */
@@ -201,7 +203,7 @@ export function cameraTarget(l: HoopsLayout, s: Framed, out: Point = { x: 0, y: 
   take(pt.x, pt.y, FIGURE_ART_PX + AIR);
   const { w, h } = l.view;
   out.x = within((box.x0 + box.x1) / 2, pt.x, w / 2 - Math.min(BALL_ROOM.px, w * BALL_ROOM.share));
-  out.y = within((box.y0 + box.y1) / 2, pt.y - FIGURE_ART_PX / 2, h / 2 - Math.min(BALL_ROOM.px, h * BALL_ROOM.share));
+  out.y = within((box.y0 + box.y1) / 2, pt.y - BALL_UP, h / 2 - Math.min(BALL_ROOM.px, h * BALL_ROOM.share));
   return out;
 }
 
