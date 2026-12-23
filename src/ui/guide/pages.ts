@@ -237,7 +237,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Morale',
-        text: 'Wins lift it (+4), losses drop it (−4), and it drifts back toward 50. A player paid under the market for his rating, or with 8 weeks or fewer on his deal, loses a point a week; a Canteen or Coach’s Office adds one.',
+        text: 'Wins lift it (+4), losses drop it (−4), and it drifts back toward 50. A player paid under the market for his rating, or with 8 weeks or fewer on his deal, loses a point a week; a Canteen or Coach’s Office adds one. In a match a happy player has surer hands and a sharper head, and a cranky one drops it and gets caught ball-watching. His speed and strength never change. Card Week matches leave morale out.',
       },
       {
         heading: 'Contracts',

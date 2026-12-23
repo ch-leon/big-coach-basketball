@@ -91,9 +91,9 @@ function toRosterEntry(p: Player): RosterEntry {
 
 /**
  * Build a TeamSheet from a squad. Excludes injured, suspended and away players,
- * uses the best ON_FIELD by overall rating, and applies a morale modifier. If
- * fewer than ON_FIELD fit players are available, uses all fit players; throws
- * if zero.
+ * and uses the best ON_FIELD by overall rating. If fewer than ON_FIELD fit
+ * players are available, uses all fit players; throws if zero. Morale is not
+ * read here: matchday writes it beside the stats (morale.ts).
  *
  * With a `selection` (the coach's lineup resolved for the day, #69) the roster
  * is his nine in slot order: each man plays the slot's position, at the stats
@@ -144,14 +144,11 @@ export function teamSheetFromSquad(
   const kickerPool = kickers.length > 0 ? kickers : best;
   const kicking = clampStat(Math.round(Math.max(...kickerPool.map((p) => p.stats.kicking))));
 
-  const meanMorale = mean(best.map((p) => p.morale));
-  const moraleMod = 1 + ((meanMorale - 50) / 50) * 0.1;
-
   return {
     clubId,
     name,
-    attack: clampStat(Math.round(attackRaw * moraleMod)),
-    defense: clampStat(Math.round(defenseRaw * moraleMod)),
+    attack: clampStat(Math.round(attackRaw)),
+    defense: clampStat(Math.round(defenseRaw)),
     kicking,
     fitness,
     colors,

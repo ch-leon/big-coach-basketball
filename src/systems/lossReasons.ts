@@ -12,6 +12,7 @@ import type { MatchEvent, MatchResult, TeamSheet } from '../sim/events';
 import { expectedCounterSwing, COUNTER_MATRIX } from '../match/view/counterRead';
 import { DEFAULT_TACTICS, PRESET_LABEL, isAttackPreset, isDefencePreset } from '../match/league/presets';
 import { BENCH } from '../match/league/bench';
+import { MORALE } from '../config';
 import { FACILITY_CATALOG } from '../data/facility';
 import { LINEUP_SLOTS, playerFit } from './lineup';
 import { squadStrength } from './rivals';
@@ -44,6 +45,8 @@ export const LEAGUE_GAP = 3;
 export const TRAINING_LEVELS_PAR = 2;
 /** Goal-kicking: their kicked goals over ours by this many points. */
 export const KICK_POINTS_GAP = 4;
+/** Flat: the nine's average morale at kick-off this many points under neutral. */
+export const FLAT_MORALE_GAP = 10;
 /** Reasons the report shows at most, and at least. */
 export const MAX_REASONS = 3;
 export const MIN_REASONS = 2;
@@ -171,6 +174,19 @@ export function trainingLevels(state: Pick<GameState, 'facilities'>): number {
   return state.facilities.reduce((n, f) => n + (FACILITY_CATALOG[f.defId]?.training ? f.level : 0), 0);
 }
 
+/** The nine ran out flat (morale.ts): their heads cost them Handling and Footy IQ. */
+function flat(us: TeamSheet, state: ClubState): Scored | null {
+  const nine = us.roster ?? [];
+  if (nine.length === 0) return null;
+  const morale = Math.round(nine.reduce((n, r) => n + (r.morale ?? MORALE.NEUTRAL), 0) / nine.length);
+  const short = MORALE.NEUTRAL - morale;
+  // Never a nearest miss: a side a point or two under neutral played like itself.
+  if (short < FLAT_MORALE_GAP) return null;
+  const canteen = state.facilities.reduce((n, f) => (f.defId === 'canteen' ? Math.max(n, f.level) : n), 0);
+  return { score: short / FLAT_MORALE_GAP, text: `Heads weren’t in it: your nine ran out on ${morale} morale`,
+    ...(canteen < 3 ? { screen: 'build', cta: canteen ? 'Upgrade the Canteen' : 'Build a Canteen' } : { screen: 'lineup', cta: 'Pick happier heads' }) };
+}
+
 function behindTheLeague(state: ClubState): Scored {
   const rivals = state.league.clubs.filter((c) => c.id !== state.clubId);
   const league = rivals.length ? Math.round(rivals.reduce((n, c) => n + c.strength, 0) / rivals.length) : 0;
@@ -227,8 +243,10 @@ export function lossReasons(
   const us = s.mine === 0 ? sheets.home : sheets.away;
   const them = s.mine === 0 ? sheets.away : sheets.home;
   const counter = outschemed(result, us, them, s.mine);
+  const mood = flat(us, state);
   const all: Scored[] = [
     ...(counter ? [counter] : []),
+    ...(mood ? [mood] : []),
     outgunned(us, them),
     sloppy(result, s.mine, s.theirs),
     outOfLegs(result, us, them),

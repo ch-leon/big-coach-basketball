@@ -11,6 +11,7 @@ import { isAttackPreset, isDefencePreset, type TeamTactics } from '../league/pre
 import { isLegs, type Legs } from '../league/fatigue';
 import { DEFAULT_ROTATION, isRotation, type Rotation } from '../league/bench';
 import type { WeatherKind } from '../../sim/events';
+import { MORALE } from '../../config';
 import type { CallInput, CoachCall } from '../league/calls';
 import { SPECIALS_BY_ID, type SpecialId } from '../../data/specials';
 import { MATCH_PREVIEW, PreviewWatchClock } from '../preview';
@@ -21,6 +22,10 @@ export interface LabTactics {
   home: Partial<TeamTactics>;
   away: Partial<TeamTactics>;
 }
+
+/** Per-side morale for the lab (`hmor=30`, `amor=70`), every man the same; a missing side is neutral. */
+export interface LabMorale { home?: number; away?: number }
+export const isLabMorale = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 100;
 const NO_TACTICS: LabTactics = { home: {}, away: {} };
 
 export interface LabParams extends RunPoint {
@@ -28,6 +33,8 @@ export interface LabParams extends RunPoint {
   traits: TraitMode;
   /** Tactics picker (BAK-208 §5): preset overrides per side. */
   tactics: LabTactics;
+  /** Morale: how each side's heads are (data/morale.ts). */
+  morale?: LabMorale;
   /** Legs (BAK-208 §8): start fresh, as in the last ten minutes, or cooked. */
   legs: Legs;
   /** Bench (BAK-207 2b): how hard both coaches rotate; standard when absent. */
@@ -65,6 +72,7 @@ export function parseLabHash(hash: string, defaults: { home: string; away: strin
   const point = parseRunPoint(sp, defaults);
   const traits: TraitMode = isTraitMode(sp.get('traits')) ? (sp.get('traits') as TraitMode) : 'gen';
   const tactics = parseTactics(sp);
+  const morale = parseMorale(sp);
   const legs: Legs = isLegs(sp.get('legs')) ? (sp.get('legs') as Legs) : 'fresh';
   const bench: Rotation = isRotation(sp.get('bench')) ? (sp.get('bench') as Rotation) : DEFAULT_ROTATION;
   const wx = sp.get('wx');
@@ -83,6 +91,7 @@ export function parseLabHash(hash: string, defaults: { home: string; away: strin
     legs,
     bench,
     weather,
+    ...(morale ? { morale } : {}),
     ...(calls ? { calls } : {}),
     ...(ai ? { ai } : {}),
     ...(final ? { final } : {}),
@@ -104,7 +113,14 @@ function parseTactics(sp: URLSearchParams): LabTactics {
   return { home: side('hatk', 'hdef'), away: side('aatk', 'adef') };
 }
 
-export function labHash(p: Pick<LabParams, 'seed' | 'home' | 'away'> & { tick?: number; traits?: TraitMode; tactics?: LabTactics; legs?: Legs; bench?: Rotation | undefined; weather?: WeatherKind | undefined; calls?: boolean | undefined; ai?: boolean | undefined; final?: boolean | undefined; plays?: boolean | undefined; scrum?: 'corner' | undefined; knobs?: Record<string, number> | undefined }): string {
+function parseMorale(sp: URLSearchParams): LabMorale | undefined {
+  const home = Number(sp.get('hmor'));
+  const away = Number(sp.get('amor'));
+  if (!isLabMorale(home) && !isLabMorale(away)) return undefined;
+  return { ...(isLabMorale(home) ? { home } : {}), ...(isLabMorale(away) ? { away } : {}) };
+}
+
+export function labHash(p: Pick<LabParams, 'seed' | 'home' | 'away'> & { tick?: number; traits?: TraitMode; tactics?: LabTactics; morale?: LabMorale | undefined; legs?: Legs; bench?: Rotation | undefined; weather?: WeatherKind | undefined; calls?: boolean | undefined; ai?: boolean | undefined; final?: boolean | undefined; plays?: boolean | undefined; scrum?: 'corner' | undefined; knobs?: Record<string, number> | undefined }): string {
   const sp = runPointParams(p);
   if (p.traits && p.traits !== 'gen') sp.set('traits', p.traits);
   const t = p.tactics ?? NO_TACTICS;
@@ -112,6 +128,8 @@ export function labHash(p: Pick<LabParams, 'seed' | 'home' | 'away'> & { tick?: 
   if (t.home.defence) sp.set('hdef', t.home.defence);
   if (t.away.attack) sp.set('aatk', t.away.attack);
   if (t.away.defence) sp.set('adef', t.away.defence);
+  if (p.morale?.home && p.morale.home !== MORALE.NEUTRAL) sp.set('hmor', String(p.morale.home));
+  if (p.morale?.away && p.morale.away !== MORALE.NEUTRAL) sp.set('amor', String(p.morale.away));
   if (p.legs && p.legs !== 'fresh') sp.set('legs', p.legs);
   if (p.bench && p.bench !== DEFAULT_ROTATION) sp.set('bench', p.bench);
   if (p.weather && p.weather !== 'clear') sp.set('wx', p.weather);

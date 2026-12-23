@@ -91,6 +91,10 @@ moves (#322).
   The base `injuryRisk` override is optional. The report counts matches in the
   written orientation in which he is injured. Set `compareWith` to a scenario
   with the same sides and seeds, at zero fatigue, for a paired difference.
+- **Morale**: `"morale": 30` puts every man on that side at that morale (1–100; 50, neutral,
+  unless given), as the player's match-day sheet carries it. It moves his Handling and Footy IQ
+  by `morale.swing`. Squad-built sides are neutral too unless you ask. `balance/plans/morale.json`
+  measures what it is worth.
 - **Exact style-fit fixtures** (#465): `"fit": { "expansive": 1.5, "slide": 0.5 }`
   overrides only those cached starting-sheet fits in the headless harness. Values
   must be finite and within 0–1.5; omitted styles keep their derived fit. Playing

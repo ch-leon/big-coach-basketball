@@ -10,9 +10,6 @@ import { matchStage, seasonFormGuide, type FormResult } from '../systems/league'
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { ordinal } from '../utils/ordinal';
 
-/** How long each card holds (ms). The full intro's add up to the build before the band comes in (MUSIC_CUES.runout). */
-export const INTRO_MS = { matchup: 3400, keyMen: 3600, keys: 4800, short: 2600, half: 2600 } as const;
-
 export interface IntroSide { name: string; clubId: string; colors: [string, string]; /** "3rd · 5 wins, 2 losses" */ place: string; form: FormResult[] }
 export interface IntroMan { name: string; surname: string; key: string; position: string; rating: number; trait: string | null }
 export interface IntroView {

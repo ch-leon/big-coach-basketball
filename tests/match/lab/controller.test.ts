@@ -42,6 +42,13 @@ describe('lab hash', () => {
     const code = ctrl.flag('late tackle');
     expect(parseLabHash(`#lab?flag=${encodeURIComponent(code)}`, DEF)).toEqual({ seed: 5, home: 'a', away: 'b', tick: 42, note: 'late tackle', traits: 'gen', tactics: { home: {}, away: {} }, legs: 'fresh', bench: 'standard', weather: 'clear' });
   });
+  it('hmor / amor set a side’s morale and round-trip; neutral stays off the address', () => {
+    const p = parseLabHash('#lab?seed=3&home=a&away=b&hmor=30&amor=bogus', DEF);
+    expect(p.morale).toEqual({ home: 30 });
+    expect(labHash(p)).toContain('hmor=30');
+    expect(parseLabHash(labHash({ seed: 3, home: 'a', away: 'b', morale: { home: 50, away: 70 } }), DEF).morale).toEqual({ away: 70 });
+    expect(parseLabHash('#lab?hmor=101&amor=0', DEF).morale).toBeUndefined();
+  });
   it('final=1 plays the lab match as a final (golden point, N9.4), and round-trips', () => {
     const p = parseLabHash('#lab?seed=3&home=a&away=b&final=1', { home: 'x', away: 'y' });
     expect(p.final).toBe(true);
