@@ -13,7 +13,8 @@
 // more of, and those that ended with no shot. With it the parts add up to the margin exactly.
 //
 // The bench is not one of the parts. Its points are already in them, scored by other men, so
-// it is measured apart (points a minute, over the average bench time) and never added in.
+// it is measured apart (points a minute, over the average bench time), never added in and
+// never one of the three reasons: it has a line of its own.
 //
 // The parts say where the points came from, not what caused them: a steal that ends in a
 // lay-up is a turnover for one side and a fast break for the other.
@@ -23,7 +24,7 @@ import { THREES } from '../totals';
 
 const SIDES = ['home', 'away'] as const;
 export type PartKey = 'twos' | 'threes' | 'breaks' | 'line' | 'turnovers' | 'rebounds' | 'rest';
-/** What can be named as a reason: every part with a name, and the bench. */
+/** What can be put in words: every part with a name, and the bench. */
 export type ReasonKey = Exclude<PartKey, 'rest'> | 'bench';
 
 /** What the split needs of a finished match. */
@@ -157,6 +158,8 @@ export interface Reasons {
   top: Reason[];
   /** The biggest thing that went the loser's way, when the match was not close. */
   against: Reason | null;
+  /** The bench, when one side's did better by enough to say. Its points are in the parts already, so it is never in `top` or `against`. */
+  bench: Reason | null;
   split: Split;
 }
 
@@ -200,20 +203,19 @@ const COUNT = ['No one thing', 'One thing', 'Two things', 'Three things'];
 export function reasons(p: Played, names: Readonly<Record<Side, string>>): Reasons {
   const split = splitMargin(p);
   const { rest: _, ...named } = split.parts;
-  const all = (Object.entries({ ...named, bench: split.bench }) as [ReasonKey, number][])
-    .filter(([, v]) => Math.abs(v) >= WORTH_SAYING)
-    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-    .map(([key, v]): Reason => {
-      const side: Side = v > 0 ? 'home' : 'away';
-      return { key, side, points: Math.abs(v), text: words(key, side, split, names) };
-    });
+  const say = (key: ReasonKey, v: number): Reason[] => {
+    const side: Side = v > 0 ? 'home' : 'away';
+    return Math.abs(v) >= WORTH_SAYING ? [{ key, side, points: Math.abs(v), text: words(key, side, split, names) }] : [];
+  };
+  const all = (Object.entries(named) as [ReasonKey, number][]).flatMap(([k, v]) => say(k, v)).sort((a, b) => b.points - a.points);
+  const bench = say('bench', split.bench)[0] ?? null;
   const { margin } = split;
   if (Math.abs(margin) <= CLOSE) {
     const top = all.slice(0, 3);
     const how = margin === 0 ? 'All square.' : 'It was close: one more shot would have levelled it.';
-    return { verdict: `${how} ${top.length ? 'What mattered most, either way:' : 'Nothing stood out for either side.'}`, close: true, top, against: null, split };
+    return { verdict: `${how} ${top.length ? 'What mattered most, either way:' : 'Nothing stood out for either side.'}`, close: true, top, against: null, bench, split };
   }
   const winner: Side = margin > 0 ? 'home' : 'away';
   const top = all.filter((r) => r.side === winner).slice(0, 3);
-  return { verdict: `${COUNT[top.length]} won it for ${names[winner]}${top.length ? ':' : '.'}`, close: false, top, against: all.find((r) => r.side !== winner) ?? null, split };
+  return { verdict: `${COUNT[top.length]} won it for ${names[winner]}${top.length ? ':' : '.'}`, close: false, top, against: all.find((r) => r.side !== winner) ?? null, bench, split };
 }

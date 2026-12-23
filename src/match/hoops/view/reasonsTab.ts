@@ -37,9 +37,9 @@ export const splitNote = (r: Reasons, names: Names): string =>
   'Everything else is the mix of twos and threes, extra possessions and those with no shot. ' +
   `The bench is a second look at the same points, so it is not in the sum: ${worth(r.split.bench, names)}.`;
 
-/** What a reason was worth, in words. The bench's says there and then that its points are in the other parts too. */
+/** What a reason was worth, in words. The bench's says there and then that its points are counted already. */
 export const worthWords = (x: Reason, close: boolean, names: Names): string =>
-  `Worth about ${Math.round(x.points)} points${close ? ` to ${names[x.side]}` : ''}${x.key === 'bench' ? ', which are in the other parts too' : ''}.`;
+  `Worth about ${Math.round(x.points)} points${close ? ` to ${names[x.side]}` : ''}${x.key === 'bench' ? ', all of them counted in the parts already' : ''}.`;
 
 function draw(r: Reasons, names: Names): HTMLElement {
   const line = (x: Reason, lead = ''): HTMLElement =>
@@ -50,6 +50,7 @@ function draw(r: Reasons, names: Names): HTMLElement {
     el('div', { class: 'hy-verdict', text: r.verdict }),
     el('ol', {}, ...r.top.map((x) => line(x))),
     ...(r.against ? [el('ul', {}, line(r.against, 'Against that, '))] : []),
+    ...(r.bench ? [el('ul', { class: 'hy-bench' }, line(r.bench, 'The same points, by who scored them: '))] : []),
     el('table', {}, ...splitRows(r, names).map(([k, v]) => el('tr', {}, el('th', { text: k, attrs: { scope: 'row' } }), el('td', { text: v })))),
     el('div', { class: 'hy-note', text: splitNote(r, names) }),
   );
@@ -64,6 +65,7 @@ export const reasonsTab: CardTab = {
 .hy li { margin-top: 5px; padding-left: 8px; border-left: 4px solid; }
 .hy .hy-home { border-color: ${SIDE_CSS.home}; }
 .hy .hy-away { border-color: ${SIDE_CSS.away}; }
+.hy .hy-bench { margin-top: 8px; border-top: 1px solid #26304f; }
 .hy b { color: #ffe14d; font-weight: 400; }
 .hy table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .hy th, .hy td { padding: 0 4px; border-top: 1px solid #26304f; font-weight: 400; text-align: left; }

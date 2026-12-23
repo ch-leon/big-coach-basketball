@@ -177,8 +177,8 @@ first counts. Events carry no game clock, so a score sits as far along its quart
 tick does, stoppages included, and the words name the quarter, never a time.
 
 - **Why:** up to three reasons the match was won, in words with the numbers behind them and
-  what each was worth in points; the biggest thing that went the loser's way; then the whole
-  margin split into its parts. Won by three or less it says the match was close, and gives
+  what each was worth in points; the biggest thing that went the loser's way; the bench, on a line of
+  its own; then the whole margin split into its parts. Won by three or less it says the match was close, and gives
   what mattered most either way. Under two points is not a reason.
 
 The split is `splitMargin` in `insight/reasons.ts`. A shot is worth the match's average:
@@ -194,8 +194,8 @@ what both sides scored from the floor over the shots they took.
 
 These add up to the margin exactly. The **bench** is not one of them: its points are already
 in the parts, scored by other men. It is measured on its own (points a minute against the
-other bench, over the average bench time, and not what it let in), it can be named as a
-reason, and the tab says each time that its points are in the other parts too. The parts say where the points came from, not
+other bench, over the average bench time, and not what it let in), it is never one of the
+reasons, and its line on the tab says its points are counted in the parts already. The parts say where the points came from, not
 what caused them: a steal that ends in a lay-up is a turnover for one side and a fast break
 for the other.
 

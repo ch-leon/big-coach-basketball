@@ -74,7 +74,6 @@ describe('one factor pushed by hand', () => {
     ['line', { trips: 8, free: 16, twos: [5, 11] }, /^Red made the free throw line pay: 16\/16, Blue 4\/6\.$/],
     ['turnovers', { turnovers: 0, twos: [10, 20] }, /^Red looked after the ball: 0 lost, Blue 4\.$/],
     ['rebounds', { offReb: 9, twos: [11, 22] }, /^Red got more second goes: 9 offensive rebounds, Blue 3\.$/],
-    ['bench', { benchTwos: [6, 8], twos: [6, 12] }, /^Red's bench scored faster: 12 in 10 minutes between them, Blue's 4 in 10\.$/],
   ];
   for (const [key, push, text] of cases) {
     it(`${key}: named first, for the side that did it, whichever side that is`, () => {
@@ -87,6 +86,20 @@ describe('one factor pushed by hand', () => {
       }
     });
   }
+
+  it('the bench: on its own line for the side whose bench it was, and never among the reasons', () => {
+    const push: Did = { benchTwos: [6, 8], twos: [6, 12] };
+    const red = reasons(played(push, {}), names);
+    expect(red.bench).toMatchObject({ key: 'bench', side: 'home', text: 'Red\'s bench scored faster: 12 in 10 minutes between them, Blue\'s 4 in 10.' });
+    expect(red.bench!.points).toBeCloseTo(8, 9);
+    expect(red.top.map((r) => r.key)).toEqual(['twos']);
+    expect(reasons(played({}, push), names).bench).toMatchObject({ side: 'away' });
+    // The same shots by the starters instead: the same margin and the same reasons, and nothing to say of the bench.
+    const starters = reasons(played({ twos: [10, 16] }, {}), names);
+    expect(starters.split.parts).toEqual(red.split.parts);
+    expect(starters.top).toEqual(red.top);
+    expect(starters.bench).toBeNull();
+  });
 
   it('is worth what the method says: a turnover or a rebound one average shot, a make its points over the same shots', () => {
     const lost = splitMargin(played({ turnovers: 1 }, {}));
@@ -126,7 +139,7 @@ describe('one factor pushed by hand', () => {
 describe('close matches and even ones', () => {
   it('two even sides: all square, and nothing stood out', () => {
     const r = reasons(played({}, {}), names);
-    expect(r).toMatchObject({ close: true, top: [], against: null, verdict: 'All square. Nothing stood out for either side.' });
+    expect(r).toMatchObject({ close: true, top: [], against: null, bench: null, verdict: 'All square. Nothing stood out for either side.' });
     expect(splitRows(r, names).every(([, v]) => v === 'level')).toBe(true);
   });
 
@@ -203,6 +216,12 @@ describe('in played matches', () => {
       const r = reasons(g, names);
       expect(r.close).toBe(Math.abs(r.split.margin) <= 3);
       expect(r.top.length).toBeLessThanOrEqual(3);
+      // Every reason is a part of the margin; the bench is not one.
+      for (const x of [...r.top, ...(r.against ? [r.against] : [])]) {
+        expect(x.key).not.toBe('bench');
+        expect(x.points).toBe(Math.abs(r.split.parts[x.key as PartKey]));
+      }
+      expect(r.bench?.points ?? 0).toBe(Math.abs(r.split.bench) >= 2 ? Math.abs(r.split.bench) : 0);
       r.top.forEach((x, i) => {
         expect(x.points).toBeGreaterThanOrEqual(2);
         expect(x.points).toBeLessThanOrEqual(r.top[i - 1]?.points ?? Infinity);
@@ -229,10 +248,10 @@ describe('in played matches', () => {
 });
 
 describe('the tab', () => {
-  it('says beside the bench that its points are counted elsewhere too, and in a close match whose they were', () => {
+  it('says beside the bench that its points are counted already, and in a close match whose they were', () => {
     const r = { side: 'away' as const, points: 9.6, text: '' };
     expect(worthWords({ ...r, key: 'twos' }, false, names)).toBe('Worth about 10 points.');
-    expect(worthWords({ ...r, key: 'bench' }, true, names)).toBe('Worth about 10 points to Blue, which are in the other parts too.');
+    expect(worthWords({ ...r, key: 'bench' }, true, names)).toBe('Worth about 10 points to Blue, all of them counted in the parts already.');
   });
 
   it('writes who a part helped and by how much', () => {
