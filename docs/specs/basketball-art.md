@@ -196,3 +196,31 @@ Tests: `tests/match/hoops/sound.test.ts`.
 - **New events.** A kind `cues.ts` doesn't know is silent. A stoppage the officials
   whistle (a timeout, say) is added to `WHISTLED` there.
 - It only reads the match: nothing in it reaches the sim or its dice.
+
+## Commentary
+
+Built for [#36](https://github.com/ch-leon/big-coach-basketball/issues/36), under
+`src/match/hoops/words/`, with the strip in `view/ticker.ts`. The words follow
+[tone.md](../hub/tone.md). Tests: `tests/match/hoops/commentary.test.ts`.
+
+| File | What it does |
+| --- | --- |
+| `words/commentaryLines.ts` | The bank: every line, by moment |
+| `words/commentary.ts` | Decides which moment an event is, which line it gets and whether there is time to say it. Its numbers are `CALLS` |
+| `view/ticker.ts` | One row along the foot of the court window; gold for the big ones. The full-time card stops above it |
+
+- **Which moment.** Read off the event, the score and the clock: a basket can be the lead
+  changing hands, a run, one on the horn, one in the last minute, or just a corner three.
+  A dunk is called when the picture shows one (`isDunk` in `anim.ts`).
+- **What gets said.** Each moment has a weight. A line keeps the strip long enough to read,
+  a bigger moment may cut in sooner, and what is still waiting goes stale. From ×2 the
+  strip shows only baskets, steals and bigger.
+- **No repeats.** The lines of a moment are dealt like a shuffled pack. A routine moment that
+  has used its pack says nothing; only a big one deals again.
+- **The same match, the same words**, played, stepped, scrubbed or opened from a Flag. The
+  pack is shuffled from the match seed by its own generator, never the match's dice.
+- **Ready and waiting.** Blocks (`block`), finished lobs (`oop`) and overtime (a quarter past
+  `match.quarters`) have lines that are not reached until the match sends them. A kind the
+  bank doesn't know is passed over.
+- **A new line** has to be true every time its moment comes up, and fit `TICKER_FIT_CHARS`
+  with the longest names.

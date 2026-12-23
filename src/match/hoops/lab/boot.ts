@@ -15,7 +15,7 @@ import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsS
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
 import { FullTimeCard } from '../view/summary';
 import { Scoreboard } from '../view/scoreboard';
-import { Ticker } from '../view/ticker';
+import { Ticker, TICKER_H } from '../view/ticker';
 import { Commentary } from '../words/commentary';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
@@ -83,7 +83,11 @@ export function bootHoopLab(): void {
     const t = (ticker = new Ticker());
     booth.reset();
     history.replaceState(null, '', ctrl.address());
-    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c, t].forEach((x) => x.place(l)) };
+    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => {
+      for (const x of [p, b, t]) x.place(l);
+      // The card stops short of the ticker: the last line is the one to read.
+      c.place({ ...l, court: { ...l.court, h: l.court.h - TICKER_H } });
+    } };
     if (!game) {
       game = new Phaser.Game({
         type: Phaser.AUTO,

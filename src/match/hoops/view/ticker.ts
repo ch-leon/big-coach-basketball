@@ -24,6 +24,9 @@ export function tickerModel(calls: readonly Call[], speed: number): TickerModel 
   return null;
 }
 
+/** The strip's height on one row, CSS px. */
+export const TICKER_H = 30;
+
 const STYLE_ID = 'hoops-ticker-styles';
 
 export class Ticker {
@@ -42,6 +45,8 @@ export class Ticker {
     s.left = `${l.court.x}px`;
     s.width = `${l.court.w}px`;
     s.bottom = `${l.vp.h - l.court.y - l.court.h}px`;
+    // Upright, the longest line only just fits across: the small print's size.
+    s.fontSize = `${l.orientation === 'portrait' ? l.hintPx : l.panelPx}px`;
   }
 
   sync(calls: readonly Call[], speed: number): void {
@@ -65,7 +70,7 @@ function ensureStyles(): void {
   style.id = STYLE_ID;
   style.textContent = `
 .ht-strip {
-  position: fixed; box-sizing: border-box; z-index: 31; pointer-events: none; padding: 5px 10px; min-height: 28px;
+  position: fixed; box-sizing: border-box; z-index: 31; pointer-events: none; padding: 5px 6px; min-height: ${TICKER_H}px;
   background: rgba(13, 18, 34, 0.88); color: #fff; font: 600 13px/18px sans-serif; text-align: center; border-top: 2px solid #2c3a66;
 }
 .ht-strip[hidden] { display: none; }
