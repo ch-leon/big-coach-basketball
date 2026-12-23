@@ -43,8 +43,9 @@ semi stands: Play Week stops, and the title offers a free replay with the same c
 and a fresh match, or to leave it there and take Mick's call. There is no offer
 between the weeks. A first-time coach can still claim a Local club after replaying
 a semi or leaving a loss there; an owner's or repeat player's replay cannot.
-Whether a semi-final loser should reach the licence is **open** and settled with
-the endings in slice 3.
+A semi-final loser can go on to the Local licence, with the replay offered first
+(agreed 23 December 2026): close to half of first attempts would otherwise stop
+short of it.
 
 **Prompts.** One line at a time above the dock points at Squad, then Matchday, then
 Play Week. It never blocks a screen.
