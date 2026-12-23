@@ -1,0 +1,115 @@
+name: Fork full suite
+
+# Every test file, inherited and basketball, split across parallel runners, so nobody has
+# to run the whole suite (`npx vitest run`) on their own machine before a merge.
+# `fork check` (fork-ci.yml) stays the quick answer: typechecks, build, basketball tests.
+#
+# The slow files are named, each in one part, and the rest are split by vitest's --shard.
+# `full suite` is the verdict. It reads what each part ran and fails unless every test file
+# in the repository ran exactly once, so a file can be moved between parts without fear.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-full-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Every file named in the matrix below; the numbered shards leave these out.
+  NAMED: >-
+    tests/qa/corpus.test.ts
+    tests/qa/soak.test.ts
+    tests/match/balance/edgeRace.sample.test.ts
+    tests/match/hoops/bench.test.ts
+    tests/match/hoops/m3.test.ts
+
+jobs:
+  tests:
+    name: tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: soak, files: tests/qa/soak.test.ts tests/match/hoops/m3.test.ts }
+          - { part: corpus, files: tests/qa/corpus.test.ts tests/match/hoops/bench.test.ts }
+          - { part: edge-race, files: tests/match/balance/edgeRace.sample.test.ts }
+          - { part: 1-of-5, shard: 1/5 }
+          - { part: 2-of-5, shard: 2/5 }
+          - { part: 3-of-5, shard: 3/5 }
+          - { part: 4-of-5, shard: 4/5 }
+          - { part: 5-of-5, shard: 5/5 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tests
+        env:
+          FILES: ${{ matrix.files }}
+          SHARD: ${{ matrix.shard }}
+          REPORT: results/${{ matrix.part }}.json
+          # The edge race runs its four seed ranges side by side: it has the runner to itself.
+          NRL_EDGE_RACE_PARALLEL: ${{ matrix.part == 'edge-race' && '1' || '0' }}
+        run: |
+          if [ -n "$FILES" ]; then
+            read -ra args <<< "$FILES"
+          else
+            args=("--shard=$SHARD")
+            for file in $NAMED; do args+=(--exclude "$file"); done
+          fi
+          npx vitest run "${args[@]}" --reporter=default --reporter=json --outputFile.json="$REPORT"
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-suite-${{ matrix.part }}
+          path: results
+          retention-days: 7
+
+  # The verdict: every part passed, and between them they ran every test file once.
+  verdict:
+    name: full suite
+    needs: tests
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          echo "tests: $TESTS"
+          [ "$TESTS" = success ]
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: full-suite-*
+          path: results
+          merge-multiple: true
+      - name: Every test file ran exactly once
+        run: |
+          # The same files as `include` in vite.config.ts.
+          find tests -name '*.test.ts' | LC_ALL=C sort > expected.txt
+          jq -r --arg root "$GITHUB_WORKSPACE/" '.testResults[].name | ltrimstr($root)' results/*.json | LC_ALL=C sort > ran.txt
+          {
+            echo '| Part | Files | Tests | Passed | Skipped |'
+            echo '| --- | ---: | ---: | ---: | ---: |'
+            for report in results/*.json; do
+              jq -r --arg part "$(basename "$report" .json)" '"| \($part) | \(.testResults | length) | \(.numTotalTests) | \(.numPassedTests) | \(.numPendingTests + .numTodoTests) |"' "$report"
+            done
+            jq -rs '"| **all** | \(map(.testResults | length) | add) | \(map(.numTotalTests) | add) | \(map(.numPassedTests) | add) | \(map(.numPendingTests + .numTodoTests) | add) |"' results/*.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Test files in the repository: $(wc -l < expected.txt)"
+          # < is a file no part ran; > is a file that ran twice.
+          diff expected.txt ran.txt
