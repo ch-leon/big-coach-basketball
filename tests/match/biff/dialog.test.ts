@@ -7,6 +7,7 @@ vi.mock('../../../src/labs/art/chibi/portrait', () => ({ drawBust: () => ({ w: 1
 
 import { showBiff } from '../../../src/match/biff/dialog';
 import { sideSheet } from '../../../src/match/balance/measure';
+import { setHapticsEnabled } from '../../../src/ui/haptics';
 import type { Scuffle } from '../../../src/match/league/scuffle';
 
 /** Finds a child for any selector, and records every text write. */
@@ -49,6 +50,8 @@ function openBiff() {
   vi.stubGlobal('requestAnimationFrame', (fn: typeof next) => { next = fn; return 1; });
   vi.stubGlobal('cancelAnimationFrame', () => { next = undefined; });
   vi.stubGlobal('localStorage', { getItem: () => '1', setItem() {} });
+  const buzzes: unknown[] = [];
+  vi.stubGlobal('navigator', { vibrate: (pattern: unknown) => { buzzes.push(pattern); return true; } });
   vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('document', {
     hidden: false, body: new Node(), documentElement: new Node(),
@@ -65,10 +68,10 @@ function openBiff() {
   };
   run(.5);
   ring.querySelector('[data-hb-start]').onclick!();
-  return { ring, run };
+  return { ring, run, buzzes };
 }
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { setHapticsEnabled(false); vi.unstubAllGlobals(); });
 
 test('the fight writes its text only when it changes', () => {
   const { ring, run } = openBiff();
@@ -82,4 +85,22 @@ test('the fight writes its text only when it changes', () => {
     expect(writes.length).toBeGreaterThan(0);
     expect(writes.filter((text, i) => text === writes[i - 1])).toEqual([]);
   }
+});
+
+test('impacts buzz the phone, never while the fight is paused or with Vibration off', () => {
+  setHapticsEnabled(true);
+  const { ring, run, buzzes } = openBiff();
+  run(1);
+  ring.querySelector('.clock').onclick!();
+  const before = buzzes.length;
+  run(15);
+  expect(buzzes.length).toBe(before);
+  run(.5);
+  ring.querySelector('[data-biff-guide]').onclick!(); // Resume
+  run(12);
+  expect(buzzes.length).toBeGreaterThan(before);
+  setHapticsEnabled(false);
+  const off = openBiff();
+  off.run(12);
+  expect(off.buzzes).toEqual([]);
 });

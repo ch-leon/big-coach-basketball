@@ -1,11 +1,13 @@
 import { AudioEngine, type SfxName } from '../../fx/audio';
 import { drawBust } from '../../labs/art/chibi/portrait';
 import { makeRng } from '../../utils/rng';
+import { haptic } from '../../ui/haptics';
 import { ROTATE_ON_CLASS, showLandscapeDialog } from '../../ui/orientation';
 import { hashString } from '../../art/match/kit';
 import { BIFF_GUIDE_KEY } from '../../core/storageKeys';
 import type { ScuffleWinner } from '../league/scuffle';
 import { attack, blocking, chargeTime, step, type Move } from './fight';
+import { buzzFor } from './buzz';
 import { bout, spark, type Fixture } from './fixture';
 import { pitch } from './pitch';
 import styles from './dialog.css?inline';
@@ -415,6 +417,8 @@ export function showBiff(opts: Options): BiffHandle {
             freeze = strong ? .083 : effect === 'Miss' ? 0 : .045;
             notice(effect === 'Hit' ? (side ? 'Nice!' : 'Ouch!') : effect);
             sound(effect === 'Miss' ? 'whoosh' : strong ? 'tackleBig' : 'tackle');
+            const buzz = buzzFor(fight);
+            if (buzz) haptic(buzz);
             if (!fight.you.charging && chargingSince !== null) releasePunch(true);
           }
           if (fight.result) finish(winner(fight.result));

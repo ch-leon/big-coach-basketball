@@ -1237,6 +1237,7 @@ after he swings. The costs are repeated as plain numbers in `opponent()` and in 
 | `loop()` longest frame | `dialog.ts` | 0.065 s | A slower frame counts as this much, so a hitch can't skip a wind-up. |
 | `loop()` step rate | `dialog.ts` | 60 a second | Longer frames are split so contact isn't skipped. |
 | `loop()` ending | `dialog.ts` | 0.57 s | From the whistle to the result. |
+| `VIBRATE_PATTERNS` | `src/ui/haptics.ts` | block 12 ms, hit 24, hurt 20+20, big hit 55, big hurt 50+50, knockdown 70+130 | The phone buzz for each impact, picked by `src/match/biff/buzz.ts`. Longer feels harder. |
 | `notice()` | `dialog.ts` | 0.36 s, "Biff!" 0.42 s, "Catch breath" 0.3 s, "Counter!" 0.28 s | How long a call stays up. |
 | `attack()` `charged` | `fight.ts` | 0.2 s | A heavy held longer than this swings from the loaded pose. Looks only. |
 | `drag()` | `dialog.ts` | full lean at 0.33 of the pad's width, tug at 0.81 of that | Drag distances. Lower the second for easier tugs and more accidental ones. |
