@@ -180,13 +180,14 @@ Tests: `tests/match/hoops/sound.test.ts`.
 | Whistle | A dead-ball turnover and the start of a quarter. A steal is played on |
 | Shot-clock buzzer | A shot-clock turnover, then the whistle |
 | Horn | The game clock reaches nothing, even with a shot still in the air |
-| Crowd | A murmur; up for a basket (more for the home side, a three or a fast break) and a steal; rising through the last 45 seconds of a match within five points; the winner's roar at full time |
+| Crowd | A murmur; up for a basket (more for the home side, a three or a fast break) and a steal; a little for a shot in the air; rising through the last 45 seconds of a match within five points; the winner's roar at full time |
 
 - **Heard with the picture.** The dribble, the hands and the shoes are read from the
   scene's own `Stage`, and an event sounds when the time on screen reaches its tick, not
   when the sim steps to it.
 - **Silence.** A pause, a step, a seek, a scrub or another browser tab stops everything
-  within a tenth of a second. Nothing passed over is played late.
+  within a tenth of a second, and so does the Flag prompt. What a seek passes over is
+  never played.
 - **Speed.** Sounds keep their own length and pitch at any speed. Each has a shortest gap
   before it may repeat, in real time. From ×2 the squeaks and passes go, and at ×4 the
   catches and drops too.

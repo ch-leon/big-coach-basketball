@@ -46,6 +46,7 @@ export function bootHoopLab(): void {
       sound.setMuted(!sound.muted);
       writeMuted(sound.muted);
     },
+    hush: (): void => sound.hush(),
   };
 
   const start = (asked: HoopLabParams): void => {

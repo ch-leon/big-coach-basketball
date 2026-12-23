@@ -144,7 +144,7 @@ export function cuesBetween(was: Heard, now: Heard, history: readonly HoopsEvent
     const e = history[k]!;
     if (e.tick > now.time) break;
     if (e.kind === 'steal') stolen = true;
-    eventCues(e, now, history, add);
+    eventCues(e, was, now, history, add);
   }
 
   // The horn goes when the time does, not when a shot in the air has come down.
@@ -169,12 +169,16 @@ export function cuesBetween(was: Heard, now: Heard, history: readonly HoopsEvent
 
 type Add = (name: SoundName, gain?: number, delay?: number) => void;
 
-function eventCues(e: HoopsEvent, now: Heard, history: readonly HoopsEvent[], add: Add): void {
+function eventCues(e: HoopsEvent, was: Heard, now: Heard, history: readonly HoopsEvent[], add: Add): void {
   if (WHISTLED.has(e.kind)) return add('whistle');
   switch (e.kind) {
     case 'make':
       // Slammed, or off the glass from close in, or nothing but net.
-      if (e.zone === 'rim') add(e.player !== undefined && now.feet[e.player]?.anim === 'dunk' ? 'dunk' : 'board', e.fast ? 1 : 0.7);
+      // (Full time puts everyone in his last pose at once, so a dunk at the horn is seen on the frame before.)
+      if (e.zone === 'rim') {
+        const i = e.player ?? -1;
+        add(now.feet[i]?.anim === 'dunk' || was.feet[i]?.anim === 'dunk' ? 'dunk' : 'board', e.fast ? 1 : 0.7);
+      }
       return add('net', e.points === 3 ? 1 : 0.85);
     case 'miss':
       if (e.zone === 'rim' || e.zone === 'heave') add('board');

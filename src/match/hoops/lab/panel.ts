@@ -12,7 +12,7 @@ import type { HoopsLayout } from '../view/layout';
 export interface HoopLabPanelHooks {
   restart(params: HoopLabParams): void;
   notify(text: string): void;
-  sound: { readonly muted: boolean; toggle(): void };
+  sound: { readonly muted: boolean; toggle(): void; hush(): void };
 }
 
 const STYLE_ID = 'hoops-lab-styles';
@@ -86,6 +86,8 @@ export class HoopLabPanel {
     }, { class: 'hl-btn' });
     again.title = 'Restart this match from the tip';
     const flag = button('⚑ Flag', () => {
+      // The prompt stops the page, and with it whatever would tell the crowd to stop.
+      hooks.sound.hush();
       const note = window.prompt('What did you see? (one line)', '') ?? '';
       const code = ctrl.flag(note);
       void copyText(code).then((ok) => hooks.notify(ok ? `Flag copied: ${code.slice(0, 28)}…` : `Flag: ${code}`));

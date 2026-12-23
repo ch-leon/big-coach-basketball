@@ -33,6 +33,8 @@ class Lab {
   readonly booth: SoundBooth;
   readonly sounds: Sounded[] = [];
   readonly crowd: number[] = [];
+  /** The time on screen, ticks, at each of those. */
+  readonly crowdAt: number[] = [];
   hushes = 0;
   /** Making a sound of any kind since the last hush. */
   on = false;
@@ -51,6 +53,7 @@ class Lab {
       crowd: (level) => {
         this.on = true;
         this.crowd.push(level);
+        this.crowdAt.push(this.now());
       },
       hush: () => {
         this.on = false;
@@ -173,6 +176,41 @@ describe('a whole match', () => {
     }
   });
 
+  it('lifts the crowd as a basket is seen, and lets it settle', () => {
+    for (const lab of labs) {
+      const level = (from: number, to: number): number[] => lab.crowd.filter((_, i) => lab.crowdAt[i]! >= from && lab.crowdAt[i]! < to);
+      const makes = lab.events('make').filter((e) => e.tick + 5 < lab.ctrl.tick);
+      expect(makes.length).toBeGreaterThan(10);
+      for (const e of makes) {
+        const before = level(e.tick - 1, e.tick);
+        const after = level(e.tick, e.tick + 2);
+        expect(Math.max(...after) - Math.max(...before)).toBeGreaterThan(0.15);
+      }
+      // Between baskets it is back to a murmur, most of the time.
+      const early = level(0, 4000);
+      expect(early.filter((v) => v < SOUND.crowd.calm + 0.1).length / early.length).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('lets a basket fall through the net to the floor', () => {
+    for (const lab of labs) {
+      const drops = lab.named('land');
+      expect(drops.length).toBeGreaterThan(5);
+      for (const s of drops) expect(s.ball).toBe('loose');
+    }
+  });
+
+  it('slams for a dunk that ends the match', () => {
+    const lab = new Lab('#hooplab?seed=328&tick=10200').playOut();
+    const last = lab.events('make').filter((e) => e.tick === lab.ctrl.tick);
+    expect(last).toHaveLength(1);
+    const { sounds } = lab;
+    const end = sounds.filter((s) => s.time === lab.ctrl.tick).map((s) => s.name);
+    expect(end).toContain('dunk');
+    expect(end).toContain('net');
+    expect(end).not.toContain('board');
+  });
+
   it('is caught by whoever is passed it, and squeaks now and then', () => {
     for (const lab of labs) {
       expect(lab.named('catch').length).toBeGreaterThan(lab.events('pass', (e) => !e.detail).length);
@@ -288,13 +326,14 @@ describe('silence', () => {
 
 describe('the decision, by itself', () => {
   /** Two frames a tick apart, with `event` due on the second. */
-  const due = (event: Omit<Partial<HoopsEvent>, 'kind'> & { kind: string }, also: HoopsEvent[] = []): string[] => {
+  const cues = (event: Omit<Partial<HoopsEvent>, 'kind'> & { kind: string }, also: HoopsEvent[] = []): Cue[] => {
     const lab = new Lab('#hooplab?seed=1&tick=300').frames(1);
     const r = lab.ctrl.runner;
     const now = hear({ prev: r.prev, cur: r.cur, stage: lab.stage }, null);
     const was: Heard = { ...now, time: now.time - 1 };
-    return cuesBetween(was, now, [{ tick: 300, side: 'home', text: '', ...event } as unknown as HoopsEvent, ...also]).map((c) => c.name);
+    return cuesBetween(was, now, [{ tick: 300, side: 'home', text: '', ...event } as unknown as HoopsEvent, ...also]);
   };
+  const due = (...of: Parameters<typeof cues>): string[] => cues(...of).map((c) => c.name);
 
   it('is silent for an event it does not know', () => {
     expect(due({ kind: 'foul', detail: 'shooting', player: 99 })).toEqual([]);
@@ -304,6 +343,8 @@ describe('the decision, by itself', () => {
 
   it('buzzes and then whistles when the shot clock runs out', () => {
     expect(due({ kind: 'turnover', detail: 'shot-clock' })).toEqual(['shotBuzzer', 'whistle']);
+    const [horn, whistle] = cues({ kind: 'turnover', detail: 'shot-clock' });
+    expect(whistle!.delay - horn!.delay).toBeGreaterThan(0.2);
     expect(due({ kind: 'turnover', detail: 'a-new-kind' })).toEqual(['whistle']);
     expect(due({ kind: 'turnover', detail: 'stripped' }, [{ tick: 300, kind: 'steal', side: 'away', text: '' }])).toEqual(['slap']);
   });
