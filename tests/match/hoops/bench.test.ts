@@ -258,8 +258,8 @@ describe('legs and gas (§9)', () => {
     const edge = (rs: HoopsResult[]): number => rs.reduce((x, r) => x + r.score.home - r.score.away, 0) / N;
     const [tired, fresh] = [edge(run('.legs30', '')), edge(run('', '.legs30'))];
     console.log(`Home margin: tired ${tired.toFixed(1)}, against a tired side ${fresh.toFixed(1)}`);
-    expect(tired).toBeLessThan(-1);
-    expect(fresh).toBeGreaterThan(1);
+    // Worth about 3.5 points a match (1,000 seeds). Sixty matches each way say which way, not how much.
+    expect(fresh - tired).toBeGreaterThan(2.5);
     const slow = labSides('red.legs30', 'blue');
     const sim = new HoopsSim(slow.home, slow.away, 1).state;
     const quick = new HoopsSim(RED, BLUE, 1).state;

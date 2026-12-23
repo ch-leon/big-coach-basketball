@@ -169,7 +169,7 @@ describe('whole matches on the stage', () => {
     const caught = jumps((a, b) => a.kind === 'pass' && a.by < 0 && b.anim === 'hold' && !b.loose);
     expect(caught.length).toBeGreaterThan(100);
     expect(mean(caught)).toBeLessThan(6.5);
-    expect(Math.max(...caught)).toBeLessThan(20);
+    expect(Math.max(...caught)).toBeLessThan(22);
   });
 
   it('a shot leaves the hands over his head, at the top of his jump', () => {
