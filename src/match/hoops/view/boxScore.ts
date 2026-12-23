@@ -99,6 +99,7 @@ export const boxScoreTab: CardTab = {
   css: `
 .hx-box { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; margin-bottom: 6px; }
 .hx-box th, .hx-box td { padding: 1px 2px; text-align: right; white-space: nowrap; font-weight: 400; }
+.hx-box tr > :nth-child(4), .hx-box tr > :nth-child(5), .hx-box tr > :nth-child(6) { padding-left: 6px; }
 .hx-box th:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .hx-box thead th { position: sticky; top: 0; background: #1a2340; color: #c9d1ea; }
 .hx-box thead th:first-child { color: #fff; font-weight: 700; padding-left: 6px; }

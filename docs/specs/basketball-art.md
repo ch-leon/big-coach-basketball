@@ -155,6 +155,27 @@ The panel's buttons are at least 40 px (36 px on its side), the play, step, rest
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
 
+## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`)
+
+At the end of a match a card lies over the court window: who won, the player of the match,
+and a row of tabs. Close puts it away, and so does scrubbing back.
+
+- **Teams:** the score by quarter and the two sides' totals beside each other.
+- **Players:** the box score, a line for each of the twenty and a total for each side:
+  minutes, points, shots, threes, free throws, rebounds, assists, steals, turnovers, fouls.
+  The head of each table stays put as its rows scroll. There is no column for blocks until
+  the match has them.
+
+The player of the match is chosen by the rule in the match spec's
+[§13](basketball-live-match.md#13-contract-with-the-club-shell) (`playerOfMatch` in `totals.ts`).
+
+A tab is a `CardTab`: a short label, a `draw` that is given the finished match (`FullTime`:
+the last snapshot, the events, both sides' totals, the player lines and the player of the
+match) and the room it has, and its own styles. To add one, write it in its own file and
+put it in `TABS` in `summary.ts`; the row has room for six on a phone upright. `draw` runs
+again when the phone is turned. When a tab is longer than the card, an arrow at the foot
+says there is more below.
+
 ## Sound
 
 Built for [#9](https://github.com/ch-leon/big-coach-basketball/issues/9), under

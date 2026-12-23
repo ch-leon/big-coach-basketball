@@ -95,8 +95,8 @@ const STYLE_ID = 'hoops-summary-styles';
 /** The card's own padding, each side, and the widest it gets, CSS px. */
 const PAD = 8;
 const WIDEST = 440;
-/** What the result, the player of the match and the tabs take above the open tab, about. */
-const HEAD_PX = 118;
+/** What the card takes round the open tab: the result, the player of the match and the tabs, a line each. */
+const HEAD_PX = 114;
 
 export class FullTimeCard {
   private readonly title = el('div', { class: 'hs-title' });
@@ -119,6 +119,7 @@ export class FullTimeCard {
 
   constructor(private readonly playAgain: () => void) {
     ensureStyles();
+    this.body.addEventListener('scroll', () => this.hint(), { passive: true });
     this.root.hidden = true;
     mount(this.root);
   }
@@ -157,6 +158,13 @@ export class FullTimeCard {
     this.tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(TABS[i] === tab)));
     if (this.ft) this.body.replaceChildren(tab.draw(this.ft, this.room));
     this.body.scrollTop = 0;
+    this.hint();
+  }
+
+  /** A phone hides its scroll bars, so the card says when a tab goes on below. */
+  private hint(): void {
+    const b = this.body;
+    this.root.toggleAttribute('data-more', b.scrollHeight - b.clientHeight - b.scrollTop > 4);
   }
 
   private close(): void {
@@ -182,6 +190,10 @@ function ensureStyles(): void {
 .hs-card[hidden] { display: none; }
 .hs-card > * { flex: 0 0 auto; }
 .hs-card > .hs-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.hs-card[data-more]::after {
+  content: '▼'; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; padding-top: 12px; box-sizing: border-box; pointer-events: none;
+  border-radius: 0 0 10px 10px; background: linear-gradient(transparent, #0d1222 60%); color: #ffe14d; font-size: 10px; line-height: 1; text-align: center;
+}
 .hs-head { display: flex; align-items: center; gap: 6px; }
 .hs-title { flex: 1; min-width: 0; font-size: 1.25em; font-weight: 700; }
 .hs-best { color: #ffe14d; }
@@ -189,6 +201,7 @@ function ensureStyles(): void {
 .hs-tabs .hl-btn { flex: 1 1 0; min-width: 0; padding: 2px; }
 .hs-card .hl-btn { font: inherit; font-weight: 700; min-height: 36px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .hs-head .hl-btn { padding: 2px 10px; }
+.hs-card .hs-tabs .hl-btn { font-size: 12px; text-transform: none; letter-spacing: 0; }
 .hs-card .hl-btn[aria-pressed='true'] { outline: 2px solid #ffe14d; outline-offset: -2px; }${TABS.map((t) => t.css ?? '').join('')}`;
   document.head.appendChild(style);
 }
