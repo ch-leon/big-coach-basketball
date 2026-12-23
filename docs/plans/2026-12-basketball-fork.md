@@ -60,8 +60,7 @@ number to be settled by watching: quarter length (its O1).
 
 - A new repository cloned from this one with its history, keeping this one as a git
   remote. GitHub will not fork a repository into the account that owns it.
-- The inherited deploy workflows are switched off in the fork. It has its own
-  [dev site](../basketball-deployment.md) (added 23 December 2026).
+- The deploy workflows are switched off in the fork until it has its own hosting.
 - All new code goes in `src/match/hoops/`. Nothing that exists is renamed or deleted.
   The one existing file the fork edits is `src/main.ts`, to add the lab's route.
 - `main` here is merged into the fork regularly. With one line of one existing file

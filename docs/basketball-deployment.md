@@ -16,7 +16,9 @@ game, until Stage 2 of the [fork plan](plans/2026-12-basketball-fork.md).
   rugby league sites', even while the save keys are still the inherited ones.
 - **No analytics.** The build gets no token until the fork has its own analytics project.
 - **There is no prod site.** The inherited `deploy-dev.yml`, `deploy-prod.yml` and `pages.yml`
-  stay switched off: the first two name the rugby league projects.
+  stay switched off. **Never switch on the first two:** they publish to the rugby league
+  projects, and the token below covers the whole Cloudflare account, so they would replace
+  that game's dev site, or its live one.
 
 ## Secrets
 
@@ -34,6 +36,6 @@ gh run list --repo ch-leon/big-coach-basketball --workflow fork-deploy-dev.yml -
 ```
 
 A cancelled run is normal: a newer push took over. After a deploy, reload the lab to
-get it. If it still shows the old build, open the address without `#hooplab` once and tap
-Reload on the update bar. To go back, use the Cloudflare dashboard: Workers & Pages >
+get it. If it still shows the old build (that browser has opened a career on this site, so
+the game is stored offline), close every tab of the site and open it again. To go back, use the Cloudflare dashboard: Workers & Pages >
 `big-coach-basketball-dev` > Deployments > an older one > Rollback.
