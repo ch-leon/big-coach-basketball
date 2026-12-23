@@ -8,11 +8,11 @@ import { speedOf } from '../../core/body';
 import { dist, type Vec } from '../../core/vec';
 import { attackDir, distToHoop, hoopOf, otherSide, zoneOf, zonePoints } from '../court';
 import { capReached, quarterOver, timeLeft } from '../clock';
-import { contestOf, shotContest, type ShotSituation, type ShotStyle } from '../contests';
+import { contestOf, scoreChance, shotContest, type ShotSituation, type ShotStyle } from '../contests';
 import { interiorNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
-import { finishRating, heightPoints } from '../sheets';
+import { finishRating } from '../sheets';
 import { defenceOf, emit, onLast, nearest, offenceOf, scoreLine, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { ballPlace } from '../ball';
 import { callFoul } from './foul';
@@ -32,16 +32,27 @@ export function shotStyle(st: HoopsState): ShotStyle {
   return st.caught && st.tick - st.caught.at <= ticks(HOOPS.shot.catchWindow) ? 'catch' : 'set';
 }
 
+/** `q` as the shot contest sees him, `d` m from the shooter. */
+const contesting = (st: HoopsState, q: HoopsPlayer, d: number): NonNullable<ShotSituation['defender']> => ({
+  dist: d,
+  heightCm: q.sheet.heightCm,
+  set: st.tick >= q.flatUntil && speedOf(q.body) < HOOPS.shot.setSpeed,
+  tired: tiredness(q.man.legs),
+  careful: onLast(q),
+  interior: interiorNow(q),
+});
+
 /**
- * Who contests a shot from `at`: the nearest defender, but at the rim the best rim protector
- * of those near enough to contest it (Interior defence and height).
+ * Who contests a shot from `at`: the nearest defender, but at the rim whoever of those near enough
+ * leaves the shooter the least chance. That is the best rim protector, unless another man is all over him.
  */
 export function contesterOf(st: HoopsState, p: HoopsPlayer, at: Vec): { p: HoopsPlayer; d: number } | null {
   const near = nearest(defenceOf(st), at);
   if (!near || near.d > HOOPS.shot.near || zoneOf(at, attackDir(p.side)) !== 'rim') return near;
-  const worth = (q: HoopsPlayer): number => interiorNow(q) + heightPoints(q.sheet.heightCm);
+  const skill = finishRating(p.sheet.stats);
+  const left = (q: HoopsPlayer): number => scoreChance({ zone: 'rim', skill, heightCm: p.sheet.heightCm, defender: contesting(st, q, dist(q.body.pos, at)), style: 'set', late: false });
   const there = defenceOf(st).filter((q) => st.tick >= q.flatUntil && dist(q.body.pos, at) <= HOOPS.shot.near);
-  const best = there.reduce((a, b) => (worth(b) > worth(a) ? b : a), near.p);
+  const best = there.reduce((a, b) => (left(b) < left(a) ? b : a), near.p);
   return { p: best, d: dist(best.body.pos, at) };
 }
 
@@ -54,7 +65,7 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,
     heightCm: p.sheet.heightCm,
-    defender: near ? { dist: near.d, heightCm: near.p.sheet.heightCm, set: st.tick >= near.p.flatUntil && speedOf(near.p.body) < HOOPS.shot.setSpeed, tired: tiredness(near.p.man.legs), careful: onLast(near.p), interior: interiorNow(near.p) } : null,
+    defender: near ? contesting(st, near.p, near.d) : null,
     style,
     late,
     tired: tiredness(p.man.legs),

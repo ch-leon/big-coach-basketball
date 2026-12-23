@@ -61,7 +61,7 @@ describe('blocks in the match (§5.7)', () => {
 });
 
 describe('who contests at the rim', () => {
-  it('the best rim protector in reach, not the nearest man; away from it, the nearest', () => {
+  it('the man in reach who leaves him least, not the nearest; away from it, the nearest', () => {
     const sim = new HoopsSim(home, away, 3);
     const st = sim.state;
     const shooter = st.players.find((p) => p.side === st.offence)!;
@@ -69,11 +69,15 @@ describe('who contests at the rim', () => {
     const hoop = { x: attackDir(shooter.side) > 0 ? HOOPS.court.length - HOOPS.court.hoopIn : HOOPS.court.hoopIn, y: HOOPS.court.width / 2 };
     const put = (at: { x: number; y: number }): void => {
       for (const p of st.players) p.body.pos = { x: HOOPS.court.length / 2, y: 1 };
-      small!.body.pos = { x: at.x, y: at.y + 1 };
+      small!.body.pos = { x: at.x, y: at.y + 1.2 };
       big!.body.pos = { x: at.x, y: at.y - 1.6 };
     };
     put(hoop);
     expect(contesterOf(st, shooter, hoop)!.p.id).toBe(big!.id);
+    // But not from two metres off with somebody else all over the shooter.
+    small!.body.pos = { x: hoop.x, y: hoop.y + 0.8 };
+    small!.body.vel = { x: 0, y: 0 };
+    expect(contesterOf(st, shooter, hoop)!.p.id).toBe(small!.id);
     const out = { x: hoop.x - 6 * attackDir(shooter.side), y: hoop.y };
     expect(distToHoop(out, attackDir(shooter.side))).toBeCloseTo(6, 6);
     put(out);

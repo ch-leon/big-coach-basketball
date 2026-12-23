@@ -320,7 +320,8 @@ and M3 played them all but the block, which came with rim protection.
 
 ## Rim protection and blocks (§5.7)
 
-At the rim the man who contests is the best rim protector within `shot.near`, not the nearest.
+At the rim the man who contests is whoever within `shot.near` leaves the shooter the least chance: the best
+rim protector, unless somebody else is all over him.
 
 | Knob | Value | Effect |
 |---|---|---|
