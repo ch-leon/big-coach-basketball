@@ -44,7 +44,7 @@ and a fresh match, or to leave it there and take Mick's call. There is no offer
 between the weeks. A first-time coach can still claim a Local club after replaying
 a semi or leaving a loss there; an owner's or repeat player's replay cannot.
 A semi-final loser can go on to the Local licence, with the replay offered first
-(agreed 23 December 2026): close to half of first attempts would otherwise stop
+(agreed 23 December 2026): about a third of first attempts would otherwise stop
 short of it.
 
 **The endings.** Three beats, the same for a saved five-day week. The verdict comes
@@ -63,8 +63,9 @@ the tongs") is waiting in the inbox when the coach walks in. It is the ordinary
 [club decision](club-decisions.md) with its ordinary effects: a snag for 60
 supporters, or the radio for 7 squad morale and a 20% risk to board patience. No
 answer by the semi takes the snag. It resolves once and cannot trail into the final.
-No other card is drawn in the trial. Morale does not change a match until
-[#1756](https://github.com/ch-leon/nrl-sim/issues/1756) lands, so no text says it does.
+No other card is drawn in the trial. Since [#1756](https://github.com/ch-leon/nrl-sim/issues/1756)
+morale moves Handling and Footy IQ on match day, so the radio's 7 points carry into
+the semi. See the difficulty note below for how little that shifts results.
 
 **BIFF.** In the semi only, the match record's `certain` rule drops the dice. After
 40 match seconds the first high shot or big hit goes up, and after half-time a gang
@@ -72,13 +73,13 @@ tackle counts too. The other limits stay: one a match, bins, sirens, advantage a
 fight, Skip, the bins, the penalty and the winner's lift are the career ones, so it
 can swing momentum but never sets the result. A page closed mid-fight meets the same fight again. Once
 there is a verdict, no reload offers another. The final and every career keep the
-ordinary odds. In 180 simulated semis on 23 December 2026, 176 had a BIFF, and 104
-were won (58%).
+ordinary odds. In 408 simulated attempts on 23 December 2026, 401 semis had a BIFF.
 
-**Difficulty on 23 December 2026.** Before BIFF was added, with the squad as it
-comes and the AI coach making the calls, 60 attempts won 33 semis and 16 of those 33 finals. This is a
-small sample, and [#1756](https://github.com/ch-leon/nrl-sim/issues/1756) (morale on
-match day) would change it, so no test pins a seed or a score.
+**Difficulty on 23 December 2026.** With morale on match day in, the squad as it comes
+and the AI coach making the calls, 408 attempts won 262 semis (64%) and 124 of those
+262 finals (47%). Half the attempts had the radio's 7 morale: 130 of 204 semis won,
+against 132 of 204 without it, which is no measurable difference. No test pins a seed
+or a score for the two club weeks.
 
 ## Entry and recovery (#1323)
 
