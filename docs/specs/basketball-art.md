@@ -166,7 +166,7 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
 | `record.ts` | Plays the same seed to the end out of sight and keeps its events, with the clock and score at each |
 | `moments.ts` | Picks the clips from that record: a pure function. Its numbers are `REEL` and `WORTH`; none is a match knob |
 | `watch.ts` | The way of watching: when to cut, and running the match ahead to the next clip |
-| `bar.ts` | The panel's row of buttons, and which clip is on |
+| `bar.ts` | The panel's row of buttons; the Highlights one counts the clips while they play |
 | `measure.ts` | How long the reels take, over many seeds |
 
 - **What is picked.** Full time and the last basket from open play always; then, when the
