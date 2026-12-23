@@ -17,7 +17,7 @@ only so a week saved by an older version can still be finished and claimed.
 | --- | --- |
 | 1. The club, the semi, the final, reload and replay | Built |
 | 2. One authored club event with a real effect, and BIFF at a valid moment | Built |
-| 3. The two new endings, Mick's new call, the offer only at career continuation | Open. Until then an attempt ends on the older board verdict and Mick call |
+| 3. The two new endings, Mick's new call, the offer only at career continuation | Built |
 
 **The club.** `finalsCareer.ts` builds an ordinary League career in season 3, Week
 24: the authored Reapers squad, nine buildings and a grandstand, two coaches,
@@ -46,6 +46,14 @@ a semi or leaving a loss there; an owner's or repeat player's replay cannot.
 A semi-final loser can go on to the Local licence, with the replay offered first
 (agreed 23 December 2026): close to half of first attempts would otherwise stop
 short of it.
+
+**The endings.** Three beats, the same for a saved five-day week. The verdict comes
+first: premiers, runners-up or knocked out. Then Big Kev's Discount Caravans buys the
+club and Kev appoints himself coach. After a win the board asks for the car-park remote.
+After a loss Kev shows the board his tipping spreadsheet. Then Mick rings about a
+paddock, nine blokes and one working floodlight, and says what is free. A reload before
+the call returns to the verdict; taking the call and the licence are saved. A replay
+ends at Careers, with no licence.
 
 **Prompts.** One line at a time above the dock points at Squad, then Matchday, then
 Play Week. It never blocks a screen.
@@ -150,7 +158,9 @@ lets the sim settle any decisions left, including the seeded scuffle. A rule
 change restarts Saturday only. A saved score replaces the live record before
 the board speaks, and answering Mick saves the second screen of the ending.
 
-A win earns the cup and a choice to leave. A loss earns a sacking. Neither
+A win earns the cup and a loss doesn't, and Kev takes the job either way (see
+[Two club weeks](#two-club-weeks-1321-20-december-2026)). The Local save still
+records `champion` or `sacked`. Neither
 writes a League result or a game-over flag. Only taking the licence can open
 setup, and a replay always returns to Careers.
 
@@ -170,9 +180,10 @@ and the normal price. Each action writes and verifies the entire slot before
 the UI announces it. The durable receipts are the two instance IDs. Moving
 on or removing a building later cannot award another first day.
 
-On commercial builds every advance waits for ownership. The first offer
-appears after both saves, even if that means recovering on reload. Later
-returns to Careers. Replay opens the isolated prologue. The existing store
+On commercial builds every advance waits for ownership. The offer
+never opens by itself. After both saves the ground shows Play Week 1, on that visit
+or after a reload, and that tap opens it. Not now and Back return to the ground.
+Replay opens the isolated prologue. The existing store
 rules decide which prices, links and tiers to show. A test purchase costs
 nothing. Restore, login and a successful unlock keep the same club in place
 and take the tutorial to Play Week. Only older demos retain the Week 3

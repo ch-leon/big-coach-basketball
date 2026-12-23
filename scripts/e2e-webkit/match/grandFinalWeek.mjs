@@ -262,7 +262,7 @@ export async function runGrandFinalWeek(browser) {
         await snap('09-penalty');
         await gf(option ? 'goal' : 'tap');
       }
-      await visible('[data-nrl-gf-answer]', path === 'skip' ? 90000 : 420000);
+      await visible('[data-nrl-gf-board]', path === 'skip' ? 90000 : 420000);
       assert.equal(await club(), null);
       const result = (await run()).result;
       assert.ok(result);
@@ -282,6 +282,8 @@ export async function runGrandFinalWeek(browser) {
       await snap('10-board');
       await resume();
       assert.deepEqual((await run()).result, result);
+      await gf('board');
+      await snap('10-kev');
       await gf('answer');
       await snap('11-mick');
       // As in openCupEntry.mjs. Both seeds draw the Reapers in Week 7,
@@ -317,6 +319,11 @@ export async function runGrandFinalWeek(browser) {
           assert.deepEqual(await club(), saved);
         }
       }
+      // Nothing is offered until the coach asks to play on, straight away or after a reload.
+      await visible('[data-nrl-local-play-on]');
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      await snap('14-ready');
+      await nrl('local-play-on');
       await visible('[data-nrl-paywall]');
       const waiting = await club();
       assert.equal(waiting.club, 'Toowoomba Bandits');
@@ -331,9 +338,13 @@ export async function runGrandFinalWeek(browser) {
       assert.ok(await later.evaluate(el => {
         const r = el.getBoundingClientRect();
         return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
-      }), 'Later should be visible without a scroll');
+      }), 'Not now should be visible without a scroll');
       await nrl('paywall-later');
+      await visible('[data-nrl-local-play-on]');
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      await nrl('local-exit');
       await nrl('continue-1');
+      await nrl('local-play-on');
       await visible('[data-nrl-paywall]');
       assert.deepEqual(await club(), waiting);
       await nrl('paywall-replay');
@@ -342,6 +353,7 @@ export async function runGrandFinalWeek(browser) {
       assert.equal((await run()).replay, true);
       await loadClub();
       assert.deepEqual(await club(), waiting);
+      await nrl('local-play-on');
       await nrl('paywall-restore');
       await visible('.nrl-paywall-status:not(:empty)');
       assert.deepEqual(await club(), waiting);

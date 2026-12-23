@@ -29,7 +29,7 @@ export function firstReunion(s: GameState, f: Fixture | undefined): Reunion | un
     fixture: f.homeId === s.clubId ? `${s.clubName} vs ${name}` : `${name} vs ${s.clubName}`,
     champion: story.ending === 'champion',
     line: story.ending === 'champion'
-      ? 'Well, Coach. Look who we’ve got. You won them a premiership and walked away. Now let’s give them a game.'
+      ? 'Well, Coach. Look who we’ve got. You won them a premiership. Now let’s give them a game.'
       : 'Well, Coach. Look who we’ve got. Reckon the board that sacked you will be watching this one.',
   };
 }

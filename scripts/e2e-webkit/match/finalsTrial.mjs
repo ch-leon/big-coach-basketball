@@ -151,7 +151,10 @@ export async function playFinalsTrial(browser, url) {
         const { result } = await read(RUN);
         assert.equal(await nrl('gf-result').getAttribute('data-nrl-gf-result'), result.won ? 'champion' : 'sacked');
         assert.deepEqual(await club(), settled);
+        await nrl('gf-board').tap();
+        await snap('11-kev');
         await nrl('gf-answer').tap();
+        await snap('12-mick');
         await nrl('gf-licence').tap();
         await page.locator('[data-nrl-form-1]').waitFor();
       } else {

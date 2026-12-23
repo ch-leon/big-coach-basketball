@@ -54,7 +54,7 @@ export function openTrialOver(): void {
     title: result.semi ? 'Knocked out' : result.won ? 'Premiers!' : 'Runners-up',
     line: result.semi ? `${score}. The result stands. You can play the semi again for free, or call it there.`
       : result.won ? `${score}. The board wants a word before the open-top bus.` : `${score}. The board wants a word. Bring a box for your desk.`,
-    cancel: 'Look around', confirm: result.semi ? 'What’s next ▸' : 'See the board ▸',
+    cancel: 'Look around', confirm: 'What’s next ▸',
     onConfirm: () => bus.emit('ui:openScreen', { id: 'quit' }),
   }).setAttribute('data-nrl-trial-over', result.semi ? 'semi' : 'final');
 }

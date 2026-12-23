@@ -83,11 +83,22 @@ describe('the finals from the title (#1321)', () => {
     await vi.dynamicImportSettled();
     expect(t.root.querySelector('[data-nrl-gf-result]')!.getAttribute('data-nrl-gf-result')).toBe(won ? 'champion' : 'sacked');
     expect(saved().result).toMatchObject({ won, scored: won ? 24 : 0 });
-    t.tap('gf-answer');
-    t.tap('gf-licence');
+    t.tap('gf-board');
+    expect(t.root.textContent).toContain('Big Kev’s Discount Caravans');
+    expect(t.root.textContent).toContain(won ? 'car-park remote' : 'tipping spreadsheet');
+    expect(t.root.textContent).not.toContain(won ? 'tipping spreadsheet' : 'car-park remote');
+    // Closed before the call: the verdict and the board are still there to see.
+    const back = title();
+    if (back.has('[data-nrl-prologue-start]')) back.tap('prologue-start');
+    await vi.dynamicImportSettled();
+    back.tap('gf-board');
+    back.tap('gf-answer');
+    expect(back.root.textContent).toContain('one working floodlight');
+    expect(back.has('.nrl-paywall')).toBe(false);
+    back.tap('gf-licence');
     expect(saved().accepted).toBe(true);
     // Nothing was offered, charged or written to a career slot along the way.
-    expect(t.has('.nrl-paywall')).toBe(false);
+    expect(back.has('.nrl-paywall')).toBe(false);
     expect(storage.getItem(slotKey(1))).toBeNull();
   });
 
@@ -104,6 +115,7 @@ describe('the finals from the title (#1321)', () => {
     await vi.dynamicImportSettled();
     expect(saved().result).toMatchObject({ won: false, semi: true, opponent: 'Toowoomba Thunder' });
     expect(again.has('[data-nrl-gf-result]')).toBe(true);
+    again.tap('gf-board');
     again.tap('gf-answer');
     expect(again.has('[data-nrl-gf-licence]')).toBe(true);
   });

@@ -55,7 +55,7 @@ async function cupWeek(won: boolean) {
   expect(fixture.homeId).toBe(won ? club.clubId : 'rival-reapers');
   const story = firstReunion(getState(), fixture)!;
   expect(story.contest).toContain('Open Cup');
-  expect(story.line).toContain(won ? 'walked away' : 'sacked');
+  expect(story.line).toContain(won ? 'won them a premiership' : 'sacked');
   expect(story.fixture).toContain('Redcliffe Reapers');
   expect(story.fixture).toContain('Bandits');
   expect(inbox.items().filter(item => item.text.includes(story.line))).toHaveLength(1);
