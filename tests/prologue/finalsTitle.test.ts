@@ -5,7 +5,7 @@ import { __resetEntitlementService, getEntitlementService } from '../../src/comm
 import { __setCommercial } from '../../src/commercial/flags';
 import { bus } from '../../src/core/events';
 import { save } from '../../src/core/save';
-import { getState, loadState } from '../../src/core/state';
+import { getState, loadState, SAVE_VERSION } from '../../src/core/state';
 import { careerNamespace, setCareerNamespace } from '../../src/core/storage/local';
 import { FINALS_PREFIX, PROLOGUE_KEY, slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek } from '../../src/core/time';
@@ -133,6 +133,47 @@ describe('the finals from the title (#1321)', () => {
     await vi.waitFor(() => expect(replay.picked.choice?.mode).toBe('finals'));
     setCareerNamespace(null);
     expect(saved()).toMatchObject({ version: 2, replay: true });
+  });
+
+  it('leaves a club from a newer version alone and asks for an update', async () => {
+    await play();
+    const key = FINALS_PREFIX + slotKey(1);
+    const newer = JSON.stringify({ ...JSON.parse(storage.map.get(key)!), version: SAVE_VERSION + 1 });
+    // A page drawn before the newer version saved: its Continue must not replace it either.
+    const stale = title();
+    if (stale.has('[data-nrl-prologue-entry]')) stale.tap('prologue-entry');
+    storage.map.set(key, newer);
+    const before = new Map(storage.map);
+    stale.tap('prologue-start');
+    const fresh = title();
+    if (fresh.has('[data-nrl-prologue-entry]')) fresh.tap('prologue-entry');
+    for (const t of [stale, fresh]) {
+      expect(t.root.querySelector('.gf-error')!.textContent).toContain('Update the game');
+      expect(t.has('[data-nrl-prologue-start]')).toBe(false);
+      expect(t.picked.choice).toBeUndefined();
+    }
+    const run = saved();
+    setCareerNamespace(FINALS_PREFIX);
+    expect(await openFinalsCareer(run)).toMatchObject({ ok: false, message: expect.stringContaining('Update the game') });
+    setCareerNamespace(null);
+    expect(storage.map).toEqual(before);
+  });
+
+  it('says a club is damaged before it starts again, even if it broke after the page was drawn', async () => {
+    await play();
+    const { id } = saved();
+    const t = title();
+    if (t.has('[data-nrl-prologue-entry]')) t.tap('prologue-entry');
+    expect(t.has('[data-nrl-finals-damaged]')).toBe(false);
+    storage.map.set(FINALS_PREFIX + slotKey(1), '{');
+    t.tap('prologue-start');
+    expect(t.root.querySelector('.gf-pitch')!.textContent).toContain('damaged');
+    expect(saved().id).toBe(id);
+    expect(t.picked.choice).toBeUndefined();
+    t.tap('prologue-start');
+    await vi.waitFor(() => expect(t.picked.choice?.mode).toBe('finals'));
+    setCareerNamespace(null);
+    expect(saved().id).not.toBe(id);
   });
 
   it('starts again on a club that cannot be read, and Reset forgets it all but the careers', async () => {
