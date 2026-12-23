@@ -6,6 +6,8 @@ For a new standalone decision, add a Markdown record here with its date, status,
 
 ## Decisions added in the repo
 
+- **23 December 2026 · Approved (Leon).** The [season review](../../../specs/ui-supercooked.md) says in one sentence why the board feels the way it does, with no change to goals, patience, sackings, grants or money. It came from the Living League brief; board-funded grandstands and cap increases from the same brief are left for later. The sentence is read from the season's saved record, not stored, so there is no save change. [#1776](https://github.com/ch-leon/nrl-sim/issues/1776)
+
 - **21 December 2026 · Approved (Leon).** [Independent review when only one provider is available](independent-session-review.md).
 
 - **20 December 2026 · Approved.** The launch demo becomes [two real club weeks](../../../specs/demo-prologue.md#two-club-weeks-1321-20-december-2026), a semi-final and an earned grand final, replacing the five scripted days of 12 December. Results are never forced and nothing is sold between the weeks. Saved five-day weeks still play out. Agreed 23 December: a coach who loses the semi can go on to the Local licence, with the free replay offered first. In 60 simulated attempts 27 lost the semi and would otherwise have stopped there. Also agreed 23 December: the demo's club event is "A fight over the tongs". [#1321](https://github.com/ch-leon/nrl-sim/issues/1321)

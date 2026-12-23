@@ -5,7 +5,7 @@
 import { EXPANSION_COPY } from '../ui/expansionCopy';
 import { bigThreeOf } from '../content/career/bigThree';
 import { coachAddress } from '../ui/coachName';
-import { getState, setState, type GameState, type Objective } from '../core/state';
+import { getState, setState, type GameState, type Objective, type SeasonRecord } from '../core/state';
 import { bus } from '../core/events';
 import { registerSeasonHook } from '../core/time';
 import { hasStructuralCalendar } from './competitionCalendar';
@@ -217,6 +217,44 @@ export function sackingReason(review: Pick<BoardReview, 'objectives'>): string {
   return missed.length > 0
     ? `The board's patience ran out after you failed to: ${missed.join('; ')}.`
     : 'The board has lost patience with your results.';
+}
+
+/**
+ * What a missed goal looked like, as "you …" would finish it. Read from the goal's saved
+ * wording (`objectivesForField` above writes it) and the season's own ladder place, so an
+ * old review says the same thing. Any other wording falls back to the goal itself.
+ */
+function missedGoal(text: string, ladderPosition: number): string {
+  const top = Number(/^Finish in the top (\d+)/.exec(text)?.[1] ?? 0);
+  const short = ladderPosition - top;
+  if (top > 0 && short > 0) {
+    return `finished ${ordinal(ladderPosition)}, ${short} ${short === 1 ? 'place' : 'places'} short of ${top === 1 ? 'top spot' : `the top ${top}`}`;
+  }
+  const rival = /^Finish above (.+?)(?:, our derby rival)?$/.exec(text)?.[1];
+  if (rival) return `ended up below ${rival}`;
+  const facilities = /^Have (\d+) facilities built$/.exec(text)?.[1];
+  if (facilities) return `stopped short of ${facilities} facilities`;
+  return `didn't ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+/**
+ * Why the board feels the way it does, in one sentence for the season review (#1776).
+ * Built only from that season's saved record, so History never reads today's club.
+ * Every miss costs one patience, so every miss is named, the same goals
+ * `sackingReason` lists. '' when the board set no goals.
+ */
+export function boardVerdictReason(entry: Pick<SeasonRecord, 'ladderPosition' | 'premiership' | 'review'>): string {
+  const board = entry.review?.board;
+  if (!board || board.objectives.length === 0) return '';
+  const missed = board.objectives.filter((o) => !o.met).map((o) => missedGoal(o.text, entry.ladderPosition));
+  if (missed.length === 0) return "You met every goal the board set, so they've got nothing to grumble about.";
+  const last = missed[missed.length - 1]!;
+  const what = missed.length === 1 ? last : `${missed.slice(0, -1).join(', ')}, and ${last}`;
+  if (board.sacked) return `The board's patience ran out after you ${what}.`;
+  // Says what is so, not what would have happened: the #837 trip repair can lower a closed
+  // review to 0, so 0 with a title does not prove the title is what stopped a sacking.
+  if (entry.premiership && board.patience === 0) return `You ${what} and the board has no patience left, but nobody sacks a premiership coach.`;
+  return `You ${what}, which cost you ${missed.length === 1 ? 'a point' : `${missed.length} points`} of patience.`;
 }
 
 /** Game-over summary figures (pure). */

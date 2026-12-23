@@ -2,6 +2,7 @@ import { halfTimeNumbers } from '../ui/matchupRead';
 import { introMs, introsOn, showHalfIntro, showMatchIntro, type IntroHandle } from '../ui/matchIntro';
 import { INTRO_MS, halfLine, matchIntroView, type IntroView } from '../ui/matchIntroView';
 import { RUN_OUT_MS } from '../match/view/runOn';
+import { baseRingShown } from '../match/view/baseRings';
 // src/scenes/MatchScene.ts — isometric rugby-league match day (BAK-189, WU-11;
 // playback/overlay WU-12).
 //
@@ -555,6 +556,7 @@ export class MatchScene extends Phaser.Scene {
       this.players.home.push(new MatchActor(this, this.art, this.playerFrames, 'home', i, h?.id ?? h?.name ?? `home/${i}`, props.shadow, kits.rings.home, kits.ringStyles.home, deferPaint));
       this.players.away.push(new MatchActor(this, this.art, this.playerFrames, 'away', i, a?.id ?? a?.name ?? `away/${i}`, props.shadow, kits.rings.away, kits.ringStyles.away, deferPaint));
     }
+    this.showBaseRings(this.live?.coachSide ?? this.live?.planSide);
     this.ball = new MatchBall(this, props.ball, props.ballShadow, lighting);
     this.officials = new MatchOfficials(this, this.art, {
       ...(this.weather === 'wind' ? { wind: () => this.stadiumWind() } : {}),
@@ -653,6 +655,7 @@ export class MatchScene extends Phaser.Scene {
   protected watchScenario(opts: Omit<LivePlaybackOptions, 'fixture'|'overlay'|'closeUpDone'>,
     calls: readonly CoachCall[], pause: () => void): LivePlayback {
     this.overlay = this.makeOverlay(opts.weather, opts.coachSide, opts.knockout);
+    this.showBaseRings(opts.coachSide);
     const playback = this.playback = new LivePlayback(this, {
       ...opts, overlay: this.overlay, fixture: undefined, closeUpDone: () => this.endCloseUp(),
       onCallResult: v => this.showCallResult(v),
@@ -661,6 +664,13 @@ export class MatchScene extends Phaser.Scene {
     this.mountPlaybackControls(playback.getSpeed(), pause);
     if (opts.coachSide) this.mountCoach(opts.coachSide, calls);
     return playback;
+  }
+
+  /** Only the coached side stands on team rings; with nobody coached, both do. */
+  private showBaseRings(mine: TeamSide | undefined): void {
+    for (const side of ['home', 'away'] as const) {
+      for (const actor of this.players[side]) actor.setRingShown(baseRingShown(side, mine));
+    }
   }
 
   private makeOverlay(weather: WeatherKind, mine?: TeamSide, knockout?: boolean) {
