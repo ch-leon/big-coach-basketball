@@ -135,6 +135,43 @@ describe('dunks in whole matches', () => {
   });
 });
 
+describe('lobs and blocks in whole matches', () => {
+  it.each([1, 10])('seed %i: lobs go down as alley-oops, and a blocked ball leaves from the hands it was in', (seed) => {
+    const sim = new HoopsSim(sides.home, sides.away, seed);
+    let prev = structuredClone(sim.snapshot());
+    const stage = new Stage(prev);
+    const history: HoopsEvent[] = [];
+    const parts = new Set<string>();
+    let [blocks, blockedLobs, blockedUntil, most, first] = [0, 0, -1, 0, true];
+    const ball = { x: 0, y: 0 };
+    while (!sim.finished) {
+      sim.step();
+      const cur = structuredClone(sim.snapshot());
+      history.push(...cur.events);
+      readMoments(history, cur.tick, stage.moments, cur.men);
+      for (const e of cur.events)
+        if (e.kind === 'block') {
+          blocks++;
+          if (stage.moments.blockOop) blockedLobs++;
+          blockedUntil = cur.tick + 12;
+        }
+      for (let k = 0; k < 3; k++) {
+        stage.update(prev, cur, k / 3, 1 / 60, first);
+        first = false;
+        if (stage.show?.oop) parts.add(stage.show.part);
+        const y = stage.ball.ground - stage.ball.height;
+        if (prev.tick < blockedUntil) most = Math.max(most, Math.hypot(stage.ball.x - ball.x, y - ball.y));
+        Object.assign(ball, { x: stage.ball.x, y });
+      }
+      prev = cur;
+    }
+    expect([...parts].sort()).toEqual(['after', 'air', 'catch', 'lob']);
+    expect(blocks).toBeGreaterThan(0);
+    expect(blockedLobs).toBeGreaterThan(0);
+    expect(most).toBeLessThan(24);
+  });
+});
+
 describe('the reel', () => {
   it('is asked for by address, kept in it, and ignored when it means nothing', () => {
     expect(parseHoopLabHash('#hooplab?reel=windmill').reel).toBe('windmill');
