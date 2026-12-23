@@ -188,7 +188,8 @@ describe('a whole match', () => {
         if (e.free) continue;
         const before = level(e.tick - 1, e.tick);
         const after = level(e.tick, e.tick + 2);
-        expect(Math.max(...after)).toBeGreaterThan(Math.max(...before));
+        // Up from the murmur; a crowd still roaring for the last one (a home steal, thrown straight back) may be louder.
+        if (Math.max(...before) < SOUND.crowd.calm + SOUND.crowd.make.away) expect(Math.max(...after)).toBeGreaterThan(Math.max(...before));
         expect(Math.max(...after)).toBeGreaterThan(SOUND.crowd.calm + SOUND.crowd.make.away - 0.01);
       }
       // Between baskets it is back to a murmur, most of the time.

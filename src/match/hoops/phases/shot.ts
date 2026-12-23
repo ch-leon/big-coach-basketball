@@ -8,8 +8,8 @@ import { speedOf } from '../../core/body';
 import { dist, type Vec } from '../../core/vec';
 import { attackDir, distToHoop, hoopOf, otherSide, zoneOf, zonePoints } from '../court';
 import { capReached, quarterOver, timeLeft } from '../clock';
-import { contestOf, shotContest, type ShotSituation, type ShotStyle } from '../contests';
-import { tiredness } from '../fatigue';
+import { contestOf, scoreChance, shotContest, type ShotSituation, type ShotStyle } from '../contests';
+import { interiorNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
@@ -17,7 +17,7 @@ import { defenceOf, emit, onLast, nearest, offenceOf, scoreLine, tag, ticks, typ
 import { ballPlace } from '../ball';
 import { callFoul } from './foul';
 import { startFreeThrows } from './freeThrows';
-import { startRebound } from './rebound';
+import { startBlocked, startRebound } from './rebound';
 import { afterBasket } from './possession';
 import { endQuarter } from './quarter';
 
@@ -32,16 +32,40 @@ export function shotStyle(st: HoopsState): ShotStyle {
   return st.caught && st.tick - st.caught.at <= ticks(HOOPS.shot.catchWindow) ? 'catch' : 'set';
 }
 
+/** `q` as the shot contest sees him, `d` m from the shooter. */
+const contesting = (st: HoopsState, q: HoopsPlayer, d: number): NonNullable<ShotSituation['defender']> => ({
+  dist: d,
+  heightCm: q.sheet.heightCm,
+  set: st.tick >= q.flatUntil && speedOf(q.body) < HOOPS.shot.setSpeed,
+  tired: tiredness(q.man.legs),
+  careful: onLast(q),
+  interior: interiorNow(q),
+});
+
+/**
+ * Who contests a shot from `at`: the nearest defender, but at the rim whoever of those near enough
+ * leaves the shooter the least chance. That is the best rim protector, unless another man is all over him.
+ */
+export function contesterOf(st: HoopsState, p: HoopsPlayer, at: Vec): { p: HoopsPlayer; d: number } | null {
+  const near = nearest(defenceOf(st), at);
+  if (!near || near.d > HOOPS.shot.near || zoneOf(at, attackDir(p.side)) !== 'rim') return near;
+  const skill = finishRating(p.sheet.stats);
+  const left = (q: HoopsPlayer): number => scoreChance({ zone: 'rim', skill, heightCm: p.sheet.heightCm, defender: contesting(st, q, dist(q.body.pos, at)), style: 'set', late: false });
+  const there = defenceOf(st).filter((q) => st.tick >= q.flatUntil && dist(q.body.pos, at) <= HOOPS.shot.near);
+  const best = there.reduce((a, b) => (left(b) < left(a) ? b : a), near.p);
+  return { p: best, d: dist(best.body.pos, at) };
+}
+
 /** The shot contest's situation for `p` shooting from `at`. */
 export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style: ShotStyle, late: boolean): ShotSituation {
   const zone = zoneOf(at, attackDir(p.side));
-  const near = nearest(defenceOf(st), at);
+  const near = contesterOf(st, p, at);
   const s = p.sheet.stats;
   return {
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,
     heightCm: p.sheet.heightCm,
-    defender: near ? { dist: near.d, heightCm: near.p.sheet.heightCm, set: st.tick >= near.p.flatUntil && speedOf(near.p.body) < HOOPS.shot.setSpeed, tired: tiredness(near.p.man.legs), careful: onLast(near.p) } : null,
+    defender: near ? contesting(st, near.p, near.d) : null,
     style,
     late,
     tired: tiredness(p.man.legs),
@@ -82,6 +106,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     const late = ph.forced || timeLeft(st) < ticks(s.lateUnder);
     const sit = shotSituationFor(st, shooter, shooter.body.pos, ph.style, late);
     const res = shotContest(st.rng.next(), sit);
+    const by = contesterOf(st, shooter, shooter.body.pos)?.p;
     const from = ballPlace(b, st.tick, (id) => st.players[id]!.body).at;
     const len = dist(from, hoop);
     const points = zonePoints(sit.zone);
@@ -104,9 +129,10 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     if (res.fouled) {
       // The whistle goes with the ball on its way: the clocks stop, and the shot still counts if it drops.
       st.clock.running = false;
-      callFoul(st, nearest(defenceOf(st), shooter.body.pos)!.p, shooter, 'shooting', res.made ? 1 : points);
+      callFoul(st, by!, shooter, 'shooting', res.made ? 1 : points);
     }
     reboundJobs(st, shooter, shooter.body.pos);
+    if (res.blocked) startBlocked(st, by!, shooter, from);
     return;
   }
   if (b.kind !== 'shot') return;

@@ -10,7 +10,7 @@ import { attackDir, hoopOf, otherSide, type Side } from './court';
 import type { DriveOutcome } from './contests';
 import { speedNow } from './fatigue';
 import { HOOPS } from './knobs';
-import { type HoopsPlayerSheet, type HoopsTeamSheet } from './sheets';
+import { type HoopsPlayerSheet, type HoopsStats, type HoopsTeamSheet } from './sheets';
 import type { HoopsBall, HoopsEvent, HoopsEventKind, Job, SubReason } from './snapshot';
 
 export interface HoopsPlayer {
@@ -89,6 +89,7 @@ export interface FreeThrows {
   at: number;
 }
 
+/** `blocked` on a rebound: it is off a block of this man's shot, not off the rim. */
 export type Phase =
   | { kind: 'tip'; start: number; winner: number }
   | { kind: 'inbound'; start: number; stage: 'fetch' | 'set'; inbounder: number; receiver: number; setAt: number; out: Vec; receive: Vec }
@@ -96,7 +97,7 @@ export type Phase =
   | { kind: 'fast-break'; start: number; runners: number[]; back: number[]; dumped: boolean }
   | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null; cut: CutState | null }
   | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; forced: boolean }
-  | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean; fouled: boolean }
+  | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean; fouled: boolean; blocked?: number }
   | { kind: 'loose'; start: number; winner: number; passer: number }
   | FreeThrows
   | { kind: 'interval'; start: number }
@@ -152,11 +153,18 @@ export interface HoopsState {
 /** Whole ticks in `s` seconds (at least one). */
 export const ticks = (s: number): number => Math.max(1, Math.round(s / TICK_S));
 
+/** A man's stats as the match plays them: drawn toward the baseline by `stat.effect`, so one good season does not decide every game. */
+function playedStats(s: HoopsStats): HoopsStats {
+  const { baseline, effect } = HOOPS.stat;
+  const f = (v: number): number => baseline + (v - baseline) * effect;
+  return { speed: f(s.speed), strength: f(s.strength), stamina: f(s.stamina), handling: f(s.handling), shooting: f(s.shooting), iq: f(s.iq) };
+}
+
 /** The twenty from the two sheets. */
 export function makeMen(teams: Record<Side, HoopsTeamSheet>): Man[] {
   return (['home', 'away'] as const)
     .flatMap((side) => [...teams[side].players, ...teams[side].bench].map((sheet, place) => ({ side, place, sheet })))
-    .map((m, id) => ({ ...m, id, fouls: 0, legs: m.sheet.legs ?? 100, gas: 100, played: 0, since: 0 }));
+    .map((m, id) => ({ ...m, sheet: { ...m.sheet, stats: playedStats(m.sheet.stats) }, id, fouls: 0, legs: m.sheet.legs ?? 100, gas: 100, played: 0, since: 0 }));
 }
 
 /** The ten places on the floor, with the starters in them. */

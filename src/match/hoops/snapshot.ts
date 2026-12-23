@@ -41,6 +41,7 @@ export type HoopsEventKind =
   | 'shot'
   | 'make'
   | 'miss'
+  | 'block'
   | 'rebound'
   | 'loose-ball'
   | 'turnover'
@@ -70,7 +71,7 @@ export interface HoopsEvent {
   /** Which of the twenty that is (a `ManView`'s id); on a substitution, the man coming on, and `off` the one he replaces. */
   man?: number;
   off?: number;
-  /** The pass's receiver; the man a foul was on. */
+  /** The pass's receiver; the man a foul was on; the shooter who was blocked. */
   to?: number;
   /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. quarter-end: `half-time` at half-time. */
   detail?: string;

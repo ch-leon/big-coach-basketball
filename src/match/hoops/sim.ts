@@ -89,7 +89,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
   private shotClockOut(): void {
     const st = this.state;
     const b = st.ball;
-    const last = b.kind === 'held' ? b.by : b.kind === 'pass' ? b.passer : st.phase.kind === 'loose' ? st.phase.passer : null;
+    const last = b.kind === 'held' ? b.by : b.kind === 'pass' ? b.passer : st.phase.kind === 'loose' ? st.phase.passer : st.phase.kind === 'rebound' ? (st.phase.blocked ?? null) : null;
     if (last !== null) violation(st, st.players[last]!, 'shot-clock', this.ballAt());
   }
 

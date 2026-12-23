@@ -10,7 +10,6 @@ import { hoopLabHash, parseHoopLabHash } from '../../../src/match/hoops/lab/cont
 import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
 import type { HoopsEvent, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
-import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import { FRAMES } from '../../../src/match/hoops/view/art/hooper/picture';
 import { readMoments } from '../../../src/match/hoops/view/anim';
 import { courtToWorld } from '../../../src/match/hoops/view/layout';
@@ -104,7 +103,7 @@ describe('dunks in whole matches', () => {
   it.each([4, 8, 9, 11])('seed %i: he is turned one way until he lands, one man goes down, and nobody jumps', (seed) => {
     const sim = new HoopsSim(sides.home, sides.away, seed);
     let prev = structuredClone(sim.snapshot());
-    const stage = new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(prev.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+    const stage = new Stage(prev);
     const history: HoopsEvent[] = [];
     const was = prev.players.map(() => ({ x: 0, y: 0, away: false, left: false, man: -1 }));
     let up = -1;
@@ -159,7 +158,7 @@ describe('the reel', () => {
     const items = reelItems('all')!;
     const sim = new ReelSim(sides.home, sides.away, 11, items);
     let prev = structuredClone(sim.snapshot());
-    const stage = new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(prev.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+    const stage = new Stage(prev);
     const history: HoopsEvent[] = [];
     const seen = new Set<string>();
     const pt = { x: 0, y: 0 };

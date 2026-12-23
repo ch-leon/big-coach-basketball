@@ -24,7 +24,7 @@ export interface ShotSituation {
   skill: number;
   heightCm: number;
   /** The nearest defender: how far, how tall, and whether he is set. Null when nobody is near. */
-  defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean } | null;
+  defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean; interior?: number } | null;
   style: ShotStyle;
   /** Late in the clock: under `shot.lateUnder` left, or forced by the possession cap. */
   late: boolean;
@@ -38,7 +38,10 @@ export function contestOf(def: ShotSituation['defender']): Contest {
   return def.dist <= s.tight && def.set ? 'tight' : 'contested';
 }
 
-/** The make chance of a shot, 0..1. */
+/** Inside short range: where a big man's Interior defence counts. */
+const inside = (z: Zone): boolean => z === 'rim' || z === 'short';
+
+/** The make chance of a shot that is not blocked, 0..1. */
 export function shotChance(sit: ShotSituation): number {
   const s = HOOPS.shot;
   let p = s[sit.zone] + s.perSkill * (sit.skill - HOOPS.stat.baseline);
@@ -47,6 +50,7 @@ export function shotChance(sit: ShotSituation): number {
     p -= (c === 'tight' ? s.tightPenalty : s.nearPenalty) * (1 - pct(HOOPS.tired.contest) * (sit.defender.tired ?? 0));
     // Height applies on top of a contest: the defender's edge in stat points, at the shooter's rate.
     p -= s.perSkill * ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
+    if (inside(sit.zone)) p -= HOOPS.block.interior * ((sit.defender.interior ?? HOOPS.stat.baseline) - HOOPS.stat.baseline);
   }
   if (sit.style === 'catch') p += s.catchBonus;
   if (sit.style === 'dribble') p -= s.dribblePenalty;
@@ -64,17 +68,34 @@ export function shotFoulChance(sit: ShotSituation): number {
   return clamp01(pct(sit.zone === 'rim' ? HOOPS.foul.rim : HOOPS.foul.jumper) * safe(sit.defender?.careful));
 }
 
+/** How often a shot nobody fouls is blocked, 0..1 (§5.7): only a contested one, and far more at the rim. */
+export function blockChance(sit: ShotSituation): number {
+  const b = HOOPS.block;
+  if (!sit.defender || contestOf(sit.defender) === 'open' || sit.zone === 'heave') return 0;
+  const edge = (sit.defender.interior ?? HOOPS.stat.baseline) - sit.skill + ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
+  const base = sit.zone === 'rim' ? b.rim : sit.zone === 'short' ? b.short : b.jumper;
+  // The edge is a share of the base, so a jump shot is rarely blocked by anyone.
+  return pct(Math.max(0, Math.min(b.max, base * (1 + (b.perPoint * edge) / Math.max(1e-9, b.rim)))));
+}
+
+/** The chance it goes in when nobody fouls him, a block counted: what the shot is worth to a man choosing. */
+export const scoreChance = (sit: ShotSituation): number => (1 - blockChance(sit)) * shotChance(sit);
+
 /**
- * One roll: is he fouled, and does it go in? The bottom of the roll is the foul's share
- * (a part of it goes in all the same, "and one"); what is left is the shot as it stood.
- * `chance` is the make chance of the shot nobody fouled.
+ * One roll: is he fouled, is it blocked, and does it go in? The bottom of the roll is the foul's share
+ * (a part of it goes in all the same, "and one"), the next is the block's; what is left is
+ * the shot as it stood.
+ * `chance` is the make chance of the shot nobody fouled or blocked.
  */
-export function shotContest(roll: number, sit: ShotSituation): { made: boolean; fouled: boolean; chance: number; contest: Contest } {
+export function shotContest(roll: number, sit: ShotSituation): { made: boolean; fouled: boolean; blocked: boolean; chance: number; contest: Contest } {
   const chance = shotChance(sit);
   const contest = contestOf(sit.defender);
   const foul = shotFoulChance(sit);
-  if (roll < foul) return { made: roll < foul * pct(HOOPS.foul.andOne), fouled: true, chance, contest };
-  return { made: (roll - foul) / (1 - foul) < chance, fouled: false, chance, contest };
+  if (roll < foul) return { made: roll < foul * pct(HOOPS.foul.andOne), fouled: true, blocked: false, chance, contest };
+  const u = (roll - foul) / (1 - foul);
+  const block = blockChance(sit);
+  if (u < block) return { made: false, fouled: false, blocked: true, chance, contest };
+  return { made: (u - block) / (1 - block) < chance, fouled: false, blocked: false, chance, contest };
 }
 
 // ── The free throw (§5.8) ────────────────────────────────────────────────────
@@ -102,6 +123,8 @@ export interface DriveSituation {
   /** Driver's Drive rating, defender's Perimeter defence. */
   drive: number;
   defence: number;
+  /** The driver's Handling: a loose dribble is stripped. Left out, even with the defence. */
+  handling?: number;
   /** The defender is one foul short of out. */
   careful?: boolean;
 }
@@ -110,7 +133,8 @@ export interface DriveSituation {
 export function driveShares(sit: DriveSituation): number[] {
   const d = HOOPS.drive;
   const shift = Math.max(-d.blowBy + 1, Math.min(d.contained - 1, d.perPoint * (sit.drive - sit.defence)));
-  const raw = [d.blowBy + shift, d.contained - shift, d.pullUp, d.stripped, d.foul * safe(sit.careful), d.charge];
+  const stripped = Math.max(0, d.stripped - d.strippedPerPoint * ((sit.handling ?? sit.defence) - sit.defence));
+  const raw = [d.blowBy + shift, d.contained - shift, d.pullUp, stripped, d.foul * safe(sit.careful), d.charge];
   const total = raw.reduce((a, b) => a + b, 0);
   return raw.map((v) => v / total);
 }

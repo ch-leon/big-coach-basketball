@@ -161,10 +161,58 @@ What moved, and why:
 - **Fouling out.** `foul.careful` 40 takes it from 0.14 a match, at the top of the band, to 0.11. On five fouls
   (`foul.out` 5) it is 0.02, so nobody would see it (O2).
 
+## Measured (believable results, 24 December 2026)
+
+2,000 seeds a cell (`npx vite-node src/match/hoops/balance/cli.ts -- --plan src/match/hoops/balance/believable.json`).
+Before it, a 70 side beat a 50 in about 94% of the games not level, centres took 76% of the rebounds and
+nobody blocked a shot.
+
+| Measure | Band | Even, Standard | Red v Blue | 70 v 50 | 65 v 55 |
+|---|---|---|---|---|---|
+| Better side wins, of games not level | 70–75% at a 20-point gap | | | 74.9% ±1.0 | 62.2% ±1.1 |
+| Its average margin, points | | | | 5.9 | 2.6 |
+| Field goals made | 43–49% | 44.3% | 44.1% | 44.2% | 44.4% |
+| Threes made | 32–38% | 33.9% | 33.5% | 33.6% | 34.1% |
+| Shot mix: rim / short + mid / three | 30–40 / 20–30 / 30–40% | 33.8 / 29.7 / 36.4 | 33.5 / 29.5 / 36.9 | 33.4 / 30.0 / 36.6 | 33.9 / 29.7 / 36.5 |
+| Turnovers, share of possessions | 12–16% | 15.2% | 14.9% | 15.2% | 15.2% |
+| Blocks, both sides | 2–4 | 2.7 | 2.6 | 2.6 | 2.7 |
+| Offensive rebounds, share of misses | 22–30% | 25.9% | 25.7% | 25.9% | 25.8% |
+| Margin of 5 or fewer | 45–55%, even sides | 45.5% ±1.1 | **44.5%** ±1.1 | 37.0% | 42.6% |
+| Level at full time | 4–7%, even sides | **3.8%** ±0.4 | 4.0% ±0.4 | 3.6% | 4.2% |
+
+Point guards take 11.8% of their side's rebounds and centres 36.3% on even sides.
+
+The rest of the plan was measured just before one last change to who contests at the rim, which moved no
+figure above by more than its error. There, rebounds by position were 12.0 / 12.3 / 17.0 / 22.7 / 35.9% from point
+guard to centre; on Tight and Deep, and for a side on 30 legs, close games and the short and mid-range share sat
+up to 3 points outside their bands, as they did in M3; and a side starting on 30 legs lost by 4.0 (M3: 3.3).
+
+**What each thing is worth.** A whole side 15 points better at one stat, or 10 cm taller, against its equal.
+Margins are over the even game's (−0.4, ±0.2 on every figure):
+
+| Shooting | Strength | Handling | Hoops IQ | 10 cm | Speed | Stamina |
+|---|---|---|---|---|---|---|
+| +1.3 | +1.1 | +0.9 | +0.9 | +0.9 | +0.8 | +0.3 |
+
+Stamina is worth the least, because the bench covers for tired men.
+
+**Open:** two even sides should split their games, and the home side wins about 48% ±1 of them. It was there
+before this change and is not explained yet.
+
+What moved, and why:
+
+- **Favourites.** `stat.effect` 1 → 0.3 (new). One number sets how often the better side wins; no contest's
+  own rule had to be flattened.
+- **Rebounds.** `rebound.falloff` 6 → 17 and `height.pointsPer5cm` 4 → 0.8 (now in points as played, about 2.7 of
+  the sheet's) stop height deciding every one.
+- **Stats that did little.** `drive.perPoint`, `drive.strippedPerPoint` (new), `handle.perHandling`, `pass.perPassing`,
+  `shot.perSkill` and `legs.perStamina` went up, so that every stat is worth points.
+- **Blocks** take makes away at the rim: `shot.rim` 74 → 76.
+
 ## What M1 folded
 
 Where M1 did not have a contest's outcome yet, the sim showed the nearest one it had. M2
-and M3 play them all but one: **a block at the rim is still folded into the miss**.
+and M3 played them all but the block, which came with rim protection.
 
 | Contest | Outcome M1 lacks | Shown as | Comes in |
 |---|---|---|---|
@@ -180,6 +228,7 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | Knob | Value | Effect |
 |---|---|---|
 | `stat.baseline` | 60 | The stat every "± per point" is measured from: the spec's numbers are for two 60s. |
+| `stat.effect` | 0.3 | How much of a player's distance from the baseline shows in a match: at 0.3 an 80 plays as a 66. Higher: the better side wins more often. |
 
 ## Court (§2)
 
@@ -239,20 +288,20 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `heights.pf.high` | 208 | |
 | `heights.c.low` | 203 | Centre. |
 | `heights.c.high` | 216 | |
-| `height.pointsPer5cm` | 4 | Each 5 cm of height edge in a contest is worth this many stat points (§3.2). |
+| `height.pointsPer5cm` | 0.8 | Each 5 cm of height edge in a contest is worth this many stat points as played, so `stat.effect` does not shrink it (§3.2). |
 | `height.reference` | 200 | The height a rebounder's height edge is counted from (it cancels between two men). |
 
 ## The shot (§5.1)
 
 | Knob | Value | Effect |
 |---|---|---|
-| `shot.rim` | 74 | Open make %, at the rim, for a 60. |
+| `shot.rim` | 76 | Open make %, at the rim, for a 60. |
 | `shot.short` | 53 | Short range. |
 | `shot.mid` | 48 | Mid-range. |
 | `shot.three` | 43 | Three. |
 | `shot.corner` | 45 | Corner three. |
 | `shot.heave` | 12 | Heave. |
-| `shot.perSkill` | 0.4 | Points of make % per point of Shooting (Finish at the rim) from 60; also the rate a contesting defender's height edge is taken at. |
+| `shot.perSkill` | 0.5 | Points of make % per point of Shooting (Finish at the rim) from 60; also the rate a contesting defender's height edge is taken at. |
 | `shot.near` | 2 | A defender within this many m contests the shot … |
 | `shot.nearPenalty` | 8 | … for −8. |
 | `shot.tight` | 1 | Within this and set, he smothers it … |
@@ -272,6 +321,25 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `shot.arcBase` | 0.8 | Arc above the straight line to the rim, m: this … |
 | `shot.arcPerM` | 0.18 | … plus this per metre (drawn). |
 
+## Rim protection and blocks (§5.7)
+
+At the rim the man who contests is whoever within `shot.near` leaves the shooter the least chance: the best
+rim protector, unless somebody else is all over him.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `block.rim` | 12 | A contested shot at the rim that is not fouled is blocked this often, %. |
+| `block.short` | 6 | From short range. |
+| `block.jumper` | 1 | Any other but a heave. |
+| `block.perPoint` | 0.25 | Points of block % at the rim per point of Interior defence (and height) over the shooter's skill; the other zones move in proportion. |
+| `block.max` | 45 | Nobody blocks more than this, %. |
+| `block.interior` | 0.4 | Inside short range each point of the contesting man's Interior defence from 60 takes this off the make %. |
+| `block.recovered` | 60 | The defence gets this share of blocked shots, %. |
+| `block.outMin` | 1.5 | A blocked ball comes down this far off, m … |
+| `block.outMax` | 4 | … to this … |
+| `block.spread` | 70 | … up to this many degrees either side of straight back … |
+| `block.time` | 0.6 | … after this long, s. |
+
 ## The drive (§5.2)
 
 | Knob | Value | Effect |
@@ -282,7 +350,8 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `drive.stripped` | 3.6 | Stripped: a steal. |
 | `drive.foul` | 7 | Foul on the defender: the ball from the side, or free throws in the penalty. |
 | `drive.charge` | 2 | Charge: an offensive foul and a turnover. |
-| `drive.perPoint` | 0.5 | Points of blow-by share per point of Drive over Perimeter defence, taken from contained. |
+| `drive.perPoint` | 0.7 | Points of blow-by share per point of Drive over Perimeter defence, taken from contained. |
+| `drive.strippedPerPoint` | 0.15 | Points of the stripped share per point of the defender's Perimeter defence over the driver's Handling. |
 | `drive.reveal` | 0.6 | Seconds from the first step to the outcome showing (and the feed line). |
 | `drive.containedStep` | 1.5 | How far a contained drive gets, m. |
 | `drive.stall` | 0.7 | The stall after a contained drive before the next look. |
@@ -369,12 +438,12 @@ are under `legs.fresh`: 0 at that or more, 1 with none left.
 | Knob | Value | Effect |
 |---|---|---|
 | `legs.stand` | 0.06 | Legs a man on the floor loses in a second of game clock, whatever he does … |
-| `legs.run` | 0.36 | … plus this times the square of his speed over his top speed … |
+| `legs.run` | 0.32 | … plus this times the square of his speed over his top speed … |
 | `legs.guardBall` | 0.1 | … plus this guarding the man with the ball … |
 | `legs.crash` | 0.18 | … plus this crashing the glass, boxing out or chasing a ball. |
-| `legs.perStamina` | 0.01 | Each point of Stamina under 60 costs this much more (0.01 is 1%), over 60 this much less … |
-| `legs.minRate` | 0.6 | … never less than this many times … |
-| `legs.maxRate` | 1.5 | … nor more than this. |
+| `legs.perStamina` | 0.05 | Each point of Stamina under 60 costs this much more (0.05 is 5%), over 60 this much less … |
+| `legs.minRate` | 0.4 | … never less than this many times … |
+| `legs.maxRate` | 1.8 | … nor more than this. |
 | `legs.bench` | 0.5 | Legs back in a second of game clock on the bench. |
 | `legs.quarterBreak` | 4 | Legs back for everyone at the end of the first and third quarters … |
 | `legs.halfTime` | 10 | … and at half-time. |
@@ -407,7 +476,7 @@ are under `legs.fresh`: 0 at that or more, 1 with none left.
 | `pass.lanePenalty` | 4 | … for −8. |
 | `pass.pressureM` | 1.2 | The passer's man this close pressures him … |
 | `pass.pressurePenalty` | 2 | … for −5. |
-| `pass.perPassing` | 0.2 | Points of completion per point of Passing from 60. |
+| `pass.perPassing` | 0.3 | Points of completion per point of Passing from 60. |
 | `pass.clear` | 99.5 | Nobody within clearM of either man and nobody in the lane (an outlet, most inbounds): completion %. |
 | `pass.clearM` | 2 | See pass.clear. |
 | `pass.backCourt` | 99 | An inbound or an outlet: Man does not press the back court, so it is nearly always caught, %. |
@@ -429,7 +498,7 @@ are under `legs.fresh`: 0 at that or more, 1 with none left.
 | `rebound.perPoint` | 0.3 | Points of offence share per point of claim between the best man each side. |
 | `rebound.perMetre` | 4 | A man's claim falls this much per metre from where the ball comes down. |
 | `rebound.inside` | 5 | Inside position (nearer the hoop than his opposite number) adds this. |
-| `rebound.falloff` | 6 | Within the winning side, a man's weight falls by e for each this many points behind the best claim. |
+| `rebound.falloff` | 17 | Within the winning side, a man's weight falls by e for each this many points behind the best claim. |
 | `rebound.minShare` | 3 | The offence's share never falls below this, % … |
 | `rebound.maxShare` | 85 | … or rises above this. |
 | `rebound.caromBase` | 1 | A miss comes off this far past the rim, m … |
@@ -546,7 +615,7 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | Knob | Value | Effect |
 |---|---|---|
 | `handle.error` | 1.5 | Added in M2. |
-| `handle.perHandling` | 0.06 | Added in M2. |
+| `handle.perHandling` | 0.15 | Added in M2. |
 | `steal.reachRate` | 3 | At each look the handler takes, his man reaches this often, %. |
 | `steal.reachPerIq` | 0.1 | Added in M2. |
 | `steal.reachM` | 1.2 | Added in M2. |

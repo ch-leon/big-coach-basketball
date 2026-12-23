@@ -8,7 +8,7 @@ import { SIDE_CSS } from './scoreboard';
 
 type Sums = Omit<PlayerLine, 'id' | 'side'>;
 
-/** The columns after the minutes: the head, what it stands for, and how to read it off a line. Blocks go here when the match has them. */
+/** The columns after the minutes: the head, what it stands for, and how to read it off a line. */
 const COLUMNS: readonly { head: string; words: string; of: (l: Sums) => string }[] = [
   { head: 'PTS', words: 'points', of: (l) => String(l.points) },
   { head: 'FG', words: 'shots made/taken', of: (l) => `${l.shotsMade}/${l.shotsTaken}` },
@@ -17,6 +17,7 @@ const COLUMNS: readonly { head: string; words: string; of: (l: Sums) => string }
   { head: 'REB', words: 'rebounds', of: (l) => String(l.rebounds) },
   { head: 'AST', words: 'assists', of: (l) => String(l.assists) },
   { head: 'STL', words: 'steals', of: (l) => String(l.steals) },
+  { head: 'BLK', words: 'blocks', of: (l) => String(l.blocks) },
   { head: 'TO', words: 'turnovers', of: (l) => String(l.turnovers) },
   { head: 'PF', words: 'fouls', of: (l) => String(l.fouls) },
 ];
@@ -51,7 +52,7 @@ export function minutesText(seconds: number): string {
 
 /** Lines added together: the side's row is its players' and nothing else. */
 export function sumLines(lines: readonly PlayerLine[]): Sums {
-  const out: Sums = { points: 0, shotsMade: 0, shotsTaken: 0, threesMade: 0, threesTaken: 0, freeMade: 0, freeTaken: 0, rebounds: 0, assists: 0, steals: 0, turnovers: 0, fouls: 0 };
+  const out: Sums = { points: 0, shotsMade: 0, shotsTaken: 0, threesMade: 0, threesTaken: 0, freeMade: 0, freeTaken: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0 };
   for (const l of lines) for (const k of Object.keys(out) as (keyof Sums)[]) out[k] += l[k];
   return out;
 }
