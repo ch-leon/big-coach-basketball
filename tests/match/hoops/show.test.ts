@@ -153,7 +153,8 @@ describe('lobs and blocks in whole matches', () => {
         if (e.kind === 'block') {
           blocks++;
           if (stage.moments.blockOop) blockedLobs++;
-          blockedUntil = cur.tick + 12;
+          // (Up to where a rebounder can have it: ANIM.reboundTake of its 12 ticks.)
+          blockedUntil = cur.tick + 5;
         }
       for (let k = 0; k < 3; k++) {
         stage.update(prev, cur, k / 3, 1 / 60, first);
