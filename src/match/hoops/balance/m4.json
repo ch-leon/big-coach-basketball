@@ -1,7 +1,7 @@
 {
   "name": "Hoops tactics",
   "description": "Every plan with the ball against every plan without it (spec 6.2): the home side runs the attack against the away side's defence, and the other end is Balanced against Man. Compare each cell's win share with the same attack against Man.",
-  "seeds": 1500,
+  "seeds": 2000,
   "scenarios": [
     { "name": "inside v man", "pairs": { "home": 60, "away": 60 }, "with": { "home": "inside", "away": "man" } },
     { "name": "inside v zone", "pairs": { "home": 60, "away": 60 }, "with": { "home": "inside", "away": "zone" } },

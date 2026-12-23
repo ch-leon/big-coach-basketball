@@ -633,13 +633,13 @@ Balanced and Man lean on nothing.
 | `rim` | 1.35 | 1 | 0.9 | 1 | 1 | Taste for a shot at the rim, times `decide.rim`. |
 | `short` | 1.3 | 1 | 0.7 | 1 | 1 | Short range. |
 | `mid` | 1 | 1 | 0.7 | 1 | 1 | Mid-range. |
-| `three` | 0.6 | 1 | 1.55 | 1 | 1 | Threes. |
+| `three` | 0.6 | 1 | 1.5 | 1 | 1 | Threes. |
 | `drive` | 1.25 | 1 | 1 | 1 | 0.9 | How often he drives, times the usual. |
 | `post` | 2 | 1 | 0.4 | 1 | 1 | Posts up, times. |
 | `screen` | 1 | 1 | 1 | 0.6 | 1.3 | Calls for a screen, times. |
 | `cut` | 1 | 1 | 1 | 1 | 2 | Somebody cuts, times. |
 | `caught` | 0 | 0 | 0 | 0 | 30 | Points of % on a cutter's man losing him. |
-| `passes` | 0 | 0 | 0 | 0 | 1 | More passes wanted before a shot. |
+| `passes` | 0 | 0 | 0 | 0 | 2 | More passes wanted before a shot. |
 | `early` | 1 | 1 | 1 | 1.6 | 1 | How readily he shoots before that many, times. |
 | `push` | 0 | 0 | 0 | 10 | 0 | Points of % on running a break that is on. |
 | `boards` | 0 | 0 | 0 | 60 | 0 | An ordinary defensive rebound is run too this often, %. |
@@ -656,13 +656,13 @@ Balanced and Man lean on nothing.
 | `drive` | 0 | 12 | 0 | Points for the man on the ball against a drive. |
 | `help` | 0 | 20 | 0 | Points of % on help coming. |
 | `caught` | 0 | -15 | -45 | Points of % on losing a cutter. |
-| `pass` | 0 | 0 | 0 | Points of % on a pass getting there. |
+| `pass` | 0 | -0.5 | 0 | Points of % on a pass getting there. |
 | `read` | 0 | 0 | 6 | Points of % off a pass for each one the trip has already had over two. |
-| `shift` | 0 | 1.5 | 0 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
-| `inside` | 0 | 4 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
+| `shift` | 0 | 2 | -2 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
+| `inside` | 0 | 4.5 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
 | `post` | 0 | 25 | 0 | Points for the man guarding a post-up. |
-| `flat` | 0 | 30 | 0 | Points of % on each man being caught up the floor by a break. |
-| `glass` | 0 | 1.5 | 0 | Points of % on the offence's rebounds. |
+| `flat` | 0 | 35 | 0 | Points of % on each man being caught up the floor by a break. |
+| `glass` | 0 | 1 | 0 | Points of % on the offence's rebounds. |
 | `over` | 50 | 0 | 40 | On a screen, shares of 100: over … |
 | `under` | 20 | 100 | 10 | … under … |
 | `switch` | 20 | 0 | 10 | … switch … |
