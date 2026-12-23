@@ -4,25 +4,24 @@
 // and what turned out to predict nothing is not here.
 import type { HoopsPlayerSheet, HoopsTeamSheet, Position, StatKey } from '../sheets';
 
-export type AreaKey = 'shooting' | 'handling' | 'speed' | 'inside';
+export type AreaKey = 'speed' | 'inside';
 
-/** What a side is good or bad at: one stat, over the starters whose job it is. */
+/** What a side can be better at: one stat, over the starters whose job it is. Shooting and Handling were tried, and a lead in them was too faint to call. */
 export const AREAS: Readonly<Record<AreaKey, { stat: StatKey; who: readonly Position[] }>> = {
-  shooting: { stat: 'shooting', who: ['PG', 'SG', 'SF', 'PF'] },
-  handling: { stat: 'handling', who: ['PG', 'SG'] },
   speed: { stat: 'speed', who: ['PG', 'SG', 'SF', 'PF', 'C'] },
   inside: { stat: 'strength', who: ['SF', 'PF', 'C'] },
 };
 const KEYS = Object.keys(AREAS) as AreaKey[];
 
 export const SCOUT = {
-  /** The point guard has the ball, and scores about twice what anyone else does: worth this many points of Shooting when picking the man who scores most. */
-  ball: 30,
   /** Opposite numbers this many cm apart are a mismatch. */
   mismatch: 6,
-  /** A side this many rating points ahead in an area is better at it. Less than that does not show in a match. */
+  /** A side this many rating points ahead in an area is better at it. */
   ahead: 6,
 } as const;
+
+/** Who shoots from outside, besides the point guard. */
+const OUTSIDE: readonly Position[] = ['SG', 'SF', 'PF'];
 
 /** An area one side is ahead in, and both sides' ratings: the mean of its stat over its men, 1 to 100. */
 export interface AreaEdge {
@@ -44,7 +43,7 @@ export interface ScoutReport {
   shooter: HoopsPlayerSheet;
   /** The biggest gap between opposite numbers, either way; null when nobody towers over anybody. */
   height: HeightGap | null;
-  /** What we are furthest ahead in, which is their worst area against us, and what they are; null when it is too little to matter. */
+  /** What we are furthest ahead in, and what they are; null when it is too little to matter. */
   ours: AreaEdge | null;
   theirs: AreaEdge | null;
 }
@@ -70,12 +69,13 @@ export function areaEdges(us: HoopsTeamSheet, them: HoopsTeamSheet): Pick<ScoutR
   return { ours: edge(lead(us, them)), theirs: edge(lead(them, us)) };
 }
 
+/** The point guard, who has the ball most. Not even a team-mate who shoots 30 better can be counted on to outscore him. */
 export function bestScorer(t: HoopsTeamSheet): HoopsPlayerSheet {
-  return top(t.players, (p) => p.stats.shooting + (p.pos === 'PG' ? SCOUT.ball : 0));
+  return t.players.find((p) => p.pos === 'PG')!;
 }
 
-export function bestShooter(t: HoopsTeamSheet, but: HoopsPlayerSheet): HoopsPlayerSheet {
-  return top(t.players.filter((p) => p !== but && AREAS.shooting.who.includes(p.pos)), (p) => p.stats.shooting);
+export function bestShooter(t: HoopsTeamSheet): HoopsPlayerSheet {
+  return top(t.players.filter((p) => OUTSIDE.includes(p.pos)), (p) => p.stats.shooting);
 }
 
 export function heightGap(us: HoopsTeamSheet, them: HoopsTeamSheet): HeightGap | null {
@@ -85,6 +85,5 @@ export function heightGap(us: HoopsTeamSheet, them: HoopsTeamSheet): HeightGap |
 }
 
 export function scoutReport(us: HoopsTeamSheet, them: HoopsTeamSheet): ScoutReport {
-  const scorer = bestScorer(them);
-  return { scorer, shooter: bestShooter(them, scorer), height: heightGap(us, them), ...areaEdges(us, them) };
+  return { scorer: bestScorer(them), shooter: bestShooter(them), height: heightGap(us, them), ...areaEdges(us, them) };
 }

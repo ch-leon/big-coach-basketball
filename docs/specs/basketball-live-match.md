@@ -457,29 +457,36 @@ The home side is the coach's. *Tip off* or *Skip* puts it away. It says only wha
 matches bear out. `insight/scoutCheck.ts` measures that; run it again when the match's
 numbers change.
 
-Measured on 1,800 matches between even sides (seeds 40001 on) whose men's stats lie within 15
-of the rating, on `main` and on the believable-results tuning (`claude/hoops-believable` at
-`00667f49`). ± is one standard error; under about two of them, a claim is not borne out.
+Measured on 8,400 matches on each of two engines, both newer than `main`: three runs of 2,800,
+seeds 80001, 200001 and 300001 on, between even sides whose men's stats lie within 15 of the
+rating. *Believable* is `claude/hoops-believable` at `f8c0c104`. *Combined* is a local trial
+merge that is not a branch here: that work with the choices and reasons work, plus alley-oops,
+overtime and screens. ± is one standard error. A claim stays only if it is at least four of them
+from nothing on both.
 
-| It says | Compared with | `main` | Believable-results branch |
+| It says | Compared with | Believable | Combined |
 | --- | --- | --- | --- |
-| Who scores most: best Shooting, with 30 added for the point guard | Points over his other four's average | 3.6 ± 0.1 | 4.1 ± 0.1 |
-| Who else to stay close to: best Shooting of the other guards and forwards | Points over the other two or three | 1.4 ± 0.1 | 0.6 ± 0.1 |
-| The biggest height gap between opposite numbers, from 6 cm | Points over his man | 1.0 ± 0.1 | 0.3 ± 0.1 |
-| … a forward's or centre's | Rebounds over his man: forwards; centres | 0.5 ± 0.1; 2.4 ± 0.3 | 0.2 ± 0.1; 0.1 ± 0.1 (no) |
-| Ahead in Shooting by 6 or more | Jump shots made, % | 2.9 ± 0.8 | 1.1 ± 0.8 (no) |
-| Ahead in Handling | Turnovers saved | 0.4 ± 0.1 | 0.1 ± 0.1 (no) |
-| Ahead in Speed | Drives past their man, % | 2.8 ± 0.6 | 1.1 ± 0.6 (not clear) |
-| Ahead in Strength inside | Rebounds by the front three | 0.6 ± 0.2 | 0.3 ± 0.2 (not clear) |
+| Who scores most: the point guard | Points over his other four's average | 3.98 ± 0.03 | 2.06 ± 0.03 |
+| Who else to stay close to: best Shooting of the other guards and forwards | Points over the other two | 0.55 ± 0.03 | 0.49 ± 0.03 |
+| The biggest height gap between opposite numbers, from 6 cm | Points over his man | 0.22 ± 0.05 | 0.25 ± 0.05 |
+| … | Rebounds over his man | 0.11 ± 0.02 | 0.11 ± 0.02 |
+| Ahead in Speed by 6 or more | Drives past their man, % | 1.36 ± 0.24 | 1.29 ± 0.28 |
+| Ahead in Strength inside by 6 or more | Rebounds by the front three | 0.30 ± 0.06 | 0.25 ± 0.06 |
 
-- **The lab's own sides** differ by only 5 a stat. There the two men and the height gap hold on
-  `main`, but a side is hardly ever 6 ahead in an area, so the card mostly says there is
-  little in it.
-- **Dropped.** The deeper bench: its side's margin was 0.3 ± 0.3 points better. Hoops IQ:
-  0.15 ± 0.09 turnovers saved. Each side's best area by its own rating, when the lead over the
-  other side was small.
-- When the believable-results tuning lands, run the check again and drop the claims it no
-  longer bears out.
+- **All but the first are small**, and the card's words say so. The point guard is top of his
+  five, or level, in 58% of matches on Believable and 41% on Combined.
+- **The lab's own sides** differ by only 5 a stat. There (2,800 matches, seeds 200001 on) the
+  second man scored 0.14 ± 0.05 and 0.18 ± 0.05 more than the others, and the taller man 0.20 and
+  0.35 ± 0.09 more than his. A side is hardly ever 6 ahead in an area, so the card mostly says
+  there is little in it.
+- **Dropped.** Ahead in Shooting: 0.55 ± 0.31 and 0.71 ± 0.33 more jump shots made, %. Ahead in
+  Handling: 0.14 ± 0.05 and 0.13 ± 0.04 turnovers saved, one in seven matches, and less than
+  nothing in one run on each. A man who shoots 30 better than the point guard as top scorer: at
+  stats within 25 (1,400 matches) he scored 1.71 ± 0.19 and 0.17 ± 0.18 fewer. Different words
+  for tall guards and tall big men: forwards did not show it. Hoops IQ, and the deeper bench.
+- **Uneven sides** (70 against 50) show every area plainly, Shooting and Handling too, but there
+  one side is better at everything.
+- Run the check again when the match's numbers change, and drop what they no longer bear out.
 
 **The readability risk.** Ten bodies share half a court on a phone. Slice M1 exists to
 answer this before anything else is built. If it does not read, the fallbacks are a

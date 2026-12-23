@@ -20,16 +20,13 @@ const all = (c: Change): Record<number, Change> => ({ 0: c, 1: c, 2: c, 3: c, 4:
 const us = team('Us');
 
 describe('who to stop', () => {
-  it('is the point guard, who has the ball, unless somebody shoots far better', () => {
+  it('is the point guard, who has the ball, however well anybody else shoots', () => {
     expect(scoutReport(us, team('Them')).scorer.pos).toBe('PG');
-    expect(scoutReport(us, team('Them', { 2: { shooting: 60 + SCOUT.ball } })).scorer.pos).toBe('PG');
-    expect(scoutReport(us, team('Them', { 2: { shooting: 61 + SCOUT.ball } })).scorer.pos).toBe('SF');
+    expect(scoutReport(us, team('Them', { 0: { shooting: 20 }, 2: { shooting: 99 } })).scorer.pos).toBe('PG');
   });
 
   it('and the best shot of the rest, never the same man and never the centre', () => {
-    expect(scoutReport(us, team('Them', { 3: { shooting: 70 }, 4: { shooting: 85 } })).shooter.pos).toBe('PF');
-    const r = scoutReport(us, team('Them', { 2: { shooting: 95 }, 1: { shooting: 70 } }));
-    expect([r.scorer.pos, r.shooter.pos]).toEqual(['SF', 'SG']);
+    expect(scoutReport(us, team('Them', { 0: { shooting: 90 }, 3: { shooting: 70 }, 4: { shooting: 85 } })).shooter.pos).toBe('PF');
   });
 });
 
@@ -47,14 +44,16 @@ describe('height', () => {
 
 describe('what each side is better at', () => {
   it('is the area it is furthest ahead in, with both ratings', () => {
-    const r = scoutReport(team('Us', all({ speed: 70, strength: 68 })), team('Them', all({ shooting: 72, handling: 67 })));
-    expect(r.ours).toEqual({ key: 'speed', us: 70, them: 60 });
-    expect(r.theirs).toEqual({ key: 'shooting', us: 60, them: 72 });
+    const quick = team('Quick', all({ speed: 72, strength: 60 }));
+    const strong = team('Strong', all({ speed: 60, strength: 70 }));
+    const r = scoutReport(quick, strong);
+    expect(r.ours).toEqual({ key: 'speed', us: 72, them: 60 });
+    expect(r.theirs).toEqual({ key: 'inside', us: 60, them: 70 });
+    expect(scoutReport(team('Us', all({ speed: 67, strength: 70 })), team('Them')).ours?.key).toBe('inside');
   });
 
-  it('counts only the men whose job it is', () => {
-    // A centre who can shoot and guards who can lift change nothing.
-    const r = scoutReport(team('Us', { 4: { shooting: 99, handling: 99 }, 0: { strength: 99 }, 1: { strength: 99 } }), team('Them'));
+  it('counts only the men whose job it is, and only speed and strength', () => {
+    const r = scoutReport(team('Us', { ...all({ shooting: 99, handling: 99, iq: 99 }), 0: { strength: 99 }, 1: { strength: 99 } }), team('Them'));
     expect([r.ours, r.theirs]).toEqual([null, null]);
   });
 

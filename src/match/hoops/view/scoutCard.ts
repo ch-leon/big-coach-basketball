@@ -17,20 +17,15 @@ export interface ScoutLine {
 
 const POS: Readonly<Record<Position, string>> = { PG: 'point guard', SG: 'shooting guard', SF: 'small forward', PF: 'power forward', C: 'centre' };
 const AREA: Readonly<Record<AreaKey, { name: string; ours: string; theirs: string }>> = {
-  shooting: { name: 'Shooting', ours: 'Our jump shots should drop more than theirs', theirs: 'Their jump shots should drop. Get a hand up' },
-  handling: { name: 'Handling', ours: 'We should cough it up less', theirs: 'They look after the ball. So must we' },
-  speed: { name: 'Speed', ours: 'Drive at them. They will be chasing', theirs: 'They will get past us now and then. Get help to the ring' },
-  inside: { name: 'Strength inside', ours: 'Rebounds should come our way', theirs: 'They should win a few extra rebounds. Box out' },
+  speed: { name: 'Speed', ours: 'We should get past them a little more often', theirs: 'They will get past us a little more often. Get help to the ring' },
+  inside: { name: 'Strength inside', ours: 'Good for the odd extra rebound', theirs: 'They will nick the odd extra rebound. Box out' },
 };
 
 const who = (p: HoopsPlayerSheet): string => `#${p.num} ${p.name}`;
 
 function heightLine(g: HeightGap): ScoutLine {
   const [tall, short] = g.taller === 'us' ? [g.us, g.them] : [g.them, g.us];
-  const guard = tall.pos === 'PG' || tall.pos === 'SG';
-  const ours = guard ? 'He can shoot over his man' : 'He should get more rebounds than his man';
-  const theirs = guard ? 'He can shoot over our man' : 'Put a body on him when a shot goes up';
-  return { label: g.taller === 'us' ? 'Our height' : 'Their height', fact: `${who(tall)}, ${POS[tall.pos]}: ${tall.heightCm} cm v ${short.heightCm} cm (+${g.cm})`, so: g.taller === 'us' ? ours : theirs };
+  return { label: g.taller === 'us' ? 'Our height' : 'Their height', fact: `${who(tall)}, ${POS[tall.pos]}: ${tall.heightCm} cm v ${short.heightCm} cm (+${g.cm})`, so: g.taller === 'us' ? 'Good for the odd extra basket or rebound' : 'He will nick the odd extra basket or rebound' };
 }
 
 export function scoutLines(r: ScoutReport): ScoutLine[] {
@@ -40,10 +35,10 @@ export function scoutLines(r: ScoutReport): ScoutLine[] {
   };
   const areas = [...area('ours', 'We are better at'), ...area('theirs', 'They are better at')];
   return [
-    { label: 'Main man', fact: `${who(r.scorer)}, ${POS[r.scorer.pos]}: Shooting ${r.scorer.stats.shooting}`, so: r.scorer.pos === 'PG' ? 'Has the ball most and usually scores most' : 'Best shot they have got. Make him work' },
-    { label: 'Stay close to', fact: `${who(r.shooter)}, ${POS[r.shooter.pos]}: Shooting ${r.shooter.stats.shooting}`, so: 'Leave him open and you will hear about it' },
+    { label: 'Main man', fact: `${who(r.scorer)}, ${POS[r.scorer.pos]}: Shooting ${r.scorer.stats.shooting}`, so: 'Has the ball most, and scores more than most. Make him work' },
+    { label: 'Stay close to', fact: `${who(r.shooter)}, ${POS[r.shooter.pos]}: Shooting ${r.shooter.stats.shooting}`, so: 'Best shot of the rest. Leave him open and you will hear about it' },
     r.height ? heightLine(r.height) : { label: 'Height', fact: 'Nobody has much on his opposite number', so: 'No free lunches up there' },
-    ...(areas.length ? areas : [{ label: 'The rest', fact: 'Little in it for shooting, handling, speed or strength', so: 'Could go either way' }]),
+    ...(areas.length ? areas : [{ label: 'The rest', fact: 'Little in it for speed or strength', so: 'Could go either way' }]),
   ];
 }
 
