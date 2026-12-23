@@ -1,4 +1,4 @@
-// src/match/hoops/view/art/hooper/frames.ts — painted frames, kept. Ten players in three
+// src/match/hoops/view/art/hooper/frames.ts — painted frames, kept. Twenty players in three
 // views, both ways, over ninety-odd frames is thousands of pictures, so nothing is painted
 // until it is first on screen, and what is kept is bounded: the least recently seen go
 // first. The bounded store and its packing are the rugby match's own (labs/art/trial/
@@ -10,8 +10,8 @@ import { FRAME_H, FRAME_W, hooperHead, paintHooper, type Hooper } from './body';
 import { holding, reel, type HooperPicture } from './picture';
 import { hooperPose } from './poses';
 
-/** Room for a whole game's worth of pictures, and a ceiling on their memory. */
-export const LIMITS = { frames: 4096, bytes: 16 * 1024 * 1024, heads: 120 } as const;
+/** Room for a whole game's worth of pictures, both benches included (about 5,900), and a ceiling on their memory. */
+export const LIMITS = { frames: 8192, bytes: 16 * 1024 * 1024, heads: 120 } as const;
 
 /** A name for everything painted into a player that isn't his pose: the same name, the same art. */
 export function hooperTag(h: Hooper): string {

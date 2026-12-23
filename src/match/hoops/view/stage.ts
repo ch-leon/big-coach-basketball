@@ -11,6 +11,7 @@ import { TICK_S } from '../../core/engine';
 import { ballPlace } from '../ball';
 import { attackDir, hoopAt, hoopOf } from '../court';
 import { HOOPS } from '../knobs';
+import { hooperMen } from './art/hooper/cast';
 import type { HoopsSnapshot } from '../snapshot';
 import { ANIM, cycleRate, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type Facing, type Moments, type Motion } from './anim';
 import { hooperAnchors, type Hooper } from './art/hooper/body';
@@ -36,6 +37,7 @@ const SPEED_RATE = 12;
 const GATHER_MOST = (ANIM.gather + 0.15) / TICK_S;
 
 export interface StageBody {
+  /** Who is in this place in the picture: a substitution changes him. */
   hooper: Hooper;
   motion: Motion;
   facing: Facing;
@@ -82,6 +84,9 @@ const nobody = (): never => {
 };
 
 export class Stage {
+  /** The twenty, by id. */
+  private readonly men: readonly Hooper[];
+  /** The ten places on the floor. */
   readonly bodies: StageBody[];
   readonly ball: StageBall = { x: 0, ground: 0, height: 0, loose: true, by: -1, depth: 0 };
   readonly moments: Moments = emptyMoments();
@@ -100,8 +105,10 @@ export class Stage {
   /** A picture to ask about without showing it. */
   private readonly asked: HooperPicture = { anim: 'idle', frame: 0, view: 'front', left: false, moving: false, ball: true };
 
-  constructor(hoopers: readonly Hooper[]) {
-    this.bodies = hoopers.map((hooper, i) => ({
+  /** For the match `s` is from, at whatever tick. */
+  constructor(s: HoopsSnapshot) {
+    this.men = hooperMen(s.men);
+    this.bodies = s.players.map((p) => this.men[p.man]!).map((hooper, i) => ({
       hooper,
       motion: { speed: 0, cycle: i * 0.29, gather: -1, atRim: false, boarding: false, lift: 0, moving: false },
       facing: { view: hooper.strip.side === 'home' ? 'front' : 'back', left: hooper.strip.side === 'away' },
@@ -134,6 +141,8 @@ export class Stage {
     const p = cur.players[i]!;
     const q = prev.players[i]!;
     const now = ctx.snap;
+    // The new man is seen from the tick he takes the place, where the old one left it.
+    b.hooper = this.men[now.players[i]!.man]!;
     const span = (cur.tick - prev.tick) * TICK_S;
     const speed = span > 0 ? Math.hypot(p.at.x - q.at.x, p.at.y - q.at.y) / span : 0;
     b.motion.speed = jumped ? speed : b.motion.speed + (speed - b.motion.speed) * (1 - Math.exp(-dt * SPEED_RATE));
