@@ -118,11 +118,16 @@ export interface LabTeamId {
   rotation?: Rotation;
   /** Every man's starting legs. */
   legs?: number;
+  /** Every man this many cm taller. */
+  tall?: number;
+  /** Every man this much better at one stat. */
+  plus?: { stat: StatKey; by: number };
 }
 
 /**
  * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
- * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`. Default `stat.baseline`, Standard, fresh.
+ * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`. To measure what something is worth, every man
+ * may be taller or better at one stat: `red.tall10`, `red.handling15`. Default `stat.baseline`, Standard, fresh.
  */
 export function parseTeamId(text: string): LabTeamId {
   const [head = '', ...options] = text.split('.');
@@ -136,6 +141,11 @@ export function parseTeamId(text: string): LabTeamId {
     const rotation = ROTATIONS.find((r) => r === o);
     const legs = /^legs(\d{1,3})$/.exec(o);
     if (rotation) out.rotation = rotation;
+    const tall = /^tall(\d{1,2})$/.exec(o);
+    if (tall) out.tall = Number(tall[1]);
+    const plus = /^([a-z]+)(\d{1,2})$/.exec(o);
+    const stat = STATS.find((k) => k === plus?.[1]);
+    if (stat) out.plus = { stat, by: Number(plus![2]) };
     if (legs) out.legs = Math.min(100, Number(legs[1]));
   }
   return out;
@@ -145,7 +155,12 @@ export function parseTeamId(text: string): LabTeamId {
 export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = false): HoopsTeamSheet {
   const t = parseTeamId(id);
   const sheet = labTeam(second ? `${t.id}-b` : t.id, t.rating, `${labTeamName(t.id)}${second ? ' B' : ''}`, avoid);
-  const start = (p: HoopsPlayerSheet): HoopsPlayerSheet => (t.legs === undefined ? p : { ...p, legs: t.legs });
+  const start = (p: HoopsPlayerSheet): HoopsPlayerSheet => ({
+    ...p,
+    ...(t.legs === undefined ? {} : { legs: t.legs }),
+    heightCm: p.heightCm + (t.tall ?? 0),
+    stats: t.plus ? { ...p.stats, [t.plus.stat]: clampStat(p.stats[t.plus.stat] + t.plus.by) } : p.stats,
+  });
   return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation };
 }
 

@@ -6,7 +6,7 @@
 import { add, dist, scale, type Vec } from '../../core/vec';
 import { mustShoot } from '../clock';
 import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
-import { driveContest, handleContest, passChance, reachContest, shotChance, type ShotSituation } from '../contests';
+import { driveContest, handleContest, passChance, reachContest, scoreChance, type ShotSituation } from '../contests';
 import { defenceNow, tiredness } from '../fatigue';
 import { pow } from '../exact';
 import { HOOPS } from '../knobs';
@@ -102,7 +102,7 @@ const taste = (z: Zone): number => {
   return z === 'rim' ? d.rim : z === 'short' ? d.short : z === 'mid' ? d.mid : d.three;
 };
 /** What a shot is worth to the offence: its points, sharpened, times the taste for its zone. */
-const worth = (sit: ShotSituation): number => pow(shotChance(sit) * zonePoints(sit.zone), HOOPS.decide.evPower) * taste(sit.zone);
+const worth = (sit: ShotSituation): number => pow(scoreChance(sit) * zonePoints(sit.zone), HOOPS.decide.evPower) * taste(sit.zone);
 
 /** The handler's choice: weights from what each option is worth now, then one roll. */
 function decide(st: HoopsState, h: HoopsPlayer): void {
@@ -165,7 +165,7 @@ function startDrive(st: HoopsState, h: HoopsPlayer): void {
   const hoop = hoopOf(st.offence);
   const outcome = handleContest(st.rng.next(), h.sheet.stats.handling)
     ? ('handling' as const)
-    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: defenceNow(markOf(st, h)), careful: onLast(markOf(st, h)) });
+    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), handling: h.sheet.stats.handling, defence: defenceNow(markOf(st, h)), careful: onLast(markOf(st, h)) });
   const target = outcome === 'blow-by' ? toward(hoop, h.body.pos, dr.layupAt) : toward(h.body.pos, hoop, Math.min(dr.containedStep, dist(h.body.pos, hoop) - dr.layupAt));
   st.drove = true;
   // The lane is his: a cutter on his way clears out.

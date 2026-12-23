@@ -18,6 +18,7 @@ export interface TeamTotals {
   offReb: number;
   defReb: number;
   steals: number;
+  blocks: number;
   turnovers: number;
   lost: Record<TurnoverKind, number>;
   /** Personal fouls (a charge included), which contest each came from, and the free throws they gave the other side. */
@@ -41,6 +42,7 @@ export interface PlayerLine {
   rebounds: number;
   assists: number;
   steals: number;
+  blocks: number;
   turnovers: number;
   fouls: number;
 }
@@ -59,6 +61,7 @@ const empty = (): TeamTotals => ({
   offReb: 0,
   defReb: 0,
   steals: 0,
+  blocks: 0,
   turnovers: 0,
   lost: { stripped: 0, 'bad-pass': 0, handling: 0, 'shot-clock': 0, charge: 0 },
   fouls: 0,
@@ -121,6 +124,9 @@ export function teamTotals(events: readonly HoopsEvent[]): Record<Side, TeamTota
       case 'steal':
         t.steals++;
         break;
+      case 'block':
+        t.blocks++;
+        break;
       case 'turnover':
         t.turnovers++;
         t.lost[e.detail as TurnoverKind]++;
@@ -148,7 +154,7 @@ export const THREES: readonly Zone[] = ZONES.filter((z) => zonePoints(z) === 3);
 
 /** One line for each of the twenty, by id. */
 export function playerLines(events: readonly HoopsEvent[], players: readonly { id: number; side: Side }[]): PlayerLine[] {
-  const lines = players.map((p) => ({ id: p.id, side: p.side, points: 0, rebounds: 0, assists: 0, steals: 0, turnovers: 0, fouls: 0 }));
+  const lines = players.map((p) => ({ id: p.id, side: p.side, points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0 }));
   for (const e of events) {
     const l = e.man === undefined ? undefined : lines[e.man];
     if (!l) continue;
@@ -157,6 +163,7 @@ export function playerLines(events: readonly HoopsEvent[], players: readonly { i
       if (e.assist !== undefined) lines[e.assistMan!]!.assists++;
     } else if (e.kind === 'rebound') l.rebounds++;
     else if (e.kind === 'steal') l.steals++;
+    else if (e.kind === 'block') l.blocks++;
     else if (e.kind === 'turnover') l.turnovers++;
     else if (e.kind === 'foul') l.fouls++;
   }

@@ -7,7 +7,11 @@ import { knobRegistry, type Overrides } from '../core/knobs';
 
 export const HOOPS = {
   /** The stat every contest is measured from: the spec's numbers are for two 60-rated players. */
-  stat: { baseline: 60 },
+  stat: {
+    baseline: 60,
+    /** How much of a man's distance from the baseline shows in a match (1 is all of it): how often the better side wins. */
+    effect: 0.3,
+  },
   /**
    * The match (§2): how many quarters, and the safety net. Whoever holds the ball this
    * many seconds after his side last won it must shoot, whatever the clocks and the
@@ -85,18 +89,18 @@ export const HOOPS = {
     pf: { low: 198, high: 208 },
     c: { low: 203, high: 216 },
   },
-  /** Height in contests: each 5 cm is worth this many stat points (§3.2). */
-  height: { pointsPer5cm: 4, reference: 200 },
+  /** Height in contests: each 5 cm is worth this many stat points as the match plays them, so `stat.effect` does not shrink it (§3.2). */
+  height: { pointsPer5cm: 0.8, reference: 200 },
   /** The shot (§5.1). Open make %, by zone, for two 60s of equal height. */
   shot: {
-    rim: 74,
+    rim: 76,
     short: 53,
     mid: 48,
     three: 43,
     corner: 45,
     heave: 12,
     /** Points of make % per point of Shooting (Finish at the rim) from 60. */
-    perSkill: 0.4,
+    perSkill: 0.5,
     /** Nearest defender within `near` m: −nearPenalty; within `tight` m and set: −tightPenalty. */
     near: 2,
     nearPenalty: 8,
@@ -121,6 +125,26 @@ export const HOOPS = {
     /** The arc above the straight line from hand to rim: base plus per metre. */
     arcBase: 0.8,
     arcPerM: 0.18,
+  },
+  /**
+   * Rim protection and blocks (§5.7). A contested shot is blocked this often, %, by where it is
+   * taken, plus per point of the defender's Interior defence (and height) over the shooter's skill.
+   */
+  block: {
+    rim: 12,
+    short: 6,
+    jumper: 1,
+    perPoint: 0.25,
+    max: 45,
+    /** Inside short range each point of his Interior defence from 60 takes this off the make %. */
+    interior: 0.4,
+    /** The defence recovers this share of blocks, %. */
+    recovered: 60,
+    /** The ball comes down this far away, m, spread this many degrees either side of back where it came from, in this long, s. */
+    outMin: 1.5,
+    outMax: 4,
+    spread: 70,
+    time: 0.6,
   },
   /**
    * Fouls (§5.8). The drive's and the reach's are shares of their own contests
@@ -177,13 +201,13 @@ export const HOOPS = {
    */
   legs: {
     stand: 0.06,
-    run: 0.36,
+    run: 0.32,
     guardBall: 0.1,
     crash: 0.18,
-    /** Each point of Stamina under 60 costs this much more (0.01 is 1%), between these. */
-    perStamina: 0.01,
-    minRate: 0.6,
-    maxRate: 1.5,
+    /** Each point of Stamina under 60 costs this much more (0.05 is 5%), between these. */
+    perStamina: 0.05,
+    minRate: 0.4,
+    maxRate: 1.8,
     /** Back, a second of game clock on the bench; and for everyone at a quarter break and at half-time. */
     bench: 0.5,
     quarterBreak: 4,
@@ -249,7 +273,9 @@ export const HOOPS = {
     foul: 7,
     charge: 2,
     /** Points of blow-by share per point of Drive over Perimeter defence (taken from contained). */
-    perPoint: 0.5,
+    perPoint: 0.7,
+    /** Points of the stripped share per point of Handling under the defender's Perimeter defence. */
+    strippedPerPoint: 0.15,
     /** Seconds from the first step to the outcome showing. */
     reveal: 0.6,
     /** How far a contained drive gets, and the stall before the next look. */
@@ -274,7 +300,7 @@ export const HOOPS = {
    * The ball-handling error (§2: travelling, a double dribble or a lost dribble, one
    * turnover). Rolled as a drive starts: base %, less per point of Handling over 60.
    */
-  handle: { error: 1.5, perHandling: 0.06 },
+  handle: { error: 1.5, perHandling: 0.15 },
   /** The pass (§5.3). Completion % by length; failures split deflected / intercepted / thrown away. */
   pass: {
     short: 99,
@@ -290,7 +316,7 @@ export const HOOPS = {
     /** An on-ball defender this close pressures the passer. */
     pressureM: 1.2,
     pressurePenalty: 2,
-    perPassing: 0.2,
+    perPassing: 0.3,
     /** Nobody within `clearM` of either man and nobody in the lane (an outlet, most inbounds): this %. */
     clear: 99.5,
     clearM: 2,
@@ -373,7 +399,7 @@ export const HOOPS = {
     /** Inside position (boxed out) is worth this many points. */
     inside: 5,
     /** Within a side, a man's weight falls by e for each this many points behind the best claim. */
-    falloff: 6,
+    falloff: 17,
     /** The offence's share never goes below or above these, %. */
     minShare: 3,
     maxShare: 85,
