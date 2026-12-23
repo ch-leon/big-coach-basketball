@@ -30,12 +30,14 @@ const FRAME: Readonly<Record<Position, { builds: readonly ChibiLook['build'][]; 
 
 const pick = <T>(from: readonly T[], h: number): T => from[h % from.length]!;
 
-/** One player's look. */
-export function hooperLook(p: Identity): ChibiLook {
-  const key = `${p.side}|${p.name}|${p.num}`;
-  const roll = (what: string): number => hashKey(`${key}/${what}`);
+type Cut = (typeof CUTS)[number];
+const rollFor = (p: Identity, what: string): number => hashKey(`${p.side}|${p.name}|${p.num}/${what}`);
+const ownCut = (p: Identity): Cut => pick(CUTS, rollFor(p, 'cut'));
+
+/** One player's look, in his own cut unless given another. What goes with a cut (a tie, room for a headband) follows it. */
+export function hooperLook(p: Identity, cut: Cut = ownCut(p)): ChibiLook {
+  const roll = (what: string): number => rollFor(p, what);
   const { builds, stature } = FRAME[p.pos];
-  const cut = pick(CUTS, roll('cut'));
   const beard = roll('beard') % 5 === 0;
   const whiskers = roll('whiskers') % 6;
   const band = cut !== 'headband' && cut !== 'curls' && cut !== 'ponytail' && roll('band') % 5 === 0;
@@ -55,15 +57,11 @@ export function hooperLook(p: Identity): ChibiLook {
  * on a side share a cut: a player whose cut is taken gets the next one along.
  */
 export function hooperTeam(five: readonly Identity[]): Hooper[] {
-  const taken = new Set<string>();
+  const taken = new Set<Cut>();
   return five.map((p) => {
-    let look = hooperLook(p);
-    for (let i = 1; i < CUTS.length && taken.has(look.head); i++) {
-      const head = CUTS[(CUTS.indexOf(look.head as (typeof CUTS)[number]) + 1) % CUTS.length]!;
-      const { hairTie: _, ...rest } = look;
-      look = { ...rest, head, ...((head === 'braids' || head === 'ponytail') && { hairTie: KIT_BASE[p.side].trim }) };
-    }
-    taken.add(look.head);
-    return { look, number: p.num, strip: stripFor(p.side) };
+    let cut = ownCut(p);
+    for (let i = 1; i < CUTS.length && taken.has(cut); i++) cut = CUTS[(CUTS.indexOf(cut) + 1) % CUTS.length]!;
+    taken.add(cut);
+    return { look: hooperLook(p, cut), number: p.num, strip: stripFor(p.side) };
   });
 }

@@ -63,6 +63,19 @@ describe('who they are', () => {
     expect(many.some((l) => l.head === 'headgear')).toBe(false);
   });
 
+  it('a cut that leaves no room for a headband never gets one, even when it was handed on', () => {
+    let moved = 0;
+    for (let i = 0; i < 400; i++) {
+      const ids = Array.from({ length: 5 }, (_, k) => ({ side: 'home' as const, name: `Player ${i}-${k}`, num: k, pos: 'SF' as const }));
+      hooperTeam(ids).forEach((h, k) => {
+        if (h.look.head !== hooperLook(ids[k]!).head) moved++;
+        if (['headband', 'curls', 'ponytail'].includes(h.look.head!)) expect(h.look.headwear, ids[k]!.name).toBeUndefined();
+        expect(h.look.hairTie !== undefined, ids[k]!.name).toBe(h.look.head === 'braids' || h.look.head === 'ponytail');
+      });
+    }
+    expect(moved).toBeGreaterThan(200);
+  });
+
   it('bigs stand taller than wings, and wings taller than guards', () => {
     const tall = (h: Hooper): number => {
       const { headwear: _off, ...look } = h.look;
@@ -249,6 +262,20 @@ describe('the store', () => {
     expect(frames.key(home[0]!, p)).toBe(frames.key({ ...home[0]! }, p));
     expect(frames.key(home[0]!, p)).not.toBe(frames.key(home[1]!, p));
     expect(frames.key(home[0]!, p)).not.toBe(frames.key({ ...home[0]!, number: 99 }, p));
+    // Moving, holding the ball and blinking each change the drawing, so each changes the key.
+    const differs = (a: HooperPicture, b: HooperPicture): void => {
+      expect(pictureKey(a)).not.toBe(pictureKey(b));
+      for (const x of [a, b]) {
+        frames.read(home[0]!, x, out);
+        expect(same(out, paintHooper(home[0]!, x, { blink: !!x.blink }))).toBe(true);
+      }
+    };
+    for (const view of VIEWS) {
+      differs(picture('dribble', 3, { view }), picture('dribble', 3, { view, moving: true }));
+      differs(picture('defend', 3, { view }), picture('defend', 3, { view, moving: true }));
+      differs(picture('dunk', 2, { view }), picture('dunk', 2, { view, ball: false }));
+    }
+    differs(p, picture('idle', 0, { blink: true }));
     // A loop wraps, a play-through holds its last frame.
     expect(pictureKey(picture('run', 14))).toBe(pictureKey(picture('run', 2)));
     expect(reel('dunk', 40)).toBe(FRAMES.dunk - 1);
