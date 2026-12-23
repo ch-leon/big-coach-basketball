@@ -215,7 +215,20 @@ describe('what the totals and the screen say', () => {
           if (e.kind === 'foul') expect(p).toEqual(e.detail === 'charge' ? null : { text: `FOUL #${snap.players[e.player!]!.num} ${snap.players[e.player!]!.name}`, player: e.player, big: false });
           if (p) words.add(p.text.replace(/ #\d+ \w+$/, ''));
         }
-    for (const w of ['FOUL', 'AND ONE!', '2 FREE THROWS', '1 FREE THROW', 'GOOD! 1 OF 2', 'MISS 1 OF 2']) expect([...words]).toContain(w);
+    for (const w of ['FOUL', 'AND ONE!', '2 FREE THROWS', 'GOOD! 1 OF 2', 'MISS 1 OF 2']) expect([...words]).toContain(w);
+  });
+
+  it('AND ONE is what is left over him once the tick is drawn: the scene keeps the newest pop-up a man', () => {
+    let seen = 0;
+    for (const g of games)
+      for (const { snap, events } of g) {
+        const make = events.find((e) => e.kind === 'make' && e.fouled);
+        if (!make) continue;
+        seen++;
+        const over = events.map((e) => popupFor(e, snap.players)).filter((p) => p?.player === make.player);
+        expect(over[over.length - 1]!.text).toMatch(/^AND ONE!/);
+      }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it('the scoreboard shows each side\'s fouls and lights them in the penalty; the full-time card adds them up', () => {

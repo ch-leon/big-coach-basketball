@@ -30,7 +30,9 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[]): Po
     case 'substitution':
       return { text: `ON: ${who}`, player: p.id, big: false };
     case 'free-throws':
-      return { text: `${e.shots} FREE THROW${e.shots === 1 ? '' : 'S'} ${who}`, player: p.id, big: false };
+      // The one after a basket comes with AND ONE!, over the same man on the same tick: that is the call to read.
+      if (e.shots === 1) return null;
+      return { text: `${e.shots} FREE THROWS ${who}`, player: p.id, big: false };
     case 'make':
       if (e.free) return { text: `GOOD! ${e.free.n} OF ${e.free.of}`, player: p.id, big: true };
       if (e.fouled) return { text: `AND ONE! ${who}`, player: p.id, big: true };
