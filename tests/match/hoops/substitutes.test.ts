@@ -235,6 +235,8 @@ describe('who is drawn in each place', () => {
       const man = ctx.snap.players[ball.by]!.man;
       if (man % 10 < 5) continue;
       const b = bodies[ball.by]!;
+      // On his feet with it: a dunk has its own way of carrying a man (stage.test.ts).
+      if (b.picture.anim !== 'hold' && b.picture.anim !== 'dribble') continue;
       const at = hooperAnchors(men[man]!.hooper.look, b.picture).ball;
       expect(ball.x - b.x).toBeCloseTo(at.x * HOOPER_SCALE, 6);
       expect(b.up - ball.height).toBeCloseTo(at.y * HOOPER_SCALE, 6);
