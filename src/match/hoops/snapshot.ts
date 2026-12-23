@@ -17,9 +17,10 @@ export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-
  * `by` is the defender who gets a hand to it, and `to` is where that happens. A shot's `at`
  * is where the shooter stood (its `from` is his hand): the spot its zone was read from.
  *
- * A pass that is a `lob` is caught in the air at the rim, and the man who catches it begins
- * his shot on that tick; that shot is an `oop`. `dunk` says whether a shot is one (left out,
- * the view decides), and `style` names the dunk (the lab's reel: view/show/styles.ts).
+ * A pass that is a `lob` is caught in the air
+ * at the rim, and the man who catches it begins his shot on that tick; that shot is an
+ * `oop`. `dunk` says whether a shot is one (left out, the view decides), and `style` names
+ * the dunk (the lab's reel: view/show/styles.ts).
  */
 export type HoopsBall =
   | { kind: 'held'; by: number; dribbling: boolean }
