@@ -31,6 +31,7 @@ const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 describe('the clubs', () => {
   it('has a league’s worth, each complete', () => {
     expect(CLUBS.length).toBeGreaterThanOrEqual(16);
+    expect(clubName(clubById('pips')!)).toBe('Orange Pips');
     for (const c of CLUBS) {
       expect(c.id).toMatch(/^[a-z]+(-[a-z]+)*$/);
       for (const colour of [c.home.jersey, c.home.trim, c.away.jersey, c.away.trim]) expect(colour).toMatch(/^#[0-9a-f]{6}$/);
@@ -105,7 +106,7 @@ describe('the clubs in the lab', () => {
   it('offers the two plain sides and every club', () => {
     expect(LAB_TEAMS.slice(0, 2).map((t) => t.id)).toEqual(['red', 'blue']);
     expect(LAB_TEAMS).toHaveLength(CLUBS.length + 2);
-    for (const c of CLUBS) expect(LAB_TEAMS).toContainEqual({ id: c.id, name: clubName(c) });
+    for (const c of CLUBS) expect(LAB_TEAMS).toContainEqual({ id: c.id, name: `${c.nickname}, ${c.town}` });
     // Every id survives the address and its rating and options.
     for (const t of LAB_TEAMS) expect(parseTeamId(`${t.id}72.deep`)).toMatchObject({ id: t.id, rating: 72, rotation: 'deep' });
     expect(withTeam('red72.deep.legs40', 'big-prawns')).toBe('big-prawns72.deep.legs40');

@@ -87,10 +87,10 @@ export function kitsFor(home: Club, away: Club): { home: Kit; away: Kit; changed
 
 // ── In the lab ───────────────────────────────────────────────────────────────
 
-/** The sides the lab offers: its two plain ones, then the clubs by name. */
+/** The sides the lab offers: its two plain ones, then the clubs by nickname, which comes first so a narrow list still shows it. */
 export const LAB_TEAMS: readonly { id: string; name: string }[] = [
   ...['red', 'blue'].map((id) => ({ id, name: labTeamName(id) })),
-  ...CLUBS.map((c) => ({ id: c.id, name: clubName(c) })).sort((a, b) => a.name.localeCompare(b.name)),
+  ...CLUBS.map((c) => ({ id: c.id, name: `${c.nickname}, ${c.town}` })).sort((a, b) => a.name.localeCompare(b.name)),
 ];
 
 /** `text` (a team id with its rating and options, `mozzies72.deep`) with another team in it. */
