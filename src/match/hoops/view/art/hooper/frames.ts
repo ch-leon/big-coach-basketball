@@ -10,7 +10,7 @@ import { FRAME_H, FRAME_W, hooperHead, paintHooper, type Hooper } from './body';
 import { holding, reel, type HooperPicture } from './picture';
 import { hooperPose } from './poses';
 
-/** Room for a whole game's worth of pictures, both benches included (about 5,900), and a ceiling on their memory. */
+/** Room for a whole game's worth of pictures, both benches included (about 6,300 to 6,800, nearly 16 MB), and a ceiling on their memory. */
 export const LIMITS = { frames: 8192, bytes: 16 * 1024 * 1024, heads: 120 } as const;
 
 /** A name for everything painted into a player that isn't his pose: the same name, the same art. */

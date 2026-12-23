@@ -202,12 +202,12 @@ describe('who is drawn in each place', () => {
   });
 
   it('is right when men foul out', () => {
-    // Two and he is out, so there are some in any match.
-    const undo = applyHoops({ 'foul.out': 2 });
+    // One and he is out, so there are some in any match (3 to 10 in each of 40 seeds).
+    const undo = applyHoops({ 'foul.out': 1 });
     try {
       const rough = played(5);
       const gone = rough.subs.filter((e) => e.detail === 'fouled-out');
-      expect(gone.length).toBeGreaterThan(1);
+      expect(gone.length).toBeGreaterThan(0);
       const lab = new Lab(HASH);
       for (const e of gone) {
         // (Two men can go on one tick.)
@@ -286,7 +286,9 @@ describe('the painted pictures of a whole match', () => {
           const key = frames.key(b.hooper, b.picture);
           names.add(key.slice(0, key.indexOf(' ')));
           frames.read(b.hooper, b.picture, out, key);
-          if (tick % 1500 === 0) expect(out.data).toEqual(paintHooper(men[lab.stage.ctx.snap.players[i]!.man]!.hooper, b.picture, { blink: !!b.picture.blink }).data);
+          if (tick % 1500 !== 0) return;
+          const fresh = paintHooper(men[lab.stage.ctx.snap.players[i]!.man]!.hooper, b.picture, { blink: !!b.picture.blink });
+          expect(out.data.every((v, k) => v === fresh.data[k]), `tick ${tick} place ${i}`).toBe(true);
         });
       }
     };

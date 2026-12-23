@@ -73,8 +73,8 @@ runner's twelve-beat stride (`carryStride`).
   In the air it is the same drawing on its own (`paintBasketball`), turning faster loose
   than on a pass.
 - **Cost.** About half a millisecond to paint a frame and 2.5 KB to keep it. The store
-  holds 8,192 frames or 16 MB, whichever comes first: a match with its changes needs about
-  5,900 (14 MB).
+  holds 8,192 frames or 16 MB, whichever comes first: one match at normal
+  speed needs about 6,300 to 6,800, which nearly fills the 16 MB.
 
 To review them, run the dev server and open `/src/match/hoops/view/review.html`: both
 sides, then one player doing every action in all six views. Pick the player, slow it down
