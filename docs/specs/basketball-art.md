@@ -146,6 +146,29 @@ number of canvas pixels per art pixel at which 260 × 150 world px (`SET_VIEW`, 
 set) still fits: a standing player is about 74 CSS px at 844 × 390. Upright the window is
 capped at 350 world px high, and the panel takes the rest.
 
+## Banners (`banners.ts`)
+
+A strip in the bottom left corner of the court window, in the side's colour, for what a
+pop-up over one player can't say. Built for
+[#29](https://github.com/ch-leon/big-coach-basketball/issues/29).
+
+| In order of importance | When |
+| --- | --- |
+| Closing | Three points or fewer in it with 30 seconds or less on the last quarter's clock; once a match |
+| Foul trouble | A man picks up the foul that leaves him one from fouling out |
+| Run | 8 points without reply, and again each time the same run grows by 6 more |
+| Milestone | A man reaches 10, 20, 30 or 40 points |
+
+- **One at a time.** Each stays up 3.5 seconds of match time and nothing cuts it short. The
+  most important one waiting goes next, and one that has waited 6 seconds is dropped. A run
+  that ends, or a man who fouls out, while his banner waits never gets it.
+- **Seeking.** `readBanners` works out what is up from the match's events and the snapshot,
+  so a seek shows what playing to that tick shows. The closing banner alone is timed off
+  the clock: after a seek its start is counted back, which can be late by as long as the
+  clock was stopped.
+- **How often.** 3.2 a match over 60 lab matches (red v blue, seeds 1 to 60), 8 at most.
+- **The numbers** are `BANNER` in `banners.ts`. None of them is a match knob.
+
 ## On a phone
 
 `layout.ts` keeps the scoreboard, the court window and the panel apart at 390 × 844 and
