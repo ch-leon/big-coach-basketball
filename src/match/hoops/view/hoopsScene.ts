@@ -318,6 +318,8 @@ export class HoopsScene extends Phaser.Scene {
   private onSimEvents(events: readonly HoopsEvent[]): void {
     const cur = this.ctrl.runner.cur;
     for (const e of events) {
+      // A shot blocked as it goes up is only the block.
+      if (e.kind === 'shot' && events.some((x) => x.kind === 'block' && x.tick === e.tick && x.to === e.player)) continue;
       const p = popupFor(e, cur.players, e.kind === 'shot' ? isDunk(cur) : isDunkMake(e, cur));
       if (!p) continue;
       // One pop-up at a time over a player; the newest replaces his last.

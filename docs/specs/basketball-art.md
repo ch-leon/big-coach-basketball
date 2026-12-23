@@ -139,9 +139,14 @@ of it is played slowly.
 - **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends;
   `reel=oop` the alley-oops; `reel=windmill` and so on one of them.
 
-**Alley-oops are not in the sim yet.** The picture is ready for them. The sim has to send
-a pass with `lob: true`, begin the shot on the tick it is caught, and mark that shot and
-its events `oop: true`. Until then they are only in the reel.
+**Alley-oops from the sim.** The sim throws a pass with `lob: true`, begins the shot on the
+tick it is caught, and marks that shot and its events `oop: true`; the picture is made from
+those. Every one that goes in is a dunk. One that misses, or is blocked, brings him down
+without the ball.
+
+**Blocks** (`ANIM.block*`): the blocker goes up (higher at a lob), the ball stays in the
+shooter's hands until the hand gets to it and flies off from there, and the shooter comes
+down. Only the block is called, not the shot.
 
 ## Court and arena (`art/arena.ts`, `art/hoop.ts`, `art/crowd.ts`)
 

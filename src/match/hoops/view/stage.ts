@@ -123,6 +123,8 @@ export class Stage {
   /** The dunk being watched, or null. */
   show: Show | null = null;
   private readonly pick = newPick();
+  /** Where a blocked shot was as the hand got to it, and the tick of the block. */
+  private readonly swat = { x: 0, ground: 0, height: 0, tick: NaN };
   /** What is going on in the picture: the snapshot its state comes from, and the time. */
   readonly ctx: AnimContext = { snap: null as unknown as HoopsSnapshot, time: 0, moments: this.moments };
   private readonly vec = { x: 0, y: 0 };
@@ -275,7 +277,9 @@ export class Stage {
   private board(i: number, now: HoopsSnapshot, jumped: boolean): void {
     const b = this.bodies[i]!;
     const f = now.ball;
-    if (f.kind !== 'loose' || f.chaser !== i || now.phase !== 'rebound') {
+    // (Neither end of a block goes up again for it.)
+    const m = this.moments;
+    if (f.kind !== 'loose' || f.chaser !== i || now.phase !== 'rebound' || (m.blockTick === f.t0 && (i === m.blockOn || i === m.blockPlayer))) {
       b.motion.boarding = false;
       b.boardFrom = NaN;
       return;
@@ -429,6 +433,13 @@ export class Stage {
       }
       o.depth = b.ground + 0.01;
       this.path = NaN;
+      // Where it is as a hand gets to it.
+      if (o.by === this.moments.blockOn) {
+        this.swat.x = o.x;
+        this.swat.ground = o.ground;
+        this.swat.height = o.height;
+        this.swat.tick = this.moments.blockTick;
+      }
       return;
     }
     o.loose = true;
@@ -474,6 +485,14 @@ export class Stage {
       o.x = this.pt.x;
       o.ground = this.pt.y;
       o.height = mix(prev.ballLift, cur.ballLift, alpha) * LIFT_PX;
+      if (flight.kind === 'loose' && !jumped && this.swat.tick === flight.t0) {
+        // Blocked: away from the hand that got to it.
+        const hit = ANIM.blockHit / TICK_S;
+        const w = (1 - clamp01((time - flight.t0 - hit) / (flight.ticks - hit))) ** 2;
+        o.x = mix(o.x, this.swat.x, w);
+        o.ground = mix(o.ground, this.swat.ground, w);
+        o.height = mix(o.height, this.swat.height, w);
+      }
       if (flight.kind === 'loose') {
         // Into the hands going up for it, or down to it on the floor.
         const c = this.bodies[flight.chaser]!;
