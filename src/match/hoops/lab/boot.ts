@@ -68,7 +68,10 @@ export function bootHoopLab(): void {
         notify(`Knobs: ${knobsText(knobs)}`);
       }
     }
-    const ctrl = new HoopLabController(params);
+    // Before the controller, which plays its way to a tick in the address.
+    strip?.destroy();
+    const n = (strip = new BannerStrip());
+    const ctrl = new HoopLabController(params, (r) => n.read(r.cur));
     panel?.destroy();
     const p = new HoopLabPanel(ctrl, { restart: start, notify, sound: mute });
     panel = p;
@@ -76,8 +79,6 @@ export function bootHoopLab(): void {
     const b = (board = new Scoreboard());
     card?.destroy();
     const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
-    strip?.destroy();
-    const n = (strip = new BannerStrip());
     booth.reset();
     history.replaceState(null, '', ctrl.address());
     const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c, n].forEach((x) => x.place(l)) };
@@ -100,7 +101,7 @@ export function bootHoopLab(): void {
         booth.frame(r, (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null)?.['stage'], delta / 1000);
         board?.sync(r.cur);
         card?.sync(r.cur, r.history);
-        strip?.sync(r.cur, r.history);
+        strip?.sync(r.cur);
       });
       game.scene.add(HOOPS_SCENE_KEY, HoopsScene, true, data);
     } else {

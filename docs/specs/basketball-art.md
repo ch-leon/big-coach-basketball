@@ -162,10 +162,8 @@ pop-up over one player can't say. Built for
 - **One at a time.** Each stays up 3.5 seconds of match time and nothing cuts it short. The
   most important one waiting goes next, and one that has waited 6 seconds is dropped. A run
   that ends, or a man who fouls out, while his banner waits never gets it.
-- **Seeking.** `readBanners` works out what is up from the match's events and the snapshot,
-  so a seek shows what playing to that tick shows. The closing banner alone is timed off
-  the clock: after a seek its start is counted back, which can be late by as long as the
-  clock was stopped.
+- **Seeking.** `readBanners` reads every tick in turn, through the controller's `onStep`,
+  which runs in a seek's replay too. So a seek shows what playing to that tick shows.
 - **How often.** 3.2 a match over 60 lab matches (red v blue, seeds 1 to 60), 8 at most.
 - **The numbers** are `BANNER` in `banners.ts`. None of them is a match knob.
 

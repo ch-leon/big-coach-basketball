@@ -1,8 +1,8 @@
 // src/match/hoops/view/banners.ts — the broadcast banners: a run of points, a man one foul
 // from fouling out, a big scoring night and a tight last half-minute, one at a time in the
-// corner of the court window. What is up at a tick is worked out from the match's events and
-// the snapshot alone, so it is the same whether the match was played to there or sought
-// to, and the rules are tested without a browser. The DOM strip at the end only draws it.
+// corner of the court window. The rules read every tick's snapshot in turn, and a seek plays
+// its way to the tick it lands on, so what is up there is what playing to it shows. They are
+// tested without a browser; the DOM strip at the end only draws what they say.
 import { TICK_S } from '../../core/engine';
 import { el, mount } from '../../../ui/dom';
 import type { Side } from '../court';
@@ -44,25 +44,20 @@ export interface Banner {
 
 /** The match so far, as far as the banners go. Only `readBanners` changes it. */
 export interface BannerDesk {
-  /** Events read so far, and the tick it was last brought up to. */
-  read: number;
+  /** The last tick read. */
   tick: number;
   lead: number;
   points: number[];
   run: { side: Side | null; points: number; next: number };
   waiting: Banner[];
   up: Banner | null;
-  /** The tick the last banner went up, and the first tick the screen is free again. */
-  from: number;
+  /** The first tick the screen is free again. */
   free: number;
-  /** Since when it has been a one-score game, and whether the closing banner has been called. */
-  closeSince: number;
+  /** The closing banner has been called. */
   closing: boolean;
 }
 
-export const newDesk = (): BannerDesk => ({
-  read: 0, tick: 0, lead: 0, points: [], run: { side: null, points: 0, next: BANNER.run }, waiting: [], up: null, from: 0, free: 0, closeSince: 0, closing: false,
-});
+export const newDesk = (): BannerDesk => ({ tick: 0, lead: 0, points: [], run: { side: null, points: 0, next: BANNER.run }, waiting: [], up: null, free: 0, closing: false });
 
 const inTicks = (s: number): number => Math.round(s / TICK_S);
 /** One of a few lines, by the moment, so a replay reads the same. */
@@ -72,19 +67,14 @@ const RUN_LINES = ['Nobody has an answer', 'Somebody stop the bleeding', 'The ot
 const FOUL_LINES = ['One more foul and he sits', 'One more and he is a spectator', 'Hands to himself from here'] as const;
 const POINT_LINES = ['Feed the man', 'He will want the match ball', 'Somebody might like to guard him'] as const;
 
-/** Put up whatever is due by `tick`: the screen's next free moment goes to the most important one waiting. */
+/** When the screen is free it goes to the most important one waiting that is still news. */
 function settle(d: BannerDesk, tick: number): void {
-  while (d.waiting.length) {
-    const at = Math.max(d.free, Math.min(...d.waiting.map((b) => b.tick)));
-    if (at > tick) return;
-    d.waiting = d.waiting.filter((b) => at - b.tick <= inTicks(BANNER.wait));
-    const due = d.waiting.filter((b) => b.tick <= at).sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind) || a.tick - b.tick)[0];
-    if (!due) continue;
-    d.waiting.splice(d.waiting.indexOf(due), 1);
-    d.up = due;
-    d.from = at;
-    d.free = at + inTicks(BANNER.hold);
-  }
+  if (tick < d.free) return;
+  drop(d, (b) => tick - b.tick > inTicks(BANNER.wait));
+  d.up = [...d.waiting].sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind) || a.tick - b.tick)[0] ?? null;
+  if (!d.up) return;
+  d.waiting.splice(d.waiting.indexOf(d.up), 1);
+  d.free = tick + inTicks(BANNER.hold);
 }
 
 const drop = (d: BannerDesk, gone: (b: Banner) => boolean): void => void (d.waiting = d.waiting.filter((b) => !gone(b)));
@@ -98,12 +88,9 @@ function readEvent(d: BannerDesk, e: HoopsEvent, s: HoopsSnapshot): void {
   }
   if (e.kind !== 'make') return;
   const n = e.points!;
-  const was = Math.abs(d.lead);
   d.lead += e.side === 'home' ? n : -n;
-  const now = Math.abs(d.lead);
-  if (was > BANNER.close && now <= BANNER.close) d.closeSince = e.tick;
   // Out of reach before it was said: it may be said yet.
-  if (now > BANNER.close && d.waiting.some((b) => b.kind === 'closing')) {
+  if (Math.abs(d.lead) > BANNER.close && d.waiting.some((b) => b.kind === 'closing')) {
     drop(d, (b) => b.kind === 'closing');
     d.closing = false;
   }
@@ -126,29 +113,21 @@ function readEvent(d: BannerDesk, e: HoopsEvent, s: HoopsSnapshot): void {
 }
 
 /**
- * The banner on screen at snapshot `s`, or null. `events` is every event of the match up to
- * it, `d` the desk from the last call: it reads on from there, and from the start after a
- * jump back. Only a new match needs a new desk.
+ * Read the next tick's snapshot: the banner on screen at it, or null. Every tick has to be
+ * read, in order; one that is not after the last starts the match again.
  */
-export function readBanners(d: BannerDesk, events: readonly HoopsEvent[], s: HoopsSnapshot): Banner | null {
-  if (s.tick < d.tick || events.length < d.read) Object.assign(d, newDesk());
+export function readBanners(d: BannerDesk, s: HoopsSnapshot): Banner | null {
+  if (s.tick <= d.tick) Object.assign(d, newDesk());
   d.tick = s.tick;
-  for (; d.read < events.length; d.read++) {
-    const e = events[d.read]!;
-    // Everything on one tick is weighed together.
-    settle(d, e.tick - 1);
-    readEvent(d, e, s);
-  }
+  for (const e of s.events) readEvent(d, e, s);
   const c = s.clock;
-  if (!d.closing && c.quarter === c.quarters && s.phase !== 'over' && c.game > 0 && c.game <= BANNER.closeFrom && Math.abs(d.lead) <= BANNER.close) {
+  const gap = Math.abs(d.lead);
+  if (!d.closing && c.quarter === c.quarters && s.phase !== 'over' && c.game > 0 && c.game <= BANNER.closeFrom && gap <= BANNER.close) {
     d.closing = true;
-    // No event says when the clock got there. After a jump, count back; a stopped clock can only make that late.
-    const tick = Math.max(d.closeSince, s.tick - inTicks(BANNER.closeFrom - c.game));
-    const gap = Math.abs(d.lead);
-    d.waiting.push({ kind: 'closing', side: null, title: gap ? `${gap}-POINT GAME` : 'ALL SQUARE', line: `Inside the last ${BANNER.closeFrom} seconds. Nobody sit down`, tick });
+    d.waiting.push({ kind: 'closing', side: null, title: gap ? `${gap}-POINT GAME` : 'ALL SQUARE', line: `Inside the last ${BANNER.closeFrom} seconds. Nobody sit down`, tick: s.tick });
   }
   settle(d, s.tick);
-  return d.up && s.tick >= d.from && s.tick < d.free && !s.finished ? d.up : null;
+  return s.finished ? null : d.up;
 }
 
 const STYLE_ID = 'hoops-banner-styles';
@@ -159,6 +138,7 @@ export class BannerStrip {
   private readonly line = el('div', { class: 'hn-line' });
   private readonly root = el('div', { class: 'hn-banner' }, this.title, this.line);
   private readonly desk = newDesk();
+  private up: Banner | null = null;
   private shown: Banner | null = null;
 
   constructor() {
@@ -175,8 +155,14 @@ export class BannerStrip {
     s.fontSize = `${l.panelPx}px`;
   }
 
-  sync(snap: HoopsSnapshot, events: readonly HoopsEvent[]): void {
-    const b = readBanners(this.desk, events, snap);
+  /** Every tick, those of a seek's replay too (the controller's onStep). */
+  read(snap: HoopsSnapshot): void {
+    this.up = readBanners(this.desk, snap);
+  }
+
+  /** Every frame. Back at the tip nothing has been read yet, so nothing is up. */
+  sync(snap: HoopsSnapshot): void {
+    const b = snap.tick === this.desk.tick ? this.up : null;
     if (b?.tick === this.shown?.tick && b?.title === this.shown?.title) return;
     this.shown = b;
     this.root.hidden = !b;

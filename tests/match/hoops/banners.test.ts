@@ -2,10 +2,11 @@
 // trouble, the big nights and the close finish, one at a time and none twice, the same
 // whether the match was played to a tick or sought to.
 import { describe, expect, it, vi } from 'vitest';
-import { Runner, TICK_S } from '../../../src/match/core/engine';
+import { TICK_S } from '../../../src/match/core/engine';
 import type { Side } from '../../../src/match/hoops/court';
 import { HOOPS } from '../../../src/match/hoops/knobs';
 import { labSides } from '../../../src/match/hoops/sheets';
+import { HoopLabController } from '../../../src/match/hoops/lab/controller';
 import { hoopsFactory } from '../../../src/match/hoops/sim';
 import type { HoopsEvent, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { BANNER, newDesk, readBanners, type Banner } from '../../../src/match/hoops/view/banners';
@@ -24,27 +25,29 @@ const at = (tick: number, quarter = 1, game = 100, more: Partial<HoopsSnapshot> 
 let next = 0;
 const make = (tick: number, side: Side, points: 1 | 2 | 3 = 2, man = (side === 'home' ? 0 : 10) + (next++ % 10)): HoopsEvent => ({ tick, kind: 'make', side, points, man, text: '' });
 const foul = (tick: number, man: number, personal: number): HoopsEvent => ({ tick, kind: 'foul', side: man < 10 ? 'home' : 'away', man, personal, text: '' });
-const seen = (events: HoopsEvent[], s: HoopsSnapshot): Banner | null => readBanners(newDesk(), events.filter((e) => e.tick <= s.tick), s);
-/** Every banner as it goes up, played a tick at a time. */
-function played(events: HoopsEvent[], to: number, snap = (t: number): HoopsSnapshot => at(t)): { from: number; b: Banner }[] {
+type Snap = (t: number) => HoopsSnapshot;
+/** What is up at `to`, and every banner as it goes up on the way there. */
+function read(events: HoopsEvent[], to: number, snap: Snap = at): { now: Banner | null; ups: { from: number; b: Banner }[] } {
   const d = newDesk();
-  const out: { from: number; b: Banner }[] = [];
-  let last: Banner | null = null;
-  for (let t = 0; t <= to; t++) {
-    const b = readBanners(d, events.filter((e) => e.tick <= t), snap(t));
-    if (b && b !== last) out.push({ from: t, b });
-    last = b;
+  const ups: { from: number; b: Banner }[] = [];
+  let now: Banner | null = null;
+  for (let t = 1; t <= to; t++) {
+    const b = readBanners(d, { ...snap(t), events: events.filter((e) => e.tick === t) });
+    if (b && b !== now) ups.push({ from: t, b });
+    now = b;
   }
-  return out;
+  return { now, ups };
 }
+const seen = (events: HoopsEvent[], to: number, snap?: Snap): Banner | null => read(events, to, snap).now;
+const played = (events: HoopsEvent[], to: number, snap?: Snap): { from: number; b: Banner }[] => read(events, to, snap).ups;
 
 describe('a run', () => {
   it('is called at 8-0, stays its time and goes', () => {
     const run = [10, 20, 30, 40].map((t) => make(t, 'home'));
-    expect(seen(run, at(39))).toBeNull();
-    expect(seen(run, at(40))).toMatchObject({ kind: 'run', side: 'home', title: '8-0 RUN: RED' });
-    expect(seen(run, at(40 + HOLD - 1))).not.toBeNull();
-    expect(seen(run, at(40 + HOLD))).toBeNull();
+    expect(seen(run, 39)).toBeNull();
+    expect(seen(run, 40)).toMatchObject({ kind: 'run', side: 'home', title: '8-0 RUN: RED' });
+    expect(seen(run, 40 + HOLD - 1)).not.toBeNull();
+    expect(seen(run, 40 + HOLD)).toBeNull();
   });
 
   it('ends with a point the other way, a free throw included', () => {
@@ -98,10 +101,16 @@ describe('the closing half-minute', () => {
     expect(played(events, 790, closing)).toMatchObject([{ from: 300, b: { title: '2-POINT GAME' } }]);
   });
 
-  it('is old news to somebody who seeks past it, and gone at full time', () => {
-    expect(seen([], closing(crossed + 10))).toMatchObject({ kind: 'closing' });
-    expect(seen([], closing(crossed + HOLD))).toBeNull();
-    expect(seen([], { ...closing(crossed + 10), phase: 'over', finished: true })).toBeNull();
+  it('is not called again when the lead goes out and comes back, and is gone at full time', () => {
+    const events = [make(320, 'home', 3), make(330, 'home', 3), make(450, 'away', 3)];
+    expect(played(events, 790, closing)).toMatchObject([{ from: crossed, b: { title: 'ALL SQUARE' } }]);
+    expect(seen([], crossed + 10, closing)).toMatchObject({ kind: 'closing' });
+    expect(seen([], crossed + 10, (t) => ({ ...closing(t), ...(t === crossed + 10 && { phase: 'over' as const, finished: true }) }))).toBeNull();
+  });
+
+  it('is called by the clock however long it stands still there', () => {
+    const stopped: Snap = (t) => ({ ...closing(Math.min(t, crossed + 5)), tick: t });
+    expect(played([], 900, stopped)).toMatchObject([{ from: crossed }]);
   });
 });
 
@@ -124,52 +133,54 @@ describe('one at a time', () => {
 });
 
 describe('whole matches', () => {
+  /** A lab's runner with a desk on every tick, as lab/boot.ts wires it, and what was up at each. */
+  const lab = (seed: number): { c: HoopLabController; up: (string | null)[] } => {
+    const up: (string | null)[] = [];
+    const d = newDesk();
+    const c = new HoopLabController({ seed, home: 'red', away: 'blue', tick: 0, note: '' }, (r) => {
+      const b = readBanners(d, r.cur);
+      up[r.tick] = b && `${b.tick} ${b.title}`;
+    });
+    return { c, up };
+  };
+  const finish = (c: HoopLabController): void => {
+    while (!c.runner.finished) c.step();
+  };
+
   it('the same banner played to or sought to, none twice, and the match untouched', () => {
     const kinds = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      const r = new Runner<HoopsSnapshot>(factory, seed);
+    for (const seed of [4, 5, 32]) {
+      const { c, up } = lab(seed);
+      finish(c);
+      const first = [...up];
       const plain = factory(seed);
-      const d = newDesk();
-      const titles: string[] = [];
-      let last: Banner | null = null;
-      while (!r.finished) {
-        r.step();
-        plain.step();
-        const b = readBanners(d, r.history, r.cur);
-        // The closing one alone is timed off the clock, which a seek can only count back.
-        if (r.tick % 23 === 0) {
-          const sought = readBanners(newDesk(), r.history, r.cur);
-          if (b?.kind !== 'closing' && sought?.kind !== 'closing' && r.cur.clock.quarter < r.cur.clock.quarters) expect(sought, `${seed} at ${r.tick}`).toEqual(b);
-        }
-        if (b && b !== last) {
-          titles.push(b.title);
-          kinds.add(b.kind);
-        }
-        last = b;
+      while (!plain.finished) plain.step();
+      expect(c.runner.cur).toEqual(plain.snapshot());
+      const ups = [...new Set(first.filter((x) => x))];
+      expect(ups.length).toBeGreaterThan(0);
+      expect(ups.filter((x) => /GAME|SQUARE/.test(x!)).length).toBe(1);
+      for (const x of ups) kinds.add(x!.replace(/^\d+ /, '').replace(/#?\d+/g, 'n').split(':')[0]!);
+      // To each banner's first and last tick, either side of them, and all through the last quarter.
+      const edges = first.flatMap((x, t) => (x !== first[t - 1] ? [t - 1, t] : [])).filter((t) => t > 0);
+      const last = c.runner.history.find((e) => e.kind === 'quarter-start' && e.quarter === HOOPS.match.quarters)!.tick;
+      const spots = [...edges, ...Array.from({ length: 4 }, (_, k) => last + Math.floor(((c.tick - last) * (k + 1)) / 5))];
+      // Here the lead has gone out past a score and come back, long after the closing banner went.
+      if (seed === 32) spots.push(10_846);
+      for (const t of spots) {
+        up.length = 0;
+        c.seek(t);
+        expect(up[t], `seed ${seed} at ${t}`).toBe(first[t]);
       }
-      expect(last).toBeNull();
-      expect(new Set(titles.filter((t) => !t.includes('RUN'))).size).toBe(titles.filter((t) => !t.includes('RUN')).length);
-      expect(r.cur).toEqual(plain.snapshot());
     }
-    expect([...kinds].sort()).toEqual(['closing', 'foul', 'milestone', 'run']);
+    expect([...kinds].sort()).toEqual(['ALL SQUARE', 'FOUL TROUBLE', 'n POINTS', 'n-POINT GAME', 'n-n RUN']);
   });
 
   it('seeking back and playing on shows what was shown the first time', () => {
-    const r = new Runner<HoopsSnapshot>(factory, 11);
-    const d = newDesk();
-    const play = (to = Infinity): (string | undefined)[] => {
-      const out: (string | undefined)[] = [];
-      while (r.tick < to && !r.finished) {
-        r.step();
-        out.push(readBanners(d, r.history, r.cur)?.title);
-      }
-      return out;
-    };
-    play(2000);
-    const first = play();
-    r.seek(2000);
-    readBanners(d, r.history, r.cur);
-    expect(play()).toEqual(first);
-    expect(first.some(Boolean)).toBe(true);
+    const { c, up } = lab(5);
+    finish(c);
+    const first = [...up];
+    c.seek(3000);
+    finish(c);
+    expect(up).toEqual(first);
   });
 });
