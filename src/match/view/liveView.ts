@@ -12,6 +12,7 @@ import { PICKUP_BALL_X } from '../../art/match/moments';
 import { pictureContext, playerPicture, strideFor, tiredLevel, type PlayerPicture } from './playerPicture';
 import { tryScene, type TryScene } from './tryMob';
 import { breakMan, breakScene } from './walkOff';
+import { runOnScene, type RunOn } from './runOn';
 import { screenFacing } from './screenFacing';
 import { advanceContactAnimation, heldUpCarrier, type ContactAnimation } from './contactAnimation';
 import { flightPlayer, passSpriteOffset } from './handling';
@@ -128,8 +129,8 @@ export class LiveView {
     return aerialBallPoint(this.s, this.screenDir, s, previous);
   }
 
-  /** `heldTicks`: ticks a break has stood still on screen (the full-time whistle, the half-time card; BreakClock), for the walk-off. */
-  draw(prev: Snapshot, cur: Snapshot, alpha: number, timeScale = 1, heldTicks = 0): void {
+  /** `heldTicks`: ticks a break has stood still on screen (the full-time whistle, the half-time card; BreakClock), for the walk-off. `run`: the sides are running out for the half (runOn.ts), the match held on its kick-off. */
+  draw(prev: Snapshot, cur: Snapshot, alpha: number, timeScale = 1, heldTicks = 0, run?: RunOn | null): void {
     const a = Math.max(0, Math.min(1, alpha));
     const points: ContactPoint[] = [];
     let placed = 0;
@@ -167,7 +168,7 @@ export class LiveView {
     const pickupSpot = pickup && world(pickup.at);
     let reachingForBall = false;
     const phaseAge = Math.max(0, drawn - (cur.phase?.since ?? drawn));
-    const brk = heldUp ? null : breakScene(cur, phaseAge + heldTicks, phaseAge);
+    const brk = run ? runOnScene(cur, run) : heldUp ? null : breakScene(cur, phaseAge + heldTicks, phaseAge);
     if (brk) ctx.walkOff = new Map();
     for (let i = 0; i < cur.players.length; i++) {
       const c = cur.players[i]!;
@@ -194,6 +195,11 @@ export class LiveView {
         member.moving = step > MOB_STEP_M;
         const from = toFieldPt({ x: p.x + was.dx, y: p.y + was.dy }); const to = toFieldPt({ x: c.x + on.dx, y: c.y + on.dy });
         member.left = this.s.fieldToWorld(to.fx, to.fy).x < this.s.fieldToWorld(from.fx, from.fy).x;
+      }
+      if (bm && ctx.walkOff) {
+        // Before his picture is made: it is what tells him to celebrate, slump or walk.
+        const at = { x: c.x + bm.dx, y: c.y + bm.dy };
+        ctx.walkOff.set(`${c.side}/${c.slot}`, { ...bm, ...(bm.toward ? { left: project({ x: at.x + bm.toward.x, y: at.y + bm.toward.y }).x < project(at).x } : {}) });
       }
       // A sin-binned man sits in his side's bin (#642); everyone else is where the sim (and a try's mob) has him.
       const picture = actor.paint ? playerPicture(c, p, cur.tick, cur.ball.holder, this.screenDir, ctx) : undefined;
@@ -244,10 +250,6 @@ export class LiveView {
         && (picture?.action === 'highReach' || picture?.action === 'airCatch' || picture?.action === 'catch')) {
         const hand = actor.ballAnchor?.(picture);
         if (hand) frontReach = { actor, feet: w, hand: { x: w.x + hand.x, y: w.y + hand.y - (picture.lift ?? 0) } };
-      }
-      if (bm && ctx.walkOff) {
-        const ahead = bm.toward && toFieldPt({ x: c.x + bm.dx + bm.toward.x, y: c.y + bm.dy + bm.toward.y });
-        ctx.walkOff.set(`${c.side}/${c.slot}`, { ...bm, ...(ahead ? { left: this.s.fieldToWorld(ahead.fx, ahead.fy).x < this.s.fieldToWorld(f.fx, f.fy).x } : {}) });
       }
       // Feet y is the iso sort key; a tiny per-slot bias stops z-fighting flicker.
       actor.place(w.x, w.y, w.y + 1 + c.slot * 0.001 + (c.side === 'away' ? 0.0005 : 0));

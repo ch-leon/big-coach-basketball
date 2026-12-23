@@ -10,6 +10,7 @@ import { gapTarget, intercept, RUNNING_LINES, runningLineTarget, supportSpots, t
 import type { AttackPlan, AttackPreset } from '../presets';
 import { speedMult } from '../traits';
 import { SECOND_KICKER } from '../lastTackle';
+import { DH_COVER, pickCover } from '../dummyHalfCover';
 import { FATIGUE, afterRun, legsSpeed, tiredness } from '../fatigue';
 import { GAS, canSprint, paceMult, runCostMult, stepGas } from '../gas';
 import { WRESTLE } from '../wrestle';
@@ -250,12 +251,47 @@ export abstract class LivePositioning extends LiveScrums {
     return second ? [t, second] : [t];
   }
 
+  /** Where the dummy-half stands: behind the ruck, or behind the man being tackled, whose ruck it is about to be. */
   protected dummyHalfSpot(): Vec {
-    return this.behindRuck(this.mark);
+    const tackled = DH_COVER.on > 0 && this.phase.kind === 'tackle' ? this.players[this.phase.carrier]! : null;
+    return this.behindRuck(tackled ? tackled.body.pos : this.mark);
   }
 
-  private behindRuck(mark: Vec): Vec {
-    return clampToGround({ x: mark.x - this.dir * 1.6, y: mark.y + 0.4 }, 1);
+  /**
+   * Settle who is dummy-half for `side` (dummyHalfCover.ts), with the ball played in
+   * `ticks`: at the tackle, as the ruck forms, and once more as it is heeled. The
+   * hooker, unless he is the man tackled or won't be within reach; then the nearest
+   * free teammate, forwards first. No dice.
+   */
+  protected readyDummyHalf(side: Side, ticks: number): void {
+    if (DH_COVER.on <= 0) return;
+    const ph = this.phase;
+    if (ph.kind !== 'tackle' && ph.kind !== 'ruck') return;
+    if (ph.kind === 'tackle') this.dhCover.home = this.dhCover.away = null;
+    const tackled = this.players[ph.carrier]!;
+    // A handover is played toward the other end: the side getting the ball stands on the far side of it.
+    const spot = this.behindRuck(ph.kind === 'tackle' ? tackled.body.pos : this.mark, this.dirOf(side));
+    const free = (p: Player): boolean => p !== tackled && p.subFor === null && p.lockUntil <= this.tick + ticks;
+    /** How far short of the spot he will be as the ball is played. */
+    const short = (p: Player): number =>
+      Math.max(0, dist(p.body.pos, spot) - p.body.maxSpeed * GAS.cruise * TICK_S * Math.max(0, this.tick + ticks - Math.max(this.tick, p.lockUntil)));
+    const now = this.dummyHalf(side);
+    if (free(now) && short(now) <= DH_COVER.reachM) return;
+    const last = this.tackles + (ph.kind === 'tackle' ? 1 : 0) === SET_TACKLES - 1;
+    const pick = pickCover(this.side(side).filter(free)
+      .map((p) => ({ idx: this.indexOf(p), role: ROLES[p.slot]!.name, metres: dist(p.body.pos, spot) })), last);
+    if (pick === null) return;
+    const cover = this.players[pick]!;
+    if (cover === now) return;
+    this.dhCover[side] = { player: cover, key: cover.key };
+    // He was part of the shape the side was setting: it is off for this ruck.
+    const shape = ph.shape;
+    if (shape && shape.side === side && (packetSlots(shape.kind, shape.edge, shape.linkSlot, shape.backDoor).includes(cover.slot)
+      || shape.openSide?.line.some(({ player }) => player.slot === cover.slot))) ph.shape = null;
+  }
+
+  private behindRuck(mark: Vec, dir: 1 | -1 = this.dir): Vec {
+    return clampToGround({ x: mark.x - dir * 1.6, y: mark.y + 0.4 }, 1);
   }
 
   /**

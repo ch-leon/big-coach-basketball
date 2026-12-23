@@ -106,7 +106,7 @@ For a developer comparison, open the same build with `?artTrial=game&portraitTri
 
 Check CI, WebKit, independent review and the QA workflow before merging. The Playwright CDN returned HTTP 403 on this machine. Real iPhone Safari performance, readability and first-view recognition still need hands-on checks. The private playtest does not release the game to production.
 
-Deferred work sits in [faces #1616](https://github.com/ch-leon/nrl-sim/issues/1616), [crowd #1617](https://github.com/ch-leon/nrl-sim/issues/1617), [kick polish #1618](https://github.com/ch-leon/nrl-sim/issues/1618), [scorer close-up #1568](https://github.com/ch-leon/nrl-sim/issues/1568) and [celebrations #1615](https://github.com/ch-leon/nrl-sim/issues/1615).
+[Faces #1616](../plans/2026-12-chibi-art-and-animation.md#squad-portrait-review) is open for review. Deferred work sits in [crowd #1617](https://github.com/ch-leon/nrl-sim/issues/1617), [kick polish #1618](https://github.com/ch-leon/nrl-sim/issues/1618), [scorer close-up #1568](https://github.com/ch-leon/nrl-sim/issues/1568) and [celebrations #1615](https://github.com/ch-leon/nrl-sim/issues/1615).
 
 ---
 

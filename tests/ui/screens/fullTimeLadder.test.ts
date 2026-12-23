@@ -147,7 +147,7 @@ describe('full-time ladder presentation', () => {
     expect(playerTag.getAttribute('aria-label')).toBe('Up 2');
   });
 
-  function showScoreCard(): HTMLElement {
+  function showScoreCard(beatMs?: number, finals?: ReturnType<typeof buildMatchReport>['finals']): HTMLElement {
     initLeague(createLegacyGame('Cut Test', 573));
     const state = getState();
     const rival = state.league.clubs.find(club => club.id !== 'player')!;
@@ -158,8 +158,53 @@ describe('full-time ladder presentation', () => {
     };
     const report = buildMatchReport(result, fixture, { player: state.clubName, [rival.id]: rival.name }, null);
     document.body.classList.add('nrl-match-active');
-    return showFullTime(report, result, fixture, {}, undefined, readFullTimeLadder(state));
+    return showFullTime(finals ? { ...report, finals } : report, result, fixture, {}, undefined, readFullTimeLadder(state), beatMs);
   }
+
+  describe('the beat before the card (#1728)', () => {
+    const inBeat = (card: HTMLElement) => card.hasAttribute('data-beat');
+
+    it('opens by itself after the beat, and only then starts the ladder\'s lead', () => {
+      const card = showScoreCard(2000);
+      bus.emit('week:advanced', { week: 2, season: 1 });
+      vi.advanceTimersByTime(1999);
+      expect(inBeat(card)).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(inBeat(card)).toBe(false);
+      vi.advanceTimersByTime(motion.scoreLead - 1);
+      expect(card.querySelector('.nrl-ft-ladder')).toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(card.querySelector('.nrl-ft-ladder')).toBeTruthy();
+    });
+
+    it('goes straight to the card on a tap, and keeps the second of a double tap off its buttons', () => {
+      const card = showScoreCard(2000);
+      vi.advanceTimersByTime(300);
+      card.querySelector<HTMLElement>('.nrl-ft-through')!.click();
+      expect(inBeat(card)).toBe(false);
+      vi.advanceTimersByTime(350);
+      card.querySelector<HTMLElement>('.nrl-ft-through')!.click(); // still over the card
+      vi.advanceTimersByTime(50);
+      expect(card.querySelector('.nrl-ft-through')).toBeNull();
+      vi.advanceTimersByTime(5000);
+      expect(card.querySelector('[data-back-to-club]')).toBeTruthy();
+    });
+
+    it('keeps a final\'s moment for the card, so it is not spent behind the beat', () => {
+      const card = showScoreCard(2000, { round: 'Grand Final', outcome: 'Premiers', won: true, endsSeason: true });
+      const moment = card.querySelector('[data-finals-result]')!;
+      vi.advanceTimersByTime(1999);
+      expect(moment.hasAttribute('data-season-revealed')).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(moment.hasAttribute('data-season-revealed')).toBe(true);
+    });
+
+    it('has no beat after a Skip', () => {
+      const card = showScoreCard();
+      expect(inBeat(card)).toBe(false);
+      expect(card.querySelector('.nrl-ft-through')).toBeNull();
+    });
+  });
 
   it('keeps the score and actions visible for three seconds before revealing the ladder', () => {
     const card = showScoreCard();

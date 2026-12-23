@@ -6,7 +6,8 @@ import { LOOKS, lookForPlayer } from '../../../src/art/match/players';
 import { appearanceFor } from '../../../src/art/prototype/player';
 import { mix, PixelBuffer } from '../../../src/art/pixel';
 import { facesCamera, figureFrame, idleFigureFrame, type FigureFrame } from '../../../src/art/grounds/figure';
-import { groundsPlayerHead } from '../../../src/art/grounds/playerHead';
+import { complexion } from '../../../src/labs/art/chibi/ink';
+import { groundsHead } from '../../../src/art/grounds/playerHead';
 
 const kit = kitFromColors(['#d81e2c', '#f4f1e8'], 'player');
 
@@ -49,13 +50,11 @@ describe('people art', () => {
           const blink = frame === 'blink';
           const cap = look.role === 'groundskeeper' ? 0x696b38
             : look.supporter === 'cap' ? mix(look.trim, 0x344451, 0.3) : undefined;
-          const head = look.role === 'coach' ? managerHead(front, blink, look.skin) : groundsPlayerHead({
-            skin: look.skin, hair: look.hair,
-            ...(look.player ?? {
-              head: look.role === 'physio' ? 'ponytail' as const : 'short' as const, beard: false,
-              ...(cap === undefined ? {} : { headwear: { kind: 'cap' as const, color: cap } }),
-            }),
-          }, front, look.trim, blink);
+          const { skin, hair } = look;
+          const head = look.role === 'coach' ? managerHead(front, blink, skin) : groundsHead({
+            skin, hair,
+            ...(look.player ?? { head: look.role === 'physio' ? 'ponytail' as const : 'short' as const, beard: false }),
+          }, front, blink, cap === undefined ? undefined : { color: cap });
           const expected = figureFrame(look, dir, frame, head);
           expect(rows(atlas, dir, frame, 0, CHAR_H).data, `${personKey(look)} ${dir} ${frame}`).toEqual(expected.data);
         }
@@ -92,11 +91,11 @@ describe('people art', () => {
     const capAtlas = personAtlas(cap);
     for (const dir of CHAR_DIRS) {
       for (const frame of [null, 0, 1, 2, 3]) {
-        const a = rows(mulletAtlas, dir, frame, 0, 12);
-        const b = rows(capAtlas, dir, frame, 0, 12);
+        const a = rows(mulletAtlas, dir, frame, 0, 16);
+        const b = rows(capAtlas, dir, frame, 0, 16);
         const silhouette = (pixels: PixelBuffer) => pixels.data.filter((_, i) => i % 4 === 3);
         expect(silhouette(a)).not.toEqual(silhouette(b));
-        expect(colours(a)).toContain(mullet.hair);
+        expect(complexion({ ...mullet, head: 'mullet' }).hair.some(c => colours(a).has(c))).toBe(true);
         expect(colours(b)).toContain(cap.player?.headwear?.color);
         expect(colours(a)).toContain(mullet.skin);
         expect(colours(b)).toContain(cap.skin);
@@ -114,9 +113,9 @@ describe('people art', () => {
     expect(personKey({ ...home, legsShade: 0x112233 })).not.toBe(personKey(home));
     const [a, b, c] = [home, hoops, away].map(personAtlas) as [PixelBuffer, PixelBuffer, PixelBuffer];
     for (const dir of CHAR_DIRS) {
-      expect(rows(a, dir, null, 0, 12).data).toEqual(rows(c, dir, null, 0, 12).data);
-      expect(rows(a, dir, null, 14, 17).data).not.toEqual(rows(b, dir, null, 14, 17).data);
-      expect(colours(rows(c, dir, null, 14, 17))).toContain(away.trim);
+      expect(rows(a, dir, null, 0, 16).data).toEqual(rows(c, dir, null, 0, 16).data);
+      expect(rows(a, dir, null, 18, 21).data).not.toEqual(rows(b, dir, null, 18, 21).data);
+      expect(colours(rows(c, dir, null, 18, 21))).toContain(away.trim);
     }
   });
 

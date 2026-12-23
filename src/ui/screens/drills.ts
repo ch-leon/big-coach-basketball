@@ -19,6 +19,7 @@ import {
 } from '../../systems/drills';
 import { focusLabel } from '../../systems/training';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
+import { drillPicture } from '../cards/clubPictures';
 import { balanceRow, SHOWN_CURRENCIES } from '../clubLoop';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { trainingTabs } from '../dockTabs';
@@ -60,16 +61,6 @@ export function drillLockText(state: Parameters<typeof drillClub>[0], drill: Dri
 function changeText(p: DrillPlayerPreview): string {
   return p.stat ? `${one(p.before)} → ${one(p.after)}` : `Out ${p.before} wk → ${p.after ? `${p.after} wk` : 'fit'}`;
 }
-
-const DRILL_ART: Record<DrillId, string> = {
-  chaseTheUte: 'M4 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 16v-5l3-4h7v4h8l2 3v2',
-  hotPotato: 'M5 12a7 5 0 1 0 14 0a7 5 0 1 0-14 0M12 7v10M8 3c1 1 1 2 0 3M16 3c-1 1-1 2 0 3',
-  milkCrateMaxOut: 'M5 8h14v12H5zM5 12h14M5 16h14M9 8v12M15 8v12',
-  stairwellOfRegret: 'M3 20h6v-5h5v-5h5V5h3',
-  pauseItThereGaz: 'M3 5h18v12H3zM8 21h8M12 17v4M10 8v6M14 8v6',
-  puntItPastTheBins: 'M4 20c4-12 10-16 16-16M16 4h4v4',
-  iceBaths: 'M3 15c2 0 2-2 4.5-2s2.5 2 5 2 2.5-2 4.5-2 2.5 2 4 2M3 19c2 0 2-2 4.5-2s2.5 2 5 2 2.5-2 4.5-2 2.5 2 4 2M12 3c2 3 3 4 3 5.5a3 3 0 0 1-6 0C9 7 10 6 12 3z',
-};
 
 /** Use the current quote, including the usual price when a sponsor changes it. */
 function cardPrice(cost: DrillPreview['cost'], was?: DrillPreview['usualCost'] | null): CardCurrencyAmount[] {
@@ -123,8 +114,8 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     const effect = drillEffectText(drill);
     const { cost, was } = drillPriceView(drill, drillClub(s));
     const card = cardFace({
-      family: 'Matchday', type: 'Drill', title: drill.name, artTag: building,
-      iconPath: DRILL_ART[drill.id], effect, description: `${building}. ${effect}`,
+      family: 'Matchday', type: 'Drill', title: drill.name, bandWord: building,
+      picture: drillPicture(drill.id, s), effect, description: `${building}. ${effect}`,
       promise: `1–${DRILL_MAX_PLAYERS} players`, price: cardPrice(cost, was),
       // A missing building still shows what the drill will cost, like other refusals.
       ...(why ? { availability: { kind: 'refused', reason: why } } : {}),
@@ -140,7 +131,10 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
       },
     });
     card.setAttribute('data-drill', drill.id);
-    if (!unlocked) card.setAttribute('data-drill-locked', '');
+    if (!unlocked) {
+      card.setAttribute('data-drill-locked', '');
+      card.setAttribute('data-locked-art', '');
+    }
     card.querySelector('.nrl-cardpart-reason')?.setAttribute('data-drill-why', '');
     return card;
   }
@@ -375,7 +369,8 @@ export const DRILLS_CSS = `
   [data-drills-screen] .nrl-drills-list { --nrl-drill-card-width: 190px; padding-top: 4px; }
   [data-drills-screen] [data-drill] { --nrl-cardpart-height: 136px; }
   [data-drills-screen] .nrl-cardpart-title { display: block; overflow: visible; font-size: .8125rem; }
-  [data-drills-screen] .nrl-cardpart-art { min-block-size: 28px; }
-  [data-drills-screen] .nrl-cardpart-icon { width: 24px; height: 24px; margin-left: 6px; margin-right: auto; }
+  [data-drills-screen] [data-drill] { --nrl-cardpart-picture: 52px; }
+  /* Every price sits straight under its drill, so the first row shows them without scrolling. */
+  [data-drills-screen] .nrl-cardpart-body { flex: none; padding-block: 4px 2px; }
 }
 `;

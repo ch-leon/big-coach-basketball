@@ -24,7 +24,7 @@ export function ghostStyle(ok: boolean): GhostStyle {
     : { tint: GHOST_BAD_TINT, alpha: 0.5, outlineColor: GHOST_BAD_TINT, dashed: true, showCross: true };
 }
 
-/** Prefers-reduced-motion, read the same way as src/fx/atmosphere.ts. */
+/** Prefers-reduced-motion, read the same way as src/match/view/impact.ts. */
 export function prefersReducedMotion(): boolean {
   try {
     return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

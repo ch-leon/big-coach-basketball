@@ -270,6 +270,7 @@ export abstract class LiveContact extends LivePenalties {
     this.lock(c, 'tackled', LIVE.contactTicks, stumble);
     this.lock(t, tap ? 'dive' : 'tackle', LIVE.contactTicks);
     this.phase = { kind: 'tackle', t0: this.tick, carrier: this.indexOf(c), tackler: this.indexOf(t), big: false, wrestle: null, wreck: 0 };
+    this.readyDummyHalf(c.side, LIVE.contactTicks + LIVE.downTicks + LIVE.ptbTicks);
     return true;
   }
 
@@ -479,6 +480,7 @@ export abstract class LiveContact extends LivePenalties {
       this.lock(c, 'tackled', LIVE.contactTicks, add(c.body.pos, drive));
       this.lock(t, 'tackle', LIVE.contactTicks, add(t.body.pos, drive));
       this.phase = { kind: 'tackle', t0: this.tick, carrier: this.indexOf(c), tackler: this.indexOf(t), big: true, wrestle: null, wreck: 0 };
+      this.readyDummyHalf(c.side, LIVE.contactTicks + LIVE.downTicks + LIVE.ptbTicks);
       return;
     }
     // Held: the wrestle (§8.1). A Wrecking Ball sometimes keeps his legs pumping — more fight, more ground.
@@ -492,6 +494,7 @@ export abstract class LiveContact extends LivePenalties {
     this.hold(c, 'tackled');
     this.hold(t, 'tackle');
     this.phase = { kind: 'tackle', t0: this.tick, carrier: this.indexOf(c), tackler: this.indexOf(t), big: false, wrestle, wreck };
+    this.readyDummyHalf(c.side, LIVE.contactTicks + LIVE.downTicks + LIVE.ptbTicks);
   }
 
   /** The rushed All-out offload uses the receiver's existing handling roll. */

@@ -1,4 +1,5 @@
 import { CLUB_PITCH, PITCH_DRILL_LANES } from '../../data/grounds';
+import { depth } from '../../world/iso';
 import { PixelBuffer, mix, noise2 } from '../pixel';
 import { IsoPainter, pmod, UNIT } from './iso3d';
 
@@ -98,6 +99,8 @@ export function clubPostArt(): PixelBuffer {
 
 /** Ground anchor is the centre of the far touchline. Each tier changes the silhouette. */
 export const CLUB_STAND_ANCHOR = { x: 410, y: 280 } as const;
+/** The stand is one wide sprite, sorted at the middle of its front row. */
+export const CLUB_STAND_DEPTH = depth(CLUB_PITCH.x + CLUB_PITCH.w / 2, CLUB_PITCH.y - 1, 1);
 export interface StandCrowd {
   occupancy: number;
   home: readonly [number, number];

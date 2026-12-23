@@ -418,6 +418,7 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const ahead = ph.kind === 'play' || ph.kind === 'tackle' ? 1 : 0;
     const at = ph.kind === 'ruck' ? this.mark : this.ballPos();
     const defence = SPECIALS_BY_ID[id].way === 'defence';
+    const lineUp = this.lineUp[side];
     return specialRefusal(id, {
       live,
       attacking: this.attacking === side,
@@ -425,7 +426,8 @@ export abstract class LiveSetPlays extends LivePairingRecords {
       fit: !p.hurt,
       spentIn: this.spentIn(side, p.key, id),
       // A defending special waits in its own place (it takes none of the attack's set play, rule 4).
-      called: defence ? this.lineUp[side] !== null : this.pendingSpecial[side] !== null,
+      called: defence ? lineUp?.key === p.key : this.pendingSpecial[side] !== null,
+      mateCalled: defence && lineUp !== null && lineUp.key !== p.key,
       playTaken: defence ? false : this.playUsed[side] || this.pendingPlay[side] !== null,
       passedBy: this.lastPlay && this.holder() !== p,
       tacklesDone: this.tackles,

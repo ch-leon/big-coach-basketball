@@ -2,8 +2,10 @@
 import type { Mouth } from '../../../art/portraitHead';
 import type { Facing } from '../../../art/prototype/player';
 import type { ChibiLook } from './identity';
-import { jawTools, drawBrows, finishHead, facialHair, capColours } from './features';
-import { PixelBuffer, tools, ink, chalk, cloth, mix, studyBand, type Colour } from './ink';
+import { jawTools, drawBrows, finishHead, facialHair, capColours, capPattern } from './features';
+import { PixelBuffer, tools, ink, chalk, cloth, dye, mix, studyBand, type Colour } from './ink';
+import { crownCut, hairBehind, newCut, underCap } from './cuts';
+import { eyelids, finishFace, noseFront, partBeard } from './face';
 import { rearColour } from './rearHair';
 import { otherHair, profile, rear, rearCap } from './turns';
 
@@ -13,10 +15,13 @@ export function head(look: ChibiLook, colour: Colour, facing: Facing = 'front', 
   const col = facing === 'back' && !a.reference ? rearColour(colour) : colour;
   const resting = mouth ?? (a.reference || brace ? undefined : a.restingMouth);
   if (facing === 'front') front(b, a, col, blink, brace, a.reference ? 0 : sway, resting);
-  else if (facing === 'side') profile(b, a, col, blink, resting, brace);
+  else if (facing === 'side') profile(b, a, col, blink, resting, brace, sway);
   else rear(b, a, col, sway);
   crown(b, a, col, sway, facing);
-  if (facing === 'back' && a.head === 'headgear') rearCap(b, a);
+  if (facing === 'back' && a.head === 'headgear') {
+    rearCap(b, a);
+    underCap(b, a, col, sway, 'back');
+  }
   finishHead(b, a, col, facing);
   b.outline(ink);
   return b;
@@ -32,7 +37,8 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
   const lip = mix(sd, 0x5d1f35, 0.62);
   const bruise = mix(sd, 0xcc5944, 0.59);
   const tape = cloth;
-  if (a.head === 'mullet') {
+  hairBehind(b, a, col, sway);
+  if (a.head === 'mullet' && !newCut(a)) {
     g(brown, d, 6, 22, 20, 16, 17, 43, 21, 51, 13, 50 + sway, 9, 48 + sway, 4, 50 + sway, 6, 44, 1, 46 + sway, 5, 37, 2, 39, 4, 31);
     f(base, 6, 33, 9, 40, 5, 45 + sway, 6, 42, 4, 43);
     l(d, 10, 39, 10, 45, 8, 48 + sway);
@@ -66,7 +72,7 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
   l(sd, 8, 42, 7, 39, 8, 37, 11, 37, 12, 40);
   l(ss, 10, 39, 10, 41, 12, 42);
   r(sm, 14, 38, 2, 5);
-  if (a.beard) {
+  if (a.beard && !partBeard(b, a, col, false)) {
     g(brown, d, 11, 29, 15, 27, 16, 40, 20, 44, 24, 46, 31, 46, 36, 48, 44, 46, 50, 45, 53, 42, 53, 49, 50, 54,
       43, 59, 38, 61, 29, 61, 22, 58, 16, 54, 12, 49, 12, 44, 14, 43, 13, 37);
     f(base, 16, 42, 21, 46, 28, 47, 33, 51, 40, 53, 46, 48, 51, 46, 52, 49, 49, 53, 44, 57, 38, 59, 31, 59, 25, 56,
@@ -110,8 +116,9 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
     eyes.l(lash, 20, 35, 23, 32, 28, 32, 32, 34);
     eyes.l(bruise, 24, 42, 29, 42, 31, 41);
     eyes.f(lash, 25, 34, 30, 33, 32, 35, 32, 39, 30, 41, 27, 41, 25, 39);
-    eyes.r(0x89452f, 27, 39, 4, 2);
-    eyes.r(0xd48b41, 28, 40, 2);
+    const iris = a.reference ? undefined : a.iris;
+    eyes.r(iris?.[0] ?? 0x89452f, 27, 39, 4, 2);
+    eyes.r(iris?.[1] ?? 0xd48b41, 28, 40, 2);
     eyes.r(0x221929, 28, 36, 3, 4);
     eyes.r(0xffffff, 27, 35, 2, 2);
     eyes.r(0xffffff, 29, 35);
@@ -122,10 +129,11 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
     eyes.l(lash, 41, 37, 44, 34, 48, 33, 50, 34);
     eyes.l(bruise, 44, 42, 48, 42, 49, 41);
     eyes.f(lash, 45, 34, 48, 33, 50, 35, 50, 39, 48, 41, 46, 41, 45, 39);
-    eyes.r(0x914a2c, 46, 39, 3, 2);
-    eyes.r(0xeca25d, 47, 40);
+    eyes.r(iris?.[0] ?? 0x914a2c, 46, 39, 3, 2);
+    eyes.r(iris?.[1] ?? 0xeca25d, 47, 40);
     eyes.r(0x211526, 47, 36, 2, 4);
     eyes.r(0xffffff, 46, 35, 2, 2);
+    eyelids(b, a, col, false, a.beard ? 0 : -1);
   }
   // A half-smile raises the far cheek. Contact tightens both lids without
   // obscuring the iris highlights or reopening a blink.
@@ -158,9 +166,11 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
     r(shine, 37, 27, 2, 1);
   }
   // Nose and cheek tape are design accents for the taped half.
-  f(sm, 38, 37, 40, 41, 43, 43, 42, 45, 39, 46, 36, 43);
-  l(ss, 43, 43, 40, 45, 38, 45);
-  r(shine, 39, 41, 2);
+  if (!noseFront(b, a, col)) {
+    f(sm, 38, 37, 40, 41, 43, 43, 42, 45, 39, 46, 36, 43);
+    l(ss, 43, 43, 40, 45, 38, 45);
+    r(shine, 39, 41, 2);
+  }
   if (a.noseTape) {
     g(tape[2], tape[1], 33, 41, 37, 39, 40, 39, 42, 41, 41, 42, 38, 41, 35, 43, 33, 43);
     r(tape[4], 37, 40, 3);
@@ -220,10 +230,11 @@ function front(b: PixelBuffer, a: ChibiLook, col: Colour, blink: boolean, brace:
   }
 
   facialHair(b, a, col, false);
+  finishFace(b, a, col, false, mouth);
 }
 
 function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, facing: Facing) {
-  if (otherHair(b, a, col, sway, facing)) return;
+  if (crownCut(b, a, col, sway, facing) || otherHair(b, a, col, sway, facing)) return;
   const { f, g, l, r, oval } = tools(b);
   const { hair: h } = col;
   const [d, brown, base, light, tip] = h;
@@ -236,20 +247,22 @@ function crown(b: PixelBuffer, a: ChibiLook, col: Colour, sway: number, facing: 
     g(c[2], c[0], 6, 17, 10, 11, 16, 8, 20, 9, 16, 14, 15, 19, 7, 21);
     const panel = !a.reference && a.capPanel === 'crown';
     const ear = !a.reference && a.capPanel === 'ear';
-    g(panel ? 0xc4ced8 : c[2], c[0], 18, 17, 20, 10, 24, 6, 35, 5, 39, 10, 41, 16, 30, 17);
+    const accent = a.reference || a.capAccent === undefined ? undefined : dye(a.capAccent);
+    g(panel ? accent?.[1] ?? 0xc4ced8 : c[2], c[0], 18, 17, 20, 10, 24, 6, 35, 5, 39, 10, 41, 16, 30, 17);
     g(c[2], c[0], 42, 16, 41, 10, 39, 7, 46, 10, 50, 14, 51, 18);
     f(c[3], 7, 16, 11, 11, 16, 10, 14, 12, 10, 14);
-    f(panel ? 0xeff6fb : c[3], 20, 14, 23, 8, 30, 6, 34, 7, 26, 9);
-    l(panel ? 0xffffff : c[4], 22, 10, 25, 8, 29, 7);
+    f(panel ? accent?.[2] ?? 0xeff6fb : c[3], 20, 14, 23, 8, 30, 6, 34, 7, 26, 9);
+    l(panel ? accent?.[4] ?? 0xffffff : c[4], 22, 10, 25, 8, 29, 7);
     l(c[3], 44, 11, 48, 13, 50, 16);
+    if (accent) capPattern(b, a, accent, false);
     g(c[2], ink, 4, 24, 18, 18, 37, 16, 48, 17, 53, 20, 54, 26, 48, 24, 33, 23, 19, 25, 14, 29, 5, 32);
     l(c[3], 6, 25, 19, 20, 33, 18, 47, 18, 51, 20);
     l(c[4], 21, 20, 29, 19);
     l(0xf8f4dc, 6, 30, 19, 24, 33, 22, 47, 23, 53, 25);
     l(a.reference ? studyBand[2] : c[1], 7, 28, 20, 23, 34, 21, 48, 22, 53, 24);
     g(c[1], c[0], 5, 27, 11, 24, 16, 26, 16, 38, 13, 45, 7, 45, 3, 41, 2, 33);
-    g(ear ? 0xdbe5ea : c[2], c[0], 7, 29, 11, 28, 14, 30, 14, 38, 11, 43, 7, 43, 5, 40, 5, 33);
-    l(ear ? 0xffffff : c[3], 6, 34, 8, 30, 11, 30);
+    g(ear ? accent?.[2] ?? 0xdbe5ea : c[2], c[0], 7, 29, 11, 28, 14, 30, 14, 38, 11, 43, 7, 43, 5, 40, 5, 33);
+    l(ear ? accent?.[4] ?? 0xffffff : c[3], 6, 34, 8, 30, 11, 30);
     r(c[0], 8, 35, 2, 2);
     r(c[0], 11, 37, 2, 2);
     r(c[0], 8, 39, 2, 2);

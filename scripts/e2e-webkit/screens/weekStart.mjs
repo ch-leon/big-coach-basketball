@@ -81,9 +81,11 @@ export async function runWeekStart(browser) {
       }, paddock);
       const player = await page.evaluate(() => {
         const state = window.__nrlState();
-        // The placement route picks the centre plot at (20, 13). Keep the seeded plots clear.
-        for (const [i, defId, x] of [[1, 'videoRoom', 13], [2, 'canteen', 24], [3, 'sponsorBoard', 28]]) {
-          state.facilities.push({ id: `payout-${i}`, defId, x, y: 13, level: 1 });
+        // The paddock went up on the free plot nearest the middle of the view. Plant these on others.
+        const taken = state.facilities.filter(f => f.y === 13).map(f => f.x);
+        const free = [13, 20, 24, 28].filter(x => !taken.includes(x));
+        for (const [i, defId] of ['videoRoom', 'canteen', 'sponsorBoard'].entries()) {
+          state.facilities.push({ id: `payout-${i + 1}`, defId, x: free[i], y: 13, level: 1 });
         }
         state.squad.forEach(p => { p.xp = 0; p.unspentPoints = 0; });
         const p = state.squad.find(p => p.id === state.lineup.starters[0]);

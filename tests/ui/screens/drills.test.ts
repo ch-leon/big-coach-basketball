@@ -228,7 +228,9 @@ describe('the Drills screen', () => {
     expect(hotPotato.attrs['data-family']).toBe('Matchday');
     expect(hotPotato.attrs['data-tier']).toBeUndefined();
     expect(hotPotato.attrs['aria-label']).toBe('Drill, Hot Potato, 4 Protein and 4 Electrolytes');
-    expect(hotPotato.querySelector('.nrl-cardpart-tag')!.textContent).toBe('Training Paddock');
+    // The venue goes in the band, so nothing covers the still from the drill (#1722).
+    expect(hotPotato.querySelector('.nrl-cardpart-band-word')!.textContent).toBe('Training Paddock');
+    expect(hotPotato.querySelector('.nrl-cardpart-art')!.children.map(node => node.attrs['data-picture'])).toEqual(['drill:hotPotato']);
     expect(screen.querySelector('[data-drill="iceBaths"]')!.querySelector('.nrl-cardpart-effect')!.textContent).toBe('1 week off an injury');
     expect(screen.querySelector('.nrl-drills-bar')!.querySelector('[data-drills-run]')).not.toBeNull();
   });

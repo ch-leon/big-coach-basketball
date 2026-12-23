@@ -100,8 +100,8 @@ jobs:
           report_dir=e2e-output/league-soak
           mkdir -p "$report_dir"
           status=0
-          npm run soak -- --personas casual-weekly --career-mode league --pack au --difficulties normal --seasons 2 --seeds 1 --json "$report_dir/standard.json" 2>&1 | tee "$report_dir/standard.log" || status=1
-          npm run soak -- --personas min-maxer --career-mode league --card-week --pack au --difficulties normal --seasons 2 --seeds 1 --json "$report_dir/card-week.json" 2>&1 | tee "$report_dir/card-week.log" || status=1
+          npm run soak -- --personas casual-weekly --career-mode league --climb --pack au --difficulties normal --seasons 2 --seeds 1 --json "$report_dir/standard.json" 2>&1 | tee "$report_dir/standard.log" || status=1
+          npm run soak -- --personas min-maxer --career-mode league --card-week --climb --pack au --difficulties normal --seasons 2 --seeds 1 --json "$report_dir/card-week.json" 2>&1 | tee "$report_dir/card-week.log" || status=1
           node scripts/check-league-soak.mjs "$report_dir/standard.json" "$report_dir/card-week.json" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
           exit "$status"
       - name: Playthrough (phone and desktop)

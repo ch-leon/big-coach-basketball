@@ -24,6 +24,7 @@ import {
 import { fmtSupporters } from '../../systems/supporters';
 import { fmtMoney } from '../../utils/money';
 import { cardFace, ensureCardPartStyles, priceBadge, type CardCurrencyAmount } from '../cards';
+import { sponsorPicture } from '../cards/clubPictures';
 import { currencyAmount, gearIcon } from '../clubLoop';
 import { button, closeModal, el, openModal, openScreen, screenHead } from '../dom';
 import { openBuildScreen } from './build';
@@ -41,17 +42,6 @@ export const NO_BOARD_TEXT = 'Build a Sponsor Board. Nobody signs with a club th
 export const BOARD_FULL_TEXT = 'The board\'s full, coach. Either buy a bigger board or stop being so popular.';
 /** After a sit-down that did not sign. */
 const STEP_LINE = 'They took the snags and kept talking. That\'s a yes so far.';
-
-const SPONSOR_ICONS: Record<SponsorId, string> = {
-  dazzasUtes: 'M4 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 16v-5l3-4h7v4h8l2 3v2',
-  wanderingDimSim: 'M3 12h18a9 9 0 0 1-18 0zM8 8c0-2 2-2 2-4M13 8c0-2 2-2 2-4',
-  dummyHalfPizza: 'M12 21L3 6c6-3 12-3 18 0zM9 10h.01M14 12h.01M12 16h.01',
-  shedsFm: 'M4 9h16v11H4zM8 9l8-5M8 14a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14 13h3M14 16h3',
-  crackinBacks: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 8v8M8 12h8',
-  studsAndDuds: 'M3 6h8v6l9 3c1 .3 2 1 2 3v2H3zM3 17h19M11 12l-2 2M14 13l-2 2',
-  boltsAndAll: 'M8 3h8l5 9-5 9H8l-5-9zM8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
-  bigRegs: 'M3 16c0 5 7 5 7 0V8a4 4 0 0 1 8 0v3h3M15 7h.01M18 11v4M6 18v2',
-};
 
 function sitDownPrice(def: SponsorDef): CardCurrencyAmount {
   return { kind: 'currency', currency: 'snags', amount: def.price };
@@ -253,7 +243,7 @@ export function openSponsorsScreen(): HTMLElement | null {
       type: 'Sponsor',
       title: def.name,
       artTag: def.what,
-      iconPath: SPONSOR_ICONS[def.id],
+      picture: sponsorPicture(def.id),
       facts: [[pay]],
       ...(gives.perk ? { effect: gives.perk } : {}),
       ...(hasSteps ? { price: sitDownPrice(def) } : {}),
@@ -273,6 +263,7 @@ export function openSponsorsScreen(): HTMLElement | null {
       },
     });
     node.setAttribute('data-sponsor', def.id);
+    if (locked) node.setAttribute('data-locked-art', '');
     node.setAttribute('data-sponsor-state', o.signed ? 'signed' : o.block?.reason ?? 'open');
     node.querySelector('.nrl-cardpart-facts')?.setAttribute('data-sponsor-pays', '');
     node.querySelector('.nrl-cardpart-effect')?.setAttribute('data-sponsor-perk', '');

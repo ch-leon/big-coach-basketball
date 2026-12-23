@@ -18,7 +18,7 @@ export function introduceReunion(story: Reunion, play: () => void, release: () =
     .gf-reunion small { font: 700 .875rem var(--nrl-f-label); letter-spacing: .08em; color: var(--nrl-accent); text-transform: uppercase; }
     .gf-reunion button { min-height: 44px; }
   ` }), el('article', {}, el('small', { text: story.contest + '   /   The reunion' }),
-    el('h2', { text: story.fixture }), coachLine(story.line), start));
+    el('h2', { text: story.fixture }), coachLine(story.line, { mood: story.champion ? 'pleased' : 'straight' }), start));
   openModal(content, { fullScreen: true, onRemove: release });
   // Back must not dismiss the reunion: the held week only starts from its button.
   setBackLayer(content, () => {});

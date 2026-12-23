@@ -32,6 +32,7 @@ import { KICKOFF } from './kickoff';
 import { KICK_CONTEST } from './kickContest';
 import { KICK_RETURN } from './live/kickReturn';
 import { LAST_TACKLE, SECOND_KICKER } from './lastTackle';
+import { DH_COVER } from './dummyHalfCover';
 import { CHASE } from './chase';
 import { LONG_KICK, RUNNING_LINES, WING_BOMB } from './tactics';
 import { HELD_UP, WRESTLE } from './wrestle';
@@ -73,6 +74,7 @@ export const KNOBS = {
   fit: FIT,
   pace: PACE,
   live: LIVE,
+  dhCover: DH_COVER,
   contest: BASE,
   momentum: MOMENTUM,
   race: RACE,

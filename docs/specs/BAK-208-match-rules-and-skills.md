@@ -172,6 +172,23 @@ is heeled at a ruck the backline comes up onto it (3 m ahead of their standing s
 less for the forwards close to the ruck) so the first receiver takes it at ~2.5 m/s,
 not standing. Carrying the ball costs 5% of top speed.
 
+**Who is dummy-half** (#1762, `dhCover.on` 1, engine revision 48 — *awaiting lab
+sign-off*). The hooker, and he heads for the man being tackled as soon as he is held.
+A teammate jumps in when the hooker is the man tackled, or when he won't be within
+`dhCover.reachM` (3 m) of the ruck as the ball is played. It is the nearest free man,
+forwards first: a half has to be 3 m closer than a forward, a centre or winger 6 m,
+the fullback 12 m, and on the last the halves are left for the kick. It is settled at
+the tackle, as the ruck forms and once more as the ball is heeled, for the side
+getting the ball at a handover too. The cover passes, darts and kicks as a hooker
+does, on his own stats, and the hooker has the job back at the next tackle. No dice.
+A man who was part of the attacking shape being set takes that shape off for the ruck.
+Before it, 15% of play-the-balls were heeled back to the hooker who had just played
+the ball and 11% to a hooker 3 m or more away. Measured on against off (runs
+`20261223-015527-dummy-half-cover`, 100 seeds a row, and
+`20261223-015838-dummy-half-cover-presets`, 600 seeds both ways, on `balance-log`):
+even-match tries hold (4.4 → 4.5), errors fall (4.5 → 3.9), and the six preset rows
+win 44.6–51.3% (44.2–51.0% before), inside 42–58%. Tuning §3.
+
 **Who gets it** (#649 step 1, the weighted receiver — *awaiting lab sign-off*). The
 pass options are scored as before (flat and about 6 m wide beats deep, plus the role
 preference: halves off the ruck, forwards on the early hit-ups, the side with the
@@ -1193,6 +1210,7 @@ makes the break but can't finish it, the workhorse who is never quick and never 
 | #1584 | Specials 5/6: tiers on screen, Gold rival stars, The Go-Fasters. Trait levels I, II and III show as Common, Rare and Gold (the card design's frames) on trait chips, player cards, gear cards, the rival squad table and the special's card; no rule reads the tier. A rival club of strength 70 or more gives its best player one trait at III, from the club seed, saved with him. Rivals call their specials by rule (specials.ai.on 1). The Lineup lists both sheets' specials. The Go-Fasters (Gold, lends Jets III) is won with a played Open Cup final. Engine revision 44 to 45. Runs 20261219-094300-standard, 20261219-094905-specials-rival-rows: rival specials add about +3 points of win rate to a strong rival against a weaker side. Tuning: Specials | §3 Traits, §5 Signature play |
 | #1585 | Specials 6/6: the match report's "What won it" (a special that came off, the trait credited most often) and "What cost it" (a rival's special that came off). A tally off the sim's own events (`MatchResult.whatWon`, in memory only): no dice, no new knob, the recorded events unchanged | §5 Signature play |
 | #1630 | Caught short: after a quick play-the-ball, a defender still short of the 10 m line as the ball is played is easier to bust (`live.shortLineBust` 0.6 × how far short) until the next tackle. The play after a quick ruck: 6.2 → 7.9 m, 7.7% → 15.2% line breaks; 4.15 → 4.21 tries a match. Engine revision 44 → 45. Awaiting Leon's sign-off on the numbers. Tuning §3 | §8.1 |
+| #1762 | Dummy-half cover: the nearest free teammate, forwards first, jumps in when the hooker has been tackled or won't be at the ruck in time — *awaiting lab sign-off* (`dhCover.on`). Tuning §3 | §4.2 |
 
 Then BAK-207 Phase 2 (full match, scoring, halves) and Phase 3 (balance).
 

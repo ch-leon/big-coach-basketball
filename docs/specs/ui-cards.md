@@ -84,11 +84,21 @@ Colours, type, radii and spacing are SuperCOOKED's (`src/ui/tokens.ts`). New:
 | Band | 22px, Oswald 600 11px caps | Family glyph + type word. Optional right-hand word: "Default", "Headline trait". |
 | Ribbon | 17px, optional | Source: "From your Welfare Manager", "From {club}". |
 | Art | 54px | Portrait (generated) or one stroke icon in the family colour. Position code top-left (Archivo 19). Level pips top-right: filled = level, a pulsing outline = the level a duplicate adds. Tier word bottom-right, or the item's own tag in the management sim ("2×2", "One only", "Away 1 wk", "Paddock"). One chip bottom-left ("Coach's pick", "New", "Academy", "Upgrade → II"). |
+| Picture | 78px; 64px on landscape phones (Build 70 up to 400px high and 52 up to 350px, Drills 52) | Build, Drills, Sponsors and Supporters use finished art instead of the icon (`CardView.picture`, #1722). Nothing sits over it: the tag, pips and chip go in an ink row underneath, and a drill's building goes on the band. Up to 400px high, Build puts the pips on the band and drops "One only", so at Normal text a whole card fits while the "Add to Home Screen" notice lifts the sheet and the tutorial rings it. Locked: grey. Can't afford or not now: a little duller. Built: full colour. |
 | Title | Oswald 700 14px caps | Two lines at most. |
 | Facts | JetBrains Mono 10px | Stars + rating + age; wage a season; IQ pill; wearer. |
 | Effect | Inter 11px | 12 words at most. The flat number always, the % where there is one. |
 | Hint | Inter 10px, muted | "Good if …", the When line, an unlock. |
 | Foot | promise word + price badge | Promise word in the family colour, Oswald 9.5px caps. |
+
+**Club pictures (22 Dec 2026, [#1722](https://github.com/ch-leon/nrl-sim/issues/1722)).**
+Build cards use the grounds' own building art: level 1 until it is built, then the
+level the club has. Drill cards show a still from the drill's scene with players from
+the squad in the club's kit. Sponsors and outreach days have their own lots in
+`src/art/cards/`, drawn with the grounds' parts. `src/ui/cards/picture.ts` paints each
+picture once, after its screen has opened, pausing between pictures so taps still land,
+then copies it to later cards. It repaints when the level, kit or players change. Card Week's own cards, Kit bag,
+Missions and the other cards keep their icons.
 
 **Player card update (11 Dec 2026, requested by Leon).** Squad and Recruit share
 the same card and portrait sizes, scaled to 78% on landscape phones. On short

@@ -664,9 +664,12 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
   kit-dependent art (`fixtureArt.ts`) is painted ahead for the next fixture by the art
   worker (`artWorker.ts`, scheduled from `scenes/matchArtAhead.ts`) and uploaded a
   texture per idle slice.
+- Title picture (`src/scenes/titleScene.ts`, installed through `src/ui/titleArt.ts`): the art
+  worker paints the ground (`src/art/match/titleGround.ts`), the players are drawn in idle
+  slices, and both fade in once ready. The title never waits for it and works without it.
 - Match atmosphere (`src/fx/atmosphere.ts`, pure `src/art/match/atmosphere.ts`):
   per-fixture lighting and the result's weather drive the light map, haze, glows and
-  rain/wind emitters.
+  rain/wind emitters. The weather follows a Reduce Motion change during the match.
 - Match readability (`src/world/readability.ts`): situational zoom, carrier ring, name
   tag, ball trail. Presentation only.
 - Scene keys: `'Boot'`, `'Grounds'`, `'Match'`. Only one world scene active at a time;

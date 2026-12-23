@@ -14,6 +14,14 @@ export const PITCH_DRILL_LANES = [7, 12, 19, 25].map(x =>
 );
 export const PITCH_PASS_PAIR = [{ x: 14, y: 6 }, { x: 17, y: 7 }] as const;
 export const PITCH_COACH = { x: 19, y: 11 } as const;
+/** The physio waits by the esky, and the groundskeeper works along the near side of the pitch. */
+export const PITCH_PHYSIO = { x: 21, y: 11 } as const;
+export const PITCH_KEEPER = [{ x: 11, y: 11 }, { x: 15, y: 11 }, { x: 13, y: 10 }] as const;
+/** Training gear left on the turf, clear of the drill lanes. Nobody walks through it. */
+export const TRAINING_KIT = [
+  { kind: 'bags', x: 9, y: 11 }, { kind: 'balls', x: 17, y: 10 },
+  { kind: 'esky', x: 22, y: 10 }, { kind: 'hurdles', x: 16, y: 4 },
+] as const;
 export const STADIUM_SITE: GroundCell = { x: 15, y: 0 };
 export const STADIUM_TIERS = ['Hill', 'Bleachers', 'Covered Stand', 'Club Grandstand'] as const;
 

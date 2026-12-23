@@ -57,6 +57,13 @@ gather round the scorer to do it, each on his own.
   reactions from player identity and try time. No extra RNG, invented chest-bump
   partner or opponent celebration is introduced: `chestBump` stays drawn but
   unpicked, as it needs a partner. The holder keeps the only rendered ball.
+- The scorer's reaction has a twin for each of those four (#1615, `tryCheer.ts`):
+  fist pump or flex, point or cupped ear, arms up or jet ski, knee slide or bow.
+  The same hash of who and try time picks the base action (unchanged, so the
+  original renderer draws what it always did) and, from its next bit, the twin,
+  which the match art draws. Twins keep both boots planted and the oval tucked,
+  are drawn in the scorer's own frame and mirrored whole for either end, and in
+  reduced motion hold the jet ski's chop and the ear's nod still.
 
 ## Snapshot contract and compatibility
 
@@ -223,10 +230,25 @@ where each man is drawn and fades him; the sim's positions are untouched.
   of it, and fade over the last 20 ticks of the sim's break (`halfTimeTicks`, 60). The
   second half's kick-off fades them in on their spots over 8 ticks, so nobody is seen
   where the sim puts them for the restart.
-- **Full time:** for 24 ticks the winners celebrate on the spot, each his own way
+- **Full time:** for 60 ticks the winners celebrate on the spot, each his own way
   (`fistPump`, `celebrate` or `point`, from his identity), and the losers stand hands on
   hips or hands on head (#667's poses); then everyone walks off, the losers in the spent
-  trudge (#666), fading from 100 to 140 ticks. A draw has no reactions.
+  trudge (#666), fading from 136 to 176 ticks. A draw has no reactions. A man still holding
+  the ball puts it down.
+- **The beat before the full-time card (#1728):** the result is final, and saved, at the
+  whistle. Only the card waits. `match:finished` carries `beatMs` (`fullTimeBeat`): 40 of the
+  60 ticks at the speed being watched (key moments' slower pace included), so 2 s at 1×, 1 s
+  at 2× and never under 0.5 s. The reactions outlast it because a slow device's frame clock
+  runs ahead of real time. A tap anywhere, Enter, Space, Escape or Back opens the card at
+  once. For 0.4 s after it opens they do nothing more, so a double tap cannot leave. The
+  final's moment, the score count-up and the ladder start when the card opens.
+- **The camera for it:** `whistleFrame` finds the spot with the most winners (up to five) and
+  some losers (up to three), clear of the score bug and nearest the ball on a tie. If the
+  match's own zoom cannot hold three winners and two losers it stands one step further out.
+  After a late conversion the winners are nowhere near the ball. A pinch still has the camera.
+- **Skip** has no beat. A Skip played in the Worker leaves this match where it was, so
+  `whistlePicture` stands the men up at full time with the final score, and the winners
+  celebrate behind the card.
 - **Golden point:** in the break before it each side gathers in a loose huddle round its
   captain over 24 ticks: each man in from his own side of him, 2.2 m off, drawn at most
   12 m from where the sim has him. The sim does not know the captain; the halfback (slot

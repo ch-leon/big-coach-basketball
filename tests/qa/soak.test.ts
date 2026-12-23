@@ -597,6 +597,24 @@ describe('missions in the League soak (#1000)', () => {
   }, 300_000);
 });
 
+describe('climbing the leagues (#1769)', () => {
+  it('enters the next league after a title and stays put without one', async () => {
+    const r = await runLeaguePersona({ seed: 7919, seasons: 2, mode: 'persona', persona: 'min-maxer',
+      difficulty: 'normal', pack: 'au', careerMode: 'league', climb: true });
+    expect(r.problems).toEqual([]);
+    const [first, second] = r.seasons;
+    expect(first!.leagueId).toBe('au-local');
+    expect(second!.leagueId).toBe(first!.premiership ? 'au-championship' : 'au-local');
+    for (const s of r.seasons) {
+      expect(s.spending).toHaveLength(25);
+      // Every week either buys a building and a player, or says why not.
+      for (const w of s.spending) for (const kind of ['building', 'signing'] as const) {
+        expect(w.bought.some(b => b.kind === kind) !== w.skipped.some(x => x.kind === kind), `week ${w.week} ${kind}`).toBe(true);
+      }
+    }
+  }, 300_000);
+});
+
 // #1025: sponsors in the League soak. The scripted season table is
 // tests/systems/sponsorSeasonTable.test.ts; this plays the same three clubs as real
 // careers (min-maxer, AU Normal, seed 7919, three seasons, the buildings placed free),

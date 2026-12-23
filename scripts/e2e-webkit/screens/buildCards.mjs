@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, closeWeekSummary, confirmStartingLeague, reachProblems, recruitListView, setupStep } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, closeWeekSummary, confirmStartingLeague, pictureProblems, reachProblems, recruitListView, setupStep } from '../common.mjs';
 
 const screen = '[data-screen-key="build"]';
 const card = (id) => `${screen} [data-build-card="${id}"]`;
@@ -46,13 +46,16 @@ export async function runBuildCards(browser) {
       assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
       assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.buildView')), null);
 
+      // The ring moves from the menu's tile to the card on the tutorial's next poll, and its bubble is drawn
+      // again with it. A tap on Skip that spans that is lost, so wait for the ring to arrive.
+      await page.waitForFunction((selector) => {
+        const face = document.querySelector(selector)?.getBoundingClientRect();
+        const ring = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
+        return face && ring && Math.abs(face.left - ring.left) < 6 && Math.abs(face.top - ring.top) < 6;
+      }, card('trainingPaddock'));
+
       if (width === 667) {
         const before = await page.evaluate(() => window.__nrlState().money);
-        await page.waitForFunction((selector) => {
-          const face = document.querySelector(selector)?.getBoundingClientRect();
-          const ring = document.querySelector('.nrl-tutorial-cutout')?.getBoundingClientRect();
-          return face && ring && Math.abs(face.left - ring.left) < 6 && Math.abs(face.top - ring.top) < 6;
-        }, card('trainingPaddock'));
         await press(card('trainingPaddock'));
         assert.equal(await page.locator(placement).count(), 0, 'selecting a face does not enter placement');
         assert.equal(await page.evaluate(() => window.__nrlState().money), before);
@@ -90,6 +93,7 @@ export async function runBuildCards(browser) {
         assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
         const paddock = page.locator(card('trainingPaddock'));
         assert.match(await paddock.textContent(), /Chase the Ute and Hot Potato/);
+        assert.deepEqual(await pictureProblems(page, screen), []);
         assert.ok(await paddock.locator('.nrl-loop-icon').count());
         assert.ok(await paddock.locator('.nrl-cardpart-inner').evaluate(el => el.scrollWidth <= el.clientWidth), 'facility copy fits its face');
         const id = width === 667 ? 'weightsRoom' : 'trainingPaddock';
