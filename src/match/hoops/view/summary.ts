@@ -12,6 +12,7 @@ import { boxScoreTab } from './boxScore';
 import { fullTime, type CardTab, type FullTime, type Room } from './cardTab';
 import { flowTab } from './flowChart';
 import type { HoopsLayout } from './layout';
+import { reasonsTab } from './reasonsTab';
 import { SIDE_CSS } from './scoreboard';
 
 export interface SummaryModel {
@@ -90,7 +91,7 @@ const teamsTab: CardTab = {
 };
 
 /** The card's tabs, left to right; it opens on the first. */
-export const TABS: readonly CardTab[] = [teamsTab, boxScoreTab, flowTab];
+export const TABS: readonly CardTab[] = [teamsTab, boxScoreTab, flowTab, reasonsTab];
 
 const STYLE_ID = 'hoops-summary-styles';
 /** The card's own padding, each side, and the widest it gets, CSS px. */

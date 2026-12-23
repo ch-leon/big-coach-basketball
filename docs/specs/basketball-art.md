@@ -155,7 +155,7 @@ The panel's buttons are at least 40 px (36 px on its side), the play, step, rest
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
 
-## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`, `flowChart.ts`)
+## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`, `flowChart.ts`, `reasonsTab.ts`)
 
 At the end of a match a card lies over the court window: who won, the player of the match,
 and a row of tabs. Close puts it away, and so does scrubbing back.
@@ -175,6 +175,29 @@ ahead when the other led last, level in between or not; the first lead is not on
 points with none in between by the other side, free throws included; of two the same, the
 first counts. Events carry no game clock, so a score sits as far along its quarter as its
 tick does, stoppages included, and the words name the quarter, never a time.
+
+- **Why:** up to three reasons the match was won, in words with the numbers behind them and
+  what each was worth in points; the biggest thing that went the loser's way; then the whole
+  margin split into its parts. Won by three or less it says the match was close, and gives
+  what mattered most either way. Under a point is not a reason.
+
+The split is `splitMargin` in `insight/reasons.ts`. A shot is worth the match's average:
+what both sides scored from the floor over the shots they took.
+
+| Part | What it was worth to a side |
+|---|---|
+| Twos (not on a fast break), threes | The gap in points a shot, over the average number each side took |
+| Fast breaks (twos; a three on the break is with the threes) | What each side scored on them over what as many average shots bring, one less the other |
+| Free throws | Those made, less an average shot for each trip that took a shot's place (an "and one" did not), one less the other |
+| Turnovers, offensive rebounds | One average shot for each more or fewer |
+| Everything else | The mix of twos and threes, more possessions, and those that ended with no shot |
+
+These add up to the margin exactly. The **bench** is not one of them: its points are already
+in the parts, scored by other men. It is measured on its own (points a minute against the
+other bench, over the average bench time, and not what it let in), it can be named as a
+reason, and the tab says it is outside the sum. The parts say where the points came from, not
+what caused them: a steal that ends in a lay-up is a turnover for one side and a fast break
+for the other.
 
 The player of the match is chosen by the rule in the match spec's
 [§13](basketball-live-match.md#13-contract-with-the-club-shell) (`playerOfMatch` in `totals.ts`).
