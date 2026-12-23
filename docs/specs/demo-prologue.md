@@ -31,7 +31,10 @@ Play Week, coach calls, the report, the gate and the weekly settlement.
 **Its own save.** The club lives under `FINALS_PREFIX` with its own writer lock, so
 no career slot, purchase or live match can be written by it. It is mirrored on iOS
 and cleared by Developer settings' reset. Export, import and Replay tutorial are
-hidden in it. Analytics and the demo gate are off in it, as in any namespace.
+hidden in it. Analytics events and the demo gate are off in it, as in any namespace.
+Error reports, which start on the title, still go. A save from a newer version of the
+game is left untouched and the title asks for an update. A damaged one is never
+replaced quietly: the title says so, and starting again is the coach's tap.
 
 **Where the coach is up to** is always read from that save's accepted fixtures
 (`finalsStage`), never stored twice, so a reload cannot apply a result again. The

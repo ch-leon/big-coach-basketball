@@ -122,30 +122,40 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
     run = saved.run;
     showRun(page, saved.run);
   };
-  const when = resume?.accepted ? 'Start your club' : resume?.result ? 'Full time'
+  const damaged = stage?.at === 'unreadable', newer = stage?.at === 'newer' ? stage : null;
+  const when = newer ? 'Update needed' : resume?.accepted ? 'Start your club' : resume?.result ? 'Full time'
     : stage ? stage.at === 'final' ? 'Grand Final' : 'Semi-final'
     : FINALS_DAYS[resume?.choices.length ?? 0] ?? 'Grand Final';
   copy.append(
     el('div', {class:'gf-kicker', text: resume ? 'Saved game  /  ' + when : 'Free finals trial  /  Two club weeks'}),
-    el('h2',{text:resume ? 'Back in the sheds' : 'Win it or walk.'}),
-    el('p',{class:'gf-pitch',text: resume
+    el('h2',{text:damaged ? 'Dog ate the team sheet' : resume ? 'Back in the sheds' : 'Win it or walk.'}),
+    el('p',{class:'gf-pitch',text: damaged
+      ? 'Your Reapers save is damaged and can’t be opened. You’ll have to start again from the semi.'
+      : resume
       ? `Welcome back, ${resume.coachName || 'Coach'}. Your spot with the Reapers is saved.`
       : 'You run the Redcliffe Reapers. Win the semi and the Grand Final’s yours to play for.'}),
     el('p',{class:'gf-small',text:replay || resume?.replay
       ? 'Replay for free. Your saved club stays as you left it.'
       : 'Both matches are free, with no account. Pay once to keep the club you start after.'}),
   );
+  if (damaged) copy.setAttribute('data-nrl-finals-damaged', '');
+  if (newer) error.textContent = newer.message;
   if (!resume) copy.append(el('label',{text:'Your name (optional)'}, name));
-  const cta = titleButton(resume ? 'Continue ▸' : replay ? 'Replay the finals ▸' : 'Play the semi ▸', 'data-nrl-prologue-start', play, true);
+  const cta = titleButton(damaged ? 'Start again ▸' : resume ? 'Continue ▸' : replay ? 'Replay the finals ▸' : 'Play the semi ▸', 'data-nrl-prologue-start', play, true);
   name.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) play(); });
-  copy.append(error, cta, links);
+  // Nothing here can open a newer save, and starting over would lose it.
+  copy.append(error, ...(newer ? [] : [cta]), links);
 }
 
 function showRun(page: ProloguePage, run: Prologue): void {
   if (run.accepted) return page.setup(run);
   const error = page.main.querySelector('.gf-error')!;
   if (run.version === 2 && !run.result) {
-    if (readFinals(run).at !== 'unreadable') return page.open(run, message => { error.textContent = message; });
+    const { at } = readFinals(run);
+    const told = !!page.main.querySelector('[data-nrl-finals-damaged]');
+    // It changed since the page was drawn: say so before anything is replaced.
+    if (at === 'newer' || (at === 'unreadable' && !told)) return showPrologueEntry(page, run, false);
+    if (at !== 'unreadable') return page.open(run, message => { error.textContent = message; });
     // Nothing in it can be played or trusted. The checkpoint is sound, so start this one over.
     const again = retryFinals(run);
     if (!again.ok) { error.textContent = again.message; return; }
