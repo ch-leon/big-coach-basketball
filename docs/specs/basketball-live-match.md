@@ -190,6 +190,10 @@ Baselines below are for two 60-rated players of equal height with fresh legs.
 | Corner three | 37% |
 | Heave (beyond 9 m, or at the buzzer) | 12% |
 
+**As built (M3).** Most shots are contested, so the open rates had to sit above the table for
+the makes to reach the [§12](#12-balance-targets) bands: 74, 53, 48, 43, 45 and 12%. The
+[tuning reference](basketball-tuning.md) has each step.
+
 - **Shooter.** ±0.4 points for each point of Shooting (Finish at the rim) from 60.
 - **Contest.** Nearest defender within 2 m: −8. Within 1 m and set: −16. Height
   difference applies on top.
@@ -360,6 +364,14 @@ most of the match), **Standard**, **Deep**. The rotation also subs on its own fo
 The coach can change the plan and the five at each quarter break, at half-time and in a
 timeout.
 
+**As built (M3).** A preset is how long a starter plays before a planned rest and the least he
+rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. A side makes at
+most two planned changes on one whistle. A blowout is 13 or more with a minute left, and both benches
+finish it; in any closer last minute the starters come back. One foul short of out, a player plays it
+safe and fouls 40% less often. The man coming off runs to the scorer's table, the new man takes his
+place there, and play waits for him. No change uses a dice roll. The coach's own changes at a break
+come with M7.
+
 ## 7. Set plays
 
 Bought and taken as now: up to three into a match, from the attack coach.
@@ -407,6 +419,14 @@ The two tanks carry over: **legs** for the match and **gas** for sprints.
   defence, more reaching fouls.
 
 The week's fatigue from the club game feeds the starting legs exactly as it does now.
+
+**As built (M3).** Nothing is lost above 85 legs. Below that every effect grows in a straight line to
+its full size at none: 20% of top speed, 7 points at the rim, 12 on any other two, 18 on a three, 20
+points of Perimeter defence, two fifths of what a contest takes off a shot, and more reaches with more
+of them fouls. Low gas slows a man for the moment only. Each point of Stamina under 60 costs 1% more
+legs. A quarter break gives back 4, half-time 10. Pressing, posting up and timeouts join when M4 and
+M5 build them. The scoreboard has a bar for each man on the floor: green, yellow once the rotation
+would keep him resting, orange once it wants him off.
 
 ## 10. How it is shown
 
@@ -490,6 +510,12 @@ ties. They move with O1.
 | Final margin of 5 or fewer, even sides | 45–55% of matches |
 | Overtime, even sides | 4–7% of matches |
 | Stronger side wins at a 20-point rating gap | 70–75% |
+| Starters' share of the minutes, Tight / Standard / Deep | 76–82% / 70–76% / 55–62% |
+| Starters' legs at full time, Tight / Standard / Deep | 63–73% / 70–80% / 82–92% |
+| A side that starts on 30 legs, against its equal on 100 | Field goals 3–6 points lower; loses by 2–5 on average |
+
+M3 added the last three rows: there was no fatigue band before it. They were drawn around what it
+measured, so they guard against a later change; whether the size is right is for Leon to say in the lab.
 
 The balance harness measures these. Its sweep, statistics and run loop are reused; the
 scenarios, measures, report and bands are new, in their own module.
@@ -604,7 +630,8 @@ Still open. Each needs Leon, O9 before Stage 2 and the rest at the slice named:
   start at 2:00 and decide after watching M2.
 - **O2. Fouling out.** On the 4th foul or the 5th. Four makes foul trouble matter in a
   short game; five is the real rule. *Recommendation:* four, checked against the
-  foul-out band in [§12](#12-balance-targets).
+  foul-out band in [§12](#12-balance-targets). *M3:* on four, 0.11 men foul out
+  a match on even sides, inside the band (`foul.out`).
 - **O3. Is height shown?** A visible number on the player card, or hidden and felt
   through results. *Recommendation:* shown. It is the first thing anyone asks about a
   basketball player, and it makes recruiting a centre a real choice.
@@ -620,7 +647,9 @@ Still open. Each needs Leon, O9 before Stage 2 and the rest at the slice named:
   forwards have almost no Stamina and forwards almost no Handling. Options: keep 10 to
   25; start hidden stats at 35 to 50 in this game; or show five stats a player.
   *Recommendation:* 35 to 50. A hidden stat stays a weakness without being a hole, and
-  the four-stat player card does not change. M3 checks it against the fatigue bands.
+  the four-stat player card does not change. *M3 checked
+  it* on 400 even matches each: 35 to 50 holds every band. At 10 to 25 the starters end on 71 legs, not 76,
+  and turnovers (16.4%), close games (41.5%) and level games (3.3%) leave theirs. The lab uses 35 to 50.
 - **O8. Specials.** [Specials](specials.md) lets the coach call a player's trait in a
   rugby league match. Does basketball have them? *Recommendation:* not in v1. Traits at
   level II and III keep their ids, so specials can be added later without a new model.

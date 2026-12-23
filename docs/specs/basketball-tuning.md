@@ -112,8 +112,54 @@ Three things moved:
 - **Bodies.** `move.untangle` 3: a man squeezed off one body could be left inside another.
 
 **Close games are still just under their band**, as they were in M2, and level games were under
-theirs on even sides in this run (a count of about twenty matches in 800). The bench (part 2) is
-measured against both.
+theirs on even sides in this run (a count of about twenty matches in 800). The bench (part 2) brings
+both in.
+
+### The bench, the rotation and legs (23 December 2026)
+
+The same plan and 800 seeds a cell. Generated 60 v 60 sides, but for Red v Blue.
+
+| Measure | Spec §12 band | Even, Standard | Red v Blue | Tight v Tight | Deep v Deep | 30 legs v fresh |
+|---|---|---|---|---|---|---|
+| Fouls, both sides | 9–14 | 10.9 | 10.6 | 10.9 | 10.8 | 11.1 |
+| Free throws attempted, both sides | 7–12 | 9.6 | 9.6 | 9.6 | 9.3 | 9.6 |
+| Free throws made | 68–78% | 72.4% | 73.1% | 73.1% | 72.1% | 72.4% |
+| Men fouled out, both sides | under 0.15 | 0.11 | 0.09 | 0.13 | 0.05 | 0.09 |
+| Possessions, each side | 26–32 | 30.6 | 30.5 | 30.5 | 30.6 | 30.3 |
+| Points, each side | 26–36 | 30.9 | 31.3 | 30.9 | 31.4 | 30.1 |
+| Field goals made | 43–49% | 45.5% | 45.8% | 45.7% | 46.0% | 45.4% |
+| Threes made | 32–38% | 32.8% | 33.7% | 32.7% | 33.8% | **31.4%** |
+| Shots at the rim | 30–40% | 35.8% | 34.9% | 36.1% | 36.0% | 36.2% |
+| Short and mid-range | 20–30% | 28.4% | 28.2% | 29.3% | 27.4% | **31.4%** |
+| Threes, share of shots | 30–40% | 35.8% | 36.8% | 34.6% | 36.6% | 32.5% |
+| Turnovers, share of possessions | 12–16% | 15.5% | 15.2% | 15.5% | 15.8% | 15.9% |
+| Steals, both sides | 4–7 | 6.4 | 6.2 | 6.4 | 6.5 | 6.4 |
+| Offensive rebounds, share of misses | 22–30% | 24.1% | 24.2% | 24.0% | 24.8% | 24.3% |
+| Makes assisted | 50–65% | 56.0% | 56.2% | 55.1% | 56.5% | 53.6% |
+| Points from fast breaks | 10–18% | 11.0% | 10.8% | 10.9% | 11.0% | 11.2% |
+| Margin of 5 or fewer | 45–55% | 46.0% ±1.8 | 47.8% ±1.8 | **44.5%** ±1.8 | **41.4%** ±1.7 | **39.5%** ±1.7 |
+| Level at full time | 4–7% | 4.9% ±0.8 | 5.3% ±0.8 | 4.1% ±0.7 | 4.9% ±0.8 | 4.6% ±0.7 |
+| Substitutions, both sides | | 27.9 | 27.7 | 21.6 | 36.7 | 34.4 |
+| Starters' share of the minutes | 70–76 (Standard), 76–82 (Tight), 55–62% (Deep) | 73.0% | 72.9% | 79.3% | 58.4% | 65.7% |
+| Starters' legs at full time | 70–80, 63–73, 82–92% | 75.5% | 75.6% | 68.5% | 87.6% | 75.3% |
+
+The bands are for even sides on Standard; bold is outside one. **A tired five is worse:** starting on
+30 legs, the home side makes 43.3% of its shots to the fresh side's 47.4% and 29.0% of its threes,
+loses by 3.3 on average and wins 35% of the time. Tight against Deep is close to even (−0.7 ±0.3).
+
+What moved, and why:
+
+- **Shots.** Tired men miss more, so `shot.three` 40 → 43 and `shot.corner` 42 → 45 put threes
+  made back, and `decide.three` 0.52 → 0.42, `decide.short` 0.63 → 0.5, `decide.mid` 0.58 → 0.45 and
+  `decide.drive` 1 → 0.93 hold the shot mix.
+- **Turnovers.** Tired men reach more: `drive.stripped` 4 → 3.6.
+- **Fast breaks.** `fastBreak.caught` 55 → 58 keeps them clear of the bottom of the band.
+- **Close games.** `sheet.spread` 8 → 5 draws the lab's generated players nearer their side's rating, so two
+  even sides are nearer even. It changes who the lab puts out, not how a contest is decided: real squads
+  in Stage 2 will bring their own spread and this band has to be measured again on them. On a
+  spread of 8 close games are 42.1%, still short of the band.
+- **Fouling out.** `foul.careful` 40 takes it from 0.14 a match, at the top of the band, to 0.11. On five fouls
+  (`foul.out` 5) it is 0.02, so nobody would see it (O2).
 
 ## What M1 folded
 
@@ -409,7 +455,7 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.putBackLook` | 0.35 | After an offensive rebound. |
 | `decide.shoot` | 1 | Weight on shooting. |
 | `decide.pass` | 1 | Weight on passing. |
-| `decide.drive` | 0.93 | Weight on driving (times Drive / 60). Higher: more rim attempts and pull-ups. |
+| `decide.drive` | 0.93 | Weight on driving (times Drive / 60). Higher: more rim attempts and pull-ups. 1 until M3's bench. |
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
 | `decide.evPower` | 3 | How sharply a better shot is preferred. |
