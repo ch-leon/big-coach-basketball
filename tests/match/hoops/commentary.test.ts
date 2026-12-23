@@ -8,7 +8,8 @@ import { HOOPS } from '../../../src/match/hoops/knobs';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
 import type { HoopsEvent, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
-import { tickerModel } from '../../../src/match/hoops/view/ticker';
+import { hoopsLayout } from '../../../src/match/hoops/view/layout';
+import { aboveTicker, TICKER_H, tickerModel } from '../../../src/match/hoops/view/ticker';
 import { CALLS, Commentary, countWord, fillLine, NAME_FIT, TICKER_FIT_CHARS, type Call, type Fill } from '../../../src/match/hoops/words/commentary';
 import { LINES } from '../../../src/match/hoops/words/commentaryLines';
 
@@ -84,6 +85,26 @@ describe('the lines', () => {
     }
   });
 
+  it('fits a club playing itself, whose second string has the longest name there is', () => {
+    for (const line of ALL) {
+      const text = fillLine(line, { player: 'Wesridge', on: 'Briridge', team: 'Bin Chickens B', other: 'Bin Chickens', leader: 'Bin Chickens B', trailer: 'Bin Chickens', hi: '48', lo: '31', margin: 'seventeen', n: 'seventeen' })!;
+      expect(text.length, text).toBeLessThanOrEqual(TICKER_FIT_CHARS);
+    }
+  });
+
+  it('says a shot was open, or easy, only of one that was', () => {
+    const free = /\b(open|unguarded|easy|easier|all alone|all day|clean look)\b|you left|leave \{player\}|nobody (home|near|on|had)|stand near/i;
+    for (const [key, lines] of Object.entries(LINES)) {
+      if (!/^(make|miss|shot)/.test(key) || key.endsWith('open')) continue;
+      for (const line of lines) expect(line, key).not.toMatch(free);
+    }
+  });
+
+  it('says nobody got a pass that went out, and does not say who has it when the shot clock goes', () => {
+    for (const line of LINES['turnover:bad-pass']!) expect(line).not.toMatch(/shirt|steal|stole|pick|pinch|\{other\}/i);
+    for (const line of LINES['turnover:shot-clock']!) expect(line).not.toMatch(/still has/i);
+  });
+
   it('opens each sentence with a capital, and carries on small after three dots', () => {
     expect(fillLine('{n} on the trot. {n}!', { n: 'eight' })).toBe('Eight on the trot. Eight!');
     expect(fillLine('{player} for three... no.', { player: 'Molby' })).toBe('Molby for three... no.');
@@ -95,8 +116,8 @@ describe('the lines', () => {
 
 describe('the right moment', () => {
   it('has something to say of every kind of event the match sends', () => {
-    // On its own, each event the matches had gets a line, but for those another call covers.
-    const covered = new Set(['foul:charge', 'free-throws:1', 'substitution:fouled-out', 'pass:thrown-away', 'inbound:thrown-away', 'drive:foul', 'drive:charge', 'drive:stripped', 'drive:handling']);
+    // On its own, each event the matches had gets a line, but for those another call covers (a strip is always a steal).
+    const covered = new Set(['foul:charge', 'free-throws:1', 'substitution:fouled-out', 'pass:thrown-away', 'inbound:thrown-away', 'drive:foul', 'drive:charge', 'drive:stripped', 'drive:handling', 'turnover:stripped']);
     const kinds = new Set<string>();
     for (const e of played.flatMap((p) => p.events)) {
       const what = e.kind === 'free-throws' ? `${e.kind}:${e.shots}` : `${e.kind}:${e.detail ?? ''}`;
@@ -129,6 +150,29 @@ describe('the right moment', () => {
     expect(told([two, ...end], { ...over, home: 25, away: 20 })?.key).toBe('end');
     expect(told([...end], { ...over, home: 21, away: 20 })?.key).toBe('end:close');
     expect(told([...end], { ...over, home: 20, away: 20 })?.key).toBe('end:level');
+  });
+
+  it('gives a basket on the horn the match from level as well as from behind', () => {
+    const end = [{ kind: 'quarter-end', side: 'home', quarter: 4 }, { kind: 'end', side: 'home', quarter: 4 }] as const;
+    const over = { quarter: 4, game: 0, finished: true };
+    expect(told([two, ...end], { ...over, home: 22, away: 20 })?.key).toBe('end:buzzer');
+    expect(told([two, ...end], { ...over, home: 23, away: 20 })?.key).toBe('end:close');
+  });
+
+  it('knows the easy miss from the hard one', () => {
+    const miss = { ...two, kind: 'miss', zone: 'rim' } as const;
+    const shot = (contest: 'open' | 'contested') => ({ ...two, kind: 'shot', zone: 'rim', contest, player: 1 }) as const;
+    expect(told([shot('open'), miss])?.key).toMatch(/^miss:(rim-)?open$/);
+    expect(told([shot('contested'), miss])?.key).toBe('miss:rim');
+  });
+
+  it('reads out a man’s points when a free throw gets him there', () => {
+    const c = new Commentary(3);
+    const score = (tick: number, home: number, extra: object): void => c.hear({ ...start, tick, score: { home, away: 40 }, clock: { ...start.clock, quarter: 2, game: 70 }, events: [{ ...two, tick, text: '', ...extra } as HoopsEvent] });
+    for (let i = 1; i <= 3; i++) score(i * 100, 3 * i, { zone: 'three', points: 3 });
+    score(400, 10, { zone: undefined, points: 1, free: { n: 1, of: 2 } });
+    expect(c.now).toMatchObject({ key: 'make:tally' });
+    expect(c.now!.text).toMatch(/ten/i);
   });
 
   it('counts a run, and a man’s points', () => {
@@ -178,6 +222,36 @@ describe('a whole match', () => {
     }
   });
 
+  it('says the lead has changed hands only when it has', () => {
+    let changes = 0;
+    let again = 0;
+    for (const { calls, events } of played) {
+      const score = { home: 0, away: 0 };
+      let last: 'home' | 'away' | null = null;
+      const kept = new Map<number, boolean>();
+      for (const e of events) {
+        if (e.kind !== 'make') continue;
+        score[e.side] += e.points!;
+        const ahead = score.home === score.away ? null : score.home > score.away ? 'home' : 'away';
+        kept.set(e.tick, ahead === last);
+        if (ahead) last = ahead;
+      }
+      for (const c of calls) {
+        if (c.key === 'make:lead') changes++, expect(kept.get(c.of), c.text).toBe(false);
+        if (c.key === 'make:lead-again') again++, expect(kept.get(c.of), c.text).toBe(true);
+      }
+    }
+    expect(changes).toBeGreaterThan(0);
+    expect(again).toBeGreaterThan(0);
+  });
+
+  it('does not talk of the pass or the drive once the shot is up', () => {
+    for (const { calls, events } of played) {
+      const shots = events.filter((e) => e.kind === 'shot').map((e) => e.tick);
+      for (const c of calls) if (/^(pass|drive|inbound|possession)\b/.test(c.key)) expect(shots.some((t) => t > c.of && t <= c.tick), c.text).toBe(false);
+    }
+  });
+
   it('does not repeat a routine line, or any template before its moment has used the rest', () => {
     for (const { calls } of played) {
       const routine = calls.filter((c) => c.weight < 2).map((c) => `${c.key} ${c.text}`);
@@ -212,6 +286,13 @@ describe('a whole match', () => {
 });
 
 describe('the ticker', () => {
+  it('leaves the rest of the court window to what is laid above it', () => {
+    const l = hoopsLayout({ w: 390, h: 844 });
+    const above = aboveTicker(l);
+    expect(above.court).toEqual({ ...l.court, h: l.court.h - TICKER_H });
+    expect({ ...above, court: null }).toEqual({ ...l, court: null });
+  });
+
   const call = (weight: Call['weight'], text: string): Call => ({ tick: 0, of: 0, key: 'k', weight, text });
 
   it('shows the latest line, big ones in gold, and skims to the baskets at speed', () => {

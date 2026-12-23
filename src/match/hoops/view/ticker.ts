@@ -24,8 +24,11 @@ export function tickerModel(calls: readonly Call[], speed: number): TickerModel 
   return null;
 }
 
-/** The strip's height on one row, CSS px. */
+/** The strip's height, CSS px. It is always one row. */
 export const TICKER_H = 30;
+
+/** The layout with the court window ending at the top of the strip: for whatever else is laid along the foot of it. */
+export const aboveTicker = (l: HoopsLayout): HoopsLayout => ({ ...l, court: { ...l.court, h: l.court.h - TICKER_H } });
 
 const STYLE_ID = 'hoops-ticker-styles';
 
@@ -70,7 +73,8 @@ function ensureStyles(): void {
   style.id = STYLE_ID;
   style.textContent = `
 .ht-strip {
-  position: fixed; box-sizing: border-box; z-index: 31; pointer-events: none; padding: 5px 6px; min-height: ${TICKER_H}px;
+  position: fixed; box-sizing: border-box; z-index: 31; pointer-events: none; padding: 5px 6px; height: ${TICKER_H}px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: rgba(13, 18, 34, 0.88); color: #fff; font: 600 13px/18px sans-serif; text-align: center; border-top: 2px solid #2c3a66;
 }
 .ht-strip[hidden] { display: none; }

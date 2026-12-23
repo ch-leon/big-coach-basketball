@@ -61,7 +61,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   'half-time:blowout': [
     'Half-time. Hide the scoreboard from {trailer}.',
     'Half-time. {trailer} may lock the shed door.',
-    'Half-time. {leader} by {margin}. Bit rude, really.',
+    'Half-time. {leader} by {margin}. Bit rude.',
   ],
 
   // ── Full time ──
@@ -69,15 +69,15 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Full time. {leader} get it done, {hi}–{lo}.',
     "That's the game. {leader} {hi}, {trailer} {lo}.",
     '{leader} win it, {hi}–{lo}. First shout is theirs.',
-    "Full time. {leader} by {margin}. They'll take that.",
+    "Full time. {leader} by {margin}. That'll do.",
     'All over. {leader} win, {hi}–{lo}. Sing the song.',
   ],
   'end:close': [
-    'Full time! {leader} hang on, {hi}–{lo}!',
+    'Full time! {leader} win it, {hi}–{lo}!',
     '{leader} by {margin}! I need a lie down.',
-    'All over! {leader} by {margin}! Check on the coach!',
-    '{leader} pinch it, {hi}–{lo}! {trailer} are gutted!',
-    'Full time! {leader} by {margin}! Nobody left early!',
+    '{leader} by {margin}! Check on the coach!',
+    '{leader}, {hi}–{lo}! {trailer} are gutted!',
+    '{leader} by {margin}! Nobody left early!',
   ],
   'end:blowout': [
     "Full time. {leader} by {margin}. That's a hiding.",
@@ -127,9 +127,8 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} for three! Lovely.',
     '{player} from the next postcode! Three!',
     "Three to {player}. Don't mind if he does.",
-    '{player} lets it go. Three. Too easy.',
+    '{player} lets it go. Three. Lovely stuff.',
     "That's three. {player} barely blinked.",
-    'Three from {player}. Somebody go and stand near him.',
     '{player} drops a three on them.',
     'Long way out, straight in. {player}, three.',
     "{player} hits the three. That'll do nicely.",
@@ -140,17 +139,17 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Corner three, {player}. Rent paid.',
     'Tucked away in the corner, {player} makes it three.',
     '{player} from the cheap seats! Three!',
-    'You left {player} in the corner? Three.',
+    '{player} likes it in the corner. Three.',
     '{player} had one foot in the car park. Three!',
   ],
   'make:mid': [
     '{player} from mid-range. Old school.',
-    '{player} pulls up and drops it in.',
+    '{player} rises up and drops it in.',
     'Two from {player}. The coaching manual smiles.',
     '{player} hits the jumper. Tidy.',
     "Mid-range from {player}. Dad's favourite shot.",
     '{player} knocks it down. Two.',
-    '{player} from the elbow of nowhere. Good.',
+    "{player} from no man's land. Good.",
   ],
   'make:short': [
     '{player} floats it in. Soft as butter.',
@@ -161,7 +160,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} makes it from just there. Handy.',
   ],
   'make:rim': [
-    '{player} lays it in. Too easy.',
+    '{player} lays it in. Lovely.',
     '{player} at the ring. Two.',
     '{player} gets to the ring and gets his two.',
     '{player} lays it up and in. Tradie work.',
@@ -194,8 +193,8 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} on the break! Gone!',
     'Away he goes! {player} finishes the break!',
     "Quick as a seagull on a chip! {player}!",
-    '{player} runs it in. {other} are tying laces.',
-    '{player} gets there before the defence does. Two.',
+    '{player} runs it in. Mind the speed camera.',
+    '{player} gets out, gets there, gets two.',
     '{team} run, {player} scores. Simple game.',
   ],
   'make:fast-three': [
@@ -221,6 +220,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Smothered, and {player} still makes it!',
   ],
   'make:open': [
+    'Three from {player}. Somebody go and stand near him.',
     'Nobody home on {player}. Thanks very much.',
     'You cannot leave {player} that open.',
     '{player}, all alone. That went well.',
@@ -263,9 +263,17 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{team} nose ahead. {player} with the honours.',
     'Swap places! {player} puts {team} up {hi}–{lo}.',
   ],
+  // In front again after being pegged back to level: nobody has changed places.
+  'make:lead-again': [
+    '{player} puts {team} back in front.',
+    '{team} edge ahead again. {player} with it.',
+    'Back in front, {team}. Ta, {player}.',
+    'Level for a moment there. {player} fixes that.',
+    '{player} gives {team} the lead back.',
+  ],
   'make:lead-late': [
     '{player} puts {team} in front! Last minute!',
-    'Oh, {player}! {team} lead with no time to spare!',
+    'Oh, {player}! {team} lead, and time is short!',
     '{team} lead it late! {player}, take a bow!',
     '{player}! In the last minute! {team} are up!',
   ],
@@ -322,13 +330,18 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   ],
   'miss:rim': [
     '{player} misses from right there. Oof.',
-    'Easier to score, that one. {player} misses.',
     '{player} at the ring... out it comes.',
     '{player} misses the short one. Group chat fodder.',
     'How did that stay out? {player} would like to know.',
     '{player} gets to the ring. The ball had other plans.',
     'All the work, none of the points. {player} misses.',
+    '{player} at the ring. In, around, out.',
+    'So close he could smell it. {player} misses.',
+  ],
+  'miss:rim-open': [
     '{player} blows the easy one. Eyes down, mate.',
+    'Easier to score, that one. {player} misses.',
+    'Nobody near him, ring right there. {player}. No.',
   ],
   'miss:other': [
     "{player}'s shot won't go.",
@@ -434,7 +447,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} got in there somehow. Go again.',
   ],
   'loose-ball': [
-    '{player} dives in and comes up with it.',
+    '{player} goes in and comes out with it.',
     'Loose ball! {player} gets there first!',
     '{player} wins the scramble. Bark off the knees.',
     'On the deck, and {player} wants it most.',
@@ -448,14 +461,14 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} nicks it! Somebody call someone!',
     '{player} takes that, thank you!',
     'Gone! {player} has pinched it!',
-    '{player} reads it like the back page! Steal!',
+    '{player} has it away! Light fingers!',
     'Hands like a magpie! {player} steals it!',
     '{player} helps himself! {team} ball!',
     'Stolen! {player} did not even ask!',
   ],
   'turnover:bad-pass': [
     '{player} passes it to the front row.',
-    '{player} throws it away. Lovely pass. Wrong shirt.',
+    '{player} throws it away. Lovely pass, nobody there.',
     'Who was that to, {player}?',
     '{player} finds a bloke holding a pie.',
     'Out it goes. {player} looks at his hands.',
@@ -471,7 +484,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Shot clock! {team} forgot to shoot!',
     'No shot, no ball. {team} are filthy.',
     'Time is up on {team}. That is good defence.',
-    "Buzzer goes. {player} still has it. Oh dear.",
+    'Buzzer goes on {team}. Oh dear.',
     '{team} admired the ball for too long.',
   ],
   'turnover:charge': [
@@ -480,11 +493,6 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} goes through him, not round him. Charge.',
     'Offensive foul. {player} drove it like a ute.',
     'Charge on {player}. Wear that one, mate.',
-  ],
-  'turnover:stripped': [
-    '{player} gets stripped. Embarrassing.',
-    '{player} had it. Now he does not.',
-    'Clean pick on {player}.',
   ],
 
   // ── Drives, breaks and passing ──

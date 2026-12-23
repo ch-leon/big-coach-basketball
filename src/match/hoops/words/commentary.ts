@@ -20,8 +20,8 @@ import { LINES } from './commentaryLines';
 
 /** The longest line, names and all, that sits on one row of the ticker on a phone. */
 export const TICKER_FIT_CHARS = 56;
-/** The longest player and side names that budget allows for. */
-export const NAME_FIT = { player: 10, team: 12 } as const;
+/** The longest player and side names that budget allows for: a twelve-letter club playing itself is `Bin Chickens B`. */
+export const NAME_FIT = { player: 10, team: 14 } as const;
 
 /** 0 filler, 1 play, 2 a basket or a steal, 3 a big one, 4 cannot wait. */
 export type Weight = 0 | 1 | 2 | 3 | 4;
@@ -110,6 +110,8 @@ export function fillLine(line: string, fill: Fill): string | null {
 /** What the commentator keeps in his head: only what the events and the score have said. */
 interface Memory {
   run: { side: Side | null; points: number; told: number };
+  /** Who was last in front. */
+  led: Side | null;
   /** Points by man. */
   points: Map<number, number>;
   /** The shot in the air: how hard it was guarded, late, and going down as a dunk. */
@@ -118,7 +120,7 @@ interface Memory {
   passes: number;
   freeMade: number;
 }
-const freshMemory = (): Memory => ({ run: { side: null, points: 0, told: 0 }, points: new Map(), shot: { contest: undefined, late: false, dunk: false }, passes: 0, freeMade: 0 });
+const freshMemory = (): Memory => ({ run: { side: null, points: 0, told: 0 }, led: null, points: new Map(), shot: { contest: undefined, late: false, dunk: false }, passes: 0, freeMade: 0 });
 
 const otherOf = (side: Side): Side => (side === 'home' ? 'away' : 'home');
 const has = (key: string): boolean => key in LINES;
@@ -160,6 +162,8 @@ export class Commentary {
     if (s.tick < this.tick) this.reset();
     this.tick = s.tick;
     for (const e of s.events) {
+      // The ball is up: a word on how it got there is old news.
+      if (e.kind === 'shot') this.waiting = this.waiting.filter((w) => !/^(pass|drive|inbound|possession)\b/.test(w.key));
       const m = this.moment(e, s);
       if (m) this.waiting.push({ ...m, tick: s.tick });
     }
@@ -241,7 +245,7 @@ export class Commentary {
         return say(margin === 0 ? 'quarter-end:level' : 'quarter-end', 3);
       case 'end': {
         const last = s.events.find((x) => x.kind === 'make' && !x.free && x.side === ahead);
-        if (last && margin > 0 && margin < (last.points ?? 0)) return say('end:buzzer', 4, { player: nameOf(last.man, last.player), team: s.teams[ahead] });
+        if (last && margin > 0 && margin <= (last.points ?? 0)) return say('end:buzzer', 4, { player: nameOf(last.man, last.player), team: s.teams[ahead] });
         return say(margin === 0 ? 'end:level' : overtime ? 'end:overtime' : margin <= CALLS.close ? 'end:close' : margin >= CALLS.hiding ? 'end:blowout' : 'end', 4);
       }
       case 'possession':
@@ -278,7 +282,7 @@ export class Commentary {
         if (e.oop) return say('miss:alley-oop', 2);
         if (e.zone === 'heave') return say('miss:heave', 1);
         if (late && margin <= CALLS.closeBy) return say('miss:clutch', 2);
-        const where = e.zone === 'three' || e.zone === 'corner' ? 'miss:three' : e.zone === 'rim' ? 'miss:rim' : 'miss:other';
+        const where = e.zone === 'three' || e.zone === 'corner' ? 'miss:three' : e.zone === 'rim' ? (contest === 'open' ? 'miss:rim-open' : 'miss:rim') : 'miss:other';
         const also = [...(contest === 'open' ? ['miss:open'] : []), ...(contest === 'tight' ? ['miss:tight'] : []), ...(rushed ? ['miss:late'] : [])];
         return say(this.either([where, ...also], s.tick), 1);
       }
@@ -331,9 +335,15 @@ export class Commentary {
     const tally = had + points;
     memory.points.set(man, tally);
 
+    const step = (p: number): number => (p < CALLS.tally ? 0 : 1 + Math.floor((p - CALLS.tally) / CALLS.tallyStep));
+    const milestone = step(tally) > step(had);
+    const ledBefore = memory.led;
+    if (us > them) memory.led = e.side;
+
     if (e.free) {
       if (e.free.n === 1) memory.freeMade = 0;
       memory.freeMade++;
+      if (milestone) return say('make:tally', 2, { n: countWord(tally) });
       const swept = e.free.of > 1 && memory.freeMade === e.free.of;
       return say(swept ? 'free:swept' : 'free:good', 1);
     }
@@ -352,10 +362,9 @@ export class Commentary {
       memory.run.told = straight;
       return say('make:run', 3, { n: countWord(straight) });
     }
-    const step = (p: number): number => (p < CALLS.tally ? 0 : 1 + Math.floor((p - CALLS.tally) / CALLS.tallyStep));
-    if (step(tally) > step(had)) return say('make:tally', 2, { n: countWord(tally) });
+    if (milestone) return say('make:tally', 2, { n: countWord(tally) });
     // The opening basket puts a side in front too, but nobody would call it that.
-    if (led && them > 0) return say('make:lead', 2);
+    if (led && them > 0) return say(ledBefore === e.side ? 'make:lead-again' : 'make:lead', 2);
     if (level) return say('make:level', 2);
 
     const three = e.zone === 'three' || e.zone === 'corner';

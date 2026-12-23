@@ -207,7 +207,7 @@ Built for [#36](https://github.com/ch-leon/big-coach-basketball/issues/36), unde
 | --- | --- |
 | `words/commentaryLines.ts` | The bank: every line, by moment |
 | `words/commentary.ts` | Decides which moment an event is, which line it gets and whether there is time to say it. Its numbers are `CALLS` |
-| `view/ticker.ts` | One row along the foot of the court window; gold for the big ones. The full-time card stops above it |
+| `view/ticker.ts` | One row along the foot of the court window; gold for the big ones. Whatever else sits at the foot of the court window is placed with `aboveTicker(l)`, as the full-time card is |
 
 - **Which moment.** Read off the event, the score and the clock: a basket can be the lead
   changing hands, a run, one on the horn, one in the last minute, or just a corner three.
@@ -222,5 +222,6 @@ Built for [#36](https://github.com/ch-leon/big-coach-basketball/issues/36), unde
 - **Ready and waiting.** Blocks (`block`), finished lobs (`oop`) and overtime (a quarter past
   `match.quarters`) have lines that are not reached until the match sends them. A kind the
   bank doesn't know is passed over.
-- **A new line** has to be true every time its moment comes up, and fit `TICKER_FIT_CHARS`
+- **A new line** has to be true every time its moment comes up (a word on how open a shot was
+  belongs under an `open` key), and fit `TICKER_FIT_CHARS`
   with the longest names.
