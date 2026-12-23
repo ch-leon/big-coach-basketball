@@ -68,7 +68,7 @@ describe('whole matches on the stage', () => {
       sim.step();
       const cur = structuredClone(sim.snapshot());
       history.push(...cur.events);
-      readMoments(history, cur.tick, stage.moments);
+      readMoments(history, cur.tick, stage.moments, cur.men);
       for (let k = 0; k < PER_TICK; k++) {
         const alpha = k / PER_TICK;
         stage.update(prev, cur, alpha, 1 / 60, shown.length === first);
@@ -228,7 +228,7 @@ describe('the stage only watches', () => {
           x.motion.cycle = 0.4;
           x.facing = { view: 'front', left: false };
         });
-        Object.assign(st.moments, readMoments(history, shots[k]!.tick, emptyMoments()));
+        Object.assign(st.moments, readMoments(history, shots[k]!.tick, emptyMoments(), shots[k]!.men));
         st.update(shots[k - 1]!, shots[k]!, 1, 0, true);
       }
       expect(b.ball).toEqual(a.ball);
@@ -247,7 +247,7 @@ describe('the stage only watches', () => {
     const { cur } = runner;
     expect(cur.finished).toBe(true);
     expect(cur.score.home).not.toBe(cur.score.away);
-    readMoments(runner.history, cur.tick, stage.moments);
+    readMoments(runner.history, cur.tick, stage.moments, cur.men);
     runner.update(16.7);
     stage.update(runner.prev, cur, runner.alpha, 1 / 60, false);
     const won = cur.score.home > cur.score.away ? 'home' : 'away';

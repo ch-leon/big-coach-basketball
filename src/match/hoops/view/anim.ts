@@ -107,7 +107,7 @@ export function emptyMoments(): Moments {
 const LOOK_BACK = Math.ceil(4 / TICK_S);
 
 /** Fill `out` from the event history: the newest make, miss, steal and rebound at or before `upTo`. */
-export function readMoments(history: readonly HoopsEvent[], upTo: number, out: Moments): Moments {
+export function readMoments(history: readonly HoopsEvent[], upTo: number, out: Moments, men?: HoopsSnapshot['men']): Moments {
   out.makeTick = out.missTick = out.stealTick = out.reboundTick = -Infinity;
   out.makePlayer = out.makeAssist = out.stealPlayer = out.reboundPlayer = -1;
   out.makePoints = 0;
@@ -148,7 +148,7 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
       need--;
     } else if (e.kind === 'shot' && !shot && e.zone === 'rim') {
       shot = true;
-      out.style = styleOf(history, k);
+      out.style = styleOf(history, k, men);
       need--;
     } else if (e.kind === 'pass' && !pass) {
       pass = true;
@@ -192,6 +192,8 @@ export interface AnimContext {
   /** The tick on screen, with its fraction. */
   time: number;
   moments: Moments;
+  /** The man a dunk in the air is over, settled as it took off (-1 for nobody); otherwise whoever is nearest contests. */
+  under?: number | undefined;
 }
 
 /** Per player, kept by the scene between frames. */
@@ -417,7 +419,7 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
     if (e < 0.6) return set(out, 'jumpShot', e < 0.14 ? 5 : e < 0.38 ? 6 : 7, ANIM.jumpShot * Math.cos((Math.PI / 2) * clamp01(e / 0.4)), true);
   }
 
-  if (contester(s) === i) {
+  if ((ctx.under ?? contester(s)) === i) {
     // Loaded while the shooter gathers, up with the release.
     if (b.kind !== 'shot') return set(out, 'contest', 1, 0, false);
     const e = Math.max(0, since(t, b.t0));

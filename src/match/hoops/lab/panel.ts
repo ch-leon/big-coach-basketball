@@ -99,6 +99,8 @@ export class HoopLabPanel {
       hooks.restart(f);
     }, { class: 'hl-btn' });
 
+    // A Flag is a moment of a match; the reel isn't one.
+    if (p.reel) (flag as HTMLButtonElement).disabled = true;
     const reel = button(p.reel ? 'Match' : 'Dunks', () => {
       const { reel: on, ...match } = p;
       hooks.restart({ ...match, ...(on ? {} : { reel: 'all' }), tick: 0, note: '' });

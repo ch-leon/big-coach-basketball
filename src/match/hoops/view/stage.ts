@@ -72,6 +72,11 @@ export interface StageBody {
   roll: number;
   /** Drawn away from where the sim has him: at the ring, or knocked back from it. */
   away: boolean;
+  /** Going up for a dunk, on it or coming down from it. */
+  airborne: boolean;
+  /** How far he still is from the sim's spot, once whatever had him elsewhere is over: it closes quickly. */
+  slip: { x: number; ground: number };
+  slipping: boolean;
   /** Where a dunk put him: the floor under a man knocked down by it, or where the dunker was as it went in, and the tick it did. */
   fell: { x: number; ground: number; up: number; tick: number };
   /** The tick (with fraction) his gather began, or NaN. */
@@ -127,6 +132,8 @@ export class Stage {
   /** The gap still closing between where the ball was and the path it is on, and which path that is. */
   private readonly gap: Spot = { x: 0, ground: 0, height: 0 };
   private path = NaN;
+  /** The tick the dunk in the air took off, or NaN. */
+  private flight = NaN;
   /** Where the ball was in the last picture. */
   private readonly was: Spot = { x: 0, ground: 0, height: 0 };
   /** A picture to ask about without showing it. */
@@ -143,6 +150,9 @@ export class Stage {
       up: 0,
       roll: 0,
       away: false,
+      airborne: false,
+      slip: { x: 0, ground: 0 },
+      slipping: false,
       fell: { x: 0, ground: 0, up: 0, tick: NaN },
       gatherFrom: NaN,
       boardFrom: NaN,
@@ -160,8 +170,19 @@ export class Stage {
     this.ctx.time = prev.tick + (cur.tick - prev.tick) * alpha;
     this.ball.by = -1;
     this.show = null;
+    this.settle(jumped);
     for (let i = 0; i < this.bodies.length; i++) this.body(i, prev, cur, alpha, dt, jumped);
     this.placeBall(prev, cur, alpha, dt, jumped);
+  }
+
+  /** Who a dunk is over is settled as it goes up: whoever else comes near while he hangs there, it is still that man. */
+  private settle(jumped: boolean): void {
+    const now = this.ctx.snap;
+    const dunk = now.ball.kind === 'shot' && isDunk(now);
+    const t0 = now.ball.kind === 'shot' ? now.ball.t0 : NaN;
+    if (!dunk) this.ctx.under = undefined;
+    else if (this.ctx.under === undefined || t0 !== this.flight || jumped) this.ctx.under = contester(now);
+    this.flight = dunk ? t0 : NaN;
   }
 
   private body(i: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, dt: number, jumped: boolean): void {
@@ -198,10 +219,13 @@ export class Stage {
     b.motion.cycle += dt * cycleRate(pick.anim, b.motion.speed);
     // (Time stops at full time, so nobody is left on his way down.)
     b.motion.lift = jumped || now.phase === 'over' || pick.show ? pick.lift : easeLift(b.motion.lift, pick.lift, dt);
-    if (lookAt(now, i, pick, vec)) {
+    // In the air he is turned the way he took off.
+    const airborne = !!pick.show && pick.show.s < SHOW.land;
+    if (!(airborne && b.airborne && !jumped) && lookAt(now, i, pick, vec)) {
       headingToScreen(vec.x, vec.y, vec);
       faceToward(vec.x, vec.y, b.facing);
     }
+    b.airborne = airborne;
     const f = b.picture;
     f.anim = pick.anim;
     f.frame = pick.frame;
@@ -212,6 +236,7 @@ export class Stage {
     f.ball = pick.ball;
     f.blink = pick.blink;
     courtToWorld(mix(q.at.x, p.at.x, alpha), mix(q.at.y, p.at.y, alpha), 0, this.pt);
+    const [wasX, wasGround, wasAway] = [b.x, b.ground, b.away];
     b.x = this.pt.x;
     b.ground = this.pt.y;
     b.up = b.motion.lift * LIFT_PX;
@@ -223,6 +248,26 @@ export class Stage {
     if (pick.show && pick.show.s > SHOW.up) pick.toRim *= mix(1, this.idle(i, prev, cur, alpha), smooth((pick.show.s - SHOW.up) / 0.25));
     if (pick.toRim > 0) this.toRim(i, now, pick);
     else this.under(i, prev, cur, alpha);
+    // Let go of early (his free throw, a quick inbound), he slides back to his spot rather than jumping there.
+    if (jumped || b.away) b.slip.x = b.slip.ground = 0;
+    else if (wasAway) {
+      if (!b.slipping) {
+        b.slip.x = wasX - b.x;
+        b.slip.ground = wasGround - b.ground;
+      }
+      const left = Math.exp(-dt * CLOSE_RATE);
+      b.slip.x *= left;
+      b.slip.ground *= left;
+      b.away = Math.hypot(b.slip.x, b.slip.ground) > 0.05;
+      if (b.away) {
+        b.x += b.slip.x;
+        b.ground += b.slip.ground;
+      }
+      b.slipping = b.away;
+      if (pick.ball) this.ball.by = i;
+      return;
+    }
+    b.slipping = false;
     if (pick.ball) this.ball.by = i;
   }
 
@@ -250,7 +295,7 @@ export class Stage {
     const b = this.bodies[i]!;
     const now = this.ctx.snap;
     const shot = now.ball;
-    if (shot.kind === 'shot' && isDunk(now) && contester(now) === i) {
+    if (shot.kind === 'shot' && isDunk(now) && this.ctx.under === i) {
       b.motion.floored = shot.t0 + shot.ticks;
       b.fell.x = b.x;
       b.fell.ground = b.ground;

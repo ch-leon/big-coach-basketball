@@ -23,7 +23,7 @@ import { cameraTarget, courtToWorld, FIGURE_ART_PX, hoopsLayout, keepInWindow, L
 import { popupFor } from './popups';
 import { crowdMood, isDunk, netFrame, readMoments, rimBend, rimShake } from './anim';
 import { HOOPER_SCALE, Stage, tipped } from './stage';
-import { paceOf } from './show/choreo';
+import { paceOf, type Show } from './show/choreo';
 import { ShowFx, type ShowSight } from './show/fx';
 import { callFor, isDunkMake, STYLES } from './show/styles';
 import { KIT_BASE } from './art/look';
@@ -160,6 +160,8 @@ export class HoopsScene extends Phaser.Scene {
   private spin = 0;
   private fx!: ShowFx;
   private readonly sight: ShowSight = { show: null, ball: { x: 0, y: 0 }, man: { x: 0, ground: 0, up: 0 }, rim: { x: 0, y: 0 }, window: this.window, sprite: null, colour: 0xffffff };
+  private lastShow: Show | null = null;
+  private shownTick = -1;
   /** The time on screen last frame, ticks. */
   private lastTime = NaN;
   // Scratch, reused every frame.
@@ -354,14 +356,14 @@ export class HoopsScene extends Phaser.Scene {
     if (cur.tick < this.lastTick || cur.tick - this.lastTick > MOST_TICKS) for (const p of this.popups) if (p.age > 0) p.age = POPUP_MS;
     this.lastTick = cur.tick;
     this.placeCamera();
-    readMoments(r.history, cur.tick, this.stage.moments);
+    readMoments(r.history, cur.tick, this.stage.moments, cur.men);
     this.drawHoops(cur, time);
     this.drawCrowd(cur, time);
     this.stage.update(prev, cur, alpha, dt, jumped);
     this.drawBodies();
     this.drawRings();
     this.drawBall(dt);
-    this.drawShow(cur, jumped, r.playing ? Math.min(delta, 50) / 1000 : 0);
+    this.drawShow(cur, jumped, r.playing || cur.finished ? Math.min(delta, 50) / 1000 : 0);
     this.drawPopups(delta, prev, cur, alpha);
   }
 
@@ -385,8 +387,17 @@ export class HoopsScene extends Phaser.Scene {
   /** What goes on round a dunk, and time stopping as it goes in. */
   private drawShow(cur: HoopsSnapshot, jumped: boolean, dt: number): void {
     const { stage, sight, fx } = this;
-    const show = stage.show;
-    if (jumped) fx.clear();
+    let show = stage.show;
+    // (A step is the next moment of the same thing.)
+    if (jumped && Math.abs(cur.tick - this.shownTick) !== 1) {
+      fx.clear();
+      this.lastShow = null;
+    }
+    this.shownTick = cur.tick;
+    // In at the buzzer: nobody hangs about on the ring, but it still counts.
+    const last = this.lastShow;
+    if (!show && cur.finished && last?.part === 'air' && stage.moments.makeTick === cur.tick) show = { ...last, part: 'after', a: 1, s: 0 };
+    this.lastShow = show && { ...show };
     sight.show = show;
     if (show) {
       const side = cur.players[show.who]!.side;

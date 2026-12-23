@@ -49,8 +49,23 @@ const isStyle = (v: string | undefined): v is DunkStyle => v !== undefined && v 
 
 const chosen = new WeakMap<HoopsEvent, DunkStyle>();
 
-/** The dunk the shot at `history[at]` would be. Each choice looks back at the two before it, so they are made in order and kept. */
-export function styleOf(history: readonly HoopsEvent[], at: number): DunkStyle {
+type Men = HoopsSnapshot['men'];
+
+/** Whether the shot at `history[k]` went in as a dunk: what came of it is the next make or miss, before anyone shoots again. */
+function wentDown(history: readonly HoopsEvent[], k: number, upTo: number, men: Men | undefined): boolean {
+  for (let j = k + 1; j < upTo; j++) {
+    const e = history[j]!;
+    if (e.kind === 'shot' || e.kind === 'miss') return false;
+    if (e.kind === 'make') return men ? isDunkMake(e, { men, players: [] }) : e.zone === 'rim';
+  }
+  return false;
+}
+
+/**
+ * The dunk the shot at `history[at]` would be: not either of the last two that were seen, so
+ * they are chosen in order and kept. `men` says who is big enough to have dunked those.
+ */
+export function styleOf(history: readonly HoopsEvent[], at: number, men?: Men): DunkStyle {
   const kept = chosen.get(history[at]!);
   if (kept) return kept;
   let last: DunkStyle | null = null;
@@ -69,9 +84,11 @@ export function styleOf(history: readonly HoopsEvent[], at: number): DunkStyle {
       }
       chosen.set(e, s);
     }
-    before = last;
-    last = s;
     style = s;
+    if (k < at && wentDown(history, k, at, men)) {
+      before = last;
+      last = s;
+    }
   }
   return style;
 }

@@ -124,11 +124,11 @@ of it is played slowly.
 - **Eight of them** (`styles.ts`): tomahawk, hammer, star jump, windmill, through the
   legs, full spin, reverse and the head-over-heels flip, each with poses, a height (4.4 to
   5.4 m off the floor) and words of its own. The style comes from the match's own events,
-  so a replay shows the same ones, and never either of the last two. A snapshot may name a
+  so a replay shows the same ones, and never either of the last two seen. A snapshot may name a
   `style`, which wins.
 - **The choreography** (`choreo.ts`, `SHOW`): up fast, a hang at the top, the slam; then
   half a second on the ring, down off it, a strut at the camera, and back into the play by
-  2.2 s, sooner if the ball is his to get. The man who contested it is knocked down.
+  2.2 s, sooner if the ball is his to get. The man who contested it, settled as he takes off, is knocked down.
 - **Time and the camera** (`hoopsScene.ts`, `LEAN`): at ×1 and slower the match plays at
   0.28 to 0.42 of its pace through the hang (`SHOW.slow`) and stops for 70 to 125 ms at the
   ring. The camera leans in to as much as twice its zoom. At ×2 and ×4 nothing slows.

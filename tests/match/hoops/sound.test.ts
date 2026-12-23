@@ -75,7 +75,7 @@ class Lab {
     const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;
     const jumped = this.last < 0 || r.cur.tick < this.last || r.cur.tick - this.last > 12 || (!r.playing && !r.cur.finished && r.cur.tick !== this.last);
     this.last = r.cur.tick;
-    readMoments(r.history, r.cur.tick, this.stage.moments);
+    readMoments(r.history, r.cur.tick, this.stage.moments, r.cur.men);
     this.stage.update(r.prev, r.cur, alpha, r.playing ? dt * r.speed : 0, jumped);
     this.booth.frame(r, this.stage, dt);
     this.time = this.now();

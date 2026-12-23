@@ -60,14 +60,18 @@ describe('the dunks', () => {
         sim.step();
         const s = sim.snapshot();
         history.push(...s.events);
-        for (const e of s.events) if (e.kind === 'make' && isDunkMake(e, s)) out.push(styleOf(history, history.indexOf(e)));
+        for (const e of s.events) if (e.kind === 'make' && isDunkMake(e, s)) out.push(styleOf(history, history.map((x) => x.kind === 'shot' && x.tick < e.tick).lastIndexOf(true), s.men));
       }
       return out;
     };
     const a = run(4);
     expect(run(4)).toEqual(a);
     expect(a.length).toBeGreaterThan(2);
-    for (let i = 1; i < a.length; i++) expect(a[i]).not.toBe(a[i - 1]);
+    // (6, 29, 33 and 40 are matches with misses and layups between their dunks.)
+    for (const seed of [4, 6, 29, 33, 40]) {
+      const all = run(seed);
+      for (let i = 1; i < all.length; i++) expect([all[i - 1], all[i - 2]], `seed ${seed}, dunk ${i}`).not.toContain(all[i]);
+    }
     expect(new Set([...a, ...run(6), ...run(9)]).size).toBeGreaterThanOrEqual(5);
   });
 
@@ -89,6 +93,43 @@ describe('the dunks', () => {
     expect(popupFor(e, s.players, true)).toBeNull();
     expect(popupFor(e, s.players)?.text).toMatch(/SCORES/);
     expect(popupFor({ ...e, fouled: true } as HoopsEvent, s.players, true)?.text).toMatch(/AND ONE/);
+  });
+});
+
+describe('dunks in whole matches', () => {
+  // The seeds where a dunker turned in the air, two men went down under one dunk, and a free throw cut the show short.
+  it.each([4, 8, 9, 11])('seed %i: he is turned one way until he lands, one man goes down, and nobody jumps', (seed) => {
+    const sim = new HoopsSim(sides.home, sides.away, seed);
+    let prev = structuredClone(sim.snapshot());
+    const stage = new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(prev.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+    const history: HoopsEvent[] = [];
+    const was = prev.players.map(() => ({ x: 0, y: 0, away: false, left: false, man: -1 }));
+    let up = -1;
+    let first = true;
+    let most = 0;
+    while (!sim.finished) {
+      sim.step();
+      const cur = structuredClone(sim.snapshot());
+      history.push(...cur.events);
+      readMoments(history, cur.tick, stage.moments, cur.men);
+      for (let k = 0; k < 3; k++) {
+        stage.update(prev, cur, k / 3, 1 / 60, first);
+        const show = stage.show;
+        const air = show && show.s < SHOW.land ? show.who : -1;
+        stage.bodies.forEach((b, i) => {
+          const w = was[i]!;
+          const man = stage.ctx.snap.players[i]!.man;
+          if (i === air && up === air) expect(b.facing.left, `t${prev.tick}`).toBe(w.left);
+          if (!first && man === w.man && (b.away || w.away)) most = Math.max(most, Math.hypot(b.x - w.x, b.ground - w.y));
+          Object.assign(w, { x: b.x, y: b.ground, away: b.away, left: b.facing.left, man });
+        });
+        up = air;
+        first = false;
+        expect(stage.bodies.filter((b) => b.picture.anim === 'floored').length, `t${prev.tick}`).toBeLessThanOrEqual(1);
+      }
+      prev = cur;
+    }
+    expect(most).toBeLessThan(14);
   });
 });
 
@@ -125,7 +166,7 @@ describe('the reel', () => {
       sim.step();
       const cur = structuredClone(sim.snapshot());
       history.push(...cur.events);
-      readMoments(history, cur.tick, stage.moments);
+      readMoments(history, cur.tick, stage.moments, cur.men);
       for (let k = 0; k < 3; k++) {
         stage.update(prev, cur, k / 3, 1 / 60, prev.tick === 0 && k === 0);
         const t = (prev.tick % REEL.every) + k / 3;
