@@ -5,6 +5,7 @@
 import { faceDetails } from '../../../../../art/prototype/details';
 import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
 import type { Position } from '../../../sheets';
+import type { ManView } from '../../../snapshot';
 import { KIT_BASE, hashKey, type Identity } from '../look';
 import { stripFor, type Hooper } from './body';
 
@@ -61,15 +62,26 @@ function finer(p: Identity, look: ChibiLook): ReturnType<typeof faceDetails> {
 }
 
 /**
- * A side's five, in slot order. Hair is what tells players apart at match size, so no two
- * on a side share a cut: a player whose cut is taken gets the next one along.
+ * A side's players, the starters first. Hair is what tells players apart at match size, so no
+ * two on a side share a cut (there is one each for a squad of ten): a player whose cut is
+ * taken gets the next one along.
  */
-export function hooperTeam(five: readonly Identity[]): Hooper[] {
+export function hooperTeam(squad: readonly Identity[]): Hooper[] {
   const taken = new Set<Cut>();
-  return five.map((p) => {
+  return squad.map((p) => {
     let cut = ownCut(p);
     for (let i = 1; i < CUTS.length && taken.has(cut); i++) cut = CUTS[(CUTS.indexOf(cut) + 1) % CUTS.length]!;
     taken.add(cut);
     return { look: hooperLook(p, cut), number: p.num, strip: stripFor(p.side) };
   });
+}
+
+/** Every man in the match, by id, each with the one look he keeps on the floor or off it. A side's bench picks its cuts after its starters. */
+export function hooperMen(men: readonly ManView[]): Hooper[] {
+  const out: Hooper[] = [];
+  for (const side of ['home', 'away'] as const) {
+    const squad = men.filter((m) => m.side === side);
+    hooperTeam(squad).forEach((h, k) => (out[squad[k]!.id] = h));
+  }
+  return out;
 }

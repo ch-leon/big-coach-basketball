@@ -10,7 +10,6 @@ import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
 import type { HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { ANIM, emptyMoments, isDunk, readMoments } from '../../../src/match/hoops/view/anim';
-import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import type { HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
 import { courtToWorld, LIFT_PX } from '../../../src/match/hoops/view/layout';
 import { Stage } from '../../../src/match/hoops/view/stage';
@@ -18,8 +17,7 @@ import { Stage } from '../../../src/match/hoops/view/stage';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const PER_TICK = Math.round(TICK_S * 60);
-const stageFor = (s: HoopsSnapshot): Stage =>
-  new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(s.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+const stageFor = (s: HoopsSnapshot): Stage => new Stage(s);
 
 function tipped(s: HoopsSnapshot): number {
   const b = s.ball;

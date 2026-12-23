@@ -57,7 +57,7 @@ runner's twelve-beat stride (`carryStride`).
 | `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number, the ball |
 | `poses.ts` | Every action as a few key poses, solved into joints from where the hands and feet are, with frames blended between them |
 | `body.ts` | Puts one frame together, and says where the ball, hands, chest and crown are in it (`hooperAnchors`) |
-| `cast.ts` | Who looks like whom: a hash of the player's identity, no two haircuts alike on a side; the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
+| `cast.ts` | Who looks like whom: a hash of the player's identity, one look each for all twenty (`hooperMen`), no two haircuts alike among a side's ten (the starters pick first); the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
 | `picture.ts` | What a frame shows (action, frame, view, left, moving, ball), the frames in each action, when the ball leaves or reaches the hands |
 | `frames.ts` | Paints a frame when it is first asked for and keeps it in the rugby match's bounded store |
 
@@ -73,7 +73,8 @@ runner's twelve-beat stride (`carryStride`).
   In the air it is the same drawing on its own (`paintBasketball`), turning faster loose
   than on a pass.
 - **Cost.** About half a millisecond to paint a frame and 2.5 KB to keep it. The store
-  holds 4,096 frames or 16 MB, whichever comes first.
+  holds 8,192 frames or 16 MB, whichever comes first: one match at normal
+  speed needs about 6,300 to 6,800, which nearly fills the 16 MB.
 
 To review them, run the dev server and open `/src/match/hoops/view/review.html`: both
 sides, then one player doing every action in all six views. Pick the player, slow it down
@@ -85,6 +86,10 @@ or step it. `?player=4&frame=4` opens it paused.
 gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in it, so
 `stage.test.ts` follows the ball through a whole match.
 
+- **Who.** A place on the floor shows the man the snapshot has in it (`players[i].man`), so a
+  substitute has his own face, number and build. He is seen from the tick he takes the
+  place, at the spot where the other man left it, and a seek or a link to a later tick
+  shows the same man as playing to it. `substitutes.test.ts` checks this.
 - **Facing.** By the heading as it points on screen (`headingToScreen`, then `faceToward`):
   front, side or back, and left or right, with the rugby match's bands and some hysteresis
   so it doesn't flicker. Home attacks toward the camera and right, away up the screen and

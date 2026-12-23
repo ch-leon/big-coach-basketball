@@ -27,8 +27,7 @@ import { arenaMap, paintArena } from './art/arena';
 import { paintRing, paintShadow } from './art/floorMarks';
 import { BENCH_FRAMES, benchFrame, crowd, CROWD_HZ, fanPose, paintCourtside, standShirts, type Courtside, type Fan } from './art/crowd';
 import { paintHoop, type HoopPart } from './art/hoop';
-import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBasketball, type Hooper } from './art/hooper/body';
-import { hooperTeam } from './art/hooper/cast';
+import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBasketball } from './art/hooper/body';
 import { HooperFrames } from './art/hooper/frames';
 
 export interface HoopsSceneData {
@@ -205,16 +204,10 @@ export class HoopsScene extends Phaser.Scene {
     if (!this.textures.exists(RING_THIN_TEX)) toTexture(this, RING_THIN_TEX, paintRing(RING.w, RING.h, 1));
   }
 
-  /** The ten on the floor: a sprite with a small canvas of its own, and a shadow, each. */
+  /** The ten places on the floor: a sprite with a small canvas of its own, and a shadow, each. The stage says who is in them. */
   private makeBodies(): void {
-    const cur = this.ctrl.runner.cur;
-    const hoopers: Hooper[] = [];
-    for (const side of ['home', 'away'] as const) {
-      const five = cur.players.filter((p) => p.side === side);
-      hooperTeam(five.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos }))).forEach((h, k) => (hoopers[five[k]!.id] = h));
-    }
-    this.stage = new Stage(hoopers);
-    this.bodies = hoopers.map((_, i) => {
+    this.stage = new Stage(this.ctrl.runner.cur);
+    this.bodies = this.stage.bodies.map((_, i) => {
       const key = PLAYER_TEX + i;
       const canvas = (this.textures.exists(key) ? this.textures.get(key) : this.textures.createCanvas(key, FRAME_W, FRAME_H)) as Phaser.Textures.CanvasTexture;
       const image = canvas.getContext().createImageData(FRAME_W, FRAME_H);

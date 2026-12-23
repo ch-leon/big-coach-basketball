@@ -12,7 +12,6 @@ import { MUTE_KEY, readMuted, writeMuted } from '../../../src/match/hoops/sound/
 import { SoundPlayer, type Speaker } from '../../../src/match/hoops/sound/player';
 import { crowdMix, MIX, PRESETS } from '../../../src/match/hoops/sound/presets';
 import { emptyMoments, readMoments } from '../../../src/match/hoops/view/anim';
-import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import { Stage } from '../../../src/match/hoops/view/stage';
 
 const FRAME_S = 1 / 60;
@@ -43,8 +42,7 @@ class Lab {
 
   constructor(hash: string) {
     this.ctrl = new HoopLabController(parseHoopLabHash(hash));
-    const cur = this.ctrl.runner.cur;
-    this.stage = new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(cur.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+    this.stage = new Stage(this.ctrl.runner.cur);
     const heard: Speaker = {
       play: (cue) => {
         this.on = true;
