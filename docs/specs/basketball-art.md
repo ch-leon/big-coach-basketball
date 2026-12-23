@@ -155,7 +155,7 @@ The panel's buttons are at least 40 px (36 px on its side), the play, step, rest
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
 
-## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`)
+## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`, `flowChart.ts`)
 
 At the end of a match a card lies over the court window: who won, the player of the match,
 and a row of tabs. Close puts it away, and so does scrubbing back.
@@ -165,6 +165,16 @@ and a row of tabs. Close puts it away, and so does scrubbing back.
   minutes, points, shots, threes, free throws, rebounds, assists, steals, turnovers, fouls.
   The head of each table stays put as its rows scroll. There is no column for blocks until
   the match has them.
+- **Flow:** the lead through the match, home's above the line and away's below, with a mark
+  at each quarter, the biggest run shaded and the last lead change ringed. A finger on it
+  reads the score off. Under it, in words: that run and that change, how many lead changes
+  there were, how often it was level, and each side's biggest lead.
+
+The flow comes from `matchFlow` in `flow.ts`. A lead change is a score that puts a side
+ahead when the other led last, level in between or not; the first lead is not one. A run is
+points with none in between by the other side, free throws included; of two the same, the
+first counts. Events carry no game clock, so a score sits as far along its quarter as its
+tick does, stoppages included, and the words name the quarter, never a time.
 
 The player of the match is chosen by the rule in the match spec's
 [§13](basketball-live-match.md#13-contract-with-the-club-shell) (`playerOfMatch` in `totals.ts`).

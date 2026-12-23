@@ -10,6 +10,7 @@ import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
 import { gameScore, playerLines, shooting, teamTotals, THREES, type TeamTotals } from '../totals';
 import { boxScoreTab } from './boxScore';
 import { fullTime, type CardTab, type FullTime, type Room } from './cardTab';
+import { flowTab } from './flowChart';
 import type { HoopsLayout } from './layout';
 import { SIDE_CSS } from './scoreboard';
 
@@ -89,7 +90,7 @@ const teamsTab: CardTab = {
 };
 
 /** The card's tabs, left to right; it opens on the first. */
-export const TABS: readonly CardTab[] = [teamsTab, boxScoreTab];
+export const TABS: readonly CardTab[] = [teamsTab, boxScoreTab, flowTab];
 
 const STYLE_ID = 'hoops-summary-styles';
 /** The card's own padding, each side, and the widest it gets, CSS px. */
