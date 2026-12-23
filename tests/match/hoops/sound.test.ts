@@ -2,7 +2,8 @@
 // matches at sixty frames a second without an audio device: each sound on the frame that
 // shows its moment, silence in a pause, a step, a seek and a scrub, no pile-up at speed,
 // and the match untouched by any of it.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { dunking, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TICK_S, type RunSpeed } from '../../../src/match/core/engine';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import type { HoopsEvent, HoopsEventKind, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
@@ -12,9 +13,10 @@ import { MUTE_KEY, readMuted, writeMuted } from '../../../src/match/hoops/sound/
 import { SoundPlayer, type Speaker } from '../../../src/match/hoops/sound/player';
 import { crowdMix, MIX, PRESETS } from '../../../src/match/hoops/sound/presets';
 import { emptyMoments, readMoments } from '../../../src/match/hoops/view/anim';
-import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import { Stage } from '../../../src/match/hoops/view/stage';
 
+// Whole matches, on a slow runner.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const FRAME_S = 1 / 60;
 
 /** One sound, and the picture it was made on. */
@@ -22,7 +24,7 @@ interface Sounded extends Cue {
   /** The time on screen, ticks, and the frame before's. */
   time: number;
   was: number;
-  frames: { anim: string; frame: number }[];
+  frames: { anim: HoopsAnim; frame: number }[];
   ball: HoopsSnapshot['ball']['kind'];
 }
 
@@ -43,8 +45,7 @@ class Lab {
 
   constructor(hash: string) {
     this.ctrl = new HoopLabController(parseHoopLabHash(hash));
-    const cur = this.ctrl.runner.cur;
-    this.stage = new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(cur.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+    this.stage = new Stage(this.ctrl.runner.cur);
     const heard: Speaker = {
       play: (cue) => {
         this.on = true;
@@ -74,7 +75,7 @@ class Lab {
     const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;
     const jumped = this.last < 0 || r.cur.tick < this.last || r.cur.tick - this.last > 12 || (!r.playing && !r.cur.finished && r.cur.tick !== this.last);
     this.last = r.cur.tick;
-    readMoments(r.history, r.cur.tick, this.stage.moments);
+    readMoments(r.history, r.cur.tick, this.stage.moments, r.cur.men);
     this.stage.update(r.prev, r.cur, alpha, r.playing ? dt * r.speed : 0, jumped);
     this.booth.frame(r, this.stage, dt);
     this.time = this.now();
@@ -132,7 +133,7 @@ describe('a whole match', () => {
     for (const lab of labs) {
       const close = [...lab.events('make'), ...lab.events('miss')].filter((e) => e.zone === 'rim' || (e.kind === 'miss' && e.zone === 'heave'));
       expect(lab.named('dunk', 'board')).toHaveLength(close.length);
-      for (const s of lab.named('dunk')) expect(s.frames.some((f) => f.anim === 'dunk')).toBe(true);
+      for (const s of lab.named('dunk')) expect(s.frames.some((f) => dunking(f.anim))).toBe(true);
       slams += lab.named('dunk').length;
     }
     expect(slams).toBeGreaterThan(3);

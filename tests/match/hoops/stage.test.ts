@@ -10,7 +10,6 @@ import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
 import type { HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { ANIM, emptyMoments, isDunk, readMoments } from '../../../src/match/hoops/view/anim';
-import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import type { HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
 import { courtToWorld, LIFT_PX } from '../../../src/match/hoops/view/layout';
 import { Stage } from '../../../src/match/hoops/view/stage';
@@ -18,8 +17,7 @@ import { Stage } from '../../../src/match/hoops/view/stage';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const PER_TICK = Math.round(TICK_S * 60);
-const stageFor = (s: HoopsSnapshot): Stage =>
-  new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(s.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+const stageFor = (s: HoopsSnapshot): Stage => new Stage(s);
 
 function tipped(s: HoopsSnapshot): number {
   const b = s.ball;
@@ -68,7 +66,7 @@ describe('whole matches on the stage', () => {
       sim.step();
       const cur = structuredClone(sim.snapshot());
       history.push(...cur.events);
-      readMoments(history, cur.tick, stage.moments);
+      readMoments(history, cur.tick, stage.moments, cur.men);
       for (let k = 0; k < PER_TICK; k++) {
         const alpha = k / PER_TICK;
         stage.update(prev, cur, alpha, 1 / 60, shown.length === first);
@@ -83,7 +81,7 @@ describe('whole matches on the stage', () => {
           expect(Number.isFinite(body.x + body.ground + body.up)).toBe(true);
           expect(body.up).toBeGreaterThanOrEqual(0);
           if (body.picture.anim === 'jumpShot') highest = Math.max(highest, body.up);
-          if (body.picture.anim === 'dunk') return;
+          if (body.away) return;
           const [p, q] = [prev.players[i]!.at, cur.players[i]!.at];
           courtToWorld(p.x + (q.x - p.x) * alpha, p.y + (q.y - p.y) * alpha, 0, pt);
           sideways = Math.max(sideways, Math.hypot(body.x - pt.x, body.ground - pt.y));
@@ -109,7 +107,7 @@ describe('whole matches on the stage', () => {
   };
   const mean = (a: number[]): number => a.reduce((n, v) => n + v, 0) / a.length;
 
-  it('a body is drawn where he stands, unless he is on his way to the ring', () => {
+  it('a body is drawn where he stands, unless a dunk has him somewhere else', () => {
     expect(sideways).toBeLessThan(1e-6);
   });
 
@@ -228,7 +226,7 @@ describe('the stage only watches', () => {
           x.motion.cycle = 0.4;
           x.facing = { view: 'front', left: false };
         });
-        Object.assign(st.moments, readMoments(history, shots[k]!.tick, emptyMoments()));
+        Object.assign(st.moments, readMoments(history, shots[k]!.tick, emptyMoments(), shots[k]!.men));
         st.update(shots[k - 1]!, shots[k]!, 1, 0, true);
       }
       expect(b.ball).toEqual(a.ball);
@@ -247,7 +245,7 @@ describe('the stage only watches', () => {
     const { cur } = runner;
     expect(cur.finished).toBe(true);
     expect(cur.score.home).not.toBe(cur.score.away);
-    readMoments(runner.history, cur.tick, stage.moments);
+    readMoments(runner.history, cur.tick, stage.moments, cur.men);
     runner.update(16.7);
     stage.update(runner.prev, cur, runner.alpha, 1 / 60, false);
     const won = cur.score.home > cur.score.away ? 'home' : 'away';

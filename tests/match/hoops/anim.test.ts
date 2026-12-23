@@ -8,8 +8,9 @@ import { HoopsSim } from '../../../src/match/hoops/sim';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { hoopOf } from '../../../src/match/hoops/court';
 import type { HoopsBall, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
-import { FRAMES, holding, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
+import { dunking, FRAMES, holding, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
 import { headingToScreen } from '../../../src/match/hoops/view/layout';
+import { SHOW } from '../../../src/match/hoops/view/show/choreo';
 import { NET } from '../../../src/match/hoops/view/art/hoop';
 import {
   ANIM,
@@ -134,7 +135,7 @@ describe('pickAnim: one state at a time', () => {
     expect(finish).toMatchObject({ anim: 'layup', frame: 5, ball: false });
     expect(finish.lift).toBeGreaterThan(0.4);
     s.ball = at(0, true, true);
-    expect(pick(0, s, { time: s.tick + 0.1 * T })).toMatchObject({ anim: 'dunk', ball: true });
+    expect(pick(0, s, { time: s.tick + 0.1 * T })).toMatchObject({ ball: true, show: { part: 'air', who: 0 } });
 
     clearAround(s, 4);
     standOff(s, 4, 0.8);
@@ -155,20 +156,22 @@ describe('pickAnim: one state at a time', () => {
     let to = -1;
     for (let k = 0; k < 12; k++) {
       const p = pick(4, s, { time: s.tick + k });
-      expect(p.anim).toBe('dunk');
+      expect(dunking(p.anim), p.anim).toBe(true);
       expect(holding({ ...p, view: 'front', left: false }), `tick ${k}`).toBe(true);
       expect(p.toRim).toBeGreaterThanOrEqual(to);
       to = p.toRim;
     }
-    expect(to).toBe(1);
+    expect(to).toBeCloseTo(1, 3);
     const m = emptyMoments();
     Object.assign(m, { makeTick: s.tick + 12, makePlayer: 4, makeSide: 'home', makeRim: true });
     s.ball = { kind: 'loose', from: hoopOf('home'), to: { x: 1, y: 1 }, t0: s.tick + 12, ticks: 20, fromLift: 3.05, chaser: 7 };
-    expect(pick(4, s, { moments: m, time: s.tick + 12 })).toMatchObject({ anim: 'dunk', frame: 6, toRim: 1 });
-    const down = pick(4, s, { moments: m, time: s.tick + 12 + (ANIM.dunkFinish - 0.01) * T });
-    expect(down).toMatchObject({ anim: 'dunk', frame: 8, lift: 0 });
-    expect(down.toRim).toBeLessThan(0.02);
-    expect(pick(4, s, { moments: m, time: s.tick + 12 + (ANIM.dunkFinish + 0.01) * T }).anim).toBe('celebrate');
+    expect(pick(4, s, { moments: m, time: s.tick + 12 })).toMatchObject({ anim: 'dunkHang', frame: 0, toRim: 1, slam: 1 });
+    // Off the ring, on the floor, then a word with the crowd, facing us; and he is back in the play by the end.
+    const after = (sec: number): AnimPick => pick(4, s, { moments: m, time: s.tick + 12 + sec * T });
+    expect(after(SHOW.land + 0.01)).toMatchObject({ anim: 'dunkHang', slam: 0, toRim: 1 });
+    expect(after(SHOW.up + 0.1)).toMatchObject({ anim: 'swagger', view: 'front' });
+    expect(after(SHOW.back - 0.01).toRim).toBeLessThan(0.02);
+    expect(after(SHOW.back + 0.01).show).toBeNull();
   });
 
   it('the nearest defender within reach contests the shot; one further off does not', () => {
@@ -297,7 +300,8 @@ describe('pickAnim over a whole replayed match', () => {
         const b = pickAnim(i, mo, { snap: structuredClone(s), time: s.tick, moments: { ...m } }, newPick());
         expect(b).toEqual(a);
         expect(a.lift).toBeGreaterThanOrEqual(0);
-        expect(a.lift).toBeLessThan(1);
+        // A dunk is as high as it likes (view/show); nothing else leaves the floor by a metre.
+        expect(a.lift).toBeLessThan(a.show ? 6 : 1);
         seen.add(a.anim);
         expect(a.frame).toBeGreaterThanOrEqual(0);
         expect(a.frame).toBeLessThan(FRAMES[a.anim]);

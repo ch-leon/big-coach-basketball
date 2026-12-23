@@ -57,7 +57,7 @@ runner's twelve-beat stride (`carryStride`).
 | `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number, the ball |
 | `poses.ts` | Every action as a few key poses, solved into joints from where the hands and feet are, with frames blended between them |
 | `body.ts` | Puts one frame together, and says where the ball, hands, chest and crown are in it (`hooperAnchors`) |
-| `cast.ts` | Who looks like whom: a hash of the player's identity, no two haircuts alike on a side; the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
+| `cast.ts` | Who looks like whom: a hash of the player's identity, one look each for all twenty (`hooperMen`), no two haircuts alike among a side's ten (the starters pick first); the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
 | `picture.ts` | What a frame shows (action, frame, view, left, moving, ball), the frames in each action, when the ball leaves or reaches the hands |
 | `frames.ts` | Paints a frame when it is first asked for and keeps it in the rugby match's bounded store |
 
@@ -73,7 +73,8 @@ runner's twelve-beat stride (`carryStride`).
   In the air it is the same drawing on its own (`paintBasketball`), turning faster loose
   than on a pass.
 - **Cost.** About half a millisecond to paint a frame and 2.5 KB to keep it. The store
-  holds 4,096 frames or 16 MB, whichever comes first.
+  holds 8,192 frames or 16 MB, whichever comes first: one match at normal
+  speed needs about 6,300 to 6,800, which nearly fills the 16 MB.
 
 To review them, run the dev server and open `/src/match/hoops/view/review.html`: both
 sides, then one player doing every action in all six views. Pick the player, slow it down
@@ -85,13 +86,17 @@ or step it. `?player=4&frame=4` opens it paused.
 gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in it, so
 `stage.test.ts` follows the ball through a whole match.
 
+- **Who.** A place on the floor shows the man the snapshot has in it (`players[i].man`), so a
+  substitute has his own face, number and build. He is seen from the tick he takes the
+  place, at the spot where the other man left it, and a seek or a link to a later tick
+  shows the same man as playing to it. `substitutes.test.ts` checks this.
 - **Facing.** By the heading as it points on screen (`headingToScreen`, then `faceToward`):
   front, side or back, and left or right, with the rugby match's bands and some hysteresis
   so it doesn't flicker. Home attacks toward the camera and right, away up the screen and
   left. A body faces the hoop when shooting or holding the ball, the ball when defending,
   and where it is going otherwise.
 - **Feet.** A stride covers the ground he covers (`ANIM.strideM`), so a planted foot stays
-  put. He is always drawn on the sim's own spot, except while he dunks. A jump lifts him
+  put. He is always drawn on the sim's own spot, except while he dunks or is knocked down by one. A jump lifts him
   off his shadow, which shrinks.
 - **Hand to hand.** The sim flies the ball from chest height to chest height. In the picture
   a pass is drawn in first, then leaves the passer's fingers and ends in the catcher's
@@ -114,6 +119,34 @@ Still a jump cut: a player who turns round with the ball swaps hands in one fram
 rugby match's ball carriers do.
 
 Shadows and the rings under the ball handler are in `art/floorMarks.ts`.
+
+## Dunks and alley-oops (`show/`)
+
+A made shot at the rim by a big man, or by anyone on a break, is a dunk, and a dunk is a
+show. None of it reaches the sim: the shot is as long as it ever was, and only the picture
+of it is played slowly.
+
+- **Eight of them** (`styles.ts`): tomahawk, hammer, star jump, windmill, through the
+  legs, full spin, reverse and the head-over-heels flip, each with poses, a height (4.4 to
+  5.4 m off the floor) and words of its own. The style comes from the match's own events,
+  so a replay shows the same ones, and never either of the last two seen. A snapshot may name a
+  `style`, which wins.
+- **The choreography** (`choreo.ts`, `SHOW`): up fast, a hang at the top, the slam; then
+  half a second on the ring, down off it, a strut at the camera, and back into the play by
+  2.2 s, sooner if the ball is his to get. The man who contested it, settled as he takes off, is knocked down.
+- **Time and the camera** (`hoopsScene.ts`, `LEAN`): at ×1 and slower the match plays at
+  0.28 to 0.42 of its pace through the hang (`SHOW.slow`) and stops for 70 to 125 ms at the
+  ring. The camera leans in to as much as twice its zoom. At ×2 and ×4 nothing slows.
+- **Effects** (`fx.ts`): the arena dims, cameras flash in the stands, the dunker has a
+  light round him, copies behind him and a tail on the ball; at the ring a burst, a
+  shake, a bent rim and the word for it. With *reduce motion* set, the zoom, shake and
+  flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
+- **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends;
+  `reel=oop` the alley-oops; `reel=windmill` and so on one of them.
+
+**Alley-oops are not in the sim yet.** The picture is ready for them. The sim has to send
+a pass with `lob: true`, begin the shot on the tick it is caught, and mark that shot and
+its events `oop: true`. Until then they are only in the reel.
 
 ## Court and arena (`art/arena.ts`, `art/hoop.ts`, `art/crowd.ts`)
 
@@ -154,6 +187,61 @@ player's head, clear of the ring (`popupClearOf`), and stay inside the court win
 The panel's buttons are at least 40 px (36 px on its side), the play, step, restart and
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
+
+## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`, `flowChart.ts`, `reasonsTab.ts`)
+
+At the end of a match a card lies over the court window: who won, the player of the match,
+and a row of tabs. Close puts it away, and so does scrubbing back.
+
+- **Teams:** the score by quarter and the two sides' totals beside each other.
+- **Players:** the box score, a line for each of the twenty and a total for each side:
+  minutes, points, shots, threes, free throws, rebounds, assists, steals, turnovers, fouls.
+  The head of each table stays put as its rows scroll. There is no column for blocks until
+  the match has them.
+- **Flow:** the lead through the match, home's above the line and away's below, with a mark
+  at each quarter, the biggest run shaded and the last lead change ringed. A finger on it
+  reads the score off. Under it, in words: that run and that change, how many lead changes
+  there were, how often it was level, and each side's biggest lead.
+
+The flow comes from `matchFlow` in `flow.ts`. A lead change is a score that puts a side
+ahead when the other led last, level in between or not; the first lead is not one. A run is
+points with none in between by the other side, free throws included; of two the same, the
+first counts. Events carry no game clock, so a score sits as far along its quarter as its
+tick does, stoppages included, and the words name the quarter, never a time.
+
+- **Why:** up to three reasons the match was won, in words with the numbers behind them and
+  what each was worth in points; the biggest thing that went the loser's way; the bench, on a line of
+  its own; then the whole margin split into its parts. Won by three or less it says the match was close, and gives
+  what mattered most either way. Under two points is not a reason.
+
+The split is `splitMargin` in `insight/reasons.ts`. A shot is worth the match's average:
+what both sides scored from the floor over the shots they took.
+
+| Part | What it was worth to a side |
+|---|---|
+| Twos (not on a fast break), threes | The gap in points a shot, over the average number each side took |
+| Fast breaks (twos; a three on the break is with the threes) | What each side scored on them over what as many average shots bring, one less the other |
+| Free throws | Those made, less an average shot for each trip that took a shot's place (an "and one" did not), one less the other |
+| Turnovers, offensive rebounds | One average shot for each more or fewer |
+| Everything else | The mix of twos and threes, more possessions, and those that ended with no shot |
+
+These add up to the margin exactly. The **bench** is not one of them: its points are already
+in the parts, scored by other men. It is measured on its own (points a minute against the
+other bench, over the average bench time, and not what it let in), it is never one of the
+reasons, and its line on the tab says that the figure is over the
+same minutes and that its points are counted in the parts already. The parts say where the points came from, not
+what caused them: a steal that ends in a lay-up is a turnover for one side and a fast break
+for the other.
+
+The player of the match is chosen by the rule in the match spec's
+[§13](basketball-live-match.md#13-contract-with-the-club-shell) (`playerOfMatch` in `totals.ts`).
+
+A tab is a `CardTab`: a short label, a `draw` that is given the finished match (`FullTime`:
+the last snapshot, the events, both sides' totals, the player lines and the player of the
+match) and the room it has, and its own styles. To add one, write it in its own file and
+put it in `TABS` in `summary.ts`; the row has room for six on a phone upright. `draw` runs
+again when the phone is turned. When a tab is longer than the card, an arrow at the foot
+says there is more below.
 
 ## Sound
 

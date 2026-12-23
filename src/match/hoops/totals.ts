@@ -39,6 +39,13 @@ export interface PlayerLine {
   id: number;
   side: Side;
   points: number;
+  /** Shots from the floor (one he was fouled on counts only if it went in), the threes among them, and free throws. */
+  shotsMade: number;
+  shotsTaken: number;
+  threesMade: number;
+  threesTaken: number;
+  freeMade: number;
+  freeTaken: number;
   rebounds: number;
   assists: number;
   steals: number;
@@ -154,12 +161,24 @@ export const THREES: readonly Zone[] = ZONES.filter((z) => zonePoints(z) === 3);
 
 /** One line for each of the twenty, by id. */
 export function playerLines(events: readonly HoopsEvent[], players: readonly { id: number; side: Side }[]): PlayerLine[] {
-  const lines = players.map((p) => ({ id: p.id, side: p.side, points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0 }));
+  const lines = players.map((p) => ({ id: p.id, side: p.side, points: 0, shotsMade: 0, shotsTaken: 0, threesMade: 0, threesTaken: 0, freeMade: 0, freeTaken: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0 }));
   for (const e of events) {
     const l = e.man === undefined ? undefined : lines[e.man];
     if (!l) continue;
+    // Counted as teamTotals counts them (attempts from the shot, not the miss), so a side's lines add up to its totals.
+    const three = e.zone !== undefined && THREES.includes(e.zone);
+    if (e.free && (e.kind === 'make' || e.kind === 'miss')) l.freeTaken++;
+    if ((e.kind === 'shot' && !e.fouled) || (e.kind === 'make' && e.fouled)) {
+      l.shotsTaken++;
+      if (three) l.threesTaken++;
+    }
     if (e.kind === 'make') {
       l.points += e.points!;
+      if (e.free) l.freeMade++;
+      else {
+        l.shotsMade++;
+        if (three) l.threesMade++;
+      }
       if (e.assist !== undefined) lines[e.assistMan!]!.assists++;
     } else if (e.kind === 'rebound') l.rebounds++;
     else if (e.kind === 'steal') l.steals++;
@@ -168,4 +187,20 @@ export function playerLines(events: readonly HoopsEvent[], players: readonly { i
     else if (e.kind === 'foul') l.fouls++;
   }
   return lines;
+}
+
+/** What a man's match was worth, in one number (spec §13). */
+export const gameScore = (l: PlayerLine): number => l.points + l.rebounds + l.assists + 2 * l.steals + 2 * l.blocks - l.turnovers;
+
+/**
+ * The player of the match: the best game score on the winning side, or of both sides in a
+ * draw. Level on that, the one with more points; then the one who missed fewer shots from
+ * the floor; then the one listed first (home before away, starters before the bench).
+ */
+export function playerOfMatch(lines: readonly PlayerLine[], score: Readonly<Record<Side, number>>): PlayerLine {
+  const { home, away } = score;
+  const winner: Side | null = home === away ? null : home > away ? 'home' : 'away';
+  const missed = (l: PlayerLine): number => l.shotsTaken - l.shotsMade;
+  const better = (a: PlayerLine, b: PlayerLine): number => gameScore(b) - gameScore(a) || b.points - a.points || missed(a) - missed(b) || a.id - b.id;
+  return lines.filter((l) => !winner || l.side === winner).sort(better)[0]!;
 }
