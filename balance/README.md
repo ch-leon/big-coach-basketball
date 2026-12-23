@@ -30,7 +30,8 @@ These are the exact commands. They need nothing but `npm ci`.
    15 s on one core.
 3. If it stops (timeout, crash, closed session), carry on where it left off:
    `npm run balance -- --resume balance/runs/<that run's folder> --jobs 4`.
-   Finished cells are never run twice.
+   Finished cells are never run twice. A cell that throws is named, and a run with
+   any cell unplayed exits 1 and lists them; its report covers only the finished cells.
 4. Read `balance/runs/<run>/report.md`. To compare with an earlier run of the same
    plan, add `--previous <earlier run folder>` to step 2.
 5. Keep it: `scripts/balance-log.sh publish balance/runs/<run>`. That copies the run
