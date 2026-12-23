@@ -125,7 +125,12 @@ becomes a field on the player at the cutover.
 | Rebounding | (Strength + Hoops IQ) / 2, plus height | Winning a miss |
 
 Height counts as a difference between the two players in a contest: each 5 cm is worth
-about as much as 4 stat points.
+about as much as 3 stat points.
+
+**How much a rating shows (as built).** Played at face value, a 20-point gap was a certainty: a 70
+side beat a 50 in 94% of the games not level. So a player's stats are drawn toward 60 as a match
+starts, by `stat.effect` (0.3: an 80 plays as a 66). The order of players and every contest's rule
+stay as they are; the size of a gap is one number.
 
 ### 3.3 Positions and groups
 
@@ -191,10 +196,10 @@ Baselines below are for two 60-rated players of equal height with fresh legs.
 | Heave (beyond 9 m, or at the buzzer) | 12% |
 
 **As built (M3).** Most shots are contested, so the open rates had to sit above the table for
-the makes to reach the [§12](#12-balance-targets) bands: 74, 53, 48, 43, 45 and 12%. The
+the makes to reach the [§12](#12-balance-targets) bands: 76, 53, 48, 43, 45 and 12%. The
 [tuning reference](basketball-tuning.md) has each step.
 
-- **Shooter.** ±0.4 points for each point of Shooting (Finish at the rim) from 60.
+- **Shooter.** ±0.5 points for each point of Shooting (Finish at the rim) from 60.
 - **Contest.** Nearest defender within 2 m: −8. Within 1 m and set: −16. Height
   difference applies on top.
 - **How it was taken.** Catch and shoot off a pass: +3. Off the dribble: −3. Late in the
@@ -266,14 +271,20 @@ Post against Interior defence.
 A miss lands where the shot says it should: long shots miss long. Every player near the
 landing gets a weight from Rebounding, distance, and whether he has inside position (a
 defender between his man and the hoop has boxed out). One roll picks the winner. At
-60 v 60 the offence wins 26%.
+60 v 60 the offence wins 26%. Every position gets its share (the bands are in
+[§12](#12-balance-targets)): the winner is a lean toward the best claim, not the best claim itself.
 
 ### 5.7 Steals, blocks and loose balls
 
 - **Reach on the ball.** Wins it 6%, misses 79%, fouls 15%. Defenders reach rarely;
   Hoops IQ picks the moment.
 - **Jump a passing lane.** Wins it 18%; otherwise his man is open.
-- **Block.** The ball goes loose; the defence recovers 60%.
+- **Rim protection.** At the rim the best rim protector within 2 m contests the shot, not the
+  nearest man. Inside short range each point of his Interior defence from 60 takes 0.4 off the make.
+- **Block.** A contested shot that is not fouled is blocked 12% of the time at the rim, 6% from short
+  range and 1% beyond, moved by his Interior defence and height against the shooter's skill. The ball
+  goes loose where it is knocked; the defence recovers 60%. It never reached the rim, so the shot
+  clock runs on. The recovery counts as a rebound.
 - **Loose ball.** Whoever can reach it first takes it. Within 0.2 s of each other it is
   one roll, weighted by Speed.
 
@@ -505,12 +516,13 @@ ties. They move with O1.
 | Offensive rebounds, share of misses | 22–30% |
 | Made shots that were assisted | 50–65% |
 | Steals / blocks, both sides | 4–7 / 2–4 |
+| Share of a side's rebounds, PG / SG / SF / PF / C | 5–12 / 6–14 / 13–22 / 20–30 / 30–45% |
 | Fouls, both sides | 9–14 |
 | A player fouls out | Fewer than 0.15 a match |
 | Points from fast breaks | 10–18% |
 | Final margin of 5 or fewer, even sides | 45–55% of matches |
 | Overtime, even sides | 4–7% of matches |
-| Stronger side wins at a 20-point rating gap | 70–75% |
+| Stronger side wins at a 20-point rating gap, of games not level | 70–75% |
 | Starters' share of the minutes, Tight / Standard / Deep | 76–82% / 70–76% / 55–62% |
 | Starters' legs at full time, Tight / Standard / Deep | 63–73% / 70–80% / 82–92% |
 | A side that starts on 30 legs, against its equal on 100 | Field goals 3–6 points lower; loses by 2–5 on average |

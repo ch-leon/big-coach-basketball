@@ -164,7 +164,7 @@ What moved, and why:
 ## What M1 folded
 
 Where M1 did not have a contest's outcome yet, the sim showed the nearest one it had. M2
-and M3 play them all but one: **a block at the rim is still folded into the miss**.
+and M3 played them all but the block, which came with rim protection.
 
 | Contest | Outcome M1 lacks | Shown as | Comes in |
 |---|---|---|---|
@@ -180,6 +180,7 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | Knob | Value | Effect |
 |---|---|---|
 | `stat.baseline` | 60 | The stat every "± per point" is measured from: the spec's numbers are for two 60s. |
+| `stat.effect` | 0.3 | How much of a player's distance from the baseline shows in a match: at 0.3 an 80 plays as a 66. Higher: the better side wins more often. |
 
 ## Court (§2)
 
@@ -239,20 +240,20 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `heights.pf.high` | 208 | |
 | `heights.c.low` | 203 | Centre. |
 | `heights.c.high` | 216 | |
-| `height.pointsPer5cm` | 4 | Each 5 cm of height edge in a contest is worth this many stat points (§3.2). |
+| `height.pointsPer5cm` | 0.8 | Each 5 cm of height edge in a contest is worth this many stat points as played, so `stat.effect` does not shrink it (§3.2). |
 | `height.reference` | 200 | The height a rebounder's height edge is counted from (it cancels between two men). |
 
 ## The shot (§5.1)
 
 | Knob | Value | Effect |
 |---|---|---|
-| `shot.rim` | 74 | Open make %, at the rim, for a 60. |
+| `shot.rim` | 76 | Open make %, at the rim, for a 60. |
 | `shot.short` | 53 | Short range. |
 | `shot.mid` | 48 | Mid-range. |
 | `shot.three` | 43 | Three. |
 | `shot.corner` | 45 | Corner three. |
 | `shot.heave` | 12 | Heave. |
-| `shot.perSkill` | 0.4 | Points of make % per point of Shooting (Finish at the rim) from 60; also the rate a contesting defender's height edge is taken at. |
+| `shot.perSkill` | 0.5 | Points of make % per point of Shooting (Finish at the rim) from 60; also the rate a contesting defender's height edge is taken at. |
 | `shot.near` | 2 | A defender within this many m contests the shot … |
 | `shot.nearPenalty` | 8 | … for −8. |
 | `shot.tight` | 1 | Within this and set, he smothers it … |
@@ -272,6 +273,24 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `shot.arcBase` | 0.8 | Arc above the straight line to the rim, m: this … |
 | `shot.arcPerM` | 0.18 | … plus this per metre (drawn). |
 
+## Rim protection and blocks (§5.7)
+
+At the rim the man who contests is the best rim protector within `shot.near`, not the nearest.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `block.rim` | 12 | A contested shot at the rim that is not fouled is blocked this often, %. |
+| `block.short` | 6 | From short range. |
+| `block.jumper` | 1 | Any other but a heave. |
+| `block.perPoint` | 0.25 | Points of block % at the rim per point of Interior defence (and height) over the shooter's skill; the other zones move in proportion. |
+| `block.max` | 45 | Nobody blocks more than this, %. |
+| `block.interior` | 0.4 | Inside short range each point of the contesting man's Interior defence from 60 takes this off the make %. |
+| `block.recovered` | 60 | The defence gets this share of blocked shots, %. |
+| `block.outMin` | 1.5 | A blocked ball comes down this far off, m … |
+| `block.outMax` | 4 | … to this … |
+| `block.spread` | 70 | … up to this many degrees either side of straight back … |
+| `block.time` | 0.6 | … after this long, s. |
+
 ## The drive (§5.2)
 
 | Knob | Value | Effect |
@@ -282,7 +301,8 @@ and M3 play them all but one: **a block at the rim is still folded into the miss
 | `drive.stripped` | 3.6 | Stripped: a steal. |
 | `drive.foul` | 7 | Foul on the defender: the ball from the side, or free throws in the penalty. |
 | `drive.charge` | 2 | Charge: an offensive foul and a turnover. |
-| `drive.perPoint` | 0.5 | Points of blow-by share per point of Drive over Perimeter defence, taken from contained. |
+| `drive.perPoint` | 0.7 | Points of blow-by share per point of Drive over Perimeter defence, taken from contained. |
+| `drive.strippedPerPoint` | 0.15 | Points of the stripped share per point of the defender's Perimeter defence over the driver's Handling. |
 | `drive.reveal` | 0.6 | Seconds from the first step to the outcome showing (and the feed line). |
 | `drive.containedStep` | 1.5 | How far a contained drive gets, m. |
 | `drive.stall` | 0.7 | The stall after a contained drive before the next look. |
@@ -369,12 +389,12 @@ are under `legs.fresh`: 0 at that or more, 1 with none left.
 | Knob | Value | Effect |
 |---|---|---|
 | `legs.stand` | 0.06 | Legs a man on the floor loses in a second of game clock, whatever he does … |
-| `legs.run` | 0.36 | … plus this times the square of his speed over his top speed … |
+| `legs.run` | 0.32 | … plus this times the square of his speed over his top speed … |
 | `legs.guardBall` | 0.1 | … plus this guarding the man with the ball … |
 | `legs.crash` | 0.18 | … plus this crashing the glass, boxing out or chasing a ball. |
-| `legs.perStamina` | 0.01 | Each point of Stamina under 60 costs this much more (0.01 is 1%), over 60 this much less … |
-| `legs.minRate` | 0.6 | … never less than this many times … |
-| `legs.maxRate` | 1.5 | … nor more than this. |
+| `legs.perStamina` | 0.05 | Each point of Stamina under 60 costs this much more (0.05 is 5%), over 60 this much less … |
+| `legs.minRate` | 0.4 | … never less than this many times … |
+| `legs.maxRate` | 1.8 | … nor more than this. |
 | `legs.bench` | 0.5 | Legs back in a second of game clock on the bench. |
 | `legs.quarterBreak` | 4 | Legs back for everyone at the end of the first and third quarters … |
 | `legs.halfTime` | 10 | … and at half-time. |
@@ -407,7 +427,7 @@ are under `legs.fresh`: 0 at that or more, 1 with none left.
 | `pass.lanePenalty` | 4 | … for −8. |
 | `pass.pressureM` | 1.2 | The passer's man this close pressures him … |
 | `pass.pressurePenalty` | 2 | … for −5. |
-| `pass.perPassing` | 0.2 | Points of completion per point of Passing from 60. |
+| `pass.perPassing` | 0.3 | Points of completion per point of Passing from 60. |
 | `pass.clear` | 99.5 | Nobody within clearM of either man and nobody in the lane (an outlet, most inbounds): completion %. |
 | `pass.clearM` | 2 | See pass.clear. |
 | `pass.backCourt` | 99 | An inbound or an outlet: Man does not press the back court, so it is nearly always caught, %. |
@@ -429,7 +449,7 @@ are under `legs.fresh`: 0 at that or more, 1 with none left.
 | `rebound.perPoint` | 0.3 | Points of offence share per point of claim between the best man each side. |
 | `rebound.perMetre` | 4 | A man's claim falls this much per metre from where the ball comes down. |
 | `rebound.inside` | 5 | Inside position (nearer the hoop than his opposite number) adds this. |
-| `rebound.falloff` | 6 | Within the winning side, a man's weight falls by e for each this many points behind the best claim. |
+| `rebound.falloff` | 17 | Within the winning side, a man's weight falls by e for each this many points behind the best claim. |
 | `rebound.minShare` | 3 | The offence's share never falls below this, % … |
 | `rebound.maxShare` | 85 | … or rises above this. |
 | `rebound.caromBase` | 1 | A miss comes off this far past the rim, m … |
@@ -546,7 +566,7 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | Knob | Value | Effect |
 |---|---|---|
 | `handle.error` | 1.5 | Added in M2. |
-| `handle.perHandling` | 0.06 | Added in M2. |
+| `handle.perHandling` | 0.15 | Added in M2. |
 | `steal.reachRate` | 3 | At each look the handler takes, his man reaches this often, %. |
 | `steal.reachPerIq` | 0.1 | Added in M2. |
 | `steal.reachM` | 1.2 | Added in M2. |
