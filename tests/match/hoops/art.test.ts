@@ -313,6 +313,24 @@ describe('hoops', () => {
   }
 });
 
+describe('a court with other knobs', () => {
+  it('is painted to them: the arc moves, and the board keeps its distance behind the ring', () => {
+    const c = HOOPS.court;
+    const was = { arc: c.threeArc, hoopIn: c.hoopIn };
+    const gap = (): number => paintHoop(-1)[1]!.floorDy;
+    const before = { gap: gap(), buf: paintArena().buf };
+    try {
+      (c as { threeArc: number }).threeArc = 7.24;
+      expect(same(paintArena().buf, before.buf)).toBe(false);
+      (c as { hoopIn: number }).hoopIn = was.hoopIn + 0.5;
+      expect(gap()).toBeCloseTo(before.gap, 9);
+    } finally {
+      (c as { threeArc: number }).threeArc = was.arc;
+      (c as { hoopIn: number }).hoopIn = was.hoopIn;
+    }
+  });
+});
+
 describe('crowd and benches', () => {
   const map = arenaMap();
   const inMap = (x: number, y: number): boolean => x >= map.x && x <= map.x + map.w && y >= map.y && y <= map.y + map.h;

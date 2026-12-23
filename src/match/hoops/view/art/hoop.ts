@@ -42,7 +42,7 @@ const RIM_RY = 3;
 /** The net's length, world px. */
 const NET_LEN = 9;
 /** The board: metres in from the baseline (clear of the ring's back), its foot and top above the floor, half its width. */
-const BOARD_DEPTH = HOOPS.court.hoopIn - 0.62;
+const boardDepth = (): number => HOOPS.court.hoopIn - 0.62;
 const BOARD_LOW = 2.85;
 const BOARD_HIGH = 4.1;
 const BOARD_HALF = 1.15;
@@ -97,7 +97,7 @@ function stanchion(dir: Dir): HoopPart {
   const P = projector(dir);
   const poleBase = P({ depth: POLE_DEPTH, across: 0, h: BASE.high });
   const poleTop = P({ depth: POLE_DEPTH, across: 0, h: POLE_TOP });
-  const boomEnd = P({ depth: BOARD_DEPTH - 0.05, across: 0, h: 3.45 });
+  const boomEnd = P({ depth: boardDepth() - 0.05, across: 0, h: 3.45 });
   // The base's corners by where they are on screen: x and y both greater is the near one.
   const xs = dir > 0 ? [BASE.to, BASE.from] : [BASE.from, BASE.to];
   const ys = dir > 0 ? [-BASE.half, BASE.half] : [BASE.half, -BASE.half];
@@ -129,7 +129,7 @@ function stanchion(dir: Dir): HoopPart {
 
 function board(dir: Dir): HoopPart {
   const P = projector(dir);
-  const d = BOARD_DEPTH;
+  const d = boardDepth();
   const quad = (half: number, lo: number, hi: number): XY[] => [P({ depth: d, across: -half, h: lo }), P({ depth: d, across: half, h: lo }), P({ depth: d, across: half, h: hi }), P({ depth: d, across: -half, h: hi })];
   const q = quad(BOARD_HALF, BOARD_LOW, BOARD_HIGH);
   const f = fit(q, 3);
@@ -180,7 +180,7 @@ function rimHalf(b: PixelBuffer, cx: number, cy: number, rx: number, ry: number,
 function rimBack(dir: Dir): HoopPart {
   const P = projector(dir);
   const y = rimOffset();
-  const neck = P({ depth: BOARD_DEPTH, across: 0, h: HOOPS.court.rimHeight });
+  const neck = P({ depth: boardDepth(), across: 0, h: HOOPS.court.rimHeight });
   const f = fit([[-RIM_RX, y - RIM_RY], [RIM_RX, y + RIM_RY], neck], 3);
   const b = f.buf;
   // The bracket from the board to the ring: under the back of it at the far end. At the near end the board hides it.

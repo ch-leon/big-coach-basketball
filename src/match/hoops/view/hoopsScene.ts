@@ -4,8 +4,7 @@
 // once and drawn as images. World units are art px, in layout.ts's isometric projection;
 // the camera shows the court window at a whole number of canvas px per art px and follows
 // play. Every frame the scene reads the Runner's two snapshots, asks anim.ts what each body
-// is doing, and moves, flips and re-frames the images: no drawing, and no allocation in the
-// loop. The scoreboard, the panel and the full-time card are DOM.
+// is doing, and moves, flips and re-frames the images: nothing is drawn in the loop. The scoreboard, the panel and the full-time card are DOM.
 import Phaser from 'phaser';
 import { TICK_S } from '../../core/engine';
 import { screenDensity } from '../../../world/viewport';
@@ -64,6 +63,7 @@ const RING_TEX = 'hoops-ring';
 const RING_THIN_TEX = 'hoops-ring-thin';
 const ARENA_TEX = 'hoops-arena';
 const COURTSIDE_TEX = 'hoops-courtside-';
+const HOOP_TEX = 'hoops-hoop-';
 const CROWD_TEX: Readonly<Record<CrowdView, string>> = { front: 'hoops-crowd-front', back: 'hoops-crowd-back' };
 
 interface LivePopup {
@@ -140,6 +140,8 @@ export class HoopsScene extends Phaser.Scene {
   /** The window in the world this frame. */
   private readonly window: Rect = { x: 0, y: 0, w: 0, h: 0 };
   private lastTick = -1;
+  /** The court knobs the arena and hoops on file were painted to. */
+  private courtKey = '';
   private crowdShown = NaN;
   private spin = 0;
   // Scratch, reused every frame.
@@ -170,6 +172,7 @@ export class HoopsScene extends Phaser.Scene {
 
   create(): void {
     this.makeSharedTextures();
+    this.dropStaleCourt();
     this.makeArena();
     this.makeCrowd();
     this.makeHoops();
@@ -224,7 +227,15 @@ export class HoopsScene extends Phaser.Scene {
     for (const key of this.textures.getTextureKeys()) if (key.startsWith('hoops-p-') && !keep.has(key)) this.textures.remove(key);
   }
 
-  /** The floor and everything built round it: one picture, painted once per game. */
+  /** A Flag can carry its own court (a wider arc, a deeper hoop): when the knobs have moved, what was painted to the old ones goes. */
+  private dropStaleCourt(): void {
+    const key = JSON.stringify(HOOPS.court);
+    if (key === this.courtKey) return;
+    this.courtKey = key;
+    for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX)) this.textures.remove(k);
+  }
+
+  /** The floor and everything built round it: one picture, kept across restarts. */
   private makeArena(): void {
     const map = arenaMap();
     if (!this.textures.exists(ARENA_TEX)) toTexture(this, ARENA_TEX, paintArena().buf);
@@ -267,7 +278,7 @@ export class HoopsScene extends Phaser.Scene {
       const x = Math.round(w.x);
       const y = Math.round(w.y);
       const parts = paintHoop(dir).map((part) => {
-        const key = `hoops-hoop-${dir}-${part.name}`;
+        const key = `${HOOP_TEX}${dir}-${part.name}`;
         if (!this.textures.exists(key)) upload(this, key, part.buf, part.frames, part.cellW, part.buf.h);
         // By where each piece stands: the stanchion and the board by their own floor point; the rim's halves either side of the ball.
         const depth = y + part.floorDy + (part.name === 'rimBack' ? -0.01 : part.name === 'rimFront' ? 0.01 : 0);
@@ -286,6 +297,8 @@ export class HoopsScene extends Phaser.Scene {
     cam.setViewport(Math.round(l.court.x * density), Math.round(l.court.y * density), Math.round(l.court.w * density), Math.round(l.court.h * density));
     cam.setOrigin(0, 0);
     cam.setZoom(l.zoom);
+    // Positions are snapped to the canvas grid here (snapPx); Phaser's own rounding is to whole art px, coarser.
+    cam.setRoundPixels(false);
     cam.setBackgroundColor(HOOPS_COLOURS.outside);
     // The next frame frames play afresh.
     this.lastTick = -1;
@@ -318,9 +331,9 @@ export class HoopsScene extends Phaser.Scene {
     const l = this.layout;
     // Seconds of match time this frame: it drives the strides, the dribbles and the camera (none while paused).
     const dt = r.playing ? (delta / 1000) * r.speed : 0;
-    // A seek, a step or a new layout jumps the window; play eases it, and a pause leaves it where it is.
+    // A seek, a step or a new layout jumps the window; play eases it, and a pause or full time leaves it where it is.
     cameraTarget(l, cur, this.target);
-    const jumped = this.lastTick < 0 || cur.tick < this.lastTick || cur.tick - this.lastTick > MOST_TICKS || (!r.playing && cur.tick !== this.lastTick);
+    const jumped = this.lastTick < 0 || cur.tick < this.lastTick || cur.tick - this.lastTick > MOST_TICKS || (!r.playing && !cur.finished && cur.tick !== this.lastTick);
     if (jumped) {
       this.cam.x = this.target.x;
       this.cam.y = this.target.y;

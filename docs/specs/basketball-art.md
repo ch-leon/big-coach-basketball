@@ -30,9 +30,9 @@ is touched), painted in code into pixel buffers, as the rest of the game's art i
   pixel is two or three canvas pixels.
 - **Painted once.** Each player's atlas is painted when the lab opens and kept across
   restarts; the floor, the hoops and the crowd are one painting for every layout, as only
-  the camera depends on the viewport. Every frame the scene moves, flips and re-frames images: nothing is drawn
-  and nothing is allocated in its loop. Atlases for sides no longer on the floor are let
-  go, so restarts do not grow the texture memory.
+  the camera depends on the viewport. They are repainted when a Flag's knobs change the
+  court. Every frame the scene moves, flips and re-frames images: nothing is drawn. Atlases
+  for sides no longer on the floor are let go, so restarts do not grow the texture memory.
 - **Read, never written.** `anim.ts` reads the snapshot and the event history; it never
   touches the match or its dice. The same snapshot gives the same picture, after a seek
   too.
