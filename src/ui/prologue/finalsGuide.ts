@@ -4,14 +4,15 @@
 import { bus } from '../../core/events';
 import { getState, setState, type GameState } from '../../core/state';
 import { weekHeld } from '../../core/time';
-import { FINAL_WEEK, finalsStage, trialOver } from '../../prologue/finalsTrial';
+import { FINAL_WEEK, FINALS_EVENT, finalsStage, trialOver } from '../../prologue/finalsTrial';
 import { nextSeasonFixture } from '../../systems/leagueSeasonView';
 import { playerMatchPending } from '../../systems/matchday';
 import { activeScreen, button, dialogOpen, el, mount, onDialogChange, onScreenChange } from '../dom';
+import { openDecisions } from '../decisions';
 import { confirmDialog } from '../parts';
 import { whenNoMatch } from '../updatePrompt';
 
-export interface FinalsPrompt { text: string; screen?: 'squad' | 'lineup' }
+export interface FinalsPrompt { text: string; screen?: 'squad' | 'lineup'; decision?: true }
 /** Seen marks, kept with the career's other first-visit hints, so a reload picks up the same line. */
 const SEEN = { squad: 'finals-squad', lineup: 'finals-side' } as const;
 
@@ -26,6 +27,8 @@ export function finalsPrompt(state: GameState): FinalsPrompt | null {
   const seen = state.settings.hintsSeen ?? [];
   if (!seen.includes(SEEN.squad)) return { text: `Semi-final v ${rival}. See who you’ve got in SQUAD.`, screen: 'squad' };
   if (!seen.includes(SEEN.lineup)) return { text: 'Now pick your side in MATCHDAY.', screen: 'lineup' };
+  if (state.eventDeck.pending.some(e => e.cardId === FINALS_EVENT))
+    return { text: 'Their coach had a go at our captain on breakfast radio. Your call, Coach.', decision: true };
   return { text: 'Happy with that side? Hit PLAY WEEK. You make the calls from the sideline.' };
 }
 
@@ -60,7 +63,10 @@ export function openTrialOver(): void {
 export function initFinalsGuide(open: (id: string) => void): () => void {
   shown = false;
   const text = el('span');
-  const go = button('', () => { const to = finalsPrompt(getState())?.screen; if (to) open(to); }, { class: 'nrl-btn-primary' });
+  const go = button('', () => {
+    const to = finalsPrompt(getState());
+    if (to?.screen) open(to.screen); else if (to?.decision) openDecisions();
+  }, { class: 'nrl-btn-primary' });
   const strip = el('div', { class: 'gf-guide', attrs: { role: 'status', hidden: '', 'data-nrl-finals-guide': '' } }, text);
   document.head.append(el('style', { text: CSS }));
   mount(strip);
@@ -69,8 +75,8 @@ export function initFinalsGuide(open: (id: string) => void): () => void {
     strip.hidden = !prompt || activeScreen() !== null || dialogOpen() || weekHeld() || playerMatchPending();
     if (!prompt || strip.hidden) return;
     text.textContent = prompt.text;
-    go.textContent = prompt.screen === 'squad' ? 'Squad ▸' : 'Matchday ▸';
-    if (prompt.screen) strip.append(go); else go.remove();
+    go.textContent = prompt.decision ? 'Answer ▸' : prompt.screen === 'squad' ? 'Squad ▸' : 'Matchday ▸';
+    if (prompt.screen || prompt.decision) strip.append(go); else go.remove();
   };
   const offs = [
     onScreenChange(key => {

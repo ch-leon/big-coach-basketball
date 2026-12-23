@@ -1121,6 +1121,11 @@ stays 0: it only decides bare simulations without a fixture log.
   wrestle. Multiply the base by 1 plus 0.55 per Hothead, 0.25 for a Hitman
   tackler and 0.25 within six points. Cap at one incident per match. Neither
   side can already be at its bin limit. No advantage, siren or golden point.
+- `scuffle.settle` 40: match seconds before the launch demo's semi-final can go
+  up (#1321). That one match uses the `certain` rule instead of the odds above:
+  its first high shot or big hit after this, or from half-time a multi-defender
+  wrestle, is the incident. Raise it to give a new coach longer to settle in. No
+  career match reads it.
 - The coach controls the player on the left. The fighters keep their match
   looks and strips. Lean builds use the quick-hands style, stocky builds hit
   harder and athletic builds use the all-rounder. Tap Punch to jab, hold for

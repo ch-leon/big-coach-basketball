@@ -4,14 +4,16 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { IPHONE_UA, OUT_ROOT, advanceOnce, leaveFullTimeForClub, log, skipFromPill } from '../common.mjs';
+import { IPHONE_UA, OUT_ROOT, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
 const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
+const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 
 export async function playFinalsTrial(browser, url) {
   let failures = 0;
-  for (const { width, height, seed } of [{ width: 844, height: 390, seed: 'daa66d2b' }, { width: 568, height: 320, seed: '22222222' }]) {
+  for (const { width, height, seed, answer, fight } of [
+    { width: 844, height: 390, seed: 'daa66d2b', answer: 1, fight: 'skip' }, { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' }]) {
     const dir = join(OUT_ROOT, 'webkit', 'finals-trial', `${width}x${height}`);
     mkdirSync(dir, { recursive: true });
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
@@ -56,6 +58,22 @@ export async function playFinalsTrial(browser, url) {
         await page.locator(`.nrl-nav .nrl-btn[data-screen="${screen}"]`).tap();
         await guide.waitFor();
       }
+      // The one club event: answered once, and still answered after a reload.
+      const event = () => page.evaluate(() => { const s = window.__nrlState(); return [s.reputation, s.boardPatience, s.squad.map(p => p.morale), s.eventDeck.pending.length]; });
+      const before = await event();
+      assert.equal(before[3], 1);
+      await guide.locator('button').tap();
+      await page.locator('[data-event-id] .nrl-event-choice').first().waitFor();
+      await snap('04-radio');
+      await page.locator(`[data-event-choice="${answer}"]`).tap();
+      await page.waitForFunction(() => window.__nrlState().eventDeck.pending.length === 0);
+      const after = await event();
+      if (answer === 0) assert.equal(after[0], before[0] + 2);
+      else assert.deepEqual(after[2], before[2].map(m => m + 7));
+      await page.waitForTimeout(600); // The debounced save.
+      await resume();
+      await guide.waitFor();
+      assert.deepEqual(await event(), after);
       assert.equal(await guide.locator('button').count(), 0);
 
       assert.equal(await advanceOnce(page), 'match');
@@ -69,6 +87,33 @@ export async function playFinalsTrial(browser, url) {
       assert.deepEqual(await resume(), await club());
       await page.waitForSelector('body.nrl-match-active');
       await snap('05-resumed');
+      // BIFF at the first real opening. A page closed on it meets the same fight; once the
+      // verdict is in, a reload does not offer another.
+      const biff = page.locator('.biff');
+      const verdict = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).scuffles, LIVE);
+      await setMatchSpeed(page, 8);
+      await biff.waitFor({ timeout: 90000 });
+      assert.equal(await page.locator('[data-hb-skip]').isVisible(), true);
+      await snap('05-biff');
+      await resume();
+      await biff.waitFor({ timeout: 90000 });
+      assert.equal((await verdict()).decision, undefined);
+      if (fight === 'skip') await page.locator('[data-hb-skip]').tap();
+      else {
+        await page.locator('[data-hb-start]').tap();
+        await page.waitForTimeout(500);
+        const controls = page.locator('button[data-biff-guide]');
+        if (await controls.isVisible()) await controls.tap();
+      }
+      await page.locator('[data-hb-continue]').waitFor({ timeout: 45000 });
+      await snap('05-biff-verdict');
+      const ruling = await verdict();
+      assert.ok(ruling.decision);
+      await resume();
+      await page.waitForSelector('body.nrl-match-active');
+      await page.waitForTimeout(2500);
+      assert.equal(await biff.count(), 0, 'a settled fight was offered again');
+      assert.deepEqual(await verdict(), ruling);
       await skipFromPill(page);
       await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 90000 });
       await snap('06-semi-report');
