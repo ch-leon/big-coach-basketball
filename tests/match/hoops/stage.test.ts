@@ -83,7 +83,7 @@ describe('whole matches on the stage', () => {
           expect(Number.isFinite(body.x + body.ground + body.up)).toBe(true);
           expect(body.up).toBeGreaterThanOrEqual(0);
           if (body.picture.anim === 'jumpShot') highest = Math.max(highest, body.up);
-          if (body.picture.anim === 'dunk') return;
+          if (body.away) return;
           const [p, q] = [prev.players[i]!.at, cur.players[i]!.at];
           courtToWorld(p.x + (q.x - p.x) * alpha, p.y + (q.y - p.y) * alpha, 0, pt);
           sideways = Math.max(sideways, Math.hypot(body.x - pt.x, body.ground - pt.y));
@@ -109,7 +109,7 @@ describe('whole matches on the stage', () => {
   };
   const mean = (a: number[]): number => a.reduce((n, v) => n + v, 0) / a.length;
 
-  it('a body is drawn where he stands, unless he is on his way to the ring', () => {
+  it('a body is drawn where he stands, unless a dunk has him somewhere else', () => {
     expect(sideways).toBeLessThan(1e-6);
   });
 

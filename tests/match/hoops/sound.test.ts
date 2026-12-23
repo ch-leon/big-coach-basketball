@@ -2,6 +2,7 @@
 // matches at sixty frames a second without an audio device: each sound on the frame that
 // shows its moment, silence in a pause, a step, a seek and a scrub, no pile-up at speed,
 // and the match untouched by any of it.
+import { dunking, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TICK_S, type RunSpeed } from '../../../src/match/core/engine';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
@@ -22,7 +23,7 @@ interface Sounded extends Cue {
   /** The time on screen, ticks, and the frame before's. */
   time: number;
   was: number;
-  frames: { anim: string; frame: number }[];
+  frames: { anim: HoopsAnim; frame: number }[];
   ball: HoopsSnapshot['ball']['kind'];
 }
 
@@ -132,7 +133,7 @@ describe('a whole match', () => {
     for (const lab of labs) {
       const close = [...lab.events('make'), ...lab.events('miss')].filter((e) => e.zone === 'rim' || (e.kind === 'miss' && e.zone === 'heave'));
       expect(lab.named('dunk', 'board')).toHaveLength(close.length);
-      for (const s of lab.named('dunk')) expect(s.frames.some((f) => f.anim === 'dunk')).toBe(true);
+      for (const s of lab.named('dunk')) expect(s.frames.some((f) => dunking(f.anim))).toBe(true);
       slams += lab.named('dunk').length;
     }
     expect(slams).toBeGreaterThan(3);

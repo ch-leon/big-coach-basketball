@@ -91,7 +91,7 @@ gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in i
   left. A body faces the hoop when shooting or holding the ball, the ball when defending,
   and where it is going otherwise.
 - **Feet.** A stride covers the ground he covers (`ANIM.strideM`), so a planted foot stays
-  put. He is always drawn on the sim's own spot, except while he dunks. A jump lifts him
+  put. He is always drawn on the sim's own spot, except while he dunks or is knocked down by one. A jump lifts him
   off his shadow, which shrinks.
 - **Hand to hand.** The sim flies the ball from chest height to chest height. In the picture
   a pass is drawn in first, then leaves the passer's fingers and ends in the catcher's
@@ -114,6 +114,34 @@ Still a jump cut: a player who turns round with the ball swaps hands in one fram
 rugby match's ball carriers do.
 
 Shadows and the rings under the ball handler are in `art/floorMarks.ts`.
+
+## Dunks and alley-oops (`show/`)
+
+A made shot at the rim by a big man, or by anyone on a break, is a dunk, and a dunk is a
+show. None of it reaches the sim: the shot is as long as it ever was, and only the picture
+of it is played slowly.
+
+- **Eight of them** (`styles.ts`): tomahawk, hammer, star jump, windmill, through the
+  legs, full spin, reverse and the head-over-heels flip, each with poses, a height (4.4 to
+  5.4 m off the floor) and words of its own. The style comes from the match's own events,
+  so a replay shows the same ones, and never either of the last two. A snapshot may name a
+  `style`, which wins.
+- **The choreography** (`choreo.ts`, `SHOW`): up fast, a hang at the top, the slam; then
+  half a second on the ring, down off it, a strut at the camera, and back into the play by
+  2.2 s, sooner if the ball is his to get. The man who contested it is knocked down.
+- **Time and the camera** (`hoopsScene.ts`, `LEAN`): at ×1 and slower the match plays at
+  0.28 to 0.42 of its pace through the hang (`SHOW.slow`) and stops for 70 to 125 ms at the
+  ring. The camera leans in to as much as twice its zoom. At ×2 and ×4 nothing slows.
+- **Effects** (`fx.ts`): the arena dims, cameras flash in the stands, the dunker has a
+  light round him, copies behind him and a tail on the ball; at the ring a burst, a
+  shake, a bent rim and the word for it. With *reduce motion* set, the zoom, shake and
+  flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
+- **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends;
+  `reel=oop` the alley-oops; `reel=windmill` and so on one of them.
+
+**Alley-oops are not in the sim yet.** The picture is ready for them. The sim has to send
+a pass with `lob: true`, begin the shot on the tick it is caught, and mark that shot and
+its events `oop: true`. Until then they are only in the reel.
 
 ## Court and arena (`art/arena.ts`, `art/hoop.ts`, `art/crowd.ts`)
 
