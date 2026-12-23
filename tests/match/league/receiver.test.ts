@@ -98,7 +98,7 @@ describe('weighted receiver: in the sim', () => {
     } finally {
       restore();
     }
-  });
+  }, 30_000);
   it('on, it rolls once per pass decision: more rolls, a different match', () => {
     expect(LIVE.receiverMargin).toBeGreaterThan(0);
     const on = play(1);

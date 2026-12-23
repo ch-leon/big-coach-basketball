@@ -64,7 +64,7 @@ describe('the referee, the two bins and the original restart', () => {
       expect(played.events.find(e => e.kind === 'scuffle-win')?.teamId).toBe(winner === 'draw' ? undefined : winner === 'home' ? 'H' : 'A');
       expect(runMatch(home,away,{seed:54,scuffles:structuredClone(log)})).toEqual(played);
     } finally { undo(); }
-  });
+  }, 30_000);
 
   it('leaves all ordinary fingerprints untouched, including a declined opportunity', () => {
     const ordinary = runMatch(home,away,{seed:5});

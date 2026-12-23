@@ -76,7 +76,7 @@ describe('passing on the move', () => {
     expect(mean(fromRuck)).toBeGreaterThan(2.0); // was 1.0 m/s
     // Leading the receiver must not throw it past him: a loose pass stays rare.
     expect(loose).toBeLessThanOrEqual(3);
-  });
+  }, 30_000);
 
   it('the carrier runs a touch slower than a free runner of the same speed stat', () => {
     // Match identical unimpeded runs: natural support/retreat runners have

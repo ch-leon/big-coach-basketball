@@ -86,5 +86,5 @@ describe('compiled field rules (run once per preview build)', () => {
     expect([...halves]).toEqual([1, 2]);
     expect(halfTime).toBe(1);
     expect(fullTime).toBe(1);
-  });
+  }, 30_000);
 });

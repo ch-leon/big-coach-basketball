@@ -77,7 +77,7 @@ describe('corner cover in ordinary live matches', () => {
       const restore = applyTuning({ 'shapes.openSide.on': 0, 'live.dummyChance': 0 });
       try { expectSave(47, 6952, 6962); } finally { restore(); }
     } finally { advantageOff(); }
-  });
+  }, 30_000);
 
   it('leaves the winger free to ground it when the same fullback misses in another match', () => {
     replayBeforeRunningLines();

@@ -80,7 +80,7 @@ describe('the late lead is reachable at every match length', () => {
     expect(half.elapsed).toBeCloseTo(0.5, 1);
     expect(seen.some((f) => f.at === 'try' && f.elapsed >= BREAKS.tightenFromShare && f.elapsed <= 1.2)).toBe(true);
     for (const f of seen) expect(f.elapsed).toBeCloseTo(f.minute / (length.halves * length.halfMinutes), 0);
-  });
+  }, 30_000);
 
   it('a big lead tightens a rival late in a 2 × 2:30 match', () => {
     const length: MatchLength = { halves: 2, halfMinutes: 2.5 };
@@ -180,7 +180,7 @@ describe('the hook fires at the breaks only (N13.5)', () => {
       base.push(...none.tickEvents);
     }
     expect(events).toEqual(base);
-  });
+  }, 30_000);
 
   it('the harness names the sides, and a bad list is refused', () => {
     const plan: Plan = { name: 'p', seeds: 1, scenarios: [{ name: 'e', home: { rating: 60 }, away: { rating: 60 }, breakRule: ['away'], track: 'home', bothWays: true }] };

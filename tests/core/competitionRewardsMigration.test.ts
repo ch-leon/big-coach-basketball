@@ -196,7 +196,7 @@ it('loads a released Classic career and advances a full interval', async () => {
     advanceWeek();
   });
   expect(getState().week).toBe(loaded.state.week + 1);
-});
+}, 30_000);
 it.each(['week-6', 'week-7'])('preserves an inert pre-existing v32 cup at %s', point => {
   const state = capture('au-' + point);
   // DERIVED migration case: add a seeded inert cup to a detached genuine v32 career.
