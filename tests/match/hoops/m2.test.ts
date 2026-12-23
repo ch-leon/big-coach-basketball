@@ -40,7 +40,8 @@ describe('M2 clocks', () => {
     let seenFull = false;
     let violations = 0;
     for (let seed = 1; seed <= 12; seed++) {
-      const t = trace(seed);
+      // Every other match is played by men who never watch the clock, so there are violations to look at.
+      const t = trace(seed, seed % 2 ? {} : { 'decide.forceAt': 0 });
       for (let i = 1; i < t.length; i++) {
         const c = t[i]!.snap.clock;
         if (c.shot !== null) expect(c.shot).toBeLessThanOrEqual(HOOPS.clock.shot + 1e-9);
@@ -151,9 +152,9 @@ describe('M2 balance over seeded multi-game runs (§12)', () => {
 });
 
 describe('issue #3 follow-ups', () => {
-  it('sheet.numberPool under 10 is refused', () => {
-    expect(checkHoops({ 'sheet.numberPool': 9 }).length).toBeGreaterThan(0);
-    expect(checkHoops({ 'sheet.numberPool': 10 })).toEqual([]);
+  it('sheet.numberPool under 20 is refused', () => {
+    expect(checkHoops({ 'sheet.numberPool': 19 }).length).toBeGreaterThan(0);
+    expect(checkHoops({ 'sheet.numberPool': 20 })).toEqual([]);
   });
 
   it('the same team twice in the lab gives two different fives', () => {

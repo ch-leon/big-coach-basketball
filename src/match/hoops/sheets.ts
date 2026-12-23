@@ -24,7 +24,13 @@ export interface HoopsPlayerSheet {
   pos: Position;
   heightCm: number;
   stats: HoopsStats;
+  /** The legs he starts with, 0 to 100 (the week's fatigue, §9). Left out, fresh. */
+  legs?: number;
 }
+
+/** How much the bench plays (§6.3). */
+export type Rotation = 'tight' | 'standard' | 'deep';
+export const ROTATIONS: readonly Rotation[] = ['tight', 'standard', 'deep'];
 
 export interface HoopsTeamSheet {
   id: string;
@@ -32,6 +38,9 @@ export interface HoopsTeamSheet {
   rating: number;
   /** Five starters, in POSITIONS order. */
   players: HoopsPlayerSheet[];
+  /** Five more, one for each position in the same order. */
+  bench: HoopsPlayerSheet[];
+  rotation: Rotation;
 }
 
 /** Height band by position, cm (§3.1): the `heights.<pos>` knobs. */
@@ -76,23 +85,26 @@ function makePlayer(rng: Rng, pos: Position, rating: number, num: number, name: 
 }
 
 /**
- * A lab side: the same id and rating always make the same five. Shirt numbers come
- * from 1 to `sheet.numberPool` (ten or more, or two sides could not differ), never one
- * in `avoid` (the other side's), so no two men on court wear the same number.
+ * A lab side: the same id and rating always make the same ten, a bench `sheet.benchDrop`
+ * points behind its starters. Shirt numbers come from 1 to `sheet.numberPool` (twenty or
+ * more, or two sides could not differ), never one in `avoid` (the other side's), so no two
+ * men in the match wear the same number.
  */
 export function labTeam(id: string, rating = HOOPS.stat.baseline, name = labTeamName(id), avoid: ReadonlySet<number> = new Set()): HoopsTeamSheet {
   const rng = makeRng(hashId(`${id}:${rating}`));
   const pool = Array.from({ length: Math.round(HOOPS.sheet.numberPool) }, (_, i) => i + 1);
-  const nums = rng.shuffle(pool).filter((n) => !avoid.has(n)).slice(0, 5);
+  const nums = rng.shuffle(pool).filter((n) => !avoid.has(n)).slice(0, 10);
   const used = new Set<string>();
-  const players = POSITIONS.map((pos, i) => {
+  const five = (rate: number, from: number): HoopsPlayerSheet[] => POSITIONS.map((pos, i) => {
     let n = '';
     do n = rng.pick(FRONT) + rng.pick(BACK);
     while (used.has(n));
     used.add(n);
-    return makePlayer(rng, pos, rating, nums[i]!, n);
+    return makePlayer(rng, pos, rate, nums[from + i]!, n);
   });
-  return { id, name, rating, players };
+  // The starters first: adding a bench left every lab five as it was.
+  const players = five(rating, 0);
+  return { id, name, rating, players, bench: five(rating - HOOPS.sheet.benchDrop, 5), rotation: 'standard' };
 }
 
 /** `red` → `Red`. */
@@ -100,34 +112,56 @@ export function labTeamName(id: string): string {
   return id.charAt(0).toUpperCase() + id.slice(1);
 }
 
-/** A lab team id may carry its rating (1 to 100): `red`, `blue72`. Default `stat.baseline`. */
-export function parseTeamId(id: string): { id: string; rating: number } {
-  const m = /^(.*?)(\d{1,3})$/.exec(id);
-  if (m && m[1]) {
-    const r = Number(m[2]);
-    if (r >= 1 && r <= 100) return { id: m[1], rating: r };
-  }
-  return { id, rating: HOOPS.stat.baseline };
+export interface LabTeamId {
+  id: string;
+  rating: number;
+  rotation?: Rotation;
+  /** Every man's starting legs. */
+  legs?: number;
 }
 
-/** The lab sheet for a team id from the URL or a Flag code. */
-export function sheetForId(id: string, avoid?: ReadonlySet<number>): HoopsTeamSheet {
+/**
+ * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
+ * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`. Default `stat.baseline`, Standard, fresh.
+ */
+export function parseTeamId(text: string): LabTeamId {
+  const [head = '', ...options] = text.split('.');
+  const out: LabTeamId = { id: head, rating: HOOPS.stat.baseline };
+  const m = /^(.*?)(\d{1,3})$/.exec(head);
+  if (m && m[1]) {
+    const r = Number(m[2]);
+    if (r >= 1 && r <= 100) Object.assign(out, { id: m[1], rating: r });
+  }
+  for (const o of options) {
+    const rotation = ROTATIONS.find((r) => r === o);
+    const legs = /^legs(\d{1,3})$/.exec(o);
+    if (rotation) out.rotation = rotation;
+    if (legs) out.legs = Math.min(100, Number(legs[1]));
+  }
+  return out;
+}
+
+/** The lab sheet for a team id from the URL or a Flag code; `second` for a side's second string. */
+export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = false): HoopsTeamSheet {
   const t = parseTeamId(id);
-  return labTeam(t.id, t.rating, labTeamName(t.id), avoid);
+  const sheet = labTeam(second ? `${t.id}-b` : t.id, t.rating, `${labTeamName(t.id)}${second ? ' B' : ''}`, avoid);
+  const start = (p: HoopsPlayerSheet): HoopsPlayerSheet => (t.legs === undefined ? p : { ...p, legs: t.legs });
+  return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation };
 }
 
 /**
  * Both lab sides from their ids: the away side's numbers keep clear of the home side's.
  * The same team twice (`red` v `red`, or `red` v `red72`) plays its second string: the
- * away side is `Red B`, five other men, so the two can be told apart.
+ * away side is `Red B`, ten other men, so the two can be told apart.
  */
 export function labSides(home: string, away: string): { home: HoopsTeamSheet; away: HoopsTeamSheet } {
   const h = sheetForId(home);
-  const avoid = new Set(h.players.map((p) => p.num));
-  const a = parseTeamId(away);
-  if (a.id !== h.id) return { home: h, away: sheetForId(away, avoid) };
-  return { home: h, away: labTeam(`${a.id}-b`, a.rating, `${labTeamName(a.id)} B`, avoid) };
+  const avoid = new Set([...h.players, ...h.bench].map((p) => p.num));
+  return { home: h, away: sheetForId(away, avoid, parseTeamId(away).id === parseTeamId(home).id) };
 }
+
+/** What a man is worth in his position: the mean of the four stats his card shows (§3.3). */
+export const overall = (p: HoopsPlayerSheet): number => SHOWN[p.pos].reduce((a, k) => a + p.stats[k], 0) / SHOWN[p.pos].length;
 
 // Derived ratings (§3.2), without height: height is a difference between two players, applied in the contest.
 export const driveRating = (s: HoopsStats): number => (s.speed + s.handling) / 2;

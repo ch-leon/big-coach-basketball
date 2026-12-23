@@ -3,7 +3,8 @@
 // goes on a fast break or is brought up; after a whistle it is inbounded from the side.
 import type { Vec } from '../../core/vec';
 import type { Side } from '../court';
-import { afterMake, resetShotClock, stopClocks, touchedIn } from '../clock';
+import { afterFoul, afterMake, resetShotClock, stopClocks, touchedIn } from '../clock';
+import { callSubs } from '../rotation';
 import { emit, type HoopsState } from '../state';
 import { baselineInbound, sidelineInbound } from './inbound';
 import { startBringUp } from './bringUp';
@@ -34,9 +35,19 @@ export function liveChange(st: HoopsState, side: Side, how: 'steal' | 'rebound' 
   if (how === 'rebound' || !tryFastBreak(st)) startBringUp(st);
 }
 
+/** A foul on the defence with no free throws: the offence keeps the ball, from the side nearest `at`. */
+export function keepsIt(st: HoopsState, at: Vec): void {
+  afterFoul(st);
+  st.fast = false;
+  st.drove = false;
+  callSubs(st);
+  sidelineInbound(st, st.offence, at);
+}
+
 /** A whistle: the clocks stop and `side` inbounds from the side nearest `at`. */
 export function whistle(st: HoopsState, side: Side, at: Vec): void {
   stopClocks(st);
   newPossession(st, side);
+  callSubs(st);
   sidelineInbound(st, side, at);
 }

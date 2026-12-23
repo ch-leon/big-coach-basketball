@@ -6,14 +6,16 @@
 import { add, dist, scale, type Vec } from '../../core/vec';
 import { mustShoot } from '../clock';
 import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
-import { driveContest, handleContest, passChance, playedDrive, playedReach, reachContest, shotChance, type ShotSituation } from '../contests';
+import { driveContest, handleContest, passChance, reachContest, shotChance, type ShotSituation } from '../contests';
+import { defenceNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
-import { driveRating, passingRating, perimeterDefence } from '../sheets';
-import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
+import { driveRating, passingRating } from '../sheets';
+import { catchFlat, defenceOf, emit, holder, inSlot, markOf, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { launchPass, passSituation, stepPass } from './pass';
 import { shotSituationFor, shotStyle, startShot } from './shot';
-import { stolen, violation } from './turnover';
+import { floorFoul } from './foul';
+import { charge, stolen, violation } from './turnover';
 
 /** Start (or restart) the half-court set: the first look comes after `firstLook` seconds. */
 export function enterHalfCourt(st: HoopsState, firstLook: number): void {
@@ -63,7 +65,7 @@ function maybeCut(st: HoopsState): void {
   if (st.rng.next() * 100 >= c.chance) return;
   const man = st.rng.pick(offenceOf(st).filter((p) => p.id !== h.id));
   const d = markOf(st, man);
-  const edge = (man.sheet.stats.speed + man.sheet.stats.iq) / 2 - perimeterDefence(d.sheet.stats);
+  const edge = (man.sheet.stats.speed + man.sheet.stats.iq) / 2 - defenceNow(d);
   if (st.rng.next() * 100 < c.caught + c.perPoint * edge) catchFlat(st, d, c.lag);
   st.phase = { ...ph, cut: { id: man.id, there: null } };
 }
@@ -138,15 +140,18 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
   again();
 }
 
-/** His man may reach on the ball (§5.7). True when he has it away. */
+/** His man may reach on the ball (§5.7). True when he has it away, or fouls. */
 function reached(st: HoopsState, h: HoopsPlayer): boolean {
   const s = HOOPS.steal;
   const d = markOf(st, h);
   if (st.tick < d.flatUntil || dist(d.body.pos, h.body.pos) > s.reachM) return false;
-  // The smarter defender picks his moments.
-  if (st.rng.next() * 100 >= s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline)) return false;
-  if (playedReach(reachContest(st.rng.next(), { defence: perimeterDefence(d.sheet.stats), handling: h.sheet.stats.handling })) !== 'steal') return false;
-  stolen(st, d, h, 'stripped');
+  // The smarter defender picks his moments; the tired one reaches instead of moving his feet.
+  const tired = tiredness(d.man.legs);
+  if (st.rng.next() * 100 >= s.reachRate - s.reachPerIq * (d.sheet.stats.iq - HOOPS.stat.baseline) + HOOPS.tired.reachRate * tired) return false;
+  const got = reachContest(st.rng.next(), { defence: defenceNow(d), handling: h.sheet.stats.handling, tired, careful: onLast(d) });
+  if (got === 'miss') return false;
+  if (got === 'foul') floorFoul(st, d, h, 'reach');
+  else stolen(st, d, h, 'stripped');
   return true;
 }
 
@@ -159,7 +164,7 @@ function startDrive(st: HoopsState, h: HoopsPlayer): void {
   const hoop = hoopOf(st.offence);
   const outcome = handleContest(st.rng.next(), h.sheet.stats.handling)
     ? ('handling' as const)
-    : playedDrive(driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: perimeterDefence(markOf(st, h).sheet.stats) }));
+    : driveContest(st.rng.next(), { drive: driveRating(h.sheet.stats), defence: defenceNow(markOf(st, h)), careful: onLast(markOf(st, h)) });
   const target = outcome === 'blow-by' ? toward(hoop, h.body.pos, dr.layupAt) : toward(h.body.pos, hoop, Math.min(dr.containedStep, dist(h.body.pos, hoop) - dr.layupAt));
   st.drove = true;
   // The lane is his: a cutter on his way clears out.
@@ -171,6 +176,7 @@ const DRIVE_WORDS = {
   contained: 'is cut off',
   'pull-up': 'pulls up',
   stripped: 'puts it on the floor',
+  foul: 'is fouled',
   charge: 'runs into his man',
   handling: 'puts it on the floor',
 } as const;
@@ -197,9 +203,12 @@ function stepDrive(st: HoopsState, h: HoopsPlayer, drive: DriveState, ballAt: Ve
     switch (drive.outcome) {
       case 'stripped':
         return stolen(st, onBall, h, 'stripped');
+      case 'foul':
+        return floorFoul(st, onBall, h, 'drive');
       case 'charge':
+        return charge(st, h, onBall);
       case 'handling':
-        return violation(st, h, drive.outcome, h.body.pos);
+        return violation(st, h, 'handling', h.body.pos);
       case 'pull-up':
         return startShot(st, h, 'dribble');
       case 'blow-by': {

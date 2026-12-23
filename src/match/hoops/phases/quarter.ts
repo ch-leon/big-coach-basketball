@@ -8,8 +8,10 @@ import { ballPlace } from '../ball';
 import { attackDir, otherSide, type Side } from '../court';
 import { tipChance } from '../contests';
 import { stopClocks, touchedIn } from '../clock';
+import { restAtBreak } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { send, setShape } from '../positions';
+import { callSubs, leaving } from '../rotation';
 import { reboundingRating } from '../sheets';
 import { emit, inSlot, nearest, scoreLine, sideOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { startBringUp } from './bringUp';
@@ -88,12 +90,21 @@ export function endQuarter(st: HoopsState): void {
     emit(st, 'end', home >= away ? 'home' : 'away', home === away ? `Full time, all square: ${scoreLine(st)}` : `Full time: ${scoreLine(st)}`, { quarter: c.quarter });
     return;
   }
+  restAtBreak(st, c.quarters % 2 === 0 && c.quarter === c.quarters / 2);
+  callSubs(st, null, { quarter: c.quarter + 1, left: ticks(HOOPS.clock.quarter) });
   const next = opensQuarter(st.tipWinner, c.quarter + 1);
   st.offence = next;
   const { out } = sidelineSpots(next, halfWay());
-  dropBall(st, nearest(sideOf(st, next).filter((p) => p.slot !== PG), out)!.p, out, HOOPS.clock.interval);
+  dropBall(st, ballMan(st, next, out), out, HOOPS.clock.interval);
   st.phase = { kind: 'interval', start: st.tick };
 }
+
+/** The man who goes for a dead ball at `at`: the nearest who is not the point guard, nor on his way off. */
+const ballMan = (st: HoopsState, side: Side, at: Vec): HoopsPlayer => {
+  const men = sideOf(st, side).filter((p) => p.slot !== PG);
+  const staying = men.filter((p) => !leaving(st, p.id));
+  return nearest(staying.length ? staying : men, at)!.p;
+};
 
 const halfWay = (): Vec => ({ x: HOOPS.court.length / 2, y: 0 });
 
@@ -104,10 +115,12 @@ export function stepInterval(st: HoopsState, ballAt: Vec): void {
   if (ph.kind !== 'interval' || b.kind !== 'loose') return;
   setShape(st, ballAt, new Set([b.chaser]));
   send(st.players[b.chaser]!, b.to, HOOPS.move.jog, 'chase');
-  if (st.tick - ph.start < ticks(HOOPS.clock.interval)) return;
+  if (st.subs.length || st.tick - ph.start < ticks(HOOPS.clock.interval)) return;
   const c = st.clock;
   c.quarter++;
   c.game = ticks(HOOPS.clock.quarter);
+  // The team fouls start again with the second half.
+  if (c.quarters % 2 === 0 && c.quarter === c.quarters / 2 + 1) st.teamFouls = { home: 0, away: 0 };
   st.periods.home.push(0);
   st.periods.away.push(0);
   emit(st, 'quarter-start', st.offence, `Q${c.quarter} starts`, { quarter: c.quarter });

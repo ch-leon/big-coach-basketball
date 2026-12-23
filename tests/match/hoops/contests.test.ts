@@ -1,11 +1,11 @@
 // tests/match/hoops/contests.test.ts — each contest over many seeded rolls lands near its
 // configured rate (spec §5), and moves the right way with the situation.
 import { describe, expect, it } from 'vitest';
+import { HOOPS } from '../../../src/match/hoops/knobs';
 import { makeRng } from '../../../src/utils/rng';
 import {
   DRIVE_OUTCOMES,
   driveContest,
-  playedDrive,
   offenceReboundShare,
   passChance,
   passContest,
@@ -27,7 +27,7 @@ const open = (zone: ShotSituation['zone']): ShotSituation => ({ zone, skill: 60,
 
 describe('the shot (§5.1)', () => {
   it('open shots by two 60s make at the tuned table rates (raised in M2 from the spec starts)', () => {
-    const table = { rim: 0.74, short: 0.53, mid: 0.48, three: 0.4, corner: 0.42, heave: 0.12 } as const;
+    const table = { rim: 0.74, short: 0.53, mid: 0.48, three: 0.43, corner: 0.45, heave: 0.12 } as const;
     for (const [zone, p] of Object.entries(table)) {
       expect(shotChance(open(zone as ShotSituation['zone']))).toBeCloseTo(p, 6);
       expect(rate((r) => shotContest(r, open(zone as ShotSituation['zone'])), (v) => v.made)).toBeCloseTo(p, 1);
@@ -36,16 +36,17 @@ describe('the shot (§5.1)', () => {
 
   it('a contest, the style and late clock move it by the spec points', () => {
     const base = open('three');
+    const p = HOOPS.shot.three / 100;
     const near = { ...base, defender: { dist: 1.5, heightCm: 195, set: true } };
     const tight = { ...base, defender: { dist: 0.9, heightCm: 195, set: true } };
-    expect(shotChance(near)).toBeCloseTo(0.32, 6);
-    expect(shotChance(tight)).toBeCloseTo(0.24, 6);
-    expect(shotChance({ ...base, style: 'catch' })).toBeCloseTo(0.43, 6);
-    expect(shotChance({ ...base, style: 'dribble' })).toBeCloseTo(0.37, 6);
-    expect(shotChance({ ...base, late: true })).toBeCloseTo(0.35, 6);
-    expect(shotChance({ ...base, skill: 70 })).toBeCloseTo(0.44, 6);
+    expect(shotChance(near)).toBeCloseTo(p - 0.08, 6);
+    expect(shotChance(tight)).toBeCloseTo(p - 0.16, 6);
+    expect(shotChance({ ...base, style: 'catch' })).toBeCloseTo(p + 0.03, 6);
+    expect(shotChance({ ...base, style: 'dribble' })).toBeCloseTo(p - 0.03, 6);
+    expect(shotChance({ ...base, late: true })).toBeCloseTo(p - 0.05, 6);
+    expect(shotChance({ ...base, skill: 70 })).toBeCloseTo(p + 0.04, 6);
     // 5 cm of height on the contesting defender is 4 stat points: −1.6.
-    expect(shotChance({ ...near, defender: { dist: 1.5, heightCm: 200, set: true } })).toBeCloseTo(0.304, 6);
+    expect(shotChance({ ...near, defender: { dist: 1.5, heightCm: 200, set: true } })).toBeCloseTo(p - 0.096, 6);
   });
 });
 
@@ -56,13 +57,9 @@ describe('the drive (§5.2)', () => {
     for (const o of DRIVE_OUTCOMES) expect(rate((r) => driveContest(r, sit), (v) => v === o)).toBeCloseTo(table[o], 1);
   });
 
-  it('a better driver gets more blow-bys; until fouls (M3) a foul on the defender is played as contained', () => {
+  it('a better driver gets more blow-bys', () => {
     const blow = (d: number) => rate((r) => driveContest(r, { drive: d, defence: 60 }), (v) => v === 'blow-by');
     expect(blow(75)).toBeGreaterThan(blow(60) + 0.04);
-    expect(rate((r) => playedDrive(driveContest(r, { drive: 60, defence: 60 })), (v) => v === 'contained')).toBeCloseTo(0.6, 1);
-    expect(playedDrive('stripped')).toBe('stripped');
-    expect(playedDrive('charge')).toBe('charge');
-    expect(playedDrive('foul')).toBe('contained');
   });
 });
 

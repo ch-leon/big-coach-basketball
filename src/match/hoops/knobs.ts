@@ -20,6 +20,8 @@ export const HOOPS = {
     shot: 12,
     /** What an offensive rebound sets the shot clock to. */
     shotAgain: 7,
+    /** After a defensive foul the shot clock goes up to this if it was lower. */
+    shotFoul: 7,
     /** In the last quarter a made basket stops the clock with this long or less to go. */
     stopLast: 60,
     /** The break between quarters, on no clock. */
@@ -69,10 +71,12 @@ export const HOOPS = {
     crash: 0.9,
     /** Two bodies closer than this are pushed apart. */
     bodyRadius: 0.8,
+    /** … this many times over each tick, so a man squeezed off one is not left inside another. */
+    untangle: 3,
   },
   /** The lab's generated players (spec §3, O7's recommendation for hidden stats). */
-  /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. */
-  sheet: { spread: 8, hiddenLow: 35, hiddenHigh: 50, numberPool: 55 },
+  /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. `benchDrop`: a lab bench is rated this far below its starters. */
+  sheet: { spread: 5, hiddenLow: 35, hiddenHigh: 50, numberPool: 55, benchDrop: 5 },
   /** Height bands by position, cm (§3.1). */
   heights: {
     pg: { low: 178, high: 191 },
@@ -88,8 +92,8 @@ export const HOOPS = {
     rim: 74,
     short: 53,
     mid: 48,
-    three: 40,
-    corner: 42,
+    three: 43,
+    corner: 45,
     heave: 12,
     /** Points of make % per point of Shooting (Finish at the rim) from 60. */
     perSkill: 0.4,
@@ -118,12 +122,130 @@ export const HOOPS = {
     arcBase: 0.8,
     arcPerM: 0.18,
   },
-  /** The drive (§5.2). Outcome shares, %. Until M3 the foul on the defender is shown as contained. */
+  /**
+   * Fouls (§5.8). The drive's and the reach's are shares of their own contests
+   * (`drive.foul`, `drive.charge`, `steal.reachFoul`); the rest are here.
+   */
+  foul: {
+    /** A contested shot at the rim, or a contested jump shot, is fouled this often, % … */
+    rim: 18,
+    jumper: 2,
+    /** … and a fouled shot still goes in this often, % ("and one"). */
+    andOne: 25,
+    /** A contested rebound: the side that lost it fouls the man who won it this often, %; men of both sides within this of it, m. */
+    rebound: 5,
+    reboundM: 3,
+    /** From a side's this-many-th defensive foul in a half, each one is `bonusShots` free throws. */
+    bonusAt: 4,
+    bonusShots: 2,
+    /** A man is out of the match on this many (O2). */
+    out: 4,
+    /** One foul short of out he plays it safe: this much less often does he foul a shot, a drive or on a reach, %. */
+    careful: 40,
+  },
+  /** Free throws (§5.8): made `base` + `perShooting` × Shooting, %. */
+  free: {
+    base: 50,
+    perShooting: 0.4,
+    /** In the last `clutchTime` s of the match, within `clutchMargin` points, plus this per point of Hoops IQ from 60. */
+    clutchPerIq: 0.2,
+    clutchTime: 60,
+    clutchMargin: 3,
+    /** He shoots once everyone is on his spot, or after `lineUpBy` s; then he bounces it for `settle` s. */
+    lineUpBy: 5,
+    arrive: 0.5,
+    settle: 1,
+    /** After one that is not his last, the ball comes back off the rim to a team-mate at the lane in this long, s, this far from his spot, m. */
+    returnTime: 0.7,
+    returnM: 0.8,
+    /** Where they stand, metres in from the baseline and across from the middle: the shooter, behind the line … */
+    shooterDepth: 6,
+    /** … the two low men (defence), the two beside them (offence) and the third defender, along the key … */
+    laneAcross: 2.95,
+    lowDepth: 2.1,
+    midDepth: 3.5,
+    highDepth: 4.9,
+    /** … and the rest beyond the three-point line, the offence nearer the middle. */
+    backDepth: 9.2,
+    backOffence: 2.2,
+    backDefence: 4,
+  },
+  /**
+   * Legs (§9), 0 to 100. What they cost, a second of game clock, for a man of 60 Stamina:
+   * being out there, running (× the square of his speed over his top speed), guarding
+   * the ball, and crashing the glass or boxing out.
+   */
+  legs: {
+    stand: 0.06,
+    run: 0.36,
+    guardBall: 0.1,
+    crash: 0.18,
+    /** Each point of Stamina under 60 costs this much more (0.01 is 1%), between these. */
+    perStamina: 0.01,
+    minRate: 0.6,
+    maxRate: 1.5,
+    /** Back, a second of game clock on the bench; and for everyone at a quarter break and at half-time. */
+    bench: 0.5,
+    quarterBreak: 4,
+    halfTime: 10,
+    /** Tired starts below this, and is complete at 0. */
+    fresh: 85,
+  },
+  /** What a man with no legs left loses; one half way there loses half. */
+  tired: {
+    /** Top speed, %. */
+    speed: 20,
+    /** Points of make %, by zone. */
+    rim: 7,
+    two: 12,
+    three: 18,
+    /** Points of Perimeter defence, and how much of his contest on a shot, %. */
+    defence: 20,
+    contest: 40,
+    /** Reaches at a look, and fouls at a reach, points of % more. */
+    reachRate: 6,
+    reachFoul: 15,
+  },
+  /** Gas (§9), 0 to 100: a sprint's worth. */
+  gas: {
+    /** Running faster than this fraction of his top speed empties it by `drain` a second; slower fills it by up to `refill`. */
+    sprintAt: 0.75,
+    drain: 11,
+    refill: 10,
+    /** Below this he slows, by up to `slow` % with none left. */
+    lowAt: 40,
+    slow: 12,
+  },
+  /** The rotation (§6.3). Seconds are game clock. */
+  rotation: {
+    /** The three presets: a starter's planned stint, and his rest. */
+    tight: { stint: 240, rest: 30 },
+    standard: { stint: 130, rest: 55 },
+    deep: { stint: 80, rest: 70 },
+    /** At most this many planned changes (rests and returns) a side on one whistle. */
+    atOnce: 2,
+    /** Off with legs below `off` when a man `fresher` points fresher is there; a starter is back once his are over `back`. */
+    off: 45,
+    back: 75,
+    fresher: 15,
+    /** This many fouls in the first half sits a man until the break. */
+    halfFouls: 2,
+    /** This far ahead or behind with this long left, the bench finishes it. */
+    blowoutMargin: 13,
+    blowoutTime: 60,
+    /** Otherwise the starters are on for the last of the match, from here. */
+    finish: 60,
+    /** Choosing a replacement, each position away from his own counts as this many points of overall. */
+    perPosition: 6,
+  },
+  /** Making a change: at the scorer's table, `fromHalf` m from half-way and `out` m past the line, `apart` m between men. */
+  subs: { fromHalf: 2.4, apart: 1.1, out: 0.7, reach: 0.8, by: 6 },
+  /** The drive (§5.2). Outcome shares, %. */
   drive: {
     blowBy: 22,
     contained: 53,
     pullUp: 10,
-    stripped: 4,
+    stripped: 3.6,
     foul: 7,
     charge: 2,
     /** Points of blow-by share per point of Drive over Perimeter defence (taken from contained). */
@@ -195,7 +317,7 @@ export const HOOPS = {
     reachPerIq: 0.1,
     /** Only from this close, m. */
     reachM: 1.2,
-    /** A reach wins the ball, or fouls (M3; until then a foul is a miss); per point of Perimeter defence over Handling. */
+    /** A reach wins the ball, or fouls; per point of Perimeter defence over Handling. */
     reachWin: 6,
     reachFoul: 15,
     reachPerPoint: 0.1,
@@ -223,7 +345,7 @@ export const HOOPS = {
     /** With numbers, how often they run, %. */
     push: 90,
     /** Each man who lost the ball is caught flat this often, %, less per point of Speed over 60 … */
-    caught: 50,
+    caught: 58,
     perSpeed: 0.5,
     /** … and then stands this long, s. */
     caughtFor: 1,
@@ -279,17 +401,17 @@ export const HOOPS = {
     putBackLook: 0.35,
     shoot: 1,
     pass: 1,
-    drive: 1,
+    drive: 0.93,
     /** Passes the offence wants before a shot; below it shooting is scaled by `early`. */
     passesWanted: 2,
     early: 0.35,
     /** A shot's appeal grows with expected points to this power … */
     evPower: 3,
     /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
-    rim: 1.45,
-    short: 0.75,
-    mid: 0.7,
-    three: 0.55,
+    rim: 1.7,
+    short: 0.5,
+    mid: 0.45,
+    three: 0.42,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
     /** With this long or less on the shot clock (or in the quarter), he shoots. */
@@ -383,8 +505,11 @@ const registry = knobRegistry(HOOPS, { hint: 'docs/specs/basketball-tuning.md' }
 
 /** The least a knob may be, where a smaller number would break the match rather than bend it. */
 export const KNOB_MIN: Readonly<Record<string, number>> = {
-  // Two sides of five who share no number.
-  'sheet.numberPool': 10,
+  // Two sides of ten who share no number.
+  'sheet.numberPool': 20,
+  'foul.out': 1,
+  'legs.fresh': 1,
+  'move.untangle': 1,
   'match.quarters': 1,
   'match.possessionCap': 1,
   'clock.quarter': 1,

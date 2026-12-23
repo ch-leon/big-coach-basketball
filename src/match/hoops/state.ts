@@ -7,17 +7,21 @@ import { makeBody, type Body } from '../core/body';
 import { dist, type Vec } from '../core/vec';
 import type { Rng } from '../../utils/rng';
 import { attackDir, hoopOf, otherSide, type Side } from './court';
-import type { PlayedDrive } from './contests';
+import type { DriveOutcome } from './contests';
+import { speedNow } from './fatigue';
 import { HOOPS } from './knobs';
-import { topSpeed, type HoopsPlayerSheet, type HoopsTeamSheet } from './sheets';
-import type { HoopsBall, HoopsEvent, HoopsEventKind, Job } from './snapshot';
+import { type HoopsPlayerSheet, type HoopsTeamSheet } from './sheets';
+import type { HoopsBall, HoopsEvent, HoopsEventKind, Job, SubReason } from './snapshot';
 
 export interface HoopsPlayer {
   id: number;
   side: Side;
   /** 0..4: PG, SG, SF, PF, C. A defender guards the attacker in his own slot. */
   slot: number;
-  sheet: HoopsPlayerSheet;
+  /** Who is wearing the shirt: a substitution puts another man in this place on the floor. */
+  man: Man;
+  /** His sheet (the man's). */
+  readonly sheet: HoopsPlayerSheet;
   body: Body;
   job: Job;
   /** Where he is heading this tick, and at what fraction of his top speed. */
@@ -27,9 +31,36 @@ export interface HoopsPlayer {
   flatUntil: number;
 }
 
+/** One of the twenty: ten on the floor, ten on the benches. What is his stays with him wherever he is. */
+export interface Man {
+  /** Home 0..9, away 10..19: five starters, then five on the bench, each in position order. */
+  id: number;
+  side: Side;
+  /** 0..4 a starter, 5..9 the bench. */
+  place: number;
+  sheet: HoopsPlayerSheet;
+  /** Personal fouls. */
+  fouls: number;
+  /** The two tanks (§9), 0 to 100. */
+  legs: number;
+  gas: number;
+  /** Ticks of game clock on the floor in the match, and since he last came on (or went off). */
+  played: number;
+  since: number;
+}
+
+/** A change on its way: the man in place `player` runs to the table at `at`, where man `on` takes over. */
+export interface Sub {
+  player: number;
+  on: number;
+  reason: SubReason;
+  start: number;
+  at: Vec;
+}
+
 export interface DriveState {
   start: number;
-  outcome: PlayedDrive | 'handling';
+  outcome: DriveOutcome | 'handling';
   revealAt: number;
   /** Where the drive is going: the rim, or where a stopped drive stalls. */
   target: Vec;
@@ -43,6 +74,21 @@ export interface CutState {
   there: number | null;
 }
 
+/**
+ * A trip to the line: shot `n` of `of`. He lines up, settles, gathers and lets go; after one
+ * that is not the last a team-mate at the lane sends the ball back to him.
+ */
+export interface FreeThrows {
+  kind: 'free-throws';
+  start: number;
+  shooter: number;
+  n: number;
+  of: number;
+  stage: 'line-up' | 'settle' | 'gather' | 'flight' | 'return';
+  /** When this stage began. */
+  at: number;
+}
+
 export type Phase =
   | { kind: 'tip'; start: number; winner: number }
   | { kind: 'inbound'; start: number; stage: 'fetch' | 'set'; inbounder: number; receiver: number; setAt: number; out: Vec; receive: Vec }
@@ -50,8 +96,9 @@ export type Phase =
   | { kind: 'fast-break'; start: number; runners: number[]; back: number[]; dumped: boolean }
   | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null; cut: CutState | null }
   | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; forced: boolean }
-  | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean }
+  | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean; fouled: boolean }
   | { kind: 'loose'; start: number; winner: number; passer: number }
+  | FreeThrows
   | { kind: 'interval'; start: number }
   | { kind: 'over'; start: number };
 
@@ -72,6 +119,10 @@ export interface HoopsState {
   teams: Record<Side, HoopsTeamSheet>;
   /** Ten players: home 0..4, away 5..9, each in position order. */
   players: HoopsPlayer[];
+  /** All twenty, by id. */
+  men: Man[];
+  /** Changes on their way: only at a whistle, and play waits for them. */
+  subs: Sub[];
   ball: HoopsBall;
   offence: Side;
   score: Record<Side, number>;
@@ -85,6 +136,8 @@ export interface HoopsState {
   /** When this side last got the ball in play; null until an inbound is caught. `match.possessionCap` counts from it. */
   tripAt: number | null;
   phase: Phase;
+  /** Defensive fouls by each side this half. */
+  teamFouls: Record<Side, number>;
   /** This tick's events (replaced every step). */
   events: HoopsEvent[];
   finished: boolean;
@@ -99,15 +152,34 @@ export interface HoopsState {
 /** Whole ticks in `s` seconds (at least one). */
 export const ticks = (s: number): number => Math.max(1, Math.round(s / TICK_S));
 
-export function makePlayers(teams: Record<Side, HoopsTeamSheet>): HoopsPlayer[] {
-  const out: HoopsPlayer[] = [];
-  for (const side of ['home', 'away'] as const) {
-    teams[side].players.forEach((sheet, slot) => {
-      const body = makeBody({ x: HOOPS.court.length / 2, y: HOOPS.court.width / 2 }, topSpeed(sheet.stats.speed), { x: attackDir(side), y: 0 }, HOOPS.move.accel);
-      out.push({ id: out.length, side, slot, sheet, body, job: 'space', target: { ...body.pos }, pace: HOOPS.move.jog, flatUntil: 0 });
+/** The twenty from the two sheets. */
+export function makeMen(teams: Record<Side, HoopsTeamSheet>): Man[] {
+  return (['home', 'away'] as const)
+    .flatMap((side) => [...teams[side].players, ...teams[side].bench].map((sheet, place) => ({ side, place, sheet })))
+    .map((m, id) => ({ ...m, id, fouls: 0, legs: m.sheet.legs ?? 100, gas: 100, played: 0, since: 0 }));
+}
+
+/** The ten places on the floor, with the starters in them. */
+export function makePlayers(men: readonly Man[]): HoopsPlayer[] {
+  return men
+    .filter((m) => m.place < 5)
+    .map((man, id) => {
+      const body = makeBody({ x: HOOPS.court.length / 2, y: HOOPS.court.width / 2 }, speedNow(man), { x: attackDir(man.side), y: 0 }, HOOPS.move.accel);
+      return {
+        id,
+        side: man.side,
+        slot: man.place,
+        man,
+        get sheet() {
+          return this.man.sheet;
+        },
+        body,
+        job: 'space',
+        target: { ...body.pos },
+        pace: HOOPS.move.jog,
+        flatUntil: 0,
+      };
     });
-  }
-  return out;
 }
 
 export const sideOf = (st: HoopsState, side: Side): HoopsPlayer[] => st.players.filter((p) => p.side === side);
@@ -140,11 +212,17 @@ export function catchFlat(st: HoopsState, p: HoopsPlayer, s: number): void {
   p.flatUntil = Math.max(p.flatUntil, st.tick + ticks(s));
 }
 
+/** Is he one foul short of out? */
+export const onLast = (p: HoopsPlayer): boolean => p.man.fouls === HOOPS.foul.out - 1;
+
 /** `#7 Kelton`. */
 export const tag = (p: HoopsPlayer): string => `#${p.sheet.num} ${p.sheet.name}`;
 
 export function emit(st: HoopsState, kind: HoopsEventKind, side: Side, text: string, extra: Partial<HoopsEvent> = {}): void {
-  st.events.push({ tick: st.tick, kind, side, text, ...extra });
+  // The man as well as his place: after a substitution the place is somebody else's.
+  const man = extra.player === undefined ? {} : { man: st.players[extra.player]!.man.id };
+  const assistMan = extra.assist === undefined ? {} : { assistMan: st.players[extra.assist]!.man.id };
+  st.events.push({ tick: st.tick, kind, side, text, ...man, ...assistMan, ...extra });
 }
 
 /** Give `p` the ball; `passer` when it came to him by a pass. */

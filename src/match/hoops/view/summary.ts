@@ -20,23 +20,35 @@ const of = (x: { made: number; taken: number }): string => `${x.made}/${x.taken}
 
 export function summaryModel(s: HoopsSnapshot, events: readonly HoopsEvent[]): SummaryModel {
   const t = teamTotals(events);
-  const lines = playerLines(events, s.players);
+  const lines = playerLines(events, s.men);
   const { home, away } = s.score;
   const row = (label: string, f: (x: TeamTotals) => string | number): [string, string, string] => [label, String(f(t.home)), String(f(t.away))];
   const top = (k: Side): string => {
     const best = lines.filter((l) => l.side === k).reduce((a, b) => (b.points > a.points ? b : a));
-    return `${s.players[best.id]!.name} ${best.points}`;
+    return `${s.men[best.id]!.name} ${best.points}`;
   };
+  // Foul trouble and legs (§10): who had the most fouls, who went out on them, and what the starters had left.
+  const most = (k: Side): string => {
+    const worst = s.men.filter((m) => m.side === k).reduce((a, b) => (b.fouls > a.fouls ? b : a));
+    return worst.fouls ? `${worst.name} ${worst.fouls}` : '–';
+  };
+  const gone = (k: Side): string => s.men.filter((m) => m.side === k && m.out).map((m) => m.name).join(', ') || '–';
+  const legs = (k: Side): string => `${Math.round(s.men.filter((m) => m.side === k).slice(0, 5).reduce((a, m) => a + m.legs, 0) / 5)}%`;
   return {
     title: home === away ? `All square, ${home}–${away}` : `${s.teams[home > away ? 'home' : 'away']} win ${Math.max(home, away)}–${Math.min(home, away)}`,
     periods: [['', ...s.periods.home.map((_, i) => `Q${i + 1}`), 'T'], ...(['home', 'away'] as const).map((k) => [s.teams[k], ...s.periods[k].map(String), String(s.score[k])])],
     rows: [
       row('Shots', (x) => of(shooting(x))),
       row('Threes', (x) => of(shooting(x, THREES))),
+      row('Free throws', (x) => of({ made: x.freeMade, taken: x.freeTaken })),
       row('Rebounds (off.)', (x) => `${x.offReb + x.defReb} (${x.offReb})`),
       row('Assists', (x) => x.assists),
       row('Steals', (x) => x.steals),
       row('Turnovers', (x) => x.turnovers),
+      row('Fouls', (x) => x.fouls),
+      ['Most fouls', most('home'), most('away')],
+      ['Fouled out', gone('home'), gone('away')],
+      ['Starters\' legs left', legs('home'), legs('away')],
       row('Fast-break points', (x) => x.breakPoints),
       row('Possessions', (x) => x.possessions),
       ['Top scorer', top('home'), top('away')],

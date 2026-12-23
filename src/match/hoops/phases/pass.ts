@@ -5,8 +5,9 @@
 import { dist, lerp, type Vec } from '../../core/vec';
 import { jumpContest, passContest, type PassOutcome, type PassSituation } from '../contests';
 import { otherSide } from '../court';
+import { defenceNow } from '../fatigue';
 import { HOOPS } from '../knobs';
-import { passingRating, perimeterDefence } from '../sheets';
+import { passingRating } from '../sheets';
 import { catchFlat, emit, giveBall, markOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { send } from '../positions';
 import { startLoose } from './loose';
@@ -63,7 +64,7 @@ export function launchPass(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, k
     const sit = { ...passSituation(st, from, to, at), backCourt: st.phase.kind === 'inbound' || st.phase.kind === 'bring-up' };
     fate = passContest(st.rng.next(), sit);
     if (kind === 'pass' && !sit.clear && st.phase.kind === 'half-court' && st.tick >= man.flatUntil && st.rng.next() * 100 < HOOPS.steal.jumpRate) {
-      if (jumpContest(st.rng.next(), { defence: perimeterDefence(man.sheet.stats), passing: sit.passing })) {
+      if (jumpContest(st.rng.next(), { defence: defenceNow(man), passing: sit.passing })) {
         fate = 'intercepted';
         by = man;
       } else catchFlat(st, man, HOOPS.steal.outFor);

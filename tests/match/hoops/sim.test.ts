@@ -84,7 +84,8 @@ describe('hoops sim: possessions and the ball', () => {
         const b = s.ball;
         expect(['held', 'pass', 'shot', 'loose', 'toss']).toContain(b.kind);
         if (b.kind === 'held') expect(s.players[b.by]).toBeDefined();
-        if (b.kind === 'loose') expect(s.players[b.chaser]!.job).toBe('chase');
+        // The man due to inbound may be on his way off (all five are changing): his replacement fetches it.
+        if (b.kind === 'loose') expect(s.phase === 'inbound' ? ['chase', 'sub'] : ['chase']).toContain(s.players[b.chaser]!.job);
         if (b.kind === 'pass') expect(s.players[b.receiver]!.side).toBe(s.players[b.passer]!.side);
         expect(Number.isFinite(s.ballAt.x) && Number.isFinite(s.ballAt.y)).toBe(true);
         for (const p of s.players) expect(p.at.x).toBeGreaterThanOrEqual(-1.01);
@@ -152,7 +153,7 @@ describe('hoops sim: the late shot', () => {
   // shot, so that shot's two chances differ by the penalty and nothing else.
   it('a late shot in a match carries shot.latePenalty, and the shots before it do not', () => {
     const shotsWith = (seed: number, latePenalty: number): HoopsEvent[] => {
-      const undo = applyHoops({ 'shot.latePenalty': latePenalty, 'shot.floor': 0 });
+      const undo = applyHoops({ 'shot.latePenalty': latePenalty, 'shot.floor': -100 });
       try {
         return play(seed).events.filter((e) => e.kind === 'shot');
       } finally {
@@ -180,7 +181,9 @@ describe('hoops sim: the forced shot', () => {
       const shots = events.filter((e) => e.kind === 'shot');
       const violations = events.filter((e) => e.kind === 'turnover' && e.detail === 'shot-clock');
       expect(shots.length + violations.length).toBeGreaterThan(10);
-      for (const s of shots) expect(s.late).toBe(true);
+      // (A finish on a fast break is not the handler's choice, so it is not one he was forced into.)
+      expect(shots.some((s) => !s.fast)).toBe(true);
+      for (const s of shots) if (!s.fast) expect(s.late).toBe(true);
     } finally {
       undo();
     }
