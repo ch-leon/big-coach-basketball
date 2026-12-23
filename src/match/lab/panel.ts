@@ -9,7 +9,7 @@ import { isWeather, type LabController, type LabParams } from './controller';
 import type { WeatherKind } from '../../sim/events';
 import { TRAIT_MODES, isTraitMode, type LabClub, type TraitMode } from './sheets';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, isAttackPreset, isDefencePreset, type TeamTactics } from '../league/presets';
-import type { LabTactics } from './controller';
+import type { LabMorale, LabTactics } from './controller';
 import { statsLine, statsWindow } from './stats';
 import { LEGS, isLegs, type Legs } from '../league/fatigue';
 import { NINES } from '../league/rules';
@@ -127,13 +127,28 @@ export class LabPanel {
       });
       return { home: side(hAtk, hDef), away: side(aAtk, aDef) };
     };
+    // Morale: every man on a side cranky, neutral, happy or flying (his Handling and Footy IQ, data/morale.ts).
+    const moraleSelect = (value: number | undefined, title: string): HTMLSelectElement => {
+      const sel = el('select', { class: 'nrl-lab-select nrl-lab-traits', attrs: { title } });
+      const levels = [30, 50, 70, 90];
+      const now = value ?? 50;
+      for (const n of levels.includes(now) ? levels : [...levels, now].sort((a, b) => a - b)) {
+        const o = el('option', { text: `mood ${n}`, attrs: { value: String(n) } });
+        if (n === now) o.selected = true;
+        sel.append(o);
+      }
+      return sel;
+    };
+    const hMor = moraleSelect(p.morale?.home, 'Home morale (50 is neutral)');
+    const aMor = moraleSelect(p.morale?.away, 'Away morale (50 is neutral)');
+    const morale = (): LabMorale => ({ home: Number(hMor.value), away: Number(aMor.value) });
     const go = button('Go', () => {
       const s = Math.max(1, Math.floor(Number(seed.value) || 1));
       const mode = isTraitMode(traits.value) ? traits.value : 'gen';
-      hooks.restart({ ...p, seed: s, home: home.value, away: away.value, tick: 0, note: '', traits: mode, tactics: tactics(), legs: legsOf(), bench: benchOf(), weather: wxOf() });
+      hooks.restart({ ...p, seed: s, home: home.value, away: away.value, tick: 0, note: '', traits: mode, tactics: tactics(), morale: morale(), legs: legsOf(), bench: benchOf(), weather: wxOf() });
     });
     // Any setup change applies at once: the match restarts from the kick-off on the same seed.
-    for (const s of [home, away, seed, traits, legs, bench, wx, hAtk, hDef, aAtk, aDef]) s.addEventListener('change', () => go.click());
+    for (const s of [home, away, seed, traits, legs, bench, wx, hAtk, hDef, aAtk, aDef, hMor, aMor]) s.addEventListener('change', () => go.click());
     const shuffle = button('🎲', () => {
       seed.value = String(1 + Math.floor(Math.random() * 999_999));
       go.click();
@@ -181,7 +196,7 @@ export class LabPanel {
     const load = button('Load', () => {
       const f = decodeFlag(codeIn.value);
       if (!f) return hooks.notify('Not a valid Flag code');
-      hooks.restart({ ...p, seed: f.seed, home: f.home, away: f.away, tick: f.tick, note: f.note, traits: isTraitMode(traits.value) ? traits.value : 'gen', tactics: tactics(), legs: legsOf(), bench: benchOf(), weather: wxOf() });
+      hooks.restart({ ...p, seed: f.seed, home: f.home, away: f.away, tick: f.tick, note: f.note, traits: isTraitMode(traits.value) ? traits.value : 'gen', tactics: tactics(), morale: morale(), legs: legsOf(), bench: benchOf(), weather: wxOf() });
     });
 
     // Event feed: the last few things that happened; tap one to jump back to it.
@@ -228,7 +243,8 @@ export class LabPanel {
         ...(MATCH_PREVIEW ? [el('a', { text: 'Fields', attrs: { href: '../', 'aria-label': 'Compare field lengths' } })] : []), collapse),
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, home, el('span', { text: 'v' }), away, seed, go, shuffle),
       el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'Skills' }), traits, el('span', { text: 'Legs' }), legs, el('span', { text: 'Bench' }), bench, el('span', { text: 'Wx' }), wx),
-      el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'H' }), hAtk, hDef, el('span', { text: 'A' }), aAtk, aDef),
+      el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'H' }), hAtk, hDef, hMor),
+      el('div', { class: 'nrl-lab-row nrl-lab-more' }, el('span', { text: 'A' }), aAtk, aDef, aMor),
       ...(styles ? [el('div', { class: 'nrl-lab-hint nrl-lab-more', text: styles })] : []),
       el('div', { class: corner ? 'nrl-lab-row nrl-lab-more' : 'nrl-lab-row' }, ...(corner ? [] : [this.playBtn]), step, whistle, ...this.speedBtns, this.readout),
       ...(hooks.art ? [hooks.art] : []),

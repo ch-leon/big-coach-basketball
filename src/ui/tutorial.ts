@@ -24,6 +24,7 @@ import { getState, setState, type GameState } from '../core/state';
 import { save } from '../core/save';
 import { FACILITY_CATALOG } from '../data/facility';
 import { el, button, mount, ensureStyles, onScreenChange, SCREEN_KEY_ATTR } from './dom';
+import { TOAST_LIFT_VAR } from './toasts';
 
 // ── Declarative step model ─────────────────────────────────────────────────
 
@@ -754,7 +755,18 @@ function watchToasts(fn: () => void): () => void {
   if (!lane || typeof MutationObserver === 'undefined') return () => {};
   const obs = new MutationObserver(fn);
   obs.observe(lane, { childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'data-lane'] });
-  return () => obs.disconnect();
+  // A toast over a bottom bar (Recruit's Sign) lifts the whole screen: the ring goes up with it.
+  const root = document.documentElement;
+  const lift = (): string => root.style.getPropertyValue(TOAST_LIFT_VAR);
+  let was = lift();
+  const lifted = new MutationObserver(() => {
+    const now = lift();
+    if (now === was) return;
+    was = now;
+    fn();
+  });
+  lifted.observe(root, { attributes: true, attributeFilter: ['style'] });
+  return () => { obs.disconnect(); lifted.disconnect(); };
 }
 
 /**

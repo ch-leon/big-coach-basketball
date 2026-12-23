@@ -574,13 +574,26 @@ describe('AudioEngine (fake context)', () => {
       vi.unstubAllGlobals();
     });
 
-    it('stays quiet on the club screens and under play: no tune of its own', async () => {
+    it('stays quiet on the club screens and under play: no tune of its own, only the next kick-off’s got ready', async () => {
       bus.emit('ui:openScreen', { id: 'office' } as never);
-      bus.emit('week:advanced', {} as never);
-      await settle();
       expect(fetched).toEqual([]);
+      bus.emit('week:advanced', {} as never);
+      bus.emit('state:changed', getState());
+      bus.emit('state:changed', getState());
+      await settle();
+      expect(fetched.map((u) => u.replace(/.*\//, ''))).toEqual(['runout.m4a']);
+      expect(music()).toHaveLength(0);
       expect(fake.oscillators).toBe(0);
       expect(engine.musicCue).toBeNull();
+    });
+
+    it('asks once a week for a track that will not load, not on every change', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => { fetched.push(url); return { ok: false }; }));
+      for (let i = 0; i < 5; i += 1) { bus.emit('state:changed', getState()); await settle(); }
+      expect(fetched).toHaveLength(1);
+      bus.emit('week:advanced', {} as never);
+      await settle();
+      expect(fetched).toHaveLength(2);
     });
 
     it('a kick-off plays nothing by itself, and gets the second-half and win cues ready', async () => {
@@ -600,11 +613,11 @@ describe('AudioEngine (fake context)', () => {
       expect(when).toBeCloseTo(0, 5);
       expect(offset).toBeCloseTo(MUSIC_CUES.runout.hit! - 2.6, 5);
 
-      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 11300, final: true });
+      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 15000, final: true });
       expect(engine.musicCue).toBe('walkout');
       await settle();
       const [late, from] = music()[1]!.start.mock.calls[0]!;
-      expect(late).toBeCloseTo(11.3 - MUSIC_CUES.walkout.hit!, 5);
+      expect(late).toBeCloseTo(15 - MUSIC_CUES.walkout.hit!, 5);
       expect(from).toBe(0);
     });
 

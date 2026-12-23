@@ -149,8 +149,8 @@ Smarts.
 ### Not in the first set, and why
 
 - **Morale** (the board's "Lucky mouthguard: morale never drops below a floor").
-  Squad morale moves match strength by up to 10% (`src/match/league/sheets.ts`), so
-  a morale item is a match item. Stage 2 left morale out for the same reason.
+  Morale moves each player's Handling and Footy IQ by up to 15% in a match
+  ([tuning](BAK-208-tuning.md#morale-in-the-match)), so a morale item is a match item. Stage 2 left morale out for the same reason.
 - **Lower injury risk** (the board's "Headgear"). Injuries are rolled inside the
   match (`injuryChance`, `src/match/league/weather.ts`). The Noggin Bucket shortens
   the injury after the match instead.

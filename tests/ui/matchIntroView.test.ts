@@ -8,9 +8,8 @@ import { playerRivalContext } from '../../src/systems/rivalRound';
 import { resolveLineup } from '../../src/systems/lineup';
 import { teamSheetFromSquad } from '../../src/match/league/sheets';
 import { leagueSeasonView, nextSeasonFixture } from '../../src/systems/leagueSeasonView';
-import { MUSIC_CUES } from '../../src/fx/audio';
-import { introMs, introsOn } from '../../src/ui/matchIntro';
-import { INTRO_MS, MICK_INTRO, bigGame, halfLine, keyMan, matchIntroView, metBefore } from '../../src/ui/matchIntroView';
+import { introsOn } from '../../src/ui/matchIntro';
+import { MICK_INTRO, bigGame, halfLine, keyMan, matchIntroView, metBefore } from '../../src/ui/matchIntroView';
 import { introKeys } from '../../src/match/view/introKeys';
 import { overallRating } from '../../src/data/player';
 
@@ -89,13 +88,6 @@ describe('match intros', () => {
     expect(halfLine(12, 6, n(1, 0))).toBe('Up by 6. Now go and win it again.');
     expect(halfLine(0, 6, n(1, 1))).toBe('Down by 6. Plenty of footy left.');
     expect(halfLine(6, 6, n(1, 1))).toBe('All square. Next try’s worth plenty.');
-  });
-
-  it('the full cards last the build of the music, near enough', () => {
-    const full = introMs({ full: true, keyMen: {} as never });
-    expect(Math.abs(full / 1000 - MUSIC_CUES.runout.hit!)).toBeLessThan(0.1);
-    expect(introMs({ full: false, keyMen: null })).toBe(INTRO_MS.short);
-    expect(INTRO_MS.half / 1000).toBeLessThan(MUSIC_CUES.restart.hit!);
   });
 
   it('stays out of the way with no page to show on', () => {

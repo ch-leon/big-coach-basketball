@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  lossReasons, trainingLevels, MAX_REASONS, MIN_REASONS, OUTGUNNED_GAP, ERROR_GAP, POSSESSION_FLOOR, FITNESS_GAP, TRAINING_LEVELS_PAR,
+  lossReasons, trainingLevels, MAX_REASONS, MIN_REASONS, OUTGUNNED_GAP, ERROR_GAP, POSSESSION_FLOOR, FITNESS_GAP, FLAT_MORALE_GAP, TRAINING_LEVELS_PAR,
 } from '../../src/systems/lossReasons';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { createNewGame, getState, type GameState, type PlacedFacility } from '../../src/core/state';
@@ -268,4 +268,26 @@ describe('out-schemed (#468)', () => {
     expect(flat.awayScore).toBeGreaterThan(flat.homeScore);
     expect(hasReason(why(s, flat, flatUs, flatThem))).toBe(false);
   }, 120_000);
+});
+
+describe('flat: the nine’s heads weren’t in it', () => {
+  const at = (s: GameState, morale: number): TeamSheet => {
+    const sheet = ours(s);
+    return { ...sheet, roster: sheet.roster!.map((r) => ({ ...r, morale })) };
+  };
+  const flat = (s: GameState, morale: number) => why(s, result(), at(s, morale)).find((r) => r.text.startsWith('Heads'));
+  it('fires on a cranky nine and points at the Canteen, not at recruiting', () => {
+    const s = club();
+    expect(flat(s, 30)).toEqual({ text: 'Heads weren’t in it: your nine ran out on 30 morale', screen: 'build', cta: 'Build a Canteen' });
+    const fed = (level: 1 | 3): GameState => ({ ...s, facilities: [...s.facilities, { id: 'c', defId: 'canteen', level, x: 8, y: 0 }] });
+    expect(flat(fed(1), 30)!.cta).toBe('Upgrade the Canteen');
+    expect(flat(fed(3), 30)).toMatchObject({ screen: 'lineup', cta: 'Pick happier heads' });
+  });
+  it('stays quiet for a side near neutral, a happy one, and a sheet from before morale was on it', () => {
+    const s = club();
+    expect(flat(s, 50 - FLAT_MORALE_GAP)).toBeDefined();
+    expect(flat(s, 51 - FLAT_MORALE_GAP)).toBeUndefined();
+    expect(flat(s, 80)).toBeUndefined();
+    expect(why(s, result()).some((r) => r.text.startsWith('Heads'))).toBe(false);
+  });
 });

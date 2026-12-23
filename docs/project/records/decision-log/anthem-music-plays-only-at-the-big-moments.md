@@ -15,6 +15,8 @@
 
 Leon added a second track, "Scrum Call", for the [match intros](../../../specs/match-intros.md). It now plays before kick-off and as the sides run back on for the second half. The anthem's riff moves to finals only. The rule stands: nothing plays under the play itself.
 
+Later that day Leon tried a mock-up and chose to start with the band already in, not on the quiet build ([#1784](https://github.com/ch-leon/nrl-sim/issues/1784)). He also kept all three animated openers, played in turn.
+
 ## Consequences
 
 - The club screens still need their own track. That is where players spend hours, so it should be a calmer, loopable, mid-tempo instrumental, not this anthem. Leon will make one.

@@ -1,6 +1,6 @@
 import { halfTimeNumbers } from '../ui/matchupRead';
-import { introMs, introsOn, showHalfIntro, showMatchIntro, type IntroHandle } from '../ui/matchIntro';
-import { INTRO_MS, halfLine, matchIntroView, type IntroView } from '../ui/matchIntroView';
+import { HALF_INTRO_MS, introMs, introsOn, showHalfIntro, showMatchIntro, type IntroHandle } from '../ui/matchIntro';
+import { halfLine, matchIntroView, type IntroView } from '../ui/matchIntroView';
 import { RUN_OUT_MS } from '../match/view/runOn';
 import { baseRingShown } from '../match/view/baseRings';
 // src/scenes/MatchScene.ts — isometric rugby-league match day (BAK-189, WU-11;
@@ -1948,6 +1948,8 @@ export class MatchScene extends Phaser.Scene {
   private introOn = false;
   /** The half being opened: its cards, and whether they have had their time. Null once the sides are out. */
   private introState: IntroState | null = null;
+  /** The opener still bursting over a run-out. */
+  private introBurst: IntroHandle | null = null;
 
   /** The cards go up with the scene, over whatever art is still to come; the sides wait behind them. */
   private openIntro(): void {
@@ -1962,7 +1964,8 @@ export class MatchScene extends Phaser.Scene {
       return;
     }
     const state: IntroState = this.introState = { half: 1, final: view.final, cards: null, ready: false };
-    state.cards = showMatchIntro(view, { home: this.home, away: this.away }, () => { state.ready = true; this.refreshIntro(); });
+    state.cards = showMatchIntro(view, { home: this.home, away: this.away },
+      { ground: () => this.buildPhase === 'ready', onDone: () => { state.ready = true; this.refreshIntro(); } });
     bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: introMs(view), final: view.final });
   }
 
@@ -1978,8 +1981,8 @@ export class MatchScene extends Phaser.Scene {
     state.cards = showHalfIntro({
       home: shortName(this.home.name), away: shortName(this.away.name), score: s,
       line: halfLine(s[side], s[other], halfTimeNumbers(pb.recordedEvents, mine.clubId, pb.planFor(side).attack)),
-    }, () => { state.ready = true; pb.hurryBreak(); this.refreshIntro(); });
-    bus.emit('match:intro', { half: 2, beat: 'cards', leadMs: INTRO_MS.half });
+    }, { home: this.home, away: this.away }, { ground: () => true, onDone: () => { state.ready = true; pb.hurryBreak(); this.refreshIntro(); } });
+    bus.emit('match:intro', { half: 2, beat: 'cards', leadMs: HALF_INTRO_MS });
   }
 
   /** Out they come, once the cards have had their time and the pitch is ready. */
@@ -1987,7 +1990,10 @@ export class MatchScene extends Phaser.Scene {
     const intro = this.introState;
     const pb = this.playback;
     if (!intro?.ready || this.buildPhase !== 'ready' || !pb?.runOnStaged) return;
-    intro.cards?.close();
+    // The opener bursts over the first seconds of the run, then takes itself down.
+    this.introBurst?.close();
+    this.introBurst = intro.cards;
+    intro.cards?.open();
     intro.cards = null;
     intro.ready = false;
     this.rise(1, RUN_OUT_MS);
@@ -2004,6 +2010,8 @@ export class MatchScene extends Phaser.Scene {
   private closeIntro(): void {
     this.introState?.cards?.close();
     this.introState = null;
+    this.introBurst?.close();
+    this.introBurst = null;
   }
 
   // ── The plan at the breaks (N11, 3r): the half-time sheet and the Plan chip after a try ──

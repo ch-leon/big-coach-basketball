@@ -79,7 +79,7 @@ describe('teamSheetFromSquad', () => {
     expect(sheet.defense).toBe(80);
   });
 
-  it('applies the morale modifier (±10% at morale 0/100)', () => {
+  it('rates the side on ability: morale is a match-day read (match/league/morale.ts), not part of the ratings', () => {
     const highMorale = Array.from({ length: ON_FIELD }, () =>
       player({ injuredWeeks: 0, stats: { speed: 60, strength: 60, stamina: 60, handling: 60, kicking: 60, footyIQ: 60 }, morale: 100 }),
     );
@@ -88,9 +88,9 @@ describe('teamSheetFromSquad', () => {
     );
     const hi = teamSheetFromSquad(highMorale, 'player', 'A', COLORS);
     const lo = teamSheetFromSquad(lowMorale, 'player', 'B', COLORS);
-    // morale 100 → ×1.1 → 66; morale 0 → ×0.9 → 54.
-    expect(hi.attack).toBe(66);
-    expect(lo.attack).toBe(54);
+    expect(hi.attack).toBe(60);
+    expect(lo.attack).toBe(60);
+    expect(lo.defense).toBe(60);
   });
 
   it('clamps aggregates to 1..STAT_MAX', () => {
