@@ -13,20 +13,26 @@ is touched), painted in code into pixel buffers, as the rest of the game's art i
 
 ## How it is drawn
 
-- **One view for everything.** The court is the floor plan; bodies, hoops and the crowd
-  stand upright on it, and height is drawn straight up the screen (`layout.liftPx` px a
-  metre). A shot's flight ends at the rim because the rim is drawn 3.05 m up from the
-  hoop's spot on the floor. Upright the court runs up the screen and the backboards are
-  seen face-on; on its side they are seen edge-on.
+- **The rugby match's view.** The court is isometric, on the same 2:1 grid as the rugby
+  pitch (`src/world/iso.ts`): its length runs down-right, the way the home side attacks,
+  its width down-left. One function, `courtToWorld(x, y, height)` in `layout.ts`, puts
+  everything on screen: floor, lines, hoops, stands, benches, players, ball, shadows, the
+  ring and pop-ups. A metre is 12 px across and 6 down along the floor
+  (`TILES_PER_M` 0.375 of a tile) and 16 px up (`LIFT_PX`). A shot's flight ends at the
+  rim because the rim is drawn 3.05 m above the hoop's spot on the floor.
+  This replaced the flat floor plan of the first art pass, which Leon found too far from
+  the rugby match.
+- **Nearer is in front.** Bodies, the ball and each piece of a hoop sort by how far down
+  the screen they stand on the floor.
 - **Crisp at any devicePixelRatio.** One art pixel is a whole number of canvas pixels
-  (`layout.artPx`, from `artPixel`), images sit on the canvas pixel grid, and the game
+  (`layout.zoom`, the camera's), images sit on the canvas pixel grid, and the game
   samples textures nearest (`pixelArt`). On a 3× iPhone the canvas runs at 1.5 and an art
-  pixel is two canvas pixels.
+  pixel is two or three canvas pixels.
 - **Painted once.** Each player's atlas is painted when the lab opens and kept across
-  restarts; the floor, the hoops and the crowd again only when the layout's scale or way
-  up changes. Every frame the scene moves, flips and re-frames images: nothing is drawn
-  and nothing is allocated in its loop. Atlases for sides no longer on the floor are let
-  go, so restarts do not grow the texture memory.
+  restarts; the floor, the hoops and the crowd are one painting for every layout, as only
+  the camera depends on the viewport. They are repainted when a Flag's knobs change the
+  court. Every frame the scene moves, flips and re-frames images: nothing is drawn. Atlases
+  for sides no longer on the floor are let go, so restarts do not grow the texture memory.
 - **Read, never written.** `anim.ts` reads the snapshot and the event history; it never
   touches the match or its dice. The same snapshot gives the same picture, after a seek
   too.
@@ -43,11 +49,14 @@ one ink outline (arms inked on their own, so an arm across the body keeps its ed
 - **Looks.** Skin (five tones), hair colour, hairstyle (buzz, short, afro, flat-top, bun,
   bald, twists), a headband sometimes, sneakers and build come from a hash of the player's
   side, name and number (`lookFor`). Within a side no two players share a face (`teamLooks`).
-- **Facing.** Two views, front (three-quarter, toward the camera) and back, each facing
-  right and left. Left-facing frames are mirrored with the number painted backwards first,
-  so it reads the right way round. A body faces the hoop when shooting or holding the
-  ball, the ball when defending, and where it is going otherwise, with some hysteresis so
-  it doesn't flicker.
+- **Facing.** By the heading as it points on screen (`headingToScreen`, then `faceToward`
+  in `anim.ts`): front, side or back, and left or right, with the rugby match's bands and
+  some hysteresis so it doesn't flicker. Home attacks toward the camera and right, away up
+  the screen and left. These sprites have two views, front (three-quarter) and back, so
+  side-on borrows the front one (`spriteView`) until there is a profile to draw.
+  Left-facing frames are mirrored with the number painted backwards first, so it reads the
+  right way round. A body faces the hoop when shooting or holding the ball, the ball when
+  defending, and where it is going otherwise.
 - **Animations** (`pickAnim`): idle, defensive stance, run, dribble, hold (triple threat),
   pass (wind, release), jump shot (gather, release at the top, follow-through), layup
   (gather, leap, finish), dunk (cocked, slam), rebound (up for it, secured), contest
@@ -60,7 +69,7 @@ A lit 8 px ball with its seams, six frames of spin (faster on a loose ball than 
 Dribbled, it bounces between the floor and the hand in time with the dribble frames
 (`dribbleHeight`, `dribbleFrame`); held, it sits at the chest, or over the head in a
 shooter's gather. In the air it follows the sim's flight: the pass's arc, the shot's high
-arc to the rim (eased flatter rather than leaving the window near the far sideline), the
+arc to the rim (eased flatter rather than leaving the top of the window), the
 drop through the net and the carom off the rim. At a rim it is drawn between the back of
 the rim and the front, so a make goes through the net. Its shadow shrinks with height.
 
@@ -70,22 +79,36 @@ the rim and the front, so a make goes through the net. Its shadow shrinks with h
   grain; the keys painted in the home colour; inside the three-point line a touch paler;
   every line (boundary, half-way, centre circles, keys with lane marks, free-throw circles
   dashed in the key, three-point lines, restricted areas); the centre emblem (a ball in a
-  gold ring on the home colour). The apron is stained dark.
+  gold ring on the home colour). The run-off round it is dark.
 - **Hoops.** A padded stanchion behind each baseline with its pole and boom, a glass
-  board with its frame and shooter's square, an orange rim and a net. The net swishes,
-  whips and settles after a make at that end (`netFrame`); a miss rattles the rim
-  (`rimShake`).
-- **Crowd and benches.** The stand beyond the far sideline: two rows of fans, more in red
-  at the home end, an LED board in both colours in front. Beyond the near sideline the
-  scorer's table and the two benches: seated subs in their warm-ups, the coach standing.
-  After a basket or a steal the scoring side's fans and bench are on their feet for a
-  couple of seconds (`crowdMood`); at full time the winners'.
+  board with its frame, an orange rim and a net. The far hoop is seen from the front, with
+  its shooter's square; the near one from behind, so its glass is clearer and the ring,
+  the net and a shot going in are drawn over it. The net swishes, whips and settles after
+  a make at that end (`netFrame`); a miss rattles the rim (`rimShake`).
+- **Stands.** Five rows round the two far sides behind advertising hoardings, and two low
+  rows on the near sides, seen from behind. The fans are the rugby match's own crowd
+  (`src/art/match/crowd.ts`), dyed in the two sides' colours, more in red at the home end.
+- **Benches.** Beyond the near sideline: the scorer's table at half-way and a bench either
+  side of it, the rugby match's benches with their subs and a coach on his feet.
+- **Moods.** After a basket or a steal the scoring side's fans and bench are on their feet
+  for a couple of seconds and the other side's groan (`crowdMood`); at full time the
+  winners'.
+
+## Camera
+
+`cameraTarget` frames the half in play: the hoop attacked, the ball and everyone within
+16 m of that baseline, players and hoop whole. When that is more than the window holds (a
+fast break) it keeps the ball in, well clear of the edge. `panCamera` eases toward it, the
+same at any frame rate; a seek, a step or a restart jumps. The zoom is the largest whole
+number of canvas pixels per art pixel at which 260 × 150 world px (`SET_VIEW`, a half-court
+set) still fits: a standing player is 56 CSS px at 844 × 390. Upright the window is
+capped at 350 world px high, and the panel takes the rest.
 
 ## On a phone
 
 `layout.ts` keeps the scoreboard, the court window and the panel apart at 390 × 844 and
 844 × 390, with and without a notch's safe-area insets (tested). Pop-ups sit over the
-player's head and stay inside the court window; the full-time card lies over the window.
+player's head, clear of the ring (`popupClearOf`), and stay inside the court window; the full-time card lies over the window.
 The panel's buttons are at least 40 px (36 px on its side), the play, step, restart and
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.

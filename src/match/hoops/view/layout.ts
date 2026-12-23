@@ -1,19 +1,19 @@
-// src/match/hoops/view/layout.ts — how the court fits a phone (spec §10, M1's question).
-// Pure: a viewport in, rectangles and sizes out, so it is tested without a browser.
+// src/match/hoops/view/layout.ts — how the court is projected and framed (spec §10).
+// Pure: a viewport in, rectangles, a zoom and a camera position out, so it is tested
+// without a browser.
 //
-// The framing. Upright, the court runs up the screen, its 15 m width across the
-// phone's width: that is as big as a player can be drawn. The window shows the half
-// being attacked and a few metres past half-way, and travels with the ball up the
-// court in transition, so the move to the other end is seen, not cut. On its side the
-// screen's height is the limit either way: half a court is no bigger than the whole
-// court, so the whole court is shown and nothing pans; the controls sit beside it.
+// The projection is the rugby league pitch's: the 2:1 isometric grid of world/iso.ts, the
+// length running down-right (+x, the way home attacks) and the width down-left (+y). It is
+// in world px, and a world px is an art px: the floor, the hoops, the bodies and the
+// ball are all painted and placed in it, so the only thing a viewport changes is the
+// camera. Height goes straight up the screen, LIFT_PX to the metre.
 //
-// The art (art/*) is pixel art, one art pixel a whole number of canvas pixels so it
-// stays crisp at any devicePixelRatio: `artPx` is that size in CSS px. Bodies stand
-// upright on the floor plan, and height is drawn straight up the screen at `liftPx`
-// per metre, so a rim 3.05 m up sits where a shot's flight ends.
-import type { Vec } from '../../core/vec';
-import { HOOPS } from '../knobs';
+// The camera sits at a whole number of canvas px per art px (as the rugby match's does),
+// the biggest at which a half-court set fits the window, and frames the half in play:
+// the hoop attacked, the ball and everyone up there with it. When that is more than the
+// window holds (a fast break), it keeps the ball in and looks ahead to the hoop.
+import { gridToScreen } from '../../../world/iso';
+import { hoopAt, depthFrom, type Dir } from '../court';
 
 export interface Rect {
   x: number;
@@ -25,6 +25,10 @@ export interface Viewport {
   w: number;
   h: number;
 }
+export interface Point {
+  x: number;
+  y: number;
+}
 
 /** What the notch and the home bar cover, px. */
 export interface Insets {
@@ -35,45 +39,68 @@ export interface Insets {
 }
 const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
+// ── The projection ───────────────────────────────────────────────────────────
+
+/** Iso tiles to a court metre: 12 px sideways and 6 px down for each metre along or across. */
+export const TILES_PER_M = 0.375;
+/** World px for each metre above the floor. */
+export const LIFT_PX = 16;
+
+/** World px for one metre along (x) and one across (y). The projection is linear, so these are all of it. */
+const ALONG = gridToScreen(TILES_PER_M, 0);
+const ACROSS = gridToScreen(0, TILES_PER_M);
+
+/** A court point (metres) and a height above it → world px. Writes into `out` when given one. */
+export function courtToWorld(x: number, y: number, height = 0, out: Point = { x: 0, y: 0 }): Point {
+  out.x = x * ALONG.x + y * ACROSS.x;
+  out.y = x * ALONG.y + y * ACROSS.y - height * LIFT_PX;
+  return out;
+}
+
+/** The floor point (metres) under a world px. */
+export function worldToCourt(wx: number, wy: number, out: Point = { x: 0, y: 0 }): Point {
+  const det = ALONG.x * ACROSS.y - ACROSS.x * ALONG.y;
+  const x = (wx * ACROSS.y - wy * ACROSS.x) / det;
+  out.y = (wy * ALONG.x - wx * ALONG.y) / det;
+  out.x = x;
+  return out;
+}
+
+/** A direction on the floor → the direction it points on screen (+x right, +y down; not normalised). */
+export function headingToScreen(vx: number, vy: number, out: Point = { x: 0, y: 0 }): Point {
+  return courtToWorld(vx, vy, 0, out);
+}
+
+// ── The layout ───────────────────────────────────────────────────────────────
+
 export interface HoopsLayout {
   vp: Viewport;
   orientation: 'portrait' | 'landscape';
-  /** Pixels per metre. */
-  scale: number;
-  /** The scoreboard strip, the court window and the DOM panel (feed and controls). */
+  /** The scoreboard strip, the court window and the DOM panel (feed and controls), CSS px. */
   board: Rect;
   court: Rect;
   panel: Rect;
-  /** Metres of court length the window shows, and whether it travels with the ball. */
-  windowM: number;
-  pans: boolean;
-  /**
-   * Upright, metres the window may show past the far baseline's margin: the far hoop's
-   * board is drawn up the screen from its spot, past the baseline, and must stay in view.
-   * Zero on its side (the hoops rise across the court there).
-   */
-  headroomM: number;
-  /** Sizes, px. */
-  markerR: number;
-  numberPx: number;
+  /** Canvas px per CSS px the layout was made for. */
+  density: number;
+  /** The camera: canvas px per art px, always a whole number. */
+  zoom: number;
+  /** CSS px per art px. */
+  artPx: number;
+  /** The court window in world px. */
+  view: { w: number; h: number };
+  /** Text sizes, CSS px. */
   boardPx: number;
   popupPx: number;
   panelPx: number;
   /** The panel's small print (the hint line). */
   hintPx: number;
-  /** Canvas px per CSS px the layout was made for. */
-  density: number;
-  /** CSS px per art pixel: a whole number of canvas px. */
-  artPx: number;
-  /** A standing player's height on screen, CSS px, and CSS px per metre of height above the floor. */
-  figureH: number;
-  liftPx: number;
 }
 
-/** Room around the court for the inbounder and the stanchion behind each baseline. */
-export const MARGIN_M = 1.2;
-/** Beyond each sideline: the apron, the courtside crowd on one side and the benches on the other. */
-export const APRON_M = 2.1;
+export const MIN_TEXT_PX = 12;
+/** A standing player, art px from soles to crown (art/players.ts paints to it), and half the room a body takes sideways. */
+export const FIGURE_ART_PX = 28;
+export const FIGURE_HALF_W = 13;
+
 const BOARD_PORTRAIT = 44;
 const BOARD_LANDSCAPE = 34;
 /** Upright, the panel below the court keeps at least this much height. */
@@ -81,118 +108,124 @@ const PANEL_MIN_PORTRAIT = 280;
 /** On its side, the panel beside the court is this wide (a fraction of the width, capped). */
 const PANEL_SIDE_FRACTION = 0.3;
 const PANEL_SIDE_MAX = 300;
-/** A marker is drawn at least this big, larger than scale if need be (spec §10's fallback). */
-const MARKER_MIN_PX = 10;
-const MARKER_M = 0.45;
+/** World px a half-court set takes, bodies and hoop and all: the camera zooms in as far as this still fits. */
+export const SET_VIEW = { w: 260, h: 150 } as const;
+/** Upright there is more height than court: past this many world px the window would only add rafters. */
+const TALLEST_VIEW = 350;
 
-export const MIN_TEXT_PX = 12;
-
-/** A standing player, art px from soles to crown (art/players.ts paints to it). */
-export const FIGURE_ART_PX = 28;
-/** The height, metres, a standing figure is drawn as: the scale for anything lifted off the floor. */
-const FIGURE_M = 2;
-/** Upright figures are drawn about this many metres of floor tall, before snapping to whole canvas px. */
-const FIGURE_FLOOR_M = 1.7;
-
-/** The top of a backboard, metres up, and how far in from its baseline it stands. */
-const BOARD_TOP_M = 3.95;
-const BOARD_IN_M = HOOPS.court.hoopIn - 0.375;
-
-/** Upright: metres of floor past the far baseline's margin the far board reaches up the screen (and a little air). */
-function farHeadroom(scale: number, density: number): number {
-  const liftPx = (FIGURE_ART_PX * artPixel((FIGURE_FLOOR_M * scale) / FIGURE_ART_PX, density)) / FIGURE_M;
-  return Math.max(0, (BOARD_TOP_M * liftPx) / scale - BOARD_IN_M - MARGIN_M + 0.25);
-}
-
-/** CSS px per art px: the nearest whole number of canvas px (at least one) to `wantCss`. */
-export function artPixel(wantCss: number, density: number): number {
-  const d = density > 0 ? density : 1;
-  return Math.max(1, Math.round(wantCss * d)) / d;
+/** Canvas px per art px: the most, in whole numbers, that leaves a half-court set in a window of `w` × `h` CSS px. */
+export function zoomFor(w: number, h: number, density: number): number {
+  return Math.max(1, Math.floor(Math.min((w * density) / SET_VIEW.w, (h * density) / SET_VIEW.h) + 1e-6));
 }
 
 /** The panel runs under the insets on its own edges and pads itself clear of them; the board and court stay out of them. */
 export function hoopsLayout(vp: Viewport, safe: Insets = NO_INSETS, density = 1): HoopsLayout {
-  const c = HOOPS.court;
-  const across = c.width + 2 * APRON_M;
-  const full = c.length + 2 * MARGIN_M;
+  const d = density > 0 ? density : 1;
   if (vp.h >= vp.w) {
     const board: Rect = { x: 0, y: safe.top, w: vp.w, h: BOARD_PORTRAIT };
     const top = board.y + board.h;
-    const scale = vp.w / across;
     const room = Math.max(0, vp.h - top - PANEL_MIN_PORTRAIT - safe.bottom);
-    const headroomM = farHeadroom(scale, density);
-    const windowM = Math.min(full + headroomM, room / scale);
-    const court: Rect = { x: 0, y: top, w: vp.w, h: windowM * scale };
+    const zoom = zoomFor(vp.w, room, d);
+    const court: Rect = { x: 0, y: top, w: vp.w, h: Math.min(room, (TALLEST_VIEW * zoom) / d) };
     const panel: Rect = { x: 0, y: court.y + court.h, w: vp.w, h: vp.h - court.y - court.h };
-    return finish({ vp, orientation: 'portrait', scale, board, court, panel, windowM, pans: windowM < full + headroomM - 1e-9, headroomM }, density);
+    return finish(vp, 'portrait', board, court, panel, d, zoom);
   }
   const side = Math.min(PANEL_SIDE_MAX, Math.round((vp.w - safe.left - safe.right) * PANEL_SIDE_FRACTION)) + safe.right;
-  const avail = { w: vp.w - side - safe.left, h: vp.h - BOARD_LANDSCAPE - safe.top - safe.bottom };
-  const board: Rect = { x: safe.left, y: safe.top, w: avail.w, h: BOARD_LANDSCAPE };
-  const scale = Math.min(avail.w / full, avail.h / across);
-  const court: Rect = { x: safe.left + (avail.w - full * scale) / 2, y: safe.top + BOARD_LANDSCAPE + (avail.h - across * scale) / 2, w: full * scale, h: across * scale };
+  const w = vp.w - side - safe.left;
+  const board: Rect = { x: safe.left, y: safe.top, w, h: BOARD_LANDSCAPE };
+  const court: Rect = { x: safe.left, y: safe.top + BOARD_LANDSCAPE, w, h: Math.max(0, vp.h - BOARD_LANDSCAPE - safe.top - safe.bottom) };
   const panel: Rect = { x: vp.w - side, y: 0, w: side, h: vp.h };
-  return finish({ vp, orientation: 'landscape', scale, board, court, panel, windowM: full, pans: false, headroomM: 0 }, density);
+  return finish(vp, 'landscape', board, court, panel, d, zoomFor(court.w, court.h, d));
 }
 
-type Sized = 'markerR' | 'numberPx' | 'boardPx' | 'popupPx' | 'panelPx' | 'hintPx' | 'density' | 'artPx' | 'figureH' | 'liftPx';
-
-function finish(l: Omit<HoopsLayout, Sized>, density: number): HoopsLayout {
-  const markerR = Math.max(MARKER_MIN_PX, MARKER_M * l.scale);
-  const artPx = artPixel((FIGURE_FLOOR_M * l.scale) / FIGURE_ART_PX, density);
-  const figureH = FIGURE_ART_PX * artPx;
+function finish(vp: Viewport, orientation: HoopsLayout['orientation'], board: Rect, court: Rect, panel: Rect, density: number, zoom: number): HoopsLayout {
+  const artPx = zoom / density;
   return {
-    ...l,
-    markerR,
-    numberPx: Math.max(MIN_TEXT_PX, Math.round(markerR * 1.15)),
-    boardPx: l.orientation === 'portrait' ? 18 : 16,
-    popupPx: Math.max(16, Math.round(l.scale * 0.8)),
+    vp,
+    orientation,
+    board,
+    court,
+    panel,
+    density,
+    zoom,
+    artPx,
+    view: { w: court.w / artPx, h: court.h / artPx },
+    boardPx: orientation === 'portrait' ? 18 : 16,
+    popupPx: 16,
     panelPx: 13,
     hintPx: MIN_TEXT_PX,
-    density: density > 0 ? density : 1,
-    artPx,
-    figureH,
-    liftPx: figureH / FIGURE_M,
   };
 }
 
-/** The court x at the middle of the window: on the ball, pushed toward the hoop it attacks, kept on the floor. */
-export function cameraTarget(l: HoopsLayout, ballX: number, dir: 1 | -1): number {
-  const c = HOOPS.court;
-  if (!l.pans) return c.length / 2 + l.headroomM / 2;
-  const half = l.windowM / 2;
-  const lo = half - MARGIN_M;
-  const hi = c.length + MARGIN_M + l.headroomM - half;
-  // Lead the ball: with it at the top of the key, the attacked baseline sits at the window's edge.
-  return Math.max(lo, Math.min(hi, ballX + dir * (half - HOOPS.spots.pg.depth)));
+// ── The camera ───────────────────────────────────────────────────────────────
+
+/** What the camera needs of a snapshot. */
+export interface Framed {
+  players: readonly { at: Point }[];
+  ballAt: Point;
+  dir: Dir;
 }
 
-/** Court metres → screen px, for a window centred on court x `centreX`. Upright, +x is up the screen. */
-export function toScreen(l: HoopsLayout, centreX: number, p: Vec): { x: number; y: number } {
-  const c = HOOPS.court;
-  const cx = l.court.x + l.court.w / 2;
-  const cy = l.court.y + l.court.h / 2;
-  if (l.orientation === 'portrait') return { x: cx + (p.y - c.width / 2) * l.scale, y: cy - (p.x - centreX) * l.scale };
-  return { x: cx + (p.x - centreX) * l.scale, y: cy + (p.y - c.width / 2) * l.scale };
-}
+/** A body further than this from the attacked baseline (a trailer, a man still getting back) is not waited for, metres. */
+const UP_COURT_M = 16;
+/** The ball never comes closer to the window's edge than this share of it, or this many world px. */
+const BALL_ROOM = { share: 0.2, px: 56 } as const;
+/** Top of the hoop, metres. */
+const HOOP_TOP_M = 4.2;
+/** World px of air over a head, and of floor under a pair of feet. */
+const AIR = 6;
 
-/** toScreen without the allocation, for the per-frame draw: writes into `out`. */
-export function toScreenInto(l: HoopsLayout, centreX: number, x: number, y: number, out: { x: number; y: number }): { x: number; y: number } {
-  const c = HOOPS.court;
-  const cx = l.court.x + l.court.w / 2;
-  const cy = l.court.y + l.court.h / 2;
-  if (l.orientation === 'portrait') {
-    out.x = cx + (y - c.width / 2) * l.scale;
-    out.y = cy - (x - centreX) * l.scale;
-  } else {
-    out.x = cx + (x - centreX) * l.scale;
-    out.y = cy + (y - c.width / 2) * l.scale;
+const pt = { x: 0, y: 0 };
+const box = { x0: 0, x1: 0, y0: 0, y1: 0 };
+function take(x: number, y: number, up: number): void {
+  box.x0 = Math.min(box.x0, x - FIGURE_HALF_W);
+  box.x1 = Math.max(box.x1, x + FIGURE_HALF_W);
+  box.y0 = Math.min(box.y0, y - up);
+  box.y1 = Math.max(box.y1, y + AIR);
+}
+const within = (v: number, c: number, room: number): number => Math.max(c - room, Math.min(c + room, v));
+
+/** The world point the window wants to be centred on. */
+export function cameraTarget(l: HoopsLayout, s: Framed, out: Point = { x: 0, y: 0 }): Point {
+  const hoop = hoopAt(s.dir);
+  courtToWorld(hoop.x, hoop.y, 0, pt);
+  box.x0 = box.y0 = Infinity;
+  box.x1 = box.y1 = -Infinity;
+  take(pt.x, pt.y, HOOP_TOP_M * LIFT_PX);
+  for (const p of s.players) {
+    if (depthFrom(p.at, s.dir) > UP_COURT_M) continue;
+    courtToWorld(p.at.x, p.at.y, 0, pt);
+    take(pt.x, pt.y, FIGURE_ART_PX + AIR);
   }
+  courtToWorld(s.ballAt.x, s.ballAt.y, 0, pt);
+  take(pt.x, pt.y, FIGURE_ART_PX + AIR);
+  const { w, h } = l.view;
+  out.x = within((box.x0 + box.x1) / 2, pt.x, w / 2 - Math.min(BALL_ROOM.px, w * BALL_ROOM.share));
+  out.y = within((box.y0 + box.y1) / 2, pt.y - FIGURE_ART_PX / 2, h / 2 - Math.min(BALL_ROOM.px, h * BALL_ROOM.share));
   return out;
 }
 
-/** A CSS px position on the canvas pixel grid, so art pixels land whole. */
-export const snapPx = (l: HoopsLayout, v: number): number => Math.round(v * l.density) / l.density;
+/** How fast the window eases to its target, per second of play. */
+const PAN_RATE = 2.6;
+
+/** One frame of the pan: `dt` seconds of play closer to the target. The same path at any frame rate. */
+export function panCamera(cam: Point, target: Point, dt: number): Point {
+  const k = 1 - Math.exp(-PAN_RATE * Math.max(0, dt));
+  cam.x += (target.x - cam.x) * k;
+  cam.y += (target.y - cam.y) * k;
+  return cam;
+}
+
+/** World px → CSS px on the page, for a window centred on `cam`. */
+export function toScreen(l: HoopsLayout, cam: Point, w: Point, out: Point = { x: 0, y: 0 }): Point {
+  const x = l.court.x + l.court.w / 2 + (w.x - cam.x) * l.artPx;
+  out.y = l.court.y + l.court.h / 2 + (w.y - cam.y) * l.artPx;
+  out.x = x;
+  return out;
+}
+
+/** A world px position on the canvas pixel grid, so art pixels land whole. */
+export const snapPx = (l: HoopsLayout, v: number): number => Math.round(v * l.zoom) / l.zoom;
 
 /**
  * A height (px above its floor point) eased so it never passes `room`: untouched below
@@ -207,15 +240,26 @@ export function keepInWindow(height: number, room: number): number {
 }
 
 /** Is a screen point inside the court window (with a pad)? */
-export function inCourt(l: HoopsLayout, s: { x: number; y: number }, pad = 0): boolean {
+export function inCourt(l: HoopsLayout, s: Point, pad = 0): boolean {
   return s.x >= l.court.x - pad && s.x <= l.court.x + l.court.w + pad && s.y >= l.court.y - pad && s.y <= l.court.y + l.court.h + pad;
 }
 
-/** Keep a pop-up of `w` × `h` px centred at (x, y) inside the court window. */
-export function clampPopup(l: HoopsLayout, x: number, y: number, w: number, h: number): { x: number; y: number } {
-  const r = l.court;
+/** Keep a pop-up of `w` × `h` centred at (x, y) inside a window `r` (any units, the same for all). */
+export function clampPopup(r: Rect, x: number, y: number, w: number, h: number): Point {
   return {
     x: Math.max(r.x + w / 2, Math.min(r.x + r.w - w / 2, x)),
     y: Math.max(r.y + h / 2, Math.min(r.y + r.h - h / 2, y)),
   };
+}
+
+/**
+ * Where a pop-up of `w` × `h` centred at (x, y) goes so it does not cover `keep` (the ring, as a
+ * shot drops): over it, or under it when the window has no room above. Stays in the window `r`.
+ */
+export function popupClearOf(r: Rect, keep: Rect, x: number, y: number, w: number, h: number): Point {
+  const at = clampPopup(r, x, y, w, h);
+  if (Math.abs(at.x - keep.x - keep.w / 2) >= (w + keep.w) / 2 || at.y + h / 2 <= keep.y || at.y - h / 2 >= keep.y + keep.h) return at;
+  const over = keep.y - h / 2;
+  at.y = over - h / 2 >= r.y ? over : keep.y + keep.h + h / 2;
+  return at;
 }
