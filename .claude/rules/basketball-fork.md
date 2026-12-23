@@ -32,7 +32,7 @@ git merge nrl-sim/main
 ```
 
 Merge, never rebase. The remote is set not to fetch tags; do not push release tags
-here. Run the three checks after a merge.
+here. Do the merge on a branch, and let `fork check` and `full suite` check it on its PR.
 
 ## Building the match
 
@@ -58,7 +58,7 @@ here. Run the three checks after a merge.
   document written before the fork (`#1586`, `#1595`) is in `ch-leon/nrl-sim`.
 - The process in `AGENTS.md` holds: an issue with a "done when" line, build, an
   independent checker's verdict posted on the PR, checks green, squash-merge.
-- CI here is `.github/workflows/fork-ci.yml` (one job, `fork check`): both typechecks,
+- The quick check is `.github/workflows/fork-ci.yml` (one job, `fork check`): both typechecks,
   the production build, and the basketball, shared match code and boundary tests. The
   inherited `CI` workflow is switched off with the deploy, Pages, Android, balance and
   nightly QA workflows, in the repository's settings, not by editing their files. Do
@@ -69,7 +69,12 @@ here. Run the three checks after a merge.
 - Every merge to `main` deploys https://ch-leon.github.io/big-coach-basketball/, by
   `.github/workflows/fork-pages.yml`. It opens the match lab only, on purpose
   (`docs/basketball-deployment.md`).
-- `fork check` does not run the rugby league and club tests. Run the whole suite
-  locally (`npx vitest run`, exit 0) before merging a PR and after merging nrl-sim,
-  and say so in the PR.
+- The whole test suite runs on GitHub too: `.github/workflows/fork-full-suite.yml`, on
+  every pull request and every push to `main`. Its verdict is the job `full suite`, green
+  only when every test file passed and ran exactly once. Both `fork check` and `full
+  suite` must be green on the PR's head commit before it merges.
+- So a full local run (`npx vitest run`) is not needed before merging a PR or after
+  merging nrl-sim. While building, run the tests for what you changed. To run the whole
+  suite on a branch without a PR: `gh workflow run "Fork full suite" --ref <branch>`.
+- A slow new test file goes in a named part of that workflow, and in its `NAMED` list.
 - Push when the work is ready, not to test.
