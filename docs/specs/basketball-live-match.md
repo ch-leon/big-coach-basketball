@@ -488,6 +488,45 @@ would keep him resting, orange once it wants him off.
 The lab's art (players, ball, court, hoops, crowd and their animations), brought forward
 from M9, is described in [basketball-art.md](basketball-art.md), and so is its sound.
 
+### The scout report
+
+Before the tip the lab shows a card about the other side, from the two team sheets alone
+(`insight/scout.ts`, `view/scoutCard.ts`; [#40](https://github.com/ch-leon/big-coach-basketball/issues/40)).
+The home side is the coach's. *Tip off* or *Skip* puts it away. It says only what played
+matches bear out. `insight/scoutCheck.ts` measures that; run it again when the match's
+numbers change.
+
+Measured on 8,400 matches on each of two engines, both newer than `main`: three runs of 2,800,
+seeds 80001, 200001 and 300001 on, between even sides whose men's stats lie within 15 of the
+rating. *Believable* is `claude/hoops-believable` at `f8c0c104`. *Combined* is a local trial
+merge that is not a branch here: that work with the choices and reasons work, plus alley-oops,
+overtime and screens. ± is one standard error. A claim stays only if it is at least four of them
+from nothing on both.
+
+| It says | Compared with | Believable | Combined |
+| --- | --- | --- | --- |
+| Who scores most: the point guard | Points over his other four's average | 3.98 ± 0.03 | 2.06 ± 0.03 |
+| Who else to stay close to: best Shooting of the other guards and forwards | Points over the other two | 0.55 ± 0.03 | 0.49 ± 0.03 |
+| The biggest height gap between opposite numbers, from 6 cm | Points over his man | 0.22 ± 0.05 | 0.25 ± 0.05 |
+| … | Rebounds over his man | 0.11 ± 0.02 | 0.11 ± 0.02 |
+| Ahead in Speed by 6 or more | Drives past their man, % | 1.36 ± 0.24 | 1.29 ± 0.28 |
+| Ahead in Strength inside by 6 or more | Rebounds by the front three | 0.30 ± 0.06 | 0.25 ± 0.06 |
+
+- **All but the first are small**, and the card's words say so. The point guard is top of his
+  five, or level, in 58% of matches on Believable and 41% on Combined.
+- **The lab's own sides** differ by only 5 a stat. There (2,800 matches, seeds 200001 on) the
+  second man scored 0.14 ± 0.05 and 0.18 ± 0.05 more than the others, and the taller man 0.20 and
+  0.35 ± 0.09 more than his. A side is hardly ever 6 ahead in an area, so the card mostly says
+  there is little in it.
+- **Dropped.** Ahead in Shooting: 0.55 ± 0.31 and 0.71 ± 0.33 more jump shots made, %. Ahead in
+  Handling: 0.14 ± 0.05 and 0.13 ± 0.04 turnovers saved, one in seven matches, and less than
+  nothing in one run on each. A man who shoots 30 better than the point guard as top scorer: at
+  stats within 25 (1,400 matches) he scored 1.71 ± 0.19 and 0.17 ± 0.18 fewer. Different words
+  for tall guards and tall big men: forwards did not show it. Hoops IQ, and the deeper bench.
+- **Uneven sides** (70 against 50) show every area plainly, Shooting and Handling too, but there
+  one side is better at everything.
+- Run the check again when the match's numbers change, and drop what they no longer bear out.
+
 **The readability risk.** Ten bodies share half a court on a phone. Slice M1 exists to
 answer this before anything else is built. If it does not read, the fallbacks are a
 court drawn larger than scale, and wider spacing in the offence's shapes.
@@ -585,7 +624,10 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
   foul, foul-out; timeout, substitution; scoring run; set play; coach call; injury.
   Every shot carries its zone, where it was taken from (`at`) and whether it came on a fast break.
 - **Player of the match:** the highest game score on the winning side, where game score
-  is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers.
+  is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers. In a drawn match it
+  is the highest on either side. Level on game score: more points, then fewer missed shots
+  from the floor, then the order of the team sheets, home first. The lab's full-time card
+  shows it; blocks count once the match has them.
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
 - **Experience:** from points, assists, rebounds and player of the match.
 - **Deterministic:** a match is its seed, sheets, calls and plans.

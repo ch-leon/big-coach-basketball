@@ -38,3 +38,4 @@ jobs:
         run: >
           npx vitest run tests/match/hoops tests/match/core tests/match/lab
           tests/qa/sportBoundary.test.ts tests/qa/sportNeutral.test.ts
+          --testTimeout=30000

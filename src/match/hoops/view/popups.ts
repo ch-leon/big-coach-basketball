@@ -12,7 +12,8 @@ export interface Popup {
   big: boolean;
 }
 
-export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[]): Popup | null {
+/** `dunk`: the shot going up, or the basket, is one. What there is to say goes up in bigger letters (view/show/fx.ts). */
+export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[], dunk = false): Popup | null {
   if (e.player === undefined) return null;
   const p = players[e.player];
   if (!p) return null;
@@ -20,7 +21,7 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[]): Po
   switch (e.kind) {
     case 'shot':
       // A fouled shot's call is the whistle, over the man who fouled him.
-      if (e.fouled) return null;
+      if (e.fouled || dunk) return null;
       return { text: `${who} SHOOTS`, player: p.id, big: false };
     case 'foul':
       // A charge is called as the turnover it is.
@@ -35,6 +36,7 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[]): Po
       return { text: `${e.shots} FREE THROWS ${who}`, player: p.id, big: false };
     case 'make':
       if (e.free) return { text: `GOOD! ${e.free.n} OF ${e.free.of}`, player: p.id, big: true };
+      if (dunk && !e.fouled) return null;
       if (e.fouled) return { text: `AND ONE! ${who}`, player: p.id, big: true };
       return { text: e.points === 3 ? `THREE! ${who}` : `SCORES! ${who}`, player: p.id, big: true };
     case 'miss':

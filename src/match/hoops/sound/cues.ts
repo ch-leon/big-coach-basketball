@@ -9,7 +9,7 @@
 import { TICK_S } from '../../core/engine';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
 import { ANIM, type Moments } from '../view/anim';
-import type { HoopsAnim } from '../view/art/hooper/picture';
+import { dunking, type HoopsAnim } from '../view/art/hooper/picture';
 import type { Stage } from '../view/stage';
 
 export type SoundName = 'bounce' | 'land' | 'pass' | 'catch' | 'slap' | 'net' | 'rim' | 'board' | 'dunk' | 'squeak' | 'whistle' | 'shotBuzzer' | 'buzzer';
@@ -182,7 +182,7 @@ function eventCues(e: HoopsEvent, was: Heard, now: Heard, history: readonly Hoop
       // (Full time puts everyone in his last pose at once, so a dunk at the horn is seen on the frame before.)
       if (e.zone === 'rim') {
         const i = e.player ?? -1;
-        add(now.feet[i]?.anim === 'dunk' || was.feet[i]?.anim === 'dunk' ? 'dunk' : 'board', e.fast ? 1 : 0.7);
+        add(dunking(now.feet[i]?.anim ?? 'idle') || dunking(was.feet[i]?.anim ?? 'idle') ? 'dunk' : 'board', e.fast ? 1 : 0.7);
       }
       return add('net', e.points === 3 ? 1 : 0.85);
     case 'miss':

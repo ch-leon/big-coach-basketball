@@ -17,14 +17,15 @@ export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-
  * `by` is the defender who gets a hand to it, and `to` is where that happens. A shot's `at`
  * is where the shooter stood (its `from` is his hand): the spot its zone was read from.
  *
- * A pass that is a `lob` is caught in the air at the rim, and the man who catches it begins
- * his shot on that tick; that shot is an `oop`. `dunk` says whether a shot is one (left out,
- * the view decides).
+ * A pass that is a `lob` is caught in the air
+ * at the rim, and the man who catches it begins his shot on that tick; that shot is an
+ * `oop`. `dunk` says whether a shot is one (left out, the view decides), and `style` names
+ * the dunk (the lab's reel: view/show/styles.ts).
  */
 export type HoopsBall =
   | { kind: 'held'; by: number; dribbling: boolean }
   | { kind: 'pass'; from: Vec; to: Vec; t0: number; ticks: number; passer: number; receiver: number; fate: PassOutcome; by: number | null; setup: boolean; lob?: true }
-  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; at?: Vec; oop?: true; dunk?: boolean }
+  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; at?: Vec; oop?: true; dunk?: boolean; style?: string }
   | { kind: 'toss'; at: Vec; t0: number; ticks: number }
   | { kind: 'loose'; from: Vec; to: Vec; t0: number; ticks: number; fromLift: number; chaser: number };
 
@@ -93,10 +94,11 @@ export interface HoopsEvent {
   assist?: number;
   assistMan?: number;
   offensive?: boolean;
-  /** As on the ball (HoopsBall): a lob; and on a shot, make or miss, the finish of one, and a dunk or not. */
+  /** As on the ball (HoopsBall): a lob; and on a shot, make or miss, the finish of one, a dunk or not, and which dunk. */
   lob?: true;
   oop?: true;
   dunk?: boolean;
+  style?: string;
   /** A shot, make or miss on which the shooter was fouled: a make is an "and one", a miss is not a shot taken. */
   fouled?: boolean;
   /** A make or miss from the free-throw line (no zone): which one, of how many. */
