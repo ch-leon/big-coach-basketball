@@ -1,4 +1,7 @@
 import { halfTimeNumbers } from '../ui/matchupRead';
+import { introMs, introsOn, showHalfIntro, showMatchIntro, type IntroHandle } from '../ui/matchIntro';
+import { INTRO_MS, halfLine, matchIntroView, type IntroView } from '../ui/matchIntroView';
+import { RUN_OUT_MS } from '../match/view/runOn';
 // src/scenes/MatchScene.ts — isometric rugby-league match day (BAK-189, WU-11;
 // playback/overlay WU-12).
 //
@@ -212,6 +215,9 @@ export interface MatchArt {
   onStep(runner: Pick<Runner, 'prev' | 'cur'>): void;
 }
 
+/** A half's opening on screen: its cards, and whether they have had their time. */
+interface IntroState { half: 1 | 2; final: boolean; cards: IntroHandle | null; ready: boolean }
+
 export interface MatchSceneData {
   playerArt?: MatchArt;
   home: TeamSheet;
@@ -221,6 +227,8 @@ export interface MatchSceneData {
   weather?: WeatherKind;
   /** The match (BAK-207, coach calls #73): played on the live sim as the player watches; the result comes at full time. Absent in the match lab, which drives the sprites itself. */
   live?: LiveMatchData;
+  /** A career kick-off that gets the match intros (docs/specs/match-intros.md): not the prologue's reunion, which has its own opening. */
+  intro?: boolean;
 }
 
 /** The ball sprite + its ground shadow (shown while in the air). A kick's one trail is the kick layer's (kickLayer.ts). */
@@ -425,6 +433,8 @@ export class MatchScene extends Phaser.Scene {
     this.weather = data.live?.weather ?? data.weather;
     this.wind = windDirection(this.weather, data.live?.seed ?? 0);
     this.live = data.live;
+    this.introOn = !!data.intro && !!data.live && introsOn();
+    this.introState = null;
     this.players.home = [];
     this.players.away = [];
     this.crowdBobs = [];
@@ -474,6 +484,7 @@ export class MatchScene extends Phaser.Scene {
       return;
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
+    this.openIntro();
     if (art && fixtureArtPieces(art).every((p) => p.texKey)) {
       // All uploaded ahead: placed in a task of its own. The scene starts inside the
       // Play Week tap, and the week's tick plus the build in one task blocked a ×4
@@ -615,6 +626,7 @@ export class MatchScene extends Phaser.Scene {
   /** Start playback after the stadium and atmosphere are ready. */
   private startMatch(): void {
     if (this.live) {
+      if (this.introState) this.playback?.stageRunOn(1); // nobody out yet, behind the cards
       if (this.playback) this.playback.drawOpeningFrame();
       else this.preparePlayback();
       this.connectPlayback();
@@ -785,6 +797,7 @@ export class MatchScene extends Phaser.Scene {
     }
     this.refreshRestartKick();
     this.refreshScuffle();
+    this.refreshIntro();
 
     this.updateReadability(delta);
 
@@ -1920,6 +1933,69 @@ export class MatchScene extends Phaser.Scene {
     this.restartCard = null;
   }
 
+  // ── The intros (docs/specs/match-intros.md): the cards, then the sides run out ──
+  /** This match gets them (init). */
+  private introOn = false;
+  /** The half being opened: its cards, and whether they have had their time. Null once the sides are out. */
+  private introState: IntroState | null = null;
+
+  /** The cards go up with the scene, over whatever art is still to come; the sides wait behind them. */
+  private openIntro(): void {
+    const live = this.live;
+    const mine = live?.planSide ?? live?.coachSide;
+    if (!this.introOn || !live || !mine || live.resumeAt) return;
+    let view: IntroView;
+    try {
+      view = matchIntroView(getState(), { fixture: this.fixture, home: this.home, away: this.away, mine, weather: live.weather, knockout: !!live.knockout });
+    } catch (err) {
+      console.error('no match intro', err); // the match matters more than its opening
+      return;
+    }
+    const state: IntroState = this.introState = { half: 1, final: view.final, cards: null, ready: false };
+    state.cards = showMatchIntro(view, { home: this.home, away: this.away }, () => { state.ready = true; this.refreshIntro(); });
+    bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: introMs(view), final: view.final });
+  }
+
+  /** The half-time sheet is done with: the score and a word while the break plays out, then they run back on. */
+  private openHalfIntro(pb: LivePlayback, side: 'home' | 'away'): void {
+    if (!this.introOn || this.finished || this.introState || !pb.armRunOn()) return;
+    const state: IntroState = this.introState = { half: 2, final: false, cards: null, ready: true };
+    if (pb.getSpeed() >= 4) return; // in a hurry: straight back out
+    state.ready = false;
+    const s = pb.score;
+    const other = side === 'home' ? 'away' : 'home';
+    const mine = side === 'home' ? this.home : this.away;
+    state.cards = showHalfIntro({
+      home: shortName(this.home.name), away: shortName(this.away.name), score: s,
+      line: halfLine(s[side], s[other], halfTimeNumbers(pb.recordedEvents, mine.clubId, pb.planFor(side).attack)),
+    }, () => { state.ready = true; pb.hurryBreak(); this.refreshIntro(); });
+    bus.emit('match:intro', { half: 2, beat: 'cards', leadMs: INTRO_MS.half });
+  }
+
+  /** Out they come, once the cards have had their time and the pitch is ready. */
+  private refreshIntro(): void {
+    const intro = this.introState;
+    const pb = this.playback;
+    if (!intro?.ready || this.buildPhase !== 'ready' || !pb?.runOnStaged) return;
+    intro.cards?.close();
+    intro.cards = null;
+    intro.ready = false;
+    this.rise(1, RUN_OUT_MS);
+    bus.emit('match:intro', { half: intro.half, beat: 'run-out', final: intro.final });
+    // A tap on the pitch sends them straight to their spots.
+    const tap = (): void => pb.endRunOn();
+    pb.startRunOn(() => {
+      this.input.off('pointerup', tap);
+      this.introState = null;
+    });
+    this.input.once('pointerup', tap);
+  }
+
+  private closeIntro(): void {
+    this.introState?.cards?.close();
+    this.introState = null;
+  }
+
   // ── The plan at the breaks (N11, 3r): the half-time sheet and the Plan chip after a try ──
   private planSide: 'home' | 'away' | null = null;
   private planBtn: HTMLButtonElement | null = null;
@@ -2008,6 +2084,7 @@ export class MatchScene extends Phaser.Scene {
       },
       onDone: () => {
         this.planCard = null;
+        if (head === 'Half-time') this.openHalfIntro(pb, side);
         pb.release(true);
       },
     });
@@ -2141,6 +2218,8 @@ export class MatchScene extends Phaser.Scene {
       this.controlsEl.remove();
       this.controlsEl = null;
     }
+    this.introOn = false; // closing the half-time sheet below must not open the second half's
+    this.closeIntro();
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();

@@ -3,7 +3,7 @@ import { DEV_PROLOGUE_MODE_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys'
 import {
   LAST_SEEN_VERSION_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
   coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
-  IOS_LOOKUP_KEY, UPDATE_DISMISSED_KEY, SOUND_PREFS_KEY, BIFF_GUIDE_KEY,
+  IOS_LOOKUP_KEY, UPDATE_DISMISSED_KEY, SOUND_PREFS_KEY, BIFF_GUIDE_KEY, MATCH_INTRO_KEY,
 } from '../../src/core/storageKeys';
 import { CORRUPT_KEY, SAVE_KEY, slotKey as saveSlotKey } from '../../src/core/save';
 import { liveMatchKey as recordKey } from '../../src/systems/liveMatchRecord';
@@ -44,6 +44,7 @@ describe('frozen storage keys (#360)', () => {
     expect(IOS_LOOKUP_KEY).toBe('nrlsim.iosLookupAt');
     expect(UPDATE_DISMISSED_KEY).toBe('nrlsim.dismissedUpdate');
     expect(SOUND_PREFS_KEY).toBe('nrlsim.soundPrefs');
+    expect(MATCH_INTRO_KEY).toBe('nrlsim.matchIntro');
     expect(RECRUIT_VIEW_KEY).toBe('nrlsim.recruitView');
     expect(SQUAD_VIEW_KEY).toBe('nrlsim.squadView');
   });

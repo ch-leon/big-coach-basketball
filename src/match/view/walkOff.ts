@@ -143,12 +143,13 @@ export interface BreakMan {
   /** Walking: the field direction he is going (for his facing on screen). */
   toward?: { x: number; y: number };
 }
-export interface BreakScene { kind: 'walk-off' | 'huddle' | 'walk-on' | 'spread'; men: BreakMan[] }
+/** `run-on`: the sides running out for a half (runOn.ts), which no snapshot asks for by itself. */
+export interface BreakScene { kind: 'walk-off' | 'huddle' | 'walk-on' | 'spread' | 'run-on'; men: BreakMan[] }
 
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
 /** Has this snapshot a break picture: the whistle's phase, or the first ticks of the kick-off after one. */
-export function breakKind(s: Snapshot): BreakScene['kind'] | null {
+export function breakKind(s: Snapshot): Exclude<BreakScene['kind'], 'run-on'> | null {
   const ph = s.phase;
   if (!ph) return null;
   if (ph.kind === 'full-time') return 'walk-off';

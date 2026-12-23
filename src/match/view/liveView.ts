@@ -12,6 +12,7 @@ import { PICKUP_BALL_X } from '../../art/match/moments';
 import { pictureContext, playerPicture, strideFor, tiredLevel, type PlayerPicture } from './playerPicture';
 import { tryScene, type TryScene } from './tryMob';
 import { breakMan, breakScene } from './walkOff';
+import { runOnScene, type RunOn } from './runOn';
 import { screenFacing } from './screenFacing';
 import { advanceContactAnimation, heldUpCarrier, type ContactAnimation } from './contactAnimation';
 import { flightPlayer, passSpriteOffset } from './handling';
@@ -128,8 +129,8 @@ export class LiveView {
     return aerialBallPoint(this.s, this.screenDir, s, previous);
   }
 
-  /** `heldTicks`: ticks a break has stood still on screen (the full-time whistle, the half-time card; BreakClock), for the walk-off. */
-  draw(prev: Snapshot, cur: Snapshot, alpha: number, timeScale = 1, heldTicks = 0): void {
+  /** `heldTicks`: ticks a break has stood still on screen (the full-time whistle, the half-time card; BreakClock), for the walk-off. `run`: the sides are running out for the half (runOn.ts), the match held on its kick-off. */
+  draw(prev: Snapshot, cur: Snapshot, alpha: number, timeScale = 1, heldTicks = 0, run?: RunOn | null): void {
     const a = Math.max(0, Math.min(1, alpha));
     const points: ContactPoint[] = [];
     let placed = 0;
@@ -167,7 +168,7 @@ export class LiveView {
     const pickupSpot = pickup && world(pickup.at);
     let reachingForBall = false;
     const phaseAge = Math.max(0, drawn - (cur.phase?.since ?? drawn));
-    const brk = heldUp ? null : breakScene(cur, phaseAge + heldTicks, phaseAge);
+    const brk = run ? runOnScene(cur, run) : heldUp ? null : breakScene(cur, phaseAge + heldTicks, phaseAge);
     if (brk) ctx.walkOff = new Map();
     for (let i = 0; i < cur.players.length; i++) {
       const c = cur.players[i]!;

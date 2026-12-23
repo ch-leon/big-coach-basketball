@@ -86,6 +86,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --match-weather-only     (#1613 rain and wind, Reduce Motion on and off mid-match)
 //   npm run e2e:webkit -- --try-shot-only          (#1568 the camera on a try scorer, Play on; saves a clip)
 //   npm run e2e:webkit -- --full-time-beat-only    (#1728 the pitch before the full-time card: watched, tapped, skipped, closed)
+//   npm run e2e:webkit -- --match-intro-only       (the cards, the run-out and the second half: watched, skipped, short, reduced motion, saves a clip)
 //   npm run e2e:webkit -- --recruit-sign-bar-only (#1744, #1747 Sign whole with long player lines and a notice or the Undo up)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
@@ -112,6 +113,7 @@ import { runLabReplay } from './e2e-webkit/match/labReplay.mjs';
 import { runMatchWeather } from './e2e-webkit/match/matchWeather.mjs';
 import { runTryShot } from './e2e-webkit/match/tryShot.mjs';
 import { runFullTimeBeat } from './e2e-webkit/match/fullTimeBeat.mjs';
+import { runMatchIntro } from './e2e-webkit/match/matchIntro.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
 import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
@@ -189,6 +191,7 @@ const SECTIONS = [
   ['runMatchWeather', (b) => runMatchWeather(b)],
   ['runTryShot', (b) => runTryShot(b)],
   ['runFullTimeBeat', (b) => runFullTimeBeat(b)],
+  ['runMatchIntro', (b) => runMatchIntro(b)],
   ['runCornerScrumLab', (b) => runCornerScrumLab(b)],
   ['runTutorialWalk', async (b) => { let f = 0; for (const run of WALK_RUNS) f += await runTutorialWalk(b, run); return f; }],
   ['runRecruit', (b) => runRecruit(b)],
@@ -228,7 +231,7 @@ const SECTIONS = [
 const GROUPS = {
   match: [
     'runDecisionsTraits', 'runCardTray', 'runExpansionIntro', 'runSponsorCards', 'runPlaytest',
-    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runTryShot', 'runFullTimeBeat', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
+    'runPauseSettings', 'runScrums', 'runLabReplay', 'runMatchWeather', 'runTryShot', 'runFullTimeBeat', 'runMatchIntro', 'runCornerScrumLab', 'runTutorialWalk', 'runSquadDialog',
     'runBuildCards', 'runClubSetup', 'runCoachName', 'runCoachCalls', 'runLabsControls',
     'runPlaybook', 'runMatchPlays', 'runGrandFinalWeek',
   ],
@@ -296,6 +299,7 @@ const LAB_REPLAY_ONLY = argv.includes('--lab-replay-only');
 const MATCH_WEATHER_ONLY = argv.includes('--match-weather-only');
 const TRY_SHOT_ONLY = argv.includes('--try-shot-only');
 const FULL_TIME_BEAT_ONLY = argv.includes('--full-time-beat-only');
+const MATCH_INTRO_ONLY = argv.includes('--match-intro-only');
 const SCRUMS_ONLY = argv.includes('--scrums-only');
 const DEV_ONLY = argv.includes('--dev-settings-only');
 const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
@@ -306,7 +310,7 @@ if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY || MATCH_INTRO_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -357,6 +361,8 @@ const plan = PROLOGUE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runTryShot')
   : FULL_TIME_BEAT_ONLY
   ? SECTIONS.filter(([n]) => n === 'runFullTimeBeat')
+  : MATCH_INTRO_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runMatchIntro')
   : SCRUMS_ONLY
   ? SECTIONS.filter(([n]) => n === 'runScrums' || n === 'runCornerScrumLab')
   : DEV_ONLY

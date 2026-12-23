@@ -19,7 +19,7 @@ import {
   UNLOCK_EVENTS,
   MUSIC_CUES,
   MUSIC_DUCK,
-  walkoutFor,
+  introCue,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
@@ -543,6 +543,11 @@ describe('AudioEngine (fake context)', () => {
     const kickOff = (extra: object = {}): void => {
       bus.emit('match:started', { fixture, home: { clubId: getState().clubId }, away: { clubId: 'r1' }, live: {}, ...extra } as never);
     };
+    /** Kick-off with its run-out music on (match intros). */
+    const runOut = (): void => {
+      kickOff();
+      bus.emit('match:intro', { half: 1, beat: 'run-out' });
+    };
     const settle = async (): Promise<void> => {
       for (let i = 0; i < 5; i += 1) await Promise.resolve();
     };
@@ -578,27 +583,50 @@ describe('AudioEngine (fake context)', () => {
       expect(engine.musicCue).toBeNull();
     });
 
-    it('plays the walk-out at the coached kick-off, and gets the win cue ready', async () => {
+    it('a kick-off plays nothing by itself, and gets the second-half and win cues ready', async () => {
       kickOff();
-      expect(engine.musicCue).toBe('walkout');
-      await settle();
-      expect(fetched.some((u) => u.endsWith('audio/music/walkout.m4a'))).toBe(true);
-      expect(fetched.some((u) => u.endsWith('audio/music/win.m4a'))).toBe(true);
-      expect(music()).toHaveLength(1);
-      expect(music()[0]!.start).toHaveBeenCalled();
-    });
-
-    it('no walk-out for a resumed match, the prologue reunion, or a match the player does not coach', async () => {
-      kickOff({ live: { resumeAt: 120 } });
-      kickOff({ reunion: {} });
-      bus.emit('match:started', { fixture, home: { clubId: 'r2' }, away: { clubId: 'r1' }, live: {} } as never);
       await settle();
       expect(engine.musicCue).toBeNull();
+      expect(fetched.filter((u) => /audio\/music\/(restart|win)\.m4a$/.test(u))).toHaveLength(2);
       expect(music()).toHaveLength(0);
     });
 
+    it('lands the band on the run-out: part-way into the file for short cards, after a wait for long ones', async () => {
+      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 2600 });
+      expect(engine.musicCue).toBe('runout');
+      await settle();
+      expect(fetched.some((u) => u.endsWith('audio/music/runout.m4a'))).toBe(true);
+      const [when, offset] = music()[0]!.start.mock.calls[0]!;
+      expect(when).toBeCloseTo(0, 5);
+      expect(offset).toBeCloseTo(MUSIC_CUES.runout.hit! - 2.6, 5);
+
+      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 11300, final: true });
+      expect(engine.musicCue).toBe('walkout');
+      await settle();
+      const [late, from] = music()[1]!.start.mock.calls[0]!;
+      expect(late).toBeCloseTo(11.3 - MUSIC_CUES.walkout.hit!, 5);
+      expect(from).toBe(0);
+    });
+
+    it('cards skipped: the music jumps to the band; run out on time, it plays on', async () => {
+      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 11300 });
+      await settle();
+      bus.emit('match:intro', { half: 1, beat: 'run-out' });
+      await settle();
+      expect(music()).toHaveLength(2);
+      expect(music()[0]!.stop).toHaveBeenCalled();
+      expect(music()[1]!.start.mock.calls[0]![1]).toBeCloseTo(MUSIC_CUES.runout.hit!, 5);
+
+      bus.emit('match:intro', { half: 2, beat: 'cards', leadMs: 100 });
+      await settle();
+      bus.emit('match:intro', { half: 2, beat: 'run-out' });
+      await settle();
+      expect(engine.musicCue).toBe('restart');
+      expect(music()).toHaveLength(3);
+    });
+
     it('a win at full time cuts the walk-out and plays the anthem in place of the synth sting', async () => {
-      kickOff();
+      runOut();
       await settle();
       const walkout = music()[0]!;
       const sfx = vi.spyOn(engine, 'playSfx');
@@ -644,7 +672,7 @@ describe('AudioEngine (fake context)', () => {
 
     it('plays nothing while muted, and ducks under commentary with the crowd', async () => {
       engine.setMuted(true);
-      kickOff();
+      runOut();
       await settle();
       expect(music()).toHaveLength(0);
       engine.setMuted(false);
@@ -656,7 +684,7 @@ describe('AudioEngine (fake context)', () => {
     });
 
     it('a parked match stops the music', async () => {
-      kickOff();
+      runOut();
       await settle();
       bus.emit('match:parked', {} as never);
       expect(music()[0]!.stop).toHaveBeenCalled();
@@ -664,13 +692,12 @@ describe('AudioEngine (fake context)', () => {
     });
   });
 
-  it('walkoutFor: only the coached club\'s fresh kick-off', () => {
-    expect(walkoutFor(true, { live: {} })).toBe(true);
-    expect(walkoutFor(false, { live: {} })).toBe(false);
-    expect(walkoutFor(true, { live: { resumeAt: 40 } })).toBe(false);
-    expect(walkoutFor(true, { live: {}, reunion: {} })).toBe(false);
+  it('introCue: Scrum Call, with the anthem kept for the finals', () => {
+    expect(introCue({ half: 1 })).toBe('runout');
+    expect(introCue({ half: 1, final: true })).toBe('walkout');
+    expect(introCue({ half: 2 })).toBe('restart');
     expect(MUSIC_CUES.premiership.rank).toBeGreaterThan(MUSIC_CUES.win.rank);
-    expect(MUSIC_CUES.win.rank).toBeGreaterThan(MUSIC_CUES.walkout.rank);
+    for (const cue of ['walkout', 'runout', 'restart'] as const) expect(MUSIC_CUES.win.rank).toBeGreaterThan(MUSIC_CUES[cue].rank);
   });
 
   it('dispose closes the context and unsubscribes handlers', async () => {

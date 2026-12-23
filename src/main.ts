@@ -448,7 +448,7 @@ async function boot(): Promise<void> {
     g.scene.stop('IndividualChallenge');
     const play = () => {
       g.scene.stop('Grounds');
-      g.scene.start('Match', { home, away, fixture, live, ...(playerArt ? { playerArt } : {}) });
+      g.scene.start('Match', { home, away, fixture, live, intro: !reunion, ...(playerArt ? { playerArt } : {}) });
     };
     if (reunion) {
       holdClubNotices('prologue', true);

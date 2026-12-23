@@ -28,6 +28,8 @@ export const IOS_LOOKUP_KEY = 'nrlsim.iosLookupAt';
 export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
 /** The last mute and volume the game used, for the title song before a career loads (#977). */
 export const SOUND_PREFS_KEY = 'nrlsim.soundPrefs';
+/** 'on' shows the match intros in a browser driven by automation, which goes without them otherwise (matchIntro.ts). */
+export const MATCH_INTRO_KEY = 'nrlsim.matchIntro';
 /** Set once a coach has read BIFF's controls on this device (#1764). Never in a career. */
 export const BIFF_GUIDE_KEY = 'nrl-sim-biff-guide-seen';
 
