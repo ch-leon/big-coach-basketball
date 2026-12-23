@@ -63,12 +63,13 @@ describe('the box score over many seeds', () => {
   });
 
   it('has ten rows a side, starters first, the minutes adding up to five men for the whole match', () => {
-    const match = 5 * HOOPS.match.quarters * HOOPS.clock.quarter;
     for (const g of games) for (const b of boxScore(g)) {
       expect(b.rows.map((r) => r.starter)).toEqual([...Array(5).fill(true), ...Array(5).fill(false)]);
       for (const r of b.rows) expect([0, BOX_HEADS.length]).toContain(r.cells.length);
+      const extra = g.snap.periods.home.length - HOOPS.match.quarters;
+      const match = 5 * (HOOPS.match.quarters * HOOPS.clock.quarter + extra * HOOPS.clock.overtime);
       const played = g.snap.men.filter((m) => m.side === b.side).reduce((a, m) => a + m.played, 0);
-      expect(Math.abs(played - match)).toBeLessThanOrEqual(5 * HOOPS.match.quarters * TICK_S + 1e-6);
+      expect(Math.abs(played - match)).toBeLessThanOrEqual(5 * g.snap.periods.home.length * TICK_S + 1e-6);
     }
   });
 

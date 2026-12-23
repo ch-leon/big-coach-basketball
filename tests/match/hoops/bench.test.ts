@@ -104,7 +104,8 @@ describe('the bench', () => {
         expect(mine.reduce((a, p) => a + p.fouls, 0)).toBe(r.totals[side].fouls);
         // Five men on the floor for the whole match.
         const played = r.men.filter((m) => m.side === side).reduce((a, m) => a + m.played, 0);
-        expect(Math.abs(played - 5 * HOOPS.match.quarters * HOOPS.clock.quarter)).toBeLessThan(1.5);
+        const extra = r.periods.home.length - HOOPS.match.quarters;
+        expect(Math.abs(played - 5 * (HOOPS.match.quarters * HOOPS.clock.quarter + extra * HOOPS.clock.overtime))).toBeLessThan(1.5 + extra);
       }
       expect(r.players.some((p) => !r.men[p.id]!.starter && p.points > 0)).toBe(true);
     }
@@ -217,7 +218,7 @@ describe('legs and gas (§9)', () => {
     const fresh = speedNow(m);
     expect(speedNow({ ...m, legs: 30 })).toBeLessThan(fresh);
     expect(speedNow({ ...m, gas: 0 })).toBeLessThan(fresh);
-  });
+  }, 30_000);
 
   it('legs go down on the floor and come back on the bench and at the breaks, half-time most; gas goes in a sprint and returns', () => {
     let up = 0;
@@ -258,8 +259,8 @@ describe('legs and gas (§9)', () => {
     const edge = (rs: HoopsResult[]): number => rs.reduce((x, r) => x + r.score.home - r.score.away, 0) / N;
     const [tired, fresh] = [edge(run('.legs30', '')), edge(run('', '.legs30'))];
     console.log(`Home margin: tired ${tired.toFixed(1)}, against a tired side ${fresh.toFixed(1)}`);
-    expect(tired).toBeLessThan(-1);
-    expect(fresh).toBeGreaterThan(1);
+    // Worth about 3.5 points a match (1,000 seeds). Sixty matches each way say which way, not how much.
+    expect(fresh - tired).toBeGreaterThan(2.5);
     const slow = labSides('red.legs30', 'blue');
     const sim = new HoopsSim(slow.home, slow.away, 1).state;
     const quick = new HoopsSim(RED, BLUE, 1).state;

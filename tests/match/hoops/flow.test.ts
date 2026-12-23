@@ -90,6 +90,8 @@ describe('the flow of a small match', () => {
     const none = matchFlow(match('| | |'));
     expect(none).toMatchObject({ quarters: 4, points: [], biggestRun: null });
     expect(flowFacts(none, names)[0]).toEqual(['Biggest run', 'none']);
+    // Past the fourth quarter it is overtime.
+    expect(flowFacts(matchFlow(match('h2||| | a3')), names)[1]).toEqual(['Last lead change', 'OT, Blue 3–2']);
   });
 });
 

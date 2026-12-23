@@ -12,6 +12,15 @@ export function makeClocks(): Clocks {
   return { quarter: 1, quarters: Math.round(HOOPS.match.quarters), game: ticks(c.quarter), running: false, shot: ticks(c.shot), shotRunning: false };
 }
 
+/** Is the last quarter, or an overtime, being played? */
+export const lastPeriod = (c: { quarter: number; quarters: number }): boolean => c.quarter >= c.quarters;
+
+/** How long period `quarter` is, ticks. */
+export const periodTicks = (c: { quarters: number }, quarter: number): number => ticks(quarter > c.quarters ? HOOPS.clock.overtime : HOOPS.clock.quarter);
+
+/** `Q3`, `OT`, `OT2`. */
+export const periodName = (c: { quarters: number }, quarter: number): string => (quarter <= c.quarters ? `Q${quarter}` : quarter === c.quarters + 1 ? 'OT' : `OT${quarter - c.quarters}`);
+
 /** One tick off each clock that is running. Which buzzer went, if one did: the quarter's comes first. */
 export function runClocks(st: HoopsState): 'quarter' | 'shot' | null {
   const c = st.clock;
@@ -66,7 +75,7 @@ export function goAgain(st: HoopsState): void {
 /** A made basket: the clock runs on, except late in the last quarter. */
 export function afterMake(st: HoopsState): void {
   const c = st.clock;
-  if (c.quarter >= c.quarters && c.game <= ticks(HOOPS.clock.stopLast)) c.running = false;
+  if (lastPeriod(c) && c.game <= ticks(HOOPS.clock.stopLast)) c.running = false;
 }
 
 /** The quarter's time is up (a shot may still be in the air). */

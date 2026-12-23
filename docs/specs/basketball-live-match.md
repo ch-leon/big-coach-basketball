@@ -237,6 +237,11 @@ Passing from 60 adds or takes 0.2. A pass that fails is deflected to a loose bal
 intercepted (35%) or thrown away (15%). A basket within two seconds of the catch and no
 more than one dribble credits an assist.
 
+**The alley-oop (added).** With a man cutting to the rim, or a runner on a break, and nobody waiting
+there, the passer may throw it up at the hoop instead. Tall men and good finishers are thrown it most.
+It goes over the defence but is harder to complete (−8), and the man who catches it is already on his
+way up: he shoots on that tick, +8, and it can still be fouled or blocked. Target: 1 to 2 made a match.
+
 ### 5.4 The screen
 
 A screener sets; the ball-handler's defender does one of four things, chosen by the
@@ -254,6 +259,9 @@ moves up to 15 points from that choice to fighting over. A Zone does not chase o
 screens: it holds its shape and gives up the shot from the top, so it makes no choice
 here. A Press fights over 40%, hedges 40%, switches 10% and goes under 10%.
 
+**Built, for Man.** A big man comes up to screen for the handler, once a set at most, and then rolls to
+the rim. A switch lasts until the ball changes hands. The Zone and Press rows come with the presets (§6.2).
+
 ### 5.5 The post-up
 
 Post against Interior defence.
@@ -265,6 +273,9 @@ Post against Interior defence.
 | Gives it back out; the possession resets | 10% |
 | Is fouled | 12% |
 | Loses the ball | 8% |
+
+**Built.** Anyone with the ball between the rim and 5.5 m may post up, keener the better he matches up:
+a guard left on a big man by a switch is posted. A better post man shoots more, and loses it less.
 
 ### 5.6 The rebound
 
@@ -321,6 +332,23 @@ within one score, Hoops IQ adjusts it (0.2 points for each point from 60).
 A steal or a long rebound with numbers (two on one, three on two) gives a rim attempt
 with the contest reduced or gone. Who gets back is decided by the defence's plan and the
 legs of the nearest two.
+
+### 5.10 Playing the clock
+
+Both sides know the time and the score. This is the default play until a coach's call
+([§8](#8-coach-calls)) says otherwise.
+
+- **Last shot.** With one possession left in a quarter the offence holds the ball and plays with five
+  seconds to go. At the end of the match a side three or more behind does not wait.
+- **A lead.** Ahead in the last 45 seconds, it runs the shot clock down before it plays. Once the shot
+  clock outlasts the match it does not shoot.
+- **Behind.** It brings the ball up faster and takes the first good shot; three or more behind in the
+  last 30 seconds, it hunts a three.
+- **Foul to stop the clock.** Up to eight behind, with too little time to get the ball back by
+  waiting, the man on the ball fouls. He does not if it would be his last.
+
+**Overtime (built).** Level after four quarters, they play 1:00 periods until one ends with a side ahead.
+The side that opened Q1 opens the first. Team fouls carry over from the second half.
 
 ## 6. Tactics
 
@@ -555,6 +583,7 @@ ties. They move with O1.
 | Offensive rebounds, share of misses | 22–30% |
 | Made shots that were assisted | 50–65% |
 | Steals / blocks, both sides | 4–7 / 2–4 |
+| Alley-oops made, both sides | 1–2 |
 | Share of a side's rebounds, PG / SG / SF / PF / C | 5–12 / 6–14 / 13–22 / 20–30 / 30–45% |
 | Fouls, both sides | 9–14 |
 | A player fouls out | Fewer than 0.15 a match |

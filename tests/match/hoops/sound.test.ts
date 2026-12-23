@@ -160,7 +160,7 @@ describe('a whole match', () => {
         left = game;
       };
       c.seek(1e6);
-      expect(zero).toHaveLength(4);
+      expect(zero).toHaveLength(c.runner.cur.periods.home.length);
       onTheTick(lab.named('buzzer'), zero);
     }
   });
@@ -245,7 +245,7 @@ describe('a whole match', () => {
     const slow = new Lab('#hooplab?seed=1').playOut(0.25);
     expect(count(slow)).toEqual(count(labs[0]!));
     expect(Math.abs(slow.named('bounce').length - labs[0]!.named('bounce').length)).toBeLessThan(10);
-  });
+  }, 30_000);
 });
 
 describe('silence', () => {

@@ -22,7 +22,7 @@ export function ballPlace(ball: HoopsBall, tick: number, holderAt: (id: number) 
     }
     case 'pass': {
       const u = progress(ball, tick);
-      return { at: lerp(ball.from, ball.to, u), lift: arcLift(b.catchLift, b.catchLift, HOOPS.pass.arc, u) };
+      return { at: lerp(ball.from, ball.to, u), lift: ball.lob ? arcLift(b.catchLift, HOOPS.court.rimHeight, HOOPS.lob.arc, u) : arcLift(b.catchLift, b.catchLift, HOOPS.pass.arc, u) };
     }
     case 'shot': {
       const u = progress(ball, tick);

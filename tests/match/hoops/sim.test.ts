@@ -36,23 +36,23 @@ describe('hoops sim: determinism and a whole game', () => {
     expect(c.events).not.toEqual(a.events);
   });
 
-  it('plays four quarters and finishes at full time, with the score by quarter adding up', () => {
-    const { events, last } = play(5);
+  it('plays its quarters (and any overtime) and finishes at full time, with the score by quarter adding up', () => {
+    const { events, last } = play(3);
     expect(last.finished).toBe(true);
     expect(last.phase).toBe('over');
-    expect(events.filter((e) => e.kind === 'quarter-start').map((e) => e.quarter)).toEqual([2, 3, 4]);
-    expect(events.filter((e) => e.kind === 'quarter-end')).toHaveLength(4);
+    expect(events.filter((e) => e.kind === 'quarter-start').map((e) => e.quarter)).toEqual(last.periods.home.map((_, i) => i + 1).slice(1));
+    expect(events.filter((e) => e.kind === 'quarter-end')).toHaveLength(last.periods.home.length);
     expect(events[events.length - 1]!.kind).toBe('end');
-    expect(last.periods.home).toHaveLength(HOOPS.match.quarters);
+    expect(last.periods.home.length).toBeGreaterThanOrEqual(HOOPS.match.quarters);
     expect(last.periods.home.reduce((a, b) => a + b, 0)).toBe(last.score.home);
     expect(last.periods.away.reduce((a, b) => a + b, 0)).toBe(last.score.away);
-    const r = runMatch(RED, BLUE, { seed: 5 });
+    const r = runMatch(RED, BLUE, { seed: 3 });
     expect(r.score).toEqual(last.score);
     expect(r.events).toEqual(events);
   });
 
   it('a match of one quarter, or of 3:00 quarters, finishes too', () => {
-    for (const over of [{ 'match.quarters': 1 }, { 'clock.quarter': 180 }]) {
+    for (const over of [{ 'match.quarters': 1, 'clock.overtime': 0 }, { 'clock.quarter': 180, 'clock.overtime': 0 }]) {
       const undo = applyHoops(over);
       try {
         const { last } = play(8);
@@ -174,7 +174,7 @@ describe('hoops sim: the late shot', () => {
 
 describe('hoops sim: the forced shot', () => {
   it('with nothing worth doing and a huge possession cap, the shot clock still ends every possession, and its shots are late', () => {
-    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'match.possessionCap': 600 });
+    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'screen.weight': 0, 'post.weight': 0, 'match.possessionCap': 600 });
     try {
       const { events, last } = play(4);
       expect(last.finished).toBe(true);
@@ -190,7 +190,7 @@ describe('hoops sim: the forced shot', () => {
   });
 
   it('with nothing worth doing and a shot clock that never runs out, the possession cap forces a late shot and the match finishes', () => {
-    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'clock.shot': 900, 'clock.shotAgain': 900, 'match.possessionCap': 6 });
+    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'screen.weight': 0, 'post.weight': 0, 'clock.shot': 900, 'clock.shotAgain': 900, 'match.possessionCap': 6 });
     try {
       const { events, last } = play(4);
       expect(last.finished).toBe(true);

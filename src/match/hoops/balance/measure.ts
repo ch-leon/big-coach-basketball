@@ -5,7 +5,7 @@
 import type { SweepPlan, Cell } from '../../balance/sweep';
 import { expandVariants } from '../../balance/sweep';
 import { delta, MIN_SEEDS_TO_FLAG, stat, type Stat } from '../../balance/stats';
-import { applyHoops, checkHoops } from '../knobs';
+import { applyHoops, checkHoops, HOOPS } from '../knobs';
 import { runMatch, type HoopsResult } from '../runMatch';
 import { labSides, POSITIONS, type Position } from '../sheets';
 import { shooting, THREES, type TeamTotals } from '../totals';
@@ -65,6 +65,8 @@ export const MEASURES: readonly Measure[] = [
   { key: 'tov', label: 'Turnovers, % of possessions', band: [12, 16], of: (r) => share(r, (t) => t.turnovers, (t) => t.possessions) },
   { key: 'steals', label: 'Steals, both sides', band: [4, 7], of: (r) => ({ n: both(r, (t) => t.steals), per: 1 }) },
   { key: 'blocks', label: 'Blocks, both sides', band: [2, 4], of: (r) => ({ n: both(r, (t) => t.blocks), per: 1 }) },
+  { key: 'lobs', label: 'Lobs thrown, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lobs), per: 1 }) },
+  { key: 'oops', label: 'Alley-oops, both sides', band: [1, 2], of: (r) => ({ n: both(r, (t) => t.oops), per: 1 }) },
   { key: 'badPass', label: 'Lost on a pass, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lost['bad-pass']), per: 1 }) },
   { key: 'stripped', label: 'Stripped, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.lost.stripped), per: 1 }) },
   { key: 'passes', label: 'Passes, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.passes), per: 1 }) },
@@ -75,6 +77,8 @@ export const MEASURES: readonly Measure[] = [
   ...POSITIONS.map((pos, slot): Measure => ({ key: `reb-${pos}`, label: `Rebounds by the ${pos}s, %`, band: REB_BANDS[pos], of: (r) => ({ n: 100 * sum(r.players.filter((p) => p.id % 5 === slot).map((p) => p.rebounds)), per: sum(r.players.map((p) => p.rebounds)) }) })),
   { key: 'assisted', label: 'Makes assisted, %', band: [50, 65], of: (r) => share(r, (t) => t.assists, (t) => shooting(t).made) },
   { key: 'breaks', label: 'Points from fast breaks, %', band: [10, 18], of: (r) => share(r, (t) => t.breakPoints, (t) => t.points) },
+  { key: 'screens', label: 'Screens, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.screens), per: 1 }) },
+  { key: 'posts', label: 'Post-ups, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.posts), per: 1 }) },
   { key: 'drives', label: 'Drives, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.drives), per: 1 }) },
   { key: 'fouls', label: 'Fouls, both sides', band: [9, 14], of: (r) => ({ n: both(r, (t) => t.fouls), per: 1 }) },
   ...(['shooting', 'drive', 'reach', 'rebound', 'charge'] as const).map(
@@ -94,7 +98,7 @@ export const MEASURES: readonly Measure[] = [
   { key: 'homeEdge', label: 'Home margin, points', band: null, of: (r) => ({ n: r.score.home - r.score.away, per: 1 }) },
   { key: 'gap', label: 'Final margin, average, points', band: null, of: (r) => ({ n: Math.abs(r.score.home - r.score.away), per: 1 }) },
   { key: 'close', label: 'Margin of 5 or fewer, % of matches', band: [45, 55], of: (r) => ({ n: Math.abs(r.score.home - r.score.away) <= 5 ? 100 : 0, per: 1 }) },
-  { key: 'level', label: 'Level at full time, % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away ? 100 : 0, per: 1 }) },
+  { key: 'level', label: 'Level after four quarters (overtime), % of matches', band: [4, 7], of: (r) => ({ n: r.score.home === r.score.away || r.periods.home.length > HOOPS.match.quarters ? 100 : 0, per: 1 }) },
   { key: 'decided', label: 'Home wins, % of matches not level', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: r.score.home === r.score.away ? 0 : 1 }) },
   { key: 'home', label: 'Home wins, % of matches', band: null, of: (r) => ({ n: r.score.home > r.score.away ? 100 : 0, per: 1 }) },
   { key: 'real', label: 'Seconds to watch, stoppages in', band: null, of: (r) => ({ n: r.ticks / 20, per: 1 }) },

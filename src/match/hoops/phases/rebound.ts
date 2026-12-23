@@ -88,7 +88,7 @@ export function stepRebound(st: HoopsState): void {
   if (ph.kind !== 'rebound' || b.kind !== 'loose') return;
   const r = HOOPS.rebound;
   const m = HOOPS.move;
-  const winner = st.players[ph.winner]!;
+  let winner = st.players[ph.winner]!;
   // The bigs keep crashing, the guards hold back, the defence keeps its men behind it.
   for (const p of offenceOf(st)) {
     if (p.slot === PF || p.slot === C) send(p, toward(b.to, p.body.pos, r.boxOut), m.crash, 'crash');
@@ -97,8 +97,14 @@ export function stepRebound(st: HoopsState): void {
   for (const d of defenceOf(st)) send(d, boxOutSpot(st, d), m.guard, 'box-out');
   send(winner, b.to, m.crash, 'chase');
   const landed = st.tick >= b.t0 + b.ticks;
-  const reached = dist(winner.body.pos, b.to) <= r.reach;
-  if (!(landed && reached) && st.tick - ph.start < ticks(r.caromTime + r.gatherBy)) return;
+  if (!landed) return;
+  if (dist(winner.body.pos, b.to) > r.reach) {
+    // Too long getting there: a team-mate who is there takes it.
+    const since = st.tick - b.t0 - b.ticks;
+    const mate = nearest(sideOf(st, winner.side), b.to)!;
+    if (since < ticks(r.gatherBy) || (mate.d > r.reach && since < ticks(r.giveUp))) return;
+    winner = mate.p;
+  }
   giveBall(st, winner);
   const fouler = ph.fouled ? nearest(sideOf(st, otherSide(winner.side)), winner.body.pos)!.p : null;
   if (ph.offensive) {

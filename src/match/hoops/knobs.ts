@@ -30,6 +30,8 @@ export const HOOPS = {
     stopLast: 60,
     /** The break between quarters, on no clock. */
     interval: 3,
+    /** A level match plays periods of this long, s, until one ends with somebody ahead. 0: it stays level. */
+    overtime: 60,
   },
   /** The tip-off (§2). The jump is each centre's Rebounding and height. */
   tip: {
@@ -266,6 +268,8 @@ export const HOOPS = {
   subs: { fromHalf: 2.4, apart: 1.1, out: 0.7, reach: 0.8, by: 6 },
   /** The drive (§5.2). Outcome shares, %. */
   drive: {
+    /** No drive with less than this on the clock, s: it takes that long to come to anything. */
+    leaves: 2.2,
     blowBy: 22,
     contained: 53,
     pullUp: 10,
@@ -335,6 +339,30 @@ export const HOOPS = {
     touchTo: 0.85,
     /** … and a thrown-away one flies at most this far past its man. */
     overthrow: 6,
+  },
+  /**
+   * The alley-oop (§5.3): a pass thrown up at the rim for a man on his way in, who finishes it in the
+   * air. Thrown instead of a plain pass this often, %, when he can meet it within `within` m of the hoop,
+   * at least `from` m from the passer, with nobody waiting within `room` m of there; more for a taller man and a better
+   * finisher, and less for a poorer passer.
+   */
+  lob: {
+    chance: 75,
+    perCm: 0.8,
+    perFinish: 1,
+    perPassing: 1,
+    within: 1.5,
+    from: 3,
+    room: 1,
+    /** He can be there in time at this share of his top speed. */
+    pace: 0.75,
+    /** It goes over the defence, so nobody jumps it, but it is harder to throw: this much off its completion, %. */
+    penalty: 8,
+    /** Its speed over the floor, m/s, and its arc, m. */
+    speed: 8,
+    arc: 1.4,
+    /** He is above everyone when he catches it: this much on the make %. */
+    finish: 8,
   },
   /** Steals (§5.7): reaching on the ball and jumping a passing lane. */
   steal: {
@@ -409,9 +437,11 @@ export const HOOPS = {
     caromMax: 5,
     caromSpread: 50,
     caromTime: 0.7,
-    /** The winner gathers within this reach, or after `gatherBy` seconds at most. */
+    /** The winner gathers within this reach. If he has not got there `gatherBy` seconds after it lands, a team-mate who has takes it. */
     reach: 1,
     gatherBy: 1.5,
+    /** Nobody of his side there after this long, s: the nearest of them has it anyway. */
+    giveUp: 4.5,
     /** A defender boxing out stands this far from his man, toward the hoop. */
     boxOut: 0.7,
     /** Crashers head for a point this far from the hoop, on their own side of it. */
@@ -428,22 +458,113 @@ export const HOOPS = {
     shoot: 1,
     pass: 1,
     drive: 0.93,
+    /** The point guard looks for the others first: his own shots (not at the rim) and drives are times this. */
+    lead: 0.5,
     /** Passes the offence wants before a shot; below it shooting is scaled by `early`. */
     passesWanted: 2,
     early: 0.35,
     /** A shot's appeal grows with expected points to this power … */
     evPower: 3,
     /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
-    rim: 1.7,
-    short: 0.5,
-    mid: 0.45,
-    three: 0.42,
+    rim: 1.75,
+    short: 0.44,
+    mid: 0.42,
+    three: 0.48,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
     /** With this long or less on the shot clock (or in the quarter), he shoots. */
     forceAt: 1.4,
     /** Set down with nothing on, he looks again after this. */
     again: 0.3,
+  },
+  /** Playing the clock (§5.10), seconds and points. */
+  endgame: {
+    /** With no more on the game clock than the shot clock and this, the last shot is theirs, and they hold it … */
+    spare: 2,
+    /** … until this long is left, unless they are more than this far behind in the last quarter. */
+    lastShot: 5,
+    holdBehind: 2,
+    /** Ahead in the last this-many seconds of the match they run the shot clock down to `leadShot`. */
+    leadFrom: 45,
+    leadShot: 6,
+    /** Holding it, he looks up this often. */
+    look: 1,
+    /** Behind in the last this-many seconds they take the first good shot, and bring it up at this pace. */
+    hurryFrom: 45,
+    hurryPace: 0.9,
+    /** Three or more behind in the last this-many seconds, the taste for a three, and for anything else, is times this. */
+    threeFrom: 30,
+    three: 3,
+    two: 0.35,
+    /** Behind by no more than `foulBehind` in the last this-many seconds, the defence fouls, if waiting would leave it less than `foulSpare` after the shot clock. */
+    foulFrom: 24,
+    foulBehind: 8,
+    foulSpare: 4,
+    /** He has to be this close, m, and the man to have had the ball this long, s. */
+    foulM: 1.6,
+    foulAfter: 0.5,
+  },
+  /**
+   * The screen (§5.4): a big man sets one on the ball handler's man, who fights over it, goes under it,
+   * switches with the screener's man, or has him step out at the ball (hedge). Then the screener rolls to the rim.
+   */
+  screen: {
+    /** How often the handler calls for one, as a weight beside his other choices; once a set, from at least `from` m out. */
+    weight: 0.7,
+    from: 5,
+    /** Places from this one up (0 is the point guard) set them: the two big men. */
+    bigs: 3,
+    /** He needs this much shot clock left after the longest it can take, s; and looks this long after using it, s. */
+    leaves: 2,
+    look: 0.45,
+    /** The screener stands this far from the man he screens, and is set when he is within `near` of there, or after `by` s. */
+    stand: 0.9,
+    near: 0.7,
+    by: 1.8,
+    pace: 0.9,
+    /** What the defence does, shares of 100. */
+    over: 50,
+    under: 20,
+    switch: 20,
+    hedge: 10,
+    /** Going under a shooter of this Shooting (as played) or more is the mistake: each point of the defender's Hoops IQ over 60 (as played) moves this much of that share to going over, up to `iqMax`. */
+    shooter: 61.5,
+    perIq: 1,
+    iqMax: 15,
+    /** Over: he is a step behind, worth this many points to the drive. */
+    overDrive: 12,
+    /** Under: he comes back up from this far off, this long later, s. */
+    underM: 2.8,
+    underFor: 0.7,
+    /** Hedge: the screener's man is out of the play this long, s, and this near the ball, m. */
+    hedgeFor: 0.9,
+    hedgeM: 1.6,
+    /** Otherwise the roller is ahead of his man this often, %. */
+    rollOpen: 25,
+  },
+  /**
+   * The post-up (§5.5): a man with his back to the basket within `from` m of it, Post against Interior
+   * defence. The outcomes are shares of 100.
+   */
+  post: {
+    weight: 0.5,
+    from: 5.5,
+    /** Each point of Post (and height) over the defender's Interior defence adds this share to his appetite for it, %. */
+    perPoint: 3,
+    shoots: 45,
+    passes: 25,
+    resets: 10,
+    fouled: 12,
+    loses: 8,
+    /** Each point of his edge moves this much from giving it back and losing it to shooting. */
+    edge: 0.7,
+    /** The shot is this much better, %, and he backs his man down for this long, s, and this far, m. */
+    bonus: 6,
+    time: 1,
+    step: 1,
+    pace: 0.35,
+    /** He needs this much clock left after it, s. */
+    leaves: 1,
   },
   /** The basket cut: off the ball, a man runs to the rim and is hit if he is open (§4). */
   cut: {

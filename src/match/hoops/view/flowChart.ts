@@ -3,14 +3,19 @@
 // shaded and the last lead change ringed. What it says and where each thing goes are pure;
 // only `draw` touches the page.
 import { el } from '../../../ui/dom';
+import { periodName } from '../clock';
 import type { Side } from '../court';
 import { ahead, matchFlow, type FlowPoint, type MatchFlow } from '../flow';
+import { HOOPS } from '../knobs';
 import type { CardTab, Room } from './cardTab';
 import { SIDE_CSS } from './scoreboard';
 
 // ── The words ────────────────────────────────────────────────────────────────
 
 type Names = Readonly<Record<Side, string>>;
+
+/** `Q3`, or `OT` past the last quarter. */
+const period = (n: number): string => periodName(HOOPS.match, n);
 
 /** `Red 24–23`: the side ahead first, or `24–24, level`. */
 export function standing(p: FlowPoint, names: Names): string {
@@ -23,11 +28,11 @@ export function standing(p: FlowPoint, names: Names): string {
 export function flowFacts(f: MatchFlow, names: Names): [string, string][] {
   const run = f.biggestRun;
   const turn = f.leadChanges[f.leadChanges.length - 1];
-  const spell = (r: NonNullable<typeof run>): string => (r.from.quarter === r.to.quarter ? `Q${r.from.quarter}` : `Q${r.from.quarter} to Q${r.to.quarter}`);
+  const spell = (r: NonNullable<typeof run>): string => (r.from.quarter === r.to.quarter ? period(r.from.quarter) : `${period(r.from.quarter)} to ${period(r.to.quarter)}`);
   const lead = (k: Side): string => `${names[k]} ${Math.abs(f.biggestLead[k]?.lead ?? 0)}`;
   return [
     ['Biggest run', run ? `${names[run.side]}, ${run.points} in a row, ${spell(run)}` : 'none'],
-    ['Last lead change', turn ? `Q${turn.quarter}, ${standing(turn, names)}` : 'none'],
+    ['Last lead change', turn ? `${period(turn.quarter)}, ${standing(turn, names)}` : 'none'],
     ['Lead changes', `${f.leadChanges.length}, and level ${f.level.length} ${f.level.length === 1 ? 'time' : 'times'}`],
     ['Biggest lead', `${lead('home')}, ${lead('away')}`],
   ];
@@ -114,7 +119,7 @@ function draw(f: MatchFlow, names: Names, room: Room): HTMLElement {
   }
   for (let q = 0; q < f.quarters; q++) {
     if (q) root.append(svg('line', { class: 'hf-quarter', x1: p.x(q), x2: p.x(q), y1: TOP, y2: foot }));
-    root.append(svg('text', { x: p.x(q + 0.5), y: p.h - 3, 'text-anchor': 'middle' }, `Q${q + 1}`));
+    root.append(svg('text', { x: p.x(q + 0.5), y: p.h - 3, 'text-anchor': 'middle' }, period(q + 1)));
   }
   // The same shape twice, each showing only its own side of the line.
   const line = leadPath(f, p);
@@ -139,7 +144,7 @@ function draw(f: MatchFlow, names: Names, room: Room): HTMLElement {
     const s = scoreAt(f, at);
     for (const k of ['x1', 'x2']) hair.setAttribute(k, String(p.x(at)));
     hair.setAttribute('visibility', 'visible');
-    reading.replaceChildren(`Q${Math.min(f.quarters, Math.floor(at) + 1)}: ${s ? standing(s, names) : '0–0, level'}`);
+    reading.replaceChildren(`${period(Math.min(f.quarters, Math.floor(at) + 1))}: ${s ? standing(s, names) : '0–0, level'}`);
   };
   const done = (): void => {
     hair.setAttribute('visibility', 'hidden');

@@ -15,6 +15,9 @@ export interface TeamTotals {
   late: number;
   passes: number;
   assists: number;
+  /** Passes thrown up at the rim, and the baskets that came of them (alley-oops). */
+  lobs: number;
+  oops: number;
   offReb: number;
   defReb: number;
   steals: number;
@@ -31,6 +34,8 @@ export interface TeamTotals {
   /** Baskets made while fouled. */
   andOnes: number;
   drives: number;
+  screens: number;
+  posts: number;
   breaks: number;
   breakPoints: number;
 }
@@ -65,6 +70,8 @@ const empty = (): TeamTotals => ({
   late: 0,
   passes: 0,
   assists: 0,
+  lobs: 0,
+  oops: 0,
   offReb: 0,
   defReb: 0,
   steals: 0,
@@ -74,11 +81,13 @@ const empty = (): TeamTotals => ({
   fouls: 0,
   fouledOut: 0,
   subs: 0,
-  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0 },
+  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0, late: 0, post: 0 },
   freeMade: 0,
   freeTaken: 0,
   andOnes: 0,
   drives: 0,
+  screens: 0,
+  posts: 0,
   breaks: 0,
   breakPoints: 0,
 });
@@ -122,6 +131,7 @@ export function teamTotals(events: readonly HoopsEvent[]): Record<Side, TeamTota
           t.andOnes++;
         }
         if (e.assist !== undefined) t.assists++;
+        if (e.oop) t.oops++;
         if (e.fast) t.breakPoints += e.points!;
         break;
       case 'rebound':
@@ -140,9 +150,16 @@ export function teamTotals(events: readonly HoopsEvent[]): Record<Side, TeamTota
         break;
       case 'pass':
         t.passes++;
+        if (e.lob) t.lobs++;
         break;
       case 'drive':
         t.drives++;
+        break;
+      case 'screen':
+        t.screens++;
+        break;
+      case 'post':
+        t.posts++;
         break;
       case 'fast-break':
         t.breaks++;

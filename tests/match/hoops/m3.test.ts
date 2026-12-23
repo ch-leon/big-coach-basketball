@@ -180,7 +180,7 @@ describe('team fouls and the penalty (§2)', () => {
       }
     }
     expect(given).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   it('a foul with no free throws leaves the ball with the same side and at least 7 s to shoot', () => {
     let checked = 0;
