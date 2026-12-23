@@ -186,9 +186,6 @@ export const perimeterDefence = (s: HoopsStats): number => (s.speed + s.iq) / 2;
 export const interiorDefence = (s: HoopsStats): number => (s.strength + s.iq) / 2;
 export const reboundingRating = (s: HoopsStats): number => (s.strength + s.iq) / 2;
 
-/** Stat points a height edge is worth: each 5 cm is `height.pointsPer5cm`. */
-export const heightPoints = (cm: number): number => (cm / 5) * HOOPS.height.pointsPer5cm;
-
 /** Top speed for a Speed stat, m/s. */
 export function topSpeed(speedStat: number): number {
   const m = HOOPS.move;

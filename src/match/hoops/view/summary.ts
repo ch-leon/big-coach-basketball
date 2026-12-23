@@ -44,6 +44,7 @@ export function summaryModel(s: HoopsSnapshot, events: readonly HoopsEvent[]): S
       row('Rebounds (off.)', (x) => `${x.offReb + x.defReb} (${x.offReb})`),
       row('Assists', (x) => x.assists),
       row('Steals', (x) => x.steals),
+      row('Blocks', (x) => x.blocks),
       row('Turnovers', (x) => x.turnovers),
       row('Fouls', (x) => x.fouls),
       ['Most fouls', most('home'), most('away')],
