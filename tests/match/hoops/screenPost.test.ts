@@ -67,6 +67,8 @@ describe('in the match', () => {
   it('a big man sets the screen for the man with the ball, one a set; a switch swaps two men until the ball changes hands', () => {
     let screens = 0;
     let switches = 0;
+    // Counted, not expected one by one: over a million of them take half a minute on a slow machine.
+    const wrong: string[] = [];
     for (let seed = 1; seed <= 12; seed++) {
       const sim = new HoopsSim(home, away, seed);
       let swapped = -1;
@@ -85,11 +87,13 @@ describe('in the match', () => {
           swapped = possession;
         }
         // Matched up both ways round, whoever has whom.
-        for (const p of st.players) expect(markOf(st, markOf(st, p)).id).toBe(p.id);
-        if (st.possession !== swapped) expect(st.swap).toBeNull();
-        else if (st.swap) expect(markOf(st, st.players[st.offence === 'home' ? st.swap[0] : 5 + st.swap[0]]!).slot).toBe(st.swap[1]);
+        for (const p of st.players) if (markOf(st, markOf(st, p)).id !== p.id) wrong.push(`seed ${seed} t${st.tick}: ${p.id} is not matched both ways`);
+        if (st.possession !== swapped) {
+          if (st.swap) wrong.push(`seed ${seed} t${st.tick}: still switched`);
+        } else if (st.swap && markOf(st, st.players[st.offence === 'home' ? st.swap[0] : 5 + st.swap[0]]!).slot !== st.swap[1]) wrong.push(`seed ${seed} t${st.tick}: not the man he switched on to`);
       }
     }
+    expect(wrong).toEqual([]);
     expect(screens).toBeGreaterThan(60);
     expect(switches).toBeGreaterThan(5);
   }, 30_000);
