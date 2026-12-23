@@ -154,7 +154,7 @@ a real coach would: who has hurt him tonight, the score and the clock.
 |---|---|---|
 | **Stay home** | Screen shares as normal | A good screen |
 | **Switch everything** | Switch 70, over 20, under 5, hedge 5 | A screener guarded by a slow or short man |
-| **Send two** | The defender whose man shoots worst joins the ball. The shooter is under a tight contest and `pass.pressurePenalty` (5) | The man left open. A smart shooter finds him |
+| **Send two** | The defender whose man shoots worst joins the ball. The shooter is under a tight contest and `pass.pressurePenalty` (2, so most of the risk to the shooter is the tight contest) | The man left open. A smart shooter finds him |
 | **Take the three away** (only when ahead by exactly three) | Over 75, under 0; helpers stay on shooters, so `drive.helpBase` drops to 20 *(start)* | A quick two at the rim |
 
 **How he picks** *(start)*: weights of 50 for Stay home, 25 for Switch and 25 for Send two. If
@@ -268,7 +268,7 @@ finish twice; a match where it was never used matches the one before it was buil
 ## 11. What other games do
 
 - **NBA 2K26** lets you [set favourite plays before the match and call one on the ball](https://www.magicgameworld.com/?p=128660);
-  its guide lists stopping a run, resting players and advancing the ball as reasons for a late
+  its guide lists stopping a run, resting players and advancing the ball as reasons for a
   timeout. That is picking from a list, fast, with a controller in hand.
 - **Hoop Land** has a [timeout button](https://www.operationsports.com/hoop-land-adds-new-features-improvements-for-season-and-career-modes/).
   No source was found for drawing or calling plays in one.

@@ -121,7 +121,7 @@ doubles that reason. Reuse the event cards already written for unhappy players
 - [Football Manager](https://www.videogamer.com/guides/football-manager-2024-fm24-how-to-change-playing-time)
   sets agreed playing time in the contract. Players
   [complain](https://realsport101.com/article/football-manager-2022-promises-reworked-opinion-guide)
-  that its promises are vague and pile up. So: one promise a player, one number, always visible.
+  that its promises are vague. So: one promise a player, one number, always visible.
 
 **Needs from the code.** `promise` on the signed deal; minutes from the box score
 (`HoopsResult.men[].played` exists in `runMatch.ts`), kept for the last five matches a player;
