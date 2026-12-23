@@ -1,0 +1,295 @@
+// tests/match/hoops/highlights.test.ts — the match in a minute and a half: which moments
+// are picked, how long they take, and that cutting between them changes nothing about
+// the match, sounds nothing that was skipped and pops nothing up from it.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { clipAt, cutFrom, joinClips, pickMoments, REEL, reelSeconds, runsOf, type Clip } from '../../../src/match/hoops/highlights/moments';
+import type { MatchRecord } from '../../../src/match/hoops/highlights/record';
+import { Watch } from '../../../src/match/hoops/highlights/watch';
+import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
+import type { Side } from '../../../src/match/hoops/court';
+import type { HoopsEvent } from '../../../src/match/hoops/snapshot';
+import { SoundBooth } from '../../../src/match/hoops/sound/booth';
+import type { Speaker } from '../../../src/match/hoops/sound/player';
+import { readMoments } from '../../../src/match/hoops/view/anim';
+import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
+import { Stage } from '../../../src/match/hoops/view/stage';
+
+const lab = (seed: number): HoopLabController => new HoopLabController(parseHoopLabHash(`#hooplab?seed=${seed}`));
+
+/** A made-up match: four quarters of 2400 ticks with the clock always running, and only the events given. */
+const QUARTER = 2400;
+function match(...events: (Partial<HoopsEvent> & Pick<HoopsEvent, 'tick' | 'kind' | 'side'>)[]): MatchRecord {
+  const score: Record<Side, number> = { home: 0, away: 0 };
+  const all: HoopsEvent[] = [...events, { tick: QUARTER * 4, kind: 'end' as const, side: 'home' as const }].map((e) => ({ text: '', ...e }));
+  const marks = all.map((e) => {
+    if (e.kind === 'make') score[e.side] += e.points!;
+    const quarter = Math.min(4, Math.floor(e.tick / QUARTER) + 1);
+    return { tick: e.tick, quarter, game: (quarter * QUARTER - e.tick) / 20, score: { ...score } };
+  });
+  return { events: all, marks, quarters: 4, ticks: QUARTER * 4, pos: Array.from({ length: 20 }, (_, i) => (['PG', 'SG', 'SF', 'PF', 'C'] as const)[i % 5]!) };
+}
+const ball = (tick: number, side: Side) => ({ tick, kind: 'possession' as const, side });
+const make = (tick: number, side: Side, more: Partial<HoopsEvent> = {}) => ({ tick, kind: 'make' as const, side, points: 2 as const, zone: 'mid' as const, man: 0, ...more });
+/** The clip that shows a tick. */
+const at = (clips: readonly Clip[], tick: number): Clip | undefined => clips.find((c) => c.from <= tick && tick <= c.to);
+
+describe('picking the moments', () => {
+  it('names what made each basket worth it', () => {
+    const reel = pickMoments(match(
+      ball(100, 'home'), make(300, 'home', { points: 3 }),
+      ball(700, 'away'), make(900, 'away', { zone: 'rim', man: 4 }),
+      ball(1300, 'away'), make(1500, 'away', { fouled: true }),
+      { tick: 1900, kind: 'steal', side: 'home' }, ball(1900, 'home'), make(1960, 'home', { fast: true, zone: 'rim' }),
+      ball(5000, 'away'), make(5200, 'away'),
+    ));
+    expect(at(reel, 300)!.why).toEqual(['three']);
+    expect(at(reel, 900)!.why).toEqual(['dunk']);
+    expect(at(reel, 1500)!.why).toEqual(['lead', 'and-one']);
+    expect(at(reel, 1960)!.why).toEqual(['lead', 'steal', 'dunk', 'fast-break']);
+    expect(at(reel, 5200)!.why).toEqual(['lead', 'last-basket']);
+    expect(reel.slice(-1)[0]!.why).toEqual(['full-time']);
+  });
+
+  it('shows a basket from its possession, five and a half seconds at most, and a steal from just before it', () => {
+    const reel = pickMoments(match(
+      ball(200, 'home'), make(400, 'home'),
+      ball(1000, 'away'), make(1060, 'away'),
+      { tick: 1900, kind: 'steal', side: 'home' }, ball(1900, 'home'), make(2040, 'home'),
+    ));
+    expect(at(reel, 400)!.from).toBe(400 - REEL.lead * 20);
+    expect(at(reel, 1060)!.from).toBe(1000);
+    expect(at(reel, 1900)!.from).toBe(1900 - REEL.turn * 20);
+    expect(at(reel, 2040)).toBe(at(reel, 1900));
+    for (const t of [400, 1060, 2040]) expect(at(reel, t)!.to).toBe(t + REEL.after * 20);
+  });
+
+  it('finds a run of eight without reply, free throws counted, and shows the basket that capped it', () => {
+    const events = match(make(300, 'home'), make(700, 'home', { points: 3 }), make(1100, 'home', { points: 1, free: { n: 1, of: 1 } }), make(1500, 'home'), make(1900, 'away'), make(2100, 'home'));
+    const { inRun, top } = runsOf(events.events);
+    expect([...inRun]).toEqual([300, 700, 1500]);
+    expect([...top]).toEqual([1500]);
+    expect(at(pickMoments(events), 1500)!.why).toContain('run');
+    expect(runsOf(match(make(300, 'home'), make(700, 'home', { points: 3 }), make(900, 'away')).events).top.size).toBe(0);
+  });
+
+  it('shows the plays of a close last minute, and leaves a settled one alone', () => {
+    const late = 4 * QUARTER;
+    const finish = [make(late - 900, 'away', { points: 1, free: { n: 1, of: 2 } }), { tick: late - 600, kind: 'steal' as const, side: 'home' as const }, { tick: late - 200, kind: 'miss' as const, side: 'away' as const, zone: 'three' as const }];
+    const close = pickMoments(match(make(300, 'home'), ...finish));
+    for (const e of finish) expect(at(close, e.tick)?.why, String(e.tick)).toContain('closing');
+    const settled = pickMoments(match(...[300, 500, 700, 900].map((t) => make(t, 'home')), ...finish));
+    for (const e of finish) expect(at(settled, e.tick), String(e.tick)).toBeUndefined();
+  });
+
+  it('joins clips that nearly touch, in order, and changes none it was given', () => {
+    const clips: Clip[] = [{ from: 500, to: 600, why: ['three'] }, { from: 100, to: 200, why: ['dunk'] }, { from: 220, to: 300, why: ['dunk', 'lead'] }];
+    expect(joinClips(clips)).toEqual([{ from: 100, to: 300, why: ['dunk', 'lead'] }, { from: 500, to: 600, why: ['three'] }]);
+    expect(clips[1]!.to).toBe(200);
+  });
+
+  it('cuts only from outside a clip, and not to one about to start', () => {
+    const clips: Clip[] = [{ from: 100, to: 200, why: [] }, { from: 500, to: 600, why: [] }];
+    expect([0, 70, 150, 200, 599, 600].map((t) => cutFrom(clips, t))).toEqual([100, null, null, 500, null, null]);
+    expect([0, 100, 499, 500].map((t) => clipAt(clips, t))).toEqual([0, 1, 1, 2]);
+  });
+});
+
+describe('real matches', () => {
+  it('take 75 to 120 seconds, in order, with the last basket and full time in every one', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const m = lab(seed).record();
+      const reel = pickMoments(m);
+      expect(reelSeconds(reel), `seed ${seed}`).toBeGreaterThan(75);
+      expect(reelSeconds(reel), `seed ${seed}`).toBeLessThan(120);
+      reel.forEach((c, i) => {
+        expect(c.to).toBeGreaterThan(c.from);
+        if (i) expect(c.from - reel[i - 1]!.to).toBeGreaterThan(REEL.join * 20);
+      });
+      const last = m.events.filter((e) => e.kind === 'make' && !e.free).slice(-1)[0]!;
+      expect(at(reel, last.tick)!.why).toContain('last-basket');
+      expect(reel.slice(-1)[0]!.to).toBe(m.ticks);
+      expect(new Set(reel.map((c) => m.marks.filter((k) => k.tick <= c.to).slice(-1)[0]!.quarter)).size).toBe(4);
+      expect(pickMoments(m)).toEqual(reel);
+    }
+  }, 20_000);
+});
+
+/** The lab without its browser, run as boot.ts and the scene run them, with the way of watching on top. */
+class Room {
+  readonly ctrl: HoopLabController;
+  readonly watch = new Watch(() => void this.cuts.push(this.ctrl.tick));
+  readonly cuts: number[] = [];
+  /** Ticks of the events handed to the pop-ups. */
+  readonly popped: number[] = [];
+  /** Every sound and crowd level, by the frame it came on. */
+  readonly heard: { frame: number; tick: number; what: string }[] = [];
+  readonly crowd: { frame: number; level: number }[] = [];
+  /** Frames on which everything was stopped. */
+  readonly hushed = new Set<number>();
+  /** The first frame drawn after each cut. */
+  readonly after: number[] = [];
+  n = 0;
+  private last = -1;
+  private readonly stage: Stage;
+  private readonly booth: SoundBooth;
+
+  constructor(seed: number) {
+    this.ctrl = lab(seed);
+    const { runner } = this.ctrl;
+    this.stage = new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(runner.cur.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+    const speaker: Speaker = {
+      play: (cue) => void this.heard.push({ frame: this.n, tick: runner.tick, what: cue.name }),
+      crowd: (level) => void this.crowd.push({ frame: this.n, level }),
+      hush: () => void this.hushed.add(this.n),
+    };
+    this.booth = new SoundBooth(speaker);
+    runner.onEvents = (events) => this.popped.push(...events.map((e) => e.tick));
+    this.watch.open(this.ctrl);
+  }
+
+  frame(): void {
+    const r = this.ctrl.runner;
+    this.n++;
+    const dt = 1 / 60;
+    r.update(dt * 1000);
+    const jumped = this.last < 0 || r.cur.tick < this.last || r.cur.tick - this.last > 12;
+    this.last = r.cur.tick;
+    readMoments(r.history, r.cur.tick, this.stage.moments);
+    this.stage.update(r.prev, r.cur, r.alpha, r.playing ? dt * r.speed : 0, jumped);
+    this.booth.frame(r, this.stage, dt);
+    const cuts = this.cuts.length;
+    this.watch.frame();
+    if (this.cuts.length > cuts) this.after.push(this.n + 1);
+  }
+
+  playOut(): this {
+    while (!this.ctrl.runner.finished) this.frame();
+    return this;
+  }
+}
+
+describe('watching the highlights', () => {
+  let room: Room;
+  let clips: Clip[];
+  let record: MatchRecord;
+  beforeAll(() => {
+    room = new Room(4);
+    record = room.ctrl.record();
+    clips = pickMoments(record);
+    room.frame();
+    room.watch.choose('highlights');
+    room.playOut();
+  });
+
+  it('plays each clip from its start, once, and takes as long as it says', () => {
+    expect(room.cuts).toEqual(clips.map((c) => c.from));
+    expect(Math.abs(room.n / 60 - reelSeconds(clips))).toBeLessThan(1);
+    expect(room.watch.progress).toBe(`${clips.length} of ${clips.length}`);
+  });
+
+  it('ends on the very match the full one is', () => {
+    const full = lab(4);
+    full.seek(Infinity);
+    expect(room.ctrl.runner.cur).toEqual(full.runner.cur);
+    expect(room.ctrl.runner.history).toEqual(full.runner.history);
+    expect(record.events).toEqual(full.runner.history);
+  });
+
+  it('has the right score wherever it cuts to', () => {
+    const other = lab(4);
+    other.runner.onStep = null;
+    const w = new Watch(() => {
+      const mark = record.marks.filter((k) => k.tick <= other.tick).slice(-1)[0]!;
+      expect(other.runner.cur.score).toEqual(mark.score);
+    });
+    w.open(other);
+    w.choose('highlights');
+    while (!other.runner.finished) {
+      other.update(50);
+      w.frame();
+    }
+    expect.assertions(clips.length);
+  });
+
+  it('pops up nothing from what it skipped', () => {
+    expect(room.popped.length).toBeGreaterThan(clips.length);
+    for (const t of room.popped) expect(clips.some((c) => t > c.from && t <= c.to + 1), String(t)).toBe(true);
+  });
+
+  it('cuts in silence: all stopped on the first frame of a clip, and nothing skipped is heard later', () => {
+    expect(room.after.length).toBeGreaterThan(5);
+    for (const f of room.after) {
+      expect(room.hushed.has(f), String(f)).toBe(true);
+      expect(room.heard.filter((h) => h.frame === f)).toEqual([]);
+      expect(room.crowd.filter((c) => c.frame === f)).toEqual([]);
+    }
+    const makes = record.events.filter((e) => e.kind === 'make' && clips.some((c) => e.tick > c.from && e.tick <= c.to));
+    expect(room.heard.filter((h) => h.what === 'net')).toHaveLength(makes.length);
+    // The horn at full time is heard, as in the full match.
+    expect(room.heard.slice(-1)[0]!.tick).toBe(record.ticks);
+  });
+});
+
+describe('choosing how to watch', () => {
+  it('goes straight to the result, which is the full match\'s, without a sound or a pop-up', () => {
+    const room = new Room(7);
+    room.frame();
+    room.watch.choose('result');
+    room.frame();
+    room.frame();
+    expect(room.ctrl.runner.finished).toBe(true);
+    expect(room.popped).toEqual([]);
+    expect(room.heard).toEqual([]);
+    expect(room.crowd).toEqual([]);
+    const full = lab(7);
+    full.seek(Infinity);
+    expect(room.ctrl.runner.cur).toEqual(full.runner.cur);
+    // Wound back and played, it is watched in full.
+    room.ctrl.seek(100);
+    room.ctrl.play();
+    room.frame();
+    expect(room.watch.mode).toBe('full');
+    expect(room.ctrl.tick).toBeLessThan(110);
+  });
+
+  it('starts again from the tip when the match is over, and carries on from where it is when it isn\'t', () => {
+    const c = lab(4);
+    const w = new Watch();
+    w.open(c);
+    c.seek(6000);
+    w.choose('highlights');
+    expect(c.tick).toBeGreaterThanOrEqual(6000);
+    expect(c.runner.playing).toBe(true);
+    w.choose('result');
+    w.choose('full');
+    expect([c.tick, c.runner.playing, w.mode, w.progress]).toEqual([0, true, 'full', '']);
+  });
+
+  it('keeps its pause, a scrub and the speed: only play cuts', () => {
+    const c = lab(4);
+    const w = new Watch();
+    w.open(c);
+    c.setSpeed(2);
+    w.choose('highlights');
+    c.seek(5);
+    w.frame();
+    expect(c.tick).toBe(5);
+    c.play();
+    w.frame();
+    expect(c.tick).toBe(pickMoments(c.record())[0]!.from);
+    expect([c.runner.speed, c.runner.playing]).toEqual([2, true]);
+  });
+
+  it('carries over to the next match, but a Flag\'s moment is shown as it was', () => {
+    const w = new Watch();
+    w.open(lab(4));
+    expect(w.mode).toBe('full');
+    w.choose('highlights');
+    const next = lab(5);
+    w.open(next);
+    expect([w.mode, next.runner.playing, next.tick]).toEqual(['highlights', true, pickMoments(next.record())[0]!.from]);
+    const flagged = new HoopLabController(parseHoopLabHash('#hooplab?seed=4&tick=700'));
+    w.open(flagged);
+    expect([w.mode, flagged.tick, flagged.runner.playing]).toEqual(['full', 700, false]);
+  });
+});

@@ -7,12 +7,15 @@ import { RUN_SPEEDS, TICK_S } from '../../core/engine';
 import { clockText } from '../view/scoreboard';
 import { HOOPS } from '../knobs';
 import { flagParams, type HoopLabController, type HoopLabParams } from './controller';
+import { WatchBar } from '../highlights/bar';
+import type { Watch } from '../highlights/watch';
 import type { HoopsLayout } from '../view/layout';
 
 export interface HoopLabPanelHooks {
   restart(params: HoopLabParams): void;
   notify(text: string): void;
   sound: { readonly muted: boolean; toggle(): void; hush(): void };
+  watch: Watch;
 }
 
 const STYLE_ID = 'hoops-lab-styles';
@@ -28,6 +31,7 @@ export class HoopLabPanel {
   private readonly scrub: HTMLInputElement;
   private readonly speedBtns: HTMLButtonElement[];
   private readonly hint: HTMLElement;
+  private readonly watchBar: WatchBar;
   private scrubbing = false;
   private lastLen = -1;
   private lastTick = -1;
@@ -103,6 +107,7 @@ export class HoopLabPanel {
       'div',
       { class: 'hl-panel' },
       this.feed,
+      (this.watchBar = new WatchBar(hooks.watch)).root,
       el('div', { class: 'hl-row' }, this.playBtn, step, again, ...this.speedBtns),
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
       el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
@@ -128,6 +133,7 @@ export class HoopLabPanel {
   /** Refresh readouts (every frame). Returns the runner it shows, for the scoreboard beside it. */
   sync(): HoopLabController['runner'] {
     const r = this.ctrl.runner;
+    this.watchBar.sync();
     const label = r.playing ? '❚❚' : '▶';
     if (this.playBtn.textContent !== label) this.playBtn.textContent = label;
     for (const b of this.speedBtns) b.toggleAttribute('data-active', Number(b.getAttribute('data-speed')) === r.speed);

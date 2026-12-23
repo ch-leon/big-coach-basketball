@@ -4,7 +4,7 @@
 is shown) and §15's slice M9 (art and sound). This page says what the lab's art is, where
 it lives and how it is drawn. It is brought forward from M9 so the match is watched with
 real bodies, not discs; M9's sign-off (Leon watching a full match) still decides it.
-Its [sound](#sound) is at the end.
+Its [highlights](#highlights) and [sound](#sound) are at the end.
 
 The art is under `src/match/hoops/view/` (Stage 1 of the fork: no existing art file
 is touched), painted in code into pixel buffers, as the rest of the game's art is
@@ -154,6 +154,39 @@ player's head, clear of the ring (`popupClearOf`), and stay inside the court win
 The panel's buttons are at least 40 px (36 px on its side), the play, step, restart and
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
+
+## Highlights
+
+Built for [#35](https://github.com/ch-leon/big-coach-basketball/issues/35), under
+`src/match/hoops/highlights/`. The panel offers **Full match**, **Highlights** (about a
+minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.test.ts`.
+
+| File | What it does |
+| --- | --- |
+| `record.ts` | Plays the same seed to the end out of sight and keeps its events, with the clock and score at each |
+| `moments.ts` | Picks the clips from that record: a pure function. Its numbers are `REEL` and `WORTH`; none is a match knob |
+| `watch.ts` | The way of watching: when to cut, and running the match ahead to the next clip |
+| `bar.ts` | The panel's row of buttons; the Highlights one counts the clips while they play |
+| `measure.ts` | How long the reels take, over many seeds |
+
+- **What is picked.** Full time and the last basket from open play always; then, when the
+  last minute starts with the sides within six points, its baskets, free throws, steals
+  and late misses that mattered; then the best basket of each quarter; then the best of
+  the rest until the reel is full (97 seconds). A basket is worth more for capping a run
+  of eight or more, taking the lead, drawing level, coming off a steal, a dunk, an and
+  one, a three, a fast break or beating the buzzer, and a little more each quarter.
+- **A clip** starts with the possession, 5.5 seconds before the basket at most, or just
+  before the steal, and ends 1.6 seconds after. Two that nearly touch play as one.
+- **Same match.** Every tick is still played, in order, by the same sim; between clips it
+  is run ahead unseen. So the score, fouls and legs are right at each cut, and the result
+  is the full match's.
+- **At a cut** the picture comes up from black, what was sounding stops, and nothing
+  skipped is heard or pops up.
+- **Length.** Red against Blue, seeds 1 to 200, at ×1: median 94 s, 10th percentile 91 s,
+  90th 97 s, about 12 clips; the full match's median is 593 s.
+- **Changing over.** Highlights and Full match carry on from where the match is, or from
+  the tip once it is over. The choice holds for the next match, but a link or Flag to a
+  moment opens in full.
 
 ## Sound
 
