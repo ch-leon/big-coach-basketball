@@ -5,6 +5,7 @@ import type { Vec } from '../../core/vec';
 import type { Side } from '../court';
 import { afterFoul, afterMake, resetShotClock, stopClocks, touchedIn } from '../clock';
 import { callSubs } from '../rotation';
+import { attack } from '../tactics';
 import { emit, type HoopsState } from '../state';
 import { baselineInbound, sidelineInbound } from './inbound';
 import { startBringUp } from './bringUp';
@@ -18,6 +19,9 @@ export function newPossession(st: HoopsState, side: Side): void {
   st.drove = false;
   st.fast = false;
   st.swap = null;
+  st.pressed = false;
+  st.cameUp = false;
+  st.pressAt = 0;
   resetShotClock(st);
   emit(st, 'possession', side, `${st.teams[side].name} ball`);
 }
@@ -33,7 +37,9 @@ export function afterBasket(st: HoopsState, side: Side): void {
 export function liveChange(st: HoopsState, side: Side, how: 'steal' | 'rebound' | 'long-rebound'): void {
   newPossession(st, side);
   touchedIn(st);
-  if (how === 'rebound' || !tryFastBreak(st)) startBringUp(st);
+  // Only a side that runs everything goes off a rebound that is not a long one.
+  const goes = how !== 'rebound' || (attack(st).boards > 0 && st.rng.next() * 100 < attack(st).boards);
+  if (!goes || !tryFastBreak(st)) startBringUp(st);
 }
 
 /** A foul on the defence with no free throws: the offence keeps the ball, from the side nearest `at`. */

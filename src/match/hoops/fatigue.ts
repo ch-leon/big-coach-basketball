@@ -8,6 +8,7 @@ import { speedOf } from '../core/body';
 import type { Zone } from './court';
 import { HOOPS } from './knobs';
 import { interiorDefence, perimeterDefence, topSpeed } from './sheets';
+import { cover } from './tactics';
 import { markOf, type HoopsPlayer, type HoopsState, type Man } from './state';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -64,7 +65,7 @@ export function stepFatigue(st: HoopsState): void {
       m.since++;
       const onBall = p.job === 'guard' && st.ball.kind === 'held' && markOf(st, p).id === st.ball.by;
       const crash = p.job === 'crash' || p.job === 'box-out' || p.job === 'chase';
-      const cost = l.stand + l.run * effort * effort + (onBall ? l.guardBall : 0) + (crash ? l.crash : 0);
+      const cost = l.stand + l.run * effort * effort * (p.side !== st.offence ? cover(st).legs : 1) + (onBall ? l.guardBall : 0) + (crash ? l.crash : 0);
       m.legs = Math.max(0, m.legs - cost * drainRate(m.sheet.stats.stamina) * TICK_S);
     }
     m.gas = clamp(m.gas + (effort > g.sprintAt ? -g.drain * drainRate(m.sheet.stats.stamina) : g.refill * (1 - effort)) * TICK_S, 0, 100);

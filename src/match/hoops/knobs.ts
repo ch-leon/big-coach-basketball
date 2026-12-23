@@ -505,6 +505,55 @@ export const HOOPS = {
     foulAfter: 0.5,
   },
   /**
+   * The offence's plans (§6.1). `rim` to `three`: its taste for each zone, times `decide`'s. `drive`, `post`, `screen`,
+   * `cut`: how often, times the usual. `caught`: points of % on a cutter's man losing him. `passes`: more wanted before a shot, and `early`: how readily he shoots before
+   * that, times the usual. `push`: points of % on running a break when it is on, and `boards`: how often an ordinary rebound is run
+   * too, %. `pace`: bringing it up, times the usual. `loose`: points of % on losing the dribble. `glass`: points of % on offensive rebounds.
+   */
+  offence: {
+    /** Post-ups and drives, and the ball at the rim. */
+    inside: { rim: 1.35, short: 1.3, mid: 1, three: 0.6, drive: 1.25, post: 2, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 0.92, loose: 0, glass: 3 },
+    /** The reference. */
+    balanced: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0 },
+    /** Drive and pass out for threes. */
+    perimeter: { rim: 0.9, short: 0.7, mid: 0.7, three: 1.5, drive: 1, post: 0.4, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: -2 },
+    /** Runs every rebound and shoots early. */
+    gun: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 0.6, cut: 1, caught: 0, passes: 0, early: 1.6, push: 10, boards: 60, pace: 1.25, loose: 3.5, glass: 0 },
+    /** Passes, cuts and screens until somebody is free. */
+    motion: { rim: 1, short: 1, mid: 1, three: 1, drive: 0.9, post: 1, screen: 1.3, cut: 2, caught: 30, passes: 2, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0 },
+  },
+  /**
+   * The defence's plans (§6.2). `onBall`, `offBall`, `sag`: how far off their men they stand, and how far they
+   * sag, times `defence`'s. `zone`: how far each is drawn from his man to his place in the zone, 0 to 1. `drive`: points
+   * for the man on the ball against a drive, `help`: points of % on help coming, `caught`: points of % on losing a cutter, `pass`: points of % on a pass getting there, `read`: points of % off it for each pass this trip has already had over two, `shift`: points of make % on a shot off the catch for each of those,
+   * `inside`: points of make % off a shot at the rim or from short range, `post`: points for the man guarding a post-up, `flat`: points of % on being caught
+   * up the floor by a break,
+   * `glass`: points of % on the offence's rebounds. `over` to `hedge`: shares on a screen (§5.4), and `reads`: does Hoops IQ move them. `reach`: reaching on the
+   * ball, times the usual. `pickUp`: where the ball is picked up in the back court, m, and `trap`: 1 when a second man
+   * comes at it there; `beaten`: how often they are run past at half-way, %. `legs`: what running costs, times the usual.
+   */
+  cover: {
+    /** Each has a man. */
+    man: { onBall: 1, offBall: 1, sag: 1, zone: 0, drive: 0, help: 0, caught: 0, pass: 0, read: 0, shift: 0, inside: 0, post: 0, flat: 0, glass: 0, over: 50, under: 20, switch: 20, hedge: 10, reads: 1, reach: 1, pickUp: 3, trap: 0, beaten: 0, legs: 1 },
+    /** Packs the key: two up top, three across the back. */
+    zone: { onBall: 1, offBall: 1, sag: 1, zone: 0.5, drive: 12, help: 20, caught: -15, pass: -0.5, read: 0, shift: 2, inside: 4.5, post: 25, flat: 35, glass: 1, over: 0, under: 100, switch: 0, hedge: 0, reads: 0, reach: 0.7, pickUp: 3, trap: 0, beaten: 0, legs: 0.85 },
+    /** Picks up the whole floor. */
+    press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: -2, inside: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 27, legs: 1.2 },
+  },
+  /** The zone's five places, m from the baseline and across, by position; it slides across by this share of how far the ball is from the middle. */
+  zoneSpots: {
+    pg: { depth: 5, across: -1.8 },
+    sg: { depth: 5, across: 1.8 },
+    sf: { depth: 2, across: -2.8 },
+    pf: { depth: 2, across: 2.8 },
+    c: { depth: 2.4, across: 0 },
+    slide: 0.35,
+  },
+  /** The press in the back court: a second man waits this far off the ball, m, until it is in play; the ball reached at this often, s; whoever is run past stands this long, s; and the handler's edge in Handling moves `beaten` by this much a point. */
+  /** `cover.*.read` and `cover.*.shift` count each pass of a trip after this many. */
+  coverFrom: { passes: 2 },
+  press: { wait: 2.5, every: 0.8, flat: 1.4, perPoint: 0.8 },
+  /**
    * The screen (§5.4): a big man sets one on the ball handler's man, who fights over it, goes under it,
    * switches with the screener's man, or has him step out at the ball (hedge). Then the screener rolls to the rim.
    */
@@ -522,11 +571,6 @@ export const HOOPS = {
     near: 0.7,
     by: 1.8,
     pace: 0.9,
-    /** What the defence does, shares of 100. */
-    over: 50,
-    under: 20,
-    switch: 20,
-    hedge: 10,
     /** Going under a shooter of this Shooting (as played) or more is the mistake: each point of the defender's Hoops IQ over 60 (as played) moves this much of that share to going over, up to `iqMax`. */
     shooter: 61.5,
     perIq: 1,
@@ -604,8 +648,6 @@ export const HOOPS = {
     /** Off the ball, a defender sags toward the hoop by this per metre his man is from the ball, up to `sagMax`. */
     sagPerM: 0.05,
     sagMax: 0.45,
-    /** In the back court the ball handler's man picks him up this far off. */
-    pickUp: 3,
     /** Off the ball a defender is never more than this fraction of the way from his man to the hoop. */
     halfWay: 0.5,
   },

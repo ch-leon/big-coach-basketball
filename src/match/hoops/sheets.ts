@@ -2,6 +2,7 @@
 // five positions, each with the six stats, a height, a shirt number and a short name.
 // The lab makes a sheet from a team id and a rating, so two sides exist without the
 // club game. Names are invented from syllables; no real player is meant.
+import { DEFENCES, OFFENCES, type Defence, type Offence } from './tactics';
 import { makeRng, type Rng } from '../../utils/rng';
 import { HOOPS } from './knobs';
 
@@ -41,6 +42,9 @@ export interface HoopsTeamSheet {
   /** Five more, one for each position in the same order. */
   bench: HoopsPlayerSheet[];
   rotation: Rotation;
+  /** What they run (§6), at the tip. */
+  offence: Offence;
+  defence: Defence;
 }
 
 /** Height band by position, cm (§3.1): the `heights.<pos>` knobs. */
@@ -104,7 +108,7 @@ export function labTeam(id: string, rating = HOOPS.stat.baseline, name = labTeam
   });
   // The starters first: adding a bench left every lab five as it was.
   const players = five(rating, 0);
-  return { id, name, rating, players, bench: five(rating - HOOPS.sheet.benchDrop, 5), rotation: 'standard' };
+  return { id, name, rating, players, bench: five(rating - HOOPS.sheet.benchDrop, 5), rotation: 'standard', offence: 'balanced', defence: 'man' };
 }
 
 /** `red` → `Red`. */
@@ -116,6 +120,8 @@ export interface LabTeamId {
   id: string;
   rating: number;
   rotation?: Rotation;
+  offence?: Offence;
+  defence?: Defence;
   /** Every man's starting legs. */
   legs?: number;
   /** Every man this many cm taller. */
@@ -126,7 +132,7 @@ export interface LabTeamId {
 
 /**
  * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
- * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`. To measure what something is worth, every man
+ * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`; and its plans: `red.inside.zone`. To measure what something is worth, every man
  * may be taller or better at one stat: `red.tall10`, `red.handling15`. Default `stat.baseline`, Standard, fresh.
  */
 export function parseTeamId(text: string): LabTeamId {
@@ -141,6 +147,10 @@ export function parseTeamId(text: string): LabTeamId {
     const rotation = ROTATIONS.find((r) => r === o);
     const legs = /^legs(\d{1,3})$/.exec(o);
     if (rotation) out.rotation = rotation;
+    const offence = OFFENCES.find((r) => r === o);
+    if (offence) out.offence = offence;
+    const defence = DEFENCES.find((r) => r === o);
+    if (defence) out.defence = defence;
     const tall = /^tall(\d{1,2})$/.exec(o);
     if (tall) out.tall = Number(tall[1]);
     const plus = /^([a-z]+)(\d{1,2})$/.exec(o);
@@ -161,7 +171,7 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     heightCm: p.heightCm + (t.tall ?? 0),
     stats: t.plus ? { ...p.stats, [t.plus.stat]: clampStat(p.stats[t.plus.stat] + t.plus.by) } : p.stats,
   });
-  return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation };
+  return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence };
 }
 
 /**

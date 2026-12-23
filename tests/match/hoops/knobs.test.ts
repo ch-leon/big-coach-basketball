@@ -6,11 +6,23 @@ import { applyHoops, checkHoops, HOOPS, listHoops } from '../../../src/match/hoo
 
 const DOC = readFileSync(new URL('../../../docs/specs/basketball-tuning.md', import.meta.url), 'utf8');
 
+/** The plans (§6) are listed one column a plan: `offence.inside.rim` is row `rim`, column `inside`. */
+function inPlanTable(path: string, value: number): boolean {
+  const [table, plan, knob] = path.split('.');
+  const lines = DOC.split('\n');
+  const from = lines.findIndex((l) => l.startsWith(`| \`${table}.<plan>.\` |`));
+  if (from < 0) return false;
+  const cells = (l: string): string[] => l.split('|').map((c) => c.trim());
+  const col = cells(lines[from]!).indexOf(plan!);
+  const row = lines.slice(from, lines.indexOf('', from)).find((l) => l.startsWith(`| \`${knob}\` |`));
+  return col > 0 && row !== undefined && cells(row)[col] === String(value);
+}
+
 describe('hoops knobs', () => {
   it('lists every number by path, each in the tuning reference with its value', () => {
     const knobs = listHoops();
     expect(knobs.length).toBeGreaterThan(100);
-    const missing = knobs.filter((k) => !DOC.includes(`\`${k.path}\` | ${k.value} |`));
+    const missing = knobs.filter((k) => !DOC.includes(`\`${k.path}\` | ${k.value} |`) && !inPlanTable(k.path, k.value));
     expect(missing.map((k) => `${k.path} = ${k.value}`)).toEqual([]);
   });
 

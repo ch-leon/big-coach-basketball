@@ -260,7 +260,8 @@ screens: it holds its shape and gives up the shot from the top, so it makes no c
 here. A Press fights over 40%, hedges 40%, switches 10% and goes under 10%.
 
 **Built, for Man.** A big man comes up to screen for the handler, once a set at most, and then rolls to
-the rim. A switch lasts until the ball changes hands. The Zone and Press rows come with the presets (§6.2).
+the rim. A switch lasts until the ball changes hands. The Zone and Press answers above are built with
+the presets (§6.2): the `cover.zone` and `cover.press` columns of the tuning reference.
 
 ### 5.5 The post-up
 
@@ -390,6 +391,40 @@ averages above 53% across a round-robin of all fifteen.
 **Fit.** A squad built for a plan gets more from it, as now: shooters for Perimeter,
 size for Inside, handlers and legs for Run and gun and Press.
 
+**As built (M4).** A plan is a column of knobs (`offence.*` and `cover.*` in the
+[tuning reference](basketball-tuning.md)), read by the contests that already exist; Balanced and Man
+are the neutral columns, so a match without plans plays exactly as before. In a Zone the four men off
+the ball drift from their own man towards five places round the key (`zoneSpots`). A Press picks up
+the ball the length of the floor and sends a second man at it. A side's plan is set on its team sheet
+and in a lab address: `home=red.inside.zone`.
+
+Share of games won by the side with the attack, 60 v 60, 2,000 matches a cell, ±1.1. The away side
+defends with the column's plan, and the other end of the floor is Balanced against Man:
+
+| | Man | Zone | Press | Average |
+|---|---|---|---|---|
+| Inside | 50.5% | 45.6% | 47.9% | 48.0% |
+| Balanced | 49.4% | 49.8% | 47.1% | 48.8% |
+| Perimeter | 52.3% | 55.2% | 50.0% | 52.5% |
+| Run and gun | 49.9% | 52.9% | 53.6% | 52.1% |
+| Motion | 50.6% | 51.5% | 49.0% | 50.4% |
+| Average | 50.5% | 51.0% | 49.5% | |
+
+| Counter | Wanted | Swing against the same plan v Man |
+|---|---|---|
+| Inside v Zone | − | -4.9 |
+| Perimeter v Zone | + | +2.9 |
+| Run and gun v Zone | + | +3.0 |
+| Run and gun v Press | + | +3.7 |
+| Motion v Zone | + | +0.9 |
+| Motion v Press | − | -1.6 |
+| Motion v Man, against Balanced v Man | + | +1.2 |
+
+**The acceptance test is only partly met.** No plan averages above 53% and every counter has the
+wanted sign, but only Inside against a Zone is worth the 4 to 6 points asked for. The others are worth
+about 1 to 4, and all three of Motion's are within the error of nothing. Fit has not been measured, and
+nothing yet chooses a plan for a side.
+
 ### 6.3 Rotation
 
 Three presets, as now, renamed from off, standard and heavy: **Tight** (starters play
@@ -464,8 +499,8 @@ The week's fatigue from the club game feeds the starting legs exactly as it does
 its full size at none: 20% of top speed, 7 points at the rim, 12 on any other two, 18 on a three, 20
 points of Perimeter defence, two fifths of what a contest takes off a shot, and more reaches with more
 of them fouls. Low gas slows a man for the moment only. Each point of Stamina under 60 costs 1% more
-legs. A quarter break gives back 4, half-time 10. Pressing, posting up and timeouts join when M4 and
-M5 build them. The scoreboard has a bar for each man on the floor: green, yellow once the rotation
+legs. A quarter break gives back 4, half-time 10. A Press costs its men 1.2 times the legs and a
+Zone 0.85 (M4). Posting up and timeouts are still to join. The scoreboard has a bar for each man on the floor: green, yellow once the rotation
 would keep him resting, orange once it wants him off.
 
 ## 10. How it is shown

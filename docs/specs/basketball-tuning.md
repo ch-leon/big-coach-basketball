@@ -578,7 +578,6 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `defence.offBall` | 3 | Off the ball, this far off his man toward the hoop (was 1.8: inside the contest radius). |
 | `defence.sagPerM` | 0.05 | He sags toward the hoop by this fraction per metre his man is from the ball … |
 | `defence.sagMax` | 0.45 | … up to this. |
-| `defence.pickUp` | 3 | In the back court the ball handler is picked up this far off. |
 | `defence.halfWay` | 0.5 | Off the ball, never more than this fraction of the way from his man to the hoop. |
 
 ## Ball, bring-up, inbound and the start
@@ -623,6 +622,76 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `clock.interval` | 3 | The break between quarters, seconds. |
 | `clock.overtime` | 60 | A match level after its quarters plays periods of this long, s, until one ends with a side ahead. 0: it stays level. |
 
+## Tactics (§6)
+
+`src/match/hoops/tactics.ts`. A knob's full name is `offence.<plan>.<knob>` or `cover.<plan>.<knob>`.
+Balanced and Man lean on nothing.
+
+| `offence.<plan>.` | inside | balanced | perimeter | gun | motion | Effect |
+|---|---|---|---|---|---|---|
+| `rim` | 1.35 | 1 | 0.9 | 1 | 1 | Taste for a shot at the rim, times `decide.rim`. |
+| `short` | 1.3 | 1 | 0.7 | 1 | 1 | Short range. |
+| `mid` | 1 | 1 | 0.7 | 1 | 1 | Mid-range. |
+| `three` | 0.6 | 1 | 1.5 | 1 | 1 | Threes. |
+| `drive` | 1.25 | 1 | 1 | 1 | 0.9 | How often he drives, times the usual. |
+| `post` | 2 | 1 | 0.4 | 1 | 1 | Posts up, times. |
+| `screen` | 1 | 1 | 1 | 0.6 | 1.3 | Calls for a screen, times. |
+| `cut` | 1 | 1 | 1 | 1 | 2 | Somebody cuts, times. |
+| `caught` | 0 | 0 | 0 | 0 | 30 | Points of % on a cutter's man losing him. |
+| `passes` | 0 | 0 | 0 | 0 | 2 | More passes wanted before a shot. |
+| `early` | 1 | 1 | 1 | 1.6 | 1 | How readily he shoots before that many, times. |
+| `push` | 0 | 0 | 0 | 10 | 0 | Points of % on running a break that is on. |
+| `boards` | 0 | 0 | 0 | 60 | 0 | An ordinary defensive rebound is run too this often, %. |
+| `pace` | 0.92 | 1 | 1 | 1.25 | 1 | Pace bringing it up, times. |
+| `loose` | 0 | 0 | 0 | 3.5 | 0 | Points of % on losing the dribble. |
+| `glass` | 3 | 0 | -2 | 0 | 0 | Points of % on offensive rebounds. |
+
+| `cover.<plan>.` | man | zone | press | Effect |
+|---|---|---|---|---|
+| `onBall` | 1 | 1 | 0.9 | How far off the ball the man on it stands, times `defence.onBall`. |
+| `offBall` | 1 | 1 | 0.8 | How far off their men the rest stand, times. |
+| `sag` | 1 | 1 | 0.7 | How far they sag, times. |
+| `zone` | 0 | 0.5 | 0 | How far each is drawn from his man to his place in the zone (`zoneSpots`), 0 to 1. |
+| `drive` | 0 | 12 | 0 | Points for the man on the ball against a drive. |
+| `help` | 0 | 20 | 0 | Points of % on help coming. |
+| `caught` | 0 | -15 | -45 | Points of % on losing a cutter. |
+| `pass` | 0 | -0.5 | 0 | Points of % on a pass getting there. |
+| `read` | 0 | 0 | 6 | Points of % off a pass for each one the trip has already had over two. |
+| `shift` | 0 | 2 | -2 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
+| `inside` | 0 | 4.5 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
+| `post` | 0 | 25 | 0 | Points for the man guarding a post-up. |
+| `flat` | 0 | 35 | 0 | Points of % on each man being caught up the floor by a break. |
+| `glass` | 0 | 1 | 0 | Points of % on the offence's rebounds. |
+| `over` | 50 | 0 | 40 | On a screen, shares of 100: over … |
+| `under` | 20 | 100 | 10 | … under … |
+| `switch` | 20 | 0 | 10 | … switch … |
+| `hedge` | 10 | 0 | 40 | … hedge. |
+| `reads` | 1 | 0 | 1 | 1: Hoops IQ moves those shares (§5.4). |
+| `reach` | 1 | 0.7 | 1.8 | Reaching on the ball, times. |
+| `pickUp` | 3 | 3 | 1 | Where the ball is picked up in the back court, m. |
+| `trap` | 0 | 0 | 1 | 1: a second man comes at it there. |
+| `beaten` | 0 | 0 | 27 | How often they are run past at half-way, %. |
+| `legs` | 1 | 0.85 | 1.2 | What running costs the defence, times. |
+
+| Knob | Value | Effect |
+|---|---|---|
+| `zoneSpots.pg.depth` | 5 | The PG's place in the zone, m from the baseline … |
+| `zoneSpots.pg.across` | -1.8 | … and across. |
+| `zoneSpots.sg.depth` | 5 | The SG's place in the zone, m from the baseline … |
+| `zoneSpots.sg.across` | 1.8 | … and across. |
+| `zoneSpots.sf.depth` | 2 | The SF's place in the zone, m from the baseline … |
+| `zoneSpots.sf.across` | -2.8 | … and across. |
+| `zoneSpots.pf.depth` | 2 | The PF's place in the zone, m from the baseline … |
+| `zoneSpots.pf.across` | 2.8 | … and across. |
+| `zoneSpots.c.depth` | 2.4 | The C's place in the zone, m from the baseline … |
+| `zoneSpots.c.across` | 0 | … and across. |
+| `zoneSpots.slide` | 0.35 | The zone slides across by this share of how far the ball is from the middle. |
+| `coverFrom.passes` | 2 | `read` and `shift` count each pass of a trip after this many. |
+| `press.wait` | 2.5 | The second man waits this far off the ball until it is in play, m. |
+| `press.every` | 0.8 | In the back court the press reaches for the ball this often, s. |
+| `press.flat` | 1.4 | Whoever is run past stands this long, s. |
+| `press.perPoint` | 0.8 | Each point of the handler's Handling over his man's defence moves `beaten` by this, %. |
+
 ## The screen (§5.4)
 
 `src/match/hoops/phases/screen.ts`, `screenContest` in `contests.ts`. One a set at most.
@@ -638,10 +707,6 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `screen.near` | 0.7 | … is set within this of there, m … |
 | `screen.by` | 1.8 | … or after this long, s. |
 | `screen.pace` | 0.9 | His pace getting there, of his top speed. |
-| `screen.over` | 50 | The defence's choice, shares of 100: fights over it … |
-| `screen.under` | 20 | … goes under … |
-| `screen.switch` | 20 | … switches, until the ball changes hands … |
-| `screen.hedge` | 10 | … or the screener's man steps out at the ball. |
 | `screen.shooter` | 61.5 | Going under this Shooting or more is the mistake (as played, after `stat.effect`: 65 on the sheet). |
 | `screen.perIq` | 1 | Each point of the defender's Hoops IQ over 60 (as played) moves this much from under to over … |
 | `screen.iqMax` | 15 | … up to this. |
