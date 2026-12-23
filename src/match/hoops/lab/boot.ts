@@ -13,12 +13,16 @@ import { knobsText } from '../../lab/runControl';
 import { applyHoops, checkHoops } from '../knobs';
 import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsScene';
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
+import { Watch } from '../highlights/watch';
 import { FullTimeCard } from '../view/summary';
 import { Scoreboard } from '../view/scoreboard';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
 import { readMuted, writeMuted } from '../sound/mute';
 import { SoundPlayer } from '../sound/player';
+
+/** How long the picture takes to come up after a cut, ms. */
+const CUT_MS = 220;
 
 export function bootHoopLab(): void {
   ensureStyles();
@@ -49,6 +53,10 @@ export function bootHoopLab(): void {
     hush: (): void => sound.hush(),
   };
 
+  const scene = (): HoopsScene | null => (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null) ?? null;
+  // Up from black at each cut, so a jump from one end to the other reads as one.
+  const watch = new Watch(() => scene()?.cameras?.main?.fadeIn(CUT_MS));
+
   const start = (asked: HoopLabParams): void => {
     const { knobs, ...rest } = asked;
     let params = asked;
@@ -68,13 +76,14 @@ export function bootHoopLab(): void {
     }
     const ctrl = new HoopLabController(params);
     panel?.destroy();
-    const p = new HoopLabPanel(ctrl, { restart: start, notify, sound: mute });
+    const p = new HoopLabPanel(ctrl, { restart: start, notify, sound: mute, watch });
     panel = p;
     board?.destroy();
     const b = (board = new Scoreboard());
     card?.destroy();
     const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
     booth.reset();
+    watch.open(ctrl);
     history.replaceState(null, '', ctrl.address());
     const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c].forEach((x) => x.place(l)) };
     if (!game) {
@@ -93,9 +102,10 @@ export function bootHoopLab(): void {
         const r = panel?.sync();
         if (!r) return;
         // Heard from the scene's own stage, so a bounce sounds on the frame that shows it.
-        booth.frame(r, (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null)?.['stage'], delta / 1000);
+        booth.frame(r, scene()?.['stage'], delta / 1000);
         board?.sync(r.cur);
         card?.sync(r.cur, r.history);
+        watch.frame();
       });
       game.scene.add(HOOPS_SCENE_KEY, HoopsScene, true, data);
     } else {
