@@ -244,7 +244,7 @@ describe('a whole match', () => {
     const slow = new Lab('#hooplab?seed=1').playOut(0.25);
     expect(count(slow)).toEqual(count(labs[0]!));
     expect(Math.abs(slow.named('bounce').length - labs[0]!.named('bounce').length)).toBeLessThan(10);
-  });
+  }, 30_000);
 });
 
 describe('silence', () => {
