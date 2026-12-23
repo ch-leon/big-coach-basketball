@@ -413,7 +413,15 @@ export async function advanceOnce(page) {
     if (`${s.season}:${s.week}:${s.preseason}` !== b
       && document.querySelector('body:not(.nrl-match-active) [data-hud="advance"]')) return 'week';
     return null;
-  }, before, { timeout: 30000 }).then((h) => h.jsonValue());
+  }, before, { timeout: 30000 }).then((h) => h.jsonValue(), async (err) => {
+    // Say what the club was showing: "waitForFunction timed out" alone can't be traced from a CI log.
+    const seen = await page.evaluate(() => {
+      const s = window.__nrlState(), words = (sel) => [...document.querySelectorAll(sel)].map((n) => n.textContent.trim().slice(0, 120));
+      return { week: `${s.season}:${s.week}:${s.preseason}`, button: words('.nrl-dock [data-hud="advance"]')[0], off: document.querySelector('.nrl-dock [data-hud="advance"]')?.disabled,
+        match: document.body.classList.contains('nrl-match-active'), dialogs: words('.nrl-modal, [role="dialog"]'), toasts: words('.nrl-toast') };
+    }).catch((e) => e.message);
+    throw new Error(`Play Week from ${before} led nowhere in 30 s: ${JSON.stringify(seen)} (${err.message.split('\n')[0]})`);
+  });
   let next = await outcome();
   for (let i = 0; i < 4 && (next === 'events' || next === 'ask'); i++) {
     const sel = next === 'events' ? '[data-skip-events]' : '[data-ask-proceed], [data-confirm-advance]';
