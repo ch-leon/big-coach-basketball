@@ -11,8 +11,7 @@ import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
 import type { Leg } from '../../../../../labs/art/chibi/limbs';
 import { carryStride } from '../../../../../labs/art/chibi/stride';
 import { CENTRE as RUGBY_CENTRE, FOOT as RUGBY_FOOT } from '../../../../../art/prototype/player';
-import type { HoopsAnim } from '../players';
-import { FRAMES, reel, type HooperPicture, type View } from './picture';
+import { FRAMES, reel, type HooperPicture, type HoopsAnim, type View } from './picture';
 
 /** The drawing: room to stretch both arms and the ball over the biggest man's head. */
 export const WIDTH = 224;

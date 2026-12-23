@@ -9,7 +9,8 @@ Sound is not part of it yet.
 Everything is under `src/match/hoops/view/` (Stage 1 of the fork: no existing art file
 is touched), painted in code into pixel buffers, as the rest of the game's art is
 (`src/art/pixel.ts`; no image files). Tests: `tests/match/hoops/art.test.ts`,
-`tests/match/hoops/anim.test.ts` and `tests/match/hoops/hoopers.test.ts`.
+`tests/match/hoops/hoopers.test.ts`, `tests/match/hoops/anim.test.ts` and
+`tests/match/hoops/stage.test.ts`.
 
 ## How it is drawn
 
@@ -28,21 +29,19 @@ is touched), painted in code into pixel buffers, as the rest of the game's art i
   (`layout.zoom`, the camera's), images sit on the canvas pixel grid, and the game
   samples textures nearest (`pixelArt`). On a 3× iPhone the canvas runs at 1.5 and an art
   pixel is two or three canvas pixels.
-- **Painted once.** Each player's atlas is painted when the lab opens and kept across
-  restarts; the floor, the hoops and the crowd are one painting for every layout, as only
-  the camera depends on the viewport. They are repainted when a Flag's knobs change the
-  court. Every frame the scene moves, flips and re-frames images: nothing is drawn. Atlases
-  for sides no longer on the floor are let go, so restarts do not grow the texture memory.
+- **Painted once.** The floor, the hoops and the crowd are one painting for every layout, as
+  only the camera depends on the viewport. They are repainted when a Flag's knobs change the
+  court. A player's frame is painted the first time it is shown and kept across restarts, in
+  a bounded store; each player has one small texture, written only when his frame changes.
 - **Read, never written.** `anim.ts` reads the snapshot and the event history; it never
   touches the match or its dice. The same snapshot gives the same picture, after a seek
   too.
 
 ## The rugby match's players in basketball kit (`art/hooper/`)
 
-**Status, 23 December 2026: painted and tested, not yet in the lab.** Leon's call on the
-lab's first players was that they are too far from the rugby game's. These replace them
-once the isometric court is in ([#7](https://github.com/ch-leon/big-coach-basketball/issues/7));
-until then the lab still shows the players described in the next section.
+Live in the lab since 23 December 2026
+([#7](https://github.com/ch-leon/big-coach-basketball/issues/7)). Leon's call on the lab's
+first players was that they were too far from the rugby game's; these replaced them.
 
 They are drawn by the rugby match's own chibi painters (`src/labs/art/chibi/`, imported,
 never edited, so a merge from nrl-sim brings its improvements here): the same heads, faces
@@ -66,7 +65,8 @@ runner's twelve-beat stride (`carryStride`).
   mirror of the right-facing one with the number lettered backwards first.
 - **The ball is in the frame** whenever he has it, between the body and the fingers, the
   dribble's bounce included: one bounce to a stride, so hand, ball and feet keep time.
-  In the air it is the same drawing on its own (`paintBasketball`).
+  In the air it is the same drawing on its own (`paintBasketball`), turning faster loose
+  than on a pass.
 - **Cost.** About half a millisecond to paint a frame and 2.5 KB to keep it. The store
   holds 4,096 frames or 16 MB, whichever comes first.
 
@@ -74,41 +74,37 @@ To review them, run the dev server and open `/src/match/hoops/view/review.html`:
 sides, then one player doing every action in all six views. Pick the player, slow it down
 or step it. `?player=4&frame=4` opens it paused.
 
-## Players (`art/players.ts`, `art/look.ts`)
+## Who does what, and where the ball is (`anim.ts`, `stage.ts`)
 
-Chibi players, 28 art px tall standing (guards; wings one more, bigs two), in the match
-players' method: hand-authored head, singlet and shorts grids, 2 px limbs joint to joint,
-one ink outline (arms inked on their own, so an arm across the body keeps its edge).
+`pickAnim` chooses each player's action and frame from the snapshot and the moments just
+gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in it, so
+`stage.test.ts` follows the ball through a whole match.
 
-- **Kits.** Home red singlets with gold trim, away deep blue with white: apart in hue and
-  in lightness. Numbers in a 3 × 5 font on the chest and the back. White crew socks with
-  a trim hoop; sneakers white, black, fluoro or the side's colour.
-- **Looks.** Skin (five tones), hair colour, hairstyle (buzz, short, afro, flat-top, bun,
-  bald, twists), a headband sometimes, sneakers and build come from a hash of the player's
-  side, name and number (`lookFor`). Within a side no two players share a face (`teamLooks`).
-- **Facing.** By the heading as it points on screen (`headingToScreen`, then `faceToward`
-  in `anim.ts`): front, side or back, and left or right, with the rugby match's bands and
-  some hysteresis so it doesn't flicker. Home attacks toward the camera and right, away up
-  the screen and left. These sprites have two views, front (three-quarter) and back, so
-  side-on borrows the front one (`spriteView`) until there is a profile to draw.
-  Left-facing frames are mirrored with the number painted backwards first, so it reads the
-  right way round. A body faces the hoop when shooting or holding the ball, the ball when
-  defending, and where it is going otherwise.
-- **Animations** (`pickAnim`): idle, defensive stance, run, dribble, hold (triple threat),
-  pass (wind, release), jump shot (gather, release at the top, follow-through), layup
-  (gather, leap, finish), dunk (cocked, slam), rebound (up for it, secured), contest
-  (one hand up, both), steal (lunge, swipe), celebrate (arms up, fist pump). Jumps lift
-  the sprite off its shadow, which shrinks.
+- **Facing.** By the heading as it points on screen (`headingToScreen`, then `faceToward`):
+  front, side or back, and left or right, with the rugby match's bands and some hysteresis
+  so it doesn't flicker. Home attacks toward the camera and right, away up the screen and
+  left. A body faces the hoop when shooting or holding the ball, the ball when defending,
+  and where it is going otherwise.
+- **Feet.** A stride covers the ground he covers (`ANIM.strideM`), so a planted foot stays
+  put. He is always drawn on the sim's own spot, except while he dunks. A jump lifts him
+  off his shadow, which shrinks.
+- **Hand to hand.** The sim flies the ball from chest height to chest height. In the picture
+  a pass is drawn in first, then leaves the passer's fingers and ends in the catcher's
+  hands, arriving on the sim's tick. A shot leaves over the head at the top of the jump.
+- **Dunk.** A made shot at the rim by a big man, or by anyone on a break. He keeps the ball
+  all the way up and is carried to the ring, so his hand is on it when the sim scores. A
+  shot that will miss is a layup.
+- **Rebound.** A man under the miss goes up, takes it out of the air and brings it down while
+  the sim's ball is still falling to him. One further off runs to it.
+- **At a rim** the ball is drawn between the back of the ring and the front, so a make goes
+  through the net.
+- **The knobs of the picture** are `ANIM` in `anim.ts`. None of them is a match knob: nothing
+  here reaches the sim.
 
-## Ball (`art/ball.ts`)
+Still a jump cut: a player who turns round with the ball swaps hands in one frame, as the
+rugby match's ball carriers do.
 
-A lit 8 px ball with its seams, six frames of spin (faster on a loose ball than a pass).
-Dribbled, it bounces between the floor and the hand in time with the dribble frames
-(`dribbleHeight`, `dribbleFrame`); held, it sits at the chest, or over the head in a
-shooter's gather. In the air it follows the sim's flight: the pass's arc, the shot's high
-arc to the rim (eased flatter rather than leaving the top of the window), the
-drop through the net and the carom off the rim. At a rim it is drawn between the back of
-the rim and the front, so a make goes through the net. Its shadow shrinks with height.
+Shadows and the rings under the ball handler are in `art/floorMarks.ts`.
 
 ## Court and arena (`art/arena.ts`, `art/hoop.ts`, `art/crowd.ts`)
 
@@ -138,7 +134,7 @@ the rim and the front, so a make goes through the net. Its shadow shrinks with h
 fast break) it keeps the ball in, well clear of the edge. `panCamera` eases toward it, the
 same at any frame rate; a seek, a step or a restart jumps. The zoom is the largest whole
 number of canvas pixels per art pixel at which 260 × 150 world px (`SET_VIEW`, a half-court
-set) still fits: a standing player is 56 CSS px at 844 × 390. Upright the window is
+set) still fits: a standing player is about 74 CSS px at 844 × 390. Upright the window is
 capped at 350 world px high, and the panel takes the rest.
 
 ## On a phone

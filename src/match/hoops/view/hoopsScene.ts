@@ -1,14 +1,17 @@
 // src/match/hoops/view/hoopsScene.ts — the basketball lab's Phaser scene. The art is
-// pixel art painted in code (art/*): the arena, a hoop at each end, ten chibi players and
-// the ball, with the rugby match's crowd and benches round them, uploaded as textures
-// once and drawn as images. World units are art px, in layout.ts's isometric projection;
-// the camera shows the court window at a whole number of canvas px per art px and follows
-// play. Every frame the scene reads the Runner's two snapshots, asks anim.ts what each body
-// is doing, and moves, flips and re-frames the images: nothing is drawn in the loop. The scoreboard, the panel and the full-time card are DOM.
+// pixel art painted in code (art/*): the arena, a hoop at each end, ten players drawn with
+// the rugby match's chibi painters and the ball, with the rugby match's crowd and benches
+// round them. World units are art px, in layout.ts's isometric projection; the camera shows
+// the court window at a whole number of canvas px per art px and follows play. The floor,
+// hoops, crowd and ball are textures uploaded once; each player has a small canvas that
+// takes his next picture when it changes, painted the first time it is wanted and kept
+// (art/hooper/frames.ts). Every frame the scene reads the Runner's two snapshots, asks
+// stage.ts where everyone and the ball are and what they show, and puts them there. The
+// scoreboard, the panel and the full-time card are DOM.
 import Phaser from 'phaser';
 import { TICK_S } from '../../core/engine';
 import { screenDensity } from '../../../world/viewport';
-import { toTexture, type PixelBuffer } from '../../../art/pixel';
+import { PixelBuffer, toTexture } from '../../../art/pixel';
 import { buildCrowdAtlas, CROWD_VIEWS, crowdFrameName, fanSpot, type CrowdFrame, type CrowdView } from '../../../art/match/crowd';
 import { FAN_PX } from '../../../art/match/fans';
 import { fineBlitter } from '../../../scenes/fineBlitter';
@@ -16,15 +19,17 @@ import { hoopAt, type Dir } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopLabController } from '../lab/controller';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
-import { cameraTarget, courtToWorld, FIGURE_ART_PX, headingToScreen, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
+import { cameraTarget, courtToWorld, FIGURE_ART_PX, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
 import { popupFor } from './popups';
-import { crowdMood, cycleRate, dribbleHeight, emptyMoments, faceToward, lookAt, netFrame, newPick, pickAnim, readMoments, rimShake, spriteView, type AnimContext, type Facing, type Motion } from './anim';
+import { crowdMood, netFrame, readMoments, rimShake } from './anim';
+import { HOOPER_SCALE, Stage } from './stage';
 import { arenaMap, paintArena } from './art/arena';
-import { BALL_FRAMES, BALL_PX, paintBall, paintRing, paintShadow } from './art/ball';
+import { paintRing, paintShadow } from './art/floorMarks';
 import { BENCH_FRAMES, benchFrame, crowd, CROWD_HZ, fanPose, paintCourtside, standShirts, type Courtside, type Fan } from './art/crowd';
 import { paintHoop, type HoopPart } from './art/hoop';
-import { atlasKey, kitFor, teamLooks, type HoopsLook } from './art/look';
-import { ATLAS_FRAMES, cellOf, chestOf, dribbleHand, FRAME_H, FRAME_W, frameIndex, ORIGIN_X, ORIGIN_Y, paintAtlas } from './art/players';
+import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBasketball, type Hooper } from './art/hooper/body';
+import { hooperTeam } from './art/hooper/cast';
+import { HooperFrames } from './art/hooper/frames';
 
 export interface HoopsSceneData {
   controller: HoopLabController;
@@ -58,6 +63,7 @@ const SHADOW = { w: 18, h: 9 } as const;
 const RING = { w: 26, h: 13 } as const;
 
 const BALL_TEX = 'hoops-ball';
+const PLAYER_TEX = 'hoops-player-';
 const SHADOW_TEX = 'hoops-shadow';
 const RING_TEX = 'hoops-ring';
 const RING_THIN_TEX = 'hoops-ring-thin';
@@ -75,12 +81,11 @@ interface LivePopup {
 interface Body {
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
-  look: HoopsLook;
-  motion: Motion;
-  facing: Facing;
-  /** The tick (with fraction) his gather began, or NaN. */
-  gatherFrom: number;
-  frame: number;
+  /** His own small canvas, the pixels waiting to go on it, and the picture on it now. */
+  canvas: Phaser.Textures.CanvasTexture;
+  image: ImageData;
+  pixels: PixelBuffer;
+  shown: string;
 }
 
 interface HoopView {
@@ -129,7 +134,10 @@ export class HoopsScene extends Phaser.Scene {
   private fans: SeatedFan[] = [];
   private courtside: Courtside[] = [];
   private benches: { side: 'home' | 'away'; image: Phaser.GameObjects.Image }[] = [];
+  private stage!: Stage;
   private bodies: Body[] = [];
+  /** Every picture painted so far, bounded; it outlives a restart. */
+  private readonly frames = new HooperFrames();
   private ball!: Phaser.GameObjects.Image;
   private ballShadow!: Phaser.GameObjects.Image;
   private ring!: Phaser.GameObjects.Image;
@@ -147,12 +155,8 @@ export class HoopsScene extends Phaser.Scene {
   // Scratch, reused every frame.
   private readonly pt = { x: 0, y: 0 };
   private readonly ringBox = { x: 0, y: 0, w: RING_CLEAR.w, h: RING_CLEAR.h };
-  private readonly vec = { x: 0, y: 0 };
   private readonly target = { x: 0, y: 0 };
   private readonly pose: { frame: CrowdFrame; lift: number } = { frame: 0, lift: 0 };
-  private readonly moments = emptyMoments();
-  private readonly pick = newPick();
-  private readonly ctx: AnimContext = { snap: null as unknown as HoopsSnapshot, time: 0, moments: this.moments };
 
   constructor() {
     super(HOOPS_SCENE_KEY);
@@ -178,7 +182,7 @@ export class HoopsScene extends Phaser.Scene {
     this.makeHoops();
     this.makeBodies();
     this.ballShadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.ballShadow);
-    this.ball = this.add.image(0, 0, BALL_TEX, 0);
+    this.ball = this.add.image(0, 0, BALL_TEX, 0).setScale(HOOPER_SCALE);
     this.ring = this.add.image(0, 0, RING_TEX).setDepth(DEPTH.ring);
     this.boundRing = this.add.image(0, 0, RING_THIN_TEX).setDepth(DEPTH.ring).setTint(HOOPS_COLOURS.bound).setAlpha(0.75);
     this.relayout();
@@ -195,36 +199,29 @@ export class HoopsScene extends Phaser.Scene {
 
   /** The ball, shadows and rings, made once per game. */
   private makeSharedTextures(): void {
-    if (!this.textures.exists(BALL_TEX)) upload(this, BALL_TEX, paintBall(), BALL_FRAMES, BALL_PX, BALL_PX);
+    if (!this.textures.exists(BALL_TEX)) upload(this, BALL_TEX, paintBasketball(), BALL_TURNS, BALL_CELL, BALL_CELL);
     if (!this.textures.exists(SHADOW_TEX)) toTexture(this, SHADOW_TEX, paintShadow(SHADOW.w, SHADOW.h));
     if (!this.textures.exists(RING_TEX)) toTexture(this, RING_TEX, paintRing(RING.w, RING.h, 2));
     if (!this.textures.exists(RING_THIN_TEX)) toTexture(this, RING_THIN_TEX, paintRing(RING.w, RING.h, 1));
   }
 
-  /** One atlas per player (painted once per look and kept across restarts), a sprite and a shadow each. */
+  /** The ten on the floor: a sprite with a small canvas of its own, and a shadow, each. */
   private makeBodies(): void {
     const cur = this.ctrl.runner.cur;
-    const keep = new Set<string>();
+    const hoopers: Hooper[] = [];
     for (const side of ['home', 'away'] as const) {
       const five = cur.players.filter((p) => p.side === side);
-      const looks = teamLooks(five.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })));
-      five.forEach((p, k) => {
-        const look = looks[k]!;
-        const key = atlasKey(look, side, p.num);
-        keep.add(key);
-        if (!this.textures.exists(key)) {
-          upload(this, key, paintAtlas({ look, kit: kitFor(side), num: p.num }), ATLAS_FRAMES, FRAME_W, FRAME_H);
-          // Sanity: the upload's grid matches the atlas's (cellOf is the painter's own map).
-          const c = cellOf(ATLAS_FRAMES - 1);
-          if (c.x + c.w > this.textures.get(key).getSourceImage().width) throw new Error('hoops atlas grid mismatch');
-        }
-        const sprite = this.add.image(0, 0, key, 0).setOrigin(ORIGIN_X / FRAME_W, ORIGIN_Y / FRAME_H);
-        const shadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.shadow);
-        this.bodies[p.id] = { sprite, shadow, look, motion: { speed: 0, cycle: p.id * 0.29, gather: -1 }, facing: { view: side === 'home' ? 'front' : 'back', left: side === 'away' }, gatherFrom: NaN, frame: -1 };
-      });
+      hooperTeam(five.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos }))).forEach((h, k) => (hoopers[five[k]!.id] = h));
     }
-    // Atlases of players no longer on the floor (another pair of sides) are let go.
-    for (const key of this.textures.getTextureKeys()) if (key.startsWith('hoops-p-') && !keep.has(key)) this.textures.remove(key);
+    this.stage = new Stage(hoopers);
+    this.bodies = hoopers.map((_, i) => {
+      const key = PLAYER_TEX + i;
+      const canvas = (this.textures.exists(key) ? this.textures.get(key) : this.textures.createCanvas(key, FRAME_W, FRAME_H)) as Phaser.Textures.CanvasTexture;
+      const image = canvas.getContext().createImageData(FRAME_W, FRAME_H);
+      const sprite = this.add.image(0, 0, key).setOrigin(ORIGIN_X / FRAME_W, ORIGIN_Y / FRAME_H).setScale(HOOPER_SCALE);
+      const shadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.shadow);
+      return { sprite, shadow, canvas, image, pixels: new PixelBuffer(FRAME_W, FRAME_H, image.data), shown: '' };
+    });
   }
 
   /** A Flag can carry its own court (a wider arc, a deeper hoop): when the knobs have moved, what was painted to the old ones goes. */
@@ -343,10 +340,13 @@ export class HoopsScene extends Phaser.Scene {
     this.lastTick = cur.tick;
     this.placeCamera();
     const time = prev.tick + (cur.tick - prev.tick) * alpha;
-    readMoments(r.history, cur.tick, this.moments);
+    readMoments(r.history, cur.tick, this.stage.moments);
     this.drawHoops(time);
     this.drawCrowd(cur, time);
-    this.drawBodies(prev, cur, alpha, time, dt);
+    this.stage.update(prev, cur, alpha, dt, jumped);
+    this.drawBodies();
+    this.drawRings();
+    this.drawBall(dt);
     this.drawPopups(delta, prev, cur, alpha);
   }
 
@@ -362,9 +362,9 @@ export class HoopsScene extends Phaser.Scene {
 
   private drawHoops(time: number): void {
     for (const h of this.hoops) {
-      const shake = rimShake(this.moments, time, h.dir);
+      const shake = rimShake(this.stage.moments, time, h.dir);
       for (const { part, image } of h.parts) if (part.name === 'rimFront' || part.name === 'rimBack') image.setX(h.x - part.ax + shake);
-      const f = netFrame(this.moments, time, h.dir);
+      const f = netFrame(this.stage.moments, time, h.dir);
       if (f !== h.net) {
         h.net = f;
         h.front.setFrame(f);
@@ -373,7 +373,7 @@ export class HoopsScene extends Phaser.Scene {
   }
 
   private drawCrowd(cur: HoopsSnapshot, time: number): void {
-    const m = crowdMood(cur, this.moments, time);
+    const m = crowdMood(cur, this.stage.moments, time);
     for (const b of this.benches) b.image.setFrame(benchFrame(b.side, m.mood, m.beat));
     // The stands move on their own slower beat.
     const tick = Math.floor(time * TICK_S * CROWD_HZ);
@@ -389,156 +389,60 @@ export class HoopsScene extends Phaser.Scene {
     }
   }
 
-  private drawBodies(prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, time: number, dt: number): void {
+  private drawBodies(): void {
     const l = this.layout;
-    const pick = this.pick;
-    const ctx = this.ctx;
-    ctx.snap = cur;
-    ctx.time = time;
-    const span = (cur.tick - prev.tick) * TICK_S;
-    const holder = cur.ball.kind === 'held' ? cur.ball.by : -1;
-    let holderX = 0;
-    let holderY = 0;
-    let holderDepth = 0;
-    let holderBack = false;
-    let holderLeft = false;
-    let holderLift = 0;
-    let holderAnim = pick.anim;
-    let holderFrame = 0;
-    let holderTall = 0;
-    let holderCycle = 0;
-    for (let i = 0; i < cur.players.length; i++) {
-      const p = cur.players[i]!;
-      const q = prev.players[i]!;
+    for (let i = 0; i < this.bodies.length; i++) {
+      const at = this.stage.bodies[i]!;
       const b = this.bodies[i]!;
-      const x = q.at.x + (p.at.x - q.at.x) * alpha;
-      const y = q.at.y + (p.at.y - q.at.y) * alpha;
-      b.motion.speed = span > 0 ? Math.hypot(p.at.x - q.at.x, p.at.y - q.at.y) / span : 0;
-      // A shooter's gather, timed from when it was first seen.
-      const gathering = cur.phase === 'shot' && holder === i;
-      if (!gathering) b.gatherFrom = NaN;
-      else if (Number.isNaN(b.gatherFrom) || time < b.gatherFrom) b.gatherFrom = time;
-      b.motion.gather = gathering ? (time - b.gatherFrom) * TICK_S : -1;
-      pickAnim(i, b.motion, ctx, pick);
-      b.motion.cycle += dt * cycleRate(pick.anim, b.motion.speed);
-      if (lookAt(cur, i, pick, this.vec)) {
-        headingToScreen(this.vec.x, this.vec.y, this.vec);
-        faceToward(this.vec.x, this.vec.y, b.facing);
+      // Upload a picture only when it changes.
+      const key = this.frames.key(at.hooper, at.picture);
+      if (key !== b.shown) {
+        this.frames.read(at.hooper, at.picture, b.pixels, key);
+        b.canvas.getContext().putImageData(b.image, 0, 0);
+        b.canvas.refresh();
+        b.shown = key;
       }
-      const frame = frameIndex(pick.anim, pick.frame, spriteView(b.facing.view), b.facing.left);
-      if (frame !== b.frame) {
-        b.frame = frame;
-        b.sprite.setFrame(frame);
-      }
-      const s = courtToWorld(x, y, 0, this.pt);
-      const sx = snapPx(l, s.x);
-      const sy = snapPx(l, s.y);
-      const up = snapPx(l, pick.lift * LIFT_PX);
-      const depth = sy + i * 1e-3;
-      b.sprite.setPosition(sx, sy - up).setDepth(depth);
-      const shrink = 1 / (1 + pick.lift * 0.9);
-      b.shadow.setPosition(sx, sy).setScale(shrink).setAlpha(0.6 + 0.4 * shrink);
-      if (i === holder) {
-        holderX = sx;
-        holderY = sy;
-        holderDepth = depth;
-        holderBack = b.facing.view === 'back';
-        holderLeft = b.facing.left;
-        holderLift = up;
-        holderAnim = pick.anim;
-        holderFrame = pick.frame;
-        holderTall = b.look.tall;
-        holderCycle = b.motion.cycle;
-      }
+      const x = snapPx(l, at.x);
+      const y = snapPx(l, at.ground);
+      b.sprite.setPosition(x, y - snapPx(l, at.up)).setDepth(at.ground + i * 1e-3);
+      const shrink = 1 / (1 + (at.up / LIFT_PX) * 0.9);
+      b.shadow.setPosition(x, y).setScale(shrink).setAlpha(0.6 + 0.4 * shrink);
     }
-    this.drawRings(prev, cur, alpha, holder, holderX, holderY);
-    this.drawBall(prev, cur, alpha, dt, holder, holderX, holderY, holderDepth, holderBack, holderLeft, holderLift, holderAnim, holderFrame, holderTall, holderCycle);
   }
 
-  private drawRings(prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, holder: number, hx: number, hy: number): void {
+  private drawRings(): void {
     const l = this.layout;
+    const cur = this.stage.ctx.snap;
+    const holder = cur.ball.kind === 'held' ? cur.ball.by : -1;
     this.ring.setVisible(holder >= 0);
     if (holder >= 0) {
       const urgent = cur.clock.shot !== null && cur.clock.shot <= URGENT_S && cur.phase !== 'interval' && cur.phase !== 'over';
-      this.ring.setPosition(hx, hy).setTint(urgent ? HOOPS_COLOURS.urgent : HOOPS_COLOURS.ring);
+      this.ring.setPosition(snapPx(l, this.stage.bodies[holder]!.x), snapPx(l, this.stage.bodies[holder]!.ground)).setTint(urgent ? HOOPS_COLOURS.urgent : HOOPS_COLOURS.ring);
     }
     // Who the ball is going to (a pass) or who is going for it (loose): a thin ring.
     const bound = cur.ball.kind === 'pass' ? cur.ball.receiver : cur.ball.kind === 'loose' ? cur.ball.chaser : -1;
     this.boundRing.setVisible(bound >= 0);
     if (bound >= 0) {
-      const p = cur.players[bound]!;
-      const q = prev.players[bound]!;
-      const s = courtToWorld(q.at.x + (p.at.x - q.at.x) * alpha, q.at.y + (p.at.y - q.at.y) * alpha, 0, this.pt);
-      this.boundRing.setPosition(snapPx(l, s.x), snapPx(l, s.y));
+      const at = this.stage.bodies[bound]!;
+      this.boundRing.setPosition(snapPx(l, at.x), snapPx(l, at.ground));
     }
   }
 
-  private drawBall(
-    prev: HoopsSnapshot,
-    cur: HoopsSnapshot,
-    alpha: number,
-    dt: number,
-    holder: number,
-    hx: number,
-    hy: number,
-    hDepth: number,
-    hBack: boolean,
-    hLeft: boolean,
-    hLift: number,
-    hAnim: string,
-    hFrame: number,
-    hTall: number,
-    hCycle: number,
-  ): void {
+  /** The ball in the air, and its shadow. In someone's hands it is painted into his picture. */
+  private drawBall(dt: number): void {
     const l = this.layout;
-    const r = BALL_PX / 2;
-    let x: number;
-    let y: number;
-    let groundY: number;
-    let depth: number;
-    let height: number;
-    const side = hLeft ? -1 : 1;
-    if (holder >= 0) {
-      // In his hands: where the animation puts them.
-      groundY = hy;
-      if (hAnim === 'dribble') {
-        const hand = dribbleHand(hFrame, hTall);
-        const top = -hand.y;
-        height = r + (top - r) * dribbleHeight(hCycle);
-        x = hx + side * hand.x;
-        this.spin = Math.floor(hCycle * BALL_FRAMES * 0.5);
-      } else if (hAnim === 'jumpShot' || hAnim === 'rebound' || hAnim === 'dunk') {
-        height = (hAnim === 'rebound' ? 26 : 30) + hTall + hLift;
-        x = hx + side;
-      } else {
-        const chest = chestOf(hTall);
-        height = -chest.y + hLift;
-        x = hx + side * chest.x;
-      }
-      y = groundY - height;
-      // Behind him when we see his back.
-      depth = hDepth + (hBack ? -0.0005 : 0.0005);
-    } else {
-      const bx = prev.ballAt.x + (cur.ballAt.x - prev.ballAt.x) * alpha;
-      const by = prev.ballAt.y + (cur.ballAt.y - prev.ballAt.y) * alpha;
-      const lift = prev.ballLift + (cur.ballLift - prev.ballLift) * alpha;
-      const s = courtToWorld(bx, by, 0, this.pt);
-      x = s.x;
-      groundY = s.y;
-      height = lift * LIFT_PX;
-      y = groundY - height;
-      depth = groundY + 0.5;
-      // At a rim, between its back and its front (through the net on a make).
-      if (lift > 2.2) for (const h of this.hoops) if (Math.hypot(x - h.x, groundY - h.y) < 9) depth = h.y;
-      const k = cur.ball.kind;
-      this.spin += dt * (k === 'shot' ? 9 : k === 'loose' ? 14 : k === 'pass' ? 11 : 4) * BALL_FRAMES * 0.25;
+    const b = this.stage.ball;
+    this.ball.setVisible(b.loose);
+    let height = b.height;
+    if (b.loose) {
+      // A high arc would leave the window: its top is eased flatter instead.
+      height = keepInWindow(height, b.ground - this.window.y - (BALL_CELL * HOOPER_SCALE) / 2);
+      const k = this.stage.ctx.snap.ball.kind;
+      this.spin += dt * (k === 'shot' ? 9 : k === 'loose' ? 14 : k === 'pass' ? 11 : 4) * BALL_TURNS * 0.25;
+      this.ball.setPosition(snapPx(l, b.x), snapPx(l, b.ground - height)).setDepth(b.depth).setFrame(Math.floor(this.spin) % BALL_TURNS);
     }
-    // A high arc would leave the window: its top is eased flatter instead.
-    height = keepInWindow(height, groundY - this.window.y - r);
-    y = groundY - height;
-    this.ball.setPosition(snapPx(l, x), snapPx(l, y)).setDepth(depth).setFrame(((Math.floor(this.spin) % BALL_FRAMES) + BALL_FRAMES) % BALL_FRAMES);
     const shrink = 1 / (1 + (height / LIFT_PX) * 0.55);
-    this.ballShadow.setPosition(snapPx(l, x), snapPx(l, groundY)).setScale(0.6 * shrink).setAlpha(Math.max(0.25, shrink));
+    this.ballShadow.setPosition(snapPx(l, b.x), snapPx(l, b.ground)).setScale(0.6 * shrink).setAlpha(Math.max(0.25, shrink));
   }
 
   private drawPopups(delta: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number): void {

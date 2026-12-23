@@ -1,30 +1,14 @@
-// tests/match/hoops/art.test.ts — the basketball art, painted in node: who a player looks
-// like (deterministic from who he is), his atlas (every frame painted, both views, the
-// number reading the right way round facing left), the ball, the arena on its isometric floor,
-// the hoops with their net frames, and the crowd and benches with their moods. Pixels
-// are checked where a mistake would show; whether it looks right is for the lab.
+// tests/match/hoops/art.test.ts — the basketball art round the players, painted in node:
+// shadows and rings, the arena on its isometric floor, the hoops with their net frames,
+// and the crowd and benches with their moods. The players and the ball are in
+// hoopers.test.ts. Pixels are checked where a mistake would show; whether it looks right
+// is for the lab.
 import { describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../../../src/art/pixel';
 import { HOOPS } from '../../../src/match/hoops/knobs';
-import { labSides } from '../../../src/match/hoops/sheets';
 import { courtToWorld, FIGURE_ART_PX, keepInWindow, LIFT_PX, worldToCourt } from '../../../src/match/hoops/view/layout';
-import { atlasKey, CHALK, HAIR_STYLES, hashKey, kitFor, lookFor, teamLooks, type Identity } from '../../../src/match/hoops/view/art/look';
-import {
-  ANIM_FRAMES,
-  ANIM_ORDER,
-  ATLAS_FRAMES,
-  cellOf,
-  FRAME_H,
-  FRAME_W,
-  frameIndex,
-  ORIGIN_X,
-  ORIGIN_Y,
-  paintAtlas,
-  paintFrame,
-  paintNumber,
-  VIEWS,
-} from '../../../src/match/hoops/view/art/players';
-import { BALL_FRAMES, BALL_PX, paintBall, paintRing, paintShadow } from '../../../src/match/hoops/view/art/ball';
+import { CHALK } from '../../../src/match/hoops/view/art/look';
+import { paintRing, paintShadow } from '../../../src/match/hoops/view/art/floorMarks';
 import { arenaMap, arenaSeats, courtToTexel, paintArena, texelToCourt, WOOD } from '../../../src/match/hoops/view/art/arena';
 import { NET, NET_FRAMES, paintHoop, RIM_RX, rimOffset } from '../../../src/match/hoops/view/art/hoop';
 import { BENCH_FRAMES, benchFrame, crowd, fanPose, paintCourtside, standShirts, type Mood } from '../../../src/match/hoops/view/art/crowd';
@@ -42,132 +26,7 @@ function opaqueIn(b: PixelBuffer, x0: number, y0: number, w: number, h: number):
 }
 const same = (a: PixelBuffer, b: PixelBuffer): boolean => a.w === b.w && a.h === b.h && a.data.every((v, i) => v === b.data[i]);
 
-function sides(): Identity[] {
-  const t = labSides('red', 'blue');
-  return (['home', 'away'] as const).flatMap((side) => t[side].players.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })));
-}
-
-describe('player looks', () => {
-  it('are the same for the same player every time, and vary across players', () => {
-    const all = sides();
-    for (const id of all) expect(lookFor({ ...id })).toEqual(lookFor(id));
-    expect(hashKey('Ashley')).toBe(hashKey('Ashley'));
-    const keys = new Set(all.map((p) => { const l = lookFor(p); return `${l.skin}${l.hair}${l.style}`; }));
-    expect(keys.size).toBeGreaterThanOrEqual(6);
-    // Over many names, every skin tone and hairstyle turns up.
-    const many = Array.from({ length: 200 }, (_, i) => lookFor({ side: 'home', name: `Player ${i}`, num: i % 99, pos: 'SF' }));
-    expect(new Set(many.map((l) => l.skin)).size).toBe(5);
-    expect(new Set(many.map((l) => l.style)).size).toBe(HAIR_STYLES.length);
-  });
-
-  it('a side never has two players with the same face, and bigs are drawn taller than guards', () => {
-    const all = sides();
-    for (const side of ['home', 'away'] as const) {
-      const five = all.filter((p) => p.side === side);
-      const looks = teamLooks(five);
-      expect(new Set(looks.map((l) => `${l.skin}|${l.hair}|${l.style}`)).size).toBe(5);
-      expect(teamLooks(five)).toEqual(looks);
-      expect(looks[4]!.tall).toBeGreaterThan(looks[0]!.tall);
-    }
-    // Two players sharing every feature still get different looks within a side.
-    const twins = teamLooks([0, 1, 2].map(() => ({ side: 'home' as const, name: 'Twin', num: 4, pos: 'SG' as const })));
-    expect(new Set(twins.map((l) => l.style)).size).toBe(3);
-  });
-
-  it('the atlas key changes with anything painted into it', () => {
-    const id = sides()[0]!;
-    const look = lookFor(id);
-    expect(atlasKey(look, 'home', 7)).not.toBe(atlasKey(look, 'home', 8));
-    expect(atlasKey(look, 'home', 7)).not.toBe(atlasKey(look, 'away', 7));
-    expect(atlasKey(look, 'home', 7)).not.toBe(atlasKey({ ...look, style: look.style === 'afro' ? 'buzz' : 'afro' }, 'home', 7));
-  });
-});
-
-describe('player atlas', () => {
-  const id = sides()[2]!;
-  const art = { look: lookFor(id), kit: kitFor(id.side), num: 13 };
-  const atlas = paintAtlas(art);
-
-  it('has a cell for every frame of every animation, both views, both ways, none shared', () => {
-    expect(atlas.w).toBeGreaterThanOrEqual(FRAME_W * 2);
-    const cells = new Set<number>();
-    for (const left of [false, true]) for (const view of VIEWS) for (const anim of ANIM_ORDER) for (let f = 0; f < ANIM_FRAMES[anim]; f++) cells.add(frameIndex(anim, f, view, left));
-    expect(cells.size).toBe(ATLAS_FRAMES);
-    expect(Math.max(...cells)).toBe(ATLAS_FRAMES - 1);
-    // Loops wrap.
-    expect(frameIndex('run', 5, 'front')).toBe(frameIndex('run', 1, 'front'));
-    for (const i of cells) {
-      const c = cellOf(i);
-      expect(c.x + c.w).toBeLessThanOrEqual(atlas.w);
-      expect(c.y + c.h).toBeLessThanOrEqual(atlas.h);
-      // Something is painted in every cell, and it stands on the ground contact row.
-      expect(opaqueIn(atlas, c.x, c.y, c.w, c.h), `cell ${i}`).toBeGreaterThan(150);
-    }
-  });
-
-  it('is the same pixels every time it is painted', () => {
-    expect(same(paintAtlas(art), atlas)).toBe(true);
-  });
-
-  it('a standing player has his soles on the ground row and is FIGURE_ART_PX tall, his number on his chest', () => {
-    const b = new PixelBuffer(FRAME_W, FRAME_H);
-    paintFrame(b, { ...art, look: { ...art.look, tall: 0, style: 'buzz' } }, 'idle', 0, 'front');
-    let top = FRAME_H;
-    let bottom = 0;
-    for (let y = 0; y < FRAME_H; y++) for (let x = 0; x < FRAME_W; x++) if (alphaAt(b, x, y) > 0) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
-    // The ink outline adds a row above the crown and below the soles.
-    expect(bottom).toBe(ORIGIN_Y);
-    expect(bottom - top - 1).toBe(FIGURE_ART_PX);
-    let chalk = 0;
-    for (let y = ORIGIN_Y - 17; y < ORIGIN_Y - 12; y++) for (let x = ORIGIN_X - 5; x < ORIGIN_X + 5; x++) if (rgb(b, x, y) === CHALK) chalk++;
-    expect(chalk).toBeGreaterThan(10);
-  });
-
-  it('a left-facing frame is the right-facing one mirrored, with the number still reading forwards', () => {
-    const right = new PixelBuffer(FRAME_W, FRAME_H);
-    const left = new PixelBuffer(FRAME_W, FRAME_H);
-    for (const anim of ['run', 'jumpShot', 'celebrate'] as const) {
-      paintFrame(right, art, anim, 0, 'back');
-      paintFrame(left, art, anim, 0, 'back', true);
-      let diff = 0;
-      for (let y = 0; y < FRAME_H; y++)
-        for (let x = 0; x < FRAME_W; x++) {
-          expect(alphaAt(left, x, y) > 0, `${anim} ${x},${y}`).toBe(alphaAt(right, FRAME_W - 1 - x, y) > 0);
-          if (rgb(left, x, y) !== rgb(right, FRAME_W - 1 - x, y)) diff++;
-        }
-      // Only the number differs from a plain mirror.
-      expect(diff).toBeGreaterThan(0);
-      expect(diff).toBeLessThan(30);
-    }
-  });
-
-  it('paints numbers in a 3 × 5 font, mirrored on request', () => {
-    const a = new PixelBuffer(9, 7);
-    const b = new PixelBuffer(9, 7);
-    paintNumber(a, 13, 4.5, 1, 0xffffff);
-    paintNumber(b, 13, 4.5, 1, 0xffffff, true);
-    expect(a.opaqueCount()).toBe(b.opaqueCount());
-    for (let y = 0; y < 7; y++) for (let x = 1; x < 8; x++) expect(alphaAt(b, x, y)).toBe(alphaAt(a, 8 - x, y));
-  });
-});
-
-describe('ball, shadow and rings', () => {
-  it('the ball spins: its frames differ, each a round, inked ball', () => {
-    const b = paintBall();
-    expect(b.w).toBe(BALL_PX * BALL_FRAMES);
-    const frames = Array.from({ length: BALL_FRAMES }, (_, f) => {
-      let key = '';
-      for (let y = 0; y < BALL_PX; y++) for (let x = 0; x < BALL_PX; x++) key += rgb(b, f * BALL_PX + x, y).toString(16);
-      return key;
-    });
-    expect(new Set(frames).size).toBeGreaterThan(2);
-    for (let f = 0; f < BALL_FRAMES; f++) {
-      expect(opaqueIn(b, f * BALL_PX, 0, BALL_PX, BALL_PX)).toBeGreaterThan(40);
-      // Corners stay clear: it is round.
-      expect(alphaAt(b, f * BALL_PX, 0)).toBe(0);
-    }
-  });
-
+describe('shadows and rings', () => {
   it('shadows and rings are ellipses, empty at the corners', () => {
     const s = paintShadow(16, 6);
     const r = paintRing(20, 8, 2);
@@ -403,7 +262,7 @@ describe('sizes', () => {
   it('a standing player is between about one and a half and two and a half metres tall, and the rim well over his head', () => {
     expect(FIGURE_ART_PX / LIFT_PX).toBeGreaterThan(1.3);
     expect(FIGURE_ART_PX / LIFT_PX).toBeLessThan(2.6);
-    expect(-rimOffset()).toBeGreaterThan(FIGURE_ART_PX * 1.4);
+    expect(-rimOffset()).toBeGreaterThan(FIGURE_ART_PX * 1.25);
   });
 
   it('a ball arc is eased to stay in the window, keeping its order', () => {

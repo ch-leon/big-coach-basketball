@@ -8,28 +8,43 @@
 // It only reads the match: same snapshot and history, same picture, after a seek too.
 import { TICK_S } from '../../core/engine';
 import { attackDir, hoopOf, zoneOf, type Dir, type Side } from '../court';
-import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
-import type { HoopsAnim, View } from './art/players';
+import type { HoopsBall, HoopsEvent, HoopsSnapshot } from '../snapshot';
+import { FRAMES, GATHERED, RELEASED, type HoopsAnim, type View } from './art/hooper/picture';
 import type { Mood } from './art/crowd';
 import { NET, type NetFrame } from './art/hoop';
 
 /** The view's timings and heights (seconds, m/s, metres). They move the picture only, never the match. */
 export const ANIM = {
-  /** Faster than this, a body runs. */
+  /** Faster than this, m/s, a body runs. */
   runSpeed: 1.1,
-  /** A stride (two steps) covers this far; a run never cycles slower than `minCycles` a second. */
-  strideM: 1.7,
-  minCycles: 1.3,
-  /** Dribbles a second standing, and more per m/s on the move. */
-  dribbleRate: 1.8,
-  dribblePerMs: 0.3,
+  /** Once moving, he stops at this share of the speed that starts him. */
+  settle: 0.6,
+  /** A stride (two steps) covers this far, so a planted foot stays put; a run never cycles slower than `minCycles` a second. */
+  strideM: 2.7,
+  minCycles: 0.9,
+  /** Dribbles a second standing. On the move there is one to a stride, and never fewer than this. */
+  dribbleRate: 1.7,
+  /** A defender facing the ball slides up to this fast, a slide every `slideM`; above it he turns and runs. */
+  slideFrom: 0.4,
+  slideTo: 2.4,
+  slideM: 1.5,
+  /** Frames a second of the loops: breathing, hands working in a stance, celebrating. */
+  breathe: 2.6,
+  stance: 7,
+  party: 9,
   /** How long the scorer (and the passer who set it up) celebrates, the stealer lunges, a rebounder comes down with it. */
   celebrate: 1.6,
   steal: 0.5,
-  reboundCatch: 0.35,
-  /** The passer's wind and release. */
-  passWind: 0.08,
+  reboundCatch: 0.2,
+  /** A rebounder this near where a miss comes down goes up for it, and takes it this far into its fall. */
+  reboundM: 1.6,
+  reboundTake: 0.45,
+  /** The passer draws the ball in for this long (or this share of a short pass) before it leaves his hands, then follows through. */
+  passWind: 0.1,
+  passWindShare: 0.25,
   passRelease: 0.3,
+  /** A big man who gathered to dunk and has to lay it up shows the change of hand for this long. */
+  tuck: 0.07,
   /** The nearest defender this close to a shooter goes up at him. */
   contestM: 2.2,
   /** A shooter's gather: crouched, then rising for the last `rise` of it. */
@@ -43,6 +58,11 @@ export const ANIM = {
   contest: 0.4,
   hop: 0.22,
   fall: 0.45,
+  /** A dunker is at the ring by this share of the ball's flight, and hangs, falls and lands in this long after the basket. */
+  dunkReach: 0.8,
+  dunkFinish: 0.55,
+  /** The most a body rises or falls in a second as shown, metres: no jump starts half way up. */
+  riseRate: 6,
   /** The crowd stays up this long after a basket, and after a steal. */
   cheerMake: 2.2,
   cheerSteal: 1.4,
@@ -58,6 +78,9 @@ export interface Moments {
   makeSide: Side;
   makeAssist: number;
   makePoints: number;
+  /** The make was at the rim, and on a fast break. */
+  makeRim: boolean;
+  makeFast: boolean;
   missTick: number;
   missSide: Side;
   stealTick: number;
@@ -68,7 +91,7 @@ export interface Moments {
 }
 
 export function emptyMoments(): Moments {
-  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, missTick: -Infinity, missSide: 'home', stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1 };
+  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, missTick: -Infinity, missSide: 'home', stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1 };
 }
 
 /** How far back the moments look, ticks. */
@@ -79,6 +102,7 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
   out.makeTick = out.missTick = out.stealTick = out.reboundTick = -Infinity;
   out.makePlayer = out.makeAssist = out.stealPlayer = out.reboundPlayer = -1;
   out.makePoints = 0;
+  out.makeRim = out.makeFast = false;
   let need = 4;
   for (let k = history.length - 1; k >= 0 && need > 0; k--) {
     const e = history[k]!;
@@ -90,6 +114,8 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
       out.makeSide = e.side;
       out.makeAssist = e.assist ?? -1;
       out.makePoints = e.points ?? 2;
+      out.makeRim = e.zone === 'rim';
+      out.makeFast = e.fast === true;
       need--;
     } else if (e.kind === 'miss' && out.missTick === -Infinity) {
       out.missTick = e.tick;
@@ -116,9 +142,16 @@ export interface AnimPick {
   lift: number;
   /** Faces the hoop he attacks (true), the ball (false), or where he is going (null). */
   faceHoop: boolean | null;
+  /** His feet are moving under a dribble or a stance. */
+  moving: boolean;
+  /** The ball is his: drawn in his hands in the frames that hold it (`holding`). */
+  ball: boolean;
+  /** How far he has gone from where he stands to where his hands meet the ring, 0..1: a dunk. */
+  toRim: number;
+  blink: boolean;
 }
 
-export const newPick = (): AnimPick => ({ anim: 'idle', frame: 0, lift: 0, faceHoop: null });
+export const newPick = (): AnimPick => ({ anim: 'idle', frame: 0, lift: 0, faceHoop: null, moving: false, ball: false, toRim: 0, blink: false });
 
 export interface AnimContext {
   snap: HoopsSnapshot;
@@ -131,10 +164,14 @@ export interface AnimContext {
 export interface Motion {
   /** Metres a second. */
   speed: number;
-  /** Strides (or dribbles) so far: the fraction picks the frame. */
+  /** Strides (or dribbles, or slides) so far: the fraction picks the frame. */
   cycle: number;
   /** Seconds he has been gathering a shot, or -1 when he isn't. */
   gather: number;
+  /** How high he is off the floor as shown, metres, on its way to his pick's. */
+  lift: number;
+  /** His feet were moving in the last picture: he keeps going until he is well under the pace that started him. */
+  moving: boolean;
 }
 
 const set = (out: AnimPick, anim: HoopsAnim, frame: number, lift = 0, faceHoop: boolean | null = null): AnimPick => {
@@ -152,25 +189,28 @@ const frac = (v: number): number => v - Math.floor(v);
 /** Up and down over `s` seconds: 0 → 1 → 0. */
 const arc = (t: number, s: number): number => Math.sin(Math.PI * clamp01(t / s));
 
-/** The dribble frame for a point in the bounce (0 at the hand, ½ on the floor). */
-export function dribbleFrame(cycle: number): number {
-  const u = frac(cycle);
-  return u < 0.15 ? 0 : u < 0.35 ? 1 : u < 0.6 ? 2 : u < 0.85 ? 3 : 0;
-}
+const smooth = (v: number): number => {
+  const u = clamp01(v);
+  return u * u * (3 - 2 * u);
+};
+/** Frames `from`..`to` played over `u` = 0..1. */
+const play = (u: number, from: number, to: number): number => Math.min(to, from + Math.floor(clamp01(u) * (to - from + 1)));
 
-/** How high the dribbled ball is, as a fraction of the hand's height. */
-export function dribbleHeight(cycle: number): number {
-  return 1 - Math.sin(Math.PI * frac(cycle));
-}
-
-/** The run cycle's frame. */
-export const runFrame = (cycle: number): number => Math.floor(frac(cycle) * 4) % 4;
+/** A looping action's frame for a point in its cycle. */
+export const cycleFrame = (anim: HoopsAnim, cycle: number): number => Math.floor(frac(cycle) * FRAMES[anim]) % FRAMES[anim];
 
 /** How fast a body's cycle turns, cycles a second, for its animation and speed. */
 export function cycleRate(anim: HoopsAnim, speed: number): number {
-  if (anim === 'dribble') return ANIM.dribbleRate + ANIM.dribblePerMs * speed;
+  if (anim === 'dribble') return speed > ANIM.runSpeed ? Math.max(ANIM.dribbleRate, speed / ANIM.strideM) : ANIM.dribbleRate;
   if (anim === 'run') return Math.max(ANIM.minCycles, speed / ANIM.strideM);
+  if (anim === 'defend') return speed / ANIM.slideM;
   return 0.9;
+}
+
+/** `lift` a frame of `dt` seconds later, on its way to `target`: a body rises and falls, it doesn't jump-cut. */
+export function easeLift(lift: number, target: number, dt: number): number {
+  const most = ANIM.riseRate * dt;
+  return lift + Math.max(-most, Math.min(most, target - lift));
 }
 
 /** The defender nearest a shooter (gathering or just released), if one is within `contestM`; else -1. */
@@ -191,105 +231,170 @@ export function contester(s: HoopsSnapshot): number {
   return best;
 }
 
-/** A finish at the rim that goes down as a dunk: made, and a big man or a fast break. */
+/** Who finishes a make at the rim with a dunk: a big man, or anyone on a fast break. */
+const dunks = (s: HoopsSnapshot, i: number, fast: boolean): boolean => fast || s.players[i]!.pos === 'C' || s.players[i]!.pos === 'PF';
+
+/** A finish at the rim that goes down as a dunk. The ball stays in his hands until it is through the ring. */
 export function isDunk(s: HoopsSnapshot): boolean {
   const b = s.ball;
-  if (b.kind !== 'shot' || b.zone !== 'rim' || !b.made) return false;
-  const pos = s.players[b.shooter]!.pos;
-  return b.fast || pos === 'C' || pos === 'PF';
+  return b.kind === 'shot' && b.zone === 'rim' && b.made && dunks(s, b.shooter, b.fast);
+}
+
+/** How long a passer draws the ball in before it goes, ticks. */
+export const passWind = (b: Extract<HoopsBall, { kind: 'pass' }>): number => Math.min(ANIM.passWind / TICK_S, b.ticks * ANIM.passWindShare);
+
+/** How far a pass has gone as shown, 0..1: it leaves his hands after the wind and still arrives on time. */
+export function passShown(b: Extract<HoopsBall, { kind: 'pass' }>, time: number): number {
+  const w = passWind(b);
+  return clamp01((time - b.t0 - w) / (b.ticks - w));
+}
+
+/** Ticks before a shot is seen to leave the hands: only for a big man who has to turn a dunk into a layup. */
+const shotWind = (s: HoopsSnapshot): number => {
+  const b = s.ball;
+  return b.kind === 'shot' && b.zone === 'rim' && !b.made && dunks(s, b.shooter, false) ? ANIM.tuck / TICK_S : 0;
+};
+
+/** How far a shot has gone as shown, 0..1. */
+export function shotShown(s: HoopsSnapshot, time: number): number {
+  const b = s.ball;
+  if (b.kind !== 'shot') return 0;
+  const w = shotWind(s);
+  return clamp01((time - b.t0 - w) / (b.ticks - w));
 }
 
 /**
- * Pick player `i`'s animation. In order: full time, celebrating a basket, shooting
- * (gather, release, follow-through; a layup or a dunk at the rim), contesting a shot,
- * stealing, rebounding (and the tip), passing, with the ball (dribbling or holding it),
- * running, in a defensive stance, and standing.
+ * Pick player `i`'s animation. In order: full time, a dunk's finish, celebrating a
+ * basket, shooting (gather, release, follow-through; a layup or a dunk at the rim),
+ * contesting a shot, stealing, rebounding (and the tip), passing, with the ball
+ * (dribbling or holding it), running, in a defensive stance, and standing. The frames
+ * are the painter's own reels (art/hooper/picture.ts).
  */
 export function pickAnim(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPick {
+  out.moving = false;
+  out.toRim = 0;
+  out.blink = Math.floor(ctx.time * TICK_S * 7 + i * 11.3) % 29 === 0;
+  const b = ctx.snap.ball;
+  out.ball = b.kind === 'held' && b.by === i;
+  return act(i, motion, ctx, out);
+}
+
+function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPick {
   const s = ctx.snap;
   const p = s.players[i]!;
   const m = ctx.moments;
   const t = ctx.time;
-  const slow = Math.floor(t * TICK_S * 2.5 + i * 0.37) % 2;
+  /** A loop on the clock, each man at his own point in it. */
+  const beat = (anim: HoopsAnim, fps: number): number => Math.floor(t * TICK_S * fps + i * 2.7) % FRAMES[anim];
   const b = s.ball;
+  /** Moving faster than `v`, or still going at a pace not far under it. */
+  const faster = (v: number): boolean => motion.speed > (motion.moving ? v * ANIM.settle : v);
 
   if (s.phase === 'over') {
     const won = s.score[p.side] > s.score[p.side === 'home' ? 'away' : 'home'];
-    if (won) {
-      const beat = Math.floor(t * TICK_S * 3 + i * 0.5) % 2;
-      return set(out, 'celebrate', beat, beat === 0 ? ANIM.hop * arc(frac(t * TICK_S * 1.5 + i * 0.3), 1) : 0);
-    }
-    return set(out, 'idle', slow);
+    if (won) return set(out, 'celebrate', beat('celebrate', ANIM.party), 0);
+    return set(out, 'idle', beat('idle', ANIM.breathe));
   }
 
   const sm = since(t, m.makeTick);
+  if (sm >= 0 && sm < ANIM.dunkFinish && i === m.makePlayer && m.makeRim && dunks(s, i, m.makeFast)) {
+    // Through the ring, a moment on it, then down.
+    const u = sm / ANIM.dunkFinish;
+    out.toRim = 1 - smooth((u - 0.2) / 0.8);
+    return set(out, 'dunk', u < 0.25 ? 6 : u < 0.65 ? 7 : 8, ANIM.dunk * (1 - clamp01((u - 0.2) / 0.5) ** 2), true);
+  }
   if (sm >= 0 && sm < ANIM.celebrate && (i === m.makePlayer || i === m.makeAssist)) {
-    const beat = Math.floor(sm * 4) % 2;
-    return set(out, 'celebrate', i === m.makePlayer ? beat : 1, beat === 0 ? ANIM.hop * arc(frac(sm * 2), 1) : 0);
+    return set(out, 'celebrate', Math.floor(sm * ANIM.party + (i === m.makePlayer ? 0 : 4)) % FRAMES.celebrate);
   }
 
   // The shooter: the gather with the ball, then the flight.
   if (s.phase === 'shot' && b.kind === 'held' && b.by === i) {
     const rim = zoneOf(p.at, attackDir(p.side)) === 'rim';
-    const g = motion.gather < 0 ? 0 : motion.gather;
-    const rising = clamp01((g - (ANIM.gather - ANIM.rise)) / ANIM.rise);
-    if (rim) return set(out, 'layup', 0, ANIM.layup * 0.5 * rising, true);
-    return set(out, 'jumpShot', rising > 0.5 ? 1 : 0, ANIM.jumpShot * Math.sin((Math.PI / 2) * rising), true);
+    const g = clamp01((motion.gather < 0 ? 0 : motion.gather) / ANIM.gather);
+    const rising = clamp01((g * ANIM.gather - (ANIM.gather - ANIM.rise)) / ANIM.rise);
+    // A big man gathers to go up strong.
+    if (rim && dunks(s, i, false)) return set(out, 'dunk', play(g, 0, 2), ANIM.layup * 0.5 * rising, true);
+    if (rim) return set(out, 'layup', play(g, 0, RELEASED.layup! - 1), ANIM.layup * 0.5 * rising, true);
+    return set(out, 'jumpShot', play(g, 0, RELEASED.jumpShot! - 1), ANIM.jumpShot * Math.sin((Math.PI / 2) * rising), true);
   }
   if (b.kind === 'shot' && b.shooter === i) {
-    const e = since(t, b.t0);
-    if (b.zone === 'rim') {
-      const dunk = isDunk(s);
-      const h = dunk ? ANIM.dunk : ANIM.layup;
-      // Up from half height at the release, the top just after, down by `fall`.
-      const lift = e < 0.15 ? h * (0.5 + 0.5 * clamp01(e / 0.15)) : h * Math.cos((Math.PI / 2) * clamp01((e - 0.15) / ANIM.fall));
-      if (dunk) return set(out, 'dunk', e < 0.18 ? 0 : 1, lift, true);
-      return set(out, 'layup', e < 0.2 ? 1 : 2, lift, true);
+    const e = Math.max(0, since(t, b.t0));
+    if (isDunk(s)) {
+      // Up to the ring with it, and there when the sim says it is in.
+      const u = clamp01(e / (b.ticks * TICK_S));
+      out.ball = true;
+      out.toRim = smooth(u / ANIM.dunkReach);
+      const from = dunks(s, i, false) ? 3 : 4;
+      return set(out, 'dunk', play(u / ANIM.dunkReach, from, RELEASED.dunk! - 1), ANIM.dunk * Math.sin((Math.PI / 2) * clamp01(0.3 + (0.7 * u) / ANIM.dunkReach)), true);
     }
-    if (e < 0.6) return set(out, 'jumpShot', e < 0.16 ? 1 : 2, ANIM.jumpShot * Math.cos((Math.PI / 2) * clamp01(e / 0.4)), true);
+    if (b.zone === 'rim') {
+      // Up from half height at the release, the top just after, down by `fall`.
+      const lift = e < 0.15 ? ANIM.layup * (0.5 + 0.5 * clamp01(e / 0.15)) : ANIM.layup * Math.cos((Math.PI / 2) * clamp01((e - 0.15) / ANIM.fall));
+      out.ball = t - b.t0 < shotWind(s);
+      return set(out, 'layup', out.ball ? RELEASED.layup! - 1 : e < 0.15 ? 5 : e < 0.45 ? 6 : 7, lift, true);
+    }
+    if (e < 0.6) return set(out, 'jumpShot', e < 0.14 ? 5 : e < 0.38 ? 6 : 7, ANIM.jumpShot * Math.cos((Math.PI / 2) * clamp01(e / 0.4)), true);
   }
 
   if (contester(s) === i) {
-    const e = b.kind === 'shot' ? since(t, b.t0) : 0;
-    if (b.kind !== 'shot' || e < 0.6) return set(out, 'contest', e > 0.12 ? 1 : 0, ANIM.contest * arc(e + 0.15, 0.6), false);
+    // Loaded while the shooter gathers, up with the release.
+    if (b.kind !== 'shot') return set(out, 'contest', 1, 0, false);
+    const e = Math.max(0, since(t, b.t0));
+    if (e < 0.6) return set(out, 'contest', e < 0.08 ? 2 : e < 0.38 ? 3 : e < 0.48 ? 4 : 5, ANIM.contest * arc(e, 0.46), false);
   }
 
   const st = since(t, m.stealTick);
-  if (st >= 0 && st < ANIM.steal && i === m.stealPlayer) return set(out, 'steal', st < ANIM.steal / 2 ? 0 : 1, 0, false);
-  if (b.kind === 'pass' && b.by === i && (t - b.t0) / b.ticks > 0.55) return set(out, 'steal', 0, 0, false);
+  if (st >= 0 && st < ANIM.steal && i === m.stealPlayer) return set(out, 'steal', play(st / ANIM.steal, 0, 5), 0, false);
+  if (b.kind === 'pass' && b.by === i && (t - b.t0) / b.ticks > 0.55) return set(out, 'steal', play(((t - b.t0) / b.ticks - 0.55) / 0.45, 0, 2), 0, false);
 
-  if (b.kind === 'loose' && b.chaser === i && s.phase === 'rebound' && s.ballLift > 1.5) {
-    const d = Math.hypot(s.ballAt.x - p.at.x, s.ballAt.y - p.at.y);
-    if (d < 2.2) return set(out, 'rebound', 0, ANIM.rebound * clamp01((s.ballLift - 1.3) / 1.4), false);
+  // The sim gives him the ball when it has come down; when he is under it he is seen to take it out of the air and bring it down.
+  if (b.kind === 'loose' && b.chaser === i && s.phase === 'rebound') {
+    const u = (t - b.t0) / b.ticks;
+    if (u < 1 && Math.hypot(b.to.x - p.at.x, b.to.y - p.at.y) < ANIM.reboundM) {
+      const got = u >= ANIM.reboundTake;
+      out.ball = got;
+      const f = got ? play((u - ANIM.reboundTake) / (1 - ANIM.reboundTake), GATHERED.rebound!, 6) : play(u / ANIM.reboundTake, 0, GATHERED.rebound! - 1);
+      return set(out, 'rebound', f, ANIM.rebound * arc(u - 0.15, 2 * (ANIM.reboundTake - 0.15)), false);
+    }
   }
   const sr = since(t, m.reboundTick);
-  if (sr >= 0 && sr < ANIM.reboundCatch && i === m.reboundPlayer) return set(out, 'rebound', 1, ANIM.rebound * 0.6 * (1 - sr / ANIM.reboundCatch), false);
+  if (sr >= 0 && sr < ANIM.reboundCatch && i === m.reboundPlayer) return set(out, 'rebound', FRAMES.rebound - 1, 0, false);
   if (b.kind === 'toss' && p.job === 'jump') {
     const u = clamp01((t - b.t0) / b.ticks);
-    return set(out, 'rebound', u > 0.85 ? 1 : 0, ANIM.rebound * clamp01((u - 0.45) / 0.45), false);
+    return set(out, 'rebound', u < 0.45 ? 0 : u < 0.6 ? 1 : 2, ANIM.rebound * clamp01((u - 0.45) / 0.45), false);
   }
 
   if (b.kind === 'pass' && b.passer === i) {
-    const e = since(t, b.t0);
-    if (e < ANIM.passRelease) return set(out, 'pass', e < ANIM.passWind ? 0 : 1, 0, null);
+    const w = passWind(b);
+    const e = t - b.t0;
+    if (e < w) {
+      out.ball = true;
+      return set(out, 'pass', play(e / w, 1, RELEASED.pass! - 1), 0, null);
+    }
+    const after = ((e - w) * TICK_S) / ANIM.passRelease;
+    if (after < 1) return set(out, 'pass', play(after, RELEASED.pass!, 5), 0, null);
   }
-  if (b.kind === 'pass' && b.receiver === i && (t - b.t0) / b.ticks > 0.65) return set(out, 'hold', 0, 0, false);
+  if (b.kind === 'pass' && b.receiver === i && (t - b.t0) / b.ticks > 0.65) return set(out, 'hold', beat('hold', ANIM.breathe), 0, false);
 
   if (b.kind === 'held' && b.by === i) {
-    if (b.dribbling) return set(out, 'dribble', dribbleFrame(motion.cycle), 0, motion.speed > ANIM.runSpeed ? null : true);
-    return set(out, 'hold', slow, 0, true);
+    if (!b.dribbling) return set(out, 'hold', beat('hold', ANIM.breathe), 0, true);
+    out.moving = faster(ANIM.runSpeed);
+    return set(out, 'dribble', cycleFrame('dribble', motion.cycle), 0, out.moving ? null : true);
   }
 
-  if (motion.speed > ANIM.runSpeed) return set(out, 'run', runFrame(motion.cycle), 0, null);
   const live = s.phase === 'half-court' || s.phase === 'shot' || s.phase === 'bring-up' || s.phase === 'fast-break';
-  if ((live && p.side !== s.offence) || p.job === 'box-out') return set(out, 'defend', slow, 0, false);
-  return set(out, 'idle', slow, 0, null);
+  const guarding = (live && p.side !== s.offence) || p.job === 'box-out';
+  if (guarding ? motion.speed > ANIM.slideTo : faster(ANIM.runSpeed)) return set(out, 'run', cycleFrame('run', motion.cycle), 0, null);
+  if (guarding) {
+    out.moving = faster(ANIM.slideFrom);
+    return set(out, 'defend', out.moving ? cycleFrame('defend', motion.cycle) : beat('defend', ANIM.stance), 0, false);
+  }
+  return set(out, 'idle', beat('idle', ANIM.breathe), 0, null);
 }
 
 /** Which way a body faces on screen: toward the camera, away from it, or across it, and to the left or the right. */
-export type FacingView = 'front' | 'side' | 'back';
 export interface Facing {
-  view: FacingView;
+  view: View;
   left: boolean;
 }
 
@@ -315,9 +420,6 @@ export function faceToward(dx: number, dy: number, out: Facing): Facing {
   return out;
 }
 
-/** The atlas view for a facing. The present sprites have no profile, so side-on is drawn from the front; art with one drops this. */
-export const spriteView = (view: FacingView): View => (view === 'back' ? 'back' : 'front');
-
 /** The point a body looks at, for its pick: the hoop it attacks, the ball, or nothing (its own heading). */
 export function lookAt(s: HoopsSnapshot, i: number, pick: AnimPick, out: { x: number; y: number }): boolean {
   const p = s.players[i]!;
@@ -330,7 +432,8 @@ export function lookAt(s: HoopsSnapshot, i: number, pick: AnimPick, out: { x: nu
   if (pick.faceHoop === false) {
     out.x = s.ballAt.x - p.at.x;
     out.y = s.ballAt.y - p.at.y;
-    return Math.abs(out.x) + Math.abs(out.y) > 0.05;
+    // A ball in his hands or at his feet doesn't turn him.
+    return Math.hypot(out.x, out.y) > 0.5;
   }
   out.x = p.heading.x;
   out.y = p.heading.y;
