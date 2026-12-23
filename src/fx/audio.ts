@@ -33,6 +33,7 @@ import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetire
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
+import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
 import { careerNamespace } from '../core/storage/local';
@@ -340,12 +341,13 @@ export interface MusicCueSpec {
 }
 
 export const MUSIC_CUES: Readonly<Record<MusicCue, MusicCueSpec>> = {
-  // A final's intro: the anthem's build under the cards, the hook riff as the teams run out, fading into the crowd.
-  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1, hit: 8.86 },
+  // A final's intro: the anthem with the band already in, the hook as the teams run out, fading into the crowd.
+  // The openers' beats (src/ui/openers/beats.ts) sit on these three cuts: change one and change the other.
+  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1, hit: 13.44 },
   // Every other match's: Scrum Call, the same way.
-  runout: { file: 'runout.m4a', gain: 0.5, rank: 1, hit: 11.86 },
-  // The second half: Scrum Call's breakdown, dropping as they run back on.
-  restart: { file: 'restart.m4a', gain: 0.5, rank: 1, hit: 3.67 },
+  runout: { file: 'runout.m4a', gain: 0.5, rank: 1, hit: 13.44 },
+  // The second half: Scrum Call's slams, the hook as they run back on.
+  restart: { file: 'restart.m4a', gain: 0.5, rank: 1, hit: 3.28 },
   // A win at full time: the song's last bar and final hit, in place of the synth sting.
   win: { file: 'win.m4a', gain: 0.65, rank: 2 },
   // A Grand Final won: the vocal final chorus to the end.
@@ -610,6 +612,20 @@ export class AudioEngine {
       });
     }
     return p;
+  }
+
+  /**
+   * Have the next match's opening music decoded before its cards open: they start on the beat, so a track
+   * fetched then comes in late. Called on every state change, and does its work once a week: a load that
+   * fails waits for the match, which asks again.
+   */
+  private introReady = false;
+  readyIntroMusic(newWeek = false): void {
+    if (!this.running || !musicAllowed() || (this.preview ?? getState().settings).muted) return;
+    if (!newWeek && this.introReady) return;
+    this.introReady = true;
+    void this.loadMusic('runout');
+    if (leagueSeasonView(getState())?.next?.stageKind === 'knockout') void this.loadMusic('walkout');
   }
 
   /** The cue sounding or pending now, or null. */
@@ -959,6 +975,8 @@ export class AudioEngine {
       }),
     );
     this.unsubs.push(bus.on('match:intro', (intro) => this.onIntro(intro)));
+    this.unsubs.push(bus.on('state:changed', () => this.readyIntroMusic()));
+    this.unsubs.push(bus.on('week:advanced', () => this.readyIntroMusic(true)));
     this.unsubs.push(bus.on('match:finished', ({ fixture, result }) => this.onFinished(fixture, result)));
     this.unsubs.push(bus.on('match:premiership', () => void this.playMusic('premiership', 1.4)));
     this.unsubs.push(

@@ -8,6 +8,8 @@ export interface GaitJob {
   picture: PitchPicture;
   half: number;
   size: Size;
+  /** Paint exactly these instead, on the job's half beat (the match openers, src/ui/openers/castPainter.ts). */
+  pictures?: readonly PitchPicture[];
 }
 export interface Prepared {
   epoch: number;
@@ -16,7 +18,8 @@ export interface Prepared {
 }
 
 /** Complete one ordinary observed stride, without advancing the simulation or anticipating a pass. */
-export function remainingStride({ picture: p, half }: GaitJob) {
+export function remainingStride({ picture: p, half, pictures }: GaitJob) {
+  if (pictures) return pictures.map((picture) => ({ picture, half }));
   const gait = p.strideFrame;
   if (gait === undefined || gait < 0 || p.movement || (p.action !== 'run' && p.action !== 'carry')) return [];
   const steps = [];

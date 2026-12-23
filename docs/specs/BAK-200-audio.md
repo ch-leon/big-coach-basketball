@@ -3,6 +3,7 @@
 > **Scrum Call (23 Dec 2026).** A second track of Leon's plays over the [match intros](match-intros.md):
 > before kick-off, and as the sides run back on for the second half. The anthem's walk-out riff is now for
 > finals only. Each cue's `hit` in `MUSIC_CUES` is timed to the run-out.
+> All three cuts now start with the band already in (#1784), and the next match's track loads ahead of it.
 >
 > **The anthem (18 Dec 2026, #977).** Music is back, only at the big moments: Leon's stadium-rock
 > anthem loops on the title screen (`src/fx/titleMusic.ts`, streamed), and cuts of it play at the
