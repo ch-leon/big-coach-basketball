@@ -7,15 +7,14 @@
 //   … --from 5001   other seeds
 //
 // Each line is an average with its standard error. A man is put beside his team-mates or his
-// opposite number; an area is put beside the other side's, when the side it is best at and the
-// other are at least `SCOUT.apart` rating points apart. Under about two standard errors it
-// predicts nothing.
+// opposite number, a side beside the other. Under about two standard errors it predicts
+// nothing. The numbers it gave are in docs/specs/basketball-live-match.md §10.
 import { spawn } from 'node:child_process';
 import type { Side } from '../court';
 import { applyHoops, HOOPS } from '../knobs';
 import { runMatch, type HoopsResult } from '../runMatch';
-import { labSides, overall, type HoopsTeamSheet, type StatKey } from '../sheets';
-import { AREAS, areaRating, bestScorer, bestShooter, heightGap, SCOUT, sideAreas, type AreaKey } from './scout';
+import { labSides, overall, type HoopsTeamSheet } from '../sheets';
+import { areaEdges, bestScorer, bestShooter, heightGap, SCOUT, type AreaKey } from './scout';
 
 type Tally = Record<string, { n: number; sum: number; sq: number; up: number }>;
 function add(t: Tally, key: string, v: number): void {
@@ -56,7 +55,6 @@ function check(t: Tally, us: HoopsTeamSheet, them: HoopsTeamSheet, r: HoopsResul
   const bench = { home: 0, away: 0 };
   for (const side of ['home', 'away'] as const) {
     const five = sheets[side].players;
-    const other: Side = side === 'home' ? 'away' : 'home';
     const pts = five.map((_, i) => line(side, i).points);
     const over = (i: number, others: readonly number[]): number => pts[i]! - others.reduce((a, k) => a + pts[k]!, 0) / others.length;
     const star = bestScorer(sheets[side]);
@@ -66,20 +64,11 @@ function check(t: Tally, us: HoopsTeamSheet, them: HoopsTeamSheet, r: HoopsResul
     if (s !== 0) add(t, 'scorer: when not the point guard, points over him', over(s, [0]));
     const sh = five.indexOf(bestShooter(sheets[side], star));
     add(t, 'shooter: points over the other outside men\'s average', over(sh, [0, 1, 2, 3].filter((k) => k !== sh && k !== s)));
-    const a = sideAreas(sheets[side]);
-    for (const [name, x] of a ? ([['best', a.best], ['worst', a.worst]] as const) : []) {
-      const edge = x.rating - areaRating(sheets[other], x.key);
-      const up = name === 'best' ? 1 : -1;
-      if (edge * up >= SCOUT.apart) add(t, `area ${x.key}, ${name}: ${SHOWS[x.key].what}, over them`, SHOWS[x.key].of(r, side) - SHOWS[x.key].of(r, other));
-    }
     bench[side] = [5, 6, 7, 8, 9].reduce((x, i) => x + line(side, i).points, 0);
   }
   const margin = r.score.home - r.score.away;
-  // Every area, whether or not it is anybody's best: the side ahead in it against the other.
-  for (const key of Object.keys(AREAS) as AreaKey[]) {
-    const d = areaRating(us, key) - areaRating(them, key);
-    if (Math.abs(d) >= SCOUT.apart) add(t, `edge ${key}: ${SHOWS[key].what}, over them`, Math.sign(d) * (SHOWS[key].of(r, 'home') - SHOWS[key].of(r, 'away')));
-  }
+  const { ours, theirs } = areaEdges(us, them);
+  for (const [x, side, other] of [[ours, 'home', 'away'], [theirs, 'away', 'home']] as const) if (x) add(t, `ahead in ${x.key}: ${SHOWS[x.key].what}, over them`, SHOWS[x.key].of(r, side) - SHOWS[x.key].of(r, other));
   const g = heightGap(us, them);
   if (g) {
     const [i, tall, short]: [number, Side, Side] = g.taller === 'us' ? [us.players.indexOf(g.us), 'home', 'away'] : [them.players.indexOf(g.them), 'away', 'home'];
@@ -90,9 +79,9 @@ function check(t: Tally, us: HoopsTeamSheet, them: HoopsTeamSheet, r: HoopsResul
     }
   }
   // Tried and dropped: IQ as an area, and the deeper bench.
-  const iq = (s: HoopsTeamSheet, k: StatKey = 'iq'): number => s.players.reduce((a, p) => a + p.stats[k], 0) / 5;
+  const iq = (s: HoopsTeamSheet): number => s.players.reduce((a, p) => a + p.stats.iq, 0) / 5;
   const q = iq(us) - iq(them);
-  if (Math.abs(q) >= SCOUT.apart) add(t, 'dropped, IQ: turnovers saved, over them', Math.sign(q) * (r.totals.away.turnovers - r.totals.home.turnovers));
+  if (Math.abs(q) >= SCOUT.ahead / 2) add(t, 'dropped, IQ: turnovers saved, over them', Math.sign(q) * (r.totals.away.turnovers - r.totals.home.turnovers));
   const deep = (s: HoopsTeamSheet): number => s.bench.reduce((a, p) => a + overall(p), 0) / 5;
   const d = deep(us) - deep(them);
   if (Math.abs(d) >= 1) {

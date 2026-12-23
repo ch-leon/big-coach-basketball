@@ -20,18 +20,15 @@ export const SCOUT = {
   ball: 30,
   /** Opposite numbers this many cm apart are a mismatch. */
   mismatch: 6,
-  /** A best and a worst area this close, in rating points, are neither. */
-  apart: 3,
+  /** A side this many rating points ahead in an area is better at it. Less than that does not show in a match. */
+  ahead: 6,
 } as const;
 
-export interface AreaRating {
+/** An area one side is ahead in, and both sides' ratings: the mean of its stat over its men, 1 to 100. */
+export interface AreaEdge {
   key: AreaKey;
-  /** The mean of its stat over its men, 1 to 100. */
-  rating: number;
-}
-export interface SideAreas {
-  best: AreaRating;
-  worst: AreaRating;
+  us: number;
+  them: number;
 }
 export interface HeightGap {
   /** Which side has the taller man, and the two of them. */
@@ -47,9 +44,9 @@ export interface ScoutReport {
   shooter: HoopsPlayerSheet;
   /** The biggest gap between opposite numbers, either way; null when nobody towers over anybody. */
   height: HeightGap | null;
-  /** Each side's own best and worst; null for a side with nothing between them. */
-  us: SideAreas | null;
-  them: SideAreas | null;
+  /** What we are furthest ahead in, which is their worst area against us, and what they are; null when it is too little to matter. */
+  ours: AreaEdge | null;
+  theirs: AreaEdge | null;
 }
 
 /** The first of the highest: sheets come in position order, so a tie goes to the smaller man. */
@@ -61,11 +58,16 @@ export function areaRating(t: HoopsTeamSheet, key: AreaKey): number {
   return men.reduce((a, p) => a + p.stats[stat], 0) / men.length;
 }
 
-export function sideAreas(t: HoopsTeamSheet): SideAreas | null {
-  const all = KEYS.map((key) => ({ key, rating: areaRating(t, key) }));
-  const best = top(all, (a) => a.rating);
-  const worst = top(all, (a) => -a.rating);
-  return best.rating - worst.rating >= SCOUT.apart ? { best, worst } : null;
+/** What `a` is furthest ahead of `b` in. */
+function lead(a: HoopsTeamSheet, b: HoopsTeamSheet): AreaKey | null {
+  const by = (key: AreaKey): number => areaRating(a, key) - areaRating(b, key);
+  const best = top(KEYS, by);
+  return by(best) >= SCOUT.ahead ? best : null;
+}
+
+export function areaEdges(us: HoopsTeamSheet, them: HoopsTeamSheet): Pick<ScoutReport, 'ours' | 'theirs'> {
+  const edge = (key: AreaKey | null): AreaEdge | null => key && { key, us: areaRating(us, key), them: areaRating(them, key) };
+  return { ours: edge(lead(us, them)), theirs: edge(lead(them, us)) };
 }
 
 export function bestScorer(t: HoopsTeamSheet): HoopsPlayerSheet {
@@ -84,5 +86,5 @@ export function heightGap(us: HoopsTeamSheet, them: HoopsTeamSheet): HeightGap |
 
 export function scoutReport(us: HoopsTeamSheet, them: HoopsTeamSheet): ScoutReport {
   const scorer = bestScorer(them);
-  return { scorer, shooter: bestShooter(them, scorer), height: heightGap(us, them), us: sideAreas(us), them: sideAreas(them) };
+  return { scorer, shooter: bestShooter(them, scorer), height: heightGap(us, them), ...areaEdges(us, them) };
 }
