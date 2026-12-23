@@ -5,7 +5,6 @@ import { makeRng } from '../../../src/utils/rng';
 import {
   DRIVE_OUTCOMES,
   driveContest,
-  playedDrive,
   offenceReboundShare,
   passChance,
   passContest,
@@ -56,13 +55,9 @@ describe('the drive (§5.2)', () => {
     for (const o of DRIVE_OUTCOMES) expect(rate((r) => driveContest(r, sit), (v) => v === o)).toBeCloseTo(table[o], 1);
   });
 
-  it('a better driver gets more blow-bys; until fouls (M3) a foul on the defender is played as contained', () => {
+  it('a better driver gets more blow-bys', () => {
     const blow = (d: number) => rate((r) => driveContest(r, { drive: d, defence: 60 }), (v) => v === 'blow-by');
     expect(blow(75)).toBeGreaterThan(blow(60) + 0.04);
-    expect(rate((r) => playedDrive(driveContest(r, { drive: 60, defence: 60 })), (v) => v === 'contained')).toBeCloseTo(0.6, 1);
-    expect(playedDrive('stripped')).toBe('stripped');
-    expect(playedDrive('charge')).toBe('charge');
-    expect(playedDrive('foul')).toBe('contained');
   });
 });
 

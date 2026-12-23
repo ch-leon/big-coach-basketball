@@ -19,6 +19,8 @@ import { stepHalfCourt } from './phases/halfCourt';
 import { stepShot } from './phases/shot';
 import { stepRebound } from './phases/rebound';
 import { stepLoose } from './phases/loose';
+import { stepFreeThrows } from './phases/freeThrows';
+import { inPenalty } from './phases/foul';
 import { violation } from './phases/turnover';
 
 export class HoopsSim implements MatchSim<HoopsSnapshot> {
@@ -40,6 +42,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       possession: 0,
       tripAt: null,
       phase: { kind: 'over', start: 0 },
+      teamFouls: { home: 0, away: 0 },
       events: [],
       finished: false,
       passes: 0,
@@ -102,6 +105,8 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
         return stepRebound(st);
       case 'loose':
         return stepLoose(st, at);
+      case 'free-throws':
+        return stepFreeThrows(st);
       case 'interval':
         return stepInterval(st, at);
       case 'over':
@@ -112,7 +117,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
   private clockView(): ClockView {
     const st = this.state;
     const c = st.clock;
-    const off = st.phase.kind === 'tip' || st.phase.kind === 'interval' || st.phase.kind === 'over' || c.game < c.shot;
+    const off = st.phase.kind === 'free-throws' || st.phase.kind === 'tip' || st.phase.kind === 'interval' || st.phase.kind === 'over' || c.game < c.shot;
     return { quarter: c.quarter, quarters: c.quarters, game: c.game * TICK_S, running: c.running, shot: off ? null : c.shot * TICK_S };
   }
 
@@ -132,6 +137,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
         at: { ...p.body.pos },
         heading: { ...p.body.heading },
         job: p.job,
+        fouls: p.fouls,
       })),
       ball: structuredClone(st.ball),
       ballAt: place.at,
@@ -142,8 +148,10 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       offence: st.offence,
       dir: attackDir(st.offence),
       possession: st.possession,
-      phase: st.phase.kind,
+      phase: st.phase.kind === 'free-throws' ? (st.phase.stage === 'gather' || st.phase.stage === 'flight' ? 'shot' : 'free-throw') : st.phase.kind,
       finished: st.finished,
+      teamFouls: { ...st.teamFouls },
+      penalty: { home: inPenalty(st, 'home'), away: inPenalty(st, 'away') },
       teams: { home: st.teams.home.name, away: st.teams.away.name },
     };
   }

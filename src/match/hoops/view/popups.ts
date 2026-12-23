@@ -1,6 +1,6 @@
 // src/match/hoops/view/popups.ts — the short pop-up at the moments a coach must be able
-// to follow (spec §10): a shot, a make, a miss, a rebound, a steal, a turnover and the
-// tip, each naming the player.
+// to follow (spec §10): a shot, a make, a miss, a rebound, a steal, a turnover, a foul,
+// a trip to the line, each free throw and the tip, each naming the player.
 // Pure: an event and the players in, a line out.
 import type { HoopsEvent, HoopsPlayerView } from '../snapshot';
 
@@ -19,10 +19,22 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[]): Po
   const who = `#${p.num} ${p.name}`;
   switch (e.kind) {
     case 'shot':
+      // A fouled shot's call is the whistle, over the man who fouled him.
+      if (e.fouled) return null;
       return { text: `${who} SHOOTS`, player: p.id, big: false };
+    case 'foul':
+      // A charge is called as the turnover it is.
+      return e.detail === 'charge' ? null : { text: `FOUL ${who}`, player: p.id, big: false };
+    case 'free-throws':
+      return { text: `${e.shots} FREE THROW${e.shots === 1 ? '' : 'S'} ${who}`, player: p.id, big: false };
     case 'make':
+      if (e.free) return { text: `GOOD! ${e.free.n} OF ${e.free.of}`, player: p.id, big: true };
+      if (e.fouled) return { text: `AND ONE! ${who}`, player: p.id, big: true };
       return { text: e.points === 3 ? `THREE! ${who}` : `SCORES! ${who}`, player: p.id, big: true };
     case 'miss':
+      if (e.free) return { text: `MISS ${e.free.n} OF ${e.free.of}`, player: p.id, big: false };
+      // He is on his way to the line, and that is the pop-up.
+      if (e.fouled) return null;
       return { text: `MISS ${who}`, player: p.id, big: false };
     case 'rebound':
       return { text: `REBOUND ${who}`, player: p.id, big: false };

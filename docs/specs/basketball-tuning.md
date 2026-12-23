@@ -76,10 +76,48 @@ turnovers on even sides. What moved, and why:
   bands, and a match is about 12.6 minutes to watch against about 8.6. 2:00 stays the
   default; O1 stays open for Leon to decide after watching.
 
+## Measured (M3)
+
+### Fouls and free throws (23 December 2026)
+
+800 seeds a cell (`npx vite-node src/match/hoops/balance/cli.ts -- --plan src/match/hoops/balance/m3.json --seeds 800`).
+M2 is the same plan on the code before M3.
+
+| Measure | Spec §12 band | M2, even 60 v 60 | Even 60 v 60 | Red v Blue |
+|---|---|---|---|---|
+| Fouls, both sides | 9–14 | | 10.4 | 9.9 |
+| Free throws attempted, both sides | 7–12 | | 9.1 | 8.8 |
+| Free throws made | 68–78% | | 72.3% | 73.2% |
+| Possessions, each side | 26–32 | 30.0 | 30.8 | 30.5 |
+| Points, each side | 26–36 | 28.9 | 31.3 | 31.5 |
+| Field goals made | 43–49% | 44.9% | 45.7% | 45.9% |
+| Threes made | 32–38% | 33.2% | 33.1% | 33.5% |
+| Shot mix: rim / short + mid / three | 30–40 / 20–30 / 30–40% | 33.4 / 30.8 / 35.8 | 34.4 / 29.6 / 36.0 | 32.6 / 29.2 / 38.1 |
+| Turnovers, share of possessions | 12–16% | 15.5% | 15.6% | 15.0% |
+| Steals, both sides | 4–7 | 6.4 | 6.6 | 6.2 |
+| Offensive rebounds, share of misses | 22–30% | 24.6% | 24.2% | 24.1% |
+| Makes assisted | 50–65% | 55.6% | 56.4% | 58.1% |
+| Points from fast breaks | 10–18% | 10.2% | 10.6% | 10.3% |
+| Margin of 5 or fewer | 45–55% | 44.8% ±1.8 | 42.4% ±1.7 | 43.8% ±1.8 |
+| Level at full time | 4–7% | 4.9% ±0.8 | 2.6% ±0.6 | 4.6% ±0.7 |
+
+The §5.8 foul rates are the spec's own and landed in the bands as they were. By contest,
+both sides: 4.3 shooting, 3.7 on a drive, 1.1 charge, 0.8 on a rebound, 0.5 on a reach.
+Three things moved:
+
+- **Shot choice.** A missed shot on which he is fouled is not a shot taken, which cost the rim
+  its share. `decide.rim` 1.45 → 1.7, `decide.short` 0.75 → 0.63, `decide.mid` 0.7 → 0.58 and
+  `decide.three` 0.55 → 0.52 put it back, and bring short and mid-range under 30% for the first time.
+- **Fast breaks.** `fastBreak.caught` 50 → 55 keeps their points in the band.
+- **Bodies.** `move.untangle` 3: a man squeezed off one body could be left inside another.
+
+**Close games are still just under their band**, as they were in M2, and level games were under
+theirs on even sides in this run (a count of about twenty matches in 800). The bench comes next and moves both.
+
 ## What M1 folded
 
-The spec's contests are played with all their outcomes; where M1 does not have an
-outcome yet, the sim shows the nearest one it has.
+Where M1 did not have a contest's outcome yet, the sim showed the nearest one it had. M2
+and M3 play them all but one: **a block at the rim is still folded into the miss**.
 
 | Contest | Outcome M1 lacks | Shown as | Comes in |
 |---|---|---|---|
@@ -134,6 +172,7 @@ outcome yet, the sim shows the nearest one it has.
 | `move.drive` | 0.95 | A blow-by to the rim. |
 | `move.crash` | 0.9 | Crashing the glass and chasing a loose ball. |
 | `move.bodyRadius` | 0.8 | Two bodies closer than this are pushed apart. Also keeps markers apart on screen. |
+| `move.untangle` | 3 | How many times a tick they are pushed apart, so a man squeezed off one is not left inside another. |
 
 ## Lab sheets (§3)
 
@@ -193,9 +232,9 @@ outcome yet, the sim shows the nearest one it has.
 | `drive.blowBy` | 22 | Blow-by share at 60 v 60, %. |
 | `drive.contained` | 53 | Contained. |
 | `drive.pullUp` | 10 | Pull-up jumper off the dribble. |
-| `drive.stripped` | 4 | Stripped (M1 shows contained). |
-| `drive.foul` | 7 | Foul on the defender (M1 shows contained). |
-| `drive.charge` | 2 | Charge (M1 shows contained). |
+| `drive.stripped` | 4 | Stripped: a steal. |
+| `drive.foul` | 7 | Foul on the defender: the ball from the side, or free throws in the penalty. |
+| `drive.charge` | 2 | Charge: an offensive foul and a turnover. |
 | `drive.perPoint` | 0.5 | Points of blow-by share per point of Drive over Perimeter defence, taken from contained. |
 | `drive.reveal` | 0.6 | Seconds from the first step to the outcome showing (and the feed line). |
 | `drive.containedStep` | 1.5 | How far a contained drive gets, m. |
@@ -209,6 +248,40 @@ outcome yet, the sim shows the nearest one it has.
 | `drive.helpPerIq` | 0.5 | … plus this per point of his Hoops IQ from 60. |
 | `drive.kickBase` | 55 | With help come, the driver kicks it out to the man left open this often, % … |
 | `drive.kickPerPassing` | 0.5 | … plus this per point of Passing from 60. Otherwise he finishes through the help. |
+
+## Fouls and free throws (§5.8)
+
+A drive's foul and charge, and a reach's foul, are shares of those contests: `drive.foul`,
+`drive.charge` and `steal.reachFoul`.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `foul.rim` | 18 | A contested shot at the rim is fouled this often, %. |
+| `foul.jumper` | 2 | Any other contested shot. |
+| `foul.andOne` | 25 | A fouled shot still goes in this often, %, and gives one free throw. |
+| `foul.rebound` | 5 | On a contested rebound the side that lost it fouls the man who won it this often, %. |
+| `foul.reboundM` | 3 | Contested: men of both sides within this of where it comes down, m. |
+| `foul.bonusAt` | 4 | From a side's this-many-th defensive foul in a half, each one gives free throws (the penalty). A charge is not counted. |
+| `foul.bonusShots` | 2 | How many. |
+| `clock.shotFoul` | 7 | After a defensive foul the shot clock goes up to this if it was lower, s. |
+| `free.base` | 50 | A free throw goes in this often, % … |
+| `free.perShooting` | 0.4 | … plus this per point of Shooting (74% at 60). |
+| `free.clutchPerIq` | 0.2 | In the clutch, plus this per point of Hoops IQ from 60. |
+| `free.clutchTime` | 60 | The clutch: this much or less left in the match, s … |
+| `free.clutchMargin` | 3 | … and the scores within this. |
+| `free.lineUpBy` | 5 | He shoots once everyone is on his spot, or after this long, s … |
+| `free.arrive` | 0.5 | … on a spot meaning within this, m. |
+| `free.settle` | 1 | He bounces it for this long before each one, s. |
+| `free.returnTime` | 0.7 | Between shots the ball comes off the rim to a team-mate at the lane in this long, s … |
+| `free.returnM` | 0.8 | … this far in from his spot, m, and he passes it back. |
+| `free.shooterDepth` | 6 | The shooter's spot, m in from the baseline (the line is at 5.8). |
+| `free.laneAcross` | 2.95 | The men along the key stand this far across from the middle … |
+| `free.lowDepth` | 2.1 | … the two defenders nearest the hoop this far in … |
+| `free.midDepth` | 3.5 | … two of the offence beside them … |
+| `free.highDepth` | 4.9 | … and the third defender. |
+| `free.backDepth` | 9.2 | The rest stand this far in, beyond the arc … |
+| `free.backOffence` | 2.2 | … the offence this far either side of the middle … |
+| `free.backDefence` | 4 | … the defence this far. |
 
 ## The pass (§5.3)
 
@@ -276,10 +349,10 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
 | `decide.evPower` | 3 | How sharply a better shot is preferred. |
-| `decide.rim` | 1.45 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
-| `decide.short` | 0.75 | ... short range ... |
-| `decide.mid` | 0.7 | ... mid-range ... |
-| `decide.three` | 0.55 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
+| `decide.rim` | 1.7 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
+| `decide.short` | 0.63 | ... short range ... |
+| `decide.mid` | 0.58 | ... mid-range ... |
+| `decide.three` | 0.52 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
 | `decide.forceAt` | 1.4 | With this long or less on the shot clock (or in the quarter), he shoots. |
 | `decide.again` | 0.3 | Set down with nothing on, he looks again after this, s. |
@@ -364,11 +437,11 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 |---|---|---|
 | `handle.error` | 1.5 | Added in M2. |
 | `handle.perHandling` | 0.06 | Added in M2. |
-| `steal.reachRate` | 3 | Added in M2. |
+| `steal.reachRate` | 3 | At each look the handler takes, his man reaches this often, %. |
 | `steal.reachPerIq` | 0.1 | Added in M2. |
 | `steal.reachM` | 1.2 | Added in M2. |
 | `steal.reachWin` | 6 | Added in M2. |
-| `steal.reachFoul` | 15 | Added in M2. |
+| `steal.reachFoul` | 15 | A reach is a foul this often, %. |
 | `steal.reachPerPoint` | 0.1 | Added in M2. |
 | `steal.jumpRate` | 3 | Added in M2. |
 | `steal.jumpWin` | 18 | Added in M2. |
@@ -387,7 +460,7 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 |---|---|---|
 | `fastBreak.longM` | 2.4 | Added in M2. |
 | `fastBreak.push` | 90 | Added in M2. |
-| `fastBreak.caught` | 50 | Added in M2. |
+| `fastBreak.caught` | 55 | Each man who lost the ball is caught flat this often, %, less `fastBreak.perSpeed` a point of Speed over 60. 50 until M3. |
 | `fastBreak.perSpeed` | 0.5 | Added in M2. |
 | `fastBreak.caughtFor` | 1 | Added in M2. |
 | `fastBreak.trail` | 0.8 | Added in M2. |

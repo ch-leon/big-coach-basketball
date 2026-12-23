@@ -7,7 +7,7 @@ import { makeBody, type Body } from '../core/body';
 import { dist, type Vec } from '../core/vec';
 import type { Rng } from '../../utils/rng';
 import { attackDir, hoopOf, otherSide, type Side } from './court';
-import type { PlayedDrive } from './contests';
+import type { DriveOutcome } from './contests';
 import { HOOPS } from './knobs';
 import { topSpeed, type HoopsPlayerSheet, type HoopsTeamSheet } from './sheets';
 import type { HoopsBall, HoopsEvent, HoopsEventKind, Job } from './snapshot';
@@ -25,11 +25,13 @@ export interface HoopsPlayer {
   pace: number;
   /** Caught flat (ball-watching, a missed lunge, heads down after a turnover): he stands until this tick. */
   flatUntil: number;
+  /** Personal fouls. */
+  fouls: number;
 }
 
 export interface DriveState {
   start: number;
-  outcome: PlayedDrive | 'handling';
+  outcome: DriveOutcome | 'handling';
   revealAt: number;
   /** Where the drive is going: the rim, or where a stopped drive stalls. */
   target: Vec;
@@ -43,6 +45,21 @@ export interface CutState {
   there: number | null;
 }
 
+/**
+ * A trip to the line: shot `n` of `of`. He lines up, settles, gathers and lets go; after one
+ * that is not the last a team-mate at the lane sends the ball back to him.
+ */
+export interface FreeThrows {
+  kind: 'free-throws';
+  start: number;
+  shooter: number;
+  n: number;
+  of: number;
+  stage: 'line-up' | 'settle' | 'gather' | 'flight' | 'return';
+  /** When this stage began. */
+  at: number;
+}
+
 export type Phase =
   | { kind: 'tip'; start: number; winner: number }
   | { kind: 'inbound'; start: number; stage: 'fetch' | 'set'; inbounder: number; receiver: number; setAt: number; out: Vec; receive: Vec }
@@ -50,8 +67,9 @@ export type Phase =
   | { kind: 'fast-break'; start: number; runners: number[]; back: number[]; dumped: boolean }
   | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null; cut: CutState | null }
   | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; forced: boolean }
-  | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean }
+  | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean; fouled: boolean }
   | { kind: 'loose'; start: number; winner: number; passer: number }
+  | FreeThrows
   | { kind: 'interval'; start: number }
   | { kind: 'over'; start: number };
 
@@ -85,6 +103,8 @@ export interface HoopsState {
   /** When this side last got the ball in play; null until an inbound is caught. `match.possessionCap` counts from it. */
   tripAt: number | null;
   phase: Phase;
+  /** Defensive fouls by each side this half. */
+  teamFouls: Record<Side, number>;
   /** This tick's events (replaced every step). */
   events: HoopsEvent[];
   finished: boolean;
@@ -104,7 +124,7 @@ export function makePlayers(teams: Record<Side, HoopsTeamSheet>): HoopsPlayer[] 
   for (const side of ['home', 'away'] as const) {
     teams[side].players.forEach((sheet, slot) => {
       const body = makeBody({ x: HOOPS.court.length / 2, y: HOOPS.court.width / 2 }, topSpeed(sheet.stats.speed), { x: attackDir(side), y: 0 }, HOOPS.move.accel);
-      out.push({ id: out.length, side, slot, sheet, body, job: 'space', target: { ...body.pos }, pace: HOOPS.move.jog, flatUntil: 0 });
+      out.push({ id: out.length, side, slot, sheet, body, job: 'space', target: { ...body.pos }, pace: HOOPS.move.jog, flatUntil: 0, fouls: 0 });
     });
   }
   return out;

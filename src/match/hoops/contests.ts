@@ -4,9 +4,7 @@
 // without a match: baseline(situation) → ± attributes → one roll (BAK-208's recipe;
 // traits come in M6).
 //
-// Where a contest has an outcome the match does not play yet (a foul on the defender,
-// M3), the contest still returns it at the spec's rate, and `playedDrive` /
-// `playedReach` say what is shown instead (docs/specs/basketball-tuning.md lists each fold).
+// Fouls come out of these contests (§5.8), never from a separate roll over the top.
 import { HOOPS } from './knobs';
 import type { Zone } from './court';
 
@@ -52,11 +50,40 @@ export function shotChance(sit: ShotSituation): number {
   return pct(Math.max(s.floor, Math.min(s.ceiling, p)));
 }
 
-/** One roll: does it go in? */
-export function shotContest(roll: number, sit: ShotSituation): { made: boolean; chance: number; contest: Contest } {
-  const chance = shotChance(sit);
-  return { made: roll < chance, chance, contest: contestOf(sit.defender) };
+/** How often a shot is fouled, 0..1 (§5.8): only a contested one, and far more at the rim. */
+export function shotFoulChance(sit: ShotSituation): number {
+  if (contestOf(sit.defender) === 'open') return 0;
+  return clamp01(pct(sit.zone === 'rim' ? HOOPS.foul.rim : HOOPS.foul.jumper));
 }
+
+/**
+ * One roll: is he fouled, and does it go in? The bottom of the roll is the foul's share
+ * (a part of it goes in all the same, "and one"); what is left is the shot as it stood.
+ * `chance` is the make chance of the shot nobody fouled.
+ */
+export function shotContest(roll: number, sit: ShotSituation): { made: boolean; fouled: boolean; chance: number; contest: Contest } {
+  const chance = shotChance(sit);
+  const contest = contestOf(sit.defender);
+  const foul = shotFoulChance(sit);
+  if (roll < foul) return { made: roll < foul * pct(HOOPS.foul.andOne), fouled: true, chance, contest };
+  return { made: (roll - foul) / (1 - foul) < chance, fouled: false, chance, contest };
+}
+
+// ── The free throw (§5.8) ────────────────────────────────────────────────────
+
+export interface FreeThrowSituation {
+  shooting: number;
+  iq: number;
+  /** The last minute of a game within one score: his Hoops IQ tells. */
+  clutch: boolean;
+}
+
+export function freeThrowChance(sit: FreeThrowSituation): number {
+  const f = HOOPS.free;
+  const p = f.base + f.perShooting * sit.shooting + (sit.clutch ? f.clutchPerIq * (sit.iq - HOOPS.stat.baseline) : 0);
+  return pct(Math.max(HOOPS.shot.floor, Math.min(HOOPS.shot.ceiling, p)));
+}
+export const freeThrowContest = (roll: number, sit: FreeThrowSituation): boolean => roll < freeThrowChance(sit);
 
 // ── The drive (§5.2) ─────────────────────────────────────────────────────────
 
@@ -87,10 +114,6 @@ export function driveContest(roll: number, sit: DriveSituation): DriveOutcome {
   }
   return 'contained';
 }
-
-/** What is played: fouls come in M3, so until then a foul on the defender stops the drive, as contained does. */
-export type PlayedDrive = Exclude<DriveOutcome, 'foul'>;
-export const playedDrive = (o: DriveOutcome): PlayedDrive => (o === 'foul' ? 'contained' : o);
 
 /** One roll as a drive starts: does he lose it himself (travel, double dribble, off his foot)? */
 export function handleContest(roll: number, handling: number): boolean {
@@ -149,9 +172,6 @@ export function reachContest(roll: number, sit: { defence: number; handling: num
   if (roll < win) return 'steal';
   return roll < win + pct(s.reachFoul) ? 'foul' : 'miss';
 }
-
-/** What is played: a reaching foul (M3) is a miss until then. */
-export const playedReach = (o: ReachOutcome): 'steal' | 'miss' => (o === 'steal' ? 'steal' : 'miss');
 
 /** Jumping the lane: does he get there? His Perimeter defence against the passer's Passing. */
 export function jumpContest(roll: number, sit: { defence: number; passing: number }): boolean {
@@ -235,3 +255,9 @@ export function reboundContest(roll: number, cands: readonly ReboundCandidate[])
   }
   return pool[pool.length - 1]!.i;
 }
+
+/** Is a rebound contested: did men of both sides go for it, near where it came down? */
+export const reboundContested = (cands: readonly ReboundCandidate[]): boolean =>
+  [true, false].every((off) => cands.some((c) => c.offence === off && c.dist <= HOOPS.foul.reboundM));
+/** One roll, on a contested rebound only: does the side that lost it foul the man who won it (§5.8)? */
+export const reboundFoul = (roll: number): boolean => roll < pct(HOOPS.foul.rebound);

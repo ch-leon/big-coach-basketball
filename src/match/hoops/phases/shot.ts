@@ -14,6 +14,8 @@ import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
 import { defenceOf, emit, nearest, offenceOf, scoreLine, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { ballPlace } from '../ball';
+import { callFoul } from './foul';
+import { startFreeThrows } from './freeThrows';
 import { startRebound } from './rebound';
 import { afterBasket } from './possession';
 import { endQuarter } from './quarter';
@@ -84,7 +86,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     // Assisted if it goes in: a pass, then a shot within two seconds with no drive (§5.3).
     const assist = st.caught && !st.drove && st.tick - st.caught.at <= ticks(HOOPS.pass.assistWithin) ? st.caught.from : null;
     st.clock.shotRunning = false;
-    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast };
+    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast, ...(res.fouled ? { fouled: true } : {}) };
     const contest = contestOf(sit.defender);
     emit(st, 'shot', shooter.side, `${tag(shooter)} shoots ${ZONE_WORDS[sit.zone]}, ${CONTEST_WORDS[contest]}${late ? ', late' : ''}`, {
       player: shooter.id,
@@ -94,7 +96,13 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
       chance: res.chance,
       late,
       fast: st.fast,
+      ...(res.fouled ? { fouled: true } : {}),
     });
+    if (res.fouled) {
+      // The whistle goes with the ball on its way: the clocks stop, and the shot still counts if it drops.
+      st.clock.running = false;
+      callFoul(st, nearest(defenceOf(st), shooter.body.pos)!.p, shooter, 'shooting', res.made ? 1 : points);
+    }
     reboundJobs(st, shooter, shooter.body.pos);
     return;
   }
@@ -105,18 +113,21 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     st.score[shooter.side] += b.points;
     st.periods[shooter.side][st.clock.quarter - 1]! += b.points;
     const from = b.assist === null ? '' : `, ${tag(st.players[b.assist]!)} with the assist`;
-    emit(st, 'make', shooter.side, `${tag(shooter)} scores ${b.points}${from}. ${scoreLine(st)}`, {
+    emit(st, 'make', shooter.side, `${tag(shooter)} scores ${b.points}${b.fouled ? ' and the foul' : ''}${from}. ${scoreLine(st)}`, {
       player: shooter.id,
       zone: b.zone,
       points: b.points,
       fast: b.fast,
       ...(b.assist === null ? {} : { assist: b.assist }),
+      ...(b.fouled ? { fouled: true } : {}),
     });
+    if (b.fouled) return startFreeThrows(st, shooter, 1);
     if (quarterOver(st)) endQuarter(st);
     else afterBasket(st, otherSide(st.offence));
     return;
   }
-  emit(st, 'miss', shooter.side, `${tag(shooter)} misses`, { player: shooter.id, zone: b.zone, points: b.points, fast: b.fast });
+  emit(st, 'miss', shooter.side, `${tag(shooter)} misses`, { player: shooter.id, zone: b.zone, points: b.points, fast: b.fast, ...(b.fouled ? { fouled: true } : {}) });
+  if (b.fouled) return startFreeThrows(st, shooter, b.points);
   if (quarterOver(st)) endQuarter(st);
   else startRebound(st, b.from);
 }

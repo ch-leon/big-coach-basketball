@@ -1,8 +1,8 @@
 // src/match/hoops/view/scoreboard.ts — the broadcast scoreboard (spec §10): both sides and
 // their scores with a mark on the side that has the ball, the quarter, the game clock and
-// the shot clock. The words come from a pure model of the snapshot, so they are tested
-// without a browser; the DOM strip sits in the layout's board rectangle. Team fouls (M3)
-// and timeouts (M5) join it when the match has them.
+// the shot clock, and each side's fouls this half (lit once its next one gives free throws).
+// The words come from a pure model of the snapshot, so they are tested without a browser;
+// the DOM strip sits in the layout's board rectangle. Timeouts (M5) join it later.
 import { el, mount } from '../../../ui/dom';
 import type { Side } from '../court';
 import type { HoopsSnapshot } from '../snapshot';
@@ -15,9 +15,18 @@ const URGENT_S = 3;
 /** The last seconds of a quarter show tenths. */
 const TENTHS_S = 10;
 
+export interface BoardSide {
+  name: string;
+  score: string;
+  ball: boolean;
+  /** Team fouls this half, and whether the next one gives the other side free throws. */
+  fouls: string;
+  penalty: boolean;
+}
+
 export interface BoardModel {
-  home: { name: string; score: string; ball: boolean };
-  away: { name: string; score: string; ball: boolean };
+  home: BoardSide;
+  away: BoardSide;
   /** `Q2`, `Tip-off`, `End Q1`, `Half-time`, `Full time`. */
   period: string;
   time: string;
@@ -38,7 +47,7 @@ export function boardModel(s: HoopsSnapshot): BoardModel {
   const half = c.quarters % 2 === 0 && c.quarter === c.quarters / 2;
   const period = s.phase === 'over' ? 'Full time' : s.phase === 'interval' ? (half ? 'Half-time' : `End Q${c.quarter}`) : s.phase === 'tip' ? 'Tip-off' : `Q${c.quarter}`;
   const live = s.phase !== 'over' && s.phase !== 'interval' && s.phase !== 'tip';
-  const side = (k: Side): BoardModel['home'] => ({ name: s.teams[k], score: String(s.score[k]), ball: live && s.offence === k });
+  const side = (k: Side): BoardSide => ({ name: s.teams[k], score: String(s.score[k]), ball: live && s.offence === k, fouls: String(s.teamFouls[k]), penalty: s.penalty[k] });
   return { home: side('home'), away: side('away'), period, time: clockText(c.game), shot: c.shot === null ? '' : String(Math.ceil(c.shot - 1e-9)), urgent: c.shot !== null && c.shot <= URGENT_S };
 }
 
@@ -46,7 +55,7 @@ const STYLE_ID = 'hoops-board-styles';
 
 export class Scoreboard {
   private readonly root: HTMLElement;
-  private readonly parts: Record<Side, { team: HTMLElement; name: HTMLElement; score: HTMLElement }>;
+  private readonly parts: Record<Side, { team: HTMLElement; name: HTMLElement; score: HTMLElement; fouls: HTMLElement }>;
   private readonly period = el('span', { class: 'hb-period' });
   private readonly time = el('span', { class: 'hb-time' });
   private readonly shot = el('span', { class: 'hb-shot' });
@@ -54,10 +63,12 @@ export class Scoreboard {
 
   constructor() {
     ensureStyles();
-    const part = (k: Side): { team: HTMLElement; name: HTMLElement; score: HTMLElement } => {
+    const part = (k: Side): { team: HTMLElement; name: HTMLElement; score: HTMLElement; fouls: HTMLElement } => {
       const name = el('span', { class: 'hb-name' });
       const score = el('span', { class: 'hb-score' });
-      return { team: el('div', { class: `hb-team hb-${k}` }, name, score), name, score };
+      const fouls = el('span', { class: 'hb-fouls' });
+      fouls.title = 'Team fouls this half';
+      return { team: el('div', { class: `hb-team hb-${k}` }, name, fouls, score), name, score, fouls };
     };
     this.parts = { home: part('home'), away: part('away') };
     this.shot.title = 'Shot clock';
@@ -84,6 +95,8 @@ export class Scoreboard {
       p.name.textContent = m[k].name;
       p.score.textContent = m[k].score;
       p.team.toggleAttribute('data-ball', m[k].ball);
+      p.fouls.textContent = `F${m[k].fouls}`;
+      p.fouls.toggleAttribute('data-penalty', m[k].penalty);
     }
     this.period.textContent = m.period;
     this.time.textContent = m.time;
@@ -114,6 +127,8 @@ function ensureStyles(): void {
 .hb-team[data-ball] { border-color: #ffe14d; }
 .hb-team[data-ball] .hb-name::after { content: ' ●'; color: #ffe14d; font-size: 0.7em; }
 .hb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
+.hb-fouls { flex: 0 0 auto; margin-left: auto; padding: 2px 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); font-size: 0.75em; }
+.hb-fouls[data-penalty] { background: #ffe14d; color: #0d1222; }
 .hb-score { font-size: 1.2em; }
 .hb-clock { flex: 0 0 auto; gap: 6px; padding: 0 8px; background: #0d1222; white-space: nowrap; }
 .hb-period { font-size: 0.75em; color: #c9d1ea; }
