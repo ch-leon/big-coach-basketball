@@ -6,6 +6,7 @@
 import { dist, norm, sub, type Vec } from '../../core/vec';
 import { hoopOf, otherSide } from '../court';
 import { reboundContest, reboundContested, reboundFoul, type ReboundCandidate } from '../contests';
+import { sinCos } from '../exact';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, spotOf, toward } from '../positions';
 import { reboundingRating } from '../sheets';
@@ -25,8 +26,7 @@ export function caromLanding(st: HoopsState, shotFrom: Vec): Vec {
   const hoop = hoopOf(st.offence);
   const along = norm(sub(hoop, shotFrom));
   const spread = ((st.rng.next() * 2 - 1) * r.caromSpread * Math.PI) / 180;
-  const cos = Math.cos(spread);
-  const sin = Math.sin(spread);
+  const { sin, cos } = sinCos(spread);
   const dirv = { x: along.x * cos - along.y * sin, y: along.x * sin + along.y * cos };
   const len = Math.min(r.caromMax, r.caromBase + r.caromPerM * dist(shotFrom, hoop));
   const m = r.inBounds;

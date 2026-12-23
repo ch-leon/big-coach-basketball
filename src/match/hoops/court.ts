@@ -6,7 +6,7 @@
 // x runs along the length (0 at the home team's own baseline), y across (0..width).
 // Home attacks the hoop at +x, away the hoop at −x, for the whole M1 match.
 import { HOOPS } from './knobs';
-import type { Vec } from '../core/vec';
+import { dist, type Vec } from '../core/vec';
 
 export type Side = 'home' | 'away';
 export type Dir = 1 | -1;
@@ -37,20 +37,13 @@ export function fromBaseline(dir: Dir, depth: number, across: number): Vec {
 }
 
 export function distToHoop(p: Vec, dir: Dir): number {
-  const h = hoopAt(dir);
-  return Math.hypot(p.x - h.x, p.y - h.y);
-}
-
-/** Angle of `p` seen from the hoop, radians: 0 straight out from the baseline, ±π/2 along it. */
-export function angleFromHoop(p: Vec, dir: Dir): number {
-  const h = hoopAt(dir);
-  return Math.atan2((p.y - h.y) * dir, (h.x - p.x) * dir);
+  return dist(p, hoopAt(dir));
 }
 
 /** Depth from the baseline at which the straight corner line meets the arc. */
 export function cornerDepth(): number {
   const c = HOOPS.court;
-  return c.hoopIn + Math.sqrt(Math.max(0, c.threeArc ** 2 - c.threeCorner ** 2));
+  return c.hoopIn + Math.sqrt(Math.max(0, c.threeArc * c.threeArc - c.threeCorner * c.threeCorner));
 }
 
 /** In the straight corner section: below where the line meets the arc. */
