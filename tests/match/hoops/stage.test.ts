@@ -41,6 +41,11 @@ interface Shown {
   y: number;
   /** An intercepted pass: how far the man who gets a hand to it is from where that happens. */
   short: number;
+  /** On the floor for whoever gets there, not a miss coming down. */
+  chase: boolean;
+  /** How far the ball is drawn from where the sim has it, and how far through its flight it is. */
+  off: number;
+  u: number;
 }
 
 describe('whole matches on the stage', () => {
@@ -67,7 +72,11 @@ describe('whole matches on the stage', () => {
         stage.update(prev, cur, alpha, 1 / 60, shown.length === first);
         const b = stage.ball;
         const who = b.by < 0 ? null : stage.bodies[b.by]!.picture;
-        shown.push({ tick: prev.tick, kind: prev.ball.kind, loose: b.loose, by: b.by, anim: who?.anim ?? null, views: stage.bodies.map((q) => q.facing.view + q.facing.left), x: b.x, y: b.ground - b.height, short: tipped(prev) });
+        const [m, n] = [prev.ballAt, cur.ballAt];
+        courtToWorld(m.x + (n.x - m.x) * alpha, m.y + (n.y - m.y) * alpha, prev.ballLift + (cur.ballLift - prev.ballLift) * alpha, pt);
+        const off = Math.hypot(b.x - pt.x, b.ground - b.height - pt.y);
+        const u = 't0' in prev.ball ? (prev.tick + alpha - prev.ball.t0) / prev.ball.ticks : 0;
+        shown.push({ chase: prev.phase !== 'rebound', off, u, tick: prev.tick, kind: prev.ball.kind, loose: b.loose, by: b.by, anim: who?.anim ?? null, views: stage.bodies.map((q) => q.facing.view + q.facing.left), x: b.x, y: b.ground - b.height, short: tipped(prev) });
         stage.bodies.forEach((body, i) => {
           expect(Number.isFinite(body.x + body.ground + body.up)).toBe(true);
           expect(body.up).toBeGreaterThanOrEqual(0);
@@ -87,8 +96,8 @@ describe('whole matches on the stage', () => {
       prev = cur;
     }
   };
-  // Seed 4 has passes tipped by a man who can't get to them.
-  beforeAll(() => [7, 4].forEach(follow));
+  // Seed 8 has passes stolen out of the air, and passes tipped by a man who can't get to them.
+  beforeAll(() => [7, 8].forEach(follow));
 
   /** How far the ball moves on screen between two frames running, where `when` holds. */
   const jumps = (when: (a: Shown, b: Shown) => boolean): number[] => {
@@ -115,6 +124,22 @@ describe('whole matches on the stage', () => {
     const missed = jumps((a, b) => a.short > HOOPS.loose.reach && b.kind === 'loose');
     expect(missed.length).toBeGreaterThan(0);
     expect(Math.max(...missed)).toBeLessThan(8);
+    // It is where the sim has it as it is tipped, not where he is.
+    const last = shown.filter((a, i) => a.short > HOOPS.loose.reach && shown[i + 1]?.kind === 'loose');
+    expect(last.length).toBeGreaterThan(0);
+    for (const a of last) expect(a.off, `tick ${a.tick}`).toBeLessThan(14);
+  });
+
+  it('and one he can reach ends in his hand', () => {
+    const taken = jumps((a, b) => a.short >= 0 && a.by < 0 && b.by >= 0);
+    expect(taken.length).toBeGreaterThan(1);
+    expect(Math.max(...taken)).toBeLessThan(14);
+  });
+
+  it('a gap closes quickly: a loose ball is soon where the sim has it', () => {
+    const loose = shown.filter((a) => a.kind === 'loose' && a.by < 0 && a.anim === null && a.chase && a.u > 0.4 && a.u < 0.5);
+    expect(loose.length).toBeGreaterThan(20);
+    expect(Math.max(...loose.map((a) => a.off))).toBeLessThan(2);
   });
 
   it('a rebounder who has it keeps it until the sim gives it to him', () => {
@@ -221,7 +246,35 @@ describe('the stage only watches', () => {
     runner.update(16.7);
     stage.update(runner.prev, cur, runner.alpha, 1 / 60, false);
     const won = cur.score.home > cur.score.away ? 'home' : 'away';
-    cur.players.forEach((p, i) => expect(stage.bodies[i]!.picture.anim === 'celebrate').toBe(p.side === won));
+    cur.players.forEach((p, i) => {
+      expect(stage.bodies[i]!.picture.anim === 'celebrate').toBe(p.side === won);
+      expect(stage.bodies[i]!.up).toBe(0);
+    });
+  });
+
+  it('stepped through a tick at a time, the same men go up for a rebound as in play', () => {
+    const t = labSides('red', 'blue');
+    const sim = new HoopsSim(t.home, t.away, 1);
+    let prev = sim.snapshot();
+    const [play, step] = [stageFor(prev), stageFor(prev)];
+    let boards = 0;
+    let seen = 0;
+    while (!sim.finished && prev.tick < 5000) {
+      sim.step();
+      const cur = structuredClone(sim.snapshot());
+      for (let k = 0; k < PER_TICK; k++) play.update(prev, cur, k / PER_TICK, 1 / 60, false);
+      play.update(prev, cur, 1, 0, false);
+      step.update(prev, cur, 1, 0, true);
+      const b = cur.ball;
+      if (b.kind === 'loose' && cur.phase === 'rebound') {
+        seen++;
+        if (step.bodies[b.chaser]!.motion.boarding) boards++;
+        expect(step.bodies[b.chaser]!.motion.boarding, `tick ${cur.tick}`).toBe(play.bodies[b.chaser]!.motion.boarding);
+      }
+      prev = cur;
+    }
+    expect(boards).toBeGreaterThan(50);
+    expect(boards).toBeLessThan(seen);
   });
 
   it('stepped through a tick at a time, a shooter still winds up', () => {

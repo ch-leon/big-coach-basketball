@@ -362,7 +362,7 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   if (b.kind === 'pass' && b.by === i && (t - b.t0) / b.ticks > 0.55) return set(out, 'steal', play(((t - b.t0) / b.ticks - 0.55) / 0.45, 0, 2), 0, false);
 
   // The sim gives him the ball when it has come down; when he is under it he is seen to take it out of the air and bring it down.
-  // It is his from then on, as it will be the sim's: the chaser of a miss always ends up with it.
+  // It is his from then on, as it will be the sim's: only the buzzer can take a miss off its chaser.
   if (b.kind === 'loose' && b.chaser === i && s.phase === 'rebound' && motion.boarding) {
     const u = (t - b.t0) / b.ticks;
     const got = u >= ANIM.reboundTake;

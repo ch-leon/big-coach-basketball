@@ -157,7 +157,8 @@ export class Stage {
     }
     b.motion.moving = pick.moving || pick.anim === 'run';
     b.motion.cycle += dt * cycleRate(pick.anim, b.motion.speed);
-    b.motion.lift = jumped ? pick.lift : easeLift(b.motion.lift, pick.lift, dt);
+    // (Time stops at full time, so nobody is left on his way down.)
+    b.motion.lift = jumped || now.phase === 'over' ? pick.lift : easeLift(b.motion.lift, pick.lift, dt);
     if (lookAt(now, i, pick, vec)) {
       headingToScreen(vec.x, vec.y, vec);
       faceToward(vec.x, vec.y, b.facing);
@@ -187,12 +188,14 @@ export class Stage {
       b.boardFrom = NaN;
       return;
     }
-    if (b.boardFrom !== f.t0) b.motion.boarding = false;
+    // (Each step of a miss he has been seen going for is play, not a seek into it.)
+    const fresh = b.boardFrom !== f.t0;
+    if (fresh) b.motion.boarding = false;
     b.boardFrom = f.t0;
     if (b.motion.boarding) return;
     const at = now.players[i]!.at;
     const early = (this.ctx.time - f.t0) / f.ticks < ANIM.reboundBy;
-    b.motion.boarding = (early || jumped) && Math.hypot(f.to.x - at.x, f.to.y - at.y) < ANIM.reboundM;
+    b.motion.boarding = (early || (jumped && fresh)) && Math.hypot(f.to.x - at.x, f.to.y - at.y) < ANIM.reboundM;
   }
 
   /** Carry a dunker so that his hand brings the ball down through the ring. */
