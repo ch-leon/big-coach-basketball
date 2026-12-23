@@ -446,6 +446,10 @@ would keep him resting, orange once it wants him off.
 - **Scoreboard:** score, quarter, game clock, shot clock, team fouls, timeouts left.
 - **Foul trouble and legs** show on the bench strip, where substitutions are made.
 
+- **How much of it.** Full match, Highlights (about 90 seconds of its best moments) or
+  Result only: the same match whichever is chosen. How the moments are picked is in
+  [basketball-art.md](basketball-art.md#highlights).
+
 The lab's art (players, ball, court, hoops, crowd and their animations), brought forward
 from M9, is described in [basketball-art.md](basketball-art.md), and so is its sound.
 
