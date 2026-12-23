@@ -35,8 +35,8 @@ export function scoutLines(r: ScoutReport): ScoutLine[] {
   };
   const areas = [...area('ours', 'We are better at'), ...area('theirs', 'They are better at')];
   return [
-    { label: 'Main man', fact: `${who(r.scorer)}, ${POS[r.scorer.pos]}: Shooting ${r.scorer.stats.shooting}`, so: 'Has the ball most, and scores more than most. Make him work' },
-    { label: 'Stay close to', fact: `${who(r.shooter)}, ${POS[r.shooter.pos]}: Shooting ${r.shooter.stats.shooting}`, so: 'Best shot of the rest. Leave him open and you will hear about it' },
+    { label: 'Main man', fact: `${who(r.scorer)}, ${POS[r.scorer.pos]}: Shooting ${r.scorer.stats.shooting}`, so: 'Has the ball most and scores more. Make him work' },
+    { label: 'Stay close to', fact: `${who(r.shooter)}, ${POS[r.shooter.pos]}: Shooting ${r.shooter.stats.shooting}`, so: 'Leave him open and you will hear about it' },
     r.height ? heightLine(r.height) : { label: 'Height', fact: 'Nobody has much on his opposite number', so: 'No free lunches up there' },
     ...(areas.length ? areas : [{ label: 'The rest', fact: 'Little in it for speed or strength', so: 'Could go either way' }]),
   ];
