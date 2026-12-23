@@ -567,7 +567,8 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
   await step('nav-more', async (rec) => {
     await tap('.nrl-nav [data-nav-more]');
     await page.waitForSelector('.nrl-nav-sheet:not([hidden])');
-    await page.waitForTimeout(250);
+    // Measure the sheet settled: on a slow machine it can still be sliding in (nrl-sheet-up) after any fixed wait.
+    await page.evaluate(() => Promise.all(document.querySelector('.nrl-nav-sheet').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
     const out = await page.evaluate((safe) => {
       const W = innerWidth, H = innerHeight;
       const problems = [];

@@ -10,6 +10,18 @@ export function enableCardWeek() {
 }
 
 /**
+ * Hold the page's date at `now`, from its next load on, so a new career draws the same deal every run.
+ * Not page.clock (#1751): that fakes the timers and frames too, and replays the ones it missed in one go. On a slow
+ * machine the page then has no time left to draw, and Playwright's wait for a still element runs out.
+ */
+export function holdDate(page, now) {
+  return page.addInitScript((now) => {
+    const Real = Date;
+    window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
+  }, now);
+}
+
+/**
  * The weekly summary card (#368) opens after each advance once the club is back.
  * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
  */
