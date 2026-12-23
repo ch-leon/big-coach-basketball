@@ -103,12 +103,16 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
   if (b.kind === 'held') {
     // The gather: he squares up; his man closes on him, the rest hold.
     setShape(st, ballAt, new Set([shooter.id]));
-    send(shooter, shooter.body.pos, HOOPS.move.jog, 'handle');
+    // (A man with a lob in his hands is on his way to the rim.)
+    if (ph.oop) send(shooter, toward(hoop, shooter.body.pos, HOOPS.drive.layupAt), HOOPS.move.drive, 'drive');
+    else send(shooter, shooter.body.pos, HOOPS.move.jog, 'handle');
     b.dribbling = false;
     if (st.tick < ph.releaseAt) return;
     const s = HOOPS.shot;
+    // Knocked off his line in the air, it is a shot like any other.
+    const oop = ph.oop === true && atRim(st, shooter);
     const late = ph.forced || timeLeft(st) < ticks(s.lateUnder);
-    const sit = shotSituationFor(st, shooter, shooter.body.pos, ph.style, late, ph.oop);
+    const sit = shotSituationFor(st, shooter, shooter.body.pos, ph.style, late, oop);
     const res = shotContest(st.rng.next(), sit);
     const by = contesterOf(st, shooter, shooter.body.pos)?.p;
     const from = ballPlace(b, st.tick, (id) => st.players[id]!.body).at;
@@ -117,9 +121,9 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
     // Assisted if it goes in: a pass, then a shot within two seconds with no drive (§5.3).
     const assist = st.caught && !st.drove && st.tick - st.caught.at <= ticks(HOOPS.pass.assistWithin) ? st.caught.from : null;
     st.clock.shotRunning = false;
-    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast, at: { ...shooter.body.pos }, ...(ph.oop ? { oop: true } : {}), ...(res.fouled ? { fouled: true } : {}) };
+    st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(s.flightBase + s.flightPerM * len), shooter: shooter.id, made: res.made, zone: sit.zone, points, assist, fast: st.fast, at: { ...shooter.body.pos }, ...(oop ? { oop: true } : {}), ...(res.fouled ? { fouled: true } : {}) };
     const contest = contestOf(sit.defender);
-    emit(st, 'shot', shooter.side, `${tag(shooter)} ${ph.oop ? 'finishes the lob' : `shoots ${ZONE_WORDS[sit.zone]}`}, ${CONTEST_WORDS[contest]}${late ? ', late' : ''}`, {
+    emit(st, 'shot', shooter.side, `${tag(shooter)} ${oop ? 'finishes the lob' : `shoots ${ZONE_WORDS[sit.zone]}`}, ${CONTEST_WORDS[contest]}${late ? ', late' : ''}`, {
       player: shooter.id,
       zone: sit.zone,
       at: { ...shooter.body.pos },
@@ -128,7 +132,7 @@ export function stepShot(st: HoopsState, ballAt: Vec): void {
       chance: res.chance,
       late,
       fast: st.fast,
-      ...(ph.oop ? { oop: true } : {}),
+      ...(oop ? { oop: true } : {}),
       ...(res.fouled ? { fouled: true } : {}),
     });
     if (res.fouled) {

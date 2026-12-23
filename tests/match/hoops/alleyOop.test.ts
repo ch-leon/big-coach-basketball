@@ -57,8 +57,10 @@ describe('alley-oops in the match', () => {
         if (distToHoop(who.at, attackDir(who.side)) >= HOOPS.zones.rim) return;
         expect(next.phase).toBe('shot');
         const shot = g.slice(i).flatMap((x) => x.events).find((e) => e.kind === 'shot')!;
-        expect([shot.player, shot.oop, shot.zone]).toEqual([b.receiver, true, 'rim']);
-        finished++;
+        expect(shot.player).toBe(b.receiver);
+        // Knocked off his line in the air, he takes a plain shot.
+        expect(shot.oop === true).toBe(shot.zone === 'rim');
+        if (shot.oop) finished++;
       });
       const oops = g.flatMap((s) => s.events).filter((e) => e.oop);
       const up = oops.filter((e) => e.kind === 'shot').length;
