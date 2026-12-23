@@ -55,7 +55,7 @@ export interface FacilityArt {
 }
 
 /** Painting context for one facility lot. */
-interface Lot {
+export interface Lot {
   buf: PixelBuffer;
   iso: IsoPainter;
   U: number;
@@ -64,7 +64,7 @@ interface Lot {
   layer(paint: (iso: IsoPainter) => void): void;
 }
 
-function makeLot(w: number, h: number): Lot {
+export function makeLot(w: number, h: number): Lot {
   const W = (w + h) * (TILE_W / 2);
   const H = MAX_LIFT + (w + h) * (TILE_H / 2);
   const buf = new PixelBuffer(W, H);
@@ -83,7 +83,7 @@ function makeLot(w: number, h: number): Lot {
 }
 
 /** Crop empty headroom (keeping lift a multiple of 4 so dithering stays in phase with the tiles). */
-function finish(lot: Lot, w: number, h: number): FacilityArt {
+export function finish(lot: Lot, w: number, h: number): FacilityArt {
   const { buf } = lot;
   let top = 0;
   outer: for (; top < MAX_LIFT; top++) {
@@ -99,13 +99,13 @@ function finish(lot: Lot, w: number, h: number): FacilityArt {
 // ── Lot bases ───────────────────────────────────────────────────────────────
 
 /** Lawn base, seamless with the surrounding tile-grass. */
-function lawn(lot: Lot): void {
+export function lawn(lot: Lot): void {
   lot.iso.top(0, 0, lot.U, lot.V, 0, 0, (u, v, x, y) => grassBase(u, v, x, y));
   seam(lot.buf, GRASS.seam, SEAM_T);
 }
 
 /** Paved slab u0..u1 × v0..v1 (pavers, or flat concrete when `concrete`). */
-function slab(lot: Lot, u0: number, v0: number, u1: number, v1: number, concrete = false): void {
+export function slab(lot: Lot, u0: number, v0: number, u1: number, v1: number, concrete = false): void {
   const { iso } = lot;
   iso.top(u0, v0, u1, v1, 0, STONE.mid, (u, v, x, y) => {
     if (u > u1 - 1 || v > v1 - 1) return STONE.dark;
@@ -120,7 +120,7 @@ function slab(lot: Lot, u0: number, v0: number, u1: number, v1: number, concrete
 }
 
 /** Cast shadow with a cool outer edge and a darker contact strip. */
-function castShadow(lot: Lot, b: Block, len = b.h * 0.58): void {
+export function castShadow(lot: Lot, b: Block, len = b.h * 0.58): void {
   const { iso, U, V } = lot;
   const tailU = Math.min(b.u1 + len, U);
   const tailV = Math.min(b.v1 + len * 0.25, V);
@@ -139,14 +139,14 @@ function castShadow(lot: Lot, b: Block, len = b.h * 0.58): void {
 }
 
 /** Bottom-centre a palette sprite on a ground point. */
-function prop(iso: IsoPainter, rows: readonly string[], pal: Palette, u: number, v: number, z = 0): void {
+export function prop(iso: IsoPainter, rows: readonly string[], pal: Palette, u: number, v: number, z = 0): void {
   const p = iso.p(u, v, z);
   const w = Math.max(...rows.map((r) => r.length));
   iso.buf.sprite(rows, pal, Math.round(p.x) - Math.floor(w / 2), Math.round(p.y) - rows.length + 1);
 }
 
 /** Vertical pole from z0 to z1 (1 or 2px thick). */
-function pole(iso: IsoPainter, u: number, v: number, z0: number, z1: number, c: number, thick = false): void {
+export function pole(iso: IsoPainter, u: number, v: number, z0: number, z1: number, c: number, thick = false): void {
   iso.line([u, v, z0], [u, v, z1], c);
   if (thick) iso.line([u + 0.5, v - 0.5, z0], [u + 0.5, v - 0.5, z1], shade(c, 0.8));
 }
@@ -155,7 +155,7 @@ function pole(iso: IsoPainter, u: number, v: number, z0: number, z1: number, c: 
 const SHRUB = ['.lLl.', 'lLHLl', 'lLLLd', '.ddd.'];
 const SHRUB_PAL: Palette = { l: LEAF.mid, L: LEAF.light, H: LEAF.hi, d: LEAF.dark };
 
-function planter(iso: IsoPainter, u: number, v: number, pot = 0xb76548): void {
+export function planter(iso: IsoPainter, u: number, v: number, pot = 0xb76548): void {
   iso.box(u - 3, v - 3, u + 3, v + 3, 0, 3, { top: 0x5c4534, left: pot, right: shade(pot, 0.75) });
   prop(iso, SHRUB, SHRUB_PAL, u, v, 3);
 }
@@ -816,8 +816,9 @@ function upgradeBuilding(lot: Lot, id: FacilityDefId, up: Upgrade, level: Facili
       l.box(48, 40, 58, 50, 12, 14, { top: WHITE, left: accent, right: RED.dark });
     });
   }
+  // On the lot's side corners: a pole on the front corner crosses the building's face (#1721).
   lot.layer((l) => mast(l, 5, V - 5, 44));
-  lot.layer((l) => mast(l, U - 5, V - 5, 44));
+  lot.layer((l) => mast(l, U - 5, 5, 44));
   lot.layer((l) => flag(l, b.u0 + 4, V - 8, 30));
 }
 
@@ -838,7 +839,6 @@ function upgradePaddock(lot: Lot, level: FacilityLevel): void {
     l.box(4, 10, 22, 26, 14, 17, { top: CLUB.navy, left: CLUB.navy, right: CLUB.navyDark });
   });
   lot.layer((l) => mast(l, 6, V - 6, 48));
-  lot.layer((l) => mast(l, U - 6, V - 6, 48));
   lot.layer((l) => mast(l, U - 6, 10, 48));
 }
 

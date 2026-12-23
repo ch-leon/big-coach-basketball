@@ -265,7 +265,7 @@ it('restores a late match quietly, then delivers the same live events, commentar
   expect(speech.offer.mock.calls).toEqual(watchedSpeech.offer.mock.calls);
   resumed.update(100);
   expect(finals).toHaveBeenCalledTimes(1);
-  expect(finals).toHaveBeenCalledWith({ fixture, result: baselineFinal });
+  expect(finals).toHaveBeenCalledWith({ beatMs: expect.any(Number), fixture, result: baselineFinal });
   expect(word('.nrl-mo-score')).toBe(`${baselineFinal.homeScore} – ${baselineFinal.awayScore}`);
   expect(playSfx).toHaveBeenCalled();
   expect(onProgress).toHaveBeenCalled();

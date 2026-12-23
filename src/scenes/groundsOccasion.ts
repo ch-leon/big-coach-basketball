@@ -14,6 +14,7 @@ import { paintGroundsTexture } from '../art/grounds/texture';
 import { depth } from '../world/iso';
 import type { GroundsMatchWeek } from '../world/groundsMatchWeek';
 import type { Dir } from '../world/groundsLife';
+import { expansionIntroOpen } from '../ui/expansionIntro';
 
 const GATE_X = Math.floor(GRID_W / 2);
 const ROAD_Y = GRID_H + 4;
@@ -94,7 +95,10 @@ export class GroundsOccasion {
     // takes the same time at 30 and 60 fps, with no jump after a background tab.
     const deltaMs = Math.min(150, Math.max(0, timeMs - (this.lastTime ?? timeMs)));
     this.lastTime = timeMs;
-    if (!this.motion?.matches) this.elapsed += deltaMs / 1000;
+    // A new club's squad waits by the gate until its coach can see it leave: the welcome
+    // screen slows the grounds behind it but does not stop them.
+    const waiting = () => this.elapsed < 1 && expansionIntroOpen();
+    if (!this.motion?.matches && !waiting()) this.elapsed += deltaMs / 1000;
     this.animate(this.motion?.matches ? 0 : this.elapsed);
   }
 

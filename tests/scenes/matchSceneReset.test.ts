@@ -16,6 +16,10 @@ function body(signature: string): string {
 }
 
 describe('MatchScene between matches', () => {
+  it('init() clears the last match\'s intro, so each kick-off starts its own', () => {
+    expect(body('  init(data: MatchSceneData): void {')).toMatch(/this\.introState = null;/);
+  });
+
   it('init() resets the half-time sheet\'s half, so each match gets its card', () => {
     expect(src).toContain('private planCardHalf = 0;');
     expect(body('  init(data: MatchSceneData): void {')).toMatch(/this\.planCardHalf = 0;/);

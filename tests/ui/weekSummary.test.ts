@@ -352,6 +352,21 @@ describe('weekly Coach says (#477)', () => {
     const section = card.querySelectorAll('.nrl-summary-sec').find((n) => n.textContent.startsWith('Injuries & bans'))!;
     expect(section.children.filter((n) => n.tagName === 'P').map((n) => n.textContent)).toEqual(['A out 3 wks', 'B out 2 wks', '+3 more', 'Back: F, G']);
   });
+  it('shows the face that goes with what he says (#1726)', () => {
+    createNewGame('Test Club', 1);
+    coachDocument();
+    const s = getState();
+    const quiet = { ...weekSummary(weekSnapshot(s), weekSnapshot({ ...s, week: s.week + 1 })), net: 0, injuries: [] as string[], board: { mood: 'happy' as const, text: '' } };
+    const face = (v: Partial<typeof quiet>, coach?: ReturnType<typeof coachSays>) =>
+      (openWeekSummary({ ...quiet, ...v }, { onAdvance: vi.fn(), ...(coach ? { coach } : {}) }) as unknown as StubNode)
+        .querySelectorAll('.nrl-coach-face')[0]!.getAttribute('data-mood');
+    expect(face({})).toBe('straight');
+    expect(face({ net: 7_000 })).toBe('pleased');
+    expect(face({ net: -50_000, moneyIn: 1_000 })).toBe('worried');
+    expect(face({ net: 7_000, injuries: ['A out 3 wks'] })).toBe('worried');
+    expect(face({ net: 7_000 }, { text: 'No cash.', screen: 'finance', mood: 'worried' })).toBe('worried');
+    expect(face({ net: 7_000 }, { text: 'Get a paddock down.', screen: 'build' })).toBe('straight');
+  });
   it('keeps the existing remark when rule 7 has no suggestion', () => {
     createNewGame('Test Club', 1);
     coachDocument();

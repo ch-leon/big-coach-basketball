@@ -24,6 +24,9 @@
 //                                        coaches courting sponsors from a level-1 Sponsor Board (#1025); no coach
 //                                        builds one, so without --buildings none ever signs a sponsor
 //
+//   npm run soak -- --personas all --career-mode league --climb --seasons 4   each season in the highest
+//                                        league the club has opened, not always its first (#1769)
+//
 // Since the switch-over to the live match sim (BAK-207 Phase 4) every match the
 // player's club plays is a whole live match, about 15 s a season headless, so the
 // default size is over an hour on one core: use --jobs, or a smaller size.
@@ -58,7 +61,7 @@ import { leaguePersonaMarkdown, runLeaguePersona, type LeaguePersonaResult } fro
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const agency = args.includes('--career-agency');
-if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue', 'missions', 'buildings'].some(name => args.includes(`--${name}`))) {
+if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
   throw new Error('--career-agency uses the complete fixed two-season AU Normal cohort; tuning, sizing, mode, pack, difficulty and shard options cannot be combined with it');
 }
 const opt = (name: string, dflt: number): number => {
@@ -83,6 +86,9 @@ const observeFatigue = args.includes('--observe-fatigue');
 // #1000: missions are a League career with Card Week off (the club loop).
 const missions = args.includes('--missions');
 if (missions && (careerMode !== 'league' || cardWeek)) throw new Error('--missions requires --career-mode league without --card-week');
+// #1769: move up when a league opens, instead of the matched runs' fixed league.
+const climb = args.includes('--climb');
+if (climb && !leaguePersonas) throw new Error('--climb requires a League persona run');
 const buildingsArg = str('buildings');
 // #1025: the buildings also set up a club for sponsors, so they need only the club loop.
 if (args.includes('--buildings') && (careerMode !== 'league' || cardWeek || !buildingsArg)) throw new Error('--buildings requires --career-mode league without --card-week and a list such as scoutOffice:1,videoRoom:3');
@@ -147,7 +153,7 @@ if (agency) specs.push(...careerAgencyCases());
 else for (let seed = 1; seed <= seeds; seed++) {
   if (personaConfigs) {
     for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
-      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(missions ? {missions} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
+      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
     }
   } else if (difficulties) {
     for (const difficulty of difficulties) {
@@ -198,7 +204,7 @@ if (leaguePersonas) {
   writeFileSync(machinePath, JSON.stringify({
     schema: 1, careerMode: 'league', cardWeek, pack, seasons, seeds, ...(bonusEvents ? {bonusEvents} : {}),
     ...(observeFatigue ? {observeFatigue} : {}),
-    ...(missions ? {missions} : {}), ...(buildings ? {buildings} : {}),
+    ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {}),
     ...(shard ? {shard} : {}), ...(str('weeks') ? {weeks: opt('weeks', 1)} : {}),
     liveRivals, tuning, match: measuredMatch(), results,
   }));

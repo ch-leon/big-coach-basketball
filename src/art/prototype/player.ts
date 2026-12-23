@@ -4,6 +4,7 @@ import { PixelBuffer, shade } from '../pixel';
 import { LOOKS, lookForPlayer } from '../match/players';
 import { hashString, OUTLINE, type Kit } from '../match/kit';
 import { drawHead, HEAD_OPTIONS, JAWS, PROFILE_JAWS, type HeadLook, type Head, type Facing } from './head';
+import { faceDetails, type FaceDetails } from './details';
 import { drawText, textWidth } from '../match/font';
 import type { Position } from '../../core/state';
 import { PROFILE_APPEARANCE_V1 } from '../../data/playerAppearance';
@@ -21,10 +22,9 @@ export interface ArmPose {
   elbow: readonly [number, number];
   hand: readonly [number, number];
 }
-export interface Appearance extends HeadLook {
-  /** A drawing detail only. The original renderer ignores it. */
+export interface Appearance extends HeadLook, FaceDetails {
+  /** A drawing detail only, like the face details. The original renderer ignores them. */
   restingMouth?: Mouth;
-  capPanel?: 'plain' | 'crown' | 'ear';
   build: Build;
   tape: boolean;
   boots: number;
@@ -138,7 +138,7 @@ export function appearanceFor(id: string, position?: Position): Appearance & { r
     ...head,
     restingMouth: mouthForPlayer(id),
     // Independent of kit, position and the original profile recipe.
-    ...(head.headwear?.kind === 'cap' && { capPanel: (['plain', 'crown', 'ear'] as const)[hashString(id + '/cap-v1') % 3] }),
+    ...faceDetails(id, head),
     build: builds[h % 3 % builds.length]!,
     tape: (h >>> 4) % 2 === 0,
     boots: [0xe6be57, 0xf3eee0, 0xd66a50, 0x293449][(h >>> 6) % 4]!,

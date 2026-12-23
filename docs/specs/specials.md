@@ -88,7 +88,7 @@ Sized so a special visibly comes off on roughly half its calls. Each knob is in 
 | **Posts charge** | Wrecking Ball | With the ball, tackles 1 to 4, the ruck within 10 m of the posts and 3 to 14 m out (today's `postsCharge` limits) | As shipped: a short ball to the prop, who straightens at the posts with a bust and wrestle edge on first contact. Slice 1 changes who times it, not what it does | A bust, a fend or a try |
 | **Flat chat** | Jets | With the ball, tackles 1 to 4, he is on the field and not in the ruck | His tank refills at once and drains at half rate for the rest of the set (`specials.flatChat.drain`, 0.5): double sprint time. The next play prefers his edge, as Shift does, and the dummy-half's pass finds him, as for Grubber and 40/20 (`find`). His contacts in the set bust more often, by tier: Jets II on his first contact, Jets III on every one (`rare` / `gold`, `broken` 0.8 each) | A line break, 20 m on his carry, or a try |
 | **The big one** | Big Boot | With the ball, from tackle 4 and from 40 m out or further; a called one that reaches the last play-the-ball inside 40 m is dropped and the coach has the call back (Leon, 18 Dec 2026) | The last-tackle kick is his. Dummy-half finds him, as for Grubber and 40/20, and his Big Boot counts double for that kick (`specials.bigOne.rare.boot` / `gold.boot`, 2). With a 40/20 call it reaches from deeper | Touch inside their 20, 45 m gained, a drop-out, or regathered |
-| **Line him up** | Hitman | Defending, before their set starts | From their next set (at once if it has not had a tackle yet) to the end of the half, his Hitman big-hit bonus counts double on his own square tackles at Hitman II (`specials.lineHimUp.rare.hit`, 2) and at Hitman III (`specials.lineHimUp.gold.hit`, 2). A big hit of his that knocks the ball loose or bundles the carrier into touch counts too. Once it has come off, the lift stops. One live run a side at a time: while his runs, another Hitman's waits; once his has come off, another Hitman on the sheet may go. Nothing fires or arms at the break | A big hit of his |
+| **Line him up** | Hitman | Defending, before their set starts | From their next set (at once if it has not had a tackle yet) to the end of the half, his Hitman big-hit bonus counts double on his own square tackles at Hitman II (`specials.lineHimUp.rare.hit`, 2) and at Hitman III (`specials.lineHimUp.gold.hit`, 2). A big hit of his that knocks the ball loose or bundles the carrier into touch counts too. Once it has come off, the lift stops. One live run a side at a time: while his call is waiting or his run is live, another Hitman can't be called (his tile says "one at a time"); once his has come off, another Hitman on the sheet may go. Nothing fires or arms at the break | A big hit of his |
 
 **Flat chat, what changed from the first version** (#1581, 17 Dec). As first built it
 did only the first two things: the tank, and a lean of the next play towards his edge.
@@ -259,7 +259,8 @@ on a first step). Rivals wear no gear.
 **The tray.** Specials get one row in the COACH tray, placed after the penalty pair and
 before the kick calls in `trayRows`' priority. Each tile is the player's face, his
 surname and the move, in his tier's frame. A spent special shows greyed with "2nd half"
-or "used". A special that cannot apply now gives its reason, as calls do ("not near the
+or "used". Line him up shows "called" on its man while his run is live, and "one at a
+time" on another Hitman ([#1661](https://github.com/ch-leon/nrl-sim/issues/1661)). A special that cannot apply now gives its reason, as calls do ("not near the
 posts", "he's in the ruck"). The 5-row, 6-button cap stays.
 
 **The card.** When a special is called, the player's card comes in from the screen edge

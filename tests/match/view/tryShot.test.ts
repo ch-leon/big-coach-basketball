@@ -1,7 +1,7 @@
 // tests/match/view/tryShot.test.ts — a try's celebration (#1568): the camera holds the scorer from his
 // rise until he is done, at ×1 he has time to be read, and a tap or a faster speed gets past it. The
 // match itself never changes.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene } from '../../../src/match/view/livePlayback';
 import { FRAME_MARGIN } from '../../../src/match/view/kickLayer';
@@ -9,6 +9,7 @@ import { SHOT_HALF_W, SHOT_IN, SHOT_OUT, SHOT_PACE, SHOT_UP, SHOT_ZOOM_STEPS, sh
 import { MOB_IN, MOB_HOLD, MOB_OPEN, tryScene } from '../../../src/match/view/tryMob';
 import { LIVE } from '../../../src/match/league/live/knobs';
 import { LiveSim } from '../../../src/match/league/live';
+import { applyTuning } from '../../../src/match/league/tuning';
 import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
 import { fieldToWorldPoint } from '../../../src/scenes/matchField';
 import { toFieldPt } from '../../../src/match/core/field';
@@ -19,6 +20,10 @@ import type { MatchOverlayHandle } from '../../../src/ui/screens/matchOverlay';
 const home = labSheet(DEFAULT_HOME), away = labSheet(DEFAULT_AWAY);
 /** The lab's seed 1: its first try, at the right end, and one at the left. */
 const FIRST = 1221, LEFT = 4911;
+// Found with the hooker always at dummy-half (before engine revision 48).
+let restore = (): void => {};
+beforeAll(() => { restore = applyTuning({ 'dhCover.on': 0 }); });
+afterAll(() => restore());
 
 const snap = (kind: string, scorer?: Partial<PlayerSnap>, tick = 130): Snapshot => ({
   tick, phase: { kind, since: 100, golden: false }, events: [], label: '', ball: { x: 0, y: 30, lift: 0, holder: null },

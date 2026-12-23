@@ -158,15 +158,15 @@ describe('AI personas (#534)', () => {
     const fee = cardHandView(getState())[0]!.price;
     policy.settleOffers();
     expect(getState().cardWeek!.hand).toHaveLength(1);
-    setState({ money: fee + config.recruits.reserve });
+    setState({ money: fee + config.recruits.cardReserve! });
     expect(cardHandView(getState())[0]!.refusal).toBeNull();
     policy.settleOffers();
     expect(getState().cardWeek!.hand).toHaveLength(1);
     expect(policy.snapshot().cardsPlayed).toEqual({});
-    setState({ money: fee + config.recruits.reserve + 1 });
+    setState({ money: fee + config.recruits.cardReserve! + 1 });
     policy.settleOffers();
     expect(policy.snapshot().cardsPlayed).toEqual({ player: 1 });
-    expect(getState().money).toBe(config.recruits.reserve + 1);
+    expect(getState().money).toBe(config.recruits.cardReserve! + 1);
   });
 
   it('each starter plays real weeks; defaults stay shallow and min-maxer uses coach/playbook/tactics APIs', () => {

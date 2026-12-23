@@ -99,6 +99,9 @@ export interface LifeInput {
   fieldLanes?: readonly (readonly Cell[])[];
   passPair?: readonly [Cell, Cell];
   pitchCoach?: Cell;
+  /** Where the physio and the groundskeeper work when they are out on the pitch. */
+  pitchPhysio?: Cell;
+  pitchKeeper?: readonly Cell[];
 }
 
 interface ActivityRule {
@@ -264,7 +267,8 @@ export function planLife(input: LifeInput): LifeAgent[] {
   const hasStaffSpots = usable.length > 0;
   const staffRoles: Role[] = ['groundskeeper'];
   if (hasStaffSpots || lanes.length) staffRoles.push('coach');
-  if (usable.length >= 3) staffRoles.push('physio');
+  const onPitch = (c: Cell | undefined): c is Cell => !!c && reachSet.has(`${c.x},${c.y}`);
+  if (usable.length >= 3 || onPitch(input.pitchPhysio)) staffRoles.push('physio');
   const fanCount = input.matchWeek ? Math.min(MAX_FANS, 4 + Math.floor((input.reputation ?? 40) / 20)) : 0;
   const playerBudget = Math.max(0, MAX_AGENTS - staffRoles.length - fanCount);
   const injured = input.squad.filter((p) => p.injuredWeeks > 0).sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -332,12 +336,18 @@ export function planLife(input: LifeInput): LifeAgent[] {
     let stops: Stop[];
     if (role === 'coach') {
       stops = meetStops(['coachsOffice', 'trainingPaddock', 'videoRoom', 'academy'], usable);
-      if (coach && reachSet.has(`${coach.x},${coach.y}`)) {
+      if (onPitch(coach)) {
         stops.unshift({ kind: 'meet', cell: coach, face: 'n', dwell: 12 });
       }
     }
-    else if (role === 'physio') stops = meetStops(['medicalBay', 'physioCentre'], usable);
-    else stops = [stroll(ctx), ...meetStops(['trainingPaddock', 'grandstand'], []), stroll(ctx)];
+    else if (role === 'physio') {
+      stops = usable.length ? meetStops(['medicalBay', 'physioCentre'], usable) : [];
+      if (onPitch(input.pitchPhysio)) stops.unshift({ kind: 'meet', cell: input.pitchPhysio, face: 'e', dwell: 14 });
+    } else {
+      const rounds = (input.pitchKeeper ?? []).filter(onPitch)
+        .map((cell): Stop => ({ kind: 'meet', cell, face: 'e', dwell: range(rng, [5, 9]) }));
+      stops = [...(rounds.length ? rounds : [stroll(ctx)]), ...meetStops(['trainingPaddock', 'grandstand'], []), stroll(ctx)];
+    }
     if (stops.length === 0) stops = [stroll(ctx), stroll(ctx)];
     push({ id: `s-${role}`, role, lookKey: role, morale: 70, injured: false, mood: mood(role, 70, false), stops });
   }

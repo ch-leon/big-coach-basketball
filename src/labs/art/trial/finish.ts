@@ -5,6 +5,7 @@ import type { ChibiLook } from '../chibi/identity';
 import { sum, type P } from '../chibi/ink';
 import { CENTRE } from '../../../art/prototype/player';
 import { MID_X } from '../../../match/core/field';
+import type { TryCheer } from '../../../match/view/tryCheer';
 import type { PitchPicture } from './pose';
 import type { Sight } from './sight';
 import { tryDivePose, tryDiveLift } from './tryDive';
@@ -152,7 +153,8 @@ export function finishPose(a: ChibiLook, p: PitchPicture, q: CarryPose, entry?: 
 
 type Cheer = 'fistPump' | 'celebrate' | 'point' | 'kneeSlide';
 
-/** Arm joints are offsets from the free shoulder. Body shifts are relative to the standing carry. */
+/** Arm joints are offsets from the free shoulder. Body shifts are relative to the standing carry.
+ * `bow` drops the collar and the head below the hips' own drop: a bow from the waist. */
 interface CheerBeat {
   tick: number;
   elbow: P;
@@ -160,6 +162,7 @@ interface CheerBeat {
   angle: number;
   body?: P;
   lean?: number;
+  bow?: number;
 }
 
 const rest = { elbow: [7, 18], wrist: [9, 32], angle: 176 } satisfies Omit<CheerBeat, 'tick'>;
@@ -204,23 +207,86 @@ const posedCheer = {
   ],
 } satisfies Record<Cheer, readonly CheerBeat[]>;
 
+/** The scorer's cheekier twins (#1615, tryCheer.ts). The oval stays tucked and both boots
+ * stay planted, so each reads from the arm, the stance and the head in the close-up. */
+const twinCheer = {
+  // Kiss the gun show: the elbow goes out level with the shoulder, the fist curls up
+  // beside the head twice, then he leans in to admire it.
+  flex: [
+    { tick: 0, ...rest },
+    { tick: 3, elbow: [22, 6], wrist: [30, -10], angle: 20, body: [0, 1], lean: -2 },
+    { tick: 6, elbow: [31, -1], wrist: [24, -27], angle: 2, body: [0, -3], lean: -3 },
+    { tick: 9, elbow: [30, 3], wrist: [32, -15], angle: 34, body: [0, -1], lean: -2 },
+    { tick: 12, elbow: [31, -1], wrist: [24, -27], angle: 2, body: [0, -3], lean: -3 },
+    { tick: 17, elbow: [30, -1], wrist: [22, -26], angle: -4, body: [2, -2], lean: 5, bow: 3 },
+    { tick: 22, elbow: [30, 0], wrist: [23, -26], angle: -2, body: [2, -2], lean: 5, bow: 3 },
+    { tick: CHEER_END, ...rest },
+  ],
+  // Can't hear you: an open hand cupped at the ear, leaning out towards the hill.
+  cupEar: [
+    { tick: 0, ...rest },
+    { tick: 3, elbow: [24, 2], wrist: [24, -18], angle: 20, body: [1, 2], lean: 2 },
+    { tick: 6, elbow: [27, -9], wrist: [11, -30], angle: -14, body: [3, 1], lean: 7 },
+    { tick: 20, elbow: [27, -9], wrist: [11, -30], angle: -14, body: [4, 1], lean: 9 },
+    { tick: 24, elbow: [22, 4], wrist: [26, -10], angle: 30, body: [1, 1], lean: 2 },
+    { tick: CHEER_END, ...rest },
+  ],
+  // Ride the jet ski home: knees wide and soft, a fist out on the throttle, bouncing on the chop.
+  jetSki: [
+    { tick: 0, ...rest },
+    { tick: 3, elbow: [19, 13], wrist: [30, 12], angle: 100, body: [0, 6], lean: 2 },
+    { tick: 6, elbow: [21, 12], wrist: [35, 11], angle: 120, body: [0, 11], lean: 5 },
+    { tick: 20, elbow: [21, 12], wrist: [35, 11], angle: 120, body: [0, 11], lean: 5 },
+    { tick: 24, elbow: [14, 16], wrist: [20, 26], angle: 140, body: [0, 4], lean: 2 },
+    { tick: CHEER_END, ...rest },
+  ],
+  // Take a bow: a flourish up and out, the hand swept across the belly, head down, then up.
+  bow: [
+    { tick: 0, ...rest },
+    { tick: 4, elbow: [25, -12], wrist: [41, -22], angle: -60, body: [0, -1], lean: -2 },
+    { tick: 9, elbow: [4, 20], wrist: [-14, 22], angle: 150, body: [0, 5], lean: 2, bow: 15 },
+    { tick: 17, elbow: [4, 20], wrist: [-14, 22], angle: 150, body: [0, 5], lean: 2, bow: 15 },
+    { tick: 22, elbow: [18, 14], wrist: [27, 22], angle: 120, body: [0, 1] },
+    { tick: CHEER_END, ...rest },
+  ],
+} satisfies Record<TryCheer, readonly CheerBeat[]>;
+
 export function isCheer(action: PitchPicture['action']): action is Cheer {
   return Object.prototype.hasOwnProperty.call(posedCheer, action);
+}
+
+/** The reaction this picture plays: the twin where the scorer has one, otherwise the action. */
+export function cheerOf(p: PitchPicture): Cheer | TryCheer | undefined {
+  if (!isCheer(p.action)) return;
+  return p.cheer && Object.prototype.hasOwnProperty.call(twinCheer, p.cheer) ? p.cheer : p.action;
+}
+
+/** The jet ski's chop and the cupped ear's nod, on the beat. Reduced motion holds the stance still. */
+function chop(style: Cheer | TryCheer, age: number, reduced: boolean) {
+  if (reduced || age < 6 || age >= 20) return 0;
+  if (style === 'jetSki') return Math.floor(age / 2) % 2 ? 4 : 0;
+  if (style === 'cupEar') return Math.floor(age / 3) % 2 ? 2 : 0;
+  return 0;
 }
 
 /** The scorer keeps the oval tucked throughout. Lean through the spine so that
  * the carrying arm can brace the ball and the number stays upright. */
 function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
-  if (!isCheer(p.action) || age >= CHEER_END) return q;
-  const beats: readonly CheerBeat[] = posedCheer[p.action];
+  const style = cheerOf(p);
+  if (!style || age >= CHEER_END) return q;
+  const beats: readonly CheerBeat[] = style in twinCheer ? twinCheer[style as TryCheer] : posedCheer[style as Cheer];
   const next = beats.findIndex(beat => beat.tick > age);
   const a = beats[next - 1]!, b = beats[next]!;
   const t = (age - a.tick) / (b.tick - a.tick);
-  const [dx, dy] = between(a.body ?? [0, 0], b.body ?? [0, 0], t);
+  const [dx, body] = between(a.body ?? [0, 0], b.body ?? [0, 0], t);
+  const dy = body + chop(style, age, !!p.reducedDive);
   const lean = (a.lean ?? 0) * (1 - t) + (b.lean ?? 0) * t;
-  const slide = p.action === 'kneeSlide';
-  const jump = p.action === 'celebrate' ? Math.min(0, dy) : 0;
+  const bow = (a.bow ?? 0) * (1 - t) + (b.bow ?? 0) * t;
+  const slide = style === 'kneeSlide';
+  const jump = style === 'celebrate' ? Math.min(0, dy) : 0;
   const drop = slide ? dy / 24 : 0;
+  // A wide, soft-kneed stance for the jet ski; every other stance keeps its knees under the hips.
+  const spread = style === 'jetSki' ? Math.max(0, dy) * .8 : 0;
 
   for (const joint of [q.hip, q.centre, q.carry.elbow, q.carry.wrist]) {
     joint[0] += dx;
@@ -228,8 +294,9 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
   }
   for (const joint of [q.neck, q.carry.shoulder, q.free.shoulder]) {
     joint[0] += dx + lean;
-    joint[1] += dy;
+    joint[1] += dy + bow;
   }
+  if (bow) q.headLift = (q.headLift ?? 0) + Math.round(bow * .75);
 
   for (const [i, leg] of [q.near, q.far].entries()) {
     leg.hip = sum(leg.hip, dx, dy);
@@ -239,7 +306,7 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
       leg.angle = (i === 0 ? 48 : 57) * drop;
     } else {
       const tuck = jump * (i === 0 ? 1 : .62);
-      leg.knee = sum(leg.knee, dx * .6 - tuck * .4, dy * .55 + tuck * .55);
+      leg.knee = sum(leg.knee, dx * .6 - tuck * .4 + spread * (i === 0 ? -1 : 1), dy * .55 + tuck * .55);
       leg.ankle = sum(leg.ankle, tuck * .5, tuck * 1.35);
       leg.angle = -tuck * 1.5;
     }
@@ -251,7 +318,12 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
   arm.elbow = sum(arm.shoulder, elbowX, elbowY);
   arm.wrist = sum(arm.shoulder, wristX, wristY);
   q.freeAngle = a.angle * (1 - t) + b.angle * t;
-  if (p.action === 'point' && age >= 4 && age <= 23) q.farHand = 'point';
-  if (p.action === 'celebrate' && age >= 3 && age <= 26) q.farHand = 'palm';
+  if (style === 'point' && age >= 4 && age <= 23) q.farHand = 'point';
+  if (style === 'celebrate' && age >= 3 && age <= 26) q.farHand = 'palm';
+  if (style === 'cupEar' && age >= 4 && age <= 23) q.farHand = 'signal';
+  if (style === 'bow' && age >= 2 && age <= 25) q.farHand = 'palm';
+  // The sweeping hand crosses in front of the shirt; the throttle hand twists on the chop.
+  if (style === 'bow' && age >= 5 && age <= 21) q.freeArmOverShirt = true;
+  if (style === 'jetSki') q.freeAngle += chop(style, age, !!p.reducedDive) * 6;
   return q;
 }

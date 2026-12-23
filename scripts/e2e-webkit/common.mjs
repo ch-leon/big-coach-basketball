@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { HOST, requireFreePort, startPreview } from '../lib/previewServer.mjs';
 export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newClub.mjs';
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
@@ -58,7 +59,7 @@ export const BOOST = 2.17;
 export const OUT_ROOT = process.env.E2E_OUT ?? 'e2e-output';
 const PORT = Number(process.env.E2E_PORT ?? 4198);
 const EXTERNAL = process.env.E2E_URL;
-export const BASE = `${EXTERNAL ?? `http://localhost:${PORT}/`}?e2e`;
+export const BASE = `${EXTERNAL ?? `http://${HOST}:${PORT}/`}?e2e`;
 export const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 export const log = (...a) => console.log(...a);
@@ -71,8 +72,9 @@ export async function startServer({ commercial = false } = {}) {
   const external = commercial ? process.env.E2E_PROLOGUE_URL : EXTERNAL;
   if (external) return external + '?e2e' + (commercial ? '&commercial=1' : '');
   const port = commercial ? PORT + 1 : PORT;
-  const base = `http://localhost:${port}/?e2e`;
+  const base = `http://${HOST}:${port}/?e2e`;
   const dist = join(OUT_ROOT, commercial ? 'dist-prologue' : 'dist-webkit');
+  await requireFreePort(port);
   log('building…');
   await new Promise((res, rej) => {
     const b = spawn('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], {
@@ -80,18 +82,10 @@ export async function startServer({ commercial = false } = {}) {
     });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
-  const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+  const { server, ready } = startPreview({ dist, port });
   servers.push(server);
-  for (let i = 0; i < 60; i++) {
-    // --strictPort: a taken port makes preview exit; don't test whatever else answers there.
-    if (server.exitCode !== null) throw new Error(`vite preview exited (${server.exitCode}); is port ${port} taken? Set E2E_PORT.`);
-    try {
-      const r = await fetch(base.replace('?e2e', ''));
-      if (r.ok) return base;
-    } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('preview server did not start');
+  await ready;
+  return base;
 }
 export function stopServer() {
   for (const server of servers.splice(0)) try { process.kill(-server.pid); } catch { /* gone */ }
@@ -291,6 +285,8 @@ export async function openDecisionsFromInbox(page) {
 }
 
 export async function openNav(page, id) {
+  // Just turned back to landscape: the rotate prompt hides the dock until it clears (#1740).
+  await page.waitForFunction(() => innerWidth < innerHeight || !document.documentElement.classList.contains('nrl-rotate-on'));
   if (id === 'club') { await toGrounds(page); return; }
   if (id === 'news') { await openInbox(page); return; }
   if (id === 'office') {
@@ -492,4 +488,29 @@ export async function playTrials(page, onResult) {
   if (size.width < size.height) await page.setViewportSize({ width: 844, height: 390 });
   while (await page.evaluate(() => [1, 2].includes(window.__nrlState().preseason))) await playPhoneWeek(page, onResult);
   if (size.width < size.height) await page.setViewportSize(size);
+}
+
+/** Every card on a screen has its picture painted, with none of the card's own text, tags or prices over it (#1722). */
+export async function pictureProblems(page, screen) {
+  await page.waitForFunction((sel) => {
+    const cards = [...document.querySelectorAll(`${sel} .nrl-cardpart`)];
+    return cards.length && cards.every((card) => card.querySelector('.nrl-cardpart-picture[data-painted]'));
+  }, screen, { timeout: 10_000 });
+  return page.locator(screen).evaluate((sheet) => [...sheet.querySelectorAll('.nrl-cardpart')].flatMap((card) => {
+    const picture = card.querySelector('.nrl-cardpart-picture');
+    const box = picture.getBoundingClientRect();
+    const name = card.getAttribute('aria-label');
+    const pixels = picture.getContext('2d').getImageData(0, 0, picture.width, picture.height).data;
+    let inked = 0;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) inked++;
+    return [
+      ...(inked < pixels.length / 4 * 0.2 ? [`blank picture on ${name}`] : []),
+      ...(box.width < 100 || box.height < 48 ? [`small picture on ${name}: ${box.width}x${box.height}`] : []),
+      ...[...card.querySelectorAll('*')].filter((node) => {
+        if (node.contains(picture)) return false;
+        const other = node.getBoundingClientRect();
+        return other.width && other.height && other.left < box.right - 1 && other.right > box.left + 1 && other.top < box.bottom - 1 && other.bottom > box.top + 1;
+      }).map((node) => `${node.className} over the picture on ${name}`),
+    ];
+  }));
 }

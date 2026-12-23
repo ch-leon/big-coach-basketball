@@ -130,11 +130,14 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
     stats.mistakes++;
     return true;
   }
+  /** What the week's cards cost, card by card, so cash another card pays in is never netted off (#1769). */
+  let spent = 0;
   function acted(action: () => {ok: boolean}): boolean {
     const before = getState();
     const from = before.cardWeek!.history.length;
     if (!action().ok) return false;
     const state = getState();
+    spent += Math.max(0, before.money - state.money);
     const cw = state.cardWeek!;
     for (const entry of cw.history.slice(from)) {
       if (entry.action === 'pass') stats.picksPassed++;
@@ -181,7 +184,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
     return cards.sort((a,b) => value(b, state) - value(a, state) || a.index - b.index);
   }
   function canPlay(face: CardFaceView, state: GameState): boolean {
-    return !face.refusal && (face.kind !== 'player' || state.money - face.price > config.recruits.reserve);
+    return !face.refusal && (face.kind !== 'player' || state.money - face.price > (config.recruits.cardReserve ?? config.recruits.reserve));
   }
   function playHand(): void {
     for (let n = 0; n < CARD_WEEK.HAND_CAP; n++) {
@@ -223,6 +226,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
   }
   return {
     settleOffers(): void {
+      spent = 0;
       if (!getState().cardWeek || getState().sacked) return;
       playHand();
       drainPicks();
@@ -236,6 +240,7 @@ export function createCardPolicy(config: PersonaConfig, seed: number, observer?:
         stats.restedStarters += rotateTiredStarters(limit);
       }
     },
+    spent: () => spent,
     snapshot: () => structuredClone(stats),
     progressionDiagnostics: () => structuredClone({held:heldIII,activated:activeIII}),
     newSeason: () => { stats = emptyCardPolicyStats(); heldIII = []; activeIII = []; },

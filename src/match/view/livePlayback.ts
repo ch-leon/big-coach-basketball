@@ -36,7 +36,8 @@ import type { TeamTactics } from '../league/presets';
 import { NINES } from '../league/rules';
 import { LiveView, type ViewSurface } from './liveView';
 import { heldUpCarrier } from './contactAnimation';
-import { BreakClock } from './walkOff';
+import { BreakClock, breakKind, fullTimeBeat, whistleFrame, whistlePicture } from './walkOff';
+import { RUN_DONE, runOnMs, type RunOn } from './runOn';
 import { PopupLayer } from './popupLayer';
 import { callPaidPopup, popupFor } from './popups';
 import { impactTier, playImpact, reducedMotion, saveKind } from './impact';
@@ -59,7 +60,7 @@ import { replayFrame, replayFrom, REPLAY_WORKER_MS } from './replay';
 import { toFieldPt } from '../core/field';
 import { canUseWorker, playReplayInWorker } from '../../systems/matchJobs';
 import { liveMatchSaveDue } from '../../systems/liveMatchRecord';
-import { cssZoom } from '../../world/viewport';
+import { cssZoom, screenDensity } from '../../world/viewport';
 
 export type PlaybackSpeed = 1 | 2 | 4 | 8;
 
@@ -330,6 +331,11 @@ export class LivePlayback {
   get largePlayers(): boolean { return this.view.largePlayers; }
   /** Ticks a break has stood still on screen (#675): the walk-off goes on behind the card and after full time. */
   private readonly breakClock = new BreakClock();
+  /** The whistle's own picture (#1728): after a Skip played elsewhere this match stopped where it was, and a man still holding the ball puts it down to react. */
+  private whistle: Snapshot | null = null;
+  /** The speed the reactions play at: the one chosen, or the key moments' if they had slowed it. Dead time's own quicker pace (a late conversion) is not carried into them. */
+  private whistleSpeed = 1;
+  private whistleShot: { view: { width: number; height: number }; frame: Frame | null } | null = null;
   private readonly popups: PopupLayer;
   private readonly wrestleBar: WrestleBar;
   private readonly sprintLayer: SprintLayer;
@@ -376,6 +382,15 @@ export class LivePlayback {
   private readonly simOpts: LiveOptions;
   /** Half-time (and a plan card) holds the match; a replay does not resume over one. */
   private holds = 0;
+  /**
+   * The sides running out for a half (runOn.ts), the match held on its kick-off tick (a card hold): staged with
+   * nobody out yet, then run. `armed`: the break is playing out, and the second half's first tick stages it.
+   */
+  private runOn: { state: 'armed' } | { state: 'staged' | 'running'; half: 1 | 2; picture: RunOn; done: () => void } | null = null;
+  /** They have run back on for the second half: its kick-off is not faded in as well. */
+  private ranOn = false;
+  /** The kick-off tick they ran out on. Until the match leaves it they are drawn where it has them, not on the way there from the break. */
+  private ranOnTick = -1;
   /** How many of those holds are a card the match waits behind (the half-time plan card), not the player's own pause (#682). */
   private cardHolds = 0;
   /** The coach's own bound scrum waits here, independently of a pause sheet's hold. */
@@ -437,6 +452,7 @@ export class LivePlayback {
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       this.finishHighlights();
       this.passVerdicts();
+      if (this.runOn?.state === 'armed' && this.sim.phaseKind === 'restart' && this.half === 2) this.stageRunOn(2);
       this.checkScrum();
       if (!this.skipping && (this.scufflePrompt || this.waitingForCoach)) {
         this.runner.pause();
@@ -487,7 +503,50 @@ export class LivePlayback {
   }
 
   drawOpeningFrame(): void {
-    this.view.draw(this.runner.prev, this.runner.cur, this.heldScrum ? 1 : 0, 1);
+    this.view.draw(this.runner.prev, this.runner.cur, this.heldScrum ? 1 : 0, 1, 0, this.runPicture);
+  }
+
+  // ── The run-out (docs/specs/match-intros.md) ──────────────────────────────
+  /** Hold the match on this kick-off with nobody out yet, until `startRunOn`. */
+  stageRunOn(half: 1 | 2): void {
+    if (this.finishEmitted || this.awaitingSkip || this.skipping) { this.runOn = null; return; }
+    if (this.runOn && this.runOn.state !== 'armed') return;
+    this.runOn = { state: 'staged', half, picture: { ms: null, total: 1 }, done: () => {} };
+    this.hold(true);
+  }
+  /** The half-time sheet is done with: stage the run-out when the second half's kick-off comes. */
+  armRunOn(): boolean {
+    if (this.runOn || this.sim.phaseKind !== 'half-time' || this.finishEmitted || this.awaitingSkip) return false;
+    this.runOn = { state: 'armed' };
+    return true;
+  }
+  /** The break has been seen: play what is left of it at once, up to the held kick-off. */
+  hurryBreak(): void {
+    if (this.runOn?.state !== 'armed') return;
+    while (this.runOn?.state === 'armed' && this.sim.phaseKind === 'half-time' && !this.runner.finished) this.runner.step();
+  }
+  /** The held kick-off is waiting for them to run out. */
+  get runOnStaged(): boolean { return this.runOn?.state === 'staged'; }
+  /** They are waiting to run out, or on their way: no kick-off choice or plan chip yet. */
+  get runningOn(): boolean { return this.runOn !== null && this.runOn.state !== 'armed'; }
+  private get runPicture(): RunOn | null { return this.runOn && this.runOn.state !== 'armed' ? this.runOn.picture : null; }
+  private get onSpots(): boolean { return this.runPicture !== null || this.runner.cur.tick === this.ranOnTick; }
+  /** Out they come; `done` once the last man is on his spot and the match plays on. */
+  startRunOn(done: () => void = () => {}): void {
+    const run = this.runOn;
+    if (run?.state !== 'staged') return;
+    const still = reducedMotion();
+    this.runOn = { ...run, state: 'running', picture: { ms: 0, total: runOnMs(run.half, this.speed, still), ...(still ? { still } : {}) }, done };
+  }
+  /** Straight to the kick-off: a tap, Skip, or the end of the run. */
+  endRunOn(): void {
+    const run = this.runOn;
+    this.runOn = null;
+    if (!run || run.state === 'armed') return;
+    this.ranOn = run.half === 2;
+    this.ranOnTick = this.runner.cur.tick;
+    this.release(true);
+    run.done();
   }
 
   /** Events already recorded, for UI readouts only. */
@@ -696,7 +755,7 @@ export class LivePlayback {
 
   get restartKickPrompt(): 'kickoff' | 'drop-out' | null {
     const side = this.opts.restartSide;
-    if (!side || this.finishEmitted || this.awaitingSkip) return null;
+    if (!side || this.finishEmitted || this.awaitingSkip || this.runningOn) return null;
     const restart = this.sim.restartKickOf(side);
     if (!restart || this.queuedCall(side, 'kickoff-short') || this.queuedCall(side, 'kickoff-long')) return null;
     return restart;
@@ -733,7 +792,7 @@ export class LivePlayback {
 
   /** The break the match is at: the half-time (or golden point) break, a score or kick-off ('try'), or neither (N11's half-time card and Plan chip). */
   get breakKind(): 'half-time' | 'try' | null {
-    if (this.finishEmitted || this.awaitingSkip) return null;
+    if (this.finishEmitted || this.awaitingSkip || this.runningOn) return null;
     const k = this.sim.phaseKind;
     if (k === 'half-time') return 'half-time';
     return this.sim.planRefusal() === null ? 'try' : null;
@@ -957,6 +1016,7 @@ export class LivePlayback {
     // A skipped stretch: the rule calls the coach's specials from here (specials.md, rule 7).
     this.markSpecials(false);
     this.specialHoldMs = 0;
+    this.endRunOn();
     this.releaseScrum();
     this.abortReplay();
     this.opts.voice?.stop();
@@ -1046,6 +1106,7 @@ export class LivePlayback {
     this.awaitingSkip = false;
     this.skipping = false;
     this.finishEmitted = true;
+    this.whistle = whistlePicture(this.runner.cur, { home: result.homeScore, away: result.awayScore });
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
   }
 
@@ -1075,11 +1136,19 @@ export class LivePlayback {
     if (this.specialHoldMs > 0) this.specialHoldMs = Math.max(0, this.specialHoldMs - deltaMs);
     this.applyPace(deltaMs);
     r.update(deltaMs);
+    // On its own clock, but stood still by the player's own pause, as the walk-off is.
+    if (this.runOn?.state === 'running' && this.cardHolds === this.holds) {
+      const picture = this.runOn.picture;
+      picture.ms = (picture.ms ?? 0) + deltaMs;
+      if (picture.ms >= picture.total) this.endRunOn();
+    }
     this.opts.voice?.flush();
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
-    this.view.draw(r.prev, r.cur, this.heldScrum ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(r.cur, deltaMs, r.speed, behindCard || r.finished));
+    const cur = this.whistle ?? r.cur;
+    const run = this.runPicture ?? (this.ranOn && breakKind(cur) === 'walk-on' ? RUN_DONE : null);
+    this.view.draw(this.whistle ?? r.prev, cur, this.heldScrum || this.whistle || this.onSpots ? 1 : r.alpha, r.playing ? r.speed : 0.001, this.breakClock.advance(cur, deltaMs, this.finishEmitted ? this.whistleSpeed : r.speed, behindCard || r.finished || cur === this.whistle), run);
     this.showClock();
     if (this.closeupUntil && this.now > this.closeupUntil) {
       this.closeupUntil = 0;
@@ -1146,7 +1215,7 @@ export class LivePlayback {
     this.traits.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet, this.replay ? 1 : this.runner.speed, ground);
     this.contest.update(deltaMs, zoom, (fx, fy) => this.scene.fieldToWorld(fx, fy), feet);
     // The picture on screen is the replay's tick, not the live match still paused underneath.
-    const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.runner.cur;
+    const shown = this.replay ? this.replay.snaps[this.replay.index]! : this.whistle ?? this.runner.cur;
     this.setPlayInk.update(shown, zoom, (side, slot) => {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.groundY ?? a.sprite.y } : null;
@@ -1157,7 +1226,8 @@ export class LivePlayback {
       return actor ? { x: actor.sprite.x, y: actor.groundY ?? actor.sprite.y } : null;
     });
     this.wrestleBar.update(shown.wrestle, zoom, (w) => feet(w.side, w.slot));
-    this.sprintLayer.update(shown, zoom, (side, slot) => {
+    // Nobody is on his spot while they run out: no legs or streaks where he will be.
+    this.sprintLayer.update(this.runPicture ? { ...shown, players: [] } : shown, zoom, (side, slot) => {
       const a = this.scene.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y, faceLeft: a.sprite.flipX } : null;
     }, ground);
@@ -1191,6 +1261,15 @@ export class LivePlayback {
     const k = this.kicks.kick;
     if (!k || !this.kickLayer.active || !framingHeld(this.kickLayer.msSinceDown)) return null;
     return kickFrame(kickPoints(k, (fx, fy) => this.scene.fieldToWorld(fx, fy)), view, base);
+  }
+
+  /** The camera on the reactions at full time (#1728), or null before it. The men stand still for them, so it is worked out once for a screen. */
+  whistleFraming(view: { width: number; height: number }, zoom: number): Frame | null {
+    if (!this.finishEmitted || this.replay) return null;
+    if (this.whistleShot?.view.width === view.width && this.whistleShot.view.height === view.height) return this.whistleShot.frame;
+    const world = (p: { x: number; y: number }) => { const f = toFieldPt(p); return this.scene.fieldToWorld(f.fx, f.fy); };
+    this.whistleShot = { view: { ...view }, frame: whistleFrame(this.whistle ?? this.runner.cur, world, view, zoom, screenDensity()) };
+    return this.whistleShot.frame;
   }
 
   /** The try scorer the camera closes in on now (#1568), or null: not in a replay, once Skip or full time has the match, or under reduced motion. */
@@ -1427,7 +1506,7 @@ export class LivePlayback {
     this.opts.overlay?.setReplaying(false);
     this.opts.overlay?.showLiveScore();
     const r = this.runner;
-    this.view.draw(r.prev, r.cur, r.alpha, r.playing ? r.speed : 0.001);
+    this.view.draw(r.prev, r.cur, this.onSpots ? 1 : r.alpha, r.playing ? r.speed : 0.001, 0, this.runPicture);
     this.showClock();
     this.playWhenReady();
   }
@@ -1449,9 +1528,14 @@ export class LivePlayback {
 
   private finish(skipped = false): void {
     if (this.finishEmitted) return;
+    const clock = this.runner.cur.clock;
+    const late = this.opts.keyMoments?.() && clock ? this.keyMoments.cap({ ...clock, finished: false }, NINES.halfMinutes) : null;
     this.finishEmitted = true;
+    const cur = this.runner.cur;
+    if (cur.ball.holder && cur.score) this.whistle = whistlePicture(cur, cur.score);
+    if (!skipped) this.whistleSpeed = Math.min(this.speed, late ?? this.speed);
     const result = this.recorder.result(this.sim);
     const whatWon = this.recorder.whatWon();
-    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : {}), ...(whatWon ? { whatWon } : {}) });
+    if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, ...(skipped ? { skipped: true } : { beatMs: fullTimeBeat(this.whistleSpeed) }), ...(whatWon ? { whatWon } : {}) });
   }
 }

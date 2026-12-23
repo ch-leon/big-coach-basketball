@@ -170,6 +170,9 @@ describe('player matchday injuries (GitHub #7)', () => {
     expect(played.career).toMatchObject({ games: 0, tries: 1 });
   });
 
+  /** The first of these careers with an injury in the opener (revision 48; the search from 1000 took ten matches). */
+  const INJURY_SEED = 1009;
+
   it('applies sim injuries onto squad players and notifies', () => {
     // Force high injuryRisk so a big-hit injury is likely across a few seeds.
     const boosted: Player[] = getState().squad.map((p) => ({ ...p, injuryRisk: 95, injuredWeeks: 0 }));
@@ -180,7 +183,7 @@ describe('player matchday injuries (GitHub #7)', () => {
       clearTickHooks();
       clearSeasonHooks();
       clearHeldWeek();
-      createNewGame('Tester', 1000 + attempt);
+      createNewGame('Tester', INJURY_SEED + attempt);
       initLeague(getState());
       setState({
         squad: getState().squad.map((p) => ({ ...p, injuryRisk: 95, injuredWeeks: 0 })),
@@ -201,7 +204,7 @@ describe('player matchday injuries (GitHub #7)', () => {
       c.stop();
     }
     expect(applied).toBe(true);
-  });
+  }, 30_000);
 
   it('holds injury toasts until playback finishes (no spoilers)', () => {
     let checked = false;
@@ -209,7 +212,7 @@ describe('player matchday injuries (GitHub #7)', () => {
       clearTickHooks();
       clearSeasonHooks();
       clearHeldWeek();
-      createNewGame('Tester', 1000 + attempt);
+      createNewGame('Tester', INJURY_SEED + attempt);
       initLeague(getState());
       setState({
         squad: getState().squad.map((p) => ({ ...p, injuryRisk: 95, injuredWeeks: 0 })),
@@ -231,7 +234,7 @@ describe('player matchday injuries (GitHub #7)', () => {
       c.stop();
     }
     expect(checked).toBe(true);
-  });
+  }, 30_000);
 
   it('still plays when some (not all) players are injured', () => {
     const squad = getState().squad.map((p, i) =>

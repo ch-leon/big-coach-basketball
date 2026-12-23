@@ -16,7 +16,7 @@ export async function runCoachVoice(browser) {
     page.setDefaultTimeout(15000);
     const rec = { tag, problems: [], channels: [] };
     page.on('pageerror', (e) => rec.problems.push(e.message));
-    let face;
+    const faces = {};
     let phase = 'setup';
     const shot = async (channel, selector) => {
       const block = page.locator(`${selector} [data-coach-line]`).first();
@@ -24,8 +24,11 @@ export async function runCoachVoice(browser) {
       const image = await block.locator('img').getAttribute('src');
       const name = await block.locator('.nrl-coach-name').textContent();
       if (name !== 'Mick Dorney' || !image?.startsWith('data:image/png')) rec.problems.push(`${channel}: missing identity`);
-      if (face && face !== image) rec.problems.push(`${channel}: different portrait`);
-      face = image;
+      // One drawing per mood, and his face matches the line: a fan day pleases him (#1726).
+      const mood = await block.locator('img').getAttribute('data-mood');
+      if (mood !== (channel === 'event' ? 'pleased' : 'straight')) rec.problems.push(`${channel}: ${mood} face`);
+      if (faces[mood] && faces[mood] !== image) rec.problems.push(`${channel}: different portrait`);
+      faces[mood] = image;
       rec.channels.push(channel);
       // Let the sheet's entry animation finish before taking the evidence.
       await page.waitForTimeout(300);

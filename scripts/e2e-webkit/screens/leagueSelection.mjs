@@ -433,6 +433,8 @@ export async function runLeagueSelection(browser) {
         'The UI played a different final fixture');
       await skipFromPill(page);
       await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 120000 });
+      // The card comes with the result; the season's close is published a few tasks later (#1626).
+      await page.waitForFunction(() => window.__nrlState().competitions.leagueCareer.phase !== 'active', null, { timeout: 30000 });
       const closed = await state(page);
       const close = progress(closed).close;
       assert(progress(closed).phase === 'next-season-choice' && closed.season === source.season

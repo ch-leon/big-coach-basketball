@@ -1,6 +1,7 @@
 import { PixelBuffer, type Colour, ink, chalk, cloth, dye, mix, studyBand, studyPearl } from './ink';
 import type { ChibiLook } from './identity';
 import { rearColour } from './rearHair';
+import type { HeadLook } from '../../../art/prototype/head';
 import type { Facing } from '../../../art/prototype/player';
 
 // Native 15 × 16 drawings. Each crown has eight rows above the shared eye line.
@@ -211,7 +212,10 @@ const lowerNape: Record<NonNullable<ChibiLook['jaw']>, readonly [string, string]
   soft:   ['....dSsLLsd....', '.....dddd......'],
 };
 
-export function littleHead(a: ChibiLook, c: Colour, facing: Facing = 'front', blink = false, brace = false) {
+/** The parts of a look a head shows. */
+type LittleLook = HeadLook & Pick<ChibiLook, 'noseTape' | 'cheekTape' | 'reference'>;
+
+export function littleHead(a: LittleLook, c: Pick<Colour, 'skin' | 'hair'>, facing: Facing = 'front', blink = false, brace = false) {
   const b = new PixelBuffer(15, 16);
   const cap = a.headwear?.kind === 'cap' ? dye(a.headwear.color) : undefined;
   const cut = cap ? 'headgear' : a.head;

@@ -26,7 +26,8 @@ export const studyBand = dye(0xe43146);
 export const studyPearl = 0xf6f5fd;
 const bootStripe = dye(0x263f73)[1];
 
-export function palette(look: Appearance, kit: Kit, piping?: number, shorts?: number) {
+/** The skin and hair ramps, which need no kit. */
+export function complexion(look: Pick<Appearance, 'skin' | 'hair' | 'head'>): { skin: Ramp; hair: Ramp } {
   const skins: Record<number, Ramp> = {
     0xf3c9a0: [0x74383a, 0xc66b56, 0xed946c, 0xffbc8f, 0xffdcaf],
     0xd59a68: [0x5d2a31, 0x9a4636, 0xc86c45, 0xec9863, 0xffbf89],
@@ -43,6 +44,11 @@ export function palette(look: Appearance, kit: Kit, piping?: number, shorts?: nu
           ? chocolate
           : [0x1c1520, 0x311e23, 0x4a2a26, 0x71412f, 0xa55c3b]
         : dye(look.hair);
+  return { skin, hair };
+}
+
+export function palette(look: Appearance, kit: Kit, piping?: number, shorts?: number) {
+  const { skin, hair } = complexion(look);
   const top = dye(kit.jersey);
   const trim = dye(kit.trim);
   const pants = dye(shorts ?? kit.shorts);

@@ -119,11 +119,52 @@ function shortNext(v: MiniMissionView) {
   return v.next;
 }
 
-export function trackedMiniMissionView(s: GameState) {
+/**
+ * The view projects training, recovery, the lineup and the remaining dates for the squad, and
+ * the top bar asks on every state:changed (#1537). Keep the last answer with the top-level
+ * fields it read and reuse it while each is the same reference: setState replaces what it
+ * changes (ARCHITECTURE §4.1), so money, reputation or the event deck alone don't recompute it.
+ * A new career (stateInstallation) always recomputes.
+ */
+type MiniMissionCache = { installation: number; state: GameState; reads: Map<PropertyKey, unknown>; whole: boolean;
+  view: MiniMissionView | undefined };
+let cached: MiniMissionCache | undefined;
+const absent = Symbol('absent');
+
+function cacheHit(c: MiniMissionCache, s: GameState) {
+  if (c.installation !== stateInstallation()) return false;
+  if (c.state === s) return true;
+  if (c.whole) return false;
+  for (const [key, value] of c.reads) if (!Object.is(key in s ? s[key as keyof GameState] : absent, value)) return false;
+  return true;
+}
+
+function trackedView(s: GameState) {
   const run = trackedMiniMission(s);
-  if (!run || s.sacked || miniMissionPending()) return;
+  if (!run || s.sacked) return;
   return miniMissionView(s,run);
 }
+
+export function trackedMiniMissionView(s: GameState) {
+  if (miniMissionPending()) return;
+  if (cached && cacheHit(cached, s)) return cached.view;
+  const reads = new Map<PropertyKey, unknown>();
+  const read = (k: PropertyKey) => { if (!reads.has(k)) reads.set(k, k in s ? s[k as keyof GameState] : absent); };
+  const c: MiniMissionCache = { installation: stateInstallation(), state: s, reads, whole: false, view: undefined };
+  // Listing the keys ({...s}) depends on all of them: only the same object reuses that answer.
+  const watched = new Proxy(s, {
+    get: (t, k, r) => { read(k); return Reflect.get(t, k, r); },
+    has: (t, k) => { read(k); return Reflect.has(t, k); },
+    getOwnPropertyDescriptor: (t, k) => { read(k); return Reflect.getOwnPropertyDescriptor(t, k); },
+    ownKeys: t => { c.whole = true; return Reflect.ownKeys(t); },
+  });
+  c.view = trackedView(watched);
+  cached = c;
+  return c.view;
+}
+
+/** Tests: forget the cached tracker. */
+export function resetTrackedMiniMissionView() { cached = undefined; }
 
 /**
  * The mission on the go, with its next step: the top of SEASON ▸ Events (#1378; it was the

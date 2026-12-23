@@ -1,9 +1,10 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, onTestFinished } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves } from '../../src/core/save';
 import { getState, loadState, setState } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
+import { applyTuning } from '../../src/match/league/tuning';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { registerGameSystems } from '../../src/systems/registerGameSystems';
@@ -18,6 +19,8 @@ afterEach(() => {
 });
 
 it('settles a played fixture to the correct starter when teammates share a name', async () => {
+  // This career's opener has the two tries it needs with the hooker always at dummy-half (before engine revision 48).
+  onTestFinished(applyTuning({ 'dhCover.on': 0 }));
   const pending = await prepareLeagueCareer({ clubName: 'Audit FC', seed: 573, cardWeek: true });
   const leagueId = pending.competitions!.world!.profile.startingDivisionId;
   const preview = previewLeagueEntry(pending, leagueId);

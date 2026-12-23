@@ -8,14 +8,16 @@ import {
   type CharDir, type FigureFrame, type FigureLook,
 } from './figure';
 import { managerHead } from './manager';
-import { groundsPlayerHead, type GroundsPlayerHead } from './playerHead';
+import type { HeadLook } from '../prototype/head';
+import { cutOf, type FaceDetails } from '../prototype/details';
+import { groundsHead } from './playerHead';
 
 export type PersonKind = Exclude<FigureLook['role'], 'manager'>;
 
 export interface PersonLook extends FigureLook {
   role: PersonKind;
   hair: number;
-  player?: Omit<GroundsPlayerHead, 'skin' | 'hair'> & NonNullable<FigureLook['player']>;
+  player?: Omit<HeadLook, 'skin' | 'hair'> & FaceDetails & NonNullable<FigureLook['player']>;
 }
 
 /** One standing frame, four walk frames, a blink and one working gesture. */
@@ -31,7 +33,10 @@ const STAFF = {
 /** Stable player appearance or one of a bounded set of staff and fan looks. */
 export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook {
   if (role === 'player') {
-    const { skin, hair, head, beard, facialHair, headwear, boots } = appearanceFor(key);
+    const {
+      skin, hair, hairTie, head, beard, jaw, facialHair, features, headwear, boots,
+      cut, eyes, iris, nose, mark, whiskers, capPanel, capAccent, capHair, bandStripe,
+    } = appearanceFor(key);
     return {
       role, skin, hair,
       shirt: kit.jersey,
@@ -40,7 +45,13 @@ export function personLook(role: PersonKind, key: string, kit: Kit): PersonLook 
       legs: kit.shorts,
       legsShade: kit.shortsShade,
       player: {
-        head, beard, boots, ...(facialHair ? { facialHair } : {}), ...(headwear ? { headwear } : {}),
+        head, beard, boots, ...(jaw ? { jaw } : {}), ...(facialHair ? { facialHair } : {}),
+        ...(features ? { features } : {}), ...(headwear ? { headwear } : {}), ...(hairTie === undefined ? {} : { hairTie }),
+        // The finer face, hair and headwear details (#1616) travel with the player to the grounds.
+        ...(cut ? { cut } : {}), ...(eyes ? { eyes } : {}), ...(iris ? { iris } : {}), ...(nose ? { nose } : {}),
+        ...(mark ? { mark } : {}), ...(whiskers ? { whiskers } : {}), ...(capPanel ? { capPanel } : {}),
+        ...(capAccent === undefined ? {} : { capAccent }), ...(capHair ? { capHair } : {}),
+        ...(bandStripe ? { bandStripe } : {}),
         pattern: kit.pattern, sock: kit.sock, sockHoop: kit.sockHoop,
       },
     };
@@ -79,22 +90,21 @@ export function personKey(look: PersonLook): string {
   const palette = [look.skin, look.hair, look.shirt, look.shirtShade, look.trim, look.legs, look.legsShade].map(h);
   const p = look.player;
   return ['life', look.role, look.supporter ?? '', ...palette, ...(p ? [
-    p.head, p.beard ? 'beard' : 'shaven', p.facialHair ?? 'clean', p.headwear?.kind ?? 'bare',
-    p.headwear ? h(p.headwear.color) : 'none', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
+    p.head, p.jaw ?? 'demo', p.beard ? 'beard' : 'shaven', p.facialHair ?? 'clean', p.features ?? 'even',
+    p.hairTie === undefined ? 'none' : h(p.hairTie), p.headwear?.kind ?? 'bare',
+    p.headwear ? h(p.headwear.color) : 'none', p.headwear?.kind === 'cap' ? 'plain' : cutOf(p) ?? 'plain', p.whiskers ?? 'full',
+    p.headwear?.kind === 'cap' ? p.capHair ?? 'tucked' : 'tucked', p.pattern, h(p.sock), h(p.sockHoop), h(p.boots),
   ] : [])].join('-');
 }
 
-function personHead(look: PersonLook, front: boolean, blink: boolean): PixelBuffer {
+export function personHead(look: PersonLook, front: boolean, blink: boolean): PixelBuffer {
   if (look.role === 'coach') return managerHead(front, blink, look.skin);
-  if (look.player) {
-    return groundsPlayerHead({ ...look.player, skin: look.skin, hair: look.hair }, front, look.trim, blink);
-  }
+  const { skin, hair } = look;
+  if (look.player) return groundsHead({ ...look.player, skin, hair }, front, blink);
   const cap = look.role === 'groundskeeper' ? 0x696b38 :
     look.supporter === 'cap' ? mix(look.trim, 0x344451, 0.3) : undefined;
-  return groundsPlayerHead({
-    skin: look.skin, hair: look.hair, beard: false, head: look.role === 'physio' ? 'ponytail' : 'short',
-    ...(cap === undefined ? {} : { headwear: { kind: 'cap', color: cap } }),
-  }, front, look.trim, blink);
+  const head = look.role === 'physio' ? 'ponytail' : 'short';
+  return groundsHead({ skin, hair, head, beard: false }, front, blink, cap === undefined ? undefined : { color: cap });
 }
 
 export function personFrameName(dir: CharDir, frame: FigureFrame): string {
@@ -108,7 +118,7 @@ export function personFrameX(dir: CharDir, frame: FigureFrame): number {
   return (CHAR_DIRS.indexOf(dir) * PERSON_FRAMES_PER_DIR + offset) * CHAR_W;
 }
 
-/** One person's strip atlas (16×28 cells). */
+/** One person's strip atlas (16×32 cells). */
 export function personAtlas(look: PersonLook): PixelBuffer {
   const atlas = new PixelBuffer(CHAR_W * CHAR_DIRS.length * PERSON_FRAMES_PER_DIR, CHAR_H);
   const pixels = new Uint32Array(atlas.data.buffer);

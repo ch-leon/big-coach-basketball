@@ -24,7 +24,7 @@ describe('coachSays (#477)', () => {
   });
   it.each(['injuredWeeks', 'suspendedWeeks'] as const)('2: names an unavailable starter (%s)', (field) => {
     s.squad[0]![field] = 2;
-    expect(coachSays(s, ctx)).toEqual({ text: `${s.squad[0]!.name} can't play. Get someone else in the lineup.`, screen: 'lineup' });
+    expect(coachSays(s, ctx)).toEqual({ text: `${s.squad[0]!.name} can't play. Get someone else in the lineup.`, screen: 'lineup', mood: 'worried' });
   });
   it('2: catches an empty spot even if matchday could fill it', () => {
     s.lineup.starters[0] = null;
@@ -33,18 +33,18 @@ describe('coachSays (#477)', () => {
   it('2: also catches an unavailable or empty bench seat', () => {
     const p = s.squad.find((p) => p.id === s.lineup.bench[0])!;
     p.suspendedWeeks = 2;
-    expect(coachSays(s, ctx)).toEqual({ text: `${p.name} can't play. Get someone else in the lineup.`, screen: 'lineup' });
+    expect(coachSays(s, ctx)).toEqual({ text: `${p.name} can't play. Get someone else in the lineup.`, screen: 'lineup', mood: 'worried' });
     p.suspendedWeeks = 0;
     s.lineup.bench = [];
     expect(coachSays(s, ctx)).toEqual({ text: 'Fill that empty bench spot in Lineup, coach.', screen: 'lineup' });
   });
   it('3: uses the existing runway warning threshold and whole weeks', () => {
-    expect(coachSays(s, { ...ctx, runwayWeeks: 19.9 })).toEqual({ text: "19 weeks of cash in the tin. Put the building plans away till that's sorted.", screen: 'finance' });
+    expect(coachSays(s, { ...ctx, runwayWeeks: 19.9 })).toEqual({ text: "19 weeks of cash in the tin. Put the building plans away till that's sorted.", screen: 'finance', mood: 'worried' });
     expect(coachSays(s, { ...ctx, runwayWeeks: 20 }).screen).not.toBe('finance');
   });
   it('4: names the worst board objective', () => {
     s.objectives = [{ id: 'cash', kind: 'solvent', text: 'Keep $300,000', target: 300_000, status: 'pending' }];
-    expect(coachSays(s, ctx)).toEqual({ text: "The board's getting twitchy about this one. Keep $300,000.", screen: 'staff' });
+    expect(coachSays(s, ctx)).toEqual({ text: "The board's getting twitchy about this one. Keep $300,000.", screen: 'staff', mood: 'worried' });
   });
   it('5: counts fit natural players against the lineup’s positional needs', () => {
     s.squad = s.squad.map((p) => p.position === 'winger' ? { ...p, position: 'centre' } : p);

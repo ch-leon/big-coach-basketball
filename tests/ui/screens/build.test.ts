@@ -21,7 +21,7 @@ describe('Build cards', () => {
     const paddock = buildCardOffer(FACILITY_CATALOG.trainingPaddock, s);
     expect(paddock.blocked).toBeNull();
     expect(paddock.face).toMatchObject({
-      artTag: 'One only', level: { current: 0 },
+      artTag: 'One only', level: { current: 0 }, picture: { slot: 'facility:trainingPaddock', version: '1' },
       price: { kind: 'cash', amount: 7_200, was: 8_000 },
       facts: [[{ kind: 'currency', amount: 4, currency: 'electrolytes', suffix: ' a week' }]],
       hint: 'Opens Chase the Ute and Hot Potato.',
@@ -29,7 +29,7 @@ describe('Build cards', () => {
     expect(placementBarModel({ kind: 'build', defId: 'trainingPaddock' }, null, s.money, s).action).toBe('Build here · $7,200');
     const owned = buildCardOffer(board, s);
     expect(owned.face).toMatchObject({
-      artTag: 'One only', level: { current: 2 }, promise: 'Built',
+      artTag: 'One only', level: { current: 2 }, picture: { slot: 'facility:sponsorBoard', version: '2' }, promise: 'Built',
       availability: { reason: 'Built · L2 · tap it on the grounds' },
       facts: [[{ kind: 'currency', amount: 4, currency: 'snags' }]],
     });

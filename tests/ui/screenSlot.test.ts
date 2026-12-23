@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ScreenSlot, HUD_INSET_VAR, NAV_INSET_VAR, CSS, SCREEN_SWAP_ATTR, closeScreen, el, openModal, openScreen } from '../../src/ui/dom';
+import { ScreenSlot, HUD_INSET_VAR, NAV_INSET_VAR, CSS, SCREEN_SETTLE_ATTR, SCREEN_SWAP_ATTR, closeScreen, el, openModal, openScreen } from '../../src/ui/dom';
 import { createNav } from '../../src/ui/nav';
 import { stubDocument, StubNode } from './stubDom';
 
@@ -133,6 +133,39 @@ describe("a sheet taking another's place has no entrance (#605)", () => {
     tap('[data-screen="squad"]');
     expect(swapped(sheet!)).toBe(false);
     nav.destroy();
+  });
+
+  it('a different screen settles in under its header; the same one drawn again, or one that rises, does not', () => {
+    const settling = (sheet: HTMLElement): boolean => sheet.hasAttribute(SCREEN_SETTLE_ATTR);
+    expect(settling(open('squad'))).toBe(false); // it rises
+    nextFrame();
+    expect(settling(open('lineup'))).toBe(true);
+    nextFrame();
+    const again = open('lineup'); // a lazy screen's "Loading…" giving way
+    expect(swapped(again)).toBe(true);
+    expect(settling(again)).toBe(false);
+  });
+
+  it('the mark comes off when the fade ends, not on some other animation inside the sheet', () => {
+    open('squad');
+    nextFrame();
+    let ended: ((e: { animationName: string }) => void) | undefined;
+    const sheet = el('div');
+    sheet.addEventListener = ((type: string, fn: typeof ended) => { if (type === 'animationend') ended = fn; }) as unknown as typeof sheet.addEventListener;
+    openScreen(sheet, undefined, 'lineup');
+    ended!({ animationName: 'nrl-card-glow' });
+    expect(sheet.hasAttribute(SCREEN_SETTLE_ATTR)).toBe(true);
+    ended!({ animationName: 'nrl-settle' });
+    expect(sheet.hasAttribute(SCREEN_SETTLE_ATTR)).toBe(false);
+  });
+
+  it('the settle is opacity only, and it and the tab bar are cuts under reduced motion', () => {
+    expect(CSS).toContain('@keyframes nrl-settle { from { opacity: 0.35; } }');
+    const gated = [...CSS.matchAll(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('');
+    for (const name of ['nrl-settle', 'nrl-nav-bar']) {
+      expect(gated).toContain(`animation: ${name} `);
+      expect(CSS.split(`animation: ${name} `)).toHaveLength(2); // nowhere outside the gate
+    }
   });
 
   it('the stylesheet switches the rise off on the mark, and nowhere else on a sheet', () => {

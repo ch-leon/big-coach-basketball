@@ -807,6 +807,8 @@ export interface SlotInspection {
   readonly summaries: readonly SlotSummary[];
   readonly listings: readonly SlotListing[];
   readonly deleteTargets: ReadonlyMap<number, DeleteSlotTarget | null>;
+  /** The careers a slot can continue, as read for its card. For the picture behind the title only. */
+  readonly careers: ReadonlyMap<number, GameState>;
 }
 
 /**
@@ -886,7 +888,12 @@ export function inspectSlots(place?: (state: GameState) => number): SlotInspecti
       listings = sources.map(({ raw, source }, index) => store.listing(index + 1, raw, source));
     } catch { /* Retain the cards if metadata is unavailable. */ }
   }
-  return { summaries: summariesFromSources(sources, place), listings, deleteTargets };
+  const summaries = summariesFromSources(sources, place);
+  const careers = new Map<number, GameState>();
+  for (const [index, { result }] of sources.entries()) {
+    if (result.status === 'ok' && !summaries[index]?.classic) careers.set(index + 1, result.state);
+  }
+  return { summaries, listings, deleteTargets, careers };
 }
 
 function summarise(place: ((state: GameState) => number) | undefined, player: boolean): SlotSummary[] {

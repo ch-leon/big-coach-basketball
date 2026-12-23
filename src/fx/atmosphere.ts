@@ -20,7 +20,8 @@
 // Pooled like src/fx/particles.ts: every emitter is created once with a bounded
 // maxAliveParticles (ATMOS_CAPS; with MATCH_CAPS it stays ≤ MAX_LIVE_PARTICLES)
 // and torn down with every bus subscription on scene shutdown. Honours
-// prefers-reduced-motion (less rain, no splashes / phone flashes).
+// prefers-reduced-motion (less rain, no splashes / phone flashes), and follows a
+// change to it during the match.
 //
 // Depths (ARCHITECTURE §7; MatchScene's front crowd is 60 000):
 //   splashes -80 100 (on the ground, under player shadows at -80 000)
@@ -61,6 +62,7 @@ import {
 } from '../art/match/stadium';
 import { isoProject, isoUnproject } from '../art/match/iso3d';
 import { shirtForSeat, shirtSide } from '../art/match/crowd';
+import { reducedMotionQuery } from '../match/view/impact';
 import { FIELD_LONG, FIELD_WIDE, colorToInt, fieldOffsetX } from '../scenes/matchField';
 
 export const DEPTH_SPLASH = -80_100;
@@ -87,7 +89,7 @@ export interface AtmosphereOptions {
   fixture?: Fixture | undefined;
   /** Season for the lighting hash; read from GameState when omitted. */
   season?: number;
-  /** Override prefers-reduced-motion (tests / settings). */
+  /** Override prefers-reduced-motion (tests / settings); fixed for the match. */
   reducedMotion?: boolean;
   /** The ground on screen. Omitted, the lights and streamers use the full stand. */
   ground?: GroundLook;
@@ -106,14 +108,6 @@ function currentSeason(): number {
     return getState().season;
   } catch {
     return 1;
-  }
-}
-
-function prefersReducedMotion(): boolean {
-  try {
-    return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
   }
 }
 
@@ -161,8 +155,9 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
   const weather: WeatherKind = opts.weather ?? 'clear';
   const lighting = lightingForFixture(opts.fixture, opts.season ?? currentSeason());
   const grade = atmosphereGrade(weather, lighting);
-  const reduced = opts.reducedMotion ?? prefersReducedMotion();
-  const budget = atmosphereParticles(weather, lighting, reduced);
+  const motion = opts.reducedMotion === undefined ? reducedMotionQuery() : undefined;
+  let reduced = opts.reducedMotion ?? !!motion?.matches;
+  let budget = atmosphereParticles(weather, lighting, reduced);
   const offsetX = fieldOffsetX();
   const look = opts.ground ?? CLASSIC_GROUND;
   const cam = scene.cameras.main;
@@ -208,12 +203,13 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
     }
     const banks = spawnLights(scene, grade, offsetX, add, look);
     // Dusk and night (#673): the floodlights come on bank by bank over the first seconds,
-    // from the wall clock. A day fixture, and reduced motion, have them as they were.
+    // from the wall clock. A day fixture, and reduced motion, have them as they were;
+    // reduced motion turned on part-way brings them straight to full.
     if (lighting !== 'day' && !reduced && banks.length > 0) {
       const t0 = scene.time.now;
       const full = lightsOnMs(FLOODLIGHT_TOWERS.length);
       const step = (): void => {
-        const ms = scene.time.now - t0;
+        const ms = reduced ? full : scene.time.now - t0;
         for (const b of banks) b.o.setAlpha(b.alpha * floodlightRamp(ms, b.bank));
         if (ms >= full) scene.events.off(Phaser.Scenes.Events.UPDATE, step);
       };
@@ -228,100 +224,121 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
   const screenScale = (min: number, max: number): { onEmit: () => number } => ({
     onEmit: () => (min + Math.random() * (max - min)) / Math.sqrt(cam.zoom),
   });
-  if (budget.rain > 0) {
-    const rain = add(
-      scene.add.particles(0, 0, KEY_RAIN, {
-        emitZone: { type: 'random', source: screenZone(cam, 0, 64, 76) },
-        lifespan: { min: 280, max: 420 },
-        angle: { min: RAIN_ANGLE - 1.5, max: RAIN_ANGLE + 1.5 },
-        speed: reduced ? { min: 350, max: 460 } : { min: 475, max: 675 },
-        scale: screenScale(0.83, 1.22),
-        alpha: { start: 0.56, end: 0.18 },
-        tint: [0xe4ecf6, 0xbdcfe6, 0xffffff],
-        frequency: 16,
-        quantity: Math.max(1, Math.ceil((budget.rain * 16) / 350)),
-        maxAliveParticles: budget.rain,
-      }),
-    );
-    rain.setScrollFactor(0).setDepth(DEPTH_WEATHER);
-  }
-  if (budget.splash > 0) {
-    const ground = {
-      getRandomPoint(p: Phaser.Types.Math.Vector2Like) {
-        const v = cam.worldView;
-        for (let i = 0; i < 6; i++) {
-          p.x = v.x + Math.random() * v.width;
-          p.y = v.y + Math.random() * v.height;
-          const g = isoUnproject(p.x, p.y, offsetX);
-          if (g.gx > 0 && g.gx < FIELD_LONG && g.gy > 0 && g.gy < FIELD_WIDE) return p;
-        }
-        p.y = -1e6; // nothing on the ground in view this time — spawn off-world
-        return p;
-      },
+  let weatherFx: Phaser.GameObjects.GameObject[] = [];
+  const weatherAdd = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+    weatherFx.push(o);
+    return o;
+  };
+  const spawnWeather = (): void => {
+    // The old set goes first, so a rebuild never holds two sets of particles.
+    weatherFx.forEach((o) => o.destroy());
+    weatherFx = [];
+    if (budget.rain > 0) {
+      const rain = weatherAdd(
+        scene.add.particles(0, 0, KEY_RAIN, {
+          emitZone: { type: 'random', source: screenZone(cam, 0, 64, 76) },
+          lifespan: { min: 280, max: 420 },
+          angle: { min: RAIN_ANGLE - 1.5, max: RAIN_ANGLE + 1.5 },
+          speed: reduced ? { min: 350, max: 460 } : { min: 475, max: 675 },
+          scale: screenScale(0.83, 1.22),
+          alpha: { start: 0.56, end: 0.18 },
+          tint: [0xe4ecf6, 0xbdcfe6, 0xffffff],
+          frequency: 16,
+          quantity: Math.max(1, Math.ceil((budget.rain * 16) / 350)),
+          maxAliveParticles: budget.rain,
+        }),
+      );
+      rain.setScrollFactor(0).setDepth(DEPTH_WEATHER);
+    }
+    if (budget.splash > 0) {
+      const ground = {
+        getRandomPoint(p: Phaser.Types.Math.Vector2Like) {
+          const v = cam.worldView;
+          for (let i = 0; i < 6; i++) {
+            p.x = v.x + Math.random() * v.width;
+            p.y = v.y + Math.random() * v.height;
+            const g = isoUnproject(p.x, p.y, offsetX);
+            if (g.gx > 0 && g.gx < FIELD_LONG && g.gy > 0 && g.gy < FIELD_WIDE) return p;
+          }
+          p.y = -1e6; // nothing on the ground in view this time — spawn off-world
+          return p;
+        },
+      };
+      weatherAdd(
+        scene.add.particles(0, 0, KEY_SPLASH, {
+          emitZone: { type: 'random', source: ground },
+          lifespan: { min: 155, max: 220 },
+          scaleX: { start: 0.45, end: 1.18, ease: 'Sine.easeOut' },
+          scaleY: { start: 0.7, end: 0.46 },
+          alpha: { start: 0.76, end: 0, ease: 'Quad.easeIn' },
+          tint: 0xcde6f7,
+          frequency: 36,
+          quantity: 2,
+          maxAliveParticles: budget.splash,
+        }),
+      ).setDepth(DEPTH_SPLASH);
+    }
+    if (budget.leaves > 0) {
+      const bearing = 27; // field length on the isometric screen
+      const along = (spread: number): { onEmit: () => number } => ({
+        onEmit: () => bearing + (opts.wind?.() === -1 ? 180 : 0) + (Math.random() - 0.5) * spread,
+      });
+      const fade = (t: number): number => Math.min(1, t * 6, (1 - t) * 2);
+      const zone = screenZone(cam, 36, 36, 26);
+      weatherAdd(
+        scene.add.particles(0, 0, KEY_LEAF, {
+          emitZone: { type: 'random', source: zone },
+          lifespan: { min: 1050, max: 1850 },
+          angle: along(28),
+          speed: reduced ? { min: 95, max: 150 } : { min: 120, max: 220 },
+          accelerationY: reduced ? 0 : { min: -105, max: 50 },
+          rotate: reduced ? bearing : {
+            onEmit: () => 0,
+            onUpdate: (p, _k, t) => 300 * t + 42 * Math.sin(0.016 * p.life * t),
+          },
+          scaleX: screenScale(0.95, 1.65),
+          scaleY: reduced ? 0.86 : {
+            onEmit: () => 0.75,
+            onUpdate: (p, _k, t) => p.scaleX * (0.36 + 0.64 * Math.abs(Math.sin(0.013 * p.life * t))),
+          },
+          alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => fade(t) * 0.82 },
+          tint: LEAF_TINTS,
+          frequency: reduced ? 100 : 48,
+          quantity: 1,
+          maxAliveParticles: budget.leaves,
+        }),
+      )
+        .setScrollFactor(0)
+        .setDepth(DEPTH_WEATHER);
+      weatherAdd(
+        scene.add.particles(0, 0, KEY_GUST, {
+          emitZone: { type: 'random', source: zone },
+          lifespan: { min: 490, max: 750 },
+          angle: along(0),
+          speed: reduced ? { min: 210, max: 310 } : { min: 270, max: 440 },
+          rotate: bearing,
+          scaleX: screenScale(1.1, 2.25),
+          scaleY: screenScale(0.7, 1),
+          alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => fade(t) * 0.48 },
+          frequency: reduced ? 130 : 65,
+          quantity: 1,
+          maxAliveParticles: budget.gusts,
+        }),
+      )
+        .setScrollFactor(0)
+        .setDepth(DEPTH_WEATHER);
+    }
+  };
+  spawnWeather();
+  if (motion) {
+    const onMotion = (): void => {
+      if (motion.matches === reduced) return;
+      reduced = motion.matches;
+      budget = atmosphereParticles(weather, lighting, reduced);
+      spawnWeather();
     };
-    add(
-      scene.add.particles(0, 0, KEY_SPLASH, {
-        emitZone: { type: 'random', source: ground },
-        lifespan: { min: 155, max: 220 },
-        scaleX: { start: 0.45, end: 1.18, ease: 'Sine.easeOut' },
-        scaleY: { start: 0.7, end: 0.46 },
-        alpha: { start: 0.76, end: 0, ease: 'Quad.easeIn' },
-        tint: 0xcde6f7,
-        frequency: 36,
-        quantity: 2,
-        maxAliveParticles: budget.splash,
-      }),
-    ).setDepth(DEPTH_SPLASH);
-  }
-  if (budget.leaves > 0) {
-    const bearing = 27; // field length on the isometric screen
-    const along = (spread: number): { onEmit: () => number } => ({
-      onEmit: () => bearing + (opts.wind?.() === -1 ? 180 : 0) + (Math.random() - 0.5) * spread,
-    });
-    const fade = (t: number): number => Math.min(1, t * 6, (1 - t) * 2);
-    const zone = screenZone(cam, 36, 36, 26);
-    add(
-      scene.add.particles(0, 0, KEY_LEAF, {
-        emitZone: { type: 'random', source: zone },
-        lifespan: { min: 1050, max: 1850 },
-        angle: along(28),
-        speed: reduced ? { min: 95, max: 150 } : { min: 120, max: 220 },
-        accelerationY: reduced ? 0 : { min: -105, max: 50 },
-        rotate: reduced ? bearing : {
-          onEmit: () => 0,
-          onUpdate: (p, _k, t) => 300 * t + 42 * Math.sin(0.016 * p.life * t),
-        },
-        scaleX: screenScale(0.95, 1.65),
-        scaleY: reduced ? 0.86 : {
-          onEmit: () => 0.75,
-          onUpdate: (p, _k, t) => p.scaleX * (0.36 + 0.64 * Math.abs(Math.sin(0.013 * p.life * t))),
-        },
-        alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => fade(t) * 0.82 },
-        tint: LEAF_TINTS,
-        frequency: reduced ? 100 : 48,
-        quantity: 1,
-        maxAliveParticles: budget.leaves,
-      }),
-    )
-      .setScrollFactor(0)
-      .setDepth(DEPTH_WEATHER);
-    add(
-      scene.add.particles(0, 0, KEY_GUST, {
-        emitZone: { type: 'random', source: zone },
-        lifespan: { min: 490, max: 750 },
-        angle: along(0),
-        speed: reduced ? { min: 210, max: 310 } : { min: 270, max: 440 },
-        rotate: bearing,
-        scaleX: screenScale(1.1, 2.25),
-        scaleY: screenScale(0.7, 1),
-        alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => fade(t) * 0.48 },
-        frequency: reduced ? 130 : 65,
-        quantity: 1,
-        maxAliveParticles: budget.gusts,
-      }),
-    )
-      .setScrollFactor(0)
-      .setDepth(DEPTH_WEATHER);
+    motion.addEventListener?.('change', onMotion);
+    offs.push(() => motion.removeEventListener?.('change', onMotion));
   }
 
   // ── Crowd reaction FX ──────────────────────────────────────────────────────
@@ -372,7 +389,7 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
     const p = pick(list);
     if (p) flashes.emitParticleAt(p.x, p.y - 2, 1);
   };
-  if (budget.flashesPerSec > 0) {
+  if (lighting !== 'day') {
     timers.push(
       scene.time.addEvent({
         delay: 100,
@@ -396,7 +413,7 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
     }
     if (ev.kind === 'try' && lighting !== 'day' && !reduced) {
       // A ripple of phone flashes from the celebrating bay over ~1.5s.
-      timers.push(scene.time.addEvent({ delay: 110, repeat: 13, callback: () => flashAt(list) }));
+      timers.push(scene.time.addEvent({ delay: 110, repeat: 13, callback: () => { if (!reduced) flashAt(list); } }));
     }
   };
   offs.push(bus.on('match:event', onEvent));
@@ -409,6 +426,7 @@ export function attachMatchAtmosphere(scene: Phaser.Scene, opts: AtmosphereOptio
     offs.forEach((off) => off());
     timers.forEach((t) => t.remove(false));
     objects.forEach((o) => o.destroy());
+    weatherFx.forEach((o) => o.destroy());
     scene.events.off(Phaser.Scenes.Events.SHUTDOWN, teardown);
     if (scene.data?.get(DATA_KEY) === handle) scene.data.remove(DATA_KEY);
     // Deferred a tick (like MatchArtRegistry) so nothing still references it.

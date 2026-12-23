@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { TILE_W, TILE_H, GRID_W, GRID_H } from '../../../src/config';
-import { decorLayout, decorTextures, surroundPaths, entranceColumn } from '../../../src/art/grounds/decor';
+import { CLUB_STAND_DEPTH } from '../../../src/art/grounds/clubPitch';
+import { depth } from '../../../src/world/iso';
+import { decorDepth, decorLayout, decorTextures, surroundPaths, entranceColumn } from '../../../src/art/grounds/decor';
 
 const inGrid = (gx: number, gy: number) => gx >= 0 && gy >= 0 && gx < GRID_W && gy < GRID_H;
 const TALL = new Set(['decor-tree-0', 'decor-tree-1', 'decor-pine', 'decor-floodlight', 'decor-gate']);
@@ -51,5 +53,20 @@ describe('grounds decor', () => {
     expect(paved.has(`${mid},-2`)).toBe(true);
     expect(paved.has('-1,-1')).toBe(true);
     expect(paved.has(`${GRID_W},${GRID_H}`)).toBe(true);
+  });
+
+  it('sorts everything beyond the far edge behind the grandstand, in its own order (#1721)', () => {
+    const items = decorLayout(GRID_W, GRID_H, true);
+    const back = items.filter((d) => d.gy < 0);
+    // Some of these would sort in front of the stand by their own cells.
+    expect(back.some((d) => d.key === 'decor-fence-n' && depth(d.gx, d.gy, 1) > CLUB_STAND_DEPTH)).toBe(true);
+    for (const d of back) expect(decorDepth(d.gx, d.gy), `${d.key} @ ${d.gx},${d.gy}`).toBeLessThan(CLUB_STAND_DEPTH);
+    const byCell = [...back].sort((a, b) => a.gx + a.gy - b.gx - b.gy);
+    for (const [i, b] of byCell.entries()) {
+      const a = byCell[i - 1];
+      if (a) expect(Math.sign(decorDepth(b.gx, b.gy) - decorDepth(a.gx, a.gy))).toBe(Math.sign(b.gx + b.gy - a.gx - a.gy));
+    }
+    // The other three sides, the gate included, still sort by cell with the people and buildings.
+    for (const d of items) if (d.gy >= 0) expect(decorDepth(d.gx, d.gy)).toBe(depth(d.gx, d.gy, 1));
   });
 });

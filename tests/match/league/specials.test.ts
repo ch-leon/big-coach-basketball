@@ -960,6 +960,19 @@ describe('The big one in the live sim', () => {
 });
 
 describe('Line him up in the catalogue and the refusal', () => {
+  it('says “called” on the man whose run is live, and “one at a time” on another Hitman (#1661)', () => {
+    const ok: SpecialFacts = {
+      live: true, attacking: false, fielded: true, fit: true, spentIn: null, called: false, playTaken: false,
+      play: { from: 'ptb', tackle: 2, toLine: 50, touchM: 34, last: false, kickAway: false }, fromPostsM: 2,
+    };
+    expect(specialRefusal('line-him-up', ok)).toBeNull();
+    // Spent as it fires, but still running.
+    expect(specialRefusal('line-him-up', { ...ok, called: true, spentIn: 1 })).toBe('called');
+    expect(specialRefusal('line-him-up', { ...ok, mateCalled: true })).toBe('one at a time');
+    // One who has had his own this half hears that first.
+    expect(specialRefusal('line-him-up', { ...ok, mateCalled: true, spentIn: 1 })).toBe('2nd half');
+  });
+
   it('opens on Hitman II, defends to the end of the half, and has three lines or more in each pool', () => {
     const def = SPECIALS_CATALOGUE.find((s) => s.id === 'line-him-up')!;
     expect(def).toMatchObject({ trait: 'hitman', minLevel: 2, way: 'defence', scope: 'half', name: 'Line him up' });
@@ -1002,8 +1015,11 @@ describe('Line him up in the live sim', () => {
     sim.theirBall('away', 0);
     sim.watch(true);
     expect(sim.tickEvents.find((e) => e.kind === 'special')).toMatchObject({ side: 'home', slot: HOOK, detail: 'line-him-up:coach' });
-    expect(sim.specialRefusalFor('home', 'line-him-up', HOOK)).toBe('2nd half');
+    // Live: his tile still says called. Once it has come off, he has had his one for the half.
+    expect(sim.specialRefusalFor('home', 'line-him-up', HOOK)).toBe('called');
     expect(sim.bonusFor(hook, true)).toBeCloseTo(extra(2), 10);
+    sim.hit(hook);
+    expect(sim.specialRefusalFor('home', 'line-him-up', HOOK)).toBe('2nd half');
   });
 
   it('called before their set has a tackle, it fires at once', () => {
@@ -1106,8 +1122,11 @@ describe('Line him up in the live sim', () => {
       expect(first.length, `by coach ${byCoach}`).toBe(1);
       const firstMan = sim.man('home', first[0]!.slot!);
       const secondSlot = first[0]!.slot === HOOK ? PROP : HOOK;
-      // While his run is live, the other Hitman waits (one live run a side).
-      expect(sim.specialRefusalFor('home', 'line-him-up', secondSlot)).not.toBeNull();
+      // While his run is live, the other Hitman can't be called (one live run a side, #1661).
+      const why = (slot: number) => sim.specialsOf('home').find((t) => t.slot === slot)!.why;
+      expect(why(first[0]!.slot!)).toBe('called');
+      expect(why(secondSlot)).toBe('one at a time');
+      expect(sim.specialRefusalFor('home', 'line-him-up', secondSlot)).toBe('one at a time');
       sim.hit(firstMan);
       expect(sim.bonusFor(firstMan, true)).toBe(0);
       sim.theirBall('away', 2);
@@ -1116,6 +1135,9 @@ describe('Line him up in the live sim', () => {
         calls.push({ tick: sim.tick + 1, side: 'home', call: 'special', special: 'line-him-up', slot: secondSlot });
         sim.step();
         expect(sim.pendingSpecialOf('home')).toEqual({ id: 'line-him-up', slot: secondSlot });
+        // Called and waiting for their set: it reads the same way round.
+        expect(why(secondSlot)).toBe('called');
+        expect(why(first[0]!.slot!)).toBe('2nd half');
       }
       // Their next set: the second one fires (the coach's waiting call, or the rule).
       sim.theirBall('away', 0);

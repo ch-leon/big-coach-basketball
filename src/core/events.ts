@@ -84,6 +84,11 @@ export interface Events {
   // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
   // live sim on this seed and the result comes with 'match:finished'.
   'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; reunion?: import('../prologue/reunion').Reunion; weekStartLadder?: readonly LadderRow[] };
+  /**
+   * The broadcast opening of a half, on screen (docs/specs/match-intros.md). `cards`: they are up and the sides
+   * run out in `leadMs`; `run-out`: they are running out now, on time or skipped to. Presentation only, for the music.
+   */
+  'match:intro': { half: 1 | 2; beat: 'cards' | 'run-out'; leadMs?: number; final?: boolean };
   'match:event': MatchEvent; // re-emitted during playback pacing
   /** A saved match's current position, for starting the native ticker quietly. */
   'match:resumed': { fixture: Fixture; events: readonly MatchEvent[]; clock: ClockSnap };
@@ -96,7 +101,8 @@ export interface Events {
   /** The coach's set play came off, or broke down (#825). Presentation only. */
   'match:play-hit': { how: 'bust' | 'break' | 'try' | 'miss'; x: number; y: number };
   // `whatWon` (#1585) is the trait and special tally for the report, beside the result so the result keeps its bytes.
-  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean; whatWon?: import('../sim/events').WhatWon };
+  // `beatMs` (#1728): how long the full-time card leaves the pitch in view first. The result itself is final, and saved, now.
+  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean; whatWon?: import('../sim/events').WhatWon; beatMs?: number };
   /** The coached club has just won a Grand Final (#977): the full-time report's premiership. Presentation only (the anthem). */
   'match:premiership': { fixture: Fixture };
   /** Structural fixture accepted once; report subscribers are presentation-only. */
@@ -133,6 +139,8 @@ export interface Events {
   'ui:openScreen': { id: string };
   'ui:notify': {
     from?: 'coach';
+    /** `from` the coach: his face in the inbox, where `kind` doesn't already say it (#1726). */
+    mood?: 'pleased' | 'worried';
     text: string; kind: 'info' | 'success' | 'danger'; quiet?: boolean; match?: boolean; ms?: number;
     action?: { label: string; screen?: string; run: () => void; enabled?: () => boolean };
     missionOffer?: Pick<MissionOffer, 'missionId' | 'offeredAt'>;

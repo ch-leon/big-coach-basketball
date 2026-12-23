@@ -18,7 +18,7 @@ const CSS = `
 .gf-result .gf-streamer:nth-child(3n+1) { background:#fff2c7; }
 .gf-result .gf-links { margin-bottom:auto; }
 .gf-result .nrl-coach-line { align-items:flex-start; font-size:clamp(.81rem,1.72vw,1rem); }
-.gf-result .nrl-coach-face { width:42px; height:42px; flex-basis:42px; }
+.gf-result .nrl-coach-face { width:48px; height:52px; flex-basis:48px; }
 @media (max-height:400px) { .gf-result .gf-copy { padding-block:8px; } .gf-result .gf-links { min-height:38px; } }
 `;
 
@@ -70,7 +70,7 @@ export function showEnding(page:ProloguePage,run:Prologue) {
   } else {
     story.append(el('div',{class:'gf-kicker',text:'Mick Dorney  /  Local League'}),
       el('h2',{text:won ? 'Go out on top?' : 'One more crack?'}),
-      coachLine(won ? 'Premiership coach, eh? Reckon you could do it from scratch?' : 'Heard the news, Coach. How’d you like to give that board a reason to regret it?'),
+      coachLine(won ? 'Premiership coach, eh? Reckon you could do it from scratch?' : 'Heard the news, Coach. How’d you like to give that board a reason to regret it?', { mood:won ? 'pleased' : 'straight' }),
       el('p',{class:'gf-pitch',text:'A town’s just got a Local League licence. Bit of land, a handful of players and barely enough money to paint the lines. I reckon we could build something special together.'}));
     if (run.replay) story.append(el('p',{class:'gf-small',text:'Replay complete. Your club is right where you left it.'}));
   }

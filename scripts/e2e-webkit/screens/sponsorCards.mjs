@@ -1,7 +1,7 @@
 // #1104: the real Sponsors sheet, with a scrollable catalogue and a pinned action.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, OUT_ROOT, confirmStartingLeague, log, reachProblems, setupStep } from '../common.mjs';
+import { BASE, OUT_ROOT, confirmStartingLeague, log, pictureProblems, reachProblems, setupStep } from '../common.mjs';
 
 const SCREEN = '[data-sponsors-screen]';
 const LIST = '[data-sponsors-list]';
@@ -58,6 +58,7 @@ export async function runSponsorCards(browser) {
       if (shot) await page.screenshot({ path: join(out, shot) });
 
       const problems = await reachProblems(page, SCREEN, [`${SCREEN} ${SIT}`]);
+      problems.push(...await pictureProblems(page, SCREEN));
       const count = await cards.count();
       if (count !== 8) problems.push(`expected eight cards, found ${count}`);
       const sit = screen.locator(SIT);
