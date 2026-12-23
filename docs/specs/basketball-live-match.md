@@ -402,6 +402,8 @@ The week's fatigue from the club game feeds the starting legs exactly as it does
 
 ## 10. How it is shown
 
+- **View.** Isometric, on the rugby match's own 2:1 grid: home attacks down-right, away
+  up-left. Everything on court goes through one projection.
 - **Camera** on the half of the court in play; it travels with the ball in transition.
 - **Ball-handler ring**, as now. It turns in the last three seconds of the shot clock.
 - **The shot** draws its arc. The result is called at the rim: through the net, off the

@@ -9,6 +9,7 @@ import { labSides } from '../../../src/match/hoops/sheets';
 import { hoopOf } from '../../../src/match/hoops/court';
 import type { HoopsBall, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import type { HoopsAnim } from '../../../src/match/hoops/view/art/players';
+import { headingToScreen } from '../../../src/match/hoops/view/layout';
 import { NET } from '../../../src/match/hoops/view/art/hoop';
 import {
   ANIM,
@@ -23,7 +24,9 @@ import {
   pickAnim,
   readMoments,
   rimShake,
+  spriteView,
   type AnimPick,
+  type Facing,
   type Moments,
   type Motion,
 } from '../../../src/match/hoops/view/anim';
@@ -280,13 +283,36 @@ describe('moments, the ball, facing, the net, the rim and the crowd', () => {
     expect([0, 0.2, 0.5, 0.7].map(dribbleFrame)).toEqual([0, 1, 2, 3]);
   });
 
-  it('faces left or right, front or back, and keeps its facing near the diagonals', () => {
-    const f = { left: false, back: false };
-    expect(faceToward(-1, 0, f)).toEqual({ left: true, back: false });
-    expect(faceToward(0.1, -1, f)).toEqual({ left: true, back: true });
-    expect(faceToward(1, 0.05, f)).toEqual({ left: false, back: true });
-    expect(faceToward(0, 1, f)).toEqual({ left: false, back: false });
-    expect(faceToward(0, 0, f)).toEqual({ left: false, back: false });
+  it('faces front, side or back, left or right, by the heading as it points on screen', () => {
+    const facing = (dx: number, dy: number, from: Facing = { view: 'front', left: false }): Facing => faceToward(dx, dy, { ...from });
+    expect(facing(-1, 0)).toEqual({ view: 'side', left: true });
+    expect(facing(1, 0)).toEqual({ view: 'side', left: false });
+    expect(facing(1, -1)).toEqual({ view: 'back', left: false });
+    expect(facing(-1, 1)).toEqual({ view: 'front', left: true });
+    // Straight up or down the screen, he keeps the side he was on; standing still, all of it.
+    expect(facing(0.1, -1, { view: 'front', left: true })).toEqual({ view: 'back', left: true });
+    expect(facing(0, 1, { view: 'back', left: true })).toEqual({ view: 'front', left: true });
+    expect(facing(0, 0, { view: 'back', left: true })).toEqual({ view: 'back', left: true });
+    // On the edge of side-on he stays as he was, so he doesn't flicker.
+    const edge = Math.sin(0.31);
+    expect(facing(1, edge, { view: 'side', left: false }).view).toBe('side');
+    expect(facing(1, edge, { view: 'front', left: false }).view).toBe('front');
+  });
+
+  it('running at a hoop faces the way the isometric court does: home toward the camera and right, away up the screen and left', () => {
+    const run = (vx: number, vy: number): Facing => {
+      const h = headingToScreen(vx, vy);
+      return faceToward(h.x, h.y, { view: 'side', left: false });
+    };
+    expect(run(1, 0)).toEqual({ view: 'front', left: false });
+    expect(run(-1, 0)).toEqual({ view: 'back', left: true });
+    expect(run(0, 1)).toEqual({ view: 'front', left: true });
+    expect(run(0, -1)).toEqual({ view: 'back', left: false });
+    // Across the screen is a diagonal of the floor.
+    expect(run(1, -1)).toEqual({ view: 'side', left: false });
+    expect(run(-1, 1)).toEqual({ view: 'side', left: true });
+    // Until there is a profile to draw, side-on borrows the front view.
+    expect((['front', 'side', 'back'] as const).map(spriteView)).toEqual(['front', 'front', 'back']);
   });
 
   it('the net swishes at the hoop scored on, the other stays at rest; a miss rattles the rim', () => {

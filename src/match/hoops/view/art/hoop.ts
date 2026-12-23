@@ -1,18 +1,20 @@
-// src/match/hoops/view/art/hoop.ts — a hoop at each end, painted in code: the padded
-// stanchion behind the baseline with its pole and boom, the glass backboard with its
-// white frame and shooter's square, and the orange rim with its net. They are drawn in
-// the same view as the players: the floor plan, with height straight up the screen (so
-// on its side the board is seen edge-on, upright it is seen face-on), and they are built
-// for the layout in use.
+// src/match/hoops/view/art/hoop.ts — a hoop at each end, painted in code in the same
+// isometric world as the floor: the padded stanchion behind the baseline with its pole
+// and boom, the glass backboard with its white frame and shooter's square, and the orange
+// rim with its net. At the far end (up the screen) the board is seen from the front; at the
+// near end the camera looks through it from behind, at the ring beyond the glass.
 //
 // Each piece is its own image so the scene can sort it among the bodies by where it
 // stands on the floor: the stanchion, the board, the back of the rim (behind the ball)
 // and the front of the rim with the net (in front of it). The net has frames: at rest,
 // the swish as a make goes through, the whip, and a sway either way for a rattle.
-import { PixelBuffer } from '../../../../art/pixel';
+//
+// Like the bodies, the ring and the board are drawn bigger than scale (the ball has to be
+// seen going through), about the true centre of the rim: where a shot's flight ends.
+import { PixelBuffer, shade } from '../../../../art/pixel';
 import { HOOPS } from '../../knobs';
 import { fromBaseline, hoopAt, type Dir } from '../../court';
-import type { HoopsLayout } from '../layout';
+import { courtToWorld, LIFT_PX } from '../layout';
 import { outlineFast } from './players';
 import { CHALK, INK, ramp } from './look';
 
@@ -27,47 +29,51 @@ export interface HoopPart {
   buf: PixelBuffer;
   cellW: number;
   frames: number;
-  /** The art px in a cell that sits on the rim's floor point (the hoop's centre on the plan). */
+  /** The px in a cell that sits on the rim's floor point (under the hoop's centre). */
   ax: number;
   ay: number;
-  /** Where the piece stands on the floor, CSS px down the screen from the rim's floor point: its sort depth. */
+  /** Where the piece stands on the floor, world px down the screen from the rim's floor point: its sort depth. */
   floorDy: number;
 }
 
-/** How high things are, metres. */
-const RIM_R = 0.23;
-const BOARD_LOW = 2.9;
-const BOARD_HIGH = 3.95;
-const BOARD_HALF = 0.9;
-const POLE_DEPTH = -0.75;
-const POLE_TOP = 3.75;
+/** The ring's radii on screen, world px: a circle on the floor is twice as wide as it is high. */
+export const RIM_RX = 6;
+const RIM_RY = 3;
+/** The net's length, world px. */
+const NET_LEN = 9;
+/** The board: metres in from the baseline (clear of the ring's back), its foot and top above the floor, half its width. */
+const BOARD_DEPTH = HOOPS.court.hoopIn - 0.62;
+const BOARD_LOW = 2.85;
+const BOARD_HIGH = 4.1;
+const BOARD_HALF = 1.15;
+/** The stanchion's base, metres from the baseline (behind it is negative), and its pole. */
+const BASE = { from: -1.5, to: -0.6, half: 0.55, high: 0.9 } as const;
+const POLE_DEPTH = -1;
+const POLE_TOP = 3.8;
 
-const PAD = ramp(0x24305a);
+const PAD = ramp(0x2c3f86);
 const STEEL = ramp(0x8a93a8);
 const RIM = ramp(0xff5a1f);
 const GLASS = 0xcfe8f5;
 const NET_WHITE = 0xf4f4f8;
 const NET_SHADE = 0xbfc3d4;
 
+type XY = [number, number];
 type P3 = { depth: number; across: number; h: number };
 
-/** A projector for one end: plan depth from the baseline, across from the centre line and height → art px from the rim's floor point. */
-function projector(l: HoopsLayout, dir: Dir): (p: P3) => [number, number] {
+/** A projector for one end: metres from the baseline, across from the centre line, and height → world px from the rim's floor point. */
+function projector(dir: Dir): (p: P3) => XY {
   const hoop = hoopAt(dir);
-  const k = l.scale / l.artPx;
-  const up = l.liftPx / l.artPx;
+  const o = courtToWorld(hoop.x, hoop.y);
   return (p) => {
     const q = fromBaseline(dir, p.depth, p.across);
-    const dx = q.x - hoop.x;
-    const dy = q.y - hoop.y;
-    const sx = l.orientation === 'portrait' ? dy * k : dx * k;
-    const sy = (l.orientation === 'portrait' ? -dx * k : dy * k) - p.h * up;
-    return [sx, sy];
+    const w = courtToWorld(q.x, q.y, p.h);
+    return [w.x - o.x, w.y - o.y];
   };
 }
 
-/** A buffer that fits a set of points (art px about the anchor), padded. */
-function fit(pts: readonly [number, number][], pad: number, cells = 1): { buf: PixelBuffer; ax: number; ay: number; cellW: number } {
+/** A buffer that fits a set of points (px about the anchor), padded. */
+function fit(pts: readonly XY[], pad: number, cells = 1): { buf: PixelBuffer; ax: number; ay: number; cellW: number } {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const x0 = Math.floor(Math.min(...xs)) - pad;
@@ -77,106 +83,79 @@ function fit(pts: readonly [number, number][], pad: number, cells = 1): { buf: P
   return { buf: new PixelBuffer(cellW * cells, h), ax: -x0, ay: -y0, cellW };
 }
 
-/** A line `w` art px thick. */
-function thick(b: PixelBuffer, a: [number, number], z: [number, number], w: number, colour: number, edge?: number): void {
+/** A pole `w` px across: lit on the left, dark on the right. */
+function pole(b: PixelBuffer, a: XY, z: XY, w: number): void {
   const steep = Math.abs(z[1] - a[1]) >= Math.abs(z[0] - a[0]);
   for (let i = 0; i < w; i++) {
     const o = i - Math.floor(w / 2);
-    const c = edge !== undefined && (i === 0 || i === w - 1) ? edge : colour;
+    const c = i === 0 ? STEEL[3] : i === w - 1 ? STEEL[1] : STEEL[2];
     b.line(a[0] + (steep ? o : 0), a[1] + (steep ? 0 : o), z[0] + (steep ? o : 0), z[1] + (steep ? 0 : o), c);
   }
 }
 
-/** Which way a plan direction (depth, across) points on screen: + is down the screen (toward the viewer). */
-function towardViewer(l: HoopsLayout, dir: Dir, nDepth: number, nAcross: number): number {
-  const a = fromBaseline(dir, 0, 0);
-  const b = fromBaseline(dir, nDepth, nAcross);
-  return l.orientation === 'portrait' ? -(b.x - a.x) : b.y - a.y;
-}
-
-function stanchion(l: HoopsLayout, dir: Dir): HoopPart {
-  const P = projector(l, dir);
-  const d0 = -1.05;
-  const d1 = -0.45;
-  const a = 0.5;
-  const ph = 0.85;
-  const boardD = HOOPS.court.hoopIn - 0.375;
-  const corners = (h: number): [number, number][] => [P({ depth: d0, across: -a, h }), P({ depth: d1, across: -a, h }), P({ depth: d1, across: a, h }), P({ depth: d0, across: a, h })];
-  const low = corners(0);
-  const top = corners(ph);
-  const poleBase = P({ depth: POLE_DEPTH, across: 0, h: ph });
+function stanchion(dir: Dir): HoopPart {
+  const P = projector(dir);
+  const poleBase = P({ depth: POLE_DEPTH, across: 0, h: BASE.high });
   const poleTop = P({ depth: POLE_DEPTH, across: 0, h: POLE_TOP });
-  const boomEnd = P({ depth: boardD - 0.08, across: 0, h: 3.45 });
-  const f = fit([...low, ...top, poleTop, boomEnd], 3);
+  const boomEnd = P({ depth: BOARD_DEPTH - 0.05, across: 0, h: 3.45 });
+  // The base's corners by where they are on screen: x and y both greater is the near one.
+  const xs = dir > 0 ? [BASE.to, BASE.from] : [BASE.from, BASE.to];
+  const ys = dir > 0 ? [-BASE.half, BASE.half] : [BASE.half, -BASE.half];
+  const c = (i: 0 | 1, j: 0 | 1, h: number): XY => P({ depth: xs[i]!, across: ys[j]!, h });
+  const h = BASE.high;
+  const f = fit([c(0, 0, h), c(0, 1, 0), c(1, 1, 0), c(1, 0, 0), poleTop, boomEnd], 4);
   const b = f.buf;
-  const at = (p: [number, number]): { x: number; y: number } => ({ x: p[0] + f.ax, y: p[1] + f.ay });
-  // The padded base: the faces toward the viewer, then the top.
-  const faces: [number, number, number, number][] = [
-    [0, 1, -1, 0],
-    [1, 2, 1, 0],
-    [2, 3, 0, 1],
-    [3, 0, 0, -1],
-  ];
-  for (const [i, j, nd, na] of faces) {
-    if (towardViewer(l, dir, nd, na) <= 0.01) continue;
-    b.fillPoly([at(low[i]!), at(low[j]!), at(top[j]!), at(top[i]!)], PAD[1]);
-    // A white band round the pad.
-    const mid = (u: [number, number], v: [number, number]): [number, number] => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2];
-    const m1 = mid(low[i]!, top[i]!);
-    const m2 = mid(low[j]!, top[j]!);
-    b.line(m1[0] + f.ax, m1[1] + f.ay, m2[0] + f.ax, m2[1] + f.ay, CHALK);
-  }
-  b.fillPoly(top.map(at), PAD[3]);
-  const w = Math.max(2, Math.round((0.14 * l.scale) / l.artPx));
-  thick(b, [poleBase[0] + f.ax, poleBase[1] + f.ay], [poleTop[0] + f.ax, poleTop[1] + f.ay], w + 1, STEEL[2], STEEL[1]);
-  thick(b, [poleTop[0] + f.ax, poleTop[1] + f.ay], [boomEnd[0] + f.ax, boomEnd[1] + f.ay], w, STEEL[3], STEEL[1]);
+  const at = (p: XY): { x: number; y: number } => ({ x: p[0] + f.ax, y: p[1] + f.ay });
+  const off = (p: XY): XY => [p[0] + f.ax, p[1] + f.ay];
+  // The padded base: the two faces toward the camera, each with a white band, then the top.
+  const face = (p: XY, q: XY, p1: XY, q1: XY, colour: number, band: number): void => {
+    b.fillPoly([at(p), at(q), at(q1), at(p1)], colour);
+    const m = (u: XY, v: XY): XY => [(u[0] + v[0]) / 2 + f.ax, (u[1] + v[1]) / 2 + f.ay];
+    const [s, e] = [m(p, p1), m(q, q1)];
+    b.line(s[0], s[1], e[0], e[1], band);
+  };
+  const top = (): void => b.fillPoly([at(c(0, 0, h)), at(c(1, 0, h)), at(c(1, 1, h)), at(c(0, 1, h))], PAD[3]);
+  const base = (): void => {
+    face(c(0, 1, 0), c(1, 1, 0), c(0, 1, h), c(1, 1, h), PAD[2], CHALK);
+    face(c(1, 1, 0), c(1, 0, 0), c(1, 1, h), c(1, 0, h), PAD[1], shade(CHALK, 0.8));
+    top();
+  };
+  base();
+  pole(b, off(poleBase), off(poleTop), 4);
+  pole(b, off(poleTop), off(boomEnd), 3);
   outlineFast(b);
-  const floor = P({ depth: (d0 + d1) / 2, across: 0, h: 0 });
-  return { name: 'stanchion', buf: b, cellW: f.cellW, frames: 1, ax: f.ax, ay: f.ay, floorDy: floor[1] * l.artPx };
+  return { name: 'stanchion', buf: b, cellW: f.cellW, frames: 1, ax: f.ax, ay: f.ay, floorDy: P({ depth: POLE_DEPTH, across: 0, h: 0 })[1] };
 }
 
-function board(l: HoopsLayout, dir: Dir): HoopPart {
-  const P = projector(l, dir);
-  const d = HOOPS.court.hoopIn - 0.375;
-  const q = [P({ depth: d, across: -BOARD_HALF, h: BOARD_LOW }), P({ depth: d, across: BOARD_HALF, h: BOARD_LOW }), P({ depth: d, across: BOARD_HALF, h: BOARD_HIGH }), P({ depth: d, across: -BOARD_HALF, h: BOARD_HIGH })];
+function board(dir: Dir): HoopPart {
+  const P = projector(dir);
+  const d = BOARD_DEPTH;
+  const quad = (half: number, lo: number, hi: number): XY[] => [P({ depth: d, across: -half, h: lo }), P({ depth: d, across: half, h: lo }), P({ depth: d, across: half, h: hi }), P({ depth: d, across: -half, h: hi })];
+  const q = quad(BOARD_HALF, BOARD_LOW, BOARD_HIGH);
   const f = fit(q, 3);
   const b = f.buf;
-  const at = (p: [number, number]): { x: number; y: number } => ({ x: Math.round(p[0] + f.ax), y: Math.round(p[1] + f.ay) });
-  const xs = q.map((p) => p[0]);
-  const ys = q.map((p) => p[1]);
-  const span = Math.max(...xs) - Math.min(...xs);
-  if (span < 3) {
-    // Edge-on (the court on its side): a slab three px wide, white frame, glass between, the pad at the foot.
-    const cx = Math.round((Math.max(...xs) + Math.min(...xs)) / 2 + f.ax);
-    const y0 = Math.round(Math.min(...ys) + f.ay);
-    const y1 = Math.round(Math.max(...ys) + f.ay);
-    for (let y = y0; y <= y1; y++) {
-      b.set(cx - 1, y, CHALK);
-      b.set(cx, y, y === y0 || y >= y1 - 1 ? CHALK : GLASS, y === y0 || y >= y1 - 1 ? 1 : 0.75);
-      b.set(cx + 1, y, 0xd8dbe6);
-    }
-    b.set(cx, y1, PAD[1]);
-    b.set(cx - 1, y1, PAD[1]);
-    b.set(cx + 1, y1, PAD[1]);
-  } else {
-    // Face-on: tinted glass, the white frame and the shooter's square above the rim.
-    b.fillPoly(q.map(at), GLASS);
-    for (let i = 0; i < b.data.length; i += 4) if (b.data[i + 3]! > 0) b.data[i + 3] = 150;
-    b.strokePoly(q.map(at), CHALK);
-    const sq = [P({ depth: d, across: -0.3, h: 3.15 }), P({ depth: d, across: 0.3, h: 3.15 }), P({ depth: d, across: 0.3, h: 3.6 }), P({ depth: d, across: -0.3, h: 3.6 })];
-    b.strokePoly(sq.map(at), CHALK);
-    const lo = at(q[0]!);
-    const hi = at(q[1]!);
-    b.line(lo.x, lo.y + 1, hi.x, hi.y + 1, PAD[1]);
-  }
-  const floor = P({ depth: d, across: 0, h: 0 });
-  return { name: 'board', buf: b, cellW: f.cellW, frames: 1, ax: f.ax, ay: f.ay, floorDy: floor[1] * l.artPx };
-}
-
-/** The rim's ellipse radii, art px. */
-function rimSize(l: HoopsLayout): { rx: number; ry: number } {
-  const rx = Math.max(3, (RIM_R * l.scale) / l.artPx);
-  return { rx, ry: Math.max(1.6, rx * 0.45) };
+  const at = (p: XY): { x: number; y: number } => ({ x: Math.round(p[0] + f.ax), y: Math.round(p[1] + f.ay) });
+  b.fillPoly(q.map(at), GLASS);
+  const near = dir > 0;
+  const clear = near ? 80 : 165;
+  for (let i = 3; i < b.data.length; i += 4) if (b.data[i]! > 0) b.data[i] = clear;
+  const frame = (pts: XY[]): void => {
+    const s = pts.map(at);
+    s.forEach((p, k) => {
+      const n = s[(k + 1) % s.length]!;
+      b.line(p.x, p.y, n.x, n.y, CHALK);
+    });
+  };
+  // From behind there is only the glass and its frame: the ring and the ball have to be seen through it.
+  if (!near) frame(quad(0.42, 3.15, 3.7));
+  frame(q);
+  outlineFast(b);
+  // The pad along its foot.
+  const [lo, hi] = [at(q[0]!), at(q[1]!)];
+  if (!near) b.line(lo.x, lo.y + 1, hi.x, hi.y + 1, PAD[2]);
+  // The near board stands nearer the camera than the ring, but it is clear glass: sorted just behind
+  // the ring, so the ring, the net and a shot going in show whole through it.
+  return { name: 'board', buf: b, cellW: f.cellW, frames: 1, ax: f.ax, ay: f.ay, floorDy: near ? -0.02 : P({ depth: d, across: 0, h: 0 })[1] };
 }
 
 /** Paint half the rim (`front`: the lower arc, nearer the viewer) into `b` about (cx, cy). */
@@ -198,16 +177,15 @@ function rimHalf(b: PixelBuffer, cx: number, cy: number, rx: number, ry: number,
   for (let i = 0; i < tmp.data.length; i += 4) if (tmp.data[i + 3]! > 0) for (let k = 0; k < 4; k++) b.data[i + k] = tmp.data[i + k]!;
 }
 
-function rimBack(l: HoopsLayout, dir: Dir): HoopPart {
-  const P = projector(l, dir);
-  const rim = P({ depth: HOOPS.court.hoopIn, across: 0, h: HOOPS.court.rimHeight });
-  const { rx, ry } = rimSize(l);
-  const neck = P({ depth: HOOPS.court.hoopIn - 0.375, across: 0, h: HOOPS.court.rimHeight });
-  const f = fit([[rim[0] - rx, rim[1] - ry], [rim[0] + rx, rim[1] + ry], neck], 3);
+function rimBack(dir: Dir): HoopPart {
+  const P = projector(dir);
+  const y = rimOffset();
+  const neck = P({ depth: BOARD_DEPTH, across: 0, h: HOOPS.court.rimHeight });
+  const f = fit([[-RIM_RX, y - RIM_RY], [RIM_RX, y + RIM_RY], neck], 3);
   const b = f.buf;
-  // The bracket from the board to the back of the rim.
-  thick(b, [neck[0] + f.ax, neck[1] + f.ay], [rim[0] + f.ax, rim[1] + f.ay], 2, STEEL[1]);
-  rimHalf(b, rim[0] + f.ax, rim[1] + f.ay, rx, ry, false);
+  // The bracket from the board to the ring: under the back of it at the far end. At the near end the board hides it.
+  if (dir < 0) pole(b, [neck[0] + f.ax, neck[1] + f.ay], [neck[0] / 2 + f.ax, (neck[1] + y) / 2 + f.ay], 2);
+  rimHalf(b, f.ax, y + f.ay, RIM_RX, RIM_RY, false);
   return { name: 'rimBack', buf: b, cellW: f.cellW, frames: 1, ax: f.ax, ay: f.ay, floorDy: 0 };
 }
 
@@ -220,40 +198,38 @@ function netWidth(frame: NetFrame, k: number, len: number, rx: number): number {
   return w;
 }
 
-function rimFront(l: HoopsLayout, dir: Dir): HoopPart {
-  const P = projector(l, dir);
-  const rim = P({ depth: HOOPS.court.hoopIn, across: 0, h: HOOPS.court.rimHeight });
-  const { rx, ry } = rimSize(l);
-  const len = Math.max(5, Math.round((0.42 * l.liftPx) / l.artPx));
-  const f = fit([[rim[0] - rx - 2, rim[1] - ry], [rim[0] + rx + 2, rim[1] + ry + len + 2]], 3, NET_FRAMES);
+function rimFront(): HoopPart {
+  const y = rimOffset();
+  const f = fit([[-RIM_RX - 2, y - RIM_RY], [RIM_RX + 2, y + RIM_RY + NET_LEN + 2]], 3, NET_FRAMES);
   const b = f.buf;
   for (let frame = 0 as NetFrame; frame < NET_FRAMES; frame = (frame + 1) as NetFrame) {
-    const ox = frame * f.cellW;
-    const cx = rim[0] + f.ax + ox;
-    const cy = rim[1] + f.ay;
-    const rows = frame === NET.swish ? len + 1 : frame === NET.whip ? len - 2 : len;
+    const cx = f.ax + frame * f.cellW;
+    const cy = y + f.ay;
+    const rows = frame === NET.swish ? NET_LEN + 2 : frame === NET.whip ? NET_LEN - 3 : NET_LEN;
     for (let k = 0; k < rows; k++) {
-      const hw = netWidth(frame, k, rows, rx);
-      const sway = frame === NET.swayA ? Math.round((k / rows) * 1.6) : frame === NET.swayB ? -Math.round((k / rows) * 1.6) : 0;
-      const y = Math.round(cy + ry * 0.4 + k);
-      for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x++) {
+      const hw = netWidth(frame, k, rows, RIM_RX);
+      const sway = frame === NET.swayA ? Math.round((k / rows) * 2) : frame === NET.swayB ? -Math.round((k / rows) * 2) : 0;
+      const row = Math.round(cy + RIM_RY * 0.4 + k);
+      const x0 = Math.round(cx - hw);
+      const x1 = Math.round(cx + hw) - 1;
+      for (let x = x0; x <= x1; x++) {
         const u = x - Math.round(cx);
-        const edge = x === Math.round(cx - hw) || x === Math.round(cx + hw);
-        const mesh = (((u + k) % 3) + 3) % 3 === 0 || (((u - k) % 3) + 3) % 3 === 0;
-        if (edge || mesh || k === rows - 1) b.set(x + sway, y, edge || k === 0 ? NET_WHITE : (u + k) % 2 === 0 ? NET_WHITE : NET_SHADE);
+        const edge = x === x0 || x === x1;
+        const mesh = (((u + k) % 4) + 4) % 4 === 0 || (((u - k) % 4) + 4) % 4 === 0;
+        if (edge || mesh || k === rows - 1) b.set(x + sway, row, edge || (u + k) % 2 === 0 ? NET_WHITE : NET_SHADE);
       }
     }
-    rimHalf(b, cx, cy, rx, ry, true);
+    rimHalf(b, cx, cy, RIM_RX, RIM_RY, true);
   }
   return { name: 'rimFront', buf: b, cellW: f.cellW, frames: NET_FRAMES, ax: f.ax, ay: f.ay, floorDy: 0 };
 }
 
-/** Every piece of the hoop at the `dir` end, for this layout. */
-export function paintHoop(l: HoopsLayout, dir: Dir): HoopPart[] {
-  return [stanchion(l, dir), board(l, dir), rimBack(l, dir), rimFront(l, dir)];
+/** Every piece of the hoop at the `dir` end. */
+export function paintHoop(dir: Dir): HoopPart[] {
+  return [stanchion(dir), board(dir), rimBack(dir), rimFront()];
 }
 
-/** The rim's centre, CSS px from its floor point (up is negative): where a shot's flight ends. */
-export function rimOffset(l: HoopsLayout): number {
-  return -HOOPS.court.rimHeight * l.liftPx;
+/** The rim's centre, world px from its floor point (up is negative): where a shot's flight ends. */
+export function rimOffset(): number {
+  return -HOOPS.court.rimHeight * LIFT_PX;
 }
