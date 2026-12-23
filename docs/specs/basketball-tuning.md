@@ -633,35 +633,36 @@ Balanced and Man lean on nothing.
 | `rim` | 1.35 | 1 | 0.9 | 1 | 1 | Taste for a shot at the rim, times `decide.rim`. |
 | `short` | 1.3 | 1 | 0.7 | 1 | 1 | Short range. |
 | `mid` | 1 | 1 | 0.7 | 1 | 1 | Mid-range. |
-| `three` | 0.6 | 1 | 1.8 | 1 | 1 | Threes. |
+| `three` | 0.6 | 1 | 1.55 | 1 | 1 | Threes. |
 | `drive` | 1.25 | 1 | 1 | 1 | 0.9 | How often he drives, times the usual. |
 | `post` | 2 | 1 | 0.4 | 1 | 1 | Posts up, times. |
 | `screen` | 1 | 1 | 1 | 0.6 | 1.3 | Calls for a screen, times. |
 | `cut` | 1 | 1 | 1 | 1 | 2 | Somebody cuts, times. |
-| `caught` | 0 | 0 | 0 | 0 | 18 | Points of % on a cutter's man losing him. |
+| `caught` | 0 | 0 | 0 | 0 | 30 | Points of % on a cutter's man losing him. |
 | `passes` | 0 | 0 | 0 | 0 | 1 | More passes wanted before a shot. |
 | `early` | 1 | 1 | 1 | 1.6 | 1 | How readily he shoots before that many, times. |
 | `push` | 0 | 0 | 0 | 10 | 0 | Points of % on running a break that is on. |
-| `boards` | 0 | 0 | 0 | 50 | 0 | An ordinary defensive rebound is run too this often, %. |
+| `boards` | 0 | 0 | 0 | 60 | 0 | An ordinary defensive rebound is run too this often, %. |
 | `pace` | 0.92 | 1 | 1 | 1.25 | 1 | Pace bringing it up, times. |
-| `loose` | 0 | 0 | 0 | 2.5 | 0 | Points of % on losing the dribble. |
+| `loose` | 0 | 0 | 0 | 3.5 | 0 | Points of % on losing the dribble. |
 | `glass` | 3 | 0 | -2 | 0 | 0 | Points of % on offensive rebounds. |
 
 | `cover.<plan>.` | man | zone | press | Effect |
 |---|---|---|---|---|
-| `onBall` | 1 | 1.15 | 0.9 | How far off the ball the man on it stands, times `defence.onBall`. |
+| `onBall` | 1 | 1 | 0.9 | How far off the ball the man on it stands, times `defence.onBall`. |
 | `offBall` | 1 | 1 | 0.8 | How far off their men the rest stand, times. |
 | `sag` | 1 | 1 | 0.7 | How far they sag, times. |
-| `zone` | 0 | 0.6 | 0 | How far each is drawn from his man to his place in the zone (`zoneSpots`), 0 to 1. |
+| `zone` | 0 | 0.5 | 0 | How far each is drawn from his man to his place in the zone (`zoneSpots`), 0 to 1. |
 | `drive` | 0 | 12 | 0 | Points for the man on the ball against a drive. |
 | `help` | 0 | 20 | 0 | Points of % on help coming. |
-| `caught` | 0 | -15 | -15 | Points of % on losing a cutter. |
-| `pass` | 0 | 0 | -1 | Points of % on a pass getting there. |
-| `read` | 0 | 0 | 3 | Points of % off a pass for each one the trip has already had over two. |
+| `caught` | 0 | -15 | -45 | Points of % on losing a cutter. |
+| `pass` | 0 | 0 | 0 | Points of % on a pass getting there. |
+| `read` | 0 | 0 | 6 | Points of % off a pass for each one the trip has already had over two. |
+| `shift` | 0 | 1.5 | 0 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
 | `inside` | 0 | 4 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
 | `post` | 0 | 25 | 0 | Points for the man guarding a post-up. |
-| `flat` | 0 | 18 | 0 | Points of % on each man being caught up the floor by a break. |
-| `glass` | 0 | 3 | 0 | Points of % on the offence's rebounds. |
+| `flat` | 0 | 30 | 0 | Points of % on each man being caught up the floor by a break. |
+| `glass` | 0 | 1.5 | 0 | Points of % on the offence's rebounds. |
 | `over` | 50 | 0 | 40 | On a screen, shares of 100: over … |
 | `under` | 20 | 100 | 10 | … under … |
 | `switch` | 20 | 0 | 10 | … switch … |
@@ -670,7 +671,7 @@ Balanced and Man lean on nothing.
 | `reach` | 1 | 0.7 | 1.8 | Reaching on the ball, times. |
 | `pickUp` | 3 | 3 | 1 | Where the ball is picked up in the back court, m. |
 | `trap` | 0 | 0 | 1 | 1: a second man comes at it there. |
-| `beaten` | 0 | 0 | 19 | How often they are run past at half-way, %. |
+| `beaten` | 0 | 0 | 27 | How often they are run past at half-way, %. |
 | `legs` | 1 | 0.85 | 1.2 | What running costs the defence, times. |
 
 | Knob | Value | Effect |
