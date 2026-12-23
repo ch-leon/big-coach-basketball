@@ -132,7 +132,7 @@ export const STADIUM_EVENTS: readonly EventCardDef[] = [
     weight: 5, cooldown: 36, when: { minMoney: 5_000 },
     choices: [
       { label: 'Buy the scoreboard', effects: [{ kind: 'money', amount: -5_000 }, { kind: 'reputation', amount: 4 }], outcome: 'The new board looks a treat. It\'s got us down as the visitors. Someone is reading the manual.' },
-      { label: 'Stick with the cards', effects: [{ kind: 'squadMorale', amount: 3 }], outcome: 'The flip cards stay. She got a cheer when she sat down. She turned over a zero to thank everyone.' },
+      { label: 'Stick with the cards', effects: [{ kind: 'squadMorale', amount: 3 }], outcome: 'The flip cards stay. She got a cheer when she sat down, and she still hasn\'t got one wrong.' },
     ],
     defaultChoice: 1,
   },
@@ -174,7 +174,7 @@ export const STADIUM_EVENTS: readonly EventCardDef[] = [
   {
     id: 'hoopsShortBeds',
     title: 'Short beds',
-    text: 'The motel for the away trip has beds made for normal people. Longer beds across town are $1,800. We could also drive up on the day.',
+    text: 'The motel for the away trip has beds made for ordinary-sized people. Longer beds across town are $1,800. We could also drive up on the day.',
     weight: 6, cooldown: 20, when: { nextMatch: 'away' },
     choices: [
       { label: 'Pay for the long beds', effects: [{ kind: 'money', amount: -1_800 }, { kind: 'squadMorale', amount: 6 }], outcome: 'Everybody slept with their feet indoors. The big men came down to breakfast looking like new people.' },

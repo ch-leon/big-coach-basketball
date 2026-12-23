@@ -2,7 +2,7 @@
 // squad: juniors, imports, old legs, shooting slumps and the group chat. See events.ts.
 //
 // Two facts about a named player are off limits here. His height is fixed when he is made
-// (spec §3.1), so the growth-spurt cards are about "a junior", never {player}. And the deck
+// (spec §3.1), so it is always "a junior" who grows, never {player}. And the deck
 // has no way to pick an import, so import cards are about visitors, not our own squad.
 import type { EventCardDef } from '../../../data/events';
 
@@ -11,9 +11,9 @@ export const PLAYER_EVENTS: readonly EventCardDef[] = [
     id: 'hoopsGrowthSpurt',
     title: 'Ten centimetres since summer',
     text: 'One of our juniors has shot up 10 cm and nobody has told his feet. He tripped on the three-point line. It\'s painted on.',
-    weight: 8, cooldown: 24,
+    weight: 8, cooldown: 24, subject: 'youngster',
     choices: [
-      { label: 'Keep up the guard skills', effects: [{ kind: 'trainingXp', group: 'under21', amount: 18 }, { kind: 'squadMorale', amount: -1 }], outcome: 'The young group did dribbling all week with the new giant in the middle. He lost the ball a lot. He lost it less by Friday.' },
+      { label: 'Keep up the guard skills', effects: [{ kind: 'trainingXp', group: 'under21', amount: 18 }, { kind: 'squadMorale', amount: -1 }], outcome: '{player} ran dribbling drills with the new giant all week. The big kid lost the ball a lot. He lost it less by Friday.' },
       { label: 'Go easy while he grows', effects: [{ kind: 'squadMorale', amount: 3 }, { kind: 'reputation', amount: 1 }], outcome: 'He\'s on light work until his knees settle. His dad says thanks, and does anyone have a longer bed.' },
     ],
     defaultChoice: 1,
@@ -103,7 +103,7 @@ export const PLAYER_EVENTS: readonly EventCardDef[] = [
     choices: [
       { label: 'Let him wear them', effects: [{ kind: 'playerMorale', amount: 9 }, { kind: 'squadMorale', amount: -2, exceptSubject: true }], outcome: '{player} is wearing the shoes. We\'ve saved a bit on lighting.' },
       { label: 'Plain white, same as all', effects: [{ kind: 'playerMorale', amount: -6 }, { kind: 'squadMorale', amount: 3, exceptSubject: true }], outcome: '{player} is back in white. The bright pair is in his locker. You can tell which locker.' },
-      { label: 'Paint for everyone ($900)', effects: [{ kind: 'money', amount: -900 }, { kind: 'squadMorale', amount: 5 }], outcome: 'We put out paint and let them all have a go. Some lovely work. Our centre did a horse. He says it\'s a dog.' },
+      { label: 'All paint a pair ($900)', effects: [{ kind: 'money', amount: -900 }, { kind: 'squadMorale', amount: 5 }], outcome: 'We bought plain pairs and paint and let them all have a go. Some lovely work. Our centre did a horse. He says it\'s a dog.' },
     ],
     defaultChoice: 1,
   },
@@ -113,7 +113,7 @@ export const PLAYER_EVENTS: readonly EventCardDef[] = [
     text: '{player} wants the number that hangs framed in the foyer. It belonged to a club captain, who still comes to every home game.',
     weight: 4, cooldown: 40, subject: 'youngster',
     choices: [
-      { label: 'Ask the old captain', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'reputation', amount: -1 }], outcome: 'The old captain said yes and did up the top of the frame himself. Some regulars think it should have stayed on the wall.' },
+      { label: 'Ask the old captain', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'reputation', amount: -1 }], outcome: 'The old captain said yes and took it out of the frame himself. Some regulars think it should have stayed on the wall.' },
       { label: 'Leave it up there', effects: [{ kind: 'reputation', amount: 3 }, { kind: 'playerMorale', amount: -5 }], outcome: 'The number stays in its frame. {player} stops and looks at it on his way in. Could be sulking. Could be planning.' },
     ],
     defaultChoice: 1,
@@ -165,7 +165,7 @@ export const PLAYER_EVENTS: readonly EventCardDef[] = [
     text: 'The big men say they can outshoot the guards. Losers wash the bibs. The bibs have not been washed in some time.',
     weight: 8, cooldown: 16,
     choices: [
-      { label: 'Let them settle it', effects: [{ kind: 'squadMorale', amount: 6 }], outcome: 'The big men won by one, off the glass, from a place nobody would shoot from on purpose. The guards are on laundry.' },
+      { label: 'Let them settle it', effects: [{ kind: 'squadMorale', amount: 4 }], outcome: 'The big men won by one, off the glass, from a place nobody would shoot from on purpose. The guards are on laundry.' },
       { label: 'Swap jobs for a session', effects: [{ kind: 'trainingXp', group: 'squad', amount: 12 }, { kind: 'squadMorale', amount: -1 }], outcome: 'The guards did post work and the bigs brought the ball up. Everyone learned something. Mostly respect.' },
     ],
     defaultChoice: 0,
@@ -222,7 +222,7 @@ export const PLAYER_EVENTS: readonly EventCardDef[] = [
     text: '{player} doesn\'t talk on defence. Yesterday he let a teammate run flat into a screen, then said sorry. That was the first we\'d heard from him.',
     weight: 7, cooldown: 20, subject: 'youngster',
     choices: [
-      { label: 'Make him call the screens', effects: [{ kind: 'trainingXp', group: 'squad', amount: 10 }, { kind: 'playerMorale', amount: -5 }], outcome: 'The whole group is sharper for it. {player} has a voice after all. He\'d like Wednesday to stop asking for it.' },
+      { label: 'Make him call the screens', effects: [{ kind: 'trainingXp', group: 'squad', amount: 10 }, { kind: 'playerMorale', amount: -5 }], outcome: 'The whole group is sharper for it. {player} has a voice after all. He didn\'t enjoy having everyone listen for it.' },
       { label: 'Pair him with a talker', effects: [{ kind: 'playerMorale', amount: 7 }], outcome: '{player} spent the week next to the loudest bloke in the squad. On Friday he said "left" and got a round of applause.' },
     ],
     defaultChoice: 1,

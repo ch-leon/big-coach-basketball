@@ -22,14 +22,14 @@ export const TOWN_EVENTS: readonly EventCardDef[] = [
     weight: 5, cooldown: 36,
     choices: [
       { label: 'Ban him for the season', effects: [{ kind: 'squadMorale', amount: 5 }, { kind: 'reputation', amount: -1 }], outcome: 'He\'s out. A few of his mates have gone with him. The squad lined up to shake her hand before her next game.' },
-      { label: 'He says sorry, then helps', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'He said sorry to her and her parents, and he\'s on scoring duty at junior games for a month. He\'s gone quiet about calls.' },
+      { label: 'He says sorry, then works', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'He said sorry to her and her parents. He\'s on the canteen roster at senior games now, and he stays away from the junior ones.' },
     ],
     defaultChoice: 1,
   },
   {
     id: 'hoopsWrongCall',
-    title: 'The league says sorry',
-    text: 'The league has written to say a travel called on us in a practice game was not a travel. Nothing changes. It\'s a very nice letter.',
+    title: 'The refs say sorry',
+    text: 'The referees have written to say a travel they called on us in pre-season was not a travel. Nothing changes. It\'s a very nice letter.',
     weight: 5, cooldown: 30,
     choices: [
       { label: 'Frame the letter', effects: [{ kind: 'squadMorale', amount: 5 }], outcome: 'The letter is up in the locker room. Players touch it on the way out. It has become a whole thing.' },
@@ -40,7 +40,7 @@ export const TOWN_EVENTS: readonly EventCardDef[] = [
   {
     id: 'hoopsSlowClap',
     title: 'The slow clap',
-    text: '{player} gave a referee a slow clap at a practice game. It was a good call, too. The referee hasn\'t reported it yet.',
+    text: '{player} gave a referee a slow clap in a pre-season game. It was a good call, too. The referee hasn\'t reported it yet.',
     weight: 5, cooldown: 20, subject: 'star',
     choices: [
       { label: 'He writes to the ref', effects: [{ kind: 'playerMorale', amount: -5 }, { kind: 'reputation', amount: 2 }], outcome: '{player} wrote the letter by hand. The ref wrote back: apology accepted, and it was a travel as well.' },
@@ -74,7 +74,7 @@ export const TOWN_EVENTS: readonly EventCardDef[] = [
   },
   {
     id: 'hoopsElevenYearOldScout',
-    title: 'It knows our plays',
+    title: 'Someone knows our plays',
     text: 'Someone online has been picking our offence apart. They\'re annoyingly right. Their mum has just emailed. They\'re eleven.',
     weight: 6, cooldown: 30,
     choices: [
@@ -187,11 +187,11 @@ export const TOWN_EVENTS: readonly EventCardDef[] = [
   {
     id: 'hoopsEnergyDrink',
     title: 'It glows a bit',
-    text: 'An energy drink wants to be on our juniors\' singlets for $5,000. It\'ll pay $2,000 for the seniors only. The can says not for children.',
+    text: 'An energy drink will pay $2,000 for a logo on the seniors\' singlets, or $5,000 to wrap the seniors\' bus as well. The juniors stay out of it either way.',
     weight: 6, cooldown: 36,
     choices: [
-      { label: 'Take the $5,000', effects: [{ kind: 'money', amount: 5_000 }, { kind: 'reputation', amount: -2 }, { kind: 'squadMorale', amount: -2 }], outcome: 'The cheque cleared. So did a fair bit of the car park on Saturday morning. The parents have asked for a meeting.' },
-      { label: 'Seniors only', effects: [{ kind: 'money', amount: 2_000 }, { kind: 'reputation', amount: -1 }], outcome: 'It\'s on the seniors\' singlets and nowhere near the kids. A few people still aren\'t keen. They\'ve got a point.' },
+      { label: 'Singlets and the bus', effects: [{ kind: 'money', amount: 5_000 }, { kind: 'reputation', amount: -2 }, { kind: 'squadMorale', amount: -2 }], outcome: 'The bus is now bright green and you can see it from the next suburb. Some regulars have asked us to park it around the corner.' },
+      { label: 'Just the singlets', effects: [{ kind: 'money', amount: 2_000 }, { kind: 'reputation', amount: -1 }], outcome: 'There\'s a small green logo on the seniors\' singlets. A few people still aren\'t keen. They\'ve got a point.' },
       { label: 'Not for us', effects: [{ kind: 'reputation', amount: 3 }], outcome: 'We said no thanks. A parent who runs the fruit shop dropped off a box of oranges and didn\'t say why.' },
     ],
     defaultChoice: 2,
