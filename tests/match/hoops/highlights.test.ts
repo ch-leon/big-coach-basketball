@@ -11,7 +11,6 @@ import type { HoopsEvent } from '../../../src/match/hoops/snapshot';
 import { SoundBooth } from '../../../src/match/hoops/sound/booth';
 import type { Speaker } from '../../../src/match/hoops/sound/player';
 import { readMoments } from '../../../src/match/hoops/view/anim';
-import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import { Stage } from '../../../src/match/hoops/view/stage';
 
 const lab = (seed: number): HoopLabController => new HoopLabController(parseHoopLabHash(`#hooplab?seed=${seed}`));
@@ -144,7 +143,7 @@ class Room {
   constructor(seed: number) {
     this.ctrl = lab(seed);
     const { runner } = this.ctrl;
-    this.stage = new Stage((['home', 'away'] as const).flatMap((side) => hooperTeam(runner.cur.players.filter((p) => p.side === side).map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })))));
+    this.stage = new Stage(runner.cur);
     const speaker: Speaker = {
       play: (cue) => void this.heard.push({ frame: this.n, tick: runner.tick, what: cue.name }),
       crowd: (level) => void this.crowd.push({ frame: this.n, level }),

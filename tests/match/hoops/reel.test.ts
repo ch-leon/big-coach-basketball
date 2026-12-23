@@ -133,6 +133,23 @@ describe('only the result', () => {
   });
 });
 
+describe('the dunk reel', () => {
+  it('cannot be watched as highlights or a result, and the choice is kept for the match after it', () => {
+    const w = new Watch();
+    w.open(new HoopLabController(parseHoopLabHash('#hooplab?seed=4')));
+    w.choose('highlights');
+    const dunks = new HoopLabController(parseHoopLabHash('#hooplab?seed=4&reel=all'));
+    w.open(null);
+    for (const mode of ['result', 'highlights', 'full'] as const) w.choose(mode);
+    dunks.play();
+    w.frame();
+    expect([w.off, w.mode, w.progress, dunks.tick]).toEqual([true, 'highlights', '', 0]);
+    const after = new HoopLabController(parseHoopLabHash('#hooplab?seed=4'));
+    w.open(after);
+    expect([w.off, after.runner.playing, after.tick > 0]).toEqual([false, true, true]);
+  });
+});
+
 describe('what a cut lands on', () => {
   const opening = new HoopLabController(parseHoopLabHash('#hooplab?seed=1')).runner.cur;
   const at = (tick: number, game: number, events: Partial<HoopsEvent>[] = []): HoopsSnapshot =>

@@ -22,10 +22,11 @@ export class WatchBar {
   }
 
   sync(): void {
-    const { mode, progress } = this.watch;
+    const { mode, progress, off } = this.watch;
     for (const [m, b] of this.buttons) {
-      b.toggleAttribute('data-active', m === mode);
-      b.setAttribute('aria-pressed', String(m === mode));
+      b.disabled = off;
+      b.toggleAttribute('data-active', !off && m === mode);
+      b.setAttribute('aria-pressed', String(!off && m === mode));
       const text = m === 'highlights' && progress ? `Clip ${progress}` : NAMES[m];
       if (b.textContent === text) continue;
       b.textContent = text;

@@ -39,10 +39,19 @@ export class Watch {
     return `${Math.max(1, clipAt(this.clips, this.on.runner.tick))} of ${this.clips.length}`;
   }
 
-  /** A new match on screen. The way of watching carries over, except to a moment someone asked to see. */
-  open(on: Watched): void {
+  /** What is on screen is no match, so there is one way to watch it. */
+  get off(): boolean {
+    return !this.on;
+  }
+
+  /**
+   * A new match on screen, or null for the dunk reel, which has no moments to pick and no
+   * end. The way of watching carries over, except to a moment someone asked to see.
+   */
+  open(on: Watched | null): void {
     this.on = on;
     this.clips = null;
+    if (!on) return;
     if (on.runner.tick > 0) this._mode = 'full';
     else if (this._mode !== 'full') this.choose(this._mode);
   }

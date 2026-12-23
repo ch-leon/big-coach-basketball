@@ -19,6 +19,9 @@ import { Scoreboard } from '../view/scoreboard';
 import { aboveTicker, Ticker } from '../view/ticker';
 import { Commentary } from '../words/commentary';
 import { BannerStrip } from '../view/banners';
+import { ScoutCard } from '../view/scoutCard';
+import { scoutReport } from '../insight/scout';
+import { clubSides } from '../words/clubs';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
 import { readMuted, writeMuted } from '../sound/mute';
@@ -38,6 +41,7 @@ export function bootHoopLab(): void {
   let ticker: Ticker | null = null;
   let words: Commentary | null = null;
   let strip: BannerStrip | null = null;
+  let scout: ScoutCard | null = null;
   let undoKnobs: (() => void) | null = null;
   const sound = new SoundPlayer(readMuted());
   const booth = new SoundBooth(sound);
@@ -85,6 +89,8 @@ export function bootHoopLab(): void {
     const n = (strip = new BannerStrip());
     const said = (words = new Commentary(params.seed));
     const ctrl = new HoopLabController(params, (r) => {
+      // The dunk reel isn't a match: nobody calls it, counts it or picks highlights from it.
+      if (params.reel) return;
       n.read(r.cur, !watch.skipping);
       said.hear(r.cur, !watch.skipping, n.tallied);
     });
@@ -97,11 +103,14 @@ export function bootHoopLab(): void {
     const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
     ticker?.destroy();
     const t = (ticker = new Ticker());
+    scout?.destroy();
+    const { home, away } = clubSides(params.home, params.away);
+    const q = (scout = new ScoutCard(away.name, scoutReport(home, away), () => ctrl.play(), !params.reel));
     booth.reset();
-    watch.open(ctrl);
+    watch.open(params.reel ? null : ctrl);
     history.replaceState(null, '', ctrl.address());
     const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => {
-      for (const x of [p, b, t]) x.place(l);
+      for (const x of [p, b, t, q]) x.place(l);
       // The card and the banners stop short of the ticker.
       for (const x of [c, n]) x.place(aboveTicker(l));
     } };
@@ -128,6 +137,7 @@ export function bootHoopLab(): void {
         if (r.tick === 0) words?.reset();
         ticker?.sync(words?.calls ?? [], r.speed);
         strip?.sync(r.cur);
+        scout?.sync(r);
         watch.frame();
       });
       game.scene.add(HOOPS_SCENE_KEY, HoopsScene, true, data);

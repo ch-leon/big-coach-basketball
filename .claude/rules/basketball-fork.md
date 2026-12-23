@@ -33,6 +33,7 @@ git merge nrl-sim/main
 
 Merge, never rebase. The remote is set not to fetch tags; do not push release tags
 here. Do the merge on a branch, and let `fork check` and `full suite` check it on its PR.
+Land that PR with a merge commit, not a squash, which would drop the shared history.
 
 ## Building the match
 
