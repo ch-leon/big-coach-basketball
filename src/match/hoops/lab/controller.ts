@@ -8,6 +8,7 @@
 import type { Runner } from '../../core/engine';
 import { decodeFlag } from '../../core/flag';
 import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams, type RunPoint } from '../../lab/runControl';
+import { recordMatch, type MatchRecord } from '../highlights/record';
 import { hoopsFactory } from '../sim';
 import { clubSides as labSides } from '../words/clubs';
 import type { HoopsSnapshot } from '../snapshot';
@@ -98,6 +99,12 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
   /** The URL hash that reopens the lab on these teams and seed (and this tick). */
   hash(withTick = false): string {
     return hoopLabHash({ ...this.params, seed: this.runner.seed, tick: withTick ? this.runner.tick : 0 });
+  }
+
+  /** This match played to the end out of sight, for its highlights. The one on screen stays where it is. */
+  record(): MatchRecord {
+    const sides = labSides(this.params.home, this.params.away);
+    return recordMatch(hoopsFactory(sides.home, sides.away), this.seed);
   }
 
   /** A Flag code for the moment on screen, knobs and all. */

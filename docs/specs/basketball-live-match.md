@@ -516,9 +516,17 @@ would keep him resting, orange once it wants him off.
 - **Big moments** use the three impact tiers the match already has. Slow motion and
   the close-up: a shot at the buzzer, a go-ahead basket in the last minute. A short
   freeze and shake: a dunk, a block, a steal. The pop-up alone: everything else.
-- **Runs.** An 8–0 run shows on the scoreboard and offers the trailing coach a timeout.
+- **Runs.** An 8–0 run gets a banner. Offering the trailing coach a timeout comes with
+  timeouts (M5).
+- **Banners.** A run, a man one foul from fouling out, a man's tenth, twentieth or
+  thirtieth point, and a one-score game in the last 30 seconds. One at a time, in a
+  corner of the court ([basketball-art.md](basketball-art.md#banners-bannersts)).
 - **Scoreboard:** score, quarter, game clock, shot clock, team fouls, timeouts left.
 - **Foul trouble and legs** show on the bench strip, where substitutions are made.
+
+- **How much of it.** Full match, Highlights (about 90 seconds of its best moments) or
+  Result only: the same match whichever is chosen. How the moments are picked is in
+  [basketball-art.md](basketball-art.md#highlights).
 
 The lab's art (players, ball, court, hoops, crowd and their animations), brought forward
 from M9, is described in [basketball-art.md](basketball-art.md), and so is its sound.

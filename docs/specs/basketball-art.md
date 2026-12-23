@@ -4,7 +4,7 @@
 is shown) and §15's slice M9 (art and sound). This page says what the lab's art is, where
 it lives and how it is drawn. It is brought forward from M9 so the match is watched with
 real bodies, not discs; M9's sign-off (Leon watching a full match) still decides it.
-Its [sound](#sound) is at the end.
+Its [highlights](#highlights), [sound](#sound) and [commentary](#commentary) are at the end.
 
 The art is under `src/match/hoops/view/` (Stage 1 of the fork: no existing art file
 is touched), painted in code into pixel buffers, as the rest of the game's art is
@@ -142,7 +142,9 @@ of it is played slowly.
   shake, a bent rim and the word for it. With *reduce motion* set, the zoom, shake and
   flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
 - **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends;
-  `reel=oop` the alley-oops; `reel=windmill` and so on one of them.
+  `reel=oop` the alley-oops; `reel=windmill` and so on one of them. It is not a match, so it
+  has no banners, commentary, scout report or highlights, and the row for how to watch is
+  greyed out; the choice made there is kept for the match after it.
 
 **Alley-oops from the sim.** The sim throws a pass with `lob: true`, begins the shot on the
 tick it is caught, and marks that shot and its events `oop: true`; the picture is made from
@@ -184,6 +186,27 @@ number of canvas pixels per art pixel at which 260 × 150 world px (`SET_VIEW`, 
 set) still fits: a standing player is about 74 CSS px at 844 × 390. Upright the window is
 capped at 350 world px high, and the panel takes the rest.
 
+## Banners (`banners.ts`)
+
+A strip in the bottom left corner of the court window, above the
+[commentary](#commentary), in the side's colour, for what a pop-up over one player can't say. Built for
+[#29](https://github.com/ch-leon/big-coach-basketball/issues/29).
+
+| In order of importance | When |
+| --- | --- |
+| Closing | Three points or fewer in it with 30 seconds or less on the clock of the last quarter or an overtime; once in each |
+| Foul trouble | A man picks up the foul that leaves him one from fouling out |
+| Run | 8 points without reply, and again each time the same run grows by 6 more |
+| Milestone | A man reaches 10, 20, 30 or 40 points |
+
+- **One at a time.** Each stays up 3.5 seconds of match time and nothing cuts it short. The
+  most important one waiting goes next, and one that has waited 6 seconds is dropped. A run
+  that ends, or a man who fouls out, while his banner waits never gets it.
+- **Seeking.** `readBanners` reads every tick in turn, through the controller's `onStep`,
+  which runs in a seek's replay too. So a seek shows what playing to that tick shows.
+- **How often.** 3.1 a match over 60 lab matches (red v blue, seeds 1 to 60), 10 at most.
+- **The numbers** are `BANNER` in `banners.ts`. None of them is a match knob.
+
 ## On a phone
 
 `layout.ts` keeps the scoreboard, the court window and the panel apart at 390 × 844 and
@@ -192,6 +215,45 @@ player's head, clear of the ring (`popupClearOf`), and stay inside the court win
 The panel's buttons are at least 40 px (36 px on its side), the play, step, restart and
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
+
+## Highlights
+
+Built for [#35](https://github.com/ch-leon/big-coach-basketball/issues/35), under
+`src/match/hoops/highlights/`. The panel offers **Full match**, **Highlights** (about a
+minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.test.ts`.
+
+| File | What it does |
+| --- | --- |
+| `record.ts` | Plays the same seed to the end out of sight and keeps its events, with the clock and score at each |
+| `moments.ts` | Picks the clips from that record: a pure function. Its numbers are `REEL` and `WORTH`; none is a match knob |
+| `watch.ts` | The way of watching: when to cut, and running the match ahead to the next clip |
+| `bar.ts` | The panel's row of buttons; the Highlights one counts the clips while they play |
+| `measure.ts` | How long the reels take, over many seeds |
+
+- **What is picked.** Full time and the last basket from open play always, and the points
+  that forced an overtime; then, when the last minute (after an overtime, the last
+  overtime's) starts with the sides within six points, its baskets, free throws, steals
+  and late misses that mattered; then the best basket of each quarter and overtime; then the best of
+  the rest until the reel is full (97 seconds). A basket is worth more for capping a run
+  of eight or more, taking the lead, drawing level, coming off a steal, finishing
+  a lob (nearly always enough to put it in: 345 of 351 over the 200 matches below), a dunk, an and one, a three, a fast break or beating the buzzer, and a little more each quarter.
+- **A clip** starts with the possession, 5.5 seconds before the basket at most, or just
+  before the steal, and ends 1.6 seconds after. Two that nearly touch play as one.
+- **Same match.** Every tick is still played, in order, by the same sim; between clips it
+  is run ahead unseen. So the score, fouls and legs are right at each cut, and the result
+  is the full match's.
+- **At a cut** the picture comes up from black, what was sounding stops, and nothing
+  skipped is heard or pops up. The banner and the commentary line are cleared: both read
+  the skipped ticks (`Watch.skipping`), so they have the runs, the fouls and each man's
+  points right, but neither says anything from them. A close finish is still called after
+  the cut if it is still close. Result only shows neither. Tests:
+  `tests/match/hoops/reel.test.ts`.
+- **Length.** Red against Blue, seeds 1 to 200, at ×1: median 94 s, 10th percentile 91 s,
+  90th 97 s, about 13 clips; the full match's median is 594 s. The twelve of them that went to
+  overtime are no longer: 91 to 97 s.
+- **Changing over.** Highlights and Full match carry on from where the match is, or from
+  the tip once it is over. The choice holds for the next match, which then opens straight
+  into it, past the scout report; but a link or Flag to a moment opens in full.
 
 ## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`, `flowChart.ts`, `reasonsTab.ts`)
 
@@ -289,3 +351,39 @@ Tests: `tests/match/hoops/sound.test.ts`.
 - **New events.** A kind `cues.ts` doesn't know is silent. A stoppage the officials
   whistle (a timeout, say) is added to `WHISTLED` there.
 - It only reads the match: nothing in it reaches the sim or its dice.
+
+## Commentary
+
+Built for [#36](https://github.com/ch-leon/big-coach-basketball/issues/36), under
+`src/match/hoops/words/`, with the strip in `view/ticker.ts`. The words follow
+[tone.md](../hub/tone.md). Tests: `tests/match/hoops/commentary.test.ts`.
+
+| File | What it does |
+| --- | --- |
+| `words/commentaryLines.ts` | The bank: every line, by moment |
+| `words/commentary.ts` | Decides which moment an event is, which line it gets and whether there is time to say it. Its numbers are `CALLS` |
+| `view/ticker.ts` | One row along the foot of the court window; gold for the big ones. Whatever else sits at the foot of the court window is placed with `aboveTicker(l)`, as the full-time card and the banners are |
+
+- **Which moment.** Read off the event, the score and the clock: a basket can be the lead
+  changing hands, a run, one on the horn, one in the last minute, or just a corner three.
+  A dunk is called when the picture shows one (`isDunk` in `anim.ts`).
+- **What gets said.** Each moment has a weight. A line keeps the strip long enough to read,
+  a bigger moment may cut in sooner, and what is still waiting goes stale. From ×2 the
+  strip shows only baskets, steals and bigger.
+- **Beside a banner.** While a man's points are up on a [banner](#banners-bannersts), the
+  call of that basket is of something else.
+- **No repeats.** The lines of a moment are dealt like a shuffled pack. A routine moment that
+  has used its pack says nothing; only a big one deals again.
+- **The same match, the same words**, played, stepped, scrubbed or opened from a Flag. The
+  pack is shuffled from the match seed by its own generator, never the match's dice.
+- **Screens.** There are about 14 a match. At most one every two minutes of match time is
+  offered a line, and only when nothing bigger is going on: about four a match are spoken of.
+- **Playing the clock.** The match sends no event when a side holds the ball for the last shot
+  or sits on a lead, so `Commentary.holding` reads it off the clocks, the score and the man
+  standing there with the ball, by the rules in `endgame.ts`, once a possession. A rule that
+  changes there has to change here.
+- **A kind of event** the bank doesn't know is passed over; the tests fail when the match
+  sends one with nothing to say of it.
+- **A new line** has to be true every time its moment comes up (a word on how open a shot was
+  belongs under an `open` key), and fit `TICKER_FIT_CHARS`
+  with the longest names.

@@ -13,15 +13,22 @@ import { knobsText } from '../../lab/runControl';
 import { applyHoops, checkHoops } from '../knobs';
 import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsScene';
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
+import { Watch } from '../highlights/watch';
 import { FullTimeCard } from '../view/summary';
 import { Scoreboard } from '../view/scoreboard';
+import { aboveTicker, Ticker } from '../view/ticker';
+import { Commentary } from '../words/commentary';
+import { BannerStrip } from '../view/banners';
 import { ScoutCard } from '../view/scoutCard';
 import { scoutReport } from '../insight/scout';
-import { labSides } from '../sheets';
+import { clubSides } from '../words/clubs';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
 import { readMuted, writeMuted } from '../sound/mute';
 import { SoundPlayer } from '../sound/player';
+
+/** How long the picture takes to come up after a cut, ms. */
+const CUT_MS = 220;
 
 export function bootHoopLab(): void {
   ensureStyles();
@@ -31,6 +38,9 @@ export function bootHoopLab(): void {
   let panel: HoopLabPanel | null = null;
   let board: Scoreboard | null = null;
   let card: FullTimeCard | null = null;
+  let ticker: Ticker | null = null;
+  let words: Commentary | null = null;
+  let strip: BannerStrip | null = null;
   let scout: ScoutCard | null = null;
   let undoKnobs: (() => void) | null = null;
   const sound = new SoundPlayer(readMuted());
@@ -53,6 +63,10 @@ export function bootHoopLab(): void {
     hush: (): void => sound.hush(),
   };
 
+  const scene = (): HoopsScene | null => (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null) ?? null;
+  // Up from black at each cut, so a jump from one end to the other reads as one.
+  const watch = new Watch(() => scene()?.cameras?.main?.fadeIn(CUT_MS));
+
   const start = (asked: HoopLabParams): void => {
     const { knobs, ...rest } = asked;
     let params = asked;
@@ -70,20 +84,36 @@ export function bootHoopLab(): void {
         notify(`Knobs: ${knobsText(knobs)}`);
       }
     }
-    const ctrl = new HoopLabController(params);
+    // Before the controller, which plays its way to a tick in the address.
+    strip?.destroy();
+    const n = (strip = new BannerStrip());
+    const said = (words = new Commentary(params.seed));
+    const ctrl = new HoopLabController(params, (r) => {
+      // The dunk reel isn't a match: nobody calls it, counts it or picks highlights from it.
+      if (params.reel) return;
+      n.read(r.cur, !watch.skipping);
+      said.hear(r.cur, !watch.skipping, n.tallied);
+    });
     panel?.destroy();
-    const p = new HoopLabPanel(ctrl, { restart: start, notify, sound: mute });
+    const p = new HoopLabPanel(ctrl, { restart: start, notify, sound: mute, watch });
     panel = p;
     board?.destroy();
     const b = (board = new Scoreboard());
     card?.destroy();
     const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
+    ticker?.destroy();
+    const t = (ticker = new Ticker());
     scout?.destroy();
-    const { home, away } = labSides(params.home, params.away);
-    const q = (scout = new ScoutCard(away.name, scoutReport(home, away), () => ctrl.play()));
+    const { home, away } = clubSides(params.home, params.away);
+    const q = (scout = new ScoutCard(away.name, scoutReport(home, away), () => ctrl.play(), !params.reel));
     booth.reset();
+    watch.open(params.reel ? null : ctrl);
     history.replaceState(null, '', ctrl.address());
-    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => [p, b, c, q].forEach((x) => x.place(l)) };
+    const data: HoopsSceneData = { controller: ctrl, onLayout: (l) => {
+      for (const x of [p, b, t, q]) x.place(l);
+      // The card and the banners stop short of the ticker.
+      for (const x of [c, n]) x.place(aboveTicker(l));
+    } };
     if (!game) {
       game = new Phaser.Game({
         type: Phaser.AUTO,
@@ -100,10 +130,15 @@ export function bootHoopLab(): void {
         const r = panel?.sync();
         if (!r) return;
         // Heard from the scene's own stage, so a bounce sounds on the frame that shows it.
-        booth.frame(r, (game?.scene.getScene(HOOPS_SCENE_KEY) as HoopsScene | null)?.['stage'], delta / 1000);
+        booth.frame(r, scene()?.['stage'], delta / 1000);
         board?.sync(r.cur);
         card?.sync(r.cur, r.history);
+        // Back at the tip, where no tick is stepped: nothing has been said.
+        if (r.tick === 0) words?.reset();
+        ticker?.sync(words?.calls ?? [], r.speed);
+        strip?.sync(r.cur);
         scout?.sync(r);
+        watch.frame();
       });
       game.scene.add(HOOPS_SCENE_KEY, HoopsScene, true, data);
     } else {

@@ -48,8 +48,10 @@ export class ScoutCard {
   private readonly root = el('div', { class: 'ht-card', attrs: { role: 'dialog', 'aria-label': 'Scout report' } });
   private closed = false;
 
-  constructor(them: string, report: ScoutReport, tipOff: () => void) {
+  /** `match` is false for the dunk reel, which has no tip to wait for. */
+  constructor(them: string, report: ScoutReport, tipOff: () => void, match = true) {
     ensureStyles();
+    this.closed = !match;
     this.root.hidden = true;
     this.root.append(
       el('div', { class: 'ht-title', text: `Scout report: ${them}` }),
