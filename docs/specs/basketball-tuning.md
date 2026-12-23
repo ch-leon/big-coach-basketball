@@ -112,7 +112,8 @@ Three things moved:
 - **Bodies.** `move.untangle` 3: a man squeezed off one body could be left inside another.
 
 **Close games are still just under their band**, as they were in M2, and level games were under
-theirs on even sides in this run (a count of about twenty matches in 800). The bench comes next and moves both.
+theirs on even sides in this run (a count of about twenty matches in 800). The bench (part 2) is
+measured against both.
 
 ## What M1 folded
 
