@@ -422,7 +422,7 @@ defends with the column's plan, and the other end of the floor is Balanced again
 
 **The acceptance test is only partly met.** No plan averages above 53% and every counter has the
 wanted sign, but only Inside against a Zone is worth the 4 to 6 points asked for. The others are worth
-about 1 to 3, and Motion's two pluses are within the error of nothing. Fit has not been measured, and
+about 1 to 3, and Motion's two pluses are within the error of nothing. The Press column is from before a small fix to when a press counts as beaten. Fit has not been measured, and
 nothing yet chooses a plan for a side.
 
 ### 6.3 Rotation

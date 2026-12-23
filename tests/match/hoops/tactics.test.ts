@@ -104,6 +104,25 @@ describe('the defence', () => {
     expect(sum(press, (t) => t.breaks)).toBeGreaterThan(1.5 * sum(man, (t) => t.breaks));
   }, 60_000);
 
+  it('Press is beaten only on a trip that came out of the back court', () => {
+    const { home, away } = labSides('red.inside.zone', 'blue.balanced.press');
+    let [rolled, wrong] = [0, 0];
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = new HoopsSim(home, away, seed);
+      let [trip, back, was] = [-1, false, false];
+      while (!sim.finished) {
+        sim.step();
+        const st = sim.state;
+        if (st.possession !== trip) [trip, back, was] = [st.possession, false, false];
+        if (st.pressed && !was) [rolled, wrong] = [rolled + 1, wrong + (back ? 0 : 1)];
+        was = st.pressed;
+        if (st.ball.kind === 'held' && depthFrom(st.players[st.ball.by]!.body.pos, attackDir(st.offence)) > HOOPS.court.length / 2) back = true;
+      }
+    }
+    expect(rolled).toBeGreaterThan(50);
+    expect(wrong).toBe(0);
+  }, 60_000);
+
   it('Press meets the ball in the back court with two men', () => {
     const near = (defence: Defence): number => {
       const { home, away } = labSides('red', `blue.${defence}`);

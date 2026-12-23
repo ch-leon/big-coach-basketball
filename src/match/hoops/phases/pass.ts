@@ -34,7 +34,7 @@ export function passSituation(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer
   const lane = defenders.some((d) => dist(d.body.pos, a) > p.endM && dist(d.body.pos, at) > p.endM && onSegment(d.body.pos, a, at).d < p.laneM);
   const pressure = dist(markOf(st, from).body.pos, a) < p.pressureM;
   const clear = !lane && defenders.every((d) => dist(d.body.pos, a) > p.clearM && dist(d.body.pos, at) > p.clearM);
-  return { length: dist(a, at), passing: passingRating(from.sheet.stats), lane, pressure, clear, plan: cover(st).pass - cover(st).read * Math.max(0, st.passes - 2) };
+  return { length: dist(a, at), passing: passingRating(from.sheet.stats), lane, pressure, clear, plan: cover(st).pass - cover(st).read * Math.max(0, st.passes - HOOPS.coverFrom.passes) };
 }
 
 /**

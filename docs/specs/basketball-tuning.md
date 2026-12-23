@@ -578,7 +578,6 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `defence.offBall` | 3 | Off the ball, this far off his man toward the hoop (was 1.8: inside the contest radius). |
 | `defence.sagPerM` | 0.05 | He sags toward the hoop by this fraction per metre his man is from the ball … |
 | `defence.sagMax` | 0.45 | … up to this. |
-| `defence.pickUp` | 3 | In the back court the ball handler is picked up this far off. |
 | `defence.halfWay` | 0.5 | Off the ball, never more than this fraction of the way from his man to the hoop. |
 
 ## Ball, bring-up, inbound and the start
@@ -687,6 +686,7 @@ Balanced and Man lean on nothing.
 | `zoneSpots.c.depth` | 2.4 | The C's place in the zone, m from the baseline … |
 | `zoneSpots.c.across` | 0 | … and across. |
 | `zoneSpots.slide` | 0.35 | The zone slides across by this share of how far the ball is from the middle. |
+| `coverFrom.passes` | 2 | `read` and `shift` count each pass of a trip after this many. |
 | `press.wait` | 2.5 | The second man waits this far off the ball until it is in play, m. |
 | `press.every` | 0.8 | In the back court the press reaches for the ball this often, s. |
 | `press.flat` | 1.4 | Whoever is run past stands this long, s. |

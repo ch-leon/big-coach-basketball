@@ -28,6 +28,7 @@ function pressing(st: HoopsState, h: HoopsPlayer, d: HoopsPlayer, backCourt: boo
   const p = HOOPS.press;
   const mate = markOf(st, inSlot(st, st.offence, 1));
   if (backCourt) {
+    st.cameUp = true;
     if (st.pressed || mate === d) return false;
     send(mate, toward(h.body.pos, mate.body.pos, HOOPS.defence.onBall), HOOPS.move.guard, 'help');
     if (st.tick < st.pressAt || st.ball.kind !== 'held') return false;
@@ -35,7 +36,7 @@ function pressing(st: HoopsState, h: HoopsPlayer, d: HoopsPlayer, backCourt: boo
     st.pressAt = st.tick + ticks(p.every);
     return !first && reached(st, h);
   }
-  if (st.pressed || h.slot !== PG) return false;
+  if (st.pressed || !st.cameUp || h.slot !== PG) return false;
   st.pressed = true;
   if (st.rng.next() * 100 >= cover(st).beaten + p.perPoint * (h.sheet.stats.handling - defenceNow(d))) return false;
   for (const q of [d, mate]) catchFlat(st, q, p.flat);

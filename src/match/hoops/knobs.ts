@@ -550,6 +550,8 @@ export const HOOPS = {
     slide: 0.35,
   },
   /** The press in the back court: a second man waits this far off the ball, m, until it is in play; the ball reached at this often, s; whoever is run past stands this long, s; and the handler's edge in Handling moves `beaten` by this much a point. */
+  /** `cover.*.read` and `cover.*.shift` count each pass of a trip after this many. */
+  coverFrom: { passes: 2 },
   press: { wait: 2.5, every: 0.8, flat: 1.4, perPoint: 0.8 },
   /**
    * The screen (§5.4): a big man sets one on the ball handler's man, who fights over it, goes under it,
@@ -646,8 +648,6 @@ export const HOOPS = {
     /** Off the ball, a defender sags toward the hoop by this per metre his man is from the ball, up to `sagMax`. */
     sagPerM: 0.05,
     sagMax: 0.45,
-    /** In the back court the ball handler's man picks him up this far off. */
-    pickUp: 3,
     /** Off the ball a defender is never more than this fraction of the way from his man to the hoop. */
     halfWay: 0.5,
   },

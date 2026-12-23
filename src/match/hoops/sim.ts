@@ -47,6 +47,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       plan: { home: { offence: home.offence, defence: home.defence }, away: { offence: away.offence, defence: away.defence } },
       pressAt: 0,
       pressed: false,
+      cameUp: false,
       tipWinner: 'home',
       possession: 0,
       tripAt: null,

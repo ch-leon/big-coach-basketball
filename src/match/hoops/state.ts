@@ -159,6 +159,8 @@ export interface HoopsState {
   /** The next time the press reaches at the ball in the back court, and whether this trip has got past it. */
   pressAt: number;
   pressed: boolean;
+  /** Whether this trip has had the ball in the back court: only then is there a press to beat. */
+  cameUp: boolean;
   /** Who won the tip: the other side opens the second quarter, and they alternate from there (§2). */
   tipWinner: Side;
   /** Possessions so far, both sides together. */

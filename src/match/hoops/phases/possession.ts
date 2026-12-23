@@ -20,6 +20,7 @@ export function newPossession(st: HoopsState, side: Side): void {
   st.fast = false;
   st.swap = null;
   st.pressed = false;
+  st.cameUp = false;
   st.pressAt = 0;
   resetShotClock(st);
   emit(st, 'possession', side, `${st.teams[side].name} ball`);
