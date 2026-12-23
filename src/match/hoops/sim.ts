@@ -151,7 +151,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     const place = ballPlace(st.ball, st.tick, (id) => st.players[id]!.body);
     return {
       tick: st.tick,
-      events: st.events.map((e) => ({ ...e })),
+      events: st.events.map((e) => (e.at ? { ...e, at: { ...e.at } } : { ...e })),
       players: st.players.map((p) => ({
         id: p.id,
         side: p.side,

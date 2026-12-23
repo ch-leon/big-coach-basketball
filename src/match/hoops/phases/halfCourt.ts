@@ -8,6 +8,7 @@ import { mustShoot } from '../clock';
 import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
 import { driveContest, handleContest, passChance, reachContest, shotChance, type ShotSituation } from '../contests';
 import { defenceNow, tiredness } from '../fatigue';
+import { pow } from '../exact';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating } from '../sheets';
@@ -101,7 +102,7 @@ const taste = (z: Zone): number => {
   return z === 'rim' ? d.rim : z === 'short' ? d.short : z === 'mid' ? d.mid : d.three;
 };
 /** What a shot is worth to the offence: its points, sharpened, times the taste for its zone. */
-const worth = (sit: ShotSituation): number => (shotChance(sit) * zonePoints(sit.zone)) ** HOOPS.decide.evPower * taste(sit.zone);
+const worth = (sit: ShotSituation): number => pow(shotChance(sit) * zonePoints(sit.zone), HOOPS.decide.evPower) * taste(sit.zone);
 
 /** The handler's choice: weights from what each option is worth now, then one roll. */
 function decide(st: HoopsState, h: HoopsPlayer): void {
