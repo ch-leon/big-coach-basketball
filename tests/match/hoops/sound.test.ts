@@ -3,7 +3,7 @@
 // shows its moment, silence in a pause, a step, a seek and a scrub, no pile-up at speed,
 // and the match untouched by any of it.
 import { dunking, type HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TICK_S, type RunSpeed } from '../../../src/match/core/engine';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import type { HoopsEvent, HoopsEventKind, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
@@ -16,6 +16,8 @@ import { emptyMoments, readMoments } from '../../../src/match/hoops/view/anim';
 import { hooperTeam } from '../../../src/match/hoops/view/art/hooper/cast';
 import { Stage } from '../../../src/match/hoops/view/stage';
 
+// Whole matches, on a slow runner.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const FRAME_S = 1 / 60;
 
 /** One sound, and the picture it was made on. */

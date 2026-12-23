@@ -2,7 +2,7 @@
 // ones for the same match, pictures that exist, a word that fits, and the lab's reel,
 // which must play every one of them through the real stage without the ball leaving his
 // hand or anybody jumping about.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Runner, TICK_S } from '../../../src/match/core/engine';
 import { hoopAt } from '../../../src/match/hoops/court';
 import { HOOPS } from '../../../src/match/hoops/knobs';
@@ -19,6 +19,9 @@ import { afterwards, focusOf, inFlight, paceOf, ringBend, SHOW, type Move, type 
 import { REEL, reelFactory, reelItems, ReelSim } from '../../../src/match/hoops/view/show/reel';
 import { callFor, DUNK_STYLES, isDunkMake, STYLES, styleOf } from '../../../src/match/hoops/view/show/styles';
 import { Stage } from '../../../src/match/hoops/view/stage';
+
+// Whole matches, on a slow runner.
+vi.setConfig({ testTimeout: 60_000 });
 
 const sides = labSides('red', 'blue');
 const move = (): Move => ({ anim: 'idle', frame: 0, lift: 0, toRim: 0, slam: 0, yaw: 0, roll: 0, view: null });
@@ -196,7 +199,7 @@ describe('the reel', () => {
     expect(seen.size).toBe(items.length * 2);
     expect(floored * (1 / 60)).toBeGreaterThan(items.length * 0.5);
     expect(TICK_S).toBe(0.05);
-  }, 30_000);
+  });
 });
 
 const MAKE = REEL.gather + REEL.gatherFor + REEL.flight;

@@ -14,7 +14,8 @@ export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-
  * on its way to the rim, tossed up at the tip-off, or loose (off the rim, through the
  * net, deflected, or on its way to the sideline) with a named player going for it.
  * Flights are fixed at launch so they replay identically. A pass knows how it will end:
- * `by` is the defender who gets a hand to it, and `to` is where that happens.
+ * `by` is the defender who gets a hand to it, and `to` is where that happens. A shot's `at`
+ * is where the shooter stood (its `from` is his hand): the spot its zone was read from.
  *
  * For the picture, and not sent by the sim yet: a pass that is a `lob` is caught in the air
  * at the rim, and the man who catches it begins his shot on that tick; that shot is an
@@ -24,7 +25,7 @@ export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-
 export type HoopsBall =
   | { kind: 'held'; by: number; dribbling: boolean }
   | { kind: 'pass'; from: Vec; to: Vec; t0: number; ticks: number; passer: number; receiver: number; fate: PassOutcome; by: number | null; setup: boolean; lob?: true }
-  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; oop?: true; dunk?: boolean; style?: string }
+  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; at?: Vec; oop?: true; dunk?: boolean; style?: string }
   | { kind: 'toss'; at: Vec; t0: number; ticks: number }
   | { kind: 'loose'; from: Vec; to: Vec; t0: number; ticks: number; fromLift: number; chaser: number };
 
@@ -76,6 +77,8 @@ export interface HoopsEvent {
   /** The quarter it happened in, from 1, on the tip-off, the quarters and the end. */
   quarter?: number;
   zone?: Zone;
+  /** A shot, and the make or miss it became: where the shooter stood, metres (`court.ts`; not on a free throw). */
+  at?: Vec;
   points?: 1 | 2 | 3;
   contest?: Contest;
   /** A shot's make chance, 0..1 (for the lab). */
