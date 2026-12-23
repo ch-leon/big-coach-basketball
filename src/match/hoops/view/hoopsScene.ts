@@ -311,6 +311,8 @@ export class HoopsScene extends Phaser.Scene {
   private onSimEvents(events: readonly HoopsEvent[]): void {
     const cur = this.ctrl.runner.cur;
     for (const e of events) {
+      // A shot blocked as it goes up is only the block.
+      if (e.kind === 'shot' && events.some((x) => x.kind === 'block' && x.tick === e.tick && x.to === e.player)) continue;
       const p = popupFor(e, cur.players, e.kind === 'shot' ? isDunk(cur) : isDunkMake(e, cur));
       if (!p) continue;
       // One pop-up at a time over a player; the newest replaces his last.
@@ -390,6 +392,8 @@ export class HoopsScene extends Phaser.Scene {
     // In at the buzzer: nobody hangs about on the ring, but it still counts.
     const last = this.lastShow;
     if (!show && cur.finished && last?.part === 'air' && stage.moments.makeTick === cur.tick) show = { ...last, part: 'after', a: 1, s: 0 };
+    // Stepped past the end of it: nothing plays while paused, so the camera is put back at once.
+    if (jumped && !show && !cur.finished) fx.clear();
     this.lastShow = show && { ...show };
     sight.show = show;
     if (show) {

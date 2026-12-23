@@ -13,7 +13,7 @@ import { attackDir, hoopAt, hoopOf } from '../court';
 import { HOOPS } from '../knobs';
 import { hooperMen } from './art/hooper/cast';
 import type { HoopsSnapshot } from '../snapshot';
-import { ANIM, contester, cycleRate, isDunk, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type AnimPick, type Facing, type Moments, type Motion } from './anim';
+import { ANIM, beaten, contester, cycleRate, isDunk, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type AnimPick, type Facing, type Moments, type Motion } from './anim';
 import { hooperAnchors, type Anchors, type Hooper } from './art/hooper/body';
 import { FRAMES, GATHERED, holding, RELEASED, type HoopsAnim, type HooperPicture, type View } from './art/hooper/picture';
 import { courtToWorld, headingToScreen, LIFT_PX } from './layout';
@@ -229,7 +229,7 @@ export class Stage {
     // (Time stops at full time, so nobody is left on his way down.)
     b.motion.lift = jumped || now.phase === 'over' || pick.show ? pick.lift : easeLift(b.motion.lift, pick.lift, dt);
     // In the air he is turned the way he took off.
-    const airborne = !!pick.show && pick.show.s < SHOW.land;
+    const airborne = (!!pick.show && pick.show.s < SHOW.land) || beaten(now, ctx.moments, i, ctx.time);
     if (!(airborne && b.airborne && !jumped) && lookAt(now, i, pick, vec)) {
       headingToScreen(vec.x, vec.y, vec);
       faceToward(vec.x, vec.y, b.facing);
@@ -284,7 +284,9 @@ export class Stage {
   private board(i: number, now: HoopsSnapshot, jumped: boolean): void {
     const b = this.bodies[i]!;
     const f = now.ball;
-    if (f.kind !== 'loose' || f.chaser !== i || now.phase !== 'rebound') {
+    // (Neither end of a block goes up again for it.)
+    const m = this.moments;
+    if (f.kind !== 'loose' || f.chaser !== i || now.phase !== 'rebound' || (m.blockTick === f.t0 && (i === m.blockOn || i === m.blockPlayer))) {
       b.motion.boarding = false;
       b.boardFrom = NaN;
       return;
@@ -483,6 +485,20 @@ export class Stage {
       o.x = this.pt.x;
       o.ground = this.pt.y;
       o.height = mix(prev.ballLift, cur.ballLift, alpha) * LIFT_PX;
+      const m = this.moments;
+      if (flight.kind === 'loose' && m.blockTick === flight.t0 && m.blockOn >= 0) {
+        // Blocked: away from the hands it was in as the blocker got to it.
+        const hit = ANIM.blockHit / TICK_S;
+        const w = (1 - clamp01((time - flight.t0 - hit) / (flight.ticks - hit))) ** 2;
+        const h = m.blockOop
+          ? this.inHands(m.blockOn, 'lob', 3, SHOW.lob * LIFT_PX)
+          : m.blockRim
+            ? this.inHands(m.blockOn, 'layup', RELEASED.layup! - 1, ANIM.layup * LIFT_PX)
+            : this.inHands(m.blockOn, 'jumpShot', RELEASED.jumpShot! - 1, ANIM.jumpShot * LIFT_PX);
+        o.x = mix(o.x, h.x, w);
+        o.ground = mix(o.ground, h.ground, w);
+        o.height = mix(o.height, h.height, w);
+      }
       if (flight.kind === 'loose') {
         // Into the hands going up for it, or down to it on the floor.
         const c = this.bodies[flight.chaser]!;
