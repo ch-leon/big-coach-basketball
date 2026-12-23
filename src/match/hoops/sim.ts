@@ -43,6 +43,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       score: { home: 0, away: 0 },
       periods: { home: [0], away: [0] },
       clock: makeClocks(),
+      swap: null,
       tipWinner: 'home',
       possession: 0,
       tripAt: null,

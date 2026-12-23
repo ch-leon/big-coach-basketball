@@ -14,7 +14,7 @@ import { keepsIt } from './possession';
 
 const ORDINAL = ['', '1st', '2nd', '3rd'];
 const nth = (n: number): string => ORDINAL[n] ?? `${n}th`;
-const FOUL_WORDS: Readonly<Record<FoulKind, string>> = { shooting: 'fouls the shooter,', drive: 'blocks off', reach: 'reaches on', rebound: 'goes over the back of', charge: 'charges into', late: 'stops the clock on' };
+const FOUL_WORDS: Readonly<Record<FoulKind, string>> = { shooting: 'fouls the shooter,', drive: 'blocks off', reach: 'reaches on', rebound: 'goes over the back of', charge: 'charges into', late: 'stops the clock on', post: 'pushes' };
 
 /** Will `side`'s next defensive foul give the other side free throws? */
 export const inPenalty = (st: HoopsState, side: Side): boolean => st.teamFouls[side] + 1 >= HOOPS.foul.bonusAt;
@@ -43,7 +43,7 @@ export function callOut(st: HoopsState, by: HoopsPlayer): void {
 }
 
 /** A foul by a defender on `on`, who has the ball and is not shooting. */
-export function floorFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind: 'drive' | 'reach' | 'rebound' | 'late'): void {
+export function floorFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind: 'drive' | 'reach' | 'rebound' | 'late' | 'post'): void {
   const shots = inPenalty(st, by.side) ? Math.max(1, Math.round(HOOPS.foul.bonusShots)) : 0;
   callFoul(st, by, on, kind, shots);
   if (shots) startFreeThrows(st, on, shots);

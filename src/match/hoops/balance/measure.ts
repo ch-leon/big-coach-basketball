@@ -77,6 +77,8 @@ export const MEASURES: readonly Measure[] = [
   ...POSITIONS.map((pos, slot): Measure => ({ key: `reb-${pos}`, label: `Rebounds by the ${pos}s, %`, band: REB_BANDS[pos], of: (r) => ({ n: 100 * sum(r.players.filter((p) => p.id % 5 === slot).map((p) => p.rebounds)), per: sum(r.players.map((p) => p.rebounds)) }) })),
   { key: 'assisted', label: 'Makes assisted, %', band: [50, 65], of: (r) => share(r, (t) => t.assists, (t) => shooting(t).made) },
   { key: 'breaks', label: 'Points from fast breaks, %', band: [10, 18], of: (r) => share(r, (t) => t.breakPoints, (t) => t.points) },
+  { key: 'screens', label: 'Screens, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.screens), per: 1 }) },
+  { key: 'posts', label: 'Post-ups, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.posts), per: 1 }) },
   { key: 'drives', label: 'Drives, both sides', band: null, of: (r) => ({ n: both(r, (t) => t.drives), per: 1 }) },
   { key: 'fouls', label: 'Fouls, both sides', band: [9, 14], of: (r) => ({ n: both(r, (t) => t.fouls), per: 1 }) },
   ...(['shooting', 'drive', 'reach', 'rebound', 'charge'] as const).map(

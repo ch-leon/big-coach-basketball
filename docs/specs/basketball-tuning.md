@@ -527,7 +527,7 @@ runner on a break. The man who catches it at the rim shoots on that tick.
 | `rebound.caromSpread` | 50 | The carom's direction is spread up to this many degrees either side. |
 | `rebound.caromTime` | 0.7 | Seconds from the rim to the floor. |
 | `rebound.reach` | 1 | The winner gathers it within this reach of where it lands … |
-| `rebound.gatherBy` | 1.5 | … or this long after it lands at most. |
+| `rebound.gatherBy` | 1.5 | … and if he has not got there this long after it lands, s, a team-mate who has takes it. |
 | `rebound.boxOut` | 0.7 | A defender boxing out stands this far from his man, hoop side. |
 | `rebound.crashAt` | 1.8 | Crashers head for a point this far from the hoop. |
 | `rebound.inBounds` | 0.3 | A carom never lands nearer a line than this. |
@@ -545,13 +545,14 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.shoot` | 1 | Weight on shooting. |
 | `decide.pass` | 1 | Weight on passing. |
 | `decide.drive` | 0.93 | Weight on driving (times Drive / 60). Higher: more rim attempts and pull-ups. 1 until M3's bench. |
+| `decide.lead` | 0.5 | The point guard looks for the others first: his own shots (not at the rim) and his drives are times this. |
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
 | `decide.evPower` | 3 | How sharply a better shot is preferred. |
 | `decide.rim` | 1.75 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
-| `decide.short` | 0.48 | ... short range ... |
+| `decide.short` | 0.44 | ... short range ... |
 | `decide.mid` | 0.42 | ... mid-range ... |
-| `decide.three` | 0.42 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
+| `decide.three` | 0.48 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
 | `decide.forceAt` | 1.4 | With this long or less on the shot clock (or in the quarter), he shoots. |
 | `decide.again` | 0.3 | Set down with nothing on, he looks again after this, s. |
@@ -619,6 +620,57 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `clock.stopLast` | 60 | In the last quarter a made basket stops the clock with this long or less to go. |
 | `clock.interval` | 3 | The break between quarters, seconds. |
 | `clock.overtime` | 60 | A match level after its quarters plays periods of this long, s, until one ends with a side ahead. 0: it stays level. |
+
+## The screen (§5.4)
+
+`src/match/hoops/phases/screen.ts`, `screenContest` in `contests.ts`. One a set at most.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `screen.weight` | 0.7 | How often the handler calls for one: a weight beside his shot, pass and drive. 0 is none. |
+| `screen.from` | 5 | He is at least this far from the hoop, m. |
+| `screen.bigs` | 3 | Places from this one up set them (0 is the point guard, 4 the centre). |
+| `screen.leaves` | 2 | Clock he must have left after the longest it can take, s. |
+| `screen.look` | 0.45 | He looks this long after using it, s. |
+| `screen.stand` | 0.9 | The screener stands this far from the man he screens, m … |
+| `screen.near` | 0.7 | … is set within this of there, m … |
+| `screen.by` | 1.8 | … or after this long, s. |
+| `screen.pace` | 0.9 | His pace getting there, of his top speed. |
+| `screen.over` | 50 | The defence's choice, shares of 100: fights over it … |
+| `screen.under` | 20 | … goes under … |
+| `screen.switch` | 20 | … switches, until the ball changes hands … |
+| `screen.hedge` | 10 | … or the screener's man steps out at the ball. |
+| `screen.shooter` | 61.5 | Going under this Shooting or more is the mistake (as played, after `stat.effect`: 65 on the sheet). |
+| `screen.perIq` | 1 | Each point of the defender's Hoops IQ over 60 (as played) moves this much from under to over … |
+| `screen.iqMax` | 15 | … up to this. |
+| `screen.overDrive` | 12 | Over: his man is a step behind, points to the drive. |
+| `screen.underM` | 2.8 | Under: he backs off this far, m … |
+| `screen.underFor` | 0.7 | … for this long, s. |
+| `screen.hedgeM` | 1.6 | Hedge: the big man stands this far from the ball, m … |
+| `screen.hedgeFor` | 0.9 | … for this long, s, and the roller is alone. |
+| `screen.rollOpen` | 25 | Over or under, the roller's man is caught watching this often, %. |
+
+## The post-up (§5.5)
+
+`src/match/hoops/phases/post.ts`, `postContest` in `contests.ts`. His edge is Post (Strength) and height against
+Interior defence.
+
+| Knob | Value | Effect |
+|---|---|---|
+| `post.weight` | 0.5 | How often a man near the basket posts up: a weight beside his other choices. 0 is never. |
+| `post.from` | 5.5 | From this close, m (and outside the rim zone). |
+| `post.perPoint` | 3 | Each point of edge makes him this much keener, %. |
+| `post.shoots` | 45 | How it ends, shares of 100: he shoots … |
+| `post.passes` | 25 | … draws a second man and passes to whoever that man left … |
+| `post.resets` | 10 | … gives it back out … |
+| `post.fouled` | 12 | … is fouled … |
+| `post.loses` | 8 | … or loses it. |
+| `post.edge` | 0.7 | Each point of edge moves this much from giving it back and losing it to shooting. |
+| `post.bonus` | 6 | The shot is this much better, points of make %. |
+| `post.time` | 1 | He leans on his man for this long, s … |
+| `post.step` | 1 | … moves in up to this far, m … |
+| `post.pace` | 0.35 | … at this share of his top speed. |
+| `post.leaves` | 1 | Clock he must have left after it, s. |
 
 ## Playing the clock (§5.10)
 

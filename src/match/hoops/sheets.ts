@@ -181,6 +181,7 @@ export const overall = (p: HoopsPlayerSheet): number => SHOWN[p.pos].reduce((a, 
 // Derived ratings (§3.2), without height: height is a difference between two players, applied in the contest.
 export const driveRating = (s: HoopsStats): number => (s.speed + s.handling) / 2;
 export const finishRating = (s: HoopsStats): number => (s.strength + s.speed) / 2;
+export const postRating = (s: HoopsStats): number => s.strength;
 export const passingRating = (s: HoopsStats): number => (s.handling + s.iq) / 2;
 export const perimeterDefence = (s: HoopsStats): number => (s.speed + s.iq) / 2;
 export const interiorDefence = (s: HoopsStats): number => (s.strength + s.iq) / 2;

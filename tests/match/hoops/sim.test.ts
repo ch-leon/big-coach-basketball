@@ -174,7 +174,7 @@ describe('hoops sim: the late shot', () => {
 
 describe('hoops sim: the forced shot', () => {
   it('with nothing worth doing and a huge possession cap, the shot clock still ends every possession, and its shots are late', () => {
-    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'match.possessionCap': 600 });
+    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'screen.weight': 0, 'post.weight': 0, 'match.possessionCap': 600 });
     try {
       const { events, last } = play(4);
       expect(last.finished).toBe(true);
@@ -190,7 +190,7 @@ describe('hoops sim: the forced shot', () => {
   });
 
   it('with nothing worth doing and a shot clock that never runs out, the possession cap forces a late shot and the match finishes', () => {
-    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'clock.shot': 900, 'clock.shotAgain': 900, 'match.possessionCap': 6 });
+    const undo = applyHoops({ 'decide.shoot': 0, 'decide.pass': 0, 'decide.driveFrom': 100, 'screen.weight': 0, 'post.weight': 0, 'clock.shot': 900, 'clock.shotAgain': 900, 'match.possessionCap': 6 });
     try {
       const { events, last } = play(4);
       expect(last.finished).toBe(true);

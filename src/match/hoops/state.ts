@@ -7,7 +7,7 @@ import { makeBody, type Body } from '../core/body';
 import { dist, type Vec } from '../core/vec';
 import type { Rng } from '../../utils/rng';
 import { attackDir, hoopOf, otherSide, type Side } from './court';
-import type { DriveOutcome } from './contests';
+import type { DriveOutcome, PostOutcome, ScreenChoice, ShotStyle } from './contests';
 import { speedNow } from './fatigue';
 import { HOOPS } from './knobs';
 import { type HoopsPlayerSheet, type HoopsStats, type HoopsTeamSheet } from './sheets';
@@ -68,6 +68,25 @@ export interface DriveState {
   helper: number | null;
 }
 
+/** This set's screen: who sets it, and, once it is used, what the defence did. A set has one at most. */
+export interface ScreenState {
+  by: number;
+  start: number;
+  choice: ScreenChoice | null;
+  /** The screened man is going under it, or the screener's man is out at the ball, until this tick. */
+  until: number;
+}
+
+/** A man backing his defender down: how it ends, and when. */
+export interface PostState {
+  outcome: PostOutcome;
+  /** The second defender, coming to double him. */
+  helper: number | null;
+  /** Where he is backing his man down to. */
+  spot: Vec;
+  revealAt: number;
+}
+
 /** A cut on its way: who, and when he got there (null while he runs). */
 export interface CutState {
   id: number;
@@ -95,8 +114,8 @@ export type Phase =
   | { kind: 'inbound'; start: number; stage: 'fetch' | 'set'; inbounder: number; receiver: number; setAt: number; out: Vec; receive: Vec }
   | { kind: 'bring-up'; start: number; outletAt: number | null }
   | { kind: 'fast-break'; start: number; runners: number[]; back: number[]; dumped: boolean }
-  | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null; cut: CutState | null }
-  | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: 'catch' | 'dribble' | 'set'; forced: boolean; oop?: true }
+  | { kind: 'half-court'; start: number; nextLook: number; drive: DriveState | null; cut: CutState | null; screen: ScreenState | null; post: PostState | null }
+  | { kind: 'shot'; start: number; shooter: number; releaseAt: number; style: ShotStyle; forced: boolean; oop?: true }
   | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean; fouled: boolean; blocked?: number }
   | { kind: 'loose'; start: number; winner: number; passer: number }
   | FreeThrows
@@ -130,6 +149,8 @@ export interface HoopsState {
   /** Points by quarter, first to last. */
   periods: Record<Side, number[]>;
   clock: Clocks;
+  /** Two defenders who have swapped men on a screen (their places), until the ball changes hands. */
+  swap: [number, number] | null;
   /** Who won the tip: the other side opens the second quarter, and they alternate from there (§2). */
   tipWinner: Side;
   /** Possessions so far, both sides together. */
@@ -195,8 +216,12 @@ export const offenceOf = (st: HoopsState): HoopsPlayer[] => sideOf(st, st.offenc
 export const defenceOf = (st: HoopsState): HoopsPlayer[] => sideOf(st, otherSide(st.offence));
 /** The man in `side`'s `slot`. */
 export const inSlot = (st: HoopsState, side: Side, slot: number): HoopsPlayer => st.players[(side === 'home' ? 0 : 5) + slot]!;
-/** The defender guarding attacker `p` (same slot, other side). */
-export const markOf = (st: HoopsState, p: HoopsPlayer): HoopsPlayer => inSlot(st, otherSide(p.side), p.slot);
+/** The man `p` is matched with: whoever guards him, or whom he guards. The man in his own place, unless two defenders have switched. */
+export function markOf(st: HoopsState, p: HoopsPlayer): HoopsPlayer {
+  const s = st.swap;
+  const slot = !s ? p.slot : p.slot === s[0] ? s[1] : p.slot === s[1] ? s[0] : p.slot;
+  return inSlot(st, otherSide(p.side), slot);
+}
 /** The offence's attacked hoop. */
 export const attackHoop = (st: HoopsState): Vec => hoopOf(st.offence);
 

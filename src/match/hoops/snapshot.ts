@@ -7,7 +7,7 @@ import type { Side, Zone } from './court';
 import type { Position } from './sheets';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
-export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub';
+export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub' | 'screen' | 'post';
 
 /**
  * The ball always has a state: held (and maybe dribbled), a pass in the air, a shot
@@ -36,6 +36,8 @@ export type HoopsEventKind =
   | 'inbound'
   | 'pass'
   | 'drive'
+  | 'screen'
+  | 'post'
   | 'fast-break'
   | 'shot'
   | 'make'
@@ -52,7 +54,7 @@ export type HoopsEventKind =
   | 'end';
 
 /** Which contest a foul came out of (spec §5.8). Every kind but the charge is on the defence. */
-export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge' | 'late';
+export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge' | 'late' | 'post';
 
 /** Why a man came off (spec §6.3). `rotation` is the plan: a rest, or a starter back from one. */
 export type SubReason = 'fouled-out' | 'foul-trouble' | 'legs' | 'rotation' | 'blowout';

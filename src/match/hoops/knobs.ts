@@ -435,7 +435,7 @@ export const HOOPS = {
     caromMax: 5,
     caromSpread: 50,
     caromTime: 0.7,
-    /** The winner gathers within this reach, or after `gatherBy` seconds at most. */
+    /** The winner gathers within this reach. If he has not got there `gatherBy` seconds after it lands, a team-mate who has takes it. */
     reach: 1,
     gatherBy: 1.5,
     /** A defender boxing out stands this far from his man, toward the hoop. */
@@ -454,6 +454,8 @@ export const HOOPS = {
     shoot: 1,
     pass: 1,
     drive: 0.93,
+    /** The point guard looks for the others first: his own shots (not at the rim) and drives are times this. */
+    lead: 0.5,
     /** Passes the offence wants before a shot; below it shooting is scaled by `early`. */
     passesWanted: 2,
     early: 0.35,
@@ -461,9 +463,9 @@ export const HOOPS = {
     evPower: 3,
     /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
     rim: 1.75,
-    short: 0.48,
+    short: 0.44,
     mid: 0.42,
-    three: 0.42,
+    three: 0.48,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
     /** With this long or less on the shot clock (or in the quarter), he shoots. */
@@ -497,6 +499,68 @@ export const HOOPS = {
     /** He has to be this close, m, and the man to have had the ball this long, s. */
     foulM: 1.6,
     foulAfter: 0.5,
+  },
+  /**
+   * The screen (§5.4): a big man sets one on the ball handler's man, who fights over it, goes under it,
+   * switches with the screener's man, or has him step out at the ball (hedge). Then the screener rolls to the rim.
+   */
+  screen: {
+    /** How often the handler calls for one, as a weight beside his other choices; once a set, from at least `from` m out. */
+    weight: 0.7,
+    from: 5,
+    /** Places from this one up (0 is the point guard) set them: the two big men. */
+    bigs: 3,
+    /** He needs this much shot clock left after the longest it can take, s; and looks this long after using it, s. */
+    leaves: 2,
+    look: 0.45,
+    /** The screener stands this far from the man he screens, and is set when he is within `near` of there, or after `by` s. */
+    stand: 0.9,
+    near: 0.7,
+    by: 1.8,
+    pace: 0.9,
+    /** What the defence does, shares of 100. */
+    over: 50,
+    under: 20,
+    switch: 20,
+    hedge: 10,
+    /** Going under a shooter of this Shooting (as played) or more is the mistake: each point of the defender's Hoops IQ over 60 (as played) moves this much of that share to going over, up to `iqMax`. */
+    shooter: 61.5,
+    perIq: 1,
+    iqMax: 15,
+    /** Over: he is a step behind, worth this many points to the drive. */
+    overDrive: 12,
+    /** Under: he comes back up from this far off, this long later, s. */
+    underM: 2.8,
+    underFor: 0.7,
+    /** Hedge: the screener's man is out of the play this long, s, and this near the ball, m. */
+    hedgeFor: 0.9,
+    hedgeM: 1.6,
+    /** Otherwise the roller is ahead of his man this often, %. */
+    rollOpen: 25,
+  },
+  /**
+   * The post-up (§5.5): a man with his back to the basket within `from` m of it, Post against Interior
+   * defence. The outcomes are shares of 100.
+   */
+  post: {
+    weight: 0.5,
+    from: 5.5,
+    /** Each point of Post (and height) over the defender's Interior defence adds this share to his appetite for it, %. */
+    perPoint: 3,
+    shoots: 45,
+    passes: 25,
+    resets: 10,
+    fouled: 12,
+    loses: 8,
+    /** Each point of his edge moves this much from giving it back and losing it to shooting. */
+    edge: 0.7,
+    /** The shot is this much better, %, and he backs his man down for this long, s, and this far, m. */
+    bonus: 6,
+    time: 1,
+    step: 1,
+    pace: 0.35,
+    /** He needs this much clock left after it, s. */
+    leaves: 1,
   },
   /** The basket cut: off the ball, a man runs to the rim and is hit if he is open (§4). */
   cut: {

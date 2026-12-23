@@ -259,6 +259,9 @@ moves up to 15 points from that choice to fighting over. A Zone does not chase o
 screens: it holds its shape and gives up the shot from the top, so it makes no choice
 here. A Press fights over 40%, hedges 40%, switches 10% and goes under 10%.
 
+**Built, for Man.** A big man comes up to screen for the handler, once a set at most, and then rolls to
+the rim. A switch lasts until the ball changes hands. The Zone and Press rows come with the presets (§6.2).
+
 ### 5.5 The post-up
 
 Post against Interior defence.
@@ -270,6 +273,9 @@ Post against Interior defence.
 | Gives it back out; the possession resets | 10% |
 | Is fouled | 12% |
 | Loses the ball | 8% |
+
+**Built.** Anyone with the ball between the rim and 5.5 m may post up, keener the better he matches up:
+a guard left on a big man by a switch is posted. A better post man shoots more, and loses it less.
 
 ### 5.6 The rebound
 

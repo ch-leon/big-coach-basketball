@@ -34,6 +34,8 @@ export interface TeamTotals {
   /** Baskets made while fouled. */
   andOnes: number;
   drives: number;
+  screens: number;
+  posts: number;
   breaks: number;
   breakPoints: number;
 }
@@ -72,11 +74,13 @@ const empty = (): TeamTotals => ({
   fouls: 0,
   fouledOut: 0,
   subs: 0,
-  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0, late: 0 },
+  foulsBy: { shooting: 0, drive: 0, reach: 0, rebound: 0, charge: 0, late: 0, post: 0 },
   freeMade: 0,
   freeTaken: 0,
   andOnes: 0,
   drives: 0,
+  screens: 0,
+  posts: 0,
   breaks: 0,
   breakPoints: 0,
 });
@@ -143,6 +147,12 @@ export function teamTotals(events: readonly HoopsEvent[]): Record<Side, TeamTota
         break;
       case 'drive':
         t.drives++;
+        break;
+      case 'screen':
+        t.screens++;
+        break;
+      case 'post':
+        t.posts++;
         break;
       case 'fast-break':
         t.breaks++;

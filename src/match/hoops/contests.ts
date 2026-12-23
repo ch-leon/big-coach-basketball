@@ -16,7 +16,7 @@ const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 // ── The shot (§5.1) ──────────────────────────────────────────────────────────
 
 export type Contest = 'open' | 'contested' | 'tight';
-export type ShotStyle = 'catch' | 'dribble' | 'set';
+export type ShotStyle = 'catch' | 'dribble' | 'set' | 'post';
 
 export interface ShotSituation {
   zone: Zone;
@@ -54,6 +54,7 @@ export function shotChance(sit: ShotSituation): number {
     p -= s.perSkill * ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
     if (inside(sit.zone)) p -= HOOPS.block.interior * ((sit.defender.interior ?? HOOPS.stat.baseline) - HOOPS.stat.baseline);
   }
+  if (sit.style === 'post') p += HOOPS.post.bonus;
   if (sit.oop) p += HOOPS.lob.finish;
   if (sit.style === 'catch') p += s.catchBonus;
   if (sit.style === 'dribble') p -= s.dribblePenalty;
@@ -156,6 +157,42 @@ export function driveContest(roll: number, sit: DriveSituation): DriveOutcome {
 export function handleContest(roll: number, handling: number): boolean {
   const h = HOOPS.handle;
   return roll < clamp01(pct(h.error - h.perHandling * (handling - HOOPS.stat.baseline)));
+}
+
+// ── The screen (§5.4) and the post-up (§5.5) ─────────────────────────────────
+
+/** What a screened defender does. */
+export type ScreenChoice = 'over' | 'under' | 'switch' | 'hedge';
+
+/** One roll: what the defence does about a screen on a man guarding a shooter of `shooting`; `iq` is the screened man's. */
+export function screenContest(roll: number, sit: { shooting: number; iq: number }): ScreenChoice {
+  const s = HOOPS.screen;
+  // The smarter man does not go under a shooter.
+  const shift = sit.shooting < s.shooter ? 0 : Math.max(-s.iqMax, Math.min(s.iqMax, s.perIq * (sit.iq - HOOPS.stat.baseline)));
+  const under = Math.max(0, s.under - shift);
+  const shares: [ScreenChoice, number][] = [['over', s.over + s.under - under], ['under', under], ['switch', s.switch], ['hedge', s.hedge]];
+  return pick(roll, shares);
+}
+
+export type PostOutcome = 'shoots' | 'passes' | 'resets' | 'fouled' | 'loses';
+
+/** A post man's edge: Post against Interior defence, height counted. */
+export const postEdge = (sit: { post: number; heightCm: number; interior: number; defHeightCm: number }): number =>
+  sit.post - sit.interior + ((sit.heightCm - sit.defHeightCm) / 5) * HOOPS.height.pointsPer5cm;
+
+/** One roll: how a post-up ends. */
+export function postContest(roll: number, edge: number, careful = false): PostOutcome {
+  const p = HOOPS.post;
+  const shift = Math.max(-p.shoots, Math.min(p.resets + p.loses, p.edge * edge));
+  const left = 1 - shift / Math.max(1e-9, p.resets + p.loses);
+  return pick(roll, [['shoots', p.shoots + shift], ['passes', p.passes], ['resets', p.resets * left], ['fouled', p.fouled * safe(careful)], ['loses', p.loses * left]]);
+}
+
+/** Which share of the total `roll` falls in. */
+function pick<T>(roll: number, shares: readonly (readonly [T, number])[]): T {
+  let u = roll * shares.reduce((a, [, w]) => a + w, 0);
+  for (const [v, w] of shares) if ((u -= w) < 0) return v;
+  return shares[0]![0];
 }
 
 // ── The pass (§5.3) ──────────────────────────────────────────────────────────
