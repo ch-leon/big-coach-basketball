@@ -449,6 +449,38 @@ would keep him resting, orange once it wants him off.
 The lab's art (players, ball, court, hoops, crowd and their animations), brought forward
 from M9, is described in [basketball-art.md](basketball-art.md), and so is its sound.
 
+### The scout report
+
+Before the tip the lab shows a card about the other side, from the two team sheets alone
+(`insight/scout.ts`, `view/scoutCard.ts`; [#40](https://github.com/ch-leon/big-coach-basketball/issues/40)).
+The home side is the coach's. *Tip off* or *Skip* puts it away. It says only what played
+matches bear out. `insight/scoutCheck.ts` measures that; run it again when the match's
+numbers change.
+
+Measured on 1,800 matches between even sides (seeds 40001 on) whose men's stats lie within 15
+of the rating, on `main` and on the believable-results tuning (`claude/hoops-believable` at
+`00667f49`). ± is one standard error; under about two of them, a claim is not borne out.
+
+| It says | Compared with | `main` | Believable-results branch |
+| --- | --- | --- | --- |
+| Who scores most: best Shooting, with 30 added for the point guard | Points over his other four's average | 3.6 ± 0.1 | 4.1 ± 0.1 |
+| Who else to stay close to: best Shooting of the other guards and forwards | Points over the other two or three | 1.4 ± 0.1 | 0.6 ± 0.1 |
+| The biggest height gap between opposite numbers, from 6 cm | Points over his man | 1.0 ± 0.1 | 0.3 ± 0.1 |
+| … a forward's or centre's | Rebounds over his man: forwards; centres | 0.5 ± 0.1; 2.4 ± 0.3 | 0.2 ± 0.1; 0.1 ± 0.1 (no) |
+| Ahead in Shooting by 6 or more | Jump shots made, % | 2.9 ± 0.8 | 1.1 ± 0.8 (no) |
+| Ahead in Handling | Turnovers saved | 0.4 ± 0.1 | 0.1 ± 0.1 (no) |
+| Ahead in Speed | Drives past their man, % | 2.8 ± 0.6 | 1.1 ± 0.6 (not clear) |
+| Ahead in Strength inside | Rebounds by the front three | 0.6 ± 0.2 | 0.3 ± 0.2 (not clear) |
+
+- **The lab's own sides** differ by only 5 a stat. There the two men and the height gap hold on
+  `main`, but a side is hardly ever 6 ahead in an area, so the card mostly says there is
+  little in it.
+- **Dropped.** The deeper bench: its side's margin was 0.3 ± 0.3 points better. Hoops IQ:
+  0.15 ± 0.09 turnovers saved. Each side's best area by its own rating, when the lead over the
+  other side was small.
+- When the believable-results tuning lands, run the check again and drop the claims it no
+  longer bears out.
+
 **The readability risk.** Ten bodies share half a court on a phone. Slice M1 exists to
 answer this before anything else is built. If it does not read, the fallbacks are a
 court drawn larger than scale, and wider spacing in the offence's shapes.
