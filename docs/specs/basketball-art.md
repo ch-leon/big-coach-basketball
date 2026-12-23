@@ -57,10 +57,12 @@ runner's twelve-beat stride (`carryStride`).
 | `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number, the ball |
 | `poses.ts` | Every action as a few key poses, solved into joints from where the hands and feet are, with frames blended between them |
 | `body.ts` | Puts one frame together, and says where the ball, hands, chest and crown are in it (`hooperAnchors`) |
-| `cast.ts` | Who looks like whom: a hash of the player's identity, no two cuts alike on a side; guards lean and short, bigs broad and tall |
+| `cast.ts` | Who looks like whom: a hash of the player's identity, no two haircuts alike on a side; the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
 | `picture.ts` | What a frame shows (action, frame, view, left, moving, ball), the frames in each action, when the ball leaves or reaches the hands |
 | `frames.ts` | Paints a frame when it is first asked for and keeps it in the rugby match's bounded store |
 
+- **Not from the rugby game:** nobody wears a scrum cap, or has the swollen ear that goes
+  with scrums.
 - **Size.** A frame is 112 × 120 px, drawn at half scale like the rugby match's 88 × 84
   frame, with the same body in it; the extra room is for a ball held over the tallest
   head. The floor point is (56, 110), in the middle, so turning a player doesn't move him.

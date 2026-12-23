@@ -4,6 +4,7 @@
 // Whether they look right is for the review page (src/match/hoops/view/review.html).
 import { describe, expect, it, vi } from 'vitest';
 import { PixelBuffer } from '../../../src/art/pixel';
+import { CUTS as FINER, cutOf, EYES, NOSES } from '../../../src/art/prototype/details';
 import { FIGURE_ART_PX } from '../../../src/match/hoops/view/layout';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, hooperAnchors, ORIGIN_X, ORIGIN_Y, paintBasketball, paintHooper, type Hooper } from '../../../src/match/hoops/view/art/hooper/body';
@@ -61,6 +62,36 @@ describe('who they are', () => {
     expect(new Set(many.map((l) => l.head)).size).toBe(CUTS.length);
     expect(new Set(many.map((l) => l.skin)).size).toBe(5);
     expect(many.some((l) => l.head === 'headgear')).toBe(false);
+  });
+
+  it('the rugby game\'s finer faces and cuts all turn up, but for a scrummager\'s ear', () => {
+    const many = Array.from({ length: 1500 }, (_, i) => hooperLook({ side: i % 2 ? 'home' : 'away', name: `Player ${i}`, num: i % 99, pos: 'SF' }));
+    const seen = <T>(of: (l: (typeof many)[number]) => T | undefined): Set<T> => new Set(many.map(of).filter((v) => v !== undefined));
+    expect(seen((l) => l.cut)).toEqual(new Set(Object.values(FINER).flat()));
+    expect(seen((l) => l.eyes)).toEqual(new Set(EYES));
+    expect(seen((l) => l.nose)).toEqual(new Set(NOSES));
+    expect(seen((l) => l.whiskers)).toEqual(new Set(['goatee', 'chops', 'handlebar']));
+    expect(seen((l) => l.mark)).toEqual(new Set(['freckles', 'scar', 'gap']));
+    expect(many.some((l) => l.capPanel !== undefined || l.capHair !== undefined)).toBe(false);
+    // Plain cuts are still about, and a finer one belongs to the haircut he ended up with.
+    expect(many.some((l) => l.cut === undefined && l.head === 'short')).toBe(true);
+    const twins = hooperTeam(Array.from({ length: 5 }, (_, k) => ({ side: 'home' as const, name: 'Twin', num: 4, pos: k ? ('SG' as const) : ('C' as const) })));
+    for (const { look } of twins) expect(cutOf(look)).toBe(look.cut);
+  });
+
+  it('every cut fits the frame on the tallest man, reaching up and running', () => {
+    const tallest = new Map<string, Hooper>();
+    for (let i = 0; i < 1500; i++) {
+      const h = hooperTeam([{ side: 'home', name: `Player ${i}`, num: 8, pos: 'C' }])[0]!;
+      if (h.look.stature === 6) tallest.set(`${h.look.head}/${h.look.cut ?? 'plain'}`, h);
+    }
+    expect(tallest.size).toBe(CUTS.length + Object.values(FINER).flat().length);
+    for (const [name, h] of tallest)
+      for (const [anim, frame] of [['idle', 0], ['dunk', 3], ['rebound', 3], ['contest', 3], ['run', 4], ['celebrate', 4]] as const)
+        for (const view of VIEWS) {
+          const b = bounds(paintHooper(h, picture(anim, frame, { view })));
+          expect(Math.min(b.left, b.top, FRAME_W - 1 - b.right, FRAME_H - 1 - b.bottom), `${name} ${anim} ${view}`).toBeGreaterThan(0);
+        }
   });
 
   it('a cut that leaves no room for a headband never gets one, even when it was handed on', () => {
