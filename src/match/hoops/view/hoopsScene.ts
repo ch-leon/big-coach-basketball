@@ -1,26 +1,27 @@
 // src/match/hoops/view/hoopsScene.ts — the basketball lab's Phaser scene. The art is
-// pixel art painted in code (art/*): the arena floor and its lines, the stand and the
-// benches, a hoop at each end, ten chibi players and the ball, uploaded as textures once
-// (the floor, hoops and crowd again only when the layout's scale changes) and drawn as
-// images. Every frame it reads the Runner's two snapshots, asks anim.ts what each body
-// is doing, and moves, flips and re-frames the images: no drawing, and no allocation in
-// the loop. The scoreboard, the panel and the full-time card are DOM. World units are
-// CSS px (the camera is zoomed by the screen's density); every art pixel is a whole
-// number of canvas pixels (layout.artPx) and every image sits on the canvas pixel grid.
+// pixel art painted in code (art/*): the arena, a hoop at each end, ten chibi players and
+// the ball, with the rugby match's crowd and benches round them, uploaded as textures
+// once and drawn as images. World units are art px, in layout.ts's isometric projection;
+// the camera shows the court window at a whole number of canvas px per art px and follows
+// play. Every frame the scene reads the Runner's two snapshots, asks anim.ts what each body
+// is doing, and moves, flips and re-frames the images: nothing is drawn in the loop. The scoreboard, the panel and the full-time card are DOM.
 import Phaser from 'phaser';
 import { TICK_S } from '../../core/engine';
 import { screenDensity } from '../../../world/viewport';
 import { toTexture, type PixelBuffer } from '../../../art/pixel';
-import { HOOPS } from '../knobs';
+import { buildCrowdAtlas, CROWD_VIEWS, crowdFrameName, fanSpot, type CrowdFrame, type CrowdView } from '../../../art/match/crowd';
+import { FAN_PX } from '../../../art/match/fans';
+import { fineBlitter } from '../../../scenes/fineBlitter';
 import { hoopAt, type Dir } from '../court';
+import { HOOPS } from '../knobs';
 import type { HoopLabController } from '../lab/controller';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
-import { cameraTarget, clampPopup, hoopsLayout, keepInWindow, snapPx, toScreenInto, type HoopsLayout, type Insets } from './layout';
+import { cameraTarget, courtToWorld, FIGURE_ART_PX, headingToScreen, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
 import { popupFor } from './popups';
-import { crowdMood, cycleRate, dribbleHeight, emptyMoments, faceToward, lookAt, netFrame, newPick, pickAnim, planToScreen, readMoments, rimShake, type AnimContext, type Facing, type Motion } from './anim';
-import { arenaCorner, arenaMap, paintArena } from './art/arena';
+import { crowdMood, cycleRate, dribbleHeight, emptyMoments, faceToward, lookAt, netFrame, newPick, pickAnim, readMoments, rimShake, spriteView, type AnimContext, type Facing, type Motion } from './anim';
+import { arenaMap, paintArena } from './art/arena';
 import { BALL_FRAMES, BALL_PX, paintBall, paintRing, paintShadow } from './art/ball';
-import { CROWD_FRAMES, crowdFrame, paintBenches, paintStand, type Strip } from './art/crowd';
+import { BENCH_FRAMES, benchFrame, crowd, CROWD_HZ, fanPose, paintCourtside, standShirts, type Courtside, type Fan } from './art/crowd';
 import { paintHoop, type HoopPart } from './art/hoop';
 import { atlasKey, kitFor, teamLooks, type HoopsLook } from './art/look';
 import { ATLAS_FRAMES, cellOf, chestOf, dribbleHand, FRAME_H, FRAME_W, frameIndex, ORIGIN_X, ORIGIN_Y, paintAtlas } from './art/players';
@@ -33,31 +34,37 @@ export interface HoopsSceneData {
 
 export const HOOPS_SCENE_KEY = 'HoopLab';
 
-/** The scene's own colours: the surround, the ball-handler's ring (red in the last seconds of the shot clock). */
+/** The scene's own colours: the dark over the stands, the ball-handler's ring (red in the last seconds of the shot clock). */
 export const HOOPS_COLOURS = {
-  outside: 0x22283a,
+  outside: 0x161a2a,
   ring: 0xffe14d,
   urgent: 0xff4a3d,
   bound: 0xffffff,
 } as const;
 
-/** How long a pop-up stays up, ms, and how far it rises. */
+/** How long a pop-up stays up, ms, and how far it rises, world px. */
 const POPUP_MS = 1400;
-const POPUP_RISE = 18;
-/** The window eases toward the ball over about this long, ms. */
-const CAMERA_EASE_MS = 300;
+const POPUP_RISE = 9;
+/** The ring and the air a shot drops through, world px about the rim's centre: pop-ups keep off it. */
+const RING_CLEAR = { w: 20, up: 16, h: 28 } as const;
+/** More ticks than this between two frames is a seek, not play. */
+const MOST_TICKS = 12;
 /** The shot clock turns the ring red at this many seconds. */
 const URGENT_S = 3;
-/** Draw order: the floor, the crowd, shadows and rings, then bodies by where they stand; the cover and pop-ups on top. */
-const DEPTH = { arena: -1000, people: -900, shadow: -500, ring: -499, ballShadow: -498, cover: 1e6, popup: 1e6 + 1 } as const;
+/** Draw order: the arena, the far crowd, shadows and rings, then bodies and hoops by where they stand (world y); the near side's people and the pop-ups on top. */
+const DEPTH = { arena: -10_000, farCrowd: -9_000, shadow: -5_000, ring: -4_999, ballShadow: -4_998, courtside: 1e5, nearCrowd: 1e5 + 1, popup: 1e6 } as const;
+/** Shadows and rings lie on the floor: twice as wide as they are high. World px. */
+const SHADOW = { w: 18, h: 9 } as const;
+const RING = { w: 26, h: 13 } as const;
 
 const BALL_TEX = 'hoops-ball';
 const SHADOW_TEX = 'hoops-shadow';
 const RING_TEX = 'hoops-ring';
 const RING_THIN_TEX = 'hoops-ring-thin';
 const ARENA_TEX = 'hoops-arena';
-const STAND_TEX = 'hoops-stand';
-const BENCH_TEX = 'hoops-bench';
+const COURTSIDE_TEX = 'hoops-courtside-';
+const HOOP_TEX = 'hoops-hoop-';
+const CROWD_TEX: Readonly<Record<CrowdView, string>> = { front: 'hoops-crowd-front', back: 'hoops-crowd-back' };
 
 interface LivePopup {
   text: Phaser.GameObjects.Text;
@@ -78,9 +85,19 @@ interface Body {
 
 interface HoopView {
   dir: Dir;
+  /** Its floor point in the world. */
+  x: number;
+  y: number;
   parts: { part: HoopPart; image: Phaser.GameObjects.Image }[];
   front: Phaser.GameObjects.Image;
   net: number;
+}
+
+interface SeatedFan {
+  fan: Fan;
+  bob: Phaser.GameObjects.Bob;
+  y: number;
+  frame: CrowdFrame;
 }
 
 /** The notch and home-bar insets the browser reports (`viewport-fit=cover` puts the page under them). */
@@ -108,27 +125,31 @@ export class HoopsScene extends Phaser.Scene {
   private ctrl!: HoopLabController;
   private onLayout!: (l: HoopsLayout) => void;
   private layout!: HoopsLayout;
-  private artKey = '';
-  private arena!: Phaser.GameObjects.Image;
-  private stand!: Phaser.GameObjects.Image;
-  private bench!: Phaser.GameObjects.Image;
-  private standStrip: Strip | null = null;
-  private benchStrip: Strip | null = null;
   private hoops: HoopView[] = [];
-  private cover!: Phaser.GameObjects.Graphics;
+  private fans: SeatedFan[] = [];
+  private courtside: Courtside[] = [];
+  private benches: { side: 'home' | 'away'; image: Phaser.GameObjects.Image }[] = [];
   private bodies: Body[] = [];
   private ball!: Phaser.GameObjects.Image;
   private ballShadow!: Phaser.GameObjects.Image;
   private ring!: Phaser.GameObjects.Image;
   private boundRing!: Phaser.GameObjects.Image;
   private popups: LivePopup[] = [];
-  private centreX = HOOPS.court.length / 2;
+  /** The world point at the middle of the court window, as it eases along. */
+  private readonly cam = { x: 0, y: 0 };
+  /** The window in the world this frame. */
+  private readonly window: Rect = { x: 0, y: 0, w: 0, h: 0 };
   private lastTick = -1;
-  private crowdShown = -1;
+  /** The court knobs the arena and hoops on file were painted to. */
+  private courtKey = '';
+  private crowdShown = NaN;
   private spin = 0;
   // Scratch, reused every frame.
   private readonly pt = { x: 0, y: 0 };
+  private readonly ringBox = { x: 0, y: 0, w: RING_CLEAR.w, h: RING_CLEAR.h };
   private readonly vec = { x: 0, y: 0 };
+  private readonly target = { x: 0, y: 0 };
+  private readonly pose: { frame: CrowdFrame; lift: number } = { frame: 0, lift: 0 };
   private readonly moments = emptyMoments();
   private readonly pick = newPick();
   private readonly ctx: AnimContext = { snap: null as unknown as HoopsSnapshot, time: 0, moments: this.moments };
@@ -143,22 +164,23 @@ export class HoopsScene extends Phaser.Scene {
     this.popups = [];
     this.bodies = [];
     this.hoops = [];
+    this.fans = [];
+    this.benches = [];
     this.lastTick = -1;
-    this.crowdShown = -1;
-    this.artKey = '';
+    this.crowdShown = NaN;
   }
 
   create(): void {
     this.makeSharedTextures();
-    this.arena = this.add.image(0, 0, '__WHITE').setOrigin(0, 0).setDepth(DEPTH.arena);
-    this.stand = this.add.image(0, 0, '__WHITE').setOrigin(0, 0).setDepth(DEPTH.people);
-    this.bench = this.add.image(0, 0, '__WHITE').setOrigin(0, 0).setDepth(DEPTH.people);
+    this.dropStaleCourt();
+    this.makeArena();
+    this.makeCrowd();
+    this.makeHoops();
     this.makeBodies();
     this.ballShadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.ballShadow);
     this.ball = this.add.image(0, 0, BALL_TEX, 0);
     this.ring = this.add.image(0, 0, RING_TEX).setDepth(DEPTH.ring);
     this.boundRing = this.add.image(0, 0, RING_THIN_TEX).setDepth(DEPTH.ring).setTint(HOOPS_COLOURS.bound).setAlpha(0.75);
-    this.cover = this.add.graphics().setDepth(DEPTH.cover);
     this.relayout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
     const r = this.ctrl.runner;
@@ -171,12 +193,12 @@ export class HoopsScene extends Phaser.Scene {
     });
   }
 
-  /** The ball, shadows and rings: the same at every layout, made once per game. */
+  /** The ball, shadows and rings, made once per game. */
   private makeSharedTextures(): void {
     if (!this.textures.exists(BALL_TEX)) upload(this, BALL_TEX, paintBall(), BALL_FRAMES, BALL_PX, BALL_PX);
-    if (!this.textures.exists(SHADOW_TEX)) toTexture(this, SHADOW_TEX, paintShadow(16, 6));
-    if (!this.textures.exists(RING_TEX)) toTexture(this, RING_TEX, paintRing(20, 8, 2));
-    if (!this.textures.exists(RING_THIN_TEX)) toTexture(this, RING_THIN_TEX, paintRing(20, 8, 1));
+    if (!this.textures.exists(SHADOW_TEX)) toTexture(this, SHADOW_TEX, paintShadow(SHADOW.w, SHADOW.h));
+    if (!this.textures.exists(RING_TEX)) toTexture(this, RING_TEX, paintRing(RING.w, RING.h, 2));
+    if (!this.textures.exists(RING_THIN_TEX)) toTexture(this, RING_THIN_TEX, paintRing(RING.w, RING.h, 1));
   }
 
   /** One atlas per player (painted once per look and kept across restarts), a sprite and a shadow each. */
@@ -198,73 +220,89 @@ export class HoopsScene extends Phaser.Scene {
         }
         const sprite = this.add.image(0, 0, key, 0).setOrigin(ORIGIN_X / FRAME_W, ORIGIN_Y / FRAME_H);
         const shadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.shadow);
-        this.bodies[p.id] = { sprite, shadow, look, motion: { speed: 0, cycle: p.id * 0.29, gather: -1 }, facing: { left: side === 'away', back: false }, gatherFrom: NaN, frame: -1 };
+        this.bodies[p.id] = { sprite, shadow, look, motion: { speed: 0, cycle: p.id * 0.29, gather: -1 }, facing: { view: side === 'home' ? 'front' : 'back', left: side === 'away' }, gatherFrom: NaN, frame: -1 };
       });
     }
     // Atlases of players no longer on the floor (another pair of sides) are let go.
     for (const key of this.textures.getTextureKeys()) if (key.startsWith('hoops-p-') && !keep.has(key)) this.textures.remove(key);
   }
 
+  /** A Flag can carry its own court (a wider arc, a deeper hoop): when the knobs have moved, what was painted to the old ones goes. */
+  private dropStaleCourt(): void {
+    const key = JSON.stringify(HOOPS.court);
+    if (key === this.courtKey) return;
+    this.courtKey = key;
+    for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX)) this.textures.remove(k);
+  }
+
+  /** The floor and everything built round it: one picture, kept across restarts. */
+  private makeArena(): void {
+    const map = arenaMap();
+    if (!this.textures.exists(ARENA_TEX)) toTexture(this, ARENA_TEX, paintArena().buf);
+    this.add.image(map.x, map.y, ARENA_TEX).setOrigin(0, 0).setDepth(DEPTH.arena);
+  }
+
+  /** The crowd in its seats, one blitter a view as the rugby match has it, and the people beyond the near sideline. */
+  private makeCrowd(): void {
+    const blitters = {} as Record<CrowdView, Phaser.GameObjects.Blitter>;
+    for (const view of CROWD_VIEWS) {
+      const key = CROWD_TEX[view];
+      if (!this.textures.exists(key)) {
+        const { buf, frames } = buildCrowdAtlas(standShirts(), view);
+        toTexture(this, key, buf);
+        const tex = this.textures.get(key);
+        for (const f of frames) tex.add(f.name, 0, f.x, f.y, f.w, f.h);
+      }
+      blitters[view] = fineBlitter(this, key, FAN_PX).setDepth(view === 'front' ? DEPTH.farCrowd : DEPTH.nearCrowd);
+    }
+    for (const fan of crowd()) {
+      const at = fanSpot(fan);
+      const bob = blitters[fan.view].create(at.x, at.y, crowdFrameName(fan.member, 0));
+      bob.setFlipX(fan.flip);
+      this.fans.push({ fan, bob, y: at.y, frame: 0 });
+    }
+    const missing = !this.textures.exists(COURTSIDE_TEX + 'table');
+    if (missing) this.courtside = paintCourtside();
+    for (const c of this.courtside) {
+      const key = COURTSIDE_TEX + c.name;
+      if (missing) upload(this, key, c.buf, c.frames, c.cellW, c.buf.h);
+      const image = this.add.image(c.x, c.y, key, 0).setOrigin(0, 0).setDepth(DEPTH.courtside);
+      if (c.side && c.frames === BENCH_FRAMES) this.benches.push({ side: c.side, image });
+    }
+  }
+
+  private makeHoops(): void {
+    for (const dir of [1, -1] as const) {
+      const at = hoopAt(dir);
+      const w = courtToWorld(at.x, at.y);
+      const x = Math.round(w.x);
+      const y = Math.round(w.y);
+      const parts = paintHoop(dir).map((part) => {
+        const key = `${HOOP_TEX}${dir}-${part.name}`;
+        if (!this.textures.exists(key)) upload(this, key, part.buf, part.frames, part.cellW, part.buf.h);
+        // By where each piece stands: the stanchion and the board by their own floor point; the rim's halves either side of the ball.
+        const depth = y + part.floorDy + (part.name === 'rimBack' ? -0.01 : part.name === 'rimFront' ? 0.01 : 0);
+        return { part, image: this.add.image(x - part.ax, y - part.ay, key, 0).setOrigin(0, 0).setDepth(depth) };
+      });
+      this.hoops.push({ dir, x, y, parts, front: parts.find((p) => p.part.name === 'rimFront')!.image, net: 0 });
+    }
+  }
+
   private relayout(): void {
     const density = screenDensity();
-    const cam = this.cameras.main;
-    cam.setOrigin(0, 0);
-    cam.setZoom(density);
-    cam.setRoundPixels(true);
     this.layout = hoopsLayout({ w: this.scale.gameSize.width / density, h: this.scale.gameSize.height / density }, safeInsets(), density);
     const l = this.layout;
-    const key = `${l.orientation}|${l.scale.toFixed(4)}|${l.artPx}|${l.liftPx.toFixed(4)}`;
-    if (key !== this.artKey) {
-      this.artKey = key;
-      this.paintLayoutArt();
-    }
-    for (const b of this.bodies) {
-      b.sprite.setScale(l.artPx);
-      b.shadow.setScale(l.artPx);
-    }
-    this.ball.setScale(l.artPx);
-    this.ballShadow.setScale(l.artPx);
-    this.ring.setScale(l.artPx);
-    this.boundRing.setScale(l.artPx);
-    this.drawCover();
+    // The camera covers the court window alone, so nothing it shows runs under the scoreboard or the panel.
+    const cam = this.cameras.main;
+    cam.setViewport(Math.round(l.court.x * density), Math.round(l.court.y * density), Math.round(l.court.w * density), Math.round(l.court.h * density));
+    cam.setOrigin(0, 0);
+    cam.setZoom(l.zoom);
+    // Positions are snapped to the canvas grid here (snapPx); Phaser's own rounding is to whole art px, coarser.
+    cam.setRoundPixels(false);
+    cam.setBackgroundColor(HOOPS_COLOURS.outside);
+    // The next frame frames play afresh.
+    this.lastTick = -1;
     this.onLayout(l);
-  }
-
-  /** The floor, the crowd and the hoops, for this layout's scale and way up. */
-  private paintLayoutArt(): void {
-    const l = this.layout;
-    toTexture(this, ARENA_TEX, paintArena(l).buf);
-    this.arena.setTexture(ARENA_TEX).setScale(l.artPx);
-    this.standStrip = paintStand(l);
-    this.benchStrip = paintBenches(l);
-    upload(this, STAND_TEX, this.standStrip.buf, CROWD_FRAMES, this.standStrip.cellW, this.standStrip.cellH);
-    upload(this, BENCH_TEX, this.benchStrip.buf, CROWD_FRAMES, this.benchStrip.cellW, this.benchStrip.cellH);
-    this.stand.setTexture(STAND_TEX, 0).setScale(l.artPx);
-    this.bench.setTexture(BENCH_TEX, 0).setScale(l.artPx);
-    this.crowdShown = -1;
-    for (const h of this.hoops) for (const p of h.parts) p.image.destroy();
-    this.hoops = [];
-    for (const dir of [1, -1] as const) {
-      const parts = paintHoop(l, dir).map((part) => {
-        const key = `hoops-hoop-${dir}-${part.name}`;
-        upload(this, key, part.buf, part.frames, part.cellW, part.buf.h);
-        const image = this.add.image(0, 0, key, 0).setOrigin(0, 0).setScale(l.artPx);
-        return { part, image };
-      });
-      this.hoops.push({ dir, parts, front: parts.find((p) => p.part.name === 'rimFront')!.image, net: 0 });
-    }
-  }
-
-  /** Outside the court window: covered (bodies, the ball's arc and all), so the scoreboard and panel read clean. */
-  private drawCover(): void {
-    const l = this.layout;
-    const g = this.cover;
-    g.clear();
-    g.fillStyle(HOOPS_COLOURS.outside, 1);
-    g.fillRect(0, 0, l.vp.w, l.court.y);
-    g.fillRect(0, l.court.y + l.court.h, l.vp.w, l.vp.h - l.court.y - l.court.h);
-    g.fillRect(0, l.court.y, l.court.x, l.court.h);
-    g.fillRect(l.court.x + l.court.w, l.court.y, l.vp.w - l.court.x - l.court.w, l.court.h);
   }
 
   private onSimEvents(events: readonly HoopsEvent[]): void {
@@ -278,6 +316,7 @@ export class HoopsScene extends Phaser.Scene {
         .text(0, 0, p.text, { fontFamily: 'sans-serif', fontStyle: 'bold', fontSize: `${p.big ? Math.round(this.layout.popupPx * 1.25) : this.layout.popupPx}px`, color: p.big ? '#ffe14d' : '#ffffff', stroke: '#000000', strokeThickness: 4 })
         .setOrigin(0.5, 1)
         .setResolution(this.layout.density)
+        .setScale(1 / this.layout.artPx)
         .setDepth(DEPTH.popup);
       this.popups.push({ text, player: p.player, age: 0 });
     }
@@ -290,49 +329,41 @@ export class HoopsScene extends Phaser.Scene {
     const prev = r.prev;
     const cur = r.cur;
     const l = this.layout;
-    const bx = prev.ballAt.x + (cur.ballAt.x - prev.ballAt.x) * alpha;
-    const target = cameraTarget(l, bx, cur.dir);
-    // A seek or a step jumps the window; play eases it.
-    const jumped = Math.abs(cur.tick - this.lastTick) > 1 || !r.playing;
-    this.centreX = jumped ? target : this.centreX + (target - this.centreX) * Math.min(1, delta / CAMERA_EASE_MS);
-    this.lastTick = cur.tick;
-    const time = prev.tick + (cur.tick - prev.tick) * alpha;
-    // Seconds of match time this frame drives the strides and dribbles (none while paused).
+    // Seconds of match time this frame: it drives the strides, the dribbles and the camera (none while paused).
     const dt = r.playing ? (delta / 1000) * r.speed : 0;
+    // A seek, a step or a new layout jumps the window; play eases it, and a pause or full time leaves it where it is.
+    cameraTarget(l, cur, this.target);
+    const jumped = this.lastTick < 0 || cur.tick < this.lastTick || cur.tick - this.lastTick > MOST_TICKS || (!r.playing && !cur.finished && cur.tick !== this.lastTick);
+    if (jumped) {
+      this.cam.x = this.target.x;
+      this.cam.y = this.target.y;
+    } else panCamera(this.cam, this.target, dt);
+    // After a seek the old pop-ups are about another moment; one from this very frame is not.
+    if (cur.tick < this.lastTick || cur.tick - this.lastTick > MOST_TICKS) for (const p of this.popups) if (p.age > 0) p.age = POPUP_MS;
+    this.lastTick = cur.tick;
+    this.placeCamera();
+    const time = prev.tick + (cur.tick - prev.tick) * alpha;
     readMoments(r.history, cur.tick, this.moments);
-    this.placeArena();
     this.drawHoops(time);
     this.drawCrowd(cur, time);
     this.drawBodies(prev, cur, alpha, time, dt);
     this.drawPopups(delta, prev, cur, alpha);
   }
 
-  private placeArena(): void {
+  private placeCamera(): void {
     const l = this.layout;
-    const corner = arenaCorner(arenaMap(l));
-    const o = toScreenInto(l, this.centreX, corner.x, corner.y, this.pt);
-    const x = snapPx(l, o.x);
-    const y = snapPx(l, o.y);
-    this.arena.setPosition(x, y);
-    if (this.standStrip) this.stand.setPosition(x + this.standStrip.i0 * l.artPx, y + this.standStrip.j0 * l.artPx);
-    if (this.benchStrip) this.bench.setPosition(x + this.benchStrip.i0 * l.artPx, y + this.benchStrip.j0 * l.artPx);
+    const w = this.window;
+    w.w = l.view.w;
+    w.h = l.view.h;
+    w.x = snapPx(l, this.cam.x - w.w / 2);
+    w.y = snapPx(l, this.cam.y - w.h / 2);
+    this.cameras.main.setScroll(w.x, w.y);
   }
 
   private drawHoops(time: number): void {
-    const l = this.layout;
     for (const h of this.hoops) {
-      const hoop = hoopAt(h.dir);
-      const a = toScreenInto(l, this.centreX, hoop.x, hoop.y, this.pt);
-      const ax = snapPx(l, a.x);
-      const ay = snapPx(l, a.y);
-      const shake = rimShake(this.moments, time, h.dir) * l.artPx;
-      for (const { part, image } of h.parts) {
-        const wobble = part.name === 'rimFront' || part.name === 'rimBack' ? shake : 0;
-        image.setPosition(ax - part.ax * l.artPx + wobble, ay - part.ay * l.artPx);
-        // By where each piece stands: the stanchion and the board by their own floor point; the rim's halves either side of the ball.
-        const base = ay + part.floorDy;
-        image.setDepth(part.name === 'stanchion' ? base - 0.03 : part.name === 'board' ? base - 0.02 : part.name === 'rimBack' ? base - 0.01 : base + 0.01);
-      }
+      const shake = rimShake(this.moments, time, h.dir);
+      for (const { part, image } of h.parts) if (part.name === 'rimFront' || part.name === 'rimBack') image.setX(h.x - part.ax + shake);
       const f = netFrame(this.moments, time, h.dir);
       if (f !== h.net) {
         h.net = f;
@@ -343,11 +374,19 @@ export class HoopsScene extends Phaser.Scene {
 
   private drawCrowd(cur: HoopsSnapshot, time: number): void {
     const m = crowdMood(cur, this.moments, time);
-    const f = crowdFrame(m.mood, m.beat);
-    if (f === this.crowdShown) return;
-    this.crowdShown = f;
-    this.stand.setFrame(f);
-    this.bench.setFrame(f);
+    for (const b of this.benches) b.image.setFrame(benchFrame(b.side, m.mood, m.beat));
+    // The stands move on their own slower beat.
+    const tick = Math.floor(time * TICK_S * CROWD_HZ);
+    const key = tick * 3 + (m.mood === 'calm' ? 0 : m.mood === 'home' ? 1 : 2);
+    if (key === this.crowdShown) return;
+    this.crowdShown = key;
+    for (const s of this.fans) {
+      fanPose(s.fan, tick, m.mood, this.pose);
+      s.bob.y = s.y - this.pose.lift * FAN_PX;
+      if (this.pose.frame === s.frame) continue;
+      s.frame = this.pose.frame;
+      s.bob.setFrame(crowdFrameName(s.fan.member, this.pose.frame));
+    }
   }
 
   private drawBodies(prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, time: number, dt: number): void {
@@ -383,27 +422,27 @@ export class HoopsScene extends Phaser.Scene {
       pickAnim(i, b.motion, ctx, pick);
       b.motion.cycle += dt * cycleRate(pick.anim, b.motion.speed);
       if (lookAt(cur, i, pick, this.vec)) {
-        planToScreen(l.orientation, this.vec.x, this.vec.y, this.vec);
+        headingToScreen(this.vec.x, this.vec.y, this.vec);
         faceToward(this.vec.x, this.vec.y, b.facing);
       }
-      const frame = frameIndex(pick.anim, pick.frame, b.facing.back ? 'back' : 'front', b.facing.left);
+      const frame = frameIndex(pick.anim, pick.frame, spriteView(b.facing.view), b.facing.left);
       if (frame !== b.frame) {
         b.frame = frame;
         b.sprite.setFrame(frame);
       }
-      const s = toScreenInto(l, this.centreX, x, y, this.pt);
+      const s = courtToWorld(x, y, 0, this.pt);
       const sx = snapPx(l, s.x);
       const sy = snapPx(l, s.y);
-      const up = snapPx(l, pick.lift * l.liftPx);
+      const up = snapPx(l, pick.lift * LIFT_PX);
       const depth = sy + i * 1e-3;
       b.sprite.setPosition(sx, sy - up).setDepth(depth);
       const shrink = 1 / (1 + pick.lift * 0.9);
-      b.shadow.setPosition(sx, sy).setScale(l.artPx * shrink).setAlpha(0.6 + 0.4 * shrink);
+      b.shadow.setPosition(sx, sy).setScale(shrink).setAlpha(0.6 + 0.4 * shrink);
       if (i === holder) {
         holderX = sx;
         holderY = sy;
         holderDepth = depth;
-        holderBack = b.facing.back;
+        holderBack = b.facing.view === 'back';
         holderLeft = b.facing.left;
         holderLift = up;
         holderAnim = pick.anim;
@@ -429,7 +468,7 @@ export class HoopsScene extends Phaser.Scene {
     if (bound >= 0) {
       const p = cur.players[bound]!;
       const q = prev.players[bound]!;
-      const s = toScreenInto(l, this.centreX, q.at.x + (p.at.x - q.at.x) * alpha, q.at.y + (p.at.y - q.at.y) * alpha, this.pt);
+      const s = courtToWorld(q.at.x + (p.at.x - q.at.x) * alpha, q.at.y + (p.at.y - q.at.y) * alpha, 0, this.pt);
       this.boundRing.setPosition(snapPx(l, s.x), snapPx(l, s.y));
     }
   }
@@ -452,8 +491,7 @@ export class HoopsScene extends Phaser.Scene {
     hCycle: number,
   ): void {
     const l = this.layout;
-    const a = l.artPx;
-    const r = (BALL_PX / 2) * a;
+    const r = BALL_PX / 2;
     let x: number;
     let y: number;
     let groundY: number;
@@ -465,17 +503,17 @@ export class HoopsScene extends Phaser.Scene {
       groundY = hy;
       if (hAnim === 'dribble') {
         const hand = dribbleHand(hFrame, hTall);
-        const top = -hand.y * a;
+        const top = -hand.y;
         height = r + (top - r) * dribbleHeight(hCycle);
-        x = hx + side * hand.x * a;
+        x = hx + side * hand.x;
         this.spin = Math.floor(hCycle * BALL_FRAMES * 0.5);
       } else if (hAnim === 'jumpShot' || hAnim === 'rebound' || hAnim === 'dunk') {
-        height = (hAnim === 'rebound' ? 26 : 30) * a + hTall * a + hLift;
-        x = hx + side * a;
+        height = (hAnim === 'rebound' ? 26 : 30) + hTall + hLift;
+        x = hx + side;
       } else {
         const chest = chestOf(hTall);
-        height = -chest.y * a + hLift;
-        x = hx + side * chest.x * a;
+        height = -chest.y + hLift;
+        x = hx + side * chest.x;
       }
       y = groundY - height;
       // Behind him when we see his back.
@@ -484,26 +522,23 @@ export class HoopsScene extends Phaser.Scene {
       const bx = prev.ballAt.x + (cur.ballAt.x - prev.ballAt.x) * alpha;
       const by = prev.ballAt.y + (cur.ballAt.y - prev.ballAt.y) * alpha;
       const lift = prev.ballLift + (cur.ballLift - prev.ballLift) * alpha;
-      const s = toScreenInto(l, this.centreX, bx, by, this.pt);
+      const s = courtToWorld(bx, by, 0, this.pt);
       x = s.x;
       groundY = s.y;
-      height = lift * l.liftPx;
+      height = lift * LIFT_PX;
       y = groundY - height;
       depth = groundY + 0.5;
       // At a rim, between its back and its front (through the net on a make).
-      for (const dir of [1, -1] as const) {
-        const h = hoopAt(dir);
-        if (lift > 2.2 && Math.hypot(bx - h.x, by - h.y) < 0.9) depth = snapPx(l, toScreenInto(l, this.centreX, h.x, h.y, this.vec).y);
-      }
+      if (lift > 2.2) for (const h of this.hoops) if (Math.hypot(x - h.x, groundY - h.y) < 9) depth = h.y;
       const k = cur.ball.kind;
       this.spin += dt * (k === 'shot' ? 9 : k === 'loose' ? 14 : k === 'pass' ? 11 : 4) * BALL_FRAMES * 0.25;
     }
-    // A high arc near the far sideline would leave the window: its top is eased flatter instead.
-    height = keepInWindow(height, groundY - l.court.y - r);
+    // A high arc would leave the window: its top is eased flatter instead.
+    height = keepInWindow(height, groundY - this.window.y - r);
     y = groundY - height;
     this.ball.setPosition(snapPx(l, x), snapPx(l, y)).setDepth(depth).setFrame(((Math.floor(this.spin) % BALL_FRAMES) + BALL_FRAMES) % BALL_FRAMES);
-    const shrink = 1 / (1 + (height / l.liftPx) * 0.55);
-    this.ballShadow.setPosition(snapPx(l, x), snapPx(l, groundY)).setScale(a * 0.6 * shrink).setAlpha(Math.max(0.25, shrink));
+    const shrink = 1 / (1 + (height / LIFT_PX) * 0.55);
+    this.ballShadow.setPosition(snapPx(l, x), snapPx(l, groundY)).setScale(0.6 * shrink).setAlpha(Math.max(0.25, shrink));
   }
 
   private drawPopups(delta: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number): void {
@@ -519,10 +554,18 @@ export class HoopsScene extends Phaser.Scene {
       this.popups[keep++] = p;
       const q = cur.players[p.player]!;
       const o = prev.players[p.player]!;
-      const s = toScreenInto(l, this.centreX, o.at.x + (q.at.x - o.at.x) * alpha, o.at.y + (q.at.y - o.at.y) * alpha, this.pt);
+      const s = courtToWorld(o.at.x + (q.at.x - o.at.x) * alpha, o.at.y + (q.at.y - o.at.y) * alpha, 0, this.pt);
       const rise = (Math.min(p.age, POPUP_MS) / POPUP_MS) * POPUP_RISE;
-      const pos = clampPopup(l, s.x, s.y - l.figureH - 4 - rise, p.text.width, p.text.height);
-      p.text.setPosition(pos.x, pos.y + p.text.height / 2).setAlpha(Math.max(0, 1 - Math.max(0, p.age - POPUP_MS * 0.7) / (POPUP_MS * 0.3)));
+      const h = p.text.displayHeight;
+      const x = s.x;
+      const y = s.y - FIGURE_ART_PX - 4 - rise - h / 2;
+      // Over his head, but never over the ring: a close shot is still seen going in.
+      const hoop = hoopAt(q.at.x > HOOPS.court.length / 2 ? 1 : -1);
+      const rim = courtToWorld(hoop.x, hoop.y, HOOPS.court.rimHeight, this.pt);
+      this.ringBox.x = rim.x - RING_CLEAR.w / 2;
+      this.ringBox.y = rim.y - RING_CLEAR.up;
+      const pos = popupClearOf(this.window, this.ringBox, x, y, p.text.displayWidth, h);
+      p.text.setPosition(snapPx(l, pos.x), snapPx(l, pos.y + h / 2)).setAlpha(Math.max(0, 1 - Math.max(0, p.age - POPUP_MS * 0.7) / (POPUP_MS * 0.3)));
     }
     this.popups.length = keep;
   }

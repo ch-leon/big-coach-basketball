@@ -1,175 +1,128 @@
-// src/match/hoops/view/art/crowd.ts — the people round the court, painted in code: the
-// courtside crowd in the stand beyond the far sideline, and the two benches (seated
-// subs in their side's warm-ups, the coach on his feet at the end) beyond the near one.
+// src/match/hoops/view/art/crowd.ts — the people round the court. The crowd is the rugby
+// match's own (art/match/crowd.ts: the same faces, shirts, poses and fidgets, dyed in the
+// two sides' colours), seated on the arena's stands and terraces. The benches are its
+// benches too: subs in their side's kit with their backs to the camera, and the coach on
+// his feet at the end; when their side scores the whole bench gets up.
 //
-// Each is one strip of the arena with a frame per mood: calm (two beats of fidgeting),
-// and the home or the away end on its feet (two beats of jumping) after a basket or a
-// big play of theirs. Everyone is drawn upright, whichever way the court lies, and inked
-// on his own so a row in front keeps its edge against the row behind. Who sits where,
-// and what they wear, comes from fixed noise: the same crowd every time. Pure.
-import { PixelBuffer, noise2 } from '../../../../art/pixel';
+// Who sits where, and what they wear, comes from fixed noise, and a pose is a function of
+// the seat, the mood and the match's own clock: the same crowd every time, after a seek too.
+// Pure: buffers and numbers, no Phaser.
+import { PixelBuffer } from '../../../../art/pixel';
+import { paintBench, drawSeatedPlayer, type BenchPainting } from '../../../../art/match/bench';
+import { CAST, crowdPose, crowdShirts, flipForSeat, memberForSeat, POSE_FRAME, POSE_LIFT, shirtSide, type CrowdFrame, type CrowdMood } from '../../../../art/match/crowd';
+import { buildKit, type Kit } from '../../../../art/match/kit';
+import { drawLivePlayer } from '../../../../art/match/livePlayer';
+import { appearanceFor, CENTRE, FOOT } from '../../../../art/prototype/player';
 import type { Side } from '../../court';
 import { HOOPS } from '../../knobs';
-import { APRON_M, MARGIN_M, type HoopsLayout } from '../layout';
-import { arenaMap, BENCH_FROM, courtToTexel, STAND_FROM, type ArenaMap } from './arena';
-import { HAIRS, KIT_BASE, SKINS, ramp } from './look';
-import { outlineFast } from './players';
+import { courtToWorld } from '../layout';
+import { arenaSeats, BENCH_OUT, TABLE_OUT, type ArenaSeat } from './arena';
+import { KIT_BASE } from './look';
 
 export type Mood = 'calm' | Side;
-export const MOODS: readonly Mood[] = ['calm', 'home', 'away'];
-/** Frames per strip: two beats of each mood. */
-export const CROWD_FRAMES = MOODS.length * 2;
 
-/** The strip's frame for a mood and a beat. */
-export const crowdFrame = (mood: Mood, beat: number): number => MOODS.indexOf(mood) * 2 + (Math.abs(Math.floor(beat)) % 2);
-
-export interface Strip {
-  buf: PixelBuffer;
-  /** One frame's size; frames sit side by side along x. */
-  cellW: number;
-  cellH: number;
-  /** The frame's top-left in the arena texture, art px. */
-  i0: number;
-  j0: number;
+/** A side's colours as the rugby art wears them (a jersey in place of a singlet: warm-ups, in the stands and on the bench). */
+export function warmUps(side: Side): Kit {
+  return buildKit(KIT_BASE[side].jersey, KIT_BASE[side].trim, 'plain');
 }
 
-interface Person {
-  /** Bottom centre in the strip, art px. */
+// ── The stands ───────────────────────────────────────────────────────────────
+
+/** The shirts in the stands, for buildCrowdAtlas. */
+export const standShirts = (): number[] => crowdShirts(warmUps('home'), warmUps('away'));
+
+export interface Fan extends ArenaSeat {
+  /** His place in the crowd atlas's cast, whether he is drawn mirrored, and who he is here for. */
+  member: number;
+  flip: boolean;
+  side: Side | null;
+}
+
+/** Everyone in the stands, farthest up the screen first. */
+export function crowd(): Fan[] {
+  return arenaSeats().map((s) => {
+    const member = memberForSeat(s);
+    return { ...s, member, flip: flipForSeat(s), side: shirtSide(CAST[member]!.shirt) };
+  });
+}
+
+/** Crowd ticks to a second of the match (the rugby crowd's own beat). */
+export const CROWD_HZ = 4.5;
+
+/** What the stands feel: the side that just scored (or stole it, or won) up and cheering, the other's heads in hands, or everyone sitting. */
+export const FEEL: Readonly<Record<Mood, CrowdMood>> = {
+  calm: { home: 0, away: 0 },
+  home: { home: 0.9, away: 0, groan: { home: 0, away: 0.45 } },
+  away: { home: 0, away: 0.9, groan: { home: 0.45, away: 0 } },
+};
+
+/** A fan's frame in the atlas and how many world px he is off his seat, on crowd tick `tick`. Writes into `out`. */
+export function fanPose(fan: Pick<Fan, 'r' | 'side'>, tick: number, mood: Mood, out: { frame: CrowdFrame; lift: number }): { frame: CrowdFrame; lift: number } {
+  const pose = crowdPose(fan.r, fan.side, tick, FEEL[mood]);
+  out.frame = POSE_FRAME[pose];
+  out.lift = POSE_LIFT[pose];
+  return out;
+}
+
+// ── The benches ──────────────────────────────────────────────────────────────
+
+/** Subs on each bench, the metres between them, and how far each bench keeps from half-way. */
+const SUBS = 5;
+const PLACE_M = 1.55;
+const FROM_HALF_WAY = 4.6;
+/** A bench's frames: seated, then two beats on their feet. */
+export const BENCH_FRAMES = 3;
+export const benchFrame = (side: Side, mood: Mood, beat: number): number => (mood === side ? 1 + (Math.abs(Math.floor(beat)) % 2) : 0);
+/** Two of the rugby players' `celebrate` frames, arms up. */
+const UP = [1, 3] as const;
+
+/** Somebody (or a benchful) beyond the near sideline: in front of every player, too low to hide one. */
+export interface Courtside {
+  name: string;
+  /** Whose basket gets them up; null for those nothing moves. */
+  side: Side | null;
+  /** `frames` cells side by side. */
+  buf: PixelBuffer;
+  cellW: number;
+  frames: number;
+  /** A cell's top-left in the world. */
   x: number;
   y: number;
-  side: Side | null;
-  skin: number;
-  hair: number;
-  shirt: number;
-  kind: 'fan' | 'sub' | 'coach';
 }
 
-const NEUTRAL = [0x8f97a8, 0x3c8d5a, 0x2b2838, 0x6b4fa0, 0xe0dccf] as const;
-const HOME_SHIRTS = [KIT_BASE.home.jersey, KIT_BASE.home.trim, KIT_BASE.home.jersey] as const;
-const AWAY_SHIRTS = [KIT_BASE.away.jersey, KIT_BASE.away.trim, KIT_BASE.away.jersey] as const;
-
-/** A person's grid: h hair, S skin, T shirt, t shirt shade, P legs, A arm (skin). Bottom row at the person's feet. */
-function grid(p: Person, up: boolean, hop: boolean): string[] {
-  if (p.kind === 'coach')
-    return up
-      ? ['A......', 'A.hhh..', 'A.SSS..', '.ATTTT.', '..TTTt.', '..TTTt.', '..PPP..', '..P.P..']
-      : ['..hhh..', '..SSS..', '..SSS..', '.TTTTt.', '.TATAt.', '.TTTTt.', '..PPP..', '..P.P..'];
-  if (p.kind === 'sub')
-    return up ? ['A....A', 'A.hh.A', '.ASSA.', '.TTTT.', '.TTTt.', '.PPPP.', '.P..P.'] : ['..hh..', '.hSSh.', '.SSSS.', 'TTTTTt', 'TTTTTt', 'PPPP..'];
-  const body = up ? ['A....A', 'A.hh.A', '.ASSA.', '.TTTT.', 'TTTTTt', 'TTTTTt'] : ['..hh..', '.hSSh.', '.SSSS.', 'TTTTTt', 'TTTTTt', 'tttttt'];
-  return hop ? [...body, '......'] : body;
+/** Paintings side by side in one buffer. They share a size and a place: both come from the seats alone. */
+function strip(name: string, side: Side | null, paintings: readonly BenchPainting[]): Courtside {
+  const { buf: first, x, y } = paintings[0]!;
+  const buf = new PixelBuffer(first.w * paintings.length, first.h);
+  paintings.forEach((f, k) => buf.blit(f.buf, k * first.w, 0));
+  return { name, side, buf, cellW: first.w, frames: paintings.length, x, y };
 }
 
-function paintPerson(strip: PixelBuffer, scratch: PixelBuffer, p: Person, ox: number, up: boolean, hop: boolean): void {
-  const rows = grid(p, up, hop);
-  const skin = SKINS[p.skin] ?? SKINS[0]!;
-  const hair = HAIRS[p.hair] ?? HAIRS[0]!;
-  const shirt = ramp(p.shirt);
-  const pal: Record<string, number> = { h: hair[2], S: skin[2], A: skin[2], T: shirt[2], t: shirt[1], P: p.kind === 'coach' ? 0x2b2838 : shirt[1] };
-  scratch.data.fill(0);
-  const w = rows[0]!.length;
-  const bx = Math.round(p.x - w / 2);
-  const by = Math.round(p.y - rows.length);
-  const sx = 2;
-  const sy = 2;
-  for (let r = 0; r < rows.length; r++) for (let c = 0; c < w; c++) {
-    const col = pal[rows[r]![c]!];
-    if (col !== undefined) scratch.set(sx + c, sy + r, col);
-  }
-  outlineFast(scratch);
-  for (let y = 0; y < scratch.h; y++) for (let x = 0; x < scratch.w; x++) {
-    const i = (y * scratch.w + x) * 4;
-    if (scratch.data[i + 3] === 0) continue;
-    const tx = ox + bx + x - sx;
-    const ty = by + y - sy;
-    if (tx < ox || ty < 0 || ty >= strip.h || tx >= strip.w) continue;
-    const o = (ty * strip.w + tx) * 4;
-    for (let k = 0; k < 4; k++) strip.data[o + k] = scratch.data[i + k]!;
-  }
+/** A side's bench beyond the near sideline, at the end it defends: the subs, then the coach at the half-way end. */
+function bench(side: Side): Courtside[] {
+  const { length, width } = HOOPS.court;
+  const out = side === 'home' ? -1 : 1;
+  const y = width + BENCH_OUT;
+  const kit = warmUps(side);
+  const places = Array.from({ length: SUBS }, (_, k) => courtToWorld(length / 2 + out * (FROM_HALF_WAY + k * PLACE_M), y));
+  const looks = places.map((_, k) => ({ ...appearanceFor(`hoops-${side}-sub-${k}`), number: 20 + k }));
+  const seated = looks.map((l) => drawSeatedPlayer(l, kit));
+  const up = (beat: number): PixelBuffer[] => looks.map((l, k) => drawLivePlayer(l, kit, 'celebrate', UP[(k + beat) % 2]!, 'back', false));
+  // The coach, in a dark suit, on his feet whatever happens.
+  const suit = buildKit(0x2b3148, 0x8c8a96, 'plain');
+  const coach = drawLivePlayer(appearanceFor(`hoops-${side}-coach`), suit, side === 'home' ? 'armsFolded' : 'handsOnHips', 0, 'back', false);
+  const feet = courtToWorld(length / 2 + out * (FROM_HALF_WAY - 1.5), y - 0.2);
+  return [
+    strip(`bench-${side}`, side, [seated, up(0), up(1)].map((people) => paintBench(places, people, kit))),
+    { name: `coach-${side}`, side: null, buf: coach, cellW: coach.w, frames: 1, x: Math.round(feet.x) - CENTRE, y: Math.round(feet.y) - FOOT },
+  ];
 }
 
-/** A strip of the arena covering court rectangle x ∈ [x0, x1], y ∈ [y0, y1] (metres). */
-function region(a: ArenaMap, x0: number, x1: number, y0: number, y1: number): { i0: number; j0: number; w: number; h: number } {
-  const p = courtToTexel(a, x0, y0);
-  const q = courtToTexel(a, x1, y1);
-  const i0 = Math.max(0, Math.floor(Math.min(p.i, q.i)));
-  const j0 = Math.max(0, Math.floor(Math.min(p.j, q.j)));
-  const i1 = Math.min(a.w, Math.ceil(Math.max(p.i, q.i)));
-  const j1 = Math.min(a.h, Math.ceil(Math.max(p.j, q.j)));
-  return { i0, j0, w: Math.max(1, i1 - i0), h: Math.max(1, j1 - j0) };
-}
-
-function paintStrip(r: { i0: number; j0: number; w: number; h: number }, people: Person[]): Strip {
-  const buf = new PixelBuffer(r.w * CROWD_FRAMES, r.h);
-  const scratch = new PixelBuffer(12, 14);
-  // Back to front (up the screen first), so the nearer person overlaps the one behind.
-  const order = [...people].sort((p, q) => p.y - q.y || p.x - q.x);
-  for (const mood of MOODS) {
-    for (let beat = 0; beat < 2; beat++) {
-      const ox = crowdFrame(mood, beat) * r.w;
-      order.forEach((p, n) => {
-        const cheering = mood !== 'calm' && p.side === mood;
-        // Calm: a third of the crowd shifts on the off beat. On their feet: half jump each beat.
-        const hop = cheering ? (n + beat) % 2 === 0 : mood === 'calm' && beat === 1 && n % 3 === 0;
-        paintPerson(buf, scratch, { ...p, y: p.y - (hop && cheering ? 1 : 0) }, ox, cheering, hop && !cheering);
-      });
-    }
-  }
-  return { buf, cellW: r.w, cellH: r.h, i0: r.i0, j0: r.j0 };
-}
-
-/** The crowd in the stand beyond the far sideline (y < 0): two rows. */
-export function paintStand(l: HoopsLayout): Strip {
-  const a = arenaMap(l);
-  const c = HOOPS.court;
-  const r = region(a, -MARGIN_M, c.length + MARGIN_M + a.far, -APRON_M, -STAND_FROM);
-  const people: Person[] = [];
-  const spacing = Math.max(0.46, (7 * l.artPx) / l.scale);
-  let n = 0;
-  for (const [row, depth] of [[0, STAND_FROM + 0.68], [1, STAND_FROM + 0.24]] as const) {
-    for (let x = -MARGIN_M + 0.3 + row * spacing * 0.5; x < c.length + MARGIN_M + a.far - 0.2; x += spacing) {
-      const k = n++;
-      const jitter = (noise2(k, row, 3) - 0.5) * spacing * 0.3;
-      const t = courtToTexel(a, x + jitter, -depth);
-      const roll = noise2(k, 11, 19);
-      // More home fans at the home end; some neutrals everywhere.
-      const homeShare = x < c.length / 2 ? 0.62 : 0.4;
-      const side: Side | null = roll < 0.16 ? null : roll < 0.16 + 0.84 * homeShare ? 'home' : 'away';
-      const shirts = side === 'home' ? HOME_SHIRTS : side === 'away' ? AWAY_SHIRTS : NEUTRAL;
-      people.push({
-        x: t.i - r.i0,
-        y: t.j - r.j0,
-        side,
-        skin: Math.floor(noise2(k, 23, 29) * SKINS.length),
-        hair: Math.floor(noise2(k, 31, 37) * HAIRS.length),
-        shirt: shirts[Math.floor(noise2(k, 41, 43) * shirts.length)]!,
-        kind: 'fan',
-      });
-    }
-  }
-  return paintStrip(r, people);
-}
-
-/** The two benches beyond the near sideline (y > width): seated subs, the coach standing at the end. */
-export function paintBenches(l: HoopsLayout): Strip {
-  const a = arenaMap(l);
-  const c = HOOPS.court;
-  const r = region(a, -MARGIN_M, c.length + MARGIN_M, c.width + BENCH_FROM - 0.75, c.width + APRON_M);
-  const people: Person[] = [];
-  const seat = c.width + BENCH_FROM + 0.5;
-  const spacing = Math.max(0.7, (8 * l.artPx) / l.scale);
-  let n = 0;
-  for (const side of ['home', 'away'] as const) {
-    const lo = side === 'home' ? 3.3 : c.length - 10.3;
-    const hi = side === 'home' ? 10.3 : c.length - 3.3;
-    for (let x = lo; x < hi; x += spacing) {
-      const k = n++;
-      const t = courtToTexel(a, x, seat);
-      people.push({ x: t.i - r.i0, y: t.j - r.j0, side, skin: Math.floor(noise2(k, 5, 7) * SKINS.length), hair: Math.floor(noise2(k, 9, 13) * HAIRS.length), shirt: KIT_BASE[side].jersey, kind: 'sub' });
-    }
-    const cx = side === 'home' ? hi + 0.6 : lo - 0.6;
-    const t = courtToTexel(a, cx, seat - 0.1);
-    people.push({ x: t.i - r.i0, y: t.j - r.j0, side, skin: Math.floor(noise2(n++, 17, 19) * SKINS.length), hair: 0, shirt: 0x2b3148, kind: 'coach' });
-  }
-  return paintStrip(r, people);
+/** Everyone beyond the near sideline: both benches with their coaches, and the three officials behind the scorer's table. */
+export function paintCourtside(): Courtside[] {
+  const { length, width } = HOOPS.court;
+  const kit = buildKit(0x8c8a96, 0x2c2a33, 'plain');
+  const places = [-1.6, 0, 1.6].map((o) => courtToWorld(length / 2 + o, width + TABLE_OUT + 1.5));
+  const people = places.map((_, k) => drawSeatedPlayer(appearanceFor(`hoops-table-${k}`), kit));
+  return [...bench('home'), strip('table', null, [paintBench(places, people, kit)]), ...bench('away')];
 }

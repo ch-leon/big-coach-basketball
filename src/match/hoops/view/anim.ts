@@ -9,7 +9,7 @@
 import { TICK_S } from '../../core/engine';
 import { attackDir, hoopOf, zoneOf, type Dir, type Side } from '../court';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
-import type { HoopsAnim } from './art/players';
+import type { HoopsAnim, View } from './art/players';
 import type { Mood } from './art/crowd';
 import { NET, type NetFrame } from './art/hoop';
 
@@ -286,40 +286,37 @@ export function pickAnim(i: number, motion: Motion, ctx: AnimContext, out: AnimP
   return set(out, 'idle', slow, 0, null);
 }
 
-/** Which way a body faces on screen. */
+/** Which way a body faces on screen: toward the camera, away from it, or across it, and to the left or the right. */
+export type FacingView = 'front' | 'side' | 'back';
 export interface Facing {
+  view: FacingView;
   left: boolean;
-  back: boolean;
 }
 
 /**
- * Face a screen direction (dx, dy): left when it points left, the back view when it points
- * up the screen. Near the vertical or the horizontal he keeps his last facing, so he
- * doesn't flicker as he turns.
+ * The rugby match's bands (match/view/screenFacing.ts): across the screen within about 17°
+ * of level is side-on, and within about 12° of straight up or down left and right are not
+ * told apart. A body already side-on stays so a little longer (`sideOut`), so it doesn't flicker.
+ */
+const FACE = { leftRight: 0.2, sideIn: 0.27, sideOut: 0.34 } as const;
+
+/**
+ * Face a screen direction (dx, dy), as headingToScreen gives it: up the screen is the
+ * back view, down it the front, level the side. In the bands between, he keeps his last facing.
  */
 export function faceToward(dx: number, dy: number, out: Facing): Facing {
   const n = Math.hypot(dx, dy);
   if (n < 1e-6) return out;
   const ux = dx / n;
   const uy = dy / n;
-  if (ux < -0.25) out.left = true;
-  else if (ux > 0.25) out.left = false;
-  if (uy < -0.45) out.back = true;
-  else if (uy > 0.1) out.back = false;
+  if (Math.abs(ux) > FACE.leftRight) out.left = ux < 0;
+  if (Math.abs(uy) < (out.view === 'side' ? FACE.sideOut : FACE.sideIn)) out.view = 'side';
+  else out.view = uy < 0 ? 'back' : 'front';
   return out;
 }
 
-/** A plan vector (along, across) as a screen direction for the layout's orientation. */
-export function planToScreen(orientation: 'portrait' | 'landscape', vx: number, vy: number, out: { x: number; y: number }): { x: number; y: number } {
-  if (orientation === 'portrait') {
-    out.x = vy;
-    out.y = -vx;
-  } else {
-    out.x = vx;
-    out.y = vy;
-  }
-  return out;
-}
+/** The atlas view for a facing. The present sprites have no profile, so side-on is drawn from the front; art with one drops this. */
+export const spriteView = (view: FacingView): View => (view === 'back' ? 'back' : 'front');
 
 /** The point a body looks at, for its pick: the hoop it attacks, the ball, or nothing (its own heading). */
 export function lookAt(s: HoopsSnapshot, i: number, pick: AnimPick, out: { x: number; y: number }): boolean {
