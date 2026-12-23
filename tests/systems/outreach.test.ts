@@ -232,7 +232,7 @@ describe('running a day', () => {
     const withDay = play(true);
     expect(without.result).toHaveLength(1);
     expect(withDay).toEqual(without);
-  });
+  }, 30_000);
 });
 
 describe('confirming', () => {

@@ -9,6 +9,9 @@ import { BLUEPRINT_CARDS, WEEKLY_FATIGUE } from '../../data/cards';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { canonicalLeagueJson } from '../../data/leagueCareer';
 import { overallRating } from '../../data/player';
+import { ON_FIELD } from '../../config';
+import { makeRng } from '../../utils/rng';
+import { activeSalary } from '../../systems/cap';
 import { homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../../systems/economy';
 import { startLeagueCareer } from '../../systems/leagueCareerSetup';
 import { previewLeagueEntries, previewLeagueEntry } from '../../systems/leagueEntry';
@@ -57,6 +60,10 @@ interface LeaguePersonaSeason extends CardPolicyStats {
   status: 'complete' | 'sacked' | 'partial';
   leagueId: string;
   cashRound7: number | null;
+  /** Mean overall of the best nine, cap level bought and salaries on the books at the endpoint. */
+  bestNine: number;
+  capLevel: number;
+  payroll: number;
   cash: number;
   wins: number;
   draws: number;
@@ -269,6 +276,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     const bonus = bonusPolicy?.snapshot(cupTiesPlayed);
     return {
       ...(cardPolicy?.snapshot() ?? emptyCardPolicyStats()), season: state.season, status, leagueId: view.division.id,
+      bestNine: bestNineOf(state), capLevel: state.capAccount.purchasedLevel,
+      payroll: state.squad.reduce((n, p) => n + activeSalary(p, state.season), 0),
       cash: state.money, cashRound7, wins, draws, losses, ladderPosition: club === -1 ? null : club + 1,
       premiership: history?.premiership ?? false, strikes: state.cardWeek?.strikes.season === state.season ? state.cardWeek.strikes.count : 0,
       patience: state.boardPatience, injuries: fixtures.reduce((sum,f) => sum + f.injuries.length,0), injuryWeeksLost,
@@ -411,6 +420,81 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   return result;
 }
 
+const bestNineOf = (s: GameState): number => {
+  const best = s.squad.map(overallRating).sort((a, b) => b - a).slice(0, ON_FIELD);
+  return best.length ? best.reduce((a, b) => a + b, 0) / best.length : 0;
+};
+const medianOf = (values: readonly number[]): number => {
+  const v = [...values].sort((a, b) => a - b);
+  const mid = v.length >> 1;
+  return v.length ? (v.length % 2 ? v[mid]! : (v[mid - 1]! + v[mid]!) / 2) : 0;
+};
+
+/** One line a coach and season: medians over the careers still going, with the money split by what it bought. */
+function comparisonMarkdown(results: readonly LeaguePersonaResult[]): string[] {
+  const lines = ['## Coaches compared', '',
+    'Medians over the careers that played the season; spending is the mean. A sacked career leaves the later rows.', '',
+    '| Persona | Difficulty | Season | Careers | Local / Championship / Premier | Wins | Titles | Sacked | Patience | Best nine | Payroll | Cap level | Signings | Buildings | Cap | Staff and plays | Close cash |',
+    '| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
+  const groups = new Map<string, { persona: string; difficulty: string; seasons: LeaguePersonaSeason[] }>();
+  for (const r of results) for (const s of r.seasons) {
+    const key = `${r.persona}|${r.difficulty}|${s.season}`;
+    const group = groups.get(key) ?? { persona: r.persona, difficulty: r.difficulty, seasons: [] };
+    group.seasons.push(s);
+    groups.set(key, group);
+  }
+  for (const { persona, difficulty, seasons } of groups.values()) {
+    const med = (of: (s: LeaguePersonaSeason) => number): number => medianOf(seasons.map(of));
+    const spent = (...kinds: SpendKind[]): number => Math.round(seasons.reduce((n, s) => n
+      + s.spending.flatMap(w => w.bought).filter(b => kinds.includes(b.kind)).reduce((m, b) => m + b.cost, 0), 0) / seasons.length);
+    const inLeague = (id: string): number => seasons.filter(s => s.leagueId.endsWith(id)).length;
+    lines.push(`| ${[persona, difficulty, seasons[0]!.season, seasons.length, [inLeague('local'), inLeague('championship'), inLeague('premier')].join(' / '),
+      med(s => s.wins), seasons.filter(s => s.premiership).length, seasons.filter(s => s.status === 'sacked').length, med(s => s.patience),
+      med(s => s.bestNine).toFixed(1), Math.round(med(s => s.payroll)), med(s => s.capLevel), spent('signing'), spent('building'), spent('cap'),
+      spent('staff', 'play'), Math.round(med(s => s.cash))].join(' | ')} |`);
+  }
+  return [...lines, '', ...pairedMarkdown(results)];
+}
+
+const LEAGUES = ['local', 'championship', 'premier'];
+/** Each coach against the others on the same seeds, over whole careers, so a lucky seed counts for everyone. */
+function pairedMarkdown(results: readonly LeaguePersonaResult[]): string[] {
+  const measures: [string, number, (r: LeaguePersonaResult) => number][] = [
+    ['Wins', 1, r => r.seasons.reduce((n, s) => n + s.wins, 0)],
+    ['Titles', 2, r => r.seasons.filter(s => s.premiership).length],
+    ['Highest league (0 to 2)', 2, r => Math.max(...r.seasons.map(s => LEAGUES.findIndex(id => s.leagueId.endsWith(id))))],
+    ['Sacked', 2, r => Number(r.seasons.some(s => s.status === 'sacked'))],
+    ['Closing best nine', 1, r => r.seasons[r.seasons.length - 1]!.bestNine],
+    ['Closing cash', 0, r => r.seasons[r.seasons.length - 1]!.cash],
+  ];
+  const lines = ['### Paired gaps', '',
+    "Each coach's career minus the average of the others on the same seed, difficulty and pack: the mean gap, with its 95% bootstrap range. A star marks a range that leaves out zero. One in twenty would by luck alone.", '',
+    `| Persona | Seeds | ${measures.map(m => m[0]).join(' | ')} |`, `| --- | ---: |${measures.map(() => ' --- |').join('')}`];
+  const personas = [...new Set(results.map(r => r.persona))];
+  const cases = new Map<string, LeaguePersonaResult[]>();
+  for (const r of results) if (r.seasons.length) {
+    const key = `${r.pack}|${r.difficulty}|${r.seed}`;
+    cases.set(key, [...(cases.get(key) ?? []), r]);
+  }
+  // A career that broke has no fair total, so its seed sits out for everyone. A sacked career is a real result and stays.
+  const complete = [...cases.values()].filter(c => c.length === personas.length && c.every(r => !r.problems.length));
+  if (complete.length < 2) return [];
+  const dropped = new Set(results.map(r => `${r.pack}|${r.difficulty}|${r.seed}`)).size - complete.length;
+  if (dropped) lines.splice(2, 0, `**${dropped} left out**, because a career on that seed is missing or hit a problem.`, '');
+  const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
+  for (const persona of personas) {
+    const cells = measures.map(([, digits, of]) => {
+      const gaps = complete.map(c => of(c.find(r => r.persona === persona)!) - mean(c.filter(r => r.persona !== persona).map(of)));
+      const rng = makeRng(562);
+      const draws = Array.from({ length: 4000 }, () => mean(gaps.map(() => rng.pick(gaps)))).sort((a, b) => a - b);
+      const [lo, hi] = [draws[100]!, draws[3899]!];
+      return `${mean(gaps).toFixed(digits)} [${lo.toFixed(digits)}, ${hi.toFixed(digits)}]${lo > 0 || hi < 0 ? ' *' : ''}`;
+    });
+    lines.push(`| ${persona} | ${complete.length} | ${cells.join(' | ')} |`);
+  }
+  return lines;
+}
+
 /** What each coach bought in a season, and how many weeks each reason stopped it (#1769). */
 function spendingMarkdown(results: readonly LeaguePersonaResult[]): string[] {
   const why = (weeks: readonly SpendingWeek[], kind: SpendKind): string => {
@@ -498,6 +582,7 @@ export function leaguePersonaMarkdown(results: readonly LeaguePersonaResult[]): 
     const all = results.flatMap(r => r.seasons.flatMap(s => (s.missions ? [s.missions] : [])));
     lines.push('', 'Per season, over every season above:', '', missionSeasonMarkdown([missionSeasonRow('All', all)]));
   }
+  if (new Set(results.map(r => r.persona)).size > 1) lines.push('', ...comparisonMarkdown(results));
   lines.push('', ...spendingMarkdown(results));
   const problems = results.flatMap(r => r.problems.map(p => `- ${r.pack}/${r.persona}/${r.difficulty}/${r.seed}: ${p}`));
   return [...lines, '', '## Problems', ...(problems.length ? problems : ['None.']), ''].join('\n');

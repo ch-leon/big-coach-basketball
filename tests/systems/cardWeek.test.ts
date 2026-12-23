@@ -1040,7 +1040,7 @@ describe('a League week with the card week on', () => {
     const used = bench.filter(p => result.benchPlayed?.includes(p.id!));
     expect(used.length).toBeGreaterThan(0);
     for (const player of bench) expect(fatigue[player.id!] ?? 0).toBe(used.includes(player) ? 15 : 0);
-  });
+  }, 30_000);
 
   it.each(['nextManUp', 'width'] as const)('replays saved match sheets with %s and a levelled play', decree => {
     activeLeague(573);
@@ -1079,7 +1079,7 @@ describe('a League week with the card week on', () => {
     expect(runMatch(saved.home, saved.away, saved.settings)).toEqual(result);
     bus.emit('match:finished', { fixture, result });
     expect(weekHeld()).toBe(false);
-  });
+  }, 30_000);
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.

@@ -14,7 +14,12 @@ export interface PersonaConfig {
   facilities: { policy: 'invest' | 'first' | 'neglect' | 'none'; builds: FacilityDefId[]; reserve: number };
   recruits: { policy: 'improve' | 'short' | 'stars' | 'minimum'; floor: number; reserve: number; wageWeeks: number; renewStars: boolean;
     /** Cash kept back from Card Week's player cards; `reserve` when omitted. */
-    cardReserve?: number };
+    cardReserve?: number;
+    /** Cash kept back while the club cannot fill a match-day 13; `reserve` when omitted. */
+    coverReserve?: number };
+  /** Salary cap upgrades; never bought when omitted. `first` also holds the price of the next one back from
+   * signings and buildings while it is on sale; `spare` buys only from cash above the reserve. */
+  capUpgrade?: { policy: 'first' | 'spare'; reserve: number };
   staff: { roles: HireRole[]; fromWeek: number; reserve: number };
   tactics: 'counter-fit' | 'defaults' | 'mismatch';
   attackCoach: 'fit' | 'mismatch' | 'none';
@@ -58,7 +63,7 @@ export type SkipReason =
   | 'never buys' | 'missed' | 'nothing left' | 'locked' | 'no room' | 'hill not full' | 'waits for match day' | 'cannot afford' | 'saving'
   | 'squad full' | 'enough players' | 'no better player' | 'over the cap' | 'too early' | 'refused';
 /** `card` is what the week's Card Week cards cost together. */
-export type SpendKind = 'building' | 'signing' | 'staff' | 'play' | 'card';
+export type SpendKind = 'building' | 'signing' | 'staff' | 'play' | 'card' | 'cap';
 export interface Purchase { kind: SpendKind; name: string; cost: number }
 /** `cannot afford` is beyond the cash in hand; `saving` is affordable but would break the coach's own reserve.
  * `target` is what the coach wanted, `price` what it would have cost. */

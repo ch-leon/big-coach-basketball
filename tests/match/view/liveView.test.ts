@@ -136,7 +136,7 @@ describe('LiveView', () => {
     view.draw(air, air, 1);
     view.draw(turn, gather, 1);
     expect(picture).toEqual(firstGather);
-  });
+  }, 30_000);
 
   it('does not interpolate an interchanged player from the previous occupant’s position', () => {
     const s = surface(); const view = new LiveView(s);

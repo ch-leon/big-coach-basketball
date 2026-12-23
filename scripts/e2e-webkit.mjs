@@ -88,6 +88,7 @@ import { runSponsors } from './e2e-webkit/screens/sponsors.mjs';
 //   npm run e2e:webkit -- --full-time-beat-only    (#1728 the pitch before the full-time card: watched, tapped, skipped, closed)
 //   npm run e2e:webkit -- --match-intro-only       (the cards, the run-out and the second half: watched, skipped, short, reduced motion, saves a clip)
 //   npm run e2e:webkit -- --recruit-sign-bar-only (#1744, #1747 Sign whole with long player lines and a notice or the Undo up)
+//   npm run e2e:webkit -- --sign-build-reload-only (#1775 sign and build at the price shown, reload, both kept)
 //   npm run e2e:webkit -- --squad-dialog-only      (#1235 player-dialog ownership and focus)
 //   npm run e2e:webkit -- --size 956x330           (or E2E_SIZES="956x330 844x390")
 //   WEBKIT_PATH=/path/to/pw_run.sh npm run e2e:webkit
@@ -117,6 +118,7 @@ import { runMatchIntro } from './e2e-webkit/match/matchIntro.mjs';
 import { runCornerScrumLab } from './e2e-webkit/match/cornerScrumLab.mjs';
 import { runRecruit, runRecruitTutorial } from './e2e-webkit/screens/recruit.mjs';
 import { runBuildCards } from './e2e-webkit/screens/buildCards.mjs';
+import { runSignBuildReload } from './e2e-webkit/screens/signBuildReload.mjs';
 import { runRecruitCards } from './e2e-webkit/screens/recruitCards.mjs';
 import { runRecruitSignBar } from './e2e-webkit/screens/recruitSignBar.mjs';
 import { runSquadCards, runSquadDialog } from './e2e-webkit/screens/squadCards.mjs';
@@ -201,6 +203,7 @@ const SECTIONS = [
   ['runSquadCards', (b) => runSquadCards(b)],
   ['runSquadDialog', (b) => runSquadDialog(b)],
   ['runBuildCards', (b) => runBuildCards(b)],
+  ['runSignBuildReload', (b) => runSignBuildReload(b)],
   ['runScreens', async (b) => { let f = 0; for (const run of SCREEN_RUNS) f += await runScreens(b, run); return f; }],
   ['runDockTextSize', (b) => runDockTextSize(b)],
   ['runClubSetup', (b) => runClubSetup(b)],
@@ -251,6 +254,7 @@ const GROUPS = {
     'runCardParts', 'runChibiLineup', 'runPlayerAssignments', 'runIndividualChallenges', 'runFormerDerby', 'runSize',
     'runPortrait', 'runGrounds', 'runSquadCards', 'runDockTextSize', 'runOfficeUnlocks', 'runCoachSays',
     'runCoachVoice', 'runDevSettings', 'runDevUnlock', 'runStaffPlaybookCards', 'runLongNames',
+    'runSignBuildReload',
   ],
 };
 
@@ -305,12 +309,13 @@ const DEV_ONLY = argv.includes('--dev-settings-only');
 const SQUAD_DIALOG_ONLY = argv.includes('--squad-dialog-only');
 const GROUNDS_ONLY = argv.includes('--grounds-only');
 const SIGN_BAR_ONLY = argv.includes('--recruit-sign-bar-only');
+const SIGN_BUILD_ONLY = argv.includes('--sign-build-reload-only');
 const GROUP = argv.includes('--group') ? argv[argv.indexOf('--group') + 1] : null;
 if (argv.includes('--group') && !GROUPS[GROUP]) {
   console.error(`bad --group "${GROUP ?? ''}": want one of ${Object.keys(GROUPS).join(', ')}`);
   process.exit(2);
 }
-if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY || MATCH_INTRO_ONLY)) {
+if (GROUP && (PROLOGUE_ONLY || ROGUELITE_ONLY || CARDS_ONLY || EVENTS_ONLY || CHALLENGES_ONLY || ASSIGNMENTS_ONLY || OPEN_CUP_ONLY || LEAGUE_ONLY || SALES_ONLY || DRILLS_ONLY || KIT_BAG_ONLY || SCOUTS_ONLY || MISSIONS_ONLY || SUPPORTERS_ONLY || SPONSORS_ONLY || SCREENS_ONLY || CONTROLS_ONLY || CALLS_ONLY || PLAYBOOK_ONLY || PLAYS_ONLY || SCRUMS_ONLY || DEV_ONLY || SQUAD_DIALOG_ONLY || SIGN_BAR_ONLY || SIGN_BUILD_ONLY || LAB_REPLAY_ONLY || MATCH_WEATHER_ONLY || TRY_SHOT_ONLY || GROUNDS_ONLY || FULL_TIME_BEAT_ONLY || MATCH_INTRO_ONLY)) {
   console.error('--group does not combine with a dedicated --*-only option');
   process.exit(2);
 }
@@ -325,6 +330,8 @@ const plan = PROLOGUE_ONLY
   ? SECTIONS.filter(([n]) => n === 'runSquadDialog')
   : SIGN_BAR_ONLY
   ? SECTIONS.filter(([n]) => n === 'runRecruitSignBar')
+  : SIGN_BUILD_ONLY
+  ? SECTIONS.filter(([n]) => n === 'runSignBuildReload')
   : CARDS_ONLY
   ? SECTIONS.filter(([n]) => ['runCardWeek', 'runCardTray', 'runCardPlayReview'].includes(n))
   : EVENTS_ONLY

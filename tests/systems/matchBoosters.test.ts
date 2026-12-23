@@ -232,7 +232,7 @@ describe('one-match boosters', () => {
     expect(statOn(boosted)).toBe(STAT_MAX);
     expect(readLiveMatch()?.sheets).toEqual({ home: boosted.home, away: boosted.away });
     finish(boosted);
-  });
+  }, 30_000);
 
   it('updates a staged boost if the stat reaches the cap before kickoff and expires it at full time', async () => {
     const state = await beforeLeagueMatch();

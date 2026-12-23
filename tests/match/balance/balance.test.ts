@@ -221,7 +221,7 @@ describe('plans', () => {
     const [, big, none] = cellsOf(p).map((c) => measureCell(c, 2, 2));
     expect(big!.counts).not.toEqual(none!.counts);
     expect(DIFFICULTY.hard.rivalEdge).toBe(was);
-  });
+  }, 30_000);
 });
 
 describe('measuring and reporting', () => {

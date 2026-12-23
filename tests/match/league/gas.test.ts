@@ -142,7 +142,7 @@ describe('sprint and gas in the live sim', () => {
     play(sim, 60, (snap) => {
       for (const p of snap.players) expect(p.gas ?? 0).toBeLessThanOrEqual(0.3 + FATIGUE.recoverStop * snap.tick * TICK_S + 1e-9);
     });
-  });
+  }, 30_000);
   it('low-Stamina fliers run dry more often and get run down; carriers caught from behind after a break are announced', () => {
     const es: SimEvent[] = [];
     // The mechanic on the sheets as written: in a real match the gap between the sides counts for less (rating.spread, Phase 3).

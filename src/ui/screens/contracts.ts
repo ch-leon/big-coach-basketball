@@ -20,6 +20,7 @@ import { PLAYER_ID } from '../../systems/fixtures';
 import { ensurePartsStyles, starsEl } from '../parts';
 import { releasePlayer } from '../../systems/freeagency';
 import { activeSalary, releaseTerms, renewalAsk } from '../../systems/cap';
+import { promiseWords, startsPromise } from '../../systems/miniMissions/promises';
 import { contractRows, renewEarly, renewalRefusal } from '../../systems/contracts';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
@@ -154,11 +155,15 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     const metaLine = blocked && !queued
       ? el('span', { class: 'nrl-contract-meta nrl-contract-why', text: whyRenewOff(blocked), attrs: { 'data-contract-why': p.id } })
       : el('span', { class: 'nrl-contract-meta', text: meta });
-    const who = el('td', { class: 'nrl-contract-info', attrs: { title: meta } }, el('div', { class: 'nrl-contract-id' },
+    // The promise he remembers (#1777) takes the line a shut Renew would use for its reason.
+    const promise = !blocked && startsPromise(s, p.id);
+    const said = promise && promiseWords(promise);
+    const who = el('td', { class: 'nrl-contract-info', attrs: { title: said ? `${said.line} ${meta}` : meta } }, el('div', { class: 'nrl-contract-id' },
       el('img', { class: 'nrl-contract-face', attrs: { src: portraitDataUrl(p, kit), alt: '', width: '28', height: '32' } }),
       el('div', { class: 'nrl-contract-who' },
         el('span', { class: 'nrl-contract-name', text: p.name }),
         metaLine,
+        ...(promise && said ? [el('span', { class: 'nrl-contract-promise', text: said.short, attrs: { 'data-contract-promise': promise.outcome } })] : []),
         el('span', { class: 'nrl-contract-sub' },
           el('span', { class: 'nrl-contract-pos', text: p.position }),
           starsEl(playerStars(p), { size: 11, class: 'nrl-contract-stars' })))));
@@ -321,6 +326,8 @@ export const CONTRACTS_CSS = `
 .nrl-contract-ovr { margin-left: 6px; color: var(--nrl-text-2); }
 /* A Renew that is off: the reason in amber, never grey, and kept when the other line folds away. */
 .nrl-contract-meta.nrl-contract-why { color: var(--nrl-neg); font-weight: 600; }
+/* What he says about a promised run of starts (#1777): short, and kept on the narrow sheets. */
+.nrl-contract-promise { font-size: 0.6875rem; line-height: 1.2; white-space: normal; color: var(--nrl-text); }
 @container (max-width: 47.5rem) {
   /* finance.ts's narrow padding again: the head above is later in the page, and a taller sticky
      head covered the middle of a SELL scrolled to the top of a 568×320 Larger sheet. */

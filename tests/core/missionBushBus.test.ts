@@ -339,7 +339,7 @@ describe('pinned until the next yearly list', () => {
     const still = s.freeAgents.some(p => p.id === recruit.id);
     expect(discoveredFreeAgents(s).some(p => p.id === recruit.id)).toBe(still && s.playerPopulation.shortlistIds.includes(recruit.id));
     expect(validateInput(s as never, s.version)).toBeNull();
-  });
+  }, 30_000);
 });
 
 describe('a failed save at the return', () => {

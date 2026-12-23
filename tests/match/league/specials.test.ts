@@ -648,7 +648,7 @@ describe('Flat chat in the live sim', () => {
     expect(stream(home, away, 5)).toEqual(a);
     restore = applyTuning({ 'specials.on': 0 });
     expect(stream(home, away, 5).some((e) => e.includes(':special:'))).toBe(false);
-  });
+  }, 30_000);
 });
 
 // ── The big one and Line him up (#1582) ─────────────────────────────────

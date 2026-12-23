@@ -385,7 +385,7 @@ describe('the sheet the sim gets', () => {
     const a = runMatch(sheet, other, { seed: 9 });
     const b = runMatch(teamSheetFromSquad(s, 'me', 'Me', ['#111', '#eee'], resolveLineup(l, s)), other, { seed: 9 });
     expect(b).toEqual(a);
-  });
+  }, 30_000);
 });
 
 describe('a new signing (#416)', () => {

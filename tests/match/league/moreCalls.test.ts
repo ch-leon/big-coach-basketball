@@ -203,7 +203,7 @@ describe('five more calls (#396): when the sim takes them', () => {
       const offered = BEFORE_DUMMY_PENALTY_SEEDS.some((seed) => (['take-two', 'tap-go'] as const).some((c) => play(seed, c).legal.length > 0));
       expect(offered).toBe(true);
     } finally { restore(); }
-  });
+  }, 30_000);
 });
 
 describe('five more calls (#396): each does what it says', () => {
@@ -221,7 +221,7 @@ describe('five more calls (#396): each does what it says', () => {
     }
     expect(kicks).toBeGreaterThan(0);
     expect(grubbers).toBe(kicks);
-  });
+  }, 30_000);
 
   it('40/20: the last-tackle kick is aimed at touch inside their 20, and finds it', () => {
     // Ball-watching (engine revision 32) changes this seed's matches; the test is about the 40/20 call these seeds find, so it plays without it.

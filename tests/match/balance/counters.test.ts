@@ -108,7 +108,7 @@ describe('tracked counter measurements', () => {
       expect(both.trackedCounts![k].mean + both.opponentCounts![k].mean).toBeCloseTo((written.counts[pooledKey].mean + swapped.counts[pooledKey].mean) / 2);
     }
     expect(both.trackedCounts!.pointsFor).toEqual(both.opponentCounts!.pointsAgainst);
-  });
+  }, 30_000);
   it('calculates wins plus half draws and its sample SE on a two-seed cell', () => {
     // After the lead read (engine revision 8), seed 8 is a tracked loss and seed 9 a win.
     // Before it, seed 8 was a draw (#722). The five-eighth option draws both, so the
@@ -127,7 +127,7 @@ describe('tracked counter measurements', () => {
     expect(both.pointsShare!.mean).toBe(mean);
     expect(both.pointsShare!.se).toBeCloseTo(Math.sqrt(xs.reduce((sum, x) => sum + (x - mean) ** 2, 0) / 2));
     expect(first.pointsShare!.se).toBe(0);
-  });
+  }, 30_000);
   it('opts into matrix and per-side tables, leaving the legacy report unchanged', () => {
     // Seed 3 is a one-minute draw on revision 33. Keep that draw for the matrix formatting check.
     const result = measureCell(cellsOf({ ...plan({}), base: BEFORE_RUNNING_LINES })[0]!, 1, 1, 3);

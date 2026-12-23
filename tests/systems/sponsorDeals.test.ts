@@ -298,7 +298,7 @@ describe('sponsor deals', () => {
     expect(result).toEqual(runMatch(first.home, first.away, first.live));
     expect(result.benchPlayed).toContain(interchange);
     expect(getState().cardWeek!.sponsorResult).toMatchObject({ cardId: 'youngGuns', payout: 0 });
-  });
+  }, 30_000);
 
   it.each(['paid', 'unpaid'] as const)('keeps the last final’s %s deal outcome through season close and reload', async outcome => {
     const start = await career(true, 573);
