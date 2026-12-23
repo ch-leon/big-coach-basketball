@@ -14,7 +14,8 @@ A moment in a match goes after the address as it does locally:
   nrl-sim's play-test site (https://ch-leon.github.io/nrl-sim/), and the save keys are still
   the inherited ones: the rugby league game opened from here would write over the careers
   saved there. `scripts/fork-lab-only.mjs` turns every other address into the lab's before
-  the game's code runs. Take that step out only once the fork has its own save keys (Stage 2
+  the game's code runs, and drops the query (`?labs=1` would switch on Developer settings
+  there too). Take that step out only once the fork has its own save keys (Stage 2
   of the [fork plan](plans/2026-12-basketball-fork.md)).
 - **It is public**, as the repository is. GitHub Pages needs that on the account's plan.
 - **No analytics.** The build gets no token until the fork has its own analytics project.
