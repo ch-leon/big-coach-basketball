@@ -12,6 +12,7 @@
 // sampled at each px's centre in court metres; the rest is built like the rugby stadium,
 // with art/match/iso3d.ts, whose grid units are iso tiles (TILES_PER_M to the metre). Pure.
 import { PixelBuffer, mix, noise2, shade } from '../../../../art/pixel';
+import { BRAND } from '../../../../brand';
 import { Canvas3D } from '../../../../art/match/iso3d';
 import { drawText, textWidth } from '../../../../art/match/font';
 import { HOOPS } from '../../knobs';
@@ -290,7 +291,7 @@ function paintFloor(a: ArenaMap, buf: PixelBuffer): void {
 
 /** The hoardings' panels, round and round. */
 const PANELS: readonly { text: string; bg: number; fg: number }[] = [
-  { text: 'BIG COACH', bg: 0x23263a, fg: 0xffc83d },
+  { text: BRAND.name.toUpperCase(), bg: 0x23263a, fg: 0xffc83d },
   { text: 'DEFENCE!', bg: KIT_BASE.home.jersey, fg: CHALK },
   { text: 'HOT CHIPS', bg: 0xe39a2d, fg: 0x23202e },
   { text: 'BOX OUT', bg: KIT_BASE.away.jersey, fg: CHALK },
