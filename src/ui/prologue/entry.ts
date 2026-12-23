@@ -130,7 +130,7 @@ export function showPrologueEntry(page: ProloguePage, previous: Prologue | null,
     el('div', {class:'gf-kicker', text: resume ? 'Saved game  /  ' + when : 'Free finals trial  /  Two club weeks'}),
     el('h2',{text:damaged ? 'Dog ate the team sheet' : resume ? 'Back in the sheds' : 'Win it or walk.'}),
     el('p',{class:'gf-pitch',text: damaged
-      ? 'Your Reapers save is damaged and can’t be opened. You’ll have to start again from the semi.'
+      ? 'Your Reapers save is damaged. It’s back to the semi, from scratch.'
       : resume
       ? `Welcome back, ${resume.coachName || 'Coach'}. Your spot with the Reapers is saved.`
       : 'You run the Redcliffe Reapers. Win the semi and the Grand Final’s yours to play for.'}),
