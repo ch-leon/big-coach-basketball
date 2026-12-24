@@ -113,23 +113,36 @@ function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): 
   return deals;
 }
 
-/** Two men this close in rating may change clubs: a side built for its style is no better a side. */
+/**
+ * Two men this close in rating may change clubs, and a club's trades together may add or cost
+ * its best five and its whole squad no more than this: a side built for its style is no better a side.
+ */
 const SWAP_RATING = 3;
 
 /**
  * Trades between the rivals, so each club ends up with the men who suit its style (#90). Every
- * trade is man for man at one position, near enough level in rating, and leaves the two clubs
- * better suited between them; it stops when no trade does. No dice, and the coach's own squad
+ * trade is man for man at one position, near enough level in rating, leaves the two clubs
+ * better suited between them and neither of them much better or worse; it stops when no trade does. No dice, and the coach's own squad
  * and who is left for Recruit do not change.
  */
 function tradeForStyle(slots: readonly Slot[], dealt: readonly RatedProfile[]): RatedProfile[] {
   const deals = [...dealt];
   const byPosition = new Map<Position, number[]>();
+  const squads = new Map<string, number[]>();
   slots.forEach(({ owner }, i) => {
     if (owner === 'player') return;
+    squads.set(owner, [...(squads.get(owner) ?? []), i]);
     const position = deals[i]!.profile.position;
     byPosition.set(position, [...(byPosition.get(position) ?? []), i]);
   });
+  /** The rating of a club's best five, and of all its men. */
+  const worth = (owner: string): [number, number] => {
+    const ratings = squads.get(owner)!.map((i) => deals[i]!.rating).sort((p, q) => q - p);
+    const sum = (of: readonly number[]): number => of.reduce((n, r) => n + r, 0);
+    return [sum(ratings.slice(0, LINEUP_SLOTS.length)), sum(ratings)];
+  };
+  const before = new Map([...squads.keys()].map((owner) => [owner, worth(owner)]));
+  const level = (owner: string): boolean => worth(owner).every((n, i) => Math.abs(n - before.get(owner)![i]!) <= SWAP_RATING);
   for (const places of byPosition.values()) {
     for (let traded = true; traded;) {
       traded = false;
@@ -141,6 +154,10 @@ function tradeForStyle(slots: readonly Slot[], dealt: readonly RatedProfile[]): 
           const gain = styleFit(x.owner, b.profile) + styleFit(y.owner, a.profile) - styleFit(x.owner, a.profile) - styleFit(y.owner, b.profile);
           if (gain <= 1e-6 || !x.options.includes(b) || !y.options.includes(a)) continue;
           [deals[i], deals[j]] = [b, a];
+          if (!level(x.owner) || !level(y.owner)) {
+            [deals[i], deals[j]] = [a, b];
+            continue;
+          }
           traded = true;
         }
       }

@@ -1,7 +1,7 @@
 // src/match/hoops/words/clubs.ts — the basketball league's clubs: twenty-three invented ones
 // (the coach's own makes three leagues of eight), each with a town, a nickname, a home and an
 // away kit, a stadium and a line on what they are like. How each plays is in styles.ts.
-// A proposal: the names are easy to change until Stage 2 puts them in a saved career.
+// The career's rivals are these clubs (src/data/rivalClubs.ts).
 //
 // The towns are real and the clubs are not. No club or stadium here is a real one, and no
 // nickname is a real basketball club's or a well-known team's in any code: each was looked up

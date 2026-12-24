@@ -8,16 +8,20 @@ import { scoutReport } from '../match/hoops/insight/scout';
 import { scoutLines, type ScoutLine } from '../match/hoops/view/scoutCard';
 import type { GameState, RivalClub } from '../core/state';
 import { kickoffSheet, rivalSheet, rivalStyle } from '../systems/rivalRound';
-import { seasonClubResults } from '../systems/league';
 import { facilityLevel } from '../systems/economy';
+import { ownsFixture, playedResult } from '../systems/sponsorFixture';
 import { hasStaff } from '../systems/staff';
 
 /** The Film Room level that shows how a rival plays (systems/facilityLevels.ts SCOUT_REPORT_LINES). */
 const STYLE_LEVEL = 2;
 
+/** Whether we have played `clubId` this season, in any match: a trial or a cup tie shows as much as a league one. A forfeit shows nothing. */
+const met = (state: GameState, clubId: string): boolean => (state.competitions?.instances ?? []).some((i) => i.season === state.season
+  && i.fixtures.some((f) => ownsFixture(state, f) && [f.homeId, f.awayId].includes(clubId) && f.status === 'completed' && !!f.result && playedResult(f.result)));
+
 /** Whether we know how `clubId` plays: the Film Room shows it, or we have met this season (a style lasts a season). */
 export const knowsStyle = (state: GameState, clubId: string): boolean =>
-  facilityLevel(state, 'videoRoom') >= STYLE_LEVEL || seasonClubResults(state, state.clubId).some((r) => r.opponentId === clubId);
+  facilityLevel(state, 'videoRoom') >= STYLE_LEVEL || met(state, clubId);
 
 /** "Inside · Man", or null until we know. */
 export const knownStyle = (state: GameState, club: RivalClub): string | null =>

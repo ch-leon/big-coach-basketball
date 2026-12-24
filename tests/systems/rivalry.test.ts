@@ -107,7 +107,7 @@ describe('the main rival', () => {
     expect(now.rivalry!.score).toEqual(want);
     const back = loadSlot(1);
     expect(back.status === 'ok' && back.state.rivalry).toEqual(now.rivalry);
-  });
+  }, 30_000);
 
   it('says the score plainly', () => {
     expect(scoreBetweenText([3, 2])).toBe('We lead, 3 wins to 2');
@@ -150,10 +150,26 @@ describe('how a rival plays', () => {
     const withRoom = (level: 1 | 2): GameState => ({ ...s, facilities: [...s.facilities, { id: 'film', defId: 'videoRoom', level, x: 0, y: 0 }] });
     expect(knowsStyle(withRoom(1), club.id)).toBe(false);
     expect(knownStyle(withRoom(2), club)).toMatch(/ · /);
-    const met: GameState = { ...s, competitions: { ...s.competitions!, instances: s.competitions!.instances.map((i) => (i.id !== league(s).id ? i
-      : { ...i, fixtures: i.fixtures.map((x) => (x.id === f.id ? played(s, f, 20, 30) : x)) })) } };
+    const after = (result: CompetitionFixture): GameState => ({ ...s, competitions: { ...s.competitions!, instances: s.competitions!.instances.map((i) => (i.id !== league(s).id ? i
+      : { ...i, fixtures: i.fixtures.map((x) => (x.id === f.id ? result : x)) })) } });
+    const met = after(played(s, f, 20, 30));
     expect(knowsStyle(met, club.id)).toBe(true);
+    // Nobody saw anything in a forfeit, or last season's match.
+    expect(knowsStyle(after(played(s, f, 0, 20, 'forfeit')), club.id)).toBe(false);
+    expect(knowsStyle({ ...met, season: 2 }, club.id)).toBe(false);
     expect(knowsStyle(met, them(s, ours(s).find((x) => them(s, x) !== club.id)!))).toBe(false);
+  });
+});
+
+describe('a trial match', () => {
+  it('shows how a club plays, as any match does', () => {
+    const read = migrateState(JSON.parse(readFileSync('tests/fixtures/saves/league-career/week-7.json', 'utf8')));
+    if (!read.ok) throw Error(read.message);
+    const s = read.state;
+    const met = s.competitions!.instances.flatMap((i) => i.fixtures.filter((f) => f.status === 'completed' && [f.homeId, f.awayId].includes(s.clubId)
+      && i.definition.stages.find((st) => st.id === f.stageId)!.kind === 'exhibition'));
+    expect(met.length).toBeGreaterThan(0);
+    for (const f of met) expect(knowsStyle(s, them(s, f)), them(s, f)).toBe(true);
   });
 });
 

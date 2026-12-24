@@ -103,7 +103,8 @@ A career saved before that takes the new names when it opens (`currentClubNamesP
 - **Squads.** The opening deal is as it was, then the rivals trade men of one position and nearly the
   same rating (`SWAP_RATING`) until each has the ones who suit its plans (`tradeForStyle` in
   `openingAllocation.ts`; what each plan wants is `BUILT` in `hoops/sheets.ts`). The coach's own
-  squad is not touched. Later signings lean the same way (`SUIT_WEIGHT` in
+  squad is not touched, and a club's trades together may move its best five, or its whole squad, by no
+  more than that rating in all. Later signings lean the same way (`SUIT_WEIGHT` in
   `systems/rivals.ts`), choosing between men of one position.
 - **Scouting.** How a rival plays shows once the Film Room is level 2, or once you have met this season.
   Before that the next-match card, the Plan screen and its squad page say it is not known.

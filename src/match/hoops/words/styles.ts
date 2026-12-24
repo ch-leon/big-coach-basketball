@@ -1,8 +1,8 @@
 // src/match/hoops/words/styles.ts — how each club plays and who coaches it (#90, spec
 // docs/specs/basketball-seasons.md §2). A club keeps its style all season, so a coach who has
 // met it once knows what to plan for. `behind` is what it changes to when it is losing late.
-// Data only: nothing here reaches a match until the club game deals these clubs, and `behind`
-// waits for the match to take a second plan (#93).
+// The career's rivals play it (src/data/rivalClubs.ts), except `behind`, which waits for the match
+// to take a second plan (#93).
 import type { Rotation } from '../sheets';
 import type { Plan } from '../tactics';
 

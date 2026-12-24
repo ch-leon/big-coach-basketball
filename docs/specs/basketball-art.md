@@ -223,7 +223,7 @@ panel shows every row without scrolling (`sidePanelHeight`).
 
 The scoreboard has room for 14 letters of a side's name (`nameRoom`): upright on a line of its
 own over the fouls and the score. A longer one is cut to its last word, or to its first when both
-sides end the same (`boardNames`), so Redcliffe Reapers are Reapers.
+sides end the same (`boardNames`), so Ceduna Oysters are Oysters.
 
 ## Highlights
 
