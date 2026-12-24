@@ -34,12 +34,12 @@ export const defenceNow = (p: HoopsPlayer): number => perimeterDefence(p.man.she
 /** Interior defence as his legs leave it. */
 export const interiorNow = (p: HoopsPlayer): number => interiorDefence(p.man.sheet.stats) - HOOPS.tired.defence * tiredness(p.man.legs);
 
-/** His top speed now, m/s: his Speed, less for tired legs, less again when the tank is nearly dry. */
+/** His top speed now, m/s: his Speed, less for tired legs, less again when the tank is nearly dry, and a limp if he is hurt. */
 export function speedNow(m: Man): number {
   const t = HOOPS.tired;
   const g = HOOPS.gas;
   const winded = clamp((g.lowAt - m.gas) / Math.max(1, g.lowAt), 0, 1);
-  return topSpeed(m.sheet.stats.speed) * (1 - (t.speed / 100) * tiredness(m.legs)) * (1 - (g.slow / 100) * winded);
+  return topSpeed(m.sheet.stats.speed) * (1 - (t.speed / 100) * tiredness(m.legs)) * (1 - (g.slow / 100) * winded) * (m.hurt ? HOOPS.hurt.pace : 1);
 }
 
 /** Legs back at a break between quarters (more at half-time), everybody. */

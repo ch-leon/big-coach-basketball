@@ -713,6 +713,12 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} is gone! Save him a seat and a towel!',
     'Fouled out! {player} takes the long walk!',
   ],
+  injury: [
+    '{player} is hurt. Here come the towels.',
+    '{player} has pulled up sore. That is his night.',
+    '{player} is down. The sponge is on its way.',
+    'That does not look good for {player}.',
+  ],
   'free-throws': [
     '{player} to the line. Quiet, please.',
     '{player} at the line. Nobody breathe.',

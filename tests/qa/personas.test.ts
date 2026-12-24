@@ -77,8 +77,9 @@ describe('AI personas (#534)', () => {
     // seed 7817 is the nearest that still plays all four. The 60m default field (engine revision 31)
     // left 7817 with two sit-downs again, and basketball's stronger tactics (#91) did the same to 7824;
     // 7831 was the nearest after it that plays the same season (all four, and the supporters unmoved)
-    // until a signing counted for more (#92) and the clubs got squads of their own (#90); 7836 is the next.
-    const spec = { seed: 7836, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
+    // until a signing counted for more (#92), the clubs got squads of their own (#90) and men were hurt in
+    // the match itself (#93); 7847 is the next.
+    const spec = { seed: 7847, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const,
       buildings: [{ defId: 'sponsorBoard' as const, level: 1 as const }] };
     const loop = await runLeaguePersona(spec);

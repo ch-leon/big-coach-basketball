@@ -29,6 +29,8 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[], dun
       return e.detail === 'charge' ? null : { text: `FOUL ${who}`, player: p.id, big: false };
     case 'foul-out':
       return { text: `FOULED OUT! ${who}`, player: p.id, big: true };
+    case 'injury':
+      return { text: `HURT: ${who}`, player: p.id, big: false };
     case 'substitution':
       return { text: `ON: ${who}`, player: p.id, big: false };
     case 'free-throws':

@@ -10,6 +10,7 @@ import { ballPlace } from './ball';
 import { moveBodies } from './positions';
 import { makeMen, makePlayers, type HoopsState, type Man } from './state';
 import { stepFatigue } from './fatigue';
+import { drawInjuries, stepInjuries, stopsForHurt } from './injuries';
 import { fouledOut, inTrouble, stepSubs } from './rotation';
 import type { HoopsTeamSheet } from './sheets';
 import type { ClockView, HoopsSnapshot, ManView } from './snapshot';
@@ -47,6 +48,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       clock: makeClocks(),
       swap: null,
       plan: { home: { offence: home.offence, defence: home.defence }, away: { offence: away.offence, defence: away.defence } },
+      rotation: { home: home.rotation, away: away.rotation },
       play: null,
       asked: { home: null, away: null },
       shownPlays: { home: {}, away: {} },
@@ -65,6 +67,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       fast: false,
       caught: null,
     };
+    drawInjuries(men, seed);
     startTip(this.state);
   }
 
@@ -89,11 +92,12 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     // A shot already in the air plays out; the shot's phase ends the quarter when it comes down.
     if (buzzer === 'quarter' && st.ball.kind !== 'shot') endQuarter(st);
     else if (buzzer === 'shot') this.shotClockOut();
-    else this.stepPhase(this.ballAt());
+    else if (!stopsForHurt(st)) this.stepPhase(this.ballAt());
     judgePlay(st);
     stepSubs(st);
     moveBodies(st);
     stepFatigue(st);
+    stepInjuries(st);
   }
 
   /** Still in the offence's hands (or loose, or between them) when the shot clock runs out. */
@@ -150,6 +154,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       fouls: m.fouls,
       trouble: inTrouble(m.fouls, quarter, quarters),
       out: fouledOut(m),
+      hurt: m.hurt,
       legs: m.legs,
       gas: m.gas,
       played: m.played * TICK_S,

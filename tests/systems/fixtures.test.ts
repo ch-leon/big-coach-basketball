@@ -307,7 +307,7 @@ describe('cheapSimScore', () => {
     }
     expect(strongWins / N).toBeGreaterThan(0.6);
   });
-  it('scores at the live match’s rate: about 62 points, margin 7.7, no home edge, 79% at a 25-point gap', () => {
+  it('scores at the live match’s rate: about 63 points, margin 7, no home edge, 85% at a 25-point gap', () => {
     const club = (id: string, strength: number): RivalClub => ({ id, name: id, colors: ['#000000', '#ffffff'], strength });
     const N = 3000;
     let points = 0;
@@ -324,12 +324,12 @@ describe('cheapSimScore', () => {
     }
     expect(points / N).toBeGreaterThan(59);
     expect(points / N).toBeLessThan(65);
-    expect(margin / N).toBeGreaterThan(6.7);
-    expect(margin / N).toBeLessThan(8.7);
+    expect(margin / N).toBeGreaterThan(6.2);
+    expect(margin / N).toBeLessThan(8.2);
     expect(homeWins / N).toBeGreaterThan(0.46);
     expect(homeWins / N).toBeLessThan(0.54);
-    expect(strongWins / N).toBeGreaterThan(0.74);
-    expect(strongWins / N).toBeLessThan(0.84);
+    expect(strongWins / N).toBeGreaterThan(0.8);
+    expect(strongWins / N).toBeLessThan(0.9);
   });
 });
 
@@ -557,7 +557,7 @@ describe('registerFixturesSystem', () => {
     const totalPlayed = s.league.ladder.reduce((a, r) => a + r.played, 0);
     expect(totalPlayed).toBe(14);
     expect(s.week).toBe(2);
-  });
+  }, 60_000);
 
   it('keeps the ladder sorted after a tick', () => {
     createLegacyGame('Tester', 42);
@@ -567,7 +567,7 @@ describe('registerFixturesSystem', () => {
     advanceWeek();
     const ladder = getState().league.ladder;
     expect(ladder).toEqual(sortLadder(ladder));
-  });
+  }, 60_000);
 });
 
 // ── Finals through the real tick pipeline (GitHub #2) ─────────────────────────

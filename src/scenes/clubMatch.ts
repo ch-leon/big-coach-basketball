@@ -94,7 +94,7 @@ export class ClubMatchScene extends HoopsScene {
     this.skipping = false;
     this.panel = this.scout = null;
     this.parts = [];
-    this.sides = hoopsSides(home, away, live.difficultyEdge);
+    this.sides = hoopsSides(home, away, live.difficultyEdge, live.injuryRate);
     this.runner = new Runner<HoopsSnapshot>(clubFactory(this.sides, this.plans), live.seed);
     const kits = matchKits(home, away);
     dressSides({ home: kits.home, away: kits.away });
@@ -224,7 +224,7 @@ export class ClubMatchScene extends HoopsScene {
     this.panel = null;
     setMatchBack(null);
     const { fixture, home, away, live } = this.match;
-    const result = clubResult(home, away, this.sides, { seed: live.seed, ...(live.injuryRate === undefined ? {} : { injuryRate: live.injuryRate }) }, this.runner.history, this.runner.cur);
+    const result = clubResult(home, away, this.sides, { seed: live.seed }, this.runner.history, this.runner.cur);
     bus.emit('match:finished', { fixture, result, ...(skipped ? { skipped: true } : {}) });
   }
 

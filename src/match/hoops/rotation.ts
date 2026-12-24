@@ -1,6 +1,6 @@
 // src/match/hoops/rotation.ts — who is on the floor (spec §6.3): Tight, Standard and Deep are
 // how long a starter plays before a planned rest (longer with more Stamina) and how long he
-// rests. On top of the plan a man comes off for tired legs or foul trouble, a blowout is finished by the bench, and
+// rests. On top of the plan a man comes off hurt, for tired legs or foul trouble, a blowout is finished by the bench, and
 // the starters are back for a close finish. It decides on a whistle, from the state alone:
 // no rolls. The man coming off runs to the scorer's table, the new man takes his place
 // there and runs on; play waits for them.
@@ -26,6 +26,9 @@ const stintOf = (m: Man, stint: number): number => ticks(stint * (1 + HOOPS.rota
 
 export const fouledOut = (m: { fouls: number }): boolean => m.fouls >= HOOPS.foul.out;
 
+/** He cannot play on: hurt, or fouled out. */
+const done = (m: Man): boolean => m.hurt || fouledOut(m);
+
 /** Too many fouls for now: two in the first half until the break, one short of out until the last quarter. */
 export function inTrouble(fouls: number, quarter: number, quarters: number): boolean {
   if (quarter <= quarters / 2 && fouls >= HOOPS.rotation.halfFouls) return true;
@@ -39,7 +42,7 @@ export function blowout(st: HoopsState, w: When): boolean {
 }
 
 const isStarter = (m: Man): boolean => m.place < 5;
-const sits = (st: HoopsState, m: Man, w: When): boolean => fouledOut(m) || inTrouble(m.fouls, w.quarter, st.clock.quarters);
+const sits = (st: HoopsState, m: Man, w: When): boolean => done(m) || inTrouble(m.fouls, w.quarter, st.clock.quarters);
 
 /** The best man on `bench` for `slot`: his own position first, then the nearest one, then the better player. */
 function pickFor(slot: number, bench: readonly Man[]): Man | undefined {
@@ -56,9 +59,9 @@ interface Change {
 /** The changes `side` wants now. `keep` stays on whatever happens (he is going to the line). */
 export function wanted(st: HoopsState, side: Side, w: When, keep: number | null = null): Change[] {
   const r = HOOPS.rotation;
-  const plan = planOf(st.teams[side].rotation);
+  const plan = planOf(st.rotation[side]);
   const on = sideOf(st, side);
-  const bench = st.men.filter((m) => m.side === side && !on.some((p) => p.man === m) && !fouledOut(m));
+  const bench = st.men.filter((m) => m.side === side && !on.some((p) => p.man === m) && !done(m));
   const out: Change[] = [];
   const change = (p: HoopsPlayer, m: Man | undefined, reason: SubReason): boolean => {
     if (!m) return false;
@@ -74,7 +77,7 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
   for (const p of order) {
     const m = p.man;
     const able = bench.filter((b) => !sits(st, b, w));
-    if (fouledOut(m)) change(p, pickFor(p.slot, able.length ? able : bench), 'fouled-out');
+    if (done(m)) change(p, pickFor(p.slot, able.length ? able : bench), m.hurt ? 'hurt' : 'fouled-out');
     else if (sits(st, m, w)) change(p, pickFor(p.slot, able.filter((b) => b.legs >= r.off)), 'foul-trouble');
   }
   // The plan makes a few changes at a time, rests and returns together; a close finish brings everyone back.
@@ -135,4 +138,4 @@ export function stepSubs(st: HoopsState): void {
   });
 }
 
-const SUB_WORDS: Readonly<Record<SubReason, string>> = { 'fouled-out': ' (fouled out)', 'foul-trouble': ' (foul trouble)', legs: ' (tired legs)', rotation: '', blowout: '' };
+const SUB_WORDS: Readonly<Record<SubReason, string>> = { hurt: ' (hurt)', 'fouled-out': ' (fouled out)', 'foul-trouble': ' (foul trouble)', legs: ' (tired legs)', rotation: '', blowout: '' };

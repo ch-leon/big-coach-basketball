@@ -28,6 +28,15 @@ export interface HoopsPlayerSheet {
   stats: HoopsStats;
   /** The legs he starts with, 0 to 100 (the week's fatigue, §9). Left out, fresh. */
   legs?: number;
+  /** His chance of being hurt if he plays the whole match, 0 to 1 (§13). Left out, none. */
+  injury?: number;
+}
+
+/** What a side changes at a break (§6.3); what is left out stays as it is. */
+export interface PlanChange {
+  offence?: Offence;
+  defence?: Defence;
+  rotation?: Rotation;
 }
 
 /** How much the bench plays (§6.3). */
@@ -46,6 +55,10 @@ export interface HoopsTeamSheet {
   /** What they run (§6), at the tip. */
   offence: Offence;
   defence: Defence;
+  /** What it changes to at each break in turn, the first after the first quarter. */
+  breaks?: readonly (PlanChange | null)[];
+  /** What it changes to instead at a break it reaches this many points behind, or more. */
+  behind?: PlanChange & { by: number };
   /** The set plays they take into the match (§7), up to `MOST_PLAYS`. Left out, they run none. */
   plays?: readonly PlayId[];
 }

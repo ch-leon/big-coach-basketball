@@ -474,8 +474,7 @@ most two planned changes on one whistle. A blowout is 13 or more with a minute l
 finish it; in any closer last minute the starters come back. One foul short of out, a player plays it
 safe: he fouls a shot, a drive or on a reach 40% less often. The man coming off runs to the scorer's table, the new man takes his
 place there, and play waits for him. No change uses a dice roll. If a side ever has fewer than
-five men who have not fouled out, a man who has plays on. The coach's own changes at a break
-come with M7.
+five men who have not fouled out, a man who has plays on.
 
 ## 7. Set plays
 
@@ -753,10 +752,29 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
 - **Experience:** from points, assists, rebounds and player of the match.
 - **Deterministic:** a match is its seed, sheets, calls and plans.
-- **The quick score model**, for rival fixtures nobody watches: each side scores
-  `30 + 0.35 × (its strength − the other's)`, plus or minus up to 9, scaled by quarter
-  length. A tie is broken by one-minute periods of up to 4 points each until someone
-  leads. M7 fits the 30, the 0.35 and the 9 to the live sim's mean and spread.
+- **Injuries, as built** ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)). A man's sheet may carry
+  `injury`, his chance of being hurt if he plays the whole match; what he really runs is that times his share of it.
+  It is settled before the tip from its own stream of rolls, so with no chance set every seed plays as it did, and one
+  man's luck never moves another's. Hurt, he limps (`hurt.pace`) until his side or the other has the ball under control
+  with nothing on. Then play stops, he is replaced, and he does not come back. With nobody left to send on, he stays.
+  The result names each man and the quarter. The club sets the chance from his injury risk (2.2% for a risk of 20,
+  more if he is injury prone, times the difficulty's rate) and rolls the weeks he misses.
+- **Changes of plan, as built.** A sheet may carry `breaks`, what it changes to at each break in turn, and `behind`, what
+  it changes to instead at a break it reaches `by` points down or more. A change names an offence, a defence, a
+  rotation or any of them; what it leaves out stays. The changes are part of the sheet, so a replay is the same match.
+- **The quick score model**, for rival fixtures nobody watches (`CHEAP` in `src/systems/fixtures.ts`): each side scores
+  `21.5 + 0.19 × (its strength − the other's)` plus a whole number from 0 to 20. The side ahead before rounding wins a level
+  score by 3. Fitted to the match with `npm run quick-fit`, 1,000 matches a gap, the two sides around strength 60:
+
+  | Stronger by | Match: wins, margin | Quick score: wins, margin |
+  |---|---|---|
+  | 0 | 47%, -0.4 | 50%, 0.0 |
+  | 10 | 67%, 3.2 | 65%, 3.1 |
+  | 20 | 80%, 7.2 | 79%, 7.1 |
+  | 30 | 91%, 10.9 | 90%, 11.0 |
+
+  Both sides together score 63 in each, and a margin strays about 9 from its average in each. The match's own figures are good to
+  ±1.5 wins in 100 and ±0.3 points.
 
 ## 14. Code
 
