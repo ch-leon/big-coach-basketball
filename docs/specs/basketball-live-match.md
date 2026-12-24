@@ -476,6 +476,17 @@ safe: he fouls a shot, a drive or on a reach 40% less often. The man coming off 
 place there, and play waits for him. No change uses a dice roll. If a side ever has fewer than
 five men who have not fouled out, a man who has plays on.
 
+**A minutes plan, as built** ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)). A sheet may carry `minutes`,
+seconds for each of its ten men: a starter and the man behind him share the match between them. It takes the place of
+the preset. At a whistle a place changes hands when the bench man is far enough behind his share so far, or ahead; the
+starter begins the match and finishes it. Tired legs, foul trouble, fouling out, an injury and a blowout still come first. A rotation the
+coach names at a break ends the plan. With no minutes set every seed plays as it did. Overtime belongs to the starters.
+
+Measured over 400 even matches (`balance/minutes.json`), a man who does not foul out or get hurt averages within 26 seconds of
+his minutes when the starter is asked for 2:00 to 7:00. Past that the rules above decide: a man asked for all 8:00
+plays about 6:50, because his legs, his fouls and settled games take him off, and a starter asked for 0:30 plays about 1:55,
+because he starts, he finishes, and the man behind him tires.
+
 ## 7. Set plays
 
 Bought and taken as now: up to three into a match, from the attack coach.
@@ -756,7 +767,8 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
   `injury`, his chance of being hurt if he plays the whole match; what he really runs is that times his share of it.
   It is settled before the tip from its own stream of rolls, so with no chance set every seed plays as it did, and one
   man's luck never moves another's. Hurt, he limps (`hurt.pace`) until his side or the other has the ball under control
-  with nothing on. Then play stops, he is replaced, and he does not come back. With nobody left to send on, he stays.
+  with nothing on. Then play stops, he is replaced, and he does not come back.
+  The side with the ball puts it in from the side as after a foul, with at least the after-foul time on the shot clock. With nobody left to send on, he stays.
   The result names each man and the quarter. The club sets the chance from his injury risk (2.2% for a risk of 20,
   more if he is injury prone, times the difficulty's rate) and rolls the weeks he misses.
 - **Changes of plan, as built.** A sheet may carry `breaks`, what it changes to at each break in turn, and `behind`, what

@@ -1,7 +1,7 @@
 // src/match/club/quickFit.ts — checks the quick score rival fixtures get (systems/fixtures.ts
 // `cheapSimScore`) against the match itself: the same pairs of clubs, played both ways, by how much
-// stronger one is. `npm run quick-fit -- --matches 500 --shard 0/4` prints the table; docs/specs/
-// basketball-tuning.md keeps the last one.
+// stronger one is. `npm run quick-fit -- --matches 500 --jobs 4` prints the table; docs/specs/
+// basketball-live-match.md §13 keeps the last one.
 import type { RivalClub } from '../../core/state';
 import { cheapSimScore } from '../../systems/fixtures';
 import { makeRng } from '../../utils/rng';
