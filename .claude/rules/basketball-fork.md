@@ -60,7 +60,7 @@ rugby league game; nothing runs them.
 - **Then check.** Right after merging, run `gh issue view N --json state` for each one. If it is
   still open, close it with a comment that links the PR. Do this too when an issue was finished
   by a PR that did not name it. The work is not done until its issue is closed.
-- **New issues go to the backlog.** Filing what you find is welcome. Give it the `needs triage`
+- **New issues go to the backlog.** Filing what you find is welcome. Give it the `triage`
   label and no milestone, and leave it out of the build order. Only the owner's say-so takes the
   label off and gives it a place. Do not build an issue that still has it, unless it stops `main`
   from working or blocks the issue you are on; say so on the issue. An issue the owner asked for

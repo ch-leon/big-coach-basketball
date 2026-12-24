@@ -19,7 +19,7 @@ full version; `CLAUDE.md` only points here.
    unresolved decisions and external requirements. Mark unknowns explicitly.
    Say "none found" only after checking. Link blocking issues in GitHub when possible.
    Recheck before building, including issues Leon opened directly.
-   An issue you file from something you noticed gets the `needs triage` label, no
+   An issue you file from something you noticed gets the `triage` label, no
    milestone and no place in the build order until Leon has triaged it. Do not build it before then
    ([rules and exceptions](.claude/rules/basketball-fork.md#issues-pull-requests-and-ci)).
 2. **Build.** Use Codex, Claude Code or Cursor according to availability.
