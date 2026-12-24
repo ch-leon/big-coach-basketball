@@ -1009,7 +1009,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       ground.value = DEFAULT_GROUND_NAME;
       ground.setAttribute('data-nrl-groundname', '');
       ground.setAttribute('aria-label', 'Ground name');
-      names.appendChild(field('Ground', named(ground, GROUND_MAX, 'data-nrl-groundname-why')));
+      names.appendChild(field('Home court', named(ground, GROUND_MAX, 'data-nrl-groundname-why')));
       details.appendChild(names);
       const colours = mk('div', 'nrl-title-colours');
       details.appendChild(colours);

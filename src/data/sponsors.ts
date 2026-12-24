@@ -3,7 +3,7 @@
 // only: who they are, what unlocks them, what a sit-down costs, what they pay and
 // what they give. The rules that read it live in systems/sponsors.ts. The ids are
 // saved (#1017) and Stage 4 reads them, so they never change. Playtest defaults:
-// #547 owns tuning. Not Card Week's sponsor deals (systems/sponsorDeals.ts).
+// #547 owns tuning.
 import type { SupporterMilestoneId } from './supporters';
 import type { DrillId } from './drills';
 import type { GearId } from './gear';

@@ -468,7 +468,7 @@ export interface GameState {
   /** Dormant, opt-in competition metadata (#570); absent keeps the legacy path. */
   competitions?: CompetitionCareerState;
   /**
-   * liveRivals: rival-v-rival matches on the live sim (N9.2); off when absent.
+   * liveRivals: rival-v-rival matches on the live sim (N9.2); on unless false.
    * playbackSpeed: a legacy setting used to resume a match saved before its progress record stored speed.
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
    * hintsSeen: the screens whose first-visit hint has shown (#370). Absent: no hints (a save
@@ -502,7 +502,7 @@ export interface GameState {
   /** Frozen competition reward promises and their settlement evidence. */
   competitionRewards: CompetitionRewardRecord[];
   finance: SeasonFinance[];
-  /** The coach's nine, bench and rotation (#69); old saves get today's auto pick. */
+  /** The coach's five, bench and rotation (#69). */
   lineup: Lineup;
   /** What the squad trains hardest (N11): one stat, or Balanced (every stat as it always trained). */
   training: { focus: TrainingFocus };

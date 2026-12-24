@@ -300,11 +300,12 @@ export function registerPlayerMatchSystem(): void {
       const context = calendarFixtureContext(state, fixture)!;
       const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
       const rival = state.league.clubs.find(c => c.id === rivalId)!;
-      if (fitSquadCount(rival.squad ?? []) < context.instance.definition.lineup.minSquad) {
+      // A rival with an injury or two plays on with a shorter bench. Only one that cannot fill the court forfeits.
+      if (fitSquadCount(rival.squad ?? []) < context.instance.definition.lineup.onField) {
         const score = forfeitResult(fixture, rivalId);
         const next = finaliseCalendarFixture(state, fixture, score, true);
         commitMatchState(next);
-        bus.emit('ui:notify', { text: `${rival.name} cannot field a legal squad. The fixture is a walkover; no match XP or income is awarded.`, kind: 'info' });
+        bus.emit('ui:notify', { text: `${rival.name} cannot field five fit players. The fixture is a walkover; no match XP or income is awarded.`, kind: 'info' });
         return;
       }
     }

@@ -1,6 +1,6 @@
 // src/ui/boardGoals.ts — "The board wants" (#1379, docs/specs/club-dock.md rule 3): every
-// board objective with how it stands and, on a tap, its detail; then board patience, Card
-// Week strikes and, in Roguelite, the academy goal. One block, two homes: the top of
+// board objective with how it stands and, on a tap, its detail; then board
+// patience. One block, two homes: the top of
 // SEASON ▸ Ladder (open from round 1) and CLUB ▸ Staff & Board's Board segment. Also the
 // Staff & Board tile's status line, which names the worst goal.
 // Each goal's state is objectiveRisk's, the read boardChip takes its worst from, and its
@@ -158,7 +158,7 @@ function goalRow(goal: BoardGoal, home: BoardWantsHome): HTMLElement {
   return el('div', { class: 'nrl-board-goal', attrs: { 'data-board-goal': o.kind, 'data-objective': o.kind, 'data-status': goal.state } }, row, detail);
 }
 
-/** Board patience as pips (SuperCOOKED 52), red at two or less; Card Week's strikes beside it. */
+/** Board patience as pips (SuperCOOKED 52), red at two or less. */
 function patienceRow(state: GameState): HTMLElement {
   const p = state.boardPatience;
   const pips = Array.from({ length: BOARD.MAX_PATIENCE }, (_, i) => el('i', { class: i < p ? 'nrl-board-pip-on' : '' }));
@@ -168,12 +168,9 @@ function patienceRow(state: GameState): HTMLElement {
     el('span', { class: 'nrl-num', text: `${p}/${BOARD.MAX_PATIENCE}` }));
 }
 
-
-
-
 /**
  * "The board wants" (club-dock.md rule 3): each objective with its state, its detail on a tap,
- * then patience, Card Week strikes and the Roguelite academy goal. On the ladder it links to
+ * then patience. On the ladder it links to
  * Staff & Board once that is open. Null once sacked.
  */
 export function boardWantsBlock(state: GameState, home: BoardWantsHome, runway: number | null = runwayWeeks(state)): HTMLElement | null {

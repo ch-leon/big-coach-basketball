@@ -8,7 +8,7 @@ export const OPENING_CATALOGUE_VERSION = 1;
 export const CAPTAIN_ID = 'v1-captain-mick-barrow';
 
 export type OpeningCohort = 'local' | 'championship' | 'premier' | 'market' | 'captain' | 'standout'
-  | 'academy' | 'preset' | 'later' | 'emergency' | 'card-week';
+  | 'academy' | 'preset' | 'later' | 'emergency';
 export interface CanonicalPlayer {
   readonly id: string;
   readonly name: string;
@@ -34,7 +34,7 @@ export const OPENING_CLUB_NAMES: Readonly<Partial<Record<string, string>>> = {
 };
 
 const statKeys: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
-const cohorts: readonly OpeningCohort[] = ['local', 'championship', 'premier', 'market', 'captain', 'standout', 'academy', 'preset', 'later', 'emergency', 'card-week'];
+const cohorts: readonly OpeningCohort[] = ['local', 'championship', 'premier', 'market', 'captain', 'standout', 'academy', 'preset', 'later', 'emergency'];
 const wholeBetween = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;
 
 export function validatePlayerCatalogue(players: readonly CanonicalPlayer[]): string[] {

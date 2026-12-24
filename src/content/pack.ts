@@ -59,7 +59,7 @@ export interface StadiumSigns {
 export interface Vocabulary {
   /** The `hoopsIQ` stat's label: "Hoops IQ". Mid-sentence it is lowered by inlineIqStat(). */
   iqStat: string;
-  /** The sport in a word, as a fan says it: "footy". */
+  /** The sport in a word, as a fan says it: "hoops". */
   sport: string;
   stadiumSigns: StadiumSigns;
 }

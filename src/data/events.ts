@@ -126,14 +126,13 @@ export interface EventCardDef {
   /**
    * Stage 2 (#988): the coach books this as an outreach day instead, so a club loop
    * career never draws it. The card and its id stay, so one already waiting in a save
-   * is answered as written, and Card Week careers draw it as before.
+   * is answered as written.
    */
   bookedAsOutreach?: OutreachDayId;
   /**
    * Stage 3b (#1024): the coach signs this business as a named sponsor instead, so a
    * club loop career never draws it. The card and its id stay, so one already waiting
-   * in a save is answered as written, a payment already running finishes its weeks,
-   * and Card Week careers draw it as before.
+   * in a save is answered as written, and a payment already running finishes its weeks.
    */
   signedAsSponsor?: SponsorId;
 }

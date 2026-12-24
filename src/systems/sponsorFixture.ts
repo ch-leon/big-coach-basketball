@@ -1,5 +1,5 @@
-// src/systems/sponsorFixture.ts — the three fixture checks Card Week's sponsor deals
-// (sponsorDeals.ts) and the club loop's league-wins quest (sponsorQuests.ts) share: is it
+// src/systems/sponsorFixture.ts — the three fixture checks behind the club loop's
+// league-wins quest (sponsorQuests.ts): is it
 // our fixture, is it a league or finals match of our own league, and was it played,
 // not forfeited. Pure.
 import type { GameState } from '../core/state';

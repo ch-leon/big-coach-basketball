@@ -8,7 +8,7 @@ import { createCeilings } from '../../systems/potential';
 import { makeRng } from '../../utils/rng';
 import { intakeNamesV1 } from './intakeNames.v1';
 
-export type SpecialRecruitSource = 'emergency' | 'card-week-offer' | 'card-week-replacement';
+export type SpecialRecruitSource = 'emergency';
 type FixedSpecialRecruit = Player & { catalogueId: string };
 
 const PRECISION = 1_000_000;

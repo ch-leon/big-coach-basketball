@@ -4,7 +4,7 @@
 // nothing the match engine reads. Preview and confirm share previewSitDown, so a
 // confirmed sit-down applies exactly what was previewed; taking a sign down (#1062)
 // works the same way with previewSignDown. sponsorCommit.ts saves both through the
-// active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
+// active slot.
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState } from '../core/state';
 import { getState, hasCareer } from '../core/stateStore';
@@ -438,7 +438,7 @@ export function applySitDown(state: GameState, preview: SitDownPreview): GameSta
  * sit-down: what The Long Lunch does when the player returns (#1002). It signs the
  * sponsor if it finishes the bar and a sign space is free; with no space the bar
  * stops one step short and waits. Steps past the end of the bar are lost. A signed
- * sponsor, a Card Week career and a step count below one change nothing.
+ * sponsor, a career without the club loop and a step count below one change nothing.
  */
 export function addSponsorSteps(state: GameState, id: SponsorId, steps: number): GameState {
   if (!clubLoopOn(state) || sponsorSigned(state, id) || !(steps >= 1)) return state;
@@ -506,8 +506,8 @@ export function sameSignDownPreview(a: SignDownPreview, b: SignDownPreview): boo
 
 /**
  * Take a signed sponsor's sign down: out of the signing order (the rest keep theirs)
- * and its bar back to 0. Nothing else moves. An unsigned sponsor or a Card Week
- * career changes nothing.
+ * and its bar back to 0. Nothing else moves. An unsigned sponsor or a career
+ * without the club loop changes nothing.
  */
 export function dropSponsor(state: GameState, id: SponsorId): GameState {
   if (!clubLoopOn(state) || !sponsorSigned(state, id)) return state;

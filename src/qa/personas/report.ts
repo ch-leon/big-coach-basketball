@@ -264,7 +264,7 @@ export function personaReport(runs: readonly SoakResult[], comparison: ReturnTyp
     'The diary splits XP into training and match. That split is an estimate rebuilt from the sheets and the weekly formula. It can fall short of XP gained when an event or a facility built the same week adds XP the estimate does not see. XP gained is the observed change.',
     '',
     table(['Persona / difficulty / pack', 'Runs', 'Regular wins / games', 'Final wins / games', 'Finals share (completed seasons)', 'Premierships', 'Mean ladder', 'Broke rate', 'End-season cash', 'Min cash'], summary.map(s => [s.key, s.runs, `${pct(s.regularWinRate)} / ${s.regularGames}`, `${pct(s.finalsWinRate)} / ${s.finalsGames}`, `${pct(s.finalsShare)} / ${s.completedSeasons}`, s.premierships, fmt(s.meanLadder, 1), pct(s.brokeRate), fmt(s.endSeasonMoney, 0), fmt(s.minMoney, 0)])), '',
-    '## Baseline warnings', '', `Compared ${comparison.compared} matching endpoints. Baseline differences are warnings only. A different field length or half length does not match the checked baseline.`, '',
+    '## Baseline warnings', '', `Compared ${comparison.compared} matching endpoints. Baseline differences are warnings only. A different match length does not match the checked baseline.`, '',
     ...(comparison.warnings.length ? comparison.warnings.map(w => `- ${w}`) : ['No baseline regressions.']), '',
     '## Progression, finance and health', '',
   ];

@@ -50,23 +50,6 @@
   .nrl-event-card:has([data-mini-offer]) .nrl-event-choices { grid-row: 1; }
   .nrl-event-card:has([data-mini-offer]) { padding-right: 42px; }
 }
-@media (max-height: 420px) {
-  /* The tray belongs on the grounds. Let the mission and its linked
-     sheets use that space above the dock on a short Card Week screen. */
-  #ui-root:has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison]) .nrl-card-tray { display: none; }
-  /* The normal lane below the sheet would use the entire Mission log
-     on a small phone. Card Week has room beside its cash balance. */
-  #ui-root:has([data-card-career]):has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison])
-    .nrl-toast-lane[data-lane="dock"]:has(> .nrl-toast-long:first-child) {
-    top: calc(var(--nrl-safe-t) + 1px); bottom: auto; right: calc(12px + var(--nrl-safe-r)); margin-left: auto;
-  }
-  #ui-root:has([data-card-career]):has(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region [data-mini-comparison])
-    .nrl-toast-lane[data-lane="dock"] > .nrl-toast-long:first-child { padding-block: 4px; }
-  #ui-root:has([data-card-career]):has(.nrl-toast-lane[data-lane="dock"] > .nrl-toast-long:first-child)
-    :is(.nrl-mini-detail,[data-mini-edit],[data-missions-screen],.nrl-screen-region:has([data-mini-comparison])) {
-    --nrl-toast-lift: 0px; top: calc(max(34px, var(--nrl-hud-h)) + var(--nrl-safe-t));
-  }
-}
 @media (max-width: 620px) and (max-height: 360px) {
   /* While picking a replacement, keep the pitch and Swap list in the viewport.
      Closing the picker brings all the normal Squad controls back. */

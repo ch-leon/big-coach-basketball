@@ -154,7 +154,7 @@ function startingSquad(profile: RegionalCareerProfile, seed: number, difficulty:
   const starting = profile.startingSquad;
   const firstGrade = starting.firstGrade + difficultyMultipliers(difficulty).startRating;
   const depth = firstGrade - starting.depthGap;
-  // The nine who start first (a star, then one first-grade man for each place in the nine),
+  // The five who start first (a star, then one first-grade man for each place in the five),
   // then depth: one of each position, then spares. A small squad is just the front of this list.
   const plan: { target?: number; position?: Position }[] = [
     ...Array.from({ length: starting.heroes }, () => ({})),

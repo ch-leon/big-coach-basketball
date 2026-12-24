@@ -74,7 +74,7 @@ export const AU_PACK: ContentPack = {
   ],
 
   // Fictional name pools (BAK-166; #398). Invented surnames only: Anglo-Australian,
-  // Pacific- and Māori-sounding, and footy-flavoured ones for fun. None is a
+  // Pacific- and Māori-sounding, and sport-flavoured ones for fun. None is a
   // current NRL or NRLW player's surname, a pun or a clip of one, or a well-known
   // sporting name, past or from another code (tests/content/names.test.ts holds
   // the block list; replace a name in its place, so no other name moves). Order

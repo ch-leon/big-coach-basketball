@@ -1,6 +1,6 @@
 // src/ui/screens/sponsors.ts — Office ▸ Sponsors (#1023, docs/specs/club-loop-stage-3b-sponsors.md;
-// the card look is #1104, docs/specs/ui-cards.md §6). Club loop careers only (League, Card Week
-// off). The board and bank sit beside the catalogue of sponsor cards. The selected sponsor's
+// the card look is #1104, docs/specs/ui-cards.md §6). Club loop careers only (League).
+// The board and bank sit beside the catalogue of sponsor cards. The selected sponsor's
 // action opens the existing commit preview; Take sign down stands in for a signed sponsor (#1062).
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';

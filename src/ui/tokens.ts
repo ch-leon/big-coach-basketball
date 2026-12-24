@@ -39,7 +39,7 @@ export const COLOR_TOKENS = {
 
 export type ColorToken = keyof typeof COLOR_TOKENS;
 
-// Card Week choreography (ui-cards §8). Used by the Web Animations API.
+// How a player card moves (ui-cards §8). Used by the Web Animations API.
 export const CARD_MOTION = {
   dealGap: 120, deal: 320, flip: 260, goldWait: 400, goldFlash: 180,
   lift: 120, take: 420, slotRing: 300, play: 380, burst: 400, effect: 500,

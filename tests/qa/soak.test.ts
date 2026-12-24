@@ -326,10 +326,11 @@ describe('soak columns (N12.1)', () => {
   }, 60_000);
 
   it('a tapped week plays the player\'s match as fast-forward plays it, the rival\'s AI coach included', () => {
-    // Without the live-rivals setting both weeks play the rival round on the cheap sim: the same week.
+    // With live rivals off both weeks play the rival round on the cheap sim: the same week.
     const playerResult = (tapped: boolean, difficulty?: 'easy' | 'hard'): Fixture['result'] => {
       createNewGame('Tapped', 5, difficulty ? { difficulty } : undefined);
       initLeague(getState());
+      setState({ settings: { ...getState().settings, liveRivals: false } });
       registerAllSystems();
       if (tapped) advanceWeekAsTapped(); else withFastForward(advanceWeek);
       expect(weekHeld()).toBe(false);

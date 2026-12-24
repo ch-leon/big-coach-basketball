@@ -111,7 +111,7 @@ export interface PlayerPageModel {
   unspent?: number;
   /** The season his deal ends, when he has a signed one. */
   endSeason?: number | null;
-  /** `match`: what it does to his stats in a match, for your own players (never in Card Week, which plays without it). */
+  /** `match`: what it does to his stats in a match, for your own players. */
   morale: { value: number; word: string; reasons: string[]; match: string | null };
   /** "Fit" or "Out 3 weeks". */
   fitness: string;
@@ -119,7 +119,7 @@ export interface PlayerPageModel {
   fitnessPct: number;
   /** The number he wears this week (squad only, {@link squadNumbers}), or null. */
   number: number | null;
-  /** His jobs in the nine (squad only, N11): null for anyone else. */
+  /** His jobs in the side (squad only, N11): null for anyone else. */
   roles: { starter: boolean; captain: boolean } | null;
   injured: boolean;
   /** "low", "moderate" or "high". */
@@ -267,8 +267,8 @@ export function fitnessPct(p: Pick<Player, 'injuredWeeks' | 'injuryRisk'>): numb
 }
 
 /**
- * The number each man wears this week, by id: 1–9 the nine by slot
- * (LINEUP_SLOTS order), 10–13 the bench, as the side runs out (injured men
+ * The number each man wears this week, by id: 1–5 the starters by slot
+ * (LINEUP_SLOTS order), 6–10 the bench, as the side runs out (injured men
  * covered). Men not in the side have none. Pure.
  */
 export function squadNumbers(state: GameState): Map<string, number> {

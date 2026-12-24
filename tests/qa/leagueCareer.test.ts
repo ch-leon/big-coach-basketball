@@ -9,7 +9,10 @@ import { careerPath } from '../../src/systems/careerPath';
 
 describe('production League career QA', () => {
   it.each(['au'] as const)('%s plays and reloads real years one and two before entering year three', async pack => {
-    const result = await runLeagueCareerQA({ pack, seed: 573, seasons: 2 });
+    let forfeits = 0;
+    const result = await runLeagueCareerQA({ pack, seed: 573, seasons: 2, snapshot: (_name, s) => {
+      forfeits += s.competitions!.instances.flatMap(i => i.fixtures).filter(f => f.result?.decider === 'forfeit').length;
+    } });
     expect(result.problems).toEqual([]);
     expect(result.namespace).toBeNull();
     expect(result.initialUnsigned).toBe(12);
@@ -20,6 +23,8 @@ describe('production League career QA', () => {
     expect(result.matches).toBeGreaterThan(0);
     expect(result.seasons.every(s => s.receipts > 0 && s.annualSurvivors > 0)).toBe(true);
     expect(result.seasons.every(s => s.leagueId === result.initialLeagueId)).toBe(true);
+    // Squads of 10 to 12: a rival with a man out plays on with a shorter bench.
+    expect(forfeits).toBe(0);
   }, 180_000);
 });
 
@@ -42,7 +47,7 @@ it('creates normal annual UI saves for earned access, staying, moving down and r
   expect(final?.status).toBe('scheduled');
   expect(final?.result).toBeUndefined();
   const lost = snapshots.get('season-4-closed')!;
-  expect(lost.history[3]).toMatchObject({ wins: 0, losses: 24, premiership: false });
+  expect(lost.history[3]).toMatchObject({ wins: 0, losses: 14, premiership: false });
   expect(lost.competitions!.leagueCareer!.access.map(a => a.leagueId)).toContain('au-championship');
   expect(snapshots.get('season-4-accepted')!.capAccount.tier).toBe('championship');
   expect(careerPath(snapshots.get('season-4-accepted')!)?.steps[2]?.detail).toBe('Unlocked permanently');

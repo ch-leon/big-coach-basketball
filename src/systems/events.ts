@@ -277,7 +277,7 @@ export function deckWaitsForLeagueChoice(state: Pick<GameState, 'competitions'>)
  * the 27-week Classic scale, so weeks 1–4 stay the pre-season block and the
  * finals sit past a [1, 24] window. Equal lengths stay as written.
  */
-function cardWeek(state: GameState): number {
+function deckWeek(state: GameState): number {
   const slots = leagueCareerEvents(state) ? state.competitions!.calendar!.slots.length : 0;
   if (!slots || slots === WEEKS_PER_SEASON) return state.week;
   return 1 + Math.floor((state.week - 1) * WEEKS_PER_SEASON / slots);
@@ -381,7 +381,7 @@ function cardWindow(card: EventCardDef, state: GameState, now: number, opts?: { 
   if ((deck.cooldowns[card.id] ?? 0) > now) return false;
   if (deck.pending.some((p) => p.cardId === card.id)) return false;
   const w = card.when;
-  const week = cardWeek(state);
+  const week = deckWeek(state);
   if (w?.weeks && (week < w.weeks[0] || week > w.weeks[1])) return false;
   if (w?.reputation && (state.reputation < w.reputation[0] || state.reputation > w.reputation[1])) return false;
   if (w?.minMoney !== undefined && state.money < w.minMoney) return false;

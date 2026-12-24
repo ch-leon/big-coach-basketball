@@ -433,13 +433,13 @@ export function settleStructuralCalendar(state: GameState, week: number): GameSt
   return reconcileMatchEffects(next, week);
 }
 
-/** Missing actual rival players produce a walkover, never a generated substitute sheet. */
+/** A rival without enough fit players to fill the court gives a walkover, never a generated substitute sheet. */
 export function resolveCalendarForfeits(state: GameState): GameState {
   let next = state;
   for (const { instance, fixture } of currentCalendarFixtures(state)) {
     if (fixture.homeId === state.clubId || fixture.awayId === state.clubId) continue;
     const fit = (id: string): number => (state.league.clubs.find(c => c.id === id)?.squad ?? []).filter(p => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
-    const minimum = instance.definition.lineup.minSquad;
+    const minimum = instance.definition.lineup.onField;
     const homeFit = fit(fixture.homeId) >= minimum; const awayFit = fit(fixture.awayId) >= minimum;
     if (homeFit && awayFit) continue;
     // Structural-only double-unavailability uses the published frozen order.

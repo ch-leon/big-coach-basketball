@@ -33,7 +33,7 @@ export function grantGear<S extends GearCareer>(state: S, gearId: GearId, source
   return { state: { ...state, clubLoop: { ...state.clubLoop, gear: { ...gear, owned } } }, alreadyOwned: false };
 }
 
-/** Club-loop rewards use the catalogue source and leave Card Week careers alone. */
+/** Club-loop rewards use the catalogue source. */
 export function grantClubGear(state: GameState, gearId: GearId): GameState {
   return clubLoopOn(state) ? grantGear(state, gearId, gearDef(gearId).source).state : state;
 }

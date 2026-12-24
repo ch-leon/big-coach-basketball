@@ -78,7 +78,7 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
     if (week === s.week && view) {
       const rival = s.league.clubs.find(c => c.id === opponentId);
       if (!s.squad.some(p => fit(p,week))) schedule.unplayed = 'forfeit';
-      else if (rival?.squad && rival.squad.filter(isFieldable).length < view.instance.definition.lineup.minSquad) {
+      else if (rival?.squad && rival.squad.filter(isFieldable).length < view.instance.definition.lineup.onField) {
         schedule.unplayed = 'walkover';
       }
       if (schedule.unplayed) continue;

@@ -329,7 +329,6 @@ async function boot(): Promise<void> {
       __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
       __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
       __nrlGrantGear?: (id: GearId) => void;
-      __nrlShowCardWeek?: (cardId: string) => string | null;
     };
     w.__nrlGame = g;
     w.__nrlState = () => getState();

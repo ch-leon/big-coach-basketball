@@ -158,7 +158,7 @@ export interface PlayerCardIn {
   captain?: boolean;
   /**
    * His traits' tier (playerTraitTier; specials.md, Tiers): the card design's Common, Rare or Gold
-   * frame round the card. Omitted: no frame. Not Card Week's tier from the rating (cardFace's).
+   * frame round the card. Omitted: no frame.
    */
   tier?: CardTier;
   onClick?: () => void;

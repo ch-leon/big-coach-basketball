@@ -40,7 +40,7 @@ function appearanceXpDue(s: GameState) {
   if (!match || isChampionsSeries(match.instance) && match.fixture.round === 3) return false;
   const {homeId,awayId} = match.fixture;
   const rival = s.league.clubs.find(c => c.id === (homeId === s.clubId ? awayId : homeId));
-  return !!rival?.squad && rival.squad.filter(isFieldable).length >= match.instance.definition.lineup.minSquad;
+  return !!rival?.squad && rival.squad.filter(isFieldable).length >= match.instance.definition.lineup.onField;
 }
 
 function bonusChanges(p: Player, after: Player, gains: Partial<PlayerStats>) {

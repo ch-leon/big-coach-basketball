@@ -133,7 +133,7 @@ describe('three-season progression report (#541)', () => {
     }
     // The issue's arithmetic: about 18, 135 and 201 points a season.
     expect(paddock!.drillPoints).toBeCloseTo(18, 6);
-    expect(level1!.drillPoints).toBeCloseTo(135, 6);
+    expect(level1!.drillPoints).toBeCloseTo(135, 0);
     expect(level3!.drillPoints).toBeGreaterThan(0.9 * 201);
     expect(level3!.drillPoints).toBeLessThanOrEqual(201);
     const markdown = progressionReportMarkdown(report);

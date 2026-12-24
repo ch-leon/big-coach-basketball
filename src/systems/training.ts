@@ -54,7 +54,7 @@ export function ageMod(age: number): number {
 /**
  * The buildings whose shared XP bonus a career's weekly and match XP use. A League
  * career runs the club loop instead and gets none (#965);
- * Card Week careers and Classic keep it.
+ * Classic keeps it.
  */
 export function xpBonusFacilities(state: Pick<GameState, 'facilities' | 'competitions'>): PlacedFacility[] {
   return clubLoopOn(state) ? [] : state.facilities;
@@ -262,7 +262,7 @@ export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: M
   const bench = new Set((own.bench ?? []).map(p => p.id));
   return squad.map(p => {
     if (!starters.has(p.id) && !bench.has(p.id)) return p;
-        return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp(result, own, p.id, assistantCoach));
+    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp(result, own, p.id, assistantCoach));
   });
 }
 

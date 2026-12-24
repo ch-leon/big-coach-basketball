@@ -82,7 +82,7 @@ export function rivalJobs(state: GameState, rng: Rng, playerId: string): RivalJo
     const away = byId.get(f.awayId);
     if (!home || !away) continue;
     if (structural) {
-      const minimum = calendarFixtureContext(state, f)!.instance.definition.lineup.minSquad;
+      const minimum = calendarFixtureContext(state, f)!.instance.definition.lineup.onField;
       // Let the cheap path record a forfeit; never manufacture a replacement sheet.
       if ([home, away].some(c => (c.squad ?? []).filter(isFieldable).length < minimum)) continue;
     }

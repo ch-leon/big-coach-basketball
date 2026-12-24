@@ -297,7 +297,7 @@ function watchMissionsScreen(screen: HTMLElement, render: () => void): () => voi
   return () => { cancel(); offs.forEach(off => off()); };
 }
 
-/** Card Week gets a mini mission list only when there's a task or history. */
+/** Missions belong to the club loop; a career without it has no such screen. */
 export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }, events?: MissionsEventsMode): HTMLElement | null {
   const origin = { label: events?.label ?? 'Missions', back: () => openMissionsScreen(back, from, events) };
   if (!clubLoopOn(getState())) {

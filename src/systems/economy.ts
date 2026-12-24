@@ -312,7 +312,7 @@ const MODIFIER_LABELS = new Set(EVENT_CARDS.flatMap((c) => c.choices.flatMap((ch
 /**
  * The line of the books a ledger reason belongs to. Reasons are the strings each
  * system passes to earnMoney / spendMoney: this file's fixed words, the board's,
- * `event: <title>` and modifier labels from the deck, `card: <title>` from the card week, and `<verb>:<id>` for
+ * `event: <title>` and modifier labels from the deck, and `<verb>:<id>` for
  * signings, sales, renewals, releases and the grounds. Anything else is `other`.
  */
 export function classifyReason(reason: string): FinanceLine {

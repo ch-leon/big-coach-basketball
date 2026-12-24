@@ -416,7 +416,6 @@ export function createHud(opts: HudOpts = {}): Hud {
     const installed = installation !== stateInstallation();
     installation = stateInstallation();
     if (installed || s.sacked || s.settings.weekSummary === false) pendingPayout = false;
-    resources.setMode(false);
     renderMoney(s.money, installed || lastMoney === null);
     if (installed || !deferBalances(s)) resources.syncCurrencies(s, installed);
     // "/total" is a separate span so a narrow dock can drop it.

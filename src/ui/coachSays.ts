@@ -25,7 +25,7 @@ export interface CoachSuggestion {
 /** First match wins; slot order breaks ties, with no state writes or dice. */
 export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion {
   const league = leagueSeasonView(state);
-  if (league?.choiceRequired && !state.sacked) return { text: "Choose your league before we kick off next season.", screen: 'ladder' };
+  if (league?.choiceRequired && !state.sacked) return { text: "Choose your league before next season tips off.", screen: 'ladder' };
   if (ctx.decisions > 0) {
     const card = decisionViews(state)[0];
     if (card) return { text: `Sort out the ${card.title} card before we run out.`, screen: 'news' };

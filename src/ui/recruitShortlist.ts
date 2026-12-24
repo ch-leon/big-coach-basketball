@@ -51,7 +51,7 @@ export function recruitFitContext(state: GameState): FitContext {
  */
 export interface RecruitFit {
   kind: 'starts' | 'grows' | 'depth' | 'bench';
-  /** "Starts: +7 on Brady at CE", "Grows to ★★★★ · depth now", "Depth: 4th prop", "Wouldn't start: 3rd winger". */
+  /** "Starts: +7 on Brady at C", "Grows to ★★★★ · depth now", "Depth: 4th centre", "Wouldn't start: 3rd small forward". */
   text: string;
   /** Rating difference at the relevant slot. Only a 'starts' fit promises an immediate start. */
   gain: number;
@@ -72,8 +72,7 @@ export const positionWord = (pos: Position): string => positionLabel(pos).toLowe
 /**
  * The fit line (docs/specs/recruit-redesign.md §3), from the same gain the Coach's pick
  * has always used: his rating at his best-fit starting slot (`playerFit`, `effectiveRating`)
- * against today's starter there (`resolveLineup`). Of a pair of slots (the wingers) he is
- * set against the weaker man; a tie is no gain, and goes to the first slot in lineup order.
+ * against today's starter there (`resolveLineup`). A tie is no gain.
  * His rank at his position counts the squad as it is: a squad man rated the same stays ahead. Pure.
  */
 export function recruitFit(state: GameState, p: Player, ctx: FitContext = recruitFitContext(state)): RecruitFit {
