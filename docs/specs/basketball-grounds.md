@@ -33,12 +33,12 @@ notices. Stats still grow only through XP and drills, up to each player's ceilin
 | Shooting Cage (replaces Team Gym) | Electrolytes; Shooting | The shooting drill, moved from the Coach's Office |
 | Weights Room | Electrolytes; Strength | |
 | Film Room (was Video Room) | Smarts; Hoops IQ | Scout report: 1 their main scorer, 2 their plan, 3 what they do when behind |
-| Coach's Office | Smarts | Live calls on offer: 2 with none, then 4, 6 and 8 |
+| Coach's Office | Smarts; weekly morale, as now | Live calls on offer: 2 with none, then 4, 6 and 8 |
 | Physio Centre | Ice baths | Starting legs after a busy week: +3, +6, +9 *(start)* |
 | Medical Bay | | Injuries heal sooner, as now |
 | Canteen | Snags | Morale, as now |
-| Academy | Smarts | Junior quality; the height range narrows from 10 cm to 7, 5 and 2 |
-| Scout Office | Smarts | Imports on the list: 1 with none, then 2, 3 and 4 |
+| Academy | Smarts | Recruit quality, as now; the height range narrows from 10 cm to 7, 5 and 2 |
+| Scout Office | Smarts; recruit quality, as now | Imports on the list: 1 with none, then 2, 3 and 4 |
 | Sponsor Board | Snags | 3, 5 or 8 sign spaces; signed sponsors' boards show courtside |
 
 **Levels have to be worth buying.** A drill trains up to 3 players today at every level. It becomes

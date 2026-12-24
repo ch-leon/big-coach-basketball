@@ -17,7 +17,8 @@ The 25-week calendar stays. The best-of-three final later makes it 27.
 | 24, 25 | Semi-final, grand final | |
 
 Three leagues of eight: Local, Championship, Premier. Two points a win and none for a loss, then points
-difference, then the result between the two clubs. No draws. A title opens the next league and the
+difference, points scored, and results among the tied clubs, as in the
+[competition contract](career-competitions.md). No draws. A title opens the next league and the
 coach chooses when to go up.
 
 ## 2. Rivals with a personality
@@ -32,15 +33,19 @@ own club takes one of the 24 places, so five more are needed.
 - **One main rival**, the club that beat you in a final or a close match. The game remembers the
   score between you and says so.
 
-The style is fixed through a season and shown by the Film Room. It uses the existing plans on the
-team sheet and changes no engine code. Accept: across a simulated league no style wins more than
+The style is fixed through a season. The Film Room's scout report shows it from level 2; before that
+the coach learns it by playing them. The starting plan is already on the team sheet. Changing plan
+during a match, such as a late press, needs the engine work on plan changes first. Accept: across a simulated league no style wins more than
 53% at equal ratings.
 
 ## 3. The Cup
 
-The existing Open Cup rules carry over: five rounds, all clubs may enter, one entry a season.
+The existing Open Cup rules carry over, with one change: five rounds, all clubs may enter, one entry
+a season, and a neutral final.
 
-- Lower-league clubs host higher ones, so the Arena sides have to visit the Tin Shed.
+- **The change:** the lower-league club hosts, where today the draw decides. The Arena sides have to
+  visit the Tin Shed. Cup money follows the host's league, so this lowers some prizes; check it in
+  the season simulation.
 - A win over a club from a higher league is a **giant-killing**: extra supporters and a front page.
 - The Cup is shown in the home court once won.
 
@@ -63,7 +68,8 @@ from their own seed and touch no league statistic. There is nothing to bet on.
 
 ## 5. Finals
 
-Milestone 1: top four, single games, higher seed at home. Milestone 3: best-of-three grand final as
+Milestone 1: top four, single games. The higher seed hosts a semi-final and the grand final is
+neutral, as now. Milestone 3: a best-of-three grand final, with the higher seed at home in games 1 and 3, as
 [club features §6](basketball-club-features.md#6-best-of-three-final).
 
 ## 6. The end of a career

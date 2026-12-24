@@ -4,7 +4,8 @@
 [Match design](basketball-live-match.md) §5, §7, §8 · [Knobs](basketball-tuning.md) ·
 Sister spec: [club features](basketball-club-features.md)
 
-Building waits for set plays and timeouts (slice M5).
+Building the first version waits for timeouts and matchups. It does not need set plays, which now come
+later ([engine order](../plans/2026-12-basketball-whole-game.md#milestones)).
 
 ## 1. Recommendation
 
@@ -214,7 +215,8 @@ At the end of the first three quarters the ordinary **Hold for the last shot** c
 | Opens the timeout, taps **Let them play** | An ordinary timeout. The five run the engine's normal last shot |
 | Taps **Run it** without changes | The suggested play runs |
 | Leaves the app with the board open | He comes back to the board, in the same timeout |
-| Skips, or watches Highlights or Result only | No Clipboard. The engine plays its normal last shot |
+| Watches Highlights | Highlights stop and offer the timeout, as in a full match |
+| Skips, or watches Result only | No Clipboard. The engine plays its normal last shot |
 
 There is no penalty and no nagging. After the first time it was available and missed, one line in
 the report says so. Never again.

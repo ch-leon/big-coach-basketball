@@ -16,7 +16,7 @@ Every feature has to pass three rules:
    match or that week.
 2. **It costs something.** Each choice gives up another good one.
 3. **It respects time.** Targets, not measured: a week in under three minutes, a season in about an
-   hour, watching highlights.
+   hour, watching highlights. Highlights still stop when the coach has a decision to make.
 
 Why these three: an AI-written [summary of Steam reviews](https://vaporlens.app/app/2102490/basketball_club_story)
 of the closest game, Basketball Club Story, lists match AI (81 mentions), repetitive progress (65)
@@ -52,7 +52,9 @@ match engine work in `src/match/hoops/`, and the lab's picture.
 
 **One engine lane at a time.** Anything that changes match results moves the same knobs and bands,
 so two at once spoil each other's numbers. Engine order: plans that matter, how much stats matter,
-minute targets, timeouts and calls, matchups, morale, the Clipboard, traits, set plays.
+injuries and plan changes, minute targets, timeouts and calls, matchups, morale, the Clipboard,
+traits, set plays. This replaces the order of slices M5 to M7 in the
+[match spec](../specs/basketball-live-match.md#15-delivery): what the club needs comes first.
 
 The issues are in GitHub, one milestone each, with a tracker that holds the order.
 
