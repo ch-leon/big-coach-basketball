@@ -45,11 +45,14 @@ own in the [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab).
 ## Not in the game
 
 Card Week, Roguelite, one-on-one challenges, Grand Final Week and the BIFF fights came out with the
-rugby league match. So did weather, draws, set plays, coach calls and match specials.
+rugby league match. So did weather, draws, coach calls and match specials, and rugby league's set plays.
 A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
+  [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
+  matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **Tired men, a real bench and slow motion.** Tired players stand with their hands on their knees and trudge
   back. The bench is the five who are really off the court, and they walk on and off when you change them.
   A shot for the lead in the last minute, or on the buzzer, plays in slow motion with the camera close; the 🎬

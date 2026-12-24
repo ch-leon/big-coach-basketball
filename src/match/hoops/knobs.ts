@@ -615,6 +615,52 @@ export const HOOPS = {
     /** He needs this much clock left after it, s. */
     leaves: 1,
   },
+  /**
+   * Set plays (§7), for a side with plays on its sheet. `call`: how often a trip that comes to a set runs one, %, and `dead`:
+   * the same from a sideline inbound.
+   */
+  play: {
+    call: 35,
+    dead: 65,
+    /** Not started with less than this on the clock, s; given up with less than `quit`. */
+    needs: 5.5,
+    quit: 2.2,
+    /** The pace into the line-up, and of a man running his route. */
+    line: 0.85,
+    pace: 0.95,
+    /** They are lined up when everyone who matters is within `arrive` m of his spot, or after `setBy` s. A step that has not come to anything after `stepBy` s is over. */
+    arrive: 1,
+    setBy: 1.4,
+    stepBy: 2,
+    /** An off-ball screen leaves the runner's man behind this often, %, plus per point of (Speed and Hoops IQ) over his Perimeter defence; he stands this long, s. The runner is off it this near the screener, m. */
+    screened: 36,
+    perPoint: 0.5,
+    lag: 1.1,
+    offAt: 1.5,
+    /** How much of what the defence's plan does about a cutter it does about a man coming off a screen, 0 to 1. */
+    cover: 0.4,
+    /** The man popping out loses his own man this often, %. */
+    popped: 55,
+    /** The post man seals his defender this often, %, plus per point of his edge; and is worth this many points to the post-up. */
+    sealed: 70,
+    perEdge: 2,
+    sealEdge: 12,
+    /** Going at his man with the side cleared, points to the drive; and with the floor spread, points of % off help coming. */
+    alone: 36,
+    /** Coming off a play's screen, points to the drive on top of `screen.overDrive`: the floor was set for it. */
+    drawn: 22,
+    spread: 30,
+    /** Each time they have seen it this match, points of % off a screen or a seal, and points off the drive; no more than `knownMax` times count. */
+    known: 5,
+    knownDrive: 1.5,
+    knownMax: 5,
+    /** Left alone by a man going under the screen, the handler shoots when it is worth at least this, points; otherwise he drives. */
+    takes: 1.1,
+    /** The man it is for, and the big man, are followed this much closer than others off the ball (1 is no closer). */
+    follow: 0.45,
+    /** Broken down, they look again after this, s. */
+    reset: 0.3,
+  },
   /** The basket cut: off the ball, a man runs to the rim and is hit if he is open (§4). */
   cut: {
     /** At the start of a set and at each catch, one goes this often, %. */
