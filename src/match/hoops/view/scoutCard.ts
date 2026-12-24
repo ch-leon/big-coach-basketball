@@ -112,7 +112,7 @@ function ensureStyles(): void {
 .ht-line { display: flex; flex-direction: column; margin-top: 4px; padding-top: 3px; border-top: 1px solid #26304f; }
 .ht-label { color: #ffe14d; font-size: 0.93em; }
 .ht-so { color: #c9d1ea; }
-.ht-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.ht-buttons { display: flex; justify-content: center; gap: 8px; margin: 6px -12px -8px; padding: 4px 12px 8px; position: sticky; bottom: -8px; background: #0d1222; }
 .ht-card .hl-btn { font: inherit; font-weight: 700; min-height: 40px; padding: 2px 14px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }`;
   document.head.appendChild(style);
 }
