@@ -143,6 +143,7 @@ of it is played slowly.
   flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
 - **One call at a time.** The word has the screen to itself. A dunk he was fouled on says
   `AND ONE!` on the line under it, with his number and name, and not in a pop-up as well.
+  Whatever small pop-ups are up go away as the word lands.
   Pop-ups stay the same size on the page while the camera leans in, and never pass the window's edges.
 - **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends, from the moment it opens;
   `reel=oop` the alley-oops; `reel=windmill` and so on one of them. It is not a match, so it

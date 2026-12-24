@@ -15,12 +15,15 @@ import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsS
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
 import { Watch } from '../highlights/watch';
 import { FullTimeCard } from '../view/summary';
-import { Scoreboard } from '../view/scoreboard';
+import { boardColours, labKits } from '../view/colours';
+import { colourBoards, Scoreboard } from '../view/scoreboard';
+import { dressSides } from '../view/art/look';
 import { aboveTicker, Ticker } from '../view/ticker';
 import { Commentary } from '../words/commentary';
 import { BannerStrip } from '../view/banners';
 import { ScoutCard } from '../view/scoutCard';
 import { scoutReport } from '../insight/scout';
+import { parseTeamId } from '../sheets';
 import { clubSides } from '../words/clubs';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
@@ -84,6 +87,9 @@ export function bootHoopLab(): void {
         notify(`Knobs: ${knobsText(knobs)}`);
       }
     }
+    const kits = labKits(parseTeamId(params.home).id, parseTeamId(params.away).id);
+    dressSides(kits);
+    colourBoards(boardColours(kits));
     // Before the controller, which plays its way to a tick in the address.
     strip?.destroy();
     const n = (strip = new BannerStrip());

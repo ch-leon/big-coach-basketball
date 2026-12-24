@@ -5,7 +5,7 @@ import { el } from '../../../ui/dom';
 import type { Side } from '../court';
 import { reasons, type PartKey, type Reason, type Reasons } from '../insight/reasons';
 import type { CardTab } from './cardTab';
-import { SIDE_CSS } from './scoreboard';
+import { SIDE_CSS, SIDE_EDGE } from './scoreboard';
 
 type Names = Readonly<Record<Side, string>>;
 
@@ -64,7 +64,7 @@ export const reasonsTab: CardTab = {
   css: `
 .hy-verdict { font-weight: 700; margin-top: 2px; }
 .hy ol, .hy ul { list-style: none; margin: 0; padding: 0; }
-.hy li { margin-top: 5px; padding-left: 8px; border-left: 4px solid; }
+.hy li { margin-top: 5px; padding-left: 8px; border-left: 4px solid; box-shadow: -1px 0 0 ${SIDE_EDGE}; margin-left: 1px; }
 .hy .hy-home { border-color: ${SIDE_CSS.home}; }
 .hy .hy-away { border-color: ${SIDE_CSS.away}; }
 .hy .hy-bench { margin-top: 8px; border-top: 1px solid #26304f; }

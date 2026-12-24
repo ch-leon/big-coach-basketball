@@ -4,7 +4,7 @@
 // rectangle the layout gives it, below the court upright and beside it on its side.
 import { button, el, mount } from '../../../ui/dom';
 import { RUN_SPEEDS, TICK_S } from '../../core/engine';
-import { clockText } from '../view/scoreboard';
+import { clockText, SIDE_CSS, SIDE_EDGE } from '../view/scoreboard';
 import { HOOPS } from '../knobs';
 import { flagParams, type HoopLabController, type HoopLabParams } from './controller';
 import { WatchBar } from '../highlights/bar';
@@ -225,8 +225,9 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 }
 .hl-feed { display: flex; flex-direction: column; gap: 2px; min-height: 5.2em; }
 .hl-line { color: #aab4d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 4px solid transparent; padding-left: 6px; }
-.hl-line.hl-home { border-left-color: #c62828; }
-.hl-line.hl-away { border-left-color: #1e4fa8; box-shadow: inset 2px 0 0 #fff; }
+.hl-line.hl-home { border-left-color: ${SIDE_CSS.home}; }
+.hl-line.hl-away { border-left-color: ${SIDE_CSS.away}; }
+.hl-line.hl-home, .hl-line.hl-away { box-shadow: inset 1px 0 0 ${SIDE_EDGE}; }
 .hl-line.hl-new { color: #fff; font-weight: 700; }
 .hl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .hl-panel .hl-btn {

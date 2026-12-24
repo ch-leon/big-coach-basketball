@@ -10,7 +10,7 @@ import type { Side } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
 import type { HoopsLayout } from './layout';
-import { SIDE_CSS } from './scoreboard';
+import { SIDE_CSS, SIDE_EDGE } from './scoreboard';
 
 /** The banners' own numbers. None of them is a match knob. */
 export const BANNER = {
@@ -201,7 +201,7 @@ function ensureStyles(): void {
   style.textContent = `
 .hn-banner {
   position: fixed; box-sizing: border-box; z-index: 30; pointer-events: none; padding: 5px 12px 6px 9px;
-  border-left: 7px solid #ffe14d; border-radius: 4px; background: rgba(13, 18, 34, 0.94); color: #fff; font-family: sans-serif; line-height: 1.25;
+  border-left: 7px solid #ffe14d; box-shadow: -1px 0 0 ${SIDE_EDGE}; border-radius: 4px; background: rgba(13, 18, 34, 0.94); color: #fff; font-family: sans-serif; line-height: 1.25;
   animation: hn-in 180ms ease-out;
 }
 .hn-banner[hidden] { display: none; }

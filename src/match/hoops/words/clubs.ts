@@ -36,7 +36,7 @@ export const CLUBS: readonly Club[] = [
   { id: 'twangers', town: 'Tamworth', nickname: 'Twangers', home: { jersey: '#b8860b', trim: '#2a1a08' }, away: { jersey: '#fff3c4', trim: '#5c3d10' }, stadium: 'The Big Shed', character: 'Every loss becomes a song. They have a lot of songs.' },
   { id: 'blowholes', town: 'Kiama', nickname: 'Blowholes', home: { jersey: '#0f6f8c', trim: '#e6fbff' }, away: { jersey: '#dff6ff', trim: '#0f6f8c' }, stadium: 'The Spout', character: 'Quiet, quiet, quiet, then a mess all over the visitors.' },
   { id: 'bluebottles', town: 'Byron Bay', nickname: 'Bluebottles', home: { jersey: '#2f4fd0', trim: '#c9f2ff' }, away: { jersey: '#d6e0ff', trim: '#2f4fd0' }, stadium: 'The Barefoot Centre', character: 'Look relaxed. Sting like anything. Train after a surf.' },
-  { id: 'pickaxes', town: 'Kalgoorlie', nickname: 'Pickaxes', home: { jersey: '#4a4e57', trim: '#ffd447' }, away: { jersey: '#e6e8ec', trim: '#8a6a00' }, stadium: 'The Pit', character: 'Will dig all day for one basket, and call it a good shift.' },
+  { id: 'pickaxes', town: 'Kalgoorlie', nickname: 'Pickaxes', home: { jersey: '#4a4e57', trim: '#ffd447' }, away: { jersey: '#e6e8ec', trim: '#8a6a00' }, stadium: 'The Crib Room', character: 'Will dig all day for one basket, and call it a good shift.' },
   { id: 'longnecks', town: 'Longreach', nickname: 'Longnecks', home: { jersey: '#5b3415', trim: '#f2b45a' }, away: { jersey: '#f7dfb8', trim: '#5b3415' }, stadium: 'The Woolshed', character: 'Tallest side in the league. Bump their heads on the bus.' },
   { id: 'pips', town: 'Orange', nickname: 'Pips', home: { jersey: '#ff8a1f', trim: '#1f5c2e' }, away: { jersey: '#e6f7d4', trim: '#d96a00' }, stadium: 'The Fruit Bowl', character: 'Small, bitter and very hard to get rid of.' },
   { id: 'wharfies', town: 'Warrnambool', nickname: 'Wharfies', home: { jersey: '#1c2f5c', trim: '#ff7a3d' }, away: { jersey: '#ffe6d9', trim: '#1c2f5c' }, stadium: 'The Loading Dock', character: 'Hard workers. Smoko at every quarter, on the dot.' },
@@ -53,37 +53,6 @@ const BY_ID: ReadonlyMap<string, Club> = new Map(CLUBS.map((c) => [c.id, c]));
 export const clubById = (id: string): Club | null => BY_ID.get(id) ?? null;
 /** `Wyong Bin Chickens`. */
 export const clubName = (c: Club): string => `${c.town} ${c.nickname}`;
-
-// ── Telling two sides apart ──────────────────────────────────────────────────
-
-/** Two singlets at least this far apart (`colourGap`) are told apart at a glance. */
-export const KIT_GAP = 40;
-
-function lab(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [n >> 16, (n >> 8) & 0xff, n & 0xff].map((v) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
-  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
-  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
-  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-}
-
-/** How far apart two colours look: the distance between them in CIELAB (0 the same, about 100 black to white). */
-export function colourGap(a: string, b: string): number {
-  const p = lab(a);
-  const q = lab(b);
-  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-}
-
-/** What each side wears: the visitors change when their usual kit is too close to the home side's. */
-export function kitsFor(home: Club, away: Club): { home: Kit; away: Kit; changed: boolean } {
-  const changed = colourGap(home.home.jersey, away.home.jersey) < KIT_GAP;
-  return { home: home.home, away: changed ? away.away : away.home, changed };
-}
 
 // ── In the lab ───────────────────────────────────────────────────────────────
 

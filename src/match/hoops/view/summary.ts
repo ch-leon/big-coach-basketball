@@ -14,7 +14,7 @@ import { fullTime, type CardTab, type FullTime, type Room } from './cardTab';
 import { flowTab } from './flowChart';
 import type { HoopsLayout } from './layout';
 import { reasonsTab } from './reasonsTab';
-import { SIDE_CSS } from './scoreboard';
+import { SIDE_CSS, SIDE_EDGE } from './scoreboard';
 
 export interface SummaryModel {
   title: string;
@@ -88,6 +88,7 @@ const teamsTab: CardTab = {
 .hs-periods tr:first-child td { color: #8a96b8; font-weight: 400; }
 .hs-periods tr:nth-child(2) td:first-child { border-left: 4px solid ${SIDE_CSS.home}; }
 .hs-periods tr:nth-child(3) td:first-child { border-left: 4px solid ${SIDE_CSS.away}; }
+.hs-periods tr:nth-child(n + 2) td:first-child { box-shadow: inset 1px 0 0 ${SIDE_EDGE}; }
 .hs-rows td { width: 33%; border-top: 1px solid #26304f; }
 .hs-rows td:nth-child(2) { color: #aab4d0; }`,
 };

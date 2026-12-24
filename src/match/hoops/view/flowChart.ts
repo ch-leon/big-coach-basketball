@@ -8,7 +8,7 @@ import type { Side } from '../court';
 import { ahead, matchFlow, type FlowPoint, type MatchFlow } from '../flow';
 import { HOOPS } from '../knobs';
 import type { CardTab, Room } from './cardTab';
-import { SIDE_CSS } from './scoreboard';
+import { SIDE_CSS, SIDE_EDGE } from './scoreboard';
 
 // ── The words ────────────────────────────────────────────────────────────────
 
@@ -167,6 +167,7 @@ export const flowTab: CardTab = {
 .hf-reading i { display: inline-block; box-sizing: border-box; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 .hf-k-home { background: ${SIDE_CSS.home}; }
 .hf-k-away { background: ${SIDE_CSS.away}; }
+.hf-k-home, .hf-k-away { border: 1px solid ${SIDE_EDGE}; }
 .hf-k-run { background: rgba(255, 225, 77, 0.35); }
 .hf-reading .hf-k-turn { border: 2px solid #ffe14d; border-radius: 50%; }
 .hf-chart { display: block; touch-action: pan-y; }
