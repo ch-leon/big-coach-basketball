@@ -522,23 +522,24 @@ out, ±1.1 a row, so ±1.6 on a difference. The aim is 1 to 3 points for a good 
 
 | Squad | Play | Wins | Against the same squad with none |
 |---|---|---|---|
-| Ordinary (50.2% with none) | Up High | 51.6% | +1.4 |
+| Ordinary (50.2% with none) | Up High | 50.1% | -0.1 |
 | | Pop Shop | 53.4% | +3.2 |
-| | Elbow Room | 49.1% | -1.1 |
+| | Elbow Room | 49.7% | -0.5 |
 | | Feed the Big Fella | 52.3% | +2.1 |
 | | Traffic Jam | 53.6% | +3.4 |
 | | Special Delivery | 52.6% | +2.4 |
-| | Up High, Feed the Big Fella and Special Delivery | 52.6% | +2.4 |
+| | Up High, Feed the Big Fella and Special Delivery | 52.7% | +2.5 |
 | Quick handlers (44.7% with none) | Elbow Room | 46.5% | +1.8 |
 | Shooters (52.4% with none) | Traffic Jam | 52.8% | +0.4 |
 | | Feed the Big Fella | 50.1% | -2.3 |
 | Strong men (51.0% with none) | Traffic Jam | 52.9% | +1.9 |
 | | Feed the Big Fella | 51.2% | +0.2 |
 
-The size is about right, but one row is not clear of luck, and the last four do not show that a play suits the squad built
-for it. All but Up High, Elbow Room and the last six rows were played before the last change to `play.alone` and `play.drawn`,
-which moves only Up High, Pop Shop and Elbow Room, and the three together. With both sides running
-plays there are 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets). So the plays need a longer
+Four of the six are about the right size. Up High and Elbow Room are worth nothing to an ordinary squad yet, and the last
+six rows do not show clearly that a play suits the squad built for it. Those six, and the ordinary squad's Feed the Big Fella,
+Traffic Jam and Special Delivery, were played before defenders could reach for the ball during a play, which is a small change.
+With both sides running plays there were 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets).
+So the plays need a longer
 run, and tuning, before any club has them.
 
 ## 8. Coach calls

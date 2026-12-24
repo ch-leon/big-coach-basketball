@@ -23,6 +23,8 @@ export type Act =
   | { kind: 'pass'; to: Role }
   /** `by` screens for the man with the ball, then rolls to the rim or pops out for the shot. */
   | { kind: 'ball-screen'; by: Role; then: 'roll' | 'pop' }
+  /** The handler's man has gone under it: he shoots if he is left alone, or goes at the space. */
+  | { kind: 'read' }
   /** `runner` comes off `by`'s screen: is his man left behind on it? */
   | { kind: 'off-screen'; runner: Role; by: Role }
   /** `to` gets it on the run where he is headed, if he is free. */
@@ -67,6 +69,7 @@ export const PLAYS: Readonly<Record<PlayId, Play>> = {
     steps: [
       { name: 'Spread the floor', act: { kind: 'set' } },
       { name: 'Screen up top', act: { kind: 'ball-screen', by: 'star', then: 'roll' } },
+      { name: 'Roll', to: { star: { depth: 2.6, across: 1.6 } }, act: { kind: 'read' } },
     ],
   },
   pop: {

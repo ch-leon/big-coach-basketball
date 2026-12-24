@@ -22,9 +22,7 @@ export function playView(st: HoopsState): PlayView | null {
       return { player: run.cast[r], path: dist(st.players[run.cast[r]]!.body.pos, here) > THERE ? [here, ...later] : later };
     })
     .filter((m) => m.path.length > 0);
-  // A man on his way to the rim off a screen is not on a spot of the play's.
-  const cut = st.phase.cut?.id;
-  return { id: run.id, name, side: st.offence, step: (steps[run.step] ?? steps[steps.length - 1]!).name, on: run.on, runs: runs.filter((m) => m.player !== cut) };
+  return { id: run.id, name, side: st.offence, step: (steps[run.step] ?? steps[steps.length - 1]!).name, on: run.on, runs };
 }
 
 export interface PlayTally {

@@ -12,9 +12,11 @@ export const roleOf = (run: PlayRun, id: number): Role | undefined => ROLES.find
 /** The spot `role` is at or headed for: the last one a step up to now gave him. */
 export function spotFor(run: PlayRun, role: Role): { spot: Spot; moving: boolean } {
   const { spots, steps } = PLAYS[run.id];
-  for (let i = run.step; i >= 0; i--) {
+  // Past the last step they finish what it sent them to do.
+  const now = Math.min(run.step, steps.length - 1);
+  for (let i = now; i >= 0; i--) {
     const to = steps[i]?.to?.[role];
-    if (to) return { spot: to, moving: i === run.step };
+    if (to) return { spot: to, moving: i === now };
   }
   return { spot: spots[role], moving: false };
 }

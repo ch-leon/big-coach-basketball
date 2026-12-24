@@ -1,6 +1,7 @@
 // tests/match/hoops/plays.test.ts — set plays (spec §7): a side with none on its sheet plays as it
 // always did; each play starts, and works or breaks down, for the man it is for; and the lab shows them.
 import { describe, expect, it } from 'vitest';
+import { attackDir, distToHoop } from '../../../src/match/hoops/court';
 import { playParams, playShown, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import { applyHoops, HOOPS } from '../../../src/match/hoops/knobs';
 import { MOST_PLAYS, PLAY_IDS, PLAYS, ROLES, STARTER_PLAYS } from '../../../src/match/hoops/plays/book';
@@ -65,7 +66,7 @@ describe('in the match', () => {
     let on = 0;
     let off = 0;
     let points = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 24; seed++) {
       const { home, away } = labSides(`red.${id}`, 'blue');
       const { events } = runMatch(home, away, { seed });
       let open: HoopsEvent | null = null;
@@ -108,6 +109,60 @@ describe('in the match', () => {
     expect(after('backdoor', (e, star) => e.oop === true && e.player === star)).toBeGreaterThan(0.6);
     expect(after('stagger', (e, star) => e.zone === 'corner' && e.player === star)).toBeGreaterThan(0.7);
   }, 60_000);
+
+  it('the screener in Up High rolls to the rim, whatever the defence does', () => {
+    const undo = applyHoops({ 'play.call': 300, 'play.dead': 300 });
+    let used = 0;
+    let rolled = 0;
+    try {
+      for (let seed = 1; seed <= 6; seed++) {
+        const { home, away } = labSides('red.highscreen', 'blue');
+        const sim = new HoopsSim(home, away, seed);
+        let roller = -1;
+        let from = 0;
+        let near = 99;
+        const close = (): void => {
+          // Given a second to get there.
+          if (roller >= 0 && sim.tick - from >= 20) {
+            used++;
+            if (near < 3) rolled++;
+          }
+          roller = -1;
+        };
+        while (!sim.finished) {
+          const mine = sim.state.play?.started;
+          sim.step();
+          const st = sim.state;
+          const e = sim.snapshot().events.find((x) => x.kind === 'screen');
+          if (st.phase.kind !== 'half-court' && st.phase.kind !== 'shot') close();
+          if (e && mine) [roller, from, near] = [e.player!, sim.tick, 99];
+          if (roller >= 0) near = Math.min(near, distToHoop(st.players[roller]!.body.pos, attackDir('home')));
+        }
+      }
+    } finally {
+      undo();
+    }
+    expect(used).toBeGreaterThan(20);
+    expect(rolled / used).toBeGreaterThan(0.6);
+  }, 60_000);
+
+  it('the man with the ball can be stripped, or fouled on a reach, while a play is set up', () => {
+    const undo = applyHoops({ 'play.call': 300, 'play.dead': 300, 'steal.reachRate': 100 });
+    let n = 0;
+    try {
+      const { home, away } = labSides('red.feed', 'blue');
+      const sim = new HoopsSim(home, away, 2);
+      while (!sim.finished) {
+        const run = sim.state.play;
+        const busy = sim.state.phase.kind === 'half-court' && (sim.state.phase.drive || sim.state.phase.post);
+        sim.step();
+        if (run?.started && !busy && sim.snapshot().events.some((e) => e.kind === 'steal' || (e.kind === 'foul' && e.detail === 'reach'))) n++;
+      }
+    } finally {
+      undo();
+    }
+    expect(n).toBeGreaterThan(0);
+  }, 30_000);
 
   it('a play the coach asks for is run once, on the next trip that comes to a set', () => {
     const { home, away } = labSides('red', 'blue');

@@ -64,6 +64,8 @@ export function castFor(five: readonly HoopsPlayer[], play: Play): Record<Role, 
 
 /** As the ball comes up: does this side run something this trip, and what? */
 export function callPlay(st: HoopsState, dead: boolean): void {
+  // Stolen, and the other side is off with it on the same tick.
+  if (st.play?.started) breaksDown(st, st.play, 'lost');
   st.play = null;
   const side = st.offence;
   const book = st.teams[side].plays ?? [];
@@ -73,7 +75,7 @@ export function callPlay(st: HoopsState, dead: boolean): void {
   const often = ((dead ? HOOPS.play.dead : HOOPS.play.call) * Math.min(book.length, MOST_PLAYS)) / MOST_PLAYS;
   if (hurries(st) || (!asked && st.rng.next() * 100 >= often)) return;
   const id = asked ?? st.rng.pick([...book]);
-  st.play = { id, possession: st.possession, cast: castFor(offenceOf(st), PLAYS[id]), turn: st.rng.next() < 0.5 ? 1 : -1, started: false, step: 0, since: st.tick, free: false, on: false };
+  st.play = { id, possession: st.possession, cast: castFor(offenceOf(st), PLAYS[id]), turn: st.rng.next() < 0.5 ? 1 : -1, started: false, step: 0, since: st.tick, tried: 0, free: false, on: false };
 }
 
 /** The set begins. True when a play does too; not with the clock too far gone, or a lead or a last shot to sit on. */
@@ -183,10 +185,12 @@ export function stepPlay(st: HoopsState, h: HoopsPlayer, ballAt: Vec): boolean {
   if (st.ball.kind === 'held') st.ball.dribbling = !there;
 
   const { act } = step;
-  const first = st.tick === run.since;
   const out = st.tick - run.since >= ticks(p.stepBy);
   // His man has a go at the ball while he waits, as he does when there is no play.
-  if (first && run.step > 0 && reached(st, h)) return true;
+  if (run.tried < run.step) {
+    run.tried = run.step;
+    if (reached(st, h)) return true;
+  }
   switch (act.kind) {
     case 'set': {
       const ready = ROLES.every((r) => dist(who(r).body.pos, at(r)) < p.arrive);
@@ -201,6 +205,17 @@ export function stepPlay(st: HoopsState, h: HoopsPlayer, ballAt: Vec): boolean {
     }
     case 'ball-screen':
       return screenForBall(st, run, h, who(act.by), act.then, out);
+    case 'read':
+      // His man goes round the back of it.
+      stepScreen(st, h);
+      if (ph.screen && ph.screen.until - st.tick > ticks(HOOPS.shot.gather)) return true;
+      next(st, run);
+      if (look(st, h, h.body.pos) < p.takes) startDrive(st, h);
+      else {
+        comesOff(st, run);
+        startShot(st, h, shotStyle(st));
+      }
+      return true;
     case 'off-screen': {
       const runner = who(act.runner);
       const by = who(act.by);
@@ -281,24 +296,16 @@ function screenForBall(st: HoopsState, run: PlayRun, h: HoopsPlayer, by: HoopsPl
     startDrive(st, h, step);
     return true;
   };
-  const used = st.phase.screen?.choice ?? null;
   const choice = stepScreen(st, h);
-  if (used === 'under') {
-    // His man has gone round the back of it: left alone up top he shoots if he can, and goes at the space if he cannot.
-    if (st.phase.screen!.until - st.tick > ticks(HOOPS.shot.gather)) return true;
-    if (look(st, h, h.body.pos) < p.takes) return drives(0);
-    comesOff(st, run);
-    startShot(st, h, shotStyle(st));
-    return true;
-  }
   if (choice === null) {
     if (!out) return true;
     breaksDown(st, run, 'covered');
     return false;
   }
+  // Where he goes from here is the play's to say.
+  st.phase = { ...st.phase, cut: null };
   if (then === 'pop') {
     // He steps out instead of rolling, and his own man has to choose.
-    st.phase = { ...st.phase, cut: null };
     if (choice === 'over' && st.rng.next() < 0.5) return drives(edge);
     const big = markOf(st, by);
     if (choice === 'hedge' || st.rng.next() * 100 < p.popped - p.known * seen(st, run)) {
@@ -312,6 +319,7 @@ function screenForBall(st: HoopsState, run: PlayRun, h: HoopsPlayer, by: HoopsPl
     case 'over':
       return drives(edge);
     case 'under':
+      next(st, run);
       return true;
     case 'switch':
       return drives(0);

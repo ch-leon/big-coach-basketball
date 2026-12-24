@@ -110,6 +110,8 @@ export interface PlayRun {
   /** Which of its steps is on, and since when. */
   step: number;
   since: number;
+  /** The last step his man had a go at the ball on (§5.7): one a step. */
+  tried: number;
   /** Has the man it is for lost his defender, on a screen or behind a seal? */
   free: boolean;
   /** Has it made its chance: his man left behind, the lane open, the pass on? */
