@@ -1,5 +1,5 @@
 // tests/systems/eventsFreshCopy.test.ts — a decision card drawn in the last two seasons waits while a
-// fresher one can be drawn (#1646), so "Curfew went missing" doesn't come back word for word a season later.
+// fresher one can be drawn (#1646), so "The floor is winning" doesn't come back word for word a season later.
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { drawEvent, eventsTick, freshCards } from '../../src/systems/events';
@@ -37,9 +37,9 @@ describe('freshCards', () => {
 describe('the draw', () => {
   it('skips a card drawn last season while others can be drawn, and draws it again two seasons on', () => {
     const s = fresh(3);
-    expect(draws(s)).toContain('missedCurfew'); // the card is in reach at all
-    expect(draws(seen(s, { missedCurfew: 2 }))).not.toContain('missedCurfew');
-    expect(draws(seen(s, { missedCurfew: 1 }))).toContain('missedCurfew');
+    expect(draws(s)).toContain('hoopsStickyFloor'); // the card is in reach at all
+    expect(draws(seen(s, { hoopsStickyFloor: 2 }))).not.toContain('hoopsStickyFloor');
+    expect(draws(seen(s, { hoopsStickyFloor: 1 }))).toContain('hoopsStickyFloor');
   });
 
   it('never goes quiet for it: with every card recent, the same weeks draw a card', () => {

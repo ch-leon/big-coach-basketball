@@ -34,8 +34,9 @@ export const STAFF: Record<StaffRole, StaffDef> = {
 /** The roles in the order the panel lists them (and the soak's manager hires them). */
 export const STAFF_ROLES: readonly StaffRole[] = ['assistantCoach', 'analyst', 'welfare'];
 
-/** Grievance cards the Welfare Manager makes half as likely (data/events.ts ids). */
-export const WELFARE_CARDS: ReadonlySet<string> = new Set(['unhappyTalk', 'starPayRise', 'homesick']);
+/** Grievance cards the Welfare Manager makes half as likely (WEEKLY_CARDS ids): the unhappy man, the star
+ *  who wants his own way and the one worried about home. */
+export const WELFARE_CARDS: ReadonlySet<string> = new Set(['hoopsFirstToLeave', 'hoopsLoudShoes', 'hoopsNanInHospital']);
 /** What the Welfare Manager takes off a renewal ask. Assumed (needs Leon). */
 export const WELFARE_RENEWAL_CUT = 0.1;
 

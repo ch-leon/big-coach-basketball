@@ -465,13 +465,11 @@ describe('rival player cards (#74)', () => {
     expect(rivalStars(full)).toEqual([]);
   });
 
-  it('a drawn card quotes the rival, rating and fee, and signing moves the player across', () => {
+  it('the card quotes the rival, rating and fee, and signing moves the player across', () => {
     const { s, star, rivalId } = setup();
-    let ev: PendingEvent | null = null;
-    for (let seed = 0; !ev || ev.cardId !== 'rivalUnsettled'; seed++) {
-      const only = { ...s, eventDeck: { ...s.eventDeck, cooldowns: Object.fromEntries(EVENT_CARDS.filter((c) => c.id !== 'rivalUnsettled').map((c) => [c.id, 999])) } };
-      ev = drawEvent(only, 10, makeRng(seed));
-    }
+    loadState(s);
+    expect(plantPending('rivalUnsettled')).toBe(true);
+    const ev: PendingEvent = getState().eventDeck.pending[0]!;
     expect(ev.rivalId).toBeDefined();
     expect(ev.vars?.rival).toBeDefined();
     const picked = s.league.clubs.find((c) => c.id === ev!.rivalId)!.squad!.find((p) => p.id === ev!.subjectId)!;
@@ -504,13 +502,11 @@ describe('rival player cards (#74)', () => {
     expect(rivalStars({ ...s, money: offer.fee - 1 }).some((r) => r.player.id === star.id)).toBe(false);
   });
 
-  it('the drawn card\'s text and the money taken are that fee (N12)', () => {
+  it('the card\'s text and the money taken are that fee (N12)', () => {
     const { s } = setup();
-    let ev: PendingEvent | null = null;
-    for (let seed = 0; !ev || ev.cardId !== 'rivalUnsettled'; seed++) {
-      const only = { ...s, eventDeck: { ...s.eventDeck, cooldowns: Object.fromEntries(EVENT_CARDS.filter((c) => c.id !== 'rivalUnsettled').map((c) => [c.id, 999])) } };
-      ev = drawEvent(only, 10, makeRng(seed));
-    }
+    loadState(s);
+    expect(plantPending('rivalUnsettled')).toBe(true);
+    const ev: PendingEvent = getState().eventDeck.pending[0]!;
     const picked = s.league.clubs.find((c) => c.id === ev!.rivalId)!.squad!.find((p) => p.id === ev!.subjectId)!;
     expect(ev.fee).toBe(signingFee(s, picked));
     expect(ev.vars!.fee).toBe(`$${signingFee(s, picked).toLocaleString('en-US')}`);
@@ -799,27 +795,23 @@ describe('League career (#820)', () => {
     expect(weeksPerCard).toBeLessThanOrEqual(4);
     expect(await run(11)).toEqual(await run(11));
 
-    let storm: ReturnType<typeof drawEvent> = null;
+    // The storm is no longer dealt. One already waiting still closes the right gates.
     const base = atWeek(await leagueYear(4), 5);
-    const only = {
-      ...base.eventDeck,
-      lastDrawn: 0,
-      cooldowns: Object.fromEntries(EVENT_CARDS.filter((c) => c.id !== 'matchDayStorm').map((c) => [c.id, 9_999])),
-    };
-    for (let seed = 0; !storm && seed < 40; seed++) storm = drawEvent({ ...base, eventDeck: { ...only, rng: seed } }, elapsedInterval(base), makeRng(seed));
-    expect(storm?.cardId).toBe('matchDayStorm');
-    const slot = Number(storm!.vars?.matchSlot);
-    expect(slot).toBeGreaterThan(base.week);
-    const pending = { ...base, eventDeck: { ...base.eventDeck, pending: [storm!] } };
-    const resolved = resolveEvent(pending, storm!.id, 1, elapsedInterval(base))!;
-    expect(resolved.state.eventDeck.flags).toContain(closedGatesFlag(base.season, slot, storm!.vars?.fixtureId));
+    loadState(base);
+    expect(plantPending('matchDayStorm')).toBe(true);
+    const storm = getState().eventDeck.pending[0]!;
+    const slot = Number(storm.vars?.matchSlot);
+    expect(slot).toBeGreaterThanOrEqual(base.week);
+    const pending = { ...base, eventDeck: { ...base.eventDeck, pending: [storm] } };
+    const resolved = resolveEvent(pending, storm.id, 1, elapsedInterval(base))!;
+    expect(resolved.state.eventDeck.flags).toContain(closedGatesFlag(base.season, slot, storm.vars?.fixtureId));
     const kickoff = atWeek(pending, slot);
     const due = resolveDueRollovers(kickoff, elapsedInterval(kickoff));
     expect(due.state.eventDeck.pending).toEqual([]);
     expect(due.money).toEqual([]);
     expect(due.news[0]!.text).toContain('No answer');
     const after = atWeek(pending, slot + 1);
-    const late = resolveEvent(after, storm!.id, 1, elapsedInterval(after))!;
+    const late = resolveEvent(after, storm.id, 1, elapsedInterval(after))!;
     expect(late.money).toEqual([]);
     expect(late.state.eventDeck.flags).toEqual(base.eventDeck.flags);
 

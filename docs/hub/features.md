@@ -20,6 +20,8 @@ What comes next is on the [roadmap](roadmap.md).
   other club's court.
 - **Drills, kit bag, missions, mini missions, sponsors, outreach days and supporters** from the club
   loop, in basketball words.
+- **Weekly event cards**: 52 basketball stories about the building, the squad and the town, each with two or
+  three answers, and a word from Mick. None comes round twice in a season.
 - **Recruiting, contracts, the salary cap, staff, the board and club finances.**
 - **Cup and pre-season trial games** beside the league. No draws anywhere: tied games go to overtime.
 

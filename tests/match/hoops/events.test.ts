@@ -1,8 +1,8 @@
 // tests/match/hoops/events.test.ts — the basketball weekly event cards (#38): their shape,
-// their sizes against the club game's own cards, their words, and that nothing uses them yet.
+// their sizes against the club game's own cards, their words, and who deals them.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EVENT_CARDS, type EventCardDef, type EventChoice, type EventEffect } from '../../../src/data/events';
+import { STORY_CARDS, WEEKLY_CARDS, type EventCardDef, type EventChoice, type EventEffect } from '../../../src/data/events';
 import { HOOPS_EVENT_CARDS } from '../../../src/match/hoops/words/events';
 import { moduleSpecifiers } from '../../qa/moduleSpecifiers';
 
@@ -67,7 +67,7 @@ describe('the basketball event cards', () => {
     const ids = HOOPS_EVENT_CARDS.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.filter((id) => !/^hoops[A-Z][A-Za-z]+$/.test(id))).toEqual([]);
-    expect(EVENT_CARDS.filter((c) => ids.includes(c.id))).toEqual([]);
+    expect(STORY_CARDS.filter((c) => ids.includes(c.id))).toEqual([]);
     expect(new Set(HOOPS_EVENT_CARDS.map((c) => c.title)).size).toBe(ids.length);
   });
 
@@ -91,7 +91,7 @@ describe('the basketball event cards', () => {
   });
 
   it('stays inside the sizes the club game\'s cards already use', () => {
-    const club = sizes(EVENT_CARDS);
+    const club = sizes(STORY_CARDS);
     for (const c of HOOPS_EVENT_CARDS) for (const [key, values] of sizes([c])) {
       const range = club.get(key);
       expect(range, `${c.id} uses ${key}, which no club card does`).toBeDefined();
@@ -126,14 +126,15 @@ describe('the basketball event cards', () => {
   it('never mentions footy or a bet', () => {
     const footy = /\b(footy|rugby|league side|tr(?:y|ies)|scrums?|tackl\w+|props?|hookers?|wingers?|full-?backs?|half-?backs?|five-eighths?|front-row\w*|dummy|ruck|maul|sin.?bin|on-?side|off-?side|knock-?ons?|offloads?|kick\w*|punt\w*|boots?|goalposts?|golden point|paddock|pitch|oval|sheds?|jumpers?|jerseys?|umpires?)\b/i;
     const betting = /\b(bet|bets|betting|wagers?|gambl\w*|odds|pokies?|casino|jackpot|raffles?|lottery|loot|gacha)\b/i;
+    // The older cards too: some still arrive with a mini mission.
+    for (const c of [...STORY_CARDS, ...HOOPS_EVENT_CARDS]) for (const t of words(c)) expect(footy.exec(t)?.[0], `${c.id}: ${t}`).toBeUndefined();
     for (const c of HOOPS_EVENT_CARDS) for (const t of words(c)) {
-      expect(footy.exec(t)?.[0], `${c.id}: ${t}`).toBeUndefined();
       expect(betting.exec(t)?.[0], `${c.id}: ${t}`).toBeUndefined();
     }
   });
 });
 
-describe('not switched on', () => {
+describe('switched on', () => {
   const DIR = 'src/match/hoops/words/';
   const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).map((f) => `src/${f.split('\\').join('/')}`).filter((f) => f.endsWith('.ts'));
   const own = files.filter((f) => /\/hoops\/words\/events\w*\.ts$/.test(f));
@@ -145,9 +146,10 @@ describe('not switched on', () => {
     }
   });
 
-  it('is imported by nothing else in the game', () => {
+  it('is dealt by the weekly draw, and reaches the game only through the club\'s card list', () => {
+    expect(WEEKLY_CARDS).toBe(HOOPS_EVENT_CARDS);
     const users = files.filter((f) => !own.includes(f)).filter((f) =>
       moduleSpecifiers(readFileSync(f, 'utf8')).some((s) => /(?:^|\/)words\/events\w*$/.test(s) || (f.startsWith(DIR) && /^\.\/events\w*$/.test(s))));
-    expect(users).toEqual([]);
+    expect(users).toEqual(['src/data/events.ts']);
   });
 });
