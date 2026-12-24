@@ -65,3 +65,6 @@ A career from the rugby league game does not open here.
 - **Every building level does something you notice.** Bigger drills, a sharper scout report, fresher
   legs after a big game and your sponsors' signs beside the court, and each Build card says what the next
   level changes ([#88](https://github.com/ch-leon/big-coach-basketball/issues/88)).
+- **Drills look like basketball.** The Shooting Cage has a hoop, the Stairwell is the home court's stand, the
+  film is of a basketball play, and up to five of your players are in the picture
+  ([#89](https://github.com/ch-leon/big-coach-basketball/issues/89)).

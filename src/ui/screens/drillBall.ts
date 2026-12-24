@@ -1,7 +1,8 @@
 import { BALL_SIZE, drawBall } from '../../art/basketball';
 import type { Facing, Mark, SceneActor } from './drillActor';
 import { clamp, dust, frame, lerp, smooth, station } from './drillBeats';
-import { paddock, rect, shadow, DRILL_SCENE_WIDTH as WIDTH } from './drillSet';
+import { cageNet, outdoorCourt, RING, shootingCage } from './drillCourts';
+import { DRILL_SCENE_WIDTH as WIDTH, rect, shadow } from './drillSet';
 
 const BALL_PIXELS = drawBall();
 /** Its width on the scene, a little over a head's. */
@@ -132,7 +133,7 @@ function soloPass(ctx: CanvasRenderingContext2D, paint: SceneActor, elapsed: num
 }
 
 export function hotPotato(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
-  paddock(ctx);
+  outdoorCourt(ctx);
   if (actors.length === 0) return;
   if (actors.length === 1) {
     soloPass(ctx, actors[0]!, elapsed);
@@ -189,9 +190,9 @@ interface WheelieBin {
 }
 
 const BINS: readonly WheelieBin[] = [
-  { x: 266, y: 110, front: '#465f51', side: '#344e44', ribs: '#638274', lid: '#cfa250', gloss: '#edd084' },
-  { x: 303, y: 113, front: '#496879', side: '#354e61', ribs: '#6c8f9a', lid: '#6fa5b4', gloss: '#aed2d3' },
-  { x: 341, y: 108, front: '#665c52', side: '#514941', ribs: '#877762', lid: '#b36250', gloss: '#d79570' },
+  { x: 232, y: 108, front: '#465f51', side: '#344e44', ribs: '#638274', lid: '#cfa250', gloss: '#edd084' },
+  { x: 266, y: 112, front: '#496879', side: '#354e61', ribs: '#6c8f9a', lid: '#6fa5b4', gloss: '#aed2d3' },
+  { x: 300, y: 108, front: '#665c52', side: '#514941', ribs: '#877762', lid: '#b36250', gloss: '#d79570' },
 ];
 
 function wheelieBin(ctx: CanvasRenderingContext2D, bin: WheelieBin, age: number): void {
@@ -246,22 +247,30 @@ function wheelieBin(ctx: CanvasRenderingContext2D, bin: WheelieBin, age: number)
 const DIP_AT = 137;
 const RISE_AT = 334;
 const RELEASE_AT = 474;
-const SKIM: Mark = { x: 305, y: 64 };
+const SKIM: Mark = { x: 268, y: 63 };
+/** From the ring to the floor, and the bounce that takes it out of the picture, ms. */
+const DROP = 330, BOUNCE = 480;
 
-/** A shot's flight: high over the bins and away, or down onto the middle one's lid and off it. */
-function shotFlight(origin: Mark, time: number, skim: boolean, index: number): { mark: Mark; spin: number; hitAge: number } {
-  const speed = .36;
-  const hitAge = time - (SKIM.x - origin.x) / speed;
+interface Flight { mark: Mark; spin: number; hitAge: number; ringAge: number }
+
+/** A shot's flight: high over the bins, or off the middle one's lid, and either way in. Null once it has bounced away. */
+function shotFlight(origin: Mark, time: number, skim: boolean, index: number): Flight | null {
+  const speed = .36, hop = 260;
+  const lidAt = (SKIM.x - origin.x) / speed;
+  const ringAt = skim ? lidAt + hop : (RING.x - origin.x) / speed;
+  const hitAge = skim ? time - lidAt : -1;
+  const ringAge = time - ringAt;
   // Backspin.
-  if (skim && hitAge >= 0) {
-    return { mark: { x: SKIM.x + hitAge * .3, y: SKIM.y - hitAge * .33 + hitAge ** 2 * .00125 }, spin: hitAge * .012 - (time - hitAge) * .009, hitAge };
-  }
-  const end = skim ? SKIM : { x: WIDTH + 10, y: 70 + index * 4 };
-  return { mark: onArc(origin, end, clamp(time * speed / (end.x - origin.x)), skim ? 46 : 58 - 6 * index), spin: -time * .009, hitAge: -1 };
+  const spin = -time * .009;
+  if (ringAge >= DROP + BOUNCE) return null;
+  if (ringAge >= DROP) return { mark: onArc({ x: RING.x, y: 104 }, { x: WIDTH + 8, y: 110 }, (ringAge - DROP) / BOUNCE, 13), spin, hitAge, ringAge };
+  if (ringAge >= 0) return { mark: { x: RING.x, y: RING.y + (104 - RING.y) * (ringAge / DROP) ** 1.6 }, spin, hitAge, ringAge };
+  if (hitAge >= 0) return { mark: onArc(SKIM, RING, hitAge / hop, 30), spin, hitAge, ringAge };
+  return { mark: onArc(origin, skim ? SKIM : RING, time / (skim ? lidAt : ringAt), skim ? 40 : 38 - 3 * index), spin, hitAge: -1, ringAge };
 }
 
 export function shootPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
-  paddock(ctx);
+  shootingCage(ctx);
   const solo = actors.length === 1;
   const chase = actors.length <= 2 ? elapsed - (solo ? 1280 : 2180) : -1;
   const chaseDuration = solo ? 1430 : 850;
@@ -275,7 +284,7 @@ export function shootPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly
     const contact = { x: mark.x - pursuit + 11, y: mark.y - 62 };
     const skim = solo || index === 1;
     const launch = time - RELEASE_AT;
-    return { paint, mark, time, launch, flight: launch >= 0 ? shotFlight(contact, launch, skim, index) : undefined };
+    return { paint, mark, time, launch, thrown: launch >= 0, flight: launch >= 0 ? shotFlight(contact, launch, skim, index) : null };
   });
 
   const hitAge = shots.find(shot => shot.flight && shot.flight.hitAge >= 0)?.flight?.hitAge ?? -1;
@@ -283,7 +292,7 @@ export function shootPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly
   impact(ctx, { x: SKIM.x + 6, y: SKIM.y + 2 }, hitAge, 1);
 
   // Paint the players in depth order, each with the ball he is still holding.
-  shots.sort((a, b) => a.mark.y - b.mark.y).forEach(({ paint, mark, time, launch, flight }) => {
+  shots.sort((a, b) => a.mark.y - b.mark.y).forEach(({ paint, mark, time, launch, thrown }) => {
     if (chase >= 0 && chase < chaseDuration) {
       const stride = Math.floor(chase / 77) % 6;
       paint(mark, 1, 'run', stride, stride === 2 || stride === 5 ? -1 : 0);
@@ -295,10 +304,14 @@ export function shootPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly
     const beat = time < DIP_AT ? 0 : time < RISE_AT ? 1 : launch < -50 ? 2 : launch < 0 ? 3 : launch < 260 ? 4 : 5;
     if (air >= 1 && time < RISE_AT + 485) dust(ctx, mark.x, mark.y + 1, time - RISE_AT - 340, 3);
     const hold = launch > 520 ? paint(mark, 1, 'idle', 0) : paint(mark, 1, 'shoot', beat, lift);
-    if (!flight && hold) ball(ctx, hold, 0);
+    if (!thrown && hold) ball(ctx, hold, 0);
   });
 
+  let swish = 0;
   for (const { flight } of shots) {
-    if (flight && flight.mark.x < WIDTH + 7) ball(ctx, flight.mark, flight.spin);
+    if (!flight) continue;
+    ball(ctx, flight.mark, flight.spin);
+    if (flight.ringAge >= 0) swish = Math.max(swish, 1 - smooth(flight.ringAge / 260));
   }
+  cageNet(ctx, swish);
 }

@@ -43,7 +43,7 @@ export function outreachPicture(id: OutreachDayId, state: Pick<GameState, 'leagu
  * part to keep: 0 is the top of the scene and 1 the bottom.
  */
 const DRILL_SHOT: Record<DrillId, { cast: 1 | 2; at: number; x: number; width: number; focus: number }> = {
-  chaseTheUte: { cast: 2, at: 1350, x: 90, width: 294, focus: 0.75 },
+  chaseTheUte: { cast: 2, at: 1350, x: 90, width: 294, focus: 0.95 },
   hotPotato: { cast: 2, at: 265, x: 60, width: 270, focus: 0.85 },
   milkCrateMaxOut: { cast: 2, at: 1550, x: 57, width: 270, focus: 1 },
   stairwellOfRegret: { cast: 2, at: 1000, x: 55, width: 270, focus: 0.4 },

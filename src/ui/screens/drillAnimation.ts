@@ -85,12 +85,12 @@ export const DRILL_ANIMATION_CSS = `
 .nrl-drill-animation-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; position: sticky; top: 0; z-index: 1; background: var(--nrl-navy); }
 .nrl-drill-animation-head h2 { margin: 0; font: 700 1.125rem var(--nrl-f-label); text-transform: uppercase; }
 .nrl-drill-animation-head .nrl-btn { flex: none; min-height: 44px; }
-.nrl-drill-stage { display: grid; grid-template-columns: repeat(var(--nrl-drill-cast), minmax(0, 1fr)); gap: 4px; border-radius: 8px; overflow: hidden; background: #608951; }
+.nrl-drill-stage { display: grid; grid-template-columns: repeat(var(--nrl-drill-cast), minmax(0, 1fr)); gap: 4px; border-radius: 8px; overflow: hidden; background: #33425a; }
 .nrl-drill-stage canvas { grid-column: 1 / -1; order: -1; display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .nrl-drill-stage [data-drill-actor] {
   padding: 2px 4px;
   border-radius: 3px;
-  background: #14241eee;
+  background: #141c2aee;
   color: #fff6d7;
   overflow-wrap: anywhere;
   text-align: center;

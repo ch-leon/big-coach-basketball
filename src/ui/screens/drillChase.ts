@@ -1,6 +1,7 @@
 import type { SceneActor } from './drillActor';
 import { clamp, dust, lerp, smooth } from './drillBeats';
-import { paddock, rect, shadow } from './drillSet';
+import { road } from './drillCourts';
+import { rect, shadow } from './drillSet';
 
 const UTE_GROUND = 93;
 const STOP = 2190;
@@ -213,7 +214,7 @@ function driveUte(ctx: CanvasRenderingContext2D, elapsed: number, scroll: number
 
 export function chaseTheUte(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   const scroll = scrollAt(elapsed);
-  paddock(ctx, scroll);
+  road(ctx, scroll);
   driveUte(ctx, elapsed, scroll);
   actors.forEach((paint, index) => {
     const trail = actors.length - 1 - index;

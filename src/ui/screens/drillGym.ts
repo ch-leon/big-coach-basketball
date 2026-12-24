@@ -193,62 +193,54 @@ const TREAD = 26;
 const RISE = 6;
 const stairY = (step: number) => 122 - step * RISE;
 
-function stairwell(ctx: CanvasRenderingContext2D): void {
-  room(ctx, '#798481', '#4d5d60', '#4c6468', '#a4ada0');
-  rect(ctx, '#82908b', 0, 11, WIDTH, 68);
-  rect(ctx, '#6f8581', 0, 56, WIDTH, 66);
-  rect(ctx, '#b1b298', 0, 53, WIDTH, 3);
-  rect(ctx, '#5e7576', 0, 57, WIDTH, 2);
-  for (const x of [24, 139, 255]) {
-    rect(ctx, '#627673', x, 12, 4, 96);
-    rect(ctx, '#a0a999', x + 4, 12, 2, 94);
+/** The home court's stand from the side: concrete steps with a seat on each, the hall's wall and banners behind. */
+function stand(ctx: CanvasRenderingContext2D): void {
+  rect(ctx, '#33425a', 0, 0, WIDTH, HEIGHT);
+  for (let x = 0; x < WIDTH; x += 8) rect(ctx, '#2d3a50', x, 9, 1, HEIGHT);
+  rect(ctx, '#1d2738', 0, 0, WIDTH, 7);
+  rect(ctx, '#53678a', 0, 7, WIDTH, 1);
+  for (const x of [38, 136, 234]) {
+    rect(ctx, '#141c2a', x - 1, 4, 34, 5);
+    rect(ctx, '#fff3b0', x, 6, 32, 2);
   }
-  for (const x of [51, 169]) {
-    window(ctx, x, 15, 65, 29);
-    rect(ctx, '#d2d7bb', x + 3, 18, 59, 4);
-    rect(ctx, '#aac4b1', x + 3, 22, 59, 3);
-    rect(ctx, '#638e88', x + 3, 36, 59, 5);
-    rect(ctx, '#4a6965', x + 3, 29, 59, 2);
-    rect(ctx, '#c5c9ad', x, 44, 64, 1);
+  // Pennants with a ball on each.
+  for (const [k, x] of [22, 84, 146].entries()) {
+    const cloth = k % 2 ? '#e6b93a' : '#b03a3a', edge = k % 2 ? '#a9822a' : '#7d2629';
+    rect(ctx, '#141c2a', x - 2, 16, 26, 2);
+    rect(ctx, cloth, x, 18, 22, 22);
+    for (let row = 0; row < 8; row++) rect(ctx, cloth, x + row, 40 + row, 22 - 2 * row, 1);
+    rect(ctx, edge, x, 18, 22, 2);
+    rect(ctx, '#8b4a1c', x + 6, 25, 10, 10);
+    rect(ctx, '#ef8a3a', x + 7, 25, 8, 10);
+    rect(ctx, '#ef8a3a', x + 6, 26, 10, 8);
+    rect(ctx, '#8b4a1c', x + 10, 25, 1, 10);
+    rect(ctx, '#8b4a1c', x + 6, 30, 10, 1);
   }
-  // Fire reel tucked back into the lower landing wall.
-  rect(ctx, '#576961', 13, 55, 24, 32);
-  rect(ctx, '#ab8974', 15, 56, 20, 28);
-  rect(ctx, '#645650', 17, 59, 16, 22);
-  rect(ctx, '#975846', 20, 62, 10, 15);
-  rect(ctx, '#b9795c', 19, 65, 12, 9);
-  rect(ctx, '#e5bf92', 23, 67, 4, 5);
-  rect(ctx, '#3a4f50', 34, 70, 2, 3);
-  // Recessed door, glazed slot and a small emergency lamp at the top landing.
-  rect(ctx, '#41595c', 340, 8, 31, 42);
-  rect(ctx, '#69807e', 343, 11, 25, 38);
-  rect(ctx, '#546e70', 345, 13, 21, 36);
-  rect(ctx, '#aab5a1', 350, 15, 10, 13);
-  rect(ctx, '#7b9f9a', 351, 19, 8, 8);
-  rect(ctx, '#adbcab', 361, 32, 4, 2);
-  rect(ctx, '#d5d2a6', 349, 4, 12, 3);
-  rect(ctx, '#79976d', 361, 4, 3, 3);
+  // The way out at the top.
+  rect(ctx, '#1d2738', 342, 8, 30, 42);
+  rect(ctx, '#0f1622', 345, 11, 24, 39);
+  rect(ctx, '#2f7d5b', 346, 3, 22, 6);
+  rect(ctx, '#d9f2df', 349, 5, 16, 2);
 
   for (let i = 0; i <= 12; i++) {
     const x = STAIR_LEFT + i * TREAD;
     const y = stairY(i);
     const tread = i === 12 ? WIDTH - x : TREAD;
-    if (i % 2 === 0 || i === 11) {
-      const post = x + 4;
-      rect(ctx, '#425d63', post, y - 29, 4, 26);
-      rect(ctx, '#8b9d93', post, y - 29, 1, 26);
-      rect(ctx, '#475f63', post - 2, y - 4, 8, 2);
-      rect(ctx, '#a7afa1', post + 3, y - 6, 2, 2);
+    if (i < 12) {
+      // A seat facing down to the court.
+      rect(ctx, '#141c2a', x + 19, y - 7, 2, 7);
+      rect(ctx, '#7d2629', x + 20, y - 19, 4, 13);
+      rect(ctx, '#c64a45', x + 20, y - 19, 2, 12);
+      rect(ctx, '#7d2629', x + 10, y - 9, 12, 4);
+      rect(ctx, '#c64a45', x + 10, y - 9, 12, 2);
+      rect(ctx, '#f3eedd', x + 23, y - 17, 1, 2);
     }
     rect(ctx, '#57696d', x, y, tread, HEIGHT - y);
-    // The rail and the lower stringer trace the same pitch between landings.
+    // The stringer follows the pitch of the steps.
     const bands = i === 12 ? 1 : RISE;
     for (let band = 0; band < bands; band++) {
       const left = Math.ceil(band * tread / bands);
       const width = Math.ceil((band + 1) * tread / bands) - left;
-      const railY = y - 32 - band;
-      rect(ctx, '#3a5359', x + left, railY, width, 4);
-      rect(ctx, '#afb7a5', x + left, railY, width, 1);
       rect(ctx, '#697b7c', x + left, y + 4, width, 13 - band);
       rect(ctx, '#42575e', x + left, y + 17 - band, width, 5);
       rect(ctx, '#788482', x + left, y + 16 - band, width, 1);
@@ -263,8 +255,9 @@ function stairwell(ctx: CanvasRenderingContext2D): void {
       rect(ctx, '#738381', x + 18, y + 6, 4, 1);
     }
   }
-  rect(ctx, '#36494e', 0, 122, STAIR_LEFT, 10);
-  rect(ctx, '#aeb1a0', 0, 122, STAIR_LEFT, 1);
+  // The edge of the court.
+  rect(ctx, '#c08a50', 0, 122, STAIR_LEFT, 10);
+  rect(ctx, '#f3eedd', 0, 122, STAIR_LEFT, 1);
   // Board-form marks and a conduit along the concrete side of the stairs.
   for (let i = 0; i < 45; i++) {
     const x = 90 + i * 73 % (WIDTH - 90);
@@ -282,7 +275,7 @@ const STAIR_SUPPORT_X = [7.5, 3, -1.5, -6, -10.5, -15] as const;
 const climbStart = (index: number, count: number) => count === 1 ? 3 : count === 2 ? 2 + index * 4 : count === 3 ? 1 + index * 3 : index * 2;
 
 export function stairwellOfRegret(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
-  stairwell(ctx);
+  stand(ctx);
   actors.forEach((paint, index) => {
     const start = climbStart(index, actors.length);
     let t = Math.max(0, elapsed - 150 - index * 100);

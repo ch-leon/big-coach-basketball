@@ -38,8 +38,6 @@ export function window(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
   rect(ctx, '#99ada0', x - 2, y + h, w + 4, 3);
 }
 
-// A low-contrast ridgeline, gum trees, a post-and-rail fence and close turf.
-// The chase tracks the runners, so each layer wraps at its own speed.
 function gum(ctx: CanvasRenderingContext2D, x: number, base: number, h: number): void {
   const y = base - h;
   const gumBark = '#617467';
@@ -58,7 +56,8 @@ function gum(ctx: CanvasRenderingContext2D, x: number, base: number, h: number):
   }
 }
 
-export function paddock(ctx: CanvasRenderingContext2D, scroll = 0): void {
+/** Sky, a low ridgeline and gum trees, down to y 52. The chase tracks the runners, so each layer wraps at its own speed. */
+export function outside(ctx: CanvasRenderingContext2D, scroll = 0): void {
   rect(ctx, '#99c9d3', 0, 0, WIDTH, 48);
   rect(ctx, '#b5d9d7', 0, 10, WIDTH, 33);
   rect(ctx, '#d5e5cf', 0, 23, WIDTH, 18);
@@ -82,37 +81,5 @@ export function paddock(ctx: CanvasRenderingContext2D, scroll = 0): void {
     gum(ctx, x + 27, 46, 32);
     gum(ctx, x + 95, 46, 21);
     gum(ctx, x + 109, 45, 25);
-  }
-  rect(ctx, '#80a363', 0, 52, WIDTH, HEIGHT - 52);
-  for (const [y, h] of [[60, 7], [78, 10], [101, 14], [127, 6]] as const) rect(ctx, '#759b58', 0, y, WIDTH, h);
-  for (const y of [43, 49]) {
-    rect(ctx, '#354e47', 0, y + 1, WIDTH, 2);
-    rect(ctx, '#c6c3a6', 0, y, WIDTH, 1);
-  }
-  for (let x = -Math.round(scroll * .52) % 32; x < WIDTH; x += 32) {
-    rect(ctx, '#415946', x, 41, 4, 13);
-    rect(ctx, '#ada887', x, 41, 2, 11);
-    rect(ctx, '#e1d4a2', x, 40, 3, 1);
-    rect(ctx, '#618947', x - 2, 53, 9, 2);
-  }
-  for (let i = 0; i < 82; i++) {
-    const y = 56 + i * 11 % 76;
-    const x = ((i * 47 - Math.round(scroll * (y / 125))) % WIDTH + WIDTH) % WIDTH;
-    rect(ctx, i % 4 ? '#658b50' : '#a7bc70', x, y, i % 5 + 1, 1);
-    if (i % 3 === 1) rect(ctx, '#61884f', x + 1, y - 1, 1, 1);
-  }
-  for (let x = -Math.round(scroll) % 48; x < WIDTH; x += 48) {
-    rect(ctx, '#a5b881', x, 90, 24, 1);
-    rect(ctx, '#c9d791', x + 5, 120, 26, 1);
-  }
-  for (let x = 16 - Math.round(scroll) % 352; x <= WIDTH + 8; x += 352) {
-    shadow(ctx, x, 123, 9);
-    rect(ctx, '#533d35', x - 7, 120, 15, 3);
-    rect(ctx, '#f6a341', x - 6, 120, 12, 1);
-    for (let i = 0; i < 5; i++) {
-      rect(ctx, '#ac4e33', x - i - 1, 110 + i * 2, 3 + i * 2, 2);
-      rect(ctx, i === 2 ? '#fff1c1' : '#fc8a37', x - i, 110 + i * 2, 2 * i + 1, 2);
-      rect(ctx, '#f9c260', x - i, 110 + i * 2, 1, 2);
-    }
   }
 }

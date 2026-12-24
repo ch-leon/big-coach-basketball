@@ -14,6 +14,8 @@ function blank(): CanvasRenderingContext2D {
 }
 
 describe('drill scenes', () => {
+  it('last no longer than they did', () => { expect(DRILL_DURATION_MS).toBeLessThanOrEqual(3300); });
+
   const most = Math.max(...DRILL_PLACES);
   for (const { id } of DRILLS) for (let n = 1; n <= most; n++) {
     it(`${id} keeps ${n} in the picture, apart, from start to finish`, () => {

@@ -8,28 +8,28 @@ const gazLook = plainAppearance('coach-gaz-video');
 const gazKit = buildKit(0xb06c34, 0xf8cf75, 'sleeves');
 const coaches = new WeakMap<CanvasRenderingContext2D, SceneActor>();
 
-/** A pass into a two-on-one. Pause the film, trace the gap, then let the cutter through. */
+/** A back-door cut. Pause the film, trace the gap, then let the cutter through to the ring. */
 function replay(ctx: CanvasRenderingContext2D, t: number): void {
   const r = (c: string, x: number, y: number, w: number, h: number) => rect(ctx, c, x, y, w, h);
   r('#16253a', 74, 5, 197, 71);
   r('#344a60', 76, 7, 193, 67);
   r('#101e35', 78, 8, 189, 63);
-  r('#3f7765', 81, 11, 183, 57);
-  for (let x = 83; x < 263; x += 18) {
-    r('#538b71', x, 12, 9, 54);
-    r('#87ae86', x, 13, 1, 53);
-    r('#c4d4a3', x - 1, 39, 3, 1);
-  }
-  r('#c2d6a7', 83, 12, 179, 1);
-  r('#c2d6a7', 83, 65, 179, 1);
-  r('#d3d7ac', 245, 13, 2, 53);
+  // Half a court from above, its ring at the right.
+  r('#c58d50', 81, 11, 183, 57);
+  for (let y = 15; y < 68; y += 5) r('#b57e44', 81, y, 183, 1);
+  r('#a8423a', 214, 28, 48, 23);
+  for (const [x, y, w, h] of [[83, 12, 180, 1], [83, 66, 180, 1], [83, 12, 1, 55], [262, 12, 1, 55], [214, 28, 48, 1], [214, 50, 48, 1], [214, 28, 1, 23]] as const) r('#f3e6c6', x, y, w, h);
+  for (let y = 16; y < 63; y++) r('#f3e6c6', 238 - Math.sqrt(Math.max(0, 1 - ((y - 39) / 24) ** 2)) * 52, y, 1, 1);
+  r('#f3eedd', 256, 34, 1, 11);
+  r('#ef5a2a', 251, 37, 5, 5);
+  r('#a8423a', 252, 38, 3, 3);
   const paused = t >= 890 && t < 2240;
   const play = Math.min(890, t) + Math.max(0, t - 2240);
   const run = smooth(play / 890);
   const breakaway = smooth((play - 890) / 940);
   const shirt = (x: number, y: number, home: boolean) => {
     const foot = Math.floor(play / 105 + y) % 2;
-    r('#285855', x - 4, y + 2, 9, 2);
+    r('#8a5c30', x - 4, y + 2, 9, 2);
     r('#24283a', x - 2, y + foot, 1, 3);
     r('#24283a', x + 1, y - foot, 1, 3);
     r('#243145', x - 3, y - 4, 6, 5);
@@ -38,23 +38,31 @@ function replay(ctx: CanvasRenderingContext2D, t: number): void {
     r('#352638', x - 2, y - 7, 4, 3);
     r('#ecc28b', x - 1, y - 6, 3, 2);
   };
-  const runner = 119 + run * 48 + breakaway * 85;
+  const runner = 119 + run * 48 + breakaway * 78;
   for (const y of [27, 44, 57]) shirt(202 + y / 4 - 18 * run + breakaway * 23, y + run * 3, false);
   shirt(105 + run * 47 + breakaway * 25, 53, true);
   shirt(119 + run * 58 + breakaway * 19, 40, true);
-  shirt(runner, 24 - breakaway * 3, true);
+  shirt(runner, 24 + breakaway * 15, true);
   const pass = smooth((play - 890) / 250);
-  r('#fff0c6', lerp(123 + run * 57, runner + 3, pass), 37 - pass * 16 - breakaway * 3, 4, 2);
+  const bx = lerp(123 + run * 57, runner + 3, pass), by = lerp(37, 21 + breakaway * 15, pass);
+  r('#7a3a12', bx, by, 4, 4);
+  r('#ff8a2e', bx, by, 3, 3);
   if (paused) {
     r('#14243b', 251, 54, 10, 9);
     for (const x of [253, 257]) r('#f8eabb', x, 56, 2, 5);
     const draw = smooth((t - 1190) / 485);
-    for (let i = 0; i < draw * 23; i++) r('#ffe578', 172 + 2 * i, 24 - Math.sin(i / 11) * 7, 2, 2);
-    if (draw === 1) for (let i = 0; i < 5; i++) {
-      r('#ffe578', 218 - i, 18 - i, 2, 2);
-      r('#ffe578', 218 - i, 18 + i, 2, 2);
+    const at = (p: number) => ({ x: 172 + 70 * p, y: 24 + 14 * p - Math.sin(p * Math.PI) * 9 });
+    for (let i = 0; i <= draw * 35; i++) {
+      const p = at(i / 35);
+      r('#5b3a1c', p.x, p.y + 1, 2, 2);
+      r('#ffef6b', p.x, p.y, 2, 2);
     }
-    if (draw > 0) r('#ff7655', 171 + 46 * draw, 23 - Math.sin(draw * 2) * 7, 3, 3);
+    if (draw === 1) for (let i = 0; i < 5; i++) {
+      r('#ffef6b', 242 - i, 38 - i, 2, 2);
+      r('#ffef6b', 242 - i, 38 + Math.floor(i / 3), 2, 2);
+    }
+    const tip = at(draw);
+    if (draw > 0) r('#ff5a3c', tip.x, tip.y - 1, 3, 3);
   }
   r('#ecad55', 81, 69, Math.round(play / 1950 * 183), 1);
   r('#aab6bb', 166, 72, 11, 1);
