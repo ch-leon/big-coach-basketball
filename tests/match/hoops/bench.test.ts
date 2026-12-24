@@ -148,6 +148,22 @@ describe('who comes off, and for whom (§6.3)', () => {
     expect(asks(st)).toEqual([[4, 4, 'rotation']]);
   });
 
+  it('a man with more Stamina stays on longer before his planned rest', () => {
+    const st = at(2, 100);
+    const m = st.players[1]!.man;
+    const longest = (stamina: number): number => {
+      m.sheet = { ...m.sheet, stats: { ...m.sheet.stats, stamina } };
+      for (m.since = 0; !asks(st).length; ) m.since += ticks(1);
+      return m.since;
+    };
+    const usual = longest(60);
+    expect(usual).toBeGreaterThan(ticks(HOOPS.rotation.standard.stint));
+    expect(longest(66)).toBeGreaterThan(usual);
+    // Nobody is hurried off for want of it: his legs see to that.
+    expect(longest(54)).toBe(ticks(HOOPS.rotation.standard.stint));
+    expect(longest(48)).toBe(ticks(HOOPS.rotation.standard.stint));
+  });
+
   it('the bench finishes a blowout; a close one is finished by the starters', () => {
     const st = at(4, 30);
     st.score.home = 40;
