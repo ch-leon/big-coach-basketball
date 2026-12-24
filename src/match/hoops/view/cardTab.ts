@@ -15,6 +15,13 @@ export interface FullTime {
   lines: readonly PlayerLine[];
   /** The player of the match. */
   best: PlayerLine;
+  about: About;
+}
+
+/** What the match itself doesn't say: its number, for the back page to deal its lines by, and how good each side is on paper. */
+export interface About {
+  issue: number;
+  ratings?: Record<Side, number>;
 }
 
 /** The space a tab has before it scrolls, CSS px. */
@@ -32,7 +39,7 @@ export interface CardTab {
   css?: string;
 }
 
-export function fullTime(snap: HoopsSnapshot, events: readonly HoopsEvent[]): FullTime {
+export function fullTime(snap: HoopsSnapshot, events: readonly HoopsEvent[], about: About = { issue: snap.tick }): FullTime {
   const lines = playerLines(events, snap.men);
-  return { snap, events, totals: teamTotals(events), lines, best: playerOfMatch(lines, snap.score) };
+  return { snap, events, totals: teamTotals(events), lines, best: playerOfMatch(lines, snap.score), about };
 }

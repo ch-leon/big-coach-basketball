@@ -106,11 +106,11 @@ export function bootHoopLab(): void {
     board?.destroy();
     const b = (board = new Scoreboard());
     card?.destroy();
-    const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
+    const { home, away } = clubSides(params.home, params.away);
+    const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' }), { issue: ctrl.seed, ratings: { home: home.rating, away: away.rating } }));
     ticker?.destroy();
     const t = (ticker = new Ticker());
     scout?.destroy();
-    const { home, away } = clubSides(params.home, params.away);
     const q = (scout = new ScoutCard(away.name, scoutReport(home, away), () => ctrl.play(), !params.reel));
     booth.reset();
     watch.open(params.reel ? null : ctrl);
