@@ -510,7 +510,7 @@ export const HOOPS = {
    * that, times the usual. `push`: points of % on running a break when it is on, and `boards`: how often an ordinary rebound is run
    * too, %. `pace`: bringing it up, times the usual. `loose`: points of % on losing the dribble. `glass`: points of % on offensive rebounds.
    * `gaps`: points of make % on its shots off the catch against a defence that is all zone (a Zone's `zone` is its share of that): the ball moves until the zone does not.
-   * `run`: points of make % for each point of the shooter's Speed over 60 (as played), on a break or a jump shot taken before the passes the offence wants: quick men get away early.
+   * `run`: points of make % for each point of the shooter's Speed over 60 (as played), on a break, or on a jump shot taken before the passes the offence wants: quick men get away early.
    */
   offence: {
     /** Post-ups and drives, and the ball at the rim. */
@@ -527,7 +527,7 @@ export const HOOPS = {
   /**
    * The defence's plans (§6.2). `onBall`, `offBall`, `sag`: how far off their men they stand, and how far they
    * sag, times `defence`'s. `zone`: how far each is drawn from his man to his place in the zone, 0 to 1. `drive`: points
-   * for the man on the ball against a drive, `help`: points of % on help coming, `caught`: points of % on losing a cutter, `pass`: points of % on a pass getting there, `read`: points of % off it for each pass this trip has already had over two, `shift`: points of make % on a shot off the catch for each of those, `quick`: points of make % on a jump shot taken before the offence has had the passes it wants (`decide.passesWanted`): the defence is still strung out,
+   * for the man on the ball against a drive, `help`: points of % on help coming, `caught`: points of % on losing a cutter, `pass`: points of % on a pass getting there, `read`: points of % off it for each pass this trip has already had over two, `shift`: points of make % on a shot off the catch for each of those, `quick`: points of make % on a jump shot, or any shot on a break, taken before the offence has had the passes it wants (`decide.passesWanted`): the defence is still strung out,
    * `inside`: points of make % off a shot at the rim or from short range, `size`: points more off one it contests for each point of the contesting man's Strength over 60 (as played), `cutter`: points of make % on one at the rim off the catch, `post`: points for the man guarding a post-up, `flat`: points of % on being caught
    * up the floor by a break,
    * `glass`: points of % on the offence's rebounds. `over` to `hedge`: shares on a screen (§5.4), and `reads`: does Hoops IQ move them. `reach`: reaching on the

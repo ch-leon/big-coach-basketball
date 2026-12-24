@@ -404,7 +404,7 @@ and in a lab address: `home=red.inside.zone`.
   there. It gives up the early shot, before it has set, and loses the odd cutter. Motion finds the gaps in it.
 - **Press** wears its own men out: running on defence costs them twice the legs. It gives up the early shot and jumps
   the cutter. It is run past less often than it was (12% of trips, not 27%), so fast breaks make 15 to
-  17% of the points against it, inside the [§12](#12-balance-targets) band. They were 19 to 21%.
+  17.5% of the points against it, inside the [§12](#12-balance-targets) band. They were 19 to 21%.
 
 Share of games won by the side with the attack, 60 v 60, 4,000 matches a cell with the luck of the shots
 taken out ([how](basketball-tuning.md#shot-luck-out)), ±0.6. The away side defends with the column's
@@ -433,9 +433,10 @@ Run and gun and Motion, against Man and Zone, are 6,000 matches a cell. The othe
 played with `cover.zone.flat` at 31, not 33, which only touches how often a break catches the Zone up the floor.
 
 **The acceptance test is met but for one counter.** Six of the seven are worth 4 to 6 points and no plan
-averages above 53%. Motion against Man is worth 3.7, and cannot be made to pass by much: 4 points over
-Man and at least 4 more over a Zone, with at most 6 lost to a Press, already average 53.3%. The 53%
-cap wins.
+averages above 53%. Motion against Man wins 52.9%. That is 3.7 more than Balanced measured there, but
+Balanced against Man is the same side twice, so its true share is 50% and the counter is really worth
+about 3. It cannot reach 4 under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer
+against a Press average 53.3%. The most the cap allows is 3.7. The cap wins.
 
 **Fit, measured.** A lab squad built for a plan (`red.forgun`) trades 20 points of what the plan does not need
 for 20 of what it does, so it is no better a squad. Two rules carry the fit that the contests did not
@@ -452,8 +453,8 @@ just before the last small change to the Zone, 1 point of make % on `inside` and
 | Zone | Speed for Strength | +1.2 | -2.1 |
 | Press | Strength and Shooting for Speed and Stamina | +4.4 | +1.2 |
 
-So the right plan is worth 2 to 3 points more to a squad built for it than to an ordinary one. That is
-two to three standard errors on each row, and all six rows agree.
+So the right plan is worth about 2 to 3.5 points more to a squad built for it than to an ordinary one. Each row
+alone is only one to two standard errors from nothing (±1.8); that all six agree is the evidence.
 
 ### 6.3 Rotation
 

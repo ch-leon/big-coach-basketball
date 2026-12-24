@@ -113,7 +113,7 @@ function ratio(xs: readonly { n: number; per: number }[]): Stat {
 }
 
 /** How lucky the home side's shots were, points: each unfouled, unblocked shot's points less its chance's worth, home less away. Nought on average. */
-function shotLuck(r: HoopsResult): number {
+export function shotLuck(r: HoopsResult): number {
   let luck = 0;
   let up: HoopsResult['events'][number] | null = null;
   for (const e of r.events) {
@@ -129,7 +129,7 @@ function shotLuck(r: HoopsResult): number {
 
 /**
  * The mean of `ys` with the part `luck` explains taken out. `luck` averages nought over enough matches, so
- * the answer is the same one, only surer: about as sure as three times the matches (a control variate).
+ * the answer is the same one, only surer (a control variate): a margin is as sure as from nearly three times the matches, a win share from half as many again.
  */
 function lessLuck(ys: readonly number[], luck: readonly number[]): Stat {
   const [y, x] = [stat(ys).mean, stat(luck).mean];

@@ -169,7 +169,7 @@ export function parseTeamId(text: string): LabTeamId {
     const stat = STATS.find((k) => k === plus?.[1]);
     if (stat) out.plus = { stat, by: Number(plus![2]) };
     const built = o.startsWith('for') ? o.slice(3) : '';
-    if (built in BUILT) out.built = built as keyof typeof BUILT;
+    if (Object.keys(BUILT).includes(built)) out.built = built as keyof typeof BUILT;
     if (legs) out.legs = Math.min(100, Number(legs[1]));
   }
   return out;
