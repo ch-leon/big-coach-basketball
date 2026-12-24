@@ -17,7 +17,7 @@ the short version. The rugby league game's roadmap is in
 ## Next
 
 1. **A season worth playing**: the home court, facilities that show, rotation, recruiting by need, money
-   for 12 players, the and the first ten minutes.
+   for 12 players, and the first ten minutes.
 2. **Your players, your competitions**: promised minutes, import spots, juniors who grow, the Cup, the 3x3.
 3. **A career**: five seasons that hold up, records, and an end to reach.
 4. **Launch**: name, app ids, hosting, prices and store builds.
