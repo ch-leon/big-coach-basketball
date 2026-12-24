@@ -410,29 +410,30 @@ Share of games won by the side with the attack, 60 v 60, 2,500 matches a cell wi
 taken out ([how](basketball-tuning.md#shot-luck-out)), ±0.8. The away side defends with the column's
 plan, and the other end of the floor is Balanced against Man. Measured again with the changes of
 [#92](https://github.com/ch-leon/big-coach-basketball/issues/92), which let a good shooter have the ball more
-(played just before its last step, which left starters' usual minutes alone):
+(Run and gun against Man and Press are from 7,500 matches, ±0.45):
 
 | | Man | Zone | Press | Average |
 |---|---|---|---|---|
-| Inside | 50.3% | 44.8% | 49.6% | 48.3% |
-| Balanced | 50.0% | 51.2% | 46.7% | 49.3% |
-| Perimeter | 49.5% | 55.1% | 47.2% | 50.6% |
-| Run and gun | 50.0% | 55.1% | 54.0% | 53.0% |
-| Motion | 52.2% | 57.1% | 46.5% | 51.9% |
-| Average | 50.4% | 52.7% | 48.8% | |
+| Inside | 50.5% | 45.1% | 49.4% | 48.3% |
+| Balanced | 50.4% | 51.7% | 47.2% | 49.8% |
+| Perimeter | 49.3% | 55.2% | 48.0% | 50.8% |
+| Run and gun | 49.7% | 54.3% | 52.7% | 52.2% |
+| Motion | 51.9% | 57.2% | 47.3% | 52.1% |
+| Average | 50.4% | 52.7% | 48.9% | |
 
 | Counter | Wanted | Swing against the same plan v Man, ±1.1 |
 |---|---|---|
-| Inside v Zone | − | -5.5 |
-| Perimeter v Zone | + | +5.6 |
-| Run and gun v Zone | + | +5.1 |
-| Run and gun v Press | + | +4.0 |
-| Motion v Zone | + | +4.9 |
-| Motion v Press | − | -5.7 |
-| Motion v Man, against Balanced v Man | + | +2.2 |
+| Inside v Zone | − | -5.4 |
+| Perimeter v Zone | + | +5.9 |
+| Run and gun v Zone | + | +4.6 |
+| Run and gun v Press | + | +3.0 (±0.6) |
+| Motion v Zone | + | +5.3 |
+| Motion v Press | − | -4.6 |
+| Motion v Man, against Balanced v Man | + | +1.5 |
 
-**The acceptance test is met but for one counter.** Six of the seven are worth 4 to 6 points and no plan
-averages clearly above 53%; Run and gun is at the cap (53.0%, ±0.5). Motion against Man is worth about 2 to 3. It cannot reach 4
+**The acceptance test is met but for two counters.** Five of the seven are worth 4 to 6 points and no plan
+averages above 53%. Run and gun against a Press is worth about 3 since #92, a point short; it has room under the cap to be
+put back. Motion against Man is worth about 2. It cannot reach 4
 under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer against a Press average
 53.3%. The cap wins.
 
