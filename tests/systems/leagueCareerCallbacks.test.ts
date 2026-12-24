@@ -210,14 +210,14 @@ describe('async result ownership across fresh careers', () => {
 
   it('saves a settled week synchronously under its existing session despite unrelated and obsolete locks', async () => {
     const { held, request } = installLocks();
-    held.add('nrl-sim-save-lock');
+    held.add('hoops-sim-save-lock');
     held.add(slotWriterLockName(1, null));
     expect(await acquireSlotWriterSession(1, DEV_TEST_PREFIX)).toBe('acquired');
     const {bytes, original} = startLeagueMatch();
     // Obsolete origin-wide leases cannot block this slot's settlement.
     const lease = JSON.stringify({token: 'other-tab', expires: Date.now() + 60_000});
-    bytes.set('nrl-sim-save-lock', lease);
-    bytes.set(DEV_TEST_PREFIX + 'nrl-sim-save-lock', lease);
+    bytes.set('hoops-sim-save-lock', lease);
+    bytes.set(DEV_TEST_PREFIX + 'hoops-sim-save-lock', lease);
     request.mockClear();
     const matches: Events['match:started'][] = [];
     bus.on('match:started', value => { matches.push(value); });
@@ -233,8 +233,8 @@ describe('async result ownership across fresh careers', () => {
     expect(pendingLeagueSaveProblem()).toBeNull();
     expect(saveIfChanged(getState())).toBe(true);
     expect(request).not.toHaveBeenCalled();
-    expect(bytes.get('nrl-sim-save-lock')).toBe(lease);
-    expect(bytes.get(DEV_TEST_PREFIX + 'nrl-sim-save-lock')).toBe(lease);
+    expect(bytes.get('hoops-sim-save-lock')).toBe(lease);
+    expect(bytes.get(DEV_TEST_PREFIX + 'hoops-sim-save-lock')).toBe(lease);
   });
 
   it('holds a settled watched week for storage retry without overwriting its checkpoint or starting another match', async () => {

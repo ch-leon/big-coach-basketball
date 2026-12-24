@@ -155,7 +155,7 @@ describe.each([['Kit & colours', viaKit], ['a names file', viaNamesFile]] as con
   it('writes nothing with the commercial flag off, or inside the finals trial', () => {
     recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
     const before = storage.map.get(FIRST_RUN_KEY);
-    setCareerNamespace('nrl-sim-finals:');
+    setCareerNamespace('hoops-sim-finals:');
     rename('Trial Name');
     setCareerNamespace(null);
     __setCommercial(false);

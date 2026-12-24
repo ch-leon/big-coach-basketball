@@ -31,7 +31,7 @@ function optionLabel(s: GameState, t: MiniMissionTerms) {
     const p = s.squad.find(p => p.id === t.people[1].id);
     if (p) return `${p.name} · ${TRAITS[t.skill].name} I · ${xpText(lessonXp(s,p))} XP/week`;
   }
-  const detail = t.kind === 'veteranMentor' ? TRAITS[t.skill].name : t.kind === 'councilClinics' ? t.position : '';
+  const detail = t.kind === 'veteranMentor' ? TRAITS[t.skill].name : '';
   return [...currentMiniMissionPeople(s,t).map(p => p.name), detail, t.cost ? fmtMoney(t.cost) : 'Free'].filter(Boolean).join(' · ');
 }
 

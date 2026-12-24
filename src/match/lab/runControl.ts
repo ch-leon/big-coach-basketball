@@ -24,7 +24,7 @@ export function hashQuery(hash: string): URLSearchParams {
   return new URLSearchParams(hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '');
 }
 
-/** `flag=nrl1:...` wins; otherwise `seed`, `home`, `away` and `tick`, each falling back to its default. */
+/** `flag=hoops1:...` wins; otherwise `seed`, `home`, `away` and `tick`, each falling back to its default. */
 export function parseRunPoint(sp: URLSearchParams, defaults: { home: string; away: string }): RunPoint {
   const flag = sp.get('flag') ? decodeFlag(sp.get('flag')!) : null;
   if (flag) return { seed: flag.seed, tick: flag.tick, home: flag.home, away: flag.away, note: flag.note };

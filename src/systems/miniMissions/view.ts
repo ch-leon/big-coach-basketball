@@ -14,11 +14,11 @@ import { xpText } from '../training';
 import { miniMissionVariant } from './variants';
 
 export type MiniMissionProgress = MiniMissionRun | MiniMissionResult;
-export type MiniMissionAction = 'swap' | 'captain' | 'drills' | 'volunteer' | 'helper' | 'leave' | 'junior' | 'curfew';
+export type MiniMissionAction = 'swap' | 'captain' | 'drills' | 'helper' | 'leave' | 'curfew';
 const steps: Record<Exclude<MiniMissionProof, 'miss' | 'pause'>, string> = {
   start: 'Start', lesson: 'Lesson', beside: 'Start beside the centre', centre: 'Start at centre', out: 'Sit out',
   bench: 'Bench', pair: 'Start together', vote: 'Fan selection', leave: 'Leave', homeStart: 'Home start',
-  crew: 'Helper', filmAndCaptain: 'Film and captain', clinic: 'Clinic',
+  crew: 'Helper', filmAndCaptain: 'Film and captain',
 };
 const slotName = (slot: number) => positionWord(LINEUP_SLOTS[slot]);
 const roles = (terms: MiniMissionTerms) => terms.kind === 'unhappyTalk'
@@ -47,7 +47,6 @@ export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]
     case 'homesick': return `Give ${first!.name} two games of leave, then start him at home.`;
     case 'stormDamage': return 'Send a different starter to the working bee for each of two games.';
     case 'captainFuming': return `Give ${first!.name} a film session and start him as captain in the same week. Do it twice in three games.`;
-    case 'councilClinics': return `Send two different volunteers over three recovery weeks to scout a ${t.position}. Each can give up to 10 recovery.`;
   }
 }
 
@@ -64,7 +63,7 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
   const {terms: t, won, used} = run;
   const {starters} = side;
   const vote = t.kind === 'tvFeature' ? t.votes[used] : undefined;
-  const a = vote ? people.find(p => p.id === vote.reserveId) : people[t.kind === 'councilClinics' || t.kind === 'stormDamage' ? won : 0];
+  const a = vote ? people.find(p => p.id === vote.reserveId) : people[t.kind === 'stormDamage' ? won : 0];
   const b = people[1];
   const subject = a ? { subjectId:a.id } : {};
   const start = (slot: number, next: string, partnerId?: string): Instruction => ({
@@ -122,8 +121,6 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
         spot:{kind:'starter', slot:bestSlot()},
         checks:[`Film session ${side.film ? '✓' : 'pending'}`, `Starting captain ${captain ? '✓' : 'pending'}`] };
     }
-    case 'clinic': return { ...subject, next:a && side.clinicLoss ? `${a.name} gives up ${side.clinicLoss} recovery`
-      : a ? `${a.name} has no recovery to give up. Choose a volunteer` : 'Choose a new volunteer', action:'volunteer' };
   }
   throw Error('Missing mini mission goal');
 }
@@ -159,11 +156,10 @@ export function miniMissionView(s: GameState, run: MiniMissionProgress,
   const target = goals.length;
   const dates = selection?.dates ?? [];
   const choice = s.miniMissions.choices.find(c => c.runKey === t.runKey);
-  const deadline = choice?.kind === 'junior' ? `Before ${choice.picksLeft} more pick${choice.picksLeft === 1 ? '' : 's'}`
-    : choice ? 'Before you advance' : dates.length ? `By Week ${dates[dates.length - 1].week}` : '';
+  const deadline = choice ? 'Before you advance' : dates.length ? `By Week ${dates[dates.length - 1].week}` : '';
   const participants = run.phase === 'active' ? currentMiniMissionPeople(s,t) : t.people;
   const plan: Instruction = run.phase === 'active' ? instruction(s,run,selection!,participants)
-    : choice ? { action:choice.kind, next:choice.kind === 'junior' ? 'Choose a junior' : 'Choose a trait before advancing' }
+    : choice ? { action:choice.kind, next:'Choose a trait before advancing' }
     : { next:run.reason };
   const {people, subject, comparison, occupantId} = selections(s, participants, plan, selection);
   const status = run.phase === 'complete' ? 'Complete' : run.phase === 'ended' ? 'Ended' : selection?.blocked ? 'Paused'

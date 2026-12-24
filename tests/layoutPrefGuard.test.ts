@@ -48,7 +48,7 @@ describe('the layout preference guard', () => {
     expect(handRolled("  try { return localStorage.getItem(BUILD_VIEW_KEY) === 'list' ? 'list' : 'cards'; }")).toHaveLength(1);
     expect(handRolled('    try { localStorage.setItem(RECRUIT_VIEW_KEY, layout); }')).toHaveLength(1);
     expect(handRolled("    try { localStorage.setItem(SQUAD_VIEW_KEY, id); } catch { /* Storage may be unavailable. */ }")).toHaveLength(1);
-    expect(handRolled("const v = localStorage.getItem('nrlsim.sponsorsView');")).toHaveLength(1);
+    expect(handRolled("const v = localStorage.getItem('hoops-sim.sponsorsView');")).toHaveLength(1);
     expect(handRolled("a\nb\nlocalStorage.setItem(MISSIONS_VIEW_KEY, id);")).toEqual([{ line: 3, text: 'localStorage.setItem(MISSIONS_VIEW_KEY, id);' }]);
   });
 
@@ -57,6 +57,6 @@ describe('the layout preference guard', () => {
     expect(handRolled("const t = localStorage.getItem(LOG_MODE_KEY);")).toEqual([]);
     expect(handRolled("localStorage.setItem(slotKey(1), raw);")).toEqual([]);
     expect(handRolled("const buildLayoutPref = layoutPref<CardsList>(BUILD_VIEW_KEY, ['cards', 'list'], 'cards');")).toEqual([]);
-    expect(handRolled("export const BUILD_VIEW_KEY = 'nrlsim.buildView';")).toEqual([]);
+    expect(handRolled("export const BUILD_VIEW_KEY = 'hoops-sim.buildView';")).toEqual([]);
   });
 });

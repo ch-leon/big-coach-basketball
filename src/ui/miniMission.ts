@@ -67,7 +67,6 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
 }
 
 export function miniMissionCount(v: MiniMissionView, count = v.earned) {
-  if (v.choice?.kind === 'junior') return v.deadline;
   if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at centre`;
   return `${count}/${v.target}`;
 }

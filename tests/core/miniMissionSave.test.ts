@@ -372,7 +372,7 @@ describe('mini mission save boundary (#1353)', () => {
       { ...header, kind: 'stormDamage', people: [a!], cost: 3000 },
       { ...header, kind: 'captainFuming', people: [a!] },
     ];
-    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'specialistCoach', 'councilClinics'].sort());
+    expect(Object.keys(MINI_MISSIONS).sort()).toEqual([...cases.map(t => t.kind), 'unhappyTalk', 'rivalUnsettled', 'missedCurfew', 'specialistCoach'].sort());
     for (const id of Object.keys(MINI_MISSIONS)) expect(cardById(id)?.id).toBe(id);
     for (const t of cases) {
       t.eventId = `${t.kind}-s1w8`;
@@ -437,7 +437,6 @@ describe('rejects inconsistent records', () => {
     ['a foreign club', invite, (_, m) => { m.invitation!.terms.clubId = 'other'; }],
     ['a future season', invite, (_, m) => { m.season++; }],
     ['a repeated variant', invite, (_, m) => { m.offered.push('unhappyTalk'); }],
-    ['a Card Week offer in League', invite, (_, m) => { m.offered.push('councilClinics'); }],
     ['a future offer', invite, (_, m) => { m.lastOfferedAt!++; }],
     ['an invalid variant', invite, (_, m) => { Object.assign(m.invitation!.terms, { kind: 'constructor' }); }],
     ['an unknown profile', invite, (_, m) => { Object.assign(m.invitation!.terms, { profile: 'other' }); }],

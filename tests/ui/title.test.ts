@@ -371,12 +371,12 @@ describe('one yellow button on the slots screen (#613)', () => {
   });
 
   it('saves with no time kept (from before meta) fall to the first filled slot', async () => {
-    for (const slot of [2, 3]) localStorage.setItem(`nrl-sim-save-slot-${slot}`, JSON.stringify(await leagueSlotState(`Club ${slot}`)));
+    for (const slot of [2, 3]) localStorage.setItem(`hoops-sim-save-slot-${slot}`, JSON.stringify(await leagueSlotState(`Club ${slot}`)));
     expect(yellow(slotsScreen())).toEqual(['data-nrl-continue-2']);
   });
 
   it('with only an unreadable save it is New game on the first empty slot, never the one that replaces it', () => {
-    localStorage.setItem('nrl-sim-save-slot-1', '{not a save');
+    localStorage.setItem('hoops-sim-save-slot-1', '{not a save');
     const root = slotsScreen();
     expect(root.querySelector('[data-nrl-continue-1]')).toBeNull();
     expect(yellow(root)).toEqual(['data-nrl-new-2']);

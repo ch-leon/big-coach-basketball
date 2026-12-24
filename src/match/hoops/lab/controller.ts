@@ -1,7 +1,7 @@
 // src/match/hoops/lab/controller.ts — the basketball lab's state, DOM-free: the shared
 // RunControl (play, pause, step, speed, seek, reseed, Flag codes) on a HoopsSim, and
 // the `#hooplab` URL hash in the same shape as the rugby league lab's
-// (`#hooplab?seed=7&home=red&away=blue&tick=120`, or `#hooplab?flag=nrl1:…`).
+// (`#hooplab?seed=7&home=red&away=blue&tick=120`, or `#hooplab?flag=hoops1:…`).
 // A team id may carry its rating (`blue72`), so a Flag code rebuilds both sides. Knob
 // overrides change the match too, and the shared code has no field for them, so a Flag
 // taken in a knob run carries them at the head of its note and loading it takes them off.
@@ -53,7 +53,7 @@ export function isHoopLabHash(hash: string): boolean {
   return hash === HOOPLAB_HASH || hash.startsWith(`${HOOPLAB_HASH}?`);
 }
 
-/** `#hooplab`, `#hooplab?seed=7&home=red&away=blue72&tick=120` or `#hooplab?flag=nrl1:…` → params. */
+/** `#hooplab`, `#hooplab?seed=7&home=red&away=blue72&tick=120` or `#hooplab?flag=hoops1:…` → params. */
 export function parseHoopLabHash(hash: string): HoopLabParams {
   const sp = hashQuery(hash);
   const flagged = sp.get('flag') ? flagParams(sp.get('flag')!) : null;

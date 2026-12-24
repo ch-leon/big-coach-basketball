@@ -334,7 +334,7 @@ export function activePaidCupCheckpoint(): IntervalCheckpoint | undefined {
 
 function failLeagueInterval(interval: LeagueInterval, reason: string, error?: unknown): void {
   if (!ownsInterval(interval) || interval.published) return;
-  if (error) console.error('nrl-sim: career interval failed', error);
+  if (error) console.error('hoops-sim: career interval failed', error);
   held = null;
   leagueInterval = undefined;
   blockInterval(reason, interval);
@@ -377,7 +377,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
   if (interval && verifiedCupInterval(interval)) {
     let saved = false;
     try { saved = saveIfChanged(checkpoint.source, true); }
-    catch (error) { console.error('nrl-sim: could not confirm the interval checkpoint', error); }
+    catch (error) { console.error('hoops-sim: could not confirm the interval checkpoint', error); }
     if (!ownsInterval(interval)) return;
     if (!saved || getState() !== checkpoint.source || getActiveSlot() !== checkpoint.slot || careerNamespace() !== checkpoint.namespace) {
       leagueInterval = undefined;
@@ -424,7 +424,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
         if (!ownsToken()) return;
         if (interval) return failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error);
         // Classic also needs to stop before a missing match can be saved as a played week.
-        console.error('nrl-sim: match failed', error);
+        console.error('hoops-sim: match failed', error);
         held = null;
         blockInterval('A match could not finish. Reload your saved week to recover.', checkpoint);
       },
@@ -644,7 +644,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
         });
         else saveIfChanged(getState());
       } catch (error) {
-        console.error('nrl-sim: could not persist the settled League interval', error);
+        console.error('hoops-sim: could not persist the settled League interval', error);
       }
     }
     try {
@@ -731,7 +731,7 @@ function finishWeek(week: number, interval: LeagueInterval | undefined, pauseFin
       if (!ownsInterval(interval)) return;
       interval.published = true;
       try { saveSettledLeagueMatch(post, interval, interval.afterSaved ?? (() => {})); }
-      catch (error) { console.error('nrl-sim: could not persist the settled Open Cup interval', error); }
+      catch (error) { console.error('hoops-sim: could not persist the settled Open Cup interval', error); }
       bus.emitSettled('week:advanced', { week: post.week, season: post.season }, () => ownsInterval(interval));
       if (ownsInterval(interval)) leagueInterval = undefined;
     } else {

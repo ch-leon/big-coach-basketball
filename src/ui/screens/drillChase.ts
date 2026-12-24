@@ -13,21 +13,21 @@ const darkGold = '#a75b3c';
 const paleGold = '#fac686';
 
 function trayLoad(r: Brush, hop: number): void {
-  // Cooler, footy and a slumped kit bag against the headboard.
+  // Cooler, ball and a slumped kit bag against the headboard.
   r(ink, 12, -37, 17, 14);
   r('#ba5541', 13, -34, 15, 10);
   r('#e17e61', 14, -33, 11, 8);
   r('#f3dfa9', 11, -37, 19, 3);
   r('#fff0ca', 12, -38, 16, 1);
   r('#ffd89a', 20, -33, 3, 2);
-  // The loose club ball hops over the tray rim, with the same green ends as the match ball.
-  const y = -37 - hop;
+  // The loose club ball hops over the tray rim.
+  const y = -39 - hop;
+  r(ink, 33, y, 7, 9);
   r(ink, 32, y + 1, 9, 7);
-  r(ink, 30, y + 3, 13, 4);
-  r('#298463', 31, y + 3, 11, 3);
-  r('#c1cfbb', 33, y + 2, 7, 5);
-  r('#fff7dc', 34, y + 2, 5, 3);
-  r('#536259', 35, y + 3, 3, 1);
+  r('#e2761f', 33, y + 1, 7, 7);
+  r('#f79a4b', 34, y + 1, 3, 2);
+  r(ink, 36, y + 1, 1, 7);
+  r(ink, 33, y + 4, 7, 1);
   r('#6a4034', 13, -33, 2, 5);
   r('#fff0ca', 20, -33, 3, 3);
   r(ink, 42, -35, 11, 12);

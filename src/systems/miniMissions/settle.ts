@@ -70,7 +70,6 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
       if (t.people.every(p => available(p.id, week))) dates.push({ week });
       continue;
     }
-    if (unit === 'recovery') { dates.push({ week }); continue; }
     const game = games.find(f => f.slot === week);
     if (!game) continue;
     const opponentId = game.homeId === s.clubId ? game.awayId : game.homeId;
@@ -128,7 +127,7 @@ export function miniMissionBookedDate(run: MiniMissionRun, dates: readonly MiniM
   return dates.find(({ week }, i) => {
     if (!away(week)) return false;
     if (t.kind === 'tvFeature') return t.votes[run.used + i].reserveId === playerId;
-    if (t.kind === 'stormDamage' || t.kind === 'councilClinics') return t.people[run.won + i]?.id === playerId;
+    if (t.kind === 'stormDamage') return t.people[run.won + i]?.id === playerId;
     return requiredMiniMissionPeople(t, run.won + i, run.used + i).some(p => p.id === playerId);
   });
 }
@@ -210,10 +209,6 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     const {omitAt,...curfew} = progress.curfew;
     progress = {...progress,curfew};
   }
-  // A clinic booking lasts one tick. Only credited volunteers carry over.
-  if (progress !== run && t.kind === 'councilClinics' && progress.won === run.won && t.people.length > run.won) {
-    progress = { ...progress, terms: { ...t, people: run.won ? [t.people[0]!] : [] } };
-  }
   if (progress.phase === 'active') {
     const gone = missingMiniMissionPlayer(s, progress);
     if (gone) progress = endMiniMission(progress, slot, `${gone.name} left the club.`);
@@ -237,7 +232,6 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
   // The completed run is the receipt. A pending choice never occupies the active slot.
   if (progress.phase === 'complete' && !final) {
     if (t.kind === 'missedCurfew') choices.push({ kind: 'curfew', runKey: t.runKey, playerId: t.people[0].id, expiresAt: slot + 1 });
-    if (t.kind === 'councilClinics') choices.push({ kind: 'junior', runKey: t.runKey, picksLeft: 2 });
   }
   const settled = { ...s, miniMissions: { ...next, active: null, results } };
   if (t.kind === 'rivalUnsettled') return learnCentre(settled,progress);

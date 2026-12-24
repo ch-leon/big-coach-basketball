@@ -8,9 +8,9 @@ import { Share } from '@capacitor/share';
 import type { NativeFiles } from './nativeMirror';
 
 /** The mirror's directory, under the app's Library: not shown in Files, included in device backups. */
-const MIRROR_DIR = 'nrl-sim-saves';
+const MIRROR_DIR = 'hoops-sim-saves';
 /** Exports wait here for the share sheet. Cache: iOS may clear it, which is fine once shared. */
-const SHARE_DIR = 'nrl-sim-export';
+const SHARE_DIR = 'hoops-sim-export';
 
 async function exists(path: string, directory: Directory): Promise<boolean> {
   try {
@@ -21,7 +21,7 @@ async function exists(path: string, directory: Directory): Promise<boolean> {
   }
 }
 
-/** The save mirror's files, flat in Library/nrl-sim-saves. */
+/** The save mirror's files, flat in Library/hoops-sim-saves. */
 export function capacitorFiles(): NativeFiles {
   const dir = Directory.Library;
   const at = (name: string): string => `${MIRROR_DIR}/${name}`;

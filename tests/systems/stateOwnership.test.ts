@@ -34,7 +34,7 @@ beforeEach(() => {
   store = new Map(); payloadWrites = [];
   saves.__setStorage({
     getItem: (key) => store.get(key) ?? null,
-    setItem: (key, value) => { store.set(key, value); if (key.endsWith('nrl-sim-save-slot-1')) payloadWrites.push(key); },
+    setItem: (key, value) => { store.set(key, value); if (key.endsWith('hoops-sim-save-slot-1')) payloadWrites.push(key); },
     removeItem: (key) => { store.delete(key); },
   });
   createNewGame('Ownership FC', 526);

@@ -108,7 +108,7 @@ export class HoopLabPanel {
       const code = ctrl.flag(note);
       void copyText(code).then((ok) => hooks.notify(ok ? `Flag copied: ${code.slice(0, 28)}…` : `Flag: ${code}`));
     }, { class: 'hl-btn' });
-    const codeIn = el('input', { class: 'hl-input hl-code', attrs: { type: 'text', placeholder: 'paste nrl1:… code', spellcheck: 'false' } });
+    const codeIn = el('input', { class: 'hl-input hl-code', attrs: { type: 'text', placeholder: 'paste hoops1:… code', spellcheck: 'false' } });
     const load = button('Load', () => {
       const f = flagParams(codeIn.value);
       if (!f) return hooks.notify('Not a valid Flag code');

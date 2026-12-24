@@ -1203,7 +1203,7 @@ export async function runLongNames(browser) {
       viewport: { width, height },
       ...(landscape ? { isMobile: true, hasTouch: true, userAgent: IPHONE_UA } : {}),
     });
-    await ctx.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    await ctx.addInitScript(() => localStorage.setItem('hoops-sim.iosInstallHintShown', '1'));
     await ctx.addInitScript(recruitListView);
     const page = await ctx.newPage();
     const press = (selector) => page.locator(selector).first()[landscape ? 'tap' : 'click']();

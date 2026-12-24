@@ -188,7 +188,7 @@ describe('export file name and import', () => {
   });
 
   it('the file picker hands back the text whatever the file is called', async () => {
-    for (const name of ['nrl-sim-crushers-s1w3.json', 'renamed-game-crushers-s1w3.json', 'my save.txt']) {
+    for (const name of ['hoops-sim-crushers-s1w3.json', 'renamed-game-crushers-s1w3.json', 'my save.txt']) {
       stubDocument();
       const picked = pickSaveFile();
       const input = created[0]!;

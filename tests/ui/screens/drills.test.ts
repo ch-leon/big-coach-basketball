@@ -349,13 +349,13 @@ describe('Build and the facility card in the club loop', () => {
     expect(body().querySelector('[data-build-card="trainingPaddock"]')).not.toBeNull();
     expect(body().querySelector('.nrl-build-row')).toBeNull();
     body().querySelector('[data-build-layout="list"]')!.click();
-    expect(bytes.get('nrlsim.buildView')).toBe('list');
+    expect(bytes.get('hoops-sim.buildView')).toBe('list');
     closeScreen();
     openBuildScreen(null);
     expect(pressed('list')).toBe('true');
     expect(body().querySelector('[data-build-card="trainingPaddock"]')).toBeNull();
     closeScreen();
-    bytes.set('nrlsim.buildView', 'cards');
+    bytes.set('hoops-sim.buildView', 'cards');
     openBuildScreen(null);
     expect(pressed('cards')).toBe('true');
     closeScreen();

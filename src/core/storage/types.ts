@@ -11,7 +11,7 @@ export type MaybePromise<T> = T | Promise<T>;
 
 /**
  * What is known about one slot's save, kept in a sidecar key beside it
- * (`nrl-sim-save-meta-<slot>`), never inside the save JSON: the format stays v21.
+ * (`hoops-sim-save-meta-<slot>`), never inside the save JSON: the format stays v21.
  */
 export interface SaveMeta {
   /** The save JSON's `version`. */

@@ -115,7 +115,7 @@ export async function runPlayerSales(browser) {
       // The flag is test-owned storage, consumed once; successful-sale reloads use actual saves.
       await ctx.addInitScript(({ fixture }) => {
         if (sessionStorage.getItem('player-sales-reset') !== 'yes') return;
-        localStorage.setItem('nrl-sim-save-slot-1', JSON.stringify(fixture));
+        localStorage.setItem('hoops-sim-save-slot-1', JSON.stringify(fixture));
         sessionStorage.removeItem('player-sales-reset');
       }, { fixture });
       for (const screen of ['contracts', 'player']) {

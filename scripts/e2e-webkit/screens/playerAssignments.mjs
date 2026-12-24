@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, setupStep } from '../common.mjs';
 
-const SAVE = 'nrl-sim-save-slot-1';
-const SIDECAR = 'nrl-live-match-1';
+const SAVE = 'hoops-sim-save-slot-1';
+const SIDECAR = 'hoops-live-match-1';
 const DIALOG = '[data-camp-dialog]';
 const state = page => page.evaluate(() => window.__nrlState());
 const saved = page => page.evaluate(key => localStorage.getItem(key), SAVE);
@@ -215,7 +215,7 @@ export async function runPlayerAssignments(browser) {
             const own = scene.home.clubId === s.clubId ? scene.home : scene.away;
             const ids = [...own.roster, ...own.bench].map(p => p.id);
             return { ids, away: s.competitions.assignments.find(r => r.season === s.season).status,
-              stillOwned: s.squad.some(p => p.id === playerId), live: JSON.parse(localStorage.getItem('nrl-live-match-1')) };
+              stillOwned: s.squad.some(p => p.id === playerId), live: JSON.parse(localStorage.getItem('hoops-live-match-1')) };
           }, id);
           assert(result.away === 'away' && result.stillOwned && !result.ids.includes(id) && new Set(result.ids).size === 13, 'Held match did not use legal temporary cover');
           return result.live;

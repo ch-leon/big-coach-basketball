@@ -316,7 +316,7 @@ async function boot(): Promise<void> {
   if (typeof __NRL_PLATFORM__ !== 'undefined' && __NRL_PLATFORM__ === 'ios') {
     import('./native/ios')
       .then((m) => m.startIosNative())
-      .catch((err: unknown) => console.error('nrl-sim: the iPhone widgets did not load', err));
+      .catch((err: unknown) => console.error('hoops-sim: the iPhone widgets did not load', err));
   }
   trackDensity(g);
   setMatchSceneProbe(() => g.scene.isActive('Match')); // Developer settings waits for the match (#519)

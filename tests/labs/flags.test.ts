@@ -73,8 +73,8 @@ describe('browser-local Labs', () => {
     const state = createNewGame('Labs', 1);
     expect(state.version).toBe(SAVE_VERSION);
     expect(JSON.stringify(state)).not.toContain('match-controls');
-    expect(JSON.stringify(state)).not.toContain('nrl-sim-labs');
-    expect(exportSave(state)).not.toContain('nrl-sim-labs');
+    expect(JSON.stringify(state)).not.toContain('hoops-sim-labs');
+    expect(exportSave(state)).not.toContain('hoops-sim-labs');
     expect(exportSave(state)).not.toContain('hintsSeen');
   });
 });

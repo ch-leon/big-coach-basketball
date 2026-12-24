@@ -126,7 +126,7 @@ const PRIMARY = '.nrl-btn-primary, .nrl-dock-advance, .nrl-title-btn-go';
 /** Tabs and tiles, the segments inside a sheet, then cards and the rows that pick a player. */
 const LIGHT = [
   '.nrl-dock-tabs > *', '.nrl-nav-sheet > *', '.nrl-gear *', '.nrl-seg > *',
-  '.nrl-pcard', '.nrl-cardpart', '.nrl-event-choice', '.nrl-card-tray > *', '.nrl-card-open',
+  '.nrl-pcard', '.nrl-cardpart', '.nrl-event-choice', '.nrl-card-open',
   '.nrl-lineup-row', '.nrl-lineup-tile', '.nrl-lineup-play', '.nrl-drills-player', '.nrl-kit-player', '.nrl-kit-swatch',
 ].join(', ');
 

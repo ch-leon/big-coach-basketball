@@ -5,8 +5,8 @@ export { confirmStartingLeague, setupStep, setupStepNow, slotMenu } from './newC
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
 export function enableCardWeek() {
-  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
-  localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+  localStorage.setItem('hoops-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+  localStorage.setItem('hoops-sim.iosInstallHintShown', '1');
 }
 
 /**
@@ -38,7 +38,7 @@ export function closeWeekSummary() {
  * Cards the default). Only when the coach has not picked, so a tap on the switch still holds.
  */
 export function buildListView() {
-  if (!localStorage.getItem('nrlsim.buildView')) localStorage.setItem('nrlsim.buildView', 'list');
+  if (!localStorage.getItem('hoops-sim.buildView')) localStorage.setItem('hoops-sim.buildView', 'list');
 }
 
 /**
@@ -46,7 +46,7 @@ export function buildListView() {
  * (docs/specs/recruit-redesign.md made Cards the default). Only when the coach has not picked.
  */
 export function recruitListView() {
-  if (!localStorage.getItem('nrlsim.recruitView')) localStorage.setItem('nrlsim.recruitView', 'list');
+  if (!localStorage.getItem('hoops-sim.recruitView')) localStorage.setItem('hoops-sim.recruitView', 'list');
 }
 
 /**
@@ -56,7 +56,7 @@ export function recruitListView() {
  * It runs on every load, so it would undo Hide developer settings on a reload.
  */
 export function unlockDevSettings() {
-  localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
+  localStorage.setItem('hoops-sim-dev-settings-unlocked', '1');
 }
 
 export const argv = process.argv.slice(2);

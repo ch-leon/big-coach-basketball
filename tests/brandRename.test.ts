@@ -74,10 +74,10 @@ describe('renaming the game is one file (dry run)', () => {
   });
 
   it('the storage keys do not move: no key is derived from the brand', () => {
-    expect(SAVE_SLOT_PREFIX).toBe('nrl-sim-save-slot-');
-    expect(LEGACY_SAVE_KEY).toBe('nrl-sim-save-v1');
-    expect(CORRUPT_SAVE_KEY).toBe('nrl-sim-save-corrupt');
-    expect(SAVE_META_PREFIX).toBe('nrl-sim-save-meta-');
-    expect(DEVICE_ID_KEY).toBe('nrl-sim-device-id');
+    expect(SAVE_SLOT_PREFIX).toBe('hoops-sim-save-slot-');
+    expect(LEGACY_SAVE_KEY).toBe('hoops-sim-save-v1');
+    expect(CORRUPT_SAVE_KEY).toBe('hoops-sim-save-corrupt');
+    expect(SAVE_META_PREFIX).toBe('hoops-sim-save-meta-');
+    expect(DEVICE_ID_KEY).toBe('hoops-sim-device-id');
   });
 });

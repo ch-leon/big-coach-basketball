@@ -86,7 +86,7 @@ describe('load absence & corruption', () => {
     storage.map.set(slotKey(1), '{not valid json');
     const result = load();
     expect(result).toBeNull();
-    expect(warn).toHaveBeenCalledWith('nrl-sim: corrupt save, ignoring');
+    expect(warn).toHaveBeenCalledWith('hoops-sim: corrupt save, ignoring');
     expect(storage.map.get(CORRUPT_KEY)).toBe('{not valid json');
     expect(storage.map.has(slotKey(1))).toBe(true);
   });

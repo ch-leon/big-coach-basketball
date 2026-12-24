@@ -6,9 +6,9 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPHONE_UA, OUT_ROOT, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
 
-const RUN = 'nrl-sim-grand-final-week';
-const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
-const LIVE = 'nrl-sim-finals:nrl-live-match-1';
+const RUN = 'hoops-sim-grand-final-week';
+const CLUB = 'hoops-sim-finals:hoops-sim-save-slot-1';
+const LIVE = 'hoops-sim-finals:hoops-live-match-1';
 
 export async function playFinalsTrial(browser, url) {
   let failures = 0;
@@ -168,7 +168,7 @@ export async function playFinalsTrial(browser, url) {
       }
       // Two free weeks: no offer on the way, no career slot written.
       assert.equal(await page.locator('.nrl-paywall').count(), 0);
-      assert.equal(await page.evaluate(() => [1, 2, 3].some(n => localStorage.getItem('nrl-sim-save-slot-' + n) !== null)), false);
+      assert.equal(await page.evaluate(() => [1, 2, 3].some(n => localStorage.getItem('hoops-sim-save-slot-' + n) !== null)), false);
       assert.deepEqual(errors, []);
       log(`ok finals trial ${width}×${height}, seed ${seed}: semi ${won ? 'won, final played' : 'lost, replayed'}`);
     } catch (error) {

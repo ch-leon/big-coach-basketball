@@ -44,7 +44,7 @@ export function miniPerson(s: GameState, who: MiniMissionPerson, player: Player 
 }
 
 export function miniDates(s: GameState, dates: MiniMissionDate[], unit: MiniMissionUnit) {
-  const label = unit === 'league' ? 'Remaining games' : unit === 'recovery' ? 'Remaining recovery weeks' : 'Remaining training weeks';
+  const label = unit === 'league' ? 'Remaining games' : 'Remaining training weeks';
   return el('section', {class:'nrl-mini-panel'}, el('h3', {text:label}), ...dates.map(date =>
     el('p',{ text:miniMissionDateLabel(s, date), attrs:{'data-mini-date':String(date.week)} })));
 }

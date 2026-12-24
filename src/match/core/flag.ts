@@ -2,7 +2,7 @@
 // an exact moment of a deterministic sim — seed, tick, the two teams and a
 // note — so a tester can paste it into chat and the same frame is rebuilt.
 //
-//   nrl1:<seed>:<tick>:<home>~<away>:<note-base64url>
+//   hoops1:<seed>:<tick>:<home>~<away>:<note-base64url>
 export interface Flag {
   seed: number;
   tick: number;
@@ -11,7 +11,7 @@ export interface Flag {
   note: string;
 }
 
-const PREFIX = 'nrl1';
+const PREFIX = 'hoops1';
 
 function b64url(s: string): string {
   const bytes = new TextEncoder().encode(s);

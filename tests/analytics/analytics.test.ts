@@ -11,7 +11,7 @@ import { initGameAnalytics, newResults, playerOutcome } from '../../src/analytic
 import { bus } from '../../src/core/events';
 import type { Fixture, GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
-import { FINALS_PREFIX } from '../../src/core/storageKeys';
+import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
 import type { CaptureResult } from 'posthog-js/dist/module.slim';
 
 // #450: anonymous analytics. The SDK itself never loads here: every test hands
@@ -213,12 +213,12 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
     expect(sent.map((e) => e.name)).toEqual(['career_started', 'tab_viewed', 'season_finished']);
   });
 
-  it('sends no events from a namespaced career such as the finals trial, and still does from a normal one', async () => {
+  it('sends no events from a namespaced career such as the playtest career, and still does from a normal one', async () => {
     const reported: unknown[] = [];
     client = { ...client, captureHandledFailure: failure => void reported.push(failure) };
     const opts = { env: PROD, page: PAGE, load: loader(), defer: (run: () => void) => run() };
     await startErrorReporting(opts);
-    setCareerNamespace(FINALS_PREFIX);
+    setCareerNamespace(DEV_TEST_PREFIX);
     try {
       await startAnalytics(opts);
       track('tab_viewed', { tab: 'squad' });

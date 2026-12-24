@@ -125,7 +125,7 @@ describe('the dot (#369)', () => {
 });
 
 // #344: the open-tab marker (a fill and a bar, so it reads without colour) and what each button says.
-import { navMarks, navSpeech, trayShows, HOME_ID, OFFICE_ID, TAB_HOLDS } from '../../src/ui/nav';
+import { navMarks, navSpeech, HOME_ID, OFFICE_ID, TAB_HOLDS } from '../../src/ui/nav';
 import { dockTab } from '../../src/analytics/events';
 
 describe('the marker (#344)', () => {
@@ -187,12 +187,6 @@ describe('the five tabs and what they hold (#1377)', () => {
       for (const key of [tab, ...holds]) expect(dockTab(key), key).toBe(dockTab(r.owner(key)!));
     }
     expect(dockTab(OFFICE_ID)).toBe('club');
-  });
-
-  it('shows the Card Week tray on the grounds, Squad (and Recruit) and Lineup only', () => {
-    expect(trayShows(r, null, false)).toBe(true);
-    expect(['squad', 'recruit', 'lineup'].map((k) => trayShows(r, k, true))).toEqual([true, true, true]);
-    expect(['plan', 'plays', 'training', 'events', 'build'].map((k) => trayShows(r, k, true))).toEqual([false, false, false, false, false]);
   });
 });
 
@@ -634,15 +628,12 @@ describe('chrome insets', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it.each([
-    { cssVar: '--nrl-week-receipt-h', options: {}, immediate: true, deferred: false },
-    { cssVar: '--nrl-hud-h', options: { observeFirst: true }, immediate: false, deferred: false },
-    { cssVar: '--nrl-tray-h', options: { defer: true }, immediate: false, deferred: true },
-  ])('measures and clears $cssVar', ({ cssVar, options, immediate, deferred }) => {
+    { cssVar: '--nrl-week-receipt-h', options: {}, immediate: true },
+    { cssVar: '--nrl-hud-h', options: { observeFirst: true }, immediate: false },
+  ])('measures and clears $cssVar', ({ cssVar, options, immediate }) => {
     let reportHeight = (_height: number): void => {};
     const observe = vi.fn();
     const disconnect = vi.fn();
-    const frames: FrameRequestCallback[] = [];
-    const cancelFrame = vi.fn();
     vi.stubGlobal('ResizeObserver', class {
       observe = observe;
       disconnect = disconnect;
@@ -650,8 +641,6 @@ describe('chrome insets', () => {
         reportHeight = height => callback([{ borderBoxSize: [{ inlineSize: 96, blockSize: height }] }]);
       }
     });
-    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
-    vi.stubGlobal('cancelAnimationFrame', cancelFrame);
     const node = el('div');
     const readHeight = vi.fn(() => 40);
     Object.defineProperty(node, 'offsetHeight', { get: readHeight });
@@ -663,19 +652,13 @@ describe('chrome insets', () => {
     if (immediate) expect(publish).toHaveBeenLastCalledWith(cssVar, '40px');
     else expect(publish).not.toHaveBeenCalled();
     reportHeight(36.6);
-    if (deferred) {
-      expect(publish).not.toHaveBeenCalled();
-      frames.shift()!(0);
-    }
     expect(publish).toHaveBeenLastCalledWith(cssVar, '37px');
     expect(readHeight).toHaveBeenCalledTimes(immediate ? 1 : 0);
 
     reportHeight(54);
-    if (deferred) expect(publish).toHaveBeenLastCalledWith(cssVar, '37px');
-    else expect(publish).toHaveBeenLastCalledWith(cssVar, '54px');
+    expect(publish).toHaveBeenLastCalledWith(cssVar, '54px');
     stop();
     expect(disconnect).toHaveBeenCalledOnce();
-    expect(cancelFrame).toHaveBeenCalledTimes(deferred ? 1 : 0);
     expect(publish).toHaveBeenLastCalledWith(cssVar, '0px');
   });
 

@@ -2,7 +2,7 @@
 //
 // The only place the game names `localStorage`. LocalSaveStore wraps a StorageLike
 // (the real one, or a test's Map-backed fake) with the keys and bytes save.ts always
-// wrote: a slot is `nrl-sim-save-slot-<n>` holding the save's JSON, exactly.
+// wrote: a slot is `hoops-sim-save-slot-<n>` holding the save's JSON, exactly.
 //
 // The meta sidecar is written just after its slot, once the current task finishes
 // (a microtask), not inside the slot write: a save is still one synchronous storage
@@ -10,7 +10,7 @@
 // fails (storage full) can never undo or block the slot write before it. Reading a
 // slot's meta sees the queued one at once.
 
-import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, FINALS_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
+import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
 import { factsFromSource, metaFor, newDeviceId, parseMeta } from './meta';
 import type { SaveMeta, SlotListing, SyncSaveStore } from './types';
 
@@ -108,9 +108,9 @@ export function careerNamespace(): string | null {
   return careerPrefix;
 }
 
-/** Whether a player's own League career rules apply: a career slot, or the launch demo's finals club (#1321). */
+/** Whether a player's own League career rules apply: a career slot, not the playtest career. */
 export function playerCareer(): boolean {
-  return careerPrefix === null || careerPrefix === FINALS_PREFIX;
+  return careerPrefix === null;
 }
 
 /** `base` as the career code must see it: itself, or its view under the career prefix. */
@@ -308,7 +308,7 @@ export class LocalSaveStore implements SyncSaveStore {
       try {
         this.storage.setItem(saveMetaKey(slot), JSON.stringify(meta));
       } catch (err) {
-        console.warn('nrl-sim: save meta not written, slot kept', err);
+        console.warn('hoops-sim: save meta not written, slot kept', err);
       }
     }
     this.pending.clear();
@@ -335,7 +335,7 @@ export class LocalSaveStore implements SyncSaveStore {
       this.storage.removeItem(LEGACY_SAVE_KEY);
       return true;
     } catch (err) {
-      console.warn('nrl-sim: legacy save migration failed, legacy save kept', err);
+      console.warn('hoops-sim: legacy save migration failed, legacy save kept', err);
       return false;
     }
   }

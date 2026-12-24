@@ -65,7 +65,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
     await ctx.addInitScript(closeWeekSummary);
     // The install hint lifts every sheet for its eight seconds, then drops it under whatever tap is next.
-    await ctx.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    await ctx.addInitScript(() => localStorage.setItem('hoops-sim.iosInstallHintShown', '1'));
     const page = await ctx.newPage();
     page.setDefaultTimeout(10000);
     /** The step under way, and how long each one before it took. */

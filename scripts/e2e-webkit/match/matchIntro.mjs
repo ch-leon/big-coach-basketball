@@ -162,9 +162,9 @@ async function walk(browser, W, H, how, look, notch = 0) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
     ...(how === 'reduced' ? { reducedMotion: 'reduce' } : {}), ...(how === 'watched' ? { recordVideo: { dir: OUT, size: { width: W, height: H } } } : {}) });
   await ctx.addInitScript(closeWeekSummary);
-  await ctx.addInitScript(() => localStorage.setItem('nrlsim.matchIntro', 'on'));
+  await ctx.addInitScript(() => localStorage.setItem('hoops-sim.matchIntro', 'on'));
   // Each opener follows the one before it, so ask for this walk's by naming that one.
-  if (look) await ctx.addInitScript((last) => localStorage.setItem('nrlsim.matchOpener', last), { shed: 'clash', night: 'shed', clash: 'night' }[look]);
+  if (look) await ctx.addInitScript((last) => localStorage.setItem('hoops-sim.matchOpener', last), { shed: 'clash', night: 'shed', clash: 'night' }[look]);
   await ctx.addInitScript(`window.__pitch = ${pitch}`);
   const page = await ctx.newPage();
   page.setDefaultTimeout(60000);
@@ -216,7 +216,7 @@ async function walk(browser, W, H, how, look, notch = 0) {
     const kind = await page.locator('[data-match-intro]').getAttribute('data-match-intro');
     check(kind === (how === 'short' ? 'short' : 'full'), `the ${kind} intro came up`);
     check(!!(await page.locator('.nrl-intro-stage').count()) === !!look, look ? 'no opener, only still cards' : 'an animated opener under reduced motion');
-    if (look) check(await page.evaluate(() => localStorage.getItem('nrlsim.matchOpener')) === look, `the opener was not ${look}`);
+    if (look) check(await page.evaluate(() => localStorage.getItem('hoops-sim.matchOpener')) === look, `the opener was not ${look}`);
     if (how === 'skipped') {
       const up = await page.evaluate(() => performance.now()); // past the guard against a double tap, by the page's own clock
       await page.waitForFunction((from) => performance.now() - from > 500, up);

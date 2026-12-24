@@ -528,7 +528,7 @@ describe('role proof on the player', () => {
       (v: GameState) => { clive(v).learnedCentre!.rivalId = 'absent'; },
       (v: GameState) => { Reflect.deleteProperty(clive(v).learnedCentre!, 'before'); },
       (v: GameState) => { mick(v).learnedCentre = clone(clive(v).learnedCentre!); },
-      (v: GameState) => { v.miniMissions.choices.push({kind:'junior',runKey:clive(v).learnedCentre!.runKey,picksLeft:2}); },
+      (v: GameState) => { v.miniMissions.choices.push({kind:'curfew',runKey:clive(v).learnedCentre!.runKey,playerId:'absent',expiresAt:99}); },
     ]) {
       const copy = clone(s);
       edit(copy);

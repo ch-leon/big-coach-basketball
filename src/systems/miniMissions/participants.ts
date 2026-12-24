@@ -42,7 +42,7 @@ export function requiredMiniMissionPeople(t: MiniMissionTerms, won = 0, used = 0
     case 'specialistCoach': return won < 2 ? t.people : [];
     case 'rivalUnsettled': return won ? [t.people[0]] : t.people;
     case 'homesick': return won >= 2 ? [t.people[0]] : t.people;
-    case 'stormDamage': case 'councilClinics': return t.people.slice(won);
+    case 'stormDamage': return t.people.slice(won);
     case 'tvFeature': return t.people.filter(p => t.votes.slice(used).some(v => v.reserveId === p.id));
     default: return t.people;
   }

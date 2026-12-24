@@ -405,8 +405,8 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   },
   {
     id: 'captainFuming',
-    title: 'The bin was offside',
-    text: '{player} has recreated last week\'s offside call with two cones and a wheelie bin. The local paper wants to film it.',
+    title: 'The bin was set',
+    text: '{player} has recreated last week\'s charge call with two cones and a wheelie bin. The local paper wants to film it.',
     weight: 5, cooldown: 18, subject: 'star', when: { nextMatch: 'any' },
     choices: [
       { label: 'Keep it in the sheds', effects: [{ kind: 'playerMorale', amount: 10 }], outcome: '{player} made his case in the sheds. The bin copped ten minutes by the door. He finally got on with training.' },
@@ -505,7 +505,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: '{sponsor} saw {incident}. They\'d like the next clip to show a ball and five blokes who know where they\'re meant to be.',
     weight: 8, cooldown: 40, when: { offer: 'followUp' },
     choices: [
-      { label: 'Put on an open session', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'reputation', amount: 3 }, { kind: 'squadMorale', amount: 2 }], outcome: '{sponsor} came down to watch. This time the boys made it back onside before anyone started filming.' },
+      { label: 'Put on an open session', effects: [{ kind: 'money', amount: -3_000 }, { kind: 'reputation', amount: 3 }, { kind: 'squadMorale', amount: 2 }], outcome: '{sponsor} came down to watch. This time the boys got back on defence before anyone started filming.' },
       { label: 'Front up in person', effects: [{ kind: 'reputation', amount: 1 }], outcome: 'Mick took the captain to {sponsor}. They made him hand over the receipt for the whole trip. It unfolded all the way to the door.' },
     ],
     defaultChoice: 1,

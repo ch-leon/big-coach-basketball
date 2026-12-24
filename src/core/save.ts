@@ -378,7 +378,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     return false;
   }
   if (!store) {
-    console.warn('nrl-sim: no storage available, save skipped');
+    console.warn('hoops-sim: no storage available, save skipped');
     bus.emit('ui:notify', { text: 'Save failed: storage unavailable', kind: 'danger' });
     noteSaveFailure({ operation: 'save_write', code: 'unavailable' });
     return false;
@@ -417,7 +417,7 @@ function persistSlot(store: LocalSaveStore | null, slot: number, state: GameStat
     store.write(slot, payload, meta, options.parkedMatch, options.verifyPayload, options.current, original);
     setApproval(store, slot, {raw: payload, preserve: false, classic: isClassicSave(state)});
   } catch (err) {
-    console.warn('nrl-sim: save failed', err);
+    console.warn('hoops-sim: save failed', err);
     if (err instanceof SaveWriteConflictError) {
       if (err.recovery !== 'changed') savesLocked = true;
       bus.emit('ui:notify', { text: err.message, kind: 'danger' });
@@ -452,7 +452,7 @@ export function listSlotMeta(): SlotListing[] {
     if (canWriteSlot(1, careerNamespace()) && loadSlot(1).status === 'ok') store.migrateLegacy(isClassicSave);
     return store.list();
   } catch (err) {
-    console.warn('nrl-sim: could not list saves', err);
+    console.warn('hoops-sim: could not list saves', err);
     return [];
   }
 }
@@ -611,7 +611,7 @@ export function saveForQuit(): QuitSaveResult {
     if (retryPendingLeagueSave() || !current()) return failure;
     return saveIfChanged(getState()) && current() ? { kind: 'saved' } : failure;
   } catch (error) {
-    console.warn('nrl-sim: quit checkpoint failed', error);
+    console.warn('hoops-sim: quit checkpoint failed', error);
     return failure;
   }
 }
@@ -823,7 +823,7 @@ export function load(): GameState | null {
     return result.state;
   }
   if (result.status !== 'empty') {
-    console.warn('nrl-sim: corrupt save, ignoring');
+    console.warn('hoops-sim: corrupt save, ignoring');
     bus.emit('ui:notify', { text: result.message, kind: 'danger' });
     if (result.status === 'corrupt') {
       try {
@@ -979,7 +979,7 @@ function retireClassicNoticeForSlot(storage: StorageLike, slot: number): boolean
     storage.setItem(retiredNoticeKey(slot), '1');
     return true;
   } catch (err) {
-    console.warn('nrl-sim: Classic save could not be archived, original kept', err);
+    console.warn('hoops-sim: Classic save could not be archived, original kept', err);
     return classicSlots().includes(slot);
   }
 }
@@ -1586,7 +1586,7 @@ export function enableAutosave(page: PageEvents = {
   const checkpoint = (): void => {
     if (releasedForPagehide) return;
     try { bus.emit('match:save-progress', undefined); }
-    catch (error) { console.warn('nrl-sim: could not save match progress', error); }
+    catch (error) { console.warn('hoops-sim: could not save match progress', error); }
     saveIfDifferent();
   };
   const onVisibility = (): void => { if (page.doc?.visibilityState === 'hidden') checkpoint(); };

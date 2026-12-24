@@ -53,8 +53,8 @@ export async function runManagementCards(browser) {
       save.settings.tutorialDone = true;
       save.settings.hintsSeen = [...(save.settings.hintsSeen ?? []), 'expansion-intro'];
       await context.addInitScript(raw => {
-        localStorage.setItem('nrl-sim-save-slot-1', raw);
-        localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+        localStorage.setItem('hoops-sim-save-slot-1', raw);
+        localStorage.setItem('hoops-sim.iosInstallHintShown', '1');
       }, JSON.stringify(save));
       await page.goto(BASE);
       await page.locator('[data-nrl-continue-1]').tap();

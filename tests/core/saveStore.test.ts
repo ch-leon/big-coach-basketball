@@ -402,7 +402,7 @@ describe('quota on the meta write', () => {
     const quota: StorageLike = {
       getItem: (k) => storage.getItem(k),
       setItem: (k, v) => {
-        if (k.startsWith('nrl-sim-save-meta-') || k === DEVICE_ID_KEY) throw new DOMException('quota', 'QuotaExceededError');
+        if (k.startsWith('hoops-sim-save-meta-') || k === DEVICE_ID_KEY) throw new DOMException('quota', 'QuotaExceededError');
         storage.setItem(k, v);
       },
       removeItem: (k) => storage.removeItem(k),

@@ -42,7 +42,7 @@ const FAKE_TOKEN = 'phc_e2eFakeTokenNotReal0000000000';
 const EU = 'https://eu.i.posthog.com';
 const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
 const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'fixture_type', 'time_to_kickoff', 'finish_method', 'app_build', 'platform', 'app_env', 'failure_operation', 'failure_code']);
-const SLOT_1 = 'nrl-sim-save-slot-1'; // src/core/storageKeys.ts
+const SLOT_1 = 'hoops-sim-save-slot-1'; // src/core/storageKeys.ts
 const failures = [];
 const fail = (m) => { failures.push(m); console.log(`  ✗ ${m}`); };
 const ok = (m) => console.log(`  ✓ ${m}`);
@@ -142,7 +142,7 @@ function checkHandled(e) {
   if (ex?.mechanism?.handled !== true || ex?.stacktrace) fail(`${value}: not handled, or carries a stack`);
   if (p.$exception_fingerprint !== value) fail(`${value}: fingerprint ${p.$exception_fingerprint}`);
   if (p.$process_person_profile !== false || p.$cookieless_mode !== true || p.token !== FAKE_TOKEN) fail(`${value}: not cookieless`);
-  if (/Leon|@|quota has been|broken|[?#]|nrl-sim-save/.test(JSON.stringify(e))) fail(`${value}: contains private data`);
+  if (/Leon|@|quota has been|broken|[?#]|hoops-sim-save/.test(JSON.stringify(e))) fail(`${value}: contains private data`);
 }
 
 async function main() {
@@ -267,7 +267,7 @@ async function main() {
       await page.evaluate(() => {
         const setItem = Storage.prototype.setItem;
         Storage.prototype.setItem = function (key, value) {
-          if (String(key).startsWith('nrl-sim-save-slot-')) throw new DOMException('The quota has been exceeded. Coach Leon', 'QuotaExceededError');
+          if (String(key).startsWith('hoops-sim-save-slot-')) throw new DOMException('The quota has been exceeded. Coach Leon', 'QuotaExceededError');
           return setItem.call(this, key, value);
         };
       });
@@ -306,7 +306,7 @@ async function main() {
       await wait(5000);
       if (seen.posthog.length) fail('DNT sent requests'); else ok('DNT sends no curated events or exceptions');
       if ((await phStorage(page)).length) fail('DNT left PostHog storage');
-      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nrl-sim-coach-milestones-')))) fail('DNT wrote a coach milestone');
+      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('hoops-sim-coach-milestones-')))) fail('DNT wrote a coach milestone');
       await ctx.close();
     }
 

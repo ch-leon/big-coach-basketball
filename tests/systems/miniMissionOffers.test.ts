@@ -57,8 +57,6 @@ function stories(...kinds: MiniMissionKind[]) {
         case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(s.squad.find(p => p.id === s.lineup.starters[0])!)], profile: 'guards', slot: 0 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
         case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'jets' }));
-        case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'C',
-          prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
         default: return [];
       }
     },

@@ -31,7 +31,6 @@ import {
   onDialogChange,
   sheetLeaving,
   dialogOpen,
-  trackChromeInset,
 } from './dom';
 
 /** A tile's status line in Office: "+$3,240 / week", "3 unread" (attn: yellow). */
@@ -106,8 +105,6 @@ export interface Nav {
 
 /** What the dock tells its owner. */
 export interface NavOptions {
-  /** Career controls above the dock on the grounds, Squad and Lineup. */
-  tray?: { el: HTMLElement; refresh(): void; destroy(): void } | undefined;
   /**
    * A dock tab tapped and its view now up (#450's tab views): a tab's screen or CLUB's
    * sheet, by id (a tab's screen id, OFFICE_ID). Not a tap that closes it, not a tile,
@@ -243,11 +240,6 @@ export const TAB_HOLDS: Readonly<Record<'squad' | 'training' | 'lineup' | 'event
   events: ['missions', 'fixtures', 'ladder', 'history'],
 };
 
-/** The tabs the Card Week tray shows with (nav.ts:mark): the grounds, Squad (and Recruit) and Lineup. */
-export function trayShows(registry: ScreenRegistry, key: string | null, screenUp: boolean): boolean {
-  return !screenUp || registry.owner(key) === 'squad' || key === 'lineup';
-}
-
 /** What the dock marks for a screen key (#344). Pure. */
 export interface NavMarks {
   /** Ids with aria-current="page", the fill and the bar: the open screen's tab, or CLUB and its tile. */
@@ -295,13 +287,6 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
   ensureStyles();
   const parts = dock();
   const root = parts.tabs;
-  const tray = opts.tray;
-  let stopTrackingTray: (() => void) | undefined;
-  if (tray) {
-    parts.wrap.prepend(tray.el);
-    // On the rail the tray leaves the dock for the foot of the screen; a sheet stands on it (#1633).
-    stopTrackingTray = trackChromeInset(tray.el, '--nrl-tray-h', { defer: true });
-  }
 
   const registry = new ScreenRegistry();
   const buttons = new Map<string, HTMLButtonElement>();
@@ -449,7 +434,6 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
     dim.hidden = !open;
     more.setAttribute('aria-expanded', String(open));
     mark(screenKey());
-    if (!open && !activeScreen()) tray?.refresh();
   }
 
   function pick(id: string, toggle = true): void {
@@ -460,7 +444,6 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
     if (id === HOME_ID && !registry.has(id)) {
       generation++;
       closeScreen();
-      tray?.refresh();
       return;
     }
     const owner = registry.owner(screenKey());
@@ -500,7 +483,6 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
 
   function mark(key: string | null): void {
     const m = navMarks(registry, key, !sheet.hidden);
-    if (tray) tray.el.hidden = !sheet.hidden || !trayShows(registry, key, activeScreen() !== null);
     if (key !== null && key === inboxId) inboxBtn.setAttribute('aria-current', 'page');
     else inboxBtn.removeAttribute('aria-current');
     const all: [string, HTMLButtonElement][] = [...buttons, [OFFICE_ID, more]];
@@ -655,8 +637,6 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
     generation++;
     if (sheet.hidden) mark(key);
     else setSheet(false);
-    // Back on the grounds: the Card Week tray reads the state again, as the CLUB home tab's tap did (#1377).
-    if (key === null && !activeScreen()) tray?.refresh();
   });
   // Playing or resuming a match and advancing through a bye need not open
   // a screen or dialog. Both supersede any load started on the old Grounds.
@@ -689,8 +669,6 @@ export function createNav(opts: NavOptions = {}, register?: (nav: Nav) => void):
       offDialog();
       offKickoff();
       offWeek();
-      stopTrackingTray?.();
-      tray?.destroy();
       inboxSize?.disconnect();
       if (inboxFrame !== null) cancelAnimationFrame(inboxFrame);
       document.documentElement.style.setProperty('--nrl-inbox-w', '');

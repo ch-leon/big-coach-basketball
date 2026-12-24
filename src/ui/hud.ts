@@ -459,12 +459,10 @@ export function createHud(opts: HudOpts = {}): Hud {
     actions.toggleAttribute('data-advancing', on);
     root.toggleAttribute('data-advancing', on);
     if (on) setMenuOpen(false);
-    const challenge = !weekHeld() && null;
-    // Rule 2: a decision this advance would default turns PLAY WEEK red; RESUME MATCH, CHOOSE
-    // LEAGUE and CONTEST keep their place ahead of it.
+    // Rule 2: a decision this advance would default turns PLAY WEEK red; RESUME MATCH, and
+    // CHOOSE LEAGUE keep their place ahead of it.
     const answer = answerFirst(s);
-    const over = !weekHeld() && false;
-    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : over ? 'Full time ▸' : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
+    const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
     advanceText.textContent = label.replace(/ ▸$/, '');
     advanceLabel.replaceChildren(advanceText, ...(label.endsWith(' ▸') ? [advanceArrow] : []));
     advanceBtn.classList.toggle('nrl-dock-advance-answer', !!answer);
@@ -472,13 +470,13 @@ export function createHud(opts: HudOpts = {}): Hud {
     advanceSub.hidden = on;
     // #350 H1: a decision waiting shows on the button that would take its default; the red
     // label says it already.
-    const waiting = on || answer ? 0 : s.eventDeck.pending.filter(event => eventAvailable(s, event)).length + Number(!!challenge);
+    const waiting = on || answer ? 0 : s.eventDeck.pending.filter(event => eventAvailable(s, event)).length;
     if (waiting > 0) {
       advanceLabel.append(el('span', {
         class: 'nrl-hud-alert', text: String(waiting), attrs: { 'aria-label': decisionsBadgeLabel(waiting), 'data-hud': 'decisions' },
       }));
     }
-    advanceBtn.disabled = on || (!!s.sacked && !over) || (leagueChoiceRequired(s) && !playerMatchPending() && !weekHeld() ? !opts.onChooseLeague : !opts.onAdvanceWeek);
+    advanceBtn.disabled = on || !!s.sacked || (leagueChoiceRequired(s) && !playerMatchPending() && !weekHeld() ? !opts.onChooseLeague : !opts.onAdvanceWeek);
     menuToggle.disabled = !!s.sacked || leagueChoiceRequired(s) || !opts.onAdvanceUntil;
     advanceBtn.classList.toggle('nrl-hud-progress', on);
     menuToggle.hidden = on;

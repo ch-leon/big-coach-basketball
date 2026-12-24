@@ -88,8 +88,8 @@ export function acceptedMiniMissionMatch(s: GameState, match: MiniMissionMatch):
       && f.slot === s.week && f.status === 'completed' && f.result && f.result.decider !== 'forfeit');
 }
 
-export function miniMissionTickFact(run: MiniMissionRun, slot: number, unit: 'training' | 'recovery',
-  proof: 'pause' | 'lesson' | 'clinic' | 'miss', reason: string): MiniMissionFact {
+export function miniMissionTickFact(run: MiniMissionRun, slot: number, unit: 'training',
+  proof: 'pause' | 'lesson' | 'miss', reason: string): MiniMissionFact {
   return { unit, slot, key: miniMissionTickKey(run.terms.runKey, run.terms.season, slot), proof, reason };
 }
 

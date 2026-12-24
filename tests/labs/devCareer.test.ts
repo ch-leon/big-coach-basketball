@@ -37,7 +37,7 @@ class FakeStorage implements StorageLike {
 }
 
 const idle: MatchProbe = { held: false, parked: false, resumable: false, advancing: false, matchScene: false };
-const isNormal = (k: string) => !k.startsWith(DEV_TEST_PREFIX) && !k.startsWith('nrl-sim-devtest') && k !== LABS_KEY;
+const isNormal = (k: string) => !k.startsWith(DEV_TEST_PREFIX) && !k.startsWith('hoops-sim-devtest') && k !== LABS_KEY;
 let storage: FakeStorage;
 let reloads = 0;
 const deps = (probe: MatchProbe = idle) => ({ storage, probe, reload: () => { reloads++; } });
@@ -188,7 +188,7 @@ describe('setting up the playtest career', () => {
     warn.mockRestore();
     expect(storage.dump(isNormal)).toEqual(after);
     expect(storage.getItem(DEV_TEST_DISPLACED_KEY)).toBeNull();
-    expect(Object.keys(storage.dump((k) => k.startsWith('nrl-sim-devtest')))).toEqual([]);
+    expect(Object.keys(storage.dump((k) => k.startsWith('hoops-sim-devtest')))).toEqual([]);
     // The next page: slot 2's meta still describes its save, with its time known.
     setCareerNamespace(null);
     __unlockSaves();

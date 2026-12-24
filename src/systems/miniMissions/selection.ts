@@ -47,7 +47,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const pupil = t.kind === 'veteranMentor' ? squad.find(p => p.id === t.people[1].id) : undefined;
   const film = t.kind === 'captainFuming' && commitmentMatches(bookings?.film, t.runKey, slot, t.people[0].id);
   const current = t.kind === 'tvFeature' ? t.people.filter(p => p.id === t.votes[used].reserveId)
-    : t.kind === 'councilClinics' || t.kind === 'stormDamage' ? t.people.slice(won, won + 1)
+    : t.kind === 'stormDamage' ? t.people.slice(won, won + 1)
     : requiredMiniMissionPeople(t, won, used);
   const missing = current.find(p => unavailable.includes(p.id));
   const blocked = () => {
@@ -65,7 +65,6 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   };
   const fact = !today ? undefined
     : unit === 'training' ? miniMissionTickFact(run, slot, unit, 'lesson', '')
-    : unit === 'recovery' ? miniMissionTickFact(run, slot, unit, 'miss', '')
     : miniMissionFixtureFact(run, {
       ...bookings, season: s.season, clubId: s.clubId, home: !!today.home, unavailable,
       sheet: { slot, fixtureId: today.fixtureId!, competitionId: today.competitionId!, starters, bench, captain: captain ?? '' },
@@ -75,7 +74,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const miss = !paused && next.won === won;
   const final = miniMissionLastChance(run, dates.length);
   return {
-    dates, squad, absences, starters, bench, captain, film, fitByKickoff, clinicLoss: 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
+    dates, squad, absences, starters, bench, captain, film, fitByKickoff, lessonXp: pupil ? lessonXp(s, pupil) : 0,
     blocked: paused ? blocked() : null, absent: !!missing, projected: next.won, final, proof: fact?.proof,
     irreversible: miss && (next.phase === 'ended' || final),
     spendsSpare: miss && next.phase === 'active' && miniMissionLastChance(next, dates.length - 1),

@@ -397,7 +397,6 @@ const paths: Record<MiniMissionKind, [string, string]> = {
   homesick: ['leave leave pause homeStart', 'leave leave pause miss'],
   stormDamage: ['crew crew', 'crew miss'],
   captainFuming: ['miss filmAndCaptain filmAndCaptain', 'miss miss'],
-  councilClinics: ['clinic miss clinic', 'clinic miss miss'],
 };
 
 const a = { id: 'a', name: 'Ezra' }, b = { id: 'b', name: 'Mick' };
@@ -416,8 +415,6 @@ function run(kind: MiniMissionKind): MiniMissionRun {
     homesick: {...h, kind:'homesick', people:[a,b]},
     stormDamage: {...h, kind:'stormDamage', people:[a,b]},
     captainFuming: {...h, kind:'captainFuming', people:[a]},
-    councilClinics: {...h, kind:'councilClinics', people:[a,b], position:'C',
-      prospects:[{id:'new-a', name:'Junior A'}, {id:'new-b', name:'Junior B'}]},
   };
   return { terms: terms[kind], acceptedAt: 1, phase: 'active', won: 0, used: 0, log: [] };
 }

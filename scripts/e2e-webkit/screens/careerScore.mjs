@@ -7,7 +7,7 @@ export async function checkCareerScore(page, source, shot, quit) {
   source.settings.weekSummary = false;
   source.settings.textSize = quit ? 'large' : 'normal';
   await page.addInitScript(raw => {
-    const key = 'nrl-sim-save-slot-1';
+    const key = 'hoops-sim-save-slot-1';
     if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
   }, JSON.stringify(source));
   await page.goto(BASE);

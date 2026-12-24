@@ -12,7 +12,7 @@ export async function runRecruitCards(browser) {
     // The game shows the rotate prompt on coarse-pointer portrait devices.
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: landscape, isMobile: landscape, deviceScaleFactor: 2, userAgent: IPHONE_UA });
     await context.addInitScript(() => {
-      localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+      localStorage.setItem('hoops-sim.iosInstallHintShown', '1');
       const now = Date.now;
       Date.now = () => 552321272;
       window.__restoreRecruitClock = () => { Date.now = now; };

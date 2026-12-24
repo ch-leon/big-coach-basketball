@@ -84,7 +84,7 @@ export function miniMissionCandidates(s: GameState, now: number, cards: readonly
   for (const card of cards) {
     if (!Object.prototype.hasOwnProperty.call(MINI_MISSIONS, card.id)) continue;
     const kind = card.id as MiniMissionKind;
-    if (MINI_MISSIONS[kind].mode !== ('league') || m.offered.includes(kind)) continue;
+    if (m.offered.includes(kind)) continue;
     const variant = miniMissionVariant(kind);
     if (!variant) continue;
     const { season, clubId } = s;

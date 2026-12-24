@@ -40,7 +40,7 @@ export async function checkRogueliteStart(browser) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const shot = name => page.screenshot({ path: join(out, name + '.png'), animations: 'disabled' });
-  const firstSave = () => page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
+  const firstSave = () => page.evaluate(() => localStorage.getItem('hoops-sim-save-slot-1'));
   try {
     await page.clock.setFixedTime(new Date(573 * 4294967296 + 7));
     await page.goto(BASE);
@@ -108,7 +108,7 @@ export async function checkRogueliteStart(browser) {
     await confirmStartingLeague(page);
     assert.equal(await page.evaluate(() => {
       const s = window.__nrlState();
-      return !s.cardWeek && !s.roguelite && !Object.keys(localStorage).some(key => key.startsWith('nrl-sim-roguelite-'));
+      return !s.cardWeek && !s.roguelite && !Object.keys(localStorage).some(key => key.startsWith('hoops-sim-roguelite-'));
     }), true);
     assert.equal(await firstSave(), before);
     assert.deepEqual(errors, []);

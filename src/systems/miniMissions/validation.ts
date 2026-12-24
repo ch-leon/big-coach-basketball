@@ -38,8 +38,7 @@ const exact = (v: object, ...keys: string[]) => record(v) && Object.keys(v).leng
 const person = (p: MiniMissionPerson) => exact(p, 'id', 'name') && text(p.id) && text(p.name);
 const role = (n: number) => count(n, 0, LINEUP_SLOTS.length - 1);
 const allowed = (kind: MiniMissionKind) => typeof kind === 'string'
-  && Object.prototype.hasOwnProperty.call(MINI_MISSIONS, kind)
-  && MINI_MISSIONS[kind].mode === ('league');
+  && Object.prototype.hasOwnProperty.call(MINI_MISSIONS, kind);
 
 // Signed names survive renames and the veteran may since have improved the skill.
 function lessonParticipants(s: GameState, season: number, teacherId: string, pupilId: string, skill: LessonSkill, level = 1) {
@@ -141,10 +140,6 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
       return fields() && ids.length === 2;
     case 'stormDamage':
       return fields() && count(ids.length, 1, 2);
-    case 'councilClinics':
-      return fields('position', 'prospects') && ids.length <= 2 && POSITIONS.includes(t.position)
-        && Array.isArray(t.prospects) && t.prospects.length === 2 && t.prospects.every(person)
-        && unique([...ids, ...t.prospects.map(p => p.id)]);
   }
 }
 
@@ -212,7 +207,7 @@ function validInvitation(s: GameState, invitation: MiniMissionInvitation): boole
   }
   return options.every(option => validTerms(s, option) && option.runKey === t.runKey && option.kind === t.kind
     && livePeople(s, option) && (option.kind !== 'rivalUnsettled' || option.rivalId === e.rivalId && option.cost === e.fee)
-    && (['tvFeature', 'preseasonCamp', 'stormDamage', 'councilClinics'].includes(option.kind)
+    && (['tvFeature', 'preseasonCamp', 'stormDamage'].includes(option.kind)
       ? e.subjectId === undefined : e.subjectId === option.people[0]?.id))
     && unique(options.map(canonicalLeagueJson));
 }
@@ -465,7 +460,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   // has no row yet, but a missing tail must never reopen a missed step.
   if ((t.kind === 'missedCurfew' || t.kind === 'specialistCoach') && active && last !== now) return false;
   if (t.kind === 'specialistCoach' && r.phase !== 'active' && r.closedAt !== last) return false;
-  if ((t.kind === 'councilClinics' || t.kind === 'stormDamage') && won > t.people.length) return false;
+  if (t.kind === 'stormDamage' && won > t.people.length) return false;
   if (r.phase === 'active') return active && possible() && t.season === s.season && livePeople(s, t, r);
   return !active && count(r.closedAt, last, end) && text(r.reason) && typeof r.reviewed === 'boolean'
     && (r.phase === 'complete' ? won === goals.length && last === r.closedAt : r.phase === 'ended' && won < goals.length);
@@ -475,11 +470,9 @@ function validChoice(s: GameState, choice: MiniMissionChoice, now: number): bool
   if (!record(choice)) return false;
   const owner = s.miniMissions.results.find(r => r.terms.runKey === choice.runKey);
   if (!owner || owner.phase !== 'complete' || owner.terms.season !== s.season) return false;
-  if (choice.kind === 'curfew') return exact(choice, 'kind', 'runKey', 'playerId', 'expiresAt')
+  return choice.kind === 'curfew' && exact(choice, 'kind', 'runKey', 'playerId', 'expiresAt')
     && owner.terms.kind === 'missedCurfew' && owner.curfew?.decision === 'pending' && owner.terms.people[0].id === choice.playerId
     && s.squad.some(p => p.id === choice.playerId) && choice.expiresAt === owner.closedAt + 1 && now < choice.expiresAt;
-  return choice.kind === 'junior' && exact(choice, 'kind', 'runKey', 'picksLeft')
-    && owner.terms.kind === 'councilClinics' && count(choice.picksLeft, 1, 2);
 }
 
 function validConditioning(s: GameState, c: ConditioningRecord) {
