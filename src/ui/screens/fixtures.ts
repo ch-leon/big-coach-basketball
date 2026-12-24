@@ -797,7 +797,7 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const between = scoreBetween(state, p.opponent.id);
   if (between) line('All time', scoreBetweenText(between));
   const coach = rivalClubStyle(p.opponent.id);
-  if (coach) line(coach.coach, `“${coach.before}”`);
+  if (coach) line('Their coach', `${coach.coach}: “${coach.before}”`);
   card.append(lines);
   return card;
 }

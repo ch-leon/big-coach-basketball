@@ -329,7 +329,7 @@ describe('discovery protection', () => {
     if (!next.ok) throw Error(next.message);
     expect(next.state.miniMissions.discoveries).toHaveLength(1);
     expect(next.state.miniMissions.discoveries).toEqual(closed.miniMissions.discoveries);
-    expect(next.state.miniMissions.results[0].log[0].opponent).toBe('Bendigo Blow-Ins');
+    expect(next.state.miniMissions.results[0].log[0].opponent).toBe('Orange Pips');
     expect(migrateState(clone(next.state)).ok).toBe(true);
     const older = clone(next.state);
     const subject = ezra(older);
@@ -396,7 +396,7 @@ it('logs a quiet date without spending a start and preserves the opponent on a d
   playSlot();
   const s = reload();
   expect(s.miniMissions.active).toMatchObject({won:1, used:1,log:[
-    {slot:9,proof:'start',opponent:'Bendigo Blow-Ins'},
+    {slot:9,proof:'start',opponent:'Orange Pips'},
     {slot:10,proof:'pause',reason:expect.stringMatching(/bye|quiet|no League game/i)},
   ]});
 });

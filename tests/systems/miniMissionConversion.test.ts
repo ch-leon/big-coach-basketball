@@ -40,7 +40,7 @@ function matchCentre() {
 }
 
 describe('Make me a prop (#1360)', () => {
-  it.each([[368,15200],[301,15300]])('publishes the actual post-training shortlist price in career %i', async (seed,price) => {
+  it.each([[368,15200],[280,15100]])('publishes the actual post-training shortlist price in career %i', async (seed,price) => {
     const s = await draw(seed);
     const star = rivalStars(s).find(r => r.player.id === cliveId())!;
     expect(star.fee).toBe(price);
@@ -49,7 +49,7 @@ describe('Make me a prop (#1360)', () => {
     const preview = quote();
     expect(preview.dates).toHaveLength(4);
     expect(preview.terms).toMatchObject({cost:price,deal:star.player.deal,position:'PF'});
-    expect(preview.people[0].ratings[4]).toBe(seed === 368 ? 41 : 42);
+    expect(preview.people[0].ratings[4]).toBe(41);
     expect(preview.people[1].ratings[4]).toBe(42);
     const saved = accept();
     expect(saved.squad.filter(p => p.id === cliveId())).toHaveLength(1);

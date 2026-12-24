@@ -13,7 +13,8 @@ import { altJerseyOptions, trimOptions } from '../../../src/ui/screens/kit';
 type Side = { clubId: string; colors: readonly [string, string] };
 const rivals: Side[] = RIVAL_CLUBS.map((c) => ({ clubId: c.id, colors: c.colors }));
 const player: Side = { clubId: 'player', colors: DEFAULT_PLAYER_COLORS };
-const drovers = rivals.find((c) => c.clubId === 'rival-drovers')!;
+/** The brown and gold Darwin wore when #340 was found. No club wears it now, but a coach can paint one so. */
+const drovers: Side = { clubId: 'rival-drovers', colors: ['#3e2723', '#ffb300'] };
 /** Every club colour pair the new-game form accepts. */
 const playerPairs: Side[] = PLAYER_PRIMARY_COLORS.flatMap((p) =>
   PLAYER_SECONDARY_COLORS.filter((s) => isValidColorPair(p, s)).map((s) => ({ clubId: 'player', colors: [p, s] as const })));

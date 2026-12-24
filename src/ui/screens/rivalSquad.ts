@@ -329,7 +329,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
     const coach = rivalClubStyle(club.id)?.coach;
     // What the Analyst has on them, against the side we would send out today.
     const scout = scoutRead(getState(), club);
-    const line = (text: string, attrs: Record<string, string>): HTMLElement => el('p', { text, attrs: { ...attrs, title: text } });
+    const line = (text: string, attrs: Record<string, string>): HTMLElement => el('p', { text, attrs: { title: text, ...attrs } });
     // Their kit beside the name (the editor shows the draft's).
     const shown = draft ? draft.colors : club.colors;
     const chip = el('span', { class: 'nrl-rival-chip', attrs: { 'aria-hidden': 'true' } });
@@ -358,9 +358,10 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
       el('div', { class: 'nrl-rival-head' },
         title,
         el('div', { class: 'nrl-rival-lines' },
+          ...(draft || !coach ? [] : [line(`Coach ${coach}`, { 'data-coach': '' })]),
           draft
             ? line('Rename the club and pick its kit. Results already played keep the old name.', {})
-            : line(`${coach ? `Coach ${coach}. ` : ''}${plays ? `They play ${plays}` : `How they play: ${UNKNOWN_STYLE}`}`, { 'data-style': plays ?? 'unknown' }),
+            : line(plays ? `They play ${plays}` : 'Style not known yet', { 'data-style': plays ?? 'unknown', ...(plays ? {} : { title: `How they play: ${UNKNOWN_STYLE}` }) }),
           ...(draft ? [] : scout.map((l) => line(`${l.label}: ${l.fact}. ${l.so}.`, { 'data-scout': '' }))),
         ),
         ...(draft ? [] : [views.el, edit]),

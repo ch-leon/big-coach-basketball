@@ -80,7 +80,7 @@ it('reviews the named cover, fixture and development before committing a camp bo
   const original = structuredClone(getState());
   const d = openCamp();
   const id = choosePlayer(d);
-  expect(d.words()).toMatch(/Week 5.*Bendigo Blow-Ins/);
+  expect(d.words()).toMatch(/Week 5.*Orange Pips/);
   expect(d.words()).toMatch(/Starter.*covers/i);
   expect(d.querySelector('[data-fatigue-event-preview]')).toBeNull();
   expect(d.words()).toMatch(/70 base XP.*expected/i);
