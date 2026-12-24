@@ -29,7 +29,7 @@ function tierOf(state: GameState, clubId: string): FinanceTier {
   try {
     return matchIncomeTier(state, clubId);
   } catch {
-    // A cup side from outside the leagues: it plays somewhere like yours.
+    // A side in none of the leagues: its court suits the league your club is in.
     return state.capAccount.tier;
   }
 }

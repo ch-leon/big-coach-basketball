@@ -34,14 +34,14 @@ export function plotMarkerArt(): PixelBuffer {
 
 export function stadiumMarkerArt(): PixelBuffer {
   const art = pin(74, 57, GOLD);
-  // Three rising rows of seating and an upgrade arrow.
+  // A hall with a pitched roof and its doors, and an upgrade arrow.
   art.fillPoly([
-    { x: 13, y: 32 }, { x: 22, y: 32 }, { x: 22, y: 24 },
-    { x: 31, y: 24 }, { x: 31, y: 16 }, { x: 40, y: 16 },
-    { x: 40, y: 38 }, { x: 13, y: 38 },
+    { x: 10, y: 22 }, { x: 25, y: 11 }, { x: 40, y: 22 },
+    { x: 37, y: 24 }, { x: 37, y: 38 }, { x: 13, y: 38 }, { x: 13, y: 24 },
   ], IVORY);
-  art.fillRect(28, 31, 4, 4, INK);
-  art.fillRect(34, 24, 4, 4, INK);
+  art.fillRect(21, 29, 3, 9, INK);
+  art.fillRect(26, 29, 3, 9, INK);
+  art.fillRect(23, 18, 4, 4, INK);
   art.fillPoly([
     { x: 55, y: 11 }, { x: 66, y: 23 }, { x: 59, y: 23 },
     { x: 59, y: 37 }, { x: 51, y: 37 }, { x: 51, y: 23 },

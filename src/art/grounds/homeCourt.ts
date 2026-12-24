@@ -333,3 +333,16 @@ export function homeCourtArt(level: HomeCourtLevel, crowd?: HomeCrowd): PixelBuf
   stamp(buf, layer, OUTLINE);
   return buf;
 }
+
+/** The front doors and what is round them: the building's Build card, where the whole of it would be too small to read. */
+export function homeCourtCard(level: HomeCourtLevel): PixelBuffer {
+  const art = homeCourtArt(level);
+  const card = new PixelBuffer(CARD.w, CARD.h);
+  const x0 = HOME_COURT_ANCHOR.x - CARD.w / 2, y0 = HOME_COURT_ANCHOR.y - CARD.up[level];
+  for (let y = 0; y < CARD.h; y++) for (let x = 0; x < CARD.w; x++) {
+    const { color, alpha } = art.get(x0 + x, y0 + y);
+    if (alpha) card.set(x, y, color, alpha / 255);
+  }
+  return card;
+}
+const CARD = { w: 260, h: 190, up: [130, 140, 150, 155] } as const;

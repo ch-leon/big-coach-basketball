@@ -58,7 +58,7 @@ export function milestoneBrings(m: SupporterMilestone): string {
   const gift = `${m.giftSnags} Snags from the supporters' club`;
   // The sponsor the milestone opens (Stage 3b, #1023): it will take a sit-down on Office ▸ Sponsors.
   const sponsor = SPONSOR_IDS.map(id => SPONSORS[id]).find(d => d.unlock.kind === 'supporters' && d.unlock.milestone === m.id)?.name;
-  if (m.id === 'standingRoom') return `${gift}, and the School Gym opens in Build`;
+  if (m.id === 'standingRoom') return `${gift}, and a bigger Home Court opens in Build`;
   if (m.id === 'gotASong') return `${gift}. The Razzle coach will take the job, Club Song Karaoke Night opens${sponsor ? `, and ${sponsor} will take a sit-down` : ''}`;
   return sponsor ? `${gift}, and ${sponsor} will take a sit-down` : gift;
 }
