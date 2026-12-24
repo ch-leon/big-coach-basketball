@@ -300,8 +300,10 @@ describe('pickAnim over a whole replayed match', () => {
         const b = pickAnim(i, mo, { snap: structuredClone(s), time: s.tick, moments: { ...m } }, newPick());
         expect(b).toEqual(a);
         expect(a.lift).toBeGreaterThanOrEqual(0);
-        // A dunk is as high as it likes (view/show); nothing else leaves the floor by a metre.
-        expect(a.lift).toBeLessThan(a.show ? 6 : 1);
+        // A dunk is as high as it likes (view/show), and so is a lob that is blocked, for the man who went up for it and the
+        // man who got to it; nothing else leaves the floor by a metre.
+        const lobBlocked = m.blockOop && s.phase === 'rebound' && (i === m.blockOn || i === m.blockPlayer);
+        expect(a.lift).toBeLessThan(a.show || lobBlocked ? 6 : 1);
         seen.add(a.anim);
         expect(a.frame).toBeGreaterThanOrEqual(0);
         expect(a.frame).toBeLessThan(FRAMES[a.anim]);
