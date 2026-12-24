@@ -292,7 +292,9 @@ describe('resolveEvent', () => {
   });
 
   it('every choice of every card resolves: money matches its effects and news is posted', () => {
-    const s0 = fresh();
+    const s1 = fresh();
+    // Somebody young enough for the cards that train the under-21s.
+    const s0 = { ...s1, squad: s1.squad.map((p, i) => i === 1 ? { ...p, age: 19 } : p) };
     const who = s0.squad[0]!;
     for (const c of EVENT_CARDS) {
       if (c.when?.offer === 'followUp') continue; // tested with a real sponsor and incident
@@ -568,7 +570,7 @@ describe('plantPending (the e2e card hook, #424)', () => {
     expect(plantPending('rivalUnsettled')).toBe(true);
     const ev = planted('rivalUnsettled')!;
     expect(ev).toMatchObject({ subjectId: first.player.id, subjectName: first.player.name, rivalId: first.club.id, fee: first.fee });
-    expect(ev.vars).toEqual({ rival: first.club.name, ovr: String(overallRating(first.player)), position: first.player.position, fee: `$${first.fee.toLocaleString('en-US')}` });
+    expect(ev.vars).toEqual({ rival: first.club.name, ovr: String(Math.round(overallRating(first.player))), position: first.player.position, fee: `$${first.fee.toLocaleString('en-US')}` });
     expect(outcome('rivalUnsettled', 1)).toBe(`${first.player.name} is still in ${first.club.name} colours. For now.`);
     expect(outcome('rivalUnsettled', 1)).not.toMatch(/[{}]|A player/);
     expect(getState().eventDeck.rng).toBe(rng); // nothing rolled

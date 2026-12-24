@@ -45,8 +45,8 @@ describe('Academy arrival potential (#545)', () => {
       const players = generateProspects(rng, level);
       expect(generateProspects(makeRng(545), level)).toEqual(players);
       expect(generateProspects(makeRng(546), level)).not.toEqual(players);
-      // Captured on origin/main 12662ef, before the Academy ceiling bonus.
-      expect(rng.state()).toBe([3719497068, 3527673477, 3527673477, 3335849886][level]);
+      // Pinned when the prospects became basketball players.
+      expect(rng.state()).toBe([2391884531, 3399791083, 3399791083, 112730339][level]);
     }
   });
 

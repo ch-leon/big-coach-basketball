@@ -125,11 +125,12 @@ export function withRivalStyle(sheet: TeamSheet, club: { id: string }): TeamShee
 /** A sheet for a rival with no squad of its own: ten generated players around its strength, the same every time. */
 export function teamSheetFromRival(club: RivalClub): TeamSheet {
   const rng = makeRng(hashString(club.id));
+  const names = makeRng(hashString(`names:${club.id}`)); // its own stream, so the men stay the same as the club's strength moves
   const quality: TraitQuality = club.strength >= 70 ? 'star' : club.strength >= 50 ? 'average' : 'rookie';
   const used = new Set<string>();
   const five = (drop: number): RosterEntry[] => LINEUP_SLOTS.map((position) => {
-    let name = randomName(rng);
-    for (let guard = 0; used.has(name) && guard < 20; guard++) name = randomName(rng);
+    let name = randomName(names);
+    for (let guard = 0; used.has(name) && guard < 20; guard++) name = randomName(names);
     used.add(name);
     const roll = (): number => clampStat(Math.round(club.strength - drop + rng.int(-8, 8)));
     const stats: PlayerStats = { speed: roll(), strength: roll(), stamina: roll(), handling: roll(), shooting: roll(), hoopsIQ: roll() };

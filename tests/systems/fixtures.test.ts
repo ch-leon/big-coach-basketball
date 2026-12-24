@@ -307,7 +307,7 @@ describe('cheapSimScore', () => {
     }
     expect(strongWins / N).toBeGreaterThan(0.6);
   });
-  it('scores at the live sim’s rate (N9.2): about 30 per fourteen minutes, margin 10, no home edge, 75% at a 25-point gap', () => {
+  it('scores at the live match’s rate: about 62 points, margin 7.7, no home edge, 79% at a 25-point gap', () => {
     const club = (id: string, strength: number): RivalClub => ({ id, name: id, colors: ['#000000', '#ffffff'], strength });
     const N = 3000;
     let points = 0;
@@ -322,13 +322,13 @@ describe('cheapSimScore', () => {
       const gap = cheapSimScore(club('w', 45), club('s', 70), makeRng(seed + N));
       if (gap.awayScore > gap.homeScore) strongWins++;
     }
-    expect(points / N).toBeGreaterThan(27);
-    expect(points / N).toBeLessThan(33);
-    expect(margin / N).toBeGreaterThan(8);
-    expect(margin / N).toBeLessThan(12);
-    expect(homeWins / N).toBeGreaterThan(0.44);
-    expect(homeWins / N).toBeLessThan(0.53);
-    expect(strongWins / N).toBeGreaterThan(0.68);
+    expect(points / N).toBeGreaterThan(59);
+    expect(points / N).toBeLessThan(65);
+    expect(margin / N).toBeGreaterThan(6.7);
+    expect(margin / N).toBeLessThan(8.7);
+    expect(homeWins / N).toBeGreaterThan(0.46);
+    expect(homeWins / N).toBeLessThan(0.54);
+    expect(strongWins / N).toBeGreaterThan(0.74);
     expect(strongWins / N).toBeLessThan(0.84);
   });
 });

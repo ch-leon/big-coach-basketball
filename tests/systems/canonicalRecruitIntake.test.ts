@@ -88,7 +88,7 @@ describe('fixed later-season recruitment', () => {
     expect(state.playerPopulation.catalogue!.admittedIds).toHaveLength(292);
     const confirmed = applyRefresh(state, preview);
     expect(confirmed.freeAgents.map(fixedProfile)).toEqual(preview.players.map(fixedProfile));
-    expect(confirmed.playerPopulation.catalogue?.admittedIds).toHaveLength(484);
+    expect(confirmed.playerPopulation.catalogue?.admittedIds).toHaveLength(300);
     expect(validatePlayerPopulation(confirmed)).toBeNull();
 
     const retired = archiveRetirees({ ...confirmed, freeAgents: [] }, confirmed.freeAgents, confirmed);
@@ -133,7 +133,7 @@ describe('version-one intake stock', () => {
     }
     const profiles = samples.map((sample, index) => fixedProfile(materializeIntakeProfileV1(sample, index % 9)));
     const digest = createHash('sha256').update(JSON.stringify(profiles)).digest('hex');
-    expect(digest).toBe('a44720eb37a06352f801383404e40fcfe053f33b319a0bfa5aac758f28a43ea8');
+    expect(digest).toBe('32ba21714cc16691f8642ca1c843d320babfa7c7b78fe1136798dbb2a1d924b3');
   });
 
   it('extends a thin bucket without reusing a player or changing the entry role', () => {

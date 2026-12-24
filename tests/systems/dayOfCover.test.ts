@@ -119,10 +119,10 @@ describe('day-of cover (#1333)', () => {
     const cover = player('Only cover', 'SF', 70);
     const { lineup, squad } = side([cover]);
     squad[4]!.injuredWeeks = 0;
-    squad[1]!.injuredWeeks = squad[2]!.injuredWeeks = 1;
+    squad[1]!.injuredWeeks = squad[3]!.injuredWeeks = 1;
     const r = resolveLineup(lineup, squad);
     expect(r.starters[1]).toBe(cover);
-    expect(r.starters[2]).toBeNull();
+    expect(r.starters[3]).toBeNull();
     expect(resolveLineup(lineup, [...squad].reverse())).toEqual(r);
   });
 

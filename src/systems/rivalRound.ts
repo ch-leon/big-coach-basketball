@@ -19,7 +19,7 @@ import { lineupAbsences } from './playerAvailability';
 import { autoPick, isFieldable, isSelectable, learningCentre, resolveLineup, type LineupAvailability } from './lineup';
 import { applyMatchStats } from './stats';
 import { injureRivalPlayers } from './rivals';
-import { calendarFixtureContext, currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
+import { calendarFixtureContext, currentCalendarFixtures, finaliseCalendarRound, fixtureBridge, hasStructuralCalendar, sameFixtureIdentity, type RoundResult } from './competitionCalendar';
 
 /** One rival fixture to play: the sheets and the seed. */
 export interface RivalJob {
@@ -100,9 +100,9 @@ export function playRivalJob(job: RivalJob): MatchResult {
 }
 
 /**
- * The round's results into the league: each score through `applyResult`
- * (ladder or finals stamp), the injuries onto the rivals' squads, and the
- * players' match stats onto their records.
+ * The round's results into the league: the scores (a League career's as one round, so the
+ * save is checked once and not once a result, #739; otherwise each through `applyResult`),
+ * then the injuries onto the rivals' squads and the players' match stats onto their records.
  */
 export function applyRivalResults(
   state: GameState,
@@ -111,16 +111,30 @@ export function applyRivalResults(
   applyResult: (s: GameState, f: GameState['league']['fixtures'][number], r: { homeScore: number; awayScore: number }) => GameState,
 ): GameState {
   let next = state;
+  const structural = hasStructuralCalendar(state);
+  const open = (s: GameState, job: RivalJob) => {
+    const f = structural
+      ? currentCalendarFixtures(s).map(fixtureBridge).find(x => job.fixture && sameFixtureIdentity(x, job.fixture))
+      : s.league.fixtures.find((x) => x.round === job.round && x.homeId === job.homeId && x.awayId === job.awayId);
+    return f && !f.result ? f : undefined;
+  };
+  if (structural) {
+    const round = jobs.flatMap((job, i): RoundResult[] => {
+      const r = results[i], bridge = open(state, job);
+      return r && bridge ? [{ bridge, score: { homeScore: r.homeScore, awayScore: r.awayScore } }] : [];
+    });
+    next = finaliseCalendarRound(state, round);
+    if (next === state) return state;
+  }
   jobs.forEach((job, i) => {
     const r = results[i];
-    if (!r) return;
-    const f = hasStructuralCalendar(next)
-      ? currentCalendarFixtures(next).map(fixtureBridge).find(x => job.fixture && sameFixtureIdentity(x, job.fixture))
-      : next.league.fixtures.find((x) => x.round === job.round && x.homeId === job.homeId && x.awayId === job.awayId);
-    if (!f || f.result) return;
-    const applied = applyResult(next, f, { homeScore: r.homeScore, awayScore: r.awayScore });
-    if (applied === next) return;
-    next = applied;
+    const f = r && open(structural ? state : next, job);
+    if (!r || !f || (structural && open(next, job))) return; // no result, or one the calendar refused
+    if (!structural) {
+      const applied = applyResult(next, f, { homeScore: r.homeScore, awayScore: r.awayScore });
+      if (applied === next) return;
+      next = applied;
+    }
     let clubs = injureRivalPlayers(next.league.clubs, r.injuries.filter((x) => x.playerId));
     clubs = clubs.map((c) => {
       const sheet = c.id === job.homeId ? job.home : c.id === job.awayId ? job.away : null;

@@ -13,7 +13,7 @@ function mkPlayer(over: Partial<Player> = {}): Player {
   const p = getState().squad[0]!;
   return { ...p, id: 'p', name: 'Test Player', age: 25, position: 'PF', traits: [], injuredWeeks: 0,
     stats: { speed: 50, strength: 50, stamina: 50, handling: 20, shooting: 20, hoopsIQ: 50 },
-    ceilings: { speed: 52, strength: 55, stamina: 53, hoopsIQ: 54 }, xp: 0, level: 1, unspentPoints: 0, ...over };
+    ceilings: { speed: 52, strength: 55, shooting: 23, hoopsIQ: 54 }, xp: 0, level: 1, unspentPoints: 0, ...over };
 }
 beforeEach(() => { createNewGame('XP', 539); });
 describe('XP progression', () => {
@@ -119,12 +119,12 @@ describe('spendByFocus', () => {
     const p = mkPlayer({ unspentPoints: 1 });
     expect(spendByFocus(p, 'speed')).toMatchObject({ unspentPoints: 0, stats: { ...p.stats, speed: 51 } });
   });
-  it.each(['balanced', 'handling', 'shooting', 'speed'] as const)('%s falls back to most room when Balanced, off-group or at ceiling', focus => {
+  it.each(['balanced', 'handling', 'stamina', 'speed'] as const)('%s falls back to most room when Balanced, off-group or at ceiling', focus => {
     const p = mkPlayer({ unspentPoints: 1 }); p.stats.speed = 52;
     expect(spendByFocus(p, focus).stats.strength).toBe(51);
   });
   it('rechecks room for every point, honours fractional ceilings and retains surplus', () => {
-    const p = mkPlayer({ unspentPoints: 100, ceilings: { speed: 50.5, strength: 51, stamina: 51, hoopsIQ: 51 } });
+    const p = mkPlayer({ unspentPoints: 100, ceilings: { speed: 50.5, strength: 51, shooting: 21, hoopsIQ: 51 } });
     const q = spendByFocus(p, 'speed');
     expect(q.stats.speed).toBe(50.5);
     expect(q.unspentPoints).toBe(96);
@@ -143,12 +143,14 @@ describe('spendByFocus', () => {
   });
   it('veteran decline remains on shown speed/stamina only', () => {
     const p = mkPlayer({ age: 33 });
-    expect(trainPlayer(p)).toEqual({ ...p.stats, speed: 49.7, stamina: 49.7 });
+    expect(trainPlayer(p)).toEqual({ ...p.stats, speed: 49.7 });
+    const centre = mkPlayer({ age: 33, position: 'C', ceilings: { speed: 52, strength: 55, stamina: 53, hoopsIQ: 54 } });
+    expect(trainPlayer(centre)).toEqual({ ...centre.stats, speed: 49.7, stamina: 49.7 });
   });
 });
 // SuperCOOKED §7 #1: the coach can spend level points by hand, opt-in (settings.spendPointsMyself).
 describe('spending level points by hand', () => {
-  // A lock's shown stats are strength, stamina, speed and hoopsIQ; kicking and handling are hidden.
+  // A power forward's shown stats are shooting, strength, speed and hoopsIQ; stamina and handling are hidden.
   it('one point into a shown stat, up to its ceiling, and no further', () => {
     const p = mkPlayer({ unspentPoints: 3 });
     const q = spendPoint(p, 'speed');
@@ -164,8 +166,8 @@ describe('spending level points by hand', () => {
 
   it('never a hidden stat, and nothing without a banked point', () => {
     const p = mkPlayer({ unspentPoints: 2 });
-    expect(spendPointBlock(p, 'shooting')).toBe('not-shown');
-    expect(spendPoint(p, 'shooting')).toBe(p);
+    expect(spendPointBlock(p, 'stamina')).toBe('not-shown');
+    expect(spendPoint(p, 'stamina')).toBe(p);
     const none = mkPlayer({ unspentPoints: 0 });
     expect(spendPointBlock(none, 'strength')).toBe('no-points');
     expect(spendPoint(none, 'strength')).toBe(none);

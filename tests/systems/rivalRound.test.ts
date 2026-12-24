@@ -92,11 +92,11 @@ describe('rival rounds on the live sim (N9.2)', () => {
       games += fixtures.length;
       resumeWeek();
     }
-    // Both sides together, for each minute played: a real game runs at about 4 to 5.
+    // Both sides together, for each minute played: a real game runs at about 4 to 5, and ours, eight minutes long, at 7 to 8.
     const { quarters, quarterSeconds } = clubMatchRules();
     const perMinute = points / games / (quarters * quarterSeconds / 60);
-    expect(perMinute).toBeGreaterThan(2.5);
-    expect(perMinute).toBeLessThan(7);
+    expect(perMinute).toBeGreaterThan(6);
+    expect(perMinute).toBeLessThan(10);
   }, 60_000);
 
   it('off (the default) and fast-forward: the cheap sim', () => {

@@ -312,7 +312,7 @@ describe('the screen’s taps', () => {
     expect(lineupChanges(l, placeAt(l, { kind: 'starter', slot: 4 }, l.bench[0]!))).toBe(2);
     // An empty slot, and a bench one man short: each is a spot that changed.
     expect(lineupChanges(l, { ...l, starters: l.starters.map((id, i) => (i === 0 ? null : id)) })).toBe(1);
-    expect(lineupChanges({ ...l, bench: l.bench.slice(0, 3) }, l)).toBe(1);
+    expect(lineupChanges({ ...l, bench: l.bench.slice(0, 4) }, l)).toBe(1);
   });
 });
 
@@ -424,7 +424,7 @@ describe('a new signing (#416)', () => {
     expect(r.lineup.starters).toEqual(l.starters);
     expect(r.lineup.bench).toContain(handy.id);
     expect(signingNote(r)).toBe('starts on the bench');
-    const free = { ...l, bench: l.bench.slice(0, 3) };
+    const free = { ...l, bench: l.bench.slice(0, 4) };
     const poor = recruit('PF', 40);
     expect(placeSigning(free, [...sq, poor], poor).lineup.bench).toEqual([...free.bench, poor.id]);
     const out = placeSigning(l, [...sq, poor], poor);

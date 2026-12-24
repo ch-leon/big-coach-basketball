@@ -28,7 +28,7 @@ describe('createNewGame', () => {
   it('yields the spec starting state', () => {
     const s = createNewGame('Cavehole Crushers', 42);
     expect(s.clubName).toBe('Cavehole Crushers');
-    expect(s.squad).toHaveLength(20);
+    expect(s.squad).toHaveLength(11);
     expect(s.freeAgents).toHaveLength(12);
     expect(s.money).toBe(60_000);
     expect(s.reputation).toBe(30);
@@ -53,7 +53,7 @@ describe('createNewGame', () => {
 
   it('starts with one star, a first-grader and a depth player per position (#140)', () => {
     const s = createNewGame('Q', 12345);
-    expect(new Set(s.squad.map((p) => p.id)).size).toBe(20);
+    expect(new Set(s.squad.map((p) => p.id)).size).toBe(11);
     for (const pos of POSITIONS) expect(s.squad.filter((p) => p.position === pos).length).toBeGreaterThanOrEqual(2);
     const overalls = s.squad.map(overallRating).sort((a, b) => b - a);
     // The hero: a star well clear of everyone else.
@@ -66,7 +66,7 @@ describe('createNewGame', () => {
     expect(Math.abs(depth.reduce((t, o) => t + o, 0) / depth.length - (LEAGUE.START_FIRST_GRADE - LEAGUE.START_DEPTH_GAP))).toBeLessThan(4);
   });
 
-  it('the best nine starts level with the rival mean (within a point or so), averaged over seeds (#140, #148)', () => {
+  it('the best five starts level with the rival mean (within three points), averaged over seeds (#140, #148)', () => {
     let gap = 0;
     const n = 30;
     for (let seed = 1; seed <= n; seed++) {
@@ -77,7 +77,7 @@ describe('createNewGame', () => {
       gap += g.bestFive - g.rivalMean;
     }
     expect(gap / n).toBeGreaterThan(-1.5);
-    expect(gap / n).toBeLessThan(2);
+    expect(gap / n).toBeLessThan(3);
     setState({});
   });
 

@@ -44,7 +44,7 @@ describe('drill catalogue (#964)', () => {
       ['Weights Room', 'Milk Crate Max-Out', { electrolytes: 8 }, { kind: 'stat', stat: 'strength', gain: 0.5 }],
       ['Team Gym', 'The Stairwell of Regret', { electrolytes: 8 }, { kind: 'stat', stat: 'stamina', gain: 0.5 }],
       ['Film Room', 'Pause It There, Gaz', { smarts: 8 }, { kind: 'stat', stat: 'hoopsIQ', gain: 0.5 }],
-      ["Coach's Office", 'Punt It Past the Bins', { smarts: 8 }, { kind: 'stat', stat: 'shooting', gain: 0.5 }],
+      ["Coach's Office", 'Shoot It Past the Bins', { smarts: 8 }, { kind: 'stat', stat: 'shooting', gain: 0.5 }],
       ['Physio Centre', 'Ice baths', { electrolytes: 8 }, { kind: 'recovery', weeks: 1 }],
     ]);
     expect(drillsFor('academy')).toEqual([]);
@@ -161,9 +161,9 @@ describe('the gain', () => {
     const squad = [mkPlayer('a'), mkPlayer('b')];
     const c = club(squad);
     const before = JSON.stringify(c.squad);
-    expect(samePreview(preview(c, 'stairwellOfRegret', ['a', 'b']), preview(club(squad), 'stairwellOfRegret', ['a', 'b']))).toBe(true);
+    expect(samePreview(preview(c, 'milkCrateMaxOut', ['a', 'b']), preview(club(squad), 'milkCrateMaxOut', ['a', 'b']))).toBe(true);
     expect(JSON.stringify(c.squad)).toBe(before);
-    expect(samePreview(preview(c, 'stairwellOfRegret', ['a']), preview(c, 'stairwellOfRegret', ['a', 'b']))).toBe(false);
+    expect(samePreview(preview(c, 'milkCrateMaxOut', ['a']), preview(c, 'milkCrateMaxOut', ['a', 'b']))).toBe(false);
   });
 });
 

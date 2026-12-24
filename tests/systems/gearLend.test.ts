@@ -222,26 +222,27 @@ function unworn(): GameState {
 }
 
 describe('a match where nothing lends', () => {
-  it('builds the same sheet with every non-lending item worn in, on nine different players', async () => {
+  it('builds the same sheet with every non-lending item worn in, on nine different players of the ten', async () => {
     await leagueCareer();
     while (getState().week < 4) playSlot();
     const bare = sheetOf();
+    const legs = new Map(getState().squad.map(p => [p.id, p.stats])); // a veteran loses a little speed each week
     const others = GEAR.filter(g => !g.lend);
     expect(others).toHaveLength(9);
-    others.forEach((g, i) => put(g.id, getState().lineup.starters[i]!));
+    others.forEach((g, i) => put(g.id, getState().squad[i]!.id));
     playSlot();
     for (const g of others) expect(wornGear(getState(), getState().clubLoop.gear.worn[g.id]!.playerId)).toMatchObject({ wornIn: true, item: { id: g.id } });
     // Same lineup, same squad, only the clock moved. Morale drifts with the clock and the sheet carries it
     // (BAK-208 tuning, "Morale in the match"), so put each head back: no lend then means not one byte of difference.
     const heads = new Map([...bare.roster!, ...bare.bench!].map(e => [e.id, e.morale ?? MORALE.NEUTRAL]));
-    setState({ squad: getState().squad.map(p => ({ ...p, morale: heads.get(p.id) ?? p.morale })) });
+    setState({ squad: getState().squad.map(p => ({ ...p, morale: heads.get(p.id) ?? p.morale, stats: legs.get(p.id) ?? p.stats })) });
     expect(sheetOf()).toEqual(bare);
   });
 
   it('hands back the very same sheet object, not a copy', async () => {
     await leagueCareer();
     while (getState().week < 4) playSlot();
-    GEAR.filter(g => !g.lend).forEach((g, i) => put(g.id, getState().lineup.starters[i]!));
+    GEAR.filter(g => !g.lend).forEach((g, i) => put(g.id, getState().squad[i]!.id));
     playSlot();
     const sheet = sheetOf();
     expect(withLentGear(getState(), sheet)).toBe(sheet);

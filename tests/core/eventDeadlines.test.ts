@@ -27,8 +27,8 @@ it('stops before ticking the final camp booking week without altering career sta
 it('a deliberate camp skip can play that week and still stops for the next unacknowledged event', async () => {
   install();
   const seen = new Set(closingEventOpportunities(getState(), 1).map(e=>e.key));
-  expect(await advanceUntil({kind:'weeks',weeks:4}, async()=>{}, seen)).toMatchObject({weeksPlayed:1,stop:{kind:'event-deadline'}});
-  expect(getState().week).toBe(5);
+  expect(await advanceUntil({kind:'weeks',weeks:4}, async()=>{}, seen)).toMatchObject({weeksPlayed:2,stop:{kind:'event-deadline'}});
+  expect(getState().week).toBe(6);
   expect(getState().competitions!.assignments ?? []).toEqual([]);
 });
 it('an acknowledged single-week run finishes without a repeated deadline stop', async () => {

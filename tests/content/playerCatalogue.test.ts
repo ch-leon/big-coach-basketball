@@ -20,7 +20,7 @@ describe('the versioned opening player catalogue', () => {
   it('pins the released identity rows and club anchors for version one', () => {
     expect(OPENING_CATALOGUE).toHaveLength(494);
     const content = JSON.stringify({ players: OPENING_CATALOGUE, regulars: RIVAL_REGULARS });
-    expect(createHash('sha256').update(content).digest('hex')).toBe('1755124947b35835325aeef59b89e19596fd37414298e823bcb3aec4841f0fa8');
+    expect(createHash('sha256').update(content).digest('hex')).toBe('c0e145db7d4c9a6b4ea05e1225d3d91c28f709717f972986a25ea4562208c53e');
   });
 
   it('reports invalid entries without relying on the live generator', () => {

@@ -95,9 +95,9 @@ it('weekly rival signings preserve histories and a current unsigned shortlist', 
 });
 it('rollover does not manufacture a replacement for a preexisting voluntary shortfall', () => {
   const s = getState(), club = s.league.clubs.find(c => c.squad)!;
-  const short = { ...club, cash: 0, squad: club.squad!.slice(0, 12).map(p => ({ ...p, age: 25 })) };
+  const short = { ...club, cash: 0, squad: club.squad!.slice(0, 11).map(p => ({ ...p, age: 25 })) };
   const next = rolloverRivalPopulation({ ...s, season: 2, freeAgents: [], playerPopulation: { ...s.playerPopulation, shortlistIds: [] }, league: { ...s.league, clubs: s.league.clubs.map(c => c.id === club.id ? short : c) } }, makeRng(9));
-  expect(next.league.clubs.find(c => c.id === club.id)!.squad).toHaveLength(10);
+  expect(next.league.clubs.find(c => c.id === club.id)!.squad).toHaveLength(11);
 });
 
 import { commitment, publishedCap, salaryDemand } from '../../src/systems/cap';
@@ -107,11 +107,11 @@ it('reserves every queued rival promise before making discretionary renewals', (
   const cap = publishedCap(club.capAccount!);
   const queuedSalary = 100_000;
   const currentTotal = cap - queuedSalary - 1_000;
-  const current = club.squad!.slice(0, 13).map((p, i) => ({ ...p, age: 25,
-    deal: { salary: Math.floor(currentTotal / 13) + (i === 0 ? currentTotal % 13 : 0), startSeason: 1, endSeason: 3 } }));
-  const higher = { ...club.squad![13]!, age: 25, stats: { speed: 70, strength: 70, stamina: 70, handling: 70, shooting: 70, hoopsIQ: 70 },
+  const current = club.squad!.slice(0, 9).map((p, i) => ({ ...p, age: 25,
+    deal: { salary: Math.floor(currentTotal / 9) + (i === 0 ? currentTotal % 9 : 0), startSeason: 1, endSeason: 3 } }));
+  const higher = { ...club.squad![9]!, age: 25, stats: { speed: 70, strength: 70, stamina: 70, handling: 70, shooting: 70, hoopsIQ: 70 },
     deal: { salary: 1_000, startSeason: 1, endSeason: 1 } };
-  const queued = { ...club.squad![14]!, age: 25, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, shooting: 10, hoopsIQ: 10 },
+  const queued = { ...club.squad![10]!, age: 25, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, shooting: 10, hoopsIQ: 10 },
     deal: { salary: 1_000, startSeason: 1, endSeason: 1, renewal: { salary: queuedSalary, startSeason: 2, endSeason: 2 } } };
   expect(salaryDemand(higher)).toBeGreaterThan(1_000);
   for (const endings of [[higher, queued], [queued, higher]]) {
@@ -128,7 +128,7 @@ it('leaves an expiry vacancy empty, even when that unsigned player retires in th
   clearSeasonHooks(); clearTickHooks();
   registerEconomySystem(); registerAgingSystem(); registerYouthSystem();
   const s = getState(), lost = s.squad[0]!;
-  const squad = s.squad.slice(0, 13).map((p, i) => ({ ...p, age: i === 0 ? 37 : 25,
+  const squad = s.squad.slice(0, 11).map((p, i) => ({ ...p, age: i === 0 ? 37 : 25,
     deal: { salary: 1_000, startSeason: 1, endSeason: i === 0 ? 1 : 3 } }));
   loadState({ ...s, squad, preseason: 0, week: WEEKS_PER_SEASON });
   advanceWeeks(1);

@@ -74,7 +74,10 @@ describe('the club loop deck after sponsors', () => {
     const drawn = tally(s, now, 4000, seed);
     for (const id of [...SIGNED, ...BOOKED]) expect(drawn.has(id)).toBe(false);
     const weekly = OTHERS.filter(c => !c.when?.offer);
-    expect(weekly.filter(c => !drawn.has(c.id)).map(c => c.id)).toEqual([]);
+    // A squad of ten doesn't always hold a man for every card (a veteran, say).
+    const inReach = weekly.filter(c => isEligible(c, s, now));
+    expect(inReach.length).toBeGreaterThanOrEqual(weekly.length - 1);
+    expect(inReach.filter(c => !drawn.has(c.id)).map(c => c.id)).toEqual([]);
     expect(OTHERS.filter(c => c.when?.offer === 'followUp').every(c => !drawn.has(c.id))).toBe(true);
     for (const c of OTHERS.filter(o => o.when?.offer === 'rollover')) {
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);

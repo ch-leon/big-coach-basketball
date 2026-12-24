@@ -313,16 +313,17 @@ export function getCurrentFixture(state: GameState, clubId: string): Fixture | u
 
 /**
  * The cheap rival sim's numbers, on the live match's scale so the ladder reads the same whichever
- * played a fixture: the live match scores about 29 a side, has no home edge, and the side ten
- * points of strength better wins about seven in ten.
+ * played a fixture. Measured over about 400 live matches each (24 Dec 2026): 62 points between the
+ * sides and 7.7 between them at the end when they are level; no home edge; the side ten points of
+ * strength better wins 64 in 100 (by 2.8 on average), and twenty-five better wins 79 (by 7.7).
  */
 export const CHEAP = {
   /** A side's score before the dice: this plus `gap` × the strength difference. */
   base: 20,
   /** Points per point of strength over the other side. */
-  gap: 0.22,
+  gap: 0.15,
   /** The dice: each side adds a whole number from 0 to this. */
-  spread: 18,
+  spread: 22,
   /** What the winner of an overtime wins it by. */
   overtime: 3,
 };

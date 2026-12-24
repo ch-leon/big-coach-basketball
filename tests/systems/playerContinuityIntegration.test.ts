@@ -54,7 +54,8 @@ describe('player continuity through registered runtime hooks', () => {
       ceilings: { speed: 95, strength: 95, stamina: 95, handling: 95, shooting: 95, hoopsIQ: 95 },
       xp: 17, level: 2, unspentPoints: 1 } : p),
       league: { ...initial.league, clubs: initial.league.clubs.map(c => !c.squad ? c : { ...c, cash: c.id === buyerId ? 1_000_000 : 0,
-        squad: c.squad.map(p => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0,
+        // One free place, so the sale moves one man only.
+        squad: (c.id === buyerId ? c.squad.slice(1) : c.squad).map(p => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0,
           ...(c.id === buyerId ? { stats: { speed: 20, strength: 20, stamina: 20, handling: 20, shooting: 20, hoopsIQ: 20 },
             deal: { salary: 1000, startSeason: 1, endSeason: 3 } } : {}) })) }) } });
     const ids = allIds(getState());

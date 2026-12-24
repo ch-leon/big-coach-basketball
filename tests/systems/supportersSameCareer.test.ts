@@ -60,7 +60,6 @@ describe('#983 the same saved career decides the same things', () => {
           "objectives": [
             "Finish in the top 12 (the grand final or the title counts)",
           ],
-          "razzle": false,
           "reputation": 1,
           "unlocks": [
             "videoRoom",
@@ -84,7 +83,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 9 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 30,
           "unlocks": [
             "videoRoom",
@@ -108,7 +106,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 8 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 39,
           "unlocks": [
             "videoRoom",
@@ -132,7 +129,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 8 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 40,
           "unlocks": [
             "videoRoom",
@@ -157,7 +153,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 8 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 43,
           "unlocks": [
             "videoRoom",
@@ -182,7 +177,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 7 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 49,
           "unlocks": [
             "videoRoom",
@@ -207,7 +201,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 7 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": true,
           "reputation": 50,
           "unlocks": [
             "videoRoom",
@@ -232,7 +225,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 4 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": true,
           "reputation": 77,
           "unlocks": [
             "videoRoom",
@@ -257,7 +249,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 3 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": true,
           "reputation": 100,
           "unlocks": [
             "videoRoom",

@@ -23,7 +23,7 @@ import {
 const fixture = readFileSync(new URL('../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8');
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'gear-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
 const ALL_MILESTONES = ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'] as const;
-const SPECIALS = 'Mick put Sports Store Specials in the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.';
+const SPECIALS = 'Mick put Sports Store Specials in the kit bag. A shoe deal: 2.5% of the league\'s match base for every League match the wearer starts.';
 const TAPE = 'Mick put Industrial Strapping Tape in the kit bag. An injured wearer heals one extra week each week.';
 
 /** A saved week-6 League career (calendar count 5) with a level-1 Sponsor Board, every sponsor unlocked, and this sponsor data. */
@@ -123,7 +123,7 @@ describe('the step that signs', () => {
     expect(saved.clubLoop.gear.owned).toEqual(owned());
     expect(validateInput(JSON.parse(JSON.stringify(getState())))).toBeNull();
     expect(reload().clubLoop.gear.owned).toEqual(saved.clubLoop.gear.owned);
-    expect(seen.map(n => n.text)).toEqual(['Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.', SPECIALS]);
+    expect(seen.map(n => n.text)).toEqual(['Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a shoe.', SPECIALS]);
     // A second confirm of the same preview is refused and hands over nothing more.
     expect(confirmSitDown(preview)).toMatchObject({ ok: false, reason: 'signed' });
     expect(owned()).toHaveLength(1);

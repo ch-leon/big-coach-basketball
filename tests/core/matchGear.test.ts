@@ -164,7 +164,7 @@ describe('gear payouts in the League interval', () => {
     expect(other()).toBe(other(accepted) + 200);
     expect(getState().reputation).toBe(before.reputation + 1);
     expect(notices.filter(n => n.includes('shoe deal'))).toEqual([`${boot!.name}'s shoe deal brought in $200.`]);
-    expect(notices.filter(n => n.includes('White Boots'))).toEqual([`${white!.name} put on a show in the Bright White Shoes. +30 supporters.`]);
+    expect(notices.filter(n => n.includes('Bright White Shoes'))).toEqual([`${white!.name} put on a show in the Bright White Shoes. +30 supporters.`]);
     const stored = reload();
     expect(bootDeals(stored)).toEqual([200]);
     expect(paid(stored)).toBe(1);

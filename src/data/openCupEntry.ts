@@ -1,4 +1,5 @@
 // Seasonal registration evidence. Sporting results stay in the competition instance.
+import { FORFEIT_SCORE } from '../config';
 import {
   competitionInstanceId,
   isOpenCupDefinitionId,
@@ -126,7 +127,7 @@ function withdrawalValid(o: OpenCupOffer, i: CompetitionInstance, player: string
     next.result.winnerId !== player &&
     same(f.result, next.result) &&
     Math.min(next.result.homeScore, next.result.awayScore) === 0 &&
-    Math.max(next.result.homeScore, next.result.awayScore) === 24
+    Math.max(next.result.homeScore, next.result.awayScore) === FORFEIT_SCORE
   );
 }
 

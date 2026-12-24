@@ -10,10 +10,10 @@ describe('the first set', () => {
   it('lists every item with its own source', () => {
     expect(GEAR.map(g => [g.name, g.kind, g.source])).toEqual([
       ['The Noggin Bucket', 'headgear', 'openCupTie'],
-      ['The Quiet Mouthguard', 'odd', 'breakTheLine'],
-      ['White Boots', 'boots', 'foulOut'],
+      ['The Quiet Mouthguard', 'odd', 'foulOut'],
+      ['Bright White Shoes', 'boots', 'bigScore'],
       ['The Moon Boot', 'boots', 'longInjury'],
-      ["Old Bluey's Scrum Cap", 'headgear', 'leagueTitle'],
+      ["Old Bluey's Headband", 'headgear', 'leagueTitle'],
       ['Sports Store Specials', 'boots', 'sportsStoreSponsor'],
       ['Industrial Strapping Tape', 'odd', 'physioClinicSponsor'],
       ["Nan's Scarf", 'odd', 'showAndTell'],

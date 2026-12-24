@@ -58,7 +58,7 @@ describe('the unlock notice', () => {
 
 describe('the signing line', () => {
   it('names the sponsor and says the sign is up', () => {
-    expect(sponsorSignedText('dazzasUtes')).toBe('Dazza\'s Discount Utes signed. Dazza\'s sign is up on the hill. He\'s put the phone number on it twice.');
+    expect(sponsorSignedText('dazzasUtes')).toBe('Dazza\'s Discount Utes signed. Dazza\'s sign is up on the back wall. He\'s put the phone number on it twice.');
   });
 });
 

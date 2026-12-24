@@ -16,7 +16,7 @@ afterEach(() => { setCareerNamespace(null); });
 // Includes people, fixture IDs/pairings, frozen tie orders, trials, cup and RNG.
 // Check the save format separately. New reward, club and mission records must start empty.
 const baseline = {
-  au: 'BASE',
+  au: 'bc64b97b44b63656492852b477295f256da1a287d600ab3c0b2c256b2ebe9450',
 };
 it.each(['au'] as const)('preserves the complete %s developer world during schedule extraction', pack => {
   setCareerNamespace(DEV_TEST_PREFIX);

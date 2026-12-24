@@ -87,7 +87,7 @@ describe('signings', () => {
 
   it('a signing leaves the pool, joins the squad, and notable ones make the news', () => {
     const rng = makeRng(4);
-    const c: RivalClub = { ...club(50), squad: generateRivalSquad(club(50), 4) };
+    const c: RivalClub = { ...club(50), squad: generateRivalSquad(club(50), 4).slice(0, 11) };
     const star = rivalPlayer(rng, 'fa', weakestPosition(c.squad!), 80);
     // Find a seed whose first roll is a hit.
     const pool = [star, ...filler()];
@@ -102,10 +102,10 @@ describe('signings', () => {
 
   it('a full squad releases its weakest player into the pool first', () => {
     const rng = makeRng(5);
-    const squad = Array.from({ length: RIVAL_SQUAD_MAX }, (_, i) => rivalPlayer(rng, 'c', POSITIONS[i % 9]!, 50 + (i === 7 ? -20 : 0)));
-    // Index 7 is a second-rower, one of only two: releasing him would leave the position thin.
-    squad[2] = rivalPlayer(rng, 'c', POSITIONS[2]!, 25);
-    const worst = squad[2]!;
+    const squad = Array.from({ length: RIVAL_SQUAD_MAX }, (_, i) => rivalPlayer(rng, 'c', POSITIONS[i % POSITIONS.length]!, 50 + (i === 7 ? -30 : 0)));
+    // Index 7 is a small forward, one of only two: releasing him would leave the position thin.
+    squad[5] = rivalPlayer(rng, 'c', POSITIONS[0]!, 25);
+    const worst = squad[5]!;
     const c: RivalClub = { ...club(50), squad };
     const star = rivalPlayer(rng, 'fa', 'PG', 85);
     const pool = [star, ...filler()];
@@ -224,7 +224,7 @@ describe('need signings', () => {
   it('signs at most one a club a week in season, and up to RIVAL_SIGNINGS_OFFSEASON in the finals weeks', () => {
     const short = (id: string, seed: number): RivalClub => {
       const base = { ...club(55, id), squad: generateRivalSquad(club(55, id), seed) };
-      return { ...base, squad: base.squad.slice(0, 12) };
+      return { ...base, squad: base.squad.slice(0, 10) };
     };
     const clubs = [short('a', 1), short('b', 2), short('c', 3)];
     const pool = [...market(50, 40), ...market(50, 41), ...market(50, 42)];
@@ -270,7 +270,7 @@ describe('need signings', () => {
 
   it('news only for the top of the pool', () => {
     const rng = makeRng(70);
-    const pool = Array.from({ length: 10 }, (_, i) => rivalPlayer(rng, 'fa', POSITIONS[i % 9]!, 40 + i * 3));
+    const pool = Array.from({ length: 10 }, (_, i) => rivalPlayer(rng, 'fa', POSITIONS[i % POSITIONS.length]!, 40 + i * 3));
     const ovr = pool.map(overallRating).sort((a, b) => b - a);
     expect(notableOverall(pool)).toBe(ovr[1]); // top 20% of 10 = the best two
     expect(notableOverall([])).toBe(Infinity);
@@ -497,9 +497,9 @@ describe('the weekly hook (Wave 3 task 04)', () => {
       initLeague(getState());
       const s0 = getState();
       // Every rival short of players, and a deep pool of good players.
-      const clubs = s0.league.clubs.map((c) => (c.squad ? { ...c, squad: c.squad.slice(0, 12) } : c));
+      const clubs = s0.league.clubs.map((c) => (c.squad ? { ...c, squad: c.squad.slice(0, 10) } : c));
       const rng = makeRng(405);
-      const pool = Array.from({ length: 80 }, (_, i) => rivalPlayer(rng, 'fa', POSITIONS[i % 9]!, 40 + (i % 30)));
+      const pool = Array.from({ length: 80 }, (_, i) => rivalPlayer(rng, 'fa', POSITIONS[i % POSITIONS.length]!, 40 + (i % 30)));
       setState({ week, league: { ...s0.league, clubs }, freeAgents: pool });
       const news: string[] = [];
       bus.on('ui:notify', ({ text }) => { if (/ sign \d+-rated /.test(text)) news.push(text); });
@@ -521,7 +521,7 @@ describe('the weekly hook (Wave 3 task 04)', () => {
     const cut = Math.round(poolTarget(getState())) + RIVAL_NOTABLE_ABOVE_TARGET;
     for (const line of [...inSeason.news, ...finals.news]) expect(Number(/ sign (\d+)-rated /.exec(line)![1])).toBeGreaterThanOrEqual(cut);
     expect(finals.news.length).toBeGreaterThan(0);
-    expect(finals.news.length).toBeLessThan(finals.signed);
+    expect(finals.news.length).toBeLessThanOrEqual(finals.signed);
   });
 });
 

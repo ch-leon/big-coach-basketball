@@ -118,7 +118,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     // The preview never says who: no id or name of the recruit in it.
     expect(Object.keys(sent.preview.reward).sort()).toEqual(['group', 'kind', 'maxAge', 'rating']);
     expect(getState().clubLoop.smarts).toBe(0);
-    expect(saved().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', playerId: goer.id, ask: 'halves', weeksToGo: 2, smartsPaid: 16,
+    expect(saved().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', playerId: goer.id, ask: 'guards', weeksToGo: 2, smartsPaid: 16,
       recruitTerms: { target: Math.round(poolTarget(getState())), maxAge: null } });
     const { lines, off } = listen();
 
@@ -136,7 +136,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     expect(missions().log).toEqual([{ missionId: 'bushBus', playerId: goer.id, playerName: goer.name, season: getState().season,
       leftAt: 5, backAt: 7, calledHome: false, reward: { kind: 'recruit', playerId: recruit.id, playerName: recruit.name } }]);
     expect(getState().freeAgents).toHaveLength(pool + 1);
-    expect(POSITION_GROUPS[recruit.position]).toBe('halves');
+    expect(POSITION_GROUPS[recruit.position]).toBe('guards');
     expect(recruit.id).toMatch(/^career-person:\d+$/);
     expect(recruit.catalogueId).toMatch(/^v1-market-intake-/);
     expect(saved().playerPopulation.catalogue?.admittedIds).toContain(recruit.catalogueId);

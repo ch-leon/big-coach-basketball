@@ -205,7 +205,7 @@ describe('taking it down', () => {
     expect(confirmSitDown(signing.preview).ok).toBe(true);
     expect(sponsorsNow().signed).toEqual(['dunksAndDuds']);
     expect(getState().clubLoop.gear.owned.map(o => o.gearId)).toEqual(['sportsStoreSpecials']);
-    expect(notices).toEqual(['Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.']);
+    expect(notices).toEqual(['Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a shoe.']);
   });
 
   it('signs again at the end of the signing order', () => {

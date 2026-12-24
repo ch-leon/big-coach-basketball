@@ -27,6 +27,8 @@ function registered() {
   const c = closeOpenCupRegistration(selected.state).competitions!;
   const active = migrated('week-7');
   active.competitions!.openCupEntry = c.openCupEntry!;
+  // The week-7 save has the cup its own week 6 drew: this one takes its place.
+  active.competitions!.instances = active.competitions!.instances.filter(i => i.id !== c.openCupEntry!.current.instanceId);
   active.competitions!.instances.push(c.instances[c.instances.length - 1]!);
   return active;
 }

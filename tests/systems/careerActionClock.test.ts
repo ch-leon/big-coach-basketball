@@ -110,7 +110,7 @@ describe('League management action clock', () => {
   });
   it('quotes rival signings from the authored action clock; the player club gets no emergency scholarship (4 Dec 2026)', () => {
     const s=marked(false);const buyer=s.league.clubs.find(c=>c.squad)!;
-    buyer.squad=buyer.squad!.slice(0,13);buyer.cash=1_000_000;
+    buyer.squad=buyer.squad!.slice(0,11);buyer.cash=1_000_000;
     const rng=makeRng(5);rng.next=()=>0;
     const r=rivalSigningTick([buyer],s.freeAgents,rng,{perClub:1,actionClock:careerActionClock(s)});
     expect(r.signed).toHaveLength(1);
@@ -119,11 +119,11 @@ describe('League management action clock', () => {
     expect(signed.clubHistory!.spells.slice(-1)[0]!.start).toEqual({season:1,week:25});
     const annual=marked();annual.season=2;annual.week=1;
     const vacancy=annual.squad[0]!;
-    annual.squad=annual.squad.slice(1,13);
+    annual.squad=annual.squad.slice(1,11);
     annual.freeAgents.push({...vacancy,contractWeeks:0,departed:true,clubHistory:{...vacancy.clubHistory!,spells:vacancy.clubHistory!.spells.map(spell=>({...spell,end:{season:2,week:1},departure:'expiry' as const}))}});
     const y=applyAnnualYouth(annual);expect(y.ok).toBe(true);if(!y.ok)return;
     expect(y.state.squad.find(p=>p.emergencyForPlayerId===vacancy.id)).toBeUndefined();
-    expect(y.state.squad).toHaveLength(12);
+    expect(y.state.squad).toHaveLength(10);
   });
   it('uses the effective contract and cap date in management read models', () => {
     const s=marked(); const p=s.squad[0]!;

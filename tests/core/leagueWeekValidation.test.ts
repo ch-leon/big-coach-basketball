@@ -89,7 +89,7 @@ describe('whole-save validation in a League week (#739)', () => {
   it('reports the first admission problem and refuses a League save that needs a lineup repair', async () => {
     const repairable = await leagueSlotState();
     Reflect.deleteProperty(repairable.lineup, 'captain');
-    const badPlans = { ...repairable, recentPlans: [{}] } as GameState;
+    const badPlans = { ...repairable, lineup: { ...repairable.lineup, rotation: 'sideways' } } as unknown as GameState;
     const badInput = { ...badPlans, money: Number.NaN };
     const unsupported = { ...badInput, version: SAVE_VERSION + 1 } as GameState;
 
@@ -100,7 +100,7 @@ describe('whole-save validation in a League week (#739)', () => {
       reason: 'invalid', message: 'Invalid save data: non-finite number.',
     });
     expect(leagueCareerStateProblem(badPlans)).toEqual({
-      reason: 'invalid', message: 'Invalid save data: recentPlans.',
+      reason: 'invalid', message: 'Invalid save data: lineup.',
     });
     expect(leagueCareerStateProblem(repairable)).toEqual({
       reason: 'invalid', message: 'The League career requires a save repair.',

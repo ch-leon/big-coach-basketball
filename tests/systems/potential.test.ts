@@ -18,7 +18,7 @@ const flat = (n: number) => ({ speed: n, strength: n, stamina: n, handling: n, s
 describe('stored potential ceilings (#538)', () => {
   it('pins the deterministic creation/backfill rule without hidden stat ceilings', () => {
     const p = { id: 'p_538', age: 19, position: 'SG' as const, stats: flat(55) };
-    expect(createCeilings(p)).toEqual({ handling: 77, shooting: 83, hoopsIQ: 75, speed: 79 });
+    expect(createCeilings(p)).toEqual({ handling: 77, shooting: 79, hoopsIQ: 74, speed: 79 });
   });
   it('covers every shown stat at creation across all sources, including prospects and every position', () => {
     const rng = makeRng(538);

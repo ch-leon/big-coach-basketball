@@ -71,8 +71,8 @@ describe('fixed recruitment balance', () => {
   it.each([
     ['new club', [] as readonly PlacedFacility[], 30, 0],
     ['Scout Office L3', levels.slice(0, 1), 30, 0],
-    ['both facilities L3', levels, 30, 106],
-    ['mature reputation', levels, 100, 669],
+    ['both facilities L3', levels, 30, 105],
+    ['mature reputation', levels, 100, 648],
   ] as const)('preserves the frozen AU market curve at %s', (name, facilities, reputation, fiveStars) => {
     const settings = { facilities: [...facilities], reputation };
     const rng = makeRng(573);
