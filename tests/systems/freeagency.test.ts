@@ -223,7 +223,7 @@ describe('signingFee', () => {
     expect(signingFee(s, at(80))).toBeGreaterThan(signingFee(s, at(55)));
     expect(signingFee(s, at(65))).toBeGreaterThan(signingFee(s, at(55)));
     expect(signingFee(s, at(80, { age: 34 }))).toBeLessThan(signingFee(s, at(80)));
-    expect(signingFeeBasis(s, at(55))).toBe("one year's wage");
+    expect(signingFeeBasis(s, at(55))).toBe("half a year's wage");
   });
 
   it('Academy prospects pay a quarter, and not again after they have left', () => {
@@ -236,10 +236,11 @@ describe('signingFee', () => {
 
   it('a Scout Office takes 10% off the fee per level and nothing off the salary', () => {
     const player = at(70);
+    const asked = salaryDemand(player);
     for (const level of [1, 2, 3] as const) {
       setState({ facilities: [{ id: 'sc', defId: 'scoutOffice', level, x: 0, y: 0 }] });
       expect(signingFee(getState(), player)).toBe(signingFeeQuote(salaryDemand(player), false, level));
-      expect(salaryDemand(player)).toBe(signingFeeQuote(salaryDemand(player), false, 0));
+      expect(salaryDemand(player)).toBe(asked);
       expect(signingFeeBasis(getState(), player)).toContain(`Scout Office −${level * 10}%`);
     }
   });

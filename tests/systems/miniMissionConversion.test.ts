@@ -40,11 +40,11 @@ function matchCentre() {
 }
 
 describe('Make me a prop (#1360)', () => {
-  it.each([[368,15200],[301,15300]])('publishes the actual post-training shortlist price in career %i', async (seed,price) => {
+  it.each([[368,12150],[301,12250]])('publishes the actual post-training shortlist price in career %i', async (seed,price) => {
     const s = await draw(seed);
     const star = rivalStars(s).find(r => r.player.id === cliveId())!;
     expect(star.fee).toBe(price);
-    expect(star.player.deal!.salary).toBe(15200);
+    expect(star.player.deal!.salary).toBe(24300);
     expect(s.eventDeck.pending.find(e => e.id === event)).toMatchObject({subjectId:cliveId(),fee:price,rivalId:star.club.id});
     const preview = quote();
     expect(preview.dates).toHaveLength(4);
@@ -67,7 +67,7 @@ describe('Make me a prop (#1360)', () => {
       while (getState().week < 5) playSlot();
     } else {
       expect(chooseEvent(event,choice)).toBe(true);
-      expect(getState().money).toBe(s.money - (choice ? 0 : 15200));
+      expect(getState().money).toBe(s.money - (choice ? 0 : 12150));
     }
     expect(!!clive()).toBe(choice === 0);
     expect(clive()?.learnedCentre).toBeUndefined();
@@ -322,11 +322,11 @@ describe('real eligibility and the signed agreement', () => {
     const star = rivalStars(s).find(r => r.player.id === cliveId())!;
     star.player.stats.speed++;
     const nextFee = rivalStars(s).find(r => r.player.id === cliveId())!.fee;
-    expect(nextFee).toBe(15300);
+    expect(nextFee).toBe(12250);
     const changed = confirmMiniMission(old);
     expect(changed).toMatchObject({ok:false,reason:'changed',preview:{cost:nextFee}});
     expect(getState().money).toBe(s.money);
-    expect(s.eventDeck.pending.find(e => e.id === event)?.fee).toBe(15200);
+    expect(s.eventDeck.pending.find(e => e.id === event)?.fee).toBe(12150);
     if (changed.ok || changed.reason !== 'changed') throw Error('Missing revised quote');
     expect(confirmMiniMission(changed.preview).ok).toBe(true);
     const saved = reload();

@@ -11,6 +11,7 @@ import { registerEconomySystem } from '../../src/systems/economy';
 import { advanceWeek, clearTickHooks } from '../../src/core/time';
 import { WEEKS_PER_SEASON } from '../../src/config';
 import { POSITIONS } from '../../src/data/player';
+import { signingFeeQuote } from '../../src/data/financeRules';
 import { rivalSigningTick } from '../../src/systems/rivals';
 import { makeRng } from '../../src/utils/rng';
 
@@ -247,7 +248,7 @@ describe('a rival later signing needs both cap room and cash', () => {
       if (signed.signed.length !== 1) continue;
       const player = signed.clubs[0]!.squad!.find(p => p.id === signed.signed[0]!.playerId)!;
       expect(player.deal!.salary).toBe(salaryDemand(pool[0]!));
-      expect(signed.clubs[0]!.cash).toBe(wallet - salaryDemand(pool[0]!));
+      expect(signed.clubs[0]!.cash).toBe(wallet - signingFeeQuote(salaryDemand(pool[0]!), false));
       const empty = rivalSigningTick([{ ...base, cash: 0 }], pool, makeRng(seed), { perClub: 1, season: 1 });
       expect(empty.signed).toEqual([]);
       expect(empty.clubs[0]!.cash).toBe(0);

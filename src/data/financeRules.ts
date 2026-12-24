@@ -36,25 +36,42 @@ function tierRules(tier: FinanceTier): typeof FINANCE_TIERS[FinanceTier] {
   return rules;
 }
 
-/** Fixed annual units: never multiply by weeks, fixtures or current cash.
- * Ability owns the price shape; age and potential make small bounded changes.
- * The old weekly curve is the one source of its shape until #558 replaces it. */
-export function annualSalaryQuote(rating: number, age: number, potentialHeadroom = 0, welfare = false): number {
+/** What a season's salary is on top of a player's worth (#102). The caps were set for a 30-man rugby squad, so an
+ * opening squad of 10 used half of its cap and 12 never felt it. The salaries went up and not the caps down, because
+ * a saved career checks its caps against FINANCE_TIERS. */
+export const SALARY_RATE = 1.6;
+
+/** A player's yearly worth on ability, age and potential, in fixed units: never multiply by weeks, fixtures or current
+ * cash. Ability owns the price shape; age and potential make small bounded changes. The opening draw compares
+ * players on it, so moving SALARY_RATE does not reshuffle who starts where. */
+export function annualWorthQuote(rating: number, age: number, potentialHeadroom = 0, welfare = false): number {
   finite(rating, 0, 100, 'rating'); finite(age, 1, 100, 'age'); finite(potentialHeadroom, 0, 100, 'potential headroom');
   const ageFactor = age <= 21 ? 1.02 : age <= 29 ? 1 : age <= 33 ? 0.98 : 0.95;
   const potentialFactor = 1 + Math.min(0.05, Math.max(0, potentialHeadroom - 10) * 0.002);
   return money(Math.round(20 * wageForOverall(rating) * ageFactor * potentialFactor * (welfare ? 0.97 : 1) / 100) * 100);
 }
 
+/** The salary he asks for a season: his worth at SALARY_RATE. */
+export function annualSalaryQuote(rating: number, age: number, potentialHeadroom = 0, welfare = false): number {
+  return money(Math.round(annualWorthQuote(rating, age, potentialHeadroom, welfare) * SALARY_RATE / 100) * 100);
+}
+
+/** The one-off fee to sign a man, as a share of his season's salary: half, so with SALARY_RATE he costs 80% of
+ * what he did before #102. At a whole year's wage a building-first club could not fill its bench. */
+export const SIGNING_FEE_RATE = 0.5;
+/** A buyer's offer, as a share of the usual fee. Under the Scout Office's best price (70%), so nobody signs a man
+ * to sell him at a profit. */
+export const SALE_OFFER_RATE = 0.6;
+
 export function signingFeeQuote(annualDemand: number, academy: boolean, scoutLevel: FinanceLevel = 0): number {
   finite(annualDemand, 0, Number.MAX_SAFE_INTEGER, 'annual demand'); level(scoutLevel);
-  return money(annualDemand * (academy ? 0.25 : 1) * (1 - scoutLevel * 0.1));
+  return money(annualDemand * SIGNING_FEE_RATE * (academy ? 0.25 : 1) * (1 - scoutLevel * 0.1));
 }
 
 /** An offer is not a completed sale: #572 must find and debit a real buyer. */
 export function saleOfferQuote(annualDemand: number): number {
   finite(annualDemand, 0, Number.MAX_SAFE_INTEGER, 'annual demand');
-  return money(annualDemand * 0.6);
+  return money(annualDemand * SIGNING_FEE_RATE * SALE_OFFER_RATE);
 }
 
 /** Only a fresh-world constructor may use these offers. A bounded founding

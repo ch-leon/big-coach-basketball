@@ -22,6 +22,9 @@
 //                                        coaches courting sponsors from a level-1 Sponsor Board (#1025); no coach
 //                                        builds one, so without --buildings none ever signs a sponsor
 //
+//   npm run soak -- --personas strategies --career-mode league --climb --quick-rivals   rival-v-rival games on
+//                                        quick scores, as the game's own setting allows: for scouting a change
+//
 //   npm run soak -- --personas all --career-mode league --climb --seasons 4   each season in the highest
 //                                        league the club has opened, not always its first (#1769)
 //
@@ -106,6 +109,9 @@ const difficultyNames = str('difficulties')?.split(',');
 if (difficultyNames?.some(d => !DIFFICULTIES.includes(d as Difficulty))) throw new Error('--difficulties must contain easy,normal,hard');
 const difficulties = difficultyNames as Difficulty[] | undefined;
 const liveRivals = args.includes('--live-rivals');
+// The game's "Play out rival matches" setting, off: about four times quicker, for scouting a change.
+const quickRivals = args.includes('--quick-rivals');
+if (quickRivals && (!leaguePersonas || liveRivals)) throw new Error('--quick-rivals requires --career-mode league, without --live-rivals');
 // Match knobs by name (#322): set in this process and passed to every --jobs child, so a
 // candidate value can be soaked before its default moves. Never on in the game.
 const tuneArgs = args.flatMap((a, i) => (a === '--tune' && args[i + 1] ? ['--tune', args[i + 1]!] : []));
@@ -133,7 +139,7 @@ if (childIn) {
 }
 
 // Every run, in the order they print. --live-rivals is for the fresh games; the old saves stay a save check.
-const live = liveRivals ? { liveRivals: true } : {};
+const live = liveRivals ? { liveRivals: true } : quickRivals ? { liveRivals: false } : {};
 const specs: SoakOptions[] = [];
 if (agency) specs.push(...careerAgencyCases());
 else for (let seed = 1; seed <= seeds; seed++) {
@@ -191,7 +197,7 @@ if (leaguePersonas) {
     schema: 1, careerMode: 'league', pack, seasons, seeds,
     ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {}),
     ...(shard ? {shard} : {}), ...(str('weeks') ? {weeks: opt('weeks', 1)} : {}),
-    liveRivals, tuning, match: measuredMatch(), results,
+    liveRivals, ...(quickRivals ? {quickRivals} : {}), tuning, match: measuredMatch(), results,
   }));
   writeFileSync(reportPath, report);
   console.log(report);

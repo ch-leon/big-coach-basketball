@@ -14,7 +14,10 @@ const CAUTIOUS = 100_000;
 type Reserves = { signings: number; buildings: number; staff: number; cap: NonNullable<PersonaConfig['capUpgrade']> };
 const strategy = (id: string, label: string, goal: string, r: Reserves): PersonaConfig => ({
   ...minMaxer, id, label, goals: [goal],
-  facilities: { ...minMaxer.facilities, reserve: r.buildings },
+  // Drills are what most buildings are for, so without them a building-first coach pays for nothing. The Sponsor
+  // Board brings in the sponsors' cash, so a club that courts them is in the check for runaway balances.
+  drills: true,
+  facilities: { ...minMaxer.facilities, builds: [...minMaxer.facilities.builds, 'sponsorBoard'], reserve: r.buildings },
   recruits: { ...minMaxer.recruits, reserve: r.signings, coverReserve: COVER },
   staff: { ...minMaxer.staff, reserve: r.staff },
   capUpgrade: r.cap,

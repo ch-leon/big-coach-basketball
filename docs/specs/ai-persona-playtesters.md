@@ -304,14 +304,18 @@ its closing cash is not evidence that the economy pays too much.
 ### Spending strategies (#1783)
 
 Five coaches in `src/qa/personas/strategies.ts` answer "does one way of spending win?". Each is
-the Min-maxer with only its cash reserves and salary cap buying changed: recruitment first,
+the Min-maxer with its cash reserves and salary cap buying changed, and all five also run drills
+and may build a Sponsor Board (basketball, #102): recruitment first,
 development first, cap upgrade first, conservative (keeps $100,000) and a balanced control
 that spends straight away. They are not part of `--personas all` or the Classic baseline.
 
 ```bash
 npm run soak -- --personas strategies --career-mode league --climb --pack au --difficulties normal --seasons 3 --seeds 2 --jobs 4 --json work/strategies.json --report work/strategies.md
-gh workflow run qa.yml -f only=strategies   # the full 30 seeds and five seasons, on GitHub
+npm run soak -- --personas strategies --career-mode league --climb --difficulties normal --seasons 5 --seeds 30 --jobs 4 --json work/strategies.json   # the full check, about two hours on four cores
 ```
+
+Add `--quick-rivals` to scout a change about four times quicker: rival-v-rival games use quick scores,
+as the game's own "Play out rival matches" setting allows. Publish from a run without it.
 
 - `capUpgrade` lets a coach buy the cap upgrade through the game's own purchase. `first` holds
   its price back from signings and buildings while one is on sale; `spare` buys only from cash
@@ -322,7 +326,8 @@ gh workflow run qa.yml -f only=strategies   # the full 30 seeds and five seasons
   seeds it also gets paired gaps: each coach against the average of the others on the same
   seeds, with a 95% range. A seed where any career hit a problem is left out and counted.
 
-Result, 23 December 2026: [keeping a large balance led every average, with no clear winner on
+Basketball result, 24 December 2026: [money for a squad of 12](../status/2026-12-basketball-money.md).
+Rugby league result, 23 December 2026: [keeping a large balance led every average, with no clear winner on
 titles](../status/2026-12-spending-strategies.md).
 
 ### Optional bonus-event cohorts (#858 preparation)

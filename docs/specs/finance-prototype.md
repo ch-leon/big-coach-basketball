@@ -66,11 +66,18 @@ systems; this work does not retune the match engine.
 
 ## 2. Salary and contract quotes
 
-The initial annual ability curve is 20 times the single existing
-`wageForOverall(rating)` curve. That is a fixed unit choice, **not** a conversion
+**Basketball, 24 December 2026 ([#102](https://github.com/ch-leon/big-coach-basketball/issues/102)).** The caps above were
+set for a 30-man rugby squad, and an opening squad of 10 used about half of its cap. Salaries are now 1.6 times the rugby
+ones (`SALARY_RATE`), and a signing fee is half a season's salary (`SIGNING_FEE_RATE`), so a signing costs 80% of what it
+did. The caps, match pay, gate takings and building prices did not move: a saved career checks its caps and match pay
+against this table, so changing them would stop careers from opening. Salaries already signed stay as they are.
+[What it did to the money](../status/2026-12-basketball-money.md).
+
+A player's yearly worth (`annualWorthQuote`) is 20 times the single existing
+`wageForOverall(rating)` curve, and his salary is 1.6 times that. These are fixed unit choices, **not** a conversion
 of an existing save or a count of matches. Prices round to the nearest 100.
-For illustration, an age-25 player with ordinary potential demands 14,000 at
-rating 40, 32,000 at 70 and 78,000 at 90.
+For illustration, an age-25 player with ordinary potential demands 22,400 at
+rating 40, 51,200 at 70 and 124,800 at 90.
 
 Implementation coefficients chosen for this testing profile:
 
@@ -93,11 +100,11 @@ Do not call this opening function on promotion, transfer, rollover or import.
 
 ### Transactions and timing
 
-- A signing pays one annual market demand upfront, or 25% for a genuine Academy
+- A signing pays half of one annual market demand upfront, or 25% of that for a genuine Academy
   prospect. Existing Scout Office discounts apply to this fee only, 10% per
   level up to 30%. The Academy discount is consumed at first signing; it cannot
   reappear whenever the person returns to a shortlist.
-- A proposed sale offer is 60% of current undiscounted annual market demand.
+- A proposed sale offer is 60% of the undiscounted signing fee (30% of annual market demand).
   That stays below even the maximum ordinary scouting discount's purchase
   price, preventing immediate ordinary sign/sell profit. Academy development
   returns remain possible from finite annual intake, not refresh generation.

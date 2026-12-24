@@ -50,8 +50,8 @@ describe('the versioned opening player catalogue', () => {
     const kel = player('v1-premier-kel-paddock');
     for (const entry of [merv, darryl, kel]) {
       expect(overallRating(entry)).toBe(61);
-      expect(salaryDemand(entry)).toBeGreaterThan(20_000);
-      expect(salaryDemand(entry)).toBeLessThan(33_000);
+      expect(salaryDemand(entry)).toBeGreaterThan(32_000);
+      expect(salaryDemand(entry)).toBeLessThan(52_800);
     }
   });
 });

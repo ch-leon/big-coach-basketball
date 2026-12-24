@@ -139,15 +139,16 @@ describe('spending strategies (#562)', () => {
   const capCoach = (policy: 'first' | 'spare', reserve = 0) => coach({
     capUpgrade: { policy, reserve }, facilities: { policy: 'invest', builds: ['trainingPaddock'], reserve: 0 }, staff: { ...base.staff, roles: [] } });
 
-  it('differs from the min-maxer only in what it does with cash', () => {
+  it('differs from the min-maxer only in what it does with cash, bar the drills and the Sponsor Board every one of them has', () => {
     expect(PERSONAS.some(p => STRATEGIES.includes(p))).toBe(false);
-    for (const { id, label, goals, facilities, recruits, staff, capUpgrade, ...coaching } of STRATEGIES) {
+    for (const { id, label, goals, facilities, recruits, staff, capUpgrade, drills, ...coaching } of STRATEGIES) {
       const { id: _i, label: _l, goals: _g, facilities: f, recruits: r, staff: st, ...same } = base;
       expect(personaById(id).label).toBe(label);
       expect(goals).toHaveLength(1);
       expect(capUpgrade).toBeDefined();
+      expect(drills).toBe(true);
       expect(coaching).toEqual(same);
-      expect({ ...facilities, reserve: 0 }).toEqual({ ...f, reserve: 0 });
+      expect({ ...facilities, reserve: 0 }).toEqual({ ...f, builds: [...f.builds, 'sponsorBoard'], reserve: 0 });
       expect({ ...staff, reserve: 0 }).toEqual({ ...st, reserve: 0 });
       expect({ ...recruits, reserve: 0, coverReserve: 0 }).toEqual({ ...r, reserve: 0, coverReserve: 0 });
     }

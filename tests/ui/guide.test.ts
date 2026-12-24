@@ -276,11 +276,11 @@ describe('League career guide pages (#836)', () => {
       expect(grounds).toContain(`Sponsor Board (${fmtMoney(FACILITY_CATALOG.sponsorBoard.cost)}, one only): ${sponsor}`);
       expect(grounds).not.toContain('a reputation point');
 
-      expect(signingFeeQuote(matchBase, false)).toBe(matchBase);
-      expect(signingFeeQuote(matchBase, true)).toBe(matchBase / 4);
+      expect(signingFeeQuote(matchBase, false)).toBe(matchBase / 2);
+      expect(signingFeeQuote(matchBase, true)).toBe(matchBase / 8);
       expect(releasePayoutQuote(matchBase, 2)).toBe(matchBase * 2 / 4);
-      const scoutDiscount = rate(matchBase - signingFeeQuote(matchBase, false, 1));
-      expect(money).toContain('one year’s wage up front, or a quarter of that for an Academy prospect');
+      const scoutDiscount = rate(matchBase - 2 * signingFeeQuote(matchBase, false, 1));
+      expect(money).toContain('half a year’s wage up front, or a quarter of that for an Academy prospect');
       expect(money).toContain('a quarter of the salary still to run, and never more than one year’s salary');
       expect(money).toContain(`A Scout Office takes ${scoutDiscount} off the fee per level`);
       expect(grounds).toContain(`signing fees ${scoutDiscount} cheaper per level`);
