@@ -228,7 +228,7 @@ and M3 played them all but the block, which came with rim protection.
 | Knob | Value | Effect |
 |---|---|---|
 | `stat.baseline` | 60 | The stat every "± per point" is measured from: the spec's numbers are for two 60s. |
-| `stat.effect` | 0.3 | How much of a player's distance from the baseline shows in a match: at 0.3 an 80 plays as a 66. Higher: the better side wins more often. |
+| `stat.effect` | 0.33 | How much of a player's distance from the baseline shows in a match: at 0.33 an 80 plays as a 66.6. Higher: the better side wins more often. |
 
 ## Court (§2)
 
@@ -417,6 +417,8 @@ is decided from the state alone: no roll. Times are game clock.
 | `rotation.standard.rest` | 55 | … and rest. |
 | `rotation.deep.stint` | 80 | Deep: stint … |
 | `rotation.deep.rest` | 70 | … and rest. |
+| `rotation.perStamina` | 0.03 | A fitter man stays on longer: each point of Stamina (as played) over `rotation.fitFrom` makes his stint this much longer (0.03 is 3%). Nobody's is shorter. |
+| `rotation.fitFrom` | 54 | … counted from here: about 42 on the sheet, what a guard usually has. |
 | `rotation.atOnce` | 2 | At most this many planned changes a side on one whistle, rests and returns together. A close finish, foul trouble and tired legs are on top. |
 | `rotation.off` | 45 | A man with legs below this comes off … |
 | `rotation.fresher` | 15 | … when a man on the bench has this many points more. |
@@ -499,7 +501,7 @@ runner on a break. The man who catches it at the rim shoots on that tick.
 
 | Knob | Value | Effect |
 |---|---|---|
-| `lob.chance` | 75 | With a lob on, it is thrown instead of a plain pass this often, % (a 200 cm man rated 60, from a 60 passer) … |
+| `lob.chance` | 71 | With a lob on, it is thrown instead of a plain pass this often, % (a 200 cm man rated 60, from a 60 passer) … |
 | `lob.perCm` | 0.8 | … plus this per cm of his height over 200 … |
 | `lob.perFinish` | 1 | … plus this per point of Finish from 60, as played … |
 | `lob.perPassing` | 1 | … and per point of the passer's Passing. |
@@ -548,14 +550,14 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.shoot` | 1 | Weight on shooting. |
 | `decide.pass` | 1 | Weight on passing. |
 | `decide.drive` | 0.93 | Weight on driving (times Drive / 60). Higher: more rim attempts and pull-ups. 1 until M3's bench. |
-| `decide.lead` | 0.5 | The point guard looks for the others first: his own shots (not at the rim) and his drives are times this. |
+| `decide.lead` | 0.3 | The point guard looks for the others first: his own shots (not at the rim) and his drives are times this. |
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
-| `decide.evPower` | 3 | How sharply a better shot is preferred. |
+| `decide.evPower` | 3.5 | How sharply a better shot is preferred: higher, and a good shooter gets the ball more. |
 | `decide.rim` | 1.75 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
 | `decide.short` | 0.44 | ... short range ... |
 | `decide.mid` | 0.42 | ... mid-range ... |
-| `decide.three` | 0.48 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
+| `decide.three` | 0.44 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
 | `decide.forceAt` | 1.4 | With this long or less on the shot clock (or in the quarter), he shoots. |
 | `decide.again` | 0.3 | Set down with nothing on, he looks again after this, s. |
@@ -631,6 +633,13 @@ each shot's points less what its chance was worth, which is nought on average, a
 the result it explains. The answer is the same one, only surer: the error on a win share falls by about a
 fifth, and on a margin by about two fifths. Compare plans and players on these rows.
 
+## One man's worth
+
+A lab side can have one starter better or worse than the man he replaces: `red.pg20` is 20 better at
+everything, `red.c-20` worse, `red.sgshooting15` better at one stat. A balance scenario with `"man": "PG"`
+adds that starter's own box score to the report. `signing.json` and `oneStat.json` ask what a signing and one
+stat are worth; the answers are in the [players spec](basketball-players.md#4-how-much-one-player-matters).
+
 ## Tactics (§6)
 
 `src/match/hoops/tactics.ts`. A knob's full name is `offence.<plan>.<knob>` or `cover.<plan>.<knob>`.
@@ -654,7 +663,7 @@ Balanced and Man lean on nothing.
 | `pace` | 0.92 | 1 | 1 | 1.25 | 1 | Pace bringing it up, times. |
 | `loose` | 0 | 0 | 0 | 4 | 0 | Points of % on losing the dribble. |
 | `glass` | 3 | 0 | -2 | 0 | 0 | Points of % on offensive rebounds. |
-| `gaps` | 0 | 0 | 0 | 0 | 8 | Points of make % on its shots off the catch against a defence that is all zone; a Zone's `zone` (0.5) is its share of that. The ball moves until the zone does not. |
+| `gaps` | 0 | 0 | 0 | 0 | 6 | Points of make % on its shots off the catch against a defence that is all zone; a Zone's `zone` (0.5) is its share of that. The ball moves until the zone does not. |
 | `run` | 0 | 0 | 0 | 0.6 | 0 | Points of make % for each point of the shooter's Speed over 60 (as played), on a break or a jump shot taken before the passes the offence wants. What a quick squad gains from running. |
 
 | `cover.<plan>.` | man | zone | press | Effect |
@@ -670,7 +679,7 @@ Balanced and Man lean on nothing.
 | `read` | 0 | 0 | 6 | Points of % off a pass for each one the trip has already had over two. |
 | `shift` | 0 | 1 | -2 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
 | `quick` | 0 | 3 | 2.5 | Points of make % on a jump shot, or any shot on a break, taken before the offence has made the passes it wants (`decide.passesWanted`): the defence is still strung out. |
-| `cutter` | 0 | 5 | -4 | Points of make % on a shot at the rim off the catch, not on a break: a man cutting behind the zone, or into a Press that is all over him. |
+| `cutter` | 0 | 5 | -2.5 | Points of make % on a shot at the rim off the catch, not on a break: a man cutting behind the zone, or into a Press that is all over him. |
 | `inside` | 0 | 9 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
 | `size` | 0 | 1.2 | 0 | Points more off such a shot for each point of the contesting man's Strength over 60 (as played). What a strong squad gains from packing the key. |
 | `post` | 0 | 25 | 0 | Points for the man guarding a post-up. |
@@ -721,7 +730,7 @@ Balanced and Man lean on nothing.
 | `screen.near` | 0.7 | … is set within this of there, m … |
 | `screen.by` | 1.8 | … or after this long, s. |
 | `screen.pace` | 0.9 | His pace getting there, of his top speed. |
-| `screen.shooter` | 61.5 | Going under this Shooting or more is the mistake (as played, after `stat.effect`: 65 on the sheet). |
+| `screen.shooter` | 61.5 | Going under this Shooting or more is the mistake (as played, after `stat.effect`: about 65 on the sheet). |
 | `screen.perIq` | 1 | Each point of the defender's Hoops IQ over 60 (as played) moves this much from under to over … |
 | `screen.iqMax` | 15 | … up to this. |
 | `screen.overDrive` | 12 | Over: his man is a step behind, points to the drive. |

@@ -133,6 +133,8 @@ export interface LabTeamId {
   tall?: number;
   /** Every man this much better at one stat. */
   plus?: { stat: StatKey; by: number };
+  /** One starter better (or worse) than the man he replaces: at everything, or at one stat. */
+  man?: { place: number; stat?: StatKey; by: number };
   /** A squad built for a plan: every man traded `sheet.built` points toward what it asks for. */
   built?: keyof typeof BUILT;
 }
@@ -150,7 +152,8 @@ export const BUILT: Readonly<Record<Exclude<Offence, 'balanced'> | Exclude<Defen
 /**
  * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
  * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`; and its plans: `red.inside.zone`. To measure what something is worth, every man
- * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press. Default `stat.baseline`, Standard, fresh.
+ * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press.
+ * One starter alone: `red.pg20` is 20 better at everything than the man he replaces, `red.c-20` worse, `red.sgshooting15` better at one stat. Default `stat.baseline`, Standard, fresh.
  */
 export function parseTeamId(text: string): LabTeamId {
   const [head = '', ...options] = text.split('.');
@@ -173,6 +176,9 @@ export function parseTeamId(text: string): LabTeamId {
     const plus = /^([a-z]+)(\d{1,2})$/.exec(o);
     const stat = STATS.find((k) => k === plus?.[1]);
     if (stat) out.plus = { stat, by: Number(plus![2]) };
+    const man = /^(pg|sg|sf|pf|c)([a-z]*)(-?\d{1,2})$/.exec(o);
+    const his = STATS.find((k) => k === man?.[2]);
+    if (man && (his || !man[2])) out.man = { place: POSITIONS.indexOf(man[1]!.toUpperCase() as Position), by: Number(man[3]), ...(his ? { stat: his } : {}) };
     const built = o.startsWith('for') ? o.slice(3) : '';
     if (Object.keys(BUILT).includes(built)) out.built = built as keyof typeof BUILT;
     const play = PLAY_IDS.find((r) => r === o);
@@ -206,7 +212,12 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     heightCm: p.heightCm + (t.tall ?? 0),
     stats: builtFor(t.plus ? { ...p.stats, [t.plus.stat]: clampStat(p.stats[t.plus.stat] + t.plus.by) } : p.stats, t.built),
   });
-  return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.plays ? { plays: t.plays } : {}) };
+  const signed = (p: HoopsPlayerSheet, place: number): HoopsPlayerSheet => {
+    const m = t.man;
+    if (m?.place !== place) return p;
+    return { ...p, stats: { ...p.stats, ...Object.fromEntries(STATS.filter((k) => !m.stat || k === m.stat).map((k) => [k, clampStat(p.stats[k] + m.by)])) } };
+  };
+  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.plays ? { plays: t.plays } : {}) };
 }
 
 /**
