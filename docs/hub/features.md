@@ -50,6 +50,12 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Tired men, a real bench and slow motion.** Tired players stand with their hands on their knees and trudge
+  back. The bench is the five who are really off the court, and they walk on and off when you change them.
+  A shot for the lead in the last minute, or on the buzzer, plays in slow motion with the camera close; the 🎬
+  button turns that off ([#28](https://github.com/ch-leon/big-coach-basketball/issues/28),
+  [#27](https://github.com/ch-leon/big-coach-basketball/issues/27),
+  [#30](https://github.com/ch-leon/big-coach-basketball/issues/30)).
 - **The Monday back page.** Every career match report opens with a headline and a few sentences on the
   match, every one of them true. The match lab has it too, on the full-time card's Paper tab
   ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39),

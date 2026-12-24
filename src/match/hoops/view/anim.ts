@@ -7,7 +7,8 @@
 //
 // It only reads the match: same snapshot and history, same picture, after a seek too.
 import { TICK_S } from '../../core/engine';
-import { attackDir, hoopOf, zoneOf, type Dir, type Side } from '../court';
+import { attackDir, depthFrom, hoopOf, zoneOf, type Dir, type Side } from '../court';
+import { HOOPS } from '../knobs';
 import type { HoopsBall, HoopsEvent, HoopsSnapshot } from '../snapshot';
 import { FRAMES, GATHERED, RELEASED, type HoopsAnim, type View } from './art/hooper/picture';
 import type { Mood } from './art/crowd';
@@ -24,6 +25,8 @@ export const ANIM = {
   /** A stride (two steps) covers this far, so a planted foot stays put; a run never cycles slower than `minCycles` a second. */
   strideM: 2.7,
   minCycles: 0.9,
+  /** With legs under this he stands with his hands on his knees and trudges when he runs. */
+  tired: 60,
   /** Dribbles a second standing. On the move there is one to a stride, and never fewer than this. */
   dribbleRate: 1.7,
   /** A defender facing the ball slides up to this fast, a slide every `slideM`; above it he turns and runs. */
@@ -264,7 +267,7 @@ export const cycleFrame = (anim: HoopsAnim, cycle: number): number => Math.floor
 /** How fast a body's cycle turns, cycles a second, for its animation and speed. */
 export function cycleRate(anim: HoopsAnim, speed: number): number {
   if (anim === 'dribble') return speed > ANIM.runSpeed ? Math.max(ANIM.dribbleRate, speed / ANIM.strideM) : ANIM.dribbleRate;
-  if (anim === 'run') return Math.max(ANIM.minCycles, speed / ANIM.strideM);
+  if (anim === 'run' || anim === 'trudge') return Math.max(ANIM.minCycles, speed / ANIM.strideM);
   if (anim === 'defend') return speed / ANIM.slideM;
   return 0.9;
 }
@@ -359,6 +362,20 @@ export function pickAnim(i: number, motion: Motion, ctx: AnimContext, out: AnimP
   return act(i, motion, ctx, out);
 }
 
+/** A free throw is being set up, shot or on its way: only then is the defence told to find its places and guard nobody. */
+export function freeThrow(s: HoopsSnapshot): boolean {
+  if (s.phase === 'free-throw') return true;
+  if (s.phase !== 'shot') return false;
+  return s.ball.kind === 'shot' ? s.ball.points === 1 : s.players.every((p) => p.side === s.offence || p.job === 'space');
+}
+
+/** Player `i` has a place along the key for a free throw (not the shooter, nor the men back past the arc). */
+export function onLane(s: HoopsSnapshot, i: number): boolean {
+  const p = s.players[i]!;
+  const f = HOOPS.free;
+  return p.job === 'space' && depthFrom(p.at, s.dir) < f.highDepth + 0.8 && Math.abs(Math.abs(p.at.y - HOOPS.court.width / 2) - f.laneAcross) < 0.8;
+}
+
 /** Player `i` is coming down from a shot that was blocked. */
 export function beaten(s: HoopsSnapshot, m: Moments, i: number, time: number): boolean {
   const sb = since(time, m.blockTick);
@@ -376,10 +393,11 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   /** Moving faster than `v`, or still going at a pace not far under it. */
   const faster = (v: number): boolean => motion.speed > (motion.moving ? v * ANIM.settle : v);
 
+  const spent = s.men[p.man]!.legs < ANIM.tired;
   if (s.phase === 'over') {
     const won = s.score[p.side] > s.score[p.side === 'home' ? 'away' : 'home'];
     if (won) return set(out, 'celebrate', beat('celebrate', ANIM.party), 0);
-    return set(out, 'idle', beat('idle', ANIM.breathe));
+    return set(out, spent ? 'spent' : 'idle', beat('idle', ANIM.breathe));
   }
 
   const sm = since(t, m.makeTick);
@@ -463,6 +481,11 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
     if (e < 0.6) return set(out, 'jumpShot', e < 0.14 ? 5 : e < 0.38 ? 6 : 7, ANIM.jumpShot * Math.cos((Math.PI / 2) * clamp01(e / 0.4)), true);
   }
 
+  // Along the key: waiting, down as the shooter gathers, up on his toes once it is on its way.
+  if (freeThrow(s) && !out.ball && motion.speed < ANIM.runSpeed && onLane(s, i)) {
+    return set(out, 'lane', b.kind === 'shot' ? 3 : s.phase === 'shot' ? 2 : Math.floor(t * TICK_S * 1.6 + i * 0.7) % 2, 0, null);
+  }
+
   if ((ctx.under ?? contester(s)) === i) {
     // Loaded while the shooter gathers, up with the release.
     if (b.kind !== 'shot') return set(out, 'contest', 1, 0, false);
@@ -524,13 +547,13 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   }
 
   const live = s.phase === 'half-court' || s.phase === 'shot' || s.phase === 'bring-up' || s.phase === 'fast-break';
-  const guarding = (live && p.side !== s.offence) || p.job === 'box-out';
-  if (guarding ? motion.speed > ANIM.slideTo : faster(ANIM.runSpeed)) return set(out, 'run', cycleFrame('run', motion.cycle), 0, null);
+  const guarding = (live && p.side !== s.offence && !freeThrow(s)) || p.job === 'box-out';
+  if (guarding ? motion.speed > ANIM.slideTo : faster(ANIM.runSpeed)) return set(out, spent ? 'trudge' : 'run', cycleFrame('run', motion.cycle), 0, null);
   if (guarding) {
     out.moving = faster(ANIM.slideFrom);
     return set(out, 'defend', out.moving ? cycleFrame('defend', motion.cycle) : beat('defend', ANIM.stance), 0, false);
   }
-  return set(out, 'idle', beat('idle', ANIM.breathe), 0, null);
+  return set(out, spent ? 'spent' : 'idle', beat('idle', ANIM.breathe), 0, null);
 }
 
 /** Which way a body faces on screen: toward the camera, away from it, or across it, and to the left or the right. */
