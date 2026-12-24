@@ -1,6 +1,7 @@
-// src/match/hoops/words/clubs.ts — the basketball league's clubs: eighteen invented ones, each
-// with a town, a nickname, a home and an away kit, a stadium and a line on what they are like.
-// A proposal: the names are easy to change until Stage 2 puts them in a saved career.
+// src/match/hoops/words/clubs.ts — the basketball league's clubs: twenty-three invented ones
+// (the coach's own makes three leagues of eight), each with a town, a nickname, a home and an
+// away kit, a stadium and a line on what they are like. How each plays is in styles.ts.
+// The career's rivals are these clubs (src/data/rivalClubs.ts).
 //
 // The towns are real and the clubs are not. No club or stadium here is a real one, and no
 // nickname is a real basketball club's or a well-known team's in any code: each was looked up
@@ -31,7 +32,7 @@ export interface Club {
 export const CLUBS: readonly Club[] = [
   { id: 'bin-chickens', town: 'Wyong', nickname: 'Bin Chickens', home: { jersey: '#2b2b30', trim: '#ff9eb5' }, away: { jersey: '#f3efe6', trim: '#2b2b30' }, stadium: 'The Food Court', character: 'Ugly, loud and first to every scrap. Never leave your chips.' },
   { id: 'big-prawns', town: 'Ballina', nickname: 'Big Prawns', home: { jersey: '#e8552d', trim: '#ffe3cf' }, away: { jersey: '#ffdccb', trim: '#b8391a' }, stadium: 'The Esky', character: 'All legs, no neck. Best served cold in the last quarter.' },
-  { id: 'road-trains', town: 'Alice Springs', nickname: 'Road Trains', home: { jersey: '#8c2f1b', trim: '#ffc23d' }, away: { jersey: '#ffe9b8', trim: '#8c2f1b' }, stadium: 'The Truck Stop', character: 'Slow to start, slower to stop. Do not stand in the way.' },
+  { id: 'road-trains', town: 'Alice', nickname: 'Road Trains', home: { jersey: '#8c2f1b', trim: '#ffc23d' }, away: { jersey: '#ffe9b8', trim: '#8c2f1b' }, stadium: 'The Truck Stop', character: 'Slow to start, slower to stop. Do not stand in the way.' },
   { id: 'burrowers', town: 'Coober Pedy', nickname: 'Burrowers', home: { jersey: '#a8752e', trim: '#4ff0dc' }, away: { jersey: '#d9fff8', trim: '#7a5218' }, stadium: 'The Dugout', character: 'Play underground, defend like it. Hate a sunny day.' },
   { id: 'twangers', town: 'Tamworth', nickname: 'Twangers', home: { jersey: '#b8860b', trim: '#2a1a08' }, away: { jersey: '#fff3c4', trim: '#5c3d10' }, stadium: 'The Big Shed', character: 'Every loss becomes a song. They have a lot of songs.' },
   { id: 'blowholes', town: 'Kiama', nickname: 'Blowholes', home: { jersey: '#0f6f8c', trim: '#e6fbff' }, away: { jersey: '#dff6ff', trim: '#0f6f8c' }, stadium: 'The Spout', character: 'Quiet, quiet, quiet, then a mess all over the visitors.' },
@@ -47,6 +48,11 @@ export const CLUBS: readonly Club[] = [
   { id: 'yabbies', town: 'Yeppoon', nickname: 'Yabbies', home: { jersey: '#5d7a1f', trim: '#ffe9c7' }, away: { jersey: '#e9f2c9', trim: '#4a6218' }, stadium: 'The Bucket', character: 'Come at you sideways, and always out of the mud.' },
   { id: 'paddlers', town: 'Echuca', nickname: 'Paddlers', home: { jersey: '#c2185b', trim: '#fff0f5' }, away: { jersey: '#ffdbe8', trim: '#a01049' }, stadium: 'The Boiler Room', character: 'Old boat, big wheel, plenty of steam. Rarely on time.' },
   { id: 'barrels', town: 'Bundaberg', nickname: 'Barrels', home: { jersey: '#6a2bb0', trim: '#ffcf4a' }, away: { jersey: '#e6d4ff', trim: '#6a2bb0' }, stadium: 'The Cooperage', character: 'Round, heavy and better with age. Tricky to stop on a slope.' },
+  { id: 'peanuts', town: 'Kingaroy', nickname: 'Peanuts', home: { jersey: '#a4642c', trim: '#ffe9c2' }, away: { jersey: '#fbeed6', trim: '#8a4b1c' }, stadium: 'The Silo', character: 'Come in pairs. Hard to crack, and all over the floor by half-time.' },
+  { id: 'gumboots', town: 'Tully', nickname: 'Gumboots', home: { jersey: '#1f7a3a', trim: '#ffe14d' }, away: { jersey: '#fff7bf', trim: '#1f7a3a' }, stadium: 'The Rain Gauge', character: 'Wettest town going. They have never once called off training.' },
+  { id: 'sinkholes', town: 'Mount Gambier', nickname: 'Sinkholes', home: { jersey: '#123c7a', trim: '#7fe0ff' }, away: { jersey: '#d5f3ff', trim: '#123c7a' }, stadium: 'The Limestone', character: 'You think you have a clear lane. Then you do not.' },
+  { id: 'doughnuts', town: 'Deniliquin', nickname: 'Doughnuts', home: { jersey: '#e0479e', trim: '#fff1d6' }, away: { jersey: '#ffe6f4', trim: '#b01f73' }, stadium: 'The Burnout Pad', character: 'Round and round until you are dizzy, then a layup.' },
+  { id: 'mirages', town: 'Birdsville', nickname: 'Mirages', home: { jersey: '#b3401f', trim: '#ffe08a' }, away: { jersey: '#fde3d3', trim: '#9a3114' }, stadium: 'The Last Tap', character: 'Looked open, did he? Look again. Nearest away game is a day off.' },
 ];
 
 const BY_ID: ReadonlyMap<string, Club> = new Map(CLUBS.map((c) => [c.id, c]));

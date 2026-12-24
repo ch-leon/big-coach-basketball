@@ -1,4 +1,5 @@
 import { handOverSignedSponsorGear } from './systems/sponsors';
+import { currentClubNamesPatch } from './systems/rename';
 import Phaser from 'phaser';
 import './ui/fonts';
 import { BRAND } from './brand';
@@ -221,7 +222,7 @@ async function boot(): Promise<void> {
     }
     if (choice.mode === 'continue' && loaded.status === 'ok') {
       // #1014: a gear sponsor signed before its item existed hands it over now, with a News line.
-      const kitted = handOverSignedSponsorGear(loaded.state);
+      const kitted = handOverSignedSponsorGear({ ...loaded.state, ...currentClubNamesPatch(loaded.state) });
       loadState(kitted.state);
       for (const notice of kitted.notices) bus.emit('ui:notify', notice);
       break;

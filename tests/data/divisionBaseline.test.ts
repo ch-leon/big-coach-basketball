@@ -13,10 +13,12 @@ afterEach(() => { setCareerNamespace(null); });
 // Re-captured on 19 Dec 2026 when strong rivals' best men got their Gold star trait (Specials 5/6, #1584;
 // au was 562bcb58…, uk was 48909775…).
 // Re-captured on 24 Dec 2026 when the club game moved to basketball: positions, squads of 12, height, no uk pack.
+// Again that day when the rivals took the basketball clubs' names and colours (#90; au was bc64b97b…).
+// With the older names and colours put back it was the same world to the byte.
 // Includes people, fixture IDs/pairings, frozen tie orders, trials, cup and RNG.
 // Check the save format separately. New reward, club and mission records must start empty.
 const baseline = {
-  au: 'bc64b97b44b63656492852b477295f256da1a287d600ab3c0b2c256b2ebe9450',
+  au: '37764545b929c6ad41fe2343105a72ae00ab9216eb1e67a89e7f081fdbf4fb50',
 };
 it.each(['au'] as const)('preserves the complete %s developer world during schedule extraction', pack => {
   setCareerNamespace(DEV_TEST_PREFIX);

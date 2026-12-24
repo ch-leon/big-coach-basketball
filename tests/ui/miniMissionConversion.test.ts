@@ -152,10 +152,10 @@ it('records the first start against his previous club in the mission and player 
   while (getState().week <= 14) playSlot();
   reload();
   openMiniMissionDetail(key);
-  expect(q('[data-mini-old-club]')!.words()).toMatch(/First League start.*Bundaberg Cane Cutters.*Week 14/);
+  expect(q('[data-mini-old-club]')!.words()).toMatch(/First League start.*Bundaberg Barrels.*Week 14/);
   q(`[data-mini-person="${cliveId()}"]`)!.click();
   q('[data-player-tab="record"]')!.click();
-  expect(q('[data-player-panel="record"]')!.words()).toMatch(/First League start.*Bundaberg Cane Cutters.*Week 14/);
+  expect(q('[data-player-panel="record"]')!.words()).toMatch(/First League start.*Bundaberg Barrels.*Week 14/);
   expect(q('[data-player-centre-gain]')!.words()).toMatch(/Centre 41 → 47.*\+4 Strength.*\+4 Hoops IQ/);
 });
 

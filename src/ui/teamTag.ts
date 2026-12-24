@@ -3,7 +3,7 @@
 
 /**
  * Three letters for a club (3m): the initials of a three-word name ("Live Test FC" → LTF),
- * else the first three letters ("Launceston Larrikins" → LAU).
+ * else the first three letters ("Kingaroy Peanuts" → KIN).
  */
 export function teamTag(name: string): string {
   const words = nameWords(name);

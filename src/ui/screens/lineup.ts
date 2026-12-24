@@ -20,11 +20,11 @@ import { matchdayTabs } from '../dockTabs';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars, positionLabel } from '../../data/player';
-import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, ROTATIONS, ROTATION_BLURB, ROTATION_NAMES, tacticsLabel, type Defence, type Offence, type Rotation } from '../../match/club/plans';
+import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, ROTATIONS, ROTATION_BLURB, ROTATION_NAMES, type Defence, type Offence, type Rotation } from '../../match/club/plans';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
-import { rivalStyle } from '../../systems/rivalRound';
+import { knownStyle, UNKNOWN_STYLE } from '../scoutRead';
 import { sideCaptain } from '../../match/club/sheets';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
@@ -859,7 +859,8 @@ export function openPlanScreen(): HTMLElement {
     planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before tip-off';
     oppLine.hidden = !opp;
     if (opp) {
-      oppLine.textContent = `${opp.name} play ${tacticsLabel(rivalStyle(opp))}`;
+      const plays = knownStyle(s, opp);
+      oppLine.textContent = plays ? `${opp.name} play ${plays}` : `How ${opp.name} play: ${UNKNOWN_STYLE}`;
       oppLine.title = oppLine.textContent;
     }
   };

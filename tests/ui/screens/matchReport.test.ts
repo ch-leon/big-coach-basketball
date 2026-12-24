@@ -72,6 +72,7 @@ describe('match report (N9.5)', () => {
     const again = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
     expect(result.page!.headline).toBeTruthy();
     expect(paperNames({ home: 'Dubbo Diggers', away: 'Live Test FC' })).toEqual({ home: 'Diggers', away: 'Test FC' });
+    expect(paperNames({ home: 'Ballina Big Prawns', away: 'Kingaroy Peanuts' })).toEqual({ home: 'Big Prawns', away: 'Peanuts' });
     expect(paperNames({ home: 'Redcliffe Reapers', away: 'Bendigo Reapers' })).toEqual({ home: 'Redcliffe Reapers', away: 'Bendigo Reapers' });
     expect(result.page!.story.length).toBeGreaterThanOrEqual(3);
     expect(again.page).toEqual(result.page);
