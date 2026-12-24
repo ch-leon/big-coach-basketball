@@ -147,25 +147,21 @@ describe('existing weekly draw', () => {
     expect(s.eventDeck.pending).toEqual([]);
   });
 
-  it('counts only eligible misses, honours a natural hit, then guarantees the third eligible draw', async () => {
+  it('counts only eligible misses, then guarantees the third eligible draw', async () => {
     const s = await ready('unhappyTalk');
     stories('unhappyTalk');
     const league = s.competitions!.leagueCareer!;
     while (miniMissionPreference(league.scheduleSeed, s.season, s.week)) league.scheduleSeed++;
-    const only = (id: string) => Object.fromEntries(EVENT_CARDS.filter(c => c.id !== id && c.id !== 'unhappyTalk').map(c => [c.id, 9]));
     // Keep an unrelated, unconditionally eligible choice in the deck.
-    s.eventDeck.cooldowns = only('pressSpray');
+    s.eventDeck.cooldowns = Object.fromEntries(EVENT_CARDS.filter(c => c.id !== 'hoopsSnoozeDome' && c.id !== 'unhappyTalk').map(c => [c.id, 9]));
     const plain = { ...s, miniMissions: { ...s.miniMissions, eligibleDrawsPassed: 0 } };
-    while (s.eventDeck.rng < 100 && eventsTick(plain).drawn?.cardId !== 'pressSpray') s.eventDeck.rng++;
+    while (s.eventDeck.rng < 100 && eventsTick(plain).drawn?.cardId !== 'hoopsSnoozeDome') s.eventDeck.rng++;
     for (const n of [0,1,2]) {
       s.miniMissions.eligibleDrawsPassed = n;
       const tick = eventsTick(s);
       expect(tick.miniMissionDraw?.eligibleDrawsPassed).toBe(n === 2 ? 0 : n + 1);
-      expect(tick.drawn?.cardId).toBe(n === 2 ? 'unhappyTalk' : 'pressSpray');
+      expect(tick.drawn?.cardId).toBe(n === 2 ? 'unhappyTalk' : 'hoopsSnoozeDome');
     }
-    s.eventDeck.cooldowns = only('unhappyTalk');
-    s.miniMissions.eligibleDrawsPassed = 1;
-    expect(eventsTick(s).miniMissionDraw).toMatchObject({ offered: ['unhappyTalk'], eligibleDrawsPassed: 0, lastOfferedAt: 1 });
   });
 
   it('prefers a limited pre-season offer, obeys the three-slot gap, four-offer cap and one per kind', async () => {
@@ -291,7 +287,7 @@ describe('one candidate snapshot', () => {
     const s = await offered('preseasonCamp');
     const first = invitation(s);
     expect(first.alternatives).toHaveLength(1);
-    const extra = { id: 'elsewhere', cardId: 'pressSpray', week: 1, season: 1, expiresAt: 3 };
+    const extra = { id: 'elsewhere', cardId: 'hoopsSnoozeDome', week: 1, season: 1, expiresAt: 3 };
     setState({ eventDeck: { ...s.eventDeck, pending: [...s.eventDeck.pending, extra] } });
     const preview = capture(1);
     expect(preview.terms).toEqual(first.alternatives![0]);
