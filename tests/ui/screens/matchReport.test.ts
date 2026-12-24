@@ -15,6 +15,7 @@ import { stubDocument, type StubNode } from '../stubDom';
 import { openMatchReport, readMatchReportIncome, buildMatchReport, countUpValue, initials, injuryChip, ladderMove, resultHeadline } from '../../../src/ui/screens/matchReport';
 import { fmtPotmLine, fmtPotmShort } from '../../../src/ui/screens/potm';
 import { playerOfTheMatch } from '../../../src/systems/stats';
+import { paperNames } from '../../../src/match/hoops/words/teamNames';
 import { matchSummary } from '../../../src/ui/matchSummary';
 import type { MatchResult, TeamSheet } from '../../../src/sim/events';
 
@@ -65,6 +66,31 @@ describe('match report (N9.5)', () => {
     expect(r.summary).toEqual(matchSummary(result, r.home, r.away));
     expect(r.summary.length).toBeGreaterThanOrEqual(2);
     expect(r.summary[0]!.startsWith(result.homeScore > result.awayScore ? 'Test FC' : 'Gulls')).toBe(true);
+  });
+
+  it('prints the Monday back page on the match, the same each time, instead of the short summary (#149)', () => {
+    const again = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
+    expect(result.page!.headline).toBeTruthy();
+    expect(paperNames({ home: 'Dubbo Diggers', away: 'Live Test FC' })).toEqual({ home: 'Diggers', away: 'Test FC' });
+    expect(paperNames({ home: 'Redcliffe Reapers', away: 'Bendigo Reapers' })).toEqual({ home: 'Redcliffe Reapers', away: 'Bendigo Reapers' });
+    expect(result.page!.story.length).toBeGreaterThanOrEqual(3);
+    expect(again.page).toEqual(result.page);
+    const [hi, lo] = [Math.max(result.homeScore, result.awayScore), Math.min(result.homeScore, result.awayScore)];
+    expect(result.page!.story[0]).toContain(`${hi}–${lo}`);
+    expect(result.page!.story.join(' ')).toMatch(/Test FC|Gulls/);
+    stubDocument();
+    try {
+      const body = openMatchReport(r) as unknown as StubNode;
+      expect(body.querySelector('.hr-head')?.textContent).toBe(result.page!.headline);
+      for (const line of result.page!.story) expect(body.words()).toContain(line);
+      expect(body.querySelector('.nrl-report-summary')).toBeNull();
+      closeModal();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('does without the back page on a result that has none', () => {
+    const { page: _page, ...old } = result;
+    expect(buildMatchReport(old, fixture, names, null).page).toBeUndefined();
   });
 
   it('lists the injured with their weeks, and short names over the numbers', () => {

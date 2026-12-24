@@ -44,6 +44,7 @@ import { playerStars } from '../../data/player';
 import { portraitDataUrl } from '../../art/portrait';
 import type { HonourArt } from '../../art/honours';
 import { matchKits } from '../../match/club/kits';
+import { BACK_PAGE_CSS, backPageEl, type Printed } from '../../match/hoops/view/backPage';
 import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName } from '../../match/club/sheets';
@@ -93,6 +94,8 @@ export interface MatchReport {
   note: string;
   /** The story of it, first lines first: the card shows as many as fit. */
   summary: string[];
+  /** The Monday back page. Absent when the club's record is not the match as it was played. */
+  page?: Printed;
   rows: ReportRow[];
   /** The match itself, for the score by quarter and the box score. */
   result: MatchResult;
@@ -233,6 +236,7 @@ export function buildMatchReport(
     away,
     note,
     summary: matchSummary(result, home, away),
+    ...(result.page && (!saved || saved.status === 'completed') && home.score === result.homeScore && away.score === result.awayScore ? { page: result.page } : {}),
     rows,
     result,
     potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, ...(potm.playerId === undefined ? {} : { playerId: potm.playerId }), short: potmShort } : null,
@@ -662,11 +666,13 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(r.lessons ?? []).map(text => el('p', { class: 'nrl-report-lesson', text, attrs: { 'data-lesson-report': '' } })),
     ...(r.walls ?? []).map(text => el('p', { class:'nrl-report-lesson', text, attrs:{'data-curfew-credit':''} })),
     ...(mission ? [mission.row] : []),
+    // First, so its headline shows however short the screen: the score is beside it and in it.
+    ...(r.page ? [backPageEl(r.page)] : []),
     sideBlock(r.home, colours.home, r.home.score >= r.away.score, r.home.id === PLAYER_ID),
     sideBlock(r.away, colours.away, r.away.score >= r.home.score, r.away.id === PLAYER_ID),
     ...(r.finals ? [finalsReceipt(r.finals, r.premiership)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
-    ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
+    ...(!r.page && r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
     boxScoreEl(r.result.players, r.home, r.away),
     ...(payments ? paymentSections(payments) : []),
     // #368: on a loss, "Why did I lose?" folds at the foot, so the scorers stay above the fold.
@@ -817,7 +823,7 @@ function ensureReportStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(REPORT_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = REPORT_STYLE_ID;
-  style.textContent = REPORT_CSS + MATCH_PARTS_CSS + BOX_CSS;
+  style.textContent = REPORT_CSS + MATCH_PARTS_CSS + BOX_CSS + BACK_PAGE_CSS;
   document.head.appendChild(style);
 }
 
@@ -925,6 +931,10 @@ export const REPORT_CSS = `
 .nrl-report-payments strong { text-align: right; color: var(--nrl-text); }
 .nrl-report-note { margin: 0; font-size: 0.8125rem; color: var(--nrl-accent); }
 .nrl-report-lesson { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--nrl-accent); overflow-wrap: anywhere; }
+/* Small enough that the headline and the score line show without a scroll. */
+.nrl-report .hr-page { flex: none; margin: 0; padding: 5px 10px 8px; }
+.nrl-report .hr-mast { font-size: 11px; }
+.nrl-report .hr-page .hr-head { margin: 4px 0 3px; font-size: 18px; }
 .nrl-report-summary { margin: 0; font-size: 0.875rem; line-height: 1.45; color: #e6e9ef; }
 .nrl-report-changes { font-size: 0.75rem; color: var(--nrl-muted); }
 .nrl-report-changes summary { cursor: pointer; list-style: none; min-height: 28px; display: flex; align-items: center; }

@@ -145,8 +145,9 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   const decision = seriesDecision ?? (move ? `${move.name} unlocked permanently. Choose your league for next season.`
     : 'Choose your league for next season.');
   const done = choosing ? button(`Season ${entry.season + 1} ▸`, () => {
-    if (!canChoose()) return;
-    closeScreen(); opts.onChooseLeague!(opts.invitationLeagueId);
+    closeScreen();
+    // The league may have been chosen from the dock already, so there is only the review to put away.
+    if (canChoose()) opts.onChooseLeague!(opts.invitationLeagueId);
   }, { class: 'nrl-btn-primary nrl-review-done' }) : button(`Season ${entry.season + 1} ▸`, () => closeScreen(), { class: 'nrl-btn-primary nrl-review-done' });
   if (choosing) done.setAttribute('data-review-choose-league', '');
 

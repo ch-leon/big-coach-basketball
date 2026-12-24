@@ -4,8 +4,10 @@
 import { MAX_MATCH_TICKS, TICK_S, type MatchSim } from '../core/engine';
 import { HoopsSim } from '../hoops/sim';
 import type { HoopsEvent, HoopsSnapshot } from '../hoops/snapshot';
-import { gameScore, playerLines, playerOfMatch, shooting, teamTotals, THREES } from '../hoops/totals';
+import { gameScore, playerLines, playerOfMatch, shooting, teamTotals, THREES, type PlayerLine } from '../hoops/totals';
 import { HOOPS } from '../hoops/knobs';
+import { backPage } from '../hoops/words/report';
+import { paperNames } from '../hoops/words/teamNames';
 import type { MatchEvent, MatchInjury, MatchResult, PlayerBox, TeamBox, TeamSheet } from '../../sim/events';
 import { makeRng } from '../../utils/rng';
 import { hoopsSides, type DifficultyEdge, type HoopsSides } from './sheets';
@@ -121,6 +123,16 @@ function rollInjuries(sides: HoopsSides, ids: Record<'home' | 'away', string>, s
   return out;
 }
 
+/** The Monday back page on the match, numbered by its seed. An upset goes by the starters on paper, before any difficulty edge. */
+function paper(sides: HoopsSides, seed: number, events: readonly HoopsEvent[], end: HoopsSnapshot, lines: readonly PlayerLine[], best: PlayerLine): NonNullable<MatchResult['page']> {
+  const told = backPage({
+    events, lines, best, score: end.score, periods: end.periods, quarters: end.clock.quarters,
+    men: end.men.map((m) => ({ ...m, name: m.name || `Number ${m.num}` })),
+    teams: paperNames(end.teams), ratings: { home: sides.home.rating, away: sides.away.rating },
+  }, seed);
+  return { headline: told.headline.text, story: told.story.map((s) => s.text) };
+}
+
 /** The finished match as the club keeps it. */
 export function clubResult(home: TeamSheet, away: TeamSheet, sides: HoopsSides, opts: Pick<ClubMatchOptions, 'seed' | 'injuryRate'>,
   events: readonly HoopsEvent[], end: HoopsSnapshot): MatchResult {
@@ -147,5 +159,6 @@ export function clubResult(home: TeamSheet, away: TeamSheet, sides: HoopsSides, 
     events: clubEvents(home, away, sides, events),
     players, stats: { home: team('home'), away: team('away') },
     injuries: rollInjuries(sides, ids, end.men.map((m) => (length > 0 ? m.played / length : 0)), opts.seed, opts.injuryRate ?? 1),
+    page: paper(sides, opts.seed, events, end, lines, best),
   };
 }

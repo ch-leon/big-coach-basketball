@@ -137,4 +137,6 @@ export interface MatchResult {
   stats: { home: TeamBox; away: TeamBox };
   /** Applied by matchday, not the match. */
   injuries: MatchInjury[];
+  /** What the Monday paper made of it. The same match always reads the same. */
+  page?: { headline: string; story: string[] };
 }

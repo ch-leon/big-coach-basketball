@@ -54,7 +54,7 @@ runner's twelve-beat stride (`carryStride`).
 
 | File | What it does |
 | --- | --- |
-| `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number, the ball |
+| `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number (cream on a dark backing; dark on a light singlet), the ball |
 | `poses.ts` | Every action as a few key poses, solved into joints from where the hands and feet are, with frames blended between them |
 | `body.ts` | Puts one frame together, and says where the ball, hands, chest and crown are in it (`hooperAnchors`) |
 | `cast.ts` | Who looks like whom: a hash of the player's identity, one look each for all twenty (`hooperMen`), no two haircuts alike among a side's ten (the starters pick first); the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
@@ -294,13 +294,15 @@ tick does, stoppages included, and the words name the quarter, never a time.
 - **Paper:** the Monday back page, a headline and three or four sentences on a page of newsprint.
 
 The report is `backPage` in `words/report.ts`: what happened, how it went, who was best, and
-one more thing when the match has one. `reportFacts.ts` reads the facts off the event log, the
-flow and the box score, and picks the first kind of match that is true: a draw, a buzzer-beater,
-an upset, a comeback, overtime, a blowout, a close one, a see-saw, one side in front all the
-way, or none of those. Its numbers are in `STORY`: they are the paper's, not match knobs. The
-lines are in `reportLines.ts`, and a line may only claim what its blanks hold. Headlines and
-openers are dealt in turn by the seed, so the next match never has this one's. An upset needs
-the two sides' ratings, which the lab has. The club game does not show this card yet.
+one more thing when the match has one. `reportFacts.ts` reads the facts off the event log,
+the flow and the box score, and picks the first kind of match that is true: a draw, a
+buzzer-beater, an upset, a comeback, overtime, a blowout, a close one, a see-saw, one side
+in front all the way, or none of those. Its numbers are in `STORY`: they are the paper's,
+not match knobs. The lines are in `reportLines.ts`, and a line may only claim what its
+blanks hold. Headlines and openers are dealt in turn by the seed, so the next match never
+has this one's. An upset needs the two sides' ratings, which the lab has. A career match is
+told the same way at the top of the club's match report (`page` on the match result), by the
+club's nicknames.
 
 The split is `splitMargin` in `insight/reasons.ts`. A shot is worth the match's average:
 what both sides scored from the floor over the shots they took.

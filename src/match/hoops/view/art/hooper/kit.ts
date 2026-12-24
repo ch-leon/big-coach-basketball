@@ -5,6 +5,7 @@
 // footy player doesn't wear is painted here. Everything is drawn at four texels to a
 // match pixel, joint to joint, and reduced once by the composer (body.ts).
 import { drawText, textWidth } from '../../../../../art/match/font';
+import { luminance } from '../../../../../art/match/kit';
 import { chalk, ink, mix, PixelBuffer, tools, type Colour, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
 import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
 import { turn, type Leg } from '../../../../../labs/art/chibi/limbs';
@@ -99,10 +100,14 @@ export function singlet(b: PixelBuffer, hip: P, neck: P, c: Colour, a: ChibiLook
   r(j[3], -10, 27, 2);
 }
 
+/** A singlet brighter than this (0 to 255) takes dark digits. */
+export const LIGHT_SINGLET = 150;
+
 /**
  * The player's number, in blocks two texels square so it survives the reduction intact:
  * twelve texels wide and twenty tall for one digit. `left` letters it backwards, because
- * the whole frame is mirrored afterwards.
+ * the whole frame is mirrored afterwards. Cream on a dark backing, or on a light singlet dark
+ * digits on the shirt: a dark backing behind two of them would cover the club's colour.
  */
 export function printNumber(b: PixelBuffer, number: number, at: P, shirt: Ramp, trim: Ramp, left: boolean, tilt = 0): void {
   const label = String(number);
@@ -125,6 +130,12 @@ export function printNumber(b: PixelBuffer, number: number, at: P, shirt: Ramp, 
       }
     });
   };
+  if (luminance(shirt[2]) > LIGHT_SINGLET) {
+    // Backed in the shirt itself, so a dark collar does not run into them.
+    stamp(shirt[2], 2);
+    stamp(mix(shirt[0], ink, 0.75), 0);
+    return;
+  }
   stamp(mix(shirt[0], ink, 0.35), 2);
   stamp(trim[2] === chalk ? chalk : 0xfff9df, 0);
 }

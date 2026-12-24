@@ -9,7 +9,8 @@ import { HoopLabPanel, sidePanelHeight } from '../../../src/match/hoops/lab/pane
 import type { HoopsEvent } from '../../../src/match/hoops/snapshot';
 import { hoopsLayout } from '../../../src/match/hoops/view/layout';
 import { dunkLine, popupFor } from '../../../src/match/hoops/view/popups';
-import { boardNames, nameRoom } from '../../../src/match/hoops/view/scoreboard';
+import { nameRoom } from '../../../src/match/hoops/view/scoreboard';
+import { boardNames } from '../../../src/match/hoops/words/teamNames';
 import { FullTimeCard } from '../../../src/match/hoops/view/summary';
 import { CLUBS } from '../../../src/match/hoops/words/clubs';
 import { StubNode, stubDocument } from '../../ui/stubDom';
