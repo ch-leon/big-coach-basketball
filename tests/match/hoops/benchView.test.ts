@@ -176,7 +176,10 @@ describe('what the body shows', () => {
   it('a man under the set legs level stands with his hands on his knees and trudges; a fresh one does neither', () => {
     const seen = { spent: new Set<string>(), fresh: new Set<string>() };
     play(3, ({ s, stage }) => {
-      stage.bodies.forEach((b, i) => seen[s.men[s.players[i]!.man]!.legs < ANIM.tired ? 'spent' : 'fresh'].add(b.picture.anim));
+      stage.bodies.forEach((b, i) => {
+        // A dunk's own show has its own running back.
+        if (stage.show?.who !== i) seen[s.men[s.players[i]!.man]!.legs < ANIM.tired ? 'spent' : 'fresh'].add(b.picture.anim);
+      });
     }, labSides('red.tight.legs60', 'blue'));
     expect(seen.spent).toContain('spent');
     expect(seen.spent).toContain('trudge');

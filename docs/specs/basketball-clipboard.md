@@ -86,7 +86,7 @@ engine work in review (`claude/hoops-screens`, with
 
 | What about him | Where it lands | Knob | Size |
 |---|---|---|---|
-| Shooting (Finish at the rim) | `shotChance` | `shot.perSkill` | Main: 0.4 points of make for each point from 60. Branch: 0.5, after `stat.effect` 0.3 draws ratings toward 60 |
+| Shooting (Finish at the rim) | `shotChance` | `shot.perSkill` | Main: 0.4 points of make for each point from 60. Branch: 0.5, after `stat.effect` 0.33 draws ratings toward 60 |
 | Height against his man | `shotChance`, contested only | `height.pointsPer5cm` | Main: 1.6 points for each 5 cm. Branch: 0.4 |
 | Tired legs | `shotPenalty` | `tired.three`, `tired.two`, `tired.rim` | None above 85 legs. At 45 legs, 8.5 points off a three; at 0, 18 |
 | Drive against his man | `driveContest` | `drive.perPoint` | Moves share between blow-by and contained |

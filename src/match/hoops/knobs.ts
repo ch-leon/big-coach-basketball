@@ -10,7 +10,7 @@ export const HOOPS = {
   stat: {
     baseline: 60,
     /** How much of a man's distance from the baseline shows in a match (1 is all of it): how often the better side wins. */
-    effect: 0.3,
+    effect: 0.33,
   },
   /**
    * The match (§2): how many quarters, and the safety net. Whoever holds the ball this
@@ -248,6 +248,9 @@ export const HOOPS = {
     tight: { stint: 240, rest: 30 },
     standard: { stint: 130, rest: 55 },
     deep: { stint: 80, rest: 70 },
+    /** Each point of Stamina over `fitFrom` (as played) makes a man's stint this much longer (0.03 is 3%). Nobody's is shorter: a less fit man comes off when his legs say so. */
+    perStamina: 0.03,
+    fitFrom: 54,
     /** At most this many planned changes (rests and returns) a side on one whistle. */
     atOnce: 2,
     /** Off with legs below `off` when a man `fresher` points fresher is there; a starter is back once his are over `back`. */
@@ -347,7 +350,7 @@ export const HOOPS = {
    * finisher, and less for a poorer passer.
    */
   lob: {
-    chance: 75,
+    chance: 71,
     perCm: 0.8,
     perFinish: 1,
     perPassing: 1,
@@ -459,17 +462,17 @@ export const HOOPS = {
     pass: 1,
     drive: 0.93,
     /** The point guard looks for the others first: his own shots (not at the rim) and drives are times this. */
-    lead: 0.5,
+    lead: 0.3,
     /** Passes the offence wants before a shot; below it shooting is scaled by `early`. */
     passesWanted: 2,
     early: 0.35,
     /** A shot's appeal grows with expected points to this power … */
-    evPower: 3,
+    evPower: 3.5,
     /** … times the offence's taste for the zone (§6.1's Balanced; M4's presets move these). */
     rim: 1.75,
     short: 0.44,
     mid: 0.42,
-    three: 0.48,
+    three: 0.44,
     /** No drive within this far of the hoop. */
     driveFrom: 4,
     /** With this long or less on the shot clock (or in the quarter), he shoots. */
@@ -522,7 +525,7 @@ export const HOOPS = {
     /** Runs every rebound and shoots early. */
     gun: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 0.6, cut: 1, caught: 0, passes: 0, early: 1.6, push: 10, boards: 60, pace: 1.25, loose: 4, glass: 0, gaps: 0, run: 0.6 },
     /** Passes, cuts and screens until somebody is free. */
-    motion: { rim: 1, short: 1, mid: 1, three: 1, drive: 0.9, post: 1, screen: 1.3, cut: 2.3, caught: 23, passes: 2, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0, gaps: 8, run: 0 },
+    motion: { rim: 1, short: 1, mid: 1, three: 1, drive: 0.9, post: 1, screen: 1.3, cut: 2.3, caught: 23, passes: 2, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0, gaps: 6, run: 0 },
   },
   /**
    * The defence's plans (§6.2). `onBall`, `offBall`, `sag`: how far off their men they stand, and how far they
@@ -540,7 +543,7 @@ export const HOOPS = {
     /** Packs the key: two up top, three across the back. */
     zone: { onBall: 1, offBall: 1, sag: 1, zone: 0.5, drive: 22, help: 35, caught: -15, pass: -0.5, read: 0, shift: 1, quick: 3, cutter: 5, inside: 9, size: 1.2, post: 25, flat: 33, glass: 1, over: 0, under: 100, switch: 0, hedge: 0, reads: 0, reach: 0.7, pickUp: 3, trap: 0, beaten: 0, legs: 0.85 },
     /** Picks up the whole floor. */
-    press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: -2, quick: 2.5, cutter: -4, inside: 0, size: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 12, legs: 2 },
+    press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: -2, quick: 2.5, cutter: -2.5, inside: 0, size: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 12, legs: 2 },
   },
   /** The zone's five places, m from the baseline and across, by position; it slides across by this share of how far the ball is from the middle. */
   zoneSpots: {

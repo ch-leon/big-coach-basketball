@@ -67,6 +67,9 @@ describe('M2 clocks', () => {
       for (let i = 1; i < t.length; i++) {
         const reb = t[i]!.events.find((e) => e.kind === 'rebound' && e.offensive);
         if (!reb) continue;
+        // Off a block it never reached the rim, so the clock runs on.
+        const off = t.slice(0, i).flatMap((x) => x.events).filter((e) => e.kind === 'miss' || e.kind === 'block').pop();
+        if (off?.kind === 'block') continue;
         // Within a few ticks the offence has it and the shot clock reads 7 (less the ticks since).
         const soon = t.slice(i, i + 3).map((x) => x.snap.clock.shot).filter((s): s is number => s !== null);
         if (!soon.length) continue;

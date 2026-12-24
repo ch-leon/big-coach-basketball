@@ -1,0 +1,19 @@
+{
+  "name": "Hoops signing",
+  "description": "What one signing is worth (basketball-players.md 4): one starter 20 points better at everything than the man he replaces, in each position, and 20 worse, which is the hole a signing fills. Read the row Home wins, shot luck out.",
+  "seeds": 2000,
+  "scenarios": [
+    { "name": "even", "pairs": { "home": 60, "away": 60 } },
+    { "name": "70 v 50", "pairs": { "home": 70, "away": 50 } },
+    { "name": "PG 20 better", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pg20" }, "man": "PG" },
+    { "name": "SG 20 better", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sg20" }, "man": "SG" },
+    { "name": "SF 20 better", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sf20" }, "man": "SF" },
+    { "name": "PF 20 better", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pf20" }, "man": "PF" },
+    { "name": "C 20 better", "pairs": { "home": 60, "away": 60 }, "with": { "home": "c20" }, "man": "C" },
+    { "name": "PG 20 worse", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pg-20" }, "man": "PG" },
+    { "name": "SG 20 worse", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sg-20" }, "man": "SG" },
+    { "name": "SF 20 worse", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sf-20" }, "man": "SF" },
+    { "name": "PF 20 worse", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pf-20" }, "man": "PF" },
+    { "name": "C 20 worse", "pairs": { "home": 60, "away": 60 }, "with": { "home": "c-20" }, "man": "C" }
+  ]
+}
