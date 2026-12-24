@@ -85,7 +85,17 @@ on the next-match card, and one for beating us or losing to us, in the match rep
 | Doughnuts | Gaz Burnley | Motion | Zone | Standard | Run and gun, Man |
 | Mirages | Dusty Farrow | Perimeter | Press | Tight | Run and gun, Press |
 
-BALANCE_PARA
+**No style runs away with it.** The aim is that no style wins more than 53% of its league's matches at
+equal ratings. `src/match/hoops/balance/club-leagues.json` plays every league match between two rivals, 240
+times each (`npm run balance -- --plan src/match/hoops/balance/club-leagues.json`). Across every run of
+these pairings the best are the Big Prawns, 52.5% ±0.5, and the Blowflies, 51.8% ±0.6; the lowest are the
+Sinkholes, 47.1%. Shares are with the luck of the shot taken out, and squads as good as each other. One run alone
+moves a club by a point either way, so read several: in the last, the highest was 52.9%.
+
+What the runs showed about plans, for whoever changes one: a deep bench is worth most to the fast plans.
+Run and gun with a Press and a deep bench won 57%, Motion with a Press and a deep bench 58%, so those clubs
+now play a tight one. Inside with a Zone is the weakest pair. A test keeps the balance plan in step with
+`styles.ts`.
 
 ## In the career
 
