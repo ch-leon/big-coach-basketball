@@ -46,7 +46,7 @@ class Lab {
     const alpha = !r.playing && r.alpha === 0 ? 1 : r.alpha;
     const jumped = this.last < 0 || r.cur.tick < this.last || r.cur.tick - this.last > 12 || (!r.playing && r.cur.tick !== this.last);
     this.last = r.cur.tick;
-    this.stage.update(r.prev, r.cur, alpha, r.playing ? ms / 1000 : 0, jumped);
+    this.stage.update(r.prev, r.cur, alpha, r.playing ? ms / 1000 : 0, jumped, r.history);
   }
 
   /** To a tick either way. It plays the match again from the start, so use `forward` to go through one. */
@@ -141,17 +141,22 @@ describe('who is drawn in each place', () => {
       const on = hooperTag(men[e.man!]!.hooper);
       expect(who()).toBe(off);
       lab.ctrl.play();
-      const at: { x: number; y: number }[] = [];
+      // Where each of the two is drawn, on the floor or off it.
+      const drawn = (man: number): { x: number; y: number } => {
+        const b = lab.stage.bodies[place]!;
+        const t = lab.stage.bench.seats.find((q) => q.man === man);
+        return t ? { x: t.x, y: t.ground } : { x: b.x, y: b.ground };
+      };
+      const at: { x: number; y: number }[][] = [];
       // Ten frames to the tick, and on into the next.
       for (let f = 0; f < 25; f++) {
         lab.frame(5);
         expect(who(), `${lab.stage.ctx.time}`).toBe(lab.stage.ctx.time < e.tick ? off : on);
-        const b = lab.stage.bodies[place]!;
-        at.push({ x: b.x, y: b.ground });
+        at.push([drawn(e.off!), drawn(e.man!)]);
       }
       expect(who()).toBe(on);
-      // He starts where the other man stood: nobody jumps.
-      for (let k = 1; k < at.length; k++) expect(Math.hypot(at[k]!.x - at[k - 1]!.x, at[k]!.y - at[k - 1]!.y)).toBeLessThan(2);
+      // Each goes on from where he was, one off the floor and one on to it: nobody jumps.
+      for (let k = 1; k < at.length; k++) for (const m of [0, 1]) expect(Math.hypot(at[k]![m]!.x - at[k - 1]![m]!.x, at[k]![m]!.y - at[k - 1]![m]!.y), `${m ? 'on' : 'off'} at frame ${k}`).toBeLessThan(2);
     }
   });
 
