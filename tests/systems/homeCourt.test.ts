@@ -38,7 +38,7 @@ describe('matchVenue', () => {
         clubLoop: { ...getState().clubLoop, sponsors: { ...getState().clubLoop.sponsors, signed: ['shedsFm', 'dazzasUtes', 'bigRegs', 'boltsAndAll'] } } });
     };
     sign(3);
-    expect(matchVenue(getState(), home()).signs).toEqual(['SHEDS FM', "DAZZA'S UTES", "BIG REG'S", 'BOLTS N ALL']);
+    expect(matchVenue(getState(), home()).signs).toEqual(['BUZZER FM', "DAZZA'S UTES", "BIG REG'S", 'BOLTS N ALL']);
     expect(matchVenue(getState(), { round: 4, homeId: 'rival-scorpions', awayId: getState().clubId })).not.toHaveProperty('signs');
     sign(1);
     expect(matchVenue(getState(), home()).signs).toHaveLength(3);

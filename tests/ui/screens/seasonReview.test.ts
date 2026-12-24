@@ -259,8 +259,8 @@ it('routes only the exact live League close to next-league choice, rechecking on
     expect(body.querySelector('[data-honour-art="cup"]')).not.toBeNull();
     expect(body.querySelector('[data-honour-art="shield"]')).not.toBeNull();
     expect(body.querySelector('[data-season-revealed]')).toBeNull();
-    expect(body.querySelector('[data-season-honour="premiership"]')?.textContent).toBe('Premiership won!');
-    expect(body.querySelector('[data-season-honour="minor-premiership"]')?.textContent).toContain('Minor premiers');
+    expect(body.querySelector('[data-season-honour="premiership"]')?.textContent).toBe('Title won!');
+    expect(body.querySelector('[data-season-honour="minor-premiership"]')?.textContent).toContain('Top of the ladder');
     expect(body.words()).toContain('W14');
     expect(action?.textContent).toContain('Season 2');
     expect(choose).not.toHaveBeenCalled();

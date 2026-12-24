@@ -28,12 +28,12 @@ export type SeasonHistoryEntry = SeasonRecord;
 
 /**
  * One-line season summary, e.g. "Season 1 — finished 4th · out in the
- * Qualifying Final" or "Season 2 — PREMIERS (ladder 2nd)".
+ * Qualifying Final" or "Season 2 — CHAMPIONS (ladder 2nd)".
  */
 export function fmtSeasonSummary(entry: SeasonHistoryEntry): string {
   const pos = entry.ladderPosition > 0 ? ordinal(entry.ladderPosition) : 'unranked';
   if (entry.premiership) {
-    return `Season ${entry.season} — PREMIERS (ladder ${pos})`;
+    return `Season ${entry.season} — CHAMPIONS (ladder ${pos})`;
   }
   const finals = fmtFinalsOutcome(entry);
   return `Season ${entry.season} — finished ${pos}${finals ? ` · ${finals}` : ''}`;
@@ -116,7 +116,7 @@ export function computeRecords(state: Pick<GameState, 'history' | 'squad' | 'sea
 /** Toast copy for the season:ended event. */
 export function fmtSeasonEndToast(entry: SeasonHistoryEntry): string {
   if (entry.premiership) {
-    return `Season ${entry.season} complete — PREMIERS! (ladder ${ordinal(entry.ladderPosition)})`;
+    return `Season ${entry.season} complete — CHAMPIONS! (ladder ${ordinal(entry.ladderPosition)})`;
   }
   if (entry.ladderPosition > 0) {
     return `Season ${entry.season} complete — finished ${ordinal(entry.ladderPosition)} on the ladder.`;
@@ -140,12 +140,12 @@ export function historyNewestFirst(
   return history.slice().reverse();
 }
 
-/** The head's summary (3l): "3 seasons · 0 premierships · best finish 3rd". */
+/** The head's summary (3l): "3 seasons · 0 titles · best finish 3rd". */
 export function fmtHistorySummary(history: readonly SeasonHistoryEntry[]): string {
   const r = computeRecords({ history: [...history], squad: [], season: 0 });
   const n = history.length;
   const best = r.bestFinish ? ` · best finish ${ordinal(r.bestFinish)}` : '';
-  return `${n} season${n === 1 ? '' : 's'} · ${r.premierships} premiership${r.premierships === 1 ? '' : 's'}${best}`;
+  return `${n} season${n === 1 ? '' : 's'} · ${r.premierships} title${r.premierships === 1 ? '' : 's'}${best}`;
 }
 
 /** One row of the History table (3l), every column as text. Pure. */
@@ -232,7 +232,7 @@ function buildSeasonsTable(state: GameState): HTMLElement {
     ) : null;
     rows.append(el('div', { class: `nrl-history-row${v.premiers ? ' nrl-history-premiers' : ''}`, attrs: { role: 'row', 'data-history-season': String(entry.season) } },
       el('span', { class: 'nrl-num nrl-history-season', text: v.season }),
-      el('span', { class: `nrl-history-finish${v.best ? ' nrl-history-best' : ''}` }, v.finish, ...(v.premiers ? [el('small', { text: '★ Premiers' })] : [])),
+      el('span', { class: `nrl-history-finish${v.best ? ' nrl-history-best' : ''}` }, v.finish, ...(v.premiers ? [el('small', { text: '★ Champions' })] : [])),
       el('span', { class: 'nrl-num nrl-history-wl', attrs: v.pfpa ? { title: `Points for–against ${v.pfpa}` } : {} }, v.wl, ...(v.pfpa ? [el('small', { text: v.pfpa })] : [])),
       el('span', { class: 'nrl-num', text: v.pts }),
       el('span', { class: 'nrl-history-player', attrs: v.note ? { title: v.note } : {} }, v.player, ...(v.note ? [el('small', { text: v.note })] : [])),
@@ -250,7 +250,7 @@ function buildRecords(state: GameState): HTMLElement {
   const r = computeRecords(state);
   const fmt = (x: { name: string; value: number } | null): string => (x ? `${x.name} (${x.value})` : '—');
   const rows: [string, string][] = [
-    ['Premierships', String(r.premierships)],
+    ['Titles', String(r.premierships)],
     ['Best finish', r.bestFinish ? ordinal(r.bestFinish) : '—'],
     ['Most points as a club in a season', r.mostPoints ? `${r.mostPoints.points} (Season ${r.mostPoints.season})` : '—'],
     ['Most points by a player in a season', r.mostScored ? `${r.mostScored.name} (${r.mostScored.points}, Season ${r.mostScored.season})` : '—'],
@@ -289,7 +289,7 @@ function buildTrophies(state: GameState): HTMLElement {
       title('lid', LEAGUE_TITLE_REWARDS[2].name, `Season ${trophySeason} · Premier League champions`))]),
     ...[...minorSeasons].sort((a, b) => b - a).map(season =>
       el('article', { class: 'nrl-history-trophy', attrs: { 'data-minor-premiership-shield': String(season) } },
-        title('shield', 'Minor Premiership Shield', `Season ${season} · First on the regular-season ladder`),
+        title('shield', 'Top of the Ladder Shield', `Season ${season} · First on the regular-season ladder`),
         ...(laces?.season === season ? [el('p', { class: 'nrl-history-title-reward' }, gearIcon(laces.gearId),
           `${gearDef(laces.gearId).name} unlocked`)] : []))),
     ...honours.map(honour =>

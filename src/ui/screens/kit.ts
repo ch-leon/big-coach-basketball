@@ -188,7 +188,7 @@ export function openKitDesigner(): HTMLElement {
       el('div', { class: 'nrl-kit-label', text: 'Trim' }),
       swatchRow(trimOptions(primary), draft.trim, (c) => { draft = { ...draft, trim: c }; }, 'data-kit-trim'),
       el('h3', { text: 'Alternate strip (worn away when colours clash)' }),
-      el('div', { class: 'nrl-kit-label', text: 'Jersey' }),
+      el('div', { class: 'nrl-kit-label', text: 'Singlet' }),
       swatchRow(altJerseyOptions(primary), draft.alt.jersey, (c) => { draft = withAltJersey(draft, c); }, 'data-kit-alt-jersey'),
       el('div', { class: 'nrl-kit-label', text: 'Trim' }),
       swatchRow(trimOptions(draft.alt.jersey), draft.alt.trim, (c) => { draft = { ...draft, alt: { ...draft.alt, trim: c } }; }, 'data-kit-alt-trim'),

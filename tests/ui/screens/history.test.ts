@@ -22,7 +22,7 @@ describe('fmtSeasonSummary', () => {
 
   it('formats a premiership', () => {
     expect(fmtSeasonSummary({ season: 2, ladderPosition: 1, premiership: true }))
-      .toBe('Season 2 — PREMIERS (ladder 1st)');
+      .toBe('Season 2 — CHAMPIONS (ladder 1st)');
   });
 
   it('says how the season ended past the ladder (#351 E2)', () => {
@@ -43,7 +43,7 @@ describe('fmtSeasonSummary', () => {
 describe('fmtSeasonEndToast', () => {
   it('celebrates a premiership', () => {
     expect(fmtSeasonEndToast({ season: 3, ladderPosition: 2, premiership: true }))
-      .toContain('PREMIERS');
+      .toContain('CHAMPIONS');
     expect(seasonEndToastKind({ season: 3, ladderPosition: 2, premiership: true }))
       .toBe('success');
   });
@@ -89,8 +89,8 @@ describe('the History table (3l)', () => {
   const s3: SeasonRecord = { season: 3, ladderPosition: 11, premiership: false };
 
   it('sums the seasons up in the head', () => {
-    expect(fmtHistorySummary([])).toBe('0 seasons · 0 premierships');
-    expect(fmtHistorySummary([s1, s2, s3])).toBe('3 seasons · 1 premiership · best finish 2nd');
+    expect(fmtHistorySummary([])).toBe('0 seasons · 0 titles');
+    expect(fmtHistorySummary([s1, s2, s3])).toBe('3 seasons · 1 title · best finish 2nd');
   });
 
   it('a row has the finish, the record (W–D–L once a season drew), ladder points, the player of the season and the net', () => {

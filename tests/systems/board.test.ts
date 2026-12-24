@@ -424,7 +424,7 @@ describe('boardVerdictReason (#1776)', () => {
       .toBe('You finished 9th, 3 places short of the top 6, and stopped short of 99 facilities, which cost you 2 points of patience.');
   });
 
-  const SAVED = 'You stopped short of 99 facilities and the board has no patience left, but nobody sacks a premiership coach.';
+  const SAVED = 'You stopped short of 99 facilities and the board has no patience left, but nobody sacks a title-winning coach.';
   it('credits the premiership only when the board is out of patience', () => {
     const title = { ladderPosition: 7, playedGrandFinal: true, premiership: true };
     const saved = judge([FINALS, BUILD], 1, title);

@@ -65,6 +65,10 @@ A career from the rugby league game does not open here.
 - **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
   club game, and the match lab and dunk reel keep their own links
   ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).
+- **Club life speaks basketball.** Every sponsor, mission, mini mission, outreach day and piece of gear
+  now reads as basketball: Buzzer FM is the local radio, the club that finishes first wins the Top of the
+  Ladder Shield, and Dunks & Duds and Kev's Last Pair have basketball shoes in their pictures
+  ([#99](https://github.com/ch-leon/big-coach-basketball/issues/99)).
 - **Your club plays basketball.** A new career starts with basketball players, plays a whole season of
   basketball matches you can watch, and rolls into the next one
   ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)).

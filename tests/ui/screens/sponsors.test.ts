@@ -242,7 +242,7 @@ describe('the screen', () => {
     row('shedsFm').click();
     expect(q('[data-sponsor-drop]')!.hidden).toBe(false);
     q('[data-sponsor-drop]')!.click();
-    expect(q('[data-sponsor-drop-dialog]')!.attrs['aria-label']).toBe('Take the Sheds FM sign down?');
+    expect(q('[data-sponsor-drop-dialog]')!.attrs['aria-label']).toBe('Take the Buzzer FM sign down?');
   });
 
   it('opens the Club build category from Sponsors with the normal price and placement flow', () => {
@@ -440,7 +440,7 @@ describe('taking a sign down (#1062)', () => {
   const dialogLines = (): Record<string, string> => Object.fromEntries(['stops', 'back', 'gear', 'space']
     .map(k => [k, q('[data-sponsor-drop-dialog]')!.querySelector(`[data-sponsor-drop-${k}]`)?.textContent]).filter(([, v]) => v !== undefined));
 
-  it('Sheds FM: TAKE SIGN DOWN in SIT DOWN\'s place, Cancel keeps it, confirm frees the space, Dazza\'s can be courted, and a reload keeps it', () => {
+  it('Buzzer FM: TAKE SIGN DOWN in SIT DOWN\'s place, Cancel keeps it, confirm frees the space, Dazza\'s can be courted, and a reload keeps it', () => {
     install({ snags: 30, unlockAll: true, sponsors: { signed: ['wanderingDimSim', 'bigRegs', 'shedsFm'] } });
     openSponsorsScreen();
     expect(text('[data-sponsors-spaces]')).toBe('Sign spaces: 3 of 3 used, none free.');
@@ -457,8 +457,8 @@ describe('taking a sign down (#1062)', () => {
     expect(sitButton().hidden).toBe(true);
     dropButton().click();
     const dialog = q('[data-sponsor-drop-dialog]')!;
-    expect(dialog.attrs['aria-label']).toBe('Take the Sheds FM sign down?');
-    expect(dialog.textContent.startsWith('Take the Sheds FM sign down?')).toBe(true);
+    expect(dialog.attrs['aria-label']).toBe('Take the Buzzer FM sign down?');
+    expect(dialog.textContent.startsWith('Take the Buzzer FM sign down?')).toBe(true);
     expect(dialogLines()).toEqual({
       stops: 'Their perk stops now. It costs nothing to take it down.',
       back: 'Want them back later? Sit-downs again, from an empty bar.',
@@ -474,8 +474,8 @@ describe('taking a sign down (#1062)', () => {
     expect(q('[data-sponsor-drop-dialog]')).toBeNull();
     expect(getState().clubLoop.sponsors.signed).toEqual(['wanderingDimSim', 'bigRegs']);
     expect(getState().clubLoop.snags).toBe(30);
-    expect(toasts).toEqual([{ text: 'The Sheds FM sign is down. No hard feelings. Mostly. A space is free on the board.', kind: 'info' }]);
-    // The screen shows the board as it is now: a space free, Sheds FM back to an empty bar.
+    expect(toasts).toEqual([{ text: 'The Buzzer FM sign is down. No hard feelings. Mostly. A space is free on the board.', kind: 'info' }]);
+    // The screen shows the board as it is now: a space free, Buzzer FM back to an empty bar.
     expect(text('[data-sponsors-spaces]')).toBe('Sign spaces: 2 of 3 used, 1 free.');
     expect(row('shedsFm').attrs['data-sponsor-state']).toBe('open');
     expect(row('shedsFm').querySelector('[data-sponsor-signed]')).toBeNull();
@@ -600,7 +600,7 @@ describe('the copy around it', () => {
     expect(words).toContain('3 / 5 / 8 sign spaces at levels 1 / 2 / 3');
     expect(words).toContain('One sit-down a week');
     expect(words).toContain('Dazza\'s Discount Utes (open with the board; 2 × 15 Snags; 2% of the match base each match; Chase the Ute costs 6 Protein, not 8)');
-    expect(words).toContain('Sheds FM (run 3 outreach days; 3 × 25 Snags; no cash; Every outreach day brings 30 more supporters)');
+    expect(words).toContain('Buzzer FM (run 3 outreach days; 3 × 25 Snags; no cash; Every outreach day brings 30 more supporters)');
     expect(words).toContain('Big Reg\'s Worm Farm (3,000 supporters; 6 × 50 Snags; 6% of the match base each match; +3 Electrolytes a week)');
     expect(words).toContain('are the usual ones, before any perk');
     // #1014: the two that hand over gear, and that the club keeps it.

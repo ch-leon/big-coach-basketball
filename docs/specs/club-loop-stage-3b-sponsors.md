@@ -62,7 +62,7 @@ and fills one step of the sponsor's bar.
 | Dazza's Discount Utes | Car yard down the road | Open once a Sponsor Board is placed | 2 × 15 Snags | 2% each match | Dazza lends the ute: Chase the Ute costs 6 Electrolytes, not 8 |
 | The Wandering Dim Sim | Food truck | 1,350 supporters (`regulars`) | 3 × 20 Snags | 4% each home game | +2 Snags a week |
 | No-Look Pizza | Pizza shop | Quest: win three league or finals matches | 3 × 20 Snags | 5% each win | A feed after a win: +3 Electrolytes |
-| Sheds FM | Local radio | Quest: run three outreach days | 3 × 25 Snags | No cash | Every outreach day brings 30 more supporters |
+| Buzzer FM | Local radio | Quest: run three outreach days | 3 × 25 Snags | No cash | Every outreach day brings 30 more supporters |
 | Crackin' Backs Physio | Physio clinic | Quest: place a Physio Centre | 4 × 25 Snags | 2% each match | Ice baths cost 4 Electrolytes, not 8. Stage 4 adds Industrial Strapping Tape for the kit bag |
 | Dunks & Duds Sports | Sports store | 1,800 supporters (`gotASong`) | 4 × 30 Snags | 3% each match | A pair of shoes for the kit bag: Sports Store Specials (Stage 4) |
 | Bolts & All Hardware | Hardware store | 2,400 supporters (`awayBus`) | 5 × 40 Snags | 3% each match | Buildings and upgrades cost 10% less |
@@ -129,7 +129,7 @@ a new rate.
 | Quest (id) | For | Counts | Target |
 | --- | --- | --- | ---: |
 | Win three league or finals matches (`winDerby`) | No-Look Pizza | A played league or finals win in the club’s own league | 3 |
-| Get on the radio's good side (`outreachDays`) | Sheds FM | Outreach days run | 3 |
+| Get on the radio's good side (`outreachDays`) | Buzzer FM | Outreach days run | 3 |
 | Show them a treatment table (`physioCentre`) | Crackin' Backs Physio | A Physio Centre placed when a slot settles | 1 |
 
 - **Offered.** A quest is on its sponsor's row from the first time the Sponsors
@@ -242,7 +242,7 @@ Built in [#1019](https://github.com/ch-leon/nrl-sim/issues/1019), in
 
 Approved by Leon on 4 December 2026
 ([#1062](https://github.com/ch-leon/nrl-sim/issues/1062)), after play-testing found
-Sheds FM could hold a level-1 sign space for good (For Leon, item 2). Early-season
+Buzzer FM could hold a level-1 sign space for good (For Leon, item 2). Early-season
 sponsor money did not change.
 
 - **Who.** Any signed sponsor: one with a sign space, one past the last space, and
@@ -300,7 +300,7 @@ Multiply the sit-down price by the number of sit-downs and the tier rate in
 | Dazza's | 10 | 15 | 15 |
 | Dim Sim | 15 | 25 | 30 |
 | Dummy-Half | 15 | 25 | 30 |
-| Sheds FM | 20 | 30 | 40 |
+| Buzzer FM | 20 | 30 | 40 |
 | Crackin' Backs | 25 | 35 | 50 |
 | Dunks & Duds | 30 | 45 | 60 |
 | Bolts & All | 50 | 70 | 100 |
@@ -392,7 +392,7 @@ rules in `src/systems/missions.ts` and `src/systems/missionOffers.ts`;
   Lunch with any other reason. Mick's line names the sponsor: "Bolts & All Hardware
   has booked a table. They want to meet the star, and only the star."
 - **Who goes.** The club's highest-rated fit, unsuspended squad player
-  (`bestPlayerId`: the first of the best nine's order, so ties go to the younger,
+  (`bestPlayerId`: the first of the best five's order, so ties go to the younger,
   then squad order). Everyone else is refused `not-best` ("They asked for the star.
   He isn't it."). If he is away, booked or can't be covered, nobody can go that
   week. If he is injured or suspended he is not fit, and the next best is the one.
@@ -462,7 +462,7 @@ Built in [#1020](https://github.com/ch-leon/nrl-sim/issues/1020), in
   `payingSponsors` (signed, renewed, inside the sign spaces, with a cash rule, in signing
   order). Only a played match of a club loop career that the player's club is in
   gets the field; a trial, a match between two other clubs, a Card Week career and
-  a career without sponsors leave it off. Sheds FM has no cash rule, so it is
+  a career without sponsors leave it off. Buzzer FM has no cash rule, so it is
   never on the list. A kick-off that is retried keeps the list it first recorded.
 - **Result.** `reconcileMatchIncome` writes `receipt.sponsors`: one
   `{ id, amount }` for each sponsor that paid, in the same order, with `amount` the
@@ -547,7 +547,7 @@ stops when its sponsor is past the last sign space and comes back with space:
   `sponsorOutreachSupporters(state)`. `previewOutreach` reads it, so the confirm
   and the saved count do; the preview keeps the sponsor's share as
   `sponsorSupporters`. The day's tile strikes the usual gain through beside the new
-  one and the confirm names Sheds FM. The top is still 3,300. The price, the waits
+  one and the confirm names Buzzer FM. The top is still 3,300. The price, the waits
   and the radio's own quest count are as they were.
 - **Dunks & Duds Sports** has no read: its perk does nothing until Stage 4.
 - A Card Week career, and a career with no sponsor signed, read every figure as
@@ -577,7 +577,7 @@ Six News cards are about a sponsor today (decision 5).
   Stage 2) to 23. The weekly chance of a card is unchanged.
 - The two "sponsor's upset" cards never cost the club a named sponsor. Naming the
   signed sponsor in their text is left for a later copy pass; until then
-  `sponsorJitters` can say "the jersey sponsor" before Big Reg has signed.
+  `sponsorJitters` can say "the singlet sponsor" before Big Reg has signed.
 - The deck has its own dice. Taking cards out changes which News cards a career
   draws from then on. The match dice never move, but a different card can change
   morale, a ban or the cash, and so who takes the field, so a club loop career's
@@ -697,11 +697,11 @@ Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 - The Wandering Dim Sim: "Never parked in the same spot twice. Council's still
   looking."
 - No-Look Pizza: "Gets it out quick. Not always to the right bloke."
-- Sheds FM: "Three listeners and one of them's the coach's mum."
+- Buzzer FM: "Three listeners and one of them's the coach's mum."
 - Crackin' Backs Physio: "You'll walk out. Eventually."
-- Dunks & Duds Sports: "Half the shop's boots. The other half's regret."
+- Dunks & Duds Sports: "Half the shop's shoes. The other half's regret."
 - Bolts & All Hardware: "If they don't stock it, you didn't need it."
-- Big Reg's Worm Farm: "Nobody asked for worms on the jumper. Reg paid anyway."
+- Big Reg's Worm Farm: "Nobody asked for worms on the singlet. Reg paid anyway."
 - Mick, first visit: "Sponsors, coach. You don't ask them for money. You turn up
   with a tray of snags and let them think it was their idea."
 - Signed: "Dazza's sign is up on the hill. He's put the phone number on it twice."
@@ -723,8 +723,8 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
   2 sit-downs" and the next price, or its renewal status and what it has paid this season.
   A signed sponsor past the last sign space reads "Renewed for season N. No sign space: no cash
   and no perk until the board has room". Dunks & Duds' perk read "A pair of
-  boots for the kit bag. They're on their way" (decision 7) until Stage 4's #1014.
-  Its row now reads "Sports Store Specials for the kit bag." with the boots'
+  shoes for the kit bag. They're on their way" (decision 7) until Stage 4's #1014.
+  Its row now reads "Sports Store Specials for the kit bag." with the shoes'
   effect, and Crackin' Backs' row has a second line for its Industrial Strapping
   Tape.
 - **Why not, in plain words.** "Opens at 1,350 supporters: 150 to go"; a count
@@ -756,14 +756,14 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
 - **Taking a sign down** ([#1062](https://github.com/ch-leon/nrl-sim/issues/1062)).
   With a signed sponsor picked (with a space, without one, or with the board gone),
   TAKE SIGN DOWN stands in SIT DOWN's place in the header. Its confirm, "Take the
-  Sheds FM sign down?", says "Their cash and their perk stop now. It costs nothing
-  to take it down." ("Their perk stops now." for Sheds FM), "Want them back later?
+  Buzzer FM sign down?", says "Their cash and their perk stop now. It costs nothing
+  to take it down." ("Their perk stops now." for Buzzer FM), "Want them back later?
   Sit-downs again, from an empty bar.", and, when they hold true, "The Sports
   Store Specials they handed over stays in the kit bag.", "<name> has been waiting
   for a space. Their sign goes up in its place.", "That frees a space on the
   board." or "Their sign had no space on the board, so no space comes free."
   Cancel changes nothing; "Take it down" saves it and the screen shows the board
-  as it now is. News and a toast say "The Sheds FM sign is down. No hard feelings.
+  as it now is. News and a toast say "The Buzzer FM sign is down. No hard feelings.
   Mostly." with " A space is free on the board." or " <name> goes up in its
   place." The season's "paid" line keeps counting what a sponsor paid before its
   sign came down. The lines are in `SIGN_DOWN_COPY` in `src/data/sponsorCopy.ts`.
@@ -783,7 +783,7 @@ Built in [#1023](https://github.com/ch-leon/nrl-sim/issues/1023):
   OFFICE heading) so Save & quit still shows whole; other careers are as before.
 - **Phone.** `scripts/e2e-webkit/screens/sponsors.mjs` (`--sponsors-only`, in the
   screens group) plays the issue's "done when" at 667×375 and 844×390, at normal
-  and large text. Since #1062 it also takes Sheds FM's sign down from a full
+  and large text. Since #1062 it also takes Buzzer FM's sign down from a full
   level-1 board (Cancel first, then confirm), sees the space free, finds Dazza's
   open to a sit-down, and reloads to find the board as it was left.
 
@@ -827,7 +827,7 @@ rules (`matchCashQuote`, `payingSponsors`, `sponsorPayments`, `previewSitDown`,
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | A level-1 Sponsor Board only, 1,200 supporters | 6 | 150 | 90 | 30 | 30 | 5 | 1 | 1,230 | Dazza's Discount Utes (6), No-Look Pizza (21) |
 | Canteen and Sponsor Board at level 1, 1,200 supporters | 10 | 250 | 140 | 90 | 20 | 7 | 3 | 1,290 | Dazza's Discount Utes (4), No-Look Pizza (16) |
-| Fully built, 2,400 supporters | 24 | 640 | 525 | 60 | 55 | 21 | 3 | 2,490 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Crackin' Backs Physio (10), No-Look Pizza (14), Dunks & Duds Sports (18), Sheds FM (23) |
+| Fully built, 2,400 supporters | 24 | 640 | 525 | 60 | 55 | 21 | 3 | 2,490 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Crackin' Backs Physio (10), No-Look Pizza (14), Dunks & Duds Sports (18), Buzzer FM (23) |
 
 A sponsor pays from the first kick-off after it signs, so the first season's cash
 is part of a season's. A level-1 Sponsor Board only:
@@ -863,7 +863,7 @@ Fully built:
 | Dazza's Discount Utes (signed Week 3, paid at 14 matches) | $2,240 | $3,360 | $5,040 |
 | The Wandering Dim Sim (signed Week 6, paid at 6 matches) | $1,920 | $2,880 | $4,320 |
 | No-Look Pizza (signed Week 14, paid at 4 matches) | $1,600 | $2,400 | $3,600 |
-| Sheds FM (signed Week 23, no cash) | $0 | $0 | $0 |
+| Buzzer FM (signed Week 23, no cash) | $0 | $0 | $0 |
 | Crackin' Backs Physio (signed Week 10, paid at 10 matches) | $1,600 | $2,400 | $3,600 |
 | Dunks & Duds Sports (signed Week 18, paid at 5 matches) | $1,200 | $1,800 | $2,700 |
 | **All sponsors** | **$8,560** | **$12,840** | **$19,260** |
@@ -898,7 +898,7 @@ A level-1 Sponsor Board only:
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
 | 1 | 150 | 90 | 30 | 30 | 1 | 1,230 | Dazza's Discount Utes (6), No-Look Pizza (21) | 2 | $2,480 | 1.7% |
-| 2 | 170 (20) | 75 | 90 | 35 | 3 | 1,350 | Sheds FM (19) | 3 | $0 | 0.0% |
+| 2 | 170 (20) | 75 | 90 | 35 | 3 | 1,350 | Buzzer FM (19) | 3 | $0 | 0.0% |
 | 3 | 170 (20) | 0 | 162 | 43 | 5 | 1,500 | None | 3 | $0 | 0.0% |
 
 Canteen and Sponsor Board at level 1:
@@ -906,14 +906,14 @@ Canteen and Sponsor Board at level 1:
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
 | 1 | 250 | 140 | 90 | 20 | 3 | 1,290 | Dazza's Discount Utes (4), No-Look Pizza (16) | 2 | $3,440 | 2.3% |
-| 2 | 296 (40) | 25 | 210 | 81 | 7 | 1,710 | Sheds FM (2) | 3 | $0 | 0.0% |
+| 2 | 296 (40) | 25 | 210 | 81 | 7 | 1,710 | Buzzer FM (2) | 3 | $0 | 0.0% |
 | 3 | 305 (30) | 0 | 240 | 146 | 9 | 1,980 | None | 3 | $0 | 0.0% |
 
 Fully built:
 
 | Season | Snags made (with gifts) | On sit-downs | On outreach | Left over | Outreach days | Supporters at the end | Signed (week) | Sponsors held | All sponsors, Local | Against match income |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| 1 | 640 | 525 | 60 | 55 | 3 | 2,490 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Crackin' Backs Physio (10), No-Look Pizza (14), Dunks & Duds Sports (18), Sheds FM (23) | 6 | $8,560 | 4.3% |
+| 1 | 640 | 525 | 60 | 55 | 3 | 2,490 | Dazza's Discount Utes (3), The Wandering Dim Sim (6), Crackin' Backs Physio (10), No-Look Pizza (14), Dunks & Duds Sports (18), Buzzer FM (23) | 6 | $8,560 | 4.3% |
 | 2 | 600 | 120 | 200 | 335 | 8 | 2,730 | Bolts & All Hardware (5) | 7 | $3,360 | 1.7% |
 | 3 | 618 | 0 | 200 | 753 | 8 | 2,970 | None | 7 | $0 | 0.0% |
 | 4 | 679 (50) | 300 | 220 | 912 | 9 | 3,240 | Big Reg's Worm Farm (7) | 8 | $5,760 | 2.9% |
@@ -946,7 +946,7 @@ Level 3
 ### If every sponsor renews
 
 The following reference figures assume all signs earn from the first kick-off. With a level-1 board (both
-level-1 clubs are the same; Sheds FM holds the third space and pays no cash):
+level-1 clubs are the same; Buzzer FM holds the third space and pays no cash):
 
 | A season pays | Local | Championship | Premier |
 | --- | ---: | ---: | ---: |
@@ -987,7 +987,7 @@ at a ground with no Grandstand. Against it:
 | Each sponsor over a whole season, and all eight | $22,960 / $34,440 / $51,660 | The same | Once all eight are renewed |
 | All eight, against match income | 15% | 11.5% | The club that holds eight has a level-3 Grandstand, so its match income is $200,000 in Local. Without one it is 15.3%. The arithmetic's note said as much |
 | Level-3 board and all eight | 29% | 21.6% | The same Grandstand |
-| The first three at a level-1 board, with the board | About $10,600 (7%): Dazza's, the Dim Sim, the pizza shop | $8,400 (5.6%): Dazza's, the pizza shop, Sheds FM | On outreach alone the club has fewer than 1,350 supporters when it books the last sit-down, and the cheapest open sponsor is the radio, which pays no cash. Real careers signed the arithmetic's three |
+| The first three at a level-1 board, with the board | About $10,600 (7%): Dazza's, the Dim Sim, the pizza shop | $8,400 (5.6%): Dazza's, the pizza shop, Buzzer FM | On outreach alone the club has fewer than 1,350 supporters when it books the last sit-down, and the cheapest open sponsor is the radio, which pays no cash. Real careers signed the arithmetic's three |
 | A new club's first season | "Only part of it" | $2,480 to $3,440 in Local, 1.7–2.3% of match income | Dazza's signs in Week 4 or 6. The pizza shop pays for one or three wins |
 | The fully built club's first season | Not estimated | $8,560 in Local, 4.3% | Six sign in season one, one in season two and one in season four |
 | Snags at a new club with a Canteen and a board | 11 a week, outreach uses about 10 | 250 made, 140 on sit-downs, 90 on outreach, 20 left | Three outreach days add 90 supporters. Stage 2's eight add 240 |
@@ -1024,8 +1024,8 @@ review still leaves three full seasons of sponsor activity. [Regression test](..
 | | 15838 | 3 / 3 / 3 | Dazza's (1, 6), the Dim Sim (1, 16), the pizza shop (1, 23) | 1,560 / 2,010 / 2,940 | 55 / 62 / 323 |
 | Canteen and Sponsor Board at level 1 | 7919 | 3 / 3 / 3 | Dazza's (1, 4), the Dim Sim (1, 18), the pizza shop (1, 21) | 2,040 / 2,400 / 2,520 | 91 / 323 / 684 |
 | | 15838 | 3 / 3 / 3 | Dazza's (1, 4), the pizza shop (1, 12), the Dim Sim (1, 16) | 2,070 / 2,760 / 2,850 | 95 / 360 / 775 |
-| Fully built | 7919 | 5 / 6 / 7 | Dazza's (1, 3), Crackin' Backs (1, 7), the Dim Sim (1, 14), the pizza shop (1, 17), Sheds FM (1, 20), Dunks & Duds (2, 17), Bolts & All (3, 5) | 1,530 / 2,550 / 3,210 | 235 / 724 / 1,049 |
-| | 15838 | 5 / 6 / 8 | Dazza's (1, 3), Crackin' Backs (1, 7), the pizza shop (1, 12), the Dim Sim (1, 17), Sheds FM (1, 18), Dunks & Duds (2, 5), Bolts & All (3, 2), Big Reg (3, 8) | 1,770 / 3,000 / 3,210 | 226 / 693 / 1,127 |
+| Fully built | 7919 | 5 / 6 / 7 | Dazza's (1, 3), Crackin' Backs (1, 7), the Dim Sim (1, 14), the pizza shop (1, 17), Buzzer FM (1, 20), Dunks & Duds (2, 17), Bolts & All (3, 5) | 1,530 / 2,550 / 3,210 | 235 / 724 / 1,049 |
+| | 15838 | 5 / 6 / 8 | Dazza's (1, 3), Crackin' Backs (1, 7), the pizza shop (1, 12), the Dim Sim (1, 17), Buzzer FM (1, 18), Dunks & Duds (2, 5), Bolts & All (3, 2), Big Reg (3, 8) | 1,770 / 3,000 / 3,210 | 226 / 693 / 1,127 |
 
 - **Three sponsors: season one**, in Weeks 16 to 23, at every club. They are
   Dazza's, the Dim Sim and the pizza shop, the arithmetic's three: a real club
@@ -1047,7 +1047,7 @@ The updated season tables highlight these decisions.
    build list, so the nightly persona soak never signs a sponsor; the careers above
    were handed their buildings. Adding a board to a build list would move the
    Classic persona baselines, so it was left.
-2. **Sheds FM can take a level-1 sign space for good.** It pays no cash, sponsors
+2. **Buzzer FM can take a level-1 sign space for good.** It pays no cash, sponsors
    stay signed, and a level-1 board holds three. A coach who signs it third (the
    scripted clubs do) shuts the Dim Sim out until a level-2 board: $5,040 a season
    in Local, not $7,280. Answered by
@@ -1092,14 +1092,14 @@ Built in [#1025](https://github.com/ch-leon/nrl-sim/issues/1025):
 
 - Missions themselves (Stage 3a). The Long Lunch is specified here and was built by
   [#1002](https://github.com/ch-leon/nrl-sim/issues/1002), after #1019.
-- Gear (Stage 4, `club-loop-stage-4.md`). Stage 3b only names the hook on Studs &
+- Gear (Stage 4, `club-loop-stage-4.md`). Stage 3b only names the hook on Dunks &
   Duds Sports. Stage 4's [#1014](https://github.com/ch-leon/nrl-sim/issues/1014),
   now built, has Dunks & Duds hand over Sports Store Specials when it signs, and
   Crackin' Backs Physio hand over Industrial Strapping Tape on top of its
   ice-bath perk; the items and their rules belong to Stage 4. Stage 3b kept "injuries
   heal faster" off the physio so it would not stack with the Physio Centre and the
   Medical Bay. Whether Stage 4's strapping tape should is Stage 4's call. Stage 4's
-  boot deal also pays cash outside the season table here.
+  shoe deal also pays cash outside the season table here.
 - Losing a sponsor and sponsors that change with the league.
 - Any change to the Sponsor Board's own cash, or to `matchCashQuote`.
 - New art for signs on the board or the hill. [#824](https://github.com/ch-leon/nrl-sim/issues/824) owns the ground's look.

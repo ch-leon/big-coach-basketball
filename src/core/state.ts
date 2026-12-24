@@ -153,7 +153,7 @@ export interface GearState {
   owned: OwnedGear[];
   /** Each worn item and its wearer. Every key is owned; no player wears two. */
   worn: Partial<Record<GearId, WornGear>>;
-  /** How many times White Boots has paid in `season`. A count from an earlier season reads as none. */
+  /** How many times the Bright White Shoes have paid in `season`. A count from an earlier season reads as none. */
   season: { season: number; whiteBootsPaid: number };
 }
 
@@ -234,7 +234,7 @@ export function openMissions(): MissionsState {
   return { offers: [], lastOffered: {}, out: null, log: [] };
 }
 
-/** An empty kit bag: nothing owned, nothing worn and White Boots unpaid this season. */
+/** An empty kit bag: nothing owned, nothing worn and the Bright White Shoes unpaid this season. */
 export function openGear(season: number): GearState {
   return { owned: [], worn: {}, season: { season, whiteBootsPaid: 0 } };
 }

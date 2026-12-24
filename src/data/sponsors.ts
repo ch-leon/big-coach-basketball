@@ -34,7 +34,7 @@ export type SponsorPerk =
   | { kind: 'winElectrolytes'; amount: number }
   | { kind: 'outreachSupporters'; amount: number }
   | { kind: 'buildDiscount'; percent: number }
-  /** The store's perk is its boots: the item is the sponsor's `gear` (Stage 4, #1014). */
+  /** The store's perk is its shoes: the item is the sponsor's `gear` (Stage 4, #1014). */
   | { kind: 'boots' };
 
 export interface SponsorDef {
@@ -60,7 +60,7 @@ export const SPONSORS: Readonly<Record<SponsorId, SponsorDef>> = {
     sitDowns: 3, price: 20, pay: { percent: 4, when: 'home' }, perk: { kind: 'weekly', currency: 'snags', amount: 2 } },
   noLookPizza: { id: 'noLookPizza', name: 'No-Look Pizza', what: 'Pizza shop', unlock: { kind: 'quest', quest: 'winDerby' },
     sitDowns: 3, price: 20, pay: { percent: 5, when: 'win' }, perk: { kind: 'winElectrolytes', amount: 3 } },
-  shedsFm: { id: 'shedsFm', name: 'Sheds FM', what: 'Local radio', unlock: { kind: 'quest', quest: 'outreachDays' },
+  shedsFm: { id: 'shedsFm', name: 'Buzzer FM', what: 'Local radio', unlock: { kind: 'quest', quest: 'outreachDays' },
     sitDowns: 3, price: 25, pay: null, perk: { kind: 'outreachSupporters', amount: 30 } },
   crackinBacks: { id: 'crackinBacks', name: 'Crackin\' Backs Physio', what: 'Physio clinic', unlock: { kind: 'quest', quest: 'physioCentre' },
     sitDowns: 4, price: 25, pay: { percent: 2, when: 'match' }, perk: { kind: 'drillPrice', drill: 'iceBaths', electrolytes: 4 }, gear: 'strappingTape' },
@@ -97,7 +97,7 @@ export function sponsorQuestFull(id: SponsorQuestId): number {
 
 /** What each sponsor's board says beside the court: short, in the arena's pixel capitals. */
 export const COURTSIDE_SIGNS: Readonly<Record<SponsorId, string>> = {
-  dazzasUtes: 'DAZZA\'S UTES', wanderingDimSim: 'DIM SIMS', noLookPizza: 'NO-LOOK PIZZA', shedsFm: 'SHEDS FM',
+  dazzasUtes: 'DAZZA\'S UTES', wanderingDimSim: 'DIM SIMS', noLookPizza: 'NO-LOOK PIZZA', shedsFm: 'BUZZER FM',
   crackinBacks: 'CRACKIN\' BACKS', dunksAndDuds: 'DUNKS N DUDS', boltsAndAll: 'BOLTS N ALL', bigRegs: 'BIG REG\'S',
 };
 
