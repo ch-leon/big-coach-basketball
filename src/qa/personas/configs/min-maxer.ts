@@ -1,6 +1,6 @@
 import type { PersonaConfig } from '../types';
 export default {
-  id: 'min-maxer', label: 'Min-maxer', goals: ['Win', 'Grow the best nine', 'Keep spending reserves'],
+  id: 'min-maxer', label: 'Min-maxer', goals: ['Win', 'Grow the best five', 'Keep spending reserves'],
   difficulties: ['easy', 'normal', 'hard'], mistakeRate: 0.03,
   events: 'value', training: 'weakest',
   // Nothing charges a club by the week, so the reserves cover a bad event card, not a wage bill (#1769).

@@ -6,11 +6,10 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { elapsedInterval } from '../../src/core/season';
 import { advanceInProgress, advanceUntil, type AdvanceRun } from '../../src/core/advance';
-import { activateStructuralCalendar, __blockCalendarResults, calendarGoldenPoint, calendarKnockout, finaliseCalendarFixture, fixtureBridge, currentCalendarFixtures, hasStructuralCalendar } from '../../src/systems/competitionCalendar';
+import { activateStructuralCalendar, __blockCalendarResults, finaliseCalendarFixture, fixtureBridge, currentCalendarFixtures, hasStructuralCalendar } from '../../src/systems/competitionCalendar';
 import { createCompetitionInstance, competitionFixtureId, type CompetitionDefinition } from '../../src/data/competition';
 import { cupDefinition } from '../fixtures/competition';
-import { initLeague, registerFixturesSystem, applyResult, cheapSimScore, simulateRivalRound } from '../../src/systems/fixtures';
-import { makeRng } from '../../src/utils/rng';
+import { initLeague, registerFixturesSystem, applyResult } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem, resumePlayerMatch } from '../../src/systems/matchday';
 import { registerTrainingSystem } from '../../src/systems/training';
 import { registerEconomySystem } from '../../src/systems/economy';
@@ -36,7 +35,6 @@ function prototype(slots = 3, seed = 42): GameState {
   createNewGame('Calendar test', seed);
   initLeague(getState());
   const state = getState();
-  state.weather = 'clear'; // Match reload starts from the same explicit forecast.
   const clubs = [state.clubId, state.league.clubs.find(c => c.id !== state.clubId)!.id];
   const leagueDef: CompetitionDefinition = { ...cupDefinition(), id: 'league', name: 'Local league',
     slotCount: slots, format: { kind: 'league', finalsSize: 0 }, minEntrants: 2, maxEntrants: 2,
@@ -118,7 +116,7 @@ describe('structural calendar activation and boundaries', () => {
 
   it.each(['rules','eligibility'] as const)('refuses unsupported %s in imported, loaded or directly set active snapshots', changed => {
     const active=activate();
-    if(changed==='rules') active.competitions!.instances[0]!.definition.matchRules.tryPoints=8;
+    if(changed==='rules') active.competitions!.instances[0]!.definition.matchRules.quarterSeconds=8;
     else active.competitions!.instances[0]!.definition.eligibility={kind:'youth',maxAge:21,minRegistered:7,minStarters:5,minBench:2,minOnField:5};
     const text=JSON.stringify(active); expect(importSave(text).ok).toBe(true); // Pure metadata remains valid.
     expect(installImportedSave(text,1).ok).toBe(false); expect(bytes.has(DEV_TEST_PREFIX+slotKey(1))).toBe(false);
@@ -150,63 +148,6 @@ describe('one interval and one canonical fixture finalisation', () => {
     expect(getState().competitions!.calendar).toMatchObject({ status: 'awaiting-next-season', elapsedIntervals: 3 });
     const stopped = JSON.stringify(getState()); advanceWeeks(4); expect(JSON.stringify(getState())).toBe(stopped);
   }, 30_000);
-
-  it('plays golden point in a league round and a knockout, but flags only the knockout (N9.4)', () => {
-    activate(); systems();
-    advanceWeek(); const league = starts[0]!;
-    expect(league.live).toMatchObject({ goldenPoint: true }); expect(league.live.knockout).toBeUndefined();
-    // The same test as the rival jobs: an exhibition (a trial) plays none and is no knockout.
-    const trial = structuredClone(getState()); trial.competitions!.instances[0]!.definition.stages[0]!.kind = 'exhibition';
-    expect(calendarGoldenPoint(getState(), league.fixture)).toBe(true); expect(calendarKnockout(getState(), league.fixture)).toBe(false);
-    expect(calendarGoldenPoint(trial, league.fixture)).toBe(false); expect(calendarKnockout(trial, league.fixture)).toBe(false);
-    finish(league); advanceWeek(); const cup = starts[1]!;
-    expect(cup.live).toMatchObject({ goldenPoint: true, knockout: true });
-    finish(cup);
-  });
-
-  it('the cheap sim plays golden point in a league round, not a trial or a knockout (N9.4)', () => {
-    createNewGame('Calendar test', 42); initLeague(getState());
-    const state = getState(); state.weather = 'clear';
-    const rivals = state.league.clubs.filter(c => c.id !== state.clubId).map(c => c.id);
-    const clubs = [state.clubId, ...rivals.slice(0, 3)];
-    const leagueDef: CompetitionDefinition = { ...cupDefinition(), id: 'league', name: 'Local league', slotCount: 3,
-      format: { kind: 'league', finalsSize: 0 }, minEntrants: 4, maxEntrants: 4,
-      stages: [{ id: 'regular', name: 'League', kind: 'league', rounds: 1 }], rewards: [],
-      standings: { win: 2, draw: 1, loss: 0, tieBreakers: ['points-difference', 'points-for', 'head-to-head-points', 'frozen-order'] } };
-    const league = createCompetitionInstance(leagueDef, 1, 0, clubs);
-    league.status = 'scheduled'; league.stageId = 'regular';
-    league.fixtures = [[0, 1], [2, 3]].map(([h, a], index) => ({ id: competitionFixtureId(league.id, index), competitionId: league.id,
-      stageId: 'regular', round: 1, slot: 1, homeId: clubs[h!]!, awayId: clubs[a!]!, neutral: false, status: 'scheduled' as const }));
-    const otherDef = (kind: 'exhibition' | 'knockout', id: string): CompetitionDefinition => ({ ...cupDefinition(), id, name: id, slotCount: 3,
-      format: { kind }, minEntrants: 2, maxEntrants: 2, stages: [{ id, name: id, kind, rounds: 1 }], rewards: [] });
-    const other = (kind: 'exhibition' | 'knockout') => {
-      const instance = createCompetitionInstance(otherDef(kind, kind), 1, 0, [clubs[2]!, clubs[3]!]);
-      instance.status = 'scheduled'; instance.stageId = kind;
-      instance.fixtures = [{ id: competitionFixtureId(instance.id, 0), competitionId: instance.id, stageId: kind, round: 1,
-        slot: 1, homeId: clubs[2]!, awayId: clubs[3]!, neutral: kind === 'knockout', status: 'scheduled' }];
-      return instance;
-    };
-    const rival = (s: GameState, id: string) => s.league.clubs.find(c => c.id === id)!;
-    let levelled = 0, trialLevel = 0;
-    // One calendar each: the rivals meet in slot 1 in a league round, a trial or a knockout.
-    for (const [instance, golden] of [[league, true], [other('exhibition'), false], [other('knockout'), false]] as const) {
-      const dormant = { ...state, competitions: { schemaVersion: 1 as const, instances: [structuredClone(instance)] } };
-      setState(dormant);
-      const at = activateStructuralCalendar(dormant, [1, 2, 3].map(id => ({ id, kind: 'competition' as const })));
-      for (let seed = 0; seed < 300; seed++) {
-        const next = simulateRivalRound(at, makeRng(seed));
-        const fixture = next.competitions!.instances[0]!.fixtures.find(f => f.homeId === clubs[2])!;
-        const score = { homeScore: fixture.result!.homeScore, awayScore: fixture.result!.awayScore };
-        expect(score).toEqual(cheapSimScore(rival(at, clubs[2]!), rival(at, clubs[3]!), makeRng(seed), golden));
-        const plain = cheapSimScore(rival(at, clubs[2]!), rival(at, clubs[3]!), makeRng(seed));
-        if (golden && plain.homeScore === plain.awayScore && score.homeScore !== score.awayScore) levelled++;
-        if (!golden) expect(score).toEqual(plain);
-        if (instance.stageId === 'exhibition' && score.homeScore === score.awayScore) trialLevel++;
-      }
-    }
-    expect(levelled).toBeGreaterThan(0);
-    expect(trialLevel).toBeGreaterThan(0);
-  });
 
   it('headless advance and watching commit the same fixtures and player progression', () => {
     activate(); systems(); advanceWeek(); finish(); const watched = structuredClone(getState());
@@ -293,7 +234,7 @@ describe('one interval and one canonical fixture finalisation', () => {
   it('the real report subscriber cannot persist echoed/foreign POTM awards and matches headless awards', () => {
     const strong=():GameState=>{
       const state=prototype(3, 43); // Home wins the award on revision 37.
-      state.squad=state.squad.map(p=>({...p,stats:{speed:95,strength:95,stamina:95,handling:95,kicking:95,hoopsIQ:95},ceilings:{speed:100,strength:100,stamina:100,handling:100,kicking:100,hoopsIQ:100},injuryRisk:0}));
+      state.squad=state.squad.map(p=>({...p,stats:{speed:95,strength:95,stamina:95,handling:95,shooting:95,hoopsIQ:95},ceilings:{speed:100,strength:100,stamina:100,handling:100,shooting:100,hoopsIQ:100},injuryRisk:0}));
       return state;
     };
     stubDocument(); activate(strong()); const off=initMatchReport(); systems(); advanceWeek();

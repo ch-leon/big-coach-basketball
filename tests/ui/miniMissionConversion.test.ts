@@ -5,10 +5,6 @@ import { getState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { plantPending } from '../../src/systems/events';
 import { trainedSquad } from '../../src/systems/training';
-import { resolveLineup } from '../../src/systems/lineup';
-import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
-import { openNextMatch } from '../../src/ui/screens/fixtures';
-import { openRivalSquad } from '../../src/ui/screens/rivalSquad';
 import { renewedAgreement } from '../../src/systems/cap';
 import { advanceUntilAsked, askBeforeAdvance, decisionViews, openDecisions } from '../../src/ui/decisions';
 import { closeModal, closeScreen } from '../../src/ui/dom';
@@ -161,22 +157,6 @@ it('records the first start against his previous club in the mission and player 
   q('[data-player-tab="record"]')!.click();
   expect(q('[data-player-panel="record"]')!.words()).toMatch(/First League start.*Brollys.*Week 14/);
   expect(q('[data-player-prop-gain]')!.words()).toMatch(/Prop 38 → 44.*\+4 Strength.*\+4 Stamina/);
-});
-
-it('uses the kickoff roster in the fixture and rival squad comparisons', async () => {
-  await draw();
-  accept();
-  start(hunterId(),'C');
-  const s = getState();
-  const roster = playerMatchSheet(s,resolveLineup(s.lineup,s.squad),new Set()).roster!;
-  const read = vi.spyOn(reads,'matchupRead');
-  try {
-    openNextMatch();
-    expect.soft(read.mock.calls[0]?.[0]).toEqual(roster);
-    read.mockClear();
-    openRivalSquad(s.league.clubs.find(c => c.id === 'rival-brollys')!);
-    expect(read.mock.calls[0]?.[0]).toEqual(roster);
-  } finally { read.mockRestore(); }
 });
 
 it('offers Settings before automatic spending on a bye and approves only this week once', async () => {

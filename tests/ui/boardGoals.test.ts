@@ -1,20 +1,6 @@
 // tests/ui/boardGoals.test.ts — "The board wants" (#1379, club-dock.md rule 3): every objective
-// the board chip draws from, in the state boardChip reads, its detail on a tap; patience, Card
-// Week strikes and the Roguelite academy goal; and the Staff & Board tile's status line.
+// the board chip draws from, in the state boardChip reads, its detail on a tap; patience; and the Staff & Board tile's status line.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const academy = vi.hoisted(() => ({ pinned: false }));
-vi.mock('../../src/core/rogueliteProfile', async (load) => ({
-  ...(await load<typeof import('../../src/core/rogueliteProfile')>()),
-  academyGoalPinned: () => academy.pinned,
-}));
-vi.mock('../../src/systems/academyClub', async (load) => ({
-  ...(await load<typeof import('../../src/systems/academyClub')>()),
-  academyProgress: (state: { roguelite?: unknown }) => state.roguelite ? {
-    status: 'tracking' as const, position: 3, fieldSize: 10, finalsCut: 4, finalsQualified: undefined,
-    juniors: [{ id: 'j1', name: 'Kai Junior', starts: 6 }, { id: 'j2', name: 'Ari Young', starts: 2 }],
-  } : null,
-}));
 
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { getState, setState, type GameState, type Objective } from '../../src/core/state';
@@ -50,7 +36,7 @@ const block = (s: GameState, home: 'ladder' | 'staff' = 'ladder', runway: number
 
 describe('The board wants (#1379)', () => {
   beforeEach(() => {
-    stubDocument(); bus.clear(); academy.pinned = false;
+    stubDocument(); bus.clear();
     createNewGame('Goals FC', 1);
     setState({ league: initLeague(getState()) });
   });
@@ -102,19 +88,6 @@ describe('The board wants (#1379)', () => {
     again.querySelector('[aria-expanded]')!.click();
     expect(again.querySelector('[data-board-goal-more]')!.hidden).toBe(true);
     expect(block(s).querySelector('[data-board-goal-more]')!.hidden).toBe(true);
-  });
-
-  it('puts the academy goal under the board\'s goals only in Roguelite', () => {
-    academy.pinned = true;
-    const s = { ...getState(), objectives: [finals(8)] };
-    expect(block(s).querySelector('[data-academy-progress]')).toBeNull();
-    const node = block({ ...s, roguelite: { startingClub: 'local' } as unknown as NonNullable<GameState['roguelite']> });
-    const goal = node.querySelector('[data-academy-progress]')!;
-    expect(goal.textContent).toMatch(/Academy Club goal.*3rd of 10 · Top 4 qualify.*1\/2 juniors at 6 starts.*Kai Junior · 6\/6 starts/s);
-    const order = node.children.map((c) => c.className);
-    expect(order.indexOf('nrl-board-academy')).toBeGreaterThan(order.indexOf('nrl-board-goals'));
-    academy.pinned = false;
-    expect(block({ ...s, roguelite: { startingClub: 'local' } as unknown as NonNullable<GameState['roguelite']> }).querySelector('[data-academy-progress]')).toBeNull();
   });
 
   it('shows nothing once sacked, and a note before the board has set goals', () => {

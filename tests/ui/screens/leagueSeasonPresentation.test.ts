@@ -15,7 +15,7 @@ import { nextMatchPreview, seasonClubResults } from '../../../src/systems/league
 import { ladderStanding, objectiveLine, objectiveRisk } from '../../../src/systems/board';
 import { seasonWeekLabel } from '../../../src/core/season';
 import { nextMatchChip, playWeekSub, createHud, advanceFromClub } from '../../../src/ui/hud';
-import { forecastFor, myFixtureRows, openFixturesScreen, ladderHeading } from '../../../src/ui/screens/fixtures';
+import { myFixtureRows, openFixturesScreen, ladderHeading } from '../../../src/ui/screens/fixtures';
 import * as time from '../../../src/core/time';
 import * as matchday from '../../../src/systems/matchday';
 import { closeScreen, closeModal } from '../../../src/ui/dom';
@@ -27,7 +27,6 @@ function state(complete = false) {
   s.competitions.leagueCareer = { ...progress(), phase: 'active' };
   s.league.clubs = s.competitions.instances.flatMap(i => i.entrantIds).map(id =>
     ({ id, name: `${id} Club`, colors: ['#000000', '#ffffff'] as [string, string], strength: 44 }));
-  s.weather = 'rain';
   s.league.fixtures = [{ round: 1, homeId: 'player', awayId: 'wrong' }];
   s.league.ladder = [];
   return s;
@@ -41,13 +40,12 @@ beforeEach(() => {
 afterEach(() => { __setStorage(null); closeScreen(); closeModal(); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('League career presentation', () => {
-  it('previews the saved scheduled fixture and only forecasts its actual week', () => {
+  it('previews the saved scheduled fixture', () => {
     const s = state(); s.week = 2;
     const p = nextMatchPreview(s)!;
     expect(p.slot).toBe(3); expect(p.label).toBe('Week 3 · League · round 1');
     expect(p.opponent.id).not.toBe('wrong');
-    expect(forecastFor(s)).toBeUndefined();
-    s.week = 3; expect(forecastFor(s)).toBe(s.weather);
+    s.week = 3;
     expect(nextMatchChip(s)?.label).toContain('Week 3');
     s.week = 2; expect(playWeekSub(s)).toContain('Week 3');
   });
@@ -147,7 +145,7 @@ describe('League choice HUD routing', () => {
 });
 
 
-function admittedCareer(region: 'au' = 'au') {
+function admittedCareer() {
   setCareerNamespace(DEV_TEST_PREFIX);
   createNewGame('Real League', 573);
   const profile = AU_CAREER_PROFILE;
@@ -195,8 +193,8 @@ describe('admitted League cancellations', () => {
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)?.res).toBe('Cancelled');
   }, 30_000);
 
-  it.each(['au'] as const)('keeps an admitted undated pending %s fixture out of current activity', async region => {
-    loadState(admittedCareer(region)); registerAllSystems();
+  it('keeps an admitted undated pending fixture out of current activity', async () => {
+    loadState(admittedCareer()); registerAllSystems();
     time.withFastForward(() => { for (let i = 0; i < 4; i++) time.advanceWeek(); });
     const s = structuredClone(getState()); expect(s.week).toBe(5);
     const f = leagueSeasonView(s)!.next!.fixture;
@@ -213,8 +211,8 @@ describe('admitted League cancellations', () => {
     expect(screen.words()).toContain('Pending');
   }, 30_000);
 
-  it.each(['au'] as const)('marks All games current only for actual %s activity and labels pending rows', async region => {
-    loadState(admittedCareer(region)); registerAllSystems();
+  it('marks All games current only for actual activity and labels pending rows', async () => {
+    loadState(admittedCareer()); registerAllSystems();
     time.withFastForward(() => { for (let i = 0; i < 4; i++) time.advanceWeek(); });
     const s = structuredClone(getState()); expect(s.week).toBe(5);
     const own = leagueSeasonView(s)!.instance;

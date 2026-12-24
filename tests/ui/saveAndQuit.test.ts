@@ -108,7 +108,7 @@ describe('Save & quit from the game menu', () => {
     quit();
 
     expect(reload).not.toHaveBeenCalled();
-    expect(getState().settings.teamLetters).toBe(true);
+    expect(getState().settings.weekSummary).toBe(true);
     expect(bytes.get(key)).toBe(initial);
     expect(find('[role="alertdialog"]')?.getAttribute('aria-label')).toBe('Couldn’t save & quit');
     expect(find('[data-confirm="yes"]')?.textContent).toBe('Retry save & quit');
@@ -119,12 +119,12 @@ describe('Save & quit from the game menu', () => {
 
     expect(dialogOpen()).toBe(false);
     expect(reload).toHaveBeenCalledOnce();
-    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { teamLetters: true } } });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { weekSummary: true } } });
   });
 
   it('retries a silently dropped direct save after storage recovers', () => {
     const checkpoint = bytes.get(key);
-    setState({ settings: { ...getState().settings, teamLetters: true } });
+    setState({ settings: { ...getState().settings, weekSummary: true } });
     ignoreWrite = true;
     const saved = saveIfChanged(getState());
     expect(bytes.get(key)).toBe(checkpoint);
@@ -136,7 +136,7 @@ describe('Save & quit from the game menu', () => {
     retry();
 
     expect(reload).toHaveBeenCalledOnce();
-    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { teamLetters: true } } });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { weekSummary: true } } });
     expect(saved).toBe(false);
   });
 
@@ -156,9 +156,9 @@ describe('Save & quit from the game menu', () => {
 
   it('writes a changed career before quitting and preserves its parked match', () => {
     bytes.set(matchKey, 'parked match');
-    setState({ settings: { ...getState().settings, teamLetters: true } });
+    setState({ settings: { ...getState().settings, weekSummary: true } });
     reload.mockImplementation(() => {
-      expect(JSON.parse(bytes.get(key)!).settings.teamLetters).toBe(true);
+      expect(JSON.parse(bytes.get(key)!).settings.weekSummary).toBe(true);
       expect(bytes.get(matchKey)).toBe('parked match');
     });
 
@@ -262,7 +262,7 @@ describe('Save & quit from the game menu', () => {
     const retire = vi.fn(() => {
       expect(JSON.parse(bytes.get(key)!).money).toBe(111);
       bytes.delete(matchKey);
-      setState({ settings: { ...getState().settings, teamLetters: true } });
+      setState({ settings: { ...getState().settings, weekSummary: true } });
     });
     refuseWrite = true;
     expect(saveSettledLeagueMatch(settled, { source, slot: 1, namespace: null }, retire)).toBe(false);
@@ -280,7 +280,7 @@ describe('Save & quit from the game menu', () => {
     expect(retire).toHaveBeenCalledOnce();
     expect(bytes.has(matchKey)).toBe(false);
     expect(reload).toHaveBeenCalledOnce();
-    expect(loadCareer()).toMatchObject({ status: 'ok', state: { money: 111, settings: { teamLetters: true } } });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { money: 111, settings: { weekSummary: true } } });
   });
 
   it('keeps a later edit open when only the match settlement can be saved', () => {

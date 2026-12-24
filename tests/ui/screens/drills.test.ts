@@ -378,6 +378,7 @@ describe('Build and the facility card in the club loop', () => {
     closeScreen();
 
     openFacilityPopup(getState().facilities[0]!);
+    const [now, next] = body().querySelectorAll('.nrl-facility-stats');
     expect(amount(now!, 'electrolytes')).toBe('4');
     expect(amount(next!, 'electrolytes')).toBe('5');
     expect(now!.words()).toMatch(/Unlocks Chase the Ute \(Speed\) and Hot Potato \(Handling\)/);
@@ -438,7 +439,7 @@ describe('Drill playback', () => {
   }
 
   it.each([
-    'milkCrateMaxOut', 'stairwellOfRegret', 'pauseItThereGaz', 'puntItPastTheBins', 'iceBaths',
+    'milkCrateMaxOut', 'stairwellOfRegret', 'pauseItThereGaz', 'shootPastTheBins', 'iceBaths',
   ] as const satisfies readonly DrillId[])('runs %s in one tap with the selected squad and skips to their gains', id => {
     vi.useFakeTimers();
     install({ electrolytes: 24, smarts: 24 }, {

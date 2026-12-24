@@ -3,14 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hexToInt, PixelBuffer } from '../../src/art/pixel';
 import { setTitlePlayerArt } from '../../src/art/titleTeam';
 import { kitFromColors } from '../../src/art/match/kit';
-import { paintTitleGround, TITLE_H, TITLE_PX, TITLE_W } from '../../src/art/match/titleGround';
-import { titlePlayer } from '../../src/labs/art/trial/titlePlayer';
 import { DEFAULT_PLAYER_COLORS } from '../../src/config';
 import { CAPTAIN_ID } from '../../src/content/career/playerCatalogue';
 import { writeSlot } from '../../src/core/save';
 import { PLAYER_ID } from '../../src/systems/fixtures';
-import { clearFixtureArt, titleGround } from '../../src/scenes/matchArtAhead';
-import { fieldOffsetX } from '../../src/scenes/matchField';
 import { mountTitleScene, titleClub } from '../../src/scenes/titleScene';
 import { setTitleArt, type TitleScene } from '../../src/ui/titleArt';
 import { showTitleFlow } from '../../src/ui/title';
@@ -19,7 +15,6 @@ import { leagueSlotState } from '../helpers/leagueSlot';
 import { StubNode, stubDocument } from '../ui/stubDom';
 
 const g = globalThis as { Worker?: unknown; window?: unknown };
-const club = (colors: [string, string]) => ({ home: kitFromColors(colors, PLAYER_ID), away: kitFromColors(['#c0392b', '#ffffff'], 'visitors') });
 
 describe('the club on the title', () => {
   it('is the opening captain in the default colours before there is a career', () => {
@@ -41,41 +36,6 @@ describe('the club on the title', () => {
     expect(team).toHaveLength(7);
     expect(team.every((p) => state.squad.some((q) => q.id === p.id))).toBe(true);
     expect(new Set(team.map((p) => p.id)).size).toBe(7);
-  });
-
-  it('draws each stance as a different still', () => {
-    const { home, team } = titleClub();
-    const stills = (['ball', 'folded', 'hips', 'stand'] as const).map((s) => titlePlayer(team[3]!, home, s));
-    expect(stills.every((b) => b.opaqueCount() > 1000)).toBe(true);
-    expect(new Set(stills.map((b) => Buffer.from(b.data).toString('base64'))).size).toBe(4);
-  });
-});
-
-describe('the ground on the title', () => {
-  afterEach(() => { delete g.Worker; delete g.window; clearFixtureArt(); });
-
-  it('covers the whole still, the same each time, and follows the club’s colours', () => {
-    const a = paintTitleGround(fieldOffsetX(), club(['#2e6fd8', '#ffffff']));
-    expect([a.w, a.h]).toEqual([TITLE_W * TITLE_PX, TITLE_H * TITLE_PX]);
-    expect(a.opaqueCount()).toBe(TITLE_W * TITLE_H * TITLE_PX ** 2);
-    expect(Buffer.compare(Buffer.from(a.data), Buffer.from(paintTitleGround(fieldOffsetX(), club(['#2e6fd8', '#ffffff'])).data))).toBe(0);
-    expect(Buffer.compare(Buffer.from(a.data), Buffer.from(paintTitleGround(fieldOffsetX(), club(['#e67e22', '#1a1a2e'])).data))).not.toBe(0);
-  }, 30_000);
-
-  it('is never painted on the title’s own thread: no worker, a failed one or an unwanted still gives nothing', async () => {
-    const kits = club(['#2e6fd8', '#ffffff']);
-    expect(await titleGround(kits, () => true)).toBeNull();
-    let posted = 0;
-    g.window ??= {};
-    g.Worker = class {
-      onerror: (() => void) | null = null;
-      postMessage(): void { posted++; setTimeout(() => this.onerror?.(), 0); }
-      terminate(): void {}
-    };
-    expect(await titleGround(kits, () => false)).toBeNull();
-    expect(posted).toBe(0);
-    expect(await titleGround(kits, () => true)).toBeNull();
-    expect(posted).toBe(1);
   });
 });
 
@@ -113,7 +73,7 @@ describe('the picture going up', () => {
       terminate(): void {}
     };
   });
-  afterEach(() => { setTitlePlayerArt(); delete g.Worker; delete g.window; clearFixtureArt(); vi.unstubAllGlobals(); });
+  afterEach(() => { setTitlePlayerArt(); delete g.Worker; delete g.window; vi.unstubAllGlobals(); });
 
   it('shows once the ground and all seven players are done, both in one go', async () => {
     const { scene, node } = mount();

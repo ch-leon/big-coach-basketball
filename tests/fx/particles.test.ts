@@ -7,13 +7,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   MAX_LIVE_PARTICLES,
-  MATCH_CAPS,
   GROUNDS_CAPS,
   totalCaps,
-  fieldToWorld,
   facilityToWorld,
-  matchEffectFor,
-  playSparkCount,
 } from '../../src/fx/particleMath';
 import { TILE_W, TILE_H } from '../../src/config';
 

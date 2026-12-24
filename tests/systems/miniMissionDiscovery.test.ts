@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { applyTuning } from '../../src/match/league/tuning';
 import { advanceUntil } from '../../src/core/advance';
 import { migrateState } from '../../src/core/save';
 import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import type { MiniMissionTerms } from '../../src/data/miniMissions';
 import { awardReplayCeilings } from '../../src/systems/assignmentTraining';
-import { captureChallengeAction, confirmChallengeAction } from '../../src/systems/individualChallengeCommit';
-import { challengeEntryPreview, currentIndividualChallenge } from '../../src/systems/individualChallenges';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { signingFee } from '../../src/systems/freeagency';
 import { chooseEvent } from '../../src/systems/events';
@@ -141,8 +138,8 @@ describe('Give me three games (#1358)', () => {
 
 describe('hidden talent profiles', () => {
   it('keeps gains on the three shown bars for each role, without rounding or clamping', async () => {
-    const stats = {speed:30,handling:30,hoopsIQ:30.5,stamina:30,kicking:30,strength:30};
-    const ceilings = {speed:60,handling:60,hoopsIQ:60,stamina:60,kicking:60,strength:60};
+    const stats = {speed:30,handling:30,hoopsIQ:30.5,stamina:30,shooting:30,strength:30};
+    const ceilings = {speed:60,handling:60,hoopsIQ:60,stamina:60,shooting:60,strength:60};
     for (const [position,a,b,c] of [['PF','hoopsIQ','stamina','strength'],['SG','shooting','hoopsIQ','handling'],
       ['SF','speed','handling','strength'],['PG','handling','hoopsIQ','stamina']] as const) {
       const player = {stats, ceilings, position};

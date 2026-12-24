@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportRecoverySaves, exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
@@ -11,7 +10,7 @@ import { validMiniMissions } from '../../src/systems/miniMissions/validation';
 import { curfewDecision } from '../../src/systems/miniMissions/curfew';
 import { cardById } from '../../src/data/events';
 import { releasedState, signPlayer } from '../../src/systems/freeagency';
-import { asOldSave, registerAllSystems } from '../../src/qa/soak';
+import { registerAllSystems } from '../../src/qa/soak';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -74,7 +73,7 @@ function lesson(s: GameState, week: number): MiniMissionTerms {
   const eventId = `veteranMentor-s${s.season}w${week}`;
   return { ruleVersion: 1, kind: 'veteranMentor', clubId: s.clubId, season: s.season, eventId,
     runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 3000, people: [person(teacher),person(pupil)],
-    skill:'marksman', teacherLevel:2 };
+    skill:'playmaker', teacherLevel:2 };
 }
 
 function invite(s: GameState, t = terms(s)): GameState {
@@ -125,13 +124,12 @@ function earned(s: GameState): GameState {
   const acceptedAt = log[0]!.slot - 1;
   s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: acceptedAt, sheets: s.miniMissions.sheets,
     results: [curfewDecision({ terms:t, acceptedAt, phase:'complete', won:3, used:3, log, closedAt:now(s), reason:'', reviewed:false,
-      curfew:{incidentId:eventId,ruling:'ban',servedAt:log[0].slot,slot,replacement:{...person(cover),tries:0,tackles:0,lineBreaks:0}} },'pending')],
+      curfew:{incidentId:eventId,ruling:'ban',servedAt:log[0].slot,slot,replacement:{...person(cover),points:0,rebounds:0,assists:0}} },'pending')],
     choices: [{ kind: 'curfew', runKey, playerId: subject.id, expiresAt: now(s) + 1 }] };
   return s;
 }
 
 function clinic(s: GameState): GameState {
-  s.cardWeek = { ...newCardWeek(16), starterLeft: 0 };
   const eventId = 'councilClinics-s1w5';
   const runKey = JSON.stringify([s.season, s.clubId, eventId]);
   const t: MiniMissionTerms = { ruleVersion: 1, kind: 'councilClinics', clubId: s.clubId, season: s.season,
@@ -210,12 +208,6 @@ describe('mini mission save boundary (#1353)', () => {
     expect(JSON.stringify(old)).toBe(bytes);
   });
 
-  it.each([62, 63])('keeps v%i QA fixtures free of the new marker', version => {
-    const old = asOldSave(createNewGame('QA', 16), version);
-    expect(old).not.toHaveProperty('miniMissions');
-    expect(migrateState(old)).toMatchObject({ ok: true, state: { miniMissions: empty() } });
-  });
-
   it('starts the next year cleanly after an old League close and retains only its result history', async () => {
     const closed = leagueFixture('next-season-choice');
     expect(closed.miniMissions).toEqual(empty(closed.season));
@@ -241,14 +233,6 @@ describe('mini mission save boundary (#1353)', () => {
     const firstDraw = invite(nextWeek, lesson(nextWeek, 1));
     expect(firstDraw.miniMissions.invitation).toMatchObject({ offeredAt: now(closed) + 1, terms: { eventId: 'veteranMentor-s2w1' } });
     roundTrip(firstDraw);
-  });
-
-  it('keeps the original v37 Card Week hand and gives it an empty track', () => {
-    const raw = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/saves/v37-card-week-after-starters.json.gz', import.meta.url))).toString());
-    const migrated = migrateState(raw);
-    if (!migrated.ok) throw Error(migrated.message);
-    expect(migrated.state.miniMissions).toEqual(empty(raw.season));
-    roundTrip(migrated.state);
   });
 
   it('round-trips a pending Ezra decision, keeping the two names separate by ID', async () => {
@@ -431,7 +415,7 @@ describe('mini mission save boundary (#1353)', () => {
     const vote = { reserveId: a!.id, starterId: b!.id, slot: 8 };
     const header = { ruleVersion: 1 as const, clubId: s.clubId, season: s.season, cost: 0, eventId: '', runKey: '' };
     const cases: MiniMissionTerms[] = [
-      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'marksman', teacherLevel: 2, cost: 3000 },
+      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'playmaker', teacherLevel: 2, cost: 3000 },
       { ...header, kind: 'preseasonCamp', people: [a!, b!], slots: [7, 8], cost: 7000 },
       { ...header, kind: 'tvFeature', people: [a!, b!], votes: [vote, vote, vote] },
       { ...header, kind: 'homesick', people: [a!, b!], cost: 2000 },
@@ -475,7 +459,7 @@ describe('mini mission save boundary (#1353)', () => {
     for (const state of [s, createNewGame('Classic', 12)]) {
       const forged = { ...state, version, clubLoop: { ...withoutMiniMissions({ clubLoop: state.clubLoop }).clubLoop } };
       const original = JSON.stringify(forged);
-      expect(validateInput(forged, version)).toMatch(/mini missions/);
+      expect(validateInput(forged)).toMatch(/mini missions/);
       expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt' });
       expect(installImportedSave(original, 1).ok).toBe(false);
       bytes.set(slotKey(2), original);

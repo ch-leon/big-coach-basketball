@@ -1,3 +1,4 @@
+import { clubMatchRules } from '../../src/match/club/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validatePack } from '../../src/content/pack';
 import { AU_PACK } from '../../src/content/au';
@@ -50,7 +51,7 @@ describe('stable competition identities and snapshots', () => {
     const s = career(); const rng = s.rngSeed;
     const definition = cupDefinition();
     const first = createCompetitionInstance(definition, 1, 3, ['player', 'rival-reapers']);
-    definition.name = 'Renamed'; definition.version = 2; definition.matchRules.tryPoints = 99;
+    definition.name = 'Renamed'; definition.version = 2; definition.matchRules.quarterSeconds = 99;
     definition.rewards[0] = { id: 'changed', stageId: 'cup', round: 2, kind: 'reputation', amount: 99 };
     const second = createCompetitionInstance(definition, 1, 3, ['player', 'rival-reapers']);
     expect(second.id).toBe(first.id);
@@ -81,7 +82,7 @@ describe('stable competition identities and snapshots', () => {
     if (!copy.ok) throw new Error(copy.message);
     expect(copy.state.competitions!.instances[0]!.definition.slotCount).toBe(28);
     // Metadata's later dates do not broaden the legacy week/fixture boundary.
-    expect(importSave(JSON.stringify({ ...s, week: pack === 'uk' ? 26 : 28 })).ok).toBe(false);
+    expect(importSave(JSON.stringify({ ...s, week: 28 })).ok).toBe(false);
   });
 });
 
@@ -100,9 +101,9 @@ describe('definition and format boundaries', () => {
     { format: { kind: 'league', finalsSize: 3 } }, { format: { kind: 'series', winsRequired: 2 } },
     { stages: [{ id: 'cup', name: 'Cup', kind: 'knockout', rounds: 3 }] },
     { stages: [{ id: 'cup', name: 'Cup', kind: 'knockout', rounds: 2 }, { id: 'cup', name: 'Duplicate', kind: 'knockout', rounds: 1 }] },
-    { matchRules: { ...AU_PACK.rules, goldenPointMinutes: Infinity } },
-    { matchRules: { ...AU_PACK.rules, halfTimeLegsBack: 2 } },
-    { lineup: { onField: 9, benchSize: 4, minSquad: 12, maxSquad: 30 } },
+    { matchRules: { ...clubMatchRules(), overtimeSeconds: Infinity } },
+    { matchRules: { ...clubMatchRules(), quarters: 2 } },
+    { lineup: { onField: 9, benchSize: 5, minSquad: 10, maxSquad: 12 } },
     { eligibility: { kind: 'youth', maxAge: 21, minRegistered: 7, minStarters: 5, minBench: 2, minOnField: 6 } },
     { venues: { rounds: 'unknown', final: 'neutral' } },
     { drawnKnockout: { toString: 1, valueOf: 1 } },
@@ -236,11 +237,6 @@ describe('competition import invariants', () => {
   it('allows a properly declined offer with no fixtures and does not fabricate a replacement', () => {
     const s = career(); const c = instance(s); c.status = 'declined'; c.stageId = null; c.fixtures = []; c.entrantIds = []; c.tieOrder = [];
     expect(migrateState(s)).toMatchObject({ ok: true, state: s });
-  });
-  it('validates metadata using the saved pack, not the active browser pack', () => {
-    const s = career('uk');
-    expect(validateCompetitions(s.competitions, { pack: 'uk', season: s.season, clubIds: s.league.clubs.map(c => c.id) })).toBeNull();
-    expect(importSave(JSON.stringify(s)).ok).toBe(true);
   });
 });
 

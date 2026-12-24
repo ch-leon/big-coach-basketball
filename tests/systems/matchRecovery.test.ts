@@ -13,7 +13,7 @@ import { MATCH_RESTARTED_TEXT, registerPlayerMatchSystem, resumePlayerMatch } fr
 import { isLiveMatchRecord, liveMatchSameRules, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { isMatchEngineIdentity, matchEngineIdentity } from '../../src/systems/matchEngineIdentity';
 import { activePack } from '../../src/content';
-import { NINES } from '../../src/match/league/rules';
+import { HOOPS } from '../../src/match/hoops/knobs';
 import { runMatch } from '../../src/match/club/match';
 
 let bytes: Map<string, string>;
@@ -45,9 +45,9 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, 'localStorage');
 });
 
-// A held match from before penalty advantage (revision 22) must restart.
-const previousEngine = matchEngineIdentity().replace(/^nrl-live-\d+-/, 'nrl-live-22-');
-const badIds = [undefined, 'bad identity', 'nrl-live-999-00000000000000', previousEngine] as const;
+// A held match from another revision of the engine must restart.
+const previousEngine = matchEngineIdentity().replace(/^hoops-live-\d+-/, 'hoops-live-22-');
+const badIds = [undefined, 'bad identity', 'hoops-live-999-00000000000000', previousEngine] as const;
 describe.each([null, DEV_TEST_PREFIX])('recovery namespace %s', namespace => {
   it.each(badIds)('restarts only this fixture on reload with identity %s, preserving once-only effects', engineId => {
     // The other namespace and another slot must remain byte-for-byte untouched.
@@ -62,9 +62,7 @@ describe.each([null, DEV_TEST_PREFIX])('recovery namespace %s', namespace => {
     const first = starts[0]!;
     const once = JSON.stringify(getState());
     const stale = { ...readLiveMatch()!, engineId, tick: 800,
-      calls: [{ tick: 10, side: 'home', call: 'hit-up' }],
-      plans: [{ tick: 20, side: 'home', tactics: { attack: 'grind', defence: 'rush' } }],
-      controls: [{ tick: 30, side: 'home', kind: 'kick' }] };
+      plans: [{ tick: 20, side: 'home', tactics: { offence: 'inside', defence: 'zone' } }] };
     const key = (namespace ?? '') + liveMatchKey(1);
     bytes.set(key, JSON.stringify(stale));
     // Simulate boot: state comes from the saved week start, never the held week.
@@ -74,14 +72,14 @@ describe.each([null, DEV_TEST_PREFIX])('recovery namespace %s', namespace => {
     expect(JSON.stringify(getState())).toBe(once); // wages, training and RNG exactly once
     expect(again.fixture).toEqual(first.fixture);
     expect(again.home).toEqual(first.home); expect(again.away).toEqual(first.away);
-    expect(again.live).toMatchObject({ seed: first.live.seed, calls: [], plans: [] });
-    expect(again.live.resumeAt).toBeUndefined(); expect(again.live.controls).toBeUndefined();
+    expect(again.live).toMatchObject({ seed: first.live.seed, plans: [] });
+    expect(again.live.resumeAt).toBeUndefined();
     expect(notes.filter(n => n === MATCH_RESTARTED_TEXT)).toHaveLength(1);
     expect(readLiveMatch()).toMatchObject({ engineId: matchEngineIdentity(), tick: 0 });
     expect(resumePlayerMatch()).toBe(true);
     expect(JSON.stringify(getState())).toBe(once);
     expect(notes.filter(n => n === MATCH_RESTARTED_TEXT)).toHaveLength(1);
-    const result = runMatch(again.home, again.away, { seed: again.live.seed, weather: again.live.weather });
+    const result = runMatch(again.home, again.away, { seed: again.live.seed });
     bus.emit('match:finished', { fixture: again.fixture, result });
     const finished = JSON.stringify(getState());
     bus.emit('match:finished', { fixture: again.fixture, result });
@@ -97,11 +95,11 @@ describe.each([null, DEV_TEST_PREFIX])('recovery namespace %s', namespace => {
 it.each(badIds)('Save & exit drops incompatible inputs even at tick zero (%s), explains once and writes current metadata on progress', engineId => {
   advanceWeek();
   const before = JSON.stringify(getState());
-  const record = { ...readLiveMatch()!, engineId, tick: 0, calls: [{ tick: 1, side: 'home', call: 'hit-up' }] };
+  const record = { ...readLiveMatch()!, engineId, tick: 0, plans: [{ tick: 1, side: 'home', tactics: { offence: 'inside', defence: 'zone' } }] };
   bytes.set(liveMatchKey(1), JSON.stringify(record));
   expect(resumePlayerMatch()).toBe(true);
   const live = starts[starts.length - 1]!.live;
-  expect(live.calls).toEqual([]); expect(live.resumeAt).toBeUndefined();
+  expect(live.plans).toEqual([]); expect(live.resumeAt).toBeUndefined();
   live.onProgress?.(40, []);
   expect(liveMatchSameRules(readLiveMatch()!)).toBe(true);
   expect(resumePlayerMatch()).toBe(true);
@@ -111,10 +109,10 @@ it.each(badIds)('Save & exit drops incompatible inputs even at tick zero (%s), e
 
 it.each([matchEngineIdentity(), ...badIds])('refuses a Classic export, whatever the parked match identity (%s)', engineId => {
   save(getState()); advanceWeek();
-  starts[0]!.live.onProgress?.([{ tick: 1, side: 'home', call: 'hit-up' }], 40, []);
+  starts[0]!.live.onProgress?.(40, []);
   const exported = JSON.parse(exportSave(getState()));
-  expect(exported.nrlLiveMatch.engineId).toBe(matchEngineIdentity());
-  exported.nrlLiveMatch.engineId = engineId;
+  expect(exported.hoopsLiveMatch.engineId).toBe(matchEngineIdentity());
+  exported.hoopsLiveMatch.engineId = engineId;
   const before = bytes.get(liveMatchKey(1));
   const text = JSON.stringify(exported);
   expect(peelLiveMatchExport(text).bad).toBe(false);
@@ -137,7 +135,7 @@ it('retains stale bytes if replacement storage fails after rebuilding the fixtur
   globalThis.localStorage.setItem = () => { throw new Error('full'); };
   advanceWeek();
   expect(bytes.get(liveMatchKey(1))).toBe(original);
-  expect(starts[starts.length - 1]!.live.calls).toEqual([]);
+  expect(starts[starts.length - 1]!.live.plans).toEqual([]);
   expect(resumePlayerMatch()).toBe(true);
   expect(notes.filter(n => n === MATCH_RESTARTED_TEXT)).toHaveLength(1);
 });
@@ -167,30 +165,23 @@ it('identity follows actual rules and pack selection, ignoring display-only chan
   const pack = activePack(); const original = pack.vocab.sport;
   pack.vocab.sport = 'display only';
   expect(matchEngineIdentity()).toBe(id); pack.vocab.sport = original;
-  const points = NINES.tryPoints;
-  try { NINES.tryPoints++; expect(matchEngineIdentity()).not.toBe(id); }
-  finally { NINES.tryPoints = points; }
-
-  expect(matchEngineIdentity()).not.toBe(id);
+  const quarter = HOOPS.clock.quarter;
+  try { HOOPS.clock.quarter++; expect(matchEngineIdentity()).not.toBe(id); }
+  finally { HOOPS.clock.quarter = quarter; }
+  expect(matchEngineIdentity()).toBe(id);
 });
 
 it('validates engine shape, finite nonnegative integral ticks and every timed input', () => {
   advanceWeek(); const rec = readLiveMatch()!;
   expect(isLiveMatchRecord(rec)).toBe(true);
-  for (const engineId of [null, 3, '', 'nrl-live-0-00000000000000', 'bad']) {
+  for (const engineId of [null, 3, '', 'hoops-live-0-00000000000000', 'bad']) {
     expect(isLiveMatchRecord({ ...rec, engineId })).toBe(false);
   }
   for (const tick of [NaN, Infinity, -1, 1.5]) expect(isLiveMatchRecord({ ...rec, tick })).toBe(false);
-  for (const calls of [[null], [{}], [{ tick: 1, side: 'home', call: 'unknown' }],
-    [{ tick: -1, side: 'home', call: 'rush' }], [{ tick: 1, side: 'x', call: 'rush' }],
-    [{ tick: 1, side: 'home', call: 'set-play' }], [{ tick: 1, side: 'home', call: 'set-play', play: 'toString' }]]) {
-    expect(isLiveMatchRecord({ ...rec, calls })).toBe(false);
-  }
   for (const plans of [[null], [{}], [{ tick: 1, side: 'home', tactics: null }],
-    [{ tick: Infinity, side: 'home', tactics: { attack: 'grind', defence: 'rush' } }],
-    [{ tick: 1, side: 'home', tactics: { attack: 'unknown', defence: 'rush' } }]]) {
+    [{ tick: Infinity, side: 'home', tactics: { offence: 'inside', defence: 'zone' } }],
+    [{ tick: 1, side: 'home', tactics: { offence: 'unknown', defence: 'zone' } }]]) {
     expect(isLiveMatchRecord({ ...rec, plans })).toBe(false);
   }
-  expect(isLiveMatchRecord({ ...rec, calls: [{ tick: 1, side: 'home', call: 'set-play', play: 'block-play' }],
-    plans: [{ tick: 2, side: 'away', tactics: { attack: 'grind', defence: 'rush' } }] })).toBe(true);
+  expect(isLiveMatchRecord({ ...rec, plans: [{ tick: 2, side: 'away', tactics: { offence: 'inside', defence: 'zone' } }] })).toBe(true);
 });

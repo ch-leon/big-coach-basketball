@@ -1,23 +1,20 @@
-import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // tests/qa/soak.test.ts — a small slice of the headless soak (npm run soak runs the full
 // 5 seasons × 20 seeds): whole seasons through every system with the invariant checks,
 // and old saves of every version migrating and playing on.
 import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import {
-  runSoak, checkState, nonFinitePaths, duplicatePlayers, asOldSave, OLD_VERSIONS, gapSample, bestNineMean, summariseSeasons,
+  runSoak, checkState, nonFinitePaths, duplicatePlayers, gapSample, bestFiveMean, summariseSeasons,
   classifyReason, emptyTally, tallyNet, FINANCE_LINES, NEAR_RIVALS, nearestRivals, recordAgainst, advanceWeekAsTapped, registerAllSystems,
-  styleTable, styleMixOf, levelWinRates, fieldedTable, offTheLevelMean, nineShape, shapeTable, attackVsDefence, type NineShape, type SeasonSample, type SoakResult, type StyleGame,
+  styleTable, styleMixOf, levelWinRates, fieldedTable, offTheLevelMean, type SeasonSample, type SoakResult, type StyleGame,
 } from '../../src/qa/soak';
 import { earnMoney } from '../../src/data/club';
 import { FINANCE_STARTING_CASH, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
 import { SEASON_ROUNDS, SQUAD_CAP } from '../../src/config';
 import { getState, setState, type Fixture, type GameState } from '../../src/core/state';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
-import { migrateState } from '../../src/core/save';
 import { bus } from '../../src/core/events';
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
-import { applyTuning } from '../../src/match/league/tuning';
 import { weeklyProduction } from '../../src/data/facility';
 import { leaguePersonaMarkdown, runLeaguePersona } from '../../src/qa/personas/league';
 import { TABLE_CLUBS, TABLE_WEEKS } from '../../src/qa/sponsorSeasonTable';
@@ -61,16 +58,6 @@ describe('soak checks', () => {
     earnMoney(150, 'grant');
     expect(getState().finance[0]!.grant).toBe(300);
   });
-
-  it('every pre-v24 save version requires a new career', () => {
-    createNewGame('Old', 9); initLeague(getState());
-    for (const version of [...OLD_VERSIONS.filter(v => v < 24), 23]) {
-      const raw = asOldSave(getState(), version);
-      const original = JSON.stringify(raw);
-      expect(migrateState(raw)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-      expect(JSON.stringify(raw)).toBe(original);
-    }
-  });
 });
 
 describe('soak P&L (#161)', () => {
@@ -110,7 +97,7 @@ describe('soak', () => {
         expect(r.problems, mode).toEqual([]);
         expect(r.seasons.length).toBe(2);
         // The start gap is the new game's: the same squad and league whichever way it is managed.
-        expect(r.start.bestNine).toBeGreaterThan(0);
+        expect(r.start.bestFive).toBeGreaterThan(0);
         expect(r.start.rivalRange[0]).toBeLessThanOrEqual(r.start.rivalMean);
         expect(r.start.rivalMean).toBeLessThanOrEqual(r.start.rivalRange[1]);
         for (const s of r.seasons) {
@@ -127,7 +114,7 @@ describe('soak', () => {
           expect(s.nearRivalWinRate).toBeLessThanOrEqual(1);
           expect(s.ladderPosition).toBeGreaterThanOrEqual(1);
           expect(s.ladderPosition).toBeLessThanOrEqual(16);
-          expect(s.bestNine).toBeGreaterThan(30);
+          expect(s.bestFive).toBeGreaterThan(30);
           expect(s.rivalMean).toBeGreaterThan(30);
           expect(s.rivalRange[0]).toBeLessThanOrEqual(s.rivalRange[1]);
           if (mode === 'idle') expect(s.signings).toBe(0);
@@ -155,7 +142,7 @@ describe('soak', () => {
       }
       expect(runs[0]!.start).toEqual(runs[1]!.start);
       // The game's own books (#172) agree with the soak's tally: the soak reports any line that differs as a problem (none above).
-      pairs.push({ seed, idle: runs[0]!.seasons[1]!.bestNine, managed: runs[1]!.seasons[1]!.bestNine });
+      pairs.push({ seed, idle: runs[0]!.seasons[1]!.bestFive, managed: runs[1]!.seasons[1]!.bestFive });
       const summary = summariseSeasons(runs);
       expect(summary.map((s) => `${s.mode}:${s.season}`)).toEqual(['idle:1', 'idle:2', 'managed:1', 'managed:2']);
       // Buildings are still paid up front. Their old weekly upkeep is not a cash bill.
@@ -166,7 +153,7 @@ describe('soak', () => {
         expect(row.runs).toBe(1);
         expect(row.finance.wages).toBe(0);
         expect(tallyNet(row.finance)).toBeCloseTo(row.money - (row.season === 1 ? FINANCE_STARTING_CASH.normal : summary.find((x) => x.mode === row.mode && x.season === row.season - 1)!.money), -1);
-        expect(row.gap).toBeCloseTo(row.bestNine - row.rivalMean, 0);
+        expect(row.gap).toBeCloseTo(row.bestFive - row.rivalMean, 0);
         expect(row.finals).toBe(row.ladderPosition <= 8 ? 1 : 0);
         const run = runs.find((r) => r.mode === row.mode)!;
         const sample = run.seasons[row.season - 1]!;
@@ -177,7 +164,7 @@ describe('soak', () => {
     }
     const idleMean = pairs.reduce((sum, pair) => sum + pair.idle, 0) / pairs.length;
     const managedMean = pairs.reduce((sum, pair) => sum + pair.managed, 0) / pairs.length;
-    console.info('Managed vs idle final best nine:', JSON.stringify({ pairs, idleMean, managedMean }));
+    console.info('Managed vs idle final best five:', JSON.stringify({ pairs, idleMean, managedMean }));
     // The unchanged zero-cutoff comparison runs on the fixed 44 paired seeds in
     // `npm run soak -- --career-agency` (mandatory QA job). These original four
     // retain every pipeline/accounting check and their losing result stays visible.
@@ -199,49 +186,41 @@ describe('soak', () => {
     },
   );
 
-  it('gapSample reads the player\'s best nine against the rivals', () => {
+  it('gapSample reads the player\'s best five against the rivals', () => {
     createNewGame('Gap', 5);
     initLeague(getState());
     const s = getState();
     const g = gapSample(s);
-    expect(g.bestNine).toBe(bestNineMean(s.squad));
+    expect(g.bestFive).toBe(bestFiveMean(s.squad));
     const strengths = s.league.clubs.filter((c) => c.id !== 'player').map((c) => c.strength);
     expect(g.rivalMean).toBeCloseTo(strengths.reduce((t, x) => t + x, 0) / strengths.length, 1);
     expect(g.rivalRange).toEqual([Math.min(...strengths), Math.max(...strengths)]);
-    expect(bestNineMean([])).toBe(0);
+    expect(bestFiveMean([])).toBe(0);
   });
-
-  it('refuses to play on from a v1 save or a v7 save', () => {
-    for (const v of [1, 7]) {
-      const r = runSoak({ seed: 202, seasons: 1, mode: 'managed', fromVersion: v });
-      expect(r.problems, `v${v}`).toEqual([expect.stringMatching(/start a new career/i)]);
-      expect(r.seasons).toEqual([]);
-    }
-  }, 180_000);
 });
 
 describe('soak columns (N12.1)', () => {
   /** A season sample with everything zero but what the test sets. */
   const sample = (over: Partial<SeasonSample>): SeasonSample => ({
-    season: 1, money: 0, minMoney: 0, squad: 20, freeAgents: 10, saveBytes: 1, rivalStrength: [40, 70], reputation: 30, sacked: false,
+    season: 1, money: 0, minMoney: 0, squad: 12, freeAgents: 10, saveBytes: 1, rivalStrength: [40, 70], reputation: 30, sacked: false,
     wins: 12, draws: 0, losses: 12, marginPerGame: 0, ladderPosition: 9, premiership: false, madeFinals: false,
-    nearRivalWinRate: 0, nearRivalGames: 0, forfeits: 0, bestNine: 55, rivalMean: 55, rivalRange: [40, 70],
+    nearRivalWinRate: 0, nearRivalGames: 0, forfeits: 0, bestFive: 55, rivalMean: 55, rivalRange: [40, 70],
     signings: 0, signingFees: 0, signedOverall: 0, finance: emptyTally(),
-    styleMix: { attacks: 0, defences: 0, switches: 0, games: 0 }, ...over,
+    styleMix: { offences: 0, defences: 0, games: 0 }, ...over,
   });
   const run = (seed: number, seasons: SeasonSample[]): SoakResult => ({
-    seed, mode: 'managed', start: { bestNine: 55, rivalMean: 55, rivalRange: [40, 70] }, seasons, problems: [], ms: 0,
+    seed, mode: 'managed', start: { bestFive: 55, rivalMean: 55, rivalRange: [40, 70] }, seasons, problems: [], ms: 0,
   });
 
-  it('picks the three rivals nearest the best nine, ties to the lower club id', () => {
+  it('picks the three rivals nearest the best five, ties to the lower club id', () => {
     createNewGame('Near', 7);
     initLeague(getState());
     const s0 = getState();
-    const nine = bestNineMean(s0.squad);
+    const five = bestFiveMean(s0.squad);
     const ids = s0.league.clubs.filter((c) => c.id !== s0.clubId).map((c) => c.id).sort();
     const [a, b, tieLow, tieHigh] = [ids[3]!, ids[7]!, ids[1]!, ids[5]!];
-    const strength: Record<string, number> = { [a]: nine + 1, [b]: nine - 2, [tieLow]: nine + 4, [tieHigh]: nine + 4 };
-    const s: GameState = { ...s0, league: { ...s0.league, clubs: s0.league.clubs.map((c) => ({ ...c, strength: strength[c.id] ?? nine + 12 })) } };
+    const strength: Record<string, number> = { [a]: five + 1, [b]: five - 2, [tieLow]: five + 4, [tieHigh]: five + 4 };
+    const s: GameState = { ...s0, league: { ...s0.league, clubs: s0.league.clubs.map((c) => ({ ...c, strength: strength[c.id] ?? five + 12 })) } };
     expect(nearestRivals(s)).toEqual([a, b, tieLow]);
     expect(nearestRivals(s, 2)).toEqual([a, b]);
   });
@@ -360,45 +339,39 @@ describe('soak columns (N12.1)', () => {
     // Off Normal the rival carries the difficulty's edge (N12.2) both ways too.
     expect(playerResult(true, 'hard')).toEqual(playerResult(false, 'hard'));
     expect(playerResult(true, 'easy')).toEqual(playerResult(false, 'easy'));
-    const restore = applyTuning({ 'calls.ai.on': 1 });
-    try {
-      expect(playerResult(true)).toEqual(playerResult(false));
-    } finally {
-      restore();
-    }
   }, 60_000);
 });
 
 describe('rival styles over a season (#249, N11)', () => {
-  const g = (home: string, away: string, homeStrength: number, awayStrength: number, homeScore: number, switches = 0): StyleGame => ({
-    home: { attack: home as StyleGame['home']['attack'], defence: 'slide' },
-    away: { attack: away as StyleGame['away']['attack'], defence: 'slide' },
-    homeStrength, awayStrength, homeScore, switches,
+  const g = (home: string, away: string, homeStrength: number, awayStrength: number, homeScore: number): StyleGame => ({
+    home: { offence: home as StyleGame['home']['offence'], defence: 'man' },
+    away: { offence: away as StyleGame['away']['offence'], defence: 'man' },
+    homeStrength, awayStrength, homeScore,
   });
 
   it('scores each style against what its strength gaps alone predict', () => {
-    // All-out is only played by the strong side; it wins what strength wins, no more.
-    // Expansive wins its even games, which an even gap predicts at a half.
+    // Run and gun is only played by the strong side; it wins what strength wins, no more.
+    // Perimeter wins its even games, which an even gap predicts at a half.
     const games: StyleGame[] = [
-      ...Array.from({ length: 30 }, (_, i) => g('all-out', 'balanced', 70, 60, i % 3 === 0 ? 0 : 1)),
-      ...Array.from({ length: 30 }, (_, i) => g('grind', 'balanced', 70, 60, i % 3 === 0 ? 0 : 1)),
-      ...Array.from({ length: 20 }, () => g('expansive', 'balanced', 60, 60, 1)),
-      ...Array.from({ length: 20 }, () => g('balanced', 'grind', 60, 60, 0)),
+      ...Array.from({ length: 30 }, (_, i) => g('gun', 'balanced', 70, 60, i % 3 === 0 ? 0 : 1)),
+      ...Array.from({ length: 30 }, (_, i) => g('inside', 'balanced', 70, 60, i % 3 === 0 ? 0 : 1)),
+      ...Array.from({ length: 20 }, () => g('perimeter', 'balanced', 60, 60, 1)),
+      ...Array.from({ length: 20 }, () => g('balanced', 'inside', 60, 60, 0)),
     ];
-    const rows = new Map(styleTable(games, 'attack').map((r) => [r.style, r]));
-    const allOut = rows.get('all-out')!;
+    const rows = new Map(styleTable(games, 'offence').map((r) => [r.style, r]));
+    const allOut = rows.get('gun')!;
     expect(allOut.games).toBe(30);
     expect(allOut.score).toBeCloseTo(2 / 3);
     expect(allOut.expected).toBeCloseTo(2 / 3);
-    const expansive = rows.get('expansive')!;
+    const expansive = rows.get('perimeter')!;
     expect(expansive.score).toBe(1);
     expect(expansive.expected).toBeCloseTo(0.5);
     expect(expansive.score - expansive.expected).toBeGreaterThan(2 * expansive.se);
     // Every game counts once for each side.
     expect([...rows.values()].reduce((t, r) => t + r.games, 0)).toBe(games.length * 2);
-    // Defence: every side played Slide, so it scores what it is expected to.
-    const [slide] = styleTable(games, 'defence');
-    expect(slide!.score).toBeCloseTo(slide!.expected);
+    // Defence: every side played man, so it scores what it is expected to.
+    const [man] = styleTable(games, 'defence');
+    expect(man!.score).toBeCloseTo(man!.expected);
   });
 
   it('a --live-rivals soak records every rival-v-rival game with the styles it was played with', () => {
@@ -406,12 +379,10 @@ describe('rival styles over a season (#249, N11)', () => {
     expect(r.problems).toEqual([]);
     expect(r.styleGames).toHaveLength(7);
     for (const game of r.styleGames!) {
-      expect(game.home.attack).toBeTruthy();
+      expect(game.home.offence).toBeTruthy();
       expect(game.away.defence).toBeTruthy();
       expect([0, 0.5, 1]).toContain(game.homeScore);
-      expect(game.switches).toBeGreaterThanOrEqual(0);
-      expect(Number.isInteger(game.switches)).toBe(true);
-      // The fielded nine is never better than the best nine of the whole squad (#322).
+      // The fielded five is never better than the best five of the whole squad (#322).
       expect(game.homeFielded!).toBeLessThanOrEqual(game.homeStrength + 0.5);
       expect(game.awayFielded!).toBeLessThanOrEqual(game.awayStrength + 0.5);
     }
@@ -420,102 +391,40 @@ describe('rival styles over a season (#249, N11)', () => {
 
   it('a level rating is wins ÷ games, and a style more than 4 points from even is logged', () => {
     const games: StyleGame[] = [
-      ...Array.from({ length: 10 }, () => g('expansive', 'balanced', 60, 60, 1, 2)),
-      ...Array.from({ length: 10 }, () => g('grind', 'balanced', 60, 61, 0.5, 1)),
-      // A big gap is not a level rating, so All-out's perfect record does not count.
-      ...Array.from({ length: 10 }, () => g('all-out', 'balanced', 70, 55, 1)),
+      ...Array.from({ length: 10 }, () => g('perimeter', 'balanced', 60, 60, 1)),
+      ...Array.from({ length: 10 }, () => g('inside', 'balanced', 60, 61, 0.5)),
+      // A big gap is not a level rating, so Run and gun's perfect record does not count.
+      ...Array.from({ length: 10 }, () => g('gun', 'balanced', 70, 55, 1)),
     ];
-    const rows = new Map(levelWinRates(games, 'attack').map((row) => [row.style, row]));
-    expect(rows.get('all-out')).toBeUndefined();
-    expect(rows.get('expansive')!.games).toBe(10);
-    expect(rows.get('expansive')!.score).toBe(1);
-    expect(rows.get('grind')!.score).toBe(0.5);
-    // Balanced played both level sets: 0 against Expansive, 0.5 against Grind.
+    const rows = new Map(levelWinRates(games, 'offence').map((row) => [row.style, row]));
+    expect(rows.get('gun')).toBeUndefined();
+    expect(rows.get('perimeter')!.games).toBe(10);
+    expect(rows.get('perimeter')!.score).toBe(1);
+    expect(rows.get('inside')!.score).toBe(0.5);
+    // Balanced played both level sets: 0 against Perimeter, 0.5 against Inside.
     expect(rows.get('balanced')!.games).toBe(20);
     expect(rows.get('balanced')!.score).toBeCloseTo(0.25);
     const logged = offTheLevelMean([...rows.values()]).map((row) => row.style).sort();
-    expect(logged).toEqual(['balanced', 'expansive']);
-    expect(styleMixOf(games)).toEqual({ attacks: 4, defences: 1, switches: 30, games: 30 });
+    expect(logged).toEqual(['balanced', 'perimeter']);
+    expect(styleMixOf(games)).toEqual({ offences: 4, defences: 1, games: 30 });
   });
 
-  it('the fielded nine (#322): what a style leaves out of its strength, and wins ÷ games between level fielded nines', () => {
+  it('the fielded five (#322): what a style leaves out of its strength, and wins ÷ games between level fielded fives', () => {
     const fielded = (x: StyleGame, homeFielded: number, awayFielded: number): StyleGame => ({ ...x, homeFielded, awayFielded });
     const games: StyleGame[] = [
-      // Rated level, but Expansive fields 4 points short: not level on the field, so it is left out of Level.
-      ...Array.from({ length: 10 }, () => fielded(g('expansive', 'balanced', 60, 60, 0), 56, 60)),
+      // Rated level, but Perimeter fields 4 points short: not level on the field, so it is left out of Level.
+      ...Array.from({ length: 10 }, () => fielded(g('perimeter', 'balanced', 60, 60, 0), 56, 60)),
       // Level on the field.
-      ...Array.from({ length: 10 }, () => fielded(g('expansive', 'balanced', 60, 60, 1), 59, 60)),
-      g('grind', 'balanced', 60, 60, 1), // recorded before #322: skipped
+      ...Array.from({ length: 10 }, () => fielded(g('perimeter', 'balanced', 60, 60, 1), 59, 60)),
+      g('inside', 'balanced', 60, 60, 1), // recorded before #322: skipped
     ];
-    const rows = new Map(fieldedTable(games, 'attack').map((row) => [row.style, row]));
-    expect(rows.get('expansive')).toEqual({ style: 'expansive', sides: 20, shortfall: 2.5, level: 10, levelScore: 1 });
+    const rows = new Map(fieldedTable(games, 'offence').map((row) => [row.style, row]));
+    expect(rows.get('perimeter')).toEqual({ style: 'perimeter', sides: 20, shortfall: 2.5, level: 10, levelScore: 1 });
     expect(rows.get('balanced')!.shortfall).toBe(0);
     expect(rows.get('balanced')!.levelScore).toBe(0);
-    expect(rows.get('grind')).toBeUndefined();
-  });
-
-  it('the nine shape (#322): backs Speed and pack Strength margins, stat means and age by id', () => {
-    const stats = (speed: number, strength: number) => ({ speed, strength, stamina: 60, handling: 50, shooting: 50, hoopsIQ: 70 });
-    const nine = [
-      { id: 'a', position: 'SG', stats: stats(80, 50) },
-      { id: 'b', position: 'SF', stats: stats(70, 60) },
-      { id: 'c', position: 'C', stats: stats(50, 80) },
-      { id: 'd', position: 'SG', stats: stats(60, 50) },
-    ];
-    const shape = nineShape(nine, new Map([['a', 24], ['c', 30]]));
-    expect(shape.speed).toBe(65);
-    expect(shape.strength).toBe(60);
-    expect(shape.backsSpeed).toBe(10);
-    expect(shape.packStrength).toBe(20);
-    expect(shape).toMatchObject({ handling: 50, shooting: 50, hoopsIQ: 70, stamina: 60, age: 27 });
-    expect(nineShape([]).age).toBe(0);
-  });
-
-  it('the shape table and Expansive split by the defence it faced (#322)', () => {
-    const flat: NineShape = { backsSpeed: 0, packStrength: 0, speed: 60, strength: 60, handling: 60, shooting: 60, hoopsIQ: 60, stamina: 60, age: 26 };
-    const fast: NineShape = { ...flat, backsSpeed: 8, speed: 64 };
-    const vs = (defence: 'slide' | 'rush', homeScore: number, gap = 0): StyleGame => ({
-      home: { attack: 'expansive', defence: 'slide' }, away: { attack: 'balanced', defence },
-      homeStrength: 60 + gap, awayStrength: 60, homeScore, switches: 0, homeShape: fast, awayShape: flat,
-    });
-    const games: StyleGame[] = [
-      ...Array.from({ length: 10 }, () => vs('slide', 0)),
-      ...Array.from({ length: 10 }, () => vs('rush', 1)),
-      vs('rush', 1, 6), // not level; counts against strength only
-      (({ homeShape: _h, awayShape: _a, ...old }) => old)(vs('slide', 1)), // before #322: no shape
-    ];
-    const shapes = new Map(shapeTable(games, 'attack').map((r) => [r.style, r]));
-    expect(shapes.get('expansive')!.sides).toBe(21);
-    expect(shapes.get('expansive')!.shape.backsSpeed).toBe(8);
-    expect(shapes.get('balanced')!.shape.speed).toBe(60);
-    const rows = new Map(attackVsDefence(games, 'expansive').map((r) => [r.defence, r]));
-    expect(rows.get('slide')).toMatchObject({ sides: 11, level: 11 });
-    expect(rows.get('slide')!.levelScore).toBeCloseTo(1 / 11);
-    expect(rows.get('rush')).toMatchObject({ sides: 11, level: 10, levelScore: 1, score: 1 });
-    // Level games are even overall, so a level side's expectation is the band's mean.
-    expect(rows.get('rush')!.expected).toBeLessThan(1);
+    expect(rows.get('inside')).toBeUndefined();
   });
 });
-
-
-it('plays and reloads a full UK season and rolls into another with the UK shape (#488)', async () => {
-  try {
-    const r = runSoak({ seed: 101, seasons: 2, mode: 'managed', pack: 'uk' });
-    expect(r.problems).toEqual([]);
-    expect(r.seasons).toHaveLength(2);
-    for (const season of r.seasons) {
-      expect(season.wins + season.draws + season.losses).toBe(22);
-      expect(season.ladderPosition).toBeGreaterThanOrEqual(1);
-      expect(season.ladderPosition).toBeLessThanOrEqual(12);
-    }
-    expect(getState().pack).toBe('uk');
-    expect(getState().league.clubs).toHaveLength(12);
-    const loaded = runSoak({ seed: 101, seasons: 1, mode: 'idle', fromSave: JSON.parse(JSON.stringify(getState())) });
-    expect(loaded.problems).toEqual([]);
-    expect(loaded.seasons).toHaveLength(1);
-    expect(getState().pack).toBe('uk');
-  } finally { }
-}, 180_000);
 
 // #1000: missions in the League soak. The season table in
 // docs/specs/club-loop-stage-3a.md comes from the first test: one season for each of
@@ -622,8 +531,6 @@ describe('climbing the leagues (#1769)', () => {
 // so without `buildings` none signs a sponsor.
 describe('sponsors in the League soak (#1025)', () => {
   it('QA coaches court sponsors for three seasons: three at a level-1 board, more when fully built', async () => {
-    // Ball-watching (engine revision 32) changes this seed's matches and one club is sacked in season three; the test is about sponsors, so it plays without it.
-    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
     const held: Record<string, number[]> = {};
     const results = [];
     for (const club of TABLE_CLUBS) {

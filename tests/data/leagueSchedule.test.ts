@@ -1,7 +1,6 @@
 import { entrySnapshots } from './leagueCareerFixtures';
 import { describe, expect, it } from 'vitest';
 import { AU_PACK } from '../../src/content/au';
-import { UK_PACK } from '../../src/content/uk';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { createNewGame, getState } from '../../src/core/state';
 import { validateCompetitions, type CompetitionInstance, type CompetitionCareerState } from '../../src/data/competition';
@@ -12,7 +11,7 @@ import type { ContentPack } from '../../src/content/pack';
 import { buildDivisionTrials } from '../../src/systems/divisionCareer';
 import { openCupProfileSlots, structuralOpenCup } from '../../src/systems/openCupCareer';
 
-const regions = [{ profile: AU_CAREER_PROFILE, pack: AU_PACK }, { profile: UK_CAREER_PROFILE, pack: UK_PACK }];
+const regions = [{ profile: AU_CAREER_PROFILE, pack: AU_PACK }];
 const seed = 573;
 
 function snapshot(profile: RegionalCareerProfile, pack: ContentPack, season: number) {
@@ -82,7 +81,7 @@ describe('saved League calendar scheduling', () => {
     const localLeague = leagues[0]!;
     local!.name = 'Saved Local League';
     localLeague.definition.name = local!.name;
-    localLeague.definition.matchRules.tryPoints = 5;
+    localLeague.definition.matchRules.quarterSeconds = 5;
     localLeague.definition.lineup.benchSize = 3;
     localLeague.definition.standings = { win: 3, draw: 1, loss: 0, tieBreakers: ['points-for', 'frozen-order'] };
     localLeague.definition.venues.final = 'same-as-rounds';
@@ -104,7 +103,7 @@ describe('saved League calendar scheduling', () => {
         trial.definition.stages[0]!.slotIds = [2];
       }
       trial.definition.name = f.slot === 2 ? 'Local warm-up' : 'Local hit-out';
-      trial.definition.matchRules.tryPoints = f.slot === 2 ? 6 : 5;
+      trial.definition.matchRules.quarterSeconds = f.slot === 2 ? 6 : 5;
       trial.definition.stages[0]!.name = trial.definition.name;
       trial.definition.stages[0]!.id = 'local-trial';
       trial.stageId = 'local-trial';
@@ -126,7 +125,7 @@ describe('saved League calendar scheduling', () => {
       const games = outputTrials.filter(i => i.entrantIds.includes(id));
       expect(games.map(i => i.fixtures[0]!.slot)).toEqual([2, 4]);
       expect(games.every(i => i.stageId === 'local-trial')).toBe(true);
-      expect(games.map(i => i.definition.matchRules.tryPoints)).toEqual([6, 5]);
+      expect(games.map(i => i.definition.matchRules.quarterSeconds)).toEqual([6, 5]);
       expect(games.map(i => i.definition.name)).toEqual(['Local warm-up', 'Local hit-out']);
     }
     const playerTrials = outputTrials.filter(i => i.entrantIds.includes('player'));
@@ -134,8 +133,8 @@ describe('saved League calendar scheduling', () => {
 
     rebuilt.instances[0]!.definition.standings!.tieBreakers.pop();
     rebuilt.instances[0]!.definition.stages[0]!.slotIds!.reverse();
-    outputTrials[0]!.definition.matchRules.tryPoints++;
-    expect(outputTrials[1]!.definition.matchRules.tryPoints).toBe(6);
+    outputTrials[0]!.definition.matchRules.quarterSeconds++;
+    expect(outputTrials[1]!.definition.matchRules.quarterSeconds).toBe(6);
     rebuilt.slots[0]!.kind = 'rest';
     rebuilt.world.divisions[0]!.name = 'Edited output';
     rebuilt.world.profile.version++;
@@ -203,7 +202,7 @@ describe('saved League calendar scheduling', () => {
         break;
       }
       case 'mixed templates':
-        first.definition.matchRules.tryPoints++;
+        first.definition.matchRules.quarterSeconds++;
         break;
       case 'wrong date':
         source.calendar.slots[0]!.kind = 'competition';

@@ -13,8 +13,6 @@ import { agePlayerPopulation } from '../../src/systems/aging';
 import { expirePlayerDeals } from '../../src/systems/economy';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { releasePlayer } from '../../src/systems/freeagency';
-import { captureChallengeAction } from '../../src/systems/individualChallengeCommit';
-import { challengeEntryPreview, changeChallenge } from '../../src/systems/individualChallenges';
 import { placeAt } from '../../src/systems/lineup';
 import { captureCampAction } from '../../src/systems/playerAssignmentCommit';
 import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
@@ -58,7 +56,7 @@ function stories(...kinds: MiniMissionKind[]) {
       switch (kind) {
         case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
-        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'marksman' }));
+        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'playmaker' }));
         case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'C',
           prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
         default: return [];
@@ -406,7 +404,7 @@ describe('one candidate snapshot', () => {
     const current = capture();
     const f = getCurrentFixture(s,s.clubId)!;
     expect(writeLiveMatch({ season: s.season, week: s.week, competitionId: f.competitionId!, fixtureId: f.id!,
-      slot: f.slot!, round: f.round, homeId: f.homeId, awayId: f.awayId, seed: 1, calls: [], tick: 4 })).toBe(true);
+      slot: f.slot!, round: f.round, homeId: f.homeId, awayId: f.awayId, seed: 1, plans: [], tick: 4 })).toBe(true);
     expect(confirmMiniMission(current)).toMatchObject({ ok: false, reason: 'held' });
     expect(captureMiniMissionPreview(current.eventId)).toMatchObject({ ok: false, reason: 'held' });
     expect(getState()).toBe(s);
@@ -529,10 +527,10 @@ describe('one candidate snapshot', () => {
     expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
   });
 
-  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed League selection', async kind => {
+  it('prevents a camp booking from silently moving an accepted or proposed League selection', async () => {
     // A protected curfew omission can arrive before these deadlines. The
     // fitness block now needs two played League fixtures to be offered.
-    const s = await offered('missedCurfew',kind === 'camp' ? 3 : 4);
+    const s = await offered('missedCurfew',3);
     const participantId = s.squad[1].id;
     const other = s.squad[0].id;
     const week = s.week + 1;
@@ -541,7 +539,6 @@ describe('one candidate snapshot', () => {
     expect(before.dates.some(d => d.week === week)).toBe(true);
     function book(state: GameState, id: string, cancel = false) {
       const action = cancel ? {kind:'cancel' as const} : {kind:'book' as const,participantId:id,focus:null};
-      if (kind === 'challenge') return changeChallenge(state,'showground',action);
       const camp = currentSkillsCamp(state)!;
       return changeCampBooking(state,camp.id,camp.revision,action);
     }
@@ -561,12 +558,9 @@ describe('one candidate snapshot', () => {
     const active = getState();
     const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the jumper back.*Week [56]/)};
     expect(book(active,participantId)).toMatchObject(refusal);
-    if (kind === 'camp') {
+    {
       expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Earn the jumper back/);
       expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
-    } else {
-      expect(challengeEntryPreview(active,'showground',participantId)).toMatchObject(refusal);
-      expect(captureChallengeAction('showground',{kind:'book',participantId})).toMatchObject(refusal);
     }
     expect(book(active,other).ok).toBe(true);
     // A cancelled League game leaves no commitment on that date.
@@ -641,27 +635,6 @@ describe('one candidate snapshot', () => {
     expect(releasePlayer(getState(), teacher!.id).ok).toBe(true);
     expect(saveIfChanged(getState(), true)).toBe(true);
     expect(reload().miniMissions.active?.terms.people[1]).toEqual(teacher);
-  });
-
-  it('keeps a credited volunteer after he leaves and clears the next booking when its owner goes', async () => {
-    const s = await ready();
-    setState({ cardWeek: { ...newCardWeek(77), starterLeft: 0 } });
-    stories('councilClinics');
-    playSlot();
-    expect(confirmMiniMission(capture()).ok).toBe(true);
-    const next = getState();
-    const run = next.miniMissions.active!;
-    if (run.terms.kind !== 'councilClinics') throw Error('Expected a clinic');
-    const [a,b] = s.squad.map(person);
-    setState({ miniMissions: { ...next.miniMissions, active: { ...run, terms: { ...run.terms, people: [a,b] } } },
-      cardWeek: { ...next.cardWeek!, weeklyFatigue: { [a.id]: 30 } } });
-    playSlot();
-    expect(getState().miniMissions.active?.won).toBe(1);
-    expect(releasePlayer(getState(), a.id).ok).toBe(true);
-    expect(saveIfChanged(getState(), true)).toBe(true);
-    expect(reload().miniMissions.active?.terms.people[0]).toEqual(a);
-    expect(releasePlayer(getState(), b.id).ok).toBe(true);
-    expect(getState().miniMissions.results[0].reason).toContain(b.name);
   });
 
   it('cancels a broken invitation, preserves the ordinary reply and closes only a run that still needs the player', async () => {

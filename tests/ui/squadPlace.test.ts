@@ -77,21 +77,21 @@ describe('AUTO PICK’s toast (#614)', () => {
   });
 });
 
-describe('Pitch roles (#1074)', () => {
-  it('groups both roles and banked points beside the face in the same tap target', () => {
+describe('Captain (#1074)', () => {
+  it('groups the captain and banked points beside the face in the same tap target', () => {
     const { squad, lineup } = getState();
     const player = squad.find(p => p.id === lineup.starters[0])!;
     player.unspentPoints = 2;
-    commitLineup({ ...lineup, captain: player.id, kicker: player.id });
+    commitLineup({ ...lineup, captain: player.id });
     openLineupScreen();
     const card = q('[data-spot="s0"]');
     const badges = card.querySelector('.nrl-pcard-body')!.querySelector('.nrl-lineup-badges')!;
-    expect(badges.querySelector('.nrl-pcard-tag')?.textContent).toBe('C K');
+    expect(badges.querySelector('.nrl-pcard-tag')?.textContent).toBe('C');
     expect(badges.querySelector('.nrl-squad-banked')?.textContent).toBe('+2');
-    expect(card.getAttribute('aria-label')).toContain('captain, goal-kicker');
+    expect(card.getAttribute('aria-label')).toContain('captain');
   });
 
-  it('appoints both roles from the Pitch, updates the markers and lets either return to Automatic', () => {
+  it('appoints a captain, updates the marker and lets him return to Automatic', () => {
     openLineupScreen();
     const before = getState().lineup;
     vi.mocked(saves.save).mockClear();
@@ -99,7 +99,7 @@ describe('Pitch roles (#1074)', () => {
     q('[data-lineup-roles]').click();
     expect(q('.nrl-lineup-roles').textContent).toContain('Starters only');
 
-    for (const [role, slot, marker] of [['captain', 0, 'C'], ['kicker', 1, 'K']] as const) {
+    for (const [role, slot, marker] of [['captain', 1, 'C']] as const) {
       const id = before.starters[slot]!;
       q(`[data-lineup-role="${role}"]`).click();
       expect(q('.nrl-player-choices').children.map(card => card.getAttribute('data-player-choice'))).toEqual(before.starters);
@@ -107,18 +107,18 @@ describe('Pitch roles (#1074)', () => {
       expect(getState().lineup[role]).toBe(id);
       expect(q(`[data-spot="s${slot}"]`).querySelector('.nrl-pcard-tag')?.textContent).toContain(marker);
     }
-    expect(getState().lineup).toEqual({ ...before, captain: before.starters[0], kicker: before.starters[1] });
-    expect(saves.save).toHaveBeenCalledTimes(2);
+    expect(getState().lineup).toEqual({ ...before, captain: before.starters[1] });
+    expect(saves.save).toHaveBeenCalledTimes(1);
 
     closeModal();
     q('[data-lineup-roles]').click();
-    for (const role of ['captain', 'kicker'] as const) {
+    for (const role of ['captain'] as const) {
       q(`[data-lineup-role="${role}"]`).click();
       expect(q(`[data-player-choice="${getState().lineup[role]}"]`).getAttribute('aria-pressed')).toBe('true');
       q(`[data-role-auto="${role}"]`).click();
       expect(getState().lineup[role]).toBeNull();
     }
-    expect(saves.save).toHaveBeenCalledTimes(4);
+    expect(saves.save).toHaveBeenCalledTimes(2);
   });
 });
 

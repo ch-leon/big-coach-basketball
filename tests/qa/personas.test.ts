@@ -1,7 +1,4 @@
-import { revision33Odds } from '../helpers/revision33';
-import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
-import { describe, expect, it, onTestFinished } from 'vitest';
-import { applyTuning } from '../../src/match/league/tuning';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createLegacyGame } from '../helpers/legacyGame';
 import { getState, setState, SAVE_VERSION } from '../../src/core/state';
@@ -27,15 +24,15 @@ describe('AI personas (#534)', () => {
       expect(p.label.length).toBeGreaterThan(0);
       expect(p.goals.length).toBeGreaterThan(0);
       expect(p.difficulties).toEqual(['easy', 'normal', 'hard']);
-      for (const key of ['events', 'training', 'facilities', 'recruits', 'staff', 'tactics', 'attackCoach', 'setPlays', 'points', 'calling', 'releases']) expect(p).toHaveProperty(key);
+      for (const key of ['events', 'training', 'facilities', 'recruits', 'staff', 'tactics', 'points', 'releases']) expect(p).toHaveProperty(key);
       const [low, high] = ranges[p.id as keyof typeof ranges];
       expect(p.mistakeRate).toBeGreaterThanOrEqual(low!);
       expect(p.mistakeRate).toBeLessThanOrEqual(high!);
     }
-    expect(personaById('newcomer')).toMatchObject({ events: 'first', training: 'balanced', tactics: 'defaults', attackCoach: 'none', setPlays: 'none', points: { policy: 'partial' }, calling: 'none', releases: 'none' });
-    expect(personaById('min-maxer')).toMatchObject({ points: { policy: 'optimal', hold: 0 }, calling: 'ai', releases: 'none' });
+    expect(personaById('newcomer')).toMatchObject({ events: 'first', training: 'balanced', tactics: 'defaults', points: { policy: 'partial' }, releases: 'none' });
+    expect(personaById('min-maxer')).toMatchObject({ points: { policy: 'optimal', hold: 0 }, releases: 'none' });
     expect(personaById('casual-weekly').points.policy).toBe('focus');
-    expect(personaById('careless')).toMatchObject({ points: { policy: 'random', hold: 0.5 }, calling: 'none', releases: 'depth' });
+    expect(personaById('careless')).toMatchObject({ points: { policy: 'random', hold: 0.5 }, releases: 'depth' });
     expect(personaById('casual-weekly').staff.roles).not.toContain('analyst');
     expect(() => personaById('extra')).toThrow('Unknown persona');
   });
@@ -72,17 +69,9 @@ describe('AI personas (#534)', () => {
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);
-    const cards = await runLeaguePersona({ ...spec, weeks: 6, cardWeek: true });
-    expect(cards.problems).toEqual([]);
-    expect(cards.seasons[0]!.clubLoop).toBeUndefined();
   }, 60_000);
 
   it('League persona coaches have a sit-down whenever one can run, cheapest sponsor first, beside their outreach (#1025)', async () => {
-    onTestFinished(revision33Odds());
-    // Ball-watching (engine revision 32) changes this seed's matches; the test is about the sit-down order the match results lead to, so it plays without it.
-    onTestFinished(applyTuning({ ...BEFORE_RUNNING_LINES, 'lapse.on': 0 }));
-    // Flat chat's pass and bust lift (#1581, engine revision 40) move rival flyers' matches, so it plays with specials off too.
-    onTestFinished(applyTuning({ 'specials.on': 0 }));
     // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.
     // Chasing late (#651, engine revision 30) moved seed 7919's results (2 sit-downs, no Pizza);
     // seed 7817 is the nearest that still plays all four. The 60m default field (engine revision 31)
@@ -112,7 +101,7 @@ describe('AI personas (#534)', () => {
     expect(leaguePersonaMarkdown([none])).toContain('| 0 | 0 | none |');
   }, 60_000);
 
-  it('each starter plays real weeks; defaults stay shallow and min-maxer uses coach/playbook/tactics APIs', () => {
+  it('each starter plays real weeks; defaults stay shallow and min-maxer uses the building and tactics APIs', () => {
     for (const p of PERSONAS) {
       createLegacyGame('Policy', 42);
       initLeague(getState());
@@ -122,15 +111,10 @@ describe('AI personas (#534)', () => {
       expect(r.career?.matches).toHaveLength(2);
       expect(TRAINING_FOCI).toContain(getState().training.focus);
       if (p.id === 'min-maxer') {
-        expect(getState().staff.some(s => s.role === 'attackCoach')).toBe(true);
-        expect(getState().playbook.owned.length).toBeGreaterThan(0);
-        expect(r.career!.matches.some(m => m.takenPlays.length > 0)).toBe(true);
         expect(getState().facilities.length).toBeGreaterThan(0);
       }
       if (p.id === 'newcomer' || p.id === 'casual-weekly') {
         expect(getState().training.focus).toBe('balanced');
-        expect(getState().staff.some(s => s.role === 'attackCoach')).toBe(false);
-        expect(getState().lineup.plays).toEqual([]);
       }
     }
   }, 30_000);
@@ -144,20 +128,6 @@ describe('AI personas (#534)', () => {
     }
   }, 20_000);
 
-  it('UK persona smoke is deterministic with the prepared UK pack', async () => {
-    try {
-      const spec = { seed: 19, seasons: 1, weeks: 3, mode: 'persona' as const, persona: 'newcomer', difficulty: 'easy' as const, pack: 'uk' as const };
-      const a = runSoak(spec), b = runSoak(spec);
-      expect(a.problems).toEqual([]);
-      expect(stable(a)).toEqual(stable(b));
-      expect(getState().pack).toBe('uk');
-      expect(getState().league.clubs).toHaveLength(12);
-      const loaded = runSoak({ seed: 19, seasons: 1, weeks: 1, mode: 'persona', persona: 'newcomer', fromSave: getState() });
-      expect(loaded).toMatchObject({ pack: 'uk', difficulty: 'easy', fromSave: true });
-      expect(loaded.career?.saves[0]?.ok).toBe(true);
-    } finally { }
-  }, 20_000);
-
   it('save round-trips install production-validated loads and count repairs or refusals', () => {
     createLegacyGame('Saves', 9); initLeague(getState());
     const s = getState();
@@ -165,7 +135,7 @@ describe('AI personas (#534)', () => {
     const repaired = careerRoundTrip({ ...s, lineup: { ...s.lineup, bench: [s.lineup.starters[0]!, 'gone'] } }, 1);
     expect(repaired.ok).toBe(true);
     expect(repaired.repairs.length).toBeGreaterThan(0);
-    expect(getState().lineup.starters).toHaveLength(9);
+    expect(getState().lineup.starters).toHaveLength(5);
     const bad = careerRoundTrip({ ...s, money: NaN }, 2);
     expect(bad.ok).toBe(false);
     expect(bad.message).toBeDefined();
@@ -200,10 +170,9 @@ describe('AI personas (#534)', () => {
     failed.finish(); failed.dispose();
     expect(failed.metrics.seasons[0]).toMatchObject({ completed: false, minMoney: opening - 500, failures: 1, finance: { events: -500 } });
     const r: SoakResult = { seed: 1, mode: 'persona', persona: personaById('newcomer'), career: observer.metrics,
-      start: { bestNine: 55, rivalMean: 55, rivalRange: [50, 60] }, seasons: [], problems: [], ms: 0 };
+      start: { bestFive: 55, rivalMean: 55, rivalRange: [50, 60] }, seasons: [], problems: [], ms: 0 };
     const baseline = makeBaseline([r], 'boundaries');
     expect(compareBaseline([{ ...r, liveRivals: true }], baseline).compared).toBe(0);
-    expect(compareBaseline([{ ...r, fromVersion: 1 }], baseline).compared).toBe(0);
     expect(makeBaseline([{ ...r, fromSave: true }], 'loaded').cases).toEqual([]);
     const future = structuredClone(r);
     future.career!.seasons[1]!.broke = true;
@@ -241,7 +210,7 @@ describe('AI personas (#534)', () => {
     });
     expect(boardNotes(observer.metrics.seasons).join('\n')).toContain('S1 sacked: met Finish in the top 4 (the grand final or the title counts); missed Have 4 facilities built.');
     const r: SoakResult = { seed: 1, mode: 'persona', persona: personaById('newcomer'), career: observer.metrics,
-      start: { bestNine: 50, rivalMean: 50, rivalRange: [50, 60] }, seasons: [], problems: [], ms: 0 };
+      start: { bestFive: 50, rivalMean: 50, rivalRange: [50, 60] }, seasons: [], problems: [], ms: 0 };
     const report = personaReport([r], { compared: 0, warnings: [] });
     expect(report).toContain('missed Have 4 facilities built');
     expect(report).not.toContain('sacked in a premiership season');
@@ -253,14 +222,13 @@ describe('AI personas (#534)', () => {
     expect(effectValue({ kind: 'modifier', label: 'Rent', trigger: 'weekly', weeks: 3, effects: [{ kind: 'money', amount: 200 }] })).toBe(600);
   });
 
-  it('flags attack/defence and taken-play win-share outliers versus the rest', () => {
+  it('flags offence and defence win-share outliers versus the rest', () => {
     const game = (win: boolean): CareerMatch => ({ season: 1, round: 1, kind: 'regular', forfeit: false, win, draw: false,
-      tactics: { attack: win ? 'grind' : 'balanced', defence: 'slide' }, opponent: { attack: 'balanced', defence: 'rush' }, takenPlays: win ? ['block-play'] : [] });
+      tactics: { offence: win ? 'inside' : 'balanced', defence: 'man' }, opponent: { offence: 'balanced', defence: 'zone' } });
     const games = [...Array.from({ length: 10 }, () => game(true)), ...Array.from({ length: 10 }, () => game(false))];
-    expect(outliers(games, 'strategy').every(o => o.warning)).toBe(true);
-    expect(outliers(games, 'play')[0]).toMatchObject({ cell: 'block-play', games: 10, winShare: 1, restGames: 10, restWinShare: 0, warning: true });
-    expect(outliers(games.slice(0, 2), 'play')[0]?.warning).toBe(false);
-    expect(outliers([{ ...game(true), kind: 'trial' }, { ...game(true), forfeit: true }], 'strategy')).toEqual([]);
+    expect(outliers(games).every(o => o.warning)).toBe(true);
+    expect(outliers(games.slice(0, 2))[0]?.warning).toBe(false);
+    expect(outliers([{ ...game(true), kind: 'trial' }, { ...game(true), forfeit: true }])).toEqual([]);
   });
 
   it('baseline comparison warns without failing a healthy run; markdown and rollups cover all metrics', () => {
@@ -275,19 +243,15 @@ describe('AI personas (#534)', () => {
     expect(summary.progression['90']).toMatchObject({ meanWeeks: null, reached: 0, censored: 1 });
     expect(Object.keys(summary.finance)).toEqual([...FINANCE_LINES]);
     const report = personaReport([r], compareBaseline([r], baseline));
-    for (const word of ['Baseline warnings', 'Progression', 'unrecoverable', 'thrown ticks', 'taken-play', 'Per career', 'unreached', 'weeks in debt', 'Balance flags']) expect(report).toContain(word);
-    const differentPack = { ...r, pack: 'uk' as const };
-    expect(compareBaseline([differentPack], baseline).compared).toBe(0);
+    for (const word of ['Baseline warnings', 'Progression', 'unrecoverable', 'thrown ticks', 'Per career', 'unreached', 'weeks in debt', 'Balance flags']) expect(report).toContain(word);
     const checked = JSON.parse(readFileSync('src/qa/personas/baseline.json', 'utf8'));
     expect(checked.schema).toBe(1);
   }, 15_000);
 
   it('uses the real five-minute match and spends stat points in character', () => {
     const match = measuredMatch();
-    expect(match.halves).toBe(2);
-    expect(match.halfMinutes).toBe(2.5);
-    expect(match.totalMinutes).toBe(5);
-    expect([100, 80, 60]).toContain(match.fieldLength);
+    expect(match.quarters).toBe(4);
+    expect(match.totalMinutes).toBeCloseTo(4 * match.quarterMinutes);
     createLegacyGame('Points', 3);
     const room = (p: ReturnType<typeof getState>['squad'][number]) => shownStats(p.position).reduce((n, k) => n + Math.max(0, (p.ceilings[k] ?? p.stats[k]) - p.stats[k]), 0);
     const host = getState().squad.find(p => room(p) >= 4);

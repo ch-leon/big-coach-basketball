@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  __setLabs, commentaryMode, developerSession, setCommentaryMode, devSettingsBuildOn, devSettingsEntryVisible, devSettingsFrom, experimentOn, labsBlocksAnalytics,
+  __setLabs, devSettingsBuildOn, devSettingsEntryVisible, devSettingsFrom, experimentOn, labsBlocksAnalytics,
   labsVisible, labsVisibleFrom, overrideOn, readLabs, setExperiment, turnAllOff, OPEN_SCREENS,
 } from '../../src/labs/flags';
 import { exportSave } from '../../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
-import { resolveBootField } from '../../src/match/fieldSettings';
 import { unlockDevSettings } from './unlock';
 
 afterEach(() => { __setLabs(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -44,13 +43,11 @@ describe('browser-local Labs', () => {
     __setLabs(hidden);
     expect(experimentOn('match-controls')).toBe(false);
     expect(overrideOn(OPEN_SCREENS)).toBe(false);
-    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(60);
     expect(labsBlocksAnalytics()).toBe(false);
     vi.unstubAllEnvs();
     __setLabs(hidden);
     expect(experimentOn('match-controls')).toBe(true);
     expect(overrideOn(OPEN_SCREENS)).toBe(true);
-    expect(resolveBootField({ worker: false, stored: JSON.stringify(hidden) })).toBe(100);
     expect(labsBlocksAnalytics()).toBe(true);
   });
   it('defaults off, switches independently, and turns everything including visibility off', () => {
@@ -69,34 +66,6 @@ describe('browser-local Labs', () => {
   it('rejects bad or incomplete stored data as all off', () => {
     for (const raw of [null, '{', '[]', '{"visible":true}', '{"visible":true,"on":{"match-controls":"true"},"hintsSeen":[]}']) {
       expect(readLabs(raw)).toEqual({ visible: false, on: {}, hintsSeen: [] });
-    }
-  });
-  it('stores voice mode only in Labs and Reset all switches it off', () => {
-    const data = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => data.get(key) ?? null,
-      setItem: (key: string, value: string) => { data.set(key, value); },
-    });
-    try {
-      const state = createNewGame('Labs', 981);
-      const bytes = exportSave(state);
-      expect(state.version).toBe(SAVE_VERSION);
-      expect(commentaryMode()).toBe('off');
-      setCommentaryMode('stock');
-      expect(labsBlocksAnalytics()).toBe(true);
-      expect(developerSession()?.experiments).toContain('spoken-commentary');
-      expect(readLabs(data.get('nrl-sim-labs')).commentary).toBe('stock');
-      __setLabs(null);
-      expect(commentaryMode()).toBe('stock');
-      setCommentaryMode('phone');
-      expect(commentaryMode()).toBe('phone');
-      expect(exportSave(state)).toBe(bytes);
-      turnAllOff();
-      expect(commentaryMode()).toBe('off');
-      expect(readLabs(data.get('nrl-sim-labs')).commentary).toBeUndefined();
-      expect(labsBlocksAnalytics()).toBe(false);
-    } finally {
-      vi.unstubAllGlobals();
     }
   });
   it('never adds Labs to a save payload', () => {

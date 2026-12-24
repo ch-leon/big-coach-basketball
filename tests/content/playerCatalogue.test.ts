@@ -4,9 +4,6 @@ import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { CAPTAIN_ID, OPENING_CATALOGUE, OPENING_CATALOGUE_VERSION, RIVAL_REGULARS,
   validatePlayerCatalogue } from '../../src/content/career/playerCatalogue';
 import { overallRating } from '../../src/data/player';
-import { goalChance } from '../../src/match/league/goals';
-import { refillSeconds, stepGas, tankSeconds } from '../../src/match/league/gas';
-import { highBall } from '../../src/match/league/kickContest';
 import { salaryDemand } from '../../src/systems/cap';
 
 const player = (id: string) => OPENING_CATALOGUE.find(entry => entry.id === id)!;
@@ -56,19 +53,5 @@ describe('the versioned opening player catalogue', () => {
       expect(salaryDemand(entry)).toBeGreaterThan(20_000);
       expect(salaryDemand(entry)).toBeLessThan(33_000);
     }
-    function repeatedSprints(stamina: number) {
-      const gas = { gas: 1, blown: false };
-      let timesBlown = 0;
-      for (let tick = 0; tick < 600; tick++) {
-        const sprinting = tick % 120 < 33;
-        if (stepGas(gas, sprinting, false, 1, tankSeconds(stamina), refillSeconds(stamina), 0.1)) timesBlown++;
-      }
-      return timesBlown;
-    }
-    expect(repeatedSprints(merv.stats.stamina)).toBeGreaterThan(repeatedSprints(overallRating(merv)));
-    const bomb = (handling: number) => highBall(65, handling, 20, false);
-    expect(bomb(darryl.stats.handling).spill).toBeGreaterThan(bomb(overallRating(darryl)).spill);
-    const goal = () => goalChance({ x: 50, y: 13 }, { x: 100, y: 34 }, kicking);
-    expect(goal(kel.stats.shooting)).toBeGreaterThan(goal(overallRating(kel)));
   });
 });

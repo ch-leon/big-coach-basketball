@@ -14,7 +14,7 @@ import { chooseEvent, plantPending, rivalStars } from '../../src/systems/events'
 import { autoPick, commitLineup, effectiveRating, placeAt, positionFit, resolveLineup, statsAt } from '../../src/systems/lineup';
 import { captureMiniMissionAbandon, captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { canLearnProp, markFormerClubStart } from '../../src/systems/miniMissions/conversion';
+import { canLearnCentre, markFormerClubStart } from '../../src/systems/miniMissions/conversion';
 import { miniMissionCandidates } from '../../src/systems/miniMissions/offers';
 import { validMiniMissions } from '../../src/systems/miniMissions/validation';
 import { archiveRetirees } from '../../src/systems/playerCareer';
@@ -22,8 +22,7 @@ import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { miniMissionMember } from '../../src/systems/miniMissions/participants';
 import { miniMissionBooking, settleMiniMissions } from '../../src/systems/miniMissions/settle';
-import { boosterMatch, boosterTargets } from '../../src/systems/matchBoosters';
-import { playerRivalContext } from '../../src/systems/rivalRound';
+import { kickoffRoster } from '../../src/systems/rivalRound';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
 import { awardAppearanceXp, trainedSquad } from '../../src/systems/training';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
@@ -86,9 +85,7 @@ describe('Make me a prop (#1360)', () => {
     const kickoff = playerMatchSheet(s,resolveLineup(s.lineup,s.squad),new Set()).roster!;
     const prop = kickoff.find(p => p.id === hunterId())!;
     expect(prop.stats!.strength).toBe(learning ? 46 * .92 : 42);
-    expect.soft(playerRivalContext(s).playerRoster).toEqual(kickoff);
-    const targets = boosterTargets(s,boosterMatch(s)!,'strength');
-    expect(targets.find(t => t.player.id === hunterId())!.before).toBe(prop.stats!.strength);
+    expect.soft(kickoffRoster(s)).toEqual(kickoff);
   });
 
   it('names the recruit when only the teacher is in the wrong spot', async () => {
@@ -316,7 +313,7 @@ describe('real eligibility and the signed agreement', () => {
     const s = await draw();
     const recruit = rivalStars(s).find(r => r.player.id === hunterId())!.player;
     const veteran = {...recruit,age:32,stats:{...recruit.stats,stamina:63.6},ceilings:{...recruit.ceilings,stamina:70}};
-    expect(canLearnProp(veteran)).toBe(true);
+    expect(canLearnCentre(veteran)).toBe(true);
   });
 
   it('warns on a price change, requires another confirmation and never changes the ordinary reply', async () => {

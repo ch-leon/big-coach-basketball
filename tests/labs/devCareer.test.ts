@@ -20,9 +20,7 @@ import {
 import { uiScreenLockReason } from '../../src/labs/screenOverride';
 import { screenLockReason, screensDue } from '../../src/systems/screenUnlocks';
 import { initLeague } from '../../src/systems/fixtures';
-import { attackCoach } from '../../src/systems/staff';
 import { FINANCE_STARTING_CASH } from '../../src/data/financeRules';
-import { PLAYS_BY_ID } from '../../src/data/plays';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { devMarkerText } from '../../src/labs/marker';
 import { unlockDevSettings } from './unlock';
@@ -61,7 +59,7 @@ function bootPlaytestPage(): void {
   expect(boot).not.toBeNull();
   setActiveSlot(1);
   if (boot!.fresh) {
-    createNewGame('Playtest XIII', 519, { difficulty: 'normal' });
+    createNewGame('Playtest Five', 519, { difficulty: 'normal' });
     initLeague(getState());
     expect(applyPlaytestPreset()).toEqual([]);
     save(getState());
@@ -105,7 +103,7 @@ it('backs up the slot keys and reloads into playtest from the title', () => {
   expect(write.mock.calls.map(([key]) => key)).toEqual([DEV_TEST_BACKUP_KEY, LABS_KEY]);
   expect(storage.dump(isNormal)).toEqual(before);
   expect(JSON.parse(storage.getItem(DEV_TEST_BACKUP_KEY)!)).toMatchObject(before);
-  expect(testCareer()).toEqual({ preset: 'block-play', fresh: true, from: 1 });
+  expect(testCareer()).toEqual({ preset: 'club', fresh: true, from: 1 });
   expect(reload).toHaveBeenCalledOnce();
 });
 
@@ -115,15 +113,15 @@ describe('the career namespace', () => {
     const before = storage.dump(isNormal);
     setCareerNamespace(DEV_TEST_PREFIX);
     setActiveSlot(1);
-    createNewGame('Playtest XIII', 1);
+    createNewGame('Playtest Five', 1);
     save(getState());
     __flushSaveMeta();
-    writeLiveMatch({ season: 1, week: 1, round: 1, homeId: 'player', awayId: 'x', seed: 1, calls: [], tick: 5 });
+    writeLiveMatch({ season: 1, week: 1, round: 1, homeId: 'player', awayId: 'x', seed: 1, plans: [], tick: 5 });
     clearLiveMatch(2);
     expect(storage.dump(isNormal)).toEqual(before);
     expect(storage.getItem(DEV_TEST_PREFIX + slotKey(1))).not.toBeNull();
     expect(storage.getItem(DEV_TEST_PREFIX + liveMatchKey(1))).not.toBeNull();
-    expect(load()?.clubName).toBe('Playtest XIII');
+    expect(load()?.clubName).toBe('Playtest Five');
     setCareerNamespace(null);
     setActiveSlot(2);
     expect(load()?.clubName).toBe('Leon Real Club');
@@ -139,7 +137,7 @@ describe('setting up the playtest career', () => {
     expect(storage.dump(isNormal)).toEqual(before);
     const backup = JSON.parse(storage.getItem(DEV_TEST_BACKUP_KEY)!) as Record<string, string | null>;
     for (const key of careerKeys()) expect(backup[key]).toBe(storage.getItem(key));
-    expect(testCareer()).toEqual({ preset: 'block-play', fresh: true, from: 2 });
+    expect(testCareer()).toEqual({ preset: 'club', fresh: true, from: 2 });
     // The reload's pagehide must not write anything now.
     setState({ money: 1 });
     save(getState());
@@ -242,16 +240,13 @@ describe('setting up the playtest career', () => {
 });
 
 describe('the playtest career', () => {
-  it('is built through the game’s routes: a Direct attack coach, Block play bought and picked, the bank still flush', () => {
+  it('is built through the game’s routes: a named club with the bank untouched', () => {
     normalCareer();
     enterTestCareer(deps());
     bootPlaytestPage();
     const s = getState();
-    expect(s.clubName).toBe('Playtest XIII');
-    expect(attackCoach(s)?.speciality).toBe('direct');
-    expect(s.playbook.owned).toEqual(['block-play']);
-    expect(s.lineup.plays).toEqual(['block-play']);
-    expect(s.money).toBe(FINANCE_STARTING_CASH.normal - 16_000 - PLAYS_BY_ID['block-play'].price);
+    expect(s.clubName).toBe('Playtest Five');
+    expect(s.money).toBe(FINANCE_STARTING_CASH.normal);
     expect(s.settings.tutorialDone).toBe(true);
     expect(s.settings.playbackSpeed).toBe(1);
     expect(s.version).toBe(SAVE_VERSION); // no save-format change
@@ -268,7 +263,7 @@ describe('the playtest career', () => {
     setState({ money: 0 }); // A reload must read the saved 99 instead of reusing memory.
     setCareerNamespace(null);
     bootPlaytestPage(); // the reload
-    expect(getState().clubName).toBe('Playtest XIII');
+    expect(getState().clubName).toBe('Playtest Five');
     expect(getState().money).toBe(99);
     expect(storage.dump(isNormal)).toEqual(before);
   });
@@ -407,7 +402,7 @@ describe('the developer marker', () => {
     vi.unstubAllEnvs();
     setExperiment('match-controls', true);
     expect(devMarkerText(developerSession())).toBe('DEV');
-    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'block-play', fresh: false, from: 1 } });
+    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'club', fresh: false, from: 1 } });
     expect(developerSession()).toEqual({ testCareer: true, overrides: [], experiments: [] });
     expect(devMarkerText(developerSession())).toBe('TEST CAREER');
   });
@@ -427,7 +422,7 @@ describe('analytics stays off for a real developer session, not for the Settings
     __setLabs({ visible: false, on: {}, hintsSeen: [] });
     expect(labsVisible()).toBe(false);
     expect(labsBlocksAnalytics()).toBe(false);
-    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'block-play', fresh: false, from: 1 } });
+    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'club', fresh: false, from: 1 } });
     expect(labsVisible()).toBe(true);
     expect(labsBlocksAnalytics()).toBe(true);
   });

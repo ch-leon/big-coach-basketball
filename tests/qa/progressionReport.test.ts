@@ -67,8 +67,8 @@ describe('three-season progression report (#541)', () => {
     const division = divisions.find(d => d.id === startingDivisionId)!;
     expect(report.weeksPerSeason).toBe(calendarSlots.length);
     expect(starts).toHaveLength((trialSlots.length + division.regularSlots.length) * 3);
-    expect(starts.some(m => m.tries > 0)).toBe(true);
-    expect(starts.some(m => m.lineBreaks > 0)).toBe(true);
+    expect(starts.some(m => m.points > 0)).toBe(true);
+    expect(starts.some(m => m.playmaking > 0)).toBe(true);
     expect(starts.some(m => m.playerOfMatch)).toBe(true);
     expect(report.facilities[2]!.training.map(f => f.defId).sort()).toEqual(
       Object.values(FACILITY_CATALOG).filter(f => f.training).map(f => f.id).sort(),
@@ -88,8 +88,8 @@ describe('three-season progression report (#541)', () => {
         const previousLevel = 1 + Math.floor(earned / PROGRESSION.XP_PER_LEVEL + 1e-9);
         for (const slot of calendarSlots) {
           const match = workload.matches.find(m => m.slot === slot.id);
-          const matchXP = match ? PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP * match.tries +
-            PROGRESSION.LINE_BREAK_XP * match.lineBreaks + PROGRESSION.POTM_XP * Number(match.playerOfMatch) : 0;
+          const matchXP = match ? PROGRESSION.STARTER_XP + PROGRESSION.SCORING_XP * Math.floor(match.points / 5) +
+            PROGRESSION.PLAY_XP * Math.floor(match.playmaking / 5) + PROGRESSION.POTM_XP * Number(match.playerOfMatch) : 0;
           earned += (PROGRESSION.WEEKLY_XP + matchXP) * factor * ageMod(year.age);
           week++;
           if (first === null && earned >= PROGRESSION.XP_PER_LEVEL - 1e-9) first = week;

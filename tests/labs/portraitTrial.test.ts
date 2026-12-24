@@ -12,7 +12,6 @@ import { STUDY_STRIPS } from '../../src/labs/art/chibi/strips';
 import { loadPortraitArt } from '../../src/labs/playerArt';
 
 const kit = STUDY_STRIPS[0]!.kit;
-const trial = '?portraitTrial=chibi';
 const digest = (image: PixelBuffer) => createHash('sha256').update(image.data).digest('hex');
 
 describe('squad portrait preview', () => {
@@ -26,25 +25,14 @@ describe('squad portrait preview', () => {
     vi.unstubAllEnvs();
   });
 
-  it('loads by default and allows the old portraits only for developer comparisons', async () => {
-    const original = '?portraitTrial=game';
-    expect(loadPortraitArt(original)).toBeUndefined();
-    for (const query of ['', '?artTrial=88', '?portraitTrial', '?portraitTrial=other']) {
-      await expect(loadPortraitArt(query)).resolves.toBeUndefined();
-    }
-    vi.stubEnv('VITE_DEV_SETTINGS', 'off');
-    await expect(loadPortraitArt(original)).resolves.toBeUndefined();
-    vi.stubEnv('VITE_DEV_SETTINGS', '1');
-    for (const release of ['1', 'true', 'YES']) {
-      vi.stubEnv('VITE_RELEASE', release);
-      await expect(loadPortraitArt(original + '&labs=1')).resolves.toBeUndefined();
-    }
+  it('loads the drawn portraits', async () => {
+    await expect(loadPortraitArt()).resolves.toBeUndefined();
   });
 
   it('replaces cached images, preserving the image ratio and unkeyed identity', async () => {
     const player = { id: 'legacy-free-agent', position: 'PG' } as const;
     const original = portraitDataUrl(player, TRAINING_KIT, digest);
-    await loadPortraitArt('');
+    await loadPortraitArt();
     expect(portraitCacheSize()).toBe(0);
     const image = framedBust(appearanceFor(player.id, player.position), TRAINING_KIT, mouthForPlayer(player.id));
     expect(image.w * 52).toBe(image.h * 48);
@@ -55,7 +43,7 @@ describe('squad portrait preview', () => {
   });
 
   it('uses the profile and natural build, and repaints for a changed kit shade', async () => {
-    await loadPortraitArt(trial);
+    await loadPortraitArt();
     const encode = vi.fn(digest);
     const player = { id: 'one', appearanceKey: profileAppearanceKey('v1-local-123'), position: 'SG' } as const;
     const first = portraitDataUrl(player, kit, encode);
@@ -67,7 +55,7 @@ describe('squad portrait preview', () => {
   });
 
   it('keeps every framed profile distinct in one strip and evicts the oldest entry', async () => {
-    await loadPortraitArt(trial);
+    await loadPortraitArt();
     const encode = vi.fn(digest);
     const players = OPENING_CATALOGUE.map(({ id, position }) => ({ id, position, appearanceKey: profileAppearanceKey(id) }));
     const images = players.map(p => portraitDataUrl(p, kit, encode));

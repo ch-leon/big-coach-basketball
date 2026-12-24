@@ -5,19 +5,18 @@ import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSav
 import { getState, loadState, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
-import { advanceWeek, advanceWeeks, failedIntervalProblem, miniMissionSheetsForDraw, registerTickHook, weekHeld, withFastForward, type WeekRelease } from '../../src/core/time';
+import { advanceWeek, advanceWeeks, miniMissionSheetsForDraw, registerTickHook, weekHeld, withFastForward, type WeekRelease } from '../../src/core/time';
 import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionKind, type MiniMissionProof,
   type MiniMissionResult, type MiniMissionRun, type MiniMissionTerms } from '../../src/data/miniMissions';
 import { applyGear, grantClubGear, previewGear } from '../../src/systems/gear';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { resolveLineup } from '../../src/systems/lineup';
-import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
-import { MATCH_RESTARTED_TEXT, resumePlayerMatch } from '../../src/systems/matchday';
+import { readLiveMatch } from '../../src/systems/liveMatchRecord';
+import { resumePlayerMatch } from '../../src/systems/matchday';
 import { endMiniMission, miniMissionLastChance, stepMiniMission } from '../../src/systems/miniMissions/progress';
 import { miniMissionFixtureFact, miniMissionKickoff, regularMiniMissionGames, type MiniMissionMatch } from '../../src/systems/miniMissions/facts';
 import { miniMissionOpportunities, settleMiniMissions } from '../../src/systems/miniMissions/settle';
-import { recoverWeeklyFatigue, weeklyRecovery } from '../../src/systems/weeklyFatigue';
 import { enterOpenCup, finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { acceptConditioning, bench, drawConditioning, toby } from '../helpers/miniMissionConditioning';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
@@ -98,65 +97,19 @@ describe('mini mission interval ownership', () => {
     expect(migrateState(getState()).ok).toBe(true);
   });
 
-  it.each(['captain', 'starter ID', 'bench ID', 'duplicate role', 'duplicate ID', 'unfieldable role', 'missing starter'])(
-    'restarts a parked Card Week match before playing or skipping it (%s)', async issue => {
-      const s = await regular();
-      setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
-      playSlot();
-      const previous = reload().miniMissions.sheets[0]!;
-      expect(previous.slot).toBe(s.week);
-      const parked = kickoff();
-      expect(parked.live.onProgress?.([{tick: 10, side: 'home', call: 'hit-up'}], 30, [])).toBe(true);
-      const record = readLiveMatch()!;
-      const side = record.sheets!.home.clubId === s.clubId ? record.sheets!.home : record.sheets!.away;
-      const roster = side.roster!;
-      if (issue === 'captain') delete side.captain;
-      if (issue === 'starter ID') delete roster[1].id;
-      if (issue === 'bench ID') delete side.bench![0].id;
-      if (issue === 'duplicate role') roster[1].position = roster[0].position;
-      if (issue === 'duplicate ID') roster[1].id = roster[0].id!;
-      if (issue === 'unfieldable role') roster[1].position = 'PF';
-      if (issue === 'missing starter') roster.splice(1, 1);
-      expect(writeLiveMatch(record)).toBe(true);
-      reload();
-      const warnings: string[] = [];
-      bus.on('ui:notify', ({text}) => { if (text === MATCH_RESTARTED_TEXT) warnings.push(text); });
-      const restarted = kickoff();
-      const restored = readLiveMatch()!;
-      if (issue === 'captain') finishMatch(restarted);
-      else bus.emit('match:finished', { fixture: restarted.fixture, skipped: true, result: {
-        homeScore: 24, awayScore: 0, events: [], injuries: [],
-        ...EMPTY_MATCH,
-      } });
-      expect(failedIntervalProblem()).toBeNull();
-      expect(restarted.live.resumeAt).toBeUndefined();
-      expect(restarted.live.calls).toEqual([]);
-      expect(own(restarted)).toEqual(own(parked));
-      expect(restored).toMatchObject({ tick: 0, calls: [], seed: record.seed });
-      expect(warnings).toEqual([MATCH_RESTARTED_TEXT]);
-      expect(readLiveMatch()).toBeNull();
-      const after = reload();
-      expect(after.week).toBe(s.week + 2);
-      expect(after.miniMissions.sheets).toEqual([previous, expect.objectContaining({
-        slot: s.week + 1, fixtureId: record.fixtureId, captain: own(parked).captain,
-        starters: own(parked).roster!.map(p => p.id), bench: own(parked).bench!.map(p => p.id),
-      })]);
-    });
-
   it('rejects a wrong fixture, season, club, division, trial or rival sheet', async () => {
     const s = await regular();
     const match = kickoff();
-    const picked = resolveLineup(s.lineup, s.squad);
     const fixture = match.fixture;
-    const read = (change: Partial<typeof fixture>) => miniMissionKickoff(s, {...fixture,...change}, own(match), picked, new Set());
+    const read = (change: Partial<typeof fixture>) => miniMissionKickoff(s, {...fixture,...change}, own(match), new Set());
     expect(read({})).toBeDefined();
     expect(read({id: 'other'})).toBeUndefined();
     expect(read({stageId: 'trial'})).toBeUndefined();
     expect(read({competitionId: 'other'})).toBeUndefined();
     expect(read({homeId: 'rival-1', awayId: 'rival-2'})).toBeUndefined();
-    expect(miniMissionKickoff({...s, season: s.season + 1}, fixture, own(match), picked, new Set())).toBeUndefined();
+    expect(miniMissionKickoff({...s, season: s.season + 1}, fixture, own(match), new Set())).toBeUndefined();
     const rival = match.home.clubId === s.clubId ? match.away : match.home;
-    expect(miniMissionKickoff(s, fixture, rival, picked, new Set())).toBeUndefined();
+    expect(miniMissionKickoff(s, fixture, rival, new Set())).toBeUndefined();
     finishMatch(match);
   });
 
@@ -194,26 +147,18 @@ describe('mini mission interval ownership', () => {
     expect(kinds).toEqual(new Set(['league', 'cup', 'knockout']));
   }, 30_000);
 
-  it.each([false, true])('keeps gaps in a short nine including the first winger slot (Card Week %s)', async cardWeek => {
+  it('keeps gaps in a short five including the first guard slot', async () => {
     const s = await regular();
     const fit = s.lineup.starters.slice(2);
-    if (cardWeek) setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
     setState({ squad: s.squad.map(p => fit.includes(p.id) ? p : { ...p, injuredWeeks: 3 }) });
-    let match = kickoff();
-    if (cardWeek) {
-      expect(match.live.onProgress?.(30, [])).toBe(true);
-      reload();
-      match = kickoff();
-      expect(match.live.resumeAt).toBe(30);
-    }
-    expect(own(match).roster).toHaveLength(7);
+    const match = kickoff();
+    expect(own(match).roster).toHaveLength(3);
     finishMatch(match);
     expect(reload().miniMissions.sheets[0]?.starters).toEqual([null, null, ...fit]);
   });
 
   it('counts a parked bench place once after both holds and only reveals a confirmed save', async () => {
     const s = await benchCommitment();
-    const reserve = toby();
     const parked = kickoff();
     expect(parked.live.onProgress?.(50, [])).toBe(true);
     expect(resumePlayerMatch()).toBe(true);
@@ -227,7 +172,7 @@ describe('mini mission interval ownership', () => {
     bus.on('league:fixtures-settled', ({after}) => confirmed.push(after.miniMissions.active!.won));
     const starter = own(match).roster![0]!;
     bus.emit('match:finished', { fixture: match.fixture, result: {
-      homeScore: 20, awayScore: 10, events: [], benchPlayed: [reserve.id],
+      homeScore: 20, awayScore: 10, events: [],
       injuries: [{ teamId: s.clubId, playerId: starter.id!, playerName: starter.name, weeks: 3 }],
       ...EMPTY_MATCH,
     } });
@@ -294,7 +239,7 @@ describe('weekly costs and close', () => {
     const squad = finisherSquad(s);
     const [teacher,pupil] = squad;
     setState({squad:squad.map(p => p === pupil ? {...p,injuredWeeks:1,unspentPoints:3,xp:0} : p)});
-    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'marksman',teacherLevel:2,cost:3000 });
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'playmaker',teacherLevel:2,cost:3000 });
     const match = kickoff();
     expect(own(match).roster!.map(p => p.id)).toContain(pupil.id);
     finishMatch(match);
@@ -313,13 +258,13 @@ describe('weekly costs and close', () => {
     while (getState().week < getState().competitions!.calendar!.slots.length - 1) playSlot();
     setState({squad:finisherSquad(getState())});
     const [teacher, pupil] = getState().squad;
-    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'marksman',teacherLevel:2,cost:3000 });
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'playmaker',teacherLevel:2,cost:3000 });
     playSlot();
     playSlot();
     const closed = reload();
     expect(closed.miniMissions.results).toMatchObject([{phase: 'complete', won: 2, closedAt: now(closed)}]);
-    expect(closed.miniMissions.lessons).toMatchObject([{skill:'marksman',teacher:person(teacher),pupil:person(pupil)}]);
-    expect(closed.squad.find(p => p.id === pupil.id)!.traits).toContainEqual({id:'marksman',level:1});
+    expect(closed.miniMissions.lessons).toMatchObject([{skill:'playmaker',teacher:person(teacher),pupil:person(pupil)}]);
+    expect(closed.squad.find(p => p.id === pupil.id)!.traits).toContainEqual({id:'playmaker',level:1});
     expect(closed.miniMissions.active).toBeNull();
     const pick = previewLeagueEntry(closed, closed.competitions!.leagueCareer!.accepted!.leagueId);
     if (!pick.ok) throw Error(pick.message);
@@ -327,56 +272,6 @@ describe('weekly costs and close', () => {
     if (!next.ok) throw Error(next.message);
     expect(next.state.miniMissions.results).toEqual(closed.miniMissions.results);
     expect(next.state.miniMissions.sheets).toEqual([]);
-  });
-
-  it('ends a season on the last clinic without carrying a pending choice across entry', async () => {
-    await leagueCareer();
-    while (getState().week < getState().competitions!.calendar!.slots.length - 1) playSlot();
-    const [a,b] = getState().squad;
-    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: { [a.id]: 6, [b.id]: 24 } } });
-    activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a), person(b)], position: 'C',
-      prospects: [{id:'junior-a', name:'A'}, {id:'junior-b', name:'B'}] });
-    expect(weeklyRecovery(getState()).clinicLoss).toBe(6);
-    playSlot();
-    playSlot();
-    const closed = reload();
-    expect(closed.miniMissions.results).toMatchObject([{phase:'complete', won:2, closedAt: now(closed)}]);
-    expect(closed.miniMissions.choices).toEqual([]);
-  });
-
-  it('pauses an injured volunteer at order 1 and clears only the unearned booking after reload', async () => {
-    const s = await regular();
-    const [a,b] = s.squad;
-    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: { [a.id]: 50 } } });
-    activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a), person(b)], position: 'C',
-      prospects: [{id:'junior-a', name:'A'}, {id:'junior-b', name:'B'}] });
-    playSlot();
-    const prior = reload();
-    setState({ squad: prior.squad.map(p => p.id === b.id ? {...p, injuredWeeks: 1} : p),
-      cardWeek: {...prior.cardWeek!, weeklyFatigue: {[b.id]: 50}} });
-    expect(recoverWeeklyFatigue(getState()).cardWeek!.weeklyFatigue[b.id]).toBe(30);
-    const match = kickoff();
-    expect(getState().cardWeek!.weeklyFatigue[b.id]).toBe(30);
-    expect(getState().squad.find(p => p.id === b.id)!.injuredWeeks).toBe(0);
-    finishMatch(match);
-    const paused = reload();
-    expect(paused.miniMissions.active).toMatchObject({ won:1, used:1, terms:{people:[person(a)]},
-      log:[{proof:'clinic'}, {proof:'pause', reason:expect.stringContaining(b.name)}] });
-    expect(weeklyRecovery(paused).clinicLoss).toBe(0);
-    playSlot();
-    expect(reload().miniMissions.active).toMatchObject({won:1, used:2, log:[{proof:'clinic'}, {proof:'pause'}, {proof:'miss'}]});
-  });
-
-  it('spends a clinic chance for a fit volunteer with no fatigue, then requires a new booking', async () => {
-    const s = await regular();
-    const [a] = s.squad;
-    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0, weeklyFatigue: {} } });
-    activate({ ...header('councilClinics'), kind: 'councilClinics', people: [person(a)], position: 'C',
-      prospects: [{id:'junior-a', name:'A'}, {id:'junior-b', name:'B'}] });
-    playSlot();
-    const missed = reload();
-    expect(missed.miniMissions.active).toMatchObject({won:0, used:1, terms:{people:[]}, log:[{proof:'miss'}]});
-    expect(weeklyRecovery(missed).clinicLoss).toBe(0);
   });
 });
 
@@ -415,7 +310,7 @@ describe('remaining opportunities', () => {
     const s = await regular();
     setState({squad:finisherSquad(s)});
     const [teacher,pupil] = getState().squad;
-    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'marksman',teacherLevel:2,cost:3000 });
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'playmaker',teacherLevel:2,cost:3000 });
     const state = clone(getState());
     const run = state.miniMissions.active!;
     state.squad[0].suspendedWeeks = 1;
@@ -512,7 +407,7 @@ function run(kind: MiniMissionKind): MiniMissionRun {
   const h = header(kind, {season:1, clubId:'player', week:2});
   const terms: Record<MiniMissionKind, MiniMissionTerms> = {
     unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards', slot:8},
-    veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'marksman',teacherLevel:2,cost:3000},
+    veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'playmaker',teacherLevel:2,cost:3000},
     rivalUnsettled: {...h, kind:'rivalUnsettled', people:[a,b], rivalId:'rival', position:'PF', cost:15200,
       deal:{salary:15200,startSeason:1,endSeason:1}},
     missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', to:'brickWall', level:1},

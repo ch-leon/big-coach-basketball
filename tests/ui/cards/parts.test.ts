@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STAR_BANDS } from '../../../src/config';
-import { CARDS, cardDefById, type CardKind } from '../../../src/data/cards';
-import { ROGUELITE_SETS } from '../../../src/data/rogueliteSets';
-import { MICK_CARD } from '../../../src/data/mickDerby';
 import { playerCardTier } from '../../../src/data/player';
 import {
   cardBack, cardFace, miniCard, priceBadge, formatCardPrice, ensureCardPartStyles,
@@ -55,31 +52,6 @@ function expectParts(view: CardView): void {
 }
 
 describe('shared card faces', () => {
-  it('gives every deck kind a family and a type', () => {
-    const kinds = {
-      player: 'Squad', dilemma: 'Special', staff: 'Club', setPlay: 'Club',
-      trait: 'Squad', cash: 'Special', decree: 'Special', recovery: 'Matchday',
-      blueprint: 'Club', capBoost: 'Special', training: 'Matchday',
-      booster: 'Matchday', sponsor: 'Club', partnerDrill: 'Matchday', preparation: 'Matchday', clubExpense: 'Club',
-    } satisfies Record<CardKind, keyof typeof CARD_FAMILY_COLOURS>;
-
-    const all = [...CARDS, ...ROGUELITE_SETS.flatMap(set => set.cards)];
-    for (const def of all) {
-      expect(def.family, def.id).toBe(kinds[def.kind]);
-      expect(def.type.trim(), def.id).not.toBe('');
-    }
-    expect(new Set(all.map(def => def.kind))).toEqual(new Set(Object.keys(kinds)));
-  });
-
-  it('renders the deck and dynamically defined cards from plain data', () => {
-    const dynamic = [MICK_CARD, 'steal-player:centre:rival:1', 'steal-play:block-play', 'staff-play:block-play'];
-    for (const def of [...CARDS, ...dynamic.map(id => cardDefById(id)!)]) {
-      const base = { family: def.family, type: def.type, title: def.title, tier: def.tier };
-      expectParts(def.kind === 'player'
-        ? { ...base, title: 'Kade Moana', player: { overall: 72, cardName: def.title } }
-        : base);
-    }
-  });
 
   it.each(shopItems)('renders $type · $title', view => expectParts(view));
 

@@ -1,6 +1,5 @@
-// tests/sim/events.test.ts — mkEvent shape + teamSheet builder aggregation.
+// tests/sim/events.test.ts — the teamSheet builder aggregation.
 import { describe, it, expect } from 'vitest';
-import { mkEvent } from '../../src/sim/events';
 import { teamSheetFromSquad, teamSheetFromRival } from '../../src/match/club/sheets';
 import { makeRng } from '../../src/utils/rng';
 import { generatePlayer } from '../../src/data/player';
@@ -18,19 +17,6 @@ function player(overrides: Partial<Player> & { stats?: Partial<Player['stats']> 
     stats: { ...base.stats, ...(overrides.stats ?? {}) },
   };
 }
-
-describe('mkEvent', () => {
-  it('builds a minimal event with rounded t', () => {
-    const e = mkEvent(12.7, 'run', 'H');
-    expect(e).toEqual({ t: 13, kind: 'run', teamId: 'H' });
-  });
-
-  it('spreads only provided extra fields', () => {
-    const e = mkEvent(5, 'try', 'A', { player: 'Jones', x: 100, detail: 'good' });
-    expect(e).toEqual({ t: 5, kind: 'try', teamId: 'A', player: 'Jones', x: 100, detail: 'good' });
-    expect('y' in e).toBe(false);
-  });
-});
 
 describe('teamSheetFromSquad', () => {
   it('excludes injured players', () => {
@@ -79,7 +65,7 @@ describe('teamSheetFromSquad', () => {
     expect(sheet.defense).toBe(80);
   });
 
-  it('rates the side on ability: morale is a match-day read (match/league/morale.ts), not part of the ratings', () => {
+  it('rates the side on ability: morale is a match-day read (data/morale.ts), not part of the ratings', () => {
     const highMorale = Array.from({ length: ON_FIELD }, () =>
       player({ injuredWeeks: 0, stats: { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 }, morale: 100 }),
     );
@@ -103,15 +89,6 @@ describe('teamSheetFromSquad', () => {
     expect(sheet.shooting).toBeLessThanOrEqual(STAT_MAX);
   });
 
-  it('derives kicking from halfback/five-eighth Kicking when present', () => {
-    const forwards = Array.from({ length: ON_FIELD - 1 }, () =>
-      player({ position: 'C', injuredWeeks: 0, stats: { speed: 50, strength: 50, stamina: 50, handling: 30, shooting: 30, hoopsIQ: 50 }, morale: 50 }),
-    );
-    const half = player({ position: 'SG', injuredWeeks: 0, stats: { speed: 50, strength: 50, stamina: 50, handling: 10, shooting: 90, hoopsIQ: 50 }, morale: 50 });
-    const sheet = teamSheetFromSquad([...forwards, half], 'player', 'A', COLORS);
-    expect(sheet.shooting).toBe(90);
-  });
-
   it('throws when no fit players', () => {
     const allInjured = Array.from({ length: ON_FIELD }, () => player({ injuredWeeks: 2 }));
     expect(() => teamSheetFromSquad(allInjured, 'player', 'A', COLORS)).toThrow('no fit players');
@@ -129,7 +106,7 @@ describe('teamSheetFromSquad', () => {
   it('teamSheetFromSquad carries traits onto roster entries', () => {
     const mk = (i: number, traits: TraitInstance[]): Player => ({
       ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, shooting: 100, hoopsIQ: 100 },
-      id: `p${i}`, name: `P${i}`, age: 25, position: (['SG', 'C'] as const)[i % 2]!,
+      id: `p${i}`, name: `P${i}`, age: 25, heightCm: 200, position: (['SG', 'C'] as const)[i % 2]!,
       stats: { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 },
       morale: 60, injuryRisk: 20, injuredWeeks: 0, traits, wage: 1000, contractWeeks: 10,
     });

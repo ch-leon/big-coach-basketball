@@ -310,8 +310,8 @@ describe('async result ownership across fresh careers', () => {
     registerFixturesSystem();
     advanceWeek();
     const live = matches[0]!.live;
-    const calls = [{tick:1, side:'home' as const, call:'hit-up' as const}];
-    expect(live.onProgress?.(calls, 47, [])).toBe(true);
+    const plans = [{tick:1, side:'home' as const, tactics:{offence:'inside' as const, defence:'zone' as const}}];
+    expect(live.onProgress?.(47, plans)).toBe(true);
     const sidecar = bytes.get(matchKey)!;
     if (status === 'pending') {
       vi.spyOn(localStorage, 'setItem').mockImplementation((k,v) => {
@@ -401,7 +401,7 @@ describe('async result ownership across fresh careers', () => {
       expect(readLiveMatch()).toEqual(JSON.parse(sidecar));
       advanceWeek();
       expect(matches[1]!.fixture).toEqual(matches[0]!.fixture);
-      expect(matches[1]!.live).toMatchObject({calls, resumeAt:47, seed: live.seed});
+      expect(matches[1]!.live).toMatchObject({plans, resumeAt:47, seed: live.seed});
       expect(bytes.get(saveKey)).toBe(source);
       expect(bytes.get(matchKey)).toBe(sidecar);
     } finally { setActiveSlot(1); }
