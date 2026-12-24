@@ -59,7 +59,7 @@ import { leaguePersonaMarkdown, runLeaguePersona, type LeaguePersonaResult } fro
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const agency = args.includes('--career-agency');
-if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
+if (agency && ['seasons', 'seeds', 'first-seed', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
   throw new Error('--career-agency uses the complete fixed two-season AU Normal cohort; tuning, sizing, mode, pack, difficulty and shard options cannot be combined with it');
 }
 const opt = (name: string, dflt: number): number => {
@@ -96,7 +96,7 @@ const buildings = buildingsArg?.split(',').map((entry) => {
 if (leaguePersonas && ['baseline', 'write-baseline', 'diary'].some(name => args.includes(`--${name}`))) {
   throw new Error('League persona observations have no Classic baseline or Classic diary');
 }
-for (const name of ['seasons', 'seeds', 'weeks', 'jobs']) {
+for (const name of ['seasons', 'seeds', 'first-seed', 'weeks', 'jobs']) {
   if (args.includes(`--${name}`) && (!Number.isInteger(opt(name, 0)) || opt(name, 0) < 1)) throw new Error(`--${name} must be a positive integer`);
 }
 const pack = str('pack') ?? 'au';

@@ -169,7 +169,8 @@ A player card is the cheaper, better route to a signing; free agency is the rout
 
 **Today:** a free agent's fee is half a year's wage up front (a quarter of that for an Academy prospect), and each Scout Office level takes 10% off. A card player is generated above the club's best natural player at that position (grey +4 overall, gold +18) and pays no fee. Both a free agent and a card player sign for the rest of the season. When the squad or cap is full, the card names the player he replaces and the release payout.
 
-**What the fee comes to.** From the wage curve in `src/data/financeRules.ts`, for a 25-year-old with no Scout Office:
+**What the fee came to** in the rugby league game (basketball's prices are in the
+[money report](../status/2026-12-basketball-money.md)). From the wage curve in `src/data/financeRules.ts`, for a 25-year-old with no Scout Office:
 
 | Overall | Wage a year | Free-agent fee | Half that (revision 2's proposal, replaced by D10) |
 | --- | --- | --- | --- |
@@ -179,7 +180,7 @@ A player card is the cheaper, better route to a signing; free agency is the rout
 | 65 | $25,500 | $25,500 | $12,750 |
 | 75 | $40,500 | $40,500 | $20,250 |
 
-For scale: a Normal career starts with $60,000, Local's match base is $8,000 (before home, result and sponsor money) and the Local cap is $350,000 a year. Half-fee made a gold player (+18 over your best) only half as dear again as a grey one (+4), so D10 replaces it with a flat fee by tier. Even at 3× match base, saving up for a player is a wait of a few weeks at most.
+For scale: a Normal career started with $60,000 then, Local's match base is $8,000 (before home, result and sponsor money) and the Local cap is $350,000 a year. Half-fee made a gold player (+18 over your best) only half as dear again as a grey one (+4), so D10 replaces it with a flat fee by tier. Even at 3× match base, saving up for a player is a wait of a few weeks at most.
 
 **Changes**
 

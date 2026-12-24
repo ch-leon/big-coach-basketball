@@ -69,8 +69,8 @@ the same 30 seeds each, five seasons, Normal, every rival match on the full engi
 | Recruitment first | -0.6 [-2.7, 1.8] | -0.03 [-0.47, 0.30] | -0.3 [-1.4, 0.7] |
 | Cap upgrade first | -0.4 [-1.9, 1.2] | 0.10 [-0.17, 0.37] | -0.3 [-1.4, 0.6] |
 
-- **Building first passes narrowly.** The range only just takes in zero, so it may well still be a little behind. Season one
-  is where most of the gap is: 8.8 wins against 9.7. A lower signing fee is the next thing to try.
+- **Building first passes narrowly.** The range only just takes in zero, so it may well still be a little behind. About half
+  of the gap is season one: 8.8 wins against 9.7. A lower signing fee is the next thing to try.
 - **No club stuck.** Stuck means the run reported a problem (a week that could not be played, a side that could not be
   named, a save that broke) or a club went a whole season unable to buy anything. Neither happened, and nobody was sacked.
   The lowest cash after a week's spending was $140.
@@ -80,6 +80,9 @@ the same 30 seeds each, five seasons, Normal, every rival match on the full engi
 - **Wages fit the cap and press on it.** The median closing payroll is 97% of the standard cap in Local, 96% in Championship
   and 101% in Premier; bought cap upgrades take the highest to 115%. In season five the cap turned down a signing in 2,587
   weekly checks and a lack of cash in 96.
+- **A strong side often costs a bench spot.** Twelve men fit early on: 130 of 150 clubs were full in the last week of season
+  one. By the last week of season five only 31 were, and 104 were short of 12 with no cap room for the next man. That is the choice
+  the cap is meant to force, but a coach who pays for stars usually cannot keep 12.
 
 ## What it does not say
 
