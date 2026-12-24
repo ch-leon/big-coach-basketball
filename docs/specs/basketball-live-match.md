@@ -536,7 +536,7 @@ out, ±1.1 a row, so ±1.6 on a difference. The aim is 1 to 3 points for a good 
 | | Feed the Big Fella | 51.2% | +0.2 |
 
 Four of the six are about the right size. Up High and Elbow Room are worth nothing to an ordinary squad yet, and the last
-six rows do not show clearly that a play suits the squad built for it. Those six, and the ordinary squad's Feed the Big Fella,
+five rows do not show clearly that a play suits the squad built for it. Those five, and the ordinary squad's Feed the Big Fella,
 Traffic Jam and Special Delivery, were played before defenders could reach for the ball during a play, which is a small change.
 With both sides running plays there were 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets).
 So the plays need a longer
