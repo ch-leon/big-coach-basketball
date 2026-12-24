@@ -118,16 +118,31 @@ function onCourt(kit: Kit, look: Appearance): Kit {
   return { ...kit, pattern: kit.pattern === 'sleeves' ? 'plain' : kit.pattern, sock: shin, sockHoop: shin };
 }
 
+/** Below every collar and above every shin, in the finished frame. */
+const WAIST = 28;
+
+/** A match picture in this kit, without the coloured band it paints on each shin. In a plain kit the
+ * band is the only trim below the waist, so that is where the band's pixels are found. */
+function bareLegged(kit: Kit, draw: (kit: Kit) => PixelBuffer): PixelBuffer {
+  const out = draw(kit);
+  const banded = draw({ ...kit, pattern: 'plain' });
+  const bare = draw({ ...kit, pattern: 'plain', trim: kit.sock });
+  for (let i = WAIST * out.w * 4; i < out.data.length; i++) {
+    if (banded.data[i] !== bare.data[i]) out.data[i] = bare.data[i]!;
+  }
+  return out;
+}
+
 /** Draw the same head, build and kit as a match, with training poses sampled at explicit scene beats.
  * Prop anchors come from the painted pose and use the same baseline and height adjustment as the sprite.
  */
 export function drawDrillPlayer(look: Appearance, club: Kit, pose: DrillPlayerPose, frame: number): DrillPlayerFrame {
   const kit = onCourt(club, look);
   if (pose === 'idle' || pose === 'run' || pose === 'launch') {
-    return { pixels: drawPrototypePlayer(look, kit, pose === 'idle' ? 'idle' : 'run', frame, 'side', false,
-      undefined, 0, pose === 'launch' ? 'drive' : undefined) };
+    return { pixels: bareLegged(kit, k => drawPrototypePlayer(look, k, pose === 'idle' ? 'idle' : 'run', frame, 'side', false,
+      undefined, 0, pose === 'launch' ? 'drive' : undefined)) };
   }
-  if (pose === 'winded') return { pixels: drawMomentPlayer(look, kit, 'blowing', frame, 'side', false) };
+  if (pose === 'winded') return { pixels: bareLegged(kit, k => drawMomentPlayer(look, k, 'blowing', frame, 'side', false)) };
 
   const sample = drillPose(pose, frame)!;
   const b = new PixelBuffer(WIDTH, PAINT_H);
@@ -137,7 +152,7 @@ export function drawDrillPlayer(look: Appearance, club: Kit, pose: DrillPlayerPo
     const points = bentContactArm(shoulder, hand, hand[1] < shoulder[1] ? -1 : 1);
     brush.arm(points.shoulder, points.elbow, points.hand, look, far);
   };
-  brush.legs(p, look, kit);
+  brush.legs(p, look, { ...kit, trim: kit.sock });
   // In side view both shoulders turn toward the crate, leaving room for a paired grip.
   arm(add(p.shoulder, sample.prop ? 0 : -4, 0), sample.far, true);
   brush.torso(p, look, kit);
