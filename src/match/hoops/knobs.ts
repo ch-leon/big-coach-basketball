@@ -169,6 +169,8 @@ export const HOOPS = {
     /** One foul short of out he plays it safe: this much less often does he foul a shot, a drive or on a reach, %. */
     careful: 40,
   },
+  /** A full top home court (a sheet's `homeEdge` of 1; less in step): points of make % on its side's shots, and off the visitors' free throws. */
+  home: { shot: 0.6, free: 5 },
   /** Free throws (§5.8): made `base` + `perShooting` × Shooting, %. */
   free: {
     base: 50,

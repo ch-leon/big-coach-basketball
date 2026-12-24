@@ -1,6 +1,6 @@
 # Basketball grounds and facilities
 
-**24 December 2026 · The home court's buildings and arenas (§1) are built
+**24 December 2026 · The home court's buildings and arenas (§1), and what they are worth in a match, are built
 ([#86](https://github.com/ch-leon/big-coach-basketball/issues/86)); the rest is design.** [Whole game plan](../plans/2026-12-basketball-whole-game.md).
 Numbers marked *(start)* are for testing.
 
@@ -23,8 +23,12 @@ grounds, and the club's home matches are played in it.
 - As built: `src/systems/homeCourt.ts` picks the level and how full it is. Your crowd is the gate; a
   rival's level is fixed by its league and name, two clubs in three having the likelier one, and its
   crowd is 45% to 95% *(start)*. The spotlights fade in the first two seconds, and the shed's light
-  stays steady for anyone with reduced motion on. The home edge is not built.
+  stays steady for anyone with reduced motion on.
 - The arena art takes a level and a crowd share. It changes no roll. The home edge goes on the team sheet.
+- **The home edge, as built** ([#87](https://github.com/ch-leon/big-coach-basketball/issues/87)). The hosts' sheet carries `homeEdge`: how full
+  the court is, times 0.25, 0.5, 0.75 or 1 for its level (`COURT_EDGE`). At 1 the hosts' shots go in 0.6 points of % more often and the visitors'
+  free throws 5 less. Over 13,000 even matches each way that is worth 2.1 ± 0.5 points of win share, and 0.5 of a point on the
+  margin (`balance/homeEdge.json`). At a neutral venue there is none. Matches between two rivals that nobody watches have none either.
 - The Stamina drill, The Stairwell of Regret, moves here from the Team Gym: they run the stands.
 
 ## 2. The other eleven

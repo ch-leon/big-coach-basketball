@@ -381,6 +381,8 @@ A drive's foul and charge, and a reach's foul, are shares of those contests: `dr
 | `foul.bonusAt` | 4 | From a side's this-many-th defensive foul in a half, each one gives free throws (the penalty). A charge is not counted. |
 | `foul.bonusShots` | 2 | How many. |
 | `clock.shotFoul` | 7 | After a defensive foul the shot clock goes up to this if it was lower, s. |
+| `home.free` | 5 | A full top home court (a sheet's `homeEdge` of 1, less in step) takes this many points off the visitors' free throws … |
+| `home.shot` | 0.6 | … and puts this many on every shot of its own side. |
 | `free.base` | 50 | A free throw goes in this often, % … |
 | `free.perShooting` | 0.4 | … plus this per point of Shooting (74% at 60). |
 | `free.clutchPerIq` | 0.2 | In the clutch, plus this per point of Hoops IQ from 60. |

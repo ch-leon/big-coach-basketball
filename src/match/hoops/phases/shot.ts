@@ -78,6 +78,7 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
   if (!packed && caught) plan += c.shift * Math.max(0, st.passes - HOOPS.coverFrom.passes);
   if (early) plan += c.quick;
   if (early || st.fast) plan += a.run * over(s.speed);
+  plan += HOOPS.home.shot * (st.teams[p.side].homeEdge ?? 0);
   return {
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,

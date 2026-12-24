@@ -5,7 +5,7 @@ import { STADIUM_SITE } from '../../src/data/grounds';
 import { textWidth } from '../../src/art/match/font';
 import { COURTSIDE_SIGNS, SPONSOR_IDS } from '../../src/data/sponsors';
 import { homeGate } from '../../src/systems/economy';
-import { matchVenue, rivalCourtLevel } from '../../src/systems/homeCourt';
+import { homeEdge, matchVenue, rivalCourtLevel } from '../../src/systems/homeCourt';
 
 const home = (): Fixture => ({ round: 3, homeId: getState().clubId, awayId: 'rival-a' });
 const stand = (level: 1 | 2 | 3): void => { setState({ facilities: [{ id: 's', defId: 'grandstand', level, ...STADIUM_SITE }] }); };
@@ -65,6 +65,30 @@ describe('matchVenue', () => {
     setState({ facilities: [] });
     expect(matchVenue(getState(), away)).toEqual(there);
     expect(there.fill).toBeGreaterThan(0.4);
+  });
+});
+
+describe('homeEdge', () => {
+  beforeEach(() => { createNewGame('Edge FC', 86); });
+
+  it('grows with the court and the crowd, and is never more than all of it', () => {
+    setState({ reputation: 90 });
+    const at = (level: 1 | 2 | 3): number => { stand(level); return homeEdge(getState(), home()) / matchVenue(getState(), home()).fill; };
+    expect([at(1), at(2), at(3)].map((v) => Math.round(v * 100) / 100)).toEqual([0.5, 0.75, 1]);
+    const full = homeEdge(getState(), home());
+    expect(full).toBeLessThanOrEqual(1);
+    setState({ reputation: 10 });
+    expect(homeEdge(getState(), home())).toBeLessThan(full);
+    setState({ facilities: [] });
+    expect(homeEdge(getState(), home())).toBeLessThanOrEqual(0.25);
+  });
+
+  it('is the hosts\' when you are away, and nobody\'s at a neutral venue', () => {
+    const away: Fixture = { id: 'f', competitionId: 'c', round: 4, homeId: 'rival-scorpions', awayId: getState().clubId };
+    const { level, fill } = matchVenue(getState(), away);
+    expect(homeEdge(getState(), away)).toBeCloseTo([0.25, 0.5, 0.75, 1][level]! * fill, 9);
+    const state = { ...getState(), competitions: { instances: [{ id: 'c', fixtures: [{ id: 'f', neutral: true }] }] } } as unknown as ReturnType<typeof getState>;
+    expect(homeEdge(state, away)).toBe(0);
   });
 });
 
