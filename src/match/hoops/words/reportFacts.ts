@@ -127,7 +127,8 @@ export function reportFacts(t: Told, tickS: number): Facts {
     turns.push({ topic: 'quarter', fill: { side: t.teams[side], other: t.teams[otherSide(side)], quarter: quarterWords(at + 1, t.quarters), q: `${t.periods[side][at]!}–${t.periods[otherSide(side)][at]!}` } });
   }
   if (flow.leadChanges.length >= 3) turns.push({ topic: 'changes', fill: { times: countWord(flow.leadChanges.length) } });
-  if (!turns.length) {
+  // Half-time is between two quarters, so an odd number of them has none.
+  if (!turns.length && t.quarters % 2 === 0) {
     const half = (k: Side): number => t.periods[k].slice(0, t.quarters / 2).reduce((a, b) => a + b, 0);
     const [h, a] = [half('home'), half('away')];
     const front: Side = a > h ? 'away' : 'home';

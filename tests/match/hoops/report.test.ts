@@ -187,6 +187,25 @@ describe('real matches', () => {
   });
 });
 
+describe('the lines', () => {
+  it('claim nothing their list cannot promise', () => {
+    // `close` may have been won at the death, either side may have forced overtime, a run may be
+    // the losers', and two men may share the most points.
+    const promises: [readonly string[], RegExp][] = [
+      [[...HEADLINES.close, ...OPENERS.close], /hang on|hold on|held (off|on)|led all/i],
+      [[...HEADLINES.overtime, ...OPENERS.overtime], /pushed|forced|levelled/i],
+      [TURNS.run, /damage|decid|won it/i],
+      [EXTRAS.other, /top-scored|top scorer|led the way/i],
+    ];
+    for (const [lines, claim] of promises) for (const line of lines) expect(line).not.toMatch(claim);
+  });
+
+  it('leave out half-time when there is none', () => {
+    const t = { ...made([[1, 'home', 2], [2, 'away', 3], [3, 'home', 3]]), quarters: 3 };
+    for (let issue = 0; issue < 12; issue++) for (const s of backPage(t, issue).story) expect(s.from).not.toMatch(/half/);
+  });
+});
+
 describe('each kind of match', () => {
   const page = (t: Told): Report => {
     for (let issue = 0; issue < 24; issue++) check(t, backPage(t, issue));

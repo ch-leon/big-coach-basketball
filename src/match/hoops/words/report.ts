@@ -1,4 +1,4 @@
-// src/match/hoops/words/report.ts — the Monday back page: a headline and four sentences on a
+// src/match/hoops/words/report.ts — the Monday back page: a headline and a few sentences on a
 // finished match. Pure. It says what happened, how it went, who was best and one more
 // thing, each only when the match has it (reportFacts.ts), in the lines of reportLines.ts.
 import { TICK_S } from '../../core/engine';
@@ -38,8 +38,8 @@ export function backPage(t: Told, number: number): Report {
     return { from, line, fill, text };
   };
   const turns = f.turns.length > 1 ? f.turns.filter((x) => x.topic !== TOLD[f.kind]) : f.turns;
-  const turn = turns[issue % turns.length]!;
-  const story = [write(`open:${f.kind}`, OPENERS[f.kind], f.main), write(`turn:${turn.topic}`, TURNS[turn.topic], turn.fill, issue + (issue >>> 2)), write(`man:${f.man.shape}`, MEN[f.man.shape], f.man.fill, issue + (issue >>> 3))];
+  const turn = turns[issue % Math.max(1, turns.length)];
+  const story = [write(`open:${f.kind}`, OPENERS[f.kind], f.main), ...(turn ? [write(`turn:${turn.topic}`, TURNS[turn.topic], turn.fill, issue + (issue >>> 2))] : []), write(`man:${f.man.shape}`, MEN[f.man.shape], f.man.fill, issue + (issue >>> 3))];
   const more = f.extras[issue % Math.max(1, f.extras.length)];
   if (more) story.push(write(`extra:${more.topic}`, EXTRAS[more.topic], more.fill, issue + (issue >>> 1)));
   return { kind: f.kind, headline: write(`head:${f.kind}`, HEADLINES[f.kind], f.main), story };
