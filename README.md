@@ -4,7 +4,8 @@ A Kairosoft-style basketball club management sim. Build your club, recruit and t
 watch the matches play out. Phaser 3 + TypeScript, with every pixel of art generated in code. It began as
 a fork of the rugby league game [nrl-sim](https://github.com/ch-leon/nrl-sim) in December 2026.
 
-**Watch a match:** https://ch-leon.github.io/big-coach-basketball/ (the match lab, deployed from `main`)
+**Play it:** https://ch-leon.github.io/big-coach-basketball/ (deployed from `main`; hold a phone sideways)
+**Watch a match:** https://ch-leon.github.io/big-coach-basketball/#hooplab (the match lab)
 
 **Project docs:** Start at the [project hub](docs/hub/README.md) for the roadmap,
 current features, decisions and project library.
@@ -22,7 +23,7 @@ npm run soak         # headless 5 seasons × 20 seeds through every club system,
 ```
 
 Every PR runs two checks: `fork check` (typecheck, build, match tests) and `full suite` (every test).
-Merges to `main` deploy the match lab to GitHub Pages. Architecture notes live in `docs/ARCHITECTURE.md`
+Merges to `main` deploy the game and the match lab to GitHub Pages. Architecture notes live in `docs/ARCHITECTURE.md`
 and feature specs in `docs/specs/`.
 
 ### Starting a fresh Codex Cloud chat

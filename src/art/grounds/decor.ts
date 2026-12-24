@@ -15,7 +15,7 @@ import { PixelBuffer, noise2, shade, mix } from '../pixel';
 import { drawText, textWidth } from '../match/font';
 import { IsoPainter, UNIT, ramp, setUnder, stamp, valueNoise } from './iso3d';
 import type { Side } from './tiles';
-import { CLUB_STAND_DEPTH } from './clubPitch';
+import { HOME_COURT_DEPTH } from './homeCourt';
 import { OUTLINE, WOOD, WHITE, CLUB, METAL, STONE } from './palette';
 
 /** Fresh decor canvas with `lift` px above the cell's top vertex. */
@@ -351,7 +351,7 @@ export interface DecorItem {
  */
 export function decorDepth(gx: number, gy: number): number {
   const d = depth(gx, gy, 1);
-  const ceiling = CLUB_STAND_DEPTH - 1;
+  const ceiling = HOME_COURT_DEPTH - 1;
   return gy < 0 && d > ceiling ? ceiling + (d - ceiling) / 10_000 : d;
 }
 

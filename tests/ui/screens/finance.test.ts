@@ -247,21 +247,21 @@ describe('financeSummary — what a bigger stand would earn (N12)', () => {
     expect(f.nextHome?.soldOut).toBe(true);
     expect(f.nextStand).toEqual({ level: 1, capacity: 3500, attendance: 3300, receipts: 11700, gain: 2700 });
     expect(f.nextStand).toEqual(nextStandGate({ ...s, week: 6 }, homeFixture(6)));
-    expect(fmtStand(f.nextStand!)).toEqual({ label: 'A stand would seat 3,500', value: 'about +$3k a game' });
+    expect(fmtStand(f.nextStand!)).toEqual({ label: 'A School Gym would seat 3,500', value: 'about +$3k a game' });
   });
 
   it('demand over the next stand too: it fills it (the +$30k a game example)', () => {
     // 3,300 × 1.25 on a winning run = 4,125: a stand fills its 3,500, +1,500 × the ticket
     const f = financeSummary(at(100, [], [...winningRun, homeFixture(6)]));
     expect(f.nextStand).toEqual({ level: 1, capacity: 3500, attendance: 3500, receipts: 11700, gain: 2700 });
-    expect(fmtStand(f.nextStand!)).toEqual({ label: 'A stand would seat 3,500', value: 'about +$3k a game' });
+    expect(fmtStand(f.nextStand!)).toEqual({ label: 'A School Gym would seat 3,500', value: 'about +$3k a game' });
   });
 
-  it('with a stand built, the next level is "a bigger stand"; at the top level nothing', () => {
+  it('with a stand built, the next level is named; at the top level nothing', () => {
     const l1 = financeSummary(at(100, [pf('grandstand', 1)], [...winningRun, homeFixture(6)]));
     expect(l1.nextHome).toMatchObject({ capacity: 3500, attendance: 3500, soldOut: true });
     expect(l1.nextStand).toMatchObject({ level: 2, capacity: 5000, attendance: 4125, gain: 5400 });
-    expect(fmtStand(l1.nextStand!)).toEqual({ label: 'A bigger stand would seat 5,000', value: 'about +$5k a game' });
+    expect(fmtStand(l1.nextStand!)).toEqual({ label: 'A Leisure Centre would seat 5,000', value: 'about +$5k a game' });
     // Over 6,500 only in a test (reputation 300): the top level still says nothing.
     const top = financeSummary(at(300, [pf('grandstand', 3)]));
     expect(top.nextHome?.soldOut).toBe(true);

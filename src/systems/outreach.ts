@@ -8,6 +8,7 @@ import type { GameState } from '../core/state';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP, type OutreachDayDef, type OutreachDayId } from '../data/outreach';
 import { milestonesPassed, SUPPORTER_MILESTONE_IDS, SUPPORTER_MILESTONES, type SupporterMilestone, type SupporterMilestoneId } from '../data/supporters';
 import { aFacility } from '../data/facility';
+import { STADIUM_TIERS } from '../data/grounds';
 import { clubLoopOn } from './clubLoop';
 import { leagueFixtureActivity, leagueSeasonView } from './leagueSeasonView';
 import { countSponsorQuestOutreach } from './sponsorQuests';
@@ -109,7 +110,8 @@ export function cheapestOutreach(state: GameState): OutreachDayDef | null {
 export function outreachLockText(day: OutreachDayDef): string {
   const u = day.unlock;
   if (u.kind === 'always') return 'Always open';
-  if (u.kind === 'building') return `Needs ${aFacility(u.building)}`;
+  // Every club has the Tin Shed: the first home court worth a day is the School Gym.
+  if (u.kind === 'building') return `Needs ${u.building === 'grandstand' ? `a ${STADIUM_TIERS[1]}` : aFacility(u.building)}`;
   const m = SUPPORTER_MILESTONES.find(x => x.id === u.milestone)!;
   return `Needs ${m.supporters.toLocaleString('en-US')} supporters`;
 }

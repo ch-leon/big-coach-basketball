@@ -87,6 +87,7 @@ import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlayte
 import { currentCareerMode } from './labs/coordinateSwitch';
 import { syncDevMarker } from './labs/marker';
 import { devBootTarget, e2eHooksOn } from './labs/flags';
+import { crossesToLab, isHoopLabAddress } from './labs/labAddress';
 import { loadPortraitArt } from './labs/playerArt';
 import { reportHandledFailure, startAnalytics, startErrorReporting, track } from './analytics';
 import { dockTab } from './analytics/events';
@@ -131,7 +132,13 @@ async function boot(): Promise<void> {
   // Not awaited on the web or Android, where boot runs exactly as before.
   if (isIosNative()) await bootNativeMirror();
   // `/#hooplab` opens the basketball match lab, in its own chunk; never in a release build (VITE_RELEASE).
-  if (devBootTarget(location.hash, (h) => h === '#hooplab' || h.startsWith('#hooplab?')) === 'lab') {
+  // First in line, ahead of the Back button's own listener: the page is about to go.
+  window.addEventListener('hashchange', (event) => {
+    if (!crossesToLab(event.oldURL, event.newURL)) return;
+    event.stopImmediatePropagation();
+    location.reload();
+  });
+  if (devBootTarget(location.hash, isHoopLabAddress) === 'lab') {
     const { bootHoopLab } = await import('./match/hoops/lab/boot');
     bootHoopLab();
     return;

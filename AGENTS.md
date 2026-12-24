@@ -19,6 +19,9 @@ full version; `CLAUDE.md` only points here.
    unresolved decisions and external requirements. Mark unknowns explicitly.
    Say "none found" only after checking. Link blocking issues in GitHub when possible.
    Recheck before building, including issues Leon opened directly.
+   An issue you file from something you noticed gets the `triage` label, no
+   milestone and no place in the build order until Leon has triaged it. Do not build it before then
+   ([rules and exceptions](.claude/rules/basketball-fork.md#issues-pull-requests-and-ci)).
 2. **Build.** Use Codex, Claude Code or Cursor according to availability.
    Orca is an optional app for organising workspaces and agent chats.
    Direct local and cloud sessions follow the same process.
@@ -46,6 +49,8 @@ full version; `CLAUDE.md` only points here.
    A fresh same-provider review qualifies under that fallback. No specific bot
    or provider is required. Check the head again at merge time. If it changed,
    repeat review and checks. Respect explicit holds and unresolved blockers.
+   The PR body says `Closes #N` for each issue it finishes. After merging, confirm
+   each one closed, and close it with a link to the PR if it did not.
    Tell Leon only if a merge breaks something. Post one short update and stay
    quiet when nothing changed.
 7. **Release.** A merge to `main` goes to the dev site (https://nrl-sim-dev.pages.dev)
