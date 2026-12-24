@@ -23,7 +23,8 @@ export const TRAINING_KIT = [
   { kind: 'esky', x: 22, y: 10 }, { kind: 'hurdles', x: 16, y: 4 },
 ] as const;
 export const STADIUM_SITE: GroundCell = { x: 15, y: 0 };
-export const STADIUM_TIERS = ['Hill', 'Bleachers', 'Covered Stand', 'Club Grandstand'] as const;
+/** The home court by level (docs/specs/basketball-grounds.md §1). A new club has the first. */
+export const STADIUM_TIERS = ['Tin Shed', 'School Gym', 'Leisure Centre', 'The Arena'] as const;
 
 export function groundSites(defId: FacilityDefId): readonly GroundCell[] {
   return defId === 'grandstand' ? [STADIUM_SITE] : FACILITY_PLOTS;

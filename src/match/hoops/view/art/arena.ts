@@ -19,6 +19,7 @@ import { drawText, textWidth } from '../../../../art/match/font';
 import { HOOPS } from '../../knobs';
 import { cornerDepth, hoopAt, type Dir } from '../../court';
 import { courtToWorld, TILES_PER_M, worldToCourt } from '../layout';
+import { at, bareFloor, farWalls, HALLS, HOUSE, nearFloor, SEAT_Z, sidings, type Venue } from './hall';
 import { CHALK, INK, KIT_BASE, ramp, type Ramp } from './look';
 
 const L = (): number => HOOPS.court.length;
@@ -56,6 +57,7 @@ export interface ArenaMap {
   h: number;
 }
 
+/** The same for every home court, so the camera never has to know which one it is in. */
 export function arenaMap(): ArenaMap {
   const x1 = nearEnd() + NEAR_ROWS * ROW_D;
   const y1 = nearSide() + NEAR_ROWS * ROW_D;
@@ -207,6 +209,9 @@ function floorInk(): { home: Ramp; gold: Ramp; ball: Ramp; key: number } {
   return { home, gold: ramp(KIT_BASE.home.trim), ball: ramp(0xf07a1e), key: mix(home[1], WOOD[0], 0.12) };
 }
 
+/** Which home court's floor is being painted (`paintFloor`). */
+let LEVEL: Venue['level'] = 3;
+
 /** The centre-court emblem: a ball in a gold ring on the home side's colour. Null outside it. */
 function emblem(x: number, y: number, m: number): number | null {
   const c = HOOPS.court;
@@ -233,6 +238,7 @@ function emblem(x: number, y: number, m: number): number | null {
 function floorAt(x: number, y: number, i: number, j: number): number | null {
   const c = HOOPS.court;
   if (x < -ROW_FROM || y < -ROW_FROM || x > nearEnd() || y > nearSide()) return null;
+  if (LEVEL < 2) return bareFloor(LEVEL, x, y, i, j, wood(x, y, i, j), EMBLEM.key);
   if (x < -HOARD_OUT || y < -HOARD_OUT) {
     // The walkway between the hoardings and the first row.
     const s = 1.2;
@@ -266,7 +272,8 @@ function put(b: PixelBuffer, i: number, j: number, c: number): void {
   b.data[o + 3] = 255;
 }
 
-function paintFloor(a: ArenaMap, buf: PixelBuffer): void {
+function paintFloor(a: ArenaMap, buf: PixelBuffer, level: Venue['level']): void {
+  LEVEL = level;
   EMBLEM = floorInk();
   const p = { x: 0, y: 0 };
   for (let j = 0; j < a.h; j++) {
@@ -328,23 +335,22 @@ function hoarding(cv: Canvas3D, x: number, y: number, len: number, dir: 1 | -1, 
   }
 }
 
-/** A painter in metres over Canvas3D's tiles. */
-const at = (x: number, y: number, z = 0): { gx: number; gy: number; z: number } => ({ gx: x * TILES_PER_M, gy: y * TILES_PER_M, z });
-
 /** The two far stands, one L round the far corner: the back wall, then the rows from the top down. */
-function farStands(cv: Canvas3D, a: ArenaMap): void {
-  const x1 = nearEnd();
+function farStands(cv: Canvas3D, a: ArenaMap, rows: number, x1: number): void {
   const y1 = nearSide();
-  const top = ROW_BASE + (ROWS - 1) * ROW_RISE + WALL_H;
+  const back0 = -(ROW_FROM + rows * ROW_D);
+  const top = ROW_BASE + (rows - 1) * ROW_RISE + WALL_H;
   const wall = (dark: number) => (_u: number, v: number): number => {
     if (v > top - 2) return shade(KIT_BASE.home.trim, dark);
     if (v > top - 5) return shade(KIT_BASE.home.jersey, dark);
     return shade(Math.floor(v) % 7 === 6 ? WALL_SEAM : WALL, dark);
   };
-  cv.face(at(FAR, FAR), at(x1, FAR), 0, top, WALL, wall(1));
-  cv.face(at(FAR, y1), at(FAR, FAR), 0, top, WALL, wall(0.86));
+  if (rows === ROWS) {
+    cv.face(at(FAR, FAR), at(x1, FAR), 0, top, WALL, wall(1));
+    cv.face(at(FAR, y1), at(FAR, FAR), 0, top, WALL, wall(0.86));
+  }
   const p = { x: 0, y: 0 };
-  for (let k = ROWS - 1; k >= 0; k--) {
+  for (let k = rows - 1; k >= 0; k--) {
     const front = -(ROW_FROM + k * ROW_D);
     const back = front - ROW_D;
     const z = ROW_BASE + k * ROW_RISE;
@@ -368,11 +374,11 @@ function farStands(cv: Canvas3D, a: ArenaMap): void {
   // Their open ends, stepped.
   const ends = (point: (out: number, z: number) => { gx: number; gy: number; z: number }, c: number): void => {
     const prof = [point(-ROW_FROM, 0)];
-    for (let k = 0; k < ROWS; k++) {
+    for (let k = 0; k < rows; k++) {
       const z = ROW_BASE + k * ROW_RISE;
       prof.push(point(-(ROW_FROM + k * ROW_D), z), point(-(ROW_FROM + (k + 1) * ROW_D), z));
     }
-    prof.push(point(FAR, top), point(FAR, 0));
+    prof.push(...(rows === ROWS ? [point(back0, top)] : []), point(back0, 0));
     cv.poly(prof, c);
   };
   ends((o, z) => at(x1, o, z), shade(STAND_SIDE, 0.85));
@@ -380,10 +386,10 @@ function farStands(cv: Canvas3D, a: ArenaMap): void {
 }
 
 /** The low terraces round the two near sides, their backs to the camera. */
-function nearTerraces(cv: Canvas3D): void {
+function nearTerraces(cv: Canvas3D, rows: number): void {
   const x0 = nearEnd();
   const y0 = nearSide();
-  for (let k = 0; k < NEAR_ROWS; k++) {
+  for (let k = 0; k < rows; k++) {
     const z = NEAR_BASE + k * NEAR_RISE;
     const y = y0 + k * ROW_D;
     const x = x0 + k * ROW_D;
@@ -392,9 +398,9 @@ function nearTerraces(cv: Canvas3D): void {
     cv.line(at(-ROW_FROM, y + ROW_D, z), at(x + ROW_D, y + ROW_D, z), RISER_TOP);
     cv.line(at(x + ROW_D, -ROW_FROM, z), at(x + ROW_D, y + ROW_D, z), RISER_TOP);
   }
-  const x1 = x0 + NEAR_ROWS * ROW_D;
-  const y1 = y0 + NEAR_ROWS * ROW_D;
-  const top = NEAR_BASE + (NEAR_ROWS - 1) * NEAR_RISE;
+  const x1 = x0 + rows * ROW_D;
+  const y1 = y0 + rows * ROW_D;
+  const top = NEAR_BASE + (rows - 1) * NEAR_RISE;
   cv.face(at(-ROW_FROM, y1), at(x1, y1), 0, top, RISER);
   cv.face(at(x1, y1), at(x1, -ROW_FROM), 0, top, shade(RISER, 0.85));
 }
@@ -408,16 +414,23 @@ function scorersTable(cv: Canvas3D): void {
   cv.face({ gx: x0, gy: y1 }, { gx: x1, gy: y1 }, 2, 7, TABLE, (u) => (Math.abs(u - 0.5) < 0.02 ? CHALK : u < 0.5 ? KIT_BASE.home.jersey : KIT_BASE.away.jersey));
 }
 
-/** The whole arena, one art px per world px. */
-export function paintArena(): { map: ArenaMap; buf: PixelBuffer } {
+/** The whole arena, one art px per world px: the lab's, or a club's home court at its level. */
+export function paintArena({ level }: Venue = HOUSE): { map: ArenaMap; buf: PixelBuffer } {
   const map = arenaMap();
   const cv = new Canvas3D(map.x, map.y, map.w, map.h, 0);
-  farStands(cv, map);
-  paintFloor(map, cv.buf);
-  hoarding(cv, -HOARD_OUT, -HOARD_OUT, courtToWorld(nearEnd() + HOARD_OUT, 0).x, 1, 0);
-  hoarding(cv, -HOARD_OUT, nearSide(), courtToWorld(nearSide() + HOARD_OUT, 0).x, -1, 3);
+  const hall = HALLS[level];
+  const place = { x1: nearEnd(), y1: nearSide(), wall: -(ROW_FROM + hall.rows * ROW_D) };
+  if (level < 3) farWalls(cv, level, place);
+  if (hall.rows > 0 && level > 1) farStands(cv, map, hall.rows, hall.standTo * place.x1);
+  if (level < 3) nearFloor(cv, level, place);
+  paintFloor(map, cv.buf, level);
+  if (level < 3) sidings(cv, level, place);
+  if (level > 1) {
+    hoarding(cv, -HOARD_OUT, -HOARD_OUT, courtToWorld(nearEnd() + HOARD_OUT, 0).x, 1, 0);
+    hoarding(cv, -HOARD_OUT, nearSide(), courtToWorld(nearSide() + HOARD_OUT, 0).x, -1, 3);
+  }
   scorersTable(cv);
-  nearTerraces(cv);
+  if (hall.nearRows > 0) nearTerraces(cv, hall.nearRows);
   return { map, buf: cv.buf };
 }
 
@@ -434,28 +447,29 @@ export interface ArenaSeat {
   r: number;
 }
 
-/** Between two seats in a row, metres, and the share left empty. */
+/** Between two seats in a row, metres. */
 const SEAT_M = 1.5;
-const EMPTY = 0.1;
 
-/** Every taken seat, farthest up the screen first. The same crowd every time. */
-export function arenaSeats(): ArenaSeat[] {
+/** Every taken seat, farthest up the screen first. The same crowd every time: a fuller house is the same people and more. */
+export function arenaSeats({ level, fill }: Venue = HOUSE): ArenaSeat[] {
+  const hall = HALLS[level];
+  const flat = level < 2;
   const seats: ArenaSeat[] = [];
   let id = 0;
   const sit = (x: number, y: number, z: number, view: ArenaSeat['view'], bay: ArenaSeat['bay']): void => {
     id++;
-    if (noise2(id, 3, 77) < EMPTY) return;
+    if (noise2(id, 3, 77) < 1 - fill) return;
     const w = courtToWorld(x, y);
     seats.push({ x: Math.round(w.x), y: Math.round(w.y - z), view, bay, r: noise2(id, 7, 99) });
   };
   const jitter = (): number => (noise2(id, 1, 5) - 0.5) * 0.2;
-  for (let k = 0; k < ROWS; k++) {
+  for (let k = 0; k < hall.rows; k++) {
     const o = -(ROW_FROM + (k + 0.62) * ROW_D);
-    const z = ROW_BASE + k * ROW_RISE;
-    for (let x = o + 0.4; x < nearEnd() - 0.5; x += SEAT_M) sit(x + jitter(), o, z, 'front', x > L() * 0.62 ? 'away' : x < L() * 0.3 ? 'home' : 'mixed');
-    for (let y = o + 0.4 + SEAT_M; y < nearSide() - 0.5; y += SEAT_M) sit(o, y + jitter(), z, 'front', 'home');
+    const z = flat ? SEAT_Z + k * level * 5 : ROW_BASE + k * ROW_RISE;
+    for (let x = o + 0.4; x < nearEnd() * hall.standTo - 0.5; x += SEAT_M) sit(x + jitter(), o, z, 'front', x > L() * 0.62 ? 'away' : x < L() * 0.3 ? 'home' : 'mixed');
+    for (let y = o + 0.4 + SEAT_M; hall.ends && y < nearSide() - 0.5; y += SEAT_M) sit(o, y + jitter(), z, 'front', 'home');
   }
-  for (let k = 0; k < NEAR_ROWS; k++) {
+  for (let k = 0; k < hall.nearRows; k++) {
     const z = NEAR_BASE + k * NEAR_RISE;
     const y = nearSide() + (k + 0.4) * ROW_D;
     const x = nearEnd() + (k + 0.4) * ROW_D;

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { GRID_H, GRID_W, TILE_H } from '../config';
 import { CLUB_PITCH, type GroundCell } from '../data/grounds';
-import type { StandCrowd } from '../art/grounds/clubPitch';
+import type { HomeCrowd } from '../art/grounds/homeCourt';
 import {
   AWAY_BUS_ANCHOR, awayBusArt, CLUB_FLAG_ANCHOR, CLUB_FLAG_FRAMES, CLUB_LIGHT_ANCHOR, clubFlagArt, clubLightArt, kitBagArt,
 } from '../art/grounds/matchWeek';
@@ -34,7 +34,7 @@ interface Hooks {
   scene: Phaser.Scene;
   cellToWorld(x: number, y: number): GroundCell;
   atlas(look: ReturnType<typeof personLook>): string;
-  crowd(crowd: StandCrowd | undefined): void;
+  crowd(crowd: HomeCrowd | undefined): void;
   dusk(): Phaser.GameObjects.GameObject;
 }
 

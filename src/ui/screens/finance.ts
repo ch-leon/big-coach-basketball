@@ -20,6 +20,7 @@ import { captureCapUpgradePreview, confirmCapUpgrade } from '../../systems/capUp
 import { confirmDialog } from '../parts';
 import { capTotals, contractActionView } from '../../systems/cap';
 import { SEASON_ROUNDS, WEEKS_PER_SEASON } from '../../config';
+import { STADIUM_TIERS } from '../../data/grounds';
 import { fmtMoney, fmtMoneyShort } from '../../utils/money';
 import { openHistoryScreen } from './history';
 import { openContractsScreen } from './contracts';
@@ -80,11 +81,11 @@ export interface FinanceSummary {
   weeksToFloor: number | null;
   /**
    * The next home fixture (round ≥ current week) and its projected gate, with the
-   * crowd against the seats (#169: sold out means a bigger stand would earn more).
+   * crowd against the seats (#169: sold out means a bigger home court would earn more).
    */
   nextHome: { round: number; dateLabel?: string; stageLabel?: string; projectedGate: number; attendance: number; capacity: number; soldOut: boolean } | null;
   /**
-   * What the next Grandstand level would earn at the next home game's demand
+   * What the next home court level would earn at the next home game's demand
    * (nextStandGate, N12): only when that game sells out, and not at the top level.
    */
   nextStand: StandProjection | null;
@@ -423,13 +424,13 @@ export function fmtCrowd(c: { attendance: number; capacity: number; soldOut: boo
 }
 
 /**
- * The next stand as a Finance row (N12): ["A stand would seat 3,500", "about +$30k
- * a game"], "A bigger stand" once one is built. Rounded to the thousand: it is
+ * The next stand as a Finance row (N12): ["A School Gym would seat 3,500", "about
+ * +$30k a game"]. Rounded to the thousand: it is
  * one game's demand, which form and the opponent move.
  */
 export function fmtStand(p: StandProjection): { label: string; value: string } {
   return {
-    label: `${p.level > 1 ? 'A bigger stand' : 'A stand'} would seat ${p.capacity.toLocaleString('en-US')}`,
+    label: `${p.level === 3 ? '' : 'A '}${STADIUM_TIERS[p.level]} would seat ${p.capacity.toLocaleString('en-US')}`,
     value: `about +${fmtMoneyShort(p.gain)} a game`,
   };
 }
@@ -638,7 +639,7 @@ function buildKeyTiles(state: GameState, s: FinanceSummary): HTMLElement {
     ? keyTile(`Next home gate · ${s.nextHome.dateLabel ? `${s.nextHome.dateLabel} · ${s.nextHome.stageLabel}` : s.nextHome.round <= 0 ? `trial ${s.nextHome.round + 2}` : s.nextHome.round > SEASON_ROUNDS ? 'final' : `R${s.nextHome.round}`}`, fmtMoney(s.nextHome.projectedGate), fmtCrowd(s.nextHome))
     : keyTile('Next home gate', 'None left', `${groundCapacity(state).toLocaleString('en-US')} seats`);
   gate.classList.add('nrl-finance-gate');
-  // Sold out: what a bigger stand would earn (N12, #169).
+  // Sold out: what a bigger home court would earn (N12, #169).
   if (s.nextStand) {
     const stand = fmtStand(s.nextStand);
     gate.append(el('span', { class: 'nrl-finance-note nrl-finance-stand', text: `${stand.label}: ${stand.value}` }));

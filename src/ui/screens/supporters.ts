@@ -58,7 +58,7 @@ export function milestoneBrings(m: SupporterMilestone): string {
   const gift = `${m.giftSnags} Snags from the supporters' club`;
   // The sponsor the milestone opens (Stage 3b, #1023): it will take a sit-down on Office ▸ Sponsors.
   const sponsor = SPONSOR_IDS.map(id => SPONSORS[id]).find(d => d.unlock.kind === 'supporters' && d.unlock.milestone === m.id)?.name;
-  if (m.id === 'standingRoom') return `${gift}, and the Grandstand opens`;
+  if (m.id === 'standingRoom') return `${gift}, and a bigger Home Court opens`;
   if (m.id === 'gotASong') return `${gift}. The Razzle coach will take the job, Club Song Karaoke Night opens${sponsor ? `, and ${sponsor} will take a sit-down` : ''}`;
   return sponsor ? `${gift}, and ${sponsor} will take a sit-down` : gift;
 }
@@ -187,7 +187,7 @@ export function openSupportersScreen(): HTMLElement | null {
     const reached = SUPPORTER_MILESTONES.filter(m => s.clubLoop.supporters.reached.includes(m.id));
     const income = weeklyClubIncome(s);
     info.replaceChildren(
-      el('p', { class: 'nrl-sup-mick', text: 'That\'s the hill, coach. Feed them and they multiply.' }),
+      el('p', { class: 'nrl-sup-mick', text: 'That\'s the regulars, coach. Feed them and they multiply.' }),
       el('div', { class: 'nrl-sup-count' },
         el('span', { class: 'nrl-sup-big nrl-num', text: fmtSupporters(count), attrs: { 'data-supporters-count': '' } }),
         el('span', { class: 'nrl-sup-label', text: ' supporters' })),

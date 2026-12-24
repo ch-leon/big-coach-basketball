@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TILE_W, TILE_H, GRID_W, GRID_H } from '../../../src/config';
-import { CLUB_STAND_DEPTH } from '../../../src/art/grounds/clubPitch';
+import { HOME_COURT_DEPTH } from '../../../src/art/grounds/homeCourt';
 import { depth } from '../../../src/world/iso';
 import { decorDepth, decorLayout, decorTextures, surroundPaths, entranceColumn } from '../../../src/art/grounds/decor';
 
@@ -59,8 +59,8 @@ describe('grounds decor', () => {
     const items = decorLayout(GRID_W, GRID_H, true);
     const back = items.filter((d) => d.gy < 0);
     // Some of these would sort in front of the stand by their own cells.
-    expect(back.some((d) => d.key === 'decor-fence-n' && depth(d.gx, d.gy, 1) > CLUB_STAND_DEPTH)).toBe(true);
-    for (const d of back) expect(decorDepth(d.gx, d.gy), `${d.key} @ ${d.gx},${d.gy}`).toBeLessThan(CLUB_STAND_DEPTH);
+    expect(back.some((d) => d.key === 'decor-fence-n' && depth(d.gx, d.gy, 1) > HOME_COURT_DEPTH)).toBe(true);
+    for (const d of back) expect(decorDepth(d.gx, d.gy), `${d.key} @ ${d.gx},${d.gy}`).toBeLessThan(HOME_COURT_DEPTH);
     const byCell = [...back].sort((a, b) => a.gx + a.gy - b.gx - b.gy);
     for (const [i, b] of byCell.entries()) {
       const a = byCell[i - 1];
