@@ -141,49 +141,6 @@ describe('body steering', () => {
   });
 });
 
-describe('ball flights', () => {
-  it('a pass is timed by distance, starts at hand height and lands on the target', () => {
-    const f = passFlight({ x: 0, y: 0 }, { x: 16, y: 0 }, 100, 3);
-    expect(f.kind).toBe('flight');
-    if (f.kind !== 'flight') return;
-    expect(f.ticks).toBe(Math.round(1 / TICK_S)); // 16 m at 16 m/s = 1 s
-    expect(flightAt(f, 100)).toMatchObject({ pos: { x: 0, y: 0 }, lift: CARRY_LIFT, u: 0 });
-    expect(flightAt(f, 120).pos).toEqual({ x: 16, y: 0 });
-    expect(flightAt(f, 120).lift).toBe(0);
-    expect(landed(f, 119)).toBe(false);
-    expect(landed(f, 120)).toBe(true);
-    expect(flightAt(f, 110).lift).toBeGreaterThan(CARRY_LIFT / 2);
-  });
-  it('a loose ball bounces on in the direction it was travelling, low, then lies there', () => {
-    const b = bounceFlight({ x: 50, y: 30 }, { x: -3, y: 0 }, 200, 6, 16, 3);
-    expect(b.kind).toBe('flight');
-    if (b.kind !== 'flight') return;
-    expect(b.via).toBe('bounce');
-    expect(b.receiver).toBeNull();
-    expect(b.to).toEqual({ x: 44, y: 30 });
-    expect(landed(b, 216)).toBe(true);
-    let touches = 0;
-    let peak = 0;
-    let prev = 1;
-    for (let t = 200; t <= 216; t++) {
-      const { lift } = flightAt(b, t);
-      peak = Math.max(peak, lift);
-      if (prev >= 0.3 && lift < 0.3) touches++;
-      prev = lift;
-    }
-    expect(peak).toBeLessThan(1.5);
-    expect(touches).toBeGreaterThanOrEqual(2);
-    expect(flightAt(b, 216).lift).toBe(0);
-  });
-
-  it('lift is a parabola, or decaying hops for a bouncing ball', () => {
-    expect(flightLift(0, 10, 0.5)).toBeCloseTo(10);
-    expect(flightLift(0, 10, 1)).toBe(0);
-    expect(flightLift(0, 2, 1 / 3, 3)).toBeCloseTo(0, 5);
-    expect(flightLift(0, 2, 1 / 6, 3)).toBeGreaterThan(flightLift(0, 2, 5 / 6, 3));
-  });
-});
-
 describe('flag codes', () => {
   it('round-trips seed, tick, teams and a unicode note', () => {
     const code = encodeFlag({ seed: 42, tick: 1234, home: 'crushers', away: 'larrikins', note: 'ball went thru the winger — ✓' });

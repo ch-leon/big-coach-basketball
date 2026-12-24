@@ -52,11 +52,6 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
   const f = fixture(1);
   start(f);
   start(f);
-  bus.emit('match:coach-called', { fixture: f });
-  bus.emit('match:call-paid', { fixture: f, call: 'kickoff-short' });
-  bus.emit('match:call-paid', { fixture: f, call: 'set-play' });
-  bus.emit('match:halftime-plan', { fixture: f, action: 'shown' });
-  bus.emit('match:halftime-plan', { fixture: f, action: 'changed' });
   bus.emit('player:signed', state.squad[0]!);
   bus.emit('facility:built', undefined);
   bus.emit('commercial:demoEnded', { season: 1, week: 4 });
@@ -81,17 +76,12 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
     await boot(); off = initGameAnalytics(resumed, false, options);
     const reloaded = { ...f };
     start(reloaded);
-    bus.emit('match:coach-called', { fixture: reloaded });
-    bus.emit('match:call-paid', { fixture: reloaded, call: 'set-play' });
-    bus.emit('match:halftime-plan', { fixture: reloaded, action: 'shown' });
-    bus.emit('match:halftime-plan', { fixture: reloaded, action: 'changed' });
     bus.emit('player:signed', state.squad[0]!);
     bus.emit('facility:built', undefined);
     bus.emit('commercial:demoEnded', { season: 1, week: 4 });
     start(fixture(2)); off();
   }
-  expect(names()).toEqual(['career_started', 'first_kickoff', 'first_live_call', 'first_call_payoff',
-    'halftime_plan_shown', 'halftime_plan_changed', 'first_signing', 'first_facility_built', 'demo_completed',
+  expect(names()).toEqual(['career_started', 'first_kickoff', 'first_signing', 'first_facility_built', 'demo_completed',
     'first_starting_nine_change', 'career_returned_later_day', 'second_fixture_started']);
   expect(captured[1]!.props.time_to_kickoff).toBe('5_to_15m');
   expect(captured.every(e => !('seed' in e.props || 'slot' in e.props || 'fixtureId' in e.props || 'openedAt' in e.props))).toBe(true);

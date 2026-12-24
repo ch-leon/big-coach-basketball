@@ -2,13 +2,13 @@
 // position-weighted at generation, and migrated from the old string names.
 import { describe, it, expect } from 'vitest';
 import {
-  LEVEL_MULT, POOL_IDS, TRAITS, TRAIT_COUNT_ODDS, TRAIT_IDS, fromLegacy, hasTrait, rollTraitCount, rollTraits,
+  LEVEL_MULT, POOL_IDS, TRAITS, TRAIT_COUNT_ODDS, TRAIT_IDS, hasTrait, rollTraitCount, rollTraits,
   headlineTrait, traitBoost, traitLabel, traitLevel, withTrait, withoutTrait,
 } from '../../src/data/traits';
 import { makeRng } from '../../src/utils/rng';
 
 describe('catalogue', () => {
-  it('every trait has a footy name, a short badge and a group; the pool excludes the age/tenure traits', () => {
+  it('every trait has a name, a short badge and a group; the pool excludes the age/tenure traits', () => {
     for (const id of TRAIT_IDS) {
       const d = TRAITS[id];
       expect(d.name.length).toBeGreaterThan(2);
@@ -19,17 +19,10 @@ describe('catalogue', () => {
     expect(POOL_IDS).toContain('dancingFeet');
     expect(POOL_IDS.length).toBeGreaterThanOrEqual(15);
   });
-  it('every on-field trait says what the watcher will see (#654); only the four off-field ones do not', () => {
-    const offField = ['youngGun', 'veteran', 'clubLegend', 'injuryProne'];
-    for (const id of TRAIT_IDS) {
-      if (offField.includes(id)) expect(TRAITS[id].seen, id).toBeUndefined();
-      else expect(TRAITS[id].seen?.length, id).toBeGreaterThan(5);
-    }
-  });
   it('levels scale I ×1.0 · II ×1.6 · III ×2.2 and announce in roman numerals', () => {
     expect(LEVEL_MULT).toEqual({ 1: 1, 2: 1.6, 3: 2.2 });
     expect(traitLabel({ id: 'dancingFeet', level: 2 })).toBe('Dancing Feet II');
-    expect(traitLabel({ id: 'lowBlockBully', level: 3 })).toBe("Don't Argue III");
+    expect(traitLabel({ id: 'lowBlockBully', level: 3 })).toBe("Low Block Bully III");
   });
   it('lookups: has / level / boost', () => {
     const t = [{ id: 'shadow' as const, level: 2 as const }];
@@ -106,34 +99,17 @@ describe('generation', () => {
   });
 });
 
-describe('fromLegacy', () => {
-  it('maps the old names to level I, renames hardMan, drops junk and merges repeats', () => {
-    expect(fromLegacy(['marksman', 'hardMan', 'playmaker', 'bogus', 42, 'marksman', 'injuryProne'])).toEqual([
-      { id: 'marksman', level: 1 },
-      { id: 'shadow', level: 1 },
-      { id: 'playmaker', level: 1 },
-      { id: 'injuryProne', level: 1 },
-    ]);
-    expect(fromLegacy([])).toEqual([]);
-  });
-});
-
 
 describe('headlineTrait (#543)', () => {
   const traits = [{ id: 'shadow', level: 3 }, { id: 'razzleDazzle', level: 1 }, { id: 'wreckingBall', level: 3 }] as const;
-  it.each(['C', 'PF', 'PF'] as const)('prioritises Offload King for %s even at a lower level', (position) => {
-    expect(headlineTrait(position, traits)).toBe(traits[1]);
-  });
   it('picks exactly one existing trait by level then catalogue order, independent of array order', () => {
-    for (const position of ['PG', 'SG', 'SF', 'PG', 'SG', 'PG'] as const) {
-      expect(headlineTrait(position, traits)).toBe(traits[2]);
-      expect(headlineTrait(position, [...traits].reverse())).toBe(traits[2]);
-    }
+    expect(headlineTrait(traits)).toBe(traits[2]);
+    expect(headlineTrait([...traits].reverse())).toBe(traits[2]);
     for (const id of TRAIT_IDS) {
       const only = [{ id, level: 1 as const }];
-      expect(headlineTrait('C', only)).toBe(only[0]);
+      expect(headlineTrait(only)).toBe(only[0]);
     }
-    expect(headlineTrait('C', [])).toBeNull();
+    expect(headlineTrait([])).toBeNull();
   });
   it('is deterministic and preserves traits and generation RNG order', () => {
     const control = makeRng(543), viewed = makeRng(543);
@@ -142,8 +118,8 @@ describe('headlineTrait (#543)', () => {
       const actual = rollTraits(viewed, 'C', 'star');
       const before = structuredClone(actual);
       const seed = viewed.state();
-      const first = headlineTrait('C', actual);
-      expect(headlineTrait('C', actual)).toBe(first);
+      const first = headlineTrait(actual);
+      expect(headlineTrait(actual)).toBe(first);
       expect(actual).toEqual(before);
       expect(actual).toEqual(expected);
       expect(viewed.state()).toBe(seed);

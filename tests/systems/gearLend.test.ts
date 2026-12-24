@@ -1,4 +1,4 @@
-// Specials 4/6 (#1583): gear lends a trait. The rule is pure club code; the sheet it
+// Gear lends a trait. The rule is pure club code; the sheet it
 // builds carries the trait, so the match reads a trait and never gear.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
@@ -7,10 +7,8 @@ import { MORALE } from '../../src/config';
 import { getState, setState, type GameState, type Player } from '../../src/core/state';
 import { gearDef, GEAR, lendEffectText, type GearId } from '../../src/data/gear';
 import type { TraitInstance } from '../../src/data/traits';
-import { sheetSpecials } from '../../src/match/league/specials';
 import { applyGear, grantGear, lendTraitLevel, lentTraits, previewGear, traitsWithGear, withLentGear, wornGear } from '../../src/systems/gear';
 import { kickoffRoster, rivalSheet } from '../../src/systems/rivalRound';
-import { SPECIALS_CATALOGUE } from '../../src/data/specials';
 import { gearLendReviewLine, gearReviewCopy } from '../../src/ui/gearCopy';
 import { autoPick, resolveLineup } from '../../src/systems/lineup';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
@@ -58,11 +56,11 @@ describe('the lend rule', () => {
 });
 
 describe("Kev's Last Pair", () => {
-  it('is a Rare pair of boots that lends Big Boot II, handed out by his session', () => {
+  it('is a Rare pair of boots that lends Marksman II, handed out by his session', () => {
     const boots = gearDef('kevsLastPair');
     expect(boots).toMatchObject({ name: "Kev's Last Pair", kind: 'boots', source: 'kevSession', lend: BOOT });
     expect(boots.effect).toBe(lendEffectText(BOOT));
-    expect(boots.effect).toMatch(/^Lends the wearer Big Boot II/);
+    expect(boots.effect).toMatch(/^Lends the wearer Marksman II/);
     expect(GEAR.filter(g => g.lend).map(g => g.id)).toEqual(['kevsLastPair', 'goFasters']);
   });
 });
@@ -133,34 +131,7 @@ describe('the coach’s sheet', () => {
       expect(p.traits).toEqual(everyone(bare).find(q => q.id === p.id)!.traits);
   });
 
-  it('opens whatever special the catalogue holds for the lent trait, read off the sheet alone', () => {
-    // The tray derives specials from sheet traits: Kev's Last Pair lends Big Boot II, which opens The big one (#1582) ...
-    put('kevsLastPair', wearer);
-    playSlot();
-    const asEntries = (sheet: TeamSheet) => everyone(sheet).map(p => ({ key: p.id!, traits: p.traits }));
-    const opened = sheetSpecials(asEntries(sheetOf())).map(s => s.id);
-    expect(opened).toEqual(SPECIALS_CATALOGUE.filter(s => s.trait === 'marksman' && s.minLevel <= 2).map(s => s.id));
-    expect(opened).toEqual(['big-one']);
-  });
-
-  it('opens a special through a real worn item, with the item patched to lend a trait that has one', () => {
-    // ... and, since no shipped item lends a trait with a special yet, patch the def for one test: Jets II opens Flat chat.
-    const def = gearDef('kevsLastPair') as { lend?: { trait: 'marksman' | 'jets'; level: 1 | 2 | 3 } | undefined };
-    const original = def.lend;
-    try {
-      def.lend = { trait: 'jets', level: 2 };
-      put('kevsLastPair', wearer);
-      const asEntries = (sheet: TeamSheet) => everyone(sheet).map(p => ({ key: p.id!, traits: p.traits }));
-      playSlot();
-      expect(sheetSpecials(asEntries(sheetOf())).map(s => s.id)).toEqual(['flat-chat']);
-      put('kevsLastPair', null);
-      expect(sheetSpecials(asEntries(sheetOf())).map(s => s.id)).toEqual([]);
-    } finally {
-      def.lend = original;
-    }
-  });
-
-  it('raises his own Big Boot one level, and stops at III', () => {
+  it('raises his own Marksman one level, and stops at III', () => {
     setTraits(wearer, [{ id: 'marksman', level: 1 }]);
     put('kevsLastPair', wearer);
     playSlot();
@@ -197,7 +168,7 @@ describe('the coach’s sheet', () => {
     const rivals = state.league.clubs.filter(c => c.id !== state.clubId);
     expect(rivals.length).toBeGreaterThan(0);
     for (const club of rivals) {
-      const sheet = rivalSheet(club, { difficulty: state.settings.difficulty, recentPlans: state.recentPlans, playerRoster: kickoffRoster(state) });
+      const sheet = rivalSheet(club);
       for (const p of everyone(sheet)) {
         const own = club.squad?.find(q => q.id === p.id)?.traits;
         expect(p.traits ?? []).toEqual(own ?? []);
@@ -278,9 +249,9 @@ describe('a match where nothing lends', () => {
 });
 
 describe('what a lend says', () => {
-  it('names the trait and level, and the special only when the catalogue has one', () => {
+  it('names the trait and level', () => {
     expect(lendEffectText({ trait: 'jets', level: 2 }))
-      .toBe('Lends the wearer Jets II, or one level above his own if that is higher (never above III). That opens Flat chat.');
+      .toBe('Lends the wearer Jets II, or one level above his own if that is higher (never above III).');
     expect(lendEffectText({ trait: 'jets', level: 1 }))
       .toBe('Lends the wearer Jets I, or one level above his own if that is higher (never above III).');
   });
@@ -289,18 +260,17 @@ describe('what a lend says', () => {
     await leagueCareer();
     const boots = gearDef('kevsLastPair');
     const line = (traits: TraitInstance[]) => gearLendReviewLine(boots, { name: 'Lenny', traits });
-    const opens = SPECIALS_CATALOGUE.some(s => s.trait === 'marksman' && s.minLevel === 2) ? '. That opens The big one' : '';
-    expect(line([])).toBe(`Lenny will play with Big Boot II${opens}. From his first match after it wears in.`);
-    expect(line([{ id: 'marksman', level: 1 }])).toBe(`Lenny will play with Big Boot II, up from I${opens}. From his first match after it wears in.`);
-    expect(line([{ id: 'marksman', level: 2 }])).toBe('Lenny will play with Big Boot III, up from II. From his first match after it wears in.');
-    expect(line([{ id: 'marksman', level: 3 }])).toBe("Lenny already has Big Boot III. Kev's Last Pair add nothing.");
-    expect(line([{ id: 'jets', level: 3 }])).toBe(`Lenny will play with Big Boot II${opens}. From his first match after it wears in.`);
+    expect(line([])).toBe(`Lenny will play with Marksman II. From his first match after it wears in.`);
+    expect(line([{ id: 'marksman', level: 1 }])).toBe(`Lenny will play with Marksman II, up from I. From his first match after it wears in.`);
+    expect(line([{ id: 'marksman', level: 2 }])).toBe('Lenny will play with Marksman III, up from II. From his first match after it wears in.');
+    expect(line([{ id: 'marksman', level: 3 }])).toBe("Lenny already has Marksman III. Kev's Last Pair add nothing.");
+    expect(line([{ id: 'jets', level: 3 }])).toBe(`Lenny will play with Marksman II. From his first match after it wears in.`);
     expect(gearLendReviewLine(gearDef('whiteBoots'), { name: 'Lenny', traits: [] })).toBeNull();
     // The line agrees with the sheet's own rule for every own level.
     for (const own of [1, 2, 3] as const) {
       const text = line([{ id: 'marksman', level: own }])!;
       const held = lendTraitLevel(own, 2);
-      expect(text).toContain(held === own ? 'add nothing' : `Big Boot ${['', 'I', 'II', 'III'][held]}`);
+      expect(text).toContain(held === own ? 'add nothing' : `Marksman ${['', 'I', 'II', 'III'][held]}`);
     }
   });
 
@@ -311,6 +281,6 @@ describe('what a lend says', () => {
     const state = grantGear(getState(), 'kevsLastPair', 'kevSession').state;
     const result = previewGear(state, 'kevsLastPair', wearer.id);
     if (!result.ok) throw Error(result.message);
-    expect(gearReviewCopy(result.preview).lend).toBe(`${wearer.name} already has Big Boot III. Kev's Last Pair add nothing.`);
+    expect(gearReviewCopy(result.preview).lend).toBe(`${wearer.name} already has Marksman III. Kev's Last Pair add nothing.`);
   });
 });

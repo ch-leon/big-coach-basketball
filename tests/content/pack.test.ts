@@ -30,21 +30,6 @@ describe('AU pack', () => {
     });
   });
 
-  it("holds today's Nines rules, in the order the harness lists them", () => {
-    expect(Object.entries(AU_PACK.rules)).toEqual([
-      ['halfMinutes', 2.5],
-      ['tryPoints', 4],
-      ['bonusTryPoints', 5],
-      ['conversionPoints', 2],
-      ['fieldGoalPoints', 1],
-      ['halfTimeTicks', 60],
-      ['halfTimeLegsBack', 0.5],
-      ['playOnMaxS', 60],
-      ['goldenPointMinutes', 4],
-      ['goldenPointBreakTicks', 40],
-    ]);
-  });
-
   it("holds today's 15 clubs with their ids, colours and strengths", () => {
     // Home coordinates are additive; the original identities and balance stay pinned.
     expect(AU_PACK.clubs.map(({ id, name, colors, strength }) => ({ id, name, colors, strength }))).toEqual([
@@ -160,11 +145,6 @@ describe('re-exported constants', () => {
     expect(config.LEAGUE).toBe(league.rating);
   });
 
-  it("rules.ts's NINES is the pack's rules object, the one the harness overrides", () => {
-    expect(NINES).toBe(activePack().rules);
-    expect(KNOBS.rules).toBe(NINES);
-  });
-
   it('data/league.ts and data/names.ts read the active pack', () => {
     expect(RIVAL_CLUBS).toBe(activePack().clubs);
     expect(FIRST_NAMES).toBe(activePack().names.first);
@@ -252,77 +232,3 @@ import { roundLabel } from '../../src/systems/matchday';
 import { applySeasonEvents } from '../../src/systems/events';
 import { unlockReason } from '../../src/systems/unlocks';
 import { migrateState } from '../../src/core/save';
-
-describe('UK careers (#488)', () => {
-  beforeAll(() => preparePack('uk'));
-  afterEach(() => selectPack('au'));
-
-  it('validates the 12-club, double round-robin, three-week finals shape without changing match rules', () => {
-    expect(validatePack(UK_PACK)).toEqual([]);
-    expect(UK_PACK.clubs).toHaveLength(11);
-    expect(UK_PACK.league).toMatchObject({ seasonRounds: 22, finalsWeeks: 3 });
-    expect(UK_PACK.rules).toBe(AU_PACK.rules);
-    expect(UK_PACK.vocab.iqStat).toBe('Rugby IQ');
-  });
-
-  it('selects the explicit UK fixture pack before generating names and fixtures', () => {
-    const s = createNewGame('Test Club', 71, { pack: 'uk' });
-    initLeague(s);
-    expect(getState().pack).toBe('uk');
-    expect(activePack()).toBe(UK_PACK);
-    expect(activeLeague()).toBe(UK_PACK.league);
-    expect(activeRules()).toBe(AU_PACK.rules);
-    expect(activeVocab()).toBe(UK_PACK.vocab);
-    expect(config.SEASON_ROUNDS).toBe(22);
-    expect(config.WEEKS_PER_SEASON).toBe(25);
-    expect(FINALS_START_WEEK).toBe(23);
-    expect(FINALS_ROUNDS.GF).toBe(25);
-    expect([22, 23, 24, 25].map(roundLabel)).toEqual(['Round 22', 'Qualifying Final', 'Semi Final', 'Grand Final']);
-    expect(MAX_RUN_WEEKS).toBe(50);
-    expect(unlockReason('grandstand')).toContain('round 22');
-    expect(getState().league.clubs).toHaveLength(12);
-    expect(getState().preseason).toBe(1);
-    expect(getState().league.fixtures.filter(f => f.round > 0)).toHaveLength(132);
-    expect(getState().league.fixtures.filter(f => f.round <= 0)).toHaveLength(12);
-    expect([-1, 0].map(roundLabel)).toEqual(['Pre-season trial 1', 'Pre-season trial 2']);
-    for (const p of s.squad) expect(UK_PACK.names.last).toContain(p.name.split(' ').slice(-1)[0]);
-    expect(cardById('baliTrip')?.title).toBe(UK_PACK.events.trip.title);
-    const saved = migrateState(JSON.parse(JSON.stringify(getState())));
-    expect(saved.ok).toBe(true);
-    if (saved.ok) { loadState(saved.state); expect(activePack()).toBe(UK_PACK); }
-  });
-
-  it.each(['AU', 'NZ', 'PG', 'US', 'GB', 'UK'])('ignores historical country %s when choosing a pack', country => {
-    const baseline = createNewGame('Test Club', 71);
-    const s = createNewGame('Test Club', 71, { home: { town: 'Test Town', country } });
-    expect(s.pack).toBe('au');
-    expect(s.squad).toEqual(baseline.squad);
-    expect(s.rngSeed).toBe(baseline.rngSeed);
-    expect(activePack()).toBe(AU_PACK);
-  });
-
-  it('offers the UK seaside trip in consecutive 25-week seasons', () => {
-    const fresh = createNewGame('Test Club', 71, { pack: 'uk', home: { town: 'Test Town', country: 'GB' } });
-    const first = applySeasonEvents({ ...fresh, season: 2 });
-    expect(first.eventDeck.pending.filter(p => p.cardId === 'baliTrip')).toHaveLength(1);
-    const next = applySeasonEvents({ ...first, season: 3, eventDeck: { ...first.eventDeck, pending: [] } });
-    expect(next.eventDeck.pending.filter(p => p.cardId === 'baliTrip')).toHaveLength(1);
-    expect(cardById('baliTrip')?.cooldown).toBe(25);
-  });
-
-  it('a current save without pack loads as AU even after a UK career', () => {
-    const old = createNewGame('Test Club', 71);
-    delete old.pack;
-    createNewGame('Test Club', 71, { pack: 'uk', home: { town: 'Test Town', country: 'GB' } });
-    const migrated = migrateState(JSON.parse(JSON.stringify(old)));
-    expect(migrated.ok).toBe(true);
-    if (migrated.ok) {
-      expect(migrated.state.version).toBe(SAVE_VERSION);
-      expect(migrated.state.pack).toBeUndefined();
-      loadState(migrated.state);
-      expect(activePack()).toBe(AU_PACK);
-      expect(config.SEASON_ROUNDS).toBe(24);
-      expect(cardById('baliTrip')?.title).toBe(AU_PACK.events.trip.title);
-    }
-  });
-});

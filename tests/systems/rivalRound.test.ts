@@ -1,5 +1,4 @@
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
-import { EMPTY_MATCH } from '../helpers/result';
 // tests/systems/rivalRound.test.ts — rival rounds on the live sim (N9.2): with
 // "Rival matches on the match engine" on, an interactive week plays the rival
 // fixtures on the live sim (here on the main thread: the tests have no Worker),
@@ -10,13 +9,12 @@ import { bus } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearTickHooks, clearSeasonHooks, registerTickHook, resumeWeek, TICK_ORDER } from '../../src/core/time';
 import type { GameState } from '../../src/core/state';
-import { applyResult, initLeague, PLAYER_ID, registerFixturesSystem, simulateRivalRound } from '../../src/systems/fixtures';
+import { initLeague, PLAYER_ID, registerFixturesSystem, simulateRivalRound } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
-import { applyRivalResults, onRivalPlanChanges, playRivalJob, playRivalJobsInWorker, rivalJobs } from '../../src/systems/rivalRound';
+import { playRivalJob, playRivalJobsInWorker, rivalJobs } from '../../src/systems/rivalRound';
 import { makeRng } from '../../src/utils/rng';
-import { NINES } from '../../src/match/league/rules';
+import { clubMatchRules } from '../../src/match/club/rules';
 import { SEASON_ROUNDS } from '../../src/config';
-import type { MatchResult, TeamSheet } from '../../src/sim/events';
 
 /** The state just before the rival round runs (a hook of the same order registered first). */
 let atRivals: GameState | null = null;
@@ -49,8 +47,6 @@ describe('rival rounds on the live sim (N9.2)', () => {
     const before = atRivals!;
     const jobs = rivalJobs(before, makeRng(before.rngSeed), PLAYER_ID);
     expect(jobs.length).toBeGreaterThan(0);
-    // Both sides of a rival game change plan at the breaks. A Normal game has no AI coach (N14.1).
-    expect(jobs.every((j) => j.breakRuleSides.join() === 'home,away' && j.aiCoach.length === 0)).toBe(true);
     const expected = jobs.map(playRivalJob);
     for (const [i, job] of jobs.entries()) {
       const f = getState().league.fixtures.find((x) => x.round === round && x.homeId === job.homeId)!;
@@ -71,26 +67,23 @@ describe('rival rounds on the live sim (N9.2)', () => {
     resumeWeek();
   }, 60_000);
 
-  it('golden point (N9.4) in league rounds and finals, not in a pre-season trial', () => {
+  it('one job for each rival game in a league round, a final and a pre-season trial', () => {
     newGame(true);
     const jobs = rivalJobs(getState(), makeRng(3), PLAYER_ID);
     expect(jobs.length).toBeGreaterThan(0);
-    expect(jobs.every((j) => j.round === 1 && j.goldenPoint === true)).toBe(true);
-    // A final between two rivals plays it too.
+    expect(jobs.every((j) => j.round === 1)).toBe(true);
     const s = getState();
     const [a, b] = s.league.clubs.filter((c) => c.id !== PLAYER_ID);
     setState({ week: SEASON_ROUNDS + 1, league: { ...s.league, fixtures: [...s.league.fixtures, { round: SEASON_ROUNDS + 1, homeId: a!.id, awayId: b!.id }] } });
     const finals = rivalJobs(getState(), makeRng(3), PLAYER_ID);
-    expect(finals.map((j) => [j.round, j.goldenPoint])).toEqual([[SEASON_ROUNDS + 1, true]]);
-    // A trial can still end level.
+    expect(finals.map((j) => j.round)).toEqual([SEASON_ROUNDS + 1]);
     setState({ week: 1, preseason: 1, league: { ...s.league, fixtures: [...s.league.fixtures, { round: -1, homeId: a!.id, awayId: b!.id }] } });
     const trials = rivalJobs(getState(), makeRng(3), PLAYER_ID);
-    expect(trials.map((j) => [j.round, j.goldenPoint])).toEqual([[-1, false]]);
+    expect(trials.map((j) => j.round)).toEqual([-1]);
   });
 
-  it('the scoring rate sits on the cheap sim’s scale: about 30 per fourteen minutes', () => {
+  it('rival games on the match engine score like a basketball match of their length', () => {
     newGame(true);
-    // Three full rounds of short Nines fixtures give this rate more than twenty matches.
     let points = 0, games = 0;
     for (let week = 0; week < 3; week++) {
       advanceWeek();
@@ -99,13 +92,11 @@ describe('rival rounds on the live sim (N9.2)', () => {
       games += fixtures.length;
       resumeWeek();
     }
-    // Preserve the historical scoring-rate band while the real default match is five minutes.
-    const ptsPer14Minutes = points / games * 7 / NINES.halfMinutes;
-    expect(ptsPer14Minutes).toBeGreaterThan(12);
-    // Projected running lines (#1262, accepted by Leon on 12 Dec for more exciting games) raise scoring.
-    // The kick-off and drop-out chase (#1796, restartChaseNarrow 0.3) raises it further (about 81.7);
-    // Leon accepted raising this ceiling from 70 to 90 on 23 Dec 2026.
-    expect(ptsPer14Minutes).toBeLessThan(90);
+    // Both sides together, for each minute played: a real game runs at about 4 to 5.
+    const { quarters, quarterSeconds } = clubMatchRules();
+    const perMinute = points / games / (quarters * quarterSeconds / 60);
+    expect(perMinute).toBeGreaterThan(2.5);
+    expect(perMinute).toBeLessThan(7);
   }, 60_000);
 
   it('off (the default) and fast-forward: the cheap sim', () => {
@@ -197,29 +188,4 @@ describe('the rival round worker falls back to the main thread', () => {
       if (!hadWindow) delete g.window;
     }
   }, 120_000);
-
-  it('counts break-rule switches as the result lands and leaves them off the fixture', () => {
-    newGame(false);
-    const s = getState();
-    const f = s.league.fixtures.find((x) => x.round === s.week && x.homeId !== PLAYER_ID && x.awayId !== PLAYER_ID)!;
-    const sheet = (id: string): TeamSheet => ({
-      clubId: id, name: id, attack: 60, defense: 60, shooting: 60, fitness: 60, colors: ['#111111', '#eeeeee'],
-    });
-    const result: MatchResult = {
-      homeScore: 12, awayScore: 6, events: [], injuries: [],
-      ...EMPTY_MATCH,
-      planChanges: [{ minute: 9, side: 'home', attack: 'expansive', defence: 'rush', at: 'half-time' }],
-    };
-    const seen: number[] = [];
-    const off = onRivalPlanChanges((n) => seen.push(n.switches));
-    const next = applyRivalResults(s, [{
-      round: f.round, homeId: f.homeId, awayId: f.awayId, home: sheet(f.homeId), away: sheet(f.awayId),
-      seed: 1, aiCoach: [], breakRuleSides: ['home', 'away'], goldenPoint: false,
-    }], [result], applyResult);
-    off();
-    expect(seen).toEqual([1]);
-    const stamped = next.league.fixtures.find((x) => x.round === f.round && x.homeId === f.homeId)!;
-    expect(stamped.result).toEqual({ homeScore: 12, awayScore: 6 });
-    expect(JSON.stringify(next)).not.toContain('planChanges');
-  });
 });

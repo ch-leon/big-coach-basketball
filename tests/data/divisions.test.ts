@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activePack } from '../../src/content';
 import { AU_PACK } from '../../src/content/au';
-import { UK_PACK } from '../../src/content/uk';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { createNewGame, getState } from '../../src/core/state';
 import { validateInput, isPlayer } from '../../src/core/saveValidation';
@@ -14,7 +13,6 @@ import { LINEUP_SLOTS } from '../../src/systems/lineup';
 const player = { name: 'Prototype Club', colors: ['#123456', '#abcdef'] as [string, string] };
 const regions = [
   { pack: AU_PACK, profile: AU_CAREER_PROFILE, additions: 8 },
-  { pack: UK_PACK, profile: UK_CAREER_PROFILE, additions: 12 },
 ];
 const copy = (): RegionalCareerProfile => JSON.parse(JSON.stringify(AU_CAREER_PROFILE));
 
@@ -42,11 +40,9 @@ describe('authored regional career profiles', () => {
     expect(profile).not.toHaveProperty('budget');
   });
 
-  it('keeps the supported AU and UK league shapes unchanged', () => {
+  it('keeps the supported league shape unchanged', () => {
     expect(AU_PACK.clubs).toHaveLength(15);
     expect(AU_PACK.league.seasonRounds).toBe(24);
-    expect(UK_PACK.clubs).toHaveLength(11);
-    expect(UK_PACK.league.seasonRounds).toBe(22);
   });
 
   it.each([
@@ -232,9 +228,8 @@ describe('dormant regional world construction', () => {
     expect(existing).not.toHaveProperty('competitions');
   });
 
-  it('rejects the wrong active region, invalid seed and invalid player before changing anything', () => {
+  it('rejects an invalid seed and invalid player before changing anything', () => {
     const live = createNewGame('Still here', 4);
-    expect(() => createDivisionWorld(UK_CAREER_PROFILE, UK_PACK, 4, player)).toThrow('Invalid regional career');
     expect(() => createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, -1, player)).toThrow('Invalid regional career');
     expect(() => createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 4, { ...player, name: '' })).toThrow('Invalid regional career');
     expect(() => createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 4, { ...player, colors: ['red', '#ffffff'] })).toThrow('Invalid regional career');

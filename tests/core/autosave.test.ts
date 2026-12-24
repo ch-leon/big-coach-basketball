@@ -263,37 +263,6 @@ describe('enableAutosave (QA finding 21)', () => {
     expect(JSON.parse(store.get(key)!).money).toBe(654_321);
   });
 
-  it('retries a missed profile reward even when the career is already saved', async () => {
-    const s = await prepareLeagueCareer({ clubName: 'Local', seed: 574, roguelite: true });
-    // A profile receipt must come from an actual completed League season.
-    const opening = s.roguelite!.opening;
-    opening.confirmed = true;
-    opening.remaining = opening.pack.map(c => c.cardId);
-    const leagueId = s.competitions!.world!.profile.startingDivisionId;
-    const preview = previewLeagueEntry(s, leagueId);
-    if (!preview.ok) throw new Error(preview.message);
-    const entered = acceptLeagueEntry(s, { leagueId, previewKey: preview.preview.previewKey });
-    if (!entered.ok) throw new Error(entered.message);
-    const closed = closeLeagueSeason(academySeasonFixture(entered.state, false));
-    expect(closed.roguelite?.libraryEarned).toBe(true);
-    loadState(closed);
-    const reward = ROGUELITE_CARD_PREFIX + s.roguelite!.opening.pack[0]!.cardId;
-    const setItem = storage.setItem;
-    storage.setItem = (k, v) => {
-      if (k === reward) throw new Error('profile quota');
-      setItem(k, v);
-    };
-    const page = fakePage();
-    off = enableAutosave({ doc: page.doc, win: page.win });
-    page.doc.visibilityState = 'hidden';
-    page.fire('visibilitychange');
-    expect(store.has(reward)).toBe(false);
-    storage.setItem = setItem;
-    page.fire('pagehide');
-    expect(store.get(reward)).toBe('1');
-    expect(getSlotMeta(1)?.revision).toBe(1);
-  });
-
   it('keeps the original pre-migration bytes when both lifecycle events fire', () => {
     const raw = readFileSync('tests/fixtures/saves/league-career/week-19.json', 'utf8');
     store.set(slotKey(1), raw);

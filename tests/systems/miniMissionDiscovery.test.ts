@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { advanceUntil } from '../../src/core/advance';
 import { migrateState } from '../../src/core/save';
 import { getState, setState, type GameState } from '../../src/core/state';
@@ -11,7 +11,6 @@ import { chooseEvent } from '../../src/systems/events';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { commitLineup, effectiveRating, placeAt } from '../../src/systems/lineup';
 import { captureMiniMissionAbandon, captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
-import { miniMissionBooking } from '../../src/systems/miniMissions/settle';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { discovery } from '../../src/systems/miniMissions/discovery';
 import { miniMissionDiscoveryRoll } from '../../src/systems/miniMissions/offers';
@@ -307,8 +306,6 @@ describe('discovery protection', () => {
   });
 
   it('waives only the reviewed match and stops again at the next risk after a bye', async () => {
-    // Keep the original seeded match and its uninterrupted path to the bye.
-    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'dhCover.on': 0 }));
     await draw();
     const s = accept();
     const approval = miniMissionRisk(s,true);
@@ -403,70 +400,23 @@ it('logs a quiet date without spending a start and preserves the opponent on a d
   ]});
 });
 
-async function showground(action: 'start' | 'finish' | {participantId:string}) {
-  const pick = captureChallengeAction('showground',typeof action === 'string' ? {kind:action} : {kind:'book',...action});
-  if (!pick.ok) throw Error(pick.message);
-  const result = await confirmChallengeAction(pick.selection);
-  if (!result.ok) throw Error(result.message);
-}
-
-it('protects the Week 14 start from a new Invitational booking after a Showground win', async () => {
-  const opening = await draw(151,5);
-  const winner = opening.squad.find(p => p.name === 'Kane Ashgrove')!;
-  await showground({participantId:winner.id});
-  playSlot();
-  await showground('start');
-  await showground('finish');
-  while (getState().week < 9) playSlot();
-  expect(currentIndividualChallenge(getState(),'showground')!.contest!.progress.result).toBe('won');
-  accept();
-  playSlot();
-  playSlot();
-  start(ezra().id);
-  playSlot();
-  playSlot();
-  const s = reload();
-  expect(s.week).toBe(13);
-  expect(active()).toMatchObject({earned:2,remaining:1});
-  const participantId = ezra().id;
-  expect(miniMissionBooking(s,participantId,[14])).toEqual({title:'Give me three games',week:14});
-  const blocked = {ok:false,reason:'ineligible',message:expect.stringMatching(/Give me three games.*Week 14/)};
-  expect(challengeEntryPreview(s,'invitational',participantId)).toMatchObject(blocked);
-  expect(captureChallengeAction('invitational',{kind:'book',participantId})).toMatchObject(blocked);
-  expect(challengeEntryPreview(s,'invitational',winner.id).ok).toBe(true);
-  expect(getState()).toBe(s);
-  playSlot();
-  playSlot();
-  expect(reload().miniMissions.discoveries?.[0]).toMatchObject({playerId:participantId,week:14});
-});
-
 describe('development receipts before a discovery', () => {
-  it.each(['camp','challenge'] as const)('replays an earlier auto-spent %s award with its original ceilings', async kind => {
+  it('replays an earlier auto-spent camp award with its original ceilings', async () => {
     await draw(151,4);
     setSpendPointsMyself(false);
     const participantId = ezra().id;
-    if (kind === 'camp') {
       const camp = currentSkillsCamp(getState())!;
       const booked = changeCampBooking(getState(),camp.id,camp.revision,{kind:'book',participantId,focus:'balanced'});
       if (!booked.ok) throw Error(booked.message);
       setState(booked.state);
-    }
     playSlot();
-    if (kind === 'challenge') await showground({participantId});
     playSlot();
-    if (kind === 'challenge') {
-      await showground('start');
-      await showground('finish');
-      playSlot();
-    }
-    const receipt = (s:GameState) => kind === 'camp' ? currentSkillsCamp(s)!.award! : currentIndividualChallenge(s,'showground')!.award!.xp;
+    const receipt = (s:GameState) => currentSkillsCamp(s)!.award!;
     const earlier = receipt(reload());
     expect(earlier.mode).toBe('auto');
-    expect(earlier.statGains).toEqual(kind === 'camp' ? {speed:1} : {strength:1,speed:1});
+    expect(earlier.statGains).toEqual({speed:1});
     setSpendPointsMyself(true);
-    // Showground takes the Week 6 bench away. The next natural invitation
-    // comes later in that career, once two more real sheets are on file.
-    while (getState().week < (kind === 'camp' ? 9 : 14)) playSlot();
+    while (getState().week < 9) playSlot();
     const terms = getState().miniMissions.invitation!.terms;
     expect(terms.people[0]?.id).toBe(participantId);
     const quote = captureMiniMissionPreview(terms.eventId);

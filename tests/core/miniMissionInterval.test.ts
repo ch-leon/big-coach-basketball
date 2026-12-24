@@ -11,7 +11,6 @@ import { MINI_MISSIONS, miniMissionRunKey, type MiniMissionKind, type MiniMissio
 import { applyGear, grantClubGear, previewGear } from '../../src/systems/gear';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { resolveLineup } from '../../src/systems/lineup';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { resumePlayerMatch } from '../../src/systems/matchday';
 import { endMiniMission, miniMissionLastChance, stepMiniMission } from '../../src/systems/miniMissions/progress';
