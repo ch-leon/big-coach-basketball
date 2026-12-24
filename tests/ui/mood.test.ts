@@ -12,14 +12,14 @@ describe('a mood and its reasons', () => {
   it('worst first, good news last', () => {
     expect(moodText('Filthy', moodReasons(told([31, 31, 31]), -3))).toBe('Filthy. Promised a start, playing 31%. Lost three in a row.');
     expect(moodReasons({ ...told([31, 31, 31]), contractWeeks: 2 }, 2)).toEqual(['Promised a start, playing 31%', 'Contract running down', 'Won two in a row']);
-    expect(moodReasons(told([70, 70, 70]))).toEqual(['Promised a start and getting it']);
+    expect(moodReasons(told([70, 70, 70]))).toEqual(['Promised a start, playing 70%']);
     expect(moodReasons(settled(), 1)).toEqual([]);
   });
 
   it('tells his promise in full, and when it is too early to judge', () => {
     expect(promiseText(settled())).toBeNull();
-    expect(promiseText(told([70]))).toBe('Promised a start, 55% of the match or more. Judged after three league matches.');
-    expect(promiseText(told([60, 60, 60, 64]))).toBe('Promised a start, 55% of the match or more. Playing 61% over his last 4.');
+    expect(promiseText(told([70]))).toBe('Promised a start: 55% or more of the match, judged after three league matches.');
+    expect(promiseText(told([60, 60, 60, 64]))).toBe('Promised a start: 55% or more of the match, over his last five league matches.');
   });
 
   it('reads the run of results, trials left out', () => {

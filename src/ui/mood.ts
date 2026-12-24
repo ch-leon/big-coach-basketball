@@ -44,17 +44,17 @@ export function moodReasons(p: Player, run = 0): string[] {
   if (p.injuredWeeks > 0) out.push('Injured');
   if ((p.suspendedWeeks ?? 0) > 0) out.push('Suspended');
   if (run >= 2) out.push(`Won ${inARow(run)}`);
-  if (promise?.state === 'kept') out.push(`Promised ${wasPromised(promise)} and getting it`);
+  if (promise?.state === 'kept') out.push(`Promised ${wasPromised(promise)}, playing ${promise.playing}%`);
   return out;
 }
 
 /** "Unsettled. Promised a start, playing 31%. Lost three in a row." */
 export const moodText = (word: string, reasons: readonly string[]): string => [word, ...reasons].map((t) => `${t}.`).join(' ');
 
-/** The promise in his deal as his page tells it, or null when he was promised no minutes. */
+/** What his deal promises: "Promised a start: 55% or more of the match, over his last five." Null when no minutes were. */
 export function promiseText(p: Player): string | null {
   const promise = promiseState(p);
   if (!promise) return null;
-  const share = promise.playing === null ? 'Judged after three league matches.' : `Playing ${promise.playing}% over his last ${p.recentMinutes!.length}.`;
-  return `Promised ${promise.role === 'starter' ? 'a start, ' : ''}${promise.promised}% of the match or more. ${share}`;
+  const when = promise.state === 'early' ? 'judged after three league matches' : 'over his last five league matches';
+  return `Promised ${promise.role === 'starter' ? 'a start' : 'Rotation minutes'}: ${promise.promised}% or more of the match, ${when}.`;
 }

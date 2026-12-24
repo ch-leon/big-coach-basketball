@@ -445,6 +445,20 @@ for me" picks, never what the match does. Measure `burn` again when a legs knob 
 | `MINUTES.auto` | 330 + 6 a point, 240 to 420 | "Do it for me": a starter's minutes, s, by how much better he is than his backup … |
 | `MINUTES.auto.legs` | 60, less 0.4 a point, down to 46 | … cut until he is likely to finish on this. |
 
+### Promised minutes (club side, #96)
+
+In [`src/data/promises.ts`](../../src/data/promises.ts). `npm run qa:promises` plays seasons and says how often an ordinary club keeps
+them; run it again when a rotation knob moves. The measured shares are in
+[club features §3](basketball-club-features.md#3-promised-minutes-and-moods).
+
+| Number | Value | Effect |
+|---|---|---|
+| `PROMISES.share` | Starter 55, Rotation 20, Prospect 0 | The least share of the match promised, %. Higher is harder to keep. |
+| `PROMISES.salary` | 0.92, 1, 1.05 | The salary he asks, times this. A Prospect of 21 or less pays no more. |
+| `PROMISES.window`, `least` | 5, 3 | League matches he is judged over, and how many before he is judged at all. |
+| `PROMISES.kept`, `broken` | +1, −3 | Morale a week. −3 on its own settles 15 points down. |
+| `PROMISES.brokenAsk` | 1.15 | A renewal ask while the promise is broken, times this. |
+
 ## Legs and gas (§9)
 
 Both run from 0 to 100. Legs are for the match, gas for a sprint. "Tired" below is how far legs

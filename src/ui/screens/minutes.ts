@@ -56,6 +56,7 @@ const CSS = `
 @media (max-width: 760px) {
   .nrl-minutes-row { gap: 5px; grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); }
   .nrl-btn.nrl-minutes-man { padding-inline: 6px; }
+  .nrl-minutes-meta { letter-spacing: -.05em; }
   .nrl-minutes-screen .nrl-minutes-presets > .nrl-btn { padding: 0 7px; }
 }
 /* Short phones: the five rows come first. */

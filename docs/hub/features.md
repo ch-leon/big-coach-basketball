@@ -54,6 +54,10 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Promised minutes and moods.** You sign or renew a man as a Starter, a Rotation man or a Prospect. A bigger role
+  costs less and wants more of the match. Keep the promise or his mood drops, and he asks more next time.
+  Minutes warns you before you break one
+  ([#96](https://github.com/ch-leon/big-coach-basketball/issues/96)).
 - **The rotation board.** Matchday ▸ Minutes: who backs up whom, and how long each man plays
   ([#95](https://github.com/ch-leon/big-coach-basketball/issues/95)).
 - **The Monday back page.** The full-time card in the match lab has a Paper tab: a headline and a few

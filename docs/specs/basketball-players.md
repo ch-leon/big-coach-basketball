@@ -13,7 +13,7 @@ One screen: five positions, each with a starter and a backup, and a minutes bar 
   8:00 match; the board keeps the total right by taking from the man who shares the position.
 - Tight, Standard and Deep stay as one-tap presets.
 - Each man shows his promise, his likely legs at full time and any foul worry.
-- It warns before it hurts: "Marsh was promised 25%. This gives him 12%."
+- It warns before it hurts: "Marsh was promised 20% of the match. This gives him 12%."
 - **Do it for me** fills the board from ratings, legs and promises, and is the default for a new coach.
 
 **The engine** takes an optional minutes target for each man in place of the preset's stint and rest.
@@ -30,7 +30,7 @@ come in through Lineup. The rules are in [match/club/minutes.ts](../../src/match
 - Likely legs is a forecast from Stamina, starting legs, minutes and plan, held to within 6 points of the match's average by a test.
 - "Do it for me" picks the best side, then gives a starter 5:30 plus 6 seconds for each point he is better, up to 7:00, less if his legs would not last.
 - **The match does not play to the coach's own minutes yet.** That waits for the engine (#94); until then it plays the preset last chosen. The coach's backups are already used.
-- Promises join it in #96. Foul worry is not shown: the club keeps no foul history to base it on. A new club starts on Standard, not on "Do it for me".
+- Each man's promise shows as his least share, and a change that breaks one is held until the coach confirms it (#96). Foul worry is not shown: the club keeps no foul history to base it on. A new club starts on Standard, not on "Do it for me".
 
 ## 2. Promises and moods
 

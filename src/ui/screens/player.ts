@@ -33,7 +33,7 @@ import { moralePoints } from '../../data/morale';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
 import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary, leastSalaryDemand } from '../../systems/cap';
-import { promiseState, type Role } from '../../data/promises';
+import type { Role } from '../../data/promises';
 import { moodReasons, moodText, moraleWord, promiseText, resultRun } from '../mood';
 import { rolePicker } from '../rolePicker';
 import { hasStaff } from '../../systems/staff';
@@ -125,8 +125,8 @@ export interface PlayerPageModel {
   /** His jobs in the side (squad only, N11): null for anyone else. */
   roles: { starter: boolean; captain: boolean } | null;
   injured: boolean;
-  /** The minutes his deal promises and how that is going, or null. */
-  promise: { text: string; broken: boolean } | null;
+  /** The minutes his deal promises, or null. */
+  promise: string | null;
   /** "low", "moderate" or "high". */
   injuryRisk: string;
   /** The contract as it stands: weeks and the weekly wage as paid. */
@@ -293,7 +293,6 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
   const seasonsAtClub = p.joinedSeason !== undefined ? clock.season - p.joinedSeason + 1 : null;
   // Keep the squad focus visible: it now controls level-point spending.
   const focus = state.training?.focus ?? 'balanced';
-  const said = squad ? promiseText(p) : null;
   const assignment = squad ? reservationText(clubReservations(state), p.id) : null;
   return {
     xp: `Level ${p.level ?? 1} · XP ${Math.floor(p.xp ?? 0)}/${PROGRESSION.XP_PER_LEVEL}`,
@@ -326,7 +325,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     unspent: squad ? p.unspentPoints ?? 0 : 0,
     endSeason: ctx.kind === 'freeAgent' ? null : (queuedDeal ? null : p.deal?.endSeason ?? null),
     morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moodReasons(p, resultRun(state)) : [], match: squad ? moraleMatchText(p) : null },
-    promise: said ? { text: said, broken: promiseState(p)?.state === 'broken' } : null,
+    promise: squad ? promiseText(p) : null,
     fitness: p.injuredWeeks > 0 ? `Out ${weeksText(p.injuredWeeks)}` : (p.suspendedWeeks ?? 0) > 0 ? `Banned ${weeksText(p.suspendedWeeks ?? 0)}` : 'Fit',
     injured: p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0,
     fitnessPct: fitnessPct(p),
@@ -931,8 +930,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         el('h3', { text: ctx.kind === 'freeAgent' ? 'To sign him' : 'Contract' }),
         ...(m.endSeason ? [el('div', { class: 'nrl-player-contract-ends', text: `Ends season ${m.endSeason}` })] : []),
         el('div', { class: `nrl-player-deal${m.contract.expiring ? ' nrl-player-expiring' : ''}`, text: ctx.kind === 'freeAgent' ? m.contract.text : `Contract: ${m.contract.text}` }),
-        ...(m.promise ? [el('div', { class: `nrl-player-deal${m.promise.broken ? ' nrl-player-expiring' : ''}`, text: m.promise.text, attrs: { 'data-player-minutes': '' } })] : []),
-        ...(ctx.kind === 'squad' ? [el('div', { class: 'nrl-player-deal', text: moodText(m.morale.word, m.morale.reasons), attrs: { 'data-player-mood': '' } })] : []),
+        ...(m.promise ? [el('div', { class: 'nrl-player-deal', text: m.promise, attrs: { 'data-player-minutes': '' } })] : []),
+        ...(ctx.kind === 'squad' ? [el('div', { class: `nrl-player-deal${m.morale.value < 30 ? ' nrl-player-expiring' : ''}`, text: moodText(m.morale.word, m.morale.reasons), attrs: { 'data-player-mood': '' } })] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-deal', text: m.tenure })] : []));
       // What each deal costs sits under the contract; why one is shut (§3.2: disabled says why) goes
       // above the deals in the foot, so players can see it on a phone without a tooltip.

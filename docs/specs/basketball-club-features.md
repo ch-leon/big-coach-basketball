@@ -60,7 +60,7 @@ salary and more of the match.
 | Role | Promise: share of match time *(start)* | Salary asked *(start)* |
 |---|---|---|
 | Starter | 55% or more | 8% less |
-| Rotation | 25% or more | As quoted now |
+| Rotation | 20% or more | As quoted now |
 | Prospect | None | 5% more, or nothing extra if he is 21 or younger |
 
 ```
@@ -69,7 +69,7 @@ salary and more of the match.
 │ Asks $41k a season           │
 │ What are you promising him?  │
 │ [Starter ] 55%+ mins   $38k  │
-│ [Rotation] 25%+ mins   $41k ●│
+│ [Rotation] 20%+ mins   $41k ●│
 │ [Prospect] no promise  $43k  │
 │ Promised now: 5 start, 4 rot.│
 │ Fits your Standard rotation ✓│
@@ -86,8 +86,26 @@ planned stints ([match spec §6.3](basketball-live-match.md#63-rotation)), befor
 | Standard (2:10, 0:55) | 70% | 30% |
 | Deep (1:20, 1:10) | 53% | 47% |
 
-So Tight breaks Rotation promises, Deep just breaks Starter promises, and Standard keeps both.
-That is arithmetic. Measure real minutes over a few hundred matches before fixing 55 and 25.
+By this, Tight breaks Rotation promises, Deep is just short of Starter promises, and Standard keeps both.
+That is arithmetic. Real seasons say this (`npm run qa:promises`, 24 December 2026): two one-season careers a
+coach, his best five promised a start and the next five Rotation. A share is a man's average over his last five
+league matches; "kept" is how often a judged promise was being kept after a round.
+
+| Preset | Coach | Starter: middle share, kept at 55% | Bench man: middle share, kept at 20% |
+|---|---|---|---|
+| Standard | Newcomer | 74%, 100% | 26%, 93% |
+| Standard | Casual | 73%, 83% | 26%, 99% |
+| Standard | Min-maxer | 72%, 71% | 23%, 57% |
+| Standard | Careless | 57%, 51% | 17%, 44% |
+| Tight | Newcomer | 81%, 100% | 20%, 53% |
+| Tight | Casual | 77%, 83% | 20%, 58% |
+| Deep | Newcomer | 59%, 87% | 41%, 100% |
+| Deep | Casual | 57%, 63% | 42%, 100% |
+
+**So Rotation is 20%, not 25%.** At 25 a bench man on Standard was a coin toss: 66 to 68% kept for the two
+ordinary coaches in one career each, through no fault of theirs. At 20, Standard keeps most of both promises, Tight
+breaks about half the Rotation ones and Deep puts Starters at risk. The min-maxer breaks promises by signing over
+the men he made them to, and the careless coach by picking the wrong side. Both are fair.
 
 **Judging it.** Look at his share over the club's last five league matches he was available for.
 Injuries, bans, byes and forfeits do not count against you. Fouling out does not either: count a
@@ -131,6 +149,17 @@ or skipped matches cannot be judged; use the preset's shares.
 
 **First version.** Three roles, one rolling average, one line of reasons, the dearer renewal.
 Leave out refusal, what he cares about, and renegotiating mid-deal.
+
+**As built** (#96, [data/promises.ts](../../src/data/promises.ts)):
+
+- Sign and Renew ask "What are you promising him?" with the three prices, what is promised already, and whether the
+  coach's present minutes have room for it. The signing fee is the same in every role. A man over the cap at the
+  quoted price can still be signed if a Starter's price fits.
+- The opening squad was promised nothing. Nor was a man bought from another club.
+- A league match he was fit and home for counts, picked or not. One he was hurt in does not. A renewal starts a clean record.
+- His page tells the promise and his mood. The rotation board shows each man's least share, red when the plan is short,
+  and holds a change that breaks a promise until the coach says "Do it anyway". Lineup does not ask.
+- Below 15 morale the word is Filthy. The good reasons (a promise kept, a winning run) come last.
 
 ## 4. Import spots
 
