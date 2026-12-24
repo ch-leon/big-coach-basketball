@@ -134,7 +134,7 @@ export function sponsorWeekly(state: SponsorPerkState): Record<ClubCurrency, num
   return out;
 }
 
-/** The extra supporters every outreach day brings: Sheds FM's 30. */
+/** The extra supporters every outreach day brings: Buzzer FM's 30. */
 export function sponsorOutreachSupporters(state: SponsorPerkState): number {
   return perksOn(state).reduce((n, perk) => n + (perk.kind === 'outreachSupporters' ? perk.amount : 0), 0);
 }

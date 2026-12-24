@@ -216,7 +216,7 @@ export function buildMatchReport(
   const finals = bracket && headline && winner ? {
     round: bracket.name, won,
     outcome: won
-      ? bracket.next ? `Through to the ${bracket.next}` : 'Premiership won!'
+      ? bracket.next ? `Through to the ${bracket.next}` : 'Title won!'
       : bracket.next ? 'Eliminated from finals' : 'Grand Final runners-up',
     endsSeason: !bracket.next && (!saved || saved.slot === saved.instance.definition.slotCount),
   } : undefined;

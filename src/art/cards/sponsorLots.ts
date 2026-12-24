@@ -305,18 +305,18 @@ function dunksAndDuds(lot: Lot): void {
     flatRoof(l, b, blue, 0x99a3b3);
     l.wallV(b.v1, b.u0, b.u1, 14, 22, blue);
     l.wallU(b.u1, b.v0, b.v1, 14, 22, shade(blue, 0.72));
-    wallText(l, 'STUDS', b.u0, b.u1, b.v1, 20, WHITE);
+    wallText(l, 'DUNKS', b.u0, b.u1, b.v1, 20, WHITE);
     glassDoorV(l, b.v1, 26, 36, 12, blue);
     for (const [u0, u1] of [[10, 23], [39, 52]] as const) {
       l.wallV(b.v1, u0, u1, 2, 13, OUTLINE);
       l.wallV(b.v1, u0 + 1, u1 - 1, 3, 12, 0xffe9b0);
     }
-    // A jersey in one window, a ball in the other.
+    // A singlet in one window, a ball in the other.
     decalV(l, ['oo.oo', 'ooooo', 'owwwo', '.ooo.', '.www.', '.ooo.', '.ooo.'], { o: 0xef7f33, w: WHITE }, 14, b.v1, 11);
     decalV(l, ICON.ball, iconPal(0x9b4b2d), 42, b.v1, 10);
     windowU(l, b.u1, 16, 38, 3, 12, blue);
   });
-  // One enormous boot on the roof. The other is on order.
+  // One enormous high-top on the roof. The other is on order.
   lot.layer(l => prop(l, [
     '...........wwwwww.......',
     '..........oooooooo......',
@@ -331,9 +331,8 @@ function dunksAndDuds(lot: Lot): void {
     'oOOoooooowwoooowwooooddd',
     'oooooowwoooowwoooooooddd',
     'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wwwwwwwwwwwwwwwwwwwwwwww',
     '.kkkkkkkkkkkkkkkkkkkkkk.',
-    '..kk...kk......kk...kk..',
-    '..kk...kk......kk...kk..',
   ], { o: 0xef7f33, O: 0xffb46b, d: 0xb5521f, w: WHITE, k: 0x2b3150 }, 31, 27, b.h));
   lot.layer(l => {
     l.box(43, 51, 53, 57, 0, 5, { top: 0xffd67a, left: WOOD.light, right: WOOD.dark });

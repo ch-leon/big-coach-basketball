@@ -271,7 +271,7 @@ export function openSupportersScreen(): HTMLElement | null {
         el('span', { text: 'Supporters' }),
         el('span', { class: 'nrl-num' }, `${fmtSupporters(p.supportersBefore)} → ${fmtSupporters(p.supportersAfter)}`,
           el('span', { class: 'nrl-pos', text: ` +${fmtSupporters(p.supportersAfter - p.supportersBefore)}` }))),
-      // Sheds FM's share of the day (#1021), already in the count above.
+      // Buzzer FM's share of the day (#1021), already in the count above.
       ...(p.sponsorSupporters ? [el('div', { class: 'nrl-drills-dline', attrs: { 'data-outreach-sponsor': String(p.sponsorSupporters) } },
         el('span', { text: `${SPONSORS.shedsFm.name} gave it a plug` }), el('span', { class: 'nrl-num', text: `+${p.sponsorSupporters} of those` }))] : []),
       el('div', { class: 'nrl-drills-dline' }, el('span', { text: done ? 'Paid' : 'Price' }), currencyAmount('snags', p.cost)),

@@ -47,6 +47,10 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Club life speaks basketball.** Every sponsor, mission, mini mission, outreach day and piece of gear
+  now reads as basketball: Buzzer FM is the local radio, the club that finishes first wins the Top of the
+  Ladder Shield, and Dunks & Duds and Kev's Last Pair have basketball shoes in their pictures
+  ([#99](https://github.com/ch-leon/big-coach-basketball/issues/99)).
 - **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
   club game, and the match lab and dunk reel keep their own links
   ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).

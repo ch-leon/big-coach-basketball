@@ -261,7 +261,7 @@ the range outreach days give (20 to 45 Snags for +30 or +60).
 
 | Price | Brings back | Who goes | Away | Needs | Turns up |
 | ---: | ---: | --- | --- | --- | --- |
-| 45 Snags | +90 supporters | One of the best nine | 1 week | A placed Canteen | The week after an outreach day |
+| 45 Snags | +90 supporters | One of the best five | 1 week | A placed Canteen | The week after an outreach day |
 
 - **Turns up** when an outreach day ran in the slot that has just settled, so the
   week after the day. Never at random, and no gap of its own (`MISSION_OFFER_RULES`
@@ -278,11 +278,11 @@ the range outreach days give (20 to 45 Snags for +30 or +60).
   before and after and any milestone it reaches; the receipt keeps the supporters it
   added (90, or fewer only at the top).
 - **Small squads.** No mission has a cover rule (there is no minimum squad): a
-  squad with fewer than 13 fit can still send one of its best nine (all of them, with
-  fewer than nine fit), and play the week's match short. Managing that is the
+  squad with fewer than ten fit can still send one of its best five (all of them, with
+  five or fewer fit), and play the week's match short. Managing that is the
   coach's job; nobody is filled in. Only a squad with nobody fit can't send anyone.
 - Called home early, he brings nothing and the 45 Snags stay spent.
-- Sheds FM's outreach perk does not apply: Show and Tell is a mission, not an
+- Buzzer FM's outreach perk does not apply: Show and Tell is a mission, not an
   outreach day, and it does not count toward the radio's outreach quest.
 
 ## News cards

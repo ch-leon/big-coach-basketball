@@ -114,7 +114,7 @@ describe('how it turns up', () => {
     expect(missions().lastOffered.showAndTell).toEqual({ season: getState().season, elapsedIntervals: count() });
     const line = lines.filter(l => l.startsWith('Show and Tell:'));
     expect(line).toEqual([`Show and Tell: ${missionOfferLine({ missionId: 'showAndTell', why: 'afterOutreach' })} Take it by Week ${week + 3}.`]);
-    expect(line[0]).toContain('The local primary wants a first-grader');
+    expect(line[0]).toContain('The local primary wants a starter');
     expect(valid()).toBeNull();
     expect(valid(saved())).toBeNull();
     // Settled again, it posts nothing more; a week later the outreach day is two slots back and posts nothing.
@@ -186,10 +186,10 @@ describe('who can go and what it costs', () => {
     arm({ snags: 60 });
     offer();
     const s = getState();
-    const nine = firstGradeIds(s.squad);
+    const five = firstGradeIds(s.squad);
     const free = missionCandidates(s, 'showAndTell').filter(c => !c.block).map(c => c.player.id);
     expect(free.length).toBeGreaterThan(0);
-    expect(free.every(id => nine.has(id))).toBe(true);
+    expect(free.every(id => five.has(id))).toBe(true);
     const reserve = missionCandidates(s, 'showAndTell').find(c => c.block?.reason === 'not-first-grade')!;
     expect(previewMission(s, 'showAndTell', reserve.player.id)).toMatchObject({ ok: false, reason: 'not-first-grade' });
     const before = supporterCount(s.reputation);
@@ -235,11 +235,11 @@ describe('small squads', () => {
   }
   const fitAndHome = (s: GameState): number => s.squad.filter(p => p.injuredWeeks <= 0 && !awayPlayerIds(s).has(p.id)).length;
 
-  it('a squad of 10 with 9 fit: any of the nine can go, even short for the match, and 8 are left', async () => {
+  it('a squad of 10 with 9 fit: any of the best five can go, even short for the match, and 8 are left', async () => {
     await careerAt(8);
     const s = offered(squadOf(armed(getState()), 10, 1));
     const free = missionCandidates(s, 'showAndTell').filter(c => !c.block);
-    expect(free).toHaveLength(9);
+    expect(free).toHaveLength(5);
     // No mission has a cover rule since the minimum squad went (4 Dec 2026).
     const preview = previewMission(s, 'showAndTell', free[0]!.player.id);
     if (!preview.ok) throw Error(preview.message);
@@ -249,14 +249,14 @@ describe('small squads', () => {
     expect(fitAndHome(sent)).toBe(8);
   });
 
-  it('a squad of 8 fit: all 8 are the best five and can go; sending one leaves 7', async () => {
+  it('a squad of 5 fit: all 5 can go; sending one leaves 4', async () => {
     await careerAt(8);
-    const s = offered(squadOf(armed(getState()), 8));
+    const s = offered(squadOf(armed(getState()), 5));
     const free = missionCandidates(s, 'showAndTell').filter(c => !c.block);
-    expect(free).toHaveLength(8);
-    const preview = previewMission(s, 'showAndTell', free[7]!.player.id);
+    expect(free).toHaveLength(5);
+    const preview = previewMission(s, 'showAndTell', free[4]!.player.id);
     if (!preview.ok) throw Error(preview.message);
-    expect(fitAndHome(applyMission(s, preview.preview))).toBe(7);
+    expect(fitAndHome(applyMission(s, preview.preview))).toBe(4);
   });
 
   it('nobody fit: the offer still turns up, and nobody can be sent', async () => {

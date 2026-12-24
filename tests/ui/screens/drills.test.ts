@@ -114,9 +114,9 @@ describe('TRAINING opens Drills (#1377)', () => {
     const tile = body().querySelector('[data-drill="chaseTheUte"]')!;
     expect(tile.attrs['aria-pressed']).toBe('true');
     expect(tile.querySelector('[data-drill-why]')).toBeNull();
-    // Back returns to the Paddock it came from, not to Squad.
+    // Back returns to the Outdoor Court it came from, not to Squad.
     const back = body().querySelector('[data-drills-screen]')!.querySelector('[data-back]')!;
-    expect(back.textContent).toBe('◂ Paddock');
+    expect(back.textContent).toBe('◂ Outdoor Court');
     back.click();
     expect(body().querySelector('[data-drills-screen]')).toBeNull();
     expect(body().querySelector(`[data-facility-popup="${paddock.id}"]`)).not.toBeNull();

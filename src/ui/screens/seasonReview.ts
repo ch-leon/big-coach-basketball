@@ -153,12 +153,12 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   // The finish banner: the big finish, how the season ended, History and the one primary beside it.
   const pos = entry.ladderPosition > 0 ? ordinal(entry.ladderPosition) : 'unranked';
   const minor = entry.league ? entry.league.minorPremierId === state.clubId : entry.ladderPosition === 1;
-  const ended = entry.premiership ? 'Premiership won!' : fmtFinalsOutcome(entry);
+  const ended = entry.premiership ? 'Title won!' : fmtFinalsOutcome(entry);
   const what = el('div', { class: 'nrl-review-what' },
     el('span', { class: 'nrl-review-kicker', text: `Season ${entry.season} review` }),
     el('span', { class: 'nrl-review-finish', text: ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : `Finished ${pos}`,
       attrs: entry.premiership ? { 'data-season-honour': 'premiership' } : {} }),
-    el('span', { class: 'nrl-review-place', text: minor ? 'Minor premiers · 1st on the regular-season ladder' : `${pos} on the regular-season ladder`,
+    el('span', { class: 'nrl-review-place', text: minor ? 'Top of the ladder · Best regular season' : `${pos} on the regular-season ladder`,
       attrs: minor ? { 'data-season-honour': 'minor-premiership' } : {} }),
     ...(choosing ? [el('span', { class: 'nrl-review-place', attrs: { 'data-review-career-next': '' }, text: decision })] : []));
   const medals = [
@@ -206,7 +206,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   }
   if (state.clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
     const laces = gearDef('goldLaces');
-    club.append(line('Minor premiership reward', [el('span', { class: 'nrl-review-reward' },
+    club.append(line('Top of the ladder reward', [el('span', { class: 'nrl-review-reward' },
       gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`)]));
   }
   if (entry.topScorer) season.append(line('Top scorer', nameCount(entry.topScorer.name, entry.topScorer.points)));

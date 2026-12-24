@@ -50,7 +50,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Half-time. {leader} lead, {hi}–{lo}.',
     'Half-time, {hi}–{lo}. {trailer} are in for a talk.',
     'Half-time. {leader} up {hi}–{lo}. Snag time.',
-    'To the sheds. {leader} {hi}, {trailer} {lo}.',
+    'Everyone in. {leader} {hi}, {trailer} {lo}.',
     'Half-time. {trailer} have some thinking to do.',
   ],
   'half-time:level': [

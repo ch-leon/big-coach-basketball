@@ -18,12 +18,12 @@ export function benchXp(price: ReturnType<typeof conditioningPrice>) {
 export function curfewComparison(t: CurfewTerms) {
   const {from,to} = curfewLabels(t);
   const edge = {
-    hothead:'More steals, but reaching in leaves him easier to beat.',
+    hothead:'Stronger in every scrap, but the red mist leaves him easier to beat.',
     gambler:'More passes picked off, but a bad read leaves him beaten.',
     razzleDazzle:'More passes nobody saw coming, his own side included.',
   };
   const gain = {
-    brickWall:'Harder to get past on the way to the ring.',
+    brickWall:'Hard to shift under the ring and on the boards.',
     lastLine:'Last man back, and hard to score over.',
     playmaker:'Smarter passes and a surer dribble, with a smaller boost.',
   };

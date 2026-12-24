@@ -172,7 +172,7 @@ describe('saved League match reports', () => {
     };
     expect(report().finals).toMatchObject({ round: 'Semi Final', outcome: 'Through to the Grand Final', endsSeason: false });
     match.round = 2;
-    expect(report().finals).toMatchObject({ round: 'Grand Final', outcome: 'Premiership won!', endsSeason: true });
+    expect(report().finals).toMatchObject({ round: 'Grand Final', outcome: 'Title won!', endsSeason: true });
   });
 });
 

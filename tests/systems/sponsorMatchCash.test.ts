@@ -81,7 +81,7 @@ const amounts = (p: { id: SponsorId; amount: number }[]) => Object.fromEntries(p
 describe('the sponsors paying at kick-off', () => {
   it('are the signed ones inside the sign spaces that have a cash rule, in signing order', () => {
     const { state } = setup({ signed: ['bigRegs', 'shedsFm', 'dazzasUtes', 'wanderingDimSim', 'noLookPizza'] });
-    // Level 1 has three spaces: Big Reg's, Sheds FM (no cash) and Dazza's hold them.
+    // Level 1 has three spaces: Big Reg's, Buzzer FM (no cash) and Dazza's hold them.
     expect(payingSponsors(state)).toEqual(['bigRegs', 'dazzasUtes']);
     expect(payingSponsors({ ...state, facilities: [board(3)] })).toEqual(['bigRegs', 'dazzasUtes', 'wanderingDimSim', 'noLookPizza']);
     expect(payingSponsors({ ...state, facilities: [] })).toEqual([]);
@@ -149,7 +149,7 @@ describe('a played match in a club loop career', () => {
 
   it('pays a sponsor in the sign spaces and not one past them', () => {
     const { named } = play({ signed: ['shedsFm', 'crackinBacks', 'dunksAndDuds', 'bigRegs'], boardLevel: 1 }, 'win');
-    // Sheds FM, Crackin' Backs and Dunks & Duds hold the three spaces; Big Reg's has none.
+    // Buzzer FM, Crackin' Backs and Dunks & Duds hold the three spaces; Big Reg's has none.
     expect(amounts(named)).toEqual({ crackinBacks: 160, dunksAndDuds: 240 });
   });
 
