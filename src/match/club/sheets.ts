@@ -245,17 +245,24 @@ export interface HoopsSides {
   men: (SideMan & { side: 'home' | 'away' })[];
 }
 
-/** Both club sheets as the match plays them. No two men wear the same number. */
-export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEdge): HoopsSides {
+/** The chance of being hurt for a man of risk 20 who plays the whole match. */
+export const INJURY_CHANCE = 0.022;
+const injuryChance = (entry: RosterEntry, rate: number): number =>
+  INJURY_CHANCE * ((entry.injuryRisk ?? 20) / 20) * rate * (entry.traits?.some((t) => t.id === 'injuryProne') ? 1.6 : 1);
+
+/** Both club sheets as the match plays them. No two men wear the same number. `injuryRate` is × the injury chance (the difficulty's). */
+export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEdge, injuryRate = 1): HoopsSides {
   const taken = new Set<number>();
   const build = (sheet: TeamSheet, side: 'home' | 'away'): [HoopsTeamSheet, HoopsSides['men']] => {
     const men = sideMen(sheet, edge?.side === side ? edge.points : 0, taken);
     const tactics = sheet.tactics ?? DEFAULT_TACTICS;
+    for (const m of men) if (m.entry) m.sheet.injury = injuryChance(m.entry, injuryRate);
     const sheets = men.map((m) => m.sheet);
     return [{
       id: sheet.clubId, name: sheet.name, rating: Math.round((sheet.attack + sheet.defense) / 2),
       players: sheets.slice(0, ON_FIELD), bench: sheets.slice(ON_FIELD),
       rotation: sheet.rotation ?? DEFAULT_ROTATION, offence: tactics.offence, defence: tactics.defence,
+      ...(sheet.breaks ? { breaks: sheet.breaks } : {}), ...(sheet.behind ? { behind: sheet.behind } : {}),
     }, men.map((m) => ({ ...m, side }))];
   };
   const [h, hm] = build(home, 'home');

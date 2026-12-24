@@ -428,6 +428,7 @@ is decided from the state alone: no roll. Times are game clock.
 | `rotation.blowoutTime` | 60 | … with this long or less left, s, the bench finishes the match, on both sides. |
 | `rotation.finish` | 60 | Any closer, and the starters come back for this much of the end, s. |
 | `rotation.perPosition` | 6 | Choosing who covers, each position away from a man's own counts as this many points of his overall. |
+| `hurt.pace` | 0.5 | Hurt, a man gets about at this share of his speed until play stops for him. |
 | `subs.fromHalf` | 2.4 | The change is made at the scorer's table, this far from half-way on the side's own bench's side, m … |
 | `subs.apart` | 1.1 | … this far apart when there are several … |
 | `subs.out` | 0.7 | … and this far past the line. |

@@ -50,6 +50,11 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Men get hurt in the match.** A hurt man limps until play stops, goes off and is replaced, and the
+  result says who it was and when. The other clubs' matches, which nobody watches, now end with the
+  scores and upsets a real match would give. The match can also change plan at a break or when a side is
+  behind; the club has no screen for that yet
+  ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)).
 - **One good signing shows.** A starter 20 points better than the man he replaces is worth 4 to 7 more wins in 100,
   whatever his position. The ball finds the better shooter more often, a fitter man stays on longer, and
   a better stat shows in a man's own box score

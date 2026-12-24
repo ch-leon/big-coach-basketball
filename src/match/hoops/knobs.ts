@@ -267,6 +267,8 @@ export const HOOPS = {
     /** Choosing a replacement, each position away from his own counts as this many points of overall. */
     perPosition: 6,
   },
+  /** Hurt, he gets about at this share of his speed until he can be replaced (§13). */
+  hurt: { pace: 0.5 },
   /** Making a change: at the scorer's table, `fromHalf` m from half-way and `out` m past the line, `apart` m between men. */
   subs: { fromHalf: 2.4, apart: 1.1, out: 0.7, reach: 0.8, by: 6 },
   /** The drive (§5.2). Outcome shares, %. */

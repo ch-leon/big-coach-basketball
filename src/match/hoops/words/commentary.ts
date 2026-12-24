@@ -360,12 +360,14 @@ export class Commentary {
       }
       case 'foul-out':
         return say('foul-out', 3);
+      case 'injury':
+        return say('injury', 3);
       case 'free-throws':
         memory.freeMade = 0;
         // One after a basket: that call has said there is a shot to come.
         return e.shots === 1 ? null : say('free-throws', 1);
       case 'substitution': {
-        // A man who fouled out has had his line.
+        // A man who fouled out, or was hurt, has had his line.
         if (!has(`sub:${e.detail}`)) return null;
         return say(`sub:${e.detail}`, e.detail === 'rotation' ? 0 : 1, { on: nameOf(e.off, undefined) });
       }
