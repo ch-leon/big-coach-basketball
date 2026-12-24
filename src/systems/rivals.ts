@@ -304,7 +304,7 @@ function fits(squad: readonly Player[], _target: Player): boolean {
  * position thinner than RIVAL_POSITION_MIN once `target` is in), or null when
  * even that doesn't fit.
  */
-function makeRoom(squad: readonly Player[], target: Player): { squad: Player[]; released: Player | null } | null {
+export function makeRoom(squad: readonly Player[], target: Player): { squad: Player[]; released: Player | null } | null {
   if (fits(squad, target)) return { squad: [...squad], released: null };
   const fit = fitByPosition(squad);
   const spare = (p: Player): boolean => {

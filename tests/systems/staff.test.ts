@@ -110,6 +110,3 @@ describe('the Welfare Manager', () => {
     expect(withWelfare).toBeLessThan(without * 0.7);
   });
 });
-
-describe('the Assistant Coach and the Analyst (N14)', () => {
-});

@@ -266,8 +266,8 @@ describe('async result ownership across fresh careers', () => {
       expect(bytes.get(saveKey)).toBe(original);
       expect(bytes.get(matchKey)).toBe(sidecar);
       const file = JSON.parse(exportSave(getState()));
-      expect(file.nrlLiveMatch).toEqual(JSON.parse(sidecar!));
-      delete file.nrlLiveMatch;
+      expect(file.hoopsLiveMatch).toEqual(JSON.parse(sidecar!));
+      delete file.hoopsLiveMatch;
       expect(JSON.stringify(file)).toBe(original);
       expect(matches).toHaveLength(1);
       expect(advanced).toHaveBeenCalledOnce();
@@ -327,8 +327,8 @@ describe('async result ownership across fresh careers', () => {
     else expect(failedIntervalProblem()).toBeTruthy();
     const file = exportSave(getState());
     const envelope = JSON.parse(file);
-    expect(envelope.nrlLiveMatch).toEqual(JSON.parse(sidecar));
-    delete envelope.nrlLiveMatch;
+    expect(envelope.hoopsLiveMatch).toEqual(JSON.parse(sidecar));
+    delete envelope.hoopsLiveMatch;
     expect(JSON.stringify(envelope)).toBe(source);
     expect(bytes.get(saveKey)).toBe(source);
     expect(bytes.get(matchKey)).toBe(sidecar);

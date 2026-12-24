@@ -18,7 +18,7 @@ describe('the versioned opening player catalogue', () => {
   });
 
   it('pins the released identity rows and club anchors for version one', () => {
-    expect(OPENING_CATALOGUE).toHaveLength(816);
+    expect(OPENING_CATALOGUE).toHaveLength(494);
     const content = JSON.stringify({ players: OPENING_CATALOGUE, regulars: RIVAL_REGULARS });
     expect(createHash('sha256').update(content).digest('hex')).toBe('1755124947b35835325aeef59b89e19596fd37414298e823bcb3aec4841f0fa8');
   });
@@ -37,14 +37,14 @@ describe('the versioned opening player catalogue', () => {
     const kel = player('v1-premier-kel-paddock');
     const john = player('v1-later-john-sampson');
     expect(merv).toMatchObject({ position: 'C', stats: { strength: 88, stamina: 38 }, ceilings: { stamina: 42 } });
-    expect(darryl).toMatchObject({ position: 'SG', stats: { speed: 85, handling: 39 }, ceilings: { handling: 43 } });
-    expect(kel).toMatchObject({ position: 'SG', stats: { shooting: 84, hoopsIQ: 41 }, ceilings: { hoopsIQ: 45 } });
+    expect(darryl).toMatchObject({ position: 'SG', stats: { speed: 85, hoopsIQ: 37 }, ceilings: { hoopsIQ: 41 } });
+    expect(kel).toMatchObject({ position: 'PG', stats: { shooting: 84, hoopsIQ: 41 }, ceilings: { hoopsIQ: 45 } });
     expect(kel.stats.shooting).toBeGreaterThan(kel.stats.handling);
     expect(john.cohort).toBe('later');
     expect(overallRating(john)).toBeGreaterThanOrEqual(82);
   });
 
-  it('affects repeated sprints, contested bombs and goal kicking at the same overall', () => {
+  it('gives three different players the same overall and a premier wage', () => {
     const merv = player('v1-premier-merv-clatterbuck');
     const darryl = player('v1-premier-darryl-halfstep');
     const kel = player('v1-premier-kel-paddock');

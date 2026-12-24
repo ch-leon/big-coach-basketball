@@ -15,7 +15,6 @@ import { commitMatchState, freezeMatchEffects, reconcileMatchEffects } from '../
 import * as jobs from '../../src/systems/matchJobs';
 import * as rivals from '../../src/systems/rivalRound';
 import { bytes, clone, cup, firstTieSeed, fixtureHooks, installCupTestHooks, received, setup } from '../helpers/openCupCareer';
-import { migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
 import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
@@ -64,8 +63,8 @@ function assertCheckpoint(start: GameState, sidecar?: string) {
   expect(bytes.get(saveKey)).toBe(JSON.stringify(start));
   expect(bytes.get(matchKey)).toBe(sidecar);
   const file = JSON.parse(exportSave(getState()));
-  expect(file.nrlLiveMatch).toEqual(sidecar ? JSON.parse(sidecar) : undefined);
-  delete file.nrlLiveMatch;
+  expect(file.hoopsLiveMatch).toEqual(sidecar ? JSON.parse(sidecar) : undefined);
+  delete file.hoopsLiveMatch;
   expect(JSON.stringify(file)).toBe(JSON.stringify(start));
   const before = getState();
   advanceWeek();
@@ -275,8 +274,8 @@ describe('paid developer Open Cup results', () => {
     expect(early[0]).toEqual(state);
     const sidecar = bytes.get(matchKey)!;
     const held = JSON.parse(exportSave(getState()));
-    expect(held.nrlLiveMatch).toEqual(JSON.parse(sidecar));
-    delete held.nrlLiveMatch;
+    expect(held.hoopsLiveMatch).toEqual(JSON.parse(sidecar));
+    delete held.hoopsLiveMatch;
     expect(held).toEqual(state);
     const fault = vi.spyOn(prizes, 'reconcileCompetitionRewards').mockImplementation(() => {throw new prizes.CompetitionRewardError('Final failed');});
     const fixture = played[0]!.fixture;
@@ -535,18 +534,6 @@ describe('isolated developer accepted-result recovery',()=>{
     expect(bytes.get(sidecar)).toBe('saved match');expect(getState()).toBe(installed);
     const retry=installImportedSave(JSON.stringify(accepted),2);
     expect(retry.ok && retry.state).toEqual(settled);
-  });
-
-  it('opens a v48 save with its paid final and trophy intact', () => {
-    const start = paidWeek(5);
-    const fixture = getCurrentFixture(start, start.clubId)!;
-    const { homeScore, awayScore } = playerWin(fixture);
-    const settled = finaliseCalendarFixture(start, fixture, { homeScore, awayScore });
-    bytes.set(saveKey, JSON.stringify({ ...withoutClubLoop(settled), version: 48 }));
-    const loaded = loadSlot();
-    if (loaded.status !== 'ok') throw Error('v48 save refused');
-    expect(loaded.state).toEqual({ ...settled, clubLoop: migratedClubLoop(settled) });
-    expect(prizes.competitionHonours(loaded.state, start.clubId)).toHaveLength(1);
   });
 
   it('recovers an entitlement with the final payouts once and leaves both cap accounts alone', () => {

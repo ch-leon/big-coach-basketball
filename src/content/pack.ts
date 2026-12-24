@@ -107,7 +107,7 @@ export const MIN_NAMES = 20;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** "Hoops IQ" → "Hoops IQ", for the stat's name mid-sentence. */
+/** "Hoops IQ" → "hoops IQ", for the stat's name mid-sentence. */
 export function inlineIqStat(pack: ContentPack): string {
   const s = pack.vocab.iqStat;
   return s.charAt(0).toLowerCase() + s.slice(1);

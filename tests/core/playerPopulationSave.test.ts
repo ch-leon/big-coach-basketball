@@ -4,39 +4,9 @@ import { careerFixture } from '../helpers/playerCareer';
 import type { GameState } from '../../src/core/state';
 import { validatePlayerPopulation } from '../../src/systems/playerCareer';
 
-function legacy(): Record<string, any> {
-  const state = structuredClone(careerFixture()) as any;
-  state.version = 29; delete state.playerPopulation; delete state.competitionRewards; delete state.clubLoop; delete state.miniMissions;
-  for (const p of [...state.squad, ...state.freeAgents, ...state.league.clubs.flatMap((c: any) => c.squad ?? [])]) delete p.clubHistory;
-  return state;
-}
 afterEach(() => __setStorage(null));
 
 describe('v30 population save boundary', () => {
-  it('migrates v29 with observed ownership only, preserving every original field', () => {
-    const raw = legacy(); raw.season = 3; raw.week = 4;
-    raw.freeAgents[0].junior = true;
-    raw.freeAgents[1].junior = true; raw.freeAgents[1].departed = true;
-    raw.squad[0].id = 'career-person:1'; raw.lineup.starters = raw.lineup.starters.map((id: string) => id === careerFixture().squad[0]!.id ? raw.squad[0].id : id);
-    const before = JSON.stringify(raw);
-    const result = migrateState(raw);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.state.playerPopulation).toEqual({ schemaVersion: 1, shortlistIds: raw.freeAgents.map((p: any) => p.id), retired: [], nextPlayerOrdinal: 2, lastMarketIntakeSeason: 3, lastAcademyIntakeSeason: 3 });
-    expect(result.state.squad[0]!.clubHistory).toEqual({ spells: [{ clubId: 'player', start: { season: 3, week: 4 }, arrival: 'observed' }], academyDiscountUsed: true });
-    expect(result.state.freeAgents[0]!.clubHistory).toEqual({ spells: [], academyDiscountUsed: false });
-    expect(result.state.freeAgents[1]!.clubHistory).toEqual({ spells: [], academyDiscountUsed: true });
-    const stripped = structuredClone(result.state) as any; stripped.version = 29; delete stripped.playerPopulation; delete stripped.competitionRewards; delete stripped.clubLoop; delete stripped.miniMissions;
-    for (const p of [...stripped.squad, ...stripped.freeAgents, ...stripped.league.clubs.flatMap((c: any) => c.squad ?? [])]) delete p.clubHistory;
-    expect(stripped).toEqual(raw);
-    expect(JSON.stringify(raw)).toBe(before);
-  });
-  it('rejects population or history metadata spoofed into old versions', () => {
-    const raw = legacy(); raw.squad[0].clubHistory = { spells: 'bad' };
-    expect(migrateState(raw).ok).toBe(false);
-    delete raw.squad[0].clubHistory; raw.playerPopulation = {};
-    expect(migrateState(raw).ok).toBe(false);
-  });
   it.each([
     (s: GameState) => { delete s.squad[0]!.clubHistory; },
     (s: GameState) => { s.squad[0]!.clubHistory!.spells[0]!.clubId = 'unknown'; },

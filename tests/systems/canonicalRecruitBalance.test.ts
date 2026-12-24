@@ -86,7 +86,7 @@ describe('fixed recruitment balance', () => {
     }
     const results = compare(samples, settings);
     if (process.env.NRL_PRINT_RECRUIT_BALANCE) console.log(name, JSON.stringify(results));
-    expect(results.positions).toBe(9);
+    expect(results.positions).toBe(5);
     expect(results.fiveStars).toBe(fiveStars);
     expect(Math.abs(results.ceilingDelta)).toBeLessThanOrEqual(0.75);
     expect(results.bandPoints).toBeLessThanOrEqual(3);
@@ -101,7 +101,7 @@ describe('fixed recruitment balance', () => {
     while (prospects.length < DRAWS) prospects.push(...generateProspects(rng, level));
     const results = compare(prospects.slice(0, DRAWS).map(player => ({ player, cohort: { kind: 'academy', level } })), { facilities: [] });
     if (process.env.NRL_PRINT_RECRUIT_BALANCE) console.log(`Academy L${level}`, JSON.stringify(results));
-    expect(results.positions).toBe(9);
+    expect(results.positions).toBe(5);
     expect(results.fiveStars).toBe(0);
     expect(Math.abs(results.ceilingDelta)).toBeLessThanOrEqual(0.75);
     expect(results.bandPoints).toBeLessThanOrEqual(3);

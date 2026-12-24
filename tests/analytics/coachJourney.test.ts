@@ -55,12 +55,12 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
   bus.emit('player:signed', state.squad[0]!);
   bus.emit('facility:built', undefined);
   bus.emit('commercial:demoEnded', { season: 1, week: 4 });
-  expect(names()).not.toContain('first_starting_nine_change');
+  expect(names()).not.toContain('first_starting_five_change');
   const old = getState().lineup;
   const starters = [...old.starters];
   [starters[0], starters[1]] = [state.squad[1]!.id, state.squad[0]!.id];
   expect(commitLineup({ ...old, starters }, 'repair')).toBe(true);
-  expect(names()).not.toContain('first_starting_nine_change');
+  expect(names()).not.toContain('first_starting_five_change');
   expect(commitLineup({ ...old, starters: [starters[1]!, starters[0]!, ...starters.slice(2)] })).toBe(true);
   off();
   const resumed = getState();
@@ -82,7 +82,7 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
     start(fixture(2)); off();
   }
   expect(names()).toEqual(['career_started', 'first_kickoff', 'first_signing', 'first_facility_built', 'demo_completed',
-    'first_starting_nine_change', 'career_returned_later_day', 'second_fixture_started']);
+    'first_starting_five_change', 'career_returned_later_day', 'second_fixture_started']);
   expect(captured[1]!.props.time_to_kickoff).toBe('5_to_15m');
   expect(captured.every(e => !('seed' in e.props || 'slot' in e.props || 'fixtureId' in e.props || 'openedAt' in e.props))).toBe(true);
 });

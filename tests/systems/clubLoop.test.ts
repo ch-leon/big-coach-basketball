@@ -71,7 +71,7 @@ describe('the buildings’ XP bonus', () => {
   const player = createNewGame('XP', 5).squad.find(p => p.age >= 22 && p.age <= 27 && p.injuredWeeks === 0)!;
   const fresh = { ...player, xp: 0, level: 1, unspentPoints: 0, traits: [] };
   const sheet = { clubId: 'player', roster: [{ id: fresh.id }], bench: [] } as unknown as TeamSheet;
-  const result = { events: [], homeScore: 12, awayScore: 0 } as unknown as MatchResult;
+  const result = { events: [], players: [], homeScore: 12, awayScore: 0 } as unknown as MatchResult;
   const bonus = facilityXpMultiplier(buildings);
 
   it('is gone from weekly and match XP in a League career with Card Week off', () => {

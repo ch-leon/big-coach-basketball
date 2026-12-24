@@ -18,7 +18,7 @@ describe('canonical League Career openings', () => {
     expect(opening.freeAgents.every(p => overallRating(p) < 82)).toBe(true);
     const players = [...opening.squad, ...opening.freeAgents, ...opening.league.clubs.flatMap(club => club.squad ?? [])];
     const ids = players.map(p => p.catalogueId);
-    expect(new Set(ids).size).toBe(476);
+    expect(new Set(ids).size).toBe(292);
     expect(opening.playerPopulation.catalogue).toEqual({ openingVersion: 1, openingSeed: 19, admittedIds: ids });
     const captain = opening.squad.find(p => p.id === opening.lineup.captain);
     expect(captain?.catalogueId).toBe(CAPTAIN_ID);

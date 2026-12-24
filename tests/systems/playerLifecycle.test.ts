@@ -97,7 +97,7 @@ it('rollover does not manufacture a replacement for a preexisting voluntary shor
   const s = getState(), club = s.league.clubs.find(c => c.squad)!;
   const short = { ...club, cash: 0, squad: club.squad!.slice(0, 12).map(p => ({ ...p, age: 25 })) };
   const next = rolloverRivalPopulation({ ...s, season: 2, freeAgents: [], playerPopulation: { ...s.playerPopulation, shortlistIds: [] }, league: { ...s.league, clubs: s.league.clubs.map(c => c.id === club.id ? short : c) } }, makeRng(9));
-  expect(next.league.clubs.find(c => c.id === club.id)!.squad).toHaveLength(12);
+  expect(next.league.clubs.find(c => c.id === club.id)!.squad).toHaveLength(10);
 });
 
 import { commitment, publishedCap, salaryDemand } from '../../src/systems/cap';
@@ -136,7 +136,7 @@ it('leaves an expiry vacancy empty, even when that unsigned player retires in th
   const archived = after.playerPopulation.retired.find(p => p.id === lost.id)!;
   expect(archived.age).toBe(38);
   expect(archived.clubHistory.spells.slice(-1)[0]).toMatchObject({ departure: 'expiry', end: { season: 2, week: 1 } });
-  expect(after.squad).toHaveLength(12);
+  expect(after.squad).toHaveLength(10);
   expect(after.squad.some(p => p.emergencyForPlayerId !== undefined)).toBe(false);
   expect(validatePlayerPopulation(after)).toBeNull();
   expect(importSave(JSON.stringify(after)).ok).toBe(true);

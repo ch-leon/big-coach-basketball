@@ -19,10 +19,10 @@ describe('AU pack', () => {
     expect(AU_PACK.league).toEqual({
       seasonRounds: 24,
       finalsWeeks: 3,
-      onField: 9,
-      forfeitScore: 24,
-      squadMin: 13,
-      squadCap: 30,
+      onField: 5,
+      forfeitScore: 20,
+      squadMin: 10,
+      squadCap: 12,
       rating: { MEAN: 55, START_STARS: 1, START_FIRST_GRADE: 52, START_DEPTH_GAP: 8, POOL_BELOW: 3 },
     });
   });
@@ -60,25 +60,25 @@ describe('AU pack', () => {
       'Taj', 'Toby', 'Wiremu', 'Sully', 'Tama',
     ]);
     expect(AU_PACK.names.last).toEqual([
-      'Pembrook', 'Tackleford', 'Mauafetu', 'Thornwell', 'Bumpus', 'Faleupolu',
-      'Gallagan', 'Chargeworth', 'Fonoti', 'Wexbury', 'Grubberton', 'Vaitohi',
-      'Cobbleton', 'Scrumworth', 'Tavaleosa', 'Brackenby', 'Kickworth', 'Lefaga',
+      'Pembrook', 'Dribbleford', 'Mauafetu', 'Thornwell', 'Bumpus', 'Faleupolu',
+      'Gallagan', 'Chargeworth', 'Fonoti', 'Wexbury', 'Rimmerton', 'Vaitohi',
+      'Cobbleton', 'Courtworth', 'Tavaleosa', 'Brackenby', 'Hoopworth', 'Lefaga',
       'Quartermaine', 'Bootle', 'Moengaroa', 'Radbourne', 'Steplock', 'Haumate',
       'Whitbread', 'Draymore', 'Whakarua', 'Yeomans', 'Muddock', 'Ngatoro',
-      'Wolstenby', 'Binnington', 'Tamihana', 'Iliffe', 'Fullbrook', 'Kahutia',
-      'Edmunds', 'Tryhorn', 'Hetaraka', 'Kestwick', 'Ironbark', 'Sefoleva',
+      'Wolstenby', 'Binnington', 'Tamihana', 'Iliffe', 'Fastbrook', 'Kahutia',
+      'Edmunds', 'Swisher', 'Hetaraka', 'Kestwick', 'Ironbark', 'Sefoleva',
       'Addison', 'Ballantry', 'Paewai', 'Ashgrove', 'Wingfield', 'Rewiti',
-      'Dunmore', 'Sidestepney', 'Faleolo', 'Bombscombe', 'Goalby', 'Fenuamea',
-      'Wardrop', 'Stampton', 'Penhallow', 'Leggett', 'Trylingham', 'Mudsworth',
+      'Dunmore', 'Sidestepney', 'Faleolo', 'Bombscombe', 'Bounceby', 'Fenuamea',
+      'Wardrop', 'Stampton', 'Penhallow', 'Leggett', 'Threelingham', 'Mudsworth',
     ]);
   });
 
   it("holds today's words", () => {
     expect(AU_PACK.vocab.iqStat).toBe('Hoops IQ');
-    expect(inlineIqStat(AU_PACK)).toBe('footy IQ');
-    expect(AU_PACK.vocab.sport).toBe('footy');
+    expect(inlineIqStat(AU_PACK)).toBe('hoops IQ');
+    expect(AU_PACK.vocab.sport).toBe('hoops');
     expect(AU_PACK.vocab.stadiumSigns).toEqual({
-      food: 'MEAT PIES', sport: 'FOOTY', home: 'GO TEAM', snack: 'SNAGS', score: 'TRY TIME', away: 'WELCOME', cheer: 'GO HARD',
+      food: 'MEAT PIES', sport: 'HOOPS', home: 'GO TEAM', snack: 'SNAGS', score: 'FROM DOWNTOWN', away: 'WELCOME', cheer: 'GO HARD',
     });
   });
 
@@ -161,7 +161,7 @@ function fakePack(over: Partial<ContentPack> = {}): ContentPack {
     vocab: {
       iqStat: 'Game Sense',
       sport: 'league',
-      stadiumSigns: { food: 'PASTIES', sport: 'LEAGUE', home: 'COME ON', snack: 'CHIPS', score: 'TRY TIME', away: 'WELCOME', cheer: 'UP THE ROVERS' },
+      stadiumSigns: { food: 'PASTIES', sport: 'LEAGUE', home: 'COME ON', snack: 'CHIPS', score: 'FROM DOWNTOWN', away: 'WELCOME', cheer: 'UP THE ROVERS' },
     },
     events: {
       trip: {

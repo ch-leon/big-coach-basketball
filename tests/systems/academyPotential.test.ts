@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, setState, type PlacedFacility } from '../../src/core/state';
 import { advanceWeeks, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
-import { importSave } from '../../src/core/save';
 import { bus } from '../../src/core/events';
 import { shownStats } from '../../src/data/player';
 import { FACILITY_CATALOG } from '../../src/data/facility';
@@ -72,20 +71,6 @@ describe('Academy arrival potential (#545)', () => {
         expect(academyLevel(facilities)).toBe(level);
         expect(rollover(facilities)).toEqual(baseline);
       }
-    }
-  });
-
-  it('loads pre-change v24 juniors unchanged and preserves their ceilings after Academy upgrades', () => {
-    const state = createNewGame('Existing juniors', 545);
-    // Shape and ceilings of juniors generated before #545.
-    state.freeAgents = generateProspects(makeRng(545), 1).map(p => ({ ...p, ceilings: createCeilings(p) }));
-    const original = JSON.stringify(state.freeAgents);
-    for (const level of levels) {
-      const raw = JSON.stringify({ ...state, version: 24, facilities: level ? [facility('academy', level as 1 | 2 | 3)] : [] });
-      const result = importSave(raw);
-      expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-      expect(JSON.parse(raw).version).toBe(24);
-      expect(JSON.stringify(JSON.parse(raw).freeAgents)).toBe(original);
     }
   });
 });

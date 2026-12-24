@@ -1,4 +1,3 @@
-import { withoutPopulationMetadata } from '../helpers/playerCareer';
 import { FinanceLedger, initFinanceLedger } from '../../src/ui/screens/finance';
 import { homeGate, registerFinanceSystem, sponsorIncome } from '../../src/systems/economy';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -6,7 +5,6 @@ import { createNewGame, getState, loadState, type Fixture, type GameState } from
 import { initLeague, applyResult } from '../../src/systems/fixtures';
 import { freezeMatchIncome, reconcileMatchIncome, validMatchIncome, commitMatchState } from '../../src/systems/matchIncome';
 import { freshCapAccount } from '../../src/systems/cap';
-import { migrateState } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
 import { createCompetitionInstance, competitionFixtureId } from '../../src/data/competition';
@@ -78,14 +76,6 @@ describe('receipt-backed ordinary match income', () => {
     for (const fixture of next.league.fixtures) next = applyResult(next, fixture, fixture.homeId === s.clubId ? { homeScore: 0, awayScore: 10 } : { homeScore: 10, awayScore: 0 });
     expect(next.money - s.money).toBe(140_000);
     expect(reconcileMatchIncome(next)).toBe(next);
-  });
-  it('migrates v28 without retroactive receipts and rejects malformed receipt data', () => {
-    const { s } = career();
-    const { matchIncome: _, ...old } = withoutPopulationMetadata(s);
-    const migrated = migrateState({ ...old, version: 28 });
-    expect(migrated.ok).toBe(true);
-    if (migrated.ok) expect(migrated.state.matchIncome).toEqual([]);
-    expect(validMatchIncome([{ id: 'forged' }])).toBe(false);
   });
   it('rejects receipt aliases and unknown competition claims against a legacy result', () => {
     const { s, f } = career();

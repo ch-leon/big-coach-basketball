@@ -70,8 +70,7 @@ describe('the agreed events and nothing else (events.ts)', () => {
   it('lists the complete anonymous event contract', () => {
     expect(EVENT_NAMES.sort()).toEqual([
       'career_started', 'email_signup_completed', 'match_finished', 'popup_clicked', 'popup_dismissed',
-      'first_kickoff', 'second_fixture_started', 'first_live_call', 'first_call_payoff', 'halftime_plan_shown',
-      'halftime_plan_changed', 'first_signing', 'first_starting_nine_change', 'first_facility_built',
+      'first_kickoff', 'second_fixture_started', 'first_signing', 'first_starting_five_change', 'first_facility_built',
       'career_returned_later_day', 'demo_completed', 'unlock_offer_viewed', 'purchase_tapped', 'purchase_result',
       'popup_shown', 'push_opt_in_changed', 'season_finished', 'tab_viewed',
     ].sort());

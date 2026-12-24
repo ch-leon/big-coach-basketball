@@ -13,12 +13,11 @@ const ids = (s: GameState, span = 1, seen?: ReadonlySet<string>) => closingEvent
 it('shows unentered opportunities only in the week before each event', () => {
   expect(eventOpportunities(state(3))).toEqual([]);
   expect(eventOpportunities(state(4))).toMatchObject([{ id: 'skills-camp', status: 'available', closesWeek: 4, detail: 'Closes this week · Away Week 5' }]);
-  expect(eventOpportunities(state(5))).toMatchObject([{ id: 'showground', status: 'available', closesWeek: 5 }]);
+  expect(eventOpportunities(state(5))).toEqual([]);
   expect(eventOpportunities(state(6))).toMatchObject([{ id: 'open-cup', status: 'available', closesWeek: 6 }]);
   expect(eventOpportunities(state(7))).toEqual([]);
   expect(eventOpportunities(state(12))).toEqual([]);
-  expect(eventOpportunities(state(13))).toMatchObject([{ id: 'invitational', status: 'locked', detail: 'Win Break the Line to unlock entry' }]);
-  expect(eventOpportunities(state(14))).toEqual([]);
+  expect(eventOpportunities(state(13))).toEqual([]);
 });
 it('rejects early entry commands even when called outside the event screens', () => {
   const earlyCamp = state(3);
@@ -37,7 +36,7 @@ it('rejects early entry commands even when called outside the event screens', ()
 it('warns only before crossing an open unentered deadline, for single and multi-week advances', () => {
   expect(ids(state(3))).toEqual([]);
   expect(ids(state(4))).toEqual(['skills-camp']);
-  expect(ids(state(5))).toEqual(['showground']);
+  expect(ids(state(5))).toEqual([]);
   expect(ids(state(6))).toEqual(['open-cup']);
   expect(ids(state(1), 6)).toEqual([]);
   expect(ids(state(7))).toEqual([]);

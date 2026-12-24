@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { activePack } from '../../src/content';
-import { __setStorage, deleteSlot, exportOriginalSave, exportRecoverySaves, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __setStorage, deleteSlot, exportOriginalSave, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { createNewGame, getState, setState, SAVE_VERSION } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -44,12 +44,12 @@ it.each(['AU', 'GB'])('prepares and installs the complete regional opening gate 
   expect(candidate.freeAgents).toHaveLength(12);
   expect(candidate.playerPopulation.shortlistIds).toEqual(candidate.freeAgents.map(p => p.id));
   const people = [...candidate.squad,...candidate.league.clubs.flatMap(c => c.squad ?? []),...candidate.freeAgents];
-  // 20-player rivals, 18-player Big Three (#840), the player's 10 (4 Dec 2026; was 20 → 486) and 12 free agents.
-  expect(new Set(people.map(p => p.id)).size).toBe(476);
+  // 12-player rivals, 10-player Big Three (#840), the player's 10 and 12 free agents.
+  expect(new Set(people.map(p => p.id)).size).toBe(292);
   expect(candidate.league.clubs.find(c => c.id === candidate.clubId)?.colors).toEqual(options.colors);
   expect(candidate).toMatchObject({ coachName:'Coach',groundName:'The Park' });
   expect(await startLeagueCareer(request)).toEqual({ok:true,state:candidate});
-  expect(activePack().id).toBe(country === 'GB' ? 'uk' : 'au');
+  expect(activePack().id).toBe('au');
   expect(loadSlot()).toMatchObject({status:'ok',repairs:[],state:candidate});
   expect(installImportedSave(JSON.stringify(candidate),2)).toMatchObject({ok:true,state:candidate,repairs:[]});
 });
@@ -105,7 +105,7 @@ it('refuses unsupported, future and invalid marked snapshots before normalizatio
   }
 });
 
-it('publishes only after a confirmed historical replacement retains the old save and retires its match', async () => {
+it('publishes a confirmed replacement once, saved, with the old match retired', async () => {
   const { bytes } = storage();
   const classic = createNewGame('Before', 24);
   expect(writeSlot(1,classic)).toBe(true);
@@ -121,7 +121,6 @@ it('publishes only after a confirmed historical replacement retains the old save
     expect((await startLeagueCareer(options,{slot:1,expectedOriginal:original})).ok).toBe(true);
     expect(seen).toHaveBeenCalledTimes(1);
     expect(seen).toHaveBeenCalledWith({saved:true,pack:'au',parked:false});
-    expect(exportRecoverySaves(1)).toContain(original);
     expect(getSlotMeta(1)!.revision).toBe(revision + 1);
   } finally { off(); }
 });

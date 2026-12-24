@@ -209,6 +209,8 @@ it('wears gear in only after the next League slot settles, through a held match 
 describe('gear stays at the club when a player leaves', () => {
   const item = 'nogginBucket';
   function wear(playerId: string): void {
+    // Only this item: a week played on the way here can earn one of its own.
+    setState({ clubLoop: { ...getState().clubLoop, gear: { ...getState().clubLoop.gear, owned: [], worn: {} } } });
     grant(item);
     change(item, playerId);
   }
@@ -271,7 +273,7 @@ describe('gear stays at the club when a player leaves', () => {
   });
 });
 
-describe("Old Bluey's Scrum Cap at rollover", () => {
+describe("Old Bluey's Headband at rollover", () => {
   function career(age: number, rngSeed = 7) {
     const s = installFixture('next-season-choice.json');
     const player = { ...s.squad[0]!, age };
@@ -300,7 +302,7 @@ describe("Old Bluey's Scrum Cap at rollover", () => {
     expect(actual.state.playerPopulation.retired).toEqual(baseline.state.playerPopulation.retired.filter(p => p.id !== player.id));
     expect(actual.state.rngSeed).toBe(baseline.state.rngSeed);
     expect(actual.notices.filter(n => n.text.includes(gearDef('scrumCap').name)))
-      .toEqual([{ text: `${player.name} is going around again thanks to Old Bluey's Scrum Cap.`, kind: 'info' }]);
+      .toEqual([{ text: `${player.name} is going around again thanks to Old Bluey's Headband.`, kind: 'info' }]);
   });
 
   it('keeps the unworn and newly fitted careers on the same retirement results', () => {

@@ -51,7 +51,7 @@ describe('fixed later-season recruitment', () => {
     expect(next.playerPopulation.catalogue?.admittedIds).toEqual(next.freeAgents.map(p => p.catalogueId));
     expect(next.playerPopulation.catalogue?.openingVersion).toBeUndefined();
     expect(validatePlayerPopulation(next)).toBeNull();
-    expect(catalogue!.admittedIds).toHaveLength(476);
+    expect(catalogue!.admittedIds).toHaveLength(292);
   });
 
   it('adds five fixed L3 juniors age 17–19 with the Academy terms only once', async () => {
@@ -85,7 +85,7 @@ describe('fixed later-season recruitment', () => {
     expect(preview.price).toBe(40);
     expect(preview.players.every(p => p.catalogueId)).toBe(true);
     expect(previewRefresh(state)).toEqual(result);
-    expect(state.playerPopulation.catalogue!.admittedIds).toHaveLength(476);
+    expect(state.playerPopulation.catalogue!.admittedIds).toHaveLength(292);
     const confirmed = applyRefresh(state, preview);
     expect(confirmed.freeAgents.map(fixedProfile)).toEqual(preview.players.map(fixedProfile));
     expect(confirmed.playerPopulation.catalogue?.admittedIds).toHaveLength(484);

@@ -88,9 +88,6 @@ describe('one at a time', () => {
   });
 });
 
-describe('small feedback', () => {
-});
-
 describe('the Undo toast (#370)', () => {
   const undo = { text: 'Outdoor Court built!', kind: 'success' as const, ms: UNDO_MS, action: { label: 'Undo', run: () => {} } };
   const plain = { text: 'Signed Jo', kind: 'success' as const };

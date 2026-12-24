@@ -47,7 +47,7 @@ describe('League title rewards', () => {
     const state = career();
     state.history = [recordTitle(state, 3, 1)];
     state.clubLoop.gear.owned = [{ gearId: 'scrumCap', source: 'leagueTitle', season: 3, elapsedIntervals: 75 }];
-    expect(titleRewardsEarnedIn(state, 3).map(item => item.name)).toEqual(["Old Bluey's Scrum Cap", 'The Milk-Crate Pennant']);
+    expect(titleRewardsEarnedIn(state, 3).map(item => item.name)).toEqual(["Old Bluey's Headband", 'The Milk-Crate Pennant']);
     expect(titleRewardsEarnedIn(state, 4)).toEqual([]);
   });
 

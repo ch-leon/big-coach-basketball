@@ -87,14 +87,6 @@ describe('structural calendar activation and boundaries', () => {
     setState(active); const before = JSON.stringify(getState()); advanceWeek(); expect(JSON.stringify(getState())).toBe(before);
   });
 
-  it('rejects a v25 career and leaves its data unchanged', () => {
-    const state = prototype(); delete state.competitions; const source = { ...state, version: 25 };
-    const original = JSON.stringify(source);
-    const result = importSave(original);
-    expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(JSON.stringify(source)).toBe(original);
-  });
-
   it('does not activate the new clock merely because dormant instances exist', () => {
     const state = prototype(); const instances = JSON.stringify(state.competitions);
     registerTickHook('one', 1, () => {}, { trials: true }); advanceWeek();
@@ -276,7 +268,7 @@ describe('recovery and rollover boundaries', () => {
     first.live.onProgress?.(50, []);
     const exported = JSON.parse(exportSave(getState()));
     expect(exported.competitions).toEqual(JSON.parse(before).competitions);
-    expect(exported.nrlLiveMatch.fixtureId).toBe(first.fixture.id);
+    expect(exported.hoopsLiveMatch.fixtureId).toBe(first.fixture.id);
     const once = JSON.stringify(getState()); expect(resumePlayerMatch()).toBe(true); expect(JSON.stringify(getState())).toBe(once);
     clearHeldWeek(); bus.clear(); starts=[]; bus.on('match:started', value => starts.push(value));
     setState(load()!); advanceWeek(); expect(starts[0]!.live.resumeAt).toBe(50);

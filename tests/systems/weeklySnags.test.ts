@@ -94,6 +94,3 @@ describe('the Razzle coach', () => {
   it('in a club loop career, checks the milestone, not the count at that moment', () => {
   });
 });
-
-describe('Card Week careers', () => {
-});

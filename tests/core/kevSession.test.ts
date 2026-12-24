@@ -78,7 +78,7 @@ describe('the trip', () => {
     expect(quote.preview.reward).toEqual({ kind: 'gear', gearId: 'kevsLastPair' });
     expect(quote.preview.cost).toMatchObject({ snags: 60 });
     expect(rewardText(quote.preview)).toContain("Kev's Last Pair");
-    expect(rewardText(quote.preview)).toContain('Big Boot II');
+    expect(rewardText(quote.preview)).toContain('Marksman II');
     expect(missionsView(getState()).offers.find(o => o.missionId === 'kevSession')!.back).toContain("Kev's Last Pair");
   });
 

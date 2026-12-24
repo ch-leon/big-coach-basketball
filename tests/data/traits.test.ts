@@ -80,18 +80,18 @@ describe('generation', () => {
     expect(star[2]! + star[3]! + star[4]!).toBeGreaterThan(0.3);
     expect(count('rookie')[0]).toBeGreaterThan(0.65);
   });
-  it('is weighted to the position: props roll forward traits far more than steps', () => {
+  it('is weighted to the position: centres roll the big-man traits far more than handles', () => {
     const rng = makeRng(7);
     const tally = (pos: 'C' | 'SG'): Record<string, number> => {
       const n: Record<string, number> = {};
       for (let i = 0; i < 4000; i++) for (const t of rollTraits(rng, pos, 'star')) n[t.id] = (n[t.id] ?? 0) + 1;
       return n;
     };
-    const prop = tally('C');
-    const wing = tally('SG');
-    expect(prop.wreckingBall!).toBeGreaterThan(wing.wreckingBall! * 2);
-    expect(wing.dancingFeet!).toBeGreaterThan(prop.dancingFeet! * 2);
-    expect(wing.jets!).toBeGreaterThan(prop.jets! * 2);
+    const centre = tally('C');
+    const guard = tally('SG');
+    expect(centre.brickWall!).toBeGreaterThan(guard.brickWall! * 2);
+    expect(guard.dancingFeet!).toBeGreaterThan(centre.dancingFeet! * 2);
+    expect(guard.jets!).toBeGreaterThan(centre.jets! * 2);
   });
   it('is deterministic per rng', () => {
     const a = rollTraits(makeRng(5), 'SG', 'star');

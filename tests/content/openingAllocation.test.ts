@@ -5,6 +5,7 @@ import { dealOpeningPlayers } from '../../src/content/career/openingAllocation';
 import { CAPTAIN_ID, RIVAL_REGULARS } from '../../src/content/career/playerCatalogue';
 import { overallRating, POSITIONS } from '../../src/data/player';
 import { LINEUP_SLOTS } from '../../src/systems/lineup';
+import { RIVAL_SQUAD_SIZE } from '../../src/systems/rivals';
 
 const profile = AU_CAREER_PROFILE;
 const big = bigThreeForProfile(profile.id)!;
@@ -42,7 +43,7 @@ describe('opening catalogue supply', () => {
         flexibleSlots.set(key, seen);
       }
       for (const [id, squad] of Object.entries(opening.rivals)) {
-        expect(squad).toHaveLength(Object.prototype.hasOwnProperty.call(big, id) ? BIG_THREE_SQUAD_SIZE : 20);
+        expect(squad).toHaveLength(Object.prototype.hasOwnProperty.call(big, id) ? BIG_THREE_SQUAD_SIZE : RIVAL_SQUAD_SIZE);
         expect(cover(squad.map(p => p.profile), [...POSITIONS, ...POSITIONS])).toBe(true);
         expect(squad.some(p => p.profile.id === RIVAL_REGULARS[id])).toBe(true);
         const seen = strengths.get(id) ?? new Set<string>();

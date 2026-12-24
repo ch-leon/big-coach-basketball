@@ -227,14 +227,14 @@ describe('resolveEvent', () => {
     expect(taught.failed).toMatch(/Already learning/);
     expect(level(taught.state)).toBe(level(s));
 
-    // So does a trait exchanged in Earn the jumper back; the earlier failure is reported first.
+    // So does a trait exchanged in Earn the singlet back; the earlier failure is reported first.
     const swapped = { ...s, miniMissions: { ...s.miniMissions,
       exchanges: [{ player: { id: who.id }, from: 'workhorse' }] } } as unknown as GameState;
     const both = applyEffects(swapped, effects, ctx);
     expect(both.failed).toBe('the offer has no quoted transfer fee');
     expect(level(both.state)).toBe(level(s));
     expect(applyEffects(swapped, [{ kind: 'playerTrait', trait: 'workhorse' }], ctx).failed)
-      .toBe('This trait was exchanged in Earn the jumper back.');
+      .toBe('This trait was exchanged in Earn the singlet back.');
   });
 
   it('checks cash and subject availability when accepting a paid choice, while keeping the cheaper answer open', () => {
@@ -356,7 +356,7 @@ describe('eventsTick', () => {
     const r = eventsTick(s);
     expect(r.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(false);
     expect(r.money).toEqual([]);
-    expect(r.news.some((n) => n.text.startsWith('No answer, so: The boys signed every jumper'))).toBe(true);
+    expect(r.news.some((n) => n.text.startsWith('No answer, so: The boys signed every singlet'))).toBe(true);
     const early = eventsTick(withPending(s0, { cardId: 'fanDay', id: 'fd', expiresAt: now + 1 }));
     expect(early.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(true);
   });

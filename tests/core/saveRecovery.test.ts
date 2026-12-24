@@ -93,7 +93,7 @@ describe('rejected career preservation (#522)', () => {
     expect(exportOriginalSave(2)).toBe('second rejected career');
   });
 
-  it.each(['not JSON', '{"version":23}', '{"version":999}', '{"nrlLiveMatch":42}'])('invalid import %s leaves destination and live-match bytes untouched', (text) => {
+  it.each(['not JSON', '{"version":23}', '{"version":999}', '{"hoopsLiveMatch":42}'])('invalid import %s leaves destination and live-match bytes untouched', (text) => {
     bytes.set(slotKey(1), JSON.stringify(createNewGame('Existing', 1)));
     bytes.set(liveMatchKey(1), 'existing match');
     const before = new Map(bytes);

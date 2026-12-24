@@ -66,10 +66,10 @@ describe('annual population owners', () => {
   });
   it('makes no fill-in signing when a deal expires: the squad stays as short as it is', () => {
     const s = careerFixture();
-    const input = {...s, season: 2, week: 1, squad: s.squad.slice(0, 13).map((p, i) => ({...p,
+    const input = {...s, season: 2, week: 1, squad: s.squad.slice(0, 9).map((p, i) => ({...p,
       deal: {salary: 1000, startSeason: 1, endSeason: i === 0 ? 1 : 3}}))};
     const expired = expirePlayerDeals(input).state;
-    expect(expired.squad).toHaveLength(12);
+    expect(expired.squad).toHaveLength(8);
     const youth = applyAnnualYouth(expired);
     expect(youth.ok).toBe(true); if (!youth.ok) return;
     expect(youth.state.squad).toEqual(expired.squad);

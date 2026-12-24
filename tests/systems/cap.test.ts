@@ -130,9 +130,6 @@ describe('relegation', () => {
   });
 });
 
-describe('rejected import', () => {
-});
-
 describe('signings and renewals', () => {
   it('a new signing shows the weeks left in the season and leaves only when that deal ends', () => {
     const state = started();

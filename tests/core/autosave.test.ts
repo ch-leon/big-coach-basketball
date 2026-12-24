@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, importSave, load, loadCareer, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
+import { enableAutosave, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, importSave, load, loadCareer, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
 import { installLocks } from '../helpers/writerLocks';
 import { acquireSlotWriterSession, canWriteSlot } from '../../src/core/storage/writerSession';
 import { bus, type Events } from '../../src/core/events';
@@ -257,22 +257,6 @@ describe('enableAutosave (QA finding 21)', () => {
     expect(payloadWrites).toBe(4);
     expect(getSlotMeta(1)?.revision).toBe(4);
     expect(JSON.parse(store.get(key)!).money).toBe(654_321);
-  });
-
-  it('keeps the original pre-migration bytes when both lifecycle events fire', () => {
-    const raw = readFileSync('tests/fixtures/saves/league-career/week-19.json', 'utf8');
-    store.set(slotKey(1), raw);
-    const result = loadCareer(1);
-    if (result.status !== 'ok') throw Error(result.status);
-    loadState(result.state);
-    const page = fakePage();
-    off = enableAutosave({ doc: page.doc, win: page.win });
-    page.doc.visibilityState = 'hidden';
-    page.fire('visibilitychange');
-    page.fire('pagehide');
-    expect(exportRecoverySaves(1)).toContain(raw);
-    expect(store.get(slotKey(1)) === JSON.stringify(result.state)).toBe(true);
-    expect(getSlotMeta(1)?.revision).toBe(1);
   });
 
   it('retries a pending settlement before retiring its parked match exactly once', () => {

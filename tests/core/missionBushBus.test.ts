@@ -1,5 +1,5 @@
 // Two Weeks on the Bush Bus (#998, docs/specs/club-loop-stage-3a.md: The first set,
-// Send and return, Save section): a best-nine player away for two weeks comes back
+// Send and return, Save section): a best-five player away for two weeks comes back
 // with one recruit in the group asked for, signable as anyone is; the same save finds
 // the same man and the shared dice never move; a level-3 Scout Office finds him young;
 // he is pinned until the next yearly list; called home, nobody; refused without the
@@ -105,7 +105,7 @@ const withSeed = (s: GameState, scheduleSeed: number): GameState =>
   ({ ...s, competitions: { ...s.competitions!, leagueCareer: { ...s.competitions!.leagueCareer!, scheduleSeed } } });
 
 describe('Two Weeks on the Bush Bus, end to end', () => {
-  it('a club with a Scout Office and 16 Electrolytes loses a best-nine player for two weeks and gets one recruit in the group asked for, signed under the usual rules', async () => {
+  it('a club with a Scout Office and 16 Electrolytes loses a best-five player for two weeks and gets one recruit in the group asked for, signed under the usual rules', async () => {
     await careerAt(6);
     club(1, 16);
     offerBus();
@@ -114,7 +114,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     const sent = missionNow.send('bushBus', goer.id, 'guards');
     if (!sent.ok) throw Error(sent.message);
     expect(sent.preview).toMatchObject({ weeks: [6, 7], backWeek: 8, cost: { smarts: 16 }, balanceAfter: { smarts: 0 },
-      reward: { kind: 'recruit', group: 'halves', maxAge: null } });
+      reward: { kind: 'recruit', group: 'guards', maxAge: null } });
     // The preview never says who: no id or name of the recruit in it.
     expect(Object.keys(sent.preview.reward).sort()).toEqual(['group', 'kind', 'maxAge', 'rating']);
     expect(getState().clubLoop.smarts).toBe(0);

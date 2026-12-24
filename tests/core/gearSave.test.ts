@@ -51,7 +51,7 @@ const wearer = (s: GameState, i = 0, extra: Loose = {}): Loose => ({ playerId: s
 /** Two items owned and both worn, by different players. */
 function full(s: GameState): Loose {
   return withGear(s, {
-    owned: [item(), item({ gearId: 'whiteBoots', source: 'micksInvitational', elapsedIntervals: 3 })],
+    owned: [item(), item({ gearId: 'whiteBoots', source: 'bigScore', elapsedIntervals: 3 })],
     worn: { nogginBucket: wearer(s, 0), whiteBoots: wearer(s, 1, { elapsedIntervals: 2 }) },
     season: { season: 1, whiteBootsPaid: 2 },
   });

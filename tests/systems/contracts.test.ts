@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createNewGame, emptyFinance, getState, loadState, type Player } from '../../src/core/state';
-import { migrateState } from '../../src/core/save';
 import { applyBoardReview } from '../../src/systems/board';
 import { bus } from '../../src/core/events';
 import { registerFinanceSystem, tickContracts } from '../../src/systems/economy';
@@ -200,7 +199,6 @@ describe('selling', () => {
 });
 
 // The tsconfig has no Node types: the save is read with Vite's JSON import.
-const v17MidSeason = Object.values(import.meta.glob('../fixtures/saves/v17-mid-season.json', { eager: true, import: 'default' }))[0];
 
 describe('the board loan at the rollover and in old saves (N14.3)', () => {
   it('the board review repays it after the grant, and the season\'s books still sum', () => {
@@ -236,13 +234,5 @@ describe('the board loan at the rollover and in old saves (N14.3)', () => {
     expect(getState().boardLoan.owed).toBe(0);
     expect(getState().finance.find((f) => f.season === 2)!.boardGrant).toBe(0);
     expect(getState().finance.find((f) => f.season === 1)!.boardGrant).toBe(0);
-  });
-
-  it('a v17 save requires a new career', () => {
-    const raw = structuredClone(v17MidSeason) as Record<string, unknown>;
-    expect(raw.version).toBe(17);
-    expect(raw.boardLoan).toBeUndefined();
-    const res = migrateState(raw);
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
   });
 });

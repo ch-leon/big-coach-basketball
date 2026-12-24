@@ -280,13 +280,13 @@ describe('signPlayer', () => {
     expect(getState().lineup).toBe(lineup);
   });
 
-  it('with intoLineup a man who out-rates a starter goes into the nine before player:signed (#416)', () => {
+  it('with intoLineup a man who out-rates a starter goes into the five before player:signed (#416)', () => {
     const agent = { ...firstAgent(), injuredWeeks: 0, stats: { speed: 99, strength: 99, stamina: 99, handling: 99, shooting: 99, hoopsIQ: 99 } };
     setState({ money: 5_000_000, freeAgents: [agent, ...getState().freeAgents.slice(1)] });
     let inNine = false;
     bus.on('player:signed', () => { inNine = getState().lineup.starters.includes(agent.id); });
     const res = signPlayer(getState(), agent.id, { intoLineup: true });
-    expect(res.placed?.where).toBe('nine');
+    expect(res.placed?.where).toBe('five');
     expect(getState().lineup).toBe(res.placed!.lineup);
     expect(inNine).toBe(true);
   });
