@@ -23,7 +23,7 @@ export function spotlight(tick: number): number {
   return Math.max(0, Math.min(1, 1 - (tick * TICK_S - HOLD_S) / FADE_S));
 }
 
-/** The lamp's strength, 0..1, by the clock on the wall; steady for anyone who asked for less motion. */
+/** The lamp's strength, 0..1, by the clock on the wall; steady while the match is paused and for anyone who asked for less motion. */
 export function lamp(ms: number, still: boolean): number {
   if (still) return 1;
   const t = ms % FLICKER_MS;
@@ -74,10 +74,10 @@ export class HallLights {
   }
 
   /** `tick` is the match's time on screen, `ms` the scene's clock. */
-  update(tick: number, ms: number): void {
+  update(tick: number, ms: number, playing: boolean): void {
     if (this.dark) {
       const down = spotlight(tick);
       for (const g of [this.dark, this.glow!]) g.setAlpha(down).setVisible(down > 0);
-    } else this.glow?.setAlpha(lamp(ms, this.still));
+    } else this.glow?.setAlpha(lamp(ms, this.still || !playing));
   }
 }

@@ -367,7 +367,7 @@ export class HoopsScene extends Phaser.Scene {
     this.lastTick = cur.tick;
     this.placeCamera();
     readMoments(r.history, cur.tick, this.stage.moments, cur.men);
-    this.hallLights?.update(time, clock);
+    this.hallLights?.update(time, clock, r.playing);
     this.drawHoops(cur, time);
     this.drawCrowd(cur, time);
     this.stage.update(prev, cur, alpha, dt, jumped);
