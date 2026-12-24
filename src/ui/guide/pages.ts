@@ -22,6 +22,7 @@ import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { CURRENCY_LABEL, CURRENCY_ROLE, FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { drillsFor } from '../../data/drills';
+import { STADIUM_TIERS } from '../../data/grounds';
 import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, OUTREACH_GAP_SLOTS, OUTREACH_REST_SLOTS, SUPPORTERS_TOP } from '../../data/outreach';
 import { SUPPORTER_MILESTONES } from '../../data/supporters';
@@ -157,7 +158,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         // A getter, so the Sponsor Board line quotes the club's reputation each time the page is shown (N12).
         get bullets(): string[] {
           return [
-            `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Grandstand at levels 1 / 2 / 3. Crowds remain a visual measure of supporters and form, not an extra ticket payment.`,
+            `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Home Court at levels 1 / 2 / 3. Crowds remain a visual measure of supporters and form, not an extra ticket payment.`,
             `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base. Trials pay ${matchCashQuote({ ...matchRates, kind: 'trial' }).base}% of the base only. Byes, unplayed fixtures and idle weeks earn nothing.`,
             sponsorBullet(),
             `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership. Easy pays ${percent(DIFFICULTY.easy.prize)} of that and Hard ${percent(DIFFICULTY.hard.prize)}; Normal pays it as written.`,
@@ -350,7 +351,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
             `Physio Centre (${price('physioCentre')}): boosts XP, and ${PHYSIO_LINE}`,
             `Canteen (${price('canteen')}): morale. Sponsor Board (${price('sponsorBoard')}, one only): ${sponsorRates} of the match base on played non-trial matches at levels 1 / 2 / 3.`,
             `Academy (${price('academy')}): boosts XP, with ${ACADEMY_LINE}`,
-            `Grandstand (one only): build for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[0])}, then upgrade for ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[1])} and ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[2])}. Seats ${seats(1)}, ${seats(2)} or ${seats(3)} and adds ${grandstandRates} of the base at played home matches (excluding trials).`,
+            `Home Court (one only; every club starts in a ${STADIUM_TIERS[0]}): the ${STADIUM_TIERS[1]} costs ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[0])}, then the ${STADIUM_TIERS[2]} ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[1])} and ${STADIUM_TIERS[3]} ${fmtMoney(GRANDSTAND_PURCHASE_PRICES[2])}. Seats ${seats(1)}, ${seats(2)} or ${seats(3)} and adds ${grandstandRates} of the base at played home matches (excluding trials).`,
           ];
         },
       },
@@ -425,7 +426,7 @@ export const CLUB_LOOP_GUIDE = {
       heading: 'Supporters and the board',
       bullets: [
         `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Results, finals, the board's objectives, cup wins and News move it, and each off-season it settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}. A bigger crowd expects more: the board's ladder ask, set when a season starts, steps up as the count grows.`,
-        `Each week that settles, the supporters chip in 1 Snag for every ${SUPPORTERS_PER_SNAG} of them, on top of what the Canteen, Grandstand and Sponsor Board make.`,
+        `Each week that settles, the supporters chip in 1 Snag for every ${SUPPORTERS_PER_SNAG} of them, on top of what the Canteen, Home Court and Sponsor Board make.`,
         `Outreach days (Club ▸ Supporters) spend Snags on supporters: ${days.map(d => `${d.name} (${outreachLockText(d).replace(/^Needs/, 'needs').replace('Always open', 'always open')}, ${d.cost} Snags, +${d.supporters}${d.needsHomeGame ? ', home weeks only' : ''})`).join('; ')}. One day every ${OUTREACH_GAP_SLOTS} weeks, and the same day rests ${OUTREACH_REST_SLOTS}. Outreach stops at ${fmtSupporters(SUPPORTERS_TOP)}. Supporters only: no cash, morale or XP.`,
         `Milestones: ${SUPPORTER_MILESTONES.map(m => `${fmtSupporters(m.supporters)}, ${m.name} (+${m.giftSnags} Snags)`).join('; ')}. The supporters' club pays each gift once, the week the count gets there, and a milestone stays reached if the count slips. They've Got a Song Now opens the Karaoke Night.`,
       ],

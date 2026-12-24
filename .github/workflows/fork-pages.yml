@@ -1,12 +1,12 @@
 name: Fork deploy to GitHub Pages
 
-# The basketball fork's dev site: every push to main builds the game and publishes it to
-# https://ch-leon.github.io/big-coach-basketball/, which opens the basketball match lab.
+# The basketball fork's play-test site: every push to main builds the game and publishes it to
+# https://ch-leon.github.io/big-coach-basketball/, then opens it to see that it came up.
 #
-# The same steps as nrl-sim's pages.yml (inherited, and switched off here) but for one: this
-# site opens nothing but the lab. It shares its web address, so its browser storage, with
-# https://ch-leon.github.io/nrl-sim/, and the save keys are still the inherited ones: the
-# rugby league game opened from here would write over the careers saved there.
+# The same steps as nrl-sim's pages.yml (inherited, and switched off here), without its analytics.
+# The site shares its web address, so its browser storage, with
+# https://ch-leon.github.io/nrl-sim/. The two games' save keys differ
+# (src/core/storageKeys.ts), so neither can read or write the other's careers.
 # See docs/basketball-deployment.md.
 
 on:
@@ -43,8 +43,6 @@ jobs:
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
           VITE_APP_ENV: pages
-      - name: Open the match lab at any address
-        run: node scripts/fork-lab-only.mjs dist/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -59,3 +57,23 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  check:
+    name: open the site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - name: The club game and the match lab open on a phone-sized screen
+        run: node scripts/fork-check-site.mjs "$SITE" "$GITHUB_SHA"
+        env:
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/

@@ -61,7 +61,7 @@ const poolLift = (bias: number): number => Math.round(bias * POOL_POINTS_PER_BIA
 /** What each special actually does, matching the systems that read it. */
 const SPECIAL_COPY: Record<FacilityDefId, string> = {
   sponsorBoard: '', // depends on the level and the club's reputation: sponsorCopy
-  grandstand: `Seats ${ECON.CAPACITY.slice(1).map((n) => n.toLocaleString('en-US')).join(' / ')} by level; the hill holds ${ECON.CAPACITY[0].toLocaleString('en-US')}. One only`,
+  grandstand: `Seats ${ECON.CAPACITY.slice(1).map((n) => n.toLocaleString('en-US')).join(' / ')} by level; the Tin Shed holds ${ECON.CAPACITY[0].toLocaleString('en-US')}. One only`,
   academy: `Better free-agent pool (+${poolLift(SPECIAL_MAGNITUDE.recruitQuality)} overall per level)`,
   scoutOffice: `Better free-agent pool (+${poolLift(SCOUT_BIAS_PER_LEVEL)} overall per level); signing fees ${Math.round(SCOUT_FEE_DISCOUNT_PER_LEVEL * 100)}% cheaper per level`,
   physioCentre: 'Injured players recover 1 week faster',
@@ -297,7 +297,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
     card.setAttribute('aria-pressed', 'true');
 
     const { blocked, built, cash } = offer;
-    const action = button(def.id === 'grandstand' ? 'View stadium ▸' : 'Place it ▸', () => place(def), { class: 'nrl-btn-primary' });
+    const action = button(def.id === 'grandstand' ? 'View home court ▸' : 'Place it ▸', () => place(def), { class: 'nrl-btn-primary' });
     action.disabled = def.id !== 'grandstand' && blocked !== null;
     if (!action.disabled) action.setAttribute('data-place-facility', def.id);
     const detail = el('div', { class: 'nrl-build-bar-detail' });
@@ -433,7 +433,7 @@ export function openFacilityPopup(facility: PlacedFacility): void {
   openModal(card, { class: 'nrl-facility-modal', cut: true, floating: true }).classList.add('nrl-facility-backdrop');
 }
 
-/** The stadium grows in its own place. The saved Grandstand still owns the gate. */
+/** The home court grows in its own place. It is the `grandstand` in a save, and owns the gate. */
 export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsScene()): void {
   ensureBuildStyles();
   const card = el('div', { class: 'nrl-facility-popup', attrs: { 'data-stadium-popup': '' } });
@@ -446,7 +446,7 @@ export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsS
     const x = button('✕', closeModal, { class: 'nrl-screen-x nrl-facility-close' });
     x.setAttribute('aria-label', 'Close');
     const body = el('div', { class: 'nrl-facility-body' },
-      el('div', { class: 'nrl-facility-head' }, el('h2', { class: 'nrl-facility-name', text: 'Home stadium' }), x),
+      el('div', { class: 'nrl-facility-head' }, el('h2', { class: 'nrl-facility-name', text: 'Home court' }), x),
       el('p', { text: `${STADIUM_TIERS[level]} · ${ECON.CAPACITY[level].toLocaleString('en-AU')} capacity` }));
     card.replaceChildren(body);
     if (level === 3) {
@@ -459,7 +459,7 @@ export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsS
     const blocked = !stand && !isFacilityOpen(state, def.id)
       ? unlockReason(def.id, state)
       : state.money < price.price ? `Need ${fmtMoney(price.price - state.money)} more` : null;
-    const previewButton = button(preview ? 'Show current stadium' : 'Preview next tier', () => {
+    const previewButton = button(preview ? 'Show it as it is' : 'Preview next level', () => {
       preview = !preview;
       scene?.previewStadium?.(preview ? next : null);
       draw();
@@ -477,7 +477,7 @@ export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsS
     upgrade.setAttribute('data-stadium-upgrade', '');
     body.append(
       el('div', { class: 'nrl-facility-box nrl-facility-next' },
-        el('span', { class: 'nrl-facility-box-tag', text: 'Next tier' }),
+        el('span', { class: 'nrl-facility-box-tag', text: 'Next level' }),
         el('strong', { text: STADIUM_TIERS[next] }),
         el('span', { text: `${ECON.CAPACITY[next].toLocaleString('en-AU')} capacity` }),
         ...(price.was === null ? [] : [buildCostEl(price)])),

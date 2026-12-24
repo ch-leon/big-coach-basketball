@@ -14,7 +14,10 @@ What comes next is on the [roadmap](roadmap.md).
 - **Squads of 10 to 12.** Point guard, shooting guard, small forward, power forward and centre. Every
   player has a height and six stats: Speed, Strength, Stamina, Handling, Shooting and Hoops IQ.
 - **Facilities** on the club grounds, with an Outdoor Court, Weights Room, Film Room and more, three
-  levels each. A finished home court stands beside them.
+  levels each.
+- **A home court that grows with the club**, from the Tin Shed to the School Gym, the Leisure Centre and
+  The Arena. Home games are played in it, in front of the crowd you drew. Away games are in the
+  other club's court.
 - **Drills, kit bag, missions, mini missions, sponsors, outreach days and supporters** from the club
   loop, in basketball words.
 - **Weekly event cards**: 52 basketball stories about the building, the squad and the town, each with two or
@@ -34,7 +37,7 @@ What comes next is on the [roadmap](roadmap.md).
 ## The match itself
 
 Its features are in the [match spec](../specs/basketball-live-match.md) and can be watched on their
-own in the [match lab](https://ch-leon.github.io/big-coach-basketball/).
+own in the [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab).
 
 ## Not in the game
 
@@ -44,6 +47,12 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
+  club game, and the match lab and dunk reel keep their own links
+  ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).
 - **Your club plays basketball.** A new career starts with basketball players, plays a whole season of
   basketball matches you can watch, and rolls into the next one
   ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)).
+- **The home court has four levels.** Each has its own building on the grounds and its own arena on
+  match day, with folding chairs in the Tin Shed and spotlights in The Arena
+  ([#86](https://github.com/ch-leon/big-coach-basketball/issues/86)).

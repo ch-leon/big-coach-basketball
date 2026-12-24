@@ -95,7 +95,7 @@ describe('the screen', () => {
     expect(why('chaosHour')).toBe('Need 6 more Snags');
     expect(why('sausageSizzle')).toBeUndefined();
     expect(why('autographs')).toBe('Needs a Sponsor Board');
-    expect(why('nanDay')).toBe('Needs a Grandstand');
+    expect(why('nanDay')).toBe('Needs a School Gym');
     expect(why('karaoke')).toBe('Needs 1,800 supporters');
     expect(q('[data-outreach-day="nanDay"]')!.textContent).toContain('+60 supporters');
     const autographs = q('[data-outreach-day="autographs"]')!;
@@ -233,7 +233,7 @@ describe('the weekly payout\'s milestone notice', () => {
 });
 
 describe('Build and the Guide', () => {
-  it('the Canteen, Grandstand and Sponsor Board say what they make a week and the day they open', () => {
+  it('the Canteen, Home Court and Sponsor Board say what they make a week and the day they open', () => {
     const blurb = (id: 'canteen' | 'grandstand' | 'sponsorBoard') => facilityBlurb(FACILITY_CATALOG[id], { level: 1, reputation: 30, loop: true });
     expect(blurb('canteen')).toContain('Makes 4 Snags a week');
     expect(blurb('canteen')).toContain('Opens Sausage Sizzle Open Day (Club ▸ Supporters)');
@@ -255,7 +255,7 @@ describe('Build and the Guide', () => {
     expect(words).toContain('The Hill Has Regulars');
     expect(words).toContain('1 Snag for every 400');
     const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, getState()));
-    for (const name of ['Canteen', 'Grandstand', 'Sponsor Board']) expect(grounds).toMatch(new RegExp(`${name}[^"]*Snags a week by level`));
+    for (const name of ['Canteen', 'Home Court', 'Sponsor Board']) expect(grounds).toMatch(new RegExp(`${name}[^"]*Snags a week by level`));
   });
 });
 

@@ -1,7 +1,6 @@
 import { CLUB_PITCH, PITCH_DRILL_LANES } from '../../data/grounds';
-import { depth } from '../../world/iso';
-import { PixelBuffer, mix, noise2 } from '../pixel';
-import { IsoPainter, pmod, UNIT } from './iso3d';
+import { PixelBuffer, noise2 } from '../pixel';
+import { IsoPainter, UNIT } from './iso3d';
 
 const WHITE = 0xf2efcf;
 const BLUE = 0x253956;
@@ -112,107 +111,5 @@ export function clubHoopArt(facing: 1 | -1): PixelBuffer {
     }
   };
   if (facing === 1) { pole(); backboard(); net(); } else { net(); backboard(); pole(); }
-  return buf;
-}
-
-/** Ground anchor is the centre of the far sideline. Each tier changes the silhouette. */
-export const CLUB_STAND_ANCHOR = { x: 410, y: 280 } as const;
-/** The stand is one wide sprite, sorted at the middle of its front row. */
-export const CLUB_STAND_DEPTH = depth(CLUB_PITCH.x + CLUB_PITCH.w / 2, CLUB_PITCH.y - 1, 1);
-export interface StandCrowd {
-  occupancy: number;
-  home: readonly [number, number];
-  away: readonly [number, number];
-}
-
-/** Small seated silhouettes, painted with their row so a roof can cover them. */
-function paintCrowd(iso: IsoPainter, crowd: StandCrowd, extent: number, row: number, v: number, z: number): void {
-  for (let u = -extent + 10; u < extent - 8; u += 11) {
-    if (Math.round(u / 11) % 9 === 0 || noise2(u, row, 832) >= crowd.occupancy) continue;
-    const { x, y } = iso.p(u, v, z);
-    const palette = u > extent * 0.6 ? crowd.away : crowd.home;
-    const shirt = palette[noise2(u, row, 730) < 0.45 ? 0 : 1];
-    const skin = noise2(u, row, 329) < 0.66 ? 0xdba273 : 0x9b6548;
-    iso.buf.fillRect(x - 3, y - 8, 7, 8, 0x292839);
-    iso.buf.fillRect(x - 2, y - 7, 5, 5, shirt);
-    iso.buf.fillRect(x - 1, y - 12, 4, 5, skin);
-    iso.buf.fillRect(x - 1, y - 13, 4, 2, mix(skin, 0x1c1820, 0.78));
-  }
-}
-
-export function clubStandArt(level: 0 | 1 | 2 | 3, crowd?: StandCrowd): PixelBuffer {
-  const buf = new PixelBuffer(820, 460);
-  const iso = new IsoPainter(buf, CLUB_STAND_ANCHOR.x, CLUB_STAND_ANCHOR.y);
-  const bank = 344;
-  iso.poly([[-bank, -3, 0], [-275, -74, 13], [-205, -98, 22], [210, -98, 22], [bank, -42, 6], [bank, -3, 0]], 0x557e3b);
-  iso.poly([[-bank, -2, 0], [-230, -48, 16], [211, -48, 16], [bank, -2, 0]], 0x659547);
-  if (level === 0) {
-    if (crowd) {
-      paintCrowd(iso, crowd, 220, 1, -34, 12);
-      paintCrowd(iso, crowd, 270, 0, -17, 6);
-    }
-    for (let u = -300; u < 300; u += 22) iso.line([u, -2, 0], [u, -2, 8], 0xb4b997);
-    iso.line([-300, -2, 8], [300, -2, 8], 0xd4d9b2);
-    return buf;
-  }
-  const extent = level === 1 ? 133 : level === 2 ? 210 : 294;
-  const rows = level === 1 ? 3 : level === 2 ? 4 : 5;
-  for (let i = rows - 1; i >= 0; i--) {
-    const head = -i * 13 - 8;
-    const z = 7 + i * 8;
-    iso.wallV(head, -extent, extent, 0, z, 0x656964);
-    iso.top(-extent, head - 13, extent, head, z, 0xb5ad98);
-    for (let u = -extent + 8; u < extent - 8; u += 11) {
-      if (Math.round(u / 11) % 9 === 0) continue;
-      iso.top(u, head - 12, u + 8, head - 5, z + 1, i % 3 === 0 ? GOLD : 0xbbc2bf);
-    }
-    if (crowd) paintCrowd(iso, crowd, extent, i, head - 5, z + 1);
-  }
-  // Low kickboards leave the front row visible above the rail.
-  for (let u = -extent; u < extent - 10; u += 48) {
-    const end = Math.min(u + 46, extent);
-    const panel = (u + extent) % 96 === 0 ? BLUE : 0x326f78;
-    iso.wallV(-6, u, end, 0, 7, panel);
-    iso.line([u, -6, 7], [end, -6, 7], WHITE);
-    for (let x = u + 3; x < end - 5; x += 6) {
-      iso.line([x, -6, 1], [x + 4, -6, 5], GOLD);
-    }
-  }
-  if (level === 1) return buf;
-  const roof = 69 + (level - 2) * 8;
-  const rear = -rows * 13 - 14;
-  for (let u = -extent + 5; u <= extent; u += Math.floor(extent / 2)) {
-    iso.wallV(-9, u - 1, u + 2, 3, roof, BLUE);
-    iso.line([u + 2, -9, 3], [u + 2, -9, roof], 0x8695a0);
-    for (const sign of [-1, 1]) {
-      iso.line([u, -9, roof - 23], [u + sign * 19, -9, roof - 2], BLUE);
-    }
-  }
-  const edge = extent + 6;
-  const metal = [0x637e91, 0xbfd2d5, 0x9fb4bc, 0x9fb4bc, 0x9fb4bc, 0x9fb4bc, 0x94a9b5];
-  iso.box(-edge, rear, edge, -4, roof - 7, roof,
-    { left: BLUE, right: 0x1a2a44, top: 0x95a7b0 },
-    { top: u => metal[pmod(Math.floor(u), metal.length)]! });
-  for (const v of [rear, rear + 4, -5]) iso.line([-edge, v, roof], [edge, v, roof], 0xdfded0);
-  iso.wallV(-4, -edge, edge, roof - 3, roof - 1, GOLD);
-  // Rows of hooded downlights under the eaves.
-  for (let u = -edge + 16; u < edge - 16; u += 48) {
-    iso.wallV(-4, u, u + 13, roof - 9, roof - 5, 0x18283b);
-    iso.wallV(-4, u + 1, u + 12, roof - 8, roof - 6, 0xffebad);
-  }
-  if (level === 3) {
-    iso.box(-43, -68, 43, -33, roof, roof + 23, { left: BLUE, right: 0x33455b, top: 0x9baeb8 });
-    iso.wallV(-33, -43, 43, roof + 4, roof + 6, GOLD);
-    for (let u = -38; u < 34; u += 16) {
-      iso.wallV(-33, u, u + 14, roof + 8, roof + 20, 0x142338);
-      iso.wallV(-33, u + 1, u + 13, roof + 9, roof + 19, 0x6096ab,
-        (a, z) => a - u + z - roof < 18 ? 0xbde1db : 0x6096ab);
-    }
-    iso.box(-46, -71, 46, -30, roof + 22, roof + 25, { left: 0x82949e, right: 0x5e7a88, top: 0xd1d9ce });
-    for (const u of [-32, 14]) {
-      iso.box(u, -62, u + 18, -46, roof + 25, roof + 30, { left: 0x7b8b9a, right: BLUE, top: 0xb4c1c3 });
-      for (let i = 2; i < 18; i += 3) iso.line([u + i, -60, roof + 30], [u + i, -48, roof + 30], 0x536b7d);
-    }
-  }
   return buf;
 }

@@ -27,6 +27,8 @@ import { ShowFx, type ShowSight } from './show/fx';
 import { callFor, isDunkMake, STYLES } from './show/styles';
 import { KIT_BASE } from './art/look';
 import { arenaMap, paintArena } from './art/arena';
+import { HOUSE, type Venue } from './art/hall';
+import { HallLights } from './lights';
 import { paintRing, paintShadow } from './art/floorMarks';
 import { BENCH_FRAMES, benchFrame, crowd, CROWD_HZ, fanPose, paintCourtside, standShirts, type Courtside, type Fan } from './art/crowd';
 import { paintHoop, type HoopPart } from './art/hoop';
@@ -39,6 +41,8 @@ export interface HoopsSceneData {
   controller: { readonly runner: Runner<HoopsSnapshot> };
   /** The players' own looks, when they have them. */
   lookFor?: LookFor;
+  /** The home court it is played in, for a club match. It changes the picture only. */
+  venue?: Venue;
   /** Told the layout whenever it changes, so the DOM panel can take its rectangle. */
   onLayout: (l: HoopsLayout) => void;
 }
@@ -137,6 +141,8 @@ function upload(scene: Phaser.Scene, key: string, buf: PixelBuffer, frames: numb
 export class HoopsScene extends Phaser.Scene {
   private ctrl!: HoopsSceneData['controller'];
   private lookFor: LookFor | undefined;
+  private venue: Venue = HOUSE;
+  private hallLights: HallLights | null = null;
   private onLayout!: (l: HoopsLayout) => void;
   private layout!: HoopsLayout;
   private hoops: HoopView[] = [];
@@ -180,6 +186,9 @@ export class HoopsScene extends Phaser.Scene {
   init(data: HoopsSceneData): void {
     this.ctrl = data.controller;
     this.lookFor = data.lookFor;
+    this.venue = data.venue ?? HOUSE;
+    // The lab's court is lit flat; a club's has its own lights.
+    this.hallLights = data.venue ? new HallLights(this, data.venue.level) : null;
     this.onLayout = data.onLayout;
     this.popups = [];
     this.bodies = [];
@@ -197,6 +206,7 @@ export class HoopsScene extends Phaser.Scene {
     this.makeCrowd();
     this.makeHoops();
     this.makeBodies();
+    this.hallLights?.create();
     this.ballShadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.ballShadow);
     this.ball = this.add.image(0, 0, BALL_TEX, 0).setScale(HOOPER_SCALE);
     this.ring = this.add.image(0, 0, RING_TEX).setDepth(DEPTH.ring);
@@ -237,7 +247,7 @@ export class HoopsScene extends Phaser.Scene {
 
   /** A Flag can carry its own court (a wider arc, a deeper hoop) and every club match its own colours: when either has changed, what was painted to the old ones goes. */
   private dropStaleCourt(): void {
-    const key = JSON.stringify([HOOPS.court, KIT_BASE]);
+    const key = JSON.stringify([HOOPS.court, KIT_BASE, this.venue.level]);
     if (key === this.courtKey) return;
     this.courtKey = key;
     for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX) || k === CROWD_TEX.front || k === CROWD_TEX.back) this.textures.remove(k);
@@ -246,7 +256,7 @@ export class HoopsScene extends Phaser.Scene {
   /** The floor and everything built round it: one picture, kept across restarts. */
   private makeArena(): void {
     const map = arenaMap();
-    if (!this.textures.exists(ARENA_TEX)) toTexture(this, ARENA_TEX, paintArena().buf);
+    if (!this.textures.exists(ARENA_TEX)) toTexture(this, ARENA_TEX, paintArena(this.venue).buf);
     this.add.image(map.x, map.y, ARENA_TEX).setOrigin(0, 0).setDepth(DEPTH.arena);
   }
 
@@ -263,7 +273,7 @@ export class HoopsScene extends Phaser.Scene {
       }
       blitters[view] = fineBlitter(this, key, FAN_PX).setDepth(view === 'front' ? DEPTH.farCrowd : DEPTH.nearCrowd);
     }
-    for (const fan of crowd()) {
+    for (const fan of crowd(this.venue)) {
       const at = fanSpot(fan);
       const bob = blitters[fan.view].create(at.x, at.y, crowdFrameName(fan.member, 0));
       bob.setFlipX(fan.flip);
@@ -332,7 +342,7 @@ export class HoopsScene extends Phaser.Scene {
     }
   }
 
-  override update(_time: number, delta: number): void {
+  override update(clock: number, delta: number): void {
     const r = this.ctrl.runner;
     // A dunk is played slowly on its way up; skimming through a match, it isn't.
     const watched = this.stage.show;
@@ -357,6 +367,7 @@ export class HoopsScene extends Phaser.Scene {
     this.lastTick = cur.tick;
     this.placeCamera();
     readMoments(r.history, cur.tick, this.stage.moments, cur.men);
+    this.hallLights?.update(time, clock, r.playing);
     this.drawHoops(cur, time);
     this.drawCrowd(cur, time);
     this.stage.update(prev, cur, alpha, dt, jumped);

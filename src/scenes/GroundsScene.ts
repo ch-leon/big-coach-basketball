@@ -4,7 +4,8 @@ import { gridToScreen, screenToGrid, depth, inBounds } from '../world/iso';
 import { CameraController, fitZoom } from '../world/camera';
 import { WalkGrid, autoPaths, findPath, nearestWalkable, type PathNode } from '../world/path';
 import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, TRAINING_KIT, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
-import { CLUB_HOOP_ANCHOR, CLUB_HOOPS, CLUB_STAND_ANCHOR, CLUB_STAND_DEPTH, clubPitchArt, clubHoopArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
+import { HOME_COURT_ANCHOR, HOME_COURT_DEPTH, homeCourtArt, type HomeCrowd } from '../art/grounds/homeCourt';
+import { CLUB_HOOP_ANCHOR, CLUB_HOOPS, clubPitchArt, clubHoopArt } from '../art/grounds/clubPitch';
 import { ballBagArt, eskyArt, hurdlesArt } from '../art/grounds/trainingKit';
 import { openingFocus, openingZoom } from '../world/groundsView';
 import { screenDensity } from '../world/viewport';
@@ -58,7 +59,7 @@ const CHAR_FOOT_DY = TILE_H / 2;
 // Characters sort one layer above facilities (layer 1) so that on a depth tie
 // (standing just in front of a building's front row) they draw in front.
 const CHAR_LAYER = 2;
-const OCCUPIED_STAND = 'club-stand-occupied';
+const OCCUPIED_STAND = 'home-court-occupied';
 const PLOT_MARKER = 'club-plot-marker';
 const STADIUM_MARKER = 'club-stadium-marker';
 const MARKER_DEPTH = 10000;
@@ -113,7 +114,7 @@ export class GroundsScene extends Phaser.Scene {
   private stadiumMarker!: Phaser.GameObjects.Image;
   private plotMarkers: { plot: GroundCell; icon: Phaser.GameObjects.Image }[] = [];
   private standPreview: 0 | 1 | 2 | 3 | null = null;
-  private standCrowd: StandCrowd | undefined;
+  private standCrowd: HomeCrowd | undefined;
   private crowdStandLevel: number | undefined;
 
   constructor() {
@@ -529,7 +530,7 @@ export class GroundsScene extends Phaser.Scene {
     this.renderFloor(new Set(links.map(c => `${c.x},${c.y}`)));
   }
 
-  /** Preview a stadium tier in the landscape without changing the saved Grandstand. */
+  /** Preview a home court level in the landscape without changing the saved home court. */
   previewStadium(level: 0 | 1 | 2 | 3 | null): void {
     this.standPreview = level;
     this.refreshStand();
@@ -543,7 +544,7 @@ export class GroundsScene extends Phaser.Scene {
     if (import.meta.env.DEV) this.life?.previewMatchWeek(kind);
   }
 
-  private setStandCrowd(crowd: StandCrowd | undefined): void {
+  private setStandCrowd(crowd: HomeCrowd | undefined): void {
     if (!crowd && !this.standCrowd) return;
     this.standCrowd = crowd;
     this.crowdStandLevel = undefined;
@@ -553,15 +554,15 @@ export class GroundsScene extends Phaser.Scene {
 
   private refreshStand(): void {
     const level = this.standPreview ?? getState().facilities.find(f => f.defId === 'grandstand')?.level ?? 0;
-    const key = `club-stand-${level}`;
-    if (!this.textures.exists(key)) uploadInitialGroundsTexture(this, key, () => clubStandArt(level));
+    const key = `home-court-${level}`;
+    if (!this.textures.exists(key)) uploadInitialGroundsTexture(this, key, () => homeCourtArt(level));
     if (!this.standCrowd) {
       this.stand.setTexture(key);
       return;
     }
     if (this.crowdStandLevel !== level) {
       this.stand.setTexture(key);
-      paintGroundsTexture(this, OCCUPIED_STAND, clubStandArt(level, this.standCrowd));
+      paintGroundsTexture(this, OCCUPIED_STAND, homeCourtArt(level, this.standCrowd));
       this.crowdStandLevel = level;
     }
     this.stand.setTexture(OCCUPIED_STAND);
@@ -590,8 +591,8 @@ export class GroundsScene extends Phaser.Scene {
     }
     const mid = CLUB_PITCH.x + CLUB_PITCH.w / 2;
     const anchor = this.cellToWorld(mid, CLUB_PITCH.y);
-    this.stand = this.add.image(anchor.x - CLUB_STAND_ANCHOR.x, anchor.y - CLUB_STAND_ANCHOR.y, '__WHITE')
-      .setOrigin(0).setDepth(CLUB_STAND_DEPTH);
+    this.stand = this.add.image(anchor.x - HOME_COURT_ANCHOR.x, anchor.y - HOME_COURT_ANCHOR.y, '__WHITE')
+      .setOrigin(0).setDepth(HOME_COURT_DEPTH);
     this.refreshStand();
     if (!this.textures.exists(STADIUM_MARKER)) paintGroundsTexture(this, STADIUM_MARKER, stadiumMarkerArt());
     const marker = this.cellToWorld(mid + 3, CLUB_PITCH.y - 1);
