@@ -49,6 +49,7 @@ import { CLASSIC_RETIRED_TEXT, isClassicSave } from './classicSave';
 import { CORRUPT_SAVE_KEY, LEGACY_SAVE_KEY, coachMilestonesKey, liveMatchKey, retiredNoticeKey, retiredSaveKey, saveMetaKey, slotKey } from './storageKeys';
 import { BRAND } from '../brand';
 import { cleanName } from '../data/names';
+import { RENAME_UNSAVED_TEXT, keepGrandfathered } from '../commercial/demo';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
 import { browserStorage, inCareerNamespace, LocalSaveStore, SaveWriteConflictError, type StorageLike } from './storage/local';
 import { checksumOf, nextMeta, parseMeta } from './storage/meta';
@@ -2018,6 +2019,7 @@ export function applyNamesFile(text: string): { ok: boolean; text: string } {
   };
   if (!res.ok) return say(false, `Names not imported: ${res.message}`, 'danger');
   if (!res.patch) return say(true, 'Every name already matches this file.', 'info');
+  if (res.patch.clubName !== undefined && !keepGrandfathered(getState(), res.patch.clubName)) return say(false, RENAME_UNSAVED_TEXT, 'danger');
   setState(res.patch);
   save(getState());
   const n = (v: number, one: string): string => `${v} ${one}${v === 1 ? '' : 's'}`;

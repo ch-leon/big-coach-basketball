@@ -32,6 +32,8 @@ export const DEMO = { season: 1, lastWeek: 3 };
  */
 export const GRANDFATHER_EXISTING_SAVES = true;
 
+export const RENAME_UNSAVED_TEXT = 'Couldn’t save the new club name. Free some space and try again.';
+
 export const DEMO_ENDED_TEXT = "That's the end of the demo.";
 
 /** When the commercial build first ran on this device, and the careers it found then. */
@@ -39,6 +41,7 @@ export const FIRST_RUN_KEY = COMMERCIAL_FIRST_RUN_KEY;
 
 export interface FirstRun {
   at: number;
+  /** A renamed club has an entry for each name it has had. */
   slots: { slot: number; clubName: string }[];
 }
 
@@ -74,6 +77,13 @@ function readFirstRun(): FirstRun | null {
   return firstRun;
 }
 
+/** The record as it is now: another tab may have renamed a club since this one read it. Unreadable, what this tab has. */
+function latestFirstRun(): FirstRun | null {
+  const kept = readFirstRun();
+  firstRun = undefined;
+  return firstRun = readFirstRun() ?? kept;
+}
+
 /**
  * Note the first run on this device and the careers in the slots then (the title
  * screen's summaries). Call before the title flow, so a new game can't count.
@@ -102,7 +112,31 @@ export function setDemoSlot(slot: number): void {
 /** Whether the career in `slot` was on the device before the commercial build: the same slot, the same club. */
 export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>): boolean {
   if (!GRANDFATHER_EXISTING_SAVES) return false;
-  return readFirstRun()?.slots.some((s) => s.slot === slot && s.clubName === state.clubName) === true;
+  const listed = (run: FirstRun | null): boolean => run?.slots.some((s) => s.slot === slot && s.clubName === state.clubName) === true;
+  return listed(readFirstRun()) || listed(latestFirstRun());
+}
+
+/**
+ * Before the club being played is renamed: a grandfathered career stays one under `clubName`. The
+ * old name stays on the record too, so the last save or an older export still counts. False when
+ * the record can't be written, and then the club mustn't be renamed: its career would lock.
+ */
+export function keepGrandfathered(state: Pick<GameState, 'clubName' | 'prologue'>, clubName: string): boolean {
+  if (!commercialEnabled() || careerNamespace() || state.prologue) return true;
+  if (!isGrandfathered(activeSlot, state)) return true;
+  const run = latestFirstRun()!;
+  if (run.slots.some((s) => s.slot === activeSlot && s.clubName === clubName)) return true;
+  const next: FirstRun = { ...run, slots: [...run.slots, { slot: activeSlot, clubName }] };
+  try {
+    const storage = commercialStorage();
+    const raw = JSON.stringify(next);
+    storage?.setItem(FIRST_RUN_KEY, raw);
+    if (storage?.getItem(FIRST_RUN_KEY) !== raw) return false;
+  } catch {
+    return false;
+  }
+  firstRun = next;
+  return true;
 }
 
 /** What the career being played owns: grandfathered, or what the service says. */
