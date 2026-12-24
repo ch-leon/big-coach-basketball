@@ -47,7 +47,7 @@ export function fmtMoneyInOut(m: NonNullable<SeasonReview['money']>): string {
   return `In ${fmtMoney(m.in)} · Out ${fmtMoney(m.out)} · Net ${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))}`;
 }
 
-/** "Alice Road Trains 70→73 rising, Tamworth Twangers 42→40 sliding". */
+/** "Ballina Big Prawns 70→73 rising, Tamworth Twangers 42→40 sliding". */
 export function fmtMovers(movers: NonNullable<SeasonReview['movers']>): string {
   return movers.map((m) => `${m.name} ${m.from}→${m.to} ${m.to > m.from ? 'rising' : 'sliding'}`).join(', ');
 }

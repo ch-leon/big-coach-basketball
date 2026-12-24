@@ -95,12 +95,13 @@ A career saved before that takes the new names when it opens (`currentClubNamesP
 | League | Clubs, weakest first |
 | --- | --- |
 | Local | Pips, Twangers, Gumboots, Barrels, Blowflies, Longnecks, Burrowers, and the coach's own club |
-| Championship | Mozzies, Bluebottles, Blowholes, Wharfies, Yabbies, Paddlers, Cassowaries, Big Prawns |
-| Premier | Bin Chickens, Oysters, Sinkholes, Pickaxes, Peanuts, then the Big Three: Mirages, Doughnuts, Road Trains |
+| Championship | Mozzies, Bluebottles, Blowholes, Wharfies, Yabbies, Paddlers, Cassowaries, Road Trains |
+| Premier | Bin Chickens, Oysters, Sinkholes, Pickaxes, Doughnuts, then the Big Three: Mirages, Peanuts, Big Prawns |
 
-- **Squads.** The opening deal still fills each place with a man near its rating. Among those, it
-  leans to the ones who suit the club's plans (`STYLE_PULL` in `openingAllocation.ts`; what each plan
-  wants is `BUILT` in `hoops/sheets.ts`). Later signings lean the same way (`SUIT_WEIGHT` in
+- **Squads.** The opening deal is as it was, then the rivals trade men of one position and nearly the
+  same rating (`SWAP_RATING`) until each has the ones who suit its plans (`tradeForStyle` in
+  `openingAllocation.ts`; what each plan wants is `BUILT` in `hoops/sheets.ts`). The coach's own
+  squad is not touched. Later signings lean the same way (`SUIT_WEIGHT` in
   `systems/rivals.ts`), choosing between men of one position.
 - **Scouting.** How a rival plays shows once the Film Room is level 2, or once you have met this season.
   Before that the next-match card, the Plan screen and its squad page say it is not known.

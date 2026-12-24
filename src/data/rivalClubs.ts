@@ -25,16 +25,16 @@ export const RIVAL_CLUB_IDS: Readonly<Record<string, string>> = {
   'rival-swagmen': 'yabbies',
   'rival-au-timberjacks': 'paddlers',
   'rival-brumbies': 'cassowaries',
-  'rival-drovers': 'big-prawns',
-  // Premier League, the Big Three last
+  'rival-drovers': 'road-trains',
+  // Premier League, the Big Three last: shooters and passers, as their few men near the top rating are
   'rival-au-sandpipers': 'bin-chickens',
   'rival-crocs': 'oysters',
   'rival-cyclones': 'sinkholes',
   'rival-au-miners': 'pickaxes',
-  'rival-thunder': 'peanuts',
+  'rival-thunder': 'doughnuts',
   'rival-stingrays': 'mirages',
-  'rival-wolves': 'doughnuts',
-  'rival-reapers': 'road-trains',
+  'rival-wolves': 'peanuts',
+  'rival-reapers': 'big-prawns',
 };
 
 /** How a career rival plays and who coaches it, or null for a club that is not one of ours. */

@@ -145,7 +145,7 @@ describe('a career from before the basketball clubs', () => {
     const s = old();
     expect(club(s, 'rival-reapers').name).toBe('Redcliffe Reapers');
     const next = { ...s, ...currentClubNamesPatch(s) };
-    expect(club(next, 'rival-reapers')).toEqual({ ...club(s, 'rival-reapers'), name: 'Alice Road Trains', colors: ['#8c2f1b', '#ffc23d'] });
+    expect(club(next, 'rival-reapers')).toEqual({ ...club(s, 'rival-reapers'), name: 'Ballina Big Prawns', colors: ['#e8552d', '#ffe3cf'] });
     expect(club(next, 'rival-au-sandpipers').name).toBe('Wyong Bin Chickens');
     expect({ ...next, league: s.league }).toEqual(s);
     expect(validateInput(next as unknown as Record<string, unknown>)).toBeNull();
@@ -158,6 +158,6 @@ describe('a career from before the basketball clubs', () => {
       : c.id === 'rival-wolves' ? { ...c, colors: ['#1a1a2e', '#f4d03f'] as [string, string] } : c)) } };
     const next = { ...mine, ...currentClubNamesPatch(mine) };
     expect(club(next, 'rival-reapers').name).toBe('My Mob');
-    expect(club(next, 'rival-wolves')).toMatchObject({ name: 'Deniliquin Doughnuts', colors: ['#1a1a2e', '#f4d03f'] });
+    expect(club(next, 'rival-wolves')).toMatchObject({ name: 'Kingaroy Peanuts', colors: ['#1a1a2e', '#f4d03f'] });
   });
 });

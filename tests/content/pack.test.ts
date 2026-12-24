@@ -30,9 +30,9 @@ describe('AU pack', () => {
   it("holds today's 15 clubs with their ids, colours and strengths", () => {
     // Home coordinates are additive; the original identities and balance stay pinned.
     expect(AU_PACK.clubs.map(({ id, name, colors, strength }) => ({ id, name, colors, strength }))).toEqual([
-      { id: 'rival-reapers', name: 'Alice Road Trains', colors: ['#8c2f1b', '#ffc23d'], strength: 70 },
-      { id: 'rival-wolves', name: 'Deniliquin Doughnuts', colors: ['#e0479e', '#fff1d6'], strength: 68 },
-      { id: 'rival-thunder', name: 'Kingaroy Peanuts', colors: ['#a4642c', '#ffe9c2'], strength: 63 },
+      { id: 'rival-reapers', name: 'Ballina Big Prawns', colors: ['#e8552d', '#ffe3cf'], strength: 70 },
+      { id: 'rival-wolves', name: 'Kingaroy Peanuts', colors: ['#a4642c', '#ffe9c2'], strength: 68 },
+      { id: 'rival-thunder', name: 'Deniliquin Doughnuts', colors: ['#e0479e', '#fff1d6'], strength: 63 },
       { id: 'rival-cyclones', name: 'Mount Gambier Sinkholes', colors: ['#123c7a', '#7fe0ff'], strength: 61 },
       { id: 'rival-brumbies', name: 'Innisfail Cassowaries', colors: ['#1494c4', '#c81d25'], strength: 56 },
       { id: 'rival-mariners', name: 'Kiama Blowholes', colors: ['#0f6f8c', '#e6fbff'], strength: 52 },
@@ -43,7 +43,7 @@ describe('AU pack', () => {
       { id: 'rival-gulls', name: 'Byron Bay Bluebottles', colors: ['#2f4fd0', '#c9f2ff'], strength: 50 },
       { id: 'rival-brollys', name: 'Tully Gumboots', colors: ['#1f7a3a', '#ffe14d'], strength: 44 },
       { id: 'rival-stingrays', name: 'Birdsville Mirages', colors: ['#b3401f', '#ffe08a'], strength: 65 },
-      { id: 'rival-drovers', name: 'Ballina Big Prawns', colors: ['#e8552d', '#ffe3cf'], strength: 57 },
+      { id: 'rival-drovers', name: 'Alice Road Trains', colors: ['#8c2f1b', '#ffc23d'], strength: 57 },
       { id: 'rival-larrikins', name: 'Tamworth Twangers', colors: ['#b8860b', '#2a1a08'], strength: 42 },
     ]);
   });

@@ -47,25 +47,6 @@ function slot(owner: string, target: number, position: Position | undefined, opt
   return { owner, target, options: options.filter(person => !position || person.profile.position === position) };
 }
 
-/**
- * How far a man's fit for his club's style moves him up its list, rating points per stat
- * point (#90). It only re-orders men already near enough to the slot's rating, so a side
- * built for its style is no better a side.
- */
-const STYLE_PULL = 0.25;
-/** The usual fit at each position, so a centre's strength alone does not call him a fit. */
-const usualFit = new Map<string, number>();
-function stylePull(owner: string, person: RatedProfile): number {
-  if (owner === 'player') return 0;
-  const key = `${owner}/${person.profile.position}`;
-  let usual = usualFit.get(key);
-  if (usual === undefined) {
-    const men = stock.filter(p => p.profile.position === person.profile.position);
-    usualFit.set(key, usual = men.reduce((sum, p) => sum + styleFit(owner, p.profile), 0) / men.length);
-  }
-  return STYLE_PULL * (styleFit(owner, person.profile) - usual);
-}
-
 for (const division of profile.divisions) {
   const tier = tierForRank(division.rank);
   const pools = tiers.filter((_, index) => Math.abs(index - division.rank) <= 1);
@@ -108,7 +89,7 @@ function localSlots(difficulty: Difficulty, rng: Rng): { fixed: RatedProfile[]; 
 /** Find a complete deal. A later slot may move an earlier assignment along a chain of eligible alternatives. */
 function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): RatedProfile[] | undefined {
   const choices = slots.map((entry, index) => ({ index, options: entry.options.map(person => ({
-    person, score: Math.abs(person.rating - entry.target) + rng.next() * 8 - stylePull(entry.owner, person) + (preferCheaper ? person.salary / 2500 : 0),
+    person, score: Math.abs(person.rating - entry.target) + rng.next() * 8 + (preferCheaper ? person.salary / 2500 : 0),
   })).sort((a, b) => a.score - b.score).map(({ person }) => person) }));
   choices.sort((a, b) => a.options.length - b.options.length);
   const owners = new Map<string, number>();
@@ -128,6 +109,42 @@ function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): 
   }
   for (let index = 0; index < choices.length; index++) {
     if (!place(index, new Set())) return undefined;
+  }
+  return deals;
+}
+
+/** Two men this close in rating may change clubs: a side built for its style is no better a side. */
+const SWAP_RATING = 3;
+
+/**
+ * Trades between the rivals, so each club ends up with the men who suit its style (#90). Every
+ * trade is man for man at one position, near enough level in rating, and leaves the two clubs
+ * better suited between them; it stops when no trade does. No dice, and the coach's own squad
+ * and who is left for Recruit do not change.
+ */
+function tradeForStyle(slots: readonly Slot[], dealt: readonly RatedProfile[]): RatedProfile[] {
+  const deals = [...dealt];
+  const byPosition = new Map<Position, number[]>();
+  slots.forEach(({ owner }, i) => {
+    if (owner === 'player') return;
+    const position = deals[i]!.profile.position;
+    byPosition.set(position, [...(byPosition.get(position) ?? []), i]);
+  });
+  for (const places of byPosition.values()) {
+    for (let traded = true; traded;) {
+      traded = false;
+      for (const i of places) {
+        for (const j of places) {
+          const [a, b] = [deals[i]!, deals[j]!];
+          const [x, y] = [slots[i]!, slots[j]!];
+          if (j <= i || x.owner === y.owner || Math.abs(a.rating - b.rating) > SWAP_RATING) continue;
+          const gain = styleFit(x.owner, b.profile) + styleFit(y.owner, a.profile) - styleFit(x.owner, a.profile) - styleFit(y.owner, b.profile);
+          if (gain <= 1e-6 || !x.options.includes(b) || !y.options.includes(a)) continue;
+          [deals[i], deals[j]] = [b, a];
+          traded = true;
+        }
+      }
+    }
   }
   return deals;
 }
@@ -180,8 +197,9 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty,
   const local = localSlots(difficulty, rng);
   const slots = [...rivalSlots, ...local.slots];
   for (let attempt = 0; attempt < 8; attempt++) {
-    const dealt = assignSlots(slots, rng, attempt >= 4);
-    if (!dealt) break;
+    const assigned = assignSlots(slots, rng, attempt >= 4);
+    if (!assigned) break;
+    const dealt = tradeForStyle(slots, assigned);
     const teams = new Map<string, RatedProfile[]>([['player', [...local.fixed]],
       ...Object.entries(RIVAL_REGULARS).map(([owner, id]): [string, RatedProfile[]] => [owner, [byId.get(id!)!]])]);
     slots.forEach(({ owner }, index) => teams.get(owner)!.push(dealt[index]!));
