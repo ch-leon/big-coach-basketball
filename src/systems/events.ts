@@ -18,7 +18,7 @@ import { chooseMiniMission, miniMissionCandidates } from './miniMissions/offers'
 import { SPONSORS } from '../data/sponsors';
 import { ROMAN, TRAITS, traitLevel, withTrait, type TraitLevel } from '../data/traits';
 import {
-  cardById, closedGatesFlag, EVENT_CARDS, type EventCardDef, type EventEffect, type SubjectRule,
+  cardById, closedGatesFlag, EVENT_CARDS, STORY_CARDS, WEEKLY_CARDS, type EventCardDef, type EventEffect, type SubjectRule,
 } from '../data/events';
 import { BOARD, EVENTS, ON_FIELD, SQUAD_CAP, WEEKS_PER_SEASON, WILDCARDS } from '../config';
 import { transferBetweenClubs } from './playerTransfers';
@@ -444,14 +444,16 @@ function drawDecision(state: GameState, now: number, rng: Rng, sheets = state.mi
   if (weeklyPending(deck.pending).length >= EVENTS.MAX_PENDING) return null;
   if (deck.lastDrawn > 0 && now - deck.lastDrawn < EVENTS.MIN_GAP_WEEKS) return null;
   if (rng.next() >= EVENTS.WEEKLY_CHANCE) return null;
-  const cards = EVENT_CARDS.filter(c => cardWindow(c, state, now));
-  const options = miniMissionCandidates({ ...state, miniMissions: { ...state.miniMissions, sheets } }, now, cards);
+  // A story card is dealt only when it carries a mini mission; the draw itself is the basketball deck.
+  const stories = STORY_CARDS.filter(c => cardWindow(c, state, now));
+  const options = miniMissionCandidates({ ...state, miniMissions: { ...state.miniMissions, sheets } }, now, stories);
+  const cards = WEEKLY_CARDS.filter(c => cardWindow(c, state, now));
   const ordinary = pickWeighted(freshCards(cards.filter(c => !c.subject || subjectCandidates(state, c.subject).length), deck, state.season), rng, c => cardWeight(c, state));
   if (!ordinary) return null;
   // Spend exactly the original subject roll on the deck stream, even if the separate preference wins.
   const rival = ordinary.subject === 'rivalStar' ? rng.pick(rivalStars(state)) : undefined;
   const subject = ordinary.subject && !rival ? rng.pick(subjectCandidates(state, ordinary.subject)) : undefined;
-  const draw = chooseMiniMission(state, now, options, ordinary);
+  const draw = chooseMiniMission(state, now, options);
   const terms = draw?.invitation?.terms;
   const card = terms ? cardById(terms.kind)! : ordinary;
   const ev: PendingEvent = {

@@ -98,17 +98,16 @@ export function miniMissionCandidates(s: GameState, now: number, cards: readonly
   return candidates;
 }
 
-/** A natural hit spends the same budget as a preferred card. Sample a subject
+/** Half of eligible draws become an invitation, and the third always does. Sample a subject
  * uniformly, then keep only alternatives that tell the same player's story. */
-export function chooseMiniMission(s: GameState, now: number, candidates: Candidate[], ordinary: EventCardDef): MiniMissionDraw | undefined {
+export function chooseMiniMission(s: GameState, now: number, candidates: Candidate[]): MiniMissionDraw | undefined {
   if (!candidates.length) return;
   const { offered, lastOfferedAt, eligibleDrawsPassed } = s.miniMissions;
   const seed = s.competitions!.leagueCareer!.scheduleSeed;
   const rng = makeRng(hashString(`mini-mission-pick:${seed}:${s.season}:${s.week}`));
-  const selected = eligibleDrawsPassed >= 2 || miniMissionPreference(seed, s.season, s.week)
-    ? candidates.find(c => c.card.id === 'preseasonCamp') ?? rng.pick(candidates)
-    : candidates.find(c => c.card === ordinary);
-  if (!selected) return { offered, lastOfferedAt, eligibleDrawsPassed: eligibleDrawsPassed + 1, invitation: null };
+  if (eligibleDrawsPassed < 2 && !miniMissionPreference(seed, s.season, s.week))
+    return { offered, lastOfferedAt, eligibleDrawsPassed: eligibleDrawsPassed + 1, invitation: null };
+  const selected = candidates.find(c => c.card.id === 'preseasonCamp') ?? rng.pick(candidates);
   let options = selected.options;
   let otherMentors: LessonTerms[] = [];
   if (selected.card.subject) {

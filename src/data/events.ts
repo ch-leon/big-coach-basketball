@@ -8,8 +8,14 @@
 // also have {rival}, {ovr}, {position} and {fee}. A chance that picks its own
 // player fills {player} with him. Money is in dollars; morale and reputation
 // in points.
+//
+// The weekly draw deals WEEKLY_CARDS, the basketball deck in src/match/hoops/words/
+// (docs/specs/basketball-event-cards.md). The cards written in this file come up only
+// as a mini mission's invitation or at season's end; the rest are kept so one already
+// waiting in a save is answered as written.
 import type { TraitId } from './traits';
 import { activePack } from '../content';
+import { HOOPS_EVENT_CARDS } from '../match/hoops/words/events';
 import type { CardText } from '../content/pack';
 import type { OutreachDayId } from './outreach';
 import type { SponsorId } from './sponsors';
@@ -137,7 +143,7 @@ export interface EventCardDef {
   signedAsSponsor?: SponsorId;
 }
 
-/** The starter deck. Order is irrelevant; ids must be unique and stable (saves keep them). */
+/** The club game's first deck. Order is irrelevant; ids must be unique and stable (saves keep them). */
 const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   {
     id: 'billboardSponsor',
@@ -163,7 +169,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   },
   {
     id: 'tvFeature',
-    title: 'Cameras in the sheds',
+    title: 'Cameras in the locker room',
     text: 'A TV crew wants in this week. Win and we\'re on the highlights. Lose and we\'re still on the highlights.',
     weight: 8, cooldown: 12, when: { nextMatch: 'any', weeks: [1, 24] },
     choices: [
@@ -175,7 +181,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
         ],
         outcome: 'The cameras are in. Even the tape jobs are getting close-ups.',
       },
-      { label: 'Keep the doors shut', effects: [], outcome: 'The TV crew packed up. The sheds are ours this week.' },
+      { label: 'Keep the doors shut', effects: [], outcome: 'The TV crew packed up. The locker room is ours this week.' },
     ],
     defaultChoice: 1,
   },
@@ -185,7 +191,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: 'The supporters want an open training day. A proper sizzle costs $5,000. The boys can sign singlets at the door for free.',
     weight: 8, cooldown: 16, when: { minMoney: 5_000 }, bookedAsOutreach: 'sausageSizzle',
     choices: [
-      { label: 'Fire up the barbecue', effects: [{ kind: 'money', amount: -5_000 }, { kind: 'squadMorale', amount: 6 }, { kind: 'reputation', amount: 4 }], outcome: 'Fan day was a hit. The forwards went through the onions before we opened the gates.' },
+      { label: 'Fire up the barbecue', effects: [{ kind: 'money', amount: -5_000 }, { kind: 'squadMorale', amount: 6 }, { kind: 'reputation', amount: 4 }], outcome: 'Fan day was a hit. The big men went through the onions before we opened the gates.' },
       { label: 'Sign singlets at the door', effects: [{ kind: 'squadMorale', amount: 2 }, { kind: 'reputation', amount: 1 }], outcome: 'The boys signed every singlet in the queue. The last one was a rival strip. Nobody wanted to be first.' },
     ],
     defaultChoice: 1,
@@ -193,11 +199,11 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   {
     id: 'charityGala',
     title: 'A night for the hospital',
-    text: 'The children\'s hospital wants {player} to speak at its gala. It clashes with the last team run. A signed singlet would go down well too.',
+    text: 'The children\'s hospital wants {player} to speak at its gala. It clashes with the last practice. A signed singlet would go down well too.',
     weight: 6, cooldown: 20, subject: 'any',
     choices: [
       { label: 'Send him along', effects: [{ kind: 'playerMorale', amount: 5 }, { kind: 'reputation', amount: 3 }], outcome: '{player} had the whole room with him. The MC flashed the two-minute sign and he asked for overtime.' },
-      { label: 'Send a signed singlet', effects: [{ kind: 'squadMorale', amount: 4 }, { kind: 'reputation', amount: 1 }], outcome: 'The whole squad signed a singlet before the team run. The hospital asked what the forwards had written. So did the forwards.' },
+      { label: 'Send a signed singlet', effects: [{ kind: 'squadMorale', amount: 4 }, { kind: 'reputation', amount: 1 }], outcome: 'The whole squad signed a singlet before practice. The hospital asked what the big men had written. So did the big men.' },
     ],
     defaultChoice: 1,
   },
@@ -229,7 +235,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: 'A beach place wants $7,000 for a proper block of training. Or run a shorter camp at our gym and save the bus fare.',
     weight: 8, cooldown: 27, when: { weeks: [1, 4] },
     choices: [
-      { label: 'Book the beach camp', effects: [{ kind: 'money', amount: -7_000 }, { kind: 'trainingXp', group: 'squad', amount: 20 }, { kind: 'squadMorale', amount: 6 }], outcome: 'The boys ran the dunes all week. The stairs back to the bus were the first thing to beat the forwards.' },
+      { label: 'Book the beach camp', effects: [{ kind: 'money', amount: -7_000 }, { kind: 'trainingXp', group: 'squad', amount: 20 }, { kind: 'squadMorale', amount: 6 }], outcome: 'The boys ran the dunes all week. The stairs back to the bus were the first thing to beat the big men.' },
       { label: 'Train at our gym', effects: [{ kind: 'trainingXp', group: 'squad', amount: 8 }, { kind: 'squadMorale', amount: 3 }], outcome: 'Same old line sprints. The coach put a beach towel on the ring to make it official.' },
     ],
     defaultChoice: 1,
@@ -259,11 +265,11 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   {
     id: 'stormDamage',
     title: 'The storm got in',
-    text: 'The kit shed roof went in the storm. There\'s a dry patch under the light fitting. A proper roof is $6,000.',
+    text: 'The kit room roof went in the storm. There\'s a dry patch under the light fitting. A proper roof is $6,000.',
     weight: 5, cooldown: 30, when: { minFacilities: 1 },
     choices: [
       { label: 'Put a roof on it', effects: [{ kind: 'money', amount: -6_000 }, { kind: 'squadMorale', amount: 5 }, { kind: 'reputation', amount: 2 }], outcome: 'The gear came out dry for the open session. The boys finally stopped warming up with one foot in a bucket.' },
-      { label: 'Throw a tarp over it', effects: [{ kind: 'squadMorale', amount: -3 }], outcome: 'The tarp held. It\'s now the only part of the kit shed with its own guy ropes and a team talk.' },
+      { label: 'Throw a tarp over it', effects: [{ kind: 'squadMorale', amount: -3 }], outcome: 'The tarp held. It\'s now the only part of the kit room with its own guy ropes and a team talk.' },
     ],
     defaultChoice: 1,
   },
@@ -302,8 +308,8 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
   },
   {
     id: 'unhappyTalk',
-    title: 'A word in the sheds',
-    text: '{player} is still waiting in the sheds after training. He wants a proper chat. The seniors are already setting up for the team run.',
+    title: 'A word in the locker room',
+    text: '{player} is still sitting in the locker room after training. He wants a proper chat. The seniors are already out setting up the next drill.',
     weight: 7, cooldown: 12, subject: 'unhappy',
     choices: [
       { label: 'Hear him out yourself', effects: [{ kind: 'playerMorale', amount: 12 }, { kind: 'squadMorale', amount: -3, exceptSubject: true }], outcome: '{player} finally got it off his chest. By the time we got out, the rest of the boys had packed up the cones twice.' },
@@ -339,7 +345,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: '{player} booked the boys an early karaoke slot. He\'s promised to be out by curfew. The bar has just offered him another song.',
     weight: 5, cooldown: 18, subject: 'star', when: { nextMatch: 'any' },
     choices: [
-      { label: 'Sing in the sheds', effects: [{ kind: 'playerMorale', amount: 8 }, { kind: 'squadMorale', amount: 2, exceptSubject: true }], outcome: '{player} sang into a strapping-tape roll. The boys held up a phone torch when he got to the chorus.' },
+      { label: 'Sing in the locker room', effects: [{ kind: 'playerMorale', amount: 8 }, { kind: 'squadMorale', amount: 2, exceptSubject: true }], outcome: '{player} sang into a strapping-tape roll. The boys held up a phone torch when he got to the chorus.' },
       {
         label: 'Keep the early booking',
         effects: [
@@ -372,10 +378,10 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
             kind: 'chance', p: 0.2, risk: true,
             hit: [{ kind: 'boardPatience', amount: -1 }],
             hitNews: ['The other coach rang back. By the third ad break the board was trying to get both of them off the air.'],
-            missNews: 'The host asked who turns the sausages. “The side that can finish a set,” said the captain.',
+            missNews: 'The host asked who turns the sausages. “The side that can finish a layup,” said the captain.',
           },
         ],
-        outcome: 'The captain offered the other coach a trial on the tongs. The sheds are still laughing.',
+        outcome: 'The captain offered the other coach a trial on the tongs. The locker room is still laughing.',
       },
     ],
     defaultChoice: 0,
@@ -408,7 +414,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: '{player} has recreated last week\'s charge call with two cones and a wheelie bin. The local paper wants to film it.',
     weight: 5, cooldown: 18, subject: 'star', when: { nextMatch: 'any' },
     choices: [
-      { label: 'Keep it in the sheds', effects: [{ kind: 'playerMorale', amount: 10 }], outcome: '{player} made his case in the sheds. The bin copped ten minutes by the door. He finally got on with training.' },
+      { label: 'Keep it in the locker room', effects: [{ kind: 'playerMorale', amount: 10 }], outcome: '{player} made his case in the locker room. The bin was benched by the door. He finally got on with training.' },
       {
         label: 'Film the replay',
         effects: [
@@ -520,8 +526,15 @@ export function withCardText(deck: readonly EventCardDef[], text: Readonly<Recor
   });
 }
 
-/** The deck the game draws from: the starter deck in the active pack's words. */
-export const EVENT_CARDS: readonly EventCardDef[] = withCardText(makeDeck(), activePack().events.cardText);
+/** The club game's first deck in the active pack's words: mini mission invitations, the season-end trip
+ *  and its call, and cards no longer dealt. None of them is in the weekly draw. */
+export const STORY_CARDS: readonly EventCardDef[] = withCardText(makeDeck(), activePack().events.cardText);
+
+/** The cards the weekly draw deals. */
+export const WEEKLY_CARDS: readonly EventCardDef[] = HOOPS_EVENT_CARDS;
+
+/** Every card the game can show or answer. */
+export const EVENT_CARDS: readonly EventCardDef[] = [...STORY_CARDS, ...WEEKLY_CARDS];
 
 /** Card by id (undefined for an id no longer in the deck, e.g. from an old save). */
 export function cardById(id: string): EventCardDef | undefined {

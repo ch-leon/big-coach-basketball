@@ -6,6 +6,7 @@ import { commitLineup, effectiveRating, LINEUP_SLOTS, placeAt } from '../../src/
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { leagueCareer, playSlot } from './clubLoopCareer';
+import { dueMissionDraw, limitMissionDraws } from './miniMissionDraw';
 
 export const cliveId = (s = getState()) => [...s.squad,...s.league.clubs.flatMap(c => c.squad ?? [])].find(p => p.catalogueId === 'v1-local-037')!.id;
 export const mickId = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-captain-mick-barrow')!.id;
@@ -20,12 +21,14 @@ export function reload() {
   return saved.state;
 }
 
-// Clive tops the real rival shortlist in these careers. No changes to the
-// weekly event roll, eligibility, player stats or squad selection.
+// Clive tops the real rival shortlist in these careers. No changes to
+// eligibility, player stats or squad selection.
 export async function opening(seed = 368) {
   await leagueCareer(seed);
   const star = rivalStars(getState()).find(r => r.player.id === cliveId())!;
   expect([star.fee,effectiveRating(star.player,'C'),effectiveRating(mick(),'C')]).toEqual([15200,41,42]);
+  limitMissionDraws(1,['rivalUnsettled'],cliveId());
+  dueMissionDraw();
   return getState();
 }
 

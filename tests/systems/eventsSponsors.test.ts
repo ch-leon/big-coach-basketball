@@ -1,13 +1,14 @@
 // Stage 3b's News deck (#1024, docs/specs/club-loop-stage-3b-sponsors.md, News cards):
 // the car yard, the food truck and the pizza shorts are signed as named sponsors in a
-// club loop career, so they are never drawn there. Other eligible cards still draw, a
+// club loop career, so they are never drawn there. The basketball deck still draws, a
 // card already waiting is answered as written, a payment already running finishes its
-// weeks, and Card Week careers draw all three.
+// weeks.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installImportedSave } from '../../src/core/save';
 import { getState, setState, type ActiveModifier, type GameState, type PendingEvent } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
-import { EVENT_CARDS, cardById } from '../../src/data/events';
+import { EVENT_CARDS, STORY_CARDS, WEEKLY_CARDS, cardById } from '../../src/data/events';
+import { MINI_MISSIONS } from '../../src/data/miniMissions';
 import { SPONSORS } from '../../src/data/sponsors';
 import { EVENTS } from '../../src/config';
 import { absWeek, isEligible, resolveEvent, tickModifiers } from '../../src/systems/events';
@@ -20,8 +21,6 @@ beforeEach(() => setCareerNamespace(null));
 
 const SIGNED = ['billboardSponsor', 'shortsSponsor', 'foodTruck'];
 const BOOKED = ['fanDay', 'councilClinics'];
-/** The cards still offered in a club loop career. */
-const OTHERS = EVENT_CARDS.filter(c => !SIGNED.includes(c.id) && !BOOKED.includes(c.id));
 
 /**
  * A club loop career set up so every weekly card can turn up at week `now`: cash for
@@ -61,11 +60,9 @@ describe('the club loop deck after sponsors', () => {
     }
     // The definitions and ids stay.
     expect(SIGNED.map(id => cardById(id)!.title)).toEqual(['Car yard on the hill', 'Pizza on the shorts', 'A feed by the gate']);
-    expect(EVENT_CARDS.length).toBe(27);
-    expect(OTHERS.length).toBe(22);
   });
 
-  it.each([41, 42, 43, 44, 45])('on seed %i still draws every ordinary eligible card except named sponsors and outreach', async (seed) => {
+  it.each([41, 42, 43, 44, 45])('on seed %i draws every weekly card in reach, and never a named sponsor or outreach day', async (seed) => {
     const { s, now } = await career(seed);
     expect(clubLoopOn(s)).toBe(true);
     for (const c of EVENT_CARDS) {
@@ -73,16 +70,13 @@ describe('the club loop deck after sponsors', () => {
     }
     const drawn = tally(s, now, 4000, seed);
     for (const id of [...SIGNED, ...BOOKED]) expect(drawn.has(id)).toBe(false);
-    const weekly = OTHERS.filter(c => !c.when?.offer);
-    // A squad of ten doesn't always hold a man for every card (a veteran, say).
-    const inReach = weekly.filter(c => isEligible(c, s, now));
-    expect(inReach.length).toBeGreaterThanOrEqual(weekly.length - 1);
+    // Whatever this week allows can be dealt: an away game leaves out the home cards, for one.
+    const inReach = WEEKLY_CARDS.filter(c => isEligible(c, s, now));
+    expect(inReach.length).toBeGreaterThan(30);
     expect(inReach.filter(c => !drawn.has(c.id)).map(c => c.id)).toEqual([]);
-    expect(OTHERS.filter(c => c.when?.offer === 'followUp').every(c => !drawn.has(c.id))).toBe(true);
-    for (const c of OTHERS.filter(o => o.when?.offer === 'rollover')) {
-      expect(isEligible(c, s, now, { rollover: true })).toBe(true);
-    }
-    expect(weekly).toHaveLength(19);
+    const weekly = new Set(WEEKLY_CARDS.map(c => c.id));
+    expect([...drawn.keys()].filter(id => !weekly.has(id) && !(id in MINI_MISSIONS))).toEqual([]);
+    for (const c of STORY_CARDS.filter(o => o.when?.offer === 'rollover')) expect(isEligible(c, s, now, { rollover: true })).toBe(true);
   }, 120_000);
 });
 

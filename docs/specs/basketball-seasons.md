@@ -51,7 +51,7 @@ a season, and a neutral final.
 
 ## 4. All-Star weekend
 
-Week 16. Each league holds one. Two events, each about a minute.
+Agreed by the owner on 24 December 2026, for milestone 2. Week 16. Each league holds one. Two events, each about a minute.
 
 **Who goes.** Up to one man an event, if he ranks in the league's top eight for it: dunks and
 Strength with Speed for the dunk contest; threes for the shootout. If our club has a Cup game that week, he misses it.
@@ -85,5 +85,4 @@ Accept: in simulated careers, a well-run Premier club wins the title in 35 to 55
 
 ## 7. Open
 
-- Whether All-Star weekend is wanted. *Recommendation:* yes, in milestone 2.
 - Which five clubs are added.

@@ -31,8 +31,9 @@ rugby league game; nothing runs them.
 
 ## Building the match
 
-- Follow the spec's delivery table (§15), one slice at a time, each with an issue in
-  this repository and a "done when" line. The order is fixed.
+- Take work in the build order, issue #129, each piece with an issue in this repository and a
+  "done when" line. It replaces the order of the spec's delivery table (§15), which still says
+  what each match slice contains. Only one match engine issue is worked on at a time.
 - The sim is state plus phase modules, not a chain of classes (spec §14). Each
   contest is a function that can be tested with a seed and a situation.
 - It is deterministic: same seed, same match. All randomness comes from the seed.
@@ -53,6 +54,17 @@ rugby league game; nothing runs them.
   document written before the fork (`#1586`, `#1595`) is in `ch-leon/nrl-sim`.
 - The process in `AGENTS.md` holds: an issue with a "done when" line, build, an
   independent checker's verdict posted on the PR, checks green, squash-merge.
+- **A merge closes its issue.** Put `Closes #N` in the PR body for every issue it finishes, one
+  line each. A number in the title does not close anything. If the PR finishes only part, write
+  `Part of #N` and say on the issue what is left.
+- **Then check.** Right after merging, run `gh issue view N --json state` for each one. If it is
+  still open, close it with a comment that links the PR. Do this too when an issue was finished
+  by a PR that did not name it. The work is not done until its issue is closed.
+- **New issues go to the backlog.** Filing what you find is welcome. Give it the `triage`
+  label and no milestone, and leave it out of the build order. Only the owner's say-so takes the
+  label off and gives it a place. Do not build an issue that still has it, unless it stops `main`
+  from working or blocks the issue you are on; say so on the issue. An issue the owner asked for
+  is already triaged and does not get the label.
 - The quick check is `.github/workflows/fork-ci.yml` (one job, `fork check`): both typechecks,
   the production build, and the match and shared-code tests. The
   inherited `CI` workflow is switched off with the deploy, Pages, Android, balance and
