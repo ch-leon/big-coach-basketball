@@ -675,9 +675,9 @@ function teamGym(lot: Lot): void {
     windowV(l, b.v1, 14, 26, 8, 17, METAL.light);
     windowV(l, b.v1, 68, 80, 8, 17, METAL.light);
     gableU(l, b, 14, 0xbac2cb, clad, roofRibs, 2);
-    // Sign board over the roller door with a kettlebell.
-    signV(l, b.v1, 38, 26, 22, 12, WHITE, ICON.kettlebell, iconPal(CLUB.navy));
-    decalU(l, ICON.dumbbell, iconPal(CLUB.gold), b.u1, 36, b.h + 8);
+    // Sign board over the roller door with a ball.
+    signV(l, b.v1, 38, 26, 22, 12, WHITE, ICON.ball, iconPal(0x95472e));
+    decalU(l, ICON.ball, iconPal(CLUB.gold), b.u1, 36, b.h + 8);
   });
   // Tyre-flip tyres out front.
   for (const [u, v] of [[20, 80], [U - 26, 80]] as const) {
@@ -736,7 +736,7 @@ const UPGRADES: Partial<Record<FacilityDefId, Upgrade>> = {
   coachsOffice: { b: { u0: 12, v0: 10, u1: 48, v1: 44, h: 20 }, accent: 0x3f8a4d, flat: false, rise: 14, icon: ICON.clipboard },
   scoutOffice: { b: { u0: 10, v0: 12, u1: 46, v1: 48, h: 22 }, accent: 0xd9a441, flat: false, rise: 14, icon: ICON.binoculars },
   medicalBay: { b: { u0: 10, v0: 8, u1: 52, v1: 46, h: 24 }, accent: RED.mid, flat: false, rise: 12, icon: ICON.cross },
-  teamGym: { b: { u0: 8, v0: 10, u1: 84, v1: 72, h: 32 }, accent: CLUB.gold, flat: false, rise: 14, icon: ICON.kettlebell },
+  teamGym: { b: { u0: 8, v0: 10, u1: 84, v1: 72, h: 32 }, accent: CLUB.gold, flat: false, rise: 14, icon: ICON.ball },
 };
 
 /** Floodlight mast with a lamp head. */

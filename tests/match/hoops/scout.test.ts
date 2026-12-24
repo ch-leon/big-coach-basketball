@@ -2,6 +2,7 @@
 // even matchup, and the words on the card. Whether what it says comes true is
 // src/match/hoops/insight/scoutCheck.ts's to measure.
 import { describe, expect, it } from 'vitest';
+import { HOOPS } from '../../../src/match/hoops/knobs';
 import { SCOUT, scoutReport } from '../../../src/match/hoops/insight/scout';
 import { labSides, POSITIONS, type HoopsPlayerSheet, type HoopsTeamSheet } from '../../../src/match/hoops/sheets';
 import { scoutLines } from '../../../src/match/hoops/view/scoutCard';
@@ -19,14 +20,32 @@ function team(name: string, changes: Readonly<Record<number, Change>> = {}): Hoo
 const all = (c: Change): Record<number, Change> => ({ 0: c, 1: c, 2: c, 3: c, 4: c });
 const us = team('Us');
 
+describe('how much the scout knows', () => {
+  it('one more thing at each Film Room level, and the lab hears about the scorers', () => {
+    const them = { ...team('Them'), offence: 'gun' as const, defence: 'zone' as const };
+    const labels = ([0, 1, 2, 3] as const).map((d) => scoutLines(scoutReport(us, them, d)).map((l) => l.label));
+    expect(labels[0]).not.toContain('Main man');
+    expect(labels[1]).toEqual(expect.arrayContaining(['Main man', 'Stay close to']));
+    expect(labels[1]).not.toContain('How they play');
+    expect(labels[2]).toContain('How they play');
+    expect(labels[2]).not.toContain('When they are behind');
+    expect(labels[3]).toContain('When they are behind');
+    for (const d of [1, 2, 3] as const) expect(labels[d]).toEqual(expect.arrayContaining(labels[d - 1]!));
+    expect(scoutReport(us, them)).toEqual(scoutReport(us, them, 1));
+    const facts = scoutLines(scoutReport(us, them, 3)).map((l) => l.fact);
+    expect(facts).toContain('Run and gun with the ball, Zone without it');
+    expect(facts).toContain(`Threes in the last ${HOOPS.endgame.threeFrom} seconds, fouls in the last ${HOOPS.endgame.foulFrom}`);
+  });
+});
+
 describe('who to stop', () => {
   it('is the point guard, who has the ball, however well anybody else shoots', () => {
-    expect(scoutReport(us, team('Them')).scorer.pos).toBe('PG');
-    expect(scoutReport(us, team('Them', { 0: { shooting: 20 }, 2: { shooting: 99 } })).scorer.pos).toBe('PG');
+    expect(scoutReport(us, team('Them')).scorer!.pos).toBe('PG');
+    expect(scoutReport(us, team('Them', { 0: { shooting: 20 }, 2: { shooting: 99 } })).scorer!.pos).toBe('PG');
   });
 
   it('and the best shot of the rest, never the same man and never the centre', () => {
-    expect(scoutReport(us, team('Them', { 0: { shooting: 90 }, 3: { shooting: 70 }, 4: { shooting: 85 } })).shooter.pos).toBe('PF');
+    expect(scoutReport(us, team('Them', { 0: { shooting: 90 }, 3: { shooting: 70 }, 4: { shooting: 85 } })).shooter!.pos).toBe('PF');
   });
 });
 

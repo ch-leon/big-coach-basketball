@@ -39,6 +39,7 @@ import { kitFromColors, type Kit } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { traitsWithGear, wornGear } from '../../systems/gear';
 import { gearDef } from '../../data/gear';
+import { startingLegs } from '../../systems/legs';
 import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
@@ -478,6 +479,12 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     });
     const body = c.querySelector<HTMLElement>('.nrl-pcard-body')!;
     if (returning) body.append(statusPill('Fit by tip-off', 'pos'));
+    const legs = startingLegs(getState(), p);
+    if (legs < 100 && !injured && !banned && !away) {
+      const pill = statusPill(`Legs ${legs}%`, 'neg');
+      pill.title = 'He played most of the last match. A Physio Centre freshens him up';
+      body.append(pill);
+    }
     const state = getState();
     const gear = wornGear(state, p.id);
     if (gear) {

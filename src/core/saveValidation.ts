@@ -72,6 +72,7 @@ export function isPlayer(v: unknown): v is Player {
   if (v.level !== undefined && !integer(v.level, 1)) return false;
   if (v.unspentPoints !== undefined && !integer(v.unspentPoints)) return false;
   if (v.suspendedWeeks !== undefined && !integer(v.suspendedWeeks)) return false;
+  if (v.bigGame !== undefined && !(record(v.bigGame) && integer(v.bigGame.season, 1) && integer(v.bigGame.week))) return false;
   if (['junior', 'departed'].some(k => v[k] !== undefined && typeof v[k] !== 'boolean')) return false;
   // Rules to come (docs/specs/basketball-club-features.md §4 and §5): the import spots and the growth spurts read these.
   if (v.import !== undefined && v.import !== true) return false;
