@@ -187,7 +187,7 @@ export function createDivisionWorld(
   pack: ContentPack,
   seed: number,
   player: { name: string; colors: [string, string]; difficulty?: Difficulty; },
-  opening?: { squad: Player[]; rivals: Readonly<Record<string, Player[]>>; clubNames: Readonly<Partial<Record<string, string>>> },
+  opening?: { squad: Player[]; rivals: Readonly<Record<string, Player[]>> },
 ): DivisionWorld {
   const problems = validateRegionalCareerProfile(profile, pack);
   if (problems.length || activePack() !== pack || !integer(seed, 0, 0xffffffff) || !present(player.name)
@@ -210,7 +210,7 @@ export function createDivisionWorld(
     if (!players) throw new Error(`Opening squad for ${identity.id} does not fit the ${tier} cap`);
     // A dealt squad gets its Gold star here, as a generated one does (Specials, #1584).
     const dealt = withGoldStar(players, { id: identity.id, strength: squadStrength(players) });
-    clubs.push({ id: identity.id, name: opening?.clubNames[identity.id] ?? identity.name, colors: [...identity.colors], strength: squadStrength(dealt), squad: dealt.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
+    clubs.push({ id: identity.id, name: identity.name, colors: [...identity.colors], strength: squadStrength(dealt), squad: dealt.map(p => installPlayerHistory(p, identity.id, { season: 1, week: 1 })), cash: AI_OPENING_CASH, capAccount });
   }
   const schedule = buildDivisionSchedule(profile, pack, 1,
     Object.fromEntries(profile.divisions.map(d => [d.id, d.entrants.map(e => e.clubId)])), seed);

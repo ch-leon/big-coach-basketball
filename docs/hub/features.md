@@ -85,6 +85,12 @@ A career from the rugby league game does not open here.
   now reads as basketball: Buzzer FM is the local radio, the club that finishes first wins the Top of the
   Ladder Shield, and Dunks & Duds and Kev's Last Pair have basketball shoes in their pictures
   ([#99](https://github.com/ch-leon/big-coach-basketball/issues/99)).
+- **Rival clubs with a way of playing.** The 23 clubs in the three leagues are the Bin Chickens, the
+  Road Trains and the rest, each with a named coach, an offence, a defence and a rotation it keeps all
+  season, and a squad picked to suit. You learn how a club plays by meeting it, or from a level 2
+  Film Room. Lose a finals match or a close one and that club can become your main rival, and the game keeps
+  the score between you. Careers already going get the new clubs' names
+  ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)).
 - **Your club plays basketball.** A new career starts with basketball players, plays a whole season of
   basketball matches you can watch, and rolls into the next one
   ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)).

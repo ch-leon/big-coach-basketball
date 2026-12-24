@@ -14,6 +14,7 @@ import type { AdvanceTarget } from '../core/advanceRules';
 import { leagueIntervalInProgress, weekHeld } from '../core/time';
 import { advanceInProgress, stopAdvance } from '../core/advance';
 import { playerMatchPending, resumePlayerMatch } from '../systems/matchday';
+import { placeName } from '../match/hoops/words/clubName';
 import { leagueFinalsRound, leagueSeasonView, leagueChoiceRequired, nextSeasonFixture } from '../systems/leagueSeasonView';
 import { ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
@@ -104,12 +105,6 @@ export function moneyTileLabel(balance: number, weeks: number | null, tappable: 
   }
   if (tappable) parts.push('Tap for Finance');
   return parts.join('. ');
-}
-
-/** A club's place name, its name less the nickname: "Broken Hill Brollys" → "Broken Hill". */
-export function placeName(name: string): string {
-  const words = name.trim().split(/\s+/);
-  return words.length > 1 ? words.slice(0, -1).join(' ') : name;
 }
 
 type DockMatchState = Pick<GameState, 'league' | 'week'> & Partial<Pick<GameState, 'clubId' | 'season' | 'competitions'>>;

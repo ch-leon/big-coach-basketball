@@ -39,7 +39,7 @@ describe('the names on the scoreboard', () => {
 
   it('cuts a career club to its nickname, no two in the league the same', () => {
     const short = AU_PACK.clubs.map((c) => boardNames({ home: c.name, away: 'Reds' }).home);
-    expect(short).toContain('Reapers');
+    expect(short).toContain('Road Trains');
     expect(new Set(short).size).toBe(short.length);
     for (const vp of PHONES) {
       const { w, px } = nameRoom(hoopsLayout(vp));

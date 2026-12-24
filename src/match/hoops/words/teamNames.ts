@@ -1,18 +1,19 @@
 // src/match/hoops/words/teamNames.ts — what to call a side where there is no room for all of
 // its name: on the scoreboard, and in a headline. Pure, so a match with nobody watching can use it.
 import type { Side } from '../court';
+import { clubNickname } from './clubName';
 
 /** The most letters of a name the board shows whole. */
 export const BOARD_NAME = 14;
 
-/** What to call two sides where there is no room for all of it: `Redcliffe Reapers` is `Reapers`, unless the other side are Reapers too. */
+/** What to call two sides where there is no room for all of it: `Kingaroy Peanuts` is `Peanuts`, unless the other side are Peanuts too. */
 export function boardNames(teams: Readonly<Record<Side, string>>): Record<Side, string> {
   const fits = (s: string): boolean => s.length <= BOARD_NAME;
   const words = (s: string): string[] => s.trim().split(/\s+/);
   const last = (s: string): string => {
     if (fits(s)) return s;
     const w = words(s);
-    const end = w[w.length - 1]!;
+    const end = clubNickname(s);
     // `Echidnas FC`, not `FC`.
     const two = w.slice(-2).join(' ');
     return end.length <= 3 && fits(two) ? two : end;
@@ -25,12 +26,8 @@ export function boardNames(teams: Readonly<Record<Side, string>>): Record<Side, 
   return { ...teams };
 }
 
-/** What the paper calls them: `Dubbo Diggers` are `Diggers` and `Live Test FC` are `Test FC`, unless both would be the same. */
+/** What the paper calls them: `Ballina Big Prawns` are `Big Prawns` and `Live Test FC` are `Test FC`, unless both would be the same. */
 export function paperNames(teams: Readonly<Record<Side, string>>): Record<Side, string> {
-  const nickname = (s: string): string => {
-    const w = s.trim().split(/\s+/);
-    return w.slice(w[w.length - 1]!.length <= 3 ? -2 : -1).join(' ');
-  };
-  const out = { home: nickname(teams.home), away: nickname(teams.away) };
+  const out = { home: clubNickname(teams.home), away: clubNickname(teams.away) };
   return out.home.toLowerCase() === out.away.toLowerCase() ? { ...teams } : out;
 }

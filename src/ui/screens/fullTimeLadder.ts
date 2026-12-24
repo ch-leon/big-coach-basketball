@@ -1,5 +1,5 @@
 import type { GameState, LadderRow } from '../../core/state';
-import { shortName } from '../../match/club/sheets';
+import { clubNickname } from '../../match/hoops/words/clubName';
 import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID, sortLadder } from '../../systems/fixtures';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { animateCardUi, cardMotionAvailable } from '../cardMotion';
@@ -122,7 +122,7 @@ export function showFullTimeLadder(
     const points = cell('', 'nrl-ft-ladder-points');
     const tag = cell('', 'nrl-ft-ladder-tag');
     const club = cell('', 'nrl-ft-ladder-club');
-    club.append(el('bdi', { text: `${mine ? '★ ' : ''}${shortName(name)}`, attrs: { title: name } }));
+    club.append(el('bdi', { text: `${mine ? '★ ' : ''}${clubNickname(name)}`, attrs: { title: name } }));
     const node = el('div', { class: 'nrl-ft-ladder-grid nrl-ft-ladder-row', attrs: {
       role: 'row', 'data-club': row.clubId, ...(mine ? { 'data-player': 'true' } : {}),
     } }, pos, club, played, points, tag);
