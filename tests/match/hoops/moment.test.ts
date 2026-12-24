@@ -5,7 +5,7 @@ import { Runner } from '../../../src/match/core/engine';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim, hoopsFactory } from '../../../src/match/hoops/sim';
 import { hoopOf } from '../../../src/match/hoops/court';
-import type { HoopsSnapshot } from '../../../src/match/hoops/snapshot';
+import type { HoopsEvent, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { emptyMoments, readMoments } from '../../../src/match/hoops/view/anim';
 import { bigShot, MOMENT, playback, SlowMotion } from '../../../src/match/hoops/view/moment';
 import type { Show } from '../../../src/match/hoops/view/show/choreo';
@@ -51,6 +51,46 @@ describe('choosing the moment', () => {
       const [a, b] = [true, false].map((made) => playback(null, bigShot(shot({ made }), emptyMoments(), time), true));
       expect(a).toEqual(b);
     }
+  });
+
+  it('a basket that beat the horn, or came down before the last minute, is not taken for one after it', () => {
+    const s = shot({ quarter: 1, left: 0 });
+    s.tick = 1024;
+    s.ball = { kind: 'held', by: 5, dribbling: false };
+    s.phase = 'interval';
+    s.clock.running = false;
+    const at = (kinds: HoopsEvent[]): string | null => bigShot(s, readMoments(kinds, 1024, emptyMoments()), 1024)?.why ?? null;
+    const make: HoopsEvent = { tick: 1020, kind: 'make', side: 'home', player: 0, points: 2, text: '' };
+    const end = (tick: number): HoopsEvent => ({ tick, kind: 'quarter-end', side: 'home', text: '' });
+    expect(at([make, end(1020)])).toBe('buzzer');
+    expect(at([make, end(1023)])).toBeNull();
+    // Down with 60.1 s left, the clock running on to 59.9.
+    const l = shot({ left: 59.9 });
+    l.tick = 1024;
+    l.score.home += 2;
+    l.ball = s.ball;
+    l.phase = 'inbound';
+    expect(bigShot(l, readMoments([make], 1024, emptyMoments()), 1024)).toBeNull();
+  });
+
+  it('no shot in a match starts to slow after it has come down', () => {
+    let late = 0;
+    for (const seed of [13, 17]) {
+      const sim = new HoopsSim(home, away, seed);
+      const history: HoopsEvent[] = [];
+      const m = emptyMoments();
+      let was = 1;
+      while (!sim.finished) {
+        sim.step();
+        const s = sim.snapshot();
+        history.push(...s.events);
+        readMoments(history, s.tick, m);
+        const { pace } = playback(null, bigShot(s, m, s.tick), true);
+        if (pace < 1 && was === 1 && s.ball.kind !== 'shot') late++;
+        was = pace;
+      }
+    }
+    expect(late).toBe(0);
   });
 
   it('leaves the camera be for a heave that would leave the window', () => {

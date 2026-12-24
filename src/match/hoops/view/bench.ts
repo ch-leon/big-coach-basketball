@@ -69,7 +69,6 @@ export class BenchView {
   /** Home's five seats, then away's. */
   readonly seats: Sitter[];
   private read = 0;
-  private lastTick = -1;
   private readonly pt: Point = { x: 0, y: 0 };
   private readonly face: Facing = { view: 'back', left: false };
 
@@ -128,8 +127,7 @@ export class BenchView {
    * place on the floor was drawn, world px, for one who has just come off it.
    */
   update(now: HoopsSnapshot, time: number, history: readonly HoopsEvent[], dt: number, jumped: boolean, mood: Mood, beat: number, drawn: (place: number) => Point): void {
-    if (jumped || now.tick < this.lastTick) this.open(now);
-    this.lastTick = now.tick;
+    if (jumped) this.open(now);
     for (; this.read < history.length && history[this.read]!.tick <= now.tick; this.read++) {
       const e = history[this.read]!;
       if (e.kind === 'substitution') this.change(e, history, jumped, drawn);

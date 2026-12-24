@@ -144,6 +144,8 @@ export class Stage {
   private path = NaN;
   /** The tick the dunk in the air took off, or NaN. */
   private flight = NaN;
+  /** The snapshot last shown. */
+  private lastTick = -1;
   /** Where the ball was in the last picture. */
   private readonly was: Spot = { x: 0, ground: 0, height: 0 };
   /** A picture to ask about without showing it. */
@@ -185,9 +187,12 @@ export class Stage {
     this.ball.by = -1;
     this.show = null;
     this.settle(jumped);
-    this.changeOver(jumped);
+    // Play picks up from the snapshot before the one a seek or a step stopped on: a tick back is a jump to the bench.
+    const again = jumped || this.ctx.snap.tick < this.lastTick;
+    this.lastTick = this.ctx.snap.tick;
+    this.changeOver(again);
     const { mood, beat } = crowdMood(this.ctx.snap, this.moments, this.ctx.time);
-    this.bench.update(this.ctx.snap, this.ctx.time, history, dt, jumped, mood, beat, (place) => ({ x: this.bodies[place]!.x, y: this.bodies[place]!.ground }));
+    this.bench.update(this.ctx.snap, this.ctx.time, history, dt, again, mood, beat, (place) => ({ x: this.bodies[place]!.x, y: this.bodies[place]!.ground }));
     for (let i = 0; i < this.bodies.length; i++) this.body(i, prev, cur, alpha, dt, jumped);
     this.placeBall(prev, cur, alpha, dt, jumped);
   }
@@ -275,7 +280,7 @@ export class Stage {
       b.motion.cycle = 0;
       pick.frame = 0;
     }
-    b.motion.moving = pick.moving || pick.anim === 'run';
+    b.motion.moving = pick.moving || pick.anim === 'run' || pick.anim === 'trudge';
     b.motion.cycle += dt * cycleRate(pick.anim, b.motion.speed);
     // (Time stops at full time, so nobody is left on his way down.)
     b.motion.lift = jumped || now.phase === 'over' || pick.show ? pick.lift : easeLift(b.motion.lift, pick.lift, dt);

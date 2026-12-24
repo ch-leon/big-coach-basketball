@@ -41,8 +41,9 @@ const smooth = (v: number): number => {
   return u * u * (3 - 2 * u);
 };
 
-const why = (s: HoopsSnapshot, behind: number, points: number, atBuzzer: boolean): BigShot['why'] | null => {
-  const last = s.clock.quarter >= s.clock.quarters && s.clock.game <= MOMENT.last;
+/** `left` is what the clock shows as the shot comes down. */
+const why = (s: HoopsSnapshot, left: number, behind: number, points: number, atBuzzer: boolean): BigShot['why'] | null => {
+  const last = s.clock.quarter >= s.clock.quarters && left <= MOMENT.last;
   if (last && behind >= 0 && points > behind) return 'lead';
   return atBuzzer ? 'buzzer' : null;
 };
@@ -53,14 +54,16 @@ export function bigShot(s: HoopsSnapshot, m: Moments, time: number): BigShot | n
   if (b.kind === 'shot') {
     if (b.points === 1) return null;
     const by = s.players[b.shooter]!.side;
-    const left = (b.t0 + b.ticks - s.tick) * TICK_S;
-    const w = why(s, s.score[by === 'home' ? 'away' : 'home'] - s.score[by], b.points, s.clock.game <= left + 1e-6);
+    const flight = (b.t0 + b.ticks - s.tick) * TICK_S;
+    const left = s.clock.game - (s.clock.running ? flight : 0);
+    const w = why(s, left, s.score[by === 'home' ? 'away' : 'home'] - s.score[by], b.points, left <= 1e-6);
     return w && { by, why: w, a: clamp01((time - b.t0) / b.ticks), s: (time - b.t0 - b.ticks) * TICK_S, near: distToHoop(b.at ?? b.from, s.dir) <= MOMENT.far };
   }
   // Down and in: the same shot, for as long as it takes to come back to full pace.
   const since = (time - m.makeTick) * TICK_S;
   if (!(since >= 0 && since < MOMENT.back) || m.makePoints < 2 || s.phase === 'over') return null;
-  const w = why(s, s.score[m.makeSide === 'home' ? 'away' : 'home'] - (s.score[m.makeSide] - m.makePoints), m.makePoints, s.clock.game <= 0);
+  const left = s.clock.game + (s.clock.running ? (s.tick - m.makeTick) * TICK_S : 0);
+  const w = why(s, left, s.score[m.makeSide === 'home' ? 'away' : 'home'] - (s.score[m.makeSide] - m.makePoints), m.makePoints, m.makeHorn);
   return w && { by: m.makeSide, why: w, a: 1, s: since, near: true };
 }
 

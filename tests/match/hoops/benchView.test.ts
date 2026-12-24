@@ -3,10 +3,10 @@
 // he left, a seek lands on the same bench, and nobody waiting at the table is drawn on top
 // of anyone else. Then the picture of tired legs and of the lane at a free throw.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { TICK_S } from '../../../src/match/core/engine';
+import { Runner, TICK_S } from '../../../src/match/core/engine';
 import { applyHoops } from '../../../src/match/hoops/knobs';
 import { labSides } from '../../../src/match/hoops/sheets';
-import { HoopsSim } from '../../../src/match/hoops/sim';
+import { HoopsSim, hoopsFactory } from '../../../src/match/hoops/sim';
 import type { HoopsEvent, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { ANIM, freeThrow, onLane, readMoments } from '../../../src/match/hoops/view/anim';
 import { BENCH, seatAt } from '../../../src/match/hoops/view/bench';
@@ -114,6 +114,32 @@ describe('the bench', () => {
 
   it('a seek lands on the same bench as playing there', () => {
     for (const tick of [300, 3000, 7000, 11_000]) expect(order(jumpTo(8, tick)), `${tick}`).toBe(seats.get(tick));
+  });
+
+  it('pressing play after a seek or a step leaves them where they were', () => {
+    for (const step of [false, true]) {
+      const t = labSides('red', 'blue');
+      const r = new Runner<HoopsSnapshot>(hoopsFactory(t.home, t.away), 8);
+      const stage = new Stage(r.cur);
+      const draw = (dt: number, jumped: boolean): void => {
+        readMoments(r.history, r.cur.tick, stage.moments, r.cur.men);
+        stage.update(r.prev, r.cur, r.playing ? r.alpha : 1, dt, jumped, r.history);
+      };
+      r.seek(7000);
+      if (step) r.step();
+      draw(0, true);
+      const was = stage.bench.seats.map((q) => ({ ...q }));
+      expect(was.every((q) => q.doing === 'sat')).toBe(true);
+      r.play();
+      for (let k = 0; k < 20; k++) {
+        r.update(16);
+        draw(0.016, false);
+        stage.bench.seats.forEach((q, i) => {
+          expect(q.man).toBe(was[i]!.man);
+          expect(Math.hypot(q.x - was[i]!.x, q.ground - was[i]!.ground), `man ${q.man}, frame ${k}`).toBeLessThan(6);
+        });
+      }
+    }
   });
 
   it('a man who has fouled out goes to a seat and stays in it while the rest get up', () => {

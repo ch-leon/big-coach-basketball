@@ -93,6 +93,8 @@ export interface Moments {
   /** What the sim says of it: a dunk or not (undefined: it doesn't), and the finish of a lob. */
   makeDunk: boolean | undefined;
   makeOop: boolean;
+  /** The clock had run out by the time it was down: the quarter ended on it. */
+  makeHorn: boolean;
   /** The dunk the last shot at the rim is, if it is one (view/show/styles.ts). */
   style: DunkStyle;
   /** The last pass, if it was a lob: when it was thrown, and to whom. */
@@ -114,7 +116,7 @@ export interface Moments {
 }
 
 export function emptyMoments(): Moments {
-  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1, blockTick: -Infinity, blockPlayer: -1, blockOn: -1, blockRim: false, blockOop: false };
+  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, makeHorn: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1, blockTick: -Infinity, blockPlayer: -1, blockOn: -1, blockRim: false, blockOop: false };
 }
 
 /** How far back the moments look, ticks. */
@@ -125,17 +127,19 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
   out.makeTick = out.missTick = out.stealTick = out.reboundTick = out.blockTick = -Infinity;
   out.makePlayer = out.makeAssist = out.stealPlayer = out.reboundPlayer = out.blockPlayer = out.blockOn = -1;
   out.makePoints = 0;
-  out.makeRim = out.makeFast = out.makeOop = out.blockRim = out.blockOop = false;
+  out.makeRim = out.makeFast = out.makeOop = out.makeHorn = out.blockRim = out.blockOop = false;
   out.makeDunk = undefined;
   out.lobTick = -Infinity;
   out.lobTo = -1;
   let need = 7;
   let shot = false;
   let pass = false;
+  let horn = NaN;
   for (let k = history.length - 1; k >= 0 && need > 0; k--) {
     const e = history[k]!;
     if (e.tick > upTo) continue;
     if (e.tick < upTo - LOOK_BACK) break;
+    if (e.kind === 'quarter-end') horn = e.tick;
     if (e.kind === 'make' && out.makeTick === -Infinity) {
       out.makeTick = e.tick;
       out.makePlayer = e.player ?? -1;
@@ -146,6 +150,7 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
       out.makeFast = e.fast === true;
       out.makeDunk = e.dunk;
       out.makeOop = e.oop === true;
+      out.makeHorn = e.tick === horn;
       need--;
     } else if (e.kind === 'miss' && out.missTick === -Infinity) {
       out.missTick = e.tick;
