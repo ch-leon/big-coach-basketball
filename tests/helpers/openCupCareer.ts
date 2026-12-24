@@ -1,7 +1,6 @@
 import { afterEach, beforeAll, beforeEach, vi } from 'vitest';
-import { activePack, preparePack, selectPack } from '../../src/content';
+import { activePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, setActiveSlot } from '../../src/core/save';
 import { getState, createNewGame, setState, type GameState } from '../../src/core/state';
@@ -18,9 +17,9 @@ export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const cup = (state = getState()) => state.competitions!.instances.find(isOpenCupInstance)!;
 export let bytes: Map<string, string>;
 export function installCupTestHooks() {
-  beforeAll(async () => { await preparePack('uk'); });
+  beforeAll(async () => { });
   beforeEach(() => {
-    bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); selectPack('au'); setCareerNamespace(DEV_TEST_PREFIX);
+    bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(DEV_TEST_PREFIX);
     bytes = new Map(); const storage = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
     setActiveSlot(1); __unlockSaves(); __setStorage(storage); vi.stubGlobal('localStorage', storage);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -28,9 +27,9 @@ export function installCupTestHooks() {
   afterEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(null); __setStorage(null); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 }
 
-export function setup(pack: 'au' | 'uk' = 'au', enterOpenCup?: boolean, seed = 575): GameState {
-  createNewGame('Cup career', seed, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
-  return setupStructuralDivisionCareer(pack === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE, seed, undefined,
+export function setup(pack: 'au' = 'au', enterOpenCup?: boolean, seed = 575): GameState {
+  createNewGame('Cup career', seed);
+  return setupStructuralDivisionCareer(AU_CAREER_PROFILE, seed, undefined,
     enterOpenCup === undefined ? {} : { enterOpenCup });
 }
 export function fixtureHooks(playerWins = true): void {
@@ -42,7 +41,6 @@ export function fixtureHooks(playerWins = true): void {
   }, { trials: true });
 }
 export function firstTieSeed(): number {
-  selectPack('au');
   for (let seed = 1; seed < 128; seed++) {
     const candidate = structuralOpenCup(AU_CAREER_PROFILE, activePack(), seed, ['player', ...AU_CAREER_PROFILE.clubs.map(c => c.id)], 'player')!;
     if (candidate.fixtures.some(f => f.homeId === 'player' || f.awayId === 'player')) return seed;

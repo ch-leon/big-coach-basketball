@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
-import { activePack, selectPack } from '../../src/content';
+import { activePack } from '../../src/content';
 import { __setStorage, deleteSlot, exportOriginalSave, exportRecoverySaves, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { createNewGame, getState, setState, SAVE_VERSION } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
@@ -20,7 +20,7 @@ function storage() {
 const options = { clubName: 'Expansion', seed: 574, coachName: 'Coach', groundName: 'The Park',
   home: { town: 'Leeds', country: 'GB' }, colors: ['#123456', '#abcdef'] as [string,string] };
 
-afterEach(() => { __setStorage(null); selectPack('au'); vi.unstubAllGlobals(); });
+afterEach(() => { __setStorage(null); vi.unstubAllGlobals(); });
 
 it('defaults to the Australian world even with an old geographic option', async () => {
   const candidate = await prepareLeagueCareer(options);
@@ -110,7 +110,7 @@ it('publishes only after a confirmed historical replacement retains the old save
   const classic = createNewGame('Before', 24);
   expect(writeSlot(1,classic)).toBe(true);
   const revision = getSlotMeta(1)!.revision;
-  const original = readFileSync(new URL('../fixtures/saves/league-career/v32-au-active.json', import.meta.url), 'utf8');
+  const original = readFileSync(new URL('../fixtures/saves/league-career/active.json', import.meta.url), 'utf8');
   bytes.set(slotKey(1),original);
   bytes.set(liveMatchKey(1),'parked');
   const seen = vi.fn();

@@ -10,6 +10,7 @@ import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { registerEconomySystem, gateReceipts, homeGate } from '../../src/systems/economy';
 import { registerUnlockSystem } from '../../src/systems/unlocks';
 import { weekSnapshot, weekSummary } from '../../src/ui/weekSummary';
+import { EMPTY_MATCH } from '../helpers/result';
 
 beforeEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); });
 
@@ -75,7 +76,7 @@ it('holds a live trial until its result lands and can reload/replay between tria
   expect(weekHeld()).toBe(true);
   expect(getState().preseason).toBe(1);
   expect(started?.fixture.round).toBe(-1);
-  const result = { homeScore: 12, awayScore: 4, events: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [], injuries: [] } as const;
+  const result = { homeScore: 12, awayScore: 4, events: [], ...EMPTY_MATCH, injuries: [] } as const;
   bus.emit('match:finished', { fixture: started!.fixture, result: JSON.parse(JSON.stringify(result)) });
   expect(weekHeld()).toBe(false);
   expect(getState().preseason).toBe(2);

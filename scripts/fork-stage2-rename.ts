@@ -1,5 +1,5 @@
 // scripts/fork-stage2-rename.ts — the Stage 2 stat renames (docs/plans/2026-12-basketball-stage-2-map.md):
-// Kicking to Shooting and Footy IQ to Hoops IQ, over a directory or over a patch from nrl-sim.
+// Kicking to Shooting and Hoops IQ to Hoops IQ, over a directory or over a patch from nrl-sim.
 //
 //   npx vite-node scripts/fork-stage2-rename.ts <dir>                      print what would change
 //   npx vite-node scripts/fork-stage2-rename.ts <dir> --write              change it

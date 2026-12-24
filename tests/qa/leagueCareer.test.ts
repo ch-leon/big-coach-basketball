@@ -9,7 +9,7 @@ import { careerPath } from '../../src/systems/careerPath';
 import { withoutMiniMissions } from '../helpers/clubLoop';
 
 describe('production League career QA', () => {
-  it.each(['au', 'uk'] as const)('%s plays and reloads real years one and two before entering year three', async pack => {
+  it.each(['au'] as const)('%s plays and reloads real years one and two before entering year three', async pack => {
     const result = await runLeagueCareerQA({ pack, seed: 573, seasons: 2 });
     expect(result.problems).toEqual([]);
     expect(result.namespace).toBeNull();

@@ -16,7 +16,7 @@ describe('Lineup bench tiles (#600)', () => {
     const benched = s.lineup.bench.map((id) => s.squad.find((p) => p.id === id)!);
     expect(benched.length).toBeGreaterThan(0);
     // An average of four stats that is not whole, and not exact in floating point: 46.65000000000002.
-    Object.assign(benched[0]!.stats, { speed: 46.6, strength: 46.6, stamina: 46.7, handling: 46.7, kicking: 46.7, footyIQ: 46.7 });
+    Object.assign(benched[0]!.stats, { speed: 46.6, strength: 46.6, stamina: 46.7, handling: 46.7, shooting: 46.7, hoopsIQ: 46.7 });
     expect(Number.isInteger(overallRating(benched[0]!))).toBe(false);
     openLineupScreen();
     const body = document.body as unknown as StubNode;

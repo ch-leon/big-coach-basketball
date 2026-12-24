@@ -41,7 +41,7 @@ function marked(planning = true): GameState {
 beforeEach(() => { isolateMiniatureLeagueProgression(); bus.clear(); commitUndo(); });
 afterEach(() => vi.restoreAllMocks());
 describe('League management action clock', () => {
-  it.each(['au','uk'] as const)('uses authored duration for %s final-slot payout and zero expired obligation', pack => {
+  it.each(['au'] as const)('uses authored duration for %s final-slot payout and zero expired obligation', pack => {
     const s = marked(false); s.pack = pack;
     const clock = careerActionClock(s);
     expect(clock).toMatchObject({season:1,week:25,duration:25,remaining:1});
@@ -138,7 +138,7 @@ describe('League management action clock', () => {
   });
   it('rejects a pending sale quote after acceptance even at the same effective date', () => {
     const s=marked();const p=s.squad[0]!;
-    p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,footyIQ:85};
+    p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,hoopsIQ:85};
     p.deal!.renewal={salary:2000,startSeason:2,endSeason:2};
     s.league.clubs.forEach(c=>{if(c.squad)c.cash=1_000_000;});
     const q=quotePlayerSale(s,p.id);expect(q.ok).toBe(true);if(!q.ok)return;

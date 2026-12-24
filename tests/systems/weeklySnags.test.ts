@@ -2,7 +2,7 @@
 // read model, the supporters' share, milestones marked with their gift once in the
 // payout, the Razzle coach's milestone check, and Card Week careers untouched.
 import { describe, expect, it } from 'vitest';
-import { createNewGame, newCardWeek, type GameState, type PlacedFacility } from '../../src/core/state';
+import { createNewGame, type GameState, type PlacedFacility } from '../../src/core/state';
 import { clubLoopOn, milestonesDue, payClubLoopSlot, settleMilestones, supporterSnags, weeklyClubIncome } from '../../src/systems/clubLoop';
 import { attackCoachRefusal, razzleCoachOpen } from '../../src/systems/staff';
 import { supporterCount } from '../../src/systems/supporters';
@@ -100,21 +100,7 @@ describe('the Razzle coach', () => {
     expect(attackCoachRefusal(s, 'razzle')).toBe("1,800 supporters: he'll take the job once the week settles");
     expect(attackCoachRefusal({ ...s, reputation: repFor(1740) }, 'razzle')).toBe('Needs 1,800 supporters. You have 1,740.');
   });
-
-  it('a Card Week career keeps the count check', () => {
-    const card = league({ cardWeek: newCardWeek(9), reputation: repFor(1800) });
-    expect(clubLoopOn(card)).toBe(false);
-    expect(razzleCoachOpen(card)).toBe(true);
-    expect(razzleCoachOpen({ ...card, reputation: repFor(1740) })).toBe(false);
-  });
 });
 
 describe('Card Week careers', () => {
-  it('earn no Snags and mark no milestones', () => {
-    const card = league({ cardWeek: newCardWeek(9), reputation: repFor(3000) });
-    expect(payClubLoopSlot(card, slot(5))).toBe(card);
-    expect(settleMilestones(card)).toBe(card);
-    expect(card.clubLoop.snags).toBe(0);
-    expect(card.clubLoop.supporters.reached).toEqual([]);
-  });
 });

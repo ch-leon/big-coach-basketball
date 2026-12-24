@@ -150,7 +150,7 @@ describe('modifier payloads (checker P1)', () => {
   });
   const effects: ImmediateEffect[] = [
     { kind: 'money', amount: -50 }, { kind: 'reputation', amount: -1 }, { kind: 'squadMorale', amount: 2 },
-    { kind: 'playerMorale', amount: -1 }, { kind: 'playerWage', pct: -1 }, { kind: 'playerTrait', trait: 'finisher' },
+    { kind: 'playerMorale', amount: -1 }, { kind: 'playerWage', pct: -1 }, { kind: 'playerTrait', trait: 'marksman' },
     { kind: 'signSubject' }, { kind: 'suspend', weeks: [0, 2], source: 'trip' },
     { kind: 'suspend', weeks: 2, source: 'judiciary' }, { kind: 'boardPatience', amount: -1 },
     { kind: 'flag', id: 'remembered-choice' }, { kind: 'closeGates' },

@@ -29,6 +29,7 @@ import { awayPlayerIds } from '../../src/systems/playerAvailability';
 import { quotePlayerSale } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 // startLeagueCareer writes the player's own slot (no developer namespace), as clubLoopPayout.test.ts does.
@@ -72,8 +73,7 @@ function playWeek(homeScore = 24, awayScore = 0): Events['match:started'] | unde
   const off = bus.on('match:started', m => { match = m; });
   advanceWeek();
   off();
-  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [],
-    weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [], ...EMPTY_MATCH } });
   expect(failedIntervalProblem()).toBeNull();
   expect(weekHeld()).toBe(false);
   expect(count()).toBe(before + 1);
@@ -178,8 +178,7 @@ describe('Open the New Roundabout, end to end', () => {
     off();
     expect(weekHeld()).toBe(true);
     expect(confirmMission(preview.preview)).toMatchObject({ ok: false, reason: 'held' });
-    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(missions().out).toBeNull();
   });
 
@@ -294,8 +293,7 @@ describe('nothing is paid twice', () => {
     const off = bus.on('match:started', m => { match = m; });
     advanceWeek();
     off();
-    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(pendingLeagueSaveProblem()).not.toBeNull();
     // The slot still has him away, with nothing paid.
     expect(bytes.get(key)).toBe(before);
@@ -333,8 +331,7 @@ describe('nothing is paid twice', () => {
     const off = bus.on('match:started', m => { match = m; });
     advanceWeek();
     off();
-    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(failedIntervalProblem()).not.toBeNull();
     expect(missions().out).not.toBeNull();
     expect(missions().log).toEqual([]);

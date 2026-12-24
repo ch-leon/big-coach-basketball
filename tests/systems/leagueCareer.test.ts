@@ -237,7 +237,7 @@ describe('pure League season close', () => {
         forged.history[0]!.review!.money!.in = 0;
       }
       expect(validateLeagueHistory(forged)).toContain('league career title prize');
-      expect(validateInput(forged as unknown as Record<string, unknown>, forged.version)).toContain('league career title prize');
+      expect(validateInput(forged as unknown as Record<string, unknown>)).toContain('league career title prize');
     }
   });
 
@@ -257,7 +257,7 @@ describe('pure League season close', () => {
   it('refuses to return a close that fails validation', () => {
     const s = closingState();
     const original = JSON.stringify(s);
-    expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+    expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
     vi.spyOn(leagueSelection, 'leagueAccessFromClose').mockReturnValue([]);
     expect(closeLeagueSeason(s) === s).toBe(true);
     expect(JSON.stringify(s)).toBe(original);
@@ -443,7 +443,7 @@ describe('League interval gate', () => {
       schedule.instances.push(trial);
       s.competitions = schedule;
       s.league.ladder = competitionLadder(schedule.instances[0]!);
-      expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+      expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
       setState(s);
       expect(saveIfChanged(getState())).toBe(true);
       const key = DEV_TEST_PREFIX + slotKey(1);

@@ -34,7 +34,7 @@ const saved = (): GameState => JSON.parse(bytes.get(slotKey(1))!) as GameState;
 const missions = () => getState().clubLoop.missions;
 const lastReceipt = () => missions().log[missions().log.length - 1]!;
 const tellOffers = (s: GameState = getState()) => s.clubLoop.missions.offers.filter(o => o.missionId === 'showAndTell');
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const CANTEEN: PlacedFacility = { id: 'tell-canteen', defId: 'canteen', level: 1, x: 0, y: 14 };
 
 /** `s` with or without a Canteen, and these Snags. */

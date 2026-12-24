@@ -235,7 +235,7 @@ describe('a rival later signing needs both cap room and cash', () => {
       position,
       injuredWeeks: 0,
       wage: 100,
-      stats: { speed: 40, strength: 40, stamina: 40, handling: 40, kicking: 40, footyIQ: 40 },
+      stats: { speed: 40, strength: 40, stamina: 40, handling: 40, shooting: 40, hoopsIQ: 40 },
       deal: { salary: 1_000, startSeason: 1, endSeason: 1 },
     })));
     const pool = Array.from({ length: 8 }, (_, i) => ({ ...target, id: `fa${i}`, name: `Fa ${i}` }));

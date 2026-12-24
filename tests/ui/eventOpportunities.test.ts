@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { preparePack } from '../../src/content';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { migrateState } from '../../src/core/save';
 import type { CompetitionInstance } from '../../src/data/competition';
@@ -18,7 +17,7 @@ import { asCurrent } from '../helpers/clubLoop';
 import { StubNode, stubDocument } from './stubDom';
 
 function state(): GameState {
-  return asCurrent(JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-5.json', import.meta.url), 'utf8')));
+  return asCurrent(JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/week-5.json', import.meta.url), 'utf8')));
 }
 const body = () => document.body as unknown as StubNode;
 beforeEach(() => { stubDocument(); loadState(state()); });
@@ -97,7 +96,7 @@ it('the grounds show no Events card; SEASON\'s dot names the entries open (#1378
 // Legacy cup snapshots have no entry receipt; migration deliberately leaves instanceId null.
 function migratedCup(status: 'scheduled' | 'active' | 'completed'): GameState {
   const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(
-    `../fixtures/saves/league-career/v32-${name}.json`, import.meta.url), 'utf8'));
+    `../fixtures/saves/league-career/${name}.json`, import.meta.url), 'utf8'));
   const source = fixture(status === 'scheduled' ? 'au-week-7' : 'au-week-19');
   const definition = fixture('dev-open-cup').competitions!.instances.find(isOpenCupInstance)!.definition;
   let cup = drawOpenCup({ definition, season: source.season, seed: 2, currentSlot: 1,
@@ -146,9 +145,8 @@ it.each(['scheduled', 'active', 'completed'] as const)(
   });
 
 it('ignores a prior-season active Cup when this season’s migrated Cup is declined', async () => {
-  await preparePack('au');
   const source = JSON.parse(readFileSync(new URL(
-    '../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8'));
+    '../fixtures/saves/league-career/next-season-choice.json', import.meta.url), 'utf8'));
   const migrated = migrateState(source);
   if (!migrated.ok) throw Error(migrated.message);
   const preview = previewLeagueEntry(migrated.state, migrated.state.competitions!.world!.profile.startingDivisionId);
@@ -180,7 +178,7 @@ it('ignores a prior-season active Cup when this season’s migrated Cup is decli
 it('still opens ordinary Cup registration only in Week 6 and keeps a confirmed entry visible', () => {
   for (const week of [5, 6, 7]) {
     const source = JSON.parse(readFileSync(new URL(
-      `../fixtures/saves/${week === 5 ? 'v34-challenges/v34-au-week-5' : `league-career/v32-au-week-${week}`}.json`, import.meta.url), 'utf8'));
+      `../fixtures/saves/${week === 5 ? 'league-career/week-5' : `league-career/week-${week}`}.json`, import.meta.url), 'utf8'));
     const migrated = migrateState(source);
     if (!migrated.ok) throw Error(migrated.message);
     const preview = previewOpenCupEntry(migrated.state);

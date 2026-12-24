@@ -9,7 +9,7 @@ import { cloth, ink } from '../../src/labs/art/chibi/ink';
 describe('four-player art lab (#1400)', () => {
   it('compares the reference cast with the released standing carry, including position and kit', () => {
     expect(CARRIERS.map(p => [p.id, p.position])).toEqual([
-      ['demo-792', 'halfback'], ['demo-978', 'prop'], ['demo-132', 'winger'], ['demo-38', 'hooker'],
+      ['demo-792', 'SG'], ['demo-978', 'C'], ['demo-132', 'SG'], ['demo-38', 'PG'],
     ]);
     const kit = buildKit(0x263f73, 0xe43146, 'v');
     for (const player of CARRIERS) {

@@ -17,8 +17,8 @@ const log: MatchEvent[] = [
 describe('foldEvents', () => {
   it('matches a hand-built log', () => {
     const sheet = { clubId: 'player', roster: [
-      { id: 'a', name: 'Ann', position: 'prop' as const },
-      { id: 'b', name: 'Bob', position: 'centre' as const },
+      { id: 'a', name: 'Ann', position: 'C' as const },
+      { id: 'b', name: 'Bob', position: 'SF' as const },
     ] };
     const m = foldEvents(log, sheet);
     expect(m.get('a')).toEqual({ games: 0, tries: 2, tackles: 0, lineBreaks: 1 });
@@ -67,7 +67,7 @@ describe('applyMatchStats / tenure', () => {
 });
 
 it('uses only the frozen side for legacy identity, and never substitutes a name for an explicit ID', () => {
-  const player = { id: 'p', name: 'Alex', position: 'prop' as const };
+  const player = { id: 'p', name: 'Alex', position: 'C' as const };
   const own = { clubId: 'player', roster: [player], bench: [{ ...player, id: 'bench' }] };
   // Even identical IDs and names on the two sides belong to separate players.
   const rival = { clubId: 'rival', roster: [player] };

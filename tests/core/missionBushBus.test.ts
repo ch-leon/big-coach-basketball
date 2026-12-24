@@ -24,6 +24,7 @@ import { discoveredFreeAgents, missionFinds } from '../../src/systems/playerCare
 import { applyRefresh, previewRefresh } from '../../src/systems/recruitRefresh';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -65,8 +66,7 @@ function playWeek(): Events['match:started'] | undefined {
   const off = bus.on('match:started', m => { match = m; });
   advanceWeek();
   off();
-  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-    weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
   expect(failedIntervalProblem()).toBeNull();
   expect(weekHeld()).toBe(false);
   return match;
@@ -309,7 +309,7 @@ describe('pinned until the next yearly list', () => {
     club(1, 16);
     offerBus();
     const goer = ace();
-    expect(missionNow.send('bushBus', goer.id, 'hooker').ok).toBe(true);
+    expect(missionNow.send('bushBus', goer.id, 'PG').ok).toBe(true);
     playWeek(); playWeek();
     const recruit = recruitOf();
     // Nobody signs him: he stays on the list, off the shortlist, all season, and a
@@ -338,7 +338,7 @@ describe('pinned until the next yearly list', () => {
     expect(s.clubLoop.missions.log).toHaveLength(1);
     const still = s.freeAgents.some(p => p.id === recruit.id);
     expect(discoveredFreeAgents(s).some(p => p.id === recruit.id)).toBe(still && s.playerPopulation.shortlistIds.includes(recruit.id));
-    expect(validateInput(s as never, s.version)).toBeNull();
+    expect(validateInput(s as never)).toBeNull();
   }, 30_000);
 });
 
@@ -359,8 +359,7 @@ describe('a failed save at the return', () => {
     const off = bus.on('match:started', m => { match = m; });
     advanceWeek();
     off();
-    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(pendingLeagueSaveProblem()).not.toBeNull();
     // The slot still has him away, and no recruit.
     expect(bytes.get(key)).toBe(before);

@@ -411,7 +411,7 @@ describe('the coach’s lineup is the side that runs out (#69)', () => {
     advanceWeek();
     const mine = playerSheet(c);
     expect(mine.roster![0]!.id).not.toBe(fbId);
-    expect(mine.roster![0]!.position).toBe('fullback');
+    expect(mine.roster![0]!.position).toBe('PG');
     expect(mine.roster!.map((r) => r.id)).not.toContain(fbId);
     const fb = getState().squad.find((p) => p.id === fbId)!;
     expect(c.toasts.some((t) => t === `Lineup: ${mine.roster![0]!.name} fills in at fullback for the injured ${fb.name}.`)).toBe(true);
@@ -426,7 +426,7 @@ describe('the coach’s lineup is the side that runs out (#69)', () => {
     const c = collectSheets();
     advanceWeek();
     const mine = playerSheet(c);
-    expect(mine.roster![6]!.position).toBe('hooker');
+    expect(mine.roster![6]!.position).toBe('PG');
     expect(getState().lineup.starters[6]).toBe(mine.roster![6]!.id);
     expect(getState().lineup.starters).not.toContain(hkId);
     expect(getState().lineup.bench).not.toContain(mine.roster![6]!.id);
@@ -470,7 +470,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     const theirs = teamSheetFromSquad(squad, 'rival-x', 'X', ['#000', '#fff'], resolveLineup(autoPick(squad), squad));
     const scaled = (mult: number): TeamSheet => {
       const scale = (n: number): number => Math.round(Math.min(100, Math.max(1, n * mult)));
-      return { ...theirs, attack: scale(theirs.attack), defense: scale(theirs.defense), kicking: scale(theirs.kicking), fitness: scale(theirs.fitness) };
+      return { ...theirs, attack: scale(theirs.attack), defense: scale(theirs.defense), shooting: scale(theirs.shooting), fitness: scale(theirs.fitness) };
     };
     const length = { halves: 2 as const, halfMinutes: 3 };
     for (const seed of [1, 2, 3]) {
@@ -496,7 +496,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
       const played = edgeSheets(...spread, k.live.difficultyEdge);
       const before = men(pick(k, spread, 'rival'));
       men(pick(k, played, 'rival')).forEach((e, i) => {
-        for (const stat of ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'] as const) {
+        for (const stat of ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'] as const) {
           expect(Math.sign(e.stats![stat] - before[i]!.stats![stat])).toBe(d === 'hard' ? 1 : -1);
         }
       });

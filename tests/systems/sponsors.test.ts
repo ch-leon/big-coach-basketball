@@ -17,8 +17,8 @@ function career(signed: SponsorId[], facilities: PlacedFacility[]): GameState {
 
 describe('the list', () => {
   it('has the spec\'s eight ids, in order, saved so they never change', () => {
-    expect(SPONSOR_IDS).toEqual(['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'shedsFm',
-      'crackinBacks', 'studsAndDuds', 'boltsAndAll', 'bigRegs']);
+    expect(SPONSOR_IDS).toEqual(['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'shedsFm',
+      'crackinBacks', 'dunksAndDuds', 'boltsAndAll', 'bigRegs']);
     expect(Object.keys(SPONSORS)).toEqual([...SPONSOR_IDS]);
     for (const id of SPONSOR_IDS) expect(SPONSORS[id].id).toBe(id);
   });
@@ -79,7 +79,7 @@ describe('the quests', () => {
   it('has three, each for the sponsor that wants it, with the spec\'s targets', () => {
     expect([...SPONSOR_QUEST_IDS]).toEqual(['winDerby', 'outreachDays', 'physioCentre']);
     expect(SPONSOR_QUEST_IDS.map(q => [SPONSOR_QUESTS[q].sponsor, SPONSOR_QUESTS[q].target]))
-      .toEqual([['dummyHalfPizza', 3], ['shedsFm', 3], ['crackinBacks', 1]]);
+      .toEqual([['noLookPizza', 3], ['shedsFm', 3], ['crackinBacks', 1]]);
   });
 
   it('is named by exactly the sponsors that unlock by quest', () => {
@@ -112,7 +112,7 @@ describe('sponsorSigned', () => {
 });
 
 describe('sponsorPerkOn', () => {
-  const five: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'shedsFm', 'crackinBacks'];
+  const five: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'shedsFm', 'crackinBacks'];
 
   it('with five signed and a level-1 board, is true for the first three signed and false for the other two', () => {
     const s = career(five, [board(1)]);

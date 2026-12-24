@@ -36,7 +36,7 @@ export async function opening(seed = 141) {
   if (!move.ok) throw Error(move.message);
   setState(move.state);
   const star = rivalStars(getState()).find(r => r.player.id === hunterId())!;
-  expect([star.fee,effectiveRating(star.player,'prop'),effectiveRating(mick(),'prop')]).toEqual([15200,38,42]);
+  expect([star.fee,effectiveRating(star.player,'C'),effectiveRating(mick(),'C')]).toEqual([15200,38,42]);
   return getState();
 }
 
@@ -63,7 +63,7 @@ export function accept(option = 0) {
 export function active(s = getState()) {
   return miniMissionView(s,s.miniMissions.active!);
 }
-export function start(id: string, slot: 'prop' | 'second-row') {
+export function start(id: string, slot: 'C' | 'PF') {
   commitLineup(placeAt(getState().lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf(slot)},id));
 }
 export function nextGame() {

@@ -61,7 +61,6 @@ it('checks the Card Week result even when Standard succeeds', () => {
 it.each([
   ['empty result list', (payload) => { payload.results = []; }, 'exactly one career'],
   ['extra result', (payload) => { payload.results.push(payload.results[0]!); }, 'exactly one career'],
-  ['wrong row mode', (payload) => { payload.results[0]!.cardWeek = true; }, 'Expected the Standard career'],
   ['wrong row seed', (payload) => { payload.results[0]!.seed = 15838; }, '7919'],
   ['partial season', (payload) => { payload.results[0]!.seasons[1]!.status = 'partial'; }, '2 partial'],
   ['dismissed career', (payload) => { payload.results[0]!.seasons[1]!.status = 'sacked'; }, '2 sacked'],

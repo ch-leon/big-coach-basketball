@@ -86,9 +86,9 @@ describe('training drill player art', () => {
 
   it('uses the legacy career ID and the natural position when the saved art key is absent', () => {
     const id = 'older-squad-player';
-    const prop = drillPlayerAppearance(id, { position: 'prop' });
-    const fullback = drillPlayerAppearance(id, { position: 'fullback' });
-    expect(prop).toEqual(appearanceFor(id, 'prop'));
+    const prop = drillPlayerAppearance(id, { position: 'C' });
+    const fullback = drillPlayerAppearance(id, { position: 'PG' });
+    expect(prop).toEqual(appearanceFor(id, 'C'));
     expect(prop.build).toBe('stocky');
     expect(fullback.build).toBe('lean');
     expect(drillPlayerAppearance(id)).toEqual(appearanceFor(id));

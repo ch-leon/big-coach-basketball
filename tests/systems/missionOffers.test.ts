@@ -137,10 +137,8 @@ describe('postMissionOffer', () => {
     expect(postMissionOffer(bus, 'bushBus', 'random')).toBe(bus);
   });
 
-  it('posts nothing in a Card Week career or a closed season', async () => {
+  it('posts nothing in a closed season', async () => {
     const w = await week5();
-    const cards = { ...at(w, 8), cardWeek: {} as NonNullable<GameState['cardWeek']> };
-    expect(postMissionOffer(cards, 'roundabout', 'random')).toBe(cards);
     const closed = at(w, 8);
     closed.competitions!.leagueCareer!.phase = 'next-season-choice';
     expect(postMissionOffer(closed, 'roundabout', 'random')).toBe(closed);
@@ -250,8 +248,6 @@ describe('the closing reminder', () => {
     expect(closingMissionOffers(short, 1)).toEqual([]);
     short.clubLoop.smarts = 16;
     expect(closingMissionOffers(short, 1)).toHaveLength(1);
-    const cards = { ...at(w, 9, { offers: [offer('roundabout', 6, 8)] }), cardWeek: {} as NonNullable<GameState['cardWeek']> };
-    expect(closingMissionOffers(cards, 1)).toEqual([]);
   });
 });
 

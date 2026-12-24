@@ -6,7 +6,7 @@ import { FOOT, HEIGHT, WIDTH, appearanceFor, drawPrototypePlayer } from '../../.
 import { opaqueBounds } from '../../../src/art/match/players';
 
 const kit = kitFromColors(['#8e1c1c', '#f2c14e'], 'rival-reapers');
-const look = { ...appearanceFor('bench-test', 'prop'), number: 12 };
+const look = { ...appearanceFor('bench-test', 'C'), number: 12 };
 
 it('raises and circles the referee’s arm over the same feet when standing, jogging or running', () => {
   const ref = refereeLook();

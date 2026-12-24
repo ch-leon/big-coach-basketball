@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { preparePack, selectPack } from '../../src/content';
 import { validatePack } from '../../src/content/pack';
 import { AU_PACK } from '../../src/content/au';
 import { createNewGame, getState, SAVE_VERSION, type GameState } from '../../src/core/state';
@@ -12,15 +11,15 @@ import { cupDefinition, cupInstance } from '../fixtures/competition';
 
 let bytes: Map<string, string>;
 beforeEach(async () => {
-  await preparePack('uk'); selectPack('au'); setCareerNamespace(null); setActiveSlot(1); __unlockSaves();
+ setCareerNamespace(null); setActiveSlot(1); __unlockSaves();
   bytes = new Map();
   __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => { setCareerNamespace(null); __setStorage(null); vi.restoreAllMocks(); });
 
-function career(pack: 'au' | 'uk' = 'au', metadata = true): GameState {
-  createNewGame('Competition boundary', 570, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
+function career(pack: 'au' = 'au', metadata = true): GameState {
+  createNewGame('Competition boundary', 570);
   initLeague(getState());
   const s = getState();
   if (metadata) s.competitions = { schemaVersion: 1, instances: [cupInstance(s.league.clubs.slice(0, 4).map(c => c.id), pack)] };
@@ -72,7 +71,7 @@ describe('stable competition identities and snapshots', () => {
     expect(() => createCompetitionInstance(cupDefinition(), 0, 0, ['a', 'b'])).toThrow();
     expect(() => createCompetitionInstance(cupDefinition(), 1, 0, ['a', 'a'])).toThrow();
   });
-  it.each(['au', 'uk'] as const)('round-trips %s metadata without enabling a new gameplay path', pack => {
+  it.each(['au'] as const)('round-trips %s metadata without enabling a new gameplay path', pack => {
     const s = career(pack); const before = clone(s);
     save(s); expect(loadSlot()).toMatchObject({ status: 'ok', state: before });
     expect(importSave(exportSave(s))).toMatchObject({ ok: true, state: before });
@@ -239,7 +238,7 @@ describe('competition import invariants', () => {
     expect(migrateState(s)).toMatchObject({ ok: true, state: s });
   });
   it('validates metadata using the saved pack, not the active browser pack', () => {
-    const s = career('uk'); selectPack('au');
+    const s = career('uk');
     expect(validateCompetitions(s.competitions, { pack: 'uk', season: s.season, clubIds: s.league.clubs.map(c => c.id) })).toBeNull();
     expect(importSave(JSON.stringify(s)).ok).toBe(true);
   });
@@ -334,14 +333,14 @@ describe('terminal sporting consistency', () => {
 });
 
 describe('v24 compatibility, import safety and namespace isolation', () => {
-  it.each(['au', 'uk'] as const)('rejects %s v24 careers and does not rewrite them', pack => {
+  it.each(['au'] as const)('rejects %s v24 careers and does not rewrite them', pack => {
     const source = { ...career(pack, false), version: 24 }; const original = JSON.stringify(source);
     expect(MIGRATIONS.some(m => m.from === 23)).toBe(false);
     const result = importSave(original);
     expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/older version.*start a new career/i) });
     expect(JSON.stringify(source)).toBe(original);
   });
-  for (const namespace of [null, DEV_TEST_PREFIX]) it.each(['au', 'uk'] as const)(`backs up original %s v24 bytes in ${namespace ?? 'normal'} without changing the other namespace`, pack => {
+  for (const namespace of [null, DEV_TEST_PREFIX]) it.each(['au'] as const)(`backs up original %s v24 bytes in ${namespace ?? 'normal'} without changing the other namespace`, pack => {
     const original = JSON.stringify({ ...career(pack, false), version: 24 });
     const prefix = namespace ?? ''; const other = namespace === null ? DEV_TEST_PREFIX : '';
     bytes.set(prefix + slotKey(1), original); bytes.set(other + slotKey(1), 'other career');

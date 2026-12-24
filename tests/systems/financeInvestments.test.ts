@@ -31,7 +31,7 @@ describe('upfront staff appointments', () => {
       expect(hireStaff(role)).toBeNull();
     });
   }
-  for (const speciality of ['direct', 'width', 'kicking', 'razzle'] as const) {
+  for (const speciality of ['direct', 'width', 'shooting', 'razzle'] as const) {
     it(`${speciality} costs its published appointment fee with no difficulty scaling`, () => {
       setState({ reputation: 50, money: STAFF_APPOINTMENT_PRICES[speciality] });
       expect(hireAttackCoach(speciality)).not.toBeNull();

@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { preparePack } from '../../src/content';
 import { bus } from '../../src/core/events';
 import {
   __setStorage, __unlockSaves, importSave, installImportedSave, LAST_PRE_FINANCE_VERSION, loadSlot,
@@ -31,7 +30,7 @@ describe('save corpus inventory', () => {
     expect(classicFinanceCases).toHaveLength(2);
     expect(historical.filter(({ raw }) => raw.version > LAST_PRE_FINANCE_VERSION).map(({ file }) => file))
       .toEqual(classicFinanceCases.map(({ file }) => file));
-    expect(leagueCases.map(({ pack }) => pack)).toEqual(['au', 'uk']);
+    expect(leagueCases.map(({ pack }) => pack)).toEqual(['au']);
     for (const { rollover, parked } of leagueCases) {
       for (const name of [rollover, parked, `live-matches/${parked}`]) {
         expect(source(`league-career/${name}`).length, name).toBeGreaterThan(0);
@@ -75,7 +74,6 @@ describe('save slot compatibility', () => {
   });
 
   it.each(classicFinanceCases)('$file $journey', async ({ file, version, weeks, completedSeasons, finish }) => {
-    await preparePack('au');
     const original = source(file);
     const raw = JSON.parse(original) as GameState;
     expect(raw).toMatchObject({ version, pack: 'au', season: 1, week: 1 });

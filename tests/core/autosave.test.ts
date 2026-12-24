@@ -14,6 +14,7 @@ import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueE
 import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { playerMatchPending, registerPlayerMatchSystem } from '../../src/systems/matchday';
+import { EMPTY_MATCH } from '../helpers/result';
 
 // The careers these imports install are League ones: a Classic file is refused on import (#819).
 const leagueCareer = await leagueSlotState('Autosave');
@@ -294,7 +295,7 @@ describe('enableAutosave (QA finding 21)', () => {
   });
 
   it('keeps the original pre-migration bytes when both lifecycle events fire', () => {
-    const raw = readFileSync('tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
+    const raw = readFileSync('tests/fixtures/saves/league-career/week-19.json', 'utf8');
     store.set(slotKey(1), raw);
     const result = loadCareer(1);
     if (result.status !== 'ok') throw Error(result.status);
@@ -476,7 +477,7 @@ describe('export and import during a held week', () => {
   });
 
   function loadLeagueMatchWeek(): void {
-    const raw = readFileSync('tests/fixtures/saves/league-career/v32-au-week-6.json', 'utf8');
+    const raw = readFileSync('tests/fixtures/saves/league-career/week-6.json', 'utf8');
     const loaded = importSave(raw);
     if (!loaded.ok) throw new Error(loaded.message);
     loadState(loaded.state);
@@ -544,8 +545,8 @@ describe('export and import during a held week', () => {
       expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
 
       const result: Events['match:finished']['result'] = {
-        homeScore: 12, awayScore: 6, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
-        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+        homeScore: 12, awayScore: 6, events: [], injuries: [],
+        ...EMPTY_MATCH,
       };
       const outgoing = getState();
       bus.emit('match:finished', { fixture: watched.fixture, result });

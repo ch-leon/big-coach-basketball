@@ -4,10 +4,10 @@ import { migrateState } from '../../src/core/save';
 import * as entry from '../../src/systems/openCupEntry';
 import { validateCompetitions } from '../../src/data/competition';
 
-for (const region of ['au', 'uk'])
+for (const region of ['au'])
   it('freezes the ' + region + ' field from only the final choice and saved draw seed', () => {
     const source = JSON.parse(
-      readFileSync(new URL('../fixtures/saves/league-career/v32-' + region + '-week-6.json', import.meta.url), 'utf8')
+      readFileSync(new URL('../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8')
     );
     const migrated = migrateState(source);
     if (!migrated.ok) throw Error(migrated.message);

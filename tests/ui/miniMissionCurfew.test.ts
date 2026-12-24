@@ -128,7 +128,7 @@ it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s wh
   const s = getState();
   const reserve = entry === 'reserve';
   const vacancy = reserve ? 4 : 8;
-  const position = reserve ? 'five-eighth' : 'second-row';
+  const position = reserve ? 'PG' : 'PF';
   const cover = [...s.freeAgents].sort((a,b) => (reserve ? -1 : 1) * (effectiveRating(a,position) - effectiveRating(b,position)))
     .find(p => signPlayer(s,p.id).ok)!;
   const injured = s.lineup.starters[vacancy];

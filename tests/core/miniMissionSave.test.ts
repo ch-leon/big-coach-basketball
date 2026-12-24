@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportRecoverySaves, exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, getState, loadState, newCardWeek, resetForNewSeason, SAVE_VERSION, setState, type GameState, type Player } from '../../src/core/state';
+import { createNewGame, getState, loadState, resetForNewSeason, SAVE_VERSION, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { MINI_MISSIONS, miniMissionRunKey, miniMissionTickKey, type MiniMissionLogEntry, type MiniMissionTerms, type MiniMissionsState } from '../../src/data/miniMissions';
@@ -47,7 +47,7 @@ async function career(): Promise<GameState> {
     for (let i = 0; i < 9; i++) playSlot();
     sample = clone(getState());
     sample.eventDeck.pending = [];
-    for (const p of sample.squad.filter(p => p.position === 'prop' || p.position === 'second-row')) p.name = 'Ezra Goalby';
+    for (const p of sample.squad.filter(p => p.position === 'C' || p.position === 'PF')) p.name = 'Ezra Goalby';
     expect(games(sample).map(f => f.slot)).toEqual([5, 6, 8, 9]);
     expect(migrateState(sample)).toMatchObject({ ok: true });
   }
@@ -74,7 +74,7 @@ function lesson(s: GameState, week: number): MiniMissionTerms {
   const eventId = `veteranMentor-s${s.season}w${week}`;
   return { ruleVersion: 1, kind: 'veteranMentor', clubId: s.clubId, season: s.season, eventId,
     runKey: miniMissionRunKey(s.season, s.clubId, eventId), cost: 3000, people: [person(teacher),person(pupil)],
-    skill:'finisher', teacherLevel:2 };
+    skill:'marksman', teacherLevel:2 };
 }
 
 function invite(s: GameState, t = terms(s)): GameState {
@@ -135,7 +135,7 @@ function clinic(s: GameState): GameState {
   const eventId = 'councilClinics-s1w5';
   const runKey = JSON.stringify([s.season, s.clubId, eventId]);
   const t: MiniMissionTerms = { ruleVersion: 1, kind: 'councilClinics', clubId: s.clubId, season: s.season,
-    eventId, runKey, cost: 0, people: [person(s.squad[0]!), person(s.squad[1]!)], position: 'prop',
+    eventId, runKey, cost: 0, people: [person(s.squad[0]!), person(s.squad[1]!)], position: 'C',
     prospects: [{ id: 'junior-1', name: 'Toby' }, { id: 'junior-2', name: 'Harvey' }] };
   const log = [7, 8].map(slot => ({ slot, key: JSON.stringify([runKey, s.season, slot]), proof: 'clinic' as const, reason: 'Visited' }));
   s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: 5,
@@ -159,7 +159,7 @@ function rekey(s: GameState, eventId: string) {
 }
 
 function leagueFixture(name: 'week-19' | 'next-season-choice') {
-  const raw = JSON.parse(readFileSync(new URL(`../fixtures/saves/league-career/v32-au-${name}.json`, import.meta.url), 'utf8'));
+  const raw = JSON.parse(readFileSync(new URL(`../fixtures/saves/league-career/${name}.json`, import.meta.url), 'utf8'));
   const migrated = migrateState(raw);
   if (!migrated.ok) throw Error(migrated.message);
   return migrated.state;
@@ -232,7 +232,7 @@ describe('mini mission save boundary (#1353)', () => {
     roundTrip(next.state);
     const forged = clone(next.state);
     rekey(forged, 'veteranMentor-s1w10');
-    expect(validateInput({ ...forged }, SAVE_VERSION)).toMatch(/mini missions/);
+    expect(validateInput({ ...forged })).toMatch(/mini missions/);
 
     loadState(next.state);
     registerAllSystems();
@@ -247,7 +247,6 @@ describe('mini mission save boundary (#1353)', () => {
     const raw = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/saves/v37-card-week-after-starters.json.gz', import.meta.url))).toString());
     const migrated = migrateState(raw);
     if (!migrated.ok) throw Error(migrated.message);
-    expect(migrated.state.cardWeek!.hand).toEqual(raw.cardWeek.hand);
     expect(migrated.state.miniMissions).toEqual(empty(raw.season));
     roundTrip(migrated.state);
   });
@@ -279,7 +278,7 @@ describe('mini mission save boundary (#1353)', () => {
     }
     for (const stale of [fixtures.slice(0, 2), fixtures.slice(-2, -1), [fixtures[0]!, fixtures[fixtures.length - 1]!]]) {
       s.miniMissions.sheets = sheets(s, stale);
-      expect(validateInput({ ...s }, SAVE_VERSION)).toMatch(/mini missions/);
+      expect(validateInput({ ...s })).toMatch(/mini missions/);
     }
   });
 
@@ -292,7 +291,7 @@ describe('mini mission save boundary (#1353)', () => {
     const signed = clone(getState());
     roundTrip(signed);
     for (const sheet of signed.miniMissions.sheets) sheet.starters[5] = id;
-    expect(validateInput({ ...signed }, SAVE_VERSION)).toMatch(/mini missions/);
+    expect(validateInput({ ...signed })).toMatch(/mini missions/);
     expect(migrateState(signed).ok).toBe(false);
   });
 
@@ -367,7 +366,7 @@ describe('mini mission save boundary (#1353)', () => {
     if (!('state' in departed)) throw Error('Release refused');
     expect(departed.state.miniMissions.choices).toEqual([]);
     const stale = { ...departed.state, miniMissions: { ...departed.state.miniMissions, choices: s.miniMissions.choices } };
-    expect(validateInput(stale, SAVE_VERSION)).toMatch(/mini missions/);
+    expect(validateInput(stale)).toMatch(/mini missions/);
     roundTrip(departed.state);
   });
 
@@ -391,7 +390,7 @@ describe('mini mission save boundary (#1353)', () => {
     m.lastOfferedAt = now(s);
     roundTrip(s);
     m.offered = ['missedCurfew', 'veteranMentor', 'homesick'];
-    expect(validateInput({ ...s }, SAVE_VERSION)).toMatch(/mini missions/);
+    expect(validateInput({ ...s })).toMatch(/mini missions/);
   });
 
   it('keeps two named junior options outside the Card Week hand with a pick countdown', async () => {
@@ -420,9 +419,9 @@ describe('mini mission save boundary (#1353)', () => {
   it('requires an actual signing and only the agreed fields for the prop story', async () => {
     await drawProp();
     const s = signProp();
-    expect(validateInput({...s}, SAVE_VERSION)).toBeNull();
+    expect(validateInput({...s})).toBeNull();
     Object.assign(s.miniMissions.active!.terms, {profile:'forwards'});
-    expect(validateInput({...s}, SAVE_VERSION)).toMatch(/mini missions/);
+    expect(validateInput({...s})).toMatch(/mini missions/);
   });
 
   it('recognises each original source and only the fields belonging to its own story', async () => {
@@ -432,7 +431,7 @@ describe('mini mission save boundary (#1353)', () => {
     const vote = { reserveId: a!.id, starterId: b!.id, slot: 8 };
     const header = { ruleVersion: 1 as const, clubId: s.clubId, season: s.season, cost: 0, eventId: '', runKey: '' };
     const cases: MiniMissionTerms[] = [
-      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'finisher', teacherLevel: 2, cost: 3000 },
+      { ...header, kind: 'veteranMentor', people: [a!, b!], skill: 'marksman', teacherLevel: 2, cost: 3000 },
       { ...header, kind: 'preseasonCamp', people: [a!, b!], slots: [7, 8], cost: 7000 },
       { ...header, kind: 'tvFeature', people: [a!, b!], votes: [vote, vote, vote] },
       { ...header, kind: 'homesick', people: [a!, b!], cost: 2000 },
@@ -446,9 +445,9 @@ describe('mini mission save boundary (#1353)', () => {
       t.runKey = miniMissionRunKey(s.season, s.clubId, t.eventId);
       s.miniMissions = { ...empty(), offered: [t.kind], lastOfferedAt: 8,
         active: { terms: t, acceptedAt: 8, phase: 'active', won: 0, used: 0, log: [] } };
-      expect(validateInput({ ...s }, SAVE_VERSION), t.kind).toBeNull();
+      expect(validateInput({ ...s }), t.kind).toBeNull();
       Object.assign(t, { profile: 'forwards' });
-      expect(validateInput({ ...s }, SAVE_VERSION), t.kind).toMatch(/mini missions/);
+      expect(validateInput({ ...s }), t.kind).toMatch(/mini missions/);
     }
   });
 
@@ -576,6 +575,6 @@ describe('rejects inconsistent v64 records', () => {
   it.each(cases)('%s', async (_, make, corrupt) => {
     const s = make(await career());
     corrupt(s, s.miniMissions);
-    expect(validateInput({ ...s }, SAVE_VERSION)).toEqual(expect.stringMatching(/mini missions|non-finite/));
+    expect(validateInput({ ...s })).toEqual(expect.stringMatching(/mini missions|non-finite/));
   });
 });

@@ -149,15 +149,15 @@ describe('save validation', () => {
       log: [receipt(s), receipt(s, { missionId: 'bushBus', calledHome: true, reward: null }),
         receipt(s, { missionId: 'bushBus', reward: { kind: 'recruit', playerId: 'p-found', playerName: 'Bush Recruit' } })],
     }, { season: 1, used: 2 });
-    expect(validateInput(full, SAVE_VERSION)).toBeNull();
+    expect(validateInput(full)).toBeNull();
   });
 
   it('needs both parts at v56', async () => {
     const s = await career();
     const { missions: _m, ...noMissions } = s.clubLoop;
     const { recruitRefresh: _r, ...noRefresh } = s.clubLoop;
-    expect(validateInput({ ...s, clubLoop: noMissions }, SAVE_VERSION)).toBe('Invalid save data: club loop.');
-    expect(validateInput({ ...s, clubLoop: noRefresh }, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput({ ...s, clubLoop: noMissions })).toBe('Invalid save data: club loop.');
+    expect(validateInput({ ...s, clubLoop: noRefresh })).toBe('Invalid save data: club loop.');
   });
 
   type Case = [string, (s: GameState) => Loose, string];
@@ -194,19 +194,19 @@ describe('save validation', () => {
 
   it.each(cases)('refuses %s', async (_name, make, label) => {
     const s = await career();
-    expect(validateInput(make(s), SAVE_VERSION)).toBe(`Invalid save data: ${label}.`);
+    expect(validateInput(make(s))).toBe(`Invalid save data: ${label}.`);
   });
 
   it('refuses a mission that could not be back before the finals', async () => {
     await leagueCareer();
     while (getState().week < 22) playSlot();
     const at22 = clone(getState());
-    expect(validateInput(withMissions(at22, { out: out(at22, { weeksToGo: 2 }) }), SAVE_VERSION)).toBeNull();
+    expect(validateInput(withMissions(at22, { out: out(at22, { weeksToGo: 2 }) }))).toBeNull();
     playSlot();
     const at23 = clone(getState());
     expect(at23.week).toBe(23);
-    expect(validateInput(withMissions(at23, { out: out(at23, { weeksToGo: 1 }) }), SAVE_VERSION)).toBeNull();
-    expect(validateInput(withMissions(at23, { out: out(at23, { weeksToGo: 2 }) }), SAVE_VERSION))
+    expect(validateInput(withMissions(at23, { out: out(at23, { weeksToGo: 1 }) }))).toBeNull();
+    expect(validateInput(withMissions(at23, { out: out(at23, { weeksToGo: 2 }) })))
       .toBe('Invalid save data: mission back before the finals.');
   });
 
@@ -221,8 +221,8 @@ describe('save validation', () => {
     const b = clone(booked.state);
     const send = (weeksToGo: 1 | 2): Loose => withMissions(b, { out: out(b, { playerId: player.id, playerName: player.name, weeksToGo }) });
     // Week 4 alone is clear of the camp; weeks 4 and 5 cover its departure.
-    expect(validateInput(send(1), SAVE_VERSION)).toBeNull();
-    expect(validateInput(send(2), SAVE_VERSION)).toBe('Invalid save data: mission player booked.');
+    expect(validateInput(send(1))).toBeNull();
+    expect(validateInput(send(2))).toBe('Invalid save data: mission player booked.');
   });
 
   it('accepts a mission out now that reservations list it, and still compares it with the camp (#995)', async () => {
@@ -240,8 +240,8 @@ describe('save validation', () => {
       [camper!.id, 'Skills Camp', 5, 5, false],
       [goer!.id, 'Two Weeks on the Bush Bus', 4, 5, true],
     ]);
-    expect(validateInput(away, SAVE_VERSION)).toBeNull();
-    expect(validateInput(withMissions(b, { out: out(b, { playerId: camper!.id, playerName: camper!.name, weeksToGo: 2 }) }), SAVE_VERSION))
+    expect(validateInput(away)).toBeNull();
+    expect(validateInput(withMissions(b, { out: out(b, { playerId: camper!.id, playerName: camper!.name, weeksToGo: 2 }) })))
       .toBe('Invalid save data: mission player booked.');
   });
 

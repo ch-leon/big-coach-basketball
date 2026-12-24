@@ -14,7 +14,7 @@ import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../src/match/l
 import { TACTIC_BLURB } from '../../src/ui/tacticsBlurbs';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
 import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, PROGRESSION, SET_TACKLES } from '../../src/config';
-import { createNewGame, newCardWeek, setState } from '../../src/core/state';
+import { createNewGame, setState } from '../../src/core/state';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, releasePayoutQuote, signingFeeQuote, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
 import { weeklyIncome } from '../../src/systems/economy';
@@ -251,17 +251,6 @@ describe('League career guide pages (#836)', () => {
     expect(text).toContain('can sign free agents');
     expect(text).toContain('cash and salary-cap room');
     expect(text).not.toMatch(/\bnews\b/i);
-  });
-
-  it('explains Common, Rare and Gold only in Card week careers', async () => {
-    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
-    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
-    const week = CLUB_PAGES.find(page => page.id === 'week')!;
-    const cardSection = (sections: typeof week.sections) => sections.find(section => section.heading === 'Card week');
-    expect(cardSection(guidePageForCareer(week, state).sections)).toBeUndefined();
-    const text = cardSection(guidePageForCareer(week, { ...state, cardWeek: newCardWeek(575) }).sections)?.text;
-    expect(text).toContain('Common, Rare or Gold');
-    expect(text).not.toMatch(/\bgrey\b/i);
   });
 
   it('quotes what a title pays in supporters, in the top league and below it (#833)', async () => {

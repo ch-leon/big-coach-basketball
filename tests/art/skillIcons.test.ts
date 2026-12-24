@@ -7,7 +7,7 @@ import { contrastRatio } from '../../src/ui/contrast';
 import { COLOR_TOKENS } from '../../src/ui/tokens';
 
 const skills: SkillIcon[] = [
-  'speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ',
+  'speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ',
   'defence', 'captain', 'ball', 'cone', 'tacklePad', 'cornerFlag',
 ];
 
@@ -57,7 +57,7 @@ describe.each([16, 48] as const)('%i px skill and equipment icons', size => {
   });
 
   it('keeps the loose ball oval and the kicking tee under the set ball', () => {
-    const ball = drawSkillIcon('ball', size), kicking = drawSkillIcon('kicking', size);
+    const ball = drawSkillIcon('ball', size), kicking = drawSkillIcon('shooting', size);
     const xs = Array.from({ length: size }, (_, x) => x);
     const long = xs.filter(x => ball.get(x, size - x - 1).alpha).length;
     const short = xs.filter(x => ball.get(x, x).alpha).length;

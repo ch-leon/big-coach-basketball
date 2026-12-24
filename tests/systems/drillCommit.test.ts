@@ -24,7 +24,7 @@ function setup() {
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(fixture('week-6.json'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const installed: GameState = {
@@ -158,7 +158,7 @@ it('refuses confirm while a slot is settling', () => {
 it('refuses confirm while a parked match owns the career', () => {
   const { bytes, ids } = setup();
   const preview = capture(ids);
-  bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+  bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
   expect(parkedLeagueFixture(getState())).toBe(true);
   const saved = bytes.get(slotKey(1));
   expect(confirmDrill(preview)).toMatchObject({ ok: false, reason: 'held' });

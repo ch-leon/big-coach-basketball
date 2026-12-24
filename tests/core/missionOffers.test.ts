@@ -19,6 +19,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { missionOfferRoll } from '../../src/systems/missionOffers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 // startLeagueCareer writes the player's own slot (no developer namespace), as clubLoopPayout.test.ts does.
@@ -52,8 +53,7 @@ function playSlotEnding(homeScore: number, awayScore: number): void {
   const off = bus.on('match:started', m => { match = m; });
   advanceWeek();
   off();
-  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [],
-    weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [], ...EMPTY_MATCH } });
   expect(failedIntervalProblem()).toBeNull();
   expect(weekHeld()).toBe(false);
   expect(count()).toBe(before + 1);

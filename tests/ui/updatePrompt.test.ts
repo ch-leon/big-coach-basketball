@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MATCH_ACTIVE_CLASS, scheduleUpdatePrompt, type UpdatePromptHooks } from '../../src/ui/updatePrompt';
-import { MATCH_ACTIVE_CLASS as OVERLAY_CLASS } from '../../src/ui/screens/matchOverlay';
+import { MATCH_ACTIVE_CLASS as OVERLAY_CLASS } from '../../src/ui/updatePrompt';
 
 /** A fake <body> flag with subscribers, standing in for the MutationObserver. */
 function fakeHooks(matchActive: boolean) {

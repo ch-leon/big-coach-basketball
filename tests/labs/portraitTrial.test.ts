@@ -42,7 +42,7 @@ describe('squad portrait preview', () => {
   });
 
   it('replaces cached images, preserving the image ratio and unkeyed identity', async () => {
-    const player = { id: 'legacy-free-agent', position: 'hooker' } as const;
+    const player = { id: 'legacy-free-agent', position: 'PG' } as const;
     const original = portraitDataUrl(player, TRAINING_KIT, digest);
     await loadPortraitArt('');
     expect(portraitCacheSize()).toBe(0);
@@ -57,11 +57,11 @@ describe('squad portrait preview', () => {
   it('uses the profile and natural build, and repaints for a changed kit shade', async () => {
     await loadPortraitArt(trial);
     const encode = vi.fn(digest);
-    const player = { id: 'one', appearanceKey: profileAppearanceKey('v1-local-123'), position: 'winger' } as const;
+    const player = { id: 'one', appearanceKey: profileAppearanceKey('v1-local-123'), position: 'SG' } as const;
     const first = portraitDataUrl(player, kit, encode);
     expect(portraitDataUrl({ ...player, id: 'two' }, { ...kit }, encode)).toBe(first);
     expect(encode).toHaveBeenCalledTimes(1);
-    expect(portraitDataUrl({ ...player, position: 'prop' }, kit, encode)).not.toBe(first);
+    expect(portraitDataUrl({ ...player, position: 'C' }, kit, encode)).not.toBe(first);
     expect(portraitDataUrl(player, { ...kit, jerseyShade: 0xff00ff }, encode)).not.toBe(first);
     expect(encode).toHaveBeenCalledTimes(3);
   });

@@ -12,7 +12,7 @@ function install(): void {
   const bytes = new Map<string,string>();
   __setStorage({getItem:key=>bytes.get(key) ?? null, setItem:(key,value)=>{bytes.set(key,value);},removeItem:key=>{bytes.delete(key);}});
   setActiveSlot(1);
-  const raw = readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8');
+  const raw = readFileSync(new URL('../fixtures/saves/league-career/week-4.json', import.meta.url), 'utf8');
   const saved = installImportedSave(raw, 1);
   if (!saved.ok) throw Error(saved.message);
   loadState(saved.state);

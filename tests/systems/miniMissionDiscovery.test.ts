@@ -41,7 +41,7 @@ describe('Give me three games (#1358)', () => {
       people:[{id:ezra().id},{id:cash().id}]});
     expect(s.eventDeck.pending.find(e => e.id === event)).toMatchObject({subjectId:ezra().id,subjectName:ezra().name});
     const first = active(accept());
-    expect(first).toMatchObject({earned:0,remaining:4,positions:['prop','second-row'],spendsSpare:true});
+    expect(first).toMatchObject({earned:0,remaining:4,positions:['C','PF'],spendsSpare:true});
     expect(first.comparison).toContain('Cash Trylingham 42');
     expect(first.reward).toMatch(/permanent ability and potential/i);
   });
@@ -54,12 +54,12 @@ describe('Give me three games (#1358)', () => {
     for (const change of [
       (v: GameState) => { ezra(v).age = 22; },
       (v: GameState) => { ezra(v).injuredWeeks = 1; },
-      (v: GameState) => { v.squad = v.squad.map(p => p === ezra(v) ? {...p,ceilings:{...p.ceilings,footyIQ:81}} : p); },
+      (v: GameState) => { v.squad = v.squad.map(p => p === ezra(v) ? {...p,ceilings:{...p.ceilings,hoopsIQ:81}} : p); },
       (v: GameState) => { v.miniMissions.sheets[0].bench = []; },
       (v: GameState) => { v.miniMissions.sheets[0].slot--; },
       (v: GameState) => { v.miniMissions.sheets[1].fixtureId = 'missing'; },
       (v: GameState) => { v.miniMissions.sheets[0].starters.fill(null); },
-      (v: GameState) => { ezra(v).stats = {...ezra(v).stats, strength:62, footyIQ:57, stamina:54}; },
+      (v: GameState) => { ezra(v).stats = {...ezra(v).stats, strength:62, hoopsIQ:57, stamina:54}; },
     ]) {
       const v = clone(s);
       change(v);
@@ -70,16 +70,16 @@ describe('Give me three games (#1358)', () => {
   it('re-quotes a stat spend and bases the reward on the actual bars at completion', async () => {
     await draw();
     const old = preview();
-    expect(spendSquadPoint(ezra().id,'footyIQ')).toBe(true);
+    expect(spendSquadPoint(ezra().id,'hoopsIQ')).toBe(true);
     expect(confirmMiniMission(old)).toMatchObject({ok:false,reason:'changed'});
     accept();
-    expect(spendSquadPoint(ezra().id,'footyIQ')).toBe(true);
+    expect(spendSquadPoint(ezra().id,'hoopsIQ')).toBe(true);
     const unspent = ezra().unspentPoints!;
     start(ezra().id);
     while (getState().week <= 12) playSlot();
     const s = reload();
-    expect(s.miniMissions.discoveries?.[0]?.before.stats.footyIQ).toBe(37);
-    expect(ezra(s).stats.footyIQ).toBe(55);
+    expect(s.miniMissions.discoveries?.[0]?.before.stats.hoopsIQ).toBe(37);
+    expect(ezra(s).stats.hoopsIQ).toBe(55);
     expect(ezra(s).unspentPoints).toBeGreaterThanOrEqual(unspent);
   });
 
@@ -129,9 +129,9 @@ describe('Give me three games (#1358)', () => {
     expect(result.log.filter(e => e.proof === 'start').map(e => e.slot)).toEqual(fix ? [9,12,14] : [9,12]);
     expect(s.miniMissions.active).toBeNull();
     expect(ezra().unspentPoints).toBeGreaterThanOrEqual(original.unspentPoints!);
-    expect(ezra().stats).toEqual(fix ? {...original.stats,strength:46,stamina:47,footyIQ:53} : original.stats);
-    expect(ezra().ceilings).toEqual(fix ? {...original.ceilings,strength:76,stamina:66,footyIQ:78} : original.ceilings);
-    expect([effectiveRating(ezra(),'second-row'),potentialStars(ezra())]).toEqual(fix ? [43,4.5] : [35,3.5]);
+    expect(ezra().stats).toEqual(fix ? {...original.stats,strength:46,stamina:47,hoopsIQ:53} : original.stats);
+    expect(ezra().ceilings).toEqual(fix ? {...original.ceilings,strength:76,stamina:66,hoopsIQ:78} : original.ceilings);
+    expect([effectiveRating(ezra(),'PF'),potentialStars(ezra())]).toEqual(fix ? [43,4.5] : [35,3.5]);
     expect(ezra(initial)).toEqual(original);
     expect(migrateState(clone(s)).ok).toBe(true);
     expect(ezra(reload())).toEqual(ezra(s));
@@ -141,10 +141,10 @@ describe('Give me three games (#1358)', () => {
 
 describe('hidden talent profiles', () => {
   it('keeps gains on the three shown bars for each role, without rounding or clamping', async () => {
-    const stats = {speed:30,handling:30,footyIQ:30.5,stamina:30,kicking:30,strength:30};
-    const ceilings = {speed:60,handling:60,footyIQ:60,stamina:60,kicking:60,strength:60};
-    for (const [position,a,b,c] of [['lock','footyIQ','stamina','strength'],['halfback','kicking','footyIQ','handling'],
-      ['centre','speed','handling','strength'],['hooker','handling','footyIQ','stamina']] as const) {
+    const stats = {speed:30,handling:30,hoopsIQ:30.5,stamina:30,kicking:30,strength:30};
+    const ceilings = {speed:60,handling:60,hoopsIQ:60,stamina:60,kicking:60,strength:60};
+    for (const [position,a,b,c] of [['PF','hoopsIQ','stamina','strength'],['SG','shooting','hoopsIQ','handling'],
+      ['SF','speed','handling','strength'],['PG','handling','hoopsIQ','stamina']] as const) {
       const player = {stats, ceilings, position};
       expect(discoveryUpgrade(player)).toEqual({
         stats:{...stats,[a]:stats[a]+18,[b]:stats[b]+12,[c]:stats[c]+6},
@@ -284,7 +284,7 @@ describe('discovery protection', () => {
       (t: MiniMissionTerms) => Reflect.deleteProperty(t, 'slot'),
       (t: MiniMissionTerms) => Object.assign(t, {slot:7}),
       (t: MiniMissionTerms) => Object.assign(t, {slot:6}),
-      (t: MiniMissionTerms) => Object.assign(t, {slot:6, profile:'hooker'}),
+      (t: MiniMissionTerms) => Object.assign(t, {slot:6, profile:'PG'}),
       (t: MiniMissionTerms) => { t.people[0]!.id = 'absent'; },
       (t: MiniMissionTerms) => { t.people[1]!.id = 'absent'; },
       (t: MiniMissionTerms) => { t.people[1] = { id:rival.id, name:rival.name }; },
@@ -374,7 +374,7 @@ describe('discovery protection', () => {
     const s = reload();
     const proof = s.miniMissions.discoveries?.[0];
     expect(proof).toMatchObject({playerId:ezra().id, season:1,week:12, slot:8,runKey:terms.runKey,
-      before:{position:'lock',stats:before.stats,ceilings:before.ceilings}});
+      before:{position:'PF',stats:before.stats,ceilings:before.ceilings}});
     expect(s.miniMissions.results[0].log.filter(r => r.proof === 'start')).toHaveLength(3);
     const sold = transferBetweenClubs(s, s.clubId, 'rival-scorpions', ezra().id, 100);
     if (!sold.ok) throw Error(sold.message);
@@ -487,7 +487,7 @@ describe('development receipts before a discovery', () => {
     expect(awardReplayCeilings(s,cash(),d.season,d.week)).toEqual(cash().ceilings);
     expect(migrateState(clone(s)).ok).toBe(true);
     const forged = clone(s);
-    receipt(forged).statGains = {footyIQ:earlier.pointsSpent};
+    receipt(forged).statGains = {hoopsIQ:earlier.pointsSpent};
     expect(migrateState(forged).ok).toBe(false);
     for (const bad of [42,[null],[{playerId:participantId,season:1,week:12,before:{}}]]) {
       expect(migrateState({...s,miniMissions:{...s.miniMissions,discoveries:bad}}).ok).toBe(false);
@@ -517,7 +517,7 @@ function injure(...ids: (string | null)[]) {
 it('sees no risk from automatic spending when joint cover keeps the required start with two starters injured', async () => {
   await lennyOnBench();
   injure(getState().lineup.starters[6],getState().lineup.starters[8]);
-  expect(active()).toMatchObject({subject:{position:'second-row'},projected:1,irreversible:false});
+  expect(active()).toMatchObject({subject:{position:'PF'},projected:1,irreversible:false});
   setSpendPointsMyself(false);
   const before = clone(getState());
   expect(migrateState(before).ok).toBe(true);
@@ -525,7 +525,7 @@ it('sees no risk from automatic spending when joint cover keeps the required sta
   // Matchday cover now maximises combined fit across both vacancies (#1451), so
   // automatic spending no longer moves Ezra off his required start. The forecast
   // still matches settlement exactly.
-  expect(active()).toMatchObject({subject:{position:'second-row'},projected:1,irreversible:false});
+  expect(active()).toMatchObject({subject:{position:'PF'},projected:1,irreversible:false});
   expect(miniMissionRisk(getState(),false)).toBeUndefined();
   expect(getState()).toEqual(before);
   playSlot();
@@ -544,7 +544,7 @@ it('forecasts automatic spending when it wins the required start from the other 
   // Spent before kick-off, they make Ezra the better fit.
   setSpendPointsMyself(false);
   const before = clone(getState());
-  expect(active()).toMatchObject({subject:{position:'second-row'},projected:1,irreversible:false});
+  expect(active()).toMatchObject({subject:{position:'PF'},projected:1,irreversible:false});
   expect(miniMissionRisk(getState(),false)).toBeUndefined();
   expect(getState()).toEqual(before);
   playSlot();

@@ -192,14 +192,14 @@ describe('the attack coach (plan §2.2)', () => {
     setState({ reputation: 49 });
     expect(attackCoachRefusal(getState(), 'razzle')).toBe('Needs 1,800 supporters. You have 1,770.');
     expect(hireAttackCoach('razzle')).toBeNull();
-    for (const sp of ['direct', 'width', 'kicking'] as const) expect(attackCoachRefusal(getState(), sp)).toBeNull();
+    for (const sp of ['direct', 'width', 'shooting'] as const) expect(attackCoachRefusal(getState(), sp)).toBeNull();
     setState({ reputation: 50 });
     expect(hireAttackCoach('razzle')!.speciality).toBe('razzle');
   });
 
   it('a hire draws a name from the seed: the same game hires the same man', () => {
-    const a = hireAttackCoach('kicking')!.name;
+    const a = hireAttackCoach('shooting')!.name;
     createNewGame('Staff FC', 3);
-    expect(hireAttackCoach('kicking')!.name).toBe(a);
+    expect(hireAttackCoach('shooting')!.name).toBe(a);
   });
 });

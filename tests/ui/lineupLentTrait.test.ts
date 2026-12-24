@@ -44,7 +44,7 @@ describe("the Lineup's lent-trait label", () => {
   it('adds the lent trait to the label the card already has', () => {
     openLineupScreen();
     const card = wearerCard();
-    expect(card.querySelector('[data-lent-trait="bigBoot"]')).not.toBeNull();
+    expect(card.querySelector('[data-lent-trait="marksman"]')).not.toBeNull();
     const label = card.getAttribute('aria-label')!;
     expect(label).not.toMatch(/null/);
     expect(label).toMatch(/^\S.*fit \d+%\./);
@@ -65,7 +65,7 @@ describe("the Lineup's lent-trait label", () => {
       proto.getAttribute = original;
     }
     const card = wearerCard();
-    expect(card.querySelector('[data-lent-trait="bigBoot"]')).not.toBeNull();
+    expect(card.querySelector('[data-lent-trait="marksman"]')).not.toBeNull();
     const label = card.attrs['aria-label']!;
     expect(label).not.toMatch(/null/);
     expect(label.startsWith("Big Boot II, lent by Kev's Last Pair")).toBe(true);

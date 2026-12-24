@@ -24,7 +24,7 @@ describe('the unlock notice', () => {
     const after = { ...before, clubLoop: { ...loop,
       supporters: { ...loop.supporters, reached: ['regulars', 'standingRoom', 'gotASong'] },
       sponsors: { ...loop.sponsors, quests: { ...loop.sponsors.quests, outreachDays: 3 } } } } as GameState;
-    expect(sponsorsNewlyUnlocked(before, after).map(d => d.id)).toEqual(['wanderingDimSim', 'shedsFm', 'studsAndDuds']);
+    expect(sponsorsNewlyUnlocked(before, after).map(d => d.id)).toEqual(['wanderingDimSim', 'shedsFm', 'dunksAndDuds']);
     expect(sponsorUnlockNotices(before, after)[0]).toEqual({ text: DIM_SIM, kind: 'success', from: 'coach' });
     expect(sponsorUnlockText(SPONSORS.shedsFm)).toContain('Sheds FM will take a sit-down');
     expect(sponsorUnlockNotices(after, after)).toEqual([]);
@@ -64,15 +64,15 @@ describe('the signing line', () => {
 
 describe('what the sponsors have paid this season', () => {
   it('adds the season\'s receipts by sponsor, in list order, and leaves other seasons out', () => {
-    const record = (season: number, sponsors?: { id: 'dazzasUtes' | 'dummyHalfPizza'; amount: number }[]) =>
+    const record = (season: number, sponsors?: { id: 'dazzasUtes' | 'noLookPizza'; amount: number }[]) =>
       ({ season, ...(sponsors ? { receipt: { sponsors } } : {}) }) as unknown as GameState['matchIncome'][number];
     const state = { season: 2, matchIncome: [
       record(1, [{ id: 'dazzasUtes', amount: 160 }]),
-      record(2, [{ id: 'dummyHalfPizza', amount: 400 }, { id: 'dazzasUtes', amount: 160 }]),
+      record(2, [{ id: 'noLookPizza', amount: 400 }, { id: 'dazzasUtes', amount: 160 }]),
       record(2, [{ id: 'dazzasUtes', amount: 160 }]),
       record(2),
     ] };
-    expect(sponsorSeasonPaid(state)).toEqual({ total: 720, paid: [{ id: 'dazzasUtes', amount: 320 }, { id: 'dummyHalfPizza', amount: 400 }] });
+    expect(sponsorSeasonPaid(state)).toEqual({ total: 720, paid: [{ id: 'dazzasUtes', amount: 320 }, { id: 'noLookPizza', amount: 400 }] });
     expect(sponsorSeasonPaid({ season: 3, matchIncome: state.matchIncome })).toEqual({ total: 0, paid: [] });
   });
 });

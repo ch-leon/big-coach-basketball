@@ -18,7 +18,7 @@ if (stress !== '' && stress !== 'scouts' && stress !== 'cards') throw new Error(
 if (stress && (packs.length !== 1 || packs[0] !== 'au' || !args.includes('--controlled-only') || seasons < 24))
   throw new Error('Recruitment stress requires --pack au --seasons 24 or longer --controlled-only');
 const results = [];
-for (const pack of packs as Array<'au' | 'uk'>) {
+for (const pack of packs as Array<'au'>) {
   const recruitment = stress ? recruitmentStress(stress) : undefined;
   const options = { pack, seed, ...(recruitment ? { recruitment } : {}),
     snapshot: (name: string, state: import('../src/core/state').GameState) => writeFileSync(join(out, `${pack}-${name}.json`), JSON.stringify(state)) };

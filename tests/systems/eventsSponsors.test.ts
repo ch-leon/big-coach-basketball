@@ -5,7 +5,7 @@
 // weeks, and Card Week careers draw all three.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installImportedSave } from '../../src/core/save';
-import { getState, newCardWeek, setState, type ActiveModifier, type GameState, type PendingEvent } from '../../src/core/state';
+import { getState, setState, type ActiveModifier, type GameState, type PendingEvent } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { EVENT_CARDS, cardById } from '../../src/data/events';
 import { SPONSORS } from '../../src/data/sponsors';
@@ -47,7 +47,7 @@ function tally(s: GameState, now: number, n: number, seed = 0): Map<string, numb
   const counts = new Map<string, number>();
   for (let i = 0; i < n; i++) {
     const die = seed * 100_000 + i;
-    const ev = s.cardWeek ? drawEvent(s, now, makeRng(die)) : sampleLeagueDraw(s, now, die);
+    const ev = sampleLeagueDraw(s, now, die);
     if (ev) counts.set(ev.cardId, (counts.get(ev.cardId) ?? 0) + 1);
   }
   return counts;
@@ -56,7 +56,7 @@ function tally(s: GameState, now: number, n: number, seed = 0): Map<string, numb
 describe('the club loop deck after sponsors', () => {
   it('marks only the car yard, the pizza shorts and the food truck, each with the sponsor it became', () => {
     expect(EVENT_CARDS.filter(c => c.signedAsSponsor).map(c => [c.id, c.signedAsSponsor])).toEqual([
-      ['billboardSponsor', 'dazzasUtes'], ['shortsSponsor', 'dummyHalfPizza'], ['foodTruck', 'wanderingDimSim']]);
+      ['billboardSponsor', 'dazzasUtes'], ['shortsSponsor', 'noLookPizza'], ['foodTruck', 'wanderingDimSim']]);
     for (const c of EVENT_CARDS) if (c.signedAsSponsor) expect(SPONSORS[c.signedAsSponsor]).toBeDefined();
     for (const id of ['merchDeal', 'sponsorJitters', 'baliHangover']) {
       expect(cardById(id)!.signedAsSponsor).toBeUndefined();
@@ -71,58 +71,19 @@ describe('the club loop deck after sponsors', () => {
   it.each([41, 42, 43, 44, 45])('on seed %i still draws every ordinary eligible card except named sponsors and outreach', async (seed) => {
     const { s, now } = await career(seed);
     expect(clubLoopOn(s)).toBe(true);
-    const card = { ...s, cardWeek: newCardWeek(seed) };
     for (const c of EVENT_CARDS) {
       if (SIGNED.includes(c.id) || BOOKED.includes(c.id)) expect(isEligible(c, s, now)).toBe(false);
-      else expect(isEligible(c, s, now)).toBe(isEligible(c, card, now));
     }
-    // Only the mark keeps the three out: unmarked, each is as eligible as in a Card Week career.
-    for (const id of SIGNED) expect(isEligible(unmarked(cardById(id)!), s, now)).toBe(isEligible(cardById(id)!, card, now));
     const drawn = tally(s, now, 4000, seed);
     for (const id of [...SIGNED, ...BOOKED]) expect(drawn.has(id)).toBe(false);
     const weekly = OTHERS.filter(c => !c.when?.offer);
     expect(weekly.filter(c => !drawn.has(c.id)).map(c => c.id)).toEqual([]);
     expect(OTHERS.filter(c => c.when?.offer === 'followUp').every(c => !drawn.has(c.id))).toBe(true);
     for (const c of OTHERS.filter(o => o.when?.offer === 'rollover')) {
-      expect(isEligible(c, s, now, { rollover: true })).toBe(isEligible(c, card, now, { rollover: true }));
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);
     }
     expect(weekly).toHaveLength(19);
   }, 30_000);
-
-  it('a Card Week career draws all three at the same rate as before', async () => {
-    const { s } = await career(42);
-    const base = { ...s, cardWeek: newCardWeek(42) };
-    expect(clubLoopOn(base)).toBe(false);
-    // The food truck wants a home game next and the pizza shorts weeks 1 to 20, so look at
-    // every week of the season: the mark never changes whether a card is eligible.
-    const slots = base.competitions!.calendar!.slots.length;
-    const seen = new Set<string>();
-    for (let week = 1; week <= slots; week++) {
-      const at = { ...base, week };
-      const atNow = absWeek(at.season, at.week);
-      for (const c of EVENT_CARDS) {
-        expect(isEligible(c, at, atNow)).toBe(isEligible(unmarked(c), at, atNow));
-        if (SIGNED.includes(c.id) && isEligible(c, at, atNow)) seen.add(c.id);
-      }
-    }
-    expect([...seen].sort()).toEqual([...SIGNED].sort());
-    // Same dice, same cards: the rate is the weights over the eligible cards, and neither moved.
-    const home = Array.from({ length: slots }, (_, i) => ({ ...base, week: i + 1 }))
-      .find(at => SIGNED.every(id => isEligible(cardById(id)!, at, absWeek(at.season, at.week))))!;
-    expect(home).toBeDefined();
-    const homeNow = absWeek(home.season, home.week);
-    const eligible = EVENT_CARDS.filter(c => isEligible(c, home, homeNow));
-    const total = eligible.reduce((t, c) => t + c.weight, 0);
-    const drawn = tally(home, homeNow, 20_000);
-    const draws = [...drawn.values()].reduce((t, n) => t + n, 0);
-    for (const id of SIGNED) {
-      const share = cardById(id)!.weight / total;
-      expect(drawn.get(id)! / draws).toBeGreaterThan(share * 0.8);
-      expect(drawn.get(id)! / draws).toBeLessThan(share * 1.2);
-    }
-    expect(SIGNED.map(id => [cardById(id)!.weight, cardById(id)!.cooldown])).toEqual([[10, 20], [7, 20], [6, 30]]);
-  }, 60_000);
 });
 
 describe('a sponsor card already waiting', () => {

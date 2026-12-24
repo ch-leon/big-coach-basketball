@@ -74,7 +74,7 @@ it('shows the current step, both effective Swap ratings and a permanent player r
   accept();
   const home = () => (miniMissionHome(active()) as unknown as StubNode).words();
   expect(home()).toMatch(/0\/1.*Mick/);
-  start(hunterId(),'second-row');
+  start(hunterId(),'PF');
   const learned = game();
   expect(miniMissionWeekUpdate(learned,1)?.text).toMatch(/learned beside Mick.*0\/2 at prop/i);
   expect(home()).toMatch(/0\/2.*Hunter/);
@@ -95,7 +95,7 @@ it('shows the current step, both effective Swap ratings and a permanent player r
   expect(stats).toMatch(/Learned position.*No gear/);
   closeModal();
   closeScreen();
-  start(mickId(),'prop');
+  start(mickId(),'C');
   openLineupScreen();
   q('[data-swap-start]')!.click();
   q('[data-spot="s7"]')!.click();
@@ -136,9 +136,9 @@ it('warns before a point or a drill reduces a gain, then shows the revised amoun
   expect(active().reward).toMatch(/\+3\.\d+ Stamina/);
   closeModal();
   closeScreen();
-  start(hunterId(),'second-row');
+  start(hunterId(),'PF');
   game();
-  start(hunterId(),'prop');
+  start(hunterId(),'C');
   game();
   const done = game();
   expect(hunter(done).stats.strength).toBe(hunter(done).ceilings.strength);
@@ -149,9 +149,9 @@ it('warns before a point or a drill reduces a gain, then shows the revised amoun
 it('records the first start against his previous club in the mission and player history', async () => {
   await draw();
   accept();
-  start(hunterId(),'second-row');
+  start(hunterId(),'PF');
   game();
-  start(hunterId(),'prop');
+  start(hunterId(),'C');
   game();
   const key = game().miniMissions.results[0].terms.runKey;
   while (getState().week <= 14) playSlot();
@@ -167,7 +167,7 @@ it('records the first start against his previous club in the mission and player 
 it('uses the kickoff roster in the fixture and rival squad comparisons', async () => {
   await draw();
   accept();
-  start(hunterId(),'prop');
+  start(hunterId(),'C');
   const s = getState();
   const roster = playerMatchSheet(s,resolveLineup(s.lineup,s.squad),new Set()).roster!;
   const read = vi.spyOn(reads,'matchupRead');
@@ -213,7 +213,7 @@ it('offers Settings before automatic spending on a bye and approves only this we
 it('combines the missed start and automatic spend in a single review with Fix line-up', async () => {
   await draw();
   accept();
-  start(hunterId(),'second-row');
+  start(hunterId(),'PF');
   game();
   game();
   nextGame();

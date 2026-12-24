@@ -25,7 +25,7 @@ describe('prototype appearance compatibility', () => {
   });
   it('is a pure function of the player: the same man in every match, screen and reload', () => {
     const ids = Array.from({ length: 300 }, (_, i) => `p-${i * 37}`);
-    const positions: Position[] = ['prop', 'winger', 'hooker', 'lock'];
+    const positions: Position[] = ['C', 'SG', 'PG', 'PF'];
     const snapshot = JSON.stringify(ids.map((id, i) => appearanceFor(id, positions[i % 4])));
     // Two matches' casts (one with the sides swapped) and direct calls agree.
     const squad = ids.map((id, i) => ({ id, name: `Name ${i}`, position: positions[i % 4]! }));
@@ -39,23 +39,23 @@ describe('prototype appearance compatibility', () => {
     expect(appearanceFor(ids[0]!).number).toBeUndefined();
     expect(JSON.stringify(ids.map((id, i) => appearanceFor(id, positions[i % 4])))).toBe(snapshot);
     // A generated rival is keyed by name, as the live sim keys him.
-    expect(castLooks([{ roster: [{ name: 'Rival Prop', position: 'prop' }] }])('Rival Prop')).toEqual({ ...appearanceFor('Rival Prop', 'prop'), number: 1 });
+    expect(castLooks([{ roster: [{ name: 'Rival Prop', position: 'C' }] }])('Rival Prop')).toEqual({ ...appearanceFor('Rival Prop', 'C'), number: 1 });
   });
   it('builds by position: props and locks stocky, outside backs lean, forwards taller than halves', () => {
     const ids = Array.from({ length: 200 }, (_, i) => `squad-${i}`);
     const looks = (position: Position) => ids.map(id => appearanceFor(id, position));
-    for (const position of ['prop', 'lock'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['stocky']));
-    for (const position of ['fullback', 'winger', 'centre'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['lean']));
-    expect(looks('second-row').some(l => l.build === 'lean')).toBe(false);
-    expect(new Set(looks('halfback').map(l => l.build)).size).toBe(3);
+    for (const position of ['C', 'PF'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['stocky']));
+    for (const position of ['PG', 'SG', 'SF'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['lean']));
+    expect(looks('PF').some(l => l.build === 'lean')).toBe(false);
+    expect(new Set(looks('SG').map(l => l.build)).size).toBe(3);
     const mean = (position: Position) => looks(position).reduce((n, l) => n + l.stature, 0) / ids.length;
-    expect(mean('second-row')).toBeGreaterThan(mean('winger'));
-    expect(mean('winger')).toBeGreaterThan(mean('hooker'));
+    expect(mean('PF')).toBeGreaterThan(mean('SG'));
+    expect(mean('SG')).toBeGreaterThan(mean('PG'));
     for (const id of ids) {
       const s = appearanceFor(id).stature;
       expect(s).toBeGreaterThanOrEqual(-1); expect(s).toBeLessThanOrEqual(1);
     }
-    expect(new Set([...looks('second-row'), ...looks('hooker')].map(l => l.stature))).toEqual(new Set([-2, -1, 1, 2]));
+    expect(new Set([...looks('PF'), ...looks('PG')].map(l => l.stature))).toEqual(new Set([-2, -1, 1, 2]));
   });
   it('reaches all eleven head styles across a league, about equally', () => {
     const counts = new Map<string, number>();

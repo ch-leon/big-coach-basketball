@@ -15,7 +15,7 @@ describe('chibi strip study (#1402)', () => {
       'Harbour', 'Valley', 'Coast', 'Midnight', 'Royals', 'Goldfields', 'Snowline', 'Ranges',
     ]);
     expect(new Set(STUDY_STRIPS.map(s => s.kit.pattern))).toEqual(new Set(KIT_PATTERNS));
-    const player = referenceLook('demo-792', 'halfback');
+    const player = referenceLook('demo-792', 'SG');
     const club = buildKit(0x263f73, 0xe43146, 'sleeves');
     const p = palette(player, club);
     expect([p.top[1], p.top[2], p.top[3]]).toEqual([club.jerseyShade, club.jersey, club.jerseyLight]);
@@ -52,7 +52,7 @@ describe('chibi strip study (#1402)', () => {
   }
 
   it('puts a foot down on the same patch of grass at each end of the stride', () => {
-    const a = referenceLook('demo-978', 'prop');
+    const a = referenceLook('demo-978', 'C');
     const at = (frame: number) => carryStride(a, 'front', frame);
     expect(at(STRIDE_FRAMES)).toEqual(at(0));
     for (const [leg, frame] of [['near', 0], ['far', STRIDE_FRAMES / 2]] as const) {

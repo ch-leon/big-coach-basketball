@@ -13,12 +13,12 @@ import { registerAllSystems } from '../../src/qa/soak';
 import { WEEKS_PER_SEASON } from '../../src/config';
 import { bus } from '../../src/core/events';
 
-const flat = (n: number) => ({ speed: n, strength: n, stamina: n, handling: n, kicking: n, footyIQ: n });
+const flat = (n: number) => ({ speed: n, strength: n, stamina: n, handling: n, shooting: n, hoopsIQ: n });
 
 describe('stored potential ceilings (#538)', () => {
   it('pins the deterministic creation/backfill rule without hidden stat ceilings', () => {
-    const p = { id: 'p_538', age: 19, position: 'halfback' as const, stats: flat(55) };
-    expect(createCeilings(p)).toEqual({ handling: 77, kicking: 83, footyIQ: 75, speed: 79 });
+    const p = { id: 'p_538', age: 19, position: 'SG' as const, stats: flat(55) };
+    expect(createCeilings(p)).toEqual({ handling: 77, shooting: 83, hoopsIQ: 75, speed: 79 });
   });
   it('covers every shown stat at creation across all sources, including prospects and every position', () => {
     const rng = makeRng(538);
@@ -57,10 +57,10 @@ describe('stored potential ceilings (#538)', () => {
       shownStats(position).forEach((key, i) => { p.ceilings[key] = [48, 51, 55, 61][i]!; });
       expect(potentialStars(p)).toBe(starsForOverall((48 + 51 + 55 + 61) / 4));
     }
-    expect(potentialText({ position: 'prop', ceilings: flat(48) })).toBe('Potential: ★★½');
-    expect(potentialText({ position: 'prop', ceilings: flat(54) })).toBe('Potential: ★★★');
-    expect(potentialText({ position: 'prop', ceilings: flat(72) })).toBe('Potential: ★★★★½');
-    expect(potentialText({ position: 'prop', ceilings: flat(1) })).toBe('Potential: ½');
+    expect(potentialText({ position: 'C', ceilings: flat(48) })).toBe('Potential: ★★½');
+    expect(potentialText({ position: 'C', ceilings: flat(54) })).toBe('Potential: ★★★');
+    expect(potentialText({ position: 'C', ceilings: flat(72) })).toBe('Potential: ★★★★½');
+    expect(potentialText({ position: 'C', ceilings: flat(1) })).toBe('Potential: ½');
   });
 
   it('keeps ceilings unchanged across a simulated season for every surviving player', () => {
@@ -82,7 +82,7 @@ describe('stored potential ceilings (#538)', () => {
   }, 60_000);
 
   it('preserves veteran decline from current stats without changing ceilings', () => {
-    const p = { ...generatePlayer(makeRng(53), { age: 33, position: 'prop' }), stats: flat(80), ceilings: { speed: 100, strength: 100, stamina: 100, footyIQ: 100 }, traits: [] };
+    const p = { ...generatePlayer(makeRng(53), { age: 33, position: 'C' }), stats: flat(80), ceilings: { speed: 100, strength: 100, stamina: 100, hoopsIQ: 100 }, traits: [] };
     const ceilings = JSON.stringify(p.ceilings);
     let aged = p;
     for (let w = 0; w < WEEKS_PER_SEASON; w++) aged = { ...aged, stats: trainPlayer(aged, [], 'balanced') };

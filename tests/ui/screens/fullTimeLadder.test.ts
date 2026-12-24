@@ -14,6 +14,7 @@ import { createLegacyGame } from '../../helpers/legacyGame';
 import { installCupTestHooks } from '../../helpers/openCupCareer';
 import { closeModal } from '../../../src/ui/dom';
 import { stubDocument, StubNode } from '../stubDom';
+import { EMPTY_MATCH } from '../../helpers/result';
 
 function standings(size: number, playerPosition: number): FullTimeLadderRow[] {
   const clubIds = Array.from({ length: size - 1 }, (_, i) => String(i));
@@ -153,8 +154,8 @@ describe('full-time ladder presentation', () => {
     const rival = state.league.clubs.find(club => club.id !== 'player')!;
     const fixture = { round: 1, homeId: 'player', awayId: rival.id };
     const result: Events['match:finished']['result'] = {
-      homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+      homeScore: 24, awayScore: 0, events: [], injuries: [],
+      ...EMPTY_MATCH,
     };
     const report = buildMatchReport(result, fixture, { player: state.clubName, [rival.id]: rival.name }, null);
     document.body.classList.add('nrl-match-active');
@@ -268,8 +269,8 @@ describe('full-time ladder presentation', () => {
 
   describe('What won it in a calendar career (#1585): the tally comes with match:finished, the report waits for match:committed', () => {
     const played: Events['match:finished']['result'] = {
-      homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+      homeScore: 24, awayScore: 0, events: [], injuries: [],
+      ...EMPTY_MATCH,
     };
     /** A trait credit for the player's own side, whichever end of the fixture he is. */
     const tally = (fixture: Events['match:finished']['fixture'], name: string): NonNullable<Events['match:finished']['whatWon']> =>
@@ -371,8 +372,8 @@ describe('full-time ladder presentation', () => {
       const name = (mine === 'home' ? home : away).roster![0]!.name;
       // No match screen up: the report opens on its own, as in the soak.
       bus.emit('match:finished', { fixture, result: {
-        homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
-        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } },
+        homeScore: 24, awayScore: 0, events: [], injuries: [],
+        ...EMPTY_MATCH },
       ...(withTally ? { whatWon: { traits: [{ side: mine, player: name, trait: 'Dancing Feet I', count: 4 }], specials: [] } } : {}) });
       const modal = (document.body as unknown as StubNode);
       expect(modal.querySelector('[data-what-won-it]') !== null).toBe(withTally);

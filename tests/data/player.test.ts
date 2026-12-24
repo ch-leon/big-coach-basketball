@@ -12,28 +12,28 @@ describe('overallRating', () => {
   it('computes the four-stat average for known stats', () => {
     // all 80 -> four-stat average is 80
     const r = overallRating({
-      position: 'halfback',
-      stats: { speed: 80, strength: 80, stamina: 80, handling: 80, kicking: 80, footyIQ: 80 },
+      position: 'SG',
+      stats: { speed: 80, strength: 80, stamina: 80, handling: 80, shooting: 80, hoopsIQ: 80 },
     });
     expect(r).toBe(80);
   });
 
   it('uses the halves stats rather than hidden strength/stamina', () => {
     const highSkill = overallRating({
-      position: 'halfback',
-      stats: { speed: 50, strength: 50, stamina: 50, handling: 100, kicking: 100, footyIQ: 100 },
+      position: 'SG',
+      stats: { speed: 50, strength: 50, stamina: 50, handling: 100, shooting: 100, hoopsIQ: 100 },
     });
     const highStrength = overallRating({
-      position: 'halfback',
-      stats: { speed: 50, strength: 100, stamina: 100, handling: 50, kicking: 50, footyIQ: 50 },
+      position: 'SG',
+      stats: { speed: 50, strength: 100, stamina: 100, handling: 50, shooting: 50, hoopsIQ: 50 },
     });
     expect(highSkill).toBeGreaterThan(highStrength);
   });
 
   it('returns a value within 1..100', () => {
     const r = overallRating({
-      position: 'halfback',
-      stats: { speed: 1, strength: 1, stamina: 1, handling: 1, kicking: 1, footyIQ: 1 },
+      position: 'SG',
+      stats: { speed: 1, strength: 1, stamina: 1, handling: 1, shooting: 1, hoopsIQ: 1 },
     });
     expect(r).toBeGreaterThanOrEqual(1);
     expect(r).toBeLessThanOrEqual(100);
@@ -84,9 +84,9 @@ describe('generatePlayer — shape & bounds', () => {
 
   it('respects opts overrides', () => {
     const rng = makeRng(8);
-    const p = generatePlayer(rng, { age: 25, position: 'hooker', quality: 'star' });
+    const p = generatePlayer(rng, { age: 25, position: 'PG', quality: 'star' });
     expect(p.age).toBe(25);
-    expect(p.position).toBe('hooker');
+    expect(p.position).toBe('PG');
   });
 
   it('wage derives from overall rating', () => {

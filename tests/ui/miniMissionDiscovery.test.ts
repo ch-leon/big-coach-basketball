@@ -69,19 +69,19 @@ it('shows the prop fit that the young lock had on the discovery date', async () 
   const s = reload();
   const d = s.miniMissions.discoveries![0];
   const owner = s.miniMissions.results.find(r => r.terms.runKey === d.runKey)!;
-  expect(d.before.position).toBe('lock');
+  expect(d.before.position).toBe('PF');
   expect(ezra(s).age).toBeLessThanOrEqual(21);
   // Compare the same completed discovery in the prop slot on either side
   // of a role award. This is a display fixture, never written to storage.
   if (owner.terms.kind !== 'unhappyTalk') throw Error('Expected discovery');
   owner.reviewed = true;
-  owner.terms.slot = d.slot = LINEUP_SLOTS.indexOf('prop');
+  owner.terms.slot = d.slot = LINEUP_SLOTS.indexOf('C');
   const after = {...d.before,...discoveryUpgrade(d.before)!};
   for (const [season,week,earned] of [[1,8,true],[1,13,false],[2,8,false]] as const) {
-    ezra(s).learnedProp = {runKey:'prop',season,week,rivalId:'rival-scorpions',teacher:owner.terms.people[1],before:d.before};
+    ezra(s).learnedCentre = {runKey:'C',season,week,rivalId:'rival-scorpions',teacher:owner.terms.people[1],before:d.before};
     openMiniMissionDetail(d.runKey);
-    const role = earned ? {learnedProp:ezra(s).learnedProp!} : {};
-    const rating = (player: typeof d.before) => effectiveRating({...player,...role},'prop');
+    const role = earned ? {learnedCentre:ezra(s).learnedCentre!} : {};
+    const rating = (player: typeof d.before) => effectiveRating({...player,...role},'C');
     expect.soft(q('[data-mini-discovery]')!.words()).toContain(`Prop ${rating(d.before)} → ${rating(after)}`);
     closeScreen();
   }

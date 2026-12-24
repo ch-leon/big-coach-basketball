@@ -455,24 +455,24 @@ describe('rival styles over a season (#249, N11)', () => {
   });
 
   it('the nine shape (#322): backs Speed and pack Strength margins, stat means and age by id', () => {
-    const stats = (speed: number, strength: number) => ({ speed, strength, stamina: 60, handling: 50, kicking: 50, footyIQ: 70 });
+    const stats = (speed: number, strength: number) => ({ speed, strength, stamina: 60, handling: 50, shooting: 50, hoopsIQ: 70 });
     const nine = [
-      { id: 'a', position: 'winger', stats: stats(80, 50) },
-      { id: 'b', position: 'centre', stats: stats(70, 60) },
-      { id: 'c', position: 'prop', stats: stats(50, 80) },
-      { id: 'd', position: 'halfback', stats: stats(60, 50) },
+      { id: 'a', position: 'SG', stats: stats(80, 50) },
+      { id: 'b', position: 'SF', stats: stats(70, 60) },
+      { id: 'c', position: 'C', stats: stats(50, 80) },
+      { id: 'd', position: 'SG', stats: stats(60, 50) },
     ];
     const shape = nineShape(nine, new Map([['a', 24], ['c', 30]]));
     expect(shape.speed).toBe(65);
     expect(shape.strength).toBe(60);
     expect(shape.backsSpeed).toBe(10);
     expect(shape.packStrength).toBe(20);
-    expect(shape).toMatchObject({ handling: 50, kicking: 50, footyIQ: 70, stamina: 60, age: 27 });
+    expect(shape).toMatchObject({ handling: 50, shooting: 50, hoopsIQ: 70, stamina: 60, age: 27 });
     expect(nineShape([]).age).toBe(0);
   });
 
   it('the shape table and Expansive split by the defence it faced (#322)', () => {
-    const flat: NineShape = { backsSpeed: 0, packStrength: 0, speed: 60, strength: 60, handling: 60, kicking: 60, footyIQ: 60, stamina: 60, age: 26 };
+    const flat: NineShape = { backsSpeed: 0, packStrength: 0, speed: 60, strength: 60, handling: 60, shooting: 60, hoopsIQ: 60, stamina: 60, age: 26 };
     const fast: NineShape = { ...flat, backsSpeed: 8, speed: 64 };
     const vs = (defence: 'slide' | 'rush', homeScore: number, gap = 0): StyleGame => ({
       home: { attack: 'expansive', defence: 'slide' }, away: { attack: 'balanced', defence },
@@ -500,7 +500,6 @@ describe('rival styles over a season (#249, N11)', () => {
 
 it('plays and reloads a full UK season and rolls into another with the UK shape (#488)', async () => {
   const { preparePack, selectPack } = await import('../../src/content');
-  await preparePack('uk');
   try {
     const r = runSoak({ seed: 101, seasons: 2, mode: 'managed', pack: 'uk' });
     expect(r.problems).toEqual([]);
@@ -516,7 +515,7 @@ it('plays and reloads a full UK season and rolls into another with the UK shape 
     expect(loaded.problems).toEqual([]);
     expect(loaded.seasons).toHaveLength(1);
     expect(getState().pack).toBe('uk');
-  } finally { selectPack('au'); }
+  } finally { }
 }, 180_000);
 
 // #1000: missions in the League soak. The season table in

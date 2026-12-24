@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CLASSIC_CLUB_COUNT, UK_CLASSIC_CLUB_COUNT, isClassicSave, isLeagueCareerCalendar } from '../../src/core/classicSave';
-import { preparePack, selectPack } from '../../src/content';
 import { createNewGame, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -22,7 +21,6 @@ describe('isClassicSave', () => {
   });
 
   it('recognises a UK Classic career, whose single table had 12 clubs', async () => {
-    await preparePack('uk');
     try {
       const uk = createNewGame('Ashcombe Old Boys', 7, { pack: 'uk', home: { town: 'Ashcombe', country: 'GB' } });
       uk.league = initLeague(uk);
@@ -33,7 +31,7 @@ describe('isClassicSave', () => {
       // Neither count alone is enough without the rest of the evidence.
       expect(isClassicSave({ ...uk, competitions: { leagueCareer: { phase: 'active' } } })).toBe(false);
       expect(isClassicSave({ ...uk, league: { ...uk.league, clubs: uk.league.clubs.slice(0, 8) } })).toBe(false);
-    } finally { selectPack('au'); }
+    } finally { }
   });
 
   it('never classes a real League career, or a save newer than this game, as Classic', async () => {

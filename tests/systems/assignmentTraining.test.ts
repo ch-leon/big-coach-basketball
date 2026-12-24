@@ -7,11 +7,11 @@ function samplePlayer(overrides: Partial<Player> = {}): Player {
   return {
     ...getState().squad[0]!,
     age: 25,
-    position: 'lock',
+    position: 'PF',
     traits: [],
     injuredWeeks: 0,
-    stats: { speed: 50, strength: 50, stamina: 50, handling: 20, kicking: 20, footyIQ: 50 },
-    ceilings: { speed: 52, strength: 55, stamina: 53, footyIQ: 54 },
+    stats: { speed: 50, strength: 50, stamina: 50, handling: 20, shooting: 20, hoopsIQ: 50 },
+    ceilings: { speed: 52, strength: 55, stamina: 53, hoopsIQ: 54 },
     xp: 0,
     level: 1,
     unspentPoints: 0,
@@ -52,7 +52,7 @@ describe('camp award', () => {
 
   it('spends banked points through a fractional ceiling and uses the existing fallback', () => {
     const before = samplePlayer({
-      xp: 70, unspentPoints: 2, ceilings: { strength: 50.5, stamina: 52, speed: 50, footyIQ: 50 },
+      xp: 70, unspentPoints: 2, ceilings: { strength: 50.5, stamina: 52, speed: 50, hoopsIQ: 50 },
     });
     const { player, receipt } = applyCampAward(before, { ...options, campFocus: 'strength' });
     expect(receipt).toEqual({
@@ -65,7 +65,7 @@ describe('camp award', () => {
 
   it('uses existing banked points first when the ceilings stop spending', () => {
     const before = samplePlayer({
-      xp: 70, unspentPoints: 2, ceilings: { strength: 50.5, stamina: 50, speed: 50, footyIQ: 50 },
+      xp: 70, unspentPoints: 2, ceilings: { strength: 50.5, stamina: 50, speed: 50, hoopsIQ: 50 },
     });
     const { player, receipt } = applyCampAward(before, options);
     expect(receipt).toMatchObject({
@@ -107,10 +107,10 @@ describe('camp award', () => {
   });
 
   it('offers Balanced and uncapped shown stats even before the player has any points', () => {
-    const player = samplePlayer({ ceilings: { strength: 50, stamina: 50.5, speed: 51, footyIQ: 50 } });
+    const player = samplePlayer({ ceilings: { strength: 50, stamina: 50.5, speed: 51, hoopsIQ: 50 } });
     expect(campTrainingFoci(player)).toEqual(['balanced', 'stamina', 'speed']);
     expect(campTrainingFoci({
-      ...player, position: 'halfback', ceilings: { handling: 20, kicking: 20.5, footyIQ: 50, speed: 51 },
-    })).toEqual(['balanced', 'kicking', 'speed']);
+      ...player, position: 'SG', ceilings: { handling: 20, shooting: 20.5, hoopsIQ: 50, speed: 51 },
+    })).toEqual(['balanced', 'shooting', 'speed']);
   });
 });

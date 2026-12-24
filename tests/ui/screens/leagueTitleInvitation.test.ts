@@ -10,6 +10,7 @@ import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { initSeasonEndFeedback, openHistoryScreen } from '../../../src/ui/screens/history';
 import { openLeagueSelection } from '../../../src/ui/screens/leagueSelection';
 import { stubDocument, type StubNode } from '../stubDom';
+import { EMPTY_MATCH } from '../../helpers/result';
 
 const invitation = '[data-nrl-league-invitation]';
 const nextSeason = '[data-review-choose-league]';
@@ -45,8 +46,7 @@ function playSeason(winFinal: boolean): Events['match:finished'] {
     const homeWins = (fixture.homeId === getState().clubId) === (winFinal || getState().week < weeks);
     lastResult = { fixture, result: {
       homeScore: homeWins ? 24 : 0, awayScore: homeWins ? 0 : 24,
-      events: [], injuries: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-      weather: 'clear', momentumTimeline: [],
+      events: [], injuries: [], ...EMPTY_MATCH,
     } };
   });
   for (let week = 1; week <= weeks; week++) {

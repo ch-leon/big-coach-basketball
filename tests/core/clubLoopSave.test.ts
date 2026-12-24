@@ -61,15 +61,15 @@ describe('v53 migration', () => {
     const s = clone(createNewGame('Forged', 9));
     const forged = { ...s, version: 50 };
     expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt', message: expect.stringMatching(/club loop balances from a later format/) });
-    expect(validateInput(forged as never, 50)).toBe('Invalid save data: club loop.');
+    expect(validateInput(forged as never)).toBe('Invalid save data: club loop.');
   });
 });
 
 describe('save validation', () => {
   const fresh = (): GameState => clone(createNewGame('Valid', 11));
   it('needs the club loop at v53', () => {
-    expect(validateInput(fresh() as never, SAVE_VERSION)).toBeNull();
-    expect(validateInput(withoutClubLoop(fresh()) as never, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput(fresh() as never)).toBeNull();
+    expect(validateInput(withoutClubLoop(fresh()) as never)).toBe('Invalid save data: club loop.');
     expect(validateInput(withoutClubLoop(fresh()) as never, CLUB_LOOP_SAVE_VERSION)).toBe('Invalid save data: club loop.');
     expect(migrateState(withoutClubLoop(fresh())).ok).toBe(false);
   });
@@ -88,7 +88,7 @@ describe('save validation', () => {
   ])('refuses %s', (_name, patch) => {
     const s = fresh();
     const clubLoop = JSON.parse(JSON.stringify({ ...s.clubLoop, ...patch }));
-    expect(validateInput({ ...s, clubLoop } as never, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput({ ...s, clubLoop } as never)).toBe('Invalid save data: club loop.');
   });
 });
 

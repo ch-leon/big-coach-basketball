@@ -9,7 +9,7 @@ const pairs = [
   { pack: 'uk', difficulty: 'hard', role: 'reserve', mode: 'auto' },
   { pack: 'uk', difficulty: 'normal', role: 'starter', mode: 'saved-manual' },
   { pack: 'au', difficulty: 'easy', role: 'bench', mode: 'qa-manual' },
-] satisfies { pack: 'au' | 'uk'; difficulty: 'easy' | 'normal' | 'hard'; role: AssignmentQARole; mode: AssignmentQAMode }[];
+] satisfies { pack: 'au'; difficulty: 'easy' | 'normal' | 'hard'; role: AssignmentQARole; mode: AssignmentQAMode }[];
 
 describe('production Skills Camp QA', () => {
   it.each(pairs)('$pack $difficulty $role uses its matched decline career in $mode mode', async options => {

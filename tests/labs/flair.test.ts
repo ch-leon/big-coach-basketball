@@ -83,7 +83,7 @@ describe('hats, glasses, piercings and paint', () => {
 
   it('leaves Mick Barrow and the referee as they were', () => {
     const mick = profileAppearanceKey('v1-captain-mick-barrow');
-    expect(appearanceFor(mick, 'prop')).toEqual(plainAppearance(mick, 'prop'));
+    expect(appearanceFor(mick, 'C')).toEqual(plainAppearance(mick, 'C'));
     expect(refereeLook()).not.toHaveProperty('flair');
   });
 

@@ -47,7 +47,7 @@ function slotKind(id: number): 'trial' | 'rest' | 'bye' | 'match' {
   return c.instances.some(i => i.season === s.season && i.fixtures.some(f => f.slot === id && (f.homeId === s.clubId || f.awayId === s.clubId))) ? 'match' : 'bye';
 }
 
-/** A fresh League career with a level-1 Paddock (4 Protein), Video Room (4 Electrolytes) and Canteen (4 Snags), at 1,200 supporters. */
+/** A fresh League career with a level-1 Paddock (4 Protein), Film Room (4 Electrolytes) and Canteen (4 Snags), at 1,200 supporters. */
 async function builtCareer(): Promise<void> {
   await leagueCareer(43);
   expect(addFacility('trainingPaddock', 0, 0, 1)).not.toBeNull();
@@ -244,14 +244,14 @@ describe('the end of the season', () => {
       ] },
       supporters: { ...stage3a.supporters, reached: ['regulars', 'standingRoom'] } });
     expect(closed.competitions!.calendar!.elapsedIntervals).toBe(5);
-    expect(validateInput(closed as never, closed.version)).toBeNull();
+    expect(validateInput(closed as never)).toBeNull();
     // Waiting for next season's choice: no slot settles, nothing pays.
     advanceWeek(); advanceWeeks(3);
     expect(getState()).toBe(closed);
   });
 
   it('announces outstanding renewals at entry and carries remaining camp games into the new league', () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = readFileSync(new URL('../fixtures/saves/league-career/next-season-choice.json', import.meta.url), 'utf8');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = installed.state;
@@ -276,7 +276,7 @@ describe('the end of the season', () => {
   });
 
   it('a slot of the new season pays after the rollover', async () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = readFileSync(new URL('../fixtures/saves/league-career/next-season-choice.json', import.meta.url), 'utf8');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = installed.state;

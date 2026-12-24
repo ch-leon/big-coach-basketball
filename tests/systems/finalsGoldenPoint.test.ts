@@ -11,6 +11,7 @@ import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { SEASON_ROUNDS } from '../../src/config';
 import type { MatchResult } from '../../src/sim/events';
+import { EMPTY_MATCH } from '../helpers/result';
 
 function newGame(): void {
   bus.clear();
@@ -62,9 +63,7 @@ describe('golden point at matchday (N9.4)', () => {
       homeScore: 12,
       awayScore: 12,
       events: [{ t: 7, kind: 'half-time', teamId: PLAYER_ID }, { t: 14, kind: 'half-time', teamId: PLAYER_ID }, { t: 18, kind: 'full-time', teamId: PLAYER_ID }],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-      weather: 'clear',
-      momentumTimeline: [],
+      ...EMPTY_MATCH,
       injuries: [],
     };
     bus.emit('match:finished', { fixture, result });
@@ -92,9 +91,7 @@ describe('golden point at matchday (N9.4)', () => {
       homeScore: 17,
       awayScore: 16,
       events: [{ t: 19, kind: 'field-goal', teamId: PLAYER_ID, detail: 'good' }, { t: 19, kind: 'full-time', teamId: PLAYER_ID, detail: 'golden-point' }],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-      weather: 'clear',
-      momentumTimeline: [],
+      ...EMPTY_MATCH,
       injuries: [],
     };
     bus.emit('match:finished', { fixture, result });

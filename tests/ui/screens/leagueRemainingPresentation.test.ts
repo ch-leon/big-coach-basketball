@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, loadState, type SeasonRecord } from '../../../src/core/state';
 import { __setStorage, __unlockSaves } from '../../../src/core/save';
 import { bus, type Events } from '../../../src/core/events';
-import { preparePack, selectPack } from '../../../src/content';
 import { AU_CAREER_PROFILE } from '../../../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../../../src/content/career/uk';
 import { setupStructuralDivisionCareer } from '../../../src/systems/divisionCareer';
 import { setCareerNamespace } from '../../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../../src/core/storageKeys';
@@ -23,11 +21,12 @@ import { guidePage, renderGuidePage } from '../../../src/ui/guide/guide';
 import { weekSnapshot, weekSummary } from '../../../src/ui/weekSummary';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
+import { EMPTY_MATCH } from '../../helpers/result';
 
-async function admitted(region: 'au' | 'uk') {
-  setCareerNamespace(DEV_TEST_PREFIX); await preparePack(region);
-  createNewGame('Real League', 573, region === 'uk' ? { pack: 'uk', home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
-  const profile = region === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE;
+async function admitted(region: 'au') {
+  setCareerNamespace(DEV_TEST_PREFIX);
+  createNewGame('Real League', 573);
+  const profile = AU_CAREER_PROFILE;
   const s = structuredClone(setupStructuralDivisionCareer(profile, 573, undefined, { enterOpenCup: false }));
   const c = s.competitions!;
   c.leagueCareer = { version: 1, scheduleSeed: 573, clubId: s.clubId, phase: 'initial-choice', access: [{ leagueId: profile.startingDivisionId }],
@@ -43,16 +42,16 @@ function controlledInterval() {
   if (!match) return;
   const home = match.fixture.homeId === getState().clubId;
   const result: Events['match:finished']['result'] = { homeScore: home ? 24 : 0, awayScore: home ? 0 : 24, events: [], injuries: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [] };
+    ...EMPTY_MATCH };
   bus.emit('match:finished', { fixture: match.fixture, result });
   return { fixture: match.fixture, result };
 }
 
 beforeEach(() => { const bytes = new Map<string, string>(); const storage = { getItem: (key: string) => bytes.get(key) ?? null, setItem: (key: string, value: string) => { bytes.set(key, value); }, removeItem: (key: string) => { bytes.delete(key); } }; __setStorage(storage); __unlockSaves(); vi.stubGlobal('localStorage', storage); bus.clear(); stubDocument(); vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => {}); });
-afterEach(() => { __setStorage(null); closeScreen(); closeModal(); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); selectPack('au'); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { __setStorage(null); closeScreen(); closeModal(); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('saved League presentation outside the hub', () => {
-  it.each(['au', 'uk'] as const)('uses real %s home fixture dates, quiet intervals, and saved help format', async region => {
+  it.each(['au'] as const)('uses real %s home fixture dates, quiet intervals, and saved help format', async region => {
     loadState(await admitted(region)); registerAllSystems();
     time.withFastForward(() => { for (let n = 0; n < 4; n++) time.advanceWeek(); });
     const s = getState(); const view = leagueSeasonView(s)!;
@@ -124,7 +123,7 @@ describe('saved League presentation outside the hub', () => {
     f.result = { homeScore: 12, awayScore: 0, winnerId: f.homeId, decider: 'score' };
     const saved = leagueFixtureView(own, f), fixture = saved.bridge;
     const result: Events['match:finished']['result'] = { homeScore: 12, awayScore: 0, events: [], injuries: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [] };
+      ...EMPTY_MATCH };
     const cash = { base: 8000, home: 2000, performance: 0, sponsor: 0, total: 10000 };
     state.matchIncome = [{ id: 'component-receipt', season: state.season, fixture, neutral: true, kind: 'played', matchBase: 8000,
       homeSponsor: 0, awaySponsor: 0, homeStand: 0, receipt: { home: cash, away: cash } }];
@@ -152,7 +151,7 @@ describe('saved League presentation outside the hub', () => {
     time.advanceWeek(); stop(); expect(kickoff).toBeDefined();
     bus.emit('match:finished', { fixture: kickoff!.fixture, result: {
       homeScore: 12, awayScore: 0, events: [], injuries: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [],
+      ...EMPTY_MATCH,
     } });
     // SuperCOOKED 44: "Match report" heads the sheet; the saved date and stage ride in its result pill.
     const report = (document.body as unknown as StubNode).querySelector('.nrl-rp-head')!;

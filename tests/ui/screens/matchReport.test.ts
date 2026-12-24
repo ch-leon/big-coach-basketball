@@ -18,16 +18,16 @@ import { playerOfTheMatch } from '../../../src/systems/stats';
 import { summaryLines } from '../../../src/match/view/commentary';
 import type { MatchEvent, MatchResult, TeamSheet } from '../../../src/sim/events';
 
-const POSITIONS = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'] as const;
+const POSITIONS = ['PG', 'SG', 'SG', 'SF', 'PG', 'SG', 'PG', 'C', 'PF'] as const;
 const sheet = (id: string, name: string): TeamSheet => ({
   clubId: id,
   name,
   attack: 60,
   defense: 60,
-  kicking: 60,
+  shooting: 60,
   fitness: 60,
   colors: ['#111', '#eee'],
-  roster: POSITIONS.map((position, i) => ({ name: `${name} ${i}`, position, stats: { speed: 60, strength: 60, stamina: 50, handling: 60, kicking: 60, footyIQ: 60 } })),
+  roster: POSITIONS.map((position, i) => ({ name: `${name} ${i}`, position, stats: { speed: 60, strength: 60, stamina: 50, handling: 60, shooting: 60, hoopsIQ: 60 } })),
 });
 const names = { player: 'Live Test FC', 'rival-gulls': 'Gulls' };
 const fixture = { round: 3, homeId: 'player', awayId: 'rival-gulls' };
@@ -106,7 +106,7 @@ describe('match report (N9.5)', () => {
   });
 
   it('shows resolved Card Week passes in the report with the actual runner, metres and spill', () => {
-    const passer = { key: 'prop', name: 'Mo King', slot: 7 };
+    const passer = { key: 'C', name: 'Mo King', slot: 7 };
     const target = { key: 'fb', name: 'Kai West', slot: 0 };
     const fallback = { key: 'half', name: 'Joe Hart', slot: 5 };
     const events: MatchEvent[] = [
@@ -428,7 +428,7 @@ describe('named sponsors on the match report (#1020)', () => {
     // The pizza shop's line carries its feed (#1021); the others are cash alone.
     stubDocument();
     try {
-      const fed = { ...income!, sponsors: [...sponsors, { id: 'dummyHalfPizza' as const, amount: 400 }] };
+      const fed = { ...income!, sponsors: [...sponsors, { id: 'noLookPizza' as const, amount: 400 }] };
       const modal = openMatchReport(buildMatchReport(result, accepted, names, null, [], saved, fed)) as unknown as StubNode;
       const text = modal.querySelector('[data-match-payment="ordinary"]')!.words();
       expect(text).toContain('$400 and 3 Protein');

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { activePack, preparePack, selectPack } from '../../src/content';
+import { activePack } from '../../src/content';
 import { buildNewGameState, emptyFinance, type GameState } from '../../src/core/state';
 import type { CompetitionInstance, ExecutableCompetitionRewardPolicy } from '../../src/data/competition';
 import { competitionRewardsProblem } from '../../src/data/competitionRewards';
@@ -23,12 +23,9 @@ const policies = [
   { id: 'champion', kind: 'honour', stageId: 'cup', round: 2, title: 'Open Cup winner', squad: 'title-time-registered', execution: titleWin },
 ] as const satisfies readonly ExecutableCompetitionRewardPolicy[];
 
-beforeAll(async () => { await preparePack('uk'); });
-afterEach(() => selectPack('au'));
 
-function career(pack: 'au' | 'uk' = 'au', entrants = 2, enterPlayer = true, season = 1) {
-  selectPack(pack);
-  const initial = buildNewGameState('Waterside', 575, pack === 'uk' ? { home: { town: 'Here', country: 'GB' } } : {});
+function career(pack: 'au' = 'au', entrants = 2, enterPlayer = true, season = 1) {
+  const initial = buildNewGameState('Waterside', 575);
   const clubs = withRivalSquads(activePack().clubs.slice(0, 4), 575);
   const definition = { ...cupDefinition(pack), id: `${pack}:open-cup`, name: 'Open Cup' };
   definition.rewards = structuredClone([...policies]);

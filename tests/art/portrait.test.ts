@@ -147,7 +147,7 @@ describe('portraitDataUrl', () => {
 
   it('uses the look the match uses for that player id', () => {
     const id = 'p-abc';
-    const matchLook = castLooks([{ roster: [{ id, name: 'Renamed Player', position: 'prop' }] }])(id);
+    const matchLook = castLooks([{ roster: [{ id, name: 'Renamed Player', position: 'C' }] }])(id);
     expect(portraitDataUrl(id, KIT, fakeEncode)).toBe(fakeEncode(buildPortrait(matchLook, KIT, mouthForPlayer(id))));
   });
 

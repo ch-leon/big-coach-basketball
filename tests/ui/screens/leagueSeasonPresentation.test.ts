@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, loadState, setState } from '../../../src/core/state';
 import { bus } from '../../../src/core/events';
-import { preparePack, selectPack } from '../../../src/content';
-import { UK_CAREER_PROFILE } from '../../../src/content/career/uk';
 import { AU_CAREER_PROFILE } from '../../../src/content/career/au';
 import { __setStorage, __unlockSaves } from '../../../src/core/save';
 import { setCareerNamespace } from '../../../src/core/storage/local';
@@ -40,7 +38,7 @@ beforeEach(() => {
   __setStorage({getItem: k => bytes.get(k) ?? null, setItem: (k,v) => {bytes.set(k,v);}, removeItem: k => {bytes.delete(k);}});
   __unlockSaves();
   bus.clear(); stubDocument(); vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => {}); });
-afterEach(() => { __setStorage(null); closeScreen(); closeModal(); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); selectPack('au'); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { __setStorage(null); closeScreen(); closeModal(); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('League career presentation', () => {
   it('previews the saved scheduled fixture and only forecasts its actual week', () => {
@@ -149,10 +147,10 @@ describe('League choice HUD routing', () => {
 });
 
 
-function admittedCareer(region: 'au' | 'uk' = 'au') {
+function admittedCareer(region: 'au' = 'au') {
   setCareerNamespace(DEV_TEST_PREFIX);
-  createNewGame('Real League', 573, region === 'uk' ? { pack: 'uk', home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
-  const profile = region === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE;
+  createNewGame('Real League', 573);
+  const profile = AU_CAREER_PROFILE;
   const s = structuredClone(setupStructuralDivisionCareer(profile, 573, undefined, { enterOpenCup: false }));
   const c = s.competitions!;
   c.leagueCareer = { version: 1, scheduleSeed: 573, clubId: s.clubId, phase: 'initial-choice',
@@ -197,8 +195,7 @@ describe('admitted League cancellations', () => {
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)?.res).toBe('Cancelled');
   }, 30_000);
 
-  it.each(['au', 'uk'] as const)('keeps an admitted undated pending %s fixture out of current activity', async region => {
-    await preparePack(region);
+  it.each(['au'] as const)('keeps an admitted undated pending %s fixture out of current activity', async region => {
     loadState(admittedCareer(region)); registerAllSystems();
     time.withFastForward(() => { for (let i = 0; i < 4; i++) time.advanceWeek(); });
     const s = structuredClone(getState()); expect(s.week).toBe(5);
@@ -216,8 +213,7 @@ describe('admitted League cancellations', () => {
     expect(screen.words()).toContain('Pending');
   }, 30_000);
 
-  it.each(['au', 'uk'] as const)('marks All games current only for actual %s activity and labels pending rows', async region => {
-    await preparePack(region);
+  it.each(['au'] as const)('marks All games current only for actual %s activity and labels pending rows', async region => {
     loadState(admittedCareer(region)); registerAllSystems();
     time.withFastForward(() => { for (let i = 0; i < 4; i++) time.advanceWeek(); });
     const s = structuredClone(getState()); expect(s.week).toBe(5);

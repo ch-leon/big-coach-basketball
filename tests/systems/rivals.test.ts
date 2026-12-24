@@ -72,16 +72,16 @@ describe('generateRivalSquad', () => {
 describe('signings', () => {
   it('picks the best free agent at the weakest position who beats the current best there', () => {
     const rng = makeRng(3);
-    const squad = POSITIONS.map((pos) => rivalPlayer(rng, 'c', pos, pos === 'hooker' ? 40 : 60));
-    expect(weakestPosition(squad)).toBe('hooker');
-    const okHooker = rivalPlayer(rng, 'fa', 'hooker', 55);
-    const bestHooker = rivalPlayer(rng, 'fa', 'hooker', 62);
-    const prop = rivalPlayer(rng, 'fa', 'prop', 80);
+    const squad = POSITIONS.map((pos) => rivalPlayer(rng, 'c', pos, pos === 'PG' ? 40 : 60));
+    expect(weakestPosition(squad)).toBe('PG');
+    const okHooker = rivalPlayer(rng, 'fa', 'PG', 55);
+    const bestHooker = rivalPlayer(rng, 'fa', 'PG', 62);
+    const prop = rivalPlayer(rng, 'fa', 'C', 80);
     expect(pickSigning(squad, [okHooker, prop, bestHooker])?.id).toBe(bestHooker.id);
     // No hooker beats theirs → the best player who would walk into the side.
     expect(pickSigning(squad, [prop])?.id).toBe(prop.id);
     // Nobody good enough, or only academy prospects → nobody.
-    expect(pickSigning(squad, [rivalPlayer(rng, 'fa', 'prop', 30)])).toBeNull();
+    expect(pickSigning(squad, [rivalPlayer(rng, 'fa', 'C', 30)])).toBeNull();
     expect(pickSigning(squad, [{ ...bestHooker, junior: true }])).toBeNull();
   });
 
@@ -107,7 +107,7 @@ describe('signings', () => {
     squad[2] = rivalPlayer(rng, 'c', POSITIONS[2]!, 25);
     const worst = squad[2]!;
     const c: RivalClub = { ...club(50), squad };
-    const star = rivalPlayer(rng, 'fa', 'fullback', 85);
+    const star = rivalPlayer(rng, 'fa', 'PG', 85);
     const pool = [star, ...filler()];
     let r = rivalSigningTick([c], pool, makeRng(0));
     for (let seed = 1; seed < 400 && r.signed.length === 0; seed++) r = rivalSigningTick([c], pool, makeRng(seed));
@@ -130,7 +130,7 @@ describe('need signings', () => {
   /** Two at every position but one hooker (17), at overall 45. */
   const c0 = (): Player[] => {
     const rng = makeRng(32);
-    return POSITIONS.flatMap((pos) => (pos === 'hooker' ? [pos] : [pos, pos])).map((pos) => rivalPlayer(rng, 'c', pos, 45));
+    return POSITIONS.flatMap((pos) => (pos === 'PG' ? [pos] : [pos, pos])).map((pos) => rivalPlayer(rng, 'c', pos, 45));
   };
   /** A pool with a decent player at every position, plus filler. */
   const market = (target = 50, seed = 21): Player[] => {
@@ -150,14 +150,14 @@ describe('need signings', () => {
     const c = full();
     expect(c.squad).toHaveLength(RIVAL_SQUAD_SIZE);
     expect(rivalNeed(c.squad!)).toBeNull();
-    const hookers = c.squad!.filter((p) => p.position === 'hooker');
+    const hookers = c.squad!.filter((p) => p.position === 'PG');
     const noHooker = c.squad!.filter((p) => p.id !== hookers[0]!.id);
-    expect(rivalNeed(noHooker)).toEqual({ kind: 'thin', position: 'hooker' });
+    expect(rivalNeed(noHooker)).toEqual({ kind: 'thin', position: 'PG' });
     // Injured or suspended players don't count as cover.
     const hurt = c.squad!.map((p) => (p.id === hookers[0]!.id ? { ...p, injuredWeeks: 3 } : p));
-    expect(rivalNeed(hurt)).toEqual({ kind: 'thin', position: 'hooker' });
+    expect(rivalNeed(hurt)).toEqual({ kind: 'thin', position: 'PG' });
     const banned = c.squad!.map((p) => (p.id === hookers[0]!.id ? { ...p, suspendedWeeks: 2 } : p));
-    expect(rivalNeed(banned)?.position).toBe('hooker');
+    expect(rivalNeed(banned)?.position).toBe('PG');
     // Two short, but every position still has two: a size need.
     const short = POSITIONS.flatMap(pos => c.squad!.filter(p => p.position === pos).slice(0, 2));
     expect(short.length).toBeLessThan(RIVAL_SQUAD_SIZE);
@@ -166,14 +166,14 @@ describe('need signings', () => {
 
   it('fills the gap with the best affordable player at that position', () => {
     const c = full();
-    const hooker = c.squad!.find((p) => p.position === 'hooker')!;
+    const hooker = c.squad!.find((p) => p.position === 'PG')!;
     const thin: RivalClub = { ...c, squad: c.squad!.filter((p) => p.id !== hooker.id) };
     const rng = makeRng(30);
-    const okHooker = rivalPlayer(rng, 'fa', 'hooker', 48);
-    const goodHooker = rivalPlayer(rng, 'fa', 'hooker', 58);
-    const star = rivalPlayer(rng, 'fa', 'prop', 80);
+    const okHooker = rivalPlayer(rng, 'fa', 'PG', 48);
+    const goodHooker = rivalPlayer(rng, 'fa', 'PG', 58);
+    const star = rivalPlayer(rng, 'fa', 'C', 80);
     const pool = [okHooker, star, goodHooker, ...filler()];
-    expect(pickNeedSigning(thin.squad!, pool, { kind: 'thin', position: 'hooker' })?.id).toBe(goodHooker.id);
+    expect(pickNeedSigning(thin.squad!, pool, { kind: 'thin', position: 'PG' })?.id).toBe(goodHooker.id);
     const r = firstSigning([thin], pool);
     expect(r.signed).toEqual([{ clubId: c.id, playerId: goodHooker.id, overall: overallRating(goodHooker), reason: 'thin' }]);
     expect(rivalNeed(r.clubs[0]!.squad!)).toBeNull();
@@ -182,20 +182,20 @@ describe('need signings', () => {
 
   it('respects the salary cap: a player it cannot afford is passed over for one it can', () => {
     const rng = makeRng(31);
-    const pricey = rivalPlayer(rng, 'fa', 'hooker', 90);
-    const cheap = rivalPlayer(rng, 'fa', 'hooker', 35);
+    const pricey = rivalPlayer(rng, 'fa', 'PG', 90);
+    const cheap = rivalPlayer(rng, 'fa', 'PG', 35);
     // Two at every position but hooker, everyone the same: find a level that leaves
     // room for the cheap hooker but not the dear one, even after a release.
     const base = c0();
     let squad: Player[] | null = null;
     for (let level = 30; level <= 99 && !squad; level++) {
-      const sq = base.map((p) => ({ ...p, stats: { speed: level, strength: level, stamina: level, handling: level, kicking: level, footyIQ: level } }));
+      const sq = base.map((p) => ({ ...p, stats: { speed: level, strength: level, stamina: level, handling: level, shooting: level, hoopsIQ: level } }));
       const room = RIVAL_WAGE_CAP - squadWages(sq);
       const freed = squadWages(sq.slice(0, 1));
       if (room >= squadWages([cheap]) && room + freed < squadWages([pricey])) squad = sq;
     }
     expect(squad).not.toBeNull();
-    const need = { kind: 'thin', position: 'hooker' } as const;
+    const need = { kind: 'thin', position: 'PG' } as const;
     expect(rivalNeed(squad!)).toEqual(need);
     expect(pickNeedSigning(squad!, [pricey, cheap], need)?.id).toBe(pricey.id);
     // Selection no longer uses the obsolete weekly-wage cap. The actual
@@ -240,7 +240,7 @@ describe('need signings', () => {
 
   it('a club in need doesn\'t take a player instantly: some weeks it waits', () => {
     const c = full();
-    const thin: RivalClub = { ...c, squad: c.squad!.filter((p) => p.position !== 'lock' || p !== c.squad!.find((q) => q.position === 'lock')) };
+    const thin: RivalClub = { ...c, squad: c.squad!.filter((p) => p.position !== 'PF' || p !== c.squad!.find((q) => q.position === 'PF')) };
     const pool = market(50);
     const signedWeeks = Array.from({ length: 100 }, (_, seed) => rivalSigningTick([thin], pool, makeRng(seed)).signed.length);
     const rate = signedWeeks.reduce((t, n) => t + n, 0) / 100;
@@ -254,9 +254,9 @@ describe('need signings', () => {
     expect(rivalSigningTick(clubs, pool, makeRng(5), { start: 3 })).toEqual(rivalSigningTick(clubs, pool, makeRng(5), { start: 3 }));
     // Two clubs short of a lock, a star and a journeyman lock: when both sign, the club picking first gets the star.
     const rng = makeRng(62);
-    const star = rivalPlayer(rng, 'fa', 'lock', 75);
-    const journeyman = rivalPlayer(rng, 'fa', 'lock', 45);
-    const lockless = [full(50, 63), { ...full(50, 64), id: 'rival-other' }].map((c) => ({ ...c, squad: c.squad!.filter((p) => p.position !== 'lock') }));
+    const star = rivalPlayer(rng, 'fa', 'PF', 75);
+    const journeyman = rivalPlayer(rng, 'fa', 'PF', 45);
+    const lockless = [full(50, 63), { ...full(50, 64), id: 'rival-other' }].map((c) => ({ ...c, squad: c.squad!.filter((p) => p.position !== 'PF') }));
     const winner = (start: number): string | undefined => {
       for (let seed = 0; seed < 200; seed++) {
         const r = rivalSigningTick(lockless, [star, journeyman, ...filler()], makeRng(seed), { start });
@@ -275,8 +275,8 @@ describe('need signings', () => {
     expect(notableOverall(pool)).toBe(ovr[1]); // top 20% of 10 = the best two
     expect(notableOverall([])).toBe(Infinity);
     const c = full();
-    const thin: RivalClub = { ...c, squad: c.squad!.filter((p) => p.position !== 'lock') };
-    const lockMid = { ...rivalPlayer(rng, 'fa', 'lock', 50), id: 'lock-mid' };
+    const thin: RivalClub = { ...c, squad: c.squad!.filter((p) => p.position !== 'PF') };
+    const lockMid = { ...rivalPlayer(rng, 'fa', 'PF', 50), id: 'lock-mid' };
     const r = firstSigning([thin], [lockMid, ...filler()], { notable: overallRating(lockMid) + 1 });
     expect(r.signed[0]!.playerId).toBe('lock-mid');
     expect(r.news).toEqual([]);
@@ -326,7 +326,7 @@ describe('rolloverRivals', () => {
 describe('weekly development and the league anchor (#143)', () => {
   it.each([[19, 1], [34, -1]])('keeps the five-draw order across players aged %i, freezing hidden stats', (age, delta) => {
     const p = agent(makeRng(536), { age, stats: {
-      speed: 50, strength: 50, stamina: 50, handling: 35, kicking: 70, footyIQ: 50,
+      speed: 50, strength: 50, stamina: 50, handling: 35, shooting: 70, hoopsIQ: 50,
     } });
     const withHeadroom = { ...p, ceilings: Object.fromEntries(shownStats(p.position).map(key => [key, 100])) };
     const rng = makeRng(536);
@@ -335,11 +335,11 @@ describe('weekly development and the league anchor (#143)', () => {
     const first = developRivalPlayerWeek(withHeadroom, rng);
     expect(next).toHaveBeenCalledTimes(5);
     expect(first.stats).toEqual(withShownStats(p.position, p.stats, { speed: 50 + delta, strength: 50, stamina: 50 + delta,
-      handling: 35 + delta, kicking: 70 + delta, footyIQ: 50 }));
+      handling: 35 + delta, shooting: 70 + delta, hoopsIQ: 50 }));
     const second = developRivalPlayerWeek(withHeadroom, rng);
     expect(next).toHaveBeenCalledTimes(10);
     expect(second.stats).toEqual(withShownStats(p.position, p.stats, { speed: 50, strength: 50 + delta, stamina: 50,
-      handling: 35, kicking: 70, footyIQ: 50 + delta }));
+      handling: 35, shooting: 70, hoopsIQ: 50 + delta }));
     expect(draws).toEqual([]);
   });
 
@@ -355,7 +355,7 @@ describe('weekly development and the league anchor (#143)', () => {
     const gain = (age: number): number => {
       let total = 0;
       for (let i = 0; i < 40; i++) {
-        const p = rivalPlayer(rng, 'c', 'lock', RIVAL_LEAGUE_MEAN, age); // at the mean, so no pull
+        const p = rivalPlayer(rng, 'c', 'PF', RIVAL_LEAGUE_MEAN, age); // at the mean, so no pull
         const after = season(p, 100 + i);
         for (const k of Object.keys(after.stats) as (keyof Player['stats'])[]) expect(Number.isInteger(after.stats[k])).toBe(true);
         total += overallRating(after) - overallRating(p);
@@ -373,8 +373,8 @@ describe('weekly development and the league anchor (#143)', () => {
 
   it('the pull brings a star down and a battler up over a season', () => {
     const rng = makeRng(11);
-    const star = rivalPlayer(rng, 'c', 'prop', 80, 27);
-    const battler = rivalPlayer(rng, 'c', 'prop', 35, 27);
+    const star = rivalPlayer(rng, 'c', 'C', 80, 27);
+    const battler = rivalPlayer(rng, 'c', 'C', 35, 27);
     expect(overallRating(season(star, 1))).toBeLessThan(overallRating(star));
     expect(overallRating(season(battler, 1))).toBeGreaterThan(overallRating(battler));
   });
@@ -417,11 +417,11 @@ describe('weekly development and the league anchor (#143)', () => {
   });
 
   it('preserves the five-draw order per player in the anchor even when ceilings block gains', () => {
-    const base = rivalPlayer(makeRng(542), 'c', 'halfback', 35, 27);
-    const stats = { speed: 35, strength: 35, stamina: 35, handling: 35, kicking: 35, footyIQ: 35 };
-    const first: Player = { ...base, stats, ceilings: { speed: 35, handling: 35.25, kicking: 35, footyIQ: 40 } };
-    const second: Player = { ...base, id: 'second', position: 'prop', stats,
-      ceilings: { strength: 35.01, stamina: 40, speed: 40, footyIQ: 35 } };
+    const base = rivalPlayer(makeRng(542), 'c', 'SG', 35, 27);
+    const stats = { speed: 35, strength: 35, stamina: 35, handling: 35, shooting: 35, hoopsIQ: 35 };
+    const first: Player = { ...base, stats, ceilings: { speed: 35, handling: 35.25, shooting: 35, hoopsIQ: 40 } };
+    const second: Player = { ...base, id: 'second', position: 'C', stats,
+      ceilings: { strength: 35.01, stamina: 40, speed: 40, hoopsIQ: 35 } };
     // No age/pull hits, then five anchor draws each, in the same stat/player order.
     const draws = [...Array<number>(10).fill(.999), 0, .999, 0, 0, .999, .999, 0, .999, .999, 0];
     const rng = makeRng(542);
@@ -435,8 +435,8 @@ describe('weekly development and the league anchor (#143)', () => {
   });
 
   it('preserves the zero-adjustment skip without drawing dice', () => {
-    const p: Player = { ...rivalPlayer(makeRng(542), 'c', 'halfback', 55, 27),
-      stats: { speed: 55, strength: 55, stamina: 55, handling: 55, kicking: 55, footyIQ: 55 } };
+    const p: Player = { ...rivalPlayer(makeRng(542), 'c', 'SG', 55, 27),
+      stats: { speed: 55, strength: 55, stamina: 55, handling: 55, shooting: 55, hoopsIQ: 55 } };
     const rng = makeRng(542);
     expect(developRivalPlayerWeek(p, rng)).toBe(p);
     developRivalsWeek([{ ...club(55), squad: [p] }], rng);

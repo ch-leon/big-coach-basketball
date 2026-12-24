@@ -8,26 +8,26 @@ function player(name: string, position: Position, rating: number): Player {
   return {
     ...generatePlayerAround(makeRng(15838), rating, { position }),
     id: name, name, injuredWeeks: 0,
-    stats: { speed: rating, strength: rating, stamina: rating, handling: rating, kicking: rating, footyIQ: rating },
+    stats: { speed: rating, strength: rating, stamina: rating, handling: rating, shooting: rating, hoopsIQ: rating },
   };
 }
 
 function side(bench: Player[], reserves: Player[] = []) {
-  const nine = LINEUP_SLOTS.map((pos, i) => player(pos === 'prop' ? 'Barrow' : 'Starter' + i, pos, 75));
+  const nine = LINEUP_SLOTS.map((pos, i) => player(pos === 'C' ? 'Barrow' : 'Starter' + i, pos, 75));
   const lineup = { ...autoPick(nine), bench: bench.map((p) => p.id) };
   nine[7]!.injuredWeeks = 1;
   return { lineup, squad: [...nine, ...bench, ...reserves] };
 }
 
 describe('day-of cover (#1333)', () => {
-  const wolstenby = player('Wolstenby', 'five-eighth', 60);
-  const bombscombe = player('Bombscombe', 'prop', 51);
+  const wolstenby = player('Wolstenby', 'PG', 60);
+  const bombscombe = player('Bombscombe', 'C', 51);
 
   it('starts the better reserve prop, keeps the coach’s bench and names the cover', () => {
-    const bench = [wolstenby, player('A', 'winger', 55), player('B', 'centre', 56), player('C', 'hooker', 59)];
+    const bench = [wolstenby, player('A', 'SG', 55), player('B', 'SF', 56), player('C', 'PG', 59)];
     const { lineup, squad } = side(bench, [bombscombe]);
-    expect(effectiveRating(wolstenby, 'prop')).toBe(48);
-    expect(effectiveRating(bombscombe, 'prop')).toBe(51);
+    expect(effectiveRating(wolstenby, 'C')).toBe(48);
+    expect(effectiveRating(bombscombe, 'C')).toBe(51);
     const r = resolveLineup(lineup, squad);
     expect(r.starters[7]).toBe(bombscombe);
     expect(r.bench).toEqual(bench);
@@ -38,7 +38,7 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('breaks an effective rating tie in favour of the bench even against a higher overall', () => {
-    const benchProp = player('Z', 'prop', 48);
+    const benchProp = player('Z', 'C', 48);
     const { lineup, squad } = side([benchProp], [wolstenby]);
     const r = resolveLineup(lineup, squad);
     expect(r.starters[7]).toBe(benchProp);
@@ -46,8 +46,8 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('keeps the specialist for the slot that needs him and reports fills in slot order', () => {
-    const prop = player('Prop', 'prop', 70);
-    const fullback = player('Fullback', 'fullback', 55);
+    const prop = player('Prop', 'C', 70);
+    const fullback = player('Fullback', 'PG', 55);
     const { lineup, squad } = side([prop, fullback]);
     squad[0]!.injuredWeeks = 1;
     // The prop would win the earlier fullback slot 56 to 55.
@@ -58,7 +58,7 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('uses the best bench cover and leaves the other players in order with no reserves', () => {
-    const other = player('Other', 'winger', 59);
+    const other = player('Other', 'SG', 59);
     const { lineup, squad } = side([wolstenby, bombscombe, other]);
     const r = resolveLineup(lineup, squad);
     expect(r.starters[7]).toBe(bombscombe);
@@ -67,7 +67,7 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('breaks ties by overall, id and slot consistently across calls and squad order', () => {
-    const { lineup, squad } = side([], [player('Z', 'centre', 60), player('A', 'centre', 60), player('B', 'winger', 55)]);
+    const { lineup, squad } = side([], [player('Z', 'SF', 60), player('A', 'SF', 60), player('B', 'SG', 55)]);
     squad[7]!.injuredWeeks = 0;
     squad[1]!.injuredWeeks = squad[2]!.injuredWeeks = 1;
     const r = resolveLineup(lineup, squad);
@@ -77,7 +77,7 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('saves the reserve replacing a departed prop and tops up the bench without him', () => {
-    const extra = player('Extra', 'centre', 56);
+    const extra = player('Extra', 'SF', 56);
     const { lineup, squad } = side([wolstenby], [bombscombe, extra]);
     const r = resolveLineup(lineup, squad.filter((p) => p.id !== 'Barrow'));
     expect(r.fills[0]).toMatchObject({ why: 'gone', player: bombscombe });
@@ -88,15 +88,15 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('never spends a point of fit to prefer a selected bench player', () => {
-    const bench = player('Bench', 'prop', 48);
-    const reserve = player('Reserve', 'prop', 49);
+    const bench = player('Bench', 'C', 48);
+    const reserve = player('Reserve', 'C', 49);
     const { lineup, squad } = side([bench], [reserve]);
     expect(resolveLineup(lineup, squad).starters[7]).toBe(reserve);
   });
 
   it('prefers selected bench players only after the combined fit ties', () => {
-    const bench = player('Z', 'prop', 70);
-    const { lineup, squad } = side([bench], [player('A', 'prop', 70), player('B', 'prop', 70)]);
+    const bench = player('Z', 'C', 70);
+    const { lineup, squad } = side([bench], [player('A', 'C', 70), player('B', 'C', 70)]);
     squad[0]!.injuredWeeks = 1;
     const r = resolveLineup(lineup, squad);
     expect(r.fills.map(f => f.player.id).sort()).toEqual(['A', 'Z']);
@@ -104,7 +104,7 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('puts insufficient cover where it fits best and leaves a stable empty slot', () => {
-    const prop = player('Only cover', 'prop', 70);
+    const prop = player('Only cover', 'C', 70);
     const { lineup, squad } = side([prop]);
     squad[0]!.injuredWeeks = 1;
     const r = resolveLineup(lineup, squad);
@@ -116,7 +116,7 @@ describe('day-of cover (#1333)', () => {
   });
 
   it('uses slot order when insufficient cover has exactly equal fit', () => {
-    const cover = player('Only cover', 'centre', 70);
+    const cover = player('Only cover', 'SF', 70);
     const { lineup, squad } = side([cover]);
     squad[7]!.injuredWeeks = 0;
     squad[1]!.injuredWeeks = squad[2]!.injuredWeeks = 1;
@@ -147,7 +147,7 @@ describe('day-of cover (#1333)', () => {
       let best = 0;
       for (const a of pool) for (const b of pool) for (const c of pool) {
         if (a === b || a === c || b === c) continue;
-        best = Math.max(best, effectiveRating(a, 'fullback') + effectiveRating(b, 'five-eighth') + effectiveRating(c, 'prop'));
+        best = Math.max(best, effectiveRating(a, 'PG') + effectiveRating(b, 'PG') + effectiveRating(c, 'C'));
       }
       const r = resolveLineup(lineup, squad);
       expect(slots.reduce((sum, slot) => sum + effectiveRating(r.starters[slot]!, LINEUP_SLOTS[slot]), 0)).toBe(best);

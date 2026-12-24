@@ -7,7 +7,6 @@ import { __setStorage, __unlockSaves, exportRecoverySaves, getSlotSummaries, imp
 import { initLeague } from '../../src/systems/fixtures';
 import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { resolveLineup } from '../../src/systems/lineup';
-import { preparePack, selectPack } from '../../src/content';
 import { setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, recoveryKey, slotKey } from '../../src/core/storageKeys';
 import { withoutClubLoop } from '../helpers/clubLoop';
@@ -18,7 +17,7 @@ const fresh = (): GameState => createNewGame('Boundary', 525);
 beforeEach(() => {
   bytes = new Map();
   storage = { getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } };
-  __setStorage(storage); __unlockSaves(); setActiveSlot(1); setCareerNamespace(null); selectPack('au');
+  __setStorage(storage); __unlockSaves(); setActiveSlot(1); setCareerNamespace(null);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => { __setStorage(null); setCareerNamespace(null); vi.restoreAllMocks(); });
@@ -35,12 +34,12 @@ describe('focused boundary validators', () => {
     expect(isPlayer(s.squad[0])).toBe(true);
     expect(isPlayerStats(s.squad[0]!.stats)).toBe(true);
   });
-  it.each([null, [], {}, { speed: 1 }, ...[NaN, Infinity, -Infinity, 0, 101, '50'].map(speed => ({ speed, strength: 50, stamina: 50, handling: 50, kicking: 50, footyIQ: 50 }))])('refuses malformed stats %j', stats => {
+  it.each([null, [], {}, { speed: 1 }, ...[NaN, Infinity, -Infinity, 0, 101, '50'].map(speed => ({ speed, strength: 50, stamina: 50, handling: 50, shooting: 50, hoopsIQ: 50 }))])('refuses malformed stats %j', stats => {
     expect(isPlayerStats(stats)).toBe(false);
     expect(isPlayer({ ...fresh().squad[0], stats })).toBe(false);
   });
   it.each([
-    { id: '' }, { name: 4 }, { age: NaN }, { age: 20.5 }, { position: 'quarterback' }, { morale: 101 }, { injuryRisk: Infinity }, { injuredWeeks: -1 }, { suspendedWeeks: '0' }, { wage: -1 }, { contractWeeks: null }, { junior: 1 }, { departed: 'no' }, { joinedSeason: 0 }, { career: {} }, { seasonStats: { games: 0, tries: 0, tackles: 0, lineBreaks: 0, season: Infinity } }, { traits: [{ id: 'unknown', level: 1 }] }, { traits: [{ id: 'finisher', level: 4 }] }, { traits: [{ id: 'finisher', level: 1 }, { id: 'finisher', level: 2 }] },
+    { id: '' }, { name: 4 }, { age: NaN }, { age: 20.5 }, { position: 'quarterback' }, { morale: 101 }, { injuryRisk: Infinity }, { injuredWeeks: -1 }, { suspendedWeeks: '0' }, { wage: -1 }, { contractWeeks: null }, { junior: 1 }, { departed: 'no' }, { joinedSeason: 0 }, { career: {} }, { seasonStats: { games: 0, tries: 0, tackles: 0, lineBreaks: 0, season: Infinity } }, { traits: [{ id: 'unknown', level: 1 }] }, { traits: [{ id: 'marksman', level: 4 }] }, { traits: [{ id: 'marksman', level: 1 }, { id: 'marksman', level: 2 }] },
   ])('refuses malformed player field %j in every roster', patch => {
     const s = fresh(); initLeague(s);
     for (const roster of [getState().squad, getState().freeAgents, getState().league.clubs.find(c => c.squad)!.squad!]) {
@@ -86,10 +85,8 @@ describe('focused boundary validators', () => {
     expect(migrateState({ ...fresh(), facilities: [{ ...facility, defId: 'missing' }] }).ok).toBe(false);
   });
   it('uses the saved UK season before pack preparation, regardless of the currently selected pack', async () => {
-    await preparePack('uk');
     const s = createNewGame('UK', 5, { pack: 'uk', home: { town: 'Here', country: 'GB' } }); initLeague(s);
     const uk = { ...getState(), week: 25 };
-    selectPack('au');
     expect(migrateState(uk)).toMatchObject({ ok: true, outcome: 'valid' });
     expect(migrateState({ ...uk, week: 26 }).ok).toBe(false);
   });
@@ -312,62 +309,6 @@ describe('card week (#846, v36)', () => {
 
   it('accepts a card-week League career as it was made', async () => {
     const s = await league();
-    expect(isCardWeek(s.cardWeek)).toBe(true);
     expect(migrateState(JSON.parse(JSON.stringify(s)))).toMatchObject({ ok: true, outcome: 'valid' });
-  });
-
-  it('rejects picks owed out of bounds, unknown, repeated or too many cards, and a card that does not match its kind', async () => {
-    const cw = (await league()).cardWeek!;
-    const [first, ...remaining] = cw.offers;
-    const cards = first!.cards;
-    const withCards = (replaced: unknown[]) => ({ ...cw, offers: [{ ...first, cards: replaced }, ...remaining] });
-    expect(isCardWeek({ ...cw, owed: 4 })).toBe(false);
-    expect(isCardWeek({ ...cw, owed: -1 })).toBe(false);
-    expect(isCardWeek(withCards([{ cardId: 'nope', kind: 'cash' }]))).toBe(false);
-    expect(isCardWeek(withCards([cards[0]!, cards[0]!]))).toBe(false);
-    expect(isCardWeek(withCards([...cards, { cardId: 'cashInjection', kind: 'cash' }]))).toBe(false);
-    expect(isCardWeek(withCards([{ cardId: 'cashInjection', kind: 'trait' }]))).toBe(false);
-    expect(isCardWeek(withCards([{ cardId: 'setPlay', kind: 'setPlay', playId: 'no-such-play' }]))).toBe(false);
-    expect(isCardWeek({ ...cw, offers: [], starterLeft: 0, owed: 0 })).toBe(true);
-    expect(isCardWeek({ ...cw, starterLeft: 0 })).toBe(false);
-    expect(isCardWeek({ ...cw, offers: [{ ...first, kind: 'match' }, ...remaining] })).toBe(false);
-    expect(isCardWeek({ ...cw, grants: 0 })).toBe(false);
-    expect(isCardWeek({ ...cw, seenGrant: cw.grants + 1 })).toBe(false);
-    expect(isCardWeek({ ...cw, offers: [{ ...first, grant: remaining[0]!.grant }, ...remaining] })).toBe(false);
-    expect(isCardWeek({ ...cw, offers: [{ ...first, seen: true }, ...remaining] })).toBe(false);
-    expect(isCardWeek({ ...cw, seenGrant: first!.grant, offers: [{ ...first, seen: true }, ...remaining] })).toBe(true);
-    const held = { cardId: cards[0]!.cardId, level: 1, offered: cards[0], gotSeason: 1, gotWeek: 1 };
-    expect(isCardWeek({ ...cw, hand: [held] })).toBe(true);
-    expect(isCardWeek({ ...cw, hand: Array(6).fill(held) })).toBe(false);
-    expect(isCardWeek({ ...cw, hand: [{ ...held, level: 4 }] })).toBe(false);
-    expect(isCardWeek({ ...cw, hand: [{ ...held, cardId: 'nope' }] })).toBe(false);
-    expect(isCardWeek({ ...cw, history: [{ cardId: cards[0]!.cardId, season: 1, week: 1, action: 'remove' }] })).toBe(false);
-    expect(isCardWeek({ ...cw, strikes: { ...cw.strikes, log: [{ week: 1, reason: 'unknown' }] } })).toBe(false);
-    expect(isCardWeek({ ...cw, rerolls: { season: 1, week: 1, count: -1 } })).toBe(false);
-    expect(isCardWeek({ ...cw, cardPlayers: ['a', 'a'] })).toBe(false);
-    expect(isCardWeek({ ...cw, lastMatch: { season: 1, week: 5, opponentName: 'Them', rows: [{ playerId: 'x', name: 'X', tries: -1, tackles: 0, lineBreaks: 0 }] } })).toBe(false);
-  });
-
-  it('rejects impossible keep progress and cards repeated from an earlier keep of the same pick', async () => {
-    const cw = (await league()).cardWeek!;
-    const [starter] = cw.offers;
-    const [first, ...remaining] = starter!.cards;
-    const match = { ...starter, kind: 'match', cards: remaining, keptCardIds: [first!.cardId] };
-    const withPick = (offer: unknown) => ({ ...cw, owed: 1, starterLeft: 0, offers: [offer] });
-    expect(isCardWeek(withPick(match))).toBe(true);
-    expect(isCardWeek(withPick({ ...match, keptCardIds: undefined }))).toBe(false);
-    expect(isCardWeek(withPick({ ...match, keptCardIds: ['not-a-card'] }))).toBe(false);
-    expect(isCardWeek(withPick({ ...match, keptCardIds: [remaining[0]!.cardId] }))).toBe(false);
-    expect(isCardWeek(withPick({ ...match, keptCardIds: [first!.cardId, first!.cardId] }))).toBe(false);
-    expect(isCardWeek(withPick({ ...match, cards: [] }))).toBe(false);
-    expect(isCardWeek({ ...cw, offers: [{ ...starter, cards: remaining, keptCardIds: [first!.cardId] }, ...cw.offers.slice(1)] })).toBe(false);
-  });
-
-  it('rejects a card week on a career that is not a League career, and on a save before v36', async () => {
-    const s = await league();
-    const classic = { ...fresh(), cardWeek: s.cardWeek };
-    expect(validateInput(classic as never, SAVE_VERSION)).toBe('Invalid save data: card week.');
-    expect(validateInput(withoutClubLoop(s) as never, 35)).toBe('Invalid save data: card week.');
-    expect(migrateState({ ...JSON.parse(JSON.stringify(s)), version: 35 })).toMatchObject({ ok: false, message: expect.stringMatching(/card week/i) });
   });
 });

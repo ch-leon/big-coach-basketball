@@ -104,17 +104,6 @@ describe('The board wants (#1379)', () => {
     expect(block(s).querySelector('[data-board-goal-more]')!.hidden).toBe(true);
   });
 
-  it('carries patience, and Card Week strikes only in Card Week', () => {
-    const s = { ...getState(), boardPatience: 2, objectives: [finals(8)] };
-    const node = block(s);
-    expect(node.querySelector('[data-board-patience]')!.getAttribute('aria-label')).toBe('Board patience 2 of 5');
-    expect(node.querySelector('.nrl-board-pips-low')).not.toBeNull();
-    expect(node.querySelector('[data-board-strikes]')).toBeNull();
-    const cardWeek = { strikes: { season: s.season, count: 2, lossRun: 0, log: [{ week: 2, reason: 'run' as const }, { week: 3, reason: 'margin' as const, margin: 28 }] } };
-    const struck = block({ ...s, cardWeek: cardWeek as unknown as NonNullable<GameState['cardWeek']> });
-    expect(struck.querySelector('[data-board-strikes]')!.textContent).toBe('2 strikes this season · last: lost by 28');
-  });
-
   it('puts the academy goal under the board\'s goals only in Roguelite', () => {
     academy.pinned = true;
     const s = { ...getState(), objectives: [finals(8)] };

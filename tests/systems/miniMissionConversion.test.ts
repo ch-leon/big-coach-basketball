@@ -37,7 +37,7 @@ beforeEach(() => setCareerNamespace(null));
 function matchProp() {
   const s = getState();
   const side = resolveLineup(s.lineup,s.squad);
-  const entry = playerMatchSheet(s,side,new Set()).roster!.find(p => p.position === 'prop')!;
+  const entry = playerMatchSheet(s,side,new Set()).roster!.find(p => p.position === 'C')!;
   return { ...entry, stats:entry.stats! };
 }
 
@@ -50,7 +50,7 @@ describe('Make me a prop (#1360)', () => {
     expect(s.eventDeck.pending.find(e => e.id === event)).toMatchObject({subjectId:hunterId(),fee:price,rivalId:star.club.id});
     const preview = quote();
     expect(preview.dates).toHaveLength(4);
-    expect(preview.terms).toMatchObject({cost:price,deal:star.player.deal,position:'lock'});
+    expect(preview.terms).toMatchObject({cost:price,deal:star.player.deal,position:'PF'});
     expect(preview.people[0].ratings[7]).toBe(seed === 141 ? 38 : 39);
     expect(preview.people[1].ratings[7]).toBe(42);
     const saved = accept();
@@ -72,7 +72,7 @@ describe('Make me a prop (#1360)', () => {
       expect(getState().money).toBe(s.money - (choice ? 0 : 15200));
     }
     expect(!!hunter()).toBe(choice === 0);
-    expect(hunter()?.learnedProp).toBeUndefined();
+    expect(hunter()?.learnedCentre).toBeUndefined();
     expect(getState().miniMissions).toMatchObject({invitation:null,active:null});
     expect(confirmMiniMission(terms).ok).toBe(false);
   });
@@ -81,7 +81,7 @@ describe('Make me a prop (#1360)', () => {
     await draw();
     if (learning) accept();
     else expect(chooseEvent(event,0)).toBe(true);
-    start(hunterId(),'prop');
+    start(hunterId(),'C');
     const s = getState();
     const kickoff = playerMatchSheet(s,resolveLineup(s.lineup,s.squad),new Set()).roster!;
     const prop = kickoff.find(p => p.id === hunterId())!;
@@ -95,8 +95,8 @@ describe('Make me a prop (#1360)', () => {
     const s = await draw();
     const other = s.miniMissions.invitation!.alternatives![0].people[1]!;
     accept();
-    start(hunterId(),'second-row');
-    start(other.id,'prop');
+    start(hunterId(),'PF');
+    start(other.id,'C');
     nextGame();
     expect(active().subject?.id).toBe(mickId());
     const spare = miniMissionRisk(getState(),true)!;
@@ -107,7 +107,7 @@ describe('Make me a prop (#1360)', () => {
     const last = miniMissionRisk(getState(),false)!;
     expect(last.text).toMatch(/ends.*Hunter Vaitohi stays signed/i);
     expect(last.fix).toMatch(/first.*Hunter Vaitohi.*second-row.*Mick Barrow.*prop/i);
-    start(mickId(),'prop');
+    start(mickId(),'C');
     game();
     nextGame();
     const prop = miniMissionRisk(getState(),false)!;
@@ -148,11 +148,11 @@ describe('Make me a prop (#1360)', () => {
     expect(hunter().stats.strength).toBe(hunter(s).stats.strength);
   });
 
-  it.each(['second-row','bench'])('includes guaranteed XP from %s and excludes walkovers', async role => {
+  it.each(['PF','bench'])('includes guaranteed XP from %s and excludes walkovers', async role => {
     await draw();
     accept();
     if (role === 'bench') commitLineup(placeAt(getState().lineup,{kind:'bench',index:0},hunterId()));
-    else start(hunterId(),'second-row');
+    else start(hunterId(),'PF');
     nextGame();
     expect(active().people[0].position).toBe(role);
     const initial = focusStrength(0,0);
@@ -201,12 +201,12 @@ describe('Make me a prop (#1360)', () => {
     await draw();
     const signed = accept();
     const original = hunter(signed);
-    expect(original.position).toBe('lock');
+    expect(original.position).toBe('PF');
     expect(traitLevel(original.traits,'hothead')).toBe(2);
-    expect(positionFit('lock','prop')).toBe(.92);
-    start(hunterId(),'prop');
-    expect(matchProp().stats).toEqual(statsAt(original,'prop',hunterId()));
-    expect(statsAt(original,'prop').strength).toBe(Math.round(original.stats.strength*.92));
+    expect(positionFit('PF','C')).toBe(.92);
+    start(hunterId(),'C');
+    expect(matchProp().stats).toEqual(statsAt(original,'C',hunterId()));
+    expect(statsAt(original,'C').strength).toBe(Math.round(original.stats.strength*.92));
     expect([matchProp().id,Math.round(overallRating(matchProp()))]).toEqual([hunterId(),38]);
     nextGame();
     expect(active()).toMatchObject({stage:'beside',projected:0,spendsSpare:true});
@@ -216,13 +216,13 @@ describe('Make me a prop (#1360)', () => {
     expect(active()).toMatchObject({stage:'beside',earned:0,remaining:3,irreversible:true});
     expect(miniMissionRisk(getState(),false)?.text).toMatch(/ends/);
     expect(miniMissionBooking(getState(),mickId(),[getState().week])).toBeTruthy();
-    start(mickId(),'prop');
-    start(hunterId(),'second-row');
+    start(mickId(),'C');
+    start(hunterId(),'PF');
     expect(active()).toMatchObject({earned:0,projected:1});
     game();
-    expect(active()).toMatchObject({stage:'prop',earned:1,remaining:2});
+    expect(active()).toMatchObject({stage:'C',earned:1,remaining:2});
     expect(miniMissionBooking(getState(),mickId(),active().dates.map(d => d.week))).toBeUndefined();
-    start(hunterId(),'prop');
+    start(hunterId(),'C');
     game();
     expect(active()).toMatchObject({earned:2,remaining:1});
     const fakePause = clone(getState());
@@ -235,34 +235,34 @@ describe('Make me a prop (#1360)', () => {
     const done = game();
     const result = done.miniMissions.results[0];
     expect(result).toMatchObject({phase:'complete',won:3,used:4});
-    expect(result.log.filter(row => row.proof !== 'pause').map(e => e.proof)).toEqual(['miss','beside','prop','prop']);
+    expect(result.log.filter(row => row.proof !== 'pause').map(e => e.proof)).toEqual(['miss','beside','C','C']);
     const player = hunter(done);
-    expect(player.learnedProp).toMatchObject({runKey:result.terms.runKey});
-    expect(player.position).toBe('lock');
+    expect(player.learnedCentre).toMatchObject({runKey:result.terms.runKey});
+    expect(player.position).toBe('PF');
     expect(player.traits).toEqual(original.traits);
     expect(player.ceilings).toEqual(original.ceilings);
     expect(shownStats(player.position).map(key => player.stats[key])).toEqual([50,41,42,42]);
     expect(overallRating(player)).toBe(43.75);
-    expect(effectiveRating(player,'prop')).toBe(44);
-    expect(effectiveRating(player,'lock')).toBe(44);
-    expect(effectiveRating(player,'second-row')).toBe(40);
-    expect(effectiveRating(mick(),'prop')).toBe(42);
+    expect(effectiveRating(player,'C')).toBe(44);
+    expect(effectiveRating(player,'PF')).toBe(44);
+    expect(effectiveRating(player,'PF')).toBe(40);
+    expect(effectiveRating(mick(),'C')).toBe(42);
     expect(autoPick(done.squad).starters[7]).toBe(hunterId());
-    expect(statsAt(player,'prop')).toEqual(player.stats);
+    expect(statsAt(player,'C')).toEqual(player.stats);
     expect(matchProp()).toMatchObject({id:hunterId(),stats:player.stats,traits:player.traits});
     expect(Math.round(overallRating(matchProp()))).toBe(44);
     expect(hunter(reload())).toEqual(player);
     const transfer = done.league.clubs.map(c => transferBetweenClubs(done,done.clubId,c.id,hunterId(),0)).find(r => r.ok);
     if (!transfer?.ok) throw Error('No buyer');
     const sold = transfer.state.league.clubs.flatMap(c => c.squad ?? []).find(p => p.id === hunterId())!;
-    expect(effectiveRating(sold,'prop')).toBe(44);
+    expect(effectiveRating(sold,'C')).toBe(44);
     expect(migrateState(transfer.state).ok).toBe(true);
   });
 
   it('ends after two misses and keeps an abandoned signing, charge and normal gains', async () => {
     await draw();
     const s = accept();
-    start(hunterId(),'prop');
+    start(hunterId(),'C');
     game();
     const before = getState();
     const abandon = captureMiniMissionAbandon(before.miniMissions.active!.terms.runKey);
@@ -278,7 +278,7 @@ describe('Make me a prop (#1360)', () => {
     badTeacher.miniMissions.results[0].terms.people[1]!.id = 'missing';
     expect(migrateState(badTeacher).ok).toBe(false);
     const badRole = clone(ended);
-    Object.assign(hunter(badRole), {learnedProp:{runKey:before.miniMissions.active!.terms.runKey}});
+    Object.assign(hunter(badRole), {learnedCentre:{runKey:before.miniMissions.active!.terms.runKey}});
     expect(migrateState(badRole).ok).toBe(false);
     expect(ended.miniMissions.results[0]).toMatchObject({phase:'ended',used:1,won:0});
     expect(migrateState(clone(ended)).ok).toBe(true);
@@ -286,7 +286,7 @@ describe('Make me a prop (#1360)', () => {
     const failed = game();
     expect(failed.miniMissions.results[0]).toMatchObject({phase:'ended',used:2,won:0});
     expect(hunter(failed).stats).toEqual(hunter(s).stats);
-    expect(hunter(failed).learnedProp).toBeUndefined();
+    expect(hunter(failed).learnedCentre).toBeUndefined();
   });
 });
 
@@ -300,7 +300,7 @@ describe('real eligibility and the signed agreement', () => {
     expect(natural.length).toBeGreaterThan(0);
     for (const t of natural) {
       const player = stars.find(r => r.player.id === t.people[0]!.id && t.cost === r.fee)!.player;
-      expect(['second-row','lock']).toContain(player.position);
+      expect(['PF','PF']).toContain(player.position);
       expect(s.lineup.starters).toContain(t.people[1]!.id);
       for (const stat of ['strength','stamina'] as const) {
         const v = clone(s);
@@ -397,15 +397,15 @@ describe('real eligibility and the signed agreement', () => {
     const signed = accept();
     Object.assign(hunter().stats,{legacy:1});
     expect(migrateState(clone(signed)).ok).toBe(true);
-    start(hunterId(),'second-row');
+    start(hunterId(),'PF');
     game();
-    start(hunterId(),'prop');
+    start(hunterId(),'C');
     game();
     const done = game();
     expect(hunter(done).stats).toMatchObject({legacy:1});
-    expect(hunter(done).learnedProp!.before.stats).not.toHaveProperty('legacy');
+    expect(hunter(done).learnedCentre!.before.stats).not.toHaveProperty('legacy');
     const bad = clone(done);
-    Object.assign(hunter(bad).learnedProp!.before.stats,{legacy:1});
+    Object.assign(hunter(bad).learnedCentre!.before.stats,{legacy:1});
     expect(migrateState(bad).ok).toBe(false);
   });
 
@@ -442,7 +442,7 @@ describe('real eligibility and the signed agreement', () => {
     const signed = accept(1);
     const teacher = signed.miniMissions.active!.terms.people[1]!.id;
     expect(teacher).not.toBe(mickId());
-    start(hunterId(),'second-row');
+    start(hunterId(),'PF');
     nextGame();
     setState({squad:getState().squad.map(p => p.id === teacher ? {...p,suspendedWeeks:1} : p)});
     expect(active().absent).toBe(true);
@@ -451,10 +451,10 @@ describe('real eligibility and the signed agreement', () => {
     expect(active().last?.proof).toBe('pause');
     game();
     expect(active().last?.proof).toBe('miss');
-    start(teacher,'prop');
+    start(teacher,'C');
     game();
     expect(active().earned).toBe(1);
-    start(hunterId(),'prop');
+    start(hunterId(),'C');
     nextGame();
     setState({squad:getState().squad.map(p => p.id === teacher ? {...p,injuredWeeks:5} : p)});
     game();
@@ -467,9 +467,9 @@ describe('role proof on the player', () => {
   async function completed() {
     await draw();
     accept();
-    start(hunterId(),'second-row');
+    start(hunterId(),'PF');
     game();
-    start(hunterId(),'prop');
+    start(hunterId(),'C');
     game();
     return game();
   }
@@ -488,7 +488,7 @@ describe('role proof on the player', () => {
     const stopped = clone(saved);
     const result = stopped.miniMissions.results[0];
     Object.assign(result,{phase:'ended',log:[],won:0,used:0,closedAt:result.acceptedAt});
-    delete hunter(stopped).learnedProp;
+    delete hunter(stopped).learnedCentre;
     expect(migrateState(clone(stopped)).ok).toBe(false);
     delete result.firstAgainst;
     expect(migrateState(clone(stopped)).ok).toBe(true);
@@ -523,14 +523,14 @@ describe('role proof on the player', () => {
   it('rejects a missing, forged or transplanted role, including on older saves', async () => {
     const s = await completed();
     for (const edit of [
-      (v: GameState) => { delete hunter(v).learnedProp; },
-      (v: GameState) => { hunter(v).learnedProp!.teacher.id = 'absent'; },
-      (v: GameState) => { hunter(v).learnedProp!.week++; },
-      (v: GameState) => { hunter(v).learnedProp!.before.stats.strength = 120; },
-      (v: GameState) => { hunter(v).learnedProp!.rivalId = 'absent'; },
-      (v: GameState) => { Reflect.deleteProperty(hunter(v).learnedProp!, 'before'); },
-      (v: GameState) => { mick(v).learnedProp = clone(hunter(v).learnedProp!); },
-      (v: GameState) => { v.miniMissions.choices.push({kind:'junior',runKey:hunter(v).learnedProp!.runKey,picksLeft:2}); },
+      (v: GameState) => { delete hunter(v).learnedCentre; },
+      (v: GameState) => { hunter(v).learnedCentre!.teacher.id = 'absent'; },
+      (v: GameState) => { hunter(v).learnedCentre!.week++; },
+      (v: GameState) => { hunter(v).learnedCentre!.before.stats.strength = 120; },
+      (v: GameState) => { hunter(v).learnedCentre!.rivalId = 'absent'; },
+      (v: GameState) => { Reflect.deleteProperty(hunter(v).learnedCentre!, 'before'); },
+      (v: GameState) => { mick(v).learnedCentre = clone(hunter(v).learnedCentre!); },
+      (v: GameState) => { v.miniMissions.choices.push({kind:'junior',runKey:hunter(v).learnedCentre!.runKey,picksLeft:2}); },
     ]) {
       const copy = clone(s);
       edit(copy);
@@ -552,9 +552,9 @@ describe('role proof on the player', () => {
     const signed = accept();
     const key = signed.miniMissions.active!.terms.runKey;
     if (queued) {
-      start(id,'second-row');
+      start(id,'PF');
       game();
-      start(id,'prop');
+      start(id,'C');
       game();
       game();
     } else {
@@ -592,14 +592,14 @@ describe('role proof on the player', () => {
 
   it('keeps a dated role through decline, retirement and annual entry after the original starters have gone', async () => {
     const s = await completed();
-    const role = hunter(s).learnedProp;
+    const role = hunter(s).learnedCentre;
     const id = hunterId();
     const signed = [hunter(s),mick(s)];
     const retired = archiveRetirees({...s,squad:s.squad.filter(p => !signed.includes(p))},signed,s);
-    expect(retired.playerPopulation.retired.find(p => p.id === id)?.learnedProp).toEqual(role);
+    expect(retired.playerPopulation.retired.find(p => p.id === id)?.learnedCentre).toEqual(role);
     expect(validMiniMissions(retired)).toBe(true);
     const invalid = clone(retired);
-    invalid.playerPopulation.retired.find(p => p.id === id)!.learnedProp!.week++;
+    invalid.playerPopulation.retired.find(p => p.id === id)!.learnedCentre!.week++;
     expect(validMiniMissions(invalid)).toBe(false);
     while (getState().competitions!.leagueCareer!.phase === 'active') playSlot();
     const closed = reload();
@@ -608,7 +608,7 @@ describe('role proof on the player', () => {
     const next = acceptLeagueEntry(closed,pick.preview);
     if (!next.ok) throw Error(next.message);
     const person = miniMissionMember(next.state,id)!;
-    expect(person.learnedProp).toEqual(role);
+    expect(person.learnedCentre).toEqual(role);
     const first = next.state.miniMissions.results.find(r => r.terms.runKey === role!.runKey)?.firstAgainst;
     expect(first).toMatchObject({season:1,week:14});
     const archived = clone(next.state);
@@ -621,7 +621,7 @@ describe('role proof on the player', () => {
       expect(migrateState(bad).ok,fixtureId).toBe(false);
     }
     person.stats.stamina -= 7;
-    expect(effectiveRating(person,'prop')).toBe(Math.round(overallRating(person)));
+    expect(effectiveRating(person,'C')).toBe(Math.round(overallRating(person)));
     expect(migrateState(clone(next.state)).ok).toBe(true);
 
     loadState(next.state);

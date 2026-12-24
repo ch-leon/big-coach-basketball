@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { liveMatchKey, RECRUIT_VIEW_KEY, slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../src/core/time';
 import { FACILITY_CATALOG } from '../../src/data/facility';
@@ -31,7 +31,7 @@ const rows = (): string[] => body().querySelectorAll('[data-row-player]').map(r 
 
 /** A saved week-6 League career with a Scout Office at `level` (0: none) and `smarts` in the bank. */
 function install(level: 0 | 1 | 2 | 3, smarts: number, extra: Partial<GameState> = {}): void {
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(fixture('week-6.json'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const others = s.facilities.filter(f => f.defId !== 'scoutOffice');
@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 describe('SEND THE SCOUTS on Recruit', () => {
-  it('shows in a League career with Card Week off, beside Sort, with its price; a Card Week career has none', () => {
+  it('shows in a League career, beside Sort, with its price', () => {
     install(1, 40);
     openRecruitScreen();
     // On the right of the header's second row: Cards / List, Sort, then Send the scouts.
@@ -89,11 +89,6 @@ describe('SEND THE SCOUTS on Recruit', () => {
     expect(amount(scouts().querySelector('[data-scouts-price]')!)).toBe('40');
     expect(scouts().querySelector('[data-scouts-why]')!.hidden).toBe(true);
     closeScreen();
-
-    setState({ cardWeek: newCardWeek(5) });
-    openRecruitScreen();
-    expect(scouts().style.display).toBe('none');
-    expect(scoutsHelp().hidden).toBe(true);
   });
 
   it.each([
@@ -129,7 +124,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     openRecruitScreen();
     scouts().click();
     expect(dialog()).not.toBeNull();
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
     const saved = bytes.get(slotKey(1));
     dialog()!.querySelector('[data-scouts-confirm]')!.click();
     expect(dialog()).toBeNull();
@@ -230,7 +225,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
 describe('a Bush Bus recruit on Recruit (#998)', () => {
   /** A saved career whose last receipt, from `season`, names an unsigned man off the shortlist. */
   function found(): { id: string; name: string } {
-    const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+    const result = installImportedSave(fixture('week-6.json'), 1);
     if (!result.ok) throw Error(result.message);
     const s = result.state;
     // An ordinary unsigned man, taken off the shortlist so only the pin can list him.
@@ -306,20 +301,14 @@ describe('what the Scout Office and the Guide say about the scouts', () => {
     expect(now!.words()).toMatch(/Sends the scouts from Recruit: 4 new faces/);
     expect(next!.words()).toMatch(/Sends the scouts from Recruit: 6 new faces/);
     closeModal();
-
-    setState({ cardWeek: newCardWeek(5) });
-    openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
-    expect(body().querySelector('[data-facility-popup]')!.words()).not.toMatch(/scouts/);
   });
 
-  it('the Guide’s Recruiting and Grounds say what the scouts do; a Card Week career reads as before', () => {
+  it('the Guide’s Recruiting and Grounds say what the scouts do', () => {
     install(1, 0);
     const words = (id: string, state: GameState) => JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state).sections);
     const loop = getState();
     const recruiting = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, loop).sections.find(s => s.heading === 'Recruiting')!;
     expect(recruiting.bullets![recruiting.bullets!.length - 1]).toMatch(/^Send the scouts \(Recruit, beside Sort\).*needs a Scout Office and costs 40 Electrolytes.*4 \/ 6 \/ 8 new faces/);
     expect(words('grounds', loop)).toMatch(/Scout Office \(\$25,000\): 3 \/ 4 \/ 5 Electrolytes a week by level; sends the scouts \(4 \/ 6 \/ 8 new faces by level\)/);
-    const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
-    expect(words('squad', cardWeek)).not.toMatch(/scouts/i);
   });
 });

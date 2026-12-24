@@ -68,6 +68,6 @@ describe('grantGear', () => {
     const s = createNewGame('Kit FC', 1006);
     const r = grantGear(s, 'scrumCap', 'leagueTitle');
     expect(r.state.clubLoop.gear.owned).toEqual([{ gearId: 'scrumCap', season: 1, elapsedIntervals: 0, source: 'leagueTitle' }]);
-    expect(validateInput(r.state as never, SAVE_VERSION)).toBeNull();
+    expect(validateInput(r.state as never)).toBeNull();
   });
 });

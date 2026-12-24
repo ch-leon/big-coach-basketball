@@ -3,7 +3,6 @@ import { getState, loadState, SAVE_VERSION, setState, type GameState } from '../
 import { __setStorage, __unlockSaves, saveIfChanged } from '../../src/core/save';
 import { advanceUntil, stopAdvance, STOPPED_BY_YOU } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
-import { selectPack } from '../../src/content';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
@@ -14,6 +13,7 @@ import { registerAllSystems } from '../../src/qa/soak';
 import * as time from '../../src/core/time';
 import * as saveValidation from '../../src/core/saveValidation';
 import { leagueSlotState } from '../helpers/leagueSlot';
+import { EMPTY_MATCH } from '../helpers/result';
 
 // #739: a League week walked the whole save once per guard and once per fixture
 // result (19 passes in an interactive week). These pin the count and the guards.
@@ -33,7 +33,7 @@ function playWeek(): void {
   if (!match) return;
   const home = match.fixture.homeId === getState().clubId;
   bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: home ? 24 : 0, awayScore: home ? 0 : 24, events: [], injuries: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [] } });
+    ...EMPTY_MATCH } });
 }
 
 /** This week's rival-v-rival results, as the cheap sim would hand them to the round. */
@@ -53,7 +53,7 @@ beforeEach(() => {
   __setStorage(storage); __unlockSaves(); vi.stubGlobal('localStorage', storage); bus.clear();
   vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => {});
 });
-afterEach(() => { __setStorage(null); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); selectPack('au'); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { __setStorage(null); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('whole-save validation in a League week (#739)', () => {
   it('walks the whole save 7 times in an interactive week with a full rival round, not once per result', async () => {

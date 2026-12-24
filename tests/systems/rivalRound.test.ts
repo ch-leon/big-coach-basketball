@@ -1,4 +1,5 @@
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
+import { EMPTY_MATCH } from '../helpers/result';
 // tests/systems/rivalRound.test.ts — rival rounds on the live sim (N9.2): with
 // "Rival matches on the match engine" on, an interactive week plays the rival
 // fixtures on the live sim (here on the main thread: the tests have no Worker),
@@ -202,18 +203,18 @@ describe('the rival round worker falls back to the main thread', () => {
     const s = getState();
     const f = s.league.fixtures.find((x) => x.round === s.week && x.homeId !== PLAYER_ID && x.awayId !== PLAYER_ID)!;
     const sheet = (id: string): TeamSheet => ({
-      clubId: id, name: id, attack: 60, defense: 60, kicking: 60, fitness: 60, colors: ['#111111', '#eeeeee'],
+      clubId: id, name: id, attack: 60, defense: 60, shooting: 60, fitness: 60, colors: ['#111111', '#eeeeee'],
     });
     const result: MatchResult = {
-      homeScore: 12, awayScore: 6, events: [], weather: 'clear', momentumTimeline: [], injuries: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [2, 1] },
+      homeScore: 12, awayScore: 6, events: [], injuries: [],
+      ...EMPTY_MATCH,
       planChanges: [{ minute: 9, side: 'home', attack: 'expansive', defence: 'rush', at: 'half-time' }],
     };
     const seen: number[] = [];
     const off = onRivalPlanChanges((n) => seen.push(n.switches));
     const next = applyRivalResults(s, [{
       round: f.round, homeId: f.homeId, awayId: f.awayId, home: sheet(f.homeId), away: sheet(f.awayId),
-      seed: 1, weather: 'clear', aiCoach: [], breakRuleSides: ['home', 'away'], goldenPoint: false,
+      seed: 1, aiCoach: [], breakRuleSides: ['home', 'away'], goldenPoint: false,
     }], [result], applyResult);
     off();
     expect(seen).toEqual([1]);

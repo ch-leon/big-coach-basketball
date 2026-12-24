@@ -17,10 +17,10 @@ import { FACILITY_CATALOG } from '../../src/data/facility';
 import { intakeUnsignedMarket } from '../../src/systems/playerCareer';
 
 function mkPlayer(over: Partial<Player> = {}): Player {
-  const stats = { speed: 60, strength: 60, stamina: 60, handling: 60, kicking: 60, footyIQ: 60 };
+  const stats = { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 };
   const p: Player = {
-    ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, kicking: 100, footyIQ: 100 },
-    id: 'p1', name: 'T', age: 25, position: 'lock', stats, morale: 50, injuryRisk: 10,
+    ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, shooting: 100, hoopsIQ: 100 },
+    id: 'p1', name: 'T', age: 25, position: 'PF', stats, morale: 50, injuryRisk: 10,
     injuredWeeks: 0, traits: [], wage: 0, contractWeeks: 30, ...over,
   };
   if (over.wage === undefined) p.wage = Math.round(overallRating(p) * 15 + 100);

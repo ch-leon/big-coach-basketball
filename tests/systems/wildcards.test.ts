@@ -169,7 +169,7 @@ describe('wildcard odds', () => {
     };
     const calm: Player = {
       ...s.squad[1]!, id: 'calm', name: 'Calm Hand', morale: 80, junior: false,
-      injuredWeeks: 0, suspendedWeeks: 0, traits: [], stats: { ...s.squad[1]!.stats, handling: 99, kicking: 99, footyIQ: 99 },
+      injuredWeeks: 0, suspendedWeeks: 0, traits: [], stats: { ...s.squad[1]!.stats, handling: 99, shooting: 99, hoopsIQ: 99 },
     };
     expect(incidentWeight(hot)).toBe(9);
     expect(incidentWeight(calm)).toBe(1);

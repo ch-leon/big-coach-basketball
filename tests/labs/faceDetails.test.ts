@@ -131,7 +131,7 @@ describe('face, hair and headwear details (#1616)', () => {
   });
 
   it('keeps Mick Barrow’s title-screen face', () => {
-    const mick = appearanceFor(profileAppearanceKey(CAPTAIN_ID), 'prop');
+    const mick = appearanceFor(profileAppearanceKey(CAPTAIN_ID), 'C');
     for (const detail of ['cut', 'eyes', 'iris', 'nose', 'mark', 'whiskers', 'capHair'] as const) expect(mick[detail]).toBeUndefined();
   });
 

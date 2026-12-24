@@ -21,7 +21,7 @@ function validate<T extends string>(option: string, value: string | undefined, a
 }
 
 const filters = {
-  pack: validate('pack', values.pack, ['au', 'uk']),
+  pack: validate('pack', values.pack, ['au']),
   edition: validate('edition', values.edition, ['showground', 'invitational']),
   difficulty: validate('difficulty', values.difficulty, ['easy', 'normal', 'hard']),
   role: validate('role', values.role, ['starter', 'bench', 'reserve']),

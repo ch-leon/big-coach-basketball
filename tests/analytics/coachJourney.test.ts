@@ -15,6 +15,7 @@ import { __setCommercial } from '../../src/commercial/flags';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import type { Fixture, GameState } from '../../src/core/state';
+import { EMPTY_MATCH } from '../helpers/result';
 
 const env = { MODE: 'production', VITE_POSTHOG_KEY: 'phc_fake0000000000000000' };
 const page = { hash: '', search: '', labs: false, automated: false };
@@ -156,8 +157,8 @@ it.each([false, true])('counts one settled preseason trial through Play Week (sk
   advanceWeek();
   expect(match).toBeDefined();
   expect(names()).toEqual(['career_started', 'first_kickoff']);
-  const result = { homeScore: 16, awayScore: 8, events: [], injuries: [], weather: 'clear' as const,
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, momentumTimeline: [] } as Events['match:finished']['result'];
+  const result = { homeScore: 16, awayScore: 8, events: [], injuries: [],
+    ...EMPTY_MATCH } as Events['match:finished']['result'];
   const finished = { fixture: match!.fixture, result, skipped };
   bus.emit('match:finished', finished);
   bus.emit('match:finished', finished);

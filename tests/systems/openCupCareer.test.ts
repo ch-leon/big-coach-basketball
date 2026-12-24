@@ -19,7 +19,7 @@ import { bytes, clone, cup, firstTieSeed, fixtureHooks, installCupTestHooks, rec
 installCupTestHooks();
 
 describe('regional cup entry and existing calendar hooks', () => {
-  it.each(['au', 'uk'] as const)('adds the %s cross-division cup at setup with snapshotted free dates', pack => {
+  it.each(['au'] as const)('adds the %s cross-division cup at setup with snapshotted free dates', pack => {
     const state = setup(pack); const entered = cup(state);
     expect(entered.entrantIds).toHaveLength(24); expect(entered.entrantIds).toContain('player');
     expect(entered.definition.maxEntrants).toBe(32); expect(entered.definition.rewards).toEqual([]);

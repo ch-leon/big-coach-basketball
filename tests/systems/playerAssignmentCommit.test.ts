@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { preparePack } from '../../src/content';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { __setStorage, __unlockSaves, installImportedSave, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, setState } from '../../src/core/state';
@@ -7,9 +6,6 @@ import { slotKey } from '../../src/core/storageKeys';
 import { captureCampAction, confirmCampAction } from '../../src/systems/playerAssignmentCommit';
 import { currentSkillsCamp } from '../../src/systems/playerAssignments';
 
-beforeAll(async () => {
-  await preparePack('uk');
-});
 function setup() {
   const bytes = new Map<string, string>();
   let fail = false;
@@ -24,7 +20,7 @@ function setup() {
   });
   __unlockSaves();
   setActiveSlot(1);
-  const raw = readFileSync(new URL('../fixtures/saves/v33-assignments/v33-uk-week-4.json', import.meta.url), 'utf8');
+  const raw = readFileSync(new URL('../fixtures/saves/league-career/week-4.json', import.meta.url), 'utf8');
   const result = installImportedSave(raw, 1);
   if (!result.ok) throw Error(result.message);
   loadState(result.state);

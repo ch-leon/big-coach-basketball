@@ -94,7 +94,7 @@ describe('Two weeks on the stairs (#1362)', () => {
       .some(c => c.options.some(t => t.people[0]?.id === p.id));
     expect(eligible()).toBe(true);
     for (const change of [{age:22},{junior:true},{departed:true},{injuredWeeks:1},{suspendedWeeks:1},
-      {position:'winger'},{ceilings:{}},{traits:withTrait([],'workhorse')},
+      {position:'SG'},{ceilings:{}},{traits:withTrait([],'workhorse')},
       {stats:{...p.stats,stamina:63}},{stats:{...p.stats,stamina:68}}]) {
       const index = s.squad.indexOf(p);
       Object.assign(s.squad[index] = {...p},change);

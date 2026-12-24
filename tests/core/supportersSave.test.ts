@@ -159,7 +159,7 @@ describe('v59 migration', () => {
 
 describe('the season start', () => {
   it('is the count when the next season is entered', () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = readFileSync(new URL('../fixtures/saves/league-career/next-season-choice.json', import.meta.url), 'utf8');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     loadState({ ...installed.state, reputation: 52 });
@@ -171,7 +171,7 @@ describe('the season start', () => {
     expect(s.season).toBe(installed.state.season + 1);
     expect(s.clubLoop.supporters.seasonStart).toBe(savedSupporterCount(s.reputation));
     expect(s.clubLoop.supporters.seasonStart).toBe(300 + 30 * s.reputation);
-    expect(validateInput(clone(s) as unknown as Loose, SAVE_VERSION)).toBeNull();
+    expect(validateInput(clone(s) as unknown as Loose)).toBeNull();
   });
 
   it('keeps the saved count a possible one for any reputation', () => {
@@ -198,25 +198,25 @@ describe('save validation', () => {
   it('accepts the fresh records and full ones', async () => {
     const s = await career();
     const now = s.competitions!.calendar!.elapsedIntervals;
-    expect(validateInput(clone(s) as unknown as Loose, SAVE_VERSION)).toBeNull();
+    expect(validateInput(clone(s) as unknown as Loose)).toBeNull();
     const full = withParts(s, { reached: ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'], seasonStart: 3300 },
       { lastRun: { chaosHour: 0, sausageSizzle: now, autographs: now - 1, nanDay: 1, karaoke: 2 } });
-    expect(validateInput(full, SAVE_VERSION)).toBeNull();
+    expect(validateInput(full)).toBeNull();
   });
 
   it('accepts a count past a milestone not yet marked, a milestone kept after the count fell, and a gap in the ladder', async () => {
     const s = await career();
-    expect(validateInput({ ...withParts(s, { reached: [] }), reputation: 90 }, SAVE_VERSION)).toBeNull();
-    expect(validateInput({ ...withParts(s, { reached: ['regulars', 'standingRoom'] }), reputation: 1 }, SAVE_VERSION)).toBeNull();
-    expect(validateInput(withParts(s, { reached: ['regulars', 'gotASong'] }), SAVE_VERSION)).toBeNull();
-    expect(validateInput(withParts(s, { seasonStart: 330 }), SAVE_VERSION)).toBeNull();
+    expect(validateInput({ ...withParts(s, { reached: [] }), reputation: 90 })).toBeNull();
+    expect(validateInput({ ...withParts(s, { reached: ['regulars', 'standingRoom'] }), reputation: 1 })).toBeNull();
+    expect(validateInput(withParts(s, { reached: ['regulars', 'gotASong'] }))).toBeNull();
+    expect(validateInput(withParts(s, { seasonStart: 330 }))).toBeNull();
   });
 
   it('needs both parts from v59', async () => {
     const s = await career();
     for (const part of ['supporters', 'outreach'] as const) {
       const { [part]: _gone, ...loop } = s.clubLoop;
-      expect(validateInput({ ...s, clubLoop: loop }, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+      expect(validateInput({ ...s, clubLoop: loop })).toBe('Invalid save data: club loop.');
     }
   });
 
@@ -244,7 +244,7 @@ describe('save validation', () => {
 
   it.each(cases)('refuses %s', async (_name, make, label) => {
     const s = await career();
-    expect(validateInput(make(s), SAVE_VERSION)).toBe(`Invalid save data: ${label}.`);
+    expect(validateInput(make(s))).toBe(`Invalid save data: ${label}.`);
   });
 
   it('refuses each bad shape on load and on import, and leaves the career in the slot untouched', async () => {

@@ -22,9 +22,9 @@ it('plays the 455-rated nine instead of stranding worse cover at fullback', asyn
   const [rhys, wade] = s.squad.filter(p => !s.lineup.starters.includes(p.id));
   expect([rhys.name, wade.name]).toEqual(['Rhys Tackleford', 'Wade Moengaroa']);
   const holes = [s.lineup.starters[0], s.lineup.starters[4]];
-  const stats = (n: number): PlayerStats => ({ speed: n, strength: n, stamina: n, handling: n, kicking: n, footyIQ: n });
+  const stats = (n: number): PlayerStats => ({ speed: n, strength: n, stamina: n, handling: n, shooting: n, hoopsIQ: n });
   const squad = s.squad.map(p => p.id === rhys.id || p.id === wade.id
-    ? { ...p, position: p.id === rhys.id ? 'five-eighth' as const : 'halfback' as const,
+    ? { ...p, position: p.id === rhys.id ? 'PG' as const : 'SG' as const,
       stats: stats(p.id === rhys.id ? 70 : 69), ceilings: stats(99), injuredWeeks: 0, suspendedWeeks: 0 }
     : { ...p, injuredWeeks: holes.includes(p.id) ? 2 : s.lineup.starters.includes(p.id) ? 0 : 3, suspendedWeeks: 0 });
   setState({ facilities: [], squad, lineup: { ...s.lineup, bench: [rhys.id, wade.id] } });

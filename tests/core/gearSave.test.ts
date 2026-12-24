@@ -93,7 +93,7 @@ describe('v57 migration', () => {
     const v53 = { ...clone(withStage1ClubLoop(s)), version: 53 };
     const forged = { ...v53, clubLoop: { ...v53.clubLoop, gear: openGear(1) } };
     expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt' });
-    expect(validateInput(forged, 53)).toBe('Invalid save data: club loop.');
+    expect(validateInput(forged)).toBe('Invalid save data: club loop.');
   });
 
   it('refuses a League career that claims v56 and already holds the kit bag', async () => {
@@ -131,29 +131,29 @@ function full(s: GameState): Loose {
 describe('save validation', () => {
   it('accepts a full kit bag: items owned, worn and White Boots paid twice', async () => {
     const s = await career();
-    expect(validateInput(full(s), SAVE_VERSION)).toBeNull();
+    expect(validateInput(full(s))).toBeNull();
   });
 
   it('accepts an item from any source, as a Card Week gear card may hand one out', async () => {
     const s = await career();
-    expect(validateInput(withGear(s, { owned: [item({ source: 'leagueTitle' })] }), SAVE_VERSION)).toBeNull();
+    expect(validateInput(withGear(s, { owned: [item({ source: 'leagueTitle' })] }))).toBeNull();
   });
 
   it('needs the kit bag from v57', async () => {
     const s = await career();
     const { gear: _gear, ...noGear } = s.clubLoop;
-    expect(validateInput({ ...s, clubLoop: noGear }, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput({ ...s, clubLoop: noGear })).toBe('Invalid save data: club loop.');
   });
 
   it('accepts last season\'s counts later than this season\'s calendar, and last season\'s White Boots count', () => {
     // A career on season 2 with no calendar: this season's count is 0.
     const next = { ...clone(createNewGame('Next FC', 12)), season: 2, miniMissions: openMiniMissions(2) };
-    expect(validateInput(withGear(next, { owned: [item({ season: 2, elapsedIntervals: 1 })] }), SAVE_VERSION)).toBe('Invalid save data: gear owned date.');
+    expect(validateInput(withGear(next, { owned: [item({ season: 2, elapsedIntervals: 1 })] }))).toBe('Invalid save data: gear owned date.');
     expect(validateInput(withGear(next, {
       owned: [item({ elapsedIntervals: 20 })],
       worn: { nogginBucket: wearer(next, 0, { elapsedIntervals: 22 }) },
       season: { season: 1, whiteBootsPaid: 2 },
-    }), SAVE_VERSION)).toBeNull();
+    }))).toBeNull();
   });
 
   type Case = [string, (s: GameState) => Loose, string];
@@ -188,7 +188,7 @@ describe('save validation', () => {
 
   it.each(cases)('refuses %s', async (_name, make, label) => {
     const s = await career();
-    expect(validateInput(make(s), SAVE_VERSION)).toBe(`Invalid save data: ${label}.`);
+    expect(validateInput(make(s))).toBe(`Invalid save data: ${label}.`);
   });
 
   it('refuses each bad shape on load and on import, and leaves the career in the slot untouched', async () => {

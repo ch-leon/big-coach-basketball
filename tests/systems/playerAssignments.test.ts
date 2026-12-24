@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { newCardWeek, type GameState } from '../../src/core/state';
+import { type GameState } from '../../src/core/state';
 import { CAMP_RULES } from '../../src/data/playerAssignments';
 import { recoverWeeklyFatigue, weeklyFatigueOf } from '../../src/systems/weeklyFatigue';
 import { migrateState } from '../../src/core/save';
@@ -15,7 +15,7 @@ import {
 
 function boundary(week = 4): GameState {
   const raw = JSON.parse(
-    readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../fixtures/saves/league-career/week-4.json', import.meta.url), 'utf8')
   );
   const result = migrateState(raw);
   if (!result.ok) throw Error(result.message);
@@ -86,16 +86,4 @@ it('keeps ownership through departure, completes once and cancels a fresh trial 
       award: null
     });
   }
-});
-
-
-it('charges the Skills Camp player once on return and clears a fresh player by his next kickoff', () => {
-  const booked = reserve(boundary());
-  const id = currentSkillsCamp(booked)!.booking!.participantId;
-  const away = departForCamp({ ...booked, week: CAMP_RULES.departureWeek, cardWeek: newCardWeek(854), facilities: [] });
-  expect(awayPlayerIds(away).has(id)).toBe(true);
-  const returned = completeCamp({ ...recoverWeeklyFatigue(away), week: CAMP_RULES.returnWeek });
-  expect(weeklyFatigueOf(returned, id)).toBe(20);
-  expect(completeCamp(returned)).toBe(returned);
-  expect(weeklyFatigueOf(recoverWeeklyFatigue(returned), id)).toBe(0);
 });

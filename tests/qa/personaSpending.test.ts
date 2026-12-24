@@ -11,12 +11,11 @@ import { buildFirstFree } from '../../src/qa/soak';
 import { signingFee } from '../../src/systems/freeagency';
 import { competitions, progress } from '../data/leagueCareerFixtures';
 
-/** A League career with the club loop on: Video Room locked, Training Paddock open. */
+/** A League career with the club loop on: Film Room locked, Outdoor Court open. */
 function career(patch: Partial<GameState> = {}): GameState {
   const s = createNewGame('Spend FC', 1769);
   s.competitions = competitions(1, false);
   s.competitions.leagueCareer = { ...progress(), phase: 'active' };
-  delete s.cardWeek;
   s.facilities = [];
   s.eventDeck = { ...s.eventDeck, pending: [] };
   Object.assign(s, patch);
@@ -45,7 +44,7 @@ describe('QA coach spending (#1769)', () => {
     manager.weekly();
     expect(getState().facilities[0]!.level).toBe(3);
     manager.weekly();
-    expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason: 'locked', target: 'Video Room' });
+    expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason: 'locked', target: 'Film Room' });
   });
 
   it('blames cash, not a lock, when something open was in reach of more money', () => {
@@ -53,7 +52,7 @@ describe('QA coach spending (#1769)', () => {
     career({ money: cost - 1, unlocks: { facilities: ['trainingPaddock'] } as GameState['unlocks'] });
     const manager = builder(['videoRoom', 'trainingPaddock']);
     manager.weekly();
-    expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason: 'cannot afford', target: 'Training Paddock', price: cost });
+    expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason: 'cannot afford', target: 'Outdoor Court', price: cost });
   });
 
   it('builds one of everything before it upgrades', () => {
@@ -86,7 +85,7 @@ describe('QA coach spending (#1769)', () => {
       const manager = builder(['trainingPaddock'], 5_000);
       manager.weekly();
       expect(manager.takeSpending()).toMatchObject({ cashBefore: money, cashAfter: money, bought: [] });
-      expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason, target: 'Training Paddock', price: cost });
+      expect(manager.takeSpending().skipped).toContainEqual({ kind: 'building', reason, target: 'Outdoor Court', price: cost });
     }
   });
 
@@ -94,11 +93,11 @@ describe('QA coach spending (#1769)', () => {
     const fresh = createNewGame('x', 1);
     const seedMan = fresh.squad[0]!;
     const agent = fresh.freeAgents.find(p => !p.junior)!;
-    const spots: Player['position'][] = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row',
-      'winger', 'centre', 'second-row', 'lock', 'five-eighth', 'hooker', 'fullback', 'centre'];
-    const squad = spots.map((position, i) => rated(seedMan, `own${i}`, position, position === 'halfback' ? 70 : position === 'prop' ? 35 : 50));
-    const halfback = rated(agent, 'classy-half', 'halfback', 66);
-    const prop = rated(agent, 'solid-prop', 'prop', 58);
+    const spots: Player['position'][] = ['PG', 'SG', 'SG', 'SF', 'PG', 'SG', 'PG', 'C', 'PF',
+      'SG', 'SF', 'PF', 'PF', 'PG', 'PG', 'PG', 'SF'];
+    const squad = spots.map((position, i) => rated(seedMan, `own${i}`, position, position === 'SG' ? 70 : position === 'C' ? 35 : 50));
+    const halfback = rated(agent, 'classy-half', 'SG', 66);
+    const prop = rated(agent, 'solid-prop', 'C', 58);
     career({ money: 5_000_000, squad, freeAgents: [halfback, prop], playerPopulation: { ...getState().playerPopulation, shortlistIds: ['classy-half', 'solid-prop'] } });
     setState({ capAccount: { ...getState().capAccount, tier: 'premier' } });
     const manager = coach({ facilities: { ...base.facilities, policy: 'none' }, staff: { ...base.staff, roles: [] } });
@@ -179,15 +178,6 @@ describe('spending strategies (#562)', () => {
     }
   });
 
-  it('counts held Card Week cap cards towards the limit, as the game does', () => {
-    championship(200_000, { purchasedLevel: 2 });
-    const card = { offered: { kind: 'capBoost' } };
-    setState({ cardWeek: { hand: [card] } as unknown as NonNullable<GameState['cardWeek']> });
-    const manager = capCoach('first');
-    manager.weekly();
-    expect(manager.takeSpending().skipped).toContainEqual({ kind: 'cap', reason: 'nothing left', target: 'cap upgrade' });
-  });
-
   it('does not wait for a cap upgrade the Local league never sells', () => {
     championship(PRICE - 1, { tier: 'local' });
     const manager = capCoach('first');
@@ -200,7 +190,7 @@ describe('spending strategies (#562)', () => {
 
 describe('paired gaps in the League report (#1783)', () => {
   const run = (persona: string, seed: number, wins: number[], problems: string[] = []) => ({
-    careerMode: 'league', cardWeek: false, pack: 'au', persona, difficulty: 'normal', seed, intervals: 0, saves: [], problems,
+    careerMode: 'league', pack: 'au', persona, difficulty: 'normal', seed, intervals: 0, saves: [], problems,
     seasons: wins.map((w, i) => ({ season: i + 1, status: 'complete', leagueId: 'au-local', wins: w, draws: 0, losses: 0, premiership: false, patience: 5,
       bestNine: 60, payroll: 0, capLevel: 0, cash: 0, spending: [], cardsKept: {}, cardsPlayed: {} })),
   }) as unknown as LeaguePersonaResult;

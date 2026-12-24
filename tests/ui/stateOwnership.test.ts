@@ -14,6 +14,7 @@ import { openFacilityPopup } from '../../src/ui/screens/build';
 import { upgradeCost, FACILITY_CATALOG } from '../../src/data/facility';
 import { registerFinanceSystem } from '../../src/systems/economy';
 import { currentOffer, commitUndo } from '../../src/systems/undo';
+import { EMPTY_MATCH } from '../helpers/result';
 
 const body = (): StubNode => document.body as unknown as StubNode;
 function tap(selector: string): void {
@@ -126,9 +127,7 @@ describe('screens call their owners without reapplying effects', () => {
     const event = {
       fixture: { round: 1, homeId: 'player', awayId: 'rival' },
       result: { homeScore: 4, awayScore: 0, events: [{ t: 1, kind: 'try' as const, teamId: 'player', player: 'Amy' }],
-        stats: { possession: [50, 50] as [number, number], tackles: [0, 0] as [number, number],
-          errors: [0, 0] as [number, number], tries: [1, 0] as [number, number] },
-        weather: 'clear' as const, injuries: [], momentumTimeline: [] },
+        ...EMPTY_MATCH, injuries: [] },
     };
     bus.emit('match:finished', event);
     expect(getState().potmTally).toEqual({ season: 1, counts: { Amy: 1 } });

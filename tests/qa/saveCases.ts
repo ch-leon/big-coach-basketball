@@ -10,8 +10,8 @@ export const classicFinanceCases = [
 ] as const;
 
 export const leagueCases = [
-  { pack: 'au', rollover: 'v32-au-week-19.json', parked: 'v32-au-week-6.json' },
-  { pack: 'uk', rollover: 'v32-uk-week-19.json', parked: 'v32-uk-week-6.json' },
+  { pack: 'au', rollover: 'week-19.json', parked: 'week-6.json' },
+  { pack: 'uk', rollover: 'week-19.json', parked: 'week-6.json' },
 ] as const;
 
 export const cardWeekPickFile = 'v40-card-week-half-pick.json.gz';

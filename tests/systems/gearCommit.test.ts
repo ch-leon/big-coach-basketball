@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { installImportedSave, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek } from '../../src/core/time';
@@ -60,7 +60,7 @@ const signed = (state = getState()) => state.squad.filter(p => !p.junior && !p.d
 
 describe('changing gear', () => {
   beforeEach(() => {
-    installFixture('v32-au-week-6.json');
+    installFixture('week-6.json');
     grant('nogginBucket', 'whiteBoots', 'moonBoot');
   });
 
@@ -116,7 +116,6 @@ describe('changing gear', () => {
     expect(previewGear(s, 'nogginBucket', rival.id)).toMatchObject({ ok: false, reason: 'player' });
     expect(worn(rival.id)).toBeNull();
     expect(previewGear(s, 'quietMouthguard', player.id)).toMatchObject({ ok: false, reason: 'not-owned' });
-    expect(previewGear({ ...s, cardWeek: newCardWeek(s.rngSeed) }, 'nogginBucket', player.id)).toMatchObject({ ok: false, reason: 'closed' });
   });
 
   it('leaves gear on a player who goes away and blocks both taking and giving him gear', () => {
@@ -175,7 +174,7 @@ describe('changing gear', () => {
 
   it('refuses a change while a parked match holds the career', () => {
     const preview = capture('whiteBoots', signed()[0]!.id);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
     expect(parkedLeagueFixture(getState())).toBe(true);
     expect(confirmGear(preview)).toMatchObject({ ok: false, reason: 'held' });
   });
@@ -217,7 +216,7 @@ describe('gear stays at the club when a player leaves', () => {
     expect(s.squad.some(p => p.id === playerId)).toBe(false);
     expect(s.clubLoop.gear.owned.map(o => o.gearId)).toEqual([item]);
     expect(s.clubLoop.gear.worn).toEqual({});
-    expect(validateInput(s as never, s.version)).toBeNull();
+    expect(validateInput(s as never)).toBeNull();
     const lines = news.mock.calls.map(([notice]) => notice.text).filter(text => text.includes('back in the kit bag'));
     expect(lines).toHaveLength(1);
   }
@@ -239,7 +238,7 @@ describe('gear stays at the club when a player leaves', () => {
     await leagueCareer();
     const player = signed()[0]!;
     setState({ squad: getState().squad.map(p => p.id === player.id ? { ...p,
-      stats: { ...p.stats, speed: 85, strength: 85, stamina: 85, handling: 85, kicking: 85, footyIQ: 85 } } : p) });
+      stats: { ...p.stats, speed: 85, strength: 85, stamina: 85, handling: 85, shooting: 85, hoopsIQ: 85 } } : p) });
     wear(player.id);
     const sale = quotePlayerSale(getState(), player.id);
     if (!sale.ok) throw Error(sale.message);
@@ -253,7 +252,7 @@ describe('gear stays at the club when a player leaves', () => {
   });
 
   it.each(['expiry', 'retirement'] as const)('returns gear on the annual entry after %s', departure => {
-    const s = installFixture('v32-au-next-season-choice.json');
+    const s = installFixture('next-season-choice.json');
     const player = signed().find(p => p.deal && p.deal.endSeason > s.season)!;
     setState({ squad: s.squad.map(p => p.id !== player.id ? p : departure === 'expiry'
       ? { ...p, deal: { salary: p.deal!.salary, startSeason: s.season, endSeason: s.season } }
@@ -273,7 +272,7 @@ describe('gear stays at the club when a player leaves', () => {
 
 describe("Old Bluey's Scrum Cap at rollover", () => {
   function career(age: number, rngSeed = 7) {
-    const s = installFixture('v32-au-next-season-choice.json');
+    const s = installFixture('next-season-choice.json');
     const player = { ...s.squad[0]!, age };
     const competitions = s.competitions!;
     const calendar = competitions.calendar!;
@@ -303,15 +302,14 @@ describe("Old Bluey's Scrum Cap at rollover", () => {
       .toEqual([{ text: `${player.name} is going around again thanks to Old Bluey's Scrum Cap.`, kind: 'info' }]);
   });
 
-  it('keeps the unworn, newly fitted and Card Week careers on the same retirement results', () => {
-    const { player, unworn, wornIn, fresh } = career(33);
+  it('keeps the unworn and newly fitted careers on the same retirement results', () => {
+    const { player, unworn, fresh } = career(33);
     const baseline = agePlayerPopulation(unworn);
     const noGear = agePlayerPopulation({ ...unworn, clubLoop: {
       ...unworn.clubLoop, gear: { ...unworn.clubLoop.gear, owned: [] },
     } });
     expect(baseline.state.squad.some(p => p.id === player.id)).toBe(false);
-    for (const actual of [noGear, agePlayerPopulation(fresh),
-      agePlayerPopulation({ ...wornIn, cardWeek: newCardWeek(wornIn.rngSeed) })]) {
+    for (const actual of [noGear, agePlayerPopulation(fresh)]) {
       expect(actual.state.squad).toEqual(baseline.state.squad);
       expect(actual.state.freeAgents).toEqual(baseline.state.freeAgents);
       expect(actual.state.playerPopulation.retired).toEqual(baseline.state.playerPopulation.retired);
@@ -354,7 +352,7 @@ describe("Old Bluey's Scrum Cap at rollover", () => {
 });
 
 it('does not wear gear in when choosing the next season before settling its first slot', () => {
-  const s = installFixture('v32-au-next-season-choice.json');
+  const s = installFixture('next-season-choice.json');
   const player = signed().find(p => p.deal && p.deal.endSeason > s.season && p.age < 33)!;
   grant('whiteBoots');
   const preview = capture('whiteBoots', player.id);

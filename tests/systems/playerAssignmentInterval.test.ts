@@ -40,18 +40,17 @@ import { subjectCandidates } from '../../src/systems/events';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import * as jobs from '../../src/systems/matchJobs';
 import * as rivals from '../../src/systems/rivalRound';
+import { EMPTY_MATCH } from '../helpers/result';
 
 const score: MatchResult = {
   homeScore: 12,
   awayScore: 6,
   events: [],
   injuries: [],
-  stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-  weather: 'clear',
-  momentumTimeline: []
+  ...EMPTY_MATCH
 };
 function boundary(week: number) {
-  const raw = readFileSync(new URL(`../fixtures/saves/v33-assignments/v33-au-week-${week}.json`, import.meta.url), 'utf8');
+  const raw = readFileSync(new URL(`../fixtures/saves/league-career/week-${week}.json`, import.meta.url), 'utf8');
   const result = migrateState(JSON.parse(raw));
   if (!result.ok) throw Error(result.message);
   return result.state;
@@ -284,7 +283,7 @@ it('a mid-interval signing cannot seat a displaced camper on the bench', () => {
   const signed = {
     ...player,
     id: 'incoming',
-    stats: { speed: 100, strength: 100, stamina: 100, handling: 100, kicking: 100, footyIQ: 100 }
+    stats: { speed: 100, strength: 100, stamina: 100, handling: 100, shooting: 100, hoopsIQ: 100 }
   };
   const placed = placeSigning(lineup, [...start.squad, signed], signed, new Set([player.id]));
   expect(placed.lineup.bench).not.toContain(player.id);

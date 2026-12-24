@@ -1,7 +1,6 @@
 // Season-one unlocks in a League career (#831): its results live in the
 // competition instances, and "round N" is the league round, not the calendar week.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
 import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -18,12 +17,12 @@ import { leagueUnlockProgress } from '../../src/systems/screenUnlocks';
 import { isFacilityOpen, isScreenOpen, screenLockReason, screensDue, unlockReason, unlocksDue } from '../../src/systems/unlocks';
 import { enterOpenCup } from '../helpers/clubLoopCareer';
 import { firstTieSeed, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
 async function start(): Promise<void> {
-  await preparePack('au');
   const result = await startLeagueCareer({ clubName: 'Rovers', seed: firstTieSeed() });
   if (!result.ok) throw Error(result.message);
   const s = getState();
@@ -45,7 +44,7 @@ function play(): void {
     const homeWins = match.fixture.homeId === before.clubId;
     bus.emit('match:finished', { fixture: match.fixture, result: {
       homeScore: homeWins ? 24 : 0, awayScore: homeWins ? 0 : 24, events: [], injuries: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [],
+      ...EMPTY_MATCH,
     } });
   }
   expect(failedIntervalProblem()).toBeNull();

@@ -1,8 +1,8 @@
 // scripts/lib/stage2Rename.ts — the two stat renames of the fork plan's Stage 2, as pure
-// functions: Kicking to Shooting (`kicking` → `shooting`) and Footy IQ to Hoops IQ
-// (`footyIQ` → `hoopsIQ`). No file access; scripts/fork-stage2-rename.ts does that.
+// functions: Kicking to Shooting (`kicking` → `shooting`) and Hoops IQ to Hoops IQ
+// (`hoopsIQ` → `hoopsIQ`). No file access; scripts/fork-stage2-rename.ts does that.
 //
-// `footyIQ` only ever means the stat. `kicking` is also a side ("the side kicking off"), a
+// `hoopsIQ` only ever means the stat. `kicking` is also a side ("the side kicking off"), a
 // style of attack coach and a team rating, so it changes only where the code around it says
 // it is the stat: a read off a stats object, or a key or list entry beside the other stats.
 // Anything else is left as it was and reported for a person.
@@ -67,12 +67,12 @@ export const isSaveFormatFile = (path: string): boolean => {
   return SAVE_FORMAT_FILES.some((f) => p.endsWith(`/${f}`));
 };
 
-const NAMES: Readonly<Record<string, string>> = { kicking: 'shooting', footyIQ: 'hoopsIQ' };
-const LABELS: Readonly<Record<string, string>> = { Kicking: 'Shooting', 'Footy IQ': 'Hoops IQ' };
+const NAMES: Readonly<Record<string, string>> = { shooting: 'shooting', hoopsIQ: 'hoopsIQ' };
+const LABELS: Readonly<Record<string, string>> = { Kicking: 'Shooting', 'Hoops IQ': 'Hoops IQ' };
 const WORDS = /[A-Za-z0-9_$]*(?:[kK]icking|[fF]ooty ?I[qQ])[A-Za-z0-9_$]*/g;
 
 /** The four stats whose names do not change: what a real stat table has beside `kicking`. */
-const SIBLINGS = new Set(['speed', 'strength', 'stamina', 'handling', 'footyIQ', 'hoopsIQ']);
+const SIBLINGS = new Set(['speed', 'strength', 'stamina', 'handling', 'hoopsIQ', 'hoopsIQ']);
 /** Beside these, `kicking` is an attack coach's speciality or a team sheet's rating. */
 const OTHERS = new Set(['direct', 'width', 'razzle', 'attack', 'defense', 'fitness']);
 const STAT_OBJECTS = new Set(['stats', 'ceilings', 'rolled', 'ratings']);
@@ -218,19 +218,19 @@ function judge(src: string, kinds: readonly Kind[], word: string, from: number, 
   if (!label && !name) return { reason: 'compound' };
   if (label && !quoted) return { reason: 'compound' };
 
-  if (word === 'footyIQ') {
+  if (word === 'hoopsIQ') {
     if (isEntry(src, kinds, from, to) && around(src, kinds, from).names.has('hoopsIQ')) return { reason: 'collision' };
     return saveFile ? { reason: 'save-format' } : { to: name! };
   }
-  if (word === 'Footy IQ') return { to: label! };
+  if (word === 'Hoops IQ') return { to: label! };
 
-  // A label: `kicking: 'Kicking'` in a table of the stats, or `['kicking', 'Kicking']`.
+  // A label: `shooting: 'Kicking'` in a table of the stats, or `['shooting', 'Kicking']`.
   if (label) {
     const own = around(src, kinds, from);
     if ([...own.names].some((n) => OTHERS.has(n)) || own.names.has('title')) return { reason: 'other-meaning' };
     const stats = [...own.names].filter((n) => SIBLINGS.has(n)).length;
     if (stats >= 2) return { to: label };
-    if (own.open === '[' && own.names.has('kicking')) {
+    if (own.open === '[' && own.names.has('shooting')) {
       const line = src.slice(src.lastIndexOf('\n', from) + 1, (src.indexOf('\n', from) + 1 || src.length + 1) - 1);
       if ([...SIBLINGS].filter((s) => line.includes(`'${s}'`)).length >= 2) return { to: label };
     }
@@ -240,16 +240,16 @@ function judge(src: string, kinds: readonly Kind[], word: string, from: number, 
   const ok = (): Verdict => (saveFile ? { reason: 'save-format' } : { to: name! });
   const left = src.slice(Math.max(0, from - 80), from);
 
-  // Read off an object: `p.stats.kicking`.
+  // Read off an object: `p.stats.shooting`.
   if (!quoted && prev(src, kinds, from) === '.') {
     const owner = /([A-Za-z_$][\w$]*)!?\s*(?:\?\.|\.)\s*$/.exec(left)?.[1] ?? '';
     if (STAT_OBJECTS.has(owner)) return ok();
     if (owner === 'ph' || owner === 'phase') return { reason: 'other-meaning' };
-    // `kicking: s.kicking` or `kicking: step(s.kicking)`: the key it fills is the stat's name, and
+    // `shooting: s.shooting` or `shooting: step(s.shooting)`: the key it fills is the stat's name, and
     // another stat is read off the same object close by.
     const line = src.slice(src.lastIndexOf('\n', from) + 1, from);
     if (/(?:^|[\s{,])kicking:/.test(line)
-      && new RegExp(`(?:^|[^\\w$.])${owner.replace(/\$/g, '\\$')}\\??\\.(?:speed|strength|stamina|handling|footyIQ)\\b`).test(src.slice(Math.max(0, from - 600), to + 600))) return ok();
+      && new RegExp(`(?:^|[^\\w$.])${owner.replace(/\$/g, '\\$')}\\??\\.(?:speed|strength|stamina|handling|hoopsIQ)\\b`).test(src.slice(Math.max(0, from - 600), to + 600))) return ok();
     return { reason: 'ambiguous' };
   }
 
@@ -259,7 +259,7 @@ function judge(src: string, kinds: readonly Kind[], word: string, from: number, 
     if (list.names.has('shooting')) return { reason: 'collision' };
     if (names.some((n) => OTHERS.has(n))) return { reason: 'other-meaning' };
     if (list.open === '(' && !quoted) return { reason: 'ambiguous' };
-    // `['kicking', 'Kicking']`, one row of a list of rows: the other stats are on its line.
+    // `['shooting', 'Kicking']`, one row of a list of rows: the other stats are on its line.
     const line = src.slice(src.lastIndexOf('\n', from) + 1, (src.indexOf('\n', from) + 1 || src.length + 1) - 1);
     const row = quoted && list.open === '[' && [...SIBLINGS].filter((s) => line.includes(`'${s}'`)).length >= 2;
     if (names.some((n) => SIBLINGS.has(n)) || row) return ok();

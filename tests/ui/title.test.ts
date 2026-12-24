@@ -809,42 +809,4 @@ describe('Settings on the title', () => {
       createUrl.mockRestore();
     }
   });
-
-  it('refreshes Card week after closing Developer settings and keeps the setup fields', async () => {
-    unlockDevSettings();
-    const host = getRoot();
-    const root = host as unknown as StubNode;
-    const finished = vi.fn();
-    void showTitleFlow(host).then(finished);
-    await vi.dynamicImportSettled();
-    const club = root.querySelector('[data-nrl-clubname]')!;
-    club.value = 'My New Club';
-    root.querySelector('[data-nrl-next]')!.click();
-    expect(root.querySelector('[data-nrl-setup-step="2"]')).not.toBeNull();
-    const settings = root.querySelector('.nrl-title-head')!.querySelector('[data-nrl-settings]')!;
-    const changeCardWeek = async (on: boolean) => {
-      settings.click();
-      await vi.dynamicImportSettled();
-      root.querySelector('.nrl-labs-open')!.click();
-      await vi.dynamicImportSettled();
-      expect(root.querySelector('.nrl-settings-modal')).toBeNull();
-      expect(root.querySelector('.nrl-labs-panel')).not.toBeNull();
-      setExperiment('card-week', on);
-      root.querySelector('.nrl-screen-x')!.click();
-      expect(root.querySelector('.nrl-labs-panel')).toBeNull();
-      expect(root.querySelector('[data-nrl-clubname]')).toBe(club);
-      expect(club.value).toBe('My New Club');
-      await Promise.resolve();
-      expect(finished).not.toHaveBeenCalled();
-    };
-    expect(root.querySelector('[data-nrl-card-week]')).toBeNull();
-    await changeCardWeek(true);
-    const cardWeek = root.querySelector('[data-nrl-card-week]')!;
-    cardWeek.checked = true;
-    await changeCardWeek(false);
-    expect(root.querySelector('[data-nrl-card-week]')).toBeNull();
-    expect(cardWeek.checked).toBe(false);
-    await changeCardWeek(true);
-    expect(root.querySelector('[data-nrl-card-week]')?.checked).toBe(false);
-  });
 });

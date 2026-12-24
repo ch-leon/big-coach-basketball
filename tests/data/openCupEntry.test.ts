@@ -13,7 +13,7 @@ import { freezeMatchEffects } from '../../src/systems/matchIncome';
 import { finaliseCalendarFixture, fixtureBridge } from '../../src/systems/competitionCalendar';
 
 function migrated(point: string) {
-  const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/v32-au-' + point + '.json', import.meta.url), 'utf8'));
+  const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/' + point + '.json', import.meta.url), 'utf8'));
   const result = migrateState(raw);
   if (!result.ok) throw Error(result.message);
   return result.state;

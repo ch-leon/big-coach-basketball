@@ -21,7 +21,7 @@ export function finisherSquad(s: GameState): Player[] {
   const pupils = rest.filter(p => TRAITS.finisher.fit!.includes(p.position)).sort((a,b) => starts(b)-starts(a)).slice(0,2);
   expect(pupils).toHaveLength(2);
   return [
-    {...mentor,age:31,traits:withTrait([], 'finisher',2)},
+    {...mentor,age:31,traits:withTrait([], 'marksman',2)},
     ...pupils.map(p => ({...p,age:19,traits:[]})),
     ...rest.filter(p => !pupils.includes(p)),
   ];

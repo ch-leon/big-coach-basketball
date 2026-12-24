@@ -73,12 +73,12 @@ function coach(state: GameState, route: Route, required: string[], bytes: Map<st
   };
   const start = getState().money;
   if (route === 'offload') {
-    use(required[0]!, required[0] === 'offloadKing' ? PROP : undefined);
+    use(required[0]!, required[0] === 'razzleDazzle' ? PROP : undefined);
     use(required[1]!, required[1] === 'jets' ? FULLBACK : undefined);
     use('blueprint:coachsOffice');
   } else {
     use(required[0]!, required[0] === 'playmaker' ? KICKER : undefined);
-    use(required[1]!, ['finisher', 'jets'].includes(required[1]!) ? roleSlot('wing', 'left') : undefined);
+    use(required[1]!, ['marksman', 'jets'].includes(required[1]!) ? roleSlot('wing', 'left') : undefined);
   }
   if (!selectedPair(getState()).selected || selectedPair(getState()).available) throw new Error('Expected a pair without its call');
   if (route === 'offload') {
@@ -125,8 +125,8 @@ export async function informed(version: number, runs: number, reset: () => Map<s
     const first = (...options: string[]) => options.find(id => ids.includes(id)) ?? '';
     for (const route of remaining) {
       const required = route === 'offload'
-        ? [first('offloadKing', 'specialist:link-man'), first('jets', 'specialist:support-runner'), 'blueprint:coachsOffice']
-        : [first('playmaker', 'halfbackSigning'), first('finisher', 'jets', 'rare-signing:winger',
+        ? [first('razzleDazzle', 'specialist:link-man'), first('jets', 'specialist:support-runner'), 'blueprint:coachsOffice']
+        : [first('playmaker', 'halfbackSigning'), first('marksman', 'jets', 'rare-signing:winger',
           'specialist:flying-winger', 'specialist:corner-post')];
       if (!required.every(id => ids.includes(id))) continue;
       const played = coach(structuredClone(state), route, required, reset(), resume);

@@ -13,25 +13,25 @@ import { FACILITY_CATALOG } from '../../src/data/facility';
 import type { PlacedFacility, PlayerStats } from '../../src/core/state';
 
 const cases = [
-  ['fullback', 'outside-backs', ['speed', 'handling', 'strength', 'footyIQ']],
-  ['winger', 'outside-backs', ['speed', 'handling', 'strength', 'footyIQ']],
-  ['centre', 'outside-backs', ['speed', 'handling', 'strength', 'footyIQ']],
-  ['five-eighth', 'halves', ['handling', 'kicking', 'footyIQ', 'speed']],
-  ['halfback', 'halves', ['handling', 'kicking', 'footyIQ', 'speed']],
-  ['hooker', 'hooker', ['handling', 'footyIQ', 'stamina', 'strength']],
-  ['prop', 'forwards', ['strength', 'stamina', 'speed', 'footyIQ']],
-  ['second-row', 'forwards', ['strength', 'stamina', 'speed', 'footyIQ']],
-  ['lock', 'forwards', ['strength', 'stamina', 'speed', 'footyIQ']],
+  ['PG', 'outside-backs', ['speed', 'handling', 'strength', 'hoopsIQ']],
+  ['SG', 'outside-backs', ['speed', 'handling', 'strength', 'hoopsIQ']],
+  ['SF', 'outside-backs', ['speed', 'handling', 'strength', 'hoopsIQ']],
+  ['PG', 'halves', ['handling', 'shooting', 'hoopsIQ', 'speed']],
+  ['SG', 'halves', ['handling', 'shooting', 'hoopsIQ', 'speed']],
+  ['PG', 'PG', ['handling', 'hoopsIQ', 'stamina', 'strength']],
+  ['C', 'forwards', ['strength', 'stamina', 'speed', 'hoopsIQ']],
+  ['PF', 'forwards', ['strength', 'stamina', 'speed', 'hoopsIQ']],
+  ['PF', 'forwards', ['strength', 'stamina', 'speed', 'hoopsIQ']],
 ] as const;
 const facilities = Object.values(FACILITY_CATALOG).map((f, i) => ({ id: `f${i}`, defId: f.id, x: i * 10, y: 0, level: 3 })) as PlacedFacility[];
-const keys: (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+const keys: (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
 
 describe('position groups (#537)', () => {
   it.each(cases)('%s maps to %s and uses exactly its four ordered stats', (position, group, shown) => {
     expect(POSITION_GROUPS[position]).toBe(group);
     expect(shownStats(position)).toEqual(shown);
     const p = generatePlayer(makeRng(4), { position });
-    p.stats = { speed: 31, strength: 42, stamina: 53, handling: 64, kicking: 75, footyIQ: 86 };
+    p.stats = { speed: 31, strength: 42, stamina: 53, handling: 64, shooting: 75, hoopsIQ: 86 };
     const average = shown.reduce((sum, k) => sum + p.stats[k], 0) / 4;
     expect(overallRating(p)).toBe(average);
     expect(marketWage(p)).toBe(wageForOverall(average));

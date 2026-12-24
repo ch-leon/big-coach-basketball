@@ -18,7 +18,7 @@ installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const kevOffers = (s: GameState = getState()) => s.clubLoop.missions.offers.filter(o => o.missionId === 'kevSession');
 const count = (s: GameState = getState()): number => s.competitions!.calendar!.elapsedIntervals;
 
@@ -145,6 +145,6 @@ describe('a save with the boots', () => {
     const returned = roundTrip();
     expect(returned.clubLoop.gear.worn).toEqual({});
     expect(returned.clubLoop.gear.owned.map(o => o.gearId)).toEqual(['kevsLastPair']);
-    expect(gearDef('kevsLastPair').lend).toEqual({ trait: 'bigBoot', level: 2 });
+    expect(gearDef('kevsLastPair').lend).toEqual({ trait: 'marksman', level: 2 });
   });
 });

@@ -18,7 +18,7 @@ function selected<T extends string>(name: string, value: string | undefined, cho
   if (match === undefined) throw new Error(`--${name} must be ${choices.join(', ')}`);
   return [match];
 }
-const packs = selected('pack', values.pack, ['au', 'uk'] as const);
+const packs = selected('pack', values.pack, ['au'] as const);
 const difficulties = selected('difficulty', values.difficulty, ['easy', 'normal', 'hard'] as const);
 const roles = selected('role', values.role, ['starter', 'bench', 'reserve'] as const);
 const mode = selected('mode', values.mode, ['auto', 'saved-manual', 'qa-manual'] as const)[0]!;

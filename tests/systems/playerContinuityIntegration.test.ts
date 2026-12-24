@@ -1,5 +1,4 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { preparePack, selectPack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { createNewGame, getState, loadState, setState, type GameState, type Player } from '../../src/core/state';
 import { bus } from '../../src/core/events';
@@ -19,9 +18,8 @@ import { rivalSheet } from '../../src/systems/rivalRound';
 import { currentDivision, setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import { finaliseCalendarFixture } from '../../src/systems/competitionCalendar';
 
-beforeAll(async () => { await preparePack('uk'); });
-beforeEach(() => { bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); selectPack('au'); });
-afterEach(() => { bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); selectPack('au'); setCareerNamespace(null); __setStorage(null); });
+beforeEach(() => { bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); });
+afterEach(() => { bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); setCareerNamespace(null); __setStorage(null); });
 const live = (s: GameState): Player[] => [...s.squad, ...s.freeAgents, ...s.league.clubs.flatMap(c => c.squad ?? [])];
 const allIds = (s: GameState): string[] => [...live(s).map(p => p.id), ...s.playerPopulation.retired.map(p => p.id)].sort();
 function roundTrip(): GameState {
@@ -40,8 +38,8 @@ function roundTrip(): GameState {
 }
 
 describe('player continuity through registered runtime hooks', () => {
-  it.each(['au', 'uk'] as const)('keeps the %s recruit through sale, an opposing match, discovery, expiry, retirement and reload', pack => {
-    createNewGame('Continuity integration', 572, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
+  it.each(['au'] as const)('keeps the %s recruit through sale, an opposing match, discovery, expiry, retirement and reload', pack => {
+    createNewGame('Continuity integration', 572);
     initLeague(getState());
     setState({ preseason: 0, money: 1_000_000 });
     registerAllSystems();
@@ -52,12 +50,12 @@ describe('player continuity through registered runtime hooks', () => {
     // A deliberate starting-quality prospect and funded opponent make the witness
     // independent of random AI squad selection or a lucky sale offer.
     setState({ freeAgents: initial.freeAgents.map(p => p.id === prospect.id ? { ...p, age: 24,
-      stats: { speed: 85, strength: 85, stamina: 85, handling: 85, kicking: 85, footyIQ: 85 },
-      ceilings: { speed: 95, strength: 95, stamina: 95, handling: 95, kicking: 95, footyIQ: 95 },
+      stats: { speed: 85, strength: 85, stamina: 85, handling: 85, shooting: 85, hoopsIQ: 85 },
+      ceilings: { speed: 95, strength: 95, stamina: 95, handling: 95, shooting: 95, hoopsIQ: 95 },
       xp: 17, level: 2, unspentPoints: 1 } : p),
       league: { ...initial.league, clubs: initial.league.clubs.map(c => !c.squad ? c : { ...c, cash: c.id === buyerId ? 1_000_000 : 0,
         squad: c.squad.map(p => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0,
-          ...(c.id === buyerId ? { stats: { speed: 20, strength: 20, stamina: 20, handling: 20, kicking: 20, footyIQ: 20 },
+          ...(c.id === buyerId ? { stats: { speed: 20, strength: 20, stamina: 20, handling: 20, shooting: 20, hoopsIQ: 20 },
             deal: { salary: 1000, startSeason: 1, endSeason: 3 } } : {}) })) }) } });
     const ids = allIds(getState());
     expect(signPlayer(getState(), prospect.id).ok).toBe(true);

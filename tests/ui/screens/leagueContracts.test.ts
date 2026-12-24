@@ -40,7 +40,7 @@ function fixture(planning: boolean): GameState {
   return planning ? closeLeagueSeason(s) : s;
 }
 function install(s: GameState): void {
-  expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+  expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
   setState(s);
 }
 const body = (): StubNode => document.body as unknown as StubNode;
@@ -110,7 +110,7 @@ describe('League Contracts annual cap cells', () => {
 describe('League sale review terms', () => {
   it('reviews the effective target-year agreement and explicit cap years before committing the same sale', () => {
     const s=fixture(true);const p=s.squad[0]!;
-    p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,footyIQ:85};
+    p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,hoopsIQ:85};
     p.deal={salary:1000,startSeason:1,endSeason:1,renewal:{salary:2000,startSeason:2,endSeason:2}};
     s.league.clubs.forEach(c=>{if(c.squad)c.cash=1_000_000;});
     install(s);const sold=vi.fn();

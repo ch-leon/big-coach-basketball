@@ -85,7 +85,7 @@ it('ages expired players once and archives rival retirees with reloadable minimu
 });
 it('weekly rival signings preserve histories and a current unsigned shortlist', () => {
   const s = getState(), club = s.league.clubs.find(c => c.squad)!;
-  const base = { ...club, cash: 1_000_000, squad: club.squad!.slice(0, 13).map(p => ({ ...p, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, kicking: 10, footyIQ: 10 }, deal: { salary: 100, startSeason: 1, endSeason: 1 } })) };
+  const base = { ...club, cash: 1_000_000, squad: club.squad!.slice(0, 13).map(p => ({ ...p, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, shooting: 10, hoopsIQ: 10 }, deal: { salary: 100, startSeason: 1, endSeason: 1 } })) };
   let result = rivalSigningTick([base], s.freeAgents, makeRng(1));
   for (let seed = 2; !result.signed.length && seed < 30; seed++) result = rivalSigningTick([base], s.freeAgents, makeRng(seed));
   expect(result.signed).toHaveLength(1);
@@ -109,9 +109,9 @@ it('reserves every queued rival promise before making discretionary renewals', (
   const currentTotal = cap - queuedSalary - 1_000;
   const current = club.squad!.slice(0, 13).map((p, i) => ({ ...p, age: 25,
     deal: { salary: Math.floor(currentTotal / 13) + (i === 0 ? currentTotal % 13 : 0), startSeason: 1, endSeason: 3 } }));
-  const higher = { ...club.squad![13]!, age: 25, stats: { speed: 70, strength: 70, stamina: 70, handling: 70, kicking: 70, footyIQ: 70 },
+  const higher = { ...club.squad![13]!, age: 25, stats: { speed: 70, strength: 70, stamina: 70, handling: 70, shooting: 70, hoopsIQ: 70 },
     deal: { salary: 1_000, startSeason: 1, endSeason: 1 } };
-  const queued = { ...club.squad![14]!, age: 25, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, kicking: 10, footyIQ: 10 },
+  const queued = { ...club.squad![14]!, age: 25, stats: { speed: 10, strength: 10, stamina: 10, handling: 10, shooting: 10, hoopsIQ: 10 },
     deal: { salary: 1_000, startSeason: 1, endSeason: 1, renewal: { salary: queuedSalary, startSeason: 2, endSeason: 2 } } };
   expect(salaryDemand(higher)).toBeGreaterThan(1_000);
   for (const endings of [[higher, queued], [queued, higher]]) {

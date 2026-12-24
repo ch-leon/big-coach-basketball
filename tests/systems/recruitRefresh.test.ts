@@ -1,7 +1,7 @@
 // The scouts' rules (#993), pure: who can send them, the price, the new faces by
 // Scout Office level, the rebuilt shortlist and the scouts' own dice.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createNewGame, newCardWeek, openGear, openMissions, openOutreach, openSponsors, openSupporters, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
+import { createNewGame, openGear, openMissions, openOutreach, openSponsors, openSupporters, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
 import { generateFreeAgent } from '../../src/data/player';
 import { makeRng } from '../../src/utils/rng';
 import { poolTarget } from '../../src/systems/freeagency';
@@ -100,7 +100,6 @@ describe('refusals (#993)', () => {
     ['no Scout Office', league(0, 40), 'locked'],
     ['too little Electrolytes', league(1, 39), 'funds'],
     ['too little Electrolytes for the second', league(1, 79, { clubLoop: { ...league().clubLoop, smarts: 79, recruitRefresh: { season: 1, used: 1 } } }), 'funds'],
-    ['a Card Week career', league(3, 400, { cardWeek: newCardWeek(5) }), 'off'],
     ['a Classic career', { ...createNewGame('Classic', 5), facilities: [office(1)] } as GameState, 'off'],
   ] as const)('refuses with %s', (_label, s: GameState, reason) => {
     expect(previewRefresh(s)).toMatchObject({ ok: false, reason });

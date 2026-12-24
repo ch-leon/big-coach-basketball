@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { preparePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, flushSaveMeta, lockSaves, saveIfChanged, setActiveSlot } from '../../src/core/save';
@@ -56,7 +55,6 @@ function preview() {
 }
 
 async function startWaitingCareer() {
-  await preparePack('au');
   const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false });
   const c = state.competitions!;
   setState({ competitions: { ...c, leagueCareer: {

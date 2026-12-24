@@ -99,8 +99,8 @@ const lines = [
   '| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   ...report.cases.map(row => {
     const [auto, ...baselines] = row.policies;
-    const { strength, speed, stamina, footyIQ } = row.actor.actor.ratings;
-    return `| ${row.edition} | ${row.actor.label} | ${strength} / ${speed} / ${stamina} / ${footyIQ} | ${pct(auto.exact.titleProbability)} | ${pct(auto.seeded.titleRate)} [${auto.seeded.confidence95.map(pct).join('–')}] | ${pct(auto.exact.tieProbability)} | ${pct(auto.seeded.fatiguedBeforeMickRate)} | ${pct(auto.seeded.lowCostChoiceRate)} | ${baselines.map(policy => pct(policy.exact.titleProbability)).join(' | ')} |`;
+    const { strength, speed, stamina, hoopsIQ } = row.actor.actor.ratings;
+    return `| ${row.edition} | ${row.actor.label} | ${strength} / ${speed} / ${stamina} / ${hoopsIQ} | ${pct(auto.exact.titleProbability)} | ${pct(auto.seeded.titleRate)} [${auto.seeded.confidence95.map(pct).join('–')}] | ${pct(auto.exact.tieProbability)} | ${pct(auto.seeded.fatiguedBeforeMickRate)} | ${pct(auto.seeded.lowCostChoiceRate)} | ${baselines.map(policy => pct(policy.exact.titleProbability)).join(' | ')} |`;
   }),
   '',
   '## Trait uplift in near-peer cases',

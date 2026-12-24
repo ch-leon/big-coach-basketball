@@ -114,9 +114,9 @@ describe('sign', () => {
 
   it('a man who out-rates a starter goes into the nine, says so, and Undo puts the old nine back (#416)', () => {
     const s = getState();
-    const SR = LINEUP_SLOTS.indexOf('second-row');
+    const SR = LINEUP_SLOTS.indexOf('PF');
     const starter = s.squad.find((p) => p.id === s.lineup.starters[SR])!;
-    const agent = { ...s.freeAgents[0]!, position: 'second-row' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20, speed: starter.stats.speed + 20 } };
+    const agent = { ...s.freeAgents[0]!, position: 'PF' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20, speed: starter.stats.speed + 20 } };
     setState({ freeAgents: [agent, ...s.freeAgents.slice(1)] });
     const before = structuredClone(getState());
     expect(signWithUndo(agent.id).placed).toMatchObject({ where: 'nine', slot: SR, displaced: starter.id });
@@ -129,10 +129,10 @@ describe('sign', () => {
   });
 
   it('Undo leaves a lineup the coach has changed since alone (the man just drops out of it)', () => {
-    const SR = LINEUP_SLOTS.indexOf('second-row');
+    const SR = LINEUP_SLOTS.indexOf('PF');
     const s = getState();
     const starter = s.squad.find((p) => p.id === s.lineup.starters[SR])!;
-    const agent = { ...s.freeAgents[0]!, position: 'second-row' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20 } };
+    const agent = { ...s.freeAgents[0]!, position: 'PF' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20 } };
     setState({ freeAgents: [agent, ...s.freeAgents.slice(1)] });
     signWithUndo(agent.id);
     const edited = { ...getState().lineup, captain: agent.id };

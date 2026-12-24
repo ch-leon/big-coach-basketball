@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { activePack, selectPack } from '../../src/content';
+import { activePack } from '../../src/content';
 import * as saveValidation from '../../src/core/saveValidation';
 import { loadState } from '../../src/core/state';
 import { BENCH } from '../../src/match/league/bench';
@@ -11,7 +11,7 @@ import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidatio
 import { leagueSlotState } from '../helpers/leagueSlot';
 
 const initialPack = activePack().id;
-afterEach(() => { selectPack(initialPack); vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 async function activeLeagueState() {
   const opening = await leagueSlotState();
@@ -26,7 +26,6 @@ it.each([
   { knob: 'rules.halfMinutes', value: () => NINES.halfMinutes + 1, message: 'This competition rules snapshot needs a supported match engine.' },
   { knob: 'bench.size', value: () => BENCH.size + 1, message: 'This competition lineup policy is not enabled yet.' },
 ])('refreshes admission when $knob is tuned and restored without replacing the save', async ({ knob, value, message }) => {
-  selectPack('au');
   const state = await activeLeagueState();
   loadState(state);
 

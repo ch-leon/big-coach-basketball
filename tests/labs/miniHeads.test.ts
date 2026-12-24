@@ -6,7 +6,7 @@ import { palette as makePalette } from '../../src/labs/art/chibi/ink';
 import type { ChibiLook } from '../../src/labs/art/chibi/identity';
 
 const kit = buildKit(0x263f73, 0xe43146, 'v');
-const seed = appearanceFor('demo-792', 'halfback');
+const seed = appearanceFor('demo-792', 'SG');
 const cleanSeed = { ...seed };
 delete cleanSeed.facialHair;
 delete cleanSeed.headwear;

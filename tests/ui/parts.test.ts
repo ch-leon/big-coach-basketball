@@ -84,7 +84,7 @@ describe('the parts on the page', () => {
   });
 
   it('a stat tile: label, number, the bar now and its ceiling; the focus is marked', () => {
-    const tile = node(statTile({ key: 'kicking', label: 'Kicking', value: 74, ceiling: 85, focus: true }));
+    const tile = node(statTile({ key: 'shooting', label: 'Kicking', value: 74, ceiling: 85, focus: true }));
     expect(byClass(tile, 'nrl-stat-label')[0]!.textContent).toBe('Kicking');
     expect(tile.querySelector('[data-skill-icon="kicking"]')?.attrs).toMatchObject({ alt: '', 'aria-hidden': 'true' });
     expect(byClass(tile, 'nrl-stat-value')[0]!.textContent).toBe('74');

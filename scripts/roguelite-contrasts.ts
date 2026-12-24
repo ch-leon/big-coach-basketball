@@ -23,7 +23,7 @@ const plans = [
     choose: 'specialist:left-boot', pass: 'specialist:utility', play: 'kick-pass' },
   { name: 'youth', attack: 'balanced', keep: ['specialist:apprentice', 'workhorse'],
     choose: 'specialist:wonderkid', pass: 'centreSigning' },
-  { name: 'veterans', attack: 'expansive', keep: ['finisher', 'widthAttackCoach'],
+  { name: 'veterans', attack: 'expansive', keep: ['marksman', 'widthAttackCoach'],
     choose: 'specialist:old-general', pass: 'halfbackSigning', play: 'cut-out-winger' },
 ] as const;
 type Plan = typeof plans[number];
@@ -41,7 +41,7 @@ function choose(original: GameState, plan: Plan, decision: string) {
   const signed: string[] = [];
   for (const id of opening.picks) {
     const slot = id === 'playmaker' ? KICKER : roleSlot('wing', 'right');
-    const target = id === 'workhorse' ? signed[0] : id === 'playmaker' || id === 'jets' || id === 'finisher'
+    const target = id === 'workhorse' ? signed[0] : id === 'playmaker' || id === 'jets' || id === 'marksman'
       ? state.lineup.starters[slot] ?? undefined : undefined;
     const result = openingCardAction(state, id, 'play', target);
     if (typeof result === 'string' || result.failed) return;

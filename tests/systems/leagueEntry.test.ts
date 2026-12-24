@@ -19,9 +19,8 @@ import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { prepareDivisionFinals } from '../../src/systems/divisionCareer';
 import { competitionLadder, finaliseCalendarFixture, fixtureBridge, finaliseCalendarRound, currentCalendarFixtures } from '../../src/systems/competitionCalendar';
 import { emptyFinance } from '../../src/core/state';
-import { activePack, preparePack, selectPack } from '../../src/content';
+import { activePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import * as leagueCareerData from '../../src/data/leagueCareer';
 import { previewLeagueEntries, previewLeagueEntry, acceptLeagueEntry } from '../../src/systems/leagueEntry';
@@ -31,11 +30,10 @@ import { bus } from '../../src/core/events';
 import { plantCard, playPickCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
-async function initial(region: 'au' | 'uk' = 'au') {
+async function initial(region: 'au' = 'au') {
   setCareerNamespace(DEV_TEST_PREFIX);
-  await preparePack(region);
-  createNewGame('Selection', 573, region === 'uk' ? { pack: 'uk', home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
-  const profile = region === 'au' ? AU_CAREER_PROFILE : UK_CAREER_PROFILE;
+  createNewGame('Selection', 573);
+  const profile = AU_CAREER_PROFILE;
   const state = structuredClone(setupStructuralDivisionCareer(profile, 573, undefined, { enterOpenCup: false }));
   const c = state.competitions!;
   c.leagueCareer = {
@@ -98,9 +96,9 @@ function settleWithTitle(active: GameState, win: boolean, bottomClubId?: string)
   expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
   return closed;
 }
-afterEach(() => { __setStorage(null); bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); selectPack('au'); setCareerNamespace(null); });
+afterEach(() => { __setStorage(null); bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); setCareerNamespace(null); });
 describe('League chooser previews', () => {
-  it.each(['au', 'uk'] as const)('makes identical opening previews from one %s snapshot', async region => {
+  it.each(['au'] as const)('makes identical opening previews from one %s snapshot', async region => {
     const state = await initial(region);
     const bytes = JSON.stringify(state);
     const ids = state.competitions!.world!.divisions.map(d => d.id);
@@ -590,17 +588,15 @@ describe('League entry quotes and atomic candidates', () => {
     const closed = settleWithTitle(accept(await initial('uk')), false);
     const before = JSON.stringify(closed);
     const expected = preview(closed);
-    selectPack('au');
     const p = preview(closed);
     expect(p).toEqual(expected);
     expect(acceptLeagueEntry(closed, p)).toMatchObject({ ok: false, reason: 'unsupported' });
     expect(activePack().id).toBe('au');
     expect(JSON.stringify(closed)).toBe(before);
-    selectPack('uk');
     expect(acceptLeagueEntry(closed, p).ok).toBe(true);
   });
 
-  it.each(['au', 'uk'] as const)('plays two complete %s calendars and admits the third with the registered systems', async region => {
+  it.each(['au'] as const)('plays two complete %s calendars and admits the third with the registered systems', async region => {
     const s = await initial(region);
     const bytes = new Map<string,string>();
     __setStorage({getItem:k => bytes.get(k) ?? null,setItem:(k,v)=>{bytes.set(k,v);},removeItem:k=>{bytes.delete(k);}});
@@ -630,28 +626,4 @@ describe('League entry quotes and atomic candidates', () => {
       if (checked.ok) loadState(checked.state);
     }
   }, 90000);
-});
-
-
-it('keeps a played Cap boost through League rollover, promotion and relegation', async () => {
-  const opening = await prepareLeagueCareer({ clubName: 'Cap FC', seed: 573, cardWeek: true });
-  const [local, middle] = opening.competitions!.world!.divisions.map(d => d.id) as [string, string, string];
-  const offered = plantCard(accept(opening), 'capBoost');
-  if (typeof offered === 'string') throw new Error(offered);
-  const played = playPickCard(offered, 0);
-  if (typeof played === 'string') throw new Error(played);
-
-  const stayed = accept(settleWithTitle(played.state, true), local);
-  expect(stayed).toMatchObject({ season: 2, capAccount: { purchasedLevel: 1 } });
-  expect(publishedCap(stayed.capAccount)).toBe(367_500);
-
-  const promoted = accept(settleWithTitle(stayed, true), middle);
-  expect(promoted).toMatchObject({ season: 3, capAccount: { purchasedLevel: 1 },
-    competitions: { leagueCareer: { accepted: { leagueId: middle } } } });
-  expect(publishedCap(promoted.capAccount)).toBe(472_500);
-
-  const relegated = accept(settleWithTitle(promoted, false), local);
-  expect(relegated).toMatchObject({ season: 4, capAccount: { purchasedLevel: 1 },
-    competitions: { leagueCareer: { accepted: { leagueId: local } } } });
-  expect(publishedCap(relegated.capAccount)).toBe(472_500);
 });

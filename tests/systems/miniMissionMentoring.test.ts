@@ -33,7 +33,7 @@ describe('Pass it on (#1359)', () => {
     const offered = await drawLesson();
     const preview = previewLesson();
     expect(preview.terms).toMatchObject({
-      eventId,kind:'veteranMentor',cost:3000,skill:'offloadKing',teacherLevel:2,
+      eventId,kind:'veteranMentor',cost:3000,skill:'razzleDazzle',teacherLevel:2,
       people:[{id:teacher().id},{id:pupil().id}],
     });
     expect(preview.lesson).toEqual({weeklyXp:15,totalXp:30,level:1,ordinaryLevel:2});
@@ -47,18 +47,18 @@ describe('Pass it on (#1359)', () => {
     expect(one.miniMissions.active).toMatchObject({won:1,used:1,log:[{proof:'lesson',xp:15}]});
     expect(miniMissionView(one,one.miniMissions.active!).forgoneXp).toBe(15);
     expect(pupil().xp).toBe(75);
-    expect(traitLevel(pupil().traits,'offloadKing')).toBe(0);
+    expect(traitLevel(pupil().traits,'razzleDazzle')).toBe(0);
     expect(playSlot()).toBe(false);
     const saved = reload();
     expect(saved.miniMissions.active).toBeNull();
     expect(saved.miniMissions.results[0]).toMatchObject({phase:'complete',won:2,reason:expect.stringContaining('Offload King I')});
     expect(saved.miniMissions.lessons).toEqual([{
-      runKey:preview.terms.runKey,season:1,week:3,skill:'offloadKing',teacher:preview.terms.people[0],
+      runKey:preview.terms.runKey,season:1,week:3,skill:'razzleDazzle',teacher:preview.terms.people[0],
       pupil:preview.terms.people[1],xp:30,
     }]);
     expect(pupil()).toMatchObject({xp:75,level:1,unspentPoints:0});
-    expect(traitLevel(pupil().traits,'offloadKing')).toBe(1);
-    expect(traitLevel(teacher().traits,'offloadKing')).toBe(2);
+    expect(traitLevel(pupil().traits,'razzleDazzle')).toBe(1);
+    expect(traitLevel(teacher().traits,'razzleDazzle')).toBe(2);
     expect(migrateState(clone(saved)).ok).toBe(true);
     for (const change of [
       (v: typeof saved) => { v.miniMissions.lessons!.push(v.miniMissions.lessons![0]); },
@@ -82,13 +82,13 @@ describe('Pass it on (#1359)', () => {
     startLesson();
     expect(playSlot()).toBe(false);
     const one = reload();
-    setState({squad:one.squad.map(p => p.id === teacher(one).id ? {...p,traits:withTrait(p.traits,'offloadKing',3)} : p)});
+    setState({squad:one.squad.map(p => p.id === teacher(one).id ? {...p,traits:withTrait(p.traits,'razzleDazzle',3)} : p)});
     expect(migrateState(clone(getState())).ok).toBe(true);
     expect(playSlot()).toBe(false);
     const saved = reload();
     expect(saved.miniMissions.results[0]).toMatchObject({phase:'complete',won:2});
     expect(saved.miniMissions.lessons).toHaveLength(1);
-    expect(traitLevel(pupil().traits,'offloadKing')).toBe(1);
+    expect(traitLevel(pupil().traits,'razzleDazzle')).toBe(1);
   });
 
   it('replays both weekly awards at a fractional level boundary', async () => {
@@ -132,7 +132,7 @@ describe('Pass it on (#1359)', () => {
     const completed = reload();
     for (const s of [completed,ended]) {
       const upgraded = clone(s);
-      teacher(upgraded).traits = withTrait(teacher(upgraded).traits,'offloadKing',3);
+      teacher(upgraded).traits = withTrait(teacher(upgraded).traits,'razzleDazzle',3);
       expect(migrateState(upgraded).ok).toBe(true);
       for (const change of [
         (v: typeof s) => { teacher(v).age = 29; },
@@ -254,7 +254,7 @@ describe('Pass it on (#1359)', () => {
     const actorId = pupil(s).id;
     const receiverId = sheet.starters.find(id => id && id !== actorId && id !== sheet.captain)!;
     const lesson = s.miniMissions.lessons![0];
-    lesson.firstUse = {skill:'offloadKing',kind:'offload',actorId,receiverId,opponent:'Opposition',
+    lesson.firstUse = {skill:'razzleDazzle',kind:'offload',actorId,receiverId,opponent:'Opposition',
       fixtureId:sheet.fixtureId,competitionId:sheet.competitionId,teamId:s.clubId,season:1,week:sheet.slot,
       minute:0,second:0,tick:100};
     expect(migrateState(clone(s)).ok).toBe(true);
@@ -281,7 +281,7 @@ describe('Pass it on (#1359)', () => {
     playSlot();
     const lesson = startLesson().miniMissions.active!.terms;
     if (lesson.kind !== 'veteranMentor') throw Error('Expected a lesson');
-    expect(lesson.skill).toBe('finisher');
+    expect(lesson.skill).toBe('marksman');
     playSlot();
     playSlot();
     let trial: Events['match:started'] | undefined;
@@ -293,7 +293,7 @@ describe('Pass it on (#1359)', () => {
     const opponent = home.clubId === s.clubId ? away : home;
     const settled = reload();
     const unrelated = settled.league.clubs.find(c => c.id !== opponent.clubId && c.id !== s.clubId && c.squad?.length)!;
-    const move = (defenderId: string) => ({skill:'finisher',kind:'step',actorId:lesson.people[1].id,defenderId,
+    const move = (defenderId: string) => ({skill:'marksman',kind:'step',actorId:lesson.people[1].id,defenderId,
       fixtureId:fixture.id!,competitionId:fixture.competitionId!,teamId:s.clubId,season:1,week:fixture.slot!,
       minute:2,second:40,tick:4000} as const);
     const defend = (defenderId: string) => {
@@ -365,7 +365,7 @@ describe('Pass it on (#1359)', () => {
     await drawLesson();
     const s = startLesson();
     const other = {id:'another',season:1,week:1,expiresAt:3,cardId:'specialistCoach',subjectId:pupil().id};
-    const problem = () => eventChoiceProblem(getState(),other,[{kind:'playerTrait',trait:'offloadKing'}]);
+    const problem = () => eventChoiceProblem(getState(),other,[{kind:'playerTrait',trait:'razzleDazzle'}]);
     expect(problem()).toMatch(/end.*lesson/i);
     expect(eventChoiceProblem(s,other,[{kind:'playerTrait',trait:'workhorse'}])).toBeUndefined();
     const abandon = captureMiniMissionAbandon(s.miniMissions.active!.terms.runKey);
@@ -390,7 +390,7 @@ describe('Pass it on (#1359)', () => {
     if (choice === 0) expect(pupil()).toMatchObject({xp:5,level:2});
   });
 
-  it.each([[42,'finisher'],[133,'bigBoot'],[6,'offloadKing']] as const)('offers only suitable pairs and skills in career %i', async (seed,skill) => {
+  it.each([[42,'marksman'],[133,'marksman'],[6,'razzleDazzle']] as const)('offers only suitable pairs and skills in career %i', async (seed,skill) => {
     await leagueCareer(seed);
     const s = getState();
     const options = miniMissionVariant('veteranMentor')?.options(s,{eventId,runKey:'test',ruleVersion:1,season:1,clubId:s.clubId});

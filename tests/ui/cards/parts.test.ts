@@ -35,11 +35,11 @@ const shopItems: readonly CardView[] = [
   { ...club, facts: [['$800 a week']], price: { kind: 'cash', amount: 14000, rate: 'once' }, promise: 'Hire' },
   { ...club, type: 'Attack coach', title: 'Direct attack', facts: [['$800 a week']], hint: 'Staff & Board opens in Round 4' },
   { ...club, type: 'Width play', title: 'Block play', facts: [[{ kind: 'pill', text: 'IQ 62' }]], hint: 'When: off a quick play-the-ball', promise: 'Playbook' },
-  { ...club, type: 'Facility', title: 'Training Paddock', level: { current: 2 }, artTag: '2×2', facts: [[{ ...currency, suffix: ' / week' }]], hint: 'Opens Chase the Ute' },
+  { ...club, type: 'Facility', title: 'Outdoor Court', level: { current: 2 }, artTag: '2×2', facts: [[{ ...currency, suffix: ' / week' }]], hint: 'Opens Chase the Ute' },
   { ...club, type: 'Sponsor', title: 'Bert’s Tyres', promise: 'Deal', price: { kind: 'pays', amount: 20_000 } },
   { ...club, type: 'Mission', title: 'Show and Tell', artTag: 'Away 1 wk', effect: '+5 supporters', hint: 'Needs a Canteen' },
   { ...club, type: 'Outreach day', title: 'School visit', effect: '+3 supporters', promise: 'Book day', price: [{ kind: 'cash', amount: 800 }, { kind: 'currency', currency: 'snags', amount: 3 }] },
-  { family: 'Matchday', type: 'Drill', title: 'Pause It There, Gaz', artTag: 'Paddock', effect: '+2 Footy IQ', price: { kind: 'currency', currency: 'smarts', amount: 4 } },
+  { family: 'Matchday', type: 'Drill', title: 'Pause It There, Gaz', artTag: 'Paddock', effect: '+2 Hoops IQ', price: { kind: 'currency', currency: 'smarts', amount: 4 } },
   { family: 'Special', type: 'Choice', title: 'Ask the board', bandWord: 'Default', facts: [[{ kind: 'pill', text: 'Sure', tone: 'positive' }, { kind: 'pill', text: 'Risk', tone: 'caution' }]], effect: '+2 patience' },
 ];
 

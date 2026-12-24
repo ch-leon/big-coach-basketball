@@ -2,7 +2,6 @@
 // closed League season is at the league choice (#837). A real AU career plays its
 // first year, so the close, the trip offer and the books are the game's own.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { preparePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, exportRecoverySaves, flushSaveMeta, loadCareer, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
@@ -61,7 +60,6 @@ function confirmNextLeague(): GameState {
 async function closedSeason(): Promise<{ bytes: Map<string, string>; closed: GameState }> {
   const bytes = storage();
   createNewGame('Closed season', 573);
-  await preparePack('au');
   const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false });
   const c = state.competitions!;
   setState({ competitions: { ...c, leagueCareer: {
@@ -77,12 +75,12 @@ async function closedSeason(): Promise<{ bytes: Map<string, string>; closed: Gam
   const closed = getState();
   expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
   expect(closed.eventDeck.pending.some(p => p.cardId === 'baliTrip')).toBe(true);
-  expect(validateInput(closed as unknown as Record<string, unknown>, closed.version)).toBeNull();
+  expect(validateInput(closed as unknown as Record<string, unknown>)).toBeNull();
   return { bytes, closed };
 }
 
 const trip = (s: GameState) => s.eventDeck.pending.find(p => p.cardId === 'baliTrip')!;
-const valid = (s: GameState) => validateInput(s as unknown as Record<string, unknown>, s.version);
+const valid = (s: GameState) => validateInput(s as unknown as Record<string, unknown>);
 /** The first season's review, frozen at its close. */
 const closedReview = (s: GameState) => s.history.find(h => h.season === 1)!.review!;
 

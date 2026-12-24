@@ -412,7 +412,7 @@ describe('what the club needs', () => {
     expect(previewMission(s, 'bushBus', ace(s).id, null)).toMatchObject({ ok: false, reason: 'ask' });
     expect(previewMission(s, 'bushBus', ace(s).id, 'kickers' as never)).toMatchObject({ ok: false, reason: 'ask' });
     expect(previewMission(s, 'roundabout', ace(s).id, 'forwards')).toMatchObject({ ok: false, reason: 'ask' });
-    for (const ask of ['forwards', 'halves', 'hooker', 'outside-backs'] as const)
+    for (const ask of ['forwards', 'halves', 'PG', 'outside-backs'] as const)
       expect(previewMission(s, 'bushBus', ace(s).id, ask)).toMatchObject({ ok: true, preview: { ask, reward: { group: ask } } });
   });
 

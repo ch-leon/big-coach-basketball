@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { createNewGame, getState, newCardWeek, setState } from '../../src/core/state';
+import { createNewGame, getState, setState } from '../../src/core/state';
 import { captureCapUpgradePreview, confirmCapUpgrade, previewCapUpgrade } from '../../src/systems/capUpgrade';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -21,22 +21,6 @@ it.each([
     expect(quote.preview.nextCap - quote.preview.cap).toBe(step);
   }
   expect(getState()).toBe(s);
-});
-
-it('reserves the remaining levels for held Cap boosts and refuses Local and full accounts', () => {
-  const s = getState();
-  expect(previewCapUpgrade({ ...s, capAccount: { ...s.capAccount, tier: 'local' } }))
-    .toEqual({ ok: false, message: 'Opens in the Championship' });
-  const cardWeek = newCardWeek(1);
-  cardWeek.hand.push({ cardId: 'capBoost', level: 1, gotSeason: 1, gotWeek: 1, offered: { kind: 'capBoost', cardId: 'capBoost' } });
-  setState({ capAccount: { ...s.capAccount, purchasedLevel: 2 } });
-  const quote = captureCapUpgradePreview();
-  if (!quote.ok) throw Error(quote.message);
-  setState({ cardWeek });
-  expect(confirmCapUpgrade(quote.preview)).toEqual({ ok: false, message: 'Cap at maximum' });
-  expect(getState().money).toBe(s.money);
-  expect(previewCapUpgrade({ ...s, capAccount: { ...s.capAccount, purchasedLevel: 3 } }))
-    .toEqual({ ok: false, message: 'Cap at maximum' });
 });
 
 it('rechecks the cash shown on the sheet even when the new balance still covers the price', () => {

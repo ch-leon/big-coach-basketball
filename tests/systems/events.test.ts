@@ -26,7 +26,6 @@ import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { registerFinanceSystem } from '../../src/systems/economy';
 import { elapsedInterval } from '../../src/core/season';
 import { CAMP_RULES, type CampRecord } from '../../src/data/playerAssignments';
-import { selectPack } from '../../src/content';
 
 beforeEach(() => {
   bus.clear();
@@ -450,7 +449,7 @@ describe('rival player cards (#74)', () => {
     const s = fresh(21);
     // Make one rival's best player clearly better than anyone at the club.
     const rival = s.league.clubs.find((c) => c.id === 'rival-reapers')!;
-    const star = { ...rival.squad![0]!, stats: { speed: 95, strength: 95, stamina: 95, handling: 95, kicking: 95, footyIQ: 95 }, injuredWeeks: 0 };
+    const star = { ...rival.squad![0]!, stats: { speed: 95, strength: 95, stamina: 95, handling: 95, shooting: 95, hoopsIQ: 95 }, injuredWeeks: 0 };
     const clubs = s.league.clubs.map((c) => (c.id === rival.id ? { ...c, squad: [star, ...c.squad!.slice(1)] } : c));
     return { s: { ...s, money: 500_000, league: { ...s.league, clubs } }, star, rivalId: rival.id };
   };
@@ -606,7 +605,6 @@ describe('plantPending (the e2e card hook, #424)', () => {
 describe('League career (#820)', () => {
   /** A prepared League year. Week windows are read on the 25-week calendar. */
   const leagueYear = async (seed = 7): Promise<GameState> => {
-    selectPack('au');
     return prepareLeagueCareer({ clubName: 'League FC', seed });
   };
 

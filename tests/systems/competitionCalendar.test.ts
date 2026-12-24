@@ -293,7 +293,7 @@ describe('one interval and one canonical fixture finalisation', () => {
   it('the real report subscriber cannot persist echoed/foreign POTM awards and matches headless awards', () => {
     const strong=():GameState=>{
       const state=prototype(3, 43); // Home wins the award on revision 37.
-      state.squad=state.squad.map(p=>({...p,stats:{speed:95,strength:95,stamina:95,handling:95,kicking:95,footyIQ:95},ceilings:{speed:100,strength:100,stamina:100,handling:100,kicking:100,footyIQ:100},injuryRisk:0}));
+      state.squad=state.squad.map(p=>({...p,stats:{speed:95,strength:95,stamina:95,handling:95,kicking:95,hoopsIQ:95},ceilings:{speed:100,strength:100,stamina:100,handling:100,kicking:100,hoopsIQ:100},injuryRisk:0}));
       return state;
     };
     stubDocument(); activate(strong()); const off=initMatchReport(); systems(); advanceWeek();

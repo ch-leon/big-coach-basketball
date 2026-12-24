@@ -47,10 +47,10 @@ describe('coachSays (#477)', () => {
     expect(coachSays(s, ctx)).toEqual({ text: "The board's getting twitchy about this one. Keep $300,000.", screen: 'staff', mood: 'worried' });
   });
   it('5: counts fit natural players against the lineup’s positional needs', () => {
-    s.squad = s.squad.map((p) => p.position === 'winger' ? { ...p, position: 'centre' } : p);
+    s.squad = s.squad.map((p) => p.position === 'SG' ? { ...p, position: 'SF' } : p);
     expect(coachSays(s, ctx)).toEqual({ text: "We're short at winger. See who's on the recruit list.", screen: 'recruit' });
   });
-  it('6: suggests an affordable Training Paddock when no training is built', () => {
+  it('6: suggests an affordable Outdoor Court when no training is built', () => {
     s.money = 8_000;
     expect(coachSays(s, ctx)).toEqual({ text: "Get a paddock down, coach. The boys can't train on a promise.", screen: 'build' });
     s.money--;
@@ -75,7 +75,7 @@ describe('coachSays (#477)', () => {
     s.squad[0]!.injuredWeeks = 0;
     s.objectives = [{ id: 'cash', kind: 'solvent', text: 'Keep $300,000', target: 300_000, status: 'pending' }];
     expect(coachSays(s, { ...ctx, runwayWeeks: 3 }).screen).toBe('finance');
-    s.squad = s.squad.map((p) => p.position === 'winger' ? { ...p, position: 'centre' } : p);
+    s.squad = s.squad.map((p) => p.position === 'SG' ? { ...p, position: 'SF' } : p);
     expect(coachSays(s, ctx).screen).toBe('staff');
     s.objectives = [];
     expect(coachSays(s, ctx).screen).toBe('recruit');
@@ -93,7 +93,7 @@ describe('coachSays (#477)', () => {
     });
     it('skips locked Staff and continues to recruitment', () => {
       atRisk(s);
-      s.squad = s.squad.map((p) => p.position === 'winger' ? { ...p, position: 'centre' } : p);
+      s.squad = s.squad.map((p) => p.position === 'SG' ? { ...p, position: 'SF' } : p);
       s.unlocks!.screens = [];
       expect(coachSays(s, ctx).screen).toBe('recruit');
       s.unlocks!.screens.push('staff');

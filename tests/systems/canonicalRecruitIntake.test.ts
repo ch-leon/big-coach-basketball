@@ -162,7 +162,7 @@ describe('version-one intake stock', () => {
     }).filter(player => player.catalogueId === johnSampsonV1.id);
     expect(namedDraws.length).toBeGreaterThan(0);
     expect(namedDraws.every(player => player.name === 'John Sampson' && player.age === 24
-      && player.position === 'centre' && overallRating(player) === 84)).toBe(true);
+      && player.position === 'SF' && overallRating(player) === 84)).toBe(true);
     for (const player of namedDraws) expect(fixedProfile(player)).toEqual(fixedProfile(namedDraws[0]!));
   });
 });

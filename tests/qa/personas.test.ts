@@ -9,7 +9,6 @@ import { getState, loadState, setState, SAVE_VERSION } from '../../src/core/stat
 import { bus } from '../../src/core/events';
 import { earnMoney } from '../../src/data/club';
 import { initLeague } from '../../src/systems/fixtures';
-import { preparePack, selectPack } from '../../src/content';
 import { TRAINING_FOCI, setSpendMode } from '../../src/systems/training';
 import { shownStats } from '../../src/data/player';
 import { PERSONAS, personaById } from '../../src/qa/personas';
@@ -62,34 +61,6 @@ describe('AI personas (#534)', () => {
     }
   }, 30_000);
 
-  it('smoke: Card Week persona makes deterministic choices in a normal League slot', async () => {
-    const spec = { seed: 7919, seasons: 1, weeks: 6, mode: 'persona' as const, persona: 'min-maxer',
-      difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const };
-    const withCards = await runLeaguePersona({ ...spec, cardWeek: true });
-    expect(withCards).toEqual(await runLeaguePersona({ ...spec, cardWeek: true }));
-    const withoutCards = await runLeaguePersona(spec);
-    for (const r of [withCards, withoutCards]) {
-      expect(r.problems).toEqual([]);
-      expect(r.intervals).toBe(6);
-      expect(r.saves).toEqual(['initial-choice', 'season-1-entry', 'season-1-partial']);
-      const fixtures = r.seasons[0]!.fixtures;
-      expect(new Set(fixtures.map(m => m.fixtureId)).size).toBe(fixtures.length);
-      expect(fixtures.some(m => m.kind === 'trial' && m.round === 1)).toBe(true);
-      expect(fixtures.some(m => m.kind === 'regular' && m.round === 1 && m.week !== 1)).toBe(true);
-    }
-    expect(Object.values(withCards.seasons[0]!.cardsKept).reduce((n,k) => n+k,0)).toBeGreaterThanOrEqual(5);
-    expect(Object.values(withCards.seasons[0]!.cardsPlayed).reduce((n,k) => n+k,0)).toBeGreaterThan(0);
-    const season = withCards.seasons[0]!;
-    const facilities = season.blueprints!;
-    expect(Object.keys(facilities.progress)).toHaveLength(season.cardsPlayed['blueprint'] ?? 0);
-    for (const id of facilities.built) {
-      const progress = facilities.progress[id]!;
-      expect(progress.firstPlaced!.regularRoundsPlayed).toBeGreaterThanOrEqual(progress.unlocked!.regularRoundsPlayed);
-    }
-    expect(withoutCards.seasons[0]).toMatchObject({cardsKept:{}, cardsPlayed:{}, strikes:0, startersAbove60:0});
-    expect(withoutCards.seasons[0]!.blueprints).toBeUndefined();
-  }, 30_000);
-
   it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
     const spec = { seed: 7919, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const };
@@ -127,13 +98,13 @@ describe('AI personas (#534)', () => {
     expect(loop.problems).toEqual([]);
     const season = loop.seasons[0]!.clubLoop!;
     // Dazza signs in week 6 after two 15-Snag sit-downs. The match results unlock
-    // Dummy-Half Pizza next. Two 20-Snag sit-downs take priority over outreach.
+    // No-Look Pizza next. Two 20-Snag sit-downs take priority over outreach.
     // Decisions add 60 supporters in this replay.
     expect(season).toEqual({ supporters: 1260, snags: 8,
       outreachDays: 0, sitDowns: 4, sponsors: 1,
       signed: [{ sponsor: 'dazzasUtes', week: 6 }] });
     expect(getState().clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes'] });
-    expect(getState().clubLoop.sponsors.steps).toEqual({ dummyHalfPizza: 2 });
+    expect(getState().clubLoop.sponsors.steps).toEqual({ noLookPizza: 2 });
     expect(13 * 6 - 2 * 15 - 2 * 20).toBe(season.snags);
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Outreach days | Sit-downs | Sponsors signed | Signed this season |');
@@ -144,30 +115,6 @@ describe('AI personas (#534)', () => {
     expect(none.seasons[0]!.clubLoop).toMatchObject({ sitDowns: 0, sponsors: 0, signed: [] });
     expect(leaguePersonaMarkdown([none])).toContain('| 0 | 0 | none |');
   }, 60_000);
-
-  it('smoke: Card Week persona declines a player card it cannot afford and protects its recruiting reserve', async () => {
-    stubLocalStorage();
-    onTestFinished(() => { vi.unstubAllGlobals(); });
-    const config = personaById('min-maxer');
-    const policy = createCardPolicy(config, 37);
-    const planted = plantCard(await prepareLeagueCareer({ clubName: 'Card FC', seed: 37, cardWeek: true }), 'propSigning');
-    if (typeof planted === 'string') throw new Error(planted);
-    const kept = takeCard(planted, 0);
-    if (typeof kept === 'string') throw new Error(kept);
-    loadState({ ...kept, money: 0, cardWeek: { ...kept.cardWeek!, offers: [], owed: 0, starterLeft: 0 } });
-    const fee = cardHandView(getState())[0]!.price;
-    policy.settleOffers();
-    expect(getState().cardWeek!.hand).toHaveLength(1);
-    setState({ money: fee + config.recruits.cardReserve! });
-    expect(cardHandView(getState())[0]!.refusal).toBeNull();
-    policy.settleOffers();
-    expect(getState().cardWeek!.hand).toHaveLength(1);
-    expect(policy.snapshot().cardsPlayed).toEqual({});
-    setState({ money: fee + config.recruits.cardReserve! + 1 });
-    policy.settleOffers();
-    expect(policy.snapshot().cardsPlayed).toEqual({ player: 1 });
-    expect(getState().money).toBe(config.recruits.cardReserve! + 1);
-  });
 
   it('each starter plays real weeks; defaults stay shallow and min-maxer uses coach/playbook/tactics APIs', () => {
     for (const p of PERSONAS) {
@@ -202,7 +149,6 @@ describe('AI personas (#534)', () => {
   }, 20_000);
 
   it('UK persona smoke is deterministic with the prepared UK pack', async () => {
-    await preparePack('uk');
     try {
       const spec = { seed: 19, seasons: 1, weeks: 3, mode: 'persona' as const, persona: 'newcomer', difficulty: 'easy' as const, pack: 'uk' as const };
       const a = runSoak(spec), b = runSoak(spec);
@@ -213,7 +159,7 @@ describe('AI personas (#534)', () => {
       const loaded = runSoak({ seed: 19, seasons: 1, weeks: 1, mode: 'persona', persona: 'newcomer', fromSave: getState() });
       expect(loaded).toMatchObject({ pack: 'uk', difficulty: 'easy', fromSave: true });
       expect(loaded.career?.saves[0]?.ok).toBe(true);
-    } finally { selectPack('au'); }
+    } finally { }
   }, 20_000);
 
   it('save round-trips install production-validated loads and count repairs or refusals', () => {

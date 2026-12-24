@@ -92,7 +92,7 @@ describe('AU pack', () => {
   });
 
   it("holds today's words", () => {
-    expect(AU_PACK.vocab.iqStat).toBe('Footy IQ');
+    expect(AU_PACK.vocab.iqStat).toBe('Hoops IQ');
     expect(inlineIqStat(AU_PACK)).toBe('footy IQ');
     expect(AU_PACK.vocab.sport).toBe('footy');
     expect(AU_PACK.vocab.stadiumSigns).toEqual({
@@ -245,7 +245,6 @@ describe('validatePack', () => {
 // Runtime selection is exercised through the same state boundaries as boot.
 import { afterEach, beforeAll } from 'vitest';
 import { UK_PACK } from '../../src/content/uk';
-import { preparePack, selectPack } from '../../src/content';
 import { createNewGame, getState, loadState, SAVE_VERSION } from '../../src/core/state';
 import { initLeague, FINALS_ROUNDS } from '../../src/systems/fixtures';
 import { FINALS_START_WEEK, MAX_RUN_WEEKS } from '../../src/core/advanceRules';

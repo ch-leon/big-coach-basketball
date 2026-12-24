@@ -185,7 +185,7 @@ describe('player sale and history routes', () => {
 });
 
 describe('a row’s trait chips (#614)', () => {
-  const TRAITS4: TraitInstance[] = [{ id: 'dancingFeet', level: 1 }, { id: 'jets', level: 2 }, { id: 'finisher', level: 1 }, { id: 'workhorse', level: 3 }];
+  const TRAITS4: TraitInstance[] = [{ id: 'dancingFeet', level: 1 }, { id: 'jets', level: 2 }, { id: 'marksman', level: 1 }, { id: 'workhorse', level: 3 }];
   const man = (traits: TraitInstance[]): Player => ({ ...getState().squad[0]!, traits });
   const more = (chips: StubNode[]): StubNode => chips.find((c) => c.hasAttribute('data-trait-more'))!;
 

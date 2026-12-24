@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLegacyGame } from '../helpers/legacyGame';
 import { bus, type Events } from '../../src/core/events';
-import { getState, newCardWeek, setState } from '../../src/core/state';
+import { getState, setState } from '../../src/core/state';
 import { __setStorage, __unlockSaves, exportSave, installImportedSave, load, save, setActiveSlot } from '../../src/core/save';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks, advanceWeek, registerTickHook, weekHeld } from '../../src/core/time';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -12,7 +12,7 @@ import { registerTrainingSystem } from '../../src/systems/training';
 import { MATCH_RESTARTED_TEXT, registerPlayerMatchSystem, resumePlayerMatch } from '../../src/systems/matchday';
 import { isLiveMatchRecord, liveMatchSameRules, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { isMatchEngineIdentity, matchEngineIdentity } from '../../src/systems/matchEngineIdentity';
-import { activePack, preparePack, selectPack } from '../../src/content';
+import { activePack } from '../../src/content';
 import { NINES } from '../../src/match/league/rules';
 import { runMatch } from '../../src/match/league/match';
 
@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks();
-  setCareerNamespace(null); selectPack('au'); __setStorage(null); __unlockSaves();
+  setCareerNamespace(null); __setStorage(null); __unlockSaves();
   Reflect.deleteProperty(globalThis, 'localStorage');
 });
 
@@ -170,7 +170,7 @@ it('identity follows actual rules and pack selection, ignoring display-only chan
   const points = NINES.tryPoints;
   try { NINES.tryPoints++; expect(matchEngineIdentity()).not.toBe(id); }
   finally { NINES.tryPoints = points; }
-  await preparePack('uk'); selectPack('uk');
+
   expect(matchEngineIdentity()).not.toBe(id);
 });
 
@@ -193,42 +193,4 @@ it('validates engine shape, finite nonnegative integral ticks and every timed in
   }
   expect(isLiveMatchRecord({ ...rec, calls: [{ tick: 1, side: 'home', call: 'set-play', play: 'block-play' }],
     plans: [{ tick: 2, side: 'away', tactics: { attack: 'grind', defence: 'rush' } }] })).toBe(true);
-});
-
-it('restarts a historical Card Week kickoff without a pairing marker and rejects a malformed marker', () => {
-  setState({ cardWeek: newCardWeek(524) });
-  const saved = JSON.stringify(getState());
-  advanceWeek();
-  const first = readLiveMatch()!;
-  const side = first.homeId === getState().clubId ? 'home' : 'away';
-  const legacy = structuredClone(first);
-  delete legacy.sheets![side].cardWeekPairings;
-  legacy.engineId = previousEngine;
-  legacy.tick = 90;
-  expect(isLiveMatchRecord(legacy)).toBe(true);
-  expect(liveMatchSameRules(legacy)).toBe(false);
-  const sheets = legacy.sheets!;
-  expect(isLiveMatchRecord({ ...legacy, sheets: { ...sheets,
-    [side]: { ...sheets[side], cardWeekPairings: 'yes' },
-  } })).toBe(false);
-  expect(writeLiveMatch(legacy)).toBe(true);
-
-  clearHeldWeek(); listen(); setState(JSON.parse(saved)); advanceWeek();
-  expect(notes).toContain(MATCH_RESTARTED_TEXT);
-  expect(readLiveMatch()).toMatchObject({ tick: 0, seed: first.seed, engineId: matchEngineIdentity(true),
-    sheets: { [side]: { cardWeekPairings: true } } });
-});
-
-it('accepts saved scrum instructions and legacy sheets and rejects unrelated or unknown scrum plays', () => {
-  setState({ cardWeek: newCardWeek(524) });
-  advanceWeek();
-  const record = readLiveMatch()!;
-  const sheets = record.sheets!;
-  const { scrumPlays: _scrum, ...legacy } = sheets.away;
-  const withAway = (away: unknown) => ({ ...record, sheets: { ...sheets, away } });
-  expect(isLiveMatchRecord(withAway(legacy))).toBe(true);
-  expect(isLiveMatchRecord(withAway({ ...legacy, scrumPlays: ['long-ball:II'] }))).toBe(true);
-  for (const invalid of [['block-play'], ['unrecognised'], 'tap-rambo']) {
-    expect(isLiveMatchRecord(withAway({ ...legacy, scrumPlays: invalid }))).toBe(false);
-  }
 });

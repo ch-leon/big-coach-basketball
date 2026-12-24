@@ -23,6 +23,7 @@ import { withoutMiniMissions } from '../helpers/clubLoop';
 import { enterOpenCup, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { stubDocument, type StubNode } from '../ui/stubDom';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -50,8 +51,8 @@ function finish(match: Match, scorer?: string, injuries: MatchInjury[] = []): vo
   bus.emit('match:finished', { fixture: match.fixture, result: {
     homeScore: home ? 24 : 0, awayScore: home ? 0 : 24,
     events: scorer ? [5, 12].map(t => ({ kind: 'try', t, teamId: clubId, player: scorer })) : [],
-    injuries, weather: 'clear', momentumTimeline: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+    injuries,
+    ...EMPTY_MATCH,
   } });
 }
 
@@ -292,7 +293,7 @@ describe('gear payouts in the League interval', () => {
   });
 
   it('uses a fresh White Boots count after choosing the next season', () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = readFileSync(new URL('../fixtures/saves/league-career/next-season-choice.json', import.meta.url), 'utf8');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = reload();

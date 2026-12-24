@@ -501,13 +501,13 @@ describe('List', () => {
       ...getState().squad[0]!, id, name: `Joe ${id}`, position, age: 25, wage: 100,
       junior: false, injuredWeeks: 0, suspendedWeeks: 0, traits: [], ceilings: {},
       deal: { salary: 1_000, startSeason: 1, endSeason: 1 },
-      stats: { speed: rating, strength: rating, stamina: rating, handling: rating, kicking: rating, footyIQ: rating },
+      stats: { speed: rating, strength: rating, stamina: rating, handling: rating, shooting: rating, hoopsIQ: rating },
     });
     const s = getState();
-    const agents = [player('b-centre', 'centre', 65), player('a-wing', 'winger', 65)];
+    const agents = [player('b-centre', 'SF', 65), player('a-wing', 'SG', 65)];
     const squad = LINEUP_SLOTS.map((pos, i) => player(`s${i}`, pos, i === 1 ? 85 : i === 3 ? 35 : 50));
     squad[1] = { ...squad[1]!, injuredWeeks: 1 };
-    const cover = player('bench-prop', 'prop', 44);
+    const cover = player('bench-prop', 'C', 44);
     squad.push(cover);
     const lineup = { ...s.lineup, starters: LINEUP_SLOTS.map((_, i) => `s${i}`), bench: [cover.id] };
     setState({ squad, lineup, freeAgents: agents,

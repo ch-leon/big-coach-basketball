@@ -35,16 +35,6 @@ describe('Build cards', () => {
     });
     expect(owned.cash).toBeUndefined();
   });
-
-  it('keeps Card Week blueprint locks and its XP rules', () => {
-    const s = createNewGame('Test', 1101);
-    s.cardWeek = {} as NonNullable<typeof s.cardWeek>;
-    const gym = buildCardOffer(FACILITY_CATALOG.teamGym, s);
-    expect(gym.face.availability).toEqual({ kind: 'locked', reason: 'Needs its blueprint card' });
-    expect(gym.face.price).toBeUndefined();
-    expect(gym.face.facts).toEqual([]);
-    expect(gym.face.hint).toContain('+10% XP');
-  });
 });
 
 describe('the Sponsor Board blurb', () => {

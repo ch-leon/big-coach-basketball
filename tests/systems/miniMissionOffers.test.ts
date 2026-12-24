@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState, type Player } from '../../src/core/state';
+import { getState, loadState, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, registerTickHook, type WeekRelease } from '../../src/core/time';
@@ -58,8 +58,8 @@ function stories(...kinds: MiniMissionKind[]) {
       switch (kind) {
         case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
-        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
-        case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'prop',
+        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'marksman' }));
+        case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'C',
           prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
         default: return [];
       }
@@ -188,17 +188,6 @@ describe('existing weekly draw', () => {
     expect(eventsTick(s).miniMissionDraw).toBeUndefined();
   });
 
-  it('allows only the usual eligible clinic in Card Week, without touching its cards or dice', async () => {
-    const s = await ready();
-    stories('councilClinics','preseasonCamp');
-    s.cardWeek = newCardWeek(77);
-    const tick = eventsTick(s);
-    expect(tick.drawn?.cardId).toBe('councilClinics');
-    expect(tick.state.cardWeek).toEqual(newCardWeek(77));
-    s.eventDeck.cooldowns.councilClinics = 5;
-    expect(eventsTick(s).miniMissionDraw).toBeUndefined();
-  });
-
   it('ties discovery to a person and career across seasons, regardless of the deck and match streams', async () => {
     const s = await ready();
     const roll = miniMissionDiscoveryRoll(s, s.squad[0].id);
@@ -214,7 +203,7 @@ describe('existing weekly draw', () => {
       starters:[starter.id], captain:starter.id, bench:[player.id] }));
     expect(miniMissionDiscoveryCandidate(s,player,starter,player.position,100)).toBe(false);
     starter.position = player.position;
-    starter.stats = { speed: 99, strength: 99, stamina: 99, kicking: 99, handling: 99, footyIQ: 99 };
+    starter.stats = { speed: 99, strength: 99, stamina: 99, shooting: 99, handling: 99, hoopsIQ: 99 };
     expect(miniMissionDiscoveryCandidate(s,player,starter,player.position,1)).toBe(true);
   });
 });

@@ -22,7 +22,7 @@ import type { TeamSheet } from '../../src/sim/events';
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
-const BOOT = { trait: 'bigBoot', level: 2 } as const;
+const BOOT = { trait: 'marksman', level: 2 } as const;
 
 describe('the lend rule', () => {
   it.each([
@@ -44,13 +44,13 @@ describe('the lend rule', () => {
 
   it('adds the trait when he has none and raises it in place when he has it', () => {
     const jets: TraitInstance = { id: 'jets', level: 1 };
-    expect(lentTraits([jets], BOOT)).toEqual([jets, { id: 'bigBoot', level: 2 }]);
-    expect(lentTraits([jets, { id: 'bigBoot', level: 2 }], BOOT)).toEqual([jets, { id: 'bigBoot', level: 3 }]);
-    expect(lentTraits([{ id: 'bigBoot', level: 3 }], BOOT)).toEqual([{ id: 'bigBoot', level: 3 }]);
+    expect(lentTraits([jets], BOOT)).toEqual([jets, { id: 'marksman', level: 2 }]);
+    expect(lentTraits([jets, { id: 'marksman', level: 2 }], BOOT)).toEqual([jets, { id: 'marksman', level: 3 }]);
+    expect(lentTraits([{ id: 'marksman', level: 3 }], BOOT)).toEqual([{ id: 'marksman', level: 3 }]);
   });
 
   it('does not touch the list it is given', () => {
-    const own: TraitInstance[] = [{ id: 'bigBoot', level: 1 }];
+    const own: TraitInstance[] = [{ id: 'marksman', level: 1 }];
     const before = JSON.stringify(own);
     lentTraits(own, BOOT);
     expect(JSON.stringify(own)).toBe(before);
@@ -126,7 +126,7 @@ describe('the coach’s sheet', () => {
     expect(wornGear(getState(), wearer)?.wornIn).toBe(true);
     const booted = sheetOf();
     const mine = everyone(booted).find(p => p.id === wearer)!;
-    expect(mine.traits).toEqual([{ id: 'jets', level: 1 }, { id: 'bigBoot', level: 2 }]);
+    expect(mine.traits).toEqual([{ id: 'jets', level: 1 }, { id: 'marksman', level: 2 }]);
     // Everything else, on the sheet as a whole, is the same sheet with his traits left out.
     expect(withoutTraits(booted, wearer)).toEqual(withoutTraits(sheetOf(unworn()), wearer));
     for (const p of everyone(booted)) if (p.id !== wearer)
@@ -139,13 +139,13 @@ describe('the coach’s sheet', () => {
     playSlot();
     const asEntries = (sheet: TeamSheet) => everyone(sheet).map(p => ({ key: p.id!, traits: p.traits }));
     const opened = sheetSpecials(asEntries(sheetOf())).map(s => s.id);
-    expect(opened).toEqual(SPECIALS_CATALOGUE.filter(s => s.trait === 'bigBoot' && s.minLevel <= 2).map(s => s.id));
+    expect(opened).toEqual(SPECIALS_CATALOGUE.filter(s => s.trait === 'marksman' && s.minLevel <= 2).map(s => s.id));
     expect(opened).toEqual(['big-one']);
   });
 
   it('opens a special through a real worn item, with the item patched to lend a trait that has one', () => {
     // ... and, since no shipped item lends a trait with a special yet, patch the def for one test: Jets II opens Flat chat.
-    const def = gearDef('kevsLastPair') as { lend?: { trait: 'bigBoot' | 'jets'; level: 1 | 2 | 3 } | undefined };
+    const def = gearDef('kevsLastPair') as { lend?: { trait: 'marksman' | 'jets'; level: 1 | 2 | 3 } | undefined };
     const original = def.lend;
     try {
       def.lend = { trait: 'jets', level: 2 };
@@ -161,20 +161,20 @@ describe('the coach’s sheet', () => {
   });
 
   it('raises his own Big Boot one level, and stops at III', () => {
-    setTraits(wearer, [{ id: 'bigBoot', level: 1 }]);
+    setTraits(wearer, [{ id: 'marksman', level: 1 }]);
     put('kevsLastPair', wearer);
     playSlot();
-    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toEqual([{ id: 'bigBoot', level: 2 }]);
-    setTraits(wearer, [{ id: 'bigBoot', level: 2 }]);
-    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toEqual([{ id: 'bigBoot', level: 3 }]);
-    setTraits(wearer, [{ id: 'bigBoot', level: 3 }]);
-    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toEqual([{ id: 'bigBoot', level: 3 }]);
+    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toEqual([{ id: 'marksman', level: 2 }]);
+    setTraits(wearer, [{ id: 'marksman', level: 2 }]);
+    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toEqual([{ id: 'marksman', level: 3 }]);
+    setTraits(wearer, [{ id: 'marksman', level: 3 }]);
+    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toEqual([{ id: 'marksman', level: 3 }]);
   });
 
   it('removes the trait from the next sheet when the boots come off', () => {
     put('kevsLastPair', wearer);
     playSlot();
-    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toContainEqual({ id: 'bigBoot', level: 2 });
+    expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toContainEqual({ id: 'marksman', level: 2 });
     put('kevsLastPair', null);
     expect(everyone(sheetOf()).find(p => p.id === wearer)!.traits).toEqual([{ id: 'jets', level: 1 }]);
   });
@@ -186,7 +186,7 @@ describe('the coach’s sheet', () => {
     playSlot();
     const sheet = sheetOf();
     expect(everyone(sheet).find(p => p.id === other)!.traits).toBeUndefined();
-    expect(everyone(sheet).filter(p => p.traits?.some(t => t.id === 'bigBoot')).map(p => p.id)).toEqual([wearer]);
+    expect(everyone(sheet).filter(p => p.traits?.some(t => t.id === 'marksman')).map(p => p.id)).toEqual([wearer]);
   });
 
   it('never reaches a rival sheet, even one built from the coach’s own roster', () => {
@@ -211,7 +211,7 @@ describe('the coach’s sheet', () => {
     put('kevsLastPair', wearer);
     expect(lentToWearer(kickoffRoster(getState()))).toEqual([{ id: 'jets', level: 1 }]);
     playSlot();
-    expect(lentToWearer(kickoffRoster(getState()))).toEqual([{ id: 'jets', level: 1 }, { id: 'bigBoot', level: 2 }]);
+    expect(lentToWearer(kickoffRoster(getState()))).toEqual([{ id: 'jets', level: 1 }, { id: 'marksman', level: 2 }]);
     expect(lentToWearer(kickoffRoster(getState()))).toEqual(lentToWearer(sheetOf().roster ?? []));
   });
 
@@ -222,9 +222,9 @@ describe('the coach’s sheet', () => {
     const side = match.fixture.homeId === getState().clubId ? 'home' : 'away';
     const ours = match[side];
     const theirs = match[side === 'home' ? 'away' : 'home'];
-    expect(everyone(ours).find(p => p.id === wearer)!.traits).toEqual([{ id: 'jets', level: 1 }, { id: 'bigBoot', level: 2 }]);
-    expect(everyone(ours).filter(p => p.traits?.some(t => t.id === 'bigBoot' && t.level === 2) && p.id !== wearer)
-      .every(p => getState().squad.find(q => q.id === p.id)?.traits?.some(t => t.id === 'bigBoot'))).toBe(true);
+    expect(everyone(ours).find(p => p.id === wearer)!.traits).toEqual([{ id: 'jets', level: 1 }, { id: 'marksman', level: 2 }]);
+    expect(everyone(ours).filter(p => p.traits?.some(t => t.id === 'marksman' && t.level === 2) && p.id !== wearer)
+      .every(p => getState().squad.find(q => q.id === p.id)?.traits?.some(t => t.id === 'marksman'))).toBe(true);
     const rival = getState().league.clubs.find(c => c.id === (side === 'home' ? match.fixture.awayId : match.fixture.homeId))!;
     for (const p of everyone(theirs)) expect(p.traits ?? []).toEqual(rival.squad?.find(q => q.id === p.id)?.traits ?? []);
   });
@@ -238,7 +238,7 @@ describe('the coach’s sheet', () => {
     playSlot();
     expect(traitsWithGear(getState(), player())).toEqual([
       { trait: { id: 'jets', level: 1 }, lentBy: null },
-      { trait: { id: 'bigBoot', level: 2 }, lentBy: 'kevsLastPair' },
+      { trait: { id: 'marksman', level: 2 }, lentBy: 'kevsLastPair' },
     ]);
     expect(player().traits).toEqual([{ id: 'jets', level: 1 }]);
   });
@@ -289,16 +289,16 @@ describe('what a lend says', () => {
     await leagueCareer();
     const boots = gearDef('kevsLastPair');
     const line = (traits: TraitInstance[]) => gearLendReviewLine(boots, { name: 'Lenny', traits });
-    const opens = SPECIALS_CATALOGUE.some(s => s.trait === 'bigBoot' && s.minLevel === 2) ? '. That opens The big one' : '';
+    const opens = SPECIALS_CATALOGUE.some(s => s.trait === 'marksman' && s.minLevel === 2) ? '. That opens The big one' : '';
     expect(line([])).toBe(`Lenny will play with Big Boot II${opens}. From his first match after it wears in.`);
-    expect(line([{ id: 'bigBoot', level: 1 }])).toBe(`Lenny will play with Big Boot II, up from I${opens}. From his first match after it wears in.`);
-    expect(line([{ id: 'bigBoot', level: 2 }])).toBe('Lenny will play with Big Boot III, up from II. From his first match after it wears in.');
-    expect(line([{ id: 'bigBoot', level: 3 }])).toBe("Lenny already has Big Boot III. Kev's Last Pair add nothing.");
+    expect(line([{ id: 'marksman', level: 1 }])).toBe(`Lenny will play with Big Boot II, up from I${opens}. From his first match after it wears in.`);
+    expect(line([{ id: 'marksman', level: 2 }])).toBe('Lenny will play with Big Boot III, up from II. From his first match after it wears in.');
+    expect(line([{ id: 'marksman', level: 3 }])).toBe("Lenny already has Big Boot III. Kev's Last Pair add nothing.");
     expect(line([{ id: 'jets', level: 3 }])).toBe(`Lenny will play with Big Boot II${opens}. From his first match after it wears in.`);
     expect(gearLendReviewLine(gearDef('whiteBoots'), { name: 'Lenny', traits: [] })).toBeNull();
     // The line agrees with the sheet's own rule for every own level.
     for (const own of [1, 2, 3] as const) {
-      const text = line([{ id: 'bigBoot', level: own }])!;
+      const text = line([{ id: 'marksman', level: own }])!;
       const held = lendTraitLevel(own, 2);
       expect(text).toContain(held === own ? 'add nothing' : `Big Boot ${['', 'I', 'II', 'III'][held]}`);
     }
@@ -307,7 +307,7 @@ describe('what a lend says', () => {
   it('reaches the change-gear copy with the wearer’s own level', async () => {
     await leagueCareer();
     const wearer = getState().squad.find(p => !p.junior && !p.departed)!;
-    setTraits(wearer.id, [{ id: 'bigBoot', level: 3 }]);
+    setTraits(wearer.id, [{ id: 'marksman', level: 3 }]);
     const state = grantGear(getState(), 'kevsLastPair', 'kevSession').state;
     const result = previewGear(state, 'kevsLastPair', wearer.id);
     if (!result.ok) throw Error(result.message);

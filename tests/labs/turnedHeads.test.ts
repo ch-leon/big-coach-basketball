@@ -8,7 +8,7 @@ import type { ChibiLook } from '../../src/labs/art/chibi/identity';
 import { littleHead } from '../../src/labs/art/chibi/mini';
 import { reduce } from '../../src/labs/art/chibi/scale';
 
-const seed: ChibiLook = { ...appearanceFor('demo-792', 'halfback'), head: 'short', beard: false };
+const seed: ChibiLook = { ...appearanceFor('demo-792', 'SG'), head: 'short', beard: false };
 const home = palette(seed, buildKit(0x263f73, 0xe43146, 'v'), 0xf6f5fd);
 const away = palette(seed, buildKit(0x7e2444, 0xffba4c, 'v'), 0xfff0c9);
 const distinct = (drawings: PixelBuffer[]) =>

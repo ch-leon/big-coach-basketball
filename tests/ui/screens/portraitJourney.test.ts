@@ -18,6 +18,7 @@ import { clubColors, openKitDesigner, startingDesign } from '../../../src/ui/scr
 import { buildMatchReport, showFullTime } from '../../../src/ui/screens/matchReport';
 import { openPlayerPage } from '../../../src/ui/screens/player';
 import { stubDocument, type StubNode } from '../stubDom';
+import { EMPTY_MATCH } from '../../helpers/result';
 
 // Prime the real cache with a fingerprint in place of a canvas URL. A screen
 // using the wrong kit, build or key misses this entry in the canvas-free DOM.
@@ -36,8 +37,8 @@ function award(name: string, teamId: string) {
   const rival = state.league.clubs.find(c => c.id !== state.clubId)!;
   const fixture = { round: 1, homeId: state.clubId, awayId: rival.id };
   const result: Events['match:finished']['result'] = {
-    homeScore: 6, awayScore: 6, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [1, 1] },
+    homeScore: 6, awayScore: 6, events: [], injuries: [],
+    ...EMPTY_MATCH,
   };
   const report = buildMatchReport(result, fixture, { [state.clubId]: state.clubName, [rival.id]: rival.name },
     { name, teamId, tries: 1, tackles: 3, lineBreaks: 1, score: 10 });
@@ -59,10 +60,9 @@ describe('one portrait through the career (#1414)', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([false, true])('keeps the face across signing, contracts, award, sale and reload (Card Week %s)', async cardWeek => {
-    const s = await prepareLeagueCareer({ clubName: 'Bluewater', seed: 552321272, cardWeek });
+  it('keeps the face across signing, contracts, award, sale and reload', async () => {
+    const s = await prepareLeagueCareer({ clubName: 'Bluewater', seed: 552321272 });
     loadState(s);
-    expect(Boolean(s.cardWeek)).toBe(cardWeek);
     const agent = discoveredFreeAgents(s).find(p => p.appearanceKey === profileAppearanceKey('v1-market-055'))!;
     const neutral = fingerprint(agent, TRAINING_KIT);
     expect(src(node(openPlayerPage(agent, { kind: 'freeAgent' })), '.nrl-player-portrait')).toBe(neutral);

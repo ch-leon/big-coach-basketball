@@ -33,8 +33,8 @@ describe("a player card's tier", () => {
   it.each([
     [[], undefined],
     [[{ id: 'jets', level: 1 }], 'common'],
-    [[{ id: 'jets', level: 1 }, { id: 'hitman', level: 2 }], 'rare'],
-    [[{ id: 'hitman', level: 2 }, { id: 'jets', level: 3 }], 'gold'],
+    [[{ id: 'jets', level: 1 }, { id: 'shadow', level: 2 }], 'rare'],
+    [[{ id: 'shadow', level: 2 }, { id: 'jets', level: 3 }], 'gold'],
     // A downside is not a frame: Hothead III alone is no tier, beside Jets I it is Common.
     [[{ id: 'hothead', level: 3 }], undefined],
     [[{ id: 'hothead', level: 3 }, { id: 'jets', level: 1 }], 'common'],
@@ -81,7 +81,7 @@ describe("a gear card's tier", () => {
 });
 
 describe("the rival squad's tiers", () => {
-  const traits: TraitInstance[] = [{ id: 'jets', level: 3 }, { id: 'hitman', level: 2 }, { id: 'finisher', level: 1 }];
+  const traits: TraitInstance[] = [{ id: 'jets', level: 3 }, { id: 'shadow', level: 2 }, { id: 'marksman', level: 1 }];
   const withStar = (club: RivalClub): RivalClub => {
     const squad = club.squad!.map((p: Player) => ({ ...p, traits: [] as TraitInstance[] }));
     squad[0] = { ...squad[0]!, traits };

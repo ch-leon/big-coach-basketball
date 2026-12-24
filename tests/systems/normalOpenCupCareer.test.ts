@@ -2,7 +2,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { FORFEIT_SCORE } from '../../src/config';
 import { AU_PACK } from '../../src/content/au';
 import * as calendar from '../../src/systems/competitionCalendar';
-import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
 import { getState, loadState, SAVE_VERSION, setState } from '../../src/core/state';
 import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
@@ -26,6 +25,7 @@ import * as matchJobs from '../../src/systems/matchJobs';
 import * as rivalRound from '../../src/systems/rivalRound';
 import * as rewardSystem from '../../src/systems/competitionRewards';
 import { slotKey, liveMatchKey } from '../../src/core/storageKeys';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -43,8 +43,7 @@ function enterLeague(rank: number) {
   const result = confirmLeagueEntry(p.preview);
   if (!result.ok) throw Error(result.message);
 }
-async function start(region: 'au' | 'uk', seed: number, choice: 'enter' | 'decline') {
-  await preparePack(region);
+async function start(region: 'au', seed: number, choice: 'enter' | 'decline') {
   const result = await startLeagueCareer({
     clubName: 'Rovers',
     seed,
@@ -80,9 +79,7 @@ function play(outcome: 'win' | 'loss' = 'win') {
         awayScore: homeWins ? 0 : 24,
         events: [],
         injuries: [],
-        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-        weather: 'clear',
-        momentumTimeline: []
+        ...EMPTY_MATCH
       }
     });
   }
@@ -509,9 +506,7 @@ it.each(['watched', 'worker', 'shared rival'] as const)(
         tackles: [0, 0] as [number, number],
         errors: [0, 0] as [number, number],
         tries: [0, 0] as [number, number]
-      },
-      weather: 'clear' as const,
-      momentumTimeline: []
+      }
     };
     if (route === 'worker') {
       vi.spyOn(matchJobs, 'canUseWorker').mockReturnValue(true);

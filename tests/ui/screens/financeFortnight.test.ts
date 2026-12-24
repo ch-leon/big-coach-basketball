@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, loadState } from '../../../src/core/state';
 import { __setStorage, __unlockSaves } from '../../../src/core/save';
 import { bus, type Events } from '../../../src/core/events';
-import { preparePack, selectPack } from '../../../src/content';
 import { AU_CAREER_PROFILE } from '../../../src/content/career/au';
 import { setupStructuralDivisionCareer } from '../../../src/systems/divisionCareer';
 import { setCareerNamespace } from '../../../src/core/storage/local';
@@ -16,9 +15,10 @@ import * as time from '../../../src/core/time';
 import { financeSummary } from '../../../src/ui/screens/finance';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { stubDocument } from '../stubDom';
+import { EMPTY_MATCH } from '../../helpers/result';
 
 async function admitted() {
-  setCareerNamespace(DEV_TEST_PREFIX); await preparePack('au');
+  setCareerNamespace(DEV_TEST_PREFIX);
   createNewGame('Real League', 573);
   const s = structuredClone(setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false }));
   const c = s.competitions!;
@@ -37,7 +37,7 @@ function playWeek(): boolean {
   if (!match) return false;
   const home = match.fixture.homeId === getState().clubId;
   const result: Events['match:finished']['result'] = { homeScore: home ? 24 : 0, awayScore: home ? 0 : 24, events: [], injuries: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [] };
+    ...EMPTY_MATCH };
   bus.emit('match:finished', { fixture: match.fixture, result });
   return true;
 }
@@ -50,7 +50,7 @@ function playsIn(week: number): boolean {
 }
 
 beforeEach(() => { const bytes = new Map<string, string>(); const storage = { getItem: (key: string) => bytes.get(key) ?? null, setItem: (key: string, value: string) => { bytes.set(key, value); }, removeItem: (key: string) => { bytes.delete(key); } }; __setStorage(storage); __unlockSaves(); vi.stubGlobal('localStorage', storage); bus.clear(); stubDocument(); vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => {}); });
-afterEach(() => { __setStorage(null); closeScreen(); closeModal(); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); selectPack('au'); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { __setStorage(null); closeScreen(); closeModal(); bus.clear(); time.clearHeldWeek(); time.clearTickHooks(); time.clearSeasonHooks(); setCareerNamespace(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Finance → This week (#1643)', () => {
   // The League calendar plays two rounds, then rests a week. Net is a run-rate over

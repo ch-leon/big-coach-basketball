@@ -107,8 +107,8 @@ describe('words', () => {
     expect([85, 70, 69, 50, 49, 30, 29, 1].map(moraleWord))
       .toEqual(['Happy', 'Happy', 'Content', 'Content', 'Unsettled', 'Unsettled', 'Unhappy', 'Unhappy']);
     expect([1, 33, 34, 66, 67, 100].map(riskWord)).toEqual(['low', 'low', 'moderate', 'moderate', 'high', 'high']);
-    expect(positionLabel('five-eighth')).toBe('Five-Eighth');
-    expect(positionLabel('prop')).toBe('Prop');
+    expect(positionLabel('PG')).toBe('Five-Eighth');
+    expect(positionLabel('C')).toBe('Prop');
   });
 
   it('formats a tally with the right plurals', () => {
@@ -130,7 +130,7 @@ describe('playerPageModel', () => {
     const m = playerPageModel(p, { kind: 'squad' }, s);
     expect(m.where).toMatch(/^Your squad · (Starting \S+|On the bench|Not picked)$/); // the lineup slot (N14)
     expect(m.overall).toBe(overallRating(p));
-    expect(m.stats.map((x) => x.label)).toEqual(shownStats(p.position).map(k => ({ speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', kicking: 'Kicking', footyIQ: 'Footy IQ' })[k]));
+    expect(m.stats.map((x) => x.label)).toEqual(shownStats(p.position).map(k => ({ speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', shooting: 'Kicking', hoopsIQ: 'Hoops IQ' })[k]));
     expect(m.traits).toHaveLength(p.traits.length);
     for (const t of m.traits) {
       expect(t.label).toMatch(/ (I|II|III)$/);
@@ -181,8 +181,8 @@ describe('playerPageModel', () => {
 
   it('marks exactly one headline in existing trait copy without dropping or mutating traits', () => {
     const s = getState();
-    const p = { ...s.squad[0]!, position: 'prop' as const, traits: [
-      { id: 'hitman' as const, level: 3 as const }, { id: 'offloadKing' as const, level: 1 as const },
+    const p = { ...s.squad[0]!, position: 'C' as const, traits: [
+      { id: 'shadow' as const, level: 3 as const }, { id: 'razzleDazzle' as const, level: 1 as const },
     ] };
     const before = structuredClone(p);
     const seed = s.rngSeed;
@@ -195,7 +195,7 @@ describe('playerPageModel', () => {
 
   it('shows whole-number stats when training has left fractions', () => {
     const s = getState();
-    const p = { ...s.squad[0]!, stats: { speed: 78.6487606885, strength: 54.428, stamina: 55, handling: 60.5, kicking: 60.5, footyIQ: 41.49 } };
+    const p = { ...s.squad[0]!, stats: { speed: 78.6487606885, strength: 54.428, stamina: 55, handling: 60.5, shooting: 60.5, hoopsIQ: 41.49 } };
     expect(playerPageModel(p, { kind: 'squad' }, s).stats.map((x) => x.value)).toEqual(shownStats(p.position).map(k => Math.round(p.stats[k])));
   });
 
@@ -233,12 +233,12 @@ describe('playerPageModel', () => {
 
   it('says what morale does to him in a match, for your own players outside Card Week', () => {
     const p = getState().squad[0]!;
-    const man = (morale: number) => ({ ...p, position: 'winger' as const, morale, stats: { ...p.stats, handling: 60, footyIQ: 60 } });
+    const man = (morale: number) => ({ ...p, position: 'SG' as const, morale, stats: { ...p.stats, handling: 60, hoopsIQ: 60 } });
     expect(moraleMatchText(man(30))).toBe(`−4 Handling, −4 ${activePack().vocab.iqStat} in matches`);
     expect(moraleMatchText(man(70))).toBe(`+4 Handling, +4 ${activePack().vocab.iqStat} in matches`);
     expect(moraleMatchText(man(50))).toBeNull();
     // A prop's Handling is not on his page, so neither is what morale does to it.
-    expect(moraleMatchText({ ...man(30), position: 'prop' })).toBe(`−4 ${activePack().vocab.iqStat} in matches`);
+    expect(moraleMatchText({ ...man(30), position: 'C' })).toBe(`−4 ${activePack().vocab.iqStat} in matches`);
     const cranky = man(30);
     expect(playerPageModel(cranky, { kind: 'squad' }, getState()).morale.match).toBe(moraleMatchText(cranky));
     expect(playerPageModel(cranky, { kind: 'freeAgent' }, getState()).morale.match).toBeNull();
@@ -327,7 +327,7 @@ describe('plain Potential line (#538)', () => {
     const s = createNewGame('Potential', 538);
     initLeague(s);
     const club = getState().league.clubs.find(c => c.squad)!;
-    const p = { ...s.squad[0]!, ceilings: { speed: 54, handling: 54, kicking: 54, strength: 54, stamina: 54, footyIQ: 54 } };
+    const p = { ...s.squad[0]!, ceilings: { speed: 54, handling: 54, shooting: 54, strength: 54, stamina: 54, hoopsIQ: 54 } };
     for (const ctx of [{ kind: 'squad' }, { kind: 'freeAgent' }, { kind: 'rival', club }] as const) {
       expect(playerPageModel(p, ctx, s).potential).toBe('Potential: ★★★');
       expect(playerPageModel(p, ctx, { ...s, facilities: [] }).potential).toBe('Potential: ★★★');

@@ -186,7 +186,7 @@ describe('Earn the jumper back (#1361)', () => {
     const s = await earnCurfew('razzleDazzle');
     const other = s.squad.find(p => p.id !== kid().id && TRAITS.offloadKing.fit!.includes(p.position))!;
     const teacher = s.squad.find(p => p.id !== kid().id && p !== other)!;
-    const squad = s.squad.map(p => p === teacher ? {...p,age:31,traits:[{id:'offloadKing' as const,level:2 as const}]}
+    const squad = s.squad.map(p => p === teacher ? {...p,age:31,traits:[{id:'razzleDazzle' as const,level:2 as const}]}
       : p === other ? {...p,age:20,traits:[]} : p);
     const eventId = 'veteranMentor-s1w8';
     const header = {ruleVersion:1 as const,season:1,clubId:s.clubId,eventId,runKey:miniMissionRunKey(1,s.clubId,eventId)};
@@ -194,8 +194,8 @@ describe('Earn the jumper back (#1361)', () => {
       .filter((t): t is LessonTerms => t.kind === 'veteranMentor' && t.people[0].id === teacher.id);
     const offer = terms.find(t => t.people[1].id === other.id)!;
     const alternative = terms.find(t => t.people[1].id === kid().id)!;
-    expect(offer.skill).toBe('offloadKing');
-    expect(alternative.skill).toBe('offloadKing');
+    expect(offer.skill).toBe('razzleDazzle');
+    expect(alternative.skill).toBe('razzleDazzle');
     const event = {id:eventId,cardId:'veteranMentor',season:1,week:8,expiresAt:10,subjectId:teacher.id,subjectName:teacher.name};
     setState({squad,money:100000,eventDeck:{...s.eventDeck,pending:[event]},miniMissions:{...s.miniMissions,
       offered:['missedCurfew','veteranMentor'],lastOfferedAt:8,invitation:{terms:offer,offeredAt:8,alternatives:[alternative]}}});
@@ -210,7 +210,7 @@ describe('Earn the jumper back (#1361)', () => {
     expect(chooseCurfewTrait(runKey,'keep')).toBeNull();
     playSlot();
     playSlot();
-    expect(kid(reload()).traits).toEqual([{id:'razzleDazzle',level:2},{id:'offloadKing',level:1}]);
+    expect(kid(reload()).traits).toEqual([{id:'razzleDazzle',level:2},{id:'razzleDazzle',level:1}]);
     expect(getState().miniMissions.lessons).toHaveLength(1);
     expect(getState().miniMissions.exchanges).toBeUndefined();
   });
@@ -218,17 +218,17 @@ describe('Earn the jumper back (#1361)', () => {
   it('blocks legacy grants for a reserved skill and prevents learning a traded trait twice',async () => {
     const s = await earnCurfew('razzleDazzle');
     const event = {id:'another',season:1,week:8,expiresAt:10,cardId:'specialistCoach',subjectId:kid().id};
-    const problem = (trait:'razzleDazzle'|'offloadKing'|'workhorse') => eventChoiceProblem(getState(),event,[{kind:'playerTrait',trait}]);
+    const problem = (trait:'razzleDazzle'|'razzleDazzle'|'workhorse') => eventChoiceProblem(getState(),event,[{kind:'playerTrait',trait}]);
     expect(problem('razzleDazzle')).toMatch(/jumper/i);
-    expect(problem('offloadKing')).toMatch(/jumper/i);
+    expect(problem('razzleDazzle')).toMatch(/jumper/i);
     expect(problem('workhorse')).toBeUndefined();
     expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
     const saved = reload();
     expect(problem('razzleDazzle')).toMatch(/exchanged/i);
     const teacher = saved.squad.find(p => p.id !== kid().id)!;
-    const squad = saved.squad.map(p => p === teacher ? {...p,age:31,traits:[{id:'offloadKing' as const,level:2 as const}]} : p);
+    const squad = saved.squad.map(p => p === teacher ? {...p,age:31,traits:[{id:'razzleDazzle' as const,level:2 as const}]} : p);
     const options = miniMissionVariant('veteranMentor')!.options({...saved,squad},s.miniMissions.results[0].terms);
-    expect(options.some(t => t.kind === 'veteranMentor' && t.people[1].id === kid().id && t.skill === 'offloadKing')).toBe(false);
+    expect(options.some(t => t.kind === 'veteranMentor' && t.people[1].id === kid().id && t.skill === 'razzleDazzle')).toBe(false);
     expect(miniMissionVariant('missedCurfew')!.options(saved,s.miniMissions.results[0].terms).some(t => t.people[0]?.id === kid().id)).toBe(false);
   });
 
@@ -293,7 +293,7 @@ describe('Earn the jumper back (#1361)', () => {
     expect(migrateState(bad).ok).toBe(false);
   },15000);
 
-  it.each([[132,'gambler','lastLine'],[164,'razzleDazzle','offloadKing']] as const)(
+  it.each([[132,'gambler','lastLine'],[164,'razzleDazzle','razzleDazzle']] as const)(
     'offers the existing risky trait in an unmodified Australian career %i', async (seed,from,to) => {
       await leagueCareer(seed);
       const s = getState();

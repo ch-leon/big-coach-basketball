@@ -1,6 +1,5 @@
 // A League career in the bottom division for the club loop's tests (#963, #965).
 import { expect } from 'vitest';
-import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
 import { getState, type GameState } from '../../src/core/state';
 import { advanceWeek, failedIntervalProblem, weekHeld } from '../../src/core/time';
@@ -11,6 +10,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { drawEvent } from '../../src/systems/events';
 import { makeRng } from '../../src/utils/rng';
+import { EMPTY_MATCH } from './result';
 
 /** Sample both dice for deck coverage. A fixed career and week replay the same
  * mission preference, even when the ordinary event die changes (#1359).
@@ -22,7 +22,6 @@ export function sampleLeagueDraw(s: GameState, now: number, seed: number) {
 }
 
 export async function leagueCareer(seed = 42): Promise<void> {
-  await preparePack('au');
   const started = await startLeagueCareer({ clubName: 'Loop FC', seed });
   if (!started.ok) throw Error(started.message);
   const s = getState();
@@ -46,8 +45,8 @@ export function enterOpenCup(): void {
 /** The player's match result the tests play: a clean 24–0 with no moments. */
 export function finishMatch(match: Events['match:started']): void {
   bus.emit('match:finished', { fixture: match.fixture, result: {
-    homeScore: 24, awayScore: 0, events: [], injuries: [], weather: 'clear', momentumTimeline: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    homeScore: 24, awayScore: 0, events: [], injuries: [],
+    ...EMPTY_MATCH } });
 }
 
 /** Settle one League slot, finishing the player's match (if any) with a fixed score. Returns whether it had one. */

@@ -3,7 +3,6 @@
 // Replace the flags with --table f.json g.json h.json to average an arm.
 import './primeField';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { preparePack } from '../src/content';
 import { bus, type Events } from '../src/core/events';
 import { __setStorage } from '../src/core/save';
 import { getState, setState } from '../src/core/state';
@@ -91,7 +90,6 @@ async function simulate(seed: number, drills: string) {
     removeItem: (k: string) => { bytes.delete(k); } };
   Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
   __setStorage(storage);
-  await preparePack('au');
   const started = await startLeagueCareer({ clubName: 'Rovers', seed, pack: 'au', difficulty: 'normal' });
   if (!started.ok) throw Error(started.message);
   registerAllSystems();

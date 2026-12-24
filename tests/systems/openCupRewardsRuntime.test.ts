@@ -16,6 +16,7 @@ import * as jobs from '../../src/systems/matchJobs';
 import * as rivals from '../../src/systems/rivalRound';
 import { bytes, clone, cup, firstTieSeed, fixtureHooks, installCupTestHooks, received, setup } from '../helpers/openCupCareer';
 import { migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 
@@ -48,7 +49,7 @@ function paidWeek(round: 1 | 5, liveRivals = false) {
 
 function playerWin(fixture: Fixture): MatchResult {
   return { homeScore: fixture.homeId === 'player' ? 12 : 0, awayScore: fixture.awayId === 'player' ? 12 : 0,
-    events: [], injuries: [], stats: { possession: [50,50], tackles: [0,0], errors: [0,0], tries: [0,0] }, weather: 'clear', momentumTimeline: [] };
+    events: [], injuries: [], ...EMPTY_MATCH };
 }
 
 function watch() {

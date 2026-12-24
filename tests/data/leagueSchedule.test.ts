@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { AU_PACK } from '../../src/content/au';
 import { UK_PACK } from '../../src/content/uk';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import { createNewGame, getState } from '../../src/core/state';
 import { validateCompetitions, type CompetitionInstance, type CompetitionCareerState } from '../../src/data/competition';
 import { buildDivisionSchedule, type LeagueFields, type RegionalCareerProfile } from '../../src/data/divisions';

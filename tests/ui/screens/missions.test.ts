@@ -12,7 +12,7 @@ import * as time from '../../../src/core/time';
 import * as advance from '../../../src/core/advance';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState, type MissionReceipt } from '../../../src/core/state';
+import { getState, loadState, setState, type GameState, type MissionReceipt } from '../../../src/core/state';
 import { liveMatchKey, slotKey } from '../../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
@@ -52,7 +52,7 @@ const count = (s: GameState = getState()): number => s.competitions!.calendar!.e
  */
 function install(opts: { offers?: MissionId[]; scout?: 0 | 1 | 2 | 3; smarts?: number; extra?: (s: GameState) => Partial<GameState> } = {}): void {
   const { offers = ['roundabout', 'bushBus'], scout = 1, smarts = 40 } = opts;
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(fixture('week-6.json'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const now = count(s);
@@ -132,18 +132,6 @@ describe('Season ▸ Events: the Missions (#1377)', () => {
     expect(screen()!.attrs['data-events-screen']).toBeUndefined();
     screen()!.querySelector('[data-back]')!.click();
     expect(screen()).toBeNull();
-  });
-
-  it('a Card Week career has no Missions anywhere: no screen, no offers on Events, no Events rows', () => {
-    install();
-    setState({ cardWeek: newCardWeek(5) });
-    expect(openMissionsScreen()).toBeNull();
-    expect(screen()).toBeNull();
-    const events = openEvents() as unknown as StubNode;
-    expect(events.attrs['data-events-screen']).toBe('');
-    expect(screen()).toBeNull();
-    expect(q('[data-mission-offer]')).toBeNull();
-    expect(missionEventRows(getState())).toEqual([]);
   });
 });
 
@@ -287,7 +275,7 @@ describe('mission refreshes during an advance', () => {
     const original = offerCard('roundabout');
     bus.emit('state:changed', state);
     expect(offerCard('roundabout')).toBe(original);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
     bus.emit('league:fixtures-settled', { before: state, after: state });
     expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(true);
     bytes.delete(liveMatchKey(1));
@@ -348,16 +336,16 @@ describe('the screen lists', () => {
 
   it('a week that is settling (a parked match) holds every offer, and says so', () => {
     install();
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
     open();
     expect(offerCard('roundabout').querySelector('[data-mission-why]')!.textContent).toBe('Finish the current match and week before sending anyone away.');
     expect(select('roundabout').disabled).toBe(true);
   });
 
   it.each([
-    ['skills-camp', '../v33-assignments/v33-au-week-4.json'],
-    ['showground', '../v34-challenges/v34-au-week-5.json'],
-    ['invitational', '../v34-challenges/v34-au-week-13.json'],
+    ['skills-camp', 'league-career/week-4.json'],
+    ['showground', 'league-career/week-5.json'],
+    ['invitational', 'league-career/week-13.json'],
   ])('%s opens its existing screen during its registration week', (id, path) => {
     expect(installImportedSave(fixture(path), 1).ok).toBe(true);
     reload();
@@ -492,7 +480,7 @@ describe('sending one', () => {
     send('bushBus');
     pick(goer.id);
     const ask = q('[data-mission-ask]')!;
-    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['outside-backs', 'halves', 'hooker', 'forwards']);
+    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['outside-backs', 'halves', 'PG', 'forwards']);
     // Cancel at the ask spends nothing.
     ask.querySelector('[data-mission-cancel]')!.click();
     expect(getState().clubLoop.smarts).toBe(20);
@@ -543,7 +531,7 @@ describe('sending one', () => {
     open();
     send('roundabout');
     pick(ace().id);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
     const before = getState();
     confirm()!.querySelector('[data-mission-confirm]')!.click();
     expect(confirm()).toBeNull();
@@ -699,9 +687,6 @@ describe('what the Scout Office and the Guide say about missions', () => {
     openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
     expect(body().querySelector('[data-facility-popup]')!.querySelectorAll('[data-facility-loop]')[0]!.words()).toMatch(/Lets the Bush Bus turn up/);
     closeModal();
-    setState({ cardWeek: newCardWeek(5) });
-    openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
-    expect(body().querySelector('[data-facility-popup]')!.words()).not.toMatch(/Bush Bus/);
   });
 
   it('the Guide’s Squad page has a Missions section and the Grounds page’s Scout Office names the bus; Card Week reads as before', () => {
@@ -713,7 +698,6 @@ describe('what the Scout Office and the Guide say about missions', () => {
     expect(missions.bullets!.join(' ')).toMatch(/Open the New Roundabout: 1 week, free, back with \$3,000/);
     expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Electrolytes, needs a Scout Office/);
     expect(JSON.stringify(page('grounds', getState()).sections)).toMatch(/sends the scouts \(4 \/ 6 \/ 8 new faces by level\); lets the Bush Bus turn up/);
-    expect(JSON.stringify(page('squad', { ...getState(), cardWeek: newCardWeek(5) }).sections)).not.toMatch(/Missions/);
   });
 
   it('the reasons a player can’t go read as the spec has them', () => {
@@ -786,7 +770,7 @@ describe('The Long Lunch (#1002)', () => {
     install({ offers: [] });
     const more = missionsView(getState()).more.find(m => m.missionId === 'longLunch')!;
     expect(more).toMatchObject({ name: 'The Long Lunch', needs: 'Needs a Sponsor Board.', missing: true });
-    expect(more.how).toContain("From Week 5, Crackin' Backs Physio, Studs & Duds Sports, Bolts & All Hardware, Big Reg's Worm Farm can each ask once.");
+    expect(more.how).toContain("From Week 5, Crackin' Backs Physio, Dunks & Duds Sports, Bolts & All Hardware, Big Reg's Worm Farm can each ask once.");
     expect(more.how).toContain('at least half full with 2 or more steps to go and keep a sign space free');
     expect(more.terms).toContain('Your best player, 1 week away');
   });
@@ -795,7 +779,7 @@ describe('The Long Lunch (#1002)', () => {
     install();
     const missions = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, getState()).sections.find(s => s.heading === 'Missions')!;
     const text = missions.bullets!.join(' ');
-    expect(text).toMatch(/The Long Lunch: once a sponsor with a longer bar \(Crackin’ Backs Physio, Studs & Duds Sports, Bolts & All Hardware, Big Reg’s Worm Farm\) is half won over/);
+    expect(text).toMatch(/The Long Lunch: once a sponsor with a longer bar \(Crackin’ Backs Physio, Dunks & Duds Sports, Bolts & All Hardware, Big Reg’s Worm Farm\) is half won over/);
     expect(text).toMatch(/Your best fit player goes for 1 week, for the Snags of one sit-down with that sponsor, and its bar moves 2 steps/);
     expect(text).toMatch(/no sooner than 4 weeks after the last lunch offer/);
   });

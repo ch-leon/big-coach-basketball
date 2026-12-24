@@ -3,7 +3,6 @@ import { createNewGame, getState, setState, type PlacedFacility } from '../../sr
 import { advanceWeeks, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { importSave } from '../../src/core/save';
 import { bus } from '../../src/core/events';
-import { preparePack, selectPack } from '../../src/content';
 import { shownStats } from '../../src/data/player';
 import { FACILITY_CATALOG } from '../../src/data/facility';
 import { WEEKS_PER_SEASON, STAT_MAX } from '../../src/config';
@@ -16,12 +15,12 @@ const facility = (defId: PlacedFacility['defId'], level: PlacedFacility['level']
   ({ id: defId, defId, level, x: 0, y: 0 });
 
 afterEach(() => {
-  selectPack('au'); clearSeasonHooks(); clearTickHooks(); bus.clear();
+  clearSeasonHooks(); clearTickHooks(); bus.clear();
 });
 
 describe('Academy arrival potential (#545)', () => {
-  it.each(['au', 'uk'])('raises average ceilings monotonically at Academy 0/1/2/3 in %s', async pack => {
-    await preparePack(pack); selectPack(pack);
+  it.each(['au'])('raises average ceilings monotonically at Academy 0/1/2/3 in %s', async pack => {
+
     const means = levels.map(level => {
       const players = Array.from({ length: 200 }, (_, i) => generateProspects(makeRng(i + 1), level)).flat();
       let total = 0;
@@ -40,8 +39,8 @@ describe('Academy arrival potential (#545)', () => {
     for (let level = 1; level <= 3; level++) expect(means[level]).toBeGreaterThan(means[level - 1]!);
   });
 
-  it.each(['au', 'uk'])('is deterministic per seed, Academy level and %s pack without extra draws', async pack => {
-    await preparePack(pack); selectPack(pack);
+  it.each(['au'])('is deterministic per seed, Academy level and %s pack without extra draws', async pack => {
+
     for (const level of levels) {
       const rng = makeRng(545);
       const players = generateProspects(rng, level);

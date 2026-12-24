@@ -27,7 +27,7 @@ function distribution(players: readonly Player[]) {
 function quote(player: Player) {
   const rating = overallRating(player);
   const bars = shownStats(player.position);
-  return { position: player.position, rating, age: player.age, iq: player.stats.footyIQ,
+  return { position: player.position, rating, age: player.age, iq: player.stats.hoopsIQ,
     potential: bars.reduce((sum, stat) => sum + player.ceilings[stat]!, 0) / bars.length,
     demand: salaryDemand(player), traits: player.traits, catalogueId: player.catalogueId, stars: starsForOverall(rating) };
 }

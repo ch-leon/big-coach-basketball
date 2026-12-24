@@ -24,7 +24,7 @@ function squad(first = 65, depth = 55): Player[] {
   for (const target of [first, depth]) {
     for (const position of POSITIONS) {
       const p = generatePlayerAround(rng, target, { position });
-      out.push({ ...p, id: `${position}-${target}`, injuredWeeks: 0, stats: { speed: target, strength: target, stamina: target, handling: target, kicking: target, footyIQ: target } });
+      out.push({ ...p, id: `${position}-${target}`, injuredWeeks: 0, stats: { speed: target, strength: target, stamina: target, handling: target, shooting: target, hoopsIQ: target } });
     }
   }
   return out;
@@ -34,28 +34,28 @@ function squad(first = 65, depth = 55): Player[] {
 describe('positional fit (pure)', () => {
   it('the slots are the live sim’s roles, in order', () => {
     expect([...LINEUP_SLOTS]).toEqual(ROLES.map((r) => r.name));
-    expect(POSITION_SHORT['five-eighth']).toBe('5/8');
+    expect(POSITION_SHORT['PG']).toBe('5/8');
     for (const pos of POSITIONS) {
-      if (pos !== 'five-eighth') expect(POSITION_SHORT[pos]).toMatch(/^[A-Z]{2}$/);
+      if (pos !== 'PG') expect(POSITION_SHORT[pos]).toMatch(/^[A-Z]{2}$/);
     }
   });
   it('same ×1, related ×0.92, unrelated ×0.8, and symmetric', () => {
-    expect(positionFit('prop', 'prop')).toBe(FIT.same);
-    expect(positionFit('centre', 'winger')).toBe(FIT.related);
-    expect(positionFit('halfback', 'five-eighth')).toBe(FIT.related);
-    expect(positionFit('prop', 'second-row')).toBe(FIT.related);
-    expect(positionFit('prop', 'halfback')).toBe(FIT.unrelated);
-    expect(positionFit('winger', 'hooker')).toBe(FIT.unrelated);
+    expect(positionFit('C', 'C')).toBe(FIT.same);
+    expect(positionFit('SF', 'SG')).toBe(FIT.related);
+    expect(positionFit('SG', 'PG')).toBe(FIT.related);
+    expect(positionFit('C', 'PF')).toBe(FIT.related);
+    expect(positionFit('C', 'SG')).toBe(FIT.unrelated);
+    expect(positionFit('SG', 'PG')).toBe(FIT.unrelated);
     for (const a of POSITIONS) for (const b of POSITIONS) expect(positionFit(a, b)).toBe(positionFit(b, a));
   });
   it('a man out of position is rated and plays at his fit', () => {
     const p = squad()[0]!; // a 65-ish fullback
-    expect(effectiveRating(p, 'fullback')).toBe(overallRating(p));
-    expect(effectiveRating(p, 'winger')).toBe(Math.round(overallRating(p) * FIT.related));
-    expect(effectiveRating(p, 'prop')).toBe(Math.round(overallRating(p) * FIT.unrelated));
-    const at = statsAt(p, 'prop');
-    for (const k of ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'] as const) expect(at[k]).toBe(Math.max(1, Math.round(p.stats[k] * FIT.unrelated)));
-    expect(statsAt(p, 'fullback')).toEqual(p.stats);
+    expect(effectiveRating(p, 'PG')).toBe(overallRating(p));
+    expect(effectiveRating(p, 'SG')).toBe(Math.round(overallRating(p) * FIT.related));
+    expect(effectiveRating(p, 'C')).toBe(Math.round(overallRating(p) * FIT.unrelated));
+    const at = statsAt(p, 'C');
+    for (const k of ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'] as const) expect(at[k]).toBe(Math.max(1, Math.round(p.stats[k] * FIT.unrelated)));
+    expect(statsAt(p, 'PG')).toEqual(p.stats);
   });
 });
 
@@ -82,7 +82,7 @@ describe('auto pick', () => {
     expect(l.bench[0]).toBe('lock-65');
   });
   it('a natural halfback keeps his slot ahead of a better centre moved there; the better man plays his own spot', () => {
-    const s = squad(60, 50).map((p) => (p.id === 'centre-60' ? { ...p, stats: { speed: 85, strength: 85, stamina: 85, handling: 85, kicking: 85, footyIQ: 85 } } : p));
+    const s = squad(60, 50).map((p) => (p.id === 'centre-60' ? { ...p, stats: { speed: 85, strength: 85, stamina: 85, handling: 85, shooting: 85, hoopsIQ: 85 } } : p));
     const l = autoPick(s);
     expect(l.starters[3]).toBe('centre-60');
     expect(l.starters[5]).toBe('halfback-60');
@@ -120,7 +120,7 @@ describe('resolving the lineup on the day', () => {
     expect(r.changed).toBe(false);
     expect(r.starters[5]!.id).not.toBe(awayStarter);
     const player = s.find((p) => p.id === awayStarter)!;
-    expect(r.fills).toEqual([{ slot: 5, position: 'halfback', why: 'away', out: player.name, player: r.starters[5] }]);
+    expect(r.fills).toEqual([{ slot: 5, position: 'SG', why: 'away', out: player.name, player: r.starters[5] }]);
     expect(describeFills(r.fills)).toContain(`for ${player.name}, who is away`);
     expect(r.bench).toHaveLength(BENCH.size);
     expect(r.bench.some((p) => away.has(p.id))).toBe(false);
@@ -170,7 +170,7 @@ describe('resolving the lineup on the day', () => {
     expect(r.lineup).toBe(l);
     expect(r.fills).toHaveLength(1);
     const f = r.fills[0]!;
-    expect(f).toMatchObject({ slot: 7, position: 'prop', why: 'injured', out: hurt.find((p) => p.id === 'prop-65')!.name });
+    expect(f).toMatchObject({ slot: 7, position: 'C', why: 'injured', out: hurt.find((p) => p.id === 'prop-65')!.name });
     // The bench lock rates 60 at prop, ahead of the reserve prop (55).
     const best = hurt.find((p) => p.id === 'lock-65')!;
     expect(l.bench).toContain(best.id);
@@ -186,7 +186,7 @@ describe('resolving the lineup on the day', () => {
     const gone = s.filter((p) => p.id !== 'hooker-65');
     const r = resolveLineup(l, gone);
     expect(r.changed).toBe(true);
-    expect(r.fills[0]).toMatchObject({ slot: 6, position: 'hooker', why: 'gone', out: null });
+    expect(r.fills[0]).toMatchObject({ slot: 6, position: 'PG', why: 'gone', out: null });
     expect(r.lineup.starters[6]).toBe(r.fills[0]!.player.id);
     expect(r.lineup.starters).not.toContain('hooker-65');
     expect(r.lineup.bench).not.toContain(r.fills[0]!.player.id);
@@ -363,7 +363,7 @@ describe('the sheet the sim gets', () => {
     expect(sheet.roster!.map((r) => r.id)).toEqual(l.starters);
     expect(sheet.roster!.map((r) => r.position)).toEqual([...LINEUP_SLOTS]);
     const prop = s.find((p) => p.id === 'prop-55')!;
-    expect(sheet.roster![5]!.stats).toEqual(statsAt(prop, 'halfback'));
+    expect(sheet.roster![5]!.stats).toEqual(statsAt(prop, 'SG'));
     expect(sheet.roster![5]!.stats!.handling).toBeLessThan(prop.stats.handling);
     expect(sheet.roster![0]!.stats).toEqual(s.find((p) => p.id === 'fullback-65')!.stats);
     expect(sheet.bench!.map((b) => b.id)).toEqual(l.bench);
@@ -389,17 +389,17 @@ describe('the sheet the sim gets', () => {
 });
 
 describe('a new signing (#416)', () => {
-  const SR = LINEUP_SLOTS.indexOf('second-row');
+  const SR = LINEUP_SLOTS.indexOf('PF');
   const sq = squad();
   const picked = (): Lineup => ({ ...autoPick(sq), captain: 'second-row-65', kicker: 'halfback-65' });
   const recruit = (position: Position, rating: number, id = `new-${position}`): Player =>
-    ({ ...sq.find((p) => p.position === position)!, id, injuredWeeks: 0, stats: { speed: rating, strength: rating, stamina: rating, handling: rating, kicking: rating, footyIQ: rating } });
+    ({ ...sq.find((p) => p.position === position)!, id, injuredWeeks: 0, stats: { speed: rating, strength: rating, stamina: rating, handling: rating, shooting: rating, hoopsIQ: rating } });
 
   it('a man who out-rates the starter in his own slot goes straight in; the starter goes to the bench', () => {
     const l = picked();
     expect(l.starters[SR]).toBe('second-row-65');
     expect(l.bench).toHaveLength(BENCH.size);
-    const signed = recruit('second-row', 70);
+    const signed = recruit('PF', 70);
     const r = placeSigning(l, [...sq, signed], signed);
     expect(r).toMatchObject({ where: 'nine', slot: SR, displaced: 'second-row-65' });
     expect(r.lineup.starters[SR]).toBe(signed.id);
@@ -422,41 +422,41 @@ describe('a new signing (#416)', () => {
 
   it('with a free seat the starter he replaces takes it', () => {
     const l = { ...picked(), bench: picked().bench.slice(0, 2) };
-    const signed = recruit('second-row', 70);
+    const signed = recruit('PF', 70);
     const r = placeSigning(l, [...sq, signed], signed);
     expect(r.lineup.bench).toEqual([...l.bench, 'second-row-65']);
   });
 
   it('of two slots for his position he takes the weaker starter\'s; an open slot is his', () => {
     const l = picked();
-    const wingers = LINEUP_SLOTS.flatMap((pos, i) => (pos === 'winger' ? [i] : []));
+    const wingers = LINEUP_SLOTS.flatMap((pos, i) => (pos === 'SG' ? [i] : []));
     const weak = { ...l, starters: l.starters.map((id, i) => (i === wingers[1] ? 'winger-55' : id)), bench: l.bench.filter((id) => id !== 'winger-55') };
-    const signed = recruit('winger', 62);
+    const signed = recruit('SG', 62);
     expect(placeSigning(weak, [...sq, signed], signed)).toMatchObject({ where: 'nine', slot: wingers[1], displaced: 'winger-55' });
     const open = { ...l, starters: l.starters.map((id, i) => (i === SR ? null : id)) };
-    const r = placeSigning(open, [...sq, recruit('second-row', 50)], recruit('second-row', 50));
+    const r = placeSigning(open, [...sq, recruit('PF', 50)], recruit('PF', 50));
     expect(r.where).toBe('nine');
     expect(r.displaced).toBeUndefined();
     expect(r.lineup.bench).toEqual(open.bench);
   });
 
   it('a lock (no lock slot in the nine) is tried where he fits best', () => {
-    const signed = recruit('lock', 75);
+    const signed = recruit('PF', 75);
     const r = placeSigning(picked(), [...sq, signed], signed);
     expect(r.where).toBe('nine');
-    expect(positionFit('lock', LINEUP_SLOTS[r.slot!]!)).toBe(FIT.related);
+    expect(positionFit('PF', LINEUP_SLOTS[r.slot!]!)).toBe(FIT.related);
   });
 
   it('no better than the starter: the bench, taking the weakest seat only when he out-rates its man', () => {
     const l = picked();
-    const handy = recruit('second-row', 62);
+    const handy = recruit('PF', 62);
     const r = placeSigning(l, [...sq, handy], handy);
     expect(r.where).toBe('bench');
     expect(r.lineup.starters).toEqual(l.starters);
     expect(r.lineup.bench).toContain(handy.id);
     expect(signingNote(r)).toBe('starts on the bench');
     const free = { ...l, bench: l.bench.slice(0, 3) };
-    const poor = recruit('second-row', 40);
+    const poor = recruit('PF', 40);
     expect(placeSigning(free, [...sq, poor], poor).lineup.bench).toEqual([...free.bench, poor.id]);
     const out = placeSigning(l, [...sq, poor], poor);
     expect(out.where).toBe('out');
@@ -466,7 +466,7 @@ describe('a new signing (#416)', () => {
 
   it('an injured signing, or one already picked, changes nothing', () => {
     const l = picked();
-    const hurt = { ...recruit('second-row', 80), injuredWeeks: 3 };
+    const hurt = { ...recruit('PF', 80), injuredWeeks: 3 };
     expect(placeSigning(l, [...sq, hurt], hurt)).toEqual({ lineup: l, where: 'out' });
     expect(placeSigning(l, sq, sq.find((p) => p.id === 'second-row-65')!).lineup).toBe(l);
   });

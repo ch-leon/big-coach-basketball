@@ -99,7 +99,7 @@ describe('small feedback', () => {
 });
 
 describe('the Undo toast (#370)', () => {
-  const undo = { text: 'Training Paddock built!', kind: 'success' as const, ms: UNDO_MS, action: { label: 'Undo', run: () => {} } };
+  const undo = { text: 'Outdoor Court built!', kind: 'success' as const, ms: UNDO_MS, action: { label: 'Undo', run: () => {} } };
   const plain = { text: 'Signed Jo', kind: 'success' as const };
 
   it('is an action toast; a plain one is not', () => {

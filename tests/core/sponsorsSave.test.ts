@@ -141,35 +141,35 @@ function withSponsors(s: GameState, patch: Partial<SponsorsState> | Loose): Loos
 describe('save validation', () => {
   it('accepts the empty record and a full one', async () => {
     const s = await career();
-    expect(validateInput(clone(s) as unknown as Loose, SAVE_VERSION)).toBeNull();
+    expect(validateInput(clone(s) as unknown as Loose)).toBeNull();
     const full = withSponsors(s, {
-      signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'shedsFm', 'crackinBacks', 'studsAndDuds'],
+      signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'shedsFm', 'crackinBacks', 'dunksAndDuds'],
       steps: { boltsAndAll: 4, bigRegs: 5 },
       lastSitDown: { season: 1, elapsedIntervals: 3 },
       quests: { winDerby: 1, outreachDays: 3, physioCentre: 1 },
       lunched: ['bigRegs', 'crackinBacks'],
     });
-    expect(validateInput(full, SAVE_VERSION)).toBeNull();
+    expect(validateInput(full)).toBeNull();
   });
 
   it('accepts more signed sponsors than sign spaces, because a board can be removed', async () => {
     const s = await career();
-    const all = ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'shedsFm', 'crackinBacks', 'studsAndDuds', 'boltsAndAll', 'bigRegs'];
-    expect(validateInput(withSponsors(s, { signed: all }), SAVE_VERSION)).toBeNull();
-    expect(validateInput({ ...withSponsors(s, { signed: all }), facilities: [] }, SAVE_VERSION)).toBeNull();
+    const all = ['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'shedsFm', 'crackinBacks', 'dunksAndDuds', 'boltsAndAll', 'bigRegs'];
+    expect(validateInput(withSponsors(s, { signed: all }))).toBeNull();
+    expect(validateInput({ ...withSponsors(s, { signed: all }), facilities: [] })).toBeNull();
   });
 
   it('accepts a sit-down in this slot or an earlier one', async () => {
     const s = await career();
     const now = s.competitions!.calendar!.elapsedIntervals;
     for (const elapsedIntervals of [0, now - 1, now])
-      expect(validateInput(withSponsors(s, { lastSitDown: { season: 1, elapsedIntervals } }), SAVE_VERSION)).toBeNull();
+      expect(validateInput(withSponsors(s, { lastSitDown: { season: 1, elapsedIntervals } }))).toBeNull();
   });
 
   it('needs the part at v58', async () => {
     const s = await career();
     const { sponsors: _s, ...noSponsors } = s.clubLoop;
-    expect(validateInput({ ...s, clubLoop: noSponsors }, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput({ ...s, clubLoop: noSponsors })).toBe('Invalid save data: club loop.');
   });
 
   type Case = [string, (s: GameState) => Loose, string];
@@ -209,7 +209,7 @@ describe('save validation', () => {
 
   it.each(cases)('refuses %s', async (_name, make, label) => {
     const s = await career();
-    expect(validateInput(make(s), SAVE_VERSION)).toBe(`Invalid save data: ${label}.`);
+    expect(validateInput(make(s))).toBe(`Invalid save data: ${label}.`);
   });
 
   it('refuses each bad shape on load and on import, and leaves the career in the slot untouched', async () => {

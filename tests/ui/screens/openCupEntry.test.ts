@@ -17,7 +17,7 @@ import { stubDocument, StubNode } from '../stubDom';
 let bytes: Map<string, string>;
 let storageFails: boolean;
 function fixtureBytes(name: string): string {
-  return readFileSync(new URL(`../../fixtures/saves/league-career/v32-${name}.json`, import.meta.url), 'utf8');
+  return readFileSync(new URL(`../../fixtures/saves/league-career/${name}.json`, import.meta.url), 'utf8');
 }
 
 function installRaw(input: string, slot = 1): void {
