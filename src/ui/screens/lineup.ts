@@ -82,6 +82,8 @@ const LINEUP_CSS = `
 .nrl-pcard[data-dim] { opacity: 0.5; }
 .nrl-lineup .nrl-pcard-body > .nrl-pill { align-self: start; min-height: 0; padding: 1px 3px; font: 600 .625rem/1.2 var(--nrl-f-label); }
 .nrl-lineup .nrl-pcard-body > .nrl-pill .nrl-pill-dot { display: none; }
+/* Across the foot of his portrait: a court tile has no spare row. */
+.nrl-lineup .nrl-pcard-body > .nrl-legs { position: absolute; left: 1px; bottom: 2px; padding: 1px 2px; background: var(--nrl-navy); }
 .nrl-pcard[data-out], .nrl-pcard[data-banned] { opacity: 0.7; }
 /* Keep lineup badges in the card body, clear of the portrait and within the same button. */
 .nrl-lineup .nrl-lineup-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
@@ -482,6 +484,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const legs = startingLegs(getState(), p);
     if (legs < 100 && !injured && !banned && !away) {
       const pill = statusPill(`Legs ${legs}%`, 'neg');
+      pill.classList.add('nrl-legs');
       pill.title = 'He played most of the last match. A Physio Centre freshens him up';
       body.append(pill);
     }

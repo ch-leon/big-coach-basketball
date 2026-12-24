@@ -97,7 +97,7 @@ it.each(['easy', 'normal', 'hard'] as const)('walks both ladders together on %s 
     expect(isFacilityOpen(state, 'videoRoom')).toBe(state.week >= 2);
     expect(isFacilityOpen(state, 'coachsOffice')).toBe(state.week >= 3);
     expect(isFacilityOpen(state, 'scoutOffice')).toBe(state.week >= 5);
-    expect(isFacilityOpen(state, 'teamGym')).toBe(state.week >= 8);
+    expect(isFacilityOpen(state, 'teamGym')).toBe(state.week >= 3);
     expect(isFacilityOpen(state, 'grandstand')).toBe(state.week >= 24);
     expect(isScreenOpen(state, 'finance')).toBe(state.week >= 3);
     expect(isScreenOpen(state, 'staff')).toBe(state.week >= 4);

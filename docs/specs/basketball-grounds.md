@@ -54,6 +54,25 @@ development-first coach won 2.4 fewer games over five seasons than a balanced on
 **Every Build card says one thing in plain words**, for example "Level 2: the scout report shows how
 they play". If a level has nothing to say, it should not be for sale.
 
+**As built** ([#88](https://github.com/ch-leon/big-coach-basketball/issues/88)). `src/systems/facilityLevels.ts`
+holds the sentence for each level, and a test fails if a level has none or repeats another's. Three rows wait
+for their own features: live calls, imports and growing juniors. The 3x3 is
+[#109](https://github.com/ch-leon/big-coach-basketball/issues/109).
+
+- **Drills** take 3, 4 or 5 players by the building's level, and 2 in the Tin Shed, which has no level to buy.
+- **The Shooting Cage** keeps the saved id `teamGym`. It opens after the first home game, with the Coach's
+  Office, where it was round 8: Shooting could be trained from there before the drill moved.
+- **Legs** (`src/systems/legs.ts`): a player who plays 80% of a match or more starts his next one, within a
+  week, at 91 instead of 100. The Physio Centre gives back 3, 6 or 9. Over 120 matches each, 51% of
+  starters pass 80% on a tight rotation, 26% on standard and 2% on deep. A whole five at 91 won 44.9% of 2,000
+  even matches, against 47.6% fresh (standard error 1.1 each), so it nudges a result and does not decide it.
+  It applies to your club only; rival sides always start fresh.
+- **The scout report** shows heights and areas with no Film Room. Two lines were measured over 5,600 matches
+  and left out, because neither predicted enough to act on: a deeper bench was worth 0.23 points of margin
+  (standard error 0.14), and being ahead in Shooting 0.54 (0.40).
+- **Sponsors' signs** go up at home games in the order they signed: five along the far sideline, then the far
+  baseline. The Tin Shed and School Gym have no other hoardings.
+
 ## 3. Layout
 
 - The home court sits where the grandstand and pitch were, about twice the size of any other building.

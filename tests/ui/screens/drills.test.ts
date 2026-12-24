@@ -364,8 +364,8 @@ describe('Build and the facility card in the club loop', () => {
   it('a training building shows its production and drills, not an XP bonus', () => {
     install({ electrolytes: 0, smarts: 0 });
     const def = FACILITY_CATALOG.trainingPaddock;
-    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 5 Protein a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
-    expect(facilityBlurb(FACILITY_CATALOG.physioCentre, { level: 1, reputation: 30, loop: true })).toMatch(/^Unlocks Ice baths \(injuries\)\. Injured players recover/);
+    expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 5 Protein a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling). Drills here take up to 4 players');
+    expect(facilityBlurb(FACILITY_CATALOG.physioCentre, { level: 1, reputation: 30, loop: true })).toMatch(/^Unlocks Ice baths \(injuries\)\. Players start with 3 more legs the week after a big game/);
     // Snags since Stage 2 (#987): the Canteen says what it makes and the outreach day it opens.
     expect(facilityBlurb(FACILITY_CATALOG.canteen, { level: 1, reputation: 30, loop: true })).toMatch(/^Makes 4 Snags a week\. Opens Sausage Sizzle Open Day/);
     expect(facilityBlurb(def, { level: 1, reputation: 30 })).toMatch(/^\+10% XP/);

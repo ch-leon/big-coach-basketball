@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, setState, type Fixture } from '../../src/core/state';
 import { STADIUM_SITE } from '../../src/data/grounds';
+import { textWidth } from '../../src/art/match/font';
+import { COURTSIDE_SIGNS, SPONSOR_IDS } from '../../src/data/sponsors';
 import { homeGate } from '../../src/systems/economy';
 import { matchVenue, rivalCourtLevel } from '../../src/systems/homeCourt';
 
@@ -28,6 +30,24 @@ describe('matchVenue', () => {
     expect(few.fill).toBeCloseTo(gate.attendance / gate.capacity, 5);
     setState({ reputation: 90 });
     expect(matchVenue(getState(), home()).fill).toBeGreaterThan(few.fill);
+  });
+
+  it('your sponsors\' signs are up at home, as many as the board has room for, and never away', () => {
+    const sign = (level: 0 | 1 | 3): void => {
+      setState({ facilities: level ? [{ id: 'b', defId: 'sponsorBoard', level, x: 0, y: 0 }] : [],
+        clubLoop: { ...getState().clubLoop, sponsors: { ...getState().clubLoop.sponsors, signed: ['shedsFm', 'dazzasUtes', 'bigRegs', 'boltsAndAll'] } } });
+    };
+    sign(3);
+    expect(matchVenue(getState(), home()).signs).toEqual(['SHEDS FM', "DAZZA'S UTES", "BIG REG'S", 'BOLTS N ALL']);
+    expect(matchVenue(getState(), { round: 4, homeId: 'rival-scorpions', awayId: getState().clubId })).not.toHaveProperty('signs');
+    sign(1);
+    expect(matchVenue(getState(), home()).signs).toHaveLength(3);
+    sign(0);
+    expect(matchVenue(getState(), home())).not.toHaveProperty('signs');
+  });
+
+  it('every sponsor has a sign that fits a panel', () => {
+    for (const id of SPONSOR_IDS) expect(textWidth(COURTSIDE_SIGNS[id]), id).toBeLessThanOrEqual(76);
   });
 
   it('only looks: asking for the court changes nothing in the game', () => {

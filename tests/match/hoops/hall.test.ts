@@ -21,6 +21,17 @@ describe('the four home courts', () => {
     expect(HOUSE.level).toBe(3);
   });
 
+  it('put up the signs that are paid for, however few or many, off the floor', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => `SIGN ${i + 1}`);
+    for (const level of LEVELS) for (const signs of [eight.slice(0, 1), eight]) {
+      const { map, buf } = paintArena({ level, fill: 0.5, signs });
+      expect(map).toEqual(arenaMap());
+      expect(same(buf.data, arts[level]!.buf.data)).toBe(false);
+      const mid = courtToWorld(HOOPS.court.length / 2, 3);
+      expect(buf.get(Math.floor(mid.x - map.x), Math.floor(mid.y - map.y))).toEqual(arts[level]!.buf.get(Math.floor(mid.x - map.x), Math.floor(mid.y - map.y)));
+    }
+  });
+
   it('keep the same court: a floor under every corner of it and the lines where they were', () => {
     const { length, width } = HOOPS.court;
     for (const { map, buf } of arts) {

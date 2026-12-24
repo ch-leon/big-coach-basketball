@@ -24,9 +24,9 @@ describe('facility unlock ladder (#481)', () => {
       // Away defeats until the first home game at round 3; no early reputation shortcut.
       setState({ week, league: { ...getState().league, fixtures: week > 3 ? [played('player', 'rival')] : [] } });
       if (week === 2) expected.push('videoRoom', 'physioCentre');
-      if (week === 4) expected.push('coachsOffice');
+      if (week === 4) expected.push('coachsOffice', 'teamGym');
       if (week === 5) expected.push('scoutOffice', 'medicalBay');
-      if (week === 8) expected.push('teamGym', 'academy');
+      if (week === 8) expected.push('academy');
       if (week === SEASON_ROUNDS) expected.push('grandstand');
       const due = unlocksDue(getState());
       setState({ unlocks: { facilities: [...getState().unlocks!.facilities, ...due] } });
@@ -37,7 +37,7 @@ describe('facility unlock ladder (#481)', () => {
   it('opens Video and Physio on a first win before round 2, at home or away', () => {
     for (const f of [played('player', 'rival', 2, 0), played('rival', 'player', 0, 2)]) {
       setState({ league: { ...getState().league, fixtures: [f] } });
-      expect(unlocksDue(getState())).toEqual(f.homeId === 'player' ? ['videoRoom', 'physioCentre', 'coachsOffice'] : ['videoRoom', 'physioCentre']);
+      expect(unlocksDue(getState())).toEqual(f.homeId === 'player' ? ['videoRoom', 'physioCentre', 'coachsOffice', 'teamGym'] : ['videoRoom', 'physioCentre']);
     }
   });
 
@@ -47,7 +47,7 @@ describe('facility unlock ladder (#481)', () => {
       expect(unlocksDue(getState())).toEqual([]);
     }
     setState({ league: { ...getState().league, fixtures: [played('player', 'rival')] } });
-    expect(unlocksDue(getState())).toEqual(['coachsOffice']);
+    expect(unlocksDue(getState())).toEqual(['coachsOffice', 'teamGym']);
   });
 
   it('opens the Grandstand at reputation 40 before the last round, or the last round', () => {

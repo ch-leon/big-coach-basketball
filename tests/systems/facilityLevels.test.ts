@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { levelLine, nextLevelLine } from '../../src/systems/facilityLevels';
+import { competitions, progress } from '../data/leagueCareerFixtures';
 import { buildCardOffer } from '../../src/ui/screens/build';
 
 const IDS = Object.keys(FACILITY_CATALOG) as FacilityDefId[];
@@ -26,7 +27,10 @@ describe('what each level changes', () => {
 });
 
 describe('the Build cards', () => {
-  beforeEach(() => { createNewGame('Cards', 88); });
+  beforeEach(() => {
+    const s = createNewGame('Cards', 88);
+    s.competitions = { ...competitions(1, false), leagueCareer: { ...progress(), phase: 'active' } };
+  });
   it.each(IDS)('%s says what the next level changes', (id) => {
     for (const level of [0, 1, 2] as const) {
       const s = { ...getState(), facilities: level ? [{ id: 'f', defId: id, level, x: 0, y: 0 }] : [] };

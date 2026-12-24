@@ -101,7 +101,7 @@ export interface GuidePage {
 const LOCAL = AU_CAREER_PROFILE.divisions.find((d) => d.id === AU_CAREER_PROFILE.startingDivisionId)!;
 
 /** What the Physio Centre, Medical Bay, Academy and Scout Office do besides training: the club loop's lines keep these (#965). */
-const PHYSIO_LINE = `injuries heal a week faster. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`;
+const PHYSIO_LINE = `injuries heal a week faster. A player who plays most of a match starts the next one with heavy legs, and the Physio Centre gives back 3, 6 or 9 of the 9 by its level. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`;
 const ACADEMY_LINE = `more and better juniors each pre-season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`;
 
 export const CLUB_PAGES: readonly GuidePage[] = [
@@ -487,6 +487,7 @@ function clubLoopBuildingBullets(bullets: readonly string[]): string[] {
   const [, , , canteen, , grandstand] = bullets;
   return [
     coachsOfficeBullet(true),
+    `Film Room (${price('videoRoom')}): a better scout report before the tip. Level 1 names their main scorer, level 2 how they play, level 3 what they do when behind.`,
     `Physio Centre (${price('physioCentre')}): ${PHYSIO_LINE}`,
     canteen!,
     `Academy (${price('academy')}): ${ACADEMY_LINE}`,

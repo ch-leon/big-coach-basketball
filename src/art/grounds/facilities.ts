@@ -676,17 +676,17 @@ function teamGym(lot: Lot): void {
     windowV(l, b.v1, 68, 80, 8, 17, METAL.light);
     gableU(l, b, 14, 0xbac2cb, clad, roofRibs, 2);
     // Sign board over the roller door with a ball.
-    signV(l, b.v1, 38, 26, 22, 12, WHITE, ICON.ball, iconPal(0x95472e));
-    decalU(l, ICON.ball, iconPal(CLUB.gold), b.u1, 36, b.h + 8);
+    signV(l, b.v1, 38, 26, 22, 12, WHITE, ICON.ball, iconPal(0xe07a24, 0x5a2a14));
+    decalU(l, ICON.ball, iconPal(0xf5953f, 0x5a2a14), b.u1, 36, b.h + 8);
   });
-  // Tyre-flip tyres out front.
-  for (const [u, v] of [[20, 80], [U - 26, 80]] as const) {
-    lot.layer((l) => {
-      l.box(u - 4, v - 4, u + 4, v + 4, 0, 3, { top: 0x2b2b30, left: 0x3a3a40, right: 0x222226 }, {
-        top: (uu, vv) => (Math.abs(uu - u) < 2 && Math.abs(vv - v) < 2 ? 0x18181b : 0x2b2b30),
-      });
-    });
-  }
+  // A hoop out front, and a rack of balls by the door.
+  lot.layer((l) => yardHoop(l, 44, 78, 22));
+  lot.layer((l) => {
+    l.box(U - 36, 77, U - 16, 82, 0, 2, { top: METAL.mid, left: METAL.dark, right: METAL.dark });
+    for (const u of [U - 36, U - 17]) pole(l, u, 81, 0, 9, METAL.dark);
+    for (const z of [2, 6]) for (let u = U - 34; u < U - 18; u += 4)
+      l.box(u, 78, u + 3, 81, z, z + 3, { top: 0xf5953f, left: 0xe07a24, right: 0xb85a17 });
+  });
 }
 
 const RECIPES: Record<FacilityDefId, (lot: Lot, level: FacilityLevel) => void> = {

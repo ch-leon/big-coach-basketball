@@ -32,7 +32,7 @@ describe('placementBarModel (#395)', () => {
   it('says why a spot is refused', () => {
     const why = (v: PlacementAim['v'], extra: Partial<PlacementAim> = {}, cash = 50_000) =>
       placementBarModel(build, aim(v, extra), cash);
-    expect(why({ ok: false, reason: 'overlap' }, { blocker: 'teamGym' })).toMatchObject({ disabled: true, why: 'Overlaps the Team Gym' });
+    expect(why({ ok: false, reason: 'overlap' }, { blocker: 'teamGym' })).toMatchObject({ disabled: true, why: 'Overlaps the Shooting Cage' });
     expect(why({ ok: false, reason: 'overlap' }).why).toBe('Something is built there');
     expect(why({ ok: false, reason: 'path' }).why).toBe('Keep the entrance path clear');
     expect(why({ ok: false, reason: 'out-of-bounds' }).why).toBe("It won't fit there");

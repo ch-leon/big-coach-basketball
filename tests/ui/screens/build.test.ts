@@ -24,7 +24,7 @@ describe('Build cards', () => {
       artTag: 'One only', level: { current: 0 }, picture: { slot: 'facility:trainingPaddock', version: '1' },
       price: { kind: 'cash', amount: 7_200, was: 8_000 },
       facts: [[{ kind: 'currency', amount: 4, currency: 'electrolytes', suffix: ' a week' }]],
-      hint: 'Opens Chase the Ute and Hot Potato.',
+      hint: 'Opens Chase the Ute and Hot Potato. Level 1: Drills here take up to 3 players.',
     });
     expect(placementBarModel({ kind: 'build', defId: 'trainingPaddock' }, null, s.money, s).action).toBe('Build here · $7,200');
     const owned = buildCardOffer(board, s);
@@ -89,7 +89,7 @@ describe('closed facility tiles (#481)', () => {
   it('gives the opening reason before the money reason', () => {
     const s = createNewGame('Test', 481);
     s.money = 0;
-    expect(buildBlocker(FACILITY_CATALOG.teamGym, s)).toBe('Opens at round 8');
+    expect(buildBlocker(FACILITY_CATALOG.teamGym, s)).toBe('Opens after your first home game');
     expect(buildBlocker(FACILITY_CATALOG.trainingPaddock, s)).toMatch(/^Need \$/);
     s.unlocks = undefined;
     expect(buildBlocker(FACILITY_CATALOG.teamGym, s)).toMatch(/^Need \$/);
