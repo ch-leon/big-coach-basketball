@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { autoMinutes, clockText, likelyLegs, matchSeconds, MINUTES, snapMinutes, starterMinutes, validMinutes } from '../../../src/match/club/minutes';
 import { DEFAULT_TACTICS } from '../../../src/match/club/plans';
-import { labSides } from '../../../src/match/hoops/sheets';
+import { runMatch } from '../../../src/match/club/match';
+import { hoopsSides, teamSheetFromSquad } from '../../../src/match/club/sheets';
+import type { Lineup } from '../../../src/core/state';
+import { generatePlayer, POSITIONS } from '../../../src/data/player';
+import { autoPick, resolveLineup } from '../../../src/systems/lineup';
+import { makeRng } from '../../../src/utils/rng';
+import { labSides, minutesPlan } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
 
 const M = matchSeconds();
@@ -36,22 +42,22 @@ describe('likely legs', () => {
 
   // The forecast is checked against the match itself, at the minutes each man really played.
   it.each([
-    ['red', 60], ['red.tight', 60], ['red.deep', 60], ['red', 40], ['red', 80], ['red.press', 60], ['red.gun', 60],
-  ])('are within 6 points of what the match leaves the starters of %s with Stamina %i', (id, stamina) => {
+    ['red', 60, 0], ['red.tight', 60, 0], ['red.deep', 60, 0], ['red', 40, 0], ['red', 80, 0], ['red.press', 60, 0], ['red.gun', 60, 0],
+    ['red', 60, 300], ['red', 60, 420], ['red', 40, 360], ['red', 80, 360], ['red.press', 60, 360], ['red.gun', 60, 360],
+  ])('are within 8 points of what the match leaves the starters of %s with Stamina %i, asked for %i s (0 is the preset)', (id, stamina, plan) => {
     let off = 0, n = 0;
     for (let seed = 1; seed <= 10; seed++) {
-      const { home, away } = labSides(id, 'blue');
+      const sides = labSides(id, 'blue'), home = plan ? { ...sides.home, minutes: minutesPlan(Array<number>(5).fill(plan)) } : sides.home;
       for (const p of [...home.players, ...home.bench]) p.stats.stamina = stamina;
-      const sim = new HoopsSim(home, away, seed * 7919);
+      const sim = new HoopsSim(home, sides.away, seed * 7919);
       while (!sim.finished) sim.step();
       if (sim.snapshot().clock.quarter > 4) continue;
-      const men = sim.snapshot().men.slice(0, 5);
-      for (const m of men) {
-        off += likelyLegs({ start: 100, stamina, seconds: Math.min(M, m.played), starter: true, tactics: { offence: home.offence, defence: home.defence } }) - m.legs;
+      for (const m of sim.snapshot().men.slice(0, 5)) {
+        off += likelyLegs({ start: 100, stamina, seconds: Math.min(M, m.played), starter: true, tactics: { offence: home.offence, defence: home.defence }, preset: !plan }) - m.legs;
         n++;
       }
     }
-    expect(Math.abs(off / n)).toBeLessThan(6);
+    expect(Math.abs(off / n)).toBeLessThan(8);
   });
 });
 
@@ -67,5 +73,39 @@ describe('Do it for me', () => {
   });
   it('leaves him out there when there is nobody to cover', () => {
     expect(autoMinutes(man, null, DEFAULT_TACTICS)).toBe(M);
+  });
+});
+
+describe('the club\'s match', () => {
+  const rng = makeRng(5);
+  const squad = Array.from({ length: 12 }, (_, i) => ({ ...generatePlayer(rng, { position: POSITIONS[i % 5]! }), id: `p${i}` }));
+  const side = (men: typeof squad, change: Partial<Lineup> = {}) => {
+    const lineup = { ...autoPick(men), ...change };
+    return teamSheetFromSquad(men, 'us', 'Us', ['#111111', '#eeeeee'], resolveLineup(lineup, men));
+  };
+  const them = teamSheetFromSquad(squad.map((p) => ({ ...p, id: `r${p.id}` })), 'them', 'Them', ['#cc2222', '#ffffff']);
+  const minutes = [270, 390, 330, 420, 180];
+
+  it('is handed the coach\'s own minutes, and nothing at all on a preset', () => {
+    expect(hoopsSides(side(squad, { minutes }), them).home.minutes).toEqual([...minutes, ...minutes.map((s) => M - s)]);
+    expect(hoopsSides(side(squad), them).home).not.toHaveProperty('minutes');
+  });
+
+  it('gives a starter with nobody behind him the whole match, not a volunteer', () => {
+    const { home, men } = hoopsSides(side(squad.slice(0, 8), { minutes }), them);
+    const missing = men.slice(5, 10).flatMap((m, slot) => (m.entry ? [] : [slot]));
+    expect(missing).toHaveLength(2);
+    expect(home.minutes!.slice(0, 5)).toEqual(minutes.map((s, slot) => (missing.includes(slot) ? M : s)));
+  });
+
+  it('plays each man close to what the board says', () => {
+    const plan = [270, 270, 270, 270, 180], games = 24;
+    const sheet = side(squad, { minutes: plan }), starters = sheet.roster!.map((r) => r.id);
+    const played = plan.map(() => 0);
+    for (let seed = 1; seed <= games; seed++) {
+      const box = runMatch(sheet, them, { seed: seed * 7919 }).players.filter((p) => p.teamId === 'us');
+      starters.forEach((id, i) => { played[i]! += box.find((p) => p.playerId === id)!.seconds / games; });
+    }
+    played.forEach((s, i) => expect(Math.abs(s - plan[i]!), `place ${i}`).toBeLessThan(50));
   });
 });

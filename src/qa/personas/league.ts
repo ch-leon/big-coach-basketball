@@ -312,7 +312,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         if (week.sitDownRefused) result.problems.push(`${stage}: sit-down refused (${week.sitDownRefused})`);
         missionPolicy?.weekly();
         const next = leagueSeasonView(getState())?.next;
-        if (next?.slot === before.week) manager.prepareMatch();
+        if (next?.slot === before.week) { manager.prepareMatch(); promises?.beforeMatch(); }
         const spent = manager.takeSpending();
         spent.cashBefore = before.money;
         spending.push(spent);

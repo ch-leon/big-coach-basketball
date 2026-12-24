@@ -4,6 +4,7 @@ import { getState, setState, type GameState, type Player } from '../../core/stat
 import { PROMISES, promiseState, recentShare, type Role } from '../../data/promises';
 import type { Rotation } from '../../match/club/plans';
 import { autoPick, setRotation } from '../../systems/lineup';
+import { doItForMe } from '../../ui/screens/minutes';
 
 /** The role his place in the squad's best ten earns him. */
 export function sensibleRole(s: Pick<GameState, 'squad'>, p: Player): Role {
@@ -20,7 +21,10 @@ interface RoleTally {
 }
 export type PromiseSeason = Record<'starter' | 'rotation', RoleTally> & { /** Mean morale of the promised men at the end. */ morale: number };
 
-export function createPromiseWatch(rotation: Rotation) {
+/** How the coach shares the minutes: a preset, or "Do it for me" on the board before every match. */
+export type PromisePlan = Rotation | 'board';
+
+export function createPromiseWatch(plan: PromisePlan) {
   const fresh = (): RoleTally => ({ judged: 0, kept: 0, shares: [] });
   let tally = { starter: fresh(), rotation: fresh() };
   return {
@@ -29,9 +33,13 @@ export function createPromiseWatch(rotation: Rotation) {
       tally = { starter: fresh(), rotation: fresh() };
       const s = getState();
       setState({
-        lineup: setRotation(s.lineup, rotation),
+        ...(plan === 'board' ? {} : { lineup: setRotation(s.lineup, plan) }),
         squad: s.squad.map((p) => (p.deal && !p.deal.promise ? { ...p, deal: { ...p.deal, promise: sensibleRole(s, p) } } : p)),
       });
+    },
+    /** With the side picked for the day. */
+    beforeMatch(): void {
+      if (plan === 'board') setState({ lineup: doItForMe(getState()) });
     },
     afterRound(): void {
       for (const p of getState().squad) {

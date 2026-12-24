@@ -1,17 +1,18 @@
-// npm run qa:promises -- [--careers 3] [--seasons 1] [--rotation standard] [--coach newcomer] [--out <directory>]
+// npm run qa:promises -- [--careers 3] [--seasons 1] [--rotation standard|tight|deep|board] [--coach newcomer] [--out <directory>]
 // How often an ordinary club keeps its promised minutes (docs/specs/basketball-club-features.md §3).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isRotation, ROTATIONS } from '../src/match/club/plans';
 import { PERSONAS } from '../src/qa/personas';
+import type { PromisePlan } from '../src/qa/personas/promises';
 import { runLeaguePersona } from '../src/qa/personas/league';
 
 const { values } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
   options: { careers: { type: 'string', default: '3' }, seasons: { type: 'string', default: '1' }, rotation: { type: 'string' }, coach: { type: 'string' }, out: { type: 'string' } },
 });
-const rotations = isRotation(values.rotation) ? [values.rotation] : ROTATIONS;
+const rotations: PromisePlan[] = values.rotation === 'board' ? ['board'] : isRotation(values.rotation) ? [values.rotation] : [...ROTATIONS, 'board'];
 const pct = (n: number, of: number): string => (of ? `${Math.round(100 * n / of)}%` : '-');
 const at = (sorted: readonly number[], q: number): string => (sorted.length ? `${sorted[Math.floor((sorted.length - 1) * q)]}%` : '-');
 

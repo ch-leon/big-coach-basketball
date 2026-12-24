@@ -3,9 +3,10 @@
 // made. The roles, their numbers and the judging are data/promises.ts. Pure, no dice.
 import type { GameState, Lineup, Player } from '../core/state';
 import type { MatchResult } from '../sim/events';
+import { overallRating } from '../data/player';
 import { PROMISES, promiseState, type Role } from '../data/promises';
 import { HOOPS } from '../match/hoops/knobs';
-import { matchSeconds, MINUTES, starterMinutes } from '../match/club/minutes';
+import { matchSeconds, MINUTES, minutesToday, starterMinutes } from '../match/club/minutes';
 import { coverSeats, isSelectable, type Resolved } from './lineup';
 
 /**
@@ -30,8 +31,8 @@ export function afterMatchMinutes(squad: readonly Player[], sim: Pick<MatchResul
 
 /** The share of the match, %, the plan gives each man in the side. Anyone else is given none. */
 export function plannedShares(lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>): Map<string, number> {
-  const minutes = starterMinutes(lineup), whole = matchSeconds();
   const seats = coverSeats(today.bench, lineup.backups);
+  const minutes = minutesToday(lineup, seats), whole = matchSeconds();
   const out = new Map<string, number>();
   today.starters.forEach((p, i) => { if (p) out.set(p.id, Math.round(minutes[i]! / whole * 100)); });
   seats.forEach((p, i) => { if (p) out.set(p.id, Math.round((whole - minutes[i]!) / whole * 100)); });
@@ -46,6 +47,21 @@ export function plannedBreaks(squad: readonly Player[], shares: ReadonlyMap<stri
     const promise = promiseState(player), planned = shares.get(player.id) ?? 0;
     return promise && isSelectable(player, away) && planned < promise.promised ? [{ player, promised: promise.promised, planned }] : [];
   }).sort((a, b) => (b.promised - b.planned) - (a.promised - a.planned));
+}
+
+/**
+ * The bench with promised men who missed the side given the seats of men promised nothing, the weakest
+ * first. The starters stay as they are.
+ */
+export function benchWithPromised(squad: readonly Player[], lineup: Pick<Lineup, 'starters' | 'bench'>, away?: ReadonlySet<string>): string[] {
+  const byId = new Map(squad.map((p) => [p.id, p]));
+  const owed = (p: Player | undefined): number => (p && promiseState(p)?.promised) || 0;
+  const rating = (p: Player | undefined): number => (p ? overallRating(p) : 0);
+  const out = squad.filter((p) => owed(p) > 0 && isSelectable(p, away) && !lineup.starters.includes(p.id) && !lineup.bench.includes(p.id))
+    .sort((a, b) => owed(b) - owed(a) || rating(b) - rating(a));
+  const spare = lineup.bench.filter((id) => !owed(byId.get(id))).sort((a, b) => rating(byId.get(a)) - rating(byId.get(b)));
+  const swaps = new Map(spare.slice(0, out.length).map((id, i) => [id, out[i]!.id]));
+  return lineup.bench.map((id) => swaps.get(id) ?? id);
 }
 
 /** `seconds` for a pair's starter, moved as little as it takes to give both men what they were promised. The starter's comes first. */

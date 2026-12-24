@@ -110,7 +110,10 @@ function changePlans(st: HoopsState): void {
     const to = behind && down >= behind.by ? behind : breaks?.[st.clock.quarter - 1];
     if (!to) continue;
     st.plan[side] = { offence: to.offence ?? st.plan[side].offence, defence: to.defence ?? st.plan[side].defence };
-    st.rotation[side] = to.rotation ?? st.rotation[side];
+    if (to.rotation) {
+      st.rotation[side] = to.rotation;
+      st.minutes[side] = null;
+    }
   }
 }
 

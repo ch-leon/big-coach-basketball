@@ -10,10 +10,10 @@ import { bus } from '../../core/events';
 import { getState, type GameState, type Lineup, type Player } from '../../core/state';
 import { positionLabel } from '../../data/player';
 import { ROTATIONS, ROTATION_BLURB, ROTATION_NAMES, type Rotation } from '../../match/club/plans';
-import { autoMinutes, clockText, legsGone, likelyLegs, matchSeconds, MINUTES, snapMinutes, starterMinutes } from '../../match/club/minutes';
+import { autoMinutes, clockText, legsGone, likelyLegs, matchSeconds, MINUTES, minutesToday, snapMinutes, starterMinutes } from '../../match/club/minutes';
 import { promiseState } from '../../data/promises';
 import { startingLegs } from '../../systems/legs';
-import { keepingPromises, plannedBreaks, plannedShares, type BrokenPlan } from '../../systems/promises';
+import { benchWithPromised, keepingPromises, plannedBreaks, plannedShares, type BrokenPlan } from '../../systems/promises';
 import {
   autoPickKeepingPlan, commitLineup, coverSeats, effectiveRating, LINEUP_SLOTS, POSITION_SHORT, resolveLineup, setRotation, statsAt, swapOnBoard,
   validTactics, type BoardPlace, type Resolved,
@@ -96,10 +96,11 @@ export function boardRows(s: GameState, today: Pick<Resolved, 'starters' | 'benc
   return LINEUP_SLOTS.map((_, slot) => ({ starter: man(today.starters[slot], slot, true), backup: man(seats[slot], slot, false) }));
 }
 
-/** The lineup "Do it for me" makes: the best side today, best-fit cover, and minutes from ratings, legs and promises. */
+/** The lineup "Do it for me" makes: the best side today with every promised man in it, best-fit cover, and minutes from ratings, legs and promises. */
 export function doItForMe(s: GameState): Lineup {
   const squad = selectionSquad(s), away = lineupAbsences(s);
-  const { backups: _, ...best } = autoPickKeepingPlan(squad, s.lineup, away);
+  const { backups: _, ...picked } = autoPickKeepingPlan(squad, s.lineup, away);
+  const best = { ...picked, bench: benchWithPromised(squad, picked, away) };
   const rows = boardRows(s, resolveLineup(best, squad, away), best);
   const tactics = validTactics(best.tactics);
   return { ...best, minutes: rows.map((r) => keepingPromises(autoMinutes(r.starter, r.backup, tactics), r.starter?.player, r.backup?.player)) };
@@ -268,12 +269,14 @@ export function openMinutesScreen(): HTMLElement {
     if (held && held.from !== s.lineup) held = null; // the side changed under it, or another career loaded
     const lineup = held?.next ?? s.lineup;
     const today = resolveLineup(lineup, selectionSquad(s), away);
-    const minutes = starterMinutes(lineup);
+    const men = boardRows(s, today, lineup);
+    const minutes = minutesToday(lineup, men.map((m) => m.backup));
     for (const [slot, seconds] of sliding) minutes[slot] = seconds;
-    presets.set(lineup.minutes || sliding.size ? null : lineup.rotation);
+    const preset = !lineup.minutes && !sliding.size;
+    presets.set(preset ? lineup.rotation : null);
     const tactics = validTactics(lineup.tactics);
     const spent: string[] = [];
-    boardRows(s, today, lineup).forEach((men, slot) => {
+    men.forEach((men, slot) => {
       const r = rows[slot]!, mine = minutes[slot]!, rest = matchSeconds() - mine;
       for (const role of ['starter', 'backup'] as const) {
         const m = men[role], ui = r[role], seconds = role === 'starter' ? mine : rest;
@@ -281,7 +284,7 @@ export function openMinutesScreen(): HTMLElement {
         ui.b.disabled = !m;
         ui.b.setAttribute('aria-pressed', String(samePlace(picked, { role, slot })));
         ui.rating.textContent = m ? `${m.rating} · ` : 'Makes up the numbers';
-        const legs = m ? likelyLegs({ start: m.legs, stamina: m.stamina, seconds, starter: role === 'starter', tactics }) : null;
+        const legs = m ? likelyLegs({ start: m.legs, stamina: m.stamina, seconds, starter: role === 'starter', tactics, preset }) : null;
         const gone = legs !== null && legs < legsGone();
         ui.legs.textContent = legs === null ? '' : gone ? 'Legs gone' : `Legs ${legs}%`;
         ui.legs.setAttribute('data-tone', legs === null ? '' : gone ? 'low' : legs < MINUTES.auto.legs ? 'mid' : 'pos');
@@ -298,6 +301,7 @@ export function openMinutesScreen(): HTMLElement {
       r.thumb.style.left = `clamp(6px, ${pct}, calc(100% - 6px))`;
       r.ours.textContent = clockText(mine);
       r.theirs.textContent = clockText(rest);
+      r.bar.toggleAttribute('inert', !men.backup); // nobody to share with
       r.bar.setAttribute('aria-valuenow', String(mine));
       r.bar.setAttribute('aria-valuetext', `Starter ${clockText(mine)}, backup ${clockText(rest)}`);
       r.bar.setAttribute('aria-label', `${positionLabel(LINEUP_SLOTS[slot]!)} minutes`);

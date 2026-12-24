@@ -65,6 +65,16 @@ describe('MATCHDAY ▸ Minutes', () => {
     expect(getState().lineup.starters.slice(0, 2)).toEqual([lineup.starters[1], lineup.starters[0]]);
   });
 
+  it('gives a starter with nobody behind him the whole match, and no bar to share', () => {
+    const s = getState(), side = resolveLineup(s.lineup, s.squad);
+    const fit = new Set([...side.starters.map((p) => p!.id), ...side.bench.slice(0, 4).map((p) => p.id)]);
+    setState({ squad: s.squad.map((p) => (fit.has(p.id) ? p : { ...p, injuredWeeks: 3 })), lineup: { ...s.lineup, minutes: [300, 300, 300, 300, 300] } });
+    openMinutesScreen();
+    const alone = [0, 1, 2, 3, 4].filter((slot) => 'inert' in at(`[data-minutes-bar="${slot}"]`).attrs);
+    expect(alone).toHaveLength(1);
+    expect([0, 1, 2, 3, 4].map(shown)).toEqual([0, 1, 2, 3, 4].map((slot) => (slot === alone[0] ? 480 : 300)));
+  });
+
   it('Do it for me fills the board', () => {
     openMinutesScreen();
     at('[data-minutes-auto]').click();

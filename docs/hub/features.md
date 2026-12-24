@@ -58,8 +58,10 @@ A career from the rugby league game does not open here.
   costs less and wants more of the match. Keep the promise or his mood drops, and he asks more next time.
   Minutes warns you before you break one
   ([#96](https://github.com/ch-leon/big-coach-basketball/issues/96)).
-- **The rotation board.** Matchday ▸ Minutes: who backs up whom, and how long each man plays
-  ([#95](https://github.com/ch-leon/big-coach-basketball/issues/95)).
+- **The rotation board.** Matchday ▸ Minutes: who backs up whom, and how long each man plays. The match plays to it:
+  over many matches a man averages within half a minute of what you set. Tired legs, foul trouble, injuries and
+  blowouts still come first ([#95](https://github.com/ch-leon/big-coach-basketball/issues/95),
+  [#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).
 - **Men get hurt in the match.** A hurt man limps until play stops, goes off and is replaced, and the
   result says who it was and when. The other clubs' matches, which nobody watches, now end with the
   scores and upsets a real match would give. The match can also change plan at a break or when a side is

@@ -11,7 +11,8 @@ import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, traitStats, withGoldStar
 import { moraleStat } from '../../data/morale';
 import { rivalClubStyle } from '../../data/rivalClubs';
 import { coverSeats, isSelectable, LINEUP_SLOTS, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
-import type { HoopsPlayerSheet, HoopsTeamSheet } from '../hoops/sheets';
+import { minutesPlan, type HoopsPlayerSheet, type HoopsTeamSheet } from '../hoops/sheets';
+import { coveredMinutes } from './minutes';
 import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, DEFENCES, OFFENCES, type TeamTactics } from './plans';
 
 const clampStat = (n: number): number => Math.max(1, Math.min(STAT_MAX, n));
@@ -85,6 +86,7 @@ export function teamSheetFromSquad(
     ...(best.length < ON_FIELD ? { shortHanded: ON_FIELD - best.length } : {}),
     ...(bench.length > 0 ? { bench: bench.map(toRosterEntry) } : {}),
     ...(selection && picked.length > 0 ? { rotation: selection.rotation } : {}),
+    ...(selection?.minutes && picked.length > 0 ? { minutes: selection.minutes } : {}),
     ...(selection?.backups && picked.length > 0 ? { backups: selection.backups } : {}),
     ...(selection?.tactics ? { tactics: selection.tactics } : {}),
     ...(captain ? { captain } : {}),
@@ -260,6 +262,7 @@ export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEd
       id: sheet.clubId, name: sheet.name, rating: Math.round((sheet.attack + sheet.defense) / 2),
       players: sheets.slice(0, ON_FIELD), bench: sheets.slice(ON_FIELD),
       rotation: sheet.rotation ?? DEFAULT_ROTATION, offence: tactics.offence, defence: tactics.defence,
+      ...(sheet.minutes ? { minutes: minutesPlan(coveredMinutes(sheet.minutes, men.slice(ON_FIELD).map((m) => m.entry))) } : {}),
       ...(sheet.breaks ? { breaks: sheet.breaks } : {}), ...(sheet.behind ? { behind: sheet.behind } : {}),
     }, men.map((m) => ({ ...m, side }))];
   };

@@ -19,7 +19,9 @@ One screen: five positions, each with a starter and a backup, and a minutes bar 
 **The engine** takes an optional minutes target for each man in place of the preset's stint and rest.
 Legs, foul trouble, fouling out and the blowout rule still win over the plan. With no targets, a
 match is unchanged. Accept: over 400 even matches, each man's average is within 30 seconds of his target when he does not
-foul out or get hurt *(start)*.
+foul out or get hurt *(start)*. Built in [#94](https://github.com/ch-leon/big-coach-basketball/issues/94): within 26 seconds for a
+starter asked for 2:00 to 7:00. Asked for more, his legs win; asked for less, he still starts and finishes
+([live match §6.3](basketball-live-match.md#63-rotation)).
 
 **As built (#95).** The board is Matchday ▸ Minutes ([minutes.ts](../../src/ui/screens/minutes.ts)). Each position has one bar
 between its two men, so the total is right by construction. The minutes belong to the place, not the
@@ -27,9 +29,9 @@ man: swap two men and the bars stay. Tap a man then another to swap them; player
 come in through Lineup. The rules are in [match/club/minutes.ts](../../src/match/club/minutes.ts):
 
 - A preset shows as the minutes it measures out at: 6:30, 6:00 and 4:30 for a starter. Choosing one clears the coach's own minutes.
-- Likely legs is a forecast from Stamina, starting legs, minutes and plan, held to within 6 points of the match's average by a test.
+- Likely legs is a forecast from Stamina, starting legs, minutes and plan, held to within 8 points of the match's average by a test, on the presets and on the coach's own minutes.
 - "Do it for me" picks the best side, then gives a starter 5:30 plus 6 seconds for each point he is better, up to 7:00, less if his legs would not last.
-- **The match does not play to the coach's own minutes yet.** That waits for the engine (#94); until then it plays the preset last chosen. The coach's backups are already used.
+- **The match plays to the board.** `hoopsSides` (`src/match/club/sheets.ts`) hands the coach's own minutes and backups to the engine; a preset is handed on as a preset, so those matches are unchanged. With nobody from the club to back a starter up, his minutes are the whole match, on the board too, and a volunteer only comes on when he has to.
 - Each man's promise shows as his least share, and a change that breaks one is held until the coach confirms it (#96). Foul worry is not shown: the club keeps no foul history to base it on. A new club starts on Standard, not on "Do it for me".
 
 ## 2. Promises and moods

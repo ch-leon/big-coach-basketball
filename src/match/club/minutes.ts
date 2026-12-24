@@ -16,10 +16,11 @@ export const MINUTES = {
   preset: { tight: 390, standard: 360, deep: 270 } as Readonly<Record<Rotation, number>>,
   /**
    * Legs a man of 60 Stamina burns a second on the floor, and the power his Stamina's drain counts
-   * at: a tired man runs less, so it bites less than one for one. Measured from the match, and
+   * at: a tired man runs less, so it bites less than one for one. `preset` is × on Tight, Standard and
+   * Deep, which rest a man when his legs ask rather than when his minutes do. Measured from the match, and
    * tests/match/club/minutes.test.ts holds the forecast to it.
    */
-  burn: { usual: 0.18, gun: 0.19, press: 0.22, stamina: 0.6 },
+  burn: { usual: 0.2, gun: 0.23, press: 0.28, stamina: 0.5, preset: 0.85 },
   /**
    * Do it for me: an even pair's starter plays `even`, s, and `perPoint` more for each point he is
    * better. He is not asked to finish on less than `legs`, or a little less for each point, down to `floor`.
@@ -44,6 +45,15 @@ export function starterMinutes(plan: { minutes?: number[]; rotation: Rotation })
   return validMinutes(plan.minutes) ? [...plan.minutes] : Array.from({ length: PLACES }, () => MINUTES.preset[plan.rotation]);
 }
 
+/** The coach's own minutes on the day: a starter with nobody from the club behind him keeps the whole match, not a volunteer. */
+export const coveredMinutes = (minutes: readonly number[], backups: readonly unknown[]): number[] =>
+  minutes.map((s, slot) => (backups[slot] ? s : matchSeconds()));
+
+/** What the starters play today: `starterMinutes`, with the coach's own given to the men who are there. */
+export function minutesToday(plan: { minutes?: number[]; rotation: Rotation }, backups: readonly unknown[]): number[] {
+  return validMinutes(plan.minutes) ? coveredMinutes(plan.minutes, backups) : starterMinutes(plan);
+}
+
 /** 6:30 from 390. */
 export const clockText = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -56,13 +66,15 @@ export interface LegsCase {
   /** Starters finish each quarter on the floor; backups finish it on the bench. */
   starter: boolean;
   tactics: TeamTactics;
+  /** The side plays a preset, not the coach's own minutes. */
+  preset?: boolean;
 }
 
 /** The legs he is likely to have at full time, of 100. An average: whistles and fouls move a match either way. */
-export function likelyLegs({ start, stamina, seconds, starter, tactics }: LegsCase): number {
+export function likelyLegs({ start, stamina, seconds, starter, tactics, preset }: LegsCase): number {
   const { quarters } = HOOPS.match, l = HOOPS.legs, b = MINUTES.burn;
   const on = seconds / quarters, off = HOOPS.clock.quarter - on;
-  const burn = tactics.defence === 'press' ? b.press : tactics.offence === 'gun' ? b.gun : b.usual;
+  const burn = (tactics.defence === 'press' ? b.press : tactics.offence === 'gun' ? b.gun : b.usual) * (preset ? b.preset : 1);
   const run = (legs: number): number => Math.max(0, legs - burn * drainRate(stamina) ** b.stamina * on);
   const sit = (legs: number): number => Math.min(100, legs + l.bench * off);
   let legs = start;

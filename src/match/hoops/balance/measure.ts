@@ -7,7 +7,7 @@ import { expandVariants } from '../../balance/sweep';
 import { delta, MIN_SEEDS_TO_FLAG, stat, type Stat } from '../../balance/stats';
 import { applyHoops, checkHoops, HOOPS } from '../knobs';
 import { runMatch, type HoopsResult } from '../runMatch';
-import { labSides, POSITIONS, type Position } from '../sheets';
+import { labSides, minutesPlan, POSITIONS, wholeMatch, type Position } from '../sheets';
 import { shooting, THREES, type PlayerLine, type TeamTotals } from '../totals';
 
 /** Who plays whom: two lab team ids (`red`, `blue72`), or `pairs` of generated even sides, a new pair each seed. */
@@ -21,6 +21,8 @@ export interface HoopsScenario {
   with?: { home?: string; away?: string };
   /** Follow the home starter in this position: his own box score is added to the report. */
   man?: Position;
+  /** The home side plays to a minutes plan: seconds for its five starters, the rest of each place to the man behind. How far each man lands from his is added to the report. */
+  minutes?: number[];
 }
 export interface HoopsPlan extends SweepPlan<HoopsScenario> {
   seedStart?: number;
@@ -30,14 +32,17 @@ export const checkHoopsPlan = (p: HoopsPlan): string[] => [
   ...(Number.isInteger(p.seeds) && p.seeds > 0 ? [] : ['seeds: a whole number of matches']),
   ...(p.scenarios?.length ? [] : ['scenarios: at least one']),
   ...(p.scenarios ?? []).filter((s) => s.man && !POSITIONS.includes(s.man)).map((s) => `${s.name}: man is one of ${POSITIONS.join(', ')}`),
+  ...(p.scenarios ?? []).filter((s) => s.minutes && !(s.minutes.length === 5 && s.minutes.every((v) => v >= 0 && v <= wholeMatch()))).map((s) => `${s.name}: minutes is seconds for each of the five starters, up to the whole match`),
   ...expandVariants(p).flatMap((v) => checkHoops(v.tuning ?? {}).map((e) => `${v.name}: ${e}`)),
 ];
 
 /** The two sheets a scenario puts out on a seed. */
 export function sidesFor(sc: HoopsScenario, seed: number): ReturnType<typeof labSides> {
   const opt = (side: 'home' | 'away'): string => (sc.with?.[side] ? `.${sc.with[side]}` : '');
-  if (sc.pairs) return labSides(`h${seed}x${sc.pairs.home}${opt('home')}`, `a${seed}x${sc.pairs.away}${opt('away')}`);
-  return labSides(`${sc.home ?? 'red'}${opt('home')}`, `${sc.away ?? 'blue'}${opt('away')}`);
+  const s = sc.pairs
+    ? labSides(`h${seed}x${sc.pairs.home}${opt('home')}`, `a${seed}x${sc.pairs.away}${opt('away')}`)
+    : labSides(`${sc.home ?? 'red'}${opt('home')}`, `${sc.away ?? 'blue'}${opt('away')}`);
+  return sc.minutes ? { ...s, home: { ...s.home, minutes: minutesPlan(sc.minutes) } } : s;
 }
 
 interface Measure {
@@ -160,6 +165,14 @@ const MAN: readonly { key: string; label: string; of(l: HisLine): { n: number; p
   { key: 'man-lost', label: 'His turnovers', of: (l) => ({ n: l.turnovers, per: 1 }) },
 ];
 
+/** Each home man against his minutes, seconds a match, over the matches he saw out: not fouled out or hurt (the scenario's `minutes`). */
+const PLAN = Array.from({ length: 10 }, (_, i) => ({ key: `plan-${i}`, label: `${i < 5 ? 'Starting' : 'Bench'} ${POSITIONS[i % 5]}: seconds over his minutes` }));
+const offPlan = (results: readonly HoopsResult[], minutes: readonly number[]): [string, Stat][] =>
+  minutesPlan(minutes).map((due, i) => {
+    const seen = results.filter((r) => r.players[i]!.fouls < HOOPS.foul.out && !r.injuries.some((h) => h.id === i));
+    return [PLAN[i]!.key, stat(seen.map((r) => r.men[i]!.played - due))];
+  });
+
 export interface HoopsCell {
   variant: string;
   scenario: string;
@@ -168,11 +181,11 @@ export interface HoopsCell {
   stats: Record<string, Stat>;
 }
 
-export function measureMatches(results: readonly HoopsResult[], man?: Position): Record<string, Stat> {
+export function measureMatches(results: readonly HoopsResult[], man?: Position, minutes?: readonly number[]): Record<string, Stat> {
   const luck = results.map(shotLuck);
   const at = man ? POSITIONS.indexOf(man) : 0;
   const his = man ? results.map((r) => ({ ...r.players[at]!, played: r.men[at]!.played })) : [];
-  return Object.fromEntries([...MEASURES.map((m) => [m.key, ratio(results.map((r) => m.of(r)))]), ...FAIR.map((m) => [m.key, lessLuck(results.map(m.of), luck)]), ...(man ? MAN.map((m) => [m.key, ratio(his.map((l) => m.of(l)))]) : [])]);
+  return Object.fromEntries([...MEASURES.map((m) => [m.key, ratio(results.map((r) => m.of(r)))]), ...FAIR.map((m) => [m.key, lessLuck(results.map(m.of), luck)]), ...(man ? MAN.map((m) => [m.key, ratio(his.map((l) => m.of(l)))]) : []), ...(minutes ? offPlan(results, minutes) : [])]);
 }
 
 export function measureHoopsCell(cell: Cell<HoopsScenario>, plan: HoopsPlan): HoopsCell {
@@ -184,7 +197,7 @@ export function measureHoopsCell(cell: Cell<HoopsScenario>, plan: HoopsPlan): Ho
       const s = sidesFor(cell.scenario, first + i);
       return runMatch(s.home, s.away, { seed: first + i });
     });
-    return { variant: cell.variant.name, scenario: cell.scenario.name, ms: Date.now() - t0, seeds: plan.seeds, stats: measureMatches(results, cell.scenario.man) };
+    return { variant: cell.variant.name, scenario: cell.scenario.name, ms: Date.now() - t0, seeds: plan.seeds, stats: measureMatches(results, cell.scenario.man, cell.scenario.minutes) };
   } finally {
     undo();
   }
@@ -200,7 +213,7 @@ export function hoopsReport(input: { plan: HoopsPlan; meta: Record<string, strin
     const base = rows.find((r) => r.variant === 'baseline');
     if (!rows.length) continue;
     out.push(`## ${sc.name}`, '', `| Measure | Band | ${rows.map((r) => r.variant).join(' | ')} |`, `|---|---|${rows.map(() => '---').join('|')}|`);
-    for (const m of [...MEASURES, ...[...FAIR, ...(sc.man ? MAN : [])].map((f) => ({ ...f, band: null }))]) {
+    for (const m of [...MEASURES, ...[...FAIR, ...(sc.man ? MAN : []), ...(sc.minutes ? PLAN : [])].map((f) => ({ ...f, band: null }))]) {
       const cells = rows.map((r) => {
         const s = r.stats[m.key]!;
         const ok = inBand(s.mean, m.band);

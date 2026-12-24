@@ -261,7 +261,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Minutes',
-        text: 'Each position has a starter and a backup sharing the match. Slide the bar to split it, tap a preset, or let “Do it for me” pick the side and the minutes. Legs is what a player is likely to have left at full time. Tired legs, foul trouble and a blowout still bring players off early.',
+        text: 'Each position has a starter and a backup sharing the match. Slide the bar to split it, tap a preset, or let “Do it for me” pick the side and the minutes. Legs is what a player is likely to have left at full time. Your side plays to it, give or take: tired legs, foul trouble and a blowout still bring players off early, and a starter begins and finishes the match. So even the whole match comes to about seven minutes, and the least to about two.',
         bullets: ROTATIONS.map((r) => `${ROTATION_NAMES[r]}: ${ROTATION_BLURB[r]}`),
       },
       {

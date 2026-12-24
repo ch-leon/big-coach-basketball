@@ -26,7 +26,8 @@ import { RIVAL_SQUAD_MIN } from '../systems/rivals';
 import { STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
 import { BENCH } from '../match/club/plans';
 import { rivalSheet } from '../systems/rivalRound';
-import { DEFAULT_TACTICS, type Rotation, type TeamTactics } from '../match/club/plans';
+import { DEFAULT_TACTICS, type TeamTactics } from '../match/club/plans';
+import type { PromisePlan } from './personas/promises';
 import { runMatch } from '../match/club/match';
 import { clubMatchRules } from '../match/club/rules';
 import { overallRating } from '../data/player';
@@ -67,9 +68,9 @@ export interface SoakOptions {
   buildings?: { defId: FacilityDefId; level: 1 | 2 | 3 }[];
   /**
    * League personas (#96): the coach promises his best five a start and the next five Rotation minutes, the
-   * opening squad included, plays on this rotation preset, and the season counts how many he kept.
+   * opening squad included, shares the minutes this way, and the season counts how many he kept.
    */
-  promises?: Rotation;
+  promises?: PromisePlan;
   /** Persona id (or a supplied config for policy experiments). Required in persona mode. */
   persona?: string | PersonaConfig;
   /**

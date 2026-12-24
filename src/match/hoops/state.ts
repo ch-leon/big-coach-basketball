@@ -187,6 +187,8 @@ export interface HoopsState {
   play: PlayRun | null;
   asked: Record<Side, PlayId | null>;
   shownPlays: Record<Side, Partial<Record<PlayId, number>>>;
+  /** Each side's minutes for its ten men, seconds by place, or null when the rotation decides. */
+  minutes: Record<Side, readonly number[] | null>;
   /** The next time the press reaches at the ball in the back court, and whether this trip has got past it. */
   pressAt: number;
   pressed: boolean;

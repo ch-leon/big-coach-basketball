@@ -420,6 +420,8 @@ is decided from the state alone: no roll. Times are game clock.
 | `rotation.perStamina` | 0.03 | A fitter man stays on longer: each point of Stamina (as played) over `rotation.fitFrom` makes his stint this much longer (0.03 is 3%). Nobody's is shorter. |
 | `rotation.fitFrom` | 54 | … counted from here: about 42 on the sheet, what a guard usually has. |
 | `rotation.atOnce` | 2 | At most this many planned changes a side on one whistle, rests and returns together. A close finish, foul trouble and tired legs are on top. |
+| `rotation.swing` | 20 | To a minutes plan, a place changes hands when the bench man is this many seconds behind his share of it, or ahead (less for a man with few minutes). Smaller means more changes. |
+| `rotation.early` | 22 | … and he makes way this many seconds before his minutes are up, because the next whistle is a while off. |
 | `rotation.off` | 45 | A man with legs below this comes off … |
 | `rotation.fresher` | 15 | … when a man on the bench has this many points more. |
 | `rotation.back` | 75 | A starter is back once his legs are over this and he has had his rest. |
@@ -443,8 +445,9 @@ for me" picks, never what the match does. Measure `burn` again when a legs knob 
 | Number | Value | Effect |
 |---|---|---|
 | `MINUTES.preset` | 390, 360, 270 | What a starter plays on Tight, Standard and Deep, s, from the measured shares above. |
-| `MINUTES.burn` | 0.18; Run and gun 0.19; Press 0.22 | Legs a man of 60 Stamina loses a second on the floor. |
-| `MINUTES.burn.stamina` | 0.6 | The power his Stamina's drain counts at: a tired man runs less. |
+| `MINUTES.burn` | 0.20; Run and gun 0.23; Press 0.28 | Legs a man of 60 Stamina loses a second on the floor, to the coach's own minutes. Were 0.18, 0.19 and 0.22, measured before the match could play to a plan (#94). |
+| `MINUTES.burn.preset` | 0.85 | × on Tight, Standard and Deep, which rest a man when his legs ask. |
+| `MINUTES.burn.stamina` | 0.5 | The power his Stamina's drain counts at: a tired man runs less. Was 0.6. Over 13 plans and presets, 24 matches each, a starter's forecast is about 4 legs out, and at most 8. |
 | `MINUTES.auto` | 330 + 6 a point, 240 to 420 | "Do it for me": a starter's minutes, s, by how much better he is than his backup … |
 | `MINUTES.auto.legs` | 60, less 0.4 a point, down to 46 | … cut until he is likely to finish on this. |
 

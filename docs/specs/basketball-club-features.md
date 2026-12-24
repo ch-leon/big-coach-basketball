@@ -87,25 +87,29 @@ planned stints ([match spec §6.3](basketball-live-match.md#63-rotation)), befor
 | Deep (1:20, 1:10) | 53% | 47% |
 
 By this, Tight breaks Rotation promises, Deep is just short of Starter promises, and Standard keeps both.
-That is arithmetic. Real seasons say this (`npm run qa:promises`, 24 December 2026): two one-season careers a
+That is arithmetic. Real seasons say this (`npm run qa:promises`, 25 December 2026, on the engine with [#94](https://github.com/ch-leon/big-coach-basketball/issues/94)): two one-season careers a
 coach, his best five promised a start and the next five Rotation. A share is a man's average over his last five
 league matches; "kept" is how often a judged promise was being kept after a round.
 
 | Preset | Coach | Starter: middle share, kept at 55% | Bench man: middle share, kept at 20% |
 |---|---|---|---|
-| Standard | Newcomer | 74%, 100% | 26%, 93% |
-| Standard | Casual | 73%, 83% | 26%, 99% |
-| Standard | Min-maxer | 72%, 71% | 23%, 57% |
-| Standard | Careless | 57%, 51% | 17%, 44% |
-| Tight | Newcomer | 81%, 100% | 20%, 53% |
-| Tight | Casual | 77%, 83% | 20%, 58% |
-| Deep | Newcomer | 59%, 87% | 41%, 100% |
-| Deep | Casual | 57%, 63% | 42%, 100% |
+| Standard | Newcomer | 74%, 100% | 27%, 93% |
+| Standard | Casual | 75%, 83% | 25%, 93% |
+| Standard | Min-maxer | 70%, 71% | 23%, 60% |
+| Standard | Careless | 67%, 55% | 22%, 62% |
+| Tight | Newcomer | 80%, 100% | 20%, 59% |
+| Tight | Casual | 79%, 83% | 19%, 50% |
+| Deep | Newcomer | 58%, 85% | 42%, 100% |
+| Deep | Casual | 59%, 73% | 42%, 100% |
+| Do it for me | Newcomer | 73%, 99% | 26%, 78% |
+| Do it for me | Casual | 68%, 80% | 25%, 63% |
 
 **So Rotation is 20%, not 25%.** At 25 a bench man on Standard was a coin toss: 66 to 68% kept for the two
 ordinary coaches in one career each, through no fault of theirs. At 20, Standard keeps most of both promises, Tight
 breaks about half the Rotation ones and Deep puts Starters at risk. The min-maxer breaks promises by signing over
-the men he made them to, and the careless coach by picking the wrong side. Both are fair.
+the men he made them to, and the careless coach by picking the wrong side. Both are fair. "Do it for me" gives every man
+in the ten his share: in the season traced match by match, the only broken promises were to a man left out because
+eleven had been promised a place in ten. When a man promised nothing has a bench seat, a promised one takes it.
 
 **Judging it.** Look at his share over the club's last five league matches he was available for.
 Injuries, bans, byes and forfeits do not count against you. Fouling out does not either: count a

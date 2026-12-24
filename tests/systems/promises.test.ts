@@ -12,7 +12,7 @@ import { signingFee, signPlayer } from '../../src/systems/freeagency';
 import { autoPick, setRotation } from '../../src/systems/lineup';
 import { nextMorale } from '../../src/systems/morale';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
-import { afterMatchMinutes, keepingPromises, plannedBreaks, plannedShares, promisedNow, roleFits } from '../../src/systems/promises';
+import { afterMatchMinutes, benchWithPromised, keepingPromises, plannedBreaks, plannedShares, promisedNow, roleFits } from '../../src/systems/promises';
 
 beforeEach(() => { bus.clear(); createNewGame('Promise Test', 600); });
 
@@ -149,5 +149,19 @@ describe('the plan and the promises', () => {
     expect(keepingPromises(330, starter, rotation)).toBe(330);
     expect(keepingPromises(330, p, starter)).toBe(210);
     expect(keepingPromises(330, starter, starter)).toBe(270);
+  });
+
+  it('Do it for me gives a promised man the seat of the weakest one promised nothing, and starts the same five', () => {
+    const { lineup, men } = side('standard');
+    const spare = men.find((p) => !lineup.starters.includes(p.id) && !lineup.bench.includes(p.id))!;
+    const owed = men.map((p) => (p.id === spare.id ? promised(p, 'rotation') : p));
+    expect(benchWithPromised(owed, lineup)).toEqual(lineup.bench); // everyone on it was promised his place
+    const free = owed.map((p) => (p.id === lineup.bench[2] || p.id === lineup.bench[4] ? promised(p, 'prospect') : p));
+    const next = benchWithPromised(free, lineup);
+    expect(next).toHaveLength(lineup.bench.length);
+    expect(next).toContain(spare.id);
+    expect(lineup.bench.filter((id) => !next.includes(id))).toHaveLength(1);
+    expect([lineup.bench[2], lineup.bench[4]]).toContain(lineup.bench.find((id) => !next.includes(id)));
+    expect(benchWithPromised(free.map((p) => (p.id === spare.id ? { ...p, injuredWeeks: 2 } : p)), lineup)).toEqual(lineup.bench);
   });
 });
