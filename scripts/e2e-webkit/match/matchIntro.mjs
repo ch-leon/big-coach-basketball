@@ -173,8 +173,8 @@ async function walk(browser, W, H, how, look, notch = 0) {
   const check = (ok, what) => { if (!ok) problems.push(what); };
   const shot = (name) => page.screenshot({ path: join(OUT, `${name}.png`) });
   const read = () => page.evaluate(pitch);
-  /** Holds the opener at `at` seconds, from its next frame; null lets it run on from there. */
-  const hold = (at) => page.evaluate((t) => { if (t === null) delete window.nrlOpenerAt; else window.nrlOpenerAt = t; }, look ? at : null);
+  /** Holds the opener, or the still cards, at `at` seconds; null lets them run on from there. Set it before they come up. */
+  const hold = (at) => page.evaluate((t) => { if (t === null) delete window.nrlOpenerAt; else window.nrlOpenerAt = t; }, at);
   const cardUp = async (name) => {
     if (look) await page.waitForFunction(settled, name);
     else { await page.waitForSelector(`[data-intro-card="${name}"]:not([hidden])`); await page.waitForTimeout(900); }

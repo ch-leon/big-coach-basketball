@@ -14,6 +14,9 @@ const LOOKS: Record<Opener, Look> = { shed, night, clash };
 /** Held on this much before the riff while the ground is still being painted. */
 const HOLD_S = 0.02;
 
+/** The phone check holds the cards at a second to read them, however slow the machine: `window.nrlOpenerAt`. Nothing in the game sets it. */
+export const heldAt = (): number | undefined => (window as { nrlOpenerAt?: number }).nrlOpenerAt;
+
 export interface OpenerRun {
   /** The sides are running out: break into the live pitch, and take the canvas down after it. */
   open(): void;
@@ -76,8 +79,8 @@ export function playOpener(root: HTMLElement, o: OpenerOptions): OpenerRun {
   const draw = (): void => {
     if (over) return;
     fit();
-    const now = performance.now(); const held = (window as { nrlOpenerAt?: number }).nrlOpenerAt;
-    if (held !== undefined) began = now - held * 1000; // the phone check holds it at a second to read it, however slow the machine
+    const now = performance.now(); const held = heldAt();
+    if (held !== undefined) began = now - held * 1000;
     const gone = (now - began) / 1000;
     if (opened !== null) {
       const u = (now - opened) / 1000;

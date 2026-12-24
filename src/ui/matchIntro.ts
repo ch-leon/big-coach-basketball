@@ -11,11 +11,13 @@ import { coachLine } from './coachVoice';
 import { button, el, mount } from './dom';
 import type { IntroMan, IntroSide, IntroView } from './matchIntroView';
 import { beatsFor, cardAt, nextOpener, type Beats, type IntroCard, type IntroKind, type Opener } from './openers/beats';
-import { playOpener, type OpenerRun } from './openers/play';
+import { heldAt, playOpener, type OpenerRun } from './openers/play';
 import type { Show, ShowSide } from './openers/show';
 
 /** The tap that started the match (or the half) may be a double: nothing skips this soon. */
 export const INTRO_GUARD_MS = 350;
+/** While the phone check holds the still cards (`heldAt`), how often they look for it to move or let go. */
+const HELD_LOOK_MS = 16;
 
 export interface IntroHandle {
   /** The sides are running out: burst into the live pitch (taps go to it from here), then come down. */
@@ -121,9 +123,13 @@ function run(root: HTMLElement, kind: IntroKind, beats: Beats, cards: Card[], o:
     }
   }
   if (!opener) {
+    let from = began; // the cards' own start, so a hold never moves the guard on Skip
     const step = (): void => {
-      const t = (performance.now() - began) / 1000;
+      const now = performance.now(); const held = heldAt();
+      if (held !== undefined) from = now - held * 1000;
+      const t = (now - from) / 1000;
       show(cardAt(kind, beats, t));
+      if (held !== undefined) { timer = setTimeout(step, HELD_LOOK_MS); return; }
       const next = [beats.men, beats.keys, beats.go].find((at) => at > t + 0.005);
       if (next === undefined) finish(false);
       else timer = setTimeout(step, (next - t) * 1000);
