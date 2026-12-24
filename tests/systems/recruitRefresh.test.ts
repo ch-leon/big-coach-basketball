@@ -10,7 +10,7 @@ import { applyRefresh, previewRefresh, refreshPrice, refreshSeed, type RefreshPr
 
 const office = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'scout-office', defId: 'scoutOffice', level, x: 0, y: 0 });
 
-/** A League career with Card Week off, a Scout Office at `level` and `smarts` banked. */
+/** A League career, a Scout Office at `level` and `smarts` banked. */
 function league(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState> = {}): GameState {
   const s = createNewGame('Scouts FC', 993);
   return { ...s, facilities: level ? [office(level)] : [],

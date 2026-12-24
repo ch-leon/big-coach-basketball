@@ -239,7 +239,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
 }
 
 /**
- * Where your player sits in the coach's nine (N14, #263): "Starting halfback",
+ * Where your player sits in the coach's five (N14, #263): "Starting point guard",
  * "On the bench" or "Not picked". Pure.
  */
 export function lineupSlotText(state: GameState, playerId: string): string {

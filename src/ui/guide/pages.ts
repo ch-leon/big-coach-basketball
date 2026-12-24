@@ -187,7 +187,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'squad',
     sections: [
       {
-        text: `Up to ${SQUAD_CAP} players. A full match-day side is five starters and a five-man bench. With fewer players you play with empty bench spots, or a man down. A player’s overall is the average of the four ratings shown for his position. Tap any player card for his stats, traits, contract and record.`,
+        text: `Up to ${SQUAD_CAP} players. A full match-day side is five starters and a five-man bench. With fewer players you play with empty bench spots, or a man short. A player’s overall is the average of the four ratings shown for his position. Tap any player card for his stats, traits, contract and record.`,
       },
       {
         heading: 'Player development',
@@ -227,7 +227,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Scouting discovers up to 12 unsigned players every 4 weeks; it does not replace the people already in the world. Earlier Academy prospects and your club’s released or expired players remain accessible. Rivals recruit from that same population and need cash and salary-cap room. A signing costs one year’s wage up front (a quarter for an Academy prospect’s first signing). A Scout Office takes 10% off the fee per level.',
           `The pool sits around the league: at a new club its players are about ${LEAGUE.MEAN - LEAGUE.POOL_BELOW} overall, with a star now and then. More supporters, a Scout Office and an Academy lift it.`,
           'Each pre-season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
-          'There is no minimum squad. A new club starts small, and you sign as many players as you want to cover injuries and expiring contracts. If you are short, the match still goes ahead: a man down, or with an empty bench. Nobody is signed for you: injuries and bans do not create replacements.',
+          'There is no minimum squad. A new club starts small, and you sign as many players as you want to cover injuries and expiring contracts. If you are short, the match still goes ahead: a man short, or with an empty bench. Nobody is signed for you: injuries and bans do not create replacements.',
         ],
       },
     ],
@@ -397,7 +397,7 @@ export const CLUB_LOOP_GUIDE = {
         'Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
         `Only one of your best five can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Electrolytes, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
-        `${t.name}: the week after an outreach day, the local primary asks for a player. One of your best five goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
+        `${t.name}: the week after an outreach day, the local primary asks for a player. One of your best five goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man short.`,
         'The confirm shows every match he misses, the week he’s back for, the price and the Electrolytes (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
         `The first ${t.name} back while the kit bag hasn’t got ${SCARF.name.replace(/'/g, '’')} brings it home too: ${SCARF.effect} One scarf a club; called home, he brings none.`,
         `${k.name.replace(/'/g, '’')} turns up now and then until you have the shoes it hands out. One of your best five goes for ${k.weeks} week for ${k.cost.snags ?? 0} Snags and comes home with ${BOOTS.name.replace(/'/g, '’')}. ${BOOTS.effect} Put them on a player in the Kit bag and, a week later, his team sheet carries that trait for the match. Take them off and the next sheet doesn’t.`,

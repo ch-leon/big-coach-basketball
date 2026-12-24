@@ -84,18 +84,18 @@ const small: Record<GearId, readonly string[]> = {
     '.ddddddddd..',
   ],
   scrumCap: [
-    '.....BBbb...',
-    '...BBaBBba..',
-    '..BbaBbbaba.',
-    '.Bbabbaabba.',
-    '.baabbBbbba.',
-    '.BbbbbBBbbb.',
-    '.ba..Bbbabb.',
-    '.....b#baba.',
-    '.....bbaaba.',
-    '....wbbbaa..',
-    '..ww...aa...',
     '............',
+    '............',
+    '...aaaaaa...',
+    '.aaa....aaa.',
+    'baa......aab',
+    'bBbb....bbbb',
+    'wwbBBBBBBbww',
+    'bwwwwwwwwwwb',
+    'bbbwwwwwwbbb',
+    '..bbbbbbbbab',
+    '.........aab',
+    '.........a..',
   ],
   sportsStoreSpecials: [
     '............',
@@ -107,7 +107,7 @@ const small: Record<GearId, readonly string[]> = {
     'mGGggmmgggG.',
     'mmgggggggggg',
     'mGGGGGGGGGGm',
-    '.s..d...d.s.',
+    '.ssssssssss.',
     '............',
     '............',
   ],
@@ -161,10 +161,10 @@ const small: Record<GearId, readonly string[]> = {
     'ndnnn.ndnnn.',
     'nddddnnddddn',
     'nyyyynnyyyyn',
-    '.dddd..dddd.',
-    '.s.s...s.s..',
+    'wwwwwnwwwwwn',
+    '............',
   ],
-  // The Go-Fasters: a red high-cut speed boot side on, toe to the left (the other way from the
+  // The Go-Fasters: a red high-cut speed shoe side on, toe to the left (the other way from the
   // Sports Store Specials), two white stripes slanting down the side, gold sole.
   goFasters: [
     '.......rrrr.',
@@ -176,7 +176,7 @@ const small: Record<GearId, readonly string[]> = {
     '.rrwrrwrrrr.',
     'rrrrrrrrrrr.',
     'yyyyyyyyyyy.',
-    '.s.s...s..s.',
+    '............',
     '............',
     '............',
   ],
@@ -242,8 +242,7 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     const pair = (x: number, y: number, angle: number, front: boolean) => {
       const { shape, fill, line, rect } = brushes(b, x, y, angle);
       const shade = front ? 0xb5c9de : 0x849dbd, light = front ? chalk : 0xc7d2dc;
-      shape(steel, ink, 0, 11, 3, 8, 10, 6, 17, 0, 22, 3, 27, 1, 29, 7, 29, 14, 27, 14, 27, 17, 24, 17, 24, 14,
-        15, 14, 15, 17, 12, 17, 12, 14, 7, 14, 7, 17, 4, 17, 4, 14, 1, 14);
+      shape(steel, ink, 0, 11, 3, 8, 10, 6, 17, 0, 22, 3, 27, 1, 29, 7, 29, 16, 1, 16);
       fill(shade, 1, 11, 5, 9, 13, 6, 17, 1, 22, 4, 26, 2, 28, 6, 28, 12, 3, 12);
       fill(light, 2, 11, 5, 9, 11, 7, 18, 2, 23, 5, 27, 3, 27, 8, 18, 8, 12, 10);
       line(navy, 18, 2, 22, 4, 26, 2);
@@ -254,7 +253,7 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
         line(steel, x, y, x + 2, y + 2);
         line(chalk, x, y - 1, x + 2, y + 1);
       }
-      for (const x of [5, 13, 25]) rect(light, x, 14, 2, 2);
+      rect(light, 2, 14, 27, 2);
       rect(chalk, 5, 9, 3);
     };
     pair(5, 13, -13, false);
@@ -283,37 +282,24 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     line(steel, 8, 38, 12, 40, 37, 40);
   },
 
-  // Old Bluey's in profile so the padded ear and the loose strap read at a glance.
+  // Old Bluey's: a towelling band, a white stripe round it and his knot's two tails.
   scrumCap(b) {
     const { shape, fill, line, rect } = brushes(b);
     const deep = 0x203676, base = 0x4187e6, light = 0x73b9fc;
-    shape(steel, ink, 10, 40, 16, 37, 21, 31, 25, 34, 17, 41, 11, 43);
-    line(chalk, 11, 40, 16, 38, 21, 33);
-    shape(deep, ink, 5, 23, 6, 15, 11, 9, 18, 5, 27, 5, 36, 9, 41, 17, 42, 29, 38, 37, 31, 40, 23, 37,
-      19, 31, 19, 25, 16, 22, 8, 25);
-    fill(base, 6, 21, 7, 16, 13, 10, 18, 7, 25, 6, 32, 8, 39, 15, 40, 22, 30, 18, 19, 19, 12, 21);
-    fill(light, 8, 17, 12, 11, 19, 7, 25, 7, 18, 10, 14, 14);
-    line(ice, 10, 14, 14, 10, 19, 8, 23, 8);
-    line(deep, 12, 21, 13, 15, 18, 10, 26, 6);
-    line(deep, 19, 19, 22, 10, 30, 8);
-    line(deep, 27, 18, 29, 13, 36, 11);
-    line(deep, 9, 14, 18, 15, 32, 17, 39, 20);
-    line(light, 6, 22, 15, 19, 24, 19);
-    fill(0x3053a5, 33, 20, 39, 22, 40, 29, 37, 35, 33, 37);
-    line(base, 35, 21, 37, 26, 35, 32);
-    shape(base, deep, 19, 24, 23, 19, 29, 19, 33, 22, 33, 32, 30, 37, 25, 37, 21, 33);
-    line(light, 20, 25, 23, 21, 28, 21, 30, 23);
-    shape(deep, navy, 22, 25, 25, 23, 29, 24, 30, 29, 27, 32, 23, 30);
-    rect(ink, 25, 26, 3, 3);
-    line(ice, 24, 30, 27, 31, 29, 29);
-    rect(chalk, 24, 20, 4);
+    shape(deep, ink, 35, 26, 41, 29, 44, 37, 39, 36, 37, 41, 32, 32);
+    line(base, 37, 29, 41, 34);
+    line(light, 36, 31, 37, 37);
+    shape(deep, ink, 4, 17, 11, 10, 24, 7, 37, 10, 43, 17, 37, 19, 24, 15, 11, 19);
+    shape(base, ink, 4, 17, 10, 22, 24, 25, 37, 22, 43, 17, 43, 27, 37, 33, 24, 36, 10, 33, 4, 27);
+    fill(chalk, 5, 22, 11, 26, 24, 29, 37, 26, 42, 22, 42, 25, 37, 29, 24, 32, 11, 29, 5, 25);
+    line(light, 6, 20, 11, 23, 24, 26, 36, 23);
+    for (let x = 9; x < 40; x += 4) rect(0x3053a5, x, 31 + Math.round(3 - Math.abs(x - 24) / 6), 2);
   },
 
   sportsStoreSpecials(b) {
     const { shape, fill, line, rect } = brushes(b, 24, 24, 9);
     const deep = 0x197365, base = 0x2ac98c, lime = 0xace967;
-    shape(navy, ink, -20, -9, -13, -6, -8, -10, -3, -12, 3, -5, 10, -3, 18, -2, 20, 1, 20, 6, 18, 8,
-      17, 11, 14, 11, 14, 8, 9, 8, 8, 11, 5, 11, 5, 8, -7, 8, -8, 11, -11, 11, -11, 8, -15, 8, -16, 11, -19, 11);
+    shape(navy, ink, -20, -9, -13, -6, -8, -10, -3, -12, 3, -5, 10, -3, 18, -2, 20, 1, 20, 10, -20, 10);
     fill(deep, -19, -7, -12, -4, -4, -11, 2, -4, 13, -2, 18, 0, 19, 4, 11, 6, -19, 6);
     fill(base, -19, -5, -12, -2, -5, -9, 3, -3, 16, -1, 18, 2, 12, 4, 3, 3, -8, 4, -17, 3);
     fill(lime, -18, -4, -15, -2, -14, 2, -18, 1);
@@ -326,7 +312,7 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
       line(ink, x, y, x - 2, y + 3);
       line(chalk, x + 1, y, x - 1, y + 3);
     }
-    for (const x of [-18, -10, 6, 15]) rect(ice, x, 8, 2, 2);
+    rect(ice, -18, 7, 37, 2);
   },
 
   strappingTape(b) {
@@ -373,7 +359,7 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     for (let x = 7; x <= 15; x += 3) line(light, x, 37 + (x - 7) / 2, x - 2, 41 + (x - 7) / 2);
   },
 
-  // Kev's Last Pair: two tall boots standing side by side, shafts up, a gold stripe on each. Not the White Boots' tilted pair.
+  // Kev's Last Pair: two old high-tops standing side by side, shafts up, a gold stripe on each. Not the White Shoes' tilted pair.
   kevsLastPair(b) {
     const boot = (x: number, shade: number, light: number) => {
       const { shape, fill, line, rect } = brushes(b, x, 4);
@@ -385,22 +371,19 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
       line(chalk, 3, 9, 13, 9);
       line(chalk, 3, 14, 13, 14);
       line(chalk, 3, 19, 13, 19);
-      rect(ink, 0, 37, 28, 2);
-      for (const stud of [3, 11, 19, 25]) rect(steel, stud, 37, 2, 3);
+      rect(chalk, 1, 36, 27, 3);
     };
     boot(3, 0x2a3550, 0x4b5f8f);
     boot(17, 0x1f2740, 0x3a4a73);
   },
 
-  // The Go-Fasters: a red high-cut speed boot side on, toe to the left and the heel up (the
+  // The Go-Fasters: a red high-cut speed shoe side on, toe to the left and the heel up (the
   // Sports Store Specials sits low, toe to the right), two white stripes slanting down the
   // side from the laces to the sole. Gold tier, so the sole is gold.
   goFasters(b) {
-    const { shape, fill, line, rect } = brushes(b, 24, 23, -8, true);
+    const { shape, fill, line } = brushes(b, 24, 23, -8, true);
     const deep = 0xac3058, base = 0xee456d, light = 0xff8caa;
-    shape(deep, ink, -19, -17, -10, -17, -9, -9, -1, -7, 8, -4, 16, -2, 21, 2, 20, 7,
-      17, 7, 17, 11, 14, 11, 14, 7, 5, 7, 5, 11, 2, 11, 2, 7, -7, 7, -7, 11, -10, 11, -10, 7,
-      -15, 7, -15, 11, -18, 11, -19, 7, -21, -2);
+    shape(deep, ink, -19, -17, -10, -17, -9, -9, -1, -7, 8, -4, 16, -2, 21, 2, 20, 10, -19, 10, -21, -2);
     fill(base, -18, -15, -12, -15, -11, -7, -1, -5, 8, -2, 15, 0, 19, 3, 18, 5, -18, 5, -19, -2);
     fill(light, -17, -14, -14, -14, -14, -3, -17, -3);
     line(light, 0, -4, 8, -1, 15, 1);
@@ -412,7 +395,6 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     }
     line(gold[3], -19, 6, 20, 6);
     line(gold[2], -19, 7, 19, 7);
-    for (const x of [-17, -9, 3, 15]) rect(ice, x, 9, 2, 2);
   },
 
   goldLaces(b) {

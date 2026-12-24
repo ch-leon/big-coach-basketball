@@ -393,7 +393,7 @@ export function sponsorBlockText(block: SponsorBlock): string {
  * the club loop or when the sponsor can't be approached, and changes nothing.
  */
 export function previewSitDown(state: GameState, id: SponsorId): { ok: true; preview: SitDownPreview } | SitDownRefusal {
-  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers with Card Week off.' };
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers.' };
   const def = Object.prototype.hasOwnProperty.call(SPONSORS, id) ? SPONSORS[id] : undefined;
   if (!def) return { ok: false, reason: 'unknown', message: 'That sponsor does not exist.' };
   const block = sponsorBlock(state, id);
@@ -484,7 +484,7 @@ export interface SignDownRefusal { ok: false; reason: SignDownRefusalReason; mes
 
 /** What taking this sponsor's sign down would do now. Refuses outside the club loop, or for a sponsor not signed. */
 export function previewSignDown(state: GameState, id: SponsorId): { ok: true; preview: SignDownPreview } | SignDownRefusal {
-  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers with Card Week off.' };
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers.' };
   const def = Object.prototype.hasOwnProperty.call(SPONSORS, id) ? SPONSORS[id] : undefined;
   if (!def) return { ok: false, reason: 'unknown', message: 'That sponsor does not exist.' };
   if (!sponsorSigned(state, id)) return { ok: false, reason: 'not-signed', message: `${def.name} isn't signed, so there's no sign to take down.` };

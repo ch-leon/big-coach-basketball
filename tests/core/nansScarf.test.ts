@@ -49,7 +49,7 @@ function offered(s: GameState): GameState {
     lastOffered: { ...m.lastOffered, showAndTell: { season: s.season, elapsedIntervals: count(s) } } } } };
 }
 
-/** One of the best nine who can go now. */
+/** One of the best five who can go now. */
 const goer = (s: GameState = getState()): Player => missionCandidates(s, 'showAndTell').find(c => c.block === null)!.player;
 
 /** `s` with Show and Tell out for `player`, in its last week. */

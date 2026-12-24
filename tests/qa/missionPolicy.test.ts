@@ -28,11 +28,11 @@ describe('QA coaches on missions (#1000)', () => {
     expect(chooseMissionPlayer('cheapest', eligible, never)!.id).toBe('b');
     expect(chooseMissionPlayer('random', eligible, { int: (_min, max) => max })!.id).toBe('c');
     expect(chooseMissionPlayer('cheapest', [], never)).toBeNull();
-    // Two outside backs, one half, no hooker, three forwards: the hooker.
+    // Three guards, two forwards, one centre: the centres.
     expect(thinnestGroup([player('1', 'SG', 50), player('2', 'SF', 50), player('3', 'SG', 50),
-      player('4', 'C', 50), player('5', 'PF', 50), player('6', 'PF', 50)])).toBe('PG');
-    // A tie goes to the screen's order: outside backs first.
-    expect(thinnestGroup([])).toBe('outside-backs');
+      player('4', 'C', 50), player('5', 'PF', 50), player('6', 'PG', 50)])).toBe('centres');
+    // A tie goes to the screen's order: guards first.
+    expect(thinnestGroup([])).toBe('guards');
   });
 
   it('keeps the bus fare back only while a Bush Bus could still leave', () => {

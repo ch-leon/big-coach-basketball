@@ -59,14 +59,14 @@ export function careerAgencyReport(runs: readonly SoakResult[]): AgencyReport {
     return { name, pairs: seeds.length, idleMean: mean(idle), managedMean: mean(managed), meanDifference,
       interval95: [meanDifference - critical * se, meanDifference + critical * se] as [number, number] };
   });
-  if (cohorts[2]!.meanDifference < 0) problems.push('combined44 managed best-nine mean is below idle');
+  if (cohorts[2]!.meanDifference < 0) problems.push('combined44 managed best-five mean is below idle');
   return { cohorts, problems };
 }
 
 export function careerAgencyMarkdown(report: AgencyReport): string {
   return [
     '## Career agency: fixed two-season AU Normal cohort', '',
-    '| Cohort | Paired seeds | Idle best nine | Managed best nine | Managed − idle | Paired 95% t interval |',
+    '| Cohort | Paired seeds | Idle best five | Managed best five | Managed − idle | Paired 95% t interval |',
     '| --- | ---: | ---: | ---: | ---: | --- |',
     ...report.cohorts.map(c => `| ${c.name} | ${c.pairs} | ${c.idleMean.toFixed(3)} | ${c.managedMean.toFixed(3)} | ${c.meanDifference.toFixed(3)} | [${c.interval95.map(v => v.toFixed(3)).join(', ')}] |`), '',
     'Gate: combined44 observed managed mean must be at least idle (zero cutoff). All cases and invariants are mandatory.',

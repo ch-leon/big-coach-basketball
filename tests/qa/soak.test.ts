@@ -264,7 +264,7 @@ describe('soak columns (N12.1)', () => {
   });
 
   it('counts the rounds forfeited with nobody fit, per season and in the summary (finding 20)', () => {
-    // A club with nobody fit forfeits (4 Dec 2026: a club with 1-12 fit now plays a man down instead).
+    // A club with nobody fit forfeits (4 Dec 2026: a club with 1-12 fit now plays a man short instead).
     // A full squad all hurt (and money enough that nobody is sold) forfeits until they heal.
     // The soak said "No problems" over whole seasons of 0-0-24.
     const shortAtTheCap = (hurtWeeks: number): SoakResult => {

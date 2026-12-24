@@ -152,7 +152,7 @@ const RIVAL_CSS = `
 
 /**
  * The side a rival would field, as the match builds it for a squad with 13 fit men
- * (rivalSheet): the best nine by slot and the next four. Pure.
+ * (rivalSheet): the best five by slot and the bench. Pure.
  */
 export function rivalSide(club: RivalClub): { starters: (Player | null)[]; bench: Player[]; reserves: Player[] } {
   const squad = club.squad ?? [];

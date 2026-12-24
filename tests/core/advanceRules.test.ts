@@ -25,7 +25,7 @@ describe('forfeitRisk', () => {
     expect(r?.text).toContain('No fit players');
   });
 
-  it('does not stop for a short squad: no minimum, the club plays a man down', () => {
+  it('does not stop for a short squad: no minimum, the club plays a man short', () => {
     for (const fitCount of [1, 5, 8, SQUAD_MIN - 1, SQUAD_MIN]) expect(forfeitRisk({ fitCount, playerFixturePending: true })).toBeNull();
   });
 

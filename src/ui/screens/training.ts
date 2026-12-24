@@ -11,7 +11,7 @@ import { trainingFocusStrip } from '../trainingFocus';
 import { openDrillsScreen } from './drills';
 
 /** Outside the club loop: what TRAINING says under the focus. */
-export const TRAINING_NO_DRILLS = 'Drills and the Kit bag are part of a League career with Card Week off.';
+export const TRAINING_NO_DRILLS = 'Drills and the Kit bag are part of a League career.';
 
 /** Open TRAINING, keyed 'training', in any career. */
 export function openTrainingScreen(): HTMLElement {

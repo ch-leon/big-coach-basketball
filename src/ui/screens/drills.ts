@@ -4,7 +4,7 @@
 // bottom bar shows the session price and the balance left. RUN DRILL checks
 // the picks against the live career, saves the session and shows the gains. A locked
 // drill names its building, an unaffordable one what it is short, and a player
-// who can't be picked says why. Only in League careers with Card Week off.
+// who can't be picked says why. Only in League careers.
 
 import { bus } from '../../core/events';
 import { getState, type GameState, type Player } from '../../core/state';

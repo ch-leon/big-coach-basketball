@@ -158,7 +158,7 @@ export interface SeasonSample extends GapSample {
   nearRivalGames: number;
   /**
    * Rounds the player forfeited, with nobody fit at kick-off (QA finding 20; a short
-   * squad now plays a man down, so only a club with no fit player forfeits, 0-0-24).
+   * squad now plays a man short, so only a club with no fit player forfeits, 0-0-24).
    */
   forfeits: number;
   // bestFive / rivalMean / rivalRange (GapSample), madeFinals and the near-rival
@@ -197,7 +197,7 @@ export interface StyleGame {
   awayStrength: number;
   homeScore: number;
   /**
-   * Each side's fielded five as the week began (mean overall of the nine its coach
+   * Each side's fielded five as the week began (mean overall of the five its coach
    * picks from its fit men), beside the strength, which is the best five of the
    * whole squad, injured men too (#322). Absent on games recorded before it.
    */
@@ -276,10 +276,10 @@ export const NEAR_RIVALS = 3;
  * league's order.
  */
 export function nearestRivals(s: GameState, n = NEAR_RIVALS): string[] {
-  const nine = bestFiveMean(s.squad);
+  const five = bestFiveMean(s.squad);
   return s.league.clubs
     .filter((c) => c.id !== s.clubId)
-    .map((c) => ({ id: c.id, d: Math.abs(c.strength - nine) }))
+    .map((c) => ({ id: c.id, d: Math.abs(c.strength - five) }))
     .sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, n)
     .map((c) => c.id);
@@ -328,7 +328,7 @@ export function checkState(s: GameState): string[] {
   if (!Array.isArray(s.eventDeck.flags)) out.push('event deck has no chain flags');
   if (s.eventDeck.modifiers.some((m) => m.weeksLeft <= 0)) out.push('expired modifier kept');
   if (s.reputation < 1 || s.reputation > 100) out.push(`reputation out of range: ${s.reputation}`);
-  // The lineup (#69): nine slots, nobody listed twice (men who have left are cleaned on match day, so they may linger a week).
+  // The lineup (#69): five slots, nobody listed twice (men who have left are cleaned on match day, so they may linger a week).
   if (!s.lineup || s.lineup.starters.length !== ON_FIELD) out.push(`lineup has ${s.lineup?.starters.length ?? 'no'} slots`);
   else {
     const ids = [...s.lineup.starters.filter((id): id is string => id !== null), ...s.lineup.bench];
@@ -778,11 +778,11 @@ function rivalStylesNow(s: GameState): RivalStylesNow {
   for (const c of s.league.clubs) {
     if (c.id === s.clubId) continue;
     const sheet = rivalSheet(c);
-    const nine = (sheet.roster ?? []).filter((e) => e.stats).map((e) => overallRating({ stats: e.stats!, position: e.position }));
+    const five = (sheet.roster ?? []).filter((e) => e.stats).map((e) => overallRating({ stats: e.stats!, position: e.position }));
     clubs.set(c.id, {
       tactics: sheet.tactics ?? DEFAULT_TACTICS,
       strength: c.strength,
-      fielded: nine.length ? nine.reduce((t, x) => t + x, 0) / nine.length : c.strength,
+      fielded: five.length ? five.reduce((t, x) => t + x, 0) / five.length : c.strength,
     });
   }
   const open: number[] = [];

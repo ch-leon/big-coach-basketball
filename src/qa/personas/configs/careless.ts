@@ -4,7 +4,7 @@ export default {
   difficulties: ['easy', 'normal', 'hard'], mistakeRate: 0.60,
   events: 'random', training: 'random',
   facilities: { policy: 'neglect', builds: [], reserve: 0 },
-  recruits: { policy: 'stars', floor: 13, reserve: 0, wageWeeks: 0, renewStars: false },
+  recruits: { policy: 'stars', floor: 10, reserve: 0, wageWeeks: 0, renewStars: false },
   staff: { roles: [], fromWeek: 1, reserve: 0 },
   tactics: 'mismatch',
   points: { policy: 'random', hold: 0.5 }, releases: 'depth',

@@ -224,7 +224,7 @@ const csvCell = (v: string | number): string => {
   const s = String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
-const DIARY_HEAD = ['series', 'season', 'week', 'elapsed', 'phase', 'n', 'training_focus', 'points_spent', 'points_on', 'points_left', 'signings', 'releases', 'action_facilities', 'staff', 'action_events', 'tactics', 'match', 'ladder', 'premiers', 'cash', 'cash_delta', 'cap_used', 'cap_limit', 'cap_next', 'cap_protected', ...FINANCE_LINES.map(k => `cash_${k}`), 'xp_gained', 'xp_training', 'xp_match', 'level_ups', 'stars_gained', 'squad_overall', 'best_nine', 'top_overall', 'at_ceiling', 'squad_size', 'in_debt'];
+const DIARY_HEAD = ['series', 'season', 'week', 'elapsed', 'phase', 'n', 'training_focus', 'points_spent', 'points_on', 'points_left', 'signings', 'releases', 'action_facilities', 'staff', 'action_events', 'tactics', 'match', 'ladder', 'premiers', 'cash', 'cash_delta', 'cap_used', 'cap_limit', 'cap_next', 'cap_protected', ...FINANCE_LINES.map(k => `cash_${k}`), 'xp_gained', 'xp_training', 'xp_match', 'level_ups', 'stars_gained', 'squad_overall', 'best_five', 'top_overall', 'at_ceiling', 'squad_size', 'in_debt'];
 function diaryCells(series: string, d: DiaryRow, n = 1): (string | number)[] {
   return [series, d.season, d.week, d.elapsed, d.phase, n, d.focus, d.pointsSpent, d.pointsOn, d.pointsLeft, d.signings, d.releases, d.facilities, d.staff, d.events, d.tactics, d.match, d.ladder ?? '', d.premiers ? 'yes' : '', Math.round(d.cash), Math.round(d.cashDelta), Math.round(d.capUsed), Math.round(d.capLimit), Math.round(d.capNext), Math.round(d.capProtected), ...FINANCE_LINES.map(k => Math.round(d.finance[k])), Math.round(d.xpGained), Math.round(d.xpTraining), Math.round(d.xpMatch), d.levelUps, d.starsGained, d.squadOverall.toFixed(1), d.bestFive.toFixed(1), d.topOverall.toFixed(1), d.atCeiling, d.squadSize, d.inDebt ? 'yes' : ''];
 }
@@ -252,7 +252,7 @@ export function personaDiaryFiles(runs: readonly SoakResult[]): { name: string; 
 export function personaReport(runs: readonly SoakResult[], comparison: ReturnType<typeof compareBaseline>, measured?: MeasuredMatch): string {
   const summary = summarisePersonas(runs);
   const lines = ['# AI persona career report', '',
-    'Rule-based measurement only. Seed/config/difficulty/pack identify each career in JSON. Elapsed weeks include trials. Best-nine mean includes recruitment; it is not an individual training curve. Unreached thresholds are censored, not zero. Star and potential weeks are for the players who started the career. A star week is the first week that player\'s star rating went up. Potential weeks exclude anyone who was already at their potential stars.', '',
+    'Rule-based measurement only. Seed/config/difficulty/pack identify each career in JSON. Elapsed weeks include trials. Best-five mean includes recruitment; it is not an individual training curve. Unreached thresholds are censored, not zero. Star and potential weeks are for the players who started the career. A star week is the first week that player\'s star rating went up. Potential weeks exclude anyone who was already at their potential stars.', '',
     measured
       ? `Match clock: ${measured.quarters} quarters of ${measured.quarterMinutes} minutes, ${measured.totalMinutes} minutes of match time in total.`
       : 'Match settings were not attached to this report.',
@@ -274,7 +274,7 @@ export function personaReport(runs: readonly SoakResult[], comparison: ReturnTyp
     const rep = group.find(r => r.seed === seed);
     const readings = balanceReadings(s);
     lines.push(`### ${s.key}`, '',
-      ...Object.entries(s.progression).map(([t, p]) => `- ${t} overall (best nine, including recruitment): ${fmt(p.meanWeeks)} weeks; ${p.reached} reached, ${p.censored} censored.`),
+      ...Object.entries(s.progression).map(([t, p]) => `- ${t} overall (best five, including recruitment): ${fmt(p.meanWeeks)} weeks; ${p.reached} reached, ${p.censored} censored.`),
       `- Opening players gaining a star: ${s.stars.gained} of ${s.stars.tracked}; median ${fmt(s.stars.medianWeeks)} weeks among those who did.`,
       `- Reaching potential stars: ${s.potential.reached} of ${s.potential.tracked} (${s.potential.already} already there at week 0); median ${fmt(s.potential.medianWeeks)} weeks among those who got there later.`,
       `- Stat ceilings at the season rollover: ${s.ceilings.map(c => `S${c.season} ${c.at}/${c.squad}`).join('; ')}.`,
@@ -289,7 +289,7 @@ export function personaReport(runs: readonly SoakResult[], comparison: ReturnTyp
       `Weekly diary for seed ${seed}. Cash is the balance after the week's decisions and the match. Full rows, and the average across seeds, are in the CSV.`, '',
       table(['Wk', 'Focus', 'Points', 'Cash', 'Change', 'XP', 'Levels', 'Squad', 'Match'], (rep?.career?.diary ?? []).map(d => [weekLabel(d), d.focus, d.pointsSpent ? `${d.pointsSpent} ${d.pointsOn}`.trim() : '0', cashShort(d.cash), cashShort(d.cashDelta), Math.round(d.xpGained), d.levelUps, d.squadOverall.toFixed(1), d.match])), '',
       'Mean across seeds, one row per week. Debt is the share of careers in the red. Win% ignores byes and forfeits.', '',
-      table(['Wk', 'n', 'Cash', 'Change', 'XP', 'Levels', 'Squad', 'Best 9', 'Debt', 'Win%'], weeklyMean(group.map(r => r.career?.diary ?? [])).map(w => [weekLabel(w), w.n, cashShort(w.cash), cashShort(w.delta), Math.round(w.xp), w.levels.toFixed(2), w.overall.toFixed(1), w.bestFive.toFixed(1), pct(w.debt), pct(w.winRate)])), '',
+      table(['Wk', 'n', 'Cash', 'Change', 'XP', 'Levels', 'Squad', 'Best 5', 'Debt', 'Win%'], weeklyMean(group.map(r => r.career?.diary ?? [])).map(w => [weekLabel(w), w.n, cashShort(w.cash), cashShort(w.delta), Math.round(w.xp), w.levels.toFixed(2), w.overall.toFixed(1), w.bestFive.toFixed(1), pct(w.debt), pct(w.winRate)])), '',
       'Offence × opposing defence win share versus the rest. Draws count as half; trials and forfeits are excluded. WARNING requires ≥10 games in both groups and ≥15 percentage points difference. These are observational, confounded by squad and difficulty; they do not prove a balance defect.', '',
       table(['Cell', 'Games', 'Win share', 'Rest games', 'Rest win share', 'Difference', 'Flag'], s.strategies.map(o => [o.cell, o.games, pct(o.winShare), o.restGames, pct(o.restWinShare), pct(o.difference), o.warning ? 'WARNING' : ''])), '');
   }

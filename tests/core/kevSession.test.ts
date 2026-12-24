@@ -39,7 +39,7 @@ function sendAndReturn(s: GameState): { state: GameState; returned: ReturnType<t
 }
 
 describe('the catalogue', () => {
-  it("is one of the best nine for a week, 60 Snags, and Kev's Last Pair", () => {
+  it("is one of the best five for a week, 60 Snags, and Kev's Last Pair", () => {
     expect(MISSION_IDS).toContain('kevSession');
     expect(MISSIONS.kevSession).toMatchObject({ weeks: 1, who: 'first-grade', cost: { snags: 60 }, reward: { kind: 'gear', gearId: 'kevsLastPair' }, building: null });
     expect(missionCost('kevSession')).toEqual({ electrolytes: 0, smarts: 0, snags: 60 });

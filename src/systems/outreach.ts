@@ -148,7 +148,7 @@ function ladderOrder(ids: readonly SupporterMilestoneId[]): SupporterMilestoneId
  * left. Refuses outside the club loop or when the day can't run, and changes nothing.
  */
 export function previewOutreach(state: GameState, dayId: OutreachDayId): { ok: true; preview: OutreachPreview } | OutreachRefusal {
-  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Outreach days run in League careers with Card Week off.' };
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Outreach days run in League careers.' };
   const day = Object.prototype.hasOwnProperty.call(OUTREACH_DAYS, dayId) ? OUTREACH_DAYS[dayId] : undefined;
   if (!day) return { ok: false, reason: 'unknown', message: 'That outreach day does not exist.' };
   const block = outreachBlock(state, day);

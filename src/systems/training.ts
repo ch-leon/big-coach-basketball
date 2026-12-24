@@ -53,7 +53,7 @@ export function ageMod(age: number): number {
 
 /**
  * The buildings whose shared XP bonus a career's weekly and match XP use. A League
- * career with Card Week off runs the club loop instead and gets none (#965);
+ * career runs the club loop instead and gets none (#965);
  * Card Week careers and Classic keep it.
  */
 export function xpBonusFacilities(state: Pick<GameState, 'facilities' | 'competitions'>): PlacedFacility[] {

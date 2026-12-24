@@ -53,7 +53,7 @@ interface LeaguePersonaSeason {
   status: 'complete' | 'sacked' | 'partial';
   leagueId: string;
   cashRound7: number | null;
-  /** Mean overall of the best nine, cap level bought and salaries on the books at the endpoint. */
+  /** Mean overall of the best five, cap level bought and salaries on the books at the endpoint. */
   bestFive: number;
   capLevel: number;
   payroll: number;
@@ -359,7 +359,7 @@ const medianOf = (values: readonly number[]): number => {
 function comparisonMarkdown(results: readonly LeaguePersonaResult[]): string[] {
   const lines = ['## Coaches compared', '',
     'Medians over the careers that played the season; spending is the mean. A sacked career leaves the later rows.', '',
-    '| Persona | Difficulty | Season | Careers | Local / Championship / Premier | Wins | Titles | Sacked | Patience | Best nine | Payroll | Cap level | Signings | Buildings | Cap | Staff and plays | Close cash |',
+    '| Persona | Difficulty | Season | Careers | Local / Championship / Premier | Wins | Titles | Sacked | Patience | Best five | Payroll | Cap level | Signings | Buildings | Cap | Staff and plays | Close cash |',
     '| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
   const groups = new Map<string, { persona: string; difficulty: string; seasons: LeaguePersonaSeason[] }>();
   for (const r of results) for (const s of r.seasons) {
@@ -389,7 +389,7 @@ function pairedMarkdown(results: readonly LeaguePersonaResult[]): string[] {
     ['Titles', 2, r => r.seasons.filter(s => s.premiership).length],
     ['Highest league (0 to 2)', 2, r => Math.max(...r.seasons.map(s => LEAGUES.findIndex(id => s.leagueId.endsWith(id))))],
     ['Sacked', 2, r => Number(r.seasons.some(s => s.status === 'sacked'))],
-    ['Closing best nine', 1, r => r.seasons[r.seasons.length - 1]!.bestFive],
+    ['Closing best five', 1, r => r.seasons[r.seasons.length - 1]!.bestFive],
     ['Closing cash', 0, r => r.seasons[r.seasons.length - 1]!.cash],
   ];
   const lines = ['### Paired gaps', '',

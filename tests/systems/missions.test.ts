@@ -47,7 +47,7 @@ function ready(s: GameState, patch: { smarts?: number; scout?: 0 | 1 | 2 | 3; of
   return next;
 }
 
-/** The club's best fit player: always one of the best nine. */
+/** The club's best fit player: always one of the best five. */
 const ace = (s: GameState) => s.squad.find(p => firstGradeIds(s.squad).has(p.id))!;
 
 function preview(s: GameState, missionId: MissionId, playerId = ace(s).id): MissionPreview {
@@ -190,7 +190,7 @@ describe('time away and the matches missed', () => {
 });
 
 describe('who can go', () => {
-  it('is one of the best nine by overall rating among fit, unsuspended players; ties go to the younger, then squad order', async () => {
+  it('is one of the best five by overall rating among fit, unsuspended players; ties go to the younger, then squad order', async () => {
     await leagueCareer();
     const s = until(5);
     const ranked = [...s.squad].sort((a, b) => overallRating(b) - overallRating(a));
@@ -207,7 +207,7 @@ describe('who can go', () => {
     expect([...firstGradeIds(same)]).toEqual([same[youngest]!.id, ...same.slice(2, youngest).map(p => p.id)].slice(0, 9));
   });
 
-  it('refuses a player outside the best nine', async () => {
+  it('refuses a player outside the best five', async () => {
     await leagueCareer();
     const s = ready(until(5));
     const reserve = s.squad.find(p => !firstGradeIds(s.squad).has(p.id))!;
@@ -287,7 +287,7 @@ describe('who can go', () => {
       return next;
     };
     // A new career has 10 players: with the camper and the goer away, 8 are left for the match. There is no
-    // cover rule (4 Dec 2026), so the mission still goes; the club plays a man down.
+    // cover rule (4 Dec 2026), so the mission still goes; the club plays a man short.
     const short = leave(15);
     expect(short.squad.length).toBeLessThan(13);
     expect(previewMission(short, 'roundabout', goer.id)).toMatchObject({ ok: true });

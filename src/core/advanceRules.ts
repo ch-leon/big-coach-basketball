@@ -46,7 +46,7 @@ const EXPIRING_WEEKS = MORALE.EXPIRING_WEEKS;
 
 /**
  * Stop before a week whose player fixture has nobody fit to play it. There is no
- * minimum squad (a short club plays a man down), so only an empty fit list
+ * minimum squad (a short club plays a man short), so only an empty fit list
  * stops the week: that match would be forfeited.
  */
 export function forfeitRisk(input: {
@@ -84,7 +84,7 @@ export function newlyInjuredStarters<T extends SquadMember>(
   before: readonly T[],
   after: readonly T[],
   rating: (p: T) => number,
-  /** The coach's picked starters (#69); the best nine by rating when absent. */
+  /** The coach's picked starters (#69); the best five by rating when absent. */
   picked?: ReadonlySet<string>,
 ): string[] {
   const starters = picked ?? regularStarterIds(before, rating);

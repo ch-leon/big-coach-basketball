@@ -248,7 +248,7 @@ describe('player matchday injuries (GitHub #7)', () => {
   });
 });
 
-describe('forfeit only when nobody is fit (a short squad plays a man down)', () => {
+describe('forfeit only when nobody is fit (a short squad plays a man short)', () => {
   beforeEach(() => {
     clearTickHooks();
     clearSeasonHooks();
@@ -270,7 +270,7 @@ describe('forfeit only when nobody is fit (a short squad plays a man down)', () 
     });
   });
 
-  it('a short squad still plays: with 3 fit players the match starts a man down, with no forfeit (4 Dec 2026)', () => {
+  it('a short squad still plays: with 3 fit players the match starts a man short, with no forfeit (4 Dec 2026)', () => {
     const fit = Array.from({ length: 3 }, (_, i) => ({
       ...generatePlayer(makeRng(200 + i), { age: 24 }),
       id: `short${i}`,
@@ -284,7 +284,7 @@ describe('forfeit only when nobody is fit (a short squad plays a man down)', () 
     c.stop();
   });
 
-  it('applies a loss and notifies only when nobody at all is fit (a short squad plays a man down)', () => {
+  it('applies a loss and notifies only when nobody at all is fit (a short squad plays a man short)', () => {
     const injured = Array.from({ length: SQUAD_MIN }, (_, i) => ({
       ...generatePlayer(makeRng(i + 1), { age: 24 }),
       id: `p${i}`,

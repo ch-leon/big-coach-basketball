@@ -7,7 +7,7 @@
 // confirm. Nothing on this screen works a number out: the confirm shows the preview
 // captureMissionPreview took and hands it to confirmMission, and CALL HOME does the same
 // with captureCallHomePreview and confirmCallHome. Cancel at any step spends nothing.
-// Only in League careers with Card Week off (clubLoopOn).
+// Only in League careers (clubLoopOn).
 
 import { advanceInProgress } from '../../core/advance';
 import { leagueIntervalStart } from '../../core/time';

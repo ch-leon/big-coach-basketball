@@ -75,7 +75,7 @@ const refuse = (reason: RefreshRefusalReason, message: string): RefreshRefusal =
  * too little Electrolytes, and changes nothing.
  */
 export function previewRefresh(state: GameState): { ok: true; preview: RefreshPreview } | RefreshRefusal {
-  if (!clubLoopOn(state)) return refuse('off', 'The scouts work in League careers with Card Week off.');
+  if (!clubLoopOn(state)) return refuse('off', 'The scouts work in League careers.');
   const faces = refreshNewFaces(scoutOfficeLevel(state));
   if (faces < 1) return refuse('locked', 'Build a Scout Office to send the scouts.');
   const used = refreshesUsed(state);

@@ -234,7 +234,7 @@ export function validMatchIncome(value: unknown, state?: { season: number; week?
       || !['played', 'trial', 'unplayed'].includes(String(r.kind)) || typeof r.neutral !== 'boolean'
       || !['homeSponsor', 'awaySponsor', 'homeStand'].every(k => integer(r[k], 0, 3))) return false;
     if (state && r.season > state.season) return false;
-    // Club loop (#1020): the named sponsors paying at tip-off. Only a League career with Card Week off has them,
+    // Club loop (#1020): the named sponsors paying at tip-off. Only a League career has them,
     // and only for a match the player's club is in. Older saves simply lack the field.
     if (r.sponsors !== undefined && (!Array.isArray(r.sponsors) || r.sponsors.length < 1 || r.sponsors.length > SPONSOR_IDS.length
       || !r.sponsors.every(isCashSponsorId) || new Set(r.sponsors).size !== r.sponsors.length

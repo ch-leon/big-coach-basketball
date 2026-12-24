@@ -32,12 +32,12 @@ export const STAT_MAX = 100;
 
 /**
  * The league's rating centre and where a new game starts against it (N5, #140).
- * Rival strength is the mean overall of a club's best nine; the content
+ * Rival strength is the mean overall of a club's best five; the content
  * pack's rivals (data/league.ts) are spread around MEAN, and systems/rivals.ts
  * pulls their development back toward it. The player's starting squad is generated like a
  * rival's: START_STARS stars for a hero, one first-grader per position around
  * START_FIRST_GRADE (moved by the difficulty's startRating), and depth players
- * START_DEPTH_GAP below, so on Normal the best nine starts level with the rival
+ * START_DEPTH_GAP below, so on Normal the best five starts level with the rival
  * mean (within a point) instead of thirteen above it; #148 moved it down from
  * two above so an idle club is a mid-table side in its first season.
  * The free-agent pool sits around the league too (N12): a new club's pool is

@@ -158,14 +158,14 @@ export function sitDownWithCheapest(): { sponsor: SponsorId; signed: boolean } |
   return done.ok ? { sponsor: sponsor.id, signed: captured.preview.signs !== null } : { refused: `${sponsor.id} confirm: ${done.message}` };
 }
 
-/** Rating points a signing must add to the whole nine before he is worth a fee. */
+/** Rating points a signing must add to the whole five before he is worth a fee. */
 const MIN_GAIN = 2;
 
 /** A private decision RNG. Never consumes or replaces the game's random stream. */
 export function createPersonaManager(config: PersonaConfig, seed: number, ops: SoakOperations) {
   const rng = makeRng(seed ^ 0x534a1);
-  /** The nine and a full bench of four. */
-  const MATCH_DAY = 13;
+  /** The five and a full bench of five. */
+  const MATCH_DAY = ON_FIELD * 2;
   const decisions = { considered: 0, mistakes: 0 };
   let log = emptyWeekLog();
   /** The spending diary for the week. Written as decisions are made, never read by one. */
@@ -196,11 +196,10 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     const { tier, purchasedLevel, lastPurchaseSeason } = s.capAccount;
     if (!CAP_UPGRADE_TIERS.includes(tier)) return 'locked';
     if (lastPurchaseSeason === careerActionClock(s).season) return 'nothing left';
-    // Card Week's held cap cards count towards the limit of three, as they do on the game's own offer.
-    if (purchasedLevel + (0) >= 3) return 'nothing left';
+    if (purchasedLevel >= 3) return 'nothing left';
     return capUpgradePrice(tier, purchasedLevel) ?? 'nothing left';
   }
-  /** Cash a cap-first coach keeps back from signings and buildings while an upgrade is on sale. Staff and plays can still spend it. */
+  /** Cash a cap-first coach keeps back from signings and buildings while an upgrade is on sale. Staff can still spend it. */
   const heldForCap = (): number => {
     const price = config.capUpgrade?.policy === 'first' ? capOffer() : 0;
     return typeof price === 'number' ? price : 0;
@@ -252,8 +251,8 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     skipped('building', why.reason, why.target, why.price);
   }
 
-  /** Effective rating the club's best nine would gain, each man in his slot, with everyone fit. */
-  function gainToNine(squad: readonly Player[]): (p: Player) => number {
+  /** Effective rating the club's best five would gain, each man in his slot, with everyone fit. */
+  function gainToFive(squad: readonly Player[]): (p: Player) => number {
     const fit = (p: Player): Player => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 });
     const strength = (men: readonly Player[]): number => {
       const byId = new Map(men.map(p => [p.id, p]));
@@ -286,8 +285,8 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       const pool = discoveredFreeAgents(s).filter(p => !p.junior && isFieldable(p));
       let wanted = pool.sort(config.recruits.policy === 'minimum' ? (a, b) => a.wage - b.wage || byRating(a, b) : byRating);
       if (config.recruits.policy === 'improve') {
-        // The man who lifts the nine most, in his position. Short of numbers, then the cheapest cover.
-        const gain = gainToNine(s.squad);
+        // The man who lifts the five most, in his position. Short of numbers, then the cheapest cover.
+        const gain = gainToFive(s.squad);
         const worth = new Map(pool.map(p => [p.id, gain(p)]));
         const starts = (p: Player): number => (worth.get(p.id)! >= MIN_GAIN ? worth.get(p.id)! : 0);
         wanted = pool.filter(p => short || starts(p) > 0)

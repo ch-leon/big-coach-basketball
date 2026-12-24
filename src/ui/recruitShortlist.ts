@@ -66,7 +66,7 @@ export interface RecruitFit {
 }
 
 const surname = (p: Player): string => p.name.split(' ').pop() ?? p.name;
-/** "centre", "five-eighth": a position as a sentence says it. */
+/** "centre", "point guard": a position as a sentence says it. */
 export const positionWord = (pos: Position): string => positionLabel(pos).toLowerCase();
 
 /**

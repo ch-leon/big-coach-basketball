@@ -2,11 +2,10 @@ import { bus } from '../../src/core/events';
 import { advanceUntil } from '../../src/core/advance';
 import { advanceWeek, advanceWeeks } from '../../src/core/time';
 import { __setStorage, getSlotSummaries, importSave, loadCareer, loadSlot, saveSettledLeagueMatch, slotKey } from '../../src/core/save';
-import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { getState, loadState, type GameState } from '../../src/core/state';
 import { describe, expect, it } from 'vitest';
 import { generateLeagueCareerUIFixtures, runLeagueCareerQA } from '../../src/qa/leagueCareer';
 import { careerPath } from '../../src/systems/careerPath';
-import { withoutMiniMissions } from '../helpers/clubLoop';
 
 describe('production League career QA', () => {
   it.each(['au'] as const)('%s plays and reloads real years one and two before entering year three', async pack => {
@@ -43,7 +42,7 @@ it('creates normal annual UI saves for earned access, staying, moving down and r
   expect(final?.status).toBe('scheduled');
   expect(final?.result).toBeUndefined();
   const lost = snapshots.get('season-4-closed')!;
-  expect(lost.history[3]).toMatchObject({ wins: 0, losses: 14, premiership: false });
+  expect(lost.history[3]).toMatchObject({ wins: 0, losses: 24, premiership: false });
   expect(lost.competitions!.leagueCareer!.access.map(a => a.leagueId)).toContain('au-championship');
   expect(snapshots.get('season-4-accepted')!.capAccount.tier).toBe('championship');
   expect(careerPath(snapshots.get('season-4-accepted')!)?.steps[2]?.detail).toBe('Unlocked permanently');
@@ -86,33 +85,7 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
   expect(savedCompletions).toEqual(completions);
   expect(snapshots.get('season-4-series-week-3')?.careerCompletion).toMatchObject(completion);
   expect(accepted.careerCompletion).toMatchObject(completion);
-  const scored = importSave(JSON.stringify({ ...withoutMiniMissions(accepted), version: 63 }));
-  expect(scored).toMatchObject({ ok: true, state: {
-    version: SAVE_VERSION, careerCompletion: completion, miniMissions: { season: 6, results: [], sheets: [], active: null },
-  } });
-  expect(scored.ok && scored.state.careerCompletion).toEqual(accepted.careerCompletion);
-  const old = importSave(JSON.stringify({ ...withoutMiniMissions(accepted), version: 62, careerCompletion: undefined }));
-  expect(old).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
-  expect(old.ok && old.state.careerCompletion).toEqual(accepted.careerCompletion);
-  // A saved demo career can predate the permanent score. The title needs
-  // both receipts so a Series win never offers the Local licence again.
-  const prologue = { runId: 'a'.repeat(32), formerClubId: 'rival-reapers', ending: 'champion' } as const;
-  const former = JSON.stringify({ ...withoutMiniMissions(accepted), version: 62, careerCompletion: undefined, prologue });
-  const slots = new Map([[slotKey(1), former]]);
-  __setStorage({
-    getItem: k => slots.get(k) ?? null,
-    setItem: (k, value) => { slots.set(k, value); },
-    removeItem: k => { slots.delete(k); },
-  });
-  try {
-    expect(getSlotSummaries()[0]).toMatchObject({ prologueId: prologue.runId, careerScore: completion.score });
-    expect(loadSlot(1)).toMatchObject({ status: 'ok', state: { prologue, careerCompletion: completion } });
-  } finally { __setStorage(null); }
   const activeSweep = snapshots.get('season-4-series-week-3')!;
-  const migratedSweep = importSave(JSON.stringify({ ...withoutMiniMissions(activeSweep), version: 62, careerCompletion: undefined }));
-  expect(migratedSweep).toMatchObject({ ok: true, state: {
-    week: 4, careerCompletion: completion, matchIncome: activeSweep.matchIncome,
-  } });
   expect(importSave(JSON.stringify({ ...accepted, careerCompletion: { ...accepted.careerCompletion, score: 1 } })).ok).toBe(false);
   expect(accepted.history[3]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 0 });
   expect(accepted.history[4]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 1 });

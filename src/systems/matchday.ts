@@ -282,7 +282,7 @@ export function registerPlayerMatchSystem(): void {
 
     const absent = lineupAbsences(state);
     const fit = fitSquadCount(state.squad.filter(p => !absent.has(p.id)));
-    // No minimum squad (Leon, 4 Dec 2026): a short club plays short, a man down or with an empty
+    // No minimum squad (Leon, 4 Dec 2026): a short club plays short, a man short or with an empty
     // bench. Only a club with nobody fit at all cannot take the field and forfeits.
     if (fit === 0) {
       const result = forfeitResult(fixture);

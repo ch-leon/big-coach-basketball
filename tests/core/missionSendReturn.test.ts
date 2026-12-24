@@ -56,11 +56,11 @@ function offerRoundabout(): void {
     lastOffered: { ...m.lastOffered, roundabout: { season: s.season, elapsedIntervals: now } } } } });
 }
 
-/** The club's best fit player: always one of the best nine. */
+/** The club's best fit player: always one of the best five. */
 const ace = (s: GameState = getState()) => s.squad.find(p => firstGradeIds(s.squad).has(p.id))!;
 const player = (id: string, s: GameState = getState()) => s.squad.find(p => p.id === id)!;
 
-/** Everyone on the club's team sheet (the nine and the bench). */
+/** Everyone on the club's team sheet (the five and the bench). */
 function onSheet(match: Events['match:started']): string[] {
   const own = match.home.clubId === getState().clubId ? match.home : match.away;
   return [...(own.roster ?? []), ...(own.bench ?? [])].flatMap(p => p.id ? [p.id] : []);
@@ -108,7 +108,7 @@ async function careerAt(week: number, seed = 42): Promise<void> {
 }
 
 describe('Open the New Roundabout, end to end', () => {
-  it('a best-nine player sent in a league week misses that match, its XP and training, and is back for the next with $3,000 added once', async () => {
+  it('a best-five player sent in a league week misses that match, its XP and training, and is back for the next with $3,000 added once', async () => {
     await careerAt(5);
     offerRoundabout();
     const goer = ace();

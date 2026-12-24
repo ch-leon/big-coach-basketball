@@ -89,20 +89,19 @@ describe('QA coach spending (#1769)', () => {
     }
   });
 
-  it('min-maxer signs the man who lifts the nine in his position, not the best overall', () => {
+  it('min-maxer signs the man who lifts the five in his position, not the best overall', () => {
     const fresh = createNewGame('x', 1);
     const seedMan = fresh.squad[0]!;
     const agent = fresh.freeAgents.find(p => !p.junior)!;
-    const spots: Player['position'][] = ['PG', 'SG', 'SG', 'SF', 'PG', 'SG', 'PG', 'C', 'PF',
-      'SG', 'SF', 'PF', 'PF', 'PG', 'PG', 'PG', 'SF'];
+    const spots: Player['position'][] = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG', 'SF', 'PF', 'C', 'SG'];
     const squad = spots.map((position, i) => rated(seedMan, `own${i}`, position, position === 'SG' ? 70 : position === 'C' ? 35 : 50));
-    const halfback = rated(agent, 'classy-half', 'SG', 66);
-    const prop = rated(agent, 'solid-prop', 'C', 58);
-    career({ money: 5_000_000, squad, freeAgents: [halfback, prop], playerPopulation: { ...getState().playerPopulation, shortlistIds: ['classy-half', 'solid-prop'] } });
+    const guard = rated(agent, 'classy-guard', 'SG', 66);
+    const centre = rated(agent, 'solid-centre', 'C', 58);
+    career({ money: 5_000_000, squad, freeAgents: [guard, centre], playerPopulation: { ...getState().playerPopulation, shortlistIds: ['classy-guard', 'solid-centre'] } });
     setState({ capAccount: { ...getState().capAccount, tier: 'premier' } });
     const manager = coach({ facilities: { ...base.facilities, policy: 'none' }, staff: { ...base.staff, roles: [] } });
     manager.weekly();
-    expect(manager.takeSpending().bought.map(b => b.name)).toEqual(['solid-prop']);
+    expect(manager.takeSpending().bought.map(b => b.name)).toEqual(['solid-centre']);
   });
 
   it('reserves against the appointment fee a hire really costs', () => {
@@ -117,13 +116,13 @@ describe('QA coach spending (#1769)', () => {
     career({ unlocks: undefined });
     const agent = getState().freeAgents.find(p => !p.junior)!;
     const fee = signingFee(getState(), agent);
-    setState({ squad: getState().squad.slice(0, 10), freeAgents: [agent], money: fee + FACILITY_CATALOG.trainingPaddock.cost - 1,
+    setState({ squad: getState().squad.slice(0, 9), freeAgents: [agent], money: fee + FACILITY_CATALOG.trainingPaddock.cost - 1,
       playerPopulation: { ...getState().playerPopulation, shortlistIds: [agent.id] } });
     const manager = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, reserve: 0 }, staff: { ...base.staff, roles: [] } });
     manager.weekly();
     expect(manager.takeSpending().bought.map(b => b.kind)).toEqual(['signing']);
     // The rule is for a coach improving the side; the others keep their usual order.
-    setState({ squad: getState().squad.slice(0, 10), facilities: [], freeAgents: [agent], money: fee + FACILITY_CATALOG.trainingPaddock.cost - 1 });
+    setState({ squad: getState().squad.slice(0, 9), facilities: [], freeAgents: [agent], money: fee + FACILITY_CATALOG.trainingPaddock.cost - 1 });
     const casual = coach({ facilities: { ...base.facilities, reserve: 0 }, recruits: { ...base.recruits, policy: 'short', reserve: 0 }, staff: { ...base.staff, roles: [] } });
     casual.weekly();
     expect(casual.takeSpending().bought.map(b => b.kind)).toEqual(['building']);
@@ -192,7 +191,7 @@ describe('paired gaps in the League report (#1783)', () => {
   const run = (persona: string, seed: number, wins: number[], problems: string[] = []) => ({
     careerMode: 'league', pack: 'au', persona, difficulty: 'normal', seed, intervals: 0, saves: [], problems,
     seasons: wins.map((w, i) => ({ season: i + 1, status: 'complete', leagueId: 'au-local', wins: w, draws: 0, losses: 0, premiership: false, patience: 5,
-      bestNine: 60, payroll: 0, capLevel: 0, cash: 0, spending: [], cardsKept: {}, cardsPlayed: {} })),
+      bestFive: 60, payroll: 0, capLevel: 0, cash: 0, spending: [], cardsKept: {}, cardsPlayed: {} })),
   }) as unknown as LeaguePersonaResult;
   const row = (report: string) => report.split('\n').filter(l => l.startsWith('| a |') && l.includes('['))[0];
 

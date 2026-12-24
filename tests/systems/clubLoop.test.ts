@@ -24,7 +24,7 @@ function league(extra: Partial<GameState> = {}): GameState {
 }
 
 describe('who the club loop runs for', () => {
-  it('is on in a League career with Card Week off, and off in Card Week and Classic careers', () => {
+  it('is on in a League career, and off in Card Week and Classic careers', () => {
     expect(clubLoopOn(league())).toBe(true);
     expect(clubLoopOn(createNewGame('Classic', 5))).toBe(false);
   });
@@ -74,7 +74,7 @@ describe('the buildings’ XP bonus', () => {
   const result = { events: [], players: [], homeScore: 12, awayScore: 0 } as unknown as MatchResult;
   const bonus = facilityXpMultiplier(buildings);
 
-  it('is gone from weekly and match XP in a League career with Card Week off', () => {
+  it('is gone from weekly and match XP in a League career', () => {
     const s = league();
     expect(xpBonusFacilities(s)).toEqual([]);
     expect(trainWeek(fresh, xpBonusFacilities(s), 'balanced', true).xp).toBe(PROGRESSION.WEEKLY_XP);

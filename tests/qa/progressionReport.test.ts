@@ -102,7 +102,7 @@ describe('three-season progression report (#541)', () => {
     }
   }, 60_000);
 
-  it('shows the matchday 13 growing with each of the four drill setups (#964)', () => {
+  it('shows the matchday ten growing with each of the four drill setups (#964)', () => {
     const report = seed541;
     const producing = Object.values(FACILITY_CATALOG).filter(f => f.production).map(f => f.id).sort();
     expect(report.schema).toBe(3);
@@ -121,11 +121,11 @@ describe('three-season progression report (#541)', () => {
       }
     }
     const [none, paddock, level1, level3] = report.drills.map(d => d.seasons[0]!);
-    // No drills: XP alone, about 115 points a season for a matchday 13 (#964).
+    // No drills: XP alone, 72 points a season for a matchday ten (#964).
     expect(none!.sessions).toBe(0);
     expect(none!.drillPoints).toBe(0);
-    expect(none!.xpPoints).toBeGreaterThan(90);
-    expect(none!.xpPoints).toBeLessThan(130);
+    expect(none!.xpPoints).toBeGreaterThan(55);
+    expect(none!.xpPoints).toBeLessThan(90);
     // Drills don't change XP while there is room, and spend every full eight of a season's pay.
     for (const y of [paddock!, level1!, level3!]) {
       expect(y.xpPoints).toBe(none!.xpPoints);

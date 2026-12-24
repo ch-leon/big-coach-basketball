@@ -100,7 +100,7 @@ export function projectCampDeparture(
     const story = miniMissionBooking(state,id,[targetSlot]);
     if (story) reason = `${story.title} needs ${player.name} in Week ${story.week}.`;
   }
-  // No minimum squad: a short club plays a man down, so the trip is never refused for cover.
+  // No minimum squad: a short club plays a man short, so the trip is never refused for cover.
   const remaining = fit.filter((p) => p.id !== id).length;
   const side = reason ? selected : resolveLineup(state.lineup, squad, new Set([...others, id]));
   const cover = reason
