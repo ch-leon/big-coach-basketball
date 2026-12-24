@@ -84,7 +84,7 @@ export function sponsorPerkText(perk: SponsorPerk): string {
     case 'outreachSupporters': return `Every outreach day brings ${perk.amount} more supporters`;
     case 'buildDiscount': return `Buildings and upgrades cost ${perk.percent}% less`;
     // The pair itself is the sponsor's gear line (sponsorGearText).
-    case 'boots': return 'A pair of boots for the kit bag';
+    case 'boots': return 'A pair of shoes for the kit bag';
   }
 }
 
@@ -398,7 +398,7 @@ export function openSponsorsScreen(): HTMLElement | null {
     const perk = p.signs.gear && p.signs.perk.kind === 'boots' ? null : sponsorPerkText(p.signs.perk);
     return [
       el('div', { class: 'nrl-drills-dline', attrs: { 'data-sitdown-pays': '' } },
-        el('span', { text: 'Pays' }), el('span', { class: 'nrl-num', text: p.signs.pay ? `${sponsorPayText(p.signs, base)}, from the next kick-off` : 'No cash' })),
+        el('span', { text: 'Pays' }), el('span', { class: 'nrl-num', text: p.signs.pay ? `${sponsorPayText(p.signs, base)}, from the next tip-off` : 'No cash' })),
       ...(perk ? [el('div', { class: 'nrl-drills-dline nrl-spon-gives', attrs: { 'data-sitdown-gives': '' } },
         el('span', { text: 'Gives' }), el('span', { text: perk }))] : []),
     ];

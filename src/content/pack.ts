@@ -6,7 +6,7 @@
 // match/league/rules.ts and src/data/* re-export its values under their old
 // names, so call sites never see it.
 //
-// Only display strings and values live here. Data keys (`footyIQ`), card ids
+// Only display strings and values live here. Data keys (`hoopsIQ`), card ids
 // and flag ids stay as they are in the code, because saves store them. Pure
 // data and checks: no Phaser, no store, no runtime imports (config.ts imports
 // the active pack, so a runtime import of config here would be a cycle).
@@ -57,7 +57,7 @@ export interface StadiumSigns {
 
 /** The words players read for the sport. */
 export interface Vocabulary {
-  /** The `footyIQ` stat's label: "Footy IQ". Mid-sentence it is lowered by inlineIqStat(). */
+  /** The `hoopsIQ` stat's label: "Hoops IQ". Mid-sentence it is lowered by inlineIqStat(). */
   iqStat: string;
   /** The sport in a word, as a fan says it: "footy". */
   sport: string;
@@ -107,7 +107,7 @@ export const MIN_NAMES = 20;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** "Footy IQ" → "footy IQ", for the stat's name mid-sentence. */
+/** "Hoops IQ" → "Hoops IQ", for the stat's name mid-sentence. */
 export function inlineIqStat(pack: ContentPack): string {
   const s = pack.vocab.iqStat;
   return s.charAt(0).toLowerCase() + s.slice(1);

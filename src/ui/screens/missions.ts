@@ -60,7 +60,7 @@ export interface OfferView {
   name: string;
   /** Mick's line, as the News line had it. */
   line: string;
-  /** "One of your best nine", or for The Long Lunch "Your best player". */
+  /** "One of your best five", or for The Long Lunch "Your best player". */
   who: string;
   away: string;
   /** Electrolytes for the bus, Snags for a lunch; null when free. */
@@ -89,7 +89,7 @@ export interface MissionsView {
 const stepsText = (n: number): string => `${n} step${n === 1 ? '' : 's'}`;
 
 /** What a mission asks for in who goes. */
-const whoText = (mission: MissionDef): string => (mission.who === 'best' ? 'Your best player' : 'One of your best nine');
+const whoText = (mission: MissionDef): string => (mission.who === 'best' ? 'Your best player' : 'One of your best five');
 
 /** The first currency a price is in (a mission is priced in one), or null when it is free. */
 function priceOf(cost: Readonly<Record<ClubCurrency, number>>): { currency: ClubCurrency; amount: number } | null {
@@ -175,7 +175,7 @@ const HOW: Readonly<Record<MissionId, string>> = {
   bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
   longLunch: `From Week ${MISSION_FIRST_WEEK}, ${LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name).join(', ')} can each ask once. Get their bar at least half full with 2 or more steps to go and keep a sign space free. There are at least ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks between lunch offers.`,
   showAndTell: `Can turn up the week after an outreach day, from Week ${MISSION_FIRST_WEEK}.`,
-  kevSession: `Turns up now and then from Week ${MISSION_FIRST_WEEK}, until the club has the boots it hands out.`,
+  kevSession: `Turns up now and then from Week ${MISSION_FIRST_WEEK}, until the club has the shoes it hands out.`,
 };
 
 /** The last few receipts shown. */
@@ -511,7 +511,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     openModal(dialog(`Who goes on ${mission.name}`, 'data-mission-pick',
       // The heading and its line side by side, so the list keeps three rows on a short phone at large text.
       el('div', { class: 'nrl-missions-dhead' }, el('h2', { text: 'Who goes?' }),
-        el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. ${mission.who === 'best' ? 'They asked for your best player, and nobody else.' : 'Only your best nine will do.'}` })),
+        el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. ${mission.who === 'best' ? 'They asked for your best player, and nobody else.' : 'Only your best five will do.'}` })),
       el('div', { class: 'nrl-drills-dlist' },
         ...(free.length ? [] : [el('p', { class: 'nrl-drills-none', text: 'Nobody can go right now.' })]),
         ...[...free, ...candidates.filter(c => c.block)].map(c => row(c.player, c.block))),

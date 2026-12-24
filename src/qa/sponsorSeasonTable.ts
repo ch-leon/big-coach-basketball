@@ -195,7 +195,7 @@ export function runTableClub(base: GameState, club: TableClub): TableClubRun {
         // A day that reaches a milestone pays its gift in the same change.
         row.snags.gifts += s.clubLoop.snags - before + OUTREACH_DAYS[day.id].cost;
       }
-      // The match: the sponsors paying are the ones signed at kick-off.
+      // The match: the sponsors paying are the ones signed at tip-off.
       const match = tableMatch(week);
       if (match) {
         const paying = match.kind === 'played' ? payingSponsors(s) : [];

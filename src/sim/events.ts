@@ -44,7 +44,7 @@ export interface MatchInjury {
   weeks: number;
 }
 
-/** Frozen at kick-off. No lookup by name or shirt number on a later tick. */
+/** Frozen at tip-off. No lookup by name or shirt number on a later tick. */
 export interface MissionFixture {
   /** Observe the actual starter only for a youngster's bench step. */
   coverId?: string;

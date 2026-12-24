@@ -143,7 +143,7 @@ export function moraleWord(m: number): string {
   return m >= 70 ? 'Happy' : m >= 50 ? 'Content' : m >= 30 ? 'Unsettled' : 'Unhappy';
 }
 
-/** What his morale does in a match to the stats his page shows: "+4 Handling, +4 Footy IQ in matches", or null when it moves none. */
+/** What his morale does in a match to the stats his page shows: "+4 Handling, +4 Hoops IQ in matches", or null when it moves none. */
 export function moraleMatchText(p: Pick<Player, 'morale' | 'stats' | 'position'>): string | null {
   const { handling, hoopsIQ } = moralePoints(p);
   const shown = shownStats(p.position);
@@ -892,8 +892,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
             // Its tier's frame and word (specials.md, Tiers): Common, Rare or Gold for I, II or III.
             tier: traitTier(t.level ?? 1),
             ...(t.lentBy ? { gearId: t.lentBy, bandWord: 'Lent' } : t.headline ? { bandWord: 'Headline trait' } : {}),
-            ...(t.lentBy ? { hint: `Lent by ${gearDef(t.lentBy).name} for the match${t.seen ? `. On the pitch: ${t.seen}` : ''}` }
-              : t.seen ? { hint: `On the pitch: ${t.seen}` } : {}),
+            ...(t.lentBy ? { hint: `Lent by ${gearDef(t.lentBy).name} for the match${t.seen ? `. On the court: ${t.seen}` : ''}` }
+              : t.seen ? { hint: `On the court: ${t.seen}` } : {}),
           });
           if (t.lentBy) trait.setAttribute('data-lent-by', t.lentBy);
           trait.classList.add('nrl-player-trait');

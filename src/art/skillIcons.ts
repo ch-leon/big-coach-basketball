@@ -1,7 +1,7 @@
 // Skills and equipment from the player study (#1426, cards.ts at e1dedca).
 // Compare both sizes with npx vite-node scripts/skill-icon-sheet.ts /tmp/skill-icons.png
 // Six keys come straight from the player page. Captions, including the local
-// name for footyIQ, belong to the caller. Defence and captain are badges.
+// name for hoopsIQ, belong to the caller. Defence and captain are badges.
 import type { PlayerStats } from '../core/state';
 import { PixelBuffer } from './pixel';
 import { brushes, gold, ink, orange } from './iconBrushes';

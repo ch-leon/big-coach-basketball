@@ -114,7 +114,7 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
   const partner = goal === 'pair' || goal === 'beside' ? t.people[1] : undefined;
   const unavailable = partner && match.unavailable.includes(partner.id) ? partner
     : !authorised && match.unavailable.includes(id) ? player : undefined;
-  if (unavailable) return fact('pause', `${unavailable.name} was unavailable at kick-off.`);
+  if (unavailable) return fact('pause', `${unavailable.name} was unavailable at tip-off.`);
   const position = LINEUP_SLOTS[starters.indexOf(id)];
   if (position && (goal === 'bench' || goal === 'out')) {
     const forced = forcedStarterReason(goal,starters.filter(Boolean).length + bench.length);

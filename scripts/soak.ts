@@ -41,7 +41,6 @@
 // fast-forwarded, so the runs advance a week at a time like a player tapping
 // Advance Week, and in Node (no Worker) each round's matches play in place.
 import './primeField';
-import { preparePack } from '../src/content';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -100,7 +99,6 @@ for (const name of ['seasons', 'seeds', 'weeks', 'jobs']) {
 }
 const pack = str('pack') ?? 'au';
 if (pack !== 'au') throw new Error('--pack must be au');
-await preparePack(pack);
 const jsonOut = str('json');
 const shard = str('shard');
 if (args.includes('--shard') && !shard) throw new Error('--shard requires i/n');
@@ -124,7 +122,6 @@ const childIn = str('child');
 if (childIn) {
   const out = str('out')!;
   const specs = JSON.parse(readFileSync(childIn, 'utf8')) as SoakOptions[];
-  for (const spec of specs) await preparePack(spec.pack ?? 'au');
   const done = [];
   for (const spec of specs) {
     const result = spec.careerMode === 'league' ? await runLeaguePersona(spec) : runSoak(spec);

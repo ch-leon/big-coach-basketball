@@ -362,7 +362,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
   },
 ];
 
-/** What a building costs, makes and unlocks: "Training Paddock ($8,000): 4 / 6 / 8 Protein a week by level; unlocks Chase the Ute and Hot Potato". */
+/** What a building costs, makes and unlocks: "Outdoor Court ($8,000): 4 / 6 / 8 Protein a week by level; unlocks Chase the Ute and Hot Potato". */
 function loopBuildingLine(id: FacilityDefId): string {
   const def = FACILITY_CATALOG[id];
   const made = def.production
@@ -400,7 +400,7 @@ export const CLUB_LOOP_GUIDE = {
         `${t.name}: the week after an outreach day, the local primary asks for a player. One of your best five goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
         'The confirm shows every match he misses, the week he’s back for, the price and the Electrolytes (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
         `The first ${t.name} back while the kit bag hasn’t got ${SCARF.name.replace(/'/g, '’')} brings it home too: ${SCARF.effect} One scarf a club; called home, he brings none.`,
-        `${k.name.replace(/'/g, '’')} turns up now and then until you have the boots it hands out. One of your best five goes for ${k.weeks} week for ${k.cost.snags ?? 0} Snags and comes home with ${BOOTS.name.replace(/'/g, '’')}. ${BOOTS.effect} Put them on a player in the Kit bag and, a week later, his team sheet carries that trait for the match. Take them off and the next sheet doesn’t.`,
+        `${k.name.replace(/'/g, '’')} turns up now and then until you have the shoes it hands out. One of your best five goes for ${k.weeks} week for ${k.cost.snags ?? 0} Snags and comes home with ${BOOTS.name.replace(/'/g, '’')}. ${BOOTS.effect} Put them on a player in the Kit bag and, a week later, his team sheet carries that trait for the match. Take them off and the next sheet doesn’t.`,
       ],
     };
   },

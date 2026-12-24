@@ -66,7 +66,7 @@ export type TitleChoice = {
 );
 
 const DEFAULT_CLUB_NAME = 'Cavehole Crushers';
-const DEFAULT_GROUND_NAME = 'Cavehole Oval';
+const DEFAULT_GROUND_NAME = 'Cavehole Hall';
 
 const COLOR_NAMES: Record<string, string> = {
   '#f4d03f': 'Gold', '#c0392b': 'Crimson', '#2e6fd8': 'Royal blue', '#e67e22': 'Orange',

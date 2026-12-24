@@ -1,16 +1,14 @@
 // src/data/morale.ts — what a player's head does to his match (BAK-208
-// tuning, "Morale in the match"): morale over 50 sharpens his Handling and Footy IQ for the
-// afternoon, under 50 dulls them. His legs and his size are his own: a cranky
-// winger is as quick as ever, he just drops it. No dice and no new rule: the
-// live sim already reads those two stats for knock-ons, spilt kicks, ball lost
-// in contact, dummies, intercepts and ball-watching. Overridable as `morale.*`.
-// The club screens and the sim both read it; match/league/morale.ts plays it.
+// tuning, "Morale in the match"): morale over 50 sharpens his Handling and Hoops IQ for the
+// match, under 50 dulls them. His legs and his size are his own: a cranky guard is as
+// quick as ever, he just loses the ball. No dice and no new rule: the sim already reads
+// those two stats. The club screens read it; match/club/sheets.ts puts it on the sheet.
 import { MORALE, STAT_MAX } from '../config';
 import type { GameState, Player, PlayerStats } from '../core/state';
 import type { RosterEntry, TeamSheet } from '../sim/events';
 
 export const MORALE_EFFECT = {
-  /** Share of Handling and Footy IQ gained at morale 100 and lost at 0; 0 turns morale off in the match. */
+  /** Share of Handling and Hoops IQ gained at morale 100 and lost at 0; 0 turns morale off in the match. */
   swing: 0.15,
 };
 
@@ -34,7 +32,7 @@ export function moralePoints(p: Pick<Player, 'morale' | 'stats'>): { handling: n
   return { handling: points(p.stats.handling), hoopsIQ: points(p.stats.hoopsIQ) };
 }
 
-/** The sheet with `f` run over the nine and the bench. */
+/** The sheet with `f` run over the five and the bench. */
 export const mapMen = (sheet: TeamSheet, f: (e: RosterEntry) => RosterEntry): TeamSheet => ({
   ...sheet,
   ...(sheet.roster ? { roster: sheet.roster.map(f) } : {}),
@@ -55,7 +53,7 @@ export function withSquadMorale(sheet: TeamSheet, squad: readonly Player[]): Tea
   return withMorale(sheet, (e) => (e.id === undefined ? undefined : morale.get(e.id)));
 }
 
-/** The club's own sheet for match day. Card Week is balanced without morale, so its sheets leave it off. */
+/** The club's own sheet for match day. */
 export function withMatchMorale(state: Pick<GameState, 'squad'>, sheet: TeamSheet): TeamSheet {
   return withSquadMorale(sheet, state.squad);
 }

@@ -671,10 +671,10 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
           booked: true, stamp: { season: settled.season, week } });
       }
       if (gear?.bootDeal && boot.amount && current()) {
-        bus.emit('money:changed', { reason: 'Boot deal', delta: boot.amount, balance: getState().money,
+        bus.emit('money:changed', { reason: 'Shoe deal', delta: boot.amount, balance: getState().money,
           booked: true, stamp: { season: settled.season, week } });
         if (current()) bus.emitSettled('ui:notify', {
-          text: `${gear.bootDeal}'s boot deal brought in ${fmtMoney(boot.amount)}.`, kind: 'success',
+          text: `${gear.bootDeal}'s shoe deal brought in ${fmtMoney(boot.amount)}.`, kind: 'success',
         }, current);
       }
       if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);

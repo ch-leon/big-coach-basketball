@@ -9,7 +9,7 @@ import { validMatchIncome } from '../systems/matchIncome';
 import { validCareerCompletion } from '../systems/careerScore';
 import { FINANCE_LINES, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
-import { POSITION_GROUPS, POSITIONS, shownStats } from '../data/player';
+import { emptyTally, POSITION_GROUPS, POSITIONS, shownStats } from '../data/player';
 import { CLUB_CURRENCIES, FACILITY_CATALOG } from '../data/facility';
 import { TRAIT_IDS } from '../data/traits';
 import type { ActiveModifier, SeasonFinance } from './state';
@@ -49,11 +49,12 @@ const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(text)
 export function isPlayerStats(v: unknown): v is PlayerStats {
   return record(v) && !('skill' in v) && stats.every(k => range(v[k], 1, 100));
 }
-function tally(v: unknown): boolean {
-  return record(v) && ['games', 'tries', 'tackles', 'lineBreaks'].every(k => integer(v[k])) && (v.sinBins === undefined || integer(v.sinBins));
+/** One line of a player's record, whole counts only. */
+export function tally(v: unknown): boolean {
+  return record(v) && Object.keys(emptyTally()).every(k => integer(v[k]));
 }
 export function isPlayer(v: unknown): v is Player {
-  if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !isPlayerStats(v.stats)
+  if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !integer(v.heightCm, 150, 240) || !isPlayerStats(v.stats)
     || (v.catalogueId !== undefined && !validCatalogueId(v.catalogueId))
     || (v.appearanceKey !== undefined && !validAppearanceKey(v.appearanceKey))) return false;
   // Missing means a pre-ceiling v24 career. Present ceilings must be complete.
@@ -72,6 +73,10 @@ export function isPlayer(v: unknown): v is Player {
   if (v.unspentPoints !== undefined && !integer(v.unspentPoints)) return false;
   if (v.suspendedWeeks !== undefined && !integer(v.suspendedWeeks)) return false;
   if (['junior', 'departed'].some(k => v[k] !== undefined && typeof v[k] !== 'boolean')) return false;
+  // Rules to come (docs/specs/basketball-club-features.md §4 and §5): the import spots and the growth spurts read these.
+  if (v.import !== undefined && v.import !== true) return false;
+  if (v.growth !== undefined && !(record(v.growth) && integer(v.growth.finalCm, v.heightCm as number, 240)
+    && (v.growth.nextSeason === undefined || integer(v.growth.nextSeason, 1)))) return false;
   if (v.joinedSeason !== undefined && !integer(v.joinedSeason, 1)) return false;
   if (v.career !== undefined && !tally(v.career)) return false;
   if (v.seasonStats !== undefined && (!tally(v.seasonStats) || !record(v.seasonStats) || !integer(v.seasonStats.season, 1))) return false;

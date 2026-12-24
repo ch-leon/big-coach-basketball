@@ -543,7 +543,7 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     '',
     '## Moon Boot (#1008)',
     '',
-    `The same 25-year-old prop attempts ${moonBoot.drill} once per week of a ${moonBoot.injuredWeeks}-week injury, paid for by a Weights Room and Training Paddock, both level 3. Both setups use the same prices, ceilings and ordinary recovery.`,
+    `The same 25-year-old prop attempts ${moonBoot.drill} once per week of a ${moonBoot.injuredWeeks}-week injury, paid for by a Weights Room and Outdoor Court, both level 3. Both setups use the same prices, ceilings and ordinary recovery.`,
     '',
     '| Gear | Sessions while injured | Stat points |',
     '| --- | ---: | ---: |',

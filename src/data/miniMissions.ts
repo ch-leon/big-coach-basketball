@@ -6,7 +6,7 @@ export const MINI_MISSIONS = {
   unhappyTalk:     { title: 'Give me three games', mode: 'league', unit: 'league', goals: ['start', 'start', 'start'], budget: 4 },
   veteranMentor:   { title: 'Pass it on', mode: 'league', unit: 'training', goals: ['lesson', 'lesson'], budget: 2 },
   rivalUnsettled:  { title: 'Make me a centre', mode: 'league', unit: 'league', goals: ['beside', 'centre', 'centre'], budget: 4 },
-  missedCurfew:    { title: 'Earn the jumper back', mode: 'league', unit: 'league', goals: ['out', 'bench', 'start'], budget: 3 },
+  missedCurfew:    { title: 'Earn the singlet back', mode: 'league', unit: 'league', goals: ['out', 'bench', 'start'], budget: 3 },
   preseasonCamp:   { title: 'Find each other', mode: 'league', unit: 'league', goals: ['pair', 'pair'], budget: 3 },
   specialistCoach: { title: 'Two weeks on the stairs', mode: 'league', unit: 'league', goals: ['bench', 'bench'], budget: 3 },
   tvFeature:       { title: 'The fans pick', mode: 'league', unit: 'league', goals: ['vote', 'vote'], budget: 3 },

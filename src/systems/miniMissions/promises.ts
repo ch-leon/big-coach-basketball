@@ -15,7 +15,7 @@ export interface StartsPromise {
 const WORDS: Record<PromiseOutcome, { line: string; short: string }> = {
   kept: { line: "You gave me the three games you promised. I haven't forgotten.", short: 'You kept your word' },
   broken: { line: "You promised me three games in my spot. Didn't happen.", short: 'You broke your word' },
-  interrupted: { line: "Those three games you promised got cut short. That's footy. No hard feelings.", short: 'Three games, cut short' },
+  interrupted: { line: "Those three games you promised got cut short. That's basketball. No hard feelings.", short: 'Three games, cut short' },
 };
 
 /** Only the coach's own call breaks it: he ran out of spare games, missed the

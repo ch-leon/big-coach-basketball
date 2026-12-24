@@ -52,7 +52,7 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
   }
   const trainingBuilt = state.facilities.some((f) => FACILITY_CATALOG[f.defId].training);
   if (!trainingBuilt && state.money >= FACILITY_CATALOG.trainingPaddock.cost) {
-    return { text: "Get a paddock down, coach. The boys can't train on a promise.", screen: 'build' };
+    return { text: "Get a court down, coach. The boys can't train on a promise.", screen: 'build' };
   }
   const fixture = nextSeasonFixture(state);
   const opponent = fixture && state.league.clubs.find((c) => c.id === (fixture.homeId === 'player' ? fixture.awayId : fixture.homeId));

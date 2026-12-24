@@ -40,7 +40,7 @@ export type UndoKind = 'build' | 'sign' | 'demolish';
 /** An action that can still be taken back. */
 export interface UndoOffer {
   kind: UndoKind;
-  /** The toast's line ("Training Paddock built!"). */
+  /** The toast's line ("Outdoor Court built!"). */
   text: string;
   /** Date.now() past which the offer is gone. */
   expiresAt: number;

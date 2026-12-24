@@ -19,7 +19,7 @@ export type GearKind = 'headgear' | 'boots' | 'odd';
 
 /** What hands an item out. A saved item records the source that handed it out. The two
  *  sponsor ids are saved, so they keep the first-draft board's words: the sports store is
- *  Studs & Duds Sports and the physio clinic is Crackin' Backs Physio (Stage 3b's names). */
+ *  Dunks & Duds Sports and the physio clinic is Crackin' Backs Physio (Stage 3b's names). */
 export const GEAR_SOURCES = [
   'openCupTie', 'foulOut', 'bigScore', 'longInjury',
   'leagueTitle', 'sportsStoreSponsor', 'physioClinicSponsor', 'showAndTell', 'minorPremiership', 'kevSession', 'openCupTitle',
@@ -36,7 +36,7 @@ export const GEAR_SOURCE_TEXT: Readonly<Record<GearSource, string>> = {
   bigScore: `One of your players scores ${BIG_SCORE} in a League match`,
   longInjury: 'One of your players is ruled out for three weeks',
   leagueTitle: 'Win a League title',
-  sportsStoreSponsor: `Sign ${SPONSORS.studsAndDuds.name}`,
+  sportsStoreSponsor: `Sign ${SPONSORS.dunksAndDuds.name}`,
   physioClinicSponsor: `Sign ${SPONSORS.crackinBacks.name}`,
   showAndTell: 'The Show and Tell mission comes back',
   minorPremiership: 'Finish first on the regular-season League ladder',

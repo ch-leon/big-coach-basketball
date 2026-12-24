@@ -10,7 +10,7 @@
 // when settings.tutorialDone is already true. Replay is startTutorial(true),
 // wired later from the settings popup (see REPLAY note at the bottom).
 //
-// #370: the first session is three guided taps (build a Training Paddock, sign a
+// #370: the first session is three guided taps (build a Outdoor Court, sign a
 // player, Advance Week) in place of the 11-step tour. There is one mode, the
 // League career (#819): these taps never offer a Classic career. What the old steps
 // explained about Lineup, News, Finance and Contracts is a one-line hint the
@@ -188,7 +188,7 @@ export const ANCHOR_RETRY_MS = 500;
 
 type Settings = GameState['settings'];
 
-/** A Training Paddock already stands. */
+/** A Outdoor Court already stands. */
 function hasPaddock(s: Pick<GameState, 'facilities'>): boolean {
   return s.facilities.some((f) => f.defId === 'trainingPaddock');
 }

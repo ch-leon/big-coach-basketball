@@ -348,7 +348,7 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
     const extras: HTMLElement[] = [];
     if (view) {
       const path = careerPath(state);
-      const format = `Nines · ${view.fieldSize} clubs · ${view.regularRounds} regular rounds · ${view.finalsSize ? `Top ${view.finalsSize} finals` : 'No finals'} · ${view.calendar.slots.length} weeks`;
+      const format = `Five a side · ${view.fieldSize} clubs · ${view.regularRounds} regular rounds · ${view.finalsSize ? `Top ${view.finalsSize} finals` : 'No finals'} · ${view.calendar.slots.length} weeks`;
       about = path ? buildCareerPath(state, view.division.rank, path, format)
         : el('section', { class: 'nrl-league-path', attrs: { 'aria-label': 'This league' } },
           el('h3', { text: view.division.name }), el('p', { class: 'nrl-league-path-format', text: format }), el('p', { text: view.goal }));

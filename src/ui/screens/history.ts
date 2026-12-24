@@ -161,9 +161,9 @@ export interface HistoryRowView {
   pfpa: string;
   /** Ladder points: two a win, one a draw. */
   pts: string;
-  /** The player of the season: most player-of-the-match awards, else the top try-scorer. */
+  /** The player of the season: most player-of-the-match awards, else the top scorer. */
   player: string;
-  /** The rest of the season in a line: how it ended past the ladder, the top try-scorer, the rules it was played under. */
+  /** The rest of the season in a line: how it ended past the ladder, the top scorer, the rules it was played under. */
   note: string;
   /** The season's net from its books, or null where none were kept. */
   net: number | null;
@@ -336,7 +336,7 @@ export function openHistoryScreen(seriesSeason?: number): HTMLElement {
 
 /** The line at the top of a season's books: "Season 2 — finished 4th · W12 L10 · PF 480 PA 400". */
 export function fmtBooksHeading(entry: SeasonHistoryEntry): string {
-  const detail = fmtSeasonDetail(entry).split(' · Top try-scorer')[0];
+  const detail = fmtSeasonDetail(entry).split(' · Top scorer')[0];
   return detail ? `${fmtSeasonSummary(entry)} · ${detail}` : fmtSeasonSummary(entry);
 }
 

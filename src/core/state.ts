@@ -59,10 +59,10 @@ export interface Player {
   position: Position;
   /** In socks, cm. Fixed when he is made. */
   heightCm: number;
-  /** Fills an import spot. Nothing sets it yet. */
-  imported?: boolean;
-  /** Room for how he grows. Nothing sets it yet. */
-  growth?: { potential?: number; curve?: string };
+  /** Takes one of a club's import spots (docs/specs/basketball-club-features.md §4). No rule reads it yet. */
+  import?: true;
+  /** Centimetres still to come (§5): the height he stops at, and the season he next grows. No rule reads it yet. */
+  growth?: { finalCm: number; nextSeason?: number };
   learnedCentre?: import('../data/miniMissions').LearnedCentre;
   stats: PlayerStats;
   readonly ceilings: PlayerCeilings;

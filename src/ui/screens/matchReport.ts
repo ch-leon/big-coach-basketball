@@ -634,7 +634,7 @@ function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportI
     // The pizza shop's feed comes with its cash (#1021).
     ...(sponsors ?? []).map(p => { const feed = sponsorMatchElectrolytes([p]);
       return line(SPONSORS[p.id].name, feed ? `${fmtMoney(p.amount)} and ${feed} ${CURRENCY_LABEL.electrolytes}` : fmtMoney(p.amount)); }),
-    ...(bootDeal ? [line('Boot deal', fmtMoney(bootDeal))] : [])));
+    ...(bootDeal ? [line('Shoe deal', fmtMoney(bootDeal))] : [])));
   if (cup) result.push(section('Extra Open Cup prize', 'cup',
     line('Cash received', fmtMoney(cup.cash)),
     ...(cup.advertisedReputation ? [line('Supporters gained', `${supporterChangeText(cup.reputation)}${cup.reputation < cup.advertisedReputation ? ` (capped at ${supportersText(REP_MAX)})` : ''}`)] : []),

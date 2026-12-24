@@ -162,7 +162,7 @@ export function pendingDecisionCount(state: GameState): number {
 /** The card's deadline, in advances rather than calendar weeks. */
 export function deadlineText(v: Pick<DecisionView, 'advancesLeft' | 'defaultLabel' | 'kickoffDeadline' | 'waiting'>): string {
   if (v.waiting) return `Confirm next season's league, then answer before you advance, or it's "${v.defaultLabel}".`;
-  const when = v.kickoffDeadline ? 'Answer before kickoff' : v.advancesLeft === 1 ? 'Answer before you advance' : `${v.advancesLeft} weeks to answer`;
+  const when = v.kickoffDeadline ? 'Answer before tip-off' : v.advancesLeft === 1 ? 'Answer before you advance' : `${v.advancesLeft} weeks to answer`;
   return `${when}, or it's "${v.defaultLabel}".`;
 }
 

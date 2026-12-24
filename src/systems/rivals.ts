@@ -102,7 +102,7 @@ export const RIVAL_DEVELOPMENT_PULL = 0.1;
  * ANCHOR_DEADBAND from LEAGUE.MEAN, at ANCHOR_RATE × the gap a week (capped at
  * ANCHOR_MAX), so the league's centre holds while clubs still rise and fall
  * against each other. Assumed (needs Leon): the rates. For scale, a player's
- * squad on one Training Paddock gains about 9 overall a season.
+ * squad on one Outdoor Court gains about 9 overall a season.
  */
 export const RIVAL_DEVELOPMENT = {
   /** [up to this age, overall points a season]. */
@@ -447,7 +447,7 @@ function nudgeStats(p: Player, perSeason: number, rng: Rng, intervals = WEEKS_PE
   const speed = stepStat(s.speed, perSeason, rng.next(), intervals);
   const strength = stepStat(s.strength, perSeason, rng.next(), intervals);
   const stamina = stepStat(s.stamina, perSeason, rng.next(), intervals);
-  // Share the former Skill draw without shifting Footy IQ or the next player.
+  // Share the former Skill draw without shifting Hoops IQ or the next player.
   const handlingRoll = rng.next();
   const stats = withShownStats(p.position, s, {
     speed, strength, stamina,

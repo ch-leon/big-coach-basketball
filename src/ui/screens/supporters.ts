@@ -339,7 +339,7 @@ const DONE_LINES: Readonly<Record<OutreachDayId, string>> = {
   chaosHour: 'Thirty under-9s, one ball, no rules. Their parents are coming back.',
   sausageSizzle: 'The queue went past the servo. Onions everywhere.',
   autographs: 'The lads signed caps, shirts and one bloke\'s ute.',
-  nanDay: 'Sixty new faces and one pitch invasion by a woman with a thermos.',
+  nanDay: 'Sixty new faces and one court invasion by a woman with a thermos.',
   karaoke: 'The club song, eleven times. The town knows the words now.',
 };
 

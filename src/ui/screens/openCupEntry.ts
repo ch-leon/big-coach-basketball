@@ -93,7 +93,7 @@ function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
     .flatMap(([id, condition]) => { const text = gearPrizeText(state, id, condition); return text ? [{ id, text }] : []; });
   return el('section', { class: 'nrl-cup-panel', attrs: { 'data-open-cup-terms': '' } },
     el('h3', { text: 'Entry and prizes' }),
-    el('p', { text: `Free entry in Week ${offer.deadline - 1}. The whole club enters under the same Nines rules as the league. Entry is optional. Leave the offer unanswered and your club sits out while the other clubs still play.` }),
+    el('p', { text: `Free entry in Week ${offer.deadline - 1}. The whole club enters under the same rules as the league. Entry is optional. Leave the offer unanswered and your club sits out while the other clubs still play.` }),
     el('p', { text: `Up to five cup dates, with no league clashes: ${dates}. Elimination frees up all later cup dates for your club.` }),
     el('p', { text: 'Extra cash for a played win uses the host’s league match base (M). The neutral final uses the lower of the two clubs’ league match bases.' }),
     el('ul', { class: 'nrl-cup-prize-table' }, ...cash.map(policy =>

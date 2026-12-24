@@ -1352,7 +1352,7 @@ export function exportFilename(state: Pick<GameState, 'clubName' | 'season' | 'w
 export const EXPORT_HELD_FAILED_TEXT = "Couldn't export: this week is mid-match and its save didn't land.";
 
 /** What Export says when the file is the kick-off save plus the parked match. */
-export const EXPORT_HELD_TEXT = 'Exported the save from the start of this week, with the match to resume. A change made since kick-off is kept if you finish the match.';
+export const EXPORT_HELD_TEXT = 'Exported the save from the start of this week, with the match to resume. A change made since tip-off is kept if you finish the match.';
 
 /** What an export says when the iOS share sheet would not open (storage/native.ts). */
 export const SHARE_FAILED_TEXT = "Couldn't open the share sheet to export. Your save is unchanged; try again.";

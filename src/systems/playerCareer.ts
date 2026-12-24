@@ -1,6 +1,6 @@
 import { validCatalogueId } from '../data/playerCareer';
 import { validAppearanceKey } from '../data/playerAppearance';
-import { generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
+import { emptyTally, generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
@@ -192,7 +192,7 @@ function validRetired(p: unknown): p is RetiredPlayerRecord {
   const range = (v: unknown, lo: number, hi = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
   const stats = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
   const ceilings = p.ceilings;
-  const tally = (v: unknown): boolean => record(v) && ['games', 'tries', 'tackles', 'lineBreaks'].every(k => integer(v[k])) && (v.sinBins === undefined || integer(v.sinBins));
+  const tally = (v: unknown): boolean => record(v) && Object.keys(emptyTally()).every(k => integer(v[k]));
   return stats.every(k => range((p.stats as Record<string, unknown>)[k], 1, 100))
     && Object.keys(ceilings).every(k => stats.includes(k) && range(ceilings[k], 1, 100))
     && shownStats(p.position as Player['position']).every(k => range(ceilings[k], 1, 100))

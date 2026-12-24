@@ -140,7 +140,7 @@ export function sponsorOutreachSupporters(state: SponsorPerkState): number {
 }
 
 /**
- * The Protein that come with a match's sponsor payments: Dummy-Half Pizza's
+ * The Protein that come with a match's sponsor payments: No-Look Pizza's
  * feed, on the matches its cash is paid. The sponsors paying are fixed at kick-off
  * and the pizza shop pays on a win only, so this needs no rule of its own.
  */
@@ -224,7 +224,7 @@ export function isCashSponsorId(id: unknown): id is SponsorId {
 }
 
 // ---- Gear (Stage 4, #1014) ----
-// Studs & Duds Sports hands over Sports Store Specials and Crackin' Backs Physio
+// Dunks & Duds Sports hands over Sports Store Specials and Crackin' Backs Physio
 // hands over Industrial Strapping Tape, each when it signs. The item is the club's
 // from then on: it does not need a sign space, and nothing takes it back.
 

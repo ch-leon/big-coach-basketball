@@ -1,3 +1,4 @@
+import type { MeasuredMatch } from '../soak';
 import { FINANCE_LINES, type FinanceLine } from '../../core/state';
 import type { SoakResult } from '../soak';
 import type { CareerMatch, CareerSeason, DiaryRow } from './metrics';
@@ -157,14 +158,6 @@ const table = (heads: string[], rows: (string | number)[][]): string => [
 ].join('\n');
 /** "$12k" from $10,000, "$1.5k" (and "$1.0k", so a column lines up) below it: the shared short money with the QA report's one decimal under $10k. */
 const cashShort = (n: number): string => fmtMoneyShort(n, { places: Math.abs(n) < 10_000 ? 1 : 0, keepZero: true });
-export interface ReportMatch {
-  fieldLength: number;
-  halfMinutes: number;
-  halves: number;
-  totalMinutes: number;
-  fortyTwenty: boolean;
-  how: string;
-}
 type Summary = ReturnType<typeof summarisePersonas>[number];
 /** Plain-language flags. The numbers are still printed when a flag does not trip. */
 export function balanceReadings(s: Summary): string[] {
@@ -256,12 +249,12 @@ export function personaDiaryFiles(runs: readonly SoakResult[]): { name: string; 
     return { name: `${id}-${difficulty}.csv`, csv: lines.join('\n') + '\n' };
   });
 }
-export function personaReport(runs: readonly SoakResult[], comparison: ReturnType<typeof compareBaseline>, measured?: ReportMatch): string {
+export function personaReport(runs: readonly SoakResult[], comparison: ReturnType<typeof compareBaseline>, measured?: MeasuredMatch): string {
   const summary = summarisePersonas(runs);
   const lines = ['# AI persona career report', '',
     'Rule-based measurement only. Seed/config/difficulty/pack identify each career in JSON. Elapsed weeks include trials. Best-nine mean includes recruitment; it is not an individual training curve. Unreached thresholds are censored, not zero. Star and potential weeks are for the players who started the career. A star week is the first week that player\'s star rating went up. Potential weeks exclude anyone who was already at their potential stars.', '',
     measured
-      ? `Match clock: ${measured.halves} halves of ${measured.halfMinutes} minutes, ${measured.totalMinutes} minutes of match time in total. Verified from \`fullMatch()\` (\`src/match/league/rules.ts\`), which reads \`rules.halfMinutes\` (${measured.halfMinutes}) and is passed into every persona \`runMatch\`. 40/20 is ${measured.fortyTwenty ? 'on' : 'off'}. ${measured.how}`
+      ? `Match clock: ${measured.quarters} quarters of ${measured.quarterMinutes} minutes, ${measured.totalMinutes} minutes of match time in total.`
       : 'Match settings were not attached to this report.',
     '',
     'Cash and the salary cap are separate. cap_used, cap_limit, cap_next and cap_protected are the season commitments; the cash_ columns are the bank. Salaries, upkeep and overhead do not leave the bank. A signing takes the annual fee and cap room; a renewal is free and queued; a release pays the payout or is refused. Careers start on the current save and round-trip through the production importer. A save from before this finance format is refused and kept. Potential stars are visible on every player; there is no separate scout-fog concealment. The Scout Office still changes the free-agent pool and the signing fee, and the min-maxer builds one. Watchability work is how the match is drawn; these runs play the same headless live sim and do not render it.',

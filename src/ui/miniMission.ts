@@ -89,7 +89,7 @@ export function miniMissionForecast(v: MiniMissionView) {
   if (v.blocked) return `Paused · ${v.blocked}`;
   if (v.irreversible) return `Play now and the mission ends at ${miniMissionCount(v)}.`;
   if (v.spendsSpare) return `Stays at ${miniMissionCount(v)} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
-  if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by kickoff`;
+  if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by tip-off`;
   return `Projected ${miniMissionCount(v,v.projected)} after ${v.unit === 'league' ? 'the game' : v.unit}`;
 }
 

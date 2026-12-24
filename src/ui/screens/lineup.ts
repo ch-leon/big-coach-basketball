@@ -466,12 +466,12 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
-      fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by kickoff' : word },
+      fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by tip-off' : word },
       captain: spot?.kind === 'starter' && captain === p.id,
       ...(tier ? { tier } : {}),
     });
     const body = c.querySelector<HTMLElement>('.nrl-pcard-body')!;
-    if (returning) body.append(statusPill('Fit by kickoff', 'pos'));
+    if (returning) body.append(statusPill('Fit by tip-off', 'pos'));
     const state = getState();
     const gear = wornGear(state, p.id);
     if (gear) {
@@ -629,7 +629,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
           el('span', { class: 'nrl-swap-meta' },
             curfewOmitted(s) === p.id ? statusPill('Left out','alert')
               : isAway && trip ? statusPill(tripShort(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
-              : returning ? statusPill('Fit by kickoff', 'pos')
+              : returning ? statusPill('Fit by tip-off', 'pos')
               : fit ? statusPill(fit.tag === 'fits' ? `${POSITION_SHORT[slotPos!]} ✓` : fit.tag === 'plays it' ? `Plays ${POSITION_SHORT[slotPos!]}` : 'Out of pos', fit.tone)
                 : statusPill(POSITION_SHORT[p.position], 'muted'),
             el('span', { class: 'nrl-lineup-where', text: swapFrom(where), attrs: isAway ? { 'data-away': '' } : {} })));

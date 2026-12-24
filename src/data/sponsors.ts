@@ -9,8 +9,8 @@ import type { DrillId } from './drills';
 import type { GearId } from './gear';
 
 /** The eight sponsors, in the spec's table order. */
-export const SPONSOR_IDS = ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'shedsFm',
-  'crackinBacks', 'studsAndDuds', 'boltsAndAll', 'bigRegs'] as const;
+export const SPONSOR_IDS = ['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'shedsFm',
+  'crackinBacks', 'dunksAndDuds', 'boltsAndAll', 'bigRegs'] as const;
 export type SponsorId = typeof SPONSOR_IDS[number];
 
 /** The three quests, one for each sponsor that wants to see something first. */
@@ -58,22 +58,22 @@ export const SPONSORS: Readonly<Record<SponsorId, SponsorDef>> = {
     sitDowns: 2, price: 15, pay: { percent: 2, when: 'match' }, perk: { kind: 'drillPrice', drill: 'chaseTheUte', electrolytes: 6 } },
   wanderingDimSim: { id: 'wanderingDimSim', name: 'The Wandering Dim Sim', what: 'Food truck', unlock: { kind: 'supporters', milestone: 'regulars', supporters: 1350 },
     sitDowns: 3, price: 20, pay: { percent: 4, when: 'home' }, perk: { kind: 'weekly', currency: 'snags', amount: 2 } },
-  dummyHalfPizza: { id: 'dummyHalfPizza', name: 'Dummy-Half Pizza', what: 'Pizza shop', unlock: { kind: 'quest', quest: 'winDerby' },
+  noLookPizza: { id: 'noLookPizza', name: 'No-Look Pizza', what: 'Pizza shop', unlock: { kind: 'quest', quest: 'winDerby' },
     sitDowns: 3, price: 20, pay: { percent: 5, when: 'win' }, perk: { kind: 'winElectrolytes', amount: 3 } },
   shedsFm: { id: 'shedsFm', name: 'Sheds FM', what: 'Local radio', unlock: { kind: 'quest', quest: 'outreachDays' },
     sitDowns: 3, price: 25, pay: null, perk: { kind: 'outreachSupporters', amount: 30 } },
   crackinBacks: { id: 'crackinBacks', name: 'Crackin\' Backs Physio', what: 'Physio clinic', unlock: { kind: 'quest', quest: 'physioCentre' },
     sitDowns: 4, price: 25, pay: { percent: 2, when: 'match' }, perk: { kind: 'drillPrice', drill: 'iceBaths', electrolytes: 4 }, gear: 'strappingTape' },
-  studsAndDuds: { id: 'studsAndDuds', name: 'Studs & Duds Sports', what: 'Sports store', unlock: { kind: 'supporters', milestone: 'gotASong', supporters: 1800 },
+  dunksAndDuds: { id: 'dunksAndDuds', name: 'Dunks & Duds Sports', what: 'Sports store', unlock: { kind: 'supporters', milestone: 'gotASong', supporters: 1800 },
     sitDowns: 4, price: 30, pay: { percent: 3, when: 'match' }, perk: { kind: 'boots' }, gear: 'sportsStoreSpecials' },
   boltsAndAll: { id: 'boltsAndAll', name: 'Bolts & All Hardware', what: 'Hardware store', unlock: { kind: 'supporters', milestone: 'awayBus', supporters: 2400 },
     sitDowns: 5, price: 40, pay: { percent: 3, when: 'match' }, perk: { kind: 'buildDiscount', percent: 10 } },
-  bigRegs: { id: 'bigRegs', name: 'Big Reg\'s Worm Farm', what: 'Front of the jumper', unlock: { kind: 'supporters', milestone: 'wholeTown', supporters: 3000 },
+  bigRegs: { id: 'bigRegs', name: 'Big Reg\'s Worm Farm', what: 'Front of the singlet', unlock: { kind: 'supporters', milestone: 'wholeTown', supporters: 3000 },
     sitDowns: 6, price: 50, pay: { percent: 6, when: 'match' }, perk: { kind: 'weekly', currency: 'smarts', amount: 3 } },
 };
 
 /** The sponsors that can ask for a Long Lunch (#1002): the four longer bars. */
-export const LUNCH_SPONSOR_IDS = ['crackinBacks', 'studsAndDuds', 'boltsAndAll', 'bigRegs'] as const satisfies readonly SponsorId[];
+export const LUNCH_SPONSOR_IDS = ['crackinBacks', 'dunksAndDuds', 'boltsAndAll', 'bigRegs'] as const satisfies readonly SponsorId[];
 
 export interface SponsorQuestDef {
   id: SponsorQuestId;
@@ -86,7 +86,7 @@ export interface SponsorQuestDef {
 }
 
 export const SPONSOR_QUESTS: Readonly<Record<SponsorQuestId, SponsorQuestDef>> = {
-  winDerby: { id: 'winDerby', sponsor: 'dummyHalfPizza', name: 'Win three league or finals matches', target: 3 },
+  winDerby: { id: 'winDerby', sponsor: 'noLookPizza', name: 'Win three league or finals matches', target: 3 },
   outreachDays: { id: 'outreachDays', sponsor: 'shedsFm', name: 'Get on the radio\'s good side', target: 3 },
   physioCentre: { id: 'physioCentre', sponsor: 'crackinBacks', name: 'Show them a treatment table', target: 1 },
 };

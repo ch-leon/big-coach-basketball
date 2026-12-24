@@ -65,7 +65,7 @@ export function playerMatchPending(): boolean {
 }
 
 /** Said once per incompatible fixture, through the existing match toast lane. */
-export const MATCH_RESTARTED_TEXT = 'An update requires this match to restart from kick-off. Your career is safe. Progress in this fixture, including plan changes, has been reset; this can lose nearly the whole watched match.';
+export const MATCH_RESTARTED_TEXT = 'An update requires this match to restart from the tip. Your career is safe. Progress in this fixture, including plan changes, has been reset; this can lose nearly the whole watched match.';
 
 function explainRestart(): void {
   bus.emit('ui:notify', { text: MATCH_RESTARTED_TEXT, kind: 'info', match: true, ms: 16000 });
@@ -76,7 +76,7 @@ function explainRestart(): void {
  * Back at the club with the match still on: start the Match scene again from
  * the record. The week stays held (one hold, from kick-off), so the result
  * still lands once, at full time. Returns false when there is nothing to resume.
- * An incompatible record starts again at kick-off.
+ * An incompatible record starts again at tip-off.
  */
 export function resumePlayerMatch(): boolean {
   if (!parked || !playerMatchPending()) return false;

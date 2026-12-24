@@ -174,7 +174,7 @@ export function reconcileMatchIncome(state: GameState, settlingWeek?: number): G
       if (!Object.values(lines).every(Number.isSafeInteger)) throw new Error('Match income exceeds safe season book total');
       return { ...book, ...lines };
     }) : next.finance;
-    // Dummy-Half Pizza's feed (#1021): Protein with its cash, in the change that settles the receipt.
+    // No-Look Pizza's feed (#1021): Protein with its cash, in the change that settles the receipt.
     const feed = sponsorMatchElectrolytes(named);
     next = { ...next, money, league: { ...next.league, clubs }, finance,
       ...(feed ? { clubLoop: { ...next.clubLoop, electrolytes: next.clubLoop.electrolytes + feed } } : {}),
@@ -234,7 +234,7 @@ export function validMatchIncome(value: unknown, state?: { season: number; week?
       || !['played', 'trial', 'unplayed'].includes(String(r.kind)) || typeof r.neutral !== 'boolean'
       || !['homeSponsor', 'awaySponsor', 'homeStand'].every(k => integer(r[k], 0, 3))) return false;
     if (state && r.season > state.season) return false;
-    // Club loop (#1020): the named sponsors paying at kick-off. Only a League career with Card Week off has them,
+    // Club loop (#1020): the named sponsors paying at tip-off. Only a League career with Card Week off has them,
     // and only for a match the player's club is in. Older saves simply lack the field.
     if (r.sponsors !== undefined && (!Array.isArray(r.sponsors) || r.sponsors.length < 1 || r.sponsors.length > SPONSOR_IDS.length
       || !r.sponsors.every(isCashSponsorId) || new Set(r.sponsors).size !== r.sponsors.length

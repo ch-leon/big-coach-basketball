@@ -558,7 +558,7 @@ const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>>
   bushBus: player => `${player} got off the bus early. No casserole, no recruit, and the Electrolytes stay spent.`,
   longLunch: player => `${player} left before the mains. No progress, the Snags stay spent, and that sponsor won't book lunch twice.`,
   showAndTell: player => `${player} left before the bell. No new supporters, and the Snags stay spent.`,
-  kevSession: player => `${player} left Kev's session at the first drop kick. No boots, and the Snags stay spent. Kev kept the pair.`,
+  kevSession: player => `${player} left Kev's session at the first lay-up. No shoes, and the Snags stay spent. Kev kept the pair.`,
 };
 
 /** What Show and Tell did, as its return line says it: "+90 supporters." */
