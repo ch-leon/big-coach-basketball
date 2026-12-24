@@ -38,7 +38,7 @@ import { hasStructuralCalendar } from './competitionCalendar';
 /** Players in a freshly generated rival squad: two per position plus two spare. */
 export const RIVAL_SQUAD_SIZE = 12;
 /** Preferred depth filled with funded recruits; emergency births only reach SQUAD_MIN (a full match-day side), so a rival always stays playable. The player's own club has no such floor. */
-export const RIVAL_SQUAD_MIN = 11;
+export const RIVAL_SQUAD_MIN = 10;
 /** A rival at this size releases its weakest player to make room for a signing. */
 export const RIVAL_SQUAD_MAX = 12;
 /** Chance per rival per week to look for an upgrade when it needs nobody. ~27 weeks × 0.1 ≈ 2.7 looks a season. */

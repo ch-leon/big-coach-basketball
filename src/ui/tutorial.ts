@@ -97,7 +97,7 @@ export const STEPS: readonly TutorialStep[] = [
       if (paddockSelected()) return `Tap Place it to take the ${PADDOCK} onto the grounds.`;
       return buildOpen()
         ? `${coachAddress(getState())}, tap ${PADDOCK} to build one.`
-        : `${coachAddress(getState())}, tap Build to put up a ${PADDOCK}.`;
+        : `${coachAddress(getState())}, tap Build to put up an ${PADDOCK}.`;
     },
     get anchor() {
       const start = `[data-screen-key="build"] [data-facility="trainingPaddock"], ${inClub('build')}`;

@@ -21,7 +21,13 @@ import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
 import { expansionIntroLines, expansionIntroMood } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
 import { advanceWeek, weekHeld } from './core/time';
-import { advanceInProgress, nextFrame } from './core/advance';
+import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
+import { advanceFromClub, createHud } from './ui/hud';
+import { createWeekStart } from './ui/weekStart';
+import { initWeekSummary } from './ui/weekSummary';
+import { initToasts } from './ui/toasts';
+import { noticeSettled } from './systems/noticeSubjects';
+import { runwayWeeks } from './systems/runway';
 import { openEvents } from './ui/eventOpportunities';
 import { openTrainingScreen } from './ui/screens/training';
 import { openKitBagScreen } from './ui/screens/kitBag';
@@ -62,7 +68,7 @@ import { initNewsInbox, openInboxScreen } from './ui/inbox';
 import { seasonDotLabel } from './ui/seasonStatus';
 import { staffTileStatus } from './ui/boardGoals';
 import { trackedMiniMissionView } from './ui/miniMission';
-import { pendingDecisionCount } from './ui/decisions';
+import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { wireHaptics } from './ui/haptics';
@@ -150,6 +156,7 @@ async function boot(): Promise<void> {
     },
   });
   installBack();
+  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress, settled: (about) => noticeSettled(getState(), about) });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
@@ -343,7 +350,31 @@ async function boot(): Promise<void> {
   sleepLoopIfPortrait(g, () => portraitBlocked);
   // #338: neither advance takes a pending card's default unasked.
   // #370: each first keeps whatever an open Undo would take back, so the decisions confirm is unchanged.
+  const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };
+  const advanceOneWeek = (): void => {
+    commitUndo();
+    askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
+  };
+  const hud = createHud({
+    onChooseLeague,
+    onAdvanceWeek: advanceOneWeek,
+    // The older timing and soak probes can opt in during their own builds.
+    ...(import.meta.env.VITE_E2E_ADVANCE_PROBE === '1' && e2eHooksOn(location.search) ? { onAdvanceUntil: (t: import('./core/advanceRules').AdvanceTarget) => {
+      commitUndo();
+      advanceUntilAsked(t, (target, acknowledged, risk) => advanceUntil(target, undefined, acknowledged, scheduleTickTask, risk));
+    } } : {}),
+    onMoney: () => nav.open('finance'),
+    // A decision this week would default turns PLAY WEEK red (#1378, club-dock.md rule 2).
+    decisionDue: playWeekDue,
+    runwayWeeks,
+  });
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
+  initWeekSummary({
+    onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks,
+    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold)),
+    onClubWeekDeferred: hud.syncDeferredPayout,
+    holdClubNotices: hold => holdClubNotices('settlement', hold),
+  });
 
   // Grounds → Match handoff: the match holds the week and its result comes back with
   // 'match:finished'. Back to Club on the full-time card returns to Grounds.
