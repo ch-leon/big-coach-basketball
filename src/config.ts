@@ -3,7 +3,7 @@
 // league's shape (rounds, finals, players on field, squad size, the rating
 // centre) comes from the active content pack (src/content, #361) and is
 // re-exported here under its old names.
-import { activeLeague, onPackChange } from './content';
+import { activeLeague } from './content';
 
 const league = activeLeague();
 
@@ -11,23 +11,23 @@ export const GRID_W = 36;            // club grounds grid (tiles)
 export const GRID_H = 21;
 export const TILE_W = 64;            // iso tile screen width (2:1 diamond)
 export const TILE_H = 32;
-export let SEASON_ROUNDS = league.seasonRounds;  // AU: 24, home & away vs 15 rivals + repeats
-export let FINALS_WEEKS = league.finalsWeeks;    // AU: 3, weeks 25-27 if qualified
-export let WEEKS_PER_SEASON = SEASON_ROUNDS + FINALS_WEEKS;
-export let SQUAD_CAP = league.squadCap;
+export const SEASON_ROUNDS = league.seasonRounds;  // AU: 24, home & away vs 15 rivals + repeats
+export const FINALS_WEEKS = league.finalsWeeks;    // AU: 3, weeks 25-27 if qualified
+export const WEEKS_PER_SEASON = SEASON_ROUNDS + FINALS_WEEKS;
+export const SQUAD_CAP = league.squadCap;
 // A full match-day side (nine and a bench of four). NOT a rule for the player's club: there is no
 // minimum squad, a short club plays a man down. Rivals are kept at or above it so they stay playable.
-export let SQUAD_MIN = league.squadMin;
+export const SQUAD_MIN = league.squadMin;
 /** Points awarded to the non-forfeiting side when a club has nobody fit to play. */
-export let FORFEIT_SCORE = league.forfeitScore;
+export const FORFEIT_SCORE = league.forfeitScore;
 /** Soft retirement age — chance ramps from here to RETIRE_HARD_AGE (GitHub #5). */
 export const RETIRE_SOFT_AGE = 34;
 /** Hard retirement age — players at/above this always retire at season rollover. */
 export const RETIRE_HARD_AGE = 38;
 /** Players on the field per side in a match (Nines trial — BAK-206 / #1). */
-export let ON_FIELD = league.onField;
+export const ON_FIELD = league.onField;
 /** Tackles per set before a last-tackle kick (Nines trial — BAK-206 / #1). */
-export let SET_TACKLES = league.setTackles;
+export const SET_TACKLES = league.setTackles;
 /** Unused in a League career, kept because historical ledger tests reconcile pre-v28 opening balances. */
 export const STARTING_MONEY = 200_000;
 export const STAT_MAX = 100;
@@ -49,7 +49,7 @@ export const STAT_MAX = 100;
  * content pack's (AU: MEAN 55, one star, first grade 52, depth 8 below, pool 3
  * below; src/content/au.ts).
  */
-export let LEAGUE = league.rating;
+export const LEAGUE = league.rating;
 
 // Rough starting progression values (#539). #547 owns tuning.
 export const PROGRESSION = {
@@ -246,18 +246,6 @@ export function colorsContrast(a: string, b: string, min = MIN_COLOR_PAIR_DISTAN
   return hexDistance(a, b) >= min;
 }
 
-onPackChange(() => {
-  const league = activeLeague();
-  SEASON_ROUNDS = league.seasonRounds;
-  FINALS_WEEKS = league.finalsWeeks;
-  SQUAD_CAP = league.squadCap;
-  SQUAD_MIN = league.squadMin;
-  FORFEIT_SCORE = league.forfeitScore;
-  ON_FIELD = league.onField;
-  SET_TACKLES = league.setTackles;
-  LEAGUE = league.rating;
-  WEEKS_PER_SEASON = SEASON_ROUNDS + FINALS_WEEKS;
-});
 
 /**
  * Star bands (docs/specs/star-bands.md): the half-star a player's

@@ -32,7 +32,7 @@ import { drawText, textWidth } from './font';
 import { layParkland, paintSurrounds, surroundGround, type StadiumFootprint } from './surrounds';
 import type { Kit } from './kit';
 import type { StadiumSigns } from '../../content/pack';
-import { activeVocab, onPackChange } from '../../content';
+import { activeVocab } from '../../content';
 import { BRAND, signText } from '../../brand';
 
 // ── Geometry (grid units, z in px) ──────────────────────────────────────────
@@ -1094,7 +1094,6 @@ export function crowdSeats(ground: GroundLook = CLASSIC_GROUND): CrowdSeat[] {
   return seats;
 }
 
-onPackChange(clearGroundCache);
 
 // Workers receive just the display words, never the clubs and player pools.
 let workerSigns: StadiumSigns | undefined;

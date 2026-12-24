@@ -30,14 +30,14 @@ export interface LeagueQASample {
   cap: number; closeId: string; entryId: string;
 }
 export interface LeagueQAOptions {
-  pack: 'au' | 'uk'; seed: number; seasons: number;
+  pack: 'au'; seed: number; seasons: number;
   /** Optional artifact sink; snapshots remain normal, strictly loadable saves. */
   snapshot?: (name: string, state: GameState) => void;
   /** Opt-in management policy for the long recruitment supply run. */
   recruitment?: { beforeInterval(state: GameState): void; finish(): void };
 }
 export interface LeagueQAResult {
-  pack: 'au' | 'uk'; seed: number; difficulty: 'normal'; evidence: 'actual-production-seasons' | 'controlled-sporting-results'; namespace: string | null;
+  pack: 'au'; seed: number; difficulty: 'normal'; evidence: 'actual-production-seasons' | 'controlled-sporting-results'; namespace: string | null;
   initialUnsigned: number; initialLeagueId: string; intervals: number; matches: number;
   roundTrips: number; finalSeason: number; seasons: LeagueQASample[]; problems: string[];
 }

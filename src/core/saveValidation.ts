@@ -427,7 +427,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
     : Array.isArray(value) ? value.every(finiteTree) : record(value) ? Object.values(value).every(finiteTree) : true;
   if (!finiteTree(v)) return fail('non-finite number');
   if (!validClubLoop(v.clubLoop, v.season)) return fail('club loop');
-  if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
+  if (v.pack !== undefined && !oneOf(v.pack, ['au'])) return fail('pack');
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');
   for (const key of ['coachName', 'groundName']) if (v[key] !== undefined && typeof v[key] !== 'string') return fail(key);
@@ -463,7 +463,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   }
   if (clubs.size && !clubs.has('player')) return fail('player club reference');
   if (v.competitions !== undefined) {
-    const problem = validateCompetitions(v.competitions, { pack: v.pack === 'uk' ? 'uk' : 'au', season: v.season as number, week: v.week as number, clubIds: [...clubs], clubId: v.clubId as string, ...(runningCamp ? {runningCamp} : {}) });
+    const problem = validateCompetitions(v.competitions, { pack: 'au', season: v.season as number, week: v.week as number, clubIds: [...clubs], clubId: v.clubId as string, ...(runningCamp ? {runningCamp} : {}) });
     if (problem) return fail(problem);
   }
   // The competition/progression boundary above must verify the pending phase
@@ -472,9 +472,9 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   const state = v as unknown as GameState;
   const problem = validatePlayerPopulation(state, careerActionClock(state));
   if (problem) return fail(problem);
-  if ((!record(v.competitions) || v.competitions.calendar === undefined) && !integer(v.week, 1, v.pack === 'uk' ? 25 : 27)) return fail('career fields');
+  if ((!record(v.competitions) || v.competitions.calendar === undefined) && !integer(v.week, 1, 27)) return fail('career fields');
   for (const f of v.league.fixtures) {
-    if (!record(f) || !integer(f.round, -1, v.pack === 'uk' ? 25 : 27) || !text(f.homeId) || !text(f.awayId) || !clubs.has(f.homeId) || !clubs.has(f.awayId) || f.homeId === f.awayId || (f.result !== undefined && (!record(f.result) || !integer(f.result.homeScore) || !integer(f.result.awayScore)))) return fail('fixture');
+    if (!record(f) || !integer(f.round, -1, 27) || !text(f.homeId) || !text(f.awayId) || !clubs.has(f.homeId) || !clubs.has(f.awayId) || f.homeId === f.awayId || (f.result !== undefined && (!record(f.result) || !integer(f.result.homeScore) || !integer(f.result.awayScore)))) return fail('fixture');
     if (f.unplayed !== undefined && typeof f.unplayed !== 'boolean') return fail('unplayed fixture');
   }
   const ladderIds: unknown[] = [];

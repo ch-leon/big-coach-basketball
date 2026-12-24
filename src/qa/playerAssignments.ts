@@ -1,6 +1,5 @@
 // Production League opening matches, paired from the same migrated Week 4 save.
 import { PROGRESSION, type Difficulty } from '../config';
-import { preparePack } from '../content';
 import { bus, type Events } from '../core/events';
 import { __setStorage, __unlockSaves, exportSave, flushSaveMeta, getActiveSlot, importSave,
   installImportedSave, loadSlot, setActiveSlot, saveIfChanged } from '../core/save';
@@ -33,7 +32,7 @@ interface AssignmentQASource {
 }
 
 export interface AssignmentQAOptions {
-  pack: 'au' | 'uk';
+  pack: 'au';
   difficulty: Difficulty;
   role: AssignmentQARole;
   mode: AssignmentQAMode;
@@ -253,11 +252,6 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     player: null, facilities: [], facilitiesXpMultiplier: 1, camp: null, decline: null, receipt: null,
     campXpMinusDecline: null, problems: [],
   };
-  try { await preparePack(pack); }
-  catch (error) {
-    result.problems.push(`content pack: ${error instanceof Error ? error.message : String(error)}`);
-    return result;
-  }
   const bytes = new Map<string, string>();
   const storage = { getItem: (key: string) => bytes.get(key) ?? null,
     setItem: (key: string, value: string) => { bytes.set(key, value); }, removeItem: (key: string) => { bytes.delete(key); } };

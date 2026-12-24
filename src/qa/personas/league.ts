@@ -1,5 +1,4 @@
 // QA-only optional League harness. No code on the normal game or Classic soak path.
-import { activePack, selectPack } from '../../content';
 import { bus } from '../../core/events';
 import { __setStorage, __unlockSaves, captureSlot, flushSaveMeta, getActiveSlot, importSave, saveIfChanged, setActiveSlot } from '../../core/save';
 import { getState, loadState, setState, type GameState } from '../../core/state';
@@ -86,7 +85,7 @@ export interface LeaguePersonaResult {
   missions?: true;
   climb?: true;
   buildings?: NonNullable<SoakOptions['buildings']>;
-  pack: 'au' | 'uk';
+  pack: 'au';
   persona: string;
   difficulty: NonNullable<SoakOptions['difficulty']>;
   seed: number;
@@ -141,7 +140,6 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   const priorStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const priorNamespace = careerNamespace();
   const priorSlot = getActiveSlot();
-  const priorPack = activePack().id;
   const priorSpendMode = levelPointSpendMode();
   flushSaveMeta(); bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks();
   Object.defineProperty(globalThis, 'localStorage', {configurable:true, value:storage});
@@ -245,7 +243,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     };
   }
   try {
-    const started = await startLeagueCareer({clubName: `Soak ${options.seed}`, seed: options.seed, pack: result.pack,
+    const started = await startLeagueCareer({clubName: `Soak ${options.seed}`, seed: options.seed,
       difficulty: result.difficulty}, {slot: 1, expectedOriginal: null});
     if (!started.ok) throw new Error(started.message);
     registerAllSystems();
@@ -346,7 +344,6 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     __setStorage(null); __unlockSaves(); setCareerNamespace(priorNamespace); setActiveSlot(priorSlot);
     if (priorStorage) Object.defineProperty(globalThis, 'localStorage', priorStorage);
     else Reflect.deleteProperty(globalThis, 'localStorage');
-    selectPack(priorPack);
   }
   return result;
 }

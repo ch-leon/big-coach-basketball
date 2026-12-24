@@ -78,7 +78,7 @@ export function openingCampFixture(c: CompetitionCareerState, season: number, cl
 
 export function supportedCampCalendar(c: CompetitionCareerState, pack: string) {
   return (
-    (pack === 'au' || pack === 'uk') &&
+    pack === 'au' &&
     c.world?.profile.id === pack + '-career-3x8' &&
     c.world.profile.version === 1 &&
     same(c.calendar?.slots, INITIAL_CALENDAR) &&

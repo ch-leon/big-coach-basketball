@@ -17,7 +17,7 @@ import type { GearId, GearSource } from '../data/gear';
 import type { SupporterMilestoneId } from '../data/supporters';
 import type { OutreachDayId } from '../data/outreach';
 import { SPONSOR_QUEST_IDS, type SponsorId, type SponsorQuestId } from '../data/sponsors';
-import { activePack, selectPack } from '../content';
+import { activePack } from '../content';
 import { makeRng } from '../utils/rng';
 import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
 import { STARTING_FACILITIES, type ClubCurrency, type FacilityDefId } from '../data/facility';
@@ -550,7 +550,6 @@ export const stateInstallation = (): number => installation;
 export function setState(patch: Partial<GameState>): void {
   const current = getState();
   if (awaitingCampReplay(current)) return;
-  if ('pack' in patch) selectPack(patch.pack);
   const next = { ...current, ...patch };
   putState(next);
   bus.emit('state:changed', next);
@@ -563,7 +562,6 @@ export function loadState(next: GameState): void {
     && next.season === state.season + 1 && next.competitions?.leagueCareer?.phase === 'active'
     && next.competitions.leagueCareer.close?.id === state.competitions.leagueCareer.close?.id;
   installation++;
-  selectPack(next.pack);
   putState(next);
   bus.emit('state:changed', next);
   if (startingSeason && peekState() === next && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
@@ -589,9 +587,8 @@ export interface NewGameOptions {
 export function createNewGame(
   clubName: string,
   seed: number = Date.now() >>> 0,
-  options: NewGameOptions & { pack?: 'au' | 'uk' } = {},
+  options: NewGameOptions = {},
 ): GameState {
-  selectPack(options.pack ?? 'au');
   const state = buildNewGameState(clubName, seed, options);
   loadState(state);
   return state;

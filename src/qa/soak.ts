@@ -51,7 +51,7 @@ export interface SoakOptions {
   seed: number;
   seasons: number;
   /** Prepared content pack for fresh careers. */
-  pack?: 'au' | 'uk';
+  pack?: 'au';
   /**
    * Stop after this many weeks instead of `seasons` whole seasons: the save corpus's
    * short runs from the versions in between (tests/qa/corpus.test.ts), which only
@@ -256,7 +256,7 @@ export function nineShape(roster: readonly (StyleEntry & { id?: string })[], age
 }
 
 export interface SoakResult {
-  pack?: 'au' | 'uk';
+  pack?: 'au';
   seed: number;
   mode: SoakMode;
   persona?: PersonaConfig;
@@ -742,7 +742,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
     initialLoad = { season: res.state.season, ok: true, repairs: res.repairs, changed: res.outcome === 'repaired' };
     loadState(res.state);
   } else {
-    createNewGame(`Soak ${opts.seed}`, opts.seed, { difficulty: opts.difficulty, pack: opts.pack ?? 'au' });
+    createNewGame(`Soak ${opts.seed}`, opts.seed, { difficulty: opts.difficulty });
     initLeague(getState());
     if (opts.fromVersion !== undefined) {
       const res = migrateState(asOldSave(getState(), opts.fromVersion));
@@ -927,7 +927,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
   }
   observer?.finish();
   setState({});
-  return { ...(config && observer ? { persona: config, career: observer.metrics, fromSave: opts.fromSave !== undefined } : {}), seed: opts.seed, mode: opts.mode, ...(config ? { difficulty: getState().settings.difficulty, pack: getState().pack === 'uk' ? 'uk' as const : 'au' as const } : { ...(opts.difficulty ? { difficulty: opts.difficulty } : {}), ...(opts.pack ? { pack: opts.pack } : {}) }), ...(matchUsed ? { match: { fieldLength: matchUsed.fieldLength, halfMinutes: matchUsed.halfMinutes, halves: matchUsed.halves, totalMinutes: matchUsed.totalMinutes } } : {}), ...(opts.fromVersion !== undefined ? { fromVersion: opts.fromVersion } : {}), ...(opts.liveRivals ? { liveRivals: true, styleGames } : {}), start, seasons, problems, ms: Date.now() - t0 };
+  return { ...(config && observer ? { persona: config, career: observer.metrics, fromSave: opts.fromSave !== undefined } : {}), seed: opts.seed, mode: opts.mode, ...(config ? { difficulty: getState().settings.difficulty, pack: 'au' as const } : { ...(opts.difficulty ? { difficulty: opts.difficulty } : {}), ...(opts.pack ? { pack: opts.pack } : {}) }), ...(matchUsed ? { match: { fieldLength: matchUsed.fieldLength, halfMinutes: matchUsed.halfMinutes, halves: matchUsed.halves, totalMinutes: matchUsed.totalMinutes } } : {}), ...(opts.fromVersion !== undefined ? { fromVersion: opts.fromVersion } : {}), ...(opts.liveRivals ? { liveRivals: true, styleGames } : {}), start, seasons, problems, ms: Date.now() - t0 };
   } finally {
     if (config) setSpendMode('auto');
     stopPlanChanges?.();

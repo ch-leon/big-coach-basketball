@@ -9,7 +9,7 @@
 // player fills {player} with him. Money is in dollars; morale and reputation
 // in points.
 import type { TraitId } from './traits';
-import { activePack, onPackChange } from '../content';
+import { activePack } from '../content';
 import type { CardText } from '../content/pack';
 import type { OutreachDayId } from './outreach';
 import type { SponsorId } from './sponsors';
@@ -522,8 +522,7 @@ export function withCardText(deck: readonly EventCardDef[], text: Readonly<Recor
 }
 
 /** The deck the game draws from: the starter deck in the active pack's words. */
-export let EVENT_CARDS: readonly EventCardDef[] = withCardText(makeDeck(), activePack().events.cardText);
-onPackChange(() => { EVENT_CARDS = withCardText(makeDeck(), activePack().events.cardText); });
+export const EVENT_CARDS: readonly EventCardDef[] = withCardText(makeDeck(), activePack().events.cardText);
 
 /** Card by id (undefined for an id no longer in the deck, e.g. from an old save). */
 export function cardById(id: string): EventCardDef | undefined {
