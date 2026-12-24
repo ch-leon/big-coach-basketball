@@ -47,7 +47,7 @@ function write(name: string): void {
 }
 
 const started = await startLeagueCareer(
-  { clubName: 'QA League', seed: 573, home: { town: 'Brisbane', country: 'AU' } }, { slot: 1, expectedOriginal: null });
+  { clubName: 'QA League', seed: 573 }, { slot: 1, expectedOriginal: null });
 if (!started.ok) throw new Error(started.message);
 registerAllSystems();
 write('initial-choice');

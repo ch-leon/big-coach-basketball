@@ -1,8 +1,8 @@
 // src/match/hoops/balance/cli.ts — run a basketball balance plan with the shared run loop
-// (balance/README.md has the flags). Kept here, not in package.json, while the fork is in Stage 1.
+// (balance/README.md has the flags).
 //
-//   npx vite-node src/match/hoops/balance/cli.ts -- --plan src/match/hoops/balance/m2.json --jobs 4
-//   npx vite-node src/match/hoops/balance/cli.ts -- --list
+//   npm run balance -- --plan src/match/hoops/balance/m2.json --jobs 4
+//   npm run balance -- --list
 import { runBalance } from '../../balance/run';
 import { listHoops } from '../knobs';
 import { checkHoopsPlan, hoopsReport, measureHoopsCell, type HoopsCell, type HoopsPlan } from './measure';

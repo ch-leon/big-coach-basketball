@@ -1,6 +1,6 @@
 name: Fork full suite
 
-# Every test file, inherited and basketball, split across parallel runners, so nobody has
+# Every test file, split across parallel runners, so nobody has
 # to run the whole suite (`npx vitest run`) on their own machine before a merge.
 # `fork check` (fork-ci.yml) stays the quick answer: typechecks, build, basketball tests.
 #
@@ -26,7 +26,6 @@ env:
   NAMED: >-
     tests/qa/corpus.test.ts
     tests/qa/soak.test.ts
-    tests/match/balance/edgeRace.sample.test.ts
     tests/match/hoops/bench.test.ts
     tests/match/hoops/m3.test.ts
 
@@ -41,7 +40,6 @@ jobs:
         include:
           - { part: soak, files: tests/qa/soak.test.ts tests/match/hoops/m3.test.ts }
           - { part: corpus, files: tests/qa/corpus.test.ts tests/match/hoops/bench.test.ts }
-          - { part: edge-race, files: tests/match/balance/edgeRace.sample.test.ts }
           - { part: 1-of-5, shard: 1/5 }
           - { part: 2-of-5, shard: 2/5 }
           - { part: 3-of-5, shard: 3/5 }
@@ -59,8 +57,6 @@ jobs:
           FILES: ${{ matrix.files }}
           SHARD: ${{ matrix.shard }}
           REPORT: results/${{ matrix.part }}.json
-          # The edge race runs its four seed ranges side by side: it has the runner to itself.
-          NRL_EDGE_RACE_PARALLEL: ${{ matrix.part == 'edge-race' && '1' || '0' }}
         run: |
           if [ -n "$FILES" ]; then
             read -ra args <<< "$FILES"

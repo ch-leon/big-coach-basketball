@@ -14,7 +14,7 @@ if (!Number.isSafeInteger(seeds) || seeds < 1 || seeds > 1_000) throw new Error(
 const rows: Array<{ pack: string; difficulty: string; tier: FinanceTier; bills: number[]; playerBills: number[] }> = [];
 const tiers: FinanceTier[] = ['local', 'championship', 'premier'];
 const overCapCases: Array<{ pack: string; difficulty: string; seed: number; clubId: string; tier: FinanceTier; marketBill: number; offeredBill: number | null }> = [];
-for (const [pack, profile] of [['au', AU_CAREER_PROFILE], ['uk', UK_CAREER_PROFILE]] as const) {
+for (const [pack, profile] of [['au', AU_CAREER_PROFILE]] as const) {
 
   for (const difficulty of ['easy', 'normal', 'hard'] as const) {
     const buckets = tiers.map(tier => ({ pack, difficulty, tier, bills: [] as number[], playerBills: [] as number[] }));

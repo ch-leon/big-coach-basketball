@@ -15,7 +15,9 @@ beforeEach(() => bus.clear());
 const fresh = (season = 3): GameState => {
   createNewGame('Test FC', 7);
   initLeague(getState());
-  return { ...getState(), season };
+  const s = getState();
+  // One youngster, so every kind of card has someone to be about.
+  return { ...s, season, squad: s.squad.map((p, i) => i === 0 ? { ...p, age: 20 } : p) };
 };
 const seen = (s: GameState, drawnSeason: Record<string, number>): GameState => ({ ...s, eventDeck: { ...s.eventDeck, drawnSeason } });
 const draws = (s: GameState, n = 400): (string | null)[] => Array.from({ length: n }, (_, i) => drawEvent(s, 10, makeRng(i))?.cardId ?? null);

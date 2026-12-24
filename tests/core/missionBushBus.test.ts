@@ -129,7 +129,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     for (const m of played) expect(onSheet(m!)).not.toContain(goer.id);
     expect(getState().week).toBe(8);
 
-    // Back for the third, with one recruit, a half, in the open pool and on the Recruit list.
+    // Back for the third, with one recruit, a guard, in the open pool and on the Recruit list.
     expect(awayPlayerIds(getState()).has(goer.id)).toBe(false);
     expect(missions().out).toBeNull();
     const recruit = recruitOf();
@@ -145,7 +145,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     expect(overallRating(recruit)).toBeLessThanOrEqual(high);
     expect(discoveredFreeAgents(getState()).map(p => p.id)).toContain(recruit.id);
     expect(missionFinds(getState()).get(recruit.id)).toBe(goer.name);
-    expect(lines).toEqual([`${BUS}: ${goer.name} is home with a sunburn, a casserole dish and a half called ${recruit.name}, `
+    expect(lines).toEqual([`${BUS}: ${goer.name} is home with a sunburn, a casserole dish and a guard called ${recruit.name}, `
       + `who just kept getting on the bus. He's on the Recruit list.`]);
     expect(lines[0]).toBe(missionReturnText(missions().log[0]!, getState()));
     expect(saved().clubLoop).toEqual(getState().clubLoop);

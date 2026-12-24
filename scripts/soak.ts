@@ -40,7 +40,6 @@
 // fresh-game runs. The game plays those only in a week that is not
 // fast-forwarded, so the runs advance a week at a time like a player tapping
 // Advance Week, and in Node (no Worker) each round's matches play in place.
-import './primeField';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

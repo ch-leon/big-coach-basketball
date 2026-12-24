@@ -256,9 +256,13 @@ describe('the end of the season', () => {
     if (!installed.ok) throw Error(installed.message);
     const s = installed.state;
     const season = s.season;
-    loadState({ ...s, clubLoop: { ...s.clubLoop,
+    const campFrom = (elapsedIntervals: number): GameState => ({ ...s, clubLoop: { ...s.clubLoop,
       sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: season } },
-      camp: { season, used: 2, startedAt: { season, elapsedIntervals: 22 } } } });
+      camp: { season, used: 2, startedAt: { season, elapsedIntervals } } } });
+    // The camp that started late enough in the season to have a game left over.
+    let from = s.competitions!.calendar!.elapsedIntervals;
+    while (from > 0 && campMatchesLeft(campFrom(from)) > 1) from--;
+    loadState(campFrom(from));
     const left = campMatchesLeft(getState());
     expect(left).toBe(1);
     const notices: string[] = [];
