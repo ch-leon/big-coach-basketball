@@ -1,18 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, importSave, load, loadCareer, retryRogueliteProfile, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
+import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, importSave, load, loadCareer, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
 import { installLocks } from '../helpers/writerLocks';
 import { acquireSlotWriterSession, canWriteSlot } from '../../src/core/storage/writerSession';
 import { bus, type Events } from '../../src/core/events';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
-import { liveMatchKey, saveMetaKey, ROGUELITE_CARD_PREFIX } from '../../src/core/storageKeys';
+import { liveMatchKey, saveMetaKey } from '../../src/core/storageKeys';
 import { getState, loadState, setState } from '../../src/core/state';
 import { leagueSlotState } from '../helpers/leagueSlot';
-import { academySeasonFixture } from '../helpers/academyCareer';
-import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { closeLeagueSeason } from '../../src/systems/leagueCareer';
-import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { playerMatchPending, registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { EMPTY_MATCH } from '../helpers/result';
 
@@ -92,7 +89,7 @@ describe('enableAutosave (QA finding 21)', () => {
     expect(store.get(liveMatchKey(1))).toBe('newer parked match');
   });
 
-  it('title inspection, cancelled replacement and profile retry do not authorize overwriting a newer career', async () => {
+  it('title inspection, and cancelled replacement do not authorize overwriting a newer career', async () => {
     asLeague();
     save(getState());
     const key = slotKey(1);
@@ -104,7 +101,6 @@ describe('enableAutosave (QA finding 21)', () => {
     loadState(structuredClone(getState())); // leaving setup cancels the pending replacement
     expect(await replacement).toMatchObject({ ok: false });
     getSlotSummaries();
-    retryRogueliteProfile();
     store.set(liveMatchKey(1), 'newer parked match');
     const page = fakePage();
     off = enableAutosave({ doc: page.doc, win: page.win });
@@ -382,14 +378,14 @@ describe('save() during a held week (QA finding 22)', () => {
     advanceWeek();
     expect(weekHeld()).toBe(true);
 
-    setState({ settings: { ...getState().settings, coachCalls: false } }); // a fixture setting, mid-hold
+    setState({ settings: { ...getState().settings, liveRivals: false } }); // a fixture setting, mid-hold
     save(getState());
     expect(load()).toMatchObject({ week: 1, money: 500 }); // the slot still holds the week's start
 
     resumeWeek();
     save(getState()); // the week's end (enableAutosave's week save)
     expect(load()).toMatchObject({ week: 2, money: 999 });
-    expect(load()?.settings.coachCalls).toBe(false);
+    expect(load()?.settings.liveRivals).toBe(false);
   });
 });
 
@@ -471,12 +467,12 @@ describe('export and import during a held week', () => {
     expect(store.get(liveMatchKey(1))).toBeUndefined();
 
     const original = JSON.parse(store.get(slotKey(1))!);
-    const nrlLiveMatch = { season: original.season, week: original.week, round: 1, homeId: 'imported', awayId: 'rival', seed: 7, calls: [], tick: 800 };
-    const incoming = { ...original, clubName: 'Imported FC', nrlLiveMatch };
+    const hoopsLiveMatch = { season: original.season, week: original.week, round: 1, homeId: 'imported', awayId: 'rival', seed: 7, plans: [], tick: 800 };
+    const incoming = { ...original, clubName: 'Imported FC', hoopsLiveMatch };
     const installed = await importIntoSlotForPlayer(JSON.stringify(incoming), 1);
     expect(installed?.clubName).toBe('Imported FC');
     const outgoing = watchLeagueMatch(kickoff!);
-    expect(store.get(liveMatchKey(1))).toBe(JSON.stringify(nrlLiveMatch));
+    expect(store.get(liveMatchKey(1))).toBe(JSON.stringify(hoopsLiveMatch));
     expect(outgoing.live.onProgress!(481, [])).toBe(false);
 
     const loaded = loadCareer(1);
@@ -496,18 +492,18 @@ describe('export and import during a held week', () => {
     loadLeagueMatchWeek();
     const watched = watchLeagueMatch();
     const progress = watched.live.onProgress!;
-    expect(progress([], 25, [])).toBe(true);
+    expect(progress(25, [])).toBe(true);
     const saved = JSON.parse(store.get(slotKey(1))!);
     const incomingMatch = { ...readLiveMatch()!, tick: 800, playbackSpeed: 4 };
-    const incoming = { ...saved, clubName: 'Imported FC', ...(hasMatch ? { nrlLiveMatch: incomingMatch } : {}) };
+    const incoming = { ...saved, clubName: 'Imported FC', ...(hasMatch ? { hoopsLiveMatch: incomingMatch } : {}) };
     const expectedMatch = hasMatch ? JSON.stringify(incomingMatch) : undefined;
-    const checkpoint = bus.on('match:save-progress', () => progress([], 61, []));
+    const checkpoint = bus.on('match:save-progress', () => progress(61, []));
     try {
       expect((await importIntoSlotForPlayer(JSON.stringify(incoming), 1))?.clubName).toBe('Imported FC');
       expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
       expect(canWriteSlot(1, null)).toBe(true);
 
-      expect(progress([], 49, [])).toBe(false);
+      expect(progress(49, [])).toBe(false);
       expect(store.get(liveMatchKey(1))).toBe(expectedMatch);
       page.doc.visibilityState = 'hidden';
       page.fire('visibilitychange');
@@ -535,7 +531,7 @@ describe('export and import during a held week', () => {
     off = enableAutosave({ doc: page.doc, win: page.win });
     loadLeagueMatchWeek();
     const progress = watchLeagueMatch().live.onProgress!;
-    expect(progress([], 25, [])).toBe(true);
+    expect(progress(25, [])).toBe(true);
     const original = store.get(slotKey(1))!;
     const originalMatch = store.get(liveMatchKey(1));
     const incoming = JSON.stringify({ ...JSON.parse(original), clubName: 'Imported FC' });
@@ -551,8 +547,8 @@ describe('export and import during a held week', () => {
     expect(store.get(liveMatchKey(1))).toBe(originalMatch);
 
     expect((await importIntoSlotForPlayer(incoming, 2))?.clubName).toBe('Imported FC');
-    expect(progress([], 49, [])).toBe(true);
-    const checkpoint = bus.on('match:save-progress', () => expect(progress([], 61, [])).toBe(true));
+    expect(progress(49, [])).toBe(true);
+    const checkpoint = bus.on('match:save-progress', () => expect(progress(61, [])).toBe(true));
     try { page.fire('pagehide'); }
     finally { checkpoint(); }
     expect(readLiveMatch()?.tick).toBe(61);
@@ -570,24 +566,24 @@ describe('export and import during a held week', () => {
     expect(getState().money).toBe(1);
     const record = {
       season: getState().season, week: getState().week, round: 1, homeId: 'p', awayId: 'r', seed: 9,
-      calls: [{ tick: 4, side: 'home' as const, call: 'rush' as const }], tick: 80,
+      plans: [{ tick: 4, side: 'home' as const, tactics: { offence: 'gun' as const, defence: 'press' as const } }], tick: 80,
     };
     expect(writeLiveMatch(record)).toBe(true);
-    const parsed = JSON.parse(exportSave(getState())) as { money: number; nrlLiveMatch?: { tick: number; calls: unknown[] } };
+    const parsed = JSON.parse(exportSave(getState())) as { money: number; hoopsLiveMatch?: { tick: number; plans: unknown[] } };
     expect(parsed.money).toBe(money);
-    expect(parsed.nrlLiveMatch?.tick).toBe(80);
-    expect(parsed.nrlLiveMatch?.calls).toEqual(record.calls);
+    expect(parsed.hoopsLiveMatch?.tick).toBe(80);
+    expect(parsed.hoopsLiveMatch?.plans).toEqual(record.plans);
 
     // This round-based career is Classic, so its file is refused on import (#819) and the
     // slot keeps its bytes; the same export envelope around a League career installs.
     const before = store.get(slotKey(1));
     expect(importIntoSlot(JSON.stringify(parsed), getActiveSlot())).toBeNull();
     expect(store.get(slotKey(1))).toBe(before);
-    const league = { ...structuredClone(leagueCareer), money, nrlLiveMatch: parsed.nrlLiveMatch };
+    const league = { ...structuredClone(leagueCareer), money, hoopsLiveMatch: parsed.hoopsLiveMatch };
     expect(importIntoSlot(JSON.stringify(league), getActiveSlot())?.money).toBe(money);
     expect(load()?.money).toBe(money);
-    expect(load()).not.toHaveProperty('nrlLiveMatch');
-    expect(JSON.parse(store.get(slotKey(1))!)).not.toHaveProperty('nrlLiveMatch');
+    expect(load()).not.toHaveProperty('hoopsLiveMatch');
+    expect(JSON.parse(store.get(slotKey(1))!)).not.toHaveProperty('hoopsLiveMatch');
     expect(readLiveMatch()?.tick).toBe(80);
   });
 
@@ -596,15 +592,15 @@ describe('export and import during a held week', () => {
     shareLocalStorage();
     save(getState());
     expect(writeLiveMatch({
-      season: 1, week: 1, round: 1, homeId: 'p', awayId: 'r', seed: 3, calls: [], tick: 40,
+      season: 1, week: 1, round: 1, homeId: 'p', awayId: 'r', seed: 3, plans: [], tick: 40,
     })).toBe(true);
     const plain = exportSave(getState());
-    expect(JSON.parse(plain)).not.toHaveProperty('nrlLiveMatch');
+    expect(JSON.parse(plain)).not.toHaveProperty('hoopsLiveMatch');
     expect(importIntoSlot(plain, getActiveSlot())).not.toBeNull();
     expect(readLiveMatch()).toBeNull();
 
     const bad = JSON.parse(plain) as Record<string, unknown>;
-    bad.nrlLiveMatch = { tick: 'nope' };
+    bad.hoopsLiveMatch = { tick: 'nope' };
     expect(importIntoSlot(JSON.stringify(bad), getActiveSlot())).toBeNull();
     expect(load()?.clubName).toBe('Autosave');
   });
@@ -641,7 +637,7 @@ describe('export and import during a held week', () => {
   it('deletes the live-match record with the slot', () => {
     shareLocalStorage();
     save(getState());
-    writeLiveMatch({ season: 1, week: 1, round: 1, homeId: 'p', awayId: 'r', seed: 3, calls: [], tick: 40 });
+    writeLiveMatch({ season: 1, week: 1, round: 1, homeId: 'p', awayId: 'r', seed: 3, plans: [], tick: 40 });
     expect(readLiveMatch()?.tick).toBe(40);
     deleteSlot(1);
     expect(readLiveMatch()).toBeNull();

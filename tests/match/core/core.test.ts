@@ -1,13 +1,17 @@
-// tests/match/core/core.test.ts — vectors, bodies, ball flights, flag codes and
+// tests/match/core/core.test.ts — vectors, bodies, flag codes and
 // the fixed-step runner (BAK-207 #84).
 import { describe, it, expect } from 'vitest';
 import { add, clampLen, dist, len, lerp, norm, scale, sub } from '../../../src/match/core/vec';
 import { ACCEL, BODY_RADIUS, MAX_SPEED, MIN_SPEED, arrive, brake, integrate, makeBody, maxSpeedFor, separate, speedOf } from '../../../src/match/core/body';
-import { CARRY_LIFT, bounceFlight, flightAt, flightLift, landed, passFlight } from '../../../src/match/core/ball';
 import { decodeFlag, encodeFlag } from '../../../src/match/core/flag';
 import { RUN_SPEEDS, Runner, TICK_MS, TICK_S, replayRange, replayTo, type MatchSim } from '../../../src/match/core/engine';
-import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_X, clampToGround, fromFieldPt, inGoal, inPlay, outOfBounds, toFieldPt } from '../../../src/match/core/field';
-import { copySnapshot, type Snapshot } from '../../../src/match/core/snapshot';
+
+interface Snapshot {
+  tick: number;
+  ball: { x: number };
+  events: { tick: number; kind: string; text: string }[];
+}
+const copySnapshot = (s: Snapshot): Snapshot => ({ ...s, ball: { ...s.ball }, events: s.events.map((e) => ({ ...e })) });
 
 describe('vec', () => {
   it('does the arithmetic', () => {
@@ -21,30 +25,6 @@ describe('vec', () => {
     expect(len(norm({ x: 5, y: 5 }))).toBeCloseTo(1);
     expect(len(clampLen({ x: 30, y: 40 }, 5))).toBeCloseTo(5);
     expect(clampLen({ x: 1, y: 1 }, 5)).toEqual({ x: 1, y: 1 });
-  });
-});
-
-describe('field', () => {
-  it('maps metres to the engine’s 0..100 field coords and back', () => {
-    expect(toFieldPt({ x: FIELD_LENGTH / 4, y: FIELD_WIDTH / 2 })).toEqual({ fx: 25, fy: 50 });
-    expect(fromFieldPt({ fx: 25, fy: 50 })).toEqual({ x: FIELD_LENGTH / 4, y: FIELD_WIDTH / 2 });
-    expect(toFieldPt({ x: 0, y: FIELD_WIDTH })).toEqual({ fx: 0, fy: 100 });
-    // Every length maps try-line to try-line onto 0..100; 100m is the identity.
-    for (const length of [100, 80, 60] as const) {
-      expect(toFieldPt({ x: length / 4, y: FIELD_WIDTH / 2 }, length)).toEqual({ fx: 25, fy: 50 });
-      expect(fromFieldPt({ fx: 25, fy: 50 }, length)).toEqual({ x: length / 4, y: FIELD_WIDTH / 2 });
-    }
-  });
-  it('knows the in-goals, the field of play and out of bounds', () => {
-    expect(inPlay({ x: MID_X, y: 30 })).toBe(true);
-    expect(inPlay({ x: FIELD_LENGTH + 1, y: 30 })).toBe(false);
-    expect(inGoal({ x: FIELD_LENGTH + 3, y: 30 }, 1)).toBe(true);
-    expect(inGoal({ x: FIELD_LENGTH + 3, y: 30 }, -1)).toBe(false);
-    expect(inGoal({ x: -3, y: 30 }, -1)).toBe(true);
-    expect(inGoal({ x: FIELD_LENGTH + 3, y: -1 }, 1)).toBe(false);
-    expect(outOfBounds({ x: MID_X, y: -0.1 })).toBe(true);
-    expect(outOfBounds({ x: FIELD_LENGTH + IN_GOAL + 0.1, y: 30 })).toBe(true);
-    expect(clampToGround({ x: 200, y: -5 }, 1)).toEqual({ x: FIELD_LENGTH + IN_GOAL - 1, y: 1 });
   });
 });
 
@@ -164,7 +144,7 @@ describe('flag codes', () => {
 });
 
 /** A sim that counts ticks and records an event every 10th. */
-function counter(seed: number): MatchSim {
+function counter(seed: number): MatchSim<Snapshot> {
   let tick = 0;
   return {
     get tick() {
@@ -179,9 +159,7 @@ function counter(seed: number): MatchSim {
     snapshot(): Snapshot {
       return {
         tick,
-        players: [],
-        ball: { x: tick + seed, y: 0, lift: 0, holder: null },
-        label: `t${tick}`,
+        ball: { x: tick + seed },
         events: tick % 10 === 0 ? [{ tick, kind: 'ten', text: `ten ${tick}` }] : [],
       };
     },

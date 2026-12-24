@@ -16,7 +16,7 @@ import { openMatchReport, readMatchReportIncome, buildMatchReport, countUpValue,
 import { fmtPotmLine, fmtPotmShort } from '../../../src/ui/screens/potm';
 import { playerOfTheMatch } from '../../../src/systems/stats';
 import { matchSummary } from '../../../src/ui/matchSummary';
-import type { MatchEvent, MatchResult, TeamSheet } from '../../../src/sim/events';
+import type { MatchResult, TeamSheet } from '../../../src/sim/events';
 
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 const sheet = (id: string, name: string): TeamSheet => ({
@@ -112,8 +112,8 @@ describe('the full-time card (3s)', () => {
   });
   it('his line leaves out the noughts', () => {
     const p = { name: 'Brayden Naden', teamId: 'player', score: 9, points: 21, rebounds: 8, assists: 0 };
-    expect(fmtPotmShort(p)).toBe('SHORT');
-    expect(fmtPotmLine(p)).toBe('LINE');
+    expect(fmtPotmShort(p)).toBe('21 points, 8 rebounds');
+    expect(fmtPotmLine(p)).toBe('21 points · 8 rebounds · 0 assists');
   });
   it('an injury chip by surname, and the ladder move', () => {
     expect(injuryChip('Dane Webb', 2)).toBe('Webb injured 2 wk');

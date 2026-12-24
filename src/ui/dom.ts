@@ -2166,8 +2166,6 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
   .nrl-event-card { grid-template-columns: minmax(0, 1fr); padding-right: 4px; }
   .nrl-event-story { padding-right: 44px; }
 }
-/* A full-screen results surface owns the controls until it closes. */
-#ui-root:has(> [data-last-match-impact]) > .nrl-toast-lane { display: none; }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
 @media ${RAIL_QUERY} and (max-width: 740px) {

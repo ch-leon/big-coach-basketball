@@ -1,9 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { AU_PACK, activeLeague, activePack, activeRules, activeVocab, type ContentPack } from '../../src/content';
+import { AU_PACK, activeLeague, activePack, activeVocab, type ContentPack } from '../../src/content';
 import { MIN_NAMES, inlineIqStat, validatePack } from '../../src/content/pack';
 import * as config from '../../src/config';
-import { NINES } from '../../src/match/league/rules';
-import { KNOBS } from '../../src/match/league/tuning';
 import { RIVAL_CLUBS } from '../../src/data/league';
 import { FIRST_NAMES, SURNAMES } from '../../src/data/names';
 import { EVENT_CARDS, cardById, withCardText } from '../../src/data/events';
@@ -22,7 +20,6 @@ describe('AU pack', () => {
       seasonRounds: 24,
       finalsWeeks: 3,
       onField: 9,
-      setTackles: 5,
       forfeitScore: 24,
       squadMin: 13,
       squadCap: 30,
@@ -128,7 +125,6 @@ describe('the season-end trip card', () => {
 describe('re-exported constants', () => {
   it("the workers' accessors give the active pack's own sections", () => {
     expect(activeLeague()).toBe(activePack().league);
-    expect(activeRules()).toBe(activePack().rules);
     expect(activeVocab()).toBe(activePack().vocab);
   });
 
@@ -138,7 +134,6 @@ describe('re-exported constants', () => {
     expect(config.FINALS_WEEKS).toBe(league.finalsWeeks);
     expect(config.WEEKS_PER_SEASON).toBe(league.seasonRounds + league.finalsWeeks);
     expect(config.ON_FIELD).toBe(league.onField);
-    expect(config.SET_TACKLES).toBe(league.setTackles);
     expect(config.FORFEIT_SCORE).toBe(league.forfeitScore);
     expect(config.SQUAD_MIN).toBe(league.squadMin);
     expect(config.SQUAD_CAP).toBe(league.squadCap);
@@ -157,8 +152,7 @@ function fakePack(over: Partial<ContentPack> = {}): ContentPack {
   const names = (stem: string): string[] => Array.from({ length: MIN_NAMES }, (_, i) => `${stem}${i}`);
   return {
     id: 'test',
-    league: { seasonRounds: 10, finalsWeeks: 2, onField: 13, setTackles: 6, forfeitScore: 20, squadMin: 17, squadCap: 25, rating: { MEAN: 50, START_STARS: 1, START_FIRST_GRADE: 48, START_DEPTH_GAP: 6, POOL_BELOW: 2 } },
-    rules: { ...AU_PACK.rules, halfMinutes: 40 },
+    league: { seasonRounds: 10, finalsWeeks: 2, onField: 13, forfeitScore: 20, squadMin: 17, squadCap: 25, rating: { MEAN: 50, START_STARS: 1, START_FIRST_GRADE: 48, START_DEPTH_GAP: 6, POOL_BELOW: 2 } },
     clubs: [
       { id: 'rival-rovers', name: 'Riverside Rovers', colors: ['#112233', '#ffeedd'], strength: 50 },
       { id: 'rival-saints', name: 'Seaside Saints', colors: ['#aa0000', '#ffffff'], strength: 55 },
@@ -222,13 +216,3 @@ describe('validatePack', () => {
   });
 });
 
-// Runtime selection is exercised through the same state boundaries as boot.
-import { afterEach, beforeAll } from 'vitest';
-import { UK_PACK } from '../../src/content/uk';
-import { createNewGame, getState, loadState, SAVE_VERSION } from '../../src/core/state';
-import { initLeague, FINALS_ROUNDS } from '../../src/systems/fixtures';
-import { FINALS_START_WEEK, MAX_RUN_WEEKS } from '../../src/core/advanceRules';
-import { roundLabel } from '../../src/systems/matchday';
-import { applySeasonEvents } from '../../src/systems/events';
-import { unlockReason } from '../../src/systems/unlocks';
-import { migrateState } from '../../src/core/save';

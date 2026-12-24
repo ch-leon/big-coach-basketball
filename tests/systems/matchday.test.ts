@@ -17,13 +17,13 @@ import { DIFFICULTY, FORFEIT_SCORE, PROGRESSION, SQUAD_MIN, type Difficulty } fr
 import { generatePlayer } from '../../src/data/player';
 import { makeRng } from '../../src/utils/rng';
 import type { Fixture, Player } from '../../src/core/state';
-import type { MatchResult, RosterEntry, TeamSheet } from '../../src/sim/events';
+import type { MatchResult, TeamSheet } from '../../src/sim/events';
 import type { LiveMatchData } from '../../src/core/events';
+import { playerBox } from '../helpers/result';
 import { runMatch } from '../../src/match/club/match';
 import { LINEUP_SLOTS, autoPick, placeAt, resolveLineup, swapSpots } from '../../src/systems/lineup';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../../src/match/club/sheets';
-import { generateRivalSquad } from '../../src/systems/rivals';
-import { edgeSheets, spreadSheets } from '../../src/match/league/spread';
+import { hoopsSides } from '../../src/match/club/sheets';
 
 function collect(): {
   toasts: string[];
@@ -34,9 +34,9 @@ function collect(): {
   const started: { fixture: Fixture; sim: MatchResult }[] = [];
   const offs = [
     bus.on('ui:notify', ({ text }) => toasts.push(text)),
-    // The match the Match scene would play: with no coach calls, runMatch on the seed.
+    // The match the Match scene would play: with no plan changes, runMatch on the seed.
     bus.on('match:started', ({ fixture, home, away, live }) =>
-      started.push({ fixture, sim: runMatch(home, away, { seed: live.seed, weather: live.weather, ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}) }) })),
+      started.push({ fixture, sim: runMatch(home, away, { seed: live.seed, ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}), ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}) }) })),
   ];
   return { toasts, started, stop: () => offs.forEach((off) => off()) };
 }
@@ -156,7 +156,7 @@ describe('player matchday injuries (GitHub #7)', () => {
       fixture,
       result: {
         ...sim,
-        events: [{ t: 1, kind: 'try', teamId: PLAYER_ID, player: name }],
+        players: [playerBox({ teamId: PLAYER_ID, name, points: 5, seconds: 60 })],
         injuries: [
           { teamId: PLAYER_ID, playerName: name, weeks: 2 },
           { teamId: PLAYER_ID, playerId: absent.id, playerName: name, weeks: 3 },
@@ -167,7 +167,7 @@ describe('player matchday injuries (GitHub #7)', () => {
     expect(getState().squad.find((p) => p.id === absent.id)).toEqual(squad[0]);
     const played = getState().squad.find((p) => p.id === benchId)!;
     expect(played.injuredWeeks).toBe(2);
-    expect(played.career).toMatchObject({ games: 0, tries: 1 });
+    expect(played.career).toMatchObject({ games: 1, points: 5 });
   });
 
   /** The first of these careers with an injury in the opener (revision 48; the search from 1000 took ten matches). */
@@ -335,12 +335,12 @@ describe('rival rosters come from the rival squad (#74)', () => {
     const rivalSheet = first.home.clubId === PLAYER_ID ? first.away : first.home;
     const rival = getState().league.clubs.find((c) => c.id === rivalSheet.clubId)!;
     const ids = new Set(rival.squad!.map((p) => p.id));
-    expect(rivalSheet.roster!.length).toBe(9);
+    expect(rivalSheet.roster!.length).toBe(5);
     for (const r of rivalSheet.roster!) expect(ids.has(r.id!)).toBe(true);
     // The week holds until full time (BAK-207): finish the match, then the next week.
     clearHeldWeek();
 
-    // With fewer than nine fit, the strength-based sheet steps in (no squad ids).
+    // With fewer than five fit, the strength-based sheet steps in (no squad ids).
     const lg = getState().league;
     setState({
       league: { ...lg, clubs: lg.clubs.map((c) => ({ ...c, ...(c.squad ? { squad: c.squad.map((p) => ({ ...p, injuredWeeks: 5 })) } : {}) })) },
@@ -371,19 +371,19 @@ describe('the coach’s lineup is the side that runs out (#69)', () => {
     const sheets: { home: TeamSheet; away: TeamSheet; fixture: Fixture; sim?: MatchResult }[] = [];
     const toasts: string[] = [];
     const offs = [
-      // The match the Match scene would play: with no coach calls, runMatch on the seed.
-      bus.on('match:started', ({ home, away, fixture, live }) => sheets.push({ home, away, fixture, sim: runMatch(home, away, { seed: live.seed, weather: live.weather, ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}) }) })),
+      // The match the Match scene would play: with no plan changes, runMatch on the seed.
+      bus.on('match:started', ({ home, away, fixture, live }) => sheets.push({ home, away, fixture, sim: runMatch(home, away, { seed: live.seed, ...(live.injuryRate !== undefined ? { injuryRate: live.injuryRate } : {}), ...(live.difficultyEdge ? { difficultyEdge: live.difficultyEdge } : {}) }) })),
       bus.on('ui:notify', ({ text }) => toasts.push(text)),
     ];
     return { sheets, toasts, stop: () => offs.forEach((off) => off()) };
   }
 
-  it('fields the nine picked, in their slots, with the bench and rotation; the result credits them a game', () => {
+  it('fields the five picked, in their slots, with the bench and rotation; the result credits them a game', () => {
     const s = getState();
-    // Swap two starters' slots and put a bench man in at prop: the sheet must follow.
+    // Swap two starters' slots and put a bench man in at centre: the sheet must follow.
     let lineup = swapSpots(s.lineup, { kind: 'starter', slot: 1 }, { kind: 'starter', slot: 3 });
-    lineup = placeAt(lineup, { kind: 'starter', slot: 7 }, lineup.bench[0]!);
-    lineup = { ...lineup, rotation: 'heavy' };
+    lineup = placeAt(lineup, { kind: 'starter', slot: 4 }, lineup.bench[0]!);
+    lineup = { ...lineup, rotation: 'deep' };
     setState({ lineup });
     const c = collectSheets();
     advanceWeek();
@@ -391,15 +391,16 @@ describe('the coach’s lineup is the side that runs out (#69)', () => {
     expect(mine.roster!.map((r) => r.id)).toEqual(lineup.starters);
     expect(mine.roster!.map((r) => r.position)).toEqual([...LINEUP_SLOTS]);
     expect(mine.bench!.map((b) => b.id)).toEqual(lineup.bench);
-    expect(mine.rotation).toBe('heavy');
+    expect(mine.rotation).toBe('deep');
     // The rival's coach picks by slot too.
     const theirs = c.sheets[0]!.home.clubId === PLAYER_ID ? c.sheets[0]!.away : c.sheets[0]!.home;
     expect(theirs.roster!.map((r) => r.position)).toEqual([...LINEUP_SLOTS]);
     expect(c.toasts.some((t) => t.startsWith('Lineup:'))).toBe(false); // everyone fit: nothing to say
     bus.emit('match:finished', { fixture: c.sheets[0]!.fixture, result: c.sheets[0]!.sim! });
     const games = new Map(getState().squad.map((p) => [p.id, p.career?.games ?? 0]));
+    const played = new Set(c.sheets[0]!.sim!.players.filter((p) => p.teamId === PLAYER_ID && p.seconds > 0).map((p) => p.playerId));
     for (const id of lineup.starters) expect(games.get(id!)).toBe(1);
-    for (const p of getState().squad) if (!lineup.starters.includes(p.id)) expect(games.get(p.id)).toBe(0);
+    for (const p of getState().squad) if (!lineup.starters.includes(p.id)) expect(games.get(p.id)).toBe(played.has(p.id) ? 1 : 0);
     c.stop();
   });
 
@@ -414,28 +415,28 @@ describe('the coach’s lineup is the side that runs out (#69)', () => {
     expect(mine.roster![0]!.position).toBe('PG');
     expect(mine.roster!.map((r) => r.id)).not.toContain(fbId);
     const fb = getState().squad.find((p) => p.id === fbId)!;
-    expect(c.toasts.some((t) => t === `Lineup: ${mine.roster![0]!.name} fills in at fullback for the injured ${fb.name}.`)).toBe(true);
+    expect(c.toasts.some((t) => t === `Lineup: ${mine.roster![0]!.name} fills in at point guard for the injured ${fb.name}.`)).toBe(true);
     expect(getState().lineup.starters[0]).toBe(fbId);
     c.stop();
   });
 
   it('a starter who has left the club is replaced in the saved lineup', () => {
     const s = getState();
-    const hkId = s.lineup.starters[6]!;
-    setState({ squad: s.squad.filter((p) => p.id !== hkId) });
+    const pfId = s.lineup.starters[3]!;
+    setState({ squad: s.squad.filter((p) => p.id !== pfId) });
     const c = collectSheets();
     advanceWeek();
     const mine = playerSheet(c);
-    expect(mine.roster![6]!.position).toBe('PG');
-    expect(getState().lineup.starters[6]).toBe(mine.roster![6]!.id);
-    expect(getState().lineup.starters).not.toContain(hkId);
-    expect(getState().lineup.bench).not.toContain(mine.roster![6]!.id);
-    expect(c.toasts.some((t) => t.startsWith('Lineup:') && t.includes('comes in at hooker'))).toBe(true);
+    expect(mine.roster![3]!.position).toBe('PF');
+    expect(getState().lineup.starters[3]).toBe(mine.roster![3]!.id);
+    expect(getState().lineup.starters).not.toContain(pfId);
+    expect(getState().lineup.bench).not.toContain(mine.roster![3]!.id);
+    expect(c.toasts.some((t) => t.startsWith('Lineup:') && t.includes('comes in at power forward'))).toBe(true);
     c.stop();
   });
 });
 
-describe('difficulty plays in the match: the rival’s edge after the spread (N12.2)', () => {
+describe('difficulty plays in the match: the rival’s edge (N12.2)', () => {
   beforeEach(() => {
     bus.clear();
     clearTickHooks();
@@ -461,70 +462,30 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
   }
   const pick = (k: Kickoff, sheets: readonly [TeamSheet, TeamSheet], who: 'rival' | 'own'): TeamSheet =>
     sheets[(k.rival === 'home') === (who === 'rival') ? 0 : 1];
-  const men = (s: TeamSheet): RosterEntry[] => [...(s.roster ?? []), ...(s.bench ?? [])];
 
-  it('the live sim plays the roster, not the aggregates: the rival multiplier N12.2 retired (×1.1 / ×0.92 on attack, defence, kicking and fitness) changed no match', () => {
-    const game = createNewGame('Level FC', 12);
-    const mine = teamSheetFromSquad(game.squad, PLAYER_ID, 'Level FC', ['#f4d03f', '#1a1a2e'], resolveLineup(game.lineup, game.squad));
-    const squad = generateRivalSquad({ id: 'rival-x', strength: 55 }, 7);
-    const theirs = teamSheetFromSquad(squad, 'rival-x', 'X', ['#000', '#fff'], resolveLineup(autoPick(squad), squad));
-    const scaled = (mult: number): TeamSheet => {
-      const scale = (n: number): number => Math.round(Math.min(100, Math.max(1, n * mult)));
-      return { ...theirs, attack: scale(theirs.attack), defense: scale(theirs.defense), shooting: scale(theirs.shooting), fitness: scale(theirs.fitness) };
-    };
-    const length = { halves: 2 as const, halfMinutes: 3 };
-    for (const seed of [1, 2, 3]) {
-      expect(runMatch(mine, scaled(1.1), { seed, length })).toEqual(runMatch(mine, theirs, { seed, length }));
-      expect(runMatch(scaled(0.92), mine, { seed, length })).toEqual(runMatch(theirs, mine, { seed, length }));
-    }
-  }, 30_000);
-
-  it('the rival runs out as he is; after the spread Hard’s plays stronger, Easy’s weaker, Normal’s untouched, and the live sim reads it', () => {
+  it('the rival runs out as he is; in the match Hard’s plays stronger, Easy’s weaker, Normal’s untouched', () => {
     for (const d of ['hard', 'easy'] as const) {
       const k = kickoff(d);
       expect(k.live.difficultyEdge).toEqual({ side: k.rival, points: DIFFICULTY[d].rivalEdge });
-      // The rival changes plan at the breaks on every difficulty. Only Hard's rival has an AI coach (N14.1).
-      expect(k.live.breakRuleSides).toEqual([k.rival]);
-      expect(k.live.aiCoach).toEqual(d === 'hard' ? [k.rival] : undefined);
-      // The unscaled squad is unchanged; only its fixed-input habit plan varies (#469).
       const theirs = pick(k, [k.home, k.away], 'rival');
       const club = getState().league.clubs.find((c) => c.id === theirs.clubId)!;
       const fit = club.squad!.filter((p) => p.injuredWeeks <= 0);
-      const expected = withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club, { difficulty: d, recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
-      expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
-      const spread = spreadSheets(k.home, k.away);
-      const played = edgeSheets(...spread, k.live.difficultyEdge);
-      const before = men(pick(k, spread, 'rival'));
-      men(pick(k, played, 'rival')).forEach((e, i) => {
-        for (const stat of ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'] as const) {
-          expect(Math.sign(e.stats![stat] - before[i]!.stats![stat])).toBe(d === 'hard' ? 1 : -1);
-        }
+      expect(theirs).toEqual(withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club));
+      const flat = hoopsSides(k.home, k.away).men, edged = hoopsSides(k.home, k.away, k.live.difficultyEdge).men;
+      edged.forEach((m, i) => {
+        const before = flat[i]!.sheet.stats, now = m.sheet.stats;
+        if (m.side !== k.rival) expect(now).toEqual(before); // the player's side as it was
+        else for (const stat of Object.keys(now) as (keyof typeof now)[]) expect(Math.sign(now[stat] - before[stat])).toBe(d === 'hard' ? 1 : -1);
       });
-      expect(pick(k, played, 'own')).toBe(pick(k, spread, 'own')); // the player's side as it was
-      const opts = { seed: k.live.seed, weather: k.live.weather, length: { halves: 2 as const, halfMinutes: 3 } };
-      expect(runMatch(k.home, k.away, { ...opts, difficultyEdge: k.live.difficultyEdge! }).events).not.toEqual(runMatch(k.home, k.away, opts).events);
     }
-    const normal = kickoff('normal');
-    expect(normal.live.difficultyEdge).toBeUndefined();
-    expect(normal.live.breakRuleSides).toEqual([normal.rival]);
-    expect(normal.live.aiCoach).toBeUndefined();
-    const spread = spreadSheets(normal.home, normal.away);
-    expect(edgeSheets(...spread, normal.live.difficultyEdge)).toEqual(spread);
-  }, 30_000);
+    expect(kickoff('normal').live.difficultyEdge).toBeUndefined();
+  });
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {
-    // Use a decisive regulation score. Only the fixture plays golden point after a draw.
     const seed = 43;
     const k = kickoff('hard', undefined, seed);
-    expect(k.live.scuffles).toEqual({mode:'occasional'});
-    const watched = runMatch(k.home, k.away, {
-      scuffles: k.live.scuffles!,
-      seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate!, difficultyEdge: k.live.difficultyEdge!,
-      ...(k.live.aiCoach?.length ? { aiCoach: k.live.aiCoach } : {}),
-      ...(k.live.aiRival ? { aiRival: k.live.aiRival } : {}),
-      ...(k.live.breakRuleSides?.length ? { breakRuleSides: k.live.breakRuleSides } : {}),
-    });
-    const flat = runMatch(k.home, k.away, { seed: k.live.seed, weather: k.live.weather, injuryRate: k.live.injuryRate! });
+    const watched = runMatch(k.home, k.away, { seed: k.live.seed, injuryRate: k.live.injuryRate!, difficultyEdge: k.live.difficultyEdge! });
+    const flat = runMatch(k.home, k.away, { seed: k.live.seed, injuryRate: k.live.injuryRate! });
     expect([watched.homeScore, watched.awayScore]).not.toEqual([flat.homeScore, flat.awayScore]); // this seed's score feels the edge
     // The same new game and week again, fast-forwarded.
     clearTickHooks();
@@ -536,15 +497,15 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     expect(f.result).toEqual({ homeScore: watched.homeScore, awayScore: watched.awayScore });
   });
 
-  it('a rival without nine fit falls back to the strength-based sheet, unscaled, and gets the same edge on its generated players', () => {
+  it('a rival without five fit falls back to the strength-based sheet, unscaled, and gets the same edge on its generated players', () => {
     const k = kickoff('hard', () => {
       const lg = getState().league;
       setState({ league: { ...lg, clubs: lg.clubs.map((c) => (c.squad ? { ...c, squad: c.squad.map((p) => ({ ...p, injuredWeeks: 5 })) } : c)) } });
     });
     const theirs = pick(k, [k.home, k.away], 'rival');
     expect(theirs.roster!.every((r) => r.id === undefined)).toBe(true);
-    const expected = teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!, { difficulty: 'hard', recentPlans: [], playerRoster: pick(k, [k.home, k.away], 'own').roster ?? [] });
-    expect(theirs).toEqual({ ...expected, scrumPlays: ['tap-rambo', 'long-ball'] });
+    const expected = teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!);
+    expect(theirs).toEqual(expected);
     expect(k.live.difficultyEdge).toEqual({ side: k.rival, points: DIFFICULTY.hard.rivalEdge });
   });
 });

@@ -3,35 +3,19 @@ import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vite
 import {
   clampVolume,
   masterGainFor,
-  sfxForMatchEventKind,
-  sfxForTry,
-  soundsForMatchEvent,
   stingForResult,
-  pitchVariation,
-  crowdLevel,
-  crowdSwellFor,
-  playHitSwell,
-  CROWD_OUT,
-  CROWD_EASE,
-  crowdCutoff,
   SFX_SAMPLES,
-  CROWD_BASE,
-  CROWD_LOOP,
-  crowdForGoalKick,
   AudioEngine,
   initAudio,
   _resetAudioForTest,
   installAudioUnlock,
   UNLOCK_EVENTS,
-  MUSIC_CUES,
-  MUSIC_DUCK,
-  introCue,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 
 // Vitest runs in Node. Tests inject fake audio contexts and event targets where
-// needed, and the pure sample table and crowd math is tested directly.
+// needed, and the pure helpers are tested directly.
 
 describe('clampVolume', () => {
   it('clamps to [0,1] and maps NaN to 0', () => {
@@ -52,6 +36,13 @@ describe('masterGainFor', () => {
     expect(masterGainFor({ muted: false, volume: 0.7 })).toBe(0.7);
     expect(masterGainFor({ muted: false, volume: 5 })).toBe(1);
     expect(masterGainFor({ muted: false, volume: -3 })).toBe(0);
+  });
+});
+
+describe('stingForResult', () => {
+  it('is a win or a loss by the score', () => {
+    expect(stingForResult(80, 71)).toBe('stingWin');
+    expect(stingForResult(71, 80)).toBe('stingLoss');
   });
 });
 
