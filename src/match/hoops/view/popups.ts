@@ -12,7 +12,7 @@ export interface Popup {
   big: boolean;
 }
 
-/** `dunk`: the shot going up, or the basket, is one. What there is to say goes up in bigger letters (view/show/fx.ts). */
+/** `dunk`: the shot going up, or the basket, is one. What there is to say goes up in bigger letters (view/show/fx.ts), `AND ONE!` with it (`dunkLine`). */
 export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[], dunk = false): Popup | null {
   if (e.player === undefined) return null;
   const p = players[e.player];
@@ -36,7 +36,7 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[], dun
       return { text: `${e.shots} FREE THROWS ${who}`, player: p.id, big: false };
     case 'make':
       if (e.free) return { text: `GOOD! ${e.free.n} OF ${e.free.of}`, player: p.id, big: true };
-      if (dunk && !e.fouled) return null;
+      if (dunk) return null;
       if (e.fouled) return { text: `AND ONE! ${who}`, player: p.id, big: true };
       return { text: e.points === 3 ? `THREE! ${who}` : `SCORES! ${who}`, player: p.id, big: true };
     case 'miss':
@@ -60,4 +60,9 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[], dun
     default:
       return null;
   }
+}
+
+/** The line under a dunk's word: whose it was, and that he goes to the line for one more if he was fouled on it. */
+export function dunkLine(num: number, name: string, fouled: boolean): string {
+  return `${fouled ? 'AND ONE! ' : ''}#${num} ${name}`;
 }

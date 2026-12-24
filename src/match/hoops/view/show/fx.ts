@@ -317,7 +317,8 @@ export class ShowFx {
     o.text.setPosition(x, y).setScale(size).setAlpha(alpha);
     o.back.setPosition(x + 1.5, y + 2).setScale(size).setAlpha(alpha);
     const small = Math.min(o.fit, (w.w * 0.9) / o.text.width);
-    o.who.setPosition(x + 2, y + 42 * small).setScale(small).setAlpha(t < 0.12 ? 0 : alpha);
+    // Whose it was can be longer than the word is.
+    o.who.setPosition(x + 2, y + 42 * small).setScale(Math.min(small, (w.w * 0.9) / o.who.width)).setAlpha(t < 0.12 ? 0 : alpha);
   }
 
   private dropWord(): void {

@@ -116,6 +116,16 @@ describe('picking the moments', () => {
     expect(at(again, late + 1500)!.why).toContain('closing');
   });
 
+  it('shows the basket that won an overtime, however much came after it, and a play from one with no points', () => {
+    const late = 4 * QUARTER;
+    // Ahead for good early, then more in the last minute than there is room for.
+    const after = Array.from({ length: 20 }, (_, i) => ({ tick: late + 330 + i * 42, kind: 'steal' as const, side: 'away' as const }));
+    const won = pickMoments(overtimes(1, make(300, 'home'), make(late - 400, 'away'), ball(late + 100, 'home'), make(late + 250, 'home'), ...after));
+    expect(at(won, late + 250)!.why).toContain('winner');
+    const dry = pickMoments(overtimes(2, make(300, 'home'), make(late - 400, 'away'), { tick: late + 500, kind: 'miss', side: 'home', zone: 'mid' }, make(late + 1500, 'home')));
+    expect(at(dry, late + 500)!.why).toEqual(['overtime']);
+  });
+
   it('joins clips that nearly touch, in order, and changes none it was given', () => {
     const clips: Clip[] = [{ from: 500, to: 600, why: ['three'] }, { from: 100, to: 200, why: ['dunk'] }, { from: 220, to: 300, why: ['dunk', 'lead'] }];
     expect(joinClips(clips)).toEqual([{ from: 100, to: 300, why: ['dunk', 'lead'] }, { from: 500, to: 600, why: ['three'] }]);

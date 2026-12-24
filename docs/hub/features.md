@@ -42,6 +42,12 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Matches read better on a phone.** Both sides' names show whole on the scoreboard, a dunk
+  and its AND ONE! are one call, the dunk reel plays when it opens, and the highlights always have
+  the basket that won an overtime
+  ([#64](https://github.com/ch-leon/big-coach-basketball/issues/64),
+  [#82](https://github.com/ch-leon/big-coach-basketball/issues/82),
+  [#66](https://github.com/ch-leon/big-coach-basketball/issues/66)).
 - **Your club plays basketball.** A new career starts with basketball players, plays a whole season of
   basketball matches you can watch, and rolls into the next one
   ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)).

@@ -24,6 +24,12 @@ const STYLE_ID = 'hoops-lab-styles';
 /** Lines of the running feed. */
 const FEED_LINES = 4;
 
+/** The panel beside the court, CSS px: three lines of the feed, a line of buttons, the hint, and what is between and round them. */
+const SIDE = { feed: 54, row: 36, hint: 15, gap: 5, pad: 8, wrap: 5 } as const;
+
+/** How tall the panel is beside the court with `rows` rows of controls: the plays and speeds take two lines, the rest one. */
+export const sidePanelHeight = (rows: number): number => SIDE.feed + rows * SIDE.row + SIDE.row + SIDE.wrap + SIDE.hint + (rows + 1) * SIDE.gap + 2 * SIDE.pad;
+
 export class HoopLabPanel {
   private readonly root: HTMLElement;
   private readonly feed: HTMLElement;
@@ -90,10 +96,17 @@ export class HoopLabPanel {
       const s = Math.max(1, Math.floor(Number(seed.value) || 1));
       hooks.restart({ ...p, seed: s, tick: 0, note: '' });
     }, { class: 'hl-btn' });
-    const dice = button('🎲 New', () => {
+    // Beside the court there is room for the picture and not the word.
+    const pictured = (picture: string, word: string, press: () => void): HTMLButtonElement => {
+      const b = button('', press, { class: 'hl-btn' });
+      b.append(picture, el('span', { class: 'hl-word', text: ` ${word}` }));
+      b.setAttribute('aria-label', word);
+      return b;
+    };
+    const dice = pictured('🎲', 'New', () => {
       seed.value = String(1 + Math.floor(Math.random() * 999_999));
       go.click();
-    }, { class: 'hl-btn' });
+    });
     dice.title = 'A new match on a random seed';
     const again = button('⟲', () => {
       ctrl.seek(0);
@@ -101,13 +114,14 @@ export class HoopLabPanel {
       this.sync();
     }, { class: 'hl-btn' });
     again.title = 'Restart this match from the tip';
-    const flag = button('⚑ Flag', () => {
+    const flag = pictured('⚑', 'Flag', () => {
       // The prompt stops the page, and with it whatever would tell the crowd to stop.
       hooks.sound.hush();
       const note = window.prompt('What did you see? (one line)', '') ?? '';
       const code = ctrl.flag(note);
       void copyText(code).then((ok) => hooks.notify(ok ? `Flag copied: ${code.slice(0, 28)}…` : `Flag: ${code}`));
-    }, { class: 'hl-btn' });
+    });
+    flag.title = 'Copy a code for this moment';
     const codeIn = el('input', { class: 'hl-input hl-code', attrs: { type: 'text', placeholder: 'paste hoops1:… code', spellcheck: 'false' } });
     const load = button('Load', () => {
       const f = flagParams(codeIn.value);
@@ -116,7 +130,7 @@ export class HoopLabPanel {
     }, { class: 'hl-btn' });
 
     // A Flag is a moment of a match; the reel isn't one.
-    if (p.reel) (flag as HTMLButtonElement).disabled = true;
+    if (p.reel) flag.disabled = true;
     const reel = button(p.reel ? 'Match' : 'Dunks', () => {
       const { reel: on, ...match } = p;
       hooks.restart({ ...match, ...(on ? {} : { reel: 'all' }), tick: 0, note: '' });
@@ -128,11 +142,11 @@ export class HoopLabPanel {
       { class: 'hl-panel' },
       this.feed,
       (this.watchBar = new WatchBar(hooks.watch)).root,
-      el('div', { class: 'hl-row' }, this.playBtn, step, again, ...this.speedBtns),
+      el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns),
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
       el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away')),
-      el('div', { class: 'hl-row' }, el('span', { text: 'Seed' }), seed, go, dice, flag),
-      el('div', { class: 'hl-row' }, codeIn, load, reel),
+      el('div', { class: 'hl-row hl-line1' }, el('span', { class: 'hl-word', text: 'Seed' }), seed, go, dice, flag),
+      el('div', { class: 'hl-row hl-line1' }, codeIn, load, reel),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
     );
     mount(this.root);
@@ -206,7 +220,7 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 #game-root canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hl-panel {
   position: fixed; box-sizing: border-box; z-index: 30; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 6px; padding: 8px calc(10px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) 10px;
+  display: flex; flex-direction: column; gap: 6px; padding: ${SIDE.pad}px calc(10px + env(safe-area-inset-right, 0px)) calc(${SIDE.pad}px + env(safe-area-inset-bottom, 0px)) 10px;
   background: #141a2c; color: #fff; font-family: sans-serif; line-height: 1.25;
 }
 .hl-feed { display: flex; flex-direction: column; gap: 2px; min-height: 5.2em; }
@@ -224,13 +238,22 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .hl-readout { flex: 0 0 auto; min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; color: #c9d1ea; }
 .hl-scrub { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; accent-color: #ffe14d; min-height: 28px; touch-action: pan-x; }
 .hl-scrubrow { flex-wrap: nowrap; }
-.hl-panel[data-orient='landscape'] .hl-btn { min-height: 36px; min-width: 36px; padding: 2px 7px; }
+.hl-panel[data-orient='landscape'] .hl-btn { min-height: ${SIDE.row}px; min-width: ${SIDE.row}px; padding: 2px 7px; }
 /* 16px or more: iOS Safari zooms the page into any smaller field it focuses. */
 .hl-input { font: inherit; font-size: max(16px, 1em); border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }
 .hl-seed { width: 6em; }
 .hl-code { flex: 1 1 8em; }
 .hl-teams { flex-wrap: nowrap; }
 .hl-team { flex: 1 1 0; min-height: 40px; text-overflow: ellipsis; }
-.hl-hint { color: #8a96b8; }`;
+.hl-hint { color: #8a96b8; }
+/* Beside the court: every row on it at once (sidePanelHeight). */
+.hl-panel[data-orient='landscape'] { gap: ${SIDE.gap}px; }
+.hl-panel[data-orient='landscape'] .hl-feed { min-height: 0; height: ${SIDE.feed}px; overflow: hidden; }
+.hl-panel[data-orient='landscape'] .hl-line:nth-child(n + 4) { display: none; }
+.hl-panel[data-orient='landscape'] .hl-word { display: none; }
+.hl-panel[data-orient='landscape'] .hl-line1 { flex-wrap: nowrap; }
+.hl-panel[data-orient='landscape'] .hl-line1 .hl-input { flex: 1 1 0; }
+.hl-panel[data-orient='landscape'] .hl-input { height: ${SIDE.row}px; min-height: 0; box-sizing: border-box; }
+.hl-panel[data-orient='landscape'] .hl-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: ${SIDE.hint}px; }`;
   document.head.appendChild(style);
 }
