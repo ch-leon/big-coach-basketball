@@ -40,12 +40,45 @@ No hidden score. Every line names the number it came from.
 ## 4. How much one player matters
 
 A 20-point gap across the squad should win 70 to 75% of matches, and measures inside that today.
-Improving one stat on one man barely shows. By simple shares, one starter 20 points better than the
+Improving one stat on one man barely showed before this. By simple shares, one starter 20 points better than the
 man he replaces is worth about 3 points of win share (a fifth of the minutes at 70% of the match).
 
-**Proposed targets:** at least 3 points for that signing, and up to 5 when he fills the side's
-weakest position; the 20-point gap stays at 70 to 75%. If both cannot hold, the gap wins, and the
-size of one signing is reported to the owner. The main knob is `stat.effect` (0.3 today).
+**Targets:** at least 3 points for that signing, and up to 5 when he fills the side's weakest
+position; the 20-point gap stays at 70 to 75%. If both cannot hold, the gap wins.
+
+**As built (24 December 2026, [#92](https://github.com/ch-leon/big-coach-basketball/issues/92)).** A better starter clears 3 points in every
+position and the 20-point gap holds. Filling a hole is worth 2.5 to 5.6, about 4.4 on average. The
+target hoped it would be worth more than improving an ordinary place, and it is not (about 5.8). Win share,
+2,500 matches a row with the luck of the shots taken out, 60 v 60 (even: 50.4%), ±0.8:
+
+| | Point guard | Shooting guard | Small forward | Power forward | Centre |
+|---|---|---|---|---|---|
+| His starter 20 better | 55.8% | 54.7% | 55.9% | 57.3% | 57.4% |
+| … is worth (±1.1) | +5.4 | +4.3 | +5.5 | +6.9 | +7.0 |
+| His starter 20 worse | 44.8% | 47.9% | 45.9% | 46.5% | 45.1% |
+| … so filling that hole is worth (±1.1) | +5.6 | +2.5 | +4.5 | +3.9 | +5.3 |
+
+A squad of 70s beats a squad of 50s 73.8% of the time. The shooting guard's hole measures under 3 and
+is not shown to reach it. Before, the point guard was worth about 6 and either wing 2 to 3, because the point
+guard kept the ball and a good shooter did not get it often enough. Now he shares it more (`decide.lead`), and the ball
+finds the better shot more surely (`decide.evPower`).
+
+**One stat, one man.** 15 points on one stat of one starter, in his own box score, 1,500 matches a row:
+
+| | Point guard | Centre |
+|---|---|---|
+| As he is | 5.10 points, 0.90 rebounds, 1.16 turnovers, 5:51 on court | 3.76 points, 3.76 rebounds, 5:59 on court |
+| Shooting | **5.84 points** | **3.98 points** |
+| Handling | **0.95 turnovers** | not shown |
+| Strength | **1.04 rebounds** | **4.18 rebounds, 4.13 points** |
+| Hoops IQ | **1.02 rebounds, 1.06 turnovers** | **4.20 rebounds** |
+| Speed | 5.34 points (nearly) | **4.25 points, 60% of his shots, not 56%** |
+| Stamina | **6:14 on court, 5.55 points** | not shown |
+
+Bold is two standard errors or more. Every stat shows, or nearly, for the guard; Handling and Stamina are not shown for the centre. A match is short, so these are small numbers: a coach sees them over a season,
+not in one night. Stamina showed nowhere until a fitter man was left on longer before his rest
+(`rotation.perStamina`). Nobody is taken off sooner for being unfit: that hid a side's weak spot,
+because he then played less.
 
 ## 5. Morale in the match
 

@@ -1,6 +1,6 @@
 // src/match/hoops/rotation.ts — who is on the floor (spec §6.3): Tight, Standard and Deep are
-// how long a starter plays before a planned rest and how long he rests. On top of the plan
-// a man comes off for tired legs or foul trouble, a blowout is finished by the bench, and
+// how long a starter plays before a planned rest (longer with more Stamina) and how long he
+// rests. On top of the plan a man comes off for tired legs or foul trouble, a blowout is finished by the bench, and
 // the starters are back for a close finish. It decides on a whistle, from the state alone:
 // no rolls. The man coming off runs to the scorer's table, the new man takes his place
 // there and runs on; play waits for them.
@@ -20,6 +20,9 @@ interface When {
   left: number;
 }
 const isLast = (st: HoopsState, w: When): boolean => w.quarter >= st.clock.quarters;
+
+/** How long `m` plays before his planned rest, ticks: longer with more Stamina. */
+const stintOf = (m: Man, stint: number): number => ticks(stint * (1 + HOOPS.rotation.perStamina * Math.max(0, m.sheet.stats.stamina - HOOPS.rotation.fitFrom)));
 
 export const fouledOut = (m: { fouls: number }): boolean => m.fouls >= HOOPS.foul.out;
 
@@ -90,7 +93,7 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
       // His place's starter comes back once he has had his rest, or for a close finish.
       const s = able.find((b) => b.place === p.slot);
       if (s && (closing ? s.legs >= r.off : room() && s.legs >= r.back && s.since >= ticks(plan.rest)) && change(p, s, 'rotation')) planned++;
-    } else if (!closing && room() && m.since >= ticks(plan.stint)) {
+    } else if (!closing && room() && m.since >= stintOf(m, plan.stint)) {
       if (change(p, pickFor(p.slot, able.filter((b) => !isStarter(b) && b.legs >= r.back)), 'rotation')) planned++;
     }
   }

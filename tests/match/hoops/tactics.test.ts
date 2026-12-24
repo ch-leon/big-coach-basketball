@@ -182,9 +182,9 @@ describe('the defence', () => {
   it('Press meets the ball in the back court with two men', () => {
     const near = (defence: Defence): number => {
       const { home, away } = labSides('red', `blue.${defence}`);
-      const sim = new HoopsSim(home, away, 2);
       let [n, two] = [0, 0];
-      while (!sim.finished) {
+      // Over a few matches: one match's trips up the floor are too few to go by.
+      for (let seed = 1; seed <= 8; seed++) for (const sim = new HoopsSim(home, away, seed); !sim.finished; ) {
         sim.step();
         const st = sim.state;
         const b = st.ball;
@@ -197,5 +197,5 @@ describe('the defence', () => {
       return two / n;
     };
     expect(near('press')).toBeGreaterThan(near('man') + 0.1);
-  });
+  }, 60_000);
 });

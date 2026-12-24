@@ -50,6 +50,10 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **One good signing shows.** A starter 20 points better than the man he replaces is worth 4 to 7 more wins in 100,
+  whatever his position. The ball finds the better shooter more often, a fitter man stays on longer, and
+  a better stat shows in a man's own box score
+  ([#92](https://github.com/ch-leon/big-coach-basketball/issues/92)).
 - **The Monday back page.** Every career match report opens with a headline and a few sentences on the
   match, every one of them true. The match lab has it too, on the full-time card's Paper tab
   ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39),
