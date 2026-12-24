@@ -1,8 +1,8 @@
 // #203: on a landscape phone the player page was a viewport dialog centred over
 // the nav, with Renew / Sell / Close below the screen. It is now a region dialog
 // (between HUD and nav) and, since Broadcast Quiet (3f), a full sheet with ◂ back
-// and its actions pinned at the foot of its right column. Layout is checked in
-// WebKit by scripts/e2e-webkit.mjs; these pin the CSS, since vitest has no layout.
+// and its actions pinned at the foot of its right column. These pin the
+// CSS, since vitest has no layout.
 import { describe, it, expect } from 'vitest';
 import { CSS } from '../../src/ui/dom';
 import { PLAYER_CSS } from '../../src/ui/screens/player';

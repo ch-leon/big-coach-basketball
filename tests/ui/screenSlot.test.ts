@@ -52,8 +52,8 @@ describe('ScreenSlot (single open screen)', () => {
 });
 
 // #605: every tab and segment switch replayed the sheet's rise from nothing, so the grounds
-// flashed through between two sheets. What the browser draws is measured in the running game
-// (and in WebKit by scripts/e2e-webkit's sheet-swap step); these pin which sheets carry the
+// flashed through between two sheets. What the browser draws is measured in the running game;
+// these pin which sheets carry the
 // mark the stylesheet reads.
 describe("a sheet taking another's place has no entrance (#605)", () => {
   // The stub DOM has no timeline: this stands in for its clock, which a browser holds still

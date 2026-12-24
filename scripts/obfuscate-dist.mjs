@@ -8,8 +8,7 @@
 // real protection (see docs/android-test-build.md).
 //
 // It is never run for the web or GitHub Pages build: those keep readable bundles.
-// The perf budget's native run (`npm run e2e:perf -- --native`, #1708) runs it over
-// its own build's assets: `node scripts/obfuscate-dist.mjs <assets dir>`.
+// To run it over another build's assets: `node scripts/obfuscate-dist.mjs <assets dir>`.
 //
 // Settings are deliberately moderate. Every chunk gets identifier renaming;
 // control-flow flattening and dead-code injection (which bloat the bundle and cost

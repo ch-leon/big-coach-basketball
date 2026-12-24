@@ -1,5 +1,4 @@
-// The title's layout is checked in WebKit by scripts/e2e-webkit.mjs (runFlow's T1 at 568×320);
-// this pins the CSS, since vitest has no layout.
+// The title. Its layout is pinned by its CSS, since vitest has no layout.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setKitPreviewArt } from '../../src/art/kitPreview';
 import { kitDesignFor, setKitDesign } from '../../src/art/match/kit';

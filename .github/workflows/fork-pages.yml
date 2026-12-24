@@ -48,8 +48,14 @@ jobs:
         with:
           path: dist
 
+  # A browser plays the club from a new game into its second season. If it breaks, the site
+  # keeps the last build that worked.
+  play:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/fork-club-play.yml
+
   deploy:
-    needs: build
+    needs: [build, play]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

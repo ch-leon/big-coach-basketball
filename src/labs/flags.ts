@@ -121,7 +121,7 @@ export function devBootTarget(hash: string, isLabHash: (hash: string) => boolean
   return isLabHash(hash) ? 'lab' : null;
 }
 
-/** `?e2e` installs the window.__nrl* hooks for the end-to-end scripts. Never in a release build. */
+/** `?e2e` installs the window.__nrl* hooks for the browser check (scripts/e2e-club.mjs). Never in a release build. */
 export function e2eHooksOn(search: string): boolean {
   return !releaseBuild() && new URLSearchParams(search).has('e2e');
 }

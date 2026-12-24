@@ -1,0 +1,293 @@
+// scripts/e2e-club.mjs — plays the basketball club in a real browser, on a phone's screen with
+// touch, the way a coach does:
+//   new club → a match watched to full time → its report and box score → the rest of the season →
+//   the season review and next season's league → the first week of the next season → reload, and
+//   the club is still there.
+// Any page or console error fails it, and so does a screen it cannot get past.
+//
+//   node scripts/e2e-club.mjs                    (builds the game and serves it)
+//   node scripts/e2e-club.mjs --dist dist        (serves a build you have; not a release build)
+//   node scripts/e2e-club.mjs --quick            (leaves out the watched match, over a minute)
+//   E2E_URL=http://localhost:5173/ node scripts/e2e-club.mjs   (a server you started)
+//
+// It finds its way by data attributes, never by wording, layout or a club's name, and by a
+// table of what a coach does with whatever is on top (ON_SCREEN), not by a fixed list of steps. So new
+// text, a moved button or an extra event card does not break it. A new kind of dialog that
+// stops the week does: add its button to the table.
+//
+// Every run is a new career with its own luck. A screenshot and the save at the end of each stage go
+// to e2e-output/club/ (or E2E_OUT), with report.json, which lists every tap. A button that does
+// nothing is noted there, and fails the run only when there is no other way on.
+// Uses an existing Chromium: CHROMIUM_PATH, else /opt/pw-browsers/chromium, else Playwright's own.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
+import { chromium } from 'playwright-core';
+import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
+
+const argv = process.argv.slice(2);
+const OUT = process.env.E2E_OUT ?? join('e2e-output', 'club');
+const QUICK = argv.includes('--quick');
+const PORT = Number(process.env.E2E_PORT ?? 4196);
+const EXTERNAL = process.env.E2E_URL;
+/** `?e2e` lets the page's own state be read (src/main.ts). The script reads it and never writes it. */
+const BASE = `${EXTERNAL ?? `http://${HOST}:${PORT}/`}?e2e`;
+const LOCAL_CHROMIUM = '/opt/pw-browsers/chromium';
+
+/** Taps on one thing that change nothing before the coach tries something else (Skip takes two). */
+const TRIES = 6;
+/** Nothing new on screen and no week played for this long is a stuck game, ms. */
+const STUCK_MS = 30_000;
+/** A watched match at the top speed takes a bit over a minute. */
+const MATCH_MS = 5 * 60_000;
+const SEASON_MS = 10 * 60_000;
+
+/**
+ * What the coach taps, first match wins: the first of these on screen that a finger can reach.
+ * PLAY WEEK is last, so whatever is waiting is dealt with before the next week.
+ */
+const ON_SCREEN = [
+  ['skip the tutorial', '.nrl-tutorial-skip'],
+  ['past the welcome', '[data-expansion-work]'],
+  ['answer a card', '[data-event-choice]:not([aria-disabled="true"]):not([disabled])'],
+  ['keep advancing', '[data-keep-advancing]'],
+  ['advance anyway', '[data-ask-proceed]'],
+  ['advance confirmed', '[data-confirm-advance]'],
+  ['skip the optional events', '[data-skip-events]'],
+  ['let contracts lapse', '[data-contract-expiry-continue]'],
+  ['close the week summary', '[data-summary-close]'],
+  // Its words, not its button for spending points, which opens a player.
+  ['close the week receipt', '[data-week-start] [role="status"]'],
+  ['choose a league from the review', '[data-review-choose-league]'],
+  ['accept the invitation up', '[data-nrl-league-invitation] .nrl-btn-primary'],
+  ['take the league', '[data-nrl-league-confirm]:not([aria-disabled="true"])'],
+  ['skip the match', '[data-match-skip]'],
+  ['back to the club', '[data-back-to-club]'],
+  ['on from the shield', '[data-minor-premiership] > button'],
+  ['close the dialog', '.nrl-modal .nrl-screen-x, .nrl-modal [data-back]'],
+  ['PLAY WEEK', '[data-hud="advance"]:not([disabled]):not([aria-disabled="true"])'],
+];
+
+const report = { ok: false, stages: [], errors: [], deadButtons: [], taps: [] };
+const started = Date.now();
+const seconds = () => Math.round((Date.now() - started) / 1000);
+let page;
+
+/** Where the career is: changes when a week is played, a card is answered or a match moves on. */
+const where = () => page.evaluate(() => {
+  const s = window.__nrlState?.();
+  if (!s) return null;
+  return {
+    season: s.season, week: s.week, preseason: s.preseason ?? 0, money: s.money, sacked: !!s.sacked,
+    phase: s.competitions?.leagueCareer?.phase ?? null,
+    steps: s.competitions?.calendar?.elapsedIntervals ?? 0,
+    pending: s.eventDeck?.pending?.length ?? 0,
+  };
+});
+
+/** The first row of `rows` with an element on screen that takes a tap at its middle, and where that is. */
+const reachable = (rows) => page.evaluate((list) => {
+  for (const [name, selector] of list) {
+    for (const node of document.querySelectorAll(selector)) {
+      if (!node.getClientRects().length) continue;
+      node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const r = node.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      if (hit && node.contains(hit)) return { name, x, y };
+    }
+  }
+  return null;
+}, rows);
+
+/** What is on top of the page, for a failure a person can read. */
+const onTop = () => page.evaluate(() => {
+  const top = [...document.querySelectorAll('.nrl-modal, [role="dialog"], [role="alertdialog"], .nrl-screen')].filter((n) => n.getClientRects().length).pop();
+  const text = (top ?? document.body).innerText.replace(/\s+/g, ' ').trim().slice(0, 200);
+  return `${top ? `${top.className || top.tagName}: ` : ''}"${text}"`;
+});
+
+/** Errors end the run at once: what follows a broken page tells nobody anything. */
+function noErrors() {
+  if (report.errors.length) throw new Error(report.errors[0]);
+}
+
+/** Tap whatever a coach would until `done(where)` holds. */
+async function playUntil(what, done, budget) {
+  const until = Date.now() + budget;
+  let last = '', since = Date.now(), same = 0, stood = '';
+  /** Buttons that did nothing here: left alone until the career moves on, and reported. */
+  const dead = new Set();
+  for (;;) {
+    noErrors();
+    const at = await where();
+    if (at?.sacked) throw new Error(`sacked in season ${at.season}, week ${at.week}, before ${what}`);
+    if (at && done(at)) return at;
+    const here = JSON.stringify(at);
+    if (here !== stood) { stood = here; since = Date.now(); dead.clear(); }
+    const next = await reachable(ON_SCREEN.filter(([name]) => !dead.has(name)));
+    const now = `${here} ${next?.name}`;
+    if (now !== last) { last = now; same = 0; }
+    if (next && ++same > TRIES) {
+      dead.add(next.name);
+      const found = `"${next.name}" did nothing in season ${at?.season}, week ${at?.week}`;
+      report.deadButtons.push(found);
+      console.log(`note: ${found}`);
+      await page.screenshot({ path: join(OUT, `dead-button-${report.deadButtons.length}.png`) });
+      continue;
+    }
+    if (Date.now() - since > STUCK_MS) throw new Error(`stuck on the way to ${what}: nothing that can be tapped moves it on, at ${JSON.stringify(at)}, with ${await onTop()} on screen`);
+    if (Date.now() > until) throw new Error(`${what} not reached in ${budget / 1000} s, at ${JSON.stringify(at)}`);
+    if (next) {
+      await page.touchscreen.tap(next.x, next.y);
+      report.taps.push(`${seconds()}s ${at ? `S${at.season} W${at.week} ` : ''}${next.name}`);
+    }
+    await page.waitForTimeout(150);
+  }
+}
+
+let doing = '';
+async function stage(name, run) {
+  doing = name;
+  const from = Date.now();
+  const note = await run();
+  noErrors();
+  const file = `${report.stages.length + 1}-${name.replace(/\W+/g, '-')}`;
+  await page.screenshot({ path: join(OUT, `${file}.png`) });
+  // For the save corpus (tests/fixtures/saves).
+  const save = await page.evaluate(() => { const s = window.__nrlState(); return { version: s.version, text: JSON.stringify(s) }; });
+  writeFileSync(join(OUT, `${file}-v${save.version}.json`), save.text);
+  const took = Math.round((Date.now() - from) / 1000);
+  report.stages.push({ name, seconds: took, note });
+  console.log(`ok  ${name} (${took} s)${note ? `: ${note}` : ''}`);
+}
+
+const tap = (selector, options) => page.locator(selector).first().tap(options);
+
+async function newClub() {
+  await page.goto(BASE, { waitUntil: 'load' });
+  await tap('[data-nrl-next]', { timeout: 30_000 });
+  await tap('[data-nrl-start]');
+  await tap('[data-nrl-league-confirm]:not([aria-disabled="true"])', { timeout: 60_000 });
+  await page.locator('[data-hud="advance"]').waitFor({ timeout: 30_000 });
+}
+
+async function watchMatch() {
+  // The same table, less the skip: this one is watched.
+  const rows = ON_SCREEN.filter(([, selector]) => selector !== '[data-match-skip]');
+  const until = Date.now() + 60_000;
+  while (!(await page.locator('[data-match-panel]').count())) {
+    noErrors();
+    if (Date.now() > until) throw new Error(`no match opened, with ${await onTop()} on screen`);
+    const next = await reachable(rows);
+    if (next) await page.touchscreen.tap(next.x, next.y);
+    await page.waitForTimeout(300);
+  }
+  await page.locator('#game-root canvas').waitFor();
+  // The scouting card's own button starts the match; the last speed is the fastest.
+  await tap('.ht-card .hl-btn');
+  await tap('[data-match-panel] .nrl-mp-row:first-child [aria-label^="Speed"] >> nth=-1');
+  await page.screenshot({ path: join(OUT, 'match.png') });
+  const full = page.locator('[data-back-to-club]');
+  for (const end = Date.now() + MATCH_MS; !(await full.count()); await page.waitForTimeout(500)) {
+    noErrors();
+    if (Date.now() > end) throw new Error('the match did not reach full time');
+  }
+  await tap('[data-report]');
+  await page.locator('[data-box-score]').waitFor();
+  // The box score adds up: each side's points are its score.
+  const read = () => page.evaluate(() => {
+    const cells = [...document.querySelectorAll('[data-box-score] tfoot td')].map((n) => Number(n.textContent));
+    return {
+      players: document.querySelectorAll('[data-box-score] tbody tr').length,
+      points: cells[1],
+      scores: [...document.querySelectorAll('[data-quarters] tbody .nrl-box-total')].map((n) => Number(n.textContent)),
+    };
+  });
+  const box = await read();
+  if (box.players < 5 || box.scores.length !== 2 || !box.scores.includes(box.points)) throw new Error(`the box score does not match the result: ${JSON.stringify(box)}`);
+  return `full time ${box.scores.join('–')}, ${box.players} players in the box score`;
+}
+
+async function play() {
+  const executablePath = process.env.CHROMIUM_PATH ?? (existsSync(LOCAL_CHROMIUM) ? LOCAL_CHROMIUM : undefined);
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ['--use-gl=swiftshader'] });
+  try {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    page.on('pageerror', (e) => report.errors.push(`page error: ${e.stack ?? e.message}`));
+    page.on('console', (m) => { if (m.type() === 'error') report.errors.push(`console error: ${m.text()}`); });
+    try {
+      await stage('new club', newClub);
+      if (!QUICK) await stage('watched match', watchMatch);
+      await stage('end of the season', async () => {
+        const at = await playUntil('the end of the season', (s) => s.season > 1 || s.phase === 'next-season-choice', SEASON_MS);
+        return `week ${at.week}`;
+      });
+      await stage('next season', async () => {
+        await playUntil('next season', (s) => s.season === 2 && s.phase !== 'next-season-choice', 60_000);
+      });
+      await stage('first week of the next season', async () => {
+        const from = await where();
+        const at = await playUntil('the first week of the next season', (s) => s.steps > from.steps, 90_000);
+        return `season ${at.season}, week ${at.week}`;
+      });
+      await stage('reload and continue', async () => {
+        const before = await where();
+        await page.goto(BASE, { waitUntil: 'load' });
+        await tap('[data-nrl-continue-1]', { timeout: 30_000 });
+        await page.locator('[data-hud="advance"]').waitFor({ timeout: 30_000 });
+        const after = await where();
+        for (const key of ['season', 'week', 'preseason', 'steps']) {
+          if (after[key] !== before[key]) throw new Error(`the save came back at ${JSON.stringify(after)}, not ${JSON.stringify(before)}`);
+        }
+      });
+    } catch (err) {
+      await page.screenshot({ path: join(OUT, 'failed.png') }).catch(() => {});
+      throw err;
+    } finally {
+      report.ended = await where().catch(() => null);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+let server = null;
+const stopServer = () => { if (server) try { process.kill(-server.pid); } catch { /* gone */ } };
+// The preview is detached, so an interrupt does not reach it: stop it on any exit.
+process.on('exit', stopServer);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130));
+
+if (!EXTERNAL) await requireFreePort(PORT);
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+try {
+  if (!EXTERNAL) {
+    let dist = argv.includes('--dist') ? argv[argv.indexOf('--dist') + 1] : null;
+    if (!dist) {
+      dist = join(OUT, 'dist');
+      await new Promise((res, rej) => {
+        spawn('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { stdio: 'inherit' })
+          .on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
+      });
+    }
+    const preview = startPreview({ dist, port: PORT });
+    server = preview.server;
+    await preview.ready;
+  }
+  await play();
+  report.ok = true;
+  console.log(`The club plays: a new club to the first week of season 2 in ${seconds()} s.`);
+} catch (e) {
+  // A page error is the cause; what the script was waiting for is only the symptom.
+  report.failed = report.errors[0] ?? stripVTControlCharacters(e.message);
+  console.error(`FAILED${doing ? ` at "${doing}"` : ''}: ${report.failed}`);
+  if (report.taps.length) console.error(`Last taps: ${report.taps.slice(-8).join(' | ')}`);
+  process.exitCode = 1;
+} finally {
+  writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
+  stopServer();
+}

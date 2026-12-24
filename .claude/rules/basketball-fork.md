@@ -26,8 +26,7 @@ game this started from. Where they disagree, this file wins.
 
 Updates from `ch-leon/nrl-sim` stopped on 24 December 2026 (Leon's decision). Do not merge it.
 To bring one fix across, copy it by hand in its own pull request and name the source commit.
-The browser scripts under `scripts/e2e-webkit/` and the inherited workflows still drive the
-rugby league game; nothing runs them.
+The inherited workflows that are left still drive the rugby league game; nothing runs them.
 
 ## Building the match
 
@@ -67,8 +66,8 @@ rugby league game; nothing runs them.
   is already triaged and does not get the label.
 - The quick check is `.github/workflows/fork-ci.yml` (one job, `fork check`): both typechecks,
   the production build, and the match and shared-code tests. The
-  inherited `CI` workflow is switched off with the deploy, Pages, Android, balance and
-  nightly QA workflows, in the repository's settings, not by editing their files. Do
+  inherited `CI` workflow is switched off with the deploy, Pages and Android
+  workflows, in the repository's settings, not by editing their files. Do
   not switch them on: the inherited unit shards were too slow for their 15-minute cap,
   `deploy-dev.yml` and `deploy-prod.yml` name the rugby league game's sites, and
   `pages.yml` would publish over this repository's own site.
@@ -80,6 +79,10 @@ rugby league game; nothing runs them.
   every pull request and every push to `main`. Its verdict is the job `full suite`, green
   only when every test file passed and ran exactly once. Both `fork check` and `full
   suite` must be green on the PR's head commit before it merges.
+- **The club is played in a browser on every merge**, before the site is published:
+  `scripts/e2e-club.mjs`, by `.github/workflows/fork-club-play.yml`. PRs do not run it. If yours
+  changes how a week, a match or a season's end is played, run `npm run e2e:club` first (about two
+  minutes). A new dialog that stops the week needs its button in the script's `ON_SCREEN` table.
 - So a full local run (`npx vitest run`) is not needed before merging a PR. While building, run the tests for what you changed. To run the whole
   suite on a branch without a PR: `gh workflow run "Fork full suite" --ref <branch>`.
 - A slow new test file goes in a named part of that workflow, and in its `NAMED` list.

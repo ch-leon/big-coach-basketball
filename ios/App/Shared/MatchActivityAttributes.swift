@@ -5,9 +5,9 @@ import Foundation
 // Compiled into both targets from this one file (ios/App/Shared is in both): the app's
 // LiveMatchPlugin starts, updates and ends it; the BigCoachWidgets extension draws it.
 //
-// Field for field the TypeScript side's TickerAttributes and TickerContent
-// (src/native/liveMatchTicker.ts), which the plugin decodes from JSON. Change one,
-// change both. The whole payload is a few hundred bytes (Apple's limit is 4 KB).
+// The plugin decodes both from JSON. The game does not send them yet: its side was the rugby
+// league match's and went with it. Whatever drives this for basketball must match it field
+// for field. The whole payload is a few hundred bytes (Apple's limit is 4 KB).
 //
 // The minute and the clock line are as of the last update. Nothing here ticks by itself:
 // no timer text, no timer progress bar, no stale date (§6, nothing timed).
@@ -15,34 +15,35 @@ struct MatchActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var homeScore: Int
         var awayScore: Int
-        var half: Half
-        /// The match minute of the last event before this update.
+        var period: Period
+        /// Whole minutes left in the period at the last event before this update.
         var minute: Int
-        /// "2nd half 4'", "Half-time", "Golden point 1'", "Full time".
+        /// "Q3 4:12", "Half-time", "OT 1:30", "Full time".
         var clock: String
-        /// The last big moment, one line ("TRY, Walker (BRI) 3'").
+        /// The last big moment, one line ("DUNK, Walker (BRI) Q3").
         var moment: String
         var state: MatchState
         /// The captain's pose: the Live Activity shows the matching picture (CaptainIcon).
         var pose: Pose
     }
 
-    enum Half: String, Codable, Hashable {
-        case first, second, golden
+    enum Period: String, Codable, Hashable {
+        case first, second, third, fourth, overtime
     }
 
     /// Live while the match plays. Paused is set by the plugin when the app goes to the
-    /// background (the match stops then), and cleared when it comes back. Half-time is
-    /// also the break before golden point (half == .golden).
+    /// background (the match stops then), and cleared when it comes back. A break is
+    /// the one after any quarter but the second, and the one before overtime (period == .overtime).
     enum MatchState: String, Codable, Hashable {
         case live
         case paused
+        case quarterBreak = "break"
         case halfTime = "half-time"
         case fullTime = "full-time"
     }
 
     enum Pose: String, Codable, Hashable {
-        case carry, `try`, tackle, fulltime
+        case dribble, score, defend, fulltime
     }
 
     enum Side: String, Codable, Hashable {

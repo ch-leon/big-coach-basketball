@@ -5,8 +5,8 @@ import UIKit
 
 // The LiveMatch plugin: the bridge between the game's JavaScript and the match Live
 // Activity (docs/specs/ios.md §3, "The bridge"; Phase 3). A local plugin inside the app,
-// not an npm package; GameViewController registers it with the bridge. Its JavaScript
-// face is src/native/liveMatchPlugin.ts, driven by src/native/liveMatch.ts.
+// not an npm package; GameViewController registers it with the bridge. Nothing
+// in the game calls it yet: the rugby league match's side went with that match.
 //
 //   isAvailable() -> { available }       Live Activities allowed for this app right now
 //   startMatch({ attributes, content })  -> { started }
@@ -100,7 +100,7 @@ final class MatchActivityController {
     }
 
     private var activity: Activity<MatchActivityAttributes>?
-    /// The last state the game sent (live, half-time, full-time; never paused).
+    /// The last state the game sent (live, a break, half-time, full-time; never paused).
     private var latest: MatchActivityAttributes.ContentState?
     private var inBackground = false
     private var chain: Task<Void, Never>?

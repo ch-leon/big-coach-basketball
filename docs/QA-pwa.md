@@ -60,7 +60,7 @@ it is and asks before swapping itself.
    start while it is up. Check: start a live match, have a new build deploy, see no bar
    until Back to Club.
    Headless check: with `?e2e` in the URL, `window.__nrlUpdateReady()` raises the bar
-   as a new build would (the playthrough can call it mid-match and after full time).
+   as a new build would (try it mid-match and after full time).
 5. Open two different careers in separate tabs. Start a match in A, publish a
    new version and choose **Reload** in B. B should return to the title while
    A keeps playing, even after its service worker changes. Finish the match
@@ -87,5 +87,5 @@ Screenshots: `docs/screenshots/18/`.
 version at each of four points (after the tutorial, mid-season, after the rollover,
 season 2). `tests/qa/corpus.test.ts` (part of `npm test`) checks every one still migrates
 to `SAVE_VERSION`, passes the soak's invariant checks and plays a season headless.
-When `SAVE_VERSION` moves, run `npm run e2e:season` on the new `main` and copy its dumps
-from `e2e-output/saves/` in; never edit an old file (rules in the README there).
+When `SAVE_VERSION` moves, run `npm run e2e:club` on the new `main` and copy its saves
+from `e2e-output/club/` in; never edit an old file (rules in the README there).
