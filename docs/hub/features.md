@@ -28,7 +28,11 @@ What comes next is on the [roadmap](roadmap.md).
 ## Match day
 
 - **Pick a starting five and a bench of five**, an offence (inside, balanced, perimeter, run and gun or
-  motion), a defence (man, zone or press) and how deep the rotation goes.
+  motion) and a defence (man, zone or press).
+- **Share out the minutes.** Matchday ▸ Minutes has a starter, a backup and one bar for each position.
+  Slide the bar, tap two men to swap them, take a preset, or tap "Do it for me". Each man shows the legs he
+  is likely to finish on. The match does not play to minutes you set yourself yet
+  ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).
 - **Plans that beat plans.** Shooting, running and ball movement beat a zone, a zone smothers a side that
   goes inside, running beats a press and a press upsets ball movement. Each is worth about 4 to 6 wins in
   100. A press costs tired legs.
@@ -50,6 +54,8 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **The rotation board.** Matchday ▸ Minutes: who backs up whom, and how long each man plays
+  ([#95](https://github.com/ch-leon/big-coach-basketball/issues/95)).
 - **The Monday back page.** The full-time card in the match lab has a Paper tab: a headline and a few
   sentences on the match, every one of them true
   ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39)).

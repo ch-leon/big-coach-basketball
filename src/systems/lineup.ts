@@ -529,7 +529,8 @@ export interface BoardPlace {
 
 /**
  * Swap two men on the rotation board. The minutes stay with the places. The other pairs are kept
- * as they stand today, so moving one backup never reshuffles the rest. The same object when either
+ * as they stand today, so moving one backup never reshuffles the rest. With a starter out, a swap
+ * can still change who fills in for him: resolveLineup picks the best cover again. The same object when either
  * man is only filling in today: his place belongs to someone else.
  */
 export function swapOnBoard(lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>, a: BoardPlace, b: BoardPlace, away?: LineupAvailability): Lineup {

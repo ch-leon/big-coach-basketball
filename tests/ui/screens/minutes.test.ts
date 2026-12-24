@@ -65,4 +65,21 @@ describe('MATCHDAY ▸ Minutes', () => {
     expect(validMinutes(getState().lineup.minutes)).toBe(true);
     expect(getState().lineup.starters.every(Boolean)).toBe(true);
   });
+
+  it('two bars slid at once each keep their own minutes, and a second finger on a bar is ignored', () => {
+    openMinutesScreen();
+    const fire = (slot: number, ev: string, pointerId: number, clientX: number): void => {
+      const bar = Object.assign(at(`[data-minutes-bar="${slot}"]`), { setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, width: 480 }) });
+      for (const fn of (bar as unknown as { listeners: Record<string, ((e: unknown) => void)[]> }).listeners[ev]!) fn({ button: 0, pointerId, clientX });
+    };
+    fire(0, 'pointerdown', 1, 360);
+    fire(1, 'pointerdown', 2, 360);
+    fire(0, 'pointermove', 1, 420);
+    fire(1, 'pointermove', 2, 240);
+    fire(0, 'pointerdown', 3, 100);
+    fire(0, 'pointerup', 3, 100);
+    fire(0, 'pointerup', 1, 420);
+    fire(1, 'pointerup', 2, 240);
+    expect(getState().lineup.minutes).toEqual([420, 240, 360, 360, 360]);
+  });
 });

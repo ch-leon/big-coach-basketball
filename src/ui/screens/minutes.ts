@@ -105,17 +105,19 @@ const samePlace = (a: BoardPlace | null, b: BoardPlace): boolean => a?.role === 
 export function openMinutesScreen(): HTMLElement {
   ensureStyles();
   let picked: BoardPlace | null = null;
-  /** The bar being slid, and where it stands: saved when the finger lifts. */
-  let sliding: { slot: number; seconds: number } | null = null;
+  /** The bars being slid, by slot, and where each stands: saved when its finger lifts. */
+  const sliding = new Map<number, number>();
   const toast = (text: string): void => bus.emit('ui:notify', { text, kind: 'info' });
+
+  const refused = (): void => { toast('The side is locked in for now.'); render(); };
 
   const presets = segmented<Rotation>(ROTATIONS.map((r) => ({ id: r, label: ROTATION_NAMES[r], title: ROTATION_BLURB[r] })), null,
     (r) => commitLineup(setRotation(getState().lineup, r)), { class: 'nrl-minutes-presets', label: 'Rotation' });
   for (const [r, b] of presets.buttons) b.setAttribute('data-rotation', r);
   const auto = button('Do it for me', () => {
     picked = null;
-    commitLineup(doItForMe(getState()));
-    toast('Best side picked, minutes shared out.');
+    if (commitLineup(doItForMe(getState()))) toast('Best side picked, minutes shared out.');
+    else refused();
   }, { class: 'nrl-btn-outline' });
   auto.title = 'Pick the best side and share the minutes by rating and legs';
   auto.setAttribute('data-minutes-auto', '');
@@ -126,7 +128,7 @@ export function openMinutesScreen(): HTMLElement {
     const minutes = starterMinutes(lineup);
     if (minutes[slot] === seconds) return render();
     minutes[slot] = seconds;
-    commitLineup({ ...lineup, minutes });
+    if (!commitLineup({ ...lineup, minutes })) refused();
   };
 
   const tap = (place: BoardPlace): void => {
@@ -137,10 +139,10 @@ export function openMinutesScreen(): HTMLElement {
     const s = getState(), away = lineupAbsences(s);
     const next = swapOnBoard(s.lineup, resolveLineup(s.lineup, selectionSquad(s), away), picked, place, away);
     picked = null;
-    if (!commitLineup(next)) {
+    if (next === s.lineup) {
       toast('One of them is only filling in today. Change the side in Lineup.');
       render();
-    }
+    } else if (!commitLineup(next)) refused();
   };
 
   const rows = LINEUP_SLOTS.map((pos, slot) => {
@@ -159,31 +161,36 @@ export function openMinutesScreen(): HTMLElement {
     } }, el('span', { class: 'nrl-minutes-track' }, fill), thumb, nums);
 
     // A drag moves the bar with the finger. A tap moves it one step toward the tap.
-    let from: { x: number; seconds: number; moved: boolean } | null = null;
+    let from: { id: number; x: number; seconds: number; moved: boolean } | null = null;
     bar.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return;
-      from = { x: e.clientX, seconds: starterMinutes(getState().lineup)[slot]!, moved: false };
+      if (e.button > 0 || from) return;
+      from = { id: e.pointerId, x: e.clientX, seconds: starterMinutes(getState().lineup)[slot]!, moved: false };
       bar.setPointerCapture(e.pointerId);
     });
     bar.addEventListener('pointermove', (e) => {
-      if (!from) return;
+      if (from?.id !== e.pointerId) return;
       const dx = e.clientX - from.x;
       if (!from.moved && Math.abs(dx) < 6) return;
       from.moved = true;
-      sliding = { slot, seconds: snapMinutes(from.seconds + dx / bar.getBoundingClientRect().width * matchSeconds()) };
+      sliding.set(slot, snapMinutes(from.seconds + dx / bar.getBoundingClientRect().width * matchSeconds()));
       render();
     });
     bar.addEventListener('pointerup', (e) => {
-      if (!from) return;
+      if (from?.id !== e.pointerId) return;
       const box = bar.getBoundingClientRect();
       const toward = (e.clientX - box.left) / box.width * matchSeconds() > from.seconds ? 1 : -1;
-      const seconds = from.moved ? sliding?.seconds ?? from.seconds : snapMinutes(from.seconds + toward * MINUTES.step);
+      const seconds = from.moved ? sliding.get(slot) ?? from.seconds : snapMinutes(from.seconds + toward * MINUTES.step);
       from = null;
-      sliding = null;
+      sliding.delete(slot);
       setMinutes(slot, seconds);
     });
     // The page scrolled instead: nothing was set.
-    bar.addEventListener('pointercancel', () => { from = null; sliding = null; render(); });
+    bar.addEventListener('pointercancel', (e) => {
+      if (from?.id !== e.pointerId) return;
+      from = null;
+      sliding.delete(slot);
+      render();
+    });
     bar.addEventListener('keydown', (e) => {
       const now = starterMinutes(getState().lineup)[slot]!;
       const to = { ArrowRight: now + MINUTES.step, ArrowUp: now + MINUTES.step, ArrowLeft: now - MINUTES.step, ArrowDown: now - MINUTES.step, Home: MINUTES.step, End: matchSeconds() }[e.key];
@@ -206,8 +213,8 @@ export function openMinutesScreen(): HTMLElement {
     const today = resolveLineup(s.lineup, selectionSquad(s), away);
     const { lineup } = s;
     const minutes = starterMinutes(lineup);
-    if (sliding) minutes[sliding.slot] = sliding.seconds;
-    presets.set(lineup.minutes || sliding ? null : lineup.rotation);
+    for (const [slot, seconds] of sliding) minutes[slot] = seconds;
+    presets.set(lineup.minutes || sliding.size ? null : lineup.rotation);
     const tactics = validTactics(lineup.tactics);
     const spent: string[] = [];
     boardRows(s, today, lineup).forEach((men, slot) => {

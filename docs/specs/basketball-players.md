@@ -1,6 +1,6 @@
 # Basketball player management
 
-**24 December 2026 · Design, not built.** [Whole game plan](../plans/2026-12-basketball-whole-game.md).
+**24 December 2026 · Design. The rotation board's screen (§1) is built; the rest is not.** [Whole game plan](../plans/2026-12-basketball-whole-game.md).
 Promises, imports, growth and press answers are specified in
 [club features](basketball-club-features.md) §3 to §5 and §7; this adds what joins them up.
 Numbers marked *(start)* are for testing.
@@ -29,6 +29,7 @@ come in through Lineup. The rules are in [match/club/minutes.ts](../../src/match
 - A preset shows as the minutes it measures out at: 6:30, 6:00 and 4:30 for a starter. Choosing one clears the coach's own minutes.
 - Likely legs is a forecast from Stamina, starting legs, minutes and plan, held to within 6 points of the match's average by a test.
 - "Do it for me" picks the best side, then gives a starter 5:30 plus 6 seconds for each point he is better, up to 7:00, less if his legs would not last.
+- **The match does not play to the coach's own minutes yet.** That waits for the engine (#94); until then it plays the preset last chosen. The coach's backups are already used.
 - Promises join it in #96. Foul worry is not shown: the club keeps no foul history to base it on. A new club starts on Standard, not on "Do it for me".
 
 ## 2. Promises and moods
