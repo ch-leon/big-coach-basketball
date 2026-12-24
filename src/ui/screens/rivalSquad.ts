@@ -204,7 +204,7 @@ export function rivalClubEditor(
         onSave: (name) => on.save(name, d.colors),
       })),
     el('div', {},
-      el('div', { class: 'nrl-kit-label', text: 'Jersey' }),
+      el('div', { class: 'nrl-kit-label', text: 'Singlet' }),
       swatches(opts.jerseys, d.colors[0], (c) => { d.colors = withJersey(d.colors, c, club.colors); }, 'data-rival-jersey'),
       el('div', { class: 'nrl-kit-label', text: 'Trim' }),
       swatches(opts.trims, d.colors[1], (c) => { d.colors = [d.colors[0], c]; }, 'data-rival-trim')),

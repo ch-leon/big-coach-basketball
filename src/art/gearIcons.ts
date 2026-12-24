@@ -153,15 +153,15 @@ const small: Record<GearId, readonly string[]> = {
     '.f.......wy.',
     '..........f.',
   ],
-  // Kev's Last Pair: two dark boots, a gold stripe along each sole, the shafts up on the left.
+  // Kev's Last Pair: two dark high-tops, a gold stripe along each sole, the ankles up on the left.
   kevsLastPair: [
-    'nn....nn....',
-    'nd....nd....',
-    'nd....nd....',
-    'ndnnn.ndnnn.',
-    'nddddnnddddn',
-    'nyyyynnyyyyn',
-    'wwwwwnwwwwwn',
+    '............',
+    'nnn...nnn...',
+    'ndwn..ndwn..',
+    'nddwn.nddwn.',
+    'ndddwnndddwn',
+    'nyyywwnyyyww',
+    'wwwwwwwwwwww',
     '............',
   ],
   // The Go-Fasters: a red high-cut speed shoe side on, toe to the left (the other way from the
@@ -359,22 +359,22 @@ const large: Record<GearId, (b: PixelBuffer) => void> = {
     for (let x = 7; x <= 15; x += 3) line(light, x, 37 + (x - 7) / 2, x - 2, 41 + (x - 7) / 2);
   },
 
-  // Kev's Last Pair: two old high-tops standing side by side, shafts up, a gold stripe on each. Not the White Shoes' tilted pair.
+  // Kev's Last Pair: two old high-tops standing side by side, white toe caps, a gold stripe along each sole. Not the White Shoes' tilted pair.
   kevsLastPair(b) {
-    const boot = (x: number, shade: number, light: number) => {
+    const shoe = (x: number, shade: number, light: number) => {
       const { shape, fill, line, rect } = brushes(b, x, 4);
-      shape(navy, ink, 0, 2, 4, 0, 14, 0, 16, 3, 16, 22, 24, 25, 28, 30, 28, 36, 0, 36);
-      fill(shade, 1, 3, 4, 1, 13, 1, 15, 4, 15, 22, 23, 26, 27, 30, 27, 35, 1, 35);
-      fill(light, 2, 4, 4, 2, 7, 2, 7, 21, 2, 21);
-      line(gold[3], 1, 30, 27, 30);
-      line(gold[2], 1, 31, 27, 31);
-      line(chalk, 3, 9, 13, 9);
-      line(chalk, 3, 14, 13, 14);
-      line(chalk, 3, 19, 13, 19);
-      rect(chalk, 1, 36, 27, 3);
+      shape(navy, ink, 0, 9, 4, 6, 13, 7, 16, 10, 17, 18, 24, 22, 28, 27, 28, 37, 0, 37, 0, 27, 2, 18);
+      fill(shade, 1, 10, 4, 7, 12, 8, 15, 11, 16, 19, 23, 23, 27, 28, 27, 33, 1, 33, 1, 27, 3, 18);
+      // The heel panel, the laces up the tongue, the ankle badge and the rubber toe cap.
+      fill(light, 2, 10, 5, 9, 6, 20, 5, 32, 2, 32, 2, 27, 4, 18);
+      for (const [lx, ly] of [[11, 11], [12, 15], [13, 19], [16, 22]] as const) line(chalk, lx, ly, lx + 4, ly - 1);
+      rect(gold[3], 7, 14, 3, 3);
+      fill(chalk, 23, 26, 25, 26, 27, 29, 27, 33, 21, 33, 21, 29);
+      rect(chalk, 1, 34, 27, 3);
+      line(gold[2], 1, 35, 27, 35);
     };
-    boot(3, 0x2a3550, 0x4b5f8f);
-    boot(17, 0x1f2740, 0x3a4a73);
+    shoe(3, 0x2a3550, 0x4b5f8f);
+    shoe(17, 0x1f2740, 0x3a4a73);
   },
 
   // The Go-Fasters: a red high-cut speed shoe side on, toe to the left and the heel up (the

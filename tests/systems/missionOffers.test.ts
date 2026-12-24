@@ -256,7 +256,7 @@ describe('News lines', () => {
     const s = at(await week5(), 9);
     const roundabout = offer('roundabout', 8, 10);
     const bus = offer('bushBus', 8, 10, 'longInjury');
-    expect(missionOfferText(s, roundabout)).toBe('Open the New Roundabout: The council\'s built a roundabout and wants a first-grader to open it. '
+    expect(missionOfferText(s, roundabout)).toBe('Open the New Roundabout: The council\'s built a roundabout and wants a starter to open it. '
       + 'There\'s a fee, a sash and a sausage roll in it. Take it by Week 11.');
     expect(missionOfferText(s, bus)).toBe('Two Weeks on the Bush Bus: A bush club heard we\'re short. They\'ll put one of ours on the bus '
       + 'for a fortnight and reckon he won\'t come home alone. Take it by Week 11.');

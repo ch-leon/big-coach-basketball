@@ -295,7 +295,7 @@ describe('the screen lists', () => {
     expect(r.querySelector('[data-term-price]')!.words()).toMatch(/Free/);
     expect(r.querySelector('[data-term-back]')!.words()).toMatch(/\$3,000/);
     expect(r.querySelector('[data-term-by]')!.words()).toMatch(/Week 8 · 3 weeks left/);
-    expect(q('[data-mission-offer-line]')!.words()).toMatch(/The council's built a roundabout and wants a first-grader to open it/);
+    expect(q('[data-mission-offer-line]')!.words()).toMatch(/The council's built a roundabout and wants a starter to open it/);
     expect(r.querySelector('[data-mission-why]')).toBeNull();
     const b = offerCard('bushBus');
     expect(b.querySelector('[data-term-away]')!.words()).toMatch(/2 weeks/);
@@ -418,7 +418,7 @@ describe('sending one', () => {
     expect(rows).toHaveLength(getState().squad.length);
     const cones = d.querySelector(`[data-mission-player="${reserve().id}"]`)!;
     expect(cones.attrs['data-mission-block']).toBe('not-first-grade');
-    expect(cones.words()).toContain('They asked for a first-grader, not the bloke who carries the cones.');
+    expect(cones.words()).toContain('They asked for a starter, not the bloke who carries the cones.');
     // A blocked row does nothing.
     cones.click();
     expect(q('[data-mission-pick]')).not.toBeNull();
@@ -700,7 +700,7 @@ describe('what the Scout Office and the Guide say about missions', () => {
   });
 
   it('the reasons a player can’t go read as the spec has them', () => {
-    expect(missionBlockText({ reason: 'not-first-grade' })).toBe('They asked for a first-grader, not the bloke who carries the cones.');
+    expect(missionBlockText({ reason: 'not-first-grade' })).toBe('They asked for a starter, not the bloke who carries the cones.');
   });
 });
 
@@ -830,7 +830,7 @@ describe('Show and Tell (#1001)', () => {
     open();
     const card = offerCard('showAndTell');
     expect(card.words()).toContain('Show and Tell');
-    expect(q('[data-mission-offer-line]')!.words()).toContain('The local primary wants a first-grader for Show and Tell.');
+    expect(q('[data-mission-offer-line]')!.words()).toContain('The local primary wants a starter for Show and Tell.');
     expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best five/);
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
     expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('90');

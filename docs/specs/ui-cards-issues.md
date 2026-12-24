@@ -231,7 +231,7 @@ Take off and the confirm.
   what it brings back, the offer line ("Week 9 · 3 weeks left", "This week ·
   last chance"), needs or in place. Bar: Send someone.
 - Supporters: a card per outreach day (Club, "Outreach day"): price in Snags,
-  supporters (struck under Sheds FM), the block reason. Bar: Book day.
+  supporters (struck under Buzzer FM), the block reason. Bar: Book day.
 
 ### Keep
 

@@ -535,7 +535,7 @@ function levelBox(def: FacilityDef, level: 1 | 2 | 3, tag: string, next: boolean
     el('p', { class: next ? 'nrl-facility-box-text' : 'nrl-facility-box-text nrl-facility-blurb', text: rest }));
 }
 
-/** Point the first Paddock drill at the bank the coach actually has. */
+/** Point the first Outdoor Court drill at the bank the coach actually has. */
 function paddockDrill(facility: PlacedFacility): HTMLElement {
   const drill = drillDef('chaseTheUte')!;
   const club = drillClub(getState());
@@ -544,7 +544,7 @@ function paddockDrill(facility: PlacedFacility): HTMLElement {
   const price = `${cost.electrolytes} Protein per session`;
   const text = bank >= cost.electrolytes ? `Bank covers ${drill.name}: ${price}.`
     : `${drill.name} costs ${price}. Bank: ${bank}.`;
-  const link = button('Open Drills', () => { closeModal(); openDrillsScreen(() => { closeScreen(); openFacilityPopup(facility); }, drill.id, 'Paddock'); }, { class: 'nrl-btn-outline nrl-build-calls' });
+  const link = button('Open Drills', () => { closeModal(); openDrillsScreen(() => { closeScreen(); openFacilityPopup(facility); }, drill.id, FACILITY_CATALOG.trainingPaddock.name); }, { class: 'nrl-btn-outline nrl-build-calls' });
   link.setAttribute('data-paddock-drills', '');
   return el('div', { attrs: { 'data-paddock-training': '' } }, el('p', { class: 'nrl-facility-box-text', text }), link);
 }

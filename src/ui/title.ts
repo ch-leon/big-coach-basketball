@@ -932,7 +932,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const clubPanel = panel(1, 'nrl-title-panel-club');
       const kit = mk('figure', 'nrl-title-kit');
       const jersey = mk('img', 'nrl-title-jersey');
-      jersey.setAttribute('alt', 'Your jersey');
+      jersey.setAttribute('alt', 'Your singlet');
       const previewArt = kitPreviewArt();
       const captain = previewArt && OPENING_CATALOGUE.find((player) => player.id === CAPTAIN_ID);
       // Use the opening captain in his natural slot to model the new kit.
@@ -946,7 +946,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
         const pair = mk('div', 'nrl-title-kit-pair');
         for (const [view, image] of [['Front', jersey], ['Back', jerseyBack]] as const) {
           const side = mk('div', 'nrl-title-kit-view');
-          image.setAttribute('alt', `Your jersey, ${view.toLowerCase()} view`);
+          image.setAttribute('alt', `Your singlet, ${view.toLowerCase()} view`);
           side.appendChild(image);
           const label = mk('span', 'nrl-title-kit-side', view);
           label.setAttribute('aria-hidden', 'true');

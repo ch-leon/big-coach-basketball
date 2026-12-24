@@ -253,7 +253,7 @@ export function boardVerdictReason(entry: Pick<SeasonRecord, 'ladderPosition' | 
   if (board.sacked) return `The board's patience ran out after you ${what}.`;
   // Says what is so, not what would have happened: the #837 trip repair can lower a closed
   // review to 0, so 0 with a title does not prove the title is what stopped a sacking.
-  if (entry.premiership && board.patience === 0) return `You ${what} and the board has no patience left, but nobody sacks a premiership coach.`;
+  if (entry.premiership && board.patience === 0) return `You ${what} and the board has no patience left, but nobody sacks a title-winning coach.`;
   return `You ${what}, which cost you ${missed.length === 1 ? 'a point' : `${missed.length} points`} of patience.`;
 }
 

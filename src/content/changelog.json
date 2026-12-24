@@ -1,16 +1,17 @@
 [
   {
     "version": "1.0.0",
-    "date": "2026-12-10",
+    "date": "2026-12-24",
     "bullets": [
-      "Win the Champions Series to earn your career score. Get there in fewer seasons for a bigger score, then keep playing for more trophies.",
-      "Coach a local club from kickoff to finals, calling plays and swapping tired players.",
-      "Get a heads-up when an update is ready on iPhone or Android.",
-      "Scout and sign players you can afford, then play weekly cards to shape training and recruiting."
+      "Take a new basketball club from the Local league to the Premier.",
+      "Pick a starting five, a bench and a plan, then watch the match or skip to full time.",
+      "Scout and sign players you can afford, train them, and answer the weekly cards from around the club.",
+      "Grow your home court from the Tin Shed to The Arena."
     ],
     "details": [
-      "On Android, press Back to close a menu or pause a live match.",
-      "Catch up on what’s new after an update or see all changes in Settings."
+      "Read what the Monday back page made of your match.",
+      "Every building level does something you notice, from bigger drills to a sharper scout report.",
+      "Two sides you can always tell apart, whatever colours they wear."
     ]
   }
 ]

@@ -26,7 +26,7 @@ describe('the unlock notice', () => {
       sponsors: { ...loop.sponsors, quests: { ...loop.sponsors.quests, outreachDays: 3 } } } } as GameState;
     expect(sponsorsNewlyUnlocked(before, after).map(d => d.id)).toEqual(['wanderingDimSim', 'shedsFm', 'dunksAndDuds']);
     expect(sponsorUnlockNotices(before, after)[0]).toEqual({ text: DIM_SIM, kind: 'success', from: 'coach' });
-    expect(sponsorUnlockText(SPONSORS.shedsFm)).toContain('Sheds FM will take a sit-down');
+    expect(sponsorUnlockText(SPONSORS.shedsFm)).toContain('Buzzer FM will take a sit-down');
     expect(sponsorUnlockNotices(after, after)).toEqual([]);
     expect(sponsorUnlockNotices(before, before)).toEqual([]);
   });

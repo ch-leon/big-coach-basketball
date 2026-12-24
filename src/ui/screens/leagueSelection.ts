@@ -341,7 +341,7 @@ function lockedReason(preview: LeagueEntryPreview, state: GameState): string {
   if (!definition) return `A ${leagueName} finals title is required. Its saved season format is unavailable.`;
   return hasFinals(definition)
     ? `Win the ${leagueName} finals title to unlock this league.`
-    : `${leagueName} has no finals scheduled, so this season cannot unlock this league. A minor premiership does not grant access.`;
+    : `${leagueName} has no finals scheduled, so this season cannot unlock this league. Topping the ladder does not grant access.`;
 }
 
 function renderPreview(detail: HTMLElement, preview: LeagueEntryPreview, state: GameState, previews: LeagueEntryPreview[]): void {
@@ -468,7 +468,7 @@ function rewardPanel(state: GameState, preview: LeagueEntryPreview, unlock: Leag
   const regular = preview.definition.stages.some(stage => stage.kind === 'league' && stage.rounds > 0);
   return panel('Match income and honours', 'rewards',
     el('p', { text: `Ordinary match payments use this league’s ${fmtMoney(matchBase)} match base. The payout depends on match type, venue, result and facilities.` }),
-    ...(regular ? [el('p', { text: 'Minor premiership goes to the club leading the regular-season table. A minor premiership does not unlock another league.' })] : []),
+    ...(regular ? [el('p', { text: 'The Top of the Ladder Shield goes to the club leading the regular-season table. It does not unlock another league.' })] : []),
     el('p', { text: finals
       ? titleCash === undefined ? 'The finals winner earns the league title.'
         : `A first finals title here pays ${fmtMoney(titleCash)}. Winning it again pays 25%.${preview.rank < LEAGUE_TITLE_CASH.length - 1 ? ' If you have already won a higher league, it pays 50%.' : ''}`

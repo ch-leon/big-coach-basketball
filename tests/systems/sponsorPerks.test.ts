@@ -175,7 +175,7 @@ describe('the weekly perks: +2 Snags and +3 Electrolytes', () => {
   });
 });
 
-describe('Sheds FM: every outreach day brings 30 more supporters', () => {
+describe('Buzzer FM: every outreach day brings 30 more supporters', () => {
   it('the preview and the confirm add 30, and the saved count has them', () => {
     setup({ signed: ['shedsFm'] });
     const day = OUTREACH_DAYS.sausageSizzle;
@@ -192,7 +192,7 @@ describe('Sheds FM: every outreach day brings 30 more supporters', () => {
     expect(supporterCount(getState().reputation)).toBe(1200 + day.supporters + 30);
   });
 
-  it('with no Sheds FM the day brings its own figure and the preview has no sponsor line', () => {
+  it('with no Buzzer FM the day brings its own figure and the preview has no sponsor line', () => {
     setup();
     const day = OUTREACH_DAYS.sausageSizzle;
     expect(outreachGain(getState(), day)).toEqual({ supporters: day.supporters, was: null });

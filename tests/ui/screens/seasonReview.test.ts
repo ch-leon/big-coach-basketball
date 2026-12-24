@@ -259,8 +259,8 @@ it('routes only the exact live League close to next-league choice, rechecking on
     expect(body.querySelector('[data-honour-art="cup"]')).not.toBeNull();
     expect(body.querySelector('[data-honour-art="shield"]')).not.toBeNull();
     expect(body.querySelector('[data-season-revealed]')).toBeNull();
-    expect(body.querySelector('[data-season-honour="premiership"]')?.textContent).toBe('Premiership won!');
-    expect(body.querySelector('[data-season-honour="minor-premiership"]')?.textContent).toContain('Minor premiers');
+    expect(body.querySelector('[data-season-honour="premiership"]')?.textContent).toBe('Title won!');
+    expect(body.querySelector('[data-season-honour="minor-premiership"]')?.textContent).toContain('Top of the ladder');
     expect(body.words()).toContain('W14');
     expect(action?.textContent).toContain('Season 2');
     expect(choose).not.toHaveBeenCalled();
@@ -276,6 +276,14 @@ it('routes only the exact live League close to next-league choice, rechecking on
     expect((openSeasonReview(entry, { onChooseLeague: choose }) as unknown as StubNode).querySelector('[data-review-choose-league]')).toBeNull();
     s.competitions.leagueCareer!.close!.id = 'close:1'; setState(s);
     expect((openSeasonReview(entry, { back: vi.fn(), onChooseLeague: choose }) as unknown as StubNode).querySelector('[data-review-choose-league]')).toBeNull();
+    // The next league was chosen from the dock with the review still up (#145): its button puts it away.
+    const stillUp = openSeasonReview(entry, { onChooseLeague: choose }) as unknown as StubNode;
+    expect(body.querySelector('[data-season-review]')).not.toBeNull();
+    s.season = 2; s.competitions.leagueCareer!.phase = 'active'; setState(s);
+    stillUp.querySelector('[data-review-choose-league]')!.click();
+    expect(body.querySelector('[data-season-review]')).toBeNull();
+    expect(choose).toHaveBeenCalledTimes(1);
+    s.season = 1; s.competitions.leagueCareer!.phase = 'next-season-choice'; setState(s);
     s.sacked = { season: 1, reason: 'Board' }; setState(s);
     expect((openSeasonReview(entry, { onChooseLeague: choose }) as unknown as StubNode).querySelector('[data-review-choose-league]')).toBeNull();
     off();

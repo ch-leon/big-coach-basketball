@@ -244,9 +244,9 @@ export function buildPaywall(opts: PaywallOptions, close: () => void): HTMLEleme
       foot.append(replay);
       root.replaceChildren(
         el('div', { class: 'nrl-paywall-club' },
-          el('img', { attrs: { src: club.jersey, alt: 'Your jersey' } }),
+          el('img', { attrs: { src: club.jersey, alt: 'Your singlet' } }),
           el('div', {}, el('h2', { class: 'nrl-paywall-brand', text: 'Your club. Your legacy.' }),
-            el('p', { class: 'nrl-paywall-lead', text: `Take ${club.name} to a premiership. Build up ${club.ground}. Face your old club.` })),
+            el('p', { class: 'nrl-paywall-lead', text: `Take ${club.name} to a title. Build up ${club.ground}. Face your old club.` })),
           later),
         el('div', { class: 'nrl-paywall-tiers' }, ...cards),
         el('div', { class: 'nrl-paywall-note', text: 'One purchase. No subscriptions. No ads. ' + (testClub ? 'Test store · No charge.' : 'Your club is saved.') }),
