@@ -32,8 +32,8 @@ saved career carries their ids (Stage 2).
   "basketball". None of the eighteen turned up as a basketball club there. Two first choices
   did turn up and were dropped: Goannas (a former Gold Coast side and the national deaf men's
   team) and Pearlers (a Broome sporting club). A search is not a trade mark check, and a small
-  social side could still share a name. The stadium names were not searched. The Pickaxes' was The Pit, a well-known arena's name, until
-  24 December 2026.
+  social side could still share a name. The stadium names were not searched. The Pickaxes' was
+  The Pit, a well-known arena's name, until 24 December 2026.
 - **Kept that way by a test** that holds a list of real league, national and football names.
 - **Kits.** The lab's clubs play in their own colours, and so do the scoreboard, benches,
   feed and charts. Home always wears its home kit. The visitors change (`view/colours.ts`,

@@ -195,9 +195,16 @@ describe('the lines', () => {
       [[...HEADLINES.close, ...OPENERS.close], /hang on|hold on|held (off|on)|led all/i],
       [[...HEADLINES.overtime, ...OPENERS.overtime], /pushed|forced|levelled/i],
       [TURNS.run, /damage|decid|won it/i],
+      // The lead changes may all have come early.
+      [[...HEADLINES.seesaw, ...OPENERS.seesaw], /all (night|match)|to the end/i],
       [EXTRAS.other, /top-scored|top scorer|led the way/i],
     ];
     for (const [lines, claim] of promises) for (const line of lines) expect(line).not.toMatch(claim);
+  });
+
+  it('can name more quarters than a match has', () => {
+    const t = { ...made([[5, 'home', 3], [5, 'home', 3], [6, 'home', 3], [6, 'away', 2]]), quarters: 6 };
+    for (let issue = 0; issue < 24; issue++) for (const s of [backPage(t, issue).headline, ...backPage(t, issue).story]) expect(s.text).not.toMatch(/undefined|[{}]/);
   });
 
   it('leave out half-time when there is none', () => {

@@ -71,7 +71,7 @@ export type Extra = 'dunks' | 'other' | 'boards' | 'turnovers' | 'threes' | 'fre
 
 const QUARTER = ['first quarter', 'second quarter', 'third quarter', 'fourth quarter'];
 /** `third quarter`, `overtime`, `second overtime`. */
-const quarterWords = (q: number, quarters: number): string => (q <= quarters ? QUARTER[q - 1]! : q === quarters + 1 ? 'first overtime' : `${['second', 'third', 'fourth', 'fifth'][q - quarters - 2] ?? 'last'} overtime`);
+const quarterWords = (q: number, quarters: number): string => (q <= quarters ? QUARTER[q - 1] ?? `${q}th quarter` : q === quarters + 1 ? 'first overtime' : `${['second', 'third', 'fourth', 'fifth'][q - quarters - 2] ?? 'last'} overtime`);
 
 /** The basket that won it with nothing after it but the horn, or null. */
 export function buzzerBeater(events: readonly HoopsEvent[], score: Readonly<Record<Side, number>>, tickS: number): HoopsEvent | null {
