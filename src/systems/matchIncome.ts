@@ -313,6 +313,8 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
     // Only those parts move: a late commit never hands back Protein spent since the result.
     ...(next.clubLoop.sponsors !== before.clubLoop.sponsors || next.clubLoop.gear !== before.clubLoop.gear || feed ? { clubLoop: { ...before.clubLoop,
       sponsors: next.clubLoop.sponsors, gear: next.clubLoop.gear, electrolytes: before.clubLoop.electrolytes + feed } } : {}),
+    // So is the score between the two clubs (#90).
+    ...(next.rivalry ? { rivalry: next.rivalry } : {}),
     ...matchIncomePatch(next), ...extra });
   // The league-wins quest is complete: the pizza shop will talk (#1023). A club toast, so it waits for the club while a match is up.
   for (const notice of sponsorUnlockNotices(before, getState())) bus.emit('ui:notify', notice);

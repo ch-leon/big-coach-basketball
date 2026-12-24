@@ -14,6 +14,10 @@ import { rivalSheet, rivalStyle } from '../../src/systems/rivalRound';
 import { countRivalry, mainRivalId, rivalReason, scoreBetween, scoreBetweenText } from '../../src/systems/rivalry';
 import { ownLeague } from '../../src/systems/sponsorFixture';
 import { knownStyle, knowsStyle } from '../../src/ui/scoutRead';
+import { registerAllSystems } from '../../src/qa/soak';
+import { previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
+import { playSlot } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
 installCupTestHooks();
@@ -83,6 +87,26 @@ describe('the main rival', () => {
     const theirs = league(s).fixtures.find((f) => ![f.homeId, f.awayId].includes(s.clubId))!;
     expect(count(s, { ...theirs, status: 'completed', result: { homeScore: 2, awayScore: 1, winnerId: theirs.homeId, decider: 'score' } })).toBe(s);
     expect(count(s, played(s, ours(s)[0]!, 0, 20, 'forfeit'))).toBe(s);
+  });
+
+  it('is kept as the season is played, one mark a league match', async () => {
+    const s = await career();
+    const preview = previewLeagueEntry(s, s.competitions!.world!.divisions[0]!.id);
+    if (!preview.ok) throw Error(preview.message);
+    const entered = confirmLeagueEntry(preview.preview);
+    if (!entered.ok) throw Error(entered.message);
+    registerAllSystems();
+    const results = () => ours(getState()).filter((f) => f.status === 'completed' && f.result!.decider !== 'forfeit');
+    while (results().length < 3) playSlot();
+    const now = getState();
+    const want: Record<string, [number, number]> = {};
+    for (const f of results()) {
+      const n = (want[them(now, f)] ??= [0, 0]);
+      n[f.result!.winnerId === now.clubId ? 0 : 1]++;
+    }
+    expect(now.rivalry!.score).toEqual(want);
+    const back = loadSlot(1);
+    expect(back.status === 'ok' && back.state.rivalry).toEqual(now.rivalry);
   });
 
   it('says the score plainly', () => {
