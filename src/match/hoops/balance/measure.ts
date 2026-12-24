@@ -29,6 +29,7 @@ export interface HoopsPlan extends SweepPlan<HoopsScenario> {
 export const checkHoopsPlan = (p: HoopsPlan): string[] => [
   ...(Number.isInteger(p.seeds) && p.seeds > 0 ? [] : ['seeds: a whole number of matches']),
   ...(p.scenarios?.length ? [] : ['scenarios: at least one']),
+  ...(p.scenarios ?? []).filter((s) => s.man && !POSITIONS.includes(s.man)).map((s) => `${s.name}: man is one of ${POSITIONS.join(', ')}`),
   ...expandVariants(p).flatMap((v) => checkHoops(v.tuning ?? {}).map((e) => `${v.name}: ${e}`)),
 ];
 

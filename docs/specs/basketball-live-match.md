@@ -414,7 +414,7 @@ plan, and the other end of the floor is Balanced against Man. Measured again wit
 
 | | Man | Zone | Press | Average |
 |---|---|---|---|---|
-| Inside | 50.3% | 44.8% | 49.6% | 48.2% |
+| Inside | 50.3% | 44.8% | 49.6% | 48.3% |
 | Balanced | 50.0% | 51.2% | 46.7% | 49.3% |
 | Perimeter | 49.5% | 55.1% | 47.2% | 50.6% |
 | Run and gun | 50.0% | 55.1% | 54.0% | 53.0% |
@@ -432,7 +432,7 @@ plan, and the other end of the floor is Balanced against Man. Measured again wit
 | Motion v Man, against Balanced v Man | + | +2.2 |
 
 **The acceptance test is met but for one counter.** Six of the seven are worth 4 to 6 points and no plan
-averages above 53%; Run and gun is at the cap. Motion against Man is worth about 2 to 3. It cannot reach 4
+averages clearly above 53%; Run and gun is at the cap (53.0%, ±0.5). Motion against Man is worth about 2 to 3. It cannot reach 4
 under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer against a Press average
 53.3%. The cap wins.
 
@@ -468,7 +468,7 @@ The coach can change the plan and the five at each quarter break, at half-time a
 timeout.
 
 **As built (M3).** A preset is how long a starter plays before a planned rest and the least he
-rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. A fitter man stays on longer: at 80 Stamina, by over a third ([#92](https://github.com/ch-leon/big-coach-basketball/issues/92)). A side makes at
+rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. That is for up to about 42 Stamina. A fitter man stays on longer: 2:33 at 60 on Standard, 2:59 at 80 ([#92](https://github.com/ch-leon/big-coach-basketball/issues/92)). A side makes at
 most two planned changes on one whistle. A blowout is 13 or more with a minute left, and both benches
 finish it; in any closer last minute the starters come back. One foul short of out, a player plays it
 safe: he fouls a shot, a drive or on a reach 40% less often. The man coming off runs to the scorer's table, the new man takes his
