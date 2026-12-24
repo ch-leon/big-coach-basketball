@@ -58,12 +58,21 @@ describe('a minutes plan', () => {
     expect(off(settled).map((c) => c[2])).toEqual(Array.from({ length: 5 }, () => 'blowout'));
   });
 
-  it('a man given the whole match is not rested, and one given none does not play unless he has to', () => {
+  it('a man given the whole match is not rested', () => {
     for (const seed of [1, 2, 3]) {
       const r = runMatch(planned([480, 480, 480, 480, 480]), BLUE, { seed });
       expect(r.events.filter((e) => e.kind === 'substitution' && e.side === 'home' && e.detail === 'rotation' && e.off! < 5)).toEqual([]);
     }
   }, 60_000);
+
+  it('overtime is the starters\', whatever the bench is still owed', () => {
+    const st = late(planned([120, 120, 120, 120, 120]));
+    expect(off(st).map((c) => c[2])).toContain('rotation');
+    const extra = { quarter: 5, left: ticks(HOOPS.clock.overtime) };
+    expect(wanted(st, 'home', extra)).toEqual([]);
+    st.players[2]!.man = st.men[7]!;
+    expect(wanted(st, 'home', extra).map((c) => [c.p.man.place, c.on.place, c.reason])).toEqual([[7, 2, 'rotation']]);
+  });
 
   it('gives way to a rotation the coach names at a break', () => {
     const sim = new HoopsSim({ ...planned(MIXED), breaks: [null, { rotation: 'tight' }] }, BLUE, 3);
