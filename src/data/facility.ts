@@ -144,7 +144,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
   },
   teamGym: {
     id: 'teamGym',
-    name: 'Team Gym',
+    name: 'Shooting Cage',
     cost: 40000,
     upkeep: 400,
     footprint: { w: 3, h: 3 },

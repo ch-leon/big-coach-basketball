@@ -40,7 +40,7 @@ export const REEL = {
 /** What each thing about a basket is worth in the edit; `quarter` is added for each quarter gone. */
 export const WORTH = { basket: 1, run: 4, inRun: 1.5, lead: 3, level: 1.5, steal: 2.5, oop: 4, dunk: 2, andOne: 1.5, three: 1.2, fast: 0.8, buzzer: 3.5, quarter: 0.35 } as const;
 
-export type Reason = 'run' | 'lead' | 'level' | 'steal' | 'alley-oop' | 'dunk' | 'and-one' | 'three' | 'fast-break' | 'buzzer' | 'closing' | 'overtime' | 'last-basket' | 'full-time' | 'basket';
+export type Reason = 'run' | 'lead' | 'level' | 'steal' | 'alley-oop' | 'dunk' | 'and-one' | 'three' | 'fast-break' | 'buzzer' | 'closing' | 'overtime' | 'last-basket' | 'winner' | 'full-time' | 'basket';
 
 /** Ticks `from` up to and including `to`, and why it is in. */
 export interface Clip {
@@ -54,6 +54,9 @@ interface Take extends Clip {
   worth: number;
   quarter: number;
 }
+
+/** What there is to show of a period with no points in it. */
+const PLAYS: ReadonlySet<string> = new Set(['miss', 'steal', 'block', 'turnover']);
 
 const ticks = (s: number): number => Math.round(s / TICK_S);
 
@@ -114,6 +117,9 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
   /** The points each overtime was forced by: the last of the period before it. */
   const forced = new Map<number, Take>();
   let lastBasket: Take | null = null;
+  /** The last play of each overtime, for one with no points in it, and the points that put a side ahead for good. */
+  const lastPlay = new Map<number, Take>();
+  let winner: Take | null = null;
   /** Where what is on now began: the possession, the quarter, the last steal. */
   let trip = 0;
   let start = 0;
@@ -145,8 +151,11 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
       score = { ...was, [e.side]: was[e.side] + (e.points ?? 0) };
       const led = held;
       held = leader(score) ?? held;
+      /** Level or behind before it, and in front after. */
+      const inFront = leader(score) === e.side && leader(was) !== e.side;
       if (e.free) {
         const t = take(REEL.freeLead, ['closing'], 0, 0);
+        if (inFront) winner = t;
         if (isClosing(k)) closing.push(t);
         forced.set(k.quarter, t);
         continue;
@@ -177,9 +186,12 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
         : take(REEL.lead, why, worth, e.fast ? trip - ticks(REEL.turn) : trip);
       rest.push(t);
       lastBasket = t;
+      if (inFront) winner = t;
       forced.set(k.quarter, t);
       if (isClosing(k)) closing.push({ ...t, why: [...why, 'closing'] });
-    } else if (isClosing(k)) {
+    } else {
+      if (PLAYS.has(e.kind)) lastPlay.set(k.quarter, take(REEL.lead, ['overtime'], 0));
+      if (!isClosing(k)) continue;
       const behind = score[otherSide(e.side)] - score[e.side];
       if (e.kind === 'steal') closing.push(take(REEL.lead, ['closing'], 0, 0));
       else if (e.kind === 'miss' && !e.free && !e.fouled && k.game <= REEL.lastShots && behind >= 0 && behind <= 3) closing.push(take(REEL.lead, ['closing'], 0));
@@ -188,6 +200,10 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
   const must: Take[] = [{ from: Math.max(0, m.ticks - ticks(REEL.finish)), to: m.ticks, why: ['full-time'], worth: 0, quarter: m.periods }];
   if (lastBasket) must.push({ ...lastBasket, why: [...lastBasket.why, 'last-basket'] });
   for (const [q, t] of forced) if (q >= m.quarters && q < m.periods) must.push({ ...t, why: [...t.why.filter((w) => w !== 'closing'), 'overtime'] });
+  // An overtime is won by whoever goes ahead in it to stay; the plays of its last minute may leave no room for that.
+  if (m.periods > m.quarters && winner) must.push({ ...winner, why: [...winner.why.filter((w) => w !== 'closing'), 'winner'] });
+  // Nobody scored in it: how it went, all the same.
+  for (let q = m.quarters + 1; q < m.periods; q++) if (!forced.has(q) && lastPlay.has(q)) must.push(lastPlay.get(q)!);
   return { must, closing, rest };
 }
 

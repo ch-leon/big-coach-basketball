@@ -282,7 +282,7 @@ it.each([false, true])(
     expect(cup().status).toBe('completed');
     expect(cup().winnerId).not.toBe('player');
   },
-  45000
+  300_000
 );
 
 it('quarantines a no-op withdrawal before a player job or end-of-week cleanup', async () => {

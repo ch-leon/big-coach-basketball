@@ -150,9 +150,13 @@ function milkCrate(ctx: CanvasRenderingContext2D, grip: Mark, index: number): vo
 
 export function milkCrateMaxOut(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   gym(ctx);
-  actors.forEach((paint, index) => {
-    const x = station(index, actors.length, actors.length === 2 ? 126 : 110);
-    const y = 116;
+  // Four or five lift in two rows, the back one first.
+  const crowd = actors.length > 3;
+  const back = (index: number) => crowd && index % 2 === 1;
+  const lifters = actors.map((paint, index) => ({ paint, index })).sort((a, b) => Number(back(b.index)) - Number(back(a.index)));
+  lifters.forEach(({ paint, index }) => {
+    const x = station(index, actors.length, actors.length === 2 ? 126 : crowd ? 290 / (actors.length - 1) : 110);
+    const y = crowd ? back(index) ? 99 : 121 : 116;
     const mark = { x: x - 14, y };
     const t = elapsed - index * 105;
     const approach = smooth((t - 110) / 410);
@@ -275,7 +279,7 @@ function stairwell(ctx: CanvasRenderingContext2D): void {
 
 const STEP_TIME = [375, 460, 615, 775] as const;
 const STAIR_SUPPORT_X = [7.5, 3, -1.5, -6, -10.5, -15] as const;
-const climbStart = (index: number, count: number) => count === 1 ? 3 : count === 2 ? 2 + index * 4 : 1 + index * 3;
+const climbStart = (index: number, count: number) => count === 1 ? 3 : count === 2 ? 2 + index * 4 : count === 3 ? 1 + index * 3 : index * 2;
 
 export function stairwellOfRegret(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   stairwell(ctx);

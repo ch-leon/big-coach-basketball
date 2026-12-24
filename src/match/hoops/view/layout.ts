@@ -101,7 +101,8 @@ export const MIN_TEXT_PX = 12;
 export const FIGURE_ART_PX = 37;
 export const FIGURE_HALF_W = 13;
 
-const BOARD_PORTRAIT = 44;
+/** Upright, a side's name is over its score: two lines and the legs. */
+const BOARD_PORTRAIT = 52;
 const BOARD_LANDSCAPE = 34;
 /** Upright, the panel below the court keeps at least this much height. */
 const PANEL_MIN_PORTRAIT = 280;

@@ -80,7 +80,7 @@ export function pauseItThereGaz(ctx: CanvasRenderingContext2D, actors: readonly 
   gaz({ x: 300 - point * 7, y: 87 }, -1, 'point', frame(point));
   actors.forEach((paint, i) => {
     // Stand in a shallow arc below the screen. Each player nods once as Gaz draws the run.
-    const x = station(i, actors.length, 95) - 42;
+    const x = station(i, actors.length, actors.length > 3 ? 62 : 95) - 42;
     const y = x < 74 ? 119 : 127;
     const nod = smooth((t - 1510 - i * 175) / 250) * (1 - smooth((t - 1820 - i * 175) / 275));
     paint({ x, y }, x < 174 ? 1 : -1, 'watch', frame(nod));
@@ -132,8 +132,14 @@ function splash(ctx: CanvasRenderingContext2D, x: number, y: number, time: numbe
 
 export function iceBaths(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   bathHouse(ctx);
-  actors.forEach((paint, i) => {
-    const x = station(i, actors.length, 114);
+  // Four or five baths stand in two rows, the back one first.
+  const crowd = actors.length > 3;
+  const back = (i: number) => crowd && i % 2 === 1;
+  const baths = actors.map((paint, i) => ({ paint, i })).sort((a, b) => Number(back(b.i)) - Number(back(a.i)));
+  baths.forEach(({ paint, i }) => {
+    ctx.save();
+    ctx.translate(0, back(i) ? -14 : crowd ? 5 : 0);
+    const x = station(i, actors.length, crowd ? 296 / (actors.length - 1) : 114);
     const t = elapsed - i * 185;
     const entry = smooth((t - 280) / 440);
     const plunge = smooth((t - 560) / 210);
@@ -193,5 +199,6 @@ export function iceBaths(ctx: CanvasRenderingContext2D, actors: readonly SceneAc
       rect(ctx, '#d8f9f6', x + dx - 2, 77 - 15 * breath, 5, 8);
       ctx.restore();
     }
+    ctx.restore();
   });
 }

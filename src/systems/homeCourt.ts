@@ -8,6 +8,7 @@ import type { Venue } from '../match/hoops/view/art/hall';
 import { hashString } from '../art/match/kit';
 import { facilityLevel, homeGate } from './economy';
 import { matchIncomeTier } from './matchIncomeTier';
+import { courtsideSigns } from './sponsors';
 
 /** A rival's two levels by league, the likelier first: two clubs in three have it. */
 const RIVAL_LEVELS: Readonly<Record<FinanceTier, readonly [Venue['level'], Venue['level']]>> = {
@@ -40,7 +41,8 @@ export function matchVenue(state: GameState, fixture: Fixture): Venue {
   if (neutral) return { level: 3, fill: seats(crowd) };
   if (fixture.homeId === state.clubId) {
     const gate = homeGate(state, fixture);
-    return { level: facilityLevel(state, 'grandstand'), fill: gate.attendance === 0 ? 0 : seats(gate.attendance / gate.capacity) };
+    const signs = courtsideSigns(state);
+    return { level: facilityLevel(state, 'grandstand'), fill: gate.attendance === 0 ? 0 : seats(gate.attendance / gate.capacity), ...(signs.length ? { signs } : {}) };
   }
   return { level: rivalCourtLevel(fixture.homeId, tierOf(state, fixture.homeId)), fill: seats(crowd) };
 }

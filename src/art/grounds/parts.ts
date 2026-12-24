@@ -396,12 +396,15 @@ export const ICON = {
     'xxxxxxx',
     '.xxxxx.',
   ],
+  /** A basketball: `x` the leather, `y` the seams. */
   ball: [
-    '..xxxx..',
-    '.xwxxwx.',
-    'xxxwwxxx',
-    'xxwxxwxx',
-    '.xxxxxx.',
+    '..xyx..',
+    '.yxyxy.',
+    'xyxyxyx',
+    'yyyyyyy',
+    'xyxyxyx',
+    '.yxyxy.',
+    '..xyx..',
   ],
 } as const;
 

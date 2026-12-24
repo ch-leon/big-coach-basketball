@@ -95,5 +95,11 @@ export function sponsorQuestFull(id: SponsorQuestId): number {
   return SPONSOR_QUESTS[id].target;
 }
 
+/** What each sponsor's board says beside the court: short, in the arena's pixel capitals. */
+export const COURTSIDE_SIGNS: Readonly<Record<SponsorId, string>> = {
+  dazzasUtes: 'DAZZA\'S UTES', wanderingDimSim: 'DIM SIMS', noLookPizza: 'NO-LOOK PIZZA', shedsFm: 'SHEDS FM',
+  crackinBacks: 'CRACKIN\' BACKS', dunksAndDuds: 'DUNKS N DUDS', boltsAndAll: 'BOLTS N ALL', bigRegs: 'BIG REG\'S',
+};
+
 /** Sign spaces by Sponsor Board level: none, then 3, 5 and 8 (decision 1). */
 export const SIGN_SPACES: readonly number[] = [0, 3, 5, 8];

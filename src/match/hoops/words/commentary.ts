@@ -237,8 +237,10 @@ export class Commentary {
     const shot = s.clock.shot ?? Infinity;
     const last = quarter >= quarters;
     const up = s.score[s.offence] - s.score[otherOf(s.offence)];
-    const sitting = last && up > 0 && (game <= shot || (game <= e.leadFrom && shot > e.leadShot));
-    const waiting = game <= shot + e.spare && game > e.lastShot && (!last || up >= -e.holdBehind);
+    const late = last && up > 0 && game <= e.leadFrom;
+    const sitting = last && up > 0 && (game <= shot || (late && shot > e.leadShot));
+    // In front that late they only run the shot clock down: once it is, they shoot.
+    const waiting = !late && game <= shot + e.spare && game > e.lastShot && (!last || up >= -e.holdBehind);
     if (by < 0 || (!sitting && !waiting)) {
       hold.by = -1;
       return null;

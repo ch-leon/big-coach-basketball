@@ -51,6 +51,12 @@ A career from the rugby league game does not open here.
   now reads as basketball: Buzzer FM is the local radio, the club that finishes first wins the Top of the
   Ladder Shield, and Dunks & Duds and Kev's Last Pair have basketball shoes in their pictures
   ([#99](https://github.com/ch-leon/big-coach-basketball/issues/99)).
+- **Matches read better on a phone.** Both sides' names show whole on the scoreboard, a dunk
+  and its AND ONE! are one call, the dunk reel plays when it opens, and the highlights always have
+  the basket that won an overtime
+  ([#64](https://github.com/ch-leon/big-coach-basketball/issues/64),
+  [#82](https://github.com/ch-leon/big-coach-basketball/issues/82),
+  [#66](https://github.com/ch-leon/big-coach-basketball/issues/66)).
 - **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
   club game, and the match lab and dunk reel keep their own links
   ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).
@@ -60,3 +66,6 @@ A career from the rugby league game does not open here.
 - **The home court has four levels.** Each has its own building on the grounds and its own arena on
   match day, with folding chairs in the Tin Shed and spotlights in The Arena
   ([#86](https://github.com/ch-leon/big-coach-basketball/issues/86)).
+- **Every building level does something you notice.** Bigger drills, a sharper scout report, fresher
+  legs after a big game and your sponsors' signs beside the court, and each Build card says what the next
+  level changes ([#88](https://github.com/ch-leon/big-coach-basketball/issues/88)).

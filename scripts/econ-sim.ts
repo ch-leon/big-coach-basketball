@@ -7,7 +7,7 @@ import { EMPTY_MATCH } from '../tests/helpers/result';
 import { __setStorage } from '../src/core/save';
 import { getState, setState } from '../src/core/state';
 import { advanceWeek, failedIntervalProblem, weekHeld } from '../src/core/time';
-import { DRILLS, DRILL_MAX_PLAYERS } from '../src/data/drills';
+import { DRILLS } from '../src/data/drills';
 import { FACILITY_CATALOG, type FacilityDefId } from '../src/data/facility';
 import { addFacility } from '../src/data/club';
 import { advanceWeekAsTapped, firstFreeSpot, registerAllSystems } from '../src/qa/soak';
@@ -17,7 +17,7 @@ import { discoveredFreeAgents } from '../src/systems/playerCareer';
 import { signPlayer, signingFee } from '../src/systems/freeagency';
 import { isFieldable } from '../src/systems/lineup';
 import { buildPrice } from '../src/systems/buildPrice';
-import { applyDrill, drillCandidates, drillClub, previewDrill } from '../src/systems/drills';
+import { applyDrill, drillCandidates, drillPlaces, drillClub, previewDrill } from '../src/systems/drills';
 import { startLeagueCareer } from '../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../src/systems/leagueEntryCommit';
@@ -49,7 +49,7 @@ function train() {
   for (;;) {
     const s = getState(), club = drillClub(s);
     const session = DRILLS.map(d => {
-      const ids = drillCandidates(club, d.id).filter(p => !p.block).slice(0, DRILL_MAX_PLAYERS).map(p => p.player.id);
+      const ids = drillCandidates(club, d.id).filter(p => !p.block).slice(0, drillPlaces(club.facilities, d)).map(p => p.player.id);
       return previewDrill(club, d.id, ids);
     }).find(p => p.ok);
     if (!session?.ok) return;

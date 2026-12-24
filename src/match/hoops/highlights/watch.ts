@@ -21,8 +21,8 @@ export class Watch {
   private clips: Clip[] | null = null;
   private _skipping = false;
 
-  /** `onCut` is called as the picture jumps from one clip to another. */
-  constructor(private readonly onCut: () => void = () => {}) {}
+  /** `onCut` is called as the picture jumps from one clip to another, `onResult` each time only the result is asked for. */
+  constructor(private readonly onCut: () => void = () => {}, private readonly onResult: () => void = () => {}) {}
 
   /** The tick being played is one nobody sees: whatever talks over the match reads it and says nothing. */
   get skipping(): boolean {
@@ -63,6 +63,7 @@ export class Watch {
     this._mode = mode;
     if (mode === 'result') {
       this.runTo(Infinity);
+      this.onResult();
       return;
     }
     if (r.finished) {
@@ -80,6 +81,11 @@ export class Watch {
   frame(): void {
     const r = this.on?.runner;
     if (!r?.playing) return;
+    // Play at full time has nothing to play: the choice stands.
+    if (r.finished) {
+      r.pause();
+      return;
+    }
     // Wound back and set going after the result: it is being watched after all.
     if (this._mode === 'result') this._mode = 'full';
     if (this._mode !== 'highlights' || !this.clips) return;

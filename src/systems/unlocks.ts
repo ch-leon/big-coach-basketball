@@ -24,9 +24,9 @@ export const UNLOCK_LADDER: readonly {
 }[] = [
   { facilities: STARTING_FACILITIES, trigger: 'start', reason: 'Open from the start' },
   { facilities: ['videoRoom', 'physioCentre'], trigger: 'roundOrWin', round: 2, reason: 'Opens at round 2, or after your first win' },
-  { facilities: ['coachsOffice'], trigger: 'home', reason: 'Opens after your first home game' },
+  { facilities: ['coachsOffice', 'teamGym'], trigger: 'home', reason: 'Opens after your first home game' },
   { facilities: ['scoutOffice', 'medicalBay'], trigger: 'round', round: 5, reason: 'Opens at round 5' },
-  { facilities: ['teamGym', 'academy'], trigger: 'round', round: 8, reason: 'Opens at round 8' },
+  { facilities: ['academy'], trigger: 'round', round: 8, reason: 'Opens at round 8' },
   ...SCREEN_UNLOCK_LADDER.map((row) => ({
     facilities: [] as FacilityDefId[], screens: [row.id], trigger: 'screen' as const,
     ...(row.round === null ? {} : { round: row.round }), reason: row.reason,
