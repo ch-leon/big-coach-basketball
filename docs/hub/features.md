@@ -32,7 +32,7 @@ What comes next is on the [roadmap](roadmap.md).
 ## The match itself
 
 Its features are in the [match spec](../specs/basketball-live-match.md) and can be watched on their
-own in the [match lab](https://ch-leon.github.io/big-coach-basketball/).
+own in the [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab).
 
 ## Not in the game
 
@@ -42,6 +42,9 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
+  club game, and the match lab and dunk reel keep their own links
+  ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).
 - **Your club plays basketball.** A new career starts with basketball players, plays a whole season of
   basketball matches you can watch, and rolls into the next one
   ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)).
