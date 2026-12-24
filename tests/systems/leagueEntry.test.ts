@@ -19,7 +19,6 @@ import { closeLeagueSeason } from '../../src/systems/leagueCareer';
 import { prepareDivisionFinals } from '../../src/systems/divisionCareer';
 import { competitionLadder, finaliseCalendarFixture, fixtureBridge, finaliseCalendarRound, currentCalendarFixtures } from '../../src/systems/competitionCalendar';
 import { emptyFinance } from '../../src/core/state';
-import { activePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import * as leagueCareerData from '../../src/data/leagueCareer';
@@ -27,10 +26,8 @@ import { previewLeagueEntries, previewLeagueEntry, acceptLeagueEntry } from '../
 import { clearHeldWeek, clearTickHooks, clearSeasonHooks, withFastForward, advanceWeek } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
 import { bus } from '../../src/core/events';
-import { plantCard, playPickCard } from '../../src/systems/cardWeek';
-import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
-async function initial(region: 'au' = 'au') {
+async function initial() {
   setCareerNamespace(DEV_TEST_PREFIX);
   createNewGame('Selection', 573);
   const profile = AU_CAREER_PROFILE;
@@ -98,8 +95,8 @@ function settleWithTitle(active: GameState, win: boolean, bottomClubId?: string)
 }
 afterEach(() => { __setStorage(null); bus.clear(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); setCareerNamespace(null); });
 describe('League chooser previews', () => {
-  it.each(['au'] as const)('makes identical opening previews from one %s snapshot', async region => {
-    const state = await initial(region);
+  it('makes identical opening previews from one snapshot', async () => {
+    const state = await initial();
     const bytes = JSON.stringify(state);
     const ids = state.competitions!.world!.divisions.map(d => d.id);
     const canonical = vi.spyOn(leagueCareerData, 'canonicalLeagueJson');
@@ -314,7 +311,7 @@ describe('League entry quotes and atomic candidates', () => {
     change(b => { b.version = (b.version + 1) as typeof b.version; });
     change(b => { b.squad[0]!.deal!.renewal = { salary: 999999, startSeason: b.squad[0]!.deal!.endSeason + 1, endSeason: b.squad[0]!.deal!.endSeason + 1 }; });
     change(b => { b.league.clubs.find(c => c.squad)!.capAccount = undefined as never; });
-    change(b => { b.competitions!.instances[0]!.definition.matchRules.tryPoints++; });
+    change(b => { b.competitions!.instances[0]!.definition.matchRules.quarters++; });
     change(b => { b.competitions!.instances[0]!.definition.venues.final = 'same-as-rounds'; });
     change(b => {
       const d = b.competitions!.instances[0]!.definition; const f = d.stages[1]!; d.stages.splice(1, 1,
@@ -584,20 +581,8 @@ describe('League entry quotes and atomic candidates', () => {
     expect(JSON.stringify(closed)).toBe(original);
   });
 
-  it('previews a saved UK draw with AU selected and refuses annual generation until UK content is loaded', async () => {
-    const closed = settleWithTitle(accept(await initial('uk')), false);
-    const before = JSON.stringify(closed);
-    const expected = preview(closed);
-    const p = preview(closed);
-    expect(p).toEqual(expected);
-    expect(acceptLeagueEntry(closed, p)).toMatchObject({ ok: false, reason: 'unsupported' });
-    expect(activePack().id).toBe('au');
-    expect(JSON.stringify(closed)).toBe(before);
-    expect(acceptLeagueEntry(closed, p).ok).toBe(true);
-  });
-
-  it.each(['au'] as const)('plays two complete %s calendars and admits the third with the registered systems', async region => {
-    const s = await initial(region);
+  it('plays two complete calendars and admits the third with the registered systems', async () => {
+    const s = await initial();
     const bytes = new Map<string,string>();
     __setStorage({getItem:k => bytes.get(k) ?? null,setItem:(k,v)=>{bytes.set(k,v);},removeItem:k=>{bytes.delete(k);}});
     loadState(accept(s));

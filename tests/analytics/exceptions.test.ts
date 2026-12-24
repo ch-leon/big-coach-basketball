@@ -76,7 +76,7 @@ describe('JavaScript error tracking (#548)', () => {
   });
 
   it('keeps test careers off even with developer settings hidden', async () => {
-    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'block-play', fresh: false, from: 1 } });
+    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'club', fresh: false, from: 1 } });
     vi.stubGlobal('window', target);
     installExceptionTracking({ env: PROD }, target);
     await startAnalytics({ env: PROD, load, defer: (run) => run() });

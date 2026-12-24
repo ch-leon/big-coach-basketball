@@ -93,7 +93,7 @@ describe('over a played season', () => {
     for (let i = 1; i < kev.length; i++) expect(kev[i]! - kev[i - 1]!).toBeGreaterThanOrEqual(MISSION_OFFER_RULES.kevSession.gapWeeks);
     // The season closes with nothing on offer, and saves.
     expect(offers()).toEqual([]);
-    expect(validateInput(getState() as never, getState().version)).toBeNull();
+    expect(validateInput(getState() as never)).toBeNull();
   }, 30_000);
 });
 
@@ -282,12 +282,12 @@ describe('the season rolls over', () => {
     expect(count()).toBeGreaterThan(now);
     // Last season's marks stay, and the gaps don't reach across seasons.
     expect(getState().clubLoop.missions.lastOffered.roundabout).toEqual({ season, elapsedIntervals: now });
-    expect(validateInput(getState() as never, getState().version)).toBeNull();
+    expect(validateInput(getState() as never)).toBeNull();
     const next = loadSlot(1);
     if (next.status !== 'ok') throw Error('expected the new season to load');
     expect(next.state.season).toBe(season + 1);
     loadState(next.state);
     while (getState().week < 6) playSlot();
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
   }, 30_000);
 });

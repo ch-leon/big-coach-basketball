@@ -7,7 +7,6 @@ import { createNewGame, getState, setState, type GameState, type MissionOut } fr
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { overallRating } from '../../src/data/player';
 import { MISSIONS, type MissionId } from '../../src/data/missions';
-import { changeChallenge } from '../../src/systems/individualChallenges';
 import { leagueSeasonView } from '../../src/systems/leagueSeasonView';
 import { DIFFICULTIES } from '../../src/config';
 import { poolTarget } from '../../src/systems/freeagency';
@@ -257,19 +256,6 @@ describe('who can go', () => {
     expect(previewMission(left, 'roundabout', camper.id)).toMatchObject({ ok: false, reason: 'away', block: { reason: 'away', title: 'Skills Camp' } });
   });
 
-  it('refuses a player booked for a contest in a week the mission covers', async () => {
-    await leagueCareer();
-    const s = until(5);
-    const entrant = ace(s);
-    const booked = changeChallenge(s, 'showground', { kind: 'book', participantId: entrant.id });
-    if (!booked.ok) throw Error(booked.message);
-    const b = ready(booked.state);
-    expect(previewMission(b, 'bushBus', entrant.id, 'forwards')).toMatchObject({ ok: false, reason: 'booked',
-      block: { reason: 'booked', title: "Big Mick's Break the Line", week: 6 } });
-    // The Roundabout is back before the contest.
-    expect(previewMission(b, 'roundabout', entrant.id).ok).toBe(true);
-  });
-
   it('refuses a player already away on a mission, and any mission while one is out', async () => {
     await leagueCareer();
     const s = ready(until(5));
@@ -321,10 +307,6 @@ describe('who can go', () => {
     const before = projectCampDeparture(s, { participantId: other.id }, 6, undefined, 'none').coverCount;
     expect(projectCampDeparture(out, { participantId: other.id }, 6, undefined, 'none').coverCount).toBe(before - 1);
     expect(projectCampDeparture(out, { participantId: other.id }, 7, undefined, 'none').coverCount).toBe(before);
-    // The contest booking refuses him for Week 6, through the same reservations.
-    expect(changeChallenge(out, 'showground', { kind: 'book', participantId: goer.id }))
-      .toMatchObject({ ok: false, reason: 'ineligible', message: expect.stringMatching(/commitment/) });
-    expect(changeChallenge(s, 'showground', { kind: 'book', participantId: goer.id }).ok).toBe(true);
   });
 });
 
@@ -412,7 +394,7 @@ describe('what the club needs', () => {
     expect(previewMission(s, 'bushBus', ace(s).id, null)).toMatchObject({ ok: false, reason: 'ask' });
     expect(previewMission(s, 'bushBus', ace(s).id, 'kickers' as never)).toMatchObject({ ok: false, reason: 'ask' });
     expect(previewMission(s, 'roundabout', ace(s).id, 'forwards')).toMatchObject({ ok: false, reason: 'ask' });
-    for (const ask of ['forwards', 'halves', 'PG', 'outside-backs'] as const)
+    for (const ask of ['guards', 'forwards', 'centres'] as const)
       expect(previewMission(s, 'bushBus', ace(s).id, ask)).toMatchObject({ ok: true, preview: { ask, reward: { group: ask } } });
   });
 

@@ -11,7 +11,6 @@ import { homeGate } from '../../src/systems/economy';
 import { finalsTarget, generateObjectives } from '../../src/systems/board';
 import { poolTarget, scoutBias } from '../../src/systems/freeagency';
 import { unlocksDue } from '../../src/systems/unlocks';
-import { attackCoachRefusal } from '../../src/systems/staff';
 
 const won = (round: number): Fixture => ({ round, homeId: 'player', awayId: 'rivalX', result: { homeScore: 20, awayScore: 10 } });
 const stand = (level: PlacedFacility['level']): PlacedFacility => ({ id: `f_grandstand_${level}`, defId: 'grandstand', level, x: 0, y: 0 });
@@ -36,7 +35,6 @@ function decided(reputation: number): unknown {
     objectives: generateObjectives(s).map(o => o.text),
     freeAgents: [scoutBias(s), poolTarget(s)],
     unlocks: unlocksDue(s),
-    razzle: attackCoachRefusal(s, 'razzle') === null,
   };
 }
 

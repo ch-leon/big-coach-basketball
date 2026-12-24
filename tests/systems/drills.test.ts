@@ -74,8 +74,8 @@ describe('who can train', () => {
     expect(drillCandidates(c, 'chaseTheUte').map(r => [r.player.id, r.block])).toEqual([
       ['fit', null], ['injured', 'injured'], ['away', 'away'], ['capped', 'at-ceiling'], ['forward', null],
     ]);
-    // A lock (forward) shows strength, stamina, speed and Hoops IQ, never kicking or handling.
-    expect(drillBlock(c, drillDef('puntItPastTheBins')!, forward)).toBe('not-shown');
+    // A lock (forward) shows strength, stamina, speed and Hoops IQ, never handling.
+    expect(drillBlock(c, drillDef('hotPotato')!, forward)).toBe('not-shown');
     expect(drillBlock(c, drillDef('hotPotato')!, forward)).toBe('not-shown');
     expect(drillBlock(c, drillDef('hotPotato')!, mkPlayer('half', { position: 'SG', ceilings: { handling: 30, shooting: 30, hoopsIQ: 60, speed: 60 } }))).toBeNull();
     const refused = previewDrill(c, 'chaseTheUte', ['fit', 'injured', 'capped']);

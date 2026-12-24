@@ -6,9 +6,9 @@ import { describe, it, expect } from 'vitest';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
 import { migrateState } from '../../src/core/save';
 import { autoPick, resolveLineup, setTactics, validTactics } from '../../src/systems/lineup';
-import { teamSheetFromSquad } from '../../src/match/league/sheets';
-import { teamSheetFromRival } from '../../src/match/league/sheets';
-import { runMatch } from '../../src/match/league/match';
+import { teamSheetFromSquad } from '../../src/match/club/sheets';
+import { teamSheetFromRival } from '../../src/match/club/sheets';
+import { runMatch } from '../../src/match/club/match';
 import { DEFAULT_TACTICS, isAttackPreset, PRESET_LABEL } from '../../src/match/league/presets';
 
 const game = () => createNewGame('Tactics FC', 21);

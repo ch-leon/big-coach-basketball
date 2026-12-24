@@ -7,8 +7,8 @@ import {
 } from '../../../src/art/match/kit';
 import { resolveKits } from '../../../src/art/match/kitClash';
 import { drawPlayerFrame, LOOKS } from '../../../src/art/match/players';
-import { teamSheetFromSquad } from '../../../src/match/league/sheets';
-import { runMatch } from '../../../src/match/league/match';
+import { teamSheetFromSquad } from '../../../src/match/club/sheets';
+import { runMatch } from '../../../src/match/club/match';
 import { createNewGame, getState } from '../../../src/core/state';
 
 afterEach(() => setKitDesign('player', null));
@@ -61,9 +61,9 @@ describe('kit designs', () => {
     const s = getState();
     const home = teamSheetFromSquad(s.squad, 'player', 'Kit FC', ['#1a1a2e', '#f4d03f']);
     const away = teamSheetFromSquad(s.squad.slice().reverse(), 'rival-x', 'X', ['#c0392b', '#ffffff']);
-    const before = runMatch(home, away, { seed: 99, weather: 'clear', length: { halves: 1, halfMinutes: 3 } });
+    const before = runMatch(home, away, { seed: 99 });
     setKitDesign('player', design);
-    const after = runMatch(home, away, { seed: 99, weather: 'clear', length: { halves: 1, halfMinutes: 3 } });
+    const after = runMatch(home, away, { seed: 99 });
     expect(after).toEqual(before);
   });
 });

@@ -13,7 +13,6 @@ import {
 } from '../../src/world/placement';
 import { onEntrancePath } from '../../src/world/path';
 import { migrateState } from '../../src/core/save';
-import { BOOT_DEAL_SAVE_VERSION } from '../../src/core/saveVersions';
 import { createNewGame, getState, setState, SAVE_VERSION, type PlacedFacility } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { bus } from '../../src/core/events';
@@ -149,14 +148,6 @@ describe('overlapping (#395)', () => {
 });
 
 describe('saved facility placements (#395)', () => {
-  function asV60(state: ReturnType<typeof createNewGame>) {
-    const { camp: _camp, ...loop } = state.clubLoop;
-    const { renewed: _renewed, ...sponsors } = loop.sponsors;
-    const { miniMissions: _mini, ...rest } = state;
-    return { ...rest, version: BOOT_DEAL_SAVE_VERSION, clubLoop: { ...loop, sponsors } };
-  }
-
-
   it('moves older buildings to different fixed plots and keeps the saved stadium level and spend', () => {
     const raw = createNewGame('Path', 395);
     raw.facilities = [
@@ -164,7 +155,7 @@ describe('saved facility placements (#395)', () => {
       { id: 'canteen', defId: 'canteen', level: 1, x: 3, y: 3 },
       { id: 'stand', defId: 'grandstand', level: 2, x: 5, y: 7, constructionSpend: 90_000 },
     ];
-    const res = migrateState(asV60(raw));
+    const res = migrateState(structuredClone(raw));
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.state.version).toBe(SAVE_VERSION);
@@ -183,7 +174,7 @@ describe('saved facility placements (#395)', () => {
       { id: 'kept', defId: 'weightsRoom', level: 2, x: 5, y: 8, constructionSpend: 45_000 },
       { id: 'duplicate', defId: 'weightsRoom', level: 1, x: 10, y: 7, constructionSpend: 13_500 },
     ];
-    const res = migrateState(asV60(s));
+    const res = migrateState(structuredClone(s));
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.state.facilities).toEqual([{ ...s.facilities[0], ...FACILITY_PLOTS[1] }]);

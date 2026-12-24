@@ -6,7 +6,6 @@ import { getState, setState } from '../../src/core/state';
 import { addFacility } from '../../src/data/club';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeeks } from '../../src/core/time';
-import { challengeAdvanceProblem } from '../../src/systems/individualChallengeCommit';
 import { leagueCareer } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -32,7 +31,7 @@ async function season(): Promise<Week[]> {
     const week = getState().week;
     advanceWeeks(1);
     const s = getState();
-    if (s.week === week) throw Error(`Week ${week} did not advance: ${challengeAdvanceProblem(s) ?? 'no reason given'}`);
+    if (s.week === week) throw Error(`Week ${week} did not advance`);
     weeks.push({ week: s.week, rngSeed: s.rngSeed, offers: s.clubLoop.missions.offers.length,
       results: s.competitions!.instances.flatMap(i => i.fixtures.flatMap(f => f.result ? [`${f.id}:${f.result.homeScore}-${f.result.awayScore}`] : [])) });
   }

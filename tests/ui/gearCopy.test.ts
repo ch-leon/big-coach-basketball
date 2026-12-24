@@ -14,7 +14,7 @@ beforeEach(() => setCareerNamespace(null));
 describe('gear on screen', () => {
   it('lists the source of every Kit Bag item', () => {
     expect(GEAR.map(item => gearSourceText(item))).toEqual([
-      GEAR_SOURCE_TEXT.openCupTie, GEAR_SOURCE_TEXT.breakTheLine, GEAR_SOURCE_TEXT.micksInvitational,
+      GEAR_SOURCE_TEXT.openCupTie, GEAR_SOURCE_TEXT.foulOut, GEAR_SOURCE_TEXT.bigScore,
       GEAR_SOURCE_TEXT.longInjury, GEAR_SOURCE_TEXT.leagueTitle, 'Sign Dunks & Duds Sports',
       'Sign Crackin\' Backs Physio', 'The Show and Tell mission comes back',
       'Finish first on the regular-season League ladder', "Kev's Specialist Session comes back", 'Win the Open Cup',
@@ -32,7 +32,7 @@ describe('gear on screen', () => {
   it('shows the current item, both legs of a swap and when each starts working', async () => {
     await leagueCareer();
     let state = grantGear(getState(), 'nogginBucket', 'openCupTie').state;
-    state = grantGear(state, 'whiteBoots', 'micksInvitational').state;
+    state = grantGear(state, 'whiteBoots', 'bigScore').state;
     const [first, second] = state.squad;
     const preview = (id: 'nogginBucket' | 'whiteBoots', to: string | null) => {
       const result = previewGear(state, id, to);

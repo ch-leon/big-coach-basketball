@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { afterEach, beforeAll, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { createNewGame, openClubLoop, openMiniMissions } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';

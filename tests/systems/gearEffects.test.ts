@@ -5,7 +5,7 @@ import { bus, type Events } from '../../src/core/events';
 import { getState, loadState, setState } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
 import { gearDef, type GearId } from '../../src/data/gear';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import { loadSlot } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { liveMatchKey } from '../../src/core/storageKeys';
@@ -90,7 +90,7 @@ describe('Stage 4 club effects', () => {
     expect(worn.home).toEqual(unworn.home);
     expect(worn.away).toEqual(unworn.away);
     expect(worn.live.seed).toBe(unworn.live.seed);
-    const opts = { seed: worn.live.seed, weather: worn.live.weather };
+    const opts = { seed: worn.live.seed };
     expect(runMatch(worn.home, worn.away, opts)).toEqual(runMatch(unworn.home, unworn.away, opts));
   });
 

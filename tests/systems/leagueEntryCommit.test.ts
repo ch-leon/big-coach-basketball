@@ -35,7 +35,7 @@ function storageWithCareer() {
 }
 
 function sidecar(season = 1) {
-  return { season, week: 1, round: 1, homeId: 'player', awayId: 'rival', seed: 574, calls: [], tick: 30 };
+  return { season, week: 1, round: 1, homeId: 'player', awayId: 'rival', seed: 574, plans: [], tick: 30 };
 }
 
 function parkSidecarAndUndo() {

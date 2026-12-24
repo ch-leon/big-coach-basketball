@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../../../src/art/pixel';
 import { carryStride } from '../../../src/labs/art/chibi/stride';
-import { CARRIERS, referenceLook } from '../../../src/labs/art/chibi/identity';
+import { chibiLook } from '../../../src/labs/art/chibi/identity';
 import { drawCarry } from '../../../src/labs/art/chibi/carry';
 import { fixtureKits } from '../../../src/labs/art/chibi/fixtureKits';
 import { readFrame, storeFrame } from '../../../src/labs/art/trial/codec';
+
+const CARRIERS = [
+  { id: 'demo-792', position: 'PG' }, { id: 'demo-978', position: 'C' },
+  { id: 'demo-132', position: 'SF' }, { id: 'demo-38', position: 'PF' },
+] as const;
 
 function mismatchCount(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   let mismatches = 0;
@@ -23,7 +28,7 @@ describe('trial codec on roster chibi frames', () => {
       for (let kitIndex = 0; kitIndex < kits.length; kitIndex++) {
         for (let i = 0; i < frames.length; i++) {
           const carrier = CARRIERS[(kitIndex * frames.length + i) % CARRIERS.length]!;
-          const look = referenceLook(carrier.id, carrier.position);
+          const look = chibiLook({ ...carrier, name: 'Study' });
           const left = (kitIndex + i) % 2 === 1;
           const source = drawCarry(look, {
             resolution,

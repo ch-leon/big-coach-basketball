@@ -7,7 +7,7 @@ import { bus } from '../../src/core/events';
 import { LEAGUE, ON_FIELD } from '../../src/config';
 import { POSITIONS, overallRating } from '../../src/data/player';
 import { initLeague } from '../../src/systems/fixtures';
-import { bestNineMean, gapSample } from '../../src/qa/soak';
+import { bestFiveMean, gapSample } from '../../src/qa/soak';
 
 beforeEach(() => {
   bus.clear();
@@ -73,8 +73,8 @@ describe('createNewGame', () => {
       const s = createNewGame('G', seed);
       initLeague(s);
       const g = gapSample(getState());
-      expect(g.bestNine).toBe(bestNineMean(s.squad, ON_FIELD));
-      gap += g.bestNine - g.rivalMean;
+      expect(g.bestFive).toBe(bestFiveMean(s.squad, ON_FIELD));
+      gap += g.bestFive - g.rivalMean;
     }
     expect(gap / n).toBeGreaterThan(-1.5);
     expect(gap / n).toBeLessThan(2);

@@ -16,7 +16,7 @@ import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { captureSitDownPreview, confirmSitDown } from '../../src/systems/sponsorCommit';
 import {
-  addSponsorSteps, previewSitDown, sitDownUsed, sponsorBlockText, sponsorOptions, sponsorPerkOn, sponsorReadyForLunch,
+  addSponsorSteps, sitDownUsed, sponsorBlockText, sponsorOptions, sponsorPerkOn, sponsorReadyForLunch,
   sponsorSigned, sponsorSteps, type SitDownPreview,
 } from '../../src/systems/sponsors';
 
@@ -230,7 +230,7 @@ describe('a sit-down', () => {
     expect(sponsorsNow()).toMatchObject({ signed: ['noLookPizza', 'bigRegs'], steps: { shedsFm: 1 } });
     expect(sponsorsNow().steps).not.toHaveProperty('bigRegs');
     expect(sponsorSteps(getState(), 'bigRegs')).toBe(6);
-    expect(validateInput(JSON.parse(JSON.stringify(getState())), getState().version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(getState())))).toBeNull();
   });
 
   it('a step short of the last signs nobody', () => {

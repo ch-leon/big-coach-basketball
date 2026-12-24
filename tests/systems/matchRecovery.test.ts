@@ -14,7 +14,7 @@ import { isLiveMatchRecord, liveMatchSameRules, peelLiveMatchExport, readLiveMat
 import { isMatchEngineIdentity, matchEngineIdentity } from '../../src/systems/matchEngineIdentity';
 import { activePack } from '../../src/content';
 import { NINES } from '../../src/match/league/rules';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 
 let bytes: Map<string, string>;
 let starts: Events['match:started'][];
@@ -102,7 +102,7 @@ it.each(badIds)('Save & exit drops incompatible inputs even at tick zero (%s), e
   expect(resumePlayerMatch()).toBe(true);
   const live = starts[starts.length - 1]!.live;
   expect(live.calls).toEqual([]); expect(live.resumeAt).toBeUndefined();
-  live.onProgress?.([], 40, []);
+  live.onProgress?.(40, []);
   expect(liveMatchSameRules(readLiveMatch()!)).toBe(true);
   expect(resumePlayerMatch()).toBe(true);
   expect(notes.filter(n => n === MATCH_RESTARTED_TEXT)).toHaveLength(1);

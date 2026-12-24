@@ -78,7 +78,7 @@ describe('the buildings’ XP bonus', () => {
     const s = league();
     expect(xpBonusFacilities(s)).toEqual([]);
     expect(trainWeek(fresh, xpBonusFacilities(s), 'balanced', true).xp).toBe(PROGRESSION.WEEKLY_XP);
-    expect(applyMatchXp([fresh], sheet, result, 'player', 'rival', xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBe(PROGRESSION.STARTER_XP);
+    expect(applyMatchXp([fresh], sheet, result, xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBe(PROGRESSION.STARTER_XP);
   });
 
   it('stays in a Classic career', () => {
@@ -87,7 +87,7 @@ describe('the buildings’ XP bonus', () => {
       expect(xpBonusFacilities(s)).toBe(s.facilities);
       expect(trainWeek(fresh, xpBonusFacilities(s), 'balanced', true)).toEqual(trainWeek(fresh, buildings, 'balanced', true));
       expect(trainWeek(fresh, xpBonusFacilities(s), 'balanced', true).xp).toBeCloseTo(PROGRESSION.WEEKLY_XP * bonus);
-      expect(applyMatchXp([fresh], sheet, result, 'player', 'rival', xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBeCloseTo(PROGRESSION.STARTER_XP * bonus);
+      expect(applyMatchXp([fresh], sheet, result, xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBeCloseTo(PROGRESSION.STARTER_XP * bonus);
     }
   });
 

@@ -111,7 +111,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     offerBus();
     const goer = ace();
     const pool = getState().freeAgents.length;
-    const sent = missionNow.send('bushBus', goer.id, 'halves');
+    const sent = missionNow.send('bushBus', goer.id, 'guards');
     if (!sent.ok) throw Error(sent.message);
     expect(sent.preview).toMatchObject({ weeks: [6, 7], backWeek: 8, cost: { smarts: 16 }, balanceAfter: { smarts: 0 },
       reward: { kind: 'recruit', group: 'halves', maxAge: null } });
@@ -150,7 +150,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     expect(lines[0]).toBe(missionReturnText(missions().log[0]!, getState()));
     expect(saved().clubLoop).toEqual(getState().clubLoop);
     expect(saved().freeAgents.find(p => p.id === recruit.id)).toEqual(recruit);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     expect(onSheet(playWeek() ?? playWeek()!)).toContain(goer.id);
     off();
 
@@ -220,7 +220,7 @@ describe('the same save, the same recruit', () => {
     const nobody = results();
     const trip = (): Player => {
       loadState(clone(start));
-      expect(missionNow.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
+      expect(missionNow.send('bushBus', ace().id, 'forwards').ok).toBe(true);
       expect(getState().rngSeed).toBe(start.rngSeed);
       playWeek(); playWeek();
       expect(results()).toEqual(nobody);
@@ -230,7 +230,7 @@ describe('the same save, the same recruit', () => {
     expect(trip()).toEqual(first);
     // A reload in the middle of the trip finds him too.
     loadState(clone(start));
-    expect(missionNow.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
+    expect(missionNow.send('bushBus', ace().id, 'forwards').ok).toBe(true);
     playWeek();
     const reloaded = loadSlot(1);
     if (reloaded.status !== 'ok') throw Error('expected the career');
@@ -309,7 +309,7 @@ describe('pinned until the next yearly list', () => {
     club(1, 16);
     offerBus();
     const goer = ace();
-    expect(missionNow.send('bushBus', goer.id, 'PG').ok).toBe(true);
+    expect(missionNow.send('bushBus', goer.id, 'centres').ok).toBe(true);
     playWeek(); playWeek();
     const recruit = recruitOf();
     // Nobody signs him: he stays on the list, off the shortlist, all season, and a

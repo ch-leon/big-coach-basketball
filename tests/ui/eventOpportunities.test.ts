@@ -10,7 +10,6 @@ import { getState, loadState, setState, type GameState } from '../../src/core/st
 import { closeModal, dialogOpen, closeScreen } from '../../src/ui/dom';
 import { askBeforeAdvance, advanceUntilAsked } from '../../src/ui/decisions';
 import { createHud } from '../../src/ui/hud';
-import { openIndividualChallenge } from '../../src/ui/screens/individualChallenges';
 import { openEvents } from '../../src/ui/eventOpportunities';
 import { seasonDotLabel } from '../../src/ui/seasonStatus';
 import { asCurrent } from '../helpers/clubLoop';
@@ -67,18 +66,6 @@ it('carries the acknowledged keys into a multi-week run without repeating the re
   expect([...(run.mock.calls[0] as unknown as [unknown, Set<string>])[1]]).toEqual(['1:player:showground']);
   await Promise.resolve();
   expect(dialogOpen()).toBe(false);
-});
-
-it('returns focus to the actual contest opener, not SEASON\'s tab', () => {
-  const play = document.createElement('button');
-  const events = document.createElement('button');
-  events.setAttribute('data-screen', 'events');
-  document.body.append(play, events);
-  Object.defineProperty(document, 'activeElement', {value:play, configurable:true});
-  const playFocus = vi.spyOn(play, 'focus'); const eventsFocus = vi.spyOn(events, 'focus');
-  openIndividualChallenge('showground'); closeModal();
-  expect(playFocus).toHaveBeenCalledOnce();
-  expect(eventsFocus).not.toHaveBeenCalled();
 });
 
 it('the grounds show no Events card; SEASON\'s dot names the entries open (#1378)', () => {

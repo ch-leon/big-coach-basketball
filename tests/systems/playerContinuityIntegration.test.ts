@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { createNewGame, getState, loadState, setState, type GameState, type Player } from '../../src/core/state';
 import { bus } from '../../src/core/events';
@@ -13,7 +13,7 @@ import { quotePlayerSale, confirmPlayerSale, applyPlayerSale, transferBetweenClu
 import { archiveRetirees, discoveredFreeAgents, ownerOf, validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { registerAllSystems, runSoak } from '../../src/qa/soak';
 import { renewEarly } from '../../src/systems/contracts';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import { rivalSheet } from '../../src/systems/rivalRound';
 import { currentDivision, setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import { finaliseCalendarFixture } from '../../src/systems/competitionCalendar';
@@ -38,7 +38,7 @@ function roundTrip(): GameState {
 }
 
 describe('player continuity through registered runtime hooks', () => {
-  it.each(['au'] as const)('keeps the %s recruit through sale, an opposing match, discovery, expiry, retirement and reload', pack => {
+  it.each(['au'] as const)('keeps the %s recruit through sale, an opposing match, discovery, expiry, retirement and reload', () => {
     createNewGame('Continuity integration', 572);
     initLeague(getState());
     setState({ preseason: 0, money: 1_000_000 });
@@ -87,7 +87,7 @@ describe('player continuity through registered runtime hooks', () => {
     const stop = bus.on('match:started', ({ fixture, home, away, live: options }) => {
       const opposing = home.clubId === buyerId ? home : away;
       appeared = opposing.roster!.some(p => p.id === prospect.id);
-      const result = runMatch(home, away, { seed: options.seed, weather: options.weather });
+      const result = runMatch(home, away, { seed: options.seed });
       finishMatch = () => bus.emit('match:finished', { fixture, result });
     });
     advanceWeek();

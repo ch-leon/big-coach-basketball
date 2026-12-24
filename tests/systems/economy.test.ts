@@ -23,7 +23,7 @@ function mkPlayer(over: Partial<Player> = {}): Player {
     id: over.id ?? `p_${Math.random()}`,
     name: over.name ?? 'Test Player',
     age: 25,
-    position: 'PF',
+    position: 'PF', heightCm: 205,
     ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, shooting: 100, hoopsIQ: 100 },
     stats: { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 },
     morale: 60,

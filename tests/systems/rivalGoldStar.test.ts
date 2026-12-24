@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { RivalClub } from '../../src/core/state';
 import { overallRating } from '../../src/data/player';
 import { GOLD_STAR_STRENGTH, TRAITS, goldStarIndex, withGoldStarTrait, type TraitInstance } from '../../src/data/traits';
-import { teamSheetFromRival } from '../../src/match/league/sheets';
+import { teamSheetFromRival } from '../../src/match/club/sheets';
 import { generateRivalSquad, rivalSquadSeed, rolloverRivals, withGoldStar } from '../../src/systems/rivals';
 import { rivalSheet } from '../../src/systems/rivalRound';
 import { migrateState } from '../../src/core/save';

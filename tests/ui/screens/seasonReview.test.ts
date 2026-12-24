@@ -221,7 +221,7 @@ it('isolates right-to-left player names from counts and ages in the season revie
   setState(createNewGame('RTL review', 624));
   try {
     const tree = openSeasonReview({
-      season: 2, ladderPosition: 2, premiership: false, topScorer: { name, tries: 27 },
+      season: 2, ladderPosition: 2, premiership: false, topScorer: { name, points: 270 },
       review: { potm: { total: 19, best: { name, count: 12 } }, retired: [{ name, age: 38 }] },
     }) as unknown as StubNode;
     const value = (label: string) => tree.querySelectorAll('.nrl-review-line')

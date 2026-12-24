@@ -1,91 +1,70 @@
-// tests/systems/rivalStyles.test.ts — rival styles from their squads (N11 item 3,
-// docs/plans/N10-N12.md): rivalTactics reads the nine a rival fields instead of a
-// hash of its id; the sheet it plays from and the screens say the same; the
-// styles vary across a league.
+// tests/systems/rivalStyles.test.ts — a rival's plan comes from the five it fields
+// (match/club/sheets.ts rivalTactics): the sheet it plays from and the screens say the
+// same, and plans vary across a league.
 import { describe, it, expect } from 'vitest';
-import { RIVAL_STYLE, rivalTactics, type StyleEntry } from '../../src/match/league/presets';
-import { createNewGame } from '../../src/core/state';
+import { DEFENCES, OFFENCES } from '../../src/match/club/plans';
+import { rivalTactics } from '../../src/match/club/sheets';
+import { createNewGame, type PlayerStats, type Position } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
+import { LINEUP_SLOTS } from '../../src/systems/lineup';
 import { rivalSheet, rivalStyle } from '../../src/systems/rivalRound';
 import { rivalMatchSheet } from '../../src/systems/matchday';
+import type { RosterEntry } from '../../src/sim/events';
 
-const SLOTS = ['PG', 'SG', 'SG', 'SF', 'PG', 'SG', 'PG', 'C', 'PF'] as const;
-const BACKS = new Set(['PG', 'SG', 'SF']);
-const PACK = new Set(['PG', 'C', 'PF']);
+const FLAT: PlayerStats = { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 };
 
-/** A flat nine at 60, with a few changes: backs' speed, the pack's strength, everyone's stamina, a trait on the halfback. */
-function nine(o: { backsSpeed?: number; packStrength?: number; stamina?: number; halfTrait?: string } = {}): StyleEntry[] {
-  return SLOTS.map((position) => ({
-    position,
-    stats: {
-      speed: BACKS.has(position) ? (o.backsSpeed ?? 60) : 60,
-      strength: PACK.has(position) ? (o.packStrength ?? 60) : 60,
-      stamina: o.stamina ?? 60,
-      handling: 60, shooting: 60,
-      hoopsIQ: 60,
-    },
-    ...(position === 'SG' && o.halfTrait ? { traits: [{ id: o.halfTrait }] } : {}),
-  }));
-}
-const club = (strength = 55) => ({ id: 'rival-x', strength });
+/** A flat five at 60, with a few changes by position. */
+const five = (change: (position: Position) => Partial<PlayerStats> = () => ({})): RosterEntry[] =>
+  LINEUP_SLOTS.map((position, i) => ({ name: `Player ${i}`, position, stats: { ...FLAT, ...change(position) } }));
+const big = (p: Position): boolean => p === 'PF' || p === 'C';
+const club = { id: 'rival-x' };
 
-describe('rival styles from their squads (N11)', () => {
-  it('reads the nine: a kicking half, quick backs, a heavy pack, a contender, the rest', () => {
-    expect(rivalTactics(club(), nine({ halfTrait: 'marksman', backsSpeed: 80 })).attack).toBe('kick-chase');
-    expect(rivalTactics(club(), nine({ halfTrait: 'playmaker' })).attack).toBe('kick-chase');
-    expect(rivalTactics(club(), nine({ backsSpeed: 70 })).attack).toBe('expansive');
-    expect(rivalTactics(club(), nine({ packStrength: 70 })).attack).toBe('grind');
-    expect(rivalTactics(club(RIVAL_STYLE.allOutFrom), nine()).attack).toBe('all-out');
-    expect(rivalTactics(club(), nine())).toEqual({ attack: 'balanced', defence: 'slide' });
+describe('rival plans from their squads', () => {
+  it('attacks with what the five is best at', () => {
+    expect(rivalTactics(club, five(p => big(p) ? { strength: 95 } : {})).offence).toBe('inside');
+    expect(rivalTactics(club, five(p => big(p) ? {} : { shooting: 95 })).offence).toBe('perimeter');
+    expect(rivalTactics(club, five(() => ({ speed: 90 }))).offence).toBe('gun');
+    expect(rivalTactics(club, five(() => ({ hoopsIQ: 90 }))).offence).toBe('motion');
   });
 
-  it('defends from the pack (Rush) or the line’s legs (Compressed), else slides', () => {
-    expect(rivalTactics(club(), nine({ packStrength: 70 })).defence).toBe('rush');
-    expect(rivalTactics(club(), nine({ stamina: 70 })).defence).toBe('compressed');
-    expect(rivalTactics(club(), nine({ stamina: 60 })).defence).toBe('slide');
+  it('defends with a zone behind strong bigs and a press with quick legs', () => {
+    expect(rivalTactics(club, five(p => big(p) ? { strength: 95 } : {})).defence).toBe('zone');
+    expect(rivalTactics(club, five(() => ({ speed: 95 }))).defence).toBe('press');
   });
 
-  it('without a nine (a strength-built sheet) the style is the old one from identity', () => {
-    expect(rivalTactics(club(), [])).toEqual(rivalTactics(club()));
+  it('without a five the plan is the club\'s own habit, the same every time', () => {
+    expect(rivalTactics(club, [])).toEqual(rivalTactics(club));
+    expect(OFFENCES).toContain(rivalTactics(club).offence);
+    expect(DEFENCES).toContain(rivalTactics(club).defence);
   });
 
-  it('the sheet a rival plays from carries its style, and the screens read the same', () => {
+  it('the sheet a rival plays from carries its plan, and the screens read the same', () => {
     const league = initLeague(createNewGame('X', 11));
-    const rivals = league.clubs.filter((c) => c.id !== 'player');
-    for (const c of rivals) {
+    for (const c of league.clubs.filter((c) => c.id !== 'player')) {
       const sheet = rivalSheet(c);
       expect(sheet.tactics).toEqual(rivalTactics(c, sheet.roster));
       expect(rivalStyle(c)).toEqual(sheet.tactics);
     }
   });
 
-  it('attacks vary across a league; low hidden stamina leaves generated defences on Slide or Rush', () => {
-    const attacks = new Set<string>();
-    const defences = new Set<string>();
+  it('plans vary across a league', () => {
+    const offences = new Set<string>(), defences = new Set<string>();
     for (const seed of [1, 2, 3]) {
       for (const c of initLeague(createNewGame('X', seed)).clubs.filter((x) => x.id !== 'player')) {
-        const t = rivalStyle(c);
-        attacks.add(t.attack);
-        defences.add(t.defence);
+        offences.add(rivalStyle(c).offence);
+        defences.add(rivalStyle(c).defence);
       }
     }
-    expect(attacks.size).toBeGreaterThanOrEqual(4);
-    expect([...defences].sort()).toEqual(['rush', 'slide']);
+    expect(offences.size).toBeGreaterThanOrEqual(4);
+    expect(defences.size).toBe(3);
   });
 
-  it('omitting player context preserves legacy rival-v-rival styles, squad-built or strength-built', () => {
-    // Every difficulty plays the same sheet: the difficulty is the rival's edge after the spread (N12.2), not his sheet.
-    const league = initLeague(createNewGame('X', 5));
-    const rivals = league.clubs.filter((c) => c.id !== 'player');
+  it('a rival short of a fit five still plays the plan the screens show', () => {
+    const rivals = initLeague(createNewGame('X', 5)).clubs.filter((c) => c.id !== 'player');
     for (const c of rivals) {
       expect(rivalMatchSheet(c).tactics, c.id).toEqual(rivalStyle(c));
-      // Short of a fit nine: the strength-built sheet, its style from the club's own strength.
       const crocked = { ...c, squad: (c.squad ?? []).map((p) => ({ ...p, injuredWeeks: 3 })) };
       expect(rivalMatchSheet(crocked).tactics, `${c.id} crocked`).toEqual(rivalStyle(crocked));
     }
-    // A club near a tier line plays the style the screens show (Hard no longer scales his strength).
-    const near = { ...rivals[0]!, strength: 60, squad: [] };
-    expect(rivalMatchSheet(near).tactics).toEqual(rivalTactics(near));
   });
 });
-

@@ -1,12 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { BRAND, signText, type Brand } from '../src/brand';
+import { BRAND, type Brand } from '../src/brand';
 import { COLOR_TOKENS } from '../src/ui/tokens';
 import { CSS } from '../src/ui/dom';
 import { titleHeading } from '../src/ui/title';
 import { rotateText } from '../src/ui/orientation';
-import { brandSign, panelsFor } from '../src/art/match/stadium';
-import { kitFromColors } from '../src/art/match/kit';
-import { textWidth } from '../src/art/match/font';
 import { keyArt, placeArt, type Rgba } from '../src/art/appIcon';
 import { exportFilename, exportSave, importSave, pickSaveFile } from '../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../src/core/state';
@@ -165,24 +162,6 @@ describe('each consumer reads BRAND', () => {
     // A name with markup in it is escaped, and an unknown placeholder fails the build.
     expect(brandIndexHtml('<title>%BRAND_NAME%</title>', withBrand({ name: 'A & B <C>' }))).toBe('<title>A &amp; B &lt;C></title>');
     expect(() => brandIndexHtml('%BRAND_NOPE%')).toThrow(/BRAND_NOPE/);
-  });
-
-  it("the stadium's own sign is the brand's title text", () => {
-    const home = kitFromColors(['#f4d03f', '#1a1a2e'], 'a');
-    const away = kitFromColors(['#2e6fd8', '#ffffff'], 'b');
-    const texts = panelsFor(home, away).map((p) => p.text);
-    expect(texts).toContain('BIG COACH');
-    expect(brandSign()).toBe(BRAND.titleText);
-  });
-
-  it('a title too long for a hoarding panel falls back to the short name', () => {
-    const long = withBrand({ titleText: 'THE EXTREMELY LONG FOOTY MANAGER DELUXE EDITION', shortName: 'Footy' });
-    expect(textWidth(long.titleText)).toBeGreaterThan(108);
-    expect(brandSign(long)).toBe('FOOTY');
-    // And a short name too long for it is cut to fit rather than run off the panel.
-    const both = withBrand({ titleText: long.titleText, shortName: 'AbsolutelyEnormousShortNameThatWontFit' });
-    expect(textWidth(brandSign(both))).toBeLessThanOrEqual(108);
-    expect(signText(both, textWidth, 11)).toBe('ABS');
   });
 
   it("the newer-version save message names the brand", () => {

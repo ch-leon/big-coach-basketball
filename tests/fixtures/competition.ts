@@ -1,4 +1,4 @@
-import { AU_PACK } from '../../src/content/au';
+import { clubMatchRules } from '../../src/match/club/rules';
 import { createCompetitionInstance, competitionFixtureId, type CompetitionDefinition, type CompetitionInstance } from '../../src/data/competition';
 
 /** Metadata fixture, not an enabled competition or a claim of tuned prizes. */
@@ -7,8 +7,8 @@ export function cupDefinition(pack = 'au'): CompetitionDefinition {
     id: 'test-cup', version: 1, pack, name: 'Test Cup', format: { kind: 'knockout' },
     minEntrants: 2, maxEntrants: 4, slotCount: 28,
     stages: [{ id: 'cup', name: 'Cup', kind: 'knockout', rounds: 2 }],
-    matchRules: { ...AU_PACK.rules }, drawnKnockout: 'seeded-draw',
-    lineup: { onField: 9, benchSize: 4, minSquad: 13, maxSquad: 30 }, eligibility: { kind: 'open' },
+    matchRules: clubMatchRules(), drawnKnockout: 'seeded-draw',
+    lineup: { onField: 5, benchSize: 5, minSquad: 10, maxSquad: 12 }, eligibility: { kind: 'open' },
     venues: { rounds: 'drawn-home', final: 'neutral' },
     rewards: [
       { id: 'win', stageId: 'cup', round: 2, kind: 'cash', matchBaseMultiplier: 2 },

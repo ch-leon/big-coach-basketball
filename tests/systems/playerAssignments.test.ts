@@ -1,8 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { type GameState } from '../../src/core/state';
-import { CAMP_RULES } from '../../src/data/playerAssignments';
-import { recoverWeeklyFatigue, weeklyFatigueOf } from '../../src/systems/weeklyFatigue';
 import { migrateState } from '../../src/core/save';
 import {
   currentSkillsCamp,

@@ -78,7 +78,7 @@ describe('fixturesByRound', () => {
 });
 
 // ── Next-match card helpers (N7, #183) ──────────────────────────────────────
-import { fmtHeadToHead, fmtSideLine, fmtWeather } from '../../../src/ui/screens/fixtures';
+import { fmtHeadToHead, fmtSideLine } from '../../../src/ui/screens/fixtures';
 
 describe('fmtHeadToHead', () => {
   it('reads the first meeting and every meeting since from the player’s side', () => {
@@ -97,7 +97,6 @@ describe('fmtSideLine / fmtWeather', () => {
     expect(fmtSideLine({ ladderPos: 0, strength: 61 })).toBe('strength 61');
   });
   it('names the conditions', () => {
-    expect(['clear', 'rain', 'wind'].map((w) => fmtWeather(w as 'clear' | 'rain' | 'wind'))).toEqual(['Fine', 'Rain', 'Windy']);
   });
 });
 

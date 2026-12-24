@@ -21,10 +21,9 @@ import { bus } from '../../src/core/events';
 import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import * as board from '../../src/systems/board';
-import { __setLabs, setExperiment } from '../../src/labs/flags';
+import { __setLabs } from '../../src/labs/flags';
 import { closeModal, getRoot } from '../../src/ui/dom';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
-import { unlockDevSettings } from '../labs/unlock';
 
 describe('the build label (#350 T1)', () => {
   it('sits in the corner, and after the setup on an iPhone SE on its side, never over the panel', () => {

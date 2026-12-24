@@ -224,7 +224,7 @@ it('imports a parked camp to a different slot and resumes its frozen sheet and p
   bus.on('match:started', (e) => played.push(e));
   registerPlayerMatchSystem();
   advanceWeek();
-  expect(played[0]!.live.onProgress!([], 33, [])).toBe(true);
+  expect(played[0]!.live.onProgress!(33, [])).toBe(true);
   const file = exportSave(getState());
   const target = installImportedSave(file, 2);
   if (!target.ok) throw Error(target.message);
@@ -236,7 +236,7 @@ it('imports a parked camp to a different slot and resumes its frozen sheet and p
   expect(exportSave(target.state)).toBe(file);
   const saved = bytes.get(slotKey(2)),
     side = bytes.get(liveMatchKey(2));
-  expect(commitLineup(setTactics(getState().lineup, { attack: 'grind' }))).toBe(false);
+  expect(commitLineup(setTactics(getState().lineup, { offence: 'inside' }))).toBe(false);
   setTrainingFocus('speed');
   expect(saveIfChanged({ ...getState(), clubName: 'Detached candidate' }, true)).toBe(false);
   const available = getState().squad.find((p) => p.id !== player.id)!;

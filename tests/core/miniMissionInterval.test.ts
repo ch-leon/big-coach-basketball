@@ -201,7 +201,7 @@ describe('mini mission interval ownership', () => {
     setState({ squad: s.squad.map(p => fit.includes(p.id) ? p : { ...p, injuredWeeks: 3 }) });
     let match = kickoff();
     if (cardWeek) {
-      expect(match.live.onProgress?.([], 30, [])).toBe(true);
+      expect(match.live.onProgress?.(30, [])).toBe(true);
       reload();
       match = kickoff();
       expect(match.live.resumeAt).toBe(30);
@@ -215,7 +215,7 @@ describe('mini mission interval ownership', () => {
     const s = await benchCommitment();
     const reserve = toby();
     const parked = kickoff();
-    expect(parked.live.onProgress?.([], 50, [])).toBe(true);
+    expect(parked.live.onProgress?.(50, [])).toBe(true);
     expect(resumePlayerMatch()).toBe(true);
     const checkpoint = bytes.get(slotKey(1));
     reload();

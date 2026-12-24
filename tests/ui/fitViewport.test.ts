@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { TUTORIAL_CSS } from '../../src/ui/tutorial';
 import { CSS } from '../../src/ui/dom';
-import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 
 /** The declarations of the first rule whose selector is exactly `selector`. */
 function rule(css: string, selector: string): string {
@@ -62,18 +61,6 @@ describe('Guide keeps its foot in view (#206)', () => {
   });
   it('dialogs cap at the dynamic viewport', () => {
     expect(rule(CSS, '.nrl-modal')).toContain('max-height: 85dvh');
-  });
-});
-
-// #609: the same in the match. With Safari's toolbars up, 100vh is the height without them,
-// so the stats sheet ran under COACH and LOG and its last rows could not be reached.
-describe('the match sheets fit the viewport (#609)', () => {
-  it.each(['.nrl-mo-statsheet', '.nrl-mo-tray'])('%s caps its height to the dynamic viewport, with a vh fallback first', (sel) => {
-    const sheet = rule(OVERLAY_CSS, sel);
-    expect(sheet).toMatch(/max-height: calc\(100vh[^;]*;\s*max-height: calc\(100dvh/);
-    expect(sheet).toContain('overflow-y: auto');
-    // A drag past its end stays in the sheet.
-    expect(sheet).toContain('overscroll-behavior: contain');
   });
 });
 

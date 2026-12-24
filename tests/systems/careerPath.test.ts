@@ -61,10 +61,4 @@ describe('career path', () => {
     expect(careerPath(state)?.seriesLine).toContain('Lost 1–2');
     expect(careerPath(state)?.firstWinSeason).toBeUndefined();
   });
-
-  it('shows only league steps in Card Week', () => {
-    const { state } = career(true);
-    expect(careerPath(state)?.steps).toHaveLength(3);
-    expect(careerPath(state)?.steps.some(step => step.name === 'Champions Series')).toBe(false);
-  });
 });

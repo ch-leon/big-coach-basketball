@@ -1,9 +1,9 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { activePack } from '../../src/content';
 import { AU_PACK } from '../../src/content/au';
 import { UK_PACK } from '../../src/content/uk';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { createNewGame, getState, SAVE_VERSION } from '../../src/core/state';
+import { createNewGame, getState } from '../../src/core/state';
 import { validateInput, isPlayer } from '../../src/core/saveValidation';
 import { validateCompetitions } from '../../src/data/competition';
 import { createDivisionWorld, divisionPairings, validateRegionalCareerProfile, type RegionalCareerProfile } from '../../src/data/divisions';

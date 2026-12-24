@@ -480,14 +480,14 @@ describe('sending one', () => {
     send('bushBus');
     pick(goer.id);
     const ask = q('[data-mission-ask]')!;
-    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['outside-backs', 'halves', 'PG', 'forwards']);
+    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['outside-backs', 'guards', 'PG', 'forwards']);
     // Cancel at the ask spends nothing.
     ask.querySelector('[data-mission-cancel]')!.click();
     expect(getState().clubLoop.smarts).toBe(20);
     send('bushBus');
     pick(goer.id);
-    q('[data-mission-ask]')!.querySelector('[data-mission-ask-group="halves"]')!.click();
-    const want = previewMission(getState(), 'bushBus', goer.id, 'halves');
+    q('[data-mission-ask]')!.querySelector('[data-mission-ask-group="guards"]')!.click();
+    const want = previewMission(getState(), 'bushBus', goer.id, 'guards');
     if (!want.ok || want.preview.reward.kind !== 'recruit') throw Error('expected the bus');
     const d = confirm()!;
     const reward = d.querySelector('[data-confirm-reward]')!;
@@ -503,7 +503,7 @@ describe('sending one', () => {
     expect(d.querySelectorAll('[data-confirm-match]')).toHaveLength(want.preview.matches.length);
     d.querySelector('[data-mission-confirm]')!.click();
     expect(getState().clubLoop.smarts).toBe(4);
-    expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', ask: 'halves', smartsPaid: 16, weeksToGo: 2 });
+    expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', ask: 'guards', smartsPaid: 16, weeksToGo: 2 });
   });
 
   it('when the Electrolytes moved under the confirm, it shows the new preview and asks again, spending nothing', () => {

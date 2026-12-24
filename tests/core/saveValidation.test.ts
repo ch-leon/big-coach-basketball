@@ -2,14 +2,13 @@ import { shownStats } from '../../src/data/player';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNewGame, getState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { GRID_H, GRID_W } from '../../src/config';
-import { isCardWeek, isPlayer, isPlayerStats, isPlacedFacility, REPAIR_NOTICE, validateInput } from '../../src/core/saveValidation';
+import { isPlayer, isPlayerStats, isPlacedFacility, REPAIR_NOTICE } from '../../src/core/saveValidation';
 import { __setStorage, __unlockSaves, exportRecoverySaves, getSlotSummaries, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, setActiveSlot, writeSlot } from '../../src/core/save';
 import { initLeague } from '../../src/systems/fixtures';
 import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { resolveLineup } from '../../src/systems/lineup';
 import { setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, recoveryKey, slotKey } from '../../src/core/storageKeys';
-import { withoutClubLoop } from '../helpers/clubLoop';
 
 let bytes: Map<string, string>;
 let storage: StorageLike;
@@ -25,7 +24,7 @@ afterEach(() => { __setStorage(null); setCareerNamespace(null); vi.restoreAllMoc
 describe('focused boundary validators', () => {
   it('accepts generated players, fractional training/injuries, optional tallies and flags without changing bytes', () => {
     const s = fresh();
-    s.squad[0] = { ...s.squad[0]!, age: 16, injuredWeeks: 0.5, stats: { ...s.squad[0]!.stats, speed: 55.5 }, junior: true, departed: false, seasonStats: { season: 2, games: 1, tries: 0, tackles: 2, lineBreaks: 0, sinBins: 0 } };
+    s.squad[0] = { ...s.squad[0]!, age: 16, injuredWeeks: 0.5, stats: { ...s.squad[0]!.stats, speed: 55.5 }, junior: true, departed: false, seasonStats: { season: 2, games: 1, points: 9, rebounds: 4, assists: 2, steals: 1, blocks: 0, threes: 1 } };
     s.money = -1000000;
     const raw = JSON.stringify(s);
     const result = migrateState(s);
@@ -83,12 +82,6 @@ describe('focused boundary validators', () => {
     s.league.fixtures[0]!.homeId = 'missing';
     expect(migrateState(s).ok).toBe(false);
     expect(migrateState({ ...fresh(), facilities: [{ ...facility, defId: 'missing' }] }).ok).toBe(false);
-  });
-  it('uses the saved UK season before pack preparation, regardless of the currently selected pack', async () => {
-    const s = createNewGame('UK', 5, { pack: 'uk', home: { town: 'Here', country: 'GB' } }); initLeague(s);
-    const uk = { ...getState(), week: 25 };
-    expect(migrateState(uk)).toMatchObject({ ok: true, outcome: 'valid' });
-    expect(migrateState({ ...uk, week: 26 }).ok).toBe(false);
   });
 });
 
@@ -299,16 +292,4 @@ it.each([0, 101, -1, NaN, Infinity, '50', null])('rejects invalid individual cei
   const key = shownStats(p.position)[0]!;
   s.squad[0] = { ...p, ceilings: { ...p.ceilings, [key]: value } } as typeof p;
   expect(migrateState(s).ok).toBe(false);
-});
-
-describe('card week (#846, v36)', () => {
-  const league = async () => {
-    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
-    return prepareLeagueCareer({ clubName: 'Card FC', seed: 7, cardWeek: true });
-  };
-
-  it('accepts a card-week League career as it was made', async () => {
-    const s = await league();
-    expect(migrateState(JSON.parse(JSON.stringify(s)))).toMatchObject({ ok: true, outcome: 'valid' });
-  });
 });

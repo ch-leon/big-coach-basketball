@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generatePlayer, generatePlayerAround, generateFreeAgent, shownStats, POSITION_GROUPS, POSITIONS, overallRating, playerStars, starsForOverall, ratingText, marketWage, wageForOverall } from '../../src/data/player';
-import { teamSheetFromSquad } from '../../src/match/league/sheets';
+import { teamSheetFromSquad } from '../../src/match/club/sheets';
 import { goalChance } from '../../src/match/league/goals';
 import { drainRate } from '../../src/match/league/fatigue';
 import { knockOnChance } from '../../src/match/league/contest';

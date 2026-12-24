@@ -12,7 +12,6 @@ import { describeChoice, describeEffects } from '../../src/systems/events';
 import { EVENT_CARDS, type EventEffect } from '../../src/data/events';
 import { CLUB_PAGES, guidePageForCareer } from '../../src/ui/guide/pages';
 import { unlockReason } from '../../src/systems/unlocks';
-import { ATTACK_COACHES, attackCoachRefusal } from '../../src/systems/staff';
 
 beforeEach(() => { bus.clear(); clearTickHooks(); });
 
@@ -74,7 +73,5 @@ describe('what the coach reads', () => {
     expect(unlockReason('grandstand')).toMatch(/or 1,500 supporters$/);
     createNewGame('Gate Club', 9);
     setState({ reputation: 43 });
-    expect(attackCoachRefusal(getState(), 'razzle')).toBe('Needs 1,800 supporters. You have 1,590.');
-    expect(ATTACK_COACHES.razzle.blurb).toContain('needs 1,800 supporters');
   });
 });

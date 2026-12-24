@@ -209,17 +209,6 @@ describe('sponsorUnlocked', () => {
   });
 });
 
-describe('a Card Week career', () => {
-  it('counts nothing', async () => {
-    const loop = await career();
-    const s = cardWeekOn({ ...loop, facilities: [...loop.facilities, { id: 'quest-physio', defId: 'physioCentre', level: 1 as const, x: 0, y: 0 }] });
-    expect(countSponsorQuestOutreach(s)).toBe(s);
-    expect(settleSponsorQuestSlot(s)).toBe(s);
-    const due = { season: s.season, elapsedIntervals: s.clubLoop.lastPaidSlot.elapsedIntervals + 1 };
-    expect(payClubLoopSlot(s, due)).toBe(s);
-  });
-});
-
 describe('the league-wins quest in the League loop', () => {
   /** The slot the club's next match is in, if it is this week. */
   const thisWeek = (s: GameState) => s.competitions!.instances.filter(i => i.season === s.season)

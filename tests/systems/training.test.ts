@@ -4,7 +4,7 @@ import { validateCurrent } from '../../src/core/saveValidation';
 import { createNewGame, getState, loadState, type Player, type PlacedFacility } from '../../src/core/state';
 import { PROGRESSION } from '../../src/config';
 import { shownStats, POSITIONS } from '../../src/data/player';
-import { teamSheetFromSquad } from '../../src/match/league/sheets';
+import { teamSheetFromSquad } from '../../src/match/club/sheets';
 import type { MatchResult } from '../../src/sim/events';
 import { competitions, progress } from '../data/leagueCareerFixtures';
 import { EMPTY_MATCH } from '../helpers/result';

@@ -356,7 +356,7 @@ describe('cheapSimScore golden point', () => {
       for (let seed = 0; seed < 2000; seed++) {
         const offRng = makeRng(seed), onRng = makeRng(seed);
         const off = cheapSimScore(home, away, offRng);
-        const on = cheapSimScore(home, away, onRng, true);
+        const on = cheapSimScore(home, away, onRng);
         expect(onRng.state()).toBe(offRng.state());
         const [h, a] = raw(home, away, seed);
         if (off.homeScore !== off.awayScore) {

@@ -4,10 +4,15 @@ import { buildKit, KIT_PATTERNS, kitDesignFor, setKitDesign } from '../../src/ar
 import { KIT_CLASH_MIN, kitContrast } from '../../src/art/match/kitClash';
 import { drawCarry } from '../../src/labs/art/chibi/carry';
 import { fixtureKits } from '../../src/labs/art/chibi/fixtureKits';
-import { CARRIERS, referenceLook } from '../../src/labs/art/chibi/identity';
+import { chibiLook } from '../../src/labs/art/chibi/identity';
 import { palette } from '../../src/labs/art/chibi/ink';
 import { carryStride, STRIDE_FRAMES, TRACK_STEP } from '../../src/labs/art/chibi/stride';
 import { STUDY_STRIPS } from '../../src/labs/art/chibi/strips';
+
+const CARRIERS = [
+  { id: 'demo-792', position: 'PG' }, { id: 'demo-978', position: 'C' },
+  { id: 'demo-132', position: 'SF' }, { id: 'demo-38', position: 'PF' },
+] as const;
 
 describe('chibi strip study (#1402)', () => {
   it('uses all five club patterns and keeps the study accents out of the club design', () => {
@@ -15,7 +20,7 @@ describe('chibi strip study (#1402)', () => {
       'Harbour', 'Valley', 'Coast', 'Midnight', 'Royals', 'Goldfields', 'Snowline', 'Ranges',
     ]);
     expect(new Set(STUDY_STRIPS.map(s => s.kit.pattern))).toEqual(new Set(KIT_PATTERNS));
-    const player = referenceLook('demo-792', 'SG');
+    const player = chibiLook({ id: 'demo-792', name: 'Study', position: 'SG' });
     const club = buildKit(0x263f73, 0xe43146, 'sleeves');
     const p = palette(player, club);
     expect([p.top[1], p.top[2], p.top[3]]).toEqual([club.jerseyShade, club.jersey, club.jerseyLight]);
@@ -31,7 +36,7 @@ describe('chibi strip study (#1402)', () => {
 
   for (const player of CARRIERS) {
     it('changes the strip without changing the ' + player.position + ' or losing the ball', () => {
-      const look = referenceLook(player.id, player.position);
+      const look = chibiLook({ ...player, name: 'Study' });
       const pose = carryStride(look, 'front', 1);
       const colours = new Set<string>();
       for (const strip of STUDY_STRIPS) {
@@ -52,7 +57,7 @@ describe('chibi strip study (#1402)', () => {
   }
 
   it('puts a foot down on the same patch of grass at each end of the stride', () => {
-    const a = referenceLook('demo-978', 'C');
+    const a = chibiLook({ id: 'demo-978', name: 'Study', position: 'C' });
     const at = (frame: number) => carryStride(a, 'front', frame);
     expect(at(STRIDE_FRAMES)).toEqual(at(0));
     for (const [leg, frame] of [['near', 0], ['far', STRIDE_FRAMES / 2]] as const) {

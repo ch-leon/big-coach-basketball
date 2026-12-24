@@ -7,7 +7,6 @@ import { plantPending } from '../../src/systems/events';
 import { trainedSquad } from '../../src/systems/training';
 import { resolveLineup } from '../../src/systems/lineup';
 import { playerMatchSheet } from '../../src/systems/playerMatchSheet';
-import * as reads from '../../src/ui/matchupRead';
 import { openNextMatch } from '../../src/ui/screens/fixtures';
 import { openRivalSquad } from '../../src/ui/screens/rivalSquad';
 import { renewedAgreement } from '../../src/systems/cap';

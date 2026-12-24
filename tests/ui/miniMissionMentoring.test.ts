@@ -4,7 +4,7 @@ import { migrateState } from '../../src/core/save';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { MATCH_ACTIVE_CLASS } from '../../src/ui/updatePrompt';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import { applyTuning } from '../../src/match/league/tuning';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { getState, setState } from '../../src/core/state';
@@ -113,7 +113,7 @@ it('records the first verified match once, including report and player history a
     const result = runMatch(home,away,live);
     expect(result.missionEvidence).toMatchObject([{actorId:pupil().id,skill:'razzleDazzle',kind:'offload'}]);
     const tick = result.missionEvidence![0].tick + 1;
-    expect(live.onProgress?.([],tick,[])).toBe(true);
+    expect(live.onProgress?.(tick,[])).toBe(true);
     expect(readLiveMatch()).toMatchObject({tick,seed:live.seed,fixtureId:started.fixture.id});
     clearHeldWeek();
     expect(reload().miniMissions.lessons![0].firstUse).toBeUndefined();

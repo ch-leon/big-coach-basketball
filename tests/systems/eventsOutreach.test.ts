@@ -8,9 +8,8 @@ import { getState, setState, type GameState, type PendingEvent } from '../../src
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { EVENT_CARDS, cardById } from '../../src/data/events';
 import { EVENTS } from '../../src/config';
-import { absWeek, drawEvent, isEligible, resolveEvent } from '../../src/systems/events';
+import { absWeek, resolveEvent } from '../../src/systems/events';
 import { clubLoopOn } from '../../src/systems/clubLoop';
-import { makeRng } from '../../src/utils/rng';
 import { leagueCareer, sampleLeagueDraw } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -39,7 +38,7 @@ describe('the club loop deck', () => {
     {
       const { s, now } = await career(seed);
       expect(clubLoopOn(s)).toBe(true);
-      for (const c of EVENT_CARDS) {
+      for (const {} of EVENT_CARDS) {
       }
       const drawn = new Set<string>();
       for (let i = 0; i < 1500; i++) { const ev = sampleLeagueDraw(s, now, seed * 10_000 + i); if (ev) drawn.add(ev.cardId); }

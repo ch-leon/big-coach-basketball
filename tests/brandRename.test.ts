@@ -23,8 +23,6 @@ const INDEX_HTML = Object.values(import.meta.glob('../index.html', { query: '?ra
 const { BRAND } = await import('../src/brand');
 const { titleHeading } = await import('../src/ui/title');
 const { rotateText } = await import('../src/ui/orientation');
-const { brandSign, panelsFor } = await import('../src/art/match/stadium');
-const { kitFromColors } = await import('../src/art/match/kit');
 const { exportFilename, importSave } = await import('../src/core/save');
 const { createNewGame, SAVE_VERSION } = await import('../src/core/state');
 const { PWA_MANIFEST, brandIndexHtml } = await import('../src/brandBuild');
@@ -66,14 +64,6 @@ describe('renaming the game is one file (dry run)', () => {
 
   it('5. the rotate message', () => {
     expect(rotateText()).toBe('In Footy Manager, the game plays in landscape. Turn your phone sideways to carry on.');
-  });
-
-  it('6. the stadium sign', () => {
-    const home = kitFromColors(['#f4d03f', '#1a1a2e'], 'a');
-    const away = kitFromColors(['#2e6fd8', '#ffffff'], 'b');
-    expect(brandSign()).toBe('FOOTY MANAGER');
-    expect(panelsFor(home, away).map((p) => p.text)).toContain('FOOTY MANAGER');
-    expect(panelsFor(home, away).map((p) => p.text)).not.toContain('NRL SIM');
   });
 
   it('the newer-save message and the export file name', () => {

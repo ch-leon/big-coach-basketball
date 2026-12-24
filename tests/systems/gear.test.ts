@@ -2,7 +2,7 @@
 // The first set and Where gear comes from).
 import { describe, expect, it } from 'vitest';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, openGear, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { createNewGame, openGear, type GameState } from '../../src/core/state';
 import { GEAR, GEAR_IDS, GEAR_SOURCE_TEXT, GEAR_SOURCES, gearDef, WHITE_BOOTS_PAYS_A_SEASON } from '../../src/data/gear';
 import { grantGear } from '../../src/systems/gear';
 
@@ -11,7 +11,7 @@ describe('the first set', () => {
     expect(GEAR.map(g => [g.name, g.kind, g.source])).toEqual([
       ['The Noggin Bucket', 'headgear', 'openCupTie'],
       ['The Quiet Mouthguard', 'odd', 'breakTheLine'],
-      ['White Boots', 'boots', 'micksInvitational'],
+      ['White Boots', 'boots', 'foulOut'],
       ['The Moon Boot', 'boots', 'longInjury'],
       ["Old Bluey's Scrum Cap", 'headgear', 'leagueTitle'],
       ['Sports Store Specials', 'boots', 'sportsStoreSponsor'],
@@ -50,8 +50,8 @@ describe('grantGear', () => {
   });
 
   it('adds an item once and reports alreadyOwned the second time, with the career unchanged', () => {
-    const once = grantGear(career(), 'whiteBoots', 'micksInvitational').state;
-    const twice = grantGear(once, 'whiteBoots', 'micksInvitational');
+    const once = grantGear(career(), 'whiteBoots', 'foulOut').state;
+    const twice = grantGear(once, 'whiteBoots', 'foulOut');
     expect(twice.alreadyOwned).toBe(true);
     expect(twice.state).toBe(once);
     // Another source for an owned item hands out nothing either.

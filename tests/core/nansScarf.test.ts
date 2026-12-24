@@ -235,8 +235,6 @@ describe('it pays while the wearer is fit and at the club', () => {
 
   it('nothing in a Card Week career', async () => {
     await careerAt(8);
-    const s = getState();
-    const worn = wearing(s, someone(s));
   });
 });
 

@@ -7,17 +7,15 @@ import { __resetEntitlementService } from '../../src/commercial/entitlements';
 import { __setCommercial } from '../../src/commercial/flags';
 import { bus } from '../../src/core/events';
 import * as saves from '../../src/core/save';
-import { createNewGame, getState, loadState, setState } from '../../src/core/state';
+import { createNewGame, getState, setState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import * as portraits from '../../src/art/portrait';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
-import { commitFirstChoice, firstChoices } from '../../src/prologue/firstDay';
 import { initLeague } from '../../src/systems/fixtures';
 import { renameClub } from '../../src/systems/rename';
 import { closeModal, closeScreen } from '../../src/ui/dom';
 import { openKitDesigner } from '../../src/ui/screens/kit';
 import { stubDocument, type StubNode } from '../ui/stubDom';
-import { localClub, reopen } from '../prologue/local';
 import { stubLocalStorage, type MemStorage } from './memStorage';
 
 let storage: MemStorage;
@@ -164,37 +162,5 @@ describe.each([['Kit & colours', viaKit], ['a names file', viaNamesFile]] as con
     rename('Free Name');
     expect(getState().clubName).toBe('Free Name');
     expect(storage.map.get(FIRST_RUN_KEY)).toBe(before);
-  });
-});
-
-describe('a new player’s club, from Grand Final Week', () => {
-  it.each(['Old Mates', 'Older Mates', 'Bandits'])('called %s in an existing career’s slot, gets the offer at Play Week 1, renamed or not', async (name) => {
-    recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
-    viaKit('Older Mates'); // the existing career had both names
-    const before = storage.map.get(FIRST_RUN_KEY);
-    loadState({ ...await localClub(), clubName: name });
-    for (const rename of [() => '', viaKit, viaNamesFile]) {
-      rename('Older Mates');
-      expect(playsOn()).toBe(false);
-      rename('Old Mates');
-      expect(playsOn()).toBe(false);
-    }
-    expect(getState().week).toBe(1);
-    expect(offers).toBe(6);
-    expect(storage.map.get(FIRST_RUN_KEY)).toBe(before);
-  });
-
-  it('is not offered the game by the trial, or by the free building and signing', async () => {
-    recordFirstRun([]);
-    setCareerNamespace('nrl-sim-finals:');
-    expect(playsOn()).toBe(true);
-    setCareerNamespace(null);
-    storage.map.set(saves.slotKey(1), JSON.stringify(await localClub()));
-    reopen();
-    expect(commitFirstChoice(firstChoices(getState()).builds[0]!)).toEqual({ ok: true });
-    expect(commitFirstChoice(firstChoices(getState()).signings[0]!)).toEqual({ ok: true });
-    expect(offers).toBe(0);
-    expect(playsOn()).toBe(false);
-    expect(offers).toBe(1);
   });
 });

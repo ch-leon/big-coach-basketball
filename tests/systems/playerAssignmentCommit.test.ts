@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeAll, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { __setStorage, __unlockSaves, installImportedSave, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, setState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';

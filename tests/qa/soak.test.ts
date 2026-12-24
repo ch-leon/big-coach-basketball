@@ -499,7 +499,6 @@ describe('rival styles over a season (#249, N11)', () => {
 
 
 it('plays and reloads a full UK season and rolls into another with the UK shape (#488)', async () => {
-  const { preparePack, selectPack } = await import('../../src/content');
   try {
     const r = runSoak({ seed: 101, seasons: 2, mode: 'managed', pack: 'uk' });
     expect(r.problems).toEqual([]);

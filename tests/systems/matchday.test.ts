@@ -19,9 +19,9 @@ import { makeRng } from '../../src/utils/rng';
 import type { Fixture, Player } from '../../src/core/state';
 import type { MatchResult, RosterEntry, TeamSheet } from '../../src/sim/events';
 import type { LiveMatchData } from '../../src/core/events';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import { LINEUP_SLOTS, autoPick, placeAt, resolveLineup, swapSpots } from '../../src/systems/lineup';
-import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../../src/match/league/sheets';
+import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../../src/match/club/sheets';
 import { generateRivalSquad } from '../../src/systems/rivals';
 import { edgeSheets, spreadSheets } from '../../src/match/league/spread';
 

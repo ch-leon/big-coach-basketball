@@ -1,5 +1,5 @@
+import { clubMatchRules } from '../../src/match/club/rules';
 import { describe, expect, it } from 'vitest';
-import { AU_PACK } from '../../src/content/au';
 import { validateCompetitions, type CompetitionDefinition, type CompetitionInstance } from '../../src/data/competition';
 import { createNewGame, getState } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
@@ -10,7 +10,7 @@ const definition = (): CompetitionDefinition => ({
   id: 'open-cup', version: 1, pack: 'au', name: 'Open Cup', format: { kind: 'knockout' },
   minEntrants: 2, maxEntrants: 24, slotCount: 25,
   stages: [{ id: 'cup', name: 'Open Cup', kind: 'knockout', rounds: 5, slotIds: [...OPEN_CUP_SLOTS] }],
-  matchRules: { ...AU_PACK.rules }, lineup: { onField: 9, benchSize: 4, minSquad: 13, maxSquad: 30 },
+  matchRules: clubMatchRules(), lineup: { onField: 5, benchSize: 5, minSquad: 10, maxSquad: 12 },
   eligibility: { kind: 'open' }, venues: { rounds: 'drawn-home', final: 'neutral' }, drawnKnockout: 'seeded-draw',
   rewards: [{ id: 'title', stageId: 'cup', round: 5, kind: 'honour', title: 'Open Cup champion' }],
 });
@@ -64,7 +64,7 @@ describe('annual optional Open Cup draw', () => {
   it('records the draw snapshot so changing the catalogue cannot redraw later ties', () => {
     const source = definition(); const { instance } = drawOpenCup({ definition: source, clubIds: clubs(), seed: 9, season: 1, currentSlot: 1 });
     const before = clone(instance); const byes = openCupByes(instance);
-    source.version = 2; source.name = 'Different'; source.rewards = []; source.matchRules.tryPoints = 99;
+    source.version = 2; source.name = 'Different'; source.rewards = []; source.matchRules.quarters = 99;
     expect(instance).toEqual(before); expect(openCupByes(clone(instance))).toEqual(byes);
     expect(finishRound(clone(instance))).toEqual(finishRound(instance));
   });

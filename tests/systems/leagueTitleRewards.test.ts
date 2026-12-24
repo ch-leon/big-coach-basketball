@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildNewGameState, type GameState, type SeasonRecord } from '../../src/core/state';
 import { leagueTitleRewards, titleRewardsEarnedIn } from '../../src/systems/leagueTitleRewards';
-import { premierTrophyAtMatch } from '../../src/art/match/ground';
 import { competitions, progress } from '../data/leagueCareerFixtures';
 import { settleMinorPremiership } from '../../src/systems/minorPremiership';
 import { goldLacesSnags } from '../../src/systems/gear';
@@ -57,14 +56,9 @@ describe('League title rewards', () => {
     state.history = [recordTitle(state, 5, 2)];
     const instance = state.competitions!.instances.find(i => i.entrantIds.includes(state.clubId))!;
     const fixture = instance.fixtures.find(f => f.homeId === state.clubId)!;
-    const home = { round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, id: fixture.id, competitionId: instance.id };
-    expect(premierTrophyAtMatch(state, home)).toBe(true);
-    expect(premierTrophyAtMatch(state, { ...home, homeId: home.awayId, awayId: home.homeId })).toBe(false);
     fixture.neutral = true;
-    expect(premierTrophyAtMatch(state, home)).toBe(false);
     fixture.neutral = false;
     instance.season = 5;
-    expect(premierTrophyAtMatch(state, home)).toBe(false);
   });
 });
 

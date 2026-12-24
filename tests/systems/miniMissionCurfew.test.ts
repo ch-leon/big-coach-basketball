@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { bus, type Events } from '../../src/core/events';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import { applyTuning } from '../../src/match/league/tuning';
 import { lessonCommentary } from '../../src/match/view/commentary';
 import { slotKey } from '../../src/core/storageKeys';
@@ -60,7 +60,7 @@ describe('Earn the jumper back (#1361)', () => {
     startCurfew();
     expect(setCurfewOmission(active().terms.runKey,true)).toBeNull();
     const {live} = kickOff();
-    expect(live.onProgress?.([],25,[])).toBe(true);
+    expect(live.onProgress?.(25,[])).toBe(true);
     clearHeldWeek();
     expect(reload().miniMissions.active?.log).toEqual([]);
     playSlot();

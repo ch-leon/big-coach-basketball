@@ -10,9 +10,8 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { EVENT_CARDS, cardById } from '../../src/data/events';
 import { SPONSORS } from '../../src/data/sponsors';
 import { EVENTS } from '../../src/config';
-import { absWeek, drawEvent, isEligible, resolveEvent, tickModifiers } from '../../src/systems/events';
+import { absWeek, isEligible, resolveEvent, tickModifiers } from '../../src/systems/events';
 import { clubLoopOn } from '../../src/systems/clubLoop';
-import { makeRng } from '../../src/utils/rng';
 import { leagueCareer, sampleLeagueDraw } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
 
@@ -23,8 +22,6 @@ const SIGNED = ['billboardSponsor', 'shortsSponsor', 'foodTruck'];
 const BOOKED = ['fanDay', 'councilClinics'];
 /** The cards still offered in a club loop career. */
 const OTHERS = EVENT_CARDS.filter(c => !SIGNED.includes(c.id) && !BOOKED.includes(c.id));
-type Card = typeof EVENT_CARDS[number];
-const unmarked = (c: Card): Card => { const { signedAsSponsor: _s, ...rest } = c; return rest; };
 
 /**
  * A club loop career set up so every weekly card can turn up at week `now`: cash for

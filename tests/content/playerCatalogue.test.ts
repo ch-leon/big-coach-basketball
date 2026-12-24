@@ -68,7 +68,7 @@ describe('the versioned opening player catalogue', () => {
     expect(repeatedSprints(merv.stats.stamina)).toBeGreaterThan(repeatedSprints(overallRating(merv)));
     const bomb = (handling: number) => highBall(65, handling, 20, false);
     expect(bomb(darryl.stats.handling).spill).toBeGreaterThan(bomb(overallRating(darryl)).spill);
-    const goal = (shooting: number) => goalChance({ x: 50, y: 13 }, { x: 100, y: 34 }, kicking);
+    const goal = () => goalChance({ x: 50, y: 13 }, { x: 100, y: 34 }, kicking);
     expect(goal(kel.stats.shooting)).toBeGreaterThan(goal(overallRating(kel)));
   });
 });

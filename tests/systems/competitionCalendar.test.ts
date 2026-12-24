@@ -16,7 +16,7 @@ import { registerTrainingSystem } from '../../src/systems/training';
 import { registerEconomySystem } from '../../src/systems/economy';
 import { registerEventsSystem } from '../../src/systems/events';
 import { registerBoardSystem } from '../../src/systems/board';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import type { TeamSheet } from '../../src/sim/events';
 import { __setStorage, __unlockSaves, save, exportSave, importSave, installImportedSave, load } from '../../src/core/save';
 import { freezeSignedTerms } from '../../src/systems/cap';
@@ -332,7 +332,7 @@ describe('recovery and rollover boundaries', () => {
     activate(); systems(); save(getState()); const before = JSON.stringify(getState());
     advanceWeek(); const first = starts[0]!;
     expect(readLiveMatch()).toMatchObject({ competitionId: first.fixture.competitionId, fixtureId: first.fixture.id, slot: 1 });
-    first.live.onProgress?.([], 50, []);
+    first.live.onProgress?.(50, []);
     const exported = JSON.parse(exportSave(getState()));
     expect(exported.competitions).toEqual(JSON.parse(before).competitions);
     expect(exported.nrlLiveMatch.fixtureId).toBe(first.fixture.id);

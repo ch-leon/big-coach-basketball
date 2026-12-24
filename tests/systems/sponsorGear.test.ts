@@ -121,7 +121,7 @@ describe('the step that signs', () => {
     const saved = JSON.parse(bytes.get(slotKey(1))!) as GameState;
     expect(saved.clubLoop.sponsors.signed).toEqual(['dunksAndDuds']);
     expect(saved.clubLoop.gear.owned).toEqual(owned());
-    expect(validateInput(JSON.parse(JSON.stringify(getState())), getState().version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(getState())))).toBeNull();
     expect(reload().clubLoop.gear.owned).toEqual(saved.clubLoop.gear.owned);
     expect(seen.map(n => n.text)).toEqual(['Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.', SPECIALS]);
     // A second confirm of the same preview is refused and hands over nothing more.

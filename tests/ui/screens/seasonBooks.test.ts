@@ -43,8 +43,8 @@ describe("a season's books (N14)", () => {
   it('formats the net and closing balance, and the heading', () => {
     expect(fmtNetClosing({ net: 40_000, closing: 210_000 })).toBe('Net +$40,000 · closed on $210,000');
     expect(fmtNetClosing({ net: -50_000, closing: -1_500 })).toBe('Net −$50,000 · closed on -$1,500');
-    expect(fmtBooksHeading({ season: 2, ladderPosition: 4, premiership: false, wins: 12, losses: 10, draws: 2, pointsFor: 480, pointsAgainst: 400, topScorer: { name: 'X', tries: 9 } }))
-      .toBe('Season 2 — finished 4th · W12 L10 D2 · PF 480 PA 400');
+    expect(fmtBooksHeading({ season: 2, ladderPosition: 4, premiership: false, wins: 12, losses: 10, draws: 0, pointsFor: 480, pointsAgainst: 400, topScorer: { name: 'X', points: 90 } }))
+      .toBe('Season 2 — finished 4th · W12 L10 · PF 480 PA 400');
     expect(fmtBooksHeading({ season: 1, ladderPosition: 3, premiership: false })).toBe('Season 1 — finished 3rd');
   });
 });

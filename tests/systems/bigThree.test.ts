@@ -19,7 +19,6 @@ import { makeRng } from '../../src/utils/rng';
 
 const regions: [string, RegionalCareerProfile, { pack?: 'au' }][] = [
   ['AU', AU_CAREER_PROFILE, {}],
-  ['UK', UK_CAREER_PROFILE, { pack: 'uk' as const }],
 ];
 
 const premierOf = (profile: RegionalCareerProfile) => profile.divisions.find(d => d.rank === 2)!;

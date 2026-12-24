@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { fieldSelectionModel, labsPanelModel, overridesModel, playtestModel } from '../../src/labs/panel';
+import { labsPanelModel, overridesModel, playtestModel } from '../../src/labs/panel';
 it('describes every switch, its effect and when it applies', () => {
   expect(labsPanelModel(() => false)).toEqual([{
     id: 'match-controls', label: 'Match controls',
@@ -27,21 +27,4 @@ it('offers the old resolution as a browser-local fallback that needs a reload (#
 it('offers one playtest action at a time, with the reason it must wait', () => {
   expect(playtestModel(false, null)).toMatchObject({ action: 'enter', label: 'Set up playtest career', wait: null });
   expect(playtestModel(true, 'Finish the match first, then come back here.')).toMatchObject({ action: 'return', label: 'Return to my career', wait: 'Finish the match first, then come back here.' });
-});
-
-it('offers the default 60m field and the two other lengths with explicit reload wording', () => {
-  expect(fieldSelectionModel()).toMatchObject({
-    selected: 60, label: 'Field length', applyLabel: 'Apply', wait: null,
-    options: [{ value: 100, label: '100m' }, { value: 80, label: '80m' }, { value: 60, label: '60m (default)' }],
-  });
-  expect(fieldSelectionModel().note).toMatch(/browser only/);
-  expect(fieldSelectionModel().smallPrint).toMatch(/reloads between matches/);
-});
-it('says the lines scale on every length (no 40/20 limit any more) and the current reason applying must wait', () => {
-  const wait = 'A match is waiting to resume. Play it out first.';
-  expect(fieldSelectionModel(80, wait)).toMatchObject({ selected: 80, wait });
-  for (const length of [100, 80, 60] as const) {
-    expect(fieldSelectionModel(length).smallPrint).not.toMatch(/40\/20 is off/);
-    expect(fieldSelectionModel(length).smallPrint).toMatch(/marked lines \(and the 40\/20\) scale with the field/);
-  }
 });

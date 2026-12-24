@@ -18,8 +18,7 @@ import { rivalSheet } from '../../src/systems/rivalRound';
 import { gateReceipts, homeGate } from '../../src/systems/economy';
 import { applyInjuries } from '../../src/systems/training';
 import { clampMorale } from '../../src/systems/morale';
-import { asOldSave } from '../../src/qa/soak';
-import { __setStorage, load, migrateState, save, setActiveSlot, type StorageLike } from '../../src/core/save';
+import { __setStorage, load, save, setActiveSlot, type StorageLike } from '../../src/core/save';
 
 beforeEach(() => {
   bus.clear();
@@ -344,12 +343,6 @@ describe('saves', () => {
 
   afterEach(() => {
     __setStorage(null);
-  });
-
-  it('a v20 save requires a new career without filling bans or flags', () => {
-    const raw = asOldSave(fresh(), 20); const before = JSON.stringify(raw);
-    expect(migrateState(raw)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(JSON.stringify(raw)).toBe(before);
   });
 
   it('keeps a pending trip and a banned player through a save round-trip', () => {

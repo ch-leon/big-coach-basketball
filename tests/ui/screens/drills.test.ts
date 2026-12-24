@@ -16,7 +16,7 @@ import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/
 import { DRILL_DURATION_MS } from '../../../src/ui/screens/drillScenes';
 import { openDrillsScreen } from '../../../src/ui/screens/drills';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
-import { openTrainingScreen, TRAINING_NO_DRILLS } from '../../../src/ui/screens/training';
+import { openTrainingScreen } from '../../../src/ui/screens/training';
 import { focusLine, pointsWaiting, waitingLine } from '../../../src/ui/trainingFocus';
 import { setSpendPointsMyself } from '../../../src/systems/training';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';

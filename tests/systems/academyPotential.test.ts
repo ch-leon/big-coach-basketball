@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe('Academy arrival potential (#545)', () => {
-  it.each(['au'])('raises average ceilings monotonically at Academy 0/1/2/3 in %s', async pack => {
+  it.each(['au'])('raises average ceilings monotonically at Academy 0/1/2/3 in %s', async () => {
 
     const means = levels.map(level => {
       const players = Array.from({ length: 200 }, (_, i) => generateProspects(makeRng(i + 1), level)).flat();
@@ -39,7 +39,7 @@ describe('Academy arrival potential (#545)', () => {
     for (let level = 1; level <= 3; level++) expect(means[level]).toBeGreaterThan(means[level - 1]!);
   });
 
-  it.each(['au'])('is deterministic per seed, Academy level and %s pack without extra draws', async pack => {
+  it.each(['au'])('is deterministic per seed, Academy level and %s pack without extra draws', async () => {
 
     for (const level of levels) {
       const rng = makeRng(545);

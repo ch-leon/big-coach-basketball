@@ -3,7 +3,7 @@ import { vi, afterEach } from 'vitest';
 import { coachDocument } from './coachDom';
 import type { StubNode } from './stubDom';
 import { closeModal } from '../../src/ui/dom';
-import { fatigueCrossingLines, initWeekSummary, openWeekSummary } from '../../src/ui/weekSummary';
+import { initWeekSummary, openWeekSummary } from '../../src/ui/weekSummary';
 import { coachSays } from '../../src/ui/coachSays';
 import { summaryRemark, SUMMARY_REMARKS } from '../../src/ui/coachVoice';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -12,7 +12,6 @@ import {
   type WeekSnapshot, type WeekStart,
 } from '../../src/ui/weekSummary';
 import { createNewGame, getState, setState, FINANCE_LINES, type FinanceLine, type PlayerStats } from '../../src/core/state';
-import { applyMatchWeeklyFatigue, recoverWeeklyFatigue } from '../../src/systems/weeklyFatigue';
 import { initLeague } from '../../src/systems/fixtures';
 import { awardXp } from '../../src/systems/training';
 import { bus } from '../../src/core/events';

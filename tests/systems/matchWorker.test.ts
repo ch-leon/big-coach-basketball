@@ -11,8 +11,8 @@ import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerT
 import { advanceUntil } from '../../src/core/advance';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerAllSystems } from '../../src/qa/soak';
-import { runMatch } from '../../src/match/league/match';
-import { teamSheetFromRival } from '../../src/match/league/sheets';
+import { runMatch } from '../../src/match/club/match';
+import { teamSheetFromRival } from '../../src/match/club/sheets';
 import { MatchFallbackError, matchSimulationPending, playMatchesInWorker, type MatchJob, type MatchLane } from '../../src/systems/matchJobs';
 
 type Mode = 'play' | 'error' | 'first-silent';
@@ -227,7 +227,7 @@ describe('worker fallback failures (W1)', () => {
     };
     const original = new Error(`local ${lane} failure`);
     const realRunMatch = runMatch;
-    const play = vi.spyOn(await import('../../src/match/league/match'), 'runMatch')
+    const play = vi.spyOn(await import('../../src/match/club/match'), 'runMatch')
       .mockImplementationOnce(() => { throw original; })
       .mockImplementation((home, away, opts) => realRunMatch(home, away, opts));
     const first = playMatchesInWorker(jobsFor(41), 1_000, lane);
@@ -269,7 +269,7 @@ describe('worker fallback failures (W1)', () => {
     const result52 = runMatch(job52.home, job52.away, job52.opts);
     const realRunMatch = runMatch;
     const original = new Error(`local ${failure} failure`);
-    vi.spyOn(await import('../../src/match/league/match'), 'runMatch')
+    vi.spyOn(await import('../../src/match/club/match'), 'runMatch')
       .mockImplementationOnce(() => { throw original; })
       .mockImplementation((home, away, opts) => realRunMatch(home, away, opts));
     g.window = {};

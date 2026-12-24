@@ -114,8 +114,8 @@ describe('the parts on the page', () => {
     expect(card.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Fit 92%, captain');
     card.click();
     expect(open).toHaveBeenCalledOnce();
-    const both = node(playerCard({ portrait: '', name: 'Kai', stars: 2.5, position: 'HB', fitness: { tone: 'alert', word: 'Injured' }, captain: true, kicker: true }));
-    expect(byClass(both, 'nrl-pcard-tag')[0]!.textContent).toBe('C K');
+    const both = node(playerCard({ portrait: '', name: 'Kai', stars: 2.5, position: 'PG', fitness: { tone: 'alert', word: 'Injured' }, captain: true }));
+    expect(byClass(both, 'nrl-pcard-tag')[0]!.textContent).toBe('C');
     expect(byClass(both, 'nrl-pcard-face')[0]!.children).toHaveLength(0);
     const none = node(playerCard({ portrait: '', name: 'Lui', stars: 3, position: 'PR', fitness: { tone: 'neg', word: 'Fit 70%' } }));
     expect(byClass(none, 'nrl-pcard-tag')).toHaveLength(0);

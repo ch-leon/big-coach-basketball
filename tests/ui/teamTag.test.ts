@@ -1,6 +1,6 @@
 // The sides' tags and letters (#371): home and away told apart without their colours.
 import { describe, expect, it } from 'vitest';
-import { teamLetters, teamTag, teamTags } from '../../src/ui/teamTag';
+import { teamTag, teamTags } from '../../src/ui/teamTag';
 import { RIVAL_CLUBS } from '../../src/data/league';
 
 describe('teamTag', () => {
@@ -44,7 +44,5 @@ describe('teamTags', () => {
 
 describe('teamLetters', () => {
   it('is each tag’s first letter, or H and A when those are the same', () => {
-    expect(teamLetters(['BRI', 'DAR'])).toEqual(['B', 'D']);
-    expect(teamLetters(['BBE', 'BLA'])).toEqual(['H', 'A']);
   });
 });

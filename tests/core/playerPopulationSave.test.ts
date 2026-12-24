@@ -62,26 +62,7 @@ describe('v30 population save boundary', () => {
   });
 });
 
-import savedV28 from '../fixtures/saves/v28-finance-opening.json';
-import savedV29 from '../fixtures/saves/v29-finance-settled.json';
-import { reconcileMatchIncome } from '../../src/systems/matchIncome';
 import { archiveRetirees, closeClubSpell, openClubSpell } from '../../src/systems/playerCareer';
-
-it.each([savedV28, savedV29])('preserves recorded finance fixtures, receipts and booked flags on migration ($version)', raw => {
-  const before = JSON.stringify(raw);
-  const migrated = migrateState(raw);
-  expect(migrated.ok).toBe(true);
-  if (!migrated.ok) return;
-  expect(migrated.state.money).toBe(raw.money);
-  expect(migrated.state.capAccount).toEqual(raw.capAccount);
-  expect(migrated.state.finance).toEqual(raw.finance);
-  expect(migrated.state.rngSeed).toBe(raw.rngSeed);
-  expect(migrated.state.squad.map(p => p.deal)).toEqual(raw.squad.map(p => p.deal));
-  const existingIncome = 'matchIncome' in raw ? raw.matchIncome : [];
-  expect(migrated.state.matchIncome).toEqual(existingIncome);
-  expect(reconcileMatchIncome(migrated.state).money).toBe(migrated.state.money);
-  expect(JSON.stringify(raw)).toBe(before);
-});
 
 it('rejects a second player-club roster instead of treating it as another canonical owner', () => {
   const s = careerFixture();

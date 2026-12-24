@@ -10,7 +10,7 @@ import { isLiveMatchRecord, readLiveMatch } from '../../src/systems/liveMatchRec
 import { awardXp } from '../../src/systems/training';
 import { LIVE } from '../../src/match/league/live/knobs';
 import { applyTuning } from '../../src/match/league/tuning';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import { lessonFixture, firstLessonUses, validLessonPlay, withLessonUses } from '../../src/systems/miniMissions/evidence';
 import { traitLevel, withTrait } from '../../src/data/traits';
 import { chooseEvent, eventChoiceProblem } from '../../src/systems/events';

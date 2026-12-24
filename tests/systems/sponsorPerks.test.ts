@@ -62,7 +62,6 @@ const withBoard = (s: GameState, level: 0 | 1 | 2 | 3): GameState =>
   ({ ...s, facilities: [...s.facilities.filter(f => f.defId !== 'sponsorBoard'), ...(level ? [board(level)] : [])] });
 const fitThree = (): string[] => drillCandidates(drillClub(getState()), 'chaseTheUte').filter(c => c.block === null).slice(0, 3).map(c => c.player.id);
 const ute = drillDef('chaseTheUte')!;
-const iceBaths = drillDef('iceBaths')!;
 
 afterEach(() => {
   clearHeldWeek();
@@ -250,12 +249,6 @@ describe('careers the perks leave alone', () => {
     const preview = previewDrill(drillClub(s), 'chaseTheUte', fitThree());
     expect(preview.ok && preview.preview.cost.electrolytes).toBe(8);
     expect(preview.ok && 'usualCost' in preview.preview).toBe(false);
-  });
-
-  it('a Card Week career has no perk, whatever its save says is signed', () => {
-    setup({ signed: [...SPONSOR_IDS], boardLevel: 3 });
-    const loop = getState();
-    expect(drillCost(ute, drillClub(loop)).electrolytes).toBe(6);
   });
 
   it('Dunks & Duds Sports\' perk does nothing yet: gear asks sponsorSigned', () => {

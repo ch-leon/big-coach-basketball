@@ -18,7 +18,7 @@ export const eventId = 'veteranMentor-s1w1';
 export function finisherSquad(s: GameState): Player[] {
   const [mentor,...rest] = s.squad;
   const starts = (p: Player) => Number(s.lineup.starters.includes(p.id));
-  const pupils = rest.filter(p => TRAITS.finisher.fit!.includes(p.position)).sort((a,b) => starts(b)-starts(a)).slice(0,2);
+  const pupils = rest.filter(p => TRAITS.marksman.fit!.includes(p.position)).sort((a,b) => starts(b)-starts(a)).slice(0,2);
   expect(pupils).toHaveLength(2);
   return [
     {...mentor,age:31,traits:withTrait([], 'marksman',2)},

@@ -9,7 +9,6 @@ import { LINEUP_SLOTS } from '../../src/systems/lineup';
 const profile = AU_CAREER_PROFILE;
 const big = bigThreeForProfile(profile.id)!;
 const settings = ['easy', 'normal', 'hard'] as const;
-const starts = ['local', 'academy'] as const;
 
 function cover(people: readonly { position: string }[], slots: readonly string[]): boolean {
   return slots.every(position => people.filter(player => player.position === position).length
@@ -18,28 +17,26 @@ function cover(people: readonly { position: string }[], slots: readonly string[]
 
 describe('opening catalogue supply', () => {
   it('makes identical deals for identical inputs', () => {
-    expect(dealOpeningPlayers(12, 'normal', 'local')).toEqual(dealOpeningPlayers(12, 'normal', 'local'));
+    expect(dealOpeningPlayers(12, 'normal')).toEqual(dealOpeningPlayers(12, 'normal'));
   });
 
   it('can fill over 1,000 budgeted openings with rival regulars and room to vary', () => {
     const starters = new Set<string>();
     const strengths = new Map<string, Set<string>>();
     const flexibleSlots = new Map<string, Set<string>>();
-    for (const start of starts) for (const difficulty of settings) for (let seed = 1; seed <= 168; seed++) {
-      const opening = dealOpeningPlayers(seed, difficulty, start);
+    for (const difficulty of settings) for (let seed = 1; seed <= 336; seed++) {
+      const opening = dealOpeningPlayers(seed, difficulty);
       const everyone = [...opening.squad, ...opening.freeAgents, ...Object.values(opening.rivals).flat()];
-      expect(new Set(everyone.map(player => player.profile.id)).size, `${start} ${difficulty} ${seed}`).toBe(everyone.length);
-      expect(opening.squad).toHaveLength(start === 'local' ? 10 : 17);
+      expect(new Set(everyone.map(player => player.profile.id)).size, `${difficulty} ${seed}`).toBe(everyone.length);
+      expect(opening.squad).toHaveLength(profile.startingSquad.size);
       expect(cover(opening.squad.map(p => p.profile), LINEUP_SLOTS)).toBe(true);
       expect(opening.freeAgents).toHaveLength(12);
       expect(opening.freeAgents.every(p => overallRating(p.profile) < 82)).toBe(true);
-      if (start === 'local') {
-        expect(opening.squad.some(p => p.profile.id === CAPTAIN_ID)).toBe(true);
-        starters.add(opening.squad.find(p => p.profile.cohort === 'standout')!.profile.id);
-      }
+      expect(opening.squad.some(p => p.profile.id === CAPTAIN_ID)).toBe(true);
+      starters.add(opening.squad.find(p => p.profile.cohort === 'standout')!.profile.id);
       for (const [index, person] of opening.squad.entries()) {
         if (person.profile.id === CAPTAIN_ID) continue;
-        const key = `${start}/${difficulty}/${index}`;
+        const key = `${difficulty}/${index}`;
         const seen = flexibleSlots.get(key) ?? new Set<string>();
         seen.add(person.profile.id);
         flexibleSlots.set(key, seen);

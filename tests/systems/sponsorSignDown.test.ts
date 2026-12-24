@@ -17,7 +17,7 @@ import { type SponsorId } from '../../src/data/sponsors';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { captureSignDownPreview, captureSitDownPreview, confirmSignDown, confirmSitDown } from '../../src/systems/sponsorCommit';
 import {
-  addSponsorSteps, dropSponsor, payingSponsors, previewSignDown, sponsorDrillPrices, sponsorOptions, sponsorOutreachSupporters, sponsorPerkOn,
+  addSponsorSteps, payingSponsors, previewSignDown, sponsorDrillPrices, sponsorOptions, sponsorOutreachSupporters, sponsorPerkOn,
   sponsorReadyForLunch, sponsorSignDownText, sponsorSigned, sponsorSteps, sponsorUnlocked, sponsorWeekly, type SignDownPreview,
 } from '../../src/systems/sponsors';
 

@@ -157,7 +157,7 @@ describe('Open the New Roundabout, end to end', () => {
     expect(lines[0]).toBe(missionReturnText(receipt));
     expect(saved().clubLoop).toEqual(getState().clubLoop);
     expect(saved().money).toBe(getState().money);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
 
     // He plays the next match, and nothing more is paid.
     expect(onSheet(nextMatch())).toContain(goer.id);
@@ -225,7 +225,7 @@ describe('a two-week trip', () => {
     expect(missions().out).toMatchObject({ playerId: goer.id, leftAt: 5, weeksToGo: 1 });
     expect(awayPlayerIds(getState()).has(goer.id)).toBe(true);
     expect(saved().clubLoop.missions.out).toEqual(missions().out);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     expect(fees).toEqual([]);
     const w7 = playWeek();
     if (w7) expect(onSheet(w7)).not.toContain(goer.id);
@@ -236,7 +236,7 @@ describe('a two-week trip', () => {
     expect(missions()).toMatchObject({ out: null, log: [{ playerId: goer.id, leftAt: 5, backAt: 7, calledHome: false, reward: { kind: 'cash', amount: 3000 } }] });
     expect(fees).toHaveLength(1);
     expect(lines).toHaveLength(1);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     off();
   });
 });
@@ -403,7 +403,7 @@ describe('call home', () => {
       leftAt: 5, backAt: 6, calledHome: true, reward: null };
     expect(missions()).toMatchObject({ out: null, log: [receipt] });
     expect(saved().clubLoop.missions).toEqual(missions());
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     expect(getState().clubLoop.smarts).toBe(smarts);
     expect(awayPlayerIds(getState()).has(goer.id)).toBe(false);
     expect(lines).toEqual([missionCalledHomeText(receipt)]);

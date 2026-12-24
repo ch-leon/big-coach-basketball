@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { createNewGame, getState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(null); __setStorage(null); vi.restoreAllMocks(); });
 
-function setup(pack: 'au' = 'au'): GameState {
+function setup(): GameState {
   createNewGame('Regional prototype', 573);
   initLeague(getState()); // Replacing only fresh/unplayed legacy setup is allowed.
   return setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573);
@@ -43,8 +43,8 @@ function fixtureHooks(playerWins = true): void {
 }
 
 describe('isolated fresh regional setup', () => {
-  it.each(['au'] as const)('installs the %s calendar, legal trials, Local lineup and canonical world', pack => {
-    const s = setup(pack);
+  it('installs the calendar, legal trials, Local lineup and canonical world', () => {
+    const s = setup();
     expect(s.version).toBe(SAVE_VERSION); expect(s.preseason).toBe(0);
     expect(s.competitions!.calendar).toMatchObject({ mode: 'structural', status: 'active', season: 1, elapsedIntervals: 0 });
     expect(s.competitions!.calendar!.slots).toHaveLength(25);
@@ -176,7 +176,7 @@ describe('existing-hook league and finals staging', () => {
 });
 
 describe('saved world boundaries and supported migration', () => {
-  it.each(['au'] as const)('keeps %s v26 legacy data unchanged and retains original bytes', pack => {
+  it.each(['au'] as const)('keeps %s v26 legacy data unchanged and retains original bytes', () => {
     createNewGame('Existing', 26); initLeague(getState());
     const old = { ...getState(), version: 26 }; const original = JSON.stringify(old);
     bytes.set(DEV_TEST_PREFIX + slotKey(1), original); bytes.set(slotKey(1), 'normal career');

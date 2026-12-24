@@ -41,7 +41,7 @@ function award(name: string, teamId: string) {
     ...EMPTY_MATCH,
   };
   const report = buildMatchReport(result, fixture, { [state.clubId]: state.clubName, [rival.id]: rival.name },
-    { name, teamId, tries: 1, tackles: 3, lineBreaks: 1, score: 10 });
+    { name, teamId, points: 12, rebounds: 3, assists: 1, score: 10 });
   return node(showFullTime(report, result, fixture));
 }
 

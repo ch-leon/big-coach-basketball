@@ -6,7 +6,7 @@ import { EXPANSION_COPY, expansionIntroLines } from '../../src/ui/expansionCopy'
 import { generateObjectives } from '../../src/systems/board';
 import { AU_PACK } from '../../src/content/au';
 import { RIVAL_CLUBS } from '../../src/data/league';
-import { generatedBench, generatedRoster } from '../../src/match/league/sheets';
+import { teamSheetFromRival } from '../../src/match/club/sheets';
 
 // #398: the name pools are invented, and the pack says nothing it may not. No
 // pool surname is a current NRL or NRLW player's (so no generated name can be a
@@ -182,7 +182,7 @@ describe('the name pools (#398)', () => {
 
   it("so no generated name in a new career is a current player's full name", () => {
     const real = new Set(CURRENT_SURNAMES.map(fold));
-    const names = RIVAL_CLUBS.flatMap((c) => { const r = generatedRoster(c.id); return [...r, ...generatedBench(c.id, r)]; }).map((e) => e.name);
+    const names = RIVAL_CLUBS.flatMap((c) => { const sheet = teamSheetFromRival(c); return [...sheet.roster!, ...sheet.bench!]; }).map((e) => e.name);
     expect(names.length).toBeGreaterThan(100);
     expect(names.filter((n) => real.has(fold(n.split(' ').slice(1).join(' '))))).toEqual([]);
   });
@@ -221,26 +221,4 @@ it('the fictional guide surname passes the same real-name and near-miss guard', 
   expect(realProblem(COACH_NAME.split(' ').slice(1).join(' '))).toBeNull();
 });
 
-import { UK_PACK } from '../../src/content/uk';
 
-// Super League / Championship identities, past as well as current. Towns may be
-// real but no club takes their name, nickname or city/kit identity.
-const UK_CLUB_MARKS = ['Wigan Warriors', 'St Helens', 'Leeds Rhinos', 'Warrington Wolves', 'Hull FC', 'Hull KR', 'Hull Kingston Rovers', 'Castleford Tigers', 'Wakefield Trinity', 'Bradford Bulls', 'Salford Red Devils', 'Huddersfield Giants', 'Leigh Leopards', 'London Broncos', 'Catalans Dragons', 'Toulouse Olympique', 'Featherstone Rovers', 'Halifax Panthers', 'Batley Bulldogs', 'Dewsbury Rams', 'Barrow Raiders', 'Whitehaven', 'Workington Town', 'Widnes Vikings', 'Swinton Lions', 'Oldham Roughyeds', 'Rochdale Hornets', 'Sheffield Eagles', 'Doncaster', 'Hunslet', 'York Knights', 'Rhinos', 'Trinity', 'Bulls', 'Red Devils', 'Giants', 'Leopards', 'Olympique', 'Rovers', 'Rams', 'Vikings', 'Lions', 'Roughyeds', 'Hornets'];
-const UK_PLAYER_SURNAMES = ['Welsby', 'Makinson', 'Percival', 'Walmsley', 'Roby', 'Lomax', 'Farrell', 'O’Loughlin', 'O\'Loughlin', 'Charnley', 'Hampshire', 'Handley', 'Oledzki', 'Ikahihifo', 'Lafai', 'Yates', 'Sutcliffe', 'McShane', 'Watkins', 'Sneyd', 'Briers', 'Myler', 'Sinfield', 'Burrow', 'McGuire', 'Hanley', 'Schofield', 'Offiah', 'Sculthorpe', 'Long', 'Cunningham', 'Newlove', 'Wellens', 'Morley', 'Peacock', 'Burgess', 'Brough', 'McGillvary', 'Hall', 'Lunt', 'Leeming', 'Minchella', 'Parcell', 'Lewis', 'Williams', 'French', 'Field', 'Marshall', 'Wardle', 'Ashton', 'Thewlis', 'Dufty', 'Drinkwater', 'Hedges', 'Hodgson', 'Briscoe', 'Hardaker', 'Tomkins'];
-
-describe('UK invented content (#488)', () => {
-  it('passes the existing real-player and near-miss guards and the UK surname list', () => {
-    const real = new Set(UK_PLAYER_SURNAMES.flatMap(parts));
-    expect(UK_PACK.names.last.flatMap(s => {
-      const why = realProblem(s);
-      return why || [...real].some(r => fold(s) === r || (r.length >= 5 && (fold(s).includes(r) || r.includes(fold(s)) || distance(fold(s), r) <= 1))) ? [s] : [];
-    })).toEqual([]);
-  });
-  it('uses no blocked AU or UK club marks anywhere in the pack', () => {
-    for (const mark of [...BLOCKED_WORDS, ...UK_CLUB_MARKS]) {
-      const re = new RegExp(`\\b${mark.replace(/ /g, '\\s+')}\\b`, 'i');
-      expect(strings(UK_PACK).filter(t => re.test(t)), mark).toEqual([]);
-    }
-  });
-
-});

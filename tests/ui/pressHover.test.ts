@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CSS, MOTION_CSS, HOVER_FILL } from '../../src/ui/dom';
-import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 import { TITLE_CSS } from '../../src/ui/title';
 
 const UI = join(__dirname, '../../src/ui');
@@ -106,9 +105,6 @@ describe('a press under the finger (#604)', () => {
     expect(CSS).toContain('.nrl-btn.nrl-btn-armed:active:not(:disabled) {\n  background: rgba(255, 138, 61, 0.16); color: var(--nrl-neg)');
     expect(CSS).toContain('.nrl-seg > .nrl-btn[aria-pressed="true"]:active:not(:disabled)');
     expect(CSS).toContain('.nrl-dock-tabs > .nrl-btn[aria-current="page"]:active:not(:disabled)');
-    expect(OVERLAY_CSS).toContain('.nrl-btn.nrl-mo-tray-call[data-called]:active {');
-    // SuperCOOKED 40: one speed button, filled, keeps its fill pressed.
-    expect(OVERLAY_CSS).toContain('.nrl-mo-controls .nrl-btn.nrl-mo-speed:active:not(:disabled) {');
     // Selected comes after the plain press in the sheet and outweighs it.
     expect(CSS.indexOf('.nrl-seg > .nrl-btn[aria-pressed="true"]:active')).toBeGreaterThan(CSS.indexOf('.nrl-btn:active:not(:disabled) {'));
   });
@@ -133,10 +129,9 @@ describe('a press under the finger (#604)', () => {
     expect(CSS).toContain('.nrl-board-goal-row):active:not(:disabled, [aria-disabled="true"]) { background: var(--nrl-raised-hover); }');
   });
 
-  it('a segmented pill and the speed circle change with their label, in one frame', () => {
+  it('a segmented pill changes with its label, in one frame', () => {
     expect(rule(CSS, '.nrl-seg > .nrl-btn')).toContain('transition-property: none;');
     expect(rule(CSS, '.nrl-seg > .nrl-btn:active:not(:disabled)')).toContain('transition-property: transform;');
-    expect(rule(OVERLAY_CSS, '.nrl-mo-controls .nrl-btn')).toContain('transition-property: none;');
   });
 
   it('no separate reduced-motion rule: --nrl-press is 1 there, so a press keeps its fill and loses its scale', () => {

@@ -5,12 +5,11 @@ import {
   PLAYER_PRIMARY_COLORS, PLAYER_SECONDARY_COLORS, DEFAULT_PLAYER_COLORS,
 } from '../../src/config';
 import { createNewGame, getState, setState } from '../../src/core/state';
-import { bestNineMean } from '../../src/qa/soak';
+import { bestFiveMean } from '../../src/qa/soak';
 import { weeklyWages } from '../../src/systems/economy';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { FINANCE_STARTING_CASH } from '../../src/data/financeRules';
-import { rivalEdge } from '../../src/match/league/spread';
-import { injuryChance } from '../../src/match/league/weather';
+import { rivalEdge } from '../../src/match/club/sheets';
 
 describe('difficulty multipliers', () => {
   it('normal is the identity', () => {
@@ -20,7 +19,7 @@ describe('difficulty multipliers', () => {
   it('startRating moves the starting squad: Easy starts stronger than Normal, Hard weaker (#140)', () => {
     const nine = (d: 'easy' | 'normal' | 'hard'): number => {
       let total = 0;
-      for (let seed = 1; seed <= 30; seed++) total += bestNineMean(createNewGame('T', seed, { difficulty: d }).squad);
+      for (let seed = 1; seed <= 30; seed++) total += bestFiveMean(createNewGame('T', seed, { difficulty: d }).squad);
       return total / 30;
     };
     const easy = nine('easy');
@@ -73,14 +72,6 @@ describe('difficulty multipliers', () => {
     expect(DIFFICULTY.hard.prize).toBeGreaterThan(DIFFICULTY.normal.prize);
   });
 
-  it('injury chance scales with the injury rate', () => {
-    const count = (rate: number): number => injuryChance({ injuryRisk: 100 }, rate);
-    const easy = count(DIFFICULTY.easy.injuryRate);
-    const normal = count(DIFFICULTY.normal.injuryRate);
-    const hard = count(DIFFICULTY.hard.injuryRate);
-    expect(easy).toBeLessThan(normal);
-    expect(normal).toBeLessThan(hard);
-  });
 });
 
 describe('club colours', () => {

@@ -31,7 +31,7 @@ const testCapReward = {
 } as const;
 
 function paidWeek(round: 1 | 5, liveRivals = false) {
-  setup('au', true, firstTieSeed());
+  setup(true, firstTieSeed());
   fixtureHooks(true);
   advanceWeeks(round === 1 ? 6 : 18);
   clearTickHooks();

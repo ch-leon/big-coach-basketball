@@ -27,7 +27,7 @@ export function installCupTestHooks() {
   afterEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(null); __setStorage(null); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 }
 
-export function setup(pack: 'au' = 'au', enterOpenCup?: boolean, seed = 575): GameState {
+export function setup(enterOpenCup?: boolean, seed = 575): GameState {
   createNewGame('Cup career', seed);
   return setupStructuralDivisionCareer(AU_CAREER_PROFILE, seed, undefined,
     enterOpenCup === undefined ? {} : { enterOpenCup });

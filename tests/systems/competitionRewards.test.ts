@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { activePack } from '../../src/content';
 import { buildNewGameState, emptyFinance, type GameState } from '../../src/core/state';
 import type { CompetitionInstance, ExecutableCompetitionRewardPolicy } from '../../src/data/competition';
@@ -217,24 +217,6 @@ describe('Open Cup reward settlement', () => {
     expect(competitionRewardsProblem(settled.competitionRewards, settled)).toBeNull();
     const reloaded = JSON.parse(JSON.stringify(settled)) as GameState;
     expect(reconcileCompetitionRewards(reloaded)).toBe(reloaded);
-  });
-
-  it('uses the UK rival wallet and initializes reputation only on an award', () => {
-    const { state, clubs } = career('uk');
-    const winner = clubs[0]!;
-    const promised = frozen(state);
-    const accepted = accept(promised, winner.id);
-    const settled = reconcileCompetitionRewards(accepted);
-    expect(settled.league.clubs[0]).toMatchObject({
-      cash: winner.cash! + promised.matchIncome[0]!.matchBase * 2, reputation: REP_BASELINE + 4,
-    });
-    expect(settled.league.clubs[0]!.capAccount).toBe(winner.capAccount);
-    expect(settled.league.clubs[0]!.squad).toBe(winner.squad);
-    expect(settled.league.clubs[1]).toBe(clubs[1]);
-    expect(settled.money).toBe(state.money);
-    expect(settled.finance).toBe(state.finance);
-    expect(settled.reputation).toBe(state.reputation);
-    expect(reconcileCompetitionRewards(settled)).toBe(settled);
   });
 
   it('chains reputation receipts in saved policy order', () => {

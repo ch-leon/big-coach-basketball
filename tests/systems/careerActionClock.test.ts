@@ -138,7 +138,7 @@ describe('League management action clock', () => {
   });
   it('rejects a pending sale quote after acceptance even at the same effective date', () => {
     const s=marked();const p=s.squad[0]!;
-    p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,hoopsIQ:85};
+    p.stats={speed:85,strength:85,stamina:85,handling:85,shooting:85,hoopsIQ:85};
     p.deal!.renewal={salary:2000,startSeason:2,endSeason:2};
     s.league.clubs.forEach(c=>{if(c.squad)c.cash=1_000_000;});
     const q=quotePlayerSale(s,p.id);expect(q.ok).toBe(true);if(!q.ok)return;
@@ -172,7 +172,7 @@ function verifiedPending(finance?: GameState['finance']): GameState {
   if(finance) s.finance=finance;
   return closeLeagueSeason(s);
 }
-const inputProblem = (s:GameState) => validateInput(s as unknown as Record<string,unknown>,s.version);
+const inputProblem = (s:GameState) => validateInput(s as unknown as Record<string,unknown>);
 describe('verified pending history upper bound', () => {
   it('keeps source-year emergency vacancy metadata legal while the annual owners wait', () => {
     const s=verifiedPending();const p=s.squad[0]!;const source=s.freeAgents[0]!;

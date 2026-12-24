@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CSS } from '../../src/ui/dom';
-import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 import { REPORT_CSS } from '../../src/ui/screens/matchReport';
 
 const UI = join(__dirname, '../../src/ui');
@@ -68,8 +67,7 @@ describe('motion tokens (#597)', () => {
     expect(all.filter((k) => k.name === 'nrl-sheet-up').map((k) => k.file)).toEqual(['dom.ts']);
     expect(all.some((k) => k.name === 'nrl-mo-up')).toBe(false);
     for (const { file, text } of SOURCES) expect(text, file).not.toContain('nrl-mo-up');
-    // The match cards and the full-time card rise on it.
-    expect(OVERLAY_CSS.match(/animation: nrl-sheet-up var\(--nrl-dur-sheet\) var\(--nrl-ease-out\)/g)).toHaveLength(4);
+    // The full-time card rises on it.
     expect(REPORT_CSS).toContain('animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out)');
   });
 
@@ -95,6 +93,5 @@ describe('motion tokens (#597)', () => {
     // The match's LOG switch (its knob and fill transitions) went with SuperCOOKED 40's bottom bar.
     expect(CSS).toContain('.nrl-toast-in { animation: nrl-toast-in var(--nrl-dur-fast) var(--nrl-ease-out); }');
     expect(CSS).toContain('transform: translateY(calc(var(--nrl-rise) / -3));');
-    expect(OVERLAY_CSS).toContain('.nrl-mo-banner-in { animation: nrl-mo-in-left var(--nrl-dur-fast) var(--nrl-ease-out) both; }');
   });
 });

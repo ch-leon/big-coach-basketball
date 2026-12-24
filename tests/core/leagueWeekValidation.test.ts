@@ -7,8 +7,7 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, structuralAdvanceProblem, type RoundResult } from '../../src/systems/competitionCalendar';
-import { BENCH } from '../../src/match/league/bench';
-import { applyTuning } from '../../src/match/league/tuning';
+import { BENCH } from '../../src/match/club/plans';
 import { registerAllSystems } from '../../src/qa/soak';
 import * as time from '../../src/core/time';
 import * as saveValidation from '../../src/core/saveValidation';
@@ -124,13 +123,14 @@ describe('whole-save validation in a League week (#739)', () => {
     const state = await activeLeague(); loadState(state);
     expect(structuralAdvanceProblem(state)).toBeNull();
     const walks = vi.spyOn(saveValidation, 'validateInput');
-    const restore = applyTuning({ 'bench.size': BENCH.size + 1 });
+    const bench = BENCH as { size: number }, size = bench.size;
+    bench.size = size + 1;
     try {
       expect(structuralAdvanceProblem(state)).toBe('This competition lineup policy is not enabled yet.');
       // The policy gate also rejects a changed bench size, independently of the whole-save cache.
       expect(walks).toHaveBeenCalledTimes(1);
     } finally {
-      restore();
+      bench.size = size;
     }
 
     expect(structuralAdvanceProblem(state)).toBeNull();

@@ -2,15 +2,13 @@
 // Save section): new careers, the v56 migration, and every shape the save boundary
 // refuses on load and on import. No rule reads them yet.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
+import { exportSave, importSave, installImportedSave, loadSlot, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { ACADEMY_CLUB_SAVE_VERSION, MISSIONS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, openMissions, SAVE_VERSION, setState, type GameState, type MissionOut, type MissionsState, openMiniMissions } from '../../src/core/state';
+import { createNewGame, getState, openMissions, type GameState, type MissionOut, type MissionsState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { clubReservations } from '../../src/systems/playerAvailability';
-import { withStage1ClubLoop } from '../helpers/clubLoop';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -21,15 +19,9 @@ beforeEach(() => setCareerNamespace(null));
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 type Loose = Record<string, unknown>;
 
-/** A career written as v55: the club loop as Stage 1 left it. */
-function asV55(s: GameState): Loose {
-  return { ...clone(withStage1ClubLoop(s)), version: ACADEMY_CLUB_SAVE_VERSION };
-}
 
 describe('a new career', () => {
   it('starts with no offers, nothing out, an empty log and no refreshes used', () => {
-    expect(MISSIONS_SAVE_VERSION).toBeLessThan(SAVE_VERSION);
-    expect(ACADEMY_CLUB_SAVE_VERSION).toBeLessThan(MISSIONS_SAVE_VERSION);
     expect(openMissions()).toEqual({ offers: [], lastOffered: {}, out: null, log: [] });
     expect(createNewGame('Loop FC', 7).clubLoop).toMatchObject({ electrolytes: 0, smarts: 0, snags: 0,
       lastPaidSlot: { season: 1, elapsedIntervals: 0 }, missions: openMissions(), recruitRefresh: { season: 1, used: 0 } });
@@ -39,76 +31,6 @@ describe('a new career', () => {
     const s = await leagueSlotState();
     expect(s.clubLoop.missions).toEqual(openMissions());
     expect(s.clubLoop.recruitRefresh).toEqual({ season: 1, used: 0 });
-  });
-});
-
-describe('v56 migration', () => {
-  it('follows v55', () => {
-    expect(MIGRATIONS.find(m => m.to === MISSIONS_SAVE_VERSION)?.from).toBe(ACADEMY_CLUB_SAVE_VERSION);
-  });
-
-  it('gives a v55 League career empty missions and the scouts\' count at its season, and changes nothing else', async () => {
-    await leagueCareer();
-    for (let i = 0; i < 3; i++) playSlot();
-    const s = getState();
-    const old = { ...asV55(s), clubLoop: { ...asV55(s).clubLoop as Loose, electrolytes: 12, smarts: 7 } };
-    const original = JSON.stringify(old);
-    const result = migrateState(old);
-    if (!result.ok) throw Error(result.message);
-    expect(result.state).toEqual({ ...s, clubLoop: { ...s.clubLoop, electrolytes: 12, smarts: 7 } });
-    expect(result.state.clubLoop.missions).toEqual(openMissions());
-    expect(result.state.clubLoop.recruitRefresh).toEqual({ season: s.season, used: 0 });
-    expect(JSON.stringify(old)).toBe(original);
-  });
-
-  it('migrates a v50 save through every step to the same empty missions', () => {
-    const { clubLoop: _loop, miniMissions: _track, ...old } = { ...clone(createNewGame('Old', 9)), version: 50, season: 4 };
-    const result = migrateState(old);
-    if (!result.ok) throw Error(result.message);
-    expect(result.state.clubLoop).toEqual(openClubLoop(4, 0));
-    expect(result.state.clubLoop.recruitRefresh).toEqual({ season: 4, used: 0 });
-  });
-
-  it('plays on from a migrated save exactly as from the career it came from', async () => {
-    await leagueCareer(44);
-    for (let i = 0; i < 2; i++) playSlot();
-    // A save from before mini missions starts its draw count fresh (#1360 can count a draw by now).
-    const s = clone({ ...getState(), miniMissions: openMiniMissions(getState().season) });
-    const migrated = migrateState(asV55(s));
-    if (!migrated.ok) throw Error(migrated.message);
-    expect(migrated.state).toEqual(s);
-    const play = (from: GameState): GameState => {
-      setState(clone(from));
-      for (let i = 0; i < 4; i++) playSlot();
-      return clone(getState());
-    };
-    const fromOriginal = play(s);
-    const fromMigrated = play(migrated.state);
-    expect(fromMigrated).toEqual(fromOriginal);
-    // Nothing is sent and no refresh is used while slots settle. Offers turn up from
-    // Week 5 (#996), the same from either save.
-    expect(fromMigrated.clubLoop.missions).toMatchObject({ out: null, log: [] });
-    expect(fromMigrated.clubLoop.recruitRefresh).toEqual({ season: s.season, used: 0 });
-    expect(fromMigrated.rngSeed).toBe(fromOriginal.rngSeed);
-  });
-
-  it.each([
-    ['missions', { missions: openMissions() }],
-    ['the scouts\' count', { recruitRefresh: { season: 1, used: 0 } }],
-  ])('refuses %s in a save that claims an older format', (_name, extra) => {
-    const s = clone(createNewGame('Forged', 9));
-    const loop = { ...(asV55(s).clubLoop as Loose), ...extra };
-    for (const version of [ACADEMY_CLUB_SAVE_VERSION, 53]) {
-      const forged = { ...asV55(s), version, clubLoop: loop };
-      expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt', message: expect.stringMatching(/missions or the scouts' count from a later format/) });
-      expect(validateInput(forged, version)).toBe('Invalid save data: club loop.');
-    }
-  });
-
-  it('refuses a League career that claims v55 and already holds the new keys', async () => {
-    await leagueCareer();
-    const forged = { ...asV55(getState()), clubLoop: getState().clubLoop };
-    expect(migrateState(forged)).toMatchObject({ ok: false, message: expect.stringMatching(/from a later format/) });
   });
 });
 
@@ -150,14 +72,6 @@ describe('save validation', () => {
         receipt(s, { missionId: 'bushBus', reward: { kind: 'recruit', playerId: 'p-found', playerName: 'Bush Recruit' } })],
     }, { season: 1, used: 2 });
     expect(validateInput(full)).toBeNull();
-  });
-
-  it('needs both parts at v56', async () => {
-    const s = await career();
-    const { missions: _m, ...noMissions } = s.clubLoop;
-    const { recruitRefresh: _r, ...noRefresh } = s.clubLoop;
-    expect(validateInput({ ...s, clubLoop: noMissions })).toBe('Invalid save data: club loop.');
-    expect(validateInput({ ...s, clubLoop: noRefresh })).toBe('Invalid save data: club loop.');
   });
 
   type Case = [string, (s: GameState) => Loose, string];

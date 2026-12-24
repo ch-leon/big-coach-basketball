@@ -1,7 +1,7 @@
 // tests/ui/screens/matchReport.test.ts — the match report at full time (N9.5):
 // built from the MatchResult, it agrees with the score and the overlay's tallies.
 import { describe, it, expect, vi } from 'vitest';
-import { runMatch } from '../../../src/match/league/match';
+import { runMatch } from '../../../src/match/club/match';
 import { buildNewGameState, getState, loadState, type Fixture } from '../../../src/core/state';
 import { leagueFixtureView } from '../../../src/systems/leagueSeasonView';
 import { fixtureBridge } from '../../../src/systems/competitionCalendar';

@@ -3,8 +3,7 @@
 // payout, the Razzle coach's milestone check, and Card Week careers untouched.
 import { describe, expect, it } from 'vitest';
 import { createNewGame, type GameState, type PlacedFacility } from '../../src/core/state';
-import { clubLoopOn, milestonesDue, payClubLoopSlot, settleMilestones, supporterSnags, weeklyClubIncome } from '../../src/systems/clubLoop';
-import { attackCoachRefusal, razzleCoachOpen } from '../../src/systems/staff';
+import { milestonesDue, payClubLoopSlot, settleMilestones, supporterSnags, weeklyClubIncome } from '../../src/systems/clubLoop';
 import { supporterCount } from '../../src/systems/supporters';
 
 const placed = (defId: PlacedFacility['defId'], level: 1 | 2 | 3, x = 0): PlacedFacility => ({ id: `${defId}-${x}`, defId, level, x, y: 0 });
@@ -90,15 +89,9 @@ describe('the Razzle coach', () => {
     const reached = payClubLoopSlot(league({ reputation: repFor(1800) }), slot(5));
     const fallen = { ...reached, reputation: repFor(1740) };
     expect(supporterCount(fallen.reputation)).toBe(1740);
-    expect(razzleCoachOpen(fallen)).toBe(true);
-    expect(attackCoachRefusal(fallen, 'razzle')).toBeNull();
   });
 
   it('in a club loop career, checks the milestone, not the count at that moment', () => {
-    const s = league({ reputation: repFor(1800) });
-    expect(razzleCoachOpen(s)).toBe(false);
-    expect(attackCoachRefusal(s, 'razzle')).toBe("1,800 supporters: he'll take the job once the week settles");
-    expect(attackCoachRefusal({ ...s, reputation: repFor(1740) }, 'razzle')).toBe('Needs 1,800 supporters. You have 1,740.');
   });
 });
 

@@ -11,7 +11,7 @@ import { appearanceFor, castLooks } from '../../src/art/prototype/player';
 import { dealOpeningPlayers } from '../../src/content/career/openingAllocation';
 import { CAPTAIN_ID, OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
 import { profileAppearanceKey } from '../../src/data/playerAppearance';
-import { teamSheetFromSquad } from '../../src/match/league/sheets';
+import { teamSheetFromSquad } from '../../src/match/club/sheets';
 
 const KIT = kitFromColors(['#8e1c1c', '#f2c14e'], 'player');
 
@@ -152,7 +152,7 @@ describe('portraitDataUrl', () => {
   });
 
   it('draws a fixed profile identically across careers and after moving clubs', () => {
-    const opening = (seed: number) => dealOpeningPlayers(seed, 'normal', 'local').squad.find(p => p.profile.id === CAPTAIN_ID)!.player;
+    const opening = (seed: number) => dealOpeningPlayers(seed, 'normal').squad.find(p => p.profile.id === CAPTAIN_ID)!.player;
     const first = opening(41);
     const second = opening(42);
     expect(first.id).not.toBe(second.id);

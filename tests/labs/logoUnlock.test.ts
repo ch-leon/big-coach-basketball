@@ -5,7 +5,7 @@ import { StubNode, stubDocument } from '../ui/stubDom';
 import { bus } from '../../src/core/events';
 import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../../src/core/storageKeys';
 import {
-  __setLabs, commentaryMode, devSettingsEntryVisible, devSettingsUnlocked, experimentOn, fieldLengthPreference, overrideOn, turnAllOff, OPEN_SCREENS,
+  __setLabs, devSettingsEntryVisible, devSettingsUnlocked, experimentOn, overrideOn, turnAllOff, OPEN_SCREENS,
 } from '../../src/labs/flags';
 import { DEV_UNLOCKED_TEXT, LOGO_TAP_WINDOW_MS, LOGO_TAPS, logoTapCounter } from '../../src/labs/logoUnlock';
 import { TITLE_CSS, showTitleFlow } from '../../src/ui/title';
@@ -125,12 +125,12 @@ describe('the title logo', () => {
   it('persists across a reload until Hide developer settings, and touches no setting', async () => {
     const labs = JSON.stringify({
       visible: false, on: { 'match-controls': true }, hintsSeen: ['match-controls'],
-      overrides: { [OPEN_SCREENS]: true }, fieldLength: 100, commentary: 'stock',
+      overrides: { [OPEN_SCREENS]: true },
     });
     storage.map.set(LABS_KEY, labs);
-    const applied = () => [experimentOn('match-controls'), overrideOn(OPEN_SCREENS), fieldLengthPreference(), commentaryMode()];
+    const applied = () => [experimentOn('match-controls'), overrideOn(OPEN_SCREENS)];
     const before = applied();
-    expect(before).toEqual([true, true, 100, 'stock']);
+    expect(before).toEqual([true, true]);
 
     tapLogo(slots().logo, 5, 300);
     // A reload: the Labs state is read again; the unlock is still there.

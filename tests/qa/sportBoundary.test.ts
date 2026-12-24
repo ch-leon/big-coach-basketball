@@ -67,7 +67,7 @@ describe('sport boundary: finding league imports', () => {
 
   it('finds multi-line, dynamic, inline type and Worker URL imports', () => {
     expect(pairs(`import {\n  a,\n  type B,\n} from '../../match/league/plays';`)).toEqual([`${file} -> plays`]);
-    expect(pairs(`const m = await import('../../match/league/match');`)).toEqual([`${file} -> match`]);
+    expect(pairs(`const m = await import('../../match/club/match');`)).toEqual([`${file} -> match`]);
     expect(pairs(`let r: import('../../match/league/bench').Rotation;`)).toEqual([`${file} -> bench`]);
     expect(pairs('const m = await import(`../../match/league/fatigue`);')).toEqual([`${file} -> fatigue`]);
     expect(pairs(`new Worker(new URL('../../match/league/match.ts', import.meta.url));`)).toEqual([`${file} -> match`]);

@@ -10,8 +10,8 @@ import {
 import { ROLES } from '../../src/match/league/roles';
 import { POSITIONS, generatePlayerAround, overallRating } from '../../src/data/player';
 import { createNewGame } from '../../src/core/state';
-import { teamSheetFromSquad } from '../../src/match/league/sheets';
-import { runMatch } from '../../src/match/league/match';
+import { teamSheetFromSquad } from '../../src/match/club/sheets';
+import { runMatch } from '../../src/match/club/match';
 import { LiveSim } from '../../src/match/league/live';
 import { makeRng } from '../../src/utils/rng';
 import { BENCH } from '../../src/match/league/bench';

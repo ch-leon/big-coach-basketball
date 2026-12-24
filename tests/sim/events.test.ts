@@ -1,7 +1,7 @@
 // tests/sim/events.test.ts — mkEvent shape + teamSheet builder aggregation.
 import { describe, it, expect } from 'vitest';
 import { mkEvent } from '../../src/sim/events';
-import { teamSheetFromSquad, teamSheetFromRival } from '../../src/match/league/sheets';
+import { teamSheetFromSquad, teamSheetFromRival } from '../../src/match/club/sheets';
 import { makeRng } from '../../src/utils/rng';
 import { generatePlayer } from '../../src/data/player';
 import { ON_FIELD, STAT_MAX } from '../../src/config';

@@ -3,7 +3,6 @@
 // the result is accepted, in the same change as the match's other cash, and the receipt keeps each amount.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
-import type { CardWeekState } from '../../src/core/state';
 import { createNewGame, getState, loadState, type Fixture, type GameState, type PlacedFacility } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';

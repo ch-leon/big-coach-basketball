@@ -508,13 +508,13 @@ describe('export and import during a held week', () => {
     expect(installed?.clubName).toBe('Imported FC');
     const outgoing = watchLeagueMatch(kickoff!);
     expect(store.get(liveMatchKey(1))).toBe(JSON.stringify(nrlLiveMatch));
-    expect(outgoing.live.onProgress!([], 481, [])).toBe(false);
+    expect(outgoing.live.onProgress!(481, [])).toBe(false);
 
     const loaded = loadCareer(1);
     if (loaded.status !== 'ok') throw new Error(loaded.status);
     loadState(loaded.state);
     const current = watchLeagueMatch();
-    expect(current.live.onProgress!([], 833, [])).toBe(true);
+    expect(current.live.onProgress!(833, [])).toBe(true);
     expect(readLiveMatch()?.tick).toBe(833);
   });
 

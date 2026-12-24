@@ -186,7 +186,7 @@ describe('gear payouts in the League interval', () => {
     equip('sportsStoreSpecials', boot!.id);
     equip('whiteBoots', white!.id);
     const parked = kickoff();
-    expect(parked.live.onProgress?.([], 50, [])).toBe(true);
+    expect(parked.live.onProgress?.(50, [])).toBe(true);
     expect(resumePlayerMatch()).toBe(true);
     const checkpoint = bytes.get(key)!;
     const old = reload();

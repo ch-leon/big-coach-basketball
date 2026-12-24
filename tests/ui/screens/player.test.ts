@@ -112,8 +112,8 @@ describe('words', () => {
   });
 
   it('formats a tally with the right plurals', () => {
-    expect(fmtTally({ games: 1, tries: 1, tackles: 1, lineBreaks: 1 })).toBe('1 game · 1 try · 1 tackle · 1 line break');
-    expect(fmtTally({ games: 12, tries: 5, tackles: 140, lineBreaks: 0 })).toBe('12 games · 5 tries · 140 tackles · 0 line breaks');
+    expect(fmtTally({ games: 1, points: 1, rebounds: 1, assists: 1, steals: 0, blocks: 0, threes: 0 })).toBe('1 game · 1 point · 1 rebound · 1 assist');
+    expect(fmtTally({ games: 12, points: 105, rebounds: 40, assists: 0, steals: 0, blocks: 0, threes: 0 })).toBe('12 games · 105 points · 40 rebounds · 0 assists');
   });
 });
 
@@ -163,7 +163,7 @@ describe('playerPageModel', () => {
       expect(players.some(p => p.traits.length > 0), name).toBe(true);
       expect(players.some(p => p.traits.length === 0), name).toBe(true);
       for (const p of players) {
-        const headline = headlineTrait(p.position, p.traits);
+        const headline = headlineTrait(p.traits);
         const m = playerPageModel(p, ctx, s);
         const marked = m.traits.filter(t => t.tip.startsWith('Headline trait. '));
         expect(marked, `${name}: ${p.name}`).toHaveLength(p.traits.length > 0 ? 1 : 0);

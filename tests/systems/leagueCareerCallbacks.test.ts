@@ -1,3 +1,4 @@
+import { EMPTY_MATCH } from '../helpers/result';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -60,7 +61,7 @@ function startLeagueMatch() {
 }
 
 function matchResult(): MatchResult {
-  return {homeScore:12, awayScore:0, events:[], injuries:[], stats:{possession:[50,50],tackles:[0,0],errors:[0,0],tries:[0,0]},weather:'clear',momentumTimeline:[]};
+  return {homeScore:12, awayScore:0, events:[], injuries:[], ...EMPTY_MATCH};
 }
 
 describe('async result ownership across fresh careers', () => {
@@ -70,7 +71,7 @@ describe('async result ownership across fresh careers', () => {
     registerPlayerMatchSystem();advanceWeek();expect(started).toBeDefined();expect(weekHeld()).toBe(true);expect(playerMatchPending()).toBe(true);
     const sidecar=bytes.get(DEV_TEST_PREFIX+liveMatchKey(1));expect(sidecar).toBeDefined();
     setState({boardLoan:{owed:1}});const invalid=getState();expect(failedIntervalProblem()).toBeNull();
-    const result:MatchResult={homeScore:12,awayScore:0,events:[],injuries:[],stats:{possession:[50,50],tackles:[0,0],errors:[0,0],tries:[0,0]},weather:'clear',momentumTimeline:[]};
+    const result:MatchResult={homeScore:12,awayScore:0,events:[],injuries:[],...EMPTY_MATCH};
     bus.emit('match:finished',{fixture:started!.fixture,result});
     expect(weekHeld()).toBe(false);expect(playerMatchPending()).toBe(false);expect(failedIntervalProblem()).not.toBeNull();expect(blocked).toHaveBeenCalledTimes(1);
     expect(getState()).toBe(invalid);expect(bytes.get(DEV_TEST_PREFIX+slotKey(1))).toBe(original);expect(bytes.get(DEV_TEST_PREFIX+liveMatchKey(1))).toBe(sidecar);
@@ -587,7 +588,7 @@ describe('async result ownership across fresh careers', () => {
     if (owner !== 'rivals') {
       if (owner === 'short reply') {
         play.mockResolvedValueOnce([]);
-        vi.spyOn(await import('../../src/match/league/match'), 'runMatch').mockImplementationOnce(() => { throw new Error('missing score'); });
+        vi.spyOn(await import('../../src/match/club/match'), 'runMatch').mockImplementationOnce(() => { throw new Error('missing score'); });
       }
       registerPlayerMatchSystem();
       withFastForward(advanceWeek, { holds: true });
@@ -616,7 +617,7 @@ describe('async result ownership across fresh careers', () => {
     };
     start();expect(weekHeld()).toBe(true);start();expect(weekHeld()).toBe(true);expect(pending).toHaveLength(2);
     const current=getState();const result: MatchResult={...forfeitResult({homeId:'player',awayId:'other'}),events:[],injuries:[],
-      stats:{possession:[50,50],tackles:[0,0],errors:[0,0],tries:[0,0]},weather:'clear',momentumTimeline:[]};
+      ...EMPTY_MATCH};
     pending[0]!.resolve(Array.from({length:pending[0]!.count},()=>result));
     await Promise.resolve();await Promise.resolve();await Promise.resolve();
     expect(getState()).toBe(current);expect(weekHeld()).toBe(true);

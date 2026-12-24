@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import { applyTuning } from '../../src/match/league/tuning';
 import { signPlayer } from '../../src/systems/freeagency';
 import { effectiveRating } from '../../src/systems/lineup';
@@ -266,7 +266,7 @@ it('replays the same team tackle after a restart and credits both men in the rep
     const {home,away,live} = match;
     const result = runMatch(home,away,live);
     const tick = result.missionEvidence![0].tick + 1;
-    expect(live.onProgress?.([],tick,[])).toBe(true);
+    expect(live.onProgress?.(tick,[])).toBe(true);
     clearHeldWeek();
     expect(reload().miniMissions.exchanges![0].firstUse).toBeUndefined();
     advanceWeek();
