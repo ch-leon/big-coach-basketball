@@ -398,32 +398,63 @@ the ball drift from their own man towards five places round the key (`zoneSpots`
 the ball the length of the floor and sends a second man at it. A side's plan is set on its team sheet
 and in a lab address: `home=red.inside.zone`.
 
-Share of games won by the side with the attack, 60 v 60, 2,000 matches a cell, ±1.1. The away side
-defends with the column's plan, and the other end of the floor is Balanced against Man:
+**What makes the counters (24 December 2026, [#91](https://github.com/ch-leon/big-coach-basketball/issues/91)).**
+
+- **Zone** keeps sides off the rim (32% of their shots against 35% for Man) and smothers what they get
+  there. It gives up the early shot, before it has set, and loses the odd cutter. Motion finds the gaps in it.
+- **Press** wears its own men out: running on defence costs them twice the legs. It gives up the early shot and jumps
+  the cutter. It is run past less often than it was (12% of trips, not 27%), so fast breaks make 15 to
+  17.5% of the points against it, inside the [§12](#12-balance-targets) band. They were 19 to 21%.
+
+Share of games won by the side with the attack, 60 v 60, 4,000 matches a cell with the luck of the shots
+taken out ([how](basketball-tuning.md#shot-luck-out)), ±0.6. The away side defends with the column's
+plan, and the other end of the floor is Balanced against Man:
 
 | | Man | Zone | Press | Average |
 |---|---|---|---|---|
-| Inside | 50.5% | 45.6% | 47.9% | 48.0% |
-| Balanced | 49.4% | 49.8% | 47.1% | 48.8% |
-| Perimeter | 52.3% | 55.2% | 50.0% | 52.5% |
-| Run and gun | 49.9% | 52.9% | 53.6% | 52.1% |
-| Motion | 50.6% | 51.5% | 49.0% | 50.4% |
-| Average | 50.5% | 51.0% | 49.5% | |
+| Inside | 48.7% | 44.3% | 48.6% | 47.2% |
+| Balanced | 49.2% | 52.2% | 47.4% | 49.6% |
+| Perimeter | 50.8% | 55.1% | 49.4% | 51.8% |
+| Run and gun | 48.9% | 53.8% | 53.3% | 52.0% |
+| Motion | 52.9% | 57.7% | 47.2% | 52.6% |
+| Average | 50.1% | 52.6% | 49.2% | |
 
-| Counter | Wanted | Swing against the same plan v Man |
+| Counter | Wanted | Swing against the same plan v Man, ±0.9 |
 |---|---|---|
-| Inside v Zone | − | -4.9 |
-| Perimeter v Zone | + | +2.9 |
-| Run and gun v Zone | + | +3.0 |
-| Run and gun v Press | + | +3.7 |
-| Motion v Zone | + | +0.9 |
-| Motion v Press | − | -1.6 |
-| Motion v Man, against Balanced v Man | + | +1.2 |
+| Inside v Zone | − | -4.4 |
+| Perimeter v Zone | + | +4.3 |
+| Run and gun v Zone | + | +4.9 |
+| Run and gun v Press | + | +4.4 |
+| Motion v Zone | + | +4.8 |
+| Motion v Press | − | -5.7 |
+| Motion v Man, against Balanced v Man | + | +3.7 |
 
-**The acceptance test is only partly met.** No plan averages above 53% and every counter has the
-wanted sign, but only Inside against a Zone is worth the 4 to 6 points asked for. The others are worth
-about 1 to 4, and all three of Motion's are within the error of nothing. Fit has not been measured, and
-nothing yet chooses a plan for a side.
+Run and gun and Motion, against Man and Zone, are 6,000 matches a cell. The other three Zone cells were
+played with `cover.zone.flat` at 31, not 33, which only touches how often a break catches the Zone up the floor.
+
+**The acceptance test is met but for one counter.** Six of the seven are worth 4 to 6 points and no plan
+averages above 53%. Motion against Man wins 52.9%. That is 3.7 more than Balanced measured there, but
+Balanced against Man is the same side twice, so its true share is 50% and the counter is really worth
+about 3. It cannot reach 4 under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer
+against a Press average 53.3%. The most the cap allows is 3.7. The cap wins.
+
+**Fit, measured.** A lab squad built for a plan (`red.forgun`) trades 20 points of what the plan does not need
+for 20 of what it does, so it is no better a squad. Two rules carry the fit that the contests did not
+already give: quick men get away early when a side runs (`run`), and strong men make a packed key harder
+to score in (`size`). Against Balanced and Man, 2,000 matches a row, shot luck out, ±1.3 on each gain (`fit.json`; played
+just before the last small change to the Zone, 1 point of make % on `inside` and 2 on `flat`):
+
+| Built for | Trades | Gain from its plan over Balanced and Man | An ordinary squad's gain |
+|---|---|---|---|
+| Inside | Shooting for Strength | +1.5 | -0.8 |
+| Perimeter | Strength for Shooting | +2.8 | +0.5 |
+| Run and gun | Strength and Hoops IQ for Speed and Handling | +3.0 | +0.3 |
+| Motion | Strength and Shooting for Handling and Hoops IQ | +4.6 | +1.1 |
+| Zone | Speed for Strength | +1.2 | -2.1 |
+| Press | Strength and Shooting for Speed and Stamina | +4.4 | +1.2 |
+
+So the right plan is worth about 2 to 3.5 points more to a squad built for it than to an ordinary one. Each row
+alone is only one to two standard errors from nothing (±1.8); that all six agree is the evidence.
 
 ### 6.3 Rotation
 
@@ -499,7 +530,7 @@ The week's fatigue from the club game feeds the starting legs exactly as it does
 its full size at none: 20% of top speed, 7 points at the rim, 12 on any other two, 18 on a three, 20
 points of Perimeter defence, two fifths of what a contest takes off a shot, and more reaches with more
 of them fouls. Low gas slows a man for the moment only. Each point of Stamina under 60 costs 1% more
-legs. A quarter break gives back 4, half-time 10. A Press costs its men 1.2 times the legs and a
+legs. A quarter break gives back 4, half-time 10. Running costs a Press twice the legs on defence and a
 Zone 0.85 (M4). Posting up and timeouts are still to join. The scoreboard has a bar for each man on the floor: green, yellow once the rotation
 would keep him resting, orange once it wants him off.
 

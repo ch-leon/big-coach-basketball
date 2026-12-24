@@ -5,7 +5,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { makeRng } from '../../../src/utils/rng';
 import { freeThrowChance, freeThrowContest, reboundContested, reboundFoul, scoreChance, shotContest, shotFoulChance, type ReboundCandidate, type ShotSituation } from '../../../src/match/hoops/contests';
 import { applyHoops, HOOPS } from '../../../src/match/hoops/knobs';
-import { measureMatches } from '../../../src/match/hoops/balance/measure';
+import { stat } from '../../../src/match/balance/stats';
+import { measureMatches, shotLuck } from '../../../src/match/hoops/balance/measure';
 import { runMatch } from '../../../src/match/hoops/runMatch';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
@@ -243,12 +244,25 @@ describe('what the totals and the screen say', () => {
   });
 });
 
+describe('shot luck', () => {
+  it("is each shot's points less its chance's worth, home less away; a fouled or blocked one, and a free throw, are none of it", () => {
+    const ev = (kind: string, side: string, extra: object = {}): object => ({ tick: 1, kind, side, text: '', ...extra });
+    const of = (...events: object[]): number => shotLuck({ events } as unknown as Parameters<typeof shotLuck>[0]);
+    const shot = (side: string, extra: object = {}): object => ev('shot', side, { points: 3, chance: 0.4, ...extra });
+    expect(of(shot('home'), ev('make', 'home', { points: 3 }))).toBeCloseTo(1.8);
+    expect(of(shot('away'), ev('miss', 'away', { points: 3 }))).toBeCloseTo(1.2);
+    expect(of(shot('home', { fouled: true }), ev('make', 'home', { points: 3, fouled: true }))).toBe(0);
+    expect(of(shot('home'), ev('block', 'away'), ev('make', 'home', { points: 1, free: { n: 1, of: 1 } }))).toBe(0);
+  });
+});
+
 describe('M3 bands over many seeds (§12)', () => {
   it('fouls, free throws taken and free throws made sit in their bands on even sides', () => {
-    const stats = measureMatches(Array.from({ length: 160 }, (_, i) => {
+    const results = Array.from({ length: 160 }, (_, i) => {
       const s = labSides(`h${i + 1}x60`, `a${i + 1}x60`);
       return runMatch(s.home, s.away, { seed: i + 1 });
-    }));
+    });
+    const stats = measureMatches(results);
     const { fouls, fta, ftPct } = stats;
     console.log(`M3, 160 seeds: ${fouls!.mean.toFixed(1)} fouls, ${fta!.mean.toFixed(1)} free throws at ${ftPct!.mean.toFixed(1)}%`);
     expect(fouls!.mean).toBeGreaterThanOrEqual(9);
@@ -257,5 +271,10 @@ describe('M3 bands over many seeds (§12)', () => {
     expect(fta!.mean).toBeLessThanOrEqual(12);
     expect(ftPct!.mean).toBeGreaterThanOrEqual(68);
     expect(ftPct!.mean).toBeLessThanOrEqual(78);
+    // The luck of the shots is nought on average, so taking it out leaves the same answer on a smaller error.
+    const luck = stat(results.map(shotLuck));
+    expect(Math.abs(luck.mean)).toBeLessThan(3 * luck.se);
+    expect(stats.homeFair!.se).toBeLessThan(0.9 * stats.home!.se);
+    expect(stats.edgeFair!.se).toBeLessThan(0.75 * stats.homeEdge!.se);
   }, 120_000);
 });

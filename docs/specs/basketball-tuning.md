@@ -410,6 +410,7 @@ is decided from the state alone: no roll. Times are game clock.
 | `foul.out` | 4 | A man is out of the match on this many fouls (O2). |
 | `foul.careful` | 40 | One foul short of that he plays it safe: he fouls a shot, a drive or on a reach this much less often, %. |
 | `sheet.benchDrop` | 5 | A lab side's bench is rated this far below its starters. |
+| `sheet.built` | 20 | A lab squad built for a plan (`red.forpress`) has this many more points of each stat the plan asks for, and as many less of others. |
 | `rotation.tight.stint` | 240 | Tight: a starter's planned stint, s … |
 | `rotation.tight.rest` | 30 | … and the least he then rests, s. Longer stints and shorter rests put better, more tired men on the floor. |
 | `rotation.standard.stint` | 130 | Standard: stint … |
@@ -622,6 +623,14 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `clock.interval` | 3 | The break between quarters, seconds. |
 | `clock.overtime` | 60 | A match level after its quarters plays periods of this long, s, until one ends with a side ahead. 0: it stays level. |
 
+## Shot luck out
+
+Two rows of a balance report, *Home wins* and *Home margin*, also come with "shot luck out". Whether a
+shot drops is luck once it is taken, and that luck is most of what separates two runs. The report adds up
+each shot's points less what its chance was worth, which is nought on average, and takes out the part of
+the result it explains. The answer is the same one, only surer: the error on a win share falls by about a
+fifth, and on a margin by about two fifths. Compare plans and players on these rows.
+
 ## Tactics (§6)
 
 `src/match/hoops/tactics.ts`. A knob's full name is `offence.<plan>.<knob>` or `cover.<plan>.<knob>`.
@@ -636,15 +645,17 @@ Balanced and Man lean on nothing.
 | `drive` | 1.25 | 1 | 1 | 1 | 0.9 | How often he drives, times the usual. |
 | `post` | 2 | 1 | 0.4 | 1 | 1 | Posts up, times. |
 | `screen` | 1 | 1 | 1 | 0.6 | 1.3 | Calls for a screen, times. |
-| `cut` | 1 | 1 | 1 | 1 | 2 | Somebody cuts, times. |
-| `caught` | 0 | 0 | 0 | 0 | 30 | Points of % on a cutter's man losing him. |
+| `cut` | 1 | 1 | 1 | 1 | 2.3 | Somebody cuts, times. |
+| `caught` | 0 | 0 | 0 | 0 | 23 | Points of % on a cutter's man losing him. |
 | `passes` | 0 | 0 | 0 | 0 | 2 | More passes wanted before a shot. |
 | `early` | 1 | 1 | 1 | 1.6 | 1 | How readily he shoots before that many, times. |
 | `push` | 0 | 0 | 0 | 10 | 0 | Points of % on running a break that is on. |
 | `boards` | 0 | 0 | 0 | 60 | 0 | An ordinary defensive rebound is run too this often, %. |
 | `pace` | 0.92 | 1 | 1 | 1.25 | 1 | Pace bringing it up, times. |
-| `loose` | 0 | 0 | 0 | 3.5 | 0 | Points of % on losing the dribble. |
+| `loose` | 0 | 0 | 0 | 4 | 0 | Points of % on losing the dribble. |
 | `glass` | 3 | 0 | -2 | 0 | 0 | Points of % on offensive rebounds. |
+| `gaps` | 0 | 0 | 0 | 0 | 8 | Points of make % on its shots off the catch against a defence that is all zone; a Zone's `zone` (0.5) is its share of that. The ball moves until the zone does not. |
+| `run` | 0 | 0 | 0 | 0.6 | 0 | Points of make % for each point of the shooter's Speed over 60 (as played), on a break or a jump shot taken before the passes the offence wants. What a quick squad gains from running. |
 
 | `cover.<plan>.` | man | zone | press | Effect |
 |---|---|---|---|---|
@@ -652,15 +663,18 @@ Balanced and Man lean on nothing.
 | `offBall` | 1 | 1 | 0.8 | How far off their men the rest stand, times. |
 | `sag` | 1 | 1 | 0.7 | How far they sag, times. |
 | `zone` | 0 | 0.5 | 0 | How far each is drawn from his man to his place in the zone (`zoneSpots`), 0 to 1. |
-| `drive` | 0 | 12 | 0 | Points for the man on the ball against a drive. |
-| `help` | 0 | 20 | 0 | Points of % on help coming. |
+| `drive` | 0 | 22 | 0 | Points for the man on the ball against a drive. |
+| `help` | 0 | 35 | 0 | Points of % on help coming. |
 | `caught` | 0 | -15 | -45 | Points of % on losing a cutter. |
 | `pass` | 0 | -0.5 | 0 | Points of % on a pass getting there. |
 | `read` | 0 | 0 | 6 | Points of % off a pass for each one the trip has already had over two. |
-| `shift` | 0 | 2 | -2 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
-| `inside` | 0 | 4.5 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
+| `shift` | 0 | 1 | -2 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
+| `quick` | 0 | 3 | 2.5 | Points of make % on a jump shot, or any shot on a break, taken before the offence has made the passes it wants (`decide.passesWanted`): the defence is still strung out. |
+| `cutter` | 0 | 5 | -4 | Points of make % on a shot at the rim off the catch, not on a break: a man cutting behind the zone, or into a Press that is all over him. |
+| `inside` | 0 | 9 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
+| `size` | 0 | 1.2 | 0 | Points more off such a shot for each point of the contesting man's Strength over 60 (as played). What a strong squad gains from packing the key. |
 | `post` | 0 | 25 | 0 | Points for the man guarding a post-up. |
-| `flat` | 0 | 35 | 0 | Points of % on each man being caught up the floor by a break. |
+| `flat` | 0 | 33 | 0 | Points of % on each man being caught up the floor by a break. |
 | `glass` | 0 | 1 | 0 | Points of % on the offence's rebounds. |
 | `over` | 50 | 0 | 40 | On a screen, shares of 100: over … |
 | `under` | 20 | 100 | 10 | … under … |
@@ -670,8 +684,8 @@ Balanced and Man lean on nothing.
 | `reach` | 1 | 0.7 | 1.8 | Reaching on the ball, times. |
 | `pickUp` | 3 | 3 | 1 | Where the ball is picked up in the back court, m. |
 | `trap` | 0 | 0 | 1 | 1: a second man comes at it there. |
-| `beaten` | 0 | 0 | 27 | How often they are run past at half-way, %. |
-| `legs` | 1 | 0.85 | 1.2 | What running costs the defence, times. |
+| `beaten` | 0 | 0 | 12 | How often they are run past at half-way, %. |
+| `legs` | 1 | 0.85 | 2 | What running costs the defence, times. |
 
 | Knob | Value | Effect |
 |---|---|---|

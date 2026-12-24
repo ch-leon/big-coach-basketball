@@ -128,12 +128,24 @@ export interface LabTeamId {
   tall?: number;
   /** Every man this much better at one stat. */
   plus?: { stat: StatKey; by: number };
+  /** A squad built for a plan: every man traded `sheet.built` points toward what it asks for. */
+  built?: keyof typeof BUILT;
 }
+
+/** What a squad built for a plan has more of, and what it gave up for it: as many stats up as down, so it is no better a squad. */
+export const BUILT: Readonly<Record<Exclude<Offence, 'balanced'> | Exclude<Defence, 'man'>, { up: readonly StatKey[]; down: readonly StatKey[] }>> = {
+  inside: { up: ['strength'], down: ['shooting'] },
+  perimeter: { up: ['shooting'], down: ['strength'] },
+  gun: { up: ['speed', 'handling'], down: ['strength', 'iq'] },
+  motion: { up: ['handling', 'iq'], down: ['strength', 'shooting'] },
+  zone: { up: ['strength'], down: ['speed'] },
+  press: { up: ['speed', 'stamina'], down: ['strength', 'shooting'] },
+};
 
 /**
  * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
  * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`; and its plans: `red.inside.zone`. To measure what something is worth, every man
- * may be taller or better at one stat: `red.tall10`, `red.handling15`. Default `stat.baseline`, Standard, fresh.
+ * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press. Default `stat.baseline`, Standard, fresh.
  */
 export function parseTeamId(text: string): LabTeamId {
   const [head = '', ...options] = text.split('.');
@@ -156,9 +168,18 @@ export function parseTeamId(text: string): LabTeamId {
     const plus = /^([a-z]+)(\d{1,2})$/.exec(o);
     const stat = STATS.find((k) => k === plus?.[1]);
     if (stat) out.plus = { stat, by: Number(plus![2]) };
+    const built = o.startsWith('for') ? o.slice(3) : '';
+    if (Object.keys(BUILT).includes(built)) out.built = built as keyof typeof BUILT;
     if (legs) out.legs = Math.min(100, Number(legs[1]));
   }
   return out;
+}
+
+function builtFor(s: HoopsStats, plan: LabTeamId['built']): HoopsStats {
+  if (!plan) return s;
+  const { up, down } = BUILT[plan];
+  const by = HOOPS.sheet.built;
+  return { ...s, ...Object.fromEntries([...up.map((k) => [k, clampStat(s[k] + by)]), ...down.map((k) => [k, clampStat(s[k] - by)])]) };
 }
 
 /** The lab sheet for a team id from the URL or a Flag code; `second` for a side's second string. */
@@ -169,7 +190,7 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     ...p,
     ...(t.legs === undefined ? {} : { legs: t.legs }),
     heightCm: p.heightCm + (t.tall ?? 0),
-    stats: t.plus ? { ...p.stats, [t.plus.stat]: clampStat(p.stats[t.plus.stat] + t.plus.by) } : p.stats,
+    stats: builtFor(t.plus ? { ...p.stats, [t.plus.stat]: clampStat(p.stats[t.plus.stat] + t.plus.by) } : p.stats, t.built),
   });
   return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence };
 }

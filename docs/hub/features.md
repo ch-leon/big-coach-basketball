@@ -29,6 +29,9 @@ What comes next is on the [roadmap](roadmap.md).
 
 - **Pick a starting five and a bench of five**, an offence (inside, balanced, perimeter, run and gun or
   motion), a defence (man, zone or press) and how deep the rotation goes.
+- **Plans that beat plans.** Shooting, running and ball movement beat a zone, a zone smothers a side that
+  goes inside, running beats a press and a press upsets ball movement. Each is worth about 4 to 6 wins in
+  100. A press costs tired legs.
 - **Watch the match from the club**, in both clubs' colours, or skip to the end. Skipped, simulated
   and watched matches use the same engine and give the same result.
 - **Box score** after every match, with points, rebounds, assists, steals, blocks, threes, turnovers

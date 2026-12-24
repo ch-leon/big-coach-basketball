@@ -13,7 +13,7 @@ import { interiorNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
-import { cover } from '../tactics';
+import { attack, cover } from '../tactics';
 import { defenceOf, emit, onLast, nearest, offenceOf, scoreLine, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { ballPlace } from '../ball';
 import { callFoul } from './foul';
@@ -65,6 +65,19 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
   const zone = zoneOf(at, attackDir(p.side));
   const near = contesterOf(st, p, at);
   const s = p.sheet.stats;
+  const c = cover(st);
+  const a = attack(st);
+  const caught = style === 'catch';
+  const over = (stat: number): number => stat - HOOPS.stat.baseline;
+  // What the two plans leave him (§6.2). The zone packs the key, the more so with strong men in it; it has nobody back on a break.
+  const packed = (zone === 'rim' || zone === 'short') && !st.fast;
+  const early = !packed && st.passes < HOOPS.decide.passesWanted;
+  let plan = caught ? c.zone * a.gaps : 0;
+  if (packed) plan -= c.inside + (near && near.d <= HOOPS.shot.near ? c.size * over(near.p.sheet.stats.strength) : 0);
+  if (packed && zone === 'rim' && caught) plan += c.cutter;
+  if (!packed && caught) plan += c.shift * Math.max(0, st.passes - HOOPS.coverFrom.passes);
+  if (early) plan += c.quick;
+  if (early || st.fast) plan += a.run * over(s.speed);
   return {
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,
@@ -72,8 +85,7 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     defender: near ? contesting(st, near.p, near.d) : null,
     style,
     ...(oop ? { oop } : {}),
-    // The zone packs the key; it has nobody back on a break.
-    plan: (zone === 'rim' || zone === 'short') && !st.fast ? -cover(st).inside : style === 'catch' ? cover(st).shift * Math.max(0, st.passes - HOOPS.coverFrom.passes) : 0,
+    plan,
     late,
     tired: tiredness(p.man.legs),
   };

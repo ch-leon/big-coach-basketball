@@ -2,10 +2,11 @@
 // on nothing, and each of the others looks on the floor like what it is called.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dist } from '../../../src/match/core/vec';
-import { attackDir, depthFrom, otherSide } from '../../../src/match/hoops/court';
+import { attackDir, depthFrom, hoopOf, otherSide } from '../../../src/match/hoops/court';
 import { HOOPS } from '../../../src/match/hoops/knobs';
+import { shotSituationFor } from '../../../src/match/hoops/phases/shot';
 import { runMatch } from '../../../src/match/hoops/runMatch';
-import { labSides, parseTeamId } from '../../../src/match/hoops/sheets';
+import { BUILT, labSides, parseTeamId } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
 import { DEFENCES, OFFENCES, zoneSpot, type Defence, type Offence } from '../../../src/match/hoops/tactics';
 import { shooting, THREES, teamTotals, type TeamTotals } from '../../../src/match/hoops/totals';
@@ -30,9 +31,18 @@ describe('a plan', () => {
   });
 
   it('Balanced and Man lean on nothing', () => {
-    for (const [k, v] of Object.entries(HOOPS.offence.balanced)) expect([k, v]).toEqual([k, ['caught', 'passes', 'push', 'boards', 'loose', 'glass'].includes(k) ? 0 : 1]);
+    for (const [k, v] of Object.entries(HOOPS.offence.balanced)) expect([k, v]).toEqual([k, ['caught', 'passes', 'push', 'boards', 'loose', 'glass', 'gaps', 'run'].includes(k) ? 0 : 1]);
     const { over, under, switch: sw, hedge } = HOOPS.cover.man;
     expect(over + under + sw + hedge).toBe(100);
+  });
+
+  it('a squad built for a plan is no better a squad: as many points gained as given up', () => {
+    const total = (id: string): number => [...labSides(id, 'blue').home.players].reduce((a, p) => a + Object.values(p.stats).reduce((x, v) => x + v, 0), 0);
+    for (const k of Object.keys(BUILT)) {
+      expect(parseTeamId(`red.for${k}`).built).toBe(k);
+      expect(total(`red.for${k}`)).toBe(total('red'));
+    }
+    expect(labSides('red.forpress', 'blue').home.players[0]!.stats.speed).toBe(labSides('red', 'blue').home.players[0]!.stats.speed + HOOPS.sheet.built);
   });
 
   it('every pair plays a whole match', () => {
@@ -41,6 +51,44 @@ describe('a plan', () => {
         const s = labSides(`red.${o}.${d}`, `blue.${o}.${d}`);
         expect(runMatch(s.home, s.away, { seed: 7 }).score.home).toBeGreaterThan(5);
       }
+  }, 60_000);
+});
+
+describe('where a plan leaves a shot', () => {
+  /** Points of make % the plans give a shot at the rim or a three, taken off the catch or not after `passes`. */
+  const plan = (offence: Offence, defence: Defence, where: 'rim' | 'three', style: 'catch' | 'set', passes = 2): number => {
+    const { home, away } = labSides(`red.${offence}`, `blue.${defence}`);
+    const st = new HoopsSim(home, away, 1).state;
+    st.offence = 'home';
+    st.passes = passes;
+    const p = st.players[4]!;
+    const hoop = hoopOf('home');
+    return shotSituationFor(st, p, { x: hoop.x - (where === 'rim' ? 1 : 7.5), y: hoop.y }, style, false).plan! + 0;
+  };
+  it('a Zone smothers the key, less so a cutter, and Motion finds its gaps', () => {
+    expect(plan('balanced', 'man', 'rim', 'set')).toBe(0);
+    expect(plan('balanced', 'zone', 'rim', 'set')).toBeLessThan(-5);
+    expect(plan('balanced', 'zone', 'rim', 'catch')).toBeGreaterThan(plan('balanced', 'zone', 'rim', 'set'));
+    for (const where of ['rim', 'three'] as const) expect(plan('motion', 'zone', where, 'catch')).toBeGreaterThan(plan('balanced', 'zone', where, 'catch'));
+    expect(plan('motion', 'press', 'three', 'catch')).toBe(plan('balanced', 'press', 'three', 'catch'));
+  });
+  it('Run and gun gets quick men away early; a Zone with strong men in it is harder to score inside on', () => {
+    const at = (home: string, away: string, where: number, passes: number): number => {
+      const sides = labSides(home, away);
+      const st = new HoopsSim(sides.home, sides.away, 1).state;
+      st.offence = 'home';
+      st.passes = passes;
+      const hoop = hoopOf('home');
+      st.players[9]!.body.pos = { x: hoop.x - 0.5, y: hoop.y };
+      return shotSituationFor(st, st.players[4]!, { x: hoop.x - where, y: hoop.y }, 'set', false).plan! + 0;
+    };
+    expect(at('red.gun.speed15', 'blue', 7.5, 0)).toBeGreaterThan(at('red.gun', 'blue', 7.5, 0) + 1);
+    expect(at('red.gun.speed15', 'blue', 7.5, 2)).toBe(at('red.gun', 'blue', 7.5, 2));
+    expect(at('red', 'blue.zone.strength15', 1, 2)).toBeLessThan(at('red', 'blue.zone', 1, 2) - 1);
+  });
+  it('both give up the early shot, and a Press jumps the cutter', () => {
+    for (const d of ['zone', 'press'] as const) expect(plan('balanced', d, 'three', 'set', 0)).toBeGreaterThan(plan('balanced', d, 'three', 'set', 2));
+    expect(plan('balanced', 'press', 'rim', 'catch')).toBeLessThan(0);
   });
 });
 
@@ -65,6 +113,14 @@ describe('the offence', () => {
 });
 
 describe('the defence', () => {
+  it('Press costs the men who play it their legs', () => {
+    const legs = (d: Defence): number => Array.from({ length: 12 }, (_, i) => {
+      const s = labSides(`h${i}x60`, `a${i}x60.${d}`);
+      return runMatch(s.home, s.away, { seed: i + 1 }).legs.away;
+    }).reduce((a, b) => a + b, 0) / 12;
+    expect(legs('press')).toBeLessThan(legs('man') - 2);
+  }, 60_000);
+
   /** How far the four defenders off the ball are, on average, from the zone's places. */
   const off = (defence: Defence): number => {
     const { home, away } = labSides('red', `blue.${defence}`);
