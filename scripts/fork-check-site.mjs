@@ -2,7 +2,7 @@
 // both halves come up: the club game, as far as making a club, and the match lab with its dunk
 // reel. Run after every deploy by .github/workflows/fork-pages.yml, or by hand:
 //
-//   node scripts/fork-check-site.mjs https://ch-leon.github.io/big-coach-basketball/ [short sha]
+//   node scripts/fork-check-site.mjs https://ch-leon.github.io/big-coach-basketball/ [commit]
 //
 // With a commit it first waits for the site to serve that build: Pages takes a few minutes.
 // Exits 1, naming what failed, when anything is missing or the page throws an error.
@@ -10,7 +10,8 @@ import { chromium } from 'playwright-core';
 
 const [site, sha = ''] = process.argv.slice(2);
 if (!site) throw new Error('Usage: node scripts/fork-check-site.mjs <address> [commit]');
-const WAIT_MS = 8 * 60_000;
+/** Pages may serve the old page from its cache for ten minutes after a deploy. */
+const WAIT_MS = 12 * 60_000;
 const RETRY_MS = 15_000;
 
 const browser = await chromium.launch();
@@ -21,8 +22,7 @@ async function visit(hash, look) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   try {
-    // The query gets past the web host's cache of the old page. The game ignores it.
-    await page.goto(`${site}?check=${Date.now()}${hash}`, { waitUntil: 'load' });
+    await page.goto(`${site}${hash}`, { waitUntil: 'load' });
     const out = await look(page);
     if (errors.length) throw new Error(`the page threw: ${errors.join('; ')}`);
     return out;
@@ -39,7 +39,7 @@ try {
     for (const until = Date.now() + WAIT_MS; ;) {
       const build = await visit('', title).catch((e) => `no title (${e.message.split('\n')[0]})`);
       const shown = build.trim().split(' ').pop();
-      if (/^[0-9a-f]{7,}$/.test(shown) && sha.startsWith(shown)) break;
+      if (/^[0-9a-f]{7,}$/.test(shown) && (sha.startsWith(shown) || shown.startsWith(sha))) break;
       if (Date.now() > until) throw new Error(`the site still shows "${build}", not ${sha}`);
       await new Promise((done) => { setTimeout(done, RETRY_MS); });
     }

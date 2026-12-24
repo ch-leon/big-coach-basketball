@@ -10,9 +10,11 @@ TypeScript, with every pixel of art generated in code. "Big Coach Basketball" is
 
 ## Play it
 
-The public link opens the [match lab](https://ch-leon.github.io/big-coach-basketball/) only. The club
-game runs from a checkout for now: `npm install`, then `npm run dev`. Putting it on a link is
-[#103](https://github.com/ch-leon/big-coach-basketball/issues/103).
+The club game is at [ch-leon.github.io/big-coach-basketball](https://ch-leon.github.io/big-coach-basketball/), in
+a browser, with the phone held sideways. Every merge to `main` updates it. The
+[match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and the
+[dunk reel](https://ch-leon.github.io/big-coach-basketball/#hooplab?reel=all) are on the same site. From a
+checkout: `npm install`, then `npm run dev`.
 
 ## Development checks
 
@@ -21,7 +23,7 @@ game runs from a checkout for now: `npm install`, then `npm run dev`. Putting it
   `?labs=1`. Then choose **Settings → Developer settings**. The
   [build flags](../../src/labs/flags.ts) disable these entry points for release.
   The [setup screen](../../src/ui/title.ts) controls which test options appear.
-- The [match lab](https://ch-leon.github.io/big-coach-basketball/) lets you select the
+- The [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) lets you select the
   teams and seed, then watch, pause, step and scrub the match.
 - Follow the [local commands](../../AGENTS.md#checks). `fork check` and `full suite` must both be green on
   a pull request.

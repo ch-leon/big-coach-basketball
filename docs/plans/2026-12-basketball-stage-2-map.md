@@ -86,7 +86,7 @@ pinned import list (`tests/qa/sportBoundary.pinned.json`), which most slices sho
 | **S18** Tests, workflows, documents | 13 | All | | The `full suite` check covers every test that is left, the season playthrough passes, and the agent instructions describe basketball |
 
 Between S10 and S12 the club has no match to watch: fixtures are played without a screen. That is safe
-because the public site opens the match lab only.
+because the public site opened the match lab only until the club had its match (#103).
 
 S16 takes the weather out of `src/fx/atmosphere.ts`, `src/fx/audio.ts` and `src/art/grounds/parts.ts`, so S15's art and sound follow it.
 
