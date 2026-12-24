@@ -115,7 +115,8 @@ function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): 
 
 /**
  * Two men this close in rating may change clubs, and a club's trades together may add or cost
- * its best five and its whole squad no more than this: a side built for its style is no better a side.
+ * its best five and its whole squad no more than this, leaving out the regular it always has: a side
+ * built for its style is no better a side.
  */
 const SWAP_RATING = 3;
 
