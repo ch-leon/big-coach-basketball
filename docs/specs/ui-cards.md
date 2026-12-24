@@ -220,7 +220,7 @@ the bar's action), and disabled stays visible and says why.
 | Drills | `19-drills` | Drill cards (Matchday, "Drill"): stat +0.5, the building, the price (mixed and struck as the code has them). The players picked sit under the cards with before → after. | One to three players, the blocks and dialogs. |
 | Kit bag | `20-kit-bag` | Gear cards: worn by, wearing in, in the kit bag, or locked with the source line. Bar: Give to a player. | The player rows, Take off, the confirm. |
 | Missions | `21-missions` | Mission cards: who, away, price, what it brings back, the offer line. Bar: Send someone. | Away now, the empty states, Call home. |
-| Supporters | `22-outreach` | Outreach-day cards: price, supporters (struck under Sheds FM), the block reason. Bar: Book day. | The one-in-three-weeks rule and the rest weeks. |
+| Supporters | `22-outreach` | Outreach-day cards: price, supporters (struck under Buzzer FM), the block reason. Bar: Book day. | The one-in-three-weeks rule and the rest weeks. |
 | Full time | `17-last-match` | The full-time card's pills (result, gate, ladder, injuries) on the same page as the report. | The report, as today. The per-player table is Later (§9). |
 
 Not cards: supporter milestones, the paywall, History, board objectives,

@@ -46,7 +46,7 @@ it('quotes the actual ruling, the lost edge, the replacement and all three dates
   openDecisions();
   tap('[data-mini-offer]');
   await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
-  expect(q('[data-mini-preview]')?.textContent).toMatch(/Hothead II.*easier to beat.*Brick Wall II.*Harder to get past/i);
+  expect(q('[data-mini-preview]')?.textContent).toMatch(/Hothead II.*easier to beat.*Brick Wall II.*Hard to shift under the ring/i);
   expect(q('[data-mini-ruling]')?.textContent).toMatch(/Mouthguard.*voluntary/i);
   expect(q('[data-mini-sacrifice]')?.textContent).toContain('Tyrese Whitbread covers SG');
   expect(q('[data-mini-deadline]')?.textContent).toMatch(/Week 8/);

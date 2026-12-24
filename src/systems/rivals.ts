@@ -31,6 +31,7 @@ import { GOLD_STAR_STRENGTH, goldStarIndex, withGoldStarTrait } from '../data/tr
 import { ageAndRetirePlayers } from './aging';
 import { STRENGTH_MAX, STRENGTH_MIN } from './league';
 import { poolTarget } from './freeagency';
+import { styleFit } from '../data/rivalClubs';
 import { hasStructuralCalendar } from './competitionCalendar';
 
 // ── Tuning ───────────────────────────────────────────────────────────────────
@@ -236,19 +237,27 @@ export function weakestPosition(squad: readonly Player[]): Position {
   return pick;
 }
 
+/** How well a man suits the club's way of playing, in stat points (data/rivalClubs.ts styleFit). */
+type Suits = (p: Player) => number;
+/** What that is worth against his rating when a rival picks between men of one position. */
+const SUIT_WEIGHT = 0.1;
+/** The better player first, with a lean to the ones who suit. */
+const bySuit = (suits: Suits = () => 0) => (a: Player, b: Player): number =>
+  overallRating(b) + SUIT_WEIGHT * suits(b) - overallRating(a) - SUIT_WEIGHT * suits(a) || a.id.localeCompare(b.id);
+
 /**
  * The free agent a rival would sign, or null: the best one at its weakest
  * position who beats its current best there; failing that, the best one who
  * would walk into its starting side. Academy prospects are the player's own and
  * are never taken.
  */
-export function pickSigning(squad: readonly Player[], freeAgents: readonly Player[]): Player | null {
+export function pickSigning(squad: readonly Player[], freeAgents: readonly Player[], suits?: Suits): Player | null {
   const pool = freeAgents.filter((p) => !p.junior);
   if (pool.length === 0) return null;
   const byOverall = (a: Player, b: Player): number => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id);
   const weak = weakestPosition(squad);
   const weakBest = bestByPosition(squad).get(weak) ?? 0;
-  const atWeak = pool.filter((p) => p.position === weak && overallRating(p) > weakBest).sort(byOverall);
+  const atWeak = pool.filter((p) => p.position === weak && overallRating(p) > weakBest).sort(bySuit(suits));
   if (atWeak[0]) return atWeak[0];
   const ranked = squad.map(overallRating).sort((a, b) => b - a);
   const cut = ranked[Math.min(ON_FIELD, ranked.length) - 1] ?? 0;
@@ -326,10 +335,10 @@ export function makeRoom(squad: readonly Player[], target: Player): { squad: Pla
  * nobody there, the best affordable one anywhere. Academy prospects are the
  * player's own and are never taken.
  */
-export function pickNeedSigning(squad: readonly Player[], freeAgents: readonly Player[], need: RivalNeed): Player | null {
+export function pickNeedSigning(squad: readonly Player[], freeAgents: readonly Player[], need: RivalNeed, suits?: Suits): Player | null {
   const byOverall = (a: Player, b: Player): number => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id);
   const affordable = freeAgents.filter((p) => !p.junior && makeRoom(squad, p) !== null).sort(byOverall);
-  return affordable.find((p) => p.position === need.position) ?? (need.kind === 'size' ? affordable[0] ?? null : null);
+  return affordable.filter((p) => p.position === need.position).sort(bySuit(suits))[0] ?? (need.kind === 'size' ? affordable[0] ?? null : null);
 }
 
 /** The lowest overall that makes the news: the top RIVAL_NOTABLE_SHARE of `pool` (Infinity when it is empty). */
@@ -384,6 +393,7 @@ export function rivalSigningTick(clubs: readonly RivalClub[], freeAgents: readon
     const i = (((start % n) + n) % n + k) % n;
     let club = out[i]!;
     if (club.id === playerId || !club.squad) continue;
+    const suits: Suits = (p) => styleFit(club.id, p);
     for (let t = 0; t < perClub; t++) {
       if (pool.filter((p) => !p.junior).length <= RIVAL_POOL_FLOOR) break;
       const squad: Player[] = club.squad!;
@@ -396,7 +406,7 @@ export function rivalSigningTick(clubs: readonly RivalClub[], freeAgents: readon
         return room && capRoomFor(room.squad, account, season, salaryDemand(p))
           && cash >= signingFeeQuote(salaryDemand(p), false) + (room.released ? releaseTerms(room.released, season, week, duration).payout : 0);
       });
-      const target = need ? pickNeedSigning(squad, affordable, need) : pickSigning(squad, affordable);
+      const target = need ? pickNeedSigning(squad, affordable, need, suits) : pickSigning(squad, affordable, suits);
       if (!target) break;
       // Make room under the squad limit and the salary cap by releasing the weakest
       // player (one at most); annual commitment and cash were checked above.

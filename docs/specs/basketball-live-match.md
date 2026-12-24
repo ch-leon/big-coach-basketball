@@ -129,7 +129,7 @@ about as much as 3 stat points.
 
 **How much a rating shows (as built).** Played at face value, a 20-point gap was a certainty: a 70
 side beat a 50 in 94% of the games not level. So a player's stats are drawn toward 60 as a match
-starts, by `stat.effect` (0.3: an 80 plays as a 66). The order of players and every contest's rule
+starts, by `stat.effect` (0.33: an 80 plays as a 66.6). The order of players and every contest's rule
 stay as they are; the size of a gap is one number.
 
 ### 3.3 Positions and groups
@@ -400,43 +400,42 @@ and in a lab address: `home=red.inside.zone`.
 
 **What makes the counters (24 December 2026, [#91](https://github.com/ch-leon/big-coach-basketball/issues/91)).**
 
-- **Zone** keeps sides off the rim (32% of their shots against 35% for Man) and smothers what they get
+- **Zone** keeps sides off the rim (34% of their shots against 37% for Man) and smothers what they get
   there. It gives up the early shot, before it has set, and loses the odd cutter. Motion finds the gaps in it.
 - **Press** wears its own men out: running on defence costs them twice the legs. It gives up the early shot and jumps
   the cutter. It is run past less often than it was (12% of trips, not 27%), so fast breaks make 15 to
-  17.5% of the points against it, inside the [§12](#12-balance-targets) band. They were 19 to 21%.
+  18% of the points against it, inside the [§12](#12-balance-targets) band. They were 19 to 21%.
 
-Share of games won by the side with the attack, 60 v 60, 4,000 matches a cell with the luck of the shots
-taken out ([how](basketball-tuning.md#shot-luck-out)), ±0.6. The away side defends with the column's
-plan, and the other end of the floor is Balanced against Man:
+Share of games won by the side with the attack, 60 v 60, 2,500 matches a cell with the luck of the shots
+taken out ([how](basketball-tuning.md#shot-luck-out)), ±0.8. The away side defends with the column's
+plan, and the other end of the floor is Balanced against Man. Measured again with the changes of
+[#92](https://github.com/ch-leon/big-coach-basketball/issues/92), which let a good shooter have the ball more
+(Run and gun against Man and Press are from 7,500 matches, ±0.45):
 
 | | Man | Zone | Press | Average |
 |---|---|---|---|---|
-| Inside | 48.7% | 44.3% | 48.6% | 47.2% |
-| Balanced | 49.2% | 52.2% | 47.4% | 49.6% |
-| Perimeter | 50.8% | 55.1% | 49.4% | 51.8% |
-| Run and gun | 48.9% | 53.8% | 53.3% | 52.0% |
-| Motion | 52.9% | 57.7% | 47.2% | 52.6% |
-| Average | 50.1% | 52.6% | 49.2% | |
+| Inside | 50.5% | 45.1% | 49.4% | 48.3% |
+| Balanced | 50.4% | 51.7% | 47.2% | 49.8% |
+| Perimeter | 49.3% | 55.2% | 48.0% | 50.8% |
+| Run and gun | 49.7% | 54.3% | 52.7% | 52.2% |
+| Motion | 51.9% | 57.2% | 47.3% | 52.1% |
+| Average | 50.4% | 52.7% | 48.9% | |
 
-| Counter | Wanted | Swing against the same plan v Man, ±0.9 |
+| Counter | Wanted | Swing against the same plan v Man, ±1.1 |
 |---|---|---|
-| Inside v Zone | − | -4.4 |
-| Perimeter v Zone | + | +4.3 |
-| Run and gun v Zone | + | +4.9 |
-| Run and gun v Press | + | +4.4 |
-| Motion v Zone | + | +4.8 |
-| Motion v Press | − | -5.7 |
-| Motion v Man, against Balanced v Man | + | +3.7 |
+| Inside v Zone | − | -5.4 |
+| Perimeter v Zone | + | +5.9 |
+| Run and gun v Zone | + | +4.6 |
+| Run and gun v Press | + | +3.0 (±0.6) |
+| Motion v Zone | + | +5.3 |
+| Motion v Press | − | -4.6 |
+| Motion v Man, against Balanced v Man | + | +1.5 |
 
-Run and gun and Motion, against Man and Zone, are 6,000 matches a cell. The other three Zone cells were
-played with `cover.zone.flat` at 31, not 33, which only touches how often a break catches the Zone up the floor.
-
-**The acceptance test is met but for one counter.** Six of the seven are worth 4 to 6 points and no plan
-averages above 53%. Motion against Man wins 52.9%. That is 3.7 more than Balanced measured there, but
-Balanced against Man is the same side twice, so its true share is 50% and the counter is really worth
-about 3. It cannot reach 4 under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer
-against a Press average 53.3%. The most the cap allows is 3.7. The cap wins.
+**The acceptance test is met but for two counters.** Five of the seven are worth 4 to 6 points and no plan
+averages above 53%. Run and gun against a Press is worth about 3 since #92, a point short; it has room under the cap to be
+put back. Motion against Man is worth about 2. It cannot reach 4
+under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer against a Press average
+53.3%. The cap wins.
 
 **Fit, measured.** A lab squad built for a plan (`red.forgun`) trades 20 points of what the plan does not need
 for 20 of what it does, so it is no better a squad. Two rules carry the fit that the contests did not
@@ -454,7 +453,7 @@ just before the last small change to the Zone, 1 point of make % on `inside` and
 | Press | Strength and Shooting for Speed and Stamina | +4.4 | +1.2 |
 
 So the right plan is worth about 2 to 3.5 points more to a squad built for it than to an ordinary one. Each row
-alone is only one to two standard errors from nothing (±1.8); that all six agree is the evidence.
+alone is only one to two standard errors from nothing (±1.8); that all six agree is the evidence. (Measured for #91, before #92.)
 
 ### 6.3 Rotation
 
@@ -470,13 +469,12 @@ The coach can change the plan and the five at each quarter break, at half-time a
 timeout.
 
 **As built (M3).** A preset is how long a starter plays before a planned rest and the least he
-rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. A side makes at
+rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. That is for up to about 42 Stamina. A fitter man stays on longer: 2:33 at 60 on Standard, 2:59 at 80 ([#92](https://github.com/ch-leon/big-coach-basketball/issues/92)). A side makes at
 most two planned changes on one whistle. A blowout is 13 or more with a minute left, and both benches
 finish it; in any closer last minute the starters come back. One foul short of out, a player plays it
 safe: he fouls a shot, a drive or on a reach 40% less often. The man coming off runs to the scorer's table, the new man takes his
 place there, and play waits for him. No change uses a dice roll. If a side ever has fewer than
-five men who have not fouled out, a man who has plays on. The coach's own changes at a break
-come with M7.
+five men who have not fouled out, a man who has plays on.
 
 ## 7. Set plays
 
@@ -492,6 +490,55 @@ Bought and taken as now: up to three into a match, from the attack coach.
 A play starts from one of four places: a half-court set, out of a timeout, a sideline
 inbound, a baseline inbound. Each is a short script of named steps with roles. It is
 shown on court, and it visibly works or breaks down.
+
+**Built first (24 December 2026, [#123](https://github.com/ch-leon/big-coach-basketball/issues/123)), and tried in
+the lab only.** Six plays run from a half-court set, and from a sideline inbound once the ball has come up. No
+club has any yet, and a side without plays plays exactly the match it did. Still to come: plays for your
+club and its rivals, calling one from a timeout ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)),
+buying them from the attack coach ([#116](https://github.com/ch-leon/big-coach-basketball/issues/116)), and a
+baseline inbound under the hoop you attack, which the match does not have.
+
+| Play | Family | What happens | It breaks down when |
+|---|---|---|---|
+| **Up High** | Pick and roll | A big man screens up top and rolls. The handler drives, shoots if his man goes under, or finds the roller if two come at him | The drive is cut off |
+| **Pop Shop** | Pick and roll | The big man who can shoot screens, then steps out for a three | His man stays with him |
+| **Elbow Room** | Isolation | Four men clear out and the best driver goes at his man | He is cut off |
+| **Feed the Big Fella** | Post-up | Into the wing, then to the big man with his defender sealed behind him. Doubled, he passes out | He cannot seal, or gives it back |
+| **Traffic Jam** | Off the ball | The best shooter runs off two screens to the far corner | His man gets through both |
+| **Special Delivery** | Off the ball | A back screen, and a lob thrown up at the rim | His man is not caught on the screen |
+
+- **Who.** The play picks its own man: the best at what it asks for among the places it may go to.
+- **How often.** A side with three plays calls one on 35% of the trips that come to a set (65% off a sideline inbound), a third
+  as often for each play. None is started late in the clock, or by a side holding the ball or chasing the game.
+- **The defence learns.** Each time it has seen a play that match, the play works a little less.
+- **On court.** The play's name goes up over the man it is for, and the men's routes are chalked on the floor, gold once it has
+  made its chance. The commentary says when it worked and when it did not.
+- **When it breaks down** the five play on with what is left on the shot clock.
+
+**First balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
+out, ±1.1 a row, so ±1.6 on a difference. The aim is 1 to 3 points for a good play, and a loss for one that does not suit the squad.
+
+| Squad | Play | Wins | Against the same squad with none |
+|---|---|---|---|
+| Ordinary (50.2% with none) | Up High | 50.1% | -0.1 |
+| | Pop Shop | 53.4% | +3.2 |
+| | Elbow Room | 49.7% | -0.5 |
+| | Feed the Big Fella | 52.3% | +2.1 |
+| | Traffic Jam | 53.6% | +3.4 |
+| | Special Delivery | 52.6% | +2.4 |
+| | Up High, Feed the Big Fella and Special Delivery | 52.7% | +2.5 |
+| Quick handlers (44.7% with none) | Elbow Room | 46.5% | +1.8 |
+| Shooters (52.4% with none) | Traffic Jam | 52.8% | +0.4 |
+| | Feed the Big Fella | 50.1% | -2.3 |
+| Strong men (51.0% with none) | Traffic Jam | 52.9% | +1.9 |
+| | Feed the Big Fella | 51.2% | +0.2 |
+
+Four of the six are about the right size. Up High and Elbow Room are worth nothing to an ordinary squad yet, and the last
+five rows do not show clearly that a play suits the squad built for it. Those five, and the ordinary squad's Feed the Big Fella,
+Traffic Jam and Special Delivery, were played before defenders could reach for the ball during a play, which is a small change.
+With both sides running plays there were 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets).
+So the plays need a longer
+run, and tuning, before any club has them.
 
 ## 8. Coach calls
 
@@ -705,10 +752,29 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
 - **Experience:** from points, assists, rebounds and player of the match.
 - **Deterministic:** a match is its seed, sheets, calls and plans.
-- **The quick score model**, for rival fixtures nobody watches: each side scores
-  `30 + 0.35 × (its strength − the other's)`, plus or minus up to 9, scaled by quarter
-  length. A tie is broken by one-minute periods of up to 4 points each until someone
-  leads. M7 fits the 30, the 0.35 and the 9 to the live sim's mean and spread.
+- **Injuries, as built** ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)). A man's sheet may carry
+  `injury`, his chance of being hurt if he plays the whole match; what he really runs is that times his share of it.
+  It is settled before the tip from its own stream of rolls, so with no chance set every seed plays as it did, and one
+  man's luck never moves another's. Hurt, he limps (`hurt.pace`) until his side or the other has the ball under control
+  with nothing on. Then play stops, he is replaced, and he does not come back. With nobody left to send on, he stays.
+  The result names each man and the quarter. The club sets the chance from his injury risk (2.2% for a risk of 20,
+  more if he is injury prone, times the difficulty's rate) and rolls the weeks he misses.
+- **Changes of plan, as built.** A sheet may carry `breaks`, what it changes to at each break in turn, and `behind`, what
+  it changes to instead at a break it reaches `by` points down or more. A change names an offence, a defence, a
+  rotation or any of them; what it leaves out stays. The changes are part of the sheet, so a replay is the same match.
+- **The quick score model**, for rival fixtures nobody watches (`CHEAP` in `src/systems/fixtures.ts`): each side scores
+  `21.5 + 0.19 × (its strength − the other's)` plus a whole number from 0 to 20. The side ahead before rounding wins a level
+  score by 3. Fitted to the match with `npm run quick-fit`, 1,000 matches a gap, the two sides around strength 60:
+
+  | Stronger by | Match: wins, margin | Quick score: wins, margin |
+  |---|---|---|
+  | 0 | 47%, -0.4 | 50%, 0.0 |
+  | 10 | 67%, 3.2 | 65%, 3.1 |
+  | 20 | 80%, 7.2 | 79%, 7.1 |
+  | 30 | 91%, 10.9 | 90%, 11.0 |
+
+  Both sides together score 63 in each, and a margin strays about 9 from its average in each. The match's own figures are good to
+  ±1.5 wins in 100 and ±0.3 points.
 
 ## 14. Code
 

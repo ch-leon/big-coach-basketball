@@ -92,6 +92,7 @@ export function endQuarter(st: HoopsState): void {
     emit(st, 'end', home >= away ? 'home' : 'away', home === away ? `Full time, all square: ${scoreLine(st)}` : `Full time: ${scoreLine(st)}`, { quarter: c.quarter });
     return;
   }
+  changePlans(st);
   restAtBreak(st, c.quarters % 2 === 0 && c.quarter === c.quarters / 2);
   callSubs(st, null, { quarter: c.quarter + 1, left: periodTicks(c, c.quarter + 1) });
   const next = opensQuarter(st.tipWinner, c.quarter + 1);
@@ -99,6 +100,18 @@ export function endQuarter(st: HoopsState): void {
   const { out } = sidelineSpots(next, halfWay());
   dropBall(st, ballMan(st, next, out), out, HOOPS.clock.interval);
   st.phase = { kind: 'interval', start: st.tick };
+}
+
+/** What the coaches settled on before the match for this break (§6.3): the plan for being behind first, else the break's own. */
+function changePlans(st: HoopsState): void {
+  for (const side of ['home', 'away'] as const) {
+    const { breaks, behind } = st.teams[side];
+    const down = st.score[otherSide(side)] - st.score[side];
+    const to = behind && down >= behind.by ? behind : breaks?.[st.clock.quarter - 1];
+    if (!to) continue;
+    st.plan[side] = { offence: to.offence ?? st.plan[side].offence, defence: to.defence ?? st.plan[side].defence };
+    st.rotation[side] = to.rotation ?? st.rotation[side];
+  }
 }
 
 /** The man who goes for a dead ball at `at`: the nearest who is not the point guard, nor on his way off. */

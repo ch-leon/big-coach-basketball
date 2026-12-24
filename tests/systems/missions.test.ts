@@ -194,17 +194,17 @@ describe('who can go', () => {
     await leagueCareer();
     const s = until(5);
     const ranked = [...s.squad].sort((a, b) => overallRating(b) - overallRating(a));
-    expect(firstGradeIds(s.squad)).toEqual(new Set(ranked.slice(0, 9).map(p => p.id)));
-    // Everyone rated the same: the nine youngest, then squad order.
+    expect(firstGradeIds(s.squad)).toEqual(new Set(ranked.slice(0, 5).map(p => p.id)));
+    // Everyone rated the same: the youngest first, then squad order.
     // (A new career starts with 10 players, so the youngest is the last man.)
     const youngest = s.squad.length - 1;
     const same = s.squad.map((p, i) => ({ ...p, position: s.squad[0]!.position, stats: s.squad[0]!.stats, age: i === youngest ? 19 : 25 }));
-    const nine = (ps: typeof same) => [ps[youngest]!.id, ...ps.filter((_, i) => i !== youngest).map(p => p.id)].slice(0, 9);
-    expect([...firstGradeIds(same)]).toEqual(nine(same));
+    const five = (ps: typeof same) => [ps[youngest]!.id, ...ps.filter((_, i) => i !== youngest).map(p => p.id)].slice(0, 5);
+    expect([...firstGradeIds(same)]).toEqual(five(same));
     // An injured or suspended player gives up his place.
     same[0]!.injuredWeeks = 2;
     same[1]!.suspendedWeeks = 1;
-    expect([...firstGradeIds(same)]).toEqual([same[youngest]!.id, ...same.slice(2, youngest).map(p => p.id)].slice(0, 9));
+    expect([...firstGradeIds(same)]).toEqual([same[youngest]!.id, ...same.slice(2, youngest).map(p => p.id)].slice(0, 5));
   });
 
   it('refuses a player outside the best five', async () => {
@@ -212,11 +212,11 @@ describe('who can go', () => {
     const s = ready(until(5));
     const reserve = s.squad.find(p => !firstGradeIds(s.squad).has(p.id))!;
     expect(previewMission(s, 'roundabout', reserve.id)).toMatchObject({ ok: false, reason: 'not-first-grade',
-      message: expect.stringMatching(/first-grader/) });
+      message: expect.stringMatching(/a starter/) });
     const candidates = missionCandidates(s, 'roundabout');
     expect(candidates.map(c => c.player.id)).toEqual(s.squad.map(p => p.id));
-    expect(candidates.filter(c => c.block === null)).toHaveLength(9);
-    expect(candidates.filter(c => c.block?.reason === 'not-first-grade')).toHaveLength(s.squad.length - 9);
+    expect(candidates.filter(c => c.block === null)).toHaveLength(5);
+    expect(candidates.filter(c => c.block?.reason === 'not-first-grade')).toHaveLength(s.squad.length - 5);
   });
 
   it('refuses an injured or a suspended player', async () => {

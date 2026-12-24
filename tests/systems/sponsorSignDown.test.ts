@@ -94,19 +94,19 @@ afterEach(() => {
 });
 
 describe('the preview', () => {
-  it('Sheds FM on a full level-1 board: its space comes free, its perk stops, nothing else is promised', () => {
+  it('Buzzer FM on a full level-1 board: its space comes free, its perk stops, nothing else is promised', () => {
     setup({ sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'shedsFm'] } });
     expect(capture('shedsFm')).toEqual({ sponsorId: 'shedsFm', signed: ['dazzasUtes', 'wanderingDimSim', 'shedsFm'], spaces: 3,
       hadSpace: true, slidesIn: null, freesSpace: true, gearKept: null });
     expect(sponsorSignDownText({ sponsorId: 'shedsFm', slidesIn: null, freesSpace: true }))
-      .toBe('The Sheds FM sign is down. No hard feelings. Mostly. A space is free on the board.');
+      .toBe('The Buzzer FM sign is down. No hard feelings. Mostly. A space is free on the board.');
   });
 
   it('names the signed sponsor waiting past the last space, who goes up in its place', () => {
     setup({ sponsors: { signed: ['dazzasUtes', 'shedsFm', 'wanderingDimSim', 'bigRegs', 'noLookPizza'] } });
     expect(capture('shedsFm')).toMatchObject({ hadSpace: true, slidesIn: 'bigRegs', freesSpace: false });
     expect(sponsorSignDownText({ sponsorId: 'shedsFm', slidesIn: 'bigRegs', freesSpace: false }))
-      .toBe('The Sheds FM sign is down. No hard feelings. Mostly. Big Reg\'s Worm Farm goes up in its place.');
+      .toBe('The Buzzer FM sign is down. No hard feelings. Mostly. Big Reg\'s Worm Farm goes up in its place.');
   });
 
   it('a sponsor past the last space, or with the board gone, frees nothing and moves nobody', () => {
@@ -126,13 +126,13 @@ describe('the preview', () => {
 
   it('refuses a sponsor not signed and an unknown one', () => {
     setup({ sponsors: { signed: ['dazzasUtes'], steps: { shedsFm: 2 } } });
-    expect(captureSignDownPreview('shedsFm')).toEqual({ ok: false, reason: 'not-signed', message: 'Sheds FM isn\'t signed, so there\'s no sign to take down.' });
+    expect(captureSignDownPreview('shedsFm')).toEqual({ ok: false, reason: 'not-signed', message: 'Buzzer FM isn\'t signed, so there\'s no sign to take down.' });
     expect(previewSignDown(getState(), 'nobody' as SponsorId)).toMatchObject({ ok: false, reason: 'unknown' });
   });
 });
 
 describe('taking it down', () => {
-  it('Sheds FM comes down from a full level-1 board for nothing: the space is free, its perk stops, a sit-down can follow, and a reload keeps it', () => {
+  it('Buzzer FM comes down from a full level-1 board for nothing: the space is free, its perk stops, a sit-down can follow, and a reload keeps it', () => {
     const { notices } = setup({ snags: 60, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'shedsFm'] } });
     const before = getState();
     expect(sponsorOutreachSupporters(before)).toBe(30);
@@ -144,7 +144,7 @@ describe('taking it down', () => {
     expect({ ...after.clubLoop, sponsors: null }).toEqual({ ...before.clubLoop, sponsors: null });
     expect(sponsorOutreachSupporters(after)).toBe(0);
     expect(sponsorPerkOn(after, 'shedsFm')).toBe(false);
-    expect(notices).toEqual([{ text: 'The Sheds FM sign is down. No hard feelings. Mostly. A space is free on the board.', kind: 'info' }]);
+    expect(notices).toEqual([{ text: 'The Buzzer FM sign is down. No hard feelings. Mostly. A space is free on the board.', kind: 'info' }]);
     // The space is free: Big Reg will take a sit-down this same week.
     expect(sponsorOptions(after).find(o => o.sponsor.id === 'bigRegs')!.block).toBeNull();
     const sitDown = captureSitDownPreview('bigRegs');

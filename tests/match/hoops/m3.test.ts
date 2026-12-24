@@ -276,5 +276,10 @@ describe('M3 bands over many seeds (§12)', () => {
     expect(Math.abs(luck.mean)).toBeLessThan(3 * luck.se);
     expect(stats.homeFair!.se).toBeLessThan(0.9 * stats.home!.se);
     expect(stats.edgeFair!.se).toBeLessThan(0.75 * stats.homeEdge!.se);
+    // Following one starter adds his own line and leaves the rest of the report as it was.
+    const his = measureMatches(results, 'C');
+    expect(his).toMatchObject(stats);
+    expect(his['man-points']!.mean).toBeCloseTo(results.reduce((n, r) => n + r.players[4]!.points, 0) / results.length);
+    expect(his['man-minutes']!.mean).toBeCloseTo(results.reduce((n, r) => n + r.men[4]!.played, 0) / results.length / 60);
   }, 120_000);
 });

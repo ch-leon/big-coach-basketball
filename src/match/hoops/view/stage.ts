@@ -12,10 +12,11 @@ import { ballPlace } from '../ball';
 import { attackDir, hoopAt, hoopOf } from '../court';
 import { HOOPS } from '../knobs';
 import { hooperMen, type LookFor } from './art/hooper/cast';
-import type { HoopsSnapshot } from '../snapshot';
-import { ANIM, beaten, contester, cycleRate, isDunk, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type AnimPick, type Facing, type Moments, type Motion } from './anim';
+import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
+import { ANIM, beaten, contester, crowdMood, cycleRate, isDunk, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type AnimPick, type Facing, type Moments, type Motion } from './anim';
 import { hooperAnchors, type Anchors, type Hooper } from './art/hooper/body';
 import { FRAMES, GATHERED, holding, RELEASED, type HoopsAnim, type HooperPicture, type View } from './art/hooper/picture';
+import { BENCH, BenchView, changeNo, offAt } from './bench';
 import { courtToWorld, headingToScreen, LIFT_PX } from './layout';
 import { SHOW, yawAt, type Show } from './show/choreo';
 import { STYLES } from './show/styles';
@@ -79,6 +80,8 @@ export interface StageBody {
   /** How far he still is from the sim's spot, once whatever had him elsewhere is over: it closes quickly. */
   slip: { x: number; ground: number };
   slipping: boolean;
+  /** How far a man just on still is behind the match, world px: he runs on from where he was waiting. */
+  late: { x: number; ground: number };
   /** Where a dunk put him: the floor under a man knocked down by it, or where the dunker was as it went in, and the tick it did. */
   fell: { x: number; ground: number; up: number; tick: number };
   /** The tick (with fraction) his gather began, or NaN. */
@@ -120,7 +123,9 @@ const nobody = (): never => {
 
 export class Stage {
   /** The twenty, by id. */
-  private readonly men: readonly Hooper[];
+  readonly men: readonly Hooper[];
+  /** Everyone who isn't. */
+  readonly bench: BenchView;
   /** The ten places on the floor. */
   readonly bodies: StageBody[];
   readonly ball: StageBall = { x: 0, ground: 0, height: 0, loose: true, by: -1, depth: 0 };
@@ -139,6 +144,8 @@ export class Stage {
   private path = NaN;
   /** The tick the dunk in the air took off, or NaN. */
   private flight = NaN;
+  /** The snapshot last shown. */
+  private lastTick = -1;
   /** Where the ball was in the last picture. */
   private readonly was: Spot = { x: 0, ground: 0, height: 0 };
   /** A picture to ask about without showing it. */
@@ -147,6 +154,7 @@ export class Stage {
   /** For the match `s` is from, at whatever tick. */
   constructor(s: HoopsSnapshot, lookFor?: LookFor) {
     this.men = hooperMen(s.men, lookFor);
+    this.bench = new BenchView(s);
     this.bodies = s.players.map((p) => this.men[p.man]!).map((hooper, i) => ({
       hooper,
       motion: { speed: 0, cycle: i * 0.29, gather: -1, atRim: false, boarding: false, lift: 0, moving: false, floored: NaN },
@@ -160,6 +168,7 @@ export class Stage {
       airborne: false,
       slip: { x: 0, ground: 0 },
       slipping: false,
+      late: { x: 0, ground: 0 },
       fell: { x: 0, ground: 0, up: 0, tick: NaN },
       gatherFrom: NaN,
       boardFrom: NaN,
@@ -168,9 +177,9 @@ export class Stage {
 
   /**
    * The picture `alpha` of the way from `prev` to `cur`, `dt` seconds of play after the
-   * last. `moments` must be read already. After a jump (a seek, a step) nothing eases.
+   * last. `moments` must be read already, and `history` is every event so far. After a jump (a seek, a step) nothing eases.
    */
-  update(prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, dt: number, jumped: boolean): void {
+  update(prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, dt: number, jumped: boolean, history: readonly HoopsEvent[] = []): void {
     // What is going on is the earlier snapshot's until the later one's tick arrives, so a flight is seen to its end.
     // (No tick follows full time, so the play stops part of the way to it.)
     this.ctx.snap = alpha < 1 && cur.phase !== 'over' ? prev : cur;
@@ -178,6 +187,12 @@ export class Stage {
     this.ball.by = -1;
     this.show = null;
     this.settle(jumped);
+    // Play picks up from the snapshot before the one a seek or a step stopped on: a tick back is a jump to the bench.
+    const again = jumped || this.ctx.snap.tick < this.lastTick;
+    this.lastTick = this.ctx.snap.tick;
+    this.changeOver(again);
+    const { mood, beat } = crowdMood(this.ctx.snap, this.moments, this.ctx.time);
+    this.bench.update(this.ctx.snap, this.ctx.time, history, dt, again, mood, beat, (place) => ({ x: this.bodies[place]!.x, y: this.bodies[place]!.ground }));
     for (let i = 0; i < this.bodies.length; i++) this.body(i, prev, cur, alpha, dt, jumped);
     this.placeBall(prev, cur, alpha, dt, jumped);
   }
@@ -190,6 +205,47 @@ export class Stage {
     if (!dunk) this.ctx.under = undefined;
     else if (this.ctx.under === undefined || t0 !== this.flight || jumped) this.ctx.under = contester(now);
     this.flight = dunk ? t0 : NaN;
+  }
+
+  /** Whoever has just taken a place runs on from where he was waiting for it. */
+  private changeOver(jumped: boolean): void {
+    this.bodies.forEach((b, i) => {
+      const man = this.ctx.snap.players[i]!.man;
+      if (jumped) b.late.x = b.late.ground = 0;
+      else if (this.men[man] !== b.hooper) {
+        const from = this.bench.where(man, this.pt);
+        // (Against the sim's own spot, which `body` puts him on.)
+        const at = courtToWorld(this.ctx.snap.players[i]!.at.x, this.ctx.snap.players[i]!.at.y, 0, this.vec);
+        b.late.x = from ? from.x - at.x : 0;
+        b.late.ground = from ? from.y - at.y : 0;
+        b.away = b.slipping = false;
+      }
+    });
+  }
+
+  /** Coming off, he makes for his own spot at the table, clear of the next man; just on, he runs in from his. */
+  private atTable(i: number, now: HoopsSnapshot, dt: number): boolean {
+    const b = this.bodies[i]!;
+    const c = now.changes.find((q) => q.player === i);
+    if (c) {
+      const p = now.players[i]!;
+      const to = offAt(p.side, changeNo(c));
+      const w = smooth(1 - (Math.hypot(p.at.x - c.at.x, p.at.y - c.at.y) - HOOPS.subs.reach) / BENCH.ease);
+      courtToWorld((to.x - c.at.x) * w, (to.y - c.at.y) * w, 0, this.pt);
+      b.x += this.pt.x;
+      b.ground += this.pt.y;
+      return w > 0;
+    }
+    const far = Math.hypot(b.late.x, b.late.ground);
+    if (far === 0) return false;
+    // A metre is the same number of px along the court as across it.
+    courtToWorld(BENCH.catchUp * dt, 0, 0, this.pt);
+    const left = Math.max(0, 1 - Math.hypot(this.pt.x, this.pt.y) / far);
+    b.late.x *= left;
+    b.late.ground *= left;
+    b.x += b.late.x;
+    b.ground += b.late.ground;
+    return left > 0;
   }
 
   private body(i: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, dt: number, jumped: boolean): void {
@@ -224,7 +280,7 @@ export class Stage {
       b.motion.cycle = 0;
       pick.frame = 0;
     }
-    b.motion.moving = pick.moving || pick.anim === 'run';
+    b.motion.moving = pick.moving || pick.anim === 'run' || pick.anim === 'trudge';
     b.motion.cycle += dt * cycleRate(pick.anim, b.motion.speed);
     // (Time stops at full time, so nobody is left on his way down.)
     b.motion.lift = jumped || now.phase === 'over' || pick.show ? pick.lift : easeLift(b.motion.lift, pick.lift, dt);
@@ -257,6 +313,13 @@ export class Stage {
     if (pick.show && pick.show.s > SHOW.up) pick.toRim *= mix(1, this.idle(i, prev, cur, alpha), smooth((pick.show.s - SHOW.up) / 0.25));
     if (pick.toRim > 0) this.toRim(i, now, pick);
     else this.under(i, prev, cur, alpha);
+    if (this.atTable(i, now, dt)) {
+      b.away = true;
+      b.slip.x = b.slip.ground = 0;
+      b.slipping = false;
+      if (pick.ball) this.ball.by = i;
+      return;
+    }
     // Let go of early (his free throw, a quick inbound), he slides back to his spot rather than jumping there.
     if (jumped || b.away) b.slip.x = b.slip.ground = 0;
     else if (wasAway) {

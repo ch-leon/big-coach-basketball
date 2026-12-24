@@ -7,6 +7,7 @@ import { arrive, integrate, separate } from '../core/body';
 import { add, dist, lerp, norm, scale, sub, type Vec } from '../core/vec';
 import { attackDir, clampToFloor, depthFrom, fromBaseline, type Side } from './court';
 import { HOOPS } from './knobs';
+import { followed, playJob } from './plays/where';
 import { cover, zoneSpot } from './tactics';
 import { attackHoop, inSlot, markOf, type HoopsPlayer, type HoopsState } from './state';
 
@@ -33,8 +34,10 @@ export function guardSpot(st: HoopsState, d: HoopsPlayer, ballAt: Vec, onBall = 
   const df = HOOPS.defence;
   const hasBall = st.ball.kind === 'held' && st.ball.by === man.id;
   if (hasBall) return toward(man.body.pos, hoop, Math.min(onBall, dist(man.body.pos, hoop)));
-  const base = toward(man.body.pos, hoop, Math.min(df.offBall * c.offBall, dist(man.body.pos, hoop) * df.halfWay));
-  const sag = Math.min(df.sagMax, df.sagPerM * dist(man.body.pos, ballAt)) * c.sag;
+  // The man a set play is for, and the man screening for him, are followed closer than anyone else off the ball.
+  const close = followed(st, man) ? HOOPS.play.follow : 1;
+  const base = toward(man.body.pos, hoop, Math.min(df.offBall * c.offBall * close, dist(man.body.pos, hoop) * df.halfWay));
+  const sag = Math.min(df.sagMax, df.sagPerM * dist(man.body.pos, ballAt)) * c.sag * close;
   const spot = lerp(base, hoop, sag);
   return c.zone > 0 ? lerp(spot, zoneSpot(st.offence, d.slot, ballAt), c.zone) : spot;
 }
@@ -72,7 +75,10 @@ export function setShape(st: HoopsState, ballAt: Vec, skip: ReadonlySet<number> 
   for (const p of st.players) {
     if (skip.has(p.id)) continue;
     const spot = spotOf(p.side, p.slot);
-    if (p.side === st.offence) send(p, spot, paceTo(p, spot), 'space');
+    // A set play has its own spots (§7).
+    const play = p.side === st.offence ? playJob(st, p) : null;
+    if (play) send(p, play.at, play.pace, play.job);
+    else if (p.side === st.offence) send(p, spot, paceTo(p, spot), 'space');
     else if (p === second) send(p, toward(ballAt, p.body.pos, HOOPS.press.wait), m.guard, 'help');
     else send(p, guardSpot(st, p, ballAt), m.guard, 'guard');
   }

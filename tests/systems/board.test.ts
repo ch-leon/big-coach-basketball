@@ -57,7 +57,7 @@ describe('generateObjectives', () => {
     const s = getState();
     const expected = [
       { id: 's1-finals', kind: 'finals', text: finalsObjectiveText(9), target: 9, status: 'pending' },
-      { id: 's1-rival', kind: 'beatRival', target: 0, rivalId: 'rival-brumbies', status: 'pending', text: 'Finish above Ballarat Bushrangers' },
+      { id: 's1-rival', kind: 'beatRival', target: 0, rivalId: 'rival-brumbies', status: 'pending', text: 'Finish above Innisfail Cassowaries' },
     ];
     expect(generateObjectives(s)).toEqual(expected);
     expect(generateObjectives({ ...s, home: { town: 'Unlisted' } })).toEqual(expected);
@@ -424,7 +424,7 @@ describe('boardVerdictReason (#1776)', () => {
       .toBe('You finished 9th, 3 places short of the top 6, and stopped short of 99 facilities, which cost you 2 points of patience.');
   });
 
-  const SAVED = 'You stopped short of 99 facilities and the board has no patience left, but nobody sacks a premiership coach.';
+  const SAVED = 'You stopped short of 99 facilities and the board has no patience left, but nobody sacks a title-winning coach.';
   it('credits the premiership only when the board is out of patience', () => {
     const title = { ladderPosition: 7, playedGrandFinal: true, premiership: true };
     const saved = judge([FINALS, BUILD], 1, title);

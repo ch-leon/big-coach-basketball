@@ -47,7 +47,7 @@ export function fmtMoneyInOut(m: NonNullable<SeasonReview['money']>): string {
   return `In ${fmtMoney(m.in)} · Out ${fmtMoney(m.out)} · Net ${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))}`;
 }
 
-/** "Redcliffe Reapers 70→73 rising, Launceston Larrikins 42→40 sliding". */
+/** "Ballina Big Prawns 70→73 rising, Tamworth Twangers 42→40 sliding". */
 export function fmtMovers(movers: NonNullable<SeasonReview['movers']>): string {
   return movers.map((m) => `${m.name} ${m.from}→${m.to} ${m.to > m.from ? 'rising' : 'sliding'}`).join(', ');
 }
@@ -145,20 +145,21 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   const decision = seriesDecision ?? (move ? `${move.name} unlocked permanently. Choose your league for next season.`
     : 'Choose your league for next season.');
   const done = choosing ? button(`Season ${entry.season + 1} ▸`, () => {
-    if (!canChoose()) return;
-    closeScreen(); opts.onChooseLeague!(opts.invitationLeagueId);
+    closeScreen();
+    // The league may have been chosen from the dock already, so there is only the review to put away.
+    if (canChoose()) opts.onChooseLeague!(opts.invitationLeagueId);
   }, { class: 'nrl-btn-primary nrl-review-done' }) : button(`Season ${entry.season + 1} ▸`, () => closeScreen(), { class: 'nrl-btn-primary nrl-review-done' });
   if (choosing) done.setAttribute('data-review-choose-league', '');
 
   // The finish banner: the big finish, how the season ended, History and the one primary beside it.
   const pos = entry.ladderPosition > 0 ? ordinal(entry.ladderPosition) : 'unranked';
   const minor = entry.league ? entry.league.minorPremierId === state.clubId : entry.ladderPosition === 1;
-  const ended = entry.premiership ? 'Premiership won!' : fmtFinalsOutcome(entry);
+  const ended = entry.premiership ? 'Title won!' : fmtFinalsOutcome(entry);
   const what = el('div', { class: 'nrl-review-what' },
     el('span', { class: 'nrl-review-kicker', text: `Season ${entry.season} review` }),
     el('span', { class: 'nrl-review-finish', text: ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : `Finished ${pos}`,
       attrs: entry.premiership ? { 'data-season-honour': 'premiership' } : {} }),
-    el('span', { class: 'nrl-review-place', text: minor ? 'Minor premiers · 1st on the regular-season ladder' : `${pos} on the regular-season ladder`,
+    el('span', { class: 'nrl-review-place', text: minor ? 'Top of the ladder · Best regular season' : `${pos} on the regular-season ladder`,
       attrs: minor ? { 'data-season-honour': 'minor-premiership' } : {} }),
     ...(choosing ? [el('span', { class: 'nrl-review-place', attrs: { 'data-review-career-next': '' }, text: decision })] : []));
   const medals = [
@@ -206,7 +207,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   }
   if (state.clubLoop.gear.owned.some(item => item.gearId === 'goldLaces' && item.season === entry.season)) {
     const laces = gearDef('goldLaces');
-    club.append(line('Minor premiership reward', [el('span', { class: 'nrl-review-reward' },
+    club.append(line('Top of the ladder reward', [el('span', { class: 'nrl-review-reward' },
       gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`)]));
   }
   if (entry.topScorer) season.append(line('Top scorer', nameCount(entry.topScorer.name, entry.topScorer.points)));

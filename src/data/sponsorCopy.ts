@@ -17,7 +17,7 @@ export const SPONSOR_GAGS: Readonly<Record<SponsorId, string>> = {
 
 /** Taking a sign down (#1062): what News, the toast and the confirm say. */
 export const SIGN_DOWN_COPY = {
-  /** The news itself: "The Sheds FM sign is down. No hard feelings. Mostly." */
+  /** The news itself: "The Buzzer FM sign is down. No hard feelings. Mostly." */
   down: (name: string) => `The ${name} sign is down. No hard feelings. Mostly.`,
   /** The confirm's title. */
   title: (name: string) => `Take the ${name} sign down?`,
@@ -40,7 +40,7 @@ export const SIGN_DOWN_COPY = {
 export const SPONSOR_SIGNED_LINES: Readonly<Record<SponsorId, string>> = {
   dazzasUtes: 'Dazza\'s sign is up on the back wall. He\'s put the phone number on it twice.',
   wanderingDimSim: 'The Dim Sim\'s sign is up by the gate. The truck has already moved.',
-  noLookPizza: 'The pizza sign is up by the sheds. The boys have stopped listening to the dietitian.',
+  noLookPizza: 'The pizza sign is up by the locker room. The boys have stopped listening to the dietitian.',
   shedsFm: 'The radio\'s sign is up. They read the frequency out wrong on air.',
   crackinBacks: 'The physio\'s sign is up. It\'s on a bit of a lean, which seems right.',
   dunksAndDuds: 'The sports store\'s sign is up. Half of it is a shoe.',

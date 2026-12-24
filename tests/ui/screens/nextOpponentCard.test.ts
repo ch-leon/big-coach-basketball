@@ -8,6 +8,7 @@ import { initLeague } from '../../../src/systems/fixtures';
 import { nextMatchPreview } from '../../../src/systems/league';
 import { closeModal, dialogOpen } from '../../../src/ui/dom';
 import { clubLabels, nextOpponentCard } from '../../../src/ui/screens/fixtures';
+import { rivalClubStyle } from '../../../src/data/rivalClubs';
 import { ordinal } from '../../../src/utils/ordinal';
 
 const node = (n: unknown): StubNode => n as StubNode;
@@ -137,5 +138,20 @@ describe('nextOpponentCard', () => {
     const preview = (document.body as unknown as StubNode).querySelector('[data-next-match]');
     expect(preview).not.toBeNull();
     expect(preview!.words()).toContain('Head to head');
+  });
+
+  it('the preview has the coach, the main rival and the score between us, and hides a style nobody has seen (#90)', () => {
+    const { opp } = placeNext(true);
+    const line = (label: string) => (document.body as unknown as StubNode).querySelector(`[data-preview-line="${label}"]`)?.words();
+    node(nextOpponentCard(getState())).click();
+    const coach = rivalClubStyle(opp)!;
+    expect(line('Their coach')).toContain(`${coach.coach}: “${coach.before}”`);
+    expect(line('They play')).toContain('Not known until you play them');
+    expect(line('Main rival')).toBeUndefined();
+    closeModal();
+    setState({ rivalry: { score: { [opp]: [2, 3] }, main: { clubId: opp, season: 1, ours: 28, theirs: 30, final: 'Semi Final' } } });
+    node(nextOpponentCard(getState())).click();
+    expect(line('Main rival')).toContain('Beat us 30–28 in the Semi Final, season 1');
+    expect(line('All time')).toContain('They lead, 3 wins to 2');
   });
 });

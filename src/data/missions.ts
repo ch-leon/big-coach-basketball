@@ -46,7 +46,7 @@ export const BUSH_BUS_MAX_AGE = 21;
 export const MISSION_LAST_AWAY_WEEK = 23;
 
 /** Only one of the club's best this-many players can go (decision 2): the absence has to cost something. */
-export const MISSION_FIRST_GRADE = 9;
+export const MISSION_FIRST_GRADE = 5;
 
 /** An offer stays open this many weeks: the week it turns up and the next two (#996). */
 export const MISSION_OFFER_WEEKS = 3;
@@ -102,7 +102,7 @@ export const MISSIONS: Readonly<Record<MissionId, MissionDef>> = {
   // Stage 2 (docs/specs/club-loop-stage-2.md, Show and Tell; Leon, 4 December 2026): a school visit, the week after an outreach day.
   showAndTell: { id: 'showAndTell', name: 'Show and Tell', short: 'Show & Tell', weeks: 1, who: 'first-grade', cost: { snags: 45 }, reward: { kind: 'supporters', amount: 90 }, building: 'canteen' },
   // Specials 4/6 (docs/specs/specials.md, Gear lends a trait): one of the best five goes for a week to Kev's specialist
-  // session and comes back with Kev's Last Pair, which lends Big Boot II. It never turns up once the club has the boots.
+  // session and comes back with Kev's Last Pair, which lends Marksman II. It never turns up once the club has the shoes.
   kevSession: { id: 'kevSession', name: "Kev's Specialist Session", short: "Kev's session", weeks: 1, who: 'first-grade', cost: { snags: 60 }, reward: { kind: 'gear', gearId: 'kevsLastPair' }, building: null },
 };
 

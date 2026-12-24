@@ -50,7 +50,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Half-time. {leader} lead, {hi}–{lo}.',
     'Half-time, {hi}–{lo}. {trailer} are in for a talk.',
     'Half-time. {leader} up {hi}–{lo}. Snag time.',
-    'To the sheds. {leader} {hi}, {trailer} {lo}.',
+    'Everyone in. {leader} {hi}, {trailer} {lo}.',
     'Half-time. {trailer} have some thinking to do.',
   ],
   'half-time:level': [
@@ -60,7 +60,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   ],
   'half-time:blowout': [
     'Half-time. Hide the scoreboard from {trailer}.',
-    'Half-time. {trailer} may lock the shed door.',
+    'Half-time. {trailer} may lock the locker room door.',
     'Half-time. {leader} by {margin}. Bit rude.',
   ],
 
@@ -601,6 +601,34 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{on} comes off the screen and meets a big fella.',
     '{other} step out at {on}. Boo.',
   ],
+  'play:start': [
+    '{team} are running something here.',
+    'Four fingers up. That means something.',
+    'This one is off the whiteboard.',
+    '{team} line up. Somebody did their homework.',
+    'The coach is pointing. {team} set it up.',
+    'Set play for {player}, by the look of it.',
+  ],
+  'play:on': [
+    'It worked! {player} is free.',
+    'Drawn up on a napkin, and it worked.',
+    '{player} is open. Just like at training.',
+    'They bit on it. {player} is away.',
+    'That is the one they practised.',
+    '{other} fell for the lot.',
+  ],
+  'play:covered': [
+    '{other} have seen that one before.',
+    'Nothing doing. Back to making it up.',
+    'Read like a menu by {other}.',
+    'Lovely drawing. Shame about the play.',
+    'So much for the whiteboard.',
+  ],
+  'play:late': [
+    'Too long setting up. The clock is on.',
+    'Still arranging the furniture. Hurry up!',
+    'Nice shape. No time left to use it.',
+  ],
   'post:shoots': [
     '{player} backs in, turns, shoots.',
     'Backside first from {player}. Turns and shoots.',
@@ -684,6 +712,12 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'That is it for {player}! Fouled out!',
     '{player} is gone! Save him a seat and a towel!',
     'Fouled out! {player} takes the long walk!',
+  ],
+  injury: [
+    '{player} is hurt. Here come the towels.',
+    '{player} has pulled up sore. That is his night.',
+    '{player} is down. The sponge is on its way.',
+    'That does not look good for {player}.',
   ],
   'free-throws': [
     '{player} to the line. Quiet, please.',

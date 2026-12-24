@@ -129,7 +129,7 @@ describe('League selection dialog', () => {
     expect(detail.words()).toContain('Weeks 3–4');
     expect(detail.words()).toContain('Week 5');
     expect(detail.words()).toContain('Weeks 1–2');
-    expect(detail.words()).toContain('Minor premiership');
+    expect(detail.words()).toContain('Top of the Ladder Shield');
     expect(detail.words()).toContain('unlocks Championship permanently');
     expect(part(dialog, 'field').words()).toMatch(/Seabirds.*Saltbush.*45/);
     expect(part(dialog, 'field').words()).toMatch(/45 low.*45 average.*45 high/);
@@ -181,7 +181,7 @@ describe('League selection dialog', () => {
     const dialog = open();
 
     expect(part(dialog, 'format').words()).toContain('No finals');
-    expect(part(dialog, 'rewards').words()).toContain('Minor premiership');
+    expect(part(dialog, 'rewards').words()).toContain('Top of the Ladder Shield');
     expect(part(dialog, 'rewards').words()).toContain('No finals are scheduled, so no league title can be earned.');
     expect(part(dialog, 'rewards').words()).toContain('Championship cannot be unlocked through this season');
     expect(part(dialog, 'rewards').words()).not.toContain('finals winner earns');

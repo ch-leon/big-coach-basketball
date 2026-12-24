@@ -427,6 +427,16 @@ function clubLoopSupportersProblem(state: GameState): string | null {
 const sameKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
   Object.keys(v).length === keys.length && keys.every(k => k in v);
 
+/** The score between the clubs and the main rival (#90): clubs of this career, whole numbers, a loss. */
+function validRivalry(r: unknown, clubs: ReadonlySet<string>, season: number): boolean {
+  const rival = (id: unknown): boolean => typeof id === 'string' && id !== 'player' && clubs.has(id);
+  if (!record(r) || !record(r.score)) return false;
+  if (!Object.entries(r.score).every(([id, n]) => rival(id) && Array.isArray(n) && n.length === 2 && n.every(x => integer(x)))) return false;
+  const m = r.main;
+  return m === undefined || (record(m) && rival(m.clubId) && integer(m.season, 1, season) && integer(m.ours) && integer(m.theirs)
+    && (m.final === undefined || text(m.final)));
+}
+
 export function validateInput(v: Record<string, unknown>, runningCamp?: RunningCamp): string | null {
   const fail = (field: string): string => `Invalid save data: ${field}.`;
   // JSON can decode 1e400 as Infinity. Include optional nested numeric fields,
@@ -469,6 +479,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
     if ((c.squad !== undefined || ((c.id !== 'player'))) && !roster(c.squad)) return fail('rival squad');
   }
   if (clubs.size && !clubs.has('player')) return fail('player club reference');
+  if (v.rivalry !== undefined && !validRivalry(v.rivalry, clubs, v.season as number)) return fail('rivalry');
   if (v.competitions !== undefined) {
     const problem = validateCompetitions(v.competitions, { pack: 'au', season: v.season as number, week: v.week as number, clubIds: [...clubs], clubId: v.clubId as string, ...(runningCamp ? {runningCamp} : {}) });
     if (problem) return fail(problem);

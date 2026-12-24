@@ -25,6 +25,7 @@ import { SEASON_ROUNDS } from '../config';
 import { overallRating, starsForOverall } from '../data/player';
 import { matchStage, nextMatchPreview } from '../systems/league';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
+import { placeName } from '../match/hoops/words/clubName';
 import { weeksUntilFit } from '../systems/training';
 import { COLOR_TOKENS } from '../ui/tokens';
 
@@ -49,7 +50,7 @@ export interface ClubSnapshot {
     stage: string;
     /** The short form the fixture list uses: "R7", "Trial 1", "SF", "W5". */
     stageShort: string;
-    /** The opponent's full name, and its place name ("Broken Hill Brollys", "Broken Hill"). */
+    /** The opponent's full name, and its place name ("Coober Pedy Burrowers", "Coober Pedy"). */
     opponent: string;
     opponentShort: string;
     venue: 'home' | 'away' | 'neutral';
@@ -72,12 +73,6 @@ export interface ClubSnapshot {
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
-
-/** "Broken Hill Brollys" → "Broken Hill", as the HUD's next-match chip shortens it. */
-function placeName(name: string): string {
-  const words = name.trim().split(/\s+/);
-  return words.length > 1 ? words.slice(0, -1).join(' ') : name;
-}
 
 /** The fixture list's short round label (fixtures.ts roundShort and fmtMyFixture). */
 function roundShort(round: number): string {

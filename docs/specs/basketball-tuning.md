@@ -228,7 +228,7 @@ and M3 played them all but the block, which came with rim protection.
 | Knob | Value | Effect |
 |---|---|---|
 | `stat.baseline` | 60 | The stat every "± per point" is measured from: the spec's numbers are for two 60s. |
-| `stat.effect` | 0.3 | How much of a player's distance from the baseline shows in a match: at 0.3 an 80 plays as a 66. Higher: the better side wins more often. |
+| `stat.effect` | 0.33 | How much of a player's distance from the baseline shows in a match: at 0.33 an 80 plays as a 66.6. Higher: the better side wins more often. |
 
 ## Court (§2)
 
@@ -417,6 +417,8 @@ is decided from the state alone: no roll. Times are game clock.
 | `rotation.standard.rest` | 55 | … and rest. |
 | `rotation.deep.stint` | 80 | Deep: stint … |
 | `rotation.deep.rest` | 70 | … and rest. |
+| `rotation.perStamina` | 0.03 | A fitter man stays on longer: each point of Stamina (as played) over `rotation.fitFrom` makes his stint this much longer (0.03 is 3%). Nobody's is shorter. |
+| `rotation.fitFrom` | 54 | … counted from here: about 42 on the sheet, what a guard usually has. |
 | `rotation.atOnce` | 2 | At most this many planned changes a side on one whistle, rests and returns together. A close finish, foul trouble and tired legs are on top. |
 | `rotation.off` | 45 | A man with legs below this comes off … |
 | `rotation.fresher` | 15 | … when a man on the bench has this many points more. |
@@ -426,6 +428,7 @@ is decided from the state alone: no roll. Times are game clock.
 | `rotation.blowoutTime` | 60 | … with this long or less left, s, the bench finishes the match, on both sides. |
 | `rotation.finish` | 60 | Any closer, and the starters come back for this much of the end, s. |
 | `rotation.perPosition` | 6 | Choosing who covers, each position away from a man's own counts as this many points of his overall. |
+| `hurt.pace` | 0.5 | Hurt, a man gets about at this share of his speed until play stops for him. |
 | `subs.fromHalf` | 2.4 | The change is made at the scorer's table, this far from half-way on the side's own bench's side, m … |
 | `subs.apart` | 1.1 | … this far apart when there are several … |
 | `subs.out` | 0.7 | … and this far past the line. |
@@ -526,7 +529,7 @@ runner on a break. The man who catches it at the rim shoots on that tick.
 
 | Knob | Value | Effect |
 |---|---|---|
-| `lob.chance` | 75 | With a lob on, it is thrown instead of a plain pass this often, % (a 200 cm man rated 60, from a 60 passer) … |
+| `lob.chance` | 71 | With a lob on, it is thrown instead of a plain pass this often, % (a 200 cm man rated 60, from a 60 passer) … |
 | `lob.perCm` | 0.8 | … plus this per cm of his height over 200 … |
 | `lob.perFinish` | 1 | … plus this per point of Finish from 60, as played … |
 | `lob.perPassing` | 1 | … and per point of the passer's Passing. |
@@ -575,14 +578,14 @@ is the best teammate's shot worth from where he stands, times the pass's complet
 | `decide.shoot` | 1 | Weight on shooting. |
 | `decide.pass` | 1 | Weight on passing. |
 | `decide.drive` | 0.93 | Weight on driving (times Drive / 60). Higher: more rim attempts and pull-ups. 1 until M3's bench. |
-| `decide.lead` | 0.5 | The point guard looks for the others first: his own shots (not at the rim) and his drives are times this. |
+| `decide.lead` | 0.3 | The point guard looks for the others first: his own shots (not at the rim) and his drives are times this. |
 | `decide.passesWanted` | 2 | Passes the offence wants before a shot … |
 | `decide.early` | 0.35 | … before then, shooting's weight is scaled by this. |
-| `decide.evPower` | 3 | How sharply a better shot is preferred. |
+| `decide.evPower` | 3.5 | How sharply a better shot is preferred: higher, and a good shooter gets the ball more. |
 | `decide.rim` | 1.75 | The offence taste for the zone (Balanced), times the shot appeal: rim ... |
 | `decide.short` | 0.44 | ... short range ... |
 | `decide.mid` | 0.42 | ... mid-range ... |
-| `decide.three` | 0.48 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
+| `decide.three` | 0.44 | ... and threes. Tuned in M2 so the three-point share sits in the 30-40% band. |
 | `decide.driveFrom` | 4 | No drive from within this far of the hoop. |
 | `decide.forceAt` | 1.4 | With this long or less on the shot clock (or in the quarter), he shoots. |
 | `decide.again` | 0.3 | Set down with nothing on, he looks again after this, s. |
@@ -658,6 +661,13 @@ each shot's points less what its chance was worth, which is nought on average, a
 the result it explains. The answer is the same one, only surer: the error on a win share falls by about a
 fifth, and on a margin by about two fifths. Compare plans and players on these rows.
 
+## One man's worth
+
+A lab side can have one starter better or worse than the man he replaces: `red.pg20` is 20 better at
+everything, `red.c-20` worse, `red.sgshooting15` better at one stat. A balance scenario with `"man": "PG"`
+adds that starter's own box score to the report. `signing.json` and `oneStat.json` ask what a signing and one
+stat are worth; the answers are in the [players spec](basketball-players.md#4-how-much-one-player-matters).
+
 ## Tactics (§6)
 
 `src/match/hoops/tactics.ts`. A knob's full name is `offence.<plan>.<knob>` or `cover.<plan>.<knob>`.
@@ -681,7 +691,7 @@ Balanced and Man lean on nothing.
 | `pace` | 0.92 | 1 | 1 | 1.25 | 1 | Pace bringing it up, times. |
 | `loose` | 0 | 0 | 0 | 4 | 0 | Points of % on losing the dribble. |
 | `glass` | 3 | 0 | -2 | 0 | 0 | Points of % on offensive rebounds. |
-| `gaps` | 0 | 0 | 0 | 0 | 8 | Points of make % on its shots off the catch against a defence that is all zone; a Zone's `zone` (0.5) is its share of that. The ball moves until the zone does not. |
+| `gaps` | 0 | 0 | 0 | 0 | 6 | Points of make % on its shots off the catch against a defence that is all zone; a Zone's `zone` (0.5) is its share of that. The ball moves until the zone does not. |
 | `run` | 0 | 0 | 0 | 0.6 | 0 | Points of make % for each point of the shooter's Speed over 60 (as played), on a break or a jump shot taken before the passes the offence wants. What a quick squad gains from running. |
 
 | `cover.<plan>.` | man | zone | press | Effect |
@@ -697,7 +707,7 @@ Balanced and Man lean on nothing.
 | `read` | 0 | 0 | 6 | Points of % off a pass for each one the trip has already had over two. |
 | `shift` | 0 | 1 | -2 | Points of make % on a shot off the catch for each of those passes: they have the zone moving. |
 | `quick` | 0 | 3 | 2.5 | Points of make % on a jump shot, or any shot on a break, taken before the offence has made the passes it wants (`decide.passesWanted`): the defence is still strung out. |
-| `cutter` | 0 | 5 | -4 | Points of make % on a shot at the rim off the catch, not on a break: a man cutting behind the zone, or into a Press that is all over him. |
+| `cutter` | 0 | 5 | -2.5 | Points of make % on a shot at the rim off the catch, not on a break: a man cutting behind the zone, or into a Press that is all over him. |
 | `inside` | 0 | 9 | 0 | Points of make % off a shot at the rim or from short range, not on a break. |
 | `size` | 0 | 1.2 | 0 | Points more off such a shot for each point of the contesting man's Strength over 60 (as played). What a strong squad gains from packing the key. |
 | `post` | 0 | 25 | 0 | Points for the man guarding a post-up. |
@@ -748,7 +758,7 @@ Balanced and Man lean on nothing.
 | `screen.near` | 0.7 | … is set within this of there, m … |
 | `screen.by` | 1.8 | … or after this long, s. |
 | `screen.pace` | 0.9 | His pace getting there, of his top speed. |
-| `screen.shooter` | 61.5 | Going under this Shooting or more is the mistake (as played, after `stat.effect`: 65 on the sheet). |
+| `screen.shooter` | 61.5 | Going under this Shooting or more is the mistake (as played, after `stat.effect`: about 65 on the sheet). |
 | `screen.perIq` | 1 | Each point of the defender's Hoops IQ over 60 (as played) moves this much from under to over … |
 | `screen.iqMax` | 15 | … up to this. |
 | `screen.overDrive` | 12 | Over: his man is a step behind, points to the drive. |
@@ -779,6 +789,44 @@ Interior defence.
 | `post.step` | 1 | … moves in up to this far, m … |
 | `post.pace` | 0.35 | … at this share of his top speed. |
 | `post.leaves` | 1 | Clock he must have left after it, s. |
+
+## Set plays (§7)
+
+Only a side with plays on its sheet uses these; without them no dice are rolled. The plays themselves (who,
+where and in what order) are data in `src/match/hoops/plays/book.ts`.
+
+| Knob | Value | Moving it |
+|---|---|---|
+| `play.call` | 35 | How often a trip that comes to a set runs a play, %, for a side with three in its book (a third as often for each one). Up: more plays, fewer free possessions |
+| `play.dead` | 65 | The same from a sideline inbound |
+| `play.needs` | 5.5 | Not started with less than this on either clock, s |
+| `play.quit` | 2.2 | Given up with less than this, s |
+| `play.line` | 0.85 | Pace into the line-up, of top speed |
+| `play.pace` | 0.95 | Pace of a man running his route |
+| `play.arrive` | 1 | On his spot within this, m |
+| `play.setBy` | 1.4 | Lined up or not, the play goes after this, s |
+| `play.stepBy` | 2 | A step that has come to nothing after this is over, s |
+| `play.screened` | 36 | An off-ball screen leaves the runner's man behind, %. Up: Traffic Jam and Special Delivery work more |
+| `play.perPoint` | 0.5 | … per point of the runner's Speed and Hoops IQ over his man's Perimeter defence |
+| `play.lag` | 1.1 | A man left behind stands this long, s |
+| `play.offAt` | 1.5 | The runner is off the screen this near the screener, m |
+| `play.cover` | 0.4 | How much of the defence plan's `caught` counts on an off-ball screen: a Press jumps them, a Zone passes them on |
+| `play.popped` | 55 | Pop Shop: the big man's defender loses him, % |
+| `play.sealed` | 70 | Feed the Big Fella: he seals his man, % |
+| `play.perEdge` | 2 | … per point of his post edge |
+| `play.sealEdge` | 12 | A sealed post-up, points of edge |
+| `play.alone` | 36 | Elbow Room: points to the drive |
+| `play.drawn` | 22 | Up High and Pop Shop: points to the drive off the screen, on top of `screen.overDrive` |
+| `play.spread` | 30 | With a play on, points of % off help coming to a drive |
+| `play.known` | 5 | Each time they have seen a play this match, points of % off its screen, seal or pop |
+| `play.knownDrive` | 1.5 | … and points off its drive |
+| `play.knownMax` | 5 | No more than this many times count |
+| `play.takes` | 1.1 | Left alone by a man going under, the handler shoots a look worth this many points; otherwise he drives |
+| `play.follow` | 0.45 | How far off the man the play is for, and the big man, their defenders stand, times the usual. Up: more cutters are met at the rim |
+| `play.reset` | 0.3 | Broken down, they look again after this, s |
+
+Measured with `npm run balance -- --plan src/match/hoops/balance/plays.json`; the results are in
+[§7 of the match spec](basketball-live-match.md#7-set-plays).
 
 ## Playing the clock (§5.10)
 

@@ -49,7 +49,7 @@ own in the [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab).
 ## Not in the game
 
 Card Week, Roguelite, one-on-one challenges, Grand Final Week and the BIFF fights came out with the
-rugby league match. So did weather, draws, set plays, coach calls and match specials.
+rugby league match. So did weather, draws, coach calls and match specials, and rugby league's set plays.
 A career from the rugby league game does not open here.
 
 ## Recently added
@@ -60,9 +60,33 @@ A career from the rugby league game does not open here.
   ([#96](https://github.com/ch-leon/big-coach-basketball/issues/96)).
 - **The rotation board.** Matchday ▸ Minutes: who backs up whom, and how long each man plays
   ([#95](https://github.com/ch-leon/big-coach-basketball/issues/95)).
-- **The Monday back page.** The full-time card in the match lab has a Paper tab: a headline and a few
-  sentences on the match, every one of them true
-  ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39)).
+- **Men get hurt in the match.** A hurt man limps until play stops, goes off and is replaced, and the
+  result says who it was and when. The other clubs' matches, which nobody watches, now end with the
+  scores and upsets a real match would give. The match can also change plan at a break or when a side is
+  behind; the club has no screen for that yet
+  ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)).
+- **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
+  [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
+  matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
+- **Tired men, a real bench and slow motion.** Tired players stand with their hands on their knees and trudge
+  back. The bench is the five who are really off the court, and they walk on and off when you change them.
+  A shot for the lead in the last minute, or on the buzzer, plays in slow motion with the camera close; the 🎬
+  button turns that off ([#28](https://github.com/ch-leon/big-coach-basketball/issues/28),
+  [#27](https://github.com/ch-leon/big-coach-basketball/issues/27),
+  [#30](https://github.com/ch-leon/big-coach-basketball/issues/30)).
+- **One good signing shows.** A starter 20 points better than the man he replaces is worth 4 to 7 more wins in 100,
+  whatever his position. The ball finds the better shooter more often, a fitter man stays on longer, and
+  a better stat shows in a man's own box score
+  ([#92](https://github.com/ch-leon/big-coach-basketball/issues/92)).
+- **The Monday back page.** Every career match report opens with a headline and a few sentences on the
+  match, every one of them true. The match lab has it too, on the full-time card's Paper tab
+  ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39),
+  [#149](https://github.com/ch-leon/big-coach-basketball/issues/149)).
+- **Light singlets keep their colour.** They take dark numbers, so a yellow side reads as yellow
+  ([#134](https://github.com/ch-leon/big-coach-basketball/issues/134)).
+- **Small fixes.** The season review's Season button always closes it, and See all changes is about this game
+  ([#145](https://github.com/ch-leon/big-coach-basketball/issues/145),
+  [#136](https://github.com/ch-leon/big-coach-basketball/issues/136)).
 - **Two sides anyone can tell apart.** When two kits are too close, for colour-blind players too,
   the visitors change, in the lab and in your club's matches. The lab's clubs now wear their own colours
   ([#41](https://github.com/ch-leon/big-coach-basketball/issues/41)).
@@ -75,6 +99,16 @@ A career from the rugby league game does not open here.
 - **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
   club game, and the match lab and dunk reel keep their own links
   ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).
+- **Club life speaks basketball.** Every sponsor, mission, mini mission, outreach day and piece of gear
+  now reads as basketball: Buzzer FM is the local radio, the club that finishes first wins the Top of the
+  Ladder Shield, and Dunks & Duds and Kev's Last Pair have basketball shoes in their pictures
+  ([#99](https://github.com/ch-leon/big-coach-basketball/issues/99)).
+- **Rival clubs with a way of playing.** The 23 clubs in the three leagues are the Bin Chickens, the
+  Road Trains and the rest, each with a named coach, an offence, a defence and a rotation it keeps all
+  season, and a squad picked to suit. You learn how a club plays by meeting it, or from a level 2
+  Film Room. Lose a finals match or a close one and that club can become your main rival, and the game keeps
+  the score between you. Careers already going get the new clubs' names
+  ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)).
 - **Your club plays basketball.** A new career starts with basketball players, plays a whole season of
   basketball matches you can watch, and rolls into the next one
   ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)).

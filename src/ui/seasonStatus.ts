@@ -77,7 +77,7 @@ export function boardChip(s: GameState, runwayWeeks: number | null): BoardLine |
 
 /**
  * The club's finals once the regular season is done: "Finals · Grand Final · Week 30",
- * "Minor premiers · First on the ladder", "Finished 9th · Missed finals". `live` while a final
+ * "Top of the ladder · Best regular season", "Finished 9th · Missed finals". `live` while a final
  * is still to come for the club. Undefined before then, or without a League calendar.
  */
 export function clubFinalsStatus(state: GameState): { title: string; detail: string; live: boolean } | undefined {
@@ -86,8 +86,8 @@ export function clubFinalsStatus(state: GameState): { title: string; detail: str
   const regular = completedRegularFixtures(view.instance);
   if (!regular || regular.some(f => (f.slot ?? Infinity) >= state.week)) return;
   const minor = clubMinorPremiership(state);
-  const title = minor ? 'Minor premiers' : 'Finals';
-  if (!view.finalsSize) return minor ? { title, detail: 'First on the ladder', live: false } : undefined;
+  const title = minor ? 'Top of the ladder' : 'Finals';
+  if (!view.finalsSize) return minor ? { title, detail: 'Best regular season', live: false } : undefined;
   const position = view.ladder.findIndex(r => r.clubId === state.clubId) + 1;
   if (position > view.finalsSize) return { title, detail: `Finished ${ordinal(position)} · Missed finals`, live: false };
   const ties = view.fixtures.filter(f => f.instance.id === view.instance.id && f.stageKind === 'knockout'

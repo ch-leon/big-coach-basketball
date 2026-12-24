@@ -54,7 +54,7 @@ runner's twelve-beat stride (`carryStride`).
 
 | File | What it does |
 | --- | --- |
-| `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number, the ball |
+| `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number (cream on a dark backing; dark on a light singlet), the ball |
 | `poses.ts` | Every action as a few key poses, solved into joints from where the hands and feet are, with frames blended between them |
 | `body.ts` | Puts one frame together, and says where the ball, hands, chest and crown are in it (`hooperAnchors`) |
 | `cast.ts` | Who looks like whom: a hash of the player's identity, one look each for all twenty (`hooperMen`), no two haircuts alike among a side's ten (the starters pick first); the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
@@ -87,16 +87,18 @@ gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in i
 `stage.test.ts` follows the ball through a whole match.
 
 - **Who.** A place on the floor shows the man the snapshot has in it (`players[i].man`), so a
-  substitute has his own face, number and build. He is seen from the tick he takes the
-  place, at the spot where the other man left it, and a seek or a link to a later tick
-  shows the same man as playing to it. `substitutes.test.ts` checks this.
+  substitute has his own face, number and build. From the tick he takes the place he runs on
+  from the scorer's table while the other man, now one of the bench, walks off, and a seek or
+  a link to a later tick shows the same man as playing to it. `substitutes.test.ts` checks this.
 - **Facing.** By the heading as it points on screen (`headingToScreen`, then `faceToward`):
   front, side or back, and left or right, with the rugby match's bands and some hysteresis
   so it doesn't flicker. Home attacks toward the camera and right, away up the screen and
   left. A body faces the hoop when shooting or holding the ball, the ball when defending,
   and where it is going otherwise.
 - **Feet.** A stride covers the ground he covers (`ANIM.strideM`), so a planted foot stays
-  put. He is always drawn on the sim's own spot, except while he dunks or is knocked down by one. A jump lifts him
+  put. He is always drawn on the sim's own spot, except while he dunks or is knocked down by one,
+  as he runs on for another man, and at the scorer's table, where men the sim has waiting on one
+  spot are drawn a body apart. A jump lifts him
   off his shadow, which shrinks.
 - **Hand to hand.** The sim flies the ball from chest height to chest height. In the picture
   a pass is drawn in first, then leaves the passer's fingers and ends in the catcher's
@@ -105,6 +107,11 @@ gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in i
 - **Dunk.** A made shot at the rim by a big man, or by anyone on a break. He keeps the ball
   all the way up and is carried to the ring, so his hand is on it when the sim scores. A
   shot that will miss is a layup.
+- **Tired.** Under 60 legs (`ANIM.tired`) a man with nothing to do stands with his hands on his
+  knees, and runs head down with short arms. In a lab match that is about 4.5% of all the time
+  men spend on the floor, nearly all of it late.
+- **Free throws.** The men along the key have a stance of their own: they wait, get down as the
+  shooter gathers and go up on their toes while the ball is in the air. Nobody guards anybody.
 - **Gathering.** Layup or jump shot is settled as he gathers, from where his run will have
   taken him by the release (`gathersAtRim`), so he rarely changes his mind on the way up.
 - **Rebound.** A man under the miss goes up, takes it out of the air and brings it down while
@@ -136,11 +143,12 @@ of it is played slowly.
   2.2 s, sooner if the ball is his to get. The man who contested it, settled as he takes off, is knocked down.
 - **Time and the camera** (`hoopsScene.ts`, `LEAN`): at ×1 and slower the match plays at
   0.28 to 0.42 of its pace through the hang (`SHOW.slow`) and stops for 70 to 125 ms at the
-  ring. The camera leans in to as much as twice its zoom. At ×2 and ×4 nothing slows.
+  ring. The camera leans in to as much as twice its zoom. At ×2 and ×4 nothing slows. The same
+  switch as [big shots](#big-shots-momentts) turns it off.
 - **Effects** (`fx.ts`): the arena dims, cameras flash in the stands, the dunker has a
   light round him, copies behind him and a tail on the ball; at the ring a burst, a
-  shake, a bent rim and the word for it. With *reduce motion* set, the zoom, shake and
-  flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
+  shake, a bent rim and the word for it. With *reduce motion* set, the slow motion, zoom,
+  shake and flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
 - **One call at a time.** The word has the screen to itself. A dunk he was fouled on says
   `AND ONE!` on the line under it, with his number and name, and not in a pop-up as well.
   Whatever small pop-ups are up go away as the word lands.
@@ -175,10 +183,29 @@ down. Only the block is called, not the shot.
   rows on the near sides, seen from behind. The fans are the rugby match's own crowd
   (`src/art/match/crowd.ts`), dyed in the two sides' colours, more in red at the home end.
 - **Benches.** Beyond the near sideline: the scorer's table at half-way and a bench either
-  side of it, the rugby match's benches with their subs and a coach on his feet.
+  side of it, with a coach on his feet. On each sit the five of that side who are really off the
+  court, with their own faces and numbers (`bench.ts`). A man sent for gets up and waits at the
+  table; the one he replaces walks back to the seat he left. Who sits where is read off the
+  match's substitutions, so a seek lands on the same bench as playing there. A man who has fouled
+  out stays in his seat when the others jump up. `benchView.test.ts` checks all of it.
 - **Moods.** After a basket or a steal the scoring side's fans and bench are on their feet
   for a couple of seconds and the other side's groan (`crowdMood`); at full time the
   winners'.
+
+## Big shots (`moment.ts`)
+
+Two kinds of shot from the floor are played at 0.4 of the pace, with the camera leaning in: one
+that would put a side in front in the last minute of the last quarter or an overtime, and one still
+in the air as the clock runs out in any quarter. About two or three a match.
+
+- **It doesn't give the result away.** The shot is slowed the same whether it goes in or not. A
+  make keeps the pace until it is through the net; a miss is back to full pace off the rim.
+- **It never changes the match.** The scene gives the Runner less real time, so the same ticks are
+  played, and pace and camera come only from what is on screen. A dunk's own show has the say
+  while there is one. At ×2 and ×4 nothing slows. A shot from over 9 m is slowed without the lean.
+- **Off:** the 🎬 button beside mute, in the lab and in the club's matches, kept on the device. It
+  is off, and stays off, when the device asks for reduced motion.
+- **The numbers** are `MOMENT`. None of them is a match knob.
 
 ## Camera
 
@@ -223,7 +250,7 @@ panel shows every row without scrolling (`sidePanelHeight`).
 
 The scoreboard has room for 14 letters of a side's name (`nameRoom`): upright on a line of its
 own over the fouls and the score. A longer one is cut to its last word, or to its first when both
-sides end the same (`boardNames`), so Redcliffe Reapers are Reapers.
+sides end the same (`boardNames`), so Ceduna Oysters are Oysters.
 
 ## Highlights
 
@@ -294,13 +321,16 @@ tick does, stoppages included, and the words name the quarter, never a time.
 - **Paper:** the Monday back page, a headline and three or four sentences on a page of newsprint.
 
 The report is `backPage` in `words/report.ts`: what happened, how it went, who was best, and
-one more thing when the match has one. `reportFacts.ts` reads the facts off the event log, the
-flow and the box score, and picks the first kind of match that is true: a draw, a buzzer-beater,
-an upset, a comeback, overtime, a blowout, a close one, a see-saw, one side in front all the
-way, or none of those. Its numbers are in `STORY`: they are the paper's, not match knobs. The
-lines are in `reportLines.ts`, and a line may only claim what its blanks hold. Headlines and
-openers are dealt in turn by the seed, so the next match never has this one's. An upset needs
-the two sides' ratings, which the lab has. The club game does not show this card yet.
+one more thing when the match has one. `reportFacts.ts` reads the facts off the event log,
+the flow and the box score, and picks the first kind of match that is true: a draw, a
+buzzer-beater, an upset, a comeback, overtime, a blowout, a close one, a see-saw, one side
+in front all the way, or none of those. Its numbers are in `STORY`: they are the paper's,
+not match knobs. The lines are in `reportLines.ts`, and a line may only claim what its
+blanks hold. Headlines and openers are dealt in turn by the seed, so the next match never
+has this one's. An upset needs the two sides' ratings, which the lab has. A career match is
+told the same way at the top of the club's match report (`page` on the match result), by the
+club's nicknames. Its seeds are not in order, so there a headline can come round again, and a
+side with a volunteer in its five is never called the favourite.
 
 The split is `splitMargin` in `insight/reasons.ts`. A shot is worth the match's average:
 what both sides scored from the floor over the shots they took.

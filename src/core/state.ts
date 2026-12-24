@@ -155,7 +155,7 @@ export interface GearState {
   owned: OwnedGear[];
   /** Each worn item and its wearer. Every key is owned; no player wears two. */
   worn: Partial<Record<GearId, WornGear>>;
-  /** How many times White Boots has paid in `season`. A count from an earlier season reads as none. */
+  /** How many times the Bright White Shoes have paid in `season`. A count from an earlier season reads as none. */
   season: { season: number; whiteBootsPaid: number };
 }
 
@@ -236,7 +236,7 @@ export function openMissions(): MissionsState {
   return { offers: [], lastOffered: {}, out: null, log: [] };
 }
 
-/** An empty kit bag: nothing owned, nothing worn and White Boots unpaid this season. */
+/** An empty kit bag: nothing owned, nothing worn and the Bright White Shoes unpaid this season. */
 export function openGear(season: number): GearState {
   return { owned: [], worn: {}, season: { season, whiteBootsPaid: 0 } };
 }
@@ -384,6 +384,14 @@ export interface SeasonRecord {
   league?: import('../data/leagueCareer').LeagueHistoryFacts;
 }
 
+/** Our record against each club we have played, over every season, and the one that hurts most (#90). */
+export interface ClubRivalry {
+  /** Club id → [we won, they won]. */
+  score: Record<string, [number, number]>;
+  /** The main rival and the loss that made it one; `final` names the finals round it was in. */
+  main?: { clubId: string; season: number; ours: number; theirs: number; final?: string };
+}
+
 /** Player-of-the-match awards to the club's players this season (#190). */
 export interface PotmTally {
   season: number;
@@ -522,6 +530,8 @@ export interface GameState {
   staff: StaffMember[];
   /** Player-of-the-match awards this season (#190), kept by the full-time card; absent until the first. */
   potmTally?: PotmTally;
+  /** The score between us and each club, and the main rival (#90, systems/rivalry.ts); absent until our first league result. */
+  rivalry?: ClubRivalry;
   rngSeed: number; // advanced state of the seeded RNG
 }
 

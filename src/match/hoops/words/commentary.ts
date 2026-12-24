@@ -177,7 +177,7 @@ export class Commentary {
     }
     for (const e of s.events) {
       // The ball is up: a word on how it got there is old news.
-      if (e.kind === 'shot') this.waiting = this.waiting.filter((w) => !/^(pass|drive|screen|post|hold|inbound|possession)\b/.test(w.key) || w.key === 'post:shoots');
+      if (e.kind === 'shot') this.waiting = this.waiting.filter((w) => !/^(pass|drive|screen|post|play|hold|inbound|possession)\b/.test(w.key) || w.key === 'post:shoots');
       const m = this.moment(e, s);
       if (m) this.waiting.push({ ...m, tick: s.tick });
     }
@@ -310,6 +310,9 @@ export class Commentary {
         if (s.tick - memory.screen < ticksIn(CALLS.screenGap)) return null;
         memory.screen = s.tick;
         return say(`screen:${e.detail}`, 0);
+      case 'play':
+        // One that just comes to nothing is called as what became of it.
+        return has(`play:${e.detail}`) ? say(`play:${e.detail}`, 1) : null;
       case 'post':
         // Fouled, or stripped: that is the call.
         return has(`post:${e.detail}`) ? say(`post:${e.detail}`, 1) : null;
@@ -360,12 +363,14 @@ export class Commentary {
       }
       case 'foul-out':
         return say('foul-out', 3);
+      case 'injury':
+        return say('injury', 3);
       case 'free-throws':
         memory.freeMade = 0;
         // One after a basket: that call has said there is a shot to come.
         return e.shots === 1 ? null : say('free-throws', 1);
       case 'substitution': {
-        // A man who fouled out has had his line.
+        // A man who fouled out, or was hurt, has had his line.
         if (!has(`sub:${e.detail}`)) return null;
         return say(`sub:${e.detail}`, e.detail === 'rotation' ? 0 : 1, { on: nameOf(e.off, undefined) });
       }

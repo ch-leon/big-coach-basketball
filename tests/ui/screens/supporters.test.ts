@@ -259,7 +259,7 @@ describe('Build and the Guide', () => {
   });
 });
 
-// Sponsor perks on this screen (#1021): the Dim Sim's weekly Snags and Sheds FM's extra
+// Sponsor perks on this screen (#1021): the Dim Sim's weekly Snags and Buzzer FM's extra
 // supporters. Last in the file, because the screen keeps the day last picked.
 describe('sponsor perks', () => {
   const signed = (ids: string[]): Partial<GameState> => {
@@ -294,7 +294,7 @@ describe('sponsor perks', () => {
     expect(text('[data-supporters-weekly]')).toBe('Each week: 4 from buildings and 3 from the supporters (1 for every 400), 7 in all.');
   });
 
-  it('with Sheds FM signed each day shows its old gain struck through beside the new, and the booking adds 60', () => {
+  it('with Buzzer FM signed each day shows its old gain struck through beside the new, and the booking adds 60', () => {
     install(30);
     install(30, ['canteen', 'sponsorBoard'], signed(['shedsFm']));
     openSupportersScreen();
@@ -308,7 +308,7 @@ describe('sponsor perks', () => {
     q('[data-supporters-book]')!.click();
     const dialog = q('[data-outreach-dialog]')!;
     expect(dialog.querySelector('[data-outreach-supporters]')!.textContent).toContain('1,200 → 1,260');
-    expect(dialog.querySelector('[data-outreach-sponsor]')!.textContent).toContain('Sheds FM gave it a plug');
+    expect(dialog.querySelector('[data-outreach-sponsor]')!.textContent).toContain('Buzzer FM gave it a plug');
     expect(dialog.querySelector('[data-outreach-sponsor]')!.textContent).toContain('+30');
     q('[data-outreach-confirm]')!.click();
     q('[data-outreach-done]')!.click();

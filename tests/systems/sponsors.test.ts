@@ -29,7 +29,7 @@ describe('the list', () => {
     expect(SPONSOR_IDS.reduce((n, id) => n + SPONSORS[id].sitDowns * SPONSORS[id].price, 0)).toBe(945);
   });
 
-  it('pays as the spec does: seven pay cash, Sheds FM does not', () => {
+  it('pays as the spec does: seven pay cash, Buzzer FM does not', () => {
     expect(SPONSOR_IDS.map(id => SPONSORS[id].pay)).toEqual([
       { percent: 2, when: 'match' }, { percent: 4, when: 'home' }, { percent: 5, when: 'win' }, null,
       { percent: 2, when: 'match' }, { percent: 3, when: 'match' }, { percent: 3, when: 'match' }, { percent: 6, when: 'match' }]);

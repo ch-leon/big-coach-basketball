@@ -20,13 +20,16 @@ import { callScreen, stepScreen, wantsScreen } from './screen';
 import { launchPass, passSituation, stepPass, throwsLob } from './pass';
 import { atRim, shotSituationFor, shotStyle, startShot } from './shot';
 import { floorFoul, stopsClock } from './foul';
+import { startPlay, stepPlay } from '../plays/run';
+import { playOn } from '../plays/where';
 import { charge, stolen, violation } from './turnover';
 
 const PG = 0;
 
-/** Start (or restart) the half-court set: the first look comes after `firstLook` seconds. */
-export function enterHalfCourt(st: HoopsState, firstLook: number): void {
+/** Start (or restart) the half-court set: the first look comes after `firstLook` seconds. `fresh`: the ball has just come up, so a set play called for this trip starts. */
+export function enterHalfCourt(st: HoopsState, firstLook: number, fresh = false): void {
   st.phase = { kind: 'half-court', start: st.tick, nextLook: st.tick + ticks(firstLook), drive: null, cut: null, screen: null, post: null };
+  if (fresh && startPlay(st)) return;
   maybeCut(st);
 }
 
@@ -43,7 +46,7 @@ export function stepHalfCourt(st: HoopsState, ballAt: Vec): void {
       if (lob && atRim(st, caught)) return startShot(st, caught, 'catch', true);
       const cut = ph.cut?.id === caught.id ? null : ph.cut;
       st.phase = { ...ph, cut, nextLook: st.tick + ticks(HOOPS.decide.firstLook) };
-      maybeCut(st);
+      if (!playOn(st)) maybeCut(st);
     }
     return;
   }
@@ -55,6 +58,7 @@ export function stepHalfCourt(st: HoopsState, ballAt: Vec): void {
     return;
   }
   if (ph.post) return stepPost(st, h);
+  if (playOn(st) && stepPlay(st, h, ballAt)) return;
   setShape(st, ballAt, new Set([h.id]));
   stepCut(st);
   send(h, h.body.pos, HOOPS.move.jog, 'handle');
@@ -186,7 +190,7 @@ export function reached(st: HoopsState, h: HoopsPlayer): boolean {
 // ── The drive ────────────────────────────────────────────────────────────────
 
 /** `step`: points to his drive for a man left behind on a screen. */
-function startDrive(st: HoopsState, h: HoopsPlayer, step = 0): void {
+export function startDrive(st: HoopsState, h: HoopsPlayer, step = 0): void {
   const ph = st.phase;
   if (ph.kind !== 'half-court') return;
   const dr = HOOPS.drive;
@@ -244,7 +248,7 @@ function stepDrive(st: HoopsState, h: HoopsPlayer, drive: DriveState, ballAt: Ve
         // Does the nearest other defender leave his man to stop the ball? A Hoops IQ roll.
         const others = defenceOf(st).filter((p) => p.id !== onBall.id);
         const near = others.reduce((a, b) => (dist(a.body.pos, hoop) < dist(b.body.pos, hoop) ? a : b));
-        const pHelp = (dr.helpBase + cover(st).help + dr.helpPerIq * (near.sheet.stats.iq - HOOPS.stat.baseline)) / 100;
+        const pHelp = (dr.helpBase + cover(st).help + dr.helpPerIq * (near.sheet.stats.iq - HOOPS.stat.baseline) - (playOn(st) ? HOOPS.play.spread : 0)) / 100;
         if (st.rng.next() < pHelp) st.phase = { ...ph, drive: { ...drive, helper: near.id } };
         return;
       }

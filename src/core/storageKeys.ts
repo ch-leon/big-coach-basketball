@@ -71,6 +71,8 @@ export const DEV_TEST_DISPLACED_KEY = 'hoops-sim-devtest-displaced';
 export const ENTITLEMENTS_CACHE_KEY = 'hoops-sim-entitlements-cache';
 export const ENTITLEMENTS_STUB_KEY = 'hoops-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'hoops-sim-commercial-first-run';
+/** Big moments of a match slowed or not on this device: `'0'` is off. */
+export const SLOW_MOTION_KEY = 'hoops-sim.slowMotion';
 /** Recruit's Cards / List preference on this device. */
 export const RECRUIT_VIEW_KEY = 'hoops-sim.recruitView';
 /** Build's Cards / List preference on this device. */

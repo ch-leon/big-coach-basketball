@@ -1,0 +1,21 @@
+{
+  "name": "Hoops one stat",
+  "description": "One stat 15 better on one man: does it show in his own box score?",
+  "seeds": 2000,
+  "scenarios": [
+    { "name": "PG as he is", "pairs": { "home": 60, "away": 60 }, "man": "PG" },
+    { "name": "PG +15 speed", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pgspeed15" }, "man": "PG" },
+    { "name": "PG +15 strength", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pgstrength15" }, "man": "PG" },
+    { "name": "PG +15 stamina", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pgstamina15" }, "man": "PG" },
+    { "name": "PG +15 handling", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pghandling15" }, "man": "PG" },
+    { "name": "PG +15 shooting", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pgshooting15" }, "man": "PG" },
+    { "name": "PG +15 iq", "pairs": { "home": 60, "away": 60 }, "with": { "home": "pgiq15" }, "man": "PG" },
+    { "name": "C as he is", "pairs": { "home": 60, "away": 60 }, "man": "C" },
+    { "name": "C +15 speed", "pairs": { "home": 60, "away": 60 }, "with": { "home": "cspeed15" }, "man": "C" },
+    { "name": "C +15 strength", "pairs": { "home": 60, "away": 60 }, "with": { "home": "cstrength15" }, "man": "C" },
+    { "name": "C +15 stamina", "pairs": { "home": 60, "away": 60 }, "with": { "home": "cstamina15" }, "man": "C" },
+    { "name": "C +15 handling", "pairs": { "home": 60, "away": 60 }, "with": { "home": "chandling15" }, "man": "C" },
+    { "name": "C +15 shooting", "pairs": { "home": 60, "away": 60 }, "with": { "home": "cshooting15" }, "man": "C" },
+    { "name": "C +15 iq", "pairs": { "home": 60, "away": 60 }, "with": { "home": "ciq15" }, "man": "C" }
+  ]
+}

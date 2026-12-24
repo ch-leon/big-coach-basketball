@@ -285,7 +285,7 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
     case 'injured': return 'Injured.';
     case 'suspended': return 'Suspended.';
     case 'booked': return `Booked for ${block.title}.`;
-    case 'not-first-grade': return 'They asked for a first-grader, not the bloke who carries the cones.';
+    case 'not-first-grade': return 'They asked for a starter, not the bloke who carries the cones.';
     case 'not-best': return 'They asked for the star. He isn\'t it.';
   }
 }

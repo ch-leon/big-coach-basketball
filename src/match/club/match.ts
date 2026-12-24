@@ -4,8 +4,10 @@
 import { MAX_MATCH_TICKS, TICK_S, type MatchSim } from '../core/engine';
 import { HoopsSim } from '../hoops/sim';
 import type { HoopsEvent, HoopsSnapshot } from '../hoops/snapshot';
-import { gameScore, playerLines, playerOfMatch, shooting, teamTotals, THREES } from '../hoops/totals';
+import { gameScore, playerLines, playerOfMatch, shooting, teamTotals, THREES, type PlayerLine } from '../hoops/totals';
 import { HOOPS } from '../hoops/knobs';
+import { backPage } from '../hoops/words/report';
+import { paperNames } from '../hoops/words/teamNames';
 import type { MatchEvent, MatchInjury, MatchResult, PlayerBox, TeamBox, TeamSheet } from '../../sim/events';
 import { makeRng } from '../../utils/rng';
 import { hoopsSides, type DifficultyEdge, type HoopsSides } from './sheets';
@@ -42,7 +44,7 @@ export const clubFactory = (sides: HoopsSides, plans?: readonly PlanInput[]) => 
 
 /** Play a fixture with nobody watching. */
 export function runMatch(home: TeamSheet, away: TeamSheet, opts: ClubMatchOptions): MatchResult {
-  const sides = hoopsSides(home, away, opts.difficultyEdge);
+  const sides = hoopsSides(home, away, opts.difficultyEdge, opts.injuryRate);
   const sim = new ClubSim(sides, opts.seed, opts.plans);
   const events: HoopsEvent[] = [];
   while (!sim.finished) {
@@ -56,7 +58,7 @@ export function runMatch(home: TeamSheet, away: TeamSheet, opts: ClubMatchOption
 /** What goes into the club's log: the plays a report, a ticker or a mission can use. */
 const KINDS: Partial<Record<HoopsEvent['kind'], MatchEvent['kind']>> = {
   'tip-off': 'tip-off', 'quarter-start': 'quarter-start', 'quarter-end': 'quarter-end', make: 'basket', rebound: 'rebound',
-  steal: 'steal', block: 'block', turnover: 'turnover', foul: 'foul', 'foul-out': 'foul-out', end: 'full-time',
+  steal: 'steal', block: 'block', turnover: 'turnover', foul: 'foul', 'foul-out': 'foul-out', injury: 'injury', end: 'full-time',
 };
 
 /** Game clock elapsed at `tick`, in seconds, from the snapshots' own clock when there is one. */
@@ -97,37 +99,42 @@ export function clubEvents(home: TeamSheet, away: TeamSheet, sides: HoopsSides, 
   return out;
 }
 
-/** Injuries (the match has none of its own): a chance for each man by his minutes and his risk, off the match's seed. */
-export const INJURY = {
-  /** The chance for a man of risk 20 who plays the whole match. */
-  chance: 0.022,
-  /** Weeks out: the odds of each. */
-  weeks: [[1, 0.45], [2, 0.25], [3, 0.14], [4, 0.08], [6, 0.05], [8, 0.03]] as readonly (readonly [number, number])[],
-};
+/** Weeks out for a man hurt in the match: the odds of each. */
+export const INJURY_WEEKS: readonly (readonly [number, number])[] = [[1, 0.45], [2, 0.25], [3, 0.14], [4, 0.08], [6, 0.05], [8, 0.03]];
 
-function rollInjuries(sides: HoopsSides, ids: Record<'home' | 'away', string>, share: readonly number[], seed: number, rate: number): MatchInjury[] {
-  const rng = makeRng((seed ^ 0x1f7a5c3d) >>> 0);
-  const out: MatchInjury[] = [];
-  sides.men.forEach((m, i) => {
-    // The same rolls whoever is on the sheet, so one man never changes another's luck.
-    const hurt = rng.next(), length = rng.next();
-    if (!m.entry) return;
-    const prone = m.entry.traits?.some((t) => t.id === 'injuryProne') ? 1.6 : 1;
-    if (hurt >= INJURY.chance * share[i]! * ((m.entry.injuryRisk ?? 20) / 20) * rate * prone) return;
-    let left = length, weeks = 1;
-    for (const [w, odds] of INJURY.weeks) { weeks = w; left -= odds; if (left < 0) break; }
-    out.push({ teamId: ids[m.side], playerName: m.entry.name, ...(m.entry.id ? { playerId: m.entry.id } : {}), weeks });
+/** The men the match says were hurt, and for how long: a roll for each off the match's seed. */
+function injuriesOf(sides: HoopsSides, ids: Record<'home' | 'away', string>, end: HoopsSnapshot, seed: number): MatchInjury[] {
+  const rng = makeRng((seed ^ 0x2b8e6f11) >>> 0);
+  return sides.men.flatMap((m, i): MatchInjury[] => {
+    // The same rolls whoever was hurt, so one man never changes another's luck.
+    let left = rng.next(), weeks = 1;
+    if (!m.entry || !end.men[i]!.hurt) return [];
+    for (const [w, odds] of INJURY_WEEKS) { weeks = w; left -= odds; if (left < 0) break; }
+    return [{ teamId: ids[m.side], playerName: m.entry.name, ...(m.entry.id ? { playerId: m.entry.id } : {}), weeks }];
   });
-  return out;
+}
+
+/**
+ * The Monday back page on the match, numbered by its seed. An upset goes by the starters on paper,
+ * before any difficulty edge. A side with a volunteer in its five has no fair rating (the club's
+ * leaves him out), so nobody is called the favourite.
+ */
+function paper(sides: HoopsSides, seed: number, events: readonly HoopsEvent[], end: HoopsSnapshot, lines: readonly PlayerLine[], best: PlayerLine): NonNullable<MatchResult['page']> {
+  const rated = sides.men.every((m) => !m.starter || m.entry);
+  const told = backPage({
+    events, lines, best, score: end.score, periods: end.periods, quarters: end.clock.quarters,
+    men: end.men.map((m) => ({ ...m, name: m.name || `Number ${m.num}` })),
+    teams: paperNames(end.teams), ratings: rated ? { home: sides.home.rating, away: sides.away.rating } : undefined,
+  }, seed);
+  return { headline: told.headline.text, story: told.story.map((s) => s.text) };
 }
 
 /** The finished match as the club keeps it. */
-export function clubResult(home: TeamSheet, away: TeamSheet, sides: HoopsSides, opts: Pick<ClubMatchOptions, 'seed' | 'injuryRate'>,
+export function clubResult(home: TeamSheet, away: TeamSheet, sides: HoopsSides, opts: Pick<ClubMatchOptions, 'seed'>,
   events: readonly HoopsEvent[], end: HoopsSnapshot): MatchResult {
   const ids = { home: home.clubId, away: away.clubId };
   const lines = playerLines(events, sides.men.map((m, id) => ({ id, side: m.side })));
   const best = playerOfMatch(lines, end.score);
-  const length = end.men.reduce((n, m) => n + m.played, 0) / 10;
   const players = lines.map((l, i): PlayerBox => {
     const m = sides.men[i]!;
     const { id: _man, side, ...box } = l;
@@ -146,6 +153,8 @@ export function clubResult(home: TeamSheet, away: TeamSheet, sides: HoopsSides, 
     periods: { home: [...end.periods.home], away: [...end.periods.away] },
     events: clubEvents(home, away, sides, events),
     players, stats: { home: team('home'), away: team('away') },
-    injuries: rollInjuries(sides, ids, end.men.map((m) => (length > 0 ? m.played / length : 0)), opts.seed, opts.injuryRate ?? 1),
+    injuries: injuriesOf(sides, ids, end, opts.seed),
+    // A hand-edited save can hold a blank club name, which the paper can't print.
+    ...(home.name.trim() && away.name.trim() ? { page: paper(sides, opts.seed, events, end, lines, best) } : {}),
   };
 }

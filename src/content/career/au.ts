@@ -20,14 +20,14 @@ export const AU_CAREER_PROFILE: RegionalCareerProfile = {
   startingDivisionId: 'au-local', startingSquad: { firstGrade: 41, depthGap: 8, heroes: 1, size: 10 },
   clubs: [
     ...AU_PACK.clubs.map(c => ({ id: c.id, name: c.name, colors: [...c.colors] as [string, string] })),
-    { id: 'rival-au-bellbirds', name: 'Bendigo Bellbirds', colors: ['#365c52', '#f1c870'] },
-    { id: 'rival-au-cutters', name: 'Bundaberg Cane Cutters', colors: ['#375027', '#f4ce89'] },
-    { id: 'rival-au-saltbush', name: 'Port Augusta Saltbush', colors: ['#80583f', '#d7e3a8'] },
-    { id: 'rival-au-fireflies', name: 'Lismore Fireflies', colors: ['#4d386b', '#e4ea78'] },
-    { id: 'rival-au-breakers', name: 'Warrnambool Breakers', colors: ['#244c78', '#e3d5ae'] },
-    { id: 'rival-au-timberjacks', name: 'Tumut Timberjacks', colors: ['#5c4135', '#d8b35f'] },
-    { id: 'rival-au-sandpipers', name: 'Busselton Sandpipers', colors: ['#276a68', '#ece0c4'] },
-    { id: 'rival-au-miners', name: 'Mount Isa Miners', colors: ['#703b2c', '#b9cbd0'] },
+    { id: 'rival-au-bellbirds', name: 'Orange Pips', colors: ['#ff8a1f', '#1f5c2e'] },
+    { id: 'rival-au-cutters', name: 'Bundaberg Barrels', colors: ['#6a2bb0', '#ffcf4a'] },
+    { id: 'rival-au-saltbush', name: 'Longreach Longnecks', colors: ['#5b3415', '#f2b45a'] },
+    { id: 'rival-au-fireflies', name: 'Mildura Mozzies', colors: ['#7a1f4f', '#c9e265'] },
+    { id: 'rival-au-breakers', name: 'Warrnambool Wharfies', colors: ['#1c2f5c', '#ff7a3d'] },
+    { id: 'rival-au-timberjacks', name: 'Echuca Paddlers', colors: ['#c2185b', '#fff0f5'] },
+    { id: 'rival-au-sandpipers', name: 'Wyong Bin Chickens', colors: ['#2b2b30', '#ff9eb5'] },
+    { id: 'rival-au-miners', name: 'Kalgoorlie Pickaxes', colors: ['#4a4e57', '#ffd447'] },
   ],
   divisions: [
     { id: 'au-local', name: 'Local League', rank: 0, regularRounds: 14, regularSlots: INITIAL_REGULAR_SLOTS, finalsSlots: INITIAL_FINALS_SLOTS, finalsSize: 4, ratingMean: 44, entrants: [

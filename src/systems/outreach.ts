@@ -42,7 +42,7 @@ export interface OutreachPreview {
   /** Milestones the day reaches, in ladder order, each with its gift. */
   milestones: readonly SupporterMilestone[];
   gift: number;
-  /** The supporters a sponsor's perk adds to the day (Sheds FM, #1021), before the top; absent with none. */
+  /** The supporters a sponsor's perk adds to the day (Buzzer FM, #1021), before the top; absent with none. */
   sponsorSupporters?: number;
 }
 
@@ -130,7 +130,7 @@ export function outreachBlockText(day: OutreachDayDef, block: OutreachBlock): st
 }
 
 /**
- * The supporters a day brings before the 3,300 top: its own, plus Sheds FM's 30
+ * The supporters a day brings before the 3,300 top: its own, plus Buzzer FM's 30
  * while that perk is on (#1021). `was` is the day's own figure when the perk
  * changed it, else null. The tile, the preview and the confirm all read it.
  */

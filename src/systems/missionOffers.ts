@@ -150,11 +150,11 @@ export function settleMissionOffers(state: GameState, opts: { final: boolean; lo
 }
 
 const OFFER_LINES: Readonly<Record<MissionId, string>> = {
-  roundabout: 'The council\'s built a roundabout and wants a first-grader to open it. There\'s a fee, a sash and a sausage roll in it.',
+  roundabout: 'The council\'s built a roundabout and wants a starter to open it. There\'s a fee, a sash and a sausage roll in it.',
   bushBus: 'A bush club wants one of ours on the bus for a fortnight. They reckon he won\'t come home alone.',
   longLunch: 'A sponsor wants lunch with the star. Just him, a long table and the good tablecloth.',
-  showAndTell: 'Word got round after the outreach day. The local primary wants a first-grader for Show and Tell.',
-  kevSession: "Kev's running a specialist session out the back of the servo. He's got one pair left and he'll give it to a first-grader who turns up.",
+  showAndTell: 'Word got round after the outreach day. The local primary wants a starter for Show and Tell.',
+  kevSession: "Kev's running a specialist session out the back of the servo. He's got one pair left and he'll give it to a starter who turns up.",
 };
 const LAPSE_LINES: Readonly<Record<MissionId, string>> = {
   roundabout: 'The roundabout opened itself. Nobody noticed.',

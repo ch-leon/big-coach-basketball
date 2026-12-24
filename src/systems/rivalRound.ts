@@ -35,8 +35,8 @@ export interface RivalJob {
 /**
  * A rival's side for a match against another rival: its own fit players
  * through the sheet builder with its coach's auto-pick (#69, #74), or the
- * strength-built sheet when it has fewer than five fit. Its style follows from
- * the five it fields (N11). No difficulty scaling: that is for the sides the
+ * strength-built sheet when it has fewer than five fit. Either way it plays its
+ * club's own style (#90). No difficulty scaling: that is for the sides the
  * player faces.
  */
 export function rivalSheet(club: RivalClub): TeamSheet {

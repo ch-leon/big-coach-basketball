@@ -6,10 +6,12 @@ import { button, el, mount } from '../../../ui/dom';
 import { RUN_SPEEDS, TICK_S } from '../../core/engine';
 import { clockText, SIDE_CSS, SIDE_EDGE } from '../view/scoreboard';
 import { HOOPS } from '../knobs';
-import { flagParams, type HoopLabController, type HoopLabParams } from './controller';
+import { flagParams, playParams, playShown, type HoopLabController, type HoopLabParams } from './controller';
 import { WatchBar } from '../highlights/bar';
 import type { Watch } from '../highlights/watch';
 import type { HoopsLayout } from '../view/layout';
+import { PLAY_IDS, PLAYS, type PlayId } from '../plays/book';
+import { slowMotion } from '../view/moment';
 import { parseTeamId } from '../sheets';
 import { LAB_TEAMS, withTeam } from '../words/clubs';
 
@@ -36,6 +38,7 @@ export class HoopLabPanel {
   private readonly playBtn: HTMLButtonElement;
   private readonly readout: HTMLElement;
   private readonly muteBtn: HTMLButtonElement;
+  private readonly slowBtn: HTMLButtonElement;
   private readonly scrub: HTMLInputElement;
   private readonly speedBtns: HTMLButtonElement[];
   private readonly hint: HTMLElement;
@@ -73,6 +76,11 @@ export class HoopLabPanel {
     }, { class: 'hl-btn' });
     this.muteBtn.setAttribute('aria-label', 'Mute');
     this.showMute();
+    this.slowBtn = button('🎬', () => {
+      slowMotion.toggle();
+      this.showSlow();
+    }, { class: 'hl-btn' });
+    this.showSlow();
     this.scrub = el('input', { class: 'hl-scrub', attrs: { type: 'range', min: '0', max: '1', value: '0', step: '1', title: 'Scrub' } });
     this.scrub.addEventListener('pointerdown', () => (this.scrubbing = true));
     this.scrub.addEventListener('input', () => {
@@ -90,6 +98,17 @@ export class HoopLabPanel {
       pick.addEventListener('change', () => hooks.restart({ ...p, [side]: withTeam(p[side], pick.value), tick: 0, note: '' }));
       return pick;
     };
+
+    // Set plays: three in each side's book, or one of them, run by the home side every time down to be looked at.
+    const plays = el(
+      'select',
+      { class: 'hl-input hl-team', attrs: { 'aria-label': 'Set plays' } },
+      el('option', { text: 'No plays', attrs: { value: '' } }),
+      el('option', { text: 'Both run plays', attrs: { value: 'plays' } }),
+      ...PLAY_IDS.map((id) => el('option', { text: PLAYS[id].name, attrs: { value: id } })),
+    );
+    plays.value = playShown(p);
+    plays.addEventListener('change', () => hooks.restart(playParams(p, plays.value as PlayId | 'plays' | '')));
 
     const seed = el('input', { class: 'hl-input hl-seed', attrs: { type: 'number', min: '1', step: '1', value: String(p.seed), title: 'Seed', inputmode: 'numeric' } });
     const go = button('Go', () => {
@@ -143,8 +162,8 @@ export class HoopLabPanel {
       this.feed,
       (this.watchBar = new WatchBar(hooks.watch)).root,
       el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns),
-      el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
-      el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away')),
+      el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.slowBtn, this.muteBtn),
+      el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away'), plays),
       el('div', { class: 'hl-row hl-line1' }, el('span', { class: 'hl-word', text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row hl-line1' }, codeIn, load, reel),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),
@@ -187,6 +206,15 @@ export class HoopLabPanel {
       this.feed.replaceChildren(...lines.map((l, i) => el('div', { class: `hl-line hl-${l.side}${i === 0 ? ' hl-new' : ''}`, text: l.text })));
     }
     return r;
+  }
+
+  private showSlow(): void {
+    const { on, barred } = slowMotion;
+    this.slowBtn.disabled = barred;
+    this.slowBtn.title = barred ? 'Slow motion is off: this device asks for less motion' : `Slow motion on big moments is ${on ? 'on' : 'off'}`;
+    this.slowBtn.setAttribute('aria-label', 'Slow motion');
+    this.slowBtn.setAttribute('aria-pressed', String(on));
+    this.slowBtn.toggleAttribute('data-active', on);
   }
 
   private showMute(): void {

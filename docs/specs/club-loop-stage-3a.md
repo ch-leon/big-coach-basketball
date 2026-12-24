@@ -51,7 +51,7 @@ Leon's choices on 2 December 2026. A section that depends on one cites its numbe
 | # | Question | Chosen |
 | --- | --- | --- |
 | 1 | The first set of missions | The drafted set, less the staff ones (decision 4): two built now, two named and waiting on Stage 2 and sponsors |
-| 2 | Who can go on a player mission | One of the club's best nine players |
+| 2 | Who can go on a player mission | One of the club's best five players |
 | 3 | Do missions add growth? | No, unless XP or a stat is the mission's stated reward. The away player earns no XP for the weeks he misses |
 | 4 | Staff missions | Left out for now: a staff member's absence costs nothing real today |
 | 5 | How missions are limited | They are not always open. A mission turns up at random, or because something happened, and lapses if it isn't taken |
@@ -93,16 +93,16 @@ The catalogue is `MISSIONS` in `src/data/missions.ts`.
 | Open the New Roundabout | One player | 1 week | Free | $3,000 | Nothing | 3a |
 | Two Weeks on the Bush Bus | One player | 2 weeks | 16 Smarts | A recruit you can sign, in the position group you ask for | Scout Office | 3a |
 | Show and Tell (school visit) | One player | 1 week | 45 Snags | 90 supporters | Canteen | [#1001](https://github.com/ch-leon/nrl-sim/issues/1001) (Stage 2's numbers) |
-| Kev's Specialist Session | One player | 1 week | 60 Snags | Kev's Last Pair (a kit-bag item that lends Big Boot II) | Nothing | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) (Specials 4/6) |
+| Kev's Specialist Session | One player | 1 week | 60 Snags | Kev's Last Pair (a kit-bag item that lends Marksman II) | Nothing | [#1583](https://github.com/ch-leon/nrl-sim/issues/1583) (Specials 4/6) |
 | The Long Lunch (sponsor lunch) | The club's best player | 1 week | The Snags of one sit-down with that sponsor (25, 30, 40 or 50) | Two steps of that sponsor's bar | Sponsor Board | [#1002](https://github.com/ch-leon/nrl-sim/issues/1002) (Stage 3b's numbers) |
 
 - A mission that needs a building can turn up only while a copy of the building is
   placed, at any level.
-- **Open the New Roundabout.** The council wants a first-grader to cut a ribbon. The
+- **Open the New Roundabout.** The council wants a starter to cut a ribbon. The
   $3,000 is the same in every league and on every difficulty, and is booked once as
   income (`mission: roundabout`). It is the starter mission: no building, no price.
-- **Two Weeks on the Bush Bus.** The coach asks for a position group: forwards,
-  halves, a hooker or outside backs (`POSITION_GROUPS`, `MISSION_ASKS`). The player comes back with one recruit in that group, rated the
+- **Two Weeks on the Bush Bus.** The coach asks for a position group: guards,
+  forwards or a centre (`POSITION_GROUPS`, `MISSION_ASKS`). The player comes back with one recruit in that group, rated the
   way the yearly list is (`poolTarget`, so each Scout Office level is worth about 3
   rating points) and, at Scout Office level 3, aged 21 or under. The recruit stays on
   the Recruit list, marked "Found by" the player, until the next yearly list. Signing
@@ -194,7 +194,7 @@ A mission on offer takes a squad player who is:
 
 - fit and not suspended now, and with the club (not away, and not booked on a camp
   or contest in any week the mission covers);
-- **one of the club's best nine** by overall rating among fit, unsuspended squad
+- **one of the club's best five** by overall rating among fit, unsuspended squad
   players (`overallRating`; decision 2). A reserve nobody would miss cannot be sent:
   the absence has to cost something. Ties go to the younger player, then squad order;
 - covered: see Cover and guards.
@@ -214,7 +214,7 @@ A mission on offer takes a squad player who is:
 | `full` | Show and Tell only (#1001): supporters are at 3,300, so the visit would bring nobody |
 | `short` | Too little Smarts (with how much more). The Long Lunch and Show and Tell count Snags |
 | `away`, `injured`, `suspended`, `booked` | The player (with what he is away at or booked on, and that week) |
-| `not-first-grade` | The player is not one of the best nine |
+| `not-first-grade` | The player is not one of the best five |
 | `not-best` | The Long Lunch only: the player is not the club's highest-rated fit player |
 | ~~`no-cover`~~ | Removed 4 Dec 2026: there is no minimum squad, so a mission never refuses for cover; a short side plays a man down |
 
@@ -350,7 +350,7 @@ Built in [#998](https://github.com/ch-leon/nrl-sim/issues/998) (`bushBusRecruit`
 `bushBusSeed` and `bushBusMaxAge` in `src/systems/missions.ts`; `missionFinds` in
 `src/systems/playerCareer.ts`; the pin on `src/ui/screens/recruit.ts`):
 
-- **The ask.** Four groups, not three: forwards, halves, hooker and outside backs
+- **The ask.** Three groups: guards, forwards and centres
   (`MISSION_ASKS`, one per `POSITION_GROUPS` value), as #995 built the preview. The
   out record keeps it (`ask`).
 - **The preview** says, for the recruit, the group asked for, the rating range and the
@@ -415,7 +415,7 @@ here:
 - Its offer is posted through `postMissionOffer` as the slot settles, when an
   outreach day ran in the slot just settled (`outreachDayLastWeek`, read off
   `outreach.lastRun`), never by the dice.
-- One of the best nine goes for one week for 45 Snags. The preview names the
+- One of the best five goes for one week for 45 Snags. The preview names the
   supporters before and after and any milestone they reach. On return the 90 land
   by Stage 2's rule, as an outreach day's do (`supporterGain`, then
   `settleMilestones`), in the slot's own change, so a milestone's News line comes
@@ -433,8 +433,8 @@ here:
 - It turns up at random under the ordinary rules (`MISSION_OFFER_RULES.kevSession`: 1 chance in
   10 a week, six weeks apart), and `missionOfferProblem` refuses it as `owned` once the club has the
   boots. It needs no building.
-- One of the best nine goes for one week for 60 Snags. The preview names the boots and what they
-  lend. On return the boots go in the kit bag unworn, in the slot's own change (`grantGear`), with the
+- One of the best five goes for one week for 60 Snags. The preview names the shoes and what they
+  lend. On return the shoes go in the kit bag unworn, in the slot's own change (`grantGear`), with the
   receipt and a News line. A call home brings nothing and the Snags stay spent.
 
 **The Long Lunch** is built ([#1002](https://github.com/ch-leon/nrl-sim/issues/1002));
@@ -442,10 +442,10 @@ its rules and numbers are in [Stage 3b](club-loop-stage-3b-sponsors.md), The Lon
 Lunch. What it changed here:
 
 - `MISSION_IDS` has `longLunch`, the offer reasons have `lunch:crackinBacks`,
-  `lunch:studsAndDuds`, `lunch:boltsAndAll` and `lunch:bigRegs`, and the reward
+  `lunch:dunksAndDuds`, `lunch:boltsAndAll` and `lunch:bigRegs`, and the reward
   kinds have `sponsorProgress` (on a receipt: `{ kind: 'sponsorProgress',
   sponsorId, steps }`). No new save version: the saved shape is the same.
-- A mission says who can go (`who` in `MISSIONS`): `first-grade` for the best nine,
+- A mission says who can go (`who` in `MISSIONS`): `first-grade` for the best five,
   `best` for The Long Lunch, which takes only the club's highest-rated fit player
   (`bestPlayerId`) and refuses anyone else as `not-best`.
 - A mission's price can depend on its offer: `missionPrice(state, missionId)` is
@@ -604,7 +604,7 @@ that open their existing booking screens.
   when someone's out for three weeks. Needs a Scout Office"); and the last few
   receipts.
 - **Sending one.** Pick the offer, pick the player (each shows why he can't go:
-  "Not a first-grader", "Booked for Skills Camp"; since 4 Dec 2026 there is no
+  "Not a starter", "Booked for Skills Camp"; since 4 Dec 2026 there is no
   "leaves you one short" refusal), make the ask (a position group), then a confirm with every match missed, the
   week he is back for, the price and the Smarts left. Cancel spends nothing.
 - **An offer turning up, or lapsing.** A News line and a toast. The grounds' Events
@@ -648,14 +648,14 @@ the trip labels in `src/ui/playerReservations.ts`; the Events rows in
   camp and contests, what else can turn up and the receipts on the right. The body
   scrolls; the header (the bank) holds still. Every term wraps rather than cuts.
 - **An offer** shows Mick's line from its News line (`missionOfferLine`), then Who (one
-  of your best nine), Away, Price, Brings back (the Roundabout's fee; for the Bush Bus
+  of your best five), Away, Price, Brings back (the Roundabout's fee; for the Bush Bus
   "A recruit in the position you pick", and ", 21 or under" with a level-3 Scout Office)
   and Take it by ("Week 8 · 3 weeks left", or "This week · last chance"). An offer that
   can't be taken says why in red (`missionBlockText`), or the hold's message while a
   week is settling or a match is parked, and SEND SOMEONE is off.
 - **Sending** is three dialogs on the Drills dialog: who goes (every squad player, those
   who can go first; each who can't shows his reason and does nothing when tapped), the
-  ask (four buttons: outside backs, halves, hooker, forwards; the Bush Bus only), and
+  ask (three buttons: guards, forwards, centres; the Bush Bus only), and
   the confirm, which is the preview `captureMissionPreview` took: the job, each match
   missed ("Week 5 · Round 1 v …"), the week he is back for, the price, the Smarts left,
   and what comes back. The Bush Bus recruit is "An outside back, about ★★★½, give or
@@ -700,9 +700,9 @@ Copy follows [tone.md](../hub/tone.md). Samples, for the voice only:
 
 - Mick, first offer: "Job's come up for one of the boys, coach. He'll be gone a
   week and come back with something. Usually it's useful."
-- Roundabout, on offer: "The council's built a roundabout and wants a first-grader
+- Roundabout, on offer: "The council's built a roundabout and wants a starter
   to open it. There's a fee, a sash and a sausage roll in it."
-- Not a first-grader: "They asked for a first-grader, not the bloke who carries the
+- Not a starter: "They asked for a starter, not the bloke who carries the
   cones."
 - Roundabout, back: "{player} cut the ribbon, shook the mayor's hand and went round
   four times looking for the exit. The council paid up: $3,000."
@@ -747,7 +747,7 @@ that reshuffles the careers moves a figure a little (this is the run on main aft
   buildings sends the scouts three times (240) and keeps about 134 for drills; at level
   3, five times (600) and about 180. A Scout Office alone pays for one refresh and the
   bus.
-- A mission taken in a league week costs the club a first-grader for that match.
+- A mission taken in a league week costs the club a starter for that match.
   `npm run qa:progression` measures the growth that costs (Built in #1000, below).
 
 Built in [#1000](https://github.com/ch-leon/nrl-sim/issues/1000) (`src/qa/personas/missions.ts`;
@@ -760,7 +760,7 @@ Missions section of `src/qa/progressionReport.ts`):
   --personas all --career-mode league --missions`) and only while `clubLoopOn`. Each
   week, before the lineup: the Bush Bus if it is open and anyone can go, else the
   Roundabout. Who goes follows the persona's style: the min-maxer sends the
-  lowest-rated first-grader who can go, the casual and newcomer coaches the first one
+  lowest-rated starter who can go, the casual and newcomer coaches the first one
   listed, the careless coach any of them (from a stream of its own, never `rngSeed`).
   The bus asks for the position group the squad is thinnest in (the careless coach
   asks for any). The scouts go once a week at most, when the Smarts cover the price
@@ -780,8 +780,8 @@ Missions section of `src/qa/progressionReport.ts`):
   with missions. Offers come from the game's own `settleMissionOffers` and
   `missionOptionBlock` on a club holding just what they read (the tape has no injuries,
   so the bus turns up only at random). The coach takes each offer the week it turns
-  up, the bus first and paid before the drills, sending the lowest-rated of the nine
-  starters; the man away trains no XP, plays no match and can't be drilled, and a
+  up, the bus first and paid before the drills, sending the lowest-rated of the best
+  five; the man away trains no XP, plays no match and can't be drilled, and a
   reserve of his group stands in on the sheet and takes that place's XP. Seed 541,
   shown-stat points over three seasons: none 345.0 without, 344.0 with (−1.0);
   paddock 400.5 / 399.5 (−1.0); level 1 715.2 / 705.5 (−9.7); level 3 906.7 / 901.6

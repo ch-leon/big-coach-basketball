@@ -2,10 +2,10 @@
 // how much it is used, and the offence and defence it runs. The match owns the lists
 // (hoops/tactics.ts, hoops/sheets.ts); saves and screens read them through here.
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../hoops/tactics';
-import { ROTATIONS, type Rotation } from '../hoops/sheets';
+import { ROTATIONS, type PlanChange, type Rotation } from '../hoops/sheets';
 
 export { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, ROTATIONS };
-export type { Defence, Offence, Rotation };
+export type { Defence, Offence, PlanChange, Rotation };
 
 /** Five on the floor, five on the bench: one to cover each position. */
 export const BENCH = { size: 5 } as const;

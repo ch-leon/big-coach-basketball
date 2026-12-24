@@ -9,6 +9,7 @@ import type { Player, PlayerStats, RivalClub } from '../../core/state';
 import type { RosterEntry, TeamSheet } from '../../sim/events';
 import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, traitStats, withGoldStarTrait, type TraitQuality } from '../../data/traits';
 import { moraleStat } from '../../data/morale';
+import { rivalClubStyle } from '../../data/rivalClubs';
 import { coverSeats, isSelectable, LINEUP_SLOTS, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
 import type { HoopsPlayerSheet, HoopsTeamSheet } from '../hoops/sheets';
 import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, DEFENCES, OFFENCES, type TeamTactics } from './plans';
@@ -96,7 +97,7 @@ export function sideCaptain(five: readonly Player[], chosen?: string | null): st
   return [...five].sort((a, b) => b.stats.hoopsIQ - a.stats.hoopsIQ || overallRating(b) - overallRating(a))[0]?.id;
 }
 
-/** A rival's plan: what its starters are best at, with the club's own habit breaking ties. */
+/** The plan of a rival with no style of its own: what its starters are best at, with the club's habit breaking ties. */
 export function rivalTactics(club: { id: string }, roster: readonly RosterEntry[] = []): TeamTactics {
   const habit = hashString(`plan:${club.id}`);
   const stats = roster.flatMap((r) => r.stats ? [{ ...r.stats, big: r.position === 'PF' || r.position === 'C' }] : []);
@@ -118,9 +119,18 @@ export function rivalTactics(club: { id: string }, roster: readonly RosterEntry[
   return { offence: top(offence), defence: top(defence) };
 }
 
-/** A rival's squad-built sheet with the plan its five gives it. */
+/**
+ * How a rival plays: its club's own offence, defence and rotation, the same all season (#90,
+ * match/hoops/words/styles.ts). A club that is not one of ours plays what its five suit.
+ */
+export function rivalPlan(club: { id: string }, roster: readonly RosterEntry[] = []): Pick<TeamSheet, 'tactics' | 'rotation'> {
+  const style = rivalClubStyle(club.id);
+  return style ? { tactics: { offence: style.offence, defence: style.defence }, rotation: style.rotation } : { tactics: rivalTactics(club, roster) };
+}
+
+/** A rival's squad-built sheet with the way it plays. */
 export function withRivalStyle(sheet: TeamSheet, club: { id: string }): TeamSheet {
-  return { ...sheet, tactics: rivalTactics(club, sheet.roster) };
+  return { ...sheet, ...rivalPlan(club, sheet.roster) };
 }
 
 /** A sheet for a rival with no squad of its own: ten generated players around its strength, the same every time. */
@@ -146,7 +156,7 @@ export function teamSheetFromRival(club: RivalClub): TeamSheet {
   }
   return {
     clubId: club.id, name: club.name, ...ratings(roster as { stats: PlayerStats }[]), colors: club.colors,
-    roster, bench: five(3), tactics: rivalTactics(club, roster),
+    roster, bench: five(3), ...rivalPlan(club, roster),
   };
 }
 
@@ -233,17 +243,24 @@ export interface HoopsSides {
   men: (SideMan & { side: 'home' | 'away' })[];
 }
 
-/** Both club sheets as the match plays them. No two men wear the same number. */
-export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEdge): HoopsSides {
+/** The chance of being hurt for a man of risk 20 who plays the whole match. */
+export const INJURY_CHANCE = 0.022;
+const injuryChance = (entry: RosterEntry, rate: number): number =>
+  INJURY_CHANCE * ((entry.injuryRisk ?? 20) / 20) * rate * (entry.traits?.some((t) => t.id === 'injuryProne') ? 1.6 : 1);
+
+/** Both club sheets as the match plays them. No two men wear the same number. `injuryRate` is × the injury chance (the difficulty's). */
+export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEdge, injuryRate = 1): HoopsSides {
   const taken = new Set<number>();
   const build = (sheet: TeamSheet, side: 'home' | 'away'): [HoopsTeamSheet, HoopsSides['men']] => {
     const men = sideMen(sheet, edge?.side === side ? edge.points : 0, taken);
     const tactics = sheet.tactics ?? DEFAULT_TACTICS;
+    for (const m of men) if (m.entry) m.sheet.injury = injuryChance(m.entry, injuryRate);
     const sheets = men.map((m) => m.sheet);
     return [{
       id: sheet.clubId, name: sheet.name, rating: Math.round((sheet.attack + sheet.defense) / 2),
       players: sheets.slice(0, ON_FIELD), bench: sheets.slice(ON_FIELD),
       rotation: sheet.rotation ?? DEFAULT_ROTATION, offence: tactics.offence, defence: tactics.defence,
+      ...(sheet.breaks ? { breaks: sheet.breaks } : {}), ...(sheet.behind ? { behind: sheet.behind } : {}),
     }, men.map((m) => ({ ...m, side }))];
   };
   const [h, hm] = build(home, 'home');

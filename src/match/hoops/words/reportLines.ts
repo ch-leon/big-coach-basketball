@@ -37,8 +37,8 @@ export const TURNS: Readonly<Record<Turn, readonly string[]>> = {
   run: ['{side} put on {points} in a row {when}, while {other} looked for the plug.', 'The big burst came {when}: {points} straight points for {side}.', '{other} went missing {when} and {side} helped themselves to {points} in a row.', '{side} had a run of {points} without reply {when}. You could hear the other bench blinking.'],
   quarter: ['{side} won the {quarter} {q}, and somebody on the {other} bench kicked an esky.', 'The {quarter} went {q} to {side}.', '{other} will want the {quarter} back: they lost it {q}.', 'The {quarter} belonged to {side}, {q}.'],
   changes: ['The lead changed hands {times} times.', 'It changed hands {times} times, and so did a fair few chips.', 'The lead went back and forth {times} times. The scoreboard kid has asked for a raise.', '{times} times the lead swapped sides, and nobody dared go to the toilet.'],
-  half: ['{side} were up {half} at the half.', 'It was {half} to {side} at half-time, oranges and all.', '{side} went to the sheds {half} up on {other}.', '{other} trailed {half} at the long break.'],
-  'level-half': ['It was {each} apiece at half-time.', 'They went to the sheds level, {each} all.', 'Half-time came at {each} all, and so did the queue for chips.', 'Nothing in it at the half: {each} each.'],
+  half: ['{side} were up {half} at the half.', 'It was {half} to {side} at half-time, oranges and all.', '{side} went to the break {half} up on {other}.', '{other} trailed {half} at the long break.'],
+  'level-half': ['It was {each} apiece at half-time.', 'They went to the break level, {each} all.', 'Half-time came at {each} all, and so did the queue for chips.', 'Nothing in it at the half: {each} each.'],
 };
 
 /** The player of the match. Four each. */

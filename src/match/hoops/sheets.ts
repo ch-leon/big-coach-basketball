@@ -2,6 +2,7 @@
 // five positions, each with the six stats, a height, a shirt number and a short name.
 // The lab makes a sheet from a team id and a rating, so two sides exist without the
 // club game. Names are invented from syllables; no real player is meant.
+import { MOST_PLAYS, PLAY_IDS, STARTER_PLAYS, type PlayId } from './plays/book';
 import { DEFENCES, OFFENCES, type Defence, type Offence } from './tactics';
 import { makeRng, type Rng } from '../../utils/rng';
 import { HOOPS } from './knobs';
@@ -27,6 +28,15 @@ export interface HoopsPlayerSheet {
   stats: HoopsStats;
   /** The legs he starts with, 0 to 100 (the week's fatigue, §9). Left out, fresh. */
   legs?: number;
+  /** His chance of being hurt if he plays the whole match, 0 to 1 (§13). Left out, none. */
+  injury?: number;
+}
+
+/** What a side changes at a break (§6.3); what is left out stays as it is. */
+export interface PlanChange {
+  offence?: Offence;
+  defence?: Defence;
+  rotation?: Rotation;
 }
 
 /** How much the bench plays (§6.3). */
@@ -45,6 +55,12 @@ export interface HoopsTeamSheet {
   /** What they run (§6), at the tip. */
   offence: Offence;
   defence: Defence;
+  /** What it changes to at each break in turn, the first after the first quarter. */
+  breaks?: readonly (PlanChange | null)[];
+  /** What it changes to instead at a break it reaches this many points behind, or more. */
+  behind?: PlanChange & { by: number };
+  /** The set plays they take into the match (§7), up to `MOST_PLAYS`. Left out, they run none. */
+  plays?: readonly PlayId[];
 }
 
 /** Height band by position, cm (§3.1): the `heights.<pos>` knobs. */
@@ -122,12 +138,16 @@ export interface LabTeamId {
   rotation?: Rotation;
   offence?: Offence;
   defence?: Defence;
+  /** Its set plays: `red.highscreen.feed`, or `red.plays` for three of them. */
+  plays?: PlayId[];
   /** Every man's starting legs. */
   legs?: number;
   /** Every man this many cm taller. */
   tall?: number;
   /** Every man this much better at one stat. */
   plus?: { stat: StatKey; by: number };
+  /** One starter better (or worse) than the man he replaces: at everything, or at one stat. */
+  man?: { place: number; stat?: StatKey; by: number };
   /** A squad built for a plan: every man traded `sheet.built` points toward what it asks for. */
   built?: keyof typeof BUILT;
 }
@@ -145,7 +165,8 @@ export const BUILT: Readonly<Record<Exclude<Offence, 'balanced'> | Exclude<Defen
 /**
  * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
  * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`; and its plans: `red.inside.zone`. To measure what something is worth, every man
- * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press. Default `stat.baseline`, Standard, fresh.
+ * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press.
+ * One starter alone: `red.pg20` is 20 better at everything than the man he replaces, `red.c-20` worse, `red.sgshooting15` better at one stat. Default `stat.baseline`, Standard, fresh.
  */
 export function parseTeamId(text: string): LabTeamId {
   const [head = '', ...options] = text.split('.');
@@ -168,11 +189,23 @@ export function parseTeamId(text: string): LabTeamId {
     const plus = /^([a-z]+)(\d{1,2})$/.exec(o);
     const stat = STATS.find((k) => k === plus?.[1]);
     if (stat) out.plus = { stat, by: Number(plus![2]) };
+    const man = /^(pg|sg|sf|pf|c)([a-z]*)(-?\d{1,2})$/.exec(o);
+    const his = STATS.find((k) => k === man?.[2]);
+    if (man && (his || !man[2])) out.man = { place: POSITIONS.indexOf(man[1]!.toUpperCase() as Position), by: Number(man[3]), ...(his ? { stat: his } : {}) };
     const built = o.startsWith('for') ? o.slice(3) : '';
     if (Object.keys(BUILT).includes(built)) out.built = built as keyof typeof BUILT;
+    const play = PLAY_IDS.find((r) => r === o);
+    const more = play ? [play] : o === 'plays' ? STARTER_PLAYS : [];
+    if (more.length) out.plays = [...new Set([...(out.plays ?? []), ...more])].slice(0, MOST_PLAYS);
     if (legs) out.legs = Math.min(100, Number(legs[1]));
   }
   return out;
+}
+
+/** `text` (a team id with its options) with these set plays in it and no others. `plays` is three of them. */
+export function withPlays(text: string, plays: readonly (PlayId | 'plays')[]): string {
+  const [head = '', ...options] = text.split('.');
+  return [head, ...options.filter((o) => o !== 'plays' && !PLAY_IDS.some((r) => r === o)), ...plays].join('.');
 }
 
 function builtFor(s: HoopsStats, plan: LabTeamId['built']): HoopsStats {
@@ -192,7 +225,12 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     heightCm: p.heightCm + (t.tall ?? 0),
     stats: builtFor(t.plus ? { ...p.stats, [t.plus.stat]: clampStat(p.stats[t.plus.stat] + t.plus.by) } : p.stats, t.built),
   });
-  return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence };
+  const signed = (p: HoopsPlayerSheet, place: number): HoopsPlayerSheet => {
+    const m = t.man;
+    if (m?.place !== place) return p;
+    return { ...p, stats: { ...p.stats, ...Object.fromEntries(STATS.filter((k) => !m.stat || k === m.stat).map((k) => [k, clampStat(p.stats[k] + m.by)])) } };
+  };
+  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.plays ? { plays: t.plays } : {}) };
 }
 
 /**
