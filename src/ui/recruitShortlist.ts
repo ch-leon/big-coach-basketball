@@ -6,17 +6,17 @@ import type { GameState, Player, Position } from '../core/state';
 import { SQUAD_CAP } from '../config';
 import { overallRating, playerStars, positionLabel } from '../data/player';
 import { signingFee } from '../systems/freeagency';
-import { capRoomFor, salaryDemand } from '../systems/cap';
+import { capRoomFor, leastSalaryDemand } from '../systems/cap';
 import { potentialStars } from '../systems/potential';
 import { LINEUP_SLOTS, POSITION_SHORT, playerFit, effectiveRating, resolveLineup, placeSigning } from '../systems/lineup';
 import { lineupAbsences } from '../systems/playerAvailability';
 import { ordinal } from '../utils/ordinal';
 
-/** Cash for the fee and room under this season's cap, with a squad place free. */
+/** Cash for the fee and room under this season's cap in some role, with a squad place free. */
 export function recruitAffordable(state: GameState, p: Player): boolean {
   return state.squad.length < SQUAD_CAP
     && signingFee(state, p) <= state.money
-    && capRoomFor(state.squad, state.capAccount, careerActionClock(state).season, salaryDemand(p));
+    && capRoomFor(state.squad, state.capAccount, careerActionClock(state).season, leastSalaryDemand(p));
 }
 
 /**

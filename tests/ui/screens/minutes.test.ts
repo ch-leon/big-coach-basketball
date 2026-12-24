@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubDocument, type StubNode } from '../stubDom';
-import { createNewGame, getState } from '../../../src/core/state';
+import { createNewGame, getState, setState } from '../../../src/core/state';
 import { bus } from '../../../src/core/events';
 import { initLeague } from '../../../src/systems/fixtures';
 import { MATCHDAY_SEGS } from '../../../src/ui/dockTabs';
 import { MINUTES, validMinutes } from '../../../src/match/club/minutes';
-import { openMinutesScreen } from '../../../src/ui/screens/minutes';
+import { boardRows, openMinutesScreen } from '../../../src/ui/screens/minutes';
+import { resolveLineup } from '../../../src/systems/lineup';
 
 beforeEach(() => { bus.clear(); stubDocument(); createNewGame('Board Test', 600); initLeague(getState()); });
 afterEach(() => { bus.clear(); vi.unstubAllGlobals(); });
@@ -81,5 +82,45 @@ describe('MATCHDAY ▸ Minutes', () => {
     fire(0, 'pointerup', 1, 420);
     fire(1, 'pointerup', 2, 240);
     expect(getState().lineup.minutes).toEqual([420, 240, 360, 360, 360]);
+  });
+
+  describe('with a promise to keep', () => {
+    /** The first position's backup, promised Rotation minutes. */
+    const promise = (): string => {
+      openMinutesScreen();
+      const s = getState(), id = boardRows(s, resolveLineup(s.lineup, s.squad), s.lineup)[0]!.backup!.player.id;
+      setState({ squad: s.squad.map((p) => (p.id === id ? { ...p, deal: { ...p.deal!, promise: 'rotation' as const } } : p)) });
+      return id;
+    };
+
+    it('shows it, and asks before a plan that breaks it is saved', () => {
+      promise();
+      expect(at('[data-minutes-man="backup-0"]').textContent).toContain('min 20%');
+      expect(at('[data-minutes-anyway]').hidden).toBe(true);
+      const { lineup } = getState();
+      at('[data-rotation="tight"]').click();
+      expect(getState().lineup).toBe(lineup);
+      expect(shown(0)).toBe(MINUTES.preset.tight);
+      expect(body().textContent).toContain('was promised 20% of the match. This gives him 19%.');
+      at('[data-minutes-putback]').click();
+      expect(getState().lineup).toBe(lineup);
+      expect(shown(0)).toBe(MINUTES.preset.standard);
+      at('[data-rotation="tight"]').click();
+      at('[data-minutes-anyway]').click();
+      expect(getState().lineup.rotation).toBe('tight');
+      expect(at('[data-minutes-anyway]').hidden).toBe(true);
+    });
+
+    it('says nothing again about one already broken, and Do it for me keeps it', () => {
+      const id = promise();
+      key(at('[data-minutes-bar="0"]'), 'End');
+      at('[data-minutes-anyway]').click();
+      key(at('[data-minutes-bar="1"]'), 'ArrowRight');
+      expect(getState().lineup.minutes).toEqual([480, 390, 360, 360, 360]);
+      at('[data-minutes-auto]').click();
+      const s = getState(), rows = boardRows(s, resolveLineup(s.lineup, s.squad), s.lineup);
+      const slot = rows.findIndex((r) => r.backup?.player.id === id);
+      if (slot >= 0) expect(480 - s.lineup.minutes![slot]!).toBeGreaterThanOrEqual(96);
+    });
   });
 });

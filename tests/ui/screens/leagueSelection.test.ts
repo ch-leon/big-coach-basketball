@@ -5,7 +5,7 @@ import { confirmLeagueEntry } from '../../../src/systems/leagueEntryCommit';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openLeagueSelection } from '../../../src/ui/screens/leagueSelection';
 import { competitions, progress } from '../../data/leagueCareerFixtures';
-import { stubDocument, StubNode } from '../stubDom';
+import { pickRole, stubDocument, StubNode } from '../stubDom';
 
 // Exercise the dialog's actual DOM and events with independently controlled
 // quotes and commit outcomes. The entry engine and store own their own tests.
@@ -321,6 +321,7 @@ describe('League selection dialog', () => {
 
     warning.querySelector('[data-contract-expiry-review]')!.click();
     body.querySelector(`[data-contract-renew="${expiring!.id}"]`)!.click();
+    pickRole();
     expect(getState().squad.find(p => p.id === expiring!.id)).toMatchObject({
       stats: expiring!.stats, xp: expiring!.xp, deal: { startSeason: 2, endSeason: 2 },
     });
@@ -361,6 +362,7 @@ describe('League selection dialog', () => {
       warning.querySelector('[data-contract-expiry-review]')!.click();
       expect(body().querySelector('[data-nrl-league-selection]')).toBeNull();
       body().querySelector(`[data-contract-renew="${expiring.id}"]`)!.click();
+      pickRole();
       expect(confirm).not.toHaveBeenCalled();
     };
 

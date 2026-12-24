@@ -5,6 +5,7 @@
 //   delta = match result swing (win +, loss −, draw/bye 0)
 //         + Canteen / Coach's Office bonus (SPECIAL_MAGNITUDE.morale × level)
 //         + unhappiness (low pay, expiring contract)
+//         + the minutes he was promised, kept or broken (data/promises.ts)
 //         + drift back toward NEUTRAL
 // then clamped to 1..100. A match reads each man's own morale: up to ±15% on his
 // Handling and Hoops IQ over ±50 points (match/league/morale.ts), so the small
@@ -15,6 +16,7 @@ import { MORALE } from '../config';
 import { SPECIAL_MAGNITUDE, type FacilityDefId } from '../data/facility';
 import { marketWage } from '../data/player';
 import { getCurrentFixture, PLAYER_ID } from './fixtures';
+import { promiseMorale } from '../data/promises';
 
 const MORALE_FACILITIES: readonly FacilityDefId[] = ['canteen', 'coachsOffice'];
 
@@ -55,7 +57,7 @@ export function unhappiness(p: Player): number {
 /** New morale for one player given the week's shared swing and facility bonus. */
 export function nextMorale(p: Player, swing: number, bonus: number): number {
   const drift = (MORALE.NEUTRAL - p.morale) * MORALE.DRIFT;
-  return clampMorale(Math.round(p.morale + swing + bonus + unhappiness(p) + drift));
+  return clampMorale(Math.round(p.morale + swing + bonus + unhappiness(p) + promiseMorale(p) + drift));
 }
 
 /** Pure tick: returns the squad with updated morale (same array if nothing changed). */

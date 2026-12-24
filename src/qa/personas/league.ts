@@ -28,6 +28,7 @@ import { clubLoopOn } from '../../systems/clubLoop';
 import { supporterCount } from '../../systems/supporters';
 import { createMissionPolicy, missionSeasonMarkdown, missionSeasonRow, type MissionSeasonStats } from './missions';
 import { createPersonaManager } from './policy';
+import { createPromiseWatch, sensibleRole, type PromiseSeason } from './promises';
 import type { SkippedSpend, SpendingWeek, SpendKind } from './types';
 
 type MatchKind = 'regular' | 'final' | 'trial' | 'cup';
@@ -79,6 +80,8 @@ interface LeaguePersonaSeason {
   spending: SpendingWeek[];
   /** #1000: the coach's missions and scouts this season (only with `missions`). */
   missions?: MissionSeasonStats;
+  /** #96: how the season's promises went (only with `promises`). */
+  promises?: PromiseSeason;
 }
 export interface LeaguePersonaResult {
   careerMode: 'league';
@@ -197,7 +200,9 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       const gate = view && fixture ? homeGate(s, fixture).receipts * (view.regularRounds / 2) / view.calendar.slots.length : 0;
       return weeklyIncome(s) + gate - weeklyWages(s) - weeklyUpkeep(s) - weeklyOverhead(s);
     },
+    ...(options.promises ? { role: sensibleRole } : {}),
   });
+  const promises = options.promises ? createPromiseWatch(options.promises) : null;
   const missionPolicy = options.missions ? createMissionPolicy(config, options.seed) : null;
   function sample(state: GameState, status: LeaguePersonaSeason['status']): LeaguePersonaSeason {
     const view = leagueSeasonView(state);
@@ -240,6 +245,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         sitDowns, sponsors: state.clubLoop.sponsors.signed.length, signed } } : {}),
       fixtures, spending,
       ...(missionPolicy ? { missions: missionPolicy.finish(state) } : {}),
+      ...(promises ? { promises: promises.season() } : {}),
     };
   }
   try {
@@ -292,6 +298,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       signed = [];
       kickoffs.clear();
       missionPolicy?.newSeason();
+      promises?.newSeason();
       while (!getState().sacked && getState().competitions!.leagueCareer!.phase === 'active'
         && (options.weeks === undefined || result.intervals < options.weeks)) {
         const before = getState();
@@ -316,6 +323,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         if (after.competitions!.calendar!.elapsedIntervals !== before.competitions!.calendar!.elapsedIntervals + 1) {
           throw new Error('calendar interval did not advance exactly once');
         }
+        if (next?.slot === before.week && next.stageKind === 'league') promises?.afterRound();
         manager.spendPoints();
         result.intervals++;
         if (next?.slot === before.week && next.stageKind === 'league' && next.fixture.round === 7) cashRound7 = getState().money;

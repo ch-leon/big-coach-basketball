@@ -77,6 +77,8 @@ export interface Player {
   suspendedWeeks?: number;
   /** The week he last played most of a match (systems/legs.ts). Absent: fresh. */
   bigGame?: { season: number; week: number };
+  /** His share, %, of his last league matches he was available for, newest last (systems/promises.ts). */
+  recentMinutes?: number[];
   traits: import('../data/traits').TraitInstance[];
   wage: number; // per week, legacy display. The signed commitment is `deal`.
   contractWeeks: number; // remaining

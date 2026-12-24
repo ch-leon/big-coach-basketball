@@ -10,6 +10,7 @@ import {
   annualCapQuote, annualSalaryQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers,
   releasePayoutQuote, type FinanceLevel, type FinanceTier,
 } from '../data/financeRules';
+import { forgetMinutes, promiseState, PROMISES, roleSalary, type Role } from '../data/promises';
 
 /** The supported single league contains the premier clubs, so it uses that cap.
  * A regional club starts at its division tier. League entry retains the highest base it attains. */
@@ -24,6 +25,8 @@ export interface SignedTerm {
   startSeason: number;
   /** Inclusive. A one-season deal ends in its start season. At most three seasons. */
   endSeason: number;
+  /** The role he was promised (data/promises.ts). Absent: nothing was said. */
+  promise?: Role;
 }
 
 export interface SignedDeal extends SignedTerm {
@@ -63,29 +66,38 @@ export function freshCapAccount(tier: FinanceTier): CapAccount {
   };
 }
 
-export function salaryDemand(player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>): number {
+/** What he asks a season to sign, in `role` when one is promised. */
+export function salaryDemand(player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>, role?: Role): number {
   const rating = overallRating(player);
   const keys = shownStats(player.position);
   const ceiling = keys.reduce((sum, key) => sum + (player.ceilings?.[key] ?? player.stats[key]), 0) / keys.length;
-  return annualSalaryQuote(rating, player.age, Math.max(0, ceiling - rating));
+  return roleSalary(annualSalaryQuote(rating, player.age, Math.max(0, ceiling - rating)), player.age, role);
 }
 
-/** A new agreement, priced on ability now. Age and potential only nudge it. Welfare trims 3%. */
+/** The least he signs for: a Starter's price. What decides if the cap can hold him at all. */
+export const leastSalaryDemand = (player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>): number => salaryDemand(player, 'starter');
+
+/** A new agreement, priced on ability now. Age and potential only nudge it. Welfare trims 3%.
+ * A role moves it, and so does a promise the club is breaking (data/promises.ts). */
 export function renewalAsk(
-  player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>,
+  player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings' | 'deal' | 'recentMinutes'>,
   welfare: boolean,
+  role?: Role,
 ): { salary: number; why: string } {
   const rating = overallRating(player);
   const keys = shownStats(player.position);
   const ceiling = keys.reduce((sum, key) => sum + (player.ceilings?.[key] ?? player.stats[key]), 0) / keys.length;
   const headroom = Math.max(0, ceiling - rating);
-  const salary = annualSalaryQuote(rating, player.age, headroom, welfare);
+  const broken = promiseState(player)?.state === 'broken';
+  const quote = annualSalaryQuote(rating, player.age, headroom, welfare);
+  const salary = roleSalary(broken ? Math.round(quote * PROMISES.brokenAsk / 100) * 100 : quote, player.age, role);
   const why = [`ability ${Math.round(rating)}`];
   if (player.age <= 21) why.push('young, so a little dearer');
   else if (player.age >= 34) why.push('34 or older, so cheaper');
   else if (player.age >= 30) why.push('30 or older, so a little cheaper');
   if (headroom > 10) why.push('room to improve');
   if (welfare) why.push('Welfare trims 3%');
+  if (broken) why.push('dearer for a broken promise');
   return { salary, why: why.join('; ') };
 }
 
@@ -107,15 +119,17 @@ export function weeksLeftInSeason(week: number, duration = WEEKS_PER_SEASON): nu
 }
 
 /** A one-season signing whose displayed weeks are the rest of this season. */
-export function signForRestOfSeason(player: Player, season: number, week: number, duration = WEEKS_PER_SEASON): Player {
+export function signForRestOfSeason(player: Player, season: number, week: number, duration = WEEKS_PER_SEASON, role?: Role): Player {
   const contractWeeks = weeksLeftInSeason(week, duration);
-  return commitPlayer({ ...player, contractWeeks }, season, 1);
+  return commitPlayer({ ...player, contractWeeks }, season, 1, role);
 }
 
+const said = (role: Role | undefined): { promise?: Role } => (role ? { promise: role } : {});
+
 /** A new promise at the market quote. Opening construction uses admitOpeningSquad instead. */
-export function commitPlayer(player: Player, season: number, seasons = seasonsForWeeks(player.contractWeeks)): Player {
+export function commitPlayer(player: Player, season: number, seasons = seasonsForWeeks(player.contractWeeks), role?: Role): Player {
   const span = Math.min(3, Math.max(1, seasons));
-  return { ...player, deal: { salary: salaryDemand(player), startSeason: season, endSeason: season + span - 1 } };
+  return { ...player, deal: { salary: salaryDemand(player, role), startSeason: season, endSeason: season + span - 1, ...said(role) } };
 }
 
 /**
@@ -123,14 +137,15 @@ export function commitPlayer(player: Player, season: number, seasons = seasonsFo
  * the promise already signed, so the stored span never grows past three seasons.
  * With no current deal, the new agreement is this season.
  */
-export function renewedAgreement(deal: SignedDeal | undefined, season: number, salary: number): SignedDeal {
-  if (!deal || deal.endSeason < season) return { salary, startSeason: season, endSeason: season };
+export function renewedAgreement(deal: SignedDeal | undefined, season: number, salary: number, role?: Role): SignedDeal {
+  if (!deal || deal.endSeason < season) return { salary, startSeason: season, endSeason: season, ...said(role) };
   const startSeason = deal.endSeason + 1;
   return {
     salary: deal.salary,
     startSeason: deal.startSeason,
     endSeason: deal.endSeason,
-    renewal: { salary, startSeason, endSeason: startSeason },
+    ...said(deal.promise),
+    renewal: { salary, startSeason, endSeason: startSeason, ...said(role) },
   };
 }
 
@@ -139,7 +154,7 @@ export function renewedAgreement(deal: SignedDeal | undefined, season: number, s
  * fits, or returns null. Never raises the cap and never reprices a live team.
  */
 export function admitOpeningSquad(players: readonly Player[], cap: number, startSeason = 1): Player[] | null {
-  const demands = players.map(salaryDemand);
+  const demands = players.map((p) => salaryDemand(p));
   const offers = openingSalaryOffers(demands, cap);
   if (!offers) return null;
   return players.map((player, index) => ({
@@ -308,8 +323,8 @@ export function expireEndedDeals(
         const seasons = next.endSeason - season + 1;
         const { emergencyDealEndSeason: _end, emergencyForPlayerId: _vacancy, ...ordinary } = player;
         keep.push({
-          ...ordinary,
-          deal: { salary: next.salary, startSeason: next.startSeason, endSeason: next.endSeason },
+          ...forgetMinutes(ordinary),
+          deal: { salary: next.salary, startSeason: next.startSeason, endSeason: next.endSeason, ...said(next.promise) },
           contractWeeks: Math.max(1, seasons * seasonWeeks),
         });
       } else {
@@ -371,6 +386,7 @@ export function normaliseContractForAction(player: Player, clock: CareerActionCl
   let deal = player.deal;
   if (deal && deal.endSeason < clock.season && deal.renewal && deal.renewal.startSeason <= clock.season) {
     deal = { ...deal.renewal };
+    player = forgetMinutes(player);
   }
   const contractWeeks = deal ? Math.round(termRemaining(deal, clock.season, clock.week, clock.duration) * clock.duration) : 0;
   // A consumed emergency receipt never moves onto a different agreement.

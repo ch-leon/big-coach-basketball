@@ -16,6 +16,7 @@ import { signingFeeQuote, type FinanceLevel } from '../data/financeRules';
 import { registerTickHook, TICK_ORDER, type TickContext } from '../core/time';
 import { SPECIAL_MAGNITUDE } from '../data/facility';
 import { LEAGUE, SQUAD_CAP, WEEKS_PER_SEASON } from '../config';
+import { forgetMinutes, type Role } from '../data/promises';
 import { capRoomFor, commitment, publishedCap, releaseTerms, salaryDemand, signForRestOfSeason, reconcileProtection } from './cap';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE } from './league';
@@ -138,11 +139,12 @@ export function signingFeeBasis(state: Pick<GameState, 'facilities'>, agent: Pla
  * `opts.toast` is false (the Recruit screen and the player page show the Undo
  * toast instead, #370). With `opts.intoLineup` (the coach's own tap, #416) a
  * man who out-rates a starter goes into the five and `placed` says where;
- * without it (the soak, tests) the lineup is left alone.
+ * without it (the soak, tests) the lineup is left alone. `opts.role` is what he
+ * is promised (data/promises.ts); without it he is promised nothing.
  */
-export function signPlayer(state: GameState, playerId: string, opts: { toast?: boolean; intoLineup?: boolean } = {}): SignResult {
+export function signPlayer(state: GameState, playerId: string, opts: { toast?: boolean; intoLineup?: boolean; role?: Role } = {}): SignResult {
   if (awaitingCampReplay(getState())) return {ok:false,reason:'match-active',message:'Resume the saved match before changing the squad.'};
-  const prepared = prepareSigning(state, playerId, opts.intoLineup);
+  const prepared = prepareSigning(state, playerId, opts.intoLineup, opts.role);
   if (!prepared.ok) return prepared;
   const { next, signed, fee, clock, placed } = prepared;
   setState({ freeAgents: next.freeAgents, squad: next.squad, money: next.money, finance: next.finance, playerPopulation: next.playerPopulation,
@@ -156,14 +158,14 @@ export function signPlayer(state: GameState, playerId: string, opts: { toast?: b
 
 /** The ordinary player, cap, history, shortlist and books for a signing.
  * A caller that requires a verified write can persist this before publishing. */
-export function prepareSigning(s: GameState, playerId: string, intoLineup = false) {
+export function prepareSigning(s: GameState, playerId: string, intoLineup = false, role?: Role) {
   const clock = careerActionClock(s);
   const agent = s.freeAgents.find((p) => p.id === playerId);
   if (!agent) return { ok: false as const, reason: 'not-found', message: 'That player is no longer available.' };
   if (s.squad.length >= SQUAD_CAP) return { ok: false as const, reason: 'squad-full', message: 'The squad is full.' };
 
   const fee = signingFee(s, agent);
-  const salary = salaryDemand(agent);
+  const salary = salaryDemand(agent, role);
   if (!capRoomFor(s.squad, s.capAccount, clock.season, salary)) {
     const room = Math.max(0, publishedCap(s.capAccount) - commitment(s.squad, clock.season));
     return {
@@ -176,8 +178,8 @@ export function prepareSigning(s: GameState, playerId: string, intoLineup = fals
     return { ok: false as const, reason: 'insufficient-funds', message: `Not enough cash. The signing fee is ${fmtMoney(fee)}.` };
   }
 
-  const { junior: _junior, departed: _departed, ...rest } = agent;
-  const signed = openClubSpell(signForRestOfSeason({ ...installPlayerHistory(rest, 'unsigned', clock), joinedSeason: clock.season }, clock.season, clock.week, clock.duration), s.clubId, clock, 'signing', fee);
+  const { junior: _junior, departed: _departed, ...rest } = forgetMinutes(agent);
+  const signed = openClubSpell(signForRestOfSeason({ ...installPlayerHistory(rest, 'unsigned', clock), joinedSeason: clock.season }, clock.season, clock.week, clock.duration, role), s.clubId, clock, 'signing', fee);
   const squad = [...s.squad, signed];
   const placed = intoLineup ? placeSigning(s.lineup, squad, signed, awayPlayerIds(s)) : undefined;
   const next = reconcileShortlist(bookPlayerMovement({ ...s, freeAgents: s.freeAgents.filter(p => p.id !== playerId), squad,

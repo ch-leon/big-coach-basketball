@@ -11,7 +11,9 @@ import { getState, type GameState, type Lineup, type Player } from '../../core/s
 import { positionLabel } from '../../data/player';
 import { ROTATIONS, ROTATION_BLURB, ROTATION_NAMES, type Rotation } from '../../match/club/plans';
 import { autoMinutes, clockText, legsGone, likelyLegs, matchSeconds, MINUTES, snapMinutes, starterMinutes } from '../../match/club/minutes';
+import { promiseState } from '../../data/promises';
 import { startingLegs } from '../../systems/legs';
+import { keepingPromises, plannedBreaks, plannedShares, type BrokenPlan } from '../../systems/promises';
 import {
   autoPickKeepingPlan, commitLineup, coverSeats, effectiveRating, LINEUP_SLOTS, POSITION_SHORT, resolveLineup, setRotation, statsAt, swapOnBoard,
   validTactics, type BoardPlace, type Resolved,
@@ -34,6 +36,8 @@ const CSS = `
 .nrl-minutes-legs[data-tone="pos"] { color: var(--nrl-pos); }
 .nrl-minutes-legs[data-tone="mid"] { color: var(--nrl-accent); }
 .nrl-minutes-legs[data-tone="low"] { color: var(--nrl-alert); font-weight: 700; }
+/* What he was promised: red when the plan gives him less. */
+.nrl-minutes-owed[data-short] { color: var(--nrl-alert); font-weight: 700; }
 .nrl-minutes-bar { position: relative; height: 44px; cursor: ew-resize; pointer-events: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 10px; }
 .nrl-minutes-bar:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 1px; }
 .nrl-minutes-track { position: absolute; inset: 7px 0; border-radius: 8px; overflow: hidden; background: var(--nrl-raised); box-shadow: inset 0 0 0 1px var(--nrl-line-2); }
@@ -44,6 +48,7 @@ const CSS = `
 .nrl-minutes-num:last-of-type { right: 6px; }
 .nrl-minutes-foot { flex: none; display: flex; align-items: center; gap: 12px; }
 .nrl-minutes-foot > .nrl-btn { flex: none; min-height: 36px; height: 36px; position: relative; }
+.nrl-minutes-foot > .nrl-btn[hidden] { display: none; }
 .nrl-minutes-foot > .nrl-btn::after { content: ''; position: absolute; inset: -4px 0; }
 .nrl-minutes-note { flex: 1 1 auto; min-width: 0; margin: 0; font-size: .75rem; line-height: 1.3; color: var(--nrl-text-2); }
 .nrl-minutes-note[data-warn] { color: var(--nrl-alert); }
@@ -90,13 +95,28 @@ export function boardRows(s: GameState, today: Pick<Resolved, 'starters' | 'benc
   return LINEUP_SLOTS.map((_, slot) => ({ starter: man(today.starters[slot], slot, true), backup: man(seats[slot], slot, false) }));
 }
 
-/** The lineup "Do it for me" makes: the best side today, best-fit cover, and minutes from ratings and legs. */
+/** The lineup "Do it for me" makes: the best side today, best-fit cover, and minutes from ratings, legs and promises. */
 export function doItForMe(s: GameState): Lineup {
   const squad = selectionSquad(s), away = lineupAbsences(s);
   const { backups: _, ...best } = autoPickKeepingPlan(squad, s.lineup, away);
   const rows = boardRows(s, resolveLineup(best, squad, away), best);
   const tactics = validTactics(best.tactics);
-  return { ...best, minutes: rows.map((r) => autoMinutes(r.starter, r.backup, tactics)) };
+  return { ...best, minutes: rows.map((r) => keepingPromises(autoMinutes(r.starter, r.backup, tactics), r.starter?.player, r.backup?.player)) };
+}
+
+/** The promises `next` would break that the lineup as it stands keeps. Worst first. */
+export function newlyBroken(s: GameState, next: Lineup): BrokenPlan[] {
+  const squad = selectionSquad(s), away = lineupAbsences(s);
+  const breaks = (lineup: Lineup): BrokenPlan[] => plannedBreaks(s.squad, plannedShares(lineup, resolveLineup(lineup, squad, away)), away);
+  const already = new Set(breaks(s.lineup).map((b) => b.player.id));
+  return breaks(next).filter((b) => !already.has(b.player.id));
+}
+
+/** "Marsh was promised 20%. This gives him 12%." */
+export function breakWarning([worst, ...others]: readonly BrokenPlan[]): string {
+  if (!worst) return '';
+  const more = others.length ? ` It breaks ${others.length} other promise${others.length === 1 ? '' : 's'} too.` : '';
+  return `${shortName(worst.player.name)} was promised ${worst.promised}% of the match. This gives him ${worst.planned || 'none'}${worst.planned ? '%' : ''}.${more}`;
 }
 
 const NO_ONE = 'Volunteer';
@@ -107,17 +127,40 @@ export function openMinutesScreen(): HTMLElement {
   let picked: BoardPlace | null = null;
   /** The bars being slid, by slot, and where each stands: saved when its finger lifts. */
   const sliding = new Map<number, number>();
+  /** A plan that breaks a promise, shown but not saved until the coach says so. */
+  let held: { next: Lineup; breaks: BrokenPlan[]; saved?: string } | null = null;
   const toast = (text: string): void => bus.emit('ui:notify', { text, kind: 'info' });
 
   const refused = (): void => { toast('The side is locked in for now.'); render(); };
 
+  /** Save a plan, or ask first when it breaks a promise. */
+  const propose = (next: Lineup, saved?: string): void => {
+    const breaks = newlyBroken(getState(), next);
+    if (breaks.length) {
+      held = { next, breaks, ...(saved ? { saved } : {}) };
+      render();
+      putBack.focus({ preventScroll: true });
+    } else keep(next, saved);
+  };
+  const keep = (next: Lineup, saved?: string): void => {
+    if (!commitLineup(next)) refused();
+    else if (saved) toast(saved);
+  };
+  const putBack = button('Put it back', () => { held = null; render(); }, { class: 'nrl-btn-outline' });
+  putBack.setAttribute('data-minutes-putback', '');
+  const anyway = button('Do it anyway', () => {
+    const plan = held;
+    held = null;
+    if (plan) keep(plan.next, plan.saved);
+  }, { class: 'nrl-btn-outline' });
+  anyway.setAttribute('data-minutes-anyway', '');
+
   const presets = segmented<Rotation>(ROTATIONS.map((r) => ({ id: r, label: ROTATION_NAMES[r], title: ROTATION_BLURB[r] })), null,
-    (r) => commitLineup(setRotation(getState().lineup, r)), { class: 'nrl-minutes-presets', label: 'Rotation' });
+    (r) => propose(setRotation(getState().lineup, r)), { class: 'nrl-minutes-presets', label: 'Rotation' });
   for (const [r, b] of presets.buttons) b.setAttribute('data-rotation', r);
   const auto = button('Do it for me', () => {
     picked = null;
-    if (commitLineup(doItForMe(getState()))) toast('Best side picked, minutes shared out.');
-    else refused();
+    propose(doItForMe(getState()), 'Best side picked, minutes shared out.');
   }, { class: 'nrl-btn-outline' });
   auto.title = 'Pick the best side and share the minutes by rating and legs';
   auto.setAttribute('data-minutes-auto', '');
@@ -128,7 +171,7 @@ export function openMinutesScreen(): HTMLElement {
     const minutes = starterMinutes(lineup);
     if (minutes[slot] === seconds) return render();
     minutes[slot] = seconds;
-    if (!commitLineup({ ...lineup, minutes })) refused();
+    propose({ ...lineup, minutes });
   };
 
   const tap = (place: BoardPlace): void => {
@@ -142,15 +185,15 @@ export function openMinutesScreen(): HTMLElement {
     if (next === s.lineup) {
       toast('One of them is only filling in today. Change the side in Lineup.');
       render();
-    } else if (!commitLineup(next)) refused();
+    } else propose(next);
   };
 
   const rows = LINEUP_SLOTS.map((pos, slot) => {
     const man = (role: BoardPlace['role']) => {
-      const name = el('span', { class: 'nrl-minutes-name' }), rating = el('span'), legs = el('span', { class: 'nrl-minutes-legs' });
+      const name = el('span', { class: 'nrl-minutes-name' }), rating = el('span'), legs = el('span', { class: 'nrl-minutes-legs' }), owed = el('span', { class: 'nrl-minutes-owed' });
       const b = el('button', { class: 'nrl-btn nrl-minutes-man', attrs: { type: 'button', 'data-minutes-man': `${role}-${slot}` }, onClick: () => tap({ role, slot }) },
-        name, el('span', { class: 'nrl-minutes-meta' }, rating, legs));
-      return { b, name, rating, legs };
+        name, el('span', { class: 'nrl-minutes-meta' }, rating, legs, owed));
+      return { b, name, rating, legs, owed };
     };
     const starter = man('starter'), backup = man('backup');
     const fill = el('span', { class: 'nrl-minutes-fill' }), thumb = el('span', { class: 'nrl-minutes-thumb' });
@@ -205,13 +248,13 @@ export function openMinutesScreen(): HTMLElement {
 
   const list = el('div', { class: 'nrl-minutes-rows' }, ...rows.map((r) => r.row));
   hintScroll(list);
-  const body = el('div', { class: 'nrl-minutes' }, list, el('div', { class: 'nrl-minutes-foot' }, note, auto));
+  const body = el('div', { class: 'nrl-minutes' }, list, el('div', { class: 'nrl-minutes-foot' }, note, putBack, anyway, auto));
 
   function render(): void {
     const s = getState();
     const away = lineupAbsences(s);
-    const today = resolveLineup(s.lineup, selectionSquad(s), away);
-    const { lineup } = s;
+    const lineup = held?.next ?? s.lineup;
+    const today = resolveLineup(lineup, selectionSquad(s), away);
     const minutes = starterMinutes(lineup);
     for (const [slot, seconds] of sliding) minutes[slot] = seconds;
     presets.set(lineup.minutes || sliding.size ? null : lineup.rotation);
@@ -229,8 +272,11 @@ export function openMinutesScreen(): HTMLElement {
         const gone = legs !== null && legs < legsGone();
         ui.legs.textContent = legs === null ? '' : gone ? 'Legs gone' : `Legs ${legs}%`;
         ui.legs.setAttribute('data-tone', legs === null ? '' : gone ? 'low' : legs < MINUTES.auto.legs ? 'mid' : 'pos');
+        const promised = m && promiseState(m.player)?.promised, short = !!promised && Math.round(seconds / matchSeconds() * 100) < promised;
+        ui.owed.textContent = promised ? ` · min ${promised}%` : '';
+        ui.owed.toggleAttribute('data-short', short);
         ui.b.setAttribute('aria-label', m
-          ? `${m.player.name}, ${role} at ${positionLabel(LINEUP_SLOTS[slot]!)}, rated ${m.rating}, ${clockText(seconds)}, likely legs at full time ${legs}%`
+          ? `${m.player.name}, ${role} at ${positionLabel(LINEUP_SLOTS[slot]!)}, rated ${m.rating}, ${clockText(seconds)}, likely legs at full time ${legs}%${promised ? `, promised ${promised}% of the match${short ? ', which this plan breaks' : ''}` : ''}`
           : `No ${role} at ${positionLabel(LINEUP_SLOTS[slot]!)}`);
         if (m && gone) spent.push(shortName(m.player.name));
       }
@@ -243,8 +289,12 @@ export function openMinutesScreen(): HTMLElement {
       r.bar.setAttribute('aria-valuetext', `Starter ${clockText(mine)}, backup ${clockText(rest)}`);
       r.bar.setAttribute('aria-label', `${positionLabel(LINEUP_SLOTS[slot]!)} minutes`);
     });
-    note.toggleAttribute('data-warn', !picked && spent.length > 0);
-    note.textContent = picked ? 'Now tap the man to swap him with.'
+    for (const part of [list, presets.el]) part.toggleAttribute('inert', !!held);
+    auto.hidden = !!held;
+    putBack.hidden = anyway.hidden = !held;
+    note.toggleAttribute('data-warn', !!held || !picked && spent.length > 0);
+    note.textContent = held ? breakWarning(held.breaks)
+      : picked ? 'Now tap the man to swap him with.'
       : spent.length ? `${spent.join(' and ')} will run out of legs, and come off early for a breather.`
       : `Slide a bar to share a position's ${clockText(matchSeconds())}. Tap two men to swap them.`;
   }

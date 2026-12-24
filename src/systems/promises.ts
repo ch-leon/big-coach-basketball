@@ -1,0 +1,77 @@
+// src/systems/promises.ts — promised minutes in play (docs/specs/basketball-club-features.md §3): what
+// each league match adds to a man's record, and what the coach's minutes plan does to the promises
+// made. The roles, their numbers and the judging are data/promises.ts. Pure, no dice.
+import type { GameState, Lineup, Player } from '../core/state';
+import type { MatchResult } from '../sim/events';
+import { PROMISES, promiseState, type Role } from '../data/promises';
+import { HOOPS } from '../match/hoops/knobs';
+import { matchSeconds, MINUTES, starterMinutes } from '../match/club/minutes';
+import { coverSeats, isSelectable, type Resolved } from './lineup';
+
+/**
+ * The squad after a league match: each man who could have played it has his share of it written down.
+ * A man out hurt, banned, away or hurt in the match is not judged on it, and one who fouled out is
+ * counted as given what he was promised.
+ */
+export function afterMatchMinutes(squad: readonly Player[], sim: Pick<MatchResult, 'players' | 'injuries'>, clubId: string, away: ReadonlySet<string>): Player[] {
+  const ours = new Map(sim.players.filter((b) => b.teamId === clubId && b.playerId).map((b) => [b.playerId!, b]));
+  const length = sim.players.filter((b) => b.teamId === clubId).reduce((n, b) => n + b.seconds, 0) / 5;
+  if (length <= 0) return [...squad];
+  const hurt = new Set(sim.injuries.map((i) => i.playerId));
+  return squad.map((p) => {
+    if (!isSelectable(p, away) || hurt.has(p.id)) return p;
+    const box = ours.get(p.id);
+    const played = Math.round((box?.seconds ?? 0) / length * 100);
+    const promised = PROMISES.share[p.deal?.promise ?? 'prospect'];
+    const share = box && box.fouls >= HOOPS.foul.out ? Math.max(played, promised) : played;
+    return { ...p, recentMinutes: [...(p.recentMinutes ?? []), Math.min(100, share)].slice(-PROMISES.window) };
+  });
+}
+
+/** The share of the match, %, the plan gives each man in the side. Anyone else is given none. */
+export function plannedShares(lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>): Map<string, number> {
+  const minutes = starterMinutes(lineup), whole = matchSeconds();
+  const seats = coverSeats(today.bench, lineup.backups);
+  const out = new Map<string, number>();
+  today.starters.forEach((p, i) => { if (p) out.set(p.id, Math.round(minutes[i]! / whole * 100)); });
+  seats.forEach((p, i) => { if (p) out.set(p.id, Math.round((whole - minutes[i]!) / whole * 100)); });
+  return out;
+}
+
+export interface BrokenPlan { player: Player; promised: number; planned: number }
+
+/** The promises a plan would break, of the men who can play today. Worst first. */
+export function plannedBreaks(squad: readonly Player[], shares: ReadonlyMap<string, number>, away?: ReadonlySet<string>): BrokenPlan[] {
+  return squad.flatMap((player) => {
+    const promise = promiseState(player), planned = shares.get(player.id) ?? 0;
+    return promise && isSelectable(player, away) && planned < promise.promised ? [{ player, promised: promise.promised, planned }] : [];
+  }).sort((a, b) => (b.promised - b.planned) - (a.promised - a.planned));
+}
+
+/** `seconds` for a pair's starter, moved as little as it takes to give both men what they were promised. The starter's comes first. */
+export function keepingPromises(seconds: number, starter: Player | null | undefined, backup: Player | null | undefined): number {
+  const least = (p: Player | null | undefined): number =>
+    Math.ceil(((p && promiseState(p)?.promised) || 0) / 100 * matchSeconds() / MINUTES.step) * MINUTES.step;
+  return Math.max(least(starter), Math.min(matchSeconds() - least(backup), seconds));
+}
+
+/** How many Starters and Rotation men the club has promised, next deals counted, `except` left out. */
+export function promisedNow(squad: readonly Player[], except?: string): Record<'starter' | 'rotation', number> {
+  const out = { starter: 0, rotation: 0 };
+  for (const p of squad) {
+    const role = p.id === except ? undefined : (p.deal?.renewal ?? p.deal)?.promise;
+    if (role === 'starter' || role === 'rotation') out[role]++;
+  }
+  return out;
+}
+
+/** Whether the coach's present minutes have a place left for one more man in `role`. */
+export function roleFits(s: Pick<GameState, 'squad' | 'lineup'>, role: Role, except?: string): boolean {
+  if (!PROMISES.share[role]) return true;
+  const whole = matchSeconds(), now = promisedNow(s.squad, except);
+  const places = starterMinutes(s.lineup).flatMap((m) => [m, whole - m]).map((m) => Math.round(m / whole * 100));
+  const room = (least: number): number => places.filter((share) => share >= least).length;
+  const starters = now.starter + (role === 'starter' ? 1 : 0);
+  return starters <= room(PROMISES.share.starter)
+    && starters + now.rotation + (role === 'rotation' ? 1 : 0) <= room(PROMISES.share.rotation);
+}

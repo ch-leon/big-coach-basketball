@@ -22,7 +22,7 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 import { bus } from '../../core/events';
 import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
-import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
+import { overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
 import { gearDef, type GearId } from '../../data/gear';
 import { ROMAN, TRAITS, headlineTrait, traitTier, traitTip, type TraitLevel } from '../../data/traits';
 import { traitsWithGear } from '../../systems/gear';
@@ -32,7 +32,10 @@ import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
 import { moralePoints } from '../../data/morale';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
-import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary } from '../../systems/cap';
+import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary, leastSalaryDemand } from '../../systems/cap';
+import { promiseState, type Role } from '../../data/promises';
+import { moodReasons, moodText, moraleWord, promiseText, resultRun } from '../mood';
+import { rolePicker } from '../rolePicker';
 import { hasStaff } from '../../systems/staff';
 import { signWithUndo } from '../../systems/undo';
 import { activePack } from '../../content';
@@ -122,6 +125,8 @@ export interface PlayerPageModel {
   /** His jobs in the side (squad only, N11): null for anyone else. */
   roles: { starter: boolean; captain: boolean } | null;
   injured: boolean;
+  /** The minutes his deal promises and how that is going, or null. */
+  promise: { text: string; broken: boolean } | null;
   /** "low", "moderate" or "high". */
   injuryRisk: string;
   /** The contract as it stands: weeks and the weekly wage as paid. */
@@ -138,11 +143,6 @@ export interface PlayerPageModel {
 const STAT_LABELS: readonly [keyof PlayerStats, string][] = [
   ['speed', 'Speed'], ['strength', 'Strength'], ['stamina', 'Stamina'], ['handling', 'Handling'], ['shooting', 'Shooting'], ['hoopsIQ', ''],
 ];
-
-/** Morale in a word: 70+ happy, 50+ content, 30+ unsettled, else unhappy. */
-export function moraleWord(m: number): string {
-  return m >= 70 ? 'Happy' : m >= 50 ? 'Content' : m >= 30 ? 'Unsettled' : 'Unhappy';
-}
 
 /** What his morale does in a match to the stats his page shows: "+4 Handling, +4 Hoops IQ in matches", or null when it moves none. */
 export function moraleMatchText(p: Pick<Player, 'morale' | 'stats' | 'position'>): string | null {
@@ -162,21 +162,6 @@ export { positionLabel } from '../../data/player';
 
 const weeksText = (w: number): string => `${w} week${w === 1 ? '' : 's'}`;
 
-/**
- * What the morale system (systems/morale.ts) is docking a squad player for,
- * in words: paid under the market for his rating, a contract running down,
- * or being hurt.
- */
-export function moraleReasons(p: Player): string[] {
-  const out: string[] = [];
-  const market = marketWage(p);
-  if (p.wage < market * MORALE.LOW_PAY_RATIO) out.push(`paid under the market (${fmtMoney(p.wage)} v ${fmtMoney(market)}/wk)`);
-  if (p.contractWeeks <= MORALE.EXPIRING_WEEKS) out.push('contract running down');
-  if (p.injuredWeeks > 0) out.push('injured');
-  if ((p.suspendedWeeks ?? 0) > 0) out.push('suspended');
-  return out;
-}
-
 /** The actions that apply where the player is, priced the way the screens price them. */
 export function playerActions(p: Player, ctx: PlayerContext, state: GameState): PlayerAction[] {
   const clock = careerActionClock(state);
@@ -187,7 +172,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
     const salary = salaryDemand(p);
     const full = state.squad.length >= SQUAD_CAP;
     const broke = state.money < fee;
-    const overCap = !capRoomFor(state.squad, state.capAccount, clock.season, salary);
+    const overCap = !capRoomFor(state.squad, state.capAccount, clock.season, leastSalaryDemand(p));
     return [{
       id: 'sign',
       label: `Sign · ${fmtMoney(fee)}`,
@@ -195,7 +180,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
       enabled: !full && !broke && !overCap,
       ...(full ? { why: `Squad full (${SQUAD_CAP})` }
         : broke ? { why: `Not enough cash. The signing fee is ${fmtMoney(fee)}.` }
-        : overCap ? { why: `Not enough cap room. He costs ${fmtMoney(salary)} a season.` }
+        : overCap ? { why: `Not enough cap room. He costs ${fmtMoney(leastSalaryDemand(p))} a season or more.` }
         : {}),
     }];
   }
@@ -203,7 +188,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
   const queued = p.deal?.renewal;
   const start = queued?.startSeason ?? (p.deal && p.deal.endSeason >= clock.season ? p.deal.endSeason + 1 : clock.season);
   const changed = p.deal && ask.salary !== p.deal.salary ? ` ${ask.why}.` : '';
-  const blocked = renewalRefusal(state, p);
+  const blocked = renewalRefusal(state, p, 'starter'); // the least he asks: no role fits when this one doesn't
   const terms = releaseTerms(p, clock.season, clock.week, clock.duration);
   const short = state.money < terms.payout;
   const sale = quotePlayerSale(state, p.id);
@@ -308,6 +293,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
   const seasonsAtClub = p.joinedSeason !== undefined ? clock.season - p.joinedSeason + 1 : null;
   // Keep the squad focus visible: it now controls level-point spending.
   const focus = state.training?.focus ?? 'balanced';
+  const said = squad ? promiseText(p) : null;
   const assignment = squad ? reservationText(clubReservations(state), p.id) : null;
   return {
     xp: `Level ${p.level ?? 1} · XP ${Math.floor(p.xp ?? 0)}/${PROGRESSION.XP_PER_LEVEL}`,
@@ -339,7 +325,8 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     stars: playerStars(p),
     unspent: squad ? p.unspentPoints ?? 0 : 0,
     endSeason: ctx.kind === 'freeAgent' ? null : (queuedDeal ? null : p.deal?.endSeason ?? null),
-    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [], match: squad ? moraleMatchText(p) : null },
+    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moodReasons(p, resultRun(state)) : [], match: squad ? moraleMatchText(p) : null },
+    promise: said ? { text: said, broken: promiseState(p)?.state === 'broken' } : null,
     fitness: p.injuredWeeks > 0 ? `Out ${weeksText(p.injuredWeeks)}` : (p.suspendedWeeks ?? 0) > 0 ? `Banned ${weeksText(p.suspendedWeeks ?? 0)}` : 'Fit',
     injured: p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0,
     fitnessPct: fitnessPct(p),
@@ -578,11 +565,11 @@ const FAILURE: Record<string, string> = {
 };
 
 /** Run an action through the system function that owns it. */
-function runAction(id: PlayerActionId, playerId: string): { ok: boolean; reason?: string; message?: string } {
+function runAction(id: PlayerActionId, playerId: string, role?: Role): { ok: boolean; reason?: string; message?: string } {
   const s = getState();
   switch (id) {
-    case 'sign': return signWithUndo(playerId); // with a 5-second Undo (#370)
-    case 'renew': return renewEarly(s, playerId);
+    case 'sign': return signWithUndo(playerId, role); // with a 5-second Undo (#370)
+    case 'renew': return renewEarly(s, playerId, role);
     case 'sell': return sellPlayer(s, playerId);
     case 'release': return releasePlayer(s, playerId);
   }
@@ -656,7 +643,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     stopWait?.();
     stopWait = id ? armGuard(() => { armed = null; stopWait = null; atRest?.(); }) : null;
   };
-  let saleReview: HTMLElement | null = null;
+  let review: HTMLElement | null = null;
   const owner = activeScreen();
   const invoker = document.activeElement as HTMLElement | null;
   let returnToOwner = false;
@@ -704,18 +691,26 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         if (a.id === 'sign' && (btn.disabled || !btn.isConnected || renderedInstallation !== stateInstallation())) return;
         if (a.id === 'sell') {
           arm(null);
-          saleReview = saleConfirmation(p.id, {
+          review = saleConfirmation(p.id, {
             back,
-            onCancel: () => { saleReview = null; render(); content.querySelector<HTMLButtonElement>('[data-player-action="sell"]')?.focus(); },
+            onCancel: () => { review = null; render(); content.querySelector<HTMLButtonElement>('[data-player-action="sell"]')?.focus(); },
             onSold: () => finish(),
           });
-          render(); saleReview.querySelector<HTMLButtonElement>('[data-sale-cancel]')?.focus(); return;
+          render(); review.querySelector<HTMLButtonElement>('[data-sale-cancel]')?.focus(); return;
         }
         if (a.confirm && armed !== a.id) { arm(a.id); render(); return; }
         if (a.confirm && !armedTap(performance.now() - armedAt)) return;
         arm(null);
-        const res = runAction(a.id, p.id);
-        if (!res.ok) bus.emit('ui:notify', { text: res.message ?? FAILURE[res.reason ?? ''] ?? 'Not possible.', kind: 'info' });
+        const run = (role?: Role): void => {
+          const res = runAction(a.id, p.id, role);
+          if (!res.ok) bus.emit('ui:notify', { text: res.message ?? FAILURE[res.reason ?? ''] ?? 'Not possible.', kind: 'info' });
+        };
+        if (!primary) { run(); return; }
+        // A deal is for a role: asked in place, as the page is a dialog itself.
+        const done = (): void => { review = null; render(); };
+        review = rolePicker({ playerId: p.id, onCancel: () => { done(); content.querySelector<HTMLButtonElement>(`[data-player-action="${a.id}"]`)?.focus(); },
+          onPick: (role) => { done(); if (renderedInstallation === stateInstallation()) run(role); } });
+        render(); review.querySelector<HTMLButtonElement>('[data-role-confirm]')?.focus();
       }, { class: primary ? 'nrl-btn-primary' : ask ? `nrl-btn-danger ${ARMED_CLASS}` : 'nrl-btn-danger' });
       if (ask) atRest = () => { btn.classList.remove(ARMED_CLASS); btn.textContent = a.label; };
       btn.setAttribute('data-player-action', a.id);
@@ -734,9 +729,9 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       : opened;
     const p = findPlayer(player.id, ctx, state);
     if (!p) { finish(); return; }
-    content.classList.toggle('nrl-player-sale', saleReview !== null);
-    if (saleReview) {
-      content.replaceChildren(saleReview);
+    content.classList.toggle('nrl-player-sale', review !== null);
+    if (review) {
+      content.replaceChildren(review);
       return;
     }
     if (ctx.kind === 'rival') back.textContent = `◂ ${ctx.club.name}`;
@@ -936,6 +931,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         el('h3', { text: ctx.kind === 'freeAgent' ? 'To sign him' : 'Contract' }),
         ...(m.endSeason ? [el('div', { class: 'nrl-player-contract-ends', text: `Ends season ${m.endSeason}` })] : []),
         el('div', { class: `nrl-player-deal${m.contract.expiring ? ' nrl-player-expiring' : ''}`, text: ctx.kind === 'freeAgent' ? m.contract.text : `Contract: ${m.contract.text}` }),
+        ...(m.promise ? [el('div', { class: `nrl-player-deal${m.promise.broken ? ' nrl-player-expiring' : ''}`, text: m.promise.text, attrs: { 'data-player-minutes': '' } })] : []),
+        ...(ctx.kind === 'squad' ? [el('div', { class: 'nrl-player-deal', text: moodText(m.morale.word, m.morale.reasons), attrs: { 'data-player-mood': '' } })] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-deal', text: m.tenure })] : []));
       // What each deal costs sits under the contract; why one is shut (§3.2: disabled says why) goes
       // above the deals in the foot, so players can see it on a phone without a tooltip.
@@ -958,7 +955,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       if (deals) foot = el('div', { class: 'nrl-player-foot nrl-player-deal-foot' }, ...(shut.length ? [whyLines(shut)] : []), deals);
     } else {
       // Record: what the first view leaves out, all still here (SuperCOOKED 35, "moved off the page").
-      const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.match ? ` · ${m.morale.match}` : ''}${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
+      const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.match ? ` · ${m.morale.match}` : ''}${m.morale.reasons.length ? ' · ' + m.morale.reasons.join('. ') : ''}`;
       const block = state.miniMissions.conditioning?.find(r => r.player.id === p.id);
       const signing = learned && state.miniMissions.results.find(r => r.terms.runKey === learned.runKey);
       const first = signing && formerClubStart(state,signing);
