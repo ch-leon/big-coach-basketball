@@ -52,6 +52,7 @@ import { initPlacementBar } from './ui/placementBar';
 import { openKitDesigner, syncKitDesign } from './ui/screens/kit';
 import { openSquadScreen } from './ui/screens/squad';
 import { openLineupScreen, openPlanScreen } from './ui/screens/lineup';
+import { openMinutesScreen } from './ui/screens/minutes';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
 import { firstClubBackdrop, onFirstGroundsFrame } from './ui/firstClubBackdrop';
@@ -393,13 +394,14 @@ async function boot(): Promise<void> {
     });
     // TRAINING ▸ Drills opens in every mode (the weekly focus, then the drills with the club loop on).
     nav.registerScreen('training', 'Training', () => { openTrainingScreen(); }, { holds: [...TAB_HOLDS.training] });
-    // MATCHDAY ▸ Lineup · Game plan.
+    // MATCHDAY ▸ Lineup · Minutes · Game plan.
     nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's five (#69)
     // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
     nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
     nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
     nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
     nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
+    nav.registerScreen('minutes', 'Minutes', () => { openMinutesScreen(); }, { hidden: true });
     nav.registerScreen('plan', 'Game plan', () => { openPlanScreen(); }, { hidden: true });
     nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
     nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });

@@ -317,6 +317,10 @@ export interface Lineup {
   tactics: TeamTactics;
   /** The captain the coach picked (a player id); null, or a man not starting, = the default (club/sheets.ts). */
   captain: string | null;
+  /** Each starter's minutes, s of match clock, in LINEUP_SLOTS order; his backup plays the rest. Absent = the rotation preset. */
+  minutes?: number[];
+  /** Who the coach has covering each position (bench ids, LINEUP_SLOTS order); null or absent = the best fit on the bench. */
+  backups?: (string | null)[];
 }
 
 /**

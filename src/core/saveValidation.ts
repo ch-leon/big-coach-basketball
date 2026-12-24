@@ -15,6 +15,7 @@ import { TRAIT_IDS } from '../data/traits';
 import type { ActiveModifier, SeasonFinance } from './state';
 import type { ImmediateEffect } from '../data/events';
 import { BOARD, GRID_W, GRID_H } from '../config';
+import { validMinutes } from '../match/club/minutes';
 import { BENCH, isDefence, isOffence, isRotation } from '../match/club/plans';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
@@ -560,6 +561,13 @@ export function validateCurrent(v: Record<string, unknown>, runningCamp?: Runnin
     repair(`lineup.${field}`, 'missing selection', field === 'starters' || field === 'bench' ? 'resolveLineup' : 'clear to null', 'Existing selection rules supply the missing selection from the existing squad or use the default leader.');
   }
   if (!record(l) || !Array.isArray(l.starters) || l.starters.length !== LINEUP_SLOTS.length || !l.starters.every(id => id === null || text(id)) || !strings(l.bench) || l.bench.length > BENCH.size || !isRotation(l.rotation as string) || !tactics(l.tactics) || !(l.captain === null || text(l.captain))) return bad('lineup');
+  // Optional plans: a broken one goes back to the preset or the best fit, never costs the career.
+  for (const [field, ok] of [['minutes', validMinutes(l.minutes)], ['backups', Array.isArray(l.backups) && l.backups.length === LINEUP_SLOTS.length && l.backups.every(id => id === null || text(id))]] as const) {
+    if (l[field] === undefined || ok) continue;
+    const { [field]: _, ...rest } = l;
+    l = rest;
+    repair(`lineup.${field}`, 'unusable plan', 'clear', 'The rotation preset and the best fit on the bench stand in for a plan that cannot be read.');
+  }
   const state = v as unknown as GameState;
   let lineup = l as unknown as Lineup;
   const selected = [...lineup.starters.filter(id => id !== null), ...lineup.bench];

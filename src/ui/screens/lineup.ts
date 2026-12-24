@@ -11,8 +11,8 @@ import { roundLabel } from '../../systems/matchday';
 // put him there (whoever was there takes his place); tap two slots to swap them. Each card
 // shows the man's rating as he plays that slot: a man out of position plays below his rating
 // (systems/lineup.ts), in amber. Auto pick rebuilds the best side at tip-off. It is MATCHDAY's
-// first segment (#1377); Game plan (offence, defence and rotation, #342) is the other, a
-// screen of its own below.screens of their own below. Saved at once, so a side picked and then
+// first segment (#1377); Minutes (minutes.ts) and Game plan (offence and defence, #342;
+// below) are the others. Saved at once, so a side picked and then
 // the app closed is not lost. DOM UI kit only; the rules are pure and tested
 // in systems/lineup.ts. No Phaser.
 import { RAIL_QUERY, el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
@@ -20,14 +20,14 @@ import { matchdayTabs } from '../dockTabs';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars, positionLabel } from '../../data/player';
-import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, ROTATIONS, ROTATION_BLURB, ROTATION_NAMES, tacticsLabel, type Defence, type Offence, type Rotation } from '../../match/club/plans';
+import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, tacticsLabel, type Defence, type Offence } from '../../match/club/plans';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { rivalStyle } from '../../systems/rivalRound';
 import { sideCaptain } from '../../match/club/sheets';
 import {
-  LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
+  LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
   resolveLineup, sameSpot, setCaptain, setTactics, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
@@ -264,9 +264,6 @@ const LINEUP_CSS = `
 .nrl-lineup-plan .nrl-seg { display: flex; padding: 3px; }
 .nrl-lineup-plan .nrl-seg > .nrl-btn { flex: 1 1 0; min-height: 38px; padding: 0 8px; font-size: 1.0625rem; letter-spacing: 0.02em; text-transform: none; }
 @media (pointer: coarse) { .nrl-lineup-plan .nrl-seg > .nrl-btn { min-height: 44px; } }
-.nrl-lineup-rot-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.nrl-lineup-rot-row .nrl-seg { flex: 0 0 300px; max-width: 60%; }
-.nrl-lineup-rot-tip { flex: 1 1 auto; min-width: 0; font-size: 0.75rem; color: var(--nrl-muted); line-height: 1.3; }
 .nrl-lineup-plan-foot { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
 .nrl-lineup-tac-hint { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-lineup-tac-hint b { color: var(--nrl-text); font-weight: 600; }
@@ -275,8 +272,6 @@ const LINEUP_CSS = `
   .nrl-lineup-plan { gap: 2px; }
   .nrl-lineup-plan-rows { row-gap: 2px; }
   .nrl-lineup-plan-foot { margin-top: 0; }
-  .nrl-lineup-rot-tip { display: none; }
-  .nrl-lineup-rot-row .nrl-seg { max-width: 100%; }
   .nrl-lineup-plan .nrl-seg > .nrl-btn { min-height: 36px; font-size: 1rem; }
   .nrl-lineup-tac-hint { font-size: 0.75rem; }
 }
@@ -288,7 +283,6 @@ const LINEUP_CSS = `
   .nrl-lineup-plan-rows { grid-template-columns: minmax(0, 1fr); }
   .nrl-lineup-plan .nrl-lineup-tac { flex-wrap: wrap; }
   .nrl-lineup-plan .nrl-lineup-tac > .nrl-btn { flex: 1 1 calc(50% - 4px); }
-  .nrl-lineup-rot-row .nrl-seg { flex: 1 1 auto; max-width: 100%; }
 }
 @media (max-width: 760px) {
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
@@ -342,7 +336,7 @@ export function swapFrom(where: Spot | null): string {
 }
 
 // A held match has already run this week's injury hook.
-function selectionSquad(state: GameState): Player[] {
+export function selectionSquad(state: GameState): Player[] {
   return weekHeld() ? state.squad : kickoffSquad(state);
 }
 
@@ -814,8 +808,8 @@ export function shortName(name: string): string {
 }
 
 /**
- * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): the offence, the defence and how
- * much the bench plays. Each pick is kept as it is tapped, and the screen follows the save
+ * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): the offence and the defence;
+ * how much the bench plays is Minutes (minutes.ts). Each pick is kept as it is tapped, and the screen follows the save
  * while it is open.
  */
 export function openPlanScreen(): HTMLElement {
@@ -825,10 +819,6 @@ export function openPlanScreen(): HTMLElement {
   const defence = segmented<Defence>(DEFENCES.map((p) => ({ id: p, label: DEFENCE_NAMES[p], title: DEFENCE_BLURB[p] })), null,
     (p) => commitLineup(setTactics(getState().lineup, { defence: p })), { class: 'nrl-lineup-tac', label: 'Defence' });
   for (const seg of [offence, defence]) for (const [p, b] of seg.buttons as Map<string, HTMLButtonElement>) b.setAttribute('data-tactic', p);
-  const rotation = segmented<Rotation>(ROTATIONS.map((r) => ({ id: r, label: ROTATION_NAMES[r], title: ROTATION_BLURB[r] })), null,
-    (r) => commitLineup(setRotation(getState().lineup, r)), { class: 'nrl-lineup-rot', label: 'Rotation' });
-  for (const [r, b] of rotation.buttons) b.setAttribute('data-rotation', r);
-  const rotTip = el('span', { class: 'nrl-lineup-rot-tip' });
   // Each pick explained in the foot (#351 L2), and what the next opponent plays in the head.
   const hint = el('p', { class: 'nrl-lineup-tac-hint' });
   const planSub = el('span', { class: 'nrl-lineup-plan-sub' });
@@ -836,8 +826,7 @@ export function openPlanScreen(): HTMLElement {
   const label = (text: string): HTMLElement => el('span', { class: 'nrl-lineup-plan-label', text });
   const plan = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-matchday-body' },
     el('div', { class: 'nrl-lineup-plan-head' }, planSub, oppLine),
-    el('div', { class: 'nrl-lineup-plan-rows' }, label('Offence'), offence.el, label('Defence'), defence.el,
-      label('Rotation'), el('div', { class: 'nrl-lineup-rot-row' }, rotation.el, rotTip)),
+    el('div', { class: 'nrl-lineup-plan-rows' }, label('Offence'), offence.el, label('Defence'), defence.el),
     el('div', { class: 'nrl-lineup-plan-foot' }, hint),
   );
   const screen = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plan-screen': '' } },
@@ -847,8 +836,6 @@ export function openPlanScreen(): HTMLElement {
     const tactics = validTactics(s.lineup.tactics);
     offence.set(tactics.offence);
     defence.set(tactics.defence);
-    rotation.set(s.lineup.rotation);
-    rotTip.textContent = ROTATION_BLURB[s.lineup.rotation];
     hint.replaceChildren(
       el('b', { text: `${OFFENCE_NAMES[tactics.offence]}: ` }), OFFENCE_BLURB[tactics.offence], el('br'),
       el('b', { text: `${DEFENCE_NAMES[tactics.defence]}: ` }), DEFENCE_BLURB[tactics.defence],

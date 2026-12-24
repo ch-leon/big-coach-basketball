@@ -80,6 +80,8 @@ export interface TeamSheet {
   bench?: RosterEntry[];
   /** How much the bench plays; Standard when absent. */
   rotation?: import('../match/club/plans').Rotation;
+  /** Who covers each position (bench ids, by slot); best fit when absent. */
+  backups?: (string | null)[];
   /** The captain's roster id. */
   captain?: string;
 }

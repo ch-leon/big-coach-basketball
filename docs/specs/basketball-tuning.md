@@ -432,6 +432,19 @@ is decided from the state alone: no roll. Times are game clock.
 | `subs.reach` | 0.8 | He is there within this, m. |
 | `subs.by` | 6 | If he is held up, the change is made after this long, s. |
 
+### The rotation board's forecast (club side, #95)
+
+These sit in [`src/match/club/minutes.ts`](../../src/match/club/minutes.ts). They change what the Minutes screen says and what "Do it
+for me" picks, never what the match does. Measure `burn` again when a legs knob moves; `tests/match/club/minutes.test.ts` fails if it drifts.
+
+| Number | Value | Effect |
+|---|---|---|
+| `MINUTES.preset` | 390, 360, 270 | What a starter plays on Tight, Standard and Deep, s, from the measured shares above. |
+| `MINUTES.burn` | 0.18; Run and gun 0.19; Press 0.22 | Legs a man of 60 Stamina loses a second on the floor. |
+| `MINUTES.burn.stamina` | 0.6 | The power his Stamina's drain counts at: a tired man runs less. |
+| `MINUTES.auto` | 330 + 6 a point, 240 to 420 | "Do it for me": a starter's minutes, s, by how much better he is than his backup … |
+| `MINUTES.auto.legs` | 60, less 0.4 a point, down to 46 | … cut until he is likely to finish on this. |
+
 ## Legs and gas (§9)
 
 Both run from 0 to 100. Legs are for the match, gas for a sprint. "Tired" below is how far legs

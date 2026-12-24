@@ -240,7 +240,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'lineup',
     sections: [
       {
-        text: 'Your side plays a plan: an offence, a defence and a rotation, picked on Matchday ▸ Game plan. You can change the offence and the defence at any time in a match.',
+        text: 'Your side plays a plan: an offence and a defence, picked on Matchday ▸ Game plan, and minutes for each player, set on Matchday ▸ Minutes. You can change the offence and the defence at any time in a match.',
       },
       {
         heading: 'Offence',
@@ -251,7 +251,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         bullets: DEFENCES.map((p) => `${DEFENCE_NAMES[p]}: ${DEFENCE_BLURB[p]}`),
       },
       {
-        heading: 'Rotation',
+        heading: 'Minutes',
+        text: 'Each position has a starter and a backup sharing the match. Slide the bar to split it, tap a preset, or let “Do it for me” pick the side and the minutes. Legs is what a player is likely to have left at full time. Tired legs, foul trouble and a blowout still bring players off early.',
         bullets: ROTATIONS.map((r) => `${ROTATION_NAMES[r]}: ${ROTATION_BLURB[r]}`),
       },
       {

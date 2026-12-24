@@ -21,6 +21,16 @@ Legs, foul trouble, fouling out and the blowout rule still win over the plan. Wi
 match is unchanged. Accept: over 400 even matches, each man's average is within 30 seconds of his target when he does not
 foul out or get hurt *(start)*.
 
+**As built (#95).** The board is Matchday ▸ Minutes ([minutes.ts](../../src/ui/screens/minutes.ts)). Each position has one bar
+between its two men, so the total is right by construction. The minutes belong to the place, not the
+man: swap two men and the bars stay. Tap a man then another to swap them; players outside the ten
+come in through Lineup. The rules are in [match/club/minutes.ts](../../src/match/club/minutes.ts):
+
+- A preset shows as the minutes it measures out at: 6:30, 6:00 and 4:30 for a starter. Choosing one clears the coach's own minutes.
+- Likely legs is a forecast from Stamina, starting legs, minutes and plan, held to within 6 points of the match's average by a test.
+- "Do it for me" picks the best side, then gives a starter 5:30 plus 6 seconds for each point he is better, up to 7:00, less if his legs would not last.
+- Promises join it in #96. Foul worry is not shown: the club keeps no foul history to base it on. A new club starts on Standard, not on "Do it for me".
+
 ## 2. Promises and moods
 
 As [club features §3](basketball-club-features.md#3-promised-minutes-and-moods). The first version
