@@ -63,9 +63,9 @@ describe('AI personas (#534)', () => {
     expect(season.clubLoop).toBeDefined();
     // Seed 7919, 13 weeks: 3 Snags a week from 1,200 supporters, so Under-9s Chaos Hour
     // (36) is the one day it can afford, booked once, for +30. With conditioning
-    // (#1362), the coach books the fitness guru in week 10. The coach's decisions add the other 30.
+    // (#1362), the coach books the fitness guru in week 10. He lends the squad to the refs' training night (hoopsRefNight), for the other +60.
     // No Sponsor Board, so no sit-down (#1025) touches these.
-    expect(season.clubLoop).toEqual({ supporters: 1260, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
+    expect(season.clubLoop).toEqual({ supporters: 1290, snags: 3, outreachDays: 1, sitDowns: 0, sponsors: 0, signed: [] });
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);

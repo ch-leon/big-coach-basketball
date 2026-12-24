@@ -1,7 +1,7 @@
 # Basketball weekly event cards
 
 **Status: switched on, 24 December 2026 (#98).** Written in #38. The club game's weekly draw deals
-these cards and no others.
+these cards and no others, apart from mini mission invitations.
 
 The deck is `HOOPS_EVENT_CARDS` in `src/match/hoops/words/events.ts`, made of three files:
 
