@@ -26,15 +26,15 @@ of Steam's own list mention the match AI and luck; they say little about facilit
 
 ## Working assumptions
 
-The owner has agreed to stop merging the rugby league game. The rest are recommendations the plan
-is built on. Each is **Open** until the owner answers.
+The owner agreed W1 to W4, and to stop merging the rugby league game, on 24 December 2026. W5 and W6
+are recommendations the plan is built on, and stay **Open** until the owner answers.
 
 | | Assumption | Status |
 |---|---|---|
-| W1 | The grounds are rebuilt around a home court that grows, not the rugby grounds with new art | Open |
-| W2 | Player management is mainly about minutes: promises, two imports, growing juniors | Open |
-| W3 | Three leagues of eight, 14 games, finals, a Cup, a 3x3; a best-of-three grand final later | Open |
-| W4 | One fun season on a web link first, then several seasons, then the stores | Open |
+| W1 | The grounds are rebuilt around a home court that grows, not the rugby grounds with new art | Agreed |
+| W2 | Player management is mainly about minutes: promises, two imports, growing juniors | Agreed |
+| W3 | Three leagues of eight, 14 games, finals, a Cup, a 3x3; a best-of-three grand final later | Agreed |
+| W4 | One fun season on a web link first, then several seasons, then the stores | Agreed |
 | W5 | Working name "Big Coach Basketball"; careers restart at version 1 | Open |
 | W6 | Careers may be wiped until milestone 1 is signed off, and never after it | Open |
 
@@ -57,7 +57,8 @@ injuries and plan changes, minute targets, timeouts and calls, matchups, morale,
 traits, set plays. The small home edge fits in any gap between them. This replaces the order of slices M5 to M7 in the
 [match spec](../specs/basketball-live-match.md#15-delivery): what the club needs comes first.
 
-The issues are in GitHub, one milestone each, with a tracker that holds the order.
+The issues are in GitHub, one milestone each. The order is
+[#129](https://github.com/ch-leon/big-coach-basketball/issues/129).
 
 ## What the plan leaves out
 

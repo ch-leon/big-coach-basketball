@@ -2,6 +2,7 @@
 import { outreachArt } from '../../art/cards/outreachLots';
 import { sponsorArt } from '../../art/cards/sponsorLots';
 import { drillPlayerAppearance } from '../../art/drillPlayer';
+import { homeCourtCard } from '../../art/grounds/homeCourt';
 import { facilityArt, type FacilityLevel } from '../../art/grounds/facilities';
 import { kitFromColors, type Kit } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
@@ -24,7 +25,7 @@ function clubKit(state: Pick<GameState, 'league'>): Kit {
 const kitVersion = ({ jersey, trim, pattern }: Kit): string => `${jersey}.${trim}.${pattern}`;
 
 export function facilityPicture(id: FacilityDefId, level: FacilityLevel): CardPicture {
-  return { slot: `facility:${id}`, version: String(level), paint: () => pixelCanvas(facilityArt(id, level).buf) };
+  return { slot: `facility:${id}`, version: String(level), paint: () => pixelCanvas(id === 'grandstand' ? homeCourtCard(level) : facilityArt(id, level).buf) };
 }
 
 export function sponsorPicture(id: SponsorId): CardPicture {

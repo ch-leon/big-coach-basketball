@@ -17,6 +17,7 @@ import type { Side } from '../../court';
 import { HOOPS } from '../../knobs';
 import { courtToWorld } from '../layout';
 import { arenaSeats, BENCH_OUT, TABLE_OUT, type ArenaSeat } from './arena';
+import type { Venue } from './hall';
 import { KIT_BASE } from './look';
 
 export type Mood = 'calm' | Side;
@@ -39,8 +40,8 @@ export interface Fan extends ArenaSeat {
 }
 
 /** Everyone in the stands, farthest up the screen first. */
-export function crowd(): Fan[] {
-  return arenaSeats().map((s) => {
+export function crowd(venue?: Venue): Fan[] {
+  return arenaSeats(venue).map((s) => {
     const member = memberForSeat(s);
     return { ...s, member, flip: flipForSeat(s), side: shirtSide(CAST[member]!.shirt) };
   });

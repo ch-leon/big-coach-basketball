@@ -75,7 +75,7 @@ export const ECON = {
   FORM_SWING: 0.25,
   BIG_MATCH_MULT: 1.2,
   FINALS_MULT: 1.5,
-  /** Seats by Grandstand level; [0] is the hill with no stand built. */
+  /** Seats by home court level (the `grandstand` in a save); [0] is the Tin Shed every club starts with. */
   CAPACITY: [2_000, 3_500, 5_000, 6_500],
   BANKRUPTCY_WARN: 0,             // balance < 0 → warning
   FORCED_SALE_FLOOR: -100_000,    // balance < this → forced sales (#176: was −50k, so the red is a warning first)

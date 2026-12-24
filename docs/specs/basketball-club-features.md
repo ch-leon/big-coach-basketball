@@ -32,11 +32,11 @@ Each needs the owner. The recommendation is what gets built if nobody objects.
 
 | | Decision | Recommendation |
 |---|---|---|
-| **C1** | How many import spots? | **Two** in a squad of 12, in every division, rivals included |
+| **C1** | How many import spots? | **Two** in a squad of 12, in every division, rivals included. Two spots agreed 24 December 2026 |
 | **C2** | Can an import become a local? | **Yes, after three seasons at your club.** It rewards keeping him. Invented rule |
 | **C3** | What does a broken promise cost? | **Morale, then a dearer or refused renewal.** Never a surprise walkout mid-season |
 | **C4** | Does a junior's growth differ between careers? | **Yes, for height only.** Fixed potential stays the same in every career, as now |
-| **C5** | When is the best-of-three added? | **After v1**, as match spec O5 says. Grand final only; semi-finals stay single games |
+| **C5** | When is the best-of-three added? | **After v1**, as match spec O5 says. Grand final only; semi-finals stay single games. Adding it later agreed 24 December 2026 |
 | **C6** | Does the year grow by two weeks for it? | **Yes, 25 to 27.** The alternative is to lose the cup or trial weeks |
 | **C7** | Is the 3x3 watched? | **Not in its first version.** Show results and a short report |
 | **C8** | Do press questions share the weekly event card's slot? | **Yes.** One interruption a week, not two |
