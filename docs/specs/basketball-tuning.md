@@ -460,6 +460,7 @@ them; run it again when a rotation knob moves. The measured shares are in
 | Number | Value | Effect |
 |---|---|---|
 | `PROMISES.share` | Starter 55, Rotation 20, Prospect 0 | The least share of the match promised, %. Higher is harder to keep. |
+| `PROMISES.margin` | 3 | The board warns when a plan is less than this many points of share over a promise. A Starter asked for 4:30 (56%) misses his 55% in about half of his five-match averages; the next step up is safe. |
 | `PROMISES.salary` | 0.92, 1, 1.05 | The salary he asks, times this. A Prospect of 21 or less pays no more. |
 | `PROMISES.window`, `least` | 5, 3 | League matches he is judged over, and how many before he is judged at all. |
 | `PROMISES.kept`, `broken` | +1, −3 | Morale a week. −3 on its own settles 15 points down. |

@@ -71,8 +71,8 @@ describe('Do it for me', () => {
     expect(autoMinutes({ ...man, legs: 60, stamina: 45, rating: 70 }, man, DEFAULT_TACTICS)).toBeLessThan(autoMinutes({ ...man, rating: 70 }, man, DEFAULT_TACTICS));
     for (const v of [near, star]) expect(validMinutes([v, v, v, v, v])).toBe(true);
   });
-  it('leaves him out there when there is nobody to cover', () => {
-    expect(autoMinutes(man, null, DEFAULT_TACTICS)).toBe(M);
+  it('plans the usual split when a man is missing, so his cover has minutes once he is back', () => {
+    expect(autoMinutes(man, null, DEFAULT_TACTICS)).toBe(MINUTES.preset.standard);
   });
 });
 

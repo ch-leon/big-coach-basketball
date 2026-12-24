@@ -99,7 +99,7 @@ export interface AutoMan {
 /** "Do it for me" for one position: more for a better man, no more than his legs will take. */
 export function autoMinutes(starter: AutoMan | null, backup: AutoMan | null, tactics: TeamTactics): number {
   const a = MINUTES.auto;
-  if (!starter || !backup) return matchSeconds();
+  if (!starter || !backup) return MINUTES.preset.standard; // on the day he plays it all (`coveredMinutes`); the plan outlasts the injury
   const better = starter.rating - backup.rating;
   const keep = Math.max(a.floor, a.legs - a.legsPerPoint * Math.max(0, better));
   let seconds = snapMinutes(Math.max(a.least, Math.min(a.most, a.even + a.perPoint * better)));

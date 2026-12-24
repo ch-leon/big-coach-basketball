@@ -4,7 +4,7 @@
 import type { GameState, Lineup, Player } from '../core/state';
 import type { MatchResult } from '../sim/events';
 import { overallRating } from '../data/player';
-import { PROMISES, promiseState, type Role } from '../data/promises';
+import { planKeeps, PROMISES, promiseState, type Role } from '../data/promises';
 import { HOOPS } from '../match/hoops/knobs';
 import { matchSeconds, MINUTES, minutesToday, starterMinutes } from '../match/club/minutes';
 import { coverSeats, isSelectable, type Resolved } from './lineup';
@@ -41,11 +41,11 @@ export function plannedShares(lineup: Lineup, today: Pick<Resolved, 'starters' |
 
 export interface BrokenPlan { player: Player; promised: number; planned: number }
 
-/** The promises a plan would break, of the men who can play today. Worst first. */
+/** The promises a plan would break or is too close to for comfort, of the men who can play today. Worst first. */
 export function plannedBreaks(squad: readonly Player[], shares: ReadonlyMap<string, number>, away?: ReadonlySet<string>): BrokenPlan[] {
   return squad.flatMap((player) => {
     const promise = promiseState(player), planned = shares.get(player.id) ?? 0;
-    return promise && isSelectable(player, away) && planned < promise.promised ? [{ player, promised: promise.promised, planned }] : [];
+    return promise && isSelectable(player, away) && !planKeeps(planned, promise.promised) ? [{ player, promised: promise.promised, planned }] : [];
   }).sort((a, b) => (b.promised - b.planned) - (a.promised - a.planned));
 }
 
@@ -67,7 +67,10 @@ export function benchWithPromised(squad: readonly Player[], lineup: Pick<Lineup,
 /** `seconds` for a pair's starter, moved as little as it takes to give both men what they were promised. The starter's comes first. */
 export function keepingPromises(seconds: number, starter: Player | null | undefined, backup: Player | null | undefined): number {
   const least = (p: Player | null | undefined): number =>
-    Math.ceil(((p && promiseState(p)?.promised) || 0) / 100 * matchSeconds() / MINUTES.step) * MINUTES.step;
+{
+    const promised = p && promiseState(p)?.promised;
+    return promised ? Math.ceil((promised + PROMISES.margin) / 100 * matchSeconds() / MINUTES.step) * MINUTES.step : 0;
+  };
   return Math.max(least(starter), Math.min(matchSeconds() - least(backup), seconds));
 }
 
@@ -86,7 +89,7 @@ export function roleFits(s: Pick<GameState, 'squad' | 'lineup'>, role: Role, exc
   if (!PROMISES.share[role]) return true;
   const whole = matchSeconds(), now = promisedNow(s.squad, except);
   const places = starterMinutes(s.lineup).flatMap((m) => [m, whole - m]).map((m) => Math.round(m / whole * 100));
-  const room = (least: number): number => places.filter((share) => share >= least).length;
+  const room = (least: number): number => places.filter((share) => planKeeps(share, least)).length;
   const starters = now.starter + (role === 'starter' ? 1 : 0);
   return starters <= room(PROMISES.share.starter)
     && starters + now.rotation + (role === 'rotation' ? 1 : 0) <= room(PROMISES.share.rotation);

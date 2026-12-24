@@ -11,7 +11,7 @@ import { getState, type GameState, type Lineup, type Player } from '../../core/s
 import { positionLabel } from '../../data/player';
 import { ROTATIONS, ROTATION_BLURB, ROTATION_NAMES, type Rotation } from '../../match/club/plans';
 import { autoMinutes, clockText, legsGone, likelyLegs, matchSeconds, MINUTES, minutesToday, snapMinutes, starterMinutes } from '../../match/club/minutes';
-import { promiseState } from '../../data/promises';
+import { planKeeps, promiseState } from '../../data/promises';
 import { startingLegs } from '../../systems/legs';
 import { benchWithPromised, keepingPromises, plannedBreaks, plannedShares, type BrokenPlan } from '../../systems/promises';
 import {
@@ -125,8 +125,9 @@ export function leftOutText(s: GameState, lineup: Lineup, today: Pick<Resolved, 
 /** "Marsh was promised 20%. This gives him 12%." */
 export function breakWarning([worst, ...others]: readonly BrokenPlan[]): string {
   if (!worst) return '';
-  const more = others.length ? ` It breaks ${others.length} other promise${others.length === 1 ? '' : 's'} too.` : '';
-  return `${shortName(worst.player.name)} was promised ${worst.promised}% of the match. This gives him ${worst.planned || 'none'}${worst.planned ? '%' : ''}.${more}`;
+  const more = others.length ? ` ${others.length} other promise${others.length === 1 ? ' is' : 's are'} at risk too.` : '';
+  const close = worst.planned >= worst.promised ? ', too close to be safe' : '';
+  return `${shortName(worst.player.name)} was promised ${worst.promised}% of the match. This gives him ${worst.planned || 'none'}${worst.planned ? '%' : ''}${close}.${more}`;
 }
 
 const NO_ONE = 'Volunteer';
@@ -288,11 +289,11 @@ export function openMinutesScreen(): HTMLElement {
         const gone = legs !== null && legs < legsGone();
         ui.legs.textContent = legs === null ? '' : gone ? 'Legs gone' : `Legs ${legs}%`;
         ui.legs.setAttribute('data-tone', legs === null ? '' : gone ? 'low' : legs < MINUTES.auto.legs ? 'mid' : 'pos');
-        const promised = m && promiseState(m.player)?.promised, short = !!promised && Math.round(seconds / matchSeconds() * 100) < promised;
+        const promised = m && promiseState(m.player)?.promised, short = !!promised && !planKeeps(Math.round(seconds / matchSeconds() * 100), promised);
         ui.owed.textContent = promised ? ` · min ${promised}%` : '';
         ui.owed.toggleAttribute('data-short', short);
         ui.b.setAttribute('aria-label', m
-          ? `${m.player.name}, ${role} at ${positionLabel(LINEUP_SLOTS[slot]!)}, rated ${m.rating}, ${clockText(seconds)}, likely legs at full time ${legs}%${promised ? `, promised ${promised}% of the match${short ? ', which this plan breaks' : ''}` : ''}`
+          ? `${m.player.name}, ${role} at ${positionLabel(LINEUP_SLOTS[slot]!)}, rated ${m.rating}, ${clockText(seconds)}, likely legs at full time ${legs}%${promised ? `, promised ${promised}% of the match${short ? ', which this plan is likely to break' : ''}` : ''}`
           : `No ${role} at ${positionLabel(LINEUP_SLOTS[slot]!)}`);
         if (m && gone) spent.push(shortName(m.player.name));
       }

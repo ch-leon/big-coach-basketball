@@ -121,13 +121,14 @@ describe('the plan and the promises', () => {
     return { lineup, today, men };
   };
 
-  it('Standard and Deep keep five starters and five rotation men; Tight breaks the bench', () => {
-    for (const rotation of ['standard', 'deep'] as const) {
+  it('Standard keeps five starters and five rotation men; Tight breaks the bench, and Deep is too close for the starters', () => {
+    const breaks = (rotation: 'tight' | 'standard' | 'deep') => {
       const { lineup, today, men } = side(rotation);
-      expect(plannedBreaks(men, plannedShares(lineup, today))).toEqual([]);
-    }
-    const { lineup, today, men } = side('tight');
-    expect(plannedBreaks(men, plannedShares(lineup, today)).map((b) => [b.promised, b.planned])).toEqual(Array(5).fill([PROMISES.share.rotation, 19]));
+      return plannedBreaks(men, plannedShares(lineup, today)).map((b) => [b.promised, b.planned]);
+    };
+    expect(breaks('standard')).toEqual([]);
+    expect(breaks('tight')).toEqual(Array(5).fill([PROMISES.share.rotation, 19]));
+    expect(breaks('deep')).toEqual(Array(5).fill([PROMISES.share.starter, 56]));
   });
 
   it('counts what is promised, his next deal over this one, and whether one more fits', () => {
@@ -145,10 +146,10 @@ describe('the plan and the promises', () => {
   it('Do it for me gives both men what they were promised, the starter first', () => {
     const p = getState().squad[0]!, starter = promised(p, 'starter'), rotation = promised(p, 'rotation');
     expect(keepingPromises(420, starter, rotation)).toBe(360);
-    expect(keepingPromises(240, starter, null)).toBe(270);
+    expect(keepingPromises(240, starter, null)).toBe(300);
     expect(keepingPromises(330, starter, rotation)).toBe(330);
-    expect(keepingPromises(330, p, starter)).toBe(210);
-    expect(keepingPromises(330, starter, starter)).toBe(270);
+    expect(keepingPromises(330, p, starter)).toBe(180);
+    expect(keepingPromises(330, starter, starter)).toBe(300);
   });
 
   it('Do it for me gives a promised man the seat of the weakest one promised nothing, and starts the same five', () => {

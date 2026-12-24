@@ -15,6 +15,8 @@ export const PROMISES = {
    * a bench man about 20, on Deep a starter about 57.
    */
   share: { starter: 55, rotation: 20, prospect: 0 } as Readonly<Record<Role, number>>,
+  /** A plan is safe this many points of share over the promise: whistles, fouls and tired legs move a match either way. */
+  margin: 3,
   /** The salary he asks, times this. A Prospect of `youngAge` or less asks nothing extra. */
   salary: { starter: 0.92, rotation: 1, prospect: 1.05 } as Readonly<Record<Role, number>>,
   youngAge: 21,
@@ -27,6 +29,9 @@ export const PROMISES = {
   /** Broken when he comes to renew: his ask, times this. */
   brokenAsk: 1.15,
 };
+
+/** Whether a plan that gives him `planned`, %, is likely to keep a promise of `promised`. */
+export const planKeeps = (planned: number, promised: number): boolean => planned >= promised + PROMISES.margin;
 
 export const ROLE_NAMES: Readonly<Record<Role, string>> = { starter: 'Starter', rotation: 'Rotation', prospect: 'Prospect' };
 
