@@ -45,11 +45,14 @@ own in the [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab).
 ## Not in the game
 
 Card Week, Roguelite, one-on-one challenges, Grand Final Week and the BIFF fights came out with the
-rugby league match. So did weather, draws, set plays, coach calls and match specials.
+rugby league match. So did weather, draws, coach calls and match specials, and rugby league's set plays.
 A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
+  [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
+  matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **The Monday back page.** Every career match report opens with a headline and a few sentences on the
   match, every one of them true. The match lab has it too, on the full-time card's Paper tab
   ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39),

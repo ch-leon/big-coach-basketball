@@ -20,6 +20,7 @@ import { HOOPS } from '../knobs';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
 import { cameraTarget, courtToWorld, FIGURE_ART_PX, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
 import { dunkLine, popupFor } from './popups';
+import { PlayMarks } from './playMarks';
 import { crowdMood, isDunk, netFrame, readMoments, rimBend, rimShake } from './anim';
 import { HOOPER_SCALE, Stage, tipped } from './stage';
 import { paceOf, type Show } from './show/choreo';
@@ -68,8 +69,8 @@ const MOST_TICKS = 12;
 const LEAN = { most: 2, tall: 145, up: 3.7, stop: [70, 95, 125] } as const;
 /** The shot clock turns the ring red at this many seconds. */
 const URGENT_S = 3;
-/** Draw order: the arena, the far crowd, shadows and rings, then bodies and hoops by where they stand (world y); the near side's people and the pop-ups on top. */
-const DEPTH = { arena: -10_000, farCrowd: -9_000, shadow: -5_000, ring: -4_999, ballShadow: -4_998, courtside: 1e5, nearCrowd: 1e5 + 1, popup: 1e6 } as const;
+/** Draw order: the arena, the far crowd, a set play's routes, shadows and rings, then bodies and hoops by where they stand (world y); the near side's people and the pop-ups on top. */
+const DEPTH = { arena: -10_000, farCrowd: -9_000, shadow: -5_000, play: -5_001, ring: -4_999, ballShadow: -4_998, courtside: 1e5, nearCrowd: 1e5 + 1, popup: 1e6 } as const;
 /** Shadows and rings lie on the floor: twice as wide as they are high. World px. */
 const SHADOW = { w: 18, h: 9 } as const;
 const RING = { w: 26, h: 13 } as const;
@@ -167,6 +168,7 @@ export class HoopsScene extends Phaser.Scene {
   private courtKey = '';
   private crowdShown = NaN;
   private spin = 0;
+  private playMarks!: PlayMarks;
   private fx!: ShowFx;
   private readonly sight: ShowSight = { show: null, ball: { x: 0, y: 0 }, man: { x: 0, ground: 0, up: 0 }, rim: { x: 0, y: 0 }, window: this.window, sprite: null, colour: 0xffffff };
   private lastShow: Show | null = null;
@@ -211,6 +213,7 @@ export class HoopsScene extends Phaser.Scene {
     this.ball = this.add.image(0, 0, BALL_TEX, 0).setScale(HOOPER_SCALE);
     this.ring = this.add.image(0, 0, RING_TEX).setDepth(DEPTH.ring);
     this.boundRing = this.add.image(0, 0, RING_THIN_TEX).setDepth(DEPTH.ring).setTint(HOOPS_COLOURS.bound).setAlpha(0.75);
+    this.playMarks = new PlayMarks(this, DEPTH.play);
     this.fx = new ShowFx(this, this.fans.map((f) => ({ x: f.bob.x / FAN_PX, y: f.y / FAN_PX })));
     this.relayout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
@@ -373,6 +376,7 @@ export class HoopsScene extends Phaser.Scene {
     this.stage.update(prev, cur, alpha, dt, jumped);
     this.drawBodies();
     this.drawRings();
+    this.playMarks.draw(cur, this.stage.bodies);
     this.drawBall(dt);
     this.drawShow(cur, jumped, r.playing || cur.finished ? Math.min(delta, 50) / 1000 : 0);
     this.drawPopups(delta, prev, cur, alpha);

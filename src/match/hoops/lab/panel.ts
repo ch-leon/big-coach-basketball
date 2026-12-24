@@ -6,10 +6,11 @@ import { button, el, mount } from '../../../ui/dom';
 import { RUN_SPEEDS, TICK_S } from '../../core/engine';
 import { clockText, SIDE_CSS, SIDE_EDGE } from '../view/scoreboard';
 import { HOOPS } from '../knobs';
-import { flagParams, type HoopLabController, type HoopLabParams } from './controller';
+import { flagParams, playParams, playShown, type HoopLabController, type HoopLabParams } from './controller';
 import { WatchBar } from '../highlights/bar';
 import type { Watch } from '../highlights/watch';
 import type { HoopsLayout } from '../view/layout';
+import { PLAY_IDS, PLAYS, type PlayId } from '../plays/book';
 import { parseTeamId } from '../sheets';
 import { LAB_TEAMS, withTeam } from '../words/clubs';
 
@@ -91,6 +92,17 @@ export class HoopLabPanel {
       return pick;
     };
 
+    // Set plays: three in each side's book, or one of them, run by the home side every time down to be looked at.
+    const plays = el(
+      'select',
+      { class: 'hl-input hl-team', attrs: { 'aria-label': 'Set plays' } },
+      el('option', { text: 'No plays', attrs: { value: '' } }),
+      el('option', { text: 'Both run plays', attrs: { value: 'plays' } }),
+      ...PLAY_IDS.map((id) => el('option', { text: PLAYS[id].name, attrs: { value: id } })),
+    );
+    plays.value = playShown(p);
+    plays.addEventListener('change', () => hooks.restart(playParams(p, plays.value as PlayId | 'plays' | '')));
+
     const seed = el('input', { class: 'hl-input hl-seed', attrs: { type: 'number', min: '1', step: '1', value: String(p.seed), title: 'Seed', inputmode: 'numeric' } });
     const go = button('Go', () => {
       const s = Math.max(1, Math.floor(Number(seed.value) || 1));
@@ -144,7 +156,7 @@ export class HoopLabPanel {
       (this.watchBar = new WatchBar(hooks.watch)).root,
       el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns),
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
-      el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away')),
+      el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away'), plays),
       el('div', { class: 'hl-row hl-line1' }, el('span', { class: 'hl-word', text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row hl-line1' }, codeIn, load, reel),
       (this.hint = el('div', { class: 'hl-hint', text: p.note ? `Flag note: ${p.note}` : `M2 · ${ctrl.runner.cur.clock.quarters} × ${clockText(HOOPS.clock.quarter)} · ⚑ what you can't follow` })),

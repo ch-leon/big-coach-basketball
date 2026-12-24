@@ -31,9 +31,10 @@ export function wantsScreen(st: HoopsState, h: HoopsPlayer): number {
   return Math.max(0, s.weight * attack(st).screen);
 }
 
-export function callScreen(st: HoopsState, h: HoopsPlayer): void {
+/** `who` sets it; left out, the nearer big man does. */
+export function callScreen(st: HoopsState, h: HoopsPlayer, who?: HoopsPlayer): void {
   const ph = st.phase;
-  const by = screenerFor(st, h);
+  const by = who ?? screenerFor(st, h);
   if (ph.kind !== 'half-court' || !by) return;
   st.phase = { ...ph, screen: { by: by.id, user: h.id, start: st.tick, choice: null, until: 0 }, nextLook: st.tick + ticks(HOOPS.screen.by) + 1 };
 }

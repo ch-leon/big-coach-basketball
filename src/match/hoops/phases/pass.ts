@@ -38,17 +38,21 @@ export function passSituation(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer
 }
 
 /**
- * Does `from` throw it up at the rim for `to`, who would meet it at `at` (§5.3)? One roll, and only when
- * that is close enough in and far enough from the passer, he can be there in time, and nobody is waiting there.
+ * Could `to` meet a ball `from` throws up at `at`: close enough in and far enough from the passer, he can be
+ * there in time, and nobody is waiting there?
  */
-export function throwsLob(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, at: Vec): boolean {
+export function lobIsOn(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, at: Vec): boolean {
   const l = HOOPS.lob;
   const long = dist(from.body.pos, at);
   if (distToHoop(at, attackDir(from.side)) > l.within || long < l.from) return false;
   // He has to be there when it is.
   if (dist(to.body.pos, at) > to.body.maxSpeed * l.pace * (long / l.speed)) return false;
-  if (defendersOf(st, from).some((d) => st.tick >= d.flatUntil && dist(d.body.pos, at) < l.room)) return false;
-  return st.rng.next() < lobChance({ finish: finishRating(to.sheet.stats), heightCm: to.sheet.heightCm, passing: passingRating(from.sheet.stats) });
+  return !defendersOf(st, from).some((d) => st.tick >= d.flatUntil && dist(d.body.pos, at) < l.room);
+}
+
+/** Does `from` throw it up at the rim for `to`, who would meet it at `at` (§5.3)? One roll, and only when it is on. */
+export function throwsLob(st: HoopsState, from: HoopsPlayer, to: HoopsPlayer, at: Vec): boolean {
+  return lobIsOn(st, from, to, at) && st.rng.next() < lobChance({ finish: finishRating(to.sheet.stats), heightCm: to.sheet.heightCm, passing: passingRating(from.sheet.stats) });
 }
 
 /** Where a ball thrown past `to` crosses the line, or comes down if it never does. */

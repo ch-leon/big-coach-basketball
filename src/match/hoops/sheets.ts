@@ -2,6 +2,7 @@
 // five positions, each with the six stats, a height, a shirt number and a short name.
 // The lab makes a sheet from a team id and a rating, so two sides exist without the
 // club game. Names are invented from syllables; no real player is meant.
+import { MOST_PLAYS, PLAY_IDS, STARTER_PLAYS, type PlayId } from './plays/book';
 import { DEFENCES, OFFENCES, type Defence, type Offence } from './tactics';
 import { makeRng, type Rng } from '../../utils/rng';
 import { HOOPS } from './knobs';
@@ -45,6 +46,8 @@ export interface HoopsTeamSheet {
   /** What they run (§6), at the tip. */
   offence: Offence;
   defence: Defence;
+  /** The set plays they take into the match (§7), up to `MOST_PLAYS`. Left out, they run none. */
+  plays?: readonly PlayId[];
 }
 
 /** Height band by position, cm (§3.1): the `heights.<pos>` knobs. */
@@ -122,6 +125,8 @@ export interface LabTeamId {
   rotation?: Rotation;
   offence?: Offence;
   defence?: Defence;
+  /** Its set plays: `red.highscreen.feed`, or `red.plays` for three of them. */
+  plays?: PlayId[];
   /** Every man's starting legs. */
   legs?: number;
   /** Every man this many cm taller. */
@@ -170,9 +175,18 @@ export function parseTeamId(text: string): LabTeamId {
     if (stat) out.plus = { stat, by: Number(plus![2]) };
     const built = o.startsWith('for') ? o.slice(3) : '';
     if (Object.keys(BUILT).includes(built)) out.built = built as keyof typeof BUILT;
+    const play = PLAY_IDS.find((r) => r === o);
+    const more = play ? [play] : o === 'plays' ? STARTER_PLAYS : [];
+    if (more.length) out.plays = [...new Set([...(out.plays ?? []), ...more])].slice(0, MOST_PLAYS);
     if (legs) out.legs = Math.min(100, Number(legs[1]));
   }
   return out;
+}
+
+/** `text` (a team id with its options) with these set plays in it and no others. `plays` is three of them. */
+export function withPlays(text: string, plays: readonly (PlayId | 'plays')[]): string {
+  const [head = '', ...options] = text.split('.');
+  return [head, ...options.filter((o) => o !== 'plays' && !PLAY_IDS.some((r) => r === o)), ...plays].join('.');
 }
 
 function builtFor(s: HoopsStats, plan: LabTeamId['built']): HoopsStats {
@@ -192,7 +206,7 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     heightCm: p.heightCm + (t.tall ?? 0),
     stats: builtFor(t.plus ? { ...p.stats, [t.plus.stat]: clampStat(p.stats[t.plus.stat] + t.plus.by) } : p.stats, t.built),
   });
-  return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence };
+  return { ...sheet, players: sheet.players.map(start), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.plays ? { plays: t.plays } : {}) };
 }
 
 /**

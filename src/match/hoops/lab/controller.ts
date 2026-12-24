@@ -8,6 +8,8 @@
 import type { Runner } from '../../core/engine';
 import { decodeFlag } from '../../core/flag';
 import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams, type RunPoint } from '../../lab/runControl';
+import type { PlayId } from '../plays/book';
+import { parseTeamId, withPlays } from '../sheets';
 import { recordMatch, type MatchRecord } from '../highlights/record';
 import { hoopsFactory } from '../sim';
 import { clubSides as labSides } from '../words/clubs';
@@ -23,6 +25,23 @@ export interface HoopLabParams extends RunPoint {
   knobs?: Record<string, number>;
   /** Not a match but the dunk reel: `all`, `oop` or one dunk's name (view/show/reel.ts). */
   reel?: string;
+}
+
+/** One play is watched every time the ball comes up, and the other side never gets used to it. */
+const WATCH_KNOBS = { 'play.call': 300, 'play.dead': 300, 'play.known': 0, 'play.knownDrive': 0 } as const;
+
+/** These params with set plays: `plays` puts three in both books, one play is for the home side to run again and again, and nothing takes them out. */
+export function playParams(p: HoopLabParams, what: PlayId | 'plays' | ''): HoopLabParams {
+  const { knobs, reel: _, ...rest } = p;
+  const kept = Object.fromEntries(Object.entries(knobs ?? {}).filter(([k]) => !(k in WATCH_KNOBS)));
+  const all = { ...kept, ...(what && what !== 'plays' ? WATCH_KNOBS : {}) };
+  return { ...rest, home: withPlays(p.home, what ? [what] : []), away: withPlays(p.away, what === 'plays' ? [what] : []), ...(Object.keys(all).length ? { knobs: all } : {}), tick: 0, note: '' };
+}
+
+/** Which of those the params are. */
+export function playShown(p: HoopLabParams): PlayId | 'plays' | '' {
+  const { plays } = parseTeamId(p.home);
+  return !plays ? '' : plays.length === 1 ? plays[0]! : 'plays';
 }
 
 /** A note that opens with this carries knobs: `knobs=shot.three:40;what I saw`. */

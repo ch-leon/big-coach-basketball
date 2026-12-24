@@ -9,7 +9,7 @@ import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { postRating } from '../sheets';
 import { attack, cover } from '../tactics';
-import { attackHoop, defenceOf, emit, markOf, nearest, offenceOf, onLast, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
+import { attackHoop, catchFlat, defenceOf, emit, markOf, nearest, offenceOf, onLast, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { floorFoul } from './foul';
 import { launchPass } from './pass';
 import { startShot } from './shot';
@@ -24,7 +24,7 @@ const WORDS: Readonly<Record<PostOutcome, string>> = {
   loses: 'has it knocked away',
 };
 
-function edgeOf(st: HoopsState, h: HoopsPlayer): number {
+export function edgeOf(st: HoopsState, h: HoopsPlayer): number {
   const d = markOf(st, h);
   return postEdge({ post: postRating(h.sheet.stats), heightCm: h.sheet.heightCm, interior: interiorNow(d) + cover(st).post, defHeightCm: d.sheet.heightCm });
 }
@@ -37,10 +37,13 @@ export function wantsPost(st: HoopsState, h: HoopsPlayer): number {
   return Math.max(0, p.weight * attack(st).post * (1 + (p.perPoint * edgeOf(st, h)) / 100));
 }
 
-export function startPost(st: HoopsState, h: HoopsPlayer): void {
+/** `sealed`: points to his edge, for a man fed with his defender already on his back. */
+export function startPost(st: HoopsState, h: HoopsPlayer, sealed = 0): void {
   const ph = st.phase;
   if (ph.kind !== 'half-court') return;
-  const outcome = postContest(st.rng.next(), edgeOf(st, h), onLast(markOf(st, h)));
+  const outcome = postContest(st.rng.next(), edgeOf(st, h) + sealed, onLast(markOf(st, h)));
+  // His man is on the wrong side of him: he leans, and cannot get set.
+  if (sealed > 0) catchFlat(st, markOf(st, h), HOOPS.post.time + HOOPS.shot.gather + 0.1);
   const others = defenceOf(st).filter((q) => q.id !== markOf(st, h).id);
   const helper = outcome === 'passes' ? nearest(others, h.body.pos)!.p.id : null;
   const spot = toward(h.body.pos, attackHoop(st), Math.min(HOOPS.post.step, dist(h.body.pos, attackHoop(st))));

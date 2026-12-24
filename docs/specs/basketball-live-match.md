@@ -493,6 +493,54 @@ A play starts from one of four places: a half-court set, out of a timeout, a sid
 inbound, a baseline inbound. Each is a short script of named steps with roles. It is
 shown on court, and it visibly works or breaks down.
 
+**Built first (24 December 2026, [#123](https://github.com/ch-leon/big-coach-basketball/issues/123)), and tried in
+the lab only.** Six plays run from a half-court set, and from a sideline inbound once the ball has come up. No
+club has any yet, and a side without plays plays exactly the match it did. Still to come: plays for your
+club and its rivals, calling one from a timeout ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)),
+buying them from the attack coach ([#116](https://github.com/ch-leon/big-coach-basketball/issues/116)), and a
+baseline inbound under the hoop you attack, which the match does not have.
+
+| Play | Family | What happens | It breaks down when |
+|---|---|---|---|
+| **Up High** | Pick and roll | A big man screens up top and rolls. The handler drives, shoots if his man goes under, or finds the roller if two come at him | The drive is cut off |
+| **Pop Shop** | Pick and roll | The big man who can shoot screens, then steps out for a three | His man stays with him |
+| **Elbow Room** | Isolation | Four men clear out and the best driver goes at his man | He is cut off |
+| **Feed the Big Fella** | Post-up | Into the wing, then to the big man with his defender sealed behind him. Doubled, he passes out | He cannot seal, or gives it back |
+| **Traffic Jam** | Off the ball | The best shooter runs off two screens to the far corner | His man gets through both |
+| **Special Delivery** | Off the ball | A back screen, and a lob thrown up at the rim | His man is not caught on the screen |
+
+- **Who.** The play picks its own man: the best at what it asks for among the places it may go to.
+- **How often.** A side with three plays calls one on 35% of the trips that come to a set (65% off a sideline inbound), a third
+  as often for each play. None is started late in the clock, or by a side holding the ball or chasing the game.
+- **The defence learns.** Each time it has seen a play that match, the play works a little less.
+- **On court.** The play's name goes up over the man it is for, and the men's routes are chalked on the floor, gold once it has
+  made its chance. The commentary says when it worked and when it did not.
+- **When it breaks down** the five play on with what is left on the shot clock.
+
+**First balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
+out, ±1.1 a row, so ±1.6 on a difference. The aim is 1 to 3 points for a good play, and a loss for one that does not suit the squad.
+
+| Squad | Play | Wins | Against the same squad with none |
+|---|---|---|---|
+| Ordinary (50.2% with none) | Up High | 51.6% | +1.4 |
+| | Pop Shop | 53.4% | +3.2 |
+| | Elbow Room | 49.1% | -1.1 |
+| | Feed the Big Fella | 52.3% | +2.1 |
+| | Traffic Jam | 53.6% | +3.4 |
+| | Special Delivery | 52.6% | +2.4 |
+| | Up High, Feed the Big Fella and Special Delivery | 52.6% | +2.4 |
+| Quick handlers (44.7% with none) | Elbow Room | 46.5% | +1.8 |
+| Shooters (52.4% with none) | Traffic Jam | 52.8% | +0.4 |
+| | Feed the Big Fella | 50.1% | -2.3 |
+| Strong men (51.0% with none) | Traffic Jam | 52.9% | +1.9 |
+| | Feed the Big Fella | 51.2% | +0.2 |
+
+The size is about right, but one row is not clear of luck, and the last four do not show that a play suits the squad built
+for it. All but Up High, Elbow Room and the last six rows were played before the last change to `play.alone` and `play.drawn`,
+which moves only Up High, Pop Shop and Elbow Room, and the three together. With both sides running
+plays there are 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets). So the plays need a longer
+run, and tuning, before any club has them.
+
 ## 8. Coach calls
 
 The **timeout** is the main call. It stops the clock, lets the coach change the plan
