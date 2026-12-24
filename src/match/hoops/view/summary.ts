@@ -10,11 +10,12 @@ import type { Side } from '../court';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
 import { gameScore, playerLines, shooting, teamTotals, THREES, type TeamTotals } from '../totals';
 import { boxScoreTab } from './boxScore';
-import { fullTime, type CardTab, type FullTime, type Room } from './cardTab';
+import { fullTime, type About, type CardTab, type FullTime, type Room } from './cardTab';
 import { flowTab } from './flowChart';
 import type { HoopsLayout } from './layout';
 import { reasonsTab } from './reasonsTab';
-import { SIDE_CSS } from './scoreboard';
+import { reportTab } from './reportTab';
+import { SIDE_CSS, SIDE_EDGE } from './scoreboard';
 
 export interface SummaryModel {
   title: string;
@@ -88,12 +89,13 @@ const teamsTab: CardTab = {
 .hs-periods tr:first-child td { color: #8a96b8; font-weight: 400; }
 .hs-periods tr:nth-child(2) td:first-child { border-left: 4px solid ${SIDE_CSS.home}; }
 .hs-periods tr:nth-child(3) td:first-child { border-left: 4px solid ${SIDE_CSS.away}; }
+.hs-periods tr:nth-child(n + 2) td:first-child { box-shadow: inset 1px 0 0 ${SIDE_EDGE}; }
 .hs-rows td { width: 33%; border-top: 1px solid #26304f; }
 .hs-rows td:nth-child(2) { color: #aab4d0; }`,
 };
 
 /** The card's tabs, left to right; it opens on the first. */
-export const TABS: readonly CardTab[] = [teamsTab, boxScoreTab, flowTab, reasonsTab];
+export const TABS: readonly CardTab[] = [teamsTab, boxScoreTab, flowTab, reasonsTab, reportTab];
 
 const STYLE_ID = 'hoops-summary-styles';
 /** The card's own padding, each side, and the widest it gets, CSS px. */
@@ -121,7 +123,7 @@ export class FullTimeCard {
   private ft: FullTime | null = null;
   private closed = false;
 
-  constructor(private readonly playAgain: () => void) {
+  constructor(private readonly playAgain: () => void, private readonly about?: About) {
     ensureStyles();
     this.body.addEventListener('scroll', () => this.hint(), { passive: true });
     this.root.hidden = true;
@@ -149,7 +151,7 @@ export class FullTimeCard {
     if (!snap.finished) this.closed = false;
     const show = snap.finished && !this.closed;
     if (show === !!this.ft) return;
-    this.ft = show ? fullTime(snap, events) : null;
+    this.ft = show ? fullTime(snap, events, this.about) : null;
     this.root.hidden = !show;
     if (!this.ft) return;
     this.title.textContent = summaryModel(snap, events).title;

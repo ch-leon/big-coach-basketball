@@ -30,7 +30,7 @@ export interface SideColours {
   shorts: number;
 }
 /** The lab's two kits. Home is red with gold trim, away deep blue with white: far apart in hue and in lightness. */
-const LAB_KITS: Readonly<Record<Side, SideColours>> = {
+export const LAB_KITS: Readonly<Record<Side, SideColours>> = {
   home: { jersey: 0xc62828, trim: 0xffc83d, shorts: 0xb02222 },
   away: { jersey: 0x1e4fa8, trim: 0xf4f6ff, shorts: 0x1a4594 },
 };

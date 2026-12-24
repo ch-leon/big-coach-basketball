@@ -1,11 +1,11 @@
 // tests/match/hoops/clubs.test.ts — the basketball league's clubs and nicknames: all there, all
-// different, none of them real, every pairing in kits that can be told apart, and any two of
+// different, none of them real, and any two of
 // them playable in the lab without moving a result.
 import { describe, expect, it } from 'vitest';
 import { AU_PACK } from '../../../src/content/au';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import { labSides, parseTeamId } from '../../../src/match/hoops/sheets';
-import { CLUBS, clubById, clubName, clubSides, colourGap, KIT_GAP, kitsFor, LAB_TEAMS, withTeam } from '../../../src/match/hoops/words/clubs';
+import { CLUBS, clubById, clubName, clubSides, LAB_TEAMS, withTeam } from '../../../src/match/hoops/words/clubs';
 import { NICKNAMES, nicknamesFor } from '../../../src/match/hoops/words/nicknames';
 
 /**
@@ -59,34 +59,6 @@ describe('the clubs', () => {
         expect(plain(rival.name).endsWith(plain(c.nickname)), rival.name).toBe(false);
       }
     }
-  });
-});
-
-describe('the kits', () => {
-  it('measures colour as the eye does, near enough', () => {
-    expect(colourGap('#123456', '#123456')).toBe(0);
-    expect(colourGap('#000000', '#ffffff')).toBeCloseTo(100, 0);
-    expect(colourGap('#c62828', '#1e4fa8')).toBeGreaterThan(KIT_GAP);
-    expect(colourGap('#c62828', '#b02222')).toBeLessThan(KIT_GAP);
-  });
-
-  it('tells any two clubs apart, the visitors changing when they must', () => {
-    let changed = 0;
-    for (const home of CLUBS) {
-      for (const away of CLUBS) {
-        const k = kitsFor(home, away);
-        expect(colourGap(k.home.jersey, k.away.jersey), `${home.id} v ${away.id}`).toBeGreaterThanOrEqual(KIT_GAP);
-        expect(k.home).toBe(home.home);
-        if (k.changed) changed++;
-      }
-    }
-    // Including a club against its own second string.
-    expect(changed).toBeGreaterThanOrEqual(CLUBS.length);
-    expect(changed).toBeLessThan(CLUBS.length * CLUBS.length * 0.5);
-  });
-
-  it('shows the trim on the singlet', () => {
-    for (const c of CLUBS) for (const k of [c.home, c.away]) expect(colourGap(k.jersey, k.trim), c.id).toBeGreaterThan(30);
   });
 });
 

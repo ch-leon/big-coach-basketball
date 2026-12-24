@@ -431,6 +431,8 @@ export class HoopsScene extends Phaser.Scene {
       const fouled = this.ctrl.runner.history.some((e) => e.tick === makeTick && e.kind === 'make' && e.fouled === true);
       return [callFor(s.style, s.oop, makeTick), dunkLine(num, name, fouled)];
     }, this.layout);
+    // The word has the screen to itself.
+    if (struck) for (const p of this.popups) p.age = POPUP_MS;
     if (struck && show && this.ctrl.runner.speed <= 1) this.ctrl.runner.freeze(LEAN.stop[STYLES[show.style].big - 1]!);
   }
 

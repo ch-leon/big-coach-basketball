@@ -50,6 +50,12 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **The Monday back page.** The full-time card in the match lab has a Paper tab: a headline and a few
+  sentences on the match, every one of them true
+  ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39)).
+- **Two sides anyone can tell apart.** When two kits are too close, for colour-blind players too,
+  the visitors change, in the lab and in your club's matches. The lab's clubs now wear their own colours
+  ([#41](https://github.com/ch-leon/big-coach-basketball/issues/41)).
 - **Matches read better on a phone.** Both sides' names show whole on the scoreboard, a dunk
   and its AND ONE! are one call, the dunk reel plays when it opens, and the highlights always have
   the basket that won an overtime

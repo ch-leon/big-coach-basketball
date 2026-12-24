@@ -143,6 +143,7 @@ of it is played slowly.
   flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
 - **One call at a time.** The word has the screen to itself. A dunk he was fouled on says
   `AND ONE!` on the line under it, with his number and name, and not in a pop-up as well.
+  Whatever small pop-ups are up go away as the word lands.
   Pop-ups stay the same size on the page while the camera leans in, and never pass the window's edges.
 - **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends, from the moment it opens;
   `reel=oop` the alley-oops; `reel=windmill` and so on one of them. It is not a match, so it
@@ -289,6 +290,17 @@ tick does, stoppages included, and the words name the quarter, never a time.
   what each was worth in points; the biggest thing that went the loser's way; the bench, on a line of
   its own; then the whole margin split into its parts. Won by three or less it says the match was close, and gives
   what mattered most either way. Under two points is not a reason.
+
+- **Paper:** the Monday back page, a headline and three or four sentences on a page of newsprint.
+
+The report is `backPage` in `words/report.ts`: what happened, how it went, who was best, and
+one more thing when the match has one. `reportFacts.ts` reads the facts off the event log, the
+flow and the box score, and picks the first kind of match that is true: a draw, a buzzer-beater,
+an upset, a comeback, overtime, a blowout, a close one, a see-saw, one side in front all the
+way, or none of those. Its numbers are in `STORY`: they are the paper's, not match knobs. The
+lines are in `reportLines.ts`, and a line may only claim what its blanks hold. Headlines and
+openers are dealt in turn by the seed, so the next match never has this one's. An upset needs
+the two sides' ratings, which the lab has. The club game does not show this card yet.
 
 The split is `splitMargin` in `insight/reasons.ts`. A shot is worth the match's average:
 what both sides scored from the floor over the shots they took.
