@@ -19,8 +19,8 @@ One screen: five positions, each with a starter and a backup, and a minutes bar 
 **The engine** takes an optional minutes target for each man in place of the preset's stint and rest.
 Legs, foul trouble, fouling out and the blowout rule still win over the plan. With no targets, a
 match is unchanged. Accept: over 400 even matches, each man's average is within 30 seconds of his target when he does not
-foul out or get hurt *(start)*. Built in [#94](https://github.com/ch-leon/big-coach-basketball/issues/94): within 26 seconds for a
-starter asked for 2:00 to 7:00. Asked for more, his legs win; asked for less, he still starts and finishes
+foul out or get hurt *(start)*. Built in [#94](https://github.com/ch-leon/big-coach-basketball/issues/94): within 29 seconds for a
+starter asked for 2:00 to 7:00. Asked for more, his legs win; asked for less, he still starts and is due to finish
 ([live match §6.3](basketball-live-match.md#63-rotation)).
 
 ## 2. Promises and moods

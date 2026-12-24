@@ -479,13 +479,14 @@ five men who have not fouled out, a man who has plays on.
 **A minutes plan, as built** ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)). A sheet may carry `minutes`,
 seconds for each of its ten men: a starter and the man behind him share the match between them. It takes the place of
 the preset. At a whistle a place changes hands when the bench man is far enough behind his share so far, or ahead; the
-starter begins the match and finishes it. Tired legs, foul trouble, fouling out, an injury and a blowout still come first. A rotation the
-coach names at a break ends the plan. With no minutes set every seed plays as it did. Overtime belongs to the starters.
+starter begins the match and is due to finish it, but a bench man still owed minutes gets them, even in a close last minute. Tired legs, foul trouble, fouling out, an injury and a blowout still come first. A rotation the
+coach names at a break ends the plan. With no minutes set every seed plays as it did. The plan covers the
+four quarters: overtime belongs to the starters, and nobody goes in for the plan then.
 
-Measured over 400 even matches (`balance/minutes.json`), a man who does not foul out or get hurt averages within 26 seconds of
+Measured over 400 even matches (`balance/minutes.json`), a man who does not foul out or get hurt averages within 29 seconds of
 his minutes when the starter is asked for 2:00 to 7:00. Past that the rules above decide: a man asked for all 8:00
 plays about 6:50, because his legs, his fouls and settled games take him off, and a starter asked for 0:30 plays about 1:55,
-because he starts, he finishes, and the man behind him tires.
+because he starts, he is due to finish, and the man behind him tires.
 
 ## 7. Set plays
 

@@ -56,15 +56,16 @@ function ahead(m: Man, minutes: readonly number[], w: When): number {
   const c = HOOPS.clock.quarter;
   const whole = wholeMatch();
   const his = minutes[m.place]!;
-  const gone = w.quarter > HOOPS.match.quarters ? whole : w.quarter * c - w.left * TICK_S;
+  const gone = w.quarter * c - w.left * TICK_S;
   const open = whole - Math.min(HOOPS.rotation.finish, (whole - his) / 2);
   return m.played * TICK_S - his * Math.min(1, gone / open);
 }
 
-/** To a minutes plan, who should have this place now: its starter or the man behind him. */
+/** To a minutes plan, who should have this place now: its starter or the man behind him. The plan is for the four quarters; overtime is the starter's. */
 function dueAt(side: readonly Man[], slot: number, now: Man, minutes: readonly number[], w: When): Man {
   const r = HOOPS.rotation;
   const starter = side.find((m) => m.place === slot)!;
+  if (w.quarter > HOOPS.match.quarters) return starter;
   const behind = side.find((m) => m.place === slot + 5)!;
   const [first, second] = [minutes[slot]!, minutes[slot + 5]!];
   const lead = ahead(behind, minutes, w);
