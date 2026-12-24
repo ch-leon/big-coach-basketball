@@ -3,7 +3,7 @@
 //
 // Each week, per squad player:
 //   delta = match result swing (win +, loss −, draw/bye 0)
-//         + Canteen / Coach's Office bonus (SPECIAL_MAGNITUDE.morale × levelMult)
+//         + Canteen / Coach's Office bonus (SPECIAL_MAGNITUDE.morale × level)
 //         + unhappiness (low pay, expiring contract)
 //         + drift back toward NEUTRAL
 // then clamped to 1..100. A match reads each man's own morale: up to ±15% on his
@@ -12,7 +12,7 @@
 import { getState, setState, type GameState, type Player } from '../core/state';
 import { registerTickHook, TICK_ORDER } from '../core/time';
 import { MORALE } from '../config';
-import { levelMult, SPECIAL_MAGNITUDE, type FacilityDefId } from '../data/facility';
+import { SPECIAL_MAGNITUDE, type FacilityDefId } from '../data/facility';
 import { marketWage } from '../data/player';
 import { getCurrentFixture, PLAYER_ID } from './fixtures';
 
@@ -39,7 +39,7 @@ export function facilityMoraleBonus(state: GameState): number {
   let bonus = 0;
   for (const id of MORALE_FACILITIES) {
     const level = state.facilities.reduce((m, f) => (f.defId === id ? Math.max(m, f.level) : m), 0);
-    if (level > 0) bonus += SPECIAL_MAGNITUDE.morale * levelMult(level as 1 | 2 | 3);
+    if (level > 0) bonus += SPECIAL_MAGNITUDE.morale * level;
   }
   return bonus;
 }

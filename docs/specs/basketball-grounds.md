@@ -62,6 +62,9 @@ for their own features: live calls, imports and growing juniors. The 3x3 is
 - **Drills** take 3, 4 or 5 players by the building's level, and 2 in the Tin Shed, which has no level to buy.
 - **The Shooting Cage** keeps the saved id `teamGym`. It opens after the first home game, with the Coach's
   Office, where it was round 8: Shooting could be trained from there before the drill moved.
+- **Morale**: the Canteen and the Coach's Office each give 1, 2 and 3 morale a week by level. They gave 1, 1.6
+  and 2.2, which rounding made the same at levels 2 and 3 for most players.
+- **The Analyst's read** of a rival has the main scorer without a Film Room, and the rest as the Film Room grows.
 - **Legs** (`src/systems/legs.ts`): a player who plays 80% of a match or more starts his next one, within a
   week, at 91 instead of 100. The Physio Centre gives back 3, 6 or 9. Over 120 matches each, 51% of
   starters pass 80% on a tight rotation, 26% on standard and 2% on deep. A whole five at 91 won 44.9% of 2,000

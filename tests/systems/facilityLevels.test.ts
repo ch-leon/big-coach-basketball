@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { levelLine, nextLevelLine } from '../../src/systems/facilityLevels';
+import { facilityMoraleBonus } from '../../src/systems/morale';
 import { competitions, progress } from '../data/leagueCareerFixtures';
 import { buildCardOffer } from '../../src/ui/screens/build';
 
@@ -16,6 +17,13 @@ describe('what each level changes', () => {
     for (const line of lines) {
       expect(line).toMatch(/^[A-Z].{12,90}[^.]$/);
       expect(line).not.toMatch(/undefined|NaN|\b0 /);
+    }
+  });
+
+  it('promises the morale the squad gets', () => {
+    for (const id of ['canteen', 'coachsOffice'] as const) for (const level of [1, 2, 3] as const) {
+      const state = { ...createNewGame('Morale', 88), facilities: [{ id: 'f', defId: id, level, x: 0, y: 0 }] };
+      expect(levelLine(id, level)).toBe(`The squad gains ${facilityMoraleBonus(state)} morale a week`);
     }
   });
 

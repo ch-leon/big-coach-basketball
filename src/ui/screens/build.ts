@@ -164,6 +164,9 @@ function extraLoopDetails(def: FacilityDef, level: 1 | 2 | 3): (string | null)[]
     def.id === MISSIONS.bushBus.building ? 'the Bush Bus' : null, signSpacesCopy(def, level, true)];
 }
 
+/** What the next level does, or what the last one did once it is built. `level` is 0 before it is built. */
+const buysNext = (id: FacilityDefId, level: number): string => nextLevelLine(id, level) ?? `${levelLine(id, 3)}.`;
+
 /** Buildings whose own lines above already say what each level does. */
 const saidElsewhere: ReadonlySet<FacilityDefId> = new Set(['sponsorBoard', 'grandstand', 'academy', 'scoutOffice', 'medicalBay', 'canteen', 'coachsOffice']);
 
@@ -236,7 +239,7 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
   const drills = loop ? drillsFor(def.id).map(d => d.name) : [];
   const opens = drills.length && !placed ? `Opens ${drills.join(' and ')}.` : undefined;
   // What the money buys next, in one sentence.
-  const line = loop ? nextLevelLine(def.id, placed?.level ?? 0) ?? `${levelLine(def.id, 3)}.` : undefined;
+  const line = loop ? buysNext(def.id, placed?.level ?? 0) : undefined;
   const hint = [opens, line].filter(Boolean).join(' ') || undefined;
   const ctx: BlurbContext = { level, reputation: s.reputation, tier: matchIncomeTier(s), loop, tile: true };
   const details = loop ? [extraLoopDetails(def, level).filter(Boolean).join(' · '), facilitySpecialCopy(def, ctx)].filter(Boolean).join('. ')
@@ -359,6 +362,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
             // A unique facility already built has no price to pay (3c: "—").
             buildCostEl(built ? null : buildPriceView(s, def, 1))),
           el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, tier: matchIncomeTier(s), loop, tile: true }) }),
+          ...(loop ? [el('div', { class: 'nrl-build-blurb', text: buysNext(def.id, placed?.level ?? 0), attrs: { 'data-build-next': '' } })] : []),
           // Can't build: the meta line turns amber and says why first. One only and on the grounds (SuperCOOKED 22):
           // green, its level, and where to upgrade it.
           blocked
