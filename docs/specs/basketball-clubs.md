@@ -55,8 +55,8 @@ Built for [#37](https://github.com/ch-leon/big-coach-basketball/issues/37):
 ## How they play
 
 `src/match/hoops/words/styles.ts` ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)). A club keeps its
-style all season, whoever is fit. The change when behind is **written, not switched on**: it needs
-[#93](https://github.com/ch-leon/big-coach-basketball/issues/93). Each coach has a line before the match,
+style all season, whoever is fit. At a break it reaches 8 or more points
+down (`BEHIND_BY`) it turns to the plan in the last column and keeps it for the rest of the match. Each coach has a line before the match,
 on the next-match card, and one for beating us or losing to us, in the match report.
 
 | Club | Coach | Offence | Defence | Rotation | When behind |
@@ -119,7 +119,7 @@ A career saved before that takes the new names when it opens (`currentClubNamesP
   more than that rating in all (its fixed regular is not counted). Later signings lean the same way (`SUIT_WEIGHT` in
   `systems/rivals.ts`), choosing between men of one position.
 - **Scouting.** How a rival plays shows once the Film Room is level 2, or once you have met this season.
-  Before that the next-match card, the Plan screen and its squad page say it is not known.
+  Level 3 also shows the plan they turn to when well behind, and what sets it off. Before level 2 the next-match card, the Plan screen and its squad page say it is not known.
 - **The main rival** (`systems/rivalry.ts`). Lose a finals match and that club is your main rival. A loss by
   3 or fewer does it too, but only when you have no rival in your league. The score between you and
   every club is kept over all seasons, league and finals matches only. The next-match card and

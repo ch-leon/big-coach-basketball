@@ -33,6 +33,10 @@ describe('how much the scout knows', () => {
     for (const d of [1, 2, 3] as const) expect(labels[d]).toEqual(expect.arrayContaining(labels[d - 1]!));
     expect(scoutReport(us, them)).toEqual(scoutReport(us, them, 1));
     const facts = scoutLines(scoutReport(us, them, 3)).map((l) => l.fact);
+    // A side with a second plan: the best scout knows it, and what brings it on.
+    const turning = { ...them, behind: { offence: 'perimeter' as const, by: 8 } };
+    expect(scoutReport(us, turning, 2).turns).toBeNull();
+    expect(scoutLines(scoutReport(us, turning, 3))).toContainEqual(expect.objectContaining({ label: 'Down 8 or more at a break', fact: 'Perimeter with the ball, Zone without it' }));
     expect(facts).toContain('Run and gun with the ball, Zone without it');
     expect(facts).toContain(`Threes in the last ${HOOPS.endgame.threeFrom} seconds, fouls in the last ${HOOPS.endgame.foulFrom}`);
   });

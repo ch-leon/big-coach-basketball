@@ -92,26 +92,31 @@ export function endQuarter(st: HoopsState): void {
     emit(st, 'end', home >= away ? 'home' : 'away', home === away ? `Full time, all square: ${scoreLine(st)}` : `Full time: ${scoreLine(st)}`, { quarter: c.quarter });
     return;
   }
-  changePlans(st);
+  const change = changePlans(st);
   restAtBreak(st, c.quarters % 2 === 0 && c.quarter === c.quarters / 2);
   callSubs(st, null, { quarter: c.quarter + 1, left: periodTicks(c, c.quarter + 1) });
   const next = opensQuarter(st.tipWinner, c.quarter + 1);
   st.offence = next;
   const { out } = sidelineSpots(next, halfWay());
   dropBall(st, ballMan(st, next, out), out, HOOPS.clock.interval);
-  st.phase = { kind: 'interval', start: st.tick };
+  st.phase = { kind: 'interval', start: st.tick, ...(change ? { change } : {}) };
 }
 
-/** What the coaches settled on before the match for this break (§6.3): the plan for being behind first, else the break's own. */
-function changePlans(st: HoopsState): void {
+/** What the coaches settled on before the match for this break (§6.3): the plan for being behind first, else the break's own. The side that turned to the first, if one did. */
+function changePlans(st: HoopsState): Side | null {
+  let turned: Side | null = null;
   for (const side of ['home', 'away'] as const) {
     const { breaks, behind } = st.teams[side];
     const down = st.score[otherSide(side)] - st.score[side];
     const to = behind && down >= behind.by ? behind : breaks?.[st.clock.quarter - 1];
     if (!to) continue;
+    const was = st.plan[side];
     st.plan[side] = { offence: to.offence ?? st.plan[side].offence, defence: to.defence ?? st.plan[side].defence };
     st.rotation[side] = to.rotation ?? st.rotation[side];
+    const { offence, defence } = st.plan[side];
+    if (to === behind && (offence !== was.offence || defence !== was.defence)) turned = side;
   }
+  return turned;
 }
 
 /** The man who goes for a dead ball at `at`: the nearest who is not the point guard, nor on his way off. */
@@ -138,7 +143,7 @@ export function stepInterval(st: HoopsState, ballAt: Vec): void {
   if (c.quarters % 2 === 0 && c.quarter === c.quarters / 2 + 1) st.teamFouls = { home: 0, away: 0 };
   st.periods.home.push(0);
   st.periods.away.push(0);
-  emit(st, 'quarter-start', st.offence, `${c.quarter > c.quarters ? 'Overtime' : periodName(c, c.quarter)} starts`, { quarter: c.quarter });
+  emit(st, 'quarter-start', st.offence, `${c.quarter > c.quarters ? 'Overtime' : periodName(c, c.quarter)} starts`, { quarter: c.quarter, ...(ph.change ? { change: { side: ph.change, ...st.plan[ph.change] } } : {}) });
   newPossession(st, st.offence);
   sidelineInbound(st, st.offence, halfWay());
 }

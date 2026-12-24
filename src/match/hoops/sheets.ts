@@ -148,6 +148,8 @@ export interface LabTeamId {
   plus?: { stat: StatKey; by: number };
   /** One starter better (or worse) than the man he replaces: at everything, or at one stat. */
   man?: { place: number; stat?: StatKey; by: number };
+  /** The plan for a break it reaches this many points behind. */
+  behind?: PlanChange & { by: number };
   /** A squad built for a plan: every man traded `sheet.built` points toward what it asks for. */
   built?: keyof typeof BUILT;
 }
@@ -166,6 +168,7 @@ export const BUILT: Readonly<Record<Exclude<Offence, 'balanced'> | Exclude<Defen
  * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
  * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`; and its plans: `red.inside.zone`. To measure what something is worth, every man
  * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press.
+ * `red.down8perimeter-press` turns to that plan at a break it reaches 8 or more points behind.
  * One starter alone: `red.pg20` is 20 better at everything than the man he replaces, `red.c-20` worse, `red.sgshooting15` better at one stat. Default `stat.baseline`, Standard, fresh.
  */
 export function parseTeamId(text: string): LabTeamId {
@@ -194,6 +197,9 @@ export function parseTeamId(text: string): LabTeamId {
     if (man && (his || !man[2])) out.man = { place: POSITIONS.indexOf(man[1]!.toUpperCase() as Position), by: Number(man[3]), ...(his ? { stat: his } : {}) };
     const built = o.startsWith('for') ? o.slice(3) : '';
     if (Object.keys(BUILT).includes(built)) out.built = built as keyof typeof BUILT;
+    const down = /^down(\d{1,2})([a-z]+)-([a-z]+)$/.exec(o);
+    const [to, cover] = [OFFENCES.find((r) => r === down?.[2]), DEFENCES.find((r) => r === down?.[3])];
+    if (to && cover) out.behind = { offence: to, defence: cover, by: Number(down![1]) };
     const play = PLAY_IDS.find((r) => r === o);
     const more = play ? [play] : o === 'plays' ? STARTER_PLAYS : [];
     if (more.length) out.plays = [...new Set([...(out.plays ?? []), ...more])].slice(0, MOST_PLAYS);
@@ -230,7 +236,7 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     if (m?.place !== place) return p;
     return { ...p, stats: { ...p.stats, ...Object.fromEntries(STATS.filter((k) => !m.stat || k === m.stat).map((k) => [k, clampStat(p.stats[k] + m.by)])) } };
   };
-  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.plays ? { plays: t.plays } : {}) };
+  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.behind ? { behind: t.behind } : {}), ...(t.plays ? { plays: t.plays } : {}) };
 }
 
 /**
