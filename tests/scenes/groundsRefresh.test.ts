@@ -209,7 +209,7 @@ describe('Grounds walk grid refresh', () => {
     costs.push(writes.mock.calls.length);
 
     expect(view.facilitySprites.get('a')?.texture.key).toBe('facility-canteen-2');
-    expect(view.stand.texture.key).toBe('club-stand-2');
+    expect(view.stand.texture.key).toBe('home-court-2');
     expect(fx.upgrade).toHaveBeenCalledTimes(1);
     expect(grid.isWalkable(first.x, first.y)).toBe(false);
     expect(grid.isWalkable(STADIUM_SITE.x, STADIUM_SITE.y)).toBe(false);

@@ -97,7 +97,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
   },
   grandstand: {
     id: 'grandstand',
-    name: 'Grandstand',
+    name: 'Home Court',
     cost: 30000,
     upkeep: 1200,
     footprint: { w: 3, h: 3 },

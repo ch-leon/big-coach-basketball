@@ -20,7 +20,7 @@ import { awayPlayerIds } from '../systems/playerAvailability';
 import { resolveLineup } from '../systems/lineup';
 import { kitFromColors, type Kit } from '../art/match/kit';
 import { resolveKits } from '../art/match/kitClash';
-import type { StandCrowd } from '../art/grounds/clubPitch';
+import type { HomeCrowd } from '../art/grounds/homeCourt';
 import { drawBall } from '../art/basketball';
 import { paintGroundsTexture } from '../art/grounds/texture';
 import { CHAR_DIRS, CHAR_FOOT_Y, CHAR_H, CHAR_W, CHAR_WALK_FRAMES, idleFigureFrame } from '../art/grounds/figure';
@@ -49,7 +49,7 @@ interface Hooks {
   scene: Phaser.Scene;
   walkGrid: () => WalkGrid;
   cellToWorld: (gx: number, gy: number) => { x: number; y: number };
-  crowd: (crowd: StandCrowd | undefined) => void;
+  crowd: (crowd: HomeCrowd | undefined) => void;
   dusk: () => Phaser.GameObjects.GameObject;
 }
 

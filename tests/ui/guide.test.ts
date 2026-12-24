@@ -270,7 +270,7 @@ describe('League career guide pages (#836)', () => {
         expect(grounds).toContain(`${def.name.replace("'", '’')} (${fmtMoney(def.cost)}`);
       }
       const [build, upgrade2, upgrade3] = GRANDSTAND_PURCHASE_PRICES.map(fmtMoney);
-      expect(grounds).toContain(`Grandstand (one only): build for ${build}, then upgrade for ${upgrade2} and ${upgrade3}`);
+      expect(grounds).toContain(`Home Court (one only; every club starts in a Tin Shed): the School Gym costs ${build}, then the Leisure Centre ${upgrade2} and The Arena ${upgrade3}`);
       expect(levels.map(level => upgradeCost(FACILITY_CATALOG.grandstand, level))).toEqual([...GRANDSTAND_PURCHASE_PRICES]);
       expect(grounds).toContain(`adds ${grandstand} of the base at played home matches`);
       expect(grounds).toContain(`Sponsor Board (${fmtMoney(FACILITY_CATALOG.sponsorBoard.cost)}, one only): ${sponsor}`);

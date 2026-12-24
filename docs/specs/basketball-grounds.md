@@ -1,6 +1,7 @@
 # Basketball grounds and facilities
 
-**24 December 2026 · Design, not built.** [Whole game plan](../plans/2026-12-basketball-whole-game.md).
+**24 December 2026 · The home court's buildings and arenas (§1) are built
+([#86](https://github.com/ch-leon/big-coach-basketball/issues/86)); the rest is design.** [Whole game plan](../plans/2026-12-basketball-whole-game.md).
 Numbers marked *(start)* are for testing.
 
 ## 1. The home court
@@ -19,6 +20,10 @@ grounds, and the club's home matches are played in it.
 - **Home edge.** A full home court is worth up to 3 points of win share *(start)* at level 3, less
   at lower levels and with empty seats. It never applies at a neutral venue. The harness measures it.
 - Away matches use the host's level: league 1 clubs mostly 0 and 1, league 2 mostly 1 and 2, league 3 2 and 3.
+- As built: `src/systems/homeCourt.ts` picks the level and how full it is. Your crowd is the gate; a
+  rival's level is fixed by its league and name, two clubs in three having the likelier one, and its
+  crowd is 45% to 95% *(start)*. The spotlights fade in the first two seconds, and the shed's light
+  stays steady for anyone with reduced motion on. The home edge is not built.
 - The arena art takes a level and a crowd share. It changes no roll. The home edge goes on the team sheet.
 - The Stamina drill, The Stairwell of Regret, moves here from the Team Gym: they run the stands.
 

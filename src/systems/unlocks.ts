@@ -10,7 +10,7 @@ import { supportersText } from './supporters';
 
 export { isScreenOpen, screenLockReason, screensDue } from './screenUnlocks';
 
-/** The Grandstand also opens at this reputation; the coach reads it as supporters (1,500). */
+/** The first bigger home court also opens at this reputation; the coach reads it as supporters (1,500). */
 const GRANDSTAND_REP = 40;
 const GRANDSTAND_SUPPORTERS = `${supportersText(GRANDSTAND_REP)} supporters`;
 

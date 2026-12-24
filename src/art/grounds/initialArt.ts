@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { PixelBuffer } from '../pixel';
-import { clubPitchArt, clubStandArt } from './clubPitch';
+import { clubPitchArt } from './clubPitch';
+import { homeCourtArt } from './homeCourt';
 import { floorContext, floorStamps, paintFloorStamp } from './floor';
 import { paintGroundsCanvas, uploadGroundsCanvas } from './texture';
 import { tilePainters } from './tiles';
@@ -11,7 +12,7 @@ let preparedFloor: CanvasRenderingContext2D | undefined;
 function* paintInitialGrounds(): Generator<void> {
   const pieces: [string, () => PixelBuffer][] = [
     ['club-pitch', clubPitchArt],
-    ['club-stand-0', () => clubStandArt(0)],
+    ['home-court-0', () => homeCourtArt(0)],
   ];
   for (const [key, paint] of pieces) {
     prepared.set(key, paintGroundsCanvas(paint()));
