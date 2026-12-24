@@ -1,5 +1,3 @@
-import { matchupRead, counterRead, fitRead } from '../matchupRead';
-import { validTactics } from '../../systems/lineup';
 // src/ui/screens/fixtures.ts — the League sheet: ladder + fixtures (BAK-184, WU-7;
 // Broadcast Quiet 3h). Built from the src/ui/dom.ts helper kit (no Phaser).
 // One sheet, two columns: the ladder on the left (the club's row starred, a
@@ -18,20 +16,20 @@ import { validTactics } from '../../systems/lineup';
 
 import { el, button, hintScroll, openModal, openScreen, ensureStyles, screenHead, RAIL_QUERY } from '../dom';
 import { seasonTabs } from '../dockTabs';
-import { getState, type GameState, type Fixture, type LadderRow, type RivalClub, type WeatherKind } from '../../core/state';
+import { getState, type GameState, type Fixture, type LadderRow, type RivalClub } from '../../core/state';
 import { bus } from '../../core/events';
 import { currentRound } from '../../core/season';
 import { weekHeld } from '../../core/time';
 import { playerMatchPending } from '../../systems/matchday';
-import { leagueSeasonView, leagueFixtureActivity, remainingLeagueFixtures, leagueChoiceRequired, nextSeasonFixture, type LeagueFixtureView, type LeagueSeasonView } from '../../systems/leagueSeasonView';
+import { leagueSeasonView, leagueFixtureActivity, remainingLeagueFixtures, leagueChoiceRequired, type LeagueFixtureView, type LeagueSeasonView } from '../../systems/leagueSeasonView';
 import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
-import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
-import { hasStaff } from '../../systems/staff';
-import { styleLine, whenBehindLine } from '../tacticsBlurbs';
-import { shortName } from '../../match/view/commentary';
+import { rivalStyle } from '../../systems/rivalRound';
+import { scoutRead } from '../scoutRead';
+import { tacticsLabel } from '../../match/club/plans';
+import { shortName } from '../../match/club/sheets';
 import { buildOpenCupCard } from './openCupEntry';
 import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
@@ -108,7 +106,7 @@ export function ladderView(
   }));
 }
 
-/** "R3: won 18–12 at home · R14: drew 10–10 away", or the first meeting. */
+/** "R3: won 18–12 at home · R14: lost 31–35 away", or the first meeting. */
 export function fmtHeadToHead(results: readonly ClubResult[]): string {
   if (results.length === 0) return 'First meeting this season';
   const verb = { W: 'won', D: 'drew', L: 'lost' } as const;
@@ -121,11 +119,6 @@ export function fmtHeadToHead(results: readonly ClubResult[]): string {
 export function fmtSideLine(side: Pick<PreviewSide, 'ladderPos' | 'strength'>): string {
   const place = side.ladderPos > 0 ? `${ordinal(side.ladderPos)} · ` : '';
   return `${place}strength ${side.strength}`;
-}
-
-/** The conditions line: 'clear' → "Fine", 'rain' → "Rain", 'wind' → "Windy". */
-export function fmtWeather(w: WeatherKind): string {
-  return { clear: 'Fine', rain: 'Rain', wind: 'Windy' }[w];
 }
 
 /** Group fixtures by round number, ascending. */
@@ -299,16 +292,6 @@ export function myFixtureParts(r: MyFixtureRow): HTMLElement[] {
     el('span', { class: 'nrl-fixture-ha', text: r.neutral ? 'N' : r.home ? 'H' : 'A', attrs: { title: r.neutral ? 'Neutral' : r.home ? 'Home' : 'Away' } }),
     el('span', { class: `nrl-fixture-res nrl-fixture-${r.tone}`, text: r.tone === 'next' ? 'NEXT ▸' : r.res }),
   ];
-}
-
-/**
- * The forecast for the player's next match: state.weather between weeks is the
- * coming week's (rolled at the end of the last), so it counts only when the next
- * fixture is this coming week's. Pure.
- */
-export function forecastFor(state: Pick<GameState, 'league' | 'week' | 'weather' | 'preseason'> & Partial<Pick<GameState, 'clubId' | 'season' | 'competitions'>>): WeatherKind | undefined {
-  const f = nextSeasonFixture(state);
-  return f && (f.slot ?? f.round) === (state.competitions?.leagueCareer ? state.week : currentRound(state)) ? state.weather : undefined;
 }
 
 /** No club's name on the ladder is longer than this (QA finding 3: long names wrapped at 844px). */
@@ -753,10 +736,8 @@ let nextCard: HTMLElement | null = null;
 /**
  * The next-match preview (N7, #183), opened from the NEXT row as a dialog over
  * the sheet: who, where, both sides' place, strength and form, how they play
- * (and, with the Analyst, what they switch to behind), the opponent's best three,
- * this season's meetings, and the forecast: the fixtures system rolls next
- * week's weather at the end of this one (N14), so it shows when the match is
- * this coming week's.
+ * (and, with the Analyst, the scout report), the opponent's best three and this
+ * season's meetings.
  */
 export function openNextMatch(state: GameState = getState()): HTMLElement {
   ensureLeagueStyles();
@@ -767,8 +748,7 @@ export function openNextMatch(state: GameState = getState()): HTMLElement {
 /** The preview's card, or `card` filled again from `state`. */
 function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 'nrl-next-match', attrs: { 'data-next-match': '' } })): HTMLElement {
   card.replaceChildren();
-  const forecast = forecastFor(state);
-  const p = nextMatchPreview(state, forecast ? { weather: forecast } : {});
+  const p = nextMatchPreview(state);
   if (!p) {
     const view = leagueSeasonView(state);
     const text = view ? view.choiceRequired ? 'Choose a league before playing' : `${view.currentLabel} · no scheduled club match` : state.week > SEASON_ROUNDS ? 'No more matches this season' : 'No match this week';
@@ -802,26 +782,15 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const line = (label: string, text: string): void => {
     lines.append(el('div', { class: 'nrl-next-line', attrs: { 'data-preview-line': label } }, el('span', { class: 'nrl-label', text: label }), el('span', { text })));
   };
-  // How they play (N11): the style of the nine they would field today; the Guide's Tactics page explains the words.
+  // How they play (N11): the plan of the five they would field today; the Guide's Tactics page explains the words.
   if (oppClub) {
-    const ours = kickoffRoster(state);
-    const context = playerRivalContext(state, ours);
-    const style = rivalStyle(oppClub, context);
-    const theirs = rivalSheet(oppClub, context).roster ?? [];
-    line('They play', `${styleLine(style)} · ${fitRead(theirs, style.attack).stars} / ${fitRead(theirs, style.defence).stars}`);
-    line('Matchup', matchupRead(ours, theirs, validTactics(state.lineup.tactics), style));
-    line('Counters', counterRead(ours, style.defence));
-    // The Analyst (N14): what they step to when they go more open. Everyone else just sees how they play.
-    if (hasStaff(state, 'analyst')) {
-      const behind = whenBehindLine(style);
-      if (behind) line('When behind', behind);
-    }
+    line('They play', tacticsLabel(rivalStyle(oppClub)));
+    for (const l of scoutRead(state, oppClub)) line(l.label, `${l.fact}. ${l.so}.`);
   }
   if (p.bestThree.length > 0) {
     line('Their best', p.bestThree.map((b) => `${b.name} (${b.position} ${Math.round(b.overall)})`).join(' · '));
   }
   line('Head to head', fmtHeadToHead(p.headToHead));
-  if (p.weather) line('Conditions', fmtWeather(p.weather));
   card.append(lines);
   return card;
 }

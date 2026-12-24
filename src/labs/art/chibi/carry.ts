@@ -1,12 +1,11 @@
 // The Player study's standing carry. Every joint is in the 4× drawing's local pixels.
 import { drawText, textWidth } from '../../../art/match/font';
-import { buildKit, luminance, type Kit } from '../../../art/match/kit';
-import { drawLivePlayer } from '../../../art/match/livePlayer';
-import { appearanceFor, CENTRE, FOOT, HEIGHT, WIDTH, type Appearance, type Facing } from '../../../art/prototype/player';
+import { luminance, type Kit } from '../../../art/match/kit';
+import { CENTRE, FOOT, HEIGHT, WIDTH, type Appearance, type Facing } from '../../../art/prototype/player';
 import { ball, grasp, rearGrip } from './ball';
 import { showEffort, type Effort } from './effort';
 import { head } from './head';
-import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
+import { PixelBuffer, cloth, ink, palette, sum, tools, type P } from './ink';
 import type { ChibiLook } from './identity';
 import { jersey } from './jersey';
 import { callingHand, distant, fist, forearm, leg, pointingHand, tuckedArm, turn, upperArm, type Leg } from './limbs';
@@ -77,7 +76,7 @@ export interface CarryOptions {
   facing?: Facing;
   left?: boolean;
   crouch?: boolean;
-  kit?: Kit;
+  kit: Kit;
   piping?: number;
   shorts?: number;
 }
@@ -174,7 +173,7 @@ export function drawCarry(a: ChibiLook, {
 }: CarryOptions) {
   const { hip, neck, centre, near, far, carry, free } = pose ?? stance(a, crouch, facing);
   const out = new PixelBuffer(4 * WIDTH, 4 * HEIGHT);
-  const c = kit ? palette(a, kit, piping, shorts) : palette(a, harbour, studyPearl, studyPearl);
+  const c = palette(a, kit, piping, shorts);
   const shade = distant(c);
   function freeArm(colour: typeof c) {
     upperArm(out, free.shoulder, free.elbow, colour, a);

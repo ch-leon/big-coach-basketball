@@ -247,19 +247,22 @@ export function awardAppearanceXp(p: Player, starter: boolean, facilities: Place
 }
 
 /** Match XP uses the sheets and box score, never the simulation RNG. */
+/** XP for what a man did in the match, before his multipliers: points, rebounds and assists, and player of the match. */
+export function performanceXp(result: MatchResult, own: TeamSheet, id: string, assistantCoach = false): number {
+  const tally = foldBox(result.players, own).get(id);
+  const potm = playerOfTheMatch(result);
+  return (assistantCoach ? PROGRESSION.ASSISTANT_COACH_MULT : 1) * (Math.floor((tally?.points ?? 0) / 5) * PROGRESSION.SCORING_XP
+    + Math.floor(((tally?.rebounds ?? 0) + (tally?.assists ?? 0)) / 5) * PROGRESSION.PLAY_XP
+    + (potm && potm.teamId === own.clubId && potm.playerId === id ? PROGRESSION.POTM_XP : 0));
+}
+
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
   facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, assistantCoach = false): Player[] {
   const starters = new Set((own.roster ?? []).map(p => p.id));
   const bench = new Set((own.bench ?? []).map(p => p.id));
-  const box = foldBox(result.players, own);
-  const potm = playerOfTheMatch(result);
   return squad.map(p => {
     if (!starters.has(p.id) && !bench.has(p.id)) return p;
-    const tally = box.get(p.id);
-    const performanceXp = (assistantCoach ? PROGRESSION.ASSISTANT_COACH_MULT : 1) * (Math.floor((tally?.points ?? 0) / 5) * PROGRESSION.SCORING_XP
-      + Math.floor(((tally?.rebounds ?? 0) + (tally?.assists ?? 0)) / 5) * PROGRESSION.PLAY_XP
-      + (potm && potm.teamId === own.clubId && potm.playerId === p.id ? PROGRESSION.POTM_XP : 0));
-    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp);
+        return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp(result, own, p.id, assistantCoach));
   });
 }
 

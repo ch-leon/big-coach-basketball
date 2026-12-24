@@ -1,6 +1,6 @@
 // #541: fixed-workload player development measurement, with no career/store writes.
-// #964 adds the club loop's drill setups: the matchday 13's growth from XP and drills.
-// #1000 adds missions: the same setups for a squad of 17, with and without them.
+// #964 adds the club loop's drill setups: the matchday ten's growth from XP and drills.
+// #1000 adds missions: the same setups for a squad of 13, with and without them.
 import { PROGRESSION } from '../config';
 import { AU_CAREER_PROFILE } from '../content/career/au';
 import { openClubLoop, type ClubLoopState, type GameState, type PlacedFacility, type Player } from '../core/state';
@@ -9,14 +9,15 @@ import { FACILITY_CATALOG, weeklyProduction, type ClubCurrency, type FacilityDef
 import { MISSIONS, type MissionId } from '../data/missions';
 import { generatePlayerAround, overallRating, POSITION_GROUPS, shownStats } from '../data/player';
 import { runMatch } from '../match/club/match';
-import { STANDARD_POSITIONS, teamSheetFromSquad } from '../match/club/sheets';
+import { LINEUP_SLOTS } from '../systems/lineup';
+import { teamSheetFromSquad } from '../match/club/sheets';
 import type { MatchResult, TeamSheet } from '../sim/events';
 import { agePlayer } from '../systems/aging';
 import { applyDrill, canAfford, drillBlock, drillGain, drillUnlocked, previewDrill, type DrillClub, type DrillPreview } from '../systems/drills';
 import { settleMissionOffers } from '../systems/missionOffers';
 import { applyMission, missionOptionBlock, type MissionPreview } from '../systems/missions';
 import { createCeilings, potentialStars } from '../systems/potential';
-import { foldEvents, playerOfTheMatch } from '../systems/stats';
+import { foldBox, playerOfTheMatch } from '../systems/stats';
 import { applyMatchXp, facilityXpMultiplier, injuryRecoveryPerWeek, spendByFocus, trainWeek } from '../systems/training';
 import { makeRng } from '../utils/rng';
 import { chooseMissionPlayer, MISSION_PRIORITY } from './personas/missions';
@@ -27,8 +28,8 @@ const AGE_GROUPS = [{ label: 'young', age: 19 }, { label: 'peak', age: 25 }, { l
 const POTENTIAL_GROUPS = [{ label: 'low', fraction: 1 / 8 }, { label: 'mid', fraction: 1 / 2 }, { label: 'high', fraction: 7 / 8 }] as const;
 const HEADROOM_SAMPLE = 64;
 const FOCAL_NAME = 'Progression Prospect';
-/** The four interchange players that make the starting nine a matchday 13 for the drill setups. */
-const BENCH_POSITIONS = ['prop', 'second-row', 'lock', 'centre'] as const satisfies readonly Player['position'][];
+/** The five bench players that make the starting five a matchday ten for the drill setups. */
+const BENCH_POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const satisfies readonly Player['position'][];
 
 type Setup = 'none' | 'good' | 'maxed';
 type Age = typeof AGE_GROUPS[number]['label'];
@@ -61,7 +62,7 @@ interface DrillSeason {
   season: number;
   made: Record<ClubCurrency, number>;
   sessions: number;
-  /** Shown-stat points the 13 gained from XP and from drills this season. */
+  /** Shown-stat points the ten gained from XP and from drills this season. */
   xpPoints: number;
   drillPoints: number;
   /** What the sessions would give at the full +0.50 for three 25-year-olds with room. */
@@ -79,8 +80,9 @@ interface MatchReceipt {
   slot: number;
   kind: 'trial' | 'regular';
   seed: number;
-  tries: number;
-  lineBreaks: number;
+  points: number;
+  /** Rebounds and assists together, as match XP counts them. */
+  playmaking: number;
   playerOfMatch: boolean;
 }
 
@@ -95,8 +97,8 @@ interface PlayedMatch {
  */
 function replayStarter(home: TeamSheet, result: MatchResult, fromId: string, toId: string): { own: TeamSheet; result: MatchResult } {
   const roster = home.roster!.map(p => p.id === fromId ? { ...p, id: toId } : p);
-  const events = result.events.map(e => e.teamId === home.clubId && e.playerId === fromId ? { ...e, playerId: toId } : e);
-  return { own: { ...home, roster }, result: { ...result, events } };
+  const players = result.players.map(p => p.teamId === home.clubId && p.playerId === fromId ? { ...p, playerId: toId } : p);
+  return { own: { ...home, roster }, result: { ...result, players } };
 }
 
 interface Year {
@@ -138,10 +140,10 @@ export interface ProgressionReport {
   facilities: { setup: Setup; training: { defId: FacilityDefId; level: PlacedFacility['level'] }[]; xpMultiplier: number }[];
   workload: { season: number; matches: MatchReceipt[] }[];
   rows: ProgressionRow[];
-  /** #964: the matchday 13 over the same three seasons, XP without the building bonus plus drills. */
+  /** #964: the matchday ten over the same three seasons, XP without the building bonus plus drills. */
   drills: DrillRow[];
   moonBoot: ReturnType<typeof runMoonBootSetup>;
-  /** #1000: the drill setups for a squad of 17 (the 13 and four reserves), without and with missions. */
+  /** #1000: the drill setups for a squad of 13 (the ten and three reserves), without and with missions. */
   missions: MissionRow[];
 }
 
@@ -178,7 +180,7 @@ function commonWorkload(seed: number, base: Player): {
   regular: number;
 } {
   const rng = makeRng(seed);
-  const squad = (prefix: string, protagonist?: Player) => STANDARD_POSITIONS.map((position, i) =>
+  const squad = (prefix: string, protagonist?: Player) => LINEUP_SLOTS.map((position, i) =>
     protagonist?.position === position ? protagonist : {
       ...generatePlayerAround(rng, 55, { age: 25, position }),
       name: `${prefix} ${i + 1}`,
@@ -200,13 +202,13 @@ function commonWorkload(seed: number, base: Player): {
       // A controlled healthy starter load. Results are real, but replayed
       // across all cells so development doesn't rewrite match opportunities.
       const result = runMatch(home, away, { seed: matchSeed, injuryRate: 0 });
-      const tally = foldEvents(result.events, home).get(base.id);
-      const potm = playerOfTheMatch(result, home, away);
+      const tally = foldBox(result.players, home).get(base.id);
+      const potm = playerOfTheMatch(result);
       played.set(slot, {
         result,
         receipt: {
           slot, seed: matchSeed, kind: trialSlots.has(slot) ? 'trial' : 'regular',
-          tries: tally?.tries ?? 0, lineBreaks: tally?.lineBreaks ?? 0,
+          points: tally?.points ?? 0, playmaking: (tally?.rebounds ?? 0) + (tally?.assists ?? 0),
           playerOfMatch: potm?.teamId === home.clubId && potm.playerId === base.id,
         },
       });
@@ -243,8 +245,8 @@ function bestSession(club: DrillClub): DrillPreview | null {
 }
 
 /**
- * #964: the matchday 13 (all 25 at the start) over the shared tape, per drill
- * setup: the nine who started every match and four interchange players, who
+ * #964: the matchday ten (all 25 at the start) over the shared tape, per drill
+ * setup: the five who started every match and five bench players, who
  * take bench XP (the replayed results were played without them). XP as #965
  * leaves it for League careers (no building bonus), the balance paid at each
  * slot, then sessions until nothing affordable helps.
@@ -264,7 +266,7 @@ function runDrillSetups(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
         const before = shownTotal(career.squad);
         let squad = career.squad.map(p => spendByFocus(trainWeek(p, [], 'balanced', true)));
         const played = matches.get(slot);
-        if (played) squad = applyMatchXp(squad, sheet, played.result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true).map(p => spendByFocus(p));
+        if (played) squad = applyMatchXp(squad, sheet, played.result, [], 'balanced', true).map(p => spendByFocus(p));
         xpPoints += shownTotal(squad) - before;
         const { electrolytes, smarts, snags } = career.clubLoop;
         career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + weekly.electrolytes, smarts: smarts + weekly.smarts, snags: snags + weekly.snags } };
@@ -290,8 +292,8 @@ function drillClubOf(career: { squad: Player[]; clubLoop: Record<ClubCurrency, n
 
 // ── Missions (#1000) ─────────────────────────────────────────────────────────
 
-/** Four reserves outside the matchday 13, one per position group, who stand in for a man away. */
-const RESERVE_POSITIONS = ['winger', 'halfback', 'hooker', 'second-row'] as const satisfies readonly Player['position'][];
+/** Three reserves outside the matchday ten, one per position group, who stand in for a man away. */
+const RESERVE_POSITIONS = ['SG', 'SF', 'C'] as const satisfies readonly Player['position'][];
 
 interface MissionTrip { missionId: MissionId; week: number; playerId: string; standIn: string }
 
@@ -329,10 +331,10 @@ function missionClub(season: number, week: number, elapsedIntervals: number, sch
 }
 
 /**
- * #1000: the same setups and tape as the drills, for a squad of 17 (the matchday 13
+ * #1000: the same setups and tape as the drills, for a squad of 13 (the matchday ten
  * and four reserves), with and without missions. In the mission arm the coach takes
  * every offer the week it turns up, the Bush Bus first, sending the lowest-rated of
- * the best nine (the min-maxer's rule, src/qa/personas/missions.ts); the bus is paid
+ * the best five (the min-maxer's rule, src/qa/personas/missions.ts); the bus is paid
  * before the week's drills. The man away trains no XP, plays no match and can't be
  * drilled; a reserve of his position group stands in his place on the sheet and
  * takes the XP the tape gives that place (moments included). The recruit is not
@@ -343,12 +345,12 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
   const bench = BENCH_POSITIONS.map((position, i) => ({ ...generatePlayerAround(benchRng, 55, { age: 25, position }), name: `QA Bench ${i + 1}` }));
   const rng = makeRng(reserveSeed);
   const reserves = RESERVE_POSITIONS.map((position, i) => ({ ...generatePlayerAround(rng, 55, { age: 25, position }), name: `QA Reserve ${i + 1}` }));
-  const squad17 = [...fixture.homeSquad, ...bench, ...reserves];
+  const squad13 = [...fixture.homeSquad, ...bench, ...reserves];
   const sheet: TeamSheet = { ...fixture.home, bench: bench.map(({ id, name, position }) => ({ id, name, position })) };
   const slots = fixture.schedule.length;
   return drillSetups().flatMap(({ setup, facilities }) => (['without', 'with'] as const).map((arm): MissionRow => {
     const weekly = weeklyProduction(facilities);
-    let career = { squad: squad17, clubLoop: openClubLoop(1) };
+    let career = { squad: squad13, clubLoop: openClubLoop(1) };
     let away: { trip: MissionTrip; weeksToGo: number } | null = null;
     const seasons = fixture.seasons.map((matches, index): MissionSeason => {
       if (index > 0) career = { ...career, squad: career.squad.map(agePlayer) };
@@ -363,7 +365,7 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
           const { own, result } = trip
             ? replayStarter(sheet, played.result, trip.playerId, trip.standIn)
             : { own: sheet, result: played.result };
-          squad = applyMatchXp(squad, own, result, fixture.home.clubId, fixture.away.clubId, [], 'balanced', true).map(p => spendByFocus(p));
+          squad = applyMatchXp(squad, own, result, [], 'balanced', true).map(p => spendByFocus(p));
         }
         out.xpPoints += shownTotal(squad) - before;
         if (away) out.awayWeeks++;
@@ -386,7 +388,7 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
             const club = missionClub(index + 1, slot + 1, elapsed, scheduleSeed, facilities, career);
             const missionId = MISSION_PRIORITY.find(id => club.clubLoop.missions.offers.some(o => o.missionId === id) && !missionOptionBlock(club, id));
             if (missionId) {
-              // The tape's nine starters are the first grade here: a reserve rated into the best nine never plays on it.
+              // The tape's five starters are the first grade here: a reserve rated into the best five never plays on it.
               const starters = new Set(sheet.roster!.map(p => p.id));
               const player = chooseMissionPlayer('cheapest', career.squad.filter(p => starters.has(p.id)), makeRng(0))!;
               const group = POSITION_GROUPS[player.position];
@@ -407,7 +409,7 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
           out.drillPoints += session.players.reduce((sum, p) => sum + p.gain, 0);
           out.sessions++;
         }
-        for (const p of career.squad) checkCeilings(p, squad17.find(q => q.id === p.id)!);
+        for (const p of career.squad) checkCeilings(p, squad13.find(q => q.id === p.id)!);
       }
       return out;
     });
@@ -450,7 +452,7 @@ function runMoonBootSetup(player: Player) {
 export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): ProgressionReport {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Seed must be a 32-bit unsigned integer');
   const rng = makeRng(seed);
-  const base = { ...generatePlayerAround(rng, 55, { age: 25, position: 'prop' }), traits: [], name: FOCAL_NAME };
+  const base = { ...generatePlayerAround(rng, 55, { age: 25, position: 'C' }), traits: [], name: FOCAL_NAME };
   const ids = Array.from({ length: HEADROOM_SAMPLE }, (_, i) => `qa-progression-${rng.int(0, 0xffffffff)}-${i}`);
   const fixture = commonWorkload(rng.int(0, 0xffffffff), base);
   // Drawn after every #541 draw, so the matrix above is unchanged.
@@ -479,8 +481,7 @@ export function runProgressionReport(seed = DEFAULT_PROGRESSION_REPORT_SEED): Pr
           const played = matches.get(slot);
           if (played) {
             const { own, result } = replayStarter(fixture.home, played.result, base.id, player.id);
-            player = spendByFocus(applyMatchXp([player], own, result,
-              own.clubId, fixture.away.clubId, facilities, 'balanced', true)[0]!);
+            player = spendByFocus(applyMatchXp([player], own, result, facilities, 'balanced', true)[0]!);
             checkCeilings(player, initial);
           }
           if (weeksToFirstLevel === null && (player.level ?? 1) > 1) weeksToFirstLevel = weeks;
@@ -533,7 +534,7 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     '',
     '## Drill setups (#964)',
     '',
-    'The matchday 13 of the same side (the nine starters and four interchange players on bench XP), all 25 at the start, over the same three seasons. XP has no building bonus (as #965 leaves League careers). Each slot pays its currency, then the coach runs sessions until no affordable drill adds anything, each time picking the drill whose three best-placed players gain most.',
+    'The matchday ten of the same side (the five starters and five bench players on bench XP), all 25 at the start, over the same three seasons. XP has no building bonus (as #965 leaves League careers). Each slot pays its currency, then the coach runs sessions until no affordable drill adds anything, each time picking the drill whose three best-placed players gain most.',
     'Stat points are summed over each player\'s four shown stats. Full rate is sessions × three players × 0.50, the gain for 25-year-olds with eight or more points of room.',
     '',
     '| Drill setup | Weekly Protein / Electrolytes | Season | Sessions | Drill points (full rate) | XP points | Total |',
@@ -551,7 +552,7 @@ export function progressionReportMarkdown(report: ProgressionReport): string {
     '',
     '## Missions (#1000)',
     '',
-    'The same drill setups and tape for a squad of 17: the matchday 13 and four reserves, one per position group, all 25 at the start. Without missions, and with the game\'s own offers (its dice, gaps and windows; the tape has no injuries, so the Bush Bus turns up only at random, and only with the Scout Office in the level 1 and level 3 setups). With missions the coach takes each offer the week it turns up, the Bush Bus first, and sends the lowest-rated of the nine starters; the bus fare is paid before the week\'s drills.',
+    'The same drill setups and tape for a squad of 13: the matchday ten and three reserves, one per position group, all 25 at the start. Without missions, and with the game\'s own offers (its dice, gaps and windows; the tape has no injuries, so the Bush Bus turns up only at random, and only with the Scout Office in the level 1 and level 3 setups). With missions the coach takes each offer the week it turns up, the Bush Bus first, and sends the lowest-rated of the five starters; the bus fare is paid before the week\'s drills.',
     'The man away trains no XP, plays no match and can\'t be drilled. A reserve of his position group stands in his place on the sheet and takes the XP the tape gives that place. The recruit is not signed. Growth is shown-stat points for all 17.',
     '',
     '| Drill setup | Season | Missions | Roundabout / Bush Bus | Weeks away | Electrolytes on the bus | Sessions | Drill points | XP points | Total | Change with missions |',

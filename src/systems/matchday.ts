@@ -246,7 +246,7 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     setState({ league: { ...lg, clubs: injureRivalPlayers(lg.clubs, rivalHurt) } });
   }
   if (structural) {
-    recordMatchAward(sim, home, away);
+    recordMatchAward(sim);
     if (presentation) bus.emit('match:committed', { fixture, result: sim });
   }
 
@@ -340,7 +340,7 @@ export function registerPlayerMatchSystem(): void {
     const sameFixture = prior && belongsToFixture(prior,state,fixture) ? prior : null;
     // Older replay records can lack IDs or a captain. A regular League match
     // must be able to settle the very sheet it plays, even with offers off.
-    const freshMatch = miniMissionKickoff(matchState, fixture, player, picked, awayPlayers);
+    const freshMatch = miniMissionKickoff(matchState, fixture, player, awayPlayers);
     const run = matchState.miniMissions.active;
     const coverId = run?.curfew && run.won === 1 && freshMatch?.sheet.bench.includes(run.terms.people[0]!.id)
       ? freshMatch.sheet.starters[run.curfew.slot] : undefined;

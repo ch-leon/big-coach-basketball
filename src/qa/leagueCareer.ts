@@ -21,6 +21,7 @@ import { getCurrentFixture } from '../systems/fixtures';
 import { closingEventOpportunities } from '../systems/eventOpportunities';
 import { renewEarly } from '../systems/contracts';
 import { publishedCap, salaryDemand } from '../systems/cap';
+import type { TeamBox } from '../sim/events';
 import { advanceWeekAsTapped, checkState, registerAllSystems, tallyNet } from './soak';
 
 export interface LeagueQASample {
@@ -64,6 +65,11 @@ export async function generateLeagueCareerUIFixtures(options: Omit<LeagueQAOptio
   });
 }
 
+const NO_STATS: TeamBox = {
+  shotsMade: 0, shotsTaken: 0, threesMade: 0, threesTaken: 0, freeMade: 0, freeTaken: 0, rebounds: 0, offensiveRebounds: 0,
+  assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0,
+};
+
 export function controlledSportingInterval(win: boolean): void {
   const kickoff: { match?: Events['match:started'] } = {};
   const off = bus.on('match:started', match => { kickoff.match = match; });
@@ -72,9 +78,8 @@ export function controlledSportingInterval(win: boolean): void {
   if (!match) return;
   const homeWins = (match.fixture.homeId === getState().clubId) === win;
   bus.emit('match:finished', { fixture: match.fixture, result: {
-    homeScore: homeWins ? 24 : 0, awayScore: homeWins ? 0 : 24,
-    events: [], injuries: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-    weather: 'clear', momentumTimeline: [],
+    homeScore: homeWins ? 24 : 0, awayScore: homeWins ? 0 : 24, periods: { home: [homeWins ? 24 : 0], away: [homeWins ? 0 : 24] },
+    events: [], players: [], injuries: [], stats: { home: NO_STATS, away: NO_STATS },
   } });
 }
 

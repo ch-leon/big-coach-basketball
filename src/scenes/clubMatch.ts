@@ -6,7 +6,6 @@ import Phaser from 'phaser';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, type Fixture } from '../core/state';
 import type { TeamSheet } from '../sim/events';
-import { hexCss } from '../art/pixel';
 import { luminance } from '../art/match/kit';
 import { resolveKits } from '../art/match/kitClash';
 import { appearanceFor } from '../art/prototype/player';
@@ -71,7 +70,6 @@ export class ClubMatchScene extends HoopsScene {
   private reported = false;
   private skipping = false;
   private parts: { place(l: HoopsLayout): void; destroy(): void }[] = [];
-  private at: HoopsLayout | null = null;
   private board!: Scoreboard;
   private strip!: BannerStrip;
   private words!: Commentary;
@@ -94,12 +92,11 @@ export class ClubMatchScene extends HoopsScene {
     this.skipping = false;
     this.panel = this.scout = null;
     this.parts = [];
-    this.at = null;
     this.sides = hoopsSides(home, away, live.difficultyEdge);
     this.runner = new Runner<HoopsSnapshot>(clubFactory(this.sides, this.plans), live.seed);
     const kits = resolveKits(home, away);
     dressSides({ home: kits.home, away: kits.away });
-    const css = (jersey: number): { jersey: string; ink: string } => ({ jersey: hexCss(jersey), ink: luminance(jersey) > 150 ? '#191629' : '#fff' });
+    const css = (jersey: number): { jersey: string; ink: string } => ({ jersey: `#${jersey.toString(16).padStart(6, '0')}`, ink: luminance(jersey) > 150 ? '#191629' : '#fff' });
     const colours = { home: css(kits.home.jersey), away: css(kits.away.jersey) };
     colourBoards(colours);
     setMatchColours({ homeId: home.clubId, awayId: away.clubId, home: colours.home.jersey, away: colours.away.jersey });
@@ -155,15 +152,14 @@ export class ClubMatchScene extends HoopsScene {
   }
 
   private place(l: HoopsLayout): void {
-    this.at = l;
     for (const p of this.parts) p.place(l);
     this.strip.place(aboveTicker(l));
   }
 
   private tactics(): TeamTactics {
     const { planSide } = this.match.live;
-    const last = this.plans.filter((p) => p.side === planSide).at(-1);
-    return last?.tactics ?? this.match[planSide].tactics ?? DEFAULT_TACTICS;
+    const mine = this.plans.filter((p) => p.side === planSide);
+    return mine[mine.length - 1]?.tactics ?? this.match[planSide].tactics ?? DEFAULT_TACTICS;
   }
 
   /** After every tick, watched or skipped. */

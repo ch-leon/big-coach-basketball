@@ -749,9 +749,7 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
   });
   const reportFinished = ({ fixture, result }: { fixture: Fixture; result: MatchResult }, structural: boolean): void => {
     const sheets = kickOff && sameFixtureIdentity(kickOff.fixture, fixture) ? kickOff : null;
-    const home = sheets?.home ?? fixture.homeId;
-    const away = sheets?.away ?? fixture.awayId;
-    const p = structural ? playerOfTheMatch(result) : recordMatchAward(result, home, away);
+    const p = structural ? playerOfTheMatch(result) : recordMatchAward(result);
     const reasons = sheets ? lossReasons(result, fixture, sheets, getState()) : [];
     // Committed fixtures are no longer returned by the scheduled-match query.
     const state = getState();

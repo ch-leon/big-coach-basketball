@@ -1,3 +1,4 @@
+import { emptyTally } from '../../systems/matchEventStats';
 import { careerActionClock } from '../../core/season';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
@@ -11,7 +12,7 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 // the number he wears, overall and fitness, the contract. Middle: the stat bars
 // with this week's training gain, every trait with its tip, morale and why,
 // injury risk, this season's and the career tallies. Right: his roles in the
-// side (goal-kicker, captain) and, pinned at the foot, the actions that apply
+// side (captain) and, pinned at the foot, the actions that apply
 // where the player is (sign a free agent; renew, sell or release one of yours)
 // through the same system functions the Recruit, Squad and Contracts screens
 // call. The view-model (playerPageModel) is pure and unit-tested; the DOM
@@ -55,7 +56,7 @@ import { promiseWords, startsPromise } from '../../systems/miniMissions/promises
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { firstUseText } from '../../systems/miniMissions/evidence';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
-import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningCentre, statsAt } from '../../systems/lineup';
+import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, learningCentre, statsAt } from '../../systems/lineup';
 import { sideCaptain } from '../../match/club/sheets';
 import { potentialText } from '../../systems/potential';
 import { renamePlayer } from '../../systems/rename';
@@ -118,7 +119,7 @@ export interface PlayerPageModel {
   /** The number he wears this week (squad only, {@link squadNumbers}), or null. */
   number: number | null;
   /** His jobs in the nine (squad only, N11): null for anyone else. */
-  roles: { starter: boolean; kicker: boolean; captain: boolean } | null;
+  roles: { starter: boolean; captain: boolean } | null;
   injured: boolean;
   /** "low", "moderate" or "high". */
   injuryRisk: string;
@@ -277,20 +278,17 @@ export function squadNumbers(state: GameState): Map<string, number> {
   return out;
 }
 
-/**
- * Who kicks the goals and who captains the side that runs out (N11): the
- * coach's picks when they are in the nine, else the defaults — as the Lineup
- * screen and the match work it out. Pure.
- */
-export function sideRoles(state: GameState): { starters: Set<string>; kicker?: string; captain?: string } {
+/** Who starts, and who captains the side that runs out (N11): the coach's pick when he is in the five, else the default, as the Lineup screen and the match work it out. Pure. */
+export function sideRoles(state: GameState): { starters: Set<string>; captain?: string } {
   const side = resolveLineup(state.lineup, state.squad, lineupAbsences(state));
-  const nine = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningCentre(state)) }] : []));
-  return { starters: new Set(nine.map((p) => p.id)), ...sideCaptain(nine, state.lineup) };
+  const five = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningCentre(state)) }] : []));
+  const captain = sideCaptain(five, state.lineup.captain);
+  return { starters: new Set(five.map((p) => p.id)), ...(captain ? { captain } : {}) };
 }
 
 /** One man's jobs from {@link sideRoles}. */
-function rolesOf(r: ReturnType<typeof sideRoles>, id: string): { starter: boolean; kicker: boolean; captain: boolean } {
-  return { starter: r.starters.has(id), kicker: r.kicker === id, captain: r.captain === id };
+function rolesOf(r: ReturnType<typeof sideRoles>, id: string): { starter: boolean; captain: boolean } {
+  return { starter: r.starters.has(id), captain: r.captain === id };
 }
 
 /** Everything the page shows, from the player, where he is and the game state. */
@@ -298,7 +296,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
   const clock = careerActionClock(state);
   p = contractActionView(state, p);
   const squad = ctx.kind === 'squad';
-  const headline = headlineTrait(p.position, p.traits);
+  const headline = headlineTrait(p.traits);
   const queuedDeal = p.deal?.renewal;
   const annual = clock.structural ? activeSalary(p, clock.season) : p.deal?.salary ?? salaryDemand(p);
   const contract = ctx.kind === 'freeAgent'
@@ -333,7 +331,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       .filter(({ trait: t }) => t.id in TRAITS)
       .map(({ trait: t, lentBy }) => ({
         label: `${TRAITS[t.id].name} ${ROMAN[t.level]}`, tip: `${t.id === headline?.id ? 'Headline trait. ' : ''}${traitTip(t.id)}${lentBy ? ` Lent by ${gearDef(lentBy).name}.` : ''}`, bad: TRAITS[t.id].bad ?? false,
-        name: TRAITS[t.id].name, level: t.level, blurb: TRAITS[t.id].blurb, seen: TRAITS[t.id].seen, headline: t.id === headline?.id,
+        name: TRAITS[t.id].name, level: t.level, blurb: TRAITS[t.id].blurb, headline: t.id === headline?.id,
         ...(lentBy ? { lentBy } : {}),
       })),
     stars: playerStars(p),
@@ -351,18 +349,17 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       ? `Joined in season ${p.joinedSeason} · ${ordinal(seasonsAtClub)} season at the club`
       : null,
     season: squad && p.seasonStats && p.seasonStats.season === state.season
-      ? { games: p.seasonStats.games, tries: p.seasonStats.tries, tackles: p.seasonStats.tackles, lineBreaks: p.seasonStats.lineBreaks }
-      : squad ? { games: 0, tries: 0, tackles: 0, lineBreaks: 0 } : null,
+      ? p.seasonStats : squad ? emptyTally() : null,
     career: p.career ?? null,
     potential: potentialText(p),
     actions: playerActions(p, ctx, state),
   };
 }
 
-/** "12 games · 5 tries · 140 tackles · 3 line breaks". */
+/** "12 games · 140 points · 61 rebounds · 33 assists". */
 export function fmtTally(t: StatTally): string {
   const n = (v: number, one: string, many: string): string => `${v} ${v === 1 ? one : many}`;
-  return [n(t.games, 'game', 'games'), n(t.tries, 'try', 'tries'), n(t.tackles, 'tackle', 'tackles'), n(t.lineBreaks, 'line break', 'line breaks')].join(' · ');
+  return [n(t.games, 'game', 'games'), n(t.points, 'point', 'points'), n(t.rebounds, 'rebound', 'rebounds'), n(t.assists, 'assist', 'assists')].join(' · ');
 }
 
 // ── DOM ─────────────────────────────────────────────────────────────────────
@@ -800,8 +797,8 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
 
     const learned = p.learnedCentre;
     const role = learned ? [line('Learned position',
-      `Prop ${effectiveRating(p,'prop')} · 100% fit · Taught by ${learned.teacher.name} · S${learned.season} Week ${learned.week}`,
-      {'data-learned-prop':p.id})] : [];
+      `Centre ${effectiveRating(p,'C')} · 100% fit · Taught by ${learned.teacher.name} · S${learned.season} Week ${learned.week}`,
+      {'data-learned-centre':p.id})] : [];
     if (tab === 'stats') {
       // His four stats (shownStats), the training focus in the accent, the ceiling the faint bar.
       const tiles = el('div', { class: 'nrl-player-stats' }, ...m.stats.map((st) => {
@@ -882,7 +879,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       ensureCardPartStyles();
       for (const e of exchanges) {
         const {from,to} = curfewLabels(e);
-        panel.append(el('span',{text:`Earn the jumper back · ${from} → ${to}`,attrs:{'data-curfew-credit':e.runKey}}));
+        panel.append(el('span',{text:`Earn the singlet back · ${from} → ${to}`,attrs:{'data-curfew-credit':e.runKey}}));
       }
       for (const lesson of lessons) panel.append(el('span',{
         text:`${TRAITS[lesson.skill].name} I · Taught by ${lesson.teacher.name}`,attrs:{'data-taught-by':lesson.teacher.id},
@@ -909,10 +906,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       const jobs = el('div', { class: 'nrl-player-jobs' });
       if (m.roles) {
         const roles = m.roles;
-        // The goal-kicker and captain switches: picking the man already chosen goes back to the default.
-        const role = (job: string, on: boolean, attr: 'kicker' | 'captain', pick: () => void): HTMLButtonElement => {
+        // The captain switch: picking the man already chosen goes back to the default.
+        const role = (job: string, on: boolean, attr: 'captain', pick: () => void): HTMLButtonElement => {
           const b = button('', pick, { class: 'nrl-player-role' });
-          b.append(el('span', {}, ...(attr === 'captain' ? [skillIcon('captain')] : []), job), el('span', { class: 'nrl-player-role-knob', attrs: { 'aria-hidden': 'true' } }),
+          b.append(el('span', {}, skillIcon('captain'), job), el('span', { class: 'nrl-player-role-knob', attrs: { 'aria-hidden': 'true' } }),
             el('span', { class: 'nrl-player-role-state', text: on ? 'On' : 'Off' }));
           b.setAttribute('aria-pressed', String(on));
           b.setAttribute('data-player-role', attr);
@@ -921,15 +918,11 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
           return b;
         };
         jobs.append(el('h3', { text: 'In the side' }),
-          role('Goal-kicker', roles.kicker, 'kicker', () => {
-            const live = getState();
-            commitLineup(setKicker(live.lineup, p.id, lineupAbsences(live)));
-          }),
           role('Captain', roles.captain, 'captain', () => {
             const live = getState();
             commitLineup(setCaptain(live.lineup, p.id, lineupAbsences(live)));
           }));
-        if (!roles.starter) notes.push({ text: 'Roles: starters only — pick him in the nine', attn: true });
+        if (!roles.starter) notes.push({ text: 'Roles: starters only — pick him in the five', attn: true });
       }
       for (const a of m.actions) {
         if (a.id === 'sell' && !a.enabled) continue; // no buyer: Sell stays out of sight
@@ -971,14 +964,14 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       panel.append(
         ...role,
         ...(learned ? [line('At completion',
-          `Prop ${effectiveRating(learned.before,'prop')} → ${centreUpgrade(learned.before).rating} · ${centreGainText(learned.before)}`,
-          {'data-player-prop-gain':''})] : []),
+          `Centre ${effectiveRating(learned.before,'C')} → ${centreUpgrade(learned.before).rating} · ${centreGainText(learned.before)}`,
+          {'data-player-centre-gain':''})] : []),
         ...(first ? [el('div',{class:'nrl-player-line',text:first,attrs:{'data-player-old-club':''}})] : []),
         ...(block ? [line('Two weeks on the stairs',`S${block.season} · Week ${block.week} · ${conditioningStamina(block).text}`,
           {'data-conditioning-history':block.runKey}),line('Training',conditioningTrainingText(block),{'data-conditioning-training':''})] : []),
         ...exchanges.map(e => {
           const {from,to} = curfewLabels(e);
-          return line('Earn the jumper back',`S${e.season} · Week ${e.week} · ${from} → ${to}`
+          return line('Earn the singlet back',`S${e.season} · Week ${e.week} · ${from} → ${to}`
             + (e.firstUse ? ` · ${firstUseText(e.firstUse)}` : ''),{'data-curfew-history':e.runKey});
         }),
         ...lessons.map(l => line(`${TRAITS[l.skill].name} I`,

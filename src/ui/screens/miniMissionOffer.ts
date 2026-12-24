@@ -1,5 +1,6 @@
 // An invitation stays in the Decisions dialog. Back restores the original
 // options, including an advance that was waiting on the ordinary replies.
+import { positionWord } from '../../data/player';
 import { bus } from '../../core/events';
 import { getState, type GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionPerson, type MiniMissionTerms } from '../../data/miniMissions';

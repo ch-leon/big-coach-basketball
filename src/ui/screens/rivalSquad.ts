@@ -1,9 +1,8 @@
-import { matchupRead, counterRead, fitRead } from '../matchupRead';
-import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, resolveLineup, validTactics } from '../../systems/lineup';
+import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, resolveLineup } from '../../systems/lineup';
 // src/ui/screens/rivalSquad.ts — read-only view of a rival club's squad, opened
 // from the Ladder (GitHub #74). A sheet over the League (Broadcast Quiet, like
 // the Squad pitch, SuperCOOKED 30): the club and how it plays in the header row, then the
-// side it would field on the pitch in the club's kit (the starting nine in four lanes, the
+// side it would field on the court in the club's kit (the starting five in three lanes, the
 // bench and the reserves beside them) or, under List, the whole squad as a table. A card or
 // a row opens the read-only player page; there is no swap and no auto pick. Edit club (#398) swaps the table
 // for the club's name and its two kit colours. The rows and the colour options
@@ -12,23 +11,21 @@ import type { RivalClub } from '../../core/state';
 import { overallRating, playerStars, ratingText } from '../../data/player';
 import { playerTraitTier, traitLabel, traitTierLabel, type TraitInstance } from '../../data/traits';
 import { button, el, ensureStyles, hintScroll, openModal, segmented } from '../dom';
-import { kickoffRoster, playerRivalContext, rivalSheet, rivalStyle } from '../../systems/rivalRound';
-import { hasStaff } from '../../systems/staff';
+import { rivalStyle } from '../../systems/rivalRound';
+import { scoutRead } from '../scoutRead';
 import { getState, setState } from '../../core/state';
 import { save } from '../../core/save';
 import { colorsContrast } from '../../config';
 import { renameClub } from '../../systems/rename';
 import { nameField } from '../rename';
 import { KIT_COLORS } from './kit';
-import { tacticsLabel } from '../../match/club/plans';
-import { whenBehindLine } from '../tacticsBlurbs';
 import { fitnessPct, openPlayerPage, positionLabel } from './player';
 import { LANES } from '../lanes';
 import { ensureLineupStyles, shortName } from './lineup';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
-import { BENCH } from '../../match/club/plans';
+import { BENCH, tacticsLabel } from '../../match/club/plans';
 import type { Player } from '../../core/state';
 import { ensurePlayerTableStyles, posShort, traitBadge } from '../playerTable';
 
@@ -328,14 +325,9 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
   const render = (): void => {
     const club = live();
     const rows = rivalSquadRows(club);
-    const state = getState();
-    // With nobody fit there is no side to show (a club can have no fit players now): an empty read, not a throw.
-    // Same projected side as Next Match, so both scouting views read the same rival plan.
-    const ours = kickoffRoster(state);
-    const context = playerRivalContext(state, ours);
-    const style = rivalStyle(club, context);
-    const theirs = rivalSheet(club, context).roster ?? [];
-    const behind = hasStaff(getState(), 'analyst') ? whenBehindLine(style) : null;
+    const style = rivalStyle(club);
+    // What the Analyst has on them, against the side we would send out today.
+    const scout = scoutRead(getState(), club);
     const line = (text: string, attrs: Record<string, string>): HTMLElement => el('p', { text, attrs: { ...attrs, title: text } });
     // Their kit beside the name (the editor shows the draft's).
     const shown = draft ? draft.colors : club.colors;
@@ -343,7 +335,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
     chip.style.background = `linear-gradient(90deg, ${shown[0]} 60%, ${shown[1]} 60%)`;
     const title = el('h2', { class: 'nrl-name-wrap' }, chip, club.name);
     const views = segmented<RivalView>([
-      { id: 'pitch', label: 'Pitch ⊞', title: 'The side they would field' },
+      { id: 'pitch', label: 'Court ⊞', title: 'The side they would field' },
       { id: 'list', label: 'List ☰', title: 'Their whole squad' },
     ], rivalView, (id) => { rivalView = id; render(); }, { class: 'nrl-rival-view', label: 'Squad view' });
     for (const [id, b] of views.buttons) {
@@ -367,9 +359,8 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         el('div', { class: 'nrl-rival-lines' },
           draft
             ? line('Rename the club and pick its kit. Results already played keep the old name.', {})
-            : line(`Usual: ${tacticsLabel(style).replace(' / ', '/')} ${fitRead(theirs, style.attack).stars}/${fitRead(theirs, style.defence).stars}`, { 'data-style': `${style.attack}/${style.defence}`, 'data-usual-fit': '' }),
-          ...(!draft ? [line(matchupRead(ours, theirs, validTactics(state.lineup.tactics), style), { 'data-matchup': '' }), line(counterRead(ours, style.defence), { 'data-counters': '' })] : []),
-          ...(!draft && behind ? [line(`When behind: ${behind}`, { 'data-when-behind': '' })] : []),
+            : line(`They play ${tacticsLabel(style)}`, { 'data-style': `${style.offence}/${style.defence}` }),
+          ...(draft ? [] : scout.map((l) => line(`${l.label}: ${l.fact}. ${l.so}.`, { 'data-scout': '' }))),
         ),
         ...(draft ? [] : [views.el, edit]),
       ),

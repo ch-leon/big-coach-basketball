@@ -3,7 +3,7 @@
 import type { GameState } from '../../core/state';
 import { MINI_MISSIONS, miniMissionFixtureKey, type MiniMissionPerson, type MiniMissionProof, type MiniMissionResult, type MiniMissionRun,
   type MiniMissionTerms } from '../../data/miniMissions';
-import { POSITION_GROUPS } from '../../data/player';
+import { POSITION_GROUPS, positionWord } from '../../data/player';
 import { TRAITS } from '../../data/traits';
 import { effectiveRating, LINEUP_SLOTS, playerFit, spotOf, type Spot } from '../lineup';
 import { regularMiniMissionGames } from './facts';

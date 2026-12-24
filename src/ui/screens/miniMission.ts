@@ -1,7 +1,7 @@
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState } from '../../core/state';
 import { activePack } from '../../content';
-import { playerStars, positionLabel, shownStats } from '../../data/player';
+import { playerStars, positionLabel, shownStats, positionWord } from '../../data/player';
 import { effectiveRating, LINEUP_SLOTS } from '../../systems/lineup';
 import { miniMissionMember } from '../../systems/miniMissions/participants';
 import { conditioningPrice, conditioningStamina, conditioningTrainingText } from '../../systems/miniMissions/conditioning';

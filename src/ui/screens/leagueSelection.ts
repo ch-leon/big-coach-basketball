@@ -409,7 +409,7 @@ function formatPanel(preview: LeagueEntryPreview): HTMLElement {
   const { definition, fieldIds, slots, trialSlots } = preview;
   const { format, lineup, matchRules } = definition;
   return panel('Season format', 'format', el('ul', { class: 'nrl-league-rows' },
-    line(lineup.onField === 9 ? 'Nines' : 'Match format', `${lineup.onField} a side · ${matchRules.halfMinutes}-minute halves`),
+    line('Match format', `${lineup.onField} a side · ${matchRules.quarters} quarters of ${matchRules.quarterSeconds / 60} minutes`),
     line('Field', `${fieldIds.length} clubs`),
     line('Calendar', weekRanges(slots.map(slot => slot.id))),
     preview.championsSeries ? line('Champions Series', 'Weeks 1, 3 and 4 if needed') : line('Trials', weekRanges(trialSlots)),

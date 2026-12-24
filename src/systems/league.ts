@@ -4,7 +4,7 @@
 // wiring and the notification. Rival strength itself now follows each rival's
 // squad (systems/rivals.ts, #74) instead of a random walk.
 
-import type { Fixture, GameState, Player, Position, RivalClub, WeatherKind } from '../core/state';
+import type { Fixture, GameState, Player, Position, RivalClub } from '../core/state';
 import { overallRating } from '../data/player';
 import { REP_MAX, REP_MIN } from '../data/reputation';
 import { ON_FIELD, SEASON_ROUNDS } from '../config';

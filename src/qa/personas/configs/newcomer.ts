@@ -6,6 +6,6 @@ export default {
   facilities: { policy: 'none', builds: [], reserve: 0 },
   recruits: { policy: 'minimum', floor: 13, reserve: 0, wageWeeks: 0, renewStars: false },
   staff: { roles: [], fromWeek: 1, reserve: 0 },
-  tactics: 'defaults', attackCoach: 'none', setPlays: 'none',
-  points: { policy: 'partial', hold: 0 }, calling: 'none', releases: 'none',
+  tactics: 'defaults',
+  points: { policy: 'partial', hold: 0 }, releases: 'none',
 } satisfies PersonaConfig;

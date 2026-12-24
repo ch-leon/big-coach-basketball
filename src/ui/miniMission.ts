@@ -1,4 +1,5 @@
 // Shared access points. Load portraits, offer review and actions only on demand.
+import { positionWord } from '../data/player';
 import { xpText } from '../systems/training';
 import { bus } from '../core/events';
 import { getActiveSlot, pendingLeagueSaveProblem } from '../core/save';

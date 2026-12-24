@@ -5,7 +5,7 @@ import { chibiLook } from '../labs/art/chibi/identity';
 import { paintHooper, type Strip } from '../match/hoops/view/art/hooper/body';
 import { clubLook } from '../match/hoops/view/art/hooper/cast';
 import type { HooperPicture } from '../match/hoops/view/art/hooper/picture';
-import type { Position } from '../data/player';
+import type { Position } from '../core/state';
 import { setHonoursCaptainRenderer } from '../ui/honoursArt';
 import { setKitPreviewArt } from './kitPreview';
 import type { Kit } from './match/kit';
@@ -35,7 +35,7 @@ export function installClubHoopers(): void {
   setKitPreviewArt((look, kit, number, facing) => encodeCanvas(paintClubPlayer(look, kit, number, { view: facing })));
   setTitlePlayerArt((p, kit, stance) => {
     const look = chibiLook(p);
-    return paintClubPlayer(look, kit, look.number, STANCE[stance], p.position);
+    return paintClubPlayer(look, kit, look.number ?? 7, STANCE[stance], p.position);
   });
   setHonoursCaptainRenderer((look, kit, up) => paintClubPlayer(look, kit, 7, up ? { anim: 'celebrate', frame: 2 } : { anim: 'idle' }));
 }

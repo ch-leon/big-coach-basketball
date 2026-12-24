@@ -289,10 +289,9 @@ const RECRUIT_VIEWS: readonly { id: RecruitView; label: string; title: string }[
 let unsub: (() => void) | null = null;
 
 type RecruitGroup = 'all' | PositionGroup;
-/** The position filter (SuperCOOKED 34): the squad list's groups, with the outside backs as "Backs". */
+/** The position filter (SuperCOOKED 34): the squad list's groups. */
 const RECRUIT_GROUPS: readonly { id: RecruitGroup; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'halves', label: 'Halves' }, { id: 'hooker', label: 'Hooker' },
-  { id: 'forwards', label: 'Forwards' }, { id: 'outside-backs', label: 'Backs' },
+  { id: 'all', label: 'All' }, { id: 'guards', label: 'Guards' }, { id: 'forwards', label: 'Forwards' }, { id: 'centres', label: 'Centres' },
 ];
 /** Cards unless the coach picked List on this device (§7). */
 const recruitLayoutPref = layoutPref<CardsList>(RECRUIT_VIEW_KEY, ['cards', 'list'], 'cards');
@@ -814,7 +813,7 @@ export function openRecruitScreen(): void {
       const portrait = portraitDataUrl(agent, TRAINING_KIT);
       if (layout === 'cards') {
         const price: CardPrice = { kind: 'cash', amount: fee, ...(discount ? { was: usualFee } : {}) };
-        const headline = headlineTrait(agent.position, agent.traits);
+        const headline = headlineTrait(agent.traits);
         const showDeal = (): void => {
           if (selectedId === agent.id && selectedCard === card) { deselect(); return; }
           selectedCard?.removeAttribute('data-selected');

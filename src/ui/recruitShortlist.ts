@@ -99,8 +99,8 @@ export function recruitFit(state: GameState, p: Player, ctx: FitContext = recrui
   // Signing changes the saved lineup. Today's temporary replacement can be
   // in a different slot, so name the player at the projected slot only.
   const placement = at.gain > 0 ? placeSigning(state.lineup, [...ctx.squad, p], p, ctx.away) : undefined;
-  if (placement?.where === 'nine' && placement.slot !== undefined) at = atSlot(placement.slot);
-  if (at.gain > 0 && placement?.where === 'nine') {
+  if (placement?.where === 'five' && placement.slot !== undefined) at = atSlot(placement.slot);
+  if (at.gain > 0 && placement?.where === 'five') {
     const text = at.over ? `Starts: +${at.gain} on ${surname(at.over)} at ${POSITION_SHORT[at.slot]}` : `Starts: fills ${POSITION_SHORT[at.slot]}`;
     return { kind: 'starts', text, ...at, rankingGain };
   }

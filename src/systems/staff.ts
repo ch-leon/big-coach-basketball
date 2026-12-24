@@ -23,7 +23,7 @@ export const STAFF: Record<StaffRole, StaffDef> = {
   },
   analyst: {
     title: 'Analyst', wage: 600,
-    blurb: 'On the next-match card and the rival’s squad page, says what they switch to when they are behind.',
+    blurb: 'On the next-match card and the rival’s squad page, reads the matchup: who to watch, who shoots, and which side is bigger or quicker.',
   },
   welfare: {
     title: 'Welfare Manager', wage: 700,

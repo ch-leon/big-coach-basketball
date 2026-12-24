@@ -156,7 +156,6 @@ export interface PlayerCardIn {
   /** Fitness: its tone and its word for the dot's spoken label ("Fit 88%", "Injured, out 3 weeks"). */
   fitness: { tone: Tone; word: string };
   captain?: boolean;
-  kicker?: boolean;
   /**
    * His traits' tier (playerTraitTier; specials.md, Tiers): the card design's Common, Rare or Gold
    * frame round the card. Omitted: no frame. Not Card Week's tier from the rating (cardFace's).
@@ -170,7 +169,7 @@ export function playerCard(p: PlayerCardIn): HTMLButtonElement {
   ensurePartsStyles();
   const face = el('span', { class: 'nrl-pcard-face' });
   if (p.portrait) face.append(el('img', { attrs: { src: p.portrait, alt: '', width: '34', height: '38' } }));
-  const tags = [...(p.captain ? ['C'] : []), ...(p.kicker ? ['K'] : [])];
+  const tags = [...(p.captain ? ['C'] : [])];
   const card = el('button', { class: 'nrl-pcard', attrs: { type: 'button', ...(p.tier ? { 'data-tier': p.tier } : {}) } },
     face,
     ...(tags.length ? [el('span', { class: 'nrl-pcard-tag', attrs: { 'aria-hidden': 'true' } },
@@ -179,7 +178,7 @@ export function playerCard(p: PlayerCardIn): HTMLButtonElement {
       el('span', { class: 'nrl-pcard-name nrl-name-wrap', text: p.name }),
       el('span', { class: 'nrl-pcard-foot' }, starsEl(p.stars, { size: 11 }), el('span', { class: 'nrl-pcard-pos', text: p.position }))),
     el('span', { class: 'nrl-pcard-fit', attrs: { 'data-tone': p.fitness.tone, 'aria-hidden': 'true' } }));
-  const roles = [...(p.captain ? ['captain'] : []), ...(p.kicker ? ['goal-kicker'] : [])];
+  const roles = [...(p.captain ? ['captain'] : [])];
   card.setAttribute('aria-label', [p.name, p.position, starsLabel(p.stars),
     ...(p.tier ? [`${TIER_NAMES[p.tier]} traits`] : []), p.fitness.word, ...roles].join(', '));
   if (p.onClick) card.addEventListener('click', p.onClick);

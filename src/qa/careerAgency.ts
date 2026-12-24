@@ -29,7 +29,7 @@ export function careerAgencyReport(runs: readonly SoakResult[]): AgencyReport {
     if (!SEEDS.includes(r.seed) || !['idle', 'managed'].includes(r.mode)) problems.push(`unexpected case ${key}`);
     if (byCase.has(key)) problems.push(`duplicate case ${key}`);
     byCase.set(key, r);
-    if ((r.pack ?? 'au') !== 'au' || (r.difficulty ?? 'normal') !== 'normal' || r.liveRivals || r.fromVersion !== undefined || r.fromSave || r.persona) {
+    if ((r.pack ?? 'au') !== 'au' || (r.difficulty ?? 'normal') !== 'normal' || r.liveRivals || r.fromSave || r.persona) {
       problems.push(`mismatched career inputs ${key}`);
     }
     if (r.seasons.length !== 2 || r.seasons[0]?.season !== 1 || r.seasons[1]?.season !== 2) problems.push(`incomplete two-season career ${key}`);
@@ -39,7 +39,7 @@ export function careerAgencyReport(runs: readonly SoakResult[]): AgencyReport {
   for (const seed of SEEDS) {
     const idle = byCase.get(`${seed}/idle`), managed = byCase.get(`${seed}/managed`);
     for (const mode of ['idle', 'managed']) if (!byCase.has(`${seed}/${mode}`)) problems.push(`missing case ${seed}/${mode}`);
-    if (idle && managed && (idle.start.bestNine !== managed.start.bestNine || idle.start.rivalMean !== managed.start.rivalMean || idle.start.rivalRange.some((v, i) => v !== managed.start.rivalRange[i]))) {
+    if (idle && managed && (idle.start.bestFive !== managed.start.bestFive || idle.start.rivalMean !== managed.start.rivalMean || idle.start.rivalRange.some((v, i) => v !== managed.start.rivalRange[i]))) {
       problems.push(`mismatched initial squads ${seed}`);
     }
   }
@@ -48,8 +48,8 @@ export function careerAgencyReport(runs: readonly SoakResult[]): AgencyReport {
   const cohorts: AgencyCohort[] = ([
     ['primary40', PRIMARY, 2.02269092], ['regression4', REGRESSION, 3.18244631], ['combined44', SEEDS, 2.01669220],
   ] as const).map(([name, seeds, critical]) => {
-    const idle = seeds.map(seed => byCase.get(`${seed}/idle`)!.seasons[1]!.bestNine);
-    const managed = seeds.map(seed => byCase.get(`${seed}/managed`)!.seasons[1]!.bestNine);
+    const idle = seeds.map(seed => byCase.get(`${seed}/idle`)!.seasons[1]!.bestFive);
+    const managed = seeds.map(seed => byCase.get(`${seed}/managed`)!.seasons[1]!.bestFive);
     // GapSample reports ratings in tenths. Sum those exact units, so an exact
     // zero stays zero rather than failing on binary floating point cancellation.
     const tenths = managed.map((v, i) => Math.round(v * 10) - Math.round(idle[i]! * 10));

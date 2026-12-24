@@ -47,8 +47,8 @@ import { ensurePlayerTableStyles, posShort } from '../playerTable';
 // ── What the screen shows (pure: the tests read it) ─────────────────────────
 
 /** The groups the Bush Bus can be asked for, as the ask step and the confirm name them. */
-export const ASK_LABEL: Readonly<Record<PositionGroup, string>> = { forwards: 'Forwards', halves: 'Halves', hooker: 'Hooker', 'outside-backs': 'Outside backs' };
-const ASK_ONE: Readonly<Record<PositionGroup, string>> = { forwards: 'A forward', halves: 'A half', hooker: 'A hooker', 'outside-backs': 'An outside back' };
+export const ASK_LABEL: Readonly<Record<PositionGroup, string>> = { guards: 'Guards', forwards: 'Forwards', centres: 'Centres' };
+const ASK_ONE: Readonly<Record<PositionGroup, string>> = { guards: 'A guard', forwards: 'A forward', centres: 'A centre' };
 
 const weeksText = (n: number): string => `${n} week${n === 1 ? '' : 's'}`;
 

@@ -54,7 +54,7 @@ interface LeaguePersonaSeason {
   leagueId: string;
   cashRound7: number | null;
   /** Mean overall of the best nine, cap level bought and salaries on the books at the endpoint. */
-  bestNine: number;
+  bestFive: number;
   capLevel: number;
   payroll: number;
   cash: number;
@@ -120,7 +120,7 @@ function bookCamp(): void {
 
 export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePersonaResult> {
   const config = typeof options.persona === 'string' ? personaById(options.persona) : options.persona;
-  if (options.mode !== 'persona' || !config || options.fromSave !== undefined || options.fromVersion !== undefined) {
+  if (options.mode !== 'persona' || !config || options.fromSave !== undefined) {
     throw new Error('A League persona case must use a fresh, normal League career');
   }
   const result: LeaguePersonaResult = {
@@ -231,7 +231,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     const cupTiesPlayed = fixtures.filter(f => f.kind === 'cup' && f.decider !== 'forfeit').length;
     return {
       season: state.season, status, leagueId: view.division.id,
-      bestNine: bestNineOf(state), capLevel: state.capAccount.purchasedLevel,
+      bestFive: bestFiveOf(state), capLevel: state.capAccount.purchasedLevel,
       payroll: state.squad.reduce((n, p) => n + activeSalary(p, state.season), 0),
       cash: state.money, cashRound7, wins, draws, losses, ladderPosition: club === -1 ? null : club + 1,
       premiership: history?.premiership ?? false,       patience: state.boardPatience, injuries: fixtures.reduce((sum,f) => sum + f.injuries.length,0), injuryWeeksLost,
@@ -307,13 +307,10 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         const next = leagueSeasonView(getState())?.next;
         if (next?.slot === before.week) manager.prepareMatch();
         const spent = manager.takeSpending();
-        const cardCost = 0;
         spent.cashBefore = before.money;
-        if (cardCost > 0) spent.bought.unshift({ kind: 'card', name: 'cards', cost: cardCost });
         spending.push(spent);
-        if (next?.slot === before.week)
         bookCamp();
-        advanceWeekAsTapped({playerAiCoach: next?.slot === before.week && manager.wantsLiveCalls()});
+        advanceWeekAsTapped();
         check('after advancing');
         const after = getState();
         if (after.competitions!.calendar!.elapsedIntervals !== before.competitions!.calendar!.elapsedIntervals + 1) {
@@ -348,7 +345,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   return result;
 }
 
-const bestNineOf = (s: GameState): number => {
+const bestFiveOf = (s: GameState): number => {
   const best = s.squad.map(overallRating).sort((a, b) => b - a).slice(0, ON_FIELD);
   return best.length ? best.reduce((a, b) => a + b, 0) / best.length : 0;
 };
@@ -378,8 +375,8 @@ function comparisonMarkdown(results: readonly LeaguePersonaResult[]): string[] {
     const inLeague = (id: string): number => seasons.filter(s => s.leagueId.endsWith(id)).length;
     lines.push(`| ${[persona, difficulty, seasons[0]!.season, seasons.length, [inLeague('local'), inLeague('championship'), inLeague('premier')].join(' / '),
       med(s => s.wins), seasons.filter(s => s.premiership).length, seasons.filter(s => s.status === 'sacked').length, med(s => s.patience),
-      med(s => s.bestNine).toFixed(1), Math.round(med(s => s.payroll)), med(s => s.capLevel), spent('signing'), spent('building'), spent('cap'),
-      spent('staff', 'play'), Math.round(med(s => s.cash))].join(' | ')} |`);
+      med(s => s.bestFive).toFixed(1), Math.round(med(s => s.payroll)), med(s => s.capLevel), spent('signing'), spent('building'), spent('cap'),
+      spent('staff'), Math.round(med(s => s.cash))].join(' | ')} |`);
   }
   return [...lines, '', ...pairedMarkdown(results)];
 }
@@ -392,7 +389,7 @@ function pairedMarkdown(results: readonly LeaguePersonaResult[]): string[] {
     ['Titles', 2, r => r.seasons.filter(s => s.premiership).length],
     ['Highest league (0 to 2)', 2, r => Math.max(...r.seasons.map(s => LEAGUES.findIndex(id => s.leagueId.endsWith(id))))],
     ['Sacked', 2, r => Number(r.seasons.some(s => s.status === 'sacked'))],
-    ['Closing best nine', 1, r => r.seasons[r.seasons.length - 1]!.bestNine],
+    ['Closing best nine', 1, r => r.seasons[r.seasons.length - 1]!.bestFive],
     ['Closing cash', 0, r => r.seasons[r.seasons.length - 1]!.cash],
   ];
   const lines = ['### Paired gaps', '',
@@ -435,16 +432,16 @@ function spendingMarkdown(results: readonly LeaguePersonaResult[]): string[] {
   };
   const lines = ['## Spending', '',
     'What the coach bought each season, then how many weeks passed with no building or signing, by reason. "Saving" means the price would have broken the coach\'s own cash reserve. The JSON holds every week, staff included.', '',
-    '| Persona | Difficulty | Seed | Season | League | Signings | Buildings and upgrades | Staff | Plays | Cards | Spent | Close cash | Weeks with no building | Weeks with no signing |',
-    '| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- |'];
+    '| Persona | Difficulty | Seed | Season | League | Signings | Buildings and upgrades | Staff | Spent | Close cash | Weeks with no building | Weeks with no signing |',
+    '| --- | --- | ---: | ---: | --- | --- | --- | --- | ---: | ---: | --- | --- |'];
   for (const r of results) for (const s of r.seasons) {
     const all = s.spending.flatMap(w => w.bought);
     const cell = (kind: SpendKind): string => {
       const rows = all.filter(b => b.kind === kind);
       return rows.length ? `${rows.length} (${rows.reduce((n, b) => n + b.cost, 0)})` : '0';
     };
-    lines.push(`| ${[r.persona, r.difficulty, r.seed, s.season, s.leagueId, cell('signing'), cell('building'), cell('staff'), cell('play'),
-      all.filter(b => b.kind === 'card').reduce((n, b) => n + b.cost, 0), all.reduce((n, b) => n + b.cost, 0), s.cash,
+    lines.push(`| ${[r.persona, r.difficulty, r.seed, s.season, s.leagueId, cell('signing'), cell('building'), cell('staff'),
+      all.reduce((n, b) => n + b.cost, 0), s.cash,
       why(s.spending, 'building'), why(s.spending, 'signing')].join(' | ')} |`);
   }
   return lines;

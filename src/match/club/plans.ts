@@ -23,6 +23,9 @@ export const DEFAULT_TACTICS: TeamTactics = { offence: 'balanced', defence: 'man
 export const isOffence = (s: unknown): s is Offence => OFFENCES.includes(s as Offence);
 export const isDefence = (s: unknown): s is Defence => DEFENCES.includes(s as Defence);
 
+/** "Perimeter · Zone": how a side plays, in two words. */
+export const tacticsLabel = (t: TeamTactics): string => `${OFFENCE_NAMES[t.offence]} · ${DEFENCE_NAMES[t.defence]}`;
+
 /** One line on what each choice does, for the pickers. */
 export const OFFENCE_BLURB: Readonly<Record<Offence, string>> = {
   inside: 'Feed the big men. More posts and shots at the rim, fewer threes.',

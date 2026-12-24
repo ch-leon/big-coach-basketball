@@ -4,28 +4,21 @@
 // money comes from and goes, the squad and its contracts, event cards, the
 // ladder and finals, and the grounds. Plain data; the numbers are the game's
 // (config.ts, data/facility.ts, the systems) and a test keeps the ones most
-// likely to move in step. "How Nines works" is its own file, nines.ts, so the
-// match session can update it alone. No Phaser, no DOM.
+// likely to move in step. "How a match works" is its own file, match.ts. No Phaser, no DOM.
 
 import { GEAR, gearDef } from '../../data/gear';
 import { gearSourceText } from '../gearCopy';
-import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../match/club/plans';
-import { NINES } from '../../match/league/rules';
-import { TACTIC_BLURB } from '../tacticsBlurbs';
+import { DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, ROTATIONS, ROTATION_BLURB, ROTATION_NAMES } from '../../match/club/plans';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
-import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION } from '../../config';
+import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION, SQUAD_CAP } from '../../config';
 import { activePack } from '../../content';
 import { AU_CAREER_PROFILE } from '../../content/career/au';
 import { INITIAL_CALENDAR, INITIAL_TRIAL_SLOTS } from '../../content/career/calendar';
-import { inlineIqStat } from '../../content/pack';
-import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF } from '../../systems/staff';
-import { playsOfFamily } from '../../data/plays';
-import { PLAYS } from '../../match/league/plays';
+import { STAFF } from '../../systems/staff';
 import { sponsorReturn } from '../../systems/economy';
 import { matchIncomeTier } from '../../systems/matchIncome';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
-import { officeUnlockLine } from '../coachCallsText';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { CURRENCY_LABEL, CURRENCY_ROLE, FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { drillsFor } from '../../data/drills';
@@ -53,9 +46,8 @@ const facilityFees = `Moving costs ${percent(GROUNDS.MOVE_FEE_RATE)} of the buil
 /** A facility's build price, read from the catalog so the guide cannot drift from it (#836). */
 const price = (id: FacilityDefId): string => fmtMoney(FACILITY_CATALOG[id].cost);
 const seats = (level: 1 | 2 | 3): string => ECON.CAPACITY[level]!.toLocaleString('en-AU');
-/** The `footyIQ` stat as the content pack names it (#361): "Footy IQ", and "footy IQ" mid-sentence. */
+/** The `hoopsIQ` stat as the content pack names it (#361). */
 const IQ = activePack().vocab.iqStat;
-const IQ_INLINE = inlineIqStat(activePack());
 
 /** The club the page is read for; null before a game is loaded (the Guide's text then quotes a new club). */
 function clubNow(): GameState | null {
@@ -78,48 +70,21 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
   return `A Sponsor Board pays ${sponsorRates} of match base at levels 1 / 2 / 3 on played non-trial matches. ${level ? `Yours (level ${level}) pays` : 'A new one would pay'} ${amount} per eligible match. No income while idle.`;
 }
 
-/**
- * The Grounds page's Coach's Office line (N9.6): training XP, morale, and the
- * coach calls it unlocks, with what the club's next level unlocks (from CALLS.unlocks).
- * In the club loop (#965, `loop`) buildings train nothing, so the line starts at morale.
- */
-export function coachsOfficeBullet(club: Pick<GameState, 'facilities'> | null = clubNow(), loop = false): string {
-  const level = (club?.facilities ?? []).reduce((m, f) => (f.defId === 'coachsOffice' ? Math.max(m, f.level) : m), 0);
-  const yours = level > 0 ? `Yours is level ${level}. ` : '';
-  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'} and unlocks coach calls. Find them under Matchday ▸ Game plan ▸ Coach calls. ${yours}${officeUnlockLine(level)}`;
+/** The Grounds page's Coach's Office line (N9.6). In the club loop (#965, `loop`) buildings train nothing, so it says morale alone. */
+export function coachsOfficeBullet(loop = false): string {
+  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'}.`;
 }
-
-/**
- * The Tactics page's set plays (#326), worded from the catalogue and the
- * staff table so they move with them: the four attack coaches and their
- * appointment fees, what each opens, the three taken in, and what IQ and style do.
- */
-export function setPlaysBullets(): string[] {
-  const coaches = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short} (${fmtMoney(STAFF_APPOINTMENT_PRICES[sp])} upfront)`).join(', ');
-  const families = ATTACK_SPECIALITIES.map((sp) => `${ATTACK_COACHES[sp].short}: ${playsOfFamily(sp).map((p) => p.name).join(', ')}`).join('. ');
-  return [
-    `Hire one attack coach at a time on Staff & Board: ${coaches}. The Razzle coach needs ${supportersText(PLAYS.razzleRep)} supporters. Each opens a family of plays to buy once on Matchday ▸ Plays ▸ Playbook; plays you buy stay if he goes.`,
-    `${families}.`,
-    `Take up to ${PLAYS.takeMax} into a match with PLAYS on the Lineup screen. Your half calls them himself when one is on, in your order, from the play-the-ball or a tap restart, at most ${PLAYS.auto.perHalf} a half.`,
-    `Each play needs ${IQ_INLINE} from the men who run it; the Playbook shows who falls short. Short of it, a play breaks down more often: mostly a wasted tackle, now and then an intercept.`,
-    'A play of your own attack style breaks down less and pays off more when the squad fits the style; some defences read some plays (Slide reads the shifts).',
-  ];
-}
-
-/** A picture a section can show under its text (guide.ts draws it). */
-export type GuideFigure = 'bonus-zone';
 
 export interface GuideSection {
   heading?: string;
   text?: string;
   bullets?: string[];
-  figure?: GuideFigure;
   /** A screen the section links to, under its text (guide.ts draws the button). */
   link?: GuideScreen;
 }
 
 /** A nav screen a page can link to (N14, #263): guide.ts opens it. */
-export type GuideScreen = 'finance' | 'squad' | 'lineup' | 'news' | 'ladder' | 'build' | 'calls' | 'playbook';
+export type GuideScreen = 'finance' | 'squad' | 'lineup' | 'news' | 'ladder' | 'build';
 
 export interface GuidePage {
   id: string;
@@ -154,13 +119,13 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Champions Series',
-        text: 'In a League career with Card Week off, win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.',
+        text: 'Win the Premier finals and confirm Premier again to face its strongest rival. Play at home in Week 1, away in Week 3 and at home in Week 4 if a decider is needed. The regular season opens in Week 5. Played Games 1 and 2 earn the usual trial payments in Weeks 1 and 4. Win twice to complete your career and earn a banner in History. Lose and you can qualify again.',
       },
       {
         heading: 'Career score',
         bullets: [
           'Season 5 is par at 10,000 points. Add 1,000 per season earlier or take off 1,000 per season later. A 2–0 sweep adds 50.',
-          'Add 50 for each finals title at a new highest league, up to 150. The first Open Cup, Break the Line and Invitational wins add 100, 50 and 100 respectively.',
+          'Add 50 for each finals title at a new highest league, up to 150. The first Open Cup win adds 100.',
           'Starting difficulty adds 0 on Easy, 100 on Normal or 200 on Hard. The first Series win locks the score in History and on your save slot.',
           'Keep Playing resumes the same club in Week 4 after a sweep, or Week 5 after a decider. The Week 4 trial payment is still due after a sweep. Back to Title keeps the save ready to continue.',
         ],
@@ -193,7 +158,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         get bullets(): string[] {
           return [
             `Played matches pay a guaranteed base: Local ${fmtMoney(FINANCE_TIERS.local.matchBase)}, Championship ${fmtMoney(FINANCE_TIERS.championship.matchBase)}, Premier ${fmtMoney(FINANCE_TIERS.premier.matchBase)}. Home venue income adds ${homeRate}% of that base, plus ${grandstandRates} with a Grandstand at levels 1 / 2 / 3. Crowds remain a visual measure of supporters and form, not an extra ticket payment.`,
-            `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base; draws add ${matchCashQuote({ ...matchRates, result: 'draw' }).performance}%. Trials pay ${matchCashQuote({ ...matchRates, kind: 'trial' }).base}% of the base only. Byes, unplayed fixtures and idle weeks earn nothing.`,
+            `Wins add ${matchCashQuote({ ...matchRates, result: 'win' }).performance}% of the base. Trials pay ${matchCashQuote({ ...matchRates, kind: 'trial' }).base}% of the base only. Byes, unplayed fixtures and idle weeks earn nothing.`,
             sponsorBullet(),
             `Finals prize money at the rollover: ${fmtMoney(PRIZE.PER_FINALS_WEEK)} for every finals week played, ${fmtMoney(PRIZE.GRAND_FINAL)} more for a grand final and ${fmtMoney(PRIZE.PREMIERSHIP)} for the premiership. Easy pays ${percent(DIFFICULTY.easy.prize)} of that and Hard ${percent(DIFFICULTY.hard.prize)}; Normal pays it as written.`,
             `The board pays ${fmtMoney(BOARD.GRANT_PER_MET)} for every objective met (Easy ${percent(DIFFICULTY.easy.prize)}, Hard ${percent(DIFFICULTY.hard.prize)}); some event cards pay too.`,
@@ -222,22 +187,22 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'squad',
     sections: [
       {
-        text: 'Up to 30 players. A full match-day side is nine starters and a four-man bench. With fewer players you play a man down or with empty bench spots. A player’s overall is the average of the four ratings shown for his position. Tap any player card for his stats, traits, contract and record.',
+        text: `Up to ${SQUAD_CAP} players. A full match-day side is five starters and a five-man bench. With fewer players you play with empty bench spots, or a man down. A player’s overall is the average of the four ratings shown for his position. Tap any player card for his stats, traits, contract and record.`,
       },
       {
         heading: 'Player development',
         bullets: [
-          `Weekly training gives ${PROGRESSION.WEEKLY_XP} base XP. A match adds ${PROGRESSION.STARTER_XP} for a starter or ${PROGRESSION.BENCH_XP} for a bench player, with extra XP for tries, line breaks and player of the match. Injuries reduce weekly training XP.`,
+          `Weekly training gives ${PROGRESSION.WEEKLY_XP} base XP. A match adds ${PROGRESSION.STARTER_XP} for a starter or ${PROGRESSION.BENCH_XP} for a bench player, with extra XP for points, rebounds, assists and player of the match. Injuries reduce weekly training XP.`,
           `Every ${PROGRESSION.XP_PER_LEVEL} XP raises the player’s level and earns ${PROGRESSION.POINTS_PER_LEVEL} stat point. Spend a point to raise one of the four ratings by 1, up to that player’s ceiling. A player can reach Level 2 with Speed 50 and raise it to 51 by spending the point there.`,
-          'The Stats tab shows Development and XP. Standard League banks new points by default. Card Week uses the squad’s Training focus to spend them. Use Spend points myself in Settings to choose how points are spent. The Card Week summary shows rating gains and points ready to spend.',
+          'The Stats tab shows Development and XP. New points are banked for you to spend. Turn off Spend points myself in Settings and the squad’s Training focus spends them.',
           'Younger players earn XP faster. Workhorse and Young Gun boost XP. From age 31, a player’s Speed and Stamina can fall if those ratings are shown for his position.',
-          'Traits are rare special skills with a level (I–III) that fire in a moment: a step, a big hit, an offload. Double-edged ones (Hothead, Razzle Dazzle, Gambler) are brilliant some days and costly on others.',
+          'Traits are rare special skills with a level (I–III). Each one lifts a player’s ratings on match day; a few, like Hothead, cost him somewhere else.',
           'At the rollover everyone is a year older; retirement starts at 34 and is certain at 38.',
         ],
       },
       {
         heading: 'Morale',
-        text: 'Wins lift it (+4), losses drop it (−4), and it drifts back toward 50. A player paid under the market for his rating, or with 8 weeks or fewer on his deal, loses a point a week; a Canteen or Coach’s Office adds one. In a match a happy player has surer hands and a sharper head, and a cranky one drops it and gets caught ball-watching. His speed and strength never change. Card Week matches leave morale out.',
+        text: 'Wins lift it (+4), losses drop it (−4), and it drifts back toward 50. A player paid under the market for his rating, or with 8 weeks or fewer on his deal, loses a point a week; a Canteen or Coach’s Office adds one. In a match a happy player handles the ball better and thinks quicker, and a cranky one gets caught ball-watching. His speed and strength never change.',
       },
       {
         heading: 'Contracts',
@@ -251,8 +216,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         heading: 'Staff',
         bullets: [
           'Hire staff on Staff & Board in Club. You pay a one-off appointment fee, and they stay until you let them go.',
-          `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront). Your match stays on the plan you set when you watch or Skip.`,
-          `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, says what they switch to when they are behind.`,
+          `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront): doubles the XP players earn for what they do in a match.`,
+          `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, reads the matchup against your side: who to watch, who shoots, and who is bigger or quicker.`,
           `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
         ],
       },
@@ -274,37 +239,27 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'lineup',
     sections: [
       {
-        text: 'Your side plays a plan: an attack and a defence, picked on the Lineup screen (PLAN in its header). It stays the plan for the match until you change it at a break.',
+        text: 'Your side plays a plan: an offence, a defence and a rotation, picked on Matchday ▸ Game plan. You can change the offence and the defence at any time in a match.',
       },
       {
-        heading: 'Attack',
-        bullets: ATTACK_PRESETS.map((p) => `${PRESET_LABEL[p]}: ${TACTIC_BLURB[p]}`),
+        heading: 'Offence',
+        bullets: OFFENCES.map((p) => `${OFFENCE_NAMES[p]}: ${OFFENCE_BLURB[p]}`),
       },
       {
         heading: 'Defence',
-        bullets: DEFENCE_PRESETS.map((p) => `${PRESET_LABEL[p]}: ${TACTIC_BLURB[p]}`),
+        bullets: DEFENCES.map((p) => `${DEFENCE_NAMES[p]}: ${DEFENCE_BLURB[p]}`),
+      },
+      {
+        heading: 'Rotation',
+        bullets: ROTATIONS.map((r) => `${ROTATION_NAMES[r]}: ${ROTATION_BLURB[r]}`),
       },
       {
         heading: 'Changing it in a match',
-        bullets: [
-          'At half-time (and before golden point) a sheet comes up from the bottom with the score, possession and the calls that paid off, and the attack and defence rows: change the plan, then Start 2nd half. The match waits for Start 2nd half at any speed.',
-          'After a score, the Plan chip opens the same sheet until the kick-off. A change comes in at the kick-off; it never changes mid-set.',
-          'Coach calls are the moment-to-moment layer on top: one call a set each way.',
-        ],
+        text: 'The panel beside the court has both rows. Tap one and your side switches the next time it matters. Skip plays the rest on the plan you last picked.',
       },
       {
-        heading: 'Set plays',
-        bullets: setPlaysBullets(),
-        link: 'playbook',
-      },
-      {
-        heading: 'Kicker and captain',
-        bullets: [
-          'On Matchday ▸ Lineup, open Roles to choose a starter as Captain or Goal-kicker. Choose Automatic for the default. C and K mark them on the field.',
-          'Your goal-kicker takes the conversions and penalty goals, and a field goal when he has the ball; his Kicking (and Big Boot) is what goes over. Unpicked, or off the field, your best-kicking half takes them. Kicks in play stay with the halfback.',
-          `Your captain makes the penalty call: a smart one (${IQ}) takes the points on a slimmer chance; a Hothead taps and runs from further out.`,
-          `Leave them unpicked and the best-kicking half kicks and the starter with the best ${IQ} captains.`,
-        ],
+        heading: 'Captain',
+        text: `On Matchday ▸ Lineup, open Roles to choose a starter as captain. Leave it on Automatic and the starter with the best ${IQ} wears the C.`,
       },
       {
         heading: 'Training focus',
@@ -316,8 +271,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Reading the opposition',
         bullets: [
-          'Every rival plays a style. On Easy it keeps its own squad style. On Normal and Hard rivals read your last three league plans, never your upcoming pick; Hard also weighs your squad fit and can react to the plan seen in the first half. Vary your plans to keep them guessing.',
-          'The next-match card says how they play (“They play Expansive · Rush”); the ladder tags each club (EXP·RSH) and a rival’s squad page names it.',
+          'Every rival plays what its best five suit: a big side goes inside, a side full of shooters stays outside.',
+          'The next-match card and a rival’s squad page say how they play. Hire an Analyst and both read the matchup against your side too.',
         ],
       },
     ],
@@ -333,7 +288,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         bullets: [
-          'Most cards give you two weeks to answer. A storm decision closes at kickoff, and a sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
+          'Most cards give you two weeks to answer. A storm decision closes at tip-off, and a sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
           'Play Week never takes a default without asking: when a card would fall due it opens it first, and with one that has weeks left it asks whether to answer now or later.',
           'Money from a choice goes through the ledger like everything else, and the outcome is posted to News. Some choices leave a temporary effect for a few weeks.',
           `A risky choice shows the odds and what can happen. A Welfare Manager halves the risk. A ban shows as BAN on the squad and the player misses the stated number of fixture weeks. After the season the boys ask for a trip to ${activePack().events.trip.destination}, and you can hold a local send-off instead.`,
@@ -353,12 +308,12 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: 'A new club starts in Local: eight clubs, and a finals title unlocks the next league.',
       },
       {
-        text: `${LOCAL.name}: ${LOCAL.entrants.length} clubs play ${LOCAL.regularRounds} rounds, home and away: 2 points for a win, 1 for a draw, points difference splits ties. A match level at full time goes to ${NINES.goldenPointMinutes} minutes of golden point, and the next score wins; still level after that, it’s a draw. The Ladder tab shows every club’s form (the last five), and a club’s name opens its squad. The Fixtures tab previews your next match.`,
+        text: `${LOCAL.name}: ${LOCAL.entrants.length} clubs play ${LOCAL.regularRounds} rounds, home and away: 2 points for a win, and points difference splits ties. A match level at full time goes to overtime until somebody wins it. The Ladder tab shows every club’s form (the last five), and a club’s name opens its squad. The Fixtures tab previews your next match.`,
       },
       {
         heading: 'Finals',
         bullets: [
-          `The top ${LOCAL.finalsSize} play the finals: two semi finals, then a grand final at a neutral ground. A final level at full time goes to golden point: ${NINES.goldenPointMinutes} more minutes, and the next score wins (a try needs no conversion). Still level after that, the saved tie draw decides who goes through.`,
+          `The top ${LOCAL.finalsSize} play the finals: two semi finals, then a grand final on a neutral court. A final level at full time goes to overtime, like any other match.`,
           `The finals title unlocks the next league and is worth ${supporterChangeText(PREMIERSHIP_REP_BONUS)}; a title in a league below your highest unlocked one is worth ${signedSupporters(LOWER_LEAGUE_TITLE_REP_BONUS)}.`,
           titleCashRule,
         ],
@@ -372,7 +327,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Rivals',
-        text: 'Rival squads age and develop. Each club’s rating comes from its best nine. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps. Rivals play a little above their rating on Hard and below it on Easy.',
+        text: 'Rival squads age and develop. Each club’s rating comes from its best five. At the start of a new season, rivals renew or release players. Clubs with cash and salary-cap room can sign free agents to fill gaps. Rivals play a little above their rating on Hard and below it on Easy.',
       },
     ],
   },
@@ -420,7 +375,7 @@ function loopBuildingLine(id: FacilityDefId): string {
     outreach.length ? `opens ${outreach.join(' and ')}` : null].filter(Boolean).join('; ')}`;
 }
 
-/** The club loop's Guide copy (#965): League careers with Card Week off, where drills replace the buildings' XP bonus. */
+/** The club loop's Guide copy (#965): where drills replace the buildings' XP bonus. */
 export const CLUB_LOOP_GUIDE = {
   gear: {
     heading: 'Gear',
@@ -439,13 +394,13 @@ export const CLUB_LOOP_GUIDE = {
     return {
       heading: 'Missions',
       bullets: [
-        'Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp and Big Mick’s contests, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
-        `Only one of your best nine can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Electrolytes, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
+        'Now and then a job turns up for one of your players. Season ▸ Events lists who’s away, the jobs on offer and how long each stays open (three weeks), the Skills Camp, and what came back. Jobs turn up from Round 1; you can’t go looking for them.',
+        `Only one of your best five can go, and the cost is going without him: he misses every match in the weeks he’s away and earns no XP for them. ${r.name}: ${r.weeks} week, free, back with ${fmtMoney(r.reward.kind === 'cash' ? r.reward.amount : 0)}. ${b.name}: ${b.weeks} weeks for ${b.cost.smarts ?? 0} Electrolytes, needs a Scout Office, back with a recruit in the position you ask for, who lands on the Recruit list.`,
         `${l.name}: once a sponsor with a longer bar (${lunchNames}) is half won over, it asks to meet the star. Your best fit player goes for ${l.weeks} week, for the Snags of one sit-down with that sponsor, and its bar moves ${lunchSteps} steps when he’s back. It needs a Sponsor Board, comes once for each sponsor and no sooner than ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks after the last lunch offer. While he’s at lunch that sponsor takes no sit-downs. If the board is full when he’s back, the bar stops one step short and waits.`,
-        `${t.name}: the week after an outreach day, the local primary asks for a first-grader. One of your best nine goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
+        `${t.name}: the week after an outreach day, the local primary asks for a player. One of your best five goes for ${t.weeks} week for ${t.cost.snags ?? 0} Snags and brings back ${tellSupporters} supporters, with any milestone they reach. It needs a Canteen. With no minimum squad he can go even if it leaves you short, and you play a man down.`,
         'The confirm shows every match he misses, the week he’s back for, the price and the Electrolytes (or, for a lunch or Show and Tell, the Snags) left. One job is out at a time. Call him home any time between matches: he’s back for the next one with nothing, and what you paid stays spent.',
         `The first ${t.name} back while the kit bag hasn’t got ${SCARF.name.replace(/'/g, '’')} brings it home too: ${SCARF.effect} One scarf a club; called home, he brings none.`,
-        `${k.name.replace(/'/g, '’')} turns up now and then until you have the boots it hands out. One of your best nine goes for ${k.weeks} week for ${k.cost.snags ?? 0} Snags and comes home with ${BOOTS.name.replace(/'/g, '’')}. ${BOOTS.effect} Put them on a player in the Kit bag and, a week later, his team sheet carries that trait for the match. Take them off and the next sheet doesn’t.`,
+        `${k.name.replace(/'/g, '’')} turns up now and then until you have the boots it hands out. One of your best five goes for ${k.weeks} week for ${k.cost.snags ?? 0} Snags and comes home with ${BOOTS.name.replace(/'/g, '’')}. ${BOOTS.effect} Put them on a player in the Kit bag and, a week later, his team sheet carries that trait for the match. Take them off and the next sheet doesn’t.`,
       ],
     };
   },
@@ -472,7 +427,7 @@ export const CLUB_LOOP_GUIDE = {
         `A new club has ${supportersText(REP_BASELINE)} supporters, and home crowds follow the count. Results, finals, the board's objectives, cup wins and News move it, and each off-season it settles ${percent(REP_DECAY)} of the way back toward ${supportersText(REP_BASELINE)}. A bigger crowd expects more: the board's ladder ask, set when a season starts, steps up as the count grows.`,
         `Each week that settles, the supporters chip in 1 Snag for every ${SUPPORTERS_PER_SNAG} of them, on top of what the Canteen, Grandstand and Sponsor Board make.`,
         `Outreach days (Club ▸ Supporters) spend Snags on supporters: ${days.map(d => `${d.name} (${outreachLockText(d).replace(/^Needs/, 'needs').replace('Always open', 'always open')}, ${d.cost} Snags, +${d.supporters}${d.needsHomeGame ? ', home weeks only' : ''})`).join('; ')}. One day every ${OUTREACH_GAP_SLOTS} weeks, and the same day rests ${OUTREACH_REST_SLOTS}. Outreach stops at ${fmtSupporters(SUPPORTERS_TOP)}. Supporters only: no cash, morale or XP.`,
-        `Milestones: ${SUPPORTER_MILESTONES.map(m => `${fmtSupporters(m.supporters)}, ${m.name} (+${m.giftSnags} Snags)`).join('; ')}. The supporters' club pays each gift once, the week the count gets there, and a milestone stays reached if the count slips. They've Got a Song Now brings the Razzle coach round and opens the Karaoke Night.`,
+        `Milestones: ${SUPPORTER_MILESTONES.map(m => `${fmtSupporters(m.supporters)}, ${m.name} (+${m.giftSnags} Snags)`).join('; ')}. The supporters' club pays each gift once, the week the count gets there, and a milestone stays reached if the count slips. They've Got a Song Now opens the Karaoke Night.`,
       ],
     };
   },
@@ -521,16 +476,16 @@ export function guidePageForCareer(page: GuidePage, state: GameState | null = cl
     CLUB_LOOP_GUIDE.grounds,
     // The buildings' stat training was the old XP bonus: the section above replaces the training
     // buildings' line, and the rest keep only what they still do.
-    ...career.sections.slice(1).map(section => section.heading === 'What each one does' ? { heading: section.heading, bullets: clubLoopBuildingBullets(section.bullets!, state) } : section),
+    ...career.sections.slice(1).map(section => section.heading === 'What each one does' ? { heading: section.heading, bullets: clubLoopBuildingBullets(section.bullets!) } : section),
   ] };
   return career;
 }
 
 /** "What each one does" in the club loop: no stats trained, the rest of each line kept. Its order is CLUB_PAGES's grounds page. */
-function clubLoopBuildingBullets(bullets: readonly string[], state: GameState): string[] {
+function clubLoopBuildingBullets(bullets: readonly string[]): string[] {
   const [, , , canteen, , grandstand] = bullets;
   return [
-    coachsOfficeBullet(state, true),
+    coachsOfficeBullet(true),
     `Physio Centre (${price('physioCentre')}): ${PHYSIO_LINE}`,
     canteen!,
     `Academy (${price('academy')}): ${ACADEMY_LINE}`,
@@ -544,7 +499,6 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
   const definition = view.instance.definition;
   const dates = definition.stages.map(stage => `${stage.name}: ${stage.slotIds?.length ? `weeks ${stage.slotIds.join(', ')}` : 'dates not recorded'}`).join(' · ');
   const rules = definition.matchRules;
-  const tie = definition.drawnKnockout === 'higher-seed' ? 'the higher seed advances' : 'the saved tie draw decides who advances';
   const rewards = `${titleCashRule} Played finals still earn ordinary match income. Titles do not grant salary-cap capacity.`;
   if (page.id === 'week') return { ...page, sections: [
     { text: `This saved year has ${view.calendar.slots.length} weeks, including trials, competition dates and quiet weeks. Play Week advances one calendar interval: training, recovery and any scheduled matches, followed by an autosave. Quiet weeks still count toward the year and contracts; they earn no match income. Salaries sit on the cap and are not weekly cash deductions.` },
@@ -552,24 +506,23 @@ function leagueCareerPage(page: GuidePage, state: GameState | null): GuidePage {
     { heading: 'Choosing next season', text: 'Choose a league before play begins. At the end of the full calendar, review the completed year and deliberately choose any earned league. Time stays paused at that choice; confirming runs ageing, contracts and the new schedule once. League choice never lowers the club’s attained capacity.' },
     ...page.sections.slice(1),
   ] };
-  if (page.id === 'events') return { ...page, sections: [...page.sections, { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup, Skills Camp and Big Mick’s events are offered on their own screens.' }] };
+  if (page.id === 'events') return { ...page, sections: [...page.sections, { heading: 'In a League career', text: 'Cards follow the saved calendar. A card about the next match waits for a real fixture, never a rest week, and a player away at Skills Camp or booked for an event is never its subject. A ban counts down on fixtures played. The trip away is offered when the season closes. The Open Cup and Skills Camp are offered on their own screens.' }] };
   if (page.id === 'money') return { ...page, sections: page.sections.map(section => section.heading === 'Coming in'
     ? { ...section, bullets: [...section.bullets!.slice(0, 2), sponsorBullet(state), rewards,
       'The match base follows the home club’s division, or the lower division at a neutral venue. Your salary-cap capacity stays with your club when you switch leagues.'] } : section) };
   if (page.id === 'ladder') return { ...page, sections: [
-    { text: `${view.division.name}: ${view.fieldSize} clubs, ${view.regularRounds} regular rounds. ${definition.standings!.win} points for a win, ${definition.standings!.draw} for a draw and ${definition.standings!.loss} for a loss. Ties use ${definition.standings!.tieBreakers.map(t => t.replace(/-/g, ' ')).join(', ')} in that order.` },
-    { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A tied league match plays ${rules.goldenPointMinutes} minutes of golden point, next score wins; if still tied, it’s a draw. A tied knockout plays the same golden point; if still tied, ${tie}.` },
+    { text: `${view.division.name}: ${view.fieldSize} clubs, ${view.regularRounds} regular rounds. ${definition.standings!.win} points for a win and ${definition.standings!.loss} for a loss. Ties use ${definition.standings!.tieBreakers.map(t => t.replace(/-/g, ' ')).join(', ')} in that order.` },
+    { heading: 'Finals and dates', text: `${view.finalsSize ? `Top ${view.finalsSize} qualify for finals.` : 'No finals this season.'} ${dates}. A match level at full time plays ${rules.overtimeSeconds / 60} minutes of overtime, and more if it needs it, until somebody wins.` },
     { heading: 'Permanent league access', text: `${view.goal} A title in a league below your highest unlocked one is worth ${supporterChangeText(LOWER_LEAGUE_TITLE_REP_BONUS)}, not the usual ${signedSupporters(PREMIERSHIP_REP_BONUS)}. A cancelled, withdrawn or missing final does not award a title. There is no automatic promotion or relegation.` },
-    { heading: 'Minor premiership', text: 'Finish first on the regular-season ladder to earn the Minor Premiership Shield in History. With Card Week off, the first one also unlocks Gold Laces in your Kit Bag.' },
+    { heading: 'Minor premiership', text: 'Finish first on the regular-season ladder to earn the Minor Premiership Shield in History. The first one also unlocks Gold Laces in your Kit Bag.' },
     { heading: 'Rewards and the board', text: `${rewards} The board’s saved objectives use this league’s field. Results move supporters and patience; missing an objective costs one patience, a clean sweep earns one back, and zero means dismissal. Reaching this league’s final, or winning the title, meets the ladder finish from any place, and a title season is never a sacking.` },
     { heading: 'Your current objectives', bullets: state.objectives.map(o => o.text) },
     page.sections[page.sections.length - 1]!,
   ] };
-  if (page.id === 'nines') return { ...page, sections: page.sections.map((section, index) => index === 0
-    ? { text: `This competition’s saved rules: ${definition.lineup.onField} a side, ${definition.lineup.benchSize} on the bench, two halves of ${rules.halfMinutes} minutes. The clock stops after a try until the restart; after the siren, play continues until the ball is dead. At half-time players recover ${Math.round(rules.halfTimeLegsBack * 100)}% of lost legs. A league match or knockout level at full time plays ${rules.goldenPointMinutes} minutes of golden point: the next score wins. Still level, a league match is a draw and in a knockout ${tie}.` }
-    : section.heading === 'Sets and scoring' ? { ...section, bullets: [section.bullets![0]!,
-      `A try is ${rules.tryPoints} points, or ${rules.bonusTryPoints} in the bonus zone. Conversions are ${rules.conversionPoints}-point drop kicks, taken by your named goal-kicker when on the field, otherwise your best-kicking half. Field goals score ${rules.fieldGoalPoints}.`] }
-    : section.heading === 'The bonus zone' ? { ...section, text: `The marked in-goal area between the posts is the bonus zone: a try grounded there is worth ${rules.bonusTryPoints} points.` } : section) };
+  if (page.id === 'match') return { ...page, sections: [
+    { text: `This competition’s saved rules: ${definition.lineup.onField} a side, ${definition.lineup.benchSize} on the bench, ${rules.quarters} quarters of ${rules.quarterSeconds / 60} minutes. Level at the end? You play ${rules.overtimeSeconds / 60} more, and again if you have to.` },
+    ...page.sections.slice(1),
+  ] };
   if (page.id === 'squad') return { ...page, sections: page.sections.map(section => section.heading === 'Contracts'
     ? { ...section, bullets: ['While choosing next season, signing and renewal quotes cover that upcoming year. During play, remaining time follows the saved calendar. Existing signed terms and queued renewals survive league choice; new promises must fit the club’s retained salary-cap capacity.', ...section.bullets!.slice(1)] }
     : section) };

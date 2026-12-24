@@ -209,7 +209,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     club.append(line('Minor premiership reward', [el('span', { class: 'nrl-review-reward' },
       gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`)]));
   }
-  if (entry.topScorer) season.append(line('Top try-scorer', nameCount(entry.topScorer.name, entry.topScorer.tries)));
+  if (entry.topScorer) season.append(line('Top scorer', nameCount(entry.topScorer.name, entry.topScorer.points)));
   if (r.potm) {
     const { total, best } = r.potm;
     const awards = fmtPotmTotal({ total });

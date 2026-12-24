@@ -7,11 +7,10 @@ import { isFinalsRound, finalsSeeds } from '../../systems/fixtures';
 import { classifyReason } from '../../systems/economy';
 import { capTotals } from '../../systems/cap';
 import { overallRating, playerStars, shownStats } from '../../data/player';
-import { ageMod, facilityXpMultiplier, injuryMult, traitMult, xpBonusFacilities } from '../../systems/training';
-import { foldEvents, playerOfTheMatch } from '../../systems/stats';
+import { ageMod, facilityXpMultiplier, injuryMult, performanceXp, traitMult, xpBonusFacilities } from '../../systems/training';
+import { hasStaff } from '../../systems/staff';
 import { potentialStars } from '../../systems/potential';
 import { DEFAULT_TACTICS, type TeamTactics } from '../../match/club/plans';
-import type { PlayId } from '../../data/plays';
 import type { SaveRepair } from '../../core/saveValidation';
 import type { MatchResult, TeamSheet } from '../../sim/events';
 import type { WeekLog } from './types';
@@ -25,13 +24,12 @@ export interface CareerMatch {
   forfeit: boolean;
   tactics: TeamTactics;
   opponent: TeamTactics;
-  takenPlays: PlayId[];
   scoreFor?: number;
   scoreAgainst?: number;
   opponentName?: string;
   callsMade?: number;
 }
-export interface CashSample { elapsedWeek: number; season: number; week: number; money: number; bestNine: number }
+export interface CashSample { elapsedWeek: number; season: number; week: number; money: number; bestFive: number }
 export interface SeasonPlayer {
   name: string; position: string; totalXp: number; level: number; stars: number; potential: number; overall: number; atCeiling: boolean;
 }
@@ -50,7 +48,7 @@ export interface CareerSeason {
   debtWeeks: number;
   squadOverall: number;
   topOverall: number;
-  bestNine: number;
+  bestFive: number;
   atCeiling: number;
   squadSize: number;
   xpGained: number;
@@ -81,9 +79,6 @@ export interface DiaryRow {
   staff: string;
   events: string;
   tactics: string;
-  setPlays: string;
-  calling: string;
-  callsMade: number;
   match: string;
   ladder: number | null;
   premiers: boolean;
@@ -101,7 +96,7 @@ export interface DiaryRow {
   levelUps: number;
   starsGained: number;
   squadOverall: number;
-  bestNine: number;
+  bestFive: number;
   topOverall: number;
   atCeiling: number;
   squadSize: number;
@@ -158,11 +153,7 @@ function matchBase(id: string, ownId: string, result: MatchResult, home: TeamShe
   const starters = new Set((own.roster ?? []).map(p => p.id).filter((x): x is string => !!x));
   const bench = new Set((own.bench ?? []).map(p => p.id).filter((x): x is string => !!x));
   if (!starters.has(id) && !bench.has(id)) return 0;
-  const tally = foldEvents(result.events, own).get(id);
-  const potm = playerOfTheMatch(result, home, away);
-  return (starters.has(id) ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
-    + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
-    + (potm && potm.teamId === own.clubId && potm.playerId === id ? PROGRESSION.POTM_XP : 0);
+  return (starters.has(id) ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP) + performanceXp(result, own, id, hasStaff(getState(), 'assistantCoach'));
 }
 
 /** Uses the production parser, migrations and saveValidation; installs the loaded state too. */
@@ -261,12 +252,11 @@ export function observeCareer(rating: (s: GameState) => number) {
       const opponent = home ? active.away : active.home;
       const ours = home ? result.homeScore : result.awayScore;
       const theirs = home ? result.awayScore : result.homeScore;
-      const callsMade = result.calls ? result.calls.made[home ? 0 : 1] : 0;
       metrics.matches.push({ season: s.season, round: fixture.round,
         kind: fixture.round <= 0 ? 'trial' : isFinalsRound(fixture.round) ? 'final' : 'regular',
         win: ours > theirs, draw: ours === theirs, forfeit: false,
         tactics: { ...(own.tactics ?? DEFAULT_TACTICS) }, opponent: { ...(opponent.tactics ?? DEFAULT_TACTICS) },
-        takenPlays: [...(own.plays ?? [])], scoreFor: ours, scoreAgainst: theirs, opponentName: opponent.name, callsMade,
+        scoreFor: ours, scoreAgainst: theirs, opponentName: opponent.name,
       });
       weekMatch = { ownId: own.clubId, result, home: active.home, away: active.away };
       matched = true; active = undefined;
@@ -275,17 +265,17 @@ export function observeCareer(rating: (s: GameState) => number) {
       if (!expected || matched || e.kind !== 'danger' || !/ forfeited \(\d+–\d+\)\.$/.test(e.text)) return;
       metrics.matches.push({ season: expected.season, round: expected.round,
         kind: expected.round <= 0 ? 'trial' : isFinalsRound(expected.round) ? 'final' : 'regular',
-        win: false, draw: false, forfeit: true, tactics: expected.tactics, opponent: { ...DEFAULT_TACTICS }, takenPlays: [],
-        scoreFor: 0, scoreAgainst: 0, opponentName: '', callsMade: 0 });
+        win: false, draw: false, forfeit: true, tactics: expected.tactics, opponent: { ...DEFAULT_TACTICS },
+        scoreFor: 0, scoreAgainst: 0, opponentName: '' });
       matched = true;
     }),
   ];
   function sample(): void {
     const s = getState();
-    const bestNine = rating(s);
-    metrics.cash.push({ elapsedWeek: metrics.weeks, season: s.season, week: s.week, money: s.money, bestNine });
+    const bestFive = rating(s);
+    metrics.cash.push({ elapsedWeek: metrics.weeks, season: s.season, week: s.week, money: s.money, bestFive });
     for (const threshold of ['70', '80', '90'] as const) {
-      if (metrics.weeksToOverall[threshold] === null && bestNine >= Number(threshold)) metrics.weeksToOverall[threshold] = metrics.weeks;
+      if (metrics.weeksToOverall[threshold] === null && bestFive >= Number(threshold)) metrics.weeksToOverall[threshold] = metrics.weeks;
     }
   }
   sample();
@@ -318,7 +308,7 @@ export function observeCareer(rating: (s: GameState) => number) {
     return { season: currentSeason, completed, elapsedWeeks: metrics.weeks, broke: metrics.broke,
       failures: metrics.stability.crashes + metrics.stability.invariantFailures, money: s.money, minMoney, finance: { ...finance }, madeFinals,
       ladder, premiership: history?.premiership ?? false, debtWeeks: rows.filter(d => d.inDebt).length,
-      squadOverall: squadOverall(s.squad), topOverall: topOverall(s.squad), bestNine: rating(s),
+      squadOverall: squadOverall(s.squad), topOverall: topOverall(s.squad), bestFive: rating(s),
       atCeiling: s.squad.filter(playerAtCeiling).length, squadSize: s.squad.length,
       xpGained: rows.reduce((n, d) => n + d.xpGained, 0), xpTraining: rows.reduce((n, d) => n + d.xpTraining, 0),
       xpMatch: rows.reduce((n, d) => n + d.xpMatch, 0), levelUps: rows.reduce((n, d) => n + d.levelUps, 0),
@@ -375,14 +365,13 @@ export function observeCareer(rating: (s: GameState) => number) {
         focus: log?.focus || s.training?.focus || 'balanced',
         pointsSpent, pointsOn: STAT_ORDER.filter(k => on[k]).map(k => `${k} ${on[k]}`).join(', '), pointsLeft,
         signings: (log?.signings ?? []).join('; '), releases: releases.join('; '), facilities: (log?.facilities ?? []).join('; '),
-        staff: (log?.staff ?? []).join('; '), events: (log?.events ?? []).join('; '), tactics: log?.tactics || `${s.lineup.tactics.attack}/${s.lineup.tactics.defence}`,
-        setPlays: (log?.setPlays ?? s.lineup.plays).join(' '), calling: log?.calling ?? 'none', callsMade: played?.callsMade ?? 0,
+        staff: (log?.staff ?? []).join('; '), events: (log?.events ?? []).join('; '), tactics: log?.tactics || `${s.lineup.tactics.offence}/${s.lineup.tactics.defence}`,
         match: matchText, ladder, premiers: history?.premiership ?? false,
         cash: s.money, cashDelta: s.money - (weekStartMoney ?? snap.money),
         ...(() => { const cap = capTotals(s.squad, s.capAccount, s.season); return { capUsed: cap.current, capLimit: cap.cap, capNext: cap.next, capProtected: cap.protectedExcess }; })(),
         finance: { ...weekFinance },
         xpGained, xpTraining, xpMatch, levelUps, starsGained,
-        squadOverall: squadOverall(s.squad), bestNine: rating(s), topOverall: topOverall(s.squad),
+        squadOverall: squadOverall(s.squad), bestFive: rating(s), topOverall: topOverall(s.squad),
         atCeiling: s.squad.filter(playerAtCeiling).length, squadSize: s.squad.length, inDebt: s.money < 0,
       };
       metrics.diary.push(row);

@@ -1,5 +1,5 @@
 import type { GameState, LadderRow } from '../../core/state';
-import { shortName } from '../../match/view/commentary';
+import { shortName } from '../../match/club/sheets';
 import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID, sortLadder } from '../../systems/fixtures';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { animateCardUi, cardMotionAvailable } from '../cardMotion';

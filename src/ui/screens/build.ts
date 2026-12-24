@@ -40,9 +40,6 @@ import { matchIncomeTier } from '../../systems/matchIncome';
 import { demolishWithUndo } from '../../systems/undo';
 import { POOL_POINTS_PER_BIAS, SCOUT_BIAS_PER_LEVEL, SCOUT_FEE_DISCOUNT_PER_LEVEL } from '../../systems/freeagency';
 import { REP_BASELINE } from '../../systems/league';
-import { coachsOfficeLevel } from '../../systems/matchday';
-import { officeUnlockLine } from '../coachCallsText';
-import { openCoachCallsScreen } from './coachCalls';
 import { drillDef, drillsFor } from '../../data/drills';
 import { openDrillsScreen } from './drills';
 import { clubLoopOn } from '../../systems/clubLoop';
@@ -81,7 +78,6 @@ const SPECIAL_COPY: Record<FacilityDefId, string> = {
 export interface BlurbContext {
   level: 1 | 2 | 3;
   reputation: number;
-  officeLevel?: number;
   tier?: import('../../data/financeRules').FinanceTier;
   /** The club loop is on (#965): no XP bonus; the building's weekly production and the drills it unlocks instead. */
   loop?: boolean;
@@ -141,13 +137,9 @@ export function signSpacesCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3, b
   return `Holds ${now} sponsors' signs (Club ▸ Sponsors)${next === undefined ? '' : `; ${next} at level ${level + 1}`}`;
 }
 
-/**
- * The Coach's Office's line (N9.6): morale, and the coach calls it unlocks, with
- * what the club's next level unlocks ("Level 2 unlocks Kick early, Run it, …"), or
- * that every call is unlocked. The calls come from CALLS.unlocks.
- */
-function officeCopy({ officeLevel = 0 }: BlurbContext): string {
-  return `+${SPECIAL_MAGNITUDE.morale} squad morale/week per level. Unlocks coach calls. ${officeUnlockLine(officeLevel)}`;
+/** The Coach's Office's line (N9.6). */
+function officeCopy(): string {
+  return `+${SPECIAL_MAGNITUDE.morale} squad morale/week per level.`;
 }
 
 /**
@@ -162,7 +154,7 @@ function sponsorCopy({ level, reputation, tier = 'premier', loop, tile }: BlurbC
 
 function facilitySpecialCopy(def: FacilityDef, ctx: BlurbContext): string {
   if (def.id === 'sponsorBoard') return sponsorCopy(ctx);
-  if (def.id === 'coachsOffice') return officeCopy(ctx);
+  if (def.id === 'coachsOffice') return officeCopy();
   return SPECIAL_COPY[def.id];
 }
 
@@ -239,7 +231,7 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
   }]);
   const drills = loop ? drillsFor(def.id).map(d => d.name) : [];
   const hint = drills.length ? `Opens ${drills.join(' and ')}.` : undefined;
-  const ctx: BlurbContext = { level, reputation: s.reputation, officeLevel: coachsOfficeLevel(s), tier: matchIncomeTier(s), loop, tile: true };
+  const ctx: BlurbContext = { level, reputation: s.reputation, tier: matchIncomeTier(s), loop, tile: true };
   const details = loop ? [extraLoopDetails(def, level).filter(Boolean).join(' · '), facilitySpecialCopy(def, ctx)].filter(Boolean).join('. ')
     : facilityBlurb(def, ctx);
   const cash: CardPrice | undefined = built || locked ? undefined : { kind: 'cash', amount: price, ...(was === null ? {} : { was }) };
@@ -320,7 +312,6 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
   const render = (): void => {
     const s = getState();
     const reputation = s.reputation;
-    const officeLevel = coachsOfficeLevel(s);
     const loop = clubLoopOn(s);
     const tiles = Object.values(FACILITY_CATALOG)
       .filter(def => !plot || def.id !== 'grandstand')
@@ -339,7 +330,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
             }));
           }
           if (def.id === selected) showOffer(def, card, offer);
-          return el('div', { class: 'nrl-build-card-slot' }, card, ...(def.id === 'coachsOffice' ? [seeCallsButton()] : []));
+          return el('div', { class: 'nrl-build-card-slot' }, card);
         }
         const blocked = buildBlocker(def, s);
         const canOpen = !blocked || def.id === 'grandstand';
@@ -360,7 +351,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
             el('span', { class: 'nrl-build-title', text: def.name }),
             // A unique facility already built has no price to pay (3c: "—").
             buildCostEl(built ? null : buildPriceView(s, def, 1))),
-          el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, officeLevel, tier: matchIncomeTier(s), loop, tile: true }) }),
+          el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, tier: matchIncomeTier(s), loop, tile: true }) }),
           // Can't build: the meta line turns amber and says why first. One only and on the grounds (SuperCOOKED 22):
           // green, its level, and where to upgrade it.
           blocked
@@ -370,8 +361,6 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
             : el('div', { class: 'nrl-build-meta', text: meta }),
         );
         row.setAttribute('data-build-tile', def.id);
-        // The Coach's Office's tile opens the Coach calls page, built or not, buildable or not.
-        if (def.id === 'coachsOffice') row.append(seeCallsButton());
         if (canOpen) {
           const go = (): void => place(def);
           row.addEventListener('click', go);
@@ -501,21 +490,6 @@ export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsS
   draw();
 }
 
-/**
- * "See coach calls" (the Coach's Office's tile and card): opens the Coach calls
- * page. On a tile that is itself a button, so its tap and Enter stop here.
- */
-function seeCallsButton(): HTMLButtonElement {
-  const b = button('See coach calls ▸', () => {
-    closeModal();
-    openCoachCallsScreen();
-  }, { class: 'nrl-build-calls' });
-  b.setAttribute('data-see-calls', '');
-  b.addEventListener('click', (e) => e.stopPropagation());
-  b.addEventListener('keydown', (e) => e.stopPropagation());
-  return b;
-}
-
 /** "▬▬▭ LEVEL 2 of 3" (SuperCOOKED 21). */
 function levelPips(level: number): HTMLElement {
   const pips = el('span', { class: 'nrl-facility-pips', attrs: { 'aria-hidden': 'true' } });
@@ -531,7 +505,7 @@ function levelPips(level: number): HTMLElement {
 function levelBox(def: FacilityDef, level: 1 | 2 | 3, tag: string, next: boolean): HTMLElement {
   const s = getState();
   const loop = clubLoopOn(s);
-  const blurb = facilityBlurb(def, { level, tier: matchIncomeTier(s), reputation: s.reputation, officeLevel: coachsOfficeLevel(s), loop });
+  const blurb = facilityBlurb(def, { level, tier: matchIncomeTier(s), reputation: s.reputation, loop });
   // The club loop (#965): the big figure is the week's production, the line the drills and the rest.
   const made = loop && def.production ? def.production : null;
   if (loop) {
@@ -585,7 +559,6 @@ function renderFacilityBody(facility: PlacedFacility, def: FacilityDef): HTMLEle
         levelBox(def, facility.level as 1 | 2 | 3, 'Now', false),
         ...(atMax ? [] : [levelBox(def, nextLevel, `Level ${nextLevel}`, true)])),
       el('div', { class: 'nrl-facility-upkeep', text: upkeepText }),
-      ...(def.id === 'coachsOffice' ? [seeCallsButton()] : []),
       ...(def.id === 'trainingPaddock' && clubLoopOn(getState()) ? [paddockDrill(facility)] : [])),
   );
 
@@ -755,15 +728,7 @@ export const BUILD_CSS = `
 .nrl-build-meta { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-build-meta.nrl-build-why { color: var(--nrl-neg); }
 .nrl-build-meta.nrl-build-why.nrl-build-built { color: var(--nrl-pos); }
-/* The Coach's Office's way to the Coach calls page: a 44px link-style button at the foot of its tile and card. */
-.nrl-btn.nrl-build-calls {
-  align-self: flex-start; min-height: 44px; padding: 0 10px; margin-top: 2px;
-  background: transparent; box-shadow: inset 0 0 0 1px var(--nrl-line); color: var(--nrl-accent);
-  font-size: 0.875rem; text-transform: none; letter-spacing: 0.02em; white-space: normal; text-align: left;
-}
-/* An unaffordable Coach's Office still opens the page: its tile dims all but the button. */
-.nrl-build-row-disabled:has(.nrl-build-calls) { opacity: 1; }
-.nrl-build-row-disabled:has(.nrl-build-calls) > :not(.nrl-build-calls) { opacity: 0.55; }
+
 
 /* SuperCOOKED 21: the facility card, on the right so the building stays in view. No dim and
    no catch-all behind it: taps beside it reach the grounds. */

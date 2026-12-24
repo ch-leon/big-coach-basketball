@@ -148,7 +148,7 @@ export const TAP_COUNT = Math.max(...STEPS.map((s) => s.tap));
  * screen's nav key. They carry what the old tour's steps for these screens said.
  */
 export const HINTS: Readonly<Record<string, string>> = {
-  lineup: 'Pick your nine on the Pitch and open Roles to appoint your captain or goal-kicker.',
+  lineup: 'Pick your five on the Court and open Roles to appoint your captain.',
   news: 'Your inbox: decisions on top (one due this week turns Play Week red), then results and warnings.',
   finance: "See where every dollar comes and goes here, and find the board's season goals in Staff & Board.",
   contracts: 'Keep an eye on expiry dates so you can re-sign a bloke before he walks or sell him for a fee.',

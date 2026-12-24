@@ -22,7 +22,7 @@ import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { devSettingsEntryVisible } from '../labs/flags';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
-import { bus, type Events } from '../core/events';
+import { bus } from '../core/events';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
 import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
@@ -157,7 +157,6 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
-  private sfxCount = 0;
   /** Decoded recordings by file name; null while loading or after a failed load. */
   private samples = new Map<string, AudioBuffer | null>();
   /** Loads tried per file and when the next is allowed, so one that never arrives is not asked for at every tackle. */
@@ -403,7 +402,6 @@ export class AudioEngine {
     this.nextTake.set(name, take + 1);
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    if (opts.vary) src.playbackRate.value = pitchVariation(this.sfxCount++);
     const gain = this.ctx.createGain();
     gain.gain.value = sample.gain * (opts.gain ?? 1);
     src.connect(gain);
@@ -455,13 +453,6 @@ export class AudioEngine {
     });
   }
 
-  private later(fn: () => void, ms: number): void {
-    const t = setTimeout(() => {
-      this.timers.delete(t);
-      fn();
-    }, ms);
-    this.timers.add(t);
-  }
 
   /** Tear down: unsubscribe bus handlers, then close the context, after `fade` seconds if a sound should finish softly. */
   dispose(fade = 0): void {

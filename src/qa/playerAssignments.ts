@@ -1,5 +1,5 @@
 // Production League opening matches, paired from the same migrated Week 4 save.
-import { PROGRESSION, type Difficulty } from '../config';
+import { ON_FIELD, PROGRESSION, type Difficulty } from '../config';
 import { bus, type Events } from '../core/events';
 import { __setStorage, __unlockSaves, exportSave, flushSaveMeta, getActiveSlot, importSave,
   installImportedSave, loadSlot, setActiveSlot, saveIfChanged } from '../core/save';
@@ -15,9 +15,10 @@ import { isFieldable, resolveLineup } from '../systems/lineup';
 import { reconcileMatchIncome } from '../systems/matchIncome';
 import { captureCampAction, confirmCampAction } from '../systems/playerAssignmentCommit';
 import { awayPlayerIds, currentSkillsCamp, projectCampDeparture } from '../systems/playerAssignments';
-import { foldEvents, playerOfTheMatch } from '../systems/stats';
-import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
+import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, performanceXp, setSpendMode, xpBonusFacilities,
   setSpendPointsMyself, trainPlayer, traitMult } from '../systems/training';
+import { BENCH } from '../match/club/plans';
+import { hasStaff } from '../systems/staff';
 import { advanceWeekAsTapped, checkState, emptyTally, registerAllSystems, tallyNet } from './soak';
 
 export type AssignmentQARole = 'starter' | 'bench' | 'reserve';
@@ -134,17 +135,17 @@ function matchReport(run: WeekRun, id: string) {
   const starters = (own.roster ?? []).flatMap(p => p.id ? [p.id] : []);
   const bench = (own.bench ?? []).flatMap(p => p.id ? [p.id] : []);
   const ids = [...starters, ...bench];
-  requireThat(own.roster?.length === 9 && own.bench?.length === 4
-    && starters.length === 9 && bench.length === 4 && new Set(ids).size === 13
+  requireThat(own.roster?.length === ON_FIELD && own.bench?.length === BENCH.size
+    && starters.length === ON_FIELD && bench.length === BENCH.size && new Set(ids).size === ON_FIELD + BENCH.size
     && ids.every(id => isFieldable(findPlayer(kickoffState, id)) && !awayPlayerIds(kickoffState).has(id)),
-  'kickoff sheet does not contain nine legal starters and four legal bench players');
+  'the match sheet does not contain five legal starters and a full legal bench');
   const role: AssignmentQARole | 'away' = awayPlayerIds(kickoffState).has(id) ? 'away'
     : starters.includes(id) ? 'starter' : bench.includes(id) ? 'bench' : 'reserve';
   const { homeScore, awayScore, events, injuries } = finished.result;
   return { fixtureId: kickoff.fixture.id, competitionId: kickoff.fixture.competitionId, seed: kickoff.live.seed,
     week: kickoffState.week, home: kickoff.fixture.homeId, away: kickoff.fixture.awayId,
     homeScore, awayScore, events: events.length, injuries: injuries.length, starters, bench, role,
-    captain: own.captain, kicker: own.kicker };
+    captain: own.captain };
 }
 
 function ownedPeople(state: GameState) {
@@ -308,11 +309,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     const match = declineOpen.finished;
     const { home, away } = declineOpen.kickoff;
     const own = home.clubId === declineStart.clubId ? home : away;
-    const tally = foldEvents(match.result.events, own).get(id);
-    const potm = playerOfTheMatch(match.result, home, away);
-    const momentsBase = role === 'reserve' ? 0 : (tally?.tries ?? 0) * PROGRESSION.TRY_XP
-      + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
-      + (potm?.teamId === declineStart.clubId && potm.playerId === id ? PROGRESSION.POTM_XP : 0);
+    const momentsBase = role === 'reserve' ? 0 : performanceXp(match.result, own, id, hasStaff(declineStart, 'assistantCoach'));
     const clubMultiplier = ageMod(age) * traitMult(player) * result.facilitiesXpMultiplier;
     requireThat(close(result.decline.development.weeklyXp, PROGRESSION.WEEKLY_XP * injuryMult(player) * clubMultiplier)
       && close(result.decline.development.matchXp, (appearanceBase + momentsBase) * clubMultiplier),
@@ -357,7 +354,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     requireThat(campMatch.fixtureId === declineMatch.fixtureId && campMatch.competitionId === declineMatch.competitionId
       && campMatch.seed === declineMatch.seed, 'the pair played different opening fixtures or seeds');
     requireThat(campMatch.role === 'away' && !campMatch.starters.includes(id) && !campMatch.bench.includes(id)
-      && campMatch.captain !== id && campMatch.kicker !== id, 'camp participant appeared in the opening sheet');
+      && campMatch.captain !== id, 'camp participant appeared in the opening sheet');
     requireThat(isFieldable(returned), 'camp participant did not return fit and unbanned');
     const repeatSelection = resolveLineup(campOpen.after.lineup, campOpen.after.squad);
     requireThat(role !== 'starter' || repeatSelection.starters.some(p => p?.id === id), 'the returned starter did not reclaim his saved place');

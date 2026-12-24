@@ -3,21 +3,20 @@ import { discoveredFreeAgents } from '../systems/playerCareer';
 // Plays whole seasons through the game's tick pipeline with matches auto-simmed
 // and checks invariants every week: no NaN or Infinity anywhere in GameState,
 // no player in two places, rival squads never empty, the events deck within its
-// limits, and saves that round-trip through migrateState. It also builds
-// old-version saves (v1–v8) from a live game and plays on from them, and plays on
-// from any real save handed to it (tests/fixtures/saves, tests/qa/corpus.test.ts).
+// limits, and saves that round-trip through migrateState. It also plays on from any
+// real save handed to it.
 // Used by scripts/soak.ts (npm run soak) and, at a smaller size, by
 // tests/qa/soak.test.ts. Never imported by the game. No Phaser.
-import { createNewGame, FINANCE_LINES, getState, loadState, setState, type FinanceLine, type Fixture, type GameState, type PendingEvent, type Player } from '../core/state';
+import { createNewGame, FINANCE_LINES, getState, loadState, setState, type FinanceLine, type Fixture, type GameState, type PendingEvent, type Player, type StaffRole } from '../core/state';
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
-import { migrateState, MIGRATIONS } from '../core/save';
+import { migrateState } from '../core/save';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
 import { registerGameSystems } from '../systems/registerGameSystems';
 import { isFacilityOpen } from '../systems/unlocks';
 import { isTrainingFocus, setSpendMode, setTrainingFocus, weakestStat } from '../systems/training';
-import { hasStaff, hireStaff, type HireRole } from '../systems/staff';
+import { hasStaff, hireStaff } from '../systems/staff';
 import { STAFF_APPOINTMENT_PRICES } from '../data/financeRules';
 import { classifyReason, homeGate, weeklyIncome, weeklyOverhead, weeklyUpkeep, weeklyWages } from '../systems/economy';
 import { signPlayer, signingFee } from '../systems/freeagency';
@@ -26,14 +25,10 @@ import { chooseEvent, eventAvailable, eventChoiceProblem, signRivalPlayer } from
 import { RIVAL_SQUAD_MIN } from '../systems/rivals';
 import { STRENGTH_MAX, STRENGTH_MIN } from '../systems/league';
 import { BENCH } from '../match/club/plans';
-import { onRivalPlanChanges, rivalSheet } from '../systems/rivalRound';
-import { BACKS, PACK, type StyleEntry, type TeamTactics } from '../match/club/plans';
+import { rivalSheet } from '../systems/rivalRound';
+import { DEFAULT_TACTICS, type TeamTactics } from '../match/club/plans';
 import { runMatch } from '../match/club/match';
-import { fullMatch } from '../match/league/rules';
-import { FIELD_LENGTH } from '../match/core/field';
-import { MATCH_PREVIEW } from '../match/preview';
-import { FORTY_TWENTY_ENABLED } from '../match/league/touch';
-import { DEFAULT_FIELD_LENGTH } from '../labs/fieldLength';
+import { clubMatchRules } from '../match/club/rules';
 import { overallRating } from '../data/player';
 import { cardById } from '../data/events';
 import { FACILITY_CATALOG, upgradeCost, type FacilityDefId } from '../data/facility';
@@ -72,8 +67,6 @@ export interface SoakOptions {
   buildings?: { defId: FacilityDefId; level: 1 | 2 | 3 }[];
   /** Persona id (or a supplied config for policy experiments). Required in persona mode. */
   persona?: string | PersonaConfig;
-  /** Start from a save of this version (built from the fresh game) instead of v-current. */
-  fromVersion?: number;
   /**
    * Start from this parsed save (any version; it is migrated first) instead of a new
    * game: the save corpus (tests/fixtures/saves) plays on from real phone saves.
@@ -94,11 +87,11 @@ export interface SoakOptions {
 /**
  * The rating gap between the player's club and the league at one moment (#138):
  * the mean overall of the player's best ON_FIELD against the rivals' strength
- * (each rival's strength is the mean overall of its own best nine).
+ * (each rival's strength is the mean overall of its own best five).
  */
 export interface GapSample {
-  /** Mean overall of the player's best nine (one decimal). */
-  bestNine: number;
+  /** Mean overall of the player's best five (one decimal). */
+  bestFive: number;
   /** Mean rival strength (one decimal). */
   rivalMean: number;
   /** Weakest and strongest rival. */
@@ -156,8 +149,8 @@ export interface SeasonSample extends GapSample {
   /**
    * The player's win rate against his nearest-rated rivals (N12.1): wins ÷ games
    * in the regular season against the NEAR_RIVALS rivals whose strength is nearest
-   * the player's best-nine mean at the end of the regular season (both are the
-   * mean overall of a best nine; ties go to the lower club id). A draw is a game
+   * the player's best-five mean at the end of the regular season (both are the
+   * mean overall of a best five; ties go to the lower club id). A draw is a game
    * not won; finals are left out. 0 when no such game was played (nearRivalGames 0).
    */
   nearRivalWinRate: number;
@@ -168,7 +161,7 @@ export interface SeasonSample extends GapSample {
    * squad now plays a man down, so only a club with no fit player forfeits, 0-0-24).
    */
   forfeits: number;
-  // bestNine / rivalMean / rivalRange (GapSample), madeFinals and the near-rival
+  // bestFive / rivalMean / rivalRange (GapSample), madeFinals and the near-rival
   // record are taken at the end of the regular season: the squad that produced
   // the record, before the rollover.
   /** Players recruited from the unsigned market or rival offers this season (0 when idle). */
@@ -180,18 +173,16 @@ export interface SeasonSample extends GapSample {
   /** The season's money by source (#161): the rollover's prize and grants count for the season they close. */
   finance: FinanceTally;
   /**
-   * Rival-v-rival styles this season (N14.2, --live-rivals). Attacks and
-   * defences are how many distinct presets the games used; switches are the
-   * break-rule plan changes in them. All zero when the cheap sim played the round.
+   * Rival-v-rival styles this season (N14.2, --live-rivals): how many distinct offences
+   * and defences the games used. All zero when the cheap sim played the round.
    */
   styleMix: StyleMix;
 }
 
-/** Distinct styles and break-rule switches in one season's rival-v-rival games (N14.2). */
+/** Distinct styles in one season's rival-v-rival games (N14.2). */
 export interface StyleMix {
-  attacks: number;
+  offences: number;
   defences: number;
-  switches: number;
   games: number;
 }
 
@@ -205,54 +196,13 @@ export interface StyleGame {
   homeStrength: number;
   awayStrength: number;
   homeScore: number;
-  /** Break-rule plan changes in this game (N14.2). 0 when the result carried none. */
-  switches: number;
   /**
-   * Each side's fielded nine as the week began (mean overall of the nine its coach
-   * picks from its fit men), beside the strength, which is the best nine of the
+   * Each side's fielded five as the week began (mean overall of the nine its coach
+   * picks from its fit men), beside the strength, which is the best five of the
    * whole squad, injured men too (#322). Absent on games recorded before it.
    */
   homeFielded?: number;
   awayFielded?: number;
-  /** Each side's fielded nine by shape (#322 diagnostic). Absent on games recorded before it. */
-  homeShape?: NineShape;
-  awayShape?: NineShape;
-}
-
-/**
- * What a fielded nine looks like (#322): the backs' Speed over the nine's, the
- * pack's Strength over the nine's, the nine's mean of each stat, and its mean age.
- * Read beside the style so a label that picks weak (or old) squads shows up.
- */
-export interface NineShape {
-  backsSpeed: number;
-  packStrength: number;
-  speed: number;
-  strength: number;
-  handling: number;
-  shooting: number;
-  hoopsIQ: number;
-  stamina: number;
-  age: number;
-}
-
-const SHAPE_KEYS: readonly (keyof NineShape)[] = ['backsSpeed', 'packStrength', 'speed', 'strength', 'handling', 'shooting', 'hoopsIQ', 'stamina', 'age'];
-
-/** A nine's shape from its roster entries; ages by id from the squad (0 when none match). Pure. */
-export function nineShape(roster: readonly (StyleEntry & { id?: string })[], ages: ReadonlyMap<string, number> = new Map()): NineShape {
-  const men = roster.filter((e) => e.stats);
-  const avg = (xs: readonly number[]): number => xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : 0;
-  const stat = (k: 'speed' | 'strength' | 'handling' | 'shooting' | 'hoopsIQ' | 'stamina', roles?: readonly string[]): number =>
-    avg(men.filter((e) => !roles || roles.includes(e.position)).map((e) => e.stats![k]));
-  const speed = stat('speed');
-  const strength = stat('strength');
-  const backs = men.some((e) => BACKS.includes(e.position)) ? stat('speed', BACKS) - speed : 0;
-  const pack = men.some((e) => PACK.includes(e.position)) ? stat('strength', PACK) - strength : 0;
-  const known = men.flatMap((e) => {
-    const age = e.id !== undefined ? ages.get(e.id) : undefined;
-    return age === undefined ? [] : [age];
-  });
-  return { backsSpeed: backs, packStrength: pack, speed, strength, handling: stat('handling'), shooting: stat('shooting'), hoopsIQ: stat('hoopsIQ'), stamina: stat('stamina'), age: avg(known) };
 }
 
 export interface SoakResult {
@@ -264,7 +214,6 @@ export interface SoakResult {
   /** Loaded input is not comparable with a fresh-career baseline. */
   fromSave?: boolean;
   difficulty?: Difficulty;
-  fromVersion?: number;
   /** Rival rounds were played on the live sim (--live-rivals, N12.1). */
   liveRivals?: boolean;
   /** --live-rivals only: every rival-v-rival game played on the live sim (#249). */
@@ -274,8 +223,8 @@ export interface SoakResult {
   seasons: SeasonSample[];
   problems: string[];
   ms: number;
-  /** Clock and field the live matches in this process actually used. */
-  match?: { fieldLength: number; halfMinutes: number; halves: number; totalMinutes: number };
+  /** The clock the live matches in this process actually used. */
+  match?: MeasuredMatch;
 }
 
 let unregisterFinance: (() => void) | undefined;
@@ -301,18 +250,18 @@ export function nonFinitePaths(v: unknown, path = 'state', out: string[] = []): 
 }
 
 /** Mean overall of the best `n` of a squad (not clamped to the rival band), one decimal. */
-export function bestNineMean(squad: readonly Player[], n = ON_FIELD): number {
+export function bestFiveMean(squad: readonly Player[], n = ON_FIELD): number {
   if (squad.length === 0) return 0;
   const best = squad.map(overallRating).sort((a, b) => b - a).slice(0, n);
   return Math.round((best.reduce((t, x) => t + x, 0) / best.length) * 10) / 10;
 }
 
-/** The rating gap right now: the player's best nine against the rivals' strengths. */
+/** The rating gap right now: the player's best five against the rivals' strengths. */
 export function gapSample(s: GameState): GapSample {
   const strengths = s.league.clubs.filter((c) => c.id !== s.clubId).map((c) => c.strength);
   const rivalMean = strengths.length ? Math.round((strengths.reduce((t, x) => t + x, 0) / strengths.length) * 10) / 10 : 0;
   return {
-    bestNine: bestNineMean(s.squad),
+    bestFive: bestFiveMean(s.squad),
     rivalMean,
     rivalRange: strengths.length ? [Math.min(...strengths), Math.max(...strengths)] : [0, 0],
   };
@@ -322,12 +271,12 @@ export function gapSample(s: GameState): GapSample {
 export const NEAR_RIVALS = 3;
 
 /**
- * The `n` rivals whose strength is nearest the player's best-nine mean (N12.1),
+ * The `n` rivals whose strength is nearest the player's best-five mean (N12.1),
  * nearest first; ties go to the lower club id so the pick never depends on the
  * league's order.
  */
 export function nearestRivals(s: GameState, n = NEAR_RIVALS): string[] {
-  const nine = bestNineMean(s.squad);
+  const nine = bestFiveMean(s.squad);
   return s.league.clubs
     .filter((c) => c.id !== s.clubId)
     .map((c) => ({ id: c.id, d: Math.abs(c.strength - nine) }))
@@ -371,7 +320,7 @@ export function checkState(s: GameState): string[] {
   if (!isTrainingFocus(s.training?.focus)) out.push(`invalid training focus: ${String(s.training?.focus)}`);
   for (const c of s.league.clubs) {
     if (c.id === s.clubId) continue;
-    if (!c.squad || c.squad.length < Math.min(RIVAL_SQUAD_MIN, 13)) out.push(`${c.id} squad too small: ${c.squad?.length ?? 0}`);
+    if (!c.squad || c.squad.length < RIVAL_SQUAD_MIN) out.push(`${c.id} squad too small: ${c.squad?.length ?? 0}`);
     if (c.strength < STRENGTH_MIN || c.strength > STRENGTH_MAX) out.push(`${c.id} strength out of band: ${c.strength}`);
   }
   const weeklyCards = s.eventDeck.pending.filter((p) => cardById(p.cardId)?.when?.offer !== 'rollover');
@@ -389,96 +338,6 @@ export function checkState(s: GameState): string[] {
   return out;
 }
 
-/**
- * Build an old-version save from a current state by undoing each migration's
- * additions: the shape a player on that version would have saved.
- */
-export function asOldSave(s: GameState, version: number): Record<string, unknown> {
-  const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown> & GameState;
-  const out: Record<string, unknown> = raw;
-  if (version < 33) {
-    delete out.competitionRewards;
-    if (raw.competitions) delete raw.competitions.openCupEntry;
-    for (const club of raw.league.clubs) delete club.reputation;
-  }
-  // Synthetic old saves predate the new-career ladder, just like the real corpus.
-  delete out.unlocks;
-  delete out.preseason;
-  raw.league.fixtures = raw.league.fixtures.filter((f) => f.round > 0);
-  // v23: set plays (#326). Stripped first so the lineup steps below rebuild it without them.
-  if (version < 23) {
-    delete out.playbook;
-    if (raw.lineup) {
-      const { plays: _plays, ...lineup } = raw.lineup;
-      raw.lineup = lineup as GameState['lineup'];
-    }
-  }
-  if (version < 20) {
-    const settings = out.settings;
-    if (settings && typeof settings === 'object') {
-      const { playbackSpeed: _p, ...rest } = settings as GameState['settings'];
-      out.settings = rest;
-    }
-  }
-  if (version < 19) delete out.staff;
-  if (version < 18) delete out.boardLoan;
-  if (version < 17) out.finance = raw.finance.map(({ overhead: _o, ...lines }) => lines);
-  if (version < 16) delete out.training;
-  if (version < 15 && raw.lineup) {
-    const { kicker: _k, captain: _c, ...lineup } = raw.lineup;
-    out.lineup = lineup;
-  }
-  if (version < 11) delete out.lineup;
-  if (version < 10) delete out.finance;
-  if (version < 9) delete out.kit;
-  if (version < 8) raw.league = { ...raw.league, clubs: raw.league.clubs.map(({ squad: _s, ...c }) => c) };
-  if (version < 7) delete out.eventDeck;
-  if (version < 6) {
-    const strings = (list: Player[]): unknown[] => list.map((p) => ({ ...p, traits: p.traits.map((t) => (t.id === 'hitman' ? 'hardMan' : t.id)) }));
-    out.squad = strings(raw.squad);
-    out.freeAgents = strings(raw.freeAgents);
-  }
-  if (version < 5) { delete out.boardPatience; delete out.objectives; }
-  if (version < 4) {
-    const strip = (list: unknown[]): unknown[] => list.map((p) => {
-      const { career: _c, joinedSeason: _j, ...rest } = p as Record<string, unknown>;
-      return rest;
-    });
-    out.squad = strip(out.squad as unknown[]);
-    out.freeAgents = strip(out.freeAgents as unknown[]);
-  }
-  if (version < 3) out.settings = { ...(raw.settings as object), difficulty: undefined };
-  // v21: bans and chain flags (#324). Stripped last so an earlier step that
-  // rebuilds the squad from `raw` does not put suspendedWeeks back.
-  if (version < 22) delete out.recentPlans;
-  if (version < 21) {
-    const stripBan = (list: unknown): unknown =>
-      Array.isArray(list)
-        ? list.map((p) => {
-            if (!p || typeof p !== 'object') return p;
-            const { suspendedWeeks: _s, ...rest } = p as { suspendedWeeks?: number };
-            return rest;
-          })
-        : list;
-    out.squad = stripBan(out.squad);
-    out.freeAgents = stripBan(out.freeAgents);
-    const league = out.league as GameState['league'] | undefined;
-    if (league?.clubs) {
-      out.league = {
-        ...league,
-        clubs: league.clubs.map((c) => (c.squad ? { ...c, squad: stripBan(c.squad) as Player[] } : c)),
-      };
-    }
-    const deck = out.eventDeck as GameState['eventDeck'] | undefined;
-    if (deck) {
-      const { flags: _f, ...rest } = deck;
-      out.eventDeck = rest;
-    }
-  }
-  out.version = version;
-  return out;
-}
-
 /** What the managed manager signed this week, for the season's tally. */
 interface Signed { count: number; fees: number; overall: number }
 
@@ -488,8 +347,8 @@ export const MANAGED = {
   BUILDS: ['trainingPaddock', 'teamGym'] as readonly FacilityDefId[],
   BUILD_RESERVE: 40_000,
   /** Never let the squad fall below this many players. */
-  SQUAD_FLOOR: 17,
-  /** Sign a free agent who beats the ninth-best player by at least this much. */
+  SQUAD_FLOOR: 11,
+  /** Sign a free agent who beats the fifth-best player by at least this much. */
   STAR_MARGIN: 2,
   /** Money kept back after a star's fee plus WAGE_WEEKS of their wage. */
   STAR_RESERVE: 50_000,
@@ -507,7 +366,7 @@ export const MANAGED = {
  * Coach and the Analyst once their effects landed). Welfare stays last, and
  * his cut is unchanged.
  */
-export const MANAGED_STAFF: readonly HireRole[] = ['assistantCoach', 'analyst', 'welfare'];
+export const MANAGED_STAFF: readonly StaffRole[] = ['assistantCoach', 'analyst', 'welfare'];
 
 /** The club's next home fixture from this week, if any. */
 function nextHomeFixture(s: GameState): Fixture | undefined {
@@ -599,7 +458,7 @@ function trySign(p: Player): number | null {
  * Paddock then a Team Gym once it can keep a reserve; seats a sold-out crowd
  * with a Grandstand and its upgrades (#169); keeps SQUAD_FLOOR players (the
  * best free agent it can pay for, fee plus WAGE_WEEKS of wages); and signs one
- * star a week — a free agent who would walk into the best nine — when the fee
+ * star a week — a free agent who would walk into the best five — when the fee
  * plus wages still leaves STAR_RESERVE and the weekly net after their wage stays
  * above −BURN_ALLOWED. Signing fees are read off the balance, so the tally
  * follows whatever the fee formula is.
@@ -672,21 +531,17 @@ function manage(): Signed {
  * live sim (in place in Node, which has no Worker). The week holds at the
  * player's kick-off for the Match scene; the soak plays that match here,
  * headless, with the options the watched match was given, and full time
- * ('match:finished') releases the week. That is the rival's break rule and,
- * on Hard, his coach. It is not a fast-forward, so an Assistant Coach does
- * not change the player's plan. Call outside withFastForward.
+ * ('match:finished') releases the week. Call outside withFastForward.
  */
-/** Clock and field frozen for this process. Field length is not a runMatch argument. */
-export function measuredMatch(): { fieldLength: number; halfMinutes: number; halves: number; totalMinutes: number; fortyTwenty: boolean; how: string } {
-  const length = fullMatch();
-  const name = (globalThis as { name?: unknown }).name;
-  const how = MATCH_PREVIEW
-    ? `FIELD_LENGTH is ${FIELD_LENGTH}m because NRL_MATCH_PREVIEW_LENGTH=${MATCH_PREVIEW.fieldLength} (vite define __NRL_MATCH_PREVIEW__, read in src/match/core/field.ts).`
-    : `FIELD_LENGTH is ${FIELD_LENGTH}m from bootFieldLength() in src/match/fieldSettings.ts. Headless Node treats the process as a worker and reads globalThis.name (${typeof name === 'string' ? name : 'unset'}). With no --field- suffix it is DEFAULT_FIELD_LENGTH (${DEFAULT_FIELD_LENGTH}m); match-skip|background|replay|art--field-100|80|60 select a length (src/labs/fieldLength.ts, NRL_SOAK_FIELD in scripts/primeField.ts). Experiments can store 100, 80 or 60 in the browser and reload; runMatch has no field-length argument.`;
-  return { fieldLength: FIELD_LENGTH, halfMinutes: length.halfMinutes, halves: length.halves, totalMinutes: length.halves * length.halfMinutes, fortyTwenty: FORTY_TWENTY_ENABLED, how };
+export interface MeasuredMatch { quarters: number; quarterMinutes: number; totalMinutes: number }
+
+/** The clock the matches in this run are played on. */
+export function measuredMatch(): MeasuredMatch {
+  const { quarters, quarterSeconds } = clubMatchRules();
+  return { quarters, quarterMinutes: quarterSeconds / 60, totalMinutes: quarters * quarterSeconds / 60 };
 }
 
-export function advanceWeekAsTapped(opts: { playerAiCoach?: boolean } = {}): void {
+export function advanceWeekAsTapped(): void {
   const kickOff: { match: Events['match:started'] | null } = { match: null };
   const off = bus.on('match:started', (m) => { kickOff.match = m; });
   try {
@@ -696,24 +551,12 @@ export function advanceWeekAsTapped(opts: { playerAiCoach?: boolean } = {}): voi
   }
   const m = kickOff.match;
   if (!m) return;
-  const { seed, weather, injuryRate, goldenPoint, aiCoach, difficultyEdge, breakRuleSides, aiRival } = m.live;
-  const coaches = [...(aiCoach ?? [])];
-  if (opts.playerAiCoach) {
-    const side = m.fixture.homeId === getState().clubId ? 'home' as const : 'away' as const;
-    if (!coaches.includes(side)) coaches.push(side);
-  }
-  const length = fullMatch();
+  const { seed, injuryRate, difficultyEdge } = m.live;
   const result = runMatch(m.home, m.away, {
-    seed, weather, length,
-    ...(m.live.scuffles ? {scuffles:m.live.scuffles} : {}),
+    seed,
     ...(injuryRate !== undefined ? { injuryRate } : {}),
     // The rival's difficulty edge (N12.2): Hard and Easy play him up or down, as matchday does.
     ...(difficultyEdge ? { difficultyEdge } : {}),
-    ...(coaches.length ? { aiCoach: coaches } : {}),
-    // The rival's plan changes at the breaks (N14.1), as fast-forward plays it.
-    ...(aiRival ? { aiRival } : {}),
-    ...(breakRuleSides?.length ? { breakRuleSides } : {}),
-    ...(goldenPoint ? { goldenPoint } : {}),
   });
   bus.emit('match:finished', { fixture: m.fixture, result });
 }
@@ -733,8 +576,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
     const career = emptyCareerMetrics();
     career.saves.push({ season: 0, ok: false, repairs: [], changed: false, message });
     return { seed: opts.seed, mode: opts.mode, ...(config ? { persona: config, career, pack: opts.pack ?? 'au', difficulty: opts.difficulty ?? 'normal', fromSave: opts.fromSave !== undefined } : {}),
-      ...(opts.fromVersion !== undefined ? { fromVersion: opts.fromVersion } : {}),
-      start: { bestNine: 0, rivalMean: 0, rivalRange: [0, 0] }, seasons: [], problems: [message], ms: Date.now() - t0 };
+      start: { bestFive: 0, rivalMean: 0, rivalRange: [0, 0] }, seasons: [], problems: [message], ms: Date.now() - t0 };
   };
   if (opts.fromSave !== undefined) {
     const res = migrateState(opts.fromSave);
@@ -744,16 +586,10 @@ export function runSoak(opts: SoakOptions): SoakResult {
   } else {
     createNewGame(`Soak ${opts.seed}`, opts.seed, { difficulty: opts.difficulty });
     initLeague(getState());
-    if (opts.fromVersion !== undefined) {
-      const res = migrateState(asOldSave(getState(), opts.fromVersion));
-      if (!res.ok) return failedLoad(`v${opts.fromVersion} save failed to migrate: ${res.message}`);
-      initialLoad = { season: res.state.season, ok: true, repairs: res.repairs, changed: true };
-      loadState(res.state);
-    }
   }
   if (opts.liveRivals) setState({ settings: { ...getState().settings, liveRivals: true } });
   registerAllSystems();
-  const observer = config ? observeCareer(s => bestNineMean(s.squad)) : undefined;
+  const observer = config ? observeCareer(s => bestFiveMean(s.squad)) : undefined;
   if (observer && initialLoad) observer.metrics.saves.push(initialLoad);
   const manager = config ? createPersonaManager(config, opts.seed, { buildFirstFree, weeklyNet }) : undefined;
   const matchUsed = config ? measuredMatch() : undefined;
@@ -801,17 +637,12 @@ export function runSoak(opts: SoakOptions): SoakResult {
 
   // Fast-forward plays every match headless; --live-rivals weeks are Advance Week (advanceWeekAsTapped).
   // --live-rivals: the rival-v-rival games and the styles they were played with (#249).
-  // Plan changes are counted as each result lands (N14.2) and are not stored on the fixture.
   const styleGames: StyleGame[] = [];
-  const planChanges = new Map<string, number>();
-  const stopPlanChanges = opts.liveRivals
-    ? onRivalPlanChanges((n) => { planChanges.set(`${n.round}:${n.homeId}`, n.switches); })
-    : null;
   let styleFrom = 0;
   const tapped = opts.liveRivals || !!config;
   const play = tapped ? (fn: () => void): void => fn() : withFastForward;
   const playWeek = (): void => {
-    if (tapped) advanceWeekAsTapped({ playerAiCoach: manager?.wantsLiveCalls() ?? false });
+    if (tapped) advanceWeekAsTapped();
     else advanceWeek();
   };
   try {
@@ -848,7 +679,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
         break;
       }
       const s = getState();
-      if (styles && s.season === before) styleGames.push(...newStyleGames(styles, s, planChanges));
+      if (styles && s.season === before) styleGames.push(...newStyleGames(styles, s));
       minMoney = Math.min(minMoney, s.money);
       check(s);
       observer?.afterWeek(manager?.takeLog());
@@ -927,33 +758,31 @@ export function runSoak(opts: SoakOptions): SoakResult {
   }
   observer?.finish();
   setState({});
-  return { ...(config && observer ? { persona: config, career: observer.metrics, fromSave: opts.fromSave !== undefined } : {}), seed: opts.seed, mode: opts.mode, ...(config ? { difficulty: getState().settings.difficulty, pack: 'au' as const } : { ...(opts.difficulty ? { difficulty: opts.difficulty } : {}), ...(opts.pack ? { pack: opts.pack } : {}) }), ...(matchUsed ? { match: { fieldLength: matchUsed.fieldLength, halfMinutes: matchUsed.halfMinutes, halves: matchUsed.halves, totalMinutes: matchUsed.totalMinutes } } : {}), ...(opts.fromVersion !== undefined ? { fromVersion: opts.fromVersion } : {}), ...(opts.liveRivals ? { liveRivals: true, styleGames } : {}), start, seasons, problems, ms: Date.now() - t0 };
+  return { ...(config && observer ? { persona: config, career: observer.metrics, fromSave: opts.fromSave !== undefined } : {}), seed: opts.seed, mode: opts.mode, ...(config ? { difficulty: getState().settings.difficulty, pack: 'au' as const } : { ...(opts.difficulty ? { difficulty: opts.difficulty } : {}), ...(opts.pack ? { pack: opts.pack } : {}) }), ...(matchUsed ? { match: matchUsed } : {}), ...(opts.liveRivals ? { liveRivals: true, styleGames } : {}), start, seasons, problems, ms: Date.now() - t0 };
   } finally {
     if (config) setSpendMode('auto');
-    stopPlanChanges?.();
     observer?.dispose();
   }
 }
 
 interface RivalStylesNow {
   /** Each rival's style and strength as the week begins. */
-  clubs: Map<string, { tactics: TeamTactics; strength: number; fielded: number; shape: NineShape }>;
+  clubs: Map<string, { tactics: TeamTactics; strength: number; fielded: number }>;
   /** The rival-v-rival fixtures still to be played, by index. */
   open: number[];
 }
 
 /** The rivals' styles and the unplayed rival-v-rival fixtures, before a week is played (#249). */
 function rivalStylesNow(s: GameState): RivalStylesNow {
-  const clubs = new Map<string, { tactics: TeamTactics; strength: number; fielded: number; shape: NineShape }>();
+  const clubs = new Map<string, { tactics: TeamTactics; strength: number; fielded: number }>();
   for (const c of s.league.clubs) {
     if (c.id === s.clubId) continue;
     const sheet = rivalSheet(c);
     const nine = (sheet.roster ?? []).filter((e) => e.stats).map((e) => overallRating({ stats: e.stats!, position: e.position }));
     clubs.set(c.id, {
-      tactics: sheet.tactics ?? { attack: 'balanced', defence: 'slide' },
+      tactics: sheet.tactics ?? DEFAULT_TACTICS,
       strength: c.strength,
       fielded: nine.length ? nine.reduce((t, x) => t + x, 0) / nine.length : c.strength,
-      shape: nineShape(sheet.roster ?? [], new Map((c.squad ?? []).map((p) => [p.id, p.age] as const))),
     });
   }
   const open: number[] = [];
@@ -964,7 +793,7 @@ function rivalStylesNow(s: GameState): RivalStylesNow {
 }
 
 /** The rival-v-rival games the week played, with the styles they began it with. Same season only. */
-function newStyleGames(was: RivalStylesNow, s: GameState, planChanges: ReadonlyMap<string, number>): StyleGame[] {
+function newStyleGames(was: RivalStylesNow, s: GameState): StyleGame[] {
   const out: StyleGame[] = [];
   for (const i of was.open) {
     const f = s.league.fixtures[i];
@@ -975,27 +804,23 @@ function newStyleGames(was: RivalStylesNow, s: GameState, planChanges: ReadonlyM
     out.push({
       home: home.tactics, away: away.tactics, homeStrength: home.strength, awayStrength: away.strength,
       homeScore: h > a ? 1 : h === a ? 0.5 : 0,
-      switches: planChanges.get(`${f.round}:${f.homeId}`) ?? 0,
       homeFielded: home.fielded, awayFielded: away.fielded,
-      homeShape: home.shape, awayShape: away.shape,
     });
   }
   return out;
 }
 
-/** Distinct attack and defence styles, and the break-rule switches, in these games (N14.2). */
+/** Distinct offences and defences in these games (N14.2). */
 export function styleMixOf(games: readonly StyleGame[]): StyleMix {
-  const attacks = new Set<string>();
+  const offences = new Set<string>();
   const defences = new Set<string>();
-  let switches = 0;
   for (const g of games) {
-    attacks.add(g.home.attack);
-    attacks.add(g.away.attack);
+    offences.add(g.home.offence);
+    offences.add(g.away.offence);
     defences.add(g.home.defence);
     defences.add(g.away.defence);
-    switches += g.switches;
   }
-  return { attacks: attacks.size, defences: defences.size, switches, games: games.length };
+  return { offences: offences.size, defences: defences.size, games: games.length };
 }
 
 /** One style's season (#249): its games, mean score, the score its strength gaps alone predict, and one standard error. */
@@ -1013,11 +838,11 @@ export const STYLE_GAP_BAND = 2;
 export const STYLE_GAP_MAX = 10;
 
 /**
- * Each attack (or defence) style's score in rival-v-rival games against what its
+ * Each offence (or defence) style's score in rival-v-rival games against what its
  * strength gaps alone predict (#249): both sides of every game are a sample; a
  * side's expected score is the mean score of every side, whatever its style, with
  * the same strength gap (in STYLE_GAP_BAND-point bands). So a style that only
- * strong clubs play (All-out) is not flattered by their strength. The standard
+ * strong clubs play is not flattered by their strength. The standard
  * error is the binomial one on the games; beyond two of them is beyond luck.
  */
 export function styleTable(games: readonly StyleGame[], key: keyof TeamTactics): StyleRow[] {
@@ -1042,8 +867,8 @@ export function styleTable(games: readonly StyleGame[], key: keyof TeamTactics):
 function bandedSides(games: readonly StyleGame[], key: keyof TeamTactics) {
   const band = (gap: number): number => Math.max(-STYLE_GAP_MAX, Math.min(STYLE_GAP_MAX, Math.round(gap / STYLE_GAP_BAND) * STYLE_GAP_BAND));
   const sides = games.flatMap((g) => [
-    { style: g.home[key], against: g.away, gap: g.homeStrength - g.awayStrength, band: band(g.homeStrength - g.awayStrength), score: g.homeScore, shape: g.homeShape },
-    { style: g.away[key], against: g.home, gap: g.awayStrength - g.homeStrength, band: band(g.awayStrength - g.homeStrength), score: 1 - g.homeScore, shape: g.awayShape },
+    { style: g.home[key], against: g.away, gap: g.homeStrength - g.awayStrength, band: band(g.homeStrength - g.awayStrength), score: g.homeScore },
+    { style: g.away[key], against: g.home, gap: g.awayStrength - g.homeStrength, band: band(g.awayStrength - g.homeStrength), score: 1 - g.homeScore },
   ]);
   const byBand = new Map<number, { n: number; sum: number }>();
   for (const x of sides) {
@@ -1059,29 +884,7 @@ function bandedSides(games: readonly StyleGame[], key: keyof TeamTactics) {
   return { sides, expect };
 }
 
-/** One style's mean nine shape over the sides that played it (#322 diagnostic). */
-export interface ShapeRow {
-  style: string;
-  sides: number;
-  shape: NineShape;
-}
-
-/** Each style's mean fielded-nine shape. Sides recorded without a shape are skipped. */
-export function shapeTable(games: readonly StyleGame[], key: keyof TeamTactics): ShapeRow[] {
-  const by = new Map<string, { n: number; sum: NineShape }>();
-  for (const x of bandedSides(games, key).sides) {
-    if (!x.shape) continue;
-    const t = by.get(x.style) ?? { n: 0, sum: Object.fromEntries(SHAPE_KEYS.map((k) => [k, 0])) as unknown as NineShape };
-    t.n++;
-    for (const k of SHAPE_KEYS) t.sum[k] += x.shape[k];
-    by.set(x.style, t);
-  }
-  return [...by].map(([style, t]) => ({ style, sides: t.n,
-    shape: Object.fromEntries(SHAPE_KEYS.map((k) => [k, t.sum[k] / t.n])) as unknown as NineShape }))
-    .sort((a, b) => b.sides - a.sides);
-}
-
-/** One attack's record against one opposing defence: level rating and against strength (#322 diagnostic). */
+/** One offence's record against one opposing defence: level rating and against strength (#322 diagnostic). */
 export interface VsDefenceRow {
   defence: string;
   sides: number;
@@ -1092,12 +895,12 @@ export interface VsDefenceRow {
   levelScore: number;
 }
 
-/** An attack style's score split by the defence it faced, both season measures (#322). */
-export function attackVsDefence(games: readonly StyleGame[], attack: string, within = STYLE_GAP_BAND): VsDefenceRow[] {
-  const { sides, expect } = bandedSides(games, 'attack');
+/** An offence's score split by the defence it faced, both season measures (#322). */
+export function offenceVsDefence(games: readonly StyleGame[], offence: string, within = STYLE_GAP_BAND): VsDefenceRow[] {
+  const { sides, expect } = bandedSides(games, 'offence');
   const by = new Map<string, { n: number; score: number; expected: number; level: number; levelScore: number }>();
   for (const x of sides) {
-    if (x.style !== attack) continue;
+    if (x.style !== offence) continue;
     const t = by.get(x.against.defence) ?? { n: 0, score: 0, expected: 0, level: 0, levelScore: 0 };
     t.n++;
     t.score += x.score;
@@ -1151,17 +954,17 @@ export function levelWinRates(games: readonly StyleGame[], key: keyof TeamTactic
 /** More than 4 points from even. Logged for N13's owner; not tuned in this pass. */
 export const LEVEL_OFF_MEAN = 0.04;
 
-/** One style's fielded nine against its strength, and its wins ÷ games when the fielded nines were level (#322). */
+/** One style's fielded five against its strength, and its wins ÷ games when the fielded fives were level (#322). */
 export interface FieldedStyleRow {
   style: string;
   sides: number;
-  /** Mean strength − fielded nine: how much of the rating the side leaves out (injured or out of position men). */
+  /** Mean strength − fielded five: how much of the rating the side leaves out (injured or out of position men). */
   shortfall: number;
   level: number;
   levelScore: number;
 }
 
-/** Per style, the strength its fielded nine leaves out, and wins ÷ games between level fielded nines (#322). Games without fielded nines are skipped. */
+/** Per style, the strength its fielded five leaves out, and wins ÷ games between level fielded fives (#322). Games without fielded fives are skipped. */
 export function fieldedTable(games: readonly StyleGame[], key: keyof TeamTactics, within = STYLE_GAP_BAND): FieldedStyleRow[] {
   const by = new Map<string, { sides: number; short: number; level: number; score: number }>();
   for (const g of games) {
@@ -1209,9 +1012,9 @@ export interface SeasonSummary {
   premierships: number;
   /** Share of runs sacked by the end of this season. */
   sacked: number;
-  bestNine: number;
+  bestFive: number;
   rivalMean: number;
-  /** bestNine − rivalMean. */
+  /** bestFive − rivalMean. */
   gap: number;
   /** Wins ÷ games against the nearest-rated rivals over every run's games this season (N12.1; 0 with none). */
   nearRivalWinRate: number;
@@ -1229,10 +1032,8 @@ export interface SeasonSummary {
   /** Mean money by line over the runs (#161). */
   finance: FinanceTally;
   /** Mean distinct attack and defence styles in the season's rival-v-rival games (0 without --live-rivals). */
-  attackStyles: number;
+  offenceStyles: number;
   defenceStyles: number;
-  /** Break-rule plan changes and the games they came from, summed over the runs. */
-  breakSwitches: number;
   rivalGames: number;
 }
 
@@ -1241,11 +1042,10 @@ const r1 = (n: number): number => Math.round(n * 10) / 10;
 /** Shares to the percent (N12.1): one decimal turned 20 seeds' 5% steps into 10% ones. */
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
-/** Average the fresh-game runs (not the old-save ones) by mode, difficulty and season. */
+/** Average the runs by mode, difficulty and season. */
 export function summariseSeasons(results: readonly SoakResult[]): SeasonSummary[] {
   const groups = new Map<string, SoakResult[]>();
   for (const r of results) {
-    if (r.fromVersion !== undefined) continue;
     const key = `${r.mode}/${r.difficulty ?? 'normal'}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
@@ -1271,9 +1071,9 @@ export function summariseSeasons(results: readonly SoakResult[]): SeasonSummary[
         finalsAppearances: r1(mean(reached.map((r) => r.seasons.slice(0, i + 1).filter((s) => s.madeFinals).length))),
         premierships: r2(mean(rows.map((s) => (s.premiership ? 1 : 0)))),
         sacked: r2(mean(rows.map((s) => (s.sacked ? 1 : 0)))),
-        bestNine: r1(mean(rows.map((s) => s.bestNine))),
+        bestFive: r1(mean(rows.map((s) => s.bestFive))),
         rivalMean: r1(mean(rows.map((s) => s.rivalMean))),
-        gap: r1(mean(rows.map((s) => s.bestNine - s.rivalMean))),
+        gap: r1(mean(rows.map((s) => s.bestFive - s.rivalMean))),
         nearRivalWinRate: nearGames ? r2(nearWins / nearGames) : 0,
         nearRivalGames: nearGames,
         forfeits: r1(mean(rows.map((s) => s.forfeits))),
@@ -1282,17 +1082,13 @@ export function summariseSeasons(results: readonly SoakResult[]): SeasonSummary[
         signings: r1(mean(rows.map((s) => s.signings))),
         signingFees: Math.round(mean(rows.map((s) => s.signingFees))),
         signedOverall: r1(mean(signedRows.map((s) => s.signedOverall))),
-        startGap: r1(mean(runs.map((r) => r.start.bestNine - r.start.rivalMean))),
+        startGap: r1(mean(runs.map((r) => r.start.bestFive - r.start.rivalMean))),
         finance: Object.fromEntries(FINANCE_LINES.map((l) => [l, Math.round(mean(rows.map((s) => s.finance[l])))])) as FinanceTally,
-        attackStyles: r1(mean(rows.map((s) => s.styleMix.attacks))),
+        offenceStyles: r1(mean(rows.map((s) => s.styleMix.offences))),
         defenceStyles: r1(mean(rows.map((s) => s.styleMix.defences))),
-        breakSwitches: rows.reduce((t, s) => t + s.styleMix.switches, 0),
         rivalGames: rows.reduce((t, s) => t + s.styleMix.games, 0),
       });
     }
   }
   return out;
 }
-
-/** Versions an old save can come from (every migration's starting point). */
-export const OLD_VERSIONS: readonly number[] = MIGRATIONS.map((m) => m.from);
