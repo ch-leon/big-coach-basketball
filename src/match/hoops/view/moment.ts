@@ -43,7 +43,7 @@ const smooth = (v: number): number => {
 
 /** `left` is what the clock shows as the shot comes down. */
 const why = (s: HoopsSnapshot, left: number, behind: number, points: number, atBuzzer: boolean): BigShot['why'] | null => {
-  const last = s.clock.quarter >= s.clock.quarters && left <= MOMENT.last;
+  const last = s.clock.quarter >= s.clock.quarters && left <= MOMENT.last + 1e-6;
   if (last && behind >= 0 && points > behind) return 'lead';
   return atBuzzer ? 'buzzer' : null;
 };

@@ -1,7 +1,7 @@
 // tests/match/hoops/moment.test.ts — which moments are played slowly and seen close, that
 // both are put back after, that they can be switched off, and that none of it changes a match.
 import { describe, expect, it } from 'vitest';
-import { Runner } from '../../../src/match/core/engine';
+import { Runner, TICK_S } from '../../../src/match/core/engine';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim, hoopsFactory } from '../../../src/match/hoops/sim';
 import { hoopOf } from '../../../src/match/hoops/court';
@@ -44,6 +44,18 @@ describe('choosing the moment', () => {
   it('one that comes down after the clock has run out, in any quarter', () => {
     expect(why(shot({ quarter: 1, left: 0.4, down: 9 }))).toBe('buzzer');
     expect(why(shot({ quarter: 1, left: 0.6, down: 9 }))).toBeNull();
+  });
+
+  it('is big or not for the whole of its flight, though it lands on the minute or the horn to the tick', () => {
+    for (const lands of [MOMENT.last, 0]) {
+      const seen = new Set<string | null>();
+      for (let tick = 1000; tick < 1020; tick++) {
+        const s = shot({ left: (lands / TICK_S + 1020 - tick) * TICK_S });
+        s.tick = tick;
+        seen.add(why(s));
+      }
+      expect([...seen]).toEqual(['lead']);
+    }
   });
 
   it('is slowed the same whether it goes in or not', () => {
