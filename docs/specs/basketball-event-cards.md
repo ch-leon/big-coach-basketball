@@ -26,7 +26,7 @@ The deck is `HOOPS_EVENT_CARDS` in `src/match/hoops/words/events.ts`, made of th
 **Money, measured** over 48 simulated seasons of cards (six careers, eight seasons each,
 `tests/systems/eventsBasketballDeck.test.ts`). Always taking the cash, with every win bonus paid, earns $3,500 to
 $5,100 a season on average and $17,000 in the best season. Always paying costs $5,200 to $9,400 on average
-and $27,000 in the dearest.
+and $27,000 in the dearest. These are the cards' own sums: a mini mission's fee or reward is not in them.
 
 ## Rules the cards follow
 

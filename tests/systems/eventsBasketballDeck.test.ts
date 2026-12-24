@@ -9,6 +9,7 @@ import { MINI_MISSIONS } from '../../src/data/miniMissions';
 import { EVENTS } from '../../src/config';
 import { chooseMiniMission } from '../../src/systems/miniMissions/offers';
 import { bookDecision, eventsTick, resolveEvent } from '../../src/systems/events';
+import { awardXp } from '../../src/systems/training';
 import { makeRng } from '../../src/utils/rng';
 import { leagueCareer } from '../helpers/clubLoopCareer';
 import { installCupTestHooks } from '../helpers/openCupCareer';
@@ -111,15 +112,16 @@ describe('every choice does what it says', () => {
         expect(after.money.reduce((t, m) => t + m.amount, 0), label).toBe(total(effects, 'money'));
         expect(after.state.reputation - s.reputation, label).toBe(total(effects, 'reputation'));
         expect(after.state.boardPatience - s.boardPatience, label).toBe(total(effects, 'boardPatience'));
-        const xp = effects.flatMap(e => e.kind === 'trainingXp' ? [e.group] : [])[0];
+        const xp = effects.flatMap(e => e.kind === 'trainingXp' ? [e] : [])[0];
         for (const [i, p] of after.state.squad.entries()) {
           const was = s.squad[i]!;
           const own = card.subject !== undefined && p.id === who.id;
           const squad = effects.reduce((t, e) => t + (e.kind === 'squadMorale' && !(own && e.exceptSubject) ? e.amount : 0), 0);
           expect(p.morale - was.morale, `${label}, ${p.name}`).toBe(squad + (own ? total(effects, 'playerMorale') : 0));
           expect(p.suspendedWeeks ?? 0, label).toBe(own && effects.some(e => e.kind === 'suspend') ? 1 : 0);
-          if (!xp || p.junior || (xp === 'under21' && p.age > 21)) expect([p.xp, p.level, p.stats], label).toEqual([was.xp, was.level, was.stats]);
-          else expect([p.xp, p.level, p.unspentPoints], label).not.toEqual([was.xp, was.level, was.unspentPoints]);
+          const trained = !xp || p.junior || (xp.group === 'under21' && p.age > 21) ? was : awardXp(was, xp.amount, []);
+          expect([p.xp, p.level], `${label}, ${p.name}`).toEqual([trained.xp, trained.level]);
+          if (trained === was) expect(p.stats, label).toEqual(was.stats);
         }
         expect(after.state.eventDeck.modifiers.map(m => [m.label, m.trigger, m.weeksLeft, m.effects]), label)
           .toEqual(choice.effects.flatMap(e => e.kind === 'modifier' ? [[e.label, e.trigger, e.weeks, e.effects]] : []));

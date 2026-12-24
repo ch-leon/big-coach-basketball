@@ -218,7 +218,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Hire staff on Staff & Board in Club. You pay a one-off appointment fee, and they stay until you let them go.',
           `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront): doubles the XP players earn for what they do in a match.`,
           `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, reads the matchup against your side: who to watch, who shoots, and who is bigger or quicker.`,
-          `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
+          `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (the first one out the door, a star with loud shoes, a nan in hospital) and takes 3% off a new agreement.`,
         ],
       },
       {
@@ -284,11 +284,11 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'news',
     sections: [
       {
-        text: 'Every few weeks a decision turns up: a fan day, a sponsor’s offer, a player unsettled at a rival, a story about one of yours. The ✉ top right turns red and counts them, and the inbox lists them under Needs you; Review opens the card. While one has weeks left, Play Week wears a small red count. When this week would take its default, Play Week turns red and reads Answer 1 first: a tap opens the card, and you can still take the default and advance. Each choice says what surely happens and, on its own line, any risk.',
+        text: 'Every few weeks a decision turns up: a sticky floor, a sponsor’s offer, a story about one of yours. Some bring a mini mission. The ✉ top right turns red and counts them, and the inbox lists them under Needs you; Review opens the card. While one has weeks left, Play Week wears a small red count. When this week would take its default, Play Week turns red and reads Answer 1 first: a tap opens the card, and you can still take the default and advance. Each choice says what surely happens and, on its own line, any risk.',
       },
       {
         bullets: [
-          'Most cards give you two weeks to answer. A storm decision closes at tip-off, and a sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
+          'Most cards give you two weeks to answer. A sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
           'Play Week never takes a default without asking: when a card would fall due it opens it first, and with one that has weeks left it asks whether to answer now or later.',
           'Money from a choice goes through the ledger like everything else, and the outcome is posted to News. Some choices leave a temporary effect for a few weeks.',
           `A risky choice shows the odds and what can happen. A Welfare Manager halves the risk. A ban shows as BAN on the squad and the player misses the stated number of fixture weeks. After the season the boys ask for a trip to ${activePack().events.trip.destination}, and you can hold a local send-off instead.`,
