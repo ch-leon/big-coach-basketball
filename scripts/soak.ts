@@ -108,6 +108,8 @@ if (args.includes('--shard') && !shard) throw new Error('--shard requires i/n');
 const difficultyNames = str('difficulties')?.split(',');
 if (difficultyNames?.some(d => !DIFFICULTIES.includes(d as Difficulty))) throw new Error('--difficulties must contain easy,normal,hard');
 const difficulties = difficultyNames as Difficulty[] | undefined;
+// Confirm a tuned number on seeds it was not tuned on: --first-seed 31 --seeds 30 plays 31 to 60.
+const firstSeed = opt('first-seed', 1);
 const liveRivals = args.includes('--live-rivals');
 // The game's "Play out rival matches" setting, off: about four times quicker, for scouting a change.
 const quickRivals = args.includes('--quick-rivals');
@@ -142,7 +144,7 @@ if (childIn) {
 const live = liveRivals ? { liveRivals: true } : quickRivals ? { liveRivals: false } : {};
 const specs: SoakOptions[] = [];
 if (agency) specs.push(...careerAgencyCases());
-else for (let seed = 1; seed <= seeds; seed++) {
+else for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
   if (personaConfigs) {
     for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
       specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });

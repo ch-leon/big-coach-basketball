@@ -11,7 +11,9 @@ export const FINANCE_TIERS = {
   premier: { annualCap: 600_000, matchBase: 18_000 },
 } as const;
 export const DIVISION_TIERS = ['local', 'championship', 'premier'] as const;
-export const FINANCE_STARTING_CASH = { easy: 90_000, normal: 60_000, hard: 45_000 } as const;
+/** What a new career opens with (#102). An opening squad is two men short of 12, and this fills a spot as well as
+ * starting to build: at $60,000 on Normal a building-first club played its first season with both empty. */
+export const FINANCE_STARTING_CASH = { easy: 120_000, normal: 90_000, hard: 70_000 } as const;
 
 export function tierForRank(rank: number): FinanceTier {
   const tier = DIVISION_TIERS[rank];
