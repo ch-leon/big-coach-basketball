@@ -134,7 +134,7 @@ export interface PlayerPageModel {
 }
 
 const STAT_LABELS: readonly [keyof PlayerStats, string][] = [
-  ['speed', 'Speed'], ['strength', 'Strength'], ['stamina', 'Stamina'], ['handling', 'Handling'], ['kicking', 'Kicking'], ['footyIQ', ''],
+  ['speed', 'Speed'], ['strength', 'Strength'], ['stamina', 'Stamina'], ['handling', 'Handling'], ['shooting', 'Shooting'], ['hoopsIQ', ''],
 ];
 
 /** Morale in a word: 70+ happy, 50+ content, 30+ unsettled, else unhappy. */
@@ -144,10 +144,10 @@ export function moraleWord(m: number): string {
 
 /** What his morale does in a match to the stats his page shows: "+4 Handling, +4 Footy IQ in matches", or null when it moves none. */
 export function moraleMatchText(p: Pick<Player, 'morale' | 'stats' | 'position'>): string | null {
-  const { handling, footyIQ } = moralePoints(p);
+  const { handling, hoopsIQ } = moralePoints(p);
   const shown = shownStats(p.position);
   const part = (n: number, stat: string): string[] => (n === 0 ? [] : [`${n > 0 ? '+' : '−'}${Math.abs(n)} ${stat}`]);
-  const parts = [...(shown.includes('handling') ? part(handling, 'Handling') : []), ...part(footyIQ, activePack().vocab.iqStat)];
+  const parts = [...(shown.includes('handling') ? part(handling, 'Handling') : []), ...part(hoopsIQ, activePack().vocab.iqStat)];
   return parts.length ? `${parts.join(', ')} in matches` : null;
 }
 
@@ -321,7 +321,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     assignment,
     // Stats train in fractions; the page shows whole numbers.
     stats: shownStats(p.position).map((key) => ({
-      label: key === 'footyIQ' ? activePack().vocab.iqStat : STAT_LABELS.find(([k]) => k === key)![1],
+      label: key === 'hoopsIQ' ? activePack().vocab.iqStat : STAT_LABELS.find(([k]) => k === key)![1],
       value: Math.round(p.stats[key]),
       key,
       ceiling: Math.round(p.ceilings[key] ?? p.stats[key]),

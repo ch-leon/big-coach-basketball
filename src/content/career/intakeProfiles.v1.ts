@@ -41,10 +41,10 @@ function splitStats(rng: Rng, position: Position, hidden: PlayerStats, total: nu
   [low, high]: readonly [number, number]): PlayerStats {
   const stats = { ...hidden };
   const shown = shownStats(position);
-  const paired = shown.includes('kicking');
+  const paired = shown.includes('shooting');
   let bars = shown.length;
   for (const key of shown) {
-    if (key === 'kicking') continue;
+    if (key === 'shooting') continue;
     const weight = paired && key === 'handling' ? 2 : 1;
     bars -= weight;
     const min = Math.max(low, Math.ceil((total - bars * high) / weight));
@@ -52,7 +52,7 @@ function splitStats(rng: Rng, position: Position, hidden: PlayerStats, total: nu
     stats[key] = rng.int(min, max);
     total -= stats[key] * weight;
   }
-  if (paired) stats.kicking = stats.handling;
+  if (paired) stats.shooting = stats.handling;
   return stats;
 }
 

@@ -72,10 +72,10 @@ export function effectValue(e: EventEffect): number {
 
 /** Position weights for a min-maxer's point. Offload King also leans on strength and handling. */
 const POINT_WEIGHT: Readonly<Record<PositionGroup, Partial<Record<keyof PlayerStats, number>>>> = {
-  'outside-backs': { speed: 4, handling: 3, footyIQ: 2, strength: 1 },
-  halves: { handling: 4, kicking: 4, footyIQ: 3, speed: 2 },
-  hooker: { handling: 4, footyIQ: 3, stamina: 2, strength: 2 },
-  forwards: { strength: 4, stamina: 3, speed: 2, footyIQ: 2 },
+  'outside-backs': { speed: 4, handling: 3, hoopsIQ: 2, strength: 1 },
+  halves: { handling: 4, shooting: 4, hoopsIQ: 3, speed: 2 },
+  hooker: { handling: 4, hoopsIQ: 3, stamina: 2, strength: 2 },
+  forwards: { strength: 4, stamina: 3, speed: 2, hoopsIQ: 2 },
 };
 
 function spendOptimal(player: Player): Player {
@@ -189,7 +189,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     return club ? rivalMatchSheet(club, playerRivalContext(s)).tactics : undefined;
   };
   const fitScore = (p: Play): number => {
-    const nine = kickoffRoster(getState()).map(p => ({ name: p.name, footyIQ: p.stats?.footyIQ ?? 50 }));
+    const nine = kickoffRoster(getState()).map(p => ({ name: p.name, hoopsIQ: p.stats?.hoopsIQ ?? 50 }));
     const odds = playOdds(p, playFit(p, nine).shortfall, getState().lineup.tactics.attack, opposition()?.defence ?? 'slide');
     // Strong means executable with useful contact bonuses; price only breaks close ties.
     return (1 - odds.fail) * (1 + Object.values(p.mods).reduce((a, b) => a + Math.abs(b), 0)) - p.price / 1_000_000;

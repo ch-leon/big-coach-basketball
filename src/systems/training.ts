@@ -114,10 +114,10 @@ function spendIfAuto(player: Player, focus: TrainingFocus, byHand = false): Play
 // What the coach sets on the Squad screen, its labels, and the managed manager's
 // pick (the squad's weakest stat). Focus controls point spending, never XP.
 
-export const TRAINING_FOCI: readonly TrainingFocus[] = ['balanced', 'speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+export const TRAINING_FOCI: readonly TrainingFocus[] = ['balanced', 'speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
 
 const LABEL: Readonly<Record<TrainingFocus, string>> = {
-  balanced: 'Balanced', speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', kicking: 'Kicking', get footyIQ() { return activePack().vocab.iqStat; },
+  balanced: 'Balanced', speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', shooting: 'Shooting', get hoopsIQ() { return activePack().vocab.iqStat; },
 };
 
 export function focusLabel(f: TrainingFocus): string {

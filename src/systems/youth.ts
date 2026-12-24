@@ -42,9 +42,9 @@ export function generateProspects(rng: Rng, level: number): Player[] {
     });
     const roll = (): number => Math.min(STAT_MAX, rng.int(lo, hi));
     const rolled = {
-      speed: roll(), strength: roll(), stamina: roll(), handling: roll(), kicking: 0, footyIQ: roll(),
+      speed: roll(), strength: roll(), stamina: roll(), handling: roll(), shooting: 0, hoopsIQ: roll(),
     };
-    rolled.kicking = rolled.handling;
+    rolled.shooting = rolled.handling;
     const stats = withShownStats(base.position, base.stats, rolled);
     out.push(academyProspect({ ...base, stats }, level));
   }

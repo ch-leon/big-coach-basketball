@@ -5,7 +5,7 @@ import { TOUCH } from './touch';
 
 export type ScrumCause = 'knock-on' | 'forward-pass';
 export interface ScrumPack { prop: number; hooker: number; secondRow: number; half: number }
-interface PackMember { slot: number; energy: number; stats: { strength: number; footyIQ: number } }
+interface PackMember { slot: number; energy: number; stats: { strength: number; hoopsIQ: number } }
 
 export const SCRUM = {
   on: 1,
@@ -62,7 +62,7 @@ export function scrumStealChance(feed: ScrumPack, opposition: ScrumPack,
   const shove = (pack: ScrumPack, player: (slot: number) => PackMember) =>
     (shoveOf(player(pack.prop)) + shoveOf(player(pack.hooker)) + shoveOf(player(pack.secondRow))) / 3;
   const shoveDiff = shove(opposition, opposingPlayer) - shove(feed, feedingPlayer);
-  const strikeDiff = opposingPlayer(opposition.hooker).stats.footyIQ - feedingPlayer(feed.hooker).stats.footyIQ;
+  const strikeDiff = opposingPlayer(opposition.hooker).stats.hoopsIQ - feedingPlayer(feed.hooker).stats.hoopsIQ;
   return clamp(SCRUM.stealBase + shoveDiff * SCRUM.shovePerPoint + strikeDiff * SCRUM.strikePerPoint,
     SCRUM.minSteal, SCRUM.maxSteal);
 }

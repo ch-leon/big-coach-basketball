@@ -9,8 +9,8 @@ import { expireCurfewChoice } from './curfew';
 // Older player records may carry unrelated fields. Freeze only the six
 // supported stats while leaving the original player intact.
 export function miniMissionBars({position,stats,ceilings}: Player) {
-  const {speed,strength,stamina,handling,kicking,footyIQ} = stats;
-  return {position,stats:{speed,strength,stamina,handling,kicking,footyIQ},ceilings:{...ceilings}};
+  const {speed,strength,stamina,handling,shooting,hoopsIQ} = stats;
+  return {position,stats:{speed,strength,stamina,handling,shooting,hoopsIQ},ceilings:{...ceilings}};
 }
 
 export function miniMissionMember(s: GameState, id: string) {

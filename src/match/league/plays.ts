@@ -128,7 +128,7 @@ export function roleSlot(who: RoleRef, edge: Edge): number {
 /** A man of the nine as the play reads him: his name and footy IQ (after the spread, in the sim). */
 export interface PlayMan {
   name: string;
-  footyIQ: number;
+  hoopsIQ: number;
 }
 
 export interface PlayFitRole {
@@ -165,7 +165,7 @@ export function playFit(play: Play<LivePlayId>, nine: readonly PlayMan[], edge?:
   const roles = play.roles.map((role) => {
     const slot = assigned?.get(role.who) ?? roleSlot(role.who, edge);
     const man = nine[slot];
-    const iq = man?.footyIQ ?? 50;
+    const iq = man?.hoopsIQ ?? 50;
     return { slot, job: role.job, name: man?.name ?? `#${slot + 1}`, iq, need: role.iq, short: Math.max(0, role.iq - iq) };
   });
   const shortfall = roles.reduce((a, r) => a + r.short, 0);

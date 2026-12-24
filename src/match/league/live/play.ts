@@ -52,8 +52,8 @@ export abstract class LivePlay extends LiveKicks {
     const towardY = dy < 0 ? -1 : 1;
     if (Math.abs(dy) < LIVE.dummyWidthM || (to.body.pos.y - d.body.pos.y) * towardY <= 0
       || (d.body.pos.x - h.body.pos.x) * this.dir <= 0) return;
-    const skill = (h.stats.handling + h.stats.footyIQ) / 2;
-    const bit = roll < clamp(LIVE.dummyBiteBase + (skill - d.stats.footyIQ) * LIVE.dummyReadPerPoint, 0, 1);
+    const skill = (h.stats.handling + h.stats.hoopsIQ) / 2;
+    const bit = roll < clamp(LIVE.dummyBiteBase + (skill - d.stats.hoopsIQ) * LIVE.dummyReadPerPoint, 0, 1);
     this.dummyPass = { carrier: h, defender: d, catchTick: h.catchTick,
       snap: {
         carrier: { side: h.side, slot: h.slot, who: h.key },
@@ -487,7 +487,7 @@ export abstract class LivePlay extends LiveKicks {
       preset: this.tactics[h.side].attack,
       margin: this.points[h.side] - this.points[opp],
       late: this.golden || (this.half >= this.length.halves && left <= LAST_TACKLE.lateS),
-      kicking: h.stats.kicking,
+      kicking: h.stats.shooting,
       bigBoot: traitBoost(h.traits, 'bigBoot'),
       paceEdge: this.edgePace(h.side) - this.edgePace(opp),
     };

@@ -15,7 +15,7 @@ export const MORALE_EFFECT = {
 };
 
 /** The stats morale moves. */
-export const MORALE_STATS = ['handling', 'footyIQ'] as const satisfies readonly (keyof PlayerStats)[];
+export const MORALE_STATS = ['handling', 'hoopsIQ'] as const satisfies readonly (keyof PlayerStats)[];
 
 /** Inside the 1 to STAT_MAX a stat may hold. */
 const clampStat = (n: number): number => Math.max(1, Math.min(STAT_MAX, n));
@@ -29,9 +29,9 @@ export function moraleFactor(morale: number): number {
 export const moraleStat = (n: number, morale: number): number => clampStat(n * moraleFactor(morale));
 
 /** The whole points his morale adds to (or takes off) each stat, as the player page words it. */
-export function moralePoints(p: Pick<Player, 'morale' | 'stats'>): { handling: number; footyIQ: number } {
+export function moralePoints(p: Pick<Player, 'morale' | 'stats'>): { handling: number; hoopsIQ: number } {
   const points = (n: number): number => Math.round(moraleStat(n, p.morale) - n);
-  return { handling: points(p.stats.handling), footyIQ: points(p.stats.footyIQ) };
+  return { handling: points(p.stats.handling), hoopsIQ: points(p.stats.hoopsIQ) };
 }
 
 /** The sheet with `f` run over the nine and the bench. */

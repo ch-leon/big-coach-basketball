@@ -46,12 +46,12 @@ function materialise(sample: Player, source: SpecialRecruitSource, id: string, e
   const low = bound(entry.target - entry.spread);
   const high = bound(entry.target + entry.spread);
   const iq = entry.iq ?? Math.max(low, Math.min(high, Math.round(entry.rating) + rng.int(-2, 2)));
-  const paired = shown.includes('kicking');
-  const stats = { ...base.stats, footyIQ: iq };
+  const paired = shown.includes('shooting');
+  const stats = { ...base.stats, hoopsIQ: iq };
   let remaining = shown.length - 1;
   let points = entry.rating * shown.length - iq;
   for (const stat of shown) {
-    if (stat === 'kicking' || stat === 'footyIQ') continue;
+    if (stat === 'shooting' || stat === 'hoopsIQ') continue;
     const weight = paired && stat === 'handling' ? 2 : 1;
     remaining -= weight;
     const min = Math.max(low, (points - remaining * high) / weight);
@@ -60,7 +60,7 @@ function materialise(sample: Player, source: SpecialRecruitSource, id: string, e
       ? rng.int(Math.ceil(min), Math.floor(max)) : min + (max - min) * rng.next());
     points -= stats[stat] * weight;
   }
-  if (paired) stats.kicking = stats.handling;
+  if (paired) stats.shooting = stats.handling;
   const ceilings = { ...createCeilings({ id, age, position, stats }) };
   if (source === 'emergency') {
     for (const stat of shown) ceilings[stat] = Math.max(stats[stat], 45);
@@ -97,12 +97,12 @@ export function selectSpecialRecruitV1(sample: Player, source: SpecialRecruitSou
       && candidate.stats[stat] <= bound(target + AROUND_SPREAD));
     const potential = averageCeiling(candidate);
     if (!names.has(candidate.name) && inRange && overallRating(candidate) === stockRating
-      && Math.abs(candidate.stats.footyIQ - sample.stats.footyIQ) <= iqTolerance
+      && Math.abs(candidate.stats.hoopsIQ - sample.stats.hoopsIQ) <= iqTolerance
       && Math.abs(potential - ceiling) <= 2 && starsForOverall(potential) === starsForOverall(ceiling)
       && Math.abs(salaryDemand(candidate) - salaryDemand(sample)) <= 150) return candidate;
   }
 
-  const iq = Math.round(sample.stats.footyIQ * PRECISION) / PRECISION;
+  const iq = Math.round(sample.stats.hoopsIQ * PRECISION) / PRECISION;
   const fixedTarget = Math.round(target * PRECISION) / PRECISION;
   const low = bound(fixedTarget - AROUND_SPREAD);
   const high = bound(fixedTarget + AROUND_SPREAD);

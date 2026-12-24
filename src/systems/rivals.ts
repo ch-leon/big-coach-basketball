@@ -455,8 +455,8 @@ function nudgeStats(p: Player, perSeason: number, rng: Rng, intervals = WEEKS_PE
   const stats = withShownStats(p.position, s, {
     speed, strength, stamina,
     handling: stepStat(s.handling, perSeason, handlingRoll, intervals),
-    kicking: stepStat(s.kicking, perSeason, handlingRoll, intervals),
-    footyIQ: stepStat(s.footyIQ, perSeason, rng.next(), intervals),
+    shooting: stepStat(s.shooting, perSeason, handlingRoll, intervals),
+    hoopsIQ: stepStat(s.hoopsIQ, perSeason, rng.next(), intervals),
   });
   // Cap only upward steps after all five original draws, including hidden stats'
   // draws. Full ceilings must not shift the next player or the anchor's stream.

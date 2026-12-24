@@ -77,7 +77,7 @@ export function statsAt(p: PlayerRole & Pick<Player, 'stats'> & {id?:string}, sl
   // turn his 38 into a 39. Keep ordinary and parked games unchanged (#1360).
   const relatedProp = slot === 'prop' && f === FIT.related && traineeId && p.id === traineeId;
   const scale = (n: number): number => Math.max(1, relatedProp ? n * f : Math.round(n * f));
-  return { speed: scale(p.stats.speed), strength: scale(p.stats.strength), stamina: scale(p.stats.stamina), handling: scale(p.stats.handling), kicking: scale(p.stats.kicking), footyIQ: scale(p.stats.footyIQ) };
+  return { speed: scale(p.stats.speed), strength: scale(p.stats.strength), stamina: scale(p.stats.stamina), handling: scale(p.stats.handling), shooting: scale(p.stats.shooting), hoopsIQ: scale(p.stats.hoopsIQ) };
 }
 
 /** Fit to play: not injured and not banned (#324). A missing ban field is 0. */

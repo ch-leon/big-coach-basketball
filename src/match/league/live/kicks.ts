@@ -698,9 +698,9 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
           },
           peak: kc === 'kickoff-short' ? KICKOFF.short.peak : 16,
         }
-      : kickoffLanding(safeMiddle ? null : kc, rd, aim ?? r1, kicker.stats.kicking);
+      : kickoffLanding(safeMiddle ? null : kc, rd, aim ?? r1, kicker.stats.shooting);
     const called = kc ? this.kickoffRoll(kc, ph.kicking, land.to, {
-      fromX, aim: aim ?? r1, kickingStat: kicker.stats.kicking, canGoDead: !dropOut && !safeMiddle,
+      fromX, aim: aim ?? r1, kickingStat: kicker.stats.shooting, canGoDead: !dropOut && !safeMiddle,
     }) : null;
     this.pendingKick = {
       at: this.tick + LIVE.kickContactTicks,

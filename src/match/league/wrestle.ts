@@ -123,7 +123,7 @@ export function holdOf(s: ContestStats, energy: number): number {
 
 /** Seconds of grip a tackler brings: the first man WRESTLE.gripBase, a joiner WRESTLE.joinGrip, by Strength and IQ. */
 export function gripOf(s: ContestStats, energy: number, first: boolean): number {
-  const stat = 1 + (s.strength - 50) / 150 + (s.footyIQ - 50) / 300;
+  const stat = 1 + (s.strength - 50) / 150 + (s.hoopsIQ - 50) / 300;
   const legs = 1 - WRESTLE.holdLegs * (1 - Math.max(0, Math.min(1, energy)));
   return Math.max(0.2, (first ? WRESTLE.gripBase : WRESTLE.joinGrip) * stat * legs);
 }

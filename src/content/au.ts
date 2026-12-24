@@ -56,7 +56,7 @@ export const AU_LEAGUE: LeagueShape = {
 };
 
 export const AU_VOCAB: Vocabulary = {
-  iqStat: 'Footy IQ',
+  iqStat: 'Hoops IQ',
   sport: 'footy',
   stadiumSigns: {
     food: 'MEAT PIES',

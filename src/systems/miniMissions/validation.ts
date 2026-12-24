@@ -556,7 +556,7 @@ function validExchange(s: GameState, x: CurfewExchange) {
 function validBars(before: MiniMissionDiscovery['before']): boolean {
   if (!exact(before,'position','stats','ceilings')) return false;
   const {position,stats,ceilings} = before;
-  const keys = ['speed','strength','stamina','handling','kicking','footyIQ'] as const;
+  const keys = ['speed','strength','stamina','handling','shooting','hoopsIQ'] as const;
   const bar = (v: unknown) => typeof v === 'number' && v >= 1 && v <= 100;
   return POSITIONS.includes(position) && exact(stats,...keys) && keys.every(k => bar(stats[k])) && !!ceilings && record(ceilings)
     && Object.entries(ceilings).every(([key,v]) => keys.some(k => k === key) && bar(v))

@@ -32,7 +32,7 @@ export const OPENING_CLUB_NAMES: Readonly<Partial<Record<string, string>>> = {
   'rival-au-sandpipers': 'Busselton Bin Chickens',
 };
 
-const statKeys: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+const statKeys: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
 const cohorts: readonly OpeningCohort[] = ['local', 'championship', 'premier', 'market', 'captain', 'standout', 'academy', 'preset', 'later', 'emergency', 'card-week'];
 const wholeBetween = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;
 

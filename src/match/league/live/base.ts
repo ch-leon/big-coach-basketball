@@ -626,7 +626,7 @@ export abstract class LiveBase {
       across = dy;
     }
     if (!d) return;
-    const shortfall = lapseShortfall(d.stats.footyIQ, tiredness(d.energy));
+    const shortfall = lapseShortfall(d.stats.hoopsIQ, tiredness(d.energy));
     const chance = lapseChance(shortfall);
     if (chance <= 0) return;
     this.lapseDraws++;
@@ -886,7 +886,7 @@ export abstract class LiveBase {
     for (const p of this.side(side)) {
       if (p.subFor !== null) continue;
       if (key !== undefined && p.key === key) return p;
-      if (!best || p.stats.footyIQ > best.stats.footyIQ) best = p;
+      if (!best || p.stats.hoopsIQ > best.stats.hoopsIQ) best = p;
     }
     return best;
   }

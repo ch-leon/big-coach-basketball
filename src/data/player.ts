@@ -34,10 +34,10 @@ export const POSITION_GROUPS: Readonly<Record<Position, PositionGroup>> = {
 };
 
 const SHOWN_STATS: Readonly<Record<PositionGroup, readonly (keyof PlayerStats)[]>> = {
-  'outside-backs': ['speed', 'handling', 'strength', 'footyIQ'],
-  halves: ['handling', 'kicking', 'footyIQ', 'speed'],
-  hooker: ['handling', 'footyIQ', 'stamina', 'strength'],
-  forwards: ['strength', 'stamina', 'speed', 'footyIQ'],
+  'outside-backs': ['speed', 'handling', 'strength', 'hoopsIQ'],
+  halves: ['handling', 'shooting', 'hoopsIQ', 'speed'],
+  hooker: ['handling', 'hoopsIQ', 'stamina', 'strength'],
+  forwards: ['strength', 'stamina', 'speed', 'hoopsIQ'],
 };
 
 /** Order is also the order of the four bars on the player page. */
@@ -144,10 +144,10 @@ function rollStats(rng: Rng, quality: Quality, position: Position): PlayerStats 
     speed: roll(),
     strength: roll(),
     stamina: roll(),
-    handling: roll(), kicking: 0,
-    footyIQ: roll(),
+    handling: roll(), shooting: 0,
+    hoopsIQ: roll(),
   };
-  stats.kicking = stats.handling;
+  stats.shooting = stats.handling;
   const shown = shownStats(position);
   for (const key of Object.keys(stats) as (keyof PlayerStats)[]) {
     if (!shown.includes(key)) stats[key] = rng.int(...HIDDEN_STAT_BAND);
@@ -218,8 +218,8 @@ export function qualityFor(target: number): Quality {
 export function generatePlayerAround(rng: Rng, target: number, opts: Omit<GenPlayerOpts, 'quality'> = {}): Player {
   const base = generatePlayer(rng, { ...opts, quality: qualityFor(target) });
   const roll = (): number => clampStat(target + rng.int(-AROUND_SPREAD, AROUND_SPREAD));
-  const stats: PlayerStats = { speed: roll(), strength: roll(), stamina: roll(), handling: roll(), kicking: 0, footyIQ: roll() };
-  stats.kicking = stats.handling;
+  const stats: PlayerStats = { speed: roll(), strength: roll(), stamina: roll(), handling: roll(), shooting: 0, hoopsIQ: roll() };
+  stats.shooting = stats.handling;
   const finalStats = withShownStats(base.position, base.stats, stats);
   return { ...base, stats: finalStats, ceilings: createCeilings({ ...base, stats: finalStats }), wage: marketWage({ stats: finalStats, position: base.position }) };
 }

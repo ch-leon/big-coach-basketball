@@ -42,7 +42,7 @@ export type Trait = import('../data/traits').TraitId;
 
 export interface PlayerStats {
   speed: number; strength: number; stamina: number;
-  handling: number; kicking: number; footyIQ: number; // 1-100
+  handling: number; shooting: number; hoopsIQ: number; // 1-100
 }
 
 /** Event-derived individual tallies (GitHub #46). */

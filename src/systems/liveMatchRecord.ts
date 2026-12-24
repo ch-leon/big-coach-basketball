@@ -129,7 +129,7 @@ function isRosterEntry(x: unknown): boolean {
     && (x.startingEnergy === undefined || numberIn(x.startingEnergy, 0, 1))
     && (x.morale === undefined || numberIn(x.morale, 1, 100))
     && (x.stats === undefined || object(x.stats)
-      && ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'].every(k => numberIn((x.stats as Record<string, unknown>)[k], 1, 100)))
+      && ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'].every(k => numberIn((x.stats as Record<string, unknown>)[k], 1, 100)))
     && (x.traits === undefined || Array.isArray(x.traits) && x.traits.every(t =>
       object(t) && TRAIT_IDS.some(id => id === t.id) && numberIn(t.level, 1, 3) && Number.isInteger(t.level)));
 }

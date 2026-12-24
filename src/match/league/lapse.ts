@@ -26,8 +26,8 @@ export const LAPSE = {
 export const LAPSE_SEED_MIX = 0x1203b0a7;
 
 /** How far short of switched on he is: footy IQ below `iqSafe`, and tired legs reading like a duller head. 0 never lapses, 1 is full. */
-export function lapseShortfall(footyIQ: number, tiredness: number): number {
-  return clamp((LAPSE.iqSafe - footyIQ) / Math.max(1e-6, LAPSE.iqSpan) + LAPSE.tired * tiredness, 0, 1);
+export function lapseShortfall(hoopsIQ: number, tiredness: number): number {
+  return clamp((LAPSE.iqSafe - hoopsIQ) / Math.max(1e-6, LAPSE.iqSpan) + LAPSE.tired * tiredness, 0, 1);
 }
 
 /** His chance when the ball goes to his man: steep on the shortfall, so an average head rarely switches off. */

@@ -190,7 +190,7 @@ function validRetired(p: unknown): p is RetiredPlayerRecord {
     || !POSITIONS.includes(p.position as Player['position']) || !record(p.stats) || !record(p.ceilings) || !Array.isArray(p.traits)
     || (p.appearanceKey !== undefined && !validAppearanceKey(p.appearanceKey))) return false;
   const range = (v: unknown, lo: number, hi = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-  const stats = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+  const stats = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
   const ceilings = p.ceilings;
   const tally = (v: unknown): boolean => record(v) && ['games', 'tries', 'tackles', 'lineBreaks'].every(k => integer(v[k])) && (v.sinBins === undefined || integer(v.sinBins));
   return stats.every(k => range((p.stats as Record<string, unknown>)[k], 1, 100))

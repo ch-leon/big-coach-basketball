@@ -99,7 +99,7 @@ export abstract class LiveContact extends LivePenalties {
     const cutOut = dist(from.body.pos, lead) > 12;
     const it = thief ? interceptTraits(thief.traits) : null;
     const slideRead = cutOut && this.tactics[from.side].attack === 'expansive' ? this.slideEffect(from.side) : 0;
-    const chance = thief && it ? interceptChance(thief.stats.footyIQ, cutOut, it.bonus + slideRead) : 0;
+    const chance = thief && it ? interceptChance(thief.stats.hoopsIQ, cutOut, it.bonus + slideRead) : 0;
     if (thief && it && this.rng.next() < (read === undefined ? chance : chance * read)) {
       this.ball = passFlight(from.body.pos, { ...thief.body.pos }, this.tick, this.indexOf(thief));
       this.interceptTrait = announce(it.credit);

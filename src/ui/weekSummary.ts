@@ -36,7 +36,7 @@ import { miniMissionWeekLine, miniMissionWeekUpdate, type MiniMissionUpdate } fr
 
 // ── Snapshot and view-model (pure) ─────────────────────────────────────────────
 
-const STAT_KEYS: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+const STAT_KEYS: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
 
 /** What the card compares: the club as it stood at one moment. Plain data, kept in memory only. */
 export interface WeekSnapshot {

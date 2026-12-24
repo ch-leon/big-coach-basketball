@@ -25,7 +25,7 @@ import type { PlayMods } from '../../../data/plays';
 import type { Edge, LivePlayId } from '../plays';
 import type { AttackingShape } from '../attackingShapes';
 
-interface Stats extends ContestStats { kicking: number }
+interface Stats extends ContestStats { shooting: number }
 
 export interface Player {
   side: Side;
@@ -277,7 +277,7 @@ export interface PlanInput {
 export function captainOf(sheet: TeamSheet): CaptainRead {
   const c = sheet.captain !== undefined ? sheet.roster?.find((e) => e.id === sheet.captain) : undefined;
   if (!c) return NEUTRAL_CAPTAIN;
-  return { footyIQ: c.stats?.footyIQ ?? NEUTRAL_CAPTAIN.footyIQ, hothead: c.traits?.find((t) => t.id === 'hothead')?.level ?? 0 };
+  return { hoopsIQ: c.stats?.hoopsIQ ?? NEUTRAL_CAPTAIN.hoopsIQ, hothead: c.traits?.find((t) => t.id === 'hothead')?.level ?? 0 };
 }
 
 /** A sheet's bench, as many as the bench holds. */
@@ -290,5 +290,5 @@ export function benchOf(sheet: TeamSheet, energy = 1): BenchMan[] {
 
 export function statsOf(entry: RosterEntry | undefined): Stats {
   const s = entry?.stats;
-  return s ? { strength: s.strength, speed: s.speed, handling: s.handling, kicking: s.kicking, footyIQ: s.footyIQ } : { ...AVERAGE, kicking: 50 };
+  return s ? { strength: s.strength, speed: s.speed, handling: s.handling, shooting: s.shooting, hoopsIQ: s.hoopsIQ } : { ...AVERAGE, kicking: 50 };
 }

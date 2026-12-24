@@ -19,7 +19,7 @@ export function todaysNine(state: GameState): PlayMan[] {
   const starters = resolveLineup(state.lineup, state.squad, lineupAbsences(state)).starters;
   return LINEUP_SLOTS.map((pos, slot) => {
     const p = starters[slot];
-    return p ? { name: p.name, footyIQ: statsAt(p, pos, learningProp(state)).footyIQ } : (undefined as unknown as PlayMan);
+    return p ? { name: p.name, hoopsIQ: statsAt(p, pos, learningProp(state)).hoopsIQ } : (undefined as unknown as PlayMan);
   });
 }
 

@@ -139,7 +139,7 @@ export function playerAtCeiling(p: Player): boolean {
 }
 const squadOverall = (squad: readonly Player[]): number => squad.length ? squad.reduce((n, p) => n + overallRating(p), 0) / squad.length : 0;
 const topOverall = (squad: readonly Player[]): number => squad.reduce((n, p) => Math.max(n, overallRating(p)), 0);
-const STAT_ORDER = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'] as const;
+const STAT_ORDER = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'] as const;
 
 interface Snap {
   id: string; name: string; totalXp: number; level: number; unspent: number; stars: number; potential: number;

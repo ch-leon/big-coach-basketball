@@ -48,7 +48,7 @@ function discoveryBars(s: GameState, d: MiniMissionDiscovery) {
   };
   const grid = el('div',{class:'nrl-mini-bars'}, ...['Stat','Ability','Ceiling'].map(text => el('strong',{text})));
   for (const key of shownStats(before.position)) {
-    const label = key === 'footyIQ' ? activePack().vocab.iqStat : positionLabel(key);
+    const label = key === 'hoopsIQ' ? activePack().vocab.iqStat : positionLabel(key);
     grid.append(el('span',{text:label}),bar(before.stats[key],after.stats[key]),bar(before.ceilings[key]!,after.ceilings[key]!));
   }
   return el('section',{class:'nrl-mini-panel',attrs:{'data-mini-discovery':d.playerId}},

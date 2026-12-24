@@ -172,7 +172,7 @@ export abstract class LiveSetPlays extends LiveCalls {
   private fitFor(side: Side, play: Play<LivePlayId>, edge?: Edge, slots?: ReadonlyMap<RoleRef, number>): PlayFit {
     const nine = ROLES.map((_, slot) => {
       const p = this.at(side, slot);
-      return { name: p.name, footyIQ: p.stats.footyIQ };
+      return { name: p.name, hoopsIQ: p.stats.hoopsIQ };
     });
     return playFit(play, nine, edge, slots);
   }

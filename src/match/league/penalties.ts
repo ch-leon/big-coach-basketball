@@ -77,13 +77,13 @@ export interface PenaltySituation {
 
 /** The captain as the penalty call reads him (N11). */
 export interface CaptainRead {
-  footyIQ: number;
+  hoopsIQ: number;
   /** Hothead level 0–3. */
   hothead: number;
 }
 
 /** A captain who moves nothing: the call as it was before N11 (a sheet that names none). */
-export const NEUTRAL_CAPTAIN: CaptainRead = { footyIQ: 60, hothead: 0 };
+export const NEUTRAL_CAPTAIN: CaptainRead = { hoopsIQ: 60, hothead: 0 };
 
 /**
  * The captain's call: a shot at goal when it is likely to go over and the
@@ -94,7 +94,7 @@ export const NEUTRAL_CAPTAIN: CaptainRead = { footyIQ: 60, hothead: 0 };
 export function choosePenalty(s: PenaltySituation): PenaltyChoice {
   // The captain (N11): a smart one takes the points on a slimmer chance, a Hothead taps and runs from further out.
   const c = s.captain ?? NEUTRAL_CAPTAIN;
-  const shotMin = PENALTY.shotMin - (c.footyIQ - PENALTY.captainIqMid) * PENALTY.captainIq;
+  const shotMin = PENALTY.shotMin - (c.hoopsIQ - PENALTY.captainIqMid) * PENALTY.captainIq;
   const tapInsideM = PENALTY.tapInsideM + c.hothead * PENALTY.captainHotheadM;
   const likely = s.shotChance >= shotMin;
   const lateAndClose = s.matchLeftS <= PENALTY.shotLateS && s.margin >= -PENALTY.shotBehind && s.margin <= PENALTY.shotAhead;

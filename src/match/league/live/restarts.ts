@@ -173,7 +173,7 @@ export abstract class LiveRestarts extends LivePlay {
     if (SECOND_KICKER.on <= 0 || SECOND_KICKER.rotation <= 0 || this.directedLastPlay()
       || k.slot !== KICKER || k === h || k.subFor !== null || this.pendingControl[h.side] || this.pendingPlay[h.side]) return null;
     const space = Math.min(this.kickerSpace(k), LIVE.engageM);
-    const rating = (p: Player) => p.stats.kicking + 10 * traitBoost(p.traits, 'bigBoot');
+    const rating = (p: Player) => p.stats.shooting + 10 * traitBoost(p.traits, 'bigBoot');
     const options = [this.at(h.side, FIVE_EIGHTH), this.at(h.side, FULLBACK)]
       .filter(p => this.secondKickerAvailable(h, p) && this.kickerSpace(p) >= space);
     if (!options.length) return null;
@@ -190,7 +190,7 @@ export abstract class LiveRestarts extends LivePlay {
       || (halfback.body.pos.x - fiveEighth.body.pos.x) * this.dir <= 0) return null;
     const space = this.kickerSpace(halfback, true);
     if (space > SECOND_KICKER.pressureM) return null;
-    const boot = (fiveEighth.stats.kicking - halfback.stats.kicking) * SECOND_KICKER.kickingPerPointM
+    const boot = (fiveEighth.stats.shooting - halfback.stats.shooting) * SECOND_KICKER.kickingPerPointM
       + (traitBoost(fiveEighth.traits, 'bigBoot') - traitBoost(halfback.traits, 'bigBoot')) * SECOND_KICKER.bigBootM;
     const limit = SECOND_KICKER.extraSpaceM / 2;
     return this.kickerSpace(fiveEighth) - space >= SECOND_KICKER.extraSpaceM - clamp(boot, -limit, limit) ? fiveEighth : null;
@@ -539,7 +539,7 @@ export abstract class LiveRestarts extends LivePlay {
     // A side chasing late (#651) taps on a little less.
     const chase = this.chaseOf(side, this.toLineFor(side, ph.spot));
     const depth = Math.max(QUICK_TAP.minShortM, QUICK_TAP.shortM
-      - (captain.stats.footyIQ - PENALTY.captainIqMid) * QUICK_TAP.iqPerPointM - hothead * QUICK_TAP.hotheadPerLevelM - CHASE.quickTapM * chase);
+      - (captain.stats.hoopsIQ - PENALTY.captainIqMid) * QUICK_TAP.iqPerPointM - hothead * QUICK_TAP.hotheadPerLevelM - CHASE.quickTapM * chase);
     const line = clamp(this.lineX, 0, FIELD_LENGTH);
     const short = this.side(other(side)).filter(d =>
       // A man beyond the legal line, or at his shape's mark, offers no read.
@@ -602,7 +602,7 @@ export abstract class LiveRestarts extends LivePlay {
       if (ph.readyAt === 0 && dist(k.body.pos, ph.spot) < 1) ph.readyAt = this.tick;
       if (this.tick < goalStrikeTick(ph)) return;
       if (ph.what === 'penalty') this.endGoalLineStand('goal-attempt');
-      ph.good = this.rng.next() < goalChance(k.body.pos, posts, k.stats.kicking, this.goalAcc(k));
+      ph.good = this.rng.next() < goalChance(k.body.pos, posts, k.stats.shooting, this.goalAcc(k));
       this.lock(k, 'kick', LIVE.kickLockTicks);
       this.ball = kickFlight(k.body.pos, this.goalAim(posts, toward, ph.good), this.tick, null, 7);
       return;

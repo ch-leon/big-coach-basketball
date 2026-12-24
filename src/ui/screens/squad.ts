@@ -185,7 +185,7 @@ const LIST_GROUPS: readonly { group: PositionGroup; label: string }[] = [
   { group: 'outside-backs', label: 'Outside backs' },
 ];
 /** A stat's column head (SuperCOOKED 31). */
-const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', kicking: 'Kck', footyIQ: 'IQ' };
+const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', shooting: 'Kck', hoopsIQ: 'IQ' };
 
 /** Open the requested view or the coach's device preference. */
 export function openSquadScreen(view: SquadView = squadViewPref.read()): void {

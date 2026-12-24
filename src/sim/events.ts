@@ -14,8 +14,8 @@ export interface RosterStats {
   strength: number;
   stamina: number;
   handling: number;
-  kicking: number;
-  footyIQ: number;
+  shooting: number;
+  hoopsIQ: number;
 }
 
 /** One named player on a team sheet (commentary + playback + actor rolls). */
