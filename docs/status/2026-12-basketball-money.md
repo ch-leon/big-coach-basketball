@@ -81,14 +81,15 @@ the same 30 seeds each, five seasons, Normal, every rival match on the full engi
   and 101% in Premier; bought cap upgrades take the highest to 115%. In season five the cap turned down a signing in 2,587
   weekly checks and a lack of cash in 96.
 - **A strong side often costs a bench spot.** Twelve men fit early on: 130 of 150 clubs were full in the last week of season
-  one. By the last week of season five only 31 were, and 104 were short of 12 with no cap room for the next man. That is the choice
+  one. By the last week of season five at least 31 were, and 104 were short of 12 with no cap room for the next man. That is the choice
   the cap is meant to force, but a coach who pays for stars usually cannot keep 12.
 
 ## What it does not say
 
 - One pack, Normal only, five seasons, and coaches who follow simple rules. The Easy and Hard starting cash was not played.
-- It does not include promised minutes (#96), which are not in the game yet. Changes to match results still to come
-  (#93, #94, #97) can move the gap again, as #92 did.
+- It does not include promised minutes (#96), which are not in the game yet. Rival clubs' own squads
+  (#90) and injuries in the match (#93) were merged after the 150 careers were played, and #94 and #97 are still to come.
+  Any of them can move the gap again, as #92 did.
 
 ## Every career
 

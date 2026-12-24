@@ -272,8 +272,10 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Reading the opposition',
         bullets: [
-          'Every rival plays what its best five suit: a big side goes inside, a side full of shooters stays outside.',
-          'The next-match card and a rival’s squad page say how they play. Hire an Analyst and both read the matchup against your side too.',
+          'Every rival has its own way of playing and sticks to it all season. Its squad is picked to suit.',
+          'Once you have played a club, the next-match card and its squad page say how it plays for the rest of the season. A level 2 Film Room shows it before you meet.',
+          'Hire an Analyst and both read the matchup against your side too.',
+          'Lose a finals match, or a close one, and that club can become your main rival. The next-match card keeps the score between you.',
         ],
       },
     ],

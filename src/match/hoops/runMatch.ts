@@ -17,6 +17,8 @@ export interface HoopsResult {
   players: PlayerLine[];
   /** Each man's legs at the end and his seconds on the floor. */
   men: { id: number; side: Side; starter: boolean; legs: number; played: number }[];
+  /** Who was hurt, in order: the man's id, and the quarter it was in. */
+  injuries: { id: number; side: Side; quarter: number }[];
   /** The legs of the men on the floor, averaged over the match. */
   legs: Record<Side, number>;
   /** Ticks played, stoppages included. */
@@ -48,6 +50,7 @@ export function runMatch(home: HoopsTeamSheet, away: HoopsTeamSheet, opts: { see
     totals: teamTotals(events),
     players: playerLines(events, men),
     men: men.map((m) => ({ id: m.id, side: m.side, starter: m.place < 5, legs: m.legs, played: m.played * TICK_S })),
+    injuries: events.filter((e) => e.kind === 'injury').map((e) => ({ id: e.man!, side: e.side, quarter: e.quarter! })),
     legs: { home: legs.home / legs.n, away: legs.away / legs.n },
     ticks: tick,
   };

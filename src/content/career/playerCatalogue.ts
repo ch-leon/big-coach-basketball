@@ -25,14 +25,6 @@ export interface CanonicalPlayer {
 export const OPENING_CATALOGUE: readonly CanonicalPlayer[] = openingPlayersV1.players;
 export const RIVAL_REGULARS: Readonly<Partial<Record<string, string>>> = openingPlayersV1.regulars;
 
-/** New display names preserve the authored club IDs and all competition roles. */
-export const OPENING_CLUB_NAMES: Readonly<Partial<Record<string, string>>> = {
-  'rival-au-bellbirds': 'Bendigo Blow-Ins',
-  'rival-au-saltbush': 'Port Augusta Dust Devils',
-  'rival-au-timberjacks': 'Tumut Stump Jumpers',
-  'rival-au-sandpipers': 'Busselton Bin Chickens',
-};
-
 const statKeys: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
 const cohorts: readonly OpeningCohort[] = ['local', 'championship', 'premier', 'market', 'captain', 'standout', 'academy', 'preset', 'later', 'emergency'];
 const wholeBetween = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;

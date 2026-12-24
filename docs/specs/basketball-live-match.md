@@ -474,8 +474,7 @@ most two planned changes on one whistle. A blowout is 13 or more with a minute l
 finish it; in any closer last minute the starters come back. One foul short of out, a player plays it
 safe: he fouls a shot, a drive or on a reach 40% less often. The man coming off runs to the scorer's table, the new man takes his
 place there, and play waits for him. No change uses a dice roll. If a side ever has fewer than
-five men who have not fouled out, a man who has plays on. The coach's own changes at a break
-come with M7.
+five men who have not fouled out, a man who has plays on.
 
 ## 7. Set plays
 
@@ -491,6 +490,55 @@ Bought and taken as now: up to three into a match, from the attack coach.
 A play starts from one of four places: a half-court set, out of a timeout, a sideline
 inbound, a baseline inbound. Each is a short script of named steps with roles. It is
 shown on court, and it visibly works or breaks down.
+
+**Built first (24 December 2026, [#123](https://github.com/ch-leon/big-coach-basketball/issues/123)), and tried in
+the lab only.** Six plays run from a half-court set, and from a sideline inbound once the ball has come up. No
+club has any yet, and a side without plays plays exactly the match it did. Still to come: plays for your
+club and its rivals, calling one from a timeout ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)),
+buying them from the attack coach ([#116](https://github.com/ch-leon/big-coach-basketball/issues/116)), and a
+baseline inbound under the hoop you attack, which the match does not have.
+
+| Play | Family | What happens | It breaks down when |
+|---|---|---|---|
+| **Up High** | Pick and roll | A big man screens up top and rolls. The handler drives, shoots if his man goes under, or finds the roller if two come at him | The drive is cut off |
+| **Pop Shop** | Pick and roll | The big man who can shoot screens, then steps out for a three | His man stays with him |
+| **Elbow Room** | Isolation | Four men clear out and the best driver goes at his man | He is cut off |
+| **Feed the Big Fella** | Post-up | Into the wing, then to the big man with his defender sealed behind him. Doubled, he passes out | He cannot seal, or gives it back |
+| **Traffic Jam** | Off the ball | The best shooter runs off two screens to the far corner | His man gets through both |
+| **Special Delivery** | Off the ball | A back screen, and a lob thrown up at the rim | His man is not caught on the screen |
+
+- **Who.** The play picks its own man: the best at what it asks for among the places it may go to.
+- **How often.** A side with three plays calls one on 35% of the trips that come to a set (65% off a sideline inbound), a third
+  as often for each play. None is started late in the clock, or by a side holding the ball or chasing the game.
+- **The defence learns.** Each time it has seen a play that match, the play works a little less.
+- **On court.** The play's name goes up over the man it is for, and the men's routes are chalked on the floor, gold once it has
+  made its chance. The commentary says when it worked and when it did not.
+- **When it breaks down** the five play on with what is left on the shot clock.
+
+**First balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
+out, ±1.1 a row, so ±1.6 on a difference. The aim is 1 to 3 points for a good play, and a loss for one that does not suit the squad.
+
+| Squad | Play | Wins | Against the same squad with none |
+|---|---|---|---|
+| Ordinary (50.2% with none) | Up High | 50.1% | -0.1 |
+| | Pop Shop | 53.4% | +3.2 |
+| | Elbow Room | 49.7% | -0.5 |
+| | Feed the Big Fella | 52.3% | +2.1 |
+| | Traffic Jam | 53.6% | +3.4 |
+| | Special Delivery | 52.6% | +2.4 |
+| | Up High, Feed the Big Fella and Special Delivery | 52.7% | +2.5 |
+| Quick handlers (44.7% with none) | Elbow Room | 46.5% | +1.8 |
+| Shooters (52.4% with none) | Traffic Jam | 52.8% | +0.4 |
+| | Feed the Big Fella | 50.1% | -2.3 |
+| Strong men (51.0% with none) | Traffic Jam | 52.9% | +1.9 |
+| | Feed the Big Fella | 51.2% | +0.2 |
+
+Four of the six are about the right size. Up High and Elbow Room are worth nothing to an ordinary squad yet, and the last
+five rows do not show clearly that a play suits the squad built for it. Those five, and the ordinary squad's Feed the Big Fella,
+Traffic Jam and Special Delivery, were played before defenders could reach for the ball during a play, which is a small change.
+With both sides running plays there were 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets).
+So the plays need a longer
+run, and tuning, before any club has them.
 
 ## 8. Coach calls
 
@@ -704,10 +752,29 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 - **Career tallies:** games, points, rebounds, assists, steals, blocks.
 - **Experience:** from points, assists, rebounds and player of the match.
 - **Deterministic:** a match is its seed, sheets, calls and plans.
-- **The quick score model**, for rival fixtures nobody watches: each side scores
-  `30 + 0.35 × (its strength − the other's)`, plus or minus up to 9, scaled by quarter
-  length. A tie is broken by one-minute periods of up to 4 points each until someone
-  leads. M7 fits the 30, the 0.35 and the 9 to the live sim's mean and spread.
+- **Injuries, as built** ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)). A man's sheet may carry
+  `injury`, his chance of being hurt if he plays the whole match; what he really runs is that times his share of it.
+  It is settled before the tip from its own stream of rolls, so with no chance set every seed plays as it did, and one
+  man's luck never moves another's. Hurt, he limps (`hurt.pace`) until his side or the other has the ball under control
+  with nothing on. Then play stops, he is replaced, and he does not come back. With nobody left to send on, he stays.
+  The result names each man and the quarter. The club sets the chance from his injury risk (2.2% for a risk of 20,
+  more if he is injury prone, times the difficulty's rate) and rolls the weeks he misses.
+- **Changes of plan, as built.** A sheet may carry `breaks`, what it changes to at each break in turn, and `behind`, what
+  it changes to instead at a break it reaches `by` points down or more. A change names an offence, a defence, a
+  rotation or any of them; what it leaves out stays. The changes are part of the sheet, so a replay is the same match.
+- **The quick score model**, for rival fixtures nobody watches (`CHEAP` in `src/systems/fixtures.ts`): each side scores
+  `21.5 + 0.19 × (its strength − the other's)` plus a whole number from 0 to 20. The side ahead before rounding wins a level
+  score by 3. Fitted to the match with `npm run quick-fit`, 1,000 matches a gap, the two sides around strength 60:
+
+  | Stronger by | Match: wins, margin | Quick score: wins, margin |
+  |---|---|---|
+  | 0 | 47%, -0.4 | 50%, 0.0 |
+  | 10 | 67%, 3.2 | 65%, 3.1 |
+  | 20 | 80%, 7.2 | 79%, 7.1 |
+  | 30 | 91%, 10.9 | 90%, 11.0 |
+
+  Both sides together score 63 in each, and a margin strays about 9 from its average in each. The match's own figures are good to
+  ±1.5 wins in 100 and ±0.3 points.
 
 ## 14. Code
 

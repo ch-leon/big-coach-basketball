@@ -3,6 +3,7 @@ import { difficultyMultipliers, WEEKS_PER_SEASON, type Difficulty } from '../../
 import type { Player, Position } from '../../core/state';
 import { emptyTally, generateFreeAgent, marketWage, overallRating, POSITIONS } from '../../data/player';
 import { admitOpeningSquad, freshCapAccount, publishedCap, playerWorth, tierCap, tierForRank } from '../../systems/cap';
+import { styleFit } from '../../data/rivalClubs';
 import { LINEUP_SLOTS } from '../../systems/lineup';
 import { hashString, RIVAL_DEPTH_GAP, RIVAL_SQUAD_SIZE } from '../../systems/rivals';
 import { makeRng, type Rng } from '../../utils/rng';
@@ -112,6 +113,60 @@ function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): 
   return deals;
 }
 
+/**
+ * Two men this close in rating may change clubs, and a club's trades together may add or cost
+ * its best five and its whole squad no more than this, leaving out the regular it always has: a side
+ * built for its style is no better a side.
+ */
+const SWAP_RATING = 3;
+
+/**
+ * Trades between the rivals, so each club ends up with the men who suit its style (#90). Every
+ * trade is man for man at one position, near enough level in rating, leaves the two clubs
+ * better suited between them and neither of them much better or worse; it stops when no trade does. No dice, and the coach's own squad
+ * and who is left for Recruit do not change.
+ */
+function tradeForStyle(slots: readonly Slot[], dealt: readonly RatedProfile[]): RatedProfile[] {
+  const deals = [...dealt];
+  const byPosition = new Map<Position, number[]>();
+  const squads = new Map<string, number[]>();
+  slots.forEach(({ owner }, i) => {
+    if (owner === 'player') return;
+    squads.set(owner, [...(squads.get(owner) ?? []), i]);
+    const position = deals[i]!.profile.position;
+    byPosition.set(position, [...(byPosition.get(position) ?? []), i]);
+  });
+  /** The rating of a club's best five, and of all its men. */
+  const worth = (owner: string): [number, number] => {
+    const ratings = squads.get(owner)!.map((i) => deals[i]!.rating).sort((p, q) => q - p);
+    const sum = (of: readonly number[]): number => of.reduce((n, r) => n + r, 0);
+    return [sum(ratings.slice(0, LINEUP_SLOTS.length)), sum(ratings)];
+  };
+  const before = new Map([...squads.keys()].map((owner) => [owner, worth(owner)]));
+  const level = (owner: string): boolean => worth(owner).every((n, i) => Math.abs(n - before.get(owner)![i]!) <= SWAP_RATING);
+  for (const places of byPosition.values()) {
+    for (let traded = true; traded;) {
+      traded = false;
+      for (const i of places) {
+        for (const j of places) {
+          const [a, b] = [deals[i]!, deals[j]!];
+          const [x, y] = [slots[i]!, slots[j]!];
+          if (j <= i || x.owner === y.owner || Math.abs(a.rating - b.rating) > SWAP_RATING) continue;
+          const gain = styleFit(x.owner, b.profile) + styleFit(y.owner, a.profile) - styleFit(x.owner, a.profile) - styleFit(y.owner, b.profile);
+          if (gain <= 1e-6 || !x.options.includes(b) || !y.options.includes(a)) continue;
+          [deals[i], deals[j]] = [b, a];
+          if (!level(x.owner) || !level(y.owner)) {
+            [deals[i], deals[j]] = [a, b];
+            continue;
+          }
+          traded = true;
+        }
+      }
+    }
+  }
+  return deals;
+}
+
 function makePerson(entry: CanonicalPlayer, seed: number, owner: string): OpeningPerson {
   const rng = makeRng((seed ^ hashString(`opening-contract:${entry.id}`)) >>> 0);
   return { profile: entry, player: {
@@ -160,8 +215,9 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty,
   const local = localSlots(difficulty, rng);
   const slots = [...rivalSlots, ...local.slots];
   for (let attempt = 0; attempt < 8; attempt++) {
-    const dealt = assignSlots(slots, rng, attempt >= 4);
-    if (!dealt) break;
+    const assigned = assignSlots(slots, rng, attempt >= 4);
+    if (!assigned) break;
+    const dealt = tradeForStyle(slots, assigned);
     const teams = new Map<string, RatedProfile[]>([['player', [...local.fixed]],
       ...Object.entries(RIVAL_REGULARS).map(([owner, id]): [string, RatedProfile[]] => [owner, [byId.get(id!)!]])]);
     slots.forEach(({ owner }, index) => teams.get(owner)!.push(dealt[index]!));

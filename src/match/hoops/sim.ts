@@ -10,6 +10,7 @@ import { ballPlace } from './ball';
 import { moveBodies } from './positions';
 import { makeMen, makePlayers, type HoopsState, type Man } from './state';
 import { stepFatigue } from './fatigue';
+import { drawInjuries, stepInjuries, stopsForHurt } from './injuries';
 import { fouledOut, inTrouble, stepSubs } from './rotation';
 import type { HoopsTeamSheet } from './sheets';
 import type { ClockView, HoopsSnapshot, ManView } from './snapshot';
@@ -24,6 +25,8 @@ import { stepLoose } from './phases/loose';
 import { stepFreeThrows } from './phases/freeThrows';
 import { inPenalty } from './phases/foul';
 import { violation } from './phases/turnover';
+import { judgePlay } from './plays/run';
+import { playView } from './plays/show';
 
 export class HoopsSim implements MatchSim<HoopsSnapshot> {
   readonly state: HoopsState;
@@ -45,6 +48,10 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       clock: makeClocks(),
       swap: null,
       plan: { home: { offence: home.offence, defence: home.defence }, away: { offence: away.offence, defence: away.defence } },
+      rotation: { home: home.rotation, away: away.rotation },
+      play: null,
+      asked: { home: null, away: null },
+      shownPlays: { home: {}, away: {} },
       pressAt: 0,
       pressed: false,
       cameUp: false,
@@ -60,6 +67,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       fast: false,
       caught: null,
     };
+    drawInjuries(men, seed);
     startTip(this.state);
   }
 
@@ -84,10 +92,12 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     // A shot already in the air plays out; the shot's phase ends the quarter when it comes down.
     if (buzzer === 'quarter' && st.ball.kind !== 'shot') endQuarter(st);
     else if (buzzer === 'shot') this.shotClockOut();
-    else this.stepPhase(this.ballAt());
+    else if (!stopsForHurt(st)) this.stepPhase(this.ballAt());
+    judgePlay(st);
     stepSubs(st);
     moveBodies(st);
     stepFatigue(st);
+    stepInjuries(st);
   }
 
   /** Still in the offence's hands (or loose, or between them) when the shot clock runs out. */
@@ -144,6 +154,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       fouls: m.fouls,
       trouble: inTrouble(m.fouls, quarter, quarters),
       out: fouledOut(m),
+      hurt: m.hurt,
       legs: m.legs,
       gas: m.gas,
       played: m.played * TICK_S,
@@ -181,6 +192,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       offence: st.offence,
       dir: attackDir(st.offence),
       possession: st.possession,
+      play: playView(st),
       phase: st.phase.kind === 'free-throws' ? (st.phase.stage === 'gather' || st.phase.stage === 'flight' ? 'shot' : 'free-throw') : st.phase.kind,
       finished: st.finished,
       teamFouls: { ...st.teamFouls },

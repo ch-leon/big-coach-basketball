@@ -1,6 +1,6 @@
 import { DEFAULT_PLAYER_COLORS } from '../config';
 import { dealOpeningPlayers } from '../content/career/openingAllocation';
-import { CAPTAIN_ID, OPENING_CATALOGUE_VERSION, OPENING_CLUB_NAMES } from '../content/career/playerCatalogue';
+import { CAPTAIN_ID, OPENING_CATALOGUE_VERSION } from '../content/career/playerCatalogue';
 import { activePack } from '../content';
 import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
 import { buildNewGameState, getState, loadState, stateInstallation, type GameState, type NewGameOptions } from '../core/state';
@@ -38,7 +38,6 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
   }, allocation ? {
     squad: allocation.squad.map(p => p.player),
     rivals: Object.fromEntries(Object.entries(allocation.rivals).map(([club, roster]) => [club, roster.map(p => p.player)])),
-    clubNames: OPENING_CLUB_NAMES,
   } : undefined);
   const leagues = scheduleDivisionLeagues(world);
   const local = leagues.find(i => i.entrantIds.includes(base.clubId))!;

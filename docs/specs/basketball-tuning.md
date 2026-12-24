@@ -428,6 +428,7 @@ is decided from the state alone: no roll. Times are game clock.
 | `rotation.blowoutTime` | 60 | … with this long or less left, s, the bench finishes the match, on both sides. |
 | `rotation.finish` | 60 | Any closer, and the starters come back for this much of the end, s. |
 | `rotation.perPosition` | 6 | Choosing who covers, each position away from a man's own counts as this many points of his overall. |
+| `hurt.pace` | 0.5 | Hurt, a man gets about at this share of his speed until play stops for him. |
 | `subs.fromHalf` | 2.4 | The change is made at the scorer's table, this far from half-way on the side's own bench's side, m … |
 | `subs.apart` | 1.1 | … this far apart when there are several … |
 | `subs.out` | 0.7 | … and this far past the line. |
@@ -761,6 +762,44 @@ Interior defence.
 | `post.step` | 1 | … moves in up to this far, m … |
 | `post.pace` | 0.35 | … at this share of his top speed. |
 | `post.leaves` | 1 | Clock he must have left after it, s. |
+
+## Set plays (§7)
+
+Only a side with plays on its sheet uses these; without them no dice are rolled. The plays themselves (who,
+where and in what order) are data in `src/match/hoops/plays/book.ts`.
+
+| Knob | Value | Moving it |
+|---|---|---|
+| `play.call` | 35 | How often a trip that comes to a set runs a play, %, for a side with three in its book (a third as often for each one). Up: more plays, fewer free possessions |
+| `play.dead` | 65 | The same from a sideline inbound |
+| `play.needs` | 5.5 | Not started with less than this on either clock, s |
+| `play.quit` | 2.2 | Given up with less than this, s |
+| `play.line` | 0.85 | Pace into the line-up, of top speed |
+| `play.pace` | 0.95 | Pace of a man running his route |
+| `play.arrive` | 1 | On his spot within this, m |
+| `play.setBy` | 1.4 | Lined up or not, the play goes after this, s |
+| `play.stepBy` | 2 | A step that has come to nothing after this is over, s |
+| `play.screened` | 36 | An off-ball screen leaves the runner's man behind, %. Up: Traffic Jam and Special Delivery work more |
+| `play.perPoint` | 0.5 | … per point of the runner's Speed and Hoops IQ over his man's Perimeter defence |
+| `play.lag` | 1.1 | A man left behind stands this long, s |
+| `play.offAt` | 1.5 | The runner is off the screen this near the screener, m |
+| `play.cover` | 0.4 | How much of the defence plan's `caught` counts on an off-ball screen: a Press jumps them, a Zone passes them on |
+| `play.popped` | 55 | Pop Shop: the big man's defender loses him, % |
+| `play.sealed` | 70 | Feed the Big Fella: he seals his man, % |
+| `play.perEdge` | 2 | … per point of his post edge |
+| `play.sealEdge` | 12 | A sealed post-up, points of edge |
+| `play.alone` | 36 | Elbow Room: points to the drive |
+| `play.drawn` | 22 | Up High and Pop Shop: points to the drive off the screen, on top of `screen.overDrive` |
+| `play.spread` | 30 | With a play on, points of % off help coming to a drive |
+| `play.known` | 5 | Each time they have seen a play this match, points of % off its screen, seal or pop |
+| `play.knownDrive` | 1.5 | … and points off its drive |
+| `play.knownMax` | 5 | No more than this many times count |
+| `play.takes` | 1.1 | Left alone by a man going under, the handler shoots a look worth this many points; otherwise he drives |
+| `play.follow` | 0.45 | How far off the man the play is for, and the big man, their defenders stand, times the usual. Up: more cutters are met at the rim |
+| `play.reset` | 0.3 | Broken down, they look again after this, s |
+
+Measured with `npm run balance -- --plan src/match/hoops/balance/plays.json`; the results are in
+[§7 of the match spec](basketball-live-match.md#7-set-plays).
 
 ## Playing the clock (§5.10)
 

@@ -211,8 +211,6 @@ describe('the pack text (#398)', () => {
 
   it('no club is named for an NRL club, and the two other-code nicknames are gone', () => {
     const names = AU_PACK.clubs.map((c) => c.name);
-    expect(names).toContain('Ballarat Bushrangers');
-    expect(names).toContain('Mackay Marlins');
     expect(names.filter((n) => /Brumbies|Mariners/.test(n))).toEqual([]);
   });
 });

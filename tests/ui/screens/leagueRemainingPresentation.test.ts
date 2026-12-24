@@ -19,6 +19,7 @@ import { initMatchReport, buildMatchReport, showFullTime } from '../../../src/ui
 import { openPlanScreen } from '../../../src/ui/screens/lineup';
 import { guidePage, renderGuidePage } from '../../../src/ui/guide/guide';
 import { weekSnapshot, weekSummary } from '../../../src/ui/weekSummary';
+import { rivalClubStyle } from '../../../src/data/rivalClubs';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
 import { EMPTY_MATCH } from '../../helpers/result';
@@ -156,6 +157,11 @@ describe('saved League presentation outside the hub', () => {
     // SuperCOOKED 44: "Match report" heads the sheet; the saved date and stage ride in its result pill.
     const report = (document.body as unknown as StubNode).querySelector('.nrl-rp-head')!;
     expect(report.textContent).toContain(`${expected.dateLabel} · ${expected.stageLabel}`);
+    // The other coach has the last word (#90): a line for beating us, another for losing.
+    const f = kickoff!.fixture;
+    const home = f.homeId === getState().clubId;
+    const coach = rivalClubStyle(home ? f.awayId : f.homeId)!;
+    expect((document.body as unknown as StubNode).querySelector('[data-rival-coach]')!.textContent).toContain(home ? coach.lost : coach.won);
     off();
   });
 

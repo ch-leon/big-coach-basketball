@@ -17,6 +17,7 @@ import { launchPass, stepPass } from './pass';
 import { tryFastBreak } from './fastBreak';
 import { enterHalfCourt, reached } from './halfCourt';
 import { shotStyle, startShot } from './shot';
+import { callPlay } from '../plays/run';
 
 const PG = 0;
 
@@ -43,10 +44,12 @@ function pressing(st: HoopsState, h: HoopsPlayer, d: HoopsPlayer, backCourt: boo
   return tryFastBreak(st);
 }
 
-export function startBringUp(st: HoopsState): void {
+/** `dead`: from a whistle, off the sideline, when a side is likelier to have something drawn up. */
+export function startBringUp(st: HoopsState, dead = false): void {
   const h = holder(st);
   const pg = inSlot(st, st.offence, PG);
   st.phase = { kind: 'bring-up', start: st.tick, outletAt: h && h.id !== pg.id ? st.tick + ticks(HOOPS.bringUp.outletAfter) : null };
+  callPlay(st, dead);
 }
 
 export function stepBringUp(st: HoopsState, ballAt: Vec): void {
@@ -85,5 +88,5 @@ export function stepBringUp(st: HoopsState, ballAt: Vec): void {
   const spot = spotOf(st.offence, PG);
   send(h, spot, hurries(st) ? HOOPS.endgame.hurryPace : b.pace * attack(st).pace, 'handle');
   if (st.ball.kind === 'held') st.ball.dribbling = true;
-  if (dist(h.body.pos, spot) < b.arrive || (!backCourt && st.tick - ph.start >= ticks(b.maxTime))) enterHalfCourt(st, HOOPS.decide.firstLook);
+  if (dist(h.body.pos, spot) < b.arrive || (!backCourt && st.tick - ph.start >= ticks(b.maxTime))) enterHalfCourt(st, HOOPS.decide.firstLook, true);
 }

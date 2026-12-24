@@ -1,9 +1,9 @@
-// tests/systems/rivalStyles.test.ts — a rival's plan comes from the five it fields
-// (match/club/sheets.ts rivalTactics): the sheet it plays from and the screens say the
-// same, and plans vary across a league.
+// tests/systems/rivalStyles.test.ts — a rival plays its club's own style (#90), and one with
+// none plays what the five it fields suit (match/club/sheets.ts rivalTactics): the sheet it
+// plays from and the screens say the same, and plans vary across a league.
 import { describe, it, expect } from 'vitest';
 import { DEFENCES, OFFENCES } from '../../src/match/club/plans';
-import { rivalTactics } from '../../src/match/club/sheets';
+import { rivalPlan, rivalTactics } from '../../src/match/club/sheets';
 import { createNewGame, type PlayerStats, type Position } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 import { LINEUP_SLOTS } from '../../src/systems/lineup';
@@ -19,7 +19,7 @@ const five = (change: (position: Position) => Partial<PlayerStats> = () => ({}))
 const big = (p: Position): boolean => p === 'PF' || p === 'C';
 const club = { id: 'rival-x' };
 
-describe('rival plans from their squads', () => {
+describe('rival plans', () => {
   it('attacks with what the five is best at', () => {
     expect(rivalTactics(club, five(p => big(p) ? { strength: 95 } : {})).offence).toBe('inside');
     expect(rivalTactics(club, five(p => big(p) ? {} : { shooting: 95 })).offence).toBe('perimeter');
@@ -42,7 +42,7 @@ describe('rival plans from their squads', () => {
     const league = initLeague(createNewGame('X', 11));
     for (const c of league.clubs.filter((c) => c.id !== 'player')) {
       const sheet = rivalSheet(c);
-      expect(sheet.tactics).toEqual(rivalTactics(c, sheet.roster));
+      expect(sheet).toMatchObject(rivalPlan(c));
       expect(rivalStyle(c)).toEqual(sheet.tactics);
     }
   });

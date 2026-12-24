@@ -63,7 +63,7 @@ export function stepInbound(st: HoopsState, ballAt: Vec): void {
     send(inb, ph.receive, HOOPS.move.jog, 'space');
     if (stepPass(st)) {
       touchedIn(st);
-      startBringUp(st);
+      startBringUp(st, ph.out.y < 0 || ph.out.y > HOOPS.court.width);
     }
     return;
   }

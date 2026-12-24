@@ -35,7 +35,7 @@ export interface RosterEntry {
   traits?: TraitInstance[];
 }
 
-/** Injury rolled in-sim; matchday applies `weeks` onto GameState.squad. */
+/** A man hurt in the match; matchday applies `weeks` onto GameState.squad. */
 export interface MatchInjury {
   teamId: string;
   playerName: string;
@@ -80,13 +80,16 @@ export interface TeamSheet {
   bench?: RosterEntry[];
   /** How much the bench plays; Standard when absent. */
   rotation?: import('../match/club/plans').Rotation;
+  /** What the side changes to at each break, the first after the first quarter, and at one it reaches `by` points behind or more. */
+  breaks?: readonly (import('../match/club/plans').PlanChange | null)[];
+  behind?: import('../match/club/plans').PlanChange & { by: number };
   /** The captain's roster id. */
   captain?: string;
 }
 
 export type MatchEventKind =
   | 'tip-off' | 'quarter-start' | 'quarter-end' | 'full-time'
-  | 'basket' | 'rebound' | 'steal' | 'block' | 'turnover' | 'foul' | 'foul-out';
+  | 'basket' | 'rebound' | 'steal' | 'block' | 'turnover' | 'foul' | 'foul-out' | 'injury';
 
 export interface MatchEvent {
   /** Seconds since the tip, stoppages included. */
