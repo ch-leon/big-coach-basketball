@@ -99,7 +99,7 @@ describe('rival rounds on the live sim (N9.2)', () => {
     expect(perMinute).toBeLessThan(10);
   }, 120_000);
 
-  it('off (the default) and fast-forward: the cheap sim', () => {
+  it('off, and fast-forward: the cheap sim', () => {
     newGame(false);
     advanceWeek();
     const s = atRivals!;

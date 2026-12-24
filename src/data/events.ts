@@ -170,7 +170,7 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
       {
         label: 'Let the crew in',
         effects: [
-          { kind: 'modifier', label: 'The try replay got a second run on the bulletin', trigger: 'win', weeks: 1, effects: [{ kind: 'reputation', amount: 4 }] },
+          { kind: 'modifier', label: 'The dunk replay got a second run on the bulletin', trigger: 'win', weeks: 1, effects: [{ kind: 'reputation', amount: 4 }] },
           { kind: 'modifier', label: 'Our warm-up did a lot of work in the highlights', trigger: 'loss', weeks: 1, effects: [{ kind: 'reputation', amount: -1 }] },
         ],
         outcome: 'The cameras are in. Even the tape jobs are getting close-ups.',
@@ -295,8 +295,8 @@ const makeDeck = (TRIP = activePack().events.trip): readonly EventCardDef[] => [
     text: 'A pizza chain wants its logo on the shorts. Win any of the next four matches and it pays $2,000 a win. The members reckon plain shorts are the last bit of the strip they recognise.',
     weight: 7, cooldown: 20, when: { weeks: [1, 20] }, signedAsSponsor: 'noLookPizza',
     choices: [
-      { label: 'Wear the logo', effects: [{ kind: 'modifier', label: 'Pizza win bonus', trigger: 'win', weeks: 4, effects: [{ kind: 'money', amount: 2_000 }] }], outcome: 'The pizza logo\'s on the shorts. The props have started calling left and right Supreme and Hawaiian.' },
-      { label: 'Keep the shorts plain', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'The members cheered when the old shorts came out. They still booed the first knock-on.' },
+      { label: 'Wear the logo', effects: [{ kind: 'modifier', label: 'Pizza win bonus', trigger: 'win', weeks: 4, effects: [{ kind: 'money', amount: 2_000 }] }], outcome: 'The pizza logo\'s on the shorts. The big men have started calling left and right Supreme and Hawaiian.' },
+      { label: 'Keep the shorts plain', effects: [{ kind: 'reputation', amount: 2 }], outcome: 'The members cheered when the old shorts came out. They still booed the first air ball.' },
     ],
     defaultChoice: 1,
   },

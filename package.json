@@ -9,7 +9,7 @@
     "prebuild": "vite-node scripts/gen-icons.mjs",
     "build": "tsc --noEmit && vite build",
     "build:android": "vite-node scripts/gen-icons.mjs && tsc --noEmit && NRL_NATIVE=1 vite build && node scripts/obfuscate-dist.mjs",
-    "build:ios": "vite-node scripts/gen-icons.mjs && vite-node scripts/gen-ios-colors.mjs && vite-node scripts/gen-ios-captain.mjs && tsc --noEmit && NRL_NATIVE=1 NRL_PLATFORM=ios vite build && node scripts/obfuscate-dist.mjs",
+    "build:ios": "vite-node scripts/gen-icons.mjs && vite-node scripts/gen-ios-colors.mjs && tsc --noEmit && NRL_NATIVE=1 NRL_PLATFORM=ios vite build && node scripts/obfuscate-dist.mjs",
     "typecheck": "tsc --noEmit",
     "release-notes": "vite-node scripts/release-notes.ts --",
     "test": "vitest run",

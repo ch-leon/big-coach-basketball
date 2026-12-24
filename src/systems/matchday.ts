@@ -399,7 +399,7 @@ export function registerPlayerMatchSystem(): void {
         ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),
         planSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const),
       };
-      // Keep the tick on the parked match too, so Resume still has it if the
+      // Keep the tick and the plan changes on the parked match too, so Resume still has it if the
       // stored record is later missing or unreadable.
       live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed) => {
         if (!writer.current() || !release.current()) return false;
@@ -407,6 +407,7 @@ export function registerPlayerMatchSystem(): void {
         if (playbackSpeed !== undefined) progress.playbackSpeed = playbackSpeed;
         const wrote = writer.write(progress);
         if (wrote) {
+          live.plans = progress.plans;
           if (tick > 0) live.resumeAt = tick;
           if (playbackSpeed !== undefined) live.playbackSpeed = playbackSpeed;
         }

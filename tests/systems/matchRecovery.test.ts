@@ -92,6 +92,17 @@ describe.each([null, DEV_TEST_PREFIX])('recovery namespace %s', namespace => {
   });
 });
 
+it('resumes with the plan changes made even if the stored record has gone', () => {
+  advanceWeek();
+  const plans = [{ tick: 30, side: 'home' as const, tactics: { offence: 'inside' as const, defence: 'zone' as const } }];
+  expect(starts[0]!.live.onProgress?.(40, plans)).toBe(true);
+  bytes.delete(liveMatchKey(1));
+  expect(resumePlayerMatch()).toBe(true);
+  const live = starts[starts.length - 1]!.live;
+  expect(live.resumeAt).toBe(40);
+  expect(live.plans).toEqual(plans);
+});
+
 it.each(badIds)('Save & exit drops incompatible inputs even at tick zero (%s), explains once and writes current metadata on progress', engineId => {
   advanceWeek();
   const before = JSON.stringify(getState());

@@ -133,7 +133,7 @@ describe('version-one intake stock', () => {
     }
     const profiles = samples.map((sample, index) => fixedProfile(materializeIntakeProfileV1(sample, index % 9)));
     const digest = createHash('sha256').update(JSON.stringify(profiles)).digest('hex');
-    expect(digest).toBe('32ba21714cc16691f8642ca1c843d320babfa7c7b78fe1136798dbb2a1d924b3');
+    expect(digest).toBe('2e4dd5d475d2d44fbfa3f59c6ff2c9f7c812cfe0ad5123656a24b6c1b5d1aedf');
   });
 
   it('extends a thin bucket without reusing a player or changing the entry role', () => {

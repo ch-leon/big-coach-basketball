@@ -149,7 +149,7 @@ function migrateChecked(raw: unknown): MigrateResult {
     return {
       ok: false,
       outcome: 'unsupported', reason: 'future',
-      message: `This save is from a newer version of ${BRAND.name} (save v${version}, this game supports v${SAVE_VERSION}). Update the game to load it.`,
+      message: `This save is from a newer version of ${BRAND.name} (save v${version}, this game supports v${SAVE_VERSION}). Update the game to load it. Careers from the rugby league game do not open here.`,
     };
   }
   while (version < SAVE_VERSION) {
