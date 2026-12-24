@@ -97,7 +97,7 @@ export function sponsorQuestFull(id: SponsorQuestId): number {
 
 /** What each sponsor's board says beside the court: short, in the arena's pixel capitals. */
 export const COURTSIDE_SIGNS: Readonly<Record<SponsorId, string>> = {
-  dazzasUtes: 'DAZZA\'S UTES', wanderingDimSim: 'DIM SIMS', noLookPizza: 'NO-LOOK PIZZA', shedsFm: 'SHEDS FM',
+  dazzasUtes: 'DAZZA\'S UTES', wanderingDimSim: 'DIM SIMS', noLookPizza: 'NO-LOOK PIZZA', shedsFm: 'BUZZER FM',
   crackinBacks: 'CRACKIN\' BACKS', dunksAndDuds: 'DUNKS N DUDS', boltsAndAll: 'BOLTS N ALL', bigRegs: 'BIG REG\'S',
 };
 
