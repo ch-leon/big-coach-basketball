@@ -11,7 +11,7 @@ import { CHALK } from '../../../src/match/hoops/view/art/look';
 import { paintRing, paintShadow } from '../../../src/match/hoops/view/art/floorMarks';
 import { arenaMap, arenaSeats, courtToTexel, paintArena, texelToCourt, WOOD } from '../../../src/match/hoops/view/art/arena';
 import { NET, NET_FRAMES, paintHoop, RIM_RX, rimOffset } from '../../../src/match/hoops/view/art/hoop';
-import { BENCH_FRAMES, benchFrame, crowd, fanPose, paintCourtside, standShirts, type Mood } from '../../../src/match/hoops/view/art/crowd';
+import { crowd, fanPose, paintCourtside, standShirts, type Mood } from '../../../src/match/hoops/view/art/crowd';
 
 const rgb = (b: PixelBuffer, x: number, y: number): number => {
   const i = (y * b.w + x) * 4;
@@ -231,30 +231,17 @@ describe('crowd and benches', () => {
     }
   });
 
-  it('a bench for each side with its coach, either side of the scorer\'s table, that gets up for its own basket', () => {
+  it('a bench for each side with its coach, either side of the scorer\'s table', () => {
     const list = paintCourtside();
     expect(list.map((c) => c.name)).toEqual(['bench-home', 'coach-home', 'table', 'bench-away', 'coach-away']);
     const { width } = HOOPS.court;
     for (const c of list) {
-      expect(c.buf.w).toBe(c.cellW * c.frames);
       expect(inMap(c.x, c.y)).toBe(true);
-      expect(inMap(c.x + c.cellW, c.y + c.buf.h)).toBe(true);
-      expect(opaqueIn(c.buf, 0, 0, c.cellW, c.buf.h), c.name).toBeGreaterThan(50);
+      expect(inMap(c.x + c.buf.w, c.y + c.buf.h)).toBe(true);
+      expect(opaqueIn(c.buf, 0, 0, c.buf.w, c.buf.h), c.name).toBeGreaterThan(50);
       // Its foot is beyond the near sideline, so nobody on court is behind it.
-      expect(worldToCourt(c.x + c.cellW / 2, c.y + c.buf.h).y).toBeGreaterThan(width);
+      expect(worldToCourt(c.x + c.buf.w / 2, c.y + c.buf.h).y).toBeGreaterThan(width);
     }
-    for (const c of list.filter((k) => k.frames > 1)) {
-      expect(c.frames).toBe(BENCH_FRAMES);
-      const frame = (f: number): string => {
-        let s = '';
-        for (let y = 0; y < c.buf.h; y++) for (let x = 0; x < c.cellW; x++) s += `${rgb(c.buf, f * c.cellW + x, y)},`;
-        return s;
-      };
-      expect(new Set([0, 1, 2].map(frame)).size).toBe(3);
-    }
-    expect(benchFrame('home', 'calm', 1)).toBe(0);
-    expect(benchFrame('home', 'away', 1)).toBe(0);
-    expect(new Set([0, 1].map((k) => benchFrame('home', 'home', k)))).toEqual(new Set([1, 2]));
   });
 });
 

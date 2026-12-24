@@ -177,6 +177,8 @@ export interface HoopsSnapshot {
   players: HoopsPlayerView[];
   /** All twenty, by id. */
   men: ManView[];
+  /** Changes on their way: the place on the floor, who is coming on (a `ManView`'s id) and where at the table the two meet. */
+  changes: { player: number; on: number; at: Vec }[];
   ball: HoopsBall;
   /** Where the ball is on the floor plan, and how high, metres. */
   ballAt: Vec;
